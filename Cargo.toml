@@ -1,0 +1,69 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/jarvis-protocol",
+    "crates/jarvis-core",
+    "crates/jarvis-voice",
+    "crates/jarvis-cli",
+    "crates/jarvis-shell/src-tauri",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+license = "MIT"
+repository = "https://github.com/Siin0pe/jarvis-assistant"
+
+[workspace.dependencies]
+# Internal crates
+jarvis-protocol = { path = "crates/jarvis-protocol" }
+jarvis-core = { path = "crates/jarvis-core" }
+jarvis-voice = { path = "crates/jarvis-voice" }
+
+# Async
+tokio = { version = "1", features = ["full"] }
+
+# Serialization
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Errors and logging
+anyhow = "1"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# Tauri
+tauri = { version = "2", features = [] }
+tauri-build = { version = "2", features = [] }
+
+[workspace.lints.rust]
+unsafe_code = "warn"
+unused_must_use = "deny"
+missing_docs = "warn"
+missing_debug_implementations = "warn"
+unreachable_pub = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[workspace.lints.clippy]
+# Groups at priority -1 so the targeted settings below take precedence.
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+# A few hand-picked restriction lints (never the whole group).
+dbg_macro = "warn"
+todo = "warn"
+unwrap_used = "warn"
+expect_used = "warn"
+print_stdout = "warn"
+print_stderr = "warn"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true
