@@ -1,0 +1,52 @@
+# Plugins (JAR-23 to JAR-34)
+
+Plugins are built in and reached over MCP ([ADR-0004](../decisions/ADR-0004-built-in-plugins-as-mcp-servers.md)). Tool calls follow [ADR-0007](../decisions/ADR-0007-permission-gate-and-tool-inputs.md).
+
+## JAR-24 · jarvis.websearch
+
+Search provider: open point of the spec ("Brave or a free alternative").
+
+- **Brave Search API**: prepaid credits; the page says "Up to $20 in free calls every month". 🧪 Exact price per request not verified. [brave.com/search/api](https://brave.com/search/api/)
+- **Tavily**: 1,000 free API credits per month, no card; official remote MCP server at `https://mcp.tavily.com/mcp/`. [docs.tavily.com](https://docs.tavily.com/)
+- **SearXNG**: self-hosted and free, no service guarantee.
+- Lead: one provider interface, key in the credential store.
+
+## JAR-25 · jarvis.files: screen capture
+
+- ✅ [`xcap`](https://github.com/nashaofu/xcap): `monitor.capture_region(x, y, w, h)`, window capture on Windows 8.1+; minimized windows are skipped. ⚠️ docs.rs fails to build recent versions: read the README.
+- ✅ Analysis goes to the model's vision projector (spec §6.3), so no OCR is needed. For reference: `Windows.Media.Ocr` requires package identity (MSIX), which an NSIS-installed app does not have ([Microsoft](https://learn.microsoft.com/en-us/uwp/api/windows.media.ocr)).
+- 🧪 Image size and resolution sent to the model: to tune for latency.
+
+## JAR-26 to JAR-28 · jarvis.office
+
+The spec imposes COM through the `windows` crate when Office is available, and direct OOXML editing (`zip` + `quick-xml`) for closed files without Office (§6.4.1).
+
+- ✅ [`wincom`](https://docs.rs/wincom): thin `IDispatch` late-binding wrapper; `ComObject` is `!Send`/`!Sync`, every thread must call `CoInitialize`. Use a dedicated STA thread, with or without this crate.
+- [`rs-word`](https://github.com/mwmi/rs-word): ⚠️ 0 ⭐, no license, only tested on WPS, never on Microsoft Word. Read it for ideas (STA worker, revisions API), do not depend on it.
+- 🧪 Track changes through the Word object model (`Document.TrackRevisions`, `Revisions`) against real Word.
+- 🧪 Rendering a page or slide to an image for the model to check (`office.render`).
+- 🧪 Office version of the target user (Microsoft 365, 2021…): spec open point.
+
+## JAR-29 and JAR-30 · jarvis.mail
+
+The spec's default is Outlook for Windows through COM, using the accounts already set up in Outlook. Without Outlook: IMAP to read and file (`async-imap`), SMTP to send (`lettre`), credentials in the Windows Credential Manager (§6.4.2).
+
+- ✅ [`async-imap`](https://github.com/chatmail/async-imap) has a `gmail_oauth2` example (OAUTH2 login).
+- 🧪 **IMAP sign-in for Gmail and Outlook.com**: OAuth, or app passwords if still accepted. If OAuth: Jarvis can run the whole flow (browser consent, local redirect as in [RFC 8252](https://www.rfc-editor.org/rfc/rfc8252), token in the credential store, refresh); the user only signs in and approves. Check Google's limits for apps in testing mode.
+- 🧪 Whether Jarvis could hold the mail password itself: open question. Risks: an injected instruction could leak or misuse it; Google and Microsoft block automated logins and require 2FA.
+- 🧪 `lettre` OAuth2 support for SMTP.
+- 🧪 Which mailbox the target user has (Outlook for Windows, Microsoft 365, Gmail): spec open point. The "new Outlook" for Windows may not be drivable through COM: to check in Microsoft's docs.
+
+## JAR-31 · jarvis.agenda
+
+The spec's default is the Outlook calendar through COM, else CalDAV or `.ics` files (§6.4.3).
+
+- 🧪 Crates for CalDAV and `.ics`: not researched yet.
+
+## JAR-32 · jarvis.writing
+
+- 🧪 Reading the selection through the clipboard and pasting the result back in any application: restoring the user's previous clipboard content, and apps that block synthetic paste.
+
+## JAR-33 and JAR-34 · jarvis.study
+
+- 🧪 PDF text extraction crate, and page images for diagrams sent to the vision model: not researched yet.

@@ -1,0 +1,30 @@
+# Research
+
+Open leads, not commitments. Settled choices move to [decisions/](../decisions/); the built system is described in [architecture.md](../architecture.md).
+
+Research started on 2026-12-02 and was checked against primary sources (official docs, repository READMEs, crate pages). Crates move fast: re-check a lead when its ticket starts.
+
+| Mark | Meaning |
+|---|---|
+| ✅ | Confirmed by a primary source |
+| 🧪 | **Prototype before committing**: not confirmed, or depends on our setup |
+| ⚠️ | Watch out |
+
+| File | Tickets |
+|---|---|
+| [core-and-model.md](core-and-model.md) | JAR-5 to JAR-11 |
+| [voice.md](voice.md) | JAR-12 to JAR-16 |
+| [plugins.md](plugins.md) | JAR-23 to JAR-34 |
+| [distribution.md](distribution.md) | JAR-3, JAR-35 to JAR-37 |
+
+## Reference projects
+
+Only Handy is an established project. The others are early, single-author repositories: useful to read, not to depend on.
+
+| Project | Maturity | What is useful |
+|---|---|---|
+| [Handy](https://github.com/cjpais/Handy) | ~41k ⭐, MIT | Offline speech-to-text in Tauri 2. Rust does transcription, shortcuts and paste; the frontend only displays. Uses its own crates (`transcribe-cpp`, `handy-recorder`, `earshot` for VAD). |
+| [local-jarvis](https://github.com/Sycatle/local-jarvis) | 6 ⭐, alpha | Closest concept: Rust workspace, wake on "Jarvis" with openWakeWord, Whisper, Qwen2.5, Kokoro TTS. Linux only. |
+| [keel-desktop](https://github.com/olivermikkola/keel-desktop) | 1 ⭐, MIT | Tauri 2 + llama.cpp. `keel-core`: agent loop, tools, sessions, stdio MCP, staged approvals. |
+| [localwhisper](https://github.com/CYTE-LAB/localwhisper) | 3 ⭐, MIT | Tauri + whisper-rs + a llama.cpp binding in one process. |
+| [Fono](https://fono.page/) | GPL-3.0, repo not checked | Single binary: wake phrase, whisper.cpp, llama.cpp, TTS. Windows marked experimental. |

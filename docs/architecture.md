@@ -1,0 +1,175 @@
+# Architecture
+
+This page describes how Jarvis fits together. Each part says whether it is **built** or **planned**.
+The detailed requirements live in the project specification ("Jarvis — Cahier des charges", referred to as the *spec*, with its section numbers). The Linear tickets (team JAR) are the most up-to-date plan: when they differ from the spec, the tickets win.
+
+Last updated: 2026-12-03, after JAR-1.
+
+## Overview
+
+One Windows application, `jarvis-shell` (Tauri 2), holds the core, the voice chain and the HUD. Next to it run only:
+
+- **llama-server** (llama.cpp), which serves the local model over HTTP ([ADR-0002](decisions/ADR-0002-llama-server-separate-process.md));
+- the **plugin servers**, built-in MCP servers launched as child processes ([ADR-0004](decisions/ADR-0004-built-in-plugins-as-mcp-servers.md)).
+
+```mermaid
+flowchart LR
+    subgraph app["jarvis-shell (one process)"]
+        HUD["HUD (webview)"]
+        Core["jarvis-core"]
+        Voice["jarvis-voice"]
+    end
+    CLI["jarvis CLI"] -- "named pipe" --> Core
+    HUD -- "Tauri IPC" --> Core
+    Voice -- "tokio channels" --> Core
+    Core -- "HTTP 127.0.0.1" --> LLM["llama-server"]
+    Core -- "MCP over stdio" --> Plugins["plugin servers"]
+```
+
+Design principles (spec §5):
+
+1. **Minimal core.** Orchestration, agent engine, permissions and plugin hosting only. No business features in the core.
+2. **Depend on interfaces.** The core talks to the engine, the voice and the model server through the `Engine`, `VoiceLink` and `ModelServer` traits, so each implementation can be replaced.
+3. **Process isolation.** The model and the plugins run in separate processes: a crash in one does not stop the others.
+4. **Few checks, well placed.** Every tool call goes through the PermissionGate ([ADR-0007](decisions/ADR-0007-permission-gate-and-tool-inputs.md)).
+5. **Local by default.** No online model. Only web search, updates, mail and agenda reach the internet.
+6. **Events rather than calls.** The core publishes typed events; the HUD and the plugins subscribe.
+
+## Crates
+
+5 crates today, in `crates/` (layout set by JAR-1):
+
+| Crate | Kind | Role | Status |
+|---|---|---|---|
+| `jarvis-protocol` | lib | Shared types, events and traits (`Engine`, `VoiceLink`, `ModelServer`) and mocks. Source of the TypeScript bindings | Built as an empty crate. Content: JAR-2 |
+| `jarvis-core` | lib | Orchestrator, session manager, event bus, agent loop, tool registry, permission gate, plugin host, model profiles, memory | Built as an empty crate. Content: JAR-5 to JAR-10 |
+| `jarvis-voice` | lib | Audio capture, wake word, VAD, speech recognition, synthesis, listening states | Built as an empty crate. Content: JAR-12 to JAR-16 |
+| `jarvis-cli` | bin `jarvis` | Command-line client (`jarvis status`, `jarvis ask …`) over a Windows named pipe | Built, prints its version. Content: JAR-11 |
+| `jarvis-shell` | Tauri app | The application binary and the HUD frontend (`crates/jarvis-shell/`, Rust side in `src-tauri/`) | Built, opens an empty window |
+
+The spec also lists `jarvis-model` (llama-server supervision) and `jarvis-update` (updates and model sync) as separate crates. They do not exist yet: where `LlamaServerManager` and `UpdateManager` live is decided in JAR-5 and JAR-36.
+
+## Internal protocol (spec §6.7)
+
+Status: **planned**, defined in `jarvis-protocol` by JAR-2.
+
+Types are defined once in Rust (serde) and generated in TypeScript for the HUD ([ADR-0006](decisions/ADR-0006-typescript-bindings-ts-rs.md)).
+
+| Channel | Transport | Content |
+|---|---|---|
+| Voice ↔ core | tokio channels | `voice.*` events, `tts.*` commands |
+| HUD ↔ core | Tauri IPC | Events; commands `turn.submit`, `turn.interrupt`, `permission.decide`, `profile.select`, `plugin.*` |
+| Core → llama-server | HTTP on 127.0.0.1 | OpenAI-compatible chat (`/v1/chat/completions`, streamed), health (`/health`) |
+| Core ↔ plugins | MCP over stdio | Plugin tools, called by the agent loop |
+| HUD ↔ plugin widgets | `postMessage` | Events allowed by the plugin manifest |
+| CLI → core | Windows named pipe | Same commands as the HUD |
+
+Events published by the core: `turn.started`, `turn.delta`, `tool.call`, `tool.result`, `permission.request`, `permission.decision`, `turn.ended`, `telemetry.tick`, `plugin.state`, `profile.changed`. Voice events: `voice.wake`, `voice.final`, `voice.bargein`, `tts.started`, `tts.ended`. Voice commands: `tts.speak(text, turn_id)`, `tts.stop()`, `voice.set_mode(listen | muted | ptt)`.
+Every event carries the `turn_id` and a monotonic timestamp, so logs from all components can be joined.
+
+Main domain types (spec §7): `Session`, `Turn`, `ToolCall`, `TurnStatus` (running, waiting for permission, done, interrupted, failed), `ListenState` (idle, active, paused), `Decision` (allow, deny, ask), `MemoryItem`, `ModelProfile`, `PluginManifest`.
+
+## A turn
+
+Status: **planned** (JAR-6, JAR-8, JAR-9).
+
+1. A final utterance (`voice.final`) or typed input creates a `Turn`; `turn.started` is published.
+2. Plugins subscribed to `turn.before` may add context (read-only).
+3. The engine streams `text_delta`, `tool_use`, `tool_result` and `done`.
+4. Every `tool_use` goes through the PermissionGate. An `ASK` decision suspends the turn and shows the approval card.
+5. Text deltas go to the HUD and to the sentence splitter, which sends one sentence at a time to `tts.speak`.
+6. Barge-in or "stop": the engine and the speech are interrupted, and the turn ends as interrupted.
+7. `turn.ended` carries the latency measures; the session is saved.
+
+## Agent loop
+
+Status: **planned** (JAR-6). Custom loop in Rust behind the `Engine` trait ([ADR-0003](decisions/ADR-0003-custom-agent-loop.md)).
+
+| Setting | Value (spec §6.2) |
+|---|---|
+| Max steps per turn | 12, then Jarvis says what it did and what is left |
+| Tool timeout | 30 s |
+| Malformed tool call | Error sent back to the model, one retry |
+| Model "thinking" mode | Off by default (voice latency), can be enabled |
+| System prompt | ≤ 2,000 tokens; skills listed by name, loaded on demand with `load_skill` |
+| History | Summarized beyond 24,000 tokens |
+| Interruption | Cancellation token stops the model request and running tools |
+
+## Model server
+
+Status: **planned** (JAR-5). Values from spec §6.3, to be confirmed by the L0 spike.
+
+| Setting | Value |
+|---|---|
+| Server | llama-server, started and supervised by the core, listening on 127.0.0.1 only, `--jinja` |
+| Model | Qwen3.8-27B GGUF, Q3_K_M (Q4_K_M to compare) |
+| Vision | The model's `mmproj` projector, used for screen captures (no separate OCR) |
+| Context | 32,768 tokens |
+| KV cache | `q8_0`, flash attention on |
+| Profiles | Standard and light (GPU under 16 GB), switchable without restart |
+
+## Voice chain
+
+Status: **planned** (JAR-12 to JAR-16). Imposed by spec §6.1.
+
+| Module | Implementation |
+|---|---|
+| Audio capture | `cpal`, 16 kHz mono, echo cancellation fed by the TTS output |
+| Wake word "Jarvis" | openWakeWord (ONNX), model trained for the project |
+| Voice activity | Silero VAD v5 (ONNX) |
+| Speech recognition | sherpa-onnx, streaming transducer model, int8 on CPU, final text only |
+| Speech synthesis | Piper through sherpa-onnx, sentence by sentence |
+
+Constraints: no audio written to disk; everything on CPU; at rest only capture, VAD and wake word run; speech stops within 100 ms of `tts.stop()` or a barge-in.
+
+## Plugins
+
+Status: **planned** (JAR-7, plugin tickets JAR-23 to JAR-34). Built into the build, never installed at runtime ([ADR-0004](decisions/ADR-0004-built-in-plugins-as-mcp-servers.md)).
+
+A plugin contributes to up to three surfaces:
+
+| Surface | What it brings | Runs as |
+|---|---|---|
+| Engine | MCP server (tools), Markdown skills, turn hooks | Child process launched by the plugin host |
+| Front | Widgets in `panel.left`, `panel.right`, `dock.bottom`, `overlay.toast` | Web Component in a sandboxed iframe |
+| Interface | Theme, layout, radial menu commands | Declarative data |
+
+Planned built-in plugins: `jarvis.websearch`, `jarvis.files` (files and screen), `jarvis.office`, `jarvis.mail`, `jarvis.agenda`, `jarvis.writing`, `jarvis.study`.
+A plugin that crashes is restarted three times, then disabled with a notification.
+
+## HUD
+
+Status: **empty window built** (JAR-1). Screens: JAR-17 to JAR-22. Mockups: the "Jarvis — Maquettes" design canvas.
+
+- Svelte 5 + Vite + TypeScript in the Tauri webview, display only ([ADR-0005](decisions/ADR-0005-hud-svelte-vite.md)).
+- One state store fed by core events; components read it and send commands.
+- Modes: orb (160×160 window, bottom right) and full-screen translucent HUD.
+- The core is drawn in SVG and CSS (or light WebGL), 30 fps at most, frozen when hidden.
+- Accessibility: fully keyboard-driven, reduced-motion option, contrast ≥ 4.5:1.
+
+## Permissions
+
+Status: **planned** (JAR-8). See [ADR-0007](decisions/ADR-0007-permission-gate-and-tool-inputs.md).
+
+Two rules: a path in a protected folder is refused; a file deletion, a system command, sending a mail or inviting others asks for confirmation. Everything else runs without confirmation.
+
+## Storage
+
+Status: **planned**. All local, under a configurable data folder (spec §6.6).
+
+| Item | Format |
+|---|---|
+| Configuration and model profiles | `config.toml`, validated by a schema |
+| Secrets (API keys, tokens) | Windows Credential Manager (`keyring` crate), never in clear on disk or in logs |
+| Conversation history | One Markdown file per conversation, SQLite index for search |
+| Permission rules | `permissions.toml` |
+| Models | GGUF and ONNX files, checksum-verified |
+| Logs | JSON Lines, rotated at 10 MB |
+
+## Updates
+
+Status: **planned** (JAR-35 to JAR-37). Spec §6.8.
+
+- `tauri-plugin-updater`, checking `latest.json` from the GitHub release marked "Latest".
+- A `vX.Y.Z` tag on `main` makes GitHub Actions build, sign and publish the installer.
+- Models are too big for GitHub release files: a `models.lock` manifest (URL, SHA-256, size) drives background downloads, only when a model changes.

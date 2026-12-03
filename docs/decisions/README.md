@@ -1,0 +1,37 @@
+# Architecture decision records
+
+One file per decision that the team has settled. An ADR is not edited once accepted: a later change gets a new ADR that supersedes it.
+Open questions and leads that still need a prototype stay in [research/](../research/).
+
+| ADR | Decision | Status |
+|---|---|---|
+| [0001](ADR-0001-windows-only.md) | Windows only for now | Accepted |
+| [0002](ADR-0002-llama-server-separate-process.md) | llama-server as a separate process | Accepted |
+| [0003](ADR-0003-custom-agent-loop.md) | Custom agent loop in Rust | Accepted |
+| [0004](ADR-0004-built-in-plugins-as-mcp-servers.md) | Built-in plugins as MCP servers (`rmcp`) | Accepted |
+| [0005](ADR-0005-hud-svelte-vite.md) | HUD in Svelte 5 + Vite | Accepted |
+| [0006](ADR-0006-typescript-bindings-ts-rs.md) | TypeScript bindings generated with ts-rs | Accepted |
+| [0007](ADR-0007-permission-gate-and-tool-inputs.md) | PermissionGate rules and tool input handling | Accepted |
+| [0008](ADR-0008-dependency-version-policy.md) | Dependency version policy | Accepted |
+
+## Template
+
+```md
+# ADR-NNNN: Title
+
+- Status: Proposed | Accepted | Superseded by ADR-NNNN
+- Date: YYYY-MM-DD
+- Tickets: JAR-N
+
+## Context
+Why a decision is needed.
+
+## Decision
+What we do.
+
+## Consequences
+What it makes easier or harder.
+
+## Sources
+Primary sources only.
+```

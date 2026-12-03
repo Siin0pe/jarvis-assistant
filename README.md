@@ -1,15 +1,12 @@
 # jarvis-assistant
 
-Local voice assistant for Windows: local language model (llama-server), offline voice, HUD interface built with Tauri 2.
+Jarvis is a voice-driven desktop assistant that runs entirely on the user's machine: a local language model served by llama.cpp, an offline voice chain, a HUD interface, and capabilities brought by built-in plugins.
 
-## Requirements
-
-- Windows 10 (1803+) or 11, with WebView2 (preinstalled on these versions)
-- Stable Rust via rustup with the MSVC toolchain (`rustup default stable-msvc`), **MSRV 1.92** (required by Tauri 2.13). `rust-toolchain.toml` installs rustfmt and clippy.
-- Node.js 20.19+ or 22.12+ (required by Vite 8), LTS recommended, and npm
-- [Tauri prerequisites for Windows](https://v2.tauri.app/start/prerequisites/) (MSVC Build Tools)
+**Target platform:** Windows 10 and 11, x64 only. A port to other systems may come later ([ADR-0001](docs/decisions/ADR-0001-windows-only.md)).
 
 ## Getting started
+
+Install the [requirements](docs/setup.md#requirements), then:
 
 ```sh
 npm install           # frontend dependencies (npm workspaces)
@@ -17,37 +14,30 @@ cargo build           # the whole Rust workspace
 npm run tauri dev     # run the HUD in dev mode
 ```
 
+All build, test and check commands are in [docs/setup.md](docs/setup.md).
+
 ## Layout
 
 ```
 crates/
-  jarvis-protocol/    shared contracts: messages, events, traits
-  jarvis-core/        agent engine: llama-server, agent loop, tools, sessions, memory
+  jarvis-protocol/    shared types, events and traits
+  jarvis-core/        orchestrator, agent loop, tools, permissions, sessions, memory
   jarvis-voice/       microphone, wake word, speech recognition and synthesis
-  jarvis-cli/         `jarvis` binary, talks to the core over a named pipe
-  jarvis-shell/       Tauri 2 HUD (Svelte 5 + Vite/TS frontend, src-tauri/)
-plugins/              built-in plugins (jarvis.files, jarvis.office…)
-docs/                 technical research and design documents
+  jarvis-cli/         `jarvis` command-line client
+  jarvis-shell/       Tauri 2 app and HUD (Svelte 5 + Vite)
+plugins/              built-in plugins
+docs/                 setup, architecture, decisions and research
 ```
 
-## Conventions
+## Documentation
 
-- Dependencies and lints are declared once in the root `Cargo.toml`. Each crate inherits them with `workspace = true`.
-- Errors: `thiserror` in libraries, `anyhow` in binaries. Logging through `tracing`.
-- No `unwrap()` or `expect()` outside tests (clippy lint). Every exception carries `#[allow(..., reason = "...")]`.
-- Every public item is documented (`missing_docs`).
-- Before pushing:
-
-  ```sh
-  cargo fmt --all
-  cargo clippy --workspace --all-targets
-  cargo test --workspace
-  npm run check         # svelte-check (frontend types)
-  ```
+| Document | Content |
+|---|---|
+| [docs/setup.md](docs/setup.md) | Requirements, commands, conventions |
+| [docs/architecture.md](docs/architecture.md) | How the system fits together, and what is built today |
+| [docs/decisions/](docs/decisions/) | Architecture decision records (ADRs) |
+| [docs/research/](docs/research/) | Open leads and prototypes, not commitments |
 
 ## Workflow
 
-Tickets live in Linear, team **JAR**.
-
-Branches: `main`, `develop`, then one branch per ticket named `feat/jar-N` (or `fix/jar-N`).
-Commits follow [Conventional Commits](https://www.conventionalcommits.org/), with `Refs: JAR-N` or `Fixes: JAR-N` in the footer.
+Tickets live in Linear, team **JAR**. Branches: `main`, `develop`, then `feat/jar-N` or `fix/jar-N` per ticket. Commits follow [Conventional Commits](https://www.conventionalcommits.org/) with `Refs: JAR-N` or `Fixes: JAR-N` in the footer.

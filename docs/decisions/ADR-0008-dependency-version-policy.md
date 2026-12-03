@@ -1,0 +1,31 @@
+# ADR-0008: Dependency version policy
+
+- Status: Accepted
+- Date: 2026-12-03
+- Tickets: JAR-1, JAR-3
+
+## Context
+
+During JAR-1, an MSRV of 1.85 made Cargo's MSRV-aware resolver keep the `tauri` crate on 2.11 while the npm packages were on 2.13. Tauri requires both sides on the same minor version.
+
+## Decision
+
+- **Stable releases only.** No alpha, beta or release candidate in the build (for example Tauri 3 alpha, `tauri-specta` RC).
+- **MSRV 1.92**, the version required by `tauri` 2.13. Raise it when a needed dependency requires it, never silently fall back to older dependencies.
+- **Tauri crate and npm packages on the same minor**: `tauri` / `tauri-build` (crate) and `@tauri-apps/api` / `@tauri-apps/cli` (npm).
+- **TypeScript 6** until `svelte-check` supports a stable TypeScript 7.
+- **Node.js** `^20.19.0 || >=22.12.0`, declared in `engines`, as required by Vite 8.
+- Every version claim is checked against the official docs or changelog before it is written down.
+
+## Consequences
+
+- CI (JAR-3) checks the MSRV and the Tauri crate/npm alignment.
+- Upgrades are deliberate: bump, run all checks, record the reason in the PR.
+
+## Sources
+
+- [Tauri: updating dependencies](https://v2.tauri.app/develop/updating-dependencies/): keep `@tauri-apps/api` and the `tauri` crate on the same minor version.
+- [tauri CHANGELOG](https://github.com/tauri-apps/tauri/blob/dev/crates/tauri/CHANGELOG.md), 2.13.0: "Set MSRV to 1.92."
+- [Cargo resolver](https://doc.rust-lang.org/cargo/reference/resolver.html): resolver "3" prefers versions compatible with `rust-version`.
+- [svelte-check](https://github.com/sveltejs/language-tools/tree/master/packages/svelte-check): TypeScript 7.0 not supported.
+- [Vite guide](https://vite.dev/guide/): "Vite requires Node.js version 20.19+, 22.12+."
