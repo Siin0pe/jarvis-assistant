@@ -4,8 +4,8 @@
 //! is refused. Writes go through a temporary file and a rename, so a crash
 //! never leaves a half-written file.
 
-use std::fs;
-use std::io;
+use std::fs::{self, File};
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use jarvis_protocol::{CoreSettings, ModelProfile, ModelProfileId, PermissionSettings};
@@ -91,9 +91,23 @@ fn write_toml<T: Serialize>(path: &Path, value: &T) -> Result<()> {
         source,
     })?;
     let temp = temp_path(path);
-    fs::write(&temp, text).map_err(|source| io_error(&temp, source))?;
+    write_synced(&temp, text.as_bytes()).map_err(|source| io_error(&temp, source))?;
     // `rename` replaces an existing file, on Windows too.
     fs::rename(&temp, path).map_err(|source| io_error(path, source))
+}
+
+/// Writes `bytes` and flushes them to the disk before returning, so the
+/// rename that follows never exposes an empty or truncated file after a
+/// power loss.
+///
+/// No test covers this: a power loss cannot be simulated in a unit test,
+/// and the tools that test crash safety only run on Linux. The
+/// rename itself is not written through, so a power loss right after a
+/// save can bring back the previous file, complete.
+fn write_synced(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let mut file = File::create(path)?;
+    file.write_all(bytes)?;
+    file.sync_all()
 }
 
 fn temp_path(path: &Path) -> PathBuf {
