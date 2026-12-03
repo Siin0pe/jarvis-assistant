@@ -3,8 +3,9 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::ids::{ModelProfileId, PluginId, SessionId, TurnId};
-use crate::tool::ToolCall;
+use crate::ids::{ModelProfileId, PluginId, ReminderId, SessionId, TurnId};
+use crate::tool::{ToolCall, ToolResult};
+use crate::voice::Lang;
 
 /// What the user asked, and how (EF-02).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -24,12 +25,30 @@ pub enum UserInput {
     Voice {
         /// The transcript.
         text: String,
+        /// The language it was said in.
+        lang: Lang,
     },
     /// A plugin's widget button or radial menu entry (`tool.run`).
     Action {
         /// The plugin.
         plugin_id: PluginId,
         /// The label of the button or entry.
+        text: String,
+    },
+    /// A reminder rang. The core writes the answer itself ("Rappel :
+    /// appeler Paul."), without the model, then keeps listening for the
+    /// follow-up window: "c'est fait", "dans dix minutes".
+    Reminder {
+        /// The reminder.
+        reminder_id: ReminderId,
+        /// Its text.
+        text: String,
+    },
+    /// A spoken notice. As for a reminder, the core writes the answer.
+    Notice {
+        /// The plugin it comes from, `None` for Jarvis.
+        plugin_id: Option<PluginId>,
+        /// The text.
         text: String,
     },
 }
@@ -39,7 +58,11 @@ impl UserInput {
     #[must_use]
     pub fn text(&self) -> &str {
         match self {
-            Self::Text { text } | Self::Voice { text } | Self::Action { text, .. } => text,
+            Self::Text { text }
+            | Self::Voice { text, .. }
+            | Self::Action { text, .. }
+            | Self::Reminder { text, .. }
+            | Self::Notice { text, .. } => text,
         }
     }
 }
@@ -62,7 +85,8 @@ pub enum TurnStatus {
     Failed,
 }
 
-/// Latency measures of a turn, in milliseconds from the end of the request.
+/// Latency measures of a turn, in milliseconds from the end of the request:
+/// end of speech (`voice.final`) or the command's arrival.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -86,12 +110,17 @@ pub struct Turn {
     pub session_id: SessionId,
     /// What the user asked.
     pub input: UserInput,
+    /// Language of the answer: the request's for a spoken one, else
+    /// `CoreSettings::language`.
+    pub lang: Lang,
     /// The answer text so far; kept when the turn is interrupted.
     pub output: String,
     /// Where it stands.
     pub status: TurnStatus,
     /// The tool calls made, in order.
     pub tool_calls: Vec<ToolCall>,
+    /// Their results, in the order they came.
+    pub tool_results: Vec<ToolResult>,
     /// Latency measures, once the turn ended.
     pub latency: Option<LatencyStats>,
     /// Start, in milliseconds since the Unix epoch.
@@ -109,8 +138,6 @@ pub struct Session {
     pub id: SessionId,
     /// The turns, oldest first.
     pub turns: Vec<Turn>,
-    /// `false` when the user cut the assistant's voice: answers are text only (EF-14).
-    pub voice_enabled: bool,
     /// Model profile in use.
     pub profile: ModelProfileId,
     /// Creation, in milliseconds since the Unix epoch.

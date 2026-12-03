@@ -3,6 +3,7 @@ import type { MemoryId } from "./MemoryId";
 import type { ModelProfileId } from "./ModelProfileId";
 import type { PlanId } from "./PlanId";
 import type { PluginId } from "./PluginId";
+import type { ReminderId } from "./ReminderId";
 import type { SessionId } from "./SessionId";
 import type { ToolCallId } from "./ToolCallId";
 import type { TurnId } from "./TurnId";
@@ -34,7 +35,11 @@ pluginId: PluginId, } | { "code": "unknown_memory_item",
 /**
  * The item.
  */
-id: MemoryId, } | { "code": "unknown_session", 
+id: MemoryId, } | { "code": "unknown_reminder", 
+/**
+ * The reminder.
+ */
+id: ReminderId, } | { "code": "unknown_session", 
 /**
  * The session.
  */

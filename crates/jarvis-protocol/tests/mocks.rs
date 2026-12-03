@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use futures::StreamExt;
 use jarvis_protocol::mock::{MockEngine, MockModelServer, MockVoiceLink};
+use jarvis_protocol::{CoreSettings, Lang, NoticeLevel, PluginNotice};
 use jarvis_protocol::{
     Engine, EngineEvent, ListenState, McpServerSpec, ModelHealth, ModelProfile, ModelProfileId,
     ModelServer, PluginEngineSpec, PluginId, ProfileKind, Session, SessionId, Turn, TurnContext,
@@ -32,6 +33,9 @@ fn context() -> TurnContext {
         turn,
         profile: profile(),
         extra_context: vec![],
+        now_ms: 1_796_302_800_000,
+        time_zone: "Europe/Paris".into(),
+        thinking: false,
     }
 }
 
@@ -44,7 +48,9 @@ fn session_and_turn() -> (Session, Turn) {
         },
         output: String::new(),
         status: TurnStatus::Running,
+        lang: Lang::Fr,
         tool_calls: vec![],
+        tool_results: vec![],
         latency: None,
         started_at_ms: 0,
         ended_at_ms: None,
@@ -52,7 +58,6 @@ fn session_and_turn() -> (Session, Turn) {
     let session = Session {
         id: SessionId::new("s1"),
         turns: vec![turn.clone()],
-        voice_enabled: true,
         profile: ModelProfileId::new("standard"),
         created_at_ms: 0,
         updated_at_ms: 0,
@@ -127,7 +132,7 @@ async fn voice_link_records_and_emits() {
     let mut events = voice.take_events().unwrap();
     assert!(voice.take_events().is_none(), "single consumer");
     voice
-        .speak("Bonjour.".into(), TurnId::new("t1"))
+        .speak("Bonjour.".into(), TurnId::new("t1"), Lang::Fr)
         .await
         .unwrap();
     voice.stop().await;
@@ -135,11 +140,34 @@ async fn voice_link_records_and_emits() {
     voice.emit(VoiceEvent::BargeIn);
     assert_eq!(
         voice.spoken(),
-        vec![(TurnId::new("t1"), "Bonjour.".to_owned())]
+        vec![(TurnId::new("t1"), "Bonjour.".to_owned(), Lang::Fr)]
     );
     assert_eq!(voice.stops(), 1);
     assert_eq!(voice.listen_state(), ListenState::Active);
     assert_eq!(events.recv().await.unwrap(), VoiceEvent::BargeIn);
+    let settings = CoreSettings::default();
+    voice.configure(&settings).await.unwrap();
+    assert_eq!(voice.settings(), Some(settings));
+    assert_eq!(voice.input_devices().await.len(), 1);
+    voice.report_levels(true).await;
+    assert!(voice.levels_reported());
+}
+
+#[tokio::test]
+async fn plugin_notices_reach_the_core_once() {
+    let engine = MockEngine::answering("ok", Duration::from_millis(1));
+    let mut notices = engine.take_notices().unwrap();
+    assert!(engine.take_notices().is_none(), "single consumer");
+    let notice = PluginNotice {
+        level: NoticeLevel::Info,
+        text: "Nouveau mail de Paul".into(),
+        spoken: true,
+    };
+    engine.notify(PluginId::new("jarvis.mail"), notice.clone());
+    assert_eq!(
+        notices.recv().await.unwrap(),
+        (PluginId::new("jarvis.mail"), notice)
+    );
 }
 
 #[tokio::test]

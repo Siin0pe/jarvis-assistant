@@ -32,11 +32,51 @@ pub enum VoiceMode {
     Ptt,
 }
 
+/// Language of a request or an answer (EF-03).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum Lang {
+    /// French.
+    Fr,
+    /// English.
+    En,
+}
+
+/// State of the voice chain (ENF-05).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(
+    tag = "state",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase"
+)]
+#[ts(export)]
+pub enum VoiceHealth {
+    /// Microphone and speech synthesis work.
+    Ready,
+    /// No microphone: typed requests still work.
+    NoDevice,
+    /// The voice service failed; the core restarts it without losing the
+    /// session.
+    Failed {
+        /// What went wrong.
+        reason: String,
+    },
+}
+
 /// Events sent by the voice chain to the core.
+///
+/// The voice chain never changes the listening state by itself: the core
+/// owns every state and timer (8 s of silence, follow-up window) and calls
+/// `VoiceLink::set_listen_state`. The voice chain reports what it hears.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "type", rename_all_fields = "camelCase")]
 #[ts(export)]
 pub enum VoiceEvent {
+    /// Voice activity started while listening: the core stops its silence
+    /// timer.
+    #[serde(rename = "voice.speech_start")]
+    SpeechStart,
     /// The wake word was heard.
     #[serde(rename = "voice.wake")]
     Wake,
@@ -45,6 +85,11 @@ pub enum VoiceEvent {
     Final {
         /// The transcript.
         text: String,
+        /// The language it was said in.
+        lang: Lang,
+        /// End of speech, in milliseconds since the Unix epoch: the start of
+        /// the latency measures (ENF-01).
+        speech_end_ms: u64,
     },
     /// The user spoke over Jarvis.
     #[serde(rename = "voice.bargein")]
@@ -60,5 +105,20 @@ pub enum VoiceEvent {
     TtsEnded {
         /// The turn that was spoken.
         turn_id: TurnId,
+    },
+    /// The chain's state changed: microphone unplugged, service restarted.
+    #[serde(rename = "voice.health")]
+    Health {
+        /// The new state.
+        health: VoiceHealth,
+    },
+    /// Sound levels for the orb's spectrum, at most 30 times a second,
+    /// only while `VoiceLink::report_levels(true)`.
+    #[serde(rename = "voice.level")]
+    Level {
+        /// Microphone, 0 to 100.
+        input: u8,
+        /// Jarvis's voice, 0 to 100.
+        output: u8,
     },
 }

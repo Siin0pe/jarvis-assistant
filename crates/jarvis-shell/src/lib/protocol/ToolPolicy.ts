@@ -17,6 +17,12 @@ name: string,
  */
 confirm: PermissionReason | null, 
 /**
+ * Confirm only when this argument is present and not empty, for
+ * example `/attendees` for an event that invites people; needs
+ * `confirm`.
+ */
+confirm_when: string | null, 
+/**
  * `true` when the tool only reads: no announcement, and no validation
  * in the `actions` mode.
  */

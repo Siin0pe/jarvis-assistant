@@ -81,9 +81,12 @@ pub enum PluginPermission {
     Agenda,
     /// The clipboard (selected text).
     Clipboard,
-    /// The conversation: requests and answers, for widgets that show them
-    /// (`turn.started`, `turn.delta`).
+    /// The conversation: requests and answers, reminders and notices, for
+    /// widgets that show them.
     Conversation,
+    /// Notices outside a turn ([`crate::settings::PLUGIN_NOTICE_METHOD`]),
+    /// for example a new mail; spoken ones obey quiet hours.
+    Notify,
 }
 
 /// `[engine]` section.
@@ -118,6 +121,10 @@ pub struct ToolPolicy {
     pub name: String,
     /// Why the tool needs confirmation, if it does (rule 2).
     pub confirm: Option<PermissionReason>,
+    /// Confirm only when this argument is present and not empty, for
+    /// example `/attendees` for an event that invites people; needs
+    /// `confirm`.
+    pub confirm_when: Option<String>,
     /// `true` when the tool only reads: no announcement, and no validation
     /// in the `actions` mode.
     #[serde(default)]
@@ -211,11 +218,14 @@ pub enum EventScope {
     Conversation,
 }
 
-/// Scope of a core event type, `None` for an unknown type.
+/// Scope of a core event type for widgets: `None` for an unknown type and
+/// for `ui.show`, which is for the HUD only.
 #[must_use]
 pub fn event_scope(event_type: &str) -> Option<EventScope> {
     Some(match event_type {
-        "turn.started" | "turn.delta" => EventScope::Conversation,
+        "turn.started" | "turn.delta" | "notice" | "reminder.due" | "reminder.changed" => {
+            EventScope::Conversation
+        }
         "tool.plan"
         | "tool.call"
         | "tool.progress"
@@ -223,7 +233,8 @@ pub fn event_scope(event_type: &str) -> Option<EventScope> {
         | "permission.request"
         | "permission.decision" => EventScope::OwnCalls,
         "turn.ended" | "speech.state" | "listen.state" | "telemetry.tick" | "plugin.state"
-        | "model.health" | "profile.changed" | "voice.output" | "theme.changed" => {
+        | "model.health" | "profile.changed" | "voice.output" | "theme.changed"
+        | "settings.changed" | "update.state" | "voice.health" | "voice.level" => {
             EventScope::Public
         }
         _ => return None,
@@ -261,7 +272,45 @@ pub struct InterfaceSurface {
     /// Entries added to the radial menu.
     #[serde(default)]
     pub radial: Vec<RadialEntry>,
+    /// Global keyboard shortcuts, working in any application (EF-22: act on
+    /// the selected text). The user can change or remove them; one already
+    /// taken is skipped with a notice.
+    #[serde(default)]
+    pub shortcuts: Vec<Shortcut>,
 }
+
+/// A global keyboard shortcut.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct Shortcut {
+    /// Identifier, unique within the plugin.
+    pub id: String,
+    /// What it does, shown in the settings.
+    pub label: String,
+    /// Default keys: modifiers among `Ctrl`, `Alt`, `Shift`, `Win`, then one
+    /// key (`A`–`Z`, `0`–`9`, `F1`–`F24`, `Space`), joined by `+`, for
+    /// example `Ctrl+Alt+R`.
+    pub keys: String,
+    /// What it does, as a radial entry.
+    pub action: RadialAction,
+}
+
+/// Plugin id of the tools the core provides itself.
+pub const CORE_PLUGIN: &str = "jarvis.core";
+
+/// Tools the core gives the model, under [`CORE_PLUGIN`]: reminders and
+/// HUD views. They go through the announcement and validation like any tool;
+/// `reminder.list` is read-only.
+pub const CORE_TOOLS: &[&str] = &[
+    "reminder.create",
+    "reminder.list",
+    "reminder.update",
+    "reminder.done",
+    "reminder.snooze",
+    "reminder.cancel",
+    "ui.show",
+];
 
 /// Theme tokens a plugin may set.
 pub const THEME_TOKENS: &[&str] = &[
@@ -462,6 +511,9 @@ pub enum ManifestError {
     /// A setting whose options or default do not match its kind.
     #[error("setting {0}: options or default do not match its kind")]
     BadSetting(String),
+    /// Keys that are not modifiers then one key, such as `Ctrl+Alt+R`.
+    #[error("shortcut {0} is not modifiers then one key")]
+    BadShortcut(String),
 }
 
 impl PluginManifest {
@@ -482,7 +534,7 @@ impl PluginManifest {
         }
         // The id becomes a folder name (`<données>/plugins/<id>/`).
         let name = meta.id.as_str().strip_prefix("jarvis.").unwrap_or_default();
-        if !is_slug(name) {
+        if !is_slug(name) || meta.id.as_str() == CORE_PLUGIN {
             return Err(ManifestError::BadId(meta.id.to_string()));
         }
         if !is_semver(&meta.version) {
@@ -496,7 +548,7 @@ impl PluginManifest {
         let interface = self
             .interface
             .as_ref()
-            .filter(|i| !i.tokens.is_empty() || !i.radial.is_empty());
+            .filter(|i| !i.tokens.is_empty() || !i.radial.is_empty() || !i.shortcuts.is_empty());
         // Settings alone are not a contribution.
         if engine.is_none() && front.is_none() && interface.is_none() {
             return Err(ManifestError::NoSurface(meta.id.to_string()));
@@ -511,6 +563,11 @@ impl PluginManifest {
                 name_check("tool", &tool.name, true)?;
                 if let Some(bad) = tool.paths.iter().find(|p| !p.starts_with('/')) {
                     return Err(ManifestError::BadPointer(bad.clone()));
+                }
+                if let Some(pointer) = &tool.confirm_when
+                    && (tool.confirm.is_none() || !pointer.starts_with('/'))
+                {
+                    return Err(ManifestError::BadPointer(pointer.clone()));
                 }
                 if tool.read_only && tool.confirm.is_some() {
                     return Err(ManifestError::ReadOnlyConfirm(tool.name.clone()));
@@ -530,7 +587,8 @@ impl PluginManifest {
             for widget in &front.widgets {
                 relative(&widget.entry)?;
                 for event in &widget.events {
-                    if !EVENT_TYPES.contains(&event.as_str()) {
+                    // `ui.show` has no scope: it is for the HUD only.
+                    if !EVENT_TYPES.contains(&event.as_str()) || event_scope(event).is_none() {
                         return Err(ManifestError::UnknownEvent(event.clone()));
                     }
                     if event_scope(event) == Some(EventScope::Conversation)
@@ -567,15 +625,34 @@ impl PluginManifest {
             }
         }
         unique("radial", interface.radial.iter().map(|r| r.id.as_str()))?;
-        for entry in &interface.radial {
-            name_check("radial", &entry.id, false)?;
-            if entry.label.trim().is_empty() {
-                return Err(ManifestError::EmptyLabel(entry.id.clone()));
+        unique(
+            "shortcut",
+            interface.shortcuts.iter().map(|s| s.id.as_str()),
+        )?;
+        for shortcut in &interface.shortcuts {
+            if !is_shortcut(&shortcut.keys) {
+                return Err(ManifestError::BadShortcut(shortcut.keys.clone()));
             }
-            let (kind, name, known) = match &entry.action {
+        }
+        let entries = interface
+            .radial
+            .iter()
+            .map(|r| ("radial", &r.id, &r.label, &r.action))
+            .chain(
+                interface
+                    .shortcuts
+                    .iter()
+                    .map(|s| ("shortcut", &s.id, &s.label, &s.action)),
+            );
+        for (what, id, label, action) in entries {
+            name_check(what, id, false)?;
+            if label.trim().is_empty() {
+                return Err(ManifestError::EmptyLabel(id.clone()));
+            }
+            let (kind, name, known) = match action {
                 RadialAction::Prompt(text) => {
                     if text.trim().is_empty() {
-                        return Err(ManifestError::EmptyLabel(entry.id.clone()));
+                        return Err(ManifestError::EmptyLabel(id.clone()));
                     }
                     continue;
                 }
@@ -645,6 +722,32 @@ fn is_template(s: &str) -> bool {
         rest = &after[close + 1..];
     }
     true
+}
+
+fn is_shortcut(keys: &str) -> bool {
+    let parts: Vec<&str> = keys.split('+').collect();
+    let Some((key, modifiers)) = parts.split_last() else {
+        return false;
+    };
+    let mut seen = Vec::new();
+    for modifier in modifiers {
+        if !["Ctrl", "Alt", "Shift", "Win"].contains(modifier) || seen.contains(modifier) {
+            return false;
+        }
+        seen.push(modifier);
+    }
+    let function = key
+        .strip_prefix('F')
+        .and_then(|n| n.parse::<u8>().ok())
+        .is_some_and(|n| (1..=24).contains(&n));
+    let single = key.len() == 1
+        && key
+            .chars()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit());
+    // A bare letter would catch normal typing: at least one modifier, and
+    // not Shift alone.
+    let modified = !modifiers.is_empty() && modifiers != ["Shift"];
+    (single || function || *key == "Space") && (modified || function)
 }
 
 fn is_hex_color(s: &str) -> bool {

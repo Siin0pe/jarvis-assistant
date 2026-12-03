@@ -3,7 +3,19 @@
 /**
  * State of the model server.
  */
-export type ModelHealth = { "state": "stopped" } | { "state": "starting" } | { "state": "ready" } | { "state": "degraded", 
+export type ModelHealth = { "state": "stopped" } | { "state": "downloading", 
+/**
+ * The file.
+ */
+file: string, 
+/**
+ * Bytes downloaded.
+ */
+doneBytes: number, 
+/**
+ * Size, when known.
+ */
+totalBytes: number | null, } | { "state": "starting" } | { "state": "ready" } | { "state": "degraded", 
 /**
  * What is wrong.
  */

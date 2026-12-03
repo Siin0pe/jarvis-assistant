@@ -5,14 +5,16 @@
 use serde_json::json;
 
 use crate::event::{Event, EventEnvelope};
+use crate::ids::ReminderId;
 use crate::ids::{ModelProfileId, PlanId, PluginId, ToolCallId, TurnId};
 use crate::model::ModelHealth;
 use crate::permission::{
     Decision, PermissionReason, PermissionRequest, PlannedCall, ToolPlan, UserDecision,
 };
+use crate::reminder::{Reminder, ReminderState, Repeat, Weekday};
 use crate::tool::{ToolCall, ToolContent, ToolResult};
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
-use crate::voice::ListenState;
+use crate::voice::{Lang, ListenState};
 
 /// Builds envelopes with increasing `seq` and `tsMs`.
 struct Script {
@@ -62,6 +64,7 @@ fn delete_call(decision: Option<Decision>) -> ToolCall {
         tool: "files.delete".into(),
         arguments: json!({ "path": "C:\\Users\\me\\Documents\\brouillon.docx" }),
         decision,
+        summary: Some("Supprimer Documents\\brouillon.docx".into()),
     }
 }
 
@@ -80,6 +83,7 @@ pub fn full_turn() -> Vec<EventEnvelope> {
             Event::TurnStarted {
                 input: UserInput::Voice {
                     text: "Quelle heure est-il ?".into(),
+                    lang: Lang::Fr,
                 },
             },
         )
@@ -138,6 +142,7 @@ pub fn permission_ask() -> Vec<EventEnvelope> {
             Event::TurnStarted {
                 input: UserInput::Voice {
                     text: "Supprime mon brouillon".into(),
+                    lang: Lang::Fr,
                 },
             },
         )
@@ -166,6 +171,11 @@ pub fn permission_ask() -> Vec<EventEnvelope> {
                     call_id: ToolCallId::new("call-1"),
                     content: text("Supprimé, récupérable dans la corbeille."),
                     is_error: false,
+                    undo: Some(crate::tool::Undo {
+                        tool: "files.restore".into(),
+                        arguments: json!({ "path": "C:\\Users\\me\\Documents\\brouillon.docx" }),
+                        label: "Restaurer brouillon.docx".into(),
+                    }),
                 },
             },
         )
@@ -200,6 +210,7 @@ pub fn interrupted_turn() -> Vec<EventEnvelope> {
         tool: "pdf.read".into(),
         arguments: json!({ "path": "C:\\Users\\me\\Documents\\rapport.pdf" }),
         decision: Some(Decision::Allow),
+        summary: Some("Lire rapport.pdf".into()),
     };
     let progress = |page: u32| Event::ToolProgress {
         call_id: ToolCallId::new("call-2"),
@@ -361,6 +372,130 @@ pub fn idle_events() -> Vec<EventEnvelope> {
         .done()
 }
 
+fn reminder(state: ReminderState, due_at_ms: u64) -> Reminder {
+    Reminder {
+        id: ReminderId::new("rem-1"),
+        text: "appeler Paul".into(),
+        due_at_ms,
+        time_zone: "Europe/Paris".into(),
+        repeat: Some(Repeat::Week {
+            days: vec![Weekday::Mon],
+        }),
+        state,
+        spoken: true,
+        created_at_ms: 1_796_000_000_000,
+        rang_at_ms: Some(1_796_302_800_000),
+    }
+}
+
+/// A weekly reminder rings while Jarvis is idle; it is said aloud, Jarvis
+/// keeps listening, and "dans dix minutes" snoozes it without the wake word.
+#[must_use]
+#[allow(clippy::too_many_lines)] // one long scenario reads better in one piece
+pub fn reminder_due() -> Vec<EventEnvelope> {
+    let snooze = ToolCall {
+        id: ToolCallId::new("call-3"),
+        plugin_id: PluginId::new(crate::plugin::CORE_PLUGIN),
+        tool: "reminder.snooze".into(),
+        arguments: json!({ "id": "rem-1", "minutes": 10 }),
+        decision: Some(Decision::Allow),
+        summary: Some("Reporter « appeler Paul » de 10 minutes".into()),
+    };
+    let plan = ToolPlan {
+        id: PlanId::new("plan-3"),
+        calls: vec![PlannedCall {
+            call: ToolCall {
+                decision: None,
+                ..snooze.clone()
+            },
+            summary: "reporter « appeler Paul » de 10 minutes".into(),
+            read_only: false,
+            reason: None,
+            needs_validation: false,
+        }],
+        announcement: "Je reporte le rappel de dix minutes.".into(),
+    };
+    let ended = |total_ms| Event::TurnEnded {
+        status: TurnStatus::Done,
+        latency: LatencyStats {
+            first_token_ms: None,
+            first_word_ms: Some(180),
+            total_ms,
+        },
+        error: None,
+    };
+    Script::new(None)
+        .after(
+            0,
+            Event::ReminderDue {
+                reminder: reminder(ReminderState::Ringing, 1_796_302_800_000),
+                missed: false,
+            },
+        )
+        .turn("turn-6")
+        .after(
+            5,
+            Event::TurnStarted {
+                input: UserInput::Reminder {
+                    reminder_id: ReminderId::new("rem-1"),
+                    text: "appeler Paul".into(),
+                },
+            },
+        )
+        .after(
+            1,
+            Event::TurnDelta {
+                text: "Rappel : appeler Paul.".into(),
+            },
+        )
+        .after(170, Event::SpeechState { speaking: true })
+        .after(1_500, Event::SpeechState { speaking: false })
+        .after(1, ended(1_680))
+        .after(
+            1,
+            Event::ListenState {
+                state: ListenState::Active,
+            },
+        )
+        .turn("turn-7")
+        .after(
+            2_300,
+            Event::TurnStarted {
+                input: UserInput::Voice {
+                    text: "Dans dix minutes".into(),
+                    lang: Lang::Fr,
+                },
+            },
+        )
+        .after(700, Event::ToolPlan { plan })
+        .after(5, Event::ToolCall { call: snooze })
+        .after(
+            20,
+            Event::ToolResult {
+                result: ToolResult {
+                    call_id: ToolCallId::new("call-3"),
+                    content: text("Rappel reporté à 15 h 10."),
+                    is_error: false,
+                    undo: None,
+                },
+            },
+        )
+        .after(
+            1,
+            Event::ReminderChanged {
+                reminder: reminder(ReminderState::Scheduled, 1_796_303_400_000),
+            },
+        )
+        .after(
+            400,
+            Event::TurnDelta {
+                text: "C'est noté, je te le redis à 15 h 10.".into(),
+            },
+        )
+        .after(10, ended(2_900))
+        .done()
+}
+
 /// Every scenario, by fixture name.
 #[must_use]
 pub fn all() -> Vec<(&'static str, Vec<EventEnvelope>)> {
@@ -368,6 +503,7 @@ pub fn all() -> Vec<(&'static str, Vec<EventEnvelope>)> {
         ("full_turn", full_turn()),
         ("permission_ask", permission_ask()),
         ("interrupted_turn", interrupted_turn()),
+        ("reminder_due", reminder_due()),
         ("failed_turn", failed_turn()),
         ("idle_events", idle_events()),
     ]

@@ -21,7 +21,7 @@ mcp = [{ name = "search", bin = "jarvis-websearch" }]
 skills = "skills/"
 hooks = ["turn.after"]
 tools = [
-  { name = "search.save", confirm = "delete_file", paths = ["/path"], summary = "Enregistrer dans {/path}" },
+  { name = "search.save", confirm = "delete_file", confirm_when = "/overwrite", paths = ["/path"], summary = "Enregistrer dans {/path}" },
   { name = "search.query", read_only = true, summary = "Chercher « {/query} »" },
 ]
 
@@ -35,6 +35,7 @@ radial = [
   { id = "last", label = "Dernière recherche", action = { tool = "search.query" } },
   { id = "panel", label = "Résultats", action = { widget = "results" } },
 ]
+shortcuts = [{ id = "search-selection", label = "Chercher la sélection", keys = "Ctrl+Alt+S", action = { tool = "search.query" } }]
 
 [[settings]]
 key = "region"
@@ -280,9 +281,13 @@ fn a_read_only_tool_needs_no_confirmation() {
 
 #[test]
 fn every_event_has_a_widget_scope() {
-    for event in EVENT_TYPES {
+    for event in EVENT_TYPES.iter().filter(|e| **e != "ui.show") {
         assert!(event_scope(event).is_some(), "{event}");
     }
+    assert!(matches!(
+        with("\"listen.state\"]", "\"ui.show\"]"),
+        Err(ManifestError::UnknownEvent(_))
+    ));
     assert_eq!(event_scope("tool.result"), Some(EventScope::OwnCalls));
 }
 
@@ -364,5 +369,62 @@ fn settings_match_their_kind() {
     assert!(matches!(
         with("key = \"api_key\"", "key = \"region\""),
         Err(ManifestError::Duplicate { .. })
+    ));
+}
+
+#[test]
+fn shortcuts_need_a_modifier_and_one_key() {
+    for bad in [
+        "S",
+        "Shift+S",
+        "Ctrl+",
+        "Ctrl+Ctrl+S",
+        "Ctrl+Alt+Enter",
+        "Meta+S",
+        "Ctrl+F25",
+    ] {
+        assert!(
+            matches!(
+                with("keys = \"Ctrl+Alt+S\"", &format!("keys = \"{bad}\"")),
+                Err(ManifestError::BadShortcut(_))
+            ),
+            "{bad}"
+        );
+    }
+    for good in ["F9", "Win+Space", "Ctrl+Shift+1"] {
+        assert!(
+            with("keys = \"Ctrl+Alt+S\"", &format!("keys = \"{good}\"")).is_ok(),
+            "{good}"
+        );
+    }
+    assert!(matches!(
+        with(
+            "action = { tool = \"search.query\" } }]",
+            "action = { tool = \"search.none\" } }]"
+        ),
+        Err(ManifestError::UnknownTarget { kind: "tool", .. })
+    ));
+}
+
+#[test]
+fn confirm_when_needs_confirm_and_a_pointer() {
+    assert!(matches!(
+        with(
+            "confirm_when = \"/overwrite\"",
+            "confirm_when = \"overwrite\""
+        ),
+        Err(ManifestError::BadPointer(_))
+    ));
+    assert!(matches!(
+        with("confirm = \"delete_file\", confirm_when", "confirm_when"),
+        Err(ManifestError::BadPointer(_))
+    ));
+}
+
+#[test]
+fn the_core_id_is_reserved() {
+    assert!(matches!(
+        with("id = \"jarvis.websearch\"", "id = \"jarvis.core\""),
+        Err(ManifestError::BadId(_))
     ));
 }

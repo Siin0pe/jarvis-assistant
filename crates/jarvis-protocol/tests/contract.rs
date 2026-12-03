@@ -7,7 +7,37 @@ use jarvis_protocol::{
     ToolCallId, ToolContent, ToolPlan, ToolResult, TurnId, TurnStatus, UserDecision, UserInput,
     ValidationMode, VoiceEvent, VoiceMode, check_version,
 };
+use jarvis_protocol::{
+    CoreSettings, HudView, Lang, Notice, NoticeId, NoticeLevel, Reminder, ReminderDraft,
+    ReminderId, ReminderState, Repeat, Undo, UpdateState, VoiceHealth, Weekday,
+};
 use serde_json::json;
+
+fn reminder() -> Reminder {
+    Reminder {
+        id: ReminderId::new("r1"),
+        text: "appeler Paul".into(),
+        due_at_ms: 1_796_302_800_000,
+        time_zone: "Europe/Paris".into(),
+        repeat: Some(Repeat::Week {
+            days: vec![Weekday::Mon, Weekday::Thu],
+        }),
+        state: ReminderState::Ringing,
+        spoken: true,
+        created_at_ms: 1_796_000_000_000,
+        rang_at_ms: None,
+    }
+}
+
+fn draft() -> ReminderDraft {
+    ReminderDraft {
+        text: "appeler Paul".into(),
+        due_at_ms: 1_796_302_800_000,
+        time_zone: None,
+        repeat: None,
+        spoken: true,
+    }
+}
 
 fn call() -> ToolCall {
     ToolCall {
@@ -16,6 +46,7 @@ fn call() -> ToolCall {
         tool: "files.delete".into(),
         arguments: json!({ "path": "a.txt" }),
         decision: None,
+        summary: Some("Supprimer a.txt".into()),
     }
 }
 
@@ -73,6 +104,11 @@ fn events_use_spec_names() {
                     call_id: ToolCallId::new("c1"),
                     content: vec![ToolContent::Text { text: "ok".into() }],
                     is_error: false,
+                    undo: Some(Undo {
+                        tool: "files.restore".into(),
+                        arguments: json!({ "path": "a.txt" }),
+                        label: "Restaurer a.txt".into(),
+                    }),
                 },
             },
             "tool.result",
@@ -144,6 +180,62 @@ fn events_use_spec_names() {
             },
             "theme.changed",
         ),
+        (
+            Event::Notice {
+                notice: Notice {
+                    id: NoticeId::new("n1"),
+                    plugin_id: None,
+                    level: NoticeLevel::Warning,
+                    text: "Le plugin Mail a été désactivé après trois arrêts.".into(),
+                    spoken: false,
+                },
+            },
+            "notice",
+        ),
+        (
+            Event::ReminderDue {
+                reminder: reminder(),
+                missed: true,
+            },
+            "reminder.due",
+        ),
+        (
+            Event::ReminderChanged {
+                reminder: reminder(),
+            },
+            "reminder.changed",
+        ),
+        (
+            Event::SettingsChanged {
+                settings: CoreSettings::default(),
+            },
+            "settings.changed",
+        ),
+        (
+            Event::UpdateState {
+                state: UpdateState::Checking,
+            },
+            "update.state",
+        ),
+        (
+            Event::VoiceHealth {
+                health: VoiceHealth::Ready,
+            },
+            "voice.health",
+        ),
+        (
+            Event::VoiceLevel {
+                input: 0,
+                output: 70,
+            },
+            "voice.level",
+        ),
+        (
+            Event::UiShow {
+                view: HudView::Fullscreen,
+            },
+            "ui.show",
+        ),
     ];
     let names: Vec<String> = cases.iter().map(|(event, _)| type_of(event)).collect();
     for (event, name) in &cases {
@@ -165,6 +257,8 @@ fn voice_events_use_spec_names() {
         (
             VoiceEvent::Final {
                 text: "bonjour".into(),
+                lang: Lang::Fr,
+                speech_end_ms: 1_796_302_800_000,
             },
             "voice.final",
         ),
@@ -176,6 +270,20 @@ fn voice_events_use_spec_names() {
             "tts.started",
         ),
         (VoiceEvent::TtsEnded { turn_id: turn }, "tts.ended"),
+        (VoiceEvent::SpeechStart, "voice.speech_start"),
+        (
+            VoiceEvent::Health {
+                health: VoiceHealth::NoDevice,
+            },
+            "voice.health",
+        ),
+        (
+            VoiceEvent::Level {
+                input: 40,
+                output: 0,
+            },
+            "voice.level",
+        ),
     ];
     for (event, name) in cases {
         assert_eq!(type_of(&event), name);
@@ -199,7 +307,10 @@ fn commands_use_spec_names() {
         (Command::VoicePtt { pressed: true }, "voice.ptt"),
         (
             Command::TurnSubmit {
-                input: UserInput::Voice { text: "hi".into() },
+                input: UserInput::Voice {
+                    text: "hi".into(),
+                    lang: Lang::En,
+                },
             },
             "turn.submit",
         ),
@@ -297,6 +408,53 @@ fn commands_use_spec_names() {
             },
             "permission.update",
         ),
+        (
+            Command::ReminderList {
+                include_ended: false,
+            },
+            "reminder.list",
+        ),
+        (
+            Command::ReminderCreate { draft: draft() },
+            "reminder.create",
+        ),
+        (
+            Command::ReminderUpdate {
+                id: ReminderId::new("r1"),
+                draft: draft(),
+            },
+            "reminder.update",
+        ),
+        (
+            Command::ReminderDone {
+                id: ReminderId::new("r1"),
+            },
+            "reminder.done",
+        ),
+        (
+            Command::ReminderSnooze {
+                id: ReminderId::new("r1"),
+                minutes: 10,
+            },
+            "reminder.snooze",
+        ),
+        (
+            Command::ReminderCancel {
+                id: ReminderId::new("r1"),
+            },
+            "reminder.cancel",
+        ),
+        (Command::SettingsGet, "settings.get"),
+        (
+            Command::SettingsUpdate {
+                settings: CoreSettings::default(),
+            },
+            "settings.update",
+        ),
+        (Command::AudioDevices, "audio.devices"),
+        (Command::UpdateCheck, "update.check"),
+        (Command::UpdateInstall, "update.install"),
+        (Command::HudVisibility { visible: false }, "hud.visibility"),
     ];
     for (command, name) in cases {
         assert_eq!(type_of(&command), name);
@@ -432,4 +590,48 @@ fn validation_settings_and_rules() {
         "protectedFolders": []
     });
     assert!(serde_json::from_value::<PermissionSettings>(old).is_err());
+}
+
+#[test]
+fn reminders_from_the_hud() {
+    // A HUD form sends a draft without `spoken`: said aloud by default.
+    let command: Command = serde_json::from_value(json!({
+        "type": "reminder.create",
+        "draft": {
+            "text": "sortir les poubelles",
+            "dueAtMs": 1_796_302_800_000_u64,
+            "timeZone": "Europe/Paris",
+            "repeat": { "every": "week", "days": ["tue"] }
+        }
+    }))
+    .unwrap();
+    let Command::ReminderCreate { draft } = command else {
+        panic!("{command:?}")
+    };
+    assert!(draft.spoken);
+    assert_eq!(
+        draft.repeat,
+        Some(Repeat::Week {
+            days: vec![Weekday::Tue]
+        })
+    );
+    assert_eq!(
+        serde_json::to_value(Repeat::Month { day: 31 }).unwrap(),
+        json!({ "every": "month", "day": 31 })
+    );
+    let list: Command = serde_json::from_value(json!({ "type": "reminder.list" })).unwrap();
+    assert_eq!(
+        list,
+        Command::ReminderList {
+            include_ended: false
+        }
+    );
+}
+
+#[test]
+fn core_settings_refuse_unknown_fields() {
+    let mut value = serde_json::to_value(CoreSettings::default()).unwrap();
+    assert_eq!(value["idleTimeoutMs"], 8_000);
+    value["wakeWord"] = json!("Friday");
+    assert!(serde_json::from_value::<CoreSettings>(value).is_err());
 }

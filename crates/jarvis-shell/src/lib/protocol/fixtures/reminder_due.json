@@ -1,0 +1,221 @@
+[
+  {
+    "seq": 1,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "reminder.due",
+      "reminder": {
+        "id": "rem-1",
+        "text": "appeler Paul",
+        "dueAtMs": 1796302800000,
+        "timeZone": "Europe/Paris",
+        "repeat": {
+          "every": "week",
+          "days": [
+            "mon"
+          ]
+        },
+        "state": "ringing",
+        "spoken": true,
+        "createdAtMs": 1796000000000,
+        "rangAtMs": 1796302800000
+      },
+      "missed": false
+    }
+  },
+  {
+    "seq": 2,
+    "tsMs": 10005,
+    "turnId": "turn-6",
+    "event": {
+      "type": "turn.started",
+      "input": {
+        "source": "reminder",
+        "reminderId": "rem-1",
+        "text": "appeler Paul"
+      }
+    }
+  },
+  {
+    "seq": 3,
+    "tsMs": 10006,
+    "turnId": "turn-6",
+    "event": {
+      "type": "turn.delta",
+      "text": "Rappel : appeler Paul."
+    }
+  },
+  {
+    "seq": 4,
+    "tsMs": 10176,
+    "turnId": "turn-6",
+    "event": {
+      "type": "speech.state",
+      "speaking": true
+    }
+  },
+  {
+    "seq": 5,
+    "tsMs": 11676,
+    "turnId": "turn-6",
+    "event": {
+      "type": "speech.state",
+      "speaking": false
+    }
+  },
+  {
+    "seq": 6,
+    "tsMs": 11677,
+    "turnId": "turn-6",
+    "event": {
+      "type": "turn.ended",
+      "status": "done",
+      "latency": {
+        "firstTokenMs": null,
+        "firstWordMs": 180,
+        "totalMs": 1680
+      },
+      "error": null
+    }
+  },
+  {
+    "seq": 7,
+    "tsMs": 11678,
+    "turnId": "turn-6",
+    "event": {
+      "type": "listen.state",
+      "state": "active"
+    }
+  },
+  {
+    "seq": 8,
+    "tsMs": 13978,
+    "turnId": "turn-7",
+    "event": {
+      "type": "turn.started",
+      "input": {
+        "source": "voice",
+        "text": "Dans dix minutes",
+        "lang": "fr"
+      }
+    }
+  },
+  {
+    "seq": 9,
+    "tsMs": 14678,
+    "turnId": "turn-7",
+    "event": {
+      "type": "tool.plan",
+      "plan": {
+        "id": "plan-3",
+        "calls": [
+          {
+            "call": {
+              "id": "call-3",
+              "pluginId": "jarvis.core",
+              "tool": "reminder.snooze",
+              "arguments": {
+                "id": "rem-1",
+                "minutes": 10
+              },
+              "decision": null,
+              "summary": "Reporter « appeler Paul » de 10 minutes"
+            },
+            "summary": "reporter « appeler Paul » de 10 minutes",
+            "readOnly": false,
+            "reason": null,
+            "needsValidation": false
+          }
+        ],
+        "announcement": "Je reporte le rappel de dix minutes."
+      }
+    }
+  },
+  {
+    "seq": 10,
+    "tsMs": 14683,
+    "turnId": "turn-7",
+    "event": {
+      "type": "tool.call",
+      "call": {
+        "id": "call-3",
+        "pluginId": "jarvis.core",
+        "tool": "reminder.snooze",
+        "arguments": {
+          "id": "rem-1",
+          "minutes": 10
+        },
+        "decision": "allow",
+        "summary": "Reporter « appeler Paul » de 10 minutes"
+      }
+    }
+  },
+  {
+    "seq": 11,
+    "tsMs": 14703,
+    "turnId": "turn-7",
+    "event": {
+      "type": "tool.result",
+      "result": {
+        "callId": "call-3",
+        "content": [
+          {
+            "type": "text",
+            "text": "Rappel reporté à 15 h 10."
+          }
+        ],
+        "isError": false,
+        "undo": null
+      }
+    }
+  },
+  {
+    "seq": 12,
+    "tsMs": 14704,
+    "turnId": "turn-7",
+    "event": {
+      "type": "reminder.changed",
+      "reminder": {
+        "id": "rem-1",
+        "text": "appeler Paul",
+        "dueAtMs": 1796303400000,
+        "timeZone": "Europe/Paris",
+        "repeat": {
+          "every": "week",
+          "days": [
+            "mon"
+          ]
+        },
+        "state": "scheduled",
+        "spoken": true,
+        "createdAtMs": 1796000000000,
+        "rangAtMs": 1796302800000
+      }
+    }
+  },
+  {
+    "seq": 13,
+    "tsMs": 15104,
+    "turnId": "turn-7",
+    "event": {
+      "type": "turn.delta",
+      "text": "C'est noté, je te le redis à 15 h 10."
+    }
+  },
+  {
+    "seq": 14,
+    "tsMs": 15114,
+    "turnId": "turn-7",
+    "event": {
+      "type": "turn.ended",
+      "status": "done",
+      "latency": {
+        "firstTokenMs": null,
+        "firstWordMs": 180,
+        "totalMs": 2900
+      },
+      "error": null
+    }
+  }
+]

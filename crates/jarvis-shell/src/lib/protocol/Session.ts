@@ -16,10 +16,6 @@ id: SessionId,
  */
 turns: Array<Turn>, 
 /**
- * `false` when the user cut the assistant's voice: answers are text only (EF-14).
- */
-voiceEnabled: boolean, 
-/**
  * Model profile in use.
  */
 profile: ModelProfileId, 

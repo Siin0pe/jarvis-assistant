@@ -12,12 +12,13 @@ use tokio_util::sync::CancellationToken;
 
 use crate::ids::{PluginId, TurnId};
 use crate::model::{ModelHealth, ModelProfile};
+use crate::settings::{AudioDevice, CoreSettings, PluginNotice};
 use crate::traits::{
     Engine, EngineError, EngineEvent, ModelError, ModelServer, PluginEngineSpec, TurnContext,
     VoiceError, VoiceLink,
 };
 use crate::turn::TurnStatus;
-use crate::voice::{ListenState, VoiceEvent, VoiceMode};
+use crate::voice::{Lang, ListenState, VoiceEvent, VoiceMode};
 
 pub mod scenarios;
 
@@ -32,6 +33,8 @@ pub struct MockEngine {
     script: Vec<EngineEvent>,
     delay: Duration,
     plugins: Mutex<Vec<PluginEngineSpec>>,
+    notices: mpsc::UnboundedSender<(PluginId, PluginNotice)>,
+    notice_receiver: Mutex<Option<mpsc::UnboundedReceiver<(PluginId, PluginNotice)>>>,
 }
 
 impl MockEngine {
@@ -46,10 +49,13 @@ impl MockEngine {
                 usage: None,
             });
         }
+        let (notices, receiver) = mpsc::unbounded_channel();
         Self {
             script,
             delay,
             plugins: Mutex::default(),
+            notices,
+            notice_receiver: Mutex::new(Some(receiver)),
         }
     }
 
@@ -61,6 +67,12 @@ impl MockEngine {
             .map(|w| EngineEvent::TextDelta(w.to_owned()))
             .collect();
         Self::new(words, delay)
+    }
+
+    /// Sends a plugin notice to the core, as a plugin's MCP server would.
+    pub fn notify(&self, plugin_id: PluginId, notice: PluginNotice) {
+        // The receiver may be gone at the end of a test; not an error for a mock.
+        let _ = self.notices.send((plugin_id, notice));
     }
 
     /// Plugins currently registered.
@@ -110,13 +122,19 @@ impl Engine for MockEngine {
     async fn unregister(&self, plugin_id: &PluginId) {
         lock(&self.plugins).retain(|p| &p.plugin_id != plugin_id);
     }
+
+    fn take_notices(&self) -> Option<mpsc::UnboundedReceiver<(PluginId, PluginNotice)>> {
+        lock(&self.notice_receiver).take()
+    }
 }
 
 /// Records what the core asks the voice chain, and emits events on demand.
 #[derive(Debug)]
 pub struct MockVoiceLink {
-    spoken: Mutex<Vec<(TurnId, String)>>,
+    spoken: Mutex<Vec<(TurnId, String, Lang)>>,
     stops: Mutex<u32>,
+    settings: Mutex<Option<CoreSettings>>,
+    levels: Mutex<bool>,
     mode: Mutex<VoiceMode>,
     listen: Mutex<ListenState>,
     ptt: Mutex<bool>,
@@ -130,6 +148,8 @@ impl Default for MockVoiceLink {
         Self {
             spoken: Mutex::default(),
             stops: Mutex::default(),
+            settings: Mutex::default(),
+            levels: Mutex::default(),
             mode: Mutex::new(VoiceMode::Listen),
             listen: Mutex::new(ListenState::Idle),
             ptt: Mutex::default(),
@@ -146,10 +166,22 @@ impl MockVoiceLink {
         let _ = self.sender.send(event);
     }
 
-    /// Sentences spoken so far, with their turn.
+    /// Sentences spoken so far, with their turn and language.
     #[must_use]
-    pub fn spoken(&self) -> Vec<(TurnId, String)> {
+    pub fn spoken(&self) -> Vec<(TurnId, String, Lang)> {
         lock(&self.spoken).clone()
+    }
+
+    /// Settings last applied by the core.
+    #[must_use]
+    pub fn settings(&self) -> Option<CoreSettings> {
+        lock(&self.settings).clone()
+    }
+
+    /// Whether sound levels are reported.
+    #[must_use]
+    pub fn levels_reported(&self) -> bool {
+        *lock(&self.levels)
     }
 
     /// Number of `stop` calls.
@@ -179,8 +211,8 @@ impl MockVoiceLink {
 
 #[async_trait]
 impl VoiceLink for MockVoiceLink {
-    async fn speak(&self, text: String, turn_id: TurnId) -> Result<(), VoiceError> {
-        lock(&self.spoken).push((turn_id, text));
+    async fn speak(&self, text: String, turn_id: TurnId, lang: Lang) -> Result<(), VoiceError> {
+        lock(&self.spoken).push((turn_id, text, lang));
         Ok(())
     }
 
@@ -199,6 +231,23 @@ impl VoiceLink for MockVoiceLink {
 
     async fn push_to_talk(&self, pressed: bool) {
         *lock(&self.ptt) = pressed;
+    }
+
+    async fn configure(&self, settings: &CoreSettings) -> Result<(), VoiceError> {
+        *lock(&self.settings) = Some(settings.clone());
+        Ok(())
+    }
+
+    async fn input_devices(&self) -> Vec<AudioDevice> {
+        vec![AudioDevice {
+            id: "default".into(),
+            name: "Microphone".into(),
+            is_default: true,
+        }]
+    }
+
+    async fn report_levels(&self, enabled: bool) {
+        *lock(&self.levels) = enabled;
     }
 
     fn take_events(&self) -> Option<mpsc::UnboundedReceiver<VoiceEvent>> {

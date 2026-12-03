@@ -7,7 +7,8 @@
       "type": "turn.started",
       "input": {
         "source": "voice",
-        "text": "Supprime mon brouillon"
+        "text": "Supprime mon brouillon",
+        "lang": "fr"
       }
     }
   },
@@ -28,7 +29,8 @@
               "arguments": {
                 "path": "C:\\Users\\me\\Documents\\brouillon.docx"
               },
-              "decision": null
+              "decision": null,
+              "summary": "Supprimer Documents\\brouillon.docx"
             },
             "summary": "supprimer Documents\\brouillon.docx",
             "readOnly": false,
@@ -58,7 +60,8 @@
                 "arguments": {
                   "path": "C:\\Users\\me\\Documents\\brouillon.docx"
                 },
-                "decision": null
+                "decision": null,
+                "summary": "Supprimer Documents\\brouillon.docx"
               },
               "summary": "supprimer Documents\\brouillon.docx",
               "readOnly": false,
@@ -113,7 +116,8 @@
         "arguments": {
           "path": "C:\\Users\\me\\Documents\\brouillon.docx"
         },
-        "decision": "allow"
+        "decision": "allow",
+        "summary": "Supprimer Documents\\brouillon.docx"
       }
     }
   },
@@ -131,7 +135,14 @@
             "text": "Supprimé, récupérable dans la corbeille."
           }
         ],
-        "isError": false
+        "isError": false,
+        "undo": {
+          "tool": "files.restore",
+          "arguments": {
+            "path": "C:\\Users\\me\\Documents\\brouillon.docx"
+          },
+          "label": "Restaurer brouillon.docx"
+        }
       }
     }
   },

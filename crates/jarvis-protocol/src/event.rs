@@ -7,9 +7,11 @@ use crate::ids::{ModelProfileId, PlanId, PluginId, ToolCallId, TurnId};
 use crate::model::ModelHealth;
 use crate::permission::{PermissionRequest, ToolPlan, UserDecision};
 use crate::plugin::PluginState;
+use crate::reminder::Reminder;
+use crate::settings::{CoreSettings, HudView, Notice, UpdateState};
 use crate::tool::{ToolCall, ToolResult};
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
-use crate::voice::ListenState;
+use crate::voice::{ListenState, VoiceHealth};
 
 /// The `type` of every [`Event`], for checks such as the widgets' event lists.
 pub const EVENT_TYPES: &[&str] = &[
@@ -30,6 +32,14 @@ pub const EVENT_TYPES: &[&str] = &[
     "profile.changed",
     "voice.output",
     "theme.changed",
+    "notice",
+    "reminder.due",
+    "reminder.changed",
+    "settings.changed",
+    "update.state",
+    "voice.health",
+    "voice.level",
+    "ui.show",
 ];
 
 /// An event with what every component needs to join logs (ENF-10).
@@ -140,7 +150,8 @@ pub enum Event {
         /// The new state.
         state: ListenState,
     },
-    /// Telemetry for the HUD (EF-13), every second while the HUD is visible.
+    /// Telemetry for the HUD (EF-13), every second while the HUD is visible
+    /// (`hud.visibility`).
     #[serde(rename = "telemetry.tick")]
     TelemetryTick {
         /// VRAM used, in MiB.
@@ -183,6 +194,64 @@ pub enum Event {
     ThemeChanged {
         /// The plugin whose theme is used, `None` for the Jarvis theme.
         plugin_id: Option<PluginId>,
+    },
+    /// Something to tell the user without being asked.
+    #[serde(rename = "notice")]
+    Notice {
+        /// The notice.
+        notice: Notice,
+    },
+    /// A reminder is due: the HUD shows it with "C'est fait" and "Plus
+    /// tard" until answered; it is said aloud as a turn
+    /// (`UserInput::Reminder`) when `spoken`, outside quiet hours, voice on,
+    /// once no turn runs. At start, missed reminders come with `missed` and
+    /// are said together.
+    #[serde(rename = "reminder.due")]
+    ReminderDue {
+        /// The reminder, `ringing`.
+        reminder: Reminder,
+        /// Due while Jarvis was not running.
+        missed: bool,
+    },
+    /// A reminder was created, changed, snoozed, done or cancelled, from
+    /// the HUD, the CLI or by voice.
+    #[serde(rename = "reminder.changed")]
+    ReminderChanged {
+        /// The reminder as it is now.
+        reminder: Reminder,
+    },
+    /// The core settings changed.
+    #[serde(rename = "settings.changed")]
+    SettingsChanged {
+        /// The new settings.
+        settings: CoreSettings,
+    },
+    /// The update of Jarvis moved on.
+    #[serde(rename = "update.state")]
+    UpdateState {
+        /// Where it stands.
+        state: UpdateState,
+    },
+    /// The voice chain changed state.
+    #[serde(rename = "voice.health")]
+    VoiceHealth {
+        /// The new state.
+        health: VoiceHealth,
+    },
+    /// Sound levels for the orb, relayed while the HUD is visible.
+    #[serde(rename = "voice.level")]
+    VoiceLevel {
+        /// Microphone, 0 to 100.
+        input: u8,
+        /// Jarvis's voice, 0 to 100.
+        output: u8,
+    },
+    /// Jarvis asks the HUD to open a view ("Jarvis, plein écran"), from the
+    /// core tool `ui.show`.
+    #[serde(rename = "ui.show")]
+    UiShow {
+        /// The view.
+        view: HudView,
     },
     /// The assistant's voice was cut or restored (EF-14), by `voice.output`
     /// or by a spoken request.

@@ -4,8 +4,11 @@ import type { ModelHealth } from "./ModelHealth";
 import type { ModelProfileId } from "./ModelProfileId";
 import type { PermissionRequest } from "./PermissionRequest";
 import type { PluginId } from "./PluginId";
+import type { Reminder } from "./Reminder";
 import type { SessionId } from "./SessionId";
 import type { TurnId } from "./TurnId";
+import type { UpdateState } from "./UpdateState";
+import type { VoiceHealth } from "./VoiceHealth";
 import type { VoiceMode } from "./VoiceMode";
 
 /**
@@ -47,4 +50,16 @@ model: ModelHealth,
 /**
  * Plugin whose theme is used, `None` for the Jarvis theme.
  */
-theme: PluginId | null, };
+theme: PluginId | null, 
+/**
+ * Voice chain state.
+ */
+voice: VoiceHealth, 
+/**
+ * Reminders ringing, not yet answered.
+ */
+ringing: Array<Reminder>, 
+/**
+ * Where the update stands.
+ */
+update: UpdateState, };

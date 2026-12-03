@@ -3,4 +3,4 @@
 /**
  * What a plugin reaches outside its process (the "Accès" column, spec §6.4).
  */
-export type PluginPermission = "network" | "files" | "screen" | "system_commands" | "office" | "mail" | "agenda" | "clipboard" | "conversation";
+export type PluginPermission = "network" | "files" | "screen" | "system_commands" | "office" | "mail" | "agenda" | "clipboard" | "conversation" | "notify";

@@ -49,6 +49,16 @@ pub struct ModelProfile {
 pub enum ModelHealth {
     /// Not running.
     Stopped,
+    /// Downloading the model files (`models.lock`, first start or a new
+    /// profile): the model is unavailable meanwhile.
+    Downloading {
+        /// The file.
+        file: String,
+        /// Bytes downloaded.
+        done_bytes: u64,
+        /// Size, when known.
+        total_bytes: Option<u64>,
+    },
     /// Loading the model.
     Starting,
     /// `/health` answers.

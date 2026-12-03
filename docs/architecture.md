@@ -64,13 +64,13 @@ Scripted event streams for working on the HUD without the core are written by `c
 | Channel | Transport | Content |
 |---|---|---|
 | Voice ↔ core | tokio channels | `voice.*` events, `tts.*` commands |
-| HUD ↔ core | Tauri IPC | Events; commands `status`, `turn.submit`, `turn.interrupt`, `tool.run`, `permission.decide`, `speech.stop`, `permission.settings` / `update`, `profile.list` / `select`, `plugin.list` / `enable` / `disable` / `settings` / `configure`, `theme.select`, `listen.wake` / `pause` / `stop`, `voice.set_mode` / `ptt` / `output`, `history.list` / `get`, `memory.list` / `forget` / `clear` |
+| HUD ↔ core | Tauri IPC | Events; commands `status`, `turn.submit`, `turn.interrupt`, `tool.run`, `permission.decide`, `speech.stop`, `permission.settings` / `update`, `profile.list` / `select`, `plugin.list` / `enable` / `disable` / `settings` / `configure`, `theme.select`, `reminder.list` / `create` / `update` / `done` / `snooze` / `cancel`, `settings.get` / `update`, `audio.devices`, `update.check` / `install`, `hud.visibility`, `listen.wake` / `pause` / `stop`, `voice.set_mode` / `ptt` / `output`, `history.list` / `get`, `memory.list` / `forget` / `clear` |
 | Core → llama-server | HTTP on 127.0.0.1 | OpenAI-compatible chat (`/v1/chat/completions`, streamed), health (`/health`) |
 | Core ↔ plugins | MCP over stdio | Plugin tools, called by the agent loop |
 | HUD ↔ plugin widgets | `postMessage` | Events allowed by the plugin manifest |
 | CLI → core | Windows named pipe | Same commands as the HUD |
 
-Events published by the core: `turn.started`, `turn.delta`, `tool.plan`, `tool.call`, `tool.progress`, `tool.result`, `permission.request`, `permission.decision`, `turn.ended`, `speech.state`, `listen.state`, `telemetry.tick`, `plugin.state`, `model.health`, `profile.changed`, `voice.output`, `theme.changed`. Voice events: `voice.wake`, `voice.final`, `voice.bargein`, `tts.started`, `tts.ended`. Voice commands: `tts.speak(text, turn_id)`, `tts.stop()`, `voice.set_mode(listen | muted | ptt)`.
+Events published by the core: `turn.started`, `turn.delta`, `tool.plan`, `tool.call`, `tool.progress`, `tool.result`, `permission.request`, `permission.decision`, `turn.ended`, `speech.state`, `listen.state`, `telemetry.tick`, `plugin.state`, `model.health`, `profile.changed`, `voice.output`, `theme.changed`, `notice`, `reminder.due`, `reminder.changed`, `settings.changed`, `update.state`, `voice.health`, `voice.level`, `ui.show`. Voice events: `voice.wake`, `voice.speech_start`, `voice.final` (text, language, end of speech), `voice.bargein`, `tts.started`, `tts.ended`, `voice.health`, `voice.level`. Voice commands: `tts.speak(text, turn_id, lang)`, `tts.stop()`, `voice.set_mode(listen | muted | ptt)`, plus `configure(settings)`, `input_devices()`, `report_levels(on)`.
 Every event carries the `turn_id` and a monotonic timestamp, so logs from all components can be joined.
 
 Main domain types (spec §7): `Session`, `Turn`, `ToolCall`, `TurnStatus` (running, waiting for permission, done, interrupted, failed), `ListenState` (idle, active, paused), `Decision` (allow, deny, ask), `ValidationMode` (off, sensitive, actions, all), `ToolPlan`, `MemoryItem`, `ModelProfile`, `PluginManifest`.
@@ -127,6 +127,8 @@ Status: **planned** (JAR-12 to JAR-16). Imposed by spec §6.1.
 | Speech recognition | sherpa-onnx, streaming transducer model, int8 on CPU, final text only |
 | Speech synthesis | Piper through sherpa-onnx, sentence by sentence |
 
+The core owns every listening state and timer: the voice chain never pauses or resumes by itself. It reports voice activity (`voice.speech_start`), transcripts with their language (French or English, EF-03) and its health. After Jarvis speaks (an answer, « Je continue ? », a reminder), the core keeps listening without the wake word for `followUpMs` (6 s by default), so « oui » or « c'est fait » needs no « Jarvis ». Sound levels for the orb are sent only while the HUD is visible.
+
 Constraints: no audio written to disk; everything on CPU; at rest only capture, VAD and wake word run; speech stops within 100 ms of `tts.stop()` or a barge-in.
 
 ## Plugins
@@ -163,6 +165,24 @@ Status: **planned** (JAR-8). See [ADR-0007](decisions/ADR-0007-permission-gate-a
 
 Two rules: a path in a protected folder is refused; a file deletion, a system command, sending a mail or inviting others asks for confirmation. Everything else runs without confirmation.
 
+## Reminders and notices
+
+Status: **planned** (core, with JAR-6). The core keeps the reminders, so they work without any plugin.
+
+- **Create**: by voice or text (« rappelle-moi d'appeler Paul demain à 9 h », « tous les lundis à 8 h »), through the core tools `reminder.*` given to the model with the current date, time and time zone; or from the HUD's reminders view and the CLI (`reminder.create`).
+- **Repeat**: every day, weekdays, chosen days of the week, a day of the month (the last day when shorter), every year; at the same local time across daylight saving changes.
+- **Ring**: `reminder.due` shows a toast with « C'est fait » and « Plus tard »; when `spoken`, Jarvis says « Rappel : … » as a turn of its own, once no turn runs and the user is not speaking, then keeps listening for an answer (« c'est fait », « dans dix minutes »). Quiet hours and the voice cut keep it silent.
+- **Missed**: reminders due while Jarvis was closed ring together at the next start (`missed`).
+- **Manage**: list, edit, snooze, mark done, cancel (a whole series for a repeating one), by voice or in the HUD; every change is published as `reminder.changed`.
+
+Notices (`notice`) tell the user something without being asked: a plugin disabled after three crashes, an update ready, or a plugin's notification (a new mail, a meeting soon), sent by its MCP server as `notifications/jarvis/notice` with the `notify` permission. They follow the same rules as reminders for speech. Plugins get the turn id in `_meta["jarvis/turnId"]` of each `tools/call`, to join logs (ENF-10).
+
+The model can also open a HUD view (`ui.show`: full screen, orb, settings, reminders, history, a widget), for « Jarvis, plein écran ».
+
+## Settings
+
+The settings screen reads and writes `CoreSettings` (`settings.get` / `settings.update`, with a revision like the permission settings): answer language, idle delay (EF-28, 8 s), follow-up window, wake word sensitivity, microphone (`audio.devices`), voices by language, thinking mode, quiet hours, update check, reduced motion. Plugin settings (`plugin.settings`) and permission settings (`permission.settings`) have their own commands. Voice off (EF-14) is global and kept across sessions.
+
 ## Storage
 
 Status: **planned**. All local, under a configurable data folder (spec §6.6).
@@ -173,6 +193,7 @@ Status: **planned**. All local, under a configurable data folder (spec §6.6).
 | Secrets (API keys, tokens) | Windows Credential Manager (`keyring` crate), never in clear on disk or in logs |
 | Conversation history | One Markdown file per conversation, SQLite index for search |
 | Permission rules | `permissions.toml` |
+| Reminders | SQLite, with the history index |
 | Models | GGUF and ONNX files, checksum-verified |
 | Logs | JSON Lines, rotated at 10 MB |
 
@@ -182,4 +203,5 @@ Status: **planned** (JAR-35 to JAR-37). Spec §6.8.
 
 - `tauri-plugin-updater`, checking `latest.json` from the GitHub release marked "Latest".
 - A `vX.Y.Z` tag on `main` makes GitHub Actions build, sign and publish the installer.
-- Models are too big for GitHub release files: a `models.lock` manifest (URL, SHA-256, size) drives background downloads, only when a model changes.
+- Progress is published as `update.state` (checking, downloading, ready with release notes, installed, failed); `update.install` restarts now or right after the running turn, never during one. The release notes are shown once at the first start of a new version.
+- Models are too big for GitHub release files: a `models.lock` manifest (URL, SHA-256, size) drives background downloads, only when a model changes; the HUD shows their progress through `model.health { downloading }`.

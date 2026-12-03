@@ -30,4 +30,9 @@ arguments: JsonValue,
 /**
  * The `PermissionGate` decision, once taken.
  */
-decision: Decision | null, };
+decision: Decision | null, 
+/**
+ * The tool's `summary` filled with the arguments ("Chercher « météo
+ * Lyon »"), so the HUD never shows raw JSON; `None` without a template.
+ */
+summary: string | null, };

@@ -16,7 +16,8 @@
       "type": "turn.started",
       "input": {
         "source": "voice",
-        "text": "Quelle heure est-il ?"
+        "text": "Quelle heure est-il ?",
+        "lang": "fr"
       }
     }
   },

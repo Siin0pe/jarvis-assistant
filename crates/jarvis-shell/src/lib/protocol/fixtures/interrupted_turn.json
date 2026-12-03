@@ -24,7 +24,8 @@
         "arguments": {
           "path": "C:\\Users\\me\\Documents\\rapport.pdf"
         },
-        "decision": "allow"
+        "decision": "allow",
+        "summary": "Lire rapport.pdf"
       }
     }
   },

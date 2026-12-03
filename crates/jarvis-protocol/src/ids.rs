@@ -62,3 +62,13 @@ string_id!(
     /// A long-term memory item.
     MemoryId
 );
+
+string_id!(
+    /// A reminder.
+    ReminderId
+);
+
+string_id!(
+    /// A notice shown to the user.
+    NoticeId
+);

@@ -17,6 +17,8 @@ pub mod memory;
 pub mod model;
 pub mod permission;
 pub mod plugin;
+pub mod reminder;
+pub mod settings;
 pub mod tool;
 pub mod traits;
 pub mod turn;
@@ -30,7 +32,9 @@ pub use command::{
     check_version,
 };
 pub use event::{EVENT_TYPES, Event, EventEnvelope};
-pub use ids::{MemoryId, ModelProfileId, PlanId, PluginId, SessionId, ToolCallId, TurnId};
+pub use ids::{
+    MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, ReminderId, SessionId, ToolCallId, TurnId,
+};
 pub use memory::{MemoryItem, MemoryKind};
 pub use model::{ModelHealth, ModelProfile, ProfileKind};
 pub use permission::{
@@ -38,17 +42,22 @@ pub use permission::{
     ToolPlan, UserDecision, ValidationMode,
 };
 pub use plugin::{
-    EventScope, ManifestError, PLUGIN_API, PluginInfo, PluginManifest, PluginState, RadialAction,
-    RadialEntry, SettingDecl, SettingKind, SettingValue, THEME_TOKENS, ToolPolicy, WIDGET_COMMANDS,
-    event_scope,
+    CORE_PLUGIN, CORE_TOOLS, EventScope, ManifestError, PLUGIN_API, PluginInfo, PluginManifest,
+    PluginState, RadialAction, RadialEntry, SettingDecl, SettingKind, SettingValue, Shortcut,
+    THEME_TOKENS, ToolPolicy, WIDGET_COMMANDS, event_scope,
 };
-pub use tool::{ToolCall, ToolContent, ToolResult, ToolSpec};
+pub use reminder::{Reminder, ReminderDraft, ReminderState, Repeat, Weekday};
+pub use settings::{
+    AudioDevice, CoreSettings, HudView, MCP_META_TURN_ID, Notice, NoticeLevel,
+    PLUGIN_NOTICE_METHOD, PluginNotice, QuietHours, UpdateState,
+};
+pub use tool::{ToolCall, ToolContent, ToolResult, ToolSpec, Undo};
 pub use traits::{
     Engine, EngineError, EngineEvent, McpServerSpec, ModelError, ModelServer, PluginEngineSpec,
     TokenUsage, TurnContext, VoiceError, VoiceLink,
 };
 pub use turn::{LatencyStats, Session, SessionSummary, Turn, TurnStatus, UserInput};
-pub use voice::{ListenState, VoiceEvent, VoiceMode};
+pub use voice::{Lang, ListenState, VoiceEvent, VoiceHealth, VoiceMode};
 
 /// Version of the protocol exchanged between components.
 ///

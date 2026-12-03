@@ -12,9 +12,10 @@ use tokio_util::sync::CancellationToken;
 use crate::ids::{PluginId, ToolCallId, TurnId};
 use crate::model::{ModelHealth, ModelProfile};
 use crate::plugin::ToolPolicy;
+use crate::settings::{AudioDevice, CoreSettings, PluginNotice};
 use crate::tool::{ToolCall, ToolResult};
 use crate::turn::{Session, Turn, TurnStatus};
-use crate::voice::{ListenState, VoiceEvent, VoiceMode};
+use crate::voice::{Lang, ListenState, VoiceEvent, VoiceMode};
 
 /// Everything the engine needs to run one turn.
 #[derive(Debug, Clone, PartialEq)]
@@ -27,6 +28,13 @@ pub struct TurnContext {
     pub profile: ModelProfile,
     /// Context added by plugins subscribed to `turn.before`, read-only.
     pub extra_context: Vec<String>,
+    /// Now, in milliseconds since the Unix epoch, and the IANA time zone:
+    /// the model turns "demain à 9 h" into a date with them.
+    pub now_ms: u64,
+    /// The system's IANA time zone, for example `Europe/Paris`.
+    pub time_zone: String,
+    /// Thinking mode (`CoreSettings::thinking`).
+    pub thinking: bool,
 }
 
 /// Token counts of a turn, for telemetry (EF-13).
@@ -142,6 +150,11 @@ pub trait Engine: Send + Sync {
 
     /// Removes a plugin's tools and skills (plugin disabled, EF-10).
     async fn unregister(&self, plugin_id: &PluginId);
+
+    /// Notices sent by plugins ([`crate::settings::PLUGIN_NOTICE_METHOD`]),
+    /// outside any turn. Single consumer, the core, which drops those of
+    /// plugins without the `notify` permission.
+    fn take_notices(&self) -> Option<mpsc::UnboundedReceiver<(PluginId, PluginNotice)>>;
 }
 
 /// Errors of a [`VoiceLink`].
@@ -159,8 +172,9 @@ pub enum VoiceError {
 /// `ListenController` drives it.
 #[async_trait]
 pub trait VoiceLink: Send + Sync {
-    /// Queues one sentence of a turn's answer (`tts.speak`).
-    async fn speak(&self, text: String, turn_id: TurnId) -> Result<(), VoiceError>;
+    /// Queues one sentence of a turn's answer (`tts.speak`), with the voice
+    /// of its language.
+    async fn speak(&self, text: String, turn_id: TurnId, lang: Lang) -> Result<(), VoiceError>;
     /// Stops speech within 100 ms and empties the queue (`tts.stop`).
     async fn stop(&self);
     /// Changes how the microphone is used (`voice.set_mode`).
@@ -170,6 +184,13 @@ pub trait VoiceLink: Send + Sync {
     async fn set_listen_state(&self, state: ListenState);
     /// Push-to-talk key pressed or released, in `Ptt` mode.
     async fn push_to_talk(&self, pressed: bool);
+    /// Applies the voice settings: wake word sensitivity, microphone,
+    /// voices. Called at start and on `settings.changed`.
+    async fn configure(&self, settings: &CoreSettings) -> Result<(), VoiceError>;
+    /// The microphones (`audio.devices`).
+    async fn input_devices(&self) -> Vec<AudioDevice>;
+    /// Starts or stops `voice.level` events (HUD visible or not).
+    async fn report_levels(&self, enabled: bool);
     /// The voice events. Single consumer, the core: the first call returns
     /// the receiver, later calls `None`. Unbounded, so no `voice.final` or
     /// `voice.bargein` is ever dropped.

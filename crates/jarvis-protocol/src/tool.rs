@@ -38,6 +38,9 @@ pub struct ToolCall {
     pub arguments: Value,
     /// The `PermissionGate` decision, once taken.
     pub decision: Option<Decision>,
+    /// The tool's `summary` filled with the arguments ("Chercher « météo
+    /// Lyon »"), so the HUD never shows raw JSON; `None` without a template.
+    pub summary: Option<String>,
 }
 
 /// The result of a tool call, as sent back to the model.
@@ -51,6 +54,23 @@ pub struct ToolResult {
     pub content: Vec<ToolContent>,
     /// `true` when the tool failed, was refused or ran over 30 s.
     pub is_error: bool,
+    /// How to undo what the tool did, when it can be undone (writes backed
+    /// up, ADR-0007): the HUD shows an "Annuler" button that sends
+    /// `tool.run`, and "annule" said aloud makes the model call it.
+    pub undo: Option<Undo>,
+}
+
+/// A call that undoes another, to a tool of the same plugin.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct Undo {
+    /// The tool, declared by the same plugin.
+    pub tool: String,
+    /// Its arguments.
+    pub arguments: Value,
+    /// Button label, for example "Restaurer le texte d'origine".
+    pub label: String,
 }
 
 /// One piece of a tool result.
