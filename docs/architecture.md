@@ -42,7 +42,7 @@ Design principles (spec §5):
 | Crate | Kind | Role | Status |
 |---|---|---|---|
 | `jarvis-protocol` | lib | Shared types, events and traits (`Engine`, `VoiceLink`, `ModelServer`) and mocks. Source of the TypeScript bindings | Built (JAR-2). Mocks behind the `mock` feature |
-| `jarvis-core` | lib | Orchestrator, session manager, event bus, agent loop, tool registry, permission gate, plugin host, model profiles, memory | Built as an empty crate. Content: JAR-6 to JAR-10, `ProfileManager` in JAR-43 |
+| `jarvis-core` | lib | Orchestrator, session manager, event bus, agent loop, sentence splitter, tool registry, permission gate, plugin host, model profiles, memory | Sentence splitter built (JAR-45). Content: JAR-6 to JAR-10, `ProfileManager` in JAR-43 |
 | `jarvis-storage` | lib | Data folder, `config.toml` and `permissions.toml`, SQLite database of sessions, turns and memory, secrets in the Windows Credential Manager | Built (JAR-4) |
 | `jarvis-model` | lib | `LlamaServerManager`: starts, watches and restarts the local llama-server ([ADR-0013](decisions/ADR-0013-model-server-supervision.md)). `LlamaClient`: streamed chat requests to it | Built (JAR-5, JAR-44) |
 | `jarvis-voice` | lib | Audio capture, wake word, VAD, speech recognition, synthesis, listening states | Built as an empty crate. Content: JAR-12 to JAR-16 |
@@ -95,9 +95,11 @@ Status: **planned** (JAR-6, JAR-8, JAR-9).
 
 ## Agent loop
 
-Status: **planned** (JAR-6: JAR-45 sentence splitter, JAR-46 loop, JAR-47 orchestrator and event bus); the chat client is **built** (JAR-44). Custom loop in Rust behind the `Engine` trait ([ADR-0003](decisions/ADR-0003-custom-agent-loop.md)).
+Status: **planned** (JAR-6: JAR-46 loop, JAR-47 orchestrator and event bus); the chat client (JAR-44) and the sentence splitter (JAR-45) are **built**. Custom loop in Rust behind the `Engine` trait ([ADR-0003](decisions/ADR-0003-custom-agent-loop.md)).
 
 The chat client, `LlamaClient` in `jarvis-model`, sends `/v1/chat/completions` with `stream: true`, the API key as a bearer token, `stream_options.include_usage`, thinking on or off through `chat_template_kwargs.enable_thinking`, and, when tools are sent, `parallel_tool_calls` (the calls of one answer form one plan). Images go as `image_url` data URIs. It streams text and thinking, rebuilds tool calls from their pieces, and ends with the finish reason, the tool calls with their arguments as raw text (the loop parses them and retries a malformed call once), and the token counts and speed. Dropping the stream closes the request.
+
+The `SentenceSplitter` in `jarvis-core` groups the answer's text deltas into sentences for `tts.speak` (EF-04): a sentence ends at `.`, `!`, `?` or `…` (or a run of them) with its closing quotes once whitespace follows, or at a line break so list items are spoken one by one; numbers, addresses, French and English abbreviations, initials and list numbers do not end one. It releases a sentence as soon as the next character arrives, so it adds no other wait before the first word (ENF-01).
 
 | Setting | Value (spec §6.2) |
 |---|---|
