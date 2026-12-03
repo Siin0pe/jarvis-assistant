@@ -40,4 +40,4 @@ docs/                 setup, architecture, decisions and research
 
 ## Workflow
 
-Tickets live in Linear, team **JAR**. Branches: `main`, `develop`, then `feat/jar-N` or `fix/jar-N` per ticket. Commits follow [Conventional Commits](https://www.conventionalcommits.org/) with `Refs: JAR-N` or `Fixes: JAR-N` in the footer.
+Tickets live in Linear, team **JAR**. Trunk-based ([ADR-0009](docs/decisions/ADR-0009-trunk-based-development.md)): `main` is the only long-lived branch. One short-lived branch per ticket (`feat/jar-N`, `fix/jar-N`), a PR to `main`, squash merge. Commits follow [Conventional Commits](https://www.conventionalcommits.org/) with `Refs: JAR-N` or `Fixes: JAR-N` in the footer.
