@@ -1,0 +1,75 @@
+[
+  {
+    "seq": 1,
+    "tsMs": 10000,
+    "turnId": "turn-1",
+    "event": {
+      "type": "listen.state",
+      "state": "active"
+    }
+  },
+  {
+    "seq": 2,
+    "tsMs": 11800,
+    "turnId": "turn-1",
+    "event": {
+      "type": "turn.started",
+      "input": {
+        "source": "voice",
+        "text": "Quelle heure est-il ?",
+        "lang": "fr"
+      }
+    }
+  },
+  {
+    "seq": 3,
+    "tsMs": 12200,
+    "turnId": "turn-1",
+    "event": {
+      "type": "turn.delta",
+      "text": "Il est "
+    }
+  },
+  {
+    "seq": 4,
+    "tsMs": 12280,
+    "turnId": "turn-1",
+    "event": {
+      "type": "turn.delta",
+      "text": "15 h 42."
+    }
+  },
+  {
+    "seq": 5,
+    "tsMs": 12580,
+    "turnId": "turn-1",
+    "event": {
+      "type": "speech.state",
+      "speaking": true
+    }
+  },
+  {
+    "seq": 6,
+    "tsMs": 13780,
+    "turnId": "turn-1",
+    "event": {
+      "type": "speech.state",
+      "speaking": false
+    }
+  },
+  {
+    "seq": 7,
+    "tsMs": 13790,
+    "turnId": "turn-1",
+    "event": {
+      "type": "turn.ended",
+      "status": "done",
+      "latency": {
+        "firstTokenMs": 400,
+        "firstWordMs": 780,
+        "totalMs": 1990
+      },
+      "error": null
+    }
+  }
+]

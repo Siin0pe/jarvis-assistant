@@ -1,0 +1,237 @@
+//! Interfaces between the core and the parts it drives (spec §5, principle 2;
+//! DCD §7).
+//!
+//! Implementations: `AgentLoop` (JAR-6), the voice chain (JAR-12 to JAR-16),
+//! `LlamaServerManager` (JAR-5). Mocks live in [`crate::mock`].
+
+use async_trait::async_trait;
+use futures::stream::BoxStream;
+use tokio::sync::{mpsc, watch};
+use tokio_util::sync::CancellationToken;
+
+use crate::ids::{PluginId, ToolCallId, TurnId};
+use crate::model::{ModelHealth, ModelProfile};
+use crate::notice::{PluginNotice, PluginNoticeClear};
+use crate::plugin::ToolPolicy;
+use crate::settings::{AudioDevice, CoreSettings};
+use crate::tool::{ToolCall, ToolResult};
+use crate::turn::{Session, Turn, TurnStatus};
+use crate::voice::{Lang, ListenState, VoiceEvent, VoiceLevels, VoiceMode};
+
+/// Everything the engine needs to run one turn.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TurnContext {
+    /// The session, with the previous turns as history.
+    pub session: Session,
+    /// The turn to run.
+    pub turn: Turn,
+    /// The active model profile (`baseUrl`, model, context size), EF-12.
+    pub profile: ModelProfile,
+    /// Context added by plugins subscribed to `turn.before`, read-only.
+    pub extra_context: Vec<String>,
+    /// Now, in milliseconds since the Unix epoch, and the IANA time zone:
+    /// the model turns "demain à 9 h" into a date with them.
+    pub now_ms: u64,
+    /// The system's IANA time zone, for example `Europe/Paris`.
+    pub time_zone: String,
+    /// Thinking mode (`CoreSettings::thinking`).
+    pub thinking: bool,
+}
+
+/// Token counts of a turn, for telemetry (EF-13).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct TokenUsage {
+    /// Tokens of the last request (prompt and history): context used.
+    pub prompt_tokens: u32,
+    /// Tokens generated during the turn.
+    pub completion_tokens: u32,
+    /// Generation speed of the last model answer.
+    pub tokens_per_second: Option<f32>,
+}
+
+/// What an engine streams while it runs a turn (spec §6.2, step 3).
+///
+/// Plans and cards do not go through this stream: the engine hands the
+/// tool calls of one model response to the `PermissionGate` together, and
+/// the gate publishes `tool.plan` and `permission.request` and waits for the
+/// answer itself. Only the calls it allows are run and streamed.
+#[derive(Debug, Clone, PartialEq)]
+pub enum EngineEvent {
+    /// New answer text (`text_delta`).
+    TextDelta(String),
+    /// A tool call starts, allowed by the gate (`tool_use`).
+    ToolUse(ToolCall),
+    /// A running tool reports progress (MCP progress notification).
+    ToolProgress {
+        /// The running call.
+        call_id: ToolCallId,
+        /// What it is doing.
+        message: Option<String>,
+        /// Work done.
+        progress: Option<f64>,
+        /// Total work, when known.
+        total: Option<f64>,
+    },
+    /// A tool returned (`tool_result`).
+    ToolResult(ToolResult),
+    /// Last event of the stream (`done`).
+    Done {
+        /// How the turn ended.
+        status: TurnStatus,
+        /// What went wrong, when `status` is `Failed`.
+        error: Option<String>,
+        /// Token counts, when the model answered.
+        usage: Option<TokenUsage>,
+    },
+}
+
+/// One MCP server of a plugin, resolved by the plugin host from the manifest.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct McpServerSpec {
+    /// Server name, from the manifest.
+    pub name: String,
+    /// Absolute path of the binary.
+    pub command: String,
+    /// Arguments.
+    pub args: Vec<String>,
+    /// Environment: the plugin's settings as `JARVIS_SETTING_<KEY>`, secrets
+    /// included. Never logged.
+    pub env: Vec<(String, String)>,
+}
+
+/// What a plugin brings to the engine, registered when it is enabled.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PluginEngineSpec {
+    /// The plugin.
+    pub plugin_id: PluginId,
+    /// Its MCP servers.
+    pub servers: Vec<McpServerSpec>,
+    /// Absolute path of its skills folder, for `load_skill`.
+    pub skills_dir: Option<String>,
+    /// Permission metadata of its sensitive tools.
+    pub tools: Vec<ToolPolicy>,
+}
+
+/// What a plugin's MCP server sends outside a turn.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PluginNoticeMessage {
+    /// [`crate::notice::PLUGIN_NOTICE_METHOD`].
+    Show(PluginNotice),
+    /// [`crate::notice::PLUGIN_NOTICE_CLEAR_METHOD`].
+    Clear(PluginNoticeClear),
+}
+
+/// Errors of an [`Engine`].
+#[derive(Debug, thiserror::Error)]
+pub enum EngineError {
+    /// An MCP server could not be started or listed its tools wrongly.
+    #[error("MCP server {name} of {plugin_id}: {reason}")]
+    Mcp {
+        /// The plugin.
+        plugin_id: PluginId,
+        /// The server.
+        name: String,
+        /// What went wrong.
+        reason: String,
+    },
+}
+
+/// Runs turns: model calls, tool calls, guards (ADR-0003).
+#[async_trait]
+pub trait Engine: Send + Sync {
+    /// Runs one turn and streams its progress.
+    ///
+    /// The stream always ends with [`EngineEvent::Done`]. When `cancel` fires
+    /// (barge-in, "stop", a new request, the end of a pending card), the
+    /// engine stops the model request and the running tools (MCP
+    /// `notifications/cancelled`), then ends with `Done { status:
+    /// Interrupted }` within 200 ms (spec §6.2); no other event follows a cancellation.
+    /// The text streamed so far stays in `Turn::output`, so the next turn
+    /// can build on it ("non, plutôt…").
+    fn run_turn(
+        &self,
+        context: TurnContext,
+        cancel: CancellationToken,
+    ) -> BoxStream<'static, EngineEvent>;
+
+    /// Adds a plugin's tools and skills (plugin enabled, EF-10). Replaces a
+    /// previous registration of the same plugin.
+    async fn register(&self, plugin: PluginEngineSpec) -> Result<(), EngineError>;
+
+    /// Removes a plugin's tools and skills (plugin disabled, EF-10).
+    async fn unregister(&self, plugin_id: &PluginId);
+
+    /// Notices sent by plugins ([`crate::notice::PLUGIN_NOTICE_METHOD`]),
+    /// outside any turn. Single consumer, the core, which drops those of
+    /// plugins without the `notify` permission.
+    fn take_notices(&self) -> Option<mpsc::UnboundedReceiver<(PluginId, PluginNoticeMessage)>>;
+}
+
+/// Errors of a [`VoiceLink`].
+#[derive(Debug, thiserror::Error)]
+pub enum VoiceError {
+    /// The audio device is missing or failed.
+    #[error("audio device: {0}")]
+    Device(String),
+    /// Speech synthesis failed.
+    #[error("speech synthesis: {0}")]
+    Synthesis(String),
+}
+
+/// The voice chain, as the core sees it (spec §6.1). The core's
+/// `ListenController` drives it.
+#[async_trait]
+pub trait VoiceLink: Send + Sync {
+    /// Queues one sentence of a turn's answer (`tts.speak`), with the voice
+    /// of its language.
+    async fn speak(&self, text: String, turn_id: TurnId, lang: Lang) -> Result<(), VoiceError>;
+    /// Stops speech within 100 ms and empties the queue (`tts.stop`).
+    async fn stop(&self);
+    /// Changes how the microphone is used (`voice.set_mode`).
+    async fn set_mode(&self, mode: VoiceMode) -> Result<(), VoiceError>;
+    /// Moves the chain between wake-word only (`Idle`, `Paused`) and
+    /// listening to a request (`Active`): shortcut, resume, end of conversation.
+    async fn set_listen_state(&self, state: ListenState);
+    /// Push-to-talk key pressed or released, in `Ptt` mode.
+    async fn push_to_talk(&self, pressed: bool);
+    /// Applies the voice settings: wake word sensitivity, microphone,
+    /// voices. Called at start and on `settings.changed`.
+    async fn configure(&self, settings: &CoreSettings) -> Result<(), VoiceError>;
+    /// The microphones (`audio.devices`).
+    async fn input_devices(&self) -> Vec<AudioDevice>;
+    /// Starts or stops measuring sound levels (HUD visible or not).
+    async fn report_levels(&self, enabled: bool);
+    /// The latest sound levels, updated at most 30 times a second while
+    /// reported; the core relays them as `voice.level`.
+    fn levels(&self) -> watch::Receiver<VoiceLevels>;
+    /// The voice events. Single consumer, the core: the first call returns
+    /// the receiver, later calls `None`. Unbounded, so no `voice.final` or
+    /// `voice.bargein` is ever dropped.
+    fn take_events(&self) -> Option<mpsc::UnboundedReceiver<VoiceEvent>>;
+}
+
+/// Errors of a [`ModelServer`].
+#[derive(Debug, thiserror::Error)]
+pub enum ModelError {
+    /// The server process could not start.
+    #[error("model server failed to start: {0}")]
+    Start(String),
+    /// The server did not answer its health check in time.
+    #[error("model server not ready: {0}")]
+    NotReady(String),
+    /// The server could not be stopped cleanly.
+    #[error("model server failed to stop: {0}")]
+    Stop(String),
+}
+
+/// The local model server (`llama-server`, ADR-0002; spec §6.3).
+#[async_trait]
+pub trait ModelServer: Send + Sync {
+    /// Starts the server for `profile`, or restarts it on another profile.
+    /// Returns once `/health` answers.
+    async fn start(&self, profile: &ModelProfile) -> Result<(), ModelError>;
+    /// Stops the server.
+    async fn stop(&self) -> Result<(), ModelError>;
+    /// Current state.
+    async fn health(&self) -> ModelHealth;
+}

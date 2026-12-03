@@ -24,21 +24,21 @@ Run from the repository root.
 | Run the HUD in dev mode | `npm run tauri dev` |
 | Build the frontend only | `npm run build` |
 | Format Rust code | `cargo fmt --all` |
-| Lint Rust code | `cargo clippy --workspace --all-targets` |
-| Run Rust tests | `cargo test --workspace` |
+| Lint Rust code | `cargo clippy --workspace --all-targets --all-features` |
+| Run Rust tests (and regenerate the TypeScript bindings) | `cargo test --workspace --all-features` |
 | Build Rust docs | `cargo doc --workspace --no-deps` |
 | Type-check the frontend | `npm run check` (svelte-check) |
 | Audit npm dependencies | `npm audit` |
 
-Before pushing, run `cargo fmt --all`, `cargo clippy --workspace --all-targets`, `cargo test --workspace` and `npm run check`. They must pass with zero warnings. CI will enforce the same checks (JAR-3).
+Before pushing, run `cargo fmt --all`, `cargo clippy --workspace --all-targets --all-features`, `cargo test --workspace --all-features` and `npm run check`. `--all-features` matters: without it, the tests of the protocol mocks (`mock` feature) do not run. They must pass with zero warnings. CI will enforce the same checks (JAR-3).
 
-Once JAR-2 lands, `cargo test` also regenerates the TypeScript bindings of the protocol ([ADR-0006](decisions/ADR-0006-typescript-bindings-ts-rs.md)). Commit the regenerated files with the Rust change.
+`cargo test` also regenerates the TypeScript bindings of the protocol and the HUD's JSON fixtures ([ADR-0006](decisions/ADR-0006-typescript-bindings-ts-rs.md)). Commit the regenerated files with the Rust change.
 
 ## Code conventions
 
 - Dependencies and lints are declared once in the root `Cargo.toml`. Each crate inherits them with `workspace = true`.
 - Clippy `all` and `pedantic` are on. `unwrap()`, `expect()`, `dbg!` and `print*!` are warned outside tests.
 - Every `#[allow]` carries a `reason = "..."`.
-- Every public item is documented (`missing_docs`). Public functions get `# Errors` / `# Panics` sections when relevant.
+- Every public item is documented (`missing_docs`). Public functions returning `Result` or able to panic have `# Errors` / `# Panics` sections (clippy `missing_errors_doc`, `missing_panics_doc`).
 - Errors: `thiserror` in libraries, `anyhow` in binaries. Logging through `tracing`.
 - Line endings are LF everywhere (`.gitattributes`).

@@ -3,7 +3,7 @@
 This page describes how Jarvis fits together. Each part says whether it is **built** or **planned**.
 The detailed requirements live in the project specification ("Jarvis — Cahier des charges", referred to as the *spec*, with its section numbers). The Linear tickets (team JAR) are the most up-to-date plan: when they differ from the spec, the tickets win.
 
-Last updated: 2026-12-03, after JAR-1.
+Last updated: 2026-12-03, after JAR-2.
 
 ## Overview
 
@@ -41,7 +41,7 @@ Design principles (spec §5):
 
 | Crate | Kind | Role | Status |
 |---|---|---|---|
-| `jarvis-protocol` | lib | Shared types, events and traits (`Engine`, `VoiceLink`, `ModelServer`) and mocks. Source of the TypeScript bindings | Built as an empty crate. Content: JAR-2 |
+| `jarvis-protocol` | lib | Shared types, events and traits (`Engine`, `VoiceLink`, `ModelServer`) and mocks. Source of the TypeScript bindings | Built (JAR-2). Mocks behind the `mock` feature |
 | `jarvis-core` | lib | Orchestrator, session manager, event bus, agent loop, tool registry, permission gate, plugin host, model profiles, memory | Built as an empty crate. Content: JAR-5 to JAR-10 |
 | `jarvis-voice` | lib | Audio capture, wake word, VAD, speech recognition, synthesis, listening states | Built as an empty crate. Content: JAR-12 to JAR-16 |
 | `jarvis-cli` | bin `jarvis` | Command-line client (`jarvis status`, `jarvis ask …`) over a Windows named pipe | Built, prints its version. Content: JAR-11 |
@@ -51,23 +51,29 @@ The spec also lists `jarvis-model` (llama-server supervision) and `jarvis-update
 
 ## Internal protocol (spec §6.7)
 
-Status: **planned**, defined in `jarvis-protocol` by JAR-2.
+Status: **built** in `jarvis-protocol` (JAR-2). Protocol version 1.
 
-Types are defined once in Rust (serde) and generated in TypeScript for the HUD ([ADR-0006](decisions/ADR-0006-typescript-bindings-ts-rs.md)).
+Types are defined once in Rust (serde) and generated in TypeScript for the HUD in `crates/jarvis-shell/src/lib/protocol/` by `cargo test` ([ADR-0006](decisions/ADR-0006-typescript-bindings-ts-rs.md)).
+On the wire: messages are tagged with `type` (the names below), other enums are `snake_case` strings, fields are `camelCase` except in types read from TOML (plugin manifest, model profile), identifiers are strings.
+Plugin manifests (`jarvis-plugin.toml`) are parsed and validated by `PluginManifest::from_toml` (plugin API line `1`).
+Design and gaps with the spec: the JAR-2 design document in Linear.
+The named pipe carries one `PipeFrame` per line (`hello`, `request {id, command}`, `reply {id, outcome}`, `event`); both sides first send `hello` and the core refuses another version.
+Any change to a serialized type bumps `PROTOCOL_VERSION`; the HUD ignores event types it does not know.
+Scripted event streams for working on the HUD without the core are written by `cargo test` to `crates/jarvis-shell/src/lib/protocol/fixtures/`.
 
 | Channel | Transport | Content |
 |---|---|---|
 | Voice ↔ core | tokio channels | `voice.*` events, `tts.*` commands |
-| HUD ↔ core | Tauri IPC | Events; commands `turn.submit`, `turn.interrupt`, `permission.decide`, `profile.select`, `plugin.*` |
+| HUD ↔ core | Tauri IPC | Events; commands `status`, `turn.submit`, `turn.interrupt`, `tool.run`, `permission.decide`, `speech.stop`, `permission.settings` / `update`, `profile.list` / `select`, `plugin.list` / `enable` / `disable` / `settings` / `configure`, `theme.select`, `notice.dismiss`, `settings.get` / `update`, `audio.devices`, `update.check` / `install`, `hud.visibility`, `listen.wake` / `pause` / `stop`, `voice.set_mode` / `ptt` / `output`, `history.list` / `get`, `memory.list` / `forget` / `clear` |
 | Core → llama-server | HTTP on 127.0.0.1 | OpenAI-compatible chat (`/v1/chat/completions`, streamed), health (`/health`) |
 | Core ↔ plugins | MCP over stdio | Plugin tools, called by the agent loop |
 | HUD ↔ plugin widgets | `postMessage` | Events allowed by the plugin manifest |
 | CLI → core | Windows named pipe | Same commands as the HUD |
 
-Events published by the core: `turn.started`, `turn.delta`, `tool.call`, `tool.result`, `permission.request`, `permission.decision`, `turn.ended`, `telemetry.tick`, `plugin.state`, `profile.changed`. Voice events: `voice.wake`, `voice.final`, `voice.bargein`, `tts.started`, `tts.ended`. Voice commands: `tts.speak(text, turn_id)`, `tts.stop()`, `voice.set_mode(listen | muted | ptt)`.
+Events published by the core: `turn.started`, `turn.delta`, `tool.plan`, `tool.call`, `tool.progress`, `tool.result`, `permission.request`, `permission.decision`, `turn.ended`, `speech.state`, `listen.state`, `telemetry.tick`, `plugin.state`, `model.health`, `profile.changed`, `voice.output`, `theme.changed`, `notice`, `notice.closed`, `settings.changed`, `update.state`, `voice.health`, `voice.level`, `ui.show`. Voice events: `voice.wake`, `voice.speech_start`, `voice.final` (text, language, end of speech), `voice.bargein`, `tts.started`, `tts.ended`, `voice.health`; sound levels through a latest-value channel (`levels()`). Voice commands: `tts.speak(text, turn_id, lang)`, `tts.stop()`, `voice.set_mode(listen | muted | ptt)`, plus `configure(settings)`, `input_devices()`, `report_levels(on)`.
 Every event carries the `turn_id` and a monotonic timestamp, so logs from all components can be joined.
 
-Main domain types (spec §7): `Session`, `Turn`, `ToolCall`, `TurnStatus` (running, waiting for permission, done, interrupted, failed), `ListenState` (idle, active, paused), `Decision` (allow, deny, ask), `MemoryItem`, `ModelProfile`, `PluginManifest`.
+Main domain types (spec §7): `Session`, `Turn`, `ToolCall`, `TurnStatus` (running, waiting for permission, done, interrupted, failed), `ListenState` (idle, active, paused), `Decision` (allow, deny, ask), `ValidationMode` (off, sensitive, actions, all), `ToolPlan`, `MemoryItem`, `ModelProfile`, `PluginManifest`.
 
 ## A turn
 
@@ -75,10 +81,10 @@ Status: **planned** (JAR-6, JAR-8, JAR-9).
 
 1. A final utterance (`voice.final`) or typed input creates a `Turn`; `turn.started` is published.
 2. Plugins subscribed to `turn.before` may add context (read-only).
-3. The engine streams `text_delta`, `tool_use`, `tool_result` and `done`.
-4. Every `tool_use` goes through the PermissionGate. An `ASK` decision suspends the turn and shows the approval card.
+3. The engine streams `text_delta`, `tool_use`, `tool_progress`, `tool_result` and `done`.
+4. The tool calls of one model response go to the PermissionGate together, as a plan. When a call changes something or needs validation, Jarvis first says what it is about to do: `tool.plan` carries "Je vais …", shown and spoken when the voice is on. Then either nothing needs validation and the calls run, or, when the user's validation mode asks for it, `permission.request` asks "Je continue ?" and the turn waits. The user answers by voice or by text: "oui" / "non" said or typed, the card's buttons, or the CLI; they may refuse some calls of the plan.
 5. Text deltas go to the HUD and to the sentence splitter, which sends one sentence at a time to `tts.speak`.
-6. Barge-in or "stop": the engine and the speech are interrupted, and the turn ends as interrupted.
+6. Barge-in, "stop", `turn.interrupt` or a new request: the model request, the running tools and the speech stop, the turn ends as interrupted within 200 ms (spec §6.2) with its partial answer kept, open cards close, and a new request starts the next turn in the same session. `speech.stop` only silences the current answer.
 7. `turn.ended` carries the latency measures; the session is saved.
 
 ## Agent loop
@@ -93,7 +99,8 @@ Status: **planned** (JAR-6). Custom loop in Rust behind the `Engine` trait ([ADR
 | Model "thinking" mode | Off by default (voice latency), can be enabled |
 | System prompt | ≤ 2,000 tokens; skills listed by name, loaded on demand with `load_skill` |
 | History | Summarized beyond 24,000 tokens |
-| Interruption | Cancellation token stops the model request and running tools |
+| Interruption | Cancellation token stops the model request and running tools (MCP `notifications/cancelled`); `turn.ended` within 200 ms (spec §6.2) |
+| Validation | Per plan (one model response); mode `off`, `sensitive` (default), `actions` or `all`; protected folders always refused |
 
 ## Model server
 
@@ -120,21 +127,26 @@ Status: **planned** (JAR-12 to JAR-16). Imposed by spec §6.1.
 | Speech recognition | sherpa-onnx, streaming transducer model, int8 on CPU, final text only |
 | Speech synthesis | Piper through sherpa-onnx, sentence by sentence |
 
+The core owns every listening state and timer: the voice chain never pauses or resumes by itself. It reports voice activity (`voice.speech_start`), transcripts with their language (French or English, EF-03) and its health. After Jarvis speaks (an answer, « Je continue ? », a spoken notice), the core keeps listening without the wake word for `followUpMs` (6 s by default), so « oui » or « c'est fait » needs no « Jarvis ». Sound levels for the orb are sent only while the HUD is visible.
+
 Constraints: no audio written to disk; everything on CPU; at rest only capture, VAD and wake word run; speech stops within 100 ms of `tts.stop()` or a barge-in.
 
 ## Plugins
 
-Status: **planned** (JAR-7, plugin tickets JAR-23 to JAR-34). Built into the build, never installed at runtime ([ADR-0004](decisions/ADR-0004-built-in-plugins-as-mcp-servers.md)).
+Status: **planned** (JAR-7, plugin tickets JAR-23 to JAR-34 and JAR-38 for reminders). Built into the build, never installed at runtime ([ADR-0004](decisions/ADR-0004-built-in-plugins-as-mcp-servers.md)).
 
 A plugin contributes to up to three surfaces:
 
 | Surface | What it brings | Runs as |
 |---|---|---|
-| Engine | MCP server (tools), Markdown skills, turn hooks | Child process launched by the plugin host |
-| Front | Widgets in `panel.left`, `panel.right`, `dock.bottom`, `overlay.toast` | Web Component in a sandboxed iframe |
-| Interface | Theme, layout, radial menu commands | Declarative data |
+| Engine | MCP server (tools), Markdown skills, turn hooks, tool policies (confirmation, read-only, summary, path arguments) | Child process launched by the plugin host |
+| Front | Widgets in `panel.left`, `panel.right`, `dock.bottom`, `overlay.toast`; each declares the events it receives and the commands it may send | Web Component in a sandboxed iframe |
+| Interface | A theme (closed list of colour tokens) the user may select; radial menu entries that send a prompt, run a tool or open a widget | Declarative data |
+| Settings | Typed settings filled in the HUD (`plugin.settings`, `plugin.configure`) | Passed to the MCP servers as `JARVIS_SETTING_<KEY>`; secrets in the Credential Manager |
 
-Planned built-in plugins: `jarvis.websearch`, `jarvis.files` (files and screen), `jarvis.office`, `jarvis.mail`, `jarvis.agenda`, `jarvis.writing`, `jarvis.study`.
+Widgets see only what they need: tool and card events for their own plugin's calls, the conversation (`turn.started`, `turn.delta`) only with the `conversation` right, states and telemetry freely. They may send `turn.submit`, `turn.interrupt`, `speech.stop`, `listen.wake` and `tool.run`, as declared; the widget host refuses anything else and sets the plugin id of `tool.run` itself. A tool run from a widget or the radial menu starts a turn and is announced and validated like any other call.
+
+Planned built-in plugins: `jarvis.websearch`, `jarvis.files` (files and screen), `jarvis.office`, `jarvis.mail`, `jarvis.agenda`, `jarvis.reminders`, `jarvis.writing`, `jarvis.study`.
 A plugin that crashes is restarted three times, then disabled with a notification.
 
 ## HUD
@@ -152,6 +164,24 @@ Status: **empty window built** (JAR-1). Screens: JAR-17 to JAR-22. Mockups: the 
 Status: **planned** (JAR-8). See [ADR-0007](decisions/ADR-0007-permission-gate-and-tool-inputs.md).
 
 Two rules: a path in a protected folder is refused; a file deletion, a system command, sending a mail or inviting others asks for confirmation. Everything else runs without confirmation.
+
+Before a step that changes something, Jarvis says what it will do (« Je vais… »); validation then follows the user's `ValidationMode` (`off`, `sensitive` by default, `actions`, `all`), see [ADR-0010](decisions/ADR-0010-announce-steps-and-validation-levels.md). "Always allow" on a tool that asks for confirmation covers one precise value of one argument, never the whole tool (`PermissionRule::check`).
+
+## Notices
+
+Status: **planned** (core, with JAR-6).
+
+Notices (`notice`) tell the user something without being asked: a plugin disabled after three crashes, an update ready, or a plugin's notification, sent by its MCP server as `notifications/jarvis/notice` with the `notify` permission. A plugin's notice can carry buttons that run its own tools (`tool.run`, announced and validated like any call), and a tag: a later notice with the same tag replaces it, and `notifications/jarvis/notice_clear` closes it (`notice.closed`).
+
+When `spoken`, Jarvis says it as a turn of its own (`UserInput::Notice`), written by the core without the model, once no turn runs and the user is not speaking, then keeps listening for the follow-up window. Quiet hours and the voice cut keep it silent. Plugins get the turn id in `_meta["jarvis/turnId"]` of each `tools/call`, to join logs (ENF-10).
+
+**Reminders** are a built-in plugin, `jarvis.reminders`, not the core (spec §5, principle 1): it stores them, gives the model `reminders.*` tools (create, list, update, done, snooze, cancel; one-off or repeating by day, weekday, week, month or year in the local time zone), rings them as spoken notices with « C'est fait » and « Plus tard », clears the notice once answered by voice, and rings missed ones at start. `TurnContext` carries the current time and time zone so the model can turn « demain à 9 h » into a date. Its view in the HUD is its widget.
+
+The model can also open a HUD view (`ui.show`: full screen, orb, settings, history, a widget), for « Jarvis, plein écran »; it is the only core tool.
+
+## Settings
+
+The settings screen reads and writes `CoreSettings` (`settings.get` / `settings.update`, with a revision like the permission settings): answer language, idle delay (EF-28, 8 s), follow-up window, wake word sensitivity, microphone (`audio.devices`), voices by language, thinking mode, quiet hours, update check, reduced motion. Plugin settings (`plugin.settings`) and permission settings (`permission.settings`) have their own commands. Voice off (EF-14) is global and kept across sessions.
 
 ## Storage
 
@@ -172,4 +202,5 @@ Status: **planned** (JAR-35 to JAR-37). Spec §6.8.
 
 - `tauri-plugin-updater`, checking `latest.json` from the GitHub release marked "Latest".
 - A `vX.Y.Z` tag on `main` makes GitHub Actions build, sign and publish the installer.
-- Models are too big for GitHub release files: a `models.lock` manifest (URL, SHA-256, size) drives background downloads, only when a model changes.
+- Progress is published as `update.state` (checking, downloading, ready with release notes, installed, failed); `update.install` restarts now or right after the running turn, never during one. The release notes are shown once at the first start of a new version.
+- Models are too big for GitHub release files: a `models.lock` manifest (URL, SHA-256, size) drives background downloads, only when a model changes; the HUD shows their progress through `model.health { downloading }`.

@@ -1,0 +1,319 @@
+//! Mock implementations of the traits, behind the `mock` feature.
+//!
+//! They let the voice, HUD and plugin projects work before the real core.
+
+use std::sync::{Mutex, PoisonError};
+use std::time::Duration;
+
+use async_trait::async_trait;
+use futures::stream::{self, BoxStream, StreamExt};
+use tokio::sync::{mpsc, watch};
+use tokio_util::sync::CancellationToken;
+
+use crate::ids::{PluginId, TurnId};
+use crate::model::{ModelHealth, ModelProfile};
+use crate::settings::{AudioDevice, CoreSettings};
+use crate::traits::{
+    Engine, EngineError, EngineEvent, ModelError, ModelServer, PluginEngineSpec,
+    PluginNoticeMessage, TurnContext, VoiceError, VoiceLink,
+};
+use crate::turn::TurnStatus;
+use crate::voice::{Lang, ListenState, VoiceEvent, VoiceLevels, VoiceMode};
+
+pub mod scenarios;
+
+fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Replays a script of events, one every `delay`, for every turn, and records
+/// the plugins registered.
+#[derive(Debug)]
+pub struct MockEngine {
+    script: Vec<EngineEvent>,
+    delay: Duration,
+    plugins: Mutex<Vec<PluginEngineSpec>>,
+    notices: mpsc::UnboundedSender<(PluginId, PluginNoticeMessage)>,
+    notice_receiver: Mutex<Option<mpsc::UnboundedReceiver<(PluginId, PluginNoticeMessage)>>>,
+}
+
+impl MockEngine {
+    /// An engine that replays `script`. A final `Done { status: Done }` is
+    /// added when the script does not end with `Done`.
+    #[must_use]
+    pub fn new(mut script: Vec<EngineEvent>, delay: Duration) -> Self {
+        if !matches!(script.last(), Some(EngineEvent::Done { .. })) {
+            script.push(EngineEvent::Done {
+                status: TurnStatus::Done,
+                error: None,
+                usage: None,
+            });
+        }
+        let (notices, receiver) = mpsc::unbounded_channel();
+        Self {
+            script,
+            delay,
+            plugins: Mutex::default(),
+            notices,
+            notice_receiver: Mutex::new(Some(receiver)),
+        }
+    }
+
+    /// An engine that answers `text` word by word.
+    #[must_use]
+    pub fn answering(text: &str, delay: Duration) -> Self {
+        let words = text
+            .split_inclusive(' ')
+            .map(|w| EngineEvent::TextDelta(w.to_owned()))
+            .collect();
+        Self::new(words, delay)
+    }
+
+    /// Sends a plugin notice to the core, as a plugin's MCP server would.
+    pub fn notify(&self, plugin_id: PluginId, notice: PluginNoticeMessage) {
+        // The receiver may be gone at the end of a test; not an error for a mock.
+        let _ = self.notices.send((plugin_id, notice));
+    }
+
+    /// Plugins currently registered.
+    #[must_use]
+    pub fn plugins(&self) -> Vec<PluginEngineSpec> {
+        lock(&self.plugins).clone()
+    }
+}
+
+#[async_trait]
+impl Engine for MockEngine {
+    fn run_turn(
+        &self,
+        _context: TurnContext,
+        cancel: CancellationToken,
+    ) -> BoxStream<'static, EngineEvent> {
+        let delay = self.delay;
+        let events = self.script.clone().into_iter();
+        stream::unfold(Some(events), move |state| {
+            let cancel = cancel.clone();
+            async move {
+                let mut events = state?;
+                tokio::select! {
+                    // Cancellation wins when both are ready: no event after a cancel.
+                    biased;
+                    () = cancel.cancelled() => {
+                        Some((EngineEvent::Done { status: TurnStatus::Interrupted, error: None, usage: None }, None))
+                    }
+                    () = tokio::time::sleep(delay) => {
+                        let event = events.next()?;
+                        let done = matches!(event, EngineEvent::Done { .. });
+                        Some((event, if done { None } else { Some(events) }))
+                    }
+                }
+            }
+        })
+        .boxed()
+    }
+
+    async fn register(&self, plugin: PluginEngineSpec) -> Result<(), EngineError> {
+        let mut plugins = lock(&self.plugins);
+        plugins.retain(|p| p.plugin_id != plugin.plugin_id);
+        plugins.push(plugin);
+        Ok(())
+    }
+
+    async fn unregister(&self, plugin_id: &PluginId) {
+        lock(&self.plugins).retain(|p| &p.plugin_id != plugin_id);
+    }
+
+    fn take_notices(&self) -> Option<mpsc::UnboundedReceiver<(PluginId, PluginNoticeMessage)>> {
+        lock(&self.notice_receiver).take()
+    }
+}
+
+/// Records what the core asks the voice chain, and emits events on demand.
+#[derive(Debug)]
+pub struct MockVoiceLink {
+    spoken: Mutex<Vec<(TurnId, String, Lang)>>,
+    stops: Mutex<u32>,
+    settings: Mutex<Option<CoreSettings>>,
+    levels: Mutex<bool>,
+    level_sender: watch::Sender<VoiceLevels>,
+    mode: Mutex<VoiceMode>,
+    listen: Mutex<ListenState>,
+    ptt: Mutex<bool>,
+    sender: mpsc::UnboundedSender<VoiceEvent>,
+    receiver: Mutex<Option<mpsc::UnboundedReceiver<VoiceEvent>>>,
+}
+
+impl Default for MockVoiceLink {
+    fn default() -> Self {
+        let (sender, receiver) = mpsc::unbounded_channel();
+        Self {
+            spoken: Mutex::default(),
+            stops: Mutex::default(),
+            settings: Mutex::default(),
+            levels: Mutex::default(),
+            level_sender: watch::Sender::new(VoiceLevels::default()),
+            mode: Mutex::new(VoiceMode::Listen),
+            listen: Mutex::new(ListenState::Idle),
+            ptt: Mutex::default(),
+            sender,
+            receiver: Mutex::new(Some(receiver)),
+        }
+    }
+}
+
+impl MockVoiceLink {
+    /// Sends an event to the core, as the voice chain would.
+    pub fn emit(&self, event: VoiceEvent) {
+        // The receiver may be gone at the end of a test; not an error for a mock.
+        let _ = self.sender.send(event);
+    }
+
+    /// Sentences spoken so far, with their turn and language.
+    #[must_use]
+    pub fn spoken(&self) -> Vec<(TurnId, String, Lang)> {
+        lock(&self.spoken).clone()
+    }
+
+    /// Settings last applied by the core.
+    #[must_use]
+    pub fn settings(&self) -> Option<CoreSettings> {
+        lock(&self.settings).clone()
+    }
+
+    /// Sets the sound levels, as the voice chain would.
+    pub fn set_levels(&self, levels: VoiceLevels) {
+        self.level_sender.send_replace(levels);
+    }
+
+    /// Whether sound levels are reported.
+    #[must_use]
+    pub fn levels_reported(&self) -> bool {
+        *lock(&self.levels)
+    }
+
+    /// Number of `stop` calls.
+    #[must_use]
+    pub fn stops(&self) -> u32 {
+        *lock(&self.stops)
+    }
+
+    /// Current microphone mode.
+    #[must_use]
+    pub fn mode(&self) -> VoiceMode {
+        *lock(&self.mode)
+    }
+
+    /// Listening state last set by the core.
+    #[must_use]
+    pub fn listen_state(&self) -> ListenState {
+        *lock(&self.listen)
+    }
+
+    /// Whether the push-to-talk key is held.
+    #[must_use]
+    pub fn ptt_pressed(&self) -> bool {
+        *lock(&self.ptt)
+    }
+}
+
+#[async_trait]
+impl VoiceLink for MockVoiceLink {
+    async fn speak(&self, text: String, turn_id: TurnId, lang: Lang) -> Result<(), VoiceError> {
+        lock(&self.spoken).push((turn_id, text, lang));
+        Ok(())
+    }
+
+    async fn stop(&self) {
+        *lock(&self.stops) += 1;
+    }
+
+    async fn set_mode(&self, mode: VoiceMode) -> Result<(), VoiceError> {
+        *lock(&self.mode) = mode;
+        Ok(())
+    }
+
+    async fn set_listen_state(&self, state: ListenState) {
+        *lock(&self.listen) = state;
+    }
+
+    async fn push_to_talk(&self, pressed: bool) {
+        *lock(&self.ptt) = pressed;
+    }
+
+    async fn configure(&self, settings: &CoreSettings) -> Result<(), VoiceError> {
+        *lock(&self.settings) = Some(settings.clone());
+        Ok(())
+    }
+
+    async fn input_devices(&self) -> Vec<AudioDevice> {
+        vec![AudioDevice {
+            id: "default".into(),
+            name: "Microphone".into(),
+            is_default: true,
+        }]
+    }
+
+    async fn report_levels(&self, enabled: bool) {
+        *lock(&self.levels) = enabled;
+    }
+
+    fn levels(&self) -> watch::Receiver<VoiceLevels> {
+        self.level_sender.subscribe()
+    }
+
+    fn take_events(&self) -> Option<mpsc::UnboundedReceiver<VoiceEvent>> {
+        lock(&self.receiver).take()
+    }
+}
+
+/// A model server whose behavior is set by the test.
+#[derive(Debug)]
+pub struct MockModelServer {
+    health: Mutex<ModelHealth>,
+    fail_start: Mutex<Option<String>>,
+}
+
+impl Default for MockModelServer {
+    fn default() -> Self {
+        Self {
+            health: Mutex::new(ModelHealth::Stopped),
+            fail_start: Mutex::default(),
+        }
+    }
+}
+
+impl MockModelServer {
+    /// Forces the reported health (slow, degraded, down…).
+    pub fn set_health(&self, health: ModelHealth) {
+        *lock(&self.health) = health;
+    }
+
+    /// Makes the next `start` calls fail with `reason`; `None` restores them.
+    pub fn fail_start(&self, reason: Option<String>) {
+        *lock(&self.fail_start) = reason;
+    }
+}
+
+#[async_trait]
+impl ModelServer for MockModelServer {
+    async fn start(&self, _profile: &ModelProfile) -> Result<(), ModelError> {
+        let failure = lock(&self.fail_start).clone();
+        if let Some(reason) = failure {
+            self.set_health(ModelHealth::Down {
+                reason: reason.clone(),
+            });
+            return Err(ModelError::Start(reason));
+        }
+        self.set_health(ModelHealth::Ready);
+        Ok(())
+    }
+
+    async fn stop(&self) -> Result<(), ModelError> {
+        self.set_health(ModelHealth::Stopped);
+        Ok(())
+    }
+
+    async fn health(&self) -> ModelHealth {
+        lock(&self.health).clone()
+    }
+}

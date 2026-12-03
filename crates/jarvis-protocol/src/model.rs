@@ -1,0 +1,76 @@
+//! Model profiles and server health (spec §6.3).
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::ids::ModelProfileId;
+
+/// Which kind of local model a profile runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum ProfileKind {
+    /// Qwen3.8-27B, the default.
+    Standard,
+    /// A smaller model for GPUs under 16 GB.
+    Light,
+}
+
+/// A model profile, from `[[profiles]]` in `config.toml`. Fields stay
+/// `snake_case`, as in the TOML file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct ModelProfile {
+    /// Name, also its identifier.
+    pub name: ModelProfileId,
+    /// Standard or light.
+    pub kind: ProfileKind,
+    /// OpenAI-compatible base URL, on 127.0.0.1.
+    pub base_url: String,
+    /// Model served, for example a GGUF file name.
+    pub model: String,
+    /// Vision projector file, when the model has one (EF-09).
+    pub mmproj: Option<String>,
+    /// Context size, in tokens (32 768 for the standard profile).
+    pub ctx_size: u32,
+    /// Always `true` in lot 1: no online model.
+    pub local: bool,
+}
+
+/// State of the model server.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(
+    tag = "state",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase"
+)]
+#[ts(export)]
+pub enum ModelHealth {
+    /// Not running.
+    Stopped,
+    /// Downloading the model files (`models.lock`, first start or a new
+    /// profile): the model is unavailable meanwhile.
+    Downloading {
+        /// The file.
+        file: String,
+        /// Bytes downloaded.
+        done_bytes: u64,
+        /// Size, when known.
+        total_bytes: Option<u64>,
+    },
+    /// Loading the model.
+    Starting,
+    /// `/health` answers.
+    Ready,
+    /// Running but failing health checks.
+    Degraded {
+        /// What is wrong.
+        reason: String,
+    },
+    /// Crashed or could not start; the core restarts it (ENF-05).
+    Down {
+        /// What is wrong.
+        reason: String,
+    },
+}

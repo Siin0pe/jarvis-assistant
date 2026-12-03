@@ -15,3 +15,6 @@ dist/
 !.vscode/extensions.json
 .idea/
 .DS_Store
+
+# Personal AI agent notes (not shared)
+CLAUDE.local.md

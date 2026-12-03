@@ -1,0 +1,173 @@
+[
+  {
+    "seq": 1,
+    "tsMs": 10000,
+    "turnId": "turn-2",
+    "event": {
+      "type": "turn.started",
+      "input": {
+        "source": "voice",
+        "text": "Supprime mon brouillon",
+        "lang": "fr"
+      }
+    }
+  },
+  {
+    "seq": 2,
+    "tsMs": 10600,
+    "turnId": "turn-2",
+    "event": {
+      "type": "tool.plan",
+      "plan": {
+        "id": "plan-1",
+        "calls": [
+          {
+            "call": {
+              "id": "call-1",
+              "pluginId": "jarvis.files",
+              "tool": "files.delete",
+              "arguments": {
+                "path": "C:\\Users\\me\\Documents\\brouillon.docx"
+              },
+              "decision": null,
+              "summary": "Supprimer Documents\\brouillon.docx"
+            },
+            "summary": "supprimer Documents\\brouillon.docx",
+            "readOnly": false,
+            "reason": "delete_file",
+            "needsValidation": true
+          }
+        ],
+        "announcement": "Je vais supprimer Documents\\brouillon.docx."
+      }
+    }
+  },
+  {
+    "seq": 3,
+    "tsMs": 10605,
+    "turnId": "turn-2",
+    "event": {
+      "type": "permission.request",
+      "request": {
+        "plan": {
+          "id": "plan-1",
+          "calls": [
+            {
+              "call": {
+                "id": "call-1",
+                "pluginId": "jarvis.files",
+                "tool": "files.delete",
+                "arguments": {
+                  "path": "C:\\Users\\me\\Documents\\brouillon.docx"
+                },
+                "decision": null,
+                "summary": "Supprimer Documents\\brouillon.docx"
+              },
+              "summary": "supprimer Documents\\brouillon.docx",
+              "readOnly": false,
+              "reason": "delete_file",
+              "needsValidation": true
+            }
+          ],
+          "announcement": "Je vais supprimer Documents\\brouillon.docx."
+        }
+      }
+    }
+  },
+  {
+    "seq": 4,
+    "tsMs": 10755,
+    "turnId": "turn-2",
+    "event": {
+      "type": "speech.state",
+      "speaking": true
+    }
+  },
+  {
+    "seq": 5,
+    "tsMs": 12355,
+    "turnId": "turn-2",
+    "event": {
+      "type": "speech.state",
+      "speaking": false
+    }
+  },
+  {
+    "seq": 6,
+    "tsMs": 13755,
+    "turnId": "turn-2",
+    "event": {
+      "type": "permission.decision",
+      "planId": "plan-1",
+      "decision": "allow_once",
+      "rejected": []
+    }
+  },
+  {
+    "seq": 7,
+    "tsMs": 13760,
+    "turnId": "turn-2",
+    "event": {
+      "type": "tool.call",
+      "call": {
+        "id": "call-1",
+        "pluginId": "jarvis.files",
+        "tool": "files.delete",
+        "arguments": {
+          "path": "C:\\Users\\me\\Documents\\brouillon.docx"
+        },
+        "decision": "allow",
+        "summary": "Supprimer Documents\\brouillon.docx"
+      }
+    }
+  },
+  {
+    "seq": 8,
+    "tsMs": 13800,
+    "turnId": "turn-2",
+    "event": {
+      "type": "tool.result",
+      "result": {
+        "callId": "call-1",
+        "content": [
+          {
+            "type": "text",
+            "text": "Supprimé, récupérable dans la corbeille."
+          }
+        ],
+        "isError": false,
+        "undo": {
+          "tool": "files.restore",
+          "arguments": {
+            "path": "C:\\Users\\me\\Documents\\brouillon.docx"
+          },
+          "label": "Restaurer brouillon.docx"
+        }
+      }
+    }
+  },
+  {
+    "seq": 9,
+    "tsMs": 14300,
+    "turnId": "turn-2",
+    "event": {
+      "type": "turn.delta",
+      "text": "C'est fait."
+    }
+  },
+  {
+    "seq": 10,
+    "tsMs": 14310,
+    "turnId": "turn-2",
+    "event": {
+      "type": "turn.ended",
+      "status": "done",
+      "latency": {
+        "firstTokenMs": 600,
+        "firstWordMs": 760,
+        "totalMs": 4310
+      },
+      "error": null
+    }
+  }
+]

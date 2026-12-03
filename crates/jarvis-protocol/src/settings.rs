@@ -1,0 +1,83 @@
+//! Settings of Jarvis itself (spec §6.5 settings screen, EF-28).
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::voice::Lang;
+
+/// Hours during which nothing is said aloud: notices are only shown. Minutes since midnight, local time; `start > end` spans midnight.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct QuietHours {
+    /// Start, 0 to 1439.
+    pub start_min: u16,
+    /// End, 0 to 1439.
+    pub end_min: u16,
+}
+
+/// Settings of Jarvis itself, in `config.toml` (`settings.get`,
+/// `settings.update`). Plugins have their own (`plugin.settings`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct CoreSettings {
+    /// Version of the settings; `settings.update` is refused with
+    /// `conflict` when it is not the current one.
+    pub revision: u32,
+    /// Language of the answers to typed requests; a spoken request is
+    /// answered in the language it was said in (EF-03).
+    pub language: Lang,
+    /// Silence before an active conversation pauses (EF-28), 8 000 by default.
+    pub idle_timeout_ms: u32,
+    /// After Jarvis spoke (an answer, "Je continue ?", a reminder), how long
+    /// it keeps listening without the wake word, 6 000 by default.
+    pub follow_up_ms: u32,
+    /// Wake word sensitivity, 0 to 100 (§6.1).
+    pub wake_threshold: u8,
+    /// Microphone, by `AudioDevice::id`; `None` follows the system default.
+    pub input_device: Option<String>,
+    /// Piper voice by language; a missing one uses the bundled default.
+    pub voices: BTreeMap<Lang, String>,
+    /// Thinking mode of the model (§6.2): slower, better on hard requests.
+    pub thinking: bool,
+    /// When nothing is said aloud.
+    pub quiet_hours: Option<QuietHours>,
+    /// Check for updates every 6 hours (§6.8).
+    pub auto_update_check: bool,
+    /// Fewer animations in the HUD (ENF-07); the system setting also counts.
+    pub reduced_motion: bool,
+}
+
+impl Default for CoreSettings {
+    fn default() -> Self {
+        Self {
+            revision: 0,
+            language: Lang::Fr,
+            idle_timeout_ms: 8_000,
+            follow_up_ms: 6_000,
+            wake_threshold: 50,
+            input_device: None,
+            voices: BTreeMap::new(),
+            thinking: false,
+            quiet_hours: None,
+            auto_update_check: true,
+            reduced_motion: false,
+        }
+    }
+}
+
+/// A microphone (`audio.devices`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AudioDevice {
+    /// Stable identifier, for `CoreSettings::input_device`.
+    pub id: String,
+    /// Name shown to the user.
+    pub name: String,
+    /// The system default.
+    pub is_default: bool,
+}

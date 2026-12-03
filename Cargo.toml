@@ -14,6 +14,8 @@ edition = "2024"
 rust-version = "1.92"
 license = "MIT"
 repository = "https://github.com/Siin0pe/jarvis-assistant"
+# Internal crates, never published to crates.io.
+publish = false
 
 [workspace.dependencies]
 # Internal crates
@@ -23,10 +25,18 @@ jarvis-voice = { path = "crates/jarvis-voice" }
 
 # Async
 tokio = { version = "1", features = ["full"] }
+tokio-util = "0.7"
+futures = "0.3"
+async-trait = "0.1"
 
 # Serialization
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+toml = "1"
+# `no-serde-warnings`: ts-rs cannot read `deny_unknown_fields` and warns on it. That
+# attribute only makes deserialization stricter and does not change the JSON shape,
+# so the generated TypeScript stays exact. Remove the feature to audit new warnings.
+ts-rs = { version = "12", features = ["serde-json-impl", "no-serde-warnings"] }
 
 # Errors and logging
 anyhow = "1"
@@ -51,8 +61,6 @@ rust_2018_idioms = { level = "warn", priority = -1 }
 all = { level = "warn", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
 module_name_repetitions = "allow"
-missing_errors_doc = "allow"
-missing_panics_doc = "allow"
 # A few hand-picked restriction lints (never the whole group).
 dbg_macro = "warn"
 todo = "warn"
@@ -60,6 +68,7 @@ unwrap_used = "warn"
 expect_used = "warn"
 print_stdout = "warn"
 print_stderr = "warn"
+allow_attributes_without_reason = "warn"
 
 [profile.release]
 codegen-units = 1

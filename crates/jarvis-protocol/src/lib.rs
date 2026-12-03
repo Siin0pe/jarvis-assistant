@@ -1,6 +1,83 @@
 //! Contracts shared between the core, voice, shell and CLI.
 //!
-//! The protocol and traits are frozen in JAR-2.
+//! Only types, traits and the validation of those types live here. Every type that crosses the
+//! HUD boundary derives [`ts_rs::TS`]: `cargo test` regenerates the TypeScript
+//! bindings in the HUD (ADR-0006).
+//!
+//! Serialization conventions:
+//! - message enums are tagged with `type`, using the names of the spec
+//!   (`turn.started`, `voice.final`…);
+//! - other enums are `snake_case` strings, fields are `camelCase`;
+//! - identifiers are strings, numbers stay below 2^53.
+//!
+//! # Example
+//!
+//! The HUD and the CLI send [`Command`]s as JSON; the core parses them:
+//!
+//! ```
+//! use jarvis_protocol::Command;
+//!
+//! let command: Command = serde_json::from_str(r#"{"type":"status"}"#)?;
+//! assert_eq!(command, Command::Status);
+//!
+//! // Unknown fields are refused (ADR-0007).
+//! let extra = r#"{"type":"turn.interrupt","turnId":"t1","x":1}"#;
+//! assert!(serde_json::from_str::<Command>(extra).is_err());
+//! # Ok::<(), serde_json::Error>(())
+//! ```
+
+pub mod command;
+pub mod event;
+pub mod ids;
+pub mod memory;
+pub mod model;
+pub mod notice;
+pub mod permission;
+pub mod plugin;
+pub mod settings;
+pub mod tool;
+pub mod traits;
+pub mod turn;
+pub mod update;
+pub mod voice;
+
+#[cfg(any(test, feature = "mock"))]
+pub mod mock;
+
+pub use command::{
+    Command, CommandError, CommandOutcome, CoreStatus, HISTORY_PAGE_MAX, Hello, PipeFrame,
+    check_version,
+};
+pub use event::{EVENT_TYPES, Event, EventEnvelope, HudView};
+pub use ids::{
+    MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, SessionId, ToolCallId, TurnId,
+};
+pub use memory::{MemoryItem, MemoryKind};
+pub use model::{ModelHealth, ModelProfile, ProfileKind};
+pub use notice::{
+    Notice, NoticeAction, NoticeLevel, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD,
+    PluginNotice, PluginNoticeClear,
+};
+pub use permission::{
+    Decision, PermissionReason, PermissionRequest, PermissionRule, PermissionSettings, PlannedCall,
+    RuleError, ToolPlan, UserDecision, ValidationMode,
+};
+pub use plugin::{
+    CORE_PLUGIN, CORE_TOOLS, EventScope, ManifestError, PLUGIN_API, PluginInfo, PluginManifest,
+    PluginState, RadialAction, RadialEntry, SettingDecl, SettingKind, SettingValue, Shortcut,
+    THEME_TOKENS, ToolPolicy, WIDGET_COMMANDS, event_scope,
+};
+pub use settings::{AudioDevice, CoreSettings, QuietHours};
+pub use tool::{MCP_META_TURN_ID, ToolCall, ToolContent, ToolResult, ToolSpec, Undo};
+pub use traits::{
+    Engine, EngineError, EngineEvent, McpServerSpec, ModelError, ModelServer, PluginEngineSpec,
+    PluginNoticeMessage, TokenUsage, TurnContext, VoiceError, VoiceLink,
+};
+pub use turn::{LatencyStats, Session, SessionSummary, Turn, TurnStatus, UserInput};
+pub use update::UpdateState;
+pub use voice::{Lang, ListenState, VoiceEvent, VoiceHealth, VoiceLevels, VoiceMode};
 
 /// Version of the protocol exchanged between components.
-pub const PROTOCOL_VERSION: u32 = 0;
+///
+/// Bump it on any breaking change to a serialized type.
+pub const PROTOCOL_VERSION: u32 = 1;
