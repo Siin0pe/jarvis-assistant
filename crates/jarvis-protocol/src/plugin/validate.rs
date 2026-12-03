@@ -10,6 +10,11 @@ use super::{
 
 impl PluginManifest {
     /// Parses and validates a `jarvis-plugin.toml`.
+    ///
+    /// # Errors
+    ///
+    /// [`ManifestError::Parse`] for invalid TOML, a missing or an unknown
+    /// field; otherwise the errors of [`PluginManifest::validate`].
     pub fn from_toml(text: &str) -> Result<Self, ManifestError> {
         let manifest: Self = toml::from_str(text)?;
         manifest.validate()?;
@@ -17,6 +22,12 @@ impl PluginManifest {
     }
 
     /// Checks what the types cannot express.
+    ///
+    /// # Errors
+    ///
+    /// The first rule the manifest breaks, as a [`ManifestError`]: API
+    /// line, id, version, names, paths, events, widget commands, theme,
+    /// radial entries, settings or tool policies.
     pub fn validate(&self) -> Result<(), ManifestError> {
         let meta = &self.plugin;
         if meta.api != PLUGIN_API {

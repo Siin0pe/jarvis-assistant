@@ -39,6 +39,6 @@ Once JAR-2 lands, `cargo test` also regenerates the TypeScript bindings of the p
 - Dependencies and lints are declared once in the root `Cargo.toml`. Each crate inherits them with `workspace = true`.
 - Clippy `all` and `pedantic` are on. `unwrap()`, `expect()`, `dbg!` and `print*!` are warned outside tests.
 - Every `#[allow]` carries a `reason = "..."`.
-- Every public item is documented (`missing_docs`). Public functions get `# Errors` / `# Panics` sections when relevant.
+- Every public item is documented (`missing_docs`). Public functions returning `Result` or able to panic have `# Errors` / `# Panics` sections (clippy `missing_errors_doc`, `missing_panics_doc`).
 - Errors: `thiserror` in libraries, `anyhow` in binaries. Logging through `tracing`.
 - Line endings are LF everywhere (`.gitattributes`).

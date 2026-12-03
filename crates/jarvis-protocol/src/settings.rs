@@ -8,7 +8,7 @@ use ts_rs::TS;
 use crate::voice::Lang;
 
 /// Hours during which nothing is said aloud: notices are only shown. Minutes since midnight, local time; `start > end` spans midnight.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct QuietHours {

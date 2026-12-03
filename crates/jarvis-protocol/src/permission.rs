@@ -8,7 +8,7 @@ use crate::plugin::ToolPolicy;
 use crate::tool::ToolCall;
 
 /// What the `PermissionGate` decides for a tool call.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum Decision {
@@ -21,7 +21,7 @@ pub enum Decision {
 }
 
 /// Why a call needs confirmation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum PermissionReason {
@@ -38,7 +38,7 @@ pub enum PermissionReason {
 /// When the user validates tool calls before they run (settings screen).
 ///
 /// Protected folders are refused in every mode (rule 1).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum ValidationMode {
@@ -116,7 +116,7 @@ pub struct PermissionRequest {
 }
 
 /// The user's answer to a confirmation card.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum UserDecision {
@@ -173,6 +173,14 @@ pub enum RuleError {
 impl PermissionRule {
     /// Checks the rule against the policy of its tool, `None` when the
     /// manifest does not list the tool.
+    ///
+    /// # Errors
+    ///
+    /// - [`RuleError::BadPointer`] when `argument` is not a JSON pointer;
+    /// - [`RuleError::Incomplete`] when only one of `argument` and `pattern`
+    ///   is set, or the pattern is blank;
+    /// - [`RuleError::WholeConfirmedTool`] for an "always allow" on a whole
+    ///   tool that asks for confirmation (ADR-0007).
     pub fn check(&self, policy: Option<&ToolPolicy>) -> Result<(), RuleError> {
         match (&self.argument, &self.pattern) {
             (Some(argument), Some(pattern)) => {

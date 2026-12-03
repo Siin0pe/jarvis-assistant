@@ -33,7 +33,8 @@ pub const HISTORY_PAGE_MAX: u32 = 100;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 // Unknown fields are refused (ADR-0007 §6). ts-rs does not read
 // `deny_unknown_fields` on an enum (`no-serde-warnings` keeps it quiet);
-// serde applies it.
+// serde applies it, except on unit variants (`status`…), whose extra fields
+// are ignored: they carry no data, so nothing can be smuggled through them.
 #[serde(tag = "type", rename_all_fields = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub enum Command {
@@ -457,7 +458,7 @@ pub enum PipeFrame {
 }
 
 /// First message on a named pipe connection, in both directions.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct Hello {
@@ -474,6 +475,11 @@ impl Default for Hello {
 }
 
 /// Checks a peer's [`Hello`] against this build.
+///
+/// # Errors
+///
+/// [`CommandError::VersionMismatch`] when the peer speaks another
+/// [`PROTOCOL_VERSION`].
 pub fn check_version(peer: Hello) -> Result<(), CommandError> {
     if peer.protocol_version == PROTOCOL_VERSION {
         Ok(())

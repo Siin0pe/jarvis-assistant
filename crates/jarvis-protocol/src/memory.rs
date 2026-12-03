@@ -6,7 +6,7 @@ use ts_rs::TS;
 use crate::ids::{MemoryId, SessionId};
 
 /// What a memory item records.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum MemoryKind {

@@ -9,6 +9,22 @@
 //!   (`turn.started`, `voice.final`…);
 //! - other enums are `snake_case` strings, fields are `camelCase`;
 //! - identifiers are strings, numbers stay below 2^53.
+//!
+//! # Example
+//!
+//! The HUD and the CLI send [`Command`]s as JSON; the core parses them:
+//!
+//! ```
+//! use jarvis_protocol::Command;
+//!
+//! let command: Command = serde_json::from_str(r#"{"type":"status"}"#)?;
+//! assert_eq!(command, Command::Status);
+//!
+//! // Unknown fields are refused (ADR-0007).
+//! let extra = r#"{"type":"turn.interrupt","turnId":"t1","x":1}"#;
+//! assert!(serde_json::from_str::<Command>(extra).is_err());
+//! # Ok::<(), serde_json::Error>(())
+//! ```
 
 pub mod command;
 pub mod event;

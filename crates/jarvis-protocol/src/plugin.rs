@@ -154,7 +154,7 @@ pub struct McpServerDecl {
 }
 
 /// Turn events open to plugins.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub enum HookTopic {
     /// Before the engine runs: may add context, read-only.
@@ -242,7 +242,7 @@ pub fn event_scope(event_type: &str) -> Option<EventScope> {
 }
 
 /// HUD slots open to widgets.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub enum WidgetSlot {
     /// Left panel.
@@ -370,7 +370,7 @@ pub struct SettingDecl {
 }
 
 /// Kind of a plugin setting.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum SettingKind {

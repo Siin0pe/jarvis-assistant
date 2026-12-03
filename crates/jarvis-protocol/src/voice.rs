@@ -6,7 +6,7 @@ use ts_rs::TS;
 use crate::ids::TurnId;
 
 /// Whether Jarvis is listening.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum ListenState {
@@ -20,7 +20,7 @@ pub enum ListenState {
 }
 
 /// How the microphone is used (`voice.set_mode`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum VoiceMode {
@@ -67,7 +67,7 @@ pub enum VoiceHealth {
 /// Sound levels for the orb's spectrum, the latest value only
 /// (`VoiceLink::levels`): levels are continuous, so a stalled reader never
 /// queues them up.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct VoiceLevels {
