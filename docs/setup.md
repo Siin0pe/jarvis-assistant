@@ -40,13 +40,13 @@ The `CI` workflow in `.github/workflows/ci.yml` runs on every pull request to `m
 
 | Job | Checks |
 |---|---|
-| Rust | Formatting, Clippy with warnings denied, tests, doctests, documentation and generated protocol files |
+| Rust | Formatting, Clippy with warnings denied, tests including doctests, documentation and generated protocol files |
 | Frontend | `npm ci`, `npm run check` and `npm run build` |
 | MSRV | `cargo +1.92 check --workspace --all-targets --all-features --locked` |
 | Supply chain | Tauri version alignment and cargo-deny advisories, licenses, bans and sources |
 | Tauri build | `npm run tauri build`, including the NSIS bundle |
 
-The workflow pins Node through `.node-version` and third-party actions through full commit SHAs. Cargo and npm caches are enabled. The generated-file check fails on both modified and untracked files; run `cargo test --workspace --all-features` and commit the result if it fails.
+The workflow pins Node through `.node-version` and third-party actions through full commit SHAs. Rust caches serve the Rust, MSRV and Tauri build jobs and are saved only on `main`; the Supply chain job has no Cargo cache, and the npm cache stays enabled. `cargo test` runs the doctests, so the workflow has no separate doctest step. The generated-file check fails on both modified and untracked files; run `cargo test --workspace --all-features` and commit the result if it fails.
 
 The dependency policy is in `deny.toml`. Tauri version alignment is defined by [ADR-0011](decisions/ADR-0011-tauri-version-alignment.md) and checked by `.github/scripts/check-tauri-versions.mjs`; run its tests with `node --test .github/scripts/check-tauri-versions.test.mjs`.
 
