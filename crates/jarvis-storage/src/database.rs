@@ -83,6 +83,10 @@ impl Database {
         Self::init(Connection::open_in_memory()?)
     }
 
+    /// `rusqlite` already sets a 5 s busy timeout on every connection, so a
+    /// second process (the CLI) waits for a write lock instead of failing
+    /// at once with `SQLITE_BUSY`; the `busy_timeout_is_set` test keeps
+    /// that true across `rusqlite` updates.
     fn init(mut conn: Connection) -> Result<Self> {
         conn.pragma_update(None, "foreign_keys", "ON")?;
         MIGRATIONS.to_latest(&mut conn)?;
@@ -122,5 +126,15 @@ mod tests {
             .query_row("PRAGMA journal_mode", [], |r| r.get(0))
             .unwrap();
         assert_eq!(mode, "wal");
+    }
+
+    #[test]
+    fn busy_timeout_is_set() {
+        let db = Database::open_in_memory().unwrap();
+        let ms: i64 = db
+            .conn
+            .query_row("PRAGMA busy_timeout", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(ms, 5000);
     }
 }

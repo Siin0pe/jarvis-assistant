@@ -29,11 +29,27 @@ Requirements and every other command: [docs/setup.md](docs/setup.md).
 
 Each rule below was violated by generated code once. Check your change against all of them.
 
+**Add to this list yourself, without being asked.** In the same change, add one line here when you:
+
+- fix a bug or a mistake, yours or someone else's;
+- are corrected by a review or by the human;
+- drop an approach that did not work;
+- hit behavior that surprised you: a crate default, a lint that differs between versions, a compiler error with a non-obvious fix.
+
+The line says what to do, then what went wrong. A longer before/after goes in [docs/code-examples.md](docs/code-examples.md). Skip it when a tool already catches the mistake (compiler, clippy, CI), and merge it into an existing rule when one covers it.
+
 - **The core holds no business features** (spec §5, principle 1): orchestration, agent engine, permissions and plugin hosting only. Features such as reminders, mail or agenda go in a plugin under `plugins/`.
 - **Use the spec's numbers, never your own.** If you write a timeout, a budget or a latency in code or docs, it must match the table below. If a value is missing there, ask.
 - **"Always allow" covers one precise argument value**, never a whole tool that asks for confirmation ([ADR-0010](docs/decisions/ADR-0010-announce-steps-and-validation-levels.md)). Protected folders are refused in every mode, with no way around it ([ADR-0007](docs/decisions/ADR-0007-permission-gate-and-tool-inputs.md)).
 - **Never edit an accepted ADR.** A changed decision gets a new ADR that supersedes the old one, and the old one's status says what is superseded.
-- **No fake data or invented API behavior.** Verify crate features and versions on docs.rs or the crate's README before using them.
+- **No fake data or invented API behavior.** Verify crate features and versions on docs.rs or the crate's README before using them. Check a crate's defaults in its source before adding a setting or reporting one as missing (rusqlite already sets a 5 s busy timeout). Before stating how the repository is configured, check every source: `main` is protected by a ruleset **and** by branch protection.
+- **A write that must survive a crash** goes to a temporary file, then `sync_all()`, then `rename`. Without `sync_all()`, a power loss can leave an empty file ([example](docs/code-examples.md#files-on-disk)).
+- **A stored value Jarvis cannot read is an error, never a default.** An unknown enum value or a negative timestamp in the database returns an error; it is not silently turned into `Request` or `0`.
+- **When a test fails, find which side is wrong** before changing anything: never bend the test to fit the code, nor the code to fit a wrong test.
+- **A fact that changes is updated everywhere.** A new crate goes in the workspace `members` and `[workspace.dependencies]`, the README layout and the crate table of `docs/architecture.md`; a bumped `PROTOCOL_VERSION` or a renamed field is searched with `grep` across `docs/`, `README.md` and `AGENTS.md`.
+- **Check file length before you finish**: a file past about 500 lines is split as soon as it gets there (see [Module layout](#module-layout)), not in a later change.
+- **Doc links survive a move**: link with a full path (`[`Turn`](jarvis_protocol::Turn)`, `crate::StorageError::Io`), and never to a private item; `cargo doc` with `-D warnings` fails otherwise.
+- **Clippy differs between versions**: CI runs the latest stable, other contributors may run an older one. A proper noun that `doc_markdown` flags (`SQLite`) goes in `doc-valid-idents` in `clippy.toml`, not in backticks.
 
 ## Numbers from the specification
 
@@ -115,6 +131,8 @@ Trunk-based ([ADR-0009](docs/decisions/ADR-0009-trunk-based-development.md)):
 
 - Branch from up-to-date `main`: `feat/jar-N`, `fix/jar-N`, `docs/…`, `chore/…`. Never a username or Linear's generated branch name.
 - Pull request to `main`, squash merge.
+- One ticket, one pull request: follow-up work goes to the open PR's branch, never to a second PR.
+- Commit and push only when the human asks for it.
 - Commits: short [Conventional Commits](https://www.conventionalcommits.org/), footer `Refs: JAR-N` or `Fixes: JAR-N`. No AI co-author or "generated with" lines.
 - In the PR, update the status of what you built in `docs/architecture.md` ("planned" → "built").
 - Never commit secrets (`.env`, keys, tokens).
