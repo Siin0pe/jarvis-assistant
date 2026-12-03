@@ -1,15 +1,11 @@
 # CI and distribution (JAR-3, JAR-35 to JAR-37)
 
-## JAR-3 · CI on Windows
+## JAR-3 · CI follow-ups
 
-Checks to run on every pull request:
+The implemented workflow is in `.github/workflows/ci.yml`; setup and current commands are in [setup.md](setup.md). These leads remain open rather than current decisions:
 
-- `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace --locked`, `cargo test --doc`, `npm run check`, `npm run build`.
-- Regenerate the TypeScript bindings and fail on `git diff --exit-code` ([ADR-0006](../decisions/ADR-0006-typescript-bindings-ts-rs.md)).
-- Check the MSRV (1.92) and the Tauri crate/npm minor alignment ([ADR-0008](../decisions/ADR-0008-dependency-version-policy.md)).
-- `cargo-deny` (advisories, licenses, bans, sources): the spec requires an open-source license review (ENF-09).
-- Cache with `Swatinem/rust-cache`. `cargo-nextest` once tests grow; it does not run doctests, so keep `cargo test --doc`.
-- ⚠️ sherpa-onnx downloads prebuilt libraries at build time (see [voice.md](voice.md)): cache them or set `SHERPA_ONNX_LIB_DIR`.
+- `cargo-nextest` once tests grow; it does not run doctests, so keep `cargo test --doc`.
+- ⚠️ sherpa-onnx downloads prebuilt libraries at build time (see [voice.md](voice.md)): cache them or set `SHERPA_ONNX_LIB_DIR` when the voice crate is implemented.
 
 ## JAR-35 to JAR-37 · Releases and updates
 
