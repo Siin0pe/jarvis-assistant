@@ -23,10 +23,15 @@ jarvis-voice = { path = "crates/jarvis-voice" }
 
 # Async
 tokio = { version = "1", features = ["full"] }
+tokio-util = "0.7"
+futures = "0.3"
+async-trait = "0.1"
 
 # Serialization
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+toml = "1"
+ts-rs = { version = "12", features = ["serde-json-impl"] }
 
 # Errors and logging
 anyhow = "1"

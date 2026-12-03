@@ -3,7 +3,7 @@
 This page describes how Jarvis fits together. Each part says whether it is **built** or **planned**.
 The detailed requirements live in the project specification ("Jarvis — Cahier des charges", referred to as the *spec*, with its section numbers). The Linear tickets (team JAR) are the most up-to-date plan: when they differ from the spec, the tickets win.
 
-Last updated: 2026-12-03, after JAR-1.
+Last updated: 2026-12-03, after JAR-2.
 
 ## Overview
 
@@ -41,7 +41,7 @@ Design principles (spec §5):
 
 | Crate | Kind | Role | Status |
 |---|---|---|---|
-| `jarvis-protocol` | lib | Shared types, events and traits (`Engine`, `VoiceLink`, `ModelServer`) and mocks. Source of the TypeScript bindings | Built as an empty crate. Content: JAR-2 |
+| `jarvis-protocol` | lib | Shared types, events and traits (`Engine`, `VoiceLink`, `ModelServer`) and mocks. Source of the TypeScript bindings | Built (JAR-2). Mocks behind the `mock` feature |
 | `jarvis-core` | lib | Orchestrator, session manager, event bus, agent loop, tool registry, permission gate, plugin host, model profiles, memory | Built as an empty crate. Content: JAR-5 to JAR-10 |
 | `jarvis-voice` | lib | Audio capture, wake word, VAD, speech recognition, synthesis, listening states | Built as an empty crate. Content: JAR-12 to JAR-16 |
 | `jarvis-cli` | bin `jarvis` | Command-line client (`jarvis status`, `jarvis ask …`) over a Windows named pipe | Built, prints its version. Content: JAR-11 |
@@ -51,9 +51,11 @@ The spec also lists `jarvis-model` (llama-server supervision) and `jarvis-update
 
 ## Internal protocol (spec §6.7)
 
-Status: **planned**, defined in `jarvis-protocol` by JAR-2.
+Status: **built** in `jarvis-protocol` (JAR-2). Protocol version 1.
 
-Types are defined once in Rust (serde) and generated in TypeScript for the HUD ([ADR-0006](decisions/ADR-0006-typescript-bindings-ts-rs.md)).
+Types are defined once in Rust (serde) and generated in TypeScript for the HUD in `crates/jarvis-shell/src/lib/protocol/` by `cargo test` ([ADR-0006](decisions/ADR-0006-typescript-bindings-ts-rs.md)).
+On the wire: messages are tagged with `type` (the names below), other enums are `snake_case` strings, fields are `camelCase`, identifiers are strings.
+The named pipe carries one JSON value per line; both sides first send `Hello { protocolVersion }` and the core refuses another version.
 
 | Channel | Transport | Content |
 |---|---|---|
@@ -64,7 +66,7 @@ Types are defined once in Rust (serde) and generated in TypeScript for the HUD (
 | HUD ↔ plugin widgets | `postMessage` | Events allowed by the plugin manifest |
 | CLI → core | Windows named pipe | Same commands as the HUD |
 
-Events published by the core: `turn.started`, `turn.delta`, `tool.call`, `tool.result`, `permission.request`, `permission.decision`, `turn.ended`, `telemetry.tick`, `plugin.state`, `profile.changed`. Voice events: `voice.wake`, `voice.final`, `voice.bargein`, `tts.started`, `tts.ended`. Voice commands: `tts.speak(text, turn_id)`, `tts.stop()`, `voice.set_mode(listen | muted | ptt)`.
+Events published by the core: `turn.started`, `turn.delta`, `tool.call`, `tool.result`, `permission.request`, `permission.decision`, `turn.ended`, `telemetry.tick`, `plugin.state`, `profile.changed`, `listen.state`. Voice events: `voice.wake`, `voice.final`, `voice.bargein`, `tts.started`, `tts.ended`. Voice commands: `tts.speak(text, turn_id)`, `tts.stop()`, `voice.set_mode(listen | muted | ptt)`.
 Every event carries the `turn_id` and a monotonic timestamp, so logs from all components can be joined.
 
 Main domain types (spec §7): `Session`, `Turn`, `ToolCall`, `TurnStatus` (running, waiting for permission, done, interrupted, failed), `ListenState` (idle, active, paused), `Decision` (allow, deny, ask), `MemoryItem`, `ModelProfile`, `PluginManifest`.
