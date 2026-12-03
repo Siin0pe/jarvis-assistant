@@ -15,8 +15,12 @@
 use std::path::PathBuf;
 use std::time::Instant;
 
-use jarvis_model::{LlamaServerConfig, LlamaServerManager};
-use jarvis_protocol::{ModelHealth, ModelProfile, ModelProfileId, ModelServer, ProfileKind};
+use jarvis_model::{
+    ChatEvent, ChatMessage, ChatRequest, LlamaClient, LlamaServerConfig, LlamaServerManager,
+};
+use jarvis_protocol::{
+    ModelHealth, ModelProfile, ModelProfileId, ModelServer, ProfileKind, ToolContent,
+};
 use reqwest::StatusCode;
 
 fn env_path(name: &str) -> PathBuf {
@@ -66,11 +70,37 @@ async fn starts_a_real_llama_server_behind_its_key() {
     assert_eq!(without_key.status(), StatusCode::UNAUTHORIZED);
     let with_key = client
         .get(&models)
-        .bearer_auth(endpoint.api_key.unwrap())
+        .bearer_auth(endpoint.api_key.clone().unwrap())
         .send()
         .await
         .unwrap();
     assert_eq!(with_key.status(), StatusCode::OK);
+
+    // One streamed answer, thinking off.
+    let chat = LlamaClient::new().unwrap();
+    let request = ChatRequest {
+        model: "test".into(),
+        messages: vec![ChatMessage::User(vec![ToolContent::Text {
+            text: "Reply with the single word OK.".into(),
+        }])],
+        tools: Vec::new(),
+        thinking: false,
+    };
+    let mut stream = chat.chat(&endpoint, &request).await.unwrap();
+    let mut answer = String::new();
+    let mut finished = false;
+    while let Some(event) = stream.next().await.unwrap() {
+        match event {
+            ChatEvent::Text(text) => answer.push_str(&text),
+            ChatEvent::Reasoning(_) => {}
+            ChatEvent::Finished(finish) => {
+                println!("answer: {answer:?}, finish: {finish:?}");
+                finished = true;
+            }
+        }
+    }
+    assert!(finished);
+    assert_ne!(answer, "");
 
     manager.stop().await.unwrap();
     assert_eq!(manager.health().await, ModelHealth::Stopped);

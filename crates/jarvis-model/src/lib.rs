@@ -5,6 +5,7 @@
 //! [`LlamaServerManager`] implements the [`ModelServer`](jarvis_protocol::ModelServer)
 //! trait the core depends on. It serves one [`ModelProfile`](jarvis_protocol::ModelProfile)
 //! at a time, on 127.0.0.1 only, with a new random API key at every launch.
+//! [`LlamaClient`] sends it chat requests and streams the answer (JAR-44).
 //!
 //! # Example
 //!
@@ -20,11 +21,16 @@
 //! # Ok::<(), jarvis_protocol::ModelError>(())
 //! ```
 
+mod chat;
 mod health;
 mod launch;
 mod manager;
 mod process;
 
+pub use chat::{
+    ChatError, ChatEvent, ChatFinish, ChatMessage, ChatRequest, ChatStream, FinishReason,
+    LlamaClient, RequestedToolCall,
+};
 pub use launch::{API_KEY_ENV, LaunchSpec, ProfileError};
 pub use manager::{LlamaServerConfig, LlamaServerManager, Timings};
 pub use process::{Launcher, ServerProcess, SystemLauncher};
