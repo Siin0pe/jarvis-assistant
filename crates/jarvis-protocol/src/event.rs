@@ -5,11 +5,13 @@ use ts_rs::TS;
 
 use crate::ids::{ModelProfileId, NoticeId, PlanId, PluginId, ToolCallId, TurnId};
 use crate::model::ModelHealth;
+use crate::notice::Notice;
 use crate::permission::{PermissionRequest, ToolPlan, UserDecision};
 use crate::plugin::PluginState;
-use crate::settings::{CoreSettings, HudView, Notice, UpdateState};
+use crate::settings::CoreSettings;
 use crate::tool::{ToolCall, ToolResult};
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
+use crate::update::UpdateState;
 use crate::voice::{ListenState, VoiceHealth};
 
 /// The `type` of every [`Event`], for checks such as the widgets' event lists.
@@ -247,5 +249,35 @@ pub enum Event {
     VoiceOutput {
         /// `false`: answers are text only.
         enabled: bool,
+    },
+}
+
+/// A view of the HUD that Jarvis can open (`ui.show`), for example on
+/// "Jarvis, plein écran".
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(
+    tag = "view",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase"
+)]
+#[ts(export)]
+pub enum HudView {
+    /// Orb only.
+    Orb,
+    /// Full screen.
+    Fullscreen,
+    /// The settings, at a page if given (`model`, `voice`, `plugins`…).
+    Settings {
+        /// The page.
+        page: Option<String>,
+    },
+    /// The history.
+    History,
+    /// A plugin's widget.
+    Widget {
+        /// The plugin.
+        plugin_id: PluginId,
+        /// The widget.
+        widget_id: String,
     },
 }

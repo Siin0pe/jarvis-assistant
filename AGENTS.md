@@ -63,6 +63,14 @@ Each rule below was violated by generated code once. Check your change against a
 - Dependencies: stable releases only; keep the `tauri` crate and the `@tauri-apps/*` npm packages on the same minor version ([ADR-0008](docs/decisions/ADR-0008-dependency-version-policy.md)).
 - All repository content (code, comments, docs, commit messages) is in English.
 
+## Module layout
+
+- One module per domain, named after what it holds: a type goes where someone would look for it (a notice is not a setting).
+- Split a file when it mixes domains, or when it passes about 500 lines: move the logic (validation, parsing) into a child module, for example `plugin.rs` + `plugin/validate.rs`.
+- File style `foo.rs` + `foo/bar.rs`, never `mod.rs`.
+- Re-export the public types at the crate root with `pub use` in `lib.rs`, so moving a type between modules changes no caller and no generated binding.
+- Do not split further than that: no file per type, no module for a single small item.
+
 ## Git workflow
 
 Trunk-based ([ADR-0009](docs/decisions/ADR-0009-trunk-based-development.md)):

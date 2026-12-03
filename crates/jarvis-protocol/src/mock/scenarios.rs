@@ -8,10 +8,10 @@ use crate::event::{Event, EventEnvelope};
 use crate::ids::NoticeId;
 use crate::ids::{ModelProfileId, PlanId, PluginId, ToolCallId, TurnId};
 use crate::model::ModelHealth;
+use crate::notice::{Notice, NoticeAction, NoticeLevel};
 use crate::permission::{
     Decision, PermissionReason, PermissionRequest, PlannedCall, ToolPlan, UserDecision,
 };
-use crate::settings::{Notice, NoticeAction, NoticeLevel};
 use crate::tool::{ToolCall, ToolContent, ToolResult};
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
 use crate::voice::{Lang, ListenState};

@@ -95,3 +95,7 @@ pub enum ToolContent {
         data: String,
     },
 }
+
+/// Key of the MCP `_meta` field carrying the turn id on every `tools/call`,
+/// so a plugin's logs join the core's (ENF-10).
+pub const MCP_META_TURN_ID: &str = "jarvis/turnId";

@@ -1,6 +1,6 @@
 //! Contracts shared between the core, voice, shell and CLI.
 //!
-//! Only types and traits live here, no logic. Every type that crosses the
+//! Only types, traits and the validation of those types live here. Every type that crosses the
 //! HUD boundary derives [`ts_rs::TS`]: `cargo test` regenerates the TypeScript
 //! bindings in the HUD (ADR-0006).
 //!
@@ -15,12 +15,14 @@ pub mod event;
 pub mod ids;
 pub mod memory;
 pub mod model;
+pub mod notice;
 pub mod permission;
 pub mod plugin;
 pub mod settings;
 pub mod tool;
 pub mod traits;
 pub mod turn;
+pub mod update;
 pub mod voice;
 
 #[cfg(any(test, feature = "mock"))]
@@ -30,12 +32,16 @@ pub use command::{
     Command, CommandError, CommandOutcome, CoreStatus, HISTORY_PAGE_MAX, Hello, PipeFrame,
     check_version,
 };
-pub use event::{EVENT_TYPES, Event, EventEnvelope};
+pub use event::{EVENT_TYPES, Event, EventEnvelope, HudView};
 pub use ids::{
     MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, SessionId, ToolCallId, TurnId,
 };
 pub use memory::{MemoryItem, MemoryKind};
 pub use model::{ModelHealth, ModelProfile, ProfileKind};
+pub use notice::{
+    Notice, NoticeAction, NoticeLevel, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD,
+    PluginNotice, PluginNoticeClear,
+};
 pub use permission::{
     Decision, PermissionReason, PermissionRequest, PermissionRule, PermissionSettings, PlannedCall,
     RuleError, ToolPlan, UserDecision, ValidationMode,
@@ -45,17 +51,14 @@ pub use plugin::{
     PluginState, RadialAction, RadialEntry, SettingDecl, SettingKind, SettingValue, Shortcut,
     THEME_TOKENS, ToolPolicy, WIDGET_COMMANDS, event_scope,
 };
-pub use settings::{
-    AudioDevice, CoreSettings, HudView, MCP_META_TURN_ID, Notice, NoticeAction, NoticeLevel,
-    PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD, PluginNotice, PluginNoticeClear, QuietHours,
-    UpdateState,
-};
-pub use tool::{ToolCall, ToolContent, ToolResult, ToolSpec, Undo};
+pub use settings::{AudioDevice, CoreSettings, QuietHours};
+pub use tool::{MCP_META_TURN_ID, ToolCall, ToolContent, ToolResult, ToolSpec, Undo};
 pub use traits::{
     Engine, EngineError, EngineEvent, McpServerSpec, ModelError, ModelServer, PluginEngineSpec,
     PluginNoticeMessage, TokenUsage, TurnContext, VoiceError, VoiceLink,
 };
 pub use turn::{LatencyStats, Session, SessionSummary, Turn, TurnStatus, UserInput};
+pub use update::UpdateState;
 pub use voice::{Lang, ListenState, VoiceEvent, VoiceHealth, VoiceLevels, VoiceMode};
 
 /// Version of the protocol exchanged between components.

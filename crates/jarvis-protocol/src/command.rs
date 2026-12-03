@@ -19,9 +19,11 @@ use crate::model::{ModelHealth, ModelProfile};
 use crate::permission::{PermissionRequest, PermissionSettings, UserDecision};
 use std::collections::BTreeMap;
 
+use crate::notice::Notice;
 use crate::plugin::{PluginInfo, SettingValue};
-use crate::settings::{AudioDevice, CoreSettings, Notice, UpdateState};
+use crate::settings::{AudioDevice, CoreSettings};
 use crate::turn::{Session, SessionSummary, UserInput};
+use crate::update::UpdateState;
 use crate::voice::{ListenState, VoiceHealth, VoiceMode};
 
 /// Most sessions returned by one `history.list`.

@@ -11,8 +11,9 @@ use tokio_util::sync::CancellationToken;
 
 use crate::ids::{PluginId, ToolCallId, TurnId};
 use crate::model::{ModelHealth, ModelProfile};
+use crate::notice::{PluginNotice, PluginNoticeClear};
 use crate::plugin::ToolPolicy;
-use crate::settings::{AudioDevice, CoreSettings, PluginNotice, PluginNoticeClear};
+use crate::settings::{AudioDevice, CoreSettings};
 use crate::tool::{ToolCall, ToolResult};
 use crate::turn::{Session, Turn, TurnStatus};
 use crate::voice::{Lang, ListenState, VoiceEvent, VoiceLevels, VoiceMode};
@@ -114,9 +115,9 @@ pub struct PluginEngineSpec {
 /// What a plugin's MCP server sends outside a turn.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PluginNoticeMessage {
-    /// [`crate::settings::PLUGIN_NOTICE_METHOD`].
+    /// [`crate::notice::PLUGIN_NOTICE_METHOD`].
     Show(PluginNotice),
-    /// [`crate::settings::PLUGIN_NOTICE_CLEAR_METHOD`].
+    /// [`crate::notice::PLUGIN_NOTICE_CLEAR_METHOD`].
     Clear(PluginNoticeClear),
 }
 
@@ -160,7 +161,7 @@ pub trait Engine: Send + Sync {
     /// Removes a plugin's tools and skills (plugin disabled, EF-10).
     async fn unregister(&self, plugin_id: &PluginId);
 
-    /// Notices sent by plugins ([`crate::settings::PLUGIN_NOTICE_METHOD`]),
+    /// Notices sent by plugins ([`crate::notice::PLUGIN_NOTICE_METHOD`]),
     /// outside any turn. Single consumer, the core, which drops those of
     /// plugins without the `notify` permission.
     fn take_notices(&self) -> Option<mpsc::UnboundedReceiver<(PluginId, PluginNoticeMessage)>>;
