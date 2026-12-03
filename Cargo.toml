@@ -20,8 +20,6 @@ publish = false
 [workspace.dependencies]
 # Internal crates
 jarvis-protocol = { path = "crates/jarvis-protocol" }
-jarvis-core = { path = "crates/jarvis-core" }
-jarvis-voice = { path = "crates/jarvis-voice" }
 
 # Async
 tokio = { version = "1", features = ["full"] }

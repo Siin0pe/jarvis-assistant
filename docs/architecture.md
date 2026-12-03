@@ -49,6 +49,10 @@ Design principles (spec §5):
 
 The spec also lists `jarvis-model` (llama-server supervision) and `jarvis-update` (updates and model sync) as separate crates. They do not exist yet: where `LlamaServerManager` and `UpdateManager` live is decided in JAR-5 and JAR-36.
 
+## Continuous integration
+
+Status: **built** (JAR-3). The `CI` workflow runs on Windows for pull requests to `main`, pushes to `main`, and manual runs. Five independent jobs check Rust quality and generated protocol files, the frontend, Rust 1.92, dependency policy and Tauri versions, and the complete Tauri/NSIS build. Third-party actions are pinned by commit SHA and Cargo/npm dependencies are cached. `deny.toml` defines the allowed dependency licenses and sources; [ADR-0011](decisions/ADR-0011-tauri-version-alignment.md) defines Tauri version alignment.
+
 ## Internal protocol (spec §6.7)
 
 Status: **built** in `jarvis-protocol` (JAR-2). Protocol version 1.

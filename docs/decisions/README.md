@@ -12,9 +12,10 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0005](ADR-0005-hud-svelte-vite.md) | HUD in Svelte 5 + Vite | Accepted |
 | [0006](ADR-0006-typescript-bindings-ts-rs.md) | TypeScript bindings generated with ts-rs | Accepted |
 | [0007](ADR-0007-permission-gate-and-tool-inputs.md) | PermissionGate rules and tool input handling | Accepted, confirmation settings superseded by 0010 |
-| [0008](ADR-0008-dependency-version-policy.md) | Dependency version policy | Accepted |
+| [0008](ADR-0008-dependency-version-policy.md) | Dependency version policy | Accepted, Tauri version alignment superseded by 0011 |
 | [0009](ADR-0009-trunk-based-development.md) | Trunk-based development | Accepted |
 | [0010](ADR-0010-announce-steps-and-validation-levels.md) | Announce tool steps and choose a validation level | Accepted |
+| [0011](ADR-0011-tauri-version-alignment.md) | Tauri crate, CLI, API and plugin version alignment | Accepted |
 
 ## Template
 

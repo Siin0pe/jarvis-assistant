@@ -8,10 +8,10 @@
 | WebView2 | Preinstalled on these versions | Tauri's webview |
 | Microsoft C++ Build Tools | "Desktop development with C++" workload | Required by Tauri ([Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)) |
 | Rust | Stable via rustup, MSVC toolchain (`rustup default stable-msvc`), **1.92 or newer** | MSRV set by Tauri 2.13. `rust-toolchain.toml` installs rustfmt and clippy |
-| Node.js | 20.19+ or 22.12+, LTS recommended | Required by Vite 8 ([Vite guide](https://vite.dev/guide/)). Enforced by `engines` in `package.json` |
+| Node.js | 20.19+ or 22.12+, LTS recommended; CI uses the exact version in `.node-version` | Required by Vite 8 ([Vite guide](https://vite.dev/guide/)). Enforced by `engines` in `package.json` |
 | npm | Comes with Node.js | npm workspaces |
 
-Version rules (stable releases only, Tauri crate and npm packages on the same minor) are in [ADR-0008](decisions/ADR-0008-dependency-version-policy.md).
+Version rules are in [ADR-0008](decisions/ADR-0008-dependency-version-policy.md), with Tauri version alignment clarified by [ADR-0011](decisions/ADR-0011-tauri-version-alignment.md).
 
 ## Commands
 
@@ -30,9 +30,25 @@ Run from the repository root.
 | Type-check the frontend | `npm run check` (svelte-check) |
 | Audit npm dependencies | `npm audit` |
 
-Before pushing, run `cargo fmt --all`, `cargo clippy --workspace --all-targets --all-features`, `cargo test --workspace --all-features` and `npm run check`. `--all-features` matters: without it, the tests of the protocol mocks (`mock` feature) do not run. They must pass with zero warnings. CI will enforce the same checks (JAR-3).
+Before pushing, run `cargo fmt --all`, `cargo clippy --workspace --all-targets --all-features`, `cargo test --workspace --all-features` and `npm run check`. `--all-features` matters: without it, the tests of the protocol mocks (`mock` feature) do not run. They must pass with zero warnings. CI enforces the same checks (JAR-3).
 
 `cargo test` also regenerates the TypeScript bindings of the protocol and the HUD's JSON fixtures ([ADR-0006](decisions/ADR-0006-typescript-bindings-ts-rs.md)). Commit the regenerated files with the Rust change.
+
+## Continuous integration
+
+The `CI` workflow in `.github/workflows/ci.yml` runs on every pull request to `main`, every push to `main`, and manually with `workflow_dispatch`. It uses `windows-latest` and has five independent jobs:
+
+| Job | Checks |
+|---|---|
+| Rust | Formatting, Clippy with warnings denied, tests, doctests, documentation and generated protocol files |
+| Frontend | `npm ci`, `npm run check` and `npm run build` |
+| MSRV | `cargo +1.92 check --workspace --all-targets --all-features --locked` |
+| Supply chain | Tauri version alignment and cargo-deny advisories, licenses, bans and sources |
+| Tauri build | `npm run tauri build`, including the NSIS bundle |
+
+The workflow pins Node through `.node-version` and third-party actions through full commit SHAs. Cargo and npm caches are enabled. The generated-file check fails on both modified and untracked files; run `cargo test --workspace --all-features` and commit the result if it fails.
+
+The dependency policy is in `deny.toml`. Tauri version alignment is defined by [ADR-0011](decisions/ADR-0011-tauri-version-alignment.md) and checked by `.github/scripts/check-tauri-versions.mjs`; run its tests with `node --test .github/scripts/check-tauri-versions.test.mjs`.
 
 ## Code conventions
 
