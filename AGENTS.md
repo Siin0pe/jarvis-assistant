@@ -62,6 +62,17 @@ Each rule below was violated by generated code once. Check your change against a
 - Errors: `thiserror` in libraries, `anyhow` in binaries; logging with `tracing`.
 - Dependencies: stable releases only; keep the `tauri` crate and the `@tauri-apps/*` npm packages on the same minor version ([ADR-0008](docs/decisions/ADR-0008-dependency-version-policy.md)).
 - All repository content (code, comments, docs, commit messages) is in English.
+- Logs and events of a turn carry its `turn_id` (ENF-10); never log secrets, tokens, or file and mail contents.
+- Every new behavior and every bug fix gets a test that fails without the change.
+
+Worked examples of each rule (errors, docs, ts-rs types, untrusted input, logs, tests, Tauri, Svelte): [docs/code-examples.md](docs/code-examples.md). Read the matching section before writing that kind of code.
+
+## Tauri and HUD rules
+
+- Keep an explicit CSP in `tauri.conf.json`; never set `"csp": null` to silence an error. Keep `"capabilities"` listed, and give a new Tauri plugin only the permission it needs, never a wildcard ([Tauri security](https://v2.tauri.app/security/)).
+- The HUD only displays: state comes from core events, actions go back as commands. No business logic in Svelte ([ADR-0005](docs/decisions/ADR-0005-hud-svelte-vite.md)).
+- Svelte 5 runes (`$state`, `$derived`, `$effect`); TypeScript strict; import protocol types from `src/lib/protocol/`, never redeclare them.
+- Accessibility (ENF-07): real `<button>` / `<a href>` / labelled `<input>`, everything reachable with the keyboard, text contrast ≥ 4.5:1, `prefers-reduced-motion` respected.
 
 ## Official references
 

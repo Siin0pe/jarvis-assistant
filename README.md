@@ -34,6 +34,7 @@ docs/                 setup, architecture, decisions and research
 | Document | Content |
 |---|---|
 | [docs/setup.md](docs/setup.md) | Requirements, commands, conventions |
+| [docs/code-examples.md](docs/code-examples.md) | Patterns to copy: errors, ts-rs types, untrusted input, logs, tests, Tauri, Svelte |
 | [docs/architecture.md](docs/architecture.md) | How the system fits together, and what is built today |
 | [docs/decisions/](docs/decisions/) | Architecture decision records (ADRs) |
 | [docs/research/](docs/research/) | Open leads and prototypes, not commitments |
