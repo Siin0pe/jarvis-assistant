@@ -3,7 +3,7 @@
 This page describes how Jarvis fits together. Each part says whether it is **built** or **planned**.
 The detailed requirements live in the project specification ("Jarvis — Cahier des charges", referred to as the *spec*, with its section numbers). The Linear tickets (team JAR) are the most up-to-date plan: when they differ from the spec, the tickets win.
 
-Last updated: 2026-12-03, after JAR-4.
+Last updated: 2026-12-03, after JAR-5.
 
 ## Overview
 
@@ -37,18 +37,19 @@ Design principles (spec §5):
 
 ## Crates
 
-6 crates today, in `crates/` (layout set by JAR-1, `jarvis-storage` added by JAR-4):
+7 crates today, in `crates/` (layout set by JAR-1, `jarvis-storage` added by JAR-4, `jarvis-model` by JAR-5):
 
 | Crate | Kind | Role | Status |
 |---|---|---|---|
 | `jarvis-protocol` | lib | Shared types, events and traits (`Engine`, `VoiceLink`, `ModelServer`) and mocks. Source of the TypeScript bindings | Built (JAR-2). Mocks behind the `mock` feature |
-| `jarvis-core` | lib | Orchestrator, session manager, event bus, agent loop, tool registry, permission gate, plugin host, model profiles, memory | Built as an empty crate. Content: JAR-5 to JAR-10 |
+| `jarvis-core` | lib | Orchestrator, session manager, event bus, agent loop, tool registry, permission gate, plugin host, model profiles, memory | Built as an empty crate. Content: JAR-6 to JAR-10, `ProfileManager` in JAR-43 |
 | `jarvis-storage` | lib | Data folder, `config.toml` and `permissions.toml`, SQLite database of sessions, turns and memory, secrets in the Windows Credential Manager | Built (JAR-4) |
+| `jarvis-model` | lib | `LlamaServerManager`: starts, watches and restarts the local llama-server ([ADR-0013](decisions/ADR-0013-model-server-supervision.md)). The chat client joins it in JAR-6 | Built (JAR-5) |
 | `jarvis-voice` | lib | Audio capture, wake word, VAD, speech recognition, synthesis, listening states | Built as an empty crate. Content: JAR-12 to JAR-16 |
 | `jarvis-cli` | bin `jarvis` | Command-line client (`jarvis status`, `jarvis ask …`) over a Windows named pipe | Built, prints its version. Content: JAR-11 |
 | `jarvis-shell` | Tauri app | The application binary and the HUD frontend (`crates/jarvis-shell/`, Rust side in `src-tauri/`) | Built, opens an empty window |
 
-The spec also lists `jarvis-model` (llama-server supervision) and `jarvis-update` (updates and model sync) as separate crates. They do not exist yet: where `LlamaServerManager` and `UpdateManager` live is decided in JAR-5 and JAR-36.
+The spec also lists `jarvis-update` (updates and model sync) as a separate crate. It does not exist yet: where `UpdateManager` lives is decided in JAR-36.
 
 ## Continuous integration
 
@@ -109,16 +110,22 @@ Status: **planned** (JAR-6). Custom loop in Rust behind the `Engine` trait ([ADR
 
 ## Model server
 
-Status: **planned** (JAR-5). Values from spec §6.3, to be confirmed by the L0 spike.
+Status: **built** in `jarvis-model` (JAR-5) for starting and supervising the server ([ADR-0013](decisions/ADR-0013-model-server-supervision.md)); profile switching is JAR-43, the chat client JAR-6. Model choices from spec §6.3, to be confirmed by the S1 spike (JAR-41).
 
 | Setting | Value |
 |---|---|
-| Server | llama-server, started and supervised by the core, listening on 127.0.0.1 only, `--jinja` |
-| Model | Qwen3.8-27B GGUF, Q3_K_M (Q4_K_M to compare) |
+| Server | llama-server, started and supervised by `LlamaServerManager` (`ModelServer` trait), listening on 127.0.0.1 only, `--jinja`, no web UI |
+| Binary | Given to the manager by the app: shipped as a Tauri sidecar (JAR-35) |
+| Model | Qwen3.8-27B GGUF, Q3_K_M (Q4_K_M to compare); files named in the profile, inside `<data>/models/` |
 | Vision | The model's `mmproj` projector, used for screen captures (no separate OCR) |
 | Context | 32,768 tokens |
 | KV cache | `q8_0`, flash attention on |
-| Profiles | Standard and light (GPU under 16 GB), switchable without restart |
+| GPU layers | llama-server defaults (`-ngl auto`, `--fit on`): all on the GPU when they fit, partial offload otherwise |
+| Access | A random API key per launch, through `LLAMA_API_KEY`, never on the command line, on disk or in logs |
+| Start | Ready when `/health` answers 200, within 120 s (spec target: cold start under 60 s) |
+| Supervision | `/health` every 10 s; 3 failed checks in a row or a process exit: restart; 3 restarts, then `down`; the count starts again after 10 min without trouble |
+| Process | Windows job object: llama-server dies with Jarvis; no console window |
+| Profiles | Standard and light (GPU under 16 GB), switchable without restart (JAR-43) |
 
 ## Voice chain
 

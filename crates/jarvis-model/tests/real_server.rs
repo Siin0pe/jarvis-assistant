@@ -1,0 +1,77 @@
+//! Against a real llama-server and model. Ignored by default: run with
+//!
+//! ```text
+//! $env:JARVIS_LLAMA_SERVER = "C:\path\to\llama-server.exe"
+//! $env:JARVIS_TEST_MODEL = "C:\path\to\model.gguf"
+//! cargo test -p jarvis-model --test real_server -- --ignored --nocapture
+//! ```
+
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "test support code outside #[test] functions"
+)]
+
+use std::path::PathBuf;
+use std::time::Instant;
+
+use jarvis_model::{LlamaServerConfig, LlamaServerManager};
+use jarvis_protocol::{ModelHealth, ModelProfile, ModelProfileId, ModelServer, ProfileKind};
+use reqwest::StatusCode;
+
+fn env_path(name: &str) -> PathBuf {
+    PathBuf::from(std::env::var_os(name).unwrap_or_else(|| panic!("set {name}")))
+}
+
+fn free_port() -> u16 {
+    std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port()
+}
+
+#[tokio::test]
+#[ignore = "needs llama-server and a GGUF model: set JARVIS_LLAMA_SERVER and JARVIS_TEST_MODEL"]
+async fn starts_a_real_llama_server_behind_its_key() {
+    let binary = env_path("JARVIS_LLAMA_SERVER");
+    let model = env_path("JARVIS_TEST_MODEL");
+    let models_dir = model.parent().unwrap().to_owned();
+    let file = model.file_name().unwrap().to_string_lossy().into_owned();
+
+    let manager = LlamaServerManager::new(LlamaServerConfig::new(binary, models_dir)).unwrap();
+    let profile = ModelProfile {
+        name: ModelProfileId::new("test"),
+        kind: ProfileKind::Standard,
+        base_url: format!("http://127.0.0.1:{}", free_port()),
+        model: file,
+        mmproj: None,
+        ctx_size: 32_768,
+        local: true,
+    };
+
+    let started = Instant::now();
+    manager.start(&profile).await.unwrap();
+    println!(
+        "cold start: {:.1} s (spec target: under 60 s)",
+        started.elapsed().as_secs_f64()
+    );
+    assert_eq!(manager.health().await, ModelHealth::Ready);
+
+    let endpoint = manager.endpoint().await.unwrap();
+    let client = reqwest::Client::builder().no_proxy().build().unwrap();
+    let models = format!("{}/v1/models", endpoint.base_url);
+
+    let without_key = client.get(&models).send().await.unwrap();
+    assert_eq!(without_key.status(), StatusCode::UNAUTHORIZED);
+    let with_key = client
+        .get(&models)
+        .bearer_auth(endpoint.api_key.unwrap())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(with_key.status(), StatusCode::OK);
+
+    manager.stop().await.unwrap();
+    assert_eq!(manager.health().await, ModelHealth::Stopped);
+}

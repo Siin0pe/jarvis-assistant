@@ -1,0 +1,124 @@
+//! One launch of llama-server, up to its first `/health` answer.
+
+use jarvis_protocol::{ModelEndpoint, ModelError, ModelProfile};
+use tokio_util::sync::CancellationToken;
+
+use super::Inner;
+use crate::health;
+use crate::launch::{LaunchSpec, new_api_key};
+use crate::process::ServerProcess;
+
+/// A launched server that answered `/health`.
+#[derive(Debug)]
+pub(super) struct Running {
+    pub(super) process: Box<dyn ServerProcess>,
+    pub(super) endpoint: ModelEndpoint,
+}
+
+/// Why a launch did not reach `ready`.
+#[derive(Debug, thiserror::Error)]
+pub(super) enum LaunchFailure {
+    /// Bad profile, busy port, or the process could not start or exited.
+    #[error("{0}")]
+    Start(String),
+    /// `/health` did not answer within [`super::Timings::start_timeout`].
+    #[error("{0}")]
+    NotReady(String),
+    /// Stopped by `stop` or a new `start`.
+    #[error("cancelled")]
+    Cancelled,
+}
+
+impl From<LaunchFailure> for ModelError {
+    fn from(failure: LaunchFailure) -> Self {
+        match failure {
+            LaunchFailure::NotReady(reason) => Self::NotReady(reason),
+            other => Self::Start(other.to_string()),
+        }
+    }
+}
+
+/// Launches llama-server for `profile` with a new key and waits until
+/// `/health` answers. On any failure the process is killed.
+pub(super) async fn launch_until_ready(
+    inner: &Inner,
+    profile: &ModelProfile,
+    cancel: &CancellationToken,
+) -> Result<Running, LaunchFailure> {
+    let api_key = new_api_key()
+        .map_err(|err| LaunchFailure::Start(format!("cannot create the api key: {err}")))?;
+    let spec = LaunchSpec::new(
+        profile,
+        &inner.config.binary,
+        &inner.config.models_dir,
+        api_key,
+    )
+    .map_err(|err| LaunchFailure::Start(err.to_string()))?;
+    ensure_port_free(spec.port)?;
+
+    let mut process = inner.launcher.launch(&spec).await.map_err(|err| {
+        LaunchFailure::Start(format!("cannot launch {}: {err}", spec.program.display()))
+    })?;
+
+    let timings = inner.config.timings;
+    let waited = tokio::time::timeout(timings.start_timeout, async {
+        loop {
+            tokio::select! {
+                biased;
+                () = cancel.cancelled() => return Err(LaunchFailure::Cancelled),
+                how = process.wait() => {
+                    return Err(LaunchFailure::Start(format!(
+                        "llama-server exited while loading: {how}"
+                    )));
+                }
+                () = tokio::time::sleep(timings.start_poll) => {
+                    // Raced with the token too, so `stop` never waits for a check.
+                    tokio::select! {
+                        biased;
+                        () = cancel.cancelled() => return Err(LaunchFailure::Cancelled),
+                        checked = health::probe(&inner.client, &spec.base_url, timings.start_poll) => {
+                            if checked.is_ok() {
+                                return Ok(());
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    })
+    .await;
+
+    let failure = match waited {
+        Ok(Ok(())) => {
+            return Ok(Running {
+                endpoint: ModelEndpoint {
+                    base_url: spec.base_url,
+                    api_key: Some(spec.api_key),
+                },
+                process,
+            });
+        }
+        Ok(Err(failure)) => failure,
+        Err(_) => LaunchFailure::NotReady(format!(
+            "/health did not answer within {} s",
+            timings.start_timeout.as_secs()
+        )),
+    };
+    kill(&mut *process).await;
+    Err(failure)
+}
+
+/// Kills `process`; a failure is only logged, there is nothing else to do.
+pub(super) async fn kill(process: &mut dyn ServerProcess) {
+    if let Err(err) = process.kill().await {
+        tracing::warn!(error = %err, "cannot kill llama-server");
+    }
+}
+
+/// Refuses a port already taken: another server there could answer
+/// `/health` in place of ours.
+fn ensure_port_free(port: u16) -> Result<(), LaunchFailure> {
+    std::net::TcpListener::bind(("127.0.0.1", port))
+        .map(drop)
+        .map_err(|err| LaunchFailure::Start(format!("port {port} is not free: {err}")))
+}

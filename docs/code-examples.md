@@ -193,6 +193,37 @@ pub trait CliTransport { /* … */ }
 mod windows; // named pipe implementation, nothing for other systems
 ```
 
+## Async
+
+Never hold a lock across a long `.await` that another call may need to cancel. Hold it only to swap the task and its cancel token:
+
+```rust
+// Before: `stop()` waited for the lock until the model had loaded (up to 120 s).
+let mut supervisor = self.supervisor.lock().await;
+let running = launch_until_ready(&self.inner, profile, &cancel).await?; // lock held
+*supervisor = Some(spawn_supervision(running, cancel));
+
+// After (crates/jarvis-model/src/manager.rs): the task loads, the lock is released.
+let (started, outcome) = oneshot::channel();
+{
+    let mut supervisor = self.supervisor.lock().await;
+    let cancel = CancellationToken::new();
+    let task = tokio::spawn(supervise::run(inner, profile.clone(), cancel.clone(), started));
+    *supervisor = Some(Supervisor { cancel, task });
+}
+outcome.await.unwrap_or_else(|_| Err(ModelError::Start("stopped before being ready".to_owned())))
+```
+
+Inside the task, race **every** wait with the token, not only the main loop: a health check awaited outside `select!` kept `stop` waiting up to its 10 s timeout on a frozen server.
+
+```rust
+let checked = tokio::select! {
+    biased;
+    () = cancel.cancelled() => return None,
+    checked = health::probe(&client, &base_url, timeout) => checked,
+};
+```
+
 ## Module layout
 
 ```

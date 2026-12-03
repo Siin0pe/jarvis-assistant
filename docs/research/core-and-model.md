@@ -2,6 +2,8 @@
 
 ## JAR-5 · LlamaServerManager
 
+Built: see [ADR-0013](../decisions/ADR-0013-model-server-supervision.md). The leads below that remain open move to the S1 spike (JAR-41).
+
 Sources: [llama-server README](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md), [llama.cpp function calling](https://github.com/ggml-org/llama.cpp/blob/master/docs/function-calling.md).
 
 - ✅ OpenAI-compatible `/v1/chat/completions` with `tools` → `tool_calls`, through the Jinja chat template. `--jinja` is on by default.

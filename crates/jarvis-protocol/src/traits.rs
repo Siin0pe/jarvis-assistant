@@ -4,6 +4,8 @@
 //! Implementations: `AgentLoop` (JAR-6), the voice chain (JAR-12 to JAR-16),
 //! `LlamaServerManager` (JAR-5). Mocks live in [`crate::mock`].
 
+use std::fmt;
+
 use async_trait::async_trait;
 use futures::stream::BoxStream;
 use tokio::sync::{mpsc, watch};
@@ -224,6 +226,29 @@ pub enum ModelError {
     Stop(String),
 }
 
+/// Where to send chat requests once the model server is ready.
+///
+/// It never leaves the core process, so it is not serialized. Its `Debug`
+/// output hides the key: it must never reach a log.
+#[derive(Clone, PartialEq, Eq)]
+pub struct ModelEndpoint {
+    /// OpenAI-compatible base URL, on 127.0.0.1, for example
+    /// `http://127.0.0.1:8080`.
+    pub base_url: String,
+    /// Key to send as `Authorization: Bearer …`, `None` when the server
+    /// asks for none.
+    pub api_key: Option<String>,
+}
+
+impl fmt::Debug for ModelEndpoint {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ModelEndpoint")
+            .field("base_url", &self.base_url)
+            .field("api_key", &self.api_key.as_ref().map(|_| "<hidden>"))
+            .finish()
+    }
+}
+
 /// The local model server (`llama-server`, ADR-0002; spec §6.3).
 #[async_trait]
 pub trait ModelServer: Send + Sync {
@@ -234,4 +259,11 @@ pub trait ModelServer: Send + Sync {
     async fn stop(&self) -> Result<(), ModelError>;
     /// Current state.
     async fn health(&self) -> ModelHealth;
+    /// Every change of state, latest value only. The core relays each change
+    /// as `model.health`, including the ones the server makes by itself
+    /// (crash, restart, giving up).
+    fn health_updates(&self) -> watch::Receiver<ModelHealth>;
+    /// Where to send chat requests, while the server is ready or degraded;
+    /// `None` otherwise. The key changes at every launch.
+    async fn endpoint(&self) -> Option<ModelEndpoint>;
 }

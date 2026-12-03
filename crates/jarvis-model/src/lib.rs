@@ -1,0 +1,30 @@
+//! Jarvis model server (spec §6.3, ADR-0002, ADR-0013): starts the local
+//! `llama-server`, waits until it answers, watches it and restarts it after a
+//! crash.
+//!
+//! [`LlamaServerManager`] implements the [`ModelServer`](jarvis_protocol::ModelServer)
+//! trait the core depends on. It serves one [`ModelProfile`](jarvis_protocol::ModelProfile)
+//! at a time, on 127.0.0.1 only, with a new random API key at every launch.
+//!
+//! # Example
+//!
+//! ```
+//! use jarvis_model::{LlamaServerConfig, LlamaServerManager};
+//! use jarvis_protocol::{ModelHealth, ModelServer};
+//!
+//! let manager = LlamaServerManager::new(LlamaServerConfig::new(
+//!     "llama-server.exe",
+//!     "models",
+//! ))?;
+//! assert_eq!(*manager.health_updates().borrow(), ModelHealth::Stopped);
+//! # Ok::<(), jarvis_protocol::ModelError>(())
+//! ```
+
+mod health;
+mod launch;
+mod manager;
+mod process;
+
+pub use launch::{API_KEY_ENV, LaunchSpec, ProfileError};
+pub use manager::{LlamaServerConfig, LlamaServerManager, Timings};
+pub use process::{Launcher, ServerProcess, SystemLauncher};
