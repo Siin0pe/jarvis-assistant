@@ -1,0 +1,87 @@
+# Multi-OS port scoping (JAR-39)
+
+Scoping note, not a commitment. [ADR-0001](../decisions/ADR-0001-windows-only.md) stays in force:
+Linux, macOS and mobile are out of scope, and no code is written for them. The ticket's condition
+"does not start before the end of batch 1" was explicitly lifted by the human for the scoping work
+only — see the comment on the ticket. [ADR-0014](../decisions/ADR-0014-multi-os-port-deferred.md)
+records the decision this note feeds: the port stays deferred, and these are the leads to re-check
+when it is revisited.
+
+## Systems targeted
+
+| System | Order | Why |
+|---|---|---|
+| Linux x86_64 (X11 first, Wayland second) | 1st if a port is decided | Free CI runners, the dev tooling is familiar, and Jarvis's core (protocol, storage, model server) needs nothing Windows-specific |
+| macOS aarch64 (Apple silicon) | 2nd | Free CI runners on a public repository, but signing and notarization cost money and screen capture needs ScreenCaptureKit permissions |
+| Mobile | not scoped | Tauri 2 supports iOS and Android, but the voice chain and the desktop integrations (Office, screen, CLI) do not apply |
+
+## What is already cross-platform
+
+Verified against the crates we use (see [ADR-0001](../decisions/ADR-0001-windows-only.md) and the
+project specification): Tauri 2, tokio, `jarvis-protocol`, SQLite (`rusqlite` bundled), `rmcp`,
+`llama-server` (llama.cpp), sherpa-onnx, and the spec's fallbacks (OOXML editing, IMAP/SMTP,
+CalDAV/`.ics`). After JAR-5 (PR #10), all of `jarvis-model` except
+`crates/jarvis-model/src/process/windows.rs` is platform-neutral.
+
+## What is Windows-specific, and its replacement
+
+| Part | Windows today | Linux / macOS replacement | Cost | Sources |
+|---|---|---|---|---|
+| CLI channel (JAR-11) | Named pipe | Unix domain socket (`std::os::unix::net`) | S | ✅ [std docs](https://doc.rust-lang.org/std/os/unix/net/struct.UnixListener.html) |
+| Secrets (JAR-4) | Credential Manager (`windows-native-keyring-store`) | Secret Service (Linux), Keychain (macOS) through the `keyring` ecosystem | S | ✅ [keyring on docs.rs](https://docs.rs/keyring-lib/latest/keyring/) |
+| Data folder (JAR-4) | `%LOCALAPPDATA%\Jarvis` | XDG base directories, `~/Library/Application Support` | S | ✅ [XDG spec](https://specifications.freedesktop.org/basedir-spec/latest/), [Apple FNS](https://developer.apple.com/library/archive/documentation/FileManagement/Conceptual/FileSystemProgrammingGuide/MacOSXDirectories/MacOSXDirectories.html) |
+| Protected folders (JAR-8) | `C:\Windows`, `Program Files`… | Per-system lists to define | S | 🧪 no canonical list: write ours |
+| Process kill guarantee (JAR-5) | Job object kills `llama-server` with Jarvis | Linux: process group + `prctl(PR_SET_PDEATHSIG)`; macOS: none direct — `kill_on_drop` only | M | ✅ [man-pages prctl](https://man7.org/linux/man-pages/man2/prctl.2.html); ⚠️ after a crash of Jarvis on macOS, `llama-server` keeps the VRAM until killed manually |
+| Launcher tests (JAR-5) | `cmd` | per-system shell fakes | S | repository choice |
+| `llama-server` sidecar (JAR-35) | CUDA build | Linux CUDA/Vulkan, macOS Metal | M | ✅ [llama.cpp README](https://github.com/ggml-org/llama.cpp) (build per backend) |
+| Voice (JAR-12 to JAR-16) | sherpa-onnx prebuilt libs downloaded at build time | same mechanism per system; microphone capture through CPAL | M | ⚠️ see [voice.md](voice.md), [distribution.md](distribution.md) |
+| Screen capture (JAR-25) | Windows Graphics Capture | X11 grab / PipeWire portal (Wayland), ScreenCaptureKit (macOS) | L | 🧪 per-system APIs and permissions to prototype |
+| Selected text (JAR-32) | UI Automation + clipboard | AT-SPI (Linux), Accessibility API (macOS) | L | 🧪 to prototype |
+| Global shortcuts, transparent HUD (JAR-12, JAR-19) | Tauri on Windows | Tauri global-shortcut plugin; Wayland behavior unverified | M | 🧪 to verify under Wayland and macOS |
+| Office (JAR-26 to JAR-28) | COM, track changes | OOXML only, closed files, no live track changes | already spec'd | spec fallback |
+| Mail, agenda (JAR-29 to JAR-31) | Outlook COM | IMAP/SMTP, CalDAV/`.ics` | already spec'd | spec fallback |
+| Installer, signing, updates (JAR-35, JAR-36) | NSIS, Authenticode | AppImage/deb (Linux); dmg + notarization (macOS) | L | ✅ [tauri-action](https://github.com/tauri-apps/tauri-action) bundles per OS; ⚠️ macOS notarization needs an Apple Developer Program membership |
+
+S = small (days), M = medium (a week), L = large (weeks). Sizes are orders of magnitude for
+prioritization, not estimates to plan from.
+
+## CI multi-OS
+
+The port starts with CI: it is what proves a system works and keeps it working. The five required
+checks (Rust, Frontend, MSRV, Supply chain, Tauri build) stay Windows-only; a port adds matrix
+entries, it does not replace them.
+
+- ✅ The repository is **public**: standard GitHub-hosted runners — Linux and macOS included — are
+  free for public repositories, so multi-OS CI costs no money as long as the repository stays
+  public ([Actions runner pricing](https://docs.github.com/en/billing/reference/actions-runner-pricing)).
+  The macOS ×10 and Windows ×2 minute multipliers only matter on private repositories.
+- ✅ Tauri's Linux build needs `webkit2gtk-4.1`, `libappindicator` and friends, documented per
+  distribution ([prerequisites](https://v2.tauri.app/start/prerequisites/)); macOS needs the Xcode
+  command line tools.
+- 🧪 Cargo and npm caches per system: `Swatinem/rust-cache` keys on the platform, so `main` would
+  hold one cache per OS; measure the total before adding systems.
+- ✅ Third-party actions stay pinned by SHA; `tauri-action` already documents per-OS bundling.
+
+Order if a port is decided: (1) a non-blocking matrix (`ubuntu-latest`, then `macos-latest`) on
+crates without Windows code, `fmt`/`clippy`/`test`/`doc`; (2) the Tauri build per system with its
+bundle; (3) `llama-server` and sherpa-onnx builds per system; (4) required checks per system once
+stable, ruleset and branch protection updated together; (5) release artifacts and `latest.json`.
+
+## Degraded functions accepted
+
+On Linux and macOS, Jarvis would lose: live track changes in Word, Outlook driving, the
+crash-proof kill of `llama-server` on macOS, and (unverified) reliable global shortcuts under
+Wayland. Screen capture and selected text would need system permissions and new prototypes.
+Everything else keeps its function.
+
+## Sources
+
+Primary sources only: [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/),
+[GitHub Actions runner pricing](https://docs.github.com/en/billing/reference/actions-runner-pricing),
+[keyring ecosystem](https://docs.rs/keyring-lib/latest/keyring/),
+[std Unix sockets](https://doc.rust-lang.org/std/os/unix/net/struct.UnixListener.html),
+[XDG base directory spec](https://specifications.freedesktop.org/basedir-spec/latest/),
+[prctl(2)](https://man7.org/linux/man-pages/man2/prctl.2.html),
+[llama.cpp](https://github.com/ggml-org/llama.cpp),
+[tauri-action](https://github.com/tauri-apps/tauri-action), plus the project specification (§1.3,
+ENF-08) and [ADR-0001](../decisions/ADR-0001-windows-only.md).
