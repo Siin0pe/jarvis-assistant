@@ -30,9 +30,10 @@ pub enum Command {
     /// Current state of the core (EF-16 `jarvis status`, HUD reload).
     #[serde(rename = "status")]
     Status,
-    /// Start a turn (EF-02, EF-16). While a turn runs or waits for a card,
-    /// it is interrupted first and the new one continues the same session,
-    /// as a spoken request does: the user is never told to wait.
+    /// Start a turn (EF-02, EF-16). While a turn runs, it is interrupted
+    /// first and the new one continues the same session, as a spoken request
+    /// does: the user is never told to wait. While a card is open, "oui" or
+    /// "non" answers it instead (reply `accepted`), as when said aloud.
     #[serde(rename = "turn.submit")]
     TurnSubmit {
         /// The request.

@@ -30,12 +30,13 @@
               },
               "decision": null
             },
-            "summary": "Supprimer Documents\\brouillon.docx",
+            "summary": "supprimer Documents\\brouillon.docx",
             "readOnly": false,
-            "reason": "delete_file"
+            "reason": "delete_file",
+            "needsValidation": true
           }
         ],
-        "speech": null
+        "announcement": "Je vais supprimer Documents\\brouillon.docx."
       }
     }
   },
@@ -46,24 +47,27 @@
     "event": {
       "type": "permission.request",
       "request": {
-        "planId": "plan-1",
-        "calls": [
-          {
-            "call": {
-              "id": "call-1",
-              "pluginId": "jarvis.files",
-              "tool": "files.delete",
-              "arguments": {
-                "path": "C:\\Users\\me\\Documents\\brouillon.docx"
+        "plan": {
+          "id": "plan-1",
+          "calls": [
+            {
+              "call": {
+                "id": "call-1",
+                "pluginId": "jarvis.files",
+                "tool": "files.delete",
+                "arguments": {
+                  "path": "C:\\Users\\me\\Documents\\brouillon.docx"
+                },
+                "decision": null
               },
-              "decision": null
-            },
-            "summary": "Supprimer Documents\\brouillon.docx",
-            "readOnly": false,
-            "reason": "delete_file"
-          }
-        ],
-        "question": "Je supprime Documents\\brouillon.docx, je continue ?"
+              "summary": "supprimer Documents\\brouillon.docx",
+              "readOnly": false,
+              "reason": "delete_file",
+              "needsValidation": true
+            }
+          ],
+          "announcement": "Je vais supprimer Documents\\brouillon.docx."
+        }
       }
     }
   },

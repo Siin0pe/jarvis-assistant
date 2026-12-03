@@ -116,25 +116,22 @@ fn text(text: &str) -> Vec<ToolContent> {
     vec![ToolContent::Text { text: text.into() }]
 }
 
-/// A deletion announced, validated by the user, then run.
+/// A deletion announced ("Je vais…"), validated aloud ("Je continue ?",
+/// "oui"), then run.
 #[must_use]
 pub fn permission_ask() -> Vec<EventEnvelope> {
-    let planned = PlannedCall {
-        call: delete_call(None),
-        summary: "Supprimer Documents\\brouillon.docx".into(),
-        read_only: false,
-        reason: Some(PermissionReason::DeleteFile),
-    };
     let plan = ToolPlan {
         id: PlanId::new("plan-1"),
-        calls: vec![planned.clone()],
-        speech: None,
+        calls: vec![PlannedCall {
+            call: delete_call(None),
+            summary: "supprimer Documents\\brouillon.docx".into(),
+            read_only: false,
+            reason: Some(PermissionReason::DeleteFile),
+            needs_validation: true,
+        }],
+        announcement: "Je vais supprimer Documents\\brouillon.docx.".into(),
     };
-    let request = PermissionRequest {
-        plan_id: PlanId::new("plan-1"),
-        calls: vec![planned],
-        question: "Je supprime Documents\\brouillon.docx, je continue ?".into(),
-    };
+    let request = PermissionRequest { plan: plan.clone() };
     Script::new(Some("turn-2"))
         .after(
             0,

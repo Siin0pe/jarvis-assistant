@@ -25,6 +25,15 @@ fn planned() -> PlannedCall {
         summary: "Supprimer a.txt".into(),
         read_only: false,
         reason: Some(PermissionReason::DeleteFile),
+        needs_validation: true,
+    }
+}
+
+fn plan() -> ToolPlan {
+    ToolPlan {
+        id: PlanId::new("p1"),
+        calls: vec![planned()],
+        announcement: "Je vais supprimer a.txt.".into(),
     }
 }
 
@@ -47,16 +56,7 @@ fn events_use_spec_names() {
             "turn.started",
         ),
         (Event::TurnDelta { text: "h".into() }, "turn.delta"),
-        (
-            Event::ToolPlan {
-                plan: ToolPlan {
-                    id: PlanId::new("p1"),
-                    calls: vec![planned()],
-                    speech: Some("Je supprime a.txt.".into()),
-                },
-            },
-            "tool.plan",
-        ),
+        (Event::ToolPlan { plan: plan() }, "tool.plan"),
         (Event::ToolCall { call: call() }, "tool.call"),
         (
             Event::ToolProgress {
@@ -79,11 +79,7 @@ fn events_use_spec_names() {
         ),
         (
             Event::PermissionRequest {
-                request: PermissionRequest {
-                    plan_id: PlanId::new("p1"),
-                    calls: vec![planned()],
-                    question: "Je supprime a.txt, je continue ?".into(),
-                },
+                request: PermissionRequest { plan: plan() },
             },
             "permission.request",
         ),

@@ -64,9 +64,10 @@ pub enum Event {
         /// Text to append.
         text: String,
     },
-    /// What Jarvis is about to do, before any call of the step runs and
-    /// before the card when one is needed. The HUD shows it as a list of
-    /// steps that `tool.call`, `tool.progress` and `tool.result` tick off.
+    /// "Je vais …": what Jarvis is about to do, before any call of the step
+    /// runs, shown and spoken. A `permission.request` follows when something
+    /// needs validation. The HUD shows the calls as a list of steps that
+    /// `tool.call`, `tool.progress` and `tool.result` tick off.
     #[serde(rename = "tool.plan")]
     ToolPlan {
         /// The plan.
@@ -97,8 +98,8 @@ pub enum Event {
         /// The result.
         result: ToolResult,
     },
-    /// The turn is suspended until the user answers this card (validation
-    /// of a plan).
+    /// The plan just announced needs validation: "Je continue ?" is shown
+    /// and spoken, and the turn waits for the answer.
     #[serde(rename = "permission.request")]
     PermissionRequest {
         /// The card to show.

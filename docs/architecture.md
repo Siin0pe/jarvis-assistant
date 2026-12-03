@@ -82,7 +82,7 @@ Status: **planned** (JAR-6, JAR-8, JAR-9).
 1. A final utterance (`voice.final`) or typed input creates a `Turn`; `turn.started` is published.
 2. Plugins subscribed to `turn.before` may add context (read-only).
 3. The engine streams `text_delta`, `tool_use`, `tool_progress`, `tool_result` and `done`.
-4. The tool calls of one model response go to the PermissionGate together, as a plan. When a call changes something or needs validation, `tool.plan` announces the step (shown, and spoken when the voice is on) before anything runs. When the validation mode asks for it, `permission.request` suspends the turn on a card; the user answers in the HUD, the CLI or by voice ("oui", "non"), and may refuse some calls of the plan.
+4. The tool calls of one model response go to the PermissionGate together, as a plan. When a call changes something or needs validation, Jarvis first says what it is about to do: `tool.plan` carries "Je vais …", shown and spoken when the voice is on. Then either nothing needs validation and the calls run, or, when the user's validation mode asks for it, `permission.request` asks "Je continue ?" and the turn waits. The user answers by voice or by text: "oui" / "non" said or typed, the card's buttons, or the CLI; they may refuse some calls of the plan.
 5. Text deltas go to the HUD and to the sentence splitter, which sends one sentence at a time to `tts.speak`.
 6. Barge-in, "stop", `turn.interrupt` or a new request: the model request, the running tools and the speech stop, the turn ends as interrupted within 500 ms with its partial answer kept, open cards close, and a new request starts the next turn in the same session. `speech.stop` only silences the current answer.
 7. `turn.ended` carries the latency measures; the session is saved.

@@ -62,22 +62,29 @@ pub struct PlannedCall {
     /// these exact arguments are sent to the tool (ADR-0007 §5).
     pub call: ToolCall,
     /// One sentence built by the core from the parsed arguments and the
-    /// tool's `summary` template, for example "Supprimer
+    /// tool's `summary` template, for example "supprimer
     /// Documents\\brouillon.docx".
     pub summary: String,
     /// `true` when the tool only reads (`ToolPolicy::read_only`).
     pub read_only: bool,
-    /// The spec's reason to confirm, for a sensitive tool. `None` when it is
-    /// asked only because of the [`ValidationMode`].
+    /// The spec's reason to confirm, for a sensitive tool.
     pub reason: Option<PermissionReason>,
+    /// `true` when the user must validate this call before it runs, given
+    /// the [`ValidationMode`] and the rules.
+    pub needs_validation: bool,
 }
 
-/// What Jarvis is about to do: the tool calls of one model response, shown
-/// (and spoken when useful) before any of them runs.
+/// What Jarvis is about to do: the tool calls of one model response.
 ///
-/// Published as `tool.plan` when the step is worth announcing: at least one
-/// call changes something or needs validation. A step of read-only calls
-/// that need no validation runs without a plan.
+/// Jarvis always says it first, the same way, whether or not a validation
+/// follows: `tool.plan` is published, its `announcement` is shown in the HUD
+/// and spoken when the voice is on. Then either nothing needs validation and
+/// the calls run, or `permission.request` asks "Je continue ?" and the turn
+/// waits for the answer.
+///
+/// Announced only when worth it: at least one call changes something or
+/// needs validation. A step of read-only calls with nothing to validate runs
+/// without a plan.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -86,29 +93,25 @@ pub struct ToolPlan {
     pub id: PlanId,
     /// The calls, in the order they will run.
     pub calls: Vec<PlannedCall>,
-    /// Sentence spoken before the step when the voice is on, for example
-    /// "Je supprime brouillon.docx et j'envoie le mail à Paul." `None`: shown
-    /// only, or a card follows and its question is spoken instead.
-    pub speech: Option<String>,
+    /// "Je vais …", built by the core from the summaries, for example "Je
+    /// vais supprimer brouillon.docx et envoyer le mail à Paul."
+    pub announcement: String,
 }
 
 /// A validation card: the turn is suspended until the user answers.
 ///
-/// Self-contained, so the HUD can rebuild it after a reload (`status`) and
-/// the CLI can show it.
+/// It carries the whole plan, so the HUD can rebuild it after a reload
+/// (`status`) and the CLI can show it. The user answers by voice or by text:
+/// the card's buttons, the CLI, or "oui" / "non" typed or said. "oui" is
+/// `allow_once`, "non" is `deny`; any other request interrupts the turn and
+/// starts a new one.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct PermissionRequest {
-    /// The plan it validates.
-    pub plan_id: PlanId,
-    /// The calls of the plan that need validation; the others run without it.
-    pub calls: Vec<PlannedCall>,
-    /// The question, shown and spoken, for example "Je supprime
-    /// brouillon.docx, je continue ?". By voice, "oui" answers `allow_once`
-    /// and "non" answers `deny`; any other request interrupts the turn and
-    /// starts a new one.
-    pub question: String,
+    /// The plan announced just before; the calls with `needsValidation`
+    /// wait for the answer, the others run with them.
+    pub plan: ToolPlan,
 }
 
 /// The user's answer to a confirmation card.

@@ -13,7 +13,7 @@ export type PlannedCall = {
 call: ToolCall, 
 /**
  * One sentence built by the core from the parsed arguments and the
- * tool's `summary` template, for example "Supprimer
+ * tool's `summary` template, for example "supprimer
  * Documents\\brouillon.docx".
  */
 summary: string, 
@@ -22,7 +22,11 @@ summary: string,
  */
 readOnly: boolean, 
 /**
- * The spec's reason to confirm, for a sensitive tool. `None` when it is
- * asked only because of the [`ValidationMode`].
+ * The spec's reason to confirm, for a sensitive tool.
  */
-reason: PermissionReason | null, };
+reason: PermissionReason | null, 
+/**
+ * `true` when the user must validate this call before it runs, given
+ * the [`ValidationMode`] and the rules.
+ */
+needsValidation: boolean, };

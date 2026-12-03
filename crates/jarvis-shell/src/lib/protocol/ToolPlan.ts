@@ -3,12 +3,17 @@ import type { PlanId } from "./PlanId";
 import type { PlannedCall } from "./PlannedCall";
 
 /**
- * What Jarvis is about to do: the tool calls of one model response, shown
- * (and spoken when useful) before any of them runs.
+ * What Jarvis is about to do: the tool calls of one model response.
  *
- * Published as `tool.plan` when the step is worth announcing: at least one
- * call changes something or needs validation. A step of read-only calls
- * that need no validation runs without a plan.
+ * Jarvis always says it first, the same way, whether or not a validation
+ * follows: `tool.plan` is published, its `announcement` is shown in the HUD
+ * and spoken when the voice is on. Then either nothing needs validation and
+ * the calls run, or `permission.request` asks "Je continue ?" and the turn
+ * waits for the answer.
+ *
+ * Announced only when worth it: at least one call changes something or
+ * needs validation. A step of read-only calls with nothing to validate runs
+ * without a plan.
  */
 export type ToolPlan = { 
 /**
@@ -20,8 +25,7 @@ id: PlanId,
  */
 calls: Array<PlannedCall>, 
 /**
- * Sentence spoken before the step when the voice is on, for example
- * "Je supprime brouillon.docx et j'envoie le mail à Paul." `None`: shown
- * only, or a card follows and its question is spoken instead.
+ * "Je vais …", built by the core from the summaries, for example "Je
+ * vais supprimer brouillon.docx et envoyer le mail à Paul."
  */
-speech: string | null, };
+announcement: string, };
