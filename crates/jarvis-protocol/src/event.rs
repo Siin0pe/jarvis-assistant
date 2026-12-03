@@ -3,9 +3,9 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::ids::{ModelProfileId, PluginId, ToolCallId, TurnId};
+use crate::ids::{ModelProfileId, PlanId, PluginId, ToolCallId, TurnId};
 use crate::model::ModelHealth;
-use crate::permission::{PermissionRequest, UserDecision};
+use crate::permission::{PermissionRequest, ToolPlan, UserDecision};
 use crate::plugin::PluginState;
 use crate::tool::{ToolCall, ToolResult};
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
@@ -15,7 +15,9 @@ use crate::voice::ListenState;
 pub const EVENT_TYPES: &[&str] = &[
     "turn.started",
     "turn.delta",
+    "tool.plan",
     "tool.call",
+    "tool.progress",
     "tool.result",
     "permission.request",
     "permission.decision",
@@ -49,7 +51,8 @@ pub struct EventEnvelope {
 #[serde(tag = "type", rename_all_fields = "camelCase")]
 #[ts(export)]
 pub enum Event {
-    /// A turn started.
+    /// A turn started. When another turn was running, its `turn.ended
+    /// { interrupted }` comes first.
     #[serde(rename = "turn.started")]
     TurnStarted {
         /// What the user asked.
@@ -61,11 +64,32 @@ pub enum Event {
         /// Text to append.
         text: String,
     },
-    /// The engine calls a tool, before the `PermissionGate`.
+    /// What Jarvis is about to do, before any call of the step runs and
+    /// before the card when one is needed. The HUD shows it as a list of
+    /// steps that `tool.call`, `tool.progress` and `tool.result` tick off.
+    #[serde(rename = "tool.plan")]
+    ToolPlan {
+        /// The plan.
+        plan: ToolPlan,
+    },
+    /// A tool call starts, once the `PermissionGate` allowed it.
     #[serde(rename = "tool.call")]
     ToolCall {
         /// The call.
         call: ToolCall,
+    },
+    /// A long tool reports progress (MCP progress notifications), so the
+    /// user sees it working and can decide to interrupt.
+    #[serde(rename = "tool.progress")]
+    ToolProgress {
+        /// The running call.
+        call_id: ToolCallId,
+        /// What it is doing, for example "Lecture de la page 12 sur 40".
+        message: Option<String>,
+        /// Work done, in the tool's unit.
+        progress: Option<f64>,
+        /// Total work, when known.
+        total: Option<f64>,
     },
     /// A tool returned, failed or was refused.
     #[serde(rename = "tool.result")]
@@ -73,21 +97,25 @@ pub enum Event {
         /// The result.
         result: ToolResult,
     },
-    /// The turn is suspended until the user answers this card.
+    /// The turn is suspended until the user answers this card (validation
+    /// of a plan).
     #[serde(rename = "permission.request")]
     PermissionRequest {
         /// The card to show.
         request: PermissionRequest,
     },
-    /// The user answered a confirmation card.
+    /// The user answered a card, from the HUD, the CLI or by voice.
     #[serde(rename = "permission.decision")]
     PermissionDecision {
-        /// The call it answers.
-        call_id: ToolCallId,
+        /// The plan it answers.
+        plan_id: PlanId,
         /// The answer.
         decision: UserDecision,
+        /// Calls refused one by one.
+        rejected: Vec<ToolCallId>,
     },
-    /// A turn ended.
+    /// A turn ended. Its cards still open are closed: the HUD removes them,
+    /// and a late `permission.decide` is accepted and ignored.
     #[serde(rename = "turn.ended")]
     TurnEnded {
         /// How it ended.

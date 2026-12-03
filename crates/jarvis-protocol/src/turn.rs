@@ -44,11 +44,12 @@ impl UserInput {
 pub enum TurnStatus {
     /// The engine is working.
     Running,
-    /// Suspended until the user answers a confirmation card.
+    /// Suspended until the user answers a validation card.
     WaitingPermission,
     /// Finished normally.
     Done,
-    /// Stopped by the user (barge-in, "stop", `turn.interrupt`).
+    /// Stopped by the user (barge-in, "stop", `turn.interrupt`, a new
+    /// request). The partial answer is kept.
     Interrupted,
     /// Stopped by an error.
     Failed,
@@ -78,7 +79,7 @@ pub struct Turn {
     pub session_id: SessionId,
     /// What the user asked.
     pub input: UserInput,
-    /// The answer text so far.
+    /// The answer text so far; kept when the turn is interrupted.
     pub output: String,
     /// Where it stands.
     pub status: TurnStatus,

@@ -3,9 +3,9 @@
 use jarvis_protocol::{
     Command, CommandOutcome, EVENT_TYPES, Event, EventEnvelope, Hello, LatencyStats, ListenState,
     MemoryId, ModelHealth, ModelProfileId, PROTOCOL_VERSION, PermissionReason, PermissionRequest,
-    PermissionSettings, PipeFrame, PluginId, PluginState, SessionId, ToolCall, ToolCallId,
-    ToolContent, ToolResult, TurnId, TurnStatus, UserDecision, UserInput, VoiceEvent, VoiceMode,
-    check_version,
+    PermissionSettings, PipeFrame, PlanId, PlannedCall, PluginId, PluginState, SessionId, ToolCall,
+    ToolCallId, ToolContent, ToolPlan, ToolResult, TurnId, TurnStatus, UserDecision, UserInput,
+    ValidationMode, VoiceEvent, VoiceMode, check_version,
 };
 use serde_json::json;
 
@@ -19,6 +19,15 @@ fn call() -> ToolCall {
     }
 }
 
+fn planned() -> PlannedCall {
+    PlannedCall {
+        call: call(),
+        summary: "Supprimer a.txt".into(),
+        read_only: false,
+        reason: Some(PermissionReason::DeleteFile),
+    }
+}
+
 #[allow(clippy::unwrap_used)] // test helper
 fn type_of<T: serde::Serialize>(value: &T) -> String {
     serde_json::to_value(value).unwrap()["type"]
@@ -28,6 +37,7 @@ fn type_of<T: serde::Serialize>(value: &T) -> String {
 }
 
 #[test]
+#[allow(clippy::too_many_lines)] // one case per event
 fn events_use_spec_names() {
     let cases = [
         (
@@ -37,7 +47,26 @@ fn events_use_spec_names() {
             "turn.started",
         ),
         (Event::TurnDelta { text: "h".into() }, "turn.delta"),
+        (
+            Event::ToolPlan {
+                plan: ToolPlan {
+                    id: PlanId::new("p1"),
+                    calls: vec![planned()],
+                    speech: Some("Je supprime a.txt.".into()),
+                },
+            },
+            "tool.plan",
+        ),
         (Event::ToolCall { call: call() }, "tool.call"),
+        (
+            Event::ToolProgress {
+                call_id: ToolCallId::new("c1"),
+                message: None,
+                progress: Some(3.0),
+                total: Some(10.0),
+            },
+            "tool.progress",
+        ),
         (
             Event::ToolResult {
                 result: ToolResult {
@@ -51,17 +80,18 @@ fn events_use_spec_names() {
         (
             Event::PermissionRequest {
                 request: PermissionRequest {
-                    call: call(),
-                    reason: PermissionReason::DeleteFile,
-                    summary: "Supprimer a.txt".into(),
+                    plan_id: PlanId::new("p1"),
+                    calls: vec![planned()],
+                    question: "Je supprime a.txt, je continue ?".into(),
                 },
             },
             "permission.request",
         ),
         (
             Event::PermissionDecision {
-                call_id: ToolCallId::new("c1"),
+                plan_id: PlanId::new("p1"),
                 decision: UserDecision::AllowOnce,
+                rejected: vec![],
             },
             "permission.decision",
         ),
@@ -178,8 +208,9 @@ fn commands_use_spec_names() {
         ),
         (
             Command::PermissionDecide {
-                call_id: ToolCallId::new("c1"),
+                plan_id: PlanId::new("p1"),
                 decision: UserDecision::Deny,
+                rejected: vec![],
             },
             "permission.decide",
         ),
@@ -212,6 +243,7 @@ fn commands_use_spec_names() {
             "memory.forget",
         ),
         (Command::MemoryClear, "memory.clear"),
+        (Command::SpeechStop, "speech.stop"),
         (Command::VoiceOutput { enabled: false }, "voice.output"),
         (
             Command::HistoryList {
@@ -232,7 +264,7 @@ fn commands_use_spec_names() {
             Command::PermissionUpdate {
                 settings: PermissionSettings {
                     revision: 4,
-                    confirmations_enabled: true,
+                    validation: ValidationMode::Actions,
                     rules: vec![],
                     protected_folders: vec![r"C:\Windows".into()],
                 },
@@ -252,8 +284,9 @@ fn envelope_matches_the_hud_shape() {
         ts_ms: 1200,
         turn_id: Some(TurnId::new("t1")),
         event: Event::PermissionDecision {
-            call_id: ToolCallId::new("c1"),
-            decision: UserDecision::AlwaysAllow,
+            plan_id: PlanId::new("p1"),
+            decision: UserDecision::AllowOnce,
+            rejected: vec![ToolCallId::new("c2")],
         },
     };
     let value = serde_json::to_value(&envelope).unwrap();
@@ -263,7 +296,12 @@ fn envelope_matches_the_hud_shape() {
             "seq": 3,
             "tsMs": 1200,
             "turnId": "t1",
-            "event": { "type": "permission.decision", "callId": "c1", "decision": "always_allow" }
+            "event": {
+                "type": "permission.decision",
+                "planId": "p1",
+                "decision": "allow_once",
+                "rejected": ["c2"]
+            }
         })
     );
     let back: EventEnvelope = serde_json::from_value(value).unwrap();
@@ -280,6 +318,16 @@ fn commands_from_the_hud_parse() {
             input: UserInput::Text {
                 text: "ouvre Word".into()
             }
+        }
+    );
+    // `rejected` may be left out.
+    let decide = json!({ "type": "permission.decide", "planId": "p1", "decision": "deny" });
+    assert_eq!(
+        serde_json::from_value::<Command>(decide).unwrap(),
+        Command::PermissionDecide {
+            plan_id: PlanId::new("p1"),
+            decision: UserDecision::Deny,
+            rejected: vec![],
         }
     );
     let pause = json!({ "type": "listen.pause" });
@@ -333,4 +381,29 @@ fn version_check() {
     let other: Hello =
         serde_json::from_value(json!({ "protocolVersion": PROTOCOL_VERSION + 1 })).unwrap();
     assert!(check_version(other).is_err());
+}
+
+#[test]
+fn validation_settings_and_rules() {
+    let settings: PermissionSettings = serde_json::from_value(json!({
+        "revision": 2,
+        "validation": "actions",
+        "rules": [
+            { "tool": "files.delete", "argument": "/path", "pattern": "C:\\\\Drafts\\\\*", "effect": "allow" },
+            { "tool": "web.search", "argument": null, "pattern": null, "effect": "allow" }
+        ],
+        "protectedFolders": []
+    }))
+    .unwrap();
+    assert_eq!(settings.validation, ValidationMode::Actions);
+    assert_eq!(settings.rules[1].argument, None);
+    assert_eq!(ValidationMode::default(), ValidationMode::Sensitive);
+    // The old boolean is refused: a stale HUD cannot silently drop the mode.
+    let old = json!({
+        "revision": 2,
+        "confirmationsEnabled": true,
+        "rules": [],
+        "protectedFolders": []
+    });
+    assert!(serde_json::from_value::<PermissionSettings>(old).is_err());
 }

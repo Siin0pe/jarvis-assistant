@@ -32,7 +32,7 @@ sessionId: SessionId | null,
  */
 activeTurn: TurnId | null, 
 /**
- * Confirmation cards waiting for an answer.
+ * Validation cards waiting for an answer.
  */
 pendingRequests: Array<PermissionRequest>, 
 /**

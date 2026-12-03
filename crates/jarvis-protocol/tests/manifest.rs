@@ -17,7 +17,10 @@ permissions = ["network"]
 mcp = [{ name = "search", bin = "jarvis-websearch" }]
 skills = "skills/"
 hooks = ["turn.after"]
-tools = [{ name = "search.save", confirm = "delete_file", paths = ["/path"] }]
+tools = [
+  { name = "search.save", confirm = "delete_file", paths = ["/path"], summary = "Enregistrer dans {/path}" },
+  { name = "search.query", read_only = true, summary = "Chercher « {/query} »" },
+]
 
 [front]
 widgets = [{ id = "results", entry = "ui/results.js", slot = "panel.right", events = ["tool.result"] }]
@@ -44,6 +47,8 @@ fn spec_example_parses() {
     assert_eq!(engine.mcp[0].bin, "jarvis-websearch");
     assert_eq!(engine.hooks, [HookTopic::TurnAfter]);
     assert_eq!(engine.tools[0].confirm, Some(PermissionReason::DeleteFile));
+    assert!(!engine.tools[0].read_only);
+    assert!(engine.tools[1].read_only);
     assert_eq!(
         manifest.front.unwrap().widgets[0].slot,
         WidgetSlot::PanelRight
@@ -207,5 +212,35 @@ fn tool_paths_are_json_pointers() {
     assert!(matches!(
         with("[\"/path\"]", "[\"path\"]"),
         Err(ManifestError::BadPointer(_))
+    ));
+}
+
+#[test]
+fn summaries_hold_json_pointers() {
+    for bad in [
+        "Enregistrer dans {path}",
+        "Enregistrer dans {/path",
+        "Enregistrer dans /path}",
+        "Enregistrer {{/path}}",
+    ] {
+        assert!(
+            matches!(
+                with("Enregistrer dans {/path}", bad),
+                Err(ManifestError::BadSummary(_))
+            ),
+            "{bad}"
+        );
+    }
+    assert!(with("Enregistrer dans {/path}", "Enregistrer {/path} et {/name}").is_ok());
+}
+
+#[test]
+fn a_read_only_tool_needs_no_confirmation() {
+    assert!(matches!(
+        with(
+            "confirm = \"delete_file\",",
+            "confirm = \"delete_file\", read_only = true,"
+        ),
+        Err(ManifestError::ReadOnlyConfirm(_))
     ));
 }

@@ -47,6 +47,10 @@ string_id!(
     ToolCallId
 );
 string_id!(
+    /// The tool calls of one model response, announced and validated together.
+    PlanId
+);
+string_id!(
     /// A built-in plugin, for example `jarvis.files`.
     PluginId
 );

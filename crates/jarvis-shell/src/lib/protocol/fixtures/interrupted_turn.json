@@ -1,0 +1,106 @@
+[
+  {
+    "seq": 1,
+    "tsMs": 10000,
+    "turnId": "turn-4",
+    "event": {
+      "type": "turn.started",
+      "input": {
+        "source": "text",
+        "text": "Résume rapport.pdf"
+      }
+    }
+  },
+  {
+    "seq": 2,
+    "tsMs": 10500,
+    "turnId": "turn-4",
+    "event": {
+      "type": "tool.call",
+      "call": {
+        "id": "call-2",
+        "pluginId": "jarvis.files",
+        "tool": "pdf.read",
+        "arguments": {
+          "path": "C:\\Users\\me\\Documents\\rapport.pdf"
+        },
+        "decision": "allow"
+      }
+    }
+  },
+  {
+    "seq": 3,
+    "tsMs": 11500,
+    "turnId": "turn-4",
+    "event": {
+      "type": "tool.progress",
+      "callId": "call-2",
+      "message": "Lecture de la page 6 sur 40",
+      "progress": 6.0,
+      "total": 40.0
+    }
+  },
+  {
+    "seq": 4,
+    "tsMs": 12500,
+    "turnId": "turn-4",
+    "event": {
+      "type": "tool.progress",
+      "callId": "call-2",
+      "message": "Lecture de la page 12 sur 40",
+      "progress": 12.0,
+      "total": 40.0
+    }
+  },
+  {
+    "seq": 5,
+    "tsMs": 13200,
+    "turnId": "turn-4",
+    "event": {
+      "type": "turn.ended",
+      "status": "interrupted",
+      "latency": {
+        "firstTokenMs": 500,
+        "firstWordMs": null,
+        "totalMs": 3250
+      },
+      "error": null
+    }
+  },
+  {
+    "seq": 6,
+    "tsMs": 13201,
+    "turnId": "turn-5",
+    "event": {
+      "type": "turn.started",
+      "input": {
+        "source": "text",
+        "text": "Non, juste la conclusion"
+      }
+    }
+  },
+  {
+    "seq": 7,
+    "tsMs": 13651,
+    "turnId": "turn-5",
+    "event": {
+      "type": "turn.delta",
+      "text": "La conclusion recommande de reporter le lancement."
+    }
+  },
+  {
+    "seq": 8,
+    "tsMs": 13661,
+    "turnId": "turn-5",
+    "event": {
+      "type": "turn.ended",
+      "status": "done",
+      "latency": {
+        "firstTokenMs": 450,
+        "firstWordMs": null,
+        "totalMs": 460
+      },
+      "error": null
+    }
+  }
+]

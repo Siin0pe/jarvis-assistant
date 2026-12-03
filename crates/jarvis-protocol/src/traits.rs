@@ -9,7 +9,7 @@ use futures::stream::BoxStream;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
-use crate::ids::{PluginId, TurnId};
+use crate::ids::{PluginId, ToolCallId, TurnId};
 use crate::model::{ModelHealth, ModelProfile};
 use crate::plugin::ToolPolicy;
 use crate::tool::{ToolCall, ToolResult};
@@ -42,15 +42,27 @@ pub struct TokenUsage {
 
 /// What an engine streams while it runs a turn (spec §6.2, step 3).
 ///
-/// Confirmation cards do not go through this stream: the `PermissionGate`
-/// injected into the engine publishes `permission.request` and waits for the
-/// answer itself.
+/// Plans and cards do not go through this stream: the engine hands the
+/// tool calls of one model response to the `PermissionGate` together, and
+/// the gate publishes `tool.plan` and `permission.request` and waits for the
+/// answer itself. Only the calls it allows are run and streamed.
 #[derive(Debug, Clone, PartialEq)]
 pub enum EngineEvent {
     /// New answer text (`text_delta`).
     TextDelta(String),
-    /// The model calls a tool (`tool_use`).
+    /// A tool call starts, allowed by the gate (`tool_use`).
     ToolUse(ToolCall),
+    /// A running tool reports progress (MCP progress notification).
+    ToolProgress {
+        /// The running call.
+        call_id: ToolCallId,
+        /// What it is doing.
+        message: Option<String>,
+        /// Work done.
+        progress: Option<f64>,
+        /// Total work, when known.
+        total: Option<f64>,
+    },
     /// A tool returned (`tool_result`).
     ToolResult(ToolResult),
     /// Last event of the stream (`done`).
@@ -109,9 +121,12 @@ pub trait Engine: Send + Sync {
     /// Runs one turn and streams its progress.
     ///
     /// The stream always ends with [`EngineEvent::Done`]. When `cancel` fires
-    /// (barge-in, "stop"), the engine stops the model request and the running
-    /// tools, then ends with `Done { status: Interrupted }`; no other event
-    /// follows a cancellation.
+    /// (barge-in, "stop", a new request, the end of a pending card), the
+    /// engine stops the model request and the running tools (MCP
+    /// `notifications/cancelled`), then ends with `Done { status:
+    /// Interrupted }` within 500 ms; no other event follows a cancellation.
+    /// The text streamed so far stays in `Turn::output`, so the next turn
+    /// can build on it ("non, plutôt…").
     fn run_turn(
         &self,
         context: TurnContext,

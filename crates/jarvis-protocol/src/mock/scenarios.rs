@@ -5,9 +5,11 @@
 use serde_json::json;
 
 use crate::event::{Event, EventEnvelope};
-use crate::ids::{ModelProfileId, PluginId, ToolCallId, TurnId};
+use crate::ids::{ModelProfileId, PlanId, PluginId, ToolCallId, TurnId};
 use crate::model::ModelHealth;
-use crate::permission::{Decision, PermissionReason, PermissionRequest, UserDecision};
+use crate::permission::{
+    Decision, PermissionReason, PermissionRequest, PlannedCall, ToolPlan, UserDecision,
+};
 use crate::tool::{ToolCall, ToolContent, ToolResult};
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
 use crate::voice::ListenState;
@@ -39,6 +41,12 @@ impl Script {
             turn_id: self.turn.clone(),
             event,
         });
+        self
+    }
+
+    /// Following events belong to another turn.
+    fn turn(mut self, turn: &str) -> Self {
+        self.turn = Some(TurnId::new(turn));
         self
     }
 
@@ -104,35 +112,54 @@ pub fn full_turn() -> Vec<EventEnvelope> {
         .done()
 }
 
-/// A deletion that waits for the user's confirmation, then runs.
+fn text(text: &str) -> Vec<ToolContent> {
+    vec![ToolContent::Text { text: text.into() }]
+}
+
+/// A deletion announced, validated by the user, then run.
 #[must_use]
 pub fn permission_ask() -> Vec<EventEnvelope> {
-    let request = PermissionRequest {
-        call: delete_call(Some(Decision::Ask)),
-        reason: PermissionReason::DeleteFile,
+    let planned = PlannedCall {
+        call: delete_call(None),
         summary: "Supprimer Documents\\brouillon.docx".into(),
+        read_only: false,
+        reason: Some(PermissionReason::DeleteFile),
+    };
+    let plan = ToolPlan {
+        id: PlanId::new("plan-1"),
+        calls: vec![planned.clone()],
+        speech: None,
+    };
+    let request = PermissionRequest {
+        plan_id: PlanId::new("plan-1"),
+        calls: vec![planned],
+        question: "Je supprime Documents\\brouillon.docx, je continue ?".into(),
     };
     Script::new(Some("turn-2"))
         .after(
             0,
             Event::TurnStarted {
-                input: UserInput::Text {
+                input: UserInput::Voice {
                     text: "Supprime mon brouillon".into(),
                 },
             },
         )
+        .after(600, Event::ToolPlan { plan })
+        .after(5, Event::PermissionRequest { request })
+        .after(150, Event::SpeechState { speaking: true })
+        .after(1_600, Event::SpeechState { speaking: false })
         .after(
-            600,
-            Event::ToolCall {
-                call: delete_call(None),
+            1_400,
+            Event::PermissionDecision {
+                plan_id: PlanId::new("plan-1"),
+                decision: UserDecision::AllowOnce,
+                rejected: vec![],
             },
         )
-        .after(5, Event::PermissionRequest { request })
         .after(
-            3_000,
-            Event::PermissionDecision {
-                call_id: ToolCallId::new("call-1"),
-                decision: UserDecision::AllowOnce,
+            5,
+            Event::ToolCall {
+                call: delete_call(Some(Decision::Allow)),
             },
         )
         .after(
@@ -140,9 +167,7 @@ pub fn permission_ask() -> Vec<EventEnvelope> {
             Event::ToolResult {
                 result: ToolResult {
                     call_id: ToolCallId::new("call-1"),
-                    content: vec![ToolContent::Text {
-                        text: "Supprimé, récupérable dans la corbeille.".into(),
-                    }],
+                    content: text("Supprimé, récupérable dans la corbeille."),
                     is_error: false,
                 },
             },
@@ -159,8 +184,79 @@ pub fn permission_ask() -> Vec<EventEnvelope> {
                 status: TurnStatus::Done,
                 latency: LatencyStats {
                     first_token_ms: Some(600),
+                    first_word_ms: Some(760),
+                    total_ms: 4_310,
+                },
+                error: None,
+            },
+        )
+        .done()
+}
+
+/// A long read-only tool reports progress; the user types a new request,
+/// which interrupts the turn and starts the next one in the same session.
+#[must_use]
+pub fn interrupted_turn() -> Vec<EventEnvelope> {
+    let read = ToolCall {
+        id: ToolCallId::new("call-2"),
+        plugin_id: PluginId::new("jarvis.files"),
+        tool: "pdf.read".into(),
+        arguments: json!({ "path": "C:\\Users\\me\\Documents\\rapport.pdf" }),
+        decision: Some(Decision::Allow),
+    };
+    let progress = |page: u32| Event::ToolProgress {
+        call_id: ToolCallId::new("call-2"),
+        message: Some(format!("Lecture de la page {page} sur 40")),
+        progress: Some(f64::from(page)),
+        total: Some(40.0),
+    };
+    Script::new(Some("turn-4"))
+        .after(
+            0,
+            Event::TurnStarted {
+                input: UserInput::Text {
+                    text: "Résume rapport.pdf".into(),
+                },
+            },
+        )
+        .after(500, Event::ToolCall { call: read })
+        .after(1_000, progress(6))
+        .after(1_000, progress(12))
+        .after(
+            700,
+            Event::TurnEnded {
+                status: TurnStatus::Interrupted,
+                latency: LatencyStats {
+                    first_token_ms: Some(500),
                     first_word_ms: None,
-                    total_ms: 4_155,
+                    total_ms: 3_250,
+                },
+                error: None,
+            },
+        )
+        .turn("turn-5")
+        .after(
+            1,
+            Event::TurnStarted {
+                input: UserInput::Text {
+                    text: "Non, juste la conclusion".into(),
+                },
+            },
+        )
+        .after(
+            450,
+            Event::TurnDelta {
+                text: "La conclusion recommande de reporter le lancement.".into(),
+            },
+        )
+        .after(
+            10,
+            Event::TurnEnded {
+                status: TurnStatus::Done,
+                latency: LatencyStats {
+                    first_token_ms: Some(450),
+                    first_word_ms: None,
+                    total_ms: 460,
                 },
                 error: None,
             },
@@ -274,6 +370,7 @@ pub fn all() -> Vec<(&'static str, Vec<EventEnvelope>)> {
     vec![
         ("full_turn", full_turn()),
         ("permission_ask", permission_ask()),
+        ("interrupted_turn", interrupted_turn()),
         ("failed_turn", failed_turn()),
         ("idle_events", idle_events()),
     ]

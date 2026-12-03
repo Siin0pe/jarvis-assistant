@@ -22,6 +22,6 @@ skills: string | null,
  */
 hooks: Array<HookTopic>, 
 /**
- * What the `PermissionGate` must know about each sensitive tool.
+ * What the `PermissionGate` must know about the tools.
  */
 tools: Array<ToolPolicy>, };

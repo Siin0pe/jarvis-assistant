@@ -2,9 +2,10 @@
 import type { PermissionReason } from "./PermissionReason";
 
 /**
- * Permission metadata of one tool, read by the core's `PermissionGate`
- * (ADR-0007). A tool not listed here needs no confirmation and has no path
- * argument.
+ * What the core's `PermissionGate` knows about one tool (ADR-0007), to
+ * announce it, validate it and check its paths. A tool not listed here is
+ * treated as changing something, with no path argument and a generic
+ * summary: list the read-only tools so they run without announcement.
  */
 export type ToolPolicy = { 
 /**
@@ -15,6 +16,17 @@ name: string,
  * Why the tool needs confirmation, if it does (rule 2).
  */
 confirm: PermissionReason | null, 
+/**
+ * `true` when the tool only reads: no announcement, and no validation
+ * in the `actions` mode.
+ */
+read_only: boolean, 
+/**
+ * Template of the sentence shown on the plan and the card, with
+ * arguments as JSON pointers in braces, for example
+ * `"Supprimer {/path}"`.
+ */
+summary: string | null, 
 /**
  * JSON pointers of the arguments that are paths, for example `/path`.
  * The gate canonicalizes them, checks the protected folders (rule 1) and

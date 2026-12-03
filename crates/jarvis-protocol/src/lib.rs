@@ -30,11 +30,12 @@ pub use command::{
     check_version,
 };
 pub use event::{EVENT_TYPES, Event, EventEnvelope};
-pub use ids::{MemoryId, ModelProfileId, PluginId, SessionId, ToolCallId, TurnId};
+pub use ids::{MemoryId, ModelProfileId, PlanId, PluginId, SessionId, ToolCallId, TurnId};
 pub use memory::{MemoryItem, MemoryKind};
 pub use model::{ModelHealth, ModelProfile, ProfileKind};
 pub use permission::{
-    Decision, PermissionReason, PermissionRequest, PermissionRule, PermissionSettings, UserDecision,
+    Decision, PermissionReason, PermissionRequest, PermissionRule, PermissionSettings, PlannedCall,
+    ToolPlan, UserDecision, ValidationMode,
 };
 pub use plugin::{ManifestError, PLUGIN_API, PluginInfo, PluginManifest, PluginState, ToolPolicy};
 pub use tool::{ToolCall, ToolContent, ToolResult, ToolSpec};

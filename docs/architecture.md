@@ -64,16 +64,16 @@ Scripted event streams for working on the HUD without the core are written by `c
 | Channel | Transport | Content |
 |---|---|---|
 | Voice ↔ core | tokio channels | `voice.*` events, `tts.*` commands |
-| HUD ↔ core | Tauri IPC | Events; commands `status`, `turn.submit`, `turn.interrupt`, `permission.decide`, `permission.settings` / `update`, `profile.list` / `select`, `plugin.list` / `enable` / `disable`, `listen.wake` / `pause` / `stop`, `voice.set_mode` / `ptt` / `output`, `history.list` / `get`, `memory.list` / `forget` / `clear` |
+| HUD ↔ core | Tauri IPC | Events; commands `status`, `turn.submit`, `turn.interrupt`, `permission.decide`, `speech.stop`, `permission.settings` / `update`, `profile.list` / `select`, `plugin.list` / `enable` / `disable`, `listen.wake` / `pause` / `stop`, `voice.set_mode` / `ptt` / `output`, `history.list` / `get`, `memory.list` / `forget` / `clear` |
 | Core → llama-server | HTTP on 127.0.0.1 | OpenAI-compatible chat (`/v1/chat/completions`, streamed), health (`/health`) |
 | Core ↔ plugins | MCP over stdio | Plugin tools, called by the agent loop |
 | HUD ↔ plugin widgets | `postMessage` | Events allowed by the plugin manifest |
 | CLI → core | Windows named pipe | Same commands as the HUD |
 
-Events published by the core: `turn.started`, `turn.delta`, `tool.call`, `tool.result`, `permission.request`, `permission.decision`, `turn.ended`, `speech.state`, `listen.state`, `telemetry.tick`, `plugin.state`, `model.health`, `profile.changed`, `voice.output`. Voice events: `voice.wake`, `voice.final`, `voice.bargein`, `tts.started`, `tts.ended`. Voice commands: `tts.speak(text, turn_id)`, `tts.stop()`, `voice.set_mode(listen | muted | ptt)`.
+Events published by the core: `turn.started`, `turn.delta`, `tool.plan`, `tool.call`, `tool.progress`, `tool.result`, `permission.request`, `permission.decision`, `turn.ended`, `speech.state`, `listen.state`, `telemetry.tick`, `plugin.state`, `model.health`, `profile.changed`, `voice.output`. Voice events: `voice.wake`, `voice.final`, `voice.bargein`, `tts.started`, `tts.ended`. Voice commands: `tts.speak(text, turn_id)`, `tts.stop()`, `voice.set_mode(listen | muted | ptt)`.
 Every event carries the `turn_id` and a monotonic timestamp, so logs from all components can be joined.
 
-Main domain types (spec §7): `Session`, `Turn`, `ToolCall`, `TurnStatus` (running, waiting for permission, done, interrupted, failed), `ListenState` (idle, active, paused), `Decision` (allow, deny, ask), `MemoryItem`, `ModelProfile`, `PluginManifest`.
+Main domain types (spec §7): `Session`, `Turn`, `ToolCall`, `TurnStatus` (running, waiting for permission, done, interrupted, failed), `ListenState` (idle, active, paused), `Decision` (allow, deny, ask), `ValidationMode` (off, sensitive, actions, all), `ToolPlan`, `MemoryItem`, `ModelProfile`, `PluginManifest`.
 
 ## A turn
 
@@ -81,10 +81,10 @@ Status: **planned** (JAR-6, JAR-8, JAR-9).
 
 1. A final utterance (`voice.final`) or typed input creates a `Turn`; `turn.started` is published.
 2. Plugins subscribed to `turn.before` may add context (read-only).
-3. The engine streams `text_delta`, `tool_use`, `tool_result` and `done`.
-4. Every `tool_use` goes through the PermissionGate. An `ASK` decision suspends the turn and shows the approval card.
+3. The engine streams `text_delta`, `tool_use`, `tool_progress`, `tool_result` and `done`.
+4. The tool calls of one model response go to the PermissionGate together, as a plan. When a call changes something or needs validation, `tool.plan` announces the step (shown, and spoken when the voice is on) before anything runs. When the validation mode asks for it, `permission.request` suspends the turn on a card; the user answers in the HUD, the CLI or by voice ("oui", "non"), and may refuse some calls of the plan.
 5. Text deltas go to the HUD and to the sentence splitter, which sends one sentence at a time to `tts.speak`.
-6. Barge-in or "stop": the engine and the speech are interrupted, and the turn ends as interrupted.
+6. Barge-in, "stop", `turn.interrupt` or a new request: the model request, the running tools and the speech stop, the turn ends as interrupted within 500 ms with its partial answer kept, open cards close, and a new request starts the next turn in the same session. `speech.stop` only silences the current answer.
 7. `turn.ended` carries the latency measures; the session is saved.
 
 ## Agent loop
@@ -99,7 +99,8 @@ Status: **planned** (JAR-6). Custom loop in Rust behind the `Engine` trait ([ADR
 | Model "thinking" mode | Off by default (voice latency), can be enabled |
 | System prompt | ≤ 2,000 tokens; skills listed by name, loaded on demand with `load_skill` |
 | History | Summarized beyond 24,000 tokens |
-| Interruption | Cancellation token stops the model request and running tools |
+| Interruption | Cancellation token stops the model request and running tools (MCP `notifications/cancelled`); `turn.ended` within 500 ms |
+| Validation | Per plan (one model response); mode `off`, `sensitive` (default), `actions` or `all`; protected folders always refused |
 
 ## Model server
 

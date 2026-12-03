@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::ids::PlanId;
 use crate::tool::ToolCall;
 
 /// What the `PermissionGate` decides for a tool call.
@@ -12,7 +13,7 @@ use crate::tool::ToolCall;
 pub enum Decision {
     /// Runs without confirmation.
     Allow,
-    /// Refused (protected folder).
+    /// Refused (protected folder, or a rule).
     Deny,
     /// Needs the user's confirmation on a card.
     Ask,
@@ -33,22 +34,81 @@ pub enum PermissionReason {
     Invite,
 }
 
-/// A confirmation card shown in the HUD.
+/// When the user validates tool calls before they run (settings screen).
 ///
-/// `call` holds the arguments exactly as they will run: what is approved is
-/// what runs (ADR-0007 §5).
+/// Protected folders are refused in every mode (rule 1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum ValidationMode {
+    /// Never ask. The HUD shows a warning before switching to it.
+    Off,
+    /// Ask only for the sensitive tools of the spec: deletion, system
+    /// command, mail, invitation (`ToolPolicy::confirm`). Default.
+    #[default]
+    Sensitive,
+    /// Also ask before any tool that changes something (not `read_only`).
+    Actions,
+    /// Ask before every tool call.
+    All,
+}
+
+/// One tool call of a [`ToolPlan`], as the user sees it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PlannedCall {
+    /// The call, with its path arguments already canonicalized by the gate:
+    /// these exact arguments are sent to the tool (ADR-0007 §5).
+    pub call: ToolCall,
+    /// One sentence built by the core from the parsed arguments and the
+    /// tool's `summary` template, for example "Supprimer
+    /// Documents\\brouillon.docx".
+    pub summary: String,
+    /// `true` when the tool only reads (`ToolPolicy::read_only`).
+    pub read_only: bool,
+    /// The spec's reason to confirm, for a sensitive tool. `None` when it is
+    /// asked only because of the [`ValidationMode`].
+    pub reason: Option<PermissionReason>,
+}
+
+/// What Jarvis is about to do: the tool calls of one model response, shown
+/// (and spoken when useful) before any of them runs.
+///
+/// Published as `tool.plan` when the step is worth announcing: at least one
+/// call changes something or needs validation. A step of read-only calls
+/// that need no validation runs without a plan.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ToolPlan {
+    /// Identifier, answered by `permission.decide`.
+    pub id: PlanId,
+    /// The calls, in the order they will run.
+    pub calls: Vec<PlannedCall>,
+    /// Sentence spoken before the step when the voice is on, for example
+    /// "Je supprime brouillon.docx et j'envoie le mail à Paul." `None`: shown
+    /// only, or a card follows and its question is spoken instead.
+    pub speech: Option<String>,
+}
+
+/// A validation card: the turn is suspended until the user answers.
+///
+/// Self-contained, so the HUD can rebuild it after a reload (`status`) and
+/// the CLI can show it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct PermissionRequest {
-    /// The call waiting for confirmation, with its path arguments already
-    /// canonicalized by the gate: these exact arguments are sent to the tool.
-    pub call: ToolCall,
-    /// Why it needs confirmation.
-    pub reason: PermissionReason,
-    /// One sentence for the card, built by the core from the parsed
-    /// arguments, for example "Supprimer Documents\\brouillon.docx".
-    pub summary: String,
+    /// The plan it validates.
+    pub plan_id: PlanId,
+    /// The calls of the plan that need validation; the others run without it.
+    pub calls: Vec<PlannedCall>,
+    /// The question, shown and spoken, for example "Je supprime
+    /// brouillon.docx, je continue ?". By voice, "oui" answers `allow_once`
+    /// and "non" answers `deny`; any other request interrupts the turn and
+    /// starts a new one.
+    pub question: String,
 }
 
 /// The user's answer to a confirmation card.
@@ -56,16 +116,18 @@ pub struct PermissionRequest {
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum UserDecision {
-    /// Run this call only.
+    /// Run these calls this time.
     AllowOnce,
-    /// Run it, and never ask again for this precise command.
+    /// Run them, and never ask again: for a sensitive call, for this precise
+    /// command; for a call asked only by the [`ValidationMode`], for the tool.
     AlwaysAllow,
-    /// Do not run it.
+    /// Run none of them; the model is told the user refused.
     Deny,
 }
 
 /// A rule of `permissions.toml` (spec §6.6), for example "always allow
-/// `files.delete` when `/path` is in `C:\\Users\\me\\Documents\\Drafts\\*`".
+/// `files.delete` when `/path` is in `C:\\Users\\me\\Documents\\Drafts\\*`",
+/// or "always allow `web.search`" (no argument, no pattern).
 ///
 /// Applied by the core's `PermissionGate`, never by the plugin. Fields stay
 /// `snake_case`, as in the TOML file.
@@ -75,10 +137,12 @@ pub enum UserDecision {
 pub struct PermissionRule {
     /// Tool name.
     pub tool: String,
-    /// JSON pointer of the argument the rule looks at, for example `/path` or `/to`.
-    pub argument: String,
+    /// JSON pointer of the argument the rule looks at, for example `/path` or
+    /// `/to`. `None`, with no `pattern`: every call of the tool.
+    pub argument: Option<String>,
     /// Glob matched against that argument, after path canonicalization.
-    pub pattern: String,
+    /// Set exactly when `argument` is.
+    pub pattern: Option<String>,
     /// What to do when it matches.
     pub effect: Decision,
 }
@@ -92,8 +156,8 @@ pub struct PermissionSettings {
     /// `conflict` when it does not match the core's, so a stale copy never
     /// erases a rule added meanwhile by "always allow".
     pub revision: u32,
-    /// `false` turns every confirmation off; the HUD shows a warning first.
-    pub confirmations_enabled: bool,
+    /// When the user validates tool calls.
+    pub validation: ValidationMode,
     /// Rules of `permissions.toml`, including the "always allow" ones.
     pub rules: Vec<PermissionRule>,
     /// Protected folders. The core refuses a list without the Jarvis

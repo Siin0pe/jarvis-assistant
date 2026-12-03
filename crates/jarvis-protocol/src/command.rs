@@ -11,7 +11,7 @@ use ts_rs::TS;
 
 use crate::PROTOCOL_VERSION;
 use crate::event::EventEnvelope;
-use crate::ids::{MemoryId, ModelProfileId, PluginId, SessionId, ToolCallId, TurnId};
+use crate::ids::{MemoryId, ModelProfileId, PlanId, PluginId, SessionId, ToolCallId, TurnId};
 use crate::memory::MemoryItem;
 use crate::model::{ModelHealth, ModelProfile};
 use crate::permission::{PermissionRequest, PermissionSettings, UserDecision};
@@ -30,25 +30,35 @@ pub enum Command {
     /// Current state of the core (EF-16 `jarvis status`, HUD reload).
     #[serde(rename = "status")]
     Status,
-    /// Start a turn (EF-02, EF-16).
+    /// Start a turn (EF-02, EF-16). While a turn runs or waits for a card,
+    /// it is interrupted first and the new one continues the same session,
+    /// as a spoken request does: the user is never told to wait.
     #[serde(rename = "turn.submit")]
     TurnSubmit {
         /// The request.
         input: UserInput,
     },
-    /// Stop a running turn (EF-05).
+    /// Stop a turn (EF-05): the model request, the running tools (MCP
+    /// `notifications/cancelled`) and the speech. `turn.ended { interrupted }`
+    /// follows within 500 ms. Accepted for a turn that already ended, so a
+    /// click racing the end is not an error.
     #[serde(rename = "turn.interrupt")]
     TurnInterrupt {
         /// The turn to stop.
         turn_id: TurnId,
     },
-    /// Answer a confirmation card (EF-07).
+    /// Answer a validation card (EF-07). Accepted and ignored when the
+    /// card was already closed (answered elsewhere, turn ended).
     #[serde(rename = "permission.decide")]
     PermissionDecide {
-        /// The call waiting for confirmation.
-        call_id: ToolCallId,
+        /// The plan of the card.
+        plan_id: PlanId,
         /// The answer.
         decision: UserDecision,
+        /// With `allow_once` or `always_allow`: calls to refuse while the
+        /// others run.
+        #[serde(default)]
+        rejected: Vec<ToolCallId>,
     },
     /// List the model profiles, for the model picker.
     #[serde(rename = "profile.list")]
@@ -108,6 +118,10 @@ pub enum Command {
         /// `true` on press, `false` on release.
         pressed: bool,
     },
+    /// Stop the sentence being spoken, and the rest of this answer's speech,
+    /// without stopping the turn: the text keeps coming in the HUD.
+    #[serde(rename = "speech.stop")]
+    SpeechStop,
     /// Cut or restore the assistant's voice (EF-14).
     #[serde(rename = "voice.output")]
     VoiceOutput {
@@ -212,14 +226,20 @@ pub enum CommandOutcome {
 )]
 #[ts(export)]
 pub enum CommandError {
-    /// No such turn, or it already ended.
+    /// The core never issued this turn.
     #[error("unknown turn {turn_id}")]
     UnknownTurn {
         /// The turn.
         turn_id: TurnId,
     },
-    /// No call waits for confirmation with this identifier.
-    #[error("no pending confirmation for call {call_id}")]
+    /// The core never issued this plan.
+    #[error("unknown plan {plan_id}")]
+    UnknownPlan {
+        /// The plan.
+        plan_id: PlanId,
+    },
+    /// `rejected` names a call that is not in the card.
+    #[error("call {call_id} is not in the card")]
     UnknownToolCall {
         /// The call.
         call_id: ToolCallId,
@@ -260,9 +280,9 @@ pub enum CommandError {
         /// The core's current revision.
         current: u32,
     },
-    /// A turn is already running.
-    #[error("a turn is already running")]
-    Busy,
+    /// The model server is not ready (starting, down): see `model.health`.
+    #[error("the model is not ready")]
+    ModelUnavailable,
     /// The client speaks another protocol version.
     #[error("protocol version {got}, expected {expected}")]
     VersionMismatch {
@@ -288,7 +308,7 @@ pub struct CoreStatus {
     pub session_id: Option<SessionId>,
     /// Running turn, if any.
     pub active_turn: Option<TurnId>,
-    /// Confirmation cards waiting for an answer.
+    /// Validation cards waiting for an answer.
     pub pending_requests: Vec<PermissionRequest>,
     /// Active model profile.
     pub profile: ModelProfileId,

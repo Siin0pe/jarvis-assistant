@@ -3,7 +3,8 @@ import type { Decision } from "./Decision";
 
 /**
  * A rule of `permissions.toml` (spec §6.6), for example "always allow
- * `files.delete` when `/path` is in `C:\\Users\\me\\Documents\\Drafts\\*`".
+ * `files.delete` when `/path` is in `C:\\Users\\me\\Documents\\Drafts\\*`",
+ * or "always allow `web.search`" (no argument, no pattern).
  *
  * Applied by the core's `PermissionGate`, never by the plugin. Fields stay
  * `snake_case`, as in the TOML file.
@@ -14,13 +15,15 @@ export type PermissionRule = {
  */
 tool: string, 
 /**
- * JSON pointer of the argument the rule looks at, for example `/path` or `/to`.
+ * JSON pointer of the argument the rule looks at, for example `/path` or
+ * `/to`. `None`, with no `pattern`: every call of the tool.
  */
-argument: string, 
+argument: string | null, 
 /**
  * Glob matched against that argument, after path canonicalization.
+ * Set exactly when `argument` is.
  */
-pattern: string, 
+pattern: string | null, 
 /**
  * What to do when it matches.
  */

@@ -2,6 +2,7 @@
 import type { MemoryId } from "./MemoryId";
 import type { ModelProfileId } from "./ModelProfileId";
 import type { PermissionSettings } from "./PermissionSettings";
+import type { PlanId } from "./PlanId";
 import type { PluginId } from "./PluginId";
 import type { SessionId } from "./SessionId";
 import type { ToolCallId } from "./ToolCallId";
@@ -23,13 +24,18 @@ input: UserInput, } | { "type": "turn.interrupt",
  */
 turnId: TurnId, } | { "type": "permission.decide", 
 /**
- * The call waiting for confirmation.
+ * The plan of the card.
  */
-callId: ToolCallId, 
+planId: PlanId, 
 /**
  * The answer.
  */
-decision: UserDecision, } | { "type": "profile.list" } | { "type": "profile.select", 
+decision: UserDecision, 
+/**
+ * With `allow_once` or `always_allow`: calls to refuse while the
+ * others run.
+ */
+rejected: Array<ToolCallId>, } | { "type": "profile.list" } | { "type": "profile.select", 
 /**
  * The profile to use.
  */
@@ -53,7 +59,7 @@ mode: VoiceMode, } | { "type": "voice.ptt",
 /**
  * `true` on press, `false` on release.
  */
-pressed: boolean, } | { "type": "voice.output", 
+pressed: boolean, } | { "type": "speech.stop" } | { "type": "voice.output", 
 /**
  * `false`: answers are text only.
  */

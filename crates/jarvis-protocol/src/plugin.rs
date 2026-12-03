@@ -95,14 +95,15 @@ pub struct EngineSurface {
     /// through `TurnContext::extra_context`.
     #[serde(default)]
     pub hooks: Vec<HookTopic>,
-    /// What the `PermissionGate` must know about each sensitive tool.
+    /// What the `PermissionGate` must know about the tools.
     #[serde(default)]
     pub tools: Vec<ToolPolicy>,
 }
 
-/// Permission metadata of one tool, read by the core's `PermissionGate`
-/// (ADR-0007). A tool not listed here needs no confirmation and has no path
-/// argument.
+/// What the core's `PermissionGate` knows about one tool (ADR-0007), to
+/// announce it, validate it and check its paths. A tool not listed here is
+/// treated as changing something, with no path argument and a generic
+/// summary: list the read-only tools so they run without announcement.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(deny_unknown_fields)]
 #[ts(export)]
@@ -111,6 +112,14 @@ pub struct ToolPolicy {
     pub name: String,
     /// Why the tool needs confirmation, if it does (rule 2).
     pub confirm: Option<PermissionReason>,
+    /// `true` when the tool only reads: no announcement, and no validation
+    /// in the `actions` mode.
+    #[serde(default)]
+    pub read_only: bool,
+    /// Template of the sentence shown on the plan and the card, with
+    /// arguments as JSON pointers in braces, for example
+    /// `"Supprimer {/path}"`.
+    pub summary: Option<String>,
     /// JSON pointers of the arguments that are paths, for example `/path`.
     /// The gate canonicalizes them, checks the protected folders (rule 1) and
     /// sends the canonical values to the tool.
@@ -233,6 +242,12 @@ pub enum ManifestError {
     /// A path argument that is not a JSON pointer.
     #[error("argument {0} must be a JSON pointer such as /path")]
     BadPointer(String),
+    /// A summary template whose braces do not hold a JSON pointer.
+    #[error("summary {0:?}: write arguments as {{/pointer}}")]
+    BadSummary(String),
+    /// A tool both read-only and needing confirmation.
+    #[error("tool {0} cannot be read_only and need confirmation")]
+    ReadOnlyConfirm(String),
     /// Two MCP servers or two widgets share a name.
     #[error("duplicate {kind} name {name}")]
     Duplicate {
@@ -293,6 +308,14 @@ impl PluginManifest {
                 if let Some(bad) = tool.paths.iter().find(|p| !p.starts_with('/')) {
                     return Err(ManifestError::BadPointer(bad.clone()));
                 }
+                if tool.read_only && tool.confirm.is_some() {
+                    return Err(ManifestError::ReadOnlyConfirm(tool.name.clone()));
+                }
+                if let Some(summary) = &tool.summary
+                    && !is_template(summary)
+                {
+                    return Err(ManifestError::BadSummary(summary.clone()));
+                }
             }
             if let Some(skills) = &engine.skills {
                 relative(skills)?;
@@ -313,6 +336,27 @@ impl PluginManifest {
         }
         Ok(())
     }
+}
+
+/// Text with `{/pointer}` placeholders: braces balanced, never nested,
+/// each holding a JSON pointer.
+fn is_template(s: &str) -> bool {
+    let mut rest = s;
+    while let Some(open) = rest.find(['{', '}']) {
+        if rest[open..].starts_with('}') {
+            return false;
+        }
+        let after = &rest[open + 1..];
+        let Some(close) = after.find('}') else {
+            return false;
+        };
+        let pointer = &after[..close];
+        if !pointer.starts_with('/') || pointer.contains('{') {
+            return false;
+        }
+        rest = &after[close + 1..];
+    }
+    true
 }
 
 fn is_slug(s: &str) -> bool {

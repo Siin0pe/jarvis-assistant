@@ -23,7 +23,7 @@ sessionId: SessionId,
  */
 input: UserInput, 
 /**
- * The answer text so far.
+ * The answer text so far; kept when the turn is interrupted.
  */
 output: string, 
 /**

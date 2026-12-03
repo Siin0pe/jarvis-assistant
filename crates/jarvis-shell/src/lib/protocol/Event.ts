@@ -4,10 +4,12 @@ import type { ListenState } from "./ListenState";
 import type { ModelHealth } from "./ModelHealth";
 import type { ModelProfileId } from "./ModelProfileId";
 import type { PermissionRequest } from "./PermissionRequest";
+import type { PlanId } from "./PlanId";
 import type { PluginId } from "./PluginId";
 import type { PluginState } from "./PluginState";
 import type { ToolCall } from "./ToolCall";
 import type { ToolCallId } from "./ToolCallId";
+import type { ToolPlan } from "./ToolPlan";
 import type { ToolResult } from "./ToolResult";
 import type { TurnStatus } from "./TurnStatus";
 import type { UserDecision } from "./UserDecision";
@@ -24,11 +26,31 @@ input: UserInput, } | { "type": "turn.delta",
 /**
  * Text to append.
  */
-text: string, } | { "type": "tool.call", 
+text: string, } | { "type": "tool.plan", 
+/**
+ * The plan.
+ */
+plan: ToolPlan, } | { "type": "tool.call", 
 /**
  * The call.
  */
-call: ToolCall, } | { "type": "tool.result", 
+call: ToolCall, } | { "type": "tool.progress", 
+/**
+ * The running call.
+ */
+callId: ToolCallId, 
+/**
+ * What it is doing, for example "Lecture de la page 12 sur 40".
+ */
+message: string | null, 
+/**
+ * Work done, in the tool's unit.
+ */
+progress: number | null, 
+/**
+ * Total work, when known.
+ */
+total: number | null, } | { "type": "tool.result", 
 /**
  * The result.
  */
@@ -38,13 +60,17 @@ result: ToolResult, } | { "type": "permission.request",
  */
 request: PermissionRequest, } | { "type": "permission.decision", 
 /**
- * The call it answers.
+ * The plan it answers.
  */
-callId: ToolCallId, 
+planId: PlanId, 
 /**
  * The answer.
  */
-decision: UserDecision, } | { "type": "turn.ended", 
+decision: UserDecision, 
+/**
+ * Calls refused one by one.
+ */
+rejected: Array<ToolCallId>, } | { "type": "turn.ended", 
 /**
  * How it ended.
  */
