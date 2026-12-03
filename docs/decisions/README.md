@@ -13,6 +13,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0006](ADR-0006-typescript-bindings-ts-rs.md) | TypeScript bindings generated with ts-rs | Accepted |
 | [0007](ADR-0007-permission-gate-and-tool-inputs.md) | PermissionGate rules and tool input handling | Accepted |
 | [0008](ADR-0008-dependency-version-policy.md) | Dependency version policy | Accepted |
+| [0009](ADR-0009-trunk-based-development.md) | Trunk-based development | Accepted |
 
 ## Template
 
