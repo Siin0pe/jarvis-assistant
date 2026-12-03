@@ -1,0 +1,22 @@
+[package]
+name = "jarvis-shell"
+description = "Jarvis HUD (Tauri 2)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lib]
+# The `_lib` suffix avoids a lib/bin name clash on Windows
+# (https://github.com/rust-lang/cargo/issues/8519).
+name = "jarvis_shell_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build.workspace = true
+
+[dependencies]
+tauri.workspace = true
+
+[lints]
+workspace = true

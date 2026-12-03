@@ -1,0 +1,12 @@
+[package]
+name = "jarvis-protocol"
+description = "Shared Jarvis contracts: messages, events and common traits."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

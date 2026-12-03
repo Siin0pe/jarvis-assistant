@@ -1,0 +1,12 @@
+[package]
+name = "jarvis-voice"
+description = "Jarvis voice: microphone capture, wake word, speech recognition and synthesis."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

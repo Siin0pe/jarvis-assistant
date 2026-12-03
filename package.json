@@ -1,0 +1,16 @@
+{
+  "name": "jarvis-assistant",
+  "private": true,
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "workspaces": [
+    "crates/jarvis-shell"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w jarvis-shell",
+    "build": "npm run build -w jarvis-shell",
+    "tauri": "npm run tauri -w jarvis-shell --",
+    "check": "npm run check -w jarvis-shell"
+  }
+}
