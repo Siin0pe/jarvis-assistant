@@ -33,6 +33,7 @@ import {
 import {
   classifyPath,
   classifyPaths,
+  JOB_KEYS,
   requestAllJobs,
   unknownPaths,
 } from "./ci-changes/classify.mjs";
@@ -46,12 +47,13 @@ export {
 export {
   classifyPath,
   classifyPaths,
+  JOB_KEYS,
   requestAllJobs,
   unknownPaths,
 } from "./ci-changes/classify.mjs";
 
 /** Keys written for GitHub Actions, the `all` shortcut first. */
-export const OUTPUT_KEYS = ["all", "rust", "frontend", "msrv", "supplyChain", "tauriBuild"];
+export const OUTPUT_KEYS = ["all", ...JOB_KEYS];
 
 const OPTIONS = new Map([
   ["--base", "base"],

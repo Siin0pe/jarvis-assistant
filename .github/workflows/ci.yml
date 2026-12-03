@@ -286,3 +286,248 @@ jobs:
       - name: Build Tauri
         if: steps.changes.outputs.tauriBuild == 'true'
         run: npm run tauri build
+
+  # The Linux and macOS jobs are non-blocking until the port is stable
+  # (ADR-0014); they are promoted to required checks once green for a while.
+  rust-linux:
+    name: Rust (Linux)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - name: Install Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+
+      - name: Detect the jobs to run
+        id: changes
+        run: |
+          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
+            node .github/scripts/ci-changes.mjs --pull-request --expect-head "$env:PULL_REQUEST_HEAD_SHA"
+          } else {
+            node .github/scripts/ci-changes.mjs --all
+          }
+        env:
+          PULL_REQUEST_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
+      - name: Install Rust stable
+        if: steps.changes.outputs.rustLinux == 'true'
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt clippy
+          rustup default stable
+          rustc --version
+
+      - name: Cache Rust dependencies
+        if: steps.changes.outputs.rustLinux == 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Check formatting
+        if: steps.changes.outputs.rustLinux == 'true'
+        run: cargo fmt --all -- --check
+
+      - name: Run Clippy
+        if: steps.changes.outputs.rustLinux == 'true'
+        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+
+      - name: Run Rust tests
+        if: steps.changes.outputs.rustLinux == 'true'
+        run: cargo test --workspace --all-features --locked
+
+      - name: Build Rust documentation
+        if: steps.changes.outputs.rustLinux == 'true'
+        run: cargo doc --workspace --no-deps --all-features --locked
+        env:
+          RUSTDOCFLAGS: "-D warnings"
+
+  rust-macos:
+    name: Rust (macOS)
+    runs-on: macos-latest
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - name: Install Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+
+      - name: Detect the jobs to run
+        id: changes
+        run: |
+          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
+            node .github/scripts/ci-changes.mjs --pull-request --expect-head "$env:PULL_REQUEST_HEAD_SHA"
+          } else {
+            node .github/scripts/ci-changes.mjs --all
+          }
+        env:
+          PULL_REQUEST_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
+      - name: Install Rust stable
+        if: steps.changes.outputs.rustMacos == 'true'
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt clippy
+          rustup default stable
+          rustc --version
+
+      - name: Cache Rust dependencies
+        if: steps.changes.outputs.rustMacos == 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Check formatting
+        if: steps.changes.outputs.rustMacos == 'true'
+        run: cargo fmt --all -- --check
+
+      - name: Run Clippy
+        if: steps.changes.outputs.rustMacos == 'true'
+        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+
+      - name: Run Rust tests
+        if: steps.changes.outputs.rustMacos == 'true'
+        run: cargo test --workspace --all-features --locked
+
+      - name: Build Rust documentation
+        if: steps.changes.outputs.rustMacos == 'true'
+        run: cargo doc --workspace --no-deps --all-features --locked
+        env:
+          RUSTDOCFLAGS: "-D warnings"
+
+  tauri-build-linux:
+    name: Tauri build (Linux)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - name: Install Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Detect the jobs to run
+        id: changes
+        run: |
+          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
+            node .github/scripts/ci-changes.mjs --pull-request --expect-head "$env:PULL_REQUEST_HEAD_SHA"
+          } else {
+            node .github/scripts/ci-changes.mjs --all
+          }
+        env:
+          PULL_REQUEST_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
+      - name: Install Rust stable
+        if: steps.changes.outputs.tauriBuildLinux == 'true'
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc --version
+
+      - name: Cache Rust dependencies
+        if: steps.changes.outputs.tauriBuildLinux == 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Install Tauri Linux dependencies
+        if: steps.changes.outputs.tauriBuildLinux == 'true'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+
+      - name: Install npm dependencies
+        if: steps.changes.outputs.tauriBuildLinux == 'true'
+        run: npm ci
+
+      - name: Build Tauri
+        if: steps.changes.outputs.tauriBuildLinux == 'true'
+        # The configured bundle target is NSIS (Windows only); the Linux
+        # development package is the deb bundle (tauri CLI --bundles option).
+        run: npm run tauri build -- --bundles deb
+
+      - name: Upload the development package
+        if: steps.changes.outputs.tauriBuildLinux == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: jarvis-dev-linux
+          path: target/release/bundle/deb/*.deb
+          if-no-files-found: warn
+
+  tauri-build-macos:
+    name: Tauri build (macOS)
+    runs-on: macos-latest
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - name: Install Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Detect the jobs to run
+        id: changes
+        run: |
+          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
+            node .github/scripts/ci-changes.mjs --pull-request --expect-head "$env:PULL_REQUEST_HEAD_SHA"
+          } else {
+            node .github/scripts/ci-changes.mjs --all
+          }
+        env:
+          PULL_REQUEST_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
+      - name: Install Rust stable
+        if: steps.changes.outputs.tauriBuildMacos == 'true'
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc --version
+
+      - name: Cache Rust dependencies
+        if: steps.changes.outputs.tauriBuildMacos == 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Install npm dependencies
+        if: steps.changes.outputs.tauriBuildMacos == 'true'
+        run: npm ci
+
+      - name: Build Tauri
+        if: steps.changes.outputs.tauriBuildMacos == 'true'
+        # The configured bundle target is NSIS (Windows only); the macOS
+        # development package is the dmg bundle (tauri CLI --bundles option).
+        run: npm run tauri build -- --bundles dmg
+
+      - name: Upload the development package
+        if: steps.changes.outputs.tauriBuildMacos == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: jarvis-dev-macos
+          path: target/release/bundle/dmg/*.dmg
+          if-no-files-found: warn

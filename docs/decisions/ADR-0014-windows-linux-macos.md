@@ -1,0 +1,67 @@
+# ADR-0014: Jarvis runs on Windows, Linux and macOS
+
+- Status: Accepted
+- Date: 2026-12-03
+- Tickets: JAR-39
+- Supersedes: [ADR-0001](ADR-0001-windows-only.md) (Windows only for now)
+
+## Context
+
+ADR-0001 restricted Jarvis to Windows 10 and 11, x64, to avoid multiplying the work from the
+start. The scoping note ([docs/research/multi-os-port.md](../research/multi-os-port.md)) shows the
+core is already portable by design: everything that touches the system sits behind a trait with a
+`#[cfg(windows)]` implementation, and after JAR-5 the whole `jarvis-model` crate but one module is
+platform-neutral. Tauri 2, tokio, `rusqlite` (bundled), `rmcp`, llama.cpp, sherpa-onnx and the
+spec's fallbacks (OOXML, IMAP/SMTP, CalDAV/`.ics`) are cross-platform. The repository is public,
+so Linux and macOS CI runners are free. The team has decided to port now: the port starts with
+this ticket (JAR-39), which brings the CI to Linux and macOS and builds a development package per
+system on every run.
+
+## Decision
+
+Jarvis targets **Windows 10/11 x64, Linux x86_64 and macOS aarch64**. From now on:
+
+- Every ticket keeps all three systems working; a feature that cannot exist on a system (driving
+  Word through COM, Outlook) falls back to the cross-platform alternative the spec already plans
+  (OOXML, IMAP/SMTP, CalDAV) and says so in its ticket.
+- CI runs the Rust checks (clippy, tests, doc) on `ubuntu-latest` and `macos-latest` in addition to
+  `windows-latest`, and builds a development bundle per system on every run. Linux and macOS jobs
+  start **non-blocking** and become required once stable.
+- Development bundles (built on every run, not from a release tag) are published as workflow
+  artifacts; release-tagged builds and signed releases are a later ticket (distribution).
+
+### Convention for OS-specific code (carried over from ADR-0001)
+
+- Code that touches the operating system sits behind a **trait** shared by the rest of the crate
+  or plugin. The trait describes a capability the caller needs (for example "send a command to the
+  core", "edit a paragraph"), not a copy of one system's API.
+- Each system's implementation lives in its own submodule compiled only there, for example
+  `#[cfg(windows)]`, `#[cfg(target_os = "linux")]`, `#[cfg(target_os = "macos")]`:
+
+  ```
+  crates/jarvis-core/src/ipc/
+    mod.rs        // trait used by the rest of the core
+    windows.rs    // #[cfg(windows)] named pipe
+    unix.rs       // #[cfg(unix)] Unix domain socket
+  ```
+
+- No stub or empty folder is written for a system whose implementation is not decided; a missing
+  implementation is a compile error or a documented degraded function, never a silent one.
+
+## Consequences
+
+- [ADR-0001](ADR-0001-windows-only.md) is superseded; its platform scope is void, its code
+  convention above is kept.
+- The five required checks on `main` keep their Windows jobs; Linux and macOS jobs are added
+  alongside and are promoted to required checks once stable (ruleset and branch protection updated
+  together).
+- The Windows-specific code that exists is ported ticket by ticket: storage data folder and
+  secrets, the guaranteed kill of `llama-server`, the CLI channel. New tickets keep this order.
+- Installers, signing and notarization per system, and release-tagged builds, stay in the
+  distribution tickets (JAR-35 to JAR-37); this ticket only ships development bundles.
+
+## Sources
+
+- [JAR-39](https://linear.app/siin0pe/issue/JAR-39) and the port note
+  [docs/research/multi-os-port.md](../research/multi-os-port.md).
+- Project specification, §1.3 and ENF-08.

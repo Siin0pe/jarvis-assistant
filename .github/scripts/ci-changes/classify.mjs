@@ -4,16 +4,40 @@
 // requests every job, and the rules add up when several of them match a path.
 
 /** Jobs of the CI workflow, in the order the workflow declares them. */
-export const JOB_KEYS = ["rust", "frontend", "msrv", "supplyChain", "tauriBuild"];
+export const JOB_KEYS = [
+  "rust",
+  "frontend",
+  "msrv",
+  "supplyChain",
+  "tauriBuild",
+  // Linux and macOS jobs are non-blocking until the port is stable (ADR-0014).
+  "rustLinux",
+  "rustMacos",
+  "tauriBuildLinux",
+  "tauriBuildMacos",
+];
 
 // A Rust source change compiles in the Rust job, in the MSRV job and in the
 // Tauri build; cargo-deny only sees it through its manifests.
 const RUST_JOBS = ["rust", "msrv", "tauriBuild"];
+// The Linux and macOS Rust and Tauri jobs compile the same inputs as their
+// Windows counterparts, so every Rust rule covers them too.
+const UNIX_RUST_JOBS = ["rustLinux", "rustMacos"];
+const UNIX_TAURI_JOBS = ["tauriBuildLinux", "tauriBuildMacos"];
 // The protocol crate and the shell crate hold the types shared with the HUD
 // and the generated TypeScript bindings, so the frontend is affected too.
 const RUST_AND_FRONTEND_JOBS = ["rust", "frontend", "msrv", "tauriBuild"];
 const CARGO_MANIFEST_JOBS = ["rust", "msrv", "supplyChain", "tauriBuild"];
 const NODE_MANIFEST_JOBS = ["frontend", "supplyChain", "tauriBuild"];
+
+// Every job that compiles or bundles Rust, on every system.
+const RUST_BUILD_JOBS = [
+  ...new Set([...RUST_JOBS, ...UNIX_RUST_JOBS, ...UNIX_TAURI_JOBS]),
+];
+const CARGO_BUILD_JOBS = [
+  ...new Set([...CARGO_MANIFEST_JOBS, ...UNIX_RUST_JOBS, ...UNIX_TAURI_JOBS]),
+];
+const NODE_BUILD_JOBS = [...new Set([...NODE_MANIFEST_JOBS, ...UNIX_TAURI_JOBS])];
 
 /** Paths that cannot change a build, a test or a dependency. */
 const DOCS_ONLY_PATHS = new Set([
@@ -92,27 +116,27 @@ export function classifyPath(path) {
 
   const name = path.slice(path.lastIndexOf("/") + 1);
   if (name === "Cargo.toml" || name === "Cargo.lock") {
-    add(CARGO_MANIFEST_JOBS);
+    add(CARGO_BUILD_JOBS);
   }
   if (name === "package.json" || name === "package-lock.json" || name === ".node-version") {
-    add(NODE_MANIFEST_JOBS);
+    add(NODE_BUILD_JOBS);
   }
   if (name === "deny.toml") {
     add(["supplyChain"]);
   }
   if (name === "rust-toolchain.toml") {
-    add(RUST_JOBS);
+    add(RUST_BUILD_JOBS);
   }
   if (name === "clippy.toml") {
-    add(["rust"]);
+    add(["rust", ...UNIX_RUST_JOBS]);
   }
   if (path.startsWith(".cargo/")) {
-    add(CARGO_MANIFEST_JOBS);
+    add(CARGO_BUILD_JOBS);
   }
   if (path.startsWith("crates/jarvis-protocol/") || path.startsWith("crates/jarvis-shell/")) {
-    add(RUST_AND_FRONTEND_JOBS);
+    add([...RUST_AND_FRONTEND_JOBS, ...UNIX_RUST_JOBS, ...UNIX_TAURI_JOBS]);
   } else if (path.startsWith("crates/")) {
-    add(RUST_JOBS);
+    add(RUST_BUILD_JOBS);
   }
 
   if (requested.size > 0) {

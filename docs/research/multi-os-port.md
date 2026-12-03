@@ -1,11 +1,10 @@
-# Multi-OS port scoping (JAR-39)
+# Multi-OS port plan (JAR-39)
 
-Scoping note, not a commitment. [ADR-0001](../decisions/ADR-0001-windows-only.md) stays in force:
-Linux, macOS and mobile are out of scope, and no code is written for them. The ticket's condition
-"does not start before the end of batch 1" was explicitly lifted by the human for the scoping work
-only — see the comment on the ticket. [ADR-0014](../decisions/ADR-0014-multi-os-port-deferred.md)
-records the decision this note feeds: the port stays deferred, and these are the leads to re-check
-when it is revisited.
+The port to Linux and macOS is decided: [ADR-0014](../decisions/ADR-0014-windows-linux-macos.md)
+supersedes [ADR-0001](../decisions/ADR-0001-windows-only.md) and keeps its convention for
+OS-specific code. JAR-39 starts the port: CI on Linux and macOS and a development bundle per
+system; the Windows-specific parts below are ported by the tickets linked from the ticket. This
+note is the working plan; re-check a lead against its primary source when its ticket starts.
 
 ## Systems targeted
 
@@ -62,10 +61,11 @@ entries, it does not replace them.
   hold one cache per OS; measure the total before adding systems.
 - ✅ Third-party actions stay pinned by SHA; `tauri-action` already documents per-OS bundling.
 
-Order if a port is decided: (1) a non-blocking matrix (`ubuntu-latest`, then `macos-latest`) on
-crates without Windows code, `fmt`/`clippy`/`test`/`doc`; (2) the Tauri build per system with its
-bundle; (3) `llama-server` and sherpa-onnx builds per system; (4) required checks per system once
-stable, ruleset and branch protection updated together; (5) release artifacts and `latest.json`.
+Order, now that the port is decided: (1) CI on Linux and macOS, non-blocking, on crates without
+Windows code — delivered by JAR-39 with a development bundle per system; (2) the Tauri build per
+system with its bundle, promoted to a required check once stable; (3) `llama-server` and
+sherpa-onnx builds per system; (4) required checks per system once stable, ruleset and branch
+protection updated together; (5) release artifacts and `latest.json` (later ticket, distribution).
 
 ## Degraded functions accepted
 

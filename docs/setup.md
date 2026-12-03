@@ -4,9 +4,11 @@
 
 | Tool | Version | Why |
 |---|---|---|
-| Windows | 10 (1803+) or 11, x64 | Only supported platform ([ADR-0001](decisions/ADR-0001-windows-only.md)) |
-| WebView2 | Preinstalled on these versions | Tauri's webview |
-| Microsoft C++ Build Tools | "Desktop development with C++" workload | Required by Tauri ([Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)) |
+| Windows | 10 (1803+) or 11, x64 | Reference platform ([ADR-0014](decisions/ADR-0014-windows-linux-macos.md)); the setup below is the Windows one |
+| Linux | x86_64, glibc distributions | Port in progress (JAR-39): needs `webkit2gtk-4.1` and friends ([Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)) |
+| macOS | aarch64 (Apple silicon) | Port in progress (JAR-39): needs the Xcode command line tools ([Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)) |
+| WebView2 (Windows) | Preinstalled on these versions | Tauri's webview |
+| Microsoft C++ Build Tools (Windows) | "Desktop development with C++" workload | Required by Tauri ([Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)) |
 | Rust | Stable via rustup, MSVC toolchain (`rustup default stable-msvc`), **1.92 or newer** | MSRV set by Tauri 2.13. `rust-toolchain.toml` installs rustfmt and clippy |
 | Node.js | 20.19+ or 22.12+, LTS recommended; CI uses the exact version in `.node-version` | Required by Vite 8 ([Vite guide](https://vite.dev/guide/)). Enforced by `engines` in `package.json` |
 | npm | Comes with Node.js | npm workspaces |
@@ -47,6 +49,8 @@ The `CI` workflow in `.github/workflows/ci.yml` runs on every pull request to `m
 | Tauri build | `npm run tauri build`, including the NSIS bundle |
 
 The workflow pins Node through `.node-version` and third-party actions through full commit SHAs. Rust caches serve the Rust, MSRV and Tauri build jobs and are saved only on `main`; the Supply chain job has no Cargo cache, and the npm cache stays enabled on the Frontend and Tauri build jobs only. `cargo test` runs the doctests, so the workflow has no separate doctest step. The generated-file check fails on both modified and untracked files; run `cargo test --workspace --all-features` and commit the result if it fails.
+
+The Linux and macOS jobs (`Rust (Linux)`, `Rust (macOS)`, `Tauri build (Linux)`, `Tauri build (macOS)`) run the same Rust checks on `ubuntu-latest` and `macos-latest` and build a development package per system (deb, dmg), published as workflow artifacts. They are **non-blocking** (`continue-on-error`) until the port is stable (JAR-39, [ADR-0014](decisions/ADR-0014-windows-linux-macos.md)); they are then promoted to required checks, together with the ruleset and branch protection.
 
 Each job starts by running the change detector `.github/scripts/ci-changes.mjs` (tested with `node --test .github/scripts/ci-changes.test.mjs`), which decides which business steps the change needs. On a pull request it classifies the paths of the merge commit that `actions/checkout` leaves at HEAD; on a push to `main` and on `workflow_dispatch` it requests every job. Business steps are skipped by an `if` on the detector's output, but the five job names — and therefore the five required checks on `main` — never change. The detector is fail-open: a Git error, an empty diff or an unknown path requests the five jobs, and a failure to write its output fails the step instead of running with every business step skipped.
 

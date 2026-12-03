@@ -2,7 +2,7 @@
 
 Instructions for AI coding agents working on this repository. Humans: start with [README.md](README.md).
 
-Jarvis is a local, voice-driven desktop assistant for Windows: a Rust core, an agent loop talking to a local llama-server, an offline voice chain, a Tauri 2 + Svelte 5 HUD, and built-in plugins that are MCP servers.
+Jarvis is a local, voice-driven desktop assistant for Windows, Linux and macOS: a Rust core, an agent loop talking to a local llama-server, an offline voice chain, a Tauri 2 + Svelte 5 HUD, and built-in plugins that are MCP servers.
 
 ## Before you write code
 
@@ -96,7 +96,7 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 - Every serialized field of `jarvis-protocol` is `camelCase`: `#[serde(rename_all = "camelCase")]` on structs, `rename_all_fields = "camelCase"` on enums. `crates/jarvis-protocol/build.rs` fails the build otherwise, with no exception (the plugin manifest included).
 - Input from the model and from the webview is untrusted: parse it into typed structs with `#[serde(deny_unknown_fields)]`, canonicalize paths before checking them, and execute exactly the value that was approved ([ADR-0007](docs/decisions/ADR-0007-permission-gate-and-tool-inputs.md)).
 - Never render model or tool data with Svelte's `{@html}`.
-- Windows-only code sits behind a trait, in a `#[cfg(windows)]` submodule. Write nothing for other systems ([ADR-0001](docs/decisions/ADR-0001-windows-only.md)).
+- OS-specific code sits behind a trait, in a `#[cfg(windows)]` / `#[cfg(unix)]` submodule per system. Windows, Linux and macOS are supported ([ADR-0014](docs/decisions/ADR-0014-windows-linux-macos.md)).
 - No `unwrap()` / `expect()` outside tests; every `#[allow]` has a `reason = "..."` (clippy `allow_attributes_without_reason`), never a comment; every public item is documented.
 - Errors: `thiserror` in libraries, `anyhow` in binaries; logging with `tracing`.
 - Dependencies: stable releases only ([ADR-0008](docs/decisions/ADR-0008-dependency-version-policy.md)). Tauri: the `tauri` crate, `@tauri-apps/api` and `@tauri-apps/cli` share the same major.minor; an `@tauri-apps/plugin-*` package matches its `tauri-plugin-*` crate exactly; `tauri-build` is left to Cargo ([ADR-0011](docs/decisions/ADR-0011-tauri-version-alignment.md)). CI checks it.
