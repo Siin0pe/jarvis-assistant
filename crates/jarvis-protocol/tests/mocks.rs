@@ -7,11 +7,33 @@ use std::time::Duration;
 use futures::StreamExt;
 use jarvis_protocol::mock::{MockEngine, MockModelServer, MockVoiceLink};
 use jarvis_protocol::{
-    Engine, EngineEvent, McpServerSpec, ModelHealth, ModelProfile, ModelProfileId, ModelServer,
-    PluginId, ProfileKind, Session, SessionId, Turn, TurnId, TurnStatus, UserInput, VoiceEvent,
-    VoiceLink,
+    Engine, EngineEvent, ListenState, McpServerSpec, ModelHealth, ModelProfile, ModelProfileId,
+    ModelServer, PluginEngineSpec, PluginId, ProfileKind, Session, SessionId, Turn, TurnContext,
+    TurnId, TurnStatus, UserInput, VoiceEvent, VoiceLink,
 };
 use tokio_util::sync::CancellationToken;
+
+fn profile() -> ModelProfile {
+    ModelProfile {
+        name: ModelProfileId::new("standard"),
+        kind: ProfileKind::Standard,
+        base_url: "http://127.0.0.1:8080".into(),
+        model: "Qwen3.8-27B-Q3_K_M.gguf".into(),
+        mmproj: Some("mmproj-Qwen3.8-27B.gguf".into()),
+        ctx_size: 32_768,
+        local: true,
+    }
+}
+
+fn context() -> TurnContext {
+    let (session, turn) = session_and_turn();
+    TurnContext {
+        session,
+        turn,
+        profile: profile(),
+        extra_context: vec![],
+    }
+}
 
 fn session_and_turn() -> (Session, Turn) {
     let turn = Turn {
@@ -41,9 +63,8 @@ fn session_and_turn() -> (Session, Turn) {
 #[tokio::test]
 async fn engine_streams_then_ends_with_done() {
     let engine = MockEngine::answering("bonjour à toi", Duration::from_millis(1));
-    let (session, turn) = session_and_turn();
     let events: Vec<_> = engine
-        .run_turn(&session, &turn, CancellationToken::new())
+        .run_turn(context(), CancellationToken::new())
         .collect()
         .await;
     assert_eq!(events.len(), 4);
@@ -52,7 +73,8 @@ async fn engine_streams_then_ends_with_done() {
         events[3],
         EngineEvent::Done {
             status: TurnStatus::Done,
-            error: None
+            error: None,
+            usage: None,
         }
     );
 }
@@ -60,9 +82,8 @@ async fn engine_streams_then_ends_with_done() {
 #[tokio::test]
 async fn engine_stops_when_cancelled() {
     let engine = MockEngine::answering("un deux trois quatre cinq", Duration::from_millis(50));
-    let (session, turn) = session_and_turn();
     let cancel = CancellationToken::new();
-    let mut stream = engine.run_turn(&session, &turn, cancel.clone());
+    let mut stream = engine.run_turn(context(), cancel.clone());
     assert!(matches!(
         stream.next().await,
         Some(EngineEvent::TextDelta(_))
@@ -72,7 +93,8 @@ async fn engine_stops_when_cancelled() {
         stream.next().await,
         Some(EngineEvent::Done {
             status: TurnStatus::Interrupted,
-            error: None
+            error: None,
+            usage: None,
         })
     );
     assert_eq!(stream.next().await, None);
@@ -81,49 +103,50 @@ async fn engine_stops_when_cancelled() {
 #[tokio::test]
 async fn engine_registers_and_unregisters_plugins() {
     let engine = MockEngine::answering("ok", Duration::ZERO);
-    let spec = |plugin: &str| McpServerSpec {
+    let spec = |plugin: &str| PluginEngineSpec {
         plugin_id: PluginId::new(plugin),
-        name: "main".into(),
-        command: "plugin.exe".into(),
-        args: vec![],
+        servers: vec![McpServerSpec {
+            name: "main".into(),
+            command: "plugin.exe".into(),
+            args: vec![],
+        }],
+        skills_dir: None,
+        tools: vec![],
     };
     engine.register(spec("jarvis.files")).await.unwrap();
     engine.register(spec("jarvis.mail")).await.unwrap();
+    engine.register(spec("jarvis.mail")).await.unwrap();
     engine.unregister(&PluginId::new("jarvis.files")).await;
-    assert_eq!(engine.servers(), vec![spec("jarvis.mail")]);
+    assert_eq!(engine.plugins(), vec![spec("jarvis.mail")]);
 }
 
 #[tokio::test]
 async fn voice_link_records_and_emits() {
     let voice = MockVoiceLink::default();
-    let mut events = voice.subscribe();
+    let mut events = voice.take_events().unwrap();
+    assert!(voice.take_events().is_none(), "single consumer");
     voice
         .speak("Bonjour.".into(), TurnId::new("t1"))
         .await
         .unwrap();
     voice.stop().await;
+    voice.set_listen_state(ListenState::Active).await;
     voice.emit(VoiceEvent::BargeIn);
     assert_eq!(
         voice.spoken(),
         vec![(TurnId::new("t1"), "Bonjour.".to_owned())]
     );
     assert_eq!(voice.stops(), 1);
+    assert_eq!(voice.listen_state(), ListenState::Active);
     assert_eq!(events.recv().await.unwrap(), VoiceEvent::BargeIn);
 }
 
 #[tokio::test]
 async fn model_server_start_failure_reports_down() {
     let server = MockModelServer::default();
-    let profile = ModelProfile {
-        name: ModelProfileId::new("standard"),
-        kind: ProfileKind::Standard,
-        base_url: "http://127.0.0.1:8080".into(),
-        model: "Qwen3.8-27B-Q3_K_M.gguf".into(),
-        local: true,
-    };
-    assert!(server.start(&profile).await.is_ok());
+    assert!(server.start(&profile()).await.is_ok());
     assert_eq!(server.health().await, ModelHealth::Ready);
     server.fail_start(Some("port busy".into()));
-    assert!(server.start(&profile).await.is_err());
+    assert!(server.start(&profile()).await.is_err());
     assert!(matches!(server.health().await, ModelHealth::Down { .. }));
 }

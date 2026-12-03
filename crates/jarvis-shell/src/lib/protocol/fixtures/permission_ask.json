@@ -1,0 +1,104 @@
+[
+  {
+    "seq": 1,
+    "tsMs": 10000,
+    "turnId": "turn-2",
+    "event": {
+      "type": "turn.started",
+      "input": {
+        "source": "text",
+        "text": "Supprime mon brouillon"
+      }
+    }
+  },
+  {
+    "seq": 2,
+    "tsMs": 10600,
+    "turnId": "turn-2",
+    "event": {
+      "type": "tool.call",
+      "call": {
+        "id": "call-1",
+        "pluginId": "jarvis.files",
+        "tool": "files.delete",
+        "arguments": {
+          "path": "C:\\Users\\me\\Documents\\brouillon.docx"
+        },
+        "decision": null
+      }
+    }
+  },
+  {
+    "seq": 3,
+    "tsMs": 10605,
+    "turnId": "turn-2",
+    "event": {
+      "type": "permission.request",
+      "request": {
+        "call": {
+          "id": "call-1",
+          "pluginId": "jarvis.files",
+          "tool": "files.delete",
+          "arguments": {
+            "path": "C:\\Users\\me\\Documents\\brouillon.docx"
+          },
+          "decision": "ask"
+        },
+        "reason": "delete_file",
+        "summary": "Supprimer Documents\\brouillon.docx"
+      }
+    }
+  },
+  {
+    "seq": 4,
+    "tsMs": 13605,
+    "turnId": "turn-2",
+    "event": {
+      "type": "permission.decision",
+      "callId": "call-1",
+      "decision": "allow_once"
+    }
+  },
+  {
+    "seq": 5,
+    "tsMs": 13645,
+    "turnId": "turn-2",
+    "event": {
+      "type": "tool.result",
+      "result": {
+        "callId": "call-1",
+        "content": [
+          {
+            "type": "text",
+            "text": "Supprimé, récupérable dans la corbeille."
+          }
+        ],
+        "isError": false
+      }
+    }
+  },
+  {
+    "seq": 6,
+    "tsMs": 14145,
+    "turnId": "turn-2",
+    "event": {
+      "type": "turn.delta",
+      "text": "C'est fait."
+    }
+  },
+  {
+    "seq": 7,
+    "tsMs": 14155,
+    "turnId": "turn-2",
+    "event": {
+      "type": "turn.ended",
+      "status": "done",
+      "latency": {
+        "firstTokenMs": 600,
+        "firstWordMs": null,
+        "totalMs": 4155
+      },
+      "error": null
+    }
+  }
+]

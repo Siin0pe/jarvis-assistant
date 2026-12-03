@@ -57,18 +57,20 @@ Types are defined once in Rust (serde) and generated in TypeScript for the HUD i
 On the wire: messages are tagged with `type` (the names below), other enums are `snake_case` strings, fields are `camelCase` except in types read from TOML (plugin manifest, model profile), identifiers are strings.
 Plugin manifests (`jarvis-plugin.toml`) are parsed and validated by `PluginManifest::from_toml` (plugin API line `1`).
 Design and gaps with the spec: the JAR-2 design document in Linear.
-The named pipe carries one JSON value per line; both sides first send `Hello { protocolVersion }` and the core refuses another version.
+The named pipe carries one `PipeFrame` per line (`hello`, `request {id, command}`, `reply {id, outcome}`, `event`); both sides first send `hello` and the core refuses another version.
+Any change to a serialized type bumps `PROTOCOL_VERSION`; the HUD ignores event types it does not know.
+Scripted event streams for working on the HUD without the core are written by `cargo test` to `crates/jarvis-shell/src/lib/protocol/fixtures/`.
 
 | Channel | Transport | Content |
 |---|---|---|
 | Voice ↔ core | tokio channels | `voice.*` events, `tts.*` commands |
-| HUD ↔ core | Tauri IPC | Events; commands `turn.submit`, `turn.interrupt`, `permission.decide`, `profile.select`, `plugin.list` / `enable` / `disable`, `listen.pause`, `listen.stop`, `memory.list` / `forget` / `clear` |
+| HUD ↔ core | Tauri IPC | Events; commands `status`, `turn.submit`, `turn.interrupt`, `permission.decide`, `permission.settings` / `update`, `profile.list` / `select`, `plugin.list` / `enable` / `disable`, `listen.wake` / `pause` / `stop`, `voice.set_mode` / `ptt` / `output`, `history.list` / `get`, `memory.list` / `forget` / `clear` |
 | Core → llama-server | HTTP on 127.0.0.1 | OpenAI-compatible chat (`/v1/chat/completions`, streamed), health (`/health`) |
 | Core ↔ plugins | MCP over stdio | Plugin tools, called by the agent loop |
 | HUD ↔ plugin widgets | `postMessage` | Events allowed by the plugin manifest |
 | CLI → core | Windows named pipe | Same commands as the HUD |
 
-Events published by the core: `turn.started`, `turn.delta`, `tool.call`, `tool.result`, `permission.request`, `permission.decision`, `turn.ended`, `telemetry.tick`, `plugin.state`, `profile.changed`, `listen.state`. Voice events: `voice.wake`, `voice.final`, `voice.bargein`, `tts.started`, `tts.ended`. Voice commands: `tts.speak(text, turn_id)`, `tts.stop()`, `voice.set_mode(listen | muted | ptt)`.
+Events published by the core: `turn.started`, `turn.delta`, `tool.call`, `tool.result`, `permission.request`, `permission.decision`, `turn.ended`, `speech.state`, `listen.state`, `telemetry.tick`, `plugin.state`, `model.health`, `profile.changed`, `voice.output`. Voice events: `voice.wake`, `voice.final`, `voice.bargein`, `tts.started`, `tts.ended`. Voice commands: `tts.speak(text, turn_id)`, `tts.stop()`, `voice.set_mode(listen | muted | ptt)`.
 Every event carries the `turn_id` and a monotonic timestamp, so logs from all components can be joined.
 
 Main domain types (spec §7): `Session`, `Turn`, `ToolCall`, `TurnStatus` (running, waiting for permission, done, interrupted, failed), `ListenState` (idle, active, paused), `Decision` (allow, deny, ask), `MemoryItem`, `ModelProfile`, `PluginManifest`.

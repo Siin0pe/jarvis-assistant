@@ -6,19 +6,45 @@
 
 use async_trait::async_trait;
 use futures::stream::BoxStream;
-use tokio::sync::broadcast;
+use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use crate::ids::{PluginId, TurnId};
 use crate::model::{ModelHealth, ModelProfile};
+use crate::plugin::ToolPolicy;
 use crate::tool::{ToolCall, ToolResult};
 use crate::turn::{Session, Turn, TurnStatus};
-use crate::voice::{VoiceEvent, VoiceMode};
+use crate::voice::{ListenState, VoiceEvent, VoiceMode};
+
+/// Everything the engine needs to run one turn.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TurnContext {
+    /// The session, with the previous turns as history.
+    pub session: Session,
+    /// The turn to run.
+    pub turn: Turn,
+    /// The active model profile (`baseUrl`, model, context size), EF-12.
+    pub profile: ModelProfile,
+    /// Context added by plugins subscribed to `turn.before`, read-only.
+    pub extra_context: Vec<String>,
+}
+
+/// Token counts of a turn, for telemetry (EF-13).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct TokenUsage {
+    /// Tokens of the last request (prompt and history): context used.
+    pub prompt_tokens: u32,
+    /// Tokens generated during the turn.
+    pub completion_tokens: u32,
+    /// Generation speed of the last model answer.
+    pub tokens_per_second: Option<f32>,
+}
 
 /// What an engine streams while it runs a turn (spec §6.2, step 3).
 ///
 /// Confirmation cards do not go through this stream: the `PermissionGate`
-/// injected into the engine sends them to the HUD itself.
+/// injected into the engine publishes `permission.request` and waits for the
+/// answer itself.
 #[derive(Debug, Clone, PartialEq)]
 pub enum EngineEvent {
     /// New answer text (`text_delta`).
@@ -33,14 +59,14 @@ pub enum EngineEvent {
         status: TurnStatus,
         /// What went wrong, when `status` is `Failed`.
         error: Option<String>,
+        /// Token counts, when the model answered.
+        usage: Option<TokenUsage>,
     },
 }
 
-/// An MCP server to connect, resolved by the plugin host from a manifest.
+/// One MCP server of a plugin, resolved by the plugin host from the manifest.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct McpServerSpec {
-    /// The plugin it belongs to.
-    pub plugin_id: PluginId,
     /// Server name, from the manifest.
     pub name: String,
     /// Absolute path of the binary.
@@ -49,10 +75,23 @@ pub struct McpServerSpec {
     pub args: Vec<String>,
 }
 
+/// What a plugin brings to the engine, registered when it is enabled.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PluginEngineSpec {
+    /// The plugin.
+    pub plugin_id: PluginId,
+    /// Its MCP servers.
+    pub servers: Vec<McpServerSpec>,
+    /// Absolute path of its skills folder, for `load_skill`.
+    pub skills_dir: Option<String>,
+    /// Permission metadata of its sensitive tools.
+    pub tools: Vec<ToolPolicy>,
+}
+
 /// Errors of an [`Engine`].
 #[derive(Debug, thiserror::Error)]
 pub enum EngineError {
-    /// The MCP server could not be started or listed its tools wrongly.
+    /// An MCP server could not be started or listed its tools wrongly.
     #[error("MCP server {name} of {plugin_id}: {reason}")]
     Mcp {
         /// The plugin.
@@ -67,22 +106,23 @@ pub enum EngineError {
 /// Runs turns: model calls, tool calls, guards (ADR-0003).
 #[async_trait]
 pub trait Engine: Send + Sync {
-    /// Runs one turn of `session` and streams its progress.
+    /// Runs one turn and streams its progress.
     ///
     /// The stream always ends with [`EngineEvent::Done`]. When `cancel` fires
     /// (barge-in, "stop"), the engine stops the model request and the running
-    /// tools, then ends with `Done { status: Interrupted }`.
+    /// tools, then ends with `Done { status: Interrupted }`; no other event
+    /// follows a cancellation.
     fn run_turn(
         &self,
-        session: &Session,
-        turn: &Turn,
+        context: TurnContext,
         cancel: CancellationToken,
     ) -> BoxStream<'static, EngineEvent>;
 
-    /// Adds the tools of an MCP server (plugin enabled, EF-10).
-    async fn register(&self, server: McpServerSpec) -> Result<(), EngineError>;
+    /// Adds a plugin's tools and skills (plugin enabled, EF-10). Replaces a
+    /// previous registration of the same plugin.
+    async fn register(&self, plugin: PluginEngineSpec) -> Result<(), EngineError>;
 
-    /// Removes the tools of a plugin (plugin disabled, EF-10).
+    /// Removes a plugin's tools and skills (plugin disabled, EF-10).
     async fn unregister(&self, plugin_id: &PluginId);
 }
 
@@ -97,7 +137,8 @@ pub enum VoiceError {
     Synthesis(String),
 }
 
-/// The voice chain, as the core sees it (spec §6.1).
+/// The voice chain, as the core sees it (spec §6.1). The core's
+/// `ListenController` drives it.
 #[async_trait]
 pub trait VoiceLink: Send + Sync {
     /// Queues one sentence of a turn's answer (`tts.speak`).
@@ -106,8 +147,15 @@ pub trait VoiceLink: Send + Sync {
     async fn stop(&self);
     /// Changes how the microphone is used (`voice.set_mode`).
     async fn set_mode(&self, mode: VoiceMode) -> Result<(), VoiceError>;
-    /// Voice events, from now on.
-    fn subscribe(&self) -> broadcast::Receiver<VoiceEvent>;
+    /// Moves the chain between wake-word only (`Idle`, `Paused`) and
+    /// listening to a request (`Active`): shortcut, resume, end of conversation.
+    async fn set_listen_state(&self, state: ListenState);
+    /// Push-to-talk key pressed or released, in `Ptt` mode.
+    async fn push_to_talk(&self, pressed: bool);
+    /// The voice events. Single consumer, the core: the first call returns
+    /// the receiver, later calls `None`. Unbounded, so no `voice.final` or
+    /// `voice.bargein` is ever dropped.
+    fn take_events(&self) -> Option<mpsc::UnboundedReceiver<VoiceEvent>>;
 }
 
 /// Errors of a [`ModelServer`].

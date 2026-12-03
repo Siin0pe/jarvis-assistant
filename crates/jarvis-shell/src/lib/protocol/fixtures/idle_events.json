@@ -1,0 +1,78 @@
+[
+  {
+    "seq": 1,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "listen.state",
+      "state": "paused"
+    }
+  },
+  {
+    "seq": 2,
+    "tsMs": 11000,
+    "turnId": null,
+    "event": {
+      "type": "telemetry.tick",
+      "vramUsedMib": 15200,
+      "vramTotalMib": 24576,
+      "gpuPercent": 1.5,
+      "tokensPerSecond": 32.0,
+      "lastFirstWordMs": 780,
+      "contextUsedTokens": 6144,
+      "contextMaxTokens": 32768
+    }
+  },
+  {
+    "seq": 3,
+    "tsMs": 13000,
+    "turnId": null,
+    "event": {
+      "type": "plugin.state",
+      "pluginId": "jarvis.mail",
+      "state": {
+        "status": "restarting",
+        "attempt": 1
+      }
+    }
+  },
+  {
+    "seq": 4,
+    "tsMs": 13500,
+    "turnId": null,
+    "event": {
+      "type": "plugin.state",
+      "pluginId": "jarvis.mail",
+      "state": {
+        "status": "running"
+      }
+    }
+  },
+  {
+    "seq": 5,
+    "tsMs": 14500,
+    "turnId": null,
+    "event": {
+      "type": "profile.changed",
+      "profile": "light"
+    }
+  },
+  {
+    "seq": 6,
+    "tsMs": 15500,
+    "turnId": null,
+    "event": {
+      "type": "voice.output",
+      "enabled": false
+    }
+  },
+  {
+    "seq": 7,
+    "tsMs": 75500,
+    "turnId": null,
+    "event": {
+      "type": "listen.state",
+      "state": "idle"
+    }
+  }
+]

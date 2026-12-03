@@ -41,10 +41,14 @@ pub enum PermissionReason {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct PermissionRequest {
-    /// The call waiting for confirmation.
+    /// The call waiting for confirmation, with its path arguments already
+    /// canonicalized by the gate: these exact arguments are sent to the tool.
     pub call: ToolCall,
     /// Why it needs confirmation.
     pub reason: PermissionReason,
+    /// One sentence for the card, built by the core from the parsed
+    /// arguments, for example "Supprimer Documents\\brouillon.docx".
+    pub summary: String,
 }
 
 /// The user's answer to a confirmation card.
@@ -61,15 +65,38 @@ pub enum UserDecision {
 }
 
 /// A rule of `permissions.toml` (spec §6.6), for example "always allow
-/// `files.delete` in `Documents/Drafts`".
+/// `files.delete` when `/path` is in `C:\\Users\\me\\Documents\\Drafts\\*`".
+///
+/// Applied by the core's `PermissionGate`, never by the plugin. Fields stay
+/// `snake_case`, as in the TOML file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(deny_unknown_fields)]
 #[ts(export)]
 pub struct PermissionRule {
     /// Tool name.
     pub tool: String,
-    /// What the rule matches in the arguments (path, address…), interpreted by the tool.
+    /// JSON pointer of the argument the rule looks at, for example `/path` or `/to`.
+    pub argument: String,
+    /// Glob matched against that argument, after path canonicalization.
     pub pattern: String,
     /// What to do when it matches.
     pub effect: Decision,
+}
+
+/// What the "Autorisations" settings screen shows and edits (spec §6.6, ADR-0007).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct PermissionSettings {
+    /// Version of the settings. `permission.update` is refused with
+    /// `conflict` when it does not match the core's, so a stale copy never
+    /// erases a rule added meanwhile by "always allow".
+    pub revision: u32,
+    /// `false` turns every confirmation off; the HUD shows a warning first.
+    pub confirmations_enabled: bool,
+    /// Rules of `permissions.toml`, including the "always allow" ones.
+    pub rules: Vec<PermissionRule>,
+    /// Protected folders. The core refuses a list without the Jarvis
+    /// configuration folder.
+    pub protected_folders: Vec<String>,
 }

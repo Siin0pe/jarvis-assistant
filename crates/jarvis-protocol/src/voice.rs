@@ -10,11 +10,12 @@ use crate::ids::TurnId;
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum ListenState {
-    /// Waiting for the wake word.
+    /// No conversation: only the wake word and the shortcut count (EF-25).
     Idle,
     /// Listening to a request.
     Active,
-    /// Paused by the user: nothing is captured.
+    /// Conversation kept but not listening; only the wake word and the
+    /// shortcut count, and they resume it (EF-26, EF-28).
     Paused,
 }
 

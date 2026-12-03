@@ -110,3 +110,20 @@ pub struct Session {
     /// Last activity, in milliseconds since the Unix epoch.
     pub updated_at_ms: u64,
 }
+
+/// A past conversation, as listed by `history.list` (EF-15).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SessionSummary {
+    /// Identifier, for `history.get`.
+    pub id: SessionId,
+    /// Beginning of the first request, at most 120 characters.
+    pub preview: String,
+    /// Number of turns.
+    pub turn_count: u32,
+    /// Creation, in milliseconds since the Unix epoch.
+    pub created_at_ms: u64,
+    /// Last activity, in milliseconds since the Unix epoch.
+    pub updated_at_ms: u64,
+}

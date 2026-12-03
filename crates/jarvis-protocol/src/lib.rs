@@ -25,18 +25,24 @@ pub mod voice;
 #[cfg(any(test, feature = "mock"))]
 pub mod mock;
 
-pub use command::{Command, CommandError, CommandOutcome, Hello, check_version};
-pub use event::{Event, EventEnvelope};
+pub use command::{
+    Command, CommandError, CommandOutcome, CoreStatus, HISTORY_PAGE_MAX, Hello, PipeFrame,
+    check_version,
+};
+pub use event::{EVENT_TYPES, Event, EventEnvelope};
 pub use ids::{MemoryId, ModelProfileId, PluginId, SessionId, ToolCallId, TurnId};
 pub use memory::{MemoryItem, MemoryKind};
 pub use model::{ModelHealth, ModelProfile, ProfileKind};
-pub use permission::{Decision, PermissionReason, PermissionRequest, PermissionRule, UserDecision};
-pub use plugin::{ManifestError, PLUGIN_API, PluginInfo, PluginManifest, PluginState};
-pub use tool::{ToolCall, ToolResult, ToolSpec};
-pub use traits::{
-    Engine, EngineError, EngineEvent, McpServerSpec, ModelError, ModelServer, VoiceError, VoiceLink,
+pub use permission::{
+    Decision, PermissionReason, PermissionRequest, PermissionRule, PermissionSettings, UserDecision,
 };
-pub use turn::{LatencyStats, Session, Turn, TurnStatus, UserInput};
+pub use plugin::{ManifestError, PLUGIN_API, PluginInfo, PluginManifest, PluginState, ToolPolicy};
+pub use tool::{ToolCall, ToolContent, ToolResult, ToolSpec};
+pub use traits::{
+    Engine, EngineError, EngineEvent, McpServerSpec, ModelError, ModelServer, PluginEngineSpec,
+    TokenUsage, TurnContext, VoiceError, VoiceLink,
+};
+pub use turn::{LatencyStats, Session, SessionSummary, Turn, TurnStatus, UserInput};
 pub use voice::{ListenState, VoiceEvent, VoiceMode};
 
 /// Version of the protocol exchanged between components.

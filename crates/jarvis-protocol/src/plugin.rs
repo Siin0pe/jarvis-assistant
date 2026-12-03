@@ -5,12 +5,13 @@
 //! setting.
 
 use std::collections::{BTreeMap, HashSet};
-use std::path::{Component, Path};
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::event::EVENT_TYPES;
 use crate::ids::PluginId;
+use crate::permission::PermissionReason;
 
 /// Plugin API line supported by this build (ENF-06). A plugin of API 1 stays
 /// compatible across the whole 1.x line.
@@ -89,9 +90,32 @@ pub struct EngineSurface {
     pub mcp: Vec<McpServerDecl>,
     /// Folder of Markdown skills, relative to the plugin.
     pub skills: Option<String>,
-    /// Turn events the plugin subscribes to.
+    /// Turn events the plugin subscribes to. Their payload is defined with
+    /// the plugin host (JAR-7); `turn.before` context reaches the engine
+    /// through `TurnContext::extra_context`.
     #[serde(default)]
     pub hooks: Vec<HookTopic>,
+    /// What the `PermissionGate` must know about each sensitive tool.
+    #[serde(default)]
+    pub tools: Vec<ToolPolicy>,
+}
+
+/// Permission metadata of one tool, read by the core's `PermissionGate`
+/// (ADR-0007). A tool not listed here needs no confirmation and has no path
+/// argument.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct ToolPolicy {
+    /// Tool name, as listed by the MCP server.
+    pub name: String,
+    /// Why the tool needs confirmation, if it does (rule 2).
+    pub confirm: Option<PermissionReason>,
+    /// JSON pointers of the arguments that are paths, for example `/path`.
+    /// The gate canonicalizes them, checks the protected folders (rule 1) and
+    /// sends the canonical values to the tool.
+    #[serde(default)]
+    pub paths: Vec<String>,
 }
 
 /// One MCP server of a plugin.
@@ -189,9 +213,26 @@ pub enum ManifestError {
     /// The id does not start with `jarvis.`.
     #[error("plugin id {0} must start with `jarvis.`")]
     BadId(String),
-    /// The plugin contributes to no surface.
-    #[error("plugin {0} has no surface")]
+    /// A version that is not `MAJOR.MINOR.PATCH`.
+    #[error("version {0} is not MAJOR.MINOR.PATCH")]
+    BadVersion(String),
+    /// A binary or tool name with characters outside `[a-z0-9_-]` (`.` allowed in tool names).
+    #[error("{field} {value} has forbidden characters")]
+    BadName {
+        /// Which field.
+        field: &'static str,
+        /// The value.
+        value: String,
+    },
+    /// The plugin contributes nothing: no section, or only empty ones.
+    #[error("plugin {0} contributes nothing")]
     NoSurface(String),
+    /// A widget asks for an event the core does not publish.
+    #[error("unknown event {0}")]
+    UnknownEvent(String),
+    /// A path argument that is not a JSON pointer.
+    #[error("argument {0} must be a JSON pointer such as /path")]
+    BadPointer(String),
     /// Two MCP servers or two widgets share a name.
     #[error("duplicate {kind} name {name}")]
     Duplicate {
@@ -221,15 +262,38 @@ impl PluginManifest {
                 found: meta.api.clone(),
             });
         }
-        let name = meta.id.as_str().strip_prefix("jarvis.");
-        if name.is_none_or(str::is_empty) {
+        // The id becomes a folder name (`<données>/plugins/<id>/`).
+        let name = meta.id.as_str().strip_prefix("jarvis.").unwrap_or_default();
+        if !is_slug(name) {
             return Err(ManifestError::BadId(meta.id.to_string()));
         }
-        if self.engine.is_none() && self.front.is_none() && self.interface.is_none() {
+        if !is_semver(&meta.version) {
+            return Err(ManifestError::BadVersion(meta.version.clone()));
+        }
+        let engine = self
+            .engine
+            .as_ref()
+            .filter(|e| !e.mcp.is_empty() || e.skills.is_some());
+        let front = self.front.as_ref().filter(|f| !f.widgets.is_empty());
+        let interface = self
+            .interface
+            .as_ref()
+            .filter(|i| !i.tokens.is_empty() || !i.radial.is_empty());
+        if engine.is_none() && front.is_none() && interface.is_none() {
             return Err(ManifestError::NoSurface(meta.id.to_string()));
         }
         if let Some(engine) = &self.engine {
             unique("mcp", engine.mcp.iter().map(|m| m.name.as_str()))?;
+            unique("tool", engine.tools.iter().map(|t| t.name.as_str()))?;
+            for server in &engine.mcp {
+                name_check("bin", &server.bin, false)?;
+            }
+            for tool in &engine.tools {
+                name_check("tool", &tool.name, true)?;
+                if let Some(bad) = tool.paths.iter().find(|p| !p.starts_with('/')) {
+                    return Err(ManifestError::BadPointer(bad.clone()));
+                }
+            }
             if let Some(skills) = &engine.skills {
                 relative(skills)?;
             }
@@ -238,10 +302,44 @@ impl PluginManifest {
             unique("widget", front.widgets.iter().map(|w| w.id.as_str()))?;
             for widget in &front.widgets {
                 relative(&widget.entry)?;
+                if let Some(bad) = widget
+                    .events
+                    .iter()
+                    .find(|e| !EVENT_TYPES.contains(&e.as_str()))
+                {
+                    return Err(ManifestError::UnknownEvent(bad.clone()));
+                }
             }
         }
         Ok(())
     }
+}
+
+fn is_slug(s: &str) -> bool {
+    !s.is_empty()
+        && s.bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
+}
+
+fn name_check(field: &'static str, value: &str, dots: bool) -> Result<(), ManifestError> {
+    let ok = value.split('.').all(is_slug) && (dots || !value.contains('.'));
+    if ok {
+        Ok(())
+    } else {
+        Err(ManifestError::BadName {
+            field,
+            value: value.to_owned(),
+        })
+    }
+}
+
+fn is_semver(version: &str) -> bool {
+    let core = version.split(['-', '+']).next().unwrap_or_default();
+    let parts: Vec<&str> = core.split('.').collect();
+    parts.len() == 3
+        && parts
+            .iter()
+            .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
 }
 
 fn unique<'a>(
@@ -260,11 +358,14 @@ fn unique<'a>(
     Ok(())
 }
 
+/// A relative path with `/` separators that stays inside the plugin folder.
+/// Checked on the text, so the result does not depend on the build platform.
 fn relative(path: &str) -> Result<(), ManifestError> {
-    let inside = Path::new(path)
-        .components()
-        .all(|c| matches!(c, Component::Normal(_) | Component::CurDir));
-    if inside && !path.is_empty() {
+    let inside = !path.is_empty()
+        && !path.starts_with('/')
+        && !path.contains(['\\', ':'])
+        && path.split('/').all(|segment| segment != "..");
+    if inside {
         Ok(())
     } else {
         Err(ManifestError::BadPath(path.to_owned()))

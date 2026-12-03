@@ -47,8 +47,31 @@ pub struct ToolCall {
 pub struct ToolResult {
     /// The call it answers.
     pub call_id: ToolCallId,
-    /// Text content of the result, or a description of the error.
-    pub content: String,
+    /// Content of the result, or a description of the error (MCP content).
+    pub content: Vec<ToolContent>,
     /// `true` when the tool failed, was refused or ran over 30 s.
     pub is_error: bool,
+}
+
+/// One piece of a tool result.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(
+    tag = "type",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase"
+)]
+#[ts(export)]
+pub enum ToolContent {
+    /// Text.
+    Text {
+        /// The text.
+        text: String,
+    },
+    /// An image for the model's vision (screen capture, `office.render`, EF-09).
+    Image {
+        /// MIME type, for example `image/png`.
+        mime_type: String,
+        /// Base64 data.
+        data: String,
+    },
 }

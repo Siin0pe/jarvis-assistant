@@ -10,10 +10,16 @@ import type { ToolCall } from "./ToolCall";
  */
 export type PermissionRequest = { 
 /**
- * The call waiting for confirmation.
+ * The call waiting for confirmation, with its path arguments already
+ * canonicalized by the gate: these exact arguments are sent to the tool.
  */
 call: ToolCall, 
 /**
  * Why it needs confirmation.
  */
-reason: PermissionReason, };
+reason: PermissionReason, 
+/**
+ * One sentence for the card, built by the core from the parsed
+ * arguments, for example "Supprimer Documents\\brouillon.docx".
+ */
+summary: string, };

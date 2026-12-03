@@ -1,9 +1,11 @@
 //! Wire contract with the HUD and the CLI: names and shapes of messages (CDC §6.7).
 
 use jarvis_protocol::{
-    Command, Event, EventEnvelope, Hello, LatencyStats, ListenState, MemoryId, ModelProfileId,
-    PROTOCOL_VERSION, PermissionReason, PermissionRequest, PluginId, PluginState, ToolCall,
-    ToolCallId, ToolResult, TurnId, TurnStatus, UserDecision, UserInput, VoiceEvent, check_version,
+    Command, CommandOutcome, EVENT_TYPES, Event, EventEnvelope, Hello, LatencyStats, ListenState,
+    MemoryId, ModelHealth, ModelProfileId, PROTOCOL_VERSION, PermissionReason, PermissionRequest,
+    PermissionSettings, PipeFrame, PluginId, PluginState, SessionId, ToolCall, ToolCallId,
+    ToolContent, ToolResult, TurnId, TurnStatus, UserDecision, UserInput, VoiceEvent, VoiceMode,
+    check_version,
 };
 use serde_json::json;
 
@@ -40,7 +42,7 @@ fn events_use_spec_names() {
             Event::ToolResult {
                 result: ToolResult {
                     call_id: ToolCallId::new("c1"),
-                    content: "ok".into(),
+                    content: vec![ToolContent::Text { text: "ok".into() }],
                     is_error: false,
                 },
             },
@@ -51,6 +53,7 @@ fn events_use_spec_names() {
                 request: PermissionRequest {
                     call: call(),
                     reason: PermissionReason::DeleteFile,
+                    summary: "Supprimer a.txt".into(),
                 },
             },
             "permission.request",
@@ -66,6 +69,7 @@ fn events_use_spec_names() {
             Event::TurnEnded {
                 status: TurnStatus::Done,
                 latency: LatencyStats::default(),
+                error: None,
             },
             "turn.ended",
         ),
@@ -100,10 +104,25 @@ fn events_use_spec_names() {
             },
             "profile.changed",
         ),
+        (Event::SpeechState { speaking: true }, "speech.state"),
+        (
+            Event::ModelHealth {
+                health: ModelHealth::Starting,
+            },
+            "model.health",
+        ),
+        (Event::VoiceOutput { enabled: false }, "voice.output"),
     ];
-    for (event, name) in cases {
-        assert_eq!(type_of(&event), name);
+    let names: Vec<String> = cases.iter().map(|(event, _)| type_of(event)).collect();
+    for (event, name) in &cases {
+        assert_eq!(type_of(event), *name);
     }
+    // Widgets validate their event lists against EVENT_TYPES: keep it complete.
+    let mut expected: Vec<&str> = EVENT_TYPES.to_vec();
+    let mut got: Vec<&str> = names.iter().map(String::as_str).collect();
+    expected.sort_unstable();
+    got.sort_unstable();
+    assert_eq!(got, expected);
 }
 
 #[test]
@@ -135,6 +154,16 @@ fn voice_events_use_spec_names() {
 fn commands_use_spec_names() {
     let plugin = || PluginId::new("jarvis.mail");
     let cases = [
+        (Command::Status, "status"),
+        (Command::ProfileList, "profile.list"),
+        (Command::ListenWake, "listen.wake"),
+        (
+            Command::VoiceSetMode {
+                mode: VoiceMode::Ptt,
+            },
+            "voice.set_mode",
+        ),
+        (Command::VoicePtt { pressed: true }, "voice.ptt"),
         (
             Command::TurnSubmit {
                 input: UserInput::Voice { text: "hi".into() },
@@ -183,6 +212,33 @@ fn commands_use_spec_names() {
             "memory.forget",
         ),
         (Command::MemoryClear, "memory.clear"),
+        (Command::VoiceOutput { enabled: false }, "voice.output"),
+        (
+            Command::HistoryList {
+                query: None,
+                before_ms: None,
+                limit: 20,
+            },
+            "history.list",
+        ),
+        (
+            Command::HistoryGet {
+                session_id: SessionId::new("s1"),
+            },
+            "history.get",
+        ),
+        (Command::PermissionSettings, "permission.settings"),
+        (
+            Command::PermissionUpdate {
+                settings: PermissionSettings {
+                    revision: 4,
+                    confirmations_enabled: true,
+                    rules: vec![],
+                    protected_folders: vec![r"C:\Windows".into()],
+                },
+            },
+            "permission.update",
+        ),
     ];
     for (command, name) in cases {
         assert_eq!(type_of(&command), name);
@@ -239,6 +295,36 @@ fn malformed_command_is_refused() {
     assert!(serde_json::from_value::<Command>(snake_case_field).is_err());
     let unknown_type = json!({ "type": "turn.delete" });
     assert!(serde_json::from_value::<Command>(unknown_type).is_err());
+}
+
+#[test]
+fn pipe_frames_are_tagged_by_kind() {
+    let request = PipeFrame::Request {
+        id: 1,
+        command: Command::Status,
+    };
+    assert_eq!(
+        serde_json::to_value(&request).unwrap(),
+        json!({ "kind": "request", "id": 1, "command": { "type": "status" } })
+    );
+    let reply = PipeFrame::Reply {
+        id: 1,
+        outcome: CommandOutcome::TurnStarted {
+            turn_id: TurnId::new("t1"),
+        },
+    };
+    assert_eq!(
+        serde_json::to_value(&reply).unwrap(),
+        json!({ "kind": "reply", "id": 1, "outcome": { "status": "turn_started", "turnId": "t1" } })
+    );
+    let hello: PipeFrame =
+        serde_json::from_value(json!({ "kind": "hello", "protocolVersion": 1 })).unwrap();
+    assert_eq!(
+        hello,
+        PipeFrame::Hello {
+            protocol_version: 1
+        }
+    );
 }
 
 #[test]

@@ -7,28 +7,31 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use futures::stream::{self, BoxStream, StreamExt};
-use tokio::sync::broadcast;
+use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use crate::ids::{PluginId, TurnId};
 use crate::model::{ModelHealth, ModelProfile};
 use crate::traits::{
-    Engine, EngineError, EngineEvent, McpServerSpec, ModelError, ModelServer, VoiceError, VoiceLink,
+    Engine, EngineError, EngineEvent, ModelError, ModelServer, PluginEngineSpec, TurnContext,
+    VoiceError, VoiceLink,
 };
-use crate::turn::{Session, Turn, TurnStatus};
-use crate::voice::{VoiceEvent, VoiceMode};
+use crate::turn::TurnStatus;
+use crate::voice::{ListenState, VoiceEvent, VoiceMode};
+
+pub mod scenarios;
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Replays a script of events, one every `delay`, for every turn, and records
-/// the MCP servers registered.
+/// the plugins registered.
 #[derive(Debug)]
 pub struct MockEngine {
     script: Vec<EngineEvent>,
     delay: Duration,
-    servers: Mutex<Vec<McpServerSpec>>,
+    plugins: Mutex<Vec<PluginEngineSpec>>,
 }
 
 impl MockEngine {
@@ -40,12 +43,13 @@ impl MockEngine {
             script.push(EngineEvent::Done {
                 status: TurnStatus::Done,
                 error: None,
+                usage: None,
             });
         }
         Self {
             script,
             delay,
-            servers: Mutex::default(),
+            plugins: Mutex::default(),
         }
     }
 
@@ -59,10 +63,10 @@ impl MockEngine {
         Self::new(words, delay)
     }
 
-    /// MCP servers currently registered.
+    /// Plugins currently registered.
     #[must_use]
-    pub fn servers(&self) -> Vec<McpServerSpec> {
-        lock(&self.servers).clone()
+    pub fn plugins(&self) -> Vec<PluginEngineSpec> {
+        lock(&self.plugins).clone()
     }
 }
 
@@ -70,8 +74,7 @@ impl MockEngine {
 impl Engine for MockEngine {
     fn run_turn(
         &self,
-        _session: &Session,
-        _turn: &Turn,
+        _context: TurnContext,
         cancel: CancellationToken,
     ) -> BoxStream<'static, EngineEvent> {
         let delay = self.delay;
@@ -81,8 +84,10 @@ impl Engine for MockEngine {
             async move {
                 let mut events = state?;
                 tokio::select! {
+                    // Cancellation wins when both are ready: no event after a cancel.
+                    biased;
                     () = cancel.cancelled() => {
-                        Some((EngineEvent::Done { status: TurnStatus::Interrupted, error: None }, None))
+                        Some((EngineEvent::Done { status: TurnStatus::Interrupted, error: None, usage: None }, None))
                     }
                     () = tokio::time::sleep(delay) => {
                         let event = events.next()?;
@@ -95,13 +100,15 @@ impl Engine for MockEngine {
         .boxed()
     }
 
-    async fn register(&self, server: McpServerSpec) -> Result<(), EngineError> {
-        lock(&self.servers).push(server);
+    async fn register(&self, plugin: PluginEngineSpec) -> Result<(), EngineError> {
+        let mut plugins = lock(&self.plugins);
+        plugins.retain(|p| p.plugin_id != plugin.plugin_id);
+        plugins.push(plugin);
         Ok(())
     }
 
     async fn unregister(&self, plugin_id: &PluginId) {
-        lock(&self.servers).retain(|s| &s.plugin_id != plugin_id);
+        lock(&self.plugins).retain(|p| &p.plugin_id != plugin_id);
     }
 }
 
@@ -111,25 +118,32 @@ pub struct MockVoiceLink {
     spoken: Mutex<Vec<(TurnId, String)>>,
     stops: Mutex<u32>,
     mode: Mutex<VoiceMode>,
-    events: broadcast::Sender<VoiceEvent>,
+    listen: Mutex<ListenState>,
+    ptt: Mutex<bool>,
+    sender: mpsc::UnboundedSender<VoiceEvent>,
+    receiver: Mutex<Option<mpsc::UnboundedReceiver<VoiceEvent>>>,
 }
 
 impl Default for MockVoiceLink {
     fn default() -> Self {
+        let (sender, receiver) = mpsc::unbounded_channel();
         Self {
             spoken: Mutex::default(),
             stops: Mutex::default(),
             mode: Mutex::new(VoiceMode::Listen),
-            events: broadcast::channel(64).0,
+            listen: Mutex::new(ListenState::Idle),
+            ptt: Mutex::default(),
+            sender,
+            receiver: Mutex::new(Some(receiver)),
         }
     }
 }
 
 impl MockVoiceLink {
-    /// Sends an event to the subscribers, as the voice chain would.
+    /// Sends an event to the core, as the voice chain would.
     pub fn emit(&self, event: VoiceEvent) {
-        // No subscriber is not an error for a mock.
-        let _ = self.events.send(event);
+        // The receiver may be gone at the end of a test; not an error for a mock.
+        let _ = self.sender.send(event);
     }
 
     /// Sentences spoken so far, with their turn.
@@ -149,6 +163,18 @@ impl MockVoiceLink {
     pub fn mode(&self) -> VoiceMode {
         *lock(&self.mode)
     }
+
+    /// Listening state last set by the core.
+    #[must_use]
+    pub fn listen_state(&self) -> ListenState {
+        *lock(&self.listen)
+    }
+
+    /// Whether the push-to-talk key is held.
+    #[must_use]
+    pub fn ptt_pressed(&self) -> bool {
+        *lock(&self.ptt)
+    }
 }
 
 #[async_trait]
@@ -167,8 +193,16 @@ impl VoiceLink for MockVoiceLink {
         Ok(())
     }
 
-    fn subscribe(&self) -> broadcast::Receiver<VoiceEvent> {
-        self.events.subscribe()
+    async fn set_listen_state(&self, state: ListenState) {
+        *lock(&self.listen) = state;
+    }
+
+    async fn push_to_talk(&self, pressed: bool) {
+        *lock(&self.ptt) = pressed;
+    }
+
+    fn take_events(&self) -> Option<mpsc::UnboundedReceiver<VoiceEvent>> {
+        lock(&self.receiver).take()
     }
 }
 

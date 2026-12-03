@@ -2,6 +2,7 @@
 import type { MemoryId } from "./MemoryId";
 import type { ModelProfileId } from "./ModelProfileId";
 import type { PluginId } from "./PluginId";
+import type { SessionId } from "./SessionId";
 import type { ToolCallId } from "./ToolCallId";
 import type { TurnId } from "./TurnId";
 
@@ -28,7 +29,19 @@ pluginId: PluginId, } | { "code": "unknown_memory_item",
 /**
  * The item.
  */
-id: MemoryId, } | { "code": "busy" } | { "code": "version_mismatch", 
+id: MemoryId, } | { "code": "unknown_session", 
+/**
+ * The session.
+ */
+sessionId: SessionId, } | { "code": "invalid_argument", 
+/**
+ * What is wrong, for the user.
+ */
+reason: string, } | { "code": "conflict", 
+/**
+ * The core's current revision.
+ */
+current: number, } | { "code": "busy" } | { "code": "version_mismatch", 
 /**
  * Version of the core.
  */

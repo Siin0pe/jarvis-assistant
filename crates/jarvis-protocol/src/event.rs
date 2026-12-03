@@ -4,11 +4,30 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::ids::{ModelProfileId, PluginId, ToolCallId, TurnId};
+use crate::model::ModelHealth;
 use crate::permission::{PermissionRequest, UserDecision};
 use crate::plugin::PluginState;
 use crate::tool::{ToolCall, ToolResult};
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
 use crate::voice::ListenState;
+
+/// The `type` of every [`Event`], for checks such as the widgets' event lists.
+pub const EVENT_TYPES: &[&str] = &[
+    "turn.started",
+    "turn.delta",
+    "tool.call",
+    "tool.result",
+    "permission.request",
+    "permission.decision",
+    "turn.ended",
+    "speech.state",
+    "listen.state",
+    "telemetry.tick",
+    "plugin.state",
+    "model.health",
+    "profile.changed",
+    "voice.output",
+];
 
 /// An event with what every component needs to join logs (ENF-10).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -75,6 +94,15 @@ pub enum Event {
         status: TurnStatus,
         /// Latency measures.
         latency: LatencyStats,
+        /// What went wrong, when `status` is `failed`.
+        error: Option<String>,
+    },
+    /// Jarvis started or stopped speaking (orb "parole" state), relayed
+    /// from `tts.started` / `tts.ended`.
+    #[serde(rename = "speech.state")]
+    SpeechState {
+        /// `true` while the assistant's voice is playing.
+        speaking: bool,
     },
     /// The listening state changed, including the automatic pause (EF-28).
     #[serde(rename = "listen.state")]
@@ -108,10 +136,23 @@ pub enum Event {
         /// Its new state.
         state: PluginState,
     },
+    /// The model server changed state: cold start, crash, restart (ENF-05).
+    #[serde(rename = "model.health")]
+    ModelHealth {
+        /// The new state.
+        health: ModelHealth,
+    },
     /// The model profile changed (EF-12).
     #[serde(rename = "profile.changed")]
     ProfileChanged {
         /// The new profile.
         profile: ModelProfileId,
+    },
+    /// The assistant's voice was cut or restored (EF-14), by `voice.output`
+    /// or by a spoken request.
+    #[serde(rename = "voice.output")]
+    VoiceOutput {
+        /// `false`: answers are text only.
+        enabled: bool,
     },
 }

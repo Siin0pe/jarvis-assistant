@@ -1,25 +1,35 @@
 //! Commands sent to the core by the HUD (Tauri IPC) and the CLI (named pipe).
 //!
-//! Named pipe framing: one JSON value per line. Each side first sends a
-//! [`Hello`]; the core answers `rejected { version_mismatch }` and closes when
-//! the versions differ. Then the client sends [`Command`]s and the core
-//! answers each with a [`CommandOutcome`], followed by the turn's events.
+//! Named pipe framing: one [`PipeFrame`] JSON value per line. Each side first
+//! sends `hello`; when the versions differ the core answers a `reply` with id
+//! 0 and `rejected { version_mismatch }`, then closes. The client then sends
+//! `request`s with increasing ids; the core answers each with a `reply`
+//! carrying the same id, and sends `event`s as they happen.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::PROTOCOL_VERSION;
-use crate::ids::{MemoryId, ModelProfileId, PluginId, ToolCallId, TurnId};
+use crate::event::EventEnvelope;
+use crate::ids::{MemoryId, ModelProfileId, PluginId, SessionId, ToolCallId, TurnId};
 use crate::memory::MemoryItem;
-use crate::permission::UserDecision;
+use crate::model::{ModelHealth, ModelProfile};
+use crate::permission::{PermissionRequest, PermissionSettings, UserDecision};
 use crate::plugin::PluginInfo;
-use crate::turn::UserInput;
+use crate::turn::{Session, SessionSummary, UserInput};
+use crate::voice::{ListenState, VoiceMode};
+
+/// Most sessions returned by one `history.list`.
+pub const HISTORY_PAGE_MAX: u32 = 100;
 
 /// Commands accepted by the core (spec §6.7).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "type", rename_all_fields = "camelCase")]
 #[ts(export)]
 pub enum Command {
+    /// Current state of the core (EF-16 `jarvis status`, HUD reload).
+    #[serde(rename = "status")]
+    Status,
     /// Start a turn (EF-02, EF-16).
     #[serde(rename = "turn.submit")]
     TurnSubmit {
@@ -40,6 +50,9 @@ pub enum Command {
         /// The answer.
         decision: UserDecision,
     },
+    /// List the model profiles, for the model picker.
+    #[serde(rename = "profile.list")]
+    ProfileList,
     /// Switch the model profile without restart (EF-12).
     #[serde(rename = "profile.select")]
     ProfileSelect {
@@ -61,6 +74,10 @@ pub enum Command {
         /// The plugin.
         plugin_id: PluginId,
     },
+    /// Start listening, as the shortcut does (EF-01); resumes a paused
+    /// conversation (EF-26).
+    #[serde(rename = "listen.wake")]
+    ListenWake,
     /// Stop listening and keep the conversation (EF-26).
     #[serde(rename = "listen.pause")]
     ListenPause,
@@ -79,10 +96,53 @@ pub enum Command {
     /// Erase the whole memory.
     #[serde(rename = "memory.clear")]
     MemoryClear,
+    /// Change how the microphone is used.
+    #[serde(rename = "voice.set_mode")]
+    VoiceSetMode {
+        /// The new mode.
+        mode: VoiceMode,
+    },
+    /// Push-to-talk key pressed or released, in `ptt` mode.
+    #[serde(rename = "voice.ptt")]
+    VoicePtt {
+        /// `true` on press, `false` on release.
+        pressed: bool,
+    },
+    /// Cut or restore the assistant's voice (EF-14).
+    #[serde(rename = "voice.output")]
+    VoiceOutput {
+        /// `false`: answers are text only.
+        enabled: bool,
+    },
+    /// List past conversations, newest first (EF-15).
+    #[serde(rename = "history.list")]
+    HistoryList {
+        /// Words to search in the requests and answers.
+        query: Option<String>,
+        /// Only sessions active before this time (ms since the Unix epoch), for paging.
+        before_ms: Option<u64>,
+        /// Page size, 1 to [`HISTORY_PAGE_MAX`].
+        limit: u32,
+    },
+    /// Read one past conversation (EF-15).
+    #[serde(rename = "history.get")]
+    HistoryGet {
+        /// The session.
+        session_id: SessionId,
+    },
+    /// Read the permission settings.
+    #[serde(rename = "permission.settings")]
+    PermissionSettings,
+    /// Replace the permission settings.
+    #[serde(rename = "permission.update")]
+    PermissionUpdate {
+        /// The new settings, validated by the core.
+        settings: PermissionSettings,
+    },
 }
 
 /// The core's answer to a command.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(
     tag = "status",
     rename_all = "snake_case",
@@ -97,6 +157,18 @@ pub enum CommandOutcome {
         /// The new turn.
         turn_id: TurnId,
     },
+    /// Answer to `status`.
+    Status {
+        /// The state.
+        core: CoreStatus,
+    },
+    /// Answer to `profile.list`.
+    Profiles {
+        /// The profiles.
+        profiles: Vec<ModelProfile>,
+        /// The active one.
+        active: ModelProfileId,
+    },
     /// Answer to `plugin.list`.
     Plugins {
         /// The built-in plugins.
@@ -106,6 +178,23 @@ pub enum CommandOutcome {
     Memory {
         /// The memory items, newest first.
         items: Vec<MemoryItem>,
+    },
+    /// Answer to `history.list`.
+    Sessions {
+        /// One page of sessions, newest first.
+        sessions: Vec<SessionSummary>,
+        /// `true` when older sessions remain.
+        more: bool,
+    },
+    /// Answer to `history.get`.
+    Session {
+        /// The full conversation.
+        session: Session,
+    },
+    /// Answer to `permission.settings`.
+    PermissionSettings {
+        /// Current settings.
+        settings: PermissionSettings,
     },
     /// Refused.
     Rejected {
@@ -153,6 +242,24 @@ pub enum CommandError {
         /// The item.
         id: MemoryId,
     },
+    /// No such session in the history.
+    #[error("unknown session {session_id}")]
+    UnknownSession {
+        /// The session.
+        session_id: SessionId,
+    },
+    /// An argument is out of range or the settings break a rule.
+    #[error("invalid argument: {reason}")]
+    InvalidArgument {
+        /// What is wrong, for the user.
+        reason: String,
+    },
+    /// `permission.update` was based on an old revision: read again and retry.
+    #[error("settings changed meanwhile (revision {current})")]
+    Conflict {
+        /// The core's current revision.
+        current: u32,
+    },
     /// A turn is already running.
     #[error("a turn is already running")]
     Busy,
@@ -163,6 +270,64 @@ pub enum CommandError {
         expected: u32,
         /// Version of the client.
         got: u32,
+    },
+}
+
+/// Snapshot of the core, so a client can rebuild its state at any time.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct CoreStatus {
+    /// Listening state.
+    pub listen: ListenState,
+    /// Microphone mode.
+    pub voice_mode: VoiceMode,
+    /// `false` when the assistant's voice is cut (EF-14).
+    pub voice_output: bool,
+    /// Current conversation, if any.
+    pub session_id: Option<SessionId>,
+    /// Running turn, if any.
+    pub active_turn: Option<TurnId>,
+    /// Confirmation cards waiting for an answer.
+    pub pending_requests: Vec<PermissionRequest>,
+    /// Active model profile.
+    pub profile: ModelProfileId,
+    /// Model server state.
+    pub model: ModelHealth,
+}
+
+/// One line on the named pipe.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(
+    tag = "kind",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase"
+)]
+#[ts(export)]
+pub enum PipeFrame {
+    /// First frame, both directions.
+    Hello {
+        /// [`PROTOCOL_VERSION`] of the sender.
+        protocol_version: u32,
+    },
+    /// Client to core.
+    Request {
+        /// Chosen by the client, increasing from 1.
+        id: u32,
+        /// The command.
+        command: Command,
+    },
+    /// Core to client: the answer to the request with the same id.
+    Reply {
+        /// The request's id, 0 for a refused `hello`.
+        id: u32,
+        /// The answer.
+        outcome: CommandOutcome,
+    },
+    /// Core to client.
+    Event {
+        /// The event.
+        envelope: EventEnvelope,
     },
 }
 

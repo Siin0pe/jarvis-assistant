@@ -24,6 +24,14 @@ base_url: string,
  */
 model: string, 
 /**
+ * Vision projector file, when the model has one (EF-09).
+ */
+mmproj: string | null, 
+/**
+ * Context size, in tokens (32 768 for the standard profile).
+ */
+ctx_size: number, 
+/**
  * Always `true` in lot 1: no online model.
  */
 local: boolean, };

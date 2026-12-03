@@ -30,6 +30,10 @@ pub struct ModelProfile {
     pub base_url: String,
     /// Model served, for example a GGUF file name.
     pub model: String,
+    /// Vision projector file, when the model has one (EF-09).
+    pub mmproj: Option<String>,
+    /// Context size, in tokens (32 768 for the standard profile).
+    pub ctx_size: u32,
     /// Always `true` in lot 1: no online model.
     pub local: bool,
 }
