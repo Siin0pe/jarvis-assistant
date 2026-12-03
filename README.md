@@ -37,6 +37,7 @@ docs/                 setup, architecture, decisions and research
 | [docs/architecture.md](docs/architecture.md) | How the system fits together, and what is built today |
 | [docs/decisions/](docs/decisions/) | Architecture decision records (ADRs) |
 | [docs/research/](docs/research/) | Open leads and prototypes, not commitments |
+| [AGENTS.md](AGENTS.md) | Instructions for AI coding agents (also read through `CLAUDE.md`) |
 
 ## Workflow
 

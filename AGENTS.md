@@ -1,0 +1,74 @@
+# AGENTS.md
+
+Instructions for AI coding agents working on this repository. Humans: start with [README.md](README.md).
+
+Jarvis is a local, voice-driven desktop assistant for Windows: a Rust core, an agent loop talking to a local llama-server, an offline voice chain, a Tauri 2 + Svelte 5 HUD, and built-in plugins that are MCP servers.
+
+## Before you write code
+
+1. Read the Linear ticket (team JAR) and the project specification sections it cites (§x, EF-xx, ENF-xx). The spec is not in this repository: ask for it if a requirement is unclear, never guess a number.
+2. Read [docs/decisions/](docs/decisions/) (the ADRs) and the section of [docs/architecture.md](docs/architecture.md) for the part you touch. ADRs are binding.
+3. Open leads in [docs/research/](docs/research/) are **not** decisions: prototype before relying on them.
+
+## Commands
+
+Run from the repository root. All must pass with **zero warnings** before you push.
+
+```sh
+cargo fmt --all
+cargo clippy --workspace --all-targets --all-features
+cargo test --workspace --all-features   # also regenerates the TypeScript bindings
+npm run check                           # svelte-check on the HUD
+npm run tauri dev                       # run the app
+```
+
+Requirements and every other command: [docs/setup.md](docs/setup.md).
+
+## Rules that were broken before
+
+Each rule below was violated by generated code once. Check your change against all of them.
+
+- **The core holds no business features** (spec §5, principle 1): orchestration, agent engine, permissions and plugin hosting only. Features such as reminders, mail or agenda go in a plugin under `plugins/`.
+- **Use the spec's numbers, never your own.** If you write a timeout, a budget or a latency in code or docs, it must match the table below. If a value is missing there, ask.
+- **"Always allow" covers one precise argument value**, never a whole tool that asks for confirmation ([ADR-0010](docs/decisions/ADR-0010-announce-steps-and-validation-levels.md)). Protected folders are refused in every mode, with no way around it ([ADR-0007](docs/decisions/ADR-0007-permission-gate-and-tool-inputs.md)).
+- **Never edit an accepted ADR.** A changed decision gets a new ADR that supersedes the old one, and the old one's status says what is superseded.
+- **No fake data or invented API behavior.** Verify crate features and versions on docs.rs or the crate's README before using them.
+
+## Numbers from the specification
+
+| What | Value | Source |
+|---|---|---|
+| First word heard | < 1.5 s median, < 3 s 90th percentile | ENF-01 |
+| Idle resources | GPU < 2 %, CPU < 3 % | ENF-02 |
+| Turn interruption (barge-in, "stop") | < 200 ms | §6.2 |
+| Speech stops after `tts.stop()` or barge-in | < 100 ms | §6.1 |
+| Agent loop | 12 steps max, 30 s per tool, one retry on a malformed call | §6.2 |
+| System prompt | ≤ 2,000 tokens | §6.2 |
+| Context | 32,768 tokens, history summarized past 24,000 | §6.3 |
+| Model cold start | < 60 s | §6.3 |
+| Crashed plugin | restarted 3 times, then disabled with a notice | §6.4 |
+| HUD animation | ≤ 30 fps, frozen when hidden | §6.5 |
+| Telemetry tick | every 1 s, only while the HUD is visible | §6.7 |
+| Log rotation | 10 MB, JSON Lines | §6.6 |
+
+## Code rules
+
+- Shared types, events, commands and traits live in `crates/jarvis-protocol`. They derive `serde` and `ts-rs`; `cargo test` regenerates `crates/jarvis-shell/src/lib/protocol/`. **Commit the regenerated files** with the Rust change ([ADR-0006](docs/decisions/ADR-0006-typescript-bindings-ts-rs.md)).
+- IDs are strings. No integer above 2^53 in anything serialized.
+- Input from the model and from the webview is untrusted: parse it into typed structs with `#[serde(deny_unknown_fields)]`, canonicalize paths before checking them, and execute exactly the value that was approved ([ADR-0007](docs/decisions/ADR-0007-permission-gate-and-tool-inputs.md)).
+- Never render model or tool data with Svelte's `{@html}`.
+- Windows-only code sits behind a trait, in a `#[cfg(windows)]` submodule. Write nothing for other systems ([ADR-0001](docs/decisions/ADR-0001-windows-only.md)).
+- No `unwrap()` / `expect()` outside tests; every `#[allow]` has a `reason = "..."`; every public item is documented.
+- Errors: `thiserror` in libraries, `anyhow` in binaries; logging with `tracing`.
+- Dependencies: stable releases only; keep the `tauri` crate and the `@tauri-apps/*` npm packages on the same minor version ([ADR-0008](docs/decisions/ADR-0008-dependency-version-policy.md)).
+- All repository content (code, comments, docs, commit messages) is in English.
+
+## Git workflow
+
+Trunk-based ([ADR-0009](docs/decisions/ADR-0009-trunk-based-development.md)):
+
+- Branch from up-to-date `main`: `feat/jar-N`, `fix/jar-N`, `docs/…`, `chore/…`. Never a username or Linear's generated branch name.
+- Pull request to `main`, squash merge.
+- Commits: short [Conventional Commits](https://www.conventionalcommits.org/), footer `Refs: JAR-N` or `Fixes: JAR-N`. No AI co-author or "generated with" lines.
+- In the PR, update the status of what you built in `docs/architecture.md` ("planned" → "built").
+- Never commit secrets (`.env`, keys, tokens).
