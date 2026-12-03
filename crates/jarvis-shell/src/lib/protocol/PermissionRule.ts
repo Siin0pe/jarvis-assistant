@@ -6,8 +6,8 @@ import type { Decision } from "./Decision";
  * `files.delete` when `/path` is in `C:\\Users\\me\\Documents\\Drafts\\*`",
  * or "always allow `web.search`" (no argument, no pattern).
  *
- * Applied by the core's `PermissionGate`, never by the plugin. Fields stay
- * `snake_case`, as in the TOML file.
+ * Applied by the core's `PermissionGate`, never by the plugin. Fields are
+ * `camelCase`, like the rest of `permissions.toml`.
  */
 export type PermissionRule = { 
 /**

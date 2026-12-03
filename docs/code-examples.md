@@ -102,7 +102,8 @@ pub struct EventEnvelope {
 ```
 
 - On a tagged enum, `rename_all` renames the variants only: use `rename_all_fields = "camelCase"` for their fields.
-- Types read from TOML files (`ModelProfile`, the plugin manifest) keep `snake_case`, as in the spec.
+- `crates/jarvis-protocol/build.rs` checks this when the crate compiles: a `snake_case` field on the wire fails `cargo build`, with the file and field in the warnings.
+- `config.toml`, `permissions.toml` and the plugin manifest (`jarvis-plugin.toml`) are `camelCase` too, since they are parsed into protocol types: `defaultEnabled`, `readOnly`, `confirmWhen`.
 - IDs are string newtypes (`TurnId(String)`), never integers. Keep numbers below 2^53.
 - A fieldless enum derives `Debug, Clone, Copy, PartialEq, Eq, Hash` (C-COMMON-TRAITS).
 

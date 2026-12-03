@@ -26,11 +26,11 @@ Run from the repository root.
 | Format Rust code | `cargo fmt --all` |
 | Lint Rust code | `cargo clippy --workspace --all-targets --all-features` |
 | Run Rust tests (and regenerate the TypeScript bindings) | `cargo test --workspace --all-features` |
-| Build Rust docs | `cargo doc --workspace --no-deps` |
+| Build Rust docs | `cargo doc --workspace --no-deps --all-features` |
 | Type-check the frontend | `npm run check` (svelte-check) |
 | Audit npm dependencies | `npm audit` |
 
-Before pushing, run `cargo fmt --all`, `cargo clippy --workspace --all-targets --all-features`, `cargo test --workspace --all-features` and `npm run check`. `--all-features` matters: without it, the tests of the protocol mocks (`mock` feature) do not run. They must pass with zero warnings. CI enforces the same checks (JAR-3).
+Before pushing, run `cargo fmt --all`, `cargo clippy --workspace --all-targets --all-features`, `cargo test --workspace --all-features` and `npm run check`. `--all-features` matters: without it, the tests of the protocol mocks (`mock` feature) do not run, and `cargo doc` reports the links to the `mock` module as broken. They must pass with zero warnings. CI enforces the same checks (JAR-3).
 
 `cargo test` also regenerates the TypeScript bindings of the protocol and the HUD's JSON fixtures ([ADR-0006](decisions/ADR-0006-typescript-bindings-ts-rs.md)). Commit the regenerated files with the Rust change.
 

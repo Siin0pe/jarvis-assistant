@@ -7,7 +7,9 @@
 //! Serialization conventions:
 //! - message enums are tagged with `type`, using the names of the spec
 //!   (`turn.started`, `voice.final`…);
-//! - other enums are `snake_case` strings, fields are `camelCase`;
+//! - other enums are `snake_case` strings, fields are `camelCase`, in JSON
+//!   in `config.toml`, `permissions.toml` and the plugin manifest alike
+//!   (checked when the crate builds, see `build.rs`);
 //! - identifiers are strings, numbers stay below 2^53.
 //!
 //! # Example
@@ -80,4 +82,4 @@ pub use voice::{Lang, ListenState, VoiceEvent, VoiceHealth, VoiceLevels, VoiceMo
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 1;
+pub const PROTOCOL_VERSION: u32 = 2;

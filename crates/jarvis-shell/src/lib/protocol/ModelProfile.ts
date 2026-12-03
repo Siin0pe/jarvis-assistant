@@ -3,8 +3,8 @@ import type { ModelProfileId } from "./ModelProfileId";
 import type { ProfileKind } from "./ProfileKind";
 
 /**
- * A model profile, from `[[profiles]]` in `config.toml`. Fields stay
- * `snake_case`, as in the TOML file.
+ * A model profile, from `[[profiles]]` in `config.toml`. Fields are
+ * `camelCase` in TOML and JSON alike, like the rest of `config.toml`.
  */
 export type ModelProfile = { 
 /**
@@ -18,7 +18,7 @@ kind: ProfileKind,
 /**
  * OpenAI-compatible base URL, on 127.0.0.1.
  */
-base_url: string, 
+baseUrl: string, 
 /**
  * Model served, for example a GGUF file name.
  */
@@ -30,7 +30,7 @@ mmproj: string | null,
 /**
  * Context size, in tokens (32 768 for the standard profile).
  */
-ctx_size: number, 
+ctxSize: number, 
 /**
  * Always `true` in lot 1: no online model.
  */

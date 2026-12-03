@@ -1,0 +1,301 @@
+//! Sessions and turns: saving, loading and listing the history (EF-15).
+
+use jarvis_protocol::{HISTORY_PAGE_MAX, ModelProfileId, Session, SessionId, SessionSummary, Turn};
+use rusqlite::{OptionalExtension, Transaction, params};
+
+use super::{Database, from_sql, to_sql};
+use crate::error::Result;
+
+/// Longest preview kept for a session (`SessionSummary::preview`).
+const PREVIEW_CHARS: usize = 120;
+
+/// What [`Database::list_sessions`] returns (`history.list`, EF-15).
+///
+/// The default lists the most recent sessions, [`HISTORY_PAGE_MAX`] at most.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct HistoryQuery<'a> {
+    /// Keeps the sessions whose preview contains this text (case-insensitive
+    /// for ASCII).
+    pub query: Option<&'a str>,
+    /// Keeps the sessions last active before this time, in milliseconds since
+    /// the Unix epoch: the `updated_at_ms` of the last session of the
+    /// previous page.
+    pub before_ms: Option<u64>,
+    /// Most sessions returned.
+    pub limit: u32,
+}
+
+impl Default for HistoryQuery<'_> {
+    fn default() -> Self {
+        Self {
+            query: None,
+            before_ms: None,
+            limit: HISTORY_PAGE_MAX,
+        }
+    }
+}
+
+impl Database {
+    /// Saves `session` and all its turns, replacing what was stored.
+    ///
+    /// # Errors
+    ///
+    /// [`StorageError::Sqlite`](crate::StorageError::Sqlite), [`StorageError::Json`](crate::StorageError::Json) or
+    /// [`StorageError::Timestamp`](crate::StorageError::Timestamp).
+    pub fn save_session(&mut self, session: &Session) -> Result<()> {
+        let tx = self.conn.transaction()?;
+        let preview: String = session
+            .turns
+            .first()
+            .map(|turn| turn.input.text().chars().take(PREVIEW_CHARS).collect())
+            .unwrap_or_default();
+        tx.execute(
+            "INSERT INTO sessions (id, profile, preview, created_at_ms, updated_at_ms)
+             VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT (id) DO UPDATE SET
+                profile = excluded.profile,
+                preview = excluded.preview,
+                updated_at_ms = excluded.updated_at_ms",
+            params![
+                session.id.as_str(),
+                session.profile.as_str(),
+                preview,
+                to_sql(session.created_at_ms)?,
+                to_sql(session.updated_at_ms)?,
+            ],
+        )?;
+        replace_turns(&tx, session)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// The session `id` with its turns, oldest first.
+    ///
+    /// # Errors
+    ///
+    /// [`StorageError::Sqlite`](crate::StorageError::Sqlite) or [`StorageError::Json`](crate::StorageError::Json).
+    pub fn load_session(&self, id: &SessionId) -> Result<Option<Session>> {
+        let Some((profile, created, updated)) = self
+            .conn
+            .query_row(
+                "SELECT profile, created_at_ms, updated_at_ms FROM sessions WHERE id = ?1",
+                [id.as_str()],
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, i64>(1)?,
+                        row.get::<_, i64>(2)?,
+                    ))
+                },
+            )
+            .optional()?
+        else {
+            return Ok(None);
+        };
+        let mut statement = self
+            .conn
+            .prepare("SELECT data FROM turns WHERE session_id = ?1 ORDER BY position")?;
+        let turns = statement
+            .query_map([id.as_str()], |row| row.get::<_, String>(0))?
+            .map(|data| Ok(serde_json::from_str::<Turn>(&data?)?))
+            .collect::<Result<Vec<_>>>()?;
+        Ok(Some(Session {
+            id: id.clone(),
+            turns,
+            profile: ModelProfileId::new(profile),
+            created_at_ms: from_sql(created)?,
+            updated_at_ms: from_sql(updated)?,
+        }))
+    }
+
+    /// Past sessions matching `filter`, most recent activity first
+    /// (`history.list`, EF-15), and whether more remain.
+    ///
+    /// # Errors
+    ///
+    /// [`StorageError::Sqlite`](crate::StorageError::Sqlite) or [`StorageError::Timestamp`](crate::StorageError::Timestamp).
+    pub fn list_sessions(&self, filter: &HistoryQuery<'_>) -> Result<(Vec<SessionSummary>, bool)> {
+        let limit = filter.limit;
+        let before = filter
+            .before_ms
+            .map(to_sql)
+            .transpose()?
+            .unwrap_or(i64::MAX);
+        let pattern = filter.query.map(|q| format!("%{}%", escape_like(q)));
+        let mut statement = self.conn.prepare(
+            "SELECT s.id, s.preview, s.created_at_ms, s.updated_at_ms,
+                    (SELECT COUNT(*) FROM turns t WHERE t.session_id = s.id)
+             FROM sessions s
+             WHERE s.updated_at_ms < ?1 AND (?2 IS NULL OR s.preview LIKE ?2 ESCAPE '\\')
+             ORDER BY s.updated_at_ms DESC, s.id
+             LIMIT ?3",
+        )?;
+        let mut sessions = statement
+            .query_map(params![before, pattern, i64::from(limit) + 1], |row| {
+                Ok(SessionSummary {
+                    id: SessionId::new(row.get::<_, String>(0)?),
+                    preview: row.get(1)?,
+                    turn_count: u32::try_from(row.get::<_, i64>(4)?).unwrap_or(u32::MAX),
+                    created_at_ms: from_sql(row.get(2)?)?,
+                    updated_at_ms: from_sql(row.get(3)?)?,
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        let more = sessions.len() > limit as usize;
+        sessions.truncate(limit as usize);
+        Ok((sessions, more))
+    }
+}
+
+fn replace_turns(tx: &Transaction<'_>, session: &Session) -> Result<()> {
+    tx.execute(
+        "DELETE FROM turns WHERE session_id = ?1",
+        [session.id.as_str()],
+    )?;
+    let mut insert = tx.prepare(
+        "INSERT INTO turns (id, session_id, position, started_at_ms, data)
+         VALUES (?1, ?2, ?3, ?4, ?5)",
+    )?;
+    for (position, turn) in (0_i64..).zip(&session.turns) {
+        insert.execute(params![
+            turn.id.as_str(),
+            session.id.as_str(),
+            position,
+            to_sql(turn.started_at_ms)?,
+            serde_json::to_string(turn)?,
+        ])?;
+    }
+    Ok(())
+}
+
+/// Escapes `%`, `_` and `\` for a `LIKE … ESCAPE '\'` pattern.
+fn escape_like(text: &str) -> String {
+    text.replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use jarvis_protocol::{Lang, TurnId, TurnStatus, UserInput};
+
+    fn turn(session: &str, id: &str, text: &str, at: u64) -> Turn {
+        Turn {
+            id: TurnId::new(id),
+            session_id: SessionId::new(session),
+            input: UserInput::Text { text: text.into() },
+            lang: Lang::Fr,
+            output: "ok".into(),
+            status: TurnStatus::Done,
+            tool_calls: Vec::new(),
+            tool_results: Vec::new(),
+            latency: None,
+            started_at_ms: at,
+            ended_at_ms: Some(at + 10),
+        }
+    }
+
+    fn session(id: &str, texts: &[&str], updated: u64) -> Session {
+        Session {
+            id: SessionId::new(id),
+            turns: (0_u64..)
+                .zip(texts)
+                .map(|(i, text)| turn(id, &format!("{id}-t{i}"), text, updated + i))
+                .collect(),
+            profile: ModelProfileId::new("local"),
+            created_at_ms: updated,
+            updated_at_ms: updated,
+        }
+    }
+
+    #[test]
+    fn session_round_trips() {
+        let mut db = Database::open_in_memory().unwrap();
+        let saved = session("s1", &["météo à Lyon", "et demain ?"], 1_000);
+        db.save_session(&saved).unwrap();
+        assert_eq!(db.load_session(&saved.id).unwrap(), Some(saved));
+        assert_eq!(db.load_session(&SessionId::new("missing")).unwrap(), None);
+    }
+
+    #[test]
+    fn saving_again_replaces_turns() {
+        let mut db = Database::open_in_memory().unwrap();
+        db.save_session(&session("s1", &["a", "b", "c"], 1_000))
+            .unwrap();
+        let mut shorter = session("s1", &["a"], 1_000);
+        shorter.updated_at_ms = 2_000;
+        db.save_session(&shorter).unwrap();
+        assert_eq!(db.load_session(&shorter.id).unwrap(), Some(shorter));
+
+        // The creation time of a session never changes once stored.
+        let mut later = session("s1", &["a"], 5_000);
+        later.updated_at_ms = 6_000;
+        db.save_session(&later).unwrap();
+        let loaded = db.load_session(&later.id).unwrap().unwrap();
+        assert_eq!((loaded.created_at_ms, loaded.updated_at_ms), (1_000, 6_000));
+    }
+
+    #[test]
+    fn list_pages_and_filters() {
+        let mut db = Database::open_in_memory().unwrap();
+        db.save_session(&session("old", &["rappel 50% fait"], 1_000))
+            .unwrap();
+        db.save_session(&session("mid", &["météo"], 2_000)).unwrap();
+        db.save_session(&session("new", &["mail à Paul"], 3_000))
+            .unwrap();
+
+        let (page, more) = db
+            .list_sessions(&HistoryQuery {
+                limit: 2,
+                ..HistoryQuery::default()
+            })
+            .unwrap();
+        let ids: Vec<_> = page.iter().map(|s| s.id.as_str()).collect();
+        assert_eq!(ids, ["new", "mid"]);
+        assert!(more);
+
+        let (page, more) = db
+            .list_sessions(&HistoryQuery {
+                before_ms: Some(2_000),
+                limit: 2,
+                ..HistoryQuery::default()
+            })
+            .unwrap();
+        assert_eq!(
+            page.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(),
+            ["old"]
+        );
+        assert!(!more);
+
+        let (page, _) = db
+            .list_sessions(&HistoryQuery {
+                query: Some("MAIL"),
+                ..HistoryQuery::default()
+            })
+            .unwrap();
+        assert_eq!(page.len(), 1);
+        assert_eq!(page[0].turn_count, 1);
+
+        // `%` is literal, not a wildcard.
+        let (page, _) = db
+            .list_sessions(&HistoryQuery {
+                query: Some("50%"),
+                ..HistoryQuery::default()
+            })
+            .unwrap();
+        assert_eq!(
+            page.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(),
+            ["old"]
+        );
+    }
+
+    #[test]
+    fn preview_is_cut_at_120_characters() {
+        let mut db = Database::open_in_memory().unwrap();
+        let long = "é".repeat(200);
+        db.save_session(&session("s1", &[&long], 1_000)).unwrap();
+        let (page, _) = db.list_sessions(&HistoryQuery::default()).unwrap();
+        assert_eq!(page[0].preview.chars().count(), PREVIEW_CHARS);
+    }
+}

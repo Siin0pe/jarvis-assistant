@@ -1,0 +1,37 @@
+//! Jarvis local storage (spec §6.6, ADR-0012): the data folder, the TOML
+//! configuration files, the SQLite database of sessions, turns and memory,
+//! and the secrets kept in the Windows Credential Manager.
+//!
+//! Everything is local, under `%LOCALAPPDATA%\Jarvis` by default
+//! ([`DataDir`]). The core (`SessionManager`, `MemoryStore`) builds on
+//! these types; it holds no SQL itself.
+//!
+//! # Example
+//!
+//! ```
+//! use jarvis_protocol::{MemoryId, MemoryItem, MemoryKind};
+//! use jarvis_storage::Database;
+//!
+//! let db = Database::open_in_memory()?;
+//! db.remember(&MemoryItem {
+//!     id: MemoryId::new("m1"),
+//!     kind: MemoryKind::Preference,
+//!     content: "prefers short answers".into(),
+//!     source_session: None,
+//!     created_at_ms: 0,
+//! })?;
+//! assert_eq!(db.list_memory()?.len(), 1);
+//! # Ok::<(), jarvis_storage::StorageError>(())
+//! ```
+
+pub mod config;
+pub mod database;
+pub mod error;
+pub mod paths;
+pub mod secrets;
+
+pub use config::{Config, load_permissions, save_permissions};
+pub use database::{Database, HistoryQuery};
+pub use error::{Result, StorageError};
+pub use paths::{DATA_DIR_ENV, DataDir};
+pub use secrets::{SERVICE, Secrets};

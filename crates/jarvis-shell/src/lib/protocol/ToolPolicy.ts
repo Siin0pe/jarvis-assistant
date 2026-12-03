@@ -21,12 +21,12 @@ confirm: PermissionReason | null,
  * example `/attendees` for an event that invites people; needs
  * `confirm`.
  */
-confirm_when: string | null, 
+confirmWhen: string | null, 
 /**
  * `true` when the tool only reads: no announcement, and no validation
  * in the `actions` mode.
  */
-read_only: boolean, 
+readOnly: boolean, 
 /**
  * Template of the sentence shown on the plan and the card, with
  * arguments as JSON pointers in braces, for example

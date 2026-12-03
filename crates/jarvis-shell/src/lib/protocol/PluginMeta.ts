@@ -25,7 +25,7 @@ api: string,
 /**
  * Enabled on first launch.
  */
-default_enabled: boolean, 
+defaultEnabled: boolean, 
 /**
  * Rights shown in the settings (EF-11).
  */
