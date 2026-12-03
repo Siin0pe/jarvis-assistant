@@ -133,7 +133,7 @@ Constraints: no audio written to disk; everything on CPU; at rest only capture, 
 
 ## Plugins
 
-Status: **planned** (JAR-7, plugin tickets JAR-23 to JAR-34). Built into the build, never installed at runtime ([ADR-0004](decisions/ADR-0004-built-in-plugins-as-mcp-servers.md)).
+Status: **planned** (JAR-7, plugin tickets JAR-23 to JAR-34 and JAR-38 for reminders). Built into the build, never installed at runtime ([ADR-0004](decisions/ADR-0004-built-in-plugins-as-mcp-servers.md)).
 
 A plugin contributes to up to three surfaces:
 
