@@ -129,6 +129,57 @@ if protected_folders.iter().any(|p| path.starts_with(p)) {
 - `deny_unknown_fields` does not reject extra fields on a **unit** variant of an internally tagged enum (`{"type":"status","x":1}` is accepted). Harmless when the variant carries no data; never rely on it to carry data.
 - "Always allow" is checked, not trusted: `PermissionRule::check` refuses a rule on a whole tool that asks for confirmation.
 
+## Files on disk
+
+A file that must never be left half written (`config.toml`, `permissions.toml`) is written to a temporary file, flushed to the disk, then renamed over the old one. From `crates/jarvis-storage/src/config.rs`:
+
+```rust
+// Before: `fs::write` then `rename`. The rename could reach the disk before
+// the data, and a power loss left an empty `config.toml`.
+fn write_synced(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let mut file = File::create(path)?;
+    file.write_all(bytes)?;
+    file.sync_all() // FlushFileBuffers on Windows
+}
+
+write_synced(&temp, text.as_bytes())?;
+fs::rename(&temp, path)?; // replaces an existing file, on Windows too
+```
+
+- No unit test can simulate a power loss, and crash-testing tools (LazyFS, CrashMonkey) only run on Linux: say so in the function's doc instead of writing a test that proves nothing.
+
+A value read back from storage is checked, never guessed. From `crates/jarvis-storage/src/database.rs`:
+
+```rust
+// Before: a negative value became 0 and an unknown kind became `Request`.
+fn from_sql(ms: i64) -> rusqlite::Result<u64> {
+    u64::try_from(ms).map_err(|err| {
+        rusqlite::Error::FromSqlConversionFailure(0, rusqlite::types::Type::Integer, Box::new(err))
+    })
+}
+```
+
+## Database migrations
+
+From `crates/jarvis-storage/src/database.rs` ([ADR-0012](decisions/ADR-0012-local-storage.md)):
+
+```rust
+// The list is its own constant: `Migrations::from_slice(&[M::up(...)])`
+// written inline does not compile as a `const` (E0493).
+const MIGRATION_LIST: &[M<'static>] = &[
+    M::up("CREATE TABLE sessions (...) STRICT;"),
+    // A released migration is never edited: a change appends a new `M::up`.
+];
+const MIGRATIONS: Migrations<'static> = Migrations::from_slice(MIGRATION_LIST);
+
+#[test]
+fn migrations_are_valid() {
+    assert!(MIGRATIONS.validate().is_ok()); // runs every migration on an empty database
+}
+```
+
+- SQL lives only in `jarvis-storage`. Queries take parameters (`?1`), never values pasted into the string; a `LIKE` filter escapes `%`, `_` and `\` and adds `ESCAPE '\'`.
+
 ## OS-specific code
 
 *Sketch.* Behind a trait describing what the caller needs, with the Windows implementation in its own submodule ([ADR-0001](decisions/ADR-0001-windows-only.md)):
@@ -154,6 +205,8 @@ src/
     validate.rs    the validation logic, moved out once plugin.rs passed 800 lines
   lib.rs           `pub use` of every public type, so moves change no caller
 ```
+
+`jarvis-storage` was split the same way once `database.rs` passed 500 lines: `database.rs` keeps the connection and migrations, `database/history.rs` and `database/memory.rs` hold one domain each. Doc links that pointed to `StorageError::Sqlite` broke in the move; written as `crate::StorageError::Sqlite`, they would not have.
 
 ## Logging
 
