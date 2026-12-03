@@ -3,7 +3,7 @@
 This page describes how Jarvis fits together. Each part says whether it is **built** or **planned**.
 The detailed requirements live in the project specification ("Jarvis — Cahier des charges", referred to as the *spec*, with its section numbers). The Linear tickets (team JAR) are the most up-to-date plan: when they differ from the spec, the tickets win.
 
-Last updated: 2026-12-03, after JAR-2.
+Last updated: 2026-12-03, after JAR-4.
 
 ## Overview
 
@@ -37,12 +37,13 @@ Design principles (spec §5):
 
 ## Crates
 
-5 crates today, in `crates/` (layout set by JAR-1):
+6 crates today, in `crates/` (layout set by JAR-1, `jarvis-storage` added by JAR-4):
 
 | Crate | Kind | Role | Status |
 |---|---|---|---|
 | `jarvis-protocol` | lib | Shared types, events and traits (`Engine`, `VoiceLink`, `ModelServer`) and mocks. Source of the TypeScript bindings | Built (JAR-2). Mocks behind the `mock` feature |
 | `jarvis-core` | lib | Orchestrator, session manager, event bus, agent loop, tool registry, permission gate, plugin host, model profiles, memory | Built as an empty crate. Content: JAR-5 to JAR-10 |
+| `jarvis-storage` | lib | Data folder, `config.toml` and `permissions.toml`, SQLite database of sessions, turns and memory, secrets in the Windows Credential Manager | Built (JAR-4) |
 | `jarvis-voice` | lib | Audio capture, wake word, VAD, speech recognition, synthesis, listening states | Built as an empty crate. Content: JAR-12 to JAR-16 |
 | `jarvis-cli` | bin `jarvis` | Command-line client (`jarvis status`, `jarvis ask …`) over a Windows named pipe | Built, prints its version. Content: JAR-11 |
 | `jarvis-shell` | Tauri app | The application binary and the HUD frontend (`crates/jarvis-shell/`, Rust side in `src-tauri/`) | Built, opens an empty window |
@@ -55,10 +56,10 @@ Status: **built** (JAR-3). The `CI` workflow runs on Windows for pull requests t
 
 ## Internal protocol (spec §6.7)
 
-Status: **built** in `jarvis-protocol` (JAR-2). Protocol version 1.
+Status: **built** in `jarvis-protocol` (JAR-2). Protocol version 2 (JAR-4 moved `ModelProfile` and `PermissionRule` to `camelCase`).
 
 Types are defined once in Rust (serde) and generated in TypeScript for the HUD in `crates/jarvis-shell/src/lib/protocol/` by `cargo test` ([ADR-0006](decisions/ADR-0006-typescript-bindings-ts-rs.md)).
-On the wire: messages are tagged with `type` (the names below), other enums are `snake_case` strings, fields are `camelCase` except in types read from TOML (plugin manifest, model profile), identifiers are strings.
+On the wire: messages are tagged with `type` (the names below), other enums are `snake_case` strings, fields are `camelCase` everywhere, in `config.toml`, `permissions.toml` and the plugin manifest too (checked when `jarvis-protocol` builds); identifiers are strings.
 Plugin manifests (`jarvis-plugin.toml`) are parsed and validated by `PluginManifest::from_toml` (plugin API line `1`).
 Design and gaps with the spec: the JAR-2 design document in Linear.
 The named pipe carries one `PipeFrame` per line (`hello`, `request {id, command}`, `reply {id, outcome}`, `event`); both sides first send `hello` and the core refuses another version.
@@ -189,16 +190,21 @@ The settings screen reads and writes `CoreSettings` (`settings.get` / `settings.
 
 ## Storage
 
-Status: **planned**. All local, under a configurable data folder (spec §6.6).
+Status: **built** in `jarvis-storage` (JAR-4) for the folder, the TOML files, the database and the secrets; models and logs are written by JAR-37 and the logging setup. See [ADR-0012](decisions/ADR-0012-local-storage.md).
 
-| Item | Format |
-|---|---|
-| Configuration and model profiles | `config.toml`, validated by a schema |
-| Secrets (API keys, tokens) | Windows Credential Manager (`keyring` crate), never in clear on disk or in logs |
-| Conversation history | One Markdown file per conversation, SQLite index for search |
-| Permission rules | `permissions.toml` |
-| Models | GGUF and ONNX files, checksum-verified |
-| Logs | JSON Lines, rotated at 10 MB |
+All local, under `%LOCALAPPDATA%\Jarvis` by default, moved with the `JARVIS_DATA_DIR` environment variable (spec §6.6: configurable data folder).
+
+| Item | Where | Format |
+|---|---|---|
+| Core settings, model profiles, active profile | `config.toml` | TOML parsed into `CoreSettings` and `ModelProfile`, unknown keys refused, atomic writes |
+| Permission settings | `permissions.toml` | TOML parsed into `PermissionSettings` |
+| Sessions, turns, memory | `jarvis.db` | SQLite (WAL, foreign keys), schema migrations with `user_version`; a turn is the JSON of `Turn` |
+| Secrets (API keys, tokens) | Windows Credential Manager, service `jarvis` | Never in clear on disk or in logs |
+| Plugin data | `plugins/<id>/` | Each plugin's own |
+| Models | `models/` | GGUF and ONNX files, checksum-verified (JAR-37) |
+| Logs | `logs/` | JSON Lines, rotated at 10 MB |
+
+The spec's Markdown copy of each conversation is not kept: SQLite is the single source of truth (ADR-0012).
 
 ## Updates
 

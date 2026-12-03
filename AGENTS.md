@@ -18,6 +18,7 @@ Run from the repository root. All must pass with **zero warnings** before you pu
 cargo fmt --all
 cargo clippy --workspace --all-targets --all-features
 cargo test --workspace --all-features   # also regenerates the TypeScript bindings
+cargo doc --workspace --no-deps --all-features
 npm run check                           # svelte-check on the HUD
 npm run tauri dev                       # run the app
 ```
@@ -55,15 +56,17 @@ Each rule below was violated by generated code once. Check your change against a
 
 - Shared types, events, commands and traits live in `crates/jarvis-protocol`. They derive `serde` and `ts-rs`; `cargo test` regenerates `crates/jarvis-shell/src/lib/protocol/`. **Commit the regenerated files** with the Rust change ([ADR-0006](docs/decisions/ADR-0006-typescript-bindings-ts-rs.md)).
 - IDs are strings. No integer above 2^53 in anything serialized.
+- Every serialized field of `jarvis-protocol` is `camelCase`: `#[serde(rename_all = "camelCase")]` on structs, `rename_all_fields = "camelCase"` on enums. `crates/jarvis-protocol/build.rs` fails the build otherwise, with no exception (the plugin manifest included).
 - Input from the model and from the webview is untrusted: parse it into typed structs with `#[serde(deny_unknown_fields)]`, canonicalize paths before checking them, and execute exactly the value that was approved ([ADR-0007](docs/decisions/ADR-0007-permission-gate-and-tool-inputs.md)).
 - Never render model or tool data with Svelte's `{@html}`.
 - Windows-only code sits behind a trait, in a `#[cfg(windows)]` submodule. Write nothing for other systems ([ADR-0001](docs/decisions/ADR-0001-windows-only.md)).
 - No `unwrap()` / `expect()` outside tests; every `#[allow]` has a `reason = "..."` (clippy `allow_attributes_without_reason`), never a comment; every public item is documented.
 - Errors: `thiserror` in libraries, `anyhow` in binaries; logging with `tracing`.
-- Dependencies: stable releases only; keep the `tauri` crate and the `@tauri-apps/*` npm packages on the same minor version ([ADR-0008](docs/decisions/ADR-0008-dependency-version-policy.md)).
+- Dependencies: stable releases only ([ADR-0008](docs/decisions/ADR-0008-dependency-version-policy.md)). Tauri: the `tauri` crate, `@tauri-apps/api` and `@tauri-apps/cli` share the same major.minor; an `@tauri-apps/plugin-*` package matches its `tauri-plugin-*` crate exactly; `tauri-build` is left to Cargo ([ADR-0011](docs/decisions/ADR-0011-tauri-version-alignment.md)). CI checks it.
 - All repository content (code, comments, docs, commit messages) is in English.
 - Logs and events of a turn carry its `turn_id` (ENF-10); never log secrets, tokens, or file and mail contents.
 - Every new behavior and every bug fix gets a test that fails without the change.
+- Storage goes through `crates/jarvis-storage`: no SQL elsewhere, secrets only in the Credential Manager, and a released database migration is never edited, a new one is appended ([ADR-0012](docs/decisions/ADR-0012-local-storage.md)).
 
 Worked examples of each rule (errors, docs, ts-rs types, untrusted input, logs, tests, Tauri, Svelte): [docs/code-examples.md](docs/code-examples.md). Read the matching section before writing that kind of code.
 

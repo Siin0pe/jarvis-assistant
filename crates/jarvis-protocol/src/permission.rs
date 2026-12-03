@@ -48,7 +48,7 @@ pub enum ValidationMode {
     /// command, mail, invitation (`ToolPolicy::confirm`). Default.
     #[default]
     Sensitive,
-    /// Also ask before any tool that changes something (not `read_only`).
+    /// Also ask before any tool that changes something (not `readOnly` in the manifest).
     Actions,
     /// Ask before every tool call.
     All,
@@ -135,10 +135,10 @@ pub enum UserDecision {
 /// `files.delete` when `/path` is in `C:\\Users\\me\\Documents\\Drafts\\*`",
 /// or "always allow `web.search`" (no argument, no pattern).
 ///
-/// Applied by the core's `PermissionGate`, never by the plugin. Fields stay
-/// `snake_case`, as in the TOML file.
+/// Applied by the core's `PermissionGate`, never by the plugin. Fields are
+/// `camelCase`, like the rest of `permissions.toml`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct PermissionRule {
     /// Tool name.

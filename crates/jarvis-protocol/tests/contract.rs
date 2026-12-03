@@ -2,10 +2,11 @@
 
 use jarvis_protocol::{
     Command, CommandOutcome, Decision, EVENT_TYPES, Event, EventEnvelope, Hello, LatencyStats,
-    ListenState, MemoryId, ModelHealth, ModelProfileId, PROTOCOL_VERSION, PermissionReason,
-    PermissionRequest, PermissionSettings, PipeFrame, PlanId, PlannedCall, PluginId, PluginState,
-    SessionId, ToolCall, ToolCallId, ToolContent, ToolPlan, ToolResult, TurnId, TurnStatus,
-    UserDecision, UserInput, ValidationMode, VoiceEvent, VoiceMode, check_version,
+    ListenState, MemoryId, ModelHealth, ModelProfile, ModelProfileId, PROTOCOL_VERSION,
+    PermissionReason, PermissionRequest, PermissionSettings, PipeFrame, PlanId, PlannedCall,
+    PluginId, PluginState, ProfileKind, SessionId, ToolCall, ToolCallId, ToolContent, ToolPlan,
+    ToolResult, TurnId, TurnStatus, UserDecision, UserInput, ValidationMode, VoiceEvent, VoiceMode,
+    check_version,
 };
 use jarvis_protocol::{
     CoreSettings, HudView, Lang, Notice, NoticeAction, NoticeId, NoticeLevel, PermissionRule,
@@ -487,6 +488,26 @@ fn pipe_frames_are_tagged_by_kind() {
         PipeFrame::Hello {
             protocol_version: 1
         }
+    );
+}
+
+#[test]
+fn model_profile_is_camel_case() {
+    let profile = ModelProfile {
+        name: ModelProfileId::new("standard"),
+        kind: ProfileKind::Standard,
+        base_url: "http://127.0.0.1:8080".into(),
+        model: "model.gguf".into(),
+        mmproj: None,
+        ctx_size: 32_768,
+        local: true,
+    };
+    assert_eq!(
+        serde_json::to_value(&profile).unwrap(),
+        json!({
+            "name": "standard", "kind": "standard", "baseUrl": "http://127.0.0.1:8080",
+            "model": "model.gguf", "mmproj": null, "ctxSize": 32768, "local": true
+        })
     );
 }
 

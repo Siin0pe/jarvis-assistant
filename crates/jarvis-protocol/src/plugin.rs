@@ -1,8 +1,9 @@
 //! Plugin manifest `jarvis-plugin.toml` (spec §6.4) and plugin state.
 //!
-//! Field names are `snake_case` in TOML and JSON alike, as in the spec's
-//! example. Unknown fields are refused so a typo never silently drops a
-//! setting.
+//! Field names are `camelCase` in TOML and JSON alike, like every serialized
+//! type of the protocol (`defaultEnabled`, `readOnly`, `confirmWhen`; the
+//! spec's example used `snake_case`, see ADR-0012). Unknown fields are
+//! refused so a typo never silently drops a setting.
 
 use std::collections::BTreeMap;
 
@@ -21,7 +22,7 @@ pub const PLUGIN_API: &str = "1";
 
 /// A plugin manifest.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct PluginManifest {
     /// Identity and rights.
@@ -39,7 +40,7 @@ pub struct PluginManifest {
 
 /// `[plugin]` section.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct PluginMeta {
     /// Identifier, `jarvis.<name>`.
@@ -93,7 +94,7 @@ pub enum PluginPermission {
 
 /// `[engine]` section.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct EngineSurface {
     /// MCP servers, launched as child processes by the plugin host.
@@ -116,7 +117,7 @@ pub struct EngineSurface {
 /// treated as changing something, with no path argument and a generic
 /// summary: list the read-only tools so they run without announcement.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct ToolPolicy {
     /// Tool name, as listed by the MCP server.
@@ -144,7 +145,7 @@ pub struct ToolPolicy {
 
 /// One MCP server of a plugin.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct McpServerDecl {
     /// Name, unique within the plugin.
@@ -167,7 +168,7 @@ pub enum HookTopic {
 
 /// `[front]` section.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct FrontSurface {
     /// Widgets mounted by the `WidgetHost`.
@@ -177,7 +178,7 @@ pub struct FrontSurface {
 
 /// A Web Component shown in the HUD.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct Widget {
     /// Identifier, unique within the plugin.
@@ -261,7 +262,7 @@ pub enum WidgetSlot {
 
 /// `[interface]` section: declarative data only.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct InterfaceSurface {
     /// A theme the user may choose in the settings (`theme.select`), one at
@@ -281,7 +282,7 @@ pub struct InterfaceSurface {
 
 /// A global keyboard shortcut.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct Shortcut {
     /// Identifier, unique within the plugin.
@@ -318,7 +319,7 @@ pub const THEME_TOKENS: &[&str] = &[
 
 /// One entry of the radial menu.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct RadialEntry {
     /// Identifier, unique within the plugin.
@@ -350,7 +351,7 @@ pub enum RadialAction {
 /// `JARVIS_SETTING_<KEY>`; a change restarts the plugin. Secrets are kept
 /// in the Windows Credential Manager and never sent back to the HUD.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct SettingDecl {
     /// Key, `[a-z0-9_-]+`, unique within the plugin.
@@ -456,7 +457,7 @@ pub enum ManifestError {
     #[error("summary {0:?}: write arguments as {{/pointer}}")]
     BadSummary(String),
     /// A tool both read-only and needing confirmation.
-    #[error("tool {0} cannot be read_only and need confirmation")]
+    #[error("tool {0} cannot be readOnly and need confirmation")]
     ReadOnlyConfirm(String),
     /// Two MCP servers or two widgets share a name.
     #[error("duplicate {kind} name {name}")]

@@ -23,6 +23,9 @@ tokio-util.workspace = true
 toml.workspace = true
 ts-rs.workspace = true
 
+[build-dependencies]
+syn.workspace = true
+
 [dev-dependencies]
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
 

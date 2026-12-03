@@ -16,10 +16,10 @@ pub enum ProfileKind {
     Light,
 }
 
-/// A model profile, from `[[profiles]]` in `config.toml`. Fields stay
-/// `snake_case`, as in the TOML file.
+/// A model profile, from `[[profiles]]` in `config.toml`. Fields are
+/// `camelCase` in TOML and JSON alike, like the rest of `config.toml`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct ModelProfile {
     /// Name, also its identifier.

@@ -2,7 +2,7 @@
 
 ## JAR-3 · CI follow-ups
 
-The implemented workflow is in `.github/workflows/ci.yml`; setup and current commands are in [setup.md](setup.md). These leads remain open rather than current decisions:
+The implemented workflow is in `.github/workflows/ci.yml`; setup and current commands are in [setup.md](../setup.md). These leads remain open rather than current decisions:
 
 - `cargo-nextest` once tests grow; it does not run doctests, so keep `cargo test --doc`.
 - ⚠️ sherpa-onnx downloads prebuilt libraries at build time (see [voice.md](voice.md)): cache them or set `SHERPA_ONNX_LIB_DIR` when the voice crate is implemented.

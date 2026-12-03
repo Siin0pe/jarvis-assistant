@@ -4,6 +4,7 @@ members = [
     "crates/jarvis-protocol",
     "crates/jarvis-core",
     "crates/jarvis-voice",
+    "crates/jarvis-storage",
     "crates/jarvis-cli",
     "crates/jarvis-shell/src-tauri",
 ]
@@ -20,6 +21,7 @@ publish = false
 [workspace.dependencies]
 # Internal crates
 jarvis-protocol = { path = "crates/jarvis-protocol" }
+jarvis-storage = { path = "crates/jarvis-storage" }
 
 # Async
 tokio = { version = "1", features = ["full"] }
@@ -35,6 +37,17 @@ toml = "1"
 # attribute only makes deserialization stricter and does not change the JSON shape,
 # so the generated TypeScript stays exact. Remove the feature to audit new warnings.
 ts-rs = { version = "12", features = ["serde-json-impl", "no-serde-warnings"] }
+# Build-time check of the protocol's serde attributes (crates/jarvis-protocol/build.rs).
+syn = { version = "2", features = ["full"] }
+
+# Storage
+# `bundled` compiles SQLite from source: no system SQLite needed on Windows.
+rusqlite = { version = "0.43", features = ["bundled"] }
+rusqlite_migration = "2.9"
+keyring-core = "1.1"
+windows-native-keyring-store = "1.1"
+dirs = "7"
+tempfile = "3"
 
 # Errors and logging
 anyhow = "1"

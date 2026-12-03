@@ -13,7 +13,7 @@ id = "jarvis.websearch"
 name = "Recherche web"
 version = "0.1.0"
 api = "1"
-default_enabled = true
+defaultEnabled = true
 permissions = ["network"]
 
 [engine]
@@ -21,8 +21,8 @@ mcp = [{ name = "search", bin = "jarvis-websearch" }]
 skills = "skills/"
 hooks = ["turn.after"]
 tools = [
-  { name = "search.save", confirm = "delete_file", confirm_when = "/overwrite", paths = ["/path"], summary = "Enregistrer dans {/path}" },
-  { name = "search.query", read_only = true, summary = "Chercher « {/query} »" },
+  { name = "search.save", confirm = "delete_file", confirmWhen = "/overwrite", paths = ["/path"], summary = "Enregistrer dans {/path}" },
+  { name = "search.query", readOnly = true, summary = "Chercher « {/query} »" },
 ]
 
 [front]
@@ -273,7 +273,7 @@ fn a_read_only_tool_needs_no_confirmation() {
     assert!(matches!(
         with(
             "confirm = \"delete_file\",",
-            "confirm = \"delete_file\", read_only = true,"
+            "confirm = \"delete_file\", readOnly = true,"
         ),
         Err(ManifestError::ReadOnlyConfirm(_))
     ));
@@ -410,13 +410,13 @@ fn shortcuts_need_a_modifier_and_one_key() {
 fn confirm_when_needs_confirm_and_a_pointer() {
     assert!(matches!(
         with(
-            "confirm_when = \"/overwrite\"",
-            "confirm_when = \"overwrite\""
+            "confirmWhen = \"/overwrite\"",
+            "confirmWhen = \"overwrite\""
         ),
         Err(ManifestError::BadPointer(_))
     ));
     assert!(matches!(
-        with("confirm = \"delete_file\", confirm_when", "confirm_when"),
+        with("confirm = \"delete_file\", confirmWhen", "confirmWhen"),
         Err(ManifestError::BadPointer(_))
     ));
 }
@@ -426,5 +426,15 @@ fn the_core_id_is_reserved() {
     assert!(matches!(
         with("id = \"jarvis.websearch\"", "id = \"jarvis.core\""),
         Err(ManifestError::BadId(_))
+    ));
+}
+
+#[test]
+fn snake_case_keys_are_refused() {
+    // The spec's example wrote `default_enabled`; the manifest is camelCase
+    // (ADR-0012), and an old-style key must fail, not be silently ignored.
+    assert!(matches!(
+        with("defaultEnabled = true", "default_enabled = true"),
+        Err(ManifestError::Parse(_))
     ));
 }
