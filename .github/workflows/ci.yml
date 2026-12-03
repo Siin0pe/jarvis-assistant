@@ -27,34 +27,57 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          fetch-depth: 2
+
+      - name: Install Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+
+      - name: Detect the jobs to run
+        id: changes
+        run: |
+          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
+            node .github/scripts/ci-changes.mjs --pull-request --expect-head "$env:PULL_REQUEST_HEAD_SHA"
+          } else {
+            node .github/scripts/ci-changes.mjs --all
+          }
+        env:
+          PULL_REQUEST_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
 
       - name: Install Rust stable
+        if: steps.changes.outputs.rust == 'true'
         run: |
           rustup toolchain install stable --profile minimal --component rustfmt clippy
           rustup default stable
           rustc --version
 
       - name: Cache Rust dependencies
+        if: steps.changes.outputs.rust == 'true'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Check formatting
+        if: steps.changes.outputs.rust == 'true'
         run: cargo fmt --all -- --check
 
       - name: Run Clippy
+        if: steps.changes.outputs.rust == 'true'
         run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 
       - name: Run Rust tests
+        if: steps.changes.outputs.rust == 'true'
         run: cargo test --workspace --all-features --locked
 
-      - name: Run Rust doctests
-        run: cargo test --workspace --all-features --doc --locked
-
       - name: Build Rust documentation
+        if: steps.changes.outputs.rust == 'true'
         run: cargo doc --workspace --no-deps --all-features --locked
         env:
           RUSTDOCFLAGS: "-D warnings"
 
       - name: Check generated protocol files
+        if: steps.changes.outputs.rust == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -74,6 +97,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          fetch-depth: 2
 
       - name: Install Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -82,13 +106,27 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
 
+      - name: Detect the jobs to run
+        id: changes
+        run: |
+          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
+            node .github/scripts/ci-changes.mjs --pull-request --expect-head "$env:PULL_REQUEST_HEAD_SHA"
+          } else {
+            node .github/scripts/ci-changes.mjs --all
+          }
+        env:
+          PULL_REQUEST_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
       - name: Install npm dependencies
+        if: steps.changes.outputs.frontend == 'true'
         run: npm ci
 
       - name: Type-check the HUD
+        if: steps.changes.outputs.frontend == 'true'
         run: npm run check
 
       - name: Build the HUD
+        if: steps.changes.outputs.frontend == 'true'
         run: npm run build
 
   msrv:
@@ -99,16 +137,38 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          fetch-depth: 2
+
+      - name: Install Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+
+      - name: Detect the jobs to run
+        id: changes
+        run: |
+          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
+            node .github/scripts/ci-changes.mjs --pull-request --expect-head "$env:PULL_REQUEST_HEAD_SHA"
+          } else {
+            node .github/scripts/ci-changes.mjs --all
+          }
+        env:
+          PULL_REQUEST_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
 
       - name: Install Rust 1.92
+        if: steps.changes.outputs.msrv == 'true'
         run: |
           rustup toolchain install 1.92 --profile minimal
           rustup run 1.92 rustc --version
 
       - name: Cache Rust dependencies
+        if: steps.changes.outputs.msrv == 'true'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Check the MSRV
+        if: steps.changes.outputs.msrv == 'true'
         run: cargo +1.92 check --workspace --all-targets --all-features --locked
 
   supply-chain:
@@ -119,44 +179,63 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-
-      - name: Install Rust stable
-        run: |
-          rustup toolchain install stable --profile minimal
-          rustup default stable
-          rustc --version
-
-      - name: Cache Rust dependencies
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+          fetch-depth: 2
 
       - name: Install Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: package-lock.json
+
+      - name: Detect the jobs to run
+        id: changes
+        run: |
+          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
+            node .github/scripts/ci-changes.mjs --pull-request --expect-head "$env:PULL_REQUEST_HEAD_SHA"
+          } else {
+            node .github/scripts/ci-changes.mjs --all
+          }
+        env:
+          PULL_REQUEST_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
+      - name: Install Rust stable
+        if: steps.changes.outputs.supplyChain == 'true'
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc --version
 
       - name: Install cargo-deny
+        if: steps.changes.outputs.supplyChain == 'true'
         uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2
         with:
           tool: cargo-deny
 
       - name: Test the Tauri version checker
+        if: steps.changes.outputs.supplyChain == 'true'
         run: node --test .github/scripts/check-tauri-versions.test.mjs
 
+      - name: Test the change detector
+        if: steps.changes.outputs.supplyChain == 'true'
+        run: node --test .github/scripts/ci-changes.test.mjs .github/scripts/ci-changes/classify.test.mjs .github/scripts/ci-changes/git.test.mjs
+
       - name: Check Tauri versions
+        if: steps.changes.outputs.supplyChain == 'true'
         run: node .github/scripts/check-tauri-versions.mjs
 
       - name: Check dependency advisories
+        if: steps.changes.outputs.supplyChain == 'true'
         run: cargo deny --all-features check advisories
 
       - name: Check dependency licenses
+        if: steps.changes.outputs.supplyChain == 'true'
         run: cargo deny --all-features check licenses
 
       - name: Check dependency bans
+        if: steps.changes.outputs.supplyChain == 'true'
         run: cargo deny --all-features check bans
 
       - name: Check dependency sources
+        if: steps.changes.outputs.supplyChain == 'true'
         run: cargo deny --all-features check sources
 
   tauri-build:
@@ -167,15 +246,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-
-      - name: Install Rust stable
-        run: |
-          rustup toolchain install stable --profile minimal
-          rustup default stable
-          rustc --version
-
-      - name: Cache Rust dependencies
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+          fetch-depth: 2
 
       - name: Install Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -184,8 +255,34 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
 
+      - name: Detect the jobs to run
+        id: changes
+        run: |
+          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
+            node .github/scripts/ci-changes.mjs --pull-request --expect-head "$env:PULL_REQUEST_HEAD_SHA"
+          } else {
+            node .github/scripts/ci-changes.mjs --all
+          }
+        env:
+          PULL_REQUEST_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
+      - name: Install Rust stable
+        if: steps.changes.outputs.tauriBuild == 'true'
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc --version
+
+      - name: Cache Rust dependencies
+        if: steps.changes.outputs.tauriBuild == 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
       - name: Install npm dependencies
+        if: steps.changes.outputs.tauriBuild == 'true'
         run: npm ci
 
       - name: Build Tauri
+        if: steps.changes.outputs.tauriBuild == 'true'
         run: npm run tauri build

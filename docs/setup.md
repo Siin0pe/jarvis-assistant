@@ -40,13 +40,15 @@ The `CI` workflow in `.github/workflows/ci.yml` runs on every pull request to `m
 
 | Job | Checks |
 |---|---|
-| Rust | Formatting, Clippy with warnings denied, tests, doctests, documentation and generated protocol files |
+| Rust | Formatting, Clippy with warnings denied, tests including doctests, documentation and generated protocol files |
 | Frontend | `npm ci`, `npm run check` and `npm run build` |
 | MSRV | `cargo +1.92 check --workspace --all-targets --all-features --locked` |
 | Supply chain | Tauri version alignment and cargo-deny advisories, licenses, bans and sources |
 | Tauri build | `npm run tauri build`, including the NSIS bundle |
 
-The workflow pins Node through `.node-version` and third-party actions through full commit SHAs. Cargo and npm caches are enabled. The generated-file check fails on both modified and untracked files; run `cargo test --workspace --all-features` and commit the result if it fails.
+The workflow pins Node through `.node-version` and third-party actions through full commit SHAs. Rust caches serve the Rust, MSRV and Tauri build jobs and are saved only on `main`; the Supply chain job has no Cargo cache, and the npm cache stays enabled on the Frontend and Tauri build jobs only. `cargo test` runs the doctests, so the workflow has no separate doctest step. The generated-file check fails on both modified and untracked files; run `cargo test --workspace --all-features` and commit the result if it fails.
+
+Each job starts by running the change detector `.github/scripts/ci-changes.mjs` (tested with `node --test .github/scripts/ci-changes.test.mjs`), which decides which business steps the change needs. On a pull request it classifies the paths of the merge commit that `actions/checkout` leaves at HEAD; on a push to `main` and on `workflow_dispatch` it requests every job. Business steps are skipped by an `if` on the detector's output, but the five job names — and therefore the five required checks on `main` — never change. The detector is fail-open: a Git error, an empty diff or an unknown path requests the five jobs, and a failure to write its output fails the step instead of running with every business step skipped.
 
 The dependency policy is in `deny.toml`. Tauri version alignment is defined by [ADR-0011](decisions/ADR-0011-tauri-version-alignment.md) and checked by `.github/scripts/check-tauri-versions.mjs`; run its tests with `node --test .github/scripts/check-tauri-versions.test.mjs`.
 

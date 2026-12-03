@@ -55,6 +55,7 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 - **Never await a passing state on a `watch` channel**: it keeps only the latest value, so a fast restart replaced `starting` with `ready` and a test waited 5 s for nothing. Wait for something that cannot be missed (a count), then for the final state.
 - **Run `cmd /C` with one word per argument**: a single argument with spaces is quoted in a way `cmd` misreads, and the command silently did nothing.
 - **Prove a process was killed by its timing, not its exit code**: a process killed by closing its Windows job object reported success (code 0), and a test asserting a failure code failed on correct code.
+- **A YAML parser drops comments**: compare the raw lines when a check depends on an inline comment such as the action version (`uses: owner/action@sha # v7`).
 
 ## Numbers from the specification
 
