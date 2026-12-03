@@ -65,5 +65,6 @@ print_stderr = "warn"
 codegen-units = 1
 lto = true
 opt-level = 3
-panic = "abort"
+# Keep the default `panic = "unwind"`: core, voice and HUD share one process, so a
+# panic in one tokio task must be caught and logged instead of killing the app.
 strip = true
