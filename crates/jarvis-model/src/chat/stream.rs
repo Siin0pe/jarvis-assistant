@@ -1,0 +1,205 @@
+//! [`ChatStream`]: reads the answer of a chat request, event by event.
+
+use std::collections::VecDeque;
+
+use jarvis_protocol::TokenUsage;
+use reqwest::Response;
+
+use super::sse::SseDecoder;
+use super::wire::{Chunk, Timings, ToolCallDelta, Usage};
+use super::{ChatError, ChatEvent, ChatFinish, FinishReason, RequestedToolCall};
+
+/// The streamed answer of a chat request. Drop it to interrupt the request.
+#[derive(Debug)]
+pub struct ChatStream {
+    response: Response,
+    decoder: SseDecoder,
+    ready: VecDeque<ChatEvent>,
+    calls: Vec<PartialCall>,
+    reason: Option<FinishReason>,
+    usage: Option<Usage>,
+    timings: Option<Timings>,
+    finished: bool,
+}
+
+/// A tool call being rebuilt from its pieces.
+#[derive(Debug, Default)]
+struct PartialCall {
+    id: Option<String>,
+    name: String,
+    arguments: String,
+}
+
+impl ChatStream {
+    pub(super) fn new(response: Response) -> Self {
+        Self {
+            response,
+            decoder: SseDecoder::default(),
+            ready: VecDeque::new(),
+            calls: Vec::new(),
+            reason: None,
+            usage: None,
+            timings: None,
+            finished: false,
+        }
+    }
+
+    /// The next event, or `None` after [`ChatEvent::Finished`].
+    ///
+    /// # Errors
+    ///
+    /// [`ChatError::Connection`] when the connection breaks, and
+    /// [`ChatError::Protocol`] when a chunk cannot be read or the stream
+    /// ends before the model finished.
+    pub async fn next(&mut self) -> Result<Option<ChatEvent>, ChatError> {
+        loop {
+            if let Some(event) = self.ready.pop_front() {
+                return Ok(Some(event));
+            }
+            if self.finished {
+                return Ok(None);
+            }
+            let bytes = self
+                .response
+                .chunk()
+                .await
+                .map_err(|err| ChatError::Connection(err.to_string()))?;
+            match bytes {
+                Some(bytes) => {
+                    let payloads = self
+                        .decoder
+                        .feed(&bytes)
+                        .map_err(|err| ChatError::Protocol(err.to_string()))?;
+                    for payload in payloads {
+                        self.read(&payload)?;
+                    }
+                }
+                // Closed without `[DONE]`: fine once the model has finished.
+                None if self.reason.is_some() => self.finish(),
+                None => {
+                    return Err(ChatError::Protocol(
+                        "the stream ended before the answer".to_owned(),
+                    ));
+                }
+            }
+        }
+    }
+
+    /// Takes one `data:` payload.
+    fn read(&mut self, payload: &str) -> Result<(), ChatError> {
+        if self.finished {
+            return Ok(());
+        }
+        if payload.trim() == "[DONE]" {
+            self.finish();
+            return Ok(());
+        }
+        let chunk: Chunk =
+            serde_json::from_str(payload).map_err(|err| ChatError::Protocol(err.to_string()))?;
+        self.usage = chunk.usage.or(self.usage);
+        self.timings = chunk.timings.or(self.timings);
+        for choice in chunk.choices {
+            let delta = choice.delta;
+            if let Some(text) = delta.reasoning_content.filter(|text| !text.is_empty()) {
+                self.ready.push_back(ChatEvent::Reasoning(text));
+            }
+            if let Some(text) = delta.content.filter(|text| !text.is_empty()) {
+                self.ready.push_back(ChatEvent::Text(text));
+            }
+            for piece in delta.tool_calls {
+                self.add_piece(piece)?;
+            }
+            if let Some(reason) = choice.finish_reason {
+                self.reason = Some(finish_reason(&reason));
+            }
+        }
+        Ok(())
+    }
+
+    /// Appends a piece to the call its `index` names. A new call takes the
+    /// next index: a jump is refused, so a bogus index cannot make the
+    /// stream allocate without limit.
+    fn add_piece(&mut self, piece: ToolCallDelta) -> Result<(), ChatError> {
+        if piece.index == self.calls.len() {
+            self.calls.push(PartialCall::default());
+        }
+        let Some(call) = self.calls.get_mut(piece.index) else {
+            return Err(ChatError::Protocol(format!(
+                "tool call index {} skips a call",
+                piece.index
+            )));
+        };
+        if let Some(id) = piece.id {
+            call.id = Some(id);
+        }
+        if let Some(function) = piece.function {
+            call.name.push_str(&function.name.unwrap_or_default());
+            call.arguments
+                .push_str(&function.arguments.unwrap_or_default());
+        }
+        Ok(())
+    }
+
+    /// Queues [`ChatEvent::Finished`] with everything gathered.
+    fn finish(&mut self) {
+        let tool_calls: Vec<RequestedToolCall> = std::mem::take(&mut self.calls)
+            .into_iter()
+            .enumerate()
+            .map(|(index, call)| RequestedToolCall {
+                id: call.id.unwrap_or_else(|| format!("call_{index}")),
+                name: call.name,
+                arguments: call.arguments,
+            })
+            .collect();
+        let reason = self.reason.take().unwrap_or(if tool_calls.is_empty() {
+            FinishReason::Stop
+        } else {
+            FinishReason::ToolCalls
+        });
+        let usage = self.usage.map(|usage| TokenUsage {
+            prompt_tokens: usage.prompt_tokens,
+            completion_tokens: usage.completion_tokens,
+            tokens_per_second: self.timings.and_then(|timings| {
+                #[allow(
+                    clippy::cast_possible_truncation,
+                    reason = "a speed shown in the HUD needs no f64 precision"
+                )]
+                timings.predicted_per_second.map(|speed| speed as f32)
+            }),
+        });
+        self.ready.push_back(ChatEvent::Finished(ChatFinish {
+            reason,
+            tool_calls,
+            usage,
+        }));
+        self.finished = true;
+    }
+}
+
+fn finish_reason(reason: &str) -> FinishReason {
+    match reason {
+        "stop" => FinishReason::Stop,
+        // llama.cpp's function-calling doc shows "tool" in an example;
+        // OpenAI's reference says "tool_calls".
+        "tool_calls" | "tool" => FinishReason::ToolCalls,
+        "length" => FinishReason::Length,
+        other => FinishReason::Other(other.to_owned()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_every_finish_reason() {
+        assert_eq!(finish_reason("stop"), FinishReason::Stop);
+        assert_eq!(finish_reason("tool_calls"), FinishReason::ToolCalls);
+        assert_eq!(finish_reason("tool"), FinishReason::ToolCalls);
+        assert_eq!(finish_reason("length"), FinishReason::Length);
+        assert_eq!(
+            finish_reason("content_filter"),
+            FinishReason::Other("content_filter".into())
+        );
+    }
+}

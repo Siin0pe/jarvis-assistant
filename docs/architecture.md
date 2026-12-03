@@ -44,7 +44,7 @@ Design principles (spec §5):
 | `jarvis-protocol` | lib | Shared types, events and traits (`Engine`, `VoiceLink`, `ModelServer`) and mocks. Source of the TypeScript bindings | Built (JAR-2). Mocks behind the `mock` feature |
 | `jarvis-core` | lib | Orchestrator, session manager, event bus, agent loop, tool registry, permission gate, plugin host, model profiles, memory | Built as an empty crate. Content: JAR-6 to JAR-10, `ProfileManager` in JAR-43 |
 | `jarvis-storage` | lib | Data folder, `config.toml` and `permissions.toml`, SQLite database of sessions, turns and memory, secrets in the Windows Credential Manager | Built (JAR-4) |
-| `jarvis-model` | lib | `LlamaServerManager`: starts, watches and restarts the local llama-server ([ADR-0013](decisions/ADR-0013-model-server-supervision.md)). The chat client joins it in JAR-6 | Built (JAR-5) |
+| `jarvis-model` | lib | `LlamaServerManager`: starts, watches and restarts the local llama-server ([ADR-0013](decisions/ADR-0013-model-server-supervision.md)). `LlamaClient`: streamed chat requests to it | Built (JAR-5, JAR-44) |
 | `jarvis-voice` | lib | Audio capture, wake word, VAD, speech recognition, synthesis, listening states | Built as an empty crate. Content: JAR-12 to JAR-16 |
 | `jarvis-cli` | bin `jarvis` | Command-line client (`jarvis status`, `jarvis ask …`) over a Windows named pipe | Built, prints its version. Content: JAR-11 |
 | `jarvis-shell` | Tauri app | The application binary and the HUD frontend (`crates/jarvis-shell/`, Rust side in `src-tauri/`) | Built, opens an empty window |
@@ -95,7 +95,9 @@ Status: **planned** (JAR-6, JAR-8, JAR-9).
 
 ## Agent loop
 
-Status: **planned** (JAR-6). Custom loop in Rust behind the `Engine` trait ([ADR-0003](decisions/ADR-0003-custom-agent-loop.md)).
+Status: **planned** (JAR-6: JAR-45 sentence splitter, JAR-46 loop, JAR-47 orchestrator and event bus); the chat client is **built** (JAR-44). Custom loop in Rust behind the `Engine` trait ([ADR-0003](decisions/ADR-0003-custom-agent-loop.md)).
+
+The chat client, `LlamaClient` in `jarvis-model`, sends `/v1/chat/completions` with `stream: true`, the API key as a bearer token, `stream_options.include_usage`, thinking on or off through `chat_template_kwargs.enable_thinking`, and, when tools are sent, `parallel_tool_calls` (the calls of one answer form one plan). Images go as `image_url` data URIs. It streams text and thinking, rebuilds tool calls from their pieces, and ends with the finish reason, the tool calls with their arguments as raw text (the loop parses them and retries a malformed call once), and the token counts and speed. Dropping the stream closes the request.
 
 | Setting | Value (spec §6.2) |
 |---|---|
@@ -110,7 +112,7 @@ Status: **planned** (JAR-6). Custom loop in Rust behind the `Engine` trait ([ADR
 
 ## Model server
 
-Status: **built** in `jarvis-model` (JAR-5) for starting and supervising the server ([ADR-0013](decisions/ADR-0013-model-server-supervision.md)); profile switching is JAR-43, the chat client JAR-6. Model choices from spec §6.3, to be confirmed by the S1 spike (JAR-41).
+Status: **built** in `jarvis-model` (JAR-5) for starting and supervising the server ([ADR-0013](decisions/ADR-0013-model-server-supervision.md)); profile switching is JAR-43; the chat client is `LlamaClient` (JAR-44). Model choices from spec §6.3, to be confirmed by the S1 spike (JAR-41).
 
 | Setting | Value |
 |---|---|

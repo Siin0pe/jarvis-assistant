@@ -17,7 +17,17 @@ Sources: [llama-server README](https://github.com/ggml-org/llama.cpp/blob/master
 
 ## JAR-6 · AgentLoop
 
-- 🧪 **Streaming of `tool_calls` deltas** is not documented for the chat endpoint. Test it first: the loop streams text and tool calls in the same response.
+The chat client is built (JAR-44, `LlamaClient`). Checked in the [server README](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md) on 2026-12-03:
+
+- ✅ Per-request `chat_template_kwargs` (for example `{"enable_thinking": false}`), `reasoning_effort` (`none` disables thinking), `parallel_tool_calls`.
+- ✅ Images as `image_url` parts: remote URL, base64 or `data:image/...;base64` URI.
+- ✅ The response carries `usage` and `timings` (`predicted_per_second`, `prompt_n`, `cache_n`); thinking comes back in `reasoning_content`.
+- ✅ Errors use the OpenAI shape, for example `{"error": {"code": 401, "message": "Invalid API Key", "type": "authentication_error"}}`; the key goes in `Authorization: Bearer`.
+- ✅ The stream may carry SSE comment pings (`sse_ping_interval`): skip lines that start with `:`.
+- 🧪 **Streaming of `tool_calls` deltas** is not documented for llama-server: the client follows OpenAI's chunk format (`index`, `id`, `function.name`, `function.arguments` pieces). The S1 spike (JAR-41) checks it, along with `finish_reason` (llama.cpp's function-calling doc shows `"tool"` in an example, OpenAI says `"tool_calls"`; both are accepted).
+- 🧪 **Qwen3 is not among the native tool-call formats** of the function-calling doc: it falls back to the generic format. S1 measures how reliable that is.
+- 🧪 Tool names with a dot (`files.delete`): OpenAI restricts function names to letters, digits, `_` and `-`; whether llama-server's templates accept dots is to check in S1. The loop (JAR-46) can map names if needed.
+- 🧪 Whether llama-server stops generating when the client closes the connection (interruption, < 200 ms): to measure in S1 and JAR-47.
 - 🧪 Behavior when the model emits thinking with no answer and no tool call: the loop must handle it, even with thinking off by default.
 
 ## JAR-7 · ToolRegistry and PluginHost
