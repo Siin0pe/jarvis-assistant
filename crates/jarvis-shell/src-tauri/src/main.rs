@@ -3,6 +3,6 @@
 // Prevents an extra console window on Windows in release. DO NOT REMOVE.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-fn main() {
-    jarvis_shell_lib::run();
+fn main() -> tauri::Result<()> {
+    jarvis_shell_lib::run()
 }
