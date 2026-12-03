@@ -58,7 +58,7 @@ Each rule below was violated by generated code once. Check your change against a
 - Input from the model and from the webview is untrusted: parse it into typed structs with `#[serde(deny_unknown_fields)]`, canonicalize paths before checking them, and execute exactly the value that was approved ([ADR-0007](docs/decisions/ADR-0007-permission-gate-and-tool-inputs.md)).
 - Never render model or tool data with Svelte's `{@html}`.
 - Windows-only code sits behind a trait, in a `#[cfg(windows)]` submodule. Write nothing for other systems ([ADR-0001](docs/decisions/ADR-0001-windows-only.md)).
-- No `unwrap()` / `expect()` outside tests; every `#[allow]` has a `reason = "..."`; every public item is documented.
+- No `unwrap()` / `expect()` outside tests; every `#[allow]` has a `reason = "..."` (clippy `allow_attributes_without_reason`), never a comment; every public item is documented.
 - Errors: `thiserror` in libraries, `anyhow` in binaries; logging with `tracing`.
 - Dependencies: stable releases only; keep the `tauri` crate and the `@tauri-apps/*` npm packages on the same minor version ([ADR-0008](docs/decisions/ADR-0008-dependency-version-policy.md)).
 - All repository content (code, comments, docs, commit messages) is in English.

@@ -42,7 +42,7 @@ fn plan() -> ToolPlan {
     }
 }
 
-#[allow(clippy::unwrap_used)] // test helper
+#[allow(clippy::unwrap_used, reason = "test helper")]
 fn type_of<T: serde::Serialize>(value: &T) -> String {
     serde_json::to_value(value).unwrap()["type"]
         .as_str()
@@ -51,7 +51,7 @@ fn type_of<T: serde::Serialize>(value: &T) -> String {
 }
 
 #[test]
-#[allow(clippy::too_many_lines)] // one case per event
+#[allow(clippy::too_many_lines, reason = "one case per event")]
 fn events_use_spec_names() {
     let cases = [
         (
@@ -252,7 +252,7 @@ fn voice_events_use_spec_names() {
 }
 
 #[test]
-#[allow(clippy::too_many_lines)] // one case per command
+#[allow(clippy::too_many_lines, reason = "one case per command")]
 fn commands_use_spec_names() {
     let plugin = || PluginId::new("jarvis.mail");
     let cases = [

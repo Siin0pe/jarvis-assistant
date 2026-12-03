@@ -377,7 +377,10 @@ pub fn idle_events() -> Vec<EventEnvelope> {
 /// minutes" snoozes it without the wake word, then the plugin closes the
 /// notice.
 #[must_use]
-#[allow(clippy::too_many_lines)] // one long scenario reads better in one piece
+#[allow(
+    clippy::too_many_lines,
+    reason = "one long scenario reads better in one piece"
+)]
 pub fn reminder_notice() -> Vec<EventEnvelope> {
     let plugin = || PluginId::new("jarvis.reminders");
     let snooze = ToolCall {
