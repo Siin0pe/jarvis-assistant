@@ -3,6 +3,7 @@ import type { ListenState } from "./ListenState";
 import type { ModelHealth } from "./ModelHealth";
 import type { ModelProfileId } from "./ModelProfileId";
 import type { PermissionRequest } from "./PermissionRequest";
+import type { PluginId } from "./PluginId";
 import type { SessionId } from "./SessionId";
 import type { TurnId } from "./TurnId";
 import type { VoiceMode } from "./VoiceMode";
@@ -42,4 +43,8 @@ profile: ModelProfileId,
 /**
  * Model server state.
  */
-model: ModelHealth, };
+model: ModelHealth, 
+/**
+ * Plugin whose theme is used, `None` for the Jarvis theme.
+ */
+theme: PluginId | null, };

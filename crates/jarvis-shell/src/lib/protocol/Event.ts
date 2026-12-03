@@ -134,7 +134,11 @@ health: ModelHealth, } | { "type": "profile.changed",
 /**
  * The new profile.
  */
-profile: ModelProfileId, } | { "type": "voice.output", 
+profile: ModelProfileId, } | { "type": "theme.changed", 
+/**
+ * The plugin whose theme is used, `None` for the Jarvis theme.
+ */
+pluginId: PluginId | null, } | { "type": "voice.output", 
 /**
  * `false`: answers are text only.
  */

@@ -64,13 +64,13 @@ Scripted event streams for working on the HUD without the core are written by `c
 | Channel | Transport | Content |
 |---|---|---|
 | Voice ↔ core | tokio channels | `voice.*` events, `tts.*` commands |
-| HUD ↔ core | Tauri IPC | Events; commands `status`, `turn.submit`, `turn.interrupt`, `permission.decide`, `speech.stop`, `permission.settings` / `update`, `profile.list` / `select`, `plugin.list` / `enable` / `disable`, `listen.wake` / `pause` / `stop`, `voice.set_mode` / `ptt` / `output`, `history.list` / `get`, `memory.list` / `forget` / `clear` |
+| HUD ↔ core | Tauri IPC | Events; commands `status`, `turn.submit`, `turn.interrupt`, `tool.run`, `permission.decide`, `speech.stop`, `permission.settings` / `update`, `profile.list` / `select`, `plugin.list` / `enable` / `disable` / `settings` / `configure`, `theme.select`, `listen.wake` / `pause` / `stop`, `voice.set_mode` / `ptt` / `output`, `history.list` / `get`, `memory.list` / `forget` / `clear` |
 | Core → llama-server | HTTP on 127.0.0.1 | OpenAI-compatible chat (`/v1/chat/completions`, streamed), health (`/health`) |
 | Core ↔ plugins | MCP over stdio | Plugin tools, called by the agent loop |
 | HUD ↔ plugin widgets | `postMessage` | Events allowed by the plugin manifest |
 | CLI → core | Windows named pipe | Same commands as the HUD |
 
-Events published by the core: `turn.started`, `turn.delta`, `tool.plan`, `tool.call`, `tool.progress`, `tool.result`, `permission.request`, `permission.decision`, `turn.ended`, `speech.state`, `listen.state`, `telemetry.tick`, `plugin.state`, `model.health`, `profile.changed`, `voice.output`. Voice events: `voice.wake`, `voice.final`, `voice.bargein`, `tts.started`, `tts.ended`. Voice commands: `tts.speak(text, turn_id)`, `tts.stop()`, `voice.set_mode(listen | muted | ptt)`.
+Events published by the core: `turn.started`, `turn.delta`, `tool.plan`, `tool.call`, `tool.progress`, `tool.result`, `permission.request`, `permission.decision`, `turn.ended`, `speech.state`, `listen.state`, `telemetry.tick`, `plugin.state`, `model.health`, `profile.changed`, `voice.output`, `theme.changed`. Voice events: `voice.wake`, `voice.final`, `voice.bargein`, `tts.started`, `tts.ended`. Voice commands: `tts.speak(text, turn_id)`, `tts.stop()`, `voice.set_mode(listen | muted | ptt)`.
 Every event carries the `turn_id` and a monotonic timestamp, so logs from all components can be joined.
 
 Main domain types (spec §7): `Session`, `Turn`, `ToolCall`, `TurnStatus` (running, waiting for permission, done, interrupted, failed), `ListenState` (idle, active, paused), `Decision` (allow, deny, ask), `ValidationMode` (off, sensitive, actions, all), `ToolPlan`, `MemoryItem`, `ModelProfile`, `PluginManifest`.
@@ -137,9 +137,12 @@ A plugin contributes to up to three surfaces:
 
 | Surface | What it brings | Runs as |
 |---|---|---|
-| Engine | MCP server (tools), Markdown skills, turn hooks | Child process launched by the plugin host |
-| Front | Widgets in `panel.left`, `panel.right`, `dock.bottom`, `overlay.toast` | Web Component in a sandboxed iframe |
-| Interface | Theme, layout, radial menu commands | Declarative data |
+| Engine | MCP server (tools), Markdown skills, turn hooks, tool policies (confirmation, read-only, summary, path arguments) | Child process launched by the plugin host |
+| Front | Widgets in `panel.left`, `panel.right`, `dock.bottom`, `overlay.toast`; each declares the events it receives and the commands it may send | Web Component in a sandboxed iframe |
+| Interface | A theme (closed list of colour tokens) the user may select; radial menu entries that send a prompt, run a tool or open a widget | Declarative data |
+| Settings | Typed settings filled in the HUD (`plugin.settings`, `plugin.configure`) | Passed to the MCP servers as `JARVIS_SETTING_<KEY>`; secrets in the Credential Manager |
+
+Widgets see only what they need: tool and card events for their own plugin's calls, the conversation (`turn.started`, `turn.delta`) only with the `conversation` right, states and telemetry freely. They may send `turn.submit`, `turn.interrupt`, `speech.stop`, `listen.wake` and `tool.run`, as declared; the widget host refuses anything else and sets the plugin id of `tool.run` itself. A tool run from a widget or the radial menu starts a turn and is announced and validated like any other call.
 
 Planned built-in plugins: `jarvis.websearch`, `jarvis.files` (files and screen), `jarvis.office`, `jarvis.mail`, `jarvis.agenda`, `jarvis.writing`, `jarvis.study`.
 A plugin that crashes is restarted three times, then disabled with a notification.

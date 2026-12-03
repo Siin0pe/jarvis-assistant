@@ -18,6 +18,15 @@ entry: string,
  */
 slot: WidgetSlot, 
 /**
- * Core events forwarded to the widget through `postMessage`.
+ * Core events forwarded to the widget through `postMessage`, filtered
+ * by [`event_scope`]: tool and permission events only for this plugin's
+ * own calls, conversation events only with the `conversation` right.
  */
-events: Array<string>, };
+events: Array<string>, 
+/**
+ * Commands the widget may send, among [`WIDGET_COMMANDS`]. The HUD's
+ * `WidgetHost` refuses any other, and stamps `pluginId` on `tool.run`
+ * itself: a widget only runs its own plugin's tools, and they go through
+ * the announcement and validation like any other call.
+ */
+commands: Array<string>, };

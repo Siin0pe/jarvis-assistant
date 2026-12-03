@@ -85,6 +85,9 @@ pub struct McpServerSpec {
     pub command: String,
     /// Arguments.
     pub args: Vec<String>,
+    /// Environment: the plugin's settings as `JARVIS_SETTING_<KEY>`, secrets
+    /// included. Never logged.
+    pub env: Vec<(String, String)>,
 }
 
 /// What a plugin brings to the engine, registered when it is enabled.

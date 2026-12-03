@@ -3,6 +3,7 @@ import type { EngineSurface } from "./EngineSurface";
 import type { FrontSurface } from "./FrontSurface";
 import type { InterfaceSurface } from "./InterfaceSurface";
 import type { PluginMeta } from "./PluginMeta";
+import type { SettingDecl } from "./SettingDecl";
 
 /**
  * A plugin manifest.
@@ -23,4 +24,8 @@ front: FrontSurface | null,
 /**
  * Interface surface: theme and radial menu.
  */
-interface: InterfaceSurface | null, };
+interface: InterfaceSurface | null, 
+/**
+ * Settings the user fills in the HUD (`[[settings]]`).
+ */
+settings: Array<SettingDecl>, };

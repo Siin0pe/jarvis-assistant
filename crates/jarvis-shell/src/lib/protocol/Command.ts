@@ -5,11 +5,13 @@ import type { PermissionSettings } from "./PermissionSettings";
 import type { PlanId } from "./PlanId";
 import type { PluginId } from "./PluginId";
 import type { SessionId } from "./SessionId";
+import type { SettingValue } from "./SettingValue";
 import type { ToolCallId } from "./ToolCallId";
 import type { TurnId } from "./TurnId";
 import type { UserDecision } from "./UserDecision";
 import type { UserInput } from "./UserInput";
 import type { VoiceMode } from "./VoiceMode";
+import type { JsonValue } from "./serde_json/JsonValue";
 
 /**
  * Commands accepted by the core (spec §6.7).
@@ -59,7 +61,39 @@ mode: VoiceMode, } | { "type": "voice.ptt",
 /**
  * `true` on press, `false` on release.
  */
-pressed: boolean, } | { "type": "speech.stop" } | { "type": "voice.output", 
+pressed: boolean, } | { "type": "tool.run", 
+/**
+ * The plugin that owns the button.
+ */
+pluginId: PluginId, 
+/**
+ * The tool, listed in the plugin's `[engine] tools`.
+ */
+tool: string, 
+/**
+ * Its arguments.
+ */
+arguments: JsonValue, 
+/**
+ * Label of the button or entry, kept as the turn's input.
+ */
+label: string, } | { "type": "plugin.settings", 
+/**
+ * The plugin.
+ */
+pluginId: PluginId, } | { "type": "plugin.configure", 
+/**
+ * The plugin.
+ */
+pluginId: PluginId, 
+/**
+ * Values by key.
+ */
+values: { [key in string]: SettingValue | null }, } | { "type": "theme.select", 
+/**
+ * The plugin whose `[interface] tokens` apply.
+ */
+pluginId: PluginId | null, } | { "type": "speech.stop" } | { "type": "voice.output", 
 /**
  * `false`: answers are text only.
  */

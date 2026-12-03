@@ -29,6 +29,7 @@ pub const EVENT_TYPES: &[&str] = &[
     "model.health",
     "profile.changed",
     "voice.output",
+    "theme.changed",
 ];
 
 /// An event with what every component needs to join logs (ENF-10).
@@ -176,6 +177,12 @@ pub enum Event {
     ProfileChanged {
         /// The new profile.
         profile: ModelProfileId,
+    },
+    /// The theme changed (`theme.select`).
+    #[serde(rename = "theme.changed")]
+    ThemeChanged {
+        /// The plugin whose theme is used, `None` for the Jarvis theme.
+        plugin_id: Option<PluginId>,
     },
     /// The assistant's voice was cut or restored (EF-14), by `voice.output`
     /// or by a spoken request.

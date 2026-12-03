@@ -37,7 +37,11 @@ pub use permission::{
     Decision, PermissionReason, PermissionRequest, PermissionRule, PermissionSettings, PlannedCall,
     ToolPlan, UserDecision, ValidationMode,
 };
-pub use plugin::{ManifestError, PLUGIN_API, PluginInfo, PluginManifest, PluginState, ToolPolicy};
+pub use plugin::{
+    EventScope, ManifestError, PLUGIN_API, PluginInfo, PluginManifest, PluginState, RadialAction,
+    RadialEntry, SettingDecl, SettingKind, SettingValue, THEME_TOKENS, ToolPolicy, WIDGET_COMMANDS,
+    event_scope,
+};
 pub use tool::{ToolCall, ToolContent, ToolResult, ToolSpec};
 pub use traits::{
     Engine, EngineError, EngineEvent, McpServerSpec, ModelError, ModelServer, PluginEngineSpec,

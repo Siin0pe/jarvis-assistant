@@ -15,7 +15,9 @@ use crate::ids::{MemoryId, ModelProfileId, PlanId, PluginId, SessionId, ToolCall
 use crate::memory::MemoryItem;
 use crate::model::{ModelHealth, ModelProfile};
 use crate::permission::{PermissionRequest, PermissionSettings, UserDecision};
-use crate::plugin::PluginInfo;
+use std::collections::BTreeMap;
+
+use crate::plugin::{PluginInfo, SettingValue};
 use crate::turn::{Session, SessionSummary, UserInput};
 use crate::voice::{ListenState, VoiceMode};
 
@@ -119,6 +121,42 @@ pub enum Command {
         /// `true` on press, `false` on release.
         pressed: bool,
     },
+    /// Run one tool of a plugin without asking the model: a widget button
+    /// or a radial menu entry. Starts a turn (`UserInput::Action`); the call
+    /// is announced and validated like any other. Sent by the HUD's
+    /// `WidgetHost`, which sets `pluginId` itself: the tool must belong to it.
+    #[serde(rename = "tool.run")]
+    ToolRun {
+        /// The plugin that owns the button.
+        plugin_id: PluginId,
+        /// The tool, listed in the plugin's `[engine] tools`.
+        tool: String,
+        /// Its arguments.
+        arguments: serde_json::Value,
+        /// Label of the button or entry, kept as the turn's input.
+        label: String,
+    },
+    /// Read a plugin's settings, for its settings screen.
+    #[serde(rename = "plugin.settings")]
+    PluginSettings {
+        /// The plugin.
+        plugin_id: PluginId,
+    },
+    /// Change a plugin's settings; `null` removes a value. Checked against
+    /// the manifest's `[[settings]]`; the plugin restarts if it runs.
+    #[serde(rename = "plugin.configure")]
+    PluginConfigure {
+        /// The plugin.
+        plugin_id: PluginId,
+        /// Values by key.
+        values: BTreeMap<String, Option<SettingValue>>,
+    },
+    /// Use a plugin's theme, or `null` for the Jarvis theme.
+    #[serde(rename = "theme.select")]
+    ThemeSelect {
+        /// The plugin whose `[interface] tokens` apply.
+        plugin_id: Option<PluginId>,
+    },
     /// Stop the sentence being spoken, and the rest of this answer's speech,
     /// without stopping the turn: the text keeps coming in the HUD.
     #[serde(rename = "speech.stop")]
@@ -205,6 +243,13 @@ pub enum CommandOutcome {
     Session {
         /// The full conversation.
         session: Session,
+    },
+    /// Answer to `plugin.settings`.
+    PluginSettings {
+        /// Values set or defaulted, by key; secrets never appear here.
+        values: BTreeMap<String, SettingValue>,
+        /// Keys of the secrets that are set.
+        secrets_set: Vec<String>,
     },
     /// Answer to `permission.settings`.
     PermissionSettings {
@@ -315,6 +360,8 @@ pub struct CoreStatus {
     pub profile: ModelProfileId,
     /// Model server state.
     pub model: ModelHealth,
+    /// Plugin whose theme is used, `None` for the Jarvis theme.
+    pub theme: Option<PluginId>,
 }
 
 /// One line on the named pipe.

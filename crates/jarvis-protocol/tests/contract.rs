@@ -138,6 +138,12 @@ fn events_use_spec_names() {
             "model.health",
         ),
         (Event::VoiceOutput { enabled: false }, "voice.output"),
+        (
+            Event::ThemeChanged {
+                plugin_id: Some(PluginId::new("jarvis.websearch")),
+            },
+            "theme.changed",
+        ),
     ];
     let names: Vec<String> = cases.iter().map(|(event, _)| type_of(event)).collect();
     for (event, name) in &cases {
@@ -177,6 +183,7 @@ fn voice_events_use_spec_names() {
 }
 
 #[test]
+#[allow(clippy::too_many_lines)] // one case per command
 fn commands_use_spec_names() {
     let plugin = || PluginId::new("jarvis.mail");
     let cases = [
@@ -240,6 +247,29 @@ fn commands_use_spec_names() {
         ),
         (Command::MemoryClear, "memory.clear"),
         (Command::SpeechStop, "speech.stop"),
+        (
+            Command::ToolRun {
+                plugin_id: plugin(),
+                tool: "mail.refresh".into(),
+                arguments: json!({}),
+                label: "Actualiser".into(),
+            },
+            "tool.run",
+        ),
+        (
+            Command::PluginSettings {
+                plugin_id: plugin(),
+            },
+            "plugin.settings",
+        ),
+        (
+            Command::PluginConfigure {
+                plugin_id: plugin(),
+                values: [("region".to_owned(), None)].into(),
+            },
+            "plugin.configure",
+        ),
+        (Command::ThemeSelect { plugin_id: None }, "theme.select"),
         (Command::VoiceOutput { enabled: false }, "voice.output"),
         (
             Command::HistoryList {

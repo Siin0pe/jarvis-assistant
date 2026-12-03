@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::ids::{ModelProfileId, SessionId, TurnId};
+use crate::ids::{ModelProfileId, PluginId, SessionId, TurnId};
 use crate::tool::ToolCall;
 
 /// What the user asked, and how (EF-02).
@@ -25,6 +25,13 @@ pub enum UserInput {
         /// The transcript.
         text: String,
     },
+    /// A plugin's widget button or radial menu entry (`tool.run`).
+    Action {
+        /// The plugin.
+        plugin_id: PluginId,
+        /// The label of the button or entry.
+        text: String,
+    },
 }
 
 impl UserInput {
@@ -32,7 +39,7 @@ impl UserInput {
     #[must_use]
     pub fn text(&self) -> &str {
         match self {
-            Self::Text { text } | Self::Voice { text } => text,
+            Self::Text { text } | Self::Voice { text } | Self::Action { text, .. } => text,
         }
     }
 }

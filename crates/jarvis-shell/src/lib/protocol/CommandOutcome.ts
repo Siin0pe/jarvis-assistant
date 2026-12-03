@@ -8,6 +8,7 @@ import type { PermissionSettings } from "./PermissionSettings";
 import type { PluginInfo } from "./PluginInfo";
 import type { Session } from "./Session";
 import type { SessionSummary } from "./SessionSummary";
+import type { SettingValue } from "./SettingValue";
 import type { TurnId } from "./TurnId";
 
 /**
@@ -49,7 +50,15 @@ more: boolean, } | { "status": "session",
 /**
  * The full conversation.
  */
-session: Session, } | { "status": "permission_settings", 
+session: Session, } | { "status": "plugin_settings", 
+/**
+ * Values set or defaulted, by key; secrets never appear here.
+ */
+values: { [key in string]: SettingValue }, 
+/**
+ * Keys of the secrets that are set.
+ */
+secretsSet: Array<string>, } | { "status": "permission_settings", 
 /**
  * Current settings.
  */
