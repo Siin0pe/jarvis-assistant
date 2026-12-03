@@ -3,4 +3,4 @@
 /**
  * Where a turn stands.
  */
-export type TurnStatus = "running" | "awaiting_permission" | "done" | "interrupted" | "failed";
+export type TurnStatus = "running" | "waiting_permission" | "done" | "interrupted" | "failed";

@@ -54,13 +54,15 @@ The spec also lists `jarvis-model` (llama-server supervision) and `jarvis-update
 Status: **built** in `jarvis-protocol` (JAR-2). Protocol version 1.
 
 Types are defined once in Rust (serde) and generated in TypeScript for the HUD in `crates/jarvis-shell/src/lib/protocol/` by `cargo test` ([ADR-0006](decisions/ADR-0006-typescript-bindings-ts-rs.md)).
-On the wire: messages are tagged with `type` (the names below), other enums are `snake_case` strings, fields are `camelCase`, identifiers are strings.
+On the wire: messages are tagged with `type` (the names below), other enums are `snake_case` strings, fields are `camelCase` except in types read from TOML (plugin manifest, model profile), identifiers are strings.
+Plugin manifests (`jarvis-plugin.toml`) are parsed and validated by `PluginManifest::from_toml` (plugin API line `1`).
+Design and gaps with the spec: the JAR-2 design document in Linear.
 The named pipe carries one JSON value per line; both sides first send `Hello { protocolVersion }` and the core refuses another version.
 
 | Channel | Transport | Content |
 |---|---|---|
 | Voice ↔ core | tokio channels | `voice.*` events, `tts.*` commands |
-| HUD ↔ core | Tauri IPC | Events; commands `turn.submit`, `turn.interrupt`, `permission.decide`, `profile.select`, `plugin.*` |
+| HUD ↔ core | Tauri IPC | Events; commands `turn.submit`, `turn.interrupt`, `permission.decide`, `profile.select`, `plugin.list` / `enable` / `disable`, `listen.pause`, `listen.stop`, `memory.list` / `forget` / `clear` |
 | Core → llama-server | HTTP on 127.0.0.1 | OpenAI-compatible chat (`/v1/chat/completions`, streamed), health (`/health`) |
 | Core ↔ plugins | MCP over stdio | Plugin tools, called by the agent loop |
 | HUD ↔ plugin widgets | `postMessage` | Events allowed by the plugin manifest |

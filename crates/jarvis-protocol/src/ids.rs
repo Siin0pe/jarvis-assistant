@@ -51,6 +51,10 @@ string_id!(
     PluginId
 );
 string_id!(
-    /// A model profile, for example `standard` or `light`.
+    /// A model profile, by its name (`profile.select`).
     ModelProfileId
+);
+string_id!(
+    /// A long-term memory item.
+    MemoryId
 );

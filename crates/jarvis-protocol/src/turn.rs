@@ -1,12 +1,12 @@
-//! Sessions and turns (spec §7).
+//! Sessions and turns (spec §6.2, DCD §7).
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::ids::{SessionId, TurnId};
+use crate::ids::{ModelProfileId, SessionId, TurnId};
 use crate::tool::ToolCall;
 
-/// What the user asked, and how.
+/// What the user asked, and how (EF-02).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(
     tag = "source",
@@ -20,7 +20,7 @@ pub enum UserInput {
         /// The request.
         text: String,
     },
-    /// Final transcript of an utterance.
+    /// Final transcript of an utterance (`voice.final`).
     Voice {
         /// The transcript.
         text: String,
@@ -45,7 +45,7 @@ pub enum TurnStatus {
     /// The engine is working.
     Running,
     /// Suspended until the user answers a confirmation card.
-    AwaitingPermission,
+    WaitingPermission,
     /// Finished normally.
     Done,
     /// Stopped by the user (barge-in, "stop", `turn.interrupt`).
@@ -54,16 +54,16 @@ pub enum TurnStatus {
     Failed,
 }
 
-/// Latency measures carried by `turn.ended`, in milliseconds.
+/// Latency measures of a turn, in milliseconds from the end of the request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub struct TurnLatency {
-    /// From the input to the first text delta.
+pub struct LatencyStats {
+    /// First text delta from the model.
     pub first_token_ms: Option<u32>,
-    /// From the input to the first spoken audio.
-    pub first_audio_ms: Option<u32>,
-    /// From the input to the end of the turn.
+    /// First word heard by the user (ENF-01). `None` when the voice is off.
+    pub first_word_ms: Option<u32>,
+    /// End of the turn.
     pub total_ms: u32,
 }
 
@@ -78,27 +78,33 @@ pub struct Turn {
     pub session_id: SessionId,
     /// What the user asked.
     pub input: UserInput,
+    /// The answer text so far.
+    pub output: String,
     /// Where it stands.
     pub status: TurnStatus,
-    /// The answer text so far.
-    pub answer: String,
     /// The tool calls made, in order.
     pub tool_calls: Vec<ToolCall>,
+    /// Latency measures, once the turn ended.
+    pub latency: Option<LatencyStats>,
     /// Start, in milliseconds since the Unix epoch.
     pub started_at_ms: u64,
     /// End, in milliseconds since the Unix epoch.
     pub ended_at_ms: Option<u64>,
 }
 
-/// A conversation.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+/// A conversation. Paused, resumed and closed by the core (EF-26, EF-27).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct Session {
     /// Identifier.
     pub id: SessionId,
-    /// Short title, set once the first turn is known.
-    pub title: Option<String>,
+    /// The turns, oldest first.
+    pub turns: Vec<Turn>,
+    /// `false` when the user cut the assistant's voice: answers are text only (EF-14).
+    pub voice_enabled: bool,
+    /// Model profile in use.
+    pub profile: ModelProfileId,
     /// Creation, in milliseconds since the Unix epoch.
     pub created_at_ms: u64,
     /// Last activity, in milliseconds since the Unix epoch.

@@ -3,11 +3,11 @@ import type { Event } from "./Event";
 import type { TurnId } from "./TurnId";
 
 /**
- * An event with the data every component needs to join logs.
+ * An event with what every component needs to join logs (ENF-10).
  */
 export type EventEnvelope = { 
 /**
- * Increasing number, per core run.
+ * Increasing number, per core run: a gap means a lost event.
  */
 seq: number, 
 /**

@@ -2,22 +2,22 @@
 import type { WidgetSlot } from "./WidgetSlot";
 
 /**
- * A Web Component shown in a sandboxed iframe.
+ * A Web Component shown in the HUD.
  */
 export type Widget = { 
+/**
+ * Identifier, unique within the plugin.
+ */
+id: string, 
+/**
+ * JavaScript entry, relative to the plugin.
+ */
+entry: string, 
 /**
  * Where it is shown.
  */
 slot: WidgetSlot, 
 /**
- * Custom element tag, for example `jarvis-files-recent`.
- */
-element: string, 
-/**
- * JavaScript entry, relative to the plugin folder.
- */
-entry: string, 
-/**
- * Event types the widget may receive through `postMessage`.
+ * Core events forwarded to the widget through `postMessage`.
  */
 events: Array<string>, };

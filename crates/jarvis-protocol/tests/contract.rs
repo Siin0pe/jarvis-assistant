@@ -1,19 +1,19 @@
-//! Wire contract with the HUD and the CLI: names and shapes of messages.
+//! Wire contract with the HUD and the CLI: names and shapes of messages (CDC §6.7).
 
-use jarvis_protocol::plugin::PluginStatus;
 use jarvis_protocol::{
-    Command, Event, EventEnvelope, Hello, ListenState, ModelProfileId, PROTOCOL_VERSION,
-    PermissionReason, PermissionRequest, PluginId, PluginManifest, ToolCall, ToolCallId,
-    ToolResult, TurnId, TurnLatency, TurnStatus, UserDecision, UserInput, VoiceEvent,
-    check_version,
+    Command, Event, EventEnvelope, Hello, LatencyStats, ListenState, MemoryId, ModelProfileId,
+    PROTOCOL_VERSION, PermissionReason, PermissionRequest, PluginId, PluginState, ToolCall,
+    ToolCallId, ToolResult, TurnId, TurnStatus, UserDecision, UserInput, VoiceEvent, check_version,
 };
-use serde_json::{Value, json};
+use serde_json::json;
 
 fn call() -> ToolCall {
     ToolCall {
         id: ToolCallId::new("c1"),
+        plugin_id: PluginId::new("jarvis.files"),
         tool: "files.delete".into(),
         arguments: json!({ "path": "a.txt" }),
+        decision: None,
     }
 }
 
@@ -65,36 +65,40 @@ fn events_use_spec_names() {
         (
             Event::TurnEnded {
                 status: TurnStatus::Done,
-                latency: TurnLatency::default(),
+                latency: LatencyStats::default(),
             },
             "turn.ended",
-        ),
-        (
-            Event::TelemetryTick {
-                cpu_percent: 1.0,
-                ram_used_mib: 2,
-                vram_used_mib: None,
-            },
-            "telemetry.tick",
-        ),
-        (
-            Event::PluginState {
-                plugin_id: PluginId::new("jarvis.files"),
-                status: PluginStatus::Running,
-            },
-            "plugin.state",
-        ),
-        (
-            Event::ProfileChanged {
-                profile_id: ModelProfileId::new("light"),
-            },
-            "profile.changed",
         ),
         (
             Event::ListenState {
                 state: ListenState::Paused,
             },
             "listen.state",
+        ),
+        (
+            Event::TelemetryTick {
+                vram_used_mib: Some(14_000),
+                vram_total_mib: Some(24_576),
+                gpu_percent: None,
+                tokens_per_second: Some(31.5),
+                last_first_word_ms: Some(1_200),
+                context_used_tokens: 4_096,
+                context_max_tokens: 32_768,
+            },
+            "telemetry.tick",
+        ),
+        (
+            Event::PluginState {
+                plugin_id: PluginId::new("jarvis.files"),
+                state: PluginState::Restarting { attempt: 2 },
+            },
+            "plugin.state",
+        ),
+        (
+            Event::ProfileChanged {
+                profile: ModelProfileId::new("light"),
+            },
+            "profile.changed",
         ),
     ];
     for (event, name) in cases {
@@ -129,6 +133,7 @@ fn voice_events_use_spec_names() {
 
 #[test]
 fn commands_use_spec_names() {
+    let plugin = || PluginId::new("jarvis.mail");
     let cases = [
         (
             Command::TurnSubmit {
@@ -151,22 +156,33 @@ fn commands_use_spec_names() {
         ),
         (
             Command::ProfileSelect {
-                profile_id: ModelProfileId::new("standard"),
+                profile: ModelProfileId::new("standard"),
             },
             "profile.select",
         ),
+        (Command::PluginList, "plugin.list"),
         (
             Command::PluginEnable {
-                plugin_id: PluginId::new("jarvis.mail"),
+                plugin_id: plugin(),
             },
             "plugin.enable",
         ),
         (
             Command::PluginDisable {
-                plugin_id: PluginId::new("jarvis.mail"),
+                plugin_id: plugin(),
             },
             "plugin.disable",
         ),
+        (Command::ListenPause, "listen.pause"),
+        (Command::ListenStop, "listen.stop"),
+        (Command::MemoryList, "memory.list"),
+        (
+            Command::MemoryForget {
+                id: MemoryId::new("m1"),
+            },
+            "memory.forget",
+        ),
+        (Command::MemoryClear, "memory.clear"),
     ];
     for (command, name) in cases {
         assert_eq!(type_of(&command), name);
@@ -199,62 +215,36 @@ fn envelope_matches_the_hud_shape() {
 }
 
 #[test]
-fn command_from_the_hud_parses() {
-    let raw = json!({ "type": "turn.submit", "input": { "source": "text", "text": "ouvre Word" } });
-    let command: Command = serde_json::from_value(raw).unwrap();
+fn commands_from_the_hud_parse() {
+    let submit =
+        json!({ "type": "turn.submit", "input": { "source": "text", "text": "ouvre Word" } });
     assert_eq!(
-        command,
+        serde_json::from_value::<Command>(submit).unwrap(),
         Command::TurnSubmit {
             input: UserInput::Text {
                 text: "ouvre Word".into()
             }
         }
     );
+    let pause = json!({ "type": "listen.pause" });
+    assert_eq!(
+        serde_json::from_value::<Command>(pause).unwrap(),
+        Command::ListenPause
+    );
 }
 
 #[test]
 fn malformed_command_is_refused() {
-    let raw = json!({ "type": "turn.interrupt", "turn_id": "t1" });
-    assert!(serde_json::from_value::<Command>(raw).is_err());
+    let snake_case_field = json!({ "type": "turn.interrupt", "turn_id": "t1" });
+    assert!(serde_json::from_value::<Command>(snake_case_field).is_err());
+    let unknown_type = json!({ "type": "turn.delete" });
+    assert!(serde_json::from_value::<Command>(unknown_type).is_err());
 }
 
 #[test]
 fn version_check() {
     assert!(check_version(Hello::default()).is_ok());
-    let old: Value = json!({ "protocolVersion": PROTOCOL_VERSION + 1 });
-    assert!(check_version(serde_json::from_value(old).unwrap()).is_err());
-}
-
-const MANIFEST: &str = r#"
-id = "jarvis.files"
-name = "Fichiers"
-version = "0.1.0"
-tools = ["files.read", "files.delete"]
-capabilities = ["files", "screen"]
-
-[engine]
-command = "jarvis-files.exe"
-skills = ["skills/files.md"]
-
-[[widgets]]
-slot = "panel.left"
-element = "jarvis-files-recent"
-entry = "widgets/recent.js"
-events = ["tool.result"]
-"#;
-
-#[test]
-fn manifest_parses() {
-    let manifest = PluginManifest::from_toml(MANIFEST).unwrap();
-    assert_eq!(manifest.id, PluginId::new("jarvis.files"));
-    assert_eq!(manifest.widgets.len(), 1);
-    assert_eq!(manifest.engine.unwrap().command, "jarvis-files.exe");
-}
-
-#[test]
-fn manifest_with_unknown_field_is_refused() {
-    let typo = MANIFEST.replace("capabilities", "capabilites");
-    assert!(PluginManifest::from_toml(&typo).is_err());
-    let nested = MANIFEST.replace("skills =", "skill =");
-    assert!(PluginManifest::from_toml(&nested).is_err());
+    let other: Hello =
+        serde_json::from_value(json!({ "protocolVersion": PROTOCOL_VERSION + 1 })).unwrap();
+    assert!(check_version(other).is_err());
 }

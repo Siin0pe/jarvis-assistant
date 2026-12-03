@@ -1,37 +1,37 @@
-//! Model server profiles and health (spec §6.3).
+//! Model profiles and server health (spec §6.3).
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::ids::ModelProfileId;
 
-/// How to run the local model.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+/// Which kind of local model a profile runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
 #[ts(export)]
-pub struct ModelProfile {
-    /// Identifier, for example `standard`.
-    pub id: ModelProfileId,
-    /// Name shown in the settings.
-    pub label: String,
-    /// GGUF model file.
-    pub model_path: String,
-    /// Vision projector file, if any.
-    pub mmproj_path: Option<String>,
-    /// Context size, in tokens.
-    pub context_tokens: u32,
-    /// Extra `llama-server` arguments.
-    #[serde(default)]
-    pub extra_args: Vec<String>,
+pub enum ProfileKind {
+    /// Qwen3.8-27B, the default.
+    Standard,
+    /// A smaller model for GPUs under 16 GB.
+    Light,
 }
 
-/// Address of a running model server.
+/// A model profile, from `[[profiles]]` in `config.toml`. Fields stay
+/// `snake_case`, as in the TOML file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
+#[serde(deny_unknown_fields)]
 #[ts(export)]
-pub struct Endpoint {
-    /// Base URL, always on 127.0.0.1, for example `http://127.0.0.1:8080`.
+pub struct ModelProfile {
+    /// Name, also its identifier.
+    pub name: ModelProfileId,
+    /// Standard or light.
+    pub kind: ProfileKind,
+    /// OpenAI-compatible base URL, on 127.0.0.1.
     pub base_url: String,
+    /// Model served, for example a GGUF file name.
+    pub model: String,
+    /// Always `true` in lot 1: no online model.
+    pub local: bool,
 }
 
 /// State of the model server.
@@ -47,14 +47,14 @@ pub enum ModelHealth {
     Stopped,
     /// Loading the model.
     Starting,
-    /// Answering requests.
+    /// `/health` answers.
     Ready,
     /// Running but failing health checks.
     Degraded {
         /// What is wrong.
         reason: String,
     },
-    /// Crashed or could not start.
+    /// Crashed or could not start; the core restarts it (ENF-05).
     Down {
         /// What is wrong.
         reason: String,

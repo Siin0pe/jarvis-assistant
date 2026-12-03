@@ -10,10 +10,10 @@ export type ToolResult = {
  */
 callId: ToolCallId, 
 /**
- * Text content of the result, or the error message.
+ * Text content of the result, or a description of the error.
  */
 content: string, 
 /**
- * `true` when the tool failed, was refused or timed out.
+ * `true` when the tool failed, was refused or ran over 30 s.
  */
 isError: boolean, };

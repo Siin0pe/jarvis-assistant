@@ -10,19 +10,25 @@ use futures::stream::{self, BoxStream, StreamExt};
 use tokio::sync::broadcast;
 use tokio_util::sync::CancellationToken;
 
-use crate::ids::TurnId;
-use crate::model::{Endpoint, ModelHealth, ModelProfile};
+use crate::ids::{PluginId, TurnId};
+use crate::model::{ModelHealth, ModelProfile};
 use crate::traits::{
-    Engine, EngineEvent, ModelError, ModelServer, TurnRequest, VoiceError, VoiceLink,
+    Engine, EngineError, EngineEvent, McpServerSpec, ModelError, ModelServer, VoiceError, VoiceLink,
 };
-use crate::turn::TurnStatus;
+use crate::turn::{Session, Turn, TurnStatus};
 use crate::voice::{VoiceEvent, VoiceMode};
 
-/// Replays a script of events, one every `delay`, for every turn.
-#[derive(Debug, Clone)]
+fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Replays a script of events, one every `delay`, for every turn, and records
+/// the MCP servers registered.
+#[derive(Debug)]
 pub struct MockEngine {
     script: Vec<EngineEvent>,
     delay: Duration,
+    servers: Mutex<Vec<McpServerSpec>>,
 }
 
 impl MockEngine {
@@ -36,7 +42,11 @@ impl MockEngine {
                 error: None,
             });
         }
-        Self { script, delay }
+        Self {
+            script,
+            delay,
+            servers: Mutex::default(),
+        }
     }
 
     /// An engine that answers `text` word by word.
@@ -48,12 +58,20 @@ impl MockEngine {
             .collect();
         Self::new(words, delay)
     }
+
+    /// MCP servers currently registered.
+    #[must_use]
+    pub fn servers(&self) -> Vec<McpServerSpec> {
+        lock(&self.servers).clone()
+    }
 }
 
+#[async_trait]
 impl Engine for MockEngine {
     fn run_turn(
         &self,
-        _request: TurnRequest,
+        _session: &Session,
+        _turn: &Turn,
         cancel: CancellationToken,
     ) -> BoxStream<'static, EngineEvent> {
         let delay = self.delay;
@@ -75,6 +93,15 @@ impl Engine for MockEngine {
             }
         })
         .boxed()
+    }
+
+    async fn register(&self, server: McpServerSpec) -> Result<(), EngineError> {
+        lock(&self.servers).push(server);
+        Ok(())
+    }
+
+    async fn unregister(&self, plugin_id: &PluginId) {
+        lock(&self.servers).retain(|s| &s.plugin_id != plugin_id);
     }
 }
 
@@ -108,41 +135,35 @@ impl MockVoiceLink {
     /// Sentences spoken so far, with their turn.
     #[must_use]
     pub fn spoken(&self) -> Vec<(TurnId, String)> {
-        self.spoken
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        lock(&self.spoken).clone()
     }
 
     /// Number of `stop` calls.
     #[must_use]
     pub fn stops(&self) -> u32 {
-        *self.stops.lock().unwrap_or_else(PoisonError::into_inner)
+        *lock(&self.stops)
     }
 
     /// Current microphone mode.
     #[must_use]
     pub fn mode(&self) -> VoiceMode {
-        *self.mode.lock().unwrap_or_else(PoisonError::into_inner)
+        *lock(&self.mode)
     }
 }
 
 #[async_trait]
 impl VoiceLink for MockVoiceLink {
     async fn speak(&self, text: String, turn_id: TurnId) -> Result<(), VoiceError> {
-        self.spoken
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .push((turn_id, text));
+        lock(&self.spoken).push((turn_id, text));
         Ok(())
     }
 
     async fn stop(&self) {
-        *self.stops.lock().unwrap_or_else(PoisonError::into_inner) += 1;
+        *lock(&self.stops) += 1;
     }
 
     async fn set_mode(&self, mode: VoiceMode) -> Result<(), VoiceError> {
-        *self.mode.lock().unwrap_or_else(PoisonError::into_inner) = mode;
+        *lock(&self.mode) = mode;
         Ok(())
     }
 
@@ -170,26 +191,19 @@ impl Default for MockModelServer {
 impl MockModelServer {
     /// Forces the reported health (slow, degraded, down…).
     pub fn set_health(&self, health: ModelHealth) {
-        *self.health.lock().unwrap_or_else(PoisonError::into_inner) = health;
+        *lock(&self.health) = health;
     }
 
     /// Makes the next `start` calls fail with `reason`; `None` restores them.
     pub fn fail_start(&self, reason: Option<String>) {
-        *self
-            .fail_start
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner) = reason;
+        *lock(&self.fail_start) = reason;
     }
 }
 
 #[async_trait]
 impl ModelServer for MockModelServer {
-    async fn start(&self, _profile: &ModelProfile) -> Result<Endpoint, ModelError> {
-        let failure = self
-            .fail_start
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone();
+    async fn start(&self, _profile: &ModelProfile) -> Result<(), ModelError> {
+        let failure = lock(&self.fail_start).clone();
         if let Some(reason) = failure {
             self.set_health(ModelHealth::Down {
                 reason: reason.clone(),
@@ -197,9 +211,7 @@ impl ModelServer for MockModelServer {
             return Err(ModelError::Start(reason));
         }
         self.set_health(ModelHealth::Ready);
-        Ok(Endpoint {
-            base_url: "http://127.0.0.1:8080".to_owned(),
-        })
+        Ok(())
     }
 
     async fn stop(&self) -> Result<(), ModelError> {
@@ -208,9 +220,6 @@ impl ModelServer for MockModelServer {
     }
 
     async fn health(&self) -> ModelHealth {
-        self.health
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        lock(&self.health).clone()
     }
 }

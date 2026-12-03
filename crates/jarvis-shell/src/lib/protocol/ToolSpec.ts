@@ -6,7 +6,7 @@ import type { JsonValue } from "./serde_json/JsonValue";
  */
 export type ToolSpec = { 
 /**
- * Unique name, for example `files.read`.
+ * Unique name, for example `docx.edit`.
  */
 name: string, 
 /**

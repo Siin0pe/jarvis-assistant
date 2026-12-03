@@ -59,3 +59,17 @@ pub enum UserDecision {
     /// Do not run it.
     Deny,
 }
+
+/// A rule of `permissions.toml` (spec §6.6), for example "always allow
+/// `files.delete` in `Documents/Drafts`".
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct PermissionRule {
+    /// Tool name.
+    pub tool: String,
+    /// What the rule matches in the arguments (path, address…), interpreted by the tool.
+    pub pattern: String,
+    /// What to do when it matches.
+    pub effect: Decision,
+}

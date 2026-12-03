@@ -1,34 +1,38 @@
 //! Commands sent to the core by the HUD (Tauri IPC) and the CLI (named pipe).
 //!
 //! Named pipe framing: one JSON value per line. Each side first sends a
-//! [`Hello`]; the core refuses a client whose version differs.
+//! [`Hello`]; the core answers `rejected { version_mismatch }` and closes when
+//! the versions differ. Then the client sends [`Command`]s and the core
+//! answers each with a [`CommandOutcome`], followed by the turn's events.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::PROTOCOL_VERSION;
-use crate::ids::{ModelProfileId, PluginId, ToolCallId, TurnId};
+use crate::ids::{MemoryId, ModelProfileId, PluginId, ToolCallId, TurnId};
+use crate::memory::MemoryItem;
 use crate::permission::UserDecision;
+use crate::plugin::PluginInfo;
 use crate::turn::UserInput;
 
-/// Commands accepted by the core.
+/// Commands accepted by the core (spec §6.7).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "type", rename_all_fields = "camelCase")]
 #[ts(export)]
 pub enum Command {
-    /// Start a turn.
+    /// Start a turn (EF-02, EF-16).
     #[serde(rename = "turn.submit")]
     TurnSubmit {
         /// The request.
         input: UserInput,
     },
-    /// Stop a running turn.
+    /// Stop a running turn (EF-05).
     #[serde(rename = "turn.interrupt")]
     TurnInterrupt {
         /// The turn to stop.
         turn_id: TurnId,
     },
-    /// Answer a confirmation card.
+    /// Answer a confirmation card (EF-07).
     #[serde(rename = "permission.decide")]
     PermissionDecide {
         /// The call waiting for confirmation.
@@ -36,24 +40,45 @@ pub enum Command {
         /// The answer.
         decision: UserDecision,
     },
-    /// Switch the model profile.
+    /// Switch the model profile without restart (EF-12).
     #[serde(rename = "profile.select")]
     ProfileSelect {
         /// The profile to use.
-        profile_id: ModelProfileId,
+        profile: ModelProfileId,
     },
-    /// Enable a plugin.
+    /// List the built-in plugins with their surfaces, rights and state (EF-11).
+    #[serde(rename = "plugin.list")]
+    PluginList,
+    /// Enable a plugin without restart (EF-10).
     #[serde(rename = "plugin.enable")]
     PluginEnable {
         /// The plugin.
         plugin_id: PluginId,
     },
-    /// Disable a plugin.
+    /// Disable a plugin without restart (EF-10).
     #[serde(rename = "plugin.disable")]
     PluginDisable {
         /// The plugin.
         plugin_id: PluginId,
     },
+    /// Stop listening and keep the conversation (EF-26).
+    #[serde(rename = "listen.pause")]
+    ListenPause,
+    /// Stop listening and close the conversation (EF-27).
+    #[serde(rename = "listen.stop")]
+    ListenStop,
+    /// List the memory items (EF-29).
+    #[serde(rename = "memory.list")]
+    MemoryList,
+    /// Erase one memory item.
+    #[serde(rename = "memory.forget")]
+    MemoryForget {
+        /// The item.
+        id: MemoryId,
+    },
+    /// Erase the whole memory.
+    #[serde(rename = "memory.clear")]
+    MemoryClear,
 }
 
 /// The core's answer to a command.
@@ -65,10 +90,22 @@ pub enum Command {
 )]
 #[ts(export)]
 pub enum CommandOutcome {
-    /// Accepted. Progress follows as events.
-    Accepted {
-        /// The turn created by `turn.submit`.
-        turn_id: Option<TurnId>,
+    /// Done, or started; progress follows as events.
+    Accepted,
+    /// `turn.submit` created this turn.
+    TurnStarted {
+        /// The new turn.
+        turn_id: TurnId,
+    },
+    /// Answer to `plugin.list`.
+    Plugins {
+        /// The built-in plugins.
+        plugins: Vec<PluginInfo>,
+    },
+    /// Answer to `memory.list`.
+    Memory {
+        /// The memory items, newest first.
+        items: Vec<MemoryItem>,
     },
     /// Refused.
     Rejected {
@@ -99,16 +136,22 @@ pub enum CommandError {
         call_id: ToolCallId,
     },
     /// No such model profile.
-    #[error("unknown model profile {profile_id}")]
+    #[error("unknown model profile {profile}")]
     UnknownProfile {
         /// The profile.
-        profile_id: ModelProfileId,
+        profile: ModelProfileId,
     },
     /// No such plugin.
     #[error("unknown plugin {plugin_id}")]
     UnknownPlugin {
         /// The plugin.
         plugin_id: PluginId,
+    },
+    /// No such memory item.
+    #[error("unknown memory item {id}")]
+    UnknownMemoryItem {
+        /// The item.
+        id: MemoryId,
     },
     /// A turn is already running.
     #[error("a turn is already running")]

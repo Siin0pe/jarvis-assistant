@@ -5,17 +5,17 @@ use ts_rs::TS;
 
 use crate::ids::{ModelProfileId, PluginId, ToolCallId, TurnId};
 use crate::permission::{PermissionRequest, UserDecision};
-use crate::plugin::PluginStatus;
+use crate::plugin::PluginState;
 use crate::tool::{ToolCall, ToolResult};
-use crate::turn::{TurnLatency, TurnStatus, UserInput};
+use crate::turn::{LatencyStats, TurnStatus, UserInput};
 use crate::voice::ListenState;
 
-/// An event with the data every component needs to join logs.
+/// An event with what every component needs to join logs (ENF-10).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct EventEnvelope {
-    /// Increasing number, per core run.
+    /// Increasing number, per core run: a gap means a lost event.
     pub seq: u64,
     /// Monotonic time since the core started, in milliseconds.
     pub ts_ms: u64,
@@ -42,19 +42,19 @@ pub enum Event {
         /// Text to append.
         text: String,
     },
-    /// The engine calls a tool.
+    /// The engine calls a tool, before the `PermissionGate`.
     #[serde(rename = "tool.call")]
     ToolCall {
         /// The call.
         call: ToolCall,
     },
-    /// A tool returned.
+    /// A tool returned, failed or was refused.
     #[serde(rename = "tool.result")]
     ToolResult {
         /// The result.
         result: ToolResult,
     },
-    /// A call waits for the user's confirmation.
+    /// The turn is suspended until the user answers this card.
     #[serde(rename = "permission.request")]
     PermissionRequest {
         /// The card to show.
@@ -74,36 +74,44 @@ pub enum Event {
         /// How it ended.
         status: TurnStatus,
         /// Latency measures.
-        latency: TurnLatency,
+        latency: LatencyStats,
     },
-    /// Periodic resource usage, for the HUD gauges.
+    /// The listening state changed, including the automatic pause (EF-28).
+    #[serde(rename = "listen.state")]
+    ListenState {
+        /// The new state.
+        state: ListenState,
+    },
+    /// Telemetry for the HUD (EF-13), every second while the HUD is visible.
     #[serde(rename = "telemetry.tick")]
     TelemetryTick {
-        /// CPU usage, 0 to 100.
-        cpu_percent: f32,
-        /// RAM used by Jarvis and its processes, in MiB.
-        ram_used_mib: u32,
-        /// VRAM used, in MiB, when a GPU is in use.
+        /// VRAM used, in MiB.
         vram_used_mib: Option<u32>,
+        /// VRAM available, in MiB.
+        vram_total_mib: Option<u32>,
+        /// GPU load, 0 to 100.
+        gpu_percent: Option<f32>,
+        /// Generation speed of the last answer.
+        tokens_per_second: Option<f32>,
+        /// First word heard on the last turn, in milliseconds.
+        last_first_word_ms: Option<u32>,
+        /// Context used by the current session, in tokens.
+        context_used_tokens: u32,
+        /// Context size of the profile, in tokens.
+        context_max_tokens: u32,
     },
-    /// A plugin's process changed state.
+    /// A plugin changed state.
     #[serde(rename = "plugin.state")]
     PluginState {
         /// The plugin.
         plugin_id: PluginId,
         /// Its new state.
-        status: PluginStatus,
+        state: PluginState,
     },
-    /// The model profile changed.
+    /// The model profile changed (EF-12).
     #[serde(rename = "profile.changed")]
     ProfileChanged {
         /// The new profile.
-        profile_id: ModelProfileId,
-    },
-    /// The listening state changed.
-    #[serde(rename = "listen.state")]
-    ListenState {
-        /// The new state.
-        state: ListenState,
+        profile: ModelProfileId,
     },
 }
