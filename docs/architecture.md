@@ -221,3 +221,8 @@ Status: **planned** (JAR-35 to JAR-37). Spec §6.8.
 - A `vX.Y.Z` tag on `main` makes GitHub Actions build, sign and publish the installer.
 - Progress is published as `update.state` (checking, downloading, ready with release notes, installed, failed); `update.install` restarts now or right after the running turn, never during one. The release notes are shown once at the first start of a new version.
 - Models are too big for GitHub release files: a `models.lock` manifest (URL, SHA-256, size) drives background downloads, only when a model changes; the HUD shows their progress through `model.health { downloading }`.
+
+
+## Change detection
+
+The CI workflow classifies changed paths in each job; see [setup.md](setup.md).
