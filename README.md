@@ -24,6 +24,7 @@ crates/
   jarvis-core/        orchestrator, agent loop, tools, permissions, sessions, memory
   jarvis-voice/       microphone, wake word, speech recognition and synthesis
   jarvis-storage/     data folder, TOML configuration, SQLite history and memory, secrets
+  jarvis-model/       starts and supervises the local llama-server
   jarvis-cli/         `jarvis` command-line client
   jarvis-shell/       Tauri 2 app and HUD (Svelte 5 + Vite)
 plugins/              built-in plugins

@@ -1,6 +1,6 @@
 [package]
 name = "jarvis-core"
-description = "Jarvis agent engine: model server, agent loop, tools, sessions and memory."
+description = "Jarvis agent engine: agent loop, tools, permissions, plugins, sessions and memory."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -1556,6 +1556,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "jarvis-model"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "getrandom 0.4.3",
+ "jarvis-protocol",
+ "reqwest",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "windows",
+]
+
+[[package]]
 name = "jarvis-protocol"
 version = "0.1.0"
 dependencies = [

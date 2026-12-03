@@ -50,6 +50,11 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 - **Check file length before you finish**: a file past about 500 lines is split as soon as it gets there (see [Module layout](#module-layout)), not in a later change.
 - **Doc links survive a move**: link with a full path (`[`Turn`](jarvis_protocol::Turn)`, `crate::StorageError::Io`), and never to a private item; `cargo doc` with `-D warnings` fails otherwise.
 - **Clippy differs between versions**: CI runs the latest stable, other contributors may run an older one. A proper noun that `doc_markdown` flags (`SQLite`) goes in `doc-valid-idents` in `clippy.toml`, not in backticks.
+- **Never hold a lock across a wait that someone may need to cancel**: spawn the work, keep only its cancel token behind the lock, and race every wait of the task with that token (a health check outside `select!` kept `stop` waiting 10 s). `LlamaServerManager::start` held its mutex while the model loaded (up to 120 s), so `stop` and a profile switch had to wait ([example](docs/code-examples.md#async)).
+- **A test fake keeps the trait's contract, cancel safety included**: the fake `ServerProcess::wait` polled a oneshot again after `select!` dropped it mid-call, tokio panicked in the supervision task, and a test failed 3 times in 5. Clear a finished receiver or handle in the poll it completes.
+- **Never await a passing state on a `watch` channel**: it keeps only the latest value, so a fast restart replaced `starting` with `ready` and a test waited 5 s for nothing. Wait for something that cannot be missed (a count), then for the final state.
+- **Run `cmd /C` with one word per argument**: a single argument with spaces is quoted in a way `cmd` misreads, and the command silently did nothing.
+- **Prove a process was killed by its timing, not its exit code**: a process killed by closing its Windows job object reported success (code 0), and a test asserting a failure code failed on correct code.
 
 ## Numbers from the specification
 
@@ -63,6 +68,8 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 | System prompt | ≤ 2,000 tokens | §6.2 |
 | Context | 32,768 tokens, history summarized past 24,000 | §6.3 |
 | Model cold start | < 60 s | §6.3 |
+| Model server start | `/health` every 500 ms while loading, 120 s at most, `starting` shown meanwhile | ADR-0013 |
+| Model server health | `/health` every 10 s; 3 failed checks in a row or a crash: restart; 3 restarts, then `down`; count reset after 10 min without trouble | ADR-0013 |
 | Crashed plugin | restarted 3 times, then disabled with a notice | §6.4 |
 | HUD animation | ≤ 30 fps, frozen when hidden | §6.5 |
 | Telemetry tick | every 1 s, only while the HUD is visible | §6.7 |

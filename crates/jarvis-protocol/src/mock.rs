@@ -14,7 +14,7 @@ use crate::ids::{PluginId, TurnId};
 use crate::model::{ModelHealth, ModelProfile};
 use crate::settings::{AudioDevice, CoreSettings};
 use crate::traits::{
-    Engine, EngineError, EngineEvent, ModelError, ModelServer, PluginEngineSpec,
+    Engine, EngineError, EngineEvent, ModelEndpoint, ModelError, ModelServer, PluginEngineSpec,
     PluginNoticeMessage, TurnContext, VoiceError, VoiceLink,
 };
 use crate::turn::TurnStatus;
@@ -267,25 +267,30 @@ impl VoiceLink for MockVoiceLink {
 }
 
 /// A model server whose behavior is set by the test.
+///
+/// Once started, its endpoint is the profile's `baseUrl`, without a key.
 #[derive(Debug)]
 pub struct MockModelServer {
-    health: Mutex<ModelHealth>,
+    health: watch::Sender<ModelHealth>,
+    endpoint: Mutex<Option<ModelEndpoint>>,
     fail_start: Mutex<Option<String>>,
 }
 
 impl Default for MockModelServer {
     fn default() -> Self {
         Self {
-            health: Mutex::new(ModelHealth::Stopped),
+            health: watch::Sender::new(ModelHealth::Stopped),
+            endpoint: Mutex::default(),
             fail_start: Mutex::default(),
         }
     }
 }
 
 impl MockModelServer {
-    /// Forces the reported health (slow, degraded, down…).
+    /// Forces the reported health (slow, degraded, down…) and notifies the
+    /// receivers of [`ModelServer::health_updates`].
     pub fn set_health(&self, health: ModelHealth) {
-        *lock(&self.health) = health;
+        self.health.send_replace(health);
     }
 
     /// Makes the next `start` calls fail with `reason`; `None` restores them.
@@ -296,24 +301,38 @@ impl MockModelServer {
 
 #[async_trait]
 impl ModelServer for MockModelServer {
-    async fn start(&self, _profile: &ModelProfile) -> Result<(), ModelError> {
+    async fn start(&self, profile: &ModelProfile) -> Result<(), ModelError> {
         let failure = lock(&self.fail_start).clone();
         if let Some(reason) = failure {
+            *lock(&self.endpoint) = None;
             self.set_health(ModelHealth::Down {
                 reason: reason.clone(),
             });
             return Err(ModelError::Start(reason));
         }
+        *lock(&self.endpoint) = Some(ModelEndpoint {
+            base_url: profile.base_url.clone(),
+            api_key: None,
+        });
         self.set_health(ModelHealth::Ready);
         Ok(())
     }
 
     async fn stop(&self) -> Result<(), ModelError> {
+        *lock(&self.endpoint) = None;
         self.set_health(ModelHealth::Stopped);
         Ok(())
     }
 
     async fn health(&self) -> ModelHealth {
-        lock(&self.health).clone()
+        self.health.borrow().clone()
+    }
+
+    fn health_updates(&self) -> watch::Receiver<ModelHealth> {
+        self.health.subscribe()
+    }
+
+    async fn endpoint(&self) -> Option<ModelEndpoint> {
+        lock(&self.endpoint).clone()
     }
 }

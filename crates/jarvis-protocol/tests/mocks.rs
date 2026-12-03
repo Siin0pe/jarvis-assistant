@@ -194,4 +194,34 @@ async fn model_server_start_failure_reports_down() {
     server.fail_start(Some("port busy".into()));
     assert!(server.start(&profile()).await.is_err());
     assert!(matches!(server.health().await, ModelHealth::Down { .. }));
+    assert_eq!(server.endpoint().await, None);
+}
+
+#[tokio::test]
+async fn model_server_publishes_changes_and_endpoint() {
+    let server = MockModelServer::default();
+    let mut updates = server.health_updates();
+    assert_eq!(server.endpoint().await, None);
+
+    server.start(&profile()).await.unwrap();
+    updates.changed().await.unwrap();
+    assert_eq!(*updates.borrow_and_update(), ModelHealth::Ready);
+    let endpoint = server.endpoint().await.unwrap();
+    assert_eq!(endpoint.base_url, profile().base_url);
+
+    server.stop().await.unwrap();
+    updates.changed().await.unwrap();
+    assert_eq!(*updates.borrow_and_update(), ModelHealth::Stopped);
+    assert_eq!(server.endpoint().await, None);
+}
+
+#[test]
+fn model_endpoint_debug_hides_the_key() {
+    let endpoint = jarvis_protocol::ModelEndpoint {
+        base_url: "http://127.0.0.1:8080".into(),
+        api_key: Some("secret-key".into()),
+    };
+    let shown = format!("{endpoint:?}");
+    assert!(!shown.contains("secret-key"), "{shown}");
+    assert!(shown.contains("<hidden>"), "{shown}");
 }
