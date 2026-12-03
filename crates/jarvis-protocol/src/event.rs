@@ -3,11 +3,10 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::ids::{ModelProfileId, PlanId, PluginId, ToolCallId, TurnId};
+use crate::ids::{ModelProfileId, NoticeId, PlanId, PluginId, ToolCallId, TurnId};
 use crate::model::ModelHealth;
 use crate::permission::{PermissionRequest, ToolPlan, UserDecision};
 use crate::plugin::PluginState;
-use crate::reminder::Reminder;
 use crate::settings::{CoreSettings, HudView, Notice, UpdateState};
 use crate::tool::{ToolCall, ToolResult};
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
@@ -33,8 +32,7 @@ pub const EVENT_TYPES: &[&str] = &[
     "voice.output",
     "theme.changed",
     "notice",
-    "reminder.due",
-    "reminder.changed",
+    "notice.closed",
     "settings.changed",
     "update.state",
     "voice.health",
@@ -201,24 +199,13 @@ pub enum Event {
         /// The notice.
         notice: Notice,
     },
-    /// A reminder is due: the HUD shows it with "C'est fait" and "Plus
-    /// tard" until answered; it is said aloud as a turn
-    /// (`UserInput::Reminder`) when `spoken`, outside quiet hours, voice on,
-    /// once no turn runs. At start, missed reminders come with `missed` and
-    /// are said together.
-    #[serde(rename = "reminder.due")]
-    ReminderDue {
-        /// The reminder, `ringing`.
-        reminder: Reminder,
-        /// Due while Jarvis was not running.
-        missed: bool,
-    },
-    /// A reminder was created, changed, snoozed, done or cancelled, from
-    /// the HUD, the CLI or by voice.
-    #[serde(rename = "reminder.changed")]
-    ReminderChanged {
-        /// The reminder as it is now.
-        reminder: Reminder,
+    /// A notice was closed: dismissed by the user, an action run, or
+    /// cleared by its plugin (a reminder answered by voice). The HUD removes
+    /// the toast.
+    #[serde(rename = "notice.closed")]
+    NoticeClosed {
+        /// The notice.
+        id: NoticeId,
     },
     /// The core settings changed.
     #[serde(rename = "settings.changed")]
@@ -238,7 +225,8 @@ pub enum Event {
         /// The new state.
         health: VoiceHealth,
     },
-    /// Sound levels for the orb, relayed while the HUD is visible.
+    /// Sound levels for the orb, relayed while the HUD is visible, at most
+    /// 30 times a second; the core skips values it could not send in time.
     #[serde(rename = "voice.level")]
     VoiceLevel {
         /// Microphone, 0 to 100.

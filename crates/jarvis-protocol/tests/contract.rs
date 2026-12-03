@@ -1,43 +1,17 @@
 //! Wire contract with the HUD and the CLI: names and shapes of messages (CDC §6.7).
 
 use jarvis_protocol::{
-    Command, CommandOutcome, EVENT_TYPES, Event, EventEnvelope, Hello, LatencyStats, ListenState,
-    MemoryId, ModelHealth, ModelProfileId, PROTOCOL_VERSION, PermissionReason, PermissionRequest,
-    PermissionSettings, PipeFrame, PlanId, PlannedCall, PluginId, PluginState, SessionId, ToolCall,
-    ToolCallId, ToolContent, ToolPlan, ToolResult, TurnId, TurnStatus, UserDecision, UserInput,
-    ValidationMode, VoiceEvent, VoiceMode, check_version,
+    Command, CommandOutcome, Decision, EVENT_TYPES, Event, EventEnvelope, Hello, LatencyStats,
+    ListenState, MemoryId, ModelHealth, ModelProfileId, PROTOCOL_VERSION, PermissionReason,
+    PermissionRequest, PermissionSettings, PipeFrame, PlanId, PlannedCall, PluginId, PluginState,
+    SessionId, ToolCall, ToolCallId, ToolContent, ToolPlan, ToolResult, TurnId, TurnStatus,
+    UserDecision, UserInput, ValidationMode, VoiceEvent, VoiceMode, check_version,
 };
 use jarvis_protocol::{
-    CoreSettings, HudView, Lang, Notice, NoticeId, NoticeLevel, Reminder, ReminderDraft,
-    ReminderId, ReminderState, Repeat, Undo, UpdateState, VoiceHealth, Weekday,
+    CoreSettings, HudView, Lang, Notice, NoticeAction, NoticeId, NoticeLevel, PermissionRule,
+    RuleError, ToolPolicy, Undo, UpdateState, VoiceHealth,
 };
 use serde_json::json;
-
-fn reminder() -> Reminder {
-    Reminder {
-        id: ReminderId::new("r1"),
-        text: "appeler Paul".into(),
-        due_at_ms: 1_796_302_800_000,
-        time_zone: "Europe/Paris".into(),
-        repeat: Some(Repeat::Week {
-            days: vec![Weekday::Mon, Weekday::Thu],
-        }),
-        state: ReminderState::Ringing,
-        spoken: true,
-        created_at_ms: 1_796_000_000_000,
-        rang_at_ms: None,
-    }
-}
-
-fn draft() -> ReminderDraft {
-    ReminderDraft {
-        text: "appeler Paul".into(),
-        due_at_ms: 1_796_302_800_000,
-        time_zone: None,
-        repeat: None,
-        spoken: true,
-    }
-}
 
 fn call() -> ToolCall {
     ToolCall {
@@ -188,22 +162,16 @@ fn events_use_spec_names() {
                     level: NoticeLevel::Warning,
                     text: "Le plugin Mail a été désactivé après trois arrêts.".into(),
                     spoken: false,
+                    actions: vec![],
                 },
             },
             "notice",
         ),
         (
-            Event::ReminderDue {
-                reminder: reminder(),
-                missed: true,
+            Event::NoticeClosed {
+                id: NoticeId::new("n1"),
             },
-            "reminder.due",
-        ),
-        (
-            Event::ReminderChanged {
-                reminder: reminder(),
-            },
-            "reminder.changed",
+            "notice.closed",
         ),
         (
             Event::SettingsChanged {
@@ -276,13 +244,6 @@ fn voice_events_use_spec_names() {
                 health: VoiceHealth::NoDevice,
             },
             "voice.health",
-        ),
-        (
-            VoiceEvent::Level {
-                input: 40,
-                output: 0,
-            },
-            "voice.level",
         ),
     ];
     for (event, name) in cases {
@@ -409,40 +370,10 @@ fn commands_use_spec_names() {
             "permission.update",
         ),
         (
-            Command::ReminderList {
-                include_ended: false,
+            Command::NoticeDismiss {
+                id: NoticeId::new("n1"),
             },
-            "reminder.list",
-        ),
-        (
-            Command::ReminderCreate { draft: draft() },
-            "reminder.create",
-        ),
-        (
-            Command::ReminderUpdate {
-                id: ReminderId::new("r1"),
-                draft: draft(),
-            },
-            "reminder.update",
-        ),
-        (
-            Command::ReminderDone {
-                id: ReminderId::new("r1"),
-            },
-            "reminder.done",
-        ),
-        (
-            Command::ReminderSnooze {
-                id: ReminderId::new("r1"),
-                minutes: 10,
-            },
-            "reminder.snooze",
-        ),
-        (
-            Command::ReminderCancel {
-                id: ReminderId::new("r1"),
-            },
-            "reminder.cancel",
+            "notice.dismiss",
         ),
         (Command::SettingsGet, "settings.get"),
         (
@@ -593,39 +524,69 @@ fn validation_settings_and_rules() {
 }
 
 #[test]
-fn reminders_from_the_hud() {
-    // A HUD form sends a draft without `spoken`: said aloud by default.
-    let command: Command = serde_json::from_value(json!({
-        "type": "reminder.create",
-        "draft": {
-            "text": "sortir les poubelles",
-            "dueAtMs": 1_796_302_800_000_u64,
-            "timeZone": "Europe/Paris",
-            "repeat": { "every": "week", "days": ["tue"] }
-        }
-    }))
-    .unwrap();
-    let Command::ReminderCreate { draft } = command else {
-        panic!("{command:?}")
+fn notice_actions_run_the_plugins_tools() {
+    let notice = Notice {
+        id: NoticeId::new("n1"),
+        plugin_id: Some(PluginId::new("jarvis.reminders")),
+        level: NoticeLevel::Info,
+        text: "Rappel : appeler Paul.".into(),
+        spoken: true,
+        actions: vec![NoticeAction {
+            label: "C'est fait".into(),
+            tool: "reminders.done".into(),
+            arguments: json!({ "id": "rem-1" }),
+        }],
     };
-    assert!(draft.spoken);
+    let value = serde_json::to_value(&notice).unwrap();
+    assert_eq!(value["actions"][0]["tool"], "reminders.done");
+    assert_eq!(serde_json::from_value::<Notice>(value).unwrap(), notice);
+}
+
+#[test]
+fn unknown_command_fields_are_refused() {
+    // ADR-0007 §6: what the webview sends is checked strictly.
+    let typo = json!({ "type": "turn.interrupt", "turnId": "t1", "force": true });
+    assert!(serde_json::from_value::<Command>(typo).is_err());
+    let ok = json!({ "type": "turn.interrupt", "turnId": "t1" });
+    assert!(serde_json::from_value::<Command>(ok).is_ok());
+}
+
+#[test]
+fn always_allow_never_covers_a_whole_confirmed_tool() {
+    let policy: ToolPolicy = toml::from_str(
+        "name = \"mail.send\"\nconfirm = \"send_mail\"\nsummary = \"Envoyer à {/to}\"",
+    )
+    .unwrap();
+    let rule = |argument: Option<&str>, pattern: Option<&str>, effect| PermissionRule {
+        tool: "mail.send".into(),
+        argument: argument.map(Into::into),
+        pattern: pattern.map(Into::into),
+        effect,
+    };
     assert_eq!(
-        draft.repeat,
-        Some(Repeat::Week {
-            days: vec![Weekday::Tue]
-        })
+        rule(None, None, Decision::Allow).check(Some(&policy)),
+        Err(RuleError::WholeConfirmedTool("mail.send".into()))
     );
-    assert_eq!(
-        serde_json::to_value(Repeat::Month { day: 31 }).unwrap(),
-        json!({ "every": "month", "day": 31 })
+    assert!(
+        rule(None, None, Decision::Deny)
+            .check(Some(&policy))
+            .is_ok()
     );
-    let list: Command = serde_json::from_value(json!({ "type": "reminder.list" })).unwrap();
-    assert_eq!(
-        list,
-        Command::ReminderList {
-            include_ended: false
-        }
+    assert!(
+        rule(Some("/to"), Some("paul@example.com"), Decision::Allow)
+            .check(Some(&policy))
+            .is_ok()
     );
+    assert!(matches!(
+        rule(Some("/to"), None, Decision::Allow).check(Some(&policy)),
+        Err(RuleError::Incomplete(_))
+    ));
+    assert!(matches!(
+        rule(Some("to"), Some("x"), Decision::Allow).check(Some(&policy)),
+        Err(RuleError::BadPointer(_))
+    ));
+    // A tool that asks nothing may be allowed as a whole.
+    assert!(rule(None, None, Decision::Allow).check(None).is_ok());
 }
 
 #[test]

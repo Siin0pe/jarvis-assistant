@@ -7,18 +7,18 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use futures::stream::{self, BoxStream, StreamExt};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
 use tokio_util::sync::CancellationToken;
 
 use crate::ids::{PluginId, TurnId};
 use crate::model::{ModelHealth, ModelProfile};
-use crate::settings::{AudioDevice, CoreSettings, PluginNotice};
+use crate::settings::{AudioDevice, CoreSettings};
 use crate::traits::{
-    Engine, EngineError, EngineEvent, ModelError, ModelServer, PluginEngineSpec, TurnContext,
-    VoiceError, VoiceLink,
+    Engine, EngineError, EngineEvent, ModelError, ModelServer, PluginEngineSpec,
+    PluginNoticeMessage, TurnContext, VoiceError, VoiceLink,
 };
 use crate::turn::TurnStatus;
-use crate::voice::{Lang, ListenState, VoiceEvent, VoiceMode};
+use crate::voice::{Lang, ListenState, VoiceEvent, VoiceLevels, VoiceMode};
 
 pub mod scenarios;
 
@@ -33,8 +33,8 @@ pub struct MockEngine {
     script: Vec<EngineEvent>,
     delay: Duration,
     plugins: Mutex<Vec<PluginEngineSpec>>,
-    notices: mpsc::UnboundedSender<(PluginId, PluginNotice)>,
-    notice_receiver: Mutex<Option<mpsc::UnboundedReceiver<(PluginId, PluginNotice)>>>,
+    notices: mpsc::UnboundedSender<(PluginId, PluginNoticeMessage)>,
+    notice_receiver: Mutex<Option<mpsc::UnboundedReceiver<(PluginId, PluginNoticeMessage)>>>,
 }
 
 impl MockEngine {
@@ -70,7 +70,7 @@ impl MockEngine {
     }
 
     /// Sends a plugin notice to the core, as a plugin's MCP server would.
-    pub fn notify(&self, plugin_id: PluginId, notice: PluginNotice) {
+    pub fn notify(&self, plugin_id: PluginId, notice: PluginNoticeMessage) {
         // The receiver may be gone at the end of a test; not an error for a mock.
         let _ = self.notices.send((plugin_id, notice));
     }
@@ -123,7 +123,7 @@ impl Engine for MockEngine {
         lock(&self.plugins).retain(|p| &p.plugin_id != plugin_id);
     }
 
-    fn take_notices(&self) -> Option<mpsc::UnboundedReceiver<(PluginId, PluginNotice)>> {
+    fn take_notices(&self) -> Option<mpsc::UnboundedReceiver<(PluginId, PluginNoticeMessage)>> {
         lock(&self.notice_receiver).take()
     }
 }
@@ -135,6 +135,7 @@ pub struct MockVoiceLink {
     stops: Mutex<u32>,
     settings: Mutex<Option<CoreSettings>>,
     levels: Mutex<bool>,
+    level_sender: watch::Sender<VoiceLevels>,
     mode: Mutex<VoiceMode>,
     listen: Mutex<ListenState>,
     ptt: Mutex<bool>,
@@ -150,6 +151,7 @@ impl Default for MockVoiceLink {
             stops: Mutex::default(),
             settings: Mutex::default(),
             levels: Mutex::default(),
+            level_sender: watch::Sender::new(VoiceLevels::default()),
             mode: Mutex::new(VoiceMode::Listen),
             listen: Mutex::new(ListenState::Idle),
             ptt: Mutex::default(),
@@ -176,6 +178,11 @@ impl MockVoiceLink {
     #[must_use]
     pub fn settings(&self) -> Option<CoreSettings> {
         lock(&self.settings).clone()
+    }
+
+    /// Sets the sound levels, as the voice chain would.
+    pub fn set_levels(&self, levels: VoiceLevels) {
+        self.level_sender.send_replace(levels);
     }
 
     /// Whether sound levels are reported.
@@ -248,6 +255,10 @@ impl VoiceLink for MockVoiceLink {
 
     async fn report_levels(&self, enabled: bool) {
         *lock(&self.levels) = enabled;
+    }
+
+    fn levels(&self) -> watch::Receiver<VoiceLevels> {
+        self.level_sender.subscribe()
     }
 
     fn take_events(&self) -> Option<mpsc::UnboundedReceiver<VoiceEvent>> {

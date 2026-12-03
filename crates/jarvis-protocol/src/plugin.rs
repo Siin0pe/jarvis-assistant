@@ -81,7 +81,7 @@ pub enum PluginPermission {
     Agenda,
     /// The clipboard (selected text).
     Clipboard,
-    /// The conversation: requests and answers, reminders and notices, for
+    /// The conversation: requests and answers, and notices, for
     /// widgets that show them.
     Conversation,
     /// Notices outside a turn ([`crate::settings::PLUGIN_NOTICE_METHOD`]),
@@ -223,9 +223,7 @@ pub enum EventScope {
 #[must_use]
 pub fn event_scope(event_type: &str) -> Option<EventScope> {
     Some(match event_type {
-        "turn.started" | "turn.delta" | "notice" | "reminder.due" | "reminder.changed" => {
-            EventScope::Conversation
-        }
+        "turn.started" | "turn.delta" | "notice" | "notice.closed" => EventScope::Conversation,
         "tool.plan"
         | "tool.call"
         | "tool.progress"
@@ -299,18 +297,9 @@ pub struct Shortcut {
 /// Plugin id of the tools the core provides itself.
 pub const CORE_PLUGIN: &str = "jarvis.core";
 
-/// Tools the core gives the model, under [`CORE_PLUGIN`]: reminders and
-/// HUD views. They go through the announcement and validation like any tool;
-/// `reminder.list` is read-only.
-pub const CORE_TOOLS: &[&str] = &[
-    "reminder.create",
-    "reminder.list",
-    "reminder.update",
-    "reminder.done",
-    "reminder.snooze",
-    "reminder.cancel",
-    "ui.show",
-];
+/// Tools the core gives the model, under [`CORE_PLUGIN`]. Reminders are a
+/// plugin (`jarvis.reminders`), not the core (spec §5, principle 1).
+pub const CORE_TOOLS: &[&str] = &["ui.show"];
 
 /// Theme tokens a plugin may set.
 pub const THEME_TOKENS: &[&str] = &[

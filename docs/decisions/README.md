@@ -11,9 +11,10 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0004](ADR-0004-built-in-plugins-as-mcp-servers.md) | Built-in plugins as MCP servers (`rmcp`) | Accepted |
 | [0005](ADR-0005-hud-svelte-vite.md) | HUD in Svelte 5 + Vite | Accepted |
 | [0006](ADR-0006-typescript-bindings-ts-rs.md) | TypeScript bindings generated with ts-rs | Accepted |
-| [0007](ADR-0007-permission-gate-and-tool-inputs.md) | PermissionGate rules and tool input handling | Accepted |
+| [0007](ADR-0007-permission-gate-and-tool-inputs.md) | PermissionGate rules and tool input handling | Accepted, confirmation settings superseded by 0010 |
 | [0008](ADR-0008-dependency-version-policy.md) | Dependency version policy | Accepted |
 | [0009](ADR-0009-trunk-based-development.md) | Trunk-based development | Accepted |
+| [0010](ADR-0010-announce-steps-and-validation-levels.md) | Announce tool steps and choose a validation level | Accepted |
 
 ## Template
 

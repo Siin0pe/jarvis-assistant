@@ -6,11 +6,11 @@ import type { ListenState } from "./ListenState";
 import type { ModelHealth } from "./ModelHealth";
 import type { ModelProfileId } from "./ModelProfileId";
 import type { Notice } from "./Notice";
+import type { NoticeId } from "./NoticeId";
 import type { PermissionRequest } from "./PermissionRequest";
 import type { PlanId } from "./PlanId";
 import type { PluginId } from "./PluginId";
 import type { PluginState } from "./PluginState";
-import type { Reminder } from "./Reminder";
 import type { ToolCall } from "./ToolCall";
 import type { ToolCallId } from "./ToolCallId";
 import type { ToolPlan } from "./ToolPlan";
@@ -148,19 +148,11 @@ pluginId: PluginId | null, } | { "type": "notice",
 /**
  * The notice.
  */
-notice: Notice, } | { "type": "reminder.due", 
+notice: Notice, } | { "type": "notice.closed", 
 /**
- * The reminder, `ringing`.
+ * The notice.
  */
-reminder: Reminder, 
-/**
- * Due while Jarvis was not running.
- */
-missed: boolean, } | { "type": "reminder.changed", 
-/**
- * The reminder as it is now.
- */
-reminder: Reminder, } | { "type": "settings.changed", 
+id: NoticeId, } | { "type": "settings.changed", 
 /**
  * The new settings.
  */

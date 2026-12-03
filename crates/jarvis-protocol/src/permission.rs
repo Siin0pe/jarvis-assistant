@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::ids::PlanId;
+use crate::plugin::ToolPolicy;
 use crate::tool::ToolCall;
 
 /// What the `PermissionGate` decides for a tool call.
@@ -121,8 +122,10 @@ pub struct PermissionRequest {
 pub enum UserDecision {
     /// Run these calls this time.
     AllowOnce,
-    /// Run them, and never ask again: for a sensitive call, for this precise
-    /// command; for a call asked only by the [`ValidationMode`], for the tool.
+    /// Run them, and never ask again: for a sensitive call (a tool with a
+    /// `confirm` reason), for this precise command, the canonical value of
+    /// its argument (ADR-0007); for a call asked only by the
+    /// [`ValidationMode`], for the tool.
     AlwaysAllow,
     /// Run none of them; the model is told the user refused.
     Deny,
@@ -141,13 +144,57 @@ pub struct PermissionRule {
     /// Tool name.
     pub tool: String,
     /// JSON pointer of the argument the rule looks at, for example `/path` or
-    /// `/to`. `None`, with no `pattern`: every call of the tool.
+    /// `/to`. `None`, with no `pattern`: every call of the tool, refused for
+    /// an `allow` on a tool that asks for confirmation ([`Self::check`]).
     pub argument: Option<String>,
     /// Glob matched against that argument, after path canonicalization.
     /// Set exactly when `argument` is.
     pub pattern: Option<String>,
     /// What to do when it matches.
     pub effect: Decision,
+}
+
+/// Why a [`PermissionRule`] is refused (`permission.update` answers
+/// `invalid_argument` with it).
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum RuleError {
+    /// `argument` and `pattern` must be set together.
+    #[error("rule for {0}: argument and pattern go together")]
+    Incomplete(String),
+    /// `argument` is not a JSON pointer.
+    #[error("rule for {0}: the argument must be a JSON pointer")]
+    BadPointer(String),
+    /// "Always allow" on a whole tool that asks for confirmation (mail.send,
+    /// files.delete): it would allow every call (ADR-0007).
+    #[error("{0} asks for confirmation: allow one precise value, not the whole tool")]
+    WholeConfirmedTool(String),
+}
+
+impl PermissionRule {
+    /// Checks the rule against the policy of its tool, `None` when the
+    /// manifest does not list the tool.
+    pub fn check(&self, policy: Option<&ToolPolicy>) -> Result<(), RuleError> {
+        match (&self.argument, &self.pattern) {
+            (Some(argument), Some(pattern)) => {
+                if !argument.starts_with('/') {
+                    return Err(RuleError::BadPointer(self.tool.clone()));
+                }
+                if pattern.trim().is_empty() {
+                    return Err(RuleError::Incomplete(self.tool.clone()));
+                }
+                Ok(())
+            }
+            (None, None) => {
+                let confirmed = policy.is_some_and(|p| p.confirm.is_some());
+                if confirmed && self.effect == Decision::Allow {
+                    Err(RuleError::WholeConfirmedTool(self.tool.clone()))
+                } else {
+                    Ok(())
+                }
+            }
+            _ => Err(RuleError::Incomplete(self.tool.clone())),
+        }
+    }
 }
 
 /// What the "Autorisations" settings screen shows and edits (spec §6.6, ADR-0007).

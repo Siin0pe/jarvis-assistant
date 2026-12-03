@@ -64,11 +64,6 @@ string_id!(
 );
 
 string_id!(
-    /// A reminder.
-    ReminderId
-);
-
-string_id!(
     /// A notice shown to the user.
     NoticeId
 );

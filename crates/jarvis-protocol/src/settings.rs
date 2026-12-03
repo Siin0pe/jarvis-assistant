@@ -9,8 +9,7 @@ use ts_rs::TS;
 use crate::ids::{NoticeId, PluginId};
 use crate::voice::Lang;
 
-/// Hours during which nothing is said aloud: reminders and notices are only
-/// shown. Minutes since midnight, local time; `start > end` spans midnight.
+/// Hours during which nothing is said aloud: notices are only shown. Minutes since midnight, local time; `start > end` spans midnight.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
@@ -101,8 +100,8 @@ pub enum NoticeLevel {
 }
 
 /// Something Jarvis tells the user without being asked: a plugin disabled
-/// after three crashes, an update ready, a plugin's notification (a new
-/// mail). Shown as a toast; said aloud when `spoken`, outside quiet hours,
+/// after three crashes, an update ready, a plugin's notification (a reminder
+/// of `jarvis.reminders`, a new mail). Shown as a toast; said aloud when `spoken`, outside quiet hours,
 /// voice on, once no turn runs and the user is not speaking.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -118,6 +117,22 @@ pub struct Notice {
     pub text: String,
     /// Said aloud.
     pub spoken: bool,
+    /// Buttons, for a plugin's notice: each runs one of its tools
+    /// (`tool.run`), announced and validated like any call.
+    pub actions: Vec<NoticeAction>,
+}
+
+/// A button on a plugin's notice, for example "C'est fait".
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct NoticeAction {
+    /// Button label.
+    pub label: String,
+    /// A tool of the same plugin.
+    pub tool: String,
+    /// Its arguments.
+    pub arguments: serde_json::Value,
 }
 
 /// What a plugin sends to show a notice: params of the MCP notification
@@ -133,7 +148,26 @@ pub struct PluginNotice {
     /// Asks to say it aloud; the core still applies quiet hours and voice off.
     #[serde(default)]
     pub spoken: bool,
+    /// Buttons, at most 3.
+    #[serde(default)]
+    pub actions: Vec<NoticeAction>,
+    /// The plugin's own key: a later notice with the same tag replaces this
+    /// one, and [`PLUGIN_NOTICE_CLEAR_METHOD`] closes it.
+    pub tag: Option<String>,
 }
+
+/// Params of [`PLUGIN_NOTICE_CLEAR_METHOD`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct PluginNoticeClear {
+    /// The tag of the notice to close.
+    pub tag: String,
+}
+
+/// MCP notification a plugin sends to close its notice, for example once a
+/// reminder was answered by voice.
+pub const PLUGIN_NOTICE_CLEAR_METHOD: &str = "notifications/jarvis/notice_clear";
 
 /// MCP notification a plugin sends to the core to show a [`PluginNotice`].
 pub const PLUGIN_NOTICE_METHOD: &str = "notifications/jarvis/notice";
@@ -210,8 +244,6 @@ pub enum HudView {
         /// The page.
         page: Option<String>,
     },
-    /// The reminders.
-    Reminders,
     /// The history.
     History,
     /// A plugin's widget.

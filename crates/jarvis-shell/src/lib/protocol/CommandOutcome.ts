@@ -8,7 +8,6 @@ import type { ModelProfile } from "./ModelProfile";
 import type { ModelProfileId } from "./ModelProfileId";
 import type { PermissionSettings } from "./PermissionSettings";
 import type { PluginInfo } from "./PluginInfo";
-import type { Reminder } from "./Reminder";
 import type { Session } from "./Session";
 import type { SessionSummary } from "./SessionSummary";
 import type { SettingValue } from "./SettingValue";
@@ -53,15 +52,7 @@ more: boolean, } | { "status": "session",
 /**
  * The full conversation.
  */
-session: Session, } | { "status": "reminders", 
-/**
- * The reminders, next first.
- */
-reminders: Array<Reminder>, } | { "status": "reminder", 
-/**
- * The reminder as stored.
- */
-reminder: Reminder, } | { "status": "settings", 
+session: Session, } | { "status": "settings", 
 /**
  * Current settings.
  */

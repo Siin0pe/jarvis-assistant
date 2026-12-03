@@ -12,7 +12,7 @@ use ts_rs::TS;
 use crate::PROTOCOL_VERSION;
 use crate::event::EventEnvelope;
 use crate::ids::{
-    MemoryId, ModelProfileId, PlanId, PluginId, ReminderId, SessionId, ToolCallId, TurnId,
+    MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, SessionId, ToolCallId, TurnId,
 };
 use crate::memory::MemoryItem;
 use crate::model::{ModelHealth, ModelProfile};
@@ -20,8 +20,7 @@ use crate::permission::{PermissionRequest, PermissionSettings, UserDecision};
 use std::collections::BTreeMap;
 
 use crate::plugin::{PluginInfo, SettingValue};
-use crate::reminder::{Reminder, ReminderDraft};
-use crate::settings::{AudioDevice, CoreSettings, UpdateState};
+use crate::settings::{AudioDevice, CoreSettings, Notice, UpdateState};
 use crate::turn::{Session, SessionSummary, UserInput};
 use crate::voice::{ListenState, VoiceHealth, VoiceMode};
 
@@ -30,7 +29,10 @@ pub const HISTORY_PAGE_MAX: u32 = 100;
 
 /// Commands accepted by the core (spec §6.7).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(tag = "type", rename_all_fields = "camelCase")]
+// Unknown fields are refused (ADR-0007 §6). ts-rs does not read
+// `deny_unknown_fields` on an enum (`no-serde-warnings` keeps it quiet);
+// serde applies it.
+#[serde(tag = "type", rename_all_fields = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub enum Command {
     /// Current state of the core (EF-16 `jarvis status`, HUD reload).
@@ -47,7 +49,7 @@ pub enum Command {
     },
     /// Stop a turn (EF-05): the model request, the running tools (MCP
     /// `notifications/cancelled`) and the speech. `turn.ended { interrupted }`
-    /// follows within 500 ms. Accepted for a turn that already ended, so a
+    /// follows within 200 ms (spec §6.2). Accepted for a turn that already ended, so a
     /// click racing the end is not an error.
     #[serde(rename = "turn.interrupt")]
     TurnInterrupt {
@@ -161,48 +163,11 @@ pub enum Command {
         /// The plugin whose `[interface] tokens` apply.
         plugin_id: Option<PluginId>,
     },
-    /// The reminders, next first.
-    #[serde(rename = "reminder.list")]
-    ReminderList {
-        /// Also the done and cancelled ones.
-        #[serde(default)]
-        include_ended: bool,
-    },
-    /// Create a reminder; reply `reminder`.
-    #[serde(rename = "reminder.create")]
-    ReminderCreate {
-        /// The reminder.
-        draft: ReminderDraft,
-    },
-    /// Replace a reminder's text, date, repetition and voice; reply
-    /// `reminder`.
-    #[serde(rename = "reminder.update")]
-    ReminderUpdate {
-        /// The reminder.
-        id: ReminderId,
-        /// What it becomes.
-        draft: ReminderDraft,
-    },
-    /// "C'est fait": a one-off reminder is done, a repeating one moves to
-    /// its next date.
-    #[serde(rename = "reminder.done")]
-    ReminderDone {
-        /// The reminder.
-        id: ReminderId,
-    },
-    /// "Plus tard": ring again in a while.
-    #[serde(rename = "reminder.snooze")]
-    ReminderSnooze {
-        /// The reminder.
-        id: ReminderId,
-        /// Minutes, 1 to 1 440; the HUD offers 10.
-        minutes: u32,
-    },
-    /// Cancel a reminder, or a whole repeating series.
-    #[serde(rename = "reminder.cancel")]
-    ReminderCancel {
-        /// The reminder.
-        id: ReminderId,
+    /// The user closed a notice, or the HUD ran one of its actions.
+    #[serde(rename = "notice.dismiss")]
+    NoticeDismiss {
+        /// The notice.
+        id: NoticeId,
     },
     /// Read the core settings.
     #[serde(rename = "settings.get")]
@@ -317,16 +282,6 @@ pub enum CommandOutcome {
         /// The full conversation.
         session: Session,
     },
-    /// Answer to `reminder.list`.
-    Reminders {
-        /// The reminders, next first.
-        reminders: Vec<Reminder>,
-    },
-    /// Answer to `reminder.create` and `reminder.update`.
-    Reminder {
-        /// The reminder as stored.
-        reminder: Reminder,
-    },
     /// Answer to `settings.get`.
     Settings {
         /// Current settings.
@@ -401,12 +356,6 @@ pub enum CommandError {
         /// The item.
         id: MemoryId,
     },
-    /// No such reminder, or it already ended.
-    #[error("unknown reminder {id}")]
-    UnknownReminder {
-        /// The reminder.
-        id: ReminderId,
-    },
     /// No such session in the history.
     #[error("unknown session {session_id}")]
     UnknownSession {
@@ -464,10 +413,10 @@ pub struct CoreStatus {
     pub theme: Option<PluginId>,
     /// Voice chain state.
     pub voice: VoiceHealth,
-    /// Reminders ringing, not yet answered.
-    pub ringing: Vec<Reminder>,
     /// Where the update stands.
     pub update: UpdateState,
+    /// Notices shown and not yet dismissed.
+    pub notices: Vec<Notice>,
 }
 
 /// One line on the named pipe.

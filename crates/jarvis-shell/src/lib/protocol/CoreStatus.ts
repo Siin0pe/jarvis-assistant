@@ -2,9 +2,9 @@
 import type { ListenState } from "./ListenState";
 import type { ModelHealth } from "./ModelHealth";
 import type { ModelProfileId } from "./ModelProfileId";
+import type { Notice } from "./Notice";
 import type { PermissionRequest } from "./PermissionRequest";
 import type { PluginId } from "./PluginId";
-import type { Reminder } from "./Reminder";
 import type { SessionId } from "./SessionId";
 import type { TurnId } from "./TurnId";
 import type { UpdateState } from "./UpdateState";
@@ -56,10 +56,10 @@ theme: PluginId | null,
  */
 voice: VoiceHealth, 
 /**
- * Reminders ringing, not yet answered.
- */
-ringing: Array<Reminder>, 
-/**
  * Where the update stands.
  */
-update: UpdateState, };
+update: UpdateState, 
+/**
+ * Notices shown and not yet dismissed.
+ */
+notices: Array<Notice>, };

@@ -4,24 +4,31 @@
     "tsMs": 10000,
     "turnId": null,
     "event": {
-      "type": "reminder.due",
-      "reminder": {
-        "id": "rem-1",
-        "text": "appeler Paul",
-        "dueAtMs": 1796302800000,
-        "timeZone": "Europe/Paris",
-        "repeat": {
-          "every": "week",
-          "days": [
-            "mon"
-          ]
-        },
-        "state": "ringing",
+      "type": "notice",
+      "notice": {
+        "id": "notice-1",
+        "pluginId": "jarvis.reminders",
+        "level": "info",
+        "text": "Rappel : appeler Paul.",
         "spoken": true,
-        "createdAtMs": 1796000000000,
-        "rangAtMs": 1796302800000
-      },
-      "missed": false
+        "actions": [
+          {
+            "label": "C'est fait",
+            "tool": "reminders.done",
+            "arguments": {
+              "id": "rem-1"
+            }
+          },
+          {
+            "label": "Plus tard",
+            "tool": "reminders.snooze",
+            "arguments": {
+              "id": "rem-1",
+              "minutes": 10
+            }
+          }
+        ]
+      }
     }
   },
   {
@@ -31,9 +38,9 @@
     "event": {
       "type": "turn.started",
       "input": {
-        "source": "reminder",
-        "reminderId": "rem-1",
-        "text": "appeler Paul"
+        "source": "notice",
+        "pluginId": "jarvis.reminders",
+        "text": "Rappel : appeler Paul."
       }
     }
   },
@@ -113,8 +120,8 @@
           {
             "call": {
               "id": "call-3",
-              "pluginId": "jarvis.core",
-              "tool": "reminder.snooze",
+              "pluginId": "jarvis.reminders",
+              "tool": "reminders.snooze",
               "arguments": {
                 "id": "rem-1",
                 "minutes": 10
@@ -140,8 +147,8 @@
       "type": "tool.call",
       "call": {
         "id": "call-3",
-        "pluginId": "jarvis.core",
-        "tool": "reminder.snooze",
+        "pluginId": "jarvis.reminders",
+        "tool": "reminders.snooze",
         "arguments": {
           "id": "rem-1",
           "minutes": 10
@@ -175,23 +182,8 @@
     "tsMs": 14704,
     "turnId": "turn-7",
     "event": {
-      "type": "reminder.changed",
-      "reminder": {
-        "id": "rem-1",
-        "text": "appeler Paul",
-        "dueAtMs": 1796303400000,
-        "timeZone": "Europe/Paris",
-        "repeat": {
-          "every": "week",
-          "days": [
-            "mon"
-          ]
-        },
-        "state": "scheduled",
-        "spoken": true,
-        "createdAtMs": 1796000000000,
-        "rangAtMs": 1796302800000
-      }
+      "type": "notice.closed",
+      "id": "notice-1"
     }
   },
   {

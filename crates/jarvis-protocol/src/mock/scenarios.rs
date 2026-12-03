@@ -5,13 +5,13 @@
 use serde_json::json;
 
 use crate::event::{Event, EventEnvelope};
-use crate::ids::ReminderId;
+use crate::ids::NoticeId;
 use crate::ids::{ModelProfileId, PlanId, PluginId, ToolCallId, TurnId};
 use crate::model::ModelHealth;
 use crate::permission::{
     Decision, PermissionReason, PermissionRequest, PlannedCall, ToolPlan, UserDecision,
 };
-use crate::reminder::{Reminder, ReminderState, Repeat, Weekday};
+use crate::settings::{Notice, NoticeAction, NoticeLevel};
 use crate::tool::{ToolCall, ToolContent, ToolResult};
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
 use crate::voice::{Lang, ListenState};
@@ -372,31 +372,18 @@ pub fn idle_events() -> Vec<EventEnvelope> {
         .done()
 }
 
-fn reminder(state: ReminderState, due_at_ms: u64) -> Reminder {
-    Reminder {
-        id: ReminderId::new("rem-1"),
-        text: "appeler Paul".into(),
-        due_at_ms,
-        time_zone: "Europe/Paris".into(),
-        repeat: Some(Repeat::Week {
-            days: vec![Weekday::Mon],
-        }),
-        state,
-        spoken: true,
-        created_at_ms: 1_796_000_000_000,
-        rang_at_ms: Some(1_796_302_800_000),
-    }
-}
-
-/// A weekly reminder rings while Jarvis is idle; it is said aloud, Jarvis
-/// keeps listening, and "dans dix minutes" snoozes it without the wake word.
+/// A reminder of the `jarvis.reminders` plugin rings while Jarvis is idle:
+/// a notice with buttons, said aloud; Jarvis keeps listening, and "dans dix
+/// minutes" snoozes it without the wake word, then the plugin closes the
+/// notice.
 #[must_use]
 #[allow(clippy::too_many_lines)] // one long scenario reads better in one piece
-pub fn reminder_due() -> Vec<EventEnvelope> {
+pub fn reminder_notice() -> Vec<EventEnvelope> {
+    let plugin = || PluginId::new("jarvis.reminders");
     let snooze = ToolCall {
         id: ToolCallId::new("call-3"),
-        plugin_id: PluginId::new(crate::plugin::CORE_PLUGIN),
-        tool: "reminder.snooze".into(),
+        plugin_id: plugin(),
+        tool: "reminders.snooze".into(),
         arguments: json!({ "id": "rem-1", "minutes": 10 }),
         decision: Some(Decision::Allow),
         summary: Some("Reporter « appeler Paul » de 10 minutes".into()),
@@ -424,21 +411,39 @@ pub fn reminder_due() -> Vec<EventEnvelope> {
         },
         error: None,
     };
+    let action = |label: &str, tool: &str, arguments| NoticeAction {
+        label: label.into(),
+        tool: tool.into(),
+        arguments,
+    };
     Script::new(None)
         .after(
             0,
-            Event::ReminderDue {
-                reminder: reminder(ReminderState::Ringing, 1_796_302_800_000),
-                missed: false,
+            Event::Notice {
+                notice: Notice {
+                    id: NoticeId::new("notice-1"),
+                    plugin_id: Some(plugin()),
+                    level: NoticeLevel::Info,
+                    text: "Rappel : appeler Paul.".into(),
+                    spoken: true,
+                    actions: vec![
+                        action("C'est fait", "reminders.done", json!({ "id": "rem-1" })),
+                        action(
+                            "Plus tard",
+                            "reminders.snooze",
+                            json!({ "id": "rem-1", "minutes": 10 }),
+                        ),
+                    ],
+                },
             },
         )
         .turn("turn-6")
         .after(
             5,
             Event::TurnStarted {
-                input: UserInput::Reminder {
-                    reminder_id: ReminderId::new("rem-1"),
-                    text: "appeler Paul".into(),
+                input: UserInput::Notice {
+                    plugin_id: Some(plugin()),
+                    text: "Rappel : appeler Paul.".into(),
                 },
             },
         )
@@ -482,8 +487,8 @@ pub fn reminder_due() -> Vec<EventEnvelope> {
         )
         .after(
             1,
-            Event::ReminderChanged {
-                reminder: reminder(ReminderState::Scheduled, 1_796_303_400_000),
+            Event::NoticeClosed {
+                id: NoticeId::new("notice-1"),
             },
         )
         .after(
@@ -503,7 +508,7 @@ pub fn all() -> Vec<(&'static str, Vec<EventEnvelope>)> {
         ("full_turn", full_turn()),
         ("permission_ask", permission_ask()),
         ("interrupted_turn", interrupted_turn()),
-        ("reminder_due", reminder_due()),
+        ("reminder_notice", reminder_notice()),
         ("failed_turn", failed_turn()),
         ("idle_events", idle_events()),
     ]

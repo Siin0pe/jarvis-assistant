@@ -6,16 +6,16 @@
 
 use async_trait::async_trait;
 use futures::stream::BoxStream;
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
 use tokio_util::sync::CancellationToken;
 
 use crate::ids::{PluginId, ToolCallId, TurnId};
 use crate::model::{ModelHealth, ModelProfile};
 use crate::plugin::ToolPolicy;
-use crate::settings::{AudioDevice, CoreSettings, PluginNotice};
+use crate::settings::{AudioDevice, CoreSettings, PluginNotice, PluginNoticeClear};
 use crate::tool::{ToolCall, ToolResult};
 use crate::turn::{Session, Turn, TurnStatus};
-use crate::voice::{Lang, ListenState, VoiceEvent, VoiceMode};
+use crate::voice::{Lang, ListenState, VoiceEvent, VoiceLevels, VoiceMode};
 
 /// Everything the engine needs to run one turn.
 #[derive(Debug, Clone, PartialEq)]
@@ -111,6 +111,15 @@ pub struct PluginEngineSpec {
     pub tools: Vec<ToolPolicy>,
 }
 
+/// What a plugin's MCP server sends outside a turn.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PluginNoticeMessage {
+    /// [`crate::settings::PLUGIN_NOTICE_METHOD`].
+    Show(PluginNotice),
+    /// [`crate::settings::PLUGIN_NOTICE_CLEAR_METHOD`].
+    Clear(PluginNoticeClear),
+}
+
 /// Errors of an [`Engine`].
 #[derive(Debug, thiserror::Error)]
 pub enum EngineError {
@@ -135,7 +144,7 @@ pub trait Engine: Send + Sync {
     /// (barge-in, "stop", a new request, the end of a pending card), the
     /// engine stops the model request and the running tools (MCP
     /// `notifications/cancelled`), then ends with `Done { status:
-    /// Interrupted }` within 500 ms; no other event follows a cancellation.
+    /// Interrupted }` within 200 ms (spec §6.2); no other event follows a cancellation.
     /// The text streamed so far stays in `Turn::output`, so the next turn
     /// can build on it ("non, plutôt…").
     fn run_turn(
@@ -154,7 +163,7 @@ pub trait Engine: Send + Sync {
     /// Notices sent by plugins ([`crate::settings::PLUGIN_NOTICE_METHOD`]),
     /// outside any turn. Single consumer, the core, which drops those of
     /// plugins without the `notify` permission.
-    fn take_notices(&self) -> Option<mpsc::UnboundedReceiver<(PluginId, PluginNotice)>>;
+    fn take_notices(&self) -> Option<mpsc::UnboundedReceiver<(PluginId, PluginNoticeMessage)>>;
 }
 
 /// Errors of a [`VoiceLink`].
@@ -189,8 +198,11 @@ pub trait VoiceLink: Send + Sync {
     async fn configure(&self, settings: &CoreSettings) -> Result<(), VoiceError>;
     /// The microphones (`audio.devices`).
     async fn input_devices(&self) -> Vec<AudioDevice>;
-    /// Starts or stops `voice.level` events (HUD visible or not).
+    /// Starts or stops measuring sound levels (HUD visible or not).
     async fn report_levels(&self, enabled: bool);
+    /// The latest sound levels, updated at most 30 times a second while
+    /// reported; the core relays them as `voice.level`.
+    fn levels(&self) -> watch::Receiver<VoiceLevels>;
     /// The voice events. Single consumer, the core: the first call returns
     /// the receiver, later calls `None`. Unbounded, so no `voice.final` or
     /// `voice.bargein` is ever dropped.

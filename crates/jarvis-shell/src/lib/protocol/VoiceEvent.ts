@@ -35,12 +35,4 @@ turnId: TurnId, } | { "type": "voice.health",
 /**
  * The new state.
  */
-health: VoiceHealth, } | { "type": "voice.level", 
-/**
- * Microphone, 0 to 100.
- */
-input: number, 
-/**
- * Jarvis's voice, 0 to 100.
- */
-output: number, };
+health: VoiceHealth, };

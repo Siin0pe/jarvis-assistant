@@ -6,7 +6,9 @@ use std::time::Duration;
 
 use futures::StreamExt;
 use jarvis_protocol::mock::{MockEngine, MockModelServer, MockVoiceLink};
-use jarvis_protocol::{CoreSettings, Lang, NoticeLevel, PluginNotice};
+use jarvis_protocol::{
+    CoreSettings, Lang, NoticeLevel, PluginNotice, PluginNoticeMessage, VoiceLevels,
+};
 use jarvis_protocol::{
     Engine, EngineEvent, ListenState, McpServerSpec, ModelHealth, ModelProfile, ModelProfileId,
     ModelServer, PluginEngineSpec, PluginId, ProfileKind, Session, SessionId, Turn, TurnContext,
@@ -151,6 +153,17 @@ async fn voice_link_records_and_emits() {
     assert_eq!(voice.input_devices().await.len(), 1);
     voice.report_levels(true).await;
     assert!(voice.levels_reported());
+    let levels = voice.levels();
+    voice.set_levels(VoiceLevels {
+        input: 10,
+        output: 0,
+    });
+    voice.set_levels(VoiceLevels {
+        input: 60,
+        output: 0,
+    });
+    // Only the latest value is kept: nothing queues up.
+    assert_eq!(levels.borrow().input, 60);
 }
 
 #[tokio::test]
@@ -162,11 +175,14 @@ async fn plugin_notices_reach_the_core_once() {
         level: NoticeLevel::Info,
         text: "Nouveau mail de Paul".into(),
         spoken: true,
+        actions: vec![],
+        tag: Some("mail-42".into()),
     };
-    engine.notify(PluginId::new("jarvis.mail"), notice.clone());
+    let message = PluginNoticeMessage::Show(notice);
+    engine.notify(PluginId::new("jarvis.mail"), message.clone());
     assert_eq!(
         notices.recv().await.unwrap(),
-        (PluginId::new("jarvis.mail"), notice)
+        (PluginId::new("jarvis.mail"), message)
     );
 }
 

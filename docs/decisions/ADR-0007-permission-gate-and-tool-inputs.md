@@ -1,6 +1,6 @@
 # ADR-0007: PermissionGate rules and tool input handling
 
-- Status: Accepted
+- Status: Accepted; confirmation settings superseded by [ADR-0010](ADR-0010-announce-steps-and-validation-levels.md)
 - Date: 2026-12-03
 - Tickets: JAR-2, JAR-7, JAR-8
 

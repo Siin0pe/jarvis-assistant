@@ -64,6 +64,19 @@ pub enum VoiceHealth {
     },
 }
 
+/// Sound levels for the orb's spectrum, the latest value only
+/// (`VoiceLink::levels`): levels are continuous, so a stalled reader never
+/// queues them up.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct VoiceLevels {
+    /// Microphone, 0 to 100.
+    pub input: u8,
+    /// Jarvis's voice, 0 to 100.
+    pub output: u8,
+}
+
 /// Events sent by the voice chain to the core.
 ///
 /// The voice chain never changes the listening state by itself: the core
@@ -111,14 +124,5 @@ pub enum VoiceEvent {
     Health {
         /// The new state.
         health: VoiceHealth,
-    },
-    /// Sound levels for the orb's spectrum, at most 30 times a second,
-    /// only while `VoiceLink::report_levels(true)`.
-    #[serde(rename = "voice.level")]
-    Level {
-        /// Microphone, 0 to 100.
-        input: u8,
-        /// Jarvis's voice, 0 to 100.
-        output: u8,
     },
 }

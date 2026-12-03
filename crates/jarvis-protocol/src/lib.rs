@@ -17,7 +17,6 @@ pub mod memory;
 pub mod model;
 pub mod permission;
 pub mod plugin;
-pub mod reminder;
 pub mod settings;
 pub mod tool;
 pub mod traits;
@@ -33,31 +32,31 @@ pub use command::{
 };
 pub use event::{EVENT_TYPES, Event, EventEnvelope};
 pub use ids::{
-    MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, ReminderId, SessionId, ToolCallId, TurnId,
+    MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, SessionId, ToolCallId, TurnId,
 };
 pub use memory::{MemoryItem, MemoryKind};
 pub use model::{ModelHealth, ModelProfile, ProfileKind};
 pub use permission::{
     Decision, PermissionReason, PermissionRequest, PermissionRule, PermissionSettings, PlannedCall,
-    ToolPlan, UserDecision, ValidationMode,
+    RuleError, ToolPlan, UserDecision, ValidationMode,
 };
 pub use plugin::{
     CORE_PLUGIN, CORE_TOOLS, EventScope, ManifestError, PLUGIN_API, PluginInfo, PluginManifest,
     PluginState, RadialAction, RadialEntry, SettingDecl, SettingKind, SettingValue, Shortcut,
     THEME_TOKENS, ToolPolicy, WIDGET_COMMANDS, event_scope,
 };
-pub use reminder::{Reminder, ReminderDraft, ReminderState, Repeat, Weekday};
 pub use settings::{
-    AudioDevice, CoreSettings, HudView, MCP_META_TURN_ID, Notice, NoticeLevel,
-    PLUGIN_NOTICE_METHOD, PluginNotice, QuietHours, UpdateState,
+    AudioDevice, CoreSettings, HudView, MCP_META_TURN_ID, Notice, NoticeAction, NoticeLevel,
+    PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD, PluginNotice, PluginNoticeClear, QuietHours,
+    UpdateState,
 };
 pub use tool::{ToolCall, ToolContent, ToolResult, ToolSpec, Undo};
 pub use traits::{
     Engine, EngineError, EngineEvent, McpServerSpec, ModelError, ModelServer, PluginEngineSpec,
-    TokenUsage, TurnContext, VoiceError, VoiceLink,
+    PluginNoticeMessage, TokenUsage, TurnContext, VoiceError, VoiceLink,
 };
 pub use turn::{LatencyStats, Session, SessionSummary, Turn, TurnStatus, UserInput};
-pub use voice::{Lang, ListenState, VoiceEvent, VoiceHealth, VoiceMode};
+pub use voice::{Lang, ListenState, VoiceEvent, VoiceHealth, VoiceLevels, VoiceMode};
 
 /// Version of the protocol exchanged between components.
 ///

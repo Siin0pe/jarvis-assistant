@@ -2,11 +2,10 @@
 import type { CoreSettings } from "./CoreSettings";
 import type { MemoryId } from "./MemoryId";
 import type { ModelProfileId } from "./ModelProfileId";
+import type { NoticeId } from "./NoticeId";
 import type { PermissionSettings } from "./PermissionSettings";
 import type { PlanId } from "./PlanId";
 import type { PluginId } from "./PluginId";
-import type { ReminderDraft } from "./ReminderDraft";
-import type { ReminderId } from "./ReminderId";
 import type { SessionId } from "./SessionId";
 import type { SettingValue } from "./SettingValue";
 import type { ToolCallId } from "./ToolCallId";
@@ -96,39 +95,11 @@ values: { [key in string]: SettingValue | null }, } | { "type": "theme.select",
 /**
  * The plugin whose `[interface] tokens` apply.
  */
-pluginId: PluginId | null, } | { "type": "reminder.list", 
+pluginId: PluginId | null, } | { "type": "notice.dismiss", 
 /**
- * Also the done and cancelled ones.
+ * The notice.
  */
-includeEnded: boolean, } | { "type": "reminder.create", 
-/**
- * The reminder.
- */
-draft: ReminderDraft, } | { "type": "reminder.update", 
-/**
- * The reminder.
- */
-id: ReminderId, 
-/**
- * What it becomes.
- */
-draft: ReminderDraft, } | { "type": "reminder.done", 
-/**
- * The reminder.
- */
-id: ReminderId, } | { "type": "reminder.snooze", 
-/**
- * The reminder.
- */
-id: ReminderId, 
-/**
- * Minutes, 1 to 1 440; the HUD offers 10.
- */
-minutes: number, } | { "type": "reminder.cancel", 
-/**
- * The reminder.
- */
-id: ReminderId, } | { "type": "settings.get" } | { "type": "settings.update", 
+id: NoticeId, } | { "type": "settings.get" } | { "type": "settings.update", 
 /**
  * The new settings, with the revision they were read at.
  */

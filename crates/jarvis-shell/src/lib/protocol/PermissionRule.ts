@@ -16,7 +16,8 @@ export type PermissionRule = {
 tool: string, 
 /**
  * JSON pointer of the argument the rule looks at, for example `/path` or
- * `/to`. `None`, with no `pattern`: every call of the tool.
+ * `/to`. `None`, with no `pattern`: every call of the tool, refused for
+ * an `allow` on a tool that asks for confirmation ([`Self::check`]).
  */
 argument: string | null, 
 /**

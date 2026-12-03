@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::ids::{ModelProfileId, PluginId, ReminderId, SessionId, TurnId};
+use crate::ids::{ModelProfileId, PluginId, SessionId, TurnId};
 use crate::tool::{ToolCall, ToolResult};
 use crate::voice::Lang;
 
@@ -35,16 +35,10 @@ pub enum UserInput {
         /// The label of the button or entry.
         text: String,
     },
-    /// A reminder rang. The core writes the answer itself ("Rappel :
-    /// appeler Paul."), without the model, then keeps listening for the
-    /// follow-up window: "c'est fait", "dans dix minutes".
-    Reminder {
-        /// The reminder.
-        reminder_id: ReminderId,
-        /// Its text.
-        text: String,
-    },
-    /// A spoken notice. As for a reminder, the core writes the answer.
+    /// A spoken notice (a reminder of `jarvis.reminders`, a new mail). The
+    /// core writes the answer itself ("Rappel : appeler Paul."), without
+    /// the model, then keeps listening for the follow-up window, so "c'est
+    /// fait" or "dans dix minutes" needs no wake word.
     Notice {
         /// The plugin it comes from, `None` for Jarvis.
         plugin_id: Option<PluginId>,
@@ -61,7 +55,6 @@ impl UserInput {
             Self::Text { text }
             | Self::Voice { text, .. }
             | Self::Action { text, .. }
-            | Self::Reminder { text, .. }
             | Self::Notice { text, .. } => text,
         }
     }
