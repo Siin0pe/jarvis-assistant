@@ -2,7 +2,7 @@
 //! (spec §6.7): `turn.submit`, `turn.interrupt`, `speech.stop`,
 //! `voice.output`, `profile.list`, `profile.select`.
 
-use jarvis_protocol::{Command, CommandError, CommandOutcome, ModelHealth};
+use jarvis_protocol::{Command, CommandError, CommandOutcome, ModelHealth, UserInput};
 
 use super::Orchestrator;
 
@@ -19,9 +19,10 @@ impl Orchestrator {
     /// The command itself, when it is not the orchestrator's.
     pub async fn try_handle(&self, command: Command) -> Result<CommandOutcome, Command> {
         let outcome = match command {
-            Command::TurnSubmit { input } => match self.model_ready() {
+            // Typed text only: the core alone builds the other sources.
+            Command::TurnSubmit { text } => match self.model_ready() {
                 Ok(()) => CommandOutcome::TurnStarted {
-                    turn_id: self.submit(input).await,
+                    turn_id: self.submit(UserInput::Text { text }).await,
                 },
                 Err(error) => CommandOutcome::Rejected { error },
             },

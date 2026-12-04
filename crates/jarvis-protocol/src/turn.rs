@@ -8,11 +8,17 @@ use crate::tool::{ToolCall, ToolResult};
 use crate::voice::Lang;
 
 /// What the user asked, and how (EF-02).
+///
+/// Built by the core: `turn.submit` carries only text
+/// ([`Command::TurnSubmit`](crate::Command::TurnSubmit)).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+// Unknown fields are refused (ADR-0007 §6); every variant has fields, so
+// serde applies `deny_unknown_fields` to all of them.
 #[serde(
     tag = "source",
     rename_all = "snake_case",
-    rename_all_fields = "camelCase"
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
 )]
 #[ts(export)]
 pub enum UserInput {

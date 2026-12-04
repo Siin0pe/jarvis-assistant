@@ -69,9 +69,11 @@ pub use permission::{
     RuleError, ToolPlan, UserDecision, ValidationMode,
 };
 pub use plugin::{
-    CORE_PLUGIN, CORE_TOOLS, EventScope, ManifestError, PLUGIN_API, PluginInfo, PluginManifest,
-    PluginState, RadialAction, RadialEntry, SettingDecl, SettingKind, SettingValue, Shortcut,
-    THEME_TOKENS, ToolPolicy, WIDGET_COMMANDS, event_scope,
+    CORE_PLUGIN, CORE_TOOLS, EngineSurface, EventScope, FrontSurface, HookTopic, InterfaceSurface,
+    ManifestError, McpServerDecl, PLUGIN_API, PluginInfo, PluginManifest, PluginMeta,
+    PluginPermission, PluginState, RadialAction, RadialEntry, SettingDecl, SettingKind,
+    SettingValue, Shortcut, THEME_TOKENS, ToolPolicy, WIDGET_COMMANDS, Widget, WidgetSlot,
+    event_scope,
 };
 pub use settings::{AudioDevice, CoreSettings, QuietHours};
 pub use tool::{MCP_META_TURN_ID, ToolCall, ToolContent, ToolResult, ToolSpec, Undo};
@@ -87,4 +89,4 @@ pub use voice::{Lang, ListenState, VoiceEvent, VoiceHealth, VoiceLevels, VoiceMo
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 2;
+pub const PROTOCOL_VERSION: u32 = 3;

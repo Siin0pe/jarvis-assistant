@@ -25,7 +25,7 @@ async fn turn_submit_starts_a_turn() {
     let mut s = setup(vec![says(&["ok"])], FakeTools::new(&[]), false);
     let outcome = s
         .orchestrator
-        .try_handle(Command::TurnSubmit { input: ask("x") })
+        .try_handle(Command::TurnSubmit { text: "x".into() })
         .await
         .unwrap();
     let CommandOutcome::TurnStarted { turn_id } = outcome else {
@@ -43,7 +43,7 @@ async fn turn_submit_is_refused_while_the_model_is_not_ready() {
 
     let outcome = s
         .orchestrator
-        .try_handle(Command::TurnSubmit { input: ask("x") })
+        .try_handle(Command::TurnSubmit { text: "x".into() })
         .await
         .unwrap();
     assert_eq!(
@@ -57,7 +57,7 @@ async fn turn_submit_is_refused_while_the_model_is_not_ready() {
     next(&mut s.events).await; // model.health: ready
     let outcome = s
         .orchestrator
-        .try_handle(Command::TurnSubmit { input: ask("x") })
+        .try_handle(Command::TurnSubmit { text: "x".into() })
         .await
         .unwrap();
     assert!(matches!(outcome, CommandOutcome::TurnStarted { .. }));

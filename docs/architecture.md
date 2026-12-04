@@ -57,13 +57,14 @@ Status: **built** (JAR-3, cache policy and change detection by JAR-40, Linux and
 
 ## Internal protocol (spec §6.7)
 
-Status: **built** in `jarvis-protocol` (JAR-2). Protocol version 2 (JAR-4 moved `ModelProfile` and `PermissionRule` to `camelCase`).
+Status: **built** in `jarvis-protocol` (JAR-2). Protocol version 3 (JAR-4 moved `ModelProfile` and `PermissionRule` to `camelCase`; JAR-64 made `turn.submit` carry only text).
 
 Types are defined once in Rust (serde) and generated in TypeScript for the HUD in `crates/jarvis-shell/src/lib/protocol/` by `cargo test` ([ADR-0006](decisions/ADR-0006-typescript-bindings-ts-rs.md)).
 On the wire: messages are tagged with `type` (the names below), other enums are `snake_case` strings, fields are `camelCase` everywhere, in `config.toml`, `permissions.toml` and the plugin manifest too (checked when `jarvis-protocol` builds); identifiers are strings.
 Plugin manifests (`jarvis-plugin.toml`) are parsed and validated by `PluginManifest::from_toml` (plugin API line `1`).
 Design and gaps with the spec: the JAR-2 design document in Linear.
 The named pipe carries one `PipeFrame` per line (`hello`, `request {id, command}`, `reply {id, outcome}`, `event`); both sides first send `hello` and the core refuses another version.
+`turn.submit { text }` carries only typed text: the core builds the other `UserInput` sources itself (voice from `voice.final`, action from `tool.run`, notice from a plugin or Jarvis), so the HUD or the CLI cannot pass a request off as a plugin's or as Jarvis's own words. Commands, `UserInput` and `PipeFrame` refuse unknown fields ([ADR-0007](decisions/ADR-0007-permission-gate-and-tool-inputs.md) §6).
 Any change to a serialized type bumps `PROTOCOL_VERSION`; the HUD ignores event types it does not know.
 Scripted event streams for working on the HUD without the core are written by `cargo test` to `crates/jarvis-shell/src/lib/protocol/fixtures/`.
 
