@@ -13,8 +13,8 @@ const BASE = "a".repeat(40);
 const HEAD = "b".repeat(40);
 const MERGE = "c".repeat(40);
 
-const EVERY = { all: true, rust: true, frontend: true, msrv: true, supplyChain: true, tauriBuild: true, rustLinux: true, rustMacos: true, tauriBuildLinux: true, tauriBuildMacos: true };
-const RUST_MS_TAURI = { all: false, rust: true, frontend: false, msrv: true, supplyChain: false, tauriBuild: true, rustLinux: true, rustMacos: true, tauriBuildLinux: true, tauriBuildMacos: true };
+const EVERY = { all: true, rust: true, frontend: true, msrv: true, supplyChain: true, tauriBuild: true, rustLinux: true, rustMacos: true, tauriBuildLinux: true, tauriBuildMacos: true, coverage: true };
+const RUST_MS_TAURI = { all: false, rust: true, frontend: false, msrv: true, supplyChain: false, tauriBuild: true, rustLinux: true, rustMacos: true, tauriBuildLinux: true, tauriBuildMacos: true, coverage: true };
 
 function fakeGit(paths) {
   return () => `${paths.map((path) => `${path}\0`).join("")}`;

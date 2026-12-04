@@ -21,6 +21,7 @@ cargo test --workspace --all-features   # also regenerates the TypeScript bindin
 cargo doc --workspace --no-deps --all-features
 npm run check                           # svelte-check on the HUD
 npm run tauri dev                       # run the app
+cargo llvm-cov --workspace --all-features --open   # optional: coverage report, informative only
 ```
 
 Requirements and every other command: [docs/setup.md](docs/setup.md).

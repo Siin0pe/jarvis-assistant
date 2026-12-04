@@ -479,3 +479,83 @@ jobs:
           name: jarvis-dev-macos
           path: target/release/bundle/dmg/*.dmg
           if-no-files-found: error
+
+  # Code coverage is informative only (JAR-57): no threshold, never a required
+  # check. It shows which lines no test runs, to guide reviews; whether the
+  # tests check the right values is the job of mutation testing. It runs on
+  # Linux, where cargo-llvm-cov is best supported and the runner is the
+  # fastest: the few Windows-only modules (`#[cfg(windows)]`) are not measured.
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - name: Install Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+
+      - name: Detect the jobs to run
+        id: changes
+        uses: ./.github/actions/detect
+
+      - name: Install Tauri Linux dependencies
+        if: steps.changes.outputs.coverage == 'true'
+        uses: ./.github/actions/tauri-linux-deps
+
+      - name: Install Rust stable
+        if: steps.changes.outputs.coverage == 'true'
+        run: |
+          rustup toolchain install stable --profile minimal --component llvm-tools-preview
+          rustup default stable
+          rustc --version
+
+      - name: Cache Rust dependencies
+        if: steps.changes.outputs.coverage == 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Install cargo-llvm-cov
+        if: steps.changes.outputs.coverage == 'true'
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2
+        with:
+          tool: cargo-llvm-cov
+
+      - name: Measure coverage
+        if: steps.changes.outputs.coverage == 'true'
+        # Doctests are not measured: cargo-llvm-cov needs nightly for them.
+        run: cargo llvm-cov --workspace --all-features --locked --html
+
+      - name: Write the coverage summary
+        if: steps.changes.outputs.coverage == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo llvm-cov report --lcov --output-path target/llvm-cov/lcov.info
+          lines="$(cargo llvm-cov report --json --summary-only | jq -r '.data[0].totals.lines | "\(.covered) of \(.count) lines (\(.percent * 100 | round / 100) %)"')"
+          {
+            echo "## Coverage"
+            echo
+            echo "Informative only, never blocking. The tests run ${lines}. Doctests are not measured. The HTML report and \`lcov.info\` are in the \`coverage\` artifact of this run."
+            echo
+            echo '```text'
+            cargo llvm-cov report
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the coverage report
+        if: steps.changes.outputs.coverage == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: coverage
+          path: |
+            target/llvm-cov/html
+            target/llvm-cov/lcov.info
+          if-no-files-found: error
