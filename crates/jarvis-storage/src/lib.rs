@@ -1,6 +1,6 @@
 //! Jarvis local storage (spec §6.6, ADR-0012): the data folder, the TOML
 //! configuration files, the SQLite database of sessions, turns and memory,
-//! and the secrets kept in the system credential store.
+//! the secrets kept in the system credential store, and the logs.
 //!
 //! Everything is local, under `Jarvis` in the system's local data folder by default
 //! ([`DataDir`]). The core (`SessionManager`, `MemoryStore`) builds on
@@ -27,6 +27,7 @@
 pub mod config;
 pub mod database;
 pub mod error;
+pub mod logs;
 pub mod paths;
 pub mod profiles;
 pub mod secrets;
@@ -34,6 +35,7 @@ pub mod secrets;
 pub use config::{Config, load_permissions, save_permissions};
 pub use database::{Database, HistoryQuery};
 pub use error::{Result, StorageError};
+pub use logs::{LOG_FILES_KEPT, LogFiles, LogGuard};
 pub use paths::{DATA_DIR_ENV, DataDir};
 pub use profiles::ConfigProfiles;
 pub use secrets::{SERVICE, Secrets};

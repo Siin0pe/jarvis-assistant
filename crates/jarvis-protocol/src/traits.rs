@@ -159,6 +159,10 @@ pub trait Engine: Send + Sync {
     /// Interrupted }` within 200 ms (spec §6.2); no other event follows a cancellation.
     /// The text streamed so far stays in `Turn::output`, so the next turn
     /// can build on it ("non, plutôt…").
+    ///
+    /// The caller calls it inside the turn's `tracing` span; the work the
+    /// engine spawns stays in that span, so its log lines carry the turn's
+    /// id (ENF-10).
     fn run_turn(
         &self,
         context: TurnContext,

@@ -42,6 +42,8 @@ nextest runs each test in its own process. `.config/nextest.toml` kills a test a
 
 The tests (`cargo nextest run` or `cargo test`) also regenerate the TypeScript bindings of the protocol and the HUD's JSON fixtures ([ADR-0006](decisions/ADR-0006-typescript-bindings-ts-rs.md)). Commit the regenerated files with the Rust change.
 
+The app writes its logs to `logs/jarvis.log` in the data folder (`%LOCALAPPDATA%\Jarvis` on Windows, or `JARVIS_DATA_DIR`), one JSON object per line. For more detail, set the `RUST_LOG` environment variable before starting the app, for example to `debug` or `jarvis_core=trace,info`; the default is `info`.
+
 ## Continuous integration
 
 The `CI` workflow in `.github/workflows/ci.yml` runs on every pull request to `main`, every push to `main`, and manually with `workflow_dispatch`. Five independent jobs on `windows-latest` are the required checks:

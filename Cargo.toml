@@ -22,6 +22,7 @@ publish = false
 [workspace.dependencies]
 # Internal crates
 jarvis-protocol = { path = "crates/jarvis-protocol" }
+jarvis-storage = { path = "crates/jarvis-storage" }
 
 # Credential stores of the keyring ecosystem, one per system (ADR-0014).
 apple-native-keyring-store = { version = "1.0", features = ["keychain"] }
@@ -97,7 +98,12 @@ proptest = { version = "1.12", default-features = false, features = ["std"] }
 anyhow = "1"
 thiserror = "2"
 tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+# No feature here: each crate lists its own (`env-filter`, `json`).
+tracing-subscriber = "0.3"
+# Logs on disk (JAR-60): a writer thread keeps file writes off the turn's
+# path, and `file-rotate` rotates by size (`tracing-appender` only by time).
+tracing-appender = "0.2"
+file-rotate = "0.9"
 
 # Tauri
 tauri = { version = "2", features = [] }

@@ -365,7 +365,16 @@ async move {
 .await;
 ```
 
-Never log secrets, tokens or the content of files and mails.
+`tokio::spawn` starts a task outside any span: a task spawned during a turn takes the turn's span with it.
+
+```rust
+use tracing::Instrument;
+
+// Called inside the turn's span (the orchestrator does it for the engine).
+tokio::spawn(run(parts, context, cancel, events).in_current_span());
+```
+
+Never log secrets, tokens or the content of files and mails: log a tool's name, not its arguments or its result.
 
 ## Tests
 

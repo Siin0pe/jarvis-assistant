@@ -288,6 +288,8 @@ async fn execute(
     call: &ToolCall,
     cancel: &CancellationToken,
 ) -> Result<ToolResult, Stop> {
+    // The tool's name only: its arguments may hold a file's or a mail's content.
+    tracing::debug!(tool = %call.tool, plugin = %call.plugin_id.as_str(), "running a tool call");
     if call.plugin_id.as_str() == CORE_PLUGIN {
         if call.tool == LOAD_SKILL {
             return race(cancel, skills::load(&parts.skills, call)).await;

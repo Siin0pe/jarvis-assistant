@@ -1,0 +1,334 @@
+//! The application's logs (spec §6.6, ENF-10): one JSON object per line in
+//! `logs/jarvis.log`, rotated once it passes 10 MB, written by a thread of
+//! their own so that no turn waits for the disk.
+//!
+//! Every line written inside a span carries the fields of all its spans, so
+//! a line written during a turn carries the `turn_id` of the orchestrator's
+//! `turn` span (JAR-47). What goes into a line is the caller's choice:
+//! never a secret, a token, or the content of a file or a mail.
+
+use std::fs::{self, OpenOptions};
+use std::path::{Path, PathBuf};
+
+use file_rotate::compression::Compression;
+use file_rotate::suffix::AppendCount;
+use file_rotate::{ContentLimit, FileRotate};
+use tracing_appender::non_blocking::{NonBlockingBuilder, WorkerGuard};
+use tracing_subscriber::filter::LevelFilter;
+use tracing_subscriber::layer::SubscriberExt;
+use tracing_subscriber::util::SubscriberInitExt;
+use tracing_subscriber::{EnvFilter, Registry};
+
+use crate::error::{Result, StorageError};
+
+/// Name of the file being written; the rotated ones get `.1` (newest) to
+/// `.N` (oldest) after it.
+pub const LOG_FILE: &str = "jarvis.log";
+
+/// Size past which the file is rotated: 10 MB (spec §6.6). The file is
+/// rotated before the first line written past this size, so a line is
+/// never cut in two and a file ends up at most one line over it.
+pub const ROTATE_AT_BYTES: usize = 10_000_000;
+
+/// Log files kept on disk, the one being written included: 5 (decided by
+/// the user, 2026-12-04). At most about 50 MB of logs.
+pub const LOG_FILES_KEPT: usize = 5;
+
+/// Environment variable holding the log filter, in `tracing-subscriber`'s
+/// `EnvFilter` syntax (`debug`, `jarvis_core=trace,info`…). Unset or empty:
+/// `info`.
+pub const LEVEL_ENV: &str = "RUST_LOG";
+
+/// Where the logs go and how many files are kept.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LogFiles {
+    dir: PathBuf,
+    files: usize,
+    rotate_at_bytes: usize,
+}
+
+impl LogFiles {
+    /// Logs in `dir`, at most `files` files on disk, the one being written
+    /// included, each rotated at [`ROTATE_AT_BYTES`]. The application passes
+    /// [`LOG_FILES_KEPT`].
+    ///
+    /// # Errors
+    ///
+    /// [`StorageError::LogFiles`] when `files` is 0: the file being written
+    /// needs one.
+    pub fn new(dir: impl Into<PathBuf>, files: usize) -> Result<Self> {
+        if files == 0 {
+            return Err(StorageError::LogFiles("at least one file must be kept"));
+        }
+        Ok(Self {
+            dir: dir.into(),
+            files,
+            rotate_at_bytes: ROTATE_AT_BYTES,
+        })
+    }
+
+    /// The folder of the logs.
+    #[must_use]
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+
+    /// The file being written.
+    #[must_use]
+    pub fn current(&self) -> PathBuf {
+        self.dir.join(LOG_FILE)
+    }
+
+    /// Files kept on disk, the one being written included.
+    #[must_use]
+    pub fn files(&self) -> usize {
+        self.files
+    }
+}
+
+/// Keeps the log writer running. Hold it until the application ends:
+/// dropping it writes the lines still queued, then stops the writer.
+#[derive(Debug)]
+#[must_use = "dropping the guard stops writing the logs"]
+pub struct LogGuard {
+    _worker: WorkerGuard,
+}
+
+/// Installs the process's logger: JSON Lines into `files`, filtered by
+/// [`LEVEL_ENV`] (`info` when unset). Lines of the `log` crate, used by
+/// some dependencies, are written too.
+///
+/// # Errors
+///
+/// [`StorageError::LogLevel`] when [`LEVEL_ENV`] cannot be read,
+/// [`StorageError::Io`] when the folder or the file cannot be created or
+/// opened, [`StorageError::Logger`] when a logger is already installed.
+pub fn init(files: &LogFiles) -> Result<LogGuard> {
+    let filter = filter_from_env()?;
+    let (subscriber, guard) = subscriber(files, filter)?;
+    subscriber.try_init()?;
+    Ok(guard)
+}
+
+/// The filter of [`LEVEL_ENV`].
+fn filter_from_env() -> Result<EnvFilter> {
+    match std::env::var(LEVEL_ENV) {
+        Ok(directives) => filter(&directives),
+        Err(std::env::VarError::NotPresent) => filter(""),
+        Err(std::env::VarError::NotUnicode(_)) => {
+            Err(StorageError::LogLevel("not valid Unicode".to_owned()))
+        }
+    }
+}
+
+/// Parses filter directives; empty means `info`. An unreadable directive is
+/// an error, never silently dropped.
+fn filter(directives: &str) -> Result<EnvFilter> {
+    EnvFilter::builder()
+        .with_default_directive(LevelFilter::INFO.into())
+        .parse(directives)
+        .map_err(|err| StorageError::LogLevel(err.to_string()))
+}
+
+/// The logger, not installed yet, and the guard of its writer thread.
+fn subscriber(
+    files: &LogFiles,
+    filter: EnvFilter,
+) -> Result<(impl tracing::Subscriber + Send + Sync + 'static, LogGuard)> {
+    let file = open(files)?;
+    // Not lossy: under a burst a line waits for room (128,000 lines are
+    // queued) instead of being dropped from the logs.
+    let (writer, worker) = NonBlockingBuilder::default()
+        .lossy(false)
+        .thread_name("jarvis-logs")
+        .finish(file);
+    let layer = tracing_subscriber::fmt::layer()
+        .json()
+        .with_ansi(false)
+        // Every span of the line, outermost first: the `turn` span stays
+        // there when a tool or the loop opens one of their own.
+        .with_span_list(true)
+        .with_current_span(false)
+        .with_writer(writer);
+    let subscriber = Registry::default().with(filter).with(layer);
+    Ok((subscriber, LogGuard { _worker: worker }))
+}
+
+/// Opens the rotating file.
+fn open(files: &LogFiles) -> Result<FileRotate<AppendCount>> {
+    if files.rotate_at_bytes == 0 {
+        return Err(StorageError::LogFiles("the rotation size is zero"));
+    }
+    let io = |path: &Path| {
+        let path = path.to_path_buf();
+        move |source| StorageError::Io { path, source }
+    };
+    fs::create_dir_all(&files.dir).map_err(io(&files.dir))?;
+    // `FileRotate` panics on a folder it cannot list and drops every line
+    // of a file it cannot open: check both here, as errors.
+    fs::read_dir(&files.dir).map_err(io(&files.dir))?;
+    let current = files.current();
+    OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&current)
+        .map_err(io(&current))?;
+    Ok(FileRotate::new(
+        current,
+        // `AppendCount` counts the rotated files only.
+        AppendCount::new(files.files - 1),
+        ContentLimit::BytesSurpassed(files.rotate_at_bytes),
+        Compression::None,
+        None,
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::Value;
+
+    use super::*;
+
+    /// Runs `log` under the logger of `files`, then waits for its lines.
+    fn write_logs(files: &LogFiles, directives: &str, log: impl FnOnce()) {
+        let (subscriber, guard) = subscriber(files, filter(directives).unwrap()).unwrap();
+        tracing::subscriber::with_default(subscriber, log);
+        drop(guard);
+    }
+
+    /// The lines of a file, each parsed as JSON.
+    fn lines(path: &Path) -> Vec<Value> {
+        fs::read_to_string(path)
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap_or_else(|err| panic!("{err}: {line:?}")))
+            .collect()
+    }
+
+    #[test]
+    fn each_line_is_a_json_object() {
+        let temp = tempfile::tempdir().unwrap();
+        let files = LogFiles::new(temp.path().join("logs"), LOG_FILES_KEPT).unwrap();
+        write_logs(&files, "", || {
+            tracing::info!(profile = "default", "model ready");
+            tracing::warn!(attempt = 2, "health check failed");
+            tracing::debug!("filtered out at info");
+        });
+
+        let lines = lines(&files.current());
+        assert_eq!(lines.len(), 2, "{lines:?}");
+        assert_eq!(lines[0]["level"], "INFO");
+        assert_eq!(lines[0]["fields"]["message"], "model ready");
+        assert_eq!(lines[0]["fields"]["profile"], "default");
+        assert!(lines[0]["timestamp"].is_string());
+        assert_eq!(lines[1]["level"], "WARN");
+        assert_eq!(lines[1]["fields"]["attempt"], 2);
+    }
+
+    #[test]
+    fn lines_in_a_turn_carry_its_id() {
+        let temp = tempfile::tempdir().unwrap();
+        let files = LogFiles::new(temp.path(), LOG_FILES_KEPT).unwrap();
+        write_logs(&files, "", || {
+            tracing::info!("before the turn");
+            let turn = tracing::info_span!("turn", turn_id = "t-42");
+            turn.in_scope(|| {
+                tracing::info!("in the turn");
+                // A span opened inside the turn keeps the turn's id.
+                tracing::info_span!("tool", tool = "files.search").in_scope(|| {
+                    tracing::info!("in a tool");
+                });
+            });
+        });
+
+        let lines = lines(&files.current());
+        assert_eq!(lines.len(), 3, "{lines:?}");
+        assert!(lines[0].get("spans").is_none(), "{}", lines[0]);
+        for line in &lines[1..] {
+            assert_eq!(line["spans"][0]["name"], "turn", "{line}");
+            assert_eq!(line["spans"][0]["turn_id"], "t-42", "{line}");
+        }
+        assert_eq!(lines[2]["spans"][1]["tool"], "files.search");
+    }
+
+    #[test]
+    fn rotates_past_the_size_and_keeps_the_files_asked_for() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut files = LogFiles::new(temp.path(), 3).unwrap();
+        files.rotate_at_bytes = 300;
+        write_logs(&files, "", || {
+            for line in 0..40 {
+                tracing::info!(line, "a line long enough to fill a small file quickly");
+            }
+        });
+
+        let mut names: Vec<String> = fs::read_dir(temp.path())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        // At most 3 files, the one being written included.
+        assert_eq!(names, ["jarvis.log", "jarvis.log.1", "jarvis.log.2"]);
+        // No line is cut in two, and each file is at most one line over.
+        let mut numbers = Vec::new();
+        for name in ["jarvis.log.2", "jarvis.log.1", "jarvis.log"] {
+            let path = temp.path().join(name);
+            let size = fs::metadata(&path).unwrap().len();
+            assert!(size < 300 + 200, "{name}: {size} bytes");
+            numbers.extend(
+                lines(&path)
+                    .iter()
+                    .map(|line| line["fields"]["line"].clone()),
+            );
+        }
+        // The newest lines are kept, in order, the last one in the current file.
+        let last: Vec<Value> = (40 - numbers.len()..40).map(Value::from).collect();
+        assert_eq!(numbers, last);
+        assert!(numbers.len() < 40, "the oldest file was not deleted");
+    }
+
+    #[test]
+    fn appends_to_the_file_of_a_previous_run() {
+        let temp = tempfile::tempdir().unwrap();
+        let files = LogFiles::new(temp.path(), LOG_FILES_KEPT).unwrap();
+        write_logs(&files, "", || tracing::info!("first run"));
+        write_logs(&files, "", || tracing::info!("second run"));
+        let messages: Vec<Value> = lines(&files.current())
+            .into_iter()
+            .map(|line| line["fields"]["message"].clone())
+            .collect();
+        assert_eq!(messages, ["first run", "second run"]);
+    }
+
+    #[test]
+    fn the_filter_sets_the_level() {
+        let temp = tempfile::tempdir().unwrap();
+        let files = LogFiles::new(temp.path(), LOG_FILES_KEPT).unwrap();
+        write_logs(&files, "debug", || {
+            tracing::debug!("shown at debug");
+            tracing::trace!("still filtered out");
+        });
+        assert_eq!(lines(&files.current()).len(), 1);
+    }
+
+    #[test]
+    fn refuses_what_it_cannot_honor() {
+        assert!(matches!(
+            filter("jarvis_core=loud"),
+            Err(StorageError::LogLevel(_))
+        ));
+        assert!(matches!(
+            LogFiles::new("logs", 0),
+            Err(StorageError::LogFiles(_))
+        ));
+        // A file where the folder should be.
+        let temp = tempfile::tempdir().unwrap();
+        let blocked = temp.path().join("logs");
+        fs::write(&blocked, "").unwrap();
+        let files = LogFiles::new(&blocked, LOG_FILES_KEPT).unwrap();
+        assert!(matches!(
+            subscriber(&files, filter("").unwrap()),
+            Err(StorageError::Io { .. })
+        ));
+    }
+}

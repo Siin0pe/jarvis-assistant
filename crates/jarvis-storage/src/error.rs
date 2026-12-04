@@ -51,6 +51,16 @@ pub enum StorageError {
     /// The system credential store failed or could not be reached.
     #[error("credential store error: {0}")]
     Secret(#[from] keyring_core::Error),
+    /// The log files asked for cannot be written: no file kept, or a
+    /// rotation size of zero.
+    #[error("invalid log files: {0}")]
+    LogFiles(&'static str),
+    /// `RUST_LOG` holds a filter that cannot be read.
+    #[error("invalid RUST_LOG: {0}")]
+    LogLevel(String),
+    /// Another logger already runs in this process.
+    #[error("cannot install the logger: {0}")]
+    Logger(#[from] tracing_subscriber::util::TryInitError),
 }
 
 /// Result of a storage operation.
