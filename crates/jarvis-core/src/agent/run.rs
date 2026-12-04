@@ -1,0 +1,305 @@
+//! One turn of the agent loop (spec §6.2): ask the model, run the tool calls
+//! it asks for, give it the results, until it answers.
+
+use std::collections::HashMap;
+use std::sync::{Arc, PoisonError, RwLock};
+use std::time::Duration;
+
+use jarvis_protocol::{
+    CORE_PLUGIN, ChatEvent, ChatFinish, ChatMessage, ChatModel, ChatRequest, EngineEvent, PluginId,
+    TokenUsage, ToolCall, ToolContent, ToolResult, ToolSpec, TurnContext, TurnId, TurnStatus,
+};
+use tokio::sync::mpsc;
+use tokio_util::sync::CancellationToken;
+
+use super::calls::{CallReader, error_result, result_text};
+use super::ports::{PlanGate, Reviewed, ToolExecutor, Verdict};
+use super::prompt;
+use super::skills::{self, LOAD_SKILL, Skills, load_skill_schema};
+
+/// Tool steps per turn before the model must wrap up (spec §6.2).
+pub(crate) const MAX_STEPS: usize = 12;
+
+/// Longest wait for one tool call (spec §6.2).
+pub(crate) const TOOL_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// What a turn needs.
+#[derive(Clone)]
+pub(crate) struct Parts {
+    pub(crate) model: Arc<dyn ChatModel>,
+    pub(crate) tools: Arc<dyn ToolExecutor>,
+    pub(crate) gate: Arc<dyn PlanGate>,
+    pub(crate) skills: Arc<RwLock<Skills>>,
+}
+
+/// Why a turn stopped before its answer.
+enum Stop {
+    /// Cancelled: barge-in, « stop », a new request.
+    Interrupted,
+    /// Something failed; the message goes to `turn.ended`.
+    Failed(String),
+}
+
+/// Runs the turn and sends its events, always ending with
+/// [`EngineEvent::Done`] and nothing after.
+pub(crate) async fn run(
+    parts: Parts,
+    context: TurnContext,
+    cancel: CancellationToken,
+    events: mpsc::UnboundedSender<EngineEvent>,
+) {
+    let mut usage = None;
+    let done = match turn(&parts, &context, &cancel, &events, &mut usage).await {
+        Ok(()) => EngineEvent::Done {
+            status: TurnStatus::Done,
+            error: None,
+            usage,
+        },
+        Err(Stop::Interrupted) => EngineEvent::Done {
+            status: TurnStatus::Interrupted,
+            error: None,
+            usage,
+        },
+        Err(Stop::Failed(error)) => EngineEvent::Done {
+            status: TurnStatus::Failed,
+            error: Some(error),
+            usage,
+        },
+    };
+    emit(&events, done);
+}
+
+/// Sends an event to the turn's stream. When the consumer is gone (the
+/// orchestrator dropped the stream), nobody is left to tell: the event is
+/// dropped on purpose.
+fn emit(events: &mpsc::UnboundedSender<EngineEvent>, event: EngineEvent) {
+    let _ = events.send(event);
+}
+
+async fn turn(
+    parts: &Parts,
+    context: &TurnContext,
+    cancel: &CancellationToken,
+    events: &mpsc::UnboundedSender<EngineEvent>,
+    usage: &mut Option<TokenUsage>,
+) -> Result<(), Stop> {
+    let skills = parts
+        .skills
+        .read()
+        .unwrap_or_else(PoisonError::into_inner)
+        .list();
+    let registered = race(cancel, parts.tools.tools()).await?;
+
+    let mut owners: HashMap<String, PluginId> = HashMap::new();
+    let mut specs: Vec<ToolSpec> = Vec::new();
+    for tool in registered {
+        // A core tool's name stays the core's.
+        if tool.spec.name == LOAD_SKILL || owners.contains_key(&tool.spec.name) {
+            tracing::warn!(tool = %tool.spec.name, plugin = %tool.plugin_id.as_str(), "tool name already taken");
+            continue;
+        }
+        owners.insert(tool.spec.name.clone(), tool.plugin_id);
+        specs.push(tool.spec);
+    }
+    if !skills.is_empty() {
+        owners.insert(LOAD_SKILL.to_owned(), PluginId::new(CORE_PLUGIN));
+        specs.push(ToolSpec {
+            name: LOAD_SKILL.to_owned(),
+            description: "Read a skill: instructions for a kind of task.".to_owned(),
+            input_schema: load_skill_schema(),
+        });
+    }
+
+    // One request for the whole turn: each step adds to its conversation,
+    // nothing is copied (the model reads it by reference).
+    let mut request = ChatRequest {
+        model: context.profile.name.as_str().to_owned(),
+        messages: prompt::conversation(context, &skills),
+        tools: specs,
+        thinking: context.thinking,
+    };
+    let mut retried = false;
+    let mut reader = CallReader::new(&owners, &context.turn.id);
+    for _ in 0..MAX_STEPS {
+        let (text, finish) = answer(parts, &request, cancel, events).await?;
+        *usage = finish.usage.or(*usage);
+        let requested = finish.tool_calls;
+        if requested.is_empty() {
+            return Ok(());
+        }
+        let read: Vec<Result<ToolCall, String>> =
+            requested.iter().map(|call| reader.read(call)).collect();
+        let model_ids: Vec<String> = requested.iter().map(|call| call.id.clone()).collect();
+        request.messages.push(ChatMessage::Assistant {
+            text,
+            tool_calls: requested,
+        });
+
+        if read.iter().all(Result::is_ok) {
+            let calls = model_ids
+                .into_iter()
+                .zip(read.into_iter().flatten())
+                .collect();
+            run_plan(
+                parts,
+                &context.turn.id,
+                calls,
+                cancel,
+                events,
+                &mut request.messages,
+            )
+            .await?;
+            continue;
+        }
+        // One new try per turn (spec §6.2), then the turn fails.
+        if retried {
+            let problems: Vec<&str> = read
+                .iter()
+                .filter_map(|call| call.as_ref().err().map(String::as_str))
+                .collect();
+            return Err(Stop::Failed(format!(
+                "the model sent malformed tool calls twice: {}",
+                problems.join("; ")
+            )));
+        }
+        retried = true;
+        // None of the answer's calls runs: its plan is incomplete.
+        request
+            .messages
+            .extend(model_ids.into_iter().zip(read).map(|(call_id, call)| {
+                let text = match call {
+                    Err(problem) => format!("Not run: {problem}. Correct the call and try again."),
+                    Ok(_) => "Not run: another call of the same answer was malformed.".to_owned(),
+                };
+                ChatMessage::Tool { call_id, text }
+            }));
+    }
+
+    // Twelve steps: the model says what it did and what is left, without tools.
+    request.tools.clear();
+    request
+        .messages
+        .push(ChatMessage::User(vec![ToolContent::Text {
+            text: prompt::WRAP_UP.to_owned(),
+        }]));
+    let (_, finish) = answer(parts, &request, cancel, events).await?;
+    *usage = finish.usage.or(*usage);
+    Ok(())
+}
+
+/// Asks the model and streams its text; returns the text and the finish.
+async fn answer(
+    parts: &Parts,
+    request: &ChatRequest,
+    cancel: &CancellationToken,
+    events: &mpsc::UnboundedSender<EngineEvent>,
+) -> Result<(String, ChatFinish), Stop> {
+    let mut stream = race(cancel, parts.model.chat(request))
+        .await?
+        .map_err(|err| Stop::Failed(err.to_string()))?;
+    let mut text = String::new();
+    loop {
+        match race(cancel, stream.next()).await? {
+            Ok(Some(ChatEvent::Text(delta))) => {
+                text.push_str(&delta);
+                emit(events, EngineEvent::TextDelta(delta));
+            }
+            // Thinking is not shown nor spoken.
+            Ok(Some(ChatEvent::Reasoning(_))) => {}
+            Ok(Some(ChatEvent::Finished(finish))) => return Ok((text, finish)),
+            Ok(None) => {
+                return Err(Stop::Failed(
+                    "the answer ended without finishing".to_owned(),
+                ));
+            }
+            Err(err) => return Err(Stop::Failed(err.to_string())),
+        }
+    }
+}
+
+/// Has the calls of one answer reviewed together, then runs the allowed
+/// ones in order, one at a time, and gives every result to the model.
+async fn run_plan(
+    parts: &Parts,
+    turn_id: &TurnId,
+    calls: Vec<(String, ToolCall)>,
+    cancel: &CancellationToken,
+    events: &mpsc::UnboundedSender<EngineEvent>,
+    messages: &mut Vec<ChatMessage>,
+) -> Result<(), Stop> {
+    let plan = calls.iter().map(|(_, call)| call.clone()).collect();
+    let reviewed = race(cancel, parts.gate.review(turn_id, plan, cancel)).await?;
+
+    let mut images = Vec::new();
+    for (model_id, call) in calls {
+        let result = match reviewed.iter().find(|review| review.call.id == call.id) {
+            Some(Reviewed {
+                call: allowed,
+                verdict: Verdict::Allow,
+            }) => {
+                emit(events, EngineEvent::ToolUse(allowed.clone()));
+                execute(parts, turn_id, allowed, cancel).await?
+            }
+            Some(Reviewed {
+                verdict: Verdict::Refuse { reason },
+                ..
+            }) => error_result(&call.id, &format!("refused: {reason}")),
+            // Never run a call the gate did not see.
+            None => error_result(&call.id, "refused: the call was not reviewed"),
+        };
+        let text = result_text(&result);
+        images.extend(
+            result
+                .content
+                .iter()
+                .filter(|part| matches!(part, ToolContent::Image { .. }))
+                .cloned(),
+        );
+        // The result moves into its event: only its images were copied.
+        emit(events, EngineEvent::ToolResult(result));
+        messages.push(ChatMessage::Tool {
+            call_id: model_id,
+            text,
+        });
+    }
+    // Chat tool messages carry text only: images follow as a user message.
+    if !images.is_empty() {
+        let mut parts = vec![ToolContent::Text {
+            text: "Images returned by the tools above:".to_owned(),
+        }];
+        parts.extend(images);
+        messages.push(ChatMessage::User(parts));
+    }
+    Ok(())
+}
+
+/// Runs one allowed call: `load_skill` here, the others through the
+/// executor, within 30 s.
+async fn execute(
+    parts: &Parts,
+    turn_id: &TurnId,
+    call: &ToolCall,
+    cancel: &CancellationToken,
+) -> Result<ToolResult, Stop> {
+    if call.tool == LOAD_SKILL && call.plugin_id.as_str() == CORE_PLUGIN {
+        return race(cancel, skills::load(&parts.skills, call)).await;
+    }
+    tokio::select! {
+        biased;
+        () = cancel.cancelled() => Err(Stop::Interrupted),
+        result = parts.tools.call(turn_id, call, cancel.clone()) => Ok(result),
+        () = tokio::time::sleep(TOOL_TIMEOUT) => Ok(error_result(
+            &call.id,
+            &format!("the tool did not answer within {} s", TOOL_TIMEOUT.as_secs()),
+        )),
+    }
+}
+
+/// Waits for `future` unless the turn is cancelled first.
+async fn race<T>(cancel: &CancellationToken, future: impl Future<Output = T>) -> Result<T, Stop> {
+    tokio::select! {
+        biased;
+        () = cancel.cancelled() => Err(Stop::Interrupted),
+        value = future => Ok(value),
+    }
+}

@@ -7,11 +7,9 @@
 //! `id`, `created`…). The model's own output (text, tool arguments) stays in
 //! strings, checked later by the agent loop (ADR-0007).
 
-use jarvis_protocol::{ToolContent, ToolSpec};
+use jarvis_protocol::{ChatMessage, ChatRequest, RequestedToolCall, ToolContent, ToolSpec};
 use serde::Deserialize;
 use serde_json::{Value, json};
-
-use super::{ChatMessage, ChatRequest, RequestedToolCall};
 
 /// The request body.
 pub(super) fn request_body(request: &ChatRequest) -> Value {

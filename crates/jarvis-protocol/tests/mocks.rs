@@ -225,3 +225,37 @@ fn model_endpoint_debug_hides_the_key() {
     assert!(!shown.contains("secret-key"), "{shown}");
     assert!(shown.contains("<hidden>"), "{shown}");
 }
+
+#[tokio::test]
+async fn chat_model_plays_its_answers_and_records_requests() {
+    use jarvis_protocol::mock::{MockAnswer, MockChatModel};
+    use jarvis_protocol::{ChatError, ChatEvent, ChatModel, ChatRequest};
+
+    let model = MockChatModel::new(vec![
+        MockAnswer::Events(vec![ChatEvent::Text("Bonjour".into())]),
+        MockAnswer::Fail(ChatError::Unauthorized),
+    ]);
+    let request = ChatRequest {
+        model: "standard".into(),
+        messages: Vec::new(),
+        tools: Vec::new(),
+        thinking: false,
+    };
+
+    let mut answer = model.chat(&request).await.unwrap();
+    assert_eq!(
+        answer.next().await.unwrap(),
+        Some(ChatEvent::Text("Bonjour".into()))
+    );
+    assert_eq!(answer.next().await.unwrap(), None);
+    assert_eq!(
+        model.chat(&request).await.err(),
+        Some(ChatError::Unauthorized)
+    );
+    // Nothing scripted left: an error, never a panic.
+    assert!(matches!(
+        model.chat(&request).await.err(),
+        Some(ChatError::Protocol(_))
+    ));
+    assert_eq!(model.requests().len(), 3);
+}

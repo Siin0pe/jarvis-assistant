@@ -130,7 +130,13 @@ impl ServerProcess for SystemProcess {
         // reader gives the last line without a race. llama-server starts no
         // child process that could keep it open.
         let last = match self.stderr.take() {
-            Some(reader) => reader.await.ok().flatten(),
+            Some(reader) => match reader.await {
+                Ok(line) => line,
+                Err(err) => {
+                    tracing::warn!(error = %err, "llama-server output reader failed");
+                    None
+                }
+            },
             None => None,
         };
         match last {

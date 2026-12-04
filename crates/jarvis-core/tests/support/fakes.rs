@@ -1,0 +1,317 @@
+//! Doubles of the agent loop's ports: a scripted model, recorded tools and
+//! a configurable gate. Shared by the loop's test files through `#[path]`.
+
+#![allow(
+    dead_code,
+    reason = "each test file uses a different part of the doubles"
+)]
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use async_trait::async_trait;
+use futures::StreamExt;
+use jarvis_core::{AgentLoop, PlanGate, RegisteredTool, Reviewed, ToolExecutor, Verdict};
+pub(crate) use jarvis_protocol::mock::{MockAnswer as Answer, MockChatModel};
+use jarvis_protocol::{
+    ChatEvent, ChatFinish, Engine, EngineError, EngineEvent, FinishReason, Lang, ModelProfile,
+    ModelProfileId, PluginEngineSpec, PluginId, PluginNoticeMessage, ProfileKind,
+    RequestedToolCall, Session, SessionId, TokenUsage, ToolCall, ToolContent, ToolResult, ToolSpec,
+    Turn, TurnContext, TurnId, TurnStatus, UserInput,
+};
+use serde_json::json;
+use tokio::sync::mpsc;
+use tokio_util::sync::CancellationToken;
+
+/// A model that plays `answers` in order (the protocol's mock).
+pub(crate) fn model(answers: Vec<Answer>) -> Arc<MockChatModel> {
+    Arc::new(MockChatModel::new(answers))
+}
+
+/// Text events.
+pub(crate) fn text(parts: &[&str]) -> Vec<ChatEvent> {
+    parts
+        .iter()
+        .map(|part| ChatEvent::Text((*part).to_owned()))
+        .collect()
+}
+
+/// The model's final answer.
+pub(crate) fn says(parts: &[&str]) -> Answer {
+    let mut events = text(parts);
+    events.push(finished(FinishReason::Stop, Vec::new()));
+    Answer::Events(events)
+}
+
+/// The model asks for tool calls `(name, arguments)`.
+pub(crate) fn calls(calls: &[(&str, &str)]) -> Answer {
+    let requested = calls
+        .iter()
+        .enumerate()
+        .map(|(index, (name, arguments))| RequestedToolCall {
+            id: format!("m{index}"),
+            name: (*name).to_owned(),
+            arguments: (*arguments).to_owned(),
+        })
+        .collect();
+    Answer::Events(vec![finished(FinishReason::ToolCalls, requested)])
+}
+
+pub(crate) fn finished(reason: FinishReason, tool_calls: Vec<RequestedToolCall>) -> ChatEvent {
+    ChatEvent::Finished(ChatFinish {
+        reason,
+        tool_calls,
+        usage: Some(TokenUsage {
+            prompt_tokens: 100,
+            completion_tokens: 10,
+            tokens_per_second: Some(20.0),
+        }),
+    })
+}
+
+/// How a fake tool behaves.
+#[derive(Debug, Clone)]
+pub(crate) enum Behavior {
+    /// Returns this content.
+    Returns(Vec<ToolContent>),
+    /// Never answers.
+    Hangs,
+}
+
+/// Tools that record their calls.
+#[derive(Debug, Default)]
+pub(crate) struct FakeTools {
+    pub(crate) tools: Mutex<Vec<(RegisteredTool, Behavior)>>,
+    pub(crate) calls: Mutex<Vec<ToolCall>>,
+    pub(crate) cancelled: Mutex<Vec<CancellationToken>>,
+    pub(crate) registered: Mutex<Vec<PluginId>>,
+}
+
+impl FakeTools {
+    pub(crate) fn new(tools: &[(&str, &str, Behavior)]) -> Arc<Self> {
+        let tools = tools
+            .iter()
+            .map(|(plugin, name, behavior)| {
+                (
+                    RegisteredTool {
+                        plugin_id: PluginId::new(*plugin),
+                        spec: ToolSpec {
+                            name: (*name).to_owned(),
+                            description: format!("The {name} tool"),
+                            input_schema: json!({ "type": "object" }),
+                        },
+                    },
+                    behavior.clone(),
+                )
+            })
+            .collect();
+        Arc::new(Self {
+            tools: Mutex::new(tools),
+            ..Self::default()
+        })
+    }
+
+    pub(crate) fn called(&self) -> Vec<String> {
+        self.calls
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|call| call.tool.clone())
+            .collect()
+    }
+}
+
+/// A tool returning `text`.
+pub(crate) fn returns(text: &str) -> Behavior {
+    Behavior::Returns(vec![ToolContent::Text {
+        text: text.to_owned(),
+    }])
+}
+
+#[async_trait]
+impl ToolExecutor for FakeTools {
+    async fn tools(&self) -> Vec<RegisteredTool> {
+        self.tools
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(tool, _)| tool.clone())
+            .collect()
+    }
+
+    async fn call(
+        &self,
+        _turn_id: &TurnId,
+        call: &ToolCall,
+        cancel: CancellationToken,
+    ) -> ToolResult {
+        self.calls.lock().unwrap().push(call.clone());
+        self.cancelled.lock().unwrap().push(cancel);
+        let behavior = self
+            .tools
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|(tool, _)| tool.spec.name == call.tool)
+            .map(|(_, behavior)| behavior.clone())
+            .expect("unknown tool called");
+        match behavior {
+            Behavior::Returns(content) => ToolResult {
+                call_id: call.id.clone(),
+                content,
+                is_error: false,
+                undo: None,
+            },
+            Behavior::Hangs => std::future::pending().await,
+        }
+    }
+
+    async fn register(&self, plugin: &PluginEngineSpec) -> Result<(), EngineError> {
+        self.registered
+            .lock()
+            .unwrap()
+            .push(plugin.plugin_id.clone());
+        Ok(())
+    }
+
+    async fn unregister(&self, plugin_id: &PluginId) {
+        self.registered
+            .lock()
+            .unwrap()
+            .retain(|registered| registered != plugin_id);
+    }
+
+    fn take_notices(&self) -> Option<mpsc::UnboundedReceiver<(PluginId, PluginNoticeMessage)>> {
+        None
+    }
+}
+
+/// A gate that allows everything but the tools it refuses, and records the
+/// plans it reviews.
+#[derive(Debug, Default)]
+pub(crate) struct FakeGate {
+    pub(crate) refuse: Vec<String>,
+    pub(crate) hang: bool,
+    /// Drops this call from its answer, to test a gate that forgets one.
+    pub(crate) forget: Option<String>,
+    pub(crate) plans: Mutex<Vec<Vec<ToolCall>>>,
+}
+
+impl FakeGate {
+    pub(crate) fn allowing() -> Arc<Self> {
+        Arc::new(Self::default())
+    }
+
+    pub(crate) fn plans(&self) -> Vec<Vec<String>> {
+        self.plans
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|plan| plan.iter().map(|call| call.tool.clone()).collect())
+            .collect()
+    }
+}
+
+#[async_trait]
+impl PlanGate for FakeGate {
+    async fn review(
+        &self,
+        _turn_id: &TurnId,
+        calls: Vec<ToolCall>,
+        _cancel: &CancellationToken,
+    ) -> Vec<Reviewed> {
+        self.plans.lock().unwrap().push(calls.clone());
+        if self.hang {
+            std::future::pending::<()>().await;
+        }
+        calls
+            .into_iter()
+            .filter(|call| self.forget.as_ref() != Some(&call.tool))
+            .map(|call| {
+                let verdict = if self.refuse.contains(&call.tool) {
+                    Verdict::Refuse {
+                        reason: "the user said no".to_owned(),
+                    }
+                } else {
+                    Verdict::Allow
+                };
+                Reviewed { call, verdict }
+            })
+            .collect()
+    }
+}
+
+pub(crate) fn profile() -> ModelProfile {
+    ModelProfile {
+        name: ModelProfileId::new("standard"),
+        kind: ProfileKind::Standard,
+        base_url: "http://127.0.0.1:8080".into(),
+        model: "model.gguf".into(),
+        mmproj: None,
+        ctx_size: 32_768,
+        local: true,
+    }
+}
+
+pub(crate) fn turn(id: &str, input: UserInput, output: &str) -> Turn {
+    Turn {
+        id: TurnId::new(id),
+        session_id: SessionId::new("s1"),
+        input,
+        lang: Lang::Fr,
+        output: output.to_owned(),
+        status: TurnStatus::Done,
+        tool_calls: Vec::new(),
+        tool_results: Vec::new(),
+        latency: None,
+        started_at_ms: 0,
+        ended_at_ms: None,
+    }
+}
+
+/// The context of a turn asking `request`, after `history`.
+pub(crate) fn context(request: &str, history: Vec<Turn>) -> TurnContext {
+    let current = turn(
+        "t9",
+        UserInput::Text {
+            text: request.to_owned(),
+        },
+        "",
+    );
+    let mut turns = history;
+    turns.push(current.clone());
+    TurnContext {
+        session: Session {
+            id: SessionId::new("s1"),
+            turns,
+            profile: ModelProfileId::new("standard"),
+            created_at_ms: 0,
+            updated_at_ms: 0,
+        },
+        turn: current,
+        profile: profile(),
+        extra_context: Vec::new(),
+        now_ms: 1_796_373_000_000,
+        time_zone: "Europe/Paris".into(),
+        thinking: false,
+    }
+}
+
+/// Runs a turn to its end and returns its events.
+pub(crate) async fn run(engine: &AgentLoop, context: TurnContext) -> Vec<EngineEvent> {
+    tokio::time::timeout(
+        Duration::from_secs(60),
+        engine
+            .run_turn(context, CancellationToken::new())
+            .collect::<Vec<_>>(),
+    )
+    .await
+    .expect("the turn never ended")
+}
+
+pub(crate) fn status(events: &[EngineEvent]) -> (TurnStatus, Option<String>) {
+    match events.last() {
+        Some(EngineEvent::Done { status, error, .. }) => (*status, error.clone()),
+        other => panic!("the stream did not end with Done: {other:?}"),
+    }
+}

@@ -10,6 +10,18 @@ publish.workspace = true
 
 [dependencies]
 jarvis-protocol.workspace = true
+async-trait.workspace = true
+futures.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["fs", "macros", "rt", "sync", "time"] }
+tokio-util.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+jarvis-protocol = { workspace = true, features = ["mock"] }
+tempfile.workspace = true
+tokio = { workspace = true, features = ["full", "test-util"] }
 
 [lints]
 workspace = true

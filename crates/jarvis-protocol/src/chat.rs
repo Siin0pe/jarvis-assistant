@@ -1,0 +1,117 @@
+//! Chat with the language model: what the agent loop sends and what it gets
+//! back (spec §6.2), through the [`ChatModel`](crate::traits::ChatModel)
+//! trait. `jarvis-model` implements it for llama-server.
+//!
+//! These types stay inside the core process, between the agent loop and the
+//! model client: they are not serialized and not exported to the HUD.
+
+use crate::tool::{ToolContent, ToolSpec};
+use crate::traits::TokenUsage;
+
+/// One message of the conversation sent to the model.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ChatMessage {
+    /// The system prompt.
+    System(String),
+    /// What the user said or typed, with images (screen captures, EF-09).
+    User(Vec<ToolContent>),
+    /// A previous answer of the model, with the tool calls it asked for.
+    Assistant {
+        /// Its text.
+        text: String,
+        /// The tool calls it asked for.
+        tool_calls: Vec<RequestedToolCall>,
+    },
+    /// The result of one tool call, as text.
+    Tool {
+        /// The call it answers ([`RequestedToolCall::id`]).
+        call_id: String,
+        /// The result.
+        text: String,
+    },
+}
+
+/// A chat request.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ChatRequest {
+    /// Model name sent to the server (llama-server serves one model).
+    pub model: String,
+    /// The conversation, oldest first.
+    pub messages: Vec<ChatMessage>,
+    /// The tools the model may call. When there are some, several calls per
+    /// answer are allowed: they form one plan (ADR-0010).
+    pub tools: Vec<ToolSpec>,
+    /// Thinking mode (spec §6.2: off by default, for voice latency).
+    pub thinking: bool,
+}
+
+/// A tool call the model asked for.
+///
+/// `arguments` is the raw JSON text the model wrote, unchecked: the agent
+/// loop parses it and asks the model again when it is malformed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RequestedToolCall {
+    /// Call id, from the server or made up when it sent none.
+    pub id: String,
+    /// Tool name.
+    pub name: String,
+    /// Arguments, raw JSON text.
+    pub arguments: String,
+}
+
+/// Why the model stopped.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FinishReason {
+    /// The answer is complete.
+    Stop,
+    /// It asked for tool calls.
+    ToolCalls,
+    /// It hit the token limit.
+    Length,
+    /// Another reason, as sent by the server.
+    Other(String),
+}
+
+/// What a streamed answer yields.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ChatEvent {
+    /// Answer text.
+    Text(String),
+    /// Thinking text, when thinking is on.
+    Reasoning(String),
+    /// The end of the answer: always the last event.
+    Finished(ChatFinish),
+}
+
+/// How an answer ended.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ChatFinish {
+    /// Why the model stopped.
+    pub reason: FinishReason,
+    /// The tool calls it asked for, in order.
+    pub tool_calls: Vec<RequestedToolCall>,
+    /// Token counts, when the server sent them.
+    pub usage: Option<TokenUsage>,
+}
+
+/// Errors of a chat request.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ChatError {
+    /// The model cannot be reached: server not ready, connection lost.
+    #[error("cannot reach the model: {0}")]
+    Connection(String),
+    /// The model server refused the API key.
+    #[error("the model server refused the api key")]
+    Unauthorized,
+    /// The model server answered with another error status.
+    #[error("the model server answered {status}: {message}")]
+    Status {
+        /// HTTP status code.
+        status: u16,
+        /// The server's message.
+        message: String,
+    },
+    /// The answer could not be read.
+    #[error("unreadable answer from the model: {0}")]
+    Protocol(String),
+}
