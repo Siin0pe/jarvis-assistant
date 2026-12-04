@@ -78,6 +78,9 @@ fn is_unspoken(tag: &Tag<'_>) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use proptest::prelude::*;
+    use proptest::sample::select;
+
     use super::*;
 
     fn spoken(sentences: &[&str]) -> Vec<String> {
@@ -150,5 +153,115 @@ mod tests {
             spoken(&["Ouvre mon_fichier.txt, c'est tout.", r"Le prix est 3 \* 2."]),
             ["Ouvre mon_fichier.txt, c'est tout.", "Le prix est 3 2."]
         );
+    }
+
+    /// A word, with letters a voice reads.
+    fn word() -> impl Strategy<Value = String> {
+        "[a-zA-Zéèàç0-9]{1,8}"
+    }
+
+    /// One part of a line: its Markdown, and the word the voice says, if
+    /// any.
+    fn part() -> impl Strategy<Value = (String, Option<String>)> {
+        let kind = select(vec![
+            "plain",
+            "strong",
+            "em",
+            "underscore",
+            "both",
+            "nested",
+            "code",
+            "strike",
+            "tilde",
+            "escaped",
+            "link",
+            "titled",
+            "html",
+            "image",
+            "autolink",
+            "email",
+        ]);
+        (kind, word(), "[a-z0-9]{1,8}").prop_map(|(kind, word, ascii)| {
+            let (markdown, spoken) = match kind {
+                "plain" => (word.clone(), true),
+                "strong" => (format!("**{word}**"), true),
+                "em" => (format!("*{word}*"), true),
+                "underscore" => (format!("_{word}_"), true),
+                "both" => (format!("***{word}***"), true),
+                "nested" => (format!("**_{word}_**"), true),
+                "tilde" => (format!("~{word}~"), true),
+                "escaped" => (format!(r"\*{word}\*"), true),
+                "titled" => (format!("[{word}](https://jarvis.fr \"{word}\")"), true),
+                "code" => (format!("`{word}`"), true),
+                "strike" => (format!("~~{word}~~"), true),
+                "link" => (format!("[{word}](https://jarvis.fr/{word})"), true),
+                "html" => (format!("<b>{word}</b>"), true),
+                "image" => (format!("![{word}](https://jarvis.fr/{word}.png)"), false),
+                "autolink" => (format!("<https://jarvis.fr/{word}>"), false),
+                // CommonMark sees an address only in ASCII.
+                _ => (format!("<{ascii}@jarvis.fr>"), false),
+            };
+            (markdown, spoken.then_some(word))
+        })
+    }
+
+    /// A line of Markdown, and what the voice must say of it.
+    fn markdown_line() -> impl Strategy<Value = (String, Option<String>)> {
+        let prefix = select(vec![
+            "", "# ", "### ", "- ", "* ", "+ ", "> ", "1. ", "> - ",
+        ]);
+        (prefix, prop::collection::vec(part(), 0..6)).prop_map(|(prefix, parts)| {
+            let markdown: Vec<String> =
+                parts.iter().map(|(markdown, _)| markdown.clone()).collect();
+            let spoken: Vec<String> = parts.into_iter().filter_map(|(_, spoken)| spoken).collect();
+            let line = format!("{prefix}{}", markdown.join(" "));
+            (line, (!spoken.is_empty()).then(|| spoken.join(" ")))
+        })
+    }
+
+    /// A line that does not open or close a code fence.
+    fn code_line() -> impl Strategy<Value = String> {
+        any::<String>().prop_filter("not a fence", |line| {
+            let line = line.trim();
+            !line.starts_with("```") && !line.starts_with("~~~")
+        })
+    }
+
+    proptest! {
+        #[test]
+        fn says_the_words_of_any_markdown_and_nothing_else(
+            (line, expected) in markdown_line(),
+        ) {
+            prop_assert_eq!(SpeechFilter::default().speakable(&line), expected, "{}", line);
+        }
+
+        #[test]
+        fn says_nothing_inside_a_code_block(
+            before in prop::collection::vec(markdown_line(), 0..3),
+            code in prop::collection::vec(code_line(), 0..4),
+            after in prop::collection::vec(markdown_line(), 0..3),
+        ) {
+            let mut lines: Vec<String> = before.iter().map(|(line, _)| line.clone()).collect();
+            lines.push("```text".to_owned());
+            lines.extend(code);
+            lines.push("```".to_owned());
+            lines.extend(after.iter().map(|(line, _)| line.clone()));
+            let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+            let expected: Vec<String> =
+                before.into_iter().chain(after).filter_map(|(_, spoken)| spoken).collect();
+            prop_assert_eq!(spoken(&lines), expected);
+        }
+
+        #[test]
+        fn any_text_gives_clean_words_or_nothing(
+            sentences in prop::collection::vec(any::<String>(), 0..6),
+        ) {
+            let sentences: Vec<&str> = sentences.iter().map(String::as_str).collect();
+            for text in spoken(&sentences) {
+                prop_assert!(text.chars().any(char::is_alphanumeric), "{:?}", text);
+                prop_assert!(!text.contains(['*', '`']), "{:?}", text);
+                prop_assert_eq!(text.split_whitespace().collect::<Vec<_>>().join(" "), text.clone());
+            }
+        }
     }
 }

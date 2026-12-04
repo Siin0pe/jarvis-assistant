@@ -83,6 +83,11 @@ process-wrap = { version = "11", default-features = false, features = [
     "kill-on-drop",
 ] }
 
+# Tests
+# Property tests of untrusted inputs (JAR-55). Without the default `fork`
+# and `timeout`: no test runs in a child process.
+proptest = { version = "1.12", default-features = false, features = ["std"] }
+
 # Errors and logging
 anyhow = "1"
 thiserror = "2"

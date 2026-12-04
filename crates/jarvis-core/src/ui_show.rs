@@ -73,9 +73,12 @@ pub(crate) fn view(call: &ToolCall) -> Result<HudView, serde_json::Error> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use jarvis_protocol::{PluginId, ToolCallId};
-    use serde_json::Value;
+    use proptest::prelude::*;
+    use proptest::sample::select;
+    use serde_json::{Map, Value};
+
+    use super::*;
 
     fn call(arguments: Value) -> ToolCall {
         ToolCall {
@@ -125,5 +128,72 @@ mod tests {
         let mut other = call(json!({}));
         other.plugin_id = PluginId::new("jarvis.files");
         assert!(!is_ui_show(&other));
+    }
+
+    /// A value the model could put in a field: the right kind or not.
+    fn field_value() -> impl Strategy<Value = Value> {
+        prop_oneof![
+            select(vec![
+                "orb",
+                "fullscreen",
+                "settings",
+                "history",
+                "widget",
+                "Orb",
+                ""
+            ])
+            .prop_map(Value::from),
+            any::<String>().prop_map(Value::from),
+            Just(Value::Null),
+            any::<i64>().prop_map(Value::from),
+            any::<bool>().prop_map(Value::from),
+            Just(json!({ "view": "orb" })),
+            Just(json!(["settings"])),
+        ]
+    }
+
+    /// Arguments the model could send: an object with known and unknown
+    /// fields, or not an object at all.
+    fn arguments() -> impl Strategy<Value = Value> {
+        let key = select(vec!["view", "page", "pluginId", "widgetId", "type", "View"]);
+        prop_oneof![
+            4 => prop::collection::btree_map(key, field_value(), 0..4).prop_map(|fields| {
+                Value::Object(
+                    fields
+                        .into_iter()
+                        .map(|(key, value)| (key.to_owned(), value))
+                        .collect(),
+                )
+            }),
+            1 => field_value(),
+        ]
+    }
+
+    /// What `view` must answer, written from the tool's schema.
+    fn expected(arguments: &Value) -> Option<HudView> {
+        let fields: &Map<String, Value> = arguments.as_object()?;
+        if fields.keys().any(|key| key != "view" && key != "page") {
+            return None;
+        }
+        let page = match fields.get("page") {
+            None | Some(Value::Null) => None,
+            Some(Value::String(page)) => Some(page.clone()),
+            Some(_) => return None,
+        };
+        match (fields.get("view")?.as_str()?, page) {
+            ("settings", page) => Some(HudView::Settings { page }),
+            ("orb", None) => Some(HudView::Orb),
+            ("fullscreen", None) => Some(HudView::Fullscreen),
+            ("history", None) => Some(HudView::History),
+            _ => None,
+        }
+    }
+
+    proptest! {
+        #[test]
+        fn opens_only_what_the_schema_allows(arguments in arguments()) {
+            let read = view(&call(arguments.clone())).ok();
+            prop_assert_eq!(read, expected(&arguments), "{}", arguments);
+        }
     }
 }

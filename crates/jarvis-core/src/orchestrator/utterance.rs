@@ -41,6 +41,9 @@ fn trim_marks(text: &str) -> &str {
 
 #[cfg(test)]
 mod tests {
+    use proptest::prelude::*;
+    use proptest::sample::select;
+
     use super::*;
 
     #[test]
@@ -70,6 +73,89 @@ mod tests {
             "Stop and tell me the weather.",
         ] {
             assert!(!is_stop(text), "{text}");
+        }
+    }
+
+    /// A stop phrase in any case, as speech recognition may write it.
+    fn stop_phrase() -> impl Strategy<Value = String> {
+        (
+            select(STOP_PHRASES.to_vec()),
+            prop::collection::vec(any::<bool>(), 16),
+        )
+            .prop_map(|(phrase, upper)| {
+                phrase
+                    .chars()
+                    .zip(upper.into_iter().cycle())
+                    .map(|(c, upper)| {
+                        if upper {
+                            c.to_uppercase().collect::<String>()
+                        } else {
+                            c.to_string()
+                        }
+                    })
+                    .collect()
+            })
+    }
+
+    /// Spaces and punctuation, as a transcript puts around words.
+    fn marks() -> impl Strategy<Value = String> {
+        let mark = select(vec![
+            " ", "\u{a0}", "\t", "\n", ".", ",", "!", "?", "…", "«", "»", "-",
+        ]);
+        prop::collection::vec(mark, 0..4).prop_map(|marks| marks.concat())
+    }
+
+    /// The name the user may say first: « Jarvis, », or nothing.
+    fn name() -> impl Strategy<Value = String> {
+        prop_oneof![
+            Just(String::new()),
+            (select(vec!["Jarvis", "jarvis", "JARVIS"]), "[ ,.!]{1,3}")
+                .prop_map(|(name, separator)| format!("{name}{separator}"))
+        ]
+    }
+
+    /// A word that turns a stop into a request.
+    fn other_word() -> impl Strategy<Value = String> {
+        "[a-zA-Zéà]{1,8}".prop_filter("not part of a stop", |word| {
+            let word = word.to_lowercase();
+            word != NAME
+                && !STOP_PHRASES
+                    .iter()
+                    .any(|phrase| phrase.split(' ').any(|part| part == word))
+        })
+    }
+
+    proptest! {
+        #[test]
+        fn a_stop_with_any_case_marks_and_name_is_a_stop(
+            before in marks(),
+            name in name(),
+            phrase in stop_phrase(),
+            after in marks(),
+        ) {
+            let text = format!("{before}{name}{phrase}{after}");
+            prop_assert!(is_stop(&text), "{:?}", text);
+        }
+
+        #[test]
+        fn a_stop_with_another_word_is_a_request(
+            phrase in stop_phrase(),
+            word in other_word(),
+            first in any::<bool>(),
+            after in marks(),
+        ) {
+            let text = if first { format!("{word} {phrase}{after}") } else { format!("{phrase} {word}{after}") };
+            prop_assert!(!is_stop(&text), "{:?}", text);
+        }
+
+        #[test]
+        fn marks_around_any_text_change_nothing(
+            before in marks(),
+            text in prop_oneof![any::<String>(), stop_phrase()],
+            after in marks(),
+        ) {
+            let marked = format!("{before}{text}{after}");
+            prop_assert_eq!(is_stop(&marked), is_stop(&text), "{:?}", marked);
         }
     }
 }

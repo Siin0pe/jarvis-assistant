@@ -109,6 +109,8 @@ pub(crate) fn result_text(result: &ToolResult) -> String {
 
 #[cfg(test)]
 mod tests {
+    use proptest::prelude::*;
+
     use super::*;
 
     fn requested(name: &str, arguments: &str) -> RequestedToolCall {
@@ -175,5 +177,85 @@ mod tests {
             undo: None,
         };
         assert_eq!(result_text(&with_image), "capture\n(image attached below)");
+    }
+
+    /// Any JSON value without floats: a float may not survive a round trip
+    /// through text, and the property compares values.
+    fn json_value() -> impl Strategy<Value = Value> {
+        let leaf = prop_oneof![
+            Just(Value::Null),
+            any::<bool>().prop_map(Value::Bool),
+            any::<i64>().prop_map(Value::from),
+            any::<String>().prop_map(Value::String),
+        ];
+        leaf.prop_recursive(4, 32, 6, |inner| {
+            prop_oneof![
+                prop::collection::vec(inner.clone(), 0..6).prop_map(Value::Array),
+                prop::collection::btree_map(any::<String>(), inner, 0..6)
+                    .prop_map(|map| Value::Object(map.into_iter().collect())),
+            ]
+        })
+    }
+
+    fn owners() -> HashMap<String, PluginId> {
+        HashMap::from([("files.search".to_owned(), PluginId::new("jarvis.files"))])
+    }
+
+    proptest! {
+        #[test]
+        fn reads_exactly_the_objects_and_numbers_them(
+            values in prop::collection::vec(json_value(), 1..6),
+            padding in "[ \t\r\n]{0,3}",
+        ) {
+            let owners = owners();
+            let turn = TurnId::new("t1");
+            let mut reader = CallReader::new(&owners, &turn);
+            let mut made = 0;
+            for value in values {
+                let text = format!("{padding}{value}{padding}");
+                let read = reader.read(&requested("files.search", &text));
+                if value.is_object() {
+                    made += 1;
+                    let call = read.map_err(TestCaseError::fail)?;
+                    prop_assert_eq!(call.id.as_str(), format!("t1.{made}"));
+                    prop_assert_eq!(call.arguments, value);
+                } else {
+                    prop_assert!(read.is_err(), "{}", text);
+                }
+            }
+        }
+
+        #[test]
+        fn cut_arguments_are_refused(
+            value in prop::collection::btree_map(any::<String>(), json_value(), 1..4),
+            cut in any::<usize>(),
+        ) {
+            let text = Value::Object(value.into_iter().collect()).to_string();
+            let cut = text.char_indices().map(|(at, _)| at).nth(cut % text.chars().count());
+            let prefix = &text[..cut.unwrap_or_default()];
+            prop_assume!(!prefix.trim().is_empty());
+            let owners = owners();
+            let turn = TurnId::new("t1");
+            let error = CallReader::new(&owners, &turn)
+                .read(&requested("files.search", prefix))
+                .unwrap_err();
+            prop_assert!(error.contains("not valid JSON"), "{}", error);
+        }
+
+        #[test]
+        fn any_text_is_a_call_with_object_arguments_or_an_error(
+            name in prop_oneof![Just("files.search".to_owned()), any::<String>()],
+            arguments in any::<String>(),
+        ) {
+            let owners = owners();
+            let turn = TurnId::new("t1");
+            match CallReader::new(&owners, &turn).read(&requested(&name, &arguments)) {
+                Ok(call) => {
+                    prop_assert_eq!(call.tool.as_str(), "files.search");
+                    prop_assert!(call.arguments.is_object());
+                }
+                Err(error) => prop_assert!(!error.is_empty()),
+            }
+        }
     }
 }

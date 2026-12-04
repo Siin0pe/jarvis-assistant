@@ -150,6 +150,9 @@ fn keeps_going(text: &str, dot: usize) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use proptest::prelude::*;
+    use proptest::sample::select;
+
     use super::*;
 
     /// All the sentences of `text`, fed at once.
@@ -286,5 +289,67 @@ mod tests {
         assert_eq!(splitter.flush(), None);
         assert_eq!(splitter.feed("   \n  "), Vec::<String>::new());
         assert_eq!(splitter.flush(), None);
+    }
+
+    /// The sentences of `text` fed in pieces cut at `cuts`, character
+    /// offsets taken modulo the length, as the model's deltas would.
+    fn split_in_pieces(text: &str, cuts: &[usize]) -> Vec<String> {
+        let chars: Vec<char> = text.chars().collect();
+        let mut offsets: Vec<usize> = cuts.iter().map(|cut| cut % (chars.len() + 1)).collect();
+        offsets.extend([0, chars.len()]);
+        offsets.sort_unstable();
+        offsets.dedup();
+        let mut splitter = SentenceSplitter::new();
+        let mut sentences = Vec::new();
+        for range in offsets.windows(2) {
+            let piece: String = chars[range[0]..range[1]].iter().collect();
+            sentences.extend(splitter.feed(&piece));
+        }
+        sentences.extend(splitter.flush());
+        sentences
+    }
+
+    /// Text made of what the splitter looks at: abbreviations, initials,
+    /// numbers, addresses, runs of marks, quotes and every kind of space.
+    fn tricky_text() -> impl Strategy<Value = String> {
+        let token = select(vec![
+            "Bonjour", "été", "M", "Mme", "e.g", "i.e", "J", "K", "jarvis", "fr", "21", "1", "5",
+            ".", ".", ".", "!", "?", "…", "...", "?!", ",", "«", "»", "\"", "“", "”", "’", "'",
+            "(", ")", "[", "]", "-", " ", " ", " ", "  ", "\n", "\u{a0}", "\t", "\r\n",
+        ]);
+        prop::collection::vec(token, 0..40).prop_map(|tokens| tokens.concat())
+    }
+
+    fn any_text() -> impl Strategy<Value = String> {
+        prop_oneof![tricky_text(), any::<String>()]
+    }
+
+    fn without_spaces(text: &str) -> String {
+        text.chars().filter(|c| !c.is_whitespace()).collect()
+    }
+
+    proptest! {
+        #[test]
+        fn any_cut_gives_the_same_sentences(
+            text in any_text(),
+            cuts in prop::collection::vec(any::<usize>(), 0..12),
+        ) {
+            prop_assert_eq!(split_in_pieces(&text, &cuts), split(&text));
+        }
+
+        #[test]
+        fn a_character_at_a_time_gives_the_same_sentences(text in tricky_text()) {
+            prop_assert_eq!(split_streamed(&text), split(&text));
+        }
+
+        #[test]
+        fn sentences_keep_every_character_and_are_trimmed(text in any_text()) {
+            let sentences = split(&text);
+            prop_assert_eq!(without_spaces(&sentences.concat()), without_spaces(&text));
+            for sentence in &sentences {
+                prop_assert!(!sentence.is_empty());
+                prop_assert_eq!(sentence.trim(), sentence.as_str());
+            }
+        }
     }
 }
