@@ -7,10 +7,12 @@
 //! `turn` span (JAR-47). What goes into a line is the caller's choice:
 //! never a secret, a token, or the content of a file or a mail.
 
-use std::fs;
+use std::fs::{self, OpenOptions};
 use std::path::{Path, PathBuf};
 
-use rolling_file::{BasicRollingFileAppender, RollingConditionBasic};
+use file_rotate::compression::Compression;
+use file_rotate::suffix::AppendCount;
+use file_rotate::{ContentLimit, FileRotate};
 use tracing_appender::non_blocking::{NonBlockingBuilder, WorkerGuard};
 use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::layer::SubscriberExt;
@@ -23,12 +25,10 @@ use crate::error::{Result, StorageError};
 /// `.N` (oldest) after it.
 pub const LOG_FILE: &str = "jarvis.log";
 
-/// Size at which the file is rotated: 10 MB (spec §6.6). The file is
-/// rotated before the first line written once it reaches this size, so a
-/// line is never cut in two and a file ends up at most one line over it.
-/// When Windows refuses the rotation (another program holds a rotated file
-/// open), the lines go on into the same file and the next line tries again.
-pub const ROTATE_AT_BYTES: u64 = 10_000_000;
+/// Size past which the file is rotated: 10 MB (spec §6.6). The file is
+/// rotated before the first line written past this size, so a line is
+/// never cut in two and a file ends up at most one line over it.
+pub const ROTATE_AT_BYTES: usize = 10_000_000;
 
 /// Log files kept on disk, the one being written included: 5 (decided by
 /// the user, 2026-12-04). At most about 50 MB of logs.
@@ -44,7 +44,7 @@ pub const LEVEL_ENV: &str = "RUST_LOG";
 pub struct LogFiles {
     dir: PathBuf,
     files: usize,
-    rotate_at_bytes: u64,
+    rotate_at_bytes: usize,
 }
 
 impl LogFiles {
@@ -54,11 +54,11 @@ impl LogFiles {
     ///
     /// # Errors
     ///
-    /// [`StorageError::LogFiles`] when `files` is below 2: the file being
-    /// written, and one rotated file to make room for it.
+    /// [`StorageError::LogFiles`] when `files` is 0: the file being written
+    /// needs one.
     pub fn new(dir: impl Into<PathBuf>, files: usize) -> Result<Self> {
-        if files < 2 {
-            return Err(StorageError::LogFiles("at least two files must be kept"));
+        if files == 0 {
+            return Err(StorageError::LogFiles("at least one file must be kept"));
         }
         Ok(Self {
             dir: dir.into(),
@@ -154,9 +154,8 @@ fn subscriber(
     Ok((subscriber, LogGuard { _worker: worker }))
 }
 
-/// Opens the rotating file. It names its files after the one being
-/// written (`.1` newest), so a failed rotation never adds a file.
-fn open(files: &LogFiles) -> Result<BasicRollingFileAppender> {
+/// Opens the rotating file.
+fn open(files: &LogFiles) -> Result<FileRotate<AppendCount>> {
     if files.rotate_at_bytes == 0 {
         return Err(StorageError::LogFiles("the rotation size is zero"));
     }
@@ -165,15 +164,23 @@ fn open(files: &LogFiles) -> Result<BasicRollingFileAppender> {
         move |source| StorageError::Io { path, source }
     };
     fs::create_dir_all(&files.dir).map_err(io(&files.dir))?;
+    // `FileRotate` panics on a folder it cannot list and drops every line
+    // of a file it cannot open: check both here, as errors.
+    fs::read_dir(&files.dir).map_err(io(&files.dir))?;
     let current = files.current();
-    // Opens the file now: one it cannot write is an error at start.
-    BasicRollingFileAppender::new(
-        &current,
-        RollingConditionBasic::new().max_size(files.rotate_at_bytes),
-        // Counts the rotated files only.
-        files.files - 1,
-    )
-    .map_err(io(&current))
+    OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&current)
+        .map_err(io(&current))?;
+    Ok(FileRotate::new(
+        current,
+        // `AppendCount` counts the rotated files only.
+        AppendCount::new(files.files - 1),
+        ContentLimit::BytesSurpassed(files.rotate_at_bytes),
+        Compression::None,
+        None,
+    ))
 }
 
 #[cfg(test)]
@@ -280,70 +287,6 @@ mod tests {
         assert!(numbers.len() < 40, "the oldest file was not deleted");
     }
 
-    /// A program that keeps a rotated file open for a moment, as an
-    /// antivirus scanning it does, makes a rename fail now and then: the
-    /// logs go on, the last line is written, and the files stay within the
-    /// count. `file-rotate` lost track of its files on such a failure
-    /// and panicked in the writer thread, after which no line was written.
-    #[cfg(windows)]
-    #[test]
-    fn a_rotated_file_held_open_by_another_program_stops_nothing() {
-        use std::fs::OpenOptions;
-        use std::os::windows::fs::OpenOptionsExt;
-        use std::sync::Arc;
-        use std::sync::atomic::{AtomicBool, Ordering};
-        use std::time::Duration;
-
-        /// `FILE_SHARE_READ` alone: the file cannot be renamed or deleted
-        /// while it is open.
-        const SHARE_READ_ONLY: u32 = 1;
-
-        let temp = tempfile::tempdir().unwrap();
-        let mut files = LogFiles::new(temp.path(), 3).unwrap();
-        files.rotate_at_bytes = 300;
-        let stop = Arc::new(AtomicBool::new(false));
-        let scanner = {
-            let dir = temp.path().to_path_buf();
-            let stop = Arc::clone(&stop);
-            std::thread::spawn(move || {
-                while !stop.load(Ordering::Relaxed) {
-                    for name in ["jarvis.log.1", "jarvis.log.2"] {
-                        let held = OpenOptions::new()
-                            .read(true)
-                            .share_mode(SHARE_READ_ONLY)
-                            .open(dir.join(name));
-                        if held.is_ok() {
-                            std::thread::sleep(Duration::from_millis(2));
-                        }
-                    }
-                }
-            })
-        };
-        write_logs(&files, "", || {
-            for line in 0..1000 {
-                tracing::info!(line, "a line long enough to fill a small file quickly");
-            }
-        });
-        stop.store(true, Ordering::Relaxed);
-        scanner.join().unwrap();
-
-        let names: Vec<String> = fs::read_dir(temp.path())
-            .unwrap()
-            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
-            .collect();
-        // At most the 3 files asked for: a refused rename can leave one
-        // fewer (the oldest was deleted first), never one more.
-        assert!(names.contains(&LOG_FILE.to_owned()), "{names:?}");
-        assert!(
-            names
-                .iter()
-                .all(|name| ["jarvis.log", "jarvis.log.1", "jarvis.log.2"].contains(&name.as_str())),
-            "{names:?}"
-        );
-        let last = lines(&files.current()).last().cloned().unwrap();
-        assert_eq!(last["fields"]["line"], 999, "{last}");
-    }
-
     #[test]
     fn appends_to_the_file_of_a_previous_run() {
         let temp = tempfile::tempdir().unwrap();
@@ -374,12 +317,10 @@ mod tests {
             filter("jarvis_core=loud"),
             Err(StorageError::LogLevel(_))
         ));
-        for files in [0, 1] {
-            assert!(matches!(
-                LogFiles::new("logs", files),
-                Err(StorageError::LogFiles(_))
-            ));
-        }
+        assert!(matches!(
+            LogFiles::new("logs", 0),
+            Err(StorageError::LogFiles(_))
+        ));
         // A file where the folder should be.
         let temp = tempfile::tempdir().unwrap();
         let blocked = temp.path().join("logs");

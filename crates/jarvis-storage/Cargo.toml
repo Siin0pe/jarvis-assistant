@@ -11,9 +11,9 @@ publish.workspace = true
 [dependencies]
 jarvis-protocol.workspace = true
 dirs.workspace = true
+file-rotate.workspace = true
 keyring-core.workspace = true
 parking_lot.workspace = true
-rolling-file.workspace = true
 rusqlite.workspace = true
 rusqlite_migration.workspace = true
 serde.workspace = true
