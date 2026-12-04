@@ -91,13 +91,16 @@ test("requests the cargo jobs for the cargo configuration", () => {
   assert.deepEqual(classifyPaths([".cargo/config.toml"]), CARGO);
 });
 
-test("requests every job for the workflow, its scripts and the plugins", () => {
+test("requests every job for the workflow, its actions, its scripts and the plugins", () => {
   const paths = [
-    ".github/workflows/ci.yml", ".github/workflows/release.yml", ".github/scripts/ci-changes.mjs",
+    ".github/workflows/ci.yml", ".github/workflows/release.yml", ".github/actions/detect/action.yml",
+    ".github/scripts/ci-changes.mjs",
     ".github/scripts/check-tauri-versions.mjs", "plugins/README.md", "plugins/reminders/Cargo.toml",
   ];
   for (const path of paths) {
     assert.deepEqual(classifyPaths([path]), EVERY, path);
+    // Known, not unknown: an unknown path also requests every job, with a warning.
+    assert.equal(classifyPath(path).unknown, false, path);
   }
 });
 

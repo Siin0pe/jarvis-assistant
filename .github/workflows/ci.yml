@@ -58,6 +58,23 @@ jobs:
         if: steps.changes.outputs.rust == 'true'
         run: cargo fmt --all -- --check
 
+      - name: Check unused workspace dependencies
+        if: steps.changes.outputs.rust == 'true'
+        # `cargo::unused_workspace_dependencies` only warns by default, and
+        # Rust 1.92 (the MSRV) does not know `[lints.cargo]`: it warns
+        # "unused manifest key" in every crate. So the lint is not in
+        # Cargo.toml; this step denies it for one `cargo fetch`, which reads
+        # every manifest without compiling, then restores the manifest.
+        run: |
+          Add-Content -Path Cargo.toml -Value "`n[workspace.lints.cargo]`nunused_workspace_dependencies = `"deny`""
+          try {
+            cargo fetch --locked
+            $code = $LASTEXITCODE
+          } finally {
+            git checkout -- Cargo.toml
+          }
+          exit $code
+
       - name: Run Clippy
         if: steps.changes.outputs.rust == 'true'
         run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
@@ -445,7 +462,7 @@ jobs:
         with:
           name: jarvis-dev-linux
           path: target/release/bundle/deb/*.deb
-          if-no-files-found: warn
+          if-no-files-found: error
 
   tauri-build-macos:
     name: Tauri build (macOS)
@@ -501,4 +518,4 @@ jobs:
         with:
           name: jarvis-dev-macos
           path: target/release/bundle/dmg/*.dmg
-          if-no-files-found: warn
+          if-no-files-found: error

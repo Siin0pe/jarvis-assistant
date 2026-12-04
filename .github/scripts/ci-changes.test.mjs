@@ -8,6 +8,8 @@ import { fileURLToPath } from "node:url";
 
 import {
   formatOutputs,
+  JOB_KEYS,
+  OUTPUT_KEYS,
   parseArgs,
   requestAllJobs,
   writeOutputs,
@@ -419,4 +421,62 @@ test("CLI --all writes the outputs to GITHUB_OUTPUT", (t) => {
   assert.equal(result.status, 0);
   assert.equal(result.stdout, "");
   assert.equal(readFileSync(target, "utf8"), "all=true\nrust=true\nfrontend=true\nmsrv=true\nsupplyChain=true\ntauriBuild=true\nrustLinux=true\nrustMacos=true\ntauriBuildLinux=true\ntauriBuildMacos=true\n");
+});
+
+// The workflow reads the detector through the composite action: an output the
+// action forgets, or a job reading another job's flag, would silently skip
+// business steps. Raw lines are read, not YAML: the files are this repository's.
+const REPOSITORY = fileURLToPath(new URL("../../", import.meta.url));
+
+function readLines(path) {
+  return readFileSync(join(REPOSITORY, path), "utf8").split(/\r?\n/);
+}
+
+test("the detect action exposes every output from the detector", () => {
+  const declared = [];
+  let key = null;
+  for (const line of readLines(".github/actions/detect/action.yml")) {
+    const name = line.match(/^  ([A-Za-z]+):$/);
+    if (name) {
+      key = name[1];
+    }
+    const value = line.match(/^    value: \$\{\{ steps\.detect\.outputs\.([A-Za-z]+) \}\}$/);
+    if (value) {
+      assert.equal(value[1], key, `output ${key} reads ${value[1]}`);
+      declared.push(key);
+    }
+  }
+  assert.deepEqual(declared, OUTPUT_KEYS);
+});
+
+test("each workflow job detects its changes and reads its own flag", () => {
+  const camelCase = (id) => id.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
+  const jobs = new Map();
+  let job = null;
+  let inJobs = false;
+  for (const line of readLines(".github/workflows/ci.yml")) {
+    if (/^\S/.test(line)) {
+      inJobs = line === "jobs:";
+      job = null;
+      continue;
+    }
+    const id = inJobs ? line.match(/^  ([a-z][a-z-]*):$/) : null;
+    if (id) {
+      job = { key: camelCase(id[1]), detects: false, reads: new Set() };
+      jobs.set(id[1], job);
+    } else if (job) {
+      if (line.includes("uses: ./.github/actions/detect")) {
+        job.detects = true;
+      }
+      for (const read of line.matchAll(/steps\.changes\.outputs\.([A-Za-z]+)/g)) {
+        job.reads.add(read[1]);
+      }
+    }
+  }
+
+  assert.deepEqual([...jobs.values()].map((each) => each.key), JOB_KEYS);
+  for (const [id, each] of jobs) {
+    assert.ok(each.detects, `${id} does not run the detect action`);
+    assert.deepEqual([...each.reads], [each.key], `${id} reads ${[...each.reads].join(", ")}`);
+  }
 });

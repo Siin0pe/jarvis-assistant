@@ -60,7 +60,7 @@ function toFlags(requested) {
 /**
  * Builds the flags that request every job, the answer to every failure.
  *
- * @returns {{ all: boolean, rust: boolean, frontend: boolean, msrv: boolean, supplyChain: boolean, tauriBuild: boolean }}
+ * @returns {Record<string, boolean>} `all` plus one flag per key of {@link JOB_KEYS}.
  */
 export function requestAllJobs() {
   return toFlags(new Set(JOB_KEYS));
@@ -98,9 +98,13 @@ export function classifyPath(path) {
     return { jobs: [], unknown: true };
   }
 
-  // The workflow and its scripts decide which checks run, and a plugin can be
-  // written in any language: both request every job.
-  if (path.startsWith(".github/workflows/") || path.startsWith(".github/scripts/")) {
+  // The workflow, its local actions and its scripts decide which checks run,
+  // and a plugin can be written in any language: all request every job.
+  if (
+    path.startsWith(".github/workflows/") ||
+    path.startsWith(".github/actions/") ||
+    path.startsWith(".github/scripts/")
+  ) {
     return { jobs: [...JOB_KEYS], unknown: false };
   }
   if (path.startsWith("plugins/")) {
@@ -169,7 +173,7 @@ export function unknownPaths(paths) {
  * path and a value that is not a list of paths.
  *
  * @param {unknown} paths Paths as reported by `git diff --name-only`.
- * @returns {{ all: boolean, rust: boolean, frontend: boolean, msrv: boolean, supplyChain: boolean, tauriBuild: boolean }}
+ * @returns {Record<string, boolean>} `all` plus one flag per key of {@link JOB_KEYS}.
  */
 export function classifyPaths(paths) {
   if (!Array.isArray(paths) || paths.length === 0) {
