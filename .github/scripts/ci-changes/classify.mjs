@@ -40,13 +40,19 @@ const NODE_MANIFEST_JOBS = ["frontend", "supplyChain", "tauriBuild"];
 // and a plugin can be written in any language: all request every job.
 const EVERY_JOB_PREFIXES = [".github/workflows/", ".github/actions/", ".github/scripts/", "plugins/"];
 
-/** Paths that cannot change a build, a test or a dependency. */
+/**
+ * Paths that cannot change a build, a test or a dependency. The Renovate
+ * configuration (ADR-0019) only tells the Renovate app which pull requests to
+ * open; those pull requests change manifests and lockfiles, which request
+ * their own jobs.
+ */
 const DOCS_ONLY_PATHS = new Set([
   "README.md",
   "AGENTS.md",
   "CLAUDE.md",
   "LICENSE",
   ".github/pull_request_template.md",
+  ".github/renovate.json",
 ]);
 const DOCS_ONLY_PREFIXES = ["docs/"];
 

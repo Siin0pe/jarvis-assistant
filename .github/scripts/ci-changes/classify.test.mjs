@@ -80,6 +80,15 @@ test("requests Supply chain only for deny.toml", () => {
   assert.deepEqual(classifyPaths(["deny.toml"]), SUPPLY_CHAIN);
 });
 
+test("requests no job for the Renovate configuration, and only at its documented path", () => {
+  assert.deepEqual(classifyPaths([".github/renovate.json"]), NONE);
+  assert.deepEqual(classifyPath(".github/renovate.json"), { jobs: [], unknown: false });
+  // Another Renovate file is not the configuration this repository uses: unknown.
+  for (const path of ["renovate.json", ".github/renovate.json5", ".renovaterc.json"]) {
+    assert.deepEqual(classifyPath(path), { jobs: [], unknown: true }, path);
+  }
+});
+
 test("requests Rust, MSRV and Tauri build for the pinned toolchain", () => {
   assert.deepEqual(classifyPaths(["rust-toolchain.toml"]), RUST_MS_TAURI);
 });
