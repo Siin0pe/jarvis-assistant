@@ -4,6 +4,12 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() -> anyhow::Result<()> {
-    let code = jarvis_shell_lib::run()?;
-    std::process::exit(code);
+    match jarvis_shell_lib::run() {
+        Ok(code) => std::process::exit(code),
+        Err(err) => {
+            // Without a console, the error printed by `main` is lost.
+            jarvis_shell_lib::show_start_failure(&err);
+            Err(err)
+        }
+    }
 }

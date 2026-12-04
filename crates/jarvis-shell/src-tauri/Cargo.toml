@@ -23,5 +23,11 @@ anyhow.workspace = true
 tauri.workspace = true
 tracing.workspace = true
 
+# A native message box for a start failure, in a release build without a
+# console (JAR-68). On Windows `rfd` calls `MessageBoxW`; its default
+# features only concern Linux.
+[target.'cfg(windows)'.dependencies]
+rfd = { version = "0.18", default-features = false }
+
 [lints]
 workspace = true
