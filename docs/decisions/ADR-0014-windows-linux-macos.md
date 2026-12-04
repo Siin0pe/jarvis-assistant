@@ -1,6 +1,6 @@
 # ADR-0014: Jarvis runs on Windows, Linux and macOS
 
-- Status: Accepted
+- Status: Accepted; the llama-server process item of its state of the port, and its launcher tests on Windows only, superseded by [ADR-0020](ADR-0020-llama-server-kill-on-linux-and-macos.md), which also notes that the application uses `jarvis-storage` since JAR-60
 - Date: 2026-12-03
 - Tickets: JAR-39
 - Supersedes: [ADR-0001](ADR-0001-windows-only.md) (Windows only for now)

@@ -17,13 +17,14 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0010](ADR-0010-announce-steps-and-validation-levels.md) | Announce tool steps and choose a validation level | Accepted |
 | [0011](ADR-0011-tauri-version-alignment.md) | Tauri crate, CLI, API and plugin version alignment | Accepted |
 | [0012](ADR-0012-local-storage.md) | Local storage: `%LOCALAPPDATA%`, SQLite history, TOML configuration, Credential Manager | Accepted, Linux and macOS folder and secrets in 0014 |
-| [0013](ADR-0013-model-server-supervision.md) | Model server supervision: `jarvis-model`, API key per launch, restart rules, job object | Accepted, `unsafe` job object code superseded by 0017; Linux and macOS kill guarantee in 0014 |
-| [0014](ADR-0014-windows-linux-macos.md) | Jarvis runs on Windows, Linux and macOS; CI multi-OS and dev bundles | Accepted |
+| [0013](ADR-0013-model-server-supervision.md) | Model server supervision: `jarvis-model`, API key per launch, restart rules, job object | Accepted, `unsafe` job object code superseded by 0017; Linux and macOS kill guarantee in 0020 |
+| [0014](ADR-0014-windows-linux-macos.md) | Jarvis runs on Windows, Linux and macOS; CI multi-OS and dev bundles | Accepted, llama-server process state of the port superseded by 0020 |
 | [0015](ADR-0015-agent-loop-ports-and-guards.md) | Agent loop: chat contract in `jarvis-protocol`, ports for tools and gate, guard rules | Accepted, unreadable skills rule extended by 0018 |
 | [0016](ADR-0016-orchestrator-and-event-bus.md) | Orchestrator and event bus: one turn at a time, lossless bus, voice without Markdown | Accepted, `std` mutex superseded by 0018 |
 | [0017](ADR-0017-reuse-libraries-for-sse-and-processes.md) | `sse-stream` for the chat stream, `process-wrap` for llama-server's process and job object | Accepted |
 | [0018](ADR-0018-profile-manager.md) | Profile manager: `ProfileStore` port, switch in the background, fallback with a spoken notice | Accepted |
 | [0019](ADR-0019-renovate-dependency-updates.md) | Automatic dependency updates with Renovate: Cargo, npm and GitHub Actions, Tauri grouped | Accepted |
+| [0020](ADR-0020-llama-server-kill-on-linux-and-macos.md) | llama-server killed with its process group on Linux and macOS, and with Jarvis on Linux (`PR_SET_PDEATHSIG`); macOS degraded | Accepted |
 
 ## Template
 
