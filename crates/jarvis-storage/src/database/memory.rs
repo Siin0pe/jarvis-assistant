@@ -3,7 +3,8 @@
 use jarvis_protocol::{MemoryId, MemoryItem, MemoryKind, SessionId};
 use rusqlite::params;
 
-use super::{Database, from_sql, to_sql};
+use super::Database;
+use super::sql::{from_sql, to_sql};
 use crate::error::Result;
 
 impl Database {

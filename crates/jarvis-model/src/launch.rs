@@ -1,7 +1,7 @@
 //! Turns a [`ModelProfile`] into a checked `llama-server` command line.
 
 use std::ffi::OsString;
-use std::fmt::{self, Write as _};
+use std::fmt;
 use std::path::{Path, PathBuf};
 
 use jarvis_protocol::ModelProfile;
@@ -136,15 +136,13 @@ impl LaunchSpec {
 
 /// A new random API key: 32 bytes from the operating system, in hex.
 pub(crate) fn new_api_key() -> Result<String, getrandom::Error> {
-    let mut bytes = [0_u8; 32];
-    getrandom::fill(&mut bytes)?;
-    Ok(bytes
-        .iter()
-        .fold(String::with_capacity(64), |mut hex, byte| {
-            // Writing to a `String` cannot fail.
-            let _ = write!(hex, "{byte:02x}");
-            hex
-        }))
+    let (a, b, c, d) = (
+        getrandom::u64()?,
+        getrandom::u64()?,
+        getrandom::u64()?,
+        getrandom::u64()?,
+    );
+    Ok(format!("{a:016x}{b:016x}{c:016x}{d:016x}"))
 }
 
 /// The port of `http://127.0.0.1:<port>`; anything else is refused.

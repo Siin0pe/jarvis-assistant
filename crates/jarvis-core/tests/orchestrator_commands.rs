@@ -184,8 +184,14 @@ async fn profile_select_ends_the_turn_and_the_next_one_runs_on_the_new_profile()
 }
 
 #[tokio::test]
-async fn an_unknown_profile_is_refused() {
-    let s = setup(Vec::new(), FakeTools::new(&[]), false);
+async fn an_unknown_profile_is_refused_without_cutting_the_turn() {
+    let mut s = setup(
+        vec![Answer::Hang(text(&["Je"]))],
+        FakeTools::new(&[]),
+        false,
+    );
+    let turn_id = s.orchestrator.submit(ask("x")).await;
+    while !matches!(next(&mut s.events).await.event, Event::TurnDelta { .. }) {}
     let unknown = ModelProfileId::new("huge");
     let outcome = s
         .orchestrator
@@ -200,6 +206,14 @@ async fn an_unknown_profile_is_refused() {
             error: CommandError::UnknownProfile { profile: unknown }
         }
     );
+    // A mistyped name never cuts the answer in progress.
+    assert!(s.events.try_recv().is_err(), "the turn was touched");
+    assert_eq!(
+        s.orchestrator.session().turns[0].status,
+        TurnStatus::Running
+    );
+    assert_eq!(s.profiles.selected(), []);
+    s.orchestrator.interrupt(&turn_id).await.unwrap();
 }
 
 #[tokio::test]

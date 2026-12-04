@@ -3,7 +3,8 @@
 use jarvis_protocol::{HISTORY_PAGE_MAX, ModelProfileId, Session, SessionId, SessionSummary, Turn};
 use rusqlite::{OptionalExtension, Transaction, params};
 
-use super::{Database, from_sql, to_sql};
+use super::Database;
+use super::sql::{from_sql, to_sql};
 use crate::error::Result;
 
 /// Longest preview kept for a session (`SessionSummary::preview`).
@@ -135,7 +136,9 @@ impl Database {
                 Ok(SessionSummary {
                     id: SessionId::new(row.get::<_, String>(0)?),
                     preview: row.get(1)?,
-                    turn_count: u32::try_from(row.get::<_, i64>(4)?).unwrap_or(u32::MAX),
+                    // Read as `u32` by rusqlite, which refuses a value out
+                    // of range instead of guessing one.
+                    turn_count: row.get(4)?,
                     created_at_ms: from_sql(row.get(2)?)?,
                     updated_at_ms: from_sql(row.get(3)?)?,
                 })

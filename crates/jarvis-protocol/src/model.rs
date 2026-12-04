@@ -38,6 +38,16 @@ pub struct ModelProfile {
     pub local: bool,
 }
 
+/// The model profiles as saved (`config.toml`, §6.6), read through a
+/// [`ProfileStore`](crate::ProfileStore). Not sent to the HUD.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SavedProfiles {
+    /// Every profile, in the file's order.
+    pub profiles: Vec<ModelProfile>,
+    /// The profile chosen last (`profile.select`); `None` uses the first.
+    pub active: Option<ModelProfileId>,
+}
+
 /// State of the model server.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(

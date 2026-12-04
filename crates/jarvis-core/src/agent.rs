@@ -2,7 +2,7 @@
 //! [`Engine`] trait (spec §6.2).
 
 use std::path::Path;
-use std::sync::{Arc, PoisonError, RwLock};
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use futures::StreamExt;
@@ -11,6 +11,7 @@ use jarvis_protocol::{
     ChatModel, Engine, EngineError, EngineEvent, PluginEngineSpec, PluginId, PluginNoticeMessage,
     TurnContext,
 };
+use parking_lot::RwLock;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
@@ -91,21 +92,13 @@ impl Engine for AgentLoop {
                 None => Vec::new(),
             };
         self.parts.tools.register(&plugin).await?;
-        self.parts
-            .skills
-            .write()
-            .unwrap_or_else(PoisonError::into_inner)
-            .set(&plugin.plugin_id, found);
+        self.parts.skills.write().set(&plugin.plugin_id, found);
         Ok(())
     }
 
     async fn unregister(&self, plugin_id: &PluginId) {
         self.parts.tools.unregister(plugin_id).await;
-        self.parts
-            .skills
-            .write()
-            .unwrap_or_else(PoisonError::into_inner)
-            .remove(plugin_id);
+        self.parts.skills.write().remove(plugin_id);
     }
 
     fn take_notices(&self) -> Option<mpsc::UnboundedReceiver<(PluginId, PluginNoticeMessage)>> {

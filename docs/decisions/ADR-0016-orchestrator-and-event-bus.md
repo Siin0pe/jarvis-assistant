@@ -1,6 +1,6 @@
 # ADR-0016: Orchestrator and event bus
 
-- Status: Accepted
+- Status: Accepted; the `std` mutex superseded by [ADR-0018](ADR-0018-profile-manager.md)
 - Date: 2026-12-04
 - Tickets: JAR-47, JAR-6, JAR-43
 

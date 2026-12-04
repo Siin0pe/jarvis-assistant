@@ -5,16 +5,21 @@
 //! spec's example used `snake_case`, see ADR-0012). Unknown fields are
 //! refused so a typo never silently drops a setting.
 
-use std::collections::BTreeMap;
-
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::event::EVENT_TYPES;
 use crate::ids::PluginId;
 use crate::permission::PermissionReason;
 
+mod interface;
+mod settings;
 mod validate;
+
+pub use interface::{
+    EventScope, FrontSurface, InterfaceSurface, RadialAction, RadialEntry, Shortcut, THEME_TOKENS,
+    WIDGET_COMMANDS, Widget, WidgetSlot, event_scope,
+};
+pub use settings::{SettingDecl, SettingKind, SettingValue};
 
 /// Plugin API line supported by this build (ENF-06). A plugin of API 1 stays
 /// compatible across the whole 1.x line.
@@ -166,137 +171,6 @@ pub enum HookTopic {
     TurnAfter,
 }
 
-/// `[front]` section.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[ts(export)]
-pub struct FrontSurface {
-    /// Widgets mounted by the `WidgetHost`.
-    #[serde(default)]
-    pub widgets: Vec<Widget>,
-}
-
-/// A Web Component shown in the HUD.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[ts(export)]
-pub struct Widget {
-    /// Identifier, unique within the plugin.
-    pub id: String,
-    /// JavaScript entry, relative to the plugin.
-    pub entry: String,
-    /// Where it is shown.
-    pub slot: WidgetSlot,
-    /// Core events forwarded to the widget through `postMessage`, filtered
-    /// by [`event_scope`]: tool and permission events only for this plugin's
-    /// own calls, conversation events only with the `conversation` right.
-    #[serde(default)]
-    pub events: Vec<String>,
-    /// Commands the widget may send, among [`WIDGET_COMMANDS`]. The HUD's
-    /// `WidgetHost` refuses any other, and stamps `pluginId` on `tool.run`
-    /// itself: a widget only runs its own plugin's tools, and they go through
-    /// the announcement and validation like any other call.
-    #[serde(default)]
-    pub commands: Vec<String>,
-}
-
-/// Commands a widget may be allowed to send.
-pub const WIDGET_COMMANDS: &[&str] = &[
-    "turn.submit",
-    "turn.interrupt",
-    "speech.stop",
-    "listen.wake",
-    "tool.run",
-];
-
-/// Who may see an event, for the widgets.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum EventScope {
-    /// No private content: states, telemetry.
-    Public,
-    /// Tool calls and cards: forwarded only when they concern the widget's
-    /// own plugin (a plan when at least one of its calls is).
-    OwnCalls,
-    /// The user's requests and the answers: needs the `conversation` right.
-    Conversation,
-}
-
-/// Scope of a core event type for widgets: `None` for an unknown type and
-/// for `ui.show`, which is for the HUD only.
-#[must_use]
-pub fn event_scope(event_type: &str) -> Option<EventScope> {
-    Some(match event_type {
-        "turn.started" | "turn.delta" | "notice" | "notice.closed" => EventScope::Conversation,
-        "tool.plan"
-        | "tool.call"
-        | "tool.progress"
-        | "tool.result"
-        | "permission.request"
-        | "permission.decision" => EventScope::OwnCalls,
-        "turn.ended" | "speech.state" | "listen.state" | "telemetry.tick" | "plugin.state"
-        | "model.health" | "profile.changed" | "voice.output" | "theme.changed"
-        | "settings.changed" | "update.state" | "voice.health" | "voice.level" => {
-            EventScope::Public
-        }
-        _ => return None,
-    })
-}
-
-/// HUD slots open to widgets.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
-#[ts(export)]
-pub enum WidgetSlot {
-    /// Left panel.
-    #[serde(rename = "panel.left")]
-    PanelLeft,
-    /// Right panel.
-    #[serde(rename = "panel.right")]
-    PanelRight,
-    /// Bottom dock.
-    #[serde(rename = "dock.bottom")]
-    DockBottom,
-    /// Toast notification.
-    #[serde(rename = "overlay.toast")]
-    OverlayToast,
-}
-
-/// `[interface]` section: declarative data only.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[ts(export)]
-pub struct InterfaceSurface {
-    /// A theme the user may choose in the settings (`theme.select`), one at
-    /// a time; keys among [`THEME_TOKENS`], values `#RRGGBB`. Tokens left
-    /// out keep the Jarvis default.
-    #[serde(default)]
-    pub tokens: BTreeMap<String, String>,
-    /// Entries added to the radial menu.
-    #[serde(default)]
-    pub radial: Vec<RadialEntry>,
-    /// Global keyboard shortcuts, working in any application (EF-22: act on
-    /// the selected text). The user can change or remove them; one already
-    /// taken is skipped with a notice.
-    #[serde(default)]
-    pub shortcuts: Vec<Shortcut>,
-}
-
-/// A global keyboard shortcut.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[ts(export)]
-pub struct Shortcut {
-    /// Identifier, unique within the plugin.
-    pub id: String,
-    /// What it does, shown in the settings.
-    pub label: String,
-    /// Default keys: modifiers among `Ctrl`, `Alt`, `Shift`, `Win`, then one
-    /// key (`A`–`Z`, `0`–`9`, `F1`–`F24`, `Space`), joined by `+`, for
-    /// example `Ctrl+Alt+R`.
-    pub keys: String,
-    /// What it does, as a radial entry.
-    pub action: RadialAction,
-}
-
 /// Plugin id of the tools the core provides itself.
 pub const CORE_PLUGIN: &str = "jarvis.core";
 
@@ -304,120 +178,6 @@ pub const CORE_PLUGIN: &str = "jarvis.core";
 /// HUD view, `load_skill` returns a skill's Markdown (spec §6.2). Reminders
 /// are a plugin (`jarvis.reminders`), not the core (spec §5, principle 1).
 pub const CORE_TOOLS: &[&str] = &["ui.show", "load_skill"];
-
-/// Theme tokens a plugin may set.
-pub const THEME_TOKENS: &[&str] = &[
-    "accent",
-    "accent_text",
-    "surface",
-    "surface_text",
-    "danger",
-    "orb_idle",
-    "orb_listening",
-    "orb_thinking",
-    "orb_speaking",
-];
-
-/// One entry of the radial menu.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[ts(export)]
-pub struct RadialEntry {
-    /// Identifier, unique within the plugin.
-    pub id: String,
-    /// Text shown in the menu.
-    pub label: String,
-    /// What it does.
-    pub action: RadialAction,
-}
-
-/// What a radial menu entry does. In TOML, `action = { prompt = "…" }`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum RadialAction {
-    /// Sends this request to Jarvis, as if typed (`turn.submit`).
-    Prompt(String),
-    /// Runs this tool of the plugin, without arguments (`tool.run`); it is
-    /// announced and validated like any other call. Must be listed in
-    /// `[engine] tools`.
-    Tool(String),
-    /// Opens this widget of the plugin.
-    Widget(String),
-}
-
-/// A setting of the plugin, filled in the HUD (`plugin.configure`).
-///
-/// The values reach the plugin's MCP servers as environment variables
-/// `JARVIS_SETTING_<KEY>`; a change restarts the plugin. Secrets are kept
-/// in the Windows Credential Manager and never sent back to the HUD.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[ts(export)]
-pub struct SettingDecl {
-    /// Key, `[a-z0-9_-]+`, unique within the plugin.
-    pub key: String,
-    /// Label shown in the HUD.
-    pub label: String,
-    /// Kind of value.
-    pub kind: SettingKind,
-    /// Choices, for `choice` only.
-    #[serde(default)]
-    pub options: Vec<String>,
-    /// Value used until the user sets one; never for a secret.
-    pub default: Option<SettingValue>,
-    /// The plugin cannot start without it: the HUD asks for it on enable.
-    #[serde(default)]
-    pub required: bool,
-}
-
-/// Kind of a plugin setting.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum SettingKind {
-    /// Free text.
-    Text,
-    /// A secret (API key, password): stored in the Credential Manager.
-    Secret,
-    /// On or off.
-    Bool,
-    /// A whole number.
-    Number,
-    /// One of `options`.
-    Choice,
-    /// A folder or file, canonicalized and checked against the protected
-    /// folders by the core.
-    Path,
-}
-
-/// A setting value.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(untagged)]
-#[ts(export)]
-pub enum SettingValue {
-    /// For `bool`.
-    Bool(bool),
-    /// For `number`.
-    Number(i64),
-    /// For `text`, `secret`, `choice`, `path`.
-    Text(String),
-}
-
-impl SettingValue {
-    /// Whether the value suits the setting: right kind, and one of the
-    /// options for a `choice`. The core checks `plugin.configure` with it.
-    #[must_use]
-    pub fn fits(&self, decl: &SettingDecl) -> bool {
-        match (self, decl.kind) {
-            (Self::Bool(_), SettingKind::Bool)
-            | (Self::Number(_), SettingKind::Number)
-            | (Self::Text(_), SettingKind::Text | SettingKind::Secret | SettingKind::Path) => true,
-            (Self::Text(choice), SettingKind::Choice) => decl.options.contains(choice),
-            _ => false,
-        }
-    }
-}
 
 /// Why a manifest is refused.
 #[derive(Debug, thiserror::Error)]

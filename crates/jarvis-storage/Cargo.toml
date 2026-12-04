@@ -12,6 +12,7 @@ publish.workspace = true
 jarvis-protocol.workspace = true
 dirs.workspace = true
 keyring-core.workspace = true
+parking_lot.workspace = true
 rusqlite.workspace = true
 rusqlite_migration.workspace = true
 serde.workspace = true

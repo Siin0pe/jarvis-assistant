@@ -39,9 +39,22 @@ impl Orchestrator {
                 active: self.profiles.active().name,
             },
             Command::ProfileSelect { profile } => {
-                // As for any new request, the running turn ends first.
-                self.interrupt_current().await;
-                accepted(self.profiles.select(&profile).await)
+                // Checked first: a mistyped name never cuts the answer in
+                // progress. A real switch ends the running turn, as any new
+                // request does.
+                if self
+                    .profiles
+                    .all()
+                    .iter()
+                    .any(|known| known.name == profile)
+                {
+                    self.interrupt_current().await;
+                    accepted(self.profiles.select(&profile).await)
+                } else {
+                    CommandOutcome::Rejected {
+                        error: CommandError::UnknownProfile { profile },
+                    }
+                }
             }
             other => return Err(other),
         };
@@ -51,7 +64,7 @@ impl Orchestrator {
     /// Refuses a request while the model cannot answer it: it would only
     /// fail. Before any state is known, the request goes ahead.
     fn model_ready(&self) -> Result<(), CommandError> {
-        match self.shared().model {
+        match self.shared.lock().model {
             Some(
                 ModelHealth::Stopped
                 | ModelHealth::Downloading { .. }

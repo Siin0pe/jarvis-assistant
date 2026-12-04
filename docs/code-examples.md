@@ -54,7 +54,7 @@ let found = read_skills(dir).await.map_err(|err| EngineError::Skills {
 })?;
 ```
 
-Fine as defaults: an optional field of a wire format (`id` missing from an OpenAI tool-call piece), and `lock().unwrap_or_else(PoisonError::into_inner)`, the repository's replacement for the Rust Book's `lock().unwrap()`, for sections that cannot panic.
+Fine as defaults: an optional field of a wire format (`id` missing from an OpenAI tool-call piece), and a plain `lock()`: shared data sits behind `parking_lot`'s `Mutex` and `RwLock`, which have no poisoning, so there is no `PoisonError` to handle (ADR-0018).
 
 A library error type uses `thiserror`, with a lowercase message and no trailing punctuation (C-GOOD-ERR):
 
@@ -181,7 +181,7 @@ file.persist(path).map_err(|err| err.error)?; // MoveFileExW, replaces the old f
 
 - No unit test can simulate a power loss, and crash-testing tools (LazyFS, CrashMonkey) only run on Linux: say so in the function's doc instead of writing a test that proves nothing.
 
-A value read back from storage is checked, never guessed. From `crates/jarvis-storage/src/database.rs`:
+A value read back from storage is checked, never guessed. From `crates/jarvis-storage/src/database/sql.rs`:
 
 ```rust
 // Before: a negative value became 0 and an unknown kind became `Request`.
@@ -340,7 +340,7 @@ src/
 
 Two siblings that need the same thing share a third module, never each other's insides: `orchestrator/turn.rs` imported `crate::agent::UI_SHOW` and so depended on the loop it only knows through `Engine`; the `ui.show` contract now sits in `jarvis-core/src/ui_show.rs`, read by both.
 
-`jarvis-storage` was split the same way once `database.rs` passed 500 lines: `database.rs` keeps the connection and migrations, `database/history.rs` and `database/memory.rs` hold one domain each. Doc links that pointed to `StorageError::Sqlite` broke in the move; written as `crate::StorageError::Sqlite`, they would not have.
+`jarvis-storage` was split the same way once `database.rs` passed 500 lines: `database.rs` keeps the connection and migrations, `database/history.rs` and `database/memory.rs` hold one domain each, and `database/sql.rs` the value conversions both use (a child imports a sibling, never its parent's helpers). Doc links that pointed to `StorageError::Sqlite` broke in the move; written as `crate::StorageError::Sqlite`, they would not have.
 
 ## Logging
 
@@ -379,7 +379,7 @@ mod tests {
 }
 ```
 
-- Contract tests across the public API go in `crates/<crate>/tests/` (for example `tests/contract.rs` checks the exact JSON of every event and command).
+- Contract tests across the public API go in `crates/<crate>/tests/` (for example `tests/contract.rs` and `tests/contract_commands.rs` check the exact JSON of every event and command).
 - Helpers shared by several test files go in `tests/support/<name>.rs`, included with `#[path]`: a file in a subfolder is not compiled as a test of its own. The Rust Book uses `tests/common/mod.rs` (ch. 11.3); this repository has no `mod.rs`. Items there are `pub(crate)` (`unreachable_pub` refuses `pub`):
 
 ```rust

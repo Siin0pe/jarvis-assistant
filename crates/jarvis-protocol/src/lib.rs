@@ -59,7 +59,7 @@ pub use ids::{
     MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, SessionId, ToolCallId, TurnId,
 };
 pub use memory::{MemoryItem, MemoryKind};
-pub use model::{ModelHealth, ModelProfile, ProfileKind};
+pub use model::{ModelHealth, ModelProfile, ProfileKind, SavedProfiles};
 pub use notice::{
     Notice, NoticeAction, NoticeLevel, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD,
     PluginNotice, PluginNoticeClear,
@@ -77,8 +77,8 @@ pub use settings::{AudioDevice, CoreSettings, QuietHours};
 pub use tool::{MCP_META_TURN_ID, ToolCall, ToolContent, ToolResult, ToolSpec, Undo};
 pub use traits::{
     AnswerStream, ChatModel, Engine, EngineError, EngineEvent, McpServerSpec, ModelEndpoint,
-    ModelError, ModelServer, PluginEngineSpec, PluginNoticeMessage, TokenUsage, TurnContext,
-    VoiceError, VoiceLink,
+    ModelError, ModelServer, PluginEngineSpec, PluginNoticeMessage, ProfileStore, StoreError,
+    TokenUsage, TurnContext, VoiceError, VoiceLink,
 };
 pub use turn::{LatencyStats, Session, SessionSummary, Turn, TurnStatus, UserInput};
 pub use update::UpdateState;

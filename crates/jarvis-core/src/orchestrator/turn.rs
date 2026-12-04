@@ -3,18 +3,20 @@
 //! sentence (spec §6.2, steps 3 to 7). Every turn ends with `turn.ended`,
 //! even when its task panics.
 
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::Arc;
 use std::time::Instant;
 
 use futures::StreamExt;
 use futures::stream::BoxStream;
 use jarvis_protocol::{EngineEvent, Event, Lang, LatencyStats, TurnId, TurnStatus, VoiceLink};
+use parking_lot::Mutex;
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 use tracing::Instrument;
 
 use super::speech::SpeechFilter;
 use super::state::Shared;
+use crate::clock;
 use crate::events::EventBus;
 use crate::sentence::SentenceSplitter;
 use crate::ui_show;
@@ -81,7 +83,7 @@ impl Relay {
             match event {
                 EngineEvent::TextDelta(text) => {
                     first_token_ms.get_or_insert_with(|| log.elapsed_ms());
-                    log.shared().append(&log.turn_id, &text);
+                    log.shared.lock().append(&log.turn_id, &text);
                     let ready = sentences.feed(&text);
                     log.publish(Event::TurnDelta { text });
                     for sentence in ready {
@@ -89,14 +91,12 @@ impl Relay {
                     }
                 }
                 EngineEvent::ToolUse(call) => {
-                    // A bad view opens nothing: the loop's result already
-                    // tells the model why.
-                    let view = ui_show::is_ui_show(&call)
-                        .then(|| ui_show::view(&call).ok())
-                        .flatten();
-                    log.shared().record_call(&log.turn_id, call.clone());
+                    let view = ui_show::is_ui_show(&call).then(|| ui_show::view(&call));
+                    log.shared.lock().record_call(&log.turn_id, call.clone());
                     log.publish(Event::ToolCall { call });
-                    if let Some(view) = view {
+                    // A bad view (`Some(Err(_))`) opens nothing: the loop's
+                    // result already tells the model why.
+                    if let Some(Ok(view)) = view {
                         log.publish(Event::UiShow { view });
                     }
                 }
@@ -112,7 +112,9 @@ impl Relay {
                     total,
                 }),
                 EngineEvent::ToolResult(result) => {
-                    log.shared().record_result(&log.turn_id, result.clone());
+                    log.shared
+                        .lock()
+                        .record_result(&log.turn_id, result.clone());
                     log.publish(Event::ToolResult { result });
                 }
                 EngineEvent::Done { status, error, .. } => {
@@ -141,7 +143,7 @@ impl Relay {
     /// can come from one delta) are dropped: speech stays stopped. A voice
     /// failure is logged: the turn goes on in text.
     async fn speak(&self, speech: &mut SpeechFilter, sentence: &str) {
-        if self.cancel.is_cancelled() || !self.log.shared().config.voice_output {
+        if self.cancel.is_cancelled() || !self.log.shared.lock().config.voice_output {
             return;
         }
         let Some(text) = speech.speakable(sentence) else {
@@ -161,10 +163,10 @@ impl TurnLog {
             first_token_ms,
             // Set by `tts.started`; a first word heard after the end is
             // added to the session's turn.
-            first_word_ms: self.shared().first_word_ms(&self.turn_id),
+            first_word_ms: self.shared.lock().first_word_ms(&self.turn_id),
             total_ms: self.elapsed_ms(),
         };
-        self.shared().end(&self.turn_id, status, latency);
+        self.shared.lock().end(&self.turn_id, status, latency);
         self.publish(Event::TurnEnded {
             status,
             latency,
@@ -176,14 +178,8 @@ impl TurnLog {
         self.bus.publish(Some(self.turn_id.clone()), event);
     }
 
-    /// The shared state. A panic while it was held leaves plain data: the
-    /// turn can still be closed.
-    fn shared(&self) -> MutexGuard<'_, Shared> {
-        self.shared.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
     /// Milliseconds since the turn started. Saturates after 49 days.
     fn elapsed_ms(&self) -> u32 {
-        u32::try_from(self.started.elapsed().as_millis()).unwrap_or(u32::MAX)
+        clock::latency_ms(clock::millis(self.started.elapsed()))
     }
 }

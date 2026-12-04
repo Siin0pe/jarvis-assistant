@@ -1,6 +1,6 @@
 # ADR-0015: Agent loop ports and guards
 
-- Status: Accepted
+- Status: Accepted; point 4 (unreadable skills) extended to each skill file by [ADR-0018](ADR-0018-profile-manager.md)
 - Date: 2026-12-04
 - Tickets: JAR-46, JAR-44, JAR-7, JAR-8
 

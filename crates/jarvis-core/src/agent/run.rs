@@ -2,7 +2,7 @@
 //! it asks for, give it the results, until it answers.
 
 use std::collections::HashMap;
-use std::sync::{Arc, PoisonError, RwLock};
+use std::sync::Arc;
 use std::time::Duration;
 
 use jarvis_protocol::{
@@ -10,6 +10,7 @@ use jarvis_protocol::{
     EngineEvent, PluginId, TokenUsage, ToolCall, ToolContent, ToolResult, ToolSpec, TurnContext,
     TurnId, TurnStatus,
 };
+use parking_lot::RwLock;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
@@ -68,14 +69,20 @@ pub(crate) async fn run(
             usage,
         },
     };
-    emit(&events, done);
+    if events.send(done).is_err() {
+        tracing::debug!("the turn ended after its stream was dropped");
+    }
 }
 
-/// Sends an event to the turn's stream. When the consumer is gone (the
-/// orchestrator dropped the stream), nobody is left to tell: the event is
-/// dropped on purpose.
-fn emit(events: &mpsc::UnboundedSender<EngineEvent>, event: EngineEvent) {
-    let _ = events.send(event);
+/// Sends an event to the turn's stream.
+///
+/// # Errors
+///
+/// [`Stop::Interrupted`] when the stream was dropped: nobody reads the turn
+/// any more, so it stops as on a cancel, without asking the model or
+/// running a tool for nobody.
+fn emit(events: &mpsc::UnboundedSender<EngineEvent>, event: EngineEvent) -> Result<(), Stop> {
+    events.send(event).map_err(|_dropped| Stop::Interrupted)
 }
 
 async fn turn(
@@ -85,11 +92,7 @@ async fn turn(
     events: &mpsc::UnboundedSender<EngineEvent>,
     usage: &mut Option<TokenUsage>,
 ) -> Result<(), Stop> {
-    let skills = parts
-        .skills
-        .read()
-        .unwrap_or_else(PoisonError::into_inner)
-        .list();
+    let skills = parts.skills.read().list();
     let registered = race(cancel, parts.tools.tools()).await?;
 
     let mut owners: HashMap<String, PluginId> = HashMap::new();
@@ -206,7 +209,7 @@ async fn answer(
         match race(cancel, stream.next()).await? {
             Ok(Some(ChatEvent::Text(delta))) => {
                 text.push_str(&delta);
-                emit(events, EngineEvent::TextDelta(delta));
+                emit(events, EngineEvent::TextDelta(delta))?;
             }
             // Thinking is not shown nor spoken.
             Ok(Some(ChatEvent::Reasoning(_))) => {}
@@ -241,7 +244,7 @@ async fn run_plan(
                 call: allowed,
                 verdict: Verdict::Allow,
             }) => {
-                emit(events, EngineEvent::ToolUse(allowed.clone()));
+                emit(events, EngineEvent::ToolUse(allowed.clone()))?;
                 execute(parts, turn_id, allowed, cancel).await?
             }
             Some(Reviewed {
@@ -260,7 +263,7 @@ async fn run_plan(
                 .cloned(),
         );
         // The result moves into its event: only its images were copied.
-        emit(events, EngineEvent::ToolResult(result));
+        emit(events, EngineEvent::ToolResult(result))?;
         messages.push(ChatMessage::Tool {
             call_id: model_id,
             text,

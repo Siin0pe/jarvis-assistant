@@ -3,10 +3,11 @@
 //! the core tool `load_skill` when it needs it (spec §6.2).
 
 use std::collections::BTreeMap;
+use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::{PoisonError, RwLock};
 
 use jarvis_protocol::{PluginId, ToolCall, ToolResult};
+use parking_lot::RwLock;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -56,9 +57,14 @@ impl Skills {
 }
 
 /// Reads the `.md` files of `dir`, sorted by name. Done before taking any
-/// lock: a turn never waits for files being read. A file that cannot be
-/// read is skipped with a warning.
-pub(crate) async fn read_skills(dir: &Path) -> std::io::Result<Vec<Skill>> {
+/// lock: a turn never waits for files being read.
+///
+/// # Errors
+///
+/// The [`io::Error`] of the folder or of a skill that cannot be read, and
+/// [`io::ErrorKind::InvalidData`] for a skill with no text: the plugin is
+/// refused whole rather than run without one of its skills (`AGENTS.md`).
+pub(crate) async fn read_skills(dir: &Path) -> io::Result<Vec<Skill>> {
     let mut entries = tokio::fs::read_dir(dir).await?;
     let mut skills = Vec::new();
     while let Some(entry) = entries.next_entry().await? {
@@ -69,26 +75,32 @@ pub(crate) async fn read_skills(dir: &Path) -> std::io::Result<Vec<Skill>> {
         let Some(name) = path.file_stem().and_then(|stem| stem.to_str()) else {
             continue;
         };
-        match tokio::fs::read_to_string(&path).await {
-            Ok(text) => skills.push(Skill {
-                name: name.to_owned(),
-                summary: first_line(&text),
-                path: path.clone(),
-            }),
-            Err(err) => tracing::warn!(skill = name, error = %err, "cannot read a skill"),
-        }
+        let text = tokio::fs::read_to_string(&path).await.map_err(|err| {
+            io::Error::new(err.kind(), format!("cannot read the skill {name}: {err}"))
+        })?;
+        let summary = first_line(&text).ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("the skill {name} is empty"),
+            )
+        })?;
+        skills.push(Skill {
+            name: name.to_owned(),
+            summary,
+            path: path.clone(),
+        });
     }
     skills.sort_by(|a, b| a.name.cmp(&b.name));
     Ok(skills)
 }
 
-/// The skill's first non-empty line, without Markdown heading marks.
-fn first_line(text: &str) -> String {
+/// The skill's first non-empty line, without Markdown heading marks;
+/// `None` when it has no text.
+fn first_line(text: &str) -> Option<String> {
     text.lines()
         .map(|line| line.trim().trim_start_matches('#').trim())
         .find(|line| !line.is_empty())
-        .unwrap_or_default()
-        .to_owned()
+        .map(str::to_owned)
 }
 
 /// Runs `load_skill`: returns the Markdown of the skill the call names. The
@@ -98,10 +110,7 @@ pub(crate) async fn load(skills: &RwLock<Skills>, call: &ToolCall) -> ToolResult
         Ok(args) => args,
         Err(err) => return error_result(&call.id, &format!("bad arguments: {err}")),
     };
-    let path = skills
-        .read()
-        .unwrap_or_else(PoisonError::into_inner)
-        .path(&args.name);
+    let path = skills.read().path(&args.name);
     let Some(path) = path else {
         return error_result(&call.id, &format!("no skill called {:?}", args.name));
     };

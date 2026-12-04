@@ -2,11 +2,14 @@
 
 use std::collections::HashSet;
 
-use super::{
-    CORE_PLUGIN, EVENT_TYPES, EventScope, InterfaceSurface, ManifestError, PLUGIN_API,
-    PluginManifest, PluginPermission, RadialAction, SettingKind, THEME_TOKENS, WIDGET_COMMANDS,
-    event_scope,
+// The manifest's own type, error and constants (an `impl` block of the
+// parent's type, `AGENTS.md`); the surfaces and settings from the siblings.
+use super::interface::{
+    EventScope, InterfaceSurface, RadialAction, THEME_TOKENS, WIDGET_COMMANDS, event_scope,
 };
+use super::settings::SettingKind;
+use super::{CORE_PLUGIN, ManifestError, PLUGIN_API, PluginManifest, PluginPermission};
+use crate::event::EVENT_TYPES;
 
 impl PluginManifest {
     /// Parses and validates a `jarvis-plugin.toml`.
@@ -36,9 +39,14 @@ impl PluginManifest {
             });
         }
         // The id becomes a folder name (`<données>/plugins/<id>/`).
-        let name = meta.id.as_str().strip_prefix("jarvis.").unwrap_or_default();
+        let bad_id = || ManifestError::BadId(meta.id.to_string());
+        let name = meta
+            .id
+            .as_str()
+            .strip_prefix("jarvis.")
+            .ok_or_else(bad_id)?;
         if !is_slug(name) || meta.id.as_str() == CORE_PLUGIN {
-            return Err(ManifestError::BadId(meta.id.to_string()));
+            return Err(bad_id());
         }
         // SemVer 2.0.0, as Cargo reads it: no leading zero, no empty
         // identifier in the pre-release or build parts.

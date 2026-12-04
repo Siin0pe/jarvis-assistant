@@ -9,13 +9,14 @@
 
 mod history;
 mod memory;
+mod sql;
 
 use std::path::Path;
 
 use rusqlite::Connection;
 use rusqlite_migration::{M, Migrations};
 
-use crate::error::{Result, StorageError};
+use crate::error::Result;
 
 pub use history::HistoryQuery;
 
@@ -65,8 +66,10 @@ impl Database {
     ///
     /// # Errors
     ///
-    /// [`StorageError::Sqlite`] when the file cannot be opened, and
-    /// [`StorageError::Migration`] when the schema cannot be updated.
+    /// [`StorageError::Sqlite`](crate::StorageError::Sqlite) when the file
+    /// cannot be opened, and
+    /// [`StorageError::Migration`](crate::StorageError::Migration) when the
+    /// schema cannot be updated.
     pub fn open(path: &Path) -> Result<Self> {
         let conn = Connection::open(path)?;
         // WAL: readers do not block the writer (sqlite.org/wal.html).
@@ -92,20 +95,6 @@ impl Database {
         MIGRATIONS.to_latest(&mut conn)?;
         Ok(Self { conn })
     }
-}
-
-/// Milliseconds to an SQLite integer.
-fn to_sql(ms: u64) -> Result<i64> {
-    i64::try_from(ms).map_err(|_| StorageError::Timestamp(ms))
-}
-
-/// SQLite integer back to milliseconds. Values are written by [`to_sql`];
-/// a negative one means the database was changed outside Jarvis, and is an
-/// error, never a guess.
-fn from_sql(ms: i64) -> rusqlite::Result<u64> {
-    u64::try_from(ms).map_err(|err| {
-        rusqlite::Error::FromSqlConversionFailure(0, rusqlite::types::Type::Integer, Box::new(err))
-    })
 }
 
 #[cfg(test)]

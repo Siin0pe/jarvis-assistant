@@ -1,8 +1,6 @@
 //! What the model reads at each turn: the system prompt and the conversation
 //! (spec §6.2, step 1).
 
-use std::fmt::Write as _;
-
 use jarvis_protocol::{ChatMessage, Lang, ToolContent, Turn, TurnContext, UserInput};
 
 use super::skills::{LOAD_SKILL, Skill};
@@ -25,8 +23,11 @@ pub(crate) fn system_prompt(context: &TurnContext, skills: &[Skill]) -> Result<S
         Lang::Fr => "French",
         Lang::En => "English",
     };
+    // No Markdown even with the voice cut: the HUD shows the answer as plain
+    // text (it never renders HTML from the model), so `**` and `#` would
+    // show as they are.
     let mut prompt = format!(
-        "You are Jarvis, a voice assistant running locally on the user's Windows PC.\n\
+        "You are Jarvis, a voice assistant running locally on the user's computer ({os}).\n\
          Answer in {language}.\n\
          Your answers are read aloud: write plain sentences meant to be spoken. No Markdown, \
          no bullet lists, no tables, no emoji, and no abbreviations (write \"Monsieur\", not \
@@ -36,21 +37,34 @@ pub(crate) fn system_prompt(context: &TurnContext, skills: &[Skill]) -> Result<S
          It is now {now} in the user's time zone, {zone}.\n",
         now = local_datetime(context.now_ms, &context.time_zone)?,
         zone = context.time_zone,
+        // `windows`, `macos` or `linux`: the model suggests paths and
+        // commands for it.
+        os = std::env::consts::OS,
     );
-    // Below, `writeln!` writes to a `String`, which cannot fail: its
-    // `fmt::Result` is ignored on purpose.
+    // Appended piece by piece: no `format!` per line, no `fmt::Result` to
+    // ignore.
     if !skills.is_empty() {
-        let _ = writeln!(
-            prompt,
-            "Skills: call {LOAD_SKILL} with a skill's name to read it before following it."
-        );
-        for skill in skills {
-            let _ = writeln!(prompt, "- {}: {}", skill.name, skill.summary);
-        }
+        prompt.extend([
+            "Skills: call ",
+            LOAD_SKILL,
+            " with a skill's name to read it before following it.\n",
+        ]);
+        prompt.extend(skills.iter().flat_map(|skill| {
+            [
+                "- ",
+                skill.name.as_str(),
+                ": ",
+                skill.summary.as_str(),
+                "\n",
+            ]
+        }));
     }
-    for extra in &context.extra_context {
-        let _ = writeln!(prompt, "{extra}");
-    }
+    prompt.extend(
+        context
+            .extra_context
+            .iter()
+            .flat_map(|extra| [extra.as_str(), "\n"]),
+    );
     Ok(prompt)
 }
 

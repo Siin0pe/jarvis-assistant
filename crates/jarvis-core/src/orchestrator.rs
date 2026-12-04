@@ -2,12 +2,13 @@
 //! engine, relays its events to the [`EventBus`], sends the answer to the
 //! voice, and interrupts a turn on barge-in, « stop » or a new request.
 
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::Arc;
 use std::time::Instant;
 
 use jarvis_protocol::{
     CommandError, Engine, Event, ModelServer, Session, TurnId, UserInput, VoiceLink,
 };
+use parking_lot::Mutex;
 use tokio::task::JoinHandle;
 use tokio_util::sync::{CancellationToken, DropGuard};
 
@@ -104,7 +105,7 @@ impl Orchestrator {
             self.stop(current).await;
             return Ok(());
         }
-        if self.shared().knows(turn_id) {
+        if self.shared.lock().knows(turn_id) {
             Ok(())
         } else {
             Err(CommandError::UnknownTurn {
@@ -121,7 +122,7 @@ impl Orchestrator {
 
     /// Turns the spoken answers on or off (`voice.output`, EF-14).
     pub async fn set_voice_output(&self, enabled: bool) {
-        self.shared().config.voice_output = enabled;
+        self.shared.lock().config.voice_output = enabled;
         self.bus.publish(None, Event::VoiceOutput { enabled });
         if !enabled {
             self.voice.stop().await;
@@ -130,7 +131,7 @@ impl Orchestrator {
 
     /// The session so far: its turns, the running one included.
     pub fn session(&self) -> Session {
-        self.shared().session.clone()
+        self.shared.lock().session.clone()
     }
 
     /// Relays every state of `server` as `model.health` (ENF-05), the
@@ -143,7 +144,7 @@ impl Orchestrator {
         tokio::spawn(async move {
             loop {
                 let health = updates.borrow_and_update().clone();
-                lock(&shared).model = Some(health.clone());
+                shared.lock().model = Some(health.clone());
                 bus.publish(None, Event::ModelHealth { health });
                 if updates.changed().await.is_err() {
                     return;
@@ -162,7 +163,7 @@ impl Orchestrator {
             self.stop(previous).await;
         }
         let profile = self.profiles.active();
-        let context = self.shared().begin(input, profile, speech_end_ms);
+        let context = self.shared.lock().begin(input, profile, speech_end_ms);
         let turn_id = context.turn.id.clone();
         let lang = context.turn.lang;
         self.bus.publish(
@@ -223,14 +224,4 @@ impl Orchestrator {
         }
         self.voice.stop().await;
     }
-
-    fn shared(&self) -> MutexGuard<'_, Shared> {
-        lock(&self.shared)
-    }
-}
-
-/// Locks the shared state. A panic while it was held leaves plain data
-/// (a session, settings): the orchestrator keeps working.
-fn lock(shared: &Mutex<Shared>) -> MutexGuard<'_, Shared> {
-    shared.lock().unwrap_or_else(PoisonError::into_inner)
 }

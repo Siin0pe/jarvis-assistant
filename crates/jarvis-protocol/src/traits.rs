@@ -12,8 +12,8 @@ use tokio::sync::{mpsc, watch};
 use tokio_util::sync::CancellationToken;
 
 use crate::chat::{ChatError, ChatEvent, ChatRequest};
-use crate::ids::{PluginId, ToolCallId, TurnId};
-use crate::model::{ModelHealth, ModelProfile};
+use crate::ids::{ModelProfileId, PluginId, ToolCallId, TurnId};
+use crate::model::{ModelHealth, ModelProfile, SavedProfiles};
 use crate::notice::{PluginNotice, PluginNoticeClear};
 use crate::plugin::ToolPolicy;
 use crate::settings::{AudioDevice, CoreSettings};
@@ -305,4 +305,36 @@ pub trait ModelServer: Send + Sync {
     /// Where to send chat requests, while the server is ready or degraded;
     /// `None` otherwise. The key changes at every launch.
     async fn endpoint(&self) -> Option<ModelEndpoint>;
+}
+
+/// Where the model profiles and the active one are kept (`config.toml`,
+/// §6.6). Implemented by `jarvis-storage`; the core's `ProfileManager`
+/// (JAR-43) reads it at start and records each profile switch.
+///
+/// Small, blocking file I/O: an async caller runs it on a blocking thread.
+pub trait ProfileStore: Send + Sync {
+    /// The saved profiles and the active one.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Read`] when the file cannot be read or parsed.
+    fn load(&self) -> Result<SavedProfiles, StoreError>;
+
+    /// Records `profile` as the active one, keeping the rest of the file.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Write`] when the file cannot be written.
+    fn save_active(&self, profile: &ModelProfileId) -> Result<(), StoreError>;
+}
+
+/// Errors of a [`ProfileStore`].
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum StoreError {
+    /// The saved profiles cannot be read.
+    #[error("cannot read the saved profiles: {0}")]
+    Read(String),
+    /// The active profile cannot be recorded.
+    #[error("cannot record the active profile: {0}")]
+    Write(String),
 }

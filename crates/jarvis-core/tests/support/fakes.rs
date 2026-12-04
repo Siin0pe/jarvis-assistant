@@ -14,8 +14,8 @@ use futures::StreamExt;
 use jarvis_core::{AgentLoop, PlanGate, RegisteredTool, Reviewed, ToolExecutor, Verdict};
 pub(crate) use jarvis_protocol::mock::{MockAnswer as Answer, MockChatModel};
 use jarvis_protocol::{
-    ChatEvent, ChatFinish, Engine, EngineError, EngineEvent, FinishReason, Lang, ModelProfile,
-    ModelProfileId, PluginEngineSpec, PluginId, PluginNoticeMessage, ProfileKind,
+    ChatEvent, ChatFinish, ChatMessage, Engine, EngineError, EngineEvent, FinishReason, Lang,
+    ModelProfile, ModelProfileId, PluginEngineSpec, PluginId, PluginNoticeMessage, ProfileKind,
     RequestedToolCall, Session, SessionId, TokenUsage, ToolCall, ToolContent, ToolResult, ToolSpec,
     Turn, TurnContext, TurnId, TurnStatus, UserInput,
 };
@@ -313,5 +313,39 @@ pub(crate) fn status(events: &[EngineEvent]) -> (TurnStatus, Option<String>) {
     match events.last() {
         Some(EngineEvent::Done { status, error, .. }) => (*status, error.clone()),
         other => panic!("the stream did not end with Done: {other:?}"),
+    }
+}
+
+/// The real loop over the doubles.
+pub(crate) fn agent(
+    model: &Arc<MockChatModel>,
+    tools: &Arc<FakeTools>,
+    gate: &Arc<FakeGate>,
+) -> AgentLoop {
+    AgentLoop::new(model.clone(), tools.clone(), gate.clone())
+}
+
+/// The names of the tools offered in a request.
+pub(crate) fn tool_names(request: &jarvis_protocol::ChatRequest) -> Vec<&str> {
+    request
+        .tools
+        .iter()
+        .map(|tool| tool.name.as_str())
+        .collect()
+}
+
+/// The text of a message, images left out.
+pub(crate) fn text_of(message: &ChatMessage) -> String {
+    match message {
+        ChatMessage::System(text)
+        | ChatMessage::Assistant { text, .. }
+        | ChatMessage::Tool { text, .. } => text.clone(),
+        ChatMessage::User(parts) => parts
+            .iter()
+            .filter_map(|part| match part {
+                ToolContent::Text { text } => Some(text.clone()),
+                ToolContent::Image { .. } => None,
+            })
+            .collect(),
     }
 }
