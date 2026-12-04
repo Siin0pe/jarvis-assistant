@@ -1,8 +1,8 @@
 //! Jarvis local storage (spec §6.6, ADR-0012): the data folder, the TOML
 //! configuration files, the SQLite database of sessions, turns and memory,
-//! and the secrets kept in the Windows Credential Manager.
+//! and the secrets kept in the system credential store.
 //!
-//! Everything is local, under `%LOCALAPPDATA%\Jarvis` by default
+//! Everything is local, under `Jarvis` in the system's local data folder by default
 //! ([`DataDir`]). The core (`SessionManager`, `MemoryStore`) builds on
 //! these types; it holds no SQL itself.
 //!

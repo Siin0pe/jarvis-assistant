@@ -48,7 +48,7 @@ pub enum StorageError {
     /// A timestamp does not fit in an SQLite integer.
     #[error("timestamp {0} is out of range")]
     Timestamp(u64),
-    /// The Windows Credential Manager failed.
+    /// The system credential store failed or could not be reached.
     #[error("credential store error: {0}")]
     Secret(#[from] keyring_core::Error),
 }
