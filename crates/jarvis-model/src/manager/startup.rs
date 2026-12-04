@@ -6,7 +6,7 @@ use tokio_util::sync::CancellationToken;
 use super::state::Inner;
 use crate::health;
 use crate::launch::{LaunchSpec, new_api_key};
-use crate::process::ServerProcess;
+use crate::process::{ProcessExit, ServerProcess};
 
 /// A launched server that answered `/health`.
 #[derive(Debug)]
@@ -18,15 +18,41 @@ pub(super) struct Running {
 /// Why a launch did not reach `ready`.
 #[derive(Debug, thiserror::Error)]
 pub(super) enum LaunchFailure {
-    /// Bad profile, busy port, or the process could not start or exited.
+    /// Bad profile, busy port, or the process could not start.
     #[error("{0}")]
     Start(String),
+    /// The process exited while loading. The message holds only its status:
+    /// it is logged and returned by `start`; the error line goes only to the
+    /// `down` reason (`down_reason`).
+    #[error("llama-server exited while loading: {}", .0.status)]
+    Exited(ProcessExit),
     /// `/health` did not answer within [`super::Timings::start_timeout`].
     #[error("{0}")]
     NotReady(String),
     /// Stopped by `stop` or a new `start`.
     #[error("cancelled")]
     Cancelled,
+}
+
+impl LaunchFailure {
+    /// The reason shown in the HUD: the message, with the last error line of
+    /// a process that exited. Published as `down`, never logged.
+    pub(super) fn down_reason(&self) -> String {
+        let last_error_line = match self {
+            Self::Exited(exit) => exit.last_error_line.as_deref(),
+            _ => None,
+        };
+        down_reason(&self.to_string(), last_error_line)
+    }
+}
+
+/// `reason`, followed by the last error line of llama-server when there is
+/// one. Only for the `down` state, never for a log (ADR-0013).
+pub(super) fn down_reason(reason: &str, last_error_line: Option<&str>) -> String {
+    match last_error_line {
+        Some(line) => format!("{reason} ({line})"),
+        None => reason.to_owned(),
+    }
 }
 
 impl From<LaunchFailure> for ModelError {
@@ -66,11 +92,7 @@ pub(super) async fn launch_until_ready(
             tokio::select! {
                 biased;
                 () = cancel.cancelled() => return Err(LaunchFailure::Cancelled),
-                how = process.wait() => {
-                    return Err(LaunchFailure::Start(format!(
-                        "llama-server exited while loading: {how}"
-                    )));
-                }
+                exit = process.wait() => return Err(LaunchFailure::Exited(exit)),
                 () = tokio::time::sleep(timings.start_poll) => {
                     // Raced with the token too, so `stop` never waits for a check.
                     tokio::select! {

@@ -8,7 +8,7 @@ use tokio::sync::oneshot;
 use tokio::time::{Instant, MissedTickBehavior};
 use tokio_util::sync::CancellationToken;
 
-use super::startup::{LaunchFailure, Running, kill, launch_until_ready};
+use super::startup::{LaunchFailure, Running, down_reason, kill, launch_until_ready};
 use super::state::Inner;
 use crate::health;
 
@@ -25,7 +25,7 @@ pub(super) async fn run(
         Err(failure) => {
             if !matches!(failure, LaunchFailure::Cancelled) {
                 inner.publish(ModelHealth::Down {
-                    reason: failure.to_string(),
+                    reason: failure.down_reason(),
                 });
             }
             if started.send(Err(failure.into())).is_err() {
@@ -42,14 +42,15 @@ pub(super) async fn run(
     let max_restarts = inner.config.timings.max_restarts;
     let mut restarts = 0_u32;
     loop {
-        let Some(mut reason) = monitor(&inner, &mut running, &cancel, &mut restarts).await else {
+        let Some(mut failure) = monitor(&inner, &mut running, &cancel, &mut restarts).await else {
             return;
         };
-        tracing::warn!(%reason, "llama-server failed");
+        // Only the reason: llama-server's error line never goes to a log.
+        tracing::warn!(reason = %failure.reason, "llama-server failed");
         loop {
             if restarts >= max_restarts {
                 inner.publish(ModelHealth::Down {
-                    reason: format!("{reason}; gave up after {restarts} restarts"),
+                    reason: format!("{}; gave up after {restarts} restarts", failure.down_reason),
                 });
                 return;
             }
@@ -63,8 +64,33 @@ pub(super) async fn run(
                     break;
                 }
                 Err(LaunchFailure::Cancelled) => return,
-                Err(failure) => reason = failure.to_string(),
+                Err(relaunch) => {
+                    tracing::warn!(reason = %relaunch, "llama-server restart failed");
+                    failure = Failure {
+                        reason: relaunch.to_string(),
+                        down_reason: relaunch.down_reason(),
+                    };
+                }
             }
+        }
+    }
+}
+
+/// Why a server must be restarted.
+struct Failure {
+    /// For the logs: never holds llama-server's output.
+    reason: String,
+    /// For the `down` state shown in the HUD: the reason, with the last
+    /// error line of a process that exited. Never logged (ADR-0013).
+    down_reason: String,
+}
+
+impl Failure {
+    /// A reason that holds no output of llama-server.
+    fn new(reason: String) -> Self {
+        Self {
+            down_reason: reason.clone(),
+            reason,
         }
     }
 }
@@ -76,7 +102,7 @@ async fn monitor(
     running: &mut Running,
     cancel: &CancellationToken,
     restarts: &mut u32,
-) -> Option<String> {
+) -> Option<Failure> {
     let timings = inner.config.timings;
     let ready_since = Instant::now();
     let mut failures = 0_u32;
@@ -92,7 +118,13 @@ async fn monitor(
                 kill(&mut *running.process).await;
                 return None;
             }
-            how = running.process.wait() => return Some(format!("llama-server exited: {how}")),
+            exit = running.process.wait() => {
+                let reason = format!("llama-server exited: {}", exit.status);
+                return Some(Failure {
+                    down_reason: down_reason(&reason, exit.last_error_line.as_deref()),
+                    reason,
+                });
+            }
             _ = checks.tick() => {
                 if ready_since.elapsed() >= timings.stable_after {
                     *restarts = 0;
@@ -122,9 +154,9 @@ async fn monitor(
                         inner.publish(ModelHealth::Degraded { reason: reason.clone() });
                         if failures >= timings.max_health_failures {
                             kill(&mut *running.process).await;
-                            return Some(format!(
+                            return Some(Failure::new(format!(
                                 "llama-server stopped answering ({failures} failed checks): {reason}"
-                            ));
+                            )));
                         }
                     }
                 }

@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use jarvis_model::{LaunchSpec, Launcher, SystemLauncher};
+use jarvis_model::{LaunchSpec, Launcher, ProcessExit, SystemLauncher};
 
 #[cfg(windows)]
 mod windows {
@@ -25,7 +25,7 @@ mod windows {
     }
 
     #[allow(clippy::unwrap_used, reason = "test helper")]
-    async fn run(words: &[&str]) -> String {
+    async fn run(words: &[&str]) -> ProcessExit {
         let mut process = SystemLauncher.launch(&spec(words)).await.unwrap();
         tokio::time::timeout(Duration::from_secs(10), process.wait())
             .await
@@ -35,13 +35,18 @@ mod windows {
     #[tokio::test]
     async fn reports_the_exit_code() {
         let how = run(&["exit", "3"]).await;
-        assert!(how.contains("exit code: 3"), "{how}");
+        assert!(how.status.contains("exit code: 3"), "{how:?}");
     }
 
     #[tokio::test]
-    async fn passes_the_key_and_keeps_the_last_error_line() {
+    async fn passes_the_key_and_keeps_the_last_error_line_apart() {
         let how = run(&["echo", "key=%LLAMA_API_KEY%", "1>&2"]).await;
-        assert!(how.contains("key=k3y"), "{how}");
+        assert_eq!(
+            how.last_error_line.as_deref().map(str::trim),
+            Some("key=k3y")
+        );
+        assert!(!how.status.contains("k3y"), "{how:?}");
+        assert!(!format!("{how:?}").contains("k3y"), "{how:?}");
     }
 
     #[tokio::test]
@@ -130,7 +135,7 @@ mod unix {
     const WRITE_PID: &str = r#"echo "$PID" > "$0.tmp" && mv "$0.tmp" "$0""#;
 
     #[allow(clippy::unwrap_used, reason = "test helper")]
-    async fn run(script: &str) -> String {
+    async fn run(script: &str) -> ProcessExit {
         let mut process = SystemLauncher.launch(&spec(script, &[])).await.unwrap();
         tokio::time::timeout(Duration::from_secs(10), process.wait())
             .await
@@ -192,13 +197,15 @@ mod unix {
     #[tokio::test]
     async fn reports_the_exit_code() {
         let how = run("exit 3").await;
-        assert!(how.contains("exit status: 3"), "{how}");
+        assert!(how.status.contains("exit status: 3"), "{how:?}");
     }
 
     #[tokio::test]
-    async fn passes_the_key_and_keeps_the_last_error_line() {
+    async fn passes_the_key_and_keeps_the_last_error_line_apart() {
         let how = run(r#"echo "key=$LLAMA_API_KEY" >&2"#).await;
-        assert!(how.contains("key=k3y"), "{how}");
+        assert_eq!(how.last_error_line.as_deref(), Some("key=k3y"));
+        assert!(!how.status.contains("k3y"), "{how:?}");
+        assert!(!format!("{how:?}").contains("k3y"), "{how:?}");
     }
 
     #[tokio::test]
@@ -251,7 +258,7 @@ mod unix {
         let how = tokio::time::timeout(Duration::from_secs(10), process.wait())
             .await
             .unwrap();
-        assert!(how.contains("exit status: 0"), "{how}");
+        assert!(how.status.contains("exit status: 0"), "{how:?}");
         // `sleep 30` runs 30 s: gone within 10 s means it was killed.
         assert!(until_gone(sleep).await, "sleep outlived llama-server");
     }
@@ -272,7 +279,7 @@ mod unix {
         let how = tokio::time::timeout(Duration::from_secs(1), process.wait())
             .await
             .unwrap();
-        assert!(how.contains("exit status: 0"), "{how}");
+        assert!(how.status.contains("exit status: 0"), "{how:?}");
     }
 
     /// Where `jarvis_to_kill` writes the id of the server it starts.
