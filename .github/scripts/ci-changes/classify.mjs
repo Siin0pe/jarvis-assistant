@@ -15,6 +15,8 @@ export const JOB_KEYS = [
   "rustMacos",
   "tauriBuildLinux",
   "tauriBuildMacos",
+  // Code coverage is informative and never blocks a merge (JAR-57).
+  "coverage",
 ];
 
 // The Linux and macOS jobs check the same inputs as their Windows
@@ -25,12 +27,13 @@ const MIRRORS = {
 };
 
 // A Rust source change compiles in the Rust job, in the MSRV job and in the
-// Tauri build; cargo-deny only sees it through its manifests.
-const RUST_JOBS = ["rust", "msrv", "tauriBuild"];
+// Tauri build, and changes the coverage of the tests; cargo-deny only sees it
+// through its manifests. Clippy's settings do not change the coverage.
+const RUST_JOBS = ["rust", "msrv", "tauriBuild", "coverage"];
 // The protocol crate and the shell crate hold the types shared with the HUD
 // and the generated TypeScript bindings, so the frontend is affected too.
-const RUST_AND_FRONTEND_JOBS = ["rust", "frontend", "msrv", "tauriBuild"];
-const CARGO_MANIFEST_JOBS = ["rust", "msrv", "supplyChain", "tauriBuild"];
+const RUST_AND_FRONTEND_JOBS = ["rust", "frontend", "msrv", "tauriBuild", "coverage"];
+const CARGO_MANIFEST_JOBS = ["rust", "msrv", "supplyChain", "tauriBuild", "coverage"];
 const NODE_MANIFEST_JOBS = ["frontend", "supplyChain", "tauriBuild"];
 
 // The workflow, its local actions and its scripts decide which checks run,

@@ -21,14 +21,14 @@ const BASE = "a".repeat(40);
 const HEAD = "b".repeat(40);
 
 // Expected flags, written in full so that a test never recomputes them.
-const NONE = { all: false, rust: false, frontend: false, msrv: false, supplyChain: false, tauriBuild: false, rustLinux: false, rustMacos: false, tauriBuildLinux: false, tauriBuildMacos: false };
-const EVERY = { all: true, rust: true, frontend: true, msrv: true, supplyChain: true, tauriBuild: true, rustLinux: true, rustMacos: true, tauriBuildLinux: true, tauriBuildMacos: true };
-const RUST_MS_TAURI = { all: false, rust: true, frontend: false, msrv: true, supplyChain: false, tauriBuild: true, rustLinux: true, rustMacos: true, tauriBuildLinux: true, tauriBuildMacos: true };
-const RUST_FRONTEND_MS_TAURI = { all: false, rust: true, frontend: true, msrv: true, supplyChain: false, tauriBuild: true, rustLinux: true, rustMacos: true, tauriBuildLinux: true, tauriBuildMacos: true };
-const CARGO = { all: false, rust: true, frontend: false, msrv: true, supplyChain: true, tauriBuild: true, rustLinux: true, rustMacos: true, tauriBuildLinux: true, tauriBuildMacos: true };
-const NODE = { all: false, rust: false, frontend: true, msrv: false, supplyChain: true, tauriBuild: true, rustLinux: false, rustMacos: false, tauriBuildLinux: true, tauriBuildMacos: true };
-const SUPPLY_CHAIN = { all: false, rust: false, frontend: false, msrv: false, supplyChain: true, tauriBuild: false, rustLinux: false, rustMacos: false, tauriBuildLinux: false, tauriBuildMacos: false };
-const CLIPPY = { all: false, rust: true, frontend: false, msrv: false, supplyChain: false, tauriBuild: false, rustLinux: true, rustMacos: true, tauriBuildLinux: false, tauriBuildMacos: false };
+const NONE = { all: false, rust: false, frontend: false, msrv: false, supplyChain: false, tauriBuild: false, rustLinux: false, rustMacos: false, tauriBuildLinux: false, tauriBuildMacos: false, coverage: false };
+const EVERY = { all: true, rust: true, frontend: true, msrv: true, supplyChain: true, tauriBuild: true, rustLinux: true, rustMacos: true, tauriBuildLinux: true, tauriBuildMacos: true, coverage: true };
+const RUST_MS_TAURI = { all: false, rust: true, frontend: false, msrv: true, supplyChain: false, tauriBuild: true, rustLinux: true, rustMacos: true, tauriBuildLinux: true, tauriBuildMacos: true, coverage: true };
+const RUST_FRONTEND_MS_TAURI = { all: false, rust: true, frontend: true, msrv: true, supplyChain: false, tauriBuild: true, rustLinux: true, rustMacos: true, tauriBuildLinux: true, tauriBuildMacos: true, coverage: true };
+const CARGO = { all: false, rust: true, frontend: false, msrv: true, supplyChain: true, tauriBuild: true, rustLinux: true, rustMacos: true, tauriBuildLinux: true, tauriBuildMacos: true, coverage: true };
+const NODE = { all: false, rust: false, frontend: true, msrv: false, supplyChain: true, tauriBuild: true, rustLinux: false, rustMacos: false, tauriBuildLinux: true, tauriBuildMacos: true, coverage: false };
+const SUPPLY_CHAIN = { all: false, rust: false, frontend: false, msrv: false, supplyChain: true, tauriBuild: false, rustLinux: false, rustMacos: false, tauriBuildLinux: false, tauriBuildMacos: false, coverage: false };
+const CLIPPY = { all: false, rust: true, frontend: false, msrv: false, supplyChain: false, tauriBuild: false, rustLinux: true, rustMacos: true, tauriBuildLinux: false, tauriBuildMacos: false, coverage: false };
 
 const GIT_ENV = {
   ...process.env,
@@ -198,8 +198,8 @@ test("reports every argument problem instead of guessing", () => {
 });
 
 test("formats the outputs in a stable order", () => {
-  assert.equal(formatOutputs(RUST_MS_TAURI), "all=false\nrust=true\nfrontend=false\nmsrv=true\nsupplyChain=false\ntauriBuild=true\nrustLinux=true\nrustMacos=true\ntauriBuildLinux=true\ntauriBuildMacos=true\n");
-  assert.equal(formatOutputs(requestAllJobs()), "all=true\nrust=true\nfrontend=true\nmsrv=true\nsupplyChain=true\ntauriBuild=true\nrustLinux=true\nrustMacos=true\ntauriBuildLinux=true\ntauriBuildMacos=true\n");
+  assert.equal(formatOutputs(RUST_MS_TAURI), "all=false\nrust=true\nfrontend=false\nmsrv=true\nsupplyChain=false\ntauriBuild=true\nrustLinux=true\nrustMacos=true\ntauriBuildLinux=true\ntauriBuildMacos=true\ncoverage=true\n");
+  assert.equal(formatOutputs(requestAllJobs()), "all=true\nrust=true\nfrontend=true\nmsrv=true\nsupplyChain=true\ntauriBuild=true\nrustLinux=true\nrustMacos=true\ntauriBuildLinux=true\ntauriBuildMacos=true\ncoverage=true\n");
 });
 
 test("writes the outputs to GITHUB_OUTPUT when the variable is set", (t) => {
@@ -212,7 +212,7 @@ test("writes the outputs to GITHUB_OUTPUT when the variable is set", (t) => {
     stdout: { write: (text) => written.push(text) },
   });
 
-  assert.equal(readFileSync(target, "utf8"), "previous=1\nall=true\nrust=true\nfrontend=true\nmsrv=true\nsupplyChain=true\ntauriBuild=true\nrustLinux=true\nrustMacos=true\ntauriBuildLinux=true\ntauriBuildMacos=true\n");
+  assert.equal(readFileSync(target, "utf8"), "previous=1\nall=true\nrust=true\nfrontend=true\nmsrv=true\nsupplyChain=true\ntauriBuild=true\nrustLinux=true\nrustMacos=true\ntauriBuildLinux=true\ntauriBuildMacos=true\ncoverage=true\n");
   assert.deepEqual(written, []);
 });
 
@@ -220,7 +220,7 @@ test("prints key=value lines when GITHUB_OUTPUT is not set", () => {
   for (const env of [{}, { GITHUB_OUTPUT: "" }]) {
     const written = [];
     writeOutputs(NONE, { env, stdout: { write: (text) => written.push(text) } });
-    assert.deepEqual(written, ["all=false\nrust=false\nfrontend=false\nmsrv=false\nsupplyChain=false\ntauriBuild=false\nrustLinux=false\nrustMacos=false\ntauriBuildLinux=false\ntauriBuildMacos=false\n"]);
+    assert.deepEqual(written, ["all=false\nrust=false\nfrontend=false\nmsrv=false\nsupplyChain=false\ntauriBuild=false\nrustLinux=false\nrustMacos=false\ntauriBuildLinux=false\ntauriBuildMacos=false\ncoverage=false\n"]);
   }
 });
 
@@ -332,7 +332,7 @@ test("CLI writes the outputs to GITHUB_OUTPUT", (t) => {
 
   assert.equal(result.status, 0);
   assert.equal(result.stdout, "");
-  assert.equal(readFileSync(target, "utf8"), "all=false\nrust=false\nfrontend=false\nmsrv=false\nsupplyChain=false\ntauriBuild=false\nrustLinux=false\nrustMacos=false\ntauriBuildLinux=false\ntauriBuildMacos=false\n");
+  assert.equal(readFileSync(target, "utf8"), "all=false\nrust=false\nfrontend=false\nmsrv=false\nsupplyChain=false\ntauriBuild=false\nrustLinux=false\nrustMacos=false\ntauriBuildLinux=false\ntauriBuildMacos=false\ncoverage=false\n");
 });
 
 test("CLI fails loudly when the outputs cannot be written", (t) => {
@@ -358,7 +358,7 @@ test("CLI --all requests every job without touching Git", (t) => {
   assert.equal(result.status, 0);
   assert.deepEqual(outputsOf(result.stdout), EVERY);
   assert.doesNotMatch(result.stderr, /warning/);
-  assert.match(result.stderr, /requested job\(s\): rust, frontend, msrv, supplyChain, tauriBuild, rustLinux, rustMacos, tauriBuildLinux, tauriBuildMacos/);
+  assert.match(result.stderr, /requested job\(s\): rust, frontend, msrv, supplyChain, tauriBuild, rustLinux, rustMacos, tauriBuildLinux, tauriBuildMacos, coverage/);
 });
 
 test("CLI classifies a pull request from its merge commit", (t) => {
@@ -371,7 +371,7 @@ test("CLI classifies a pull request from its merge commit", (t) => {
 
   assert.equal(result.status, 0);
   assert.deepEqual(outputsOf(result.stdout), RUST_MS_TAURI);
-  assert.match(result.stderr, /requested job\(s\): rust, msrv, tauriBuild, rustLinux, rustMacos, tauriBuildLinux, tauriBuildMacos/);
+  assert.match(result.stderr, /requested job\(s\): rust, msrv, tauriBuild, rustLinux, rustMacos, tauriBuildLinux, tauriBuildMacos, coverage/);
 });
 
 test("CLI fails open when the pull request checkout is stale", (t) => {
@@ -420,7 +420,7 @@ test("CLI --all writes the outputs to GITHUB_OUTPUT", (t) => {
 
   assert.equal(result.status, 0);
   assert.equal(result.stdout, "");
-  assert.equal(readFileSync(target, "utf8"), "all=true\nrust=true\nfrontend=true\nmsrv=true\nsupplyChain=true\ntauriBuild=true\nrustLinux=true\nrustMacos=true\ntauriBuildLinux=true\ntauriBuildMacos=true\n");
+  assert.equal(readFileSync(target, "utf8"), "all=true\nrust=true\nfrontend=true\nmsrv=true\nsupplyChain=true\ntauriBuild=true\nrustLinux=true\nrustMacos=true\ntauriBuildLinux=true\ntauriBuildMacos=true\ncoverage=true\n");
 });
 
 // The workflow reads the detector through the composite action: an output the
