@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use jarvis_protocol::{
-    CommandError, Engine, Event, ModelServer, Session, TurnId, UserInput, VoiceLink,
+    CommandError, Engine, Event, ModelServer, Session, TURN_SPAN, TurnId, UserInput, VoiceLink,
 };
 use parking_lot::Mutex;
 use tokio::task::JoinHandle;
@@ -175,8 +175,10 @@ impl Orchestrator {
 
         let cancel = CancellationToken::new();
         // Every log line of the turn carries its id (ENF-10): the engine
-        // starts its work inside the span, the relay runs in it.
-        let span = tracing::info_span!("turn", turn_id = %turn_id.as_str());
+        // starts its work inside the span, the relay runs in it. At the
+        // `ERROR` level, so that a level filter (`RUST_LOG=warn`) keeps it;
+        // the application's logger keeps it under any filter (JAR-66).
+        let span = tracing::error_span!(TURN_SPAN, turn_id = %turn_id.as_str());
         let stream = span.in_scope(|| self.engine.run_turn(context, cancel.clone()));
         let relay = turn::Relay {
             log: turn::TurnLog {

@@ -1,6 +1,6 @@
 //! Captures the log lines of a test in memory, in the JSON Lines format the
 //! application writes (`jarvis_storage::logs`): every span of a line, at
-//! every level.
+//! every level or from a given one.
 
 #![allow(
     dead_code,
@@ -26,6 +26,12 @@ impl Captured {
     /// Captures the lines logged on this thread until the guard drops; a
     /// `#[tokio::test]` runtime runs every task on it.
     pub(crate) fn start() -> (Self, DefaultGuard) {
+        Self::start_at(LevelFilter::TRACE)
+    }
+
+    /// Captures as [`Captured::start`] does, only the lines at `level` or
+    /// more severe, as `RUST_LOG=<level>` does.
+    pub(crate) fn start_at(level: LevelFilter) -> (Self, DefaultGuard) {
         let captured = Self::default();
         let layer = tracing_subscriber::fmt::layer()
             .json()
@@ -34,7 +40,7 @@ impl Captured {
             .with_current_span(false)
             .with_writer(captured.clone());
         let guard = tracing_subscriber::registry()
-            .with(LevelFilter::TRACE)
+            .with(level)
             .with(layer)
             .set_default();
         (captured, guard)
