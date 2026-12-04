@@ -10,7 +10,7 @@ export const JOB_KEYS = [
   "msrv",
   "supplyChain",
   "tauriBuild",
-  // Linux and macOS jobs are non-blocking until the port is stable (ADR-0014).
+  // Linux and macOS jobs, required checks like the Windows ones (ADR-0014, JAR-50).
   "rustLinux",
   "rustMacos",
   "tauriBuildLinux",

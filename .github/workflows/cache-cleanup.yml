@@ -1,0 +1,50 @@
+name: Cache cleanup
+
+# Deletes the Actions cache entries that a newer entry of the same job
+# supersedes, once the CI run of a push to `main` has saved its caches (JAR-50):
+# every change of a Cargo manifest otherwise adds a full set of Rust caches,
+# and the repository went past GitHub's 10 GB limit. Rule and tests:
+# .github/scripts/cache-cleanup.mjs.
+#
+# A separate workflow keeps `actions: write` (needed to delete a cache) out of
+# the CI workflow, which runs the code of pull requests. `workflow_run` runs the
+# workflow file of the default branch; nothing here checks out or runs code
+# from the triggering run.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    name: Delete superseded caches
+    # `branches` matches the head branch name only, which a fork's pull request
+    # can also call `main`: only the runs of a push to this repository count.
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Install Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+
+      - name: Delete superseded caches
+        run: node .github/scripts/cache-cleanup.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}

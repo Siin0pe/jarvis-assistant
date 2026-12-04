@@ -220,6 +220,10 @@ jobs:
         if: steps.changes.outputs.supplyChain == 'true'
         run: node --test .github/scripts/ci-changes.test.mjs .github/scripts/ci-changes/classify.test.mjs .github/scripts/ci-changes/git.test.mjs
 
+      - name: Test the cache cleanup
+        if: steps.changes.outputs.supplyChain == 'true'
+        run: node --test .github/scripts/cache-cleanup.test.mjs
+
       - name: Check Tauri versions
         if: steps.changes.outputs.supplyChain == 'true'
         run: node .github/scripts/check-tauri-versions.mjs
@@ -282,12 +286,11 @@ jobs:
         if: steps.changes.outputs.tauriBuild == 'true'
         run: npm run tauri build
 
-  # The Linux and macOS jobs are non-blocking until the port is stable
-  # (ADR-0014); they are promoted to required checks once green for a while.
+  # The Linux and macOS jobs are required checks on `main` like the Windows
+  # jobs (ADR-0014, promoted by JAR-50 once green on every run).
   rust-linux:
     name: Rust (Linux)
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -350,7 +353,6 @@ jobs:
   rust-macos:
     name: Rust (macOS)
     runs-on: macos-latest
-    continue-on-error: true
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -409,7 +411,6 @@ jobs:
   tauri-build-linux:
     name: Tauri build (Linux)
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -466,7 +467,6 @@ jobs:
   tauri-build-macos:
     name: Tauri build (macOS)
     runs-on: macos-latest
-    continue-on-error: true
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -521,6 +521,10 @@ jobs:
   # tests check the right values is the job of mutation testing. It runs on
   # Linux, where cargo-llvm-cov is best supported and the runner is the
   # fastest: the few Windows-only modules (`#[cfg(windows)]`) are not measured.
+  # It has no Rust cache (JAR-50): its instrumented build shares nothing with
+  # the other jobs and its cache took over 600 MB per change of a Cargo
+  # manifest. Without it the job took 179 s, still within the Windows and
+  # macOS Tauri builds of the same run (246 s and 238 s), so no run is longer.
   coverage:
     name: Coverage
     runs-on: ubuntu-latest
@@ -551,12 +555,6 @@ jobs:
           rustup toolchain install stable --profile minimal --component llvm-tools-preview
           rustup default stable
           rustc --version
-
-      - name: Cache Rust dependencies
-        if: steps.changes.outputs.coverage == 'true'
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Install cargo-llvm-cov
         if: steps.changes.outputs.coverage == 'true'

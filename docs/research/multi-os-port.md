@@ -47,9 +47,9 @@ prioritization, not estimates to plan from.
 
 ## CI multi-OS
 
-The port starts with CI: it is what proves a system works and keeps it working. The five required
-checks (Rust, Frontend, MSRV, Supply chain, Tauri build) stay Windows-only; a port adds matrix
-entries, it does not replace them.
+The port starts with CI: it is what proves a system works and keeps it working. The five Windows
+required checks (Rust, Frontend, MSRV, Supply chain, Tauri build) stay; a port adds jobs beside
+them, it does not replace them.
 
 - ✅ The repository is **public**: standard GitHub-hosted runners — Linux and macOS included — are
   free for public repositories, so multi-OS CI costs no money as long as the repository stays
@@ -58,15 +58,18 @@ entries, it does not replace them.
 - ✅ Tauri's Linux build needs `webkit2gtk-4.1`, `libappindicator` and friends, documented per
   distribution ([prerequisites](https://v2.tauri.app/start/prerequisites/)); macOS needs the Xcode
   command line tools.
-- 🧪 Cargo and npm caches per system: `Swatinem/rust-cache` keys on the platform, so `main` would
-  hold one cache per OS; measure the total before adding systems.
+- ✅ Cargo and npm caches per system: `Swatinem/rust-cache` keys on the platform, so `main` holds
+  one cache per OS. Measured by JAR-50: about 4.6 GB per change of a Cargo manifest, every job
+  and system together, and nothing deleted the superseded entries (13 to 14 GB for a 10 GB limit).
+  The coverage job lost its cache and the `Cache cleanup` workflow keeps only the newest entry
+  per job and system.
 - ✅ Third-party actions stay pinned by SHA; `tauri-action` already documents per-OS bundling.
 
 Order, now that the port is decided: (1) CI on Linux and macOS, non-blocking, on crates without
 Windows code — delivered by JAR-39 with a development bundle per system; (2) the Tauri build per
 system with its bundle, promoted to a required check once stable; (3) `llama-server` and
 sherpa-onnx builds per system; (4) required checks per system once stable, ruleset and branch
-protection updated together; (5) release artifacts and `latest.json` (later ticket, distribution).
+protection updated together — the Rust and Tauri build jobs were promoted by JAR-50; (5) release artifacts and `latest.json` (later ticket, distribution).
 
 ## Degraded functions accepted
 
