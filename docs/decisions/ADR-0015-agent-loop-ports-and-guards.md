@@ -20,12 +20,16 @@ The agent loop (`AgentLoop`, ADR-0003) needs the model, the plugins' tools (JAR-
 4. **Core tools**: `load_skill` joins `ui.show` in `CORE_TOOLS`. A plugin tool with a core tool's name is ignored. A plugin whose skills folder cannot be read is refused (`EngineError::Skills`), before any of its servers starts: never enabled half-way.
 5. **Interruption**: every wait of a turn (tool list, model request, stream, gate, tool call, skill file) is raced with the turn's cancel token; the stream then ends with `Done { Interrupted }` and nothing after it (tested under 200 ms, spec §6.2).
 
+6. **Dependency direction**, checked with `cargo metadata`: every crate depends on `jarvis-protocol`, which depends on no crate of the project; no cycle between crates or sibling modules. Use cases (`jarvis-core`) express their needs as ports; adapters (`jarvis-model`, `jarvis-storage`) implement the contracts; the application wires them. Shared state of several child modules lives in a sibling module, never in the parent (`jarvis-model`'s `manager/state.rs` and `manager/config.rs`). The one parent-child use left is `jarvis-storage`'s `database/history.rs` and `database/memory.rs`: `impl Database` blocks split by domain, which must name their type.
+7. **The domain is not separated from its wire format**, on purpose. `jarvis-protocol` types derive `serde` and `ts-rs`: these derives add no I/O and no runtime coupling, and ADR-0006 asks for one definition per type, shared by the HUD, the CLI, the database and the core. A separate domain crate would duplicate about sixty types and their conversions, and they would drift. `jarvis-protocol` is the shared kernel of the contexts; revisit if a type's stored or sent shape has to differ from its domain shape.
+
 ## Consequences
 
 - JAR-7 and JAR-8 implement the two ports without changing the loop; JAR-47 wires `AgentLoop`, `LocalModel`, the registry and the gate.
 - `jarvis-core` builds without `reqwest` or the HTTP client.
 - `jarvis-model`'s public API lost the chat types, now imported from `jarvis-protocol`.
 - Tool images go to the model as a user message after the tool messages: chat tool messages carry text only.
+- `jarvis-core` will reach `jarvis-storage` the same way: the session and memory stores (JAR-9, JAR-10) are ports of the core that `jarvis-storage` implements, never a dependency of the core on SQLite.
 - Open: the system prompt's token count and a guard for it (S1, JAR-41); a voice-output flag in `TurnContext` if written answers need formatting.
 
 ## Sources

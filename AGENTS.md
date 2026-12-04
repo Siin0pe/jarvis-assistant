@@ -132,6 +132,8 @@ API Guidelines items this repository applies:
 - One module per domain, named after what it holds: a type goes where someone would look for it (a notice is not a setting).
 - Split a file when it mixes domains, or when it passes about 500 lines: move the logic (validation, parsing) into a child module, for example `plugin.rs` + `plugin/validate.rs`.
 - File style `foo.rs` + `foo/bar.rs`, never `mod.rs`. Test helpers shared by several test files: `tests/support/<name>.rs`, included with `#[path]` ([example](docs/code-examples.md#tests)).
+- A child module never imports its parent's items: state or settings shared by several children go in a sibling module (`manager/state.rs`, `manager/config.rs` in `jarvis-model`), so no two modules depend on each other. Exception: `impl` blocks of the parent's type split by domain (`database/history.rs`), which must name their type.
+- A use case never depends on an adapter crate: `jarvis-core` defines a port, the adapter crate implements it, the application wires them (`ChatModel` for `jarvis-model`; the session and memory stores for `jarvis-storage`, JAR-9 / JAR-10).
 - Re-export the public types at the crate root with `pub use` in `lib.rs`, so moving a type between modules changes no caller and no generated binding.
 - Do not split further than that: no file per type, no module for a single small item.
 
