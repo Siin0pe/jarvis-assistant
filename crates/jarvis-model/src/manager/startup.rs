@@ -3,7 +3,7 @@
 use jarvis_protocol::{ModelEndpoint, ModelError, ModelProfile};
 use tokio_util::sync::CancellationToken;
 
-use super::Inner;
+use super::state::Inner;
 use crate::health;
 use crate::launch::{LaunchSpec, new_api_key};
 use crate::process::ServerProcess;

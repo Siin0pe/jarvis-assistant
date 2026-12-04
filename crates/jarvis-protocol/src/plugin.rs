@@ -300,9 +300,10 @@ pub struct Shortcut {
 /// Plugin id of the tools the core provides itself.
 pub const CORE_PLUGIN: &str = "jarvis.core";
 
-/// Tools the core gives the model, under [`CORE_PLUGIN`]. Reminders are a
-/// plugin (`jarvis.reminders`), not the core (spec §5, principle 1).
-pub const CORE_TOOLS: &[&str] = &["ui.show"];
+/// Tools the core gives the model, under [`CORE_PLUGIN`]: `ui.show` opens a
+/// HUD view, `load_skill` returns a skill's Markdown (spec §6.2). Reminders
+/// are a plugin (`jarvis.reminders`), not the core (spec §5, principle 1).
+pub const CORE_TOOLS: &[&str] = &["ui.show", "load_skill"];
 
 /// Theme tokens a plugin may set.
 pub const THEME_TOKENS: &[&str] = &[

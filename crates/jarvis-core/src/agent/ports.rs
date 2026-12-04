@@ -1,0 +1,92 @@
+//! What the agent loop needs from the core's other parts: the tools
+//! (implemented by JAR-7) and the permission gate (implemented by JAR-8).
+//! The model comes through `jarvis_protocol::ChatModel`, shared with the
+//! model crate. Each is a trait, so the loop is tested with doubles and the
+//! real parts plug in without changing it.
+
+use async_trait::async_trait;
+use jarvis_protocol::{
+    EngineError, PluginEngineSpec, PluginId, PluginNoticeMessage, ToolCall, ToolResult, ToolSpec,
+    TurnId,
+};
+use tokio::sync::mpsc;
+use tokio_util::sync::CancellationToken;
+
+/// A tool a plugin offers, with the plugin it belongs to.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RegisteredTool {
+    /// The plugin.
+    pub plugin_id: PluginId,
+    /// The tool, as its MCP server lists it.
+    pub spec: ToolSpec,
+}
+
+/// Runs the plugins' tools (JAR-7: MCP servers through `rmcp`).
+#[async_trait]
+pub trait ToolExecutor: Send + Sync {
+    /// The tools of the enabled plugins.
+    async fn tools(&self) -> Vec<RegisteredTool>;
+
+    /// Runs one call, allowed by the gate, and returns its result. When
+    /// `cancel` fires the executor stops the call (MCP
+    /// `notifications/cancelled`). The loop also stops waiting after 30 s.
+    async fn call(
+        &self,
+        turn_id: &TurnId,
+        call: &ToolCall,
+        cancel: CancellationToken,
+    ) -> ToolResult;
+
+    /// Starts a plugin's MCP servers and adds its tools (plugin enabled).
+    ///
+    /// # Errors
+    ///
+    /// [`EngineError::Mcp`] when a server cannot start or lists its tools
+    /// wrongly.
+    async fn register(&self, plugin: &PluginEngineSpec) -> Result<(), EngineError>;
+
+    /// Stops a plugin's servers and removes its tools (plugin disabled).
+    async fn unregister(&self, plugin_id: &PluginId);
+
+    /// The plugins' notices, single consumer (see `Engine::take_notices`).
+    fn take_notices(&self) -> Option<mpsc::UnboundedReceiver<(PluginId, PluginNoticeMessage)>>;
+}
+
+/// What the gate decided for one call.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Verdict {
+    /// Run it, with the arguments in [`Reviewed::call`].
+    Allow,
+    /// Do not run it; the reason goes back to the model.
+    Refuse {
+        /// Why: a protected folder, the user's « non »…
+        reason: String,
+    },
+}
+
+/// A call after the gate's review.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Reviewed {
+    /// The call, with its canonical arguments and summary: what is validated
+    /// is what runs (ADR-0007).
+    pub call: ToolCall,
+    /// The decision.
+    pub verdict: Verdict,
+}
+
+/// The permission gate (JAR-8, ADR-0007, ADR-0010).
+#[async_trait]
+pub trait PlanGate: Send + Sync {
+    /// Reviews the tool calls of one model answer together, as one plan:
+    /// announces it (`tool.plan`), asks for validation when the user's mode
+    /// wants it (`permission.request`) and waits for the answer. Returns one
+    /// [`Reviewed`] per call; the loop matches them by call id and refuses a
+    /// call left out. Every tool call goes through here: none runs without it
+    /// (spec §6.2).
+    async fn review(
+        &self,
+        turn_id: &TurnId,
+        calls: Vec<ToolCall>,
+        cancel: &CancellationToken,
+    ) -> Vec<Reviewed>;
+}

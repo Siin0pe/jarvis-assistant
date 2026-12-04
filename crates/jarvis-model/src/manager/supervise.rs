@@ -8,8 +8,8 @@ use tokio::sync::oneshot;
 use tokio::time::{Instant, MissedTickBehavior};
 use tokio_util::sync::CancellationToken;
 
-use super::Inner;
 use super::startup::{LaunchFailure, Running, kill, launch_until_ready};
+use super::state::Inner;
 use crate::health;
 
 /// Runs until cancelled or until the restarts are used up (`down`). The

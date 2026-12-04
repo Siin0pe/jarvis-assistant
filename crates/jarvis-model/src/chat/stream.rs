@@ -2,12 +2,14 @@
 
 use std::collections::VecDeque;
 
-use jarvis_protocol::TokenUsage;
+use async_trait::async_trait;
+use jarvis_protocol::{
+    AnswerStream, ChatError, ChatEvent, ChatFinish, FinishReason, RequestedToolCall, TokenUsage,
+};
 use reqwest::Response;
 
 use super::sse::SseDecoder;
 use super::wire::{Chunk, Timings, ToolCallDelta, Usage};
-use super::{ChatError, ChatEvent, ChatFinish, FinishReason, RequestedToolCall};
 
 /// The streamed answer of a chat request. Drop it to interrupt the request.
 #[derive(Debug)]
@@ -173,6 +175,13 @@ impl ChatStream {
             usage,
         }));
         self.finished = true;
+    }
+}
+
+#[async_trait]
+impl AnswerStream for ChatStream {
+    async fn next(&mut self) -> Result<Option<ChatEvent>, ChatError> {
+        ChatStream::next(self).await
     }
 }
 

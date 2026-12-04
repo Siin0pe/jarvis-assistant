@@ -38,6 +38,24 @@ let Some(value) = maybe_value else { return Err(Error::Missing) }; // let-else
 let value = maybe_value.unwrap_or_default();                  // only if a default makes sense
 ```
 
+A default must mean "nothing there", never "could not read it". Review every `unwrap_or*`, `.ok()` and `unwrap_or_default()` for that:
+
+```rust
+// Before: an unreadable skills folder became "no skills"; the plugin ran half-enabled.
+let found = read_skills(dir).await.unwrap_or_else(|err| {
+    tracing::warn!(error = %err, "cannot read the skills");
+    Vec::new()
+});
+
+// After (crates/jarvis-core/src/agent.rs): the plugin is refused, before anything starts.
+let found = read_skills(dir).await.map_err(|err| EngineError::Skills {
+    plugin_id: plugin.plugin_id.clone(),
+    reason: err.to_string(),
+})?;
+```
+
+Fine as defaults: an optional field of a wire format (`id` missing from an OpenAI tool-call piece), and `lock().unwrap_or_else(PoisonError::into_inner)`, the repository's replacement for the Rust Book's `lock().unwrap()`, for sections that cannot panic.
+
 A library error type uses `thiserror`, with a lowercase message and no trailing punctuation (C-GOOD-ERR):
 
 ```rust
@@ -128,6 +146,20 @@ if protected_folders.iter().any(|p| path.starts_with(p)) {
 
 - `deny_unknown_fields` does not reject extra fields on a **unit** variant of an internally tagged enum (`{"type":"status","x":1}` is accepted). Harmless when the variant carries no data; never rely on it to carry data.
 - "Always allow" is checked, not trusted: `PermissionRule::check` refuses a rule on a whole tool that asks for confirmation.
+- A number from outside never sizes an allocation. A tool-call `index` streamed by the server would have grown a vector to its value:
+
+```rust
+// Before: index 4_000_000_000 allocated without limit.
+self.calls.resize_with(piece.index + 1, PartialCall::default);
+
+// After (crates/jarvis-model/src/chat/stream.rs): a new call takes the next index, a jump is refused.
+if piece.index == self.calls.len() {
+    self.calls.push(PartialCall::default());
+}
+let Some(call) = self.calls.get_mut(piece.index) else {
+    return Err(ChatError::Protocol(format!("tool call index {} skips a call", piece.index)));
+};
+```
 
 ## Files on disk
 
@@ -191,6 +223,59 @@ pub trait CliTransport { /* … */ }
 
 #[cfg(windows)]
 mod windows; // named pipe implementation, nothing for other systems
+```
+
+## Ports and adapters
+
+A trait the core depends on uses the contract's types, in `jarvis-protocol`; the implementation lives in its own crate and the application wires them ([ADR-0015](decisions/ADR-0015-agent-loop-ports-and-guards.md)):
+
+```rust
+// Before: the port used the HTTP client's types, and the adapter lived in the core,
+// so jarvis-core depended on jarvis-model and reqwest.
+// crates/jarvis-core/src/agent/ports.rs
+use jarvis_model::{ChatError, ChatRequest, LlamaClient};
+pub trait ChatModel { async fn chat(&self, request: &ChatRequest) -> Result<Box<dyn AnswerStream>, ChatError>; }
+pub struct LocalModel { client: LlamaClient, server: Arc<dyn ModelServer> }
+
+// After: contract in the protocol, adapter beside the client.
+// crates/jarvis-protocol/src/traits.rs   pub trait ChatModel { … }  (types in chat.rs)
+// crates/jarvis-model/src/chat.rs        pub struct LocalModel; impl ChatModel for LocalModel { … }
+// crates/jarvis-core/Cargo.toml          jarvis-protocol only: `cargo tree -p jarvis-core` shows no jarvis-model
+```
+
+Each protocol trait has a mock behind the `mock` feature (`MockChatModel`, `MockModelServer`…): tests of other crates use it instead of writing their own.
+
+## Iterators, copies and moves
+
+Prefer iterators when they say the intent (Rust Book ch. 13); keep a `for` when the loop carries state, awaits in order, fills several collections or only has a side effect:
+
+```rust
+// An iterator: a filter and a map into one collection.
+let history = turns.iter().filter(|turn| turn.id != current).flat_map(past_turn);
+let messages: Vec<_> = once(system).chain(history).chain(once(request)).collect();
+
+// A for: two collections and a warning per skipped item.
+for tool in registered {
+    if owners.contains_key(&tool.spec.name) {
+        tracing::warn!(tool = %tool.spec.name, "tool name already taken");
+        continue;
+    }
+    owners.insert(tool.spec.name.clone(), tool.plugin_id);
+    specs.push(tool.spec);
+}
+```
+
+Never copy a value that grows at each step; build it once and add to it, and move what is not needed any more:
+
+```rust
+// Before: each of the up to 13 steps of a turn copied the whole conversation, images included.
+let request = ChatRequest { messages: messages.to_vec(), tools: specs.to_vec(), .. };
+
+// After (crates/jarvis-core/src/agent/run.rs): one request per turn, read by reference.
+let mut request = ChatRequest { messages: prompt::conversation(context, &skills), tools: specs, .. };
+request.messages.push(ChatMessage::Assistant { text, tool_calls: requested }); // moved, not cloned
+let text = result_text(&result);
+emit(events, EngineEvent::ToolResult(result));                                  // moved after reading it
 ```
 
 ## Async
@@ -277,6 +362,13 @@ mod tests {
 ```
 
 - Contract tests across the public API go in `crates/<crate>/tests/` (for example `tests/contract.rs` checks the exact JSON of every event and command).
+- Helpers shared by several test files go in `tests/support/<name>.rs`, included with `#[path]`: a file in a subfolder is not compiled as a test of its own. The Rust Book uses `tests/common/mod.rs` (ch. 11.3); this repository has no `mod.rs`. Items there are `pub(crate)` (`unreachable_pub` refuses `pub`):
+
+```rust
+// crates/jarvis-core/tests/agent_loop.rs
+#[path = "support/fakes.rs"]
+mod fakes;
+```
 - Every new behavior and every bug fix gets a test that fails without the change.
 - A crate's root doc has an example that runs as a doctest:
 

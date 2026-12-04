@@ -10,11 +10,11 @@
 use std::fmt::Write as _;
 use std::time::Duration;
 
-use jarvis_model::{
-    ChatError, ChatEvent, ChatFinish, ChatMessage, ChatRequest, FinishReason, LlamaClient,
-    RequestedToolCall,
+use jarvis_model::LlamaClient;
+use jarvis_protocol::{
+    ChatError, ChatEvent, ChatFinish, ChatMessage, ChatRequest, FinishReason, ModelEndpoint,
+    RequestedToolCall, ToolContent, ToolSpec,
 };
-use jarvis_protocol::{ModelEndpoint, ToolContent, ToolSpec};
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};

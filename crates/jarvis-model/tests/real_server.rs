@@ -15,11 +15,10 @@
 use std::path::PathBuf;
 use std::time::Instant;
 
-use jarvis_model::{
-    ChatEvent, ChatMessage, ChatRequest, LlamaClient, LlamaServerConfig, LlamaServerManager,
-};
+use jarvis_model::{LlamaClient, LlamaServerConfig, LlamaServerManager};
 use jarvis_protocol::{
-    ModelHealth, ModelProfile, ModelProfileId, ModelServer, ProfileKind, ToolContent,
+    ChatEvent, ChatMessage, ChatRequest, ModelHealth, ModelProfile, ModelProfileId, ModelServer,
+    ProfileKind, ToolContent,
 };
 use reqwest::StatusCode;
 

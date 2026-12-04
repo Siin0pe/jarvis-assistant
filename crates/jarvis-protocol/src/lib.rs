@@ -28,6 +28,7 @@
 //! # Ok::<(), serde_json::Error>(())
 //! ```
 
+pub mod chat;
 pub mod command;
 pub mod event;
 pub mod ids;
@@ -46,6 +47,9 @@ pub mod voice;
 #[cfg(any(test, feature = "mock"))]
 pub mod mock;
 
+pub use chat::{
+    ChatError, ChatEvent, ChatFinish, ChatMessage, ChatRequest, FinishReason, RequestedToolCall,
+};
 pub use command::{
     Command, CommandError, CommandOutcome, CoreStatus, HISTORY_PAGE_MAX, Hello, PipeFrame,
     check_version,
@@ -72,8 +76,9 @@ pub use plugin::{
 pub use settings::{AudioDevice, CoreSettings, QuietHours};
 pub use tool::{MCP_META_TURN_ID, ToolCall, ToolContent, ToolResult, ToolSpec, Undo};
 pub use traits::{
-    Engine, EngineError, EngineEvent, McpServerSpec, ModelEndpoint, ModelError, ModelServer,
-    PluginEngineSpec, PluginNoticeMessage, TokenUsage, TurnContext, VoiceError, VoiceLink,
+    AnswerStream, ChatModel, Engine, EngineError, EngineEvent, McpServerSpec, ModelEndpoint,
+    ModelError, ModelServer, PluginEngineSpec, PluginNoticeMessage, TokenUsage, TurnContext,
+    VoiceError, VoiceLink,
 };
 pub use turn::{LatencyStats, Session, SessionSummary, Turn, TurnStatus, UserInput};
 pub use update::UpdateState;

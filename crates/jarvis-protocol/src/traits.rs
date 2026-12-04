@@ -11,6 +11,7 @@ use futures::stream::BoxStream;
 use tokio::sync::{mpsc, watch};
 use tokio_util::sync::CancellationToken;
 
+use crate::chat::{ChatError, ChatEvent, ChatRequest};
 use crate::ids::{PluginId, ToolCallId, TurnId};
 use crate::model::{ModelHealth, ModelProfile};
 use crate::notice::{PluginNotice, PluginNoticeClear};
@@ -136,6 +137,14 @@ pub enum EngineError {
         /// What went wrong.
         reason: String,
     },
+    /// The plugin's skills folder could not be read.
+    #[error("skills of {plugin_id}: {reason}")]
+    Skills {
+        /// The plugin.
+        plugin_id: PluginId,
+        /// What went wrong.
+        reason: String,
+    },
 }
 
 /// Runs turns: model calls, tool calls, guards (ADR-0003).
@@ -158,6 +167,11 @@ pub trait Engine: Send + Sync {
 
     /// Adds a plugin's tools and skills (plugin enabled, EF-10). Replaces a
     /// previous registration of the same plugin.
+    ///
+    /// # Errors
+    ///
+    /// [`EngineError::Mcp`] when a server cannot start, [`EngineError::Skills`]
+    /// when its skills cannot be read: the plugin is then not enabled at all.
     async fn register(&self, plugin: PluginEngineSpec) -> Result<(), EngineError>;
 
     /// Removes a plugin's tools and skills (plugin disabled, EF-10).
@@ -224,6 +238,31 @@ pub enum ModelError {
     /// The server could not be stopped cleanly.
     #[error("model server failed to stop: {0}")]
     Stop(String),
+}
+
+/// The language model, one streamed answer per request (spec §6.2).
+/// `jarvis-model` implements it for llama-server; the agent loop depends
+/// only on this trait.
+#[async_trait]
+pub trait ChatModel: Send + Sync {
+    /// Sends `request` and returns its streamed answer. Dropping the stream
+    /// stops the request: that is how a turn is interrupted.
+    ///
+    /// # Errors
+    ///
+    /// A [`ChatError`] when the model is unavailable or refuses the request.
+    async fn chat(&self, request: &ChatRequest) -> Result<Box<dyn AnswerStream>, ChatError>;
+}
+
+/// A streamed answer of the model.
+#[async_trait]
+pub trait AnswerStream: Send {
+    /// The next event, `None` after [`ChatEvent::Finished`].
+    ///
+    /// # Errors
+    ///
+    /// A [`ChatError`] when the connection breaks or the answer is unreadable.
+    async fn next(&mut self) -> Result<Option<ChatEvent>, ChatError>;
 }
 
 /// Where to send chat requests once the model server is ready.
