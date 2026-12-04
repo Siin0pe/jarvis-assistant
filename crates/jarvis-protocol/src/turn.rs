@@ -156,6 +156,33 @@ pub struct Session {
     pub updated_at_ms: u64,
 }
 
+/// Where the next page of `history.list` starts (EF-15): the last session
+/// of the previous page.
+///
+/// Sessions are listed by last activity, newest first, then by identifier:
+/// the pair is unique, so two sessions active at the same millisecond on
+/// each side of a page boundary are both listed, once each.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct HistoryCursor {
+    /// Last activity of that session, in milliseconds since the Unix epoch.
+    pub updated_at_ms: u64,
+    /// That session.
+    pub session_id: SessionId,
+}
+
+impl HistoryCursor {
+    /// The cursor that continues after `session`.
+    #[must_use]
+    pub fn after(session: &SessionSummary) -> Self {
+        Self {
+            updated_at_ms: session.updated_at_ms,
+            session_id: session.id.clone(),
+        }
+    }
+}
+
 /// A past conversation, as listed by `history.list` (EF-15).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]

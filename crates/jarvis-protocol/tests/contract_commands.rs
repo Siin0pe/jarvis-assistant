@@ -6,8 +6,8 @@ use jarvis_protocol::{
     SessionId, TurnId, UserDecision, UserInput, ValidationMode, VoiceMode,
 };
 use jarvis_protocol::{
-    CoreSettings, Lang, Notice, NoticeAction, NoticeId, NoticeLevel, PermissionRule, RuleError,
-    ToolPolicy,
+    CoreSettings, HistoryCursor, Lang, Notice, NoticeAction, NoticeId, NoticeLevel, PermissionRule,
+    RuleError, ToolPolicy,
 };
 use serde_json::json;
 
@@ -103,7 +103,7 @@ fn commands_use_spec_names() {
         (
             Command::HistoryList {
                 query: None,
-                before_ms: None,
+                after: None,
                 limit: 20,
             },
             "history.list",
@@ -173,6 +173,39 @@ fn commands_from_the_hud_parse() {
         serde_json::from_value::<Command>(pause).unwrap(),
         Command::ListenPause
     );
+}
+
+#[test]
+fn history_pages_with_a_cursor() {
+    // JAR-69: the next page starts after a (last activity, session) pair,
+    // not a time alone, so sessions sharing a millisecond are not skipped.
+    let next = json!({
+        "type": "history.list",
+        "query": null,
+        "after": { "updatedAtMs": 2000, "sessionId": "s1" },
+        "limit": 20,
+    });
+    assert_eq!(
+        serde_json::from_value::<Command>(next).unwrap(),
+        Command::HistoryList {
+            query: None,
+            after: Some(HistoryCursor {
+                updated_at_ms: 2_000,
+                session_id: SessionId::new("s1"),
+            }),
+            limit: 20,
+        }
+    );
+    // The old paging field and unknown cursor fields are refused.
+    let old = json!({ "type": "history.list", "query": null, "beforeMs": 2000, "limit": 20 });
+    assert!(serde_json::from_value::<Command>(old).is_err());
+    let typo = json!({
+        "type": "history.list",
+        "query": null,
+        "after": { "updatedAtMs": 2000, "sessionId": "s1", "offset": 3 },
+        "limit": 20,
+    });
+    assert!(serde_json::from_value::<Command>(typo).is_err());
 }
 
 #[test]

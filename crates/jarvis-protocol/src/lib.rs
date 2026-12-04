@@ -82,11 +82,13 @@ pub use traits::{
     ModelError, ModelServer, PluginEngineSpec, PluginNoticeMessage, ProfileStore, StoreError,
     TokenUsage, TurnContext, VoiceError, VoiceLink,
 };
-pub use turn::{LatencyStats, Session, SessionSummary, TURN_SPAN, Turn, TurnStatus, UserInput};
+pub use turn::{
+    HistoryCursor, LatencyStats, Session, SessionSummary, TURN_SPAN, Turn, TurnStatus, UserInput,
+};
 pub use update::UpdateState;
 pub use voice::{Lang, ListenState, VoiceEvent, VoiceHealth, VoiceLevels, VoiceMode};
 
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 3;
+pub const PROTOCOL_VERSION: u32 = 4;

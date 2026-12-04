@@ -1,6 +1,8 @@
 //! Sessions and turns: saving, loading and listing the history (EF-15).
 
-use jarvis_protocol::{HISTORY_PAGE_MAX, ModelProfileId, Session, SessionId, SessionSummary, Turn};
+use jarvis_protocol::{
+    HISTORY_PAGE_MAX, HistoryCursor, ModelProfileId, Session, SessionId, SessionSummary, Turn,
+};
 use rusqlite::{OptionalExtension, Transaction, params};
 
 use super::Database;
@@ -15,13 +17,12 @@ const PREVIEW_CHARS: usize = 120;
 /// The default lists the most recent sessions, [`HISTORY_PAGE_MAX`] at most.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct HistoryQuery<'a> {
-    /// Keeps the sessions whose preview contains this text (case-insensitive
-    /// for ASCII).
+    /// Keeps the sessions whose preview (the first 120 characters of the
+    /// first request) contains this text, case-insensitive for ASCII.
     pub query: Option<&'a str>,
-    /// Keeps the sessions last active before this time, in milliseconds since
-    /// the Unix epoch: the `updated_at_ms` of the last session of the
-    /// previous page.
-    pub before_ms: Option<u64>,
+    /// Keeps the sessions listed after this one: `None` for the first page,
+    /// then the cursor returned with the previous page.
+    pub after: Option<&'a HistoryCursor>,
     /// Most sessions returned.
     pub limit: u32,
 }
@@ -30,7 +31,7 @@ impl Default for HistoryQuery<'_> {
     fn default() -> Self {
         Self {
             query: None,
-            before_ms: None,
+            after: None,
             limit: HISTORY_PAGE_MAX,
         }
     }
@@ -109,44 +110,60 @@ impl Database {
         }))
     }
 
-    /// Past sessions matching `filter`, most recent activity first
-    /// (`history.list`, EF-15), and whether more remain.
+    /// Past sessions matching `filter`, most recent activity first then by
+    /// identifier (`history.list`, EF-15), and the cursor of the next page
+    /// when more remain.
     ///
     /// # Errors
     ///
     /// [`StorageError::Sqlite`](crate::StorageError::Sqlite) or [`StorageError::Timestamp`](crate::StorageError::Timestamp).
-    pub fn list_sessions(&self, filter: &HistoryQuery<'_>) -> Result<(Vec<SessionSummary>, bool)> {
+    pub fn list_sessions(
+        &self,
+        filter: &HistoryQuery<'_>,
+    ) -> Result<(Vec<SessionSummary>, Option<HistoryCursor>)> {
         let limit = filter.limit;
-        let before = filter
-            .before_ms
-            .map(to_sql)
-            .transpose()?
-            .unwrap_or(i64::MAX);
+        // Keyset paging on (updated_at_ms DESC, id ASC), the listing order:
+        // the pair is unique, so a session sharing the last one's
+        // millisecond is neither skipped nor listed twice (JAR-69).
+        let (after_ms, after_id) = match filter.after {
+            Some(cursor) => (
+                Some(to_sql(cursor.updated_at_ms)?),
+                Some(cursor.session_id.as_str()),
+            ),
+            None => (None, None),
+        };
         let pattern = filter.query.map(|q| format!("%{}%", escape_like(q)));
         let mut statement = self.conn.prepare(
             "SELECT s.id, s.preview, s.created_at_ms, s.updated_at_ms,
                     (SELECT COUNT(*) FROM turns t WHERE t.session_id = s.id)
              FROM sessions s
-             WHERE s.updated_at_ms < ?1 AND (?2 IS NULL OR s.preview LIKE ?2 ESCAPE '\\')
+             WHERE (?1 IS NULL
+                    OR s.updated_at_ms < ?1
+                    OR (s.updated_at_ms = ?1 AND s.id > ?2))
+               AND (?3 IS NULL OR s.preview LIKE ?3 ESCAPE '\\')
              ORDER BY s.updated_at_ms DESC, s.id
-             LIMIT ?3",
+             LIMIT ?4",
         )?;
         let mut sessions = statement
-            .query_map(params![before, pattern, i64::from(limit) + 1], |row| {
-                Ok(SessionSummary {
-                    id: SessionId::new(row.get::<_, String>(0)?),
-                    preview: row.get(1)?,
-                    // Read as `u32` by rusqlite, which refuses a value out
-                    // of range instead of guessing one.
-                    turn_count: row.get(4)?,
-                    created_at_ms: from_sql(row.get(2)?)?,
-                    updated_at_ms: from_sql(row.get(3)?)?,
-                })
-            })?
+            .query_map(
+                params![after_ms, after_id, pattern, i64::from(limit) + 1],
+                |row| {
+                    Ok(SessionSummary {
+                        id: SessionId::new(row.get::<_, String>(0)?),
+                        preview: row.get(1)?,
+                        // Read as `u32` by rusqlite, which refuses a value out
+                        // of range instead of guessing one.
+                        turn_count: row.get(4)?,
+                        created_at_ms: from_sql(row.get(2)?)?,
+                        updated_at_ms: from_sql(row.get(3)?)?,
+                    })
+                },
+            )?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         let more = sessions.len() > limit as usize;
         sessions.truncate(limit as usize);
-        Ok((sessions, more))
+        let next = sessions.last().filter(|_| more).map(HistoryCursor::after);
+        Ok((sessions, next))
     }
 }
 
@@ -256,11 +273,12 @@ mod tests {
             .unwrap();
         let ids: Vec<_> = page.iter().map(|s| s.id.as_str()).collect();
         assert_eq!(ids, ["new", "mid"]);
-        assert!(more);
+        let next = more.unwrap();
+        assert_eq!(next, HistoryCursor::after(&page[1]));
 
         let (page, more) = db
             .list_sessions(&HistoryQuery {
-                before_ms: Some(2_000),
+                after: Some(&next),
                 limit: 2,
                 ..HistoryQuery::default()
             })
@@ -269,7 +287,7 @@ mod tests {
             page.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(),
             ["old"]
         );
-        assert!(!more);
+        assert_eq!(more, None);
 
         let (page, _) = db
             .list_sessions(&HistoryQuery {
@@ -291,6 +309,57 @@ mod tests {
             page.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(),
             ["old"]
         );
+    }
+
+    #[test]
+    fn sessions_of_the_same_instant_across_a_page_boundary_are_all_listed() {
+        // JAR-69: with a time alone as the boundary, "b" (same millisecond
+        // as "a", the last of page 1) was skipped.
+        let mut db = Database::open_in_memory().unwrap();
+        for id in ["a", "b", "c"] {
+            db.save_session(&session(id, &["même instant"], 2_000))
+                .unwrap();
+        }
+        db.save_session(&session("old", &["avant"], 1_000)).unwrap();
+
+        let mut listed = Vec::new();
+        let mut after = None;
+        loop {
+            let (page, next) = db
+                .list_sessions(&HistoryQuery {
+                    after: after.as_ref(),
+                    limit: 1,
+                    ..HistoryQuery::default()
+                })
+                .unwrap();
+            listed.extend(page.into_iter().map(|s| s.id.as_str().to_owned()));
+            match next {
+                Some(cursor) => after = Some(cursor),
+                None => break,
+            }
+        }
+        assert_eq!(listed, ["a", "b", "c", "old"]);
+    }
+
+    #[test]
+    fn search_covers_only_the_first_request() {
+        // The documented contract of `history.list` (ADR-0012): the preview
+        // of the first request is searched, not later requests nor answers.
+        let mut db = Database::open_in_memory().unwrap();
+        db.save_session(&session("s1", &["météo à Lyon", "et Paris ?"], 1_000))
+            .unwrap();
+        let search = |q| {
+            db.list_sessions(&HistoryQuery {
+                query: Some(q),
+                ..HistoryQuery::default()
+            })
+            .unwrap()
+            .0
+            .len()
+        };
+        assert_eq!(search("lyon"), 1);
+        assert_eq!(search("Paris"), 0);
+        assert_eq!(search("ok"), 0);
     }
 
     #[test]
