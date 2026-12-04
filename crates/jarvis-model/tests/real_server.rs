@@ -3,8 +3,13 @@
 //! ```text
 //! $env:JARVIS_LLAMA_SERVER = "C:\path\to\llama-server.exe"
 //! $env:JARVIS_TEST_MODEL = "C:\path\to\model.gguf"
-//! cargo test -p jarvis-model --test real_server -- --ignored --nocapture
+//! cargo nextest run -p jarvis-model --test real_server --run-ignored only --no-capture
 //! ```
+//!
+//! nextest kills a test after 30 s, but a start may take up to 120 s
+//! (ADR-0013; the spec's 60 s cold start is a target), so
+//! `.config/nextest.toml` gives this test binary 150 s: the 120 s start plus
+//! 30 s for the rest. `cargo test` (`-- --ignored --nocapture`) has no limit.
 
 #![allow(
     clippy::unwrap_used,
