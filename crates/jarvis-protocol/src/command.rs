@@ -22,7 +22,7 @@ use std::collections::BTreeMap;
 use crate::notice::Notice;
 use crate::plugin::{PluginInfo, SettingValue};
 use crate::settings::{AudioDevice, CoreSettings};
-use crate::turn::{Session, SessionSummary, UserInput};
+use crate::turn::{Session, SessionSummary};
 use crate::update::UpdateState;
 use crate::voice::{ListenState, VoiceHealth, VoiceMode};
 
@@ -45,10 +45,15 @@ pub enum Command {
     /// first and the new one continues the same session, as a spoken request
     /// does: the user is never told to wait. While a card is open, "oui" or
     /// "non" answers it instead (reply `accepted`), as when said aloud.
+    ///
+    /// Only typed text: the core builds the other [`UserInput`](crate::UserInput) sources
+    /// itself (voice from `voice.final`, action from `tool.run`, notice
+    /// from a plugin), so the HUD or the CLI can never pass a request off
+    /// as a plugin's or as Jarvis's own words (ADR-0007 §6).
     #[serde(rename = "turn.submit")]
     TurnSubmit {
-        /// The request.
-        input: UserInput,
+        /// The request, as typed.
+        text: String,
     },
     /// Stop a turn (EF-05): the model request, the running tools (MCP
     /// `notifications/cancelled`) and the speech. `turn.ended { interrupted }`
@@ -424,10 +429,13 @@ pub struct CoreStatus {
 
 /// One line on the named pipe.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+// Unknown fields are refused (ADR-0007 §6); every variant has fields, so
+// serde applies `deny_unknown_fields` to all of them.
 #[serde(
     tag = "kind",
     rename_all = "snake_case",
-    rename_all_fields = "camelCase"
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
 )]
 #[ts(export)]
 pub enum PipeFrame {

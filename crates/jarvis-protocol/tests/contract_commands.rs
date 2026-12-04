@@ -2,8 +2,8 @@
 //! shapes parsed, malformed and unknown fields refused.
 
 use jarvis_protocol::{
-    Command, Decision, MemoryId, ModelProfileId, PermissionSettings, PlanId, PluginId, SessionId,
-    TurnId, UserDecision, UserInput, ValidationMode, VoiceMode,
+    Command, Decision, MemoryId, ModelProfileId, PermissionSettings, PipeFrame, PlanId, PluginId,
+    SessionId, TurnId, UserDecision, UserInput, ValidationMode, VoiceMode,
 };
 use jarvis_protocol::{
     CoreSettings, Lang, Notice, NoticeAction, NoticeId, NoticeLevel, PermissionRule, RuleError,
@@ -31,15 +31,7 @@ fn commands_use_spec_names() {
             "voice.set_mode",
         ),
         (Command::VoicePtt { pressed: true }, "voice.ptt"),
-        (
-            Command::TurnSubmit {
-                input: UserInput::Voice {
-                    text: "hi".into(),
-                    lang: Lang::En,
-                },
-            },
-            "turn.submit",
-        ),
+        (Command::TurnSubmit { text: "hi".into() }, "turn.submit"),
         (
             Command::TurnInterrupt {
                 turn_id: TurnId::new("t1"),
@@ -159,14 +151,11 @@ fn commands_use_spec_names() {
 
 #[test]
 fn commands_from_the_hud_parse() {
-    let submit =
-        json!({ "type": "turn.submit", "input": { "source": "text", "text": "ouvre Word" } });
+    let submit = json!({ "type": "turn.submit", "text": "ouvre Word" });
     assert_eq!(
         serde_json::from_value::<Command>(submit).unwrap(),
         Command::TurnSubmit {
-            input: UserInput::Text {
-                text: "ouvre Word".into()
-            }
+            text: "ouvre Word".into()
         }
     );
     // `rejected` may be left out.
@@ -201,6 +190,73 @@ fn unknown_command_fields_are_refused() {
     assert!(serde_json::from_value::<Command>(typo).is_err());
     let ok = json!({ "type": "turn.interrupt", "turnId": "t1" });
     assert!(serde_json::from_value::<Command>(ok).is_ok());
+}
+
+#[test]
+fn turn_submit_carries_only_typed_text() {
+    // ADR-0007 §6: the HUD or the CLI never passes a request off as a
+    // spoken notice (read back to the model as Jarvis's own words), a
+    // plugin's action or a transcript; the core builds those itself.
+    let sources = [
+        json!({ "source": "notice", "pluginId": "jarvis.reminders", "text": "Rappel" }),
+        json!({ "source": "action", "pluginId": "jarvis.mail", "text": "Envoyer" }),
+        json!({ "source": "voice", "text": "salut", "lang": "fr" }),
+        json!({ "source": "text", "text": "salut" }),
+    ];
+    for input in sources {
+        let submit = json!({ "type": "turn.submit", "input": input });
+        assert!(
+            serde_json::from_value::<Command>(submit).is_err(),
+            "{input} accepted"
+        );
+    }
+    let both = json!({ "type": "turn.submit", "text": "salut", "input": { "source": "text" } });
+    assert!(serde_json::from_value::<Command>(both).is_err());
+}
+
+#[test]
+fn unknown_user_input_fields_are_refused() {
+    let evil = json!({ "source": "text", "text": "hi", "evil": 1 });
+    assert!(serde_json::from_value::<UserInput>(evil).is_err());
+    let lang = json!({ "source": "voice", "text": "hi", "lang": "en", "pluginId": "x" });
+    assert!(serde_json::from_value::<UserInput>(lang).is_err());
+    let ok = json!({ "source": "voice", "text": "hi", "lang": "en" });
+    assert_eq!(
+        serde_json::from_value::<UserInput>(ok).unwrap(),
+        UserInput::Voice {
+            text: "hi".into(),
+            lang: Lang::En
+        }
+    );
+}
+
+#[test]
+fn unknown_pipe_frame_fields_are_refused() {
+    let hello = json!({ "kind": "hello", "protocolVersion": 3, "x": 1 });
+    assert!(serde_json::from_value::<PipeFrame>(hello).is_err());
+    let request = json!({
+        "kind": "request",
+        "id": 1,
+        "command": { "type": "status" },
+        "priority": "high",
+    });
+    assert!(serde_json::from_value::<PipeFrame>(request).is_err());
+    // A field unknown inside the command is refused too.
+    let nested = json!({
+        "kind": "request",
+        "id": 1,
+        "command": { "type": "turn.interrupt", "turnId": "t1", "x": 1 },
+    });
+    assert!(serde_json::from_value::<PipeFrame>(nested).is_err());
+    let ok =
+        json!({ "kind": "request", "id": 1, "command": { "type": "turn.submit", "text": "hi" } });
+    assert_eq!(
+        serde_json::from_value::<PipeFrame>(ok).unwrap(),
+        PipeFrame::Request {
+            id: 1,
+            command: Command::TurnSubmit { text: "hi".into() },
+        }
+    );
 }
 
 #[test]

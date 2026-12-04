@@ -1,10 +1,23 @@
 //! `jarvis-plugin.toml`: the spec's example parses, each validation rule refuses.
 
-use jarvis_protocol::plugin::{HookTopic, PluginPermission, WidgetSlot};
+// Every public type of the manifest is reachable from the crate root.
 use jarvis_protocol::{
-    EVENT_TYPES, EventScope, RadialAction, SettingKind, SettingValue, event_scope,
+    EVENT_TYPES, EngineSurface, EventScope, FrontSurface, HookTopic, InterfaceSurface,
+    McpServerDecl, PluginMeta, PluginPermission, RadialAction, SettingKind, SettingValue, Widget,
+    WidgetSlot, event_scope,
 };
 use jarvis_protocol::{ManifestError, PermissionReason, PluginManifest};
+
+#[test]
+fn manifest_parts_are_exported_at_the_root() {
+    let manifest = PluginManifest::from_toml(EXAMPLE).unwrap();
+    let _: &PluginMeta = &manifest.plugin;
+    let _: Option<&EngineSurface> = manifest.engine.as_ref();
+    let _: Option<&InterfaceSurface> = manifest.interface.as_ref();
+    let _: Option<&FrontSurface> = manifest.front.as_ref();
+    let _: Option<&[McpServerDecl]> = None;
+    let _: Option<&[Widget]> = None;
+}
 
 /// The example of CDC §6.4, with the optional fields of this design.
 const EXAMPLE: &str = r##"

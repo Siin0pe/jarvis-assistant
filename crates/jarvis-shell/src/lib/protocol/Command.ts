@@ -11,7 +11,6 @@ import type { SettingValue } from "./SettingValue";
 import type { ToolCallId } from "./ToolCallId";
 import type { TurnId } from "./TurnId";
 import type { UserDecision } from "./UserDecision";
-import type { UserInput } from "./UserInput";
 import type { VoiceMode } from "./VoiceMode";
 import type { JsonValue } from "./serde_json/JsonValue";
 
@@ -20,9 +19,9 @@ import type { JsonValue } from "./serde_json/JsonValue";
  */
 export type Command = { "type": "status" } | { "type": "turn.submit", 
 /**
- * The request.
+ * The request, as typed.
  */
-input: UserInput, } | { "type": "turn.interrupt", 
+text: string, } | { "type": "turn.interrupt", 
 /**
  * The turn to stop.
  */

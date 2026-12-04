@@ -4,6 +4,9 @@ import type { PluginId } from "./PluginId";
 
 /**
  * What the user asked, and how (EF-02).
+ *
+ * Built by the core: `turn.submit` carries only text
+ * ([`Command::TurnSubmit`](crate::Command::TurnSubmit)).
  */
 export type UserInput = { "source": "text", 
 /**
