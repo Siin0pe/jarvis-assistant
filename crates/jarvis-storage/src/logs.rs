@@ -1,6 +1,7 @@
 //! The application's logs (spec §6.6, ENF-10): one JSON object per line in
 //! `logs/jarvis.log`, rotated once it passes 10 MB, written by a thread of
-//! their own so that no turn waits for the disk.
+//! their own: a turn waits for the disk only when 128,000 lines are already
+//! queued, as no line is dropped.
 //!
 //! Every line written inside a span carries the fields of all its spans, so
 //! a line written during a turn carries the `turn_id` of the orchestrator's
@@ -98,9 +99,9 @@ impl LogFiles {
 }
 
 /// Keeps the log writer running. Hold it until the application ends:
-/// dropping it stops the writer, waiting 1 s at most for the lines still
-/// queued (`tracing-appender`'s limit); lines still queued after that are
-/// lost.
+/// dropping it stops the writer, waiting about 1.1 s at most for the lines
+/// still queued (`tracing-appender`'s `WorkerGuard`: 100 ms to send the stop,
+/// then 1 s for the thread); lines still queued after that are lost.
 #[derive(Debug)]
 #[must_use = "dropping the guard stops writing the logs"]
 pub struct LogGuard {
@@ -150,7 +151,8 @@ fn subscriber(
 ) -> Result<(impl tracing::Subscriber + Send + Sync + 'static, LogGuard)> {
     let file = open(files)?;
     // Not lossy: under a burst a line waits for room (128,000 lines are
-    // queued) instead of being dropped from the logs.
+    // queued) instead of being dropped from the logs, and the turn writing
+    // it waits meanwhile.
     let (writer, worker) = NonBlockingBuilder::default()
         .lossy(false)
         .thread_name("jarvis-logs")
@@ -439,7 +441,7 @@ mod tests {
             })
         };
         // Straight into the rotating file, one write per line as the writer
-        // thread does. Not through the logger: closing it waits 1 s at most
+        // thread does. Not through the logger: closing it waits about 1.1 s
         // for its thread, and under load this test writes for longer, so
         // the files were read while lines were still being written.
         let mut file = open(&files).unwrap();
@@ -470,6 +472,56 @@ mod tests {
         );
         let last = lines(&files.current()).last().cloned().unwrap();
         assert_eq!(last["fields"]["line"], 999, "{last}");
+    }
+
+    /// A rotated file deleted while Jarvis runs (by the user, or by a second
+    /// Jarvis sharing the folder) changes nothing: the next rotations go on
+    /// and every later line is written. `file-rotate` listed its files once
+    /// and panicked in the writer thread on the next rotation
+    /// (`assertion failed: old_path.exists()`), after which no line was
+    /// written.
+    #[test]
+    fn a_rotated_file_deleted_between_two_rotations_stops_nothing() {
+        use std::io::Write;
+
+        let temp = tempfile::tempdir().unwrap();
+        let mut files = LogFiles::new(temp.path(), 3).unwrap();
+        files.rotate_at_bytes = 300;
+        // Straight into the rotating file, one write per line as the writer
+        // thread does, so the deletion falls between two known rotations.
+        let mut file = open(&files).unwrap();
+        let mut write = |line: usize| {
+            let text = format!(
+                "{{\"fields\":{{\"line\":{line},\"message\":\"a line long enough to fill a small file quickly\"}}}}\n"
+            );
+            file.write_all(text.as_bytes()).unwrap();
+        };
+        for line in 0..12 {
+            write(line);
+        }
+        let rotated = temp.path().join("jarvis.log.1");
+        assert!(rotated.exists());
+        fs::remove_file(&rotated).unwrap();
+        for line in 12..20 {
+            write(line);
+        }
+        drop(file);
+
+        // Rotation went on after the deletion, within the count.
+        assert!(rotated.exists());
+        assert!(!temp.path().join("jarvis.log.3").exists());
+        // Every line written after the deletion is there, in order, the last
+        // one in the current file.
+        let numbers: Vec<Value> = ["jarvis.log.2", "jarvis.log.1", "jarvis.log"]
+            .iter()
+            .map(|name| temp.path().join(name))
+            .filter(|path| path.exists())
+            .flat_map(|path| lines(&path))
+            .map(|line| line["fields"]["line"].clone())
+            .filter(|number| number.as_u64() >= Some(12))
+            .collect();
+        let expected: Vec<Value> = (12..20).map(Value::from).collect();
+        assert_eq!(numbers, expected);
     }
 
     #[test]
