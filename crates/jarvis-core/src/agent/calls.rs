@@ -64,15 +64,21 @@ impl<'a> CallReader<'a> {
     }
 }
 
+/// A successful result made of one text.
+pub(crate) fn text_result(call_id: &ToolCallId, text: String) -> ToolResult {
+    ToolResult {
+        call_id: call_id.clone(),
+        content: vec![ToolContent::Text { text }],
+        is_error: false,
+        undo: None,
+    }
+}
+
 /// A failed result: refused, timed out, bad arguments.
 pub(crate) fn error_result(call_id: &ToolCallId, message: &str) -> ToolResult {
     ToolResult {
-        call_id: call_id.clone(),
-        content: vec![ToolContent::Text {
-            text: message.to_owned(),
-        }],
         is_error: true,
-        undo: None,
+        ..text_result(call_id, message.to_owned())
     }
 }
 

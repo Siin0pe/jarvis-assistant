@@ -309,6 +309,21 @@ let checked = tokio::select! {
 };
 ```
 
+Cancelling a task does not stop the side effects it already has in hand. One delta can complete several sentences; the relay gave them to the voice one by one, so after « stop » the second sentence was still spoken:
+
+```rust
+// Before: the cancel only reached the engine.
+for sentence in ready {
+    self.voice.speak(sentence, turn_id.clone(), lang).await?;
+}
+
+// After (crates/jarvis-core/src/orchestrator/turn.rs): checked before each one,
+// and the orchestrator stops the voice again once the task has ended.
+if self.cancel.is_cancelled() || !self.shared().config.voice_output {
+    return;
+}
+```
+
 ## Module layout
 
 ```
@@ -321,6 +336,8 @@ src/
     validate.rs    the validation logic, moved out once plugin.rs passed 800 lines
   lib.rs           `pub use` of every public type, so moves change no caller
 ```
+
+Two siblings that need the same thing share a third module, never each other's insides: `orchestrator/turn.rs` imported `crate::agent::UI_SHOW` and so depended on the loop it only knows through `Engine`; the `ui.show` contract now sits in `jarvis-core/src/ui_show.rs`, read by both.
 
 `jarvis-storage` was split the same way once `database.rs` passed 500 lines: `database.rs` keeps the connection and migrations, `database/history.rs` and `database/memory.rs` hold one domain each. Doc links that pointed to `StorageError::Sqlite` broke in the move; written as `crate::StorageError::Sqlite`, they would not have.
 

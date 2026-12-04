@@ -6,16 +6,18 @@ use std::sync::{Arc, PoisonError, RwLock};
 use std::time::Duration;
 
 use jarvis_protocol::{
-    CORE_PLUGIN, ChatEvent, ChatFinish, ChatMessage, ChatModel, ChatRequest, EngineEvent, PluginId,
-    TokenUsage, ToolCall, ToolContent, ToolResult, ToolSpec, TurnContext, TurnId, TurnStatus,
+    CORE_PLUGIN, CORE_TOOLS, ChatEvent, ChatFinish, ChatMessage, ChatModel, ChatRequest,
+    EngineEvent, PluginId, TokenUsage, ToolCall, ToolContent, ToolResult, ToolSpec, TurnContext,
+    TurnId, TurnStatus,
 };
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
-use super::calls::{CallReader, error_result, result_text};
+use super::calls::{CallReader, error_result, result_text, text_result};
 use super::ports::{PlanGate, Reviewed, ToolExecutor, Verdict};
 use super::prompt;
 use super::skills::{self, LOAD_SKILL, Skills, load_skill_schema};
+use crate::ui_show::{self, UI_SHOW};
 
 /// Tool steps per turn before the model must wrap up (spec §6.2).
 pub(crate) const MAX_STEPS: usize = 12;
@@ -94,13 +96,15 @@ async fn turn(
     let mut specs: Vec<ToolSpec> = Vec::new();
     for tool in registered {
         // A core tool's name stays the core's.
-        if tool.spec.name == LOAD_SKILL || owners.contains_key(&tool.spec.name) {
+        if CORE_TOOLS.contains(&tool.spec.name.as_str()) || owners.contains_key(&tool.spec.name) {
             tracing::warn!(tool = %tool.spec.name, plugin = %tool.plugin_id.as_str(), "tool name already taken");
             continue;
         }
         owners.insert(tool.spec.name.clone(), tool.plugin_id);
         specs.push(tool.spec);
     }
+    owners.insert(UI_SHOW.to_owned(), PluginId::new(CORE_PLUGIN));
+    specs.push(ui_show::spec());
     if !skills.is_empty() {
         owners.insert(LOAD_SKILL.to_owned(), PluginId::new(CORE_PLUGIN));
         specs.push(ToolSpec {
@@ -281,8 +285,17 @@ async fn execute(
     call: &ToolCall,
     cancel: &CancellationToken,
 ) -> Result<ToolResult, Stop> {
-    if call.tool == LOAD_SKILL && call.plugin_id.as_str() == CORE_PLUGIN {
-        return race(cancel, skills::load(&parts.skills, call)).await;
+    if call.plugin_id.as_str() == CORE_PLUGIN {
+        if call.tool == LOAD_SKILL {
+            return race(cancel, skills::load(&parts.skills, call)).await;
+        }
+        // `ui.show` only checks the view here: the orchestrator opens it.
+        if call.tool == UI_SHOW {
+            return Ok(match ui_show::view(call) {
+                Ok(_) => text_result(&call.id, "shown".to_owned()),
+                Err(err) => error_result(&call.id, &format!("unknown view: {err}")),
+            });
+        }
     }
     tokio::select! {
         biased;

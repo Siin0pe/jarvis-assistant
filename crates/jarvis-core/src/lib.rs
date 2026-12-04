@@ -1,9 +1,10 @@
 //! Jarvis agent engine.
 //!
-//! Hosts the agent loop, [`AgentLoop`] (JAR-46), and the sentence splitter
-//! for the voice (JAR-45). Will host the orchestrator (JAR-47), the model
-//! profiles (JAR-43), the tool registry (JAR-7), the permission gate
-//! (JAR-8), sessions and memory.
+//! Hosts the [`Orchestrator`], which conducts the turns and publishes them on
+//! the [`EventBus`] (JAR-47), the agent loop, [`AgentLoop`] (JAR-46), and the
+//! sentence splitter for the voice (JAR-45). Will host the model profiles
+//! (JAR-43), the tool registry (JAR-7), the permission gate (JAR-8),
+//! sessions and memory.
 //!
 //! # Example
 //!
@@ -16,8 +17,13 @@
 //! ```
 
 mod agent;
+mod events;
+mod orchestrator;
 mod sentence;
+mod ui_show;
 
 pub use agent::{AgentLoop, PlanGate, RegisteredTool, Reviewed, ToolExecutor, Verdict};
+pub use events::EventBus;
 pub use jarvis_protocol::PROTOCOL_VERSION;
+pub use orchestrator::{Orchestrator, OrchestratorConfig, Profiles};
 pub use sentence::SentenceSplitter;
