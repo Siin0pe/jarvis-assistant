@@ -1,11 +1,14 @@
 //! [`EventBus`]: the core publishes typed events, the HUD, the CLI and the
 //! plugins subscribe (spec §5, principle 6; §6.7).
 
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::Arc;
 use std::time::Instant;
 
 use jarvis_protocol::{Event, EventEnvelope, TurnId};
+use parking_lot::Mutex;
 use tokio::sync::mpsc;
+
+use crate::clock;
 
 /// Publishes the core's events to every subscriber, in one order.
 ///
@@ -69,34 +72,25 @@ impl EventBus {
     #[must_use]
     pub fn subscribe(&self) -> mpsc::UnboundedReceiver<EventEnvelope> {
         let (sender, receiver) = mpsc::unbounded_channel();
-        self.lock().subscribers.push(sender);
+        self.inner.state.lock().subscribers.push(sender);
         receiver
     }
 
     /// Publishes `event`, with the turn it belongs to.
     pub fn publish(&self, turn_id: Option<TurnId>, event: Event) {
         // Sending to an unbounded channel never waits: the lock is short.
-        let mut state = self.lock();
+        let mut state = self.inner.state.lock();
         state.seq += 1;
         let envelope = EventEnvelope {
             seq: state.seq,
             // Saturates after 584 million years of uptime.
-            ts_ms: u64::try_from(self.inner.started.elapsed().as_millis()).unwrap_or(u64::MAX),
+            ts_ms: clock::millis(self.inner.started.elapsed()),
             turn_id,
             event,
         };
         state
             .subscribers
             .retain(|subscriber| subscriber.send(envelope.clone()).is_ok());
-    }
-
-    fn lock(&self) -> MutexGuard<'_, State> {
-        // A panic while publishing leaves the state whole: a number and a
-        // list. The bus keeps working.
-        self.inner
-            .state
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -142,6 +136,6 @@ mod tests {
         let gone = bus.subscribe();
         drop(gone);
         bus.publish(None, Event::VoiceOutput { enabled: true });
-        assert_eq!(bus.lock().subscribers.len(), 0);
+        assert_eq!(bus.inner.state.lock().subscribers.len(), 0);
     }
 }

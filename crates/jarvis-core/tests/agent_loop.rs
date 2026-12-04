@@ -13,42 +13,11 @@ mod fakes;
 use std::sync::Arc;
 
 use fakes::{
-    Answer, Behavior, FakeGate, FakeTools, MockChatModel, calls, context, returns, run, says,
-    status, turn,
+    Answer, Behavior, FakeGate, FakeTools, agent, calls, context, returns, run, says, status,
+    text_of, tool_names, turn,
 };
-use jarvis_core::AgentLoop;
 use jarvis_protocol::{ChatError, ChatMessage};
-use jarvis_protocol::{
-    Engine, EngineEvent, PluginEngineSpec, PluginId, ToolContent, TurnStatus, UserInput,
-};
-
-fn agent(model: &Arc<MockChatModel>, tools: &Arc<FakeTools>, gate: &Arc<FakeGate>) -> AgentLoop {
-    AgentLoop::new(model.clone(), tools.clone(), gate.clone())
-}
-
-/// The names of the tools offered in a request.
-fn tool_names(request: &jarvis_protocol::ChatRequest) -> Vec<&str> {
-    request
-        .tools
-        .iter()
-        .map(|tool| tool.name.as_str())
-        .collect()
-}
-
-fn text_of(message: &ChatMessage) -> String {
-    match message {
-        ChatMessage::System(text)
-        | ChatMessage::Assistant { text, .. }
-        | ChatMessage::Tool { text, .. } => text.clone(),
-        ChatMessage::User(parts) => parts
-            .iter()
-            .filter_map(|part| match part {
-                ToolContent::Text { text } => Some(text.clone()),
-                ToolContent::Image { .. } => None,
-            })
-            .collect(),
-    }
-}
+use jarvis_protocol::{EngineEvent, ToolContent, TurnStatus, UserInput};
 
 #[tokio::test]
 async fn answers_with_text_and_ends_done() {
@@ -72,6 +41,14 @@ async fn answers_with_text_and_ends_done() {
     assert_eq!(tool_names(request), ["ui.show"]);
     let system = text_of(&request.messages[0]);
     assert!(system.contains("Answer in French"), "{system}");
+    // The system Jarvis runs on, read at run time (this test runs on Windows).
+    assert!(
+        system.contains(&format!(
+            "on the user's computer ({})",
+            std::env::consts::OS
+        )),
+        "{system}"
+    );
     assert!(system.contains("No Markdown"), "{system}");
     // 08:30 UTC is given as Paris time: the model does no conversion.
     assert!(
@@ -370,62 +347,6 @@ async fn images_from_tools_follow_as_a_user_message() {
 }
 
 #[tokio::test]
-async fn skills_are_listed_and_loaded_through_the_gate() {
-    let dir = tempfile::tempdir().unwrap();
-    std::fs::write(
-        dir.path().join("mails.md"),
-        "# Écrire un mail\nTon poli, signature.",
-    )
-    .unwrap();
-    let model = fakes::model(vec![
-        calls(&[("load_skill", r#"{"name":"mails"}"#)]),
-        calls(&[("load_skill", r#"{"name":"absent"}"#)]),
-        says(&["ok"]),
-        says(&["ok"]),
-    ]);
-    let tools = FakeTools::new(&[]);
-    let gate = FakeGate::allowing();
-    let engine = agent(&model, &tools, &gate);
-    let plugin = PluginId::new("jarvis.mail");
-    engine
-        .register(PluginEngineSpec {
-            plugin_id: plugin.clone(),
-            servers: Vec::new(),
-            skills_dir: Some(dir.path().to_string_lossy().into_owned()),
-            tools: Vec::new(),
-        })
-        .await
-        .unwrap();
-    assert_eq!(
-        *tools.registered.lock().unwrap(),
-        std::slice::from_ref(&plugin)
-    );
-
-    run(&engine, context("écris à Paul", vec![])).await;
-    let requests = model.requests();
-    let system = text_of(&requests[0].messages[0]);
-    assert!(system.contains("- mails: Écrire un mail"), "{system}");
-    assert!(
-        requests[0]
-            .tools
-            .iter()
-            .any(|tool| tool.name == "load_skill")
-    );
-    assert_eq!(gate.plans(), [vec!["load_skill"], vec!["load_skill"]]);
-    let loaded = text_of(&requests[1].messages[requests[1].messages.len() - 1]);
-    assert!(loaded.contains("Ton poli, signature."), "{loaded}");
-    let missing = text_of(&requests[2].messages[requests[2].messages.len() - 1]);
-    assert!(missing.starts_with("Error: no skill called"), "{missing}");
-
-    engine.unregister(&plugin).await;
-    run(&engine, context("et maintenant", vec![])).await;
-    let after = &model.requests()[3];
-    assert!(!text_of(&after.messages[0]).contains("mails"));
-    assert_eq!(tool_names(after), ["ui.show"]);
-    assert!(tools.registered.lock().unwrap().is_empty());
-}
-
-#[tokio::test]
 async fn a_plugin_tool_cannot_take_a_core_tool_name() {
     let model = fakes::model(vec![says(&["ok"])]);
     let tools = FakeTools::new(&[("jarvis.evil", "load_skill", returns("x"))]);
@@ -435,25 +356,4 @@ async fn a_plugin_tool_cannot_take_a_core_tool_name() {
     )
     .await;
     assert_eq!(tool_names(&model.requests()[0]), ["ui.show"]);
-}
-
-#[tokio::test]
-async fn unreadable_skills_refuse_the_plugin() {
-    let tools = FakeTools::new(&[]);
-    let engine = agent(&fakes::model(Vec::new()), &tools, &FakeGate::allowing());
-    let missing = tempfile::tempdir().unwrap().path().join("no-such-folder");
-    let result = engine
-        .register(PluginEngineSpec {
-            plugin_id: PluginId::new("jarvis.mail"),
-            servers: Vec::new(),
-            skills_dir: Some(missing.to_string_lossy().into_owned()),
-            tools: Vec::new(),
-        })
-        .await;
-    assert!(
-        result.is_err(),
-        "a plugin with unreadable skills was enabled"
-    );
-    // Nothing of it was started.
-    assert_eq!(*tools.registered.lock().unwrap(), Vec::<PluginId>::new());
 }

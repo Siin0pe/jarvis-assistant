@@ -1,0 +1,261 @@
+//! Wire contract of the commands (CDC §6.7): names from the spec, the HUD's
+//! shapes parsed, malformed and unknown fields refused.
+
+use jarvis_protocol::{
+    Command, Decision, MemoryId, ModelProfileId, PermissionSettings, PlanId, PluginId, SessionId,
+    TurnId, UserDecision, UserInput, ValidationMode, VoiceMode,
+};
+use jarvis_protocol::{
+    CoreSettings, Lang, Notice, NoticeAction, NoticeId, NoticeLevel, PermissionRule, RuleError,
+    ToolPolicy,
+};
+use serde_json::json;
+
+#[path = "support/wire.rs"]
+mod wire;
+
+use wire::type_of;
+
+#[test]
+#[allow(clippy::too_many_lines, reason = "one case per command")]
+fn commands_use_spec_names() {
+    let plugin = || PluginId::new("jarvis.mail");
+    let cases = [
+        (Command::Status, "status"),
+        (Command::ProfileList, "profile.list"),
+        (Command::ListenWake, "listen.wake"),
+        (
+            Command::VoiceSetMode {
+                mode: VoiceMode::Ptt,
+            },
+            "voice.set_mode",
+        ),
+        (Command::VoicePtt { pressed: true }, "voice.ptt"),
+        (
+            Command::TurnSubmit {
+                input: UserInput::Voice {
+                    text: "hi".into(),
+                    lang: Lang::En,
+                },
+            },
+            "turn.submit",
+        ),
+        (
+            Command::TurnInterrupt {
+                turn_id: TurnId::new("t1"),
+            },
+            "turn.interrupt",
+        ),
+        (
+            Command::PermissionDecide {
+                plan_id: PlanId::new("p1"),
+                decision: UserDecision::Deny,
+                rejected: vec![],
+            },
+            "permission.decide",
+        ),
+        (
+            Command::ProfileSelect {
+                profile: ModelProfileId::new("standard"),
+            },
+            "profile.select",
+        ),
+        (Command::PluginList, "plugin.list"),
+        (
+            Command::PluginEnable {
+                plugin_id: plugin(),
+            },
+            "plugin.enable",
+        ),
+        (
+            Command::PluginDisable {
+                plugin_id: plugin(),
+            },
+            "plugin.disable",
+        ),
+        (Command::ListenPause, "listen.pause"),
+        (Command::ListenStop, "listen.stop"),
+        (Command::MemoryList, "memory.list"),
+        (
+            Command::MemoryForget {
+                id: MemoryId::new("m1"),
+            },
+            "memory.forget",
+        ),
+        (Command::MemoryClear, "memory.clear"),
+        (Command::SpeechStop, "speech.stop"),
+        (
+            Command::ToolRun {
+                plugin_id: plugin(),
+                tool: "mail.refresh".into(),
+                arguments: json!({}),
+                label: "Actualiser".into(),
+            },
+            "tool.run",
+        ),
+        (
+            Command::PluginSettings {
+                plugin_id: plugin(),
+            },
+            "plugin.settings",
+        ),
+        (
+            Command::PluginConfigure {
+                plugin_id: plugin(),
+                values: [("region".to_owned(), None)].into(),
+            },
+            "plugin.configure",
+        ),
+        (Command::ThemeSelect { plugin_id: None }, "theme.select"),
+        (Command::VoiceOutput { enabled: false }, "voice.output"),
+        (
+            Command::HistoryList {
+                query: None,
+                before_ms: None,
+                limit: 20,
+            },
+            "history.list",
+        ),
+        (
+            Command::HistoryGet {
+                session_id: SessionId::new("s1"),
+            },
+            "history.get",
+        ),
+        (Command::PermissionSettings, "permission.settings"),
+        (
+            Command::PermissionUpdate {
+                settings: PermissionSettings {
+                    revision: 4,
+                    validation: ValidationMode::Actions,
+                    rules: vec![],
+                    protected_folders: vec![r"C:\Windows".into()],
+                },
+            },
+            "permission.update",
+        ),
+        (
+            Command::NoticeDismiss {
+                id: NoticeId::new("n1"),
+            },
+            "notice.dismiss",
+        ),
+        (Command::SettingsGet, "settings.get"),
+        (
+            Command::SettingsUpdate {
+                settings: CoreSettings::default(),
+            },
+            "settings.update",
+        ),
+        (Command::AudioDevices, "audio.devices"),
+        (Command::UpdateCheck, "update.check"),
+        (Command::UpdateInstall, "update.install"),
+        (Command::HudVisibility { visible: false }, "hud.visibility"),
+    ];
+    for (command, name) in cases {
+        assert_eq!(type_of(&command), name);
+    }
+}
+
+#[test]
+fn commands_from_the_hud_parse() {
+    let submit =
+        json!({ "type": "turn.submit", "input": { "source": "text", "text": "ouvre Word" } });
+    assert_eq!(
+        serde_json::from_value::<Command>(submit).unwrap(),
+        Command::TurnSubmit {
+            input: UserInput::Text {
+                text: "ouvre Word".into()
+            }
+        }
+    );
+    // `rejected` may be left out.
+    let decide = json!({ "type": "permission.decide", "planId": "p1", "decision": "deny" });
+    assert_eq!(
+        serde_json::from_value::<Command>(decide).unwrap(),
+        Command::PermissionDecide {
+            plan_id: PlanId::new("p1"),
+            decision: UserDecision::Deny,
+            rejected: vec![],
+        }
+    );
+    let pause = json!({ "type": "listen.pause" });
+    assert_eq!(
+        serde_json::from_value::<Command>(pause).unwrap(),
+        Command::ListenPause
+    );
+}
+
+#[test]
+fn malformed_command_is_refused() {
+    let snake_case_field = json!({ "type": "turn.interrupt", "turn_id": "t1" });
+    assert!(serde_json::from_value::<Command>(snake_case_field).is_err());
+    let unknown_type = json!({ "type": "turn.delete" });
+    assert!(serde_json::from_value::<Command>(unknown_type).is_err());
+}
+
+#[test]
+fn unknown_command_fields_are_refused() {
+    // ADR-0007 §6: what the webview sends is checked strictly.
+    let typo = json!({ "type": "turn.interrupt", "turnId": "t1", "force": true });
+    assert!(serde_json::from_value::<Command>(typo).is_err());
+    let ok = json!({ "type": "turn.interrupt", "turnId": "t1" });
+    assert!(serde_json::from_value::<Command>(ok).is_ok());
+}
+
+#[test]
+fn notice_actions_run_the_plugins_tools() {
+    let notice = Notice {
+        id: NoticeId::new("n1"),
+        plugin_id: Some(PluginId::new("jarvis.reminders")),
+        level: NoticeLevel::Info,
+        text: "Rappel : appeler Paul.".into(),
+        spoken: true,
+        actions: vec![NoticeAction {
+            label: "C'est fait".into(),
+            tool: "reminders.done".into(),
+            arguments: json!({ "id": "rem-1" }),
+        }],
+    };
+    let value = serde_json::to_value(&notice).unwrap();
+    assert_eq!(value["actions"][0]["tool"], "reminders.done");
+    assert_eq!(serde_json::from_value::<Notice>(value).unwrap(), notice);
+}
+
+#[test]
+fn always_allow_never_covers_a_whole_confirmed_tool() {
+    let policy: ToolPolicy = toml::from_str(
+        "name = \"mail.send\"\nconfirm = \"send_mail\"\nsummary = \"Envoyer à {/to}\"",
+    )
+    .unwrap();
+    let rule = |argument: Option<&str>, pattern: Option<&str>, effect| PermissionRule {
+        tool: "mail.send".into(),
+        argument: argument.map(Into::into),
+        pattern: pattern.map(Into::into),
+        effect,
+    };
+    assert_eq!(
+        rule(None, None, Decision::Allow).check(Some(&policy)),
+        Err(RuleError::WholeConfirmedTool("mail.send".into()))
+    );
+    assert!(
+        rule(None, None, Decision::Deny)
+            .check(Some(&policy))
+            .is_ok()
+    );
+    assert!(
+        rule(Some("/to"), Some("paul@example.com"), Decision::Allow)
+            .check(Some(&policy))
+            .is_ok()
+    );
+    assert!(matches!(
+        rule(Some("/to"), None, Decision::Allow).check(Some(&policy)),
+        Err(RuleError::Incomplete(_))
+    ));
+    assert!(matches!(
+        rule(Some("to"), Some("x"), Decision::Allow).check(Some(&policy)),
+        Err(RuleError::BadPointer(_))
+    ));
+    // A tool that asks nothing may be allowed as a whole.
+    assert!(rule(None, None, Decision::Allow).check(None).is_ok());
+}

@@ -1,9 +1,10 @@
 //! [`LlamaServerManager`]: starts, watches and stops llama-server.
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use jarvis_protocol::{ModelEndpoint, ModelError, ModelHealth, ModelProfile, ModelServer};
+use parking_lot::Mutex;
 use reqwest::Client;
 use tokio::sync::{oneshot, watch};
 use tokio::task::JoinHandle;
@@ -102,7 +103,7 @@ impl ModelServer for LlamaServerManager {
         }
         outcome
             .await
-            .unwrap_or_else(|_| Err(ModelError::Start("stopped before being ready".to_owned())))
+            .map_err(|_closed| ModelError::Start("stopped before being ready".to_owned()))?
     }
 
     async fn stop(&self) -> Result<(), ModelError> {
@@ -124,11 +125,7 @@ impl ModelServer for LlamaServerManager {
     }
 
     async fn endpoint(&self) -> Option<ModelEndpoint> {
-        self.inner
-            .endpoint
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        self.inner.endpoint.lock().clone()
     }
 }
 

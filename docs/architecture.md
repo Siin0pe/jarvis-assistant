@@ -3,7 +3,7 @@
 This page describes how Jarvis fits together. Each part says whether it is **built** or **planned**.
 The detailed requirements live in the project specification ("Jarvis — Cahier des charges", referred to as the *spec*, with its section numbers). The Linear tickets (team JAR) are the most up-to-date plan: when they differ from the spec, the tickets win.
 
-Last updated: 2026-12-03, after JAR-5.
+Last updated: 2026-12-04, after JAR-43.
 
 ## Overview
 
@@ -42,7 +42,7 @@ Design principles (spec §5):
 | Crate | Kind | Role | Status |
 |---|---|---|---|
 | `jarvis-protocol` | lib | Shared types, events and traits (`Engine`, `VoiceLink`, `ModelServer`, `ChatModel`) and mocks. Source of the TypeScript bindings | Built (JAR-2). Mocks behind the `mock` feature |
-| `jarvis-core` | lib | Orchestrator, session manager, event bus, agent loop, sentence splitter, tool registry, permission gate, plugin host, model profiles, memory | Orchestrator and event bus (JAR-47), agent loop (JAR-46) and sentence splitter (JAR-45) built. Content: JAR-7 to JAR-10, `ProfileManager` in JAR-43 |
+| `jarvis-core` | lib | Orchestrator, session manager, event bus, agent loop, sentence splitter, tool registry, permission gate, plugin host, model profiles, memory | Orchestrator and event bus (JAR-47), agent loop (JAR-46), sentence splitter (JAR-45) and `ProfileManager` (JAR-43) built. Content: JAR-7 to JAR-10 |
 | `jarvis-storage` | lib | Data folder, `config.toml` and `permissions.toml`, SQLite database of sessions, turns and memory, secrets in the Windows Credential Manager | Built (JAR-4) |
 | `jarvis-model` | lib | `LlamaServerManager`: starts, watches and restarts the local llama-server ([ADR-0013](decisions/ADR-0013-model-server-supervision.md)). `LlamaClient`: streamed chat requests to it; `LocalModel`: both behind the `ChatModel` trait | Built (JAR-5, JAR-44) |
 | `jarvis-voice` | lib | Audio capture, wake word, VAD, speech recognition, synthesis, listening states | Built as an empty crate. Content: JAR-12 to JAR-16 |
@@ -116,7 +116,7 @@ The `SentenceSplitter` in `jarvis-core` groups the answer's text deltas into sen
 
 ## Model server
 
-Status: **built** in `jarvis-model` (JAR-5) for starting and supervising the server ([ADR-0013](decisions/ADR-0013-model-server-supervision.md)); profile switching is JAR-43; the chat client is `LlamaClient` (JAR-44). Model choices from spec §6.3, to be confirmed by the S1 spike (JAR-41).
+Status: **built** in `jarvis-model` (JAR-5) for starting and supervising the server ([ADR-0013](decisions/ADR-0013-model-server-supervision.md)); profile switching is built in `jarvis-core` (`ProfileManager`, JAR-43, [ADR-0018](decisions/ADR-0018-profile-manager.md)), the active profile kept in `config.toml` through `ConfigProfiles`; the chat client is `LlamaClient` (JAR-44). Model choices from spec §6.3, to be confirmed by the S1 spike (JAR-41).
 
 | Setting | Value |
 |---|---|
@@ -187,7 +187,7 @@ Before a step that changes something, Jarvis says what it will do (« Je vais…
 
 ## Notices
 
-Status: **planned** (core, with JAR-6).
+Status: **partly built**: the core publishes its own notices (a failed model switch, JAR-43); plugin notices come with the plugin host (JAR-7), and saying a spoken notice as a turn of its own is still planned.
 
 Notices (`notice`) tell the user something without being asked: a plugin disabled after three crashes, an update ready, or a plugin's notification, sent by its MCP server as `notifications/jarvis/notice` with the `notify` permission. A plugin's notice can carry buttons that run its own tools (`tool.run`, announced and validated like any call), and a tag: a later notice with the same tag replaces it, and `notifications/jarvis/notice_clear` closes it (`notice.closed`).
 

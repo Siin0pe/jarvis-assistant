@@ -117,3 +117,24 @@ async fn a_tool_that_never_answers_stops_after_30_s() {
     );
     assert_eq!(status(&events).0, TurnStatus::Done);
 }
+
+#[tokio::test]
+async fn a_dropped_stream_stops_the_turn() {
+    // Nobody reads the turn any more: the loop stops as on a cancel, and
+    // the tool it was about to run is never called.
+    let model = fakes::model(vec![calls(&[("files.search", "{}")]), says(&["ok"])]);
+    let tools = FakeTools::new(&[("jarvis.files", "files.search", Behavior::Hangs)]);
+    let engine = AgentLoop::new(model.clone(), tools.clone(), FakeGate::allowing());
+    drop(engine.run_turn(context("x", vec![]), CancellationToken::new()));
+
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while model.requests().is_empty() {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the turn never asked the model");
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(tools.called(), Vec::<String>::new());
+    assert_eq!(model.requests().len(), 1);
+}

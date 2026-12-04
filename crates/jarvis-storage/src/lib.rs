@@ -28,10 +28,12 @@ pub mod config;
 pub mod database;
 pub mod error;
 pub mod paths;
+pub mod profiles;
 pub mod secrets;
 
 pub use config::{Config, load_permissions, save_permissions};
 pub use database::{Database, HistoryQuery};
 pub use error::{Result, StorageError};
 pub use paths::{DATA_DIR_ENV, DataDir};
+pub use profiles::ConfigProfiles;
 pub use secrets::{SERVICE, Secrets};

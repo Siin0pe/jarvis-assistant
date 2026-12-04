@@ -28,14 +28,16 @@ pub(super) async fn run(
                     reason: failure.to_string(),
                 });
             }
-            // The caller may have given up waiting: nothing to tell then.
-            let _ = started.send(Err(failure.into()));
+            if started.send(Err(failure.into())).is_err() {
+                tracing::debug!("the start failed after its caller stopped waiting");
+            }
             return;
         }
     };
     inner.ready(running.endpoint.clone());
-    // As above: the caller may have given up waiting.
-    let _ = started.send(Ok(()));
+    if started.send(Ok(())).is_err() {
+        tracing::debug!("the server is ready after its caller stopped waiting");
+    }
 
     let max_restarts = inner.config.timings.max_restarts;
     let mut restarts = 0_u32;

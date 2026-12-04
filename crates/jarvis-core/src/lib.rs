@@ -17,8 +17,10 @@
 //! ```
 
 mod agent;
+mod clock;
 mod events;
 mod orchestrator;
+mod profiles;
 mod sentence;
 mod ui_show;
 
@@ -26,4 +28,5 @@ pub use agent::{AgentLoop, PlanGate, RegisteredTool, Reviewed, ToolExecutor, Ver
 pub use events::EventBus;
 pub use jarvis_protocol::PROTOCOL_VERSION;
 pub use orchestrator::{Orchestrator, OrchestratorConfig, Profiles};
+pub use profiles::{ProfileError, ProfileManager};
 pub use sentence::SentenceSplitter;

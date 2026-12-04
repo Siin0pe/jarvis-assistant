@@ -13,6 +13,7 @@ jarvis-protocol.workspace = true
 async-trait.workspace = true
 futures.workspace = true
 getrandom.workspace = true
+parking_lot.workspace = true
 process-wrap.workspace = true
 reqwest.workspace = true
 sse-stream.workspace = true

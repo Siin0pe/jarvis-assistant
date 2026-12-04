@@ -1,0 +1,265 @@
+//! [`ProfileManager`]: which model profile runs, and switching to another
+//! one without losing the session (EF-12, JAR-43). The design has
+//! `Orchestrator → ProfileManager → ModelServer`: the manager implements the
+//! orchestrator's [`Profiles`] port and drives the server through
+//! [`ModelServer`]; the profiles are kept through [`ProfileStore`].
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use async_trait::async_trait;
+use jarvis_protocol::{
+    CommandError, Event, Lang, ModelError, ModelProfile, ModelProfileId, ModelServer, Notice,
+    NoticeId, NoticeLevel, ProfileStore, StoreError,
+};
+use parking_lot::Mutex;
+use uuid::Uuid;
+
+use crate::events::EventBus;
+use crate::orchestrator::Profiles;
+
+/// Why the profiles cannot be used at start.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ProfileError {
+    /// `config.toml` cannot be read.
+    #[error(transparent)]
+    Store(#[from] StoreError),
+    /// `config.toml` has no profile: there is no model to run.
+    #[error("config.toml has no model profile")]
+    NoProfile,
+    /// The saved active profile is no longer in `config.toml`. It is not
+    /// replaced by another one in silence: the user chose it.
+    #[error("the active profile {0} is not in config.toml")]
+    UnknownActive(ModelProfileId),
+}
+
+/// The model profiles: the active one, the list, and the switch.
+///
+/// A switch runs in the background: `select` returns once it is accepted,
+/// then `profile.changed` follows when the new model is ready, or a notice
+/// when it fails and the previous model runs again. One switch at a time;
+/// choosing the active profile does nothing.
+#[derive(Debug, Clone)]
+pub struct ProfileManager {
+    inner: Arc<Inner>,
+}
+
+struct Inner {
+    server: Arc<dyn ModelServer>,
+    store: Arc<dyn ProfileStore>,
+    bus: EventBus,
+    /// Language of the notices: the answers' language (EF-03).
+    language: Lang,
+    state: Mutex<State>,
+    switching: AtomicBool,
+}
+
+impl std::fmt::Debug for Inner {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Inner")
+            .field("language", &self.language)
+            .field("switching", &self.switching)
+            .finish_non_exhaustive()
+    }
+}
+
+#[derive(Debug)]
+struct State {
+    profiles: Vec<ModelProfile>,
+    active: ModelProfile,
+}
+
+impl ProfileManager {
+    /// Reads the saved profiles. The active one is the saved choice, or the
+    /// first profile when none was made (JAR-43, step 6). Blocking file I/O:
+    /// called once, at start.
+    ///
+    /// # Errors
+    ///
+    /// [`ProfileError`] when the profiles cannot be read, there is none, or
+    /// the saved choice names a profile that no longer exists.
+    pub fn load(
+        server: Arc<dyn ModelServer>,
+        store: Arc<dyn ProfileStore>,
+        bus: EventBus,
+        language: Lang,
+    ) -> Result<Self, ProfileError> {
+        let saved = store.load()?;
+        let active = match &saved.active {
+            Some(name) => saved
+                .profiles
+                .iter()
+                .find(|profile| &profile.name == name)
+                .ok_or_else(|| ProfileError::UnknownActive(name.clone()))?,
+            None => saved.profiles.first().ok_or(ProfileError::NoProfile)?,
+        }
+        .clone();
+        Ok(Self {
+            inner: Arc::new(Inner {
+                server,
+                store,
+                bus,
+                language,
+                state: Mutex::new(State {
+                    profiles: saved.profiles,
+                    active,
+                }),
+                switching: AtomicBool::new(false),
+            }),
+        })
+    }
+
+    /// Starts the model server on the active profile (start of Jarvis).
+    ///
+    /// # Errors
+    ///
+    /// The [`ModelError`] of the server; its state is also published as
+    /// `model.health`.
+    pub async fn start(&self) -> Result<(), ModelError> {
+        let profile = self.inner.state.lock().active.clone();
+        self.inner.server.start(&profile).await
+    }
+}
+
+#[async_trait]
+impl Profiles for ProfileManager {
+    fn active(&self) -> ModelProfile {
+        self.inner.state.lock().active.clone()
+    }
+
+    fn all(&self) -> Vec<ModelProfile> {
+        self.inner.state.lock().profiles.clone()
+    }
+
+    async fn select(&self, profile: &ModelProfileId) -> Result<(), CommandError> {
+        let (previous, next) = {
+            let state = self.inner.state.lock();
+            let next = state
+                .profiles
+                .iter()
+                .find(|known| &known.name == profile)
+                .ok_or_else(|| CommandError::UnknownProfile {
+                    profile: profile.clone(),
+                })?
+                .clone();
+            (state.active.clone(), next)
+        };
+        if next.name == previous.name {
+            return Ok(());
+        }
+        if self.inner.switching.swap(true, Ordering::AcqRel) {
+            return Err(CommandError::InvalidArgument {
+                reason: "a model switch is already running".to_owned(),
+            });
+        }
+        let inner = Arc::clone(&self.inner);
+        let switch = tokio::spawn(async move { inner.switch(previous, next).await });
+        // A guard waits for the switch: it always ends the switch, and a
+        // panic still gets a notice instead of a silent stop.
+        let inner = Arc::clone(&self.inner);
+        tokio::spawn(async move {
+            let ended = switch.await;
+            inner.switching.store(false, Ordering::Release);
+            if let Err(err) = ended {
+                tracing::error!(error = %err, "the model switch task failed");
+                inner.notify(NoticeLevel::Error, texts::broken(inner.language));
+            }
+        });
+        Ok(())
+    }
+}
+
+impl Inner {
+    /// Restarts the server on `next`; on failure, back on `previous`.
+    async fn switch(&self, previous: ModelProfile, next: ModelProfile) {
+        if let Err(err) = self.server.start(&next).await {
+            tracing::warn!(profile = %next.name, error = %err, "cannot start the profile");
+            let text = match self.server.start(&previous).await {
+                Ok(()) => texts::stayed(self.language, &next.name, &previous.name),
+                Err(err) => {
+                    tracing::error!(profile = %previous.name, error = %err, "cannot restart the previous profile");
+                    texts::neither(self.language, &next.name, &previous.name)
+                }
+            };
+            self.notify(NoticeLevel::Error, text);
+            return;
+        }
+        self.state.lock().active = next.clone();
+        // The model runs on the new profile whatever happens to the file:
+        // a failed record is reported, the switch stands.
+        let store = Arc::clone(&self.store);
+        let name = next.name.clone();
+        let recorded = tokio::task::spawn_blocking(move || store.save_active(&name)).await;
+        let failure = match recorded {
+            Ok(Ok(())) => None,
+            Ok(Err(err)) => Some(err.to_string()),
+            Err(err) => Some(err.to_string()),
+        };
+        if let Some(err) = failure {
+            tracing::error!(profile = %next.name, error = %err, "cannot record the active profile");
+            self.notify(
+                NoticeLevel::Warning,
+                texts::not_recorded(self.language, &next.name),
+            );
+        }
+        self.bus
+            .publish(None, Event::ProfileChanged { profile: next.name });
+    }
+
+    /// Publishes a notice of Jarvis itself, said aloud: a switch may have
+    /// been asked by voice, with the HUD hidden.
+    fn notify(&self, level: NoticeLevel, text: String) {
+        let notice = Notice {
+            id: NoticeId::new(Uuid::now_v7().to_string()),
+            plugin_id: None,
+            level,
+            text,
+            spoken: true,
+            actions: Vec::new(),
+        };
+        self.bus.publish(None, Event::Notice { notice });
+    }
+}
+
+/// The notices' text, in the answers' language.
+mod texts {
+    use jarvis_protocol::{Lang, ModelProfileId};
+
+    pub(super) fn stayed(lang: Lang, next: &ModelProfileId, previous: &ModelProfileId) -> String {
+        match lang {
+            Lang::Fr => format!(
+                "Le modèle « {next} » n'a pas pu démarrer, je reste sur le modèle « {previous} »."
+            ),
+            Lang::En => {
+                format!("The model “{next}” could not start, I am staying on “{previous}”.")
+            }
+        }
+    }
+
+    pub(super) fn neither(lang: Lang, next: &ModelProfileId, previous: &ModelProfileId) -> String {
+        match lang {
+            Lang::Fr => format!(
+                "Le modèle « {next} » n'a pas pu démarrer, et le modèle « {previous} » non plus."
+            ),
+            Lang::En => format!("Neither the model “{next}” nor “{previous}” could start."),
+        }
+    }
+
+    pub(super) fn not_recorded(lang: Lang, next: &ModelProfileId) -> String {
+        match lang {
+            Lang::Fr => format!(
+                "Je suis passé au modèle « {next} », mais je n'ai pas pu enregistrer ce choix."
+            ),
+            Lang::En => {
+                format!("I switched to the model “{next}”, but could not save this choice.")
+            }
+        }
+    }
+
+    pub(super) fn broken(lang: Lang) -> String {
+        match lang {
+            Lang::Fr => "Le changement de modèle a échoué.".to_owned(),
+            Lang::En => "The model switch failed.".to_owned(),
+        }
+    }
+}

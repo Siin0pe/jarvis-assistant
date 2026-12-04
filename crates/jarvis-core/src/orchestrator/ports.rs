@@ -4,7 +4,8 @@
 use async_trait::async_trait;
 use jarvis_protocol::{CommandError, ModelProfile, ModelProfileId};
 
-/// The model profiles (EF-12), owned by the `ProfileManager` (JAR-43):
+/// The model profiles (EF-12), owned by the
+/// [`ProfileManager`](crate::ProfileManager) (JAR-43):
 /// `Orchestrator → ProfileManager → ModelServer` in the design. The
 /// orchestrator reads the active profile at each turn and passes
 /// `profile.list` and `profile.select` on.
@@ -16,12 +17,13 @@ pub trait Profiles: Send + Sync {
     /// Every profile of `config.toml`.
     fn all(&self) -> Vec<ModelProfile>;
 
-    /// Switches to `profile`. The orchestrator has already interrupted the
-    /// running turn. Returns once the switch is accepted: `profile.changed`
-    /// or a notice follows on the bus.
+    /// Switches to `profile`. The orchestrator has checked the name, then
+    /// interrupted the running turn. Returns once the switch is accepted:
+    /// `profile.changed` or a notice follows on the bus.
     ///
     /// # Errors
     ///
-    /// [`CommandError::UnknownProfile`] when no profile has that name.
+    /// [`CommandError::UnknownProfile`] when no profile has that name, and
+    /// [`CommandError::InvalidArgument`] while another switch runs.
     async fn select(&self, profile: &ModelProfileId) -> Result<(), CommandError>;
 }

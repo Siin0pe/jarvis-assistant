@@ -3,30 +3,27 @@
 //! They let the voice, HUD and plugin projects work before the real core.
 
 use std::collections::VecDeque;
-use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use async_trait::async_trait;
 use futures::stream::{self, BoxStream, StreamExt};
+use parking_lot::Mutex;
 use tokio::sync::{mpsc, watch};
 use tokio_util::sync::CancellationToken;
 
 use crate::chat::{ChatError, ChatEvent, ChatRequest};
-use crate::ids::{PluginId, TurnId};
-use crate::model::{ModelHealth, ModelProfile};
+use crate::ids::{ModelProfileId, PluginId, TurnId};
+use crate::model::{ModelHealth, ModelProfile, SavedProfiles};
 use crate::settings::{AudioDevice, CoreSettings};
 use crate::traits::{
     AnswerStream, ChatModel, Engine, EngineError, EngineEvent, ModelEndpoint, ModelError,
-    ModelServer, PluginEngineSpec, PluginNoticeMessage, TurnContext, VoiceError, VoiceLink,
+    ModelServer, PluginEngineSpec, PluginNoticeMessage, ProfileStore, StoreError, TurnContext,
+    VoiceError, VoiceLink,
 };
 use crate::turn::TurnStatus;
 use crate::voice::{Lang, ListenState, VoiceEvent, VoiceLevels, VoiceMode};
 
 pub mod scenarios;
-
-fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
-}
 
 /// Replays a script of events, one every `delay`, for every turn, and records
 /// the plugins registered.
@@ -72,15 +69,16 @@ impl MockEngine {
     }
 
     /// Sends a plugin notice to the core, as a plugin's MCP server would.
-    pub fn notify(&self, plugin_id: PluginId, notice: PluginNoticeMessage) {
-        // The receiver may be gone at the end of a test; not an error for a mock.
-        let _ = self.notices.send((plugin_id, notice));
+    /// Returns whether the core still listens: a test may have dropped the
+    /// receiver on purpose.
+    pub fn notify(&self, plugin_id: PluginId, notice: PluginNoticeMessage) -> bool {
+        self.notices.send((plugin_id, notice)).is_ok()
     }
 
     /// Plugins currently registered.
     #[must_use]
     pub fn plugins(&self) -> Vec<PluginEngineSpec> {
-        lock(&self.plugins).clone()
+        self.plugins.lock().clone()
     }
 }
 
@@ -115,18 +113,18 @@ impl Engine for MockEngine {
     }
 
     async fn register(&self, plugin: PluginEngineSpec) -> Result<(), EngineError> {
-        let mut plugins = lock(&self.plugins);
+        let mut plugins = self.plugins.lock();
         plugins.retain(|p| p.plugin_id != plugin.plugin_id);
         plugins.push(plugin);
         Ok(())
     }
 
     async fn unregister(&self, plugin_id: &PluginId) {
-        lock(&self.plugins).retain(|p| &p.plugin_id != plugin_id);
+        self.plugins.lock().retain(|p| &p.plugin_id != plugin_id);
     }
 
     fn take_notices(&self) -> Option<mpsc::UnboundedReceiver<(PluginId, PluginNoticeMessage)>> {
-        lock(&self.notice_receiver).take()
+        self.notice_receiver.lock().take()
     }
 }
 
@@ -164,22 +162,23 @@ impl Default for MockVoiceLink {
 }
 
 impl MockVoiceLink {
-    /// Sends an event to the core, as the voice chain would.
-    pub fn emit(&self, event: VoiceEvent) {
-        // The receiver may be gone at the end of a test; not an error for a mock.
-        let _ = self.sender.send(event);
+    /// Sends an event to the core, as the voice chain would. Returns
+    /// whether the core still listens: a test may have dropped the receiver
+    /// on purpose.
+    pub fn emit(&self, event: VoiceEvent) -> bool {
+        self.sender.send(event).is_ok()
     }
 
     /// Sentences spoken so far, with their turn and language.
     #[must_use]
     pub fn spoken(&self) -> Vec<(TurnId, String, Lang)> {
-        lock(&self.spoken).clone()
+        self.spoken.lock().clone()
     }
 
     /// Settings last applied by the core.
     #[must_use]
     pub fn settings(&self) -> Option<CoreSettings> {
-        lock(&self.settings).clone()
+        self.settings.lock().clone()
     }
 
     /// Sets the sound levels, as the voice chain would.
@@ -190,60 +189,60 @@ impl MockVoiceLink {
     /// Whether sound levels are reported.
     #[must_use]
     pub fn levels_reported(&self) -> bool {
-        *lock(&self.levels)
+        *self.levels.lock()
     }
 
     /// Number of `stop` calls.
     #[must_use]
     pub fn stops(&self) -> u32 {
-        *lock(&self.stops)
+        *self.stops.lock()
     }
 
     /// Current microphone mode.
     #[must_use]
     pub fn mode(&self) -> VoiceMode {
-        *lock(&self.mode)
+        *self.mode.lock()
     }
 
     /// Listening state last set by the core.
     #[must_use]
     pub fn listen_state(&self) -> ListenState {
-        *lock(&self.listen)
+        *self.listen.lock()
     }
 
     /// Whether the push-to-talk key is held.
     #[must_use]
     pub fn ptt_pressed(&self) -> bool {
-        *lock(&self.ptt)
+        *self.ptt.lock()
     }
 }
 
 #[async_trait]
 impl VoiceLink for MockVoiceLink {
     async fn speak(&self, text: String, turn_id: TurnId, lang: Lang) -> Result<(), VoiceError> {
-        lock(&self.spoken).push((turn_id, text, lang));
+        self.spoken.lock().push((turn_id, text, lang));
         Ok(())
     }
 
     async fn stop(&self) {
-        *lock(&self.stops) += 1;
+        *self.stops.lock() += 1;
     }
 
     async fn set_mode(&self, mode: VoiceMode) -> Result<(), VoiceError> {
-        *lock(&self.mode) = mode;
+        *self.mode.lock() = mode;
         Ok(())
     }
 
     async fn set_listen_state(&self, state: ListenState) {
-        *lock(&self.listen) = state;
+        *self.listen.lock() = state;
     }
 
     async fn push_to_talk(&self, pressed: bool) {
-        *lock(&self.ptt) = pressed;
+        *self.ptt.lock() = pressed;
     }
 
     async fn configure(&self, settings: &CoreSettings) -> Result<(), VoiceError> {
-        *lock(&self.settings) = Some(settings.clone());
+        *self.settings.lock() = Some(settings.clone());
         Ok(())
     }
 
@@ -256,7 +255,7 @@ impl VoiceLink for MockVoiceLink {
     }
 
     async fn report_levels(&self, enabled: bool) {
-        *lock(&self.levels) = enabled;
+        *self.levels.lock() = enabled;
     }
 
     fn levels(&self) -> watch::Receiver<VoiceLevels> {
@@ -264,7 +263,7 @@ impl VoiceLink for MockVoiceLink {
     }
 
     fn take_events(&self) -> Option<mpsc::UnboundedReceiver<VoiceEvent>> {
-        lock(&self.receiver).take()
+        self.receiver.lock().take()
     }
 }
 
@@ -276,6 +275,8 @@ pub struct MockModelServer {
     health: watch::Sender<ModelHealth>,
     endpoint: Mutex<Option<ModelEndpoint>>,
     fail_start: Mutex<Option<String>>,
+    failing_profiles: Mutex<Vec<ModelProfileId>>,
+    starts: Mutex<Vec<ModelProfileId>>,
 }
 
 impl Default for MockModelServer {
@@ -284,6 +285,8 @@ impl Default for MockModelServer {
             health: watch::Sender::new(ModelHealth::Stopped),
             endpoint: Mutex::default(),
             fail_start: Mutex::default(),
+            failing_profiles: Mutex::default(),
+            starts: Mutex::default(),
         }
     }
 }
@@ -297,22 +300,39 @@ impl MockModelServer {
 
     /// Makes the next `start` calls fail with `reason`; `None` restores them.
     pub fn fail_start(&self, reason: Option<String>) {
-        *lock(&self.fail_start) = reason;
+        *self.fail_start.lock() = reason;
+    }
+
+    /// Makes every `start` on `profile` fail, the others succeed.
+    pub fn fail_profile(&self, profile: ModelProfileId) {
+        self.failing_profiles.lock().push(profile);
+    }
+
+    /// The profiles `start` was called with, in order.
+    #[must_use]
+    pub fn starts(&self) -> Vec<ModelProfileId> {
+        self.starts.lock().clone()
     }
 }
 
 #[async_trait]
 impl ModelServer for MockModelServer {
     async fn start(&self, profile: &ModelProfile) -> Result<(), ModelError> {
-        let failure = lock(&self.fail_start).clone();
+        self.starts.lock().push(profile.name.clone());
+        let failure = self.fail_start.lock().clone().or_else(|| {
+            self.failing_profiles
+                .lock()
+                .contains(&profile.name)
+                .then(|| format!("{} cannot start", profile.name))
+        });
         if let Some(reason) = failure {
-            *lock(&self.endpoint) = None;
+            *self.endpoint.lock() = None;
             self.set_health(ModelHealth::Down {
                 reason: reason.clone(),
             });
             return Err(ModelError::Start(reason));
         }
-        *lock(&self.endpoint) = Some(ModelEndpoint {
+        *self.endpoint.lock() = Some(ModelEndpoint {
             base_url: profile.base_url.clone(),
             api_key: None,
         });
@@ -321,7 +341,7 @@ impl ModelServer for MockModelServer {
     }
 
     async fn stop(&self) -> Result<(), ModelError> {
-        *lock(&self.endpoint) = None;
+        *self.endpoint.lock() = None;
         self.set_health(ModelHealth::Stopped);
         Ok(())
     }
@@ -335,7 +355,51 @@ impl ModelServer for MockModelServer {
     }
 
     async fn endpoint(&self) -> Option<ModelEndpoint> {
-        lock(&self.endpoint).clone()
+        self.endpoint.lock().clone()
+    }
+}
+
+/// A [`ProfileStore`] in memory: the saved profiles, the active one, and
+/// what was recorded.
+#[derive(Debug)]
+pub struct MockProfileStore {
+    saved: Mutex<SavedProfiles>,
+    fail_save: Mutex<bool>,
+}
+
+impl MockProfileStore {
+    /// A store holding `profiles`, with `active` chosen.
+    #[must_use]
+    pub fn new(profiles: Vec<ModelProfile>, active: Option<ModelProfileId>) -> Self {
+        Self {
+            saved: Mutex::new(SavedProfiles { profiles, active }),
+            fail_save: Mutex::default(),
+        }
+    }
+
+    /// The active profile as recorded.
+    #[must_use]
+    pub fn active(&self) -> Option<ModelProfileId> {
+        self.saved.lock().active.clone()
+    }
+
+    /// Makes `save_active` fail (disk full, file locked).
+    pub fn fail_save(&self, fail: bool) {
+        *self.fail_save.lock() = fail;
+    }
+}
+
+impl ProfileStore for MockProfileStore {
+    fn load(&self) -> Result<SavedProfiles, StoreError> {
+        Ok(self.saved.lock().clone())
+    }
+
+    fn save_active(&self, profile: &ModelProfileId) -> Result<(), StoreError> {
+        if *self.fail_save.lock() {
+            return Err(StoreError::Write("the mock refuses to save".to_owned()));
+        }
+        self.saved.lock().active = Some(profile.clone());
+        Ok(())
     }
 }
 
@@ -369,15 +433,15 @@ impl MockChatModel {
 
     /// The requests received so far.
     pub fn requests(&self) -> Vec<ChatRequest> {
-        lock(&self.requests).clone()
+        self.requests.lock().clone()
     }
 }
 
 #[async_trait]
 impl ChatModel for MockChatModel {
     async fn chat(&self, request: &ChatRequest) -> Result<Box<dyn AnswerStream>, ChatError> {
-        lock(&self.requests).push(request.clone());
-        let answer = lock(&self.answers).pop_front();
+        self.requests.lock().push(request.clone());
+        let answer = self.answers.lock().pop_front();
         match answer {
             Some(MockAnswer::Events(events)) => Ok(Box::new(ScriptedAnswer {
                 events: events.into(),

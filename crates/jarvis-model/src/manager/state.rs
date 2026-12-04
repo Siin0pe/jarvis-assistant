@@ -1,8 +1,9 @@
 //! The state the manager shares with its supervision task.
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 
 use jarvis_protocol::{ModelEndpoint, ModelHealth};
+use parking_lot::Mutex;
 use reqwest::Client;
 use tokio::sync::watch;
 
@@ -24,7 +25,7 @@ impl Inner {
     /// degraded, and is dropped otherwise.
     pub(super) fn publish(&self, health: ModelHealth) {
         if !matches!(health, ModelHealth::Ready | ModelHealth::Degraded { .. }) {
-            *self.endpoint.lock().unwrap_or_else(PoisonError::into_inner) = None;
+            *self.endpoint.lock() = None;
         }
         tracing::info!(state = ?health, "model server state");
         self.health.send_replace(health);
@@ -32,7 +33,7 @@ impl Inner {
 
     /// The server answers: publishes its endpoint, then `ready`.
     pub(super) fn ready(&self, endpoint: ModelEndpoint) {
-        *self.endpoint.lock().unwrap_or_else(PoisonError::into_inner) = Some(endpoint);
+        *self.endpoint.lock() = Some(endpoint);
         self.publish(ModelHealth::Ready);
     }
 }

@@ -2,8 +2,6 @@
 //! settings a turn needs. Held behind a `std` mutex, never
 //! across an `.await`.
 
-use std::time::{SystemTime, UNIX_EPOCH};
-
 use jarvis_protocol::{
     LatencyStats, ModelHealth, ModelProfile, Session, SessionId, ToolCall, ToolResult, Turn,
     TurnContext, TurnId, TurnStatus, UserInput,
@@ -11,6 +9,7 @@ use jarvis_protocol::{
 use uuid::Uuid;
 
 use super::config::OrchestratorConfig;
+use crate::clock;
 
 /// The shared state.
 #[derive(Debug)]
@@ -36,7 +35,7 @@ struct FirstWord {
 impl Shared {
     /// A new session, on `profile`.
     pub(super) fn new(config: OrchestratorConfig, profile: &ModelProfile) -> Self {
-        let now = now_ms();
+        let now = clock::now_ms();
         Self {
             session: Session {
                 id: SessionId::new(Uuid::now_v7().to_string()),
@@ -64,7 +63,7 @@ impl Shared {
             UserInput::Voice { lang, .. } => *lang,
             _ => self.config.language,
         };
-        let now = now_ms();
+        let now = clock::now_ms();
         let turn = Turn {
             id: TurnId::new(Uuid::now_v7().to_string()),
             session_id: self.session.id.clone(),
@@ -119,7 +118,7 @@ impl Shared {
     /// The voice started speaking `turn_id` (`tts.started`): records the
     /// first word, once, in the turn's latency if it has already ended.
     pub(super) fn first_word(&mut self, turn_id: &TurnId) {
-        let now = now_ms();
+        let now = clock::now_ms();
         let Some(heard) = self
             .heard
             .as_mut()
@@ -127,7 +126,7 @@ impl Shared {
         else {
             return;
         };
-        let after_ms = u32::try_from(now.saturating_sub(heard.since_ms)).unwrap_or(u32::MAX);
+        let after_ms = clock::latency_ms(now.saturating_sub(heard.since_ms));
         heard.after_ms = Some(after_ms);
         if let Some(latency) = self
             .turn_mut(turn_id)
@@ -152,7 +151,7 @@ impl Shared {
 
     /// Closes the turn with its status and latency.
     pub(super) fn end(&mut self, turn_id: &TurnId, status: TurnStatus, latency: LatencyStats) {
-        let now = now_ms();
+        let now = clock::now_ms();
         if let Some(turn) = self.turn_mut(turn_id) {
             turn.status = status;
             turn.latency = Some(latency);
@@ -168,14 +167,4 @@ impl Shared {
             .rev()
             .find(|turn| &turn.id == turn_id)
     }
-}
-
-/// Wall-clock time in milliseconds since the Unix epoch. A clock set before
-/// 1970 reads as the epoch.
-fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |since| {
-            u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
-        })
 }
