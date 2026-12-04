@@ -1,6 +1,6 @@
 # ADR-0008: Dependency version policy
 
-- Status: Accepted
+- Status: Accepted; the Tauri version alignment rules superseded by [ADR-0011](ADR-0011-tauri-version-alignment.md)
 - Date: 2026-12-03
 - Tickets: JAR-1, JAR-3
 
