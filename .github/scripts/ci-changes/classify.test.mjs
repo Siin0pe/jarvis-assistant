@@ -17,6 +17,7 @@ const CARGO = { all: false, rust: true, frontend: false, msrv: true, supplyChain
 const NODE = { all: false, rust: false, frontend: true, msrv: false, supplyChain: true, tauriBuild: true, rustLinux: false, rustMacos: false, tauriBuildLinux: true, tauriBuildMacos: true, coverage: false };
 const SUPPLY_CHAIN = { all: false, rust: false, frontend: false, msrv: false, supplyChain: true, tauriBuild: false, rustLinux: false, rustMacos: false, tauriBuildLinux: false, tauriBuildMacos: false, coverage: false };
 const CLIPPY = { all: false, rust: true, frontend: false, msrv: false, supplyChain: false, tauriBuild: false, rustLinux: true, rustMacos: true, tauriBuildLinux: false, tauriBuildMacos: false, coverage: false };
+const NEXTEST = { all: false, rust: true, frontend: false, msrv: false, supplyChain: false, tauriBuild: false, rustLinux: true, rustMacos: true, tauriBuildLinux: false, tauriBuildMacos: false, coverage: true };
 
 test("requests no job for a documentation-only change", () => {
   const docsPaths = [
@@ -87,8 +88,8 @@ test("requests Rust only for clippy.toml", () => {
   assert.deepEqual(classifyPaths(["clippy.toml"]), CLIPPY);
 });
 
-test("requests Rust only for the nextest configuration", () => {
-  assert.deepEqual(classifyPaths([".config/nextest.toml"]), CLIPPY);
+test("requests the Rust and coverage jobs for the nextest configuration", () => {
+  assert.deepEqual(classifyPaths([".config/nextest.toml"]), NEXTEST);
   // Another file of the folder is not covered by the rule.
   assert.equal(classifyPath(".config/other.toml").unknown, true);
 });

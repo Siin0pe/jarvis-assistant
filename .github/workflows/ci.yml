@@ -562,12 +562,13 @@ jobs:
         if: steps.changes.outputs.coverage == 'true'
         uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2
         with:
-          tool: cargo-llvm-cov
+          tool: cargo-llvm-cov,cargo-nextest@0.9.152
 
       - name: Measure coverage
         if: steps.changes.outputs.coverage == 'true'
+        # The tests run with nextest, as in the Rust jobs (.config/nextest.toml).
         # Doctests are not measured: cargo-llvm-cov needs nightly for them.
-        run: cargo llvm-cov --workspace --all-features --locked --html
+        run: cargo llvm-cov nextest --workspace --all-features --locked --html
 
       - name: Write the coverage summary
         if: steps.changes.outputs.coverage == 'true'
