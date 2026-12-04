@@ -332,6 +332,29 @@ async fn a_close_after_the_finish_is_fine_before_it_an_error() {
 }
 
 #[tokio::test]
+async fn an_event_on_several_data_lines_is_one_chunk() {
+    // SSE joins the `data:` lines of one event with a line feed (WHATWG
+    // spec, « interpreting an event stream »): a JSON chunk may span them.
+    let body = "data: {\"choices\": [{\"index\": 0,\n\
+                data: \"delta\": {\"content\": \"Bonjour\"}, \"finish_reason\": \"stop\"}]}\n\n";
+    let (endpoint, _) = serve("200 OK", body.into(), 7).await;
+    let events = collect(&endpoint, &request()).await.unwrap();
+    assert_eq!(events[0], ChatEvent::Text("Bonjour".into()));
+    assert_eq!(finished(&events).reason, FinishReason::Stop);
+}
+
+#[tokio::test]
+async fn reads_lines_ended_by_a_carriage_return() {
+    // CR alone, LF alone and CRLF all end a line (WHATWG spec).
+    let chunks = [delta(json!({ "content": "Bonjour" })), finish("stop")];
+    let body = sse(&chunks, true).replace('\n', "\r");
+    let (endpoint, _) = serve("200 OK", body, 5).await;
+    let events = collect(&endpoint, &request()).await.unwrap();
+    assert_eq!(events[0], ChatEvent::Text("Bonjour".into()));
+    assert_eq!(finished(&events).reason, FinishReason::Stop);
+}
+
+#[tokio::test]
 async fn refuses_a_chunk_that_is_not_json() {
     let (endpoint, _) = serve("200 OK", "data: {oops\n\n".into(), 64).await;
     let error = collect(&endpoint, &request()).await.unwrap_err();

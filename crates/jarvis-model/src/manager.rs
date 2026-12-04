@@ -39,7 +39,7 @@ impl LlamaServerManager {
     ///
     /// [`ModelError::Start`] when the HTTP client cannot be built.
     pub fn new(config: LlamaServerConfig) -> Result<Self, ModelError> {
-        Self::with_launcher(config, Arc::new(SystemLauncher::default()))
+        Self::with_launcher(config, Arc::new(SystemLauncher))
     }
 
     /// A manager that starts the server through `launcher`, for example a

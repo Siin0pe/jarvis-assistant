@@ -54,12 +54,21 @@ tempfile = "3"
 # Model server (JAR-5)
 # HTTP to llama-server on 127.0.0.1 only: no TLS, no system proxy.
 reqwest = { version = "0.13", default-features = false }
+# Server-sent events of llama-server's chat stream, per the WHATWG spec (JAR-58).
+sse-stream = "0.3"
 getrandom = "0.4"
 # Markdown parser, to give the voice plain text (JAR-47). No HTML output.
 pulldown-cmark = { version = "0.13", default-features = false }
 # Session and turn ids: UUID v7, time-ordered (JAR-2 design).
 uuid = { version = "1", features = ["v7"] }
-windows = "0.62"
+# Child processes in a kill-on-close job object, without a console window
+# (JAR-58, ADR-0013). Only what is used; `rmcp` depends on it too.
+process-wrap = { version = "11", default-features = false, features = [
+    "tokio1",
+    "job-object",
+    "creation-flags",
+    "kill-on-drop",
+] }
 
 # Errors and logging
 anyhow = "1"

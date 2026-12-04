@@ -12,7 +12,6 @@ use jarvis_protocol::{
 use reqwest::header::CONTENT_TYPE;
 use reqwest::{Client, StatusCode};
 
-mod sse;
 mod stream;
 mod wire;
 

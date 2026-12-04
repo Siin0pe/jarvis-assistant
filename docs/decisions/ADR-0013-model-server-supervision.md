@@ -1,6 +1,6 @@
 # ADR-0013: Model server supervision
 
-- Status: Accepted
+- Status: Accepted; the `unsafe` job object code superseded by [ADR-0017](ADR-0017-reuse-libraries-for-sse-and-processes.md)
 - Date: 2026-12-03
 - Tickets: JAR-5, JAR-43, JAR-6
 
