@@ -1,5 +1,6 @@
-//! Secrets in the Windows Credential Manager (spec §6.6): API keys and
-//! tokens never go to disk or to the logs.
+//! Secrets in the system credential store (spec §6.6): API keys and tokens
+//! never go to disk or to the logs. The store is the Windows Credential
+//! Manager, the Linux Secret Service or the macOS Keychain (ADR-0014).
 
 use std::fmt;
 use std::sync::Arc;
@@ -42,6 +43,33 @@ impl Secrets {
     #[cfg(windows)]
     pub fn windows() -> Result<Self> {
         let store: Arc<CredentialStore> = windows_native_keyring_store::Store::new()?;
+        Ok(Self::new(store))
+    }
+
+    /// Uses the Secret Service, the desktop credential store of Linux
+    /// (gnome-keyring or KWallet daemon). There is no file fallback: on a
+    /// headless system without a daemon, this fails and the caller reports
+    /// it, rather than storing secrets somewhere less safe.
+    ///
+    /// # Errors
+    ///
+    /// [`StorageError::Secret`](crate::StorageError::Secret) when the store
+    /// cannot be opened, for example when no Secret Service daemon runs.
+    #[cfg(target_os = "linux")]
+    pub fn linux() -> Result<Self> {
+        let store: Arc<CredentialStore> = dbus_secret_service_keyring_store::Store::new()?;
+        Ok(Self::new(store))
+    }
+
+    /// Uses the macOS login Keychain.
+    ///
+    /// # Errors
+    ///
+    /// [`StorageError::Secret`](crate::StorageError::Secret) when the store
+    /// cannot be opened.
+    #[cfg(target_os = "macos")]
+    pub fn macos() -> Result<Self> {
+        let store: Arc<CredentialStore> = apple_native_keyring_store::keychain::Store::new()?;
         Ok(Self::new(store))
     }
 
