@@ -23,7 +23,7 @@ crates/
   jarvis-protocol/    shared types, events and traits
   jarvis-core/        orchestrator, agent loop, tools, permissions, sessions, memory
   jarvis-voice/       microphone, wake word, speech recognition and synthesis
-  jarvis-storage/     data folder, TOML configuration, SQLite history and memory, secrets
+  jarvis-storage/     data folder, TOML configuration, SQLite history and memory, secrets, logs
   jarvis-model/       starts and supervises the local llama-server, streams chat with it
   jarvis-cli/         `jarvis` command-line client
   jarvis-shell/       Tauri 2 app and HUD (Svelte 5 + Vite)

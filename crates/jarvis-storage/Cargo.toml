@@ -1,6 +1,6 @@
 [package]
 name = "jarvis-storage"
-description = "Jarvis local storage: data folder, TOML configuration, SQLite history and memory, secrets."
+description = "Jarvis local storage: data folder, TOML configuration, SQLite history and memory, secrets, logs."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,6 +11,7 @@ publish.workspace = true
 [dependencies]
 jarvis-protocol.workspace = true
 dirs.workspace = true
+file-rotate.workspace = true
 keyring-core.workspace = true
 parking_lot.workspace = true
 rusqlite.workspace = true
@@ -20,6 +21,10 @@ serde_json.workspace = true
 tempfile.workspace = true
 thiserror.workspace = true
 toml.workspace = true
+tracing.workspace = true
+tracing-appender.workspace = true
+# `json`: one JSON object per line; `env-filter`: the level from `RUST_LOG`.
+tracing-subscriber = { workspace = true, features = ["env-filter", "json"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-native-keyring-store.workspace = true

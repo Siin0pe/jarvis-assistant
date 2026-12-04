@@ -3,7 +3,7 @@
 This page describes how Jarvis fits together. Each part says whether it is **built** or **planned**.
 The detailed requirements live in the project specification ("Jarvis — Cahier des charges", referred to as the *spec*, with its section numbers). The Linear tickets (team JAR) are the most up-to-date plan: when they differ from the spec, the tickets win.
 
-Last updated: 2026-12-04, after JAR-43.
+Last updated: 2026-12-04, after JAR-60.
 
 ## Overview
 
@@ -43,7 +43,7 @@ Design principles (spec §5):
 |---|---|---|---|
 | `jarvis-protocol` | lib | Shared types, events and traits (`Engine`, `VoiceLink`, `ModelServer`, `ChatModel`) and mocks. Source of the TypeScript bindings | Built (JAR-2). Mocks behind the `mock` feature |
 | `jarvis-core` | lib | Orchestrator, session manager, event bus, agent loop, sentence splitter, tool registry, permission gate, plugin host, model profiles, memory | Orchestrator and event bus (JAR-47), agent loop (JAR-46), sentence splitter (JAR-45) and `ProfileManager` (JAR-43) built. Content: JAR-7 to JAR-10 |
-| `jarvis-storage` | lib | Data folder, `config.toml` and `permissions.toml`, SQLite database of sessions, turns and memory, secrets in the system credential store | Built (JAR-4; Linux and macOS stores by JAR-39) |
+| `jarvis-storage` | lib | Data folder, `config.toml` and `permissions.toml`, SQLite database of sessions, turns and memory, secrets in the system credential store, the application's logs | Built (JAR-4; Linux and macOS stores by JAR-39; logs by JAR-60) |
 | `jarvis-model` | lib | `LlamaServerManager`: starts, watches and restarts the local llama-server ([ADR-0013](decisions/ADR-0013-model-server-supervision.md)). `LlamaClient`: streamed chat requests to it; `LocalModel`: both behind the `ChatModel` trait | Built (JAR-5, JAR-44) |
 | `jarvis-voice` | lib | Audio capture, wake word, VAD, speech recognition, synthesis, listening states | Built as an empty crate. Content: JAR-12 to JAR-16 |
 | `jarvis-cli` | bin `jarvis` | Command-line client (`jarvis status`, `jarvis ask …`) over a Windows named pipe; the Linux and macOS transport is decided by JAR-11 | Built, prints its version. Content: JAR-11 |
@@ -203,7 +203,7 @@ The settings screen reads and writes `CoreSettings` (`settings.get` / `settings.
 
 ## Storage
 
-Status: **built** in `jarvis-storage` (JAR-4) for the folder, the TOML files, the database and the secrets; models and logs are written by JAR-37 and the logging setup. See [ADR-0012](decisions/ADR-0012-local-storage.md).
+Status: **built** in `jarvis-storage` (JAR-4) for the folder, the TOML files, the database and the secrets, and for the logs (JAR-60); models are written by JAR-37. See [ADR-0012](decisions/ADR-0012-local-storage.md).
 
 All local, under `Jarvis` in the system's local data folder by default (`%LOCALAPPDATA%` on Windows, `$XDG_DATA_HOME` or `~/.local/share` on Linux, `~/Library/Application Support` on macOS), moved with the `JARVIS_DATA_DIR` environment variable (spec §6.6: configurable data folder).
 
@@ -215,7 +215,11 @@ All local, under `Jarvis` in the system's local data folder by default (`%LOCALA
 | Secrets (API keys, tokens) | System credential store, service `jarvis`: Windows Credential Manager, Linux Secret Service, macOS Keychain; no file fallback | Never in clear on disk or in logs |
 | Plugin data | `plugins/<id>/` | Each plugin's own |
 | Models | `models/` | GGUF and ONNX files, checksum-verified (JAR-37) |
-| Logs | `logs/` | JSON Lines, rotated at 10 MB |
+| Logs | `logs/jarvis.log`, then `jarvis.log.1` (newest) to `jarvis.log.4` | JSON Lines, rotated past 10 MB, 5 files kept (the one being written included, about 50 MB) |
+
+**Logs** (`jarvis_storage::logs`, ENF-10). The application installs the logger at start, before the window opens, and refuses to start when it cannot write it. Each line is one JSON object (`tracing-subscriber`'s `json` format): time (UTC), level, target, the event's fields, and `spans`, the fields of every span around it, outermost first. The orchestrator opens a `turn` span with `turn_id` and calls the engine inside it; the agent loop and the tools run in it, so every line of a turn carries its `turn_id`, also when a tool opens a span of its own. The level comes from `RUST_LOG` (`EnvFilter` syntax), `info` when unset; a filter that cannot be read stops the start instead of being ignored. Lines go through a channel to a writer thread (`tracing-appender`, not lossy), so no turn waits for the disk, and `file-rotate` rotates the file before the first line past 10 MB, so a line is never cut. What a line holds is the caller's choice: never a secret, a token, the user's words, or the content of a file or a mail (`crates/jarvis-core/tests/turn_logs.rs` and `crates/jarvis-model/tests/chat.rs` check it with marker values at the `trace` level). llama-server's output stays unlogged until the S1 spike (JAR-41) checks it ([ADR-0013](decisions/ADR-0013-model-server-supervision.md)).
+
+Plugins (planned, JAR-7): the host's lines about a tool call are written in the turn's span, so they carry the `turn_id`. A plugin gets the turn's id in `_meta["jarvis/turnId"]` of each `tools/call` and writes it as `turnId` in its own log lines.
 
 The spec's Markdown copy of each conversation is not kept: SQLite is the single source of truth (ADR-0012).
 

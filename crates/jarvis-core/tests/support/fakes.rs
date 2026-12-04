@@ -145,6 +145,8 @@ impl ToolExecutor for FakeTools {
         call: &ToolCall,
         cancel: CancellationToken,
     ) -> ToolResult {
+        // A tool logs as a plugin's host will: its lines must carry the turn.
+        tracing::info!(tool = %call.tool, "the fake tool ran");
         self.calls.lock().unwrap().push(call.clone());
         self.cancelled.lock().unwrap().push(cancel);
         let behavior = self

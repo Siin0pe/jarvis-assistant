@@ -74,6 +74,8 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 - **Dry-run a dependency bot's configuration on this repository before relying on it** (`renovate --platform=local --dry-run=lookup`, with Node 24.22+): Renovate reads the locked versions of an npm workspace under the workspace's own `node_modules/`, not the root's hoisted ones, so it would never have moved `@tauri-apps/*` with the `tauri` crate; `rangeStrategy: "bump"` fixed it ([ADR-0019](docs/decisions/ADR-0019-renovate-dependency-updates.md)).
 - **Kill a Unix process group yourself on drop**: `process-wrap`'s `KillOnDrop` only sets tokio's `kill_on_drop`, which kills the leader, and its `ProcessGroupChild` kills the group on `start_kill` but has no `Drop`. `PR_SET_PDEATHSIG` fires when the *thread* that started the child exits, not the process: a child started from a tokio worker or blocking thread can be killed while Jarvis runs, so start it from a thread that lives as long as Jarvis (`jarvis-model/src/process/linux.rs`).
 - **Declare a workspace dependency only when a crate inherits it**: `cargo::unused_workspace_dependencies` only warns and `-D warnings` does not apply to it, so green CI hid `jarvis-model` and `jarvis-storage` sitting unused in `[workspace.dependencies]` since #7 and #10; the CI's Rust job denies the lint for one `cargo fetch`. It is not in `Cargo.toml`: Rust 1.92, the MSRV, does not know `[lints.cargo]` and warned `unused manifest key` in every crate.
+- **A task spawned during a turn stays in the turn's span** (`.in_current_span()`, or `.instrument(span)`): `tokio::spawn` starts a task with no span, so the agent loop's lines and its tools' lacked the `turn_id` (ENF-10); the orchestrator calls `Engine::run_turn` inside the `turn` span and the loop spawns with `.in_current_span()`.
+- **Tauri's `run` never returns**: `App::run` (and `Builder::run`) end the process with `std::process::exit`, so nothing is dropped after it and the log writer lost its last lines. Build the app and call `run_return`, drop the log guard, then exit with its code.
 
 ## Numbers from the specification
 
@@ -92,7 +94,7 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 | Crashed plugin | restarted 3 times, then disabled with a notice | §6.4 |
 | HUD animation | ≤ 30 fps, frozen when hidden | §6.5 |
 | Telemetry tick | every 1 s, only while the HUD is visible | §6.7 |
-| Log rotation | 10 MB, JSON Lines | §6.6 |
+| Log rotation | 10 MB, JSON Lines, 5 files kept (the one being written included) | §6.6; files kept decided by the user, 2026-12-04 |
 | Test time limit (nextest) | 30 s per test, then killed | decided by the user, 2026-12-04 |
 
 ## Code rules

@@ -174,7 +174,10 @@ impl Orchestrator {
         );
 
         let cancel = CancellationToken::new();
-        let stream = self.engine.run_turn(context, cancel.clone());
+        // Every log line of the turn carries its id (ENF-10): the engine
+        // starts its work inside the span, the relay runs in it.
+        let span = tracing::info_span!("turn", turn_id = %turn_id.as_str());
+        let stream = span.in_scope(|| self.engine.run_turn(context, cancel.clone()));
         let relay = turn::Relay {
             log: turn::TurnLog {
                 bus: self.bus.clone(),
@@ -186,7 +189,7 @@ impl Orchestrator {
             lang,
             cancel: cancel.clone(),
         };
-        let task = relay.spawn(stream);
+        let task = relay.spawn(stream, span);
         *running = Some(Running {
             turn_id: turn_id.clone(),
             cancel: cancel.drop_guard(),

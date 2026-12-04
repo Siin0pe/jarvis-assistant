@@ -14,6 +14,7 @@ use jarvis_protocol::{
 use parking_lot::RwLock;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
+use tracing::Instrument;
 
 mod calls;
 mod ports;
@@ -70,7 +71,9 @@ impl Engine for AgentLoop {
         cancel: CancellationToken,
     ) -> BoxStream<'static, EngineEvent> {
         let (events, received) = mpsc::unbounded_channel();
-        tokio::spawn(run::run(self.parts.clone(), context, cancel, events));
+        // In the caller's span: the orchestrator's `turn` span, so the
+        // loop's and the tools' log lines carry the turn's id (ENF-10).
+        tokio::spawn(run::run(self.parts.clone(), context, cancel, events).in_current_span());
         stream::unfold(received, |mut received| async move {
             received.recv().await.map(|event| (event, received))
         })

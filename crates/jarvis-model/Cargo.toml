@@ -31,6 +31,8 @@ libc.workspace = true
 proptest.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["full", "test-util"] }
+# Captures the log lines of a request in the application's JSON format.
+tracing-subscriber = { workspace = true, features = ["json"] }
 
 [lints]
 workspace = true

@@ -45,11 +45,14 @@ impl Relay {
     /// A guard task waits for the relay. If the relay panics (a bug), tokio
     /// reports it in the `JoinError` (`is_panic`): the guard cancels the
     /// engine and still publishes `turn.ended { failed }`, so the HUD never
-    /// waits for a turn that is gone.
-    pub(super) fn spawn(self, stream: BoxStream<'static, EngineEvent>) -> JoinHandle<()> {
+    /// waits for a turn that is gone. Both tasks run in `span`, the turn's.
+    pub(super) fn spawn(
+        self,
+        stream: BoxStream<'static, EngineEvent>,
+        span: tracing::Span,
+    ) -> JoinHandle<()> {
         let log = self.log.clone();
         let cancel = self.cancel.clone();
-        let span = tracing::info_span!("turn", turn_id = %log.turn_id.as_str());
         let relay = tokio::spawn(self.run(stream).instrument(span.clone()));
         tokio::spawn(
             async move {

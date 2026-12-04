@@ -7,6 +7,9 @@
     reason = "test support code outside #[test] functions"
 )]
 
+#[path = "support/logs.rs"]
+mod logs;
+
 use std::fmt::Write as _;
 use std::time::Duration;
 
@@ -415,4 +418,34 @@ async fn dropping_the_stream_closes_the_connection() {
         .expect("the connection stayed open")
         .unwrap();
     assert!(matches!(closed, Ok(true) | Err(_)), "{closed:?}");
+}
+
+#[tokio::test]
+async fn logs_hold_neither_the_key_nor_the_conversation() {
+    const KEY: &str = "MARKER-api-key-9b1d";
+    const FILE_CONTENT: &str = "MARKER-file-content-44e0";
+    const ANSWER: &str = "MARKER-answer-0c5a";
+    // Every line of every crate, the HTTP client's included, at trace level.
+    let (captured, _guard) = logs::Captured::start();
+    let body = sse(&[delta(json!({ "content": ANSWER })), finish("stop")], true);
+    let (mut endpoint, received) = serve("200 OK", body, 16).await;
+    endpoint.api_key = Some(KEY.into());
+    let mut request = request();
+    request.messages.push(ChatMessage::Tool {
+        call_id: "c1".into(),
+        text: FILE_CONTENT.into(),
+    });
+    let events = collect(&endpoint, &request).await.unwrap();
+    // The values did travel, so the check below means something.
+    assert!(received.await.unwrap().head.contains(KEY));
+    assert!(
+        events.contains(&ChatEvent::Text(ANSWER.into())),
+        "{events:?}"
+    );
+
+    let text = captured.text();
+    assert!(!text.is_empty(), "nothing was logged");
+    for marker in [KEY, FILE_CONTENT, ANSWER] {
+        assert!(!text.contains(marker), "{marker} logged: {text}");
+    }
 }
