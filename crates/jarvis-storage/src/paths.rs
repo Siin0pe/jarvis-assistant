@@ -15,7 +15,8 @@ pub const DATA_DIR_ENV: &str = "JARVIS_DATA_DIR";
 /// Name of the folder created under the local application data folder.
 const APP_FOLDER: &str = "Jarvis";
 
-/// Jarvis's data folder, `%LOCALAPPDATA%\Jarvis` by default (ADR-0012).
+/// Jarvis's data folder, `Jarvis` in the system's local data folder by
+/// default (ADR-0012, ADR-0014).
 ///
 /// It holds all local data. It is a protected folder: tools cannot write
 /// into it (ADR-0007).

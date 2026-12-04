@@ -2,7 +2,7 @@
 
 Instructions for AI coding agents working on this repository. Humans: start with [README.md](README.md).
 
-Jarvis is a local, voice-driven desktop assistant for Windows: a Rust core, an agent loop talking to a local llama-server, an offline voice chain, a Tauri 2 + Svelte 5 HUD, and built-in plugins that are MCP servers.
+Jarvis is a local, voice-driven desktop assistant for Windows, Linux and macOS: a Rust core, an agent loop talking to a local llama-server, an offline voice chain, a Tauri 2 + Svelte 5 HUD, and built-in plugins that are MCP servers.
 
 ## Before you write code
 
@@ -46,7 +46,7 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 - **A write that must survive a crash** goes to a temporary file with a unique name (`tempfile::NamedTempFile`), then `sync_all()`, then `persist`. Without `sync_all()`, a power loss can leave an empty file; with a fixed temporary name, two saves at once lost a file. Windows still refuses two renames over the same file at once: the file's owner serializes its saves ([example](docs/code-examples.md#files-on-disk)).
 - **A stored value Jarvis cannot read is an error, never a default.** An unknown enum value or a negative timestamp in the database returns an error; it is not silently turned into `Request` or `0`. Same for files a feature needs: a plugin's unreadable skills folder was turned into "no skills" with a warning, and the plugin ran half-enabled; it is now refused, and so is a plugin with one unreadable or empty skill file (it was skipped with a warning). Review every `unwrap_or*`, `.ok()` and `unwrap_or_default()` for this.
 - **When a test fails, find which side is wrong** before changing anything: never bend the test to fit the code, nor the code to fit a wrong test.
-- **A fact that changes is updated everywhere.** A new crate goes in the workspace `members` and `[workspace.dependencies]`, the README layout and the crate table of `docs/architecture.md`; a bumped `PROTOCOL_VERSION` or a renamed field is searched with `grep` across `docs/`, `README.md` and `AGENTS.md`. A dependency whose last use moved out is removed: `thiserror` stayed in `jarvis-core` after its errors moved to the protocol (check with `cargo tree -p <crate>`).
+- **A fact that changes is updated everywhere.** A new crate goes in the workspace `members` (and in `[workspace.dependencies]` once another crate inherits it), the README layout and the crate table of `docs/architecture.md`; a bumped `PROTOCOL_VERSION` or a renamed field is searched with `grep` across `docs/`, `README.md` and `AGENTS.md`. A dependency whose last use moved out is removed: `thiserror` stayed in `jarvis-core` after its errors moved to the protocol (check with `cargo tree -p <crate>`).
 - **Check file length before you finish**: a file past about 500 lines is split as soon as it gets there (see [Module layout](#module-layout)), not in a later change.
 - **Doc links survive a move**: link with a full path (`[`Turn`](jarvis_protocol::Turn)`, `crate::StorageError::Io`), and never to a private item; `cargo doc` with `-D warnings` fails otherwise.
 - **Clippy differs between versions**: CI runs the latest stable, other contributors may run an older one. A proper noun that `doc_markdown` flags (`SQLite`) goes in `doc-valid-idents` in `clippy.toml`, not in backticks.
@@ -69,6 +69,7 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 - **Plain data shared between tasks goes behind `parking_lot::Mutex` or `RwLock`**, never `std::sync`'s: the standard ones poison on panic, and the code had 13 `lock().unwrap_or_else(PoisonError::into_inner)` with a helper and a comment each ([ADR-0018](docs/decisions/ADR-0018-profile-manager.md)). Data held across an `.await` still uses `tokio::sync::Mutex`.
 - **Stop the work when nobody reads its result**: a turn whose stream was dropped went on asking the model and running tools, its events thrown away by `let _ = events.send(…)`. A failed send is a stop (`Stop::Interrupted`), as a cancel. Write any other ignored `Result` explicitly (`if send(…).is_err() { debug!(…) }`), never `let _ =`.
 - **A YAML parser drops comments**: compare the raw lines when a check depends on an inline comment such as the action version (`uses: owner/action@sha # v7`).
+- **Declare a workspace dependency only when a crate inherits it**: `cargo::unused_workspace_dependencies` only warns and `-D warnings` does not apply to it, so green CI hid `jarvis-model` and `jarvis-storage` sitting unused in `[workspace.dependencies]` since #7 and #10; the CI's Rust job denies the lint for one `cargo fetch`. It is not in `Cargo.toml`: Rust 1.92, the MSRV, does not know `[lints.cargo]` and warned `unused manifest key` in every crate.
 
 ## Numbers from the specification
 
@@ -96,14 +97,14 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 - Every serialized field of `jarvis-protocol` is `camelCase`: `#[serde(rename_all = "camelCase")]` on structs, `rename_all_fields = "camelCase"` on enums. `crates/jarvis-protocol/build.rs` fails the build otherwise, with no exception (the plugin manifest included).
 - Input from the model and from the webview is untrusted: parse it into typed structs with `#[serde(deny_unknown_fields)]`, canonicalize paths before checking them, and execute exactly the value that was approved ([ADR-0007](docs/decisions/ADR-0007-permission-gate-and-tool-inputs.md)).
 - Never render model or tool data with Svelte's `{@html}`.
-- Windows-only code sits behind a trait, in a `#[cfg(windows)]` submodule. Write nothing for other systems ([ADR-0001](docs/decisions/ADR-0001-windows-only.md)).
+- OS-specific code sits behind a trait, in a `#[cfg(windows)]` / `#[cfg(target_os = "linux")]` / `#[cfg(target_os = "macos")]` submodule per system; business code never names a system. Windows is the reference platform; Linux and macOS build and pass the Rust checks, with the gaps listed in [ADR-0014](docs/decisions/ADR-0014-windows-linux-macos.md). Keep all three compiling.
 - No `unwrap()` / `expect()` outside tests; every `#[allow]` has a `reason = "..."` (clippy `allow_attributes_without_reason`), never a comment; every public item is documented.
 - Errors: `thiserror` in libraries, `anyhow` in binaries; logging with `tracing`.
 - Dependencies: stable releases only ([ADR-0008](docs/decisions/ADR-0008-dependency-version-policy.md)). Tauri: the `tauri` crate, `@tauri-apps/api` and `@tauri-apps/cli` share the same major.minor; an `@tauri-apps/plugin-*` package matches its `tauri-plugin-*` crate exactly; `tauri-build` is left to Cargo ([ADR-0011](docs/decisions/ADR-0011-tauri-version-alignment.md)). CI checks it.
 - All repository content (code, comments, docs, commit messages) is in English.
 - Logs and events of a turn carry its `turn_id` (ENF-10); never log secrets, tokens, or file and mail contents.
 - Every new behavior and every bug fix gets a test that fails without the change.
-- Storage goes through `crates/jarvis-storage`: no SQL elsewhere, secrets only in the Credential Manager, and a released database migration is never edited, a new one is appended ([ADR-0012](docs/decisions/ADR-0012-local-storage.md)).
+- Storage goes through `crates/jarvis-storage`: no SQL elsewhere, secrets only in the system credential store (`Secrets::system()`), and a released database migration is never edited, a new one is appended ([ADR-0012](docs/decisions/ADR-0012-local-storage.md)).
 
 Worked examples of each rule (errors, docs, ts-rs types, untrusted input, logs, tests, Tauri, Svelte): [docs/code-examples.md](docs/code-examples.md). Read the matching section before writing that kind of code.
 

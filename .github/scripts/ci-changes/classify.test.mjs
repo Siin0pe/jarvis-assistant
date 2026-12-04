@@ -9,14 +9,14 @@ import {
 } from "./classify.mjs";
 
 // Expected flags, written in full so that a test never recomputes them.
-const NONE = { all: false, rust: false, frontend: false, msrv: false, supplyChain: false, tauriBuild: false };
-const EVERY = { all: true, rust: true, frontend: true, msrv: true, supplyChain: true, tauriBuild: true };
-const RUST_MS_TAURI = { all: false, rust: true, frontend: false, msrv: true, supplyChain: false, tauriBuild: true };
-const RUST_FRONTEND_MS_TAURI = { all: false, rust: true, frontend: true, msrv: true, supplyChain: false, tauriBuild: true };
-const CARGO = { all: false, rust: true, frontend: false, msrv: true, supplyChain: true, tauriBuild: true };
-const NODE = { all: false, rust: false, frontend: true, msrv: false, supplyChain: true, tauriBuild: true };
-const SUPPLY_CHAIN = { all: false, rust: false, frontend: false, msrv: false, supplyChain: true, tauriBuild: false };
-const CLIPPY = { all: false, rust: true, frontend: false, msrv: false, supplyChain: false, tauriBuild: false };
+const NONE = { all: false, rust: false, frontend: false, msrv: false, supplyChain: false, tauriBuild: false, rustLinux: false, rustMacos: false, tauriBuildLinux: false, tauriBuildMacos: false };
+const EVERY = { all: true, rust: true, frontend: true, msrv: true, supplyChain: true, tauriBuild: true, rustLinux: true, rustMacos: true, tauriBuildLinux: true, tauriBuildMacos: true };
+const RUST_MS_TAURI = { all: false, rust: true, frontend: false, msrv: true, supplyChain: false, tauriBuild: true, rustLinux: true, rustMacos: true, tauriBuildLinux: true, tauriBuildMacos: true };
+const RUST_FRONTEND_MS_TAURI = { all: false, rust: true, frontend: true, msrv: true, supplyChain: false, tauriBuild: true, rustLinux: true, rustMacos: true, tauriBuildLinux: true, tauriBuildMacos: true };
+const CARGO = { all: false, rust: true, frontend: false, msrv: true, supplyChain: true, tauriBuild: true, rustLinux: true, rustMacos: true, tauriBuildLinux: true, tauriBuildMacos: true };
+const NODE = { all: false, rust: false, frontend: true, msrv: false, supplyChain: true, tauriBuild: true, rustLinux: false, rustMacos: false, tauriBuildLinux: true, tauriBuildMacos: true };
+const SUPPLY_CHAIN = { all: false, rust: false, frontend: false, msrv: false, supplyChain: true, tauriBuild: false, rustLinux: false, rustMacos: false, tauriBuildLinux: false, tauriBuildMacos: false };
+const CLIPPY = { all: false, rust: true, frontend: false, msrv: false, supplyChain: false, tauriBuild: false, rustLinux: true, rustMacos: true, tauriBuildLinux: false, tauriBuildMacos: false };
 
 test("requests no job for a documentation-only change", () => {
   const docsPaths = [
@@ -91,13 +91,16 @@ test("requests the cargo jobs for the cargo configuration", () => {
   assert.deepEqual(classifyPaths([".cargo/config.toml"]), CARGO);
 });
 
-test("requests every job for the workflow, its scripts and the plugins", () => {
+test("requests every job for the workflow, its actions, its scripts and the plugins", () => {
   const paths = [
-    ".github/workflows/ci.yml", ".github/workflows/release.yml", ".github/scripts/ci-changes.mjs",
+    ".github/workflows/ci.yml", ".github/workflows/release.yml", ".github/actions/detect/action.yml",
+    ".github/scripts/ci-changes.mjs",
     ".github/scripts/check-tauri-versions.mjs", "plugins/README.md", "plugins/reminders/Cargo.toml",
   ];
   for (const path of paths) {
     assert.deepEqual(classifyPaths([path]), EVERY, path);
+    // Known, not unknown: an unknown path also requests every job, with a warning.
+    assert.equal(classifyPath(path).unknown, false, path);
   }
 });
 

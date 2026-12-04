@@ -2,7 +2,7 @@
 
 Jarvis is a voice-driven desktop assistant that runs entirely on the user's machine: a local language model served by llama.cpp, an offline voice chain, a HUD interface, and capabilities brought by built-in plugins.
 
-**Target platform:** Windows 10 and 11, x64 only. A port to other systems may come later ([ADR-0001](docs/decisions/ADR-0001-windows-only.md)).
+**Target platforms:** Windows 10 and 11, x64 (reference platform); Linux x86_64 and macOS aarch64 are being ported: they build, pass the Rust checks and get a development package from CI, but some functions are still Windows-only ([ADR-0014](docs/decisions/ADR-0014-windows-linux-macos.md)).
 
 ## Getting started
 

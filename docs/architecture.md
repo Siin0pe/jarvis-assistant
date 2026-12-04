@@ -7,7 +7,7 @@ Last updated: 2026-12-04, after JAR-43.
 
 ## Overview
 
-One Windows application, `jarvis-shell` (Tauri 2), holds the core, the voice chain and the HUD. Next to it run only:
+One desktop application, `jarvis-shell` (Tauri 2), for Windows (the reference platform), with Linux and macOS being ported ([ADR-0014](decisions/ADR-0014-windows-linux-macos.md)), holds the core, the voice chain and the HUD. Next to it run only:
 
 - **llama-server** (llama.cpp), which serves the local model over HTTP ([ADR-0002](decisions/ADR-0002-llama-server-separate-process.md));
 - the **plugin servers**, built-in MCP servers launched as child processes ([ADR-0004](decisions/ADR-0004-built-in-plugins-as-mcp-servers.md)).
@@ -43,17 +43,17 @@ Design principles (spec §5):
 |---|---|---|---|
 | `jarvis-protocol` | lib | Shared types, events and traits (`Engine`, `VoiceLink`, `ModelServer`, `ChatModel`) and mocks. Source of the TypeScript bindings | Built (JAR-2). Mocks behind the `mock` feature |
 | `jarvis-core` | lib | Orchestrator, session manager, event bus, agent loop, sentence splitter, tool registry, permission gate, plugin host, model profiles, memory | Orchestrator and event bus (JAR-47), agent loop (JAR-46), sentence splitter (JAR-45) and `ProfileManager` (JAR-43) built. Content: JAR-7 to JAR-10 |
-| `jarvis-storage` | lib | Data folder, `config.toml` and `permissions.toml`, SQLite database of sessions, turns and memory, secrets in the Windows Credential Manager | Built (JAR-4) |
+| `jarvis-storage` | lib | Data folder, `config.toml` and `permissions.toml`, SQLite database of sessions, turns and memory, secrets in the system credential store | Built (JAR-4; Linux and macOS stores by JAR-39) |
 | `jarvis-model` | lib | `LlamaServerManager`: starts, watches and restarts the local llama-server ([ADR-0013](decisions/ADR-0013-model-server-supervision.md)). `LlamaClient`: streamed chat requests to it; `LocalModel`: both behind the `ChatModel` trait | Built (JAR-5, JAR-44) |
 | `jarvis-voice` | lib | Audio capture, wake word, VAD, speech recognition, synthesis, listening states | Built as an empty crate. Content: JAR-12 to JAR-16 |
-| `jarvis-cli` | bin `jarvis` | Command-line client (`jarvis status`, `jarvis ask …`) over a Windows named pipe | Built, prints its version. Content: JAR-11 |
+| `jarvis-cli` | bin `jarvis` | Command-line client (`jarvis status`, `jarvis ask …`) over a Windows named pipe; the Linux and macOS transport is decided by JAR-11 | Built, prints its version. Content: JAR-11 |
 | `jarvis-shell` | Tauri app | The application binary and the HUD frontend (`crates/jarvis-shell/`, Rust side in `src-tauri/`) | Built, opens an empty window |
 
 The spec also lists `jarvis-update` (updates and model sync) as a separate crate. It does not exist yet: where `UpdateManager` lives is decided in JAR-36.
 
 ## Continuous integration
 
-Status: **built** (JAR-3, cache policy and change detection by JAR-40). The `CI` workflow runs on Windows for pull requests to `main`, pushes to `main`, and manual runs. Five independent jobs check Rust quality and generated protocol files, the frontend, Rust 1.92, dependency policy and Tauri versions, and the complete Tauri/NSIS build. Third-party actions are pinned by commit SHA. Each job starts with the in-repo change detector `.github/scripts/ci-changes.mjs` (fail-open, tested with node:test), which skips the business steps a change does not need; the five job names, and with them the five required checks on `main`, never change. Rust caches serve the Rust, MSRV and Tauri build jobs and are saved only on `main`; the Supply chain job has no Cargo cache, and the npm cache stays enabled on the Frontend and Tauri build jobs only. `cargo test` runs the doctests, so there is no separate doctest step. `deny.toml` defines the allowed dependency licenses and sources; [ADR-0011](decisions/ADR-0011-tauri-version-alignment.md) defines Tauri version alignment.
+Status: **built** (JAR-3, cache policy and change detection by JAR-40, Linux and macOS jobs by JAR-39). The `CI` workflow runs for pull requests to `main`, pushes to `main`, and manual runs. Five Windows jobs are the required checks on `main`: Rust quality and generated protocol files, the frontend, Rust 1.92, dependency policy and Tauri versions, and the complete Tauri/NSIS build. Four non-blocking jobs (`Rust (Linux)`, `Rust (macOS)`, `Tauri build (Linux)`, `Tauri build (macOS)`) run Clippy, the tests and the documentation on Linux and macOS and build a development package per system (deb, dmg) as workflow artifacts; they are promoted to required checks once the port is stable ([ADR-0014](decisions/ADR-0014-windows-linux-macos.md)). Third-party actions are pinned by commit SHA. Each job starts with the in-repo change detector `.github/scripts/ci-changes.mjs` (fail-open, tested with node:test), which skips the business steps a change does not need; the required job names never change. Rust caches serve the Rust, MSRV and Tauri build jobs on every system and are saved only on `main`; the Supply chain job has no Cargo cache, and the npm cache stays enabled on the Frontend and Tauri build jobs only. `cargo test` runs the doctests, so there is no separate doctest step. `deny.toml` defines the allowed dependency licenses and sources; [ADR-0011](decisions/ADR-0011-tauri-version-alignment.md) defines Tauri version alignment.
 
 ## Internal protocol (spec §6.7)
 
@@ -130,7 +130,7 @@ Status: **built** in `jarvis-model` (JAR-5) for starting and supervising the ser
 | Access | A random API key per launch, through `LLAMA_API_KEY`, never on the command line, on disk or in logs |
 | Start | Ready when `/health` answers 200, within 120 s (spec target: cold start under 60 s) |
 | Supervision | `/health` every 10 s; 3 failed checks in a row or a process exit: restart; 3 restarts, then `down`; the count starts again after 10 min without trouble |
-| Process | Windows job object through `process-wrap` ([ADR-0017](decisions/ADR-0017-reuse-libraries-for-sse-and-processes.md)): llama-server and what it starts die with Jarvis; no console window |
+| Process | Windows job object through `process-wrap` ([ADR-0017](decisions/ADR-0017-reuse-libraries-for-sse-and-processes.md)): llama-server and what it starts die with Jarvis; no console window. Linux and macOS: only llama-server is killed, on drop or `kill`, and it outlives a crashed Jarvis (JAR-49) |
 | Profiles | Standard and light (GPU under 16 GB), switchable without restart (JAR-43) |
 
 ## Voice chain
@@ -160,7 +160,7 @@ A plugin contributes to up to three surfaces:
 | Engine | MCP server (tools), Markdown skills, turn hooks, tool policies (confirmation, read-only, summary, path arguments) | Child process launched by the plugin host |
 | Front | Widgets in `panel.left`, `panel.right`, `dock.bottom`, `overlay.toast`; each declares the events it receives and the commands it may send | Web Component in a sandboxed iframe |
 | Interface | A theme (closed list of colour tokens) the user may select; radial menu entries that send a prompt, run a tool or open a widget | Declarative data |
-| Settings | Typed settings filled in the HUD (`plugin.settings`, `plugin.configure`) | Passed to the MCP servers as `JARVIS_SETTING_<KEY>`; secrets in the Credential Manager |
+| Settings | Typed settings filled in the HUD (`plugin.settings`, `plugin.configure`) | Passed to the MCP servers as `JARVIS_SETTING_<KEY>`; secrets in the system credential store |
 
 Widgets see only what they need: tool and card events for their own plugin's calls, the conversation (`turn.started`, `turn.delta`) only with the `conversation` right, states and telemetry freely. They may send `turn.submit`, `turn.interrupt`, `speech.stop`, `listen.wake` and `tool.run`, as declared; the widget host refuses anything else and sets the plugin id of `tool.run` itself. A tool run from a widget or the radial menu starts a turn and is announced and validated like any other call.
 
@@ -205,14 +205,14 @@ The settings screen reads and writes `CoreSettings` (`settings.get` / `settings.
 
 Status: **built** in `jarvis-storage` (JAR-4) for the folder, the TOML files, the database and the secrets; models and logs are written by JAR-37 and the logging setup. See [ADR-0012](decisions/ADR-0012-local-storage.md).
 
-All local, under `%LOCALAPPDATA%\Jarvis` by default, moved with the `JARVIS_DATA_DIR` environment variable (spec §6.6: configurable data folder).
+All local, under `Jarvis` in the system's local data folder by default (`%LOCALAPPDATA%` on Windows, `$XDG_DATA_HOME` or `~/.local/share` on Linux, `~/Library/Application Support` on macOS), moved with the `JARVIS_DATA_DIR` environment variable (spec §6.6: configurable data folder).
 
 | Item | Where | Format |
 |---|---|---|
 | Core settings, model profiles, active profile | `config.toml` | TOML parsed into `CoreSettings` and `ModelProfile`, unknown keys refused, atomic writes |
 | Permission settings | `permissions.toml` | TOML parsed into `PermissionSettings` |
 | Sessions, turns, memory | `jarvis.db` | SQLite (WAL, foreign keys), schema migrations with `user_version`; a turn is the JSON of `Turn` |
-| Secrets (API keys, tokens) | Windows Credential Manager, service `jarvis` | Never in clear on disk or in logs |
+| Secrets (API keys, tokens) | System credential store, service `jarvis`: Windows Credential Manager, Linux Secret Service, macOS Keychain; no file fallback | Never in clear on disk or in logs |
 | Plugin data | `plugins/<id>/` | Each plugin's own |
 | Models | `models/` | GGUF and ONNX files, checksum-verified (JAR-37) |
 | Logs | `logs/` | JSON Lines, rotated at 10 MB |

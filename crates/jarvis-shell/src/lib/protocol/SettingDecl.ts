@@ -7,7 +7,7 @@ import type { SettingValue } from "./SettingValue";
  *
  * The values reach the plugin's MCP servers as environment variables
  * `JARVIS_SETTING_<KEY>`; a change restarts the plugin. Secrets are kept
- * in the Windows Credential Manager and never sent back to the HUD.
+ * in the system credential store and never sent back to the HUD.
  */
 export type SettingDecl = { 
 /**

@@ -4,7 +4,25 @@
 // requests every job, and the rules add up when several of them match a path.
 
 /** Jobs of the CI workflow, in the order the workflow declares them. */
-export const JOB_KEYS = ["rust", "frontend", "msrv", "supplyChain", "tauriBuild"];
+export const JOB_KEYS = [
+  "rust",
+  "frontend",
+  "msrv",
+  "supplyChain",
+  "tauriBuild",
+  // Linux and macOS jobs are non-blocking until the port is stable (ADR-0014).
+  "rustLinux",
+  "rustMacos",
+  "tauriBuildLinux",
+  "tauriBuildMacos",
+];
+
+// The Linux and macOS jobs check the same inputs as their Windows
+// counterparts: a rule requests the Windows job, and its mirrors follow.
+const MIRRORS = {
+  rust: ["rustLinux", "rustMacos"],
+  tauriBuild: ["tauriBuildLinux", "tauriBuildMacos"],
+};
 
 // A Rust source change compiles in the Rust job, in the MSRV job and in the
 // Tauri build; cargo-deny only sees it through its manifests.
@@ -14,6 +32,10 @@ const RUST_JOBS = ["rust", "msrv", "tauriBuild"];
 const RUST_AND_FRONTEND_JOBS = ["rust", "frontend", "msrv", "tauriBuild"];
 const CARGO_MANIFEST_JOBS = ["rust", "msrv", "supplyChain", "tauriBuild"];
 const NODE_MANIFEST_JOBS = ["frontend", "supplyChain", "tauriBuild"];
+
+// The workflow, its local actions and its scripts decide which checks run,
+// and a plugin can be written in any language: all request every job.
+const EVERY_JOB_PREFIXES = [".github/workflows/", ".github/actions/", ".github/scripts/", "plugins/"];
 
 /** Paths that cannot change a build, a test or a dependency. */
 const DOCS_ONLY_PATHS = new Set([
@@ -34,9 +56,9 @@ function toFlags(requested) {
 }
 
 /**
- * Builds the flags that request the five jobs, the answer to every failure.
+ * Builds the flags that request every job, the answer to every failure.
  *
- * @returns {{ all: boolean, rust: boolean, frontend: boolean, msrv: boolean, supplyChain: boolean, tauriBuild: boolean }}
+ * @returns {Record<string, boolean>} `all` plus one flag per key of {@link JOB_KEYS}.
  */
 export function requestAllJobs() {
   return toFlags(new Set(JOB_KEYS));
@@ -74,12 +96,7 @@ export function classifyPath(path) {
     return { jobs: [], unknown: true };
   }
 
-  // The workflow and its scripts decide which checks run, and a plugin can be
-  // written in any language: both request every job.
-  if (path.startsWith(".github/workflows/") || path.startsWith(".github/scripts/")) {
-    return { jobs: [...JOB_KEYS], unknown: false };
-  }
-  if (path.startsWith("plugins/")) {
+  if (EVERY_JOB_PREFIXES.some((prefix) => path.startsWith(prefix))) {
     return { jobs: [...JOB_KEYS], unknown: false };
   }
 
@@ -87,6 +104,9 @@ export function classifyPath(path) {
   const add = (jobs) => {
     for (const job of jobs) {
       requested.add(job);
+      for (const mirror of MIRRORS[job] ?? []) {
+        requested.add(mirror);
+      }
     }
   };
 
@@ -145,7 +165,7 @@ export function unknownPaths(paths) {
  * path and a value that is not a list of paths.
  *
  * @param {unknown} paths Paths as reported by `git diff --name-only`.
- * @returns {{ all: boolean, rust: boolean, frontend: boolean, msrv: boolean, supplyChain: boolean, tauriBuild: boolean }}
+ * @returns {Record<string, boolean>} `all` plus one flag per key of {@link JOB_KEYS}.
  */
 export function classifyPaths(paths) {
   if (!Array.isArray(paths) || paths.length === 0) {

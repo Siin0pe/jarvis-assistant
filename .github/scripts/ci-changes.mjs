@@ -4,14 +4,14 @@
 //   * `--pull-request [--expect-head <sha>]`: classify the paths a pull request
 //     adds to its base branch, read from the merge commit that `actions/checkout`
 //     leaves at HEAD;
-//   * `--all`: request the five jobs without touching Git — the workflow uses it
+//   * `--all`: request every job without touching Git — the workflow uses it
 //     on push to `main` and on `workflow_dispatch`;
 //   * `--base <sha> --head <sha>`: classify the paths between two commits; kept
 //     for the tests.
 //
 // The classification is deliberately conservative, and every failure mode is
 // fail-open: a Git error, a missing or invalid SHA, an unexpectedly empty diff
-// or an unknown path requests the five jobs. A detection failure exits 0 on
+// or an unknown path requests every job. A detection failure exits 0 on
 // purpose, because a required check that depends on a failed job is skipped
 // without blocking the pull request. The one loud failure is an output that
 // cannot be written: the workflow would then have no flag to read its step
@@ -33,6 +33,7 @@ import {
 import {
   classifyPath,
   classifyPaths,
+  JOB_KEYS,
   requestAllJobs,
   unknownPaths,
 } from "./ci-changes/classify.mjs";
@@ -46,12 +47,13 @@ export {
 export {
   classifyPath,
   classifyPaths,
+  JOB_KEYS,
   requestAllJobs,
   unknownPaths,
 } from "./ci-changes/classify.mjs";
 
 /** Keys written for GitHub Actions, the `all` shortcut first. */
-export const OUTPUT_KEYS = ["all", "rust", "frontend", "msrv", "supplyChain", "tauriBuild"];
+export const OUTPUT_KEYS = ["all", ...JOB_KEYS];
 
 const OPTIONS = new Map([
   ["--base", "base"],

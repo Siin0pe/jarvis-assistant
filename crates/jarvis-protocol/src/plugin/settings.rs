@@ -7,7 +7,7 @@ use ts_rs::TS;
 ///
 /// The values reach the plugin's MCP servers as environment variables
 /// `JARVIS_SETTING_<KEY>`; a change restarts the plugin. Secrets are kept
-/// in the Windows Credential Manager and never sent back to the HUD.
+/// in the system credential store and never sent back to the HUD.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
@@ -35,7 +35,7 @@ pub struct SettingDecl {
 pub enum SettingKind {
     /// Free text.
     Text,
-    /// A secret (API key, password): stored in the Credential Manager.
+    /// A secret (API key, password): stored in the system credential store.
     Secret,
     /// On or off.
     Bool,

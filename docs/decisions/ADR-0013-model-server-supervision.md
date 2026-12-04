@@ -1,6 +1,6 @@
 # ADR-0013: Model server supervision
 
-- Status: Accepted; the `unsafe` job object code superseded by [ADR-0017](ADR-0017-reuse-libraries-for-sse-and-processes.md)
+- Status: Accepted; the `unsafe` job object code superseded by [ADR-0017](ADR-0017-reuse-libraries-for-sse-and-processes.md); the kill guarantee on Linux and macOS stated by [ADR-0014](ADR-0014-windows-linux-macos.md)
 - Date: 2026-12-03
 - Tickets: JAR-5, JAR-43, JAR-6
 

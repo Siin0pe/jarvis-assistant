@@ -5,7 +5,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 
 | ADR | Decision | Status |
 |---|---|---|
-| [0001](ADR-0001-windows-only.md) | Windows only for now | Accepted |
+| [0001](ADR-0001-windows-only.md) | Windows only for now | Superseded by 0014; OS-specific convention carried over |
 | [0002](ADR-0002-llama-server-separate-process.md) | llama-server as a separate process | Accepted |
 | [0003](ADR-0003-custom-agent-loop.md) | Custom agent loop in Rust | Accepted |
 | [0004](ADR-0004-built-in-plugins-as-mcp-servers.md) | Built-in plugins as MCP servers (`rmcp`) | Accepted |
@@ -16,8 +16,9 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0009](ADR-0009-trunk-based-development.md) | Trunk-based development | Accepted |
 | [0010](ADR-0010-announce-steps-and-validation-levels.md) | Announce tool steps and choose a validation level | Accepted |
 | [0011](ADR-0011-tauri-version-alignment.md) | Tauri crate, CLI, API and plugin version alignment | Accepted |
-| [0012](ADR-0012-local-storage.md) | Local storage: `%LOCALAPPDATA%`, SQLite history, TOML configuration, Credential Manager | Accepted |
-| [0013](ADR-0013-model-server-supervision.md) | Model server supervision: `jarvis-model`, API key per launch, restart rules, job object | Accepted, `unsafe` job object code superseded by 0017 |
+| [0012](ADR-0012-local-storage.md) | Local storage: `%LOCALAPPDATA%`, SQLite history, TOML configuration, Credential Manager | Accepted, Linux and macOS folder and secrets in 0014 |
+| [0013](ADR-0013-model-server-supervision.md) | Model server supervision: `jarvis-model`, API key per launch, restart rules, job object | Accepted, `unsafe` job object code superseded by 0017; Linux and macOS kill guarantee in 0014 |
+| [0014](ADR-0014-windows-linux-macos.md) | Jarvis runs on Windows, Linux and macOS; CI multi-OS and dev bundles | Accepted |
 | [0015](ADR-0015-agent-loop-ports-and-guards.md) | Agent loop: chat contract in `jarvis-protocol`, ports for tools and gate, guard rules | Accepted, unreadable skills rule extended by 0018 |
 | [0016](ADR-0016-orchestrator-and-event-bus.md) | Orchestrator and event bus: one turn at a time, lossless bus, voice without Markdown | Accepted, `std` mutex superseded by 0018 |
 | [0017](ADR-0017-reuse-libraries-for-sse-and-processes.md) | `sse-stream` for the chat stream, `process-wrap` for llama-server's process and job object | Accepted |

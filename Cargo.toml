@@ -22,8 +22,10 @@ publish = false
 [workspace.dependencies]
 # Internal crates
 jarvis-protocol = { path = "crates/jarvis-protocol" }
-jarvis-storage = { path = "crates/jarvis-storage" }
-jarvis-model = { path = "crates/jarvis-model" }
+
+# Credential stores of the keyring ecosystem, one per system (ADR-0014).
+apple-native-keyring-store = { version = "1.0", features = ["keychain"] }
+dbus-secret-service-keyring-store = { version = "1.1", features = ["crypto-rust"] }
 
 # Async
 # No feature here: a member's features add to the workspace's (Cargo

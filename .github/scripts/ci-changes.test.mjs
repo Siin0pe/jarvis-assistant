@@ -8,6 +8,8 @@ import { fileURLToPath } from "node:url";
 
 import {
   formatOutputs,
+  JOB_KEYS,
+  OUTPUT_KEYS,
   parseArgs,
   requestAllJobs,
   writeOutputs,
@@ -19,14 +21,14 @@ const BASE = "a".repeat(40);
 const HEAD = "b".repeat(40);
 
 // Expected flags, written in full so that a test never recomputes them.
-const NONE = { all: false, rust: false, frontend: false, msrv: false, supplyChain: false, tauriBuild: false };
-const EVERY = { all: true, rust: true, frontend: true, msrv: true, supplyChain: true, tauriBuild: true };
-const RUST_MS_TAURI = { all: false, rust: true, frontend: false, msrv: true, supplyChain: false, tauriBuild: true };
-const RUST_FRONTEND_MS_TAURI = { all: false, rust: true, frontend: true, msrv: true, supplyChain: false, tauriBuild: true };
-const CARGO = { all: false, rust: true, frontend: false, msrv: true, supplyChain: true, tauriBuild: true };
-const NODE = { all: false, rust: false, frontend: true, msrv: false, supplyChain: true, tauriBuild: true };
-const SUPPLY_CHAIN = { all: false, rust: false, frontend: false, msrv: false, supplyChain: true, tauriBuild: false };
-const CLIPPY = { all: false, rust: true, frontend: false, msrv: false, supplyChain: false, tauriBuild: false };
+const NONE = { all: false, rust: false, frontend: false, msrv: false, supplyChain: false, tauriBuild: false, rustLinux: false, rustMacos: false, tauriBuildLinux: false, tauriBuildMacos: false };
+const EVERY = { all: true, rust: true, frontend: true, msrv: true, supplyChain: true, tauriBuild: true, rustLinux: true, rustMacos: true, tauriBuildLinux: true, tauriBuildMacos: true };
+const RUST_MS_TAURI = { all: false, rust: true, frontend: false, msrv: true, supplyChain: false, tauriBuild: true, rustLinux: true, rustMacos: true, tauriBuildLinux: true, tauriBuildMacos: true };
+const RUST_FRONTEND_MS_TAURI = { all: false, rust: true, frontend: true, msrv: true, supplyChain: false, tauriBuild: true, rustLinux: true, rustMacos: true, tauriBuildLinux: true, tauriBuildMacos: true };
+const CARGO = { all: false, rust: true, frontend: false, msrv: true, supplyChain: true, tauriBuild: true, rustLinux: true, rustMacos: true, tauriBuildLinux: true, tauriBuildMacos: true };
+const NODE = { all: false, rust: false, frontend: true, msrv: false, supplyChain: true, tauriBuild: true, rustLinux: false, rustMacos: false, tauriBuildLinux: true, tauriBuildMacos: true };
+const SUPPLY_CHAIN = { all: false, rust: false, frontend: false, msrv: false, supplyChain: true, tauriBuild: false, rustLinux: false, rustMacos: false, tauriBuildLinux: false, tauriBuildMacos: false };
+const CLIPPY = { all: false, rust: true, frontend: false, msrv: false, supplyChain: false, tauriBuild: false, rustLinux: true, rustMacos: true, tauriBuildLinux: false, tauriBuildMacos: false };
 
 const GIT_ENV = {
   ...process.env,
@@ -196,8 +198,8 @@ test("reports every argument problem instead of guessing", () => {
 });
 
 test("formats the outputs in a stable order", () => {
-  assert.equal(formatOutputs(RUST_MS_TAURI), "all=false\nrust=true\nfrontend=false\nmsrv=true\nsupplyChain=false\ntauriBuild=true\n");
-  assert.equal(formatOutputs(requestAllJobs()), "all=true\nrust=true\nfrontend=true\nmsrv=true\nsupplyChain=true\ntauriBuild=true\n");
+  assert.equal(formatOutputs(RUST_MS_TAURI), "all=false\nrust=true\nfrontend=false\nmsrv=true\nsupplyChain=false\ntauriBuild=true\nrustLinux=true\nrustMacos=true\ntauriBuildLinux=true\ntauriBuildMacos=true\n");
+  assert.equal(formatOutputs(requestAllJobs()), "all=true\nrust=true\nfrontend=true\nmsrv=true\nsupplyChain=true\ntauriBuild=true\nrustLinux=true\nrustMacos=true\ntauriBuildLinux=true\ntauriBuildMacos=true\n");
 });
 
 test("writes the outputs to GITHUB_OUTPUT when the variable is set", (t) => {
@@ -210,7 +212,7 @@ test("writes the outputs to GITHUB_OUTPUT when the variable is set", (t) => {
     stdout: { write: (text) => written.push(text) },
   });
 
-  assert.equal(readFileSync(target, "utf8"), "previous=1\nall=true\nrust=true\nfrontend=true\nmsrv=true\nsupplyChain=true\ntauriBuild=true\n");
+  assert.equal(readFileSync(target, "utf8"), "previous=1\nall=true\nrust=true\nfrontend=true\nmsrv=true\nsupplyChain=true\ntauriBuild=true\nrustLinux=true\nrustMacos=true\ntauriBuildLinux=true\ntauriBuildMacos=true\n");
   assert.deepEqual(written, []);
 });
 
@@ -218,7 +220,7 @@ test("prints key=value lines when GITHUB_OUTPUT is not set", () => {
   for (const env of [{}, { GITHUB_OUTPUT: "" }]) {
     const written = [];
     writeOutputs(NONE, { env, stdout: { write: (text) => written.push(text) } });
-    assert.deepEqual(written, ["all=false\nrust=false\nfrontend=false\nmsrv=false\nsupplyChain=false\ntauriBuild=false\n"]);
+    assert.deepEqual(written, ["all=false\nrust=false\nfrontend=false\nmsrv=false\nsupplyChain=false\ntauriBuild=false\nrustLinux=false\nrustMacos=false\ntauriBuildLinux=false\ntauriBuildMacos=false\n"]);
   }
 });
 
@@ -330,7 +332,7 @@ test("CLI writes the outputs to GITHUB_OUTPUT", (t) => {
 
   assert.equal(result.status, 0);
   assert.equal(result.stdout, "");
-  assert.equal(readFileSync(target, "utf8"), "all=false\nrust=false\nfrontend=false\nmsrv=false\nsupplyChain=false\ntauriBuild=false\n");
+  assert.equal(readFileSync(target, "utf8"), "all=false\nrust=false\nfrontend=false\nmsrv=false\nsupplyChain=false\ntauriBuild=false\nrustLinux=false\nrustMacos=false\ntauriBuildLinux=false\ntauriBuildMacos=false\n");
 });
 
 test("CLI fails loudly when the outputs cannot be written", (t) => {
@@ -356,7 +358,7 @@ test("CLI --all requests every job without touching Git", (t) => {
   assert.equal(result.status, 0);
   assert.deepEqual(outputsOf(result.stdout), EVERY);
   assert.doesNotMatch(result.stderr, /warning/);
-  assert.match(result.stderr, /requested job\(s\): rust, frontend, msrv, supplyChain, tauriBuild/);
+  assert.match(result.stderr, /requested job\(s\): rust, frontend, msrv, supplyChain, tauriBuild, rustLinux, rustMacos, tauriBuildLinux, tauriBuildMacos/);
 });
 
 test("CLI classifies a pull request from its merge commit", (t) => {
@@ -369,7 +371,7 @@ test("CLI classifies a pull request from its merge commit", (t) => {
 
   assert.equal(result.status, 0);
   assert.deepEqual(outputsOf(result.stdout), RUST_MS_TAURI);
-  assert.match(result.stderr, /requested job\(s\): rust, msrv, tauriBuild/);
+  assert.match(result.stderr, /requested job\(s\): rust, msrv, tauriBuild, rustLinux, rustMacos, tauriBuildLinux, tauriBuildMacos/);
 });
 
 test("CLI fails open when the pull request checkout is stale", (t) => {
@@ -418,5 +420,63 @@ test("CLI --all writes the outputs to GITHUB_OUTPUT", (t) => {
 
   assert.equal(result.status, 0);
   assert.equal(result.stdout, "");
-  assert.equal(readFileSync(target, "utf8"), "all=true\nrust=true\nfrontend=true\nmsrv=true\nsupplyChain=true\ntauriBuild=true\n");
+  assert.equal(readFileSync(target, "utf8"), "all=true\nrust=true\nfrontend=true\nmsrv=true\nsupplyChain=true\ntauriBuild=true\nrustLinux=true\nrustMacos=true\ntauriBuildLinux=true\ntauriBuildMacos=true\n");
+});
+
+// The workflow reads the detector through the composite action: an output the
+// action forgets, or a job reading another job's flag, would silently skip
+// business steps. Raw lines are read, not YAML: the files are this repository's.
+const REPOSITORY = fileURLToPath(new URL("../../", import.meta.url));
+
+function readLines(path) {
+  return readFileSync(join(REPOSITORY, path), "utf8").split(/\r?\n/);
+}
+
+test("the detect action exposes every output from the detector", () => {
+  const declared = [];
+  let key = null;
+  for (const line of readLines(".github/actions/detect/action.yml")) {
+    const name = line.match(/^  ([A-Za-z]+):$/);
+    if (name) {
+      key = name[1];
+    }
+    const value = line.match(/^    value: \$\{\{ steps\.detect\.outputs\.([A-Za-z]+) \}\}$/);
+    if (value) {
+      assert.equal(value[1], key, `output ${key} reads ${value[1]}`);
+      declared.push(key);
+    }
+  }
+  assert.deepEqual(declared, OUTPUT_KEYS);
+});
+
+test("each workflow job detects its changes and reads its own flag", () => {
+  const camelCase = (id) => id.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
+  const jobs = new Map();
+  let job = null;
+  let inJobs = false;
+  for (const line of readLines(".github/workflows/ci.yml")) {
+    if (/^\S/.test(line)) {
+      inJobs = line === "jobs:";
+      job = null;
+      continue;
+    }
+    const id = inJobs ? line.match(/^  ([a-z][a-z-]*):$/) : null;
+    if (id) {
+      job = { key: camelCase(id[1]), detects: false, reads: new Set() };
+      jobs.set(id[1], job);
+    } else if (job) {
+      if (line.includes("uses: ./.github/actions/detect")) {
+        job.detects = true;
+      }
+      for (const read of line.matchAll(/steps\.changes\.outputs\.([A-Za-z]+)/g)) {
+        job.reads.add(read[1]);
+      }
+    }
+  }
+
+  assert.deepEqual([...jobs.values()].map((each) => each.key), JOB_KEYS);
+  for (const [id, each] of jobs) {
+    assert.ok(each.detects, `${id} does not run the detect action`);
+    assert.deepEqual([...each.reads], [each.key], `${id} reads ${[...each.reads].join(", ")}`);
+  }
 });

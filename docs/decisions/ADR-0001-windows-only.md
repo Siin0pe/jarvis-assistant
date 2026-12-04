@@ -1,6 +1,6 @@
 # ADR-0001: Windows only for now
 
-- Status: Accepted
+- Status: Superseded by [ADR-0014](ADR-0014-windows-linux-macos.md); its convention for OS-specific code is carried over there
 - Date: 2026-12-03
 - Tickets: JAR-1, JAR-3
 

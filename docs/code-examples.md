@@ -215,7 +215,7 @@ fn migrations_are_valid() {
 
 ## OS-specific code
 
-*Sketch.* Behind a trait describing what the caller needs, with the Windows implementation in its own submodule ([ADR-0001](decisions/ADR-0001-windows-only.md)):
+*Sketch.* Behind a trait describing what the caller needs, with one submodule per system, all three kept compiling ([ADR-0014](decisions/ADR-0014-windows-linux-macos.md)):
 
 ```rust
 // crates/jarvis-core/src/ipc.rs
@@ -223,8 +223,12 @@ fn migrations_are_valid() {
 pub trait CliTransport { /* … */ }
 
 #[cfg(windows)]
-mod windows; // named pipe implementation, nothing for other systems
+mod windows; // named pipe
+#[cfg(unix)]
+mod unix; // Unix domain socket, Linux and macOS
 ```
+
+When a library already describes the capability, pick its implementation behind one constructor instead of adding a trait: `Secrets::system()` chooses the credential store with one `#[cfg]` function per system.
 
 ## Ports and adapters
 
