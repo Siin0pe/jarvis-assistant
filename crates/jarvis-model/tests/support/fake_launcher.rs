@@ -1,0 +1,176 @@
+//! A fake llama-server launcher: answers `/health` on the requested port as
+//! scripted and lets a test make the "process" crash. Shared through
+//! `#[path]`.
+
+use std::io;
+use std::sync::{Arc, Mutex};
+
+use async_trait::async_trait;
+use jarvis_model::{LaunchSpec, Launcher, ServerProcess};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpListener;
+use tokio::sync::oneshot;
+use tokio::task::JoinHandle;
+
+/// What the fake `/health` answers once the loading polls are used up.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Answer {
+    Ok,
+    Loading,
+    Broken,
+    /// Accepts the connection and never answers, like a frozen server.
+    Hang,
+}
+
+#[derive(Debug)]
+pub(crate) struct FakeState {
+    pub(crate) launches: Vec<LaunchSpec>,
+    /// 503 answers before `answer`, for each launch.
+    pub(crate) loading_polls: u32,
+    pub(crate) answer: Answer,
+    /// Launches after this many exit at once.
+    pub(crate) exit_after: Option<usize>,
+    pub(crate) kills: u32,
+    pub(crate) crash: Option<oneshot::Sender<()>>,
+    pub(crate) polls_left: u32,
+    /// Every `/health` request received, of every launch.
+    pub(crate) requests: u32,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct FakeLauncher(Arc<Mutex<FakeState>>);
+
+impl FakeLauncher {
+    pub(crate) fn new() -> Self {
+        Self(Arc::new(Mutex::new(FakeState {
+            launches: Vec::new(),
+            loading_polls: 2,
+            answer: Answer::Ok,
+            exit_after: None,
+            kills: 0,
+            crash: None,
+            polls_left: 0,
+            requests: 0,
+        })))
+    }
+
+    pub(crate) fn state(&self) -> std::sync::MutexGuard<'_, FakeState> {
+        self.0.lock().unwrap()
+    }
+
+    pub(crate) fn launches(&self) -> usize {
+        self.state().launches.len()
+    }
+
+    /// Makes the current process exit.
+    pub(crate) fn crash(&self) {
+        let crash = self.state().crash.take().expect("no running process");
+        crash.send(()).unwrap();
+    }
+}
+
+#[async_trait]
+impl Launcher for FakeLauncher {
+    async fn launch(&self, spec: &LaunchSpec) -> io::Result<Box<dyn ServerProcess>> {
+        let exits_at_once = {
+            let mut state = self.state();
+            state.launches.push(spec.clone());
+            state.polls_left = state.loading_polls;
+            state
+                .exit_after
+                .is_some_and(|after| state.launches.len() > after)
+        };
+        if exits_at_once {
+            return Ok(Box::new(FakeProcess {
+                crashed: None,
+                server: None,
+            }));
+        }
+        let listener = TcpListener::bind(("127.0.0.1", spec.port)).await?;
+        let state = Arc::clone(&self.0);
+        let server = tokio::spawn(async move {
+            while let Ok((mut stream, _)) = listener.accept().await {
+                let mut request = [0_u8; 1024];
+                let _ = stream.read(&mut request).await;
+                let status = {
+                    let mut state = state.lock().unwrap();
+                    state.requests += 1;
+                    if state.polls_left > 0 {
+                        state.polls_left -= 1;
+                        Some("503 Service Unavailable")
+                    } else {
+                        match state.answer {
+                            Answer::Ok => Some("200 OK"),
+                            Answer::Loading => Some("503 Service Unavailable"),
+                            Answer::Broken => Some("500 Internal Server Error"),
+                            Answer::Hang => None,
+                        }
+                    }
+                };
+                let Some(status) = status else {
+                    // Keeps the connection open without answering.
+                    tokio::spawn(async move {
+                        let _stream = stream;
+                        std::future::pending::<()>().await;
+                    });
+                    continue;
+                };
+                let response = format!(
+                    "HTTP/1.1 {status}\r\ncontent-length: 2\r\nconnection: close\r\n\r\n{{}}"
+                );
+                let _ = stream.write_all(response.as_bytes()).await;
+            }
+        });
+        let (crash, crashed) = oneshot::channel();
+        self.state().crash = Some(crash);
+        Ok(Box::new(FakeProcess {
+            crashed: Some(crashed),
+            server: Some((server, Arc::clone(&self.0))),
+        }))
+    }
+}
+
+#[derive(Debug)]
+pub(crate) struct FakeProcess {
+    /// `None`: a process that has exited (or never ran).
+    crashed: Option<oneshot::Receiver<()>>,
+    /// `None` once the fake server is shut.
+    server: Option<(JoinHandle<()>, Arc<Mutex<FakeState>>)>,
+}
+
+impl FakeProcess {
+    /// Stops answering and frees the port, as a dead process would.
+    ///
+    /// Cancel safe like the trait asks: a finished handle is cleared in the
+    /// same poll it completes, so it is never awaited twice.
+    async fn shut(&mut self) {
+        if let Some((server, _)) = self.server.as_mut() {
+            server.abort();
+            let _ = server.await;
+            self.server = None;
+        }
+    }
+}
+
+#[async_trait]
+impl ServerProcess for FakeProcess {
+    async fn wait(&mut self) -> String {
+        // Cleared as soon as it fires: `select!` may drop this future right
+        // after, and polling a finished oneshot again panics.
+        if let Some(crashed) = self.crashed.as_mut() {
+            let _ = crashed.await;
+            self.crashed = None;
+        }
+        self.shut().await;
+        "exit code: 3".to_owned()
+    }
+
+    async fn kill(&mut self) -> io::Result<()> {
+        if let Some((_, state)) = &self.server {
+            state.lock().unwrap().kills += 1;
+        }
+        self.crashed = None;
+        self.shut().await;
+        Ok(())
+    }
+}

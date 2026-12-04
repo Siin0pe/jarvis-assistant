@@ -85,6 +85,8 @@ pub(crate) struct FakeTools {
     pub(crate) calls: Mutex<Vec<ToolCall>>,
     pub(crate) cancelled: Mutex<Vec<CancellationToken>>,
     pub(crate) registered: Mutex<Vec<PluginId>>,
+    /// Handed out once by `take_notices`, like the real executor's.
+    pub(crate) notices: Mutex<Option<mpsc::UnboundedReceiver<(PluginId, PluginNoticeMessage)>>>,
 }
 
 impl FakeTools {
@@ -182,7 +184,7 @@ impl ToolExecutor for FakeTools {
     }
 
     fn take_notices(&self) -> Option<mpsc::UnboundedReceiver<(PluginId, PluginNoticeMessage)>> {
-        None
+        self.notices.lock().unwrap().take()
     }
 }
 

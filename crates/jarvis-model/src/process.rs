@@ -197,6 +197,11 @@ mod tests {
             .await
             .unwrap()
             .unwrap();
+        // `ping -n 30` runs for about 30 s: it ends now only if it was
+        // killed (an `Ok` alone proved nothing, found by cargo-mutants).
+        tokio::time::timeout(Duration::from_secs(10), process.wait())
+            .await
+            .unwrap();
     }
 
     /// How many `ping` processes run with `marker` in their command line.

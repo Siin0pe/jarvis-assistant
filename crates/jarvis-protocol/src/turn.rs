@@ -155,3 +155,29 @@ pub struct SessionSummary {
     /// Last activity, in milliseconds since the Unix epoch.
     pub updated_at_ms: u64,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn text_reads_every_source() {
+        let inputs = [
+            UserInput::Text { text: "a".into() },
+            UserInput::Voice {
+                text: "b".into(),
+                lang: Lang::Fr,
+            },
+            UserInput::Action {
+                plugin_id: PluginId::new("jarvis.x"),
+                text: "c".into(),
+            },
+            UserInput::Notice {
+                plugin_id: None,
+                text: "d".into(),
+            },
+        ];
+        let texts: Vec<_> = inputs.iter().map(UserInput::text).collect();
+        assert_eq!(texts, ["a", "b", "c", "d"]);
+    }
+}

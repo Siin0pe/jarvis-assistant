@@ -321,6 +321,8 @@ mod tests {
             r"sub\model.gguf",
             r"C:\model.gguf",
             "C:model.gguf",
+            // An NTFS alternate data stream: a plain file name for `Path`.
+            "model.gguf:stream",
         ] {
             let mut profile = profile();
             profile.model = name.into();

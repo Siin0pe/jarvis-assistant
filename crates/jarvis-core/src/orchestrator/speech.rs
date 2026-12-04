@@ -151,4 +151,12 @@ mod tests {
             ["Ouvre mon_fichier.txt, c'est tout.", "Le prix est 3 2."]
         );
     }
+
+    #[test]
+    fn a_line_break_is_a_space() {
+        assert_eq!(
+            spoken(&["Un\ndeux.", "Trois  \nquatre."]),
+            ["Un deux.", "Trois quatre."]
+        );
+    }
 }

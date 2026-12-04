@@ -8,12 +8,14 @@
 )]
 
 use std::fmt::Write as _;
+use std::sync::Arc;
 use std::time::Duration;
 
-use jarvis_model::LlamaClient;
+use jarvis_model::{LlamaClient, LocalModel};
 use jarvis_protocol::{
-    ChatError, ChatEvent, ChatFinish, ChatMessage, ChatRequest, FinishReason, ModelEndpoint,
-    RequestedToolCall, ToolContent, ToolSpec,
+    ChatError, ChatEvent, ChatFinish, ChatMessage, ChatModel, ChatRequest, FinishReason,
+    ModelEndpoint, ModelError, ModelHealth, ModelProfile, ModelServer, RequestedToolCall,
+    ToolContent, ToolSpec,
 };
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -415,4 +417,56 @@ async fn dropping_the_stream_closes_the_connection() {
         .expect("the connection stayed open")
         .unwrap();
     assert!(matches!(closed, Ok(true) | Err(_)), "{closed:?}");
+}
+
+/// A model server that is ready at a fixed endpoint, or not ready at all.
+struct FixedServer(Option<ModelEndpoint>);
+
+#[async_trait::async_trait]
+impl ModelServer for FixedServer {
+    async fn start(&self, _profile: &ModelProfile) -> Result<(), ModelError> {
+        Ok(())
+    }
+    async fn stop(&self) -> Result<(), ModelError> {
+        Ok(())
+    }
+    async fn health(&self) -> ModelHealth {
+        ModelHealth::Ready
+    }
+    fn health_updates(&self) -> tokio::sync::watch::Receiver<ModelHealth> {
+        tokio::sync::watch::channel(ModelHealth::Ready).1
+    }
+    async fn endpoint(&self) -> Option<ModelEndpoint> {
+        self.0.clone()
+    }
+}
+
+#[tokio::test]
+async fn the_local_model_streams_through_the_chat_model_port() {
+    let body = sse(
+        &[delta(json!({ "content": "Bonjour" })), finish("stop")],
+        true,
+    );
+    let (endpoint, _received) = serve("200 OK", body, 64).await;
+    let model = LocalModel::new(
+        LlamaClient::new().unwrap(),
+        Arc::new(FixedServer(Some(endpoint))),
+    );
+    // The agent loop reads the answer through the port, not `ChatStream`.
+    let mut stream = model.chat(&request()).await.unwrap();
+    assert_eq!(
+        stream.next().await.unwrap(),
+        Some(ChatEvent::Text("Bonjour".into()))
+    );
+    assert!(matches!(
+        stream.next().await.unwrap(),
+        Some(ChatEvent::Finished(_))
+    ));
+    assert_eq!(stream.next().await.unwrap(), None);
+
+    let stopped = LocalModel::new(LlamaClient::new().unwrap(), Arc::new(FixedServer(None)));
+    assert!(matches!(
+        stopped.chat(&request()).await,
+        Err(ChatError::Connection(_))
+    ));
 }

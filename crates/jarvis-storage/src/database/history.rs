@@ -258,6 +258,16 @@ mod tests {
         assert_eq!(ids, ["new", "mid"]);
         assert!(more);
 
+        // A page that holds exactly the remaining sessions has no more.
+        let (page, more) = db
+            .list_sessions(&HistoryQuery {
+                limit: 3,
+                ..HistoryQuery::default()
+            })
+            .unwrap();
+        assert_eq!(page.len(), 3);
+        assert!(!more);
+
         let (page, more) = db
             .list_sessions(&HistoryQuery {
                 before_ms: Some(2_000),

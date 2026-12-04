@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 
 use fakes::{Answer, FakeTools, calls, profile, returns, says, text};
 use futures::stream::{self, BoxStream, StreamExt};
-use jarvis_protocol::mock::MockModelServer;
+use jarvis_protocol::mock::{MockEngine, MockModelServer};
 use jarvis_protocol::{
     ChatMessage, CommandError, Engine, EngineError, EngineEvent, Event, HudView, Lang, ModelHealth,
     ModelServer, PluginEngineSpec, PluginId, PluginNoticeMessage, TurnContext, TurnId, TurnStatus,
@@ -234,6 +234,22 @@ async fn interrupting_a_finished_turn_changes_nothing() {
 }
 
 #[tokio::test]
+async fn interrupting_an_earlier_turn_of_the_session_changes_nothing() {
+    let mut s = setup(
+        vec![says(&["un"]), says(&["deux"])],
+        FakeTools::new(&[]),
+        false,
+    );
+    let first = s.orchestrator.submit(ask("x")).await;
+    until_ended(&mut s.events, &first).await;
+    let second = s.orchestrator.submit(ask("y")).await;
+    until_ended(&mut s.events, &second).await;
+    // No longer the current turn, but known to the session: accepted.
+    s.orchestrator.interrupt(&first).await.unwrap();
+    assert!(s.events.try_recv().is_err());
+}
+
+#[tokio::test]
 async fn interrupting_a_turn_never_issued_is_refused() {
     let s = setup(Vec::new(), FakeTools::new(&[]), false);
     let unknown = TurnId::new("t-unknown");
@@ -296,6 +312,25 @@ impl Engine for Panicking {
     fn take_notices(&self) -> Option<mpsc::UnboundedReceiver<(PluginId, PluginNoticeMessage)>> {
         None
     }
+}
+
+#[tokio::test]
+async fn the_latency_counts_from_the_turn_start() {
+    // One event every 30 ms: the first word after 30 ms, `Done` after 90.
+    let engine = std::sync::Arc::new(MockEngine::answering("un deux", Duration::from_millis(30)));
+    let (orchestrator, mut events) = setup_engine(engine);
+    let turn_id = orchestrator.submit(ask("x")).await;
+    let ended = until_ended(&mut events, &turn_id).await;
+    let Event::TurnEnded { latency, .. } = &ended.last().unwrap().event else {
+        panic!("{ended:?}");
+    };
+    let first_token = latency.first_token_ms.unwrap();
+    assert!((30..10_000).contains(&first_token), "{first_token} ms");
+    assert!(
+        (90..10_000).contains(&latency.total_ms),
+        "{} ms",
+        latency.total_ms
+    );
 }
 
 #[tokio::test]

@@ -65,12 +65,17 @@ async fn skills_are_listed_and_loaded_through_the_gate() {
     let requests = model.requests();
     let system = text_of(&requests[0].messages[0]);
     assert!(system.contains("- mails: Écrire un mail"), "{system}");
-    assert!(
-        requests[0]
-            .tools
-            .iter()
-            .any(|tool| tool.name == "load_skill")
+    let load_skill = requests[0]
+        .tools
+        .iter()
+        .find(|tool| tool.name == "load_skill")
+        .expect("load_skill offered");
+    // The model is told the one argument it may give.
+    assert_eq!(
+        load_skill.input_schema["required"],
+        serde_json::json!(["name"])
     );
+    assert_eq!(load_skill.input_schema["additionalProperties"], false);
     assert_eq!(gate.plans(), [vec!["load_skill"], vec!["load_skill"]]);
     let loaded = text_of(&requests[1].messages[requests[1].messages.len() - 1]);
     assert!(loaded.contains("Ton poli, signature."), "{loaded}");

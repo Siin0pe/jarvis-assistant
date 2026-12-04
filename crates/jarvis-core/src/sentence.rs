@@ -246,6 +246,25 @@ mod tests {
                 "2. Le relire"
             ]
         );
+        // An indented list number still starts its line; a number in the
+        // middle of a line ends its sentence.
+        assert_eq!(
+            split("Étapes :\n  2. Ouvrir le fichier. Il en reste 3. Voilà."),
+            [
+                "Étapes :",
+                "2. Ouvrir le fichier.",
+                "Il en reste 3.",
+                "Voilà."
+            ]
+        );
+    }
+
+    #[test]
+    fn only_a_single_dot_follows_an_initial() {
+        assert_eq!(
+            split("Passe au plan B! Ensuite on verra."),
+            ["Passe au plan B!", "Ensuite on verra."]
+        );
     }
 
     #[test]

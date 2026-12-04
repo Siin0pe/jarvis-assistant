@@ -226,6 +226,19 @@ mod tests {
     }
 
     #[test]
+    fn unreadable_config_is_an_error_not_the_defaults() {
+        // Only a missing file gives the defaults: a path that exists but
+        // cannot be read (here a folder) is an error (found by cargo-mutants).
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("config.toml");
+        fs::create_dir(&path).unwrap();
+        assert!(matches!(
+            Config::load(&path),
+            Err(StorageError::Io { path: error_path, .. }) if error_path == path
+        ));
+    }
+
+    #[test]
     fn unknown_key_is_refused() {
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join("config.toml");

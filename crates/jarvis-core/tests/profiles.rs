@@ -264,6 +264,59 @@ impl ModelServer for HeldServer {
     }
 }
 
+/// A server whose `start` panics on `light`: a bug in the switch.
+#[derive(Default)]
+struct PanickingServer {
+    inner: MockModelServer,
+}
+
+#[async_trait]
+impl ModelServer for PanickingServer {
+    async fn start(&self, profile: &ModelProfile) -> Result<(), ModelError> {
+        assert_ne!(profile.name, id("light"), "a bug in the server");
+        self.inner.start(profile).await
+    }
+    async fn stop(&self) -> Result<(), ModelError> {
+        self.inner.stop().await
+    }
+    async fn health(&self) -> ModelHealth {
+        self.inner.health().await
+    }
+    fn health_updates(&self) -> watch::Receiver<ModelHealth> {
+        self.inner.health_updates()
+    }
+    async fn endpoint(&self) -> Option<ModelEndpoint> {
+        self.inner.endpoint().await
+    }
+}
+
+#[tokio::test]
+async fn a_panic_in_the_switch_is_said_and_frees_the_next_one() {
+    let store = Arc::new(MockProfileStore::new(
+        vec![profile("standard"), profile("light")],
+        None,
+    ));
+    let bus = EventBus::new();
+    let mut events = bus.subscribe();
+    let manager =
+        ProfileManager::load(Arc::new(PanickingServer::default()), store, bus, Lang::Fr).unwrap();
+
+    manager.select(&id("light")).await.unwrap();
+    let Event::Notice { notice } = next_event(&mut events, changed_or_notice).await else {
+        panic!("a notice was expected");
+    };
+    assert_eq!(notice.level, NoticeLevel::Error);
+    assert_eq!(notice.text, "Le changement de modèle a échoué.");
+    // The guard ended the switch: the next one is accepted.
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while manager.select(&id("standard")).await.is_err() {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the failed switch never ended");
+}
+
 #[tokio::test]
 async fn one_switch_at_a_time() {
     let server = Arc::new(HeldServer::default());

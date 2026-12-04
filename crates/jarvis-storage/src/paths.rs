@@ -1,5 +1,6 @@
 //! The data folder and the files inside it (spec §6.6).
 
+use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -41,9 +42,15 @@ impl DataDir {
     /// [`StorageError::NoDataDir`] when the variable is unset and the system
     /// reports no local application data folder.
     pub fn resolve() -> Result<Self> {
-        match std::env::var_os(DATA_DIR_ENV) {
+        Self::resolve_from(std::env::var_os(DATA_DIR_ENV), dirs::data_local_dir())
+    }
+
+    /// [`DataDir::resolve`] with the variable's value and the system folder
+    /// given, so that a test changes neither.
+    fn resolve_from(variable: Option<OsString>, local_data: Option<PathBuf>) -> Result<Self> {
+        match variable {
             Some(dir) if !dir.is_empty() => Ok(Self::new(dir)),
-            _ => dirs::data_local_dir()
+            _ => local_data
                 .map(|base| Self::new(base.join(APP_FOLDER)))
                 .ok_or(StorageError::NoDataDir),
         }
@@ -124,11 +131,34 @@ mod tests {
     fn files_live_under_the_root() {
         let dir = DataDir::new("C:/data/Jarvis");
         assert_eq!(dir.config_file(), Path::new("C:/data/Jarvis/config.toml"));
+        assert_eq!(
+            dir.permissions_file(),
+            Path::new("C:/data/Jarvis/permissions.toml")
+        );
         assert_eq!(dir.database_file(), Path::new("C:/data/Jarvis/jarvis.db"));
         assert_eq!(
             dir.plugin_dir(&PluginId::new("jarvis.files")),
             Path::new("C:/data/Jarvis/plugins/jarvis.files")
         );
+    }
+
+    #[test]
+    fn resolve_prefers_a_non_empty_variable() {
+        let local = Some(PathBuf::from("C:/local"));
+        let from_variable =
+            DataDir::resolve_from(Some(OsString::from("D:/data")), local.clone()).unwrap();
+        assert_eq!(from_variable.root(), Path::new("D:/data"));
+
+        // An empty variable is ignored, like an unset one.
+        for variable in [None, Some(OsString::new())] {
+            let dir = DataDir::resolve_from(variable, local.clone()).unwrap();
+            assert_eq!(dir.root(), Path::new("C:/local/Jarvis"));
+        }
+
+        assert!(matches!(
+            DataDir::resolve_from(None, None),
+            Err(StorageError::NoDataDir)
+        ));
     }
 
     #[test]

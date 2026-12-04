@@ -212,6 +212,16 @@ async fn a_first_word_heard_after_the_end_is_kept_in_the_session() {
     next(&mut s.events).await;
     let latency = s.orchestrator.session().turns[0].latency.unwrap();
     assert!(latency.first_word_ms.is_some());
+
+    // Only the first `tts.started` counts: a later sentence does not move
+    // the first word (found by cargo-mutants).
+    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    s.voice.emit(VoiceEvent::TtsStarted {
+        turn_id: turn_id.clone(),
+    });
+    next(&mut s.events).await;
+    let again = s.orchestrator.session().turns[0].latency.unwrap();
+    assert_eq!(again.first_word_ms, latency.first_word_ms);
 }
 
 #[tokio::test]

@@ -210,6 +210,19 @@ fn a_real_contribution_is_required() {
         PluginManifest::from_toml(&empty),
         Err(ManifestError::NoSurface(_))
     ));
+    // Any one part of the interface is a contribution on its own.
+    for part in [
+        "tokens = { accent = \"#6FD3F2\" }",
+        "radial = [{ id = \"ask\", label = \"Demander\", action = { prompt = \"Dis : \" } }]",
+        "shortcuts = [{ id = \"ask\", label = \"Demander\", keys = \"F9\", action = { prompt = \"Dis : \" } }]",
+    ] {
+        let manifest = format!("{MINIMAL}[interface]\n{part}\n");
+        assert!(
+            PluginManifest::from_toml(&manifest).is_ok(),
+            "{part}: {:?}",
+            PluginManifest::from_toml(&manifest)
+        );
+    }
 }
 
 #[test]
@@ -336,10 +349,16 @@ fn widgets_send_only_allowed_commands() {
 
 #[test]
 fn theme_tokens_are_listed_colors() {
-    assert!(matches!(
-        with("accent = \"#6FD3F2\"", "accent = \"blue\""),
-        Err(ManifestError::BadToken { .. })
-    ));
+    // `#` and six hexadecimal digits, nothing else.
+    for bad in ["blue", "#6FD3F", "6FD3F2A", "#6FD3G2"] {
+        assert!(
+            matches!(
+                with("accent = \"#6FD3F2\"", &format!("accent = \"{bad}\"")),
+                Err(ManifestError::BadToken { .. })
+            ),
+            "{bad}"
+        );
+    }
     assert!(matches!(
         with("accent = \"#6FD3F2\"", "font = \"#6FD3F2\""),
         Err(ManifestError::BadToken { .. })

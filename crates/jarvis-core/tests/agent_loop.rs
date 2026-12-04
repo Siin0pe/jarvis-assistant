@@ -16,7 +16,9 @@ use fakes::{
     Answer, Behavior, FakeGate, FakeTools, agent, calls, context, returns, run, says, status,
     text_of, tool_names, turn,
 };
-use jarvis_protocol::{ChatError, ChatMessage};
+use jarvis_protocol::{
+    ChatError, ChatMessage, Engine, PluginId, PluginNoticeClear, PluginNoticeMessage,
+};
 use jarvis_protocol::{EngineEvent, ToolContent, TurnStatus, UserInput};
 
 #[tokio::test]
@@ -289,6 +291,14 @@ async fn the_history_comes_before_the_request() {
             },
             "",
         ),
+        // Interrupted before any answer: the request alone, no empty answer.
+        turn(
+            "t4",
+            UserInput::Text {
+                text: "attends".into(),
+            },
+            "",
+        ),
     ];
     let model = fakes::model(vec![says(&["ok"])]);
     run(
@@ -309,6 +319,7 @@ async fn the_history_comes_before_the_request() {
             "résume le mail",
             "Le mail parle de",
             "Rappel : appeler Paul.",
+            "attends",
             "non, plutôt le suivant"
         ]
     );
@@ -356,4 +367,24 @@ async fn a_plugin_tool_cannot_take_a_core_tool_name() {
     )
     .await;
     assert_eq!(tool_names(&model.requests()[0]), ["ui.show"]);
+}
+
+#[tokio::test]
+async fn hands_over_the_plugins_notices_once() {
+    let (sender, receiver) = tokio::sync::mpsc::unbounded_channel();
+    let tools = FakeTools::new(&[]);
+    *tools.notices.lock().unwrap() = Some(receiver);
+    let engine = agent(&fakes::model(Vec::new()), &tools, &FakeGate::allowing());
+
+    let mut notices = engine.take_notices().expect("the executor's notices");
+    let clear = PluginNoticeMessage::Clear(PluginNoticeClear { tag: "r1".into() });
+    sender
+        .send((PluginId::new("jarvis.reminders"), clear.clone()))
+        .unwrap();
+    assert_eq!(
+        notices.recv().await,
+        Some((PluginId::new("jarvis.reminders"), clear))
+    );
+    // Single consumer: a second call gets nothing.
+    assert!(engine.take_notices().is_none());
 }

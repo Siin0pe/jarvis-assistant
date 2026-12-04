@@ -9,180 +9,18 @@
     reason = "test support code outside #[test] functions"
 )]
 
-use std::io;
-use std::sync::{Arc, Mutex};
+#[path = "support/fake_launcher.rs"]
+mod fake_launcher;
+
+use std::sync::Arc;
 use std::time::Duration;
 
-use async_trait::async_trait;
-use jarvis_model::{
-    LaunchSpec, Launcher, LlamaServerConfig, LlamaServerManager, ServerProcess, Timings,
-};
+use fake_launcher::{Answer, FakeLauncher};
+use jarvis_model::{LlamaServerConfig, LlamaServerManager, Timings};
 use jarvis_protocol::{
     ModelError, ModelHealth, ModelProfile, ModelProfileId, ModelServer, ProfileKind,
 };
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::TcpListener;
-use tokio::sync::{oneshot, watch};
-use tokio::task::JoinHandle;
-
-/// What the fake `/health` answers once the loading polls are used up.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Answer {
-    Ok,
-    Loading,
-    Broken,
-    /// Accepts the connection and never answers, like a frozen server.
-    Hang,
-}
-
-#[derive(Debug)]
-struct FakeState {
-    launches: Vec<LaunchSpec>,
-    /// 503 answers before `answer`, for each launch.
-    loading_polls: u32,
-    answer: Answer,
-    /// Launches after this many exit at once.
-    exit_after: Option<usize>,
-    kills: u32,
-    crash: Option<oneshot::Sender<()>>,
-    polls_left: u32,
-}
-
-#[derive(Debug, Clone)]
-struct FakeLauncher(Arc<Mutex<FakeState>>);
-
-impl FakeLauncher {
-    fn new() -> Self {
-        Self(Arc::new(Mutex::new(FakeState {
-            launches: Vec::new(),
-            loading_polls: 2,
-            answer: Answer::Ok,
-            exit_after: None,
-            kills: 0,
-            crash: None,
-            polls_left: 0,
-        })))
-    }
-
-    fn state(&self) -> std::sync::MutexGuard<'_, FakeState> {
-        self.0.lock().unwrap()
-    }
-
-    fn launches(&self) -> usize {
-        self.state().launches.len()
-    }
-
-    /// Makes the current process exit.
-    fn crash(&self) {
-        let crash = self.state().crash.take().expect("no running process");
-        crash.send(()).unwrap();
-    }
-}
-
-#[async_trait]
-impl Launcher for FakeLauncher {
-    async fn launch(&self, spec: &LaunchSpec) -> io::Result<Box<dyn ServerProcess>> {
-        let exits_at_once = {
-            let mut state = self.state();
-            state.launches.push(spec.clone());
-            state.polls_left = state.loading_polls;
-            state
-                .exit_after
-                .is_some_and(|after| state.launches.len() > after)
-        };
-        if exits_at_once {
-            return Ok(Box::new(FakeProcess {
-                crashed: None,
-                server: None,
-            }));
-        }
-        let listener = TcpListener::bind(("127.0.0.1", spec.port)).await?;
-        let state = Arc::clone(&self.0);
-        let server = tokio::spawn(async move {
-            while let Ok((mut stream, _)) = listener.accept().await {
-                let mut request = [0_u8; 1024];
-                let _ = stream.read(&mut request).await;
-                let status = {
-                    let mut state = state.lock().unwrap();
-                    if state.polls_left > 0 {
-                        state.polls_left -= 1;
-                        Some("503 Service Unavailable")
-                    } else {
-                        match state.answer {
-                            Answer::Ok => Some("200 OK"),
-                            Answer::Loading => Some("503 Service Unavailable"),
-                            Answer::Broken => Some("500 Internal Server Error"),
-                            Answer::Hang => None,
-                        }
-                    }
-                };
-                let Some(status) = status else {
-                    // Keeps the connection open without answering.
-                    tokio::spawn(async move {
-                        let _stream = stream;
-                        std::future::pending::<()>().await;
-                    });
-                    continue;
-                };
-                let response = format!(
-                    "HTTP/1.1 {status}\r\ncontent-length: 2\r\nconnection: close\r\n\r\n{{}}"
-                );
-                let _ = stream.write_all(response.as_bytes()).await;
-            }
-        });
-        let (crash, crashed) = oneshot::channel();
-        self.state().crash = Some(crash);
-        Ok(Box::new(FakeProcess {
-            crashed: Some(crashed),
-            server: Some((server, Arc::clone(&self.0))),
-        }))
-    }
-}
-
-#[derive(Debug)]
-struct FakeProcess {
-    /// `None`: a process that has exited (or never ran).
-    crashed: Option<oneshot::Receiver<()>>,
-    /// `None` once the fake server is shut.
-    server: Option<(JoinHandle<()>, Arc<Mutex<FakeState>>)>,
-}
-
-impl FakeProcess {
-    /// Stops answering and frees the port, as a dead process would.
-    ///
-    /// Cancel safe like the trait asks: a finished handle is cleared in the
-    /// same poll it completes, so it is never awaited twice.
-    async fn shut(&mut self) {
-        if let Some((server, _)) = self.server.as_mut() {
-            server.abort();
-            let _ = server.await;
-            self.server = None;
-        }
-    }
-}
-
-#[async_trait]
-impl ServerProcess for FakeProcess {
-    async fn wait(&mut self) -> String {
-        // Cleared as soon as it fires: `select!` may drop this future right
-        // after, and polling a finished oneshot again panics.
-        if let Some(crashed) = self.crashed.as_mut() {
-            let _ = crashed.await;
-            self.crashed = None;
-        }
-        self.shut().await;
-        "exit code: 3".to_owned()
-    }
-
-    async fn kill(&mut self) -> io::Result<()> {
-        if let Some((_, state)) = &self.server {
-            state.lock().unwrap().kills += 1;
-        }
-        self.crashed = None;
-        self.shut().await;
-        Ok(())
-    }
-}
+use tokio::sync::watch;
 
 fn timings() -> Timings {
     Timings {
@@ -419,6 +257,20 @@ async fn stop_kills_the_server() {
 }
 
 #[tokio::test]
+async fn dropping_the_manager_kills_the_server() {
+    let s = setup(timings());
+    s.manager.start(&s.profile).await.unwrap();
+    drop(s.manager);
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while s.fake.state().kills == 0 {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("the server outlived its manager");
+}
+
+#[tokio::test]
 async fn starting_another_profile_replaces_the_running_server() {
     let s = setup(timings());
     s.manager.start(&s.profile).await.unwrap();
@@ -466,6 +318,19 @@ async fn stop_cancels_a_start_still_loading() {
     assert!(starting.await.unwrap().is_err());
     assert_eq!(manager.health().await, ModelHealth::Stopped);
     assert_eq!(s.fake.state().kills, 1);
+}
+
+#[tokio::test]
+async fn the_first_health_check_waits_one_interval() {
+    let mut timings = timings();
+    timings.health_interval = Duration::from_secs(2);
+    let s = setup(timings);
+    s.manager.start(&s.profile).await.unwrap();
+    let at_ready = s.fake.state().requests;
+
+    // Ready was just checked: the next check is due in 2 s, not now.
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(s.fake.state().requests, at_ready);
 }
 
 #[tokio::test]
