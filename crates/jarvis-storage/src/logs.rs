@@ -524,6 +524,59 @@ mod tests {
         assert_eq!(numbers, expected);
     }
 
+    /// A folder named like a rotated file (made by the user or another
+    /// program) blocks the renames that would replace it: the lines go on
+    /// into the current file, which still rotates, and no file is added.
+    /// `rolling-file` first moves the folder to `jarvis.log.2`, where it
+    /// stays; each later rotation then replaces `jarvis.log.1`, so older
+    /// lines go sooner (the limit stated on [`ROTATE_AT_BYTES`]).
+    #[test]
+    fn a_folder_in_the_way_of_a_rotation_stops_nothing() {
+        use std::io::Write;
+
+        let temp = tempfile::tempdir().unwrap();
+        let mut files = LogFiles::new(temp.path(), 3).unwrap();
+        files.rotate_at_bytes = 300;
+        let blocker = temp.path().join("jarvis.log.1");
+        fs::create_dir(&blocker).unwrap();
+        fs::write(blocker.join("held"), "").unwrap();
+        // Straight into the rotating file, one write per line as the writer
+        // thread does: through the logger, the files could be read before
+        // its thread wrote the last lines.
+        let mut file = open(&files).unwrap();
+        for line in 0..30 {
+            let text = format!(
+                "{{\"fields\":{{\"line\":{line},\"message\":\"a line long enough to fill a small file quickly\"}}}}
+"
+            );
+            file.write_all(text.as_bytes()).unwrap();
+        }
+        drop(file);
+
+        // The folder, and no more files than asked for.
+        let mut names: Vec<String> = fs::read_dir(temp.path())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        assert_eq!(names, ["jarvis.log", "jarvis.log.1", "jarvis.log.2"]);
+        assert!(temp.path().join("jarvis.log.2").join("held").is_file());
+        // The current file still rotates: at most one line over the size.
+        let current = files.current();
+        let size = fs::metadata(&current).unwrap().len();
+        assert!(size < 300 + 200, "{size} bytes");
+        // The lines kept follow each other up to the last one written, in
+        // the current file.
+        let numbers: Vec<Value> = ["jarvis.log.1", "jarvis.log"]
+            .iter()
+            .flat_map(|name| lines(&temp.path().join(name)))
+            .map(|line| line["fields"]["line"].clone())
+            .collect();
+        assert!(numbers.len() > 4, "{numbers:?}");
+        let last: Vec<Value> = (30 - numbers.len()..30).map(Value::from).collect();
+        assert_eq!(numbers, last);
+    }
+
     #[test]
     fn appends_to_the_file_of_a_previous_run() {
         let temp = tempfile::tempdir().unwrap();
