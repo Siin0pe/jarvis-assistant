@@ -101,9 +101,11 @@ tracing = "0.1"
 # No feature here: each crate lists its own (`env-filter`, `json`).
 tracing-subscriber = "0.3"
 # Logs on disk (JAR-60): a writer thread keeps file writes off the turn's
-# path, and `file-rotate` rotates by size (`tracing-appender` only by time).
+# path, and `rolling-file` rotates by size (`tracing-appender` only by time).
+# Not `file-rotate`: a rename refused by Windows (a file held open by an
+# antivirus) made it panic in the writer thread, and the logs stopped.
 tracing-appender = "0.2"
-file-rotate = "0.9"
+rolling-file = "0.2"
 
 # Tauri
 tauri = { version = "2", features = [] }
