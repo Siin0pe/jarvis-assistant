@@ -14,8 +14,8 @@ use async_trait::async_trait;
 use jarvis_core::{AgentLoop, EventBus, Orchestrator, OrchestratorConfig, Profiles};
 use jarvis_protocol::mock::MockVoiceLink;
 use jarvis_protocol::{
-    CommandError, Event, EventEnvelope, Lang, ModelProfile, ModelProfileId, TurnId, UserInput,
-    VoiceLink,
+    CommandError, Engine, Event, EventEnvelope, Lang, ModelProfile, ModelProfileId, TurnId,
+    UserInput, VoiceLink,
 };
 use tokio::sync::mpsc;
 
@@ -78,6 +78,22 @@ pub(crate) fn setup_with<V: VoiceLink + 'static>(
         tools,
         profiles,
     }
+}
+
+/// An orchestrator over `engine`, with the mock voice, voice off.
+pub(crate) fn setup_engine(
+    engine: Arc<dyn Engine>,
+) -> (Arc<Orchestrator>, mpsc::UnboundedReceiver<EventEnvelope>) {
+    let bus = EventBus::new();
+    let events = bus.subscribe();
+    let orchestrator = Orchestrator::new(
+        engine,
+        Arc::new(MockVoiceLink::default()),
+        Arc::new(FakeProfiles::new()),
+        bus,
+        config(false),
+    );
+    (Arc::new(orchestrator), events)
 }
 
 /// A typed request.
@@ -143,7 +159,7 @@ pub(crate) struct FakeProfiles {
 }
 
 impl FakeProfiles {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             active: Mutex::new(fakes::profile()),
             selected: Mutex::default(),

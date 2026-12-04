@@ -16,11 +16,15 @@ mod support;
 use std::time::{Duration, Instant};
 
 use fakes::{Answer, FakeTools, calls, profile, returns, says, text};
+use futures::stream::{self, BoxStream, StreamExt};
 use jarvis_protocol::mock::MockModelServer;
 use jarvis_protocol::{
-    ChatMessage, CommandError, Event, HudView, Lang, ModelHealth, ModelServer, TurnId, TurnStatus,
+    ChatMessage, CommandError, Engine, EngineError, EngineEvent, Event, HudView, Lang, ModelHealth,
+    ModelServer, PluginEngineSpec, PluginId, PluginNoticeMessage, TurnContext, TurnId, TurnStatus,
 };
-use support::{ask, kind, next, setup, until_ended};
+use support::{ask, kind, next, setup, setup_engine, until_ended};
+use tokio::sync::mpsc;
+use tokio_util::sync::CancellationToken;
 
 #[tokio::test]
 async fn a_turn_publishes_its_events_and_speaks_its_sentences() {
@@ -263,4 +267,56 @@ async fn relays_the_model_server_states() {
         .await
         .expect("the relay outlived the server")
         .unwrap();
+}
+
+/// An engine whose stream panics when read: a bug in the turn's task. It
+/// keeps the turn's token, to see whether the turn was cancelled.
+#[derive(Default)]
+struct Panicking {
+    cancel: std::sync::Mutex<Option<CancellationToken>>,
+}
+
+#[async_trait::async_trait]
+impl Engine for Panicking {
+    fn run_turn(
+        &self,
+        _context: TurnContext,
+        cancel: CancellationToken,
+    ) -> BoxStream<'static, EngineEvent> {
+        *self.cancel.lock().unwrap() = Some(cancel);
+        stream::poll_fn(|_| panic!("a bug in the turn")).boxed()
+    }
+
+    async fn register(&self, _plugin: PluginEngineSpec) -> Result<(), EngineError> {
+        Ok(())
+    }
+
+    async fn unregister(&self, _plugin_id: &PluginId) {}
+
+    fn take_notices(&self) -> Option<mpsc::UnboundedReceiver<(PluginId, PluginNoticeMessage)>> {
+        None
+    }
+}
+
+#[tokio::test]
+async fn a_panic_in_the_turn_still_ends_it() {
+    let engine = std::sync::Arc::new(Panicking::default());
+    let (orchestrator, mut events) = setup_engine(engine.clone());
+    let turn_id = orchestrator.submit(ask("x")).await;
+    let ended = until_ended(&mut events, &turn_id).await;
+    let Event::TurnEnded { status, error, .. } = &ended.last().unwrap().event else {
+        panic!("{ended:?}");
+    };
+    assert_eq!(*status, TurnStatus::Failed);
+    assert_eq!(
+        error.as_deref(),
+        Some("the turn stopped on an internal error")
+    );
+    assert_eq!(orchestrator.session().turns[0].status, TurnStatus::Failed);
+    // The engine's work (model request, tools) is cancelled too.
+    let cancel = engine.cancel.lock().unwrap().clone().unwrap();
+    assert!(cancel.is_cancelled());
+    // The orchestrator goes on: the next turn starts after it.
+    let next_turn = orchestrator.submit(ask("y")).await;
+    until_ended(&mut events, &next_turn).await;
 }

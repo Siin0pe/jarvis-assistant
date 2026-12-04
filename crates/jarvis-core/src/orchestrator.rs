@@ -10,7 +10,6 @@ use jarvis_protocol::{
 };
 use tokio::task::JoinHandle;
 use tokio_util::sync::{CancellationToken, DropGuard};
-use tracing::Instrument;
 
 use crate::events::EventBus;
 
@@ -176,16 +175,17 @@ impl Orchestrator {
         let cancel = CancellationToken::new();
         let stream = self.engine.run_turn(context, cancel.clone());
         let relay = turn::Relay {
-            bus: self.bus.clone(),
+            log: turn::TurnLog {
+                bus: self.bus.clone(),
+                shared: Arc::clone(&self.shared),
+                turn_id: turn_id.clone(),
+                started: Instant::now(),
+            },
             voice: Arc::clone(&self.voice),
-            shared: Arc::clone(&self.shared),
-            turn_id: turn_id.clone(),
             lang,
             cancel: cancel.clone(),
-            started: Instant::now(),
         };
-        let span = tracing::info_span!("turn", turn_id = %turn_id.as_str());
-        let task = tokio::spawn(relay.run(stream).instrument(span));
+        let task = relay.spawn(stream);
         *running = Some(Running {
             turn_id: turn_id.clone(),
             cancel: cancel.drop_guard(),
