@@ -23,6 +23,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0016](ADR-0016-orchestrator-and-event-bus.md) | Orchestrator and event bus: one turn at a time, lossless bus, voice without Markdown | Accepted, `std` mutex superseded by 0018 |
 | [0017](ADR-0017-reuse-libraries-for-sse-and-processes.md) | `sse-stream` for the chat stream, `process-wrap` for llama-server's process and job object | Accepted |
 | [0018](ADR-0018-profile-manager.md) | Profile manager: `ProfileStore` port, switch in the background, fallback with a spoken notice | Accepted |
+| [0019](ADR-0019-renovate-dependency-updates.md) | Automatic dependency updates with Renovate: Cargo, npm and GitHub Actions, Tauri grouped | Accepted |
 
 ## Template
 

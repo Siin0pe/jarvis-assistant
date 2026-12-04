@@ -64,6 +64,8 @@ Each job starts by running the change detector `.github/scripts/ci-changes.mjs` 
 
 The dependency policy is in `deny.toml`. Tauri version alignment is defined by [ADR-0011](decisions/ADR-0011-tauri-version-alignment.md) and checked by `.github/scripts/check-tauri-versions.mjs`; run its tests with `node --test .github/scripts/check-tauri-versions.test.mjs`.
 
+Dependency updates are proposed by Renovate ([ADR-0019](decisions/ADR-0019-renovate-dependency-updates.md)), configured in `.github/renovate.json`: one pull request per update for Cargo, npm and the GitHub Actions (SHA and version comment updated together), one `tauri` pull request for the Tauri crates and npm packages, and a weekly lockfile maintenance pull request. npm ranges are raised with each update (`^2` becomes `^2.13.0`), and TypeScript stays below 7 (ADR-0008). Renovate proposes stable releases only and merges nothing: review and merge its pull requests like any other once the required checks pass. Its "Dependency Dashboard" issue lists the pending updates. Renovate runs through the Mend Renovate GitHub App, which a repository owner installs once (`https://github.com/apps/renovate`, only this repository). To check a configuration change locally: `npx --package renovate -- renovate-config-validator --strict` (it finds `.github/renovate.json`).
+
 ## Code conventions
 
 - Dependencies and lints are declared once in the root `Cargo.toml`. Each crate inherits them with `workspace = true`.
