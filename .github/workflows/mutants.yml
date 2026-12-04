@@ -1,0 +1,124 @@
+name: Mutants
+
+# Mutation testing with cargo-mutants (JAR-54): each mutant changes one
+# function of the workspace, and a mutant that no test catches is a test gap.
+# The run is long, so it is scheduled weekly and can be started by hand; it is
+# not a check of pull requests, so it never blocks one. Its settings and its
+# exclusions, each with a reason, are in `.cargo/mutants.toml`.
+on:
+  schedule:
+    # Mondays at 03:00 UTC.
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: pwsh
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  mutants:
+    name: Mutants (shard ${{ matrix.shard }})
+    # Windows, like the required Rust job: Jarvis targets Windows first
+    # (ADR-0001), and code behind `#[cfg(windows)]` is not compiled elsewhere,
+    # so its mutants would build, pass the tests and be reported as missed.
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # cargo-mutants' guide suggests 8 to 32 shards, each with at least
+        # 10 mutants: 8 shards split the workspace's ~650 mutants into ~80.
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Install Rust stable
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc --version
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' && matrix.shard == 0 }}
+
+      - name: Install cargo-mutants
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2
+        with:
+          tool: cargo-mutants@27.1.0
+
+      - name: Run mutants
+        # `--in-place` mutates this disposable checkout instead of a copy, so
+        # the cached `target` directory is reused. Every shard runs the
+        # baseline tests first: the timeout of each mutant derives from it.
+        # Exit code 2 (missed mutants) and 3 (timeouts) fail the shard, so the
+        # run shows red; the report job still collects every shard.
+        run: cargo mutants --in-place --no-shuffle -vV --shard ${{ matrix.shard }}/8
+
+      - name: Upload the shard's results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mutants-shard-${{ matrix.shard }}
+          path: mutants.out
+          if-no-files-found: error
+
+  report:
+    name: Mutants report
+    needs: mutants
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the shards' results
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: mutants-shard-*
+          path: shards
+
+      - name: Write the report
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir report
+          for outcome in missed timeout caught unviable; do
+            cat shards/*/"$outcome.txt" 2>/dev/null | sort > "report/$outcome.txt" || true
+          done
+          {
+            echo "## Mutants"
+            echo
+            echo "| Outcome | Mutants |"
+            echo "|---|---|"
+            for outcome in missed timeout caught unviable; do
+              echo "| $outcome | $(wc -l < "report/$outcome.txt") |"
+            done
+            for outcome in missed timeout; do
+              if [[ -s "report/$outcome.txt" ]]; then
+                echo
+                echo "### $outcome"
+                echo
+                echo '```text'
+                cat "report/$outcome.txt"
+                echo '```'
+              fi
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mutants-report
+          path: report
+          if-no-files-found: error

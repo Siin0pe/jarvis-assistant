@@ -18,3 +18,6 @@ dist/
 
 # Personal AI agent notes (not shared)
 CLAUDE.local.md
+
+# cargo-mutants output (JAR-54)
+/mutants.out*

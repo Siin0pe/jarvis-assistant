@@ -40,6 +40,10 @@ const NODE_MANIFEST_JOBS = ["frontend", "supplyChain", "tauriBuild"];
 // and a plugin can be written in any language: all request every job.
 const EVERY_JOB_PREFIXES = [".github/workflows/", ".github/actions/", ".github/scripts/", "plugins/"];
 
+// Read only by cargo-mutants, in the scheduled `Mutants` workflow (JAR-54):
+// no job of this workflow reads it.
+const MUTANTS_CONFIG = ".cargo/mutants.toml";
+
 /**
  * Paths that cannot change a build, a test or a dependency. The Renovate
  * configuration (ADR-0019) only tells the Renovate app which pull requests to
@@ -47,6 +51,7 @@ const EVERY_JOB_PREFIXES = [".github/workflows/", ".github/actions/", ".github/s
  * their own jobs.
  */
 const DOCS_ONLY_PATHS = new Set([
+  MUTANTS_CONFIG,
   "README.md",
   "AGENTS.md",
   "CLAUDE.md",
@@ -140,7 +145,7 @@ export function classifyPath(path) {
   if (path === ".config/nextest.toml") {
     add(["rust", "coverage"]);
   }
-  if (path.startsWith(".cargo/")) {
+  if (path.startsWith(".cargo/") && path !== MUTANTS_CONFIG) {
     add(CARGO_MANIFEST_JOBS);
   }
   if (path.startsWith("crates/jarvis-protocol/") || path.startsWith("crates/jarvis-shell/")) {

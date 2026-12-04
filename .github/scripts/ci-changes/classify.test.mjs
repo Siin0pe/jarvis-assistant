@@ -107,9 +107,17 @@ test("requests the cargo jobs for the cargo configuration", () => {
   assert.deepEqual(classifyPaths([".cargo/config.toml"]), CARGO);
 });
 
+test("requests no job for the cargo-mutants configuration", () => {
+  // Only the scheduled Mutants workflow reads it, not a job of this workflow.
+  assert.deepEqual(classifyPaths([".cargo/mutants.toml"]), NONE);
+  assert.equal(classifyPath(".cargo/mutants.toml").unknown, false);
+  // A neighbour is still Cargo configuration.
+  assert.deepEqual(classifyPaths([".cargo/mutants.toml", ".cargo/config.toml"]), CARGO);
+});
+
 test("requests every job for the workflow, its actions, its scripts and the plugins", () => {
   const paths = [
-    ".github/workflows/ci.yml", ".github/workflows/release.yml", ".github/actions/detect/action.yml",
+    ".github/workflows/ci.yml", ".github/workflows/mutants.yml", ".github/workflows/release.yml", ".github/actions/detect/action.yml",
     ".github/scripts/ci-changes.mjs",
     ".github/scripts/check-tauri-versions.mjs", "plugins/README.md", "plugins/reminders/Cargo.toml",
   ];

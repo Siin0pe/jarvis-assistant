@@ -1,0 +1,14 @@
+# cargo-mutants settings (JAR-54), read by `cargo mutants` and by the weekly
+# `Mutants` workflow (.github/workflows/mutants.yml). Reference:
+# https://mutants.rs/config-file.html (cargo-mutants 27.1.0).
+#
+# Timeouts are cargo-mutants' defaults: a mutant's tests are stopped after
+# 5 times the baseline test time, 20 s at least (https://mutants.rs/timeouts.html).
+#
+# Tests run with `cargo test`, cargo-mutants' default: nextest does not run the
+# doctests, so a mutant that only a doctest catches would be reported as missed
+# (https://mutants.rs/nextest.html).
+
+# Same features as CI: without them, the `mock` feature's code and tests are
+# not built, and every mutant in it would be missed.
+all_features = true
