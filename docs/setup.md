@@ -40,6 +40,16 @@ Before pushing, run `cargo fmt --all`, `cargo clippy --workspace --all-targets -
 
 nextest runs each test in its own process. `.config/nextest.toml` kills a test after 30 s and runs a failed test once more: a test that passes on that second try is reported as flaky (`FLKY-FL`) and still fails the run, as a failure to fix. Plain `cargo test --workspace --all-features` still works but has no time limit.
 
+One test is the exception: `crates/jarvis-model/tests/real_server.rs`, ignored by default, starts a real llama-server with a real model. A start may take up to 120 s ([ADR-0013](decisions/ADR-0013-model-server-supervision.md); the spec's 60 s cold start is a target), so `.config/nextest.toml` gives this test binary 150 s: the 120 s start plus 30 s for the rest of the test. Run it with:
+
+```powershell
+$env:JARVIS_LLAMA_SERVER = "C:\path\to\llama-server.exe"
+$env:JARVIS_TEST_MODEL = "C:\path\to\model.gguf"
+cargo nextest run -p jarvis-model --test real_server --run-ignored only --no-capture
+```
+
+It prints the measured cold start.
+
 The tests (`cargo nextest run` or `cargo test`) also regenerate the TypeScript bindings of the protocol and the HUD's JSON fixtures ([ADR-0006](decisions/ADR-0006-typescript-bindings-ts-rs.md)). Commit the regenerated files with the Rust change.
 
 The app writes its logs to `logs/jarvis.log` in the data folder (`%LOCALAPPDATA%\Jarvis` on Windows, or `JARVIS_DATA_DIR`), one JSON object per line. For more detail, set the `RUST_LOG` environment variable before starting the app, for example to `debug` or `jarvis_core=trace,info`; the default is `info`.

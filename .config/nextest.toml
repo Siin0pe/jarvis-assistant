@@ -16,3 +16,13 @@ slow-timeout = { period = "30s", terminate-after = 1 }
 # failure to fix, never a pass.
 retries = 1
 flaky-result = "fail"
+
+# The ignored test against a real llama-server (JAR-72) starts the model,
+# which ADR-0013 allows up to 120 s (the spec's 60 s cold start is a target,
+# not a limit), then streams one short answer and stops the server. Its limit
+# is that 120 s start timeout plus the 30 s test time limit for the rest:
+# 5 periods of 30 s. Every other test keeps 30 s. For each setting, the first
+# override whose filter matches a test wins over `[profile.default]`.
+[[profile.default.overrides]]
+filter = 'binary_id(jarvis-model::real_server)'
+slow-timeout = { period = "30s", terminate-after = 5 }

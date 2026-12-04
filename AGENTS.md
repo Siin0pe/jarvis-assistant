@@ -98,7 +98,7 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 | HUD animation | ≤ 30 fps, frozen when hidden | §6.5 |
 | Telemetry tick | every 1 s, only while the HUD is visible | §6.7 |
 | Log rotation | 10 MB, JSON Lines, 5 files kept (the one being written included) | §6.6; files kept decided by the user, 2026-12-04 |
-| Test time limit (nextest) | 30 s per test, then killed | decided by the user, 2026-12-04 |
+| Test time limit (nextest) | 30 s per test, then killed; 150 s for the ignored real llama-server test (ADR-0013's 120 s start + 30 s) | decided by the user, 2026-12-04; exception JAR-72 |
 | Secret Service connection (Linux) | 5 s, then an error | decided by the user, 2026-12-04 (JAR-63) |
 
 ## Code rules
