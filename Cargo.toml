@@ -93,6 +93,9 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tauri = { version = "2", features = [] }
 tauri-build = { version = "2", features = [] }
 
+[workspace.lints.cargo]
+unused_workspace_dependencies = "deny"
+
 [workspace.lints.rust]
 unsafe_code = "warn"
 unused_must_use = "deny"

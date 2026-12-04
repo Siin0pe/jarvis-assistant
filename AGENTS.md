@@ -69,6 +69,7 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 - **Plain data shared between tasks goes behind `parking_lot::Mutex` or `RwLock`**, never `std::sync`'s: the standard ones poison on panic, and the code had 13 `lock().unwrap_or_else(PoisonError::into_inner)` with a helper and a comment each ([ADR-0018](docs/decisions/ADR-0018-profile-manager.md)). Data held across an `.await` still uses `tokio::sync::Mutex`.
 - **Stop the work when nobody reads its result**: a turn whose stream was dropped went on asking the model and running tools, its events thrown away by `let _ = events.send(…)`. A failed send is a stop (`Stop::Interrupted`), as a cancel. Write any other ignored `Result` explicitly (`if send(…).is_err() { debug!(…) }`), never `let _ =`.
 - **A YAML parser drops comments**: compare the raw lines when a check depends on an inline comment such as the action version (`uses: owner/action@sha # v7`).
+- **Declare a workspace dependency only when a crate inherits it**: `cargo::unused_workspace_dependencies` only warns and `-D warnings` does not apply to it, so green CI hid `jarvis-model` and `jarvis-storage` sitting unused in `[workspace.dependencies]` since #7 and #10; the lint is denied in `[workspace.lints.cargo]`.
 
 ## Numbers from the specification
 
