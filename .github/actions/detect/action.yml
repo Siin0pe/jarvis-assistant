@@ -4,14 +4,6 @@ description: >-
   (.github/scripts/ci-changes.mjs) and exposes one boolean output per CI job:
   `all` plus one key per job. Fail-open: any detection failure requests every
   job; a failure to write the outputs fails the step.
-inputs:
-  event-name:
-    description: The GitHub event that triggered the run.
-    required: true
-  pull-request-head-sha:
-    description: On pull_request, the head SHA the merge commit was built from.
-    required: false
-    default: ''
 outputs:
   all:
     description: True when every job must run.
@@ -49,10 +41,10 @@ runs:
     - id: detect
       shell: pwsh
       env:
-        EVENT_NAME: ${{ inputs.event-name }}
-        PULL_REQUEST_HEAD_SHA: ${{ inputs.pull-request-head-sha }}
+        # On pull_request, the head SHA the merge commit was built from.
+        PULL_REQUEST_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       run: |
-        if ($env:EVENT_NAME -eq 'pull_request') {
+        if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
           node .github/scripts/ci-changes.mjs --pull-request --expect-head "$env:PULL_REQUEST_HEAD_SHA"
         } else {
           node .github/scripts/ci-changes.mjs --all

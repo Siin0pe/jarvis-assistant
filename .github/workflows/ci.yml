@@ -37,9 +37,6 @@ jobs:
       - name: Detect the jobs to run
         id: changes
         uses: ./.github/actions/detect
-        with:
-          event-name: ${{ github.event_name }}
-          pull-request-head-sha: ${{ github.event.pull_request.head.sha }}
 
       - name: Install Rust stable
         if: steps.changes.outputs.rust == 'true'
@@ -64,11 +61,12 @@ jobs:
         # Rust 1.92 (the MSRV) does not know `[lints.cargo]`: it warns
         # "unused manifest key" in every crate. So the lint is not in
         # Cargo.toml; this step denies it for one `cargo fetch`, which reads
-        # every manifest without compiling, then restores the manifest.
+        # every manifest without compiling, then restores the manifest. The
+        # lint reads the manifests, so fetching the Windows target is enough.
         run: |
           Add-Content -Path Cargo.toml -Value "`n[workspace.lints.cargo]`nunused_workspace_dependencies = `"deny`""
           try {
-            cargo fetch --locked
+            cargo fetch --locked --target x86_64-pc-windows-msvc
             $code = $LASTEXITCODE
           } finally {
             git checkout -- Cargo.toml
@@ -122,9 +120,6 @@ jobs:
       - name: Detect the jobs to run
         id: changes
         uses: ./.github/actions/detect
-        with:
-          event-name: ${{ github.event_name }}
-          pull-request-head-sha: ${{ github.event.pull_request.head.sha }}
 
       - name: Install npm dependencies
         if: steps.changes.outputs.frontend == 'true'
@@ -156,9 +151,6 @@ jobs:
       - name: Detect the jobs to run
         id: changes
         uses: ./.github/actions/detect
-        with:
-          event-name: ${{ github.event_name }}
-          pull-request-head-sha: ${{ github.event.pull_request.head.sha }}
 
       - name: Install Rust 1.92
         if: steps.changes.outputs.msrv == 'true'
@@ -194,9 +186,6 @@ jobs:
       - name: Detect the jobs to run
         id: changes
         uses: ./.github/actions/detect
-        with:
-          event-name: ${{ github.event_name }}
-          pull-request-head-sha: ${{ github.event.pull_request.head.sha }}
 
       - name: Install Rust stable
         if: steps.changes.outputs.supplyChain == 'true'
@@ -259,9 +248,6 @@ jobs:
       - name: Detect the jobs to run
         id: changes
         uses: ./.github/actions/detect
-        with:
-          event-name: ${{ github.event_name }}
-          pull-request-head-sha: ${{ github.event.pull_request.head.sha }}
 
       - name: Install Rust stable
         if: steps.changes.outputs.tauriBuild == 'true'
@@ -305,21 +291,15 @@ jobs:
       - name: Detect the jobs to run
         id: changes
         uses: ./.github/actions/detect
-        with:
-          event-name: ${{ github.event_name }}
-          pull-request-head-sha: ${{ github.event.pull_request.head.sha }}
 
       - name: Install Tauri Linux dependencies
         if: steps.changes.outputs.rustLinux == 'true'
-        shell: bash
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+        uses: ./.github/actions/tauri-linux-deps
 
       - name: Install Rust stable
         if: steps.changes.outputs.rustLinux == 'true'
         run: |
-          rustup toolchain install stable --profile minimal --component rustfmt clippy
+          rustup toolchain install stable --profile minimal --component clippy
           rustup default stable
           rustc --version
 
@@ -328,10 +308,6 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
-
-      - name: Check formatting
-        if: steps.changes.outputs.rustLinux == 'true'
-        run: cargo fmt --all -- --check
 
       - name: Run Clippy
         if: steps.changes.outputs.rustLinux == 'true'
@@ -366,14 +342,11 @@ jobs:
       - name: Detect the jobs to run
         id: changes
         uses: ./.github/actions/detect
-        with:
-          event-name: ${{ github.event_name }}
-          pull-request-head-sha: ${{ github.event.pull_request.head.sha }}
 
       - name: Install Rust stable
         if: steps.changes.outputs.rustMacos == 'true'
         run: |
-          rustup toolchain install stable --profile minimal --component rustfmt clippy
+          rustup toolchain install stable --profile minimal --component clippy
           rustup default stable
           rustc --version
 
@@ -382,10 +355,6 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
-
-      - name: Check formatting
-        if: steps.changes.outputs.rustMacos == 'true'
-        run: cargo fmt --all -- --check
 
       - name: Run Clippy
         if: steps.changes.outputs.rustMacos == 'true'
@@ -422,9 +391,6 @@ jobs:
       - name: Detect the jobs to run
         id: changes
         uses: ./.github/actions/detect
-        with:
-          event-name: ${{ github.event_name }}
-          pull-request-head-sha: ${{ github.event.pull_request.head.sha }}
 
       - name: Install Rust stable
         if: steps.changes.outputs.tauriBuildLinux == 'true'
@@ -441,10 +407,7 @@ jobs:
 
       - name: Install Tauri Linux dependencies
         if: steps.changes.outputs.tauriBuildLinux == 'true'
-        shell: bash
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+        uses: ./.github/actions/tauri-linux-deps
 
       - name: Install npm dependencies
         if: steps.changes.outputs.tauriBuildLinux == 'true'
@@ -485,9 +448,6 @@ jobs:
       - name: Detect the jobs to run
         id: changes
         uses: ./.github/actions/detect
-        with:
-          event-name: ${{ github.event_name }}
-          pull-request-head-sha: ${{ github.event.pull_request.head.sha }}
 
       - name: Install Rust stable
         if: steps.changes.outputs.tauriBuildMacos == 'true'

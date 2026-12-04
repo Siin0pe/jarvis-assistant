@@ -1,0 +1,12 @@
+name: Install the Tauri Linux dependencies
+description: >-
+  Installs the system packages Tauri 2 needs to build on Debian and Ubuntu
+  (https://v2.tauri.app/start/prerequisites/), for the Linux Rust and Tauri
+  build jobs.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
