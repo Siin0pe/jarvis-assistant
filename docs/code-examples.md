@@ -168,15 +168,16 @@ A file that must never be left half written (`config.toml`, `permissions.toml`) 
 ```rust
 // Before: `fs::write` then `rename`. The rename could reach the disk before
 // the data, and a power loss left an empty `config.toml`.
-fn write_synced(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let mut file = File::create(path)?;
-    file.write_all(bytes)?;
-    file.sync_all() // FlushFileBuffers on Windows
-}
-
-write_synced(&temp, text.as_bytes())?;
-fs::rename(&temp, path)?; // replaces an existing file, on Windows too
+// Then: a temporary file with a fixed name (`config.toml.tmp`): two saves at
+// once wrote into the same one, and one rename lost its file.
+let mut file = NamedTempFile::new_in(folder)?; // unique name, same volume
+file.write_all(bytes)?;
+file.as_file().sync_all()?; // FlushFileBuffers on Windows
+file.persist(path).map_err(|err| err.error)?; // MoveFileExW, replaces the old file
 ```
+
+- A temporary file that is not persisted is deleted by `NamedTempFile`.
+- Windows refuses (access denied) a rename while another one replaces the same file: the owner of the file serializes its saves.
 
 - No unit test can simulate a power loss, and crash-testing tools (LazyFS, CrashMonkey) only run on Linux: say so in the function's doc instead of writing a test that proves nothing.
 
@@ -371,9 +372,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn semver_needs_three_numbers() {
-        assert!(is_semver("1.2.3"));
-        assert!(!is_semver("1.2"));
+    fn refuses_an_unknown_time_zone() {
+        let err = local_datetime(1_796_373_000_000, "Mars/Olympus").unwrap_err();
+        assert!(err.starts_with("unknown time zone"), "{err}");
     }
 }
 ```

@@ -59,6 +59,11 @@ sse-stream = "0.3"
 getrandom = "0.4"
 # Markdown parser, to give the voice plain text (JAR-47). No HTML output.
 pulldown-cmark = { version = "0.13", default-features = false }
+# Local date and time in the user's time zone, for the system prompt
+# (JAR-59). Bundles the time zone database on Windows.
+jiff = "1"
+# Plugin versions, parsed as SemVer 2.0.0 (JAR-59).
+semver = "1"
 # Session and turn ids: UUID v7, time-ordered (JAR-2 design).
 uuid = { version = "1", features = ["v7"] }
 # Child processes in a kill-on-close job object, without a console window

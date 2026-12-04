@@ -4,9 +4,11 @@
 //! is refused. Writes go through a temporary file and a rename, so a crash
 //! never leaves a half-written file.
 
-use std::fs::{self, File};
+use std::fs;
 use std::io::{self, Write};
-use std::path::{Path, PathBuf};
+use std::path::Path;
+
+use tempfile::NamedTempFile;
 
 use jarvis_protocol::{CoreSettings, ModelProfile, ModelProfileId, PermissionSettings};
 use serde::de::DeserializeOwned;
@@ -90,30 +92,32 @@ fn write_toml<T: Serialize>(path: &Path, value: &T) -> Result<()> {
         path: path.to_path_buf(),
         source,
     })?;
-    let temp = temp_path(path);
-    write_synced(&temp, text.as_bytes()).map_err(|source| io_error(&temp, source))?;
-    // `rename` replaces an existing file, on Windows too.
-    fs::rename(&temp, path).map_err(|source| io_error(path, source))
+    write_atomic(path, text.as_bytes()).map_err(|source| io_error(path, source))
 }
 
-/// Writes `bytes` and flushes them to the disk before returning, so the
-/// rename that follows never exposes an empty or truncated file after a
-/// power loss.
+/// Replaces `path` with `bytes`, atomically.
 ///
-/// No test covers this: a power loss cannot be simulated in a unit test,
-/// and the tools that test crash safety only run on Linux. The
-/// rename itself is not written through, so a power loss right after a
-/// save can bring back the previous file, complete.
-fn write_synced(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let mut file = File::create(path)?;
+/// The bytes go to a temporary file with a unique name next to `path` (a
+/// rename stays on one volume), flushed to the disk with `sync_all` so the
+/// rename never exposes an empty or truncated file after a power loss, then
+/// renamed over `path` (`persist`: `MoveFileExW` with
+/// `MOVEFILE_REPLACE_EXISTING` on Windows). A temporary file that is not
+/// persisted is deleted.
+///
+/// No test covers the power loss: it cannot be simulated in a unit test,
+/// and the tools that test crash safety only run on Linux. The rename
+/// itself is not written through, so a power loss right after a save can
+/// bring back the previous file, complete.
+fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let folder = match path.parent() {
+        Some(folder) if !folder.as_os_str().is_empty() => folder,
+        _ => Path::new("."),
+    };
+    let mut file = NamedTempFile::new_in(folder)?;
     file.write_all(bytes)?;
-    file.sync_all()
-}
-
-fn temp_path(path: &Path) -> PathBuf {
-    let mut name = path.file_name().unwrap_or_default().to_os_string();
-    name.push(".tmp");
-    path.with_file_name(name)
+    file.as_file().sync_all()?;
+    file.persist(path).map_err(|err| err.error)?;
+    Ok(())
 }
 
 fn io_error(path: &Path, source: io::Error) -> StorageError {
@@ -175,7 +179,50 @@ mod tests {
 {text}"
             );
         }
-        assert!(!temp_path(&path).exists(), "temporary file left behind");
+        let names: Vec<_> = fs::read_dir(temp.path())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect();
+        assert_eq!(names, ["config.toml"], "temporary file left behind");
+    }
+
+    #[test]
+    fn concurrent_saves_never_corrupt_the_file() {
+        // Each save has its own temporary file: two saves at once never
+        // write into the same one, so the file is always one save, whole.
+        // Windows may refuse a rename while another one replaces the same
+        // file (access denied): the owner of the file serializes its saves.
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("config.toml");
+        let profiles: Vec<_> = (0..8)
+            .map(|writer| Some(ModelProfileId::new(format!("p{writer}"))))
+            .collect();
+        std::thread::scope(|scope| {
+            for profile in &profiles {
+                let path = &path;
+                scope.spawn(move || {
+                    let config = Config {
+                        active_profile: profile.clone(),
+                        ..Config::default()
+                    };
+                    for _ in 0..25 {
+                        match config.save(path) {
+                            Ok(()) => {}
+                            Err(StorageError::Io { source, .. })
+                                if source.kind() == io::ErrorKind::PermissionDenied => {}
+                            Err(err) => panic!("{err}"),
+                        }
+                    }
+                });
+            }
+        });
+        let saved = Config::load(&path).unwrap();
+        assert!(profiles.contains(&saved.active_profile), "{saved:?}");
+        let names: Vec<_> = fs::read_dir(temp.path())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect();
+        assert_eq!(names, ["config.toml"], "temporary file left behind");
     }
 
     #[test]
