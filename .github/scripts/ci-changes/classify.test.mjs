@@ -87,6 +87,12 @@ test("requests Rust only for clippy.toml", () => {
   assert.deepEqual(classifyPaths(["clippy.toml"]), CLIPPY);
 });
 
+test("requests Rust only for the nextest configuration", () => {
+  assert.deepEqual(classifyPaths([".config/nextest.toml"]), CLIPPY);
+  // Another file of the folder is not covered by the rule.
+  assert.equal(classifyPath(".config/other.toml").unknown, true);
+});
+
 test("requests the cargo jobs for the cargo configuration", () => {
   assert.deepEqual(classifyPaths([".cargo/config.toml"]), CARGO);
 });

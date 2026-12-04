@@ -1,0 +1,18 @@
+# cargo-nextest configuration (JAR-56), read by `cargo nextest run` locally
+# and in CI. Reference: https://nexte.st/docs/configuration/reference/
+# Doctests are not run by nextest: `cargo test --doc` runs them.
+
+# `flaky-result` needs nextest 0.9.131; an older nextest refuses to run
+# instead of silently reporting flaky tests as passed.
+nextest-version = { required = "0.9.131" }
+
+[profile.default]
+# A test still running after `terminate-after` periods of `period` (one of
+# 30 s, the test time limit in AGENTS.md's table of numbers) is killed and
+# fails. Nextest kills nothing by default: a hung test (a mutation during
+# JAR-47) blocked the whole suite for 10 minutes.
+slow-timeout = { period = "30s", terminate-after = 1 }
+# One new try spots a flaky test (it passes on the second try); it is still a
+# failure to fix, never a pass.
+retries = 1
+flaky-result = "fail"

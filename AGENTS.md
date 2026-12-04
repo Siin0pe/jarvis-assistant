@@ -17,7 +17,8 @@ Run from the repository root. All must pass with **zero warnings** before you pu
 ```sh
 cargo fmt --all
 cargo clippy --workspace --all-targets --all-features
-cargo test --workspace --all-features   # also regenerates the TypeScript bindings
+cargo nextest run --workspace --all-features   # tests, as CI runs them; also regenerates the TypeScript bindings
+cargo test --doc --workspace --all-features     # doctests (nextest does not run them)
 cargo doc --workspace --no-deps --all-features
 npm run check                           # svelte-check on the HUD
 npm run tauri dev                       # run the app
@@ -90,6 +91,7 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 | HUD animation | ≤ 30 fps, frozen when hidden | §6.5 |
 | Telemetry tick | every 1 s, only while the HUD is visible | §6.7 |
 | Log rotation | 10 MB, JSON Lines | §6.6 |
+| Test time limit (nextest) | 30 s per test, then killed | decided by the user, 2026-12-04 |
 
 ## Code rules
 

@@ -77,9 +77,21 @@ jobs:
         if: steps.changes.outputs.rust == 'true'
         run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 
+      - name: Install cargo-nextest
+        if: steps.changes.outputs.rust == 'true'
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2
+        with:
+          tool: cargo-nextest@0.9.152
+
       - name: Run Rust tests
         if: steps.changes.outputs.rust == 'true'
-        run: cargo test --workspace --all-features --locked
+        # Limits and retries: .config/nextest.toml (JAR-56).
+        run: cargo nextest run --workspace --all-features --locked
+
+      - name: Run Rust doctests
+        if: steps.changes.outputs.rust == 'true'
+        # nextest does not run doctests.
+        run: cargo test --doc --workspace --all-features --locked
 
       - name: Build Rust documentation
         if: steps.changes.outputs.rust == 'true'
@@ -313,9 +325,21 @@ jobs:
         if: steps.changes.outputs.rustLinux == 'true'
         run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 
+      - name: Install cargo-nextest
+        if: steps.changes.outputs.rustLinux == 'true'
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2
+        with:
+          tool: cargo-nextest@0.9.152
+
       - name: Run Rust tests
         if: steps.changes.outputs.rustLinux == 'true'
-        run: cargo test --workspace --all-features --locked
+        # Limits and retries: .config/nextest.toml (JAR-56).
+        run: cargo nextest run --workspace --all-features --locked
+
+      - name: Run Rust doctests
+        if: steps.changes.outputs.rustLinux == 'true'
+        # nextest does not run doctests.
+        run: cargo test --doc --workspace --all-features --locked
 
       - name: Build Rust documentation
         if: steps.changes.outputs.rustLinux == 'true'
@@ -360,9 +384,21 @@ jobs:
         if: steps.changes.outputs.rustMacos == 'true'
         run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 
+      - name: Install cargo-nextest
+        if: steps.changes.outputs.rustMacos == 'true'
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2
+        with:
+          tool: cargo-nextest@0.9.152
+
       - name: Run Rust tests
         if: steps.changes.outputs.rustMacos == 'true'
-        run: cargo test --workspace --all-features --locked
+        # Limits and retries: .config/nextest.toml (JAR-56).
+        run: cargo nextest run --workspace --all-features --locked
+
+      - name: Run Rust doctests
+        if: steps.changes.outputs.rustMacos == 'true'
+        # nextest does not run doctests.
+        run: cargo test --doc --workspace --all-features --locked
 
       - name: Build Rust documentation
         if: steps.changes.outputs.rustMacos == 'true'
