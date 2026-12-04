@@ -12,6 +12,10 @@ use tokio::task::JoinHandle;
 
 use crate::launch::{API_KEY_ENV, LaunchSpec};
 
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(unix)]
+mod unix;
 #[cfg(windows)]
 mod windows;
 
@@ -42,15 +46,27 @@ pub trait ServerProcess: Send + fmt::Debug {
 
 /// Starts the real `llama-server` as a child process, with `process-wrap`.
 ///
-/// Dropping the process, or [`ServerProcess::kill`], kills it. The guarantee
-/// differs by system:
+/// Dropping the process, or [`ServerProcess::kill`], kills it and every
+/// process it started. What happens when Jarvis dies differs by system:
 ///
 /// - Windows: the process gets no console window and runs in its own job
 ///   object, which kills it and every process it started when Jarvis exits,
 ///   even when Jarvis is killed or crashes.
-/// - Linux and macOS: only llama-server itself is killed, and only when the
-///   handle is dropped or killed. A process it started is not, and
-///   llama-server outlives a Jarvis that is killed or crashes (JAR-49).
+/// - Linux: the process leads its own process group, which dropping or
+///   killing the handle kills. When Jarvis dies, even killed or crashed, the
+///   kernel kills llama-server (`PR_SET_PDEATHSIG`); a process it started
+///   would survive, but llama-server starts none. The process is started
+///   from a thread that lives as long as Jarvis, as the kernel ties the
+///   signal to the starting thread.
+/// - macOS: the process leads its own process group, which dropping or
+///   killing the handle kills. The system has no way to kill a child when
+///   its parent dies: after a Jarvis that is killed or crashes, llama-server
+///   keeps running, and keeps its memory, until it is killed by hand. Being
+///   in its own group, it does not get a Ctrl+C typed in the terminal that
+///   started Jarvis either.
+///
+/// Linux and macOS have no equivalent of `CREATE_NO_WINDOW`: a program
+/// started there opens no window.
 #[derive(Debug, Default)]
 pub struct SystemLauncher;
 
@@ -68,9 +84,16 @@ impl Launcher for SystemLauncher {
         command.wrap(KillOnDrop);
         #[cfg(windows)]
         windows::wrap(&mut command);
+        #[cfg(unix)]
+        unix::wrap(&mut command);
+        #[cfg(target_os = "linux")]
+        linux::wrap(&mut command)?;
 
         // On Windows, `process-wrap` kills a process it could not put in its
         // job, so a failed start leaves none behind.
+        #[cfg(target_os = "linux")]
+        let mut child = linux::spawn(command).await?;
+        #[cfg(not(target_os = "linux"))]
         let mut child = command.spawn()?;
         if let Some(stdout) = child.stdout().take() {
             tokio::spawn(drain(stdout));
@@ -143,7 +166,22 @@ impl ServerProcess for SystemProcess {
     }
 
     async fn kill(&mut self) -> io::Result<()> {
+        #[cfg(unix)]
+        if self.child.id().is_none() {
+            // Already reaped: its group id may belong to another group now.
+            return Ok(());
+        }
         Box::into_pin(self.child.kill()).await
+    }
+}
+
+#[cfg(unix)]
+impl Drop for SystemProcess {
+    /// tokio's `kill_on_drop` only kills llama-server: kill its whole group.
+    fn drop(&mut self) {
+        if let Err(err) = unix::kill_group(self.child.as_mut()) {
+            tracing::debug!(error = %err, "llama-server group already gone");
+        }
     }
 }
 
@@ -244,5 +282,202 @@ mod tests {
         drop(process);
         // `ping -n 30` runs about 30 s: gone within 10 s means it was killed.
         assert!(until_pings(&marker, 0).await, "ping outlived its job");
+    }
+}
+
+#[cfg(all(test, unix))]
+mod unix_tests {
+    use super::*;
+    use std::ffi::OsString;
+    use std::path::Path;
+    use std::time::Duration;
+
+    /// `sh -c script args…`: inside the script, `$0` is the first of `args`.
+    fn spec(script: &str, args: &[&Path]) -> LaunchSpec {
+        LaunchSpec {
+            program: "sh".into(),
+            args: [OsString::from("-c"), script.into()]
+                .into_iter()
+                .chain(args.iter().map(|arg| arg.as_os_str().to_owned()))
+                .collect(),
+            port: 0,
+            base_url: String::new(),
+            api_key: "k3y".into(),
+        }
+    }
+
+    /// Writes the id of a process to the file `$0` in one rename, so a
+    /// reader never sees half of it.
+    const WRITE_PID: &str = r#"echo "$PID" > "$0.tmp" && mv "$0.tmp" "$0""#;
+
+    #[allow(clippy::unwrap_used, reason = "test helper")]
+    async fn run(script: &str) -> String {
+        let mut process = SystemLauncher.launch(&spec(script, &[])).await.unwrap();
+        tokio::time::timeout(Duration::from_secs(10), process.wait())
+            .await
+            .unwrap()
+    }
+
+    /// Kills the process when dropped, so a failed test leaves none behind.
+    struct Reaper(u32);
+
+    impl Drop for Reaper {
+        fn drop(&mut self) {
+            let killed = std::process::Command::new("kill")
+                .args(["-9", &self.0.to_string()])
+                .stderr(std::process::Stdio::null())
+                .status();
+            if let Err(err) = killed {
+                tracing::warn!(error = %err, "could not run kill");
+            }
+        }
+    }
+
+    /// Whether a process with this id exists (`kill -0` sends no signal).
+    #[allow(clippy::unwrap_used, reason = "test helper")]
+    async fn alive(pid: u32) -> bool {
+        tokio::process::Command::new("kill")
+            .args(["-0", &pid.to_string()])
+            .stderr(Stdio::null())
+            .status()
+            .await
+            .unwrap()
+            .success()
+    }
+
+    /// Polls until the process is gone, for 10 s at most.
+    async fn until_gone(pid: u32) -> bool {
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+        while tokio::time::Instant::now() < deadline {
+            if !alive(pid).await {
+                return true;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        false
+    }
+
+    /// Reads the process id the script writes to `file`, for 10 s at most.
+    #[allow(clippy::unwrap_used, reason = "test helper")]
+    async fn read_pid(file: &Path) -> u32 {
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+        while tokio::time::Instant::now() < deadline {
+            if let Ok(text) = tokio::fs::read_to_string(file).await {
+                return text.trim().parse().unwrap();
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        panic!("no process id in {}", file.display());
+    }
+
+    #[tokio::test]
+    async fn reports_the_exit_code() {
+        let how = run("exit 3").await;
+        assert!(how.contains("exit status: 3"), "{how}");
+    }
+
+    #[tokio::test]
+    async fn passes_the_key_and_keeps_the_last_error_line() {
+        let how = run(r#"echo "key=$LLAMA_API_KEY" >&2"#).await;
+        assert!(how.contains("key=k3y"), "{how}");
+    }
+
+    #[tokio::test]
+    #[allow(clippy::unwrap_used, reason = "test")]
+    async fn kill_stops_the_process() {
+        let mut process = SystemLauncher.launch(&spec("sleep 30", &[])).await.unwrap();
+        // `sleep 30` runs 30 s: stopped within 10 s means it was killed.
+        tokio::time::timeout(Duration::from_secs(10), process.kill())
+            .await
+            .unwrap()
+            .unwrap();
+    }
+
+    #[tokio::test]
+    #[allow(clippy::unwrap_used, reason = "test")]
+    async fn dropping_the_process_kills_its_whole_tree() {
+        // `sh` starts `sleep`: `kill_on_drop` alone kills `sh`, only killing
+        // the group kills `sleep` too.
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("pid");
+        let script = format!("sleep 30 & PID=$!; {WRITE_PID}; wait");
+        let process = SystemLauncher
+            .launch(&spec(&script, &[&file]))
+            .await
+            .unwrap();
+        let sleep = read_pid(&file).await;
+        let _reaper = Reaper(sleep);
+        assert!(alive(sleep).await, "sleep did not start");
+
+        drop(process);
+        // `sleep 30` runs 30 s: gone within 10 s means it was killed.
+        assert!(until_gone(sleep).await, "sleep outlived its group");
+    }
+
+    /// Where `jarvis_to_kill` writes the id of the server it starts.
+    #[cfg(target_os = "linux")]
+    const PID_FILE_ENV: &str = "JARVIS_TEST_SERVER_PID_FILE";
+
+    /// Not a test on its own: the Jarvis that `dies_with_jarvis` runs in a
+    /// process of its own and kills. Returns at once when run by `cargo test`.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    #[allow(clippy::unwrap_used, reason = "test")]
+    async fn jarvis_to_kill() {
+        let Some(file) = std::env::var_os(PID_FILE_ENV) else {
+            return;
+        };
+        let script = format!("PID=$$; {WRITE_PID}; exec sleep 30");
+        let _server = SystemLauncher
+            .launch(&spec(&script, &[Path::new(&file)]))
+            .await
+            .unwrap();
+        std::future::pending::<()>().await;
+    }
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    #[allow(clippy::unwrap_used, reason = "test")]
+    async fn dies_with_jarvis() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("pid");
+        // This test binary, running only `jarvis_to_kill`.
+        let mut jarvis = tokio::process::Command::new(std::env::current_exe().unwrap())
+            .args(["process::unix_tests::jarvis_to_kill", "--exact"])
+            .env(PID_FILE_ENV, &file)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .kill_on_drop(true)
+            .spawn()
+            .unwrap();
+        let server = read_pid(&file).await;
+        let _reaper = Reaper(server);
+
+        // `SIGKILL`: Jarvis drops nothing and kills nothing itself.
+        jarvis.kill().await.unwrap();
+        // `sleep 30` runs 30 s: gone within 10 s means it was killed.
+        assert!(until_gone(server).await, "llama-server outlived Jarvis");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+    #[allow(clippy::unwrap_used, reason = "test")]
+    async fn outlives_the_thread_that_launched_it() {
+        // The kernel ties the death signal to the starting thread: started
+        // from this short-lived thread, the process would die with it.
+        let runtime = tokio::runtime::Handle::current();
+        let mut process = std::thread::spawn(move || {
+            runtime.block_on(SystemLauncher.launch(&spec("sleep 30", &[])))
+        })
+        .join()
+        .unwrap()
+        .unwrap();
+
+        let ended = tokio::time::timeout(Duration::from_secs(1), process.wait()).await;
+        assert!(
+            ended.is_err(),
+            "the process died with its thread: {ended:?}"
+        );
+        process.kill().await.unwrap();
     }
 }

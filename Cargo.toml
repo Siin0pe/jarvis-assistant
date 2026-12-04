@@ -75,13 +75,18 @@ semver = "1"
 # Session and turn ids: UUID v7, time-ordered (JAR-2 design).
 uuid = { version = "1", features = ["v7"] }
 # Child processes in a kill-on-close job object, without a console window
-# (JAR-58, ADR-0013). Only what is used; `rmcp` depends on it too.
+# (JAR-58, ADR-0013); on Unix in their own process group, and on Linux
+# killed when Jarvis dies (JAR-49). Only what is used; `rmcp` depends on it too.
 process-wrap = { version = "11", default-features = false, features = [
     "tokio1",
     "job-object",
     "creation-flags",
     "kill-on-drop",
+    "process-group",
+    "propagate-thread-death",
 ] }
+# The signal numbers of the system (`SIGKILL`), for `process-wrap` on Linux.
+libc = "0.2"
 
 # Tests
 # Property tests of untrusted inputs (JAR-55). Without the default `fork`
