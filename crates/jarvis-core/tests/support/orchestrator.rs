@@ -1,0 +1,186 @@
+//! An orchestrator over the real agent loop, with the protocol's mock
+//! voice and scripted model, and helpers to read its events. Shared by the
+//! orchestrator's test files through `#[path]`, next to `fakes.rs`.
+
+#![allow(
+    dead_code,
+    reason = "each test file uses a different part of the support"
+)]
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use async_trait::async_trait;
+use jarvis_core::{AgentLoop, EventBus, Orchestrator, OrchestratorConfig, Profiles};
+use jarvis_protocol::mock::MockVoiceLink;
+use jarvis_protocol::{
+    CommandError, Event, EventEnvelope, Lang, ModelProfile, ModelProfileId, TurnId, UserInput,
+    VoiceLink,
+};
+use tokio::sync::mpsc;
+
+use crate::fakes::{self, Answer, FakeGate, FakeTools, MockChatModel};
+
+/// An orchestrator and what a test looks at.
+pub(crate) struct Setup<V = MockVoiceLink> {
+    pub(crate) orchestrator: Arc<Orchestrator>,
+    pub(crate) events: mpsc::UnboundedReceiver<EventEnvelope>,
+    pub(crate) voice: Arc<V>,
+    pub(crate) model: Arc<MockChatModel>,
+    pub(crate) tools: Arc<FakeTools>,
+    pub(crate) profiles: Arc<FakeProfiles>,
+}
+
+/// French, no thinking, Paris time.
+pub(crate) fn config(voice_output: bool) -> OrchestratorConfig {
+    OrchestratorConfig {
+        language: Lang::Fr,
+        thinking: false,
+        time_zone: "Europe/Paris".into(),
+        voice_output,
+    }
+}
+
+/// An orchestrator over the real loop, with the mock voice.
+pub(crate) fn setup(answers: Vec<Answer>, tools: Arc<FakeTools>, voice_output: bool) -> Setup {
+    setup_with(
+        answers,
+        tools,
+        voice_output,
+        Arc::new(MockVoiceLink::default()),
+    )
+}
+
+/// The same, with the given voice.
+pub(crate) fn setup_with<V: VoiceLink + 'static>(
+    answers: Vec<Answer>,
+    tools: Arc<FakeTools>,
+    voice_output: bool,
+    voice: Arc<V>,
+) -> Setup<V> {
+    let model = fakes::model(answers);
+    let engine = AgentLoop::new(model.clone(), tools.clone(), FakeGate::allowing());
+    let profiles = Arc::new(FakeProfiles::new());
+    let bus = EventBus::new();
+    let events = bus.subscribe();
+    let orchestrator = Arc::new(Orchestrator::new(
+        Arc::new(engine),
+        voice.clone(),
+        profiles.clone(),
+        bus,
+        config(voice_output),
+    ));
+    Setup {
+        orchestrator,
+        events,
+        voice,
+        model,
+        tools,
+        profiles,
+    }
+}
+
+/// A typed request.
+pub(crate) fn ask(text: &str) -> UserInput {
+    UserInput::Text { text: text.into() }
+}
+
+/// The next event, within 5 s.
+pub(crate) async fn next(events: &mut mpsc::UnboundedReceiver<EventEnvelope>) -> EventEnvelope {
+    tokio::time::timeout(Duration::from_secs(5), events.recv())
+        .await
+        .expect("no event")
+        .expect("bus closed")
+}
+
+/// Events until the first that `wanted` accepts, included.
+pub(crate) async fn until(
+    events: &mut mpsc::UnboundedReceiver<EventEnvelope>,
+    wanted: impl Fn(&EventEnvelope) -> bool,
+) -> Vec<EventEnvelope> {
+    let mut seen = Vec::new();
+    loop {
+        let envelope = next(events).await;
+        let found = wanted(&envelope);
+        seen.push(envelope);
+        if found {
+            return seen;
+        }
+    }
+}
+
+/// Events until the `turn.ended` of `turn_id`, included.
+pub(crate) async fn until_ended(
+    events: &mut mpsc::UnboundedReceiver<EventEnvelope>,
+    turn_id: &TurnId,
+) -> Vec<EventEnvelope> {
+    until(events, |envelope| {
+        matches!(envelope.event, Event::TurnEnded { .. })
+            && envelope.turn_id.as_ref() == Some(turn_id)
+    })
+    .await
+}
+
+/// A short name for an event, to compare sequences.
+pub(crate) fn kind(event: &Event) -> &'static str {
+    match event {
+        Event::TurnStarted { .. } => "started",
+        Event::TurnDelta { .. } => "delta",
+        Event::ToolCall { .. } => "call",
+        Event::ToolResult { .. } => "result",
+        Event::UiShow { .. } => "ui",
+        Event::TurnEnded { .. } => "ended",
+        Event::SpeechState { .. } => "speech",
+        _ => "other",
+    }
+}
+
+/// Two profiles, `standard` active; `select` switches at once and records
+/// what it was asked.
+pub(crate) struct FakeProfiles {
+    active: Mutex<ModelProfile>,
+    selected: Mutex<Vec<ModelProfileId>>,
+}
+
+impl FakeProfiles {
+    fn new() -> Self {
+        Self {
+            active: Mutex::new(fakes::profile()),
+            selected: Mutex::default(),
+        }
+    }
+
+    /// The light profile.
+    pub(crate) fn light() -> ModelProfile {
+        ModelProfile {
+            name: ModelProfileId::new("light"),
+            ..fakes::profile()
+        }
+    }
+
+    /// The profiles `select` was asked for.
+    pub(crate) fn selected(&self) -> Vec<ModelProfileId> {
+        self.selected.lock().unwrap().clone()
+    }
+}
+
+#[async_trait]
+impl Profiles for FakeProfiles {
+    fn active(&self) -> ModelProfile {
+        self.active.lock().unwrap().clone()
+    }
+
+    fn all(&self) -> Vec<ModelProfile> {
+        vec![fakes::profile(), Self::light()]
+    }
+
+    async fn select(&self, profile: &ModelProfileId) -> Result<(), CommandError> {
+        self.selected.lock().unwrap().push(profile.clone());
+        let found = self.all().into_iter().find(|known| &known.name == profile);
+        let found = found.ok_or_else(|| CommandError::UnknownProfile {
+            profile: profile.clone(),
+        })?;
+        *self.active.lock().unwrap() = found;
+        Ok(())
+    }
+}

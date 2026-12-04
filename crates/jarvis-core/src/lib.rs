@@ -25,5 +25,5 @@ mod ui_show;
 pub use agent::{AgentLoop, PlanGate, RegisteredTool, Reviewed, ToolExecutor, Verdict};
 pub use events::EventBus;
 pub use jarvis_protocol::PROTOCOL_VERSION;
-pub use orchestrator::{Orchestrator, OrchestratorConfig};
+pub use orchestrator::{Orchestrator, OrchestratorConfig, Profiles};
 pub use sentence::SentenceSplitter;

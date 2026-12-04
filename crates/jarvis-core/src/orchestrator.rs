@@ -2,11 +2,11 @@
 //! engine, relays its events to the [`EventBus`], sends the answer to the
 //! voice, and interrupts a turn on barge-in, « stop » or a new request.
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
 use jarvis_protocol::{
-    Engine, Event, ModelProfile, ModelServer, Session, TurnId, UserInput, VoiceLink,
+    CommandError, Engine, Event, ModelServer, Session, TurnId, UserInput, VoiceLink,
 };
 use tokio::task::JoinHandle;
 use tokio_util::sync::{CancellationToken, DropGuard};
@@ -14,12 +14,17 @@ use tracing::Instrument;
 
 use crate::events::EventBus;
 
+mod commands;
 mod config;
+mod ports;
 mod speech;
 mod state;
 mod turn;
+mod utterance;
+mod voice;
 
 pub use config::OrchestratorConfig;
+pub use ports::Profiles;
 use state::Shared;
 
 /// Conducts the turns of one session.
@@ -29,9 +34,14 @@ use state::Shared;
 /// `turn.started`, and its partial answer stays in the session for the next
 /// turn. Interrupting cancels the engine (model request and tools) and stops
 /// the voice; the engine ends within 200 ms (spec §6.2).
+///
+/// Inputs: its methods, the HUD and CLI commands
+/// ([`try_handle`](Self::try_handle)) and the voice's events
+/// ([`listen`](Self::listen)).
 pub struct Orchestrator {
     engine: Arc<dyn Engine>,
     voice: Arc<dyn VoiceLink>,
+    profiles: Arc<dyn Profiles>,
     bus: EventBus,
     shared: Arc<Mutex<Shared>>,
     running: tokio::sync::Mutex<Option<Running>>,
@@ -60,29 +70,100 @@ impl Orchestrator {
     pub fn new(
         engine: Arc<dyn Engine>,
         voice: Arc<dyn VoiceLink>,
+        profiles: Arc<dyn Profiles>,
         bus: EventBus,
         config: OrchestratorConfig,
     ) -> Self {
+        let shared = Shared::new(config, &profiles.active());
         Self {
             engine,
             voice,
+            profiles,
             bus,
-            shared: Arc::new(Mutex::new(Shared::new(config))),
+            shared: Arc::new(Mutex::new(shared)),
             running: tokio::sync::Mutex::new(None),
         }
     }
 
-    /// Starts a turn for `input` (`turn.submit`, `voice.final`), after
-    /// interrupting the running one. Returns at once with the turn's id;
-    /// its events follow on the bus.
+    /// Starts a turn for `input` (`turn.submit`), after interrupting the
+    /// running one. Returns at once with the turn's id; its events follow
+    /// on the bus.
     pub async fn submit(&self, input: UserInput) -> TurnId {
-        // Held only while one turn replaces another: the wait inside is the
-        // end of an interrupted turn, which the engine bounds (200 ms).
+        self.start(input, None).await
+    }
+
+    /// Interrupts `turn_id` if it is the running turn (`turn.interrupt`),
+    /// and returns once its `turn.ended` is published. A turn of this
+    /// session already over is accepted and nothing happens.
+    ///
+    /// # Errors
+    ///
+    /// [`CommandError::UnknownTurn`] when this session never had that turn.
+    pub async fn interrupt(&self, turn_id: &TurnId) -> Result<(), CommandError> {
+        let mut running = self.running.lock().await;
+        if let Some(current) = running.take_if(|current| &current.turn_id == turn_id) {
+            self.stop(current).await;
+            return Ok(());
+        }
+        if self.shared().knows(turn_id) {
+            Ok(())
+        } else {
+            Err(CommandError::UnknownTurn {
+                turn_id: turn_id.clone(),
+            })
+        }
+    }
+
+    /// Silences the current answer without stopping the turn
+    /// (`speech.stop`).
+    pub async fn stop_speech(&self) {
+        self.voice.stop().await;
+    }
+
+    /// Turns the spoken answers on or off (`voice.output`, EF-14).
+    pub async fn set_voice_output(&self, enabled: bool) {
+        self.shared().config.voice_output = enabled;
+        self.bus.publish(None, Event::VoiceOutput { enabled });
+        if !enabled {
+            self.voice.stop().await;
+        }
+    }
+
+    /// The session so far: its turns, the running one included.
+    pub fn session(&self) -> Session {
+        self.shared().session.clone()
+    }
+
+    /// Relays every state of `server` as `model.health` (ENF-05), the
+    /// current one first, until the server is dropped. A request made while
+    /// the model is not ready is refused (`turn.submit`).
+    pub fn relay_model_health(&self, server: &dyn ModelServer) -> JoinHandle<()> {
+        let mut updates = server.health_updates();
+        let bus = self.bus.clone();
+        let shared = Arc::clone(&self.shared);
+        tokio::spawn(async move {
+            loop {
+                let health = updates.borrow_and_update().clone();
+                lock(&shared).model = Some(health.clone());
+                bus.publish(None, Event::ModelHealth { health });
+                if updates.changed().await.is_err() {
+                    return;
+                }
+            }
+        })
+    }
+
+    /// Starts a turn, after interrupting the running one. `speech_end_ms`
+    /// is when a spoken request ended, for its first word (ENF-01).
+    async fn start(&self, input: UserInput, speech_end_ms: Option<u64>) -> TurnId {
+        // Held while one turn replaces another: the wait inside is the end
+        // of an interrupted turn, which the engine bounds (200 ms, ADR-0016).
         let mut running = self.running.lock().await;
         if let Some(previous) = running.take() {
             self.stop(previous).await;
         }
-        let context = self.shared().begin(input);
+        let profile = self.profiles.active();
+        let context = self.shared().begin(input, profile, speech_end_ms);
         let turn_id = context.turn.id.clone();
         let lang = context.turn.lang;
         self.bus.publish(
@@ -113,57 +194,15 @@ impl Orchestrator {
         turn_id
     }
 
-    /// Interrupts `turn_id` if it is the running turn (`turn.interrupt`,
-    /// barge-in, « stop »), and returns once its `turn.ended` is published.
-    /// A turn already over is accepted and nothing happens.
-    pub async fn interrupt(&self, turn_id: &TurnId) {
+    /// Interrupts whatever turn runs (barge-in, « stop », a profile
+    /// switch). With no turn running, still stops the voice: the end of an
+    /// answer may still be playing.
+    async fn interrupt_current(&self) {
         let mut running = self.running.lock().await;
-        if let Some(current) = running.take_if(|current| &current.turn_id == turn_id) {
-            self.stop(current).await;
+        match running.take() {
+            Some(current) => self.stop(current).await,
+            None => self.voice.stop().await,
         }
-    }
-
-    /// Silences the current answer without stopping the turn
-    /// (`speech.stop`).
-    pub async fn stop_speech(&self) {
-        self.voice.stop().await;
-    }
-
-    /// Turns the spoken answers on or off (`voice.output`, EF-14).
-    pub async fn set_voice_output(&self, enabled: bool) {
-        self.shared().config.voice_output = enabled;
-        self.bus.publish(None, Event::VoiceOutput { enabled });
-        if !enabled {
-            self.voice.stop().await;
-        }
-    }
-
-    /// The model profile the next turns run on (EF-12, JAR-43).
-    pub fn set_profile(&self, profile: ModelProfile) {
-        let mut shared = self.shared();
-        shared.session.profile = profile.name.clone();
-        shared.config.profile = profile;
-    }
-
-    /// The session so far: its turns, the running one included.
-    pub fn session(&self) -> Session {
-        self.shared().session.clone()
-    }
-
-    /// Relays every state of `server` as `model.health` (ENF-05), the
-    /// current one first, until the server is dropped.
-    pub fn relay_model_health(&self, server: &dyn ModelServer) -> JoinHandle<()> {
-        let mut updates = server.health_updates();
-        let bus = self.bus.clone();
-        tokio::spawn(async move {
-            loop {
-                let health = updates.borrow_and_update().clone();
-                bus.publish(None, Event::ModelHealth { health });
-                if updates.changed().await.is_err() {
-                    return;
-                }
-            }
-        })
     }
 
     /// Cancels a turn, stops the voice, and waits for the turn's end.
@@ -185,7 +224,13 @@ impl Orchestrator {
         self.voice.stop().await;
     }
 
-    fn shared(&self) -> std::sync::MutexGuard<'_, Shared> {
-        self.shared.lock().unwrap_or_else(PoisonError::into_inner)
+    fn shared(&self) -> MutexGuard<'_, Shared> {
+        lock(&self.shared)
     }
+}
+
+/// Locks the shared state. A panic while it was held leaves plain data
+/// (a session, settings): the orchestrator keeps working.
+fn lock(shared: &Mutex<Shared>) -> MutexGuard<'_, Shared> {
+    shared.lock().unwrap_or_else(PoisonError::into_inner)
 }

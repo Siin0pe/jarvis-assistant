@@ -5,8 +5,8 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use jarvis_protocol::{
-    LatencyStats, Session, SessionId, ToolCall, ToolResult, Turn, TurnContext, TurnId, TurnStatus,
-    UserInput,
+    LatencyStats, ModelHealth, ModelProfile, Session, SessionId, ToolCall, ToolResult, Turn,
+    TurnContext, TurnId, TurnStatus, UserInput,
 };
 use uuid::Uuid;
 
@@ -17,27 +17,49 @@ use super::config::OrchestratorConfig;
 pub(super) struct Shared {
     pub(super) session: Session,
     pub(super) config: OrchestratorConfig,
+    /// The last state relayed from the model server; `None` before any.
+    pub(super) model: Option<ModelHealth>,
+    /// When the user stopped asking, for the first word of the turn.
+    heard: Option<FirstWord>,
+}
+
+/// The first word heard of the current turn (ENF-01).
+#[derive(Debug)]
+struct FirstWord {
+    turn_id: TurnId,
+    /// End of speech for a spoken request, the turn's start otherwise
+    /// (epoch milliseconds).
+    since_ms: u64,
+    after_ms: Option<u32>,
 }
 
 impl Shared {
-    /// A new session, for `config`.
-    pub(super) fn new(config: OrchestratorConfig) -> Self {
+    /// A new session, on `profile`.
+    pub(super) fn new(config: OrchestratorConfig, profile: &ModelProfile) -> Self {
         let now = now_ms();
         Self {
             session: Session {
                 id: SessionId::new(Uuid::now_v7().to_string()),
                 turns: Vec::new(),
-                profile: config.profile.name.clone(),
+                profile: profile.name.clone(),
                 created_at_ms: now,
                 updated_at_ms: now,
             },
             config,
+            model: None,
+            heard: None,
         }
     }
 
-    /// Opens a turn for `input`: adds it to the session and returns what
-    /// the engine needs to run it.
-    pub(super) fn begin(&mut self, input: UserInput) -> TurnContext {
+    /// Opens a turn for `input` on `profile`: adds it to the session and
+    /// returns what the engine needs to run it. `speech_end_ms` is when a
+    /// spoken request ended.
+    pub(super) fn begin(
+        &mut self,
+        input: UserInput,
+        profile: ModelProfile,
+        speech_end_ms: Option<u64>,
+    ) -> TurnContext {
         let lang = match &input {
             UserInput::Voice { lang, .. } => *lang,
             _ => self.config.language,
@@ -58,10 +80,16 @@ impl Shared {
         };
         self.session.turns.push(turn.clone());
         self.session.updated_at_ms = now;
+        self.session.profile = profile.name.clone();
+        self.heard = Some(FirstWord {
+            turn_id: turn.id.clone(),
+            since_ms: speech_end_ms.unwrap_or(now),
+            after_ms: None,
+        });
         TurnContext {
             session: self.session.clone(),
             turn,
-            profile: self.config.profile.clone(),
+            profile,
             extra_context: Vec::new(),
             now_ms: now,
             time_zone: self.config.time_zone.clone(),
@@ -86,6 +114,40 @@ impl Shared {
         if let Some(turn) = self.turn_mut(turn_id) {
             turn.tool_results.push(result);
         }
+    }
+
+    /// The voice started speaking `turn_id` (`tts.started`): records the
+    /// first word, once, in the turn's latency if it has already ended.
+    pub(super) fn first_word(&mut self, turn_id: &TurnId) {
+        let now = now_ms();
+        let Some(heard) = self
+            .heard
+            .as_mut()
+            .filter(|heard| &heard.turn_id == turn_id && heard.after_ms.is_none())
+        else {
+            return;
+        };
+        let after_ms = u32::try_from(now.saturating_sub(heard.since_ms)).unwrap_or(u32::MAX);
+        heard.after_ms = Some(after_ms);
+        if let Some(latency) = self
+            .turn_mut(turn_id)
+            .and_then(|turn| turn.latency.as_mut())
+        {
+            latency.first_word_ms = Some(after_ms);
+        }
+    }
+
+    /// The first word heard of `turn_id`, when the voice spoke it already.
+    pub(super) fn first_word_ms(&self, turn_id: &TurnId) -> Option<u32> {
+        self.heard
+            .as_ref()
+            .filter(|heard| &heard.turn_id == turn_id)
+            .and_then(|heard| heard.after_ms)
+    }
+
+    /// Whether `turn_id` belongs to this session (`turn.interrupt`).
+    pub(super) fn knows(&self, turn_id: &TurnId) -> bool {
+        self.session.turns.iter().any(|turn| &turn.id == turn_id)
     }
 
     /// Closes the turn with its status and latency.

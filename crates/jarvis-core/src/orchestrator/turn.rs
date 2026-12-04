@@ -97,8 +97,9 @@ impl Relay {
     fn end(&self, status: TurnStatus, first_token_ms: Option<u32>, error: Option<String>) {
         let latency = LatencyStats {
             first_token_ms,
-            // Measured from `tts.started` once the voice is wired (JAR-16).
-            first_word_ms: None,
+            // Set by `tts.started`; a first word heard after the end is
+            // added to the session's turn.
+            first_word_ms: self.shared().first_word_ms(&self.turn_id),
             total_ms: self.elapsed_ms(),
         };
         self.shared().end(&self.turn_id, status, latency);

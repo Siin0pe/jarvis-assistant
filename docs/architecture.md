@@ -83,7 +83,7 @@ Main domain types (spec §7): `Session`, `Turn`, `ToolCall`, `TurnStatus` (runni
 
 ## A turn
 
-Status: **built** in `jarvis-core` (`Orchestrator`, `EventBus`, JAR-47; [ADR-0016](decisions/ADR-0016-orchestrator-and-event-bus.md)), with the session in memory until JAR-9 and the permission gate to come (JAR-8). The real loop is interrupted within 200 ms in `tests/orchestrator.rs`.
+Status: **built** in `jarvis-core` (`Orchestrator`, `EventBus`, JAR-47; [ADR-0016](decisions/ADR-0016-orchestrator-and-event-bus.md)), with the voice's events (`voice.final`, stop, barge-in, `tts.*`) and the turn, speech and profile commands wired, the session in memory until JAR-9 and the permission gate to come (JAR-8). The real loop is interrupted within 200 ms in `tests/orchestrator.rs`.
 
 1. A final utterance (`voice.final`) or typed input creates a `Turn`; `turn.started` is published.
 2. Plugins subscribed to `turn.before` may add context (read-only).
