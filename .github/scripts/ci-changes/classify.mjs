@@ -58,7 +58,7 @@ function toFlags(requested) {
 }
 
 /**
- * Builds the flags that request the five jobs, the answer to every failure.
+ * Builds the flags that request every job, the answer to every failure.
  *
  * @returns {{ all: boolean, rust: boolean, frontend: boolean, msrv: boolean, supplyChain: boolean, tauriBuild: boolean }}
  */

@@ -36,14 +36,10 @@ jobs:
 
       - name: Detect the jobs to run
         id: changes
-        run: |
-          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
-            node .github/scripts/ci-changes.mjs --pull-request --expect-head "$env:PULL_REQUEST_HEAD_SHA"
-          } else {
-            node .github/scripts/ci-changes.mjs --all
-          }
-        env:
-          PULL_REQUEST_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        uses: ./.github/actions/detect
+        with:
+          event-name: ${{ github.event_name }}
+          pull-request-head-sha: ${{ github.event.pull_request.head.sha }}
 
       - name: Install Rust stable
         if: steps.changes.outputs.rust == 'true'
@@ -108,14 +104,10 @@ jobs:
 
       - name: Detect the jobs to run
         id: changes
-        run: |
-          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
-            node .github/scripts/ci-changes.mjs --pull-request --expect-head "$env:PULL_REQUEST_HEAD_SHA"
-          } else {
-            node .github/scripts/ci-changes.mjs --all
-          }
-        env:
-          PULL_REQUEST_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        uses: ./.github/actions/detect
+        with:
+          event-name: ${{ github.event_name }}
+          pull-request-head-sha: ${{ github.event.pull_request.head.sha }}
 
       - name: Install npm dependencies
         if: steps.changes.outputs.frontend == 'true'
@@ -146,14 +138,10 @@ jobs:
 
       - name: Detect the jobs to run
         id: changes
-        run: |
-          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
-            node .github/scripts/ci-changes.mjs --pull-request --expect-head "$env:PULL_REQUEST_HEAD_SHA"
-          } else {
-            node .github/scripts/ci-changes.mjs --all
-          }
-        env:
-          PULL_REQUEST_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        uses: ./.github/actions/detect
+        with:
+          event-name: ${{ github.event_name }}
+          pull-request-head-sha: ${{ github.event.pull_request.head.sha }}
 
       - name: Install Rust 1.92
         if: steps.changes.outputs.msrv == 'true'
@@ -188,14 +176,10 @@ jobs:
 
       - name: Detect the jobs to run
         id: changes
-        run: |
-          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
-            node .github/scripts/ci-changes.mjs --pull-request --expect-head "$env:PULL_REQUEST_HEAD_SHA"
-          } else {
-            node .github/scripts/ci-changes.mjs --all
-          }
-        env:
-          PULL_REQUEST_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        uses: ./.github/actions/detect
+        with:
+          event-name: ${{ github.event_name }}
+          pull-request-head-sha: ${{ github.event.pull_request.head.sha }}
 
       - name: Install Rust stable
         if: steps.changes.outputs.supplyChain == 'true'
@@ -257,14 +241,10 @@ jobs:
 
       - name: Detect the jobs to run
         id: changes
-        run: |
-          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
-            node .github/scripts/ci-changes.mjs --pull-request --expect-head "$env:PULL_REQUEST_HEAD_SHA"
-          } else {
-            node .github/scripts/ci-changes.mjs --all
-          }
-        env:
-          PULL_REQUEST_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        uses: ./.github/actions/detect
+        with:
+          event-name: ${{ github.event_name }}
+          pull-request-head-sha: ${{ github.event.pull_request.head.sha }}
 
       - name: Install Rust stable
         if: steps.changes.outputs.tauriBuild == 'true'
@@ -307,14 +287,10 @@ jobs:
 
       - name: Detect the jobs to run
         id: changes
-        run: |
-          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
-            node .github/scripts/ci-changes.mjs --pull-request --expect-head "$env:PULL_REQUEST_HEAD_SHA"
-          } else {
-            node .github/scripts/ci-changes.mjs --all
-          }
-        env:
-          PULL_REQUEST_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        uses: ./.github/actions/detect
+        with:
+          event-name: ${{ github.event_name }}
+          pull-request-head-sha: ${{ github.event.pull_request.head.sha }}
 
       - name: Install Tauri Linux dependencies
         if: steps.changes.outputs.rustLinux == 'true'
@@ -372,14 +348,10 @@ jobs:
 
       - name: Detect the jobs to run
         id: changes
-        run: |
-          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
-            node .github/scripts/ci-changes.mjs --pull-request --expect-head "$env:PULL_REQUEST_HEAD_SHA"
-          } else {
-            node .github/scripts/ci-changes.mjs --all
-          }
-        env:
-          PULL_REQUEST_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        uses: ./.github/actions/detect
+        with:
+          event-name: ${{ github.event_name }}
+          pull-request-head-sha: ${{ github.event.pull_request.head.sha }}
 
       - name: Install Rust stable
         if: steps.changes.outputs.rustMacos == 'true'
@@ -432,14 +404,10 @@ jobs:
 
       - name: Detect the jobs to run
         id: changes
-        run: |
-          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
-            node .github/scripts/ci-changes.mjs --pull-request --expect-head "$env:PULL_REQUEST_HEAD_SHA"
-          } else {
-            node .github/scripts/ci-changes.mjs --all
-          }
-        env:
-          PULL_REQUEST_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        uses: ./.github/actions/detect
+        with:
+          event-name: ${{ github.event_name }}
+          pull-request-head-sha: ${{ github.event.pull_request.head.sha }}
 
       - name: Install Rust stable
         if: steps.changes.outputs.tauriBuildLinux == 'true'
@@ -499,14 +467,10 @@ jobs:
 
       - name: Detect the jobs to run
         id: changes
-        run: |
-          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
-            node .github/scripts/ci-changes.mjs --pull-request --expect-head "$env:PULL_REQUEST_HEAD_SHA"
-          } else {
-            node .github/scripts/ci-changes.mjs --all
-          }
-        env:
-          PULL_REQUEST_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        uses: ./.github/actions/detect
+        with:
+          event-name: ${{ github.event_name }}
+          pull-request-head-sha: ${{ github.event.pull_request.head.sha }}
 
       - name: Install Rust stable
         if: steps.changes.outputs.tauriBuildMacos == 'true'

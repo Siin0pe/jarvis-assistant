@@ -161,7 +161,7 @@ export function pullRequestPaths({ cwd = process.cwd(), runGit = execGit, expect
 /**
  * Decides which jobs a range of commits needs.
  *
- * Every failure is fail-open: the returned flags then request the five jobs and
+ * Every failure is fail-open: the returned flags then request every job and
  * `warnings` says why, so that no check is ever skipped by a silent success.
  *
  * @param {{ base?: unknown, head?: unknown, cwd?: string, runGit?: Function }} options

@@ -1,0 +1,59 @@
+name: Detect the jobs to run
+description: >-
+  Classifies the changed paths of this run with the in-repo detector
+  (.github/scripts/ci-changes.mjs) and exposes one boolean output per CI job:
+  `all` plus one key per job. Fail-open: any detection failure requests every
+  job; a failure to write the outputs fails the step.
+inputs:
+  event-name:
+    description: The GitHub event that triggered the run.
+    required: true
+  pull-request-head-sha:
+    description: On pull_request, the head SHA the merge commit was built from.
+    required: false
+    default: ''
+outputs:
+  all:
+    description: True when every job must run.
+    value: ${{ steps.detect.outputs.all }}
+  rust:
+    description: True when the Rust job must run its business steps.
+    value: ${{ steps.detect.outputs.rust }}
+  frontend:
+    description: True when the Frontend job must run its business steps.
+    value: ${{ steps.detect.outputs.frontend }}
+  msrv:
+    description: True when the MSRV job must run its business steps.
+    value: ${{ steps.detect.outputs.msrv }}
+  supplyChain:
+    description: True when the Supply chain job must run its business steps.
+    value: ${{ steps.detect.outputs.supplyChain }}
+  tauriBuild:
+    description: True when the Tauri build job must run its business steps.
+    value: ${{ steps.detect.outputs.tauriBuild }}
+  rustLinux:
+    description: True when the Rust (Linux) job must run its business steps.
+    value: ${{ steps.detect.outputs.rustLinux }}
+  rustMacos:
+    description: True when the Rust (macOS) job must run its business steps.
+    value: ${{ steps.detect.outputs.rustMacos }}
+  tauriBuildLinux:
+    description: True when the Tauri build (Linux) job must run its business steps.
+    value: ${{ steps.detect.outputs.tauriBuildLinux }}
+  tauriBuildMacos:
+    description: True when the Tauri build (macOS) job must run its business steps.
+    value: ${{ steps.detect.outputs.tauriBuildMacos }}
+runs:
+  using: composite
+  steps:
+    - id: detect
+      shell: pwsh
+      env:
+        EVENT_NAME: ${{ inputs.event-name }}
+        PULL_REQUEST_HEAD_SHA: ${{ inputs.pull-request-head-sha }}
+      run: |
+        if ($env:EVENT_NAME -eq 'pull_request') {
+          node .github/scripts/ci-changes.mjs --pull-request --expect-head "$env:PULL_REQUEST_HEAD_SHA"
+        } else {
+          node .github/scripts/ci-changes.mjs --all
+        }
