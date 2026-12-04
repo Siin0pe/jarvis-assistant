@@ -130,7 +130,7 @@ Status: **built** in `jarvis-model` (JAR-5) for starting and supervising the ser
 | Access | A random API key per launch, through `LLAMA_API_KEY`, never on the command line, on disk or in logs |
 | Start | Ready when `/health` answers 200, within 120 s (spec target: cold start under 60 s) |
 | Supervision | `/health` every 10 s; 3 failed checks in a row or a process exit: restart; 3 restarts, then `down`; the count starts again after 10 min without trouble |
-| Process | Windows job object: llama-server dies with Jarvis; no console window |
+| Process | Windows job object through `process-wrap` ([ADR-0017](decisions/ADR-0017-reuse-libraries-for-sse-and-processes.md)): llama-server and what it starts die with Jarvis; no console window |
 | Profiles | Standard and light (GPU under 16 GB), switchable without restart (JAR-43) |
 
 ## Voice chain

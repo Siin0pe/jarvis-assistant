@@ -6,8 +6,8 @@ use std::io;
 use std::process::Stdio;
 
 use async_trait::async_trait;
+use process_wrap::tokio::{ChildWrapper, CommandWrap, KillOnDrop};
 use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
-use tokio::process::{Child, Command};
 use tokio::task::JoinHandle;
 
 use crate::launch::{API_KEY_ENV, LaunchSpec};
@@ -40,47 +40,37 @@ pub trait ServerProcess: Send + fmt::Debug {
     async fn kill(&mut self) -> io::Result<()>;
 }
 
-/// Starts the real `llama-server` as a child process.
+/// Starts the real `llama-server` as a child process, with `process-wrap`.
 ///
-/// On Windows the child gets no console window and joins a job object that
-/// kills it when Jarvis exits, even when Jarvis is killed or crashes:
-/// `kill_on_drop` only covers a clean drop. Dropping the launcher closes the
-/// job, so it kills every process it started.
+/// Dropping the process kills it. On Windows it also gets no console window
+/// and runs in its own job object, which kills it and every process it
+/// started when Jarvis exits, even when Jarvis is killed or crashes.
 #[derive(Debug, Default)]
-pub struct SystemLauncher {
-    #[cfg(windows)]
-    job: windows::LazyJob,
-}
+pub struct SystemLauncher;
 
 #[async_trait]
 impl Launcher for SystemLauncher {
     async fn launch(&self, spec: &LaunchSpec) -> io::Result<Box<dyn ServerProcess>> {
-        let mut command = Command::new(&spec.program);
-        command
-            .args(&spec.args)
-            .env(API_KEY_ENV, &spec.api_key)
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .kill_on_drop(true);
+        let mut command = CommandWrap::with_new(&spec.program, |command| {
+            command
+                .args(&spec.args)
+                .env(API_KEY_ENV, &spec.api_key)
+                .stdin(Stdio::null())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped());
+        });
+        command.wrap(KillOnDrop);
         #[cfg(windows)]
-        command.creation_flags(windows::CREATE_NO_WINDOW);
+        windows::wrap(&mut command);
 
+        // On failure, `process-wrap` kills a process it could not put in
+        // its job: none survives Jarvis.
         let mut child = command.spawn()?;
-        #[cfg(windows)]
-        if let Err(err) = self.job.assign(&child) {
-            // Never leave a process that would survive Jarvis.
-            if let Err(kill_err) = child.kill().await {
-                tracing::warn!(error = %kill_err, "cannot kill llama-server outside its job");
-            }
-            return Err(err);
-        }
-
-        if let Some(stdout) = child.stdout.take() {
+        if let Some(stdout) = child.stdout().take() {
             tokio::spawn(drain(stdout));
         }
         let stderr = child
-            .stderr
+            .stderr()
             .take()
             .map(|stderr| tokio::spawn(drain(stderr)));
         Ok(Box::new(SystemProcess { child, stderr }))
@@ -105,7 +95,7 @@ async fn drain(output: impl AsyncRead + Unpin) -> Option<String> {
 
 /// The real `llama-server` child process.
 struct SystemProcess {
-    child: Child,
+    child: Box<dyn ChildWrapper>,
     /// Reads the error output; its result is the last error line.
     stderr: Option<JoinHandle<Option<String>>>,
 }
@@ -121,7 +111,8 @@ impl fmt::Debug for SystemProcess {
 #[async_trait]
 impl ServerProcess for SystemProcess {
     async fn wait(&mut self) -> String {
-        // `Child::wait` is cancel safe (tokio docs).
+        // Cancel safe: tokio's `Child::wait` is, and `process-wrap`'s job
+        // wait lets go of the job when dropped.
         let status = match self.child.wait().await {
             Ok(status) => status.to_string(),
             Err(err) => format!("wait failed: {err}"),
@@ -146,7 +137,7 @@ impl ServerProcess for SystemProcess {
     }
 
     async fn kill(&mut self) -> io::Result<()> {
-        self.child.kill().await
+        Box::into_pin(self.child.kill()).await
     }
 }
 
@@ -172,9 +163,7 @@ mod tests {
 
     #[allow(clippy::unwrap_used, reason = "test helper")]
     async fn run(words: &[&str]) -> String {
-        // Kept alive: dropping the launcher closes its job, which kills the process.
-        let launcher = SystemLauncher::default();
-        let mut process = launcher.launch(&spec(words)).await.unwrap();
+        let mut process = SystemLauncher.launch(&spec(words)).await.unwrap();
         tokio::time::timeout(Duration::from_secs(10), process.wait())
             .await
             .unwrap()
@@ -194,8 +183,7 @@ mod tests {
 
     #[tokio::test]
     async fn kill_stops_the_process() {
-        let launcher = SystemLauncher::default();
-        let mut process = launcher
+        let mut process = SystemLauncher
             .launch(&spec(&["ping", "-n", "30", "127.0.0.1"]))
             .await
             .unwrap();
@@ -203,5 +191,52 @@ mod tests {
             .await
             .unwrap()
             .unwrap();
+    }
+
+    /// How many `ping` processes run with `marker` in their command line.
+    #[allow(clippy::unwrap_used, reason = "test helper")]
+    async fn pings(marker: &str) -> usize {
+        let query = format!(
+            "@(Get-CimInstance Win32_Process -Filter \"Name = 'PING.EXE' and CommandLine like '%{marker}%'\").Count"
+        );
+        let output = tokio::process::Command::new("powershell")
+            .args(["-NoProfile", "-NonInteractive", "-Command", &query])
+            .output()
+            .await
+            .unwrap();
+        String::from_utf8_lossy(&output.stdout)
+            .trim()
+            .parse()
+            .unwrap()
+    }
+
+    /// Polls `pings(marker)` until it is `count`, for 10 s at most.
+    async fn until_pings(marker: &str, count: usize) -> bool {
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+        while tokio::time::Instant::now() < deadline {
+            if pings(marker).await == count {
+                return true;
+            }
+            tokio::time::sleep(Duration::from_millis(200)).await;
+        }
+        false
+    }
+
+    #[tokio::test]
+    async fn dropping_the_process_kills_its_whole_tree() {
+        // `cmd` starts `ping`: `kill_on_drop` alone kills `cmd`, only the job
+        // kills `ping` too. The `-w` value marks this test's `ping`.
+        let marker = format!("-w {}", 40_000 + std::process::id() % 10_000);
+        let words: Vec<&str> = ["ping", "-n", "30"]
+            .into_iter()
+            .chain(marker.split(' '))
+            .chain(["127.0.0.1"])
+            .collect();
+        let process = SystemLauncher.launch(&spec(&words)).await.unwrap();
+        assert!(until_pings(&marker, 1).await, "ping did not start");
+
+        drop(process);
+        // `ping -n 30` runs about 30 s: gone within 10 s means it was killed.
+        assert!(until_pings(&marker, 0).await, "ping outlived its job");
     }
 }

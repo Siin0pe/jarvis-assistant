@@ -3,25 +3,38 @@
 use std::collections::VecDeque;
 
 use async_trait::async_trait;
+use futures::StreamExt;
 use jarvis_protocol::{
     AnswerStream, ChatError, ChatEvent, ChatFinish, FinishReason, RequestedToolCall, TokenUsage,
 };
-use reqwest::Response;
+use reqwest::{Body, Response};
+use sse_stream::SseStream;
 
-use super::sse::SseDecoder;
 use super::wire::{Chunk, Timings, ToolCallDelta, Usage};
 
 /// The streamed answer of a chat request. Drop it to interrupt the request.
-#[derive(Debug)]
+///
+/// The body is read as server-sent events by `sse-stream`, which follows
+/// the WHATWG algorithm: comments (llama-server's pings) are skipped, the
+/// `data:` lines of one event are joined, any line ending is accepted.
 pub struct ChatStream {
-    response: Response,
-    decoder: SseDecoder,
+    events: SseStream<Body>,
     ready: VecDeque<ChatEvent>,
     calls: Vec<PartialCall>,
     reason: Option<FinishReason>,
     usage: Option<Usage>,
     timings: Option<Timings>,
     finished: bool,
+}
+
+impl std::fmt::Debug for ChatStream {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ChatStream")
+            .field("calls", &self.calls)
+            .field("reason", &self.reason)
+            .field("finished", &self.finished)
+            .finish_non_exhaustive()
+    }
 }
 
 /// A tool call being rebuilt from its pieces.
@@ -35,8 +48,7 @@ struct PartialCall {
 impl ChatStream {
     pub(super) fn new(response: Response) -> Self {
         Self {
-            response,
-            decoder: SseDecoder::default(),
+            events: SseStream::new(Body::from(response)),
             ready: VecDeque::new(),
             calls: Vec::new(),
             reason: None,
@@ -61,21 +73,17 @@ impl ChatStream {
             if self.finished {
                 return Ok(None);
             }
-            let bytes = self
-                .response
-                .chunk()
-                .await
-                .map_err(|err| ChatError::Connection(err.to_string()))?;
-            match bytes {
-                Some(bytes) => {
-                    let payloads = self
-                        .decoder
-                        .feed(&bytes)
-                        .map_err(|err| ChatError::Protocol(err.to_string()))?;
-                    for payload in payloads {
+            match self.events.next().await {
+                // An event without data (`event:`, `id:` alone) says nothing.
+                Some(Ok(event)) => {
+                    if let Some(payload) = event.data {
                         self.read(&payload)?;
                     }
                 }
+                Some(Err(sse_stream::Error::Body(err))) => {
+                    return Err(ChatError::Connection(err.to_string()));
+                }
+                Some(Err(err)) => return Err(ChatError::Protocol(err.to_string())),
                 // Closed without `[DONE]`: fine once the model has finished.
                 None if self.reason.is_some() => self.finish(),
                 None => {
