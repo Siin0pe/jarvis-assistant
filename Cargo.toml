@@ -26,7 +26,10 @@ jarvis-storage = { path = "crates/jarvis-storage" }
 jarvis-model = { path = "crates/jarvis-model" }
 
 # Async
-tokio = { version = "1", features = ["full"] }
+# No feature here: a member's features add to the workspace's (Cargo
+# reference, « Inheriting a dependency from a workspace »), so each crate
+# lists only what it uses, and tests add `full` in their dev-dependencies.
+tokio = "1"
 tokio-util = "0.7"
 futures = "0.3"
 async-trait = "0.1"
