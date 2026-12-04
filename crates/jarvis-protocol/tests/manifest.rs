@@ -182,6 +182,21 @@ fn version_must_be_semver() {
         Err(ManifestError::BadVersion(_))
     ));
     assert!(with("0.1.0", "0.2.0-beta.1").is_ok());
+    assert!(with("0.1.0", "1.2.3-beta.1+build.5").is_ok());
+    // SemVer 2.0.0: no leading zero in a number, no empty identifier.
+    for bad in [
+        "01.2.3",
+        "1.02.3",
+        "1.2.3-",
+        "1.2.3-beta..1",
+        "1.2.3+",
+        "1.2.3-01",
+    ] {
+        assert!(
+            matches!(with("0.1.0", bad), Err(ManifestError::BadVersion(_))),
+            "{bad}"
+        );
+    }
 }
 
 #[test]

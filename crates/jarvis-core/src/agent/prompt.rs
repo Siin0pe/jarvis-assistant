@@ -15,7 +15,12 @@ left to do.";
 
 /// The system prompt. Kept short (spec §6.2: at most 2,000 tokens): skills
 /// are listed by name with one line each, and read on demand.
-pub(crate) fn system_prompt(context: &TurnContext, skills: &[Skill]) -> String {
+///
+/// # Errors
+///
+/// The reason, when the turn's time zone is unknown: the model is never
+/// given a wrong local time.
+pub(crate) fn system_prompt(context: &TurnContext, skills: &[Skill]) -> Result<String, String> {
     let language = match context.turn.lang {
         Lang::Fr => "French",
         Lang::En => "English",
@@ -28,8 +33,8 @@ pub(crate) fn system_prompt(context: &TurnContext, skills: &[Skill]) -> String {
          \"M.\").\n\
          Use the tools when they help. When several tool calls form one plan, ask for them \
          in the same answer: the user sees and validates the plan at once.\n\
-         It is now {now} (UTC); the user's time zone is {zone}.\n",
-        now = utc_datetime(context.now_ms),
+         It is now {now} in the user's time zone, {zone}.\n",
+        now = local_datetime(context.now_ms, &context.time_zone)?,
         zone = context.time_zone,
     );
     // Below, `writeln!` writes to a `String`, which cannot fail: its
@@ -46,23 +51,31 @@ pub(crate) fn system_prompt(context: &TurnContext, skills: &[Skill]) -> String {
     for extra in &context.extra_context {
         let _ = writeln!(prompt, "{extra}");
     }
-    prompt
+    Ok(prompt)
 }
 
 /// The conversation: system prompt, the session's previous turns (request
 /// and answer, including the part kept from an interrupted turn), then the
 /// current request.
-pub(crate) fn conversation(context: &TurnContext, skills: &[Skill]) -> Vec<ChatMessage> {
+///
+/// # Errors
+///
+/// The reason the system prompt cannot be written (see [`system_prompt`]).
+pub(crate) fn conversation(
+    context: &TurnContext,
+    skills: &[Skill],
+) -> Result<Vec<ChatMessage>, String> {
+    let system = system_prompt(context, skills)?;
     let history = context
         .session
         .turns
         .iter()
         .filter(|turn| turn.id != context.turn.id)
         .flat_map(past_turn);
-    std::iter::once(ChatMessage::System(system_prompt(context, skills)))
+    Ok(std::iter::once(ChatMessage::System(system))
         .chain(history)
         .chain(std::iter::once(user(input_text(&context.turn.input))))
-        .collect()
+        .collect())
 }
 
 /// A past turn as the model reads it: the request, then the answer kept so
@@ -98,51 +111,70 @@ pub(crate) fn input_text(input: &UserInput) -> &str {
     }
 }
 
-/// `YYYY-MM-DD HH:MM` in UTC, from milliseconds since the Unix epoch.
-fn utc_datetime(ms: u64) -> String {
-    let seconds = ms / 1000;
-    let days = seconds / 86_400;
-    let minutes_of_day = (seconds % 86_400) / 60;
-    let (year, month, day) = civil_from_days(days);
-    format!(
-        "{year:04}-{month:02}-{day:02} {:02}:{:02}",
-        minutes_of_day / 60,
-        minutes_of_day % 60
-    )
-}
-
-/// Year, month and day of a day count since 1970-01-01, proleptic
-/// Gregorian calendar ([H. Hinnant, `civil_from_days`](https://howardhinnant.github.io/date_algorithms.html#civil_from_days)).
-fn civil_from_days(days: u64) -> (u64, u64, u64) {
-    let z = days + 719_468;
-    let era = z / 146_097;
-    let day_of_era = z % 146_097;
-    let year_of_era =
-        (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
-    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
-    let month_index = (5 * day_of_year + 2) / 153;
-    let day = day_of_year - (153 * month_index + 2) / 5 + 1;
-    let month = if month_index < 10 {
-        month_index + 3
-    } else {
-        month_index - 9
-    };
-    let year = year_of_era + era * 400 + u64::from(month <= 2);
-    (year, month, day)
+/// The date and time in `zone`, with its offset from UTC, for example
+/// `2026-12-04 09:30 (UTC+01:00)`. Computed here, with the time zone
+/// database `jiff` bundles: the model is not trusted with daylight saving
+/// time.
+///
+/// # Errors
+///
+/// The reason, when `zone` is not an IANA time zone or `now_ms` is out of
+/// range.
+fn local_datetime(now_ms: u64, zone: &str) -> Result<String, String> {
+    let now = i64::try_from(now_ms)
+        .map_err(|err| err.to_string())
+        .and_then(|ms| jiff::Timestamp::from_millisecond(ms).map_err(|err| err.to_string()))
+        .map_err(|err| format!("the clock is out of range: {err}"))?;
+    let local = now
+        .in_tz(zone)
+        .map_err(|err| format!("unknown time zone {zone:?}: {err}"))?;
+    Ok(local.strftime("%Y-%m-%d %H:%M (UTC%:z)").to_string())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    const PARIS: &str = "Europe/Paris";
+
     #[test]
-    fn formats_utc_dates() {
-        assert_eq!(utc_datetime(0), "1970-01-01 00:00");
+    fn gives_the_local_time_with_daylight_saving() {
+        // 2026-12-04 08:30 UTC: winter in Paris, UTC+1.
+        assert_eq!(
+            local_datetime(1_796_373_000_000, PARIS).unwrap(),
+            "2026-12-04 09:30 (UTC+01:00)"
+        );
+        // 2026-07-14 12:00 UTC: summer in Paris, UTC+2.
+        assert_eq!(
+            local_datetime(1_784_030_400_000, PARIS).unwrap(),
+            "2026-07-14 14:00 (UTC+02:00)"
+        );
+        assert_eq!(
+            local_datetime(1_784_030_400_000, "UTC").unwrap(),
+            "2026-07-14 12:00 (UTC+00:00)"
+        );
+    }
+
+    #[test]
+    fn crosses_days_and_leap_days() {
         // 2000-02-29 12:34 UTC, a leap day.
-        assert_eq!(utc_datetime(951_827_640_000), "2000-02-29 12:34");
-        // 2026-12-04 08:30 UTC.
-        assert_eq!(utc_datetime(1_796_373_000_000), "2026-12-04 08:30");
-        // 2024-12-31 23:59 UTC, the end of a leap year.
-        assert_eq!(utc_datetime(1_735_689_540_000), "2024-12-31 23:59");
+        assert_eq!(
+            local_datetime(951_827_640_000, PARIS).unwrap(),
+            "2000-02-29 13:34 (UTC+01:00)"
+        );
+        // 2024-12-31 23:59 UTC is already the new year in Paris.
+        assert_eq!(
+            local_datetime(1_735_689_540_000, PARIS).unwrap(),
+            "2025-01-01 00:59 (UTC+01:00)"
+        );
+    }
+
+    #[test]
+    fn refuses_an_unknown_time_zone() {
+        let err = local_datetime(1_796_373_000_000, "Mars/Olympus").unwrap_err();
+        assert!(
+            err.starts_with("unknown time zone \"Mars/Olympus\""),
+            "{err}"
+        );
     }
 }

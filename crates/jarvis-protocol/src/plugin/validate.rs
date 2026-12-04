@@ -40,7 +40,9 @@ impl PluginManifest {
         if !is_slug(name) || meta.id.as_str() == CORE_PLUGIN {
             return Err(ManifestError::BadId(meta.id.to_string()));
         }
-        if !is_semver(&meta.version) {
+        // SemVer 2.0.0, as Cargo reads it: no leading zero, no empty
+        // identifier in the pre-release or build parts.
+        if semver::Version::parse(&meta.version).is_err() {
             return Err(ManifestError::BadVersion(meta.version.clone()));
         }
         let engine = self
@@ -273,15 +275,6 @@ fn name_check(field: &'static str, value: &str, dots: bool) -> Result<(), Manife
             value: value.to_owned(),
         })
     }
-}
-
-fn is_semver(version: &str) -> bool {
-    let core = version.split(['-', '+']).next().unwrap_or_default();
-    let parts: Vec<&str> = core.split('.').collect();
-    parts.len() == 3
-        && parts
-            .iter()
-            .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
 }
 
 fn unique<'a>(

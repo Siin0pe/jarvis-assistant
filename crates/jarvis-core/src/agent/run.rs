@@ -118,7 +118,7 @@ async fn turn(
     // nothing is copied (the model reads it by reference).
     let mut request = ChatRequest {
         model: context.profile.name.as_str().to_owned(),
-        messages: prompt::conversation(context, &skills),
+        messages: prompt::conversation(context, &skills).map_err(Stop::Failed)?,
         tools: specs,
         thinking: context.thinking,
     };

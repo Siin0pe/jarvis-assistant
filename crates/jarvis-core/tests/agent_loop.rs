@@ -73,8 +73,35 @@ async fn answers_with_text_and_ends_done() {
     let system = text_of(&request.messages[0]);
     assert!(system.contains("Answer in French"), "{system}");
     assert!(system.contains("No Markdown"), "{system}");
-    assert!(system.contains("2026-12-04 08:30"), "{system}");
+    // 08:30 UTC is given as Paris time: the model does no conversion.
+    assert!(
+        system.contains("2026-12-04 09:30 (UTC+01:00) in the user's time zone, Europe/Paris"),
+        "{system}"
+    );
     assert_eq!(text_of(request.messages.last().unwrap()), "salut");
+}
+
+#[tokio::test]
+async fn an_unknown_time_zone_fails_the_turn() {
+    let model = fakes::model(vec![says(&["Bonjour"])]);
+    let tools = FakeTools::new(&[]);
+    let gate = FakeGate::allowing();
+    let mut turn = context("salut", vec![]);
+    turn.time_zone = "Mars/Olympus".into();
+    let events = run(&agent(&model, &tools, &gate), turn).await;
+
+    let [EngineEvent::Done { status, error, .. }] = events.as_slice() else {
+        panic!("{events:?}");
+    };
+    assert_eq!(*status, TurnStatus::Failed);
+    assert!(
+        error
+            .as_deref()
+            .is_some_and(|error| error.starts_with("unknown time zone")),
+        "{error:?}"
+    );
+    // The model is never asked with a wrong local time.
+    assert_eq!(model.requests(), []);
 }
 
 #[tokio::test]

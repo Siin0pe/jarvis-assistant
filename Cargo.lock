@@ -1561,6 +1561,7 @@ dependencies = [
  "async-trait",
  "futures",
  "jarvis-protocol",
+ "jiff 1.1.0",
  "pulldown-cmark",
  "serde",
  "serde_json",
@@ -1597,6 +1598,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "futures",
+ "semver",
  "serde",
  "serde_json",
  "syn 2.0.119",
