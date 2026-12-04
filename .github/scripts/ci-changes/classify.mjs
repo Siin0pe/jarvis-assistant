@@ -129,6 +129,11 @@ export function classifyPath(path) {
   if (name === "clippy.toml") {
     add(["rust"]);
   }
+  // The nextest configuration only changes how the tests run: the Rust jobs
+  // and the coverage job.
+  if (path === ".config/nextest.toml") {
+    add(["rust", "coverage"]);
+  }
   if (path.startsWith(".cargo/")) {
     add(CARGO_MANIFEST_JOBS);
   }
