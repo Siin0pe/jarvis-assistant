@@ -6,11 +6,11 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{PoisonError, RwLock};
 
-use jarvis_protocol::{PluginId, ToolCall, ToolContent, ToolResult};
+use jarvis_protocol::{PluginId, ToolCall, ToolResult};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::calls::error_result;
+use super::calls::{error_result, text_result};
 
 /// Name of the core tool that returns a skill.
 pub(crate) const LOAD_SKILL: &str = "load_skill";
@@ -106,12 +106,7 @@ pub(crate) async fn load(skills: &RwLock<Skills>, call: &ToolCall) -> ToolResult
         return error_result(&call.id, &format!("no skill called {:?}", args.name));
     };
     match tokio::fs::read_to_string(&path).await {
-        Ok(text) => ToolResult {
-            call_id: call.id.clone(),
-            content: vec![ToolContent::Text { text }],
-            is_error: false,
-            undo: None,
-        },
+        Ok(text) => text_result(&call.id, text),
         Err(err) => error_result(&call.id, &format!("cannot read the skill: {err}")),
     }
 }

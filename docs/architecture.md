@@ -42,7 +42,7 @@ Design principles (spec §5):
 | Crate | Kind | Role | Status |
 |---|---|---|---|
 | `jarvis-protocol` | lib | Shared types, events and traits (`Engine`, `VoiceLink`, `ModelServer`, `ChatModel`) and mocks. Source of the TypeScript bindings | Built (JAR-2). Mocks behind the `mock` feature |
-| `jarvis-core` | lib | Orchestrator, session manager, event bus, agent loop, sentence splitter, tool registry, permission gate, plugin host, model profiles, memory | Agent loop (JAR-46) and sentence splitter (JAR-45) built. Content: JAR-7 to JAR-10, JAR-47, `ProfileManager` in JAR-43 |
+| `jarvis-core` | lib | Orchestrator, session manager, event bus, agent loop, sentence splitter, tool registry, permission gate, plugin host, model profiles, memory | Orchestrator and event bus (JAR-47), agent loop (JAR-46) and sentence splitter (JAR-45) built. Content: JAR-7 to JAR-10, `ProfileManager` in JAR-43 |
 | `jarvis-storage` | lib | Data folder, `config.toml` and `permissions.toml`, SQLite database of sessions, turns and memory, secrets in the Windows Credential Manager | Built (JAR-4) |
 | `jarvis-model` | lib | `LlamaServerManager`: starts, watches and restarts the local llama-server ([ADR-0013](decisions/ADR-0013-model-server-supervision.md)). `LlamaClient`: streamed chat requests to it; `LocalModel`: both behind the `ChatModel` trait | Built (JAR-5, JAR-44) |
 | `jarvis-voice` | lib | Audio capture, wake word, VAD, speech recognition, synthesis, listening states | Built as an empty crate. Content: JAR-12 to JAR-16 |
@@ -83,7 +83,7 @@ Main domain types (spec §7): `Session`, `Turn`, `ToolCall`, `TurnStatus` (runni
 
 ## A turn
 
-Status: **planned** (JAR-6, JAR-8, JAR-9).
+Status: **built** in `jarvis-core` (`Orchestrator`, `EventBus`, JAR-47; [ADR-0016](decisions/ADR-0016-orchestrator-and-event-bus.md)), with the session in memory until JAR-9 and the permission gate to come (JAR-8). The real loop is interrupted within 200 ms in `tests/orchestrator.rs`.
 
 1. A final utterance (`voice.final`) or typed input creates a `Turn`; `turn.started` is published.
 2. Plugins subscribed to `turn.before` may add context (read-only).
@@ -95,7 +95,7 @@ Status: **planned** (JAR-6, JAR-8, JAR-9).
 
 ## Agent loop
 
-Status: **built** (JAR-44 chat client, JAR-45 sentence splitter, JAR-46 loop); the orchestrator and event bus are **planned** (JAR-47). Custom loop in Rust behind the `Engine` trait ([ADR-0003](decisions/ADR-0003-custom-agent-loop.md)); its ports and guards: [ADR-0015](decisions/ADR-0015-agent-loop-ports-and-guards.md).
+Status: **built** (JAR-44 chat client, JAR-45 sentence splitter, JAR-46 loop, JAR-47 orchestrator and event bus). Custom loop in Rust behind the `Engine` trait ([ADR-0003](decisions/ADR-0003-custom-agent-loop.md)); its ports and guards: [ADR-0015](decisions/ADR-0015-agent-loop-ports-and-guards.md).
 
 `AgentLoop` (`jarvis-core`, module `agent`) runs a turn: system prompt and conversation (`agent/prompt.rs`), the model's answer streamed through `ChatModel`, its tool calls checked (`agent/calls.rs`), reviewed together by the `PlanGate` (JAR-8) and run in order by the `ToolExecutor` (JAR-7), skills read with `load_skill` (`agent/skills.rs`). Both ports are traits in `agent/ports.rs`, implemented later by the core's tool registry and permission gate; the loop is tested with doubles and the protocol's `MockChatModel`.
 
@@ -195,7 +195,7 @@ When `spoken`, Jarvis says it as a turn of its own (`UserInput::Notice`), writte
 
 **Reminders** are a built-in plugin, `jarvis.reminders`, not the core (spec §5, principle 1): it stores them, gives the model `reminders.*` tools (create, list, update, done, snooze, cancel; one-off or repeating by day, weekday, week, month or year in the local time zone), rings them as spoken notices with « C'est fait » and « Plus tard », clears the notice once answered by voice, and rings missed ones at start. `TurnContext` carries the current time and time zone so the model can turn « demain à 9 h » into a date. Its view in the HUD is its widget.
 
-The model can also open a HUD view (`ui.show`: full screen, orb, settings, history, a widget), for « Jarvis, plein écran ». The core's tools are `ui.show` and `load_skill` (`CORE_TOOLS`); `ui.show` is offered to the model once the orchestrator handles it (JAR-47).
+The model can also open a HUD view (`ui.show`: full screen, orb, settings, history), for « Jarvis, plein écran ». A widget belongs to its plugin, which opens it itself. The core's tools are `ui.show` and `load_skill` (`CORE_TOOLS`); the loop offers `ui.show` and checks the view, and the orchestrator publishes `ui.show { view }` (JAR-47).
 
 ## Settings
 

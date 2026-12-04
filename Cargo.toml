@@ -55,6 +55,10 @@ tempfile = "3"
 # HTTP to llama-server on 127.0.0.1 only: no TLS, no system proxy.
 reqwest = { version = "0.13", default-features = false }
 getrandom = "0.4"
+# Markdown parser, to give the voice plain text (JAR-47). No HTML output.
+pulldown-cmark = { version = "0.13", default-features = false }
+# Session and turn ids: UUID v7, time-ordered (JAR-2 design).
+uuid = { version = "1", features = ["v7"] }
 windows = "0.62"
 
 # Errors and logging

@@ -26,6 +26,15 @@ fn agent(model: &Arc<MockChatModel>, tools: &Arc<FakeTools>, gate: &Arc<FakeGate
     AgentLoop::new(model.clone(), tools.clone(), gate.clone())
 }
 
+/// The names of the tools offered in a request.
+fn tool_names(request: &jarvis_protocol::ChatRequest) -> Vec<&str> {
+    request
+        .tools
+        .iter()
+        .map(|tool| tool.name.as_str())
+        .collect()
+}
+
 fn text_of(message: &ChatMessage) -> String {
     match message {
         ChatMessage::System(text)
@@ -59,7 +68,8 @@ async fn answers_with_text_and_ends_done() {
     let request = &model.requests()[0];
     assert_eq!(request.model, "standard");
     assert!(!request.thinking);
-    assert_eq!(request.tools, []);
+    // Only the core tool `ui.show` without plugins or skills.
+    assert_eq!(tool_names(request), ["ui.show"]);
     let system = text_of(&request.messages[0]);
     assert!(system.contains("Answer in French"), "{system}");
     assert!(system.contains("No Markdown"), "{system}");
@@ -114,7 +124,10 @@ async fn reviews_a_plan_once_then_runs_it_in_order() {
     );
     assert!(matches!(&tail[2], ChatMessage::Tool { call_id, .. } if call_id == "m1"));
     // Every tool is offered with its plugin's schema.
-    assert_eq!(model.requests()[0].tools.len(), 2);
+    assert_eq!(
+        tool_names(&model.requests()[0]),
+        ["files.search", "files.delete", "ui.show"]
+    );
 }
 
 #[tokio::test]
@@ -381,7 +394,7 @@ async fn skills_are_listed_and_loaded_through_the_gate() {
     run(&engine, context("et maintenant", vec![])).await;
     let after = &model.requests()[3];
     assert!(!text_of(&after.messages[0]).contains("mails"));
-    assert_eq!(after.tools, []);
+    assert_eq!(tool_names(after), ["ui.show"]);
     assert!(tools.registered.lock().unwrap().is_empty());
 }
 
@@ -394,7 +407,7 @@ async fn a_plugin_tool_cannot_take_a_core_tool_name() {
         context("x", vec![]),
     )
     .await;
-    assert_eq!(model.requests()[0].tools, []);
+    assert_eq!(tool_names(&model.requests()[0]), ["ui.show"]);
 }
 
 #[tokio::test]
