@@ -41,9 +41,9 @@ impl Secrets {
     ///
     /// There is no file fallback. On Linux, the store connects to the
     /// Secret Service here, so a system without a session bus or a daemon
-    /// fails now rather than keeping secrets somewhere less safe. The
-    /// connection has no time limit yet: a bus that accepts it but never
-    /// answers blocks this call (the limit awaits a value from the spec). On macOS,
+    /// fails now rather than keeping secrets somewhere less safe; a bus
+    /// that accepts the connection but never answers fails it after 5 s
+    /// (JAR-63). On macOS,
     /// the Keychain is only reached by [`set`](Self::set),
     /// [`get`](Self::get) and [`delete`](Self::delete), which then fail
     /// with the same error.
@@ -105,10 +105,19 @@ fn system_store() -> Result<Arc<CredentialStore>> {
     Ok(windows_native_keyring_store::Store::new()?)
 }
 
-/// The Secret Service, reached over the D-Bus session bus.
+/// How long the Linux store waits for the session bus to accept it before
+/// giving up: 5 s, set in JAR-63 (the spec gives no value).
+#[cfg(target_os = "linux")]
+const SECRET_SERVICE_CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// The Secret Service, reached over the D-Bus session bus. A bus that
+/// accepts the connection but never answers makes it fail after
+/// [`SECRET_SERVICE_CONNECT_TIMEOUT`] instead of blocking.
 #[cfg(target_os = "linux")]
 fn system_store() -> Result<Arc<CredentialStore>> {
-    Ok(dbus_secret_service_keyring_store::Store::new()?)
+    let seconds = SECRET_SERVICE_CONNECT_TIMEOUT.as_secs().to_string();
+    let config = std::collections::HashMap::from([("connect-timeout", seconds.as_str())]);
+    Ok(dbus_secret_service_keyring_store::Store::new_with_configuration(&config)?)
 }
 
 /// The login Keychain.
@@ -166,6 +175,80 @@ mod tests {
                 "{err}"
             ),
         }
+    }
+
+    /// Set in the child process of
+    /// [`a_session_bus_that_never_answers_times_out`].
+    #[cfg(target_os = "linux")]
+    const SILENT_BUS_CHILD: &str = "JARVIS_TEST_SILENT_BUS_CHILD";
+
+    /// A session bus that accepts the connection but never answers: the
+    /// store gives up after its connect timeout instead of blocking.
+    ///
+    /// The bus address is an environment variable, so the call runs in a
+    /// child process (this test binary again): setting it here would race
+    /// the other tests.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_session_bus_that_never_answers_times_out() {
+        use std::os::unix::net::UnixListener;
+        use std::process::Command;
+        use std::time::{Duration, Instant};
+
+        if std::env::var_os(SILENT_BUS_CHILD).is_some() {
+            let started = Instant::now();
+            let result = Secrets::system();
+            let waited = started.elapsed();
+            assert!(
+                matches!(
+                    result,
+                    Err(crate::StorageError::Secret(
+                        keyring_core::Error::PlatformFailure(_)
+                    ))
+                ),
+                "{result:?}"
+            );
+            // Not before the timeout: it waited for the bus, then gave up.
+            assert!(waited >= SECRET_SERVICE_CONNECT_TIMEOUT, "{waited:?}");
+            return;
+        }
+
+        let dir = tempfile::tempdir().unwrap();
+        let socket = dir.path().join("bus");
+        let listener = UnixListener::bind(&socket).unwrap();
+        // Accepts every connection and keeps it open, saying nothing.
+        std::thread::spawn(move || {
+            let mut held = Vec::new();
+            while let Ok((connection, _)) = listener.accept() {
+                held.push(connection);
+            }
+        });
+
+        let mut child = Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "secrets::tests::a_session_bus_that_never_answers_times_out",
+            ])
+            .env(SILENT_BUS_CHILD, "1")
+            .env(
+                "DBUS_SESSION_BUS_ADDRESS",
+                format!("unix:path={}", socket.display()),
+            )
+            .spawn()
+            .unwrap();
+        // Far above the timeout: past it, the call is blocked for good.
+        let deadline = Instant::now() + SECRET_SERVICE_CONNECT_TIMEOUT * 4;
+        let status = loop {
+            if let Some(status) = child.try_wait().unwrap() {
+                break status;
+            }
+            if Instant::now() > deadline {
+                child.kill().unwrap();
+                panic!("Secrets::system() blocked on a silent session bus");
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        };
+        assert!(status.success(), "the child test failed: {status}");
     }
 
     #[test]

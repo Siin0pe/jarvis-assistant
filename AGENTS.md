@@ -62,6 +62,7 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 - **A task that owes an end event gets a guard on its `JoinHandle`**: a panic in the turn's task would have left the HUD waiting for a `turn.ended` that never came. Await the task in a second task and handle `JoinError::is_panic()` (cancel the work, publish the end); `futures`' `catch_unwind` is meant for executors and needs `AssertUnwindSafe`.
 - **Wait for an effect before dropping its owner in a test**: a test dropped the orchestrator right after emitting a barge-in, and the listener, holding it weakly, ended without handling it, as designed. Wait for the effect (a count), then drop.
 - **Never await a passing state on a `watch` channel**: it keeps only the latest value, so a fast restart replaced `starting` with `ready` and a test waited 5 s for nothing. Wait for something that cannot be missed (a count), then for the final state.
+- **Set an environment variable for one test in a child process**: re-run the test binary (`std::env::current_exe()` with `--exact <test>`) with the variable set, never `std::env::set_var` (`unsafe` in edition 2024, and a race with the other tests). The silent session bus test of `secrets.rs` does it; its first fake bus collected `UnixListener::incoming()` into a `Vec` and panicked on `capacity overflow` (an endless iterator), so loop on `accept()`.
 - **Run `cmd /C` with one word per argument**: a single argument with spaces is quoted in a way `cmd` misreads, and the command silently did nothing.
 - **Prove a process was killed by its timing, not its exit code**: a process killed by closing its Windows job object reported success (code 0), and a test asserting a failure code failed on correct code.
 - **Parse a format or wrap an OS API with its reference crate, never by hand**: search crates.io and docs.rs before writing a parser or FFI. The SSE decoder missed multi-line `data:` and CR endings (`sse-stream` follows the WHATWG spec); the `unsafe` job object code assigned the process after it started (`process-wrap` starts it suspended); see [ADR-0017](docs/decisions/ADR-0017-reuse-libraries-for-sse-and-processes.md). Read the library's source for the guarantees you rely on (cancel safety, kill on close). The hand-written Markdown filter for the voice missed quotes, images, `<https://…>` addresses, escapes and HTML; `pulldown-cmark` (the parser rustdoc uses) handles them. Small wrappers (`strip_markdown`, `markdown-strip`) were unmaintained or 0.1.
@@ -97,6 +98,7 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 | Telemetry tick | every 1 s, only while the HUD is visible | §6.7 |
 | Log rotation | 10 MB, JSON Lines, 5 files kept (the one being written included) | §6.6; files kept decided by the user, 2026-12-04 |
 | Test time limit (nextest) | 30 s per test, then killed | decided by the user, 2026-12-04 |
+| Secret Service connection (Linux) | 5 s, then an error | decided by the user, 2026-12-04 (JAR-63) |
 
 ## Code rules
 
