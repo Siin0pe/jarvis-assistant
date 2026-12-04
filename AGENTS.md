@@ -25,6 +25,8 @@ npm run tauri dev                       # run the app
 cargo llvm-cov nextest --workspace --all-features --open   # optional: coverage report, informative only
 ```
 
+Mutation tests are not a pre-push check: `cargo mutants -p <crate>` runs them locally (slow), the weekly `Mutants` workflow runs them on the whole workspace. A missed mutant gets a test, or an exclusion with its reason in `.cargo/mutants.toml`.
+
 Requirements and every other command: [docs/setup.md](docs/setup.md).
 
 ## Rules that were broken before
