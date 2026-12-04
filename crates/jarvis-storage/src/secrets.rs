@@ -41,7 +41,9 @@ impl Secrets {
     ///
     /// There is no file fallback. On Linux, the store connects to the
     /// Secret Service here, so a system without a session bus or a daemon
-    /// fails now rather than keeping secrets somewhere less safe. On macOS,
+    /// fails now rather than keeping secrets somewhere less safe. The
+    /// connection has no time limit yet: a bus that accepts it but never
+    /// answers blocks this call (the limit awaits a value from the spec). On macOS,
     /// the Keychain is only reached by [`set`](Self::set),
     /// [`get`](Self::get) and [`delete`](Self::delete), which then fail
     /// with the same error.
@@ -153,10 +155,14 @@ mod tests {
                 let debug = format!("{secrets:?}");
                 assert!(debug.contains(SYSTEM_VENDOR), "{debug}");
             }
-            // A Linux runner without a Secret Service daemon: an explicit
-            // error, never a fallback store.
+            // A Linux runner without a Secret Service: the connection's
+            // own error, never a fallback store.
             Err(err) => assert!(
-                cfg!(target_os = "linux") && matches!(err, crate::StorageError::Secret(_)),
+                cfg!(target_os = "linux")
+                    && matches!(
+                        err,
+                        crate::StorageError::Secret(keyring_core::Error::PlatformFailure(_))
+                    ),
                 "{err}"
             ),
         }

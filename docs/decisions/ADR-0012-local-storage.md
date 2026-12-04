@@ -1,6 +1,6 @@
 # ADR-0012: Local storage
 
-- Status: Accepted
+- Status: Accepted; the data folder and secrets on Linux and macOS added by [ADR-0014](ADR-0014-windows-linux-macos.md)
 - Date: 2026-12-03
 - Tickets: JAR-4, JAR-9, JAR-10
 

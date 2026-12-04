@@ -15,7 +15,7 @@ platform-neutral. Tauri 2, tokio, `rusqlite` (bundled), `rmcp`, llama.cpp, sherp
 spec's fallbacks (OOXML, IMAP/SMTP, CalDAV/`.ics`) are cross-platform. The repository is public,
 so Linux and macOS CI runners are free. The team has decided to port now: the port starts with
 this ticket (JAR-39), which brings the CI to Linux and macOS and builds a development package per
-system on every run.
+system from CI.
 
 ## Decision
 
@@ -27,9 +27,10 @@ bundle, but some functions are still Windows-only (see Consequences). From now o
   Word through COM, Outlook) falls back to the cross-platform alternative the spec already plans
   (OOXML, IMAP/SMTP, CalDAV) and says so in its ticket.
 - CI runs the Rust checks (clippy, tests, doc) on `ubuntu-latest` and `macos-latest` in addition to
-  `windows-latest`, and builds a development bundle per system on every run. Linux and macOS jobs
+  `windows-latest`, and builds a development bundle per system on every push to `main` and on every
+  pull request that changes the Rust or frontend inputs (the change detector skips the others). Linux and macOS jobs
   start **non-blocking** and become required once stable.
-- Development bundles (built on every run, not from a release tag) are published as workflow
+- Development bundles (built by CI, not from a release tag) are published as workflow
   artifacts; release-tagged builds and signed releases are a later ticket (distribution).
 
 ### Convention for OS-specific code (carried over from ADR-0001)
