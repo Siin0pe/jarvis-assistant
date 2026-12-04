@@ -7,6 +7,17 @@ use crate::ids::{ModelProfileId, PluginId, SessionId, TurnId};
 use crate::tool::{ToolCall, ToolResult};
 use crate::voice::Lang;
 
+/// Name of the `tracing` span the orchestrator opens around each turn, with
+/// the turn's id in its `turn_id` field (ENF-10).
+///
+/// The span is opened at the `ERROR` level, so that a level filter such as
+/// `RUST_LOG=warn` keeps it. The application's logger
+/// (`jarvis_storage::logs`) enables a span of this name at that level
+/// whatever its filter says, so every line of a turn that the filter lets
+/// through carries its `turn_id`, also under a filter that names only
+/// another crate (`jarvis_model=debug`).
+pub const TURN_SPAN: &str = "turn";
+
 /// What the user asked, and how (EF-02).
 ///
 /// Built by the core: `turn.submit` carries only text

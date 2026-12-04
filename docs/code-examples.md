@@ -351,6 +351,7 @@ Two siblings that need the same thing share a third module, never each other's i
 Every log line of a turn carries its id, so logs from all components join (ENF-10):
 
 ```rust
+use jarvis_protocol::TURN_SPAN;
 use tracing::Instrument;
 
 // Async code (tokio): attach the span with `.instrument()`. Never hold
@@ -361,7 +362,9 @@ async move {
         tracing::warn!(error = %err, "tool call failed");
     }
 }
-.instrument(tracing::info_span!("turn", turn_id = %turn.id))
+// `ERROR` level: `RUST_LOG=warn` keeps the span (an `info_span!` is
+// dropped), and the application's logger keeps it under any filter.
+.instrument(tracing::error_span!(TURN_SPAN, turn_id = %turn.id))
 .await;
 ```
 

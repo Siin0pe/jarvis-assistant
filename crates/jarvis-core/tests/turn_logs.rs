@@ -16,8 +16,10 @@ mod logs;
 mod support;
 
 use fakes::{FakeTools, calls, returns, says};
+use jarvis_protocol::TURN_SPAN;
 use logs::{Captured, turn_id};
 use support::{ask, setup, until_ended};
+use tracing_subscriber::filter::LevelFilter;
 
 /// What a file holds, read by a tool: never logged.
 const FILE_CONTENT: &str = "MARKER-file-content-7f3a";
@@ -75,4 +77,37 @@ async fn no_line_holds_the_users_words_or_a_files_content() {
     assert!(!text.is_empty(), "nothing was logged");
     assert!(!text.contains(FILE_CONTENT), "{text}");
     assert!(!text.contains(USER_TEXT), "{text}");
+}
+
+#[tokio::test]
+async fn a_warning_of_a_turn_carries_its_id_under_a_warn_filter() {
+    // `RUST_LOG=warn`: the `turn` span must survive the level filter.
+    let (captured, _guard) = Captured::start_at(LevelFilter::WARN);
+    let mut s = setup(
+        vec![says(&["Bonjour."])],
+        // Two plugins offer the same name: the loop warns and keeps one.
+        FakeTools::new(&[
+            ("jarvis.files", "files.search", returns("a")),
+            ("jarvis.other", "files.search", returns("b")),
+        ]),
+        false,
+    );
+    let turn = s.orchestrator.submit(ask("bonjour")).await;
+    until_ended(&mut s.events, &turn).await;
+
+    let lines = captured.lines();
+    let warning = lines
+        .iter()
+        .find(|line| line["fields"]["message"] == "tool name already taken")
+        .unwrap_or_else(|| panic!("no warning: {lines:?}"));
+    assert_eq!(warning["level"], "WARN");
+    assert_eq!(turn_id(warning), Some(turn.as_str()), "{warning}");
+    assert_eq!(warning["spans"][0]["name"], TURN_SPAN, "{warning}");
+    // Nothing below the filter's level was written.
+    for line in &lines {
+        assert!(
+            matches!(line["level"].as_str(), Some("WARN" | "ERROR")),
+            "{line}"
+        );
+    }
 }

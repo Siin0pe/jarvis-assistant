@@ -4,15 +4,24 @@
 //!
 //! Every line written inside a span carries the fields of all its spans, so
 //! a line written during a turn carries the `turn_id` of the orchestrator's
-//! `turn` span (JAR-47). What goes into a line is the caller's choice:
-//! never a secret, a token, or the content of a file or a mail.
+//! `turn` span (JAR-47). That span ([`TURN_SPAN`]) is kept whatever
+//! [`LEVEL_ENV`] says (JAR-66): every line of a turn that the filter lets
+//! through carries its `turn_id`, at any level and from any crate, also
+//! under `RUST_LOG=warn` or a filter that names only another crate
+//! (`jarvis_model=debug`). The other spans follow the filter: a span a
+//! tool opens at `info` is missing from the lines of a `warn` filter.
+//! What goes into a line is the caller's choice: never a secret, a token,
+//! or the content of a file or a mail.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use jarvis_protocol::TURN_SPAN;
 use rolling_file::{BasicRollingFileAppender, RollingConditionBasic};
+use tracing::Metadata;
 use tracing_appender::non_blocking::{NonBlockingBuilder, WorkerGuard};
-use tracing_subscriber::filter::LevelFilter;
+use tracing_subscriber::Layer;
+use tracing_subscriber::filter::{FilterExt, FilterFn, LevelFilter};
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::{EnvFilter, Registry};
@@ -153,9 +162,30 @@ fn subscriber(
         // there when a tool or the loop opens one of their own.
         .with_span_list(true)
         .with_current_span(false)
-        .with_writer(writer);
-    let subscriber = Registry::default().with(filter).with(layer);
+        .with_writer(writer)
+        // The filter of `RUST_LOG`, but the turn's span whatever it says.
+        .with_filter(filter.or(turn_span()));
+    let subscriber = Registry::default().with(layer);
     Ok((subscriber, LogGuard { _worker: worker }))
+}
+
+/// Enables the orchestrator's `turn` span, and nothing else, so that the
+/// lines of a turn carry its `turn_id` under any filter (ENF-10, JAR-66).
+///
+/// `EnvFilter` drops a span below its level (`warn` drops an `info` span)
+/// or outside its targets: `jarvis_model=debug` enables nothing else, not
+/// even the default `info`. The span is opened at the `ERROR` level, which
+/// the hint declares, so the most verbose level any line can have stays the
+/// filter's own (under `RUST_LOG=info`, a `debug!` is still skipped where
+/// it is called). The answer depends on the callsite only, and is cached
+/// for each.
+fn turn_span() -> FilterFn<fn(&Metadata<'_>) -> bool> {
+    fn is_turn_span(metadata: &Metadata<'_>) -> bool {
+        metadata.is_span()
+            && metadata.name() == TURN_SPAN
+            && *metadata.level() == tracing::Level::ERROR
+    }
+    FilterFn::new(is_turn_span as fn(&Metadata<'_>) -> bool).with_max_level_hint(LevelFilter::ERROR)
 }
 
 /// Opens the rotating file. It names its files after the one being
@@ -228,7 +258,8 @@ mod tests {
         let files = LogFiles::new(temp.path(), LOG_FILES_KEPT).unwrap();
         write_logs(&files, "", || {
             tracing::info!("before the turn");
-            let turn = tracing::info_span!("turn", turn_id = "t-42");
+            // As the orchestrator opens it.
+            let turn = tracing::error_span!(TURN_SPAN, turn_id = "t-42");
             turn.in_scope(|| {
                 tracing::info!("in the turn");
                 // A span opened inside the turn keeps the turn's id.
@@ -246,6 +277,88 @@ mod tests {
             assert_eq!(line["spans"][0]["turn_id"], "t-42", "{line}");
         }
         assert_eq!(lines[2]["spans"][1]["tool"], "files.search");
+    }
+
+    /// Logs, under `directives`, a turn whose lines come from this crate
+    /// and from `jarvis_model`, at every level.
+    fn turn_lines(directives: &str) -> Vec<Value> {
+        let temp = tempfile::tempdir().unwrap();
+        let files = LogFiles::new(temp.path(), LOG_FILES_KEPT).unwrap();
+        write_logs(&files, directives, || {
+            tracing::error_span!(TURN_SPAN, turn_id = "t-7").in_scope(|| {
+                tracing::info!("an info line of the turn");
+                tracing::warn!("a warning of the turn");
+                tracing::error!("an error of the turn");
+                tracing::debug!(target: "jarvis_model::chat", "a model line of the turn");
+                tracing::info_span!("tool", tool = "files.search").in_scope(|| {
+                    tracing::warn!("a warning of a tool");
+                });
+            });
+            tracing::warn!("a warning outside any turn");
+        });
+        lines(&files.current())
+    }
+
+    /// The messages of `lines`, in order.
+    fn messages(lines: &[Value]) -> Vec<&str> {
+        lines
+            .iter()
+            .map(|line| line["fields"]["message"].as_str().unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn a_level_filter_keeps_the_turn_id_on_the_lines_it_lets_through() {
+        let lines = turn_lines("warn");
+        assert_eq!(
+            messages(&lines),
+            [
+                "a warning of the turn",
+                "an error of the turn",
+                "a warning of a tool",
+                "a warning outside any turn",
+            ]
+        );
+        for line in &lines[..3] {
+            assert_eq!(line["spans"][0]["name"], TURN_SPAN, "{line}");
+            assert_eq!(line["spans"][0]["turn_id"], "t-7", "{line}");
+        }
+        // The other spans follow the filter: the tool's is dropped.
+        assert_eq!(
+            lines[2]["spans"].as_array().unwrap().len(),
+            1,
+            "{}",
+            lines[2]
+        );
+        assert!(lines[3].get("spans").is_none(), "{}", lines[3]);
+    }
+
+    #[test]
+    fn a_filter_naming_another_crate_keeps_the_turn_id() {
+        // No default level: only `jarvis_model` is enabled, at `debug`.
+        let lines = turn_lines("jarvis_model=debug");
+        assert_eq!(messages(&lines), ["a model line of the turn"]);
+        assert_eq!(lines[0]["target"], "jarvis_model::chat");
+        assert_eq!(lines[0]["spans"][0]["name"], TURN_SPAN, "{}", lines[0]);
+        assert_eq!(lines[0]["spans"][0]["turn_id"], "t-7", "{}", lines[0]);
+    }
+
+    #[test]
+    fn only_the_turn_span_escapes_the_filter() {
+        // A span of the same name at another level, or another span at the
+        // same level, still follows the filter.
+        let temp = tempfile::tempdir().unwrap();
+        let files = LogFiles::new(temp.path(), LOG_FILES_KEPT).unwrap();
+        write_logs(&files, "jarvis_model=debug", || {
+            tracing::info_span!(TURN_SPAN, turn_id = "t-8").in_scope(|| {
+                tracing::error_span!("other", id = 1).in_scope(|| {
+                    tracing::debug!(target: "jarvis_model::chat", "a model line");
+                });
+            });
+        });
+        let lines = lines(&files.current());
+        assert_eq!(messages(&lines), ["a model line"]);
+        assert!(lines[0].get("spans").is_none(), "{}", lines[0]);
     }
 
     #[test]

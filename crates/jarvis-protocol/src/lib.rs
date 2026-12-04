@@ -82,7 +82,7 @@ pub use traits::{
     ModelError, ModelServer, PluginEngineSpec, PluginNoticeMessage, ProfileStore, StoreError,
     TokenUsage, TurnContext, VoiceError, VoiceLink,
 };
-pub use turn::{LatencyStats, Session, SessionSummary, Turn, TurnStatus, UserInput};
+pub use turn::{LatencyStats, Session, SessionSummary, TURN_SPAN, Turn, TurnStatus, UserInput};
 pub use update::UpdateState;
 pub use voice::{Lang, ListenState, VoiceEvent, VoiceHealth, VoiceLevels, VoiceMode};
 
