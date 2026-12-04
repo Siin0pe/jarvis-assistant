@@ -39,7 +39,7 @@ jobs:
       fail-fast: false
       matrix:
         # cargo-mutants' guide suggests 8 to 32 shards, each with at least
-        # 10 mutants: 8 shards split the workspace's ~650 mutants into ~80.
+        # 10 mutants: 8 shards split the workspace's ~500 mutants into ~60.
         shard: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
       - name: Checkout
@@ -67,9 +67,19 @@ jobs:
         # `--in-place` mutates this disposable checkout instead of a copy, so
         # the cached `target` directory is reused. Every shard runs the
         # baseline tests first: the timeout of each mutant derives from it.
-        # Exit code 2 (missed mutants) and 3 (timeouts) fail the shard, so the
-        # run shows red; the report job still collects every shard.
-        run: cargo mutants --in-place --no-shuffle -vV --shard ${{ matrix.shard }}/8
+        # Exit codes 2 (missed mutants) and 3 (timeouts) are results, judged
+        # by the report job over every shard; any other failure (a failing
+        # baseline, a usage or internal error) fails the shard. Bash, because
+        # PowerShell turns a native command's failure into exit code 1.
+        shell: bash
+        run: |
+          set +e
+          cargo mutants --in-place --no-shuffle -vV --shard ${{ matrix.shard }}/8
+          code=$?
+          case "$code" in
+            0 | 2 | 3) exit 0 ;;
+            *) exit "$code" ;;
+          esac
 
       - name: Upload the shard's results
         if: always()
@@ -125,3 +135,15 @@ jobs:
           name: mutants-report
           path: report
           if-no-files-found: error
+
+      - name: Fail on missed mutants
+        # A missed mutant is a test gap: it gets a test, or an exclusion with
+        # its reason in `.cargo/mutants.toml`. A timeout is not a failure:
+        # the mutant changed the behavior enough to hang a test, which the
+        # timeout stopped.
+        shell: bash
+        run: |
+          if [[ -s report/missed.txt ]]; then
+            echo "::error::$(wc -l < report/missed.txt) missed mutant(s), listed in the run summary and the mutants-report artifact"
+            exit 1
+          fi
