@@ -19,7 +19,9 @@ system on every run.
 
 ## Decision
 
-Jarvis targets **Windows 10/11 x64, Linux x86_64 and macOS aarch64**. From now on:
+Jarvis targets **Windows 10/11 x64, Linux x86_64 and macOS aarch64**. Windows stays the reference
+platform until the port is done: Linux and macOS build, pass the Rust checks and get a development
+bundle, but some functions are still Windows-only (see Consequences). From now on:
 
 - Every ticket keeps all three systems working; a feature that cannot exist on a system (driving
   Word through COM, Outlook) falls back to the cross-platform alternative the spec already plans
@@ -39,12 +41,16 @@ Jarvis targets **Windows 10/11 x64, Linux x86_64 and macOS aarch64**. From now o
   `#[cfg(windows)]`, `#[cfg(target_os = "linux")]`, `#[cfg(target_os = "macos")]`:
 
   ```
-  crates/jarvis-core/src/ipc/
-    mod.rs        // trait used by the rest of the core
-    windows.rs    // #[cfg(windows)] named pipe
-    unix.rs       // #[cfg(unix)] Unix domain socket
+  crates/jarvis-core/src/ipc.rs          // trait used by the rest of the core
+  crates/jarvis-core/src/ipc/windows.rs  // #[cfg(windows)] named pipe
+  crates/jarvis-core/src/ipc/unix.rs     // #[cfg(unix)] Unix domain socket
   ```
 
+  (An illustration of the layout: the CLI transport is decided by JAR-11.)
+- Business code never names a system. When an existing trait already describes the capability
+  (`keyring_core::CredentialStore` for secrets, `Launcher` and `ServerProcess` for llama-server),
+  the adapter picks the system's implementation behind one constructor (`Secrets::system()`,
+  `SystemLauncher`) and no new trait is added.
 - No stub or empty folder is written for a system whose implementation is not decided; a missing
   implementation is a compile error or a documented degraded function, never a silent one.
 
@@ -55,8 +61,20 @@ Jarvis targets **Windows 10/11 x64, Linux x86_64 and macOS aarch64**. From now o
 - The five required checks on `main` keep their Windows jobs; Linux and macOS jobs are added
   alongside and are promoted to required checks once stable (ruleset and branch protection updated
   together).
-- The Windows-specific code that exists is ported ticket by ticket: storage data folder and
-  secrets, the guaranteed kill of `llama-server`, the CLI channel. New tickets keep this order.
+- State of the port after JAR-39:
+  - **Data folder**: already portable (`dirs::data_local_dir()`: `%LOCALAPPDATA%`,
+    `$XDG_DATA_HOME` or `~/.local/share`, `~/Library/Application Support`).
+  - **Secrets**: `Secrets::system()` opens the Credential Manager, the Secret Service or the
+    Keychain, with no file fallback; a missing or unreachable service is an error. Nothing
+    constructs it at startup yet: the application does not use `jarvis-storage` so far.
+  - **llama-server's process**: the Windows job object kills it and everything it starts, even
+    after a crash of Jarvis. On Linux and macOS only llama-server itself is killed, when its handle
+    is dropped or killed; it outlives a crashed Jarvis (JAR-49). The launcher tests run on Windows
+    only.
+  - **CLI channel**: not built on any system (JAR-11).
+  - **Bundles**: `tauri.conf.json` targets NSIS; the Linux and macOS jobs ask for `deb` and `dmg`
+    explicitly. Neither is signed.
+- The remaining Windows-specific parts are ported ticket by ticket, listed in the port note.
 - Installers, signing and notarization per system, and release-tagged builds, stay in the
   distribution tickets (JAR-35 to JAR-37); this ticket only ships development bundles.
 

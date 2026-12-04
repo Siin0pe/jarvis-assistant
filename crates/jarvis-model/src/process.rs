@@ -42,9 +42,15 @@ pub trait ServerProcess: Send + fmt::Debug {
 
 /// Starts the real `llama-server` as a child process, with `process-wrap`.
 ///
-/// Dropping the process kills it. On Windows it also gets no console window
-/// and runs in its own job object, which kills it and every process it
-/// started when Jarvis exits, even when Jarvis is killed or crashes.
+/// Dropping the process, or [`ServerProcess::kill`], kills it. The guarantee
+/// differs by system:
+///
+/// - Windows: the process gets no console window and runs in its own job
+///   object, which kills it and every process it started when Jarvis exits,
+///   even when Jarvis is killed or crashes.
+/// - Linux and macOS: only llama-server itself is killed, and only when the
+///   handle is dropped or killed. A process it started is not, and
+///   llama-server outlives a Jarvis that is killed or crashes (JAR-49).
 #[derive(Debug, Default)]
 pub struct SystemLauncher;
 
@@ -63,8 +69,8 @@ impl Launcher for SystemLauncher {
         #[cfg(windows)]
         windows::wrap(&mut command);
 
-        // On failure, `process-wrap` kills a process it could not put in
-        // its job: none survives Jarvis.
+        // On Windows, `process-wrap` kills a process it could not put in its
+        // job, so a failed start leaves none behind.
         let mut child = command.spawn()?;
         if let Some(stdout) = child.stdout().take() {
             tokio::spawn(drain(stdout));

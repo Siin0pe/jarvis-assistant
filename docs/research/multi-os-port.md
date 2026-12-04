@@ -27,11 +27,11 @@ CalDAV/`.ics`). After JAR-5 (PR #10), all of `jarvis-model` except
 | Part | Windows today | Linux / macOS replacement | Cost | Sources |
 |---|---|---|---|---|
 | CLI channel (JAR-11) | Named pipe | Unix domain socket (`std::os::unix::net`) | S | ✅ [std docs](https://doc.rust-lang.org/std/os/unix/net/struct.UnixListener.html) |
-| Secrets (JAR-4) | Credential Manager (`windows-native-keyring-store`) | Secret Service (Linux), Keychain (macOS) through the `keyring` ecosystem | S | ✅ [keyring on docs.rs](https://docs.rs/keyring-lib/latest/keyring/) |
-| Data folder (JAR-4) | `%LOCALAPPDATA%\Jarvis` | XDG base directories, `~/Library/Application Support` | S | ✅ [XDG spec](https://specifications.freedesktop.org/basedir-spec/latest/), [Apple FNS](https://developer.apple.com/library/archive/documentation/FileManagement/Conceptual/FileSystemProgrammingGuide/MacOSXDirectories/MacOSXDirectories.html) |
+| Secrets (JAR-4) | Credential Manager (`windows-native-keyring-store`) | Done by JAR-39: `Secrets::system()` picks the Secret Service (Linux) or the Keychain (macOS); nothing constructs it at startup yet | S | ✅ [keyring on docs.rs](https://docs.rs/keyring-lib/latest/keyring/) |
+| Data folder (JAR-4) | `%LOCALAPPDATA%\Jarvis` | Already portable: `dirs::data_local_dir()` gives the XDG folder and `~/Library/Application Support` | S | ✅ [XDG spec](https://specifications.freedesktop.org/basedir-spec/latest/), [Apple FNS](https://developer.apple.com/library/archive/documentation/FileManagement/Conceptual/FileSystemProgrammingGuide/MacOSXDirectories/MacOSXDirectories.html) |
 | Protected folders (JAR-8) | `C:\Windows`, `Program Files`… | Per-system lists to define | S | 🧪 no canonical list: write ours |
 | Process kill guarantee (JAR-5) | Job object kills `llama-server` with Jarvis | Linux: process group + `prctl(PR_SET_PDEATHSIG)`; macOS: none direct — `kill_on_drop` only | M | ✅ [man-pages prctl](https://man7.org/linux/man-pages/man2/prctl.2.html); ⚠️ after a crash of Jarvis on macOS, `llama-server` keeps the VRAM until killed manually |
-| Launcher tests (JAR-5) | `cmd` | per-system shell fakes | S | repository choice |
+| Launcher tests (JAR-5) | `cmd`, Windows only | per-system shell fakes; none run on Linux or macOS yet | S | repository choice |
 | `llama-server` sidecar (JAR-35) | CUDA build | Linux CUDA/Vulkan, macOS Metal | M | ✅ [llama.cpp README](https://github.com/ggml-org/llama.cpp) (build per backend) |
 | Voice (JAR-12 to JAR-16) | sherpa-onnx prebuilt libs downloaded at build time | same mechanism per system; microphone capture through CPAL | M | ⚠️ see [voice.md](voice.md), [distribution.md](distribution.md) |
 | Screen capture (JAR-25) | Windows Graphics Capture | X11 grab / PipeWire portal (Wayland), ScreenCaptureKit (macOS) | L | 🧪 per-system APIs and permissions to prototype |

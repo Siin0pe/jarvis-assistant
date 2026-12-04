@@ -69,7 +69,7 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 - **Plain data shared between tasks goes behind `parking_lot::Mutex` or `RwLock`**, never `std::sync`'s: the standard ones poison on panic, and the code had 13 `lock().unwrap_or_else(PoisonError::into_inner)` with a helper and a comment each ([ADR-0018](docs/decisions/ADR-0018-profile-manager.md)). Data held across an `.await` still uses `tokio::sync::Mutex`.
 - **Stop the work when nobody reads its result**: a turn whose stream was dropped went on asking the model and running tools, its events thrown away by `let _ = events.send(…)`. A failed send is a stop (`Stop::Interrupted`), as a cancel. Write any other ignored `Result` explicitly (`if send(…).is_err() { debug!(…) }`), never `let _ =`.
 - **A YAML parser drops comments**: compare the raw lines when a check depends on an inline comment such as the action version (`uses: owner/action@sha # v7`).
-- **Declare a workspace dependency only when a crate inherits it**: `cargo::unused_workspace_dependencies` only warns and `-D warnings` does not apply to it, so green CI hid `jarvis-model` and `jarvis-storage` sitting unused in `[workspace.dependencies]` since #7 and #10; the lint is denied in `[workspace.lints.cargo]`.
+- **Declare a workspace dependency only when a crate inherits it**: `cargo::unused_workspace_dependencies` only warns and `-D warnings` does not apply to it, so green CI hid `jarvis-model` and `jarvis-storage` sitting unused in `[workspace.dependencies]` since #7 and #10; the CI's Rust job denies the lint for one `cargo fetch`. It is not in `Cargo.toml`: Rust 1.92, the MSRV, does not know `[lints.cargo]` and warned `unused manifest key` in every crate.
 
 ## Numbers from the specification
 
@@ -97,14 +97,14 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 - Every serialized field of `jarvis-protocol` is `camelCase`: `#[serde(rename_all = "camelCase")]` on structs, `rename_all_fields = "camelCase"` on enums. `crates/jarvis-protocol/build.rs` fails the build otherwise, with no exception (the plugin manifest included).
 - Input from the model and from the webview is untrusted: parse it into typed structs with `#[serde(deny_unknown_fields)]`, canonicalize paths before checking them, and execute exactly the value that was approved ([ADR-0007](docs/decisions/ADR-0007-permission-gate-and-tool-inputs.md)).
 - Never render model or tool data with Svelte's `{@html}`.
-- OS-specific code sits behind a trait, in a `#[cfg(windows)]` / `#[cfg(unix)]` submodule per system. Windows, Linux and macOS are supported ([ADR-0014](docs/decisions/ADR-0014-windows-linux-macos.md)).
+- OS-specific code sits behind a trait, in a `#[cfg(windows)]` / `#[cfg(target_os = "linux")]` / `#[cfg(target_os = "macos")]` submodule per system; business code never names a system. Windows is the reference platform; Linux and macOS build and pass the Rust checks, with the gaps listed in [ADR-0014](docs/decisions/ADR-0014-windows-linux-macos.md). Keep all three compiling.
 - No `unwrap()` / `expect()` outside tests; every `#[allow]` has a `reason = "..."` (clippy `allow_attributes_without_reason`), never a comment; every public item is documented.
 - Errors: `thiserror` in libraries, `anyhow` in binaries; logging with `tracing`.
 - Dependencies: stable releases only ([ADR-0008](docs/decisions/ADR-0008-dependency-version-policy.md)). Tauri: the `tauri` crate, `@tauri-apps/api` and `@tauri-apps/cli` share the same major.minor; an `@tauri-apps/plugin-*` package matches its `tauri-plugin-*` crate exactly; `tauri-build` is left to Cargo ([ADR-0011](docs/decisions/ADR-0011-tauri-version-alignment.md)). CI checks it.
 - All repository content (code, comments, docs, commit messages) is in English.
 - Logs and events of a turn carry its `turn_id` (ENF-10); never log secrets, tokens, or file and mail contents.
 - Every new behavior and every bug fix gets a test that fails without the change.
-- Storage goes through `crates/jarvis-storage`: no SQL elsewhere, secrets only in the Credential Manager, and a released database migration is never edited, a new one is appended ([ADR-0012](docs/decisions/ADR-0012-local-storage.md)).
+- Storage goes through `crates/jarvis-storage`: no SQL elsewhere, secrets only in the system credential store (`Secrets::system()`), and a released database migration is never edited, a new one is appended ([ADR-0012](docs/decisions/ADR-0012-local-storage.md)).
 
 Worked examples of each rule (errors, docs, ts-rs types, untrusted input, logs, tests, Tauri, Svelte): [docs/code-examples.md](docs/code-examples.md). Read the matching section before writing that kind of code.
 
