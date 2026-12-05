@@ -25,9 +25,11 @@ crates/
   jarvis-voice/       microphone, wake word, speech recognition and synthesis
   jarvis-storage/     data folder, TOML configuration, SQLite history and memory, secrets, logs
   jarvis-model/       starts and supervises the local llama-server, streams chat with it
+  jarvis-models/      model manifest (models.lock) and checked model downloads
   jarvis-cli/         `jarvis` command-line client
   jarvis-shell/       Tauri 2 app and HUD (Svelte 5 + Vite)
 plugins/              built-in plugins
+models.lock           model manifest: address, size and SHA-256 of each model file
 docs/                 setup, architecture, decisions and research
 ```
 

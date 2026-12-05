@@ -1,0 +1,150 @@
+//! `jarvis-models`: the development tool that downloads the models of
+//! `models.lock` and checks them (JAR-82).
+//!
+//! ```text
+//! jarvis-models list  [--manifest <file>]
+//! jarvis-models fetch [--manifest <file>] [--dest <folder>] [<id>…]
+//! ```
+//!
+//! `fetch` installs every model, or the ones named, into `--dest`, by
+//! default `<data>/models/` (`JARVIS_DATA_DIR` moves the data folder). It
+//! goes on after a model fails and exits with an error if any did. Without
+//! `--manifest`, it reads the manifest built into the binary.
+
+use std::io::Write as _;
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+use anyhow::{Context as _, bail};
+use jarvis_models::{Installer, Manifest, Model, Outcome};
+use jarvis_storage::DataDir;
+use lexopt::prelude::*;
+
+const USAGE: &str = "usage:
+  jarvis-models list  [--manifest <file>]
+  jarvis-models fetch [--manifest <file>] [--dest <folder>] [<id>...]";
+
+#[derive(Debug)]
+enum Action {
+    List,
+    Fetch {
+        dest: Option<PathBuf>,
+        ids: Vec<String>,
+    },
+}
+
+#[derive(Debug)]
+struct Args {
+    action: Action,
+    manifest: Option<PathBuf>,
+}
+
+fn parse_args() -> anyhow::Result<Args> {
+    let mut parser = lexopt::Parser::from_env();
+    let action = match parser.next()? {
+        Some(Value(word)) if word == "list" => Action::List,
+        Some(Value(word)) if word == "fetch" => Action::Fetch {
+            dest: None,
+            ids: Vec::new(),
+        },
+        _ => bail!("{USAGE}"),
+    };
+    let mut args = Args {
+        action,
+        manifest: None,
+    };
+    while let Some(arg) = parser.next()? {
+        match (arg, &mut args.action) {
+            (Long("manifest"), _) => args.manifest = Some(parser.value()?.into()),
+            (Long("dest"), Action::Fetch { dest, .. }) => *dest = Some(parser.value()?.into()),
+            (Value(id), Action::Fetch { ids, .. }) => ids.push(id.string()?),
+            (arg, _) => bail!("{}\n{USAGE}", arg.unexpected()),
+        }
+    }
+    Ok(args)
+}
+
+#[tokio::main]
+async fn main() -> anyhow::Result<ExitCode> {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::builder()
+                .with_default_directive(tracing::Level::INFO.into())
+                .from_env()?,
+        )
+        .with_writer(std::io::stderr)
+        .init();
+
+    let args = parse_args()?;
+    let manifest = match &args.manifest {
+        Some(path) => Manifest::load(path)?,
+        None => Manifest::bundled()?,
+    };
+    match args.action {
+        Action::List => list(&manifest),
+        Action::Fetch { dest, ids } => fetch(&manifest, dest, &ids).await,
+    }
+}
+
+fn list(manifest: &Manifest) -> anyhow::Result<ExitCode> {
+    let mut out = std::io::stdout().lock();
+    for model in &manifest.models {
+        let bytes: u64 = model.files.iter().map(|file| file.size).sum();
+        writeln!(
+            out,
+            "{:<36} {:>8.1} MB  {}",
+            model.id,
+            megabytes(bytes),
+            model.description
+        )?;
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+async fn fetch(
+    manifest: &Manifest,
+    dest: Option<PathBuf>,
+    ids: &[String],
+) -> anyhow::Result<ExitCode> {
+    let models: Vec<&Model> = if ids.is_empty() {
+        manifest.models.iter().collect()
+    } else {
+        ids.iter()
+            .map(|id| manifest.model(id))
+            .collect::<Result<_, _>>()?
+    };
+    let dest = match dest {
+        Some(dest) => dest,
+        None => DataDir::resolve()
+            .context("no data folder: pass --dest")?
+            .models_dir(),
+    };
+    let installer = Installer::open(&dest)?;
+
+    let mut failed = 0_usize;
+    let mut out = std::io::stdout().lock();
+    for model in models {
+        match installer.install(model).await {
+            Ok(Outcome::AlreadyPresent) => writeln!(out, "present    {}", model.id)?,
+            Ok(Outcome::Installed) => writeln!(out, "installed  {}", model.id)?,
+            Err(err) => {
+                failed += 1;
+                writeln!(out, "FAILED     {}: {err}", model.id)?;
+            }
+        }
+    }
+    writeln!(out, "models in {}", installer.dest().display())?;
+    if failed > 0 {
+        writeln!(out, "{failed} model(s) failed")?;
+        return Ok(ExitCode::FAILURE);
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "a size shown to one decimal place"
+)]
+fn megabytes(bytes: u64) -> f64 {
+    bytes as f64 / 1_000_000.0
+}

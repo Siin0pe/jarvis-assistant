@@ -1,0 +1,46 @@
+//! The model manifest of Jarvis, `models.lock` (spec §6.6, §6.8), and
+//! verified downloads of the models it lists.
+//!
+//! Each model is a folder `<models>/<id>/` made of files, or of one
+//! `.tar.bz2` archive unpacked there. A file is checked against its size
+//! and SHA-256 before it goes into place, and a download cut short resumes
+//! where it stopped. The `jarvis-models` binary is the development tool
+//! that fills `<data>/models/` (or any folder) for the benches and the CI;
+//! the first-run download (JAR-37) reuses this crate.
+//!
+//! # Example
+//!
+//! ```
+//! use jarvis_models::Manifest;
+//!
+//! let manifest = Manifest::from_toml(r#"
+//!     version = 1
+//!
+//!     [[models]]
+//!     id = "silero-vad-v5"
+//!     description = "Silero VAD v5"
+//!     license = "MIT"
+//!     homepage = "https://github.com/snakers4/silero-vad"
+//!
+//!     [[models.files]]
+//!     name = "silero_vad.onnx"
+//!     url = "https://example.com/silero_vad.onnx"
+//!     size = 2313101
+//!     sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+//! "#)?;
+//! assert_eq!(manifest.model("silero-vad-v5")?.files.len(), 1);
+//! assert!(Manifest::from_toml("version = 2").is_err());
+//! # Ok::<(), jarvis_models::ModelsError>(())
+//! ```
+
+mod download;
+pub mod error;
+pub mod install;
+pub mod manifest;
+mod unpack;
+
+pub use error::{ModelsError, Result};
+pub use install::{Installer, Outcome, Timeouts};
+pub use manifest::{
+    BUNDLED_MANIFEST, MANIFEST_VERSION, Manifest, Model, ModelFile, Sha256Digest, Unpack,
+};

@@ -1,0 +1,240 @@
+# Model manifest (spec §6.6, §6.8; JAR-82): every model Jarvis or its
+# benches download, with its address, size and SHA-256. Read by the
+# `jarvis-models` crate; `cargo run -p jarvis-models -- fetch` installs them
+# into <data>/models/<id>/. A `tar_bz2` archive is unpacked there without
+# its top folder. Models are never committed to git.
+#
+# Digests come from the publisher where it gives one (Hugging Face LFS
+# object id, GitHub release asset digest), otherwise from a download.
+# Addresses on Hugging Face are pinned to a commit.
+
+version = 1
+
+# Voice activity detection (JAR-84)
+
+[[models]]
+id = "silero-vad-v5"
+description = "Silero VAD v5.1.2, voice activity detection imposed by the spec (§6.1)"
+license = "MIT"
+homepage = "https://github.com/snakers4/silero-vad"
+
+[[models.files]]
+name = "silero_vad.onnx"
+url = "https://raw.githubusercontent.com/snakers4/silero-vad/v5.1.2/src/silero_vad/data/silero_vad.onnx"
+size = 2327524
+sha256 = "2623a2953f6ff3d2c1e61740c6cdb7168133479b267dfef114a4a3cc5bdd788f"
+
+[[models]]
+id = "silero-vad-v6"
+description = "Silero VAD v6.3, voice activity detection, candidate against v5"
+license = "MIT"
+homepage = "https://github.com/snakers4/silero-vad"
+
+[[models.files]]
+name = "silero_vad.onnx"
+url = "https://raw.githubusercontent.com/snakers4/silero-vad/v6.3/src/silero_vad/data/silero_vad.onnx"
+size = 2204103
+sha256 = "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31"
+
+[[models]]
+id = "ten-vad"
+description = "TEN VAD, voice activity detection, candidate against Silero (sherpa-onnx export)"
+license = "Apache-2.0 with additional conditions (see the LICENSE of TEN-framework/ten-vad)"
+homepage = "https://github.com/TEN-framework/ten-vad"
+
+[[models.files]]
+name = "ten-vad.onnx"
+url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx"
+size = 332211
+sha256 = "718cb7eef47e3cf5ddbe7e967a7503f46b8b469c0706872f494dfa921b486206"
+
+# Streaming speech recognition (JAR-85)
+
+[[models]]
+id = "nemotron-3.5-asr-streaming-560ms-int8"
+description = "Nemotron 3.5 ASR Streaming 0.6B int8, 560 ms chunks (sherpa-onnx)"
+license = "OpenMDW-1.1"
+homepage = "https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b"
+
+[[models.files]]
+name = "sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11.tar.bz2"
+url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11.tar.bz2"
+size = 475271763
+sha256 = "c6bf5e0df765f9d5b43bc9e0536d4b4b3e7d40bdf5ecf13e45f134c51c05ae3a"
+unpack = "tar_bz2"
+
+[[models]]
+id = "nemotron-3.5-asr-streaming-1120ms-int8"
+description = "Nemotron 3.5 ASR Streaming 0.6B int8, 1.12 s chunks (sherpa-onnx)"
+license = "OpenMDW-1.1"
+homepage = "https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b"
+
+[[models.files]]
+name = "sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-1120ms-int8-2026-06-11.tar.bz2"
+url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-1120ms-int8-2026-06-11.tar.bz2"
+size = 475276334
+sha256 = "adbdd5e9fef87300c37cebfcfc4f1ebe56845c860c8a760af0a1dd65ce9beed3"
+unpack = "tar_bz2"
+
+[[models]]
+id = "zipformer-streaming-fr-int8"
+description = "Streaming Zipformer for French (2023-04-14), int8 (sherpa-onnx)"
+license = "Apache-2.0"
+homepage = "https://huggingface.co/shaojieli/sherpa-onnx-streaming-zipformer-fr-2023-04-14"
+
+[[models.files]]
+name = "encoder-epoch-29-avg-9-with-averaged-model.int8.onnx"
+url = "https://huggingface.co/shaojieli/sherpa-onnx-streaming-zipformer-fr-2023-04-14/resolve/3db9565d9633758d6b87b9a7b3dc09ebfb6b2c73/encoder-epoch-29-avg-9-with-averaged-model.int8.onnx"
+size = 126655903
+sha256 = "47a94a7fdc8dff63d708be4ea0535747640224467f91e238311f1ddbdd09327e"
+
+[[models.files]]
+name = "decoder-epoch-29-avg-9-with-averaged-model.int8.onnx"
+url = "https://huggingface.co/shaojieli/sherpa-onnx-streaming-zipformer-fr-2023-04-14/resolve/3db9565d9633758d6b87b9a7b3dc09ebfb6b2c73/decoder-epoch-29-avg-9-with-averaged-model.int8.onnx"
+size = 1307157
+sha256 = "e72b2b9ed36355bd0dd43433f7dd258e7226ab54c9ef42b28c73ebb785805623"
+
+[[models.files]]
+name = "joiner-epoch-29-avg-9-with-averaged-model.int8.onnx"
+url = "https://huggingface.co/shaojieli/sherpa-onnx-streaming-zipformer-fr-2023-04-14/resolve/3db9565d9633758d6b87b9a7b3dc09ebfb6b2c73/joiner-epoch-29-avg-9-with-averaged-model.int8.onnx"
+size = 259572
+sha256 = "fc2f3bb851a15a532c6f2422d53eecd1ca949f12b0897e07a852021c30481711"
+
+[[models.files]]
+name = "tokens.txt"
+url = "https://huggingface.co/shaojieli/sherpa-onnx-streaming-zipformer-fr-2023-04-14/resolve/3db9565d9633758d6b87b9a7b3dc09ebfb6b2c73/tokens.txt"
+size = 4819
+sha256 = "37fb3f2a7bcb85e5fff3f1f66be04e6fbb05077a22f56d177fe85704e945fb31"
+
+[[models]]
+id = "parakeet-tdt-0.6b-v3-int8"
+description = "Parakeet TDT 0.6B v3 int8, offline, run on a sliding window (sherpa-onnx)"
+license = "CC-BY-4.0"
+homepage = "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3"
+
+[[models.files]]
+name = "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2"
+url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2"
+size = 487211443
+sha256 = "1495e91b59d7fc53ddca91f3431758ec99f8fa253fdb0e1e851be0f72b14b0f9"
+unpack = "tar_bz2"
+
+[[models]]
+id = "canary-180m-flash-int8"
+description = "Canary 180M Flash int8 (en, es, de, fr), offline, run on a sliding window (sherpa-onnx)"
+license = "CC-BY-4.0"
+homepage = "https://huggingface.co/nvidia/canary-180m-flash"
+
+[[models.files]]
+name = "sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8.tar.bz2"
+url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8.tar.bz2"
+size = 153692328
+sha256 = "7a38ed8b13f014ad632b09ff8d22e0c6f1359dd046af9235d281dfae841b9ab9"
+unpack = "tar_bz2"
+
+# Speech synthesis (JAR-86): two Piper voices per language, under licenses
+# that allow any use (each voice's MODEL_CARD in rhasspy/piper-voices).
+
+[[models]]
+id = "piper-fr-siwis-medium"
+description = "Piper voice fr_FR siwis medium, female (sherpa-onnx)"
+license = "CC-BY-4.0 (SIWIS dataset)"
+homepage = "https://huggingface.co/rhasspy/piper-voices/tree/main/fr/fr_FR/siwis/medium"
+
+[[models.files]]
+name = "vits-piper-fr_FR-siwis-medium.tar.bz2"
+url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-fr_FR-siwis-medium.tar.bz2"
+size = 67207459
+sha256 = "375909aa30842b3a4efa10b1beb1d761af792960ae6873b4d53889f96c66195b"
+unpack = "tar_bz2"
+
+[[models]]
+id = "piper-fr-upmc-medium"
+description = "Piper voice fr_FR upmc medium, two speakers: Jessica and Pierre (sherpa-onnx)"
+license = "CC-BY-SA-4.0 (UPMC datasets)"
+homepage = "https://huggingface.co/rhasspy/piper-voices/tree/main/fr/fr_FR/upmc/medium"
+
+[[models.files]]
+name = "vits-piper-fr_FR-upmc-medium.tar.bz2"
+url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-fr_FR-upmc-medium.tar.bz2"
+size = 80422639
+sha256 = "e9830a331a16f6cc5ef3116a287065e015d3495c3f56b974889a266da7f89a7f"
+unpack = "tar_bz2"
+
+[[models]]
+id = "piper-en-joe-medium"
+description = "Piper voice en_US joe medium, male (sherpa-onnx)"
+license = "CC0-1.0 (dataset)"
+homepage = "https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/joe/medium"
+
+[[models.files]]
+name = "vits-piper-en_US-joe-medium.tar.bz2"
+url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_US-joe-medium.tar.bz2"
+size = 67169394
+sha256 = "261b903a1fb2ce621e2b5b14233cd41223c3b9f9590f896c11daee4df22d9bd3"
+unpack = "tar_bz2"
+
+[[models]]
+id = "piper-en-kristin-medium"
+description = "Piper voice en_US kristin medium, female (sherpa-onnx)"
+license = "Public domain (dataset)"
+homepage = "https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/kristin/medium"
+
+[[models.files]]
+name = "vits-piper-en_US-kristin-medium.tar.bz2"
+url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_US-kristin-medium.tar.bz2"
+size = 67259230
+sha256 = "c2206f572df2956c50b1ae3367eebce3853c663e890cba8048cd62b1e4dbe6c7"
+unpack = "tar_bz2"
+
+[[models]]
+id = "pocket-tts-int8"
+description = "Kyutai Pocket TTS int8, candidate against Piper (sherpa-onnx)"
+license = "CC-BY-4.0"
+homepage = "https://huggingface.co/kyutai/pocket-tts"
+
+[[models.files]]
+name = "sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2"
+url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2"
+size = 98337865
+sha256 = "f4da7c7bd465f7b91e89191487fe90504396a51d6f0bcf94d0787633e2657293"
+unpack = "tar_bz2"
+
+# Wake word (JAR-42 question 3, JAR-90)
+
+[[models]]
+id = "kws-zipformer-gigaspeech-3.3m"
+description = "sherpa-onnx KeywordSpotter, English Zipformer 3.3M (GigaSpeech), fallback for the wake word"
+license = "Apache-2.0"
+homepage = "https://github.com/k2-fsa/sherpa-onnx"
+
+[[models.files]]
+name = "sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2"
+url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/kws-models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2"
+size = 17626723
+sha256 = "f170013b4716e41b62b9bfd809687c207cef798ef9bc6534d524e17af9b6561a"
+unpack = "tar_bz2"
+
+[[models]]
+id = "openwakeword-hey-jarvis"
+description = "openWakeWord v0.5.1: pre-trained hey_jarvis model with its melspectrogram and embedding models"
+license = "CC-BY-NC-SA-4.0 (pre-trained models; non-commercial)"
+homepage = "https://github.com/dscripka/openWakeWord"
+
+[[models.files]]
+name = "hey_jarvis_v0.1.onnx"
+url = "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/hey_jarvis_v0.1.onnx"
+size = 1271370
+sha256 = "94a13cfe60075b132f6a472e7e462e8123ee70861bc3fb58434a73712ee0d2cb"
+
+[[models.files]]
+name = "melspectrogram.onnx"
+url = "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/melspectrogram.onnx"
+size = 1087958
+sha256 = "ba2b0e0f8b7b875369a2c89cb13360ff53bac436f2895cced9f479fa65eb176f"
+
+[[models.files]]
+name = "embedding_model.onnx"
+url = "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/embedding_model.onnx"
+size = 1326578
+sha256 = "70d164290c1d095d1d4ee149bc5e00543250a7316b59f31d056cff7bd3075c1f"

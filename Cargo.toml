@@ -6,6 +6,7 @@ members = [
     "crates/jarvis-voice",
     "crates/jarvis-storage",
     "crates/jarvis-model",
+    "crates/jarvis-models",
     "crates/jarvis-cli",
     "crates/jarvis-shell/src-tauri",
 ]
