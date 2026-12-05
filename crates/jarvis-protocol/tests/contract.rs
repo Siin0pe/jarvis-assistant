@@ -366,7 +366,36 @@ fn validation_settings_and_rules() {
 #[test]
 fn core_settings_refuse_unknown_fields() {
     let mut value = serde_json::to_value(CoreSettings::default()).unwrap();
-    assert_eq!(value["idleTimeoutMs"], 8_000);
     value["wakeWord"] = json!("Friday");
     assert!(serde_json::from_value::<CoreSettings>(value).is_err());
+}
+
+#[test]
+fn core_settings_listening_delays() {
+    // Decided on 2026-12-05 (JAR-105): 8 s after « Jarvis » alone (§6.1),
+    // pause after 1 min without speech (EF-28), 20 s of follow-up.
+    let value = serde_json::to_value(CoreSettings::default()).unwrap();
+    assert_eq!(value["idleTimeoutMs"], 8_000);
+    assert_eq!(value["autoPauseMs"], 60_000);
+    assert_eq!(value["followUpMs"], 20_000);
+    assert_eq!(value["voiceOutput"], true);
+}
+
+#[test]
+fn core_settings_take_the_default_of_a_missing_field_only() {
+    // Settings saved before JAR-105: no `autoPauseMs` nor `voiceOutput`,
+    // and the old follow-up of 6 s, which is kept as it is.
+    let mut value = serde_json::to_value(CoreSettings::default()).unwrap();
+    let object = value.as_object_mut().unwrap();
+    object.remove("autoPauseMs");
+    object.remove("voiceOutput");
+    object.insert("followUpMs".into(), json!(6_000));
+    let settings: CoreSettings = serde_json::from_value(value).unwrap();
+    assert_eq!(
+        settings,
+        CoreSettings {
+            follow_up_ms: 6_000,
+            ..CoreSettings::default()
+        }
+    );
 }

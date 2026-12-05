@@ -270,6 +270,43 @@ mod tests {
     }
 
     #[test]
+    fn reads_a_config_saved_before_the_split_delays() {
+        // A file saved before JAR-105: no `autoPauseMs` nor `voiceOutput`.
+        // A missing key takes its default; a present one is kept as is.
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("config.toml");
+        fs::write(
+            &path,
+            r#"
+[settings]
+revision = 3
+language = "fr"
+idleTimeoutMs = 8000
+followUpMs = 6000
+wakeThreshold = 50
+thinking = true
+autoUpdateCheck = true
+reducedMotion = false
+
+[settings.voices]
+"#,
+        )
+        .unwrap();
+        let settings = Config::load(&path).unwrap().settings;
+        assert_eq!(
+            settings,
+            CoreSettings {
+                revision: 3,
+                follow_up_ms: 6_000,
+                thinking: true,
+                ..CoreSettings::default()
+            }
+        );
+        assert_eq!(settings.auto_pause_ms, 60_000);
+        assert!(settings.voice_output);
+    }
+
+    #[test]
     fn unknown_key_is_refused() {
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join("config.toml");

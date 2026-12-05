@@ -98,6 +98,9 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 | Idle resources | GPU < 2 %, CPU < 3 % | ENF-02 |
 | Turn interruption (barge-in, "stop") | < 200 ms | §6.2 |
 | Speech stops after `tts.stop()` or barge-in | < 100 ms | §6.1 |
+| Silence after « Jarvis » alone, then back to rest | 8 s (`idleTimeoutMs`) | §6.1; decided 2026-12-05 (JAR-15) |
+| Listening after Jarvis spoke, without the wake word | 20 s (`followUpMs`) | decided 2026-12-05 (JAR-15) |
+| Conversation paused after silence | 1 min (`autoPauseMs`) | EF-28; decided 2026-12-05 (JAR-15) |
 | Agent loop | 12 steps max, 30 s per tool, one retry on a malformed call | §6.2 |
 | System prompt | ≤ 2,000 tokens | §6.2 |
 | Context | 32,768 tokens, history summarized past 24,000 | §6.3 |

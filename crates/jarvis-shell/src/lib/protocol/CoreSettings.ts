@@ -5,6 +5,10 @@ import type { QuietHours } from "./QuietHours";
 /**
  * Settings of Jarvis itself, in `config.toml` (`settings.get`,
  * `settings.update`). Plugins have their own (`plugin.settings`).
+ *
+ * A missing field takes its default, so a file saved by an older Jarvis
+ * stays readable; a present value is kept as it is, and an unknown field
+ * is refused.
  */
 export type CoreSettings = { 
 /**
@@ -18,12 +22,18 @@ revision: number,
  */
 language: Lang, 
 /**
- * Silence before an active conversation pauses (EF-28), 8 000 by default.
+ * Silence after « Jarvis » said alone before listening goes back to
+ * rest (§6.1), 8 000 by default.
  */
 idleTimeoutMs: number, 
 /**
+ * Silence before an active conversation pauses by itself (EF-28),
+ * 60 000 by default.
+ */
+autoPauseMs: number, 
+/**
  * After Jarvis spoke (an answer, "Je continue ?", a reminder), how long
- * it keeps listening without the wake word, 6 000 by default.
+ * it keeps listening without the wake word, 20 000 by default.
  */
 followUpMs: number, 
 /**
@@ -38,6 +48,11 @@ inputDevice: string | null,
  * Piper voice by language; a missing one uses the bundled default.
  */
 voices: { [key in Lang]?: string }, 
+/**
+ * Jarvis speaks its answers (`voice.output`, EF-14); when off they are
+ * only shown, `true` by default. Not read at start yet (JAR-102).
+ */
+voiceOutput: boolean, 
 /**
  * Thinking mode of the model (§6.2): slower, better on hard requests.
  */

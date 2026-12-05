@@ -20,8 +20,16 @@ pub struct QuietHours {
 
 /// Settings of Jarvis itself, in `config.toml` (`settings.get`,
 /// `settings.update`). Plugins have their own (`plugin.settings`).
+///
+/// A missing field takes its default, so a file saved by an older Jarvis
+/// stays readable; a present value is kept as it is, and an unknown field
+/// is refused.
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent on/off settings, one switch each on the settings screen"
+)]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
 #[ts(export)]
 pub struct CoreSettings {
     /// Version of the settings; `settings.update` is refused with
@@ -30,10 +38,14 @@ pub struct CoreSettings {
     /// Language of the answers to typed requests; a spoken request is
     /// answered in the language it was said in (EF-03).
     pub language: Lang,
-    /// Silence before an active conversation pauses (EF-28), 8 000 by default.
+    /// Silence after « Jarvis » said alone before listening goes back to
+    /// rest (§6.1), 8 000 by default.
     pub idle_timeout_ms: u32,
+    /// Silence before an active conversation pauses by itself (EF-28),
+    /// 60 000 by default.
+    pub auto_pause_ms: u32,
     /// After Jarvis spoke (an answer, "Je continue ?", a reminder), how long
-    /// it keeps listening without the wake word, 6 000 by default.
+    /// it keeps listening without the wake word, 20 000 by default.
     pub follow_up_ms: u32,
     /// Wake word sensitivity, 0 to 100 (§6.1).
     pub wake_threshold: u8,
@@ -41,6 +53,9 @@ pub struct CoreSettings {
     pub input_device: Option<String>,
     /// Piper voice by language; a missing one uses the bundled default.
     pub voices: BTreeMap<Lang, String>,
+    /// Jarvis speaks its answers (`voice.output`, EF-14); when off they are
+    /// only shown, `true` by default. Not read at start yet (JAR-102).
+    pub voice_output: bool,
     /// Thinking mode of the model (§6.2): slower, better on hard requests.
     pub thinking: bool,
     /// When nothing is said aloud.
@@ -57,10 +72,12 @@ impl Default for CoreSettings {
             revision: 0,
             language: Lang::Fr,
             idle_timeout_ms: 8_000,
-            follow_up_ms: 6_000,
+            auto_pause_ms: 60_000,
+            follow_up_ms: 20_000,
             wake_threshold: 50,
             input_device: None,
             voices: BTreeMap::new(),
+            voice_output: true,
             thinking: false,
             quiet_hours: None,
             auto_update_check: true,
