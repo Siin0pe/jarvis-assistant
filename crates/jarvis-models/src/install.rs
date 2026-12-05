@@ -79,6 +79,9 @@ impl Installer {
     /// Creates `dest` if needed and takes its lock; downloads wait as long
     /// as `timeouts` says.
     ///
+    /// Blocking file I/O (the folder, the lock, the leftovers of a killed
+    /// run): an async caller runs it on a blocking thread.
+    ///
     /// # Errors
     ///
     /// [`ModelsError::Busy`] when another run holds the lock,
@@ -185,9 +188,13 @@ impl Installer {
             return Ok(Outcome::AlreadyPresent);
         }
         let part = self.fetch(model, file).await?;
-        fs::create_dir_all(&dir).map_err(io_error(&dir))?;
-        fs::rename(&part, &target).map_err(io_error(&target))?;
-        self.clean_partial(model);
+        tokio::fs::create_dir_all(&dir)
+            .await
+            .map_err(io_error(&dir))?;
+        tokio::fs::rename(&part, &target)
+            .await
+            .map_err(io_error(&target))?;
+        self.clean_partial(model).await;
         info!(model = %model.id, file = %file.name, "installed");
         Ok(Outcome::Installed)
     }
@@ -200,7 +207,7 @@ impl Installer {
     ) -> Result<Outcome> {
         let dir = self.model_dir(model);
         let marker = dir.join(ARCHIVE_MARKER);
-        match fs::read_to_string(&marker) {
+        match tokio::fs::read_to_string(&marker).await {
             Ok(text) if text.trim() == file.sha256.to_string() => {
                 debug!(model = %model.id, "already present");
                 return Ok(Outcome::AlreadyPresent);
@@ -228,10 +235,10 @@ impl Installer {
         })??;
         // Installed: a partial file left behind (held open by an antivirus)
         // only costs space, it does not undo the install.
-        if let Err(err) = fs::remove_file(&part) {
+        if let Err(err) = tokio::fs::remove_file(&part).await {
             warn!(model = %model.id, error = %err, "the downloaded archive could not be deleted");
         }
-        self.clean_partial(model);
+        self.clean_partial(model).await;
         info!(model = %model.id, file = %file.name, "installed");
         Ok(Outcome::Installed)
     }
@@ -244,7 +251,9 @@ impl Installer {
     /// Downloads `file` into its partial file and returns its path.
     async fn fetch(&self, model: &Model, file: &ModelFile) -> Result<PathBuf> {
         let partial = self.partial_dir(model);
-        fs::create_dir_all(&partial).map_err(io_error(&partial))?;
+        tokio::fs::create_dir_all(&partial)
+            .await
+            .map_err(io_error(&partial))?;
         let part = partial.join(format!("{}.part", file.name));
         info!(model = %model.id, file = %file.name, bytes = file.size, "downloading");
         download::fetch(&self.client, file, &part).await?;
@@ -253,9 +262,9 @@ impl Installer {
 
     /// Removes the model's partial folder once empty; one left behind only
     /// costs an empty folder.
-    fn clean_partial(&self, model: &Model) {
+    async fn clean_partial(&self, model: &Model) {
         let partial = self.partial_dir(model);
-        if let Err(err) = fs::remove_dir(&partial) {
+        if let Err(err) = tokio::fs::remove_dir(&partial).await {
             debug!(model = %model.id, error = %err, "partial folder kept");
         }
     }
