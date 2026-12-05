@@ -17,9 +17,7 @@ use std::time::Duration;
 use jarvis_protocol::AudioDevice;
 
 use backend::SinkState;
-pub use backend::{
-    AudioBackend, InputDevice, InputStream, SampleSink, StopReporter, StreamFormat, StreamStop,
-};
+pub use backend::{AudioBackend, InputDevice, SampleSink, StopReporter, StreamFormat};
 pub use error::CaptureError;
 use resample::Resampler;
 pub use system::SystemAudio;
@@ -50,7 +48,7 @@ pub struct ReadReport {
 pub struct AudioCapture {
     // Dropped first (fields drop in order): the callback stops before the
     // ring goes.
-    _stream: Box<dyn InputStream>,
+    _stream: Box<dyn Send>,
     device: AudioDevice,
     format: StreamFormat,
     consumer: rtrb::Consumer<f32>,
@@ -97,7 +95,7 @@ impl AudioCapture {
             device = %device.name,
             sample_rate = format.sample_rate,
             channels = format.channels,
-            resample_block_ms = resampler.block_ms(),
+            resample_block_frames = resampler.block_frames(),
             "microphone capture started"
         );
         Ok(Self {
@@ -139,7 +137,9 @@ impl AudioCapture {
         let stopped = self.state.stopped.get().cloned().or_else(|| {
             self.consumer
                 .is_abandoned()
-                .then(|| (StreamStop::Lost, "the audio stream ended".to_owned()))
+                .then(|| CaptureError::DeviceLost {
+                    reason: "the audio stream ended".to_owned(),
+                })
         });
         let before = out.len();
         let available = self.consumer.slots();
@@ -162,13 +162,9 @@ impl AudioCapture {
                 "microphone audio dropped: the listening thread fell behind"
             );
         }
-        if let Some((stop, reason)) = stopped {
-            tracing::warn!(device = %self.device.name, ?stop, "microphone capture stopped");
-            return Err(match stop {
-                StreamStop::Lost => CaptureError::DeviceLost { reason },
-                StreamStop::Interrupted => CaptureError::Interrupted { reason },
-                StreamStop::Failed => CaptureError::Backend { reason },
-            });
+        if let Some(error) = stopped {
+            tracing::warn!(device = %self.device.name, %error, "microphone capture stopped");
+            return Err(error);
         }
         Ok(ReadReport {
             samples: out.len() - before,

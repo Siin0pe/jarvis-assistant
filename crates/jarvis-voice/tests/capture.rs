@@ -19,8 +19,8 @@ use std::time::Duration;
 
 use jarvis_protocol::{AudioDevice, VoiceHealth};
 use jarvis_voice::{
-    AudioBackend, AudioCapture, CaptureError, CaptureSettings, InputDevice, InputStream,
-    SampleSink, StreamFormat, StreamStop,
+    AudioBackend, AudioCapture, CaptureError, CaptureSettings, InputDevice, SampleSink,
+    StreamFormat,
 };
 use parking_lot::Mutex;
 
@@ -101,15 +101,11 @@ impl InputDevice for FakeInput {
         self.format
     }
 
-    fn start(self: Box<Self>, sink: SampleSink) -> Result<Box<dyn InputStream>, CaptureError> {
+    fn start(self: Box<Self>, sink: SampleSink) -> Result<Box<dyn Send>, CaptureError> {
         *self.sink.lock() = Some(sink);
-        Ok(Box::new(FakeStream))
+        Ok(Box::new(()))
     }
 }
-
-struct FakeStream;
-
-impl InputStream for FakeStream {}
 
 const STEREO_48K: StreamFormat = StreamFormat {
     sample_rate: 48_000,
@@ -223,10 +219,9 @@ fn an_unplugged_microphone_ends_the_capture_after_its_last_audio() {
 
     callback.push_interleaved(&[0.25_f32; 320], |s| s);
     audio.unplug("usb");
-    stops.stop(
-        StreamStop::Lost,
-        "The requested audio device is not available.",
-    );
+    stops.stop(CaptureError::DeviceLost {
+        reason: "The requested audio device is not available.".into(),
+    });
 
     let mut out = Vec::new();
     let error = capture.read(&mut out).unwrap_err();
@@ -279,9 +274,9 @@ fn an_interrupted_stream_asks_to_be_opened_again() {
     let audio = FakeAudio::with(&[("built-in", true, MONO_16K)]);
     let mut capture = AudioCapture::start(&audio, &settings(None, Duration::from_secs(1))).unwrap();
     let callback = audio.callback();
-    callback
-        .stop_reporter()
-        .stop(StreamStop::Interrupted, "the default microphone changed");
+    callback.stop_reporter().stop(CaptureError::Interrupted {
+        reason: "the default microphone changed".into(),
+    });
     let error = capture.read(&mut Vec::new()).unwrap_err();
     assert!(matches!(error, CaptureError::Interrupted { .. }), "{error}");
     assert!(matches!(error.health(), VoiceHealth::Failed { .. }));

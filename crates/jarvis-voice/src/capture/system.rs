@@ -8,24 +8,12 @@ use cpal::traits::{DeviceTrait as _, HostTrait as _, StreamTrait as _};
 use cpal::{DeviceId, ErrorKind, FromSample, I24, SampleFormat, SizedSample, U24};
 use jarvis_protocol::AudioDevice;
 
-use super::backend::{
-    AudioBackend, InputDevice, InputStream, SampleSink, StreamFormat, StreamStop,
-};
+use super::backend::{AudioBackend, InputDevice, SampleSink, StreamFormat};
 use super::error::CaptureError;
 
 /// The system's microphones, through its default audio host.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub struct SystemAudio {
-    _private: (),
-}
-
-impl SystemAudio {
-    /// The system's audio.
-    #[must_use]
-    pub fn new() -> Self {
-        Self::default()
-    }
-}
+pub struct SystemAudio;
 
 impl AudioBackend for SystemAudio {
     fn input_devices(&self) -> Result<Vec<AudioDevice>, CaptureError> {
@@ -49,21 +37,22 @@ impl AudioBackend for SystemAudio {
 
     fn open_input(&self, id: Option<&str>) -> Result<Box<dyn InputDevice>, CaptureError> {
         let host = cpal::default_host();
+        let default_id = default_id(&host);
         let (device, device_id) = match id {
             None => {
                 let device = host.default_input_device().ok_or(CaptureError::NoDevice)?;
                 let id = device
                     .id()
-                    .map_err(|e| open_error("reading the microphone id", &e))?;
+                    .map_err(|e| classify("reading the microphone id", &e))?;
                 (device, id)
             }
             Some(id) => find(&host, id)?,
         };
         let config = device
             .default_input_config()
-            .map_err(|e| open_error("reading the microphone format", &e))?;
+            .map_err(|e| classify("reading the microphone format", &e))?;
         Ok(Box::new(CpalInput {
-            info: describe(&device, &device_id, default_id(&host).as_ref()),
+            info: describe(&device, &device_id, default_id.as_ref()),
             device,
             config,
         }))
@@ -122,29 +111,28 @@ fn backend(action: &str, error: &cpal::Error) -> CaptureError {
     }
 }
 
-/// A cpal error while opening: only a vanished device is
-/// [`CaptureError::DeviceLost`]; a busy device, refused access or a missing
-/// audio service is the audio system's failure.
-fn open_error(action: &str, error: &cpal::Error) -> CaptureError {
-    if error.kind() == ErrorKind::DeviceNotAvailable {
-        CaptureError::DeviceLost {
-            reason: format!("{action}: {error}"),
-        }
-    } else {
-        backend(action, error)
+/// What a cpal error means for the capture, opening or running: only a
+/// vanished device is [`CaptureError::DeviceLost`], and a stream
+/// invalidated by a new system default is [`CaptureError::Interrupted`];
+/// a busy device, refused access or a missing audio service is the audio
+/// system's failure.
+fn classify(action: &str, error: &cpal::Error) -> CaptureError {
+    let reason = format!("{action}: {error}");
+    match error.kind() {
+        ErrorKind::DeviceNotAvailable => CaptureError::DeviceLost { reason },
+        // WASAPI says so when the default it follows changed (cpal 0.18).
+        ErrorKind::StreamInvalidated => CaptureError::Interrupted { reason },
+        _ => CaptureError::Backend { reason },
     }
 }
 
-/// How a stream error ends the capture, or `None` when it does not: an
-/// overrun, a reroute or a refused real-time priority leave it running.
-fn stream_stop(kind: ErrorKind) -> Option<StreamStop> {
-    match kind {
-        ErrorKind::Xrun | ErrorKind::DeviceChanged | ErrorKind::RealtimeDenied => None,
-        ErrorKind::DeviceNotAvailable | ErrorKind::PermissionDenied => Some(StreamStop::Lost),
-        // WASAPI says so when the default it follows changed (cpal 0.18).
-        ErrorKind::StreamInvalidated => Some(StreamStop::Interrupted),
-        _ => Some(StreamStop::Failed),
-    }
+/// Whether a stream error leaves the stream running: an overrun, a
+/// reroute or a refused real-time priority.
+fn is_glitch(kind: ErrorKind) -> bool {
+    matches!(
+        kind,
+        ErrorKind::Xrun | ErrorKind::DeviceChanged | ErrorKind::RealtimeDenied
+    )
 }
 
 struct CpalInput {
@@ -165,7 +153,7 @@ impl InputDevice for CpalInput {
         }
     }
 
-    fn start(self: Box<Self>, sink: SampleSink) -> Result<Box<dyn InputStream>, CaptureError> {
+    fn start(self: Box<Self>, sink: SampleSink) -> Result<Box<dyn Send>, CaptureError> {
         let stream = match self.config.sample_format() {
             SampleFormat::F32 => self.build::<f32>(sink),
             SampleFormat::F64 => self.build::<f64>(sink),
@@ -185,8 +173,8 @@ impl InputDevice for CpalInput {
         }?;
         stream
             .play()
-            .map_err(|e| open_error("starting the microphone", &e))?;
-        Ok(Box::new(CpalStream { _stream: stream }))
+            .map_err(|e| classify("starting the microphone", &e))?;
+        Ok(Box::new(stream))
     }
 }
 
@@ -203,71 +191,54 @@ impl CpalInput {
             sink.push_interleaved(data, f32::from_sample_);
         };
         let on_error = move |error: cpal::Error| {
-            if let Some(stop) = stream_stop(error.kind()) {
-                stops.stop(stop, error.to_string());
-            } else {
+            if is_glitch(error.kind()) {
                 tracing::debug!(%error, "microphone stream glitch");
+            } else {
+                stops.stop(classify("capturing", &error));
             }
         };
         self.device
             .build_input_stream::<T, _, _>(self.config.config(), on_data, on_error, None)
-            .map_err(|e| open_error("opening the microphone", &e))
+            .map_err(|e| classify("opening the microphone", &e))
     }
 }
-
-/// Holds the stream: dropping it stops the microphone.
-struct CpalStream {
-    _stream: cpal::Stream,
-}
-
-impl InputStream for CpalStream {}
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn stream_errors_end_the_capture_by_kind() {
+    fn glitches_leave_the_stream_running() {
         for kind in [
             ErrorKind::Xrun,
             ErrorKind::DeviceChanged,
             ErrorKind::RealtimeDenied,
         ] {
-            assert_eq!(stream_stop(kind), None, "{kind:?}");
+            assert!(is_glitch(kind), "{kind:?}");
         }
-        assert_eq!(
-            stream_stop(ErrorKind::DeviceNotAvailable),
-            Some(StreamStop::Lost)
-        );
-        assert_eq!(
-            stream_stop(ErrorKind::StreamInvalidated),
-            Some(StreamStop::Interrupted)
-        );
-        for kind in [
-            ErrorKind::DeviceBusy,
-            ErrorKind::HostUnavailable,
-            ErrorKind::BackendError,
-        ] {
-            assert_eq!(stream_stop(kind), Some(StreamStop::Failed), "{kind:?}");
-        }
+        assert!(!is_glitch(ErrorKind::DeviceNotAvailable));
     }
 
     #[test]
-    fn only_a_vanished_device_is_lost_when_opening() {
-        let gone = cpal::Error::new(ErrorKind::DeviceNotAvailable);
+    fn only_a_vanished_device_is_lost_and_a_new_default_interrupts() {
+        let classified = |kind| classify("capturing", &cpal::Error::new(kind));
         assert!(matches!(
-            open_error("opening", &gone),
+            classified(ErrorKind::DeviceNotAvailable),
             CaptureError::DeviceLost { .. }
+        ));
+        assert!(matches!(
+            classified(ErrorKind::StreamInvalidated),
+            CaptureError::Interrupted { .. }
         ));
         for kind in [
             ErrorKind::DeviceBusy,
             ErrorKind::PermissionDenied,
             ErrorKind::HostUnavailable,
             ErrorKind::UnsupportedConfig,
+            ErrorKind::BackendError,
         ] {
-            let error = cpal::Error::new(kind);
             assert!(
-                matches!(open_error("opening", &error), CaptureError::Backend { .. }),
+                matches!(classified(kind), CaptureError::Backend { .. }),
                 "{kind:?}"
             );
         }
@@ -275,9 +246,7 @@ mod tests {
 
     #[test]
     fn an_id_that_does_not_parse_is_a_broken_setting() {
-        let error = SystemAudio::new()
-            .open_input(Some("no-such-host:mic"))
-            .err();
+        let error = SystemAudio.open_input(Some("no-such-host:mic")).err();
         assert!(
             matches!(error, Some(CaptureError::InvalidSettings { .. })),
             "{error:?}"

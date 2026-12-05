@@ -7,22 +7,10 @@ use rubato::{Fft, FixedSync, Resampler as _};
 use super::error::CaptureError;
 use crate::vad::SAMPLE_RATE;
 
-/// Frames fed to the resampler at once: about 10 ms of the microphone,
-/// rounded up to a whole FFT block (see [`block_frames`]).
+/// Input blocks a second: blocks of about 10 ms of the microphone. With
+/// `FixedSync::Both`, rubato rounds a block up to whole FFT blocks (441
+/// frames at 44.1 and 22.05 kHz), so no frame waits inside it.
 const BLOCKS_PER_SECOND: u32 = 100;
-
-/// The input block: [`BLOCKS_PER_SECOND`] rounded up to a multiple of the
-/// smallest block rubato's FFT takes from this rate (`rate / gcd(rate,
-/// 16 kHz)`: 441 at 44.1 kHz and 22.05 kHz). A block of exactly whole FFT
-/// blocks leaves no frame waiting inside rubato.
-fn block_frames(in_rate: u32) -> u32 {
-    let (mut a, mut b) = (in_rate, SAMPLE_RATE);
-    while b != 0 {
-        (a, b) = (b, a % b);
-    }
-    let smallest = in_rate / a;
-    (in_rate / BLOCKS_PER_SECOND).div_ceil(smallest).max(1) * smallest
-}
 
 /// Turns mono frames at the microphone's rate into 16 kHz mono samples.
 pub(crate) enum Resampler {
@@ -38,8 +26,6 @@ pub(crate) struct FftState {
     pending: Vec<f32>,
     /// One block of output.
     output: Vec<f32>,
-    /// Length of an input block, in milliseconds: the latency it adds.
-    block_ms: u32,
     /// Output frames still to skip: the resampler's delay, so the first
     /// sample out is the first sample in.
     to_skip: usize,
@@ -54,31 +40,28 @@ impl Resampler {
         let backend = |error: &dyn std::fmt::Display| CaptureError::Backend {
             reason: format!("no resampler from {in_rate} Hz to 16 kHz: {error}"),
         };
-        let block = block_frames(in_rate);
-        let chunk = usize::try_from(block).map_err(|error| backend(&error))?;
         let fft = Fft::<f32>::new(
             in_rate as usize,
             SAMPLE_RATE as usize,
-            chunk,
+            (in_rate / BLOCKS_PER_SECOND).max(1) as usize,
             1,
-            FixedSync::Input,
+            FixedSync::Both,
         )
         .map_err(|error| backend(&error))?;
         Ok(Self::Fft(Box::new(FftState {
             pending: Vec::with_capacity(fft.input_frames_max()),
             output: vec![0.0; fft.output_frames_max()],
             to_skip: fft.output_delay(),
-            block_ms: block * 1_000 / in_rate,
             fft,
         })))
     }
 
-    /// How long an input block lasts, in milliseconds: no output comes
-    /// before a block is full. 0 when no resampling is needed.
-    pub(crate) fn block_ms(&self) -> u32 {
+    /// Microphone frames per input block: no output comes before a block
+    /// is full. 0 when no resampling is needed.
+    pub(crate) fn block_frames(&self) -> usize {
         match self {
             Self::Passthrough => 0,
-            Self::Fft(state) => state.block_ms,
+            Self::Fft(state) => state.fft.input_frames_next(),
         }
     }
 
@@ -167,10 +150,13 @@ mod tests {
 
     #[test]
     fn blocks_are_whole_fft_blocks_of_about_10_ms() {
-        assert_eq!(block_frames(48_000), 480);
-        assert_eq!(block_frames(44_100), 441);
-        assert_eq!(block_frames(22_050), 441);
-        assert_eq!(block_frames(8_000), 80);
+        for (rate, frames) in [(48_000, 480), (44_100, 441), (22_050, 441), (8_000, 80)] {
+            assert_eq!(
+                Resampler::new(rate).unwrap().block_frames(),
+                frames,
+                "{rate} Hz"
+            );
+        }
     }
 
     #[test]

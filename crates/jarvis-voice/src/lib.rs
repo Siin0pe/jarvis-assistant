@@ -38,7 +38,7 @@
 //! levels.set_reported(true); // `report_levels(true)`: the HUD is visible
 //!
 //! let settings = CaptureSettings { device: None, buffer: Duration::from_secs(1) };
-//! match AudioCapture::start(&SystemAudio::new(), &settings) {
+//! match AudioCapture::start(&SystemAudio, &settings) {
 //!     Ok(mut capture) => {
 //!         let mut samples = Vec::new();
 //!         match capture.read(&mut samples) {
@@ -60,8 +60,8 @@ mod levels;
 mod vad;
 
 pub use capture::{
-    AudioBackend, AudioCapture, CaptureError, CaptureSettings, InputDevice, InputStream,
-    ReadReport, SampleSink, StopReporter, StreamFormat, StreamStop, SystemAudio,
+    AudioBackend, AudioCapture, CaptureError, CaptureSettings, InputDevice, ReadReport, SampleSink,
+    StopReporter, StreamFormat, SystemAudio,
 };
 pub use levels::{InputMeter, LEVELS_INTERVAL, Levels};
 pub use vad::{SAMPLE_RATE, SileroVad, SileroVadSettings, SpeechSegment, VadError};

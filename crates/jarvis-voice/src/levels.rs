@@ -50,14 +50,16 @@ impl Levels {
     /// microphone level back to 0, so the orb never shows an old level when
     /// it is shown again.
     pub fn set_reported(&self, reported: bool) {
-        self.inner.reported.store(reported, Ordering::Relaxed);
-        if !reported {
-            self.inner.sender.send_if_modified(|levels| {
-                let changed = levels.input != 0;
+        // The flag changes under the channel's lock, where the meter checks
+        // it before publishing: no level lands after a reset.
+        self.inner.sender.send_if_modified(|levels| {
+            self.inner.reported.store(reported, Ordering::Relaxed);
+            let changed = !reported && levels.input != 0;
+            if changed {
                 levels.input = 0;
-                changed
-            });
-        }
+            }
+            changed
+        });
     }
 
     /// Whether levels are measured.
@@ -100,9 +102,7 @@ impl InputMeter {
     /// [`LEVELS_INTERVAL`] has passed since the last one.
     pub fn feed(&mut self, samples: &[f32], now: Instant) {
         if !self.levels.is_reported() {
-            self.sum_of_squares = 0.0;
-            self.count = 0;
-            self.last_sent = None;
+            self.reset(None);
             return;
         }
         self.sum_of_squares += samples
@@ -122,19 +122,25 @@ impl InputMeter {
         )]
         let rms = (self.sum_of_squares / self.count as f64).sqrt();
         let input = level(rms);
-        let reported = &self.levels.inner.reported;
-        // Checked again under the channel's lock: a `set_reported(false)`
-        // that reset the level meanwhile is never overwritten.
-        self.levels.inner.sender.send_if_modified(|levels| {
-            let publish = reported.load(Ordering::Relaxed);
-            if publish {
-                levels.input = input;
+        let levels = &self.levels;
+        // Under the channel's lock: a `set_reported(false)` that reset the
+        // level meanwhile is never overwritten. An unchanged level wakes no
+        // reader.
+        levels.inner.sender.send_if_modified(|current| {
+            let changed = levels.is_reported() && current.input != input;
+            if changed {
+                current.input = input;
             }
-            publish
+            changed
         });
+        self.reset(Some(now));
+    }
+
+    /// Starts a new measure, the last level sent at `last_sent`.
+    fn reset(&mut self, last_sent: Option<Instant>) {
         self.sum_of_squares = 0.0;
         self.count = 0;
-        self.last_sent = Some(now);
+        self.last_sent = last_sent;
     }
 }
 
@@ -161,18 +167,17 @@ mod tests {
 
     const BLOCK: Duration = Duration::from_millis(10);
 
-    /// Feeds one second of 10 ms blocks of `amplitude` and counts the
-    /// published levels.
+    /// Feeds one second of 10 ms blocks, block `i` of amplitude
+    /// `amplitude(i)`, and counts the published levels.
     fn one_second(
         meter: &mut InputMeter,
         rx: &mut watch::Receiver<VoiceLevels>,
-        amplitude: f32,
+        amplitude: impl Fn(u32) -> f32,
     ) -> usize {
         let start = Instant::now();
-        let block = vec![amplitude; 160];
         let mut published = 0;
         for i in 0..100 {
-            meter.feed(&block, start + BLOCK * i);
+            meter.feed(&[amplitude(i); 160], start + BLOCK * i);
             if rx.has_changed().unwrap() {
                 rx.mark_unchanged();
                 published += 1;
@@ -197,8 +202,20 @@ mod tests {
         let mut rx = levels.subscribe();
         let mut meter = levels.input_meter();
         levels.set_reported(true);
-        let published = one_second(&mut meter, &mut rx, 0.5);
-        assert!((25..=30).contains(&published), "{published} levels");
+        // A rising level (-60 dBFS to -1 dBFS), so each measure differs.
+        let rising = |i: u32| 0.001 * 1.07_f32.powi(i.cast_signed());
+        let published = one_second(&mut meter, &mut rx, rising);
+        assert!((20..=30).contains(&published), "{published} levels");
+        assert!(rx.borrow().input > 90, "{}", rx.borrow().input);
+    }
+
+    #[test]
+    fn a_steady_level_is_published_once() {
+        let levels = Levels::new();
+        let mut rx = levels.subscribe();
+        let mut meter = levels.input_meter();
+        levels.set_reported(true);
+        assert_eq!(one_second(&mut meter, &mut rx, |_| 0.5), 1);
         assert_eq!(rx.borrow().input, level(0.5));
     }
 
@@ -207,7 +224,7 @@ mod tests {
         let levels = Levels::new();
         let mut rx = levels.subscribe();
         let mut meter = levels.input_meter();
-        assert_eq!(one_second(&mut meter, &mut rx, 0.5), 0);
+        assert_eq!(one_second(&mut meter, &mut rx, |_| 0.5), 0);
         assert_eq!(rx.borrow().input, 0);
     }
 
@@ -218,7 +235,7 @@ mod tests {
         let mut meter = levels.input_meter();
         levels.set_reported(true);
         levels.inner.sender.send_modify(|l| l.output = 40);
-        one_second(&mut meter, &mut rx, 0.5);
+        one_second(&mut meter, &mut rx, |_| 0.5);
         levels.set_reported(false);
         assert_eq!(
             *rx.borrow(),

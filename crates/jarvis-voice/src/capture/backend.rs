@@ -39,18 +39,15 @@ pub trait InputDevice: Send {
     /// The format the microphone will capture in.
     fn format(&self) -> StreamFormat;
 
-    /// Starts capturing into `sink`. Capture stops when the returned stream
-    /// is dropped.
+    /// Starts capturing into `sink`. Capture stops when the returned value
+    /// (the running stream) is dropped.
     ///
     /// # Errors
     ///
     /// [`CaptureError::Backend`] when the stream cannot be built or started,
     /// [`CaptureError::DeviceLost`] when the microphone went away meanwhile.
-    fn start(self: Box<Self>, sink: SampleSink) -> Result<Box<dyn InputStream>, CaptureError>;
+    fn start(self: Box<Self>, sink: SampleSink) -> Result<Box<dyn Send>, CaptureError>;
 }
-
-/// A running capture: dropping it stops the microphone.
-pub trait InputStream: Send {}
 
 /// The native format of a microphone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -66,8 +63,8 @@ pub struct StreamFormat {
 pub(crate) struct SinkState {
     /// Frames the callback could not write because the ring was full.
     pub(crate) dropped: AtomicU64,
-    /// How and why the stream stopped, once it did.
-    pub(crate) stopped: OnceLock<(StreamStop, String)>,
+    /// Why the stream stopped, once it did.
+    pub(crate) stopped: OnceLock<CaptureError>,
 }
 
 /// Where the audio callback writes: a lock-free ring of mono frames at the
@@ -84,7 +81,7 @@ impl SampleSink {
     pub(crate) fn new(producer: rtrb::Producer<f32>, channels: u16, state: Arc<SinkState>) -> Self {
         Self {
             producer,
-            channels: usize::from(channels.max(1)),
+            channels: usize::from(channels),
             state,
         }
     }
@@ -123,28 +120,19 @@ impl SampleSink {
     }
 }
 
-/// How a stream stopped for good.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum StreamStop {
-    /// The microphone is gone: unplugged, disabled, access withdrawn.
-    Lost,
-    /// The stream must be opened again; the microphone may still be there
-    /// (the system default changed).
-    Interrupted,
-    /// The audio system stopped the stream for another reason.
-    Failed,
-}
-
 /// Tells the reader that the stream stopped for good.
 #[derive(Debug, Clone)]
 pub struct StopReporter(Arc<SinkState>);
 
 impl StopReporter {
-    /// Records how and why the stream stopped. Only the first stop is kept.
-    pub fn stop(&self, stop: StreamStop, reason: impl Into<String>) {
+    /// Records why the stream stopped: [`CaptureError::DeviceLost`],
+    /// [`CaptureError::Interrupted`] or [`CaptureError::Backend`]. The
+    /// reader returns it once the audio before it is read. Only the first
+    /// stop is kept.
+    pub fn stop(&self, error: CaptureError) {
         // A later stop adds nothing: the first one ended the capture.
-        if self.0.stopped.set((stop, reason.into())).is_err() {
-            tracing::debug!(?stop, "microphone stream already stopped");
+        if let Err(error) = self.0.stopped.set(error) {
+            tracing::debug!(%error, "microphone stream already stopped");
         }
     }
 }
@@ -196,11 +184,13 @@ mod tests {
     fn only_the_first_stop_is_kept() {
         let (sink, _consumer, state) = sink(4, 1);
         let reporter = sink.stop_reporter();
-        reporter.stop(StreamStop::Lost, "unplugged");
-        reporter.stop(StreamStop::Interrupted, "stream invalidated");
-        assert_eq!(
-            state.stopped.get(),
-            Some(&(StreamStop::Lost, "unplugged".to_owned()))
-        );
+        let lost = CaptureError::DeviceLost {
+            reason: "unplugged".into(),
+        };
+        reporter.stop(lost.clone());
+        reporter.stop(CaptureError::Interrupted {
+            reason: "stream invalidated".into(),
+        });
+        assert_eq!(state.stopped.get(), Some(&lost));
     }
 }
