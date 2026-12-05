@@ -11,37 +11,18 @@
 //! ```
 
 use std::path::PathBuf;
-use std::time::Duration;
 
-use jarvis_voice::{
-    SAMPLE_RATE, SileroVad, SileroVadSettings, SpeechDetector, SpeechDetectorSettings, SpeechEvent,
-};
+#[path = "support/audio.rs"]
+mod audio;
+#[path = "support/silero.rs"]
+mod silero;
+
+use audio::{noise, rms};
+use jarvis_voice::{SAMPLE_RATE, SileroVad, SpeechDetector, SpeechEvent};
+use silero::{detector_settings, vad_settings};
 
 fn path_from(variable: &str) -> PathBuf {
     std::env::var_os(variable).map_or_else(|| panic!("set {variable}"), PathBuf::from)
-}
-
-/// sherpa-onnx's defaults for Silero VAD (`silero-vad-model-config.h`): the
-/// tests check the build, the model and the detector; the bench (JAR-84)
-/// chooses values.
-fn vad_settings() -> SileroVadSettings {
-    SileroVadSettings {
-        threshold: 0.5,
-        min_silence: Duration::from_millis(500),
-        min_speech: Duration::from_millis(250),
-        max_speech: Duration::from_secs(20),
-        threads: 1,
-    }
-}
-
-/// The tests' own values, not the bench's. `pre_speech` covers what
-/// sherpa-onnx counts back itself: `min_speech` and two windows (314 ms),
-/// plus a margin.
-fn detector_settings() -> SpeechDetectorSettings {
-    SpeechDetectorSettings {
-        history: Duration::from_secs(10),
-        pre_speech: Duration::from_millis(500),
-    }
 }
 
 #[allow(clippy::expect_used, reason = "test helper")]
@@ -89,25 +70,22 @@ fn index(seconds: f64) -> usize {
     index
 }
 
-/// Speech of `test_silero_vad.wav` (sherpa-onnx's `asr-models` release, 60 s),
-/// start and end in seconds, as sherpa-onnx's segments give it with
-/// [`vad_settings`] on Linux (JAR-81). sherpa-onnx starts a segment
-/// `min_speech` and two windows (314 ms) before it notices speech, and ends it
-/// `min_silence` (500 ms) before it notices silence.
+/// Where the detector notices each sentence of `test_silero_vad.wav`
+/// (sherpa-onnx's `asr-models` release, 60 s) start and end, in seconds, with
+/// [`vad_settings`]. From sherpa-onnx's segments on Linux (JAR-81): it
+/// notices speech `min_speech` and two windows (314 ms) after a segment's
+/// start, and silence `min_silence` (500 ms) after its end; the last
+/// sentence runs to the end of the recording, where `finish` ends it.
 const EXPECTED: [(f64, f64); 8] = [
-    (0.06, 2.19),
-    (2.65, 6.99),
-    (9.37, 19.69),
-    (20.35, 38.99),
-    (39.87, 44.68),
-    (45.05, 46.99),
-    (48.86, 50.09),
-    (51.07, 60.00),
+    (0.374, 2.69),
+    (2.964, 7.49),
+    (9.684, 20.19),
+    (20.664, 39.49),
+    (40.184, 45.18),
+    (45.364, 47.49),
+    (49.174, 50.59),
+    (51.384, 60.00),
 ];
-
-/// Where the detector notices speech and silence, after the segments above.
-const NOTICED_AFTER_START_S: f64 = 0.314;
-const NOTICED_AFTER_END_S: f64 = 0.5;
 
 /// Three windows of 32 ms: ONNX Runtime's builds for each system may round
 /// a probability differently near the threshold.
@@ -126,19 +104,7 @@ fn silence_starts_no_speech() {
 #[test]
 #[ignore = "needs Silero VAD v5 and a recording: set JARVIS_TEST_SILERO_VAD and JARVIS_TEST_SPEECH_WAV"]
 fn noise_starts_no_speech() {
-    // A fixed xorshift, so every run hears the same noise.
-    let mut state: u32 = 0x9E37_79B9;
-    let noise: Vec<f32> = (0..10 * SAMPLE_RATE)
-        .map(|_| {
-            state ^= state << 13;
-            state ^= state >> 17;
-            state ^= state << 5;
-            // Uniform in [-0.173, 0.173]: an RMS of 0.1, -20 dBFS.
-            #[expect(clippy::cast_precision_loss, reason = "noise needs no precision")]
-            let uniform = state as f32 / u32::MAX as f32;
-            (uniform * 2.0 - 1.0) * 0.173
-        })
-        .collect();
+    let noise = noise(10 * SAMPLE_RATE as usize, 0.1);
     let mut detector = detector();
     assert_eq!(replay(&mut detector, &noise), []);
 }
@@ -160,19 +126,10 @@ fn recording_has_its_speech_starts_and_ends() {
         found.push((seconds(detected_at), seconds(at)));
     }
     assert_eq!(found.len(), EXPECTED.len(), "speech found: {found:?}");
-    let last = EXPECTED.len() - 1;
-    for (i, (&(start, end), (expected_start, expected_end))) in
-        found.iter().zip(EXPECTED).enumerate()
-    {
-        // The last speech runs to the end of the recording: `finish` ends it.
-        let noticed_end = if i == last {
-            expected_end
-        } else {
-            expected_end + NOTICED_AFTER_END_S
-        };
+    for (&(start, end), (expected_start, expected_end)) in found.iter().zip(EXPECTED) {
         assert!(
-            (start - (expected_start + NOTICED_AFTER_START_S)).abs() <= TOLERANCE_S
-                && (end - noticed_end).abs() <= TOLERANCE_S,
+            (start - expected_start).abs() <= TOLERANCE_S
+                && (end - expected_end).abs() <= TOLERANCE_S,
             "speech found: {found:?}"
         );
     }
@@ -189,10 +146,7 @@ fn the_beginning_of_a_sentence_is_kept() {
     // the room before it (-60 to -50 dBFS).
     let onset = clip
         .chunks(160)
-        .position(|block| {
-            let power = block.iter().map(|x| x * x).sum::<f32>() / 160.0;
-            power > 1e-4
-        })
+        .position(|block| rms(block) > 0.01)
         .expect("a sentence in the clip")
         * 160;
     assert!(
@@ -208,19 +162,22 @@ fn the_beginning_of_a_sentence_is_kept() {
     let [SpeechEvent::Start { from, detected_at }, ..] = events[..] else {
         panic!("speech starts: {events:?}");
     };
-    let from = usize::try_from(from).expect("small");
+    let (start, noticed) = (
+        usize::try_from(from).expect("small"),
+        usize::try_from(detected_at).expect("small"),
+    );
     assert!(
-        from <= onset,
-        "the utterance starts at {from}, the sentence at {onset}"
+        start <= onset,
+        "the utterance starts at {start}, the sentence at {onset}"
     );
     // Not much more than `pre_speech` of room before it, either.
-    assert!(onset - from < index(0.5), "{from} {onset}");
-    assert!(usize::try_from(detected_at).expect("small") > onset);
+    assert!(onset - start < index(0.5), "{start} {onset}");
+    assert!(noticed > onset);
 
     let history = detector.history();
     let mut utterance = Vec::new();
     history
-        .read(from as u64..history.received(), &mut utterance)
+        .read(from..history.received(), &mut utterance)
         .expect("the utterance is kept");
-    assert_eq!(utterance, clip[from..]);
+    assert_eq!(utterance, clip[start..]);
 }

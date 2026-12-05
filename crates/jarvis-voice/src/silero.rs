@@ -34,7 +34,8 @@ pub struct SileroVadSettings {
     pub min_silence: Duration,
     /// Shortest speech kept as a segment.
     pub min_speech: Duration,
-    /// Longest segment: longer speech is cut in several segments.
+    /// Longest speech: sherpa-onnx cuts longer speech, and the speech
+    /// detector then reports an end and a new start.
     pub max_speech: Duration,
     /// Threads of ONNX Runtime for this model.
     pub threads: u16,
@@ -153,9 +154,7 @@ impl Vad for SileroVad {
         let speech = self.detector.detected();
         // sherpa-onnx queues each finished segment with its audio; the
         // speech detector keeps its own history, so drop them.
-        if !self.detector.is_empty() {
-            self.detector.clear();
-        }
+        self.detector.clear();
         speech
     }
 
@@ -170,6 +169,7 @@ mod tests {
     use std::time::Duration;
 
     use super::{SileroVad, SileroVadSettings, VadError};
+    use crate::vad::{FRAME_SAMPLES, Vad};
 
     fn settings() -> SileroVadSettings {
         SileroVadSettings {
@@ -222,6 +222,26 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let error = SileroVad::open(dir.path(), &settings()).expect_err("a folder");
         assert!(matches!(error, VadError::ModelNotFound { .. }));
+    }
+
+    /// sherpa-onnx queues every finished segment with its audio: `detect`
+    /// drops them, or the queue would grow with each utterance.
+    #[test]
+    #[ignore = "needs Silero VAD v5 and a recording: set JARVIS_TEST_SILERO_VAD and JARVIS_TEST_SPEECH_WAV"]
+    fn finished_segments_are_not_kept() {
+        let model = std::env::var_os("JARVIS_TEST_SILERO_VAD").expect("set JARVIS_TEST_SILERO_VAD");
+        let wav = std::env::var("JARVIS_TEST_SPEECH_WAV").expect("set JARVIS_TEST_SPEECH_WAV");
+        let wave = sherpa_onnx::Wave::read(&wav).expect("the recording reads");
+        let mut vad = SileroVad::open(std::path::Path::new(&model), &settings()).expect("loads");
+        let (mut starts, mut speaking) = (0, false);
+        for frame in wave.samples().as_chunks::<FRAME_SAMPLES>().0 {
+            let speech = vad.detect(frame);
+            starts += usize::from(speech && !speaking);
+            speaking = speech;
+            assert!(vad.detector.is_empty(), "a segment is kept");
+        }
+        // The recording's 8 sentences went through the queue.
+        assert_eq!(starts, 8);
     }
 
     /// A file that is not a model reaches ONNX Runtime, linked into this test

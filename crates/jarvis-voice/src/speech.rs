@@ -6,7 +6,7 @@ use std::time::Duration;
 use jarvis_protocol::VoiceEvent;
 
 use crate::history::{AudioHistory, HistoryError};
-use crate::vad::{FRAME_SAMPLES, Frame, SAMPLE_RATE, Vad};
+use crate::vad::{FRAME_SAMPLES, Frame, SAMPLE_RATE, Vad, samples_in};
 
 /// Settings of a [`SpeechDetector`].
 ///
@@ -15,7 +15,10 @@ use crate::vad::{FRAME_SAMPLES, Frame, SAMPLE_RATE, Vad};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SpeechDetectorSettings {
     /// Audio kept in memory: the last seconds, read back for the beginning
-    /// of a sentence and for what came before the wake word.
+    /// of a sentence and for what came before the wake word. An utterance
+    /// is read back whole from [`SpeechEvent::Start`] only while it is
+    /// shorter than the history less `pre_speech`: a longer one is read as
+    /// it comes.
     pub history: Duration,
     /// Audio before the frame where the [`Vad`] noticed speech that belongs
     /// to the utterance: the model notices speech only after its shortest
@@ -31,8 +34,8 @@ pub enum SpeechEvent {
     /// Speech started: `voice.speech_start`.
     Start {
         /// Where the utterance starts: `pre_speech` before
-        /// [`detected_at`](SpeechEvent::Start::detected_at), or the oldest
-        /// sample kept. Read the utterance from here in
+        /// [`detected_at`](SpeechEvent::Start::detected_at), or the first
+        /// sample of the stream. Read the utterance from here in
         /// [`SpeechDetector::history`].
         from: u64,
         /// End of the frame where the [`Vad`] noticed speech.
@@ -73,8 +76,6 @@ pub struct SpeechDetector<V> {
     history: AudioHistory,
     /// Samples of the next frame, fewer than [`FRAME_SAMPLES`].
     pending: Vec<f32>,
-    /// Frames given to the [`Vad`].
-    frames: u64,
     pre_speech: u64,
     speaking: bool,
 }
@@ -97,7 +98,6 @@ impl<V: Vad> SpeechDetector<V> {
             vad,
             history: AudioHistory::new(capacity)?,
             pending: Vec::with_capacity(FRAME_SAMPLES),
-            frames: 0,
             // Not longer than the history, so it fits.
             pre_speech: samples(settings.pre_speech)? as u64,
             speaking: false,
@@ -107,10 +107,13 @@ impl<V: Vad> SpeechDetector<V> {
     /// Reads audio at [`SAMPLE_RATE`], mono, in `[-1, 1]`, and appends the
     /// speech starts and ends found in it to `events`.
     pub fn push(&mut self, samples: &[f32], events: &mut Vec<SpeechEvent>) {
-        self.history.push(samples);
+        // The history receives each frame just before the model reads it,
+        // so a frame's end is `history.received()` and `pre_speech` is still
+        // kept when speech is noticed, whatever the block size.
         let mut rest = samples;
         if !self.pending.is_empty() {
             let take = rest.len().min(FRAME_SAMPLES - self.pending.len());
+            self.history.push(&rest[..take]);
             self.pending.extend_from_slice(&rest[..take]);
             rest = &rest[take..];
             let Ok(frame) = <Frame>::try_from(self.pending.as_slice()) else {
@@ -122,29 +125,32 @@ impl<V: Vad> SpeechDetector<V> {
         }
         let (frames, remainder) = rest.as_chunks::<FRAME_SAMPLES>();
         for frame in frames {
+            self.history.push(frame);
             events.extend(self.detect(frame));
         }
+        self.history.push(remainder);
         self.pending.extend_from_slice(remainder);
     }
 
     /// Ends the audio, for example when the microphone stops: speech in
     /// progress ends at the last sample received. The partial frame left is
-    /// not read.
+    /// not read, and the model starts again from silence; the history and
+    /// its positions are kept, so the utterance can still be read.
     pub fn finish(&mut self) -> Option<SpeechEvent> {
+        self.vad.reset();
         self.pending.clear();
         std::mem::take(&mut self.speaking).then(|| SpeechEvent::End {
             at: self.history.received(),
         })
     }
 
-    /// Forgets the audio and the model's state: positions start again from
-    /// zero. For a new stream, after the microphone changed.
-    pub fn reset(&mut self) {
-        self.vad.reset();
+    /// Ends the audio as [`finish`](Self::finish) does, and forgets it: for
+    /// a new stream, after the microphone changed. Positions go on, so a
+    /// position read before names no sample of the new stream.
+    pub fn reset(&mut self) -> Option<SpeechEvent> {
+        let end = self.finish();
         self.history.clear();
-        self.pending.clear();
-        self.frames = 0;
-        self.speaking = false;
+        end
     }
 
     /// Whether speech is going on.
@@ -161,17 +167,16 @@ impl<V: Vad> SpeechDetector<V> {
 
     fn detect(&mut self, frame: &Frame) -> Option<SpeechEvent> {
         let speech = self.vad.detect(frame);
-        self.frames += 1;
-        let end = self.frames * FRAME_SAMPLES as u64;
+        let end = self.history.received();
         if speech == self.speaking {
             return None;
         }
         self.speaking = speech;
         Some(if speech {
             SpeechEvent::Start {
-                from: end
-                    .saturating_sub(self.pre_speech)
-                    .max(self.history.oldest()),
+                // Still kept: `pre_speech` is at most the history, which
+                // holds up to this frame.
+                from: end.saturating_sub(self.pre_speech),
                 detected_at: end,
             }
         } else {
@@ -180,10 +185,9 @@ impl<V: Vad> SpeechDetector<V> {
     }
 }
 
-/// Samples in `duration` at [`SAMPLE_RATE`], rounded down.
+/// Samples in `duration` at [`SAMPLE_RATE`], for a setting.
 fn samples(duration: Duration) -> Result<usize, HistoryError> {
-    let samples = duration.as_micros() * u128::from(SAMPLE_RATE) / 1_000_000;
-    usize::try_from(samples).map_err(|_| HistoryError::InvalidSettings {
+    samples_in(duration, SAMPLE_RATE).ok_or(HistoryError::InvalidSettings {
         reason: "history is too long",
     })
 }
@@ -319,20 +323,38 @@ mod tests {
         assert_eq!(utterance, ramp(from..5 * FRAME + 100));
     }
 
+    /// With `pre_speech` as long as the history and blocks longer than a
+    /// frame, the start still reaches `pre_speech` back: the history is not
+    /// ahead of the frame being read.
     #[test]
-    fn the_start_never_reaches_before_the_oldest_sample_kept() {
-        let script = [false, false, false, false, false, true];
-        // A history of 64 ms (two frames) and as much before the speech.
+    fn pre_speech_is_kept_whatever_the_block_size() {
+        // Speech noticed at the 4th frame (ends at 2,048), in the second
+        // block of 1,600 samples, and still going at the 6th.
+        let script = [false, false, false, true, true, true];
         let mut detector =
             SpeechDetector::new(Scripted::new(&script), &settings(64, 64)).expect("settings");
-        let events = run(&mut detector, &ramp(0..6 * FRAME + 300));
-        let oldest = detector.history().oldest();
-        assert_eq!(oldest, 6 * FRAME + 300 - 2 * FRAME);
+        let mut events = Vec::new();
+        for block in ramp(0..3_200).chunks(1_600) {
+            detector.push(block, &mut events);
+        }
         assert_eq!(
             events,
             [SpeechEvent::Start {
-                from: oldest,
-                detected_at: 6 * FRAME
+                from: 4 * FRAME - 1_024,
+                detected_at: 4 * FRAME
+            }]
+        );
+    }
+
+    #[test]
+    fn a_start_never_reaches_before_the_stream() {
+        let mut detector =
+            SpeechDetector::new(Scripted::new(&[true]), &settings(1_000, 500)).expect("settings");
+        assert_eq!(
+            run(&mut detector, &ramp(0..FRAME)),
+            [SpeechEvent::Start {
+                from: 0,
+                detected_at: FRAME
             }]
         );
     }
@@ -347,15 +369,40 @@ mod tests {
         assert_eq!(detector.finish(), None);
     }
 
+    /// After `finish`, the model starts from silence and frames keep their
+    /// positions: the 10 samples left over still count.
+    #[test]
+    fn audio_after_finish_starts_from_silence_at_its_position() {
+        let mut detector =
+            SpeechDetector::new(Scripted::new(&[true, false, true]), &settings(1_000, 0))
+                .expect("settings");
+        run(&mut detector, &ramp(0..FRAME + 10));
+        detector.finish();
+        assert_eq!(detector.vad.resets, 1);
+        let events = run(&mut detector, &ramp(FRAME + 10..3 * FRAME + 10));
+        assert_eq!(
+            events,
+            [SpeechEvent::Start {
+                from: 3 * FRAME + 10,
+                detected_at: 3 * FRAME + 10
+            }]
+        );
+        assert_eq!(detector.vad.firsts, [0.0, 522.0, 1_034.0]);
+    }
+
     #[test]
     fn reset_forgets_the_stream_and_the_model() {
         let mut detector =
             SpeechDetector::new(Scripted::new(&[true]), &settings(1_000, 0)).expect("settings");
         run(&mut detector, &ramp(0..FRAME + 10));
-        detector.reset();
-        assert_eq!(detector.vad.resets, 1);
+        assert_eq!(detector.reset(), Some(SpeechEvent::End { at: FRAME + 10 }));
+        assert_eq!(detector.vad.resets, 1, "reset");
         assert!(!detector.is_speaking());
-        assert_eq!(detector.history().received(), 0);
+        let history = detector.history();
+        assert_eq!(
+            (history.oldest(), history.received()),
+            (FRAME + 10, FRAME + 10)
+        );
         // The 10 samples left over are not joined to the new stream.
         run(&mut detector, &ramp(100..100 + FRAME));
         assert_eq!(detector.vad.firsts, [0.0, 100.0]);

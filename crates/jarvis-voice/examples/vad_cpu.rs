@@ -2,22 +2,29 @@
 //! rest), Silero VAD v5 through the [`SpeechDetector`].
 //!
 //! ```text
-//! cargo run --release -p jarvis-voice --example vad_cpu -- <silero_vad.onnx> <seconds> [recording.wav]
+//! cargo run -p jarvis-voice --example vad_cpu -- <silero_vad.onnx> <seconds> [recording.wav]
 //! ```
 //!
 //! It reads `<seconds>` of audio as fast as it can: the recording, looped,
-//! or the room at rest (noise at -60 dBFS) without one. Run it under
-//! `/usr/bin/time`: the processor seconds divided by `<seconds>` are the
-//! share of one core speech detection takes in real time. Run it with
-//! `0` seconds too, to subtract the model's loading.
+//! or the room at rest (noise at -60 dBFS) without one. Time it (`time` in
+//! the shell): the processor seconds divided by `<seconds>` are the share of
+//! one core speech detection takes in real time. Run it with `0` seconds
+//! too, to subtract the model's loading. The Rust code may be a debug build:
+//! the work is in ONNX Runtime, linked already optimized.
+
+#[path = "../tests/support/audio.rs"]
+mod audio;
+#[path = "../tests/support/silero.rs"]
+mod silero;
 
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use anyhow::{Context as _, bail};
-use jarvis_voice::{
-    SAMPLE_RATE, SileroVad, SileroVadSettings, SpeechDetector, SpeechDetectorSettings,
-};
+use jarvis_voice::{SAMPLE_RATE, SileroVad, SpeechDetector};
+
+/// Blocks of 100 ms, as the microphone gives them.
+const BLOCK: usize = 1_600;
 
 #[expect(clippy::print_stdout, reason = "the example prints its measure")]
 fn main() -> anyhow::Result<()> {
@@ -29,66 +36,46 @@ fn main() -> anyhow::Result<()> {
     };
     let seconds: u32 = seconds.parse().context("seconds")?;
     let audio = match recording {
-        Some(path) => sherpa_onnx::Wave::read(path)
-            .context("the recording reads")?
-            .samples()
-            .to_vec(),
-        None => room(),
+        Some(path) => {
+            let wave = sherpa_onnx::Wave::read(path).context("the recording reads")?;
+            if wave.sample_rate() != SAMPLE_RATE.cast_signed() {
+                bail!(
+                    "the recording must be at {SAMPLE_RATE} Hz, not {}",
+                    wave.sample_rate()
+                );
+            }
+            wave.samples().to_vec()
+        }
+        None => audio::noise(SAMPLE_RATE as usize, 0.001),
     };
-    // sherpa-onnx's defaults, as the tests use; the bench (JAR-84) chooses.
-    let vad = SileroVad::open(
-        Path::new(model),
-        &SileroVadSettings {
-            threshold: 0.5,
-            min_silence: Duration::from_millis(500),
-            min_speech: Duration::from_millis(250),
-            max_speech: Duration::from_secs(20),
-            threads: 1,
-        },
-    )?;
-    let mut detector = SpeechDetector::new(
-        vad,
-        &SpeechDetectorSettings {
-            history: Duration::from_secs(10),
-            pre_speech: Duration::from_millis(500),
-        },
-    )?;
-    let total = usize::try_from(seconds * SAMPLE_RATE)?;
-    let started = Instant::now();
-    let mut events = Vec::new();
-    let mut fed = 0;
-    // Blocks of 100 ms, as the microphone gives them.
-    for block in audio.chunks(1_600).cycle().take(total.div_ceil(1_600)) {
-        detector.push(block, &mut events);
-        fed += block.len();
+    if audio.is_empty() {
+        bail!("the recording holds no sample");
     }
-    let elapsed = started.elapsed();
-    #[expect(clippy::cast_precision_loss, reason = "a measure")]
-    let audio_s = fed as f64 / f64::from(SAMPLE_RATE);
-    println!(
-        "{audio_s:.0} s of audio in {:.2} s ({:.2} % of real time), {} events",
-        elapsed.as_secs_f64(),
-        if audio_s > 0.0 {
-            100.0 * elapsed.as_secs_f64() / audio_s
-        } else {
-            0.0
-        },
-        events.len()
-    );
-    Ok(())
-}
+    let vad = SileroVad::open(Path::new(model), &silero::vad_settings())?;
+    let mut detector = SpeechDetector::new(vad, &silero::detector_settings())?;
 
-/// One second of a quiet room: noise at -60 dBFS RMS.
-fn room() -> Vec<f32> {
-    let mut state: u32 = 0x9E37_79B9;
-    (0..SAMPLE_RATE)
-        .map(|_| {
-            state ^= state << 13;
-            state ^= state >> 17;
-            state ^= state << 5;
-            #[expect(clippy::cast_precision_loss, reason = "noise needs no precision")]
-            let uniform = state as f32 / u32::MAX as f32;
-            (uniform * 2.0 - 1.0) * 0.001_73
-        })
-        .collect()
+    let started = Instant::now();
+    let (mut events, mut found) = (Vec::new(), 0);
+    // Exactly `seconds` of audio, the recording looped.
+    let mut left = usize::try_from(u64::from(seconds) * u64::from(SAMPLE_RATE))?;
+    while left > 0 {
+        for block in audio.chunks(BLOCK) {
+            let block = &block[..block.len().min(left)];
+            detector.push(block, &mut events);
+            found += events.len();
+            events.clear();
+            left -= block.len();
+            if left == 0 {
+                break;
+            }
+        }
+    }
+    let elapsed = started.elapsed().as_secs_f64();
+    let share = if seconds == 0 {
+        0.0
+    } else {
+        100.0 * elapsed / f64::from(seconds)
+    };
+    println!("{seconds} s of audio in {elapsed:.2} s ({share:.2} % of real time), {found} events");
+    Ok(())
 }

@@ -16,15 +16,15 @@ pub enum HistoryError {
         /// Which setting, and the range it must be in.
         reason: &'static str,
     },
-    /// The range is empty or reversed.
-    #[error("empty audio range {start}..{end}")]
-    Empty {
+    /// The range is reversed.
+    #[error("reversed audio range {start}..{end}")]
+    Reversed {
         /// First sample asked for.
         start: u64,
         /// End of the range asked for.
         end: u64,
     },
-    /// The start of the range was already overwritten.
+    /// The start of the range was overwritten or cleared.
     #[error("audio from sample {start} is gone: the history starts at {oldest}")]
     TooOld {
         /// First sample asked for.
@@ -45,12 +45,15 @@ pub enum HistoryError {
 /// A ring of the last samples received, 16 kHz mono.
 ///
 /// A sample is named by its position: the number of samples received before
-/// it. The ring keeps the last `capacity` of them.
-#[derive(Clone, PartialEq)]
+/// it. The ring keeps the last `capacity` of them. Positions only grow, even
+/// across a clear, so a position read before still names the same sample.
+#[derive(Clone)]
 pub struct AudioHistory {
     ring: Vec<f32>,
     /// Samples received so far: the position of the next one.
     received: u64,
+    /// Position of the first sample received after the last clear.
+    cleared: u64,
 }
 
 impl std::fmt::Debug for AudioHistory {
@@ -58,7 +61,22 @@ impl std::fmt::Debug for AudioHistory {
         f.debug_struct("AudioHistory")
             .field("capacity", &self.ring.len())
             .field("received", &self.received)
-            .finish()
+            .field("oldest", &self.oldest())
+            .finish_non_exhaustive()
+    }
+}
+
+/// Equal when they keep the same capacity, positions and samples; what
+/// the ring holds outside the samples kept does not count.
+impl PartialEq for AudioHistory {
+    fn eq(&self, other: &Self) -> bool {
+        fn kept(history: &AudioHistory) -> impl Iterator<Item = f32> + '_ {
+            (history.oldest()..history.received).map(move |at| history.ring[history.index(at)])
+        }
+        self.ring.len() == other.ring.len()
+            && self.received == other.received
+            && self.oldest() == other.oldest()
+            && kept(self).eq(kept(other))
     }
 }
 
@@ -68,7 +86,7 @@ impl AudioHistory {
     /// # Errors
     ///
     /// [`HistoryError::InvalidSettings`] when `capacity` is zero.
-    pub fn new(capacity: usize) -> Result<Self, HistoryError> {
+    pub(crate) fn new(capacity: usize) -> Result<Self, HistoryError> {
         if capacity == 0 {
             return Err(HistoryError::InvalidSettings {
                 reason: "the history must keep at least one sample",
@@ -77,6 +95,7 @@ impl AudioHistory {
         Ok(Self {
             ring: vec![0.0; capacity],
             received: 0,
+            cleared: 0,
         })
     }
 
@@ -95,23 +114,21 @@ impl AudioHistory {
     /// Position of the oldest sample still kept.
     #[must_use]
     pub fn oldest(&self) -> u64 {
-        self.received.saturating_sub(self.capacity_u64())
+        self.received
+            .saturating_sub(self.capacity_u64())
+            .max(self.cleared)
     }
 
     /// Appends samples, overwriting the oldest ones past the capacity.
-    pub fn push(&mut self, samples: &[f32]) {
+    pub(crate) fn push(&mut self, samples: &[f32]) {
         let capacity = self.ring.len();
         // Only the last `capacity` samples can survive.
-        let skipped = samples.len().saturating_sub(capacity);
-        let kept = &samples[skipped..];
-        let mut at = self.index(self.received + skipped as u64);
-        let mut rest = kept;
-        while !rest.is_empty() {
-            let n = rest.len().min(capacity - at);
-            self.ring[at..at + n].copy_from_slice(&rest[..n]);
-            rest = &rest[n..];
-            at = 0;
-        }
+        let kept = &samples[samples.len().saturating_sub(capacity)..];
+        let at = self.index(self.received + (samples.len() - kept.len()) as u64);
+        // At most two copies: up to the end of the ring, then from its start.
+        let (first, second) = kept.split_at(kept.len().min(capacity - at));
+        self.ring[at..at + first.len()].copy_from_slice(first);
+        self.ring[..second.len()].copy_from_slice(second);
         self.received += samples.len() as u64;
     }
 
@@ -119,13 +136,14 @@ impl AudioHistory {
     ///
     /// # Errors
     ///
-    /// [`HistoryError::Empty`] for an empty range, [`HistoryError::TooOld`]
-    /// when its start was overwritten and [`HistoryError::NotYet`] when its
-    /// end was not received yet. Nothing is appended then.
+    /// [`HistoryError::Reversed`] for a reversed range,
+    /// [`HistoryError::TooOld`] when its start was overwritten or cleared and
+    /// [`HistoryError::NotYet`] when its end was not received yet. Nothing
+    /// is appended then; an empty range appends nothing.
     pub fn read(&self, range: Range<u64>, out: &mut Vec<f32>) -> Result<(), HistoryError> {
         let Range { start, end } = range;
-        if end <= start {
-            return Err(HistoryError::Empty { start, end });
+        if end < start {
+            return Err(HistoryError::Reversed { start, end });
         }
         if start < self.oldest() {
             return Err(HistoryError::TooOld {
@@ -139,6 +157,9 @@ impl AudioHistory {
                 received: self.received,
             });
         }
+        if start == end {
+            return Ok(());
+        }
         let (from, to) = (self.index(start), self.index(end));
         if from < to {
             out.extend_from_slice(&self.ring[from..to]);
@@ -151,9 +172,9 @@ impl AudioHistory {
         Ok(())
     }
 
-    /// Forgets every sample: positions start again from zero.
-    pub fn clear(&mut self) {
-        self.received = 0;
+    /// Forgets every sample; positions go on from where they were.
+    pub(crate) fn clear(&mut self) {
+        self.cleared = self.received;
     }
 
     fn capacity_u64(&self) -> u64 {
@@ -233,19 +254,48 @@ mod tests {
                 received: 6
             })
         );
+        #[expect(clippy::reversed_empty_ranges, reason = "the case under test")]
+        let reversed = 5..4;
         assert_eq!(
-            read(&history, 4..4),
-            Err(HistoryError::Empty { start: 4, end: 4 })
+            read(&history, reversed),
+            Err(HistoryError::Reversed { start: 5, end: 4 })
         );
+        assert_eq!(read(&history, 4..4), Ok(Vec::new()));
     }
 
+    /// A position read before the clear names no other sample after it.
     #[test]
-    fn clear_starts_positions_again() {
+    fn clear_forgets_the_samples_and_keeps_the_positions() {
         let mut history = AudioHistory::new(4).expect("a capacity");
         history.push(&ramp(0..6));
         history.clear();
-        assert_eq!((history.received(), history.oldest()), (0, 0));
-        history.push(&ramp(7..9));
-        assert_eq!(read(&history, 0..2), Ok(ramp(7..9)));
+        assert_eq!((history.received(), history.oldest()), (6, 6));
+        assert_eq!(
+            read(&history, 3..6),
+            Err(HistoryError::TooOld {
+                start: 3,
+                oldest: 6
+            })
+        );
+        history.push(&ramp(6..8));
+        assert_eq!(read(&history, 6..8), Ok(ramp(6..8)));
+    }
+
+    #[test]
+    fn samples_no_longer_kept_do_not_count_in_equality() {
+        // Two histories at position 6 that keep the same two samples, one
+        // with different samples overwritten in its ring.
+        let mut a = AudioHistory::new(4).expect("a capacity");
+        a.push(&ramp(0..6));
+        let mut b = AudioHistory::new(4).expect("a capacity");
+        b.push(&[9.0; 4]);
+        b.push(&ramp(4..6));
+        a.clear();
+        b.clear();
+        a.push(&ramp(6..8));
+        b.push(&ramp(6..8));
+        assert_eq!(a, b);
+        b.push(&[0.0]);
+        assert_ne!(a, b);
     }
 }

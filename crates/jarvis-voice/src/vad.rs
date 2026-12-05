@@ -7,6 +7,8 @@
 //! ([`SileroVad`](crate::SileroVad)); if the bench (JAR-84) keeps another
 //! one, only the implementation of [`Vad`] changes.
 
+use std::time::Duration;
+
 /// Sample rate of the audio the voice chain works on: 16 kHz mono, `f32` in
 /// `[-1, 1]`.
 pub const SAMPLE_RATE: u32 = 16_000;
@@ -33,12 +35,7 @@ pub trait Vad: Send {
     fn reset(&mut self);
 }
 
-impl<V: Vad + ?Sized> Vad for Box<V> {
-    fn detect(&mut self, frame: &Frame) -> bool {
-        (**self).detect(frame)
-    }
-
-    fn reset(&mut self) {
-        (**self).reset();
-    }
+/// Samples in `duration` at `rate`, rounded down; `None` past `usize`.
+pub(crate) fn samples_in(duration: Duration, rate: u32) -> Option<usize> {
+    usize::try_from(duration.as_micros() * u128::from(rate) / 1_000_000).ok()
 }

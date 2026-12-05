@@ -17,6 +17,10 @@ use std::f64::consts::PI;
 use std::sync::Arc;
 use std::time::Duration;
 
+#[path = "support/audio.rs"]
+mod audio;
+
+use audio::rms;
 use jarvis_protocol::{AudioDevice, VoiceHealth};
 use jarvis_voice::{
     AudioBackend, AudioCapture, CaptureError, CaptureSettings, InputDevice, SampleSink,
@@ -134,10 +138,6 @@ fn stereo_sine(freq: f64, rate: u32, seconds: f64) -> Vec<f32> {
             [(s + noise) as f32, (s - noise) as f32]
         })
         .collect()
-}
-
-fn rms(x: &[f32]) -> f32 {
-    (x.iter().map(|v| v * v).sum::<f32>() / x.len() as f32).sqrt()
 }
 
 #[test]
