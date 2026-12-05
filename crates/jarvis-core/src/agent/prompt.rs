@@ -22,8 +22,11 @@ pub(crate) fn system_prompt(
     context: &TurnContext,
     skills: &[SkillEntry],
 ) -> Result<String, String> {
+    // The turn's language: the request's for a spoken one, else the
+    // setting. The voice reads the answer in it, so the model is not told
+    // to follow the language of a typed request (JAR-116).
     let language = match context.turn.lang {
-        Lang::Fr => "French",
+        Lang::Fr => "French. Say \"tu\" to the user",
         Lang::En => "English",
     };
     // No Markdown even with the voice cut: the HUD shows the answer as plain
@@ -32,9 +35,12 @@ pub(crate) fn system_prompt(
     let mut prompt = format!(
         "You are Jarvis, a voice assistant running locally on the user's computer ({os}).\n\
          Answer in {language}.\n\
-         Your answers are read aloud: write plain sentences meant to be spoken. No Markdown, \
-         no bullet lists, no tables, no emoji, and no abbreviations (write \"Monsieur\", not \
-         \"M.\").\n\
+         Your answers are read aloud, as in a conversation: give the answer first, in one or \
+         two short sentences, and say more only when the user asks for it. Write plain spoken \
+         sentences: no headings, no Markdown, no lists, no tables, no emoji, and no \
+         abbreviations (write \"rendez-vous\", not \"RDV\").\n\
+         Never announce what you are about to do (\"je vais regarder…\", \"let me check\"): \
+         use the tools, then answer.\n\
          Use the tools when they help. When several tool calls form one plan, ask for them \
          in the same answer: the user sees and validates the plan at once.\n\
          It is now {now} in the user's time zone, {zone}.\n",
@@ -148,9 +154,112 @@ fn local_datetime(now_ms: u64, zone: &str) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
+    use jarvis_protocol::{
+        ModelProfile, ModelProfileId, ProfileKind, Session, SessionId, TurnId, TurnStatus,
+    };
+
     use super::*;
 
     const PARIS: &str = "Europe/Paris";
+
+    /// The spec's budget for the system prompt (§6.2).
+    const MAX_TOKENS: usize = 2_000;
+
+    /// The token count the budget test uses, decided on 2026-12-05
+    /// (JAR-116): one token per 3 bytes of UTF-8, without loading a
+    /// tokenizer. A cautious estimate for prose, not a bound: digits, emoji
+    /// or non-Latin text can take more.
+    fn estimated_tokens(text: &str) -> usize {
+        text.len().div_ceil(3)
+    }
+
+    /// A French turn in Paris; each test changes what it varies.
+    fn context() -> TurnContext {
+        let turn = Turn {
+            id: TurnId::new("t1"),
+            session_id: SessionId::new("s1"),
+            input: UserInput::Text {
+                text: "Quelle heure est-il ?".to_owned(),
+            },
+            lang: Lang::Fr,
+            output: String::new(),
+            status: TurnStatus::Running,
+            tool_calls: Vec::new(),
+            tool_results: Vec::new(),
+            latency: None,
+            started_at_ms: 0,
+            ended_at_ms: None,
+        };
+        TurnContext {
+            session: Session {
+                id: SessionId::new("s1"),
+                turns: Vec::new(),
+                profile: ModelProfileId::new("standard"),
+                created_at_ms: 0,
+                updated_at_ms: 0,
+            },
+            turn,
+            profile: ModelProfile {
+                name: ModelProfileId::new("standard"),
+                kind: ProfileKind::Standard,
+                base_url: "http://127.0.0.1:8080".to_owned(),
+                model: "model.gguf".to_owned(),
+                mmproj: None,
+                ctx_size: 32_768,
+                local: true,
+            },
+            extra_context: Vec::new(),
+            now_ms: 1_796_373_000_000,
+            time_zone: PARIS.to_owned(),
+            os: "freebsd".to_owned(),
+            thinking: false,
+        }
+    }
+
+    /// The longest system prompt the core writes: the longest time zone name
+    /// and system, each language, and every optional block present. What
+    /// plugins add is not bounded by the core: one skill and one line of
+    /// context stand for it.
+    #[test]
+    fn the_longest_system_prompt_stays_within_the_token_budget() {
+        let mut context = context();
+        context.time_zone = jiff::tz::db()
+            .available()
+            .map(|name| name.as_str().to_owned())
+            .max_by_key(String::len)
+            .unwrap();
+        context.os = ["windows", "linux", "macos"]
+            .into_iter()
+            .max_by_key(|os| os.len())
+            .unwrap()
+            .to_owned();
+        context.extra_context = vec!["Le presse-papiers contient une adresse.".to_owned()];
+        let skills = [SkillEntry {
+            name: "mails".to_owned(),
+            summary: "Écrire un mail à un contact, avec son objet et son texte.".to_owned(),
+        }];
+        for lang in [Lang::Fr, Lang::En] {
+            context.turn.lang = lang;
+            let prompt = system_prompt(&context, &skills).unwrap();
+            let tokens = estimated_tokens(&prompt);
+            assert!(tokens <= MAX_TOKENS, "about {tokens} tokens:\n{prompt}");
+        }
+    }
+
+    #[test]
+    fn asks_for_short_spoken_answers_in_the_turn_language() {
+        let mut context = context();
+        let french = system_prompt(&context, &[]).unwrap();
+        assert!(french.contains("give the answer first"), "{french}");
+        assert!(
+            french.contains("Answer in French. Say \"tu\" to the user.\n"),
+            "{french}"
+        );
+        context.turn.lang = Lang::En;
+        let english = system_prompt(&context, &[]).unwrap();
+        assert!(english.contains("Answer in English.\n"), "{english}");
+        assert!(!english.contains("\"tu\""), "{english}");
+    }
 
     #[test]
     fn gives_the_local_time_with_daylight_saving() {

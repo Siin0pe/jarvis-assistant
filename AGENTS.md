@@ -93,6 +93,7 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 - **Make a start failure visible without a console, and refuse a `RUST_LOG` word that is not a level**: a release build on Windows (`windows_subsystem = "windows"`) has no stderr, so an error before the logger existed left no trace; `main` shows it in a native message box (`rfd`), and a panic hook installed after `logs::init` logs panics (Tauri panics in `run_return` when it cannot create its window). `EnvFilter` reads a bare word such as `debg` as a target with every level and then drops the `info` default, so nothing was logged; `logs::filter` refuses it.
 - **Give a native library to its build script yourself in CI, checked by SHA-256** (`.github/actions/sherpa-onnx`, ADR-0025): `sherpa-onnx-sys` downloads into `target/` with no checksum and reuses any `lib/` folder there, and rust-cache keeps the folders of unknown `target/` folders but deletes their files, so a restored cache linked against an empty folder. `jarvis-voice`'s build script fails in CI without `SHERPA_ONNX_LIB_DIR`.
 - **Link native libraries built with Rust's C runtime**: the Windows sherpa-onnx libraries of the build script's download use the static one (`MT`) and the linker warned LNK4098; CI takes the `MD` archive. `/NODEFAULTLIB:libcmt` for every Windows binary (`.cargo/config.toml`) left `__chkstk` unresolved in `jarvis-shell`; only `jarvis-voice`'s own binaries get it, for local builds.
+- **An instruction in the system prompt agrees with what the core does with the answer**: asking the model to answer in a typed request's language would have had it read by the voice of `Turn::lang`, the setting's language (found in review, JAR-116). The prompt says `Answer in {lang}`, the turn's language.
 
 ## Numbers from the specification
 
@@ -107,6 +108,7 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 | Conversation paused after silence | 1 min (`autoPauseMs`) | EF-28; decided 2026-12-05 (JAR-15) |
 | Agent loop | 12 steps max, 30 s per tool, one retry on a malformed call | §6.2 |
 | System prompt | ≤ 2,000 tokens | §6.2 |
+| Token count of the system prompt budget test | 1 token per 3 bytes of UTF-8, no tokenizer | decided 2026-12-05 (JAR-116) |
 | Context | 32,768 tokens, history summarized past 24,000 | §6.3 |
 | Model cold start | < 60 s | §6.3 |
 | Model server start | `/health` every 500 ms while loading, 120 s at most, `starting` shown meanwhile | ADR-0013 |
