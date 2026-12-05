@@ -17,16 +17,19 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, bail};
 use jarvis_core::{
-    AgentLoop, Clock, CoreToolsOnly, EventBus, NoPlugins, Orchestrator, OrchestratorConfig,
+    AgentLoop, Clock, EventBus, NoPlugins, Orchestrator, OrchestratorConfig, PermissionGate,
     ProfileManager, Profiles,
 };
 use jarvis_model::{
     LaunchSpec, Launcher, LlamaClient, LlamaServerConfig, LlamaServerManager, LocalModel,
 };
-use jarvis_protocol::ModelServer;
-use jarvis_storage::{Config, ConfigProfiles, DataDir, Database};
+use jarvis_protocol::{ModelServer, PermissionSettings, ValidationMode};
+use jarvis_storage::{
+    Config, ConfigPermissions, ConfigProfiles, DataDir, Database, load_permissions,
+};
 
 use crate::no_voice::NoVoice;
+use crate::system_paths::{SystemPaths, default_protected_folders};
 
 /// Environment variable naming the llama-server program, for a development
 /// build: a release ships it next to Jarvis, as a Tauri sidecar (spec §6.8).
@@ -57,6 +60,7 @@ pub struct Jarvis {
     bus: EventBus,
     profiles: Arc<ProfileManager>,
     server: Arc<LlamaServerManager>,
+    permissions: PermissionGate,
 }
 
 impl std::fmt::Debug for Jarvis {
@@ -111,6 +115,7 @@ impl Jarvis {
             .context("model server")?,
         );
         let bus = EventBus::new();
+        let permissions = permission_gate(data, &bus)?;
         let profiles = Arc::new(
             ProfileManager::new(
                 Arc::clone(&server) as Arc<dyn ModelServer>,
@@ -134,7 +139,7 @@ impl Jarvis {
         let engine = AgentLoop::new(
             Arc::new(model),
             Arc::new(NoPlugins),
-            Arc::new(CoreToolsOnly),
+            Arc::new(permissions.clone()),
         );
         tracing::info!("voice off: no voice chain yet");
         tracing::info!("plugins off: no plugin host yet, only the core's tools run");
@@ -157,6 +162,7 @@ impl Jarvis {
             bus,
             profiles,
             server,
+            permissions,
         })
     }
 
@@ -164,6 +170,13 @@ impl Jarvis {
     #[must_use]
     pub fn orchestrator(&self) -> &Arc<Orchestrator> {
         &self.orchestrator
+    }
+
+    /// The permission gate: `permission.decide`, `permission.settings` and
+    /// `permission.update` go to it (JAR-17).
+    #[must_use]
+    pub fn permissions(&self) -> &PermissionGate {
+        &self.permissions
     }
 
     /// The event bus: the HUD subscribes to it (JAR-17).
@@ -193,6 +206,34 @@ impl Jarvis {
             tracing::warn!(error = %err, "model server did not stop cleanly");
         }
     }
+}
+
+/// The permission gate, on `permissions.toml` or, before it exists, the
+/// spec's defaults: confirmations for the sensitive actions, this system's
+/// protected folders (JAR-8, ADR-0024).
+fn permission_gate(data: &DataDir, bus: &EventBus) -> anyhow::Result<PermissionGate> {
+    let file = data.permissions_file();
+    let settings = load_permissions(&file)
+        .with_context(|| format!("permissions: cannot read {}", file.display()))?
+        .unwrap_or_else(|| PermissionSettings {
+            revision: 0,
+            validation: ValidationMode::default(),
+            rules: Vec::new(),
+            protected_folders: default_protected_folders(),
+        });
+    PermissionGate::new(
+        bus.clone(),
+        Arc::new(SystemPaths),
+        Arc::new(ConfigPermissions::new(&file)),
+        &data.root().to_string_lossy(),
+        settings,
+    )
+    .with_context(|| {
+        format!(
+            "permissions: a protected folder of {} cannot be resolved",
+            file.display()
+        )
+    })
 }
 
 /// The system's wall clock, for the core (JAR-61).

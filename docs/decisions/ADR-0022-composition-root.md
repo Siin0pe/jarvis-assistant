@@ -1,6 +1,6 @@
 # ADR-0022: The shell assembles Jarvis
 
-- Status: Accepted
+- Status: Accepted; the `CoreToolsOnly` stand-in (point 3) superseded by [ADR-0024](ADR-0024-permission-gate.md)
 - Date: 2026-12-05
 - Tickets: JAR-62
 - Supersedes: in [ADR-0018](ADR-0018-profile-manager.md), the `load` of the `ProfileStore` port (point 2)

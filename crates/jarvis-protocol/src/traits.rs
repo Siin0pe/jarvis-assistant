@@ -342,10 +342,25 @@ pub trait ProfileStore: Send + Sync {
     fn save_active(&self, profile: &ModelProfileId) -> Result<(), StoreError>;
 }
 
-/// Errors of a [`ProfileStore`].
+/// Where the core's `PermissionGate` (JAR-8) records the permission
+/// settings (`permissions.toml`, §6.6) when they change: an "always allow"
+/// answer or `permission.update`. Implemented by `jarvis-storage`; the
+/// settings themselves are read once at start and given to the gate.
+///
+/// Small, blocking file I/O: an async caller runs it on a blocking thread.
+pub trait PermissionStore: Send + Sync {
+    /// Writes `settings`, replacing the file atomically.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Write`] when the file cannot be written.
+    fn save(&self, settings: &crate::PermissionSettings) -> Result<(), StoreError>;
+}
+
+/// Errors of a [`ProfileStore`] or a [`PermissionStore`].
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum StoreError {
-    /// The active profile cannot be recorded.
-    #[error("cannot record the active profile: {0}")]
+    /// The settings cannot be written.
+    #[error("cannot write the settings: {0}")]
     Write(String),
 }
