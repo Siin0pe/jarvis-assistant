@@ -6,9 +6,9 @@ import type { QuietHours } from "./QuietHours";
  * Settings of Jarvis itself, in `config.toml` (`settings.get`,
  * `settings.update`). Plugins have their own (`plugin.settings`).
  *
- * A missing field takes its default, so a file saved by an older Jarvis
- * stays readable; a present value is kept as it is, and an unknown field
- * is refused.
+ * Every field is required on the wire: `settings.update` never resets a
+ * setting it left out. `config.toml` fills its missing keys with the
+ * defaults when it is read (`jarvis-storage`).
  */
 export type CoreSettings = { 
 /**

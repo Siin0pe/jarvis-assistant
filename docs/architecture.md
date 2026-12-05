@@ -57,7 +57,7 @@ Status: **built** (JAR-3, cache policy and change detection by JAR-40, Linux and
 
 ## Internal protocol (spec §6.7)
 
-Status: **built** in `jarvis-protocol` (JAR-2). Protocol version 4 (JAR-4 moved `ModelProfile` and `PermissionRule` to `camelCase`; JAR-64 made `turn.submit` carry only text; JAR-69 made `history.list` page with a cursor).
+Status: **built** in `jarvis-protocol` (JAR-2). Protocol version 5 (JAR-4 moved `ModelProfile` and `PermissionRule` to `camelCase`; JAR-64 made `turn.submit` carry only text; JAR-69 made `history.list` page with a cursor; JAR-105 split the listening delays of `CoreSettings` and added `voiceOutput`).
 
 Types are defined once in Rust (serde) and generated in TypeScript for the HUD in `crates/jarvis-shell/src/lib/protocol/` by `cargo test` ([ADR-0006](decisions/ADR-0006-typescript-bindings-ts-rs.md)).
 On the wire: messages are tagged with `type` (the names below), other enums are `snake_case` strings, fields are `camelCase` everywhere, in `config.toml`, `permissions.toml` and the plugin manifest too (checked when `jarvis-protocol` builds); identifiers are strings.
@@ -213,7 +213,7 @@ The model can also open a HUD view (`ui.show`: full screen, orb, settings, histo
 
 ## Settings
 
-The settings screen reads and writes `CoreSettings` (`settings.get` / `settings.update`, with a revision like the permission settings): answer language, silence after « Jarvis » alone before rest (`idleTimeoutMs`, §6.1, 8 s), automatic pause of a conversation (`autoPauseMs`, EF-28, 1 min), follow-up window (`followUpMs`, 20 s), wake word sensitivity, microphone (`audio.devices`), voices by language, thinking mode, quiet hours, update check, reduced motion. Plugin settings (`plugin.settings`) and permission settings (`permission.settings`) have their own commands. Voice off (EF-14) is global and kept across sessions (`voiceOutput`, read at start from JAR-102). A missing key of `config.toml` takes its default, so a file saved by an older Jarvis stays readable.
+The settings screen reads and writes `CoreSettings` (`settings.get` / `settings.update`, with a revision like the permission settings): answer language, silence after « Jarvis » alone before rest (`idleTimeoutMs`, §6.1, 8 s), automatic pause of a conversation (`autoPauseMs`, EF-28, 1 min), follow-up window (`followUpMs`, 20 s), wake word sensitivity, microphone (`audio.devices`), voices by language, thinking mode, quiet hours, update check, reduced motion. Plugin settings (`plugin.settings`) and permission settings (`permission.settings`) have their own commands. Voice off (EF-14) is global and kept across sessions (`voiceOutput`, read at start from JAR-102). A key missing from the `settings` of `config.toml` takes its default, so a file saved by an older Jarvis stays readable; a present value is kept, so a file saved with the old 6 s follow-up keeps it. `settings.update` still needs every field.
 
 ## Storage
 

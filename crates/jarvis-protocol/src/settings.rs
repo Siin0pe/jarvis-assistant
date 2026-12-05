@@ -21,15 +21,15 @@ pub struct QuietHours {
 /// Settings of Jarvis itself, in `config.toml` (`settings.get`,
 /// `settings.update`). Plugins have their own (`plugin.settings`).
 ///
-/// A missing field takes its default, so a file saved by an older Jarvis
-/// stays readable; a present value is kept as it is, and an unknown field
-/// is refused.
+/// Every field is required on the wire: `settings.update` never resets a
+/// setting it left out. `config.toml` fills its missing keys with the
+/// defaults when it is read (`jarvis-storage`).
 #[allow(
     clippy::struct_excessive_bools,
     reason = "independent on/off settings, one switch each on the settings screen"
 )]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct CoreSettings {
     /// Version of the settings; `settings.update` is refused with

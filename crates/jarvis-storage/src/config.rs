@@ -14,7 +14,8 @@ use jarvis_protocol::{
     CoreSettings, ModelProfile, ModelProfileId, PermissionSettings, SavedProfiles,
 };
 use serde::de::DeserializeOwned;
-use serde::{Deserialize, Serialize};
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::error::{Result, StorageError};
 
@@ -26,8 +27,9 @@ pub struct Config {
     /// The profile in use (`profile.select`); `None` uses the first one.
     #[serde(default)]
     pub active_profile: Option<ModelProfileId>,
-    /// Settings of Jarvis itself.
-    #[serde(default)]
+    /// Settings of Jarvis itself; a missing key takes its default, so a file
+    /// saved by an older Jarvis stays readable.
+    #[serde(default, deserialize_with = "settings_with_defaults")]
     pub settings: CoreSettings,
     /// Model profiles (EF-12).
     #[serde(default)]
@@ -64,6 +66,18 @@ impl Config {
     pub fn save(&self, path: &Path) -> Result<()> {
         write_toml(path, self)
     }
+}
+
+/// Parses the `settings` table over the default settings: a key the file
+/// lacks takes its default, a present value is kept, and an unknown key is
+/// still refused by [`CoreSettings`], which requires every field on the wire.
+fn settings_with_defaults<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<CoreSettings, D::Error> {
+    let saved = toml::Table::deserialize(deserializer)?;
+    let mut settings = toml::Table::try_from(CoreSettings::default()).map_err(D::Error::custom)?;
+    settings.extend(saved);
+    settings.try_into().map_err(D::Error::custom)
 }
 
 /// Reads `permissions.toml`; `None` when the file does not exist yet, so the
@@ -302,8 +316,17 @@ reducedMotion = false
                 ..CoreSettings::default()
             }
         );
-        assert_eq!(settings.auto_pause_ms, 60_000);
-        assert!(settings.voice_output);
+    }
+
+    #[test]
+    fn unknown_settings_key_is_refused() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("config.toml");
+        fs::write(&path, "[settings]\nwakeWord = \"Friday\"\n").unwrap();
+        assert!(matches!(
+            Config::load(&path),
+            Err(StorageError::TomlRead { .. })
+        ));
     }
 
     #[test]

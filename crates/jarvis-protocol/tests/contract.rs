@@ -382,20 +382,10 @@ fn core_settings_listening_delays() {
 }
 
 #[test]
-fn core_settings_take_the_default_of_a_missing_field_only() {
-    // Settings saved before JAR-105: no `autoPauseMs` nor `voiceOutput`,
-    // and the old follow-up of 6 s, which is kept as it is.
+fn core_settings_refuse_a_missing_field() {
+    // `settings.update` comes from the webview: a field it left out is an
+    // error, never a reset to the default. `config.toml` fills its own gaps.
     let mut value = serde_json::to_value(CoreSettings::default()).unwrap();
-    let object = value.as_object_mut().unwrap();
-    object.remove("autoPauseMs");
-    object.remove("voiceOutput");
-    object.insert("followUpMs".into(), json!(6_000));
-    let settings: CoreSettings = serde_json::from_value(value).unwrap();
-    assert_eq!(
-        settings,
-        CoreSettings {
-            follow_up_ms: 6_000,
-            ..CoreSettings::default()
-        }
-    );
+    value.as_object_mut().unwrap().remove("voiceOutput");
+    assert!(serde_json::from_value::<CoreSettings>(value).is_err());
 }
