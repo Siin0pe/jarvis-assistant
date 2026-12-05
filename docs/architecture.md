@@ -94,6 +94,8 @@ Status: **built** in `jarvis-core` (`Orchestrator`, `EventBus`, JAR-47; [ADR-001
 6. Barge-in, "stop", `turn.interrupt` or a new request: the model request, the running tools and the speech stop, the turn ends as interrupted within 200 ms (spec §6.2) with its partial answer kept, open cards close, and a new request starts the next turn in the same session. `speech.stop` only silences the current answer.
 7. `turn.ended` carries the latency measures; the session is saved.
 
+Direct commands (JAR-113, built): `DirectCommand::recognize` reads a final utterance that is nothing but a command, in French or English, whatever its case, punctuation, apostrophes and a « Jarvis » before or after it: interrupt (« stop », « tais-toi », « attends »), close the follow-up window (« merci », « c'est bon », « thanks »), pause, end the session (« arrête d'écouter », « au revoir », « goodbye »), repeat, shorter, and yes / no. Anything longer goes to the model (« stop, en fait cherche-moi… »). Only the interrupt is run today, without asking the model; the others still go to the model until the listening states (JAR-106), the follow-up window (JAR-107) and the commands' actions (JAR-114) are built.
+
 ## Agent loop
 
 Status: **built** (JAR-44 chat client, JAR-45 sentence splitter, JAR-46 loop, JAR-47 orchestrator and event bus). Custom loop in Rust behind the `Engine` trait ([ADR-0003](decisions/ADR-0003-custom-agent-loop.md)); its ports and guards: [ADR-0015](decisions/ADR-0015-agent-loop-ports-and-guards.md).

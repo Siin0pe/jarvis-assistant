@@ -87,6 +87,28 @@ async fn stop_ends_the_turn_without_asking_the_model() {
 }
 
 #[tokio::test]
+async fn a_direct_command_not_run_yet_still_goes_to_the_model() {
+    // Pause, end of session, repeat, shorter and yes / no are recognized
+    // (JAR-113) but run only with JAR-106, JAR-107 and JAR-114.
+    let mut s = setup(vec![says(&["D'accord."])], FakeTools::new(&[]), true);
+    let _listener = s.orchestrator.listen().unwrap();
+    s.voice.emit(said("Jarvis, pause.", Lang::Fr));
+
+    let started = next(&mut s.events).await;
+    assert_eq!(
+        started.event,
+        Event::TurnStarted {
+            input: UserInput::Voice {
+                text: "Jarvis, pause.".into(),
+                lang: Lang::Fr
+            }
+        }
+    );
+    until_ended(&mut s.events, started.turn_id.as_ref().unwrap()).await;
+    assert_eq!(s.model.requests().len(), 1);
+}
+
+#[tokio::test]
 async fn a_barge_in_ends_the_turn() {
     let mut s = setup(
         vec![Answer::Hang(text(&["Il fait"]))],

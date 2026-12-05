@@ -20,7 +20,6 @@ mod ports;
 mod speech;
 mod state;
 mod turn;
-mod utterance;
 mod voice;
 
 pub use config::OrchestratorConfig;
