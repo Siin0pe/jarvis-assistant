@@ -55,11 +55,7 @@ pub fn run() -> anyhow::Result<i32> {
         .manage(Arc::clone(&jarvis))
         .setup(move |app| {
             let sink = shortcuts::to_core(Arc::clone(starting.orchestrator()));
-            shortcuts::start(
-                shortcuts::Support::of_session(),
-                || shortcuts::PluginKeys::open(app.handle()),
-                &sink,
-            );
+            shortcuts::start(|| shortcuts::PluginKeys::open(app.handle()), &sink);
             tauri::async_runtime::spawn(async move {
                 if let Err(err) = starting.start().await {
                     tracing::error!(error = %format!("{err:#}"), "the model did not start");

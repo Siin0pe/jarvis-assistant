@@ -20,23 +20,11 @@ use tokio::sync::mpsc;
 mod linux;
 mod plugin;
 
-#[cfg(target_os = "linux")]
-use linux as system;
-
-/// Windows and macOS give global shortcuts to every session.
-#[cfg(not(target_os = "linux"))]
-mod system {
-    /// Never: the shortcuts are always there.
-    pub(super) fn unavailable() -> Option<&'static str> {
-        None
-    }
-}
-
 pub(crate) use plugin::PluginKeys;
 
 /// One shortcut: its keys, in the syntax of `global-hotkey`, and the
 /// command a press sends.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug)]
 pub(crate) struct Shortcut {
     /// The keys, such as `Control+Space`.
     pub(crate) keys: &'static str,
@@ -79,61 +67,25 @@ pub(crate) trait GlobalKeys {
     fn register(&self, keys: &str, on_press: OnPress) -> anyhow::Result<()>;
 }
 
-/// Whether this session can have global shortcuts.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Support {
-    /// They can be registered.
-    Available,
-    /// They cannot; the reason is logged.
-    Unavailable(&'static str),
-}
-
-impl Support {
-    /// The support of the running session, from the system: a Wayland
-    /// session has none.
-    pub(crate) fn of_session() -> Self {
-        system::unavailable().map_or(Self::Available, Self::Unavailable)
-    }
-}
-
-/// What [`start`] did.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Started {
-    /// The session has no global shortcut: nothing was tried.
-    Unavailable,
-    /// The system's shortcuts could not be opened.
-    Failed,
-    /// This many shortcuts of [`SHORTCUTS`] were registered; the others
-    /// were refused, each logged.
-    Registered(usize),
-}
-
-/// Registers [`SHORTCUTS`] when `support` allows it, opening the system's
-/// shortcuts with `open` only then; each press sends its command to
-/// `sink`. Nothing here fails the start: a refusal is logged.
-pub(crate) fn start<K: GlobalKeys>(
-    support: Support,
-    open: impl FnOnce() -> anyhow::Result<K>,
-    sink: &CommandSink,
-) -> Started {
-    if let Support::Unavailable(reason) = support {
-        tracing::warn!(
-            reason,
-            "global shortcuts off: use the wake word or the HUD instead"
-        );
-        return Started::Unavailable;
-    }
+/// Registers [`SHORTCUTS`] on the system's shortcuts, opened by `open`;
+/// each press sends its command to `sink`. Nothing here fails the start:
+/// shortcuts that cannot open (a Wayland session) or a refused one are
+/// logged.
+pub(crate) fn start<K: GlobalKeys>(open: impl FnOnce() -> anyhow::Result<K>, sink: &CommandSink) {
     let keys = match open() {
         Ok(keys) => keys,
         Err(err) => {
-            tracing::warn!(error = %format!("{err:#}"), "global shortcuts off");
-            return Started::Failed;
+            tracing::warn!(
+                error = %format!("{err:#}"),
+                "global shortcuts off: use the wake word or the HUD instead"
+            );
+            return;
         }
     };
     let mut registered = 0;
     for shortcut in SHORTCUTS {
         let sink = Arc::clone(sink);
-        let command = shortcut.command.clone();
+        let command = shortcut.command;
         match keys.register(shortcut.keys, Box::new(move || sink(command.clone()))) {
             Ok(()) => registered += 1,
             Err(err) => tracing::warn!(
@@ -148,7 +100,6 @@ pub(crate) fn start<K: GlobalKeys>(
     } else {
         tracing::info!(registered, "global shortcuts registered");
     }
-    Started::Registered(registered)
 }
 
 /// A sink that hands each command to `orchestrator`, in order (see
@@ -251,8 +202,7 @@ mod tests {
     fn each_press_sends_its_listen_command() {
         let keys = FakeKeys::default();
         let (sink, sent) = recording();
-        let started = start(Support::Available, || Ok(&keys), &sink);
-        assert_eq!(started, Started::Registered(3));
+        start(|| Ok(&keys), &sink);
         assert_eq!(
             keys.keys(),
             ["Control+Space", "Control+Shift+KeyP", "Control+Shift+KeyS"]
@@ -279,33 +229,20 @@ mod tests {
     fn a_refused_shortcut_leaves_the_others() {
         let keys = FakeKeys::refusing("Control+Shift+KeyP");
         let (sink, sent) = recording();
-        let started = start(Support::Available, || Ok(&keys), &sink);
-        assert_eq!(started, Started::Registered(2));
+        start(|| Ok(&keys), &sink);
         assert_eq!(keys.keys(), ["Control+Space", "Control+Shift+KeyS"]);
         keys.press("Control+Shift+KeyS");
         assert_eq!(*sent.lock(), [Command::ListenStop]);
     }
 
     #[test]
-    fn an_unavailable_session_tries_nothing() {
-        let (sink, _) = recording();
-        let started = start(
-            Support::Unavailable("no shortcuts here"),
-            || -> anyhow::Result<&FakeKeys> { panic!("the system's shortcuts were opened") },
-            &sink,
-        );
-        assert_eq!(started, Started::Unavailable);
-    }
-
-    #[test]
     fn shortcuts_that_cannot_open_do_not_stop_the_start() {
-        let (sink, _) = recording();
-        let started = start(
-            Support::Available,
-            || -> anyhow::Result<&FakeKeys> { bail!("no display") },
+        let (sink, sent) = recording();
+        start(
+            || -> anyhow::Result<&FakeKeys> { bail!("a Wayland session") },
             &sink,
         );
-        assert_eq!(started, Started::Failed);
+        assert!(sent.lock().is_empty());
     }
 
     #[tokio::test]
