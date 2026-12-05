@@ -28,7 +28,7 @@ The chat client is built (JAR-44, `LlamaClient`). Checked in the [server README]
 - 🧪 **Qwen3 is not among the native tool-call formats** of the function-calling doc: it falls back to the generic format. S1 measures how reliable that is.
 - 🧪 Tool names with a dot (`files.delete`): OpenAI restricts function names to letters, digits, `_` and `-`; whether llama-server's templates accept dots is to check in S1. The loop (JAR-46) can map names if needed.
 - 🧪 Whether llama-server stops generating when the client closes the connection (interruption, < 200 ms): to measure in S1 and JAR-47.
-- 🧪 **System prompt size** (spec: ≤ 2,000 tokens): the loop's prompt is short, but the skills list grows with the plugins. Count it with llama-server's tokenizer (`/v1/chat/completions/input_tokens`) in S1. A guard exists since JAR-116: a unit test bounds the core's longest prompt at one token per 3 bytes; the skills and context plugins add are not bounded yet.
+- 🧪 **System prompt size** (spec: ≤ 2,000 tokens): the loop's prompt is short, but the skills list grows with the plugins. Count it with llama-server's tokenizer (`/v1/chat/completions/input_tokens`) in S1. Since JAR-116 a unit test estimates the core's own text (the count is in `AGENTS.md`'s numbers table; it is an estimate for prose, not a bound); the skills and context plugins add are not bounded yet.
 - 🧪 `TurnContext` does not say whether the voice output is on: the prompt always asks for spoken-style text (no Markdown, no abbreviations), which also reads well in the HUD. Revisit if written answers need formatting.
 - 🧪 Behavior when the model emits thinking with no answer and no tool call: the loop must handle it, even with thinking off by default.
 

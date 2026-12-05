@@ -40,7 +40,7 @@ async fn answers_with_text_and_ends_done() {
     // Only the core tool `ui.show` without plugins or skills.
     assert_eq!(tool_names(request), ["ui.show"]);
     let system = text_of(&request.messages[0]);
-    assert!(system.contains("(French when unsure)"), "{system}");
+    assert!(system.contains("Answer in French"), "{system}");
     // The system named by the context, never the machine running the test.
     assert!(
         system.contains("on the user's computer (freebsd)"),

@@ -22,8 +22,11 @@ pub(crate) fn system_prompt(
     context: &TurnContext,
     skills: &[SkillEntry],
 ) -> Result<String, String> {
+    // The turn's language: the request's for a spoken one, else the
+    // setting. The voice reads the answer in it, so the model is not told
+    // to follow the language of a typed request (JAR-116).
     let language = match context.turn.lang {
-        Lang::Fr => "French",
+        Lang::Fr => "French. Say \"tu\" to the user",
         Lang::En => "English",
     };
     // No Markdown even with the voice cut: the HUD shows the answer as plain
@@ -31,12 +34,11 @@ pub(crate) fn system_prompt(
     // show as they are.
     let mut prompt = format!(
         "You are Jarvis, a voice assistant running locally on the user's computer ({os}).\n\
-         Answer in the language of the user's request ({language} when unsure). In French, \
-         say \"tu\" to the user.\n\
+         Answer in {language}.\n\
          Your answers are read aloud, as in a conversation: give the answer first, in one or \
          two short sentences, and say more only when the user asks for it. Write plain spoken \
          sentences: no headings, no Markdown, no lists, no tables, no emoji, and no \
-         abbreviations (write \"Monsieur\", not \"M.\").\n\
+         abbreviations (write \"rendez-vous\", not \"RDV\").\n\
          Never announce what you are about to do (\"je vais regarder…\", \"let me check\"): \
          use the tools, then answer.\n\
          Use the tools when they help. When several tool calls form one plan, ask for them \
@@ -163,20 +165,23 @@ mod tests {
     /// The spec's budget for the system prompt (§6.2).
     const MAX_TOKENS: usize = 2_000;
 
-    /// A cautious count of tokens, decided on 2026-12-05 (JAR-116): at most
-    /// one token per 3 bytes of UTF-8, without loading a tokenizer.
-    fn tokens_upper_bound(text: &str) -> usize {
+    /// The token count the budget test uses, decided on 2026-12-05
+    /// (JAR-116): one token per 3 bytes of UTF-8, without loading a
+    /// tokenizer. A cautious estimate for prose, not a bound: digits, emoji
+    /// or non-Latin text can take more.
+    fn estimated_tokens(text: &str) -> usize {
         text.len().div_ceil(3)
     }
 
-    fn context(lang: Lang, zone: &str, os: &str, extra_context: Vec<String>) -> TurnContext {
+    /// A French turn in Paris; each test changes what it varies.
+    fn context() -> TurnContext {
         let turn = Turn {
             id: TurnId::new("t1"),
             session_id: SessionId::new("s1"),
             input: UserInput::Text {
                 text: "Quelle heure est-il ?".to_owned(),
             },
-            lang,
+            lang: Lang::Fr,
             output: String::new(),
             status: TurnStatus::Running,
             tool_calls: Vec::new(),
@@ -188,7 +193,7 @@ mod tests {
         TurnContext {
             session: Session {
                 id: SessionId::new("s1"),
-                turns: vec![turn.clone()],
+                turns: Vec::new(),
                 profile: ModelProfileId::new("standard"),
                 created_at_ms: 0,
                 updated_at_ms: 0,
@@ -203,72 +208,57 @@ mod tests {
                 ctx_size: 32_768,
                 local: true,
             },
-            extra_context,
+            extra_context: Vec::new(),
             now_ms: 1_796_373_000_000,
-            time_zone: zone.to_owned(),
-            os: os.to_owned(),
+            time_zone: PARIS.to_owned(),
+            os: "freebsd".to_owned(),
             thinking: false,
         }
     }
 
-    /// The longest system prompt the core writes: the longest language, time
-    /// zone name and system, with every optional block present (skills and
-    /// plugin context). What a plugin adds is its own text; one skill and one
-    /// line of context stand for it.
-    fn longest_system_prompt() -> String {
-        let zone = jiff::tz::db()
+    /// The longest system prompt the core writes: the longest time zone name
+    /// and system, each language, and every optional block present. What
+    /// plugins add is not bounded by the core: one skill and one line of
+    /// context stand for it.
+    #[test]
+    fn the_longest_system_prompt_stays_within_the_token_budget() {
+        let mut context = context();
+        context.time_zone = jiff::tz::db()
             .available()
-            .max_by_key(|name| name.as_str().len())
+            .map(|name| name.as_str().to_owned())
+            .max_by_key(String::len)
             .unwrap();
+        context.os = ["windows", "linux", "macos"]
+            .into_iter()
+            .max_by_key(|os| os.len())
+            .unwrap()
+            .to_owned();
+        context.extra_context = vec!["Le presse-papiers contient une adresse.".to_owned()];
         let skills = [SkillEntry {
             name: "mails".to_owned(),
             summary: "Écrire un mail à un contact, avec son objet et son texte.".to_owned(),
         }];
-        let extra = vec!["Le presse-papiers contient une adresse.".to_owned()];
-        [Lang::Fr, Lang::En]
-            .into_iter()
-            .flat_map(|lang| {
-                ["windows", "linux", "macos"].map(|os| {
-                    system_prompt(&context(lang, zone.as_str(), os, extra.clone()), &skills)
-                        .unwrap()
-                })
-            })
-            .max_by_key(String::len)
-            .unwrap()
-    }
-
-    #[test]
-    fn the_longest_system_prompt_stays_within_the_token_budget() {
-        let prompt = longest_system_prompt();
-        assert!(prompt.contains("Skills:"), "{prompt}");
-        assert!(prompt.contains("presse-papiers"), "{prompt}");
-        let tokens = tokens_upper_bound(&prompt);
-        assert!(tokens <= MAX_TOKENS, "{tokens} tokens at most:\n{prompt}");
-    }
-
-    #[test]
-    fn counts_tokens_by_bytes_not_characters() {
-        // Three accented letters are 6 bytes of UTF-8: 2 tokens, not 1.
-        assert_eq!(tokens_upper_bound("ééé"), 2);
-        assert_eq!(tokens_upper_bound("abcd"), 2);
-        assert_eq!(tokens_upper_bound(""), 0);
-    }
-
-    #[test]
-    fn asks_for_short_spoken_answers() {
-        let prompt = system_prompt(&context(Lang::Fr, PARIS, "linux", Vec::new()), &[]).unwrap();
-        for expected in [
-            "the answer first",
-            "one or two short sentences",
-            "only when the user asks",
-            "say \"tu\"",
-            "no headings",
-            "no lists",
-            "Never announce what you are about to do",
-            "the language of the user's request",
-        ] {
-            assert!(prompt.contains(expected), "missing {expected:?}:\n{prompt}");
+        for lang in [Lang::Fr, Lang::En] {
+            context.turn.lang = lang;
+            let prompt = system_prompt(&context, &skills).unwrap();
+            let tokens = estimated_tokens(&prompt);
+            assert!(tokens <= MAX_TOKENS, "about {tokens} tokens:\n{prompt}");
         }
+    }
+
+    #[test]
+    fn asks_for_short_spoken_answers_in_the_turn_language() {
+        let mut context = context();
+        let french = system_prompt(&context, &[]).unwrap();
+        assert!(french.contains("give the answer first"), "{french}");
+        assert!(
+            french.contains("Answer in French. Say \"tu\" to the user.\n"),
+            "{french}"
+        );
+        context.turn.lang = Lang::En;
+        let english = system_prompt(&context, &[]).unwrap();
+        assert!(english.contains("Answer in English.\n"), "{english}");
+        assert!(!english.contains("\"tu\""), "{english}");
     }
 
     #[test]

@@ -113,7 +113,7 @@ The `SentenceSplitter` in `jarvis-core` groups the answer's text deltas into sen
 | Tool timeout | 30 s |
 | Malformed tool call | Error sent back to the model, one retry |
 | Model "thinking" mode | Off by default (voice latency), can be enabled |
-| System prompt | ≤ 2,000 tokens, checked by a unit test that counts at most one token per 3 bytes of UTF-8 (decided 2026-12-05, JAR-116); skills listed by name, loaded on demand with `load_skill`; asks for spoken answers: the answer first, one or two sentences unless the user asks for more, "tu" in French, the request's language, no headings or lists, no « je vais regarder… » |
+| System prompt | ≤ 2,000 tokens, the core's own text checked by a unit test (JAR-116), what plugins add not bounded yet; skills listed by name, loaded on demand with `load_skill`; asks for short spoken answers in the turn's language (`agent/prompt.rs`) |
 | History | Summarized beyond 24,000 tokens |
 | Interruption | Cancellation token stops the model request and running tools (MCP `notifications/cancelled`); `turn.ended` within 200 ms (spec §6.2) |
 | Validation | Per plan (one model response); mode `off`, `sensitive` (default), `actions` or `all`; protected folders always refused |
