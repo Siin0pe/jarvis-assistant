@@ -437,14 +437,14 @@ proptest! {
 
 ```json
 "security": {
-  "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: asset: http://asset.localhost; connect-src ipc: http://ipc.localhost; object-src 'none'; base-uri 'self'",
+  "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src ipc: http://ipc.localhost; object-src 'none'; base-uri 'self'; form-action 'none'",
   "capabilities": ["default"]
 }
 ```
 
 - Never set `"csp": null` to make an error go away: fix the source, or add the one origin needed.
 - Without `"capabilities"`, every file in `capabilities/` is enabled. Keep the list explicit.
-- A new Tauri plugin adds only the permission it needs to `capabilities/default.json` (`"core:default"` today), never a wildcard.
+- A new Tauri plugin or API adds only the permission it needs to `capabilities/default.json` (none today: the HUD calls no Tauri API yet), never a wildcard or a `default` set it does not use. A CSP source is there only for a feature that is on: `asset:` was allowed though the asset protocol is off (JAR-8).
 
 ## HUD (Svelte 5)
 

@@ -36,6 +36,7 @@ pub mod memory;
 pub mod model;
 pub mod notice;
 pub mod permission;
+pub mod pipe;
 pub mod plugin;
 pub mod settings;
 pub mod tool;
@@ -50,10 +51,7 @@ pub mod mock;
 pub use chat::{
     ChatError, ChatEvent, ChatFinish, ChatMessage, ChatRequest, FinishReason, RequestedToolCall,
 };
-pub use command::{
-    Command, CommandError, CommandOutcome, CoreStatus, HISTORY_PAGE_MAX, Hello, PipeFrame,
-    check_version,
-};
+pub use command::{Command, CommandError, CommandOutcome, CoreStatus, HISTORY_PAGE_MAX};
 pub use event::{EVENT_TYPES, Event, EventEnvelope, HudView};
 pub use ids::{
     MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, SessionId, ToolCallId, TurnId,
@@ -68,6 +66,7 @@ pub use permission::{
     Decision, PermissionReason, PermissionRequest, PermissionRule, PermissionSettings, PlannedCall,
     RuleError, ToolPlan, UserDecision, ValidationMode,
 };
+pub use pipe::{Hello, PipeFrame, check_version};
 pub use plugin::{
     CORE_PLUGIN, CORE_TOOLS, EngineSurface, EventScope, FrontSurface, HookTopic, InterfaceSurface,
     ManifestError, McpServerDecl, PLUGIN_API, PluginInfo, PluginManifest, PluginMeta,
@@ -79,8 +78,8 @@ pub use settings::{AudioDevice, CoreSettings, QuietHours};
 pub use tool::{MCP_META_TURN_ID, ToolCall, ToolContent, ToolResult, ToolSpec, Undo};
 pub use traits::{
     AnswerStream, ChatModel, Engine, EngineError, EngineEvent, McpServerSpec, ModelEndpoint,
-    ModelError, ModelServer, PluginEngineSpec, PluginNoticeMessage, ProfileStore, SettingsStore,
-    SkillDoc, StoreError, TokenUsage, TurnContext, VoiceError, VoiceLink,
+    ModelError, ModelServer, PermissionStore, PluginEngineSpec, PluginNoticeMessage, ProfileStore,
+    SettingsStore, SkillDoc, StoreError, TokenUsage, TurnContext, VoiceError, VoiceLink,
 };
 pub use turn::{
     HistoryCursor, LatencyStats, Session, SessionSummary, TURN_SPAN, Turn, TurnStatus, UserInput,

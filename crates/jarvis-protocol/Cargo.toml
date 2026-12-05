@@ -10,12 +10,13 @@ publish.workspace = true
 
 [features]
 # Mock implementations of the traits, for the other crates' tests and early work.
-mock = ["tokio/macros", "tokio/time"]
+mock = ["dep:parking_lot", "tokio/macros", "tokio/time"]
 
 [dependencies]
 async-trait.workspace = true
 futures.workspace = true
-parking_lot.workspace = true
+# Only for the mocks.
+parking_lot = { workspace = true, optional = true }
 semver.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -29,6 +30,7 @@ ts-rs.workspace = true
 syn.workspace = true
 
 [dev-dependencies]
+parking_lot.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
 
 [lints]

@@ -6,8 +6,8 @@
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    EngineError, PluginEngineSpec, PluginId, PluginNoticeMessage, ToolCall, ToolResult, ToolSpec,
-    TurnId,
+    EngineError, PluginEngineSpec, PluginId, PluginNoticeMessage, ToolCall, ToolPolicy, ToolResult,
+    ToolSpec, TurnId,
 };
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
@@ -89,4 +89,11 @@ pub trait PlanGate: Send + Sync {
         calls: Vec<ToolCall>,
         cancel: &CancellationToken,
     ) -> Vec<Reviewed>;
+
+    /// Learns the permission metadata of a plugin's tools (its manifest's
+    /// `tools`), when the plugin is enabled.
+    fn register(&self, _plugin_id: &PluginId, _tools: &[ToolPolicy]) {}
+
+    /// Forgets them, when the plugin is disabled.
+    fn unregister(&self, _plugin_id: &PluginId) {}
 }

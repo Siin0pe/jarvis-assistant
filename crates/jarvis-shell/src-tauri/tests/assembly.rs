@@ -24,7 +24,7 @@ use jarvis_shell_lib::Jarvis;
 use jarvis_storage::DataDir;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
-use tokio::sync::mpsc::UnboundedReceiver;
+use tokio::sync::broadcast::Receiver;
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
 
@@ -312,6 +312,15 @@ fn an_unreadable_config_is_named() {
 }
 
 #[test]
+fn unreadable_permissions_are_named() {
+    let setup = setup();
+    fs::write(setup.data.permissions_file(), "validation = \"never\"\n").unwrap();
+    let error = start_error(&setup);
+    assert!(error.starts_with("permissions: cannot read"), "{error}");
+    assert!(error.contains("permissions.toml"), "{error}");
+}
+
+#[test]
 fn an_unopenable_database_is_named() {
     let setup = setup();
     // A folder where the database file should be.
@@ -325,7 +334,7 @@ fn an_unopenable_database_is_named() {
 
 /// Waits until the bus publishes `health` for the model server: the
 /// orchestrator, relaying the same updates, knows it too by then.
-async fn until_health(events: &mut UnboundedReceiver<EventEnvelope>, health: &ModelHealth) {
+async fn until_health(events: &mut Receiver<EventEnvelope>, health: &ModelHealth) {
     tokio::time::timeout(Duration::from_secs(10), async {
         loop {
             let envelope = events.recv().await.unwrap();

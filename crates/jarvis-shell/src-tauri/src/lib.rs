@@ -4,6 +4,7 @@
 mod assembly;
 mod no_voice;
 mod start_failure;
+mod system_paths;
 
 use std::sync::Arc;
 

@@ -42,7 +42,7 @@ Design principles (spec §5):
 | Crate | Kind | Role | Status |
 |---|---|---|---|
 | `jarvis-protocol` | lib | Shared types, events and traits (`Engine`, `VoiceLink`, `ModelServer`, `ChatModel`) and mocks. Source of the TypeScript bindings | Built (JAR-2). Mocks behind the `mock` feature |
-| `jarvis-core` | lib | Orchestrator, session manager, event bus, agent loop, sentence splitter, tool registry, permission gate, plugin host, model profiles, memory | Orchestrator and event bus (JAR-47), agent loop (JAR-46), sentence splitter (JAR-45) and `ProfileManager` (JAR-43) built. Content: JAR-7 to JAR-10 |
+| `jarvis-core` | lib | Orchestrator, session manager, event bus, agent loop, sentence splitter, tool registry, permission gate, plugin host, model profiles, memory | Orchestrator and event bus (JAR-47), agent loop (JAR-46), sentence splitter (JAR-45), `ProfileManager` (JAR-43) and permission gate (JAR-8) built. Content: JAR-7 to JAR-10 |
 | `jarvis-storage` | lib | Data folder, `config.toml` and `permissions.toml`, SQLite database of sessions, turns and memory, secrets in the system credential store, the application's logs | Built (JAR-4; Linux and macOS stores by JAR-39; logs by JAR-60) |
 | `jarvis-model` | lib | `LlamaServerManager`: starts, watches and restarts the local llama-server ([ADR-0013](decisions/ADR-0013-model-server-supervision.md)). `LlamaClient`: streamed chat requests to it; `LocalModel`: both behind the `ChatModel` trait | Built (JAR-5, JAR-44) |
 | `jarvis-models` | lib and bin `jarvis-models` | The model manifest `models.lock` (address, size, SHA-256 of each file) and the checked, resumable download of the models into `<data>/models/<id>/`; the `jarvis-models` development tool fetches them for the benches and the CI | Built (JAR-82). The first-run download reuses it: JAR-37 |
@@ -86,7 +86,7 @@ Main domain types (spec §7): `Session`, `Turn`, `ToolCall`, `TurnStatus` (runni
 
 ## A turn
 
-Status: **built** in `jarvis-core` (`Orchestrator`, `EventBus`, JAR-47; [ADR-0016](decisions/ADR-0016-orchestrator-and-event-bus.md)), with the voice's events (`voice.final`, stop, barge-in, `tts.*`) and the turn, speech and profile commands wired, the session in memory until JAR-9 and the permission gate to come (JAR-8). The real loop is interrupted within 200 ms in `tests/orchestrator.rs`.
+Status: **built** in `jarvis-core` (`Orchestrator`, `EventBus`, JAR-47; [ADR-0016](decisions/ADR-0016-orchestrator-and-event-bus.md); the bus bounded to 1,024 events, [ADR-0027](decisions/ADR-0027-bounded-event-bus.md)), with the voice's events (`voice.final`, stop, barge-in, `tts.*`) and the turn, speech and profile commands wired, the session in memory until JAR-9 and the permission gate built (JAR-8, [ADR-0024](decisions/ADR-0024-permission-gate.md)). The real loop is interrupted within 200 ms in `tests/orchestrator.rs`.
 
 1. A final utterance (`voice.final`) or typed input creates a `Turn`; `turn.started` is published.
 2. Plugins subscribed to `turn.before` may add context (read-only).
@@ -143,13 +143,13 @@ Status: **built** in `jarvis-model` (JAR-5) for starting and supervising the ser
 
 Status: **built** in `jarvis-shell` (`Jarvis::assemble`, JAR-62, [ADR-0022](decisions/ADR-0022-composition-root.md)). The shell is the composition root: it reads the configuration and the storage, builds the model server, and plugs the adapters into the core's ports.
 
-1. The logs start, then Jarvis is assembled. A required service that is missing stops the start, with a message that names it (shown in a message box, JAR-68): the data folder, `config.toml`, `jarvis.db` (opened and migrated), the llama-server program, a model profile and its files in `<data>/models/`, and the system time zone.
+1. The logs start, then Jarvis is assembled. A required service that is missing stops the start, with a message that names it (shown in a message box, JAR-68): the data folder, `config.toml`, `permissions.toml` when it exists (the spec's defaults before), `jarvis.db` (opened and migrated), the llama-server program, a model profile and its files in `<data>/models/`, and the system time zone.
 2. The window opens at once. In the background, the orchestrator follows the model server's health, then the model starts on the active profile (`starting`, then `ready`); a typed request is refused (`model_unavailable`) until it is ready.
 3. The shell also gives the core what it would otherwise read from the system (JAR-61, [ADR-0023](decisions/ADR-0023-core-without-system-access.md)): the wall clock (`SystemClock`, behind the core's `Clock` port), the system's name for the prompt (`OrchestratorConfig::os`) and its time zone. The core reads no file, no clock and no system name.
 4. The assembled `Jarvis` is the Tauri state: the HUD's commands reach its orchestrator, and the HUD subscribes to its event bus (JAR-17).
 5. When the window closes, the model server stops, then the last log lines are written.
 
-Optional services stay off until their ticket, each with a stand-in that says what is missing, never a fake: the voice (`NoVoice`, JAR-12 to JAR-16: the answers are not spoken), the plugins (`NoPlugins`, JAR-7) and the permission gate (`CoreToolsOnly`, JAR-8: only the core's own tools, `ui.show` and `load_skill`, run). The secrets are opened by the feature that needs them.
+Every tool call goes through the permission gate (`PermissionGate`, JAR-8, see Permissions). Optional services stay off until their ticket, each with a stand-in that says what is missing, never a fake: the voice (`NoVoice`, JAR-12 to JAR-16: the answers are not spoken) and the plugins (`NoPlugins`, JAR-7). The secrets are opened by the feature that needs them.
 
 ## Voice chain
 
@@ -199,7 +199,7 @@ Status: **empty window built** (JAR-1). Screens: JAR-17 to JAR-22. Mockups: the 
 
 ## Permissions
 
-Status: **planned** (JAR-8). See [ADR-0007](decisions/ADR-0007-permission-gate-and-tool-inputs.md).
+Status: **built** in `jarvis-core` (`PermissionGate`, JAR-8, [ADR-0024](decisions/ADR-0024-permission-gate.md)), plugged in at start. See [ADR-0007](decisions/ADR-0007-permission-gate-and-tool-inputs.md) and [ADR-0010](decisions/ADR-0010-announce-steps-and-validation-levels.md). Paths are canonicalized by the shell (`PathResolver`, with `soft-canonicalize`: links followed, dangling ones included) before the protected folder check, and the tool gets the canonical value; a card waits for `permission.decide` until the turn ends, and no answer runs nothing; « always allow » adds one precise rule to `permissions.toml`. Not yet: answering a card by typing or saying « oui » / « non » (JAR-17, voice chain), and the protected folders of Linux and macOS beyond `.ssh` and the data folder (the spec lists none).
 
 Two rules: a path in a protected folder is refused; a file deletion, a system command, sending a mail or inviting others asks for confirmation. Everything else runs without confirmation.
 

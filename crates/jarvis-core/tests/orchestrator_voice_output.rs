@@ -21,6 +21,7 @@ use jarvis_protocol::{
     PluginNoticeMessage, TurnContext, TurnStatus,
 };
 use support::{ask, setup, setup_engine_with_voice, until_ended};
+use tokio::sync::broadcast;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
@@ -71,7 +72,7 @@ impl Engine for Fed {
 /// delta is seen, those are handled.
 async fn feed(
     sender: &mpsc::UnboundedSender<EngineEvent>,
-    events: &mut mpsc::UnboundedReceiver<EventEnvelope>,
+    events: &mut broadcast::Receiver<EventEnvelope>,
     text: &str,
 ) {
     sender.send(EngineEvent::TextDelta(text.into())).unwrap();
