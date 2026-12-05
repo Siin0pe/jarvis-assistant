@@ -2,27 +2,39 @@
 //! sentence is ready when the previous one ends (EF-04).
 //!
 //! ```text
-//! speak / end_turn ──► synthesis thread ──► playback thread ──► AudioOutput
-//!                      (joins short          (tts.started at a turn's
-//!                       sentences)            first sound, tts.ended)
+//! speak / end_turn / stop ──► synthesis thread ──► playback thread ──► AudioOutput
+//!                             (joins short          (tts.started at a turn's
+//!                              sentences)            first sound, tts.ended)
 //! ```
 //!
 //! Each message carries its turn, and the channels keep their order: a
 //! turn's end reaches the playback thread after the last of its sentences.
 //! The playback channel holds one sentence: synthesis stays one sentence
-//! ahead, never the whole answer. Stopping (JAR-101) and the voice cut
-//! (JAR-102) give each generation of sentences its own child of the
-//! speaker's [`CancellationToken`], carried by these messages: a stop
-//! cancels the current one, which the output checks, and both threads drop
-//! a message whose token is cancelled.
+//! ahead, never the whole answer.
+//!
+//! Stopping (JAR-101): each turn gets its own child of the speaker's
+//! [`CancellationToken`], carried by its sentences and their audio.
+//! [`Speaker::stop`] cancels the tokens of every turn the queue knows, at
+//! once, from the caller's thread: the output checks the token at least
+//! every 10 ms, both threads drop what carries a cancelled one (a queued or
+//! held sentence, the late audio of a synthesis under way), and `stop` wakes
+//! the playback thread so that `tts.ended` does not wait for a synthesis.
+//! A stopped turn keeps its cancelled token until its end: its later
+//! sentences are dropped too.
 
-use std::sync::mpsc::{self, Receiver, Sender, SyncSender};
+use std::collections::HashMap;
+use std::sync::mpsc::{self, Receiver, Sender, SyncSender, TrySendError};
 use std::thread::JoinHandle;
 
 use jarvis_protocol::{Lang, TurnId, VoiceEvent};
+use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
 
 use super::ports::{AudioOutput, Speech, TtsEngine};
+
+mod sentences;
+
+use sentences::{Sentence, ShortSentences};
 
 /// Settings of the [`Speaker`].
 ///
@@ -55,19 +67,33 @@ pub enum SpeakerError {
 /// The first sentence plays as soon as it is synthesized, while the next one
 /// is synthesized. Events go to `events`: `tts.started` just before the first
 /// sample of each turn goes to the output, `tts.ended` once its last sample
-/// was handed to the output and [`end_turn`](Self::end_turn) is called, or
-/// when another turn starts speaking. A sentence held because it is short
-/// waits for `end_turn`: the voice link calls it when the core has sent the
-/// turn's last sentence (JAR-16).
+/// was handed to the output and [`end_turn`](Self::end_turn) is called, when
+/// another turn starts speaking, or when [`stop`](Self::stop) cut it. A
+/// sentence held because it is short waits for `end_turn`: the voice link
+/// calls it when the core has sent the turn's last sentence (JAR-16).
 ///
 /// Dropping the speaker stops the sound, drops the sentences not yet
 /// synthesized and waits for its threads (and for a synthesis in progress).
 #[derive(Debug)]
 pub struct Speaker {
-    /// `None` only while dropping: closing it ends the threads.
-    commands: Option<Sender<ToSynthesis>>,
-    stop: CancellationToken,
+    /// Locked by every command, so that a sentence and a stop reach the
+    /// threads in the order of their calls.
+    queue: Mutex<Queue>,
+    /// The parent of every turn's token: dropping the speaker cancels it.
+    root: CancellationToken,
     threads: Vec<JoinHandle<()>>,
+}
+
+#[derive(Debug)]
+struct Queue {
+    /// `None` only while dropping: closing it ends the synthesis thread.
+    commands: Option<Sender<ToSynthesis>>,
+    /// Wakes the playback thread at a stop. `None` only while dropping:
+    /// the playback thread ends once every sender is gone.
+    wake: Option<SyncSender<ToPlayback>>,
+    /// The token of each turn under way. A turn leaves at its end:
+    /// `end_turn` comes after its last sentence.
+    turns: HashMap<TurnId, CancellationToken>,
 }
 
 impl Speaker {
@@ -82,44 +108,52 @@ impl Speaker {
         settings: &SpeakerSettings,
         events: impl FnMut(VoiceEvent) + Send + 'static,
     ) -> Result<Self, SpeakerError> {
-        let stop = CancellationToken::new();
         let (commands, from_core) = mpsc::channel();
         let (to_playback, from_synthesis) = mpsc::sync_channel(1);
-        let playback = {
-            let stop = stop.clone();
-            std::thread::Builder::new()
-                .name("jarvis-tts-playback".to_owned())
-                .spawn(move || play(output, &from_synthesis, &stop, events))
-                .map_err(SpeakerError::Spawn)?
-        };
+        let wake = to_playback.clone();
+        let playback = std::thread::Builder::new()
+            .name("jarvis-tts-playback".to_owned())
+            .spawn(move || play(output, &from_synthesis, events))
+            .map_err(SpeakerError::Spawn)?;
         let short = ShortSentences::new(settings.min_sentence_chars);
-        // When this spawn fails, `to_playback` is dropped with the closure:
-        // the playback thread ends by itself.
-        let synthesis = {
-            let stop = stop.clone();
-            std::thread::Builder::new()
-                .name("jarvis-tts-synthesis".to_owned())
-                .spawn(move || synthesize(engine, &from_core, &to_playback, &stop, short))
-                .map_err(SpeakerError::Spawn)?
-        };
+        // When this spawn fails, `to_playback` is dropped with the closure
+        // and `wake` on return: the playback thread ends by itself.
+        let synthesis = std::thread::Builder::new()
+            .name("jarvis-tts-synthesis".to_owned())
+            .spawn(move || synthesize(engine, &from_core, &to_playback, short))
+            .map_err(SpeakerError::Spawn)?;
         Ok(Self {
-            commands: Some(commands),
-            stop,
+            queue: Mutex::new(Queue {
+                commands: Some(commands),
+                wake: Some(wake),
+                turns: HashMap::new(),
+            }),
+            root: CancellationToken::new(),
             threads: vec![synthesis, playback],
         })
     }
 
     /// Queues one sentence of `turn_id`'s answer (`tts.speak`), spoken with
     /// the voice of `lang`. A sentence of a new turn ends the previous one.
+    /// A sentence of a turn that a [`stop`](Self::stop) silenced is dropped.
     ///
     /// # Errors
     ///
     /// [`SpeakerError::Stopped`] when the queue's threads have ended.
     pub fn speak(&self, text: String, turn_id: TurnId, lang: Lang) -> Result<(), SpeakerError> {
-        self.send(ToSynthesis::Sentence(Sentence {
+        let mut queue = self.queue.lock();
+        let stop = if let Some(stop) = queue.turns.get(&turn_id) {
+            stop.clone()
+        } else {
+            let stop = self.root.child_token();
+            queue.turns.insert(turn_id.clone(), stop.clone());
+            stop
+        };
+        queue.send(ToSynthesis::Sentence(Sentence {
             text,
             turn_id,
             lang,
+            stop,
         }))
     }
 
@@ -130,9 +164,39 @@ impl Speaker {
     ///
     /// [`SpeakerError::Stopped`] when the queue's threads have ended.
     pub fn end_turn(&self, turn_id: TurnId) -> Result<(), SpeakerError> {
-        self.send(ToSynthesis::EndTurn(turn_id))
+        let mut queue = self.queue.lock();
+        queue.turns.remove(&turn_id);
+        queue.send(ToSynthesis::EndTurn(turn_id))
     }
 
+    /// Stops speech within 100 ms and empties the queue (`tts.stop`, §6.1,
+    /// EF-05): the sentence playing is cut, the sentences queued or being
+    /// synthesized are dropped, and so is a short sentence held for the next
+    /// one. `tts.ended` follows at once for the turn that was speaking.
+    ///
+    /// Every turn under way stays silent until its end: a sentence of one of
+    /// them that comes after the stop (the core may have been sending it as
+    /// it stopped) is dropped. A sentence of any other turn is spoken: that
+    /// turn started after the stop. A turn whose very first sentence comes
+    /// after the stop cannot be told from a new one, and is spoken.
+    pub fn stop(&self) {
+        let queue = self.queue.lock();
+        for stop in queue.turns.values() {
+            stop.cancel();
+        }
+        // A full channel wakes the playback thread as well: its next
+        // message is already there.
+        if let Some(Err(TrySendError::Disconnected(_))) = queue
+            .wake
+            .as_ref()
+            .map(|wake| wake.try_send(ToPlayback::Wake))
+        {
+            tracing::debug!("stop sent to a speech queue that has stopped");
+        }
+    }
+}
+
+impl Queue {
     fn send(&self, command: ToSynthesis) -> Result<(), SpeakerError> {
         self.commands
             .as_ref()
@@ -144,10 +208,12 @@ impl Speaker {
 
 impl Drop for Speaker {
     fn drop(&mut self) {
-        self.stop.cancel();
-        // Closing the channel ends the synthesis thread, which closes the
-        // playback thread's.
-        self.commands = None;
+        self.root.cancel();
+        // Closing the command channel ends the synthesis thread, which
+        // closes the playback channel with `wake`.
+        let queue = self.queue.get_mut();
+        queue.commands = None;
+        queue.wake = None;
         for thread in self.threads.drain(..) {
             if thread.join().is_err() {
                 tracing::error!("a speech thread panicked");
@@ -156,35 +222,32 @@ impl Drop for Speaker {
     }
 }
 
-/// One sentence to speak.
-#[derive(Debug, PartialEq)]
-struct Sentence {
-    text: String,
-    turn_id: TurnId,
-    lang: Lang,
-}
-
 enum ToSynthesis {
     Sentence(Sentence),
     EndTurn(TurnId),
 }
 
 enum ToPlayback {
-    Speech { turn_id: TurnId, speech: Speech },
+    Speech {
+        turn_id: TurnId,
+        speech: Speech,
+        stop: CancellationToken,
+    },
     EndTurn(TurnId),
+    /// A stop: the turn speaking may have been cut.
+    Wake,
 }
 
 fn synthesize(
     mut engine: Box<dyn TtsEngine>,
     commands: &Receiver<ToSynthesis>,
     playback: &SyncSender<ToPlayback>,
-    stop: &CancellationToken,
     mut short: ShortSentences,
 ) {
     let mut speak = |sentence: Sentence| {
         // Stopped: what is still queued is never heard, so not synthesized.
-        if stop.is_cancelled() {
-            return false;
+        if sentence.stop.is_cancelled() {
+            return true;
         }
         let speech = match engine.synthesize(&sentence.text, sentence.lang) {
             Ok(speech) => speech,
@@ -199,6 +262,7 @@ fn synthesize(
             .send(ToPlayback::Speech {
                 turn_id: sentence.turn_id,
                 speech,
+                stop: sentence.stop,
             })
             .is_ok()
     };
@@ -211,41 +275,61 @@ fn synthesize(
             }
         };
         if !open {
-            // Stopped, or nobody plays any more: the playback thread ended.
+            // Nobody plays any more: the playback thread ended.
             return;
         }
     }
 }
 
+/// The turn whose `tts.started` was sent and not yet its `tts.ended`, with
+/// its token.
+type Speaking = Option<(TurnId, CancellationToken)>;
+
+fn is_speaking(speaking: &Speaking, turn_id: &TurnId) -> bool {
+    speaking
+        .as_ref()
+        .is_some_and(|(speaking, _)| speaking == turn_id)
+}
+
 fn play(
     mut output: Box<dyn AudioOutput>,
     from_synthesis: &Receiver<ToPlayback>,
-    stop: &CancellationToken,
     mut events: impl FnMut(VoiceEvent),
 ) {
-    // The turn whose `tts.started` was sent and not yet its `tts.ended`.
-    let mut speaking: Option<TurnId> = None;
+    let mut speaking: Speaking = None;
     for message in from_synthesis {
-        if stop.is_cancelled() {
-            break;
+        // A stop ends the turn now, not once the synthesis thread, maybe
+        // busy with the next sentence, sends something.
+        if speaking
+            .as_ref()
+            .is_some_and(|(_, stop)| stop.is_cancelled())
+        {
+            end(&mut speaking, &mut events);
         }
         match message {
-            // Nothing to hear (punctuation only): no `tts.started` for it.
-            ToPlayback::Speech { speech, .. } if speech.samples.is_empty() => {}
-            ToPlayback::Speech { turn_id, speech } => {
-                if speaking.as_ref() != Some(&turn_id) {
+            ToPlayback::Wake => {}
+            // Late audio of a stopped turn, or nothing to hear
+            // (punctuation only): no `tts.started` for it.
+            ToPlayback::Speech { speech, stop, .. }
+                if stop.is_cancelled() || speech.samples.is_empty() => {}
+            ToPlayback::Speech {
+                turn_id,
+                speech,
+                stop,
+            } => {
+                if !is_speaking(&speaking, &turn_id) {
                     end(&mut speaking, &mut events);
                     events(VoiceEvent::TtsStarted {
                         turn_id: turn_id.clone(),
                     });
-                    speaking = Some(turn_id.clone());
                 }
-                if let Err(error) = output.play(&speech, stop) {
+                if let Err(error) = output.play(&speech, &stop) {
                     tracing::warn!(turn_id = %turn_id, %error, "cannot play a sentence");
                 }
+                speaking = Some((turn_id, stop));
             }
             ToPlayback::EndTurn(turn_id) => {
-                if speaking.as_ref() == Some(&turn_id) {
+                if is_speaking(&speaking, &turn_id) {
                     end(&mut speaking, &mut events);
                 }
             }
@@ -255,173 +339,52 @@ fn play(
 }
 
 /// Sends `tts.ended` for the turn speaking, if any.
-fn end(speaking: &mut Option<TurnId>, events: &mut impl FnMut(VoiceEvent)) {
-    if let Some(turn_id) = speaking.take() {
+fn end(speaking: &mut Speaking, events: &mut impl FnMut(VoiceEvent)) {
+    if let Some((turn_id, _)) = speaking.take() {
         events(VoiceEvent::TtsEnded { turn_id });
-    }
-}
-
-/// Holds a short sentence until the next one of its turn comes, then joins
-/// them.
-#[derive(Debug)]
-struct ShortSentences {
-    min_chars: usize,
-    held: Option<Sentence>,
-}
-
-impl ShortSentences {
-    fn new(min_chars: usize) -> Self {
-        Self {
-            min_chars,
-            held: None,
-        }
-    }
-
-    /// The sentences ready to synthesize, in order, once `sentence` is in.
-    fn push(&mut self, sentence: Sentence) -> Vec<Sentence> {
-        if sentence.text.trim().is_empty() {
-            return Vec::new();
-        }
-        let mut ready = Vec::new();
-        let sentence = match self.held.take() {
-            // Joined with a space: the core cut the text after a sentence's
-            // end and trimmed it.
-            Some(held) if held.turn_id == sentence.turn_id && held.lang == sentence.lang => {
-                Sentence {
-                    text: format!("{} {}", held.text, sentence.text),
-                    ..sentence
-                }
-            }
-            // Another turn or language: the held one goes alone, first.
-            Some(held) => {
-                ready.push(held);
-                sentence
-            }
-            None => sentence,
-        };
-        if sentence.text.trim().chars().count() < self.min_chars {
-            self.held = Some(sentence);
-        } else {
-            ready.push(sentence);
-        }
-        ready
-    }
-
-    /// The held sentence of `turn_id`, which no next sentence will join.
-    fn end_turn(&mut self, turn_id: &TurnId) -> Option<Sentence> {
-        self.held.take_if(|held| &held.turn_id == turn_id)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use proptest::prelude::*;
-
     use super::*;
+    use crate::{OutputError, TtsError};
 
-    fn sentence(text: &str, turn: &str, lang: Lang) -> Sentence {
-        Sentence {
-            text: text.to_owned(),
-            turn_id: TurnId::new(turn),
-            lang,
+    struct Silent;
+
+    impl TtsEngine for Silent {
+        fn synthesize(&mut self, _text: &str, _lang: Lang) -> Result<Speech, TtsError> {
+            Ok(Speech {
+                samples: Vec::new(),
+                sample_rate: 16_000,
+            })
         }
     }
 
-    fn texts(sentences: &[Sentence]) -> Vec<&str> {
-        sentences.iter().map(|s| s.text.as_str()).collect()
-    }
-
-    const NOTHING: [&str; 0] = [];
-
-    #[test]
-    fn a_long_sentence_goes_at_once() {
-        let mut short = ShortSentences::new(10);
-        let ready = short.push(sentence("Il fait beau à Paris.", "a", Lang::Fr));
-        assert_eq!(texts(&ready), ["Il fait beau à Paris."]);
-    }
-
-    #[test]
-    fn a_short_sentence_waits_and_joins_the_next() {
-        // « Oui. Bien. » is 10 characters.
-        let mut short = ShortSentences::new(12);
-        assert_eq!(texts(&short.push(sentence("Oui.", "a", Lang::Fr))), NOTHING);
-        assert_eq!(
-            texts(&short.push(sentence("Bien.", "a", Lang::Fr))),
-            NOTHING
-        );
-        let ready = short.push(sentence("Je regarde ça.", "a", Lang::Fr));
-        assert_eq!(texts(&ready), ["Oui. Bien. Je regarde ça."]);
-        assert_eq!(short.end_turn(&TurnId::new("a")), None);
-    }
-
-    #[test]
-    fn the_last_short_sentence_goes_at_the_end_of_its_turn() {
-        let mut short = ShortSentences::new(10);
-        assert_eq!(
-            texts(&short.push(sentence("Voilà.", "a", Lang::Fr))),
-            NOTHING
-        );
-        assert_eq!(short.end_turn(&TurnId::new("b")), None, "another turn");
-        assert_eq!(
-            short.end_turn(&TurnId::new("a")),
-            Some(sentence("Voilà.", "a", Lang::Fr))
-        );
-    }
-
-    #[test]
-    fn a_short_sentence_never_joins_another_turn_or_language() {
-        let mut short = ShortSentences::new(10);
-        assert_eq!(texts(&short.push(sentence("Oui.", "a", Lang::Fr))), NOTHING);
-        let ready = short.push(sentence("A new answer here.", "b", Lang::En));
-        assert_eq!(texts(&ready), ["Oui.", "A new answer here."]);
-        assert_eq!(texts(&short.push(sentence("Yes.", "b", Lang::En))), NOTHING);
-        let ready = short.push(sentence("Une autre langue.", "b", Lang::Fr));
-        assert_eq!(texts(&ready), ["Yes.", "Une autre langue."]);
-        assert_eq!(ready[0].lang, Lang::En);
-    }
-
-    #[test]
-    fn a_blank_sentence_is_dropped() {
-        let mut short = ShortSentences::new(0);
-        assert_eq!(texts(&short.push(sentence(" \n", "a", Lang::Fr))), NOTHING);
-        assert_eq!(short.end_turn(&TurnId::new("a")), None);
-    }
-
-    #[test]
-    fn counts_characters_not_bytes() {
-        // 9 characters, 13 bytes.
-        let mut short = ShortSentences::new(10);
-        assert_eq!(
-            texts(&short.push(sentence("Ça été ?", "a", Lang::Fr))),
-            NOTHING
-        );
-        let mut short = ShortSentences::new(9);
-        assert_eq!(short.push(sentence("Ça été ?!", "a", Lang::Fr)).len(), 1);
-    }
-
-    proptest! {
-        /// Whatever the threshold, every word is spoken once, in order, and
-        /// only the turn's end may leave a sentence shorter than it.
-        #[test]
-        fn every_word_is_spoken_once_in_order(
-            words in prop::collection::vec("[a-zà-ÿ]{1,12}", 1..20),
-            min_chars in 0_usize..40,
-        ) {
-            let mut short = ShortSentences::new(min_chars);
-            let mut spoken = Vec::new();
-            for word in &words {
-                spoken.extend(short.push(sentence(word, "a", Lang::Fr)));
-            }
-            let pushed = spoken.len();
-            spoken.extend(short.end_turn(&TurnId::new("a")));
-            for (index, said) in spoken.iter().enumerate() {
-                prop_assert!(
-                    index >= pushed || said.text.chars().count() >= min_chars,
-                    "{:?} spoken before the end", said.text
-                );
-            }
-            let joined: Vec<String> = spoken.iter().map(|s| s.text.clone()).collect();
-            prop_assert_eq!(joined.join(" "), words.join(" "));
+    impl AudioOutput for Silent {
+        fn play(&mut self, _speech: &Speech, _stop: &CancellationToken) -> Result<(), OutputError> {
+            Ok(())
         }
+    }
+
+    /// A turn's token is forgotten at its end, stopped or not: a session of
+    /// many turns keeps none.
+    #[test]
+    fn a_turn_is_forgotten_at_its_end() {
+        let settings = SpeakerSettings {
+            min_sentence_chars: 0,
+        };
+        let speaker =
+            Speaker::start(Box::new(Silent), Box::new(Silent), &settings, |_| {}).unwrap();
+        for turn in ["a", "b"] {
+            speaker
+                .speak("Une phrase.".to_owned(), TurnId::new(turn), Lang::Fr)
+                .unwrap();
+        }
+        speaker.stop();
+        assert_eq!(speaker.queue.lock().turns.len(), 2);
+        speaker.end_turn(TurnId::new("a")).unwrap();
+        speaker.end_turn(TurnId::new("b")).unwrap();
+        assert!(speaker.queue.lock().turns.is_empty());
     }
 }

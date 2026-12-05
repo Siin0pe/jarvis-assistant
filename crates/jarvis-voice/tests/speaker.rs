@@ -11,20 +11,9 @@ use std::time::{Duration, Instant};
 
 use jarvis_protocol::Lang;
 use tts::{
-    Entry, PATIENCE, ended, played, speaker, speaker_with, started, synthesized, turn, wait_for,
+    Entry, FIRST, PATIENCE, SECOND, STOP_BUDGET, ended, heard, played, speaker, speaker_with,
+    started, synthesized, turn, wait_for,
 };
-
-const FIRST: &str = "Voici la première phrase de la réponse.";
-const SECOND: &str = "Et voici la deuxième, juste après.";
-
-/// The log without the syntheses: what is heard and the events.
-fn heard(entries: &[Entry]) -> Vec<Entry> {
-    entries
-        .iter()
-        .filter(|entry| !matches!(entry, Entry::Synthesized(_)))
-        .cloned()
-        .collect()
-}
 
 fn syntheses(entries: &[Entry]) -> Vec<Entry> {
     entries
@@ -265,10 +254,13 @@ fn dropping_the_speaker_stops_the_sound_at_once() {
     drop(speaker);
     // Speech stops within 100 ms (§6.1).
     assert!(
-        dropped.elapsed() < Duration::from_millis(100),
+        dropped.elapsed() < STOP_BUDGET,
         "stopped after {:?}",
         dropped.elapsed()
     );
+    let play_ends = log.play_ends();
+    assert_eq!(play_ends.len(), 1);
+    assert!(play_ends[0] - dropped < STOP_BUDGET);
     assert_eq!(
         heard(&log.entries()),
         [started("a"), played(&ten_seconds), ended("a")],
