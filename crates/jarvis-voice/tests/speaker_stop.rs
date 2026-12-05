@@ -239,7 +239,7 @@ fn tts_ended_does_not_wait_for_a_synthesis_under_way() {
         delay < STOP_BUDGET,
         "tts.ended came {delay:?} after the stop"
     );
-    drop(speaker);
+    speaker.shutdown();
     assert_eq!(
         heard(&log.entries()),
         [started("a"), played(FIRST), ended("a")]

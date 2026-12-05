@@ -72,8 +72,10 @@ pub enum SpeakerError {
 /// sentence held because it is short waits for `end_turn`: the voice link
 /// calls it when the core has sent the turn's last sentence (JAR-16).
 ///
-/// Dropping the speaker stops the sound, drops the sentences not yet
-/// synthesized and waits for its threads (and for a synthesis in progress).
+/// Dropping the speaker stops the sound within 10 ms of audio and drops the
+/// sentences not yet synthesized, without waiting: its threads end by
+/// themselves, the synthesis thread once the sentence it synthesizes is
+/// done. [`shutdown`](Self::shutdown) also waits for them.
 #[derive(Debug)]
 pub struct Speaker {
     /// Locked by every command, so that a sentence and a stop reach the
@@ -194,6 +196,32 @@ impl Speaker {
             tracing::debug!("stop sent to a speech queue that has stopped");
         }
     }
+
+    /// Stops as a drop does, then waits for both threads, a synthesis in
+    /// progress included: nothing is played and no event is sent once it
+    /// returns.
+    ///
+    /// Blocking: an async caller runs it on a blocking thread
+    /// (`spawn_blocking`). A thread that panicked is logged.
+    pub fn shutdown(mut self) {
+        self.close();
+        for thread in std::mem::take(&mut self.threads) {
+            if thread.join().is_err() {
+                tracing::error!("a speech thread panicked");
+            }
+        }
+    }
+
+    /// Cancels every turn and closes the channels: the playback thread
+    /// stops its sentence, and both threads end without being waited for.
+    fn close(&mut self) {
+        self.root.cancel();
+        // Closing the command channel ends the synthesis thread, which
+        // closes the playback channel with `wake`.
+        let queue = self.queue.get_mut();
+        queue.commands = None;
+        queue.wake = None;
+    }
 }
 
 impl Queue {
@@ -206,19 +234,12 @@ impl Queue {
     }
 }
 
+/// Never waits: a speaker dropped by an async task would hold its thread
+/// until the synthesis under way ends (JAR-121). A panic in a thread left
+/// behind reaches the panic hook of the logs.
 impl Drop for Speaker {
     fn drop(&mut self) {
-        self.root.cancel();
-        // Closing the command channel ends the synthesis thread, which
-        // closes the playback channel with `wake`.
-        let queue = self.queue.get_mut();
-        queue.commands = None;
-        queue.wake = None;
-        for thread in self.threads.drain(..) {
-            if thread.join().is_err() {
-                tracing::error!("a speech thread panicked");
-            }
-        }
+        self.close();
     }
 }
 
