@@ -40,13 +40,13 @@ async fn answers_with_text_and_ends_done() {
     // Only the core tool `ui.show` without plugins or skills.
     assert_eq!(tool_names(request), ["ui.show"]);
     let system = text_of(&request.messages[0]);
-    assert!(system.contains("Answer in French"), "{system}");
+    assert!(system.contains("(French when unsure)"), "{system}");
     // The system named by the context, never the machine running the test.
     assert!(
         system.contains("on the user's computer (freebsd)"),
         "{system}"
     );
-    assert!(system.contains("No Markdown"), "{system}");
+    assert!(system.contains("no Markdown"), "{system}");
     // 08:30 UTC is given as Paris time: the model does no conversion.
     assert!(
         system.contains("2026-12-04 09:30 (UTC+01:00) in the user's time zone, Europe/Paris"),

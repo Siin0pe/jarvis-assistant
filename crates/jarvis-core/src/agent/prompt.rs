@@ -31,10 +31,14 @@ pub(crate) fn system_prompt(
     // show as they are.
     let mut prompt = format!(
         "You are Jarvis, a voice assistant running locally on the user's computer ({os}).\n\
-         Answer in {language}.\n\
-         Your answers are read aloud: write plain sentences meant to be spoken. No Markdown, \
-         no bullet lists, no tables, no emoji, and no abbreviations (write \"Monsieur\", not \
-         \"M.\").\n\
+         Answer in the language of the user's request ({language} when unsure). In French, \
+         say \"tu\" to the user.\n\
+         Your answers are read aloud, as in a conversation: give the answer first, in one or \
+         two short sentences, and say more only when the user asks for it. Write plain spoken \
+         sentences: no headings, no Markdown, no lists, no tables, no emoji, and no \
+         abbreviations (write \"Monsieur\", not \"M.\").\n\
+         Never announce what you are about to do (\"je vais regarder…\", \"let me check\"): \
+         use the tools, then answer.\n\
          Use the tools when they help. When several tool calls form one plan, ask for them \
          in the same answer: the user sees and validates the plan at once.\n\
          It is now {now} in the user's time zone, {zone}.\n",
@@ -148,9 +152,124 @@ fn local_datetime(now_ms: u64, zone: &str) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
+    use jarvis_protocol::{
+        ModelProfile, ModelProfileId, ProfileKind, Session, SessionId, TurnId, TurnStatus,
+    };
+
     use super::*;
 
     const PARIS: &str = "Europe/Paris";
+
+    /// The spec's budget for the system prompt (§6.2).
+    const MAX_TOKENS: usize = 2_000;
+
+    /// A cautious count of tokens, decided on 2026-12-05 (JAR-116): at most
+    /// one token per 3 bytes of UTF-8, without loading a tokenizer.
+    fn tokens_upper_bound(text: &str) -> usize {
+        text.len().div_ceil(3)
+    }
+
+    fn context(lang: Lang, zone: &str, os: &str, extra_context: Vec<String>) -> TurnContext {
+        let turn = Turn {
+            id: TurnId::new("t1"),
+            session_id: SessionId::new("s1"),
+            input: UserInput::Text {
+                text: "Quelle heure est-il ?".to_owned(),
+            },
+            lang,
+            output: String::new(),
+            status: TurnStatus::Running,
+            tool_calls: Vec::new(),
+            tool_results: Vec::new(),
+            latency: None,
+            started_at_ms: 0,
+            ended_at_ms: None,
+        };
+        TurnContext {
+            session: Session {
+                id: SessionId::new("s1"),
+                turns: vec![turn.clone()],
+                profile: ModelProfileId::new("standard"),
+                created_at_ms: 0,
+                updated_at_ms: 0,
+            },
+            turn,
+            profile: ModelProfile {
+                name: ModelProfileId::new("standard"),
+                kind: ProfileKind::Standard,
+                base_url: "http://127.0.0.1:8080".to_owned(),
+                model: "model.gguf".to_owned(),
+                mmproj: None,
+                ctx_size: 32_768,
+                local: true,
+            },
+            extra_context,
+            now_ms: 1_796_373_000_000,
+            time_zone: zone.to_owned(),
+            os: os.to_owned(),
+            thinking: false,
+        }
+    }
+
+    /// The longest system prompt the core writes: the longest language, time
+    /// zone name and system, with every optional block present (skills and
+    /// plugin context). What a plugin adds is its own text; one skill and one
+    /// line of context stand for it.
+    fn longest_system_prompt() -> String {
+        let zone = jiff::tz::db()
+            .available()
+            .max_by_key(|name| name.as_str().len())
+            .unwrap();
+        let skills = [SkillEntry {
+            name: "mails".to_owned(),
+            summary: "Écrire un mail à un contact, avec son objet et son texte.".to_owned(),
+        }];
+        let extra = vec!["Le presse-papiers contient une adresse.".to_owned()];
+        [Lang::Fr, Lang::En]
+            .into_iter()
+            .flat_map(|lang| {
+                ["windows", "linux", "macos"].map(|os| {
+                    system_prompt(&context(lang, zone.as_str(), os, extra.clone()), &skills)
+                        .unwrap()
+                })
+            })
+            .max_by_key(String::len)
+            .unwrap()
+    }
+
+    #[test]
+    fn the_longest_system_prompt_stays_within_the_token_budget() {
+        let prompt = longest_system_prompt();
+        assert!(prompt.contains("Skills:"), "{prompt}");
+        assert!(prompt.contains("presse-papiers"), "{prompt}");
+        let tokens = tokens_upper_bound(&prompt);
+        assert!(tokens <= MAX_TOKENS, "{tokens} tokens at most:\n{prompt}");
+    }
+
+    #[test]
+    fn counts_tokens_by_bytes_not_characters() {
+        // Three accented letters are 6 bytes of UTF-8: 2 tokens, not 1.
+        assert_eq!(tokens_upper_bound("ééé"), 2);
+        assert_eq!(tokens_upper_bound("abcd"), 2);
+        assert_eq!(tokens_upper_bound(""), 0);
+    }
+
+    #[test]
+    fn asks_for_short_spoken_answers() {
+        let prompt = system_prompt(&context(Lang::Fr, PARIS, "linux", Vec::new()), &[]).unwrap();
+        for expected in [
+            "the answer first",
+            "one or two short sentences",
+            "only when the user asks",
+            "say \"tu\"",
+            "no headings",
+            "no lists",
+            "Never announce what you are about to do",
+            "the language of the user's request",
+        ] {
+            assert!(prompt.contains(expected), "missing {expected:?}:\n{prompt}");
+        }
+    }
 
     #[test]
     fn gives_the_local_time_with_daylight_saving() {
