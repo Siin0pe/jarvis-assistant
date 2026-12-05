@@ -48,8 +48,9 @@ Two facts about CI:
    its SHA-256 (the release's asset digest), extracts it, and refuses to run when `Cargo.lock`
    holds another `sherpa-onnx-sys` version than the one its digests are for. The composite
    action `.github/actions/sherpa-onnx` keeps the extracted folder in its own cache entry per
-   system, whose key is the hash of that script: it changes only with a sherpa-onnx release,
-   never with the Cargo manifests, and the cache cleanup deletes a superseded entry. Every job
+   system, saved on `main` only, whose key is the hash of that script: it changes only with a
+   sherpa-onnx release, never with the Cargo manifests, and the cache cleanup deletes a
+   superseded entry. Measured: 117 MB on Windows, 28 MB on Linux, 23 MB on macOS. Every job
    that compiles `jarvis-voice` runs this action before its first cargo command.
 3. **Local builds** may let the build script download the libraries (the default, unchecked),
    or run the same script and set the variables it prints (`docs/setup.md`).
@@ -63,9 +64,11 @@ Two facts about CI:
   VAD v5 and finds the speech of a 60 s recording on each system.
 - Test binaries of `jarvis-voice` and the application grow by the static ONNX Runtime.
 - On Windows the static libraries use the static C runtime (`MT-Release`, the only Windows
-  build the crate downloads) and Rust the dynamic one: the linker warns LNK4098. `.cargo/config.toml`
-  links every Windows binary of the workspace with `/NODEFAULTLIB:libcmt`, so the dynamic C runtime
-  serves both.
+  build the crate downloads) and Rust the dynamic one: the linker warns LNK4098. The build script
+  of `jarvis-voice` links its binaries with `/NODEFAULTLIB:libcmt`, so the dynamic C runtime
+  serves both. A build script's link argument reaches only its own package: the application
+  passes the same argument once it links `jarvis-voice` (giving it to every Windows binary
+  through `.cargo/config.toml` left `__chkstk` unresolved in `jarvis-shell`).
 - `sherpa-onnx-sys`'s build dependencies (`ureq`, `rustls`, `zip`, `bzip2`) are compiled even
   though CI never uses its download; their licenses (ISC, CDLA-Permissive-2.0, bzip2-1.0.6,
   BSD-2-Clause) are allowed in `deny.toml` for those crates only.

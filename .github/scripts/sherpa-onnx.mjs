@@ -1,5 +1,5 @@
 // Downloads the sherpa-onnx static libraries and the models of the voice tests
-// (JAR-81, ADR-0024), each checked by SHA-256 before use.
+// (JAR-81, ADR-0025), each checked by SHA-256 before use.
 //
 // The `sherpa-onnx-sys` build script downloads its libraries itself, with no
 // checksum, into `target/sherpa-onnx-prebuilt/`. In CI that folder is also

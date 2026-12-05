@@ -35,6 +35,24 @@ pub struct SileroVadSettings {
     pub threads: u16,
 }
 
+impl SileroVadSettings {
+    /// Refuses a value sherpa-onnx would refuse without saying why.
+    fn check(&self) -> Result<(), VadError> {
+        let reason = if !(self.threshold > 0.0 && self.threshold < 1.0) {
+            "threshold must be between 0 and 1, both excluded"
+        } else if self.min_silence.is_zero() || self.min_speech.is_zero() {
+            "min_silence and min_speech must be longer than zero"
+        } else if self.max_speech <= self.min_speech {
+            "max_speech must be longer than min_speech"
+        } else if self.threads == 0 {
+            "threads must be at least 1"
+        } else {
+            return Ok(());
+        };
+        Err(VadError::InvalidSettings { reason })
+    }
+}
+
 /// A stretch of speech found by the detector.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SpeechSegment {
@@ -46,7 +64,7 @@ pub struct SpeechSegment {
 }
 
 /// Why the detector could not start.
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum VadError {
     /// No file at the model's path.
@@ -61,8 +79,16 @@ pub enum VadError {
         /// Path of the model.
         path: PathBuf,
     },
-    /// sherpa-onnx refused the model or the settings.
-    #[error("sherpa-onnx refused the speech detection model {} or its settings", path.display())]
+    /// A setting outside its range, found before loading the model.
+    #[error("invalid speech detection settings: {reason}")]
+    InvalidSettings {
+        /// Which setting, and the range it must be in.
+        reason: &'static str,
+    },
+    /// sherpa-onnx refused the model, for example a file that is not an ONNX
+    /// model. sherpa-onnx writes the cause to its standard error only, so
+    /// this error cannot carry it.
+    #[error("sherpa-onnx refused the speech detection model {}", path.display())]
     Refused {
         /// Path of the model.
         path: PathBuf,
@@ -88,11 +114,12 @@ impl SileroVad {
     ///
     /// # Errors
     ///
+    /// [`VadError::InvalidSettings`] when a setting is out of its range,
     /// [`VadError::ModelNotFound`] when `model` is not a file,
     /// [`VadError::PathNotUtf8`] when its path is not UTF-8, and
-    /// [`VadError::Refused`] when sherpa-onnx refuses the model or the
-    /// settings.
+    /// [`VadError::Refused`] when sherpa-onnx refuses the model.
     pub fn open(model: &Path, settings: &SileroVadSettings) -> Result<Self, VadError> {
+        settings.check()?;
         if !model.is_file() {
             return Err(VadError::ModelNotFound {
                 path: model.to_owned(),
@@ -172,6 +199,34 @@ mod tests {
             min_speech: Duration::from_millis(250),
             max_speech: Duration::from_secs(20),
             threads: 1,
+        }
+    }
+
+    type Change = fn(&mut SileroVadSettings);
+
+    /// Each value is refused before the model is read: the folder holds none.
+    #[test]
+    fn settings_out_of_range_are_refused() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let path = dir.path().join("silero_vad.onnx");
+        let cases: [(&str, Change); 7] = [
+            ("threshold", |s| s.threshold = 0.0),
+            ("threshold", |s| s.threshold = 1.0),
+            ("threshold", |s| s.threshold = f32::NAN),
+            ("min_silence", |s| s.min_silence = Duration::ZERO),
+            ("min_speech", |s| s.min_speech = Duration::ZERO),
+            ("max_speech", |s| s.max_speech = s.min_speech),
+            ("threads", |s| s.threads = 0),
+        ];
+        for (name, change) in cases {
+            let mut wrong = settings();
+            change(&mut wrong);
+            match SileroVad::open(&path, &wrong) {
+                Err(VadError::InvalidSettings { reason }) => {
+                    assert!(reason.contains(name), "{name}: {reason}");
+                }
+                other => panic!("{name}: {other:?}"),
+            }
         }
     }
 

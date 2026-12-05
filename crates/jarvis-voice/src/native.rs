@@ -55,13 +55,10 @@ mod tests {
         assert_eq!(native_versions().sherpa_onnx, locked_sys_version());
     }
 
+    /// The ONNX Runtime inside sherpa-onnx 2.0.3 (ADR-0025): changes with a
+    /// sherpa-onnx release, like the digests of `.github/scripts/sherpa-onnx.mjs`.
     #[test]
-    fn onnxruntime_reports_a_version() {
-        let version = native_versions().onnxruntime;
-        assert!(
-            version.split('.').count() == 3
-                && version.split('.').all(|part| part.parse::<u32>().is_ok()),
-            "unexpected ONNX Runtime version {version:?}"
-        );
+    fn onnxruntime_is_the_one_of_the_release() {
+        assert_eq!(native_versions().onnxruntime, "1.28.2");
     }
 }

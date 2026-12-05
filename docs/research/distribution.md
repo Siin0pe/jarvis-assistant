@@ -4,7 +4,8 @@
 
 The implemented workflow is in `.github/workflows/ci.yml`; setup and current commands are in [setup.md](../setup.md). The `cargo-nextest` lead was adopted by JAR-56 (tests with nextest, doctests with `cargo test --doc`; see [setup.md](../setup.md)). This lead remains open rather than a current decision:
 
-- ✅ sherpa-onnx is linked statically: nothing to ship beside the executable. A release build sets `SHERPA_ONNX_LIB_DIR` to libraries checked by SHA-256, as CI does ([ADR-0025](../decisions/ADR-0025-sherpa-onnx-static-libraries.md)).
+- ✅ sherpa-onnx is linked statically: nothing to ship beside the executable ([ADR-0025](../decisions/ADR-0025-sherpa-onnx-static-libraries.md)).
+- ⚠️ The app does not link `jarvis-voice` yet. Once it does, the Tauri build jobs and the release build must run `.github/actions/sherpa-onnx` first, as the Rust jobs do; otherwise they link the build script's unchecked download.
 
 ## JAR-35 to JAR-37 · Releases and updates
 
