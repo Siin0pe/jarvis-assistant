@@ -101,15 +101,17 @@ pub fn save_permissions(path: &Path, settings: &PermissionSettings) -> Result<()
 }
 
 fn read_toml<T: DeserializeOwned>(path: &Path) -> Result<Option<T>> {
-    let Some(text) = read_text(path)? else {
-        return Ok(None);
-    };
-    toml::from_str(&text)
-        .map(Some)
-        .map_err(|source| StorageError::TomlRead {
-            path: path.to_path_buf(),
-            source,
-        })
+    read_text(path)?
+        .map(|text| parse_toml(path, &text))
+        .transpose()
+}
+
+/// Parses `text`, the content of `path`.
+pub(crate) fn parse_toml<T: DeserializeOwned>(path: &Path, text: &str) -> Result<T> {
+    toml::from_str(text).map_err(|source| StorageError::TomlRead {
+        path: path.to_path_buf(),
+        source,
+    })
 }
 
 /// The text of `path`; `None` when the file does not exist.

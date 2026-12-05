@@ -10,11 +10,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    CommandError, Event, Lang, ModelError, ModelProfile, ModelProfileId, ModelServer, Notice,
-    NoticeId, NoticeLevel, ProfileStore, SavedProfiles,
+    CommandError, Event, Lang, ModelError, ModelProfile, ModelProfileId, ModelServer, NoticeLevel,
+    ProfileStore, SavedProfiles,
 };
 use parking_lot::Mutex;
-use uuid::Uuid;
 
 use crate::events::EventBus;
 use crate::orchestrator::Profiles;
@@ -208,15 +207,7 @@ impl Inner {
     /// Publishes a notice of Jarvis itself, said aloud: a switch may have
     /// been asked by voice, with the HUD hidden.
     fn notify(&self, level: NoticeLevel, text: String) {
-        let notice = Notice {
-            id: NoticeId::new(Uuid::now_v7().to_string()),
-            plugin_id: None,
-            level,
-            text,
-            spoken: true,
-            actions: Vec::new(),
-        };
-        self.bus.publish(None, Event::Notice { notice });
+        self.bus.notify(level, text, true);
     }
 }
 

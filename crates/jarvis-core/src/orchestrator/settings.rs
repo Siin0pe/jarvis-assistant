@@ -4,8 +4,7 @@
 
 use std::sync::Arc;
 
-use jarvis_protocol::{Event, Lang, Notice, NoticeId, NoticeLevel};
-use uuid::Uuid;
+use jarvis_protocol::{Event, Lang, NoticeLevel};
 
 use super::Orchestrator;
 
@@ -47,16 +46,12 @@ impl Orchestrator {
             Err(err) => err.to_string(),
         };
         tracing::error!(enabled, error = %failure, "cannot record the voice output");
-        let notice = Notice {
-            id: NoticeId::new(Uuid::now_v7().to_string()),
-            plugin_id: None,
-            level: NoticeLevel::Warning,
-            text: not_recorded(language, enabled),
-            // Never said aloud once the voice is cut.
-            spoken: enabled,
-            actions: Vec::new(),
-        };
-        self.bus.publish(None, Event::Notice { notice });
+        // Never said aloud once the voice is cut.
+        self.bus.notify(
+            NoticeLevel::Warning,
+            not_recorded(language, enabled),
+            enabled,
+        );
     }
 
     /// Whether the answers are spoken (EF-14).

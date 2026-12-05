@@ -104,18 +104,8 @@ pub(crate) fn setup_with<V: VoiceLink + 'static>(
 pub(crate) fn setup_engine(
     engine: Arc<dyn Engine>,
 ) -> (Arc<Orchestrator>, mpsc::UnboundedReceiver<EventEnvelope>) {
-    let bus = EventBus::new();
-    let events = bus.subscribe();
-    let orchestrator = Orchestrator::new(
-        engine,
-        Arc::new(MockVoiceLink::default()),
-        Arc::new(FakeProfiles::new()),
-        Arc::new(MockSettingsStore::new(false)),
-        Arc::new(FixedClock),
-        bus,
-        config(false),
-    );
-    (Arc::new(orchestrator), events)
+    let (orchestrator, events, _voice) = setup_engine_with_voice(engine, false);
+    (orchestrator, events)
 }
 
 /// An orchestrator over `engine`, with the mock voice, returned too.

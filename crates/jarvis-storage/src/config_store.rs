@@ -43,10 +43,11 @@ impl ConfigStore {
     fn record(&self, change: impl FnOnce(&mut DocumentMut)) -> Result<(), StoreError> {
         let _one_at_a_time = self.write.lock();
         let storage_error = |err: StorageError| StoreError::Write(err.to_string());
-        Config::load(&self.path).map_err(storage_error)?;
+        // Read once: the text checked is the text edited.
         let text = config::read_text(&self.path)
             .map_err(storage_error)?
             .unwrap_or_default();
+        config::parse_toml::<Config>(&self.path, &text).map_err(storage_error)?;
         let mut document: DocumentMut = text.parse().map_err(|err: toml_edit::TomlError| {
             StoreError::Write(format!("{}: {err}", self.path.display()))
         })?;
@@ -124,7 +125,7 @@ mod tests {
     }
 
     #[test]
-    fn an_unreadable_file_is_an_error() {
+    fn an_unreadable_file_is_an_error_and_is_kept() {
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join("config.toml");
         std::fs::write(&path, "activeProfile = [").unwrap();
@@ -133,6 +134,11 @@ mod tests {
             store.save_active(&ModelProfileId::new("light")),
             Err(StoreError::Write(_))
         ));
+        assert!(matches!(
+            store.save_voice_output(false),
+            Err(StoreError::Write(_))
+        ));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "activeProfile = [");
     }
 
     #[test]
@@ -216,18 +222,6 @@ mod tests {
         let config = Config::load(&path).unwrap();
         assert!(!config.settings.voice_output);
         assert_eq!(config.settings.language, Lang::En);
-    }
-
-    #[test]
-    fn the_voice_output_of_an_unreadable_file_is_an_error() {
-        let temp = tempfile::tempdir().unwrap();
-        let path = temp.path().join("config.toml");
-        std::fs::write(&path, "activeProfile = [").unwrap();
-        let store = ConfigStore::new(&path);
-        assert!(matches!(
-            store.save_voice_output(false),
-            Err(StoreError::Write(_))
-        ));
     }
 
     #[test]
