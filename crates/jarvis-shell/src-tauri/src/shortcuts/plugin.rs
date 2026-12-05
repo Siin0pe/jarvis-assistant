@@ -5,16 +5,8 @@ use anyhow::{Context, bail};
 use tauri::{AppHandle, Runtime};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
+use super::system::unavailable;
 use super::{GlobalKeys, OnPress};
-
-#[cfg(target_os = "linux")]
-use super::linux::unavailable;
-
-/// Windows and macOS give global shortcuts to every session.
-#[cfg(not(target_os = "linux"))]
-fn unavailable() -> Option<&'static str> {
-    None
-}
 
 /// The plugin, added to the application.
 #[derive(Debug)]
