@@ -2272,6 +2272,7 @@ dependencies = [
  "cpal",
  "jarvis-protocol",
  "parking_lot",
+ "proptest",
  "rtrb",
  "rubato",
  "sherpa-onnx",

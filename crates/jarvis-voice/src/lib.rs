@@ -3,9 +3,10 @@
 //! The voice chain runs its models through [sherpa-onnx], linked statically
 //! with the ONNX Runtime it ships ([ADR-0025]). So far the crate holds speech
 //! detection ([`SileroVad`], JAR-81), microphone capture ([`AudioCapture`],
-//! 16 kHz mono, JAR-92) and the sound levels for the orb ([`Levels`]); it
-//! will host the wake word (JAR-12), speech recognition (JAR-13), Piper
-//! synthesis (JAR-14) and the `ListenController` (JAR-15).
+//! 16 kHz mono, JAR-92), the sound levels for the orb ([`Levels`]) and the
+//! sentence queue of speech synthesis ([`Speaker`], JAR-100); it will host
+//! the wake word (JAR-12), speech recognition (JAR-13), the Piper engine
+//! (JAR-99) and the `ListenController` (JAR-15).
 //!
 //! ```
 //! use std::path::Path;
@@ -57,6 +58,7 @@
 
 mod capture;
 mod levels;
+mod tts;
 mod vad;
 
 pub use capture::{
@@ -64,4 +66,8 @@ pub use capture::{
     StopReporter, StreamFormat, SystemAudio,
 };
 pub use levels::{InputMeter, LEVELS_INTERVAL, Levels};
+pub use tts::{
+    AudioOutput, OutputError, Speaker, SpeakerError, SpeakerSettings, Speech, StopSignal,
+    TtsEngine, TtsError,
+};
 pub use vad::{SAMPLE_RATE, SileroVad, SileroVadSettings, SpeechSegment, VadError};
