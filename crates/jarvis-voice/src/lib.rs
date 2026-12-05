@@ -67,7 +67,6 @@ pub use capture::{
 };
 pub use levels::{InputMeter, LEVELS_INTERVAL, Levels};
 pub use tts::{
-    AudioOutput, OutputError, Speaker, SpeakerError, SpeakerSettings, Speech, StopSignal,
-    TtsEngine, TtsError,
+    AudioOutput, OutputError, Speaker, SpeakerError, SpeakerSettings, Speech, TtsEngine, TtsError,
 };
 pub use vad::{SAMPLE_RATE, SileroVad, SileroVadSettings, SpeechSegment, VadError};

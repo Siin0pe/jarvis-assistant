@@ -9,5 +9,5 @@
 mod ports;
 mod speaker;
 
-pub use ports::{AudioOutput, OutputError, Speech, StopSignal, TtsEngine, TtsError};
+pub use ports::{AudioOutput, OutputError, Speech, TtsEngine, TtsError};
 pub use speaker::{Speaker, SpeakerError, SpeakerSettings};

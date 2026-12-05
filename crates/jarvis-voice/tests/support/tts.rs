@@ -8,16 +8,17 @@ use std::time::{Duration, Instant};
 
 use jarvis_protocol::{Lang, TurnId, VoiceEvent};
 use jarvis_voice::{
-    AudioOutput, OutputError, Speaker, SpeakerSettings, Speech, StopSignal, TtsEngine, TtsError,
+    AudioOutput, OutputError, Speaker, SpeakerSettings, Speech, TtsEngine, TtsError,
 };
 use parking_lot::Mutex;
+use tokio_util::sync::CancellationToken;
 
 /// How long a test waits for something that must happen.
 pub(crate) const PATIENCE: Duration = Duration::from_secs(5);
 
 /// Samples per second of the fake voice: one sample per character, so a
 /// sentence of 20 characters lasts 20 ms.
-pub(crate) const RATE: u32 = 1_000;
+const RATE: u32 = 1_000;
 
 /// What happened, in order.
 #[derive(Debug, Clone, PartialEq)]
@@ -118,7 +119,7 @@ pub(crate) struct FakeOutput {
 }
 
 impl AudioOutput for FakeOutput {
-    fn play(&mut self, speech: &Speech, stop: &StopSignal) -> Result<(), OutputError> {
+    fn play(&mut self, speech: &Speech, stop: &CancellationToken) -> Result<(), OutputError> {
         let text = decode(&speech.samples);
         self.log.push(Entry::Played(text.clone()));
         (self.before)(&text);
@@ -126,7 +127,7 @@ impl AudioOutput for FakeOutput {
         let block = (speech.sample_rate / 100).max(1) as usize;
         let mut played = 0_usize;
         for chunk in speech.samples.chunks(block) {
-            if stop.is_raised() {
+            if stop.is_cancelled() {
                 break;
             }
             // Each block has its deadline from the sentence's start, as on a

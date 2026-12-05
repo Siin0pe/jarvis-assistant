@@ -1,10 +1,8 @@
 //! What the sentence queue needs from outside: a voice engine and an audio
 //! output.
 
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-
 use jarvis_protocol::Lang;
+use tokio_util::sync::CancellationToken;
 
 /// Speech of one sentence: mono samples in `[-1, 1]`.
 #[derive(Debug, Clone, PartialEq)]
@@ -56,7 +54,7 @@ pub enum OutputError {
 /// Where speech is heard: the loudspeaker, or a fake in tests.
 pub trait AudioOutput: Send {
     /// Plays `speech`, blocking until its last sample is handed to the
-    /// device, or until `stop` is raised. The device's own buffer may still
+    /// device, or until `stop` is cancelled. The device's own buffer may still
     /// be sounding when it returns: that is what lets the next sentence
     /// follow without a gap. It checks `stop` at least every
     /// 10 ms of audio: speech stops within 100 ms of `tts.stop()` (§6.1).
@@ -64,22 +62,5 @@ pub trait AudioOutput: Send {
     /// # Errors
     ///
     /// An [`OutputError`] when the device fails.
-    fn play(&mut self, speech: &Speech, stop: &StopSignal) -> Result<(), OutputError>;
-}
-
-/// Tells an [`AudioOutput`] to stop playing at once. Raised when the
-/// [`Speaker`](crate::Speaker) is dropped.
-#[derive(Debug, Clone, Default)]
-pub struct StopSignal(Arc<AtomicBool>);
-
-impl StopSignal {
-    /// Whether playback must stop.
-    #[must_use]
-    pub fn is_raised(&self) -> bool {
-        self.0.load(Ordering::Acquire)
-    }
-
-    pub(crate) fn raise(&self) {
-        self.0.store(true, Ordering::Release);
-    }
+    fn play(&mut self, speech: &Speech, stop: &CancellationToken) -> Result<(), OutputError>;
 }
