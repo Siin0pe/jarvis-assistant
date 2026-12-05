@@ -22,7 +22,7 @@ use std::collections::BTreeMap;
 use crate::notice::Notice;
 use crate::plugin::{PluginInfo, SettingValue};
 use crate::settings::{AudioDevice, CoreSettings};
-use crate::turn::{Session, SessionSummary};
+use crate::turn::{HistoryCursor, Session, SessionSummary};
 use crate::update::UpdateState;
 use crate::voice::{ListenState, VoiceHealth, VoiceMode};
 
@@ -216,10 +216,12 @@ pub enum Command {
     /// List past conversations, newest first (EF-15).
     #[serde(rename = "history.list")]
     HistoryList {
-        /// Words to search in the requests and answers.
+        /// Text searched in each session's preview only: the first 120
+        /// characters of its first request, case-insensitive for ASCII.
+        /// Later requests and the answers are not searched (ADR-0012).
         query: Option<String>,
-        /// Only sessions active before this time (ms since the Unix epoch), for paging.
-        before_ms: Option<u64>,
+        /// `None` for the first page; then the `next` of the previous answer.
+        after: Option<HistoryCursor>,
         /// Page size, 1 to [`HISTORY_PAGE_MAX`].
         limit: u32,
     },
@@ -282,8 +284,9 @@ pub enum CommandOutcome {
     Sessions {
         /// One page of sessions, newest first.
         sessions: Vec<SessionSummary>,
-        /// `true` when older sessions remain.
-        more: bool,
+        /// Where the next page starts, to send back as `after`; `None` when
+        /// no older session remains.
+        next: Option<HistoryCursor>,
     },
     /// Answer to `history.get`.
     Session {

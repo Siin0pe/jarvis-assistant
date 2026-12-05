@@ -3,6 +3,7 @@ import type { AudioDevice } from "./AudioDevice";
 import type { CommandError } from "./CommandError";
 import type { CoreSettings } from "./CoreSettings";
 import type { CoreStatus } from "./CoreStatus";
+import type { HistoryCursor } from "./HistoryCursor";
 import type { MemoryItem } from "./MemoryItem";
 import type { ModelProfile } from "./ModelProfile";
 import type { ModelProfileId } from "./ModelProfileId";
@@ -46,9 +47,10 @@ items: Array<MemoryItem>, } | { "status": "sessions",
  */
 sessions: Array<SessionSummary>, 
 /**
- * `true` when older sessions remain.
+ * Where the next page starts, to send back as `after`; `None` when
+ * no older session remains.
  */
-more: boolean, } | { "status": "session", 
+next: HistoryCursor | null, } | { "status": "session", 
 /**
  * The full conversation.
  */
