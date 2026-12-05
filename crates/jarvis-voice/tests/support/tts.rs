@@ -35,6 +35,8 @@ pub(crate) enum Entry {
 #[derive(Clone)]
 pub(crate) struct Log {
     entries: Arc<Mutex<Vec<Entry>>>,
+    /// When each `play` returned: the output handed over its last sample.
+    play_ends: Arc<Mutex<Vec<Instant>>>,
     wake: Sender<()>,
 }
 
@@ -43,6 +45,7 @@ impl Log {
         let (wake, woken) = mpsc::channel();
         let log = Self {
             entries: Arc::new(Mutex::new(Vec::new())),
+            play_ends: Arc::new(Mutex::new(Vec::new())),
             wake,
         };
         (log, woken)
@@ -55,8 +58,29 @@ impl Log {
         }
     }
 
+    /// Pushes `entry` unless `stop` is cancelled, checked under the lock.
+    /// Returns whether it was pushed.
+    pub(crate) fn push_unless_stopped(&self, entry: Entry, stop: &CancellationToken) -> bool {
+        {
+            let mut entries = self.entries.lock();
+            if stop.is_cancelled() {
+                return false;
+            }
+            entries.push(entry);
+        }
+        if self.wake.send(()).is_err() {
+            // The test has its answer already and dropped its receiver.
+        }
+        true
+    }
+
     pub(crate) fn entries(&self) -> Vec<Entry> {
         self.entries.lock().clone()
+    }
+
+    /// When each `play` returned, in order.
+    pub(crate) fn play_ends(&self) -> Vec<Instant> {
+        self.play_ends.lock().clone()
     }
 }
 
@@ -110,8 +134,9 @@ impl TtsEngine for FakeEngine {
     }
 }
 
-/// A fake output: it logs the sentence it starts, then plays it in real
-/// time by blocks of 10 ms, checking the stop signal before each.
+/// A fake output: unless stopped already, it logs the sentence it starts,
+/// then plays it in real time by blocks of 10 ms, checking the stop signal
+/// before each.
 pub(crate) struct FakeOutput {
     pub(crate) log: Log,
     /// Called once the sentence is logged, before it plays.
@@ -121,7 +146,14 @@ pub(crate) struct FakeOutput {
 impl AudioOutput for FakeOutput {
     fn play(&mut self, speech: &Speech, stop: &CancellationToken) -> Result<(), OutputError> {
         let text = decode(&speech.samples);
-        self.log.push(Entry::Played(text.clone()));
+        // Checked under the log's lock: an entry pushed after a test read the
+        // log once `stop` returned would be a sound heard after the stop.
+        if !self
+            .log
+            .push_unless_stopped(Entry::Played(text.clone()), stop)
+        {
+            return Ok(());
+        }
         (self.before)(&text);
         let start = Instant::now();
         let block = (speech.sample_rate / 100).max(1) as usize;
@@ -138,6 +170,7 @@ impl AudioOutput for FakeOutput {
             let deadline = start + Duration::from_secs_f64(seconds);
             std::thread::sleep(deadline.saturating_duration_since(Instant::now()));
         }
+        self.log.play_ends.lock().push(Instant::now());
         Ok(())
     }
 }

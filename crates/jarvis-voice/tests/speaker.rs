@@ -269,6 +269,9 @@ fn dropping_the_speaker_stops_the_sound_at_once() {
         "stopped after {:?}",
         dropped.elapsed()
     );
+    let play_ends = log.play_ends();
+    assert_eq!(play_ends.len(), 1);
+    assert!(play_ends[0] - dropped < Duration::from_millis(100));
     assert_eq!(
         heard(&log.entries()),
         [started("a"), played(&ten_seconds), ended("a")],
