@@ -70,7 +70,7 @@ pulldown-cmark = { version = "0.13", default-features = false }
 jiff = "1"
 # Mutexes without poisoning: a panic releases the lock, so no
 # `PoisonError` handling is needed. 0.12 is the version Tauri already uses.
-parking_lot = "0.12"
+parking_lot = "0.13"
 # Plugin versions, parsed as SemVer 2.0.0 (JAR-59).
 semver = "1"
 # Session and turn ids: UUID v7, time-ordered (JAR-2 design).
