@@ -2,3 +2,13 @@
 [env]
 TS_RS_EXPORT_DIR = { value = "crates/jarvis-shell/src/lib/protocol", relative = true }
 TS_RS_LARGE_INT = "number"
+
+# The static sherpa-onnx libraries of `jarvis-voice` are built with the static
+# C runtime (`MT-Release`), Rust with the dynamic one: the linker warned
+# LNK4098 (`LIBCMT` conflicts with use of other libs) and asks for
+# /NODEFAULTLIB:libcmt, so that one C runtime, the dynamic one, serves both
+# (ADR-0025). Here rather than in a build script: a link argument of a build
+# script reaches only its own package's binaries, and the app links the voice
+# too.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "link-arg=/NODEFAULTLIB:libcmt"]

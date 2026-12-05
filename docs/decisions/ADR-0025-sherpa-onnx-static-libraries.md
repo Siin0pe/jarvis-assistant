@@ -62,6 +62,10 @@ Two facts about CI:
 - The Rust jobs of the three systems compile, lint and test `jarvis-voice`; a test loads Silero
   VAD v5 and finds the speech of a 60 s recording on each system.
 - Test binaries of `jarvis-voice` and the application grow by the static ONNX Runtime.
+- On Windows the static libraries use the static C runtime (`MT-Release`, the only Windows
+  build the crate downloads) and Rust the dynamic one: the linker warns LNK4098. `.cargo/config.toml`
+  links every Windows binary of the workspace with `/NODEFAULTLIB:libcmt`, so the dynamic C runtime
+  serves both.
 - `sherpa-onnx-sys`'s build dependencies (`ureq`, `rustls`, `zip`, `bzip2`) are compiled even
   though CI never uses its download; their licenses (ISC, CDLA-Permissive-2.0, bzip2-1.0.6,
   BSD-2-Clause) are allowed in `deny.toml` for those crates only.
