@@ -196,12 +196,20 @@ async fn a_voice_output_not_recorded_still_applies_and_says_so() {
 }
 
 #[tokio::test]
-async fn a_voice_output_change_waits_for_the_previous_record() {
-    // Otherwise the slow first record would land last, and the file would
-    // keep the older value at the next start.
-    let mut s = setup(Vec::new(), FakeTools::new(&[]), true);
+async fn a_slow_record_neither_delays_a_change_nor_outlives_it() {
+    let mut s = setup(Vec::new(), FakeTools::new(&[]), false);
     let release = s.settings.hold_next_save();
     let first = tokio::spawn({
+        let orchestrator = s.orchestrator.clone();
+        async move { orchestrator.set_voice_output(true).await }
+    });
+    assert_eq!(
+        next(&mut s.events).await.event,
+        Event::VoiceOutput { enabled: true }
+    );
+    // The record of `true` is held open, as on a slow disk. Cutting the
+    // voice does not wait for it: the voice stops at once.
+    let second = tokio::spawn({
         let orchestrator = s.orchestrator.clone();
         async move { orchestrator.set_voice_output(false).await }
     });
@@ -209,27 +217,21 @@ async fn a_voice_output_change_waits_for_the_previous_record() {
         next(&mut s.events).await.event,
         Event::VoiceOutput { enabled: false }
     );
-    let second = tokio::spawn({
-        let orchestrator = s.orchestrator.clone();
-        async move { orchestrator.set_voice_output(true).await }
-    });
-    // The second change does not apply while the first one is recorded.
-    assert!(
-        tokio::time::timeout(Duration::from_millis(200), s.events.recv())
-            .await
-            .is_err(),
-        "the second change did not wait"
-    );
+    let stopped = tokio::time::timeout(Duration::from_secs(5), async {
+        while s.voice.stops() == 0 {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await;
+    assert!(stopped.is_ok(), "the voice did not stop");
+    assert!(!s.orchestrator.voice_output());
 
+    // Once released, the file ends on the value in use, not on the slow
+    // record's.
     drop(release);
     first.await.unwrap();
     second.await.unwrap();
-    assert_eq!(
-        next(&mut s.events).await.event,
-        Event::VoiceOutput { enabled: true }
-    );
-    assert!(s.settings.voice_output());
-    assert!(s.orchestrator.voice_output());
+    assert!(!s.settings.voice_output());
 }
 
 #[tokio::test]

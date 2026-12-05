@@ -3,6 +3,7 @@
 //! voice, and interrupts a turn on barge-in, « stop » or a new request.
 
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 use std::time::Instant;
 
 use jarvis_protocol::{
@@ -47,8 +48,8 @@ pub struct Orchestrator {
     bus: EventBus,
     shared: Arc<Mutex<Shared>>,
     running: tokio::sync::Mutex<Option<Running>>,
-    /// Held while a setting changes and is recorded, so the records follow
-    /// the changes' order.
+    /// Held while a setting is recorded: one record at a time, each of the
+    /// value in use.
     settings_write: tokio::sync::Mutex<()>,
 }
 
@@ -192,6 +193,7 @@ impl Orchestrator {
             voice: Arc::clone(&self.voice),
             lang,
             cancel: cancel.clone(),
+            voice_failed: AtomicBool::new(false),
         };
         let task = relay.spawn(stream, span);
         *running = Some(Running {

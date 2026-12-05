@@ -4,6 +4,7 @@
 //! even when its task panics.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 use futures::StreamExt;
@@ -37,6 +38,9 @@ pub(super) struct Relay {
     pub(super) lang: Lang,
     /// The turn's token: once cancelled, nothing more is spoken.
     pub(super) cancel: CancellationToken,
+    /// The voice refused a sentence of this turn: the rest goes on in text,
+    /// with one warning rather than one per sentence.
+    pub(super) voice_failed: AtomicBool,
 }
 
 impl Relay {
@@ -144,9 +148,12 @@ impl Relay {
     /// Speaks a sentence, without its Markdown, when the voice is on and
     /// the turn goes on. Once cancelled, the sentences still in hand (several
     /// can come from one delta) are dropped: speech stays stopped. A voice
-    /// failure is logged: the turn goes on in text.
+    /// failure is logged once: the rest of the turn goes on in text.
     async fn speak(&self, speech: &mut SpeechFilter, sentence: &str) {
-        if self.cancel.is_cancelled() || !self.log.shared.lock().config.voice_output {
+        if self.cancel.is_cancelled()
+            || self.voice_failed.load(Ordering::Relaxed)
+            || !self.log.shared.lock().config.voice_output
+        {
             return;
         }
         let Some(text) = speech.speakable(sentence) else {
@@ -154,7 +161,12 @@ impl Relay {
         };
         let turn_id = &self.log.turn_id;
         if let Err(err) = self.voice.speak(text, turn_id.clone(), self.lang).await {
-            tracing::warn!(turn_id = %turn_id.as_str(), error = %err, "cannot speak a sentence");
+            self.voice_failed.store(true, Ordering::Relaxed);
+            tracing::warn!(
+                turn_id = %turn_id.as_str(),
+                error = %err,
+                "cannot speak: the rest of the answer is only shown"
+            );
         }
     }
 }

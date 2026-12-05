@@ -1,6 +1,6 @@
 # ADR-0022: The shell assembles Jarvis
 
-- Status: Accepted
+- Status: Accepted; `voice_output` off with the voice stand-in superseded by [ADR-0026](ADR-0026-voice-output-kept-in-config.md)
 - Date: 2026-12-05
 - Tickets: JAR-62
 - Supersedes: in [ADR-0018](ADR-0018-profile-manager.md), the `load` of the `ProfileStore` port (point 2)

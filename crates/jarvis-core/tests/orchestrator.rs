@@ -118,29 +118,6 @@ async fn with_the_voice_off_nothing_is_spoken() {
 }
 
 #[tokio::test]
-async fn turning_the_voice_back_on_never_reads_past_answers() {
-    let mut s = setup(
-        vec![says(&["Il fait beau."]), says(&["Il pleut."])],
-        FakeTools::new(&[]),
-        false,
-    );
-    let first = s.orchestrator.submit(ask("météo")).await;
-    until_ended(&mut s.events, &first).await;
-
-    s.orchestrator.set_voice_output(true).await;
-    // Only what comes next is spoken.
-    let second = s.orchestrator.submit(ask("et demain ?")).await;
-    until_ended(&mut s.events, &second).await;
-    let spoken: Vec<String> = s
-        .voice
-        .spoken()
-        .into_iter()
-        .map(|(_, text, _)| text)
-        .collect();
-    assert_eq!(spoken, ["Il pleut."]);
-}
-
-#[tokio::test]
 async fn tool_calls_are_relayed_and_kept_in_the_turn() {
     let mut s = setup(
         vec![calls(&[("files.search", "{}")]), says(&["Trouvé."])],

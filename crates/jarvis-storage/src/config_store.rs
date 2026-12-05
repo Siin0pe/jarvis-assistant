@@ -9,16 +9,19 @@ use std::path::PathBuf;
 
 use jarvis_protocol::{ModelProfileId, ProfileStore, SettingsStore, StoreError};
 use parking_lot::Mutex;
+use toml_edit::{DocumentMut, Item, Table};
 
 use crate::StorageError;
-use crate::config::Config;
+use crate::config::{self, Config};
 
 /// The records of one `config.toml`.
 ///
-/// Each record reads the file, changes one key and writes it back
-/// atomically. The records are made one at a time, whichever port they come
-/// through: Windows refuses two renames over the same file at once, and two
-/// read-change-write cycles at once would lose one change.
+/// Each record changes one key and leaves the rest of the file as it was:
+/// its comments, its layout, and the settings it leaves out, which keep
+/// following the defaults of later versions. The records are made one at a
+/// time, whichever port they come through: Windows refuses two renames over
+/// the same file at once, and two read-change-write cycles at once would
+/// lose one change.
 #[derive(Debug)]
 pub struct ConfigStore {
     path: PathBuf,
@@ -34,26 +37,44 @@ impl ConfigStore {
         }
     }
 
-    /// Reads the file, applies `change` and writes it back, one record at
-    /// a time.
-    fn record(&self, change: impl FnOnce(&mut Config)) -> Result<(), StoreError> {
+    /// Reads the file, applies `change` to its document and writes it back
+    /// atomically, one record at a time. A file Jarvis could not start from
+    /// is refused, never overwritten.
+    fn record(&self, change: impl FnOnce(&mut DocumentMut)) -> Result<(), StoreError> {
         let _one_at_a_time = self.write.lock();
-        let write_error = |err: StorageError| StoreError::Write(err.to_string());
-        let mut config = Config::load(&self.path).map_err(write_error)?;
-        change(&mut config);
-        config.save(&self.path).map_err(write_error)
+        let storage_error = |err: StorageError| StoreError::Write(err.to_string());
+        Config::load(&self.path).map_err(storage_error)?;
+        let text = config::read_text(&self.path)
+            .map_err(storage_error)?
+            .unwrap_or_default();
+        let mut document: DocumentMut = text.parse().map_err(|err: toml_edit::TomlError| {
+            StoreError::Write(format!("{}: {err}", self.path.display()))
+        })?;
+        change(&mut document);
+        config::write_text(&self.path, &document.to_string()).map_err(storage_error)
     }
 }
 
 impl ProfileStore for ConfigStore {
     fn save_active(&self, profile: &ModelProfileId) -> Result<(), StoreError> {
-        self.record(|config| config.active_profile = Some(profile.clone()))
+        self.record(|document| {
+            document.insert("activeProfile", toml_edit::value(profile.as_str()));
+        })
     }
 }
 
 impl SettingsStore for ConfigStore {
     fn save_voice_output(&self, enabled: bool) -> Result<(), StoreError> {
-        self.record(|config| config.settings.voice_output = enabled)
+        self.record(|document| {
+            let settings = document
+                .entry("settings")
+                .or_insert_with(|| Item::Table(Table::new()));
+            // `Config::load` accepted the file: `settings` is a table,
+            // standard or inline.
+            if let Some(settings) = settings.as_table_like_mut() {
+                settings.insert("voiceOutput", toml_edit::value(enabled));
+            }
+        })
     }
 }
 
@@ -155,6 +176,46 @@ mod tests {
 
         store.save_voice_output(true).unwrap();
         assert!(Config::load(&path).unwrap().settings.voice_output);
+    }
+
+    #[test]
+    fn a_record_keeps_the_comments_and_the_keys_left_out() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("config.toml");
+        let written = "# My Jarvis\n\n[settings]\n# Answers in English.\nlanguage = \"en\"\n";
+        std::fs::write(&path, written).unwrap();
+        let store = ConfigStore::new(&path);
+
+        store.save_voice_output(false).unwrap();
+        store.save_active(&ModelProfileId::new("light")).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(
+            text,
+            "activeProfile = \"light\"\n# My Jarvis\n\n[settings]\n# Answers in English.\n\
+             language = \"en\"\nvoiceOutput = false\n"
+        );
+        // A default the file left out stays out: a later version's default
+        // still reaches it.
+        assert!(!text.contains("followUpMs"), "{text}");
+    }
+
+    #[test]
+    fn a_record_in_a_missing_file_creates_it() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("config.toml");
+        ConfigStore::new(&path).save_voice_output(false).unwrap();
+        assert!(!Config::load(&path).unwrap().settings.voice_output);
+    }
+
+    #[test]
+    fn a_record_in_an_inline_settings_table_stays_inline() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("config.toml");
+        std::fs::write(&path, "settings = { language = \"en\" }\n").unwrap();
+        ConfigStore::new(&path).save_voice_output(false).unwrap();
+        let config = Config::load(&path).unwrap();
+        assert!(!config.settings.voice_output);
+        assert_eq!(config.settings.language, Lang::En);
     }
 
     #[test]

@@ -118,6 +118,30 @@ pub(crate) fn setup_engine(
     (Arc::new(orchestrator), events)
 }
 
+/// An orchestrator over `engine`, with the mock voice, returned too.
+pub(crate) fn setup_engine_with_voice(
+    engine: Arc<dyn Engine>,
+    voice_output: bool,
+) -> (
+    Arc<Orchestrator>,
+    mpsc::UnboundedReceiver<EventEnvelope>,
+    Arc<MockVoiceLink>,
+) {
+    let bus = EventBus::new();
+    let events = bus.subscribe();
+    let voice = Arc::new(MockVoiceLink::default());
+    let orchestrator = Orchestrator::new(
+        engine,
+        voice.clone(),
+        Arc::new(FakeProfiles::new()),
+        Arc::new(MockSettingsStore::new(voice_output)),
+        Arc::new(FixedClock),
+        bus,
+        config(voice_output),
+    );
+    (Arc::new(orchestrator), events, voice)
+}
+
 /// A typed request.
 pub(crate) fn ask(text: &str) -> UserInput {
     UserInput::Text { text: text.into() }

@@ -134,6 +134,7 @@ impl Engine for MockEngine {
 #[derive(Debug)]
 pub struct MockVoiceLink {
     spoken: Mutex<Vec<(TurnId, String, Lang)>>,
+    refused: Mutex<Option<u32>>,
     stops: Mutex<u32>,
     settings: Mutex<Option<CoreSettings>>,
     levels: Mutex<bool>,
@@ -150,6 +151,7 @@ impl Default for MockVoiceLink {
         let (sender, receiver) = mpsc::unbounded_channel();
         Self {
             spoken: Mutex::default(),
+            refused: Mutex::default(),
             stops: Mutex::default(),
             settings: Mutex::default(),
             levels: Mutex::default(),
@@ -175,6 +177,18 @@ impl MockVoiceLink {
     #[must_use]
     pub fn spoken(&self) -> Vec<(TurnId, String, Lang)> {
         self.spoken.lock().clone()
+    }
+
+    /// Makes every `speak` fail, as a voice chain without a device would,
+    /// and counts the refused sentences.
+    pub fn refuse_speech(&self) {
+        *self.refused.lock() = Some(0);
+    }
+
+    /// Sentences refused since [`refuse_speech`](Self::refuse_speech).
+    #[must_use]
+    pub fn refused(&self) -> u32 {
+        self.refused.lock().unwrap_or(0)
     }
 
     /// Settings last applied by the core.
@@ -222,6 +236,10 @@ impl MockVoiceLink {
 #[async_trait]
 impl VoiceLink for MockVoiceLink {
     async fn speak(&self, text: String, turn_id: TurnId, lang: Lang) -> Result<(), VoiceError> {
+        if let Some(refused) = self.refused.lock().as_mut() {
+            *refused += 1;
+            return Err(VoiceError::Device("the mock refuses to speak".to_owned()));
+        }
         self.spoken.lock().push((turn_id, text, lang));
         Ok(())
     }

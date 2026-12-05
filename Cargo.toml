@@ -45,6 +45,7 @@ async-trait = "0.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 toml = "1"
+toml_edit = "0.25.21"
 # `no-serde-warnings`: ts-rs cannot read `deny_unknown_fields` and warns on it. That
 # attribute only makes deserialization stricter and does not change the JSON shape,
 # so the generated TypeScript stays exact. Remove the feature to audit new warnings.

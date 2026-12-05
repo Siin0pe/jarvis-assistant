@@ -17,21 +17,28 @@ impl Orchestrator {
     /// the rest of the answer is only shown. Back on, only the sentences that
     /// come next are spoken: past answers are never read again.
     ///
-    /// The change stands whatever happens to the file: a failed record is
-    /// logged and shown as a notice.
+    /// The change applies before it is recorded, so a slow disk never delays
+    /// it (§6.1: speech stops within 100 ms). It stands whatever happens to
+    /// the file: a failed record is logged and shown as a notice.
     pub async fn set_voice_output(&self, enabled: bool) {
-        // Two changes at once record in the order they apply: the file
-        // always ends on the value in use.
-        let _one_at_a_time = self.settings_write.lock().await;
-        let language = {
-            let mut shared = self.shared.lock();
-            shared.config.voice_output = enabled;
-            shared.config.language
-        };
+        self.shared.lock().config.voice_output = enabled;
         self.bus.publish(None, Event::VoiceOutput { enabled });
         if !enabled {
             self.voice.stop().await;
         }
+        self.record_voice_output().await;
+    }
+
+    /// Records the voice output in use. One record at a time, each saving
+    /// the value in use when it starts: whatever order the changes came in,
+    /// the last record saves the last value, and the file never ends on an
+    /// older one.
+    async fn record_voice_output(&self) {
+        let _one_at_a_time = self.settings_write.lock().await;
+        let (enabled, language) = {
+            let shared = self.shared.lock();
+            (shared.config.voice_output, shared.config.language)
+        };
         let store = Arc::clone(&self.settings);
         let recorded = tokio::task::spawn_blocking(move || store.save_voice_output(enabled)).await;
         let failure = match recorded {
