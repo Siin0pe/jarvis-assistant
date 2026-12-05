@@ -1,5 +1,12 @@
 [advisories]
 yanked = "deny"
+ignore = [
+    # chrono is unmaintained (informational, no vulnerability). Only
+    # `rolling-file` uses it, to name rotated log files (JAR-60); replacing
+    # `rolling-file` is a follow-up of JAR-81, whose `Cargo.lock` change made
+    # this job run after the advisory was published.
+    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained, only through rolling-file; follow-up of JAR-81" },
+]
 
 [licenses]
 unused-allowed-license = "deny"
@@ -17,6 +24,17 @@ allow = [
     "Unlicense",
     "MIT-0",
     "0BSD",
+]
+# Build dependencies of `sherpa-onnx-sys` (JAR-81), which downloads its
+# libraries over HTTPS (`ureq`, `rustls`) and unpacks them (`zip`, `bzip2`).
+# Their licenses are permissive; each is allowed for its crate only.
+exceptions = [
+    { crate = "ring", allow = ["ISC"] },
+    { crate = "rustls-webpki", allow = ["ISC"] },
+    { crate = "untrusted", allow = ["ISC"] },
+    { crate = "webpki-roots", allow = ["CDLA-Permissive-2.0"] },
+    { crate = "libbz2-rs-sys", allow = ["bzip2-1.0.6"] },
+    { crate = "zstd-sys", allow = ["BSD-2-Clause"] },
 ]
 
 [sources]

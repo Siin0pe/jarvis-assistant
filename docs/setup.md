@@ -50,6 +50,30 @@ cargo nextest run -p jarvis-model --test real_server --run-ignored only --no-cap
 
 It prints the measured cold start.
 
+### Voice libraries (sherpa-onnx)
+
+`jarvis-voice` links the native sherpa-onnx libraries statically, with the ONNX Runtime they ship ([ADR-0025](decisions/ADR-0025-sherpa-onnx-static-libraries.md)). The first build needs them, in one of two ways:
+
+- **Default**: the `sherpa-onnx-sys` build script downloads the archive of the system from the sherpa-onnx GitHub release into `target/sherpa-onnx-prebuilt/` (network needed once; Windows: 128 MB, Linux: 24 MB, macOS: 22 MB). It checks no digest.
+- **Checked** (what CI does): download, check by SHA-256 and extract them with the repository's script, then build with the variables it prints. It also fetches the model and the recording of the voice model tests.
+
+  ```powershell
+  node .github/scripts/sherpa-onnx.mjs "$env:LOCALAPPDATA\jarvis-dev\sherpa-onnx"
+  # prints SHERPA_ONNX_LIB_DIR=…, JARVIS_TEST_SILERO_VAD=… and JARVIS_TEST_SPEECH_WAV=…
+  $env:SHERPA_ONNX_LIB_DIR = "…"   # set each printed variable
+  cargo build
+  ```
+
+  On Linux and macOS: `node .github/scripts/sherpa-onnx.mjs ~/.cache/jarvis-dev/sherpa-onnx`, then `export` each printed line. The script refuses to run when `Cargo.lock` holds another `sherpa-onnx-sys` version than its digests are for. Running it again downloads only what is missing or wrong.
+
+The build script does not rerun when the files under `SHERPA_ONNX_LIB_DIR` change, only when the variable does: after changing the libraries, run `cargo clean -p sherpa-onnx-sys`. The test `linked_library_is_the_locked_release` fails when the linked library is not the release `Cargo.lock` holds.
+
+Two tests load Silero VAD v5 and find the speech of a 60 s recording; they are ignored by default. With the variables printed by the script set:
+
+```sh
+cargo nextest run -p jarvis-voice --run-ignored only
+```
+
 The tests (`cargo nextest run` or `cargo test`) also regenerate the TypeScript bindings of the protocol and the HUD's JSON fixtures ([ADR-0006](decisions/ADR-0006-typescript-bindings-ts-rs.md)). Commit the regenerated files with the Rust change.
 
 To start, the app needs a model ([ADR-0022](decisions/ADR-0022-composition-root.md)): llama-server, a profile in `config.toml` and its model file in `<data>/models/`; the start error names what is missing. In development, point to llama-server with `JARVIS_LLAMA_SERVER` (a release ships it next to the executable), and describe the profile in `%LOCALAPPDATA%\Jarvis\config.toml`:
@@ -74,7 +98,7 @@ The `CI` workflow in `.github/workflows/ci.yml` runs on every pull request to `m
 
 | Job | Checks |
 |---|---|
-| Rust | Formatting, unused workspace dependencies, Clippy with warnings denied, tests (cargo-nextest), doctests, documentation and generated protocol files |
+| Rust | Formatting, unused workspace dependencies, Clippy with warnings denied, tests (cargo-nextest), the voice model tests, doctests, documentation and generated protocol files |
 | Frontend | `npm ci`, `npm run check` and `npm run build` |
 | MSRV | `cargo +1.92 check --workspace --all-targets --all-features --locked` |
 | Supply chain | Tauri version alignment and cargo-deny advisories, licenses, bans and sources |
@@ -89,6 +113,8 @@ The `Coverage` job (JAR-57) runs the tests under [cargo-llvm-cov](https://github
 Each job starts by running the change detector `.github/scripts/ci-changes.mjs` (through the composite action `.github/actions/detect`; tested with `node --test .github/scripts/ci-changes.test.mjs .github/scripts/ci-changes/classify.test.mjs .github/scripts/ci-changes/git.test.mjs`), which decides which business steps the change needs. On a pull request it classifies the paths of the merge commit that `actions/checkout` leaves at HEAD; on a push to `main` and on `workflow_dispatch` it requests every job. Business steps are skipped by an `if` on the detector's output, but the job names — and therefore the required checks on `main` — never change; every job always runs and reports a status, so a required check never stays pending. The detector is fail-open: a Git error, an empty diff or an unknown path requests every job, and a failure to write its output fails the step instead of running with every business step skipped.
 
 The `Cache cleanup` workflow (`.github/workflows/cache-cleanup.yml`, JAR-50) runs after each `CI` run of a push to `main`, and manually with `workflow_dispatch`. A cache key ends with hashes of its inputs (Cargo manifests and lockfile, toolchain, `package-lock.json`), so each change saves new entries and nothing deleted the old ones: the repository went past GitHub's 10 GB cache limit. The workflow keeps, for each ref and each key without its trailing hashes (one job on one system), only the newest entry, the one the next run restores, and deletes the others. It is the only workflow with `actions: write`, which deleting a cache needs; it never runs code from a pull request. The rule is in `.github/scripts/cache-cleanup.mjs`, tested with `node --test .github/scripts/cache-cleanup.test.mjs`; `node .github/scripts/cache-cleanup.mjs --dry-run`, with `GH_TOKEN` and `GITHUB_REPOSITORY` set, lists what it would delete.
+
+Every job that compiles `jarvis-voice` (Rust on the three systems, MSRV, Coverage) first runs the composite action `.github/actions/sherpa-onnx` ([ADR-0025](decisions/ADR-0025-sherpa-onnx-static-libraries.md)): it restores the extracted sherpa-onnx libraries and the voice test files from their own cache entry, runs `.github/scripts/sherpa-onnx.mjs` (tested with `node --test .github/scripts/sherpa-onnx.test.mjs`), which downloads and checks by SHA-256 what is missing, and sets `SHERPA_ONNX_LIB_DIR`, `JARVIS_TEST_SILERO_VAD` and `JARVIS_TEST_SPEECH_WAV`. Without that variable, the build script would download unchecked libraries into `target/`, and rust-cache, which deletes the files of unknown `target/` folders but keeps the folders, would restore an empty `lib/` folder that breaks the next link. The cache key is the hash of the script, so a new entry is saved only when the sherpa-onnx release or the test files change, on any branch, and the cache cleanup deletes the superseded one. The Rust jobs then run the voice model tests (`cargo nextest run -p jarvis-voice --run-ignored only`).
 
 The dependency policy is in `deny.toml`. Tauri version alignment is defined by [ADR-0011](decisions/ADR-0011-tauri-version-alignment.md) and checked by `.github/scripts/check-tauri-versions.mjs`; run its tests with `node --test .github/scripts/check-tauri-versions.test.mjs`.
 

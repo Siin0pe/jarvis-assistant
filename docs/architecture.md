@@ -45,7 +45,7 @@ Design principles (spec §5):
 | `jarvis-core` | lib | Orchestrator, session manager, event bus, agent loop, sentence splitter, tool registry, permission gate, plugin host, model profiles, memory | Orchestrator and event bus (JAR-47), agent loop (JAR-46), sentence splitter (JAR-45) and `ProfileManager` (JAR-43) built. Content: JAR-7 to JAR-10 |
 | `jarvis-storage` | lib | Data folder, `config.toml` and `permissions.toml`, SQLite database of sessions, turns and memory, secrets in the system credential store, the application's logs | Built (JAR-4; Linux and macOS stores by JAR-39; logs by JAR-60) |
 | `jarvis-model` | lib | `LlamaServerManager`: starts, watches and restarts the local llama-server ([ADR-0013](decisions/ADR-0013-model-server-supervision.md)). `LlamaClient`: streamed chat requests to it; `LocalModel`: both behind the `ChatModel` trait | Built (JAR-5, JAR-44) |
-| `jarvis-voice` | lib | Audio capture, wake word, VAD, speech recognition, synthesis, listening states | Built as an empty crate. Content: JAR-12 to JAR-16 |
+| `jarvis-voice` | lib | Audio capture, wake word, VAD, speech recognition, synthesis, listening states | Silero VAD through sherpa-onnx, linked statically, built (JAR-81, [ADR-0025](decisions/ADR-0025-sherpa-onnx-static-libraries.md)). The rest: JAR-12 to JAR-16 |
 | `jarvis-cli` | bin `jarvis` | Command-line client (`jarvis status`, `jarvis ask …`) over a Windows named pipe; the Linux and macOS transport is decided by JAR-11 | Built, prints its version. Content: JAR-11 |
 | `jarvis-shell` | Tauri app | The application binary and the HUD frontend (`crates/jarvis-shell/`, Rust side in `src-tauri/`); the composition root that assembles Jarvis | Built: assembles Jarvis and opens an empty window (JAR-62) |
 
@@ -151,7 +151,7 @@ Optional services stay off until their ticket, each with a stand-in that says wh
 
 ## Voice chain
 
-Status: **planned** (JAR-12 to JAR-16). Imposed by spec §6.1.
+Status: **planned** (JAR-12 to JAR-16). Imposed by spec §6.1. Built so far: sherpa-onnx 2.0.3 linked statically in `jarvis-voice`, compiled and tested on the three systems, and a `SileroVad` that loads Silero VAD v5 and returns speech segments (JAR-81, [ADR-0025](decisions/ADR-0025-sherpa-onnx-static-libraries.md)).
 
 | Module | Implementation |
 |---|---|
