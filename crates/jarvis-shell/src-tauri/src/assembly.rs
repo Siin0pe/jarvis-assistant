@@ -23,8 +23,8 @@ use jarvis_core::{
 use jarvis_model::{
     LaunchSpec, Launcher, LlamaClient, LlamaServerConfig, LlamaServerManager, LocalModel,
 };
-use jarvis_protocol::ModelServer;
-use jarvis_storage::{Config, ConfigProfiles, DataDir, Database};
+use jarvis_protocol::{ModelServer, ProfileStore};
+use jarvis_storage::{Config, ConfigStore, DataDir, Database};
 
 use crate::no_voice::NoVoice;
 
@@ -111,10 +111,13 @@ impl Jarvis {
             .context("model server")?,
         );
         let bus = EventBus::new();
+        // One store for every record in `config.toml`: they are made one at
+        // a time.
+        let store = Arc::new(ConfigStore::new(&config_file));
         let profiles = Arc::new(
             ProfileManager::new(
                 Arc::clone(&server) as Arc<dyn ModelServer>,
-                Arc::new(ConfigProfiles::new(&config_file)),
+                Arc::clone(&store) as Arc<dyn ProfileStore>,
                 saved_profiles,
                 bus.clone(),
                 settings.language,
@@ -142,6 +145,7 @@ impl Jarvis {
             Arc::new(engine),
             Arc::new(NoVoice::new()),
             Arc::clone(&profiles) as Arc<dyn Profiles>,
+            store,
             Arc::new(SystemClock),
             bus.clone(),
             OrchestratorConfig {
@@ -149,7 +153,7 @@ impl Jarvis {
                 thinking: settings.thinking,
                 time_zone,
                 os: std::env::consts::OS.to_owned(),
-                voice_output: false,
+                voice_output: settings.voice_output,
             },
         ));
         Ok(Self {

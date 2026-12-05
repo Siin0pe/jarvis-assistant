@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use jarvis_core::{AgentLoop, Clock, EventBus, Orchestrator, OrchestratorConfig, Profiles};
-use jarvis_protocol::mock::MockVoiceLink;
+use jarvis_protocol::mock::{MockSettingsStore, MockVoiceLink};
 use jarvis_protocol::{
     CommandError, Engine, Event, EventEnvelope, Lang, ModelProfile, ModelProfileId, TurnId,
     UserInput, VoiceLink,
@@ -29,6 +29,7 @@ pub(crate) struct Setup<V = MockVoiceLink> {
     pub(crate) model: Arc<MockChatModel>,
     pub(crate) tools: Arc<FakeTools>,
     pub(crate) profiles: Arc<FakeProfiles>,
+    pub(crate) settings: Arc<MockSettingsStore>,
 }
 
 /// The time of the tests' clock: 2026-12-04, 09:30 in Paris.
@@ -76,12 +77,14 @@ pub(crate) fn setup_with<V: VoiceLink + 'static>(
     let model = fakes::model(answers);
     let engine = AgentLoop::new(model.clone(), tools.clone(), FakeGate::allowing());
     let profiles = Arc::new(FakeProfiles::new());
+    let settings = Arc::new(MockSettingsStore::new(voice_output));
     let bus = EventBus::new();
     let events = bus.subscribe();
     let orchestrator = Arc::new(Orchestrator::new(
         Arc::new(engine),
         voice.clone(),
         profiles.clone(),
+        settings.clone(),
         Arc::new(FixedClock),
         bus,
         config(voice_output),
@@ -93,6 +96,7 @@ pub(crate) fn setup_with<V: VoiceLink + 'static>(
         model,
         tools,
         profiles,
+        settings,
     }
 }
 
@@ -106,6 +110,7 @@ pub(crate) fn setup_engine(
         engine,
         Arc::new(MockVoiceLink::default()),
         Arc::new(FakeProfiles::new()),
+        Arc::new(MockSettingsStore::new(false)),
         Arc::new(FixedClock),
         bus,
         config(false),

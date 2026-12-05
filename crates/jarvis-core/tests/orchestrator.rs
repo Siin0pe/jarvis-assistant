@@ -105,8 +105,39 @@ async fn the_time_and_the_system_come_from_the_application() {
 async fn with_the_voice_off_nothing_is_spoken() {
     let mut s = setup(vec![says(&["Bonjour."])], FakeTools::new(&[]), false);
     let turn_id = s.orchestrator.submit(ask("salut")).await;
-    until_ended(&mut s.events, &turn_id).await;
+    let events = until_ended(&mut s.events, &turn_id).await;
     assert_eq!(s.voice.spoken(), []);
+    // The answer is shown all the same.
+    assert!(
+        events.iter().any(|envelope| envelope.event
+            == Event::TurnDelta {
+                text: "Bonjour.".into()
+            }),
+        "{events:?}"
+    );
+}
+
+#[tokio::test]
+async fn turning_the_voice_back_on_never_reads_past_answers() {
+    let mut s = setup(
+        vec![says(&["Il fait beau."]), says(&["Il pleut."])],
+        FakeTools::new(&[]),
+        false,
+    );
+    let first = s.orchestrator.submit(ask("météo")).await;
+    until_ended(&mut s.events, &first).await;
+
+    s.orchestrator.set_voice_output(true).await;
+    // Only what comes next is spoken.
+    let second = s.orchestrator.submit(ask("et demain ?")).await;
+    until_ended(&mut s.events, &second).await;
+    let spoken: Vec<String> = s
+        .voice
+        .spoken()
+        .into_iter()
+        .map(|(_, text, _)| text)
+        .collect();
+    assert_eq!(spoken, ["Il pleut."]);
 }
 
 #[tokio::test]

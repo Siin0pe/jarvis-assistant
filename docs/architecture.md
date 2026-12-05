@@ -121,7 +121,7 @@ The `SentenceSplitter` in `jarvis-core` groups the answer's text deltas into sen
 
 ## Model server
 
-Status: **built** in `jarvis-model` (JAR-5) for starting and supervising the server ([ADR-0013](decisions/ADR-0013-model-server-supervision.md)); profile switching is built in `jarvis-core` (`ProfileManager`, JAR-43, [ADR-0018](decisions/ADR-0018-profile-manager.md)), the active profile kept in `config.toml` through `ConfigProfiles`; the chat client is `LlamaClient` (JAR-44). Model choices from spec §6.3, to be confirmed by the S1 spike (JAR-41).
+Status: **built** in `jarvis-model` (JAR-5) for starting and supervising the server ([ADR-0013](decisions/ADR-0013-model-server-supervision.md)); profile switching is built in `jarvis-core` (`ProfileManager`, JAR-43, [ADR-0018](decisions/ADR-0018-profile-manager.md)), the active profile kept in `config.toml` through `ConfigStore`; the chat client is `LlamaClient` (JAR-44). Model choices from spec §6.3, to be confirmed by the S1 spike (JAR-41).
 
 | Setting | Value |
 |---|---|
@@ -219,7 +219,7 @@ The model can also open a HUD view (`ui.show`: full screen, orb, settings, histo
 
 ## Settings
 
-The settings screen reads and writes `CoreSettings` (`settings.get` / `settings.update`, with a revision like the permission settings): answer language, silence after « Jarvis » alone before rest (`idleTimeoutMs`, §6.1, 8 s), automatic pause of a conversation (`autoPauseMs`, EF-28, 1 min), follow-up window (`followUpMs`, 20 s), wake word sensitivity, microphone (`audio.devices`), voices by language, thinking mode, quiet hours, update check, reduced motion. Plugin settings (`plugin.settings`) and permission settings (`permission.settings`) have their own commands. Voice off (EF-14) is global and kept across sessions (`voiceOutput`, read at start from JAR-102). A key missing from the `settings` of `config.toml` takes its default, so a file saved by an older Jarvis stays readable; a present value is kept, so a file saved with the old 6 s follow-up keeps it. `settings.update` still needs every field.
+The settings screen reads and writes `CoreSettings` (`settings.get` / `settings.update`, with a revision like the permission settings): answer language, silence after « Jarvis » alone before rest (`idleTimeoutMs`, §6.1, 8 s), automatic pause of a conversation (`autoPauseMs`, EF-28, 1 min), follow-up window (`followUpMs`, 20 s), wake word sensitivity, microphone (`audio.devices`), voices by language, thinking mode, quiet hours, update check, reduced motion. Plugin settings (`plugin.settings`) and permission settings (`permission.settings`) have their own commands. Voice off (EF-14) is global and kept across sessions: the shell reads `voiceOutput` at start, and the orchestrator records each `voice.output` through the `SettingsStore` port, which `jarvis-storage`'s `ConfigStore` implements beside `ProfileStore`, one record of `config.toml` at a time (**built**, JAR-102). A record that fails leaves the change in use for the session and shows a notice. Cutting the voice stops it at once (`tts.stop()`); turning it back on speaks only the sentences that come next, never past answers. A key missing from the `settings` of `config.toml` takes its default, so a file saved by an older Jarvis stays readable; a present value is kept, so a file saved with the old 6 s follow-up keeps it. `settings.update` still needs every field.
 
 ## Storage
 

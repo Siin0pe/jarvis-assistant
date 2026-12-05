@@ -50,7 +50,8 @@ inputDevice: string | null,
 voices: { [key in Lang]?: string }, 
 /**
  * Jarvis speaks its answers (`voice.output`, EF-14); when off they are
- * only shown, `true` by default. Not read at start yet (JAR-102).
+ * only shown, `true` by default. Read at start; each `voice.output`
+ * records it.
  */
 voiceOutput: boolean, 
 /**
