@@ -1,0 +1,247 @@
+//! Background CPU load during a measure: `stress-ng --cpu N`, started before
+//! the measure and stopped after it (JAR-42: the models must stay usable on
+//! a loaded machine).
+
+use std::ffi::OsStr;
+use std::process::Stdio;
+use std::time::Duration;
+
+use process_wrap::std::{ChildWrapper, CommandWrap};
+use serde::{Deserialize, Serialize};
+
+/// The load a measure ran under, as the report gives it.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    tag = "kind"
+)]
+pub enum Load {
+    /// No load started by the bench.
+    Idle,
+    /// `stress-ng --cpu <workers>`, at normal priority.
+    StressNg {
+        /// CPU workers, each a busy thread.
+        cpu_workers: u32,
+        /// First line of `stress-ng --version`.
+        version: String,
+    },
+}
+
+/// Error of the background load.
+#[derive(Debug, thiserror::Error)]
+pub enum LoadError {
+    /// The program cannot be started (`stress-ng` not installed?).
+    #[error("cannot start {program}")]
+    Start {
+        /// The program.
+        program: String,
+        /// The cause.
+        #[source]
+        source: std::io::Error,
+    },
+    /// The program ended before the measure.
+    #[error("{program} ended before the measure ({status})")]
+    Ended {
+        /// The program.
+        program: String,
+        /// How it ended.
+        status: std::process::ExitStatus,
+    },
+    /// The program could not be stopped.
+    #[error("cannot stop {program}")]
+    Stop {
+        /// The program.
+        program: String,
+        /// The cause.
+        #[source]
+        source: std::io::Error,
+    },
+}
+
+/// A load running in the background, in its own process group (a job object
+/// on Windows): stopping it kills its workers too.
+///
+/// Dropped without [`BackgroundLoad::stop`], it is killed all the same.
+#[derive(Debug)]
+pub struct BackgroundLoad {
+    program: String,
+    child: Option<Box<dyn ChildWrapper>>,
+    load: Load,
+}
+
+/// Time for the workers to start and reach full load before a measure.
+pub const WARM_UP: Duration = Duration::from_secs(1);
+
+impl BackgroundLoad {
+    /// Starts `stress-ng --cpu <workers>` and waits [`WARM_UP`].
+    ///
+    /// # Errors
+    ///
+    /// When `stress-ng` cannot be started or ends during the warm-up.
+    pub fn stress_ng(workers: u32) -> Result<Self, LoadError> {
+        let version = version()?;
+        let mut load = Self::spawn(
+            OsStr::new("stress-ng"),
+            &[
+                "--cpu".to_owned(),
+                workers.to_string(),
+                "--quiet".to_owned(),
+            ],
+            Load::StressNg {
+                cpu_workers: workers,
+                version,
+            },
+        )?;
+        load.warm_up(WARM_UP)?;
+        Ok(load)
+    }
+
+    fn spawn(program: &OsStr, args: &[String], load: Load) -> Result<Self, LoadError> {
+        let name = program.to_string_lossy().into_owned();
+        let mut command = CommandWrap::with_new(program, |command| {
+            command
+                .args(args)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null());
+        });
+        #[cfg(unix)]
+        command.wrap(process_wrap::std::ProcessGroup::leader());
+        #[cfg(windows)]
+        command.wrap(process_wrap::std::JobObject);
+        let child = command.spawn().map_err(|source| LoadError::Start {
+            program: name.clone(),
+            source,
+        })?;
+        Ok(Self {
+            program: name,
+            child: Some(child),
+            load,
+        })
+    }
+
+    /// Waits `time`, then checks the load still runs.
+    fn warm_up(&mut self, time: Duration) -> Result<(), LoadError> {
+        std::thread::sleep(time);
+        let Some(child) = self.child.as_mut() else {
+            return Ok(());
+        };
+        match child.try_wait() {
+            Ok(None) => Ok(()),
+            Ok(Some(status)) => {
+                self.child = None;
+                Err(LoadError::Ended {
+                    program: self.program.clone(),
+                    status,
+                })
+            }
+            Err(source) => Err(LoadError::Stop {
+                program: self.program.clone(),
+                source,
+            }),
+        }
+    }
+
+    /// What the report says about this load.
+    #[must_use]
+    pub fn load(&self) -> &Load {
+        &self.load
+    }
+
+    /// Kills the load and its workers, and waits for them.
+    ///
+    /// # Errors
+    ///
+    /// When the processes cannot be killed or waited for.
+    pub fn stop(mut self) -> Result<(), LoadError> {
+        self.kill()
+    }
+
+    fn kill(&mut self) -> Result<(), LoadError> {
+        let Some(mut child) = self.child.take() else {
+            return Ok(());
+        };
+        child.kill().map_err(|source| LoadError::Stop {
+            program: self.program.clone(),
+            source,
+        })
+    }
+}
+
+impl Drop for BackgroundLoad {
+    fn drop(&mut self) {
+        if let Err(error) = self.kill() {
+            tracing::warn!(%error, "background load left running");
+        }
+    }
+}
+
+/// First line of `stress-ng --version`.
+fn version() -> Result<String, LoadError> {
+    let output = std::process::Command::new("stress-ng")
+        .arg("--version")
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|source| LoadError::Start {
+            program: "stress-ng".into(),
+            source,
+        })?;
+    Ok(String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .trim()
+        .to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Instant;
+
+    #[test]
+    fn a_missing_program_is_an_error() {
+        let error =
+            BackgroundLoad::spawn(OsStr::new("jarvis-bench-no-such-program"), &[], Load::Idle)
+                .unwrap_err();
+        assert!(matches!(error, LoadError::Start { .. }), "{error}");
+    }
+
+    /// A shell that starts a worker and waits for it, like stress-ng.
+    #[cfg(unix)]
+    fn sleeping_group() -> BackgroundLoad {
+        BackgroundLoad::spawn(
+            OsStr::new("sh"),
+            &["-c".into(), "sleep 30 & wait".into()],
+            Load::Idle,
+        )
+        .unwrap()
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn stop_kills_the_workers_too() {
+        let load = sleeping_group();
+        let started = Instant::now();
+        // `stop` waits for the whole group: it returns at once only if the
+        // worker `sleep 30` was killed with its shell.
+        load.stop().unwrap();
+        assert!(started.elapsed() < Duration::from_secs(10));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_load_that_ends_early_is_an_error() {
+        let mut load = BackgroundLoad::spawn(
+            OsStr::new("sh"),
+            &["-c".into(), "exit 3".into()],
+            Load::Idle,
+        )
+        .unwrap();
+        let error = load.warm_up(Duration::from_millis(500)).unwrap_err();
+        assert!(matches!(error, LoadError::Ended { .. }), "{error}");
+        let mut running = sleeping_group();
+        running.warm_up(Duration::from_millis(50)).unwrap();
+    }
+}

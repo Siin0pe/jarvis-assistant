@@ -37,7 +37,7 @@ Design principles (spec §5):
 
 ## Crates
 
-8 crates today, in `crates/` (layout set by JAR-1, `jarvis-storage` added by JAR-4, `jarvis-model` by JAR-5, `jarvis-models` by JAR-82):
+9 crates today, in `crates/` (layout set by JAR-1, `jarvis-storage` added by JAR-4, `jarvis-model` by JAR-5, `jarvis-models` by JAR-82, `jarvis-bench` by JAR-83):
 
 | Crate | Kind | Role | Status |
 |---|---|---|---|
@@ -48,6 +48,7 @@ Design principles (spec §5):
 | `jarvis-models` | lib and bin `jarvis-models` | The model manifest `models.lock` (address, size, SHA-256 of each file) and the checked, resumable download of the models into `<data>/models/<id>/`; the `jarvis-models` development tool fetches them for the benches and the CI | Built (JAR-82). The first-run download reuses it: JAR-37 |
 | `jarvis-voice` | lib | Audio capture, wake word, VAD, speech recognition, synthesis, listening states | Silero VAD through sherpa-onnx, linked statically, built (JAR-81, [ADR-0025](decisions/ADR-0025-sherpa-onnx-static-libraries.md)); microphone capture and sound levels built (JAR-92). The rest: JAR-12 to JAR-16 |
 | `jarvis-cli` | bin `jarvis` | Command-line client (`jarvis status`, `jarvis ask …`) over a Windows named pipe; the Linux and macOS transport is decided by JAR-11 | Built, prints its version. Content: JAR-11 |
+| `jarvis-bench` | lib and bin `jarvis-bench` | Voice benches, a development tool outside the application: replays 16 kHz WAV files into an engine at microphone pace or faster, and measures word error rate, delays of the partial and final text, real-time factor, CPU and memory, at rest or under `stress-ng --cpu N`; Markdown and JSON reports. A small Piper-synthesized corpus for CI in `corpus/ci` | Built with a fake engine (JAR-83). Engines: JAR-84 to JAR-86 |
 | `jarvis-shell` | Tauri app | The application binary and the HUD frontend (`crates/jarvis-shell/`, Rust side in `src-tauri/`); the composition root that assembles Jarvis | Built: assembles Jarvis and opens an empty window (JAR-62) |
 
 The spec also lists `jarvis-update` (updates and model sync) as a separate crate. It does not exist yet: where `UpdateManager` lives is decided in JAR-36.
@@ -165,6 +166,8 @@ Status: **planned** (JAR-12 to JAR-16). Imposed by spec §6.1. Built so far: mic
 The core owns every listening state and timer: the voice chain never pauses or resumes by itself. It reports voice activity (`voice.speech_start`), transcripts with their language (French or English, EF-03) and its health. After Jarvis speaks (an answer, « Je continue ? », a spoken notice), the core keeps listening without the wake word for `followUpMs` (20 s by default), so « oui » or « c'est fait » needs no « Jarvis ». Sound levels for the orb are sent only while the HUD is visible.
 
 Constraints: no audio written to disk; everything on CPU; at rest only capture, VAD and wake word run; speech stops within 100 ms of `tts.stop()` or a barge-in.
+
+The models are chosen on benches run by `jarvis-bench` on the reference machine, at rest and under `stress-ng --cpu 4` (JAR-42, JAR-83): the crate replays WAV files into an engine through its `Recognizer` port and measures it; it is a development tool, not part of the application.
 
 ## Plugins
 

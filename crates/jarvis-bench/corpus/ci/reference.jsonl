@@ -1,0 +1,6 @@
+{"audio":"fr-timer.wav","start":0.5,"end":2.740,"lang":"fr","text":"Jarvis, mets un minuteur de 3 minutes."}
+{"audio":"fr-reminder.wav","start":0.5,"end":2.701,"lang":"fr","text":"Rappelle-moi d'appeler Claire demain à 9 heures."}
+{"audio":"fr-lights.wav","start":0.5,"end":2.824,"lang":"fr","text":"Éteins la lumière du salon, s'il te plaît."}
+{"audio":"fr-two-requests.wav","start":0.5,"end":1.043,"lang":"fr","text":"Jarvis."}
+{"audio":"fr-two-requests.wav","start":2.543,"end":3.714,"lang":"fr","text":"Quelle heure est-il à Montréal ?"}
+{"audio":"en-weather.wav","start":0.5,"end":3.218,"lang":"en","text":"Jarvis, what is the weather like tomorrow?"}
