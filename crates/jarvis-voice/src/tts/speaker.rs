@@ -39,7 +39,9 @@ pub enum SpeakerError {
     /// A thread of the queue could not start.
     #[error("cannot start the speech thread: {0}")]
     Spawn(#[source] std::io::Error),
-    /// The queue's threads have ended: the engine or the output panicked.
+    /// The queue's threads have ended: the engine, the output or the events
+    /// callback panicked. Seen at the first command after the synthesis
+    /// thread found out.
     #[error("the speech queue has stopped")]
     Stopped,
 }
@@ -48,10 +50,14 @@ pub enum SpeakerError {
 ///
 /// The first sentence plays as soon as it is synthesized, while the next one
 /// is synthesized. Events go to `events`: `tts.started` just before the first
-/// sound of each turn, `tts.ended` after its last sound, once
-/// [`end_turn`](Self::end_turn) is called or another turn starts speaking.
+/// sample of each turn goes to the output, `tts.ended` once its last sample
+/// was handed to the output and [`end_turn`](Self::end_turn) is called, or
+/// when another turn starts speaking. A sentence held because it is short
+/// waits for `end_turn`: the voice link calls it when the core has sent the
+/// turn's last sentence (JAR-16).
 ///
-/// Dropping the speaker stops the sound and waits for its threads.
+/// Dropping the speaker stops the sound, drops the sentences not yet
+/// synthesized and waits for its threads (and for a synthesis in progress).
 #[derive(Debug)]
 pub struct Speaker {
     commands: Option<Sender<ToSynthesis>>,
@@ -84,10 +90,13 @@ impl Speaker {
         let short = ShortSentences::new(settings.min_sentence_chars);
         // When this spawn fails, `to_playback` is dropped with the closure:
         // the playback thread ends by itself.
-        let synthesis = std::thread::Builder::new()
-            .name("jarvis-tts-synthesis".to_owned())
-            .spawn(move || synthesize(engine, &from_core, &to_playback, short))
-            .map_err(SpeakerError::Spawn)?;
+        let synthesis = {
+            let stop = stop.clone();
+            std::thread::Builder::new()
+                .name("jarvis-tts-synthesis".to_owned())
+                .spawn(move || synthesize(engine, &from_core, &to_playback, &stop, short))
+                .map_err(SpeakerError::Spawn)?
+        };
         Ok(Self {
             commands: Some(commands),
             stop,
@@ -110,7 +119,7 @@ impl Speaker {
     }
 
     /// No more sentences for `turn_id`: a sentence held because it is short
-    /// is spoken, and `tts.ended` follows the turn's last sound.
+    /// is spoken, and `tts.ended` follows the turn's last sample.
     ///
     /// # Errors
     ///
@@ -164,9 +173,14 @@ fn synthesize(
     mut engine: Box<dyn TtsEngine>,
     commands: &Receiver<ToSynthesis>,
     playback: &Sender<ToPlayback>,
+    stop: &StopSignal,
     mut short: ShortSentences,
 ) {
     let mut speak = |sentence: Sentence| {
+        // Stopped: what is still queued is never heard, so not synthesized.
+        if stop.is_raised() {
+            return false;
+        }
         let speech = match engine.synthesize(&sentence.text, sentence.lang) {
             Ok(speech) => speech,
             // The turn goes on: its text is on the HUD, and the next
@@ -176,6 +190,10 @@ fn synthesize(
                 return true;
             }
         };
+        // Nothing to hear (punctuation only): no `tts.started` for it.
+        if speech.samples.is_empty() {
+            return true;
+        }
         playback
             .send(ToPlayback::Speech {
                 turn_id: sentence.turn_id,
@@ -192,7 +210,7 @@ fn synthesize(
             }
         };
         if !open {
-            // Nobody plays any more: the playback thread has ended.
+            // Stopped, or nobody plays any more: the playback thread ended.
             return;
         }
     }

@@ -56,7 +56,9 @@ pub enum OutputError {
 /// Where speech is heard: the loudspeaker, or a fake in tests.
 pub trait AudioOutput: Send {
     /// Plays `speech`, blocking until its last sample is handed to the
-    /// device, or until `stop` is raised. It checks `stop` at least every
+    /// device, or until `stop` is raised. The device's own buffer may still
+    /// be sounding when it returns: that is what lets the next sentence
+    /// follow without a gap. It checks `stop` at least every
     /// 10 ms of audio: speech stops within 100 ms of `tts.stop()` (§6.1).
     ///
     /// # Errors

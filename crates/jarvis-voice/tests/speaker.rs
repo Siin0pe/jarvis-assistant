@@ -132,13 +132,26 @@ fn synthesizes_the_next_sentence_while_one_plays() {
     );
 }
 
+/// Each sentence starts when the previous one ends, though each takes
+/// 150 ms to synthesize: a queue that synthesized between sentences would
+/// leave 150 ms of silence each time.
 #[test]
 fn plays_one_sentence_right_after_another() {
-    let (speaker, log, woken) = speaker(0);
+    const SYNTHESIS: Duration = Duration::from_millis(150);
+    let (starts_tx, starts_rx) = mpsc::channel();
+    let (speaker, log, woken) = speaker_with(
+        0,
+        Box::new(|_| std::thread::sleep(SYNTHESIS)),
+        Box::new(move |_| {
+            if starts_tx.send(Instant::now()).is_err() {
+                // The test has its answer.
+            }
+        }),
+    );
     // About 300 ms of sound each with the fake voice's one sample per
     // character at 1 kHz.
     let sentence = "Une phrase assez longue pour durer un moment. ".repeat(6);
-    let asked = Instant::now();
+    let sound = Duration::from_millis(u64::try_from(sentence.chars().count()).unwrap());
     for _ in 0..3 {
         speaker
             .speak(sentence.clone(), turn("a"), Lang::Fr)
@@ -146,15 +159,13 @@ fn plays_one_sentence_right_after_another() {
     }
     speaker.end_turn(turn("a")).unwrap();
     let entries = wait_for(&log, &woken, &ended("a"));
-    let total = asked.elapsed();
     assert_eq!(heard(&entries).len(), 5, "{entries:#?}");
-    let sound = Duration::from_millis(3 * u64::try_from(sentence.chars().count()).unwrap());
-    // Each sentence starts when the previous one ends: the whole answer
-    // lasts its sound, give or take the scheduler.
-    assert!(
-        total >= sound && total < sound + Duration::from_millis(300),
-        "{total:?} for {sound:?} of sound"
-    );
+    let starts: Vec<Instant> = starts_rx.try_iter().collect();
+    assert_eq!(starts.len(), 3);
+    for pair in starts.windows(2) {
+        let gap = (pair[1] - pair[0]).saturating_sub(sound);
+        assert!(gap < SYNTHESIS / 2, "{gap:?} of silence between sentences");
+    }
 }
 
 #[test]
@@ -252,8 +263,9 @@ fn dropping_the_speaker_stops_the_sound_at_once() {
     wait_for(&log, &woken, &played(&ten_seconds));
     let dropped = Instant::now();
     drop(speaker);
+    // Speech stops within 100 ms (§6.1).
     assert!(
-        dropped.elapsed() < PATIENCE / 5,
+        dropped.elapsed() < Duration::from_millis(100),
         "stopped after {:?}",
         dropped.elapsed()
     );
@@ -262,4 +274,50 @@ fn dropping_the_speaker_stops_the_sound_at_once() {
         [started("a"), played(&ten_seconds), ended("a")],
         "the next sentence is not played"
     );
+}
+
+/// Sentences still queued when the speaker is dropped are never heard, so
+/// they are not synthesized: dropping waits only for the synthesis in
+/// progress.
+#[test]
+fn dropping_the_speaker_synthesizes_nothing_more() {
+    let (speaker, log, woken) = speaker_with(
+        0,
+        Box::new(|text| {
+            if text != FIRST {
+                std::thread::sleep(Duration::from_millis(200));
+            }
+        }),
+        Box::new(|_| {}),
+    );
+    speaker
+        .speak(FIRST.to_owned(), turn("a"), Lang::Fr)
+        .unwrap();
+    for text in [SECOND, "Une troisième.", "Une quatrième."] {
+        speaker.speak(text.to_owned(), turn("a"), Lang::Fr).unwrap();
+    }
+    // The first sentence has reached the output (39 ms of sound), and the
+    // second one, logged when its synthesis starts, takes 200 ms.
+    wait_for(&log, &woken, &played(FIRST));
+    wait_for(&log, &woken, &synthesized(SECOND));
+    drop(speaker);
+    assert_eq!(
+        syntheses(&log.entries()),
+        [synthesized(FIRST), synthesized(SECOND)]
+    );
+}
+
+#[test]
+fn a_sentence_without_sound_starts_nothing() {
+    let (speaker, log, woken) = speaker(0);
+    speaker
+        .speak("…silent…".to_owned(), turn("a"), Lang::Fr)
+        .unwrap();
+    speaker.end_turn(turn("a")).unwrap();
+    speaker
+        .speak(FIRST.to_owned(), turn("b"), Lang::Fr)
+        .unwrap();
+    speaker.end_turn(turn("b")).unwrap();
+    let entries = wait_for(&log, &woken, &ended("b"));
+    assert_eq!(heard(&entries), [started("b"), played(FIRST), ended("b")]);
 }

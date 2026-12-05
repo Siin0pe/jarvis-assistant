@@ -81,7 +81,8 @@ fn decode(samples: &[f32]) -> String {
         .collect()
 }
 
-/// A fake engine. A sentence containing `fail` fails.
+/// A fake engine. A sentence containing `fail` fails; one containing
+/// `silent` gives no sample.
 pub(crate) struct FakeEngine {
     pub(crate) log: Log,
     /// Called after each synthesis, before it returns: a test holds the
@@ -96,8 +97,13 @@ impl TtsEngine for FakeEngine {
         }
         self.log.push(Entry::Synthesized(text.to_owned()));
         (self.after)(text);
+        let samples = if text.contains("silent") {
+            Vec::new()
+        } else {
+            encode(text)
+        };
         Ok(Speech {
-            samples: encode(text),
+            samples,
             sample_rate: RATE,
         })
     }
