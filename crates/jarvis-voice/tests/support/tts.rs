@@ -16,6 +16,12 @@ use tokio_util::sync::CancellationToken;
 /// How long a test waits for something that must happen.
 pub(crate) const PATIENCE: Duration = Duration::from_secs(5);
 
+/// Speech stops within this delay of `tts.stop()` (§6.1).
+pub(crate) const STOP_BUDGET: Duration = Duration::from_millis(100);
+
+pub(crate) const FIRST: &str = "Voici la première phrase de la réponse.";
+pub(crate) const SECOND: &str = "Et voici la deuxième, juste après.";
+
 /// Samples per second of the fake voice: one sample per character, so a
 /// sentence of 20 characters lasts 20 ms.
 const RATE: u32 = 1_000;
@@ -53,6 +59,10 @@ impl Log {
 
     pub(crate) fn push(&self, entry: Entry) {
         self.entries.lock().push(entry);
+        self.wake();
+    }
+
+    fn wake(&self) {
         if self.wake.send(()).is_err() {
             // The test has its answer already and dropped its receiver.
         }
@@ -68,9 +78,7 @@ impl Log {
             }
             entries.push(entry);
         }
-        if self.wake.send(()).is_err() {
-            // The test has its answer already and dropped its receiver.
-        }
+        self.wake();
         true
     }
 
@@ -239,4 +247,13 @@ pub(crate) fn synthesized(text: &str) -> Entry {
 
 pub(crate) fn played(text: &str) -> Entry {
     Entry::Played(text.to_owned())
+}
+
+/// The log without the syntheses: what is heard and the events.
+pub(crate) fn heard(entries: &[Entry]) -> Vec<Entry> {
+    entries
+        .iter()
+        .filter(|entry| !matches!(entry, Entry::Synthesized(_)))
+        .cloned()
+        .collect()
 }

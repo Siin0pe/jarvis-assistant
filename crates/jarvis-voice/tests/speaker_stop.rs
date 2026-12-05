@@ -5,28 +5,32 @@
 #[path = "support/tts.rs"]
 mod tts;
 
-use std::sync::mpsc;
+use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{Duration, Instant};
 
 use jarvis_protocol::Lang;
+use jarvis_voice::Speaker;
 use tts::{
-    Entry, PATIENCE, ended, played, speaker, speaker_with, started, synthesized, turn, wait_for,
+    Entry, FIRST, Log, PATIENCE, SECOND, STOP_BUDGET, ended, heard, played, speaker, speaker_with,
+    started, synthesized, turn, wait_for,
 };
 
-const FIRST: &str = "Voici la première phrase de la réponse.";
-const SECOND: &str = "Et voici la deuxième, juste après.";
 const NEXT: &str = "Une nouvelle réponse, après la coupure.";
 
-/// Speech stops within this delay of `tts.stop()` (§6.1).
-const STOP_BUDGET: Duration = Duration::from_millis(100);
-
-/// The log without the syntheses: what is heard and the events.
-fn heard(entries: &[Entry]) -> Vec<Entry> {
-    entries
-        .iter()
-        .filter(|entry| !matches!(entry, Entry::Synthesized(_)))
-        .cloned()
-        .collect()
+/// A speaker whose engine, once it has synthesized `held`, waits for the
+/// returned sender before handing the audio over.
+fn speaker_holding(held: &'static str) -> (Speaker, Log, Receiver<()>, Sender<()>) {
+    let (release, released) = mpsc::channel::<()>();
+    let (speaker, log, woken) = speaker_with(
+        0,
+        Box::new(move |text| {
+            if text == held && released.recv_timeout(PATIENCE).is_err() {
+                // The test failed before releasing the engine.
+            }
+        }),
+        Box::new(|_| {}),
+    );
+    (speaker, log, woken, release)
 }
 
 #[test]
@@ -152,16 +156,7 @@ fn stop_drops_a_held_short_sentence() {
 /// late: it is dropped, and its turn sends no event.
 #[test]
 fn late_audio_of_a_cancelled_sentence_is_dropped() {
-    let (release_tx, release_rx) = mpsc::channel::<()>();
-    let (speaker, log, woken) = speaker_with(
-        0,
-        Box::new(move |text| {
-            if text == FIRST && release_rx.recv_timeout(PATIENCE).is_err() {
-                // The test failed before releasing the engine.
-            }
-        }),
-        Box::new(|_| {}),
-    );
+    let (speaker, log, woken, release_tx) = speaker_holding(FIRST);
     speaker
         .speak(FIRST.to_owned(), turn("a"), Lang::Fr)
         .unwrap();
@@ -213,27 +208,18 @@ fn nothing_of_the_stopped_turn_plays_after_stop_returns() {
     speaker.speak(NEXT.to_owned(), turn("b"), Lang::Fr).unwrap();
     speaker.end_turn(turn("b")).unwrap();
     let entries = wait_for(&log, &woken, &ended("b"));
-    let after: Vec<Entry> = heard(&entries[stopped..])
-        .into_iter()
+    let after: Vec<&Entry> = entries[stopped..]
+        .iter()
         .filter(|entry| matches!(entry, Entry::Played(_)))
         .collect();
-    assert_eq!(after, [played(NEXT)], "{entries:#?}");
+    assert_eq!(after, [&played(NEXT)], "{entries:#?}");
 }
 
 /// `tts.ended` follows the stop within 100 ms, even while the engine is
 /// busy with the next sentence and cannot be interrupted.
 #[test]
 fn tts_ended_does_not_wait_for_a_synthesis_under_way() {
-    let (release_tx, release_rx) = mpsc::channel::<()>();
-    let (speaker, log, woken) = speaker_with(
-        0,
-        Box::new(move |text| {
-            if text == SECOND && release_rx.recv_timeout(PATIENCE).is_err() {
-                // The test failed before releasing the engine.
-            }
-        }),
-        Box::new(|_| {}),
-    );
+    let (speaker, log, woken, release_tx) = speaker_holding(SECOND);
     speaker
         .speak(FIRST.to_owned(), turn("a"), Lang::Fr)
         .unwrap();

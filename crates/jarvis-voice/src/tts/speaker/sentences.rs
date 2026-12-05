@@ -2,13 +2,17 @@
 //! next one of its turn.
 
 use jarvis_protocol::{Lang, TurnId};
+use tokio_util::sync::CancellationToken;
 
 /// One sentence to speak.
-#[derive(Debug, PartialEq)]
+#[derive(Debug)]
 pub(super) struct Sentence {
     pub(super) text: String,
     pub(super) turn_id: TurnId,
     pub(super) lang: Lang,
+    /// Its turn's token: cancelled by a stop, it drops the sentence wherever
+    /// it is, and cuts it while it plays.
+    pub(super) stop: CancellationToken,
 }
 
 /// Holds a short sentence until the next one of its turn comes, then joins
@@ -57,11 +61,6 @@ impl ShortSentences {
         ready
     }
 
-    /// Drops the held sentence: a stop.
-    pub(super) fn clear(&mut self) {
-        self.held = None;
-    }
-
     /// The held sentence of `turn_id`, which no next sentence will join.
     pub(super) fn end_turn(&mut self, turn_id: &TurnId) -> Option<Sentence> {
         self.held.take_if(|held| &held.turn_id == turn_id)
@@ -79,6 +78,7 @@ mod tests {
             text: text.to_owned(),
             turn_id: TurnId::new(turn),
             lang,
+            stop: CancellationToken::new(),
         }
     }
 
@@ -87,6 +87,10 @@ mod tests {
     }
 
     const NOTHING: [&str; 0] = [];
+
+    fn end_text(short: &mut ShortSentences, turn: &str) -> Option<String> {
+        short.end_turn(&TurnId::new(turn)).map(|held| held.text)
+    }
 
     #[test]
     fn a_long_sentence_goes_at_once() {
@@ -106,7 +110,7 @@ mod tests {
         );
         let ready = short.push(sentence("Je regarde ça.", "a", Lang::Fr));
         assert_eq!(texts(&ready), ["Oui. Bien. Je regarde ça."]);
-        assert_eq!(short.end_turn(&TurnId::new("a")), None);
+        assert_eq!(end_text(&mut short, "a"), None);
     }
 
     #[test]
@@ -116,11 +120,8 @@ mod tests {
             texts(&short.push(sentence("Voilà.", "a", Lang::Fr))),
             NOTHING
         );
-        assert_eq!(short.end_turn(&TurnId::new("b")), None, "another turn");
-        assert_eq!(
-            short.end_turn(&TurnId::new("a")),
-            Some(sentence("Voilà.", "a", Lang::Fr))
-        );
+        assert_eq!(end_text(&mut short, "b"), None, "another turn");
+        assert_eq!(end_text(&mut short, "a").as_deref(), Some("Voilà."));
     }
 
     #[test]
@@ -139,7 +140,7 @@ mod tests {
     fn a_blank_sentence_is_dropped() {
         let mut short = ShortSentences::new(0);
         assert_eq!(texts(&short.push(sentence(" \n", "a", Lang::Fr))), NOTHING);
-        assert_eq!(short.end_turn(&TurnId::new("a")), None);
+        assert_eq!(end_text(&mut short, "a"), None);
     }
 
     #[test]
