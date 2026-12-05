@@ -46,7 +46,7 @@ Design principles (spec §5):
 | `jarvis-storage` | lib | Data folder, `config.toml` and `permissions.toml`, SQLite database of sessions, turns and memory, secrets in the system credential store, the application's logs | Built (JAR-4; Linux and macOS stores by JAR-39; logs by JAR-60) |
 | `jarvis-model` | lib | `LlamaServerManager`: starts, watches and restarts the local llama-server ([ADR-0013](decisions/ADR-0013-model-server-supervision.md)). `LlamaClient`: streamed chat requests to it; `LocalModel`: both behind the `ChatModel` trait | Built (JAR-5, JAR-44) |
 | `jarvis-models` | lib and bin `jarvis-models` | The model manifest `models.lock` (address, size, SHA-256 of each file) and the checked, resumable download of the models into `<data>/models/<id>/`; the `jarvis-models` development tool fetches them for the benches and the CI | Built (JAR-82). The first-run download reuses it: JAR-37 |
-| `jarvis-voice` | lib | Audio capture, wake word, VAD, speech recognition, synthesis, listening states | Silero VAD through sherpa-onnx, linked statically, built (JAR-81, [ADR-0025](decisions/ADR-0025-sherpa-onnx-static-libraries.md)); microphone capture and sound levels built (JAR-92). The rest: JAR-12 to JAR-16 |
+| `jarvis-voice` | lib | Audio capture, wake word, VAD, speech recognition, synthesis, listening states | Silero VAD through sherpa-onnx, linked statically, built (JAR-81, [ADR-0025](decisions/ADR-0025-sherpa-onnx-static-libraries.md)); microphone capture and sound levels built (JAR-92); the sentence queue of speech synthesis built (JAR-100). The rest: JAR-12 to JAR-16 |
 | `jarvis-cli` | bin `jarvis` | Command-line client (`jarvis status`, `jarvis ask …`) over a Windows named pipe; the Linux and macOS transport is decided by JAR-11 | Built, prints its version. Content: JAR-11 |
 | `jarvis-bench` | lib and bin `jarvis-bench` | Voice benches, a development tool outside the application: replays 16 kHz WAV files into an engine at microphone pace or faster, and measures word error rate, delays of the partial and final text, real-time factor, CPU and memory, at rest or under `stress-ng --cpu N`; Markdown and JSON reports. A small Piper-synthesized corpus for CI in `corpus/ci` | Built with a fake engine (JAR-83). Engines: JAR-84 to JAR-86 |
 | `jarvis-shell` | Tauri app | The application binary and the HUD frontend (`crates/jarvis-shell/`, Rust side in `src-tauri/`); the composition root that assembles Jarvis | Built: assembles Jarvis and opens an empty window (JAR-62) |
@@ -153,7 +153,7 @@ Optional services stay off until their ticket, each with a stand-in that says wh
 
 ## Voice chain
 
-Status: **planned** (JAR-12 to JAR-16). Imposed by spec §6.1. Built so far: microphone capture and sound levels (JAR-92, below); sherpa-onnx 2.0.3 linked statically in `jarvis-voice`, compiled and tested on the three systems, and a `SileroVad` that loads Silero VAD v5 and returns speech segments (JAR-81, [ADR-0025](decisions/ADR-0025-sherpa-onnx-static-libraries.md)).
+Status: **planned** (JAR-12 to JAR-16). Imposed by spec §6.1. Built so far: microphone capture and sound levels (JAR-92, below); the sentence queue of speech synthesis (JAR-100, below); sherpa-onnx 2.0.3 linked statically in `jarvis-voice`, compiled and tested on the three systems, and a `SileroVad` that loads Silero VAD v5 and returns speech segments (JAR-81, [ADR-0025](decisions/ADR-0025-sherpa-onnx-static-libraries.md)).
 
 | Module | Implementation |
 |---|---|
@@ -161,7 +161,7 @@ Status: **planned** (JAR-12 to JAR-16). Imposed by spec §6.1. Built so far: mic
 | Wake word "Jarvis" | openWakeWord (ONNX), model trained for the project |
 | Voice activity | Silero VAD v5 (ONNX) |
 | Speech recognition | sherpa-onnx, streaming transducer model, int8 on CPU, final text only |
-| Speech synthesis | Piper through sherpa-onnx, sentence by sentence |
+| Speech synthesis | Built: the sentence queue `Speaker` (JAR-100). One thread synthesizes through the `TtsEngine` trait while another plays through the `AudioOutput` trait, so the next sentence is ready when the previous one ends (EF-04). A sentence shorter than `min_sentence_chars` (no default: the bench JAR-86 sets it) waits for the next one of its turn. `tts.started` goes just before a turn's first sample reaches the output, `tts.ended` after its last one, once `end_turn` is called or another turn speaks. `VoiceLink` has no end of turn yet: JAR-16 adds one for the core to call after a turn's last sentence. Planned: the engine (JAR-99: Piper needs a phonemizer since sherpa-onnx 2.0 removed espeak-ng), stop (JAR-101), the voice cut (JAR-102), a real audio output |
 
 The core owns every listening state and timer: the voice chain never pauses or resumes by itself. It reports voice activity (`voice.speech_start`), transcripts with their language (French or English, EF-03) and its health. After Jarvis speaks (an answer, « Je continue ? », a spoken notice), the core keeps listening without the wake word for `followUpMs` (20 s by default), so « oui » or « c'est fait » needs no « Jarvis ». Sound levels for the orb are sent only while the HUD is visible.
 

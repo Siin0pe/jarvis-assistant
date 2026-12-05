@@ -12,6 +12,8 @@ publish.workspace = true
 jarvis-protocol.workspace = true
 sherpa-onnx.workspace = true
 thiserror.workspace = true
+# Stops playback: `AudioOutput::play` checks it (JAR-100, JAR-101).
+tokio-util.workspace = true
 tracing.workspace = true
 # Latest-value channel of the sound levels (`VoiceLink::levels`).
 tokio = { workspace = true, features = ["sync"] }
@@ -25,6 +27,7 @@ rubato = "5.1"
 
 [dev-dependencies]
 parking_lot.workspace = true
+proptest.workspace = true
 tempfile.workspace = true
 toml.workspace = true
 
