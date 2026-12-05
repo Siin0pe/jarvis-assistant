@@ -14,6 +14,7 @@ use std::sync::Arc;
 
 use jarvis_core::Orchestrator;
 use jarvis_protocol::{Command, CommandOutcome};
+use tokio::sync::mpsc;
 
 #[cfg(target_os = "linux")]
 mod linux;
@@ -142,22 +143,48 @@ pub(crate) fn start<K: GlobalKeys>(
             ),
         }
     }
-    tracing::info!(registered, "global shortcuts registered");
+    if registered == 0 {
+        tracing::warn!("global shortcuts off: the system refused every one");
+    } else {
+        tracing::info!(registered, "global shortcuts registered");
+    }
     Started::Registered(registered)
 }
 
-/// A sink that hands each command to `orchestrator`, in a task of the async
-/// runtime: a press runs on the shortcuts' thread, which must not wait.
+/// A sink that hands each command to `orchestrator`, in order (see
+/// [`in_order`]).
 pub(crate) fn to_core(orchestrator: Arc<Orchestrator>) -> CommandSink {
-    Arc::new(move |command| {
+    in_order(move |command| {
         let orchestrator = Arc::clone(&orchestrator);
-        tauri::async_runtime::spawn(async move {
+        async move {
             match orchestrator.try_handle(command).await {
                 Ok(CommandOutcome::Accepted) => {}
                 Ok(outcome) => tracing::warn!(?outcome, "shortcut command refused"),
                 Err(command) => tracing::warn!(?command, "no service handles this shortcut"),
             }
-        });
+        }
+    })
+}
+
+/// A sink that queues each command for one task of the async runtime,
+/// which runs `handle` on them one after the other: a press runs on the
+/// shortcuts' thread, which must not wait, and a task per press could let
+/// `listen.stop` overtake the `listen.wake` pressed just before it.
+fn in_order<F, Fut>(handle: F) -> CommandSink
+where
+    F: Fn(Command) -> Fut + Send + 'static,
+    Fut: Future<Output = ()> + Send,
+{
+    let (queue, mut commands) = mpsc::unbounded_channel();
+    tauri::async_runtime::spawn(async move {
+        while let Some(command) = commands.recv().await {
+            handle(command).await;
+        }
+    });
+    Arc::new(move |command| {
+        if let Err(lost) = queue.send(command) {
+            tracing::debug!(command = ?lost.0, "shortcut command after the end of Jarvis");
+        }
     })
 }
 
@@ -279,6 +306,26 @@ mod tests {
             &sink,
         );
         assert_eq!(started, Started::Failed);
+    }
+
+    #[tokio::test]
+    async fn commands_reach_the_core_in_the_order_pressed() {
+        // The first command is the slowest to handle: run each in a task of
+        // its own and the second would overtake it.
+        let (done, mut handled) = mpsc::unbounded_channel();
+        let sink = in_order(move |command| {
+            let done = done.clone();
+            async move {
+                if command == Command::ListenWake {
+                    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                }
+                done.send(command).unwrap();
+            }
+        });
+        sink(Command::ListenWake);
+        sink(Command::ListenStop);
+        assert_eq!(handled.recv().await, Some(Command::ListenWake));
+        assert_eq!(handled.recv().await, Some(Command::ListenStop));
     }
 
     #[test]
