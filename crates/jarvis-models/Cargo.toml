@@ -1,0 +1,45 @@
+[package]
+name = "jarvis-models"
+description = "Jarvis model manifest (models.lock) and verified model downloads."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "jarvis-models"
+path = "src/main.rs"
+
+[dependencies]
+jarvis-storage.workspace = true
+anyhow.workspace = true
+# bzip2 1.0.8 compiled from its C source (`static`): the default pure Rust
+# backend, `libbz2-rs-sys`, is under the bzip2-1.0.6 license, which
+# `deny.toml` does not allow.
+bzip2 = { version = "0.6", default-features = false, features = ["bzip2-sys", "static"] }
+futures.workspace = true
+hex = "0.4"
+lexopt = "0.3"
+# The system's TLS (SChannel, Security.framework, OpenSSL on Linux, which
+# Tauri already needs): `rustls` brings `aws-lc-rs` or `ring`, whose ISC
+# license `deny.toml` does not allow.
+reqwest = { workspace = true, features = ["native-tls", "stream"] }
+serde.workspace = true
+sha2 = "0.11"
+tar = { version = "0.4", default-features = false }
+tempfile.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util", "macros", "rt-multi-thread"] }
+toml.workspace = true
+tracing.workspace = true
+tracing-subscriber = { workspace = true, features = ["env-filter"] }
+# The host kind of an address, to allow `http` on the loopback interface only.
+url = "2"
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["full"] }
+
+[lints]
+workspace = true

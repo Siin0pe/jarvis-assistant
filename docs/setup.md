@@ -5,7 +5,7 @@
 | Tool | Version | Why |
 |---|---|---|
 | Windows | 10 (1803+) or 11, x64 | Reference platform ([ADR-0014](decisions/ADR-0014-windows-linux-macos.md)); the setup below is the Windows one |
-| Linux | x86_64, glibc distributions | Port in progress (JAR-39): needs `webkit2gtk-4.1` and friends ([Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)), plus `pkg-config` and `libdbus-1-dev` for the Secret Service store |
+| Linux | x86_64, glibc distributions | Port in progress (JAR-39): needs `webkit2gtk-4.1` and friends ([Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)), plus `pkg-config` and `libdbus-1-dev` for the Secret Service store, and `libssl-dev` for the model downloads of `jarvis-models` (HTTPS through the system's OpenSSL) |
 | macOS | aarch64 (Apple silicon) | Port in progress (JAR-39): needs the Xcode command line tools ([Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)) |
 | WebView2 (Windows) | Preinstalled on these versions | Tauri's webview |
 | Microsoft C++ Build Tools (Windows) | "Desktop development with C++" workload | Required by Tauri ([Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)) |
@@ -32,6 +32,7 @@ Run from the repository root.
 | Build Rust docs | `cargo doc --workspace --no-deps --all-features` |
 | Type-check the frontend | `npm run check` (svelte-check) |
 | Audit npm dependencies | `npm audit` |
+| Download and check the models of `models.lock` | `cargo run -p jarvis-models -- fetch` (see [Models](#models)) |
 | Measure code coverage and open the HTML report (optional) | `cargo llvm-cov nextest --workspace --all-features --open` |
 
 Code coverage needs [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) (`cargo install cargo-llvm-cov --locked`) and the `llvm-tools-preview` component (`rustup component add llvm-tools-preview`; cargo-llvm-cov offers to install it). On Windows it works with the MSVC toolchain, not with `x86_64-pc-windows-gnu` (cargo-llvm-cov README, « Platform Support »). Doctests are not measured: that needs nightly. Coverage is informative: there is no threshold.
@@ -91,6 +92,18 @@ local = true
 The window opens at once; a typed request is refused until the model is ready (`model.health`). The voice and the plugins are off until their tickets.
 
 The app writes its logs to `logs/jarvis.log` in the data folder (`%LOCALAPPDATA%\Jarvis` on Windows, or `JARVIS_DATA_DIR`), one JSON object per line. For more detail, set the `RUST_LOG` environment variable before starting the app, for example to `debug` or `jarvis_core=trace,info`; the default is `info`. A filter the app cannot read stops the start, and so does a bare word that is not a level (`debg`, or a target without its level such as `jarvis_core`: write `jarvis_core=trace`). A release build on Windows has no console: an error that stops the start is shown in a message box, and logged when the logs could be opened; a panic is logged.
+
+## Models
+
+The models (ONNX for the voice, and later GGUF) are never committed to git: `models.lock` at the repository root lists them, with the address, size and SHA-256 of each file. The `jarvis-models` tool downloads them and checks them:
+
+```sh
+cargo run -p jarvis-models -- list                      # the models of the manifest
+cargo run -p jarvis-models -- fetch                     # all of them, into <data>/models/
+cargo run -p jarvis-models -- fetch silero-vad-v5 ten-vad --dest /path/to/models
+```
+
+Each model goes to `<dest>/<id>/`; a sherpa-onnx archive is unpacked there without its top folder. A model already present is checked and kept; a download cut short resumes on the next run; a file whose size or SHA-256 differs from the manifest is refused and deleted. `--manifest <file>` reads another manifest than the one built into the tool. To add a model, take its SHA-256 from the publisher when it gives one (the Hugging Face API's LFS `oid`, a GitHub release asset's `digest`), otherwise from a download, and pin a Hugging Face address to a commit.
 
 ## Continuous integration
 

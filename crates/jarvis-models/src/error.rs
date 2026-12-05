@@ -1,0 +1,88 @@
+//! Errors of the manifest and of the downloads.
+
+use std::io;
+use std::path::PathBuf;
+
+/// Why reading the manifest or installing a model failed.
+#[derive(Debug, thiserror::Error)]
+pub enum ModelsError {
+    /// The manifest is not valid TOML or does not match its type: syntax,
+    /// missing or unknown field.
+    #[error("invalid manifest: {0}")]
+    Parse(#[from] toml::de::Error),
+    /// The manifest parses but breaks a rule: an unknown version, a
+    /// malformed digest, an unsafe name, a duplicate id.
+    #[error("invalid manifest: {0}")]
+    Invalid(String),
+    /// A model asked for is not in the manifest.
+    #[error("unknown model {0}")]
+    UnknownModel(String),
+    /// A file or folder could not be read, written or created.
+    #[error("cannot access {}: {source}", .path.display())]
+    Io {
+        /// The file or folder.
+        path: PathBuf,
+        /// The underlying error.
+        #[source]
+        source: io::Error,
+    },
+    /// Another download holds the lock of the destination folder.
+    #[error("another download is running in {}", .0.display())]
+    Busy(PathBuf),
+    /// The request failed: connection, TLS, or the body was cut.
+    #[error("download of {url} failed: {source}")]
+    Http {
+        /// The address asked for.
+        url: String,
+        /// The underlying error.
+        #[source]
+        source: reqwest::Error,
+    },
+    /// The server answered with a status other than 200 or 206.
+    #[error("download of {url} failed with HTTP status {status}")]
+    HttpStatus {
+        /// The address asked for.
+        url: String,
+        /// The status received.
+        status: u16,
+    },
+    /// The server sent more bytes than the manifest says, or the body ended
+    /// before it. A short file is kept, to resume it later.
+    #[error("{name}: expected {expected} bytes, got {actual}")]
+    SizeMismatch {
+        /// The file.
+        name: String,
+        /// The size in the manifest.
+        expected: u64,
+        /// The bytes received.
+        actual: u64,
+    },
+    /// The file received is not the one in the manifest. It is deleted.
+    #[error("{name}: SHA-256 {actual} does not match the manifest's {expected}")]
+    ChecksumMismatch {
+        /// The file.
+        name: String,
+        /// The digest in the manifest.
+        expected: String,
+        /// The digest of the bytes received.
+        actual: String,
+    },
+    /// An archive cannot be unpacked: unreadable, or an entry that is not a
+    /// plain file or folder under one top folder.
+    #[error("cannot unpack {name}: {reason}")]
+    Archive {
+        /// The archive.
+        name: String,
+        /// What is wrong.
+        reason: String,
+    },
+}
+
+/// Result of the operations of this crate.
+pub type Result<T, E = ModelsError> = std::result::Result<T, E>;
+
+/// Wraps an I/O error with the path it is about.
+pub(crate) fn io_error(path: impl Into<PathBuf>) -> impl FnOnce(io::Error) -> ModelsError {
+    let path = path.into();
+    move |source| ModelsError::Io { path, source }
+}
