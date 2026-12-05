@@ -61,28 +61,37 @@ mod windows {
             .unwrap();
     }
 
-    /// How many `ping` processes run with `marker` in their command line.
-    #[allow(clippy::unwrap_used, reason = "test helper")]
-    async fn pings(marker: &str) -> usize {
-        let query = format!(
-            "@(Get-CimInstance Win32_Process -Filter \"Name = 'PING.EXE' and CommandLine like '%{marker}%'\").Count"
+    /// How many `ping` processes have `marker` among their arguments.
+    ///
+    /// Reads the process list in this process (`sysinfo`): a PowerShell
+    /// started per check took up to 4 s under load, of a 10 s window.
+    fn pings(marker: &str) -> usize {
+        use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
+
+        let mut system = System::new();
+        system.refresh_processes_specifics(
+            ProcessesToUpdate::All,
+            true,
+            ProcessRefreshKind::nothing().with_cmd(UpdateKind::Always),
         );
-        let output = tokio::process::Command::new("powershell")
-            .args(["-NoProfile", "-NonInteractive", "-Command", &query])
-            .output()
-            .await
-            .unwrap();
-        String::from_utf8_lossy(&output.stdout)
-            .trim()
-            .parse()
-            .unwrap()
+        system
+            .processes()
+            .values()
+            .filter(|process| process.name().eq_ignore_ascii_case("PING.EXE"))
+            .filter(|process| {
+                process
+                    .cmd()
+                    .iter()
+                    .any(|arg| arg.to_string_lossy() == marker)
+            })
+            .count()
     }
 
     /// Polls `pings(marker)` until it is `count`, for 10 s at most.
     async fn until_pings(marker: &str, count: usize) -> bool {
         let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
         while tokio::time::Instant::now() < deadline {
-            if pings(marker).await == count {
+            if pings(marker) == count {
                 return true;
             }
             tokio::time::sleep(Duration::from_millis(200)).await;
@@ -93,13 +102,11 @@ mod windows {
     #[tokio::test]
     async fn dropping_the_process_kills_its_whole_tree() {
         // `cmd` starts `ping`: `kill_on_drop` alone kills `cmd`, only the job
-        // kills `ping` too. The `-w` value marks this test's `ping`.
-        let marker = format!("-w {}", 40_000 + std::process::id() % 10_000);
-        let words: Vec<&str> = ["ping", "-n", "30"]
-            .into_iter()
-            .chain(marker.split(' '))
-            .chain(["127.0.0.1"])
-            .collect();
+        // kills `ping` too. The `-w` value marks this test's `ping`: the
+        // whole process id, as Windows ids are multiples of 4 and a modulo
+        // gave two runs at once the same marker.
+        let marker = (40_000 + std::process::id()).to_string();
+        let words = ["ping", "-n", "30", "-w", &marker, "127.0.0.1"];
         let process = SystemLauncher.launch(&spec(&words)).await.unwrap();
         assert!(until_pings(&marker, 1).await, "ping did not start");
 
