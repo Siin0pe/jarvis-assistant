@@ -9,10 +9,22 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+jarvis-protocol.workspace = true
 sherpa-onnx.workspace = true
 thiserror.workspace = true
+tracing.workspace = true
+# Latest-value channel of the sound levels (`VoiceLink::levels`).
+tokio = { workspace = true, features = ["sync"] }
+# Microphone capture on every system: WASAPI, ALSA, Core Audio (JAR-92).
+cpal = "0.18"
+# Wait-free single-producer single-consumer ring between the audio callback
+# and the listening thread: no lock and no allocation in the callback.
+rtrb = "0.4"
+# Resampling to 16 kHz. Default features: the synchronous FFT resampler.
+rubato = "5.1"
 
 [dev-dependencies]
+parking_lot.workspace = true
 tempfile.workspace = true
 toml.workspace = true
 

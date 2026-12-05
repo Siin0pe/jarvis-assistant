@@ -3,11 +3,12 @@ description: >-
   Installs the system packages Tauri 2 needs to build on Debian and Ubuntu
   (https://v2.tauri.app/start/prerequisites/), plus `pkg-config` and the D-Bus
   headers that `libdbus-sys` builds against for the Secret Service store, for
-  the Linux Rust and Tauri build jobs.
+  the Linux Rust and Tauri build jobs, and the ALSA headers `cpal` builds
+  against for the microphone (JAR-92).
 runs:
   using: composite
   steps:
     - shell: bash
       run: |
         sudo apt-get update
-        sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev pkg-config libdbus-1-dev
+        sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev pkg-config libdbus-1-dev libasound2-dev
