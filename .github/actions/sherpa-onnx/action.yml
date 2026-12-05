@@ -1,0 +1,33 @@
+name: Prepare sherpa-onnx
+description: >-
+  Gives a Rust job the sherpa-onnx static libraries and the models of the
+  voice tests, each checked by SHA-256 (.github/scripts/sherpa-onnx.mjs), and
+  sets SHERPA_ONNX_LIB_DIR, JARVIS_TEST_SILERO_VAD and JARVIS_TEST_SPEECH_WAV
+  for the next steps. Every job that compiles `jarvis-voice` runs it before
+  its first cargo command; `jarvis-voice`'s build script fails in CI without
+  it (ADR-0025). Needs Node.js.
+runs:
+  using: composite
+  steps:
+    # One entry per system, whose key changes only with the script (its
+    # version and digests), never with the Cargo manifests. Saved on `main`
+    # only, like the Rust caches: a pull request restores `main`'s entry, and
+    # one that changes the script downloads again; the cache cleanup deletes
+    # an entry of `main` that a newer key supersedes (JAR-50).
+    - name: Restore the sherpa-onnx files
+      id: restore
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/sherpa-onnx
+        key: sherpa-onnx-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/scripts/sherpa-onnx.mjs') }}
+
+    - name: Download and check the sherpa-onnx files
+      shell: bash
+      run: node .github/scripts/sherpa-onnx.mjs "${{ runner.temp }}/sherpa-onnx"
+
+    - name: Save the sherpa-onnx files
+      if: steps.restore.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/sherpa-onnx
+        key: ${{ steps.restore.outputs.cache-primary-key }}

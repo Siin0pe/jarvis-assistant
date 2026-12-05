@@ -91,6 +91,11 @@ process-wrap = { version = "11", default-features = false, features = [
 # The signal numbers of the system (`SIGKILL`), for `process-wrap` on Linux.
 libc = "0.2"
 
+# Voice (JAR-81): speech detection, recognition and synthesis on ONNX
+# Runtime. Linked statically (ADR-0024); CI gives the verified libraries in
+# `SHERPA_ONNX_LIB_DIR` (.github/scripts/sherpa-onnx.mjs).
+sherpa-onnx = { version = "2.0.3", default-features = false, features = ["static"] }
+
 # Tests
 # Property tests of untrusted inputs (JAR-55). Without the default `fork`
 # and `timeout`: no test runs in a child process.
