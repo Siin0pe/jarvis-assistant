@@ -5,7 +5,7 @@
 | Tool | Version | Why |
 |---|---|---|
 | Windows | 10 (1803+) or 11, x64 | Reference platform ([ADR-0014](decisions/ADR-0014-windows-linux-macos.md)); the setup below is the Windows one |
-| Linux | x86_64, glibc distributions | Port in progress (JAR-39): needs `webkit2gtk-4.1` and friends ([Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)), plus `pkg-config` and `libdbus-1-dev` for the Secret Service store, and `libssl-dev` for the model downloads of `jarvis-models` (HTTPS through the system's OpenSSL) |
+| Linux | x86_64, glibc distributions | Port in progress (JAR-39): needs `webkit2gtk-4.1` and friends ([Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)), plus `pkg-config` and `libdbus-1-dev` for the Secret Service store, `libasound2-dev` (ALSA) for the microphone, and `libssl-dev` for the model downloads of `jarvis-models` (HTTPS through the system's OpenSSL) |
 | macOS | aarch64 (Apple silicon) | Port in progress (JAR-39): needs the Xcode command line tools ([Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)) |
 | WebView2 (Windows) | Preinstalled on these versions | Tauri's webview |
 | Microsoft C++ Build Tools (Windows) | "Desktop development with C++" workload | Required by Tauri ([Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)) |

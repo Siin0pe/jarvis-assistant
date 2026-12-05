@@ -2,9 +2,10 @@
 //!
 //! The voice chain runs its models through [sherpa-onnx], linked statically
 //! with the ONNX Runtime it ships ([ADR-0025]). So far the crate holds speech
-//! detection ([`SileroVad`], JAR-81); it will host microphone capture and
-//! wake word (JAR-12), speech recognition (JAR-13), Piper synthesis (JAR-14)
-//! and the `ListenController` (JAR-15).
+//! detection ([`SileroVad`], JAR-81), microphone capture ([`AudioCapture`],
+//! 16 kHz mono, JAR-92) and the sound levels for the orb ([`Levels`]); it
+//! will host the wake word (JAR-12), speech recognition (JAR-13), Piper
+//! synthesis (JAR-14) and the `ListenController` (JAR-15).
 //!
 //! ```
 //! use std::path::Path;
@@ -24,9 +25,43 @@
 //! assert!(matches!(error, VadError::ModelNotFound { .. }));
 //! ```
 //!
+//! The listening thread reads the microphone and measures its level while
+//! the HUD is visible:
+//!
+//! ```
+//! use std::time::{Duration, Instant};
+//!
+//! use jarvis_voice::{AudioCapture, CaptureSettings, Levels, SystemAudio};
+//!
+//! let levels = Levels::new();
+//! let mut meter = levels.input_meter();
+//! levels.set_reported(true); // `report_levels(true)`: the HUD is visible
+//!
+//! let settings = CaptureSettings { device: None, buffer: Duration::from_secs(1) };
+//! match AudioCapture::start(&SystemAudio, &settings) {
+//!     Ok(mut capture) => {
+//!         let mut samples = Vec::new();
+//!         match capture.read(&mut samples) {
+//!             Ok(_) => meter.feed(&samples, Instant::now()),
+//!             // Unplugged: `voice.health` says so, typed requests still work.
+//!             Err(error) => println!("{:?}", error.health()),
+//!         }
+//!     }
+//!     // No microphone on this machine.
+//!     Err(error) => println!("{:?}", error.health()),
+//! }
+//! ```
+//!
 //! [sherpa-onnx]: https://github.com/k2-fsa/sherpa-onnx
 //! [ADR-0025]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0025-sherpa-onnx-static-libraries.md
 
+mod capture;
+mod levels;
 mod vad;
 
+pub use capture::{
+    AudioBackend, AudioCapture, CaptureError, CaptureSettings, InputDevice, ReadReport, SampleSink,
+    StopReporter, StreamFormat, SystemAudio,
+};
+pub use levels::{InputMeter, LEVELS_INTERVAL, Levels};
 pub use vad::{SAMPLE_RATE, SileroVad, SileroVadSettings, SpeechSegment, VadError};

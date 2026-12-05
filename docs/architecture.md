@@ -46,7 +46,7 @@ Design principles (spec §5):
 | `jarvis-storage` | lib | Data folder, `config.toml` and `permissions.toml`, SQLite database of sessions, turns and memory, secrets in the system credential store, the application's logs | Built (JAR-4; Linux and macOS stores by JAR-39; logs by JAR-60) |
 | `jarvis-model` | lib | `LlamaServerManager`: starts, watches and restarts the local llama-server ([ADR-0013](decisions/ADR-0013-model-server-supervision.md)). `LlamaClient`: streamed chat requests to it; `LocalModel`: both behind the `ChatModel` trait | Built (JAR-5, JAR-44) |
 | `jarvis-models` | lib and bin `jarvis-models` | The model manifest `models.lock` (address, size, SHA-256 of each file) and the checked, resumable download of the models into `<data>/models/<id>/`; the `jarvis-models` development tool fetches them for the benches and the CI | Built (JAR-82). The first-run download reuses it: JAR-37 |
-| `jarvis-voice` | lib | Audio capture, wake word, VAD, speech recognition, synthesis, listening states | Silero VAD through sherpa-onnx, linked statically, built (JAR-81, [ADR-0025](decisions/ADR-0025-sherpa-onnx-static-libraries.md)). The rest: JAR-12 to JAR-16 |
+| `jarvis-voice` | lib | Audio capture, wake word, VAD, speech recognition, synthesis, listening states | Silero VAD through sherpa-onnx, linked statically, built (JAR-81, [ADR-0025](decisions/ADR-0025-sherpa-onnx-static-libraries.md)); microphone capture and sound levels built (JAR-92). The rest: JAR-12 to JAR-16 |
 | `jarvis-cli` | bin `jarvis` | Command-line client (`jarvis status`, `jarvis ask …`) over a Windows named pipe; the Linux and macOS transport is decided by JAR-11 | Built, prints its version. Content: JAR-11 |
 | `jarvis-shell` | Tauri app | The application binary and the HUD frontend (`crates/jarvis-shell/`, Rust side in `src-tauri/`); the composition root that assembles Jarvis | Built: assembles Jarvis and opens an empty window (JAR-62) |
 
@@ -152,11 +152,11 @@ Optional services stay off until their ticket, each with a stand-in that says wh
 
 ## Voice chain
 
-Status: **planned** (JAR-12 to JAR-16). Imposed by spec §6.1. Built so far: sherpa-onnx 2.0.3 linked statically in `jarvis-voice`, compiled and tested on the three systems, and a `SileroVad` that loads Silero VAD v5 and returns speech segments (JAR-81, [ADR-0025](decisions/ADR-0025-sherpa-onnx-static-libraries.md)).
+Status: **planned** (JAR-12 to JAR-16). Imposed by spec §6.1. Built so far: microphone capture and sound levels (JAR-92, below); sherpa-onnx 2.0.3 linked statically in `jarvis-voice`, compiled and tested on the three systems, and a `SileroVad` that loads Silero VAD v5 and returns speech segments (JAR-81, [ADR-0025](decisions/ADR-0025-sherpa-onnx-static-libraries.md)).
 
 | Module | Implementation |
 |---|---|
-| Audio capture | `cpal`, 16 kHz mono, echo cancellation fed by the TTS output |
+| Audio capture | Built: `AudioCapture`, `cpal` behind the `AudioBackend` trait (`SystemAudio`), mixed to mono in the audio callback into a wait-free `rtrb` ring, resampled to 16 kHz by `rubato`'s FFT resampler in the listening thread. A full ring drops the newest audio and counts it; a lost microphone is `voice.health` `no_device`. `Levels`: microphone level at most 30 times a second, only while reported. Planned: echo cancellation fed by the TTS output |
 | Wake word "Jarvis" | openWakeWord (ONNX), model trained for the project |
 | Voice activity | Silero VAD v5 (ONNX) |
 | Speech recognition | sherpa-onnx, streaming transducer model, int8 on CPU, final text only |
