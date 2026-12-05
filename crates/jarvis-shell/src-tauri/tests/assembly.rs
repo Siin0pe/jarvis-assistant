@@ -273,6 +273,22 @@ async fn the_voice_output_survives_a_restart() {
     assert!(assemble(&setup).unwrap().orchestrator().voice_output());
 }
 
+#[tokio::test]
+async fn the_shortcuts_commands_reach_the_assembled_core() {
+    // What a shortcut sends (JAR-108): the orchestrator owns them, and the
+    // voice stand-in accepts them, so a press is never refused.
+    let setup = setup();
+    let jarvis = assemble(&setup).unwrap();
+    for command in [
+        Command::ListenWake,
+        Command::ListenPause,
+        Command::ListenStop,
+    ] {
+        let outcome = jarvis.orchestrator().try_handle(command.clone()).await;
+        assert_eq!(outcome, Ok(CommandOutcome::Accepted), "{command:?}");
+    }
+}
+
 #[test]
 fn a_missing_llama_server_is_named() {
     let setup = setup();

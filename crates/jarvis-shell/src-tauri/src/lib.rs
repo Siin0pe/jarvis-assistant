@@ -3,6 +3,7 @@
 
 mod assembly;
 mod no_voice;
+mod shortcuts;
 mod start_failure;
 mod system_paths;
 
@@ -52,7 +53,9 @@ pub fn run() -> anyhow::Result<i32> {
     let app = tauri::Builder::default()
         // The commands of the HUD reach it through this state (JAR-17).
         .manage(Arc::clone(&jarvis))
-        .setup(move |_| {
+        .setup(move |app| {
+            let sink = shortcuts::to_core(Arc::clone(starting.orchestrator()));
+            shortcuts::start(|| shortcuts::PluginKeys::open(app.handle()), &sink);
             tauri::async_runtime::spawn(async move {
                 if let Err(err) = starting.start().await {
                     tracing::error!(error = %format!("{err:#}"), "the model did not start");

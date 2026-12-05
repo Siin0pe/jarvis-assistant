@@ -1,8 +1,9 @@
-//! The HUD's and the CLI's commands about turns, speech and profiles
-//! (spec §6.7): `turn.submit`, `turn.interrupt`, `speech.stop`,
-//! `voice.output`, `profile.list`, `profile.select`.
+//! The HUD's, the CLI's and the shortcuts' commands about turns, speech,
+//! profiles and listening (spec §6.7): `turn.submit`, `turn.interrupt`,
+//! `speech.stop`, `voice.output`, `profile.list`, `profile.select`,
+//! `listen.wake`, `listen.pause`, `listen.stop`.
 
-use jarvis_protocol::{Command, CommandError, CommandOutcome, ModelHealth, UserInput};
+use jarvis_protocol::{Command, CommandError, CommandOutcome, ListenState, ModelHealth, UserInput};
 
 use super::Orchestrator;
 
@@ -57,9 +58,20 @@ impl Orchestrator {
                     }
                 }
             }
+            // Passed on to the voice as they come (JAR-108). The listening
+            // state machine (JAR-106) will stand between: it keeps or ends
+            // the session and publishes `listen.state`.
+            Command::ListenWake => self.set_listen_state(ListenState::Active).await,
+            Command::ListenPause => self.set_listen_state(ListenState::Paused).await,
+            Command::ListenStop => self.set_listen_state(ListenState::Idle).await,
             other => return Err(other),
         };
         Ok(outcome)
+    }
+
+    async fn set_listen_state(&self, state: ListenState) -> CommandOutcome {
+        self.voice.set_listen_state(state).await;
+        CommandOutcome::Accepted
     }
 
     /// Refuses a request while the model cannot answer it: it would only

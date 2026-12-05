@@ -30,10 +30,15 @@ soft-canonicalize = { workspace = true, features = ["dunce"] }
 # The system's IANA time zone, for the system prompt.
 jiff.workspace = true
 tauri.workspace = true
+# The global shortcuts (JAR-108), registered from Rust only: no
+# `@tauri-apps/plugin-global-shortcut` in the HUD (ADR-0011 aligns them
+# only when both are present).
+tauri-plugin-global-shortcut = "2.4.1"
 tokio = { workspace = true, features = ["sync"] }
 tracing.workspace = true
 
 [dev-dependencies]
+parking_lot.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["full"] }
