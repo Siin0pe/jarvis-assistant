@@ -38,7 +38,8 @@ pub struct ModelProfile {
     pub local: bool,
 }
 
-/// The model profiles as saved (`config.toml`, §6.6), read through a
+/// The model profiles as saved (`config.toml`, §6.6), read once at start
+/// and given to the core's `ProfileManager`; a switch is recorded through a
 /// [`ProfileStore`](crate::ProfileStore). Not sent to the HUD.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SavedProfiles {

@@ -18,10 +18,22 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build.workspace = true
 
 [dependencies]
+jarvis-core.workspace = true
+jarvis-model.workspace = true
+jarvis-protocol.workspace = true
 jarvis-storage.workspace = true
 anyhow.workspace = true
+async-trait.workspace = true
+# The system's IANA time zone, for the system prompt.
+jiff.workspace = true
 tauri.workspace = true
+tokio = { workspace = true, features = ["sync"] }
 tracing.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["full"] }
 
 # A native message box for a start failure, in a release build without a
 # console (JAR-68). On Windows `rfd` calls `MessageBoxW`; its default

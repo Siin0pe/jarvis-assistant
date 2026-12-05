@@ -47,7 +47,7 @@ Design principles (spec §5):
 | `jarvis-model` | lib | `LlamaServerManager`: starts, watches and restarts the local llama-server ([ADR-0013](decisions/ADR-0013-model-server-supervision.md)). `LlamaClient`: streamed chat requests to it; `LocalModel`: both behind the `ChatModel` trait | Built (JAR-5, JAR-44) |
 | `jarvis-voice` | lib | Audio capture, wake word, VAD, speech recognition, synthesis, listening states | Built as an empty crate. Content: JAR-12 to JAR-16 |
 | `jarvis-cli` | bin `jarvis` | Command-line client (`jarvis status`, `jarvis ask …`) over a Windows named pipe; the Linux and macOS transport is decided by JAR-11 | Built, prints its version. Content: JAR-11 |
-| `jarvis-shell` | Tauri app | The application binary and the HUD frontend (`crates/jarvis-shell/`, Rust side in `src-tauri/`) | Built, opens an empty window |
+| `jarvis-shell` | Tauri app | The application binary and the HUD frontend (`crates/jarvis-shell/`, Rust side in `src-tauri/`); the composition root that assembles Jarvis | Built: assembles Jarvis and opens an empty window (JAR-62) |
 
 The spec also lists `jarvis-update` (updates and model sync) as a separate crate. It does not exist yet: where `UpdateManager` lives is decided in JAR-36.
 
@@ -122,7 +122,7 @@ Status: **built** in `jarvis-model` (JAR-5) for starting and supervising the ser
 | Setting | Value |
 |---|---|
 | Server | llama-server, started and supervised by `LlamaServerManager` (`ModelServer` trait), listening on 127.0.0.1 only, `--jinja`, no web UI |
-| Binary | Given to the manager by the app: shipped as a Tauri sidecar (JAR-35) |
+| Binary | Given to the manager by the shell: `llama-server` next to the Jarvis executable, where Tauri puts a sidecar (shipped by JAR-35), or `JARVIS_LLAMA_SERVER` in a development build (JAR-62) |
 | Model | Qwen3.8-27B GGUF, Q3_K_M (Q4_K_M to compare); files named in the profile, inside `<data>/models/` |
 | Vision | The model's `mmproj` projector, used for screen captures (no separate OCR) |
 | Context | 32,768 tokens |
@@ -134,6 +134,17 @@ Status: **built** in `jarvis-model` (JAR-5) for starting and supervising the ser
 | Output | Read so the pipes never fill, never logged; the last error line ends the `down` reason shown in the HUD, the logs get only the exit status (ADR-0013) |
 | Process | Through `process-wrap` ([ADR-0017](decisions/ADR-0017-reuse-libraries-for-sse-and-processes.md)). Windows: a job object; llama-server and what it starts die with Jarvis, even a crashed one; no console window. Linux: its own process group, killed on drop or `kill`, and right after llama-server exits, so nothing it started outlives it; the kernel kills llama-server when Jarvis dies, even crashed (`PR_SET_PDEATHSIG`, set from a starting thread that lives as long as Jarvis). macOS: its own process group, killed as on Linux; after a killed or crashed Jarvis, llama-server keeps running, and its memory, until killed by hand. No console window to hide on Linux and macOS (JAR-49, [ADR-0020](decisions/ADR-0020-llama-server-kill-on-linux-and-macos.md)) |
 | Profiles | Standard and light (GPU under 16 GB), switchable without restart (JAR-43) |
+
+## Start of Jarvis
+
+Status: **built** in `jarvis-shell` (`Jarvis::assemble`, JAR-62, [ADR-0022](decisions/ADR-0022-composition-root.md)). The shell is the composition root: it reads the configuration and the storage, builds the model server, and plugs the adapters into the core's ports.
+
+1. The logs start, then Jarvis is assembled. A required service that is missing stops the start, with a message that names it (shown in a message box, JAR-68): the data folder, `config.toml`, `jarvis.db` (opened and migrated), the llama-server program, a model profile and its files in `<data>/models/`, and the system time zone.
+2. The window opens at once. In the background, the orchestrator follows the model server's health, then the model starts on the active profile (`starting`, then `ready`); a typed request is refused (`model_unavailable`) until it is ready.
+3. The assembled `Jarvis` is the Tauri state: the HUD's commands reach its orchestrator, and the HUD subscribes to its event bus (JAR-17).
+4. When the window closes, the model server stops, then the last log lines are written.
+
+Optional services stay off until their ticket, each with a stand-in that says what is missing, never a fake: the voice (`NoVoice`, JAR-12 to JAR-16: the answers are not spoken), the plugins (`NoPlugins`, JAR-7) and the permission gate (`CoreToolsOnly`, JAR-8: only the core's own tools, `ui.show` and `load_skill`, run). The secrets are opened by the feature that needs them.
 
 ## Voice chain
 

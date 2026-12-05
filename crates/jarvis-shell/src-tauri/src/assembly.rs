@@ -1,0 +1,201 @@
+//! The composition root (JAR-62, ADR-0022): the shell reads the
+//! configuration and the storage, builds the model server, and plugs the
+//! adapters into the core's ports to make one [`Jarvis`].
+//!
+//! Required for a text turn, so the start fails and names it when it is
+//! missing: the data folder, `config.toml`, `jarvis.db`, the llama-server
+//! program, a model profile with its files, and the system time zone.
+//! Optional, and off until their ticket: the voice (JAR-12 to JAR-16, the
+//! answers are not spoken), the plugins (JAR-7) with the permission gate
+//! (JAR-8, only the core's own tools run), and the secrets (opened by the
+//! feature that needs them). None of them is replaced by a fake: each
+//! stand-in says what is missing.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use anyhow::{Context, bail};
+use jarvis_core::{
+    AgentLoop, CoreToolsOnly, EventBus, NoPlugins, Orchestrator, OrchestratorConfig,
+    ProfileManager, Profiles,
+};
+use jarvis_model::{
+    LaunchSpec, Launcher, LlamaClient, LlamaServerConfig, LlamaServerManager, LocalModel,
+};
+use jarvis_protocol::ModelServer;
+use jarvis_storage::{Config, ConfigProfiles, DataDir, Database};
+
+use crate::no_voice::NoVoice;
+
+/// Environment variable naming the llama-server program, for a development
+/// build: a release ships it next to Jarvis, as a Tauri sidecar (spec §6.8).
+pub const LLAMA_SERVER_ENV: &str = "JARVIS_LLAMA_SERVER";
+
+/// The llama-server program: [`LLAMA_SERVER_ENV`] when set and not empty,
+/// else `llama-server` next to the Jarvis executable, where Tauri puts a
+/// sidecar.
+///
+/// # Errors
+///
+/// When the Jarvis executable cannot be located.
+pub fn llama_server_program() -> anyhow::Result<PathBuf> {
+    if let Some(path) = std::env::var_os(LLAMA_SERVER_ENV).filter(|path| !path.is_empty()) {
+        return Ok(PathBuf::from(path));
+    }
+    let exe = std::env::current_exe().context("cannot locate the Jarvis executable")?;
+    let dir = exe
+        .parent()
+        .context("the Jarvis executable has no parent folder")?;
+    Ok(dir.join(format!("llama-server{}", std::env::consts::EXE_SUFFIX)))
+}
+
+/// Jarvis assembled: the orchestrator that runs the turns, the bus of its
+/// events, and the model server it talks to.
+pub struct Jarvis {
+    orchestrator: Arc<Orchestrator>,
+    bus: EventBus,
+    profiles: Arc<ProfileManager>,
+    server: Arc<LlamaServerManager>,
+}
+
+impl std::fmt::Debug for Jarvis {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Jarvis")
+            .field("orchestrator", &self.orchestrator)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Jarvis {
+    /// Assembles Jarvis on the data folder `data`, with the model server
+    /// started by `launcher` from `program`. Nothing runs yet: [`start`]
+    /// starts the model.
+    ///
+    /// [`start`]: Self::start
+    ///
+    /// # Errors
+    ///
+    /// When a required service is missing or cannot be read; the message
+    /// names it (see the module documentation).
+    pub fn assemble(
+        data: &DataDir,
+        program: &Path,
+        launcher: Arc<dyn Launcher>,
+    ) -> anyhow::Result<Self> {
+        data.create().context("data folder: cannot create it")?;
+        let config_file = data.config_file();
+        // Read once: the settings here, the profiles for the ProfileManager.
+        let (settings, saved_profiles) = Config::load(&config_file)
+            .with_context(|| format!("configuration: cannot read {}", config_file.display()))?
+            .into_parts();
+        // Opened once to create or migrate it; the sessions keep it with JAR-9.
+        let database_file = data.database_file();
+        Database::open(&database_file).with_context(|| {
+            format!("history database: cannot open {}", database_file.display())
+        })?;
+        let time_zone = system_time_zone()?;
+
+        if !program.is_file() {
+            bail!(
+                "model server: llama-server not found at {} (set {LLAMA_SERVER_ENV} to its path)",
+                program.display()
+            );
+        }
+        let models_dir = data.models_dir();
+        let server = Arc::new(
+            LlamaServerManager::with_launcher(
+                LlamaServerConfig::new(program, &models_dir),
+                launcher,
+            )
+            .context("model server")?,
+        );
+        let bus = EventBus::new();
+        let profiles = Arc::new(
+            ProfileManager::new(
+                Arc::clone(&server) as Arc<dyn ModelServer>,
+                Arc::new(ConfigProfiles::new(&config_file)),
+                saved_profiles,
+                bus.clone(),
+                settings.language,
+            )
+            .with_context(|| format!("model profile: {}", config_file.display()))?,
+        );
+        // The profile's files, checked now rather than when the model starts
+        // in the background. The key is drawn at each launch: none here.
+        let active = profiles.active();
+        LaunchSpec::new(&active, program, &models_dir, String::new())
+            .with_context(|| format!("model profile {}", active.name.as_str()))?;
+
+        let model = LocalModel::new(
+            LlamaClient::new().context("model client")?,
+            Arc::clone(&server) as Arc<dyn ModelServer>,
+        );
+        let engine = AgentLoop::new(
+            Arc::new(model),
+            Arc::new(NoPlugins),
+            Arc::new(CoreToolsOnly),
+        );
+        tracing::info!("voice off: no voice chain yet");
+        tracing::info!("plugins off: no plugin host yet, only the core's tools run");
+        let orchestrator = Arc::new(Orchestrator::new(
+            Arc::new(engine),
+            Arc::new(NoVoice::new()),
+            Arc::clone(&profiles) as Arc<dyn Profiles>,
+            bus.clone(),
+            OrchestratorConfig {
+                language: settings.language,
+                thinking: settings.thinking,
+                time_zone,
+                voice_output: false,
+            },
+        ));
+        Ok(Self {
+            orchestrator,
+            bus,
+            profiles,
+            server,
+        })
+    }
+
+    /// The orchestrator: `turn.submit` and the other commands go to it.
+    #[must_use]
+    pub fn orchestrator(&self) -> &Arc<Orchestrator> {
+        &self.orchestrator
+    }
+
+    /// The event bus: the HUD subscribes to it (JAR-17).
+    #[must_use]
+    pub fn bus(&self) -> &EventBus {
+        &self.bus
+    }
+
+    /// Relays the model's health to the orchestrator, then starts the model
+    /// on the active profile; returns once it is ready, or failed. The state
+    /// goes to the bus as `model.health` meanwhile (`starting`, `ready`,
+    /// `down`), and a typed request is refused until the model is ready.
+    /// Runs inside the async runtime.
+    ///
+    /// # Errors
+    ///
+    /// When the model server does not start; its state is `down` then.
+    pub async fn start(&self) -> anyhow::Result<()> {
+        // The relay runs as long as the server publishes.
+        drop(self.orchestrator.relay_model_health(self.server.as_ref()));
+        self.profiles.start().await.context("model server")
+    }
+
+    /// Stops the model server, at the end of Jarvis.
+    pub async fn stop(&self) {
+        if let Err(err) = self.server.stop().await {
+            tracing::warn!(error = %err, "model server did not stop cleanly");
+        }
+    }
+}
+
+/// The system's IANA time zone, for the date and time of the system prompt.
+fn system_time_zone() -> anyhow::Result<String> {
+    let zone = jiff::tz::TimeZone::try_system().context("system time zone: cannot read it")?;
+    zone.iana_name()
+        .map(str::to_owned)
+        .context("system time zone: it has no IANA name")
+}

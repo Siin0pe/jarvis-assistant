@@ -10,7 +10,9 @@ use std::path::Path;
 
 use tempfile::NamedTempFile;
 
-use jarvis_protocol::{CoreSettings, ModelProfile, ModelProfileId, PermissionSettings};
+use jarvis_protocol::{
+    CoreSettings, ModelProfile, ModelProfileId, PermissionSettings, SavedProfiles,
+};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
@@ -41,6 +43,17 @@ impl Config {
     /// [`StorageError::TomlRead`] when it does not match [`Config`].
     pub fn load(path: &Path) -> Result<Self> {
         Ok(read_toml(path)?.unwrap_or_default())
+    }
+
+    /// The settings, and the model profiles with the active one for the
+    /// core's `ProfileManager`: the file is read once at start (ADR-0022).
+    #[must_use]
+    pub fn into_parts(self) -> (CoreSettings, SavedProfiles) {
+        let profiles = SavedProfiles {
+            profiles: self.profiles,
+            active: self.active_profile,
+        };
+        (self.settings, profiles)
     }
 
     /// Writes the configuration to `path`, replacing it atomically.
@@ -149,6 +162,37 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let config = Config::load(&temp.path().join("config.toml")).unwrap();
         assert_eq!(config, Config::default());
+    }
+
+    #[test]
+    fn splits_into_the_settings_and_the_saved_profiles() {
+        let settings = CoreSettings {
+            thinking: true,
+            ..CoreSettings::default()
+        };
+        let config = Config {
+            active_profile: Some(ModelProfileId::new("local")),
+            settings: settings.clone(),
+            profiles: vec![profile()],
+        };
+        assert_eq!(
+            config.into_parts(),
+            (
+                settings,
+                SavedProfiles {
+                    profiles: vec![profile()],
+                    active: Some(ModelProfileId::new("local")),
+                }
+            )
+        );
+        // A missing file: no profile, none chosen.
+        assert_eq!(
+            Config::default().into_parts().1,
+            SavedProfiles {
+                profiles: Vec::new(),
+                active: None,
+            }
+        );
     }
 
     #[test]

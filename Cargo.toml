@@ -22,6 +22,8 @@ publish = false
 [workspace.dependencies]
 # Internal crates
 jarvis-protocol = { path = "crates/jarvis-protocol" }
+jarvis-core = { path = "crates/jarvis-core" }
+jarvis-model = { path = "crates/jarvis-model" }
 jarvis-storage = { path = "crates/jarvis-storage" }
 
 # Credential stores of the keyring ecosystem, one per system (ADR-0014).

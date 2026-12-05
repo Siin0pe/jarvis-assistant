@@ -1,16 +1,17 @@
-//! [`ConfigProfiles`]: the model profiles of `config.toml` and the active
-//! one, behind the protocol's [`ProfileStore`] port, for the core's
-//! `ProfileManager` (JAR-43).
+//! [`ConfigProfiles`]: records the active model profile in `config.toml`,
+//! behind the protocol's [`ProfileStore`] port, for the core's
+//! `ProfileManager` (JAR-43). The profiles are read with the rest of the
+//! file at start ([`Config::into_parts`]).
 
 use std::path::PathBuf;
 
-use jarvis_protocol::{ModelProfileId, ProfileStore, SavedProfiles, StoreError};
+use jarvis_protocol::{ModelProfileId, ProfileStore, StoreError};
 use parking_lot::Mutex;
 
 use crate::StorageError;
 use crate::config::Config;
 
-/// The profiles of one `config.toml`.
+/// The active profile of one `config.toml`.
 ///
 /// Recording the active profile reads the file, changes `activeProfile` and
 /// writes it back atomically. The records are made one at a time: Windows
@@ -23,7 +24,7 @@ pub struct ConfigProfiles {
 }
 
 impl ConfigProfiles {
-    /// The profiles of the `config.toml` at `path`.
+    /// Records in the `config.toml` at `path`.
     pub fn new(path: impl Into<PathBuf>) -> Self {
         Self {
             path: path.into(),
@@ -33,14 +34,6 @@ impl ConfigProfiles {
 }
 
 impl ProfileStore for ConfigProfiles {
-    fn load(&self) -> Result<SavedProfiles, StoreError> {
-        let config = Config::load(&self.path).map_err(|err| StoreError::Read(err.to_string()))?;
-        Ok(SavedProfiles {
-            profiles: config.profiles,
-            active: config.active_profile,
-        })
-    }
-
     fn save_active(&self, profile: &ModelProfileId) -> Result<(), StoreError> {
         let _one_at_a_time = self.write.lock();
         let write_error = |err: StorageError| StoreError::Write(err.to_string());
@@ -81,38 +74,18 @@ mod tests {
     }
 
     #[test]
-    fn loads_the_profiles_and_records_the_active_one() {
+    fn records_the_active_one_and_keeps_the_rest() {
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join("config.toml");
         let before = saved_config(&path);
         let store = ConfigProfiles::new(&path);
 
-        let loaded = store.load().unwrap();
-        assert_eq!(loaded.profiles, before.profiles);
-        assert_eq!(loaded.active, None);
-
         store.save_active(&ModelProfileId::new("light")).unwrap();
-        assert_eq!(
-            store.load().unwrap().active,
-            Some(ModelProfileId::new("light"))
-        );
-        // Everything else in the file is kept.
         let after = Config::load(&path).unwrap();
+        assert_eq!(after.active_profile, Some(ModelProfileId::new("light")));
+        // Everything else in the file is kept.
         assert_eq!(after.settings, before.settings);
         assert_eq!(after.profiles, before.profiles);
-    }
-
-    #[test]
-    fn a_missing_file_has_no_profile() {
-        let temp = tempfile::tempdir().unwrap();
-        let store = ConfigProfiles::new(temp.path().join("config.toml"));
-        assert_eq!(
-            store.load().unwrap(),
-            SavedProfiles {
-                profiles: Vec::new(),
-                active: None
-            }
-        );
     }
 
     #[test]
@@ -121,7 +94,6 @@ mod tests {
         let path = temp.path().join("config.toml");
         std::fs::write(&path, "activeProfile = [").unwrap();
         let store = ConfigProfiles::new(&path);
-        assert!(matches!(store.load(), Err(StoreError::Read(_))));
         assert!(matches!(
             store.save_active(&ModelProfileId::new("light")),
             Err(StoreError::Write(_))
@@ -145,6 +117,6 @@ mod tests {
                 });
             }
         });
-        assert!(store.load().unwrap().active.is_some());
+        assert!(Config::load(&path).unwrap().active_profile.is_some());
     }
 }
