@@ -220,7 +220,6 @@ fn version() -> Result<String, LoadError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Instant;
 
     #[test]
     fn a_missing_program_is_an_error() {
@@ -245,7 +244,7 @@ mod tests {
     #[test]
     fn stop_kills_the_workers_too() {
         let load = sleeping_group();
-        let started = Instant::now();
+        let started = std::time::Instant::now();
         // `stop` waits for the whole group: it returns at once only if the
         // worker `sleep 30` was killed with its shell.
         load.stop().unwrap();
