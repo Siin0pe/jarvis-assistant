@@ -1,5 +1,6 @@
 //! The report of a bench: JSON for tools, Markdown for people.
 
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -56,7 +57,7 @@ pub enum ReportError {
 
 impl Report {
     /// File name of the report, without extension: engine, load and date,
-    /// so the reports of a series never overwrite each other.
+    /// so the reports of a series have their own files.
     #[must_use]
     pub fn stem(&self) -> String {
         let load = match &self.load {
@@ -72,21 +73,21 @@ impl Report {
     }
 
     /// Writes `<stem>.json` and `<stem>.md` in `dir`, and returns their
-    /// paths.
+    /// paths. Never replaces a file: two reports of the same stem (two
+    /// runs in the same second) give an error for the second.
     ///
     /// # Errors
     ///
-    /// When `dir` or a file cannot be written.
+    /// When `dir` or a file cannot be written, or a file already exists.
     pub fn write(&self, dir: &Path) -> Result<(PathBuf, PathBuf), ReportError> {
-        let failed = |path: &Path| {
-            let path = path.to_path_buf();
-            move |source| ReportError::Write { path, source }
-        };
-        std::fs::create_dir_all(dir).map_err(failed(dir))?;
+        std::fs::create_dir_all(dir).map_err(|source| ReportError::Write {
+            path: dir.to_path_buf(),
+            source,
+        })?;
         let json = dir.join(format!("{}.json", self.stem()));
         let markdown = dir.join(format!("{}.md", self.stem()));
-        std::fs::write(&json, serde_json::to_string_pretty(self)? + "\n").map_err(failed(&json))?;
-        std::fs::write(&markdown, self.markdown()).map_err(failed(&markdown))?;
+        write_new(&json, &(serde_json::to_string_pretty(self)? + "\n"))?;
+        write_new(&markdown, &self.markdown())?;
         Ok((json, markdown))
     }
 
@@ -176,6 +177,22 @@ impl Report {
         ]);
         lines.join("\n")
     }
+}
+
+/// Writes a file that must not exist yet, whole or not at all: a
+/// temporary file in the same folder, synced, then moved to `path` unless
+/// something is there.
+fn write_new(path: &Path, text: &str) -> Result<(), ReportError> {
+    let failed = |source| ReportError::Write {
+        path: path.to_path_buf(),
+        source,
+    };
+    let dir = path.parent().unwrap_or_else(|| Path::new("."));
+    let mut file = tempfile::NamedTempFile::new_in(dir).map_err(failed)?;
+    file.write_all(text.as_bytes()).map_err(failed)?;
+    file.as_file().sync_all().map_err(failed)?;
+    file.persist_noclobber(path).map_err(|e| failed(e.error))?;
+    Ok(())
 }
 
 fn percent(ratio: f64) -> String {

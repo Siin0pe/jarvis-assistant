@@ -41,13 +41,16 @@ pub enum LoadError {
         source: std::io::Error,
     },
     /// The program ended before the measure.
-    #[error("{program} ended before the measure ({status})")]
+    #[error("{program} ended before the end of the measure ({status})")]
     Ended {
         /// The program.
         program: String,
         /// How it ended.
         status: std::process::ExitStatus,
     },
+    /// `stress-ng --version` failed or printed nothing.
+    #[error("stress-ng --version gave no version ({0})")]
+    Version(std::process::ExitStatus),
     /// The program could not be stopped.
     #[error("cannot stop {program}")]
     Stop {
@@ -124,21 +127,24 @@ impl BackgroundLoad {
     /// Waits `time`, then checks the load still runs.
     fn warm_up(&mut self, time: Duration) -> Result<(), LoadError> {
         std::thread::sleep(time);
+        self.still_running()
+    }
+
+    /// An error if the load has ended: a measure meant to run under it did
+    /// not.
+    fn still_running(&mut self) -> Result<(), LoadError> {
         let Some(child) = self.child.as_mut() else {
             return Ok(());
         };
-        match child.try_wait() {
-            Ok(None) => Ok(()),
-            Ok(Some(status)) => {
-                self.child = None;
-                Err(LoadError::Ended {
-                    program: self.program.clone(),
-                    status,
-                })
-            }
-            Err(source) => Err(LoadError::Stop {
+        let status = child.try_wait().map_err(|source| LoadError::Stop {
+            program: self.program.clone(),
+            source,
+        })?;
+        match status {
+            None => Ok(()),
+            Some(status) => Err(LoadError::Ended {
                 program: self.program.clone(),
-                source,
+                status,
             }),
         }
     }
@@ -149,20 +155,31 @@ impl BackgroundLoad {
         &self.load
     }
 
-    /// Kills the load and its workers, and waits for them.
+    /// Checks the load ran until now, then kills it and its workers and
+    /// waits for them.
     ///
     /// # Errors
     ///
-    /// When the processes cannot be killed or waited for.
+    /// [`LoadError::Ended`] when the load ended during the measure (the
+    /// measure did not run under it), or when the processes cannot be
+    /// waited for.
     pub fn stop(mut self) -> Result<(), LoadError> {
-        self.kill()
+        let running = self.still_running();
+        self.kill()?;
+        running
     }
 
+    /// Kills the group, then waits for it even when the kill failed: macOS
+    /// refuses (`EPERM`) to signal a group whose only member is a zombie,
+    /// and a group already gone gives `ESRCH`.
     fn kill(&mut self) -> Result<(), LoadError> {
         let Some(mut child) = self.child.take() else {
             return Ok(());
         };
-        child.kill().map_err(|source| LoadError::Stop {
+        if let Err(error) = child.start_kill() {
+            tracing::debug!(%error, program = %self.program, "kill refused, waiting anyway");
+        }
+        child.wait().map(drop).map_err(|source| LoadError::Stop {
             program: self.program.clone(),
             source,
         })
@@ -178,6 +195,11 @@ impl Drop for BackgroundLoad {
 }
 
 /// First line of `stress-ng --version`.
+///
+/// # Errors
+///
+/// When it cannot run, fails, or prints nothing: the report names the
+/// load's version, never an empty one.
 fn version() -> Result<String, LoadError> {
     let output = std::process::Command::new("stress-ng")
         .arg("--version")
@@ -187,12 +209,12 @@ fn version() -> Result<String, LoadError> {
             program: "stress-ng".into(),
             source,
         })?;
-    Ok(String::from_utf8_lossy(&output.stdout)
-        .lines()
-        .next()
-        .unwrap_or_default()
-        .trim()
-        .to_owned())
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let line = stdout.lines().next().map_or("", str::trim);
+    if !output.status.success() || line.is_empty() {
+        return Err(LoadError::Version(output.status));
+    }
+    Ok(line.to_owned())
 }
 
 #[cfg(test)]
@@ -243,5 +265,20 @@ mod tests {
         assert!(matches!(error, LoadError::Ended { .. }), "{error}");
         let mut running = sleeping_group();
         running.warm_up(Duration::from_millis(50)).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_load_that_ends_during_the_measure_fails_the_stop() {
+        let mut load = BackgroundLoad::spawn(
+            OsStr::new("sh"),
+            &["-c".into(), "sleep 0.2".into()],
+            Load::Idle,
+        )
+        .unwrap();
+        load.warm_up(Duration::from_millis(10)).unwrap();
+        std::thread::sleep(Duration::from_millis(600));
+        let error = load.stop().unwrap_err();
+        assert!(matches!(error, LoadError::Ended { .. }), "{error}");
     }
 }

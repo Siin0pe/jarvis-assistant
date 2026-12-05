@@ -41,14 +41,12 @@ pub fn evaluate(recording: &Recording, replay: &Replay) -> RecordingResult {
         .map(|e| e.hypothesis.text.as_str())
         .collect::<Vec<_>>()
         .join(" ");
-    let lang = recording.lang;
-    let reference: Vec<&str> = words.iter().map(|w| w.text.as_str()).collect();
     RecordingResult {
         name: recording.name.clone(),
         audio_seconds: replay.audio_seconds,
         busy_seconds: replay.busy_seconds,
-        wer: word_errors(&reference, &normalize(&transcript, lang)),
-        delays: latency::delays(&recording.utterances, &words, &replay.emissions),
+        wer: word_errors(&words, &normalize(&transcript, recording.lang)),
+        delays: latency::delays(recording, &words, &replay.emissions),
         transcript,
     }
 }

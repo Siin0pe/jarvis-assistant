@@ -38,9 +38,10 @@
 //!     utterances: vec![utterance],
 //! };
 //! // Says the reference, its final text 0.4 s after the end of speech.
-//! let mut engine = ScriptedRecognizer::from_reference(&[&recording.utterances], 0.1, 0.4);
+//! let recordings = [recording];
+//! let mut engine = ScriptedRecognizer::from_reference(&recordings, 0.1, 0.4);
 //! let replayer = Replayer::new(Duration::from_millis(20), Pace::Paced { speed: 1.0 })?;
-//! let results = jarvis_bench::run(&[recording], &mut engine, &replayer, &ManualClock::new())?;
+//! let results = jarvis_bench::run(&recordings, &mut engine, &replayer, &ManualClock::new())?;
 //!
 //! let summary = Summary::of(&results);
 //! assert_eq!(summary.wer.errors(), 0);
@@ -62,25 +63,49 @@ pub use replay::{Clock, Recognizer, Replayer};
 
 use corpus::Recording;
 use metrics::RecordingResult;
-use replay::ReplayError;
+use replay::{Replay, ReplayError};
 
-/// Replays every recording into `recognizer`, in order, and compares each
-/// replay with its reference.
+/// Replays every recording into `recognizer`, in order.
+///
+/// Measure the engine's resources around this call only: the metrics,
+/// computed after by [`score`], are not the engine's work.
 ///
 /// # Errors
 ///
-/// The first error of the engine: a corpus is measured whole or not at all.
+/// The first error of the replays: a corpus is measured whole or not at all.
+pub fn replay_all(
+    recordings: &[Recording],
+    recognizer: &mut dyn Recognizer,
+    replayer: &Replayer,
+    clock: &dyn Clock,
+) -> Result<Vec<Replay>, ReplayError> {
+    recordings
+        .iter()
+        .map(|recording| replayer.run(&recording.samples, recognizer, clock))
+        .collect()
+}
+
+/// Compares each replay with the reference of its recording, in order.
+#[must_use]
+pub fn score(recordings: &[Recording], replays: &[Replay]) -> Vec<RecordingResult> {
+    recordings
+        .iter()
+        .zip(replays)
+        .map(|(recording, replay)| metrics::evaluate(recording, replay))
+        .collect()
+}
+
+/// [`replay_all`], then [`score`].
+///
+/// # Errors
+///
+/// The first error of the replays.
 pub fn run(
     recordings: &[Recording],
     recognizer: &mut dyn Recognizer,
     replayer: &Replayer,
     clock: &dyn Clock,
 ) -> Result<Vec<RecordingResult>, ReplayError> {
-    recordings
-        .iter()
-        .map(|recording| {
-            let replay = replayer.run(&recording.samples, recognizer, clock)?;
-            Ok(metrics::evaluate(recording, &replay))
-        })
-        .collect()
+    let replays = replay_all(recordings, recognizer, replayer, clock)?;
+    Ok(score(recordings, &replays))
 }

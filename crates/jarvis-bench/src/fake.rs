@@ -4,27 +4,34 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use crate::corpus::Utterance;
+use crate::corpus::{Recording, Utterance, word_ends};
 use crate::metrics::normalize::normalize;
 use crate::replay::{EngineError, EngineInfo, Hypothesis, ManualClock, Recognizer};
-use crate::wav::SAMPLE_RATE;
+use crate::wav::{self, SAMPLE_RATE};
 
 /// A word of the script, with the time it ends in the recording.
 #[derive(Debug, Clone, PartialEq)]
-pub struct ScriptedWord {
+struct ScriptedWord {
     /// The word as the engine writes it.
-    pub text: String,
+    text: String,
     /// End of the word in the recording, in seconds.
-    pub end: f64,
+    end: f64,
 }
 
 /// An utterance of the script.
 #[derive(Debug, Clone, PartialEq)]
-pub struct ScriptedUtterance {
+struct ScriptedUtterance {
     /// Its words, in order.
-    pub words: Vec<ScriptedWord>,
+    words: Vec<ScriptedWord>,
     /// End of speech, in seconds.
-    pub end: f64,
+    end: f64,
+}
+
+/// An utterance with the sample from which each hypothesis is due.
+#[derive(Debug)]
+struct Due {
+    words: Vec<(String, usize)>,
+    final_at: usize,
 }
 
 /// Says a script, one recording at a time.
@@ -32,35 +39,61 @@ pub struct ScriptedUtterance {
 /// Each word comes out in a partial hypothesis `partial_delay` after it ends
 /// in the recording; each utterance comes out final `final_delay` after its
 /// end of speech, or when the stream finishes. Delays are seconds of the
-/// recording, so they hold at any replay speed.
+/// recording, so they hold at any replay speed; the engine counts samples,
+/// so a delay that falls on a frame's end is met exactly.
 #[derive(Debug)]
 pub struct ScriptedRecognizer {
-    scripts: Vec<Vec<ScriptedUtterance>>,
+    scripts: Vec<Vec<Due>>,
     partial_delay: f64,
     final_delay: f64,
     cost: Option<(Arc<ManualClock>, f64)>,
     /// Index of the recording being heard.
     recording: usize,
-    /// Seconds of the recording received.
-    position: f64,
+    /// Samples of the recording received.
+    received: usize,
     /// Next utterance to finish in the current recording.
     utterance: usize,
     /// Words of that utterance already given in a partial.
     shown: usize,
 }
 
+/// The sample at which `seconds` of the recording have been heard.
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "a time in a recording, positive and far below usize::MAX samples"
+)]
+fn sample_at(seconds: f64) -> usize {
+    (seconds * f64::from(SAMPLE_RATE)).round().max(0.0) as usize
+}
+
 impl ScriptedRecognizer {
     /// A recognizer that says `scripts`, one per recording, in the order of
     /// the replays.
-    #[must_use]
-    pub fn new(scripts: Vec<Vec<ScriptedUtterance>>, partial_delay: f64, final_delay: f64) -> Self {
+    fn new(scripts: Vec<Vec<ScriptedUtterance>>, partial_delay: f64, final_delay: f64) -> Self {
+        let scripts = scripts
+            .into_iter()
+            .map(|utterances| {
+                utterances
+                    .into_iter()
+                    .map(|utterance| Due {
+                        words: utterance
+                            .words
+                            .into_iter()
+                            .map(|w| (w.text, sample_at(w.end + partial_delay)))
+                            .collect(),
+                        final_at: sample_at(utterance.end + final_delay),
+                    })
+                    .collect()
+            })
+            .collect();
         Self {
             scripts,
             partial_delay,
             final_delay,
             cost: None,
             recording: 0,
-            position: 0.0,
+            received: 0,
             utterance: 0,
             shown: 0,
         }
@@ -69,14 +102,10 @@ impl ScriptedRecognizer {
     /// A recognizer that says the reference of each recording word for
     /// word, with its punctuation and case: the bench must find no error.
     #[must_use]
-    pub fn from_reference(
-        recordings: &[&[Utterance]],
-        partial_delay: f64,
-        final_delay: f64,
-    ) -> Self {
+    pub fn from_reference(recordings: &[Recording], partial_delay: f64, final_delay: f64) -> Self {
         let scripts = recordings
             .iter()
-            .map(|utterances| utterances.iter().map(script).collect())
+            .map(|recording| recording.utterances.iter().map(script).collect())
             .collect();
         Self::new(scripts, partial_delay, final_delay)
     }
@@ -89,15 +118,16 @@ impl ScriptedRecognizer {
         self
     }
 
-    fn current(&self) -> &[ScriptedUtterance] {
-        self.scripts.get(self.recording).map_or(&[], Vec::as_slice)
-    }
-
-    /// Hypotheses due at the current position.
-    fn due(&mut self) -> Vec<Hypothesis> {
+    /// Hypotheses due at the current position; every one left when the
+    /// stream is `flushed`.
+    fn due(&mut self, flushed: bool) -> Vec<Hypothesis> {
         let mut out = Vec::new();
-        while let Some(utterance) = self.current().get(self.utterance) {
-            if self.position + 1e-9 >= utterance.end + self.final_delay {
+        let script = self
+            .scripts
+            .get(self.recording)
+            .map_or(&[][..], Vec::as_slice);
+        while let Some(utterance) = script.get(self.utterance) {
+            if flushed || self.received >= utterance.final_at {
                 out.push(say(&utterance.words, true));
                 self.utterance += 1;
                 self.shown = 0;
@@ -106,7 +136,7 @@ impl ScriptedRecognizer {
             let heard = utterance
                 .words
                 .iter()
-                .take_while(|w| self.position + 1e-9 >= w.end + self.partial_delay)
+                .take_while(|(_, at)| self.received >= *at)
                 .count();
             if heard > self.shown {
                 out.push(say(&utterance.words[..heard], false));
@@ -118,40 +148,34 @@ impl ScriptedRecognizer {
     }
 }
 
-fn say(words: &[ScriptedWord], is_final: bool) -> Hypothesis {
+fn say(words: &[(String, usize)], is_final: bool) -> Hypothesis {
     let text = words
         .iter()
-        .map(|w| w.text.as_str())
+        .map(|(text, _)| text.as_str())
         .collect::<Vec<_>>()
         .join(" ");
     Hypothesis { text, is_final }
 }
 
 /// The words of an utterance as written, each ending where the reference
-/// ends its last normalized word (see [`crate::corpus::reference_words`]).
-#[allow(
-    clippy::cast_precision_loss,
-    reason = "character counts stay far below 2^52"
-)]
+/// ends its last normalized word: the same [`word_ends`] as the reference.
 fn script(utterance: &Utterance) -> ScriptedUtterance {
-    let length = |word: &str| -> usize {
-        normalize(word, utterance.lang)
-            .iter()
-            .map(|token| token.chars().count())
-            .sum()
-    };
     let raw: Vec<&str> = utterance.text.split_whitespace().collect();
-    let total: usize = raw.iter().map(|word| length(word)).sum();
-    let span = utterance.end - utterance.start;
-    let mut said = 0;
+    let lengths: Vec<usize> = raw
+        .iter()
+        .map(|word| {
+            normalize(word, utterance.lang)
+                .iter()
+                .map(|token| token.chars().count())
+                .sum()
+        })
+        .collect();
     let words = raw
         .iter()
-        .map(|text| {
-            said += length(text);
-            ScriptedWord {
-                text: (*text).to_owned(),
-                end: utterance.start + span * said as f64 / total.max(1) as f64,
-            }
+        .zip(word_ends(utterance, &lengths))
+        .map(|(text, end)| ScriptedWord {
+            text: (*text).to_owned(),
+            end,
         })
         .collect();
     ScriptedUtterance {
@@ -173,24 +197,18 @@ impl Recognizer for ScriptedRecognizer {
         }
     }
 
-    #[allow(
-        clippy::cast_precision_loss,
-        reason = "sample counts stay far below 2^52"
-    )]
     fn accept(&mut self, samples: &[f32]) -> Result<Vec<Hypothesis>, EngineError> {
-        let seconds = samples.len() as f64 / f64::from(SAMPLE_RATE);
         if let Some((clock, ratio)) = &self.cost {
-            clock.advance(Duration::from_secs_f64(seconds * ratio));
+            clock.advance(Duration::from_secs_f64(wav::seconds(samples.len()) * ratio));
         }
-        self.position += seconds;
-        Ok(self.due())
+        self.received += samples.len();
+        Ok(self.due(false))
     }
 
     fn finish(&mut self) -> Result<Vec<Hypothesis>, EngineError> {
-        self.position = f64::INFINITY;
-        let out = self.due();
+        let out = self.due(true);
         self.recording += 1;
-        self.position = 0.0;
+        self.received = 0;
         self.utterance = 0;
         self.shown = 0;
         Ok(out)
@@ -244,8 +262,20 @@ mod tests {
         let mut engine = ScriptedRecognizer::new(vec![one, two], 0.0, 9.0);
         assert_eq!(engine.accept(&[0.0; 1600]).unwrap(), []);
         let last = engine.finish().unwrap();
-        assert_eq!(last, [say(&[word("un", 0.5)], true)]);
+        assert_eq!(
+            last,
+            [Hypothesis {
+                text: "un".into(),
+                is_final: true
+            }]
+        );
         let next = engine.accept(&[0.0; 3200]).unwrap();
-        assert_eq!(next, [say(&[word("deux", 0.1)], false)]);
+        assert_eq!(
+            next,
+            [Hypothesis {
+                text: "deux".into(),
+                is_final: false
+            }]
+        );
     }
 }

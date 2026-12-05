@@ -34,7 +34,7 @@ impl Lang {
 #[must_use]
 pub fn normalize(text: &str, lang: Lang) -> Vec<String> {
     let mut words = Vec::new();
-    for token in tokenize(text) {
+    for token in tokenize(text, lang) {
         match token {
             Token::Word(word) => words.push(word),
             Token::Number { int, frac } => {
@@ -75,14 +75,14 @@ fn is_group_space(c: char) -> bool {
     matches!(c, '\u{a0}' | '\u{202f}' | '\u{2009}')
 }
 
-fn tokenize(text: &str) -> Vec<Token> {
+fn tokenize(text: &str, lang: Lang) -> Vec<Token> {
     let chars: Vec<char> = text.chars().collect();
     let mut tokens = Vec::new();
     let mut i = 0;
     while i < chars.len() {
         let c = chars[i];
         if c.is_ascii_digit() {
-            let (token, next) = read_number(&chars, i);
+            let (token, next) = read_number(&chars, i, lang);
             tokens.push(token);
             i = next;
         } else if c.is_alphanumeric() {
@@ -111,9 +111,13 @@ fn digits_at(chars: &[char], from: usize) -> usize {
 }
 
 /// Reads a number from `chars[i]`: groups of thousands separated by a
-/// no-break space, a comma (English) or a dot (French), then a decimal part
-/// after `,` or `.`.
-fn read_number(chars: &[char], mut i: usize) -> (Token, usize) {
+/// no-break space, or by a dot in French and a comma in English, then a
+/// decimal part after a comma in French and a dot in English.
+fn read_number(chars: &[char], mut i: usize, lang: Lang) -> (Token, usize) {
+    let (group, decimal) = match lang {
+        Lang::Fr => ('.', ','),
+        Lang::En => (',', '.'),
+    };
     let n = digits_at(chars, i);
     let mut int: String = chars[i..i + n].iter().collect();
     i += n;
@@ -127,9 +131,10 @@ fn read_number(chars: &[char], mut i: usize) -> (Token, usize) {
         if is_group_space(sep) && n == 3 {
             int.extend(&chars[i + 1..i + 4]);
             i += 4;
-        } else if (sep == ',' || sep == '.') && n == 3 && int.len() <= 3 {
-            // « 1,000 » or « 1.000 »: a group of three digits that ends the
-            // number, or is followed by more groups, is thousands.
+        } else if sep == group && n == 3 && int.len() <= 3 {
+            // « 1.000 » in French, « 1,000 » in English: a group of three
+            // digits that ends the number, or is followed by more groups, is
+            // thousands.
             let mut k = i;
             let mut groups = String::new();
             while k + 1 < chars.len() && chars[k] == sep && digits_at(chars, k + 1) == 3 {
@@ -141,7 +146,7 @@ fn read_number(chars: &[char], mut i: usize) -> (Token, usize) {
             }
             int.push_str(&groups);
             i = k;
-        } else if sep == ',' || sep == '.' {
+        } else if sep == decimal {
             frac = Some(chars[i + 1..i + 1 + n].iter().collect());
             i += 1 + n;
             break;
@@ -152,16 +157,16 @@ fn read_number(chars: &[char], mut i: usize) -> (Token, usize) {
     (Token::Number { int, frac }, i)
 }
 
-/// Most digits [`num2words`] spells exactly: its numbers hold about 40
-/// significant digits, and it spells a longer one rounded, without error.
-const MAX_SPELLED_DIGITS: usize = 18;
-
-/// An integer spelled out; the digits themselves if it is too large.
+/// An integer spelled out; the digits themselves past `u64`. A `u64` is
+/// exact in [`num2words`]' numbers (about 40 significant digits), which
+/// spell a longer number rounded, with no error.
 fn integer_words(digits: &str, lang: Lang) -> String {
-    if digits.trim_start_matches('0').len() > MAX_SPELLED_DIGITS {
-        return digits.to_owned();
-    }
-    let spelled = Num2Words::parse(digits).map(|n| n.lang(lang.num2words()).cardinal().to_words());
+    let spelled = digits.parse::<u64>().ok().map(|n| {
+        Num2Words::new(n)
+            .lang(lang.num2words())
+            .cardinal()
+            .to_words()
+    });
     match spelled {
         Some(Ok(words)) => match lang {
             // num2words writes the British « two thousand and six »; the
@@ -235,6 +240,7 @@ mod tests {
         assert_eq!(norm("1.000", Lang::Fr), "mille");
         assert_eq!(norm("3,05", Lang::Fr), "trois virgule zéro cinq");
         assert_eq!(norm("12,5 %", Lang::Fr), "douze virgule cinq pour cent");
+        assert_eq!(norm("1,500 kg", Lang::Fr), "un virgule cinq cents kg");
     }
 
     #[test]
@@ -243,6 +249,11 @@ mod tests {
         assert_eq!(norm("1,000", Lang::En), "one thousand");
         assert_eq!(norm("3.05", Lang::En), "three point zero five");
         assert_eq!(norm("40%", Lang::En), "forty percent");
+        assert_eq!(norm("3.000", Lang::En), "three point zero zero zero");
+        assert_eq!(
+            norm("1,250.5", Lang::En),
+            "one thousand two hundred fifty point five"
+        );
     }
 
     #[test]
@@ -256,13 +267,11 @@ mod tests {
 
     #[test]
     fn a_number_too_large_to_spell_stays_in_digits() {
-        let digits = "9".repeat(MAX_SPELLED_DIGITS + 1);
+        let digits = "9".repeat(21);
         assert_eq!(normalize(&digits, Lang::Fr), [digits]);
-        let largest = "9".repeat(MAX_SPELLED_DIGITS);
-        let spelled = normalize(&largest, Lang::En).join(" ");
-        assert!(
-            spelled.ends_with("nine hundred ninety nine thousand nine hundred ninety nine"),
-            "{spelled}"
-        );
+        // u64::MAX, the largest spelled, exactly.
+        let spelled = normalize(&u64::MAX.to_string(), Lang::En).join(" ");
+        assert!(spelled.starts_with("eighteen quintillion"), "{spelled}");
+        assert!(spelled.ends_with("six hundred fifteen"), "{spelled}");
     }
 }

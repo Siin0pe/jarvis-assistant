@@ -2,7 +2,7 @@
 //! report.
 //!
 //! ```text
-//! jarvis-bench stt --corpus crates/jarvis-bench/corpus --out reports --load-cpu 4
+//! jarvis-bench stt --corpus crates/jarvis-bench/corpus/ci --out reports --load-cpu 4
 //! ```
 //!
 //! Measure one thing at a time, with no compilation running: the report
@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use anyhow::Context as _;
 use clap::{Parser, Subcommand, ValueEnum};
-use jarvis_bench::corpus::{self, Utterance};
+use jarvis_bench::corpus;
 use jarvis_bench::fake::ScriptedRecognizer;
 use jarvis_bench::load::{BackgroundLoad, Load};
 use jarvis_bench::machine::Machine;
@@ -80,7 +80,11 @@ enum Engine {
 }
 
 fn main() -> anyhow::Result<()> {
+    let filter = tracing_subscriber::EnvFilter::builder()
+        .with_default_directive(tracing::level_filters::LevelFilter::INFO.into())
+        .from_env()?;
     tracing_subscriber::fmt()
+        .with_env_filter(filter)
         .with_writer(std::io::stderr)
         .init();
     match Cli::parse().command {
@@ -97,17 +101,10 @@ fn stt(args: &SttArgs) -> anyhow::Result<()> {
         Pace::Paced { speed: args.speed }
     };
     let replayer = Replayer::new(Duration::from_millis(args.frame_ms), pace)?;
-    let mut recognizer: Box<dyn Recognizer> = match args.engine {
-        Engine::Fake => {
-            let references: Vec<&[Utterance]> =
-                recordings.iter().map(|r| r.utterances.as_slice()).collect();
-            Box::new(ScriptedRecognizer::from_reference(
-                &references,
-                args.fake_partial_delay,
-                args.fake_final_delay,
-            ))
-        }
-    };
+    // Everything that can fail without the measure fails before it.
+    let corpus = corpus_name(&args.corpus)?;
+    std::fs::create_dir_all(&args.out)
+        .with_context(|| format!("reports folder {}", args.out.display()))?;
 
     let background = args.load_cpu.map(BackgroundLoad::stress_ng).transpose()?;
     let load = background.as_ref().map_or(Load::Idle, |b| b.load().clone());
@@ -117,22 +114,44 @@ fn stt(args: &SttArgs) -> anyhow::Result<()> {
         .to_string();
     tracing::info!(recordings = recordings.len(), ?load, "measuring");
 
+    // Started before the engine, so its model's memory is counted.
     let monitor = ResourceMonitor::start(Duration::from_millis(500))?;
-    let results = jarvis_bench::run(
+    let mut recognizer: Box<dyn Recognizer> = match args.engine {
+        Engine::Fake => Box::new(ScriptedRecognizer::from_reference(
+            &recordings,
+            args.fake_partial_delay,
+            args.fake_final_delay,
+        )),
+    };
+    let replays = jarvis_bench::replay_all(
         &recordings,
         recognizer.as_mut(),
         &replayer,
         &SystemClock::start(),
     );
-    let resources = monitor.stop()?;
-    if let Some(background) = background {
-        background.stop()?;
-    }
-    let results = results?;
+    let resources = monitor.stop();
+    let stopped = background.map(BackgroundLoad::stop).transpose();
+    // The engine's error first, as it says why the measure failed; the
+    // others are logged.
+    let replays = match replays {
+        Ok(replays) => replays,
+        Err(error) => {
+            if let Err(other) = &resources {
+                tracing::warn!(error = %other, "resource monitor");
+            }
+            if let Err(other) = &stopped {
+                tracing::warn!(error = %other, "background load");
+            }
+            return Err(error.into());
+        }
+    };
+    let resources = resources?;
+    stopped?;
 
+    let results = jarvis_bench::score(&recordings, &replays);
     let report = Report {
         date,
-        corpus: corpus_name(&args.corpus)?,
+        corpus,
         engine: recognizer.describe(),
         machine,
         load,

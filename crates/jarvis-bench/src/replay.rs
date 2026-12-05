@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 
-use crate::wav::SAMPLE_RATE;
+use crate::wav::{self, SAMPLE_RATE};
 
 /// A speech recognizer under test.
 ///
@@ -102,8 +102,6 @@ pub struct Replay {
     pub wall_seconds: f64,
     /// Clock time spent inside the engine's calls, in seconds.
     pub busy_seconds: f64,
-    /// The pace of the replay.
-    pub pace: Pace,
     /// Every hypothesis, in the order they came out.
     pub emissions: Vec<Emission>,
 }
@@ -230,58 +228,60 @@ impl Replayer {
     /// # Errors
     ///
     /// The first error of the engine.
-    #[allow(
-        clippy::cast_precision_loss,
-        reason = "sample counts stay far below 2^52"
-    )]
     pub fn run(
         &self,
         samples: &[f32],
         recognizer: &mut dyn Recognizer,
         clock: &dyn Clock,
     ) -> Result<Replay, ReplayError> {
-        let rate = f64::from(SAMPLE_RATE);
         let started = clock.now();
         let since_start = || clock.now().saturating_sub(started).as_secs_f64();
-        let audio_time = |at: f64| match self.pace {
-            Pace::Paced { speed } => Some(at * speed),
-            Pace::Unpaced => None,
-        };
         let mut emissions = Vec::new();
         let mut busy = Duration::ZERO;
-
-        for (index, frame) in samples.chunks(frame_samples(self.frame)).enumerate() {
-            let end = (index * frame_samples(self.frame) + frame.len()) as f64 / rate;
-            if let Pace::Paced { speed } = self.pace {
-                clock.sleep_until(started + Duration::from_secs_f64(end / speed));
-            }
-            let before = clock.now();
-            let hypotheses = recognizer.accept(frame)?;
+        // Times one call of the engine and keeps what it said, with the
+        // audio it had then.
+        let mut call = |result: Result<Vec<Hypothesis>, EngineError>,
+                        before: Duration,
+                        audio_position: f64|
+         -> Result<(), ReplayError> {
+            let hypotheses = result?;
             busy += clock.now().saturating_sub(before);
             let at = since_start();
+            let audio_time = match self.pace {
+                Pace::Paced { speed } => Some(at * speed),
+                Pace::Unpaced => None,
+            };
             emissions.extend(hypotheses.into_iter().map(|hypothesis| Emission {
                 hypothesis,
-                audio_position: end,
-                audio_time: audio_time(at),
+                audio_position,
+                audio_time,
             }));
-        }
+            Ok(())
+        };
 
-        let audio_seconds = samples.len() as f64 / rate;
+        let frame_len = frame_samples(self.frame);
+        for (index, frame) in samples.chunks(frame_len).enumerate() {
+            let end = wav::seconds(index * frame_len + frame.len());
+            if let Pace::Paced { speed } = self.pace {
+                let deadline = Duration::try_from_secs_f64(end / speed)
+                    .ok()
+                    .and_then(|after| started.checked_add(after))
+                    .ok_or(ReplayError::Settings(
+                        "at this speed the replay lasts longer than the clock counts",
+                    ))?;
+                clock.sleep_until(deadline);
+            }
+            let before = clock.now();
+            call(recognizer.accept(frame), before, end)?;
+        }
+        let audio_seconds = wav::seconds(samples.len());
         let before = clock.now();
-        let last = recognizer.finish()?;
-        busy += clock.now().saturating_sub(before);
-        let at = since_start();
-        emissions.extend(last.into_iter().map(|hypothesis| Emission {
-            hypothesis,
-            audio_position: audio_seconds,
-            audio_time: audio_time(at),
-        }));
+        call(recognizer.finish(), before, audio_seconds)?;
 
         Ok(Replay {
             audio_seconds,
             wall_seconds: since_start(),
             busy_seconds: busy.as_secs_f64(),
-            pace: self.pace,
             emissions,
         })
     }
@@ -373,6 +373,20 @@ mod tests {
         for speed in [0.0, -1.0, f64::NAN, f64::INFINITY] {
             assert!(Replayer::new(Duration::from_millis(20), Pace::Paced { speed }).is_err());
         }
+    }
+
+    #[test]
+    fn a_speed_too_slow_to_count_is_an_error_not_a_panic() {
+        let clock = ManualClock::new();
+        let mut engine = Counting {
+            clock: &clock,
+            samples: 0,
+            calls: Vec::new(),
+        };
+        let replayer =
+            Replayer::new(Duration::from_millis(20), Pace::Paced { speed: 1e-30 }).unwrap();
+        let error = replayer.run(&[0.0; 320], &mut engine, &clock).unwrap_err();
+        assert!(matches!(error, ReplayError::Settings(_)), "{error}");
     }
 
     #[test]

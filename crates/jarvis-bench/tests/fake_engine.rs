@@ -5,7 +5,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use jarvis_bench::corpus::{self, REFERENCE_FILE, Utterance};
+use jarvis_bench::corpus::{self, REFERENCE_FILE};
 use jarvis_bench::fake::ScriptedRecognizer;
 use jarvis_bench::load::Load;
 use jarvis_bench::machine::Machine;
@@ -36,10 +36,6 @@ fn write_corpus(dir: &Path) {
     wav::write(&dir.join("lights.wav"), &seconds(3)).unwrap();
 }
 
-fn references(recordings: &[corpus::Recording]) -> Vec<&[Utterance]> {
-    recordings.iter().map(|r| r.utterances.as_slice()).collect()
-}
-
 /// The ticket's known cases: a sentence with one error, a known delay.
 #[test]
 fn known_errors_and_delays_come_out_exact() {
@@ -52,7 +48,7 @@ fn known_errors_and_delays_come_out_exact() {
     // in 6 + 4 + 3 = 13 words. Partials 0.1 s and finals 0.4 s after the
     // speech; the engine costs a quarter of real time.
     let clock = Arc::new(ManualClock::new());
-    let mut scripts = ScriptedRecognizer::from_reference(&references(&recordings), 0.1, 0.4)
+    let mut scripts = ScriptedRecognizer::from_reference(&recordings, 0.1, 0.4)
         .with_cost(Arc::clone(&clock), 0.25);
     let replayer = Replayer::new(Duration::from_millis(20), Pace::Paced { speed: 1.0 }).unwrap();
     let mut engine = Misheard {
@@ -124,14 +120,14 @@ impl Recognizer for Misheard<'_> {
     }
 }
 
-/// The real clock at 10×, with resources, then the report on disk.
+/// The real clock at 2×, with resources, then the report on disk.
 #[test]
 fn a_real_time_replay_writes_a_complete_report() {
     let dir = tempfile::tempdir().unwrap();
     write_corpus(dir.path());
     let recordings = corpus::load(dir.path()).unwrap();
-    let mut engine = ScriptedRecognizer::from_reference(&references(&recordings), 0.2, 0.6);
-    let replayer = Replayer::new(Duration::from_millis(20), Pace::Paced { speed: 10.0 }).unwrap();
+    let mut engine = ScriptedRecognizer::from_reference(&recordings, 0.2, 0.6);
+    let replayer = Replayer::new(Duration::from_millis(20), Pace::Paced { speed: 2.0 }).unwrap();
 
     let monitor = ResourceMonitor::start(Duration::from_millis(200)).unwrap();
     let started = std::time::Instant::now();
@@ -140,12 +136,13 @@ fn a_real_time_replay_writes_a_complete_report() {
     let elapsed = started.elapsed();
     let resources = monitor.stop().unwrap();
 
-    // 6 s of audio at 10×: about 0.6 s, never less.
-    assert!(elapsed >= Duration::from_millis(590), "{elapsed:?}");
+    // 6 s of audio at 2×: about 3 s, never less.
+    assert!(elapsed >= Duration::from_millis(2_990), "{elapsed:?}");
     let summary = Summary::of(&results);
     assert_eq!(summary.wer.errors(), 0);
     // On the real clock, a delay is the scripted one plus at most a frame
-    // and the scheduler's lateness, times the speed.
+    // and the scheduler's lateness, times the speed: 0.6 s of margin is
+    // 300 ms of lateness at 2×.
     let final_delay = summary.final_delay.unwrap();
     assert!(final_delay.median >= 0.6 - 1e-6, "{final_delay:?}");
     assert!(final_delay.median < 1.2, "{final_delay:?}");
@@ -156,7 +153,7 @@ fn a_real_time_replay_writes_a_complete_report() {
         engine: engine.describe(),
         machine: Machine::current(),
         load: Load::Idle,
-        pace: Pace::Paced { speed: 10.0 },
+        pace: Pace::Paced { speed: 2.0 },
         frame_ms: 20,
         resources,
         summary,
@@ -164,6 +161,7 @@ fn a_real_time_replay_writes_a_complete_report() {
     };
     let out = tempfile::tempdir().unwrap();
     let (json, markdown) = report.write(out.path()).unwrap();
+    assert!(report.write(out.path()).is_err(), "never replaces a report");
     assert_eq!(
         json.file_name().unwrap(),
         "ci-fake-idle-20261205T180000Z.json"

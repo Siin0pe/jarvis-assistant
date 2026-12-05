@@ -40,10 +40,15 @@ speech() {
     silence 1 0.01 0.5% reverse silence 1 0.01 0.5% reverse
 }
 
+# Text as a JSON string body: backslashes and quotes escaped.
+json_text() {
+  printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'
+}
+
 # One utterance per line of reference.jsonl: file, start, end, lang, text.
 line() {
   printf '{"audio":"%s","start":%s,"end":%s,"lang":"%s","text":"%s"}\n' \
-    "$1" "$2" "$3" "$4" "$5" >>"$out/reference.jsonl"
+    "$1" "$2" "$3" "$4" "$(json_text "$5")" >>"$out/reference.jsonl"
 }
 
 # A recording of one sentence.
@@ -81,4 +86,8 @@ single fr-lights.wav fr "$FR_VOICE" "Éteins la lumière du salon, s'il te plaî
 pair fr-two-requests.wav fr "$FR_VOICE" "Jarvis." "Quelle heure est-il à Montréal ?"
 single en-weather.wav en "$EN_VOICE" "Jarvis, what is the weather like tomorrow?"
 
-(cd "$out" && sha256sum ./*.wav reference.jsonl)
+if command -v sha256sum >/dev/null; then
+  (cd "$out" && sha256sum ./*.wav reference.jsonl)
+else
+  (cd "$out" && shasum -a 256 ./*.wav reference.jsonl)
+fi

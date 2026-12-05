@@ -37,8 +37,7 @@ pub struct Utterance {
 }
 
 /// A word of the reference, normalized, with the time it ends.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ReferenceWord {
     /// The normalized word.
     pub text: String,
@@ -48,8 +47,12 @@ pub struct ReferenceWord {
     pub end: f64,
     /// Index of its utterance in the file.
     pub utterance: usize,
-    /// The last word of its utterance.
-    pub ends_utterance: bool,
+}
+
+impl AsRef<str> for ReferenceWord {
+    fn as_ref(&self) -> &str {
+        &self.text
+    }
 }
 
 /// A recording of the corpus and the utterances it holds.
@@ -114,6 +117,14 @@ pub enum CorpusError {
         /// The cause.
         #[source]
         source: WavError,
+    },
+    /// The utterances of a recording do not fit in it.
+    #[error("recording {name}: {reason}")]
+    Bounds {
+        /// File name of the recording.
+        name: String,
+        /// What is wrong.
+        reason: &'static str,
     },
     /// The reference holds no utterance.
     #[error("{0} holds no utterance")]
@@ -182,8 +193,30 @@ pub fn load(dir: &Path) -> Result<Vec<Recording>, CorpusError> {
         recording
             .utterances
             .sort_by(|a, b| a.start.total_cmp(&b.start));
+        check_bounds(recording)?;
     }
     Ok(recordings)
+}
+
+/// Every utterance ends inside its file, and none overlaps the next: the
+/// delays are measured from these ends.
+fn check_bounds(recording: &Recording) -> Result<(), CorpusError> {
+    let length = wav::seconds(recording.samples.len());
+    let invalid = |reason| CorpusError::Bounds {
+        name: recording.name.clone(),
+        reason,
+    };
+    if recording.utterances.iter().any(|u| u.end > length) {
+        return Err(invalid("an utterance ends after the end of the file"));
+    }
+    if recording
+        .utterances
+        .windows(2)
+        .any(|pair| pair[1].start < pair[0].end)
+    {
+        return Err(invalid("two utterances overlap"));
+    }
+    Ok(())
 }
 
 fn check(utterance: &Utterance) -> Result<(), &'static str> {
@@ -205,34 +238,49 @@ fn check(utterance: &Utterance) -> Result<(), &'static str> {
 
 /// Normalized words of `utterances`, with their estimated ends.
 #[must_use]
-#[allow(
-    clippy::cast_precision_loss,
-    reason = "character counts stay far below 2^52"
-)]
 pub fn reference_words(utterances: &[Utterance]) -> Vec<ReferenceWord> {
     let mut words = Vec::new();
     for (index, utterance) in utterances.iter().enumerate() {
         let tokens = normalize(&utterance.text, utterance.lang);
-        let total: usize = tokens.iter().map(|t| t.chars().count()).sum();
-        let span = utterance.end - utterance.start;
-        let mut said = 0;
-        let last = tokens.len().saturating_sub(1);
-        for (k, text) in tokens.into_iter().enumerate() {
-            said += text.chars().count();
-            let end = if k == last {
-                utterance.end
-            } else {
-                utterance.start + span * said as f64 / total.max(1) as f64
-            };
-            words.push(ReferenceWord {
-                text,
-                end,
-                utterance: index,
-                ends_utterance: k == last,
-            });
-        }
+        let lengths: Vec<usize> = tokens.iter().map(|t| t.chars().count()).collect();
+        let ends = word_ends(utterance, &lengths);
+        words.extend(
+            tokens
+                .into_iter()
+                .zip(ends)
+                .map(|(text, end)| ReferenceWord {
+                    text,
+                    end,
+                    utterance: index,
+                }),
+        );
     }
     words
+}
+
+/// Ends of words of `lengths` characters said over `utterance`, spread in
+/// proportion to their lengths; the last one ends exactly at its `end`.
+/// The reference and the fake engine both estimate word ends with it.
+#[must_use]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "character counts stay far below 2^52"
+)]
+pub(crate) fn word_ends(utterance: &Utterance, lengths: &[usize]) -> Vec<f64> {
+    let total: usize = lengths.iter().sum();
+    let span = utterance.end - utterance.start;
+    let mut said = 0;
+    let mut ends: Vec<f64> = lengths
+        .iter()
+        .map(|length| {
+            said += length;
+            utterance.start + span * said as f64 / total.max(1) as f64
+        })
+        .collect();
+    if let Some(last) = ends.last_mut() {
+        *last = utterance.end;
+    }
+    ends
 }
 
 #[cfg(test)]
@@ -257,7 +305,7 @@ mod tests {
         assert_eq!(texts, ["oui", "deux", "bugs"]);
         assert!((words[0].end - (1.0 + 3.0 / 11.0)).abs() < 1e-9);
         assert!((words[2].end - 2.0).abs() < f64::EPSILON);
-        assert!(words[2].ends_utterance && !words[1].ends_utterance);
+        assert_eq!(words[2].utterance, 0);
     }
 
     fn write_corpus(lines: &str) -> tempfile::TempDir {
@@ -325,6 +373,24 @@ mod tests {
             error.contains(":2: one recording holds one language"),
             "{error}"
         );
+        for (lines, expected) in [
+            (
+                r#"{"audio":"a.wav","start":0.5,"end":1.5,"lang":"fr","text":"x"}"#,
+                "ends after the end",
+            ),
+            (
+                concat!(
+                    r#"{"audio":"a.wav","start":0.0,"end":0.6,"lang":"fr","text":"x"}"#,
+                    "\n",
+                    r#"{"audio":"a.wav","start":0.5,"end":0.9,"lang":"fr","text":"y"}"#,
+                ),
+                "overlap",
+            ),
+        ] {
+            let dir = write_corpus(lines);
+            let error = load(dir.path()).unwrap_err().to_string();
+            assert!(error.contains(expected), "{lines}: {error}");
+        }
         let dir = write_corpus("\n");
         assert!(matches!(load(dir.path()), Err(CorpusError::Empty(_))));
     }

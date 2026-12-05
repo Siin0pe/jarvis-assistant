@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use super::normalize::normalize;
 use super::wer::{Step, align};
-use crate::corpus::{ReferenceWord, Utterance};
+use crate::corpus::{Recording, ReferenceWord};
 use crate::replay::Emission;
 
 /// How far after the audio already given a partial may hold a reference
@@ -84,13 +84,9 @@ pub struct Delays {
 /// [`WINDOW_BEFORE`]) and before the audio given (plus
 /// [`WORD_END_TOLERANCE`]).
 ///
-/// The hypotheses are normalized in the language of the first utterance: a
-/// recording holds one language.
+/// `words` are the reference words of `recording`, in its language.
 #[must_use]
-pub fn delays(utterances: &[Utterance], words: &[ReferenceWord], emissions: &[Emission]) -> Delays {
-    let Some(lang) = utterances.first().map(|u| u.lang) else {
-        return Delays::default();
-    };
+pub fn delays(recording: &Recording, words: &[ReferenceWord], emissions: &[Emission]) -> Delays {
     let mut first_seen: Vec<Option<f64>> = vec![None; words.len()];
     let mut window_start = f64::NEG_INFINITY;
     let mut final_words: Vec<(String, f64)> = Vec::new();
@@ -99,11 +95,12 @@ pub fn delays(utterances: &[Utterance], words: &[ReferenceWord], emissions: &[Em
         let Some(at) = emission.audio_time else {
             return Delays::default();
         };
-        let hypothesis = normalize(&emission.hypothesis.text, lang);
+        let hypothesis = normalize(&emission.hypothesis.text, recording.lang);
         let low = words.partition_point(|w| w.end < window_start);
         let high = words.partition_point(|w| w.end <= emission.audio_position + WORD_END_TOLERANCE);
-        if low < high {
-            for step in align(&texts(&words[low..high]), &hypothesis) {
+        // Once every word of the window has a delay, no alignment adds one.
+        if first_seen[low..high.max(low)].iter().any(Option::is_none) {
+            for step in align(&words[low..high], &hypothesis) {
                 if let Step::Match { reference, .. } = step {
                     first_seen[low + reference].get_or_insert(at);
                 }
@@ -121,9 +118,10 @@ pub fn delays(utterances: &[Utterance], words: &[ReferenceWord], emissions: &[Em
         .filter_map(|(word, seen)| seen.map(|at| at - word.end))
         .collect();
 
+    let utterances = &recording.utterances;
     let mut last_final: Vec<Option<f64>> = vec![None; utterances.len()];
     let final_texts: Vec<&str> = final_words.iter().map(|(w, _)| w.as_str()).collect();
-    for step in align(&texts(words), &final_texts) {
+    for step in align(words, &final_texts) {
         if let Step::Match {
             reference,
             hypothesis,
@@ -146,14 +144,10 @@ pub fn delays(utterances: &[Utterance], words: &[ReferenceWord], emissions: &[Em
     }
 }
 
-fn texts(words: &[ReferenceWord]) -> Vec<&str> {
-    words.iter().map(|w| w.text.as_str()).collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::corpus::reference_words;
+    use crate::corpus::{Utterance, reference_words};
     use crate::metrics::normalize::Lang;
     use crate::replay::Hypothesis;
 
@@ -165,6 +159,15 @@ mod tests {
             },
             audio_position: position,
             audio_time: at,
+        }
+    }
+
+    fn recording(utterances: &[Utterance]) -> Recording {
+        Recording {
+            name: "a.wav".into(),
+            lang: Lang::Fr,
+            samples: Vec::new(),
+            utterances: utterances.to_vec(),
         }
     }
 
@@ -201,7 +204,7 @@ mod tests {
             emission("bonjour jarvis", false, 1.5, Some(1.6)),
             emission("Bonjour, Jarvis.", true, 1.9, Some(2.0)),
         ];
-        let delays = delays(&utterances, &words, &emissions);
+        let delays = delays(&recording(&utterances), &words, &emissions);
         assert_eq!(delays.partial.len(), 2);
         assert!((delays.partial[0] - (0.9 - bonjour_end)).abs() < 1e-9);
         assert!((delays.partial[1] - 0.2).abs() < 1e-9);
@@ -214,10 +217,13 @@ mod tests {
         let utterances = [utterance(0.0, 1.0, "ticket")];
         let words = reference_words(&utterances);
         let wrong = [emission("tiquet", true, 1.0, Some(1.5))];
-        let measured = delays(&utterances, &words, &wrong);
+        let measured = delays(&recording(&utterances), &words, &wrong);
         assert!(measured.partial.is_empty() && measured.final_text.is_empty());
         let unpaced = [emission("ticket", true, 1.0, None)];
-        assert_eq!(delays(&utterances, &words, &unpaced), Delays::default());
+        assert_eq!(
+            delays(&recording(&utterances), &words, &unpaced),
+            Delays::default()
+        );
     }
 
     #[test]
@@ -230,7 +236,7 @@ mod tests {
             emission("oui", true, 1.4, Some(1.5)),
             emission("oui", true, 5.2, Some(5.3)),
         ];
-        let measured = delays(&utterances, &words, &emissions);
+        let measured = delays(&recording(&utterances), &words, &emissions);
         assert_eq!(measured.partial.len(), 2);
         assert!((measured.partial[0] - 0.1).abs() < 1e-9);
         assert!((measured.partial[1] - 0.3).abs() < 1e-9);

@@ -3,8 +3,20 @@
 use std::path::Path;
 
 /// Sample rate of every recording a bench replays, in hertz: the rate of
-/// the microphone stream and of the models (spec §6.1).
+/// the microphone stream and of the models (spec §6.1). The same value as
+/// `jarvis_voice::SAMPLE_RATE`, copied so the bench links no sherpa-onnx:
+/// change both together.
 pub const SAMPLE_RATE: u32 = 16_000;
+
+/// Length of `samples` samples at [`SAMPLE_RATE`], in seconds.
+#[must_use]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "sample counts stay far below 2^52"
+)]
+pub fn seconds(samples: usize) -> f64 {
+    samples as f64 / f64::from(SAMPLE_RATE)
+}
 
 /// Error while reading or writing a WAV file.
 #[derive(Debug, thiserror::Error)]

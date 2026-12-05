@@ -1,8 +1,7 @@
 //! CPU and memory of the bench process and CPU of the machine, sampled
 //! during a measure.
 
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -32,7 +31,7 @@ pub struct ResourceStats {
 /// Samples the current process in a thread until [`ResourceMonitor::stop`].
 #[derive(Debug)]
 pub struct ResourceMonitor {
-    running: Arc<AtomicBool>,
+    stop: Sender<()>,
     handle: JoinHandle<ResourceStats>,
 }
 
@@ -66,19 +65,18 @@ impl ResourceMonitor {
     pub fn start(interval: Duration) -> Result<Self, ResourceError> {
         let pid = sysinfo::get_current_pid().map_err(ResourceError::Pid)?;
         let interval = interval.max(sysinfo::MINIMUM_CPU_UPDATE_INTERVAL);
-        let running = Arc::new(AtomicBool::new(true));
-        let flag = Arc::clone(&running);
-        let (ready_tx, ready_rx) = std::sync::mpsc::channel();
+        let (stop, stopped) = mpsc::channel();
+        let (ready_tx, ready_rx) = mpsc::channel();
         let handle = std::thread::Builder::new()
             .name("bench-resources".into())
-            .spawn(move || sample(pid, &flag, interval, &ready_tx))
+            .spawn(move || sample(pid, &stopped, interval, &ready_tx))
             .map_err(ResourceError::Spawn)?;
         // A thread that ends before it is ready makes `recv` fail; `stop`
         // then reports its panic.
         if ready_rx.recv().is_err() {
-            running.store(false, Ordering::Relaxed);
+            tracing::debug!("the sampling thread ended before its first reading");
         }
-        Ok(Self { running, handle })
+        Ok(Self { stop, handle })
     }
 
     /// Stops sampling and returns the statistics.
@@ -87,7 +85,10 @@ impl ResourceMonitor {
     ///
     /// [`ResourceError::Panicked`] if the sampling thread panicked.
     pub fn stop(self) -> Result<ResourceStats, ResourceError> {
-        self.running.store(false, Ordering::Relaxed);
+        // A thread already gone has dropped its receiver: `join` tells why.
+        if self.stop.send(()).is_err() {
+            tracing::debug!("the sampling thread had ended");
+        }
         self.handle.join().map_err(|_| ResourceError::Panicked)
     }
 }
@@ -96,12 +97,7 @@ impl ResourceMonitor {
     clippy::cast_precision_loss,
     reason = "memory in bytes and sample counts stay far below 2^52"
 )]
-fn sample(
-    pid: Pid,
-    running: &AtomicBool,
-    interval: Duration,
-    ready: &std::sync::mpsc::Sender<()>,
-) -> ResourceStats {
+fn sample(pid: Pid, stop: &Receiver<()>, interval: Duration, ready: &Sender<()>) -> ResourceStats {
     let mut system = System::new();
     let kind = ProcessRefreshKind::nothing().with_cpu().with_memory();
     let refresh = |system: &mut System| {
@@ -129,11 +125,11 @@ fn sample(
     let (mut cpu_sum, mut machine_sum) = (0.0, 0.0);
     let mut last = Instant::now();
     loop {
-        // Short waits, to stop soon after `stop`.
-        while running.load(Ordering::Relaxed) && last.elapsed() < interval {
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        let stopping = !running.load(Ordering::Relaxed);
+        // One wake-up per sample, or at once on `stop` (or its drop).
+        let stopping = !matches!(
+            stop.recv_timeout(interval.saturating_sub(last.elapsed())),
+            Err(RecvTimeoutError::Timeout)
+        );
         // One last sample at the stop if it covers enough time, and always
         // one sample, even after an early stop.
         if stopping && stats.samples > 0 && last.elapsed() < sysinfo::MINIMUM_CPU_UPDATE_INTERVAL {
