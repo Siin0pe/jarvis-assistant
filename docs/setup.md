@@ -64,7 +64,7 @@ It prints the measured cold start.
   cargo build
   ```
 
-  On Linux and macOS: `node .github/scripts/sherpa-onnx.mjs ~/.cache/jarvis-dev/sherpa-onnx`, then `export` each printed line. The script refuses to run when `Cargo.lock` holds another `sherpa-onnx-sys` version than its digests are for. Running it again downloads only what is missing or wrong.
+  On Linux and macOS: `node .github/scripts/sherpa-onnx.mjs ~/.cache/jarvis-dev/sherpa-onnx`, then `export` each printed line. On Windows it takes the libraries built with the dynamic C runtime (`MD`), as Rust; the default download is the `MT` build, which the build script of `jarvis-voice` links with `/NODEFAULTLIB:libcmt`. Running it again downloads only what is missing or wrong.
 
 The build script does not rerun when the files under `SHERPA_ONNX_LIB_DIR` change, only when the variable does: after changing the libraries, run `cargo clean -p sherpa-onnx-sys`. The test `linked_library_is_the_locked_release` fails when the linked library is not the release `Cargo.lock` holds.
 

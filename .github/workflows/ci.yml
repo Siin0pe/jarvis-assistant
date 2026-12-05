@@ -53,8 +53,6 @@ jobs:
 
       - name: Prepare sherpa-onnx
         if: steps.changes.outputs.rust == 'true'
-        # Checked libraries for jarvis-voice's build script, before any cargo
-        # command, and the models of its ignored tests (ADR-0025, JAR-81).
         uses: ./.github/actions/sherpa-onnx
 
       - name: Check formatting
@@ -96,9 +94,9 @@ jobs:
 
       - name: Run the voice model tests
         if: steps.changes.outputs.rust == 'true'
-        # Ignored by default: they load the models that "Prepare sherpa-onnx"
-        # downloaded and checked.
-        run: cargo nextest run -p jarvis-voice --all-features --locked --run-ignored only
+        # Ignored by default, they load the models of "Prepare sherpa-onnx".
+        # `--workspace` with a filter reuses the build of the previous step.
+        run: cargo nextest run --workspace --all-features --locked --run-ignored only -E 'package(jarvis-voice)'
 
       - name: Run Rust doctests
         if: steps.changes.outputs.rust == 'true'
@@ -190,8 +188,6 @@ jobs:
 
       - name: Prepare sherpa-onnx
         if: steps.changes.outputs.msrv == 'true'
-        # Checked libraries for jarvis-voice's build script, before any cargo
-        # command, and the models of its ignored tests (ADR-0025, JAR-81).
         uses: ./.github/actions/sherpa-onnx
 
       - name: Check the MSRV
@@ -348,8 +344,6 @@ jobs:
 
       - name: Prepare sherpa-onnx
         if: steps.changes.outputs.rustLinux == 'true'
-        # Checked libraries for jarvis-voice's build script, before any cargo
-        # command, and the models of its ignored tests (ADR-0025, JAR-81).
         uses: ./.github/actions/sherpa-onnx
 
       - name: Run Clippy
@@ -369,9 +363,9 @@ jobs:
 
       - name: Run the voice model tests
         if: steps.changes.outputs.rustLinux == 'true'
-        # Ignored by default: they load the models that "Prepare sherpa-onnx"
-        # downloaded and checked.
-        run: cargo nextest run -p jarvis-voice --all-features --locked --run-ignored only
+        # Ignored by default, they load the models of "Prepare sherpa-onnx".
+        # `--workspace` with a filter reuses the build of the previous step.
+        run: cargo nextest run --workspace --all-features --locked --run-ignored only -E 'package(jarvis-voice)'
 
       - name: Run Rust doctests
         if: steps.changes.outputs.rustLinux == 'true'
@@ -418,8 +412,6 @@ jobs:
 
       - name: Prepare sherpa-onnx
         if: steps.changes.outputs.rustMacos == 'true'
-        # Checked libraries for jarvis-voice's build script, before any cargo
-        # command, and the models of its ignored tests (ADR-0025, JAR-81).
         uses: ./.github/actions/sherpa-onnx
 
       - name: Run Clippy
@@ -439,9 +431,9 @@ jobs:
 
       - name: Run the voice model tests
         if: steps.changes.outputs.rustMacos == 'true'
-        # Ignored by default: they load the models that "Prepare sherpa-onnx"
-        # downloaded and checked.
-        run: cargo nextest run -p jarvis-voice --all-features --locked --run-ignored only
+        # Ignored by default, they load the models of "Prepare sherpa-onnx".
+        # `--workspace` with a filter reuses the build of the previous step.
+        run: cargo nextest run --workspace --all-features --locked --run-ignored only -E 'package(jarvis-voice)'
 
       - name: Run Rust doctests
         if: steps.changes.outputs.rustMacos == 'true'
@@ -610,8 +602,6 @@ jobs:
 
       - name: Prepare sherpa-onnx
         if: steps.changes.outputs.coverage == 'true'
-        # Checked libraries for jarvis-voice's build script, before any cargo
-        # command, and the models of its ignored tests (ADR-0025, JAR-81).
         uses: ./.github/actions/sherpa-onnx
 
       - name: Measure coverage

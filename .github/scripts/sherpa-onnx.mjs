@@ -1,13 +1,6 @@
 // Downloads the sherpa-onnx static libraries and the models of the voice tests
-// (JAR-81, ADR-0025), each checked by SHA-256 before use.
-//
-// The `sherpa-onnx-sys` build script downloads its libraries itself, with no
-// checksum, into `target/sherpa-onnx-prebuilt/`. In CI that folder is also
-// unsafe to keep: `Swatinem/rust-cache` deletes the files of target folders it
-// does not know but keeps the folders, and the build script then takes the
-// empty `lib/` folder it finds for the libraries. So CI builds with
-// `SHERPA_ONNX_LIB_DIR` pointing at the libraries this script extracts, in a
-// folder kept by its own cache (`.github/actions/sherpa-onnx`).
+// (JAR-81), each checked by SHA-256 before use. CI builds with
+// `SHERPA_ONNX_LIB_DIR` set to the libraries it extracts: why, in ADR-0025.
 //
 // Usage: node .github/scripts/sherpa-onnx.mjs <folder>
 //
@@ -23,15 +16,21 @@ import { appendFile, mkdir, readFile, rename, rm, writeFile } from "node:fs/prom
 import { join, resolve } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 
-/** Release of the libraries; must be the `sherpa-onnx-sys` version that `Cargo.lock` holds. */
+/**
+ * Release of the libraries: the `sherpa-onnx-sys` version that `Cargo.lock`
+ * holds. The test `linked_library_is_the_locked_release` of `jarvis-voice`
+ * fails when they differ.
+ */
 export const VERSION = "2.0.3";
 
 const RELEASES = "https://github.com/k2-fsa/sherpa-onnx/releases/download";
 
 // Static libraries per system Jarvis targets (ADR-0014). Digests: the GitHub
-// release's asset digests, checked against a download (JAR-81).
+// release's asset digests, checked against a download (JAR-81). On Windows the
+// `MD` build, which uses the dynamic C runtime as Rust does; the build script's
+// own download is the `MT` one (ADR-0025).
 const ARCHIVES = {
   "linux-x64": {
     name: `sherpa-onnx-v${VERSION}-linux-x64-static-lib`,
@@ -42,8 +41,8 @@ const ARCHIVES = {
     sha256: "c86468ad8f79b679550f0865cc1a67747f58b8cc8780623ed7d8367fd4b541a3",
   },
   "win32-x64": {
-    name: `sherpa-onnx-v${VERSION}-win-x64-static-MT-Release-lib`,
-    sha256: "2dfaeacf899e8d21584caab54a55933b481b5dccbb3615e92daecc6f0618e781",
+    name: `sherpa-onnx-v${VERSION}-win-x64-static-MD-Release-lib`,
+    sha256: "4187678699067d486950717c1e667b2e9a59aef83106a0e8a12328ffb750adf2",
   },
 };
 
@@ -80,42 +79,6 @@ export function archiveFor(platform, arch) {
     throw new Error(`no sherpa-onnx static libraries for ${platform} ${arch}: Jarvis targets Windows x64, Linux x64 and macOS arm64`);
   }
   return { ...archive, url: `${RELEASES}/v${VERSION}/${archive.name}.tar.bz2` };
-}
-
-/**
- * Returns the version of a package that a `Cargo.lock` holds.
- *
- * @param {string} lock Text of `Cargo.lock`.
- * @param {string} name Package name.
- * @returns {string}
- */
-export function lockedVersion(lock, name) {
-  const versions = [];
-  for (const block of lock.split(/\r?\n\[\[package\]\]\r?\n/).slice(1)) {
-    const lines = block.split(/\r?\n/);
-    if (lines.includes(`name = "${name}"`)) {
-      const version = lines.find((line) => line.startsWith("version = "));
-      versions.push(version?.slice('version = "'.length, -1));
-    }
-  }
-  if (versions.length !== 1 || !versions[0]) {
-    throw new Error(`Cargo.lock: expected one version of ${name}, found ${JSON.stringify(versions)}`);
-  }
-  return versions[0];
-}
-
-/**
- * Fails unless the libraries this script downloads are the ones Cargo expects.
- *
- * @param {string} lock Text of `Cargo.lock`.
- */
-export function checkVersion(lock) {
-  const locked = lockedVersion(lock, "sherpa-onnx-sys");
-  if (locked !== VERSION) {
-    throw new Error(
-      `Cargo.lock holds sherpa-onnx-sys ${locked} but this script downloads ${VERSION}: update VERSION and the digests in .github/scripts/sherpa-onnx.mjs`,
-    );
-  }
 }
 
 async function sha256File(path) {
@@ -204,9 +167,6 @@ async function main() {
   if (!folderArgument) {
     throw new Error("usage: node .github/scripts/sherpa-onnx.mjs <folder>");
   }
-  const root = resolve(fileURLToPath(import.meta.url), "../../..");
-  checkVersion(await readFile(join(root, "Cargo.lock"), "utf8"));
-
   const folder = resolve(folderArgument);
   await mkdir(folder, { recursive: true });
   const variables = { SHERPA_ONNX_LIB_DIR: await fetchLibraries(folder) };

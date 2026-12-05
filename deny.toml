@@ -1,11 +1,8 @@
 [advisories]
 yanked = "deny"
 ignore = [
-    # chrono is unmaintained (informational, no vulnerability). Only
-    # `rolling-file` uses it, to name rotated log files (JAR-60); replacing
-    # `rolling-file` is a follow-up of JAR-81, whose `Cargo.lock` change made
-    # this job run after the advisory was published.
-    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained, only through rolling-file; follow-up of JAR-81" },
+    # Informational, no vulnerability: only `rolling-file` (JAR-60) uses chrono.
+    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained, only through rolling-file; replaced in JAR-119" },
 ]
 
 [licenses]

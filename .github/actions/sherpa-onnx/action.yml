@@ -1,13 +1,11 @@
 name: Prepare sherpa-onnx
 description: >-
   Gives a Rust job the sherpa-onnx static libraries and the models of the
-  voice tests, each checked by SHA-256 (.github/scripts/sherpa-onnx.mjs,
-  ADR-0025), and sets SHERPA_ONNX_LIB_DIR, JARVIS_TEST_SILERO_VAD and
-  JARVIS_TEST_SPEECH_WAV for the next steps. Every job that compiles
-  `jarvis-voice` needs it before its first cargo command: without
-  SHERPA_ONNX_LIB_DIR, the build script downloads unchecked libraries into
-  `target/`, where rust-cache leaves an empty `lib/` folder that breaks the
-  next link. Needs Node.js.
+  voice tests, each checked by SHA-256 (.github/scripts/sherpa-onnx.mjs), and
+  sets SHERPA_ONNX_LIB_DIR, JARVIS_TEST_SILERO_VAD and JARVIS_TEST_SPEECH_WAV
+  for the next steps. Every job that compiles `jarvis-voice` runs it before
+  its first cargo command; `jarvis-voice`'s build script fails in CI without
+  it (ADR-0025). Needs Node.js.
 runs:
   using: composite
   steps:
@@ -24,8 +22,8 @@ runs:
         key: sherpa-onnx-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/scripts/sherpa-onnx.mjs') }}
 
     - name: Download and check the sherpa-onnx files
-      shell: pwsh
-      run: node .github/scripts/sherpa-onnx.mjs (Join-Path $env:RUNNER_TEMP sherpa-onnx)
+      shell: bash
+      run: node .github/scripts/sherpa-onnx.mjs "${{ runner.temp }}/sherpa-onnx"
 
     - name: Save the sherpa-onnx files
       if: steps.restore.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'

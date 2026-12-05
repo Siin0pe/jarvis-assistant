@@ -27,8 +27,6 @@
 //! [sherpa-onnx]: https://github.com/k2-fsa/sherpa-onnx
 //! [ADR-0025]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0025-sherpa-onnx-static-libraries.md
 
-mod native;
 mod vad;
 
-pub use native::{NativeVersions, native_versions};
 pub use vad::{SAMPLE_RATE, SileroVad, SileroVadSettings, SpeechSegment, VadError};

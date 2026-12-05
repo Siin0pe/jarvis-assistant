@@ -23,7 +23,8 @@ Archive sizes of 2.0.3 (GitHub release assets):
 
 | System | Static | Shared |
 |---|---|---|
-| Windows x64 (`MT-Release`) | 127.6 MB | 8.6 MB |
+| Windows x64, static C runtime (`MT-Release`, what the build script downloads) | 127.6 MB | 8.6 MB |
+| Windows x64, dynamic C runtime (`MD-Release`, as Rust) | 99.6 MB | — |
 | Linux x64 | 24.3 MB (142 MB extracted) | 10.1 MB (32 MB extracted) |
 | macOS arm64 | 22.1 MB | 9.0 MB |
 
@@ -44,14 +45,16 @@ Two facts about CI:
    project of the same author, builds this way on the three CI systems and on the reference
    machine.
 2. **CI builds with `SHERPA_ONNX_LIB_DIR`**, never with the build script's download. The script
-   `.github/scripts/sherpa-onnx.mjs` downloads the static archive of the running system, checks
-   its SHA-256 (the release's asset digest), extracts it, and refuses to run when `Cargo.lock`
-   holds another `sherpa-onnx-sys` version than the one its digests are for. The composite
+   `.github/scripts/sherpa-onnx.mjs` downloads the static archive of the running system (on
+   Windows the `MD` one, whose C runtime is Rust's), checks its SHA-256 (the release's asset
+   digest) and extracts it. The composite
    action `.github/actions/sherpa-onnx` keeps the extracted folder in its own cache entry per
    system, saved on `main` only, whose key is the hash of that script: it changes only with a
    sherpa-onnx release, never with the Cargo manifests, and the cache cleanup deletes a
-   superseded entry. Measured: 117 MB on Windows, 28 MB on Linux, 23 MB on macOS. Every job
-   that compiles `jarvis-voice` runs this action before its first cargo command.
+   superseded entry. Measured: 117 MB on Windows (`MT` libraries; the `MD` archive is smaller),
+   28 MB on Linux, 23 MB on macOS. Every job that compiles `jarvis-voice` runs this action
+   before its first cargo command, and `jarvis-voice`'s build script fails when `CI` is set and
+   `SHERPA_ONNX_LIB_DIR` is not.
 3. **Local builds** may let the build script download the libraries (the default, unchecked),
    or run the same script and set the variables it prints (`docs/setup.md`).
 4. **The voice tests that need a model** are ignored by default and run in CI by a separate step
@@ -63,12 +66,11 @@ Two facts about CI:
 - The Rust jobs of the three systems compile, lint and test `jarvis-voice`; a test loads Silero
   VAD v5 and finds the speech of a 60 s recording on each system.
 - Test binaries of `jarvis-voice` and the application grow by the static ONNX Runtime.
-- On Windows the static libraries use the static C runtime (`MT-Release`, the only Windows
-  build the crate downloads) and Rust the dynamic one: the linker warns LNK4098. The build script
-  of `jarvis-voice` links its binaries with `/NODEFAULTLIB:libcmt`, so the dynamic C runtime
-  serves both. A build script's link argument reaches only its own package: the application
-  passes the same argument once it links `jarvis-voice` (giving it to every Windows binary
-  through `.cargo/config.toml` left `__chkstk` unresolved in `jarvis-shell`).
+- On Windows the libraries the build script downloads itself use the static C runtime (`MT`),
+  Rust the dynamic one: the linker warns LNK4098. CI links the `MD` libraries instead, and
+  `jarvis-voice`'s build script passes `/NODEFAULTLIB:libcmt` to its own binaries for a local
+  build with the default download. Given to every Windows binary through `.cargo/config.toml`,
+  that argument left `__chkstk` unresolved in `jarvis-shell`.
 - `sherpa-onnx-sys`'s build dependencies (`ureq`, `rustls`, `zip`, `bzip2`) are compiled even
   though CI never uses its download; their licenses (ISC, CDLA-Permissive-2.0, bzip2-1.0.6,
   BSD-2-Clause) are allowed in `deny.toml` for those crates only.
