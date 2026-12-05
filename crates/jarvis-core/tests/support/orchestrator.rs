@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use jarvis_core::{AgentLoop, Clock, EventBus, Orchestrator, OrchestratorConfig, Profiles};
-use jarvis_protocol::mock::MockVoiceLink;
+use jarvis_protocol::mock::{MockSettingsStore, MockVoiceLink};
 use jarvis_protocol::{
     CommandError, Engine, Event, EventEnvelope, Lang, ModelProfile, ModelProfileId, TurnId,
     UserInput, VoiceLink,
@@ -29,6 +29,7 @@ pub(crate) struct Setup<V = MockVoiceLink> {
     pub(crate) model: Arc<MockChatModel>,
     pub(crate) tools: Arc<FakeTools>,
     pub(crate) profiles: Arc<FakeProfiles>,
+    pub(crate) settings: Arc<MockSettingsStore>,
 }
 
 /// The time of the tests' clock: 2026-12-04, 09:30 in Paris.
@@ -76,12 +77,14 @@ pub(crate) fn setup_with<V: VoiceLink + 'static>(
     let model = fakes::model(answers);
     let engine = AgentLoop::new(model.clone(), tools.clone(), FakeGate::allowing());
     let profiles = Arc::new(FakeProfiles::new());
+    let settings = Arc::new(MockSettingsStore::new(voice_output));
     let bus = EventBus::new();
     let events = bus.subscribe();
     let orchestrator = Arc::new(Orchestrator::new(
         Arc::new(engine),
         voice.clone(),
         profiles.clone(),
+        settings.clone(),
         Arc::new(FixedClock),
         bus,
         config(voice_output),
@@ -93,6 +96,7 @@ pub(crate) fn setup_with<V: VoiceLink + 'static>(
         model,
         tools,
         profiles,
+        settings,
     }
 }
 
@@ -100,17 +104,32 @@ pub(crate) fn setup_with<V: VoiceLink + 'static>(
 pub(crate) fn setup_engine(
     engine: Arc<dyn Engine>,
 ) -> (Arc<Orchestrator>, mpsc::UnboundedReceiver<EventEnvelope>) {
+    let (orchestrator, events, _voice) = setup_engine_with_voice(engine, false);
+    (orchestrator, events)
+}
+
+/// An orchestrator over `engine`, with the mock voice, returned too.
+pub(crate) fn setup_engine_with_voice(
+    engine: Arc<dyn Engine>,
+    voice_output: bool,
+) -> (
+    Arc<Orchestrator>,
+    mpsc::UnboundedReceiver<EventEnvelope>,
+    Arc<MockVoiceLink>,
+) {
     let bus = EventBus::new();
     let events = bus.subscribe();
+    let voice = Arc::new(MockVoiceLink::default());
     let orchestrator = Orchestrator::new(
         engine,
-        Arc::new(MockVoiceLink::default()),
+        voice.clone(),
         Arc::new(FakeProfiles::new()),
+        Arc::new(MockSettingsStore::new(voice_output)),
         Arc::new(FixedClock),
         bus,
-        config(false),
+        config(voice_output),
     );
-    (Arc::new(orchestrator), events)
+    (Arc::new(orchestrator), events, voice)
 }
 
 /// A typed request.

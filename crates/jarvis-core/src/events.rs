@@ -4,9 +4,10 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use jarvis_protocol::{Event, EventEnvelope, TurnId};
+use jarvis_protocol::{Event, EventEnvelope, Notice, NoticeId, NoticeLevel, TurnId};
 use parking_lot::Mutex;
 use tokio::sync::mpsc;
+use uuid::Uuid;
 
 use crate::clock;
 
@@ -91,6 +92,20 @@ impl EventBus {
         state
             .subscribers
             .retain(|subscriber| subscriber.send(envelope.clone()).is_ok());
+    }
+
+    /// Publishes a notice of Jarvis itself (no plugin, no button), said
+    /// aloud when `spoken`.
+    pub(crate) fn notify(&self, level: NoticeLevel, text: String, spoken: bool) {
+        let notice = Notice {
+            id: NoticeId::new(Uuid::now_v7().to_string()),
+            plugin_id: None,
+            level,
+            text,
+            spoken,
+            actions: Vec::new(),
+        };
+        self.publish(None, Event::Notice { notice });
     }
 }
 

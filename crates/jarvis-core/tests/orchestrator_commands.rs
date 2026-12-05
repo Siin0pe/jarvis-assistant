@@ -13,10 +13,13 @@ mod fakes;
 #[path = "support/orchestrator.rs"]
 mod support;
 
+use std::time::Duration;
+
 use fakes::{Answer, FakeTools, profile, says, text};
 use jarvis_protocol::mock::MockModelServer;
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Event, ModelProfileId, ModelServer, TurnId, TurnStatus,
+    Command, CommandError, CommandOutcome, Event, ModelProfileId, ModelServer, NoticeLevel, TurnId,
+    TurnStatus,
 };
 use support::{FakeProfiles, ask, next, setup, until_ended};
 
@@ -128,6 +131,107 @@ async fn speech_stop_and_voice_output_reach_the_voice() {
         Event::VoiceOutput { enabled: false }
     );
     assert_eq!(s.voice.stops(), 2);
+}
+
+#[tokio::test]
+async fn voice_output_is_recorded_for_the_next_start() {
+    let mut s = setup(Vec::new(), FakeTools::new(&[]), true);
+    s.orchestrator
+        .try_handle(Command::VoiceOutput { enabled: false })
+        .await
+        .unwrap();
+    assert!(!s.orchestrator.voice_output());
+    assert!(!s.settings.voice_output());
+
+    s.orchestrator
+        .try_handle(Command::VoiceOutput { enabled: true })
+        .await
+        .unwrap();
+    assert!(s.orchestrator.voice_output());
+    assert!(s.settings.voice_output());
+    assert_eq!(s.settings.saves(), 2);
+    assert_eq!(
+        next(&mut s.events).await.event,
+        Event::VoiceOutput { enabled: false }
+    );
+    assert_eq!(
+        next(&mut s.events).await.event,
+        Event::VoiceOutput { enabled: true }
+    );
+    assert!(
+        s.events.try_recv().is_err(),
+        "no notice: both were recorded"
+    );
+}
+
+#[tokio::test]
+async fn a_voice_output_not_recorded_still_applies_and_says_so() {
+    let mut s = setup(Vec::new(), FakeTools::new(&[]), true);
+    s.settings.fail_save(true);
+    let outcome = s
+        .orchestrator
+        .try_handle(Command::VoiceOutput { enabled: false })
+        .await
+        .unwrap();
+    assert_eq!(outcome, CommandOutcome::Accepted);
+    // The voice is cut for this session all the same.
+    assert!(!s.orchestrator.voice_output());
+    assert_eq!(s.voice.stops(), 1);
+    assert!(s.settings.voice_output(), "nothing was recorded");
+    assert_eq!(
+        next(&mut s.events).await.event,
+        Event::VoiceOutput { enabled: false }
+    );
+    let Event::Notice { notice } = next(&mut s.events).await.event else {
+        panic!("no notice");
+    };
+    assert_eq!(notice.level, NoticeLevel::Warning);
+    assert_eq!(notice.plugin_id, None);
+    // The voice is off: the notice is only shown.
+    assert!(!notice.spoken);
+    assert_eq!(
+        notice.text,
+        "Ma voix est coupée, mais je n'ai pas pu enregistrer ce choix."
+    );
+}
+
+#[tokio::test]
+async fn a_slow_record_neither_delays_a_change_nor_outlives_it() {
+    let mut s = setup(Vec::new(), FakeTools::new(&[]), false);
+    let release = s.settings.hold_next_save();
+    let first = tokio::spawn({
+        let orchestrator = s.orchestrator.clone();
+        async move { orchestrator.set_voice_output(true).await }
+    });
+    assert_eq!(
+        next(&mut s.events).await.event,
+        Event::VoiceOutput { enabled: true }
+    );
+    // The record of `true` is held open, as on a slow disk. Cutting the
+    // voice does not wait for it: the voice stops at once.
+    let second = tokio::spawn({
+        let orchestrator = s.orchestrator.clone();
+        async move { orchestrator.set_voice_output(false).await }
+    });
+    assert_eq!(
+        next(&mut s.events).await.event,
+        Event::VoiceOutput { enabled: false }
+    );
+    let stopped = tokio::time::timeout(Duration::from_secs(5), async {
+        while s.voice.stops() == 0 {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await;
+    assert!(stopped.is_ok(), "the voice did not stop");
+    assert!(!s.orchestrator.voice_output());
+
+    // Once released, the file ends on the value in use, not on the slow
+    // record's.
+    drop(release);
+    first.await.unwrap();
+    second.await.unwrap();
+    assert!(!s.settings.voice_output());
 }
 
 #[tokio::test]

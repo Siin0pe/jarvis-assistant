@@ -6,7 +6,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use jarvis_protocol::{
-    CommandError, Engine, Event, ModelServer, Session, TURN_SPAN, TurnId, UserInput, VoiceLink,
+    CommandError, Engine, Event, ModelServer, Session, SettingsStore, TURN_SPAN, TurnId, UserInput,
+    VoiceLink,
 };
 use parking_lot::Mutex;
 use tokio::task::JoinHandle;
@@ -17,6 +18,7 @@ use crate::events::EventBus;
 mod commands;
 mod config;
 mod ports;
+mod settings;
 mod speech;
 mod state;
 mod turn;
@@ -41,9 +43,13 @@ pub struct Orchestrator {
     engine: Arc<dyn Engine>,
     voice: Arc<dyn VoiceLink>,
     profiles: Arc<dyn Profiles>,
+    settings: Arc<dyn SettingsStore>,
     bus: EventBus,
     shared: Arc<Mutex<Shared>>,
     running: tokio::sync::Mutex<Option<Running>>,
+    /// Held while a setting is recorded: one record at a time, each of the
+    /// value in use.
+    settings_write: tokio::sync::Mutex<()>,
 }
 
 impl std::fmt::Debug for Orchestrator {
@@ -65,12 +71,14 @@ struct Running {
 }
 
 impl Orchestrator {
-    /// An orchestrator for a new session, publishing on `bus` and reading
-    /// the time from `clock`.
+    /// An orchestrator for a new session, publishing on `bus`, reading the
+    /// time from `clock` and recording the settings its commands change in
+    /// `settings`.
     pub fn new(
         engine: Arc<dyn Engine>,
         voice: Arc<dyn VoiceLink>,
         profiles: Arc<dyn Profiles>,
+        settings: Arc<dyn SettingsStore>,
         clock: Arc<dyn Clock>,
         bus: EventBus,
         config: OrchestratorConfig,
@@ -80,9 +88,11 @@ impl Orchestrator {
             engine,
             voice,
             profiles,
+            settings,
             bus,
             shared: Arc::new(Mutex::new(shared)),
             running: tokio::sync::Mutex::new(None),
+            settings_write: tokio::sync::Mutex::new(()),
         }
     }
 
@@ -119,15 +129,6 @@ impl Orchestrator {
     /// (`speech.stop`).
     pub async fn stop_speech(&self) {
         self.voice.stop().await;
-    }
-
-    /// Turns the spoken answers on or off (`voice.output`, EF-14).
-    pub async fn set_voice_output(&self, enabled: bool) {
-        self.shared.lock().config.voice_output = enabled;
-        self.bus.publish(None, Event::VoiceOutput { enabled });
-        if !enabled {
-            self.voice.stop().await;
-        }
     }
 
     /// The session so far: its turns, the running one included.

@@ -54,7 +54,8 @@ pub struct CoreSettings {
     /// Piper voice by language; a missing one uses the bundled default.
     pub voices: BTreeMap<Lang, String>,
     /// Jarvis speaks its answers (`voice.output`, EF-14); when off they are
-    /// only shown, `true` by default. Not read at start yet (JAR-102).
+    /// only shown, `true` by default. Read at start; each `voice.output`
+    /// records it.
     pub voice_output: bool,
     /// Thinking mode of the model (§6.2): slower, better on hard requests.
     pub thinking: bool,

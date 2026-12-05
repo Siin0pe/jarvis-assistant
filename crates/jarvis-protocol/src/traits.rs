@@ -342,10 +342,26 @@ pub trait ProfileStore: Send + Sync {
     fn save_active(&self, profile: &ModelProfileId) -> Result<(), StoreError>;
 }
 
-/// Errors of a [`ProfileStore`].
+/// Where the core's orchestrator records a change of the settings made by
+/// a command (`voiceOutput` in `config.toml`, §6.6), so the next start
+/// reads it back. Implemented by `jarvis-storage`. The settings themselves
+/// are read once at start, with the rest of `config.toml` (ADR-0022).
+///
+/// Small, blocking file I/O: an async caller runs it on a blocking thread.
+pub trait SettingsStore: Send + Sync {
+    /// Records whether the answers are spoken (`voice.output`, EF-14),
+    /// keeping the rest of the file.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Write`] when the file cannot be written.
+    fn save_voice_output(&self, enabled: bool) -> Result<(), StoreError>;
+}
+
+/// Errors of a [`ProfileStore`] or a [`SettingsStore`].
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum StoreError {
-    /// The active profile cannot be recorded.
-    #[error("cannot record the active profile: {0}")]
+    /// The change cannot be recorded.
+    #[error("cannot record the change: {0}")]
     Write(String),
 }

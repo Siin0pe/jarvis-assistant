@@ -26,9 +26,10 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0019](ADR-0019-renovate-dependency-updates.md) | Automatic dependency updates with Renovate: Cargo, npm and GitHub Actions, Tauri grouped | Accepted |
 | [0020](ADR-0020-llama-server-kill-on-linux-and-macos.md) | llama-server killed with its process group on Linux and macOS, and with Jarvis on Linux (`PR_SET_PDEATHSIG`); macOS degraded | Accepted |
 | [0021](ADR-0021-quieter-renovate.md) | A weekly, grouped Renovate: Monday mornings, minor and patch in one pull request, 3 days' release age, rebase on conflict only, MSRV holds | Accepted |
-| [0022](ADR-0022-composition-root.md) | The shell assembles Jarvis: required services named at start, optional ones (voice, plugins, gate, secrets) off with honest stand-ins, llama-server beside the executable | Accepted |
+| [0022](ADR-0022-composition-root.md) | The shell assembles Jarvis: required services named at start, optional ones (voice, plugins, gate, secrets) off with honest stand-ins, llama-server beside the executable | Accepted, `voice_output` off superseded by 0026 |
 | [0023](ADR-0023-core-without-system-access.md) | The core reads no file, clock or system name: skills given as `SkillDoc`s, a `Clock` port, the system named by the shell | Accepted |
 | [0025](ADR-0025-sherpa-onnx-static-libraries.md) | sherpa-onnx linked statically in `jarvis-voice`; CI builds with `SHERPA_ONNX_LIB_DIR` from an archive checked by SHA-256, in its own cache | Accepted |
+| [0026](ADR-0026-voice-output-kept-in-config.md) | The voice output is kept in `config.toml` (`SettingsStore`, one `ConfigStore`), applied before it is recorded, one key edited at a time with `toml_edit` | Accepted |
 
 ## Template
 

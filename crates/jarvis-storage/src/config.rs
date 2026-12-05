@@ -101,17 +101,31 @@ pub fn save_permissions(path: &Path, settings: &PermissionSettings) -> Result<()
 }
 
 fn read_toml<T: DeserializeOwned>(path: &Path) -> Result<Option<T>> {
-    let text = match fs::read_to_string(path) {
-        Ok(text) => text,
-        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(None),
-        Err(source) => return Err(io_error(path, source)),
-    };
-    toml::from_str(&text)
-        .map(Some)
-        .map_err(|source| StorageError::TomlRead {
-            path: path.to_path_buf(),
-            source,
-        })
+    read_text(path)?
+        .map(|text| parse_toml(path, &text))
+        .transpose()
+}
+
+/// Parses `text`, the content of `path`.
+pub(crate) fn parse_toml<T: DeserializeOwned>(path: &Path, text: &str) -> Result<T> {
+    toml::from_str(text).map_err(|source| StorageError::TomlRead {
+        path: path.to_path_buf(),
+        source,
+    })
+}
+
+/// The text of `path`; `None` when the file does not exist.
+pub(crate) fn read_text(path: &Path) -> Result<Option<String>> {
+    match fs::read_to_string(path) {
+        Ok(text) => Ok(Some(text)),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(source) => Err(io_error(path, source)),
+    }
+}
+
+/// Replaces `path` with `text`, atomically (see [`write_atomic`]).
+pub(crate) fn write_text(path: &Path, text: &str) -> Result<()> {
+    write_atomic(path, text.as_bytes()).map_err(|source| io_error(path, source))
 }
 
 fn write_toml<T: Serialize>(path: &Path, value: &T) -> Result<()> {
@@ -119,7 +133,7 @@ fn write_toml<T: Serialize>(path: &Path, value: &T) -> Result<()> {
         path: path.to_path_buf(),
         source,
     })?;
-    write_atomic(path, text.as_bytes()).map_err(|source| io_error(path, source))
+    write_text(path, &text)
 }
 
 /// Replaces `path` with `bytes`, atomically.

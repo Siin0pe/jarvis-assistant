@@ -242,6 +242,37 @@ async fn a_request_without_a_running_model_is_refused() {
     );
 }
 
+#[tokio::test]
+async fn the_voice_output_survives_a_restart() {
+    let setup = setup();
+    let jarvis = assemble(&setup).unwrap();
+    // `config.toml` has no `voiceOutput` yet: the default speaks.
+    assert!(jarvis.orchestrator().voice_output());
+
+    let outcome = jarvis
+        .orchestrator()
+        .try_handle(Command::VoiceOutput { enabled: false })
+        .await
+        .unwrap();
+    assert_eq!(outcome, CommandOutcome::Accepted);
+    drop(jarvis);
+
+    let restarted = assemble(&setup).unwrap();
+    assert!(!restarted.orchestrator().voice_output());
+    // The profile written by hand is kept beside it.
+    let config = fs::read_to_string(setup.data.config_file()).unwrap();
+    assert!(config.contains("voiceOutput = false"), "{config}");
+    assert!(config.contains("name = \"standard\""), "{config}");
+
+    restarted
+        .orchestrator()
+        .try_handle(Command::VoiceOutput { enabled: true })
+        .await
+        .unwrap();
+    drop(restarted);
+    assert!(assemble(&setup).unwrap().orchestrator().voice_output());
+}
+
 #[test]
 fn a_missing_llama_server_is_named() {
     let setup = setup();

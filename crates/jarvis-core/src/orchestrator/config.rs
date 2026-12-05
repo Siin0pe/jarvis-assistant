@@ -15,6 +15,7 @@ pub struct OrchestratorConfig {
     /// The system Jarvis runs on (`windows`, `linux`, `macos`), given by
     /// the application: the model suggests paths and commands for it.
     pub os: String,
-    /// Whether the answers are spoken (EF-14).
+    /// Whether the answers are spoken (EF-14): `voiceOutput` of
+    /// `config.toml`, as the last `voice.output` left it.
     pub voice_output: bool,
 }

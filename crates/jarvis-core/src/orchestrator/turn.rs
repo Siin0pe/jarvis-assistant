@@ -39,6 +39,15 @@ pub(super) struct Relay {
     pub(super) cancel: CancellationToken,
 }
 
+/// What a turn has said aloud so far.
+#[derive(Debug, Default)]
+struct TurnSpeech {
+    filter: SpeechFilter,
+    /// The voice refused a sentence: the rest of the turn goes on in text,
+    /// with one warning rather than one per sentence.
+    voice_failed: bool,
+}
+
 impl Relay {
     /// Runs the turn in a task, and returns the task that ends with it.
     ///
@@ -79,7 +88,7 @@ impl Relay {
     /// `turn.ended`.
     async fn run(self, mut stream: BoxStream<'static, EngineEvent>) {
         let mut sentences = SentenceSplitter::new();
-        let mut speech = SpeechFilter::default();
+        let mut speech = TurnSpeech::default();
         let mut first_token_ms = None;
         let log = &self.log;
         while let Some(event) = stream.next().await {
@@ -144,17 +153,25 @@ impl Relay {
     /// Speaks a sentence, without its Markdown, when the voice is on and
     /// the turn goes on. Once cancelled, the sentences still in hand (several
     /// can come from one delta) are dropped: speech stays stopped. A voice
-    /// failure is logged: the turn goes on in text.
-    async fn speak(&self, speech: &mut SpeechFilter, sentence: &str) {
-        if self.cancel.is_cancelled() || !self.log.shared.lock().config.voice_output {
+    /// failure is logged once: the rest of the turn goes on in text.
+    async fn speak(&self, speech: &mut TurnSpeech, sentence: &str) {
+        if self.cancel.is_cancelled()
+            || speech.voice_failed
+            || !self.log.shared.lock().config.voice_output
+        {
             return;
         }
-        let Some(text) = speech.speakable(sentence) else {
+        let Some(text) = speech.filter.speakable(sentence) else {
             return;
         };
         let turn_id = &self.log.turn_id;
         if let Err(err) = self.voice.speak(text, turn_id.clone(), self.lang).await {
-            tracing::warn!(turn_id = %turn_id.as_str(), error = %err, "cannot speak a sentence");
+            speech.voice_failed = true;
+            tracing::warn!(
+                turn_id = %turn_id.as_str(),
+                error = %err,
+                "cannot speak: the rest of the answer is only shown"
+            );
         }
     }
 }
