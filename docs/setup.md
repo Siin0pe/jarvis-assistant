@@ -52,7 +52,7 @@ It prints the measured cold start.
 
 The tests (`cargo nextest run` or `cargo test`) also regenerate the TypeScript bindings of the protocol and the HUD's JSON fixtures ([ADR-0006](decisions/ADR-0006-typescript-bindings-ts-rs.md)). Commit the regenerated files with the Rust change.
 
-The app writes its logs to `logs/jarvis.log` in the data folder (`%LOCALAPPDATA%\Jarvis` on Windows, or `JARVIS_DATA_DIR`), one JSON object per line. For more detail, set the `RUST_LOG` environment variable before starting the app, for example to `debug` or `jarvis_core=trace,info`; the default is `info`.
+The app writes its logs to `logs/jarvis.log` in the data folder (`%LOCALAPPDATA%\Jarvis` on Windows, or `JARVIS_DATA_DIR`), one JSON object per line. For more detail, set the `RUST_LOG` environment variable before starting the app, for example to `debug` or `jarvis_core=trace,info`; the default is `info`. A filter the app cannot read stops the start, and so does a bare word that is not a level (`debg`, or a target without its level such as `jarvis_core`: write `jarvis_core=trace`). A release build on Windows has no console: an error that stops the start is shown in a message box, and logged when the logs could be opened; a panic is logged.
 
 ## Continuous integration
 

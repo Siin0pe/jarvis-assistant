@@ -5,7 +5,7 @@
 //!
 //! Every line written inside a span carries the fields of all its spans, so
 //! a line written during a turn carries the `turn_id` of the orchestrator's
-//! `turn` span (JAR-47). That span ([`TURN_SPAN`]) is kept whatever
+//! `turn` span (JAR-47). That span ([`TURN_SPAN`](jarvis_protocol::TURN_SPAN)) is kept whatever
 //! [`LEVEL_ENV`] says (JAR-66): every line of a turn that the filter lets
 //! through carries its `turn_id`, at any level and from any crate, also
 //! under `RUST_LOG=warn` or a filter that names only another crate
@@ -17,17 +17,20 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use jarvis_protocol::TURN_SPAN;
+mod filter;
+
 use rolling_file::{BasicRollingFileAppender, RollingConditionBasic};
-use tracing::Metadata;
 use tracing_appender::non_blocking::{NonBlockingBuilder, WorkerGuard};
 use tracing_subscriber::Layer;
-use tracing_subscriber::filter::{FilterExt, FilterFn, LevelFilter};
+use tracing_subscriber::filter::FilterExt;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::{EnvFilter, Registry};
 
 use crate::error::{Result, StorageError};
+use filter::{filter_from_env, turn_span};
+
+pub use filter::LEVEL_ENV;
 
 /// Name of the file being written; the rotated ones get `.1` (newest) to
 /// `.N` (oldest) after it.
@@ -45,11 +48,6 @@ pub const ROTATE_AT_BYTES: u64 = 10_000_000;
 /// Log files kept on disk, the one being written included: 5 (decided by
 /// the user, 2026-12-04). At most about 50 MB of logs.
 pub const LOG_FILES_KEPT: usize = 5;
-
-/// Environment variable holding the log filter, in `tracing-subscriber`'s
-/// `EnvFilter` syntax (`debug`, `jarvis_core=trace,info`…). Unset or empty:
-/// `info`.
-pub const LEVEL_ENV: &str = "RUST_LOG";
 
 /// Where the logs go and how many files are kept.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -124,24 +122,21 @@ pub fn init(files: &LogFiles) -> Result<LogGuard> {
     Ok(guard)
 }
 
-/// The filter of [`LEVEL_ENV`].
-fn filter_from_env() -> Result<EnvFilter> {
-    match std::env::var(LEVEL_ENV) {
-        Ok(directives) => filter(&directives),
-        Err(std::env::VarError::NotPresent) => filter(""),
-        Err(std::env::VarError::NotUnicode(_)) => {
-            Err(StorageError::LogLevel("not valid Unicode".to_owned()))
-        }
-    }
-}
-
-/// Parses filter directives; empty means `info`. An unreadable directive is
-/// an error, never silently dropped.
-fn filter(directives: &str) -> Result<EnvFilter> {
-    EnvFilter::builder()
-        .with_default_directive(LevelFilter::INFO.into())
-        .parse(directives)
-        .map_err(|err| StorageError::LogLevel(err.to_string()))
+/// Sends every panic to the logs, with its message, where it happened and
+/// the thread, then runs the hook installed before it (Rust's default one
+/// prints to stderr). Call it once, right after [`init`]: a panic before the
+/// logger exists is not logged.
+pub fn log_panics() {
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        tracing::error!(
+            panic = info.payload_as_str().unwrap_or("a panic without a message"),
+            location = info.location().map(tracing::field::display),
+            thread = std::thread::current().name(),
+            "a thread panicked"
+        );
+        previous(info);
+    }));
 }
 
 /// The logger, not installed yet, and the guard of its writer thread.
@@ -171,25 +166,6 @@ fn subscriber(
     Ok((subscriber, LogGuard { _worker: worker }))
 }
 
-/// Enables the orchestrator's `turn` span, and nothing else, so that the
-/// lines of a turn carry its `turn_id` under any filter (ENF-10, JAR-66).
-///
-/// `EnvFilter` drops a span below its level (`warn` drops an `info` span)
-/// or outside its targets: `jarvis_model=debug` enables nothing else, not
-/// even the default `info`. The span is opened at the `ERROR` level, which
-/// the hint declares, so the most verbose level any line can have stays the
-/// filter's own (under `RUST_LOG=info`, a `debug!` is still skipped where
-/// it is called). The answer depends on the callsite only, and is cached
-/// for each.
-fn turn_span() -> FilterFn<fn(&Metadata<'_>) -> bool> {
-    fn is_turn_span(metadata: &Metadata<'_>) -> bool {
-        metadata.is_span()
-            && metadata.name() == TURN_SPAN
-            && *metadata.level() == tracing::Level::ERROR
-    }
-    FilterFn::new(is_turn_span as fn(&Metadata<'_>) -> bool).with_max_level_hint(LevelFilter::ERROR)
-}
-
 /// Opens the rotating file. It names its files after the one being
 /// written (`.1` newest), so a failed rotation never adds a file.
 fn open(files: &LogFiles) -> Result<BasicRollingFileAppender> {
@@ -214,8 +190,13 @@ fn open(files: &LogFiles) -> Result<BasicRollingFileAppender> {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    use jarvis_protocol::TURN_SPAN;
     use serde_json::Value;
 
+    use super::filter::filter;
     use super::*;
 
     /// Runs `log` under the logger of `files`, then waits for its lines.
@@ -599,6 +580,35 @@ mod tests {
             tracing::trace!("still filtered out");
         });
         assert_eq!(lines(&files.current()).len(), 1);
+    }
+
+    #[test]
+    fn a_panic_is_logged_then_passed_to_the_previous_hook() {
+        // Panic hooks are global: nextest runs each test in its own process.
+        let previous_ran = Arc::new(AtomicBool::new(false));
+        let default = std::panic::take_hook();
+        let ran = Arc::clone(&previous_ran);
+        std::panic::set_hook(Box::new(move |info| {
+            ran.store(true, Ordering::SeqCst);
+            default(info);
+        }));
+        log_panics();
+
+        let temp = tempfile::tempdir().unwrap();
+        let files = LogFiles::new(temp.path(), LOG_FILES_KEPT).unwrap();
+        write_logs(&files, "", || {
+            let result = std::panic::catch_unwind(|| panic!("model profile missing"));
+            assert!(result.is_err());
+        });
+        drop(std::panic::take_hook());
+
+        let lines = lines(&files.current());
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        assert_eq!(lines[0]["level"], "ERROR");
+        assert_eq!(lines[0]["fields"]["panic"], "model profile missing");
+        let location = lines[0]["fields"]["location"].as_str().unwrap();
+        assert!(location.contains("logs.rs:"), "{location}");
+        assert!(previous_ran.load(Ordering::SeqCst));
     }
 
     #[test]
