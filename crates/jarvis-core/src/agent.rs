@@ -22,7 +22,7 @@ mod prompt;
 mod run;
 mod skills;
 
-pub use builtin_only::{CoreToolsOnly, NoPlugins};
+pub use builtin_only::NoPlugins;
 pub use ports::{PlanGate, RegisteredTool, Reviewed, ToolExecutor, Verdict};
 
 /// Runs turns: asks the model, has every tool call reviewed by the gate,
@@ -92,12 +92,14 @@ impl Engine for AgentLoop {
             }
         })?;
         self.parts.tools.register(&plugin).await?;
+        self.parts.gate.register(&plugin.plugin_id, &plugin.tools);
         self.parts.skills.write().set(&plugin.plugin_id, found);
         Ok(())
     }
 
     async fn unregister(&self, plugin_id: &PluginId) {
         self.parts.tools.unregister(plugin_id).await;
+        self.parts.gate.unregister(plugin_id);
         self.parts.skills.write().remove(plugin_id);
     }
 

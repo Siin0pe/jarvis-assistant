@@ -1,18 +1,16 @@
-//! The loop's tools and gate while only the core's own tools exist: no
-//! plugin host yet (JAR-7), no permission gate yet (JAR-8). Jarvis runs a
-//! text turn with them (JAR-62); they say what is missing, and never stand
-//! in for a missing plugin or user's answer.
+//! The loop's tools while only the core's own tools exist: no plugin host
+//! yet (JAR-7). Jarvis runs a text turn with it (JAR-62); it says what is
+//! missing, and never stands in for a missing plugin.
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    CORE_PLUGIN, EngineError, PluginEngineSpec, PluginId, PluginNoticeMessage, ToolCall,
-    ToolResult, TurnId,
+    EngineError, PluginEngineSpec, PluginId, PluginNoticeMessage, ToolCall, ToolResult, TurnId,
 };
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use super::calls::error_result;
-use super::ports::{PlanGate, RegisteredTool, Reviewed, ToolExecutor, Verdict};
+use super::ports::{RegisteredTool, ToolExecutor};
 
 /// Why a plugin's call is refused, as the model reads it.
 const NO_PLUGINS: &str = "plugins are not available in this version of Jarvis";
@@ -58,37 +56,6 @@ impl ToolExecutor for NoPlugins {
     }
 }
 
-/// A [`PlanGate`] that allows the core's own tools (`ui.show` opens a view,
-/// `load_skill` reads a skill: neither touches the user's files or the
-/// system) and refuses every other call. It asks the user nothing: the
-/// permission gate (JAR-8) replaces it.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
-pub struct CoreToolsOnly;
-
-#[async_trait]
-impl PlanGate for CoreToolsOnly {
-    async fn review(
-        &self,
-        _turn_id: &TurnId,
-        calls: Vec<ToolCall>,
-        _cancel: &CancellationToken,
-    ) -> Vec<Reviewed> {
-        calls
-            .into_iter()
-            .map(|call| {
-                let verdict = if call.plugin_id.as_str() == CORE_PLUGIN {
-                    Verdict::Allow
-                } else {
-                    Verdict::Refuse {
-                        reason: NO_PLUGINS.to_owned(),
-                    }
-                };
-                Reviewed { call, verdict }
-            })
-            .collect()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use jarvis_protocol::{McpServerSpec, ToolCallId};
@@ -105,32 +72,6 @@ mod tests {
             decision: None,
             summary: None,
         }
-    }
-
-    #[tokio::test]
-    async fn allows_the_core_tools_and_refuses_the_others() {
-        let calls = vec![
-            call(CORE_PLUGIN, "ui.show"),
-            call("jarvis.files", "files.delete"),
-            call(CORE_PLUGIN, "load_skill"),
-        ];
-        let reviewed = CoreToolsOnly
-            .review(&TurnId::new("t"), calls.clone(), &CancellationToken::new())
-            .await;
-        let verdicts: Vec<_> = reviewed.iter().map(|r| r.verdict.clone()).collect();
-        assert_eq!(
-            verdicts,
-            [
-                Verdict::Allow,
-                Verdict::Refuse {
-                    reason: NO_PLUGINS.to_owned()
-                },
-                Verdict::Allow,
-            ]
-        );
-        // The calls come back unchanged, in order.
-        let back: Vec<_> = reviewed.into_iter().map(|r| r.call).collect();
-        assert_eq!(back, calls);
     }
 
     #[tokio::test]

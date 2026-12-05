@@ -1,0 +1,433 @@
+//! [`PermissionGate`]: every tool call goes through it (spec §6.6, ADR-0007,
+//! ADR-0010). It refuses a path in a protected folder, announces the plan of
+//! a step (`tool.plan`), asks « Je continue ? » on a card when a call needs
+//! the user's validation (`permission.request`), and waits for
+//! `permission.decide`. A refusal, or no answer before the turn ends, runs
+//! nothing.
+
+mod assess;
+mod card;
+mod ports;
+mod rules;
+mod state;
+
+use std::collections::HashMap;
+use std::convert::Infallible;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use arc_swap::ArcSwap;
+use async_trait::async_trait;
+use jarvis_protocol::{
+    Command, CommandError, CommandOutcome, Event, Notice, NoticeId, NoticeLevel,
+    PermissionSettings, PermissionStore, PlanId, PlannedCall, PluginId, ToolCall, ToolCallId,
+    ToolPlan, ToolPolicy, TurnId, UserDecision,
+};
+use parking_lot::Mutex;
+use tokio_util::sync::CancellationToken;
+use uuid::Uuid;
+
+use crate::agent::{PlanGate, Reviewed, Verdict};
+use crate::events::EventBus;
+use assess::Assessed;
+use card::{Answer, Card};
+pub use ports::PathResolver;
+use rules::Rules;
+use state::{State, protected_folders};
+
+/// Why calls of a refused card do not run, as the model reads it.
+const USER_REFUSED: &str = "the user refused";
+
+/// The permission gate of the core.
+#[derive(Clone)]
+pub struct PermissionGate {
+    inner: Arc<Inner>,
+}
+
+impl std::fmt::Debug for PermissionGate {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PermissionGate")
+            .field("settings", &self.inner.state.load().settings)
+            .finish_non_exhaustive()
+    }
+}
+
+struct Inner {
+    bus: EventBus,
+    resolver: Arc<dyn PathResolver>,
+    store: Arc<dyn PermissionStore>,
+    /// The Jarvis data folder, canonical: never removed from the protected
+    /// folders.
+    data_dir: PathBuf,
+    /// The current state: read without a lock (a review takes a snapshot
+    /// and keeps it), replaced at once by a change.
+    state: ArcSwap<State>,
+    /// Held by a change, from reading the state to publishing the new one:
+    /// changes run one at a time and none is lost.
+    changing: Mutex<()>,
+    /// The cards waiting for an answer.
+    open: Mutex<HashMap<PlanId, Card>>,
+    /// Held while saving: the saves run one at a time, each of the settings
+    /// as they are once it holds it, so the last one written is the newest.
+    saving: tokio::sync::Mutex<()>,
+}
+
+impl PermissionGate {
+    /// A gate applying `settings`, read at start from `permissions.toml`
+    /// (or the defaults), recording changes through `store`. `data_dir`, the
+    /// Jarvis data folder, stays protected whatever the settings say.
+    ///
+    /// # Errors
+    ///
+    /// When a protected folder or the data folder cannot be resolved, or a
+    /// rule's pattern is not a valid glob: Jarvis cannot read its settings.
+    pub fn new(
+        bus: EventBus,
+        resolver: Arc<dyn PathResolver>,
+        store: Arc<dyn PermissionStore>,
+        data_dir: &str,
+        settings: PermissionSettings,
+    ) -> std::io::Result<Self> {
+        let data_dir = PathBuf::from(resolver.canonicalize(data_dir)?);
+        let protected =
+            protected_folders(resolver.as_ref(), &data_dir, &settings.protected_folders)?;
+        let rules = Rules::compile(&settings.rules)
+            .map_err(|err| std::io::Error::new(std::io::ErrorKind::InvalidData, err))?;
+        Ok(Self {
+            inner: Arc::new(Inner {
+                bus,
+                resolver,
+                store,
+                data_dir,
+                state: ArcSwap::from_pointee(State {
+                    settings,
+                    rules,
+                    protected,
+                    policies: HashMap::new(),
+                }),
+                changing: Mutex::new(()),
+                open: Mutex::new(HashMap::new()),
+                saving: tokio::sync::Mutex::new(()),
+            }),
+        })
+    }
+
+    /// Handles `permission.decide`, `permission.settings` and
+    /// `permission.update`; gives any other command back.
+    ///
+    /// # Errors
+    ///
+    /// The command itself, when it is not one of the gate's.
+    pub async fn try_handle(&self, command: Command) -> Result<CommandOutcome, Command> {
+        let result = match command {
+            Command::PermissionDecide {
+                plan_id,
+                decision,
+                rejected,
+            } => self.decide(&plan_id, decision, rejected),
+            Command::PermissionSettings => {
+                return Ok(CommandOutcome::PermissionSettings {
+                    settings: self.inner.state.load().settings.clone(),
+                });
+            }
+            Command::PermissionUpdate { settings } => self.update(settings).await,
+            other => return Err(other),
+        };
+        Ok(match result {
+            Ok(()) => CommandOutcome::Accepted,
+            Err(error) => CommandOutcome::Rejected { error },
+        })
+    }
+
+    /// Replaces the settings (`permission.update`), then records them. The
+    /// patterns are compiled and the folders resolved first, off the async
+    /// threads and outside the lock; the revision is then checked and the
+    /// settings applied at once, under it.
+    async fn update(&self, settings: PermissionSettings) -> Result<(), CommandError> {
+        let invalid = |reason: String| CommandError::InvalidArgument { reason };
+        let rules = Rules::compile(&settings.rules).map_err(invalid)?;
+        let resolver = Arc::clone(&self.inner.resolver);
+        let data_dir = self.inner.data_dir.clone();
+        let folders = settings.protected_folders.clone();
+        let protected = tokio::task::spawn_blocking(move || {
+            protected_folders(resolver.as_ref(), &data_dir, &folders)
+        })
+        .await
+        .map_err(|err| invalid(err.to_string()))?
+        .map_err(|err| invalid(format!("a protected folder cannot be resolved: {err}")))?;
+        self.change(|state| {
+            let current = state.settings.revision;
+            if settings.revision != current {
+                return Err(CommandError::Conflict { current });
+            }
+            for rule in &settings.rules {
+                let policy = state
+                    .policies
+                    .iter()
+                    .find(|((_, tool), _)| *tool == rule.tool)
+                    .map(|(_, policy)| policy);
+                rule.check(policy).map_err(|err| invalid(err.to_string()))?;
+            }
+            state.settings = PermissionSettings {
+                revision: current.wrapping_add(1),
+                ..settings
+            };
+            state.rules = rules;
+            state.protected = protected;
+            Ok(())
+        })?;
+        self.record().await;
+        Ok(())
+    }
+
+    /// Applies `change` to a copy of the state and publishes it, unless it
+    /// fails. Changes run one at a time; a review meanwhile keeps the
+    /// snapshot it took.
+    fn change<T, E>(&self, change: impl FnOnce(&mut State) -> Result<T, E>) -> Result<T, E> {
+        let _one_at_a_time = self.inner.changing.lock();
+        let mut state = State::clone(&self.inner.state.load());
+        let value = change(&mut state)?;
+        self.inner.state.store(Arc::new(state));
+        Ok(value)
+    }
+
+    /// Assesses each call of a step on a blocking thread, on a snapshot of
+    /// the state: resolving paths reads the file system, and no lock is held
+    /// meanwhile. If that thread panics, nothing is reviewed, so nothing
+    /// runs.
+    async fn assess(&self, calls: Vec<ToolCall>) -> Vec<Assessed> {
+        let state = self.inner.state.load_full();
+        let resolver = Arc::clone(&self.inner.resolver);
+        tokio::task::spawn_blocking(move || {
+            calls
+                .into_iter()
+                .map(|call| {
+                    let policy = state.policy(&call);
+                    assess::assess(
+                        call,
+                        &policy,
+                        state.settings.validation,
+                        &state.rules,
+                        &state.protected,
+                        resolver.as_ref(),
+                    )
+                })
+                .collect()
+        })
+        .await
+        .unwrap_or_else(|err| {
+            tracing::error!(error = %err, "the assessment of a step panicked");
+            Vec::new()
+        })
+    }
+
+    /// Adds the « always allow » rules of the calls the user allowed;
+    /// `true` when there is a new one to record.
+    fn always_allow(&self, calls: &[&ToolCall]) -> bool {
+        self.change(|state| {
+            let added: Vec<_> = calls
+                .iter()
+                .filter_map(|call| rules::always_allow(call, &state.policy(call)))
+                .filter(|rule| !state.settings.rules.contains(rule))
+                .collect();
+            if added.is_empty() {
+                return Ok(false);
+            }
+            for rule in added {
+                // An escaped value is always a valid glob; a failure is
+                // logged and the answer counts once.
+                match state.rules.push(rule.clone()) {
+                    Ok(()) => state.settings.rules.push(rule),
+                    Err(err) => {
+                        tracing::error!(error = %err, "an always allow rule did not compile");
+                    }
+                }
+            }
+            state.settings.revision = state.settings.revision.wrapping_add(1);
+            Ok::<_, Infallible>(true)
+        })
+        .unwrap_or_else(|never| match never {})
+    }
+
+    /// Records the settings, off the async threads and outside the state's
+    /// lock (`PermissionStore` is blocking file I/O). On failure they still
+    /// apply until Jarvis stops, and a notice says they were not saved.
+    async fn record(&self) {
+        let _one_at_a_time = self.inner.saving.lock().await;
+        let settings = self.inner.state.load().settings.clone();
+        let store = Arc::clone(&self.inner.store);
+        let error = match tokio::task::spawn_blocking(move || store.save(&settings)).await {
+            Ok(Ok(())) => return,
+            Ok(Err(err)) => err.to_string(),
+            Err(err) => err.to_string(),
+        };
+        tracing::warn!(%error, "permission settings not saved");
+        let notice = Notice {
+            id: NoticeId::new(Uuid::now_v7().to_string()),
+            plugin_id: None,
+            level: NoticeLevel::Warning,
+            text: "Les autorisations n'ont pas pu être enregistrées : elles valent jusqu'à la fermeture de Jarvis.".to_owned(),
+            spoken: false,
+            actions: Vec::new(),
+        };
+        self.inner.bus.publish(None, Event::Notice { notice });
+    }
+}
+
+impl PermissionGate {
+    /// The verdict of each call of a plan, given the card's answer (`None`:
+    /// no card was needed). « Non » refuses them all; with « oui », the
+    /// rejected calls are refused and the others run. « Toujours » also adds
+    /// and records the rules of the calls it allowed.
+    async fn verdicts(&self, calls: Vec<PlannedCall>, answer: Option<&Answer>) -> Vec<Reviewed> {
+        let refused = |call: &ToolCall| {
+            answer.is_some_and(|answer| {
+                answer.decision == UserDecision::Deny || answer.rejected.contains(&call.id)
+            })
+        };
+        if answer.is_some_and(|answer| answer.decision == UserDecision::AlwaysAllow) {
+            let allowed: Vec<&ToolCall> = calls
+                .iter()
+                .filter(|call| call.needs_validation && !refused(&call.call))
+                .map(|call| &call.call)
+                .collect();
+            if self.always_allow(&allowed) {
+                self.record().await;
+            }
+        }
+        calls
+            .into_iter()
+            .map(|call| {
+                let verdict = if refused(&call.call) {
+                    Verdict::Refuse {
+                        reason: USER_REFUSED.to_owned(),
+                    }
+                } else {
+                    Verdict::Allow
+                };
+                Reviewed {
+                    call: call.call,
+                    verdict,
+                }
+            })
+            .collect()
+    }
+}
+
+#[async_trait]
+impl PlanGate for PermissionGate {
+    async fn review(
+        &self,
+        turn_id: &TurnId,
+        calls: Vec<ToolCall>,
+        cancel: &CancellationToken,
+    ) -> Vec<Reviewed> {
+        let mut reviewed = Vec::with_capacity(calls.len());
+        let mut planned = Vec::with_capacity(calls.len());
+        for assessed in self.assess(calls).await {
+            match assessed {
+                Assessed::Planned(call) => planned.push(call),
+                Assessed::Refused { call, reason } => reviewed.push(Reviewed {
+                    call,
+                    verdict: Verdict::Refuse { reason },
+                }),
+            }
+        }
+        let announced = planned
+            .iter()
+            .any(|call| !call.read_only || call.needs_validation);
+        let to_validate: Vec<ToolCallId> = planned
+            .iter()
+            .filter(|call| call.needs_validation)
+            .map(|call| call.call.id.clone())
+            .collect();
+        if !announced {
+            reviewed.extend(planned.into_iter().map(|call| Reviewed {
+                call: call.call,
+                verdict: Verdict::Allow,
+            }));
+            return reviewed;
+        }
+
+        let plan = ToolPlan {
+            id: PlanId::new(Uuid::now_v7().to_string()),
+            announcement: announcement(planned.iter().map(|call| call.summary.as_str())),
+            calls: planned,
+        };
+        let bus = &self.inner.bus;
+        bus.publish(
+            Some(turn_id.clone()),
+            Event::ToolPlan { plan: plan.clone() },
+        );
+        let answer = if to_validate.is_empty() {
+            None
+        } else {
+            let Some(answer) = self.ask(turn_id, &plan, to_validate, cancel).await else {
+                reviewed.extend(plan.calls.into_iter().map(|call| Reviewed {
+                    call: call.call,
+                    verdict: Verdict::Refuse {
+                        reason: "the turn ended before the user answered".to_owned(),
+                    },
+                }));
+                return reviewed;
+            };
+            Some(answer)
+        };
+        reviewed.extend(self.verdicts(plan.calls, answer.as_ref()).await);
+        reviewed
+    }
+
+    fn register(&self, plugin_id: &PluginId, tools: &[ToolPolicy]) {
+        let Ok(()) = self.change(|state| {
+            for tool in tools {
+                state
+                    .policies
+                    .insert((plugin_id.clone(), tool.name.clone()), tool.clone());
+            }
+            Ok::<_, Infallible>(())
+        });
+    }
+
+    fn unregister(&self, plugin_id: &PluginId) {
+        let Ok(()) = self.change(|state| {
+            state.policies.retain(|(plugin, _), _| plugin != plugin_id);
+            Ok::<_, Infallible>(())
+        });
+    }
+}
+
+/// « Je vais … » from the summaries: « Je vais supprimer a.txt et envoyer
+/// le mail. »
+fn announcement<'a>(summaries: impl Iterator<Item = &'a str>) -> String {
+    let steps: Vec<String> = summaries.map(lowercase_first).collect();
+    let joined = match steps.split_last() {
+        Some((last, [])) => last.clone(),
+        Some((last, rest)) => format!("{} et {last}", rest.join(", ")),
+        None => String::new(),
+    };
+    format!("Je vais {joined}.")
+}
+
+fn lowercase_first(text: &str) -> String {
+    let mut chars = text.chars();
+    chars.next().map_or_else(String::new, |first| {
+        first.to_lowercase().chain(chars).collect()
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn announces_the_steps_in_one_sentence() {
+        assert_eq!(
+            announcement(["Supprimer a.txt"].into_iter()),
+            "Je vais supprimer a.txt."
+        );
+        assert_eq!(
+            announcement(["Supprimer a.txt", "Écrire b.txt", "Envoyer le mail"].into_iter()),
+            "Je vais supprimer a.txt, écrire b.txt et envoyer le mail."
+        );
+    }
+}

@@ -1,0 +1,253 @@
+//! The rules of `permissions.toml` (spec §6.6): matching a call, and the
+//! precise rule an « always allow » answer adds (ADR-0007, ADR-0010).
+
+use globset::{GlobBuilder, GlobMatcher};
+use jarvis_protocol::{Decision, PermissionRule, ToolCall, ToolPolicy};
+
+/// The rules of the settings, each glob compiled once, when the settings
+/// change: matching a call compiles nothing.
+#[derive(Debug, Clone, Default)]
+pub(super) struct Rules(Vec<(PermissionRule, Option<GlobMatcher>)>);
+
+impl Rules {
+    /// Compiles `rules`.
+    ///
+    /// # Errors
+    ///
+    /// Why, for the first pattern that is not a valid glob: it is refused,
+    /// not kept as a rule that silently matches nothing.
+    pub(super) fn compile(rules: &[PermissionRule]) -> Result<Self, String> {
+        rules
+            .iter()
+            .map(|rule| Ok((rule.clone(), matcher(rule)?)))
+            .collect::<Result<_, String>>()
+            .map(Self)
+    }
+
+    /// Adds `rule`, compiled.
+    ///
+    /// # Errors
+    ///
+    /// Why, when its pattern is not a valid glob.
+    pub(super) fn push(&mut self, rule: PermissionRule) -> Result<(), String> {
+        let glob = matcher(&rule)?;
+        self.0.push((rule, glob));
+        Ok(())
+    }
+
+    /// The effect of the rules matching `call`, `None` when none does. A
+    /// `deny` rule wins over an `allow` one.
+    pub(super) fn effect(&self, call: &ToolCall) -> Option<Decision> {
+        self.0
+            .iter()
+            .filter(|(rule, glob)| matches(rule, glob.as_ref(), call))
+            .map(|(rule, _)| rule.effect)
+            .max_by_key(|effect| *effect == Decision::Deny)
+    }
+}
+
+/// The compiled glob of `rule`, `None` for a rule on a whole tool. `*`
+/// stays within one folder; `**` crosses folders. A `deny` rule ignores
+/// case, as Windows and macOS do, so `C:\SECRET` does not escape a rule on
+/// `C:\Secret`; an `allow` rule keeps it, so a case it does not match is
+/// asked rather than allowed.
+fn matcher(rule: &PermissionRule) -> Result<Option<GlobMatcher>, String> {
+    rule.pattern
+        .as_deref()
+        .map(|pattern| {
+            GlobBuilder::new(pattern)
+                .literal_separator(true)
+                .case_insensitive(rule.effect == Decision::Deny)
+                .build()
+                .map(|glob| glob.compile_matcher())
+                .map_err(|err| format!("rule for {}: {err}", rule.tool))
+        })
+        .transpose()
+}
+
+/// Whether `rule` applies to `call`: same tool, and the argument it names,
+/// a string, matches its glob.
+fn matches(rule: &PermissionRule, glob: Option<&GlobMatcher>, call: &ToolCall) -> bool {
+    if rule.tool != call.tool {
+        return false;
+    }
+    match (&rule.argument, glob) {
+        (None, None) => true,
+        (Some(argument), Some(glob)) => call
+            .arguments
+            .pointer(argument)
+            .and_then(|value| value.as_str())
+            .is_some_and(|value| glob.is_match(value)),
+        // An incomplete rule (refused by `PermissionRule::check`) matches nothing.
+        _ => false,
+    }
+}
+
+/// The rule « always allow » adds for `call` (its arguments canonical).
+///
+/// For a tool that asks for confirmation, one precise value: its first path
+/// argument, else its `confirmWhen` argument, when that value is a string
+/// (ADR-0007). `None` when the tool names no such argument: the answer then
+/// counts once, never for the whole tool. For a tool asked only by the
+/// validation mode, the whole tool.
+pub(super) fn always_allow(call: &ToolCall, policy: &ToolPolicy) -> Option<PermissionRule> {
+    if policy.confirm.is_none() {
+        return Some(PermissionRule {
+            tool: call.tool.clone(),
+            argument: None,
+            pattern: None,
+            effect: Decision::Allow,
+        });
+    }
+    let argument = policy.paths.first().or(policy.confirm_when.as_ref())?;
+    let value = call.arguments.pointer(argument)?.as_str()?;
+    Some(PermissionRule {
+        tool: call.tool.clone(),
+        argument: Some(argument.clone()),
+        pattern: Some(globset::escape(value)),
+        effect: Decision::Allow,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use jarvis_protocol::{PermissionReason, PluginId, ToolCallId};
+    use serde_json::{Value, json};
+
+    use super::*;
+
+    fn call(tool: &str, arguments: Value) -> ToolCall {
+        ToolCall {
+            id: ToolCallId::new("c1"),
+            plugin_id: PluginId::new("jarvis.files"),
+            tool: tool.to_owned(),
+            arguments,
+            decision: None,
+            summary: None,
+        }
+    }
+
+    fn rule(
+        tool: &str,
+        argument: Option<&str>,
+        pattern: Option<&str>,
+        effect: Decision,
+    ) -> PermissionRule {
+        PermissionRule {
+            tool: tool.to_owned(),
+            argument: argument.map(str::to_owned),
+            pattern: pattern.map(str::to_owned),
+            effect,
+        }
+    }
+
+    fn policy(confirm: Option<PermissionReason>, paths: &[&str]) -> ToolPolicy {
+        ToolPolicy {
+            name: "files.delete".to_owned(),
+            confirm,
+            confirm_when: None,
+            read_only: false,
+            summary: None,
+            paths: paths.iter().map(|path| (*path).to_owned()).collect(),
+        }
+    }
+
+    fn effect(rules: &[PermissionRule], call: &ToolCall) -> Option<Decision> {
+        Rules::compile(rules).unwrap().effect(call)
+    }
+
+    #[test]
+    fn a_pattern_stays_within_its_folder() {
+        let rules = [rule(
+            "files.delete",
+            Some("/path"),
+            Some("/home/me/drafts/*"),
+            Decision::Allow,
+        )];
+        let inside = call("files.delete", json!({ "path": "/home/me/drafts/a.txt" }));
+        let below = call(
+            "files.delete",
+            json!({ "path": "/home/me/drafts/old/a.txt" }),
+        );
+        let other_tool = call("files.write", json!({ "path": "/home/me/drafts/a.txt" }));
+        assert_eq!(effect(&rules, &inside), Some(Decision::Allow));
+        assert_eq!(effect(&rules, &below), None);
+        assert_eq!(effect(&rules, &other_tool), None);
+    }
+
+    #[test]
+    fn a_deny_rule_wins() {
+        let rules = [
+            rule("files.delete", None, None, Decision::Allow),
+            rule(
+                "files.delete",
+                Some("/path"),
+                Some("/home/me/keep/**"),
+                Decision::Deny,
+            ),
+        ];
+        let kept = call("files.delete", json!({ "path": "/home/me/keep/x/a.txt" }));
+        assert_eq!(effect(&rules, &kept), Some(Decision::Deny));
+    }
+
+    #[test]
+    fn a_deny_rule_ignores_case_and_an_allow_rule_keeps_it() {
+        let deny = [rule(
+            "files.delete",
+            Some("/path"),
+            Some("/home/me/keep/**"),
+            Decision::Deny,
+        )];
+        let allow = [rule(
+            "files.delete",
+            Some("/path"),
+            Some("/home/me/drafts/*"),
+            Decision::Allow,
+        )];
+        let shouted = call("files.delete", json!({ "path": "/HOME/me/Keep/a.txt" }));
+        assert_eq!(effect(&deny, &shouted), Some(Decision::Deny));
+        // Not matched: the call is asked, never allowed by mistake.
+        let other_case = call("files.delete", json!({ "path": "/home/me/DRAFTS/a.txt" }));
+        assert_eq!(effect(&allow, &other_case), None);
+    }
+
+    #[test]
+    fn a_bad_pattern_is_refused_and_an_incomplete_rule_matches_nothing() {
+        let bad = rule(
+            "files.delete",
+            Some("/path"),
+            Some("[unclosed"),
+            Decision::Allow,
+        );
+        let err = Rules::compile(&[bad]).unwrap_err();
+        assert!(err.contains("files.delete"), "{err}");
+        let incomplete = [rule("files.delete", Some("/path"), None, Decision::Allow)];
+        let any = call("files.delete", json!({ "path": "/a" }));
+        assert_eq!(effect(&incomplete, &any), None);
+    }
+
+    #[test]
+    fn always_allow_names_one_precise_value() {
+        let delete = call("files.delete", json!({ "path": "/home/me/d[1]*.txt" }));
+        let confirmed = policy(Some(PermissionReason::DeleteFile), &["/path"]);
+        let added = always_allow(&delete, &confirmed).unwrap();
+        assert_eq!(added.argument.as_deref(), Some("/path"));
+        // The value is escaped: it matches that file and no other.
+        assert_eq!(
+            effect(std::slice::from_ref(&added), &delete),
+            Some(Decision::Allow)
+        );
+        let other = call("files.delete", json!({ "path": "/home/me/d1x.txt" }));
+        assert_eq!(effect(&[added], &other), None);
+    }
+
+    #[test]
+    fn a_confirmed_tool_without_a_key_argument_is_never_allowed_whole() {
+        let command = call("system.run", json!({ "command": "shutdown" }));
+        let confirmed = policy(Some(PermissionReason::SystemCommand), &[]);
+        assert_eq!(always_allow(&command, &confirmed), None);
+        // A tool asked only by the validation mode: the whole tool.
+        let whole = always_allow(&command, &policy(None, &[])).unwrap();
+        assert_eq!((whole.argument, whole.pattern), (None, None));
+    }
+}

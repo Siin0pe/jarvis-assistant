@@ -1,0 +1,174 @@
+//! What the permission gate tests share (JAR-8): a resolver and a store
+//! that stand in for the file system, the settings, and the agent loop with
+//! the gate and fake tools.
+
+#![allow(
+    dead_code,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "test support code, each test file using part of it"
+)]
+
+use std::io;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use jarvis_core::{AgentLoop, EventBus, PathResolver, PermissionGate};
+use jarvis_protocol::mock::MockChatModel;
+use jarvis_protocol::{
+    Command, CommandOutcome, Engine, Event, EventEnvelope, PermissionReason, PermissionSettings,
+    PermissionStore, PluginEngineSpec, PluginId, StoreError, ToolPlan, ToolPolicy, UserDecision,
+    ValidationMode,
+};
+use tokio::sync::mpsc::UnboundedReceiver;
+
+use crate::fakes::{self, FakeTools, returns};
+
+/// The Jarvis data folder of the tests.
+pub(crate) const DATA: &str = "/data/jarvis";
+
+/// Resolves an absolute path to itself, `/link` standing for `/real`;
+/// refuses a relative one.
+#[derive(Debug)]
+pub(crate) struct Paths;
+
+impl PathResolver for Paths {
+    fn canonicalize(&self, path: &str) -> io::Result<String> {
+        if !path.starts_with('/') {
+            return Err(io::Error::other("relative path"));
+        }
+        Ok(path.replacen("/link", "/real", 1))
+    }
+}
+
+/// Records what the gate saves.
+#[derive(Debug, Default)]
+pub(crate) struct Saved(pub(crate) Mutex<Vec<PermissionSettings>>);
+
+impl PermissionStore for Saved {
+    fn save(&self, settings: &PermissionSettings) -> Result<(), StoreError> {
+        self.0.lock().unwrap().push(settings.clone());
+        Ok(())
+    }
+}
+
+pub(crate) fn settings(validation: ValidationMode) -> PermissionSettings {
+    PermissionSettings {
+        revision: 0,
+        validation,
+        rules: Vec::new(),
+        protected_folders: vec!["/real/secret".to_owned()],
+    }
+}
+
+/// `files.delete` asks for confirmation; `files.read` only reads.
+pub(crate) fn policies() -> Vec<ToolPolicy> {
+    vec![
+        ToolPolicy {
+            name: "files.delete".to_owned(),
+            confirm: Some(PermissionReason::DeleteFile),
+            confirm_when: None,
+            read_only: false,
+            summary: Some("Supprimer {/path}".to_owned()),
+            paths: vec!["/path".to_owned()],
+        },
+        ToolPolicy {
+            name: "files.read".to_owned(),
+            confirm: None,
+            confirm_when: None,
+            read_only: true,
+            summary: Some("Lire {/path}".to_owned()),
+            paths: vec!["/path".to_owned()],
+        },
+    ]
+}
+
+pub(crate) struct Setup {
+    pub(crate) engine: Arc<AgentLoop>,
+    pub(crate) gate: PermissionGate,
+    pub(crate) tools: Arc<FakeTools>,
+    pub(crate) model: Arc<MockChatModel>,
+    pub(crate) saved: Arc<Saved>,
+    pub(crate) events: UnboundedReceiver<EventEnvelope>,
+}
+
+/// The loop with `answers`, the gate in `validation` mode, and
+/// `jarvis.files` enabled.
+pub(crate) async fn setup(answers: Vec<fakes::Answer>, validation: ValidationMode) -> Setup {
+    let bus = EventBus::new();
+    let events = bus.subscribe();
+    let saved = Arc::new(Saved::default());
+    let gate = PermissionGate::new(
+        bus,
+        Arc::new(Paths),
+        saved.clone(),
+        DATA,
+        settings(validation),
+    )
+    .unwrap();
+    let model = fakes::model(answers);
+    let tools = FakeTools::new(&[
+        ("jarvis.files", "files.delete", returns("deleted")),
+        ("jarvis.files", "files.read", returns("text")),
+    ]);
+    let engine = Arc::new(AgentLoop::new(
+        model.clone(),
+        tools.clone(),
+        Arc::new(gate.clone()),
+    ));
+    engine
+        .register(PluginEngineSpec {
+            plugin_id: PluginId::new("jarvis.files"),
+            servers: Vec::new(),
+            skills: Vec::new(),
+            tools: policies(),
+        })
+        .await
+        .unwrap();
+    Setup {
+        engine,
+        gate,
+        tools,
+        model,
+        saved,
+        events,
+    }
+}
+
+/// The plan of the next card, within 5 s.
+pub(crate) async fn next_card(events: &mut UnboundedReceiver<EventEnvelope>) -> ToolPlan {
+    tokio::time::timeout(Duration::from_secs(5), async {
+        loop {
+            if let Event::PermissionRequest { request } = events.recv().await.unwrap().event {
+                return request.plan;
+            }
+        }
+    })
+    .await
+    .expect("no card")
+}
+
+pub(crate) fn ran(tools: &FakeTools) -> Vec<String> {
+    tools
+        .calls
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|call| call.arguments["path"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+pub(crate) async fn decide(
+    gate: &PermissionGate,
+    plan: &ToolPlan,
+    decision: UserDecision,
+    rejected: Vec<jarvis_protocol::ToolCallId>,
+) -> CommandOutcome {
+    gate.try_handle(Command::PermissionDecide {
+        plan_id: plan.id.clone(),
+        decision,
+        rejected,
+    })
+    .await
+    .unwrap()
+}

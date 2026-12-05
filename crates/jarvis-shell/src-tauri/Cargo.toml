@@ -24,6 +24,9 @@ jarvis-protocol.workspace = true
 jarvis-storage.workspace = true
 anyhow.workspace = true
 async-trait.workspace = true
+# The user's home folder, for the default protected folders.
+dirs.workspace = true
+soft-canonicalize = { workspace = true, features = ["dunce"] }
 # The system's IANA time zone, for the system prompt.
 jiff.workspace = true
 tauri.workspace = true
@@ -34,11 +37,13 @@ tracing.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["full"] }
+tokio-util.workspace = true
 
 # A native message box for a start failure, in a release build without a
 # console (JAR-68). On Windows `rfd` calls `MessageBoxW`; its default
 # features only concern Linux.
 [target.'cfg(windows)'.dependencies]
+known-folders.workspace = true
 rfd = { version = "0.18", default-features = false }
 
 [lints]
