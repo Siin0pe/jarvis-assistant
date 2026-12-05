@@ -17,13 +17,16 @@
 //! [`Speaker::stop`] cancels the current generation at once, from the
 //! caller's thread: the output checks it at least every 10 ms, and both
 //! threads drop what belongs to a cancelled generation (a queued sentence,
-//! the late audio of a synthesis under way). It also sends a stop marker
-//! down the channels, in order with the sentences, so the synthesis thread
-//! knows which turns the stop silenced.
+//! the late audio of a synthesis under way). The playback thread sends
+//! `tts.ended` as soon as it sees the generation of the turn speaking
+//! cancelled, without waiting for a synthesis under way. `stop` also sends a
+//! marker down the command channel, in order with the sentences, so the
+//! synthesis thread knows which turns the stop silenced.
 
 use std::collections::HashSet;
-use std::sync::mpsc::{self, Receiver, Sender, SyncSender};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, SyncSender};
 use std::thread::JoinHandle;
+use std::time::Duration;
 
 use jarvis_protocol::{Lang, TurnId, VoiceEvent};
 use parking_lot::Mutex;
@@ -218,15 +221,15 @@ enum ToPlayback {
         generation: CancellationToken,
     },
     EndTurn(TurnId),
-    /// A stop: the turn speaking has ended.
-    Stopped,
 }
 
-/// The turns a stop silenced, and those seen since the last stop.
+/// The turns under way as the queue knows them: those seen since the last
+/// stop, and those a stop silenced. A turn leaves both at its end, since
+/// `end_turn` comes after its last sentence: they hold only the turns that
+/// may still send one.
 #[derive(Debug, Default)]
 struct Turns {
     seen: HashSet<TurnId>,
-    /// One id per turn that was stopped: a few bytes each.
     silenced: HashSet<TurnId>,
 }
 
@@ -240,6 +243,13 @@ impl Turns {
             self.seen.insert(turn_id.clone());
         }
         true
+    }
+
+    /// The end of `turn_id`, which is forgotten: whether it may still speak
+    /// (no stop silenced it).
+    fn end(&mut self, turn_id: &TurnId) -> bool {
+        self.seen.remove(turn_id);
+        !self.silenced.remove(turn_id)
     }
 
     fn stop(&mut self) {
@@ -296,7 +306,7 @@ fn synthesize(
             }
             ToSynthesis::EndTurn(turn_id) => {
                 // A stopped turn has ended already on the playback side.
-                if !turns.admit(&turn_id) {
+                if !turns.end(&turn_id) {
                     continue;
                 }
                 short
@@ -307,7 +317,7 @@ fn synthesize(
             ToSynthesis::Stop => {
                 turns.stop();
                 short.clear();
-                playback.send(ToPlayback::Stopped).is_ok()
+                true
             }
         };
         if !open {
@@ -317,14 +327,38 @@ fn synthesize(
     }
 }
 
+/// How often the playback thread, waiting for a turn's next sentence,
+/// checks whether a stop cut that turn: as often as the output checks it
+/// while playing (`AudioOutput::play`).
+const STOP_CHECK: Duration = Duration::from_millis(10);
+
 fn play(
     mut output: Box<dyn AudioOutput>,
     from_synthesis: &Receiver<ToPlayback>,
     mut events: impl FnMut(VoiceEvent),
 ) {
-    // The turn whose `tts.started` was sent and not yet its `tts.ended`.
-    let mut speaking: Option<TurnId> = None;
-    for message in from_synthesis {
+    // The turn whose `tts.started` was sent and not yet its `tts.ended`,
+    // with the generation of its last sentence.
+    let mut speaking: Option<(TurnId, CancellationToken)> = None;
+    loop {
+        let message = match &speaking {
+            // At rest: nothing to check, so no wake-up (ENF-02).
+            None => match from_synthesis.recv() {
+                Ok(message) => message,
+                Err(_) => break,
+            },
+            // A stop ends the turn now, not once the synthesis thread,
+            // maybe busy with the next sentence, reads the stop.
+            Some((_, generation)) if generation.is_cancelled() => {
+                end(&mut speaking, &mut events);
+                continue;
+            }
+            Some(_) => match from_synthesis.recv_timeout(STOP_CHECK) {
+                Ok(message) => message,
+                Err(RecvTimeoutError::Timeout) => continue,
+                Err(RecvTimeoutError::Disconnected) => break,
+            },
+        };
         match message {
             // Late audio of a stopped generation, or nothing to hear
             // (punctuation only): no `tts.started` for it.
@@ -336,31 +370,53 @@ fn play(
                 speech,
                 generation,
             } => {
-                if speaking.as_ref() != Some(&turn_id) {
+                if speaking.as_ref().map(|(speaking, _)| speaking) != Some(&turn_id) {
                     end(&mut speaking, &mut events);
                     events(VoiceEvent::TtsStarted {
                         turn_id: turn_id.clone(),
                     });
-                    speaking = Some(turn_id.clone());
                 }
+                speaking = Some((turn_id.clone(), generation.clone()));
                 if let Err(error) = output.play(&speech, &generation) {
                     tracing::warn!(turn_id = %turn_id, %error, "cannot play a sentence");
                 }
             }
             ToPlayback::EndTurn(turn_id) => {
-                if speaking.as_ref() == Some(&turn_id) {
+                if speaking.as_ref().map(|(speaking, _)| speaking) == Some(&turn_id) {
                     end(&mut speaking, &mut events);
                 }
             }
-            ToPlayback::Stopped => end(&mut speaking, &mut events),
         }
     }
     end(&mut speaking, &mut events);
 }
 
 /// Sends `tts.ended` for the turn speaking, if any.
-fn end(speaking: &mut Option<TurnId>, events: &mut impl FnMut(VoiceEvent)) {
-    if let Some(turn_id) = speaking.take() {
+fn end(speaking: &mut Option<(TurnId, CancellationToken)>, events: &mut impl FnMut(VoiceEvent)) {
+    if let Some((turn_id, _)) = speaking.take() {
         events(VoiceEvent::TtsEnded { turn_id });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A turn is forgotten at its end, silenced or not: a session of many
+    /// turns keeps no id.
+    #[test]
+    fn turns_are_forgotten_at_their_end() {
+        let mut turns = Turns::default();
+        let (a, b) = (TurnId::new("a"), TurnId::new("b"));
+        assert!(turns.admit(&a));
+        turns.stop();
+        assert!(!turns.admit(&a), "silenced");
+        assert!(turns.admit(&b));
+        assert!(!turns.end(&a), "a stopped turn does not speak its end");
+        assert!(turns.end(&b));
+        assert!(
+            turns.seen.is_empty() && turns.silenced.is_empty(),
+            "{turns:?}"
+        );
     }
 }

@@ -219,3 +219,43 @@ fn nothing_of_the_stopped_turn_plays_after_stop_returns() {
         .collect();
     assert_eq!(after, [played(NEXT)], "{entries:#?}");
 }
+
+/// `tts.ended` follows the stop within 100 ms, even while the engine is
+/// busy with the next sentence and cannot be interrupted.
+#[test]
+fn tts_ended_does_not_wait_for_a_synthesis_under_way() {
+    let (release_tx, release_rx) = mpsc::channel::<()>();
+    let (speaker, log, woken) = speaker_with(
+        0,
+        Box::new(move |text| {
+            if text == SECOND && release_rx.recv_timeout(PATIENCE).is_err() {
+                // The test failed before releasing the engine.
+            }
+        }),
+        Box::new(|_| {}),
+    );
+    speaker
+        .speak(FIRST.to_owned(), turn("a"), Lang::Fr)
+        .unwrap();
+    speaker
+        .speak(SECOND.to_owned(), turn("a"), Lang::Fr)
+        .unwrap();
+    // The first sentence plays (39 ms) while the second one is held in the
+    // engine.
+    wait_for(&log, &woken, &played(FIRST));
+    wait_for(&log, &woken, &synthesized(SECOND));
+    let stopped = Instant::now();
+    speaker.stop();
+    wait_for(&log, &woken, &ended("a"));
+    let delay = stopped.elapsed();
+    release_tx.send(()).unwrap();
+    assert!(
+        delay < STOP_BUDGET,
+        "tts.ended came {delay:?} after the stop"
+    );
+    drop(speaker);
+    assert_eq!(
+        heard(&log.entries()),
+        [started("a"), played(FIRST), ended("a")]
+    );
+}
