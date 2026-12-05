@@ -292,7 +292,7 @@ async fn execute(
     tracing::debug!(tool = %call.tool, plugin = %call.plugin_id.as_str(), "running a tool call");
     if call.plugin_id.as_str() == CORE_PLUGIN {
         if call.tool == LOAD_SKILL {
-            return race(cancel, skills::load(&parts.skills, call)).await;
+            return Ok(skills::load(&parts.skills, call));
         }
         // `ui.show` only checks the view here: the orchestrator opens it.
         if call.tool == UI_SHOW {

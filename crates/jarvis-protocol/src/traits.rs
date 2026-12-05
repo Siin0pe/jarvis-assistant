@@ -37,6 +37,9 @@ pub struct TurnContext {
     pub now_ms: u64,
     /// The system's IANA time zone, for example `Europe/Paris`.
     pub time_zone: String,
+    /// The system Jarvis runs on, as Rust names it (`windows`, `linux`,
+    /// `macos`): the model suggests paths and commands for it.
+    pub os: String,
     /// Thinking mode (`CoreSettings::thinking`).
     pub thinking: bool,
 }
@@ -102,6 +105,17 @@ pub struct McpServerSpec {
     pub env: Vec<(String, String)>,
 }
 
+/// A skill a plugin ships: one Markdown file of its `skills/` folder. The
+/// system prompt lists it by name with its first line; the model reads it
+/// with the core tool `load_skill` (spec §6.2).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SkillDoc {
+    /// Its name: the file name without `.md`.
+    pub name: String,
+    /// Its Markdown text.
+    pub text: String,
+}
+
 /// What a plugin brings to the engine, registered when it is enabled.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PluginEngineSpec {
@@ -109,8 +123,9 @@ pub struct PluginEngineSpec {
     pub plugin_id: PluginId,
     /// Its MCP servers.
     pub servers: Vec<McpServerSpec>,
-    /// Absolute path of its skills folder, for `load_skill`.
-    pub skills_dir: Option<String>,
+    /// Its skills, read from its `skills/` folder by the application: the
+    /// core reads no file (ADR-0023).
+    pub skills: Vec<SkillDoc>,
     /// Permission metadata of its sensitive tools.
     pub tools: Vec<ToolPolicy>,
 }

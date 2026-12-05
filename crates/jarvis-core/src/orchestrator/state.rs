@@ -1,14 +1,17 @@
 //! What the orchestrator and its turn tasks share: the session and the
-//! settings a turn needs. Held behind a `std` mutex, never
-//! across an `.await`.
+//! settings a turn needs. Held behind a `parking_lot` mutex, never across an
+//! `.await` (ADR-0018).
 
 use jarvis_protocol::{
     LatencyStats, ModelHealth, ModelProfile, Session, SessionId, ToolCall, ToolResult, Turn,
     TurnContext, TurnId, TurnStatus, UserInput,
 };
+use std::sync::Arc;
+
 use uuid::Uuid;
 
 use super::config::OrchestratorConfig;
+use super::ports::Clock;
 use crate::clock;
 
 /// The shared state.
@@ -20,6 +23,7 @@ pub(super) struct Shared {
     pub(super) model: Option<ModelHealth>,
     /// When the user stopped asking, for the first word of the turn.
     heard: Option<FirstWord>,
+    clock: Arc<dyn Clock>,
 }
 
 /// The first word heard of the current turn (ENF-01).
@@ -34,8 +38,12 @@ struct FirstWord {
 
 impl Shared {
     /// A new session, on `profile`.
-    pub(super) fn new(config: OrchestratorConfig, profile: &ModelProfile) -> Self {
-        let now = clock::now_ms();
+    pub(super) fn new(
+        config: OrchestratorConfig,
+        profile: &ModelProfile,
+        clock: Arc<dyn Clock>,
+    ) -> Self {
+        let now = clock.now_ms();
         Self {
             session: Session {
                 id: SessionId::new(Uuid::now_v7().to_string()),
@@ -47,6 +55,7 @@ impl Shared {
             config,
             model: None,
             heard: None,
+            clock,
         }
     }
 
@@ -63,7 +72,7 @@ impl Shared {
             UserInput::Voice { lang, .. } => *lang,
             _ => self.config.language,
         };
-        let now = clock::now_ms();
+        let now = self.clock.now_ms();
         let turn = Turn {
             id: TurnId::new(Uuid::now_v7().to_string()),
             session_id: self.session.id.clone(),
@@ -92,6 +101,7 @@ impl Shared {
             extra_context: Vec::new(),
             now_ms: now,
             time_zone: self.config.time_zone.clone(),
+            os: self.config.os.clone(),
             thinking: self.config.thinking,
         }
     }
@@ -118,7 +128,7 @@ impl Shared {
     /// The voice started speaking `turn_id` (`tts.started`): records the
     /// first word, once, in the turn's latency if it has already ended.
     pub(super) fn first_word(&mut self, turn_id: &TurnId) {
-        let now = clock::now_ms();
+        let now = self.clock.now_ms();
         let Some(heard) = self
             .heard
             .as_mut()
@@ -151,7 +161,7 @@ impl Shared {
 
     /// Closes the turn with its status and latency.
     pub(super) fn end(&mut self, turn_id: &TurnId, status: TurnStatus, latency: LatencyStats) {
-        let now = clock::now_ms();
+        let now = self.clock.now_ms();
         if let Some(turn) = self.turn_mut(turn_id) {
             turn.status = status;
             turn.latency = Some(latency);

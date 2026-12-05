@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use jarvis_core::{AgentLoop, EventBus, Orchestrator, OrchestratorConfig, Profiles};
+use jarvis_core::{AgentLoop, Clock, EventBus, Orchestrator, OrchestratorConfig, Profiles};
 use jarvis_protocol::mock::MockVoiceLink;
 use jarvis_protocol::{
     CommandError, Engine, Event, EventEnvelope, Lang, ModelProfile, ModelProfileId, TurnId,
@@ -31,12 +31,27 @@ pub(crate) struct Setup<V = MockVoiceLink> {
     pub(crate) profiles: Arc<FakeProfiles>,
 }
 
-/// French, no thinking, Paris time.
+/// The time of the tests' clock: 2026-12-04, 09:30 in Paris.
+pub(crate) const NOW_MS: u64 = 1_796_373_000_000;
+
+/// A clock stopped at [`NOW_MS`].
+#[derive(Debug)]
+pub(crate) struct FixedClock;
+
+impl Clock for FixedClock {
+    fn now_ms(&self) -> u64 {
+        NOW_MS
+    }
+}
+
+/// French, no thinking, Paris time, on `freebsd`.
 pub(crate) fn config(voice_output: bool) -> OrchestratorConfig {
     OrchestratorConfig {
         language: Lang::Fr,
         thinking: false,
         time_zone: "Europe/Paris".into(),
+        // A system no machine of the project runs: it can only come from here.
+        os: "freebsd".into(),
         voice_output,
     }
 }
@@ -67,6 +82,7 @@ pub(crate) fn setup_with<V: VoiceLink + 'static>(
         Arc::new(engine),
         voice.clone(),
         profiles.clone(),
+        Arc::new(FixedClock),
         bus,
         config(voice_output),
     ));
@@ -90,6 +106,7 @@ pub(crate) fn setup_engine(
         engine,
         Arc::new(MockVoiceLink::default()),
         Arc::new(FakeProfiles::new()),
+        Arc::new(FixedClock),
         bus,
         config(false),
     );

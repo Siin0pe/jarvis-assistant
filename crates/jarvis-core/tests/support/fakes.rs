@@ -295,6 +295,8 @@ pub(crate) fn context(request: &str, history: Vec<Turn>) -> TurnContext {
         extra_context: Vec::new(),
         now_ms: 1_796_373_000_000,
         time_zone: "Europe/Paris".into(),
+        // A system no machine of the project runs: it can only come from here.
+        os: "freebsd".into(),
         thinking: false,
     }
 }

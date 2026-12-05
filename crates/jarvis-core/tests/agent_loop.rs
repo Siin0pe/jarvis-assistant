@@ -41,12 +41,9 @@ async fn answers_with_text_and_ends_done() {
     assert_eq!(tool_names(request), ["ui.show"]);
     let system = text_of(&request.messages[0]);
     assert!(system.contains("Answer in French"), "{system}");
-    // The system Jarvis runs on, read at run time (this test runs on Windows).
+    // The system named by the context, never the machine running the test.
     assert!(
-        system.contains(&format!(
-            "on the user's computer ({})",
-            std::env::consts::OS
-        )),
+        system.contains("on the user's computer (freebsd)"),
         "{system}"
     );
     assert!(system.contains("No Markdown"), "{system}");

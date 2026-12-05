@@ -15,14 +15,14 @@ mod support;
 
 use std::time::{Duration, Instant};
 
-use fakes::{Answer, FakeTools, calls, profile, returns, says, text};
+use fakes::{Answer, FakeTools, calls, profile, returns, says, text, text_of};
 use futures::stream::{self, BoxStream, StreamExt};
 use jarvis_protocol::mock::MockModelServer;
 use jarvis_protocol::{
     ChatMessage, CommandError, Engine, EngineError, EngineEvent, Event, HudView, Lang, ModelHealth,
     ModelServer, PluginEngineSpec, PluginId, PluginNoticeMessage, TurnContext, TurnId, TurnStatus,
 };
-use support::{ask, kind, next, setup, setup_engine, until_ended};
+use support::{NOW_MS, ask, kind, next, setup, setup_engine, until_ended};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
@@ -82,6 +82,23 @@ async fn a_turn_publishes_its_events_and_speaks_its_sentences() {
         "Bonjour. Le fichier **rapport.docx** est prêt."
     );
     assert_eq!(turn.status, TurnStatus::Done);
+}
+
+#[tokio::test]
+async fn the_time_and_the_system_come_from_the_application() {
+    // The clock of the tests is stopped at NOW_MS; the configuration says
+    // `freebsd` (JAR-61: the core reads neither the clock nor the system).
+    let mut s = setup(vec![says(&["Bonjour."])], FakeTools::new(&[]), false);
+    let turn_id = s.orchestrator.submit(ask("quelle heure est-il ?")).await;
+    until_ended(&mut s.events, &turn_id).await;
+
+    let session = s.orchestrator.session();
+    assert_eq!(session.created_at_ms, NOW_MS);
+    assert_eq!(session.turns[0].started_at_ms, NOW_MS);
+    assert_eq!(session.turns[0].ended_at_ms, Some(NOW_MS));
+    let system = text_of(&s.model.requests()[0].messages[0]);
+    assert!(system.contains("2026-12-04 09:30 (UTC+01:00)"), "{system}");
+    assert!(system.contains("(freebsd)"), "{system}");
 }
 
 #[tokio::test]

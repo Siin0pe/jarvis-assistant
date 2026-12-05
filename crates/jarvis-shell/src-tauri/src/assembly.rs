@@ -13,10 +13,11 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, bail};
 use jarvis_core::{
-    AgentLoop, CoreToolsOnly, EventBus, NoPlugins, Orchestrator, OrchestratorConfig,
+    AgentLoop, Clock, CoreToolsOnly, EventBus, NoPlugins, Orchestrator, OrchestratorConfig,
     ProfileManager, Profiles,
 };
 use jarvis_model::{
@@ -141,11 +142,13 @@ impl Jarvis {
             Arc::new(engine),
             Arc::new(NoVoice::new()),
             Arc::clone(&profiles) as Arc<dyn Profiles>,
+            Arc::new(SystemClock),
             bus.clone(),
             OrchestratorConfig {
                 language: settings.language,
                 thinking: settings.thinking,
                 time_zone,
+                os: std::env::consts::OS.to_owned(),
                 voice_output: false,
             },
         ));
@@ -192,10 +195,36 @@ impl Jarvis {
     }
 }
 
+/// The system's wall clock, for the core (JAR-61).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+struct SystemClock;
+
+impl Clock for SystemClock {
+    /// A clock set before 1970 reads as the epoch.
+    fn now_ms(&self) -> u64 {
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |since| {
+                u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
+            })
+    }
+}
+
 /// The system's IANA time zone, for the date and time of the system prompt.
 fn system_time_zone() -> anyhow::Result<String> {
     let zone = jiff::tz::TimeZone::try_system().context("system time zone: cannot read it")?;
     zone.iana_name()
         .map(str::to_owned)
         .context("system time zone: it has no IANA name")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_system_clock_reads_the_wall_clock() {
+        // 2026-01-01 in milliseconds: the clock of any machine running this.
+        assert!(SystemClock.now_ms() > 1_767_225_600_000);
+    }
 }

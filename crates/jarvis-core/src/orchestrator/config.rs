@@ -12,6 +12,9 @@ pub struct OrchestratorConfig {
     pub thinking: bool,
     /// The system's IANA time zone, for example `Europe/Paris`.
     pub time_zone: String,
+    /// The system Jarvis runs on (`windows`, `linux`, `macos`), given by
+    /// the application: the model suggests paths and commands for it.
+    pub os: String,
     /// Whether the answers are spoken (EF-14).
     pub voice_output: bool,
 }

@@ -1,7 +1,6 @@
 //! [`AgentLoop`]: the agent loop, Jarvis's own (ADR-0003), behind the
 //! [`Engine`] trait (spec §6.2).
 
-use std::path::Path;
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -82,20 +81,16 @@ impl Engine for AgentLoop {
         .boxed()
     }
 
-    async fn register(&self, plugin: PluginEngineSpec) -> Result<(), EngineError> {
-        // Skills first, before starting anything: a plugin whose skills
-        // cannot be read is refused whole, never enabled half-way. Read
-        // before taking the lock, so a turn never waits for files.
-        let found =
-            match &plugin.skills_dir {
-                Some(dir) => skills::read_skills(Path::new(dir)).await.map_err(|err| {
-                    EngineError::Skills {
-                        plugin_id: plugin.plugin_id.clone(),
-                        reason: err.to_string(),
-                    }
-                })?,
-                None => Vec::new(),
-            };
+    async fn register(&self, mut plugin: PluginEngineSpec) -> Result<(), EngineError> {
+        // Skills first, before starting anything: a plugin with an empty
+        // skill is refused whole, never enabled half-way. Moved out of the
+        // spec: the executor does not need them.
+        let found = skills::from_docs(std::mem::take(&mut plugin.skills)).map_err(|reason| {
+            EngineError::Skills {
+                plugin_id: plugin.plugin_id.clone(),
+                reason,
+            }
+        })?;
         self.parts.tools.register(&plugin).await?;
         self.parts.skills.write().set(&plugin.plugin_id, found);
         Ok(())
