@@ -4,8 +4,13 @@
   "extends": [
     "config:recommended",
     "helpers:pinGitHubActionDigests",
-    ":maintainLockFilesWeekly"
+    ":maintainLockFilesWeekly",
+    "group:allNonMajor"
   ],
+  "schedule": ["before 6am on monday"],
+  "updateNotScheduled": false,
+  "rebaseWhen": "conflicted",
+  "minimumReleaseAge": "3 days",
   "packageRules": [
     {
       "description": "Renovate does not find the versions of an npm workspace's dependencies hoisted in the root package-lock.json, so it never updates them within their range: raise the range instead.",
@@ -13,16 +18,29 @@
       "rangeStrategy": "bump"
     },
     {
-      "description": "The Tauri crates and npm packages move together, in one pull request (ADR-0011).",
+      "description": "The Tauri crates and npm packages move together, in a pull request of their own (ADR-0011). Its own groupSlug: group:allNonMajor sets one for every package, which would put Tauri in the weekly group's branch.",
       "matchManagers": ["cargo", "npm"],
       "matchPackageNames": ["tauri", "tauri-build", "tauri-plugin-*", "@tauri-apps/**"],
-      "groupName": "tauri"
+      "groupName": "tauri",
+      "groupSlug": "tauri"
     },
     {
       "description": "TypeScript 6 until svelte-check supports a stable TypeScript 7 (ADR-0008).",
       "matchManagers": ["npm"],
       "matchPackageNames": ["typescript"],
       "allowedVersions": "<7"
+    },
+    {
+      "description": "parking_lot 0.13 needs Rust 1.95, above the 1.92 MSRV: raising the MSRV is a deliberate change (ADR-0008, ADR-0019).",
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["parking_lot"],
+      "allowedVersions": "<0.13"
+    },
+    {
+      "description": "sysinfo 0.39 and later need Rust 1.95, above the 1.92 MSRV (JAR-74).",
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["sysinfo"],
+      "allowedVersions": "<0.39"
     }
   ]
 }

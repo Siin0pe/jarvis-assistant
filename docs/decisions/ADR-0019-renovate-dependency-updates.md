@@ -1,6 +1,6 @@
 # ADR-0019: Automatic dependency updates with Renovate
 
-- Status: Accepted
+- Status: Accepted; its configuration extended by [ADR-0021](ADR-0021-quieter-renovate.md) (weekly schedule, grouping, release age, MSRV holds)
 - Date: 2026-12-04
 - Tickets: JAR-53
 
