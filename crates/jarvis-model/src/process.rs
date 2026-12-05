@@ -30,12 +30,39 @@ pub trait Launcher: Send + Sync + fmt::Debug {
     async fn launch(&self, spec: &LaunchSpec) -> io::Result<Box<dyn ServerProcess>>;
 }
 
+/// How a server process ended.
+///
+/// Its [`Debug`](fmt::Debug) hides the error line, so logging the whole value
+/// cannot leak it.
+#[derive(Clone, PartialEq, Eq)]
+pub struct ProcessExit {
+    /// The exit status, such as `exit code: 3`: safe to log.
+    pub status: String,
+    /// The last non-empty line of the error output, if any. It may hold user
+    /// content (ADR-0013): it goes to the `down` reason shown in the HUD,
+    /// never to a log.
+    pub last_error_line: Option<String>,
+}
+
+impl fmt::Debug for ProcessExit {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ProcessExit")
+            .field("status", &self.status)
+            .field(
+                "last_error_line",
+                &self.last_error_line.as_ref().map(|_| "<hidden>"),
+            )
+            .finish()
+    }
+}
+
 /// A running server process.
 #[async_trait]
 pub trait ServerProcess: Send + fmt::Debug {
-    /// Waits until the process exits and says how it ended, for the logs and
-    /// the `down` reason. Cancel safe: it can be raced in `select!`.
-    async fn wait(&mut self) -> String;
+    /// Waits until the process exits and says how it ended: its status for
+    /// the logs, its last error line for the `down` reason only. Cancel safe:
+    /// it can be raced in `select!`.
+    async fn wait(&mut self) -> ProcessExit;
     /// Kills the process and waits until it has exited.
     ///
     /// # Errors
@@ -114,10 +141,11 @@ impl Launcher for SystemLauncher {
 }
 
 /// Reads an output of the server until it closes, so the pipe never fills up
-/// and blocks llama-server, and returns its last non-empty line. The lines are
-/// not logged: until the S1 spike (JAR-41) shows llama-server never prints
-/// prompts, its output may hold user content. Only the last error line is
-/// kept, as the crash reason.
+/// and blocks llama-server, and returns its last non-empty line. No line is
+/// logged, the last error line included (ADR-0013): until the S1 spike
+/// (JAR-41) shows llama-server never prints prompts, its output may hold user
+/// content. The last error line is kept for the `down` reason shown in the
+/// HUD, apart from the exit status that the logs get.
 async fn drain(output: impl AsyncRead + Unpin) -> Option<String> {
     let mut lines = BufReader::new(output).lines();
     let mut last = None;
@@ -169,7 +197,7 @@ impl fmt::Debug for SystemProcess {
 
 #[async_trait]
 impl ServerProcess for SystemProcess {
-    async fn wait(&mut self) -> String {
+    async fn wait(&mut self) -> ProcessExit {
         // Cancel safe: tokio's `Child::wait` is, and `process-wrap`'s job
         // wait lets go of the job when dropped.
         let status = match self.reap().await {
@@ -179,7 +207,7 @@ impl ServerProcess for SystemProcess {
         // The error output closes when the process exits: waiting for its
         // reader gives the last line without a race. A process llama-server
         // started could keep it open: `reap` killed it.
-        let last = match self.stderr.take() {
+        let last_error_line = match self.stderr.take() {
             Some(reader) => match reader.await {
                 Ok(line) => line,
                 Err(err) => {
@@ -189,9 +217,9 @@ impl ServerProcess for SystemProcess {
             },
             None => None,
         };
-        match last {
-            Some(line) => format!("{status} ({line})"),
-            None => status,
+        ProcessExit {
+            status,
+            last_error_line,
         }
     }
 

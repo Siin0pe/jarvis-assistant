@@ -8,15 +8,24 @@
 )]
 
 use std::io;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use parking_lot::Mutex;
 use serde_json::Value;
+use tracing::Dispatch;
 use tracing::dispatcher::DefaultGuard;
+use tracing::subscriber::NoSubscriber;
 use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::fmt::MakeWriter;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
+
+/// Keeps a second subscriber alive. With a single one, `tracing-core` asks
+/// only the default subscriber of the thread that first reaches a log line:
+/// a line first reached by another test's thread, which captures nothing,
+/// is then cached as unwanted for every thread and never captured here
+/// (tracing-core 0.1.36, `callsite::dispatchers`).
+static SECOND_DISPATCH: LazyLock<Dispatch> = LazyLock::new(|| Dispatch::new(NoSubscriber::new()));
 
 /// The bytes written so far.
 #[derive(Debug, Clone, Default)]
@@ -37,6 +46,7 @@ impl Captured {
             .with(LevelFilter::TRACE)
             .with(layer)
             .set_default();
+        LazyLock::force(&SECOND_DISPATCH);
         (captured, guard)
     }
 
