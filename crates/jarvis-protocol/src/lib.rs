@@ -79,8 +79,8 @@ pub use settings::{AudioDevice, CoreSettings, QuietHours};
 pub use tool::{MCP_META_TURN_ID, ToolCall, ToolContent, ToolResult, ToolSpec, Undo};
 pub use traits::{
     AnswerStream, ChatModel, Engine, EngineError, EngineEvent, McpServerSpec, ModelEndpoint,
-    ModelError, ModelServer, PluginEngineSpec, PluginNoticeMessage, ProfileStore, SettingsStore,
-    SkillDoc, StoreError, TokenUsage, TurnContext, VoiceError, VoiceLink,
+    ModelError, ModelServer, PermissionStore, PluginEngineSpec, PluginNoticeMessage, ProfileStore,
+    SettingsStore, SkillDoc, StoreError, TokenUsage, TurnContext, VoiceError, VoiceLink,
 };
 pub use turn::{
     HistoryCursor, LatencyStats, Session, SessionSummary, TURN_SPAN, Turn, TurnStatus, UserInput,

@@ -358,7 +358,22 @@ pub trait SettingsStore: Send + Sync {
     fn save_voice_output(&self, enabled: bool) -> Result<(), StoreError>;
 }
 
-/// Errors of a [`ProfileStore`] or a [`SettingsStore`].
+/// Where the core's `PermissionGate` (JAR-8) records the permission
+/// settings (`permissions.toml`, §6.6) when they change: an "always allow"
+/// answer or `permission.update`. Implemented by `jarvis-storage`; the
+/// settings themselves are read once at start and given to the gate.
+///
+/// Small, blocking file I/O: an async caller runs it on a blocking thread.
+pub trait PermissionStore: Send + Sync {
+    /// Writes `settings`, replacing the file atomically.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Write`] when the file cannot be written.
+    fn save(&self, settings: &crate::PermissionSettings) -> Result<(), StoreError>;
+}
+
+/// Errors of a [`ProfileStore`], a [`SettingsStore`] or a [`PermissionStore`].
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum StoreError {
     /// The change cannot be recorded.

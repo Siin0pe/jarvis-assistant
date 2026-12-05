@@ -31,6 +31,7 @@ pub mod database;
 pub mod error;
 pub mod logs;
 pub mod paths;
+pub mod permissions;
 pub mod secrets;
 pub mod skills;
 
@@ -40,4 +41,5 @@ pub use database::{Database, HistoryQuery};
 pub use error::{Result, StorageError};
 pub use logs::{LOG_FILES_KEPT, LogFiles, LogGuard};
 pub use paths::{DATA_DIR_ENV, DataDir};
+pub use permissions::ConfigPermissions;
 pub use secrets::{SERVICE, Secrets};

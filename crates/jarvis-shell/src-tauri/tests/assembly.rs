@@ -312,6 +312,15 @@ fn an_unreadable_config_is_named() {
 }
 
 #[test]
+fn unreadable_permissions_are_named() {
+    let setup = setup();
+    fs::write(setup.data.permissions_file(), "validation = \"never\"\n").unwrap();
+    let error = start_error(&setup);
+    assert!(error.starts_with("permissions: cannot read"), "{error}");
+    assert!(error.contains("permissions.toml"), "{error}");
+}
+
+#[test]
 fn an_unopenable_database_is_named() {
     let setup = setup();
     // A folder where the database file should be.

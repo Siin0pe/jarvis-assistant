@@ -1,0 +1,302 @@
+//! The permission gate (JAR-8, spec §6.6, ADR-0007, ADR-0010) in the real
+//! agent loop, with fake tools that record their calls: a protected folder,
+//! a refusal or no answer runs nothing; « oui » runs the canonical
+//! arguments; « toujours » adds one precise rule.
+
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "test support code outside #[test] functions"
+)]
+
+#[path = "support/fakes.rs"]
+mod fakes;
+#[path = "support/permissions.rs"]
+mod support;
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use fakes::{calls, context, run, says, text_of};
+use futures::StreamExt;
+use jarvis_protocol::{
+    Command, CommandError, CommandOutcome, Decision, Engine, Event, PermissionRule,
+    PermissionSettings, UserDecision, ValidationMode,
+};
+use support::{decide, next_card, ran, settings, setup};
+use tokio_util::sync::CancellationToken;
+
+#[tokio::test]
+async fn a_protected_folder_is_refused_in_every_mode() {
+    let s = setup(
+        vec![
+            calls(&[("files.read", r#"{"path":"/link/secret/key"}"#)]),
+            says(&["ok"]),
+        ],
+        ValidationMode::Off,
+    )
+    .await;
+    run(&s.engine, context("lis ma clé", vec![])).await;
+    assert_eq!(ran(&s.tools), Vec::<String>::new());
+    let requests = s.model.requests();
+    let result = text_of(requests[1].messages.last().unwrap());
+    assert!(result.contains("protected folder"), "{result}");
+}
+
+#[tokio::test]
+async fn non_runs_nothing() {
+    let mut s = setup(
+        vec![
+            calls(&[("files.delete", r#"{"path":"/real/a.txt"}"#)]),
+            says(&["d'accord"]),
+        ],
+        ValidationMode::Sensitive,
+    )
+    .await;
+    let turn = tokio::spawn({
+        let engine = Arc::clone(&s.engine);
+        async move { run(&engine, context("supprime a.txt", vec![])).await }
+    });
+    let plan = next_card(&mut s.events).await;
+    assert_eq!(plan.announcement, "Je vais supprimer /real/a.txt.");
+    assert_eq!(
+        decide(&s.gate, &plan, UserDecision::Deny, Vec::new()).await,
+        CommandOutcome::Accepted
+    );
+    turn.await.unwrap();
+    assert_eq!(ran(&s.tools), Vec::<String>::new());
+    let result = text_of(s.model.requests()[1].messages.last().unwrap());
+    assert!(result.contains("the user refused"), "{result}");
+}
+
+#[tokio::test]
+async fn no_answer_before_the_turn_ends_runs_nothing() {
+    let mut s = setup(
+        vec![calls(&[("files.delete", r#"{"path":"/real/a.txt"}"#)])],
+        ValidationMode::Sensitive,
+    )
+    .await;
+    let cancel = CancellationToken::new();
+    let stream = s
+        .engine
+        .run_turn(context("supprime a.txt", vec![]), cancel.clone());
+    let turn = tokio::spawn(stream.collect::<Vec<_>>());
+    let plan = next_card(&mut s.events).await;
+    cancel.cancel();
+    tokio::time::timeout(Duration::from_secs(5), turn)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(ran(&s.tools), Vec::<String>::new());
+    // The card is closed: a late « oui » runs nothing.
+    assert!(matches!(
+        decide(&s.gate, &plan, UserDecision::AllowOnce, Vec::new()).await,
+        CommandOutcome::Rejected {
+            error: CommandError::UnknownPlan { .. }
+        }
+    ));
+}
+
+#[tokio::test]
+async fn oui_runs_the_canonical_paths_except_the_rejected_call() {
+    let mut s = setup(
+        vec![
+            calls(&[
+                ("files.delete", r#"{"path":"/link/a.txt"}"#),
+                ("files.delete", r#"{"path":"/link/b.txt"}"#),
+            ]),
+            says(&["fait"]),
+        ],
+        ValidationMode::Sensitive,
+    )
+    .await;
+    let turn = tokio::spawn({
+        let engine = Arc::clone(&s.engine);
+        async move { run(&engine, context("supprime a et b", vec![])).await }
+    });
+    let plan = next_card(&mut s.events).await;
+    let b = plan.calls[1].call.id.clone();
+    assert_eq!(
+        decide(&s.gate, &plan, UserDecision::AllowOnce, vec![b]).await,
+        CommandOutcome::Accepted
+    );
+    turn.await.unwrap();
+    // What was validated is what ran: the canonical path.
+    assert_eq!(ran(&s.tools), ["/real/a.txt"]);
+}
+
+#[tokio::test]
+async fn toujours_adds_one_precise_rule() {
+    let mut s = setup(
+        vec![
+            calls(&[("files.delete", r#"{"path":"/real/a.txt"}"#)]),
+            says(&["fait"]),
+            calls(&[("files.delete", r#"{"path":"/real/a.txt"}"#)]),
+            says(&["fait"]),
+        ],
+        ValidationMode::Sensitive,
+    )
+    .await;
+    let first = tokio::spawn({
+        let engine = Arc::clone(&s.engine);
+        async move { run(&engine, context("supprime a.txt", vec![])).await }
+    });
+    let plan = next_card(&mut s.events).await;
+    decide(&s.gate, &plan, UserDecision::AlwaysAllow, Vec::new()).await;
+    first.await.unwrap();
+
+    let saved = s.saved.0.lock().unwrap().clone();
+    assert_eq!(saved.len(), 1);
+    assert_eq!(saved[0].revision, 1);
+    assert_eq!(
+        saved[0].rules,
+        [PermissionRule {
+            tool: "files.delete".to_owned(),
+            argument: Some("/path".to_owned()),
+            pattern: Some("/real/a.txt".to_owned()),
+            effect: Decision::Allow,
+        }]
+    );
+    // The same command again: no card, it runs.
+    run(&s.engine, context("encore", vec![])).await;
+    assert_eq!(ran(&s.tools), ["/real/a.txt", "/real/a.txt"]);
+}
+
+#[tokio::test]
+async fn a_read_only_step_is_neither_announced_nor_asked() {
+    let mut s = setup(
+        vec![
+            calls(&[("files.read", r#"{"path":"/real/a.txt"}"#)]),
+            says(&["voilà"]),
+        ],
+        ValidationMode::Sensitive,
+    )
+    .await;
+    run(&s.engine, context("lis a.txt", vec![])).await;
+    assert_eq!(ran(&s.tools), ["/real/a.txt"]);
+    while let Ok(envelope) = s.events.try_recv() {
+        assert!(
+            !matches!(
+                envelope.event,
+                Event::ToolPlan { .. } | Event::PermissionRequest { .. }
+            ),
+            "{envelope:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn settings_are_updated_on_the_current_revision_only() {
+    let s = setup(Vec::new(), ValidationMode::Sensitive).await;
+    let CommandOutcome::PermissionSettings { settings } = s
+        .gate
+        .try_handle(Command::PermissionSettings)
+        .await
+        .unwrap()
+    else {
+        panic!("no settings");
+    };
+    // « Always allow » on a whole tool that asks for confirmation is refused.
+    let whole = PermissionSettings {
+        rules: vec![PermissionRule {
+            tool: "files.delete".to_owned(),
+            argument: None,
+            pattern: None,
+            effect: Decision::Allow,
+        }],
+        ..settings.clone()
+    };
+    assert!(matches!(
+        s.gate
+            .try_handle(Command::PermissionUpdate { settings: whole })
+            .await
+            .unwrap(),
+        CommandOutcome::Rejected {
+            error: CommandError::InvalidArgument { .. }
+        }
+    ));
+    let all = PermissionSettings {
+        validation: ValidationMode::All,
+        ..settings.clone()
+    };
+    assert_eq!(
+        s.gate
+            .try_handle(Command::PermissionUpdate {
+                settings: all.clone()
+            })
+            .await
+            .unwrap(),
+        CommandOutcome::Accepted
+    );
+    // A stale copy is refused.
+    assert_eq!(
+        s.gate
+            .try_handle(Command::PermissionUpdate { settings: all })
+            .await
+            .unwrap(),
+        CommandOutcome::Rejected {
+            error: CommandError::Conflict { current: 1 }
+        }
+    );
+    assert_eq!(s.saved.0.lock().unwrap()[0].validation, ValidationMode::All);
+}
+
+#[tokio::test]
+async fn the_data_folder_stays_protected() {
+    let s = setup(
+        vec![
+            calls(&[("files.read", r#"{"path":"/data/jarvis/config.toml"}"#)]),
+            says(&["ok"]),
+        ],
+        ValidationMode::Off,
+    )
+    .await;
+    // The settings name no protected folder: the data folder still is one.
+    let CommandOutcome::PermissionSettings { settings } = s
+        .gate
+        .try_handle(Command::PermissionSettings)
+        .await
+        .unwrap()
+    else {
+        panic!("no settings");
+    };
+    let none = PermissionSettings {
+        protected_folders: Vec::new(),
+        ..settings
+    };
+    s.gate
+        .try_handle(Command::PermissionUpdate { settings: none })
+        .await
+        .unwrap();
+    run(&s.engine, context("lis la config", vec![])).await;
+    assert_eq!(ran(&s.tools), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn other_commands_are_given_back() {
+    let s = setup(Vec::new(), ValidationMode::Sensitive).await;
+    assert!(s.gate.try_handle(Command::SpeechStop).await.is_err());
+}
+
+#[tokio::test]
+async fn a_rule_that_is_not_a_valid_glob_is_refused() {
+    let s = setup(Vec::new(), ValidationMode::Sensitive).await;
+    let bad = PermissionSettings {
+        rules: vec![PermissionRule {
+            tool: "files.read".to_owned(),
+            argument: Some("/path".to_owned()),
+            pattern: Some("[unclosed".to_owned()),
+            effect: Decision::Allow,
+        }],
+        ..settings(ValidationMode::Sensitive)
+    };
+    assert!(matches!(
+        s.gate
+            .try_handle(Command::PermissionUpdate { settings: bad })
+            .await
+            .unwrap(),
+        CommandOutcome::Rejected {
+            error: CommandError::InvalidArgument { .. }
+        }
+    ));
+}
