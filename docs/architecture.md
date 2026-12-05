@@ -153,13 +153,13 @@ Optional services stay off until their ticket, each with a stand-in that says wh
 
 ## Voice chain
 
-Status: **planned** (JAR-12 to JAR-16). Imposed by spec §6.1. Built so far: microphone capture and sound levels (JAR-92, below); the sentence queue of speech synthesis (JAR-100, below); sherpa-onnx 2.0.3 linked statically in `jarvis-voice`, compiled and tested on the three systems, and a `SileroVad` that loads Silero VAD v5 and returns speech segments (JAR-81, [ADR-0025](decisions/ADR-0025-sherpa-onnx-static-libraries.md)).
+Status: **planned** (JAR-12 to JAR-16). Imposed by spec §6.1. Built so far: microphone capture and sound levels (JAR-92, below); the sentence queue of speech synthesis (JAR-100, below); sherpa-onnx 2.0.3 linked statically in `jarvis-voice`, compiled and tested on the three systems (JAR-81, [ADR-0025](decisions/ADR-0025-sherpa-onnx-static-libraries.md)); speech detection and the last seconds of audio (JAR-93, below).
 
 | Module | Implementation |
 |---|---|
 | Audio capture | Built: `AudioCapture`, `cpal` behind the `AudioBackend` trait (`SystemAudio`), mixed to mono in the audio callback into a wait-free `rtrb` ring, resampled to 16 kHz by `rubato`'s FFT resampler in the listening thread. A full ring drops the newest audio and counts it; a lost microphone is `voice.health` `no_device`. `Levels`: microphone level at most 30 times a second, only while reported. Planned: echo cancellation fed by the TTS output |
 | Wake word "Jarvis" | openWakeWord (ONNX), model trained for the project |
-| Voice activity | Silero VAD v5 (ONNX) |
+| Voice activity | Built: `SpeechDetector` cuts the audio in 32 ms frames for a `Vad` (the port) and reports `SpeechEvent`s, a start being `voice.speech_start`. `SileroVad`, Silero VAD v5 through sherpa-onnx, is the first `Vad`; sherpa-onnx applies the hysteresis (start above `threshold` for `min_speech`, go on above `threshold - 0.15`, end after `min_silence`). `AudioHistory` keeps the last seconds in memory, and an utterance starts `pre_speech` before the frame where speech was noticed. Every value comes from the bench (JAR-84): no setting has a default. Silero takes 0.7 % of one core at rest on an i5-3470 (`examples/vad_cpu.rs`) |
 | Speech recognition | sherpa-onnx, streaming transducer model, int8 on CPU, final text only |
 | Speech synthesis | Built: the sentence queue `Speaker` (JAR-100). One thread synthesizes through the `TtsEngine` trait while another plays through the `AudioOutput` trait, so the next sentence is ready when the previous one ends (EF-04). A sentence shorter than `min_sentence_chars` (no default: the bench JAR-86 sets it) waits for the next one of its turn. `tts.started` goes just before a turn's first sample reaches the output, `tts.ended` after its last one, once `end_turn` is called or another turn speaks. `VoiceLink` has no end of turn yet: JAR-16 adds one for the core to call after a turn's last sentence. Planned: the engine (JAR-99: Piper needs a phonemizer since sherpa-onnx 2.0 removed espeak-ng), stop (JAR-101), the voice cut (JAR-102), a real audio output |
 

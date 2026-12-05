@@ -26,6 +26,7 @@ rtrb = "0.4"
 rubato = "5.1"
 
 [dev-dependencies]
+anyhow.workspace = true
 parking_lot.workspace = true
 proptest.workspace = true
 tempfile.workspace = true

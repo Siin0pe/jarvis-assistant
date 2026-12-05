@@ -2269,6 +2269,7 @@ dependencies = [
 name = "jarvis-voice"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "cpal",
  "jarvis-protocol",
  "parking_lot",

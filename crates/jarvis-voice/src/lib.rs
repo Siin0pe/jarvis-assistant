@@ -1,9 +1,11 @@
 //! Jarvis voice and listening.
 //!
 //! The voice chain runs its models through [sherpa-onnx], linked statically
-//! with the ONNX Runtime it ships ([ADR-0025]). So far the crate holds speech
-//! detection ([`SileroVad`], JAR-81), microphone capture ([`AudioCapture`],
-//! 16 kHz mono, JAR-92), the sound levels for the orb ([`Levels`]) and the
+//! with the ONNX Runtime it ships ([ADR-0025]). So far the crate holds
+//! microphone capture ([`AudioCapture`], 16 kHz mono, JAR-92), the sound
+//! levels for the orb ([`Levels`]), speech detection (a [`SpeechDetector`]
+//! that reads a [`Vad`] in 32 ms frames and keeps the last seconds of audio,
+//! with Silero VAD v5 as the model: [`SileroVad`], JAR-81, JAR-93) and the
 //! sentence queue of speech synthesis ([`Speaker`], JAR-100); it will host
 //! the wake word (JAR-12), speech recognition (JAR-13), the Piper engine
 //! (JAR-99) and the `ListenController` (JAR-15).
@@ -57,7 +59,10 @@
 //! [ADR-0025]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0025-sherpa-onnx-static-libraries.md
 
 mod capture;
+mod history;
 mod levels;
+mod silero;
+mod speech;
 mod tts;
 mod vad;
 
@@ -65,8 +70,11 @@ pub use capture::{
     AudioBackend, AudioCapture, CaptureError, CaptureSettings, InputDevice, ReadReport, SampleSink,
     StopReporter, StreamFormat, SystemAudio,
 };
+pub use history::{AudioHistory, HistoryError};
 pub use levels::{InputMeter, LEVELS_INTERVAL, Levels};
+pub use silero::{SileroVad, SileroVadSettings, VadError};
+pub use speech::{SpeechDetector, SpeechDetectorSettings, SpeechEvent};
 pub use tts::{
     AudioOutput, OutputError, Speaker, SpeakerError, SpeakerSettings, Speech, TtsEngine, TtsError,
 };
-pub use vad::{SAMPLE_RATE, SileroVad, SileroVadSettings, SpeechSegment, VadError};
+pub use vad::{FRAME_SAMPLES, Frame, SAMPLE_RATE, Vad};

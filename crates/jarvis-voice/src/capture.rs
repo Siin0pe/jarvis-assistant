@@ -20,6 +20,8 @@ use backend::SinkState;
 pub use backend::{AudioBackend, InputDevice, SampleSink, StopReporter, StreamFormat};
 pub use error::CaptureError;
 use resample::Resampler;
+
+use crate::vad::samples_in;
 pub use system::SystemAudio;
 
 /// Which microphone to capture, and how much audio may wait for the reader.
@@ -175,13 +177,12 @@ impl AudioCapture {
 
 /// Frames the ring holds for `buffer` of audio at `sample_rate`.
 fn ring_capacity(buffer: Duration, sample_rate: u32) -> Result<usize, CaptureError> {
-    let frames = buffer.as_micros() * u128::from(sample_rate) / 1_000_000;
-    match usize::try_from(frames) {
-        Ok(0) => Err(CaptureError::InvalidSettings {
+    match samples_in(buffer, sample_rate) {
+        Some(0) => Err(CaptureError::InvalidSettings {
             reason: format!("buffer of {buffer:?} holds no sample at {sample_rate} Hz"),
         }),
-        Ok(frames) => Ok(frames),
-        Err(_) => Err(CaptureError::InvalidSettings {
+        Some(frames) => Ok(frames),
+        None => Err(CaptureError::InvalidSettings {
             reason: format!("buffer of {buffer:?} is too large"),
         }),
     }
