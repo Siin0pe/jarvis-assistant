@@ -37,7 +37,7 @@ tracing-subscriber = { workspace = true, features = ["json"] }
 [target.'cfg(windows)'.dev-dependencies]
 # Lists the processes in the tree kill test: no PowerShell started per check.
 # 0.38: the last version that builds with Rust 1.92, the MSRV (0.39 needs 1.95).
-sysinfo = { version = "0.38", default-features = false, features = ["system"] }
+sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 
 [lints]
 workspace = true
