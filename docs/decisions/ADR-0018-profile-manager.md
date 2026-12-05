@@ -1,6 +1,6 @@
 # ADR-0018: Profile manager
 
-- Status: Accepted
+- Status: Accepted; the `load` of its `ProfileStore` port superseded by [ADR-0022](ADR-0022-composition-root.md) (the profiles are read once at start and given to `ProfileManager::new`)
 - Date: 2026-12-04
 - Tickets: JAR-43, JAR-5, JAR-47
 - Supersedes: in [ADR-0016](ADR-0016-orchestrator-and-event-bus.md), the `std` mutex of the orchestrator's state (point 8); extends point 4 of [ADR-0015](ADR-0015-agent-loop-ports-and-guards.md) to each skill file (point 9)

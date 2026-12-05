@@ -1,13 +1,22 @@
-//! Jarvis Tauri shell. The IPC bridge to the core arrives with JAR-17.
+//! Jarvis Tauri shell: it assembles Jarvis ([`Jarvis`], JAR-62) and runs
+//! the HUD. The IPC bridge from the HUD to the core arrives with JAR-17.
 
+mod assembly;
+mod no_voice;
 mod start_failure;
 
+use std::sync::Arc;
+
+use jarvis_model::SystemLauncher;
 use jarvis_storage::{DataDir, LOG_FILES_KEPT, LogFiles};
 
+pub use assembly::{Jarvis, LLAMA_SERVER_ENV, llama_server_program};
 pub use start_failure::show_start_failure;
 
-/// Starts the logs, then the Tauri application, and returns its exit code
-/// once the window is closed and the last log lines are written.
+/// Starts the logs, assembles Jarvis, then runs the Tauri application with
+/// it, and returns its exit code once the window is closed, the model
+/// server stopped and the last log lines written. The model starts in the
+/// background: the window opens at once.
 ///
 /// Once the logs are started, an error of the start is logged, and so is a
 /// panic of any thread. The caller shows the returned error to the user
@@ -16,8 +25,9 @@ pub use start_failure::show_start_failure;
 /// # Errors
 ///
 /// Returns an error when the data folder cannot be found, when the logs
-/// cannot be written (folder, file, or an unreadable `RUST_LOG`), or when
-/// Tauri cannot build the application.
+/// cannot be written (folder, file, or an unreadable `RUST_LOG`), when a
+/// service Jarvis needs is missing (the message names it, see [`Jarvis`]),
+/// or when Tauri cannot build the application.
 ///
 /// # Panics
 ///
@@ -31,12 +41,30 @@ pub fn run() -> anyhow::Result<i32> {
     jarvis_storage::logs::log_panics();
     tracing::info!(version = env!("CARGO_PKG_VERSION"), "jarvis started");
 
+    let jarvis = Arc::new(
+        Jarvis::assemble(&data, &llama_server_program()?, Arc::new(SystemLauncher)).inspect_err(
+            |err| tracing::error!(error = %format!("{err:#}"), "jarvis cannot start"),
+        )?,
+    );
+
+    let starting = Arc::clone(&jarvis);
     let app = tauri::Builder::default()
+        // The commands of the HUD reach it through this state (JAR-17).
+        .manage(Arc::clone(&jarvis))
+        .setup(move |_| {
+            tauri::async_runtime::spawn(async move {
+                if let Err(err) = starting.start().await {
+                    tracing::error!(error = %format!("{err:#}"), "the model did not start");
+                }
+            });
+            Ok(())
+        })
         .build(tauri::generate_context!())
         .inspect_err(|err| tracing::error!(error = %err, "tauri failed to start"))?;
     // `run_return`, not `run`: `run` exits the process itself, before the
     // log writer could write its last lines.
     let code = app.run_return(|_, _| {});
+    tauri::async_runtime::block_on(jarvis.stop());
     tracing::info!(code, "jarvis stopped");
     drop(logs);
     Ok(code)

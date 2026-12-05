@@ -52,6 +52,20 @@ It prints the measured cold start.
 
 The tests (`cargo nextest run` or `cargo test`) also regenerate the TypeScript bindings of the protocol and the HUD's JSON fixtures ([ADR-0006](decisions/ADR-0006-typescript-bindings-ts-rs.md)). Commit the regenerated files with the Rust change.
 
+To start, the app needs a model ([ADR-0022](decisions/ADR-0022-composition-root.md)): llama-server, a profile in `config.toml` and its model file in `<data>/models/`; the start error names what is missing. In development, point to llama-server with `JARVIS_LLAMA_SERVER` (a release ships it next to the executable), and describe the profile in `%LOCALAPPDATA%\Jarvis\config.toml`:
+
+```toml
+[[profiles]]
+name = "standard"
+kind = "standard"
+baseUrl = "http://127.0.0.1:8080"
+model = "Qwen3.8-27B-Q4_K_M.gguf"
+ctxSize = 32768
+local = true
+```
+
+The window opens at once; a typed request is refused until the model is ready (`model.health`). The voice and the plugins are off until their tickets.
+
 The app writes its logs to `logs/jarvis.log` in the data folder (`%LOCALAPPDATA%\Jarvis` on Windows, or `JARVIS_DATA_DIR`), one JSON object per line. For more detail, set the `RUST_LOG` environment variable before starting the app, for example to `debug` or `jarvis_core=trace,info`; the default is `info`. A filter the app cannot read stops the start, and so does a bare word that is not a level (`debg`, or a target without its level such as `jarvis_core`: write `jarvis_core=trace`). A release build on Windows has no console: an error that stops the start is shown in a message box, and logged when the logs could be opened; a panic is logged.
 
 ## Continuous integration

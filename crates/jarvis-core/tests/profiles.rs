@@ -56,7 +56,8 @@ fn setup(active: Option<&str>) -> Setup {
     ));
     let bus = EventBus::new();
     let events = bus.subscribe();
-    let manager = ProfileManager::load(server.clone(), store.clone(), bus, Lang::Fr).unwrap();
+    let manager =
+        ProfileManager::new(server.clone(), store.clone(), store.saved(), bus, Lang::Fr).unwrap();
     Setup {
         manager,
         server,
@@ -101,9 +102,11 @@ async fn starts_on_the_saved_profile_or_the_first_one() {
 #[tokio::test]
 async fn refuses_to_start_without_a_usable_profile() {
     let load = |profiles: Vec<ModelProfile>, active: Option<&str>| {
-        ProfileManager::load(
+        let store = Arc::new(MockProfileStore::new(profiles, active.map(id)));
+        ProfileManager::new(
             Arc::new(MockModelServer::default()),
-            Arc::new(MockProfileStore::new(profiles, active.map(id))),
+            store.clone(),
+            store.saved(),
             EventBus::new(),
             Lang::Fr,
         )
@@ -225,9 +228,10 @@ async fn the_choice_survives_a_restart_of_jarvis() {
     next_event(&mut s.events, changed_or_notice).await;
 
     // A new manager over the same saved file, as at the next start.
-    let restarted = ProfileManager::load(
+    let restarted = ProfileManager::new(
         Arc::new(MockModelServer::default()),
         s.store.clone(),
+        s.store.saved(),
         EventBus::new(),
         Lang::Fr,
     )
@@ -273,7 +277,8 @@ async fn one_switch_at_a_time() {
     ));
     let bus = EventBus::new();
     let mut events = bus.subscribe();
-    let manager = ProfileManager::load(server.clone(), store, bus, Lang::En).unwrap();
+    let saved = store.saved();
+    let manager = ProfileManager::new(server.clone(), store, saved, bus, Lang::En).unwrap();
 
     manager.select(&id("light")).await.unwrap();
     assert!(matches!(

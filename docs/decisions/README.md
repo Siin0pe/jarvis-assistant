@@ -26,6 +26,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0019](ADR-0019-renovate-dependency-updates.md) | Automatic dependency updates with Renovate: Cargo, npm and GitHub Actions, Tauri grouped | Accepted |
 | [0020](ADR-0020-llama-server-kill-on-linux-and-macos.md) | llama-server killed with its process group on Linux and macOS, and with Jarvis on Linux (`PR_SET_PDEATHSIG`); macOS degraded | Accepted |
 | [0021](ADR-0021-quieter-renovate.md) | A weekly, grouped Renovate: Monday mornings, minor and patch in one pull request, 3 days' release age, rebase on conflict only, MSRV holds | Accepted |
+| [0022](ADR-0022-composition-root.md) | The shell assembles Jarvis: required services named at start, optional ones (voice, plugins, gate, secrets) off with honest stand-ins, llama-server beside the executable | Accepted |
 
 ## Template
 

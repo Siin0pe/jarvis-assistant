@@ -16,12 +16,14 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use tracing::Instrument;
 
+mod builtin_only;
 mod calls;
 mod ports;
 mod prompt;
 mod run;
 mod skills;
 
+pub use builtin_only::{CoreToolsOnly, NoPlugins};
 pub use ports::{PlanGate, RegisteredTool, Reviewed, ToolExecutor, Verdict};
 
 /// Runs turns: asks the model, has every tool call reviewed by the gate,

@@ -2,7 +2,8 @@
 //! one without losing the session (EF-12, JAR-43). The design has
 //! `Orchestrator → ProfileManager → ModelServer`: the manager implements the
 //! orchestrator's [`Profiles`] port and drives the server through
-//! [`ModelServer`]; the profiles are kept through [`ProfileStore`].
+//! [`ModelServer`]. It gets the profiles read at start and records each
+//! switch through [`ProfileStore`].
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -10,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use async_trait::async_trait;
 use jarvis_protocol::{
     CommandError, Event, Lang, ModelError, ModelProfile, ModelProfileId, ModelServer, Notice,
-    NoticeId, NoticeLevel, ProfileStore, StoreError,
+    NoticeId, NoticeLevel, ProfileStore, SavedProfiles,
 };
 use parking_lot::Mutex;
 use uuid::Uuid;
@@ -21,9 +22,6 @@ use crate::orchestrator::Profiles;
 /// Why the profiles cannot be used at start.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ProfileError {
-    /// `config.toml` cannot be read.
-    #[error(transparent)]
-    Store(#[from] StoreError),
     /// `config.toml` has no profile: there is no model to run.
     #[error("config.toml has no model profile")]
     NoProfile,
@@ -70,21 +68,22 @@ struct State {
 }
 
 impl ProfileManager {
-    /// Reads the saved profiles. The active one is the saved choice, or the
-    /// first profile when none was made (JAR-43, step 6). Blocking file I/O:
-    /// called once, at start.
+    /// A manager of `saved`, the profiles read at start with the rest of
+    /// `config.toml`, recording each switch through `store`. The active one
+    /// is the saved choice, or the first profile when none was made (JAR-43,
+    /// step 6).
     ///
     /// # Errors
     ///
-    /// [`ProfileError`] when the profiles cannot be read, there is none, or
-    /// the saved choice names a profile that no longer exists.
-    pub fn load(
+    /// [`ProfileError`] when there is no profile, or the saved choice names
+    /// a profile that no longer exists.
+    pub fn new(
         server: Arc<dyn ModelServer>,
         store: Arc<dyn ProfileStore>,
+        saved: SavedProfiles,
         bus: EventBus,
         language: Lang,
     ) -> Result<Self, ProfileError> {
-        let saved = store.load()?;
         let active = match &saved.active {
             Some(name) => saved
                 .profiles

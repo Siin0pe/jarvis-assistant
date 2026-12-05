@@ -1800,10 +1800,18 @@ name = "jarvis-shell"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "async-trait",
+ "jarvis-core",
+ "jarvis-model",
+ "jarvis-protocol",
  "jarvis-storage",
+ "jiff 1.1.0",
  "rfd",
+ "serde_json",
  "tauri",
  "tauri-build",
+ "tempfile",
+ "tokio",
  "tracing",
 ]
 

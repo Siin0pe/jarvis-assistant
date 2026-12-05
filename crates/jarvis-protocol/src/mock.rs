@@ -383,6 +383,13 @@ impl MockProfileStore {
         self.saved.lock().active.clone()
     }
 
+    /// The profiles and the active one, as the application reads them from
+    /// `config.toml` at start.
+    #[must_use]
+    pub fn saved(&self) -> SavedProfiles {
+        self.saved.lock().clone()
+    }
+
     /// Makes `save_active` fail (disk full, file locked).
     pub fn fail_save(&self, fail: bool) {
         *self.fail_save.lock() = fail;
@@ -390,10 +397,6 @@ impl MockProfileStore {
 }
 
 impl ProfileStore for MockProfileStore {
-    fn load(&self) -> Result<SavedProfiles, StoreError> {
-        Ok(self.saved.lock().clone())
-    }
-
     fn save_active(&self, profile: &ModelProfileId) -> Result<(), StoreError> {
         if *self.fail_save.lock() {
             return Err(StoreError::Write("the mock refuses to save".to_owned()));
