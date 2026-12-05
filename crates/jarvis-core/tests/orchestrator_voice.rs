@@ -15,7 +15,6 @@ mod fakes;
 mod support;
 
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use fakes::{Answer, FakeTools, says, text};
 use jarvis_protocol::mock::MockVoiceLink;
@@ -23,24 +22,14 @@ use jarvis_protocol::{
     AudioDevice, CoreSettings, Event, Lang, ListenState, TurnStatus, UserInput, VoiceError,
     VoiceEvent, VoiceHealth, VoiceLevels, VoiceLink, VoiceMode,
 };
-use support::{ask, next, setup, setup_with, until, until_ended};
+use support::{NOW_MS, ask, next, setup, setup_with, until, until_ended};
 use tokio::sync::{mpsc, watch};
-
-fn now_ms() -> u64 {
-    u64::try_from(
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_millis(),
-    )
-    .unwrap()
-}
 
 fn said(text: &str, lang: Lang) -> VoiceEvent {
     VoiceEvent::Final {
         text: text.into(),
         lang,
-        speech_end_ms: now_ms(),
+        speech_end_ms: NOW_MS,
     }
 }
 
@@ -154,11 +143,11 @@ async fn speech_state_and_first_word_come_from_the_voice() {
         true,
     );
     let _listener = s.orchestrator.listen().unwrap();
-    // The user stopped speaking one second ago.
+    // The user stopped speaking one second before the clock's time.
     s.voice.emit(VoiceEvent::Final {
         text: "salut".into(),
         lang: Lang::Fr,
-        speech_end_ms: now_ms() - 1_000,
+        speech_end_ms: NOW_MS - 1_000,
     });
     let started = next(&mut s.events).await;
     let turn_id = started.turn_id.unwrap();
@@ -179,9 +168,9 @@ async fn speech_state_and_first_word_come_from_the_voice() {
     let Event::TurnEnded { latency, .. } = &ended.last().unwrap().event else {
         panic!("{ended:?}");
     };
-    // Measured from the end of speech (ENF-01), not from the turn's start.
-    let first_word = latency.first_word_ms.unwrap();
-    assert!((1_000..6_000).contains(&first_word), "{first_word} ms");
+    // Measured from the end of speech (ENF-01), not from the turn's start:
+    // the clock is stopped, so exactly the second before it.
+    assert_eq!(latency.first_word_ms, Some(1_000));
 
     s.voice.emit(VoiceEvent::TtsEnded {
         turn_id: turn_id.clone(),

@@ -1,12 +1,12 @@
-//! Skills: Markdown files a plugin ships in its `skills/` folder. The system
-//! prompt lists them by name with one line each; the model reads one with
-//! the core tool `load_skill` when it needs it (spec §6.2).
+//! Skills: Markdown files a plugin ships in its `skills/` folder. The
+//! application reads them and gives them as [`SkillDoc`]s when the plugin
+//! is enabled; the core keeps them in memory and reads no file (ADR-0023).
+//! The system prompt lists them by name with one line each; the model reads
+//! one with the core tool `load_skill` when it needs it (spec §6.2).
 
 use std::collections::BTreeMap;
-use std::io;
-use std::path::{Path, PathBuf};
 
-use jarvis_protocol::{PluginId, ToolCall, ToolResult};
+use jarvis_protocol::{PluginId, SkillDoc, ToolCall, ToolResult};
 use parking_lot::RwLock;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -16,12 +16,18 @@ use super::calls::{error_result, text_result};
 /// Name of the core tool that returns a skill.
 pub(crate) const LOAD_SKILL: &str = "load_skill";
 
-/// One skill: its name, its first line, its file.
+/// What the system prompt shows of a skill: its name and its first line.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Skill {
+pub(crate) struct SkillEntry {
     pub(crate) name: String,
     pub(crate) summary: String,
-    path: PathBuf,
+}
+
+/// One skill: its entry, and its text for `load_skill`.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Skill {
+    entry: SkillEntry,
+    text: String,
 }
 
 /// The skills of the enabled plugins.
@@ -41,56 +47,48 @@ impl Skills {
         self.by_plugin.remove(plugin);
     }
 
-    /// Every skill, sorted by plugin then name.
-    pub(crate) fn list(&self) -> Vec<Skill> {
-        self.by_plugin.values().flatten().cloned().collect()
-    }
-
-    /// The file of the skill called `name`.
-    pub(crate) fn path(&self, name: &str) -> Option<PathBuf> {
+    /// The entry of every skill, sorted by plugin then name: what the prompt
+    /// needs at each turn, without copying the texts.
+    pub(crate) fn list(&self) -> Vec<SkillEntry> {
         self.by_plugin
             .values()
             .flatten()
-            .find(|skill| skill.name == name)
-            .map(|skill| skill.path.clone())
+            .map(|skill| skill.entry.clone())
+            .collect()
+    }
+
+    /// The text of the skill called `name`.
+    fn text(&self, name: &str) -> Option<&str> {
+        self.by_plugin
+            .values()
+            .flatten()
+            .find(|skill| skill.entry.name == name)
+            .map(|skill| skill.text.as_str())
     }
 }
 
-/// Reads the `.md` files of `dir`, sorted by name. Done before taking any
-/// lock: a turn never waits for files being read.
+/// The skills of one plugin, sorted by name.
 ///
 /// # Errors
 ///
-/// The [`io::Error`] of the folder or of a skill that cannot be read, and
-/// [`io::ErrorKind::InvalidData`] for a skill with no text: the plugin is
-/// refused whole rather than run without one of its skills (`AGENTS.md`).
-pub(crate) async fn read_skills(dir: &Path) -> io::Result<Vec<Skill>> {
-    let mut entries = tokio::fs::read_dir(dir).await?;
-    let mut skills = Vec::new();
-    while let Some(entry) = entries.next_entry().await? {
-        let path = entry.path();
-        if path.extension().is_none_or(|ext| ext != "md") {
-            continue;
-        }
-        let Some(name) = path.file_stem().and_then(|stem| stem.to_str()) else {
-            continue;
-        };
-        let text = tokio::fs::read_to_string(&path).await.map_err(|err| {
-            io::Error::new(err.kind(), format!("cannot read the skill {name}: {err}"))
-        })?;
-        let summary = first_line(&text).ok_or_else(|| {
-            io::Error::new(
-                io::ErrorKind::InvalidData,
-                format!("the skill {name} is empty"),
-            )
-        })?;
-        skills.push(Skill {
-            name: name.to_owned(),
-            summary,
-            path: path.clone(),
-        });
-    }
-    skills.sort_by(|a, b| a.name.cmp(&b.name));
+/// Why, for a skill with no text: the plugin is refused whole rather than
+/// run without one of its skills (`AGENTS.md`).
+pub(crate) fn from_docs(docs: Vec<SkillDoc>) -> Result<Vec<Skill>, String> {
+    let mut skills = docs
+        .into_iter()
+        .map(|doc| {
+            let summary =
+                first_line(&doc.text).ok_or_else(|| format!("the skill {} is empty", doc.name))?;
+            Ok(Skill {
+                entry: SkillEntry {
+                    name: doc.name,
+                    summary,
+                },
+                text: doc.text,
+            })
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    skills.sort_by(|a, b| a.entry.name.cmp(&b.entry.name));
     Ok(skills)
 }
 
@@ -103,20 +101,16 @@ fn first_line(text: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// Runs `load_skill`: returns the Markdown of the skill the call names. The
-/// lock is held only to find the file, never while reading it.
-pub(crate) async fn load(skills: &RwLock<Skills>, call: &ToolCall) -> ToolResult {
+/// Runs `load_skill`: returns the Markdown of the skill the call names, from
+/// memory.
+pub(crate) fn load(skills: &RwLock<Skills>, call: &ToolCall) -> ToolResult {
     let args: LoadSkillArgs = match serde_json::from_value(call.arguments.clone()) {
         Ok(args) => args,
         Err(err) => return error_result(&call.id, &format!("bad arguments: {err}")),
     };
-    let path = skills.read().path(&args.name);
-    let Some(path) = path else {
-        return error_result(&call.id, &format!("no skill called {:?}", args.name));
-    };
-    match tokio::fs::read_to_string(&path).await {
-        Ok(text) => text_result(&call.id, text),
-        Err(err) => error_result(&call.id, &format!("cannot read the skill: {err}")),
+    match skills.read().text(&args.name) {
+        Some(text) => text_result(&call.id, text.to_owned()),
+        None => error_result(&call.id, &format!("no skill called {:?}", args.name)),
     }
 }
 
@@ -142,16 +136,22 @@ pub(crate) fn load_skill_schema() -> Value {
 mod tests {
     use super::*;
 
-    #[tokio::test]
-    async fn lists_the_markdown_files_of_a_plugin() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("mails.md"), "# Écrire un mail\n\nTon poli.").unwrap();
-        std::fs::write(dir.path().join("word.md"), "\n\nModifier un document Word").unwrap();
-        std::fs::write(dir.path().join("notes.txt"), "pas un skill").unwrap();
+    fn doc(name: &str, text: &str) -> SkillDoc {
+        SkillDoc {
+            name: name.to_owned(),
+            text: text.to_owned(),
+        }
+    }
 
+    #[test]
+    fn lists_a_plugins_skills_by_name_with_their_first_line() {
         let mut skills = Skills::default();
         let plugin = PluginId::new("jarvis.office");
-        skills.set(&plugin, read_skills(dir.path()).await.unwrap());
+        let docs = vec![
+            doc("word", "\n\nModifier un document Word"),
+            doc("mails", "# Écrire un mail\n\nTon poli."),
+        ];
+        skills.set(&plugin, from_docs(docs).unwrap());
 
         let listed = skills.list();
         assert_eq!(listed.len(), 2);
@@ -160,11 +160,17 @@ mod tests {
             ("mails", "Écrire un mail")
         );
         assert_eq!(listed[1].summary, "Modifier un document Word");
-        assert_eq!(skills.path("word"), Some(dir.path().join("word.md")));
-        assert_eq!(skills.path("notes"), None);
+        assert_eq!(skills.text("mails"), Some("# Écrire un mail\n\nTon poli."));
+        assert_eq!(skills.text("notes"), None);
 
         skills.remove(&plugin);
         assert_eq!(skills.list(), []);
+    }
+
+    #[test]
+    fn an_empty_skill_refuses_the_whole_plugin() {
+        let err = from_docs(vec![doc("mails", "Ton poli."), doc("word", " \n\n# \n")]).unwrap_err();
+        assert!(err.contains("word"), "{err}");
     }
 
     #[test]

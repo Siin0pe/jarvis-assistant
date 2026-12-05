@@ -3,7 +3,7 @@
 
 use jarvis_protocol::{ChatMessage, Lang, ToolContent, Turn, TurnContext, UserInput};
 
-use super::skills::{LOAD_SKILL, Skill};
+use super::skills::{LOAD_SKILL, SkillEntry};
 
 /// Sent after the 12th tool step, with the tools removed, so the model says
 /// what it did and what is left instead of going on (spec §6.2).
@@ -18,7 +18,10 @@ left to do.";
 ///
 /// The reason, when the turn's time zone is unknown: the model is never
 /// given a wrong local time.
-pub(crate) fn system_prompt(context: &TurnContext, skills: &[Skill]) -> Result<String, String> {
+pub(crate) fn system_prompt(
+    context: &TurnContext,
+    skills: &[SkillEntry],
+) -> Result<String, String> {
     let language = match context.turn.lang {
         Lang::Fr => "French",
         Lang::En => "English",
@@ -37,9 +40,7 @@ pub(crate) fn system_prompt(context: &TurnContext, skills: &[Skill]) -> Result<S
          It is now {now} in the user's time zone, {zone}.\n",
         now = local_datetime(context.now_ms, &context.time_zone)?,
         zone = context.time_zone,
-        // `windows`, `macos` or `linux`: the model suggests paths and
-        // commands for it.
-        os = std::env::consts::OS,
+        os = context.os,
     );
     // Appended piece by piece: no `format!` per line, no `fmt::Result` to
     // ignore.
@@ -77,7 +78,7 @@ pub(crate) fn system_prompt(context: &TurnContext, skills: &[Skill]) -> Result<S
 /// The reason the system prompt cannot be written (see [`system_prompt`]).
 pub(crate) fn conversation(
     context: &TurnContext,
-    skills: &[Skill],
+    skills: &[SkillEntry],
 ) -> Result<Vec<ChatMessage>, String> {
     let system = system_prompt(context, skills)?;
     let history = context

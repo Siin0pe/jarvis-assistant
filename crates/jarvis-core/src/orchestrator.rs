@@ -24,7 +24,7 @@ mod utterance;
 mod voice;
 
 pub use config::OrchestratorConfig;
-pub use ports::Profiles;
+pub use ports::{Clock, Profiles};
 use state::Shared;
 
 /// Conducts the turns of one session.
@@ -66,15 +66,17 @@ struct Running {
 }
 
 impl Orchestrator {
-    /// An orchestrator for a new session, publishing on `bus`.
+    /// An orchestrator for a new session, publishing on `bus` and reading
+    /// the time from `clock`.
     pub fn new(
         engine: Arc<dyn Engine>,
         voice: Arc<dyn VoiceLink>,
         profiles: Arc<dyn Profiles>,
+        clock: Arc<dyn Clock>,
         bus: EventBus,
         config: OrchestratorConfig,
     ) -> Self {
-        let shared = Shared::new(config, &profiles.active());
+        let shared = Shared::new(config, &profiles.active(), clock);
         Self {
             engine,
             voice,

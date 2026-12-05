@@ -295,6 +295,7 @@ pub(crate) fn context(request: &str, history: Vec<Turn>) -> TurnContext {
         extra_context: Vec::new(),
         now_ms: 1_796_373_000_000,
         time_zone: "Europe/Paris".into(),
+        os: "windows".into(),
         thinking: false,
     }
 }

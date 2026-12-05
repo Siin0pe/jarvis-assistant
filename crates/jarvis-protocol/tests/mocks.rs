@@ -37,6 +37,7 @@ fn context() -> TurnContext {
         extra_context: vec![],
         now_ms: 1_796_302_800_000,
         time_zone: "Europe/Paris".into(),
+        os: "windows".into(),
         thinking: false,
     }
 }
@@ -118,7 +119,7 @@ async fn engine_registers_and_unregisters_plugins() {
             args: vec![],
             env: vec![("JARVIS_SETTING_REGION".into(), "fr".into())],
         }],
-        skills_dir: None,
+        skills: Vec::new(),
         tools: vec![],
     };
     engine.register(spec("jarvis.files")).await.unwrap();

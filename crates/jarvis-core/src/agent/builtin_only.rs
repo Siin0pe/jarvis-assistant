@@ -153,7 +153,7 @@ mod tests {
                 args: Vec::new(),
                 env: Vec::new(),
             }],
-            skills_dir: None,
+            skills: Vec::new(),
             tools: Vec::new(),
         };
         let err = NoPlugins.register(&spec).await.unwrap_err();

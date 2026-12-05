@@ -98,7 +98,7 @@ Status: **built** in `jarvis-core` (`Orchestrator`, `EventBus`, JAR-47; [ADR-001
 
 Status: **built** (JAR-44 chat client, JAR-45 sentence splitter, JAR-46 loop, JAR-47 orchestrator and event bus). Custom loop in Rust behind the `Engine` trait ([ADR-0003](decisions/ADR-0003-custom-agent-loop.md)); its ports and guards: [ADR-0015](decisions/ADR-0015-agent-loop-ports-and-guards.md).
 
-`AgentLoop` (`jarvis-core`, module `agent`) runs a turn: system prompt and conversation (`agent/prompt.rs`), the model's answer streamed through `ChatModel`, its tool calls checked (`agent/calls.rs`), reviewed together by the `PlanGate` (JAR-8) and run in order by the `ToolExecutor` (JAR-7), skills read with `load_skill` (`agent/skills.rs`). Both ports are traits in `agent/ports.rs`, implemented later by the core's tool registry and permission gate; the loop is tested with doubles and the protocol's `MockChatModel`.
+`AgentLoop` (`jarvis-core`, module `agent`) runs a turn: system prompt and conversation (`agent/prompt.rs`), the model's answer streamed through `ChatModel`, its tool calls checked (`agent/calls.rs`), reviewed together by the `PlanGate` (JAR-8) and run in order by the `ToolExecutor` (JAR-7), skills read with `load_skill` from memory (`agent/skills.rs`: the application reads a plugin's `skills/` folder with `jarvis_storage::skills::read` and gives them as `SkillDoc`s when it enables the plugin, JAR-61, [ADR-0023](decisions/ADR-0023-core-without-system-access.md)). Both ports are traits in `agent/ports.rs`, implemented later by the core's tool registry and permission gate; the loop is tested with doubles and the protocol's `MockChatModel`.
 
 The chat client, `LlamaClient` in `jarvis-model`, sends `/v1/chat/completions` with `stream: true`, the API key as a bearer token, `stream_options.include_usage`, thinking on or off through `chat_template_kwargs.enable_thinking`, and, when tools are sent, `parallel_tool_calls` (the calls of one answer form one plan). Images go as `image_url` data URIs. It streams text and thinking, rebuilds tool calls from their pieces, and ends with the finish reason, the tool calls with their arguments as raw text (the loop parses them and retries a malformed call once), and the token counts and speed. Dropping the stream closes the request.
 
@@ -141,8 +141,9 @@ Status: **built** in `jarvis-shell` (`Jarvis::assemble`, JAR-62, [ADR-0022](deci
 
 1. The logs start, then Jarvis is assembled. A required service that is missing stops the start, with a message that names it (shown in a message box, JAR-68): the data folder, `config.toml`, `jarvis.db` (opened and migrated), the llama-server program, a model profile and its files in `<data>/models/`, and the system time zone.
 2. The window opens at once. In the background, the orchestrator follows the model server's health, then the model starts on the active profile (`starting`, then `ready`); a typed request is refused (`model_unavailable`) until it is ready.
-3. The assembled `Jarvis` is the Tauri state: the HUD's commands reach its orchestrator, and the HUD subscribes to its event bus (JAR-17).
-4. When the window closes, the model server stops, then the last log lines are written.
+3. The shell also gives the core what it would otherwise read from the system (JAR-61, [ADR-0023](decisions/ADR-0023-core-without-system-access.md)): the wall clock (`SystemClock`, behind the core's `Clock` port), the system's name for the prompt (`OrchestratorConfig::os`) and its time zone. The core reads no file, no clock and no system name.
+4. The assembled `Jarvis` is the Tauri state: the HUD's commands reach its orchestrator, and the HUD subscribes to its event bus (JAR-17).
+5. When the window closes, the model server stops, then the last log lines are written.
 
 Optional services stay off until their ticket, each with a stand-in that says what is missing, never a fake: the voice (`NoVoice`, JAR-12 to JAR-16: the answers are not spoken), the plugins (`NoPlugins`, JAR-7) and the permission gate (`CoreToolsOnly`, JAR-8: only the core's own tools, `ui.show` and `load_skill`, run). The secrets are opened by the feature that needs them.
 
