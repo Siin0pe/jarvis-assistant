@@ -221,7 +221,9 @@ impl Model {
         let mut names = HashSet::new();
         for file in &self.files {
             check_name(id, &file.name)?;
-            if !names.insert(file.name.as_str()) {
+            // Without case: `Tokens.txt` and `tokens.txt` are one file on
+            // Windows and macOS.
+            if !names.insert(file.name.to_ascii_lowercase()) {
                 return Err(invalid(format!(
                     "model {id}: {} is listed twice",
                     file.name
@@ -240,56 +242,79 @@ fn invalid(reason: String) -> ModelsError {
     ModelsError::Invalid(reason)
 }
 
-/// A model id is a folder name on every system: lowercase ASCII letters,
-/// digits, `.`, `_` and `-`, starting with a letter or a digit.
-fn check_id(id: &str) -> Result<()> {
-    let mut bytes = id.bytes();
-    let first_ok = bytes
-        .next()
-        .is_some_and(|b| b.is_ascii_lowercase() || b.is_ascii_digit());
-    if first_ok
-        && bytes.all(|b| {
-            b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'_' | b'-')
-        })
-    {
-        Ok(())
-    } else {
-        Err(invalid(format!(
-            "model id {id:?} is not lowercase letters, digits, '.', '_' and '-'"
-        )))
-    }
-}
+/// Names Windows keeps for devices, whatever the extension (`nul.txt`
+/// too), compared without case.
+const RESERVED_NAMES: [&str; 22] = [
+    "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8",
+    "com9", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
+];
 
-/// A file name stays in its model's folder: ASCII letters, digits, `.`, `_`
-/// and `-`, starting with a letter or a digit (no separator, no `..`, no
-/// hidden file).
-fn check_name(id: &str, name: &str) -> Result<()> {
+/// Whether `name` is a file or folder name on every system: ASCII
+/// letters, digits, `.`, `_` and `-` (`allow_upper` adds uppercase),
+/// starting with a letter or a digit (no separator, no `..`, no hidden
+/// file), not ending with `.` (Windows drops it), and not a device name.
+fn portable_name(name: &str, allow_upper: bool) -> bool {
+    let letter = |b: u8| {
+        b.is_ascii_lowercase() || b.is_ascii_digit() || (allow_upper && b.is_ascii_uppercase())
+    };
     let mut bytes = name.bytes();
-    let first_ok = bytes.next().is_some_and(|b| b.is_ascii_alphanumeric());
-    if first_ok && bytes.all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-')) {
+    let stem = name
+        .split('.')
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    bytes.next().is_some_and(letter)
+        && bytes.all(|b| letter(b) || matches!(b, b'.' | b'_' | b'-'))
+        && !name.ends_with('.')
+        && !RESERVED_NAMES.contains(&stem.as_str())
+}
+
+/// A model id is its folder's name: lowercase.
+fn check_id(id: &str) -> Result<()> {
+    if portable_name(id, false) {
         Ok(())
     } else {
         Err(invalid(format!(
-            "model {id}: file name {name:?} is not letters, digits, '.', '_' and '-'"
+            "model id {id:?} is not a portable lowercase folder name"
         )))
     }
 }
 
-/// `https`, or `http` on the loopback interface only: the digest already
-/// guards the content, TLS keeps what is downloaded private.
-fn check_url(id: &str, url: &str) -> Result<()> {
-    let parsed = reqwest::Url::parse(url)
-        .map_err(|err| invalid(format!("model {id}: address {url:?}: {err}")))?;
-    let loopback = match parsed.host() {
+/// A file name stays in its model's folder.
+fn check_name(id: &str, name: &str) -> Result<()> {
+    if portable_name(name, true) {
+        Ok(())
+    } else {
+        Err(invalid(format!(
+            "model {id}: file name {name:?} is not a portable file name"
+        )))
+    }
+}
+
+/// `https`, or `http` on the loopback interface only (tests, a local
+/// mirror): the digest already guards the content, TLS keeps what is
+/// downloaded private. Redirects are held to the same rule.
+pub(crate) fn allowed_url(url: &reqwest::Url) -> bool {
+    let loopback = match url.host() {
         Some(url::Host::Ipv4(ip)) => ip.is_loopback(),
         Some(url::Host::Ipv6(ip)) => ip.is_loopback(),
         Some(url::Host::Domain(name)) => name == "localhost",
         None => false,
     };
-    match parsed.scheme() {
-        "https" if parsed.host().is_some() => Ok(()),
-        "http" if loopback => Ok(()),
-        _ => Err(invalid(format!("model {id}: address {url:?} is not https"))),
+    match url.scheme() {
+        "https" => url.host().is_some(),
+        "http" => loopback,
+        _ => false,
+    }
+}
+
+fn check_url(id: &str, url: &str) -> Result<()> {
+    let parsed = reqwest::Url::parse(url)
+        .map_err(|err| invalid(format!("model {id}: address {url:?}: {err}")))?;
+    if allowed_url(&parsed) {
+        Ok(())
+    } else {
+        Err(invalid(format!("model {id}: address {url:?} is not https")))
     }
 }
 
@@ -368,6 +393,10 @@ mod tests {
                 "name = \"../silero_vad.onnx\"",
             ),
             ("name = \"silero_vad.onnx\"", "name = \".hidden\""),
+            ("name = \"silero_vad.onnx\"", "name = \"model.\""),
+            ("name = \"silero_vad.onnx\"", "name = \"NUL.txt\""),
+            ("id = \"silero-vad-v5\"", "id = \"com1\""),
+            ("id = \"silero-vad-v5\"", "id = \"vad.\""),
             ("name = \"silero_vad.onnx\"", "name = 'a\\b.onnx'"),
             ("https://example.com/silero", "http://example.com/silero"),
             ("https://example.com/silero", "file:///etc/silero"),
@@ -416,6 +445,7 @@ mod tests {
         let cases = [
             format!("{model}{file}{model}{file}"),
             format!("{model}{file}{file}"),
+            format!("{model}{file}{}", file.replace("a.onnx", "A.onnx")),
             format!("{model}{archive}{}", file.replace("a.onnx", "b.onnx")),
             model.to_owned(),
         ];

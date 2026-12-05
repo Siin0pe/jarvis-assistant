@@ -21,11 +21,15 @@ pub(crate) struct Behaviour {
     pub(crate) ignore_range: bool,
     /// Closes the connection after this many body bytes, once.
     pub(crate) cut_after: Option<usize>,
+    /// Answers `416 Range Not Satisfiable` to a request with a range.
+    pub(crate) refuse_range: bool,
 }
 
 #[derive(Debug, Default)]
 struct State {
     files: HashMap<String, Vec<u8>>,
+    /// Paths answered with a `302` to another address.
+    redirects: HashMap<String, String>,
     behaviour: Behaviour,
     /// The `Range` header of each request, `None` when absent.
     ranges: Vec<Option<String>>,
@@ -62,6 +66,16 @@ impl FileServer {
         format!("{}/{name}", self.base)
     }
 
+    /// Redirects `/<name>` to `location` and returns its address.
+    pub(crate) fn redirect(&self, name: &str, location: &str) -> String {
+        self.state
+            .lock()
+            .unwrap()
+            .redirects
+            .insert(format!("/{name}"), location.to_owned());
+        format!("{}/{name}", self.base)
+    }
+
     pub(crate) fn set(&self, behaviour: Behaviour) {
         self.state.lock().unwrap().behaviour = behaviour;
     }
@@ -93,6 +107,16 @@ async fn serve(mut stream: TcpStream, state: Arc<Mutex<State>>) {
     let (head, body) = 'answer: {
         let mut state = state.lock().unwrap();
         state.ranges.push(range.clone());
+        if let Some(location) = state.redirects.get(&path) {
+            let head = format!(
+                "HTTP/1.1 302 Found\r\nlocation: {location}\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"
+            );
+            break 'answer (head, Vec::new());
+        }
+        if range.is_some() && state.behaviour.refuse_range {
+            let head = "HTTP/1.1 416 Range Not Satisfiable\r\ncontent-length: 0\r\nconnection: close\r\n\r\n";
+            break 'answer (head.to_owned(), Vec::new());
+        }
         let Some(file) = state.files.get(&path).cloned() else {
             let head = "HTTP/1.1 404 Not Found\r\ncontent-length: 0\r\nconnection: close\r\n\r\n";
             break 'answer (head.to_owned(), Vec::new());

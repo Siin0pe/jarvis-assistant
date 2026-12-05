@@ -1,7 +1,7 @@
 //! Unpacks a verified archive into a folder.
 
 use std::fs::{self, File};
-use std::io::{self, BufReader};
+use std::io::{self, BufReader, Read, Write};
 use std::path::{Component, Path, PathBuf};
 
 use bzip2::read::MultiBzDecoder;
@@ -61,7 +61,10 @@ pub(crate) fn tar_bz2(name: &str, archive: &Path, into: &Path) -> Result<()> {
                     fs::create_dir_all(parent).map_err(io_error(parent))?;
                 }
                 let mut out = File::create(&target).map_err(io_error(&target))?;
-                io::copy(&mut entry, &mut out).map_err(unreadable)?;
+                copy(&mut entry, &mut out, &target).map_err(|err| match err {
+                    Copy::Read(err) => unreadable(err),
+                    Copy::Write(err) => err,
+                })?;
                 out.sync_all().map_err(io_error(&target))?;
             }
             _ => {
@@ -76,6 +79,28 @@ pub(crate) fn tar_bz2(name: &str, archive: &Path, into: &Path) -> Result<()> {
         return Err(refuse("the archive is empty".to_owned()));
     }
     Ok(())
+}
+
+/// Why a copy out of the archive stopped.
+enum Copy {
+    /// The archive could not be read: it is broken.
+    Read(io::Error),
+    /// The file could not be written: the disk, not the archive.
+    Write(ModelsError),
+}
+
+/// Copies an entry into `out`, keeping a broken archive apart from a disk
+/// that refuses the write (full, read-only).
+fn copy(entry: &mut impl Read, out: &mut File, target: &Path) -> Result<(), Copy> {
+    let mut buffer = vec![0; 1 << 16];
+    loop {
+        let read = entry.read(&mut buffer).map_err(Copy::Read)?;
+        if read == 0 {
+            return Ok(());
+        }
+        out.write_all(&buffer[..read])
+            .map_err(|err| Copy::Write(io_error(target)(err)))?;
+    }
 }
 
 /// Splits `top/a/b` into `top` and `a/b`. `None` for a path that is not

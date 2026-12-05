@@ -18,6 +18,10 @@ const LOCK_FILE: &str = ".lock";
 const PARTIAL_DIR: &str = ".partial";
 /// In an unpacked model's folder, the SHA-256 of the archive it came from.
 const ARCHIVE_MARKER: &str = ".archive.sha256";
+/// Prefix of the temporary folder an archive is unpacked into.
+const STAGING_PREFIX: &str = ".unpack-";
+/// Prefix of the temporary folder an old version is moved into.
+const OLD_PREFIX: &str = ".old-";
 
 /// What [`Installer::install`] did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -67,8 +71,10 @@ impl Installer {
                 });
             }
         }
+        remove_leftovers(&dest)?;
         let client = reqwest::Client::builder()
             .user_agent(concat!("jarvis-models/", env!("CARGO_PKG_VERSION")))
+            .redirect(redirect_policy())
             .build()
             .map_err(|source| ModelsError::Http {
                 url: String::new(),
@@ -178,32 +184,21 @@ impl Installer {
         }
         let part = self.fetch(model, file).await?;
 
-        let staging = tempfile::Builder::new()
-            .prefix(".unpack-")
-            .tempdir_in(&self.dest)
-            .map_err(io_error(&self.dest))?;
-        let into = staging.path().to_path_buf();
-        let name = file.name.clone();
+        let (dest, name, sha256) = (self.dest.clone(), file.name.clone(), file.sha256);
         let archive = part.clone();
-        tokio::task::spawn_blocking(move || match unpack {
-            Unpack::TarBz2 => unpack::tar_bz2(&name, &archive, &into),
+        tokio::task::spawn_blocking(move || {
+            replace_with_archive(&dest, &dir, &name, &archive, unpack, sha256)
         })
         .await
         .map_err(|err| ModelsError::Archive {
             name: file.name.clone(),
             reason: err.to_string(),
         })??;
-        write_synced(
-            &staging.path().join(ARCHIVE_MARKER),
-            &file.sha256.to_string(),
-        )?;
-
-        if dir.exists() {
-            fs::remove_dir_all(&dir).map_err(io_error(&dir))?;
+        // Installed: a partial file left behind (held open by an antivirus)
+        // only costs space, it does not undo the install.
+        if let Err(err) = fs::remove_file(&part) {
+            warn!(model = %model.id, error = %err, "the downloaded archive could not be deleted");
         }
-        let unpacked = staging.keep();
-        fs::rename(&unpacked, &dir).map_err(io_error(&dir))?;
-        fs::remove_file(&part).map_err(io_error(&part))?;
         self.clean_partial(model);
         info!(model = %model.id, file = %file.name, "installed");
         Ok(Outcome::Installed)
@@ -227,6 +222,20 @@ impl Installer {
             debug!(model = %model.id, error = %err, "partial folder kept");
         }
     }
+}
+
+/// Follows at most 10 redirects (reqwest's default), never to an address
+/// the manifest could not hold: a redirect to plain `http` is refused.
+fn redirect_policy() -> reqwest::redirect::Policy {
+    reqwest::redirect::Policy::custom(|attempt| {
+        if attempt.previous().len() >= 10 {
+            attempt.error("too many redirects")
+        } else if crate::manifest::allowed_url(attempt.url()) {
+            attempt.follow()
+        } else {
+            attempt.error("redirect to an address that is not https")
+        }
+    })
 }
 
 /// Whether `path` holds exactly `file`: same size, then same SHA-256.
@@ -260,6 +269,74 @@ fn matches(path: &Path, file: &ModelFile) -> Result<bool> {
         warn!(file = %file.name, "the installed file is corrupted, replacing it");
     }
     Ok(actual == file.sha256)
+}
+
+/// Unpacks `archive` into a temporary folder, then swaps it with `dir`:
+/// the old folder is moved aside, the new one renamed in, and only then is
+/// the old one deleted. If the rename fails, the old folder is put back,
+/// and the temporary folders are deleted when dropped.
+fn replace_with_archive(
+    dest: &Path,
+    dir: &Path,
+    name: &str,
+    archive: &Path,
+    unpack: Unpack,
+    sha256: Sha256Digest,
+) -> Result<()> {
+    let staging = temp_dir(dest, STAGING_PREFIX)?;
+    match unpack {
+        Unpack::TarBz2 => unpack::tar_bz2(name, archive, staging.path())?,
+    }
+    // Written last: a folder without it is never taken as installed.
+    write_synced(&staging.path().join(ARCHIVE_MARKER), &sha256.to_string())?;
+
+    let old = temp_dir(dest, OLD_PREFIX)?;
+    let aside = old.path().join("model");
+    let moved_aside = match fs::rename(dir, &aside) {
+        Ok(()) => true,
+        Err(err) if err.kind() == io::ErrorKind::NotFound => false,
+        Err(source) => {
+            return Err(ModelsError::Io {
+                path: dir.to_owned(),
+                source,
+            });
+        }
+    };
+    if let Err(source) = fs::rename(staging.path(), dir) {
+        if moved_aside && let Err(err) = fs::rename(&aside, dir) {
+            warn!(error = %err, "the old model folder could not be put back");
+        }
+        return Err(ModelsError::Io {
+            path: dir.to_owned(),
+            source,
+        });
+    }
+    // `staging` is now `dir`: dropping it finds nothing to delete. `old`
+    // deletes the old version.
+    Ok(())
+}
+
+fn temp_dir(dest: &Path, prefix: &str) -> Result<tempfile::TempDir> {
+    tempfile::Builder::new()
+        .prefix(prefix)
+        .tempdir_in(dest)
+        .map_err(io_error(dest))
+}
+
+/// Deletes the temporary folders a run killed mid-install left in `dest`.
+fn remove_leftovers(dest: &Path) -> Result<()> {
+    for entry in fs::read_dir(dest).map_err(io_error(dest))? {
+        let entry = entry.map_err(io_error(dest))?;
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if name.starts_with(STAGING_PREFIX) || name.starts_with(OLD_PREFIX) {
+            let path = entry.path();
+            if let Err(err) = fs::remove_dir_all(&path) {
+                warn!(path = %path.display(), error = %err, "a leftover folder could not be deleted");
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Writes `text` to a new file and flushes it to the disk.

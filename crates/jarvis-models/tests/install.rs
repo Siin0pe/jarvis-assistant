@@ -184,11 +184,114 @@ async fn a_server_ignoring_the_range_restarts_the_file() {
     server.set(Behaviour {
         cut_after: Some(10_000),
         ignore_range: true,
+        ..Behaviour::default()
     });
     installer.install(&model).await.unwrap_err();
 
     assert_eq!(installer.install(&model).await.unwrap(), Outcome::Installed);
     assert_eq!(fs::read(dest.path().join("vad/vad.onnx")).unwrap(), bytes);
+}
+
+#[tokio::test]
+async fn a_refused_resume_starts_the_file_over() {
+    let server = FileServer::start().await;
+    let bytes = content(30_000);
+    let model = model(
+        "vad",
+        vec![file(
+            "vad.onnx",
+            server.put("vad.onnx", bytes.clone()),
+            &bytes,
+        )],
+    );
+    let dest = tempfile::tempdir().unwrap();
+    let installer = Installer::open(dest.path()).unwrap();
+    server.set(Behaviour {
+        cut_after: Some(10_000),
+        refuse_range: true,
+        ..Behaviour::default()
+    });
+    installer.install(&model).await.unwrap_err();
+
+    assert_eq!(installer.install(&model).await.unwrap(), Outcome::Installed);
+    assert_eq!(
+        server.ranges(),
+        [None, Some("bytes=10000-".to_owned()), None],
+        "no restart without a range after the 416"
+    );
+    assert_eq!(fs::read(dest.path().join("vad/vad.onnx")).unwrap(), bytes);
+}
+
+#[tokio::test]
+async fn a_resume_on_stale_bytes_starts_the_file_over() {
+    let server = FileServer::start().await;
+    let bytes = content(30_000);
+    let model = model(
+        "vad",
+        vec![file(
+            "vad.onnx",
+            server.put("vad.onnx", bytes.clone()),
+            &bytes,
+        )],
+    );
+    let dest = tempfile::tempdir().unwrap();
+    // The start of an older version of the file, left by an earlier run.
+    let partial = dest.path().join(".partial/vad");
+    fs::create_dir_all(&partial).unwrap();
+    fs::write(partial.join("vad.onnx.part"), vec![0xaa; 5_000]).unwrap();
+    let installer = Installer::open(dest.path()).unwrap();
+
+    assert_eq!(installer.install(&model).await.unwrap(), Outcome::Installed);
+    assert_eq!(server.ranges(), [Some("bytes=5000-".to_owned()), None]);
+    assert_eq!(fs::read(dest.path().join("vad/vad.onnx")).unwrap(), bytes);
+}
+
+#[tokio::test]
+async fn a_redirect_to_plain_http_is_refused() {
+    let server = FileServer::start().await;
+    let bytes = content(100);
+    let url = server.redirect("vad.onnx", "http://example.com/vad.onnx");
+    let model = model("vad", vec![file("vad.onnx", url, &bytes)]);
+    let dest = tempfile::tempdir().unwrap();
+    let installer = Installer::open(dest.path()).unwrap();
+
+    let err = installer.install(&model).await.unwrap_err();
+
+    assert!(
+        matches!(&err, ModelsError::Http { source, .. } if source.is_redirect()),
+        "{err:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_redirect_within_the_rule_is_followed() {
+    let server = FileServer::start().await;
+    let bytes = content(100);
+    let target = server.put("real.onnx", bytes.clone());
+    let url = server.redirect("vad.onnx", &target);
+    let model = model("vad", vec![file("vad.onnx", url, &bytes)]);
+    let dest = tempfile::tempdir().unwrap();
+    let installer = Installer::open(dest.path()).unwrap();
+
+    assert_eq!(installer.install(&model).await.unwrap(), Outcome::Installed);
+}
+
+#[tokio::test]
+async fn folders_left_by_a_killed_run_are_deleted_at_open() {
+    let dest = tempfile::tempdir().unwrap();
+    for leftover in [".unpack-abc/model", ".old-def/model"] {
+        fs::create_dir_all(dest.path().join(leftover)).unwrap();
+    }
+    fs::create_dir_all(dest.path().join("vad")).unwrap();
+
+    let _installer = Installer::open(dest.path()).unwrap();
+
+    assert!(!dest.path().join(".unpack-abc").exists());
+    assert!(!dest.path().join(".old-def").exists());
+    assert!(
+        dest.path().join("vad").exists(),
+        "a model folder was deleted"
+    );
 }
 
 #[tokio::test]

@@ -9,7 +9,7 @@ use reqwest::header::{CONTENT_RANGE, RANGE};
 use sha2::{Digest, Sha256};
 use tokio::fs::{File, OpenOptions};
 use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
-use tracing::{debug, info};
+use tracing::{debug, info, warn};
 
 use crate::error::{ModelsError, Result, io_error};
 use crate::manifest::{ModelFile, Sha256Digest};
@@ -35,7 +35,49 @@ const READ_CHUNK: usize = 1 << 20;
 ///   manifest says (`part` is deleted), or fewer (`part` is kept).
 /// - [`ModelsError::ChecksumMismatch`] when the file is complete but not the
 ///   one in the manifest: `part` is deleted.
+///
+/// A resume that fails (the server refuses the range, or the resumed file
+/// has another SHA-256) is tried once more from the first byte.
 pub(crate) async fn fetch(client: &reqwest::Client, file: &ModelFile, part: &Path) -> Result<()> {
+    let resuming = tokio::fs::metadata(part)
+        .await
+        .is_ok_and(|meta| meta.len() > 0);
+    match attempt(client, file, part).await {
+        Ok(Attempt::Done) => Ok(()),
+        // The bytes kept could not be resumed, or were not the start of
+        // this file (an older version, a power loss): one more try from the
+        // first byte, the partial file being deleted.
+        Ok(Attempt::Restart) => restart(client, file, part).await,
+        Err(ModelsError::ChecksumMismatch { .. }) if resuming => {
+            warn!(file = %file.name, "the resumed file is not the manifest's, starting over");
+            restart(client, file, part).await
+        }
+        Err(err) => Err(err),
+    }
+}
+
+/// Downloads `file` from its first byte, `part` having been deleted.
+async fn restart(client: &reqwest::Client, file: &ModelFile, part: &Path) -> Result<()> {
+    match attempt(client, file, part).await? {
+        Attempt::Done => Ok(()),
+        // Without a partial file no range is asked for, so no restart.
+        Attempt::Restart => Err(ModelsError::SizeMismatch {
+            name: file.name.clone(),
+            expected: file.size,
+            actual: 0,
+        }),
+    }
+}
+
+/// How one try ended.
+enum Attempt {
+    Done,
+    /// The server refused to resume (`416`, or a `206` that starts
+    /// elsewhere): the partial file was deleted.
+    Restart,
+}
+
+async fn attempt(client: &reqwest::Client, file: &ModelFile, part: &Path) -> Result<Attempt> {
     let mut out = OpenOptions::new()
         .read(true)
         .write(true)
@@ -63,6 +105,12 @@ pub(crate) async fn fetch(client: &reqwest::Client, file: &ModelFile, part: &Pat
         match response.status() {
             StatusCode::PARTIAL_CONTENT if have > 0 && resumes_at(&response, have) => {
                 info!(file = %file.name, from = have, "resuming download");
+            }
+            StatusCode::PARTIAL_CONTENT | StatusCode::RANGE_NOT_SATISFIABLE if have > 0 => {
+                debug!(file = %file.name, from = have, "the server cannot resume");
+                drop(out);
+                remove(part).await?;
+                return Ok(Attempt::Restart);
             }
             StatusCode::OK => {
                 if have > 0 {
@@ -114,7 +162,7 @@ pub(crate) async fn fetch(client: &reqwest::Client, file: &ModelFile, part: &Pat
         });
     }
     out.sync_all().await.map_err(io_error(part))?;
-    Ok(())
+    Ok(Attempt::Done)
 }
 
 /// Hashes the first `len` bytes of `out`, the part of the file an earlier
