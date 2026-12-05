@@ -25,6 +25,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0018](ADR-0018-profile-manager.md) | Profile manager: `ProfileStore` port, switch in the background, fallback with a spoken notice | Accepted |
 | [0019](ADR-0019-renovate-dependency-updates.md) | Automatic dependency updates with Renovate: Cargo, npm and GitHub Actions, Tauri grouped | Accepted |
 | [0020](ADR-0020-llama-server-kill-on-linux-and-macos.md) | llama-server killed with its process group on Linux and macOS, and with Jarvis on Linux (`PR_SET_PDEATHSIG`); macOS degraded | Accepted |
+| [0021](ADR-0021-quieter-renovate.md) | A weekly, grouped Renovate: Monday mornings, minor and patch in one pull request, 3 days' release age, rebase on conflict only, MSRV holds | Accepted |
 
 ## Template
 
