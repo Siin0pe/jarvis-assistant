@@ -7,7 +7,8 @@ use std::sync::{Arc, Weak};
 use jarvis_protocol::{Event, UserInput, VoiceEvent};
 use tokio::task::JoinHandle;
 
-use super::{Orchestrator, utterance};
+use super::Orchestrator;
+use crate::DirectCommand;
 
 impl Orchestrator {
     /// Starts listening to the voice's events. `None` when they were taken
@@ -36,7 +37,13 @@ impl Orchestrator {
                 lang,
                 speech_end_ms,
             } => {
-                if utterance::is_stop(&text) {
+                // A stop is handled here, never sent to the model: it would
+                // answer « stop » with a sentence. The other direct commands
+                // are recognized but not run yet, so they still go to the
+                // model: pause and end of session with the listening states
+                // (JAR-106), closing the follow-up window with its timer
+                // (JAR-107), repeat, shorter and yes / no (JAR-114).
+                if DirectCommand::recognize(&text) == Some(DirectCommand::Interrupt) {
                     self.interrupt_current().await;
                 } else {
                     self.start(UserInput::Voice { text, lang }, Some(speech_end_ms))

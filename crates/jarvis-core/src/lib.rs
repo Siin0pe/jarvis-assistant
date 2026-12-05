@@ -1,8 +1,9 @@
 //! Jarvis agent engine.
 //!
 //! Hosts the [`Orchestrator`], which conducts the turns and publishes them on
-//! the [`EventBus`] (JAR-47), the agent loop, [`AgentLoop`] (JAR-46), and the
-//! sentence splitter for the voice (JAR-45). Will host the model profiles
+//! the [`EventBus`] (JAR-47), the agent loop, [`AgentLoop`] (JAR-46), the
+//! sentence splitter for the voice (JAR-45) and the direct commands of an
+//! utterance, [`DirectCommand`] (JAR-113). Will host the model profiles
 //! (JAR-43), the tool registry (JAR-7), the permission gate (JAR-8),
 //! sessions and memory.
 //!
@@ -18,6 +19,7 @@
 
 mod agent;
 mod clock;
+mod direct_command;
 mod events;
 mod orchestrator;
 mod profiles;
@@ -27,6 +29,7 @@ mod ui_show;
 pub use agent::{
     AgentLoop, CoreToolsOnly, NoPlugins, PlanGate, RegisteredTool, Reviewed, ToolExecutor, Verdict,
 };
+pub use direct_command::DirectCommand;
 pub use events::EventBus;
 pub use jarvis_protocol::PROTOCOL_VERSION;
 pub use orchestrator::{Clock, Orchestrator, OrchestratorConfig, Profiles};
