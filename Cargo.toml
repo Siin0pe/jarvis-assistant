@@ -8,6 +8,7 @@ members = [
     "crates/jarvis-model",
     "crates/jarvis-models",
     "crates/jarvis-cli",
+    "crates/jarvis-bench",
     "crates/jarvis-shell/src-tauri",
 ]
 
@@ -91,6 +92,10 @@ process-wrap = { version = "11", default-features = false, features = [
 ] }
 # The signal numbers of the system (`SIGKILL`), for `process-wrap` on Linux.
 libc = "0.2"
+# Processes and CPU of the machine: the tree kill test of `jarvis-model` on
+# Windows, the CPU and memory of a bench (JAR-83). 0.38: the last version
+# that builds with Rust 1.92, the MSRV (0.39 needs 1.95).
+sysinfo = { version = "0.38", default-features = false }
 
 # Voice (JAR-81): speech detection, recognition and synthesis on ONNX
 # Runtime. Linked statically (ADR-0024); CI gives the verified libraries in

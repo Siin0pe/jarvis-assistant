@@ -27,6 +27,7 @@ crates/
   jarvis-model/       starts and supervises the local llama-server, streams chat with it
   jarvis-models/      model manifest (models.lock) and checked model downloads
   jarvis-cli/         `jarvis` command-line client
+  jarvis-bench/       voice benches: replays audio files into an engine and measures it
   jarvis-shell/       Tauri 2 app and HUD (Svelte 5 + Vite)
 plugins/              built-in plugins
 models.lock           model manifest: address, size and SHA-256 of each model file
