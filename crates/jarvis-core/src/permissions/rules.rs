@@ -36,11 +36,17 @@ impl Rules {
     }
 
     /// The effect of the rules matching `call`, `None` when none does. A
-    /// `deny` rule wins over an `allow` one.
-    pub(super) fn effect(&self, call: &ToolCall) -> Option<Decision> {
+    /// `deny` rule wins over an `allow` one. A rule its tool's `policy`
+    /// refuses (`PermissionRule::check`: « always allow » on a whole tool
+    /// that asks for confirmation) counts for nothing: the call is asked.
+    /// It is checked here, at each call, because a rule can be read from
+    /// `permissions.toml` before its plugin, and so its policy, is known.
+    pub(super) fn effect(&self, call: &ToolCall, policy: &ToolPolicy) -> Option<Decision> {
         self.0
             .iter()
-            .filter(|(rule, glob)| matches(rule, glob.as_ref(), call))
+            .filter(|(rule, glob)| {
+                matches(rule, glob.as_ref(), call) && rule.check(Some(policy)).is_ok()
+            })
             .map(|(rule, _)| rule.effect)
             .max_by_key(|effect| *effect == Decision::Deny)
     }
@@ -153,7 +159,8 @@ mod tests {
     }
 
     fn effect(rules: &[PermissionRule], call: &ToolCall) -> Option<Decision> {
-        Rules::compile(rules).unwrap().effect(call)
+        let policy = policy(None, &["/path"]);
+        Rules::compile(rules).unwrap().effect(call, &policy)
     }
 
     #[test]
@@ -173,6 +180,17 @@ mod tests {
         assert_eq!(effect(&rules, &inside), Some(Decision::Allow));
         assert_eq!(effect(&rules, &below), None);
         assert_eq!(effect(&rules, &other_tool), None);
+    }
+
+    #[test]
+    fn an_allow_on_a_whole_confirmed_tool_counts_for_nothing() {
+        let rules = Rules::compile(&[rule("files.delete", None, None, Decision::Allow)]).unwrap();
+        let any = call("files.delete", json!({ "path": "/home/me/a.txt" }));
+        let confirmed = policy(Some(PermissionReason::DeleteFile), &["/path"]);
+        assert_eq!(rules.effect(&any, &confirmed), None);
+        // A tool asked only by the validation mode may be allowed whole.
+        let unconfirmed = policy(None, &["/path"]);
+        assert_eq!(rules.effect(&any, &unconfirmed), Some(Decision::Allow));
     }
 
     #[test]

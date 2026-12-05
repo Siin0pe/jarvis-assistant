@@ -19,9 +19,9 @@ use std::sync::Arc;
 use arc_swap::ArcSwap;
 use async_trait::async_trait;
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Event, Notice, NoticeId, NoticeLevel,
-    PermissionSettings, PermissionStore, PlanId, PlannedCall, PluginId, ToolCall, ToolCallId,
-    ToolPlan, ToolPolicy, TurnId, UserDecision,
+    Command, CommandError, CommandOutcome, Event, NoticeLevel, PermissionSettings, PermissionStore,
+    PlanId, PlannedCall, PluginId, ToolCall, ToolCallId, ToolPlan, ToolPolicy, TurnId,
+    UserDecision,
 };
 use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
@@ -262,15 +262,11 @@ impl PermissionGate {
             Err(err) => err.to_string(),
         };
         tracing::warn!(%error, "permission settings not saved");
-        let notice = Notice {
-            id: NoticeId::new(Uuid::now_v7().to_string()),
-            plugin_id: None,
-            level: NoticeLevel::Warning,
-            text: "Les autorisations n'ont pas pu être enregistrées : elles valent jusqu'à la fermeture de Jarvis.".to_owned(),
-            spoken: false,
-            actions: Vec::new(),
-        };
-        self.inner.bus.publish(None, Event::Notice { notice });
+        self.inner.bus.notify(
+            NoticeLevel::Warning,
+            "Les autorisations n'ont pas pu être enregistrées : elles valent jusqu'à la fermeture de Jarvis.".to_owned(),
+            false,
+        );
     }
 }
 

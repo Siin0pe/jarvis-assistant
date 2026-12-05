@@ -18,7 +18,8 @@ use jarvis_protocol::{
     CommandError, Event, EventEnvelope, Lang, ModelEndpoint, ModelError, ModelHealth, ModelProfile,
     ModelProfileId, ModelServer, NoticeLevel, ProfileKind,
 };
-use tokio::sync::{mpsc, watch};
+use tokio::sync::broadcast;
+use tokio::sync::watch;
 
 fn profile(name: &str) -> ModelProfile {
     ModelProfile {
@@ -44,7 +45,7 @@ struct Setup {
     manager: ProfileManager,
     server: Arc<MockModelServer>,
     store: Arc<MockProfileStore>,
-    events: mpsc::UnboundedReceiver<EventEnvelope>,
+    events: broadcast::Receiver<EventEnvelope>,
 }
 
 /// `standard` and `light`, with `active` saved.
@@ -68,7 +69,7 @@ fn setup(active: Option<&str>) -> Setup {
 
 /// The next event that `wanted` accepts, within 5 s.
 async fn next_event(
-    events: &mut mpsc::UnboundedReceiver<EventEnvelope>,
+    events: &mut broadcast::Receiver<EventEnvelope>,
     wanted: impl Fn(&Event) -> bool,
 ) -> Event {
     tokio::time::timeout(Duration::from_secs(5), async {

@@ -42,7 +42,7 @@ Design principles (spec §5):
 | Crate | Kind | Role | Status |
 |---|---|---|---|
 | `jarvis-protocol` | lib | Shared types, events and traits (`Engine`, `VoiceLink`, `ModelServer`, `ChatModel`) and mocks. Source of the TypeScript bindings | Built (JAR-2). Mocks behind the `mock` feature |
-| `jarvis-core` | lib | Orchestrator, session manager, event bus, agent loop, sentence splitter, tool registry, permission gate, plugin host, model profiles, memory | Orchestrator and event bus (JAR-47), agent loop (JAR-46), sentence splitter (JAR-45) and `ProfileManager` (JAR-43) built. Content: JAR-7 to JAR-10 |
+| `jarvis-core` | lib | Orchestrator, session manager, event bus, agent loop, sentence splitter, tool registry, permission gate, plugin host, model profiles, memory | Orchestrator and event bus (JAR-47), agent loop (JAR-46), sentence splitter (JAR-45), `ProfileManager` (JAR-43) and permission gate (JAR-8) built. Content: JAR-7 to JAR-10 |
 | `jarvis-storage` | lib | Data folder, `config.toml` and `permissions.toml`, SQLite database of sessions, turns and memory, secrets in the system credential store, the application's logs | Built (JAR-4; Linux and macOS stores by JAR-39; logs by JAR-60) |
 | `jarvis-model` | lib | `LlamaServerManager`: starts, watches and restarts the local llama-server ([ADR-0013](decisions/ADR-0013-model-server-supervision.md)). `LlamaClient`: streamed chat requests to it; `LocalModel`: both behind the `ChatModel` trait | Built (JAR-5, JAR-44) |
 | `jarvis-models` | lib and bin `jarvis-models` | The model manifest `models.lock` (address, size, SHA-256 of each file) and the checked, resumable download of the models into `<data>/models/<id>/`; the `jarvis-models` development tool fetches them for the benches and the CI | Built (JAR-82). The first-run download reuses it: JAR-37 |
@@ -86,7 +86,7 @@ Main domain types (spec §7): `Session`, `Turn`, `ToolCall`, `TurnStatus` (runni
 
 ## A turn
 
-Status: **built** in `jarvis-core` (`Orchestrator`, `EventBus`, JAR-47; [ADR-0016](decisions/ADR-0016-orchestrator-and-event-bus.md)), with the voice's events (`voice.final`, stop, barge-in, `tts.*`) and the turn, speech and profile commands wired, the session in memory until JAR-9 and the permission gate to come (JAR-8). The real loop is interrupted within 200 ms in `tests/orchestrator.rs`.
+Status: **built** in `jarvis-core` (`Orchestrator`, `EventBus`, JAR-47; [ADR-0016](decisions/ADR-0016-orchestrator-and-event-bus.md); the bus bounded to 1,024 events, [ADR-0027](decisions/ADR-0027-bounded-event-bus.md)), with the voice's events (`voice.final`, stop, barge-in, `tts.*`) and the turn, speech and profile commands wired, the session in memory until JAR-9 and the permission gate built (JAR-8, [ADR-0024](decisions/ADR-0024-permission-gate.md)). The real loop is interrupted within 200 ms in `tests/orchestrator.rs`.
 
 1. A final utterance (`voice.final`) or typed input creates a `Turn`; `turn.started` is published.
 2. Plugins subscribed to `turn.before` may add context (read-only).

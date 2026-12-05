@@ -23,7 +23,7 @@ use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Decision, Engine, Event, PermissionRule,
     PermissionSettings, UserDecision, ValidationMode,
 };
-use support::{decide, next_card, ran, settings, setup};
+use support::{decide, next_card, ran, settings, setup, setup_with};
 use tokio_util::sync::CancellationToken;
 
 #[tokio::test]
@@ -299,4 +299,50 @@ async fn a_rule_that_is_not_a_valid_glob_is_refused() {
             error: CommandError::InvalidArgument { .. }
         }
     ));
+}
+
+#[tokio::test]
+async fn a_whole_confirmed_tool_allowed_in_the_file_is_still_asked() {
+    // `permissions.toml` is read before the plugins, so before their
+    // policies: « always allow » on a whole tool that asks for confirmation
+    // must not count once the policy is known (ADR-0007).
+    let mut s = setup_with(
+        vec![
+            calls(&[("files.delete", r#"{"path":"/real/a.txt"}"#)]),
+            says(&["d'accord"]),
+        ],
+        PermissionSettings {
+            rules: vec![PermissionRule {
+                tool: "files.delete".to_owned(),
+                argument: None,
+                pattern: None,
+                effect: Decision::Allow,
+            }],
+            ..settings(ValidationMode::Sensitive)
+        },
+    )
+    .await;
+    let turn = tokio::spawn({
+        let engine = Arc::clone(&s.engine);
+        async move { run(&engine, context("supprime a.txt", vec![])).await }
+    });
+    let plan = next_card(&mut s.events).await;
+    decide(&s.gate, &plan, UserDecision::Deny, Vec::new()).await;
+    turn.await.unwrap();
+    assert_eq!(ran(&s.tools), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn a_missing_path_argument_runs_nothing() {
+    // A tool could fall back on a folder of its own choice: the gate never
+    // allows a path it did not see.
+    let s = setup(
+        vec![calls(&[("files.read", "{}")]), says(&["ok"])],
+        ValidationMode::Off,
+    )
+    .await;
+    run(&s.engine, context("lis", vec![])).await;
+    assert_eq!(s.tools.calls.lock().unwrap().len(), 0);
+    let result = text_of(s.model.requests()[1].messages.last().unwrap());
+    assert!(result.contains("/path is missing"), "{result}");
 }

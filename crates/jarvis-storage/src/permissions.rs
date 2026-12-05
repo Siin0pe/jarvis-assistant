@@ -7,13 +7,17 @@ use std::path::PathBuf;
 
 use jarvis_protocol::{PermissionSettings, PermissionStore, StoreError};
 use parking_lot::Mutex;
+use toml_edit::DocumentMut;
 
-use crate::config::save_permissions;
+use crate::StorageError;
+use crate::config;
 
 /// The `permissions.toml` of the data folder.
 ///
-/// The records are made one at a time: Windows refuses two renames over the
-/// same file at once (`AGENTS.md`).
+/// A record replaces the settings' keys and leaves the rest of the file as
+/// it was, its comments included (ADR-0026). The records are made one at a
+/// time: Windows refuses two renames over the same file at once
+/// (`AGENTS.md`).
 #[derive(Debug)]
 pub struct ConfigPermissions {
     path: PathBuf,
@@ -31,9 +35,34 @@ impl ConfigPermissions {
 }
 
 impl PermissionStore for ConfigPermissions {
+    /// A file Jarvis could not start from is refused, never overwritten.
     fn save(&self, settings: &PermissionSettings) -> Result<(), StoreError> {
         let _one_at_a_time = self.write.lock();
-        save_permissions(&self.path, settings).map_err(|err| StoreError::Write(err.to_string()))
+        let storage_error = |err: StorageError| StoreError::Write(err.to_string());
+        let toml_error = |err: toml_edit::TomlError| {
+            StoreError::Write(format!("{}: {err}", self.path.display()))
+        };
+        // Read once: the text checked is the text edited.
+        let text = config::read_text(&self.path).map_err(storage_error)?;
+        if let Some(text) = &text {
+            config::parse_toml::<PermissionSettings>(&self.path, text).map_err(storage_error)?;
+        }
+        let mut document: DocumentMut = text.unwrap_or_default().parse().map_err(toml_error)?;
+        let fresh: DocumentMut = toml::to_string(settings)
+            .map_err(|err| StoreError::Write(err.to_string()))?
+            .parse()
+            .map_err(toml_error)?;
+        for (key, item) in fresh.iter() {
+            // The value only: the key keeps its comments (`insert` would
+            // replace the key too, and the comments above it).
+            match document.get_mut(key) {
+                Some(slot) => *slot = item.clone(),
+                None => {
+                    document.insert(key, item.clone());
+                }
+            }
+        }
+        config::write_text(&self.path, &document.to_string()).map_err(storage_error)
     }
 }
 
@@ -80,6 +109,41 @@ mod tests {
             }
         });
         assert!(load_permissions(&path).unwrap().is_some());
+    }
+
+    #[test]
+    fn a_record_keeps_the_comments_of_the_file() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("permissions.toml");
+        let store = ConfigPermissions::new(&path);
+        store.save(&settings(1)).unwrap();
+        let commented = format!(
+            "# My rules: ask before anything.\n{}",
+            std::fs::read_to_string(&path).unwrap()
+        );
+        std::fs::write(&path, commented).unwrap();
+        store.save(&settings(2)).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(
+            text.starts_with("# My rules: ask before anything.\n"),
+            "{text}"
+        );
+        assert_eq!(load_permissions(&path).unwrap(), Some(settings(2)));
+    }
+
+    #[test]
+    fn an_unreadable_file_is_an_error_and_is_kept() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("permissions.toml");
+        std::fs::write(&path, "revision = \"one\"\n").unwrap();
+        let err = ConfigPermissions::new(&path)
+            .save(&settings(0))
+            .unwrap_err();
+        assert!(matches!(err, StoreError::Write(_)), "{err}");
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            "revision = \"one\"\n"
+        );
     }
 
     #[test]

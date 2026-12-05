@@ -17,14 +17,14 @@ use jarvis_protocol::{
     CommandError, Engine, Event, EventEnvelope, Lang, ModelProfile, ModelProfileId, TurnId,
     UserInput, VoiceLink,
 };
-use tokio::sync::mpsc;
+use tokio::sync::broadcast;
 
 use crate::fakes::{self, Answer, FakeGate, FakeTools, MockChatModel};
 
 /// An orchestrator and what a test looks at.
 pub(crate) struct Setup<V = MockVoiceLink> {
     pub(crate) orchestrator: Arc<Orchestrator>,
-    pub(crate) events: mpsc::UnboundedReceiver<EventEnvelope>,
+    pub(crate) events: broadcast::Receiver<EventEnvelope>,
     pub(crate) voice: Arc<V>,
     pub(crate) model: Arc<MockChatModel>,
     pub(crate) tools: Arc<FakeTools>,
@@ -103,7 +103,7 @@ pub(crate) fn setup_with<V: VoiceLink + 'static>(
 /// An orchestrator over `engine`, with the mock voice, voice off.
 pub(crate) fn setup_engine(
     engine: Arc<dyn Engine>,
-) -> (Arc<Orchestrator>, mpsc::UnboundedReceiver<EventEnvelope>) {
+) -> (Arc<Orchestrator>, broadcast::Receiver<EventEnvelope>) {
     let (orchestrator, events, _voice) = setup_engine_with_voice(engine, false);
     (orchestrator, events)
 }
@@ -114,7 +114,7 @@ pub(crate) fn setup_engine_with_voice(
     voice_output: bool,
 ) -> (
     Arc<Orchestrator>,
-    mpsc::UnboundedReceiver<EventEnvelope>,
+    broadcast::Receiver<EventEnvelope>,
     Arc<MockVoiceLink>,
 ) {
     let bus = EventBus::new();
@@ -138,7 +138,7 @@ pub(crate) fn ask(text: &str) -> UserInput {
 }
 
 /// The next event, within 5 s.
-pub(crate) async fn next(events: &mut mpsc::UnboundedReceiver<EventEnvelope>) -> EventEnvelope {
+pub(crate) async fn next(events: &mut broadcast::Receiver<EventEnvelope>) -> EventEnvelope {
     tokio::time::timeout(Duration::from_secs(5), events.recv())
         .await
         .expect("no event")
@@ -147,7 +147,7 @@ pub(crate) async fn next(events: &mut mpsc::UnboundedReceiver<EventEnvelope>) ->
 
 /// Events until the first that `wanted` accepts, included.
 pub(crate) async fn until(
-    events: &mut mpsc::UnboundedReceiver<EventEnvelope>,
+    events: &mut broadcast::Receiver<EventEnvelope>,
     wanted: impl Fn(&EventEnvelope) -> bool,
 ) -> Vec<EventEnvelope> {
     let mut seen = Vec::new();
@@ -163,7 +163,7 @@ pub(crate) async fn until(
 
 /// Events until the `turn.ended` of `turn_id`, included.
 pub(crate) async fn until_ended(
-    events: &mut mpsc::UnboundedReceiver<EventEnvelope>,
+    events: &mut broadcast::Receiver<EventEnvelope>,
     turn_id: &TurnId,
 ) -> Vec<EventEnvelope> {
     until(events, |envelope| {

@@ -91,15 +91,6 @@ pub fn load_permissions(path: &Path) -> Result<Option<PermissionSettings>> {
     read_toml(path)
 }
 
-/// Writes `permissions.toml`, replacing it atomically.
-///
-/// # Errors
-///
-/// [`StorageError::TomlWrite`] or [`StorageError::Io`].
-pub fn save_permissions(path: &Path, settings: &PermissionSettings) -> Result<()> {
-    write_toml(path, settings)
-}
-
 fn read_toml<T: DeserializeOwned>(path: &Path) -> Result<Option<T>> {
     read_text(path)?
         .map(|text| parse_toml(path, &text))
@@ -171,7 +162,7 @@ fn io_error(path: &Path, source: io::Error) -> StorageError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use jarvis_protocol::{ProfileKind, ValidationMode};
+    use jarvis_protocol::ProfileKind;
 
     fn profile() -> ModelProfile {
         ModelProfile {
@@ -355,17 +346,9 @@ reducedMotion = false
     }
 
     #[test]
-    fn permissions_round_trip() {
+    fn a_missing_permissions_file_is_none() {
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join("permissions.toml");
         assert_eq!(load_permissions(&path).unwrap(), None);
-        let settings = PermissionSettings {
-            revision: 3,
-            validation: ValidationMode::default(),
-            rules: Vec::new(),
-            protected_folders: vec![r"C:\Windows".into()],
-        };
-        save_permissions(&path, &settings).unwrap();
-        assert_eq!(load_permissions(&path).unwrap(), Some(settings));
     }
 }

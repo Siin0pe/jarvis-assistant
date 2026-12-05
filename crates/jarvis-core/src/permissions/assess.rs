@@ -63,8 +63,10 @@ pub(super) fn assess(
     // Rule 1, on the canonical paths, which are also what the tool gets.
     let mut canonical_paths = Vec::with_capacity(policy.paths.len());
     for pointer in &policy.paths {
+        // A path the gate did not see is never allowed: a tool could fall
+        // back on a folder of its own choice, protected or not.
         let Some(value) = call.arguments.pointer(pointer) else {
-            continue;
+            return refused(call, format!("the path argument {pointer} is missing"));
         };
         let Some(path) = value.as_str() else {
             return refused(call, format!("the argument {pointer} is not a path"));
@@ -90,7 +92,7 @@ pub(super) fn assess(
         }
     }
 
-    let effect = rules.effect(&call);
+    let effect = rules.effect(&call, policy);
     if effect == Some(Decision::Deny) {
         return refused(call, "a permission rule refuses it".to_owned());
     }

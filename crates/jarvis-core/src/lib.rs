@@ -29,7 +29,7 @@ mod ui_show;
 
 pub use agent::{AgentLoop, NoPlugins, PlanGate, RegisteredTool, Reviewed, ToolExecutor, Verdict};
 pub use direct_command::DirectCommand;
-pub use events::EventBus;
+pub use events::{EVENTS_KEPT, EventBus};
 pub use jarvis_protocol::PROTOCOL_VERSION;
 pub use orchestrator::{Clock, Orchestrator, OrchestratorConfig, Profiles};
 pub use permissions::{PathResolver, PermissionGate};

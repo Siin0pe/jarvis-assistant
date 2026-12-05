@@ -20,7 +20,7 @@ use jarvis_protocol::{
     PermissionStore, PluginEngineSpec, PluginId, StoreError, ToolPlan, ToolPolicy, UserDecision,
     ValidationMode,
 };
-use tokio::sync::mpsc::UnboundedReceiver;
+use tokio::sync::broadcast::Receiver;
 
 use crate::fakes::{self, FakeTools, returns};
 
@@ -89,23 +89,22 @@ pub(crate) struct Setup {
     pub(crate) tools: Arc<FakeTools>,
     pub(crate) model: Arc<MockChatModel>,
     pub(crate) saved: Arc<Saved>,
-    pub(crate) events: UnboundedReceiver<EventEnvelope>,
+    pub(crate) events: Receiver<EventEnvelope>,
 }
 
 /// The loop with `answers`, the gate in `validation` mode, and
 /// `jarvis.files` enabled.
 pub(crate) async fn setup(answers: Vec<fakes::Answer>, validation: ValidationMode) -> Setup {
+    setup_with(answers, settings(validation)).await
+}
+
+/// [`setup`] with the gate started on `settings`, as read from
+/// `permissions.toml`.
+pub(crate) async fn setup_with(answers: Vec<fakes::Answer>, settings: PermissionSettings) -> Setup {
     let bus = EventBus::new();
     let events = bus.subscribe();
     let saved = Arc::new(Saved::default());
-    let gate = PermissionGate::new(
-        bus,
-        Arc::new(Paths),
-        saved.clone(),
-        DATA,
-        settings(validation),
-    )
-    .unwrap();
+    let gate = PermissionGate::new(bus, Arc::new(Paths), saved.clone(), DATA, settings).unwrap();
     let model = fakes::model(answers);
     let tools = FakeTools::new(&[
         ("jarvis.files", "files.delete", returns("deleted")),
@@ -136,7 +135,7 @@ pub(crate) async fn setup(answers: Vec<fakes::Answer>, validation: ValidationMod
 }
 
 /// The plan of the next card, within 5 s.
-pub(crate) async fn next_card(events: &mut UnboundedReceiver<EventEnvelope>) -> ToolPlan {
+pub(crate) async fn next_card(events: &mut Receiver<EventEnvelope>) -> ToolPlan {
     tokio::time::timeout(Duration::from_secs(5), async {
         loop {
             if let Event::PermissionRequest { request } = events.recv().await.unwrap().event {

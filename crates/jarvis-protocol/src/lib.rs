@@ -36,6 +36,7 @@ pub mod memory;
 pub mod model;
 pub mod notice;
 pub mod permission;
+pub mod pipe;
 pub mod plugin;
 pub mod settings;
 pub mod tool;
@@ -50,10 +51,7 @@ pub mod mock;
 pub use chat::{
     ChatError, ChatEvent, ChatFinish, ChatMessage, ChatRequest, FinishReason, RequestedToolCall,
 };
-pub use command::{
-    Command, CommandError, CommandOutcome, CoreStatus, HISTORY_PAGE_MAX, Hello, PipeFrame,
-    check_version,
-};
+pub use command::{Command, CommandError, CommandOutcome, CoreStatus, HISTORY_PAGE_MAX};
 pub use event::{EVENT_TYPES, Event, EventEnvelope, HudView};
 pub use ids::{
     MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, SessionId, ToolCallId, TurnId,
@@ -68,6 +66,7 @@ pub use permission::{
     Decision, PermissionReason, PermissionRequest, PermissionRule, PermissionSettings, PlannedCall,
     RuleError, ToolPlan, UserDecision, ValidationMode,
 };
+pub use pipe::{Hello, PipeFrame, check_version};
 pub use plugin::{
     CORE_PLUGIN, CORE_TOOLS, EngineSurface, EventScope, FrontSurface, HookTopic, InterfaceSurface,
     ManifestError, McpServerDecl, PLUGIN_API, PluginInfo, PluginManifest, PluginMeta,

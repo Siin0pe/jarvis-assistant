@@ -6,7 +6,7 @@ use std::time::Instant;
 
 use jarvis_protocol::{Event, EventEnvelope, Notice, NoticeId, NoticeLevel, TurnId};
 use parking_lot::Mutex;
-use tokio::sync::mpsc;
+use tokio::sync::broadcast;
 use uuid::Uuid;
 
 use crate::clock;
@@ -16,8 +16,14 @@ use crate::clock;
 /// Each event goes in an [`EventEnvelope`]: an increasing `seq` (a gap
 /// means a lost event), a monotonic `tsMs` since the bus started, and the
 /// turn it belongs to (ENF-10). Every subscriber gets every event, in `seq`
-/// order: delivery never drops one. A subscriber that went away is
-/// forgotten at the next event.
+/// order.
+///
+/// The subscribers share one `tokio::sync::broadcast` buffer of
+/// [`EVENTS_KEPT`] events, whatever their number: an event is stored once,
+/// and a subscriber that stops reading cannot make Jarvis's memory grow.
+/// One that falls that far behind gets `Lagged(n)`, the number of events it
+/// missed, never a silent gap: it asks for the state again (`core.status`)
+/// and goes on from the oldest event still kept.
 ///
 /// # Example
 ///
@@ -37,18 +43,20 @@ pub struct EventBus {
     inner: Arc<Inner>,
 }
 
+/// Events kept for a subscriber that has not read them yet: 1,024, the
+/// default of NATS's .NET client for a subscription's bounded channel
+/// (decided by the user, 2026-12-05). At about 30 events a second while the
+/// model answers, a subscriber falls that far behind only after more than
+/// 30 s without reading.
+pub const EVENTS_KEPT: usize = 1024;
+
 #[derive(Debug)]
 struct Inner {
     started: Instant,
-    /// The last number and the subscribers, under one lock: an event is
-    /// numbered and sent in one step, so `seq` order is delivery order.
-    state: Mutex<State>,
-}
-
-#[derive(Debug, Default)]
-struct State {
-    seq: u64,
-    subscribers: Vec<mpsc::UnboundedSender<EventEnvelope>>,
+    sender: broadcast::Sender<EventEnvelope>,
+    /// The last number given, locked while its event is sent: `seq` order
+    /// is delivery order.
+    seq: Mutex<u64>,
 }
 
 impl Default for EventBus {
@@ -64,34 +72,33 @@ impl EventBus {
         Self {
             inner: Arc::new(Inner {
                 started: Instant::now(),
-                state: Mutex::default(),
+                sender: broadcast::Sender::new(EVENTS_KEPT),
+                seq: Mutex::new(0),
             }),
         }
     }
 
     /// A new subscriber: it gets every event published from now on.
     #[must_use]
-    pub fn subscribe(&self) -> mpsc::UnboundedReceiver<EventEnvelope> {
-        let (sender, receiver) = mpsc::unbounded_channel();
-        self.inner.state.lock().subscribers.push(sender);
-        receiver
+    pub fn subscribe(&self) -> broadcast::Receiver<EventEnvelope> {
+        self.inner.sender.subscribe()
     }
 
     /// Publishes `event`, with the turn it belongs to.
     pub fn publish(&self, turn_id: Option<TurnId>, event: Event) {
-        // Sending to an unbounded channel never waits: the lock is short.
-        let mut state = self.inner.state.lock();
-        state.seq += 1;
+        // `send` never waits: the lock is short.
+        let mut seq = self.inner.seq.lock();
+        *seq += 1;
         let envelope = EventEnvelope {
-            seq: state.seq,
+            seq: *seq,
             // Saturates after 584 million years of uptime.
             ts_ms: clock::millis(self.inner.started.elapsed()),
             turn_id,
             event,
         };
-        state
-            .subscribers
-            .retain(|subscriber| subscriber.send(envelope.clone()).is_ok());
+        if self.inner.sender.send(envelope).is_err() {
+            tracing::trace!("an event with no subscriber");
+        }
     }
 
     /// Publishes a notice of Jarvis itself (no plugin, no button), said
@@ -111,6 +118,8 @@ impl EventBus {
 
 #[cfg(test)]
 mod tests {
+    use tokio::sync::broadcast::error::TryRecvError;
+
     use super::*;
 
     #[test]
@@ -146,11 +155,25 @@ mod tests {
     }
 
     #[test]
-    fn forgets_a_subscriber_that_went_away() {
+    fn a_subscriber_that_stops_reading_learns_what_it_missed() {
         let bus = EventBus::new();
-        let gone = bus.subscribe();
-        drop(gone);
+        let mut stuck = bus.subscribe();
+        let mut reader = bus.subscribe();
+        let published = EVENTS_KEPT as u64 + 10;
+        for seq in 1..=published {
+            bus.publish(None, Event::VoiceOutput { enabled: true });
+            assert_eq!(reader.try_recv().unwrap().seq, seq);
+        }
+        // Told how many it missed, never a silent gap, then the oldest kept.
+        assert_eq!(stuck.try_recv(), Err(TryRecvError::Lagged(10)));
+        assert_eq!(stuck.try_recv().unwrap().seq, 11);
+    }
+
+    #[test]
+    fn publishing_with_no_subscriber_is_fine() {
+        let bus = EventBus::new();
+        drop(bus.subscribe());
         bus.publish(None, Event::VoiceOutput { enabled: true });
-        assert_eq!(bus.inner.state.lock().subscribers.len(), 0);
+        assert_eq!(bus.subscribe().try_recv(), Err(TryRecvError::Empty));
     }
 }

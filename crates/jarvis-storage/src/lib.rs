@@ -35,7 +35,7 @@ pub mod permissions;
 pub mod secrets;
 pub mod skills;
 
-pub use config::{Config, load_permissions, save_permissions};
+pub use config::{Config, load_permissions};
 pub use config_store::ConfigStore;
 pub use database::{Database, HistoryQuery};
 pub use error::{Result, StorageError};
