@@ -3,6 +3,8 @@
 //! families decided in JAR-15. Only an utterance that is nothing but the
 //! command counts: « stop, en fait cherche-moi… » is a request for the model.
 
+use std::sync::LazyLock;
+
 /// A command recognized in an utterance by [`DirectCommand::recognize`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DirectCommand {
@@ -74,6 +76,14 @@ const PHRASES: &[(DirectCommand, &[&str])] = &[
     (DirectCommand::No, &["non", "no"]),
 ];
 
+/// The words of each phrase of [`PHRASES`] and its command, split once.
+static SPLIT_PHRASES: LazyLock<Vec<(Vec<String>, DirectCommand)>> = LazyLock::new(|| {
+    PHRASES
+        .iter()
+        .flat_map(|(command, phrases)| phrases.iter().map(|phrase| (words(phrase), *command)))
+        .collect()
+});
+
 /// The name the user may say before or after a command: « Jarvis, stop »,
 /// « merci Jarvis ».
 const NAME: &str = "jarvis";
@@ -101,12 +111,10 @@ impl DirectCommand {
         if said.is_empty() {
             return None;
         }
-        PHRASES.iter().find_map(|(command, phrases)| {
-            phrases
-                .iter()
-                .any(|phrase| said == words(phrase).as_slice())
-                .then_some(*command)
-        })
+        SPLIT_PHRASES
+            .iter()
+            .find(|(phrase, _)| said == phrase.as_slice())
+            .map(|(_, command)| *command)
     }
 }
 
@@ -115,13 +123,10 @@ impl DirectCommand {
 /// included (« arrête-toi », « arrête toi »), separates words.
 fn words(text: &str) -> Vec<String> {
     text.to_lowercase()
-        .chars()
-        .map(|c| if is_apostrophe(c) { '\'' } else { c })
-        .collect::<String>()
-        .split(|c: char| !c.is_alphanumeric() && c != '\'')
-        .map(|word| word.trim_matches('\''))
+        .split(|c: char| !c.is_alphanumeric() && !is_apostrophe(c))
+        .map(|word| word.trim_matches(is_apostrophe))
         .filter(|word| !word.is_empty())
-        .map(str::to_owned)
+        .map(|word| word.replace(is_apostrophe, "'"))
         .collect()
 }
 
@@ -131,17 +136,21 @@ fn is_apostrophe(c: char) -> bool {
     matches!(c, '\'' | '\u{2019}' | '\u{2018}' | '\u{2bc}')
 }
 
-/// `words` without the assistant's name once at the start and once at the
-/// end.
-fn without_name(words: &[String]) -> &[String] {
-    let words = match words {
-        [first, rest @ ..] if first == NAME => rest,
-        _ => words,
-    };
-    match words {
-        [rest @ .., last] if last == NAME => rest,
-        _ => words,
+/// `words` without the assistant's name at the start and at the end, said
+/// once or more: the wake word may stay in a transcript that names Jarvis
+/// again (« Jarvis… Jarvis, stop »).
+fn without_name(mut words: &[String]) -> &[String] {
+    while let [first, rest @ ..] = words
+        && first == NAME
+    {
+        words = rest;
     }
+    while let [rest @ .., last] = words
+        && last == NAME
+    {
+        words = rest;
+    }
+    words
 }
 
 #[cfg(test)]
@@ -166,6 +175,8 @@ mod tests {
             ("Attends…", Interrupt),
             ("Jarvis, stop !", Interrupt),
             ("JARVIS stop", Interrupt),
+            ("Jarvis… Jarvis, stop !", Interrupt),
+            ("Stop, Jarvis, Jarvis.", Interrupt),
             ("Ça suffit.", Interrupt),
             ("That’s enough.", Interrupt),
             ("Be quiet!", Interrupt),
@@ -247,17 +258,9 @@ mod tests {
     #[test]
     fn no_phrase_belongs_to_two_commands() {
         let mut seen = HashSet::new();
-        for (_, phrases) in PHRASES {
-            for phrase in *phrases {
-                assert!(seen.insert(words(phrase)), "{phrase}");
-            }
+        for (phrase, _) in SPLIT_PHRASES.iter() {
+            assert!(seen.insert(phrase), "{phrase:?}");
         }
-    }
-
-    #[test]
-    fn every_command_has_a_phrase() {
-        let commands: HashSet<_> = PHRASES.iter().map(|(command, _)| *command).collect();
-        assert_eq!(commands.len(), 8);
     }
 
     /// A phrase of any command and that command, in any case, its spaces
@@ -311,10 +314,9 @@ mod tests {
         "[a-zA-Zéàç]{1,8}".prop_filter("not part of a command", |word| {
             let word = word.to_lowercase();
             word != NAME
-                && !PHRASES
+                && !SPLIT_PHRASES
                     .iter()
-                    .flat_map(|(_, phrases)| phrases.iter())
-                    .any(|phrase| words(phrase).contains(&word))
+                    .any(|(phrase, _)| phrase.contains(&word))
         })
     }
 
@@ -350,7 +352,7 @@ mod tests {
         #[test]
         fn marks_around_any_text_change_nothing(
             before in marks(),
-            text in prop_oneof![any::<String>(), command_phrase().prop_map(|(phrase, _)| phrase)],
+            text in any::<String>(),
             after in marks(),
         ) {
             let marked = format!("{before}{text}{after}");

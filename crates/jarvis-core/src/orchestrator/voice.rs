@@ -37,17 +37,17 @@ impl Orchestrator {
                 lang,
                 speech_end_ms,
             } => {
-                // A stop is handled here, never sent to the model: it would
-                // answer « stop » with a sentence. The other direct commands
-                // are recognized but not run yet, so they still go to the
-                // model: pause and end of session with the listening states
-                // (JAR-106), closing the follow-up window with its timer
-                // (JAR-107), repeat, shorter and yes / no (JAR-114).
-                if DirectCommand::recognize(&text) == Some(DirectCommand::Interrupt) {
-                    self.interrupt_current().await;
-                } else {
-                    self.start(UserInput::Voice { text, lang }, Some(speech_end_ms))
-                        .await;
+                match DirectCommand::recognize(&text) {
+                    // Never sent to the model: it would answer « stop » with
+                    // a sentence.
+                    Some(DirectCommand::Interrupt) => self.interrupt_current().await,
+                    // The other commands still go to the model until they
+                    // are run: JAR-106 (pause, end of session), JAR-107
+                    // (follow-up window), JAR-114 (repeat, shorter, yes / no).
+                    _ => {
+                        self.start(UserInput::Voice { text, lang }, Some(speech_end_ms))
+                            .await;
+                    }
                 }
             }
             VoiceEvent::BargeIn => self.interrupt_current().await,
