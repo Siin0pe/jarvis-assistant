@@ -23,6 +23,9 @@ pub(crate) struct Behaviour {
     pub(crate) cut_after: Option<usize>,
     /// Answers `416 Range Not Satisfiable` to a request with a range.
     pub(crate) refuse_range: bool,
+    /// After `cut_after` bytes, keeps the connection open without sending
+    /// anything more, instead of closing it.
+    pub(crate) stall: bool,
 }
 
 #[derive(Debug, Default)]
@@ -104,6 +107,7 @@ async fn serve(mut stream: TcpStream, state: Arc<Mutex<State>>) {
             .then(|| value.trim().to_owned())
     });
 
+    let mut stall = false;
     let (head, body) = 'answer: {
         let mut state = state.lock().unwrap();
         state.ranges.push(range.clone());
@@ -150,10 +154,15 @@ async fn serve(mut stream: TcpStream, state: Arc<Mutex<State>>) {
             Some(cut) => body[..cut].to_vec(),
             None => body,
         };
+        stall = state.behaviour.stall;
         (head, body)
     };
     // A closed connection while writing is the client's business.
     if stream.write_all(head.as_bytes()).await.is_ok() && stream.write_all(&body).await.is_ok() {
+        if stall {
+            // Longer than any test: the client must give up first.
+            tokio::time::sleep(std::time::Duration::from_secs(600)).await;
+        }
         let _flushed = stream.shutdown().await;
     }
 }

@@ -3,6 +3,8 @@
 use std::io;
 use std::path::PathBuf;
 
+use crate::manifest::Sha256Digest;
+
 /// Why reading the manifest or installing a model failed.
 #[derive(Debug, thiserror::Error)]
 pub enum ModelsError {
@@ -63,9 +65,9 @@ pub enum ModelsError {
         /// The file.
         name: String,
         /// The digest in the manifest.
-        expected: String,
+        expected: Sha256Digest,
         /// The digest of the bytes received.
-        actual: String,
+        actual: Sha256Digest,
     },
     /// An archive cannot be unpacked: unreadable, or an entry that is not a
     /// plain file or folder under one top folder.

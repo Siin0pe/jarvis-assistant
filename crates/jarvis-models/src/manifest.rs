@@ -3,10 +3,13 @@
 
 use std::collections::HashSet;
 use std::fmt;
+use std::fs::File;
+use std::io::{self, Read as _};
 use std::path::Path;
 use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
+use sha2::{Digest as _, Sha256};
 
 use crate::error::{ModelsError, Result, io_error};
 
@@ -85,6 +88,21 @@ impl Sha256Digest {
     pub fn as_bytes(&self) -> &[u8; 32] {
         &self.0
     }
+}
+
+impl Sha256Digest {
+    /// The digest of what `hasher` was fed.
+    pub(crate) fn of(hasher: Sha256) -> Self {
+        Self(hasher.finalize().into())
+    }
+}
+
+/// Hashes the first `len` bytes of the file at `path` (fewer if it is
+/// shorter). Blocking: call it off the async runtime.
+pub(crate) fn hash_prefix(path: &Path, len: u64) -> io::Result<Sha256> {
+    let mut hasher = Sha256::new();
+    io::copy(&mut File::open(path)?.take(len), &mut hasher)?;
+    Ok(hasher)
 }
 
 impl From<[u8; 32]> for Sha256Digest {
@@ -259,9 +277,8 @@ fn portable_name(name: &str, allow_upper: bool) -> bool {
     };
     let mut bytes = name.bytes();
     let stem = name
-        .split('.')
-        .next()
-        .unwrap_or_default()
+        .split_once('.')
+        .map_or(name, |(stem, _)| stem)
         .to_ascii_lowercase();
     bytes.next().is_some_and(letter)
         && bytes.all(|b| letter(b) || matches!(b, b'.' | b'_' | b'-'))

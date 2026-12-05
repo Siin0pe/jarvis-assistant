@@ -12,9 +12,12 @@ mod file_server;
 
 use std::fs;
 use std::path::Path;
+use std::time::Duration;
 
 use file_server::{Behaviour, FileServer};
-use jarvis_models::{Installer, Model, ModelFile, ModelsError, Outcome, Sha256Digest, Unpack};
+use jarvis_models::{
+    Installer, Model, ModelFile, ModelsError, Outcome, Sha256Digest, Timeouts, Unpack,
+};
 use sha2::{Digest, Sha256};
 
 fn digest(bytes: &[u8]) -> Sha256Digest {
@@ -106,7 +109,7 @@ async fn a_corrupted_download_is_refused_and_deleted() {
 
     assert!(
         matches!(&err, ModelsError::ChecksumMismatch { name, expected: want, .. }
-            if name == "vad.onnx" && *want == digest(&expected).to_string()),
+            if name == "vad.onnx" && *want == digest(&expected)),
         "{err:?}"
     );
     assert!(!dest.path().join("vad/vad.onnx").exists());
@@ -292,6 +295,53 @@ async fn folders_left_by_a_killed_run_are_deleted_at_open() {
         dest.path().join("vad").exists(),
         "a model folder was deleted"
     );
+}
+
+#[tokio::test]
+async fn a_stalled_download_fails_then_resumes_on_the_next_run() {
+    let server = FileServer::start().await;
+    let bytes = content(40_000);
+    let model = model(
+        "vad",
+        vec![file(
+            "vad.onnx",
+            server.put("vad.onnx", bytes.clone()),
+            &bytes,
+        )],
+    );
+    let dest = tempfile::tempdir().unwrap();
+    let timeouts = Timeouts {
+        connect: Duration::from_secs(30),
+        idle: Duration::from_millis(300),
+    };
+    let installer = Installer::open_with(dest.path(), timeouts).unwrap();
+    server.set(Behaviour {
+        cut_after: Some(15_000),
+        stall: true,
+        ..Behaviour::default()
+    });
+
+    let err = installer.install(&model).await.unwrap_err();
+
+    assert!(
+        matches!(&err, ModelsError::Http { url, source } if source.is_timeout() && url.ends_with("/vad.onnx")),
+        "{err:?}"
+    );
+    assert_eq!(
+        server.ranges().len(),
+        1,
+        "a timed out download was tried again"
+    );
+    assert_eq!(installer.install(&model).await.unwrap(), Outcome::Installed);
+    assert_eq!(server.ranges()[1].as_deref(), Some("bytes=15000-"));
+    assert_eq!(fs::read(dest.path().join("vad/vad.onnx")).unwrap(), bytes);
+}
+
+#[test]
+fn the_timeouts_are_the_decided_ones() {
+    let timeouts = Timeouts::default();
+    assert_eq!(timeouts.connect, Duration::from_secs(30));
+    assert_eq!(timeouts.idle, Duration::from_secs(60));
 }
 
 #[tokio::test]

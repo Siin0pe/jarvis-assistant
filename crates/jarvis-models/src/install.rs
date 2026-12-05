@@ -1,15 +1,15 @@
 //! Installs the models of a manifest into a destination folder.
 
 use std::fs::{self, File, TryLockError};
-use std::io::{self, Read};
+use std::io;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
-use sha2::{Digest, Sha256};
 use tracing::{debug, info, warn};
 
 use crate::download;
 use crate::error::{ModelsError, Result, io_error};
-use crate::manifest::{Model, ModelFile, Sha256Digest, Unpack};
+use crate::manifest::{Model, ModelFile, Sha256Digest, Unpack, hash_prefix};
 use crate::unpack;
 
 /// The lock file of a destination folder, held while a run installs.
@@ -22,6 +22,28 @@ const ARCHIVE_MARKER: &str = ".archive.sha256";
 const STAGING_PREFIX: &str = ".unpack-";
 /// Prefix of the temporary folder an old version is moved into.
 const OLD_PREFIX: &str = ".old-";
+
+/// How long a download waits before it fails (decided 2026-12-05,
+/// JAR-82). There is no limit on the whole download: a large model may
+/// take long. A download that times out is not tried again by itself: the
+/// error names the file, and the next run resumes it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Timeouts {
+    /// To open the connection.
+    pub connect: Duration,
+    /// Without a single byte received, headers or body.
+    pub idle: Duration,
+}
+
+impl Default for Timeouts {
+    /// 30 s to connect, 60 s without a byte.
+    fn default() -> Self {
+        Self {
+            connect: Duration::from_secs(30),
+            idle: Duration::from_secs(60),
+        }
+    }
+}
 
 /// What [`Installer::install`] did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -44,14 +66,25 @@ pub struct Installer {
 }
 
 impl Installer {
-    /// Creates `dest` if needed and takes its lock.
+    /// Creates `dest` if needed and takes its lock, with the default
+    /// [`Timeouts`].
+    ///
+    /// # Errors
+    ///
+    /// As [`Installer::open_with`].
+    pub fn open(dest: impl Into<PathBuf>) -> Result<Self> {
+        Self::open_with(dest, Timeouts::default())
+    }
+
+    /// Creates `dest` if needed and takes its lock; downloads wait as long
+    /// as `timeouts` says.
     ///
     /// # Errors
     ///
     /// [`ModelsError::Busy`] when another run holds the lock,
     /// [`ModelsError::Io`] when the folder or the lock cannot be created,
     /// [`ModelsError::Http`] when the HTTP client cannot start (no TLS).
-    pub fn open(dest: impl Into<PathBuf>) -> Result<Self> {
+    pub fn open_with(dest: impl Into<PathBuf>, timeouts: Timeouts) -> Result<Self> {
         let dest = dest.into();
         fs::create_dir_all(&dest).map_err(io_error(&dest))?;
         let lock_path = dest.join(LOCK_FILE);
@@ -61,20 +94,19 @@ impl Installer {
             .write(true)
             .open(&lock_path)
             .map_err(io_error(&lock_path))?;
-        match lock.try_lock() {
-            Ok(()) => {}
-            Err(TryLockError::WouldBlock) => return Err(ModelsError::Busy(dest)),
-            Err(TryLockError::Error(source)) => {
-                return Err(ModelsError::Io {
-                    path: lock_path,
-                    source,
-                });
-            }
-        }
+        lock.try_lock().map_err(|err| match err {
+            TryLockError::WouldBlock => ModelsError::Busy(dest.clone()),
+            TryLockError::Error(source) => ModelsError::Io {
+                path: lock_path,
+                source,
+            },
+        })?;
         remove_leftovers(&dest)?;
         let client = reqwest::Client::builder()
             .user_agent(concat!("jarvis-models/", env!("CARGO_PKG_VERSION")))
             .redirect(redirect_policy())
+            .connect_timeout(timeouts.connect)
+            .read_timeout(timeouts.idle)
             .build()
             .map_err(|source| ModelsError::Http {
                 url: String::new(),
@@ -204,9 +236,14 @@ impl Installer {
         Ok(Outcome::Installed)
     }
 
+    /// `<dest>/.partial/<id>/`: the model's unfinished downloads.
+    fn partial_dir(&self, model: &Model) -> PathBuf {
+        self.dest.join(PARTIAL_DIR).join(&model.id)
+    }
+
     /// Downloads `file` into its partial file and returns its path.
     async fn fetch(&self, model: &Model, file: &ModelFile) -> Result<PathBuf> {
-        let partial = self.dest.join(PARTIAL_DIR).join(&model.id);
+        let partial = self.partial_dir(model);
         fs::create_dir_all(&partial).map_err(io_error(&partial))?;
         let part = partial.join(format!("{}.part", file.name));
         info!(model = %model.id, file = %file.name, bytes = file.size, "downloading");
@@ -217,7 +254,7 @@ impl Installer {
     /// Removes the model's partial folder once empty; one left behind only
     /// costs an empty folder.
     fn clean_partial(&self, model: &Model) {
-        let partial = self.dest.join(PARTIAL_DIR).join(&model.id);
+        let partial = self.partial_dir(model);
         if let Err(err) = fs::remove_dir(&partial) {
             debug!(model = %model.id, error = %err, "partial folder kept");
         }
@@ -240,8 +277,8 @@ fn redirect_policy() -> reqwest::redirect::Policy {
 
 /// Whether `path` holds exactly `file`: same size, then same SHA-256.
 fn matches(path: &Path, file: &ModelFile) -> Result<bool> {
-    let mut input = match File::open(path) {
-        Ok(input) => input,
+    let len = match fs::metadata(path) {
+        Ok(meta) => meta.len(),
         Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(false),
         Err(source) => {
             return Err(ModelsError::Io {
@@ -250,21 +287,11 @@ fn matches(path: &Path, file: &ModelFile) -> Result<bool> {
             });
         }
     };
-    let len = input.metadata().map_err(io_error(path))?.len();
     if len != file.size {
         warn!(file = %file.name, "the installed file has another size, replacing it");
         return Ok(false);
     }
-    let mut hasher = Sha256::new();
-    let mut buffer = vec![0; 1 << 20];
-    loop {
-        let read = input.read(&mut buffer).map_err(io_error(path))?;
-        if read == 0 {
-            break;
-        }
-        hasher.update(&buffer[..read]);
-    }
-    let actual = Sha256Digest::from(<[u8; 32]>::from(hasher.finalize()));
+    let actual = Sha256Digest::of(hash_prefix(path, len).map_err(io_error(path))?);
     if actual != file.sha256 {
         warn!(file = %file.name, "the installed file is corrupted, replacing it");
     }

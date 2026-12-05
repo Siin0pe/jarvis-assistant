@@ -40,7 +40,7 @@ pub mod manifest;
 mod unpack;
 
 pub use error::{ModelsError, Result};
-pub use install::{Installer, Outcome};
+pub use install::{Installer, Outcome, Timeouts};
 pub use manifest::{
     BUNDLED_MANIFEST, MANIFEST_VERSION, Manifest, Model, ModelFile, Sha256Digest, Unpack,
 };

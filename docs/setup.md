@@ -103,7 +103,7 @@ cargo run -p jarvis-models -- fetch                     # all of them, into <dat
 cargo run -p jarvis-models -- fetch silero-vad-v5 ten-vad --dest /path/to/models
 ```
 
-Each model goes to `<dest>/<id>/`; a sherpa-onnx archive is unpacked there without its top folder. A model already present is checked and kept; a download cut short is kept and resumes on the next run; a file longer than the manifest says, or with another SHA-256, is refused and deleted, and a resume that fails starts the file over once. Redirects to plain `http` are refused. `--manifest <file>` reads another manifest than the one built into the tool. To add a model, take its SHA-256 from the publisher when it gives one (the Hugging Face API's LFS `oid`, a GitHub release asset's `digest`), otherwise from a download, and pin a Hugging Face address to a commit.
+Each model goes to `<dest>/<id>/`; a sherpa-onnx archive is unpacked there without its top folder. A model already present is checked and kept; a download cut short is kept and resumes on the next run; a file longer than the manifest says, or with another SHA-256, is refused and deleted, and a resume that fails starts the file over once. Redirects to plain `http` are refused. A download fails after 30 s without connecting or 60 s without a byte received, with no limit on its whole length; it is not tried again by itself: the error names the file, and the next run resumes it. `--manifest <file>` reads another manifest than the one built into the tool. To add a model, take its SHA-256 from the publisher when it gives one (the Hugging Face API's LFS `oid`, a GitHub release asset's `digest`), otherwise from a download, and pin a Hugging Face address to a commit.
 
 ## Continuous integration
 

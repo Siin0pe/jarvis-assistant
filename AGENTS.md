@@ -116,6 +116,7 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 | Log rotation | 10 MB, JSON Lines, 5 files kept (the one being written included) | §6.6; files kept decided by the user, 2026-12-04 |
 | Test time limit (nextest) | 30 s per test, then killed; 150 s for the ignored real llama-server test (ADR-0013's 120 s start + 30 s) | decided by the user, 2026-12-04; exception JAR-72 |
 | Secret Service connection (Linux) | 5 s, then an error | decided by the user, 2026-12-04 (JAR-63) |
+| Model download | 30 s to connect, 60 s without a byte received; no limit on the whole download; no automatic retry after a timeout (the next run resumes) | decided 2026-12-05 (JAR-82) |
 
 ## Code rules
 

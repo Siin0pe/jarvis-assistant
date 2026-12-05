@@ -8,14 +8,14 @@ use reqwest::StatusCode;
 use reqwest::header::{CONTENT_RANGE, RANGE};
 use sha2::{Digest, Sha256};
 use tokio::fs::{File, OpenOptions};
-use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
+use tokio::io::{AsyncSeekExt, AsyncWriteExt, BufWriter};
 use tracing::{debug, info, warn};
 
 use crate::error::{ModelsError, Result, io_error};
-use crate::manifest::{ModelFile, Sha256Digest};
+use crate::manifest::{ModelFile, Sha256Digest, hash_prefix};
 
-/// Bytes read at once to hash what an earlier run already downloaded.
-const READ_CHUNK: usize = 1 << 20;
+/// Bytes gathered before a write: the body arrives in chunks of a few KiB.
+const WRITE_BUFFER: usize = 1 << 20;
 
 /// Downloads `file` into `part`, then checks it.
 ///
@@ -91,7 +91,16 @@ async fn attempt(client: &reqwest::Client, file: &ModelFile, part: &Path) -> Res
         have = 0;
         out.set_len(0).await.map_err(io_error(part))?;
     }
-    let mut hasher = hash_existing(&mut out, part, have).await?;
+    let mut hasher = {
+        let path = part.to_owned();
+        tokio::task::spawn_blocking(move || hash_prefix(&path, have))
+            .await
+            .map_err(|err| ModelsError::Io {
+                path: part.to_owned(),
+                source: std::io::Error::other(err),
+            })?
+            .map_err(io_error(part))?
+    };
 
     if have < file.size {
         let mut request = client.get(&file.url);
@@ -151,39 +160,18 @@ async fn attempt(client: &reqwest::Client, file: &ModelFile, part: &Path) -> Res
             actual: have,
         });
     }
-    let actual = Sha256Digest::from(<[u8; 32]>::from(hasher.finalize()));
+    let actual = Sha256Digest::of(hasher);
     if actual != file.sha256 {
         drop(out);
         remove(part).await?;
         return Err(ModelsError::ChecksumMismatch {
             name: file.name.clone(),
-            expected: file.sha256.to_string(),
-            actual: actual.to_string(),
+            expected: file.sha256,
+            actual,
         });
     }
     out.sync_all().await.map_err(io_error(part))?;
     Ok(Attempt::Done)
-}
-
-/// Hashes the first `len` bytes of `out`, the part of the file an earlier
-/// run downloaded.
-async fn hash_existing(out: &mut File, part: &Path, len: u64) -> Result<Sha256> {
-    let mut hasher = Sha256::new();
-    let mut left = len;
-    let mut buffer = vec![0; READ_CHUNK];
-    while left > 0 {
-        let want = usize::try_from(left).map_or(READ_CHUNK, |left| left.min(READ_CHUNK));
-        let read = out
-            .read(&mut buffer[..want])
-            .await
-            .map_err(io_error(part))?;
-        if read == 0 {
-            break;
-        }
-        hasher.update(&buffer[..read]);
-        left -= read as u64;
-    }
-    Ok(hasher)
 }
 
 /// Whether a `206` answer starts where the partial file ends
@@ -210,6 +198,7 @@ async fn receive(
     mut have: u64,
 ) -> Result<u64> {
     let mut body = response.bytes_stream();
+    let mut out = BufWriter::with_capacity(WRITE_BUFFER, out);
     while let Some(chunk) = body.next().await {
         let chunk = match chunk {
             Ok(chunk) => chunk,
