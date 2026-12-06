@@ -72,14 +72,6 @@ impl WaitAnnouncer {
         self.spoken_at.is_some()
     }
 
-    /// `due` was announced, or skipped: it is not due any more.
-    pub(super) fn done(&mut self, due: Due) {
-        match due {
-            Due::Silent => self.working = true,
-            Due::Spoken => self.spoken_at = None,
-        }
-    }
-
     /// Answer text came at `now`: the orb leaves « je m'en occupe », the
     /// silent announcement is due again after [`SILENT_AFTER`], and the
     /// answer is never interrupted by the spoken one.
@@ -89,22 +81,16 @@ impl WaitAnnouncer {
         self.spoken_at = None;
     }
 
-    /// A tool is called: returns whether `turn.working` must be published
-    /// now, which is when the orb does not show it already.
-    pub(super) fn tool_called(&mut self) -> bool {
+    /// The turn is working: the silent deadline came, or a tool is called.
+    /// Returns whether `turn.working` must be published now, which is when
+    /// the orb does not show it already.
+    pub(super) fn working(&mut self) -> bool {
         !std::mem::replace(&mut self.working, true)
     }
 
-    /// A plan was announced (« Je vais … », spoken, maybe a card waiting for
-    /// the user): the spoken announcement is off, the turn is working.
-    /// Returns whether `turn.working` must be published now.
-    pub(super) fn plan_announced(&mut self) -> bool {
-        self.spoken_at = None;
-        self.tool_called()
-    }
-
-    /// Something Jarvis cannot see may have been said, or the user asked
-    /// for silence: the spoken announcement is off for the turn.
+    /// The spoken announcement was said, or something Jarvis cannot see may
+    /// have been said, or the user asked for silence: it is off for the
+    /// turn.
     pub(super) fn hush(&mut self) {
         self.spoken_at = None;
     }
@@ -131,9 +117,9 @@ mod tests {
         let start = Instant::now();
         let mut wait = WaitAnnouncer::new(start);
         assert_eq!(wait.next(), Some((start + ms(1_500), Due::Silent)));
-        wait.done(Due::Silent);
+        assert!(wait.working());
         assert_eq!(wait.next(), Some((start + ms(6_000), Due::Spoken)));
-        wait.done(Due::Spoken);
+        wait.hush();
         assert_eq!(wait.next(), None);
     }
 
@@ -143,7 +129,7 @@ mod tests {
         let mut wait = WaitAnnouncer::new(start);
         wait.text(start + ms(1_000));
         assert_eq!(wait.next(), Some((start + ms(2_500), Due::Silent)));
-        wait.done(Due::Silent);
+        assert!(wait.working());
         assert_eq!(wait.next(), None);
     }
 
@@ -151,26 +137,28 @@ mod tests {
     fn a_tool_call_shows_it_at_once_and_only_once() {
         let start = Instant::now();
         let mut wait = WaitAnnouncer::new(start);
-        assert!(wait.tool_called());
-        assert!(!wait.tool_called());
+        assert!(wait.working());
+        assert!(!wait.working());
         // Still said once if the tool takes long.
         assert_eq!(wait.next(), Some((start + ms(6_000), Due::Spoken)));
         // Text, then another tool: shown again.
         wait.text(start + ms(7_000));
-        assert!(wait.tool_called());
+        assert!(wait.working());
     }
 
     #[test]
     fn a_plan_or_a_hush_turns_the_spoken_one_off() {
         let start = Instant::now();
         let mut wait = WaitAnnouncer::new(start);
-        assert!(wait.plan_announced());
+        // A plan: off, and working.
+        wait.hush();
+        assert!(wait.working());
         assert_eq!(wait.next(), None);
 
         let mut wait = WaitAnnouncer::new(start);
         wait.hush();
         assert_eq!(wait.next(), Some((start + ms(1_500), Due::Silent)));
-        wait.done(Due::Silent);
+        assert!(wait.working());
         assert_eq!(wait.next(), None);
     }
 }

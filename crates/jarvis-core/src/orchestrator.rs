@@ -208,9 +208,8 @@ impl Orchestrator {
             cancel: cancel.clone(),
             hush,
             started,
-            seen: Some(seen),
         };
-        let task = relay.spawn(stream, span);
+        let task = relay.spawn(stream, Some(seen), span);
         *running = Some(Running {
             turn_id: turn_id.clone(),
             cancel: cancel.drop_guard(),

@@ -17,86 +17,16 @@ mod support;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use futures::stream::{self, BoxStream, StreamExt};
 use jarvis_core::{EventBus, Orchestrator};
-use jarvis_protocol::mock::{MockSettingsStore, MockVoiceLink};
+use jarvis_protocol::mock::MockVoiceLink;
 use jarvis_protocol::{
-    Engine, EngineError, EngineEvent, Event, EventEnvelope, Lang, PlanId, PluginEngineSpec,
-    PluginId, PluginNoticeMessage, ToolCall, ToolCallId, ToolPlan, TurnContext, TurnId, TurnStatus,
-    VoiceEvent,
+    EngineEvent, Event, EventEnvelope, Lang, PlanId, PluginId, ToolCall, ToolCallId, ToolPlan,
+    TurnId, TurnStatus, VoiceEvent,
 };
 use serde_json::json;
-use support::{FakeProfiles, FixedClock, ask, config};
-use tokio::sync::{broadcast, mpsc};
+use support::{DrivenEngine, ask, done, setup_engine_on};
+use tokio::sync::broadcast;
 use tokio::time::Instant;
-use tokio_util::sync::CancellationToken;
-
-/// An engine the test drives: each turn streams what the test sends, and
-/// ends with `Done { Interrupted }` as soon as it is cancelled (the
-/// `Engine` contract).
-#[derive(Default)]
-struct DrivenEngine {
-    turn: Mutex<Option<mpsc::UnboundedSender<EngineEvent>>>,
-}
-
-impl DrivenEngine {
-    /// Sends `event` to the running turn.
-    fn send(&self, event: EngineEvent) {
-        let turn = self.turn.lock().unwrap();
-        turn.as_ref().unwrap().send(event).unwrap();
-    }
-}
-
-#[async_trait::async_trait]
-impl Engine for DrivenEngine {
-    fn run_turn(
-        &self,
-        _context: TurnContext,
-        cancel: CancellationToken,
-    ) -> BoxStream<'static, EngineEvent> {
-        let (sender, receiver) = mpsc::unbounded_channel();
-        *self.turn.lock().unwrap() = Some(sender);
-        stream::unfold(Some((receiver, cancel)), |state| async move {
-            let (mut receiver, cancel) = state?;
-            tokio::select! {
-                biased;
-                () = cancel.cancelled() => Some((interrupted(), None)),
-                event = receiver.recv() => {
-                    let event = event?;
-                    let done = matches!(event, EngineEvent::Done { .. });
-                    Some((event, (!done).then_some((receiver, cancel))))
-                }
-            }
-        })
-        .boxed()
-    }
-
-    async fn register(&self, _plugin: PluginEngineSpec) -> Result<(), EngineError> {
-        Ok(())
-    }
-
-    async fn unregister(&self, _plugin_id: &PluginId) {}
-
-    fn take_notices(&self) -> Option<mpsc::Receiver<(PluginId, PluginNoticeMessage)>> {
-        None
-    }
-}
-
-fn interrupted() -> EngineEvent {
-    EngineEvent::Done {
-        status: TurnStatus::Interrupted,
-        error: None,
-        usage: None,
-    }
-}
-
-fn done() -> EngineEvent {
-    EngineEvent::Done {
-        status: TurnStatus::Done,
-        error: None,
-        usage: None,
-    }
-}
 
 struct Setup {
     orchestrator: Arc<Orchestrator>,
@@ -134,15 +64,7 @@ fn setup(voice_output: bool) -> Setup {
     // Stamps each event when it is published: the paused clock does not move
     // while a woken task waits to run.
     tokio::spawn(collect(bus.subscribe(), t0, Arc::clone(&seen)));
-    let orchestrator = Arc::new(Orchestrator::new(
-        engine.clone(),
-        voice.clone(),
-        Arc::new(FakeProfiles::new()),
-        Arc::new(MockSettingsStore::new(voice_output)),
-        Arc::new(FixedClock),
-        bus.clone(),
-        config(voice_output),
-    ));
+    let orchestrator = setup_engine_on(engine.clone(), voice.clone(), bus.clone(), voice_output);
     Setup {
         orchestrator,
         engine,
@@ -206,7 +128,26 @@ fn tool_call() -> ToolCall {
     }
 }
 
-const SPOKEN_FR: &str = "Ça prend un peu plus de temps, je m'en occupe.";
+/// The spoken announcement of a French turn, as seen.
+fn spoken_notice(spoken: bool) -> Seen {
+    Seen::Notice {
+        text: "Ça prend un peu plus de temps, je m'en occupe.".into(),
+        spoken,
+        of_turn: true,
+    }
+}
+
+/// A plan announced by the permission gate.
+fn plan(id: &str, announcement: &str) -> Event {
+    Event::ToolPlan {
+        plan: ToolPlan {
+            id: PlanId::new(id),
+            announcement: announcement.into(),
+            calls: Vec::new(),
+            untrusted_sources: Vec::new(),
+        },
+    }
+}
 
 #[tokio::test(start_paused = true)]
 async fn a_slow_turn_shows_it_at_1_5_s_then_says_it_once_at_6_s() {
@@ -218,17 +159,7 @@ async fn a_slow_turn_shows_it_at_1_5_s_then_says_it_once_at_6_s() {
     s.at(6_000).await;
     assert_eq!(
         s.seen().await,
-        [
-            (1_500, Seen::Working),
-            (
-                6_000,
-                Seen::Notice {
-                    text: SPOKEN_FR.into(),
-                    spoken: true,
-                    of_turn: true,
-                }
-            )
-        ]
+        [(1_500, Seen::Working), (6_000, spoken_notice(true))]
     );
     // Said once: a minute more of waiting says nothing.
     s.at(66_000).await;
@@ -236,7 +167,7 @@ async fn a_slow_turn_shows_it_at_1_5_s_then_says_it_once_at_6_s() {
     // The answer closes the notice.
     s.engine
         .send(EngineEvent::TextDelta("Il fera beau.".into()));
-    s.engine.send(done());
+    s.engine.send(done(TurnStatus::Done));
     assert_eq!(
         s.seen().await,
         [
@@ -253,7 +184,7 @@ async fn a_quick_answer_announces_nothing() {
     s.at(1_000).await;
     s.engine.send(EngineEvent::TextDelta("Salut !".into()));
     s.at(1_200).await;
-    s.engine.send(done());
+    s.engine.send(done(TurnStatus::Done));
     // The turn's timers end with it: nothing comes later.
     s.at(60_000).await;
     assert_eq!(s.seen().await, [(1_200, Seen::Ended(TurnStatus::Done))]);
@@ -267,7 +198,7 @@ async fn an_answer_under_way_is_never_cut_by_the_spoken_one() {
     s.engine.send(EngineEvent::TextDelta("Alors, ".into()));
     // No text for 1.5 s after the last: shown again, never said.
     s.at(20_000).await;
-    s.engine.send(done());
+    s.engine.send(done(TurnStatus::Done));
     assert_eq!(
         s.seen().await,
         [
@@ -284,19 +215,12 @@ async fn a_tool_call_shows_it_at_once_and_a_long_tool_is_said_once() {
     s.at(200).await;
     s.engine.send(EngineEvent::ToolUse(tool_call()));
     s.at(7_000).await;
-    s.engine.send(done());
+    s.engine.send(done(TurnStatus::Done));
     assert_eq!(
         s.seen().await,
         [
             (200, Seen::Working),
-            (
-                6_000,
-                Seen::Notice {
-                    text: SPOKEN_FR.into(),
-                    spoken: true,
-                    of_turn: true,
-                }
-            ),
+            (6_000, spoken_notice(true)),
             (7_000, Seen::Closed),
             (7_000, Seen::Ended(TurnStatus::Done))
         ]
@@ -309,31 +233,15 @@ async fn a_plan_announced_keeps_the_wait_unsaid() {
     let turn_id = s.orchestrator.submit(ask("supprime a.txt")).await;
     s.at(500).await;
     // « Je vais supprimer a.txt. », then the card waits for the user.
-    s.bus.publish(
-        Some(turn_id),
-        Event::ToolPlan {
-            plan: ToolPlan {
-                id: PlanId::new("p1"),
-                announcement: "Je vais supprimer a.txt.".into(),
-                calls: Vec::new(),
-                untrusted_sources: Vec::new(),
-            },
-        },
-    );
+    s.bus
+        .publish(Some(turn_id), plan("p1", "Je vais supprimer a.txt."));
     // A plan of another turn changes nothing for this one.
     s.bus.publish(
         Some(TurnId::new("other")),
-        Event::ToolPlan {
-            plan: ToolPlan {
-                id: PlanId::new("p2"),
-                announcement: "Je vais écrire b.txt.".into(),
-                calls: Vec::new(),
-                untrusted_sources: Vec::new(),
-            },
-        },
+        plan("p2", "Je vais écrire b.txt."),
     );
     s.at(30_000).await;
-    s.engine.send(done());
+    s.engine.send(done(TurnStatus::Done));
     assert_eq!(
         s.seen().await,
         [
@@ -384,7 +292,7 @@ async fn speech_stop_keeps_the_wait_unsaid() {
     s.at(2_000).await;
     s.orchestrator.stop_speech().await;
     s.at(10_000).await;
-    s.engine.send(done());
+    s.engine.send(done(TurnStatus::Done));
     assert_eq!(
         s.seen().await,
         [
@@ -399,19 +307,12 @@ async fn with_the_voice_off_the_wait_is_only_shown() {
     let s = setup(false);
     s.orchestrator.submit(ask("cherche la météo")).await;
     s.at(6_001).await;
-    s.engine.send(done());
+    s.engine.send(done(TurnStatus::Done));
     assert_eq!(
         s.seen().await,
         [
             (1_500, Seen::Working),
-            (
-                6_000,
-                Seen::Notice {
-                    text: SPOKEN_FR.into(),
-                    spoken: false,
-                    of_turn: true,
-                }
-            ),
+            (6_000, spoken_notice(false)),
             (6_001, Seen::Closed),
             (6_001, Seen::Ended(TurnStatus::Done))
         ]

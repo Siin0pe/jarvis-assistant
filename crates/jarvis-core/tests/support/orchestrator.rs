@@ -11,13 +11,16 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use async_trait::async_trait;
+use futures::stream::{self, BoxStream, StreamExt};
 use jarvis_core::{AgentLoop, Clock, EventBus, Orchestrator, OrchestratorConfig, Profiles};
 use jarvis_protocol::mock::{MockSettingsStore, MockVoiceLink};
 use jarvis_protocol::{
-    CommandError, Engine, Event, EventEnvelope, Lang, ModelProfile, ModelProfileId, TurnId,
-    UserInput, VoiceLink,
+    CommandError, Engine, EngineError, EngineEvent, Event, EventEnvelope, Lang, ModelProfile,
+    ModelProfileId, PluginEngineSpec, PluginId, PluginNoticeMessage, TurnContext, TurnId,
+    TurnStatus, UserInput, VoiceLink,
 };
-use tokio::sync::broadcast;
+use tokio::sync::{broadcast, mpsc};
+use tokio_util::sync::CancellationToken;
 
 use crate::fakes::{self, Answer, FakeGate, FakeTools, MockChatModel};
 
@@ -120,16 +123,86 @@ pub(crate) fn setup_engine_with_voice(
     let bus = EventBus::new();
     let events = bus.subscribe();
     let voice = Arc::new(MockVoiceLink::default());
-    let orchestrator = Orchestrator::new(
+    let orchestrator = setup_engine_on(engine, voice.clone(), bus, voice_output);
+    (orchestrator, events, voice)
+}
+
+/// An orchestrator over `engine` and `voice`, publishing on `bus`.
+pub(crate) fn setup_engine_on(
+    engine: Arc<dyn Engine>,
+    voice: Arc<MockVoiceLink>,
+    bus: EventBus,
+    voice_output: bool,
+) -> Arc<Orchestrator> {
+    Arc::new(Orchestrator::new(
         engine,
-        voice.clone(),
+        voice,
         Arc::new(FakeProfiles::new()),
         Arc::new(MockSettingsStore::new(voice_output)),
         Arc::new(FixedClock),
         bus,
         config(voice_output),
-    );
-    (Arc::new(orchestrator), events, voice)
+    ))
+}
+
+/// An engine the test drives: each turn streams what the test sends, and
+/// ends with `Done { Interrupted }` as soon as it is cancelled (the
+/// `Engine` contract).
+#[derive(Default)]
+pub(crate) struct DrivenEngine {
+    turn: Mutex<Option<mpsc::UnboundedSender<EngineEvent>>>,
+}
+
+impl DrivenEngine {
+    /// Sends `event` to the running turn.
+    pub(crate) fn send(&self, event: EngineEvent) {
+        let turn = self.turn.lock().unwrap();
+        turn.as_ref().expect("no turn").send(event).unwrap();
+    }
+}
+
+#[async_trait]
+impl Engine for DrivenEngine {
+    fn run_turn(
+        &self,
+        _context: TurnContext,
+        cancel: CancellationToken,
+    ) -> BoxStream<'static, EngineEvent> {
+        let (sender, receiver) = mpsc::unbounded_channel();
+        *self.turn.lock().unwrap() = Some(sender);
+        stream::unfold(Some((receiver, cancel)), |state| async move {
+            let (mut receiver, cancel) = state?;
+            tokio::select! {
+                biased;
+                () = cancel.cancelled() => Some((done(TurnStatus::Interrupted), None)),
+                event = receiver.recv() => {
+                    let event = event?;
+                    let last = matches!(event, EngineEvent::Done { .. });
+                    Some((event, (!last).then_some((receiver, cancel))))
+                }
+            }
+        })
+        .boxed()
+    }
+
+    async fn register(&self, _plugin: PluginEngineSpec) -> Result<(), EngineError> {
+        Ok(())
+    }
+
+    async fn unregister(&self, _plugin_id: &PluginId) {}
+
+    fn take_notices(&self) -> Option<mpsc::Receiver<(PluginId, PluginNoticeMessage)>> {
+        None
+    }
+}
+
+/// The engine's last event, with `status`.
+pub(crate) fn done(status: TurnStatus) -> EngineEvent {
+    EngineEvent::Done {
+        status,
+        error: None,
+        usage: None,
+    }
 }
 
 /// A typed request.
