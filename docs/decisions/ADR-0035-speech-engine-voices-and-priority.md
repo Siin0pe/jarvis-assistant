@@ -3,7 +3,7 @@
 - Status: Proposed (Linux nice −10 and ADR-0032's values wait for the human's confirmation)
 - Date: 2026-12-06
 - Ticket: JAR-99
-- Builds on: [ADR-0032](ADR-0032-speech-synthesis-voices.md) (proposed): Coqui VITS CSS10 for French, the English voice open, 2 threads, `min_sentence_chars` 0, voice threads above other programs
+- Builds on: [ADR-0034](ADR-0034-voice-models.md) (proposed: the voice threads above other programs), [ADR-0032](ADR-0032-speech-synthesis-voices.md) (proposed): Coqui VITS CSS10 for French, the English voice open, 2 threads, `min_sentence_chars` 0, voice threads above other programs
 
 ## Context
 
@@ -19,27 +19,29 @@ JAR-99 builds the engine behind `jarvis-voice`'s `TtsEngine` port. The ticket as
 6. **`jarvis-models` without its downloads.** Its downloader moved behind a default feature, `download` (reqwest, tokio, bzip2, tar…); `jarvis-voice` depends on it with `default-features = false` and only reads the manifest.
 7. **Voice threads raised, one module per system** (`jarvis-voice/src/priority/`, behind the `ThreadPriority` trait), as far as the system lets a program without administrator rights:
    - **Windows**: `SetThreadPriority(THREAD_PRIORITY_ABOVE_NORMAL)`, through `windows-sys`.
-   - **Linux**: nice −10 (`VOICE_NICE`), through `rustix`: 10 steps above a program at the default 0, the gap ADR-0032 measured. Without `CAP_SYS_NICE` a thread may only go down to `20 − RLIMIT_NICE` (`getrlimit(2)`); when −10 is refused the thread takes what the limit allows, which is nothing at the usual limit of 0, and stays at its nice value. It is logged at `info`, not an error: Jarvis still speaks, later under load.
+   - **Linux**: nice −10 (`VOICE_NICE`), through `rustix`: 10 steps above a program at the default 0, the gap ADR-0032 measured. A thread with `CAP_SYS_NICE` sets it itself; otherwise it asks rtkit over D-Bus (`org.freedesktop.RealtimeKit1.MakeThreadHighPriority`, as PipeWire does, which [ADR-0034](ADR-0034-voice-models.md) asks for), through the `dbus` crate the Secret Service store already links, with libdbus's default timeout of 25 s (a missing rtkit or bus answers at once); without rtkit, it takes what `RLIMIT_NICE` allows (`20 − limit`, `getrlimit(2)`), which is nothing at the usual limit of 0, and stays at its nice value. That is logged at `info`, not an error: Jarvis still speaks, later under load. With autogroup on (`sched(7)`) a nice value only weighs within the session's group, so a program started from another session keeps its share (ADR-0034's report).
    - **macOS**: `pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE)`, the class Apple gives to work the user waits on, open to any program, through `libc`.
-   The synthesis and playback threads of the `Speaker`, and the thread that loads and warms up voices, raise themselves when they start. A test raises a thread and reads its priority back from the system: Windows `ABOVE_NORMAL`, macOS `USER_INTERACTIVE`, Linux the nice value its capability and `RLIMIT_NICE` allow; another thread keeps its own.
+   The synthesis and playback threads of the `Speaker`, and the thread that loads and warms up voices, raise themselves when they start. A test raises a thread and reads its priority back from the system: Windows `ABOVE_NORMAL`, macOS `USER_INTERACTIVE`, Linux the nice value its capability and `RLIMIT_NICE` allow, or −10 from rtkit; another thread keeps its own. rtkit's success is not tested: neither this machine (a container) nor the CI runners run it.
 8. **Threads ONNX Runtime starts.** With 2 threads, ONNX Runtime runs the model on the calling thread and one of its own. Linux keeps the nice value per thread and a new thread inherits its creator's (`sched(7)`), so voices are loaded on the raised loading thread: the runtime's thread inherits on Linux. On Windows a new thread starts at `THREAD_PRIORITY_NORMAL` (`CreateThread`'s documentation), so only the calling thread is raised; on macOS, not verified. sherpa-onnx 2.0.3 offers no hook to raise them.
 
 ## Alternatives rejected
 
 - **`thread-priority` 3.1** (MIT): wraps `SetThreadPriority` and `setpriority`, but has no QoS class on macOS (it calls `pthread_setschedparam`, which takes a thread out of QoS), does not read `RLIMIT_NICE`, and maps a 0–100 scale to nice values. `rustix` (already locked) covers Linux without `unsafe`; on Windows and macOS two system calls each, with their `SAFETY` notes, are less than a wrapper that does the wrong thing on macOS. `qos-threads` 0.1 is young and little used.
-- **RealtimeKit over D-Bus** on Linux (what PipeWire uses to get a nice value without root): a D-Bus service and a client for one setting; left for a later ticket if the measures on a desktop session ask for it.
 - **The bench's sherpa adapter** (`jarvis-bench/src/tts/sherpa.rs`): kept for the bench, which also measures Pocket TTS and Supertonic; the production engine runs only the engines of `models.lock`.
 
 ## Consequences
 
+- ADR-0034 leaves open whether the synthesis threads go above llama-server, to be measured by JAR-118 first; JAR-99 raises them as ADR-0032 (decision 4) and the ticket's brief ask. If JAR-118 finds that it stretches the gaps, the `Speaker` stops raising them.
+
 - `CoreSettings.voices` holds model ids of `models.lock`; its doc no longer names Piper.
 - The shell wires `Voices` and `VoiceSwitch` in the voice link (JAR-15, JAR-16): `Voices::start` and `VoiceSwitch::select` block for seconds and run off the async threads; `configure` calls `select` on `settings.changed`.
 - When the human picks an English voice, it is a `[models.voice]` entry with `lang = "en"`; Supertonic would also need its engine in `VoiceEngine` and the loader.
-- On a Linux desktop without `CAP_SYS_NICE` and with `RLIMIT_NICE` 0 the voice threads keep nice 0: ADR-0032's gain under load holds on Windows and macOS, and on Linux only where the limit allows.
+- On a Linux desktop without rtkit, `CAP_SYS_NICE` or a raised `RLIMIT_NICE` the voice threads keep nice 0: ADR-0032's gain under load holds on Windows and macOS, and on Linux only where the limit allows.
 
 ## Sources
 
 - [`SetThreadPriority`](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-setthreadpriority), [`CreateThread`](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-createthread).
+- [rtkit](https://gitlab.freedesktop.org/pipewire/rtkit) (`org.freedesktop.RealtimeKit1`); libdbus `DBUS_TIMEOUT_USE_DEFAULT`.
 - [`setpriority(2)`](https://man7.org/linux/man-pages/man2/setpriority.2.html), [`getrlimit(2)`](https://man7.org/linux/man-pages/man2/getrlimit.2.html) (`RLIMIT_NICE`), [`sched(7)`](https://man7.org/linux/man-pages/man7/sched.7.html).
 - Apple, [Prioritize Work with Quality of Service Classes](https://developer.apple.com/library/archive/documentation/Performance/Conceptual/EnergyGuide-iOS/PrioritizeWorkWithQoS.html); `pthread/qos.h` in [libpthread](https://github.com/apple-oss-distributions/libpthread).
 - `thread-priority` 3.1.1 sources (`unix.rs`, `windows.rs`); `rustix` 1.1.6 (`process/priority.rs`, `process/rlimit.rs`).

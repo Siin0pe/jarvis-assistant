@@ -6,8 +6,10 @@
 //!
 //! - Windows: `THREAD_PRIORITY_ABOVE_NORMAL`, one step above the other
 //!   threads of its priority class.
-//! - Linux: nice [`VOICE_NICE`], or the lowest the process's `RLIMIT_NICE`
-//!   allows (often none: the thread then stays at its nice value).
+//! - Linux: nice [`VOICE_NICE`], set by the thread itself with
+//!   `CAP_SYS_NICE`, else asked of rtkit over D-Bus, else the lowest the
+//!   process's `RLIMIT_NICE` allows (often none: the thread then stays at
+//!   its nice value).
 //! - macOS: the quality of service class `QOS_CLASS_USER_INTERACTIVE`.
 //!
 //! [ADR-0035]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0035-speech-engine-voices-and-priority.md
@@ -117,6 +119,21 @@ mod tests {
         Priority::Nice(before.min(lowest.max(VOICE_NICE)))
     }
 
+    /// rtkit, where a system bus runs it, gives [`VOICE_NICE`] whatever the
+    /// limit.
+    #[cfg(target_os = "linux")]
+    fn also_allowed(before: Priority) -> Option<Priority> {
+        let Priority::Nice(nice) = before else {
+            return None;
+        };
+        (nice > VOICE_NICE).then_some(Priority::Nice(VOICE_NICE))
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    fn also_allowed(_before: Priority) -> Option<Priority> {
+        None
+    }
+
     #[cfg(target_os = "macos")]
     fn expected(_before: Priority) -> Priority {
         Priority::QosClass(0x21)
@@ -139,7 +156,11 @@ mod tests {
             let other = scope.spawn(|| SystemPriority.current().unwrap());
             (raised, read_back, other.join().unwrap())
         });
-        assert_eq!(raised.after, expected(raised.before), "{raised:?}");
+        assert!(
+            raised.after == expected(raised.before)
+                || Some(raised.after) == also_allowed(raised.before),
+            "{raised:?}"
+        );
         assert_eq!(read_back, raised.after);
         assert_eq!(other, raised.before, "only the calling thread rises");
     }

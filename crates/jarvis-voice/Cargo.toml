@@ -33,9 +33,11 @@ rtrb = "0.4"
 rubato = "5.1"
 
 # Raising the voice threads above other programs, one system each
-# (ADR-0035): the nice value on Linux, the QoS class on macOS, the thread
-# priority on Windows.
+# (ADR-0035): the nice value on Linux, asked of rtkit over D-Bus without the
+# right to set it (already linked by the Secret Service store), the QoS class
+# on macOS, the thread priority on Windows.
 [target.'cfg(target_os = "linux")'.dependencies]
+dbus = "0.9"
 rustix = { version = "1.1", features = ["process", "thread"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]

@@ -2365,6 +2365,7 @@ dependencies = [
  "anyhow",
  "arc-swap",
  "cpal",
+ "dbus",
  "jarvis-models",
  "jarvis-protocol",
  "libc",

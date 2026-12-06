@@ -1,8 +1,13 @@
 //! Linux: the nice value of the calling thread. Linux keeps it per thread
 //! (`sched(7)`), and a thread inherits its creator's: a thread a library
 //! starts from a raised one (ONNX Runtime's pool) is raised too.
+//!
+//! A thread without `CAP_SYS_NICE` cannot lower its nice value itself: it
+//! asks rtkit over D-Bus, as PipeWire does (ADR-0034), then falls back on
+//! what its `RLIMIT_NICE` allows.
 
 use std::io;
+use std::time::Duration;
 
 use rustix::io::Errno;
 use rustix::process::{Resource, getpriority_process, getrlimit, setpriority_process};
@@ -16,13 +21,17 @@ pub(super) fn raise_current() -> io::Result<Raised> {
     if before > VOICE_NICE {
         match setpriority_process(thread, VOICE_NICE) {
             Ok(()) => {}
-            // Without `CAP_SYS_NICE`, a thread may go down to the nice value
-            // its `RLIMIT_NICE` allows, and no lower (`getrlimit(2)`).
-            Err(Errno::ACCESS | Errno::PERM) => {
-                if let Some(allowed) = within_limit(before, lowest_allowed_nice()) {
-                    setpriority_process(thread, allowed)?;
+            Err(Errno::ACCESS | Errno::PERM) => match ask_rtkit(VOICE_NICE) {
+                Ok(()) => {}
+                // Without rtkit, a thread may go down to the nice value its
+                // `RLIMIT_NICE` allows, and no lower (`getrlimit(2)`).
+                Err(error) => {
+                    tracing::debug!(%error, "rtkit did not raise the voice thread");
+                    if let Some(allowed) = within_limit(before, lowest_allowed_nice()) {
+                        setpriority_process(thread, allowed)?;
+                    }
                 }
-            }
+            },
             Err(error) => return Err(error.into()),
         }
     }
@@ -34,6 +43,28 @@ pub(super) fn raise_current() -> io::Result<Raised> {
 
 pub(super) fn current() -> io::Result<Priority> {
     Ok(Priority::Nice(getpriority_process(Some(gettid()))?))
+}
+
+/// How long the call to rtkit may take: libdbus's default for a method
+/// call (`DBUS_TIMEOUT_USE_DEFAULT`, 25 s). A missing rtkit or system bus
+/// answers at once.
+const RTKIT_TIMEOUT: Duration = Duration::from_secs(25);
+
+/// Asks rtkit (`org.freedesktop.RealtimeKit1.MakeThreadHighPriority`) to
+/// give the calling thread the nice value `nice`.
+fn ask_rtkit(nice: i32) -> Result<(), dbus::Error> {
+    let bus = dbus::blocking::Connection::new_system()?;
+    let rtkit = bus.with_proxy(
+        "org.freedesktop.RealtimeKit1",
+        "/org/freedesktop/RealtimeKit1",
+        RTKIT_TIMEOUT,
+    );
+    let thread = u64::from(gettid().as_raw_nonzero().get().unsigned_abs());
+    rtkit.method_call(
+        "org.freedesktop.RealtimeKit1",
+        "MakeThreadHighPriority",
+        (thread, nice),
+    )
 }
 
 /// The nice value to ask for when [`VOICE_NICE`] was refused: the lowest

@@ -169,7 +169,7 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 | Speech detection | Silero VAD v6.3; threshold 0.5, shortest speech 250 ms, silence that ends speech 500 ms, longest speech 20 s, 1 thread | [ADR-0033](docs/decisions/ADR-0033-silero-vad-v6.md), bench of JAR-84 (sherpa-onnx's defaults, no better threshold found) |
 | Audio kept before a detected start (`pre_speech`) | 1.2 s | [ADR-0033](docs/decisions/ADR-0033-silero-vad-v6.md): longest start delay of v6 measured, 1.09 s, rounded up |
 | Speech engine | 2 inference threads per voice; `min_sentence_chars` 0 (a short sentence is spoken at once) | [ADR-0032](docs/decisions/ADR-0032-speech-synthesis-voices.md), proposed (JAR-86) |
-| Voice threads' priority | Windows `THREAD_PRIORITY_ABOVE_NORMAL`; Linux nice −10 (`VOICE_NICE`), or what `RLIMIT_NICE` allows without `CAP_SYS_NICE`; macOS `QOS_CLASS_USER_INTERACTIVE` | [ADR-0035](docs/decisions/ADR-0035-speech-engine-voices-and-priority.md) (JAR-99), proposed: −10 is the gap ADR-0032 measured with the load niced to 10, to be confirmed by the human |
+| Voice threads' priority | Windows `THREAD_PRIORITY_ABOVE_NORMAL`; Linux nice −10 (`VOICE_NICE`), set by the thread with `CAP_SYS_NICE`, else asked of rtkit (D-Bus, 25 s libdbus default timeout), else what `RLIMIT_NICE` allows; macOS `QOS_CLASS_USER_INTERACTIVE` | [ADR-0035](docs/decisions/ADR-0035-speech-engine-voices-and-priority.md) (JAR-99), proposed: −10 is the gap ADR-0032 measured with the load niced to 10, to be confirmed by the human |
 
 ## Code rules
 
