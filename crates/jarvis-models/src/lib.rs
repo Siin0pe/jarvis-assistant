@@ -38,6 +38,7 @@
 //! # Ok::<(), jarvis_models::ModelsError>(())
 //! ```
 
+pub mod digest;
 #[cfg(feature = "download")]
 mod download;
 pub mod error;
@@ -48,10 +49,9 @@ pub mod manifest;
 mod unpack;
 pub mod voice;
 
+pub use digest::{BadDigest, Sha256Digest};
 pub use error::{ModelsError, Result};
 #[cfg(feature = "download")]
 pub use install::{Installer, Outcome, Timeouts};
-pub use manifest::{
-    BUNDLED_MANIFEST, MANIFEST_VERSION, Manifest, Model, ModelFile, Sha256Digest, Unpack,
-};
+pub use manifest::{BUNDLED_MANIFEST, MANIFEST_VERSION, Manifest, Model, ModelFile, Unpack};
 pub use voice::{Voice, VoiceEngine};

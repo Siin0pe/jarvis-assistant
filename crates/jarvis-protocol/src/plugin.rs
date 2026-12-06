@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::ids::PluginId;
-use crate::permission::PermissionReason;
+use crate::verdict::PermissionReason;
 
 mod interface;
 mod settings;

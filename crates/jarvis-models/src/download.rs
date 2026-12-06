@@ -12,8 +12,9 @@ use tokio::fs::{File, OpenOptions};
 use tokio::io::{AsyncSeekExt, AsyncWriteExt, BufWriter};
 use tracing::{debug, info, warn};
 
+use crate::digest::{Sha256Digest, hash_prefix};
 use crate::error::{ModelsError, Result, io_error};
-use crate::manifest::{ModelFile, Sha256Digest, hash_prefix};
+use crate::manifest::ModelFile;
 
 /// Bytes gathered before a write: the body arrives in chunks of a few KiB.
 const WRITE_BUFFER: usize = 1 << 20;

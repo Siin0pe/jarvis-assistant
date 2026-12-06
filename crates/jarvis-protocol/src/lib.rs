@@ -44,6 +44,7 @@ pub mod tool;
 pub mod traits;
 pub mod turn;
 pub mod update;
+pub mod verdict;
 pub mod voice;
 
 #[cfg(any(test, feature = "mock"))]

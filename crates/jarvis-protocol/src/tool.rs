@@ -5,7 +5,7 @@ use serde_json::Value;
 use ts_rs::TS;
 
 use crate::ids::{PluginId, ToolCallId};
-use crate::permission::Decision;
+use crate::verdict::Decision;
 
 /// A tool as the model sees it (from the plugin's MCP `tools/list`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
