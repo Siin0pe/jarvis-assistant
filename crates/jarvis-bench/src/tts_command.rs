@@ -256,6 +256,9 @@ fn write_wavs(dir: &Path, report: &TtsReport, speeches: &[Option<Speech>]) -> an
 
 /// The sherpa-onnx voice the arguments ask for, if any.
 pub(crate) fn sherpa_settings(args: &TtsArgs) -> anyhow::Result<Option<SherpaSettings>> {
+    if !args.lexicon.is_empty() && args.engine != Voice::Kokoro {
+        anyhow::bail!("--lexicon is for a Kokoro voice");
+    }
     let model = match args.engine {
         Voice::Fake => return Ok(None),
         Voice::Pocket => Model::Pocket {
@@ -298,9 +301,6 @@ pub(crate) fn sherpa_settings(args: &TtsArgs) -> anyhow::Result<Option<SherpaSet
             }
         }
     };
-    if !args.lexicon.is_empty() && !matches!(model, Model::Kokoro { .. }) {
-        anyhow::bail!("--lexicon is for a Kokoro voice");
-    }
     let model_dir = args.model.clone().context("--model is required")?;
     Ok(Some(SherpaSettings {
         model_dir,

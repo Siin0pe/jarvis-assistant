@@ -71,6 +71,10 @@ pub enum SherpaError {
     /// A path is not UTF-8, which sherpa-onnx's C API needs.
     #[error("path is not UTF-8: {0}")]
     Path(PathBuf),
+    /// A lexicon's path holds a comma, which sherpa-onnx reads as the
+    /// separator of its lexicons.
+    #[error("lexicon path holds a comma: {0}")]
+    Comma(PathBuf),
     /// A reference recording cannot be read.
     #[error("cannot read the voice {0}")]
     Voice(PathBuf),

@@ -2,7 +2,7 @@
 //! [`TtsEngine`]: the bench's own adapter. The one Jarvis ships, with its
 //! warm-up and its voices, is JAR-99.
 //!
-//! Neither voice needs a phonemizer (JAR-86: no GPL phonemizer):
+//! None of these voices needs a phonemizer (JAR-86: no GPL phonemizer):
 //!
 //! - Kyutai's Pocket TTS reads text through a `SentencePiece` vocabulary and
 //!   speaks with the voice of a short reference recording.
@@ -254,8 +254,29 @@ mod tests {
         };
         assert!(matches!(
             SherpaTts::load(&kokoro),
-            Err(SherpaError::Path(_))
+            Err(SherpaError::Comma(_))
         ));
+    }
+
+    #[test]
+    fn a_kokoro_folder_with_a_comma_is_refused() {
+        let parent = tempfile::tempdir().unwrap();
+        let dir = parent.path().join("kokoro,int8");
+        std::fs::create_dir(&dir).unwrap();
+        for name in ["model.int8.onnx", "lexicon-us-en.txt"] {
+            std::fs::write(dir.join(name), b"").unwrap();
+        }
+        let kokoro = SherpaSettings {
+            model: Model::Kokoro {
+                speaker: 0,
+                extra_lexicons: Vec::new(),
+            },
+            ..pocket(&dir)
+        };
+        match SherpaTts::load(&kokoro) {
+            Err(SherpaError::Comma(path)) => assert_eq!(path, dir.join("lexicon-us-en.txt")),
+            other => panic!("expected the comma refused, got {other:?}"),
+        }
     }
 
     #[test]

@@ -135,18 +135,11 @@ pub(super) fn kokoro(
     extra: &[PathBuf],
 ) -> Result<HashMap<Lang, GenerationConfig>, SherpaError> {
     let onnx = only_onnx(dir)?;
-    let mut lexicons: Vec<String> = model_file(dir, "lexicon-us-en.txt")?.into_iter().collect();
-    for path in extra {
-        if !path.is_file() {
-            return Err(SherpaError::MissingFile(path.clone()));
-        }
-        let path = utf8(path)?;
-        // sherpa-onnx splits its lexicon setting at commas.
-        if path.contains(',') {
-            return Err(SherpaError::Path(PathBuf::from(path)));
-        }
-        lexicons.push(path);
-    }
+    let english = dir.join("lexicon-us-en.txt");
+    let lexicons = std::iter::once(&english)
+        .chain(extra)
+        .map(|path| lexicon(path))
+        .collect::<Result<Vec<_>, _>>()?;
     model.kokoro = OfflineTtsKokoroModelConfig {
         model: Some(utf8(&onnx)?),
         voices: model_file(dir, "voices.bin")?,
@@ -159,6 +152,19 @@ pub(super) fn kokoro(
         ..Default::default()
     };
     Ok(HashMap::from([(Lang::En, config)]))
+}
+
+/// A lexicon's path as sherpa-onnx takes it in a list of lexicons.
+fn lexicon(path: &Path) -> Result<String, SherpaError> {
+    if !path.is_file() {
+        return Err(SherpaError::MissingFile(path.to_path_buf()));
+    }
+    let text = utf8(path)?;
+    // sherpa-onnx splits its lexicon setting at commas.
+    if text.contains(',') {
+        return Err(SherpaError::Comma(path.to_path_buf()));
+    }
+    Ok(text)
 }
 
 /// The only `.onnx` file of `dir`.

@@ -403,6 +403,10 @@ mod tests {
             parse(&["--engine", "vits", "--voice", "en=0", "--lexicon", "x.txt"]).is_err(),
             "a lexicon for another voice would be ignored"
         );
+        assert!(
+            parse(&["--lexicon", "x.txt"]).is_err(),
+            "nor the fake voice"
+        );
     }
 
     /// A run that would measure nothing, or report a niceness Linux does
