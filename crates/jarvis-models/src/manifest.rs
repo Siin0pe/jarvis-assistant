@@ -2,7 +2,7 @@
 //! download its files, their size and their SHA-256.
 
 use std::collections::HashSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
@@ -153,6 +153,13 @@ impl Manifest {
 }
 
 impl Model {
+    /// The folder this model is installed in under `models`:
+    /// `<models>/<id>/`, the one layout downloads and readers share.
+    #[must_use]
+    pub fn dir_in(&self, models: &Path) -> PathBuf {
+        models.join(&self.id)
+    }
+
     fn validate(&self) -> Result<()> {
         let id = &self.id;
         if self.files.is_empty() {

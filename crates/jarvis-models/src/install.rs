@@ -131,7 +131,7 @@ impl Installer {
     /// The folder of `model`: `<dest>/<id>/`.
     #[must_use]
     pub fn model_dir(&self, model: &Model) -> PathBuf {
-        self.dest.join(&model.id)
+        model.dir_in(&self.dest)
     }
 
     /// Installs `model`, unless it is already there.

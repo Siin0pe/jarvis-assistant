@@ -115,7 +115,7 @@ impl VoiceCatalog {
                     lang: voice.lang,
                     engine: voice.engine,
                     speaker: voice.speaker,
-                    dir: models_dir.join(&model.id),
+                    dir: model.dir_in(models_dir),
                 })
                 .collect(),
         }
@@ -128,15 +128,7 @@ impl VoiceCatalog {
         Self { voices }
     }
 
-    /// Every voice, in the manifest's order.
-    #[must_use]
-    pub fn voices(&self) -> &[CatalogVoice] {
-        &self.voices
-    }
-
-    /// The voice with this id.
-    #[must_use]
-    pub fn voice(&self, id: &str) -> Option<&CatalogVoice> {
+    fn voice(&self, id: &str) -> Option<&CatalogVoice> {
         self.voices.iter().find(|voice| voice.id == id)
     }
 

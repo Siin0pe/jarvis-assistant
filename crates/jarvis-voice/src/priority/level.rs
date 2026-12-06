@@ -6,7 +6,7 @@
 pub const VOICE_NICE: i32 = -10;
 
 /// A thread's scheduling priority, as its system states it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Priority {
     /// Windows: the priority relative to the process's class
     /// (`GetThreadPriority`): 0 is normal, 1 above normal.
@@ -20,7 +20,7 @@ pub enum Priority {
 
 /// What [`ThreadPriority::raise_current`](crate::ThreadPriority::raise_current) obtained: compare `after` with
 /// `before` to know whether the system let the thread rise.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Raised {
     /// The thread's priority before.
     pub before: Priority,

@@ -7,6 +7,7 @@
 //! what its `RLIMIT_NICE` allows.
 
 use std::io;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use rustix::io::Errno;
@@ -21,17 +22,7 @@ pub(super) fn raise_current() -> io::Result<Raised> {
     if before > VOICE_NICE {
         match setpriority_process(thread, VOICE_NICE) {
             Ok(()) => {}
-            Err(Errno::ACCESS | Errno::PERM) => match ask_rtkit(VOICE_NICE) {
-                Ok(()) => {}
-                // Without rtkit, a thread may go down to the nice value its
-                // `RLIMIT_NICE` allows, and no lower (`getrlimit(2)`).
-                Err(error) => {
-                    tracing::debug!(%error, "rtkit did not raise the voice thread");
-                    if let Some(allowed) = within_limit(before, lowest_allowed_nice()) {
-                        setpriority_process(thread, allowed)?;
-                    }
-                }
-            },
+            Err(Errno::ACCESS | Errno::PERM) => raise_without_right(before)?,
             Err(error) => return Err(error.into()),
         }
     }
@@ -44,6 +35,28 @@ pub(super) fn raise_current() -> io::Result<Raised> {
 pub(super) fn current() -> io::Result<Priority> {
     Ok(Priority::Nice(getpriority_process(Some(gettid()))?))
 }
+
+/// Raises the calling thread without `CAP_SYS_NICE`: asks rtkit, then
+/// takes what `RLIMIT_NICE` allows, and no lower (`getrlimit(2)`).
+fn raise_without_right(before: i32) -> io::Result<()> {
+    if !RTKIT_MISSING.load(Ordering::Relaxed) {
+        match ask_rtkit(VOICE_NICE) {
+            Ok(()) => return Ok(()),
+            Err(error) => {
+                tracing::debug!(%error, "rtkit did not raise the voice thread");
+                RTKIT_MISSING.store(true, Ordering::Relaxed);
+            }
+        }
+    }
+    if let Some(allowed) = within_limit(before, lowest_allowed_nice()) {
+        setpriority_process(Some(gettid()), allowed)?;
+    }
+    Ok(())
+}
+
+/// Set once rtkit refused or could not be reached: the next voice threads
+/// go straight to `RLIMIT_NICE`, without another wait on the bus.
+static RTKIT_MISSING: AtomicBool = AtomicBool::new(false);
 
 /// How long the call to rtkit may take: libdbus's default for a method
 /// call (`DBUS_TIMEOUT_USE_DEFAULT`, 25 s). A missing rtkit or system bus
