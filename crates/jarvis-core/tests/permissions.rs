@@ -282,6 +282,39 @@ async fn settings_are_updated_on_the_current_revision_only() {
 }
 
 #[tokio::test]
+async fn a_forbidden_folder_is_refused_without_a_question_whatever_the_rules() {
+    // Inside a protected folder, mode `all`, allowed by a rule: still
+    // refused, and no card waits for an answer (ADR-0028).
+    let allow = PermissionRule {
+        tool: "files.read".to_owned(),
+        argument: None,
+        pattern: None,
+        effect: Decision::Allow,
+    };
+    let s = setup_with(
+        vec![
+            calls(&[("files.read", r#"{"path":"/link/secret/vault/key"}"#)]),
+            says(&["ok"]),
+        ],
+        PermissionSettings {
+            rules: vec![allow],
+            forbidden_folders: vec!["/real/secret/vault".to_owned()],
+            ..settings(ValidationMode::All)
+        },
+    )
+    .await;
+    tokio::time::timeout(
+        Duration::from_secs(5),
+        run(&s.engine, context("lis le coffre", vec![])),
+    )
+    .await
+    .expect("refused at once, no card waits");
+    assert_eq!(ran(&s.tools), Vec::<String>::new());
+    let result = text_of(s.model.requests()[1].messages.last().unwrap());
+    assert!(result.contains("forbids"), "{result}");
+}
+
+#[tokio::test]
 async fn the_data_folder_is_refused_without_a_question() {
     let s = setup(
         vec![
@@ -302,6 +335,7 @@ async fn the_data_folder_is_refused_without_a_question() {
     };
     let none = PermissionSettings {
         protected_folders: Vec::new(),
+        forbidden_folders: Vec::new(),
         ..settings
     };
     s.gate

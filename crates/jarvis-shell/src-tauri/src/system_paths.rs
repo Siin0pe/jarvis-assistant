@@ -266,6 +266,7 @@ mod tests {
                 validation: ValidationMode::Off,
                 rules: Vec::new(),
                 protected_folders: vec![ssh.to_string_lossy().into_owned()],
+                forbidden_folders: Vec::new(),
             },
         )
         .unwrap();

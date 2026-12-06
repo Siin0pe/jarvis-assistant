@@ -243,6 +243,7 @@ fn permission_gate(data: &DataDir, bus: &EventBus) -> anyhow::Result<PermissionG
             validation: ValidationMode::default(),
             rules: Vec::new(),
             protected_folders: default_protected_folders(),
+            forbidden_folders: Vec::new(),
         });
     PermissionGate::new(
         bus.clone(),

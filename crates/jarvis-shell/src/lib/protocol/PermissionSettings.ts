@@ -25,4 +25,11 @@ rules: Array<PermissionRule>,
  * Taking a folder off the list gives lasting access to it. Jarvis's
  * data folder is not listed: it is refused in any case.
  */
-protectedFolders: Array<string>, };
+protectedFolders: Array<string>, 
+/**
+ * Folders the user forbids: a path in one is refused with no question,
+ * whatever the rules, the validation mode and the answer (ADR-0028).
+ * Empty unless the user fills it; a `permissions.toml` without it
+ * reads as empty.
+ */
+forbiddenFolders: Array<string>, };

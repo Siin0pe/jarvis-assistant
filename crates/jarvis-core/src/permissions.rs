@@ -33,7 +33,7 @@ use assess::Assessed;
 use card::{Answer, Card};
 pub use ports::PathResolver;
 use rules::Rules;
-use state::{State, protected_folders};
+use state::{State, canonical_folders};
 
 /// Why calls of a refused card do not run, as the model reads it.
 const USER_REFUSED: &str = "the user refused";
@@ -90,7 +90,8 @@ impl PermissionGate {
         settings: PermissionSettings,
     ) -> std::io::Result<Self> {
         let data_dir = Arc::new(PathBuf::from(resolver.canonicalize(data_dir)?));
-        let protected = protected_folders(resolver.as_ref(), &settings.protected_folders)?;
+        let protected = canonical_folders(resolver.as_ref(), &settings.protected_folders)?;
+        let forbidden = canonical_folders(resolver.as_ref(), &settings.forbidden_folders)?;
         let rules = Rules::compile(&settings.rules)
             .map_err(|err| std::io::Error::new(std::io::ErrorKind::InvalidData, err))?;
         Ok(Self {
@@ -103,6 +104,7 @@ impl PermissionGate {
                     settings,
                     rules,
                     protected,
+                    forbidden,
                     policies: HashMap::new(),
                 }),
                 changing: Mutex::new(()),
@@ -147,12 +149,19 @@ impl PermissionGate {
         let invalid = |reason: String| CommandError::InvalidArgument { reason };
         let rules = Rules::compile(&settings.rules).map_err(invalid)?;
         let resolver = Arc::clone(&self.inner.resolver);
-        let folders = settings.protected_folders.clone();
-        let protected =
-            tokio::task::spawn_blocking(move || protected_folders(resolver.as_ref(), &folders))
-                .await
-                .map_err(|err| invalid(err.to_string()))?
-                .map_err(|err| invalid(format!("a protected folder cannot be resolved: {err}")))?;
+        let lists = (
+            settings.protected_folders.clone(),
+            settings.forbidden_folders.clone(),
+        );
+        let (protected, forbidden) = tokio::task::spawn_blocking(move || {
+            Ok::<_, std::io::Error>((
+                canonical_folders(resolver.as_ref(), &lists.0)?,
+                canonical_folders(resolver.as_ref(), &lists.1)?,
+            ))
+        })
+        .await
+        .map_err(|err| invalid(err.to_string()))?
+        .map_err(|err| invalid(format!("a folder cannot be resolved: {err}")))?;
         self.change(|state| {
             let current = state.settings.revision;
             if settings.revision != current {
@@ -172,6 +181,7 @@ impl PermissionGate {
             };
             state.rules = rules;
             state.protected = protected;
+            state.forbidden = forbidden;
             Ok(())
         })?;
         self.record().await;
@@ -209,6 +219,7 @@ impl PermissionGate {
                         &state.rules,
                         &assess::Folders {
                             data: &data_dir,
+                            forbidden: &state.forbidden,
                             protected: &state.protected,
                         },
                         resolver.as_ref(),

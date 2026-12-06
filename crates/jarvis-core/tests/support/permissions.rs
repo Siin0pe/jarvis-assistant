@@ -58,6 +58,7 @@ pub(crate) fn settings(validation: ValidationMode) -> PermissionSettings {
         validation,
         rules: Vec::new(),
         protected_folders: vec!["/real/secret".to_owned()],
+        forbidden_folders: Vec::new(),
     }
 }
 

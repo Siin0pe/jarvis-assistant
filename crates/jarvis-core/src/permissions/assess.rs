@@ -24,7 +24,8 @@ use folders::Place;
 pub(super) enum Assessed {
     /// It may run, after the user's validation when `needs_validation`.
     Planned(PlannedCall),
-    /// It never runs: Jarvis's data folder, a rule, a bad path.
+    /// It never runs: Jarvis's data folder, a folder the user forbids, a
+    /// rule, a bad path.
     Refused {
         /// The call, as the model sent it.
         call: ToolCall,
@@ -89,6 +90,10 @@ pub(super) fn assess(
             // read would let it rewrite its own permissions.
             Place::Data => {
                 return refused(call, format!("{canonical} is in Jarvis's data folder"));
+            }
+            // The user's own choice, made in the settings: no question.
+            Place::Forbidden => {
+                return refused(call, format!("{canonical} is in a folder the user forbids"));
             }
             Place::Protected => in_protected = true,
             Place::Elsewhere => {}
@@ -224,6 +229,7 @@ mod tests {
     ) -> Assessed {
         let folders = Folders {
             data: Path::new("/data/jarvis"),
+            forbidden: &[PathBuf::from("/real/secret/vault")],
             protected,
         };
         assess(call, policy, settings.0, &settings.1, &folders, resolver)

@@ -358,7 +358,8 @@ fn validation_settings_and_rules() {
             { "tool": "files.delete", "argument": "/path", "pattern": "C:\\\\Drafts\\\\*", "effect": "allow" },
             { "tool": "web.search", "argument": null, "pattern": null, "effect": "allow" }
         ],
-        "protectedFolders": []
+        "protectedFolders": [],
+        "forbiddenFolders": []
     }))
     .unwrap();
     assert_eq!(settings.validation, ValidationMode::Actions);

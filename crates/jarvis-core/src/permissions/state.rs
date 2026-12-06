@@ -21,6 +21,8 @@ pub(super) struct State {
     /// The settings' protected folders, canonical. The data folder is not
     /// one of them: it is refused, never asked (ADR-0028).
     pub(super) protected: Vec<PathBuf>,
+    /// The folders the user forbids, canonical: refused, never asked.
+    pub(super) forbidden: Vec<PathBuf>,
     /// The tools of the enabled plugins.
     pub(super) policies: HashMap<(PluginId, String), ToolPolicy>,
 }
@@ -42,7 +44,7 @@ impl State {
 }
 
 /// The canonical `folders`. Blocking: it resolves paths on the file system.
-pub(super) fn protected_folders(
+pub(super) fn canonical_folders(
     resolver: &dyn PathResolver,
     folders: &[String],
 ) -> std::io::Result<Vec<PathBuf>> {

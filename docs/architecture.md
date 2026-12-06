@@ -117,7 +117,7 @@ The `SentenceSplitter` in `jarvis-core` groups the answer's text deltas into sen
 | System prompt | ≤ 2,000 tokens, the core's own text checked by a unit test (JAR-116), what plugins add not bounded yet; skills listed by name, loaded on demand with `load_skill`; asks for short spoken answers in the turn's language (`agent/prompt.rs`) |
 | History | Summarized beyond 24,000 tokens |
 | Interruption | Cancellation token stops the model request and running tools (MCP `notifications/cancelled`); `turn.ended` within 200 ms (spec §6.2) |
-| Validation | Per plan (one model response); mode `off`, `sensitive` (default), `actions` or `all`; a protected folder asked in every mode, for that access only; the data folder refused |
+| Validation | Per plan (one model response); mode `off`, `sensitive` (default), `actions` or `all`; a protected folder asked in every mode, for that access only; the data folder and the user's forbidden folders refused |
 
 ## Model server
 
@@ -200,7 +200,7 @@ Status: **empty window built** (JAR-1). Screens: JAR-17 to JAR-22. Mockups: the 
 
 ## Permissions
 
-Status: **built** in `jarvis-core` (`PermissionGate`, JAR-8, [ADR-0024](decisions/ADR-0024-permission-gate.md)), plugged in at start. See [ADR-0007](decisions/ADR-0007-permission-gate-and-tool-inputs.md) and [ADR-0010](decisions/ADR-0010-announce-steps-and-validation-levels.md). Paths are canonicalized by the shell (`PathResolver`, with `soft-canonicalize`: links followed, dangling ones included) before the protected folder check, and the tool gets the canonical value; a card waits for `permission.decide` until the turn ends, and no answer runs nothing; « always allow » adds one precise rule to `permissions.toml`. Built (JAR-122, [ADR-0028](decisions/ADR-0028-protected-folders-asked.md)): a path in a protected folder is asked every time, in every mode and whatever a rule allows, for that access only; lasting access is given by taking the folder off the list in the settings; Jarvis's data folder is refused; default lists for Windows, Linux and macOS. Not yet: answering a card by typing or saying « oui » / « non » (JAR-17, voice chain).
+Status: **built** in `jarvis-core` (`PermissionGate`, JAR-8, [ADR-0024](decisions/ADR-0024-permission-gate.md)), plugged in at start. See [ADR-0007](decisions/ADR-0007-permission-gate-and-tool-inputs.md) and [ADR-0010](decisions/ADR-0010-announce-steps-and-validation-levels.md). Paths are canonicalized by the shell (`PathResolver`, with `soft-canonicalize`: links followed, dangling ones included) before the protected folder check, and the tool gets the canonical value; a card waits for `permission.decide` until the turn ends, and no answer runs nothing; « always allow » adds one precise rule to `permissions.toml`. Built (JAR-122, [ADR-0028](decisions/ADR-0028-protected-folders-asked.md)): a path in a protected folder is asked every time, in every mode and whatever a rule allows, for that access only; lasting access is given by taking the folder off the list in the settings; Jarvis's data folder and the folders the user forbids (`forbiddenFolders`) are refused with no question; default lists for Windows, Linux and macOS. Not yet: answering a card by typing or saying « oui » / « non » (JAR-17, voice chain).
 
 Two rules: a path in a protected folder is asked every time (in Jarvis's data folder, refused); a file deletion, a system command, sending a mail or inviting others asks for confirmation. Everything else runs without confirmation.
 

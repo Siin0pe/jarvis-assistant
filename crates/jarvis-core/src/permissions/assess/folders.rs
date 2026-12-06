@@ -1,5 +1,6 @@
 //! Rule 1's folders (ADR-0028): whether a canonical path is in Jarvis's
-//! data folder, refused, or in a protected folder, asked.
+//! data folder or a folder the user forbids, refused, or in a protected
+//! folder, asked.
 
 use std::path::{Path, PathBuf};
 
@@ -10,6 +11,8 @@ use caseless::canonical_caseless_match_str;
 pub(in crate::permissions) struct Folders<'a> {
     /// Jarvis's data folder: a path in it is refused, whatever the answer.
     pub(in crate::permissions) data: &'a Path,
+    /// The folders the user forbids: a path in one is refused, never asked.
+    pub(in crate::permissions) forbidden: &'a [PathBuf],
     /// The protected folders: a path in one is asked, every time.
     pub(in crate::permissions) protected: &'a [PathBuf],
 }
@@ -19,6 +22,8 @@ pub(in crate::permissions) struct Folders<'a> {
 pub(super) enum Place {
     /// In Jarvis's data folder: refused.
     Data,
+    /// In a folder the user forbids: refused.
+    Forbidden,
     /// In a protected folder: asked.
     Protected,
     /// Anywhere else.
@@ -26,11 +31,14 @@ pub(super) enum Place {
 }
 
 impl Folders<'_> {
-    /// Where `path` is. The data folder is checked first: it stays refused
-    /// even when a protected folder holds it.
+    /// Where `path` is. What is refused is checked first: the data folder,
+    /// then the forbidden folders, so a protected folder that holds one of
+    /// them does not turn its refusal into a question.
     pub(super) fn place(&self, path: &Path) -> Place {
         if within(path, self.data) {
             Place::Data
+        } else if self.forbidden.iter().any(|folder| within(path, folder)) {
+            Place::Forbidden
         } else if self.protected.iter().any(|folder| within(path, folder)) {
             Place::Protected
         } else {
@@ -65,8 +73,10 @@ mod tests {
 
     fn place(path: &str) -> Place {
         let protected = [PathBuf::from("/real/secret"), PathBuf::from("/data")];
+        let forbidden = [PathBuf::from("/real/secret/vault")];
         Folders {
             data: Path::new("/data/jarvis"),
+            forbidden: &forbidden,
             protected: &protected,
         }
         .place(Path::new(path))
@@ -87,6 +97,7 @@ mod tests {
         let protected = [PathBuf::from("/home/me/Caf\u{e9}")];
         let folders = Folders {
             data: Path::new("/data/jarvis"),
+            forbidden: &[],
             protected: &protected,
         };
         assert_eq!(
@@ -103,6 +114,12 @@ mod tests {
     fn a_sibling_with_the_same_prefix_is_not_inside() {
         assert_eq!(place("/real/secrets-not/key"), Place::Elsewhere);
         assert_eq!(place("/data/jarvis-not/key"), Place::Protected);
+    }
+
+    #[test]
+    fn a_forbidden_folder_wins_over_a_protected_folder_that_holds_it() {
+        assert_eq!(place("/real/secret/Vault/key"), Place::Forbidden);
+        assert_eq!(place("/real/secret/other"), Place::Protected);
     }
 
     #[test]
