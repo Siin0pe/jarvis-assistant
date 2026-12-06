@@ -45,6 +45,7 @@ from common import (
     write_wav,
 )
 from sources import speaker
+from train import MAX_NEGATIVE_WEIGHT
 
 VOICES_DIR = Path(os.environ.get("JARVIS_BENCH_VOICES", "~/.local/share/jarvis-bench/voices")).expanduser()
 """Reference recordings of the TTS bench (JAR-86), with the license of each in their SOURCES.md."""
@@ -203,7 +204,15 @@ def cmd_feature_models(args: argparse.Namespace) -> None:
 def cmd_train(args: argparse.Namespace) -> None:
     from train import run
 
-    report = run(args.data, args.data / "model" / "jarvis.onnx", args.steps, args.threads, args.seed_train, args.device)
+    report = run(
+        args.data,
+        args.data / "model" / "jarvis.onnx",
+        args.steps,
+        args.threads,
+        args.seed_train,
+        args.device,
+        args.max_negative_weight,
+    )
     print(f"  {report['seconds']}, chosen {report['chosen']}, test {report['test']}")
 
 
@@ -250,13 +259,13 @@ def cmd_personal(args: argparse.Namespace) -> None:
 
 
 def cmd_verifier(args: argparse.Namespace) -> None:
-    from personal import train_verifier
+    from verifier import train_verifier
 
     print(json.dumps(train_verifier(args.data, args.data / "model" / "jarvis-verifier.onnx"), indent=2))
 
 
 def cmd_evaluate(args: argparse.Namespace) -> None:
-    from personal import evaluate
+    from verifier import evaluate
 
     report = evaluate(args.data, args.threads)
     times = {k for k in report if k.startswith("false_wakes_") and not k.startswith("false_wakes_per_hour")}
@@ -270,6 +279,7 @@ def cmd_build(args: argparse.Namespace) -> None:
     import time
 
     import personal
+    import verifier
     from common import sha256_file
     from feature_models import FEATURE_MODELS
     from features import FEATURES_ID
@@ -303,13 +313,13 @@ def cmd_build(args: argparse.Namespace) -> None:
     features = personal.personal_features(data, args.threads, args.rounds, args.seed)
     stage("recordings", t0)
     t0 = time.time()
-    main = run(data, out / "jarvis.onnx", args.steps, args.threads, args.seed, device)
+    main = run(data, out / "jarvis.onnx", args.steps, args.threads, args.seed, device, args.max_negative_weight)
     stage("train", t0)
     t0 = time.time()
-    verifier = personal.train_verifier(data, out / "jarvis-verifier.onnx", device=device)
+    verifier = verifier.train_verifier(data, out / "jarvis-verifier.onnx", device=device)
     stage("verifier", t0)
     t0 = time.time()
-    evaluation = personal.evaluate(data, args.threads, out / "jarvis.onnx", out / "jarvis-verifier.onnx")
+    evaluation = verifier.evaluate(data, args.threads, out / "jarvis.onnx", out / "jarvis-verifier.onnx")
     stage("evaluate", t0)
     sums = {name: sha256_file(out / name) for name in ("jarvis.onnx", "jarvis-verifier.onnx")}
     (out / "SHA256SUMS").write_text("".join(f"{h}  {n}\n" for n, h in sums.items()), encoding="utf-8")
@@ -326,6 +336,11 @@ def cmd_build(args: argparse.Namespace) -> None:
         "evaluation": evaluation,
     }
     (out / "report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    if not main["test"]["recall"]:
+        raise DataError(
+            f"the classifier wakes on no held-out synthetic positive (recall 0): it collapsed. "
+            f"{out / 'report.json'} has its history; try a lower --max-negative-weight"
+        )
     keys = [k for k in evaluation if k.startswith(("recall_", "close_words_", "false_wakes_per_hour_"))]
     print(json.dumps({k: evaluation[k] for k in keys} | {"ambient_hours": evaluation["ambient_hours"]}, indent=2))
     print(f"{out / 'jarvis.onnx'}, {out / 'jarvis-verifier.onnx'}, SHA256SUMS and report.json written")
@@ -381,6 +396,7 @@ def parser() -> argparse.ArgumentParser:
     t.add_argument("--threads", type=int, default=2)
     t.add_argument("--seed-train", type=int, default=1)
     t.add_argument("--device", choices=["auto", "cuda", "cpu"], default="cpu")
+    t.add_argument("--max-negative-weight", type=float, default=MAX_NEGATIVE_WEIGHT)
     t.set_defaults(run=cmd_train)
     c = sub.add_parser("check", help="transcribe a sample per engine with Parakeet")
     c.add_argument("--per-engine", type=int, default=40)
@@ -410,6 +426,7 @@ def parser() -> argparse.ArgumentParser:
     b.add_argument("--rounds", type=int, default=10, help="augmented windows per real training take")
     b.add_argument("--threads", type=int, default=4)
     b.add_argument("--seed", type=int, default=1)
+    b.add_argument("--max-negative-weight", type=float, default=MAX_NEGATIVE_WEIGHT)
     b.set_defaults(run=cmd_build)
     s = sub.add_parser("status", help="sizes against the budget, and clip counts")
     s.set_defaults(run=cmd_status)

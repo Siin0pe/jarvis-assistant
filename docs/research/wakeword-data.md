@@ -124,6 +124,24 @@ python scripts/wakeword/wakeword.py build --synthetic synthetic.zip --recordings
 - **Outputs.** `jarvis.onnx`, `jarvis-verifier.onnx`, `SHA256SUMS` and `report.json`; `run1/data/` keeps the human's takes and never leaves the tower.
 - **Device.** `--device auto` trains on CUDA when torch sees a GPU, otherwise on the CPU. The export and the final measures always run on the CPU, where Jarvis runs the model.
 
+### The training loss (found 2026-12-06)
+
+openWakeWord's `train.py` weighs each negative example up to 1,500 against 1 for a positive. On these data, every model trained that way scored every window under 0.5 within a few hundred steps (recall 0). The test held with ReLU and with LeakyReLU, and with maximum weights of 30, 300 and 1,500. With 50 positives among about 1,100 examples, the positives carried almost none of the loss.
+
+`train.py` now weighs each class's mean loss instead, the negatives' by a factor that grows to `--max-negative-weight` (default 100). It never keeps a checkpoint that wakes on nothing. On CPU here, 1,500 steps, with recall on the held-out synthetic positives:
+
+| Negative weight | Recall | False wakes per hour (0.15 h of held-out background) |
+|---|---|---|
+| 3 | 0.81 | 240 |
+| 10 | 0.74 | 117 |
+| 30 | 0.63 | 39 |
+| 100 | 0.51 | 19 |
+| 300, 1,000 | 0 (collapsed) | 0 |
+
+These are short runs: the tower trains 50,000 steps on JAR-124's larger set. The background, 3.4 h of downloaded speech and music, is far smaller than the thousands of hours of ACAV100M openWakeWord trains on, and the false wake rate depends on it. `build` stops with an error if the chosen model wakes on no held-out positive.
+
+A full CPU run of 50,000 steps was stopped after 52 min, before the end of its first sequence. The machine's load average was about 13, and the run had nice 10.
+
 ## Questions settled in JAR-90
 
 - **openWakeWord's own feature models**: rebuilt from Google's Apache-2.0 `speech_embedding` weights and torchaudio (BSD-2-Clause), decided by the human ([ADR-0037](../decisions/ADR-0037-wake-word-feature-models-rebuilt.md)).

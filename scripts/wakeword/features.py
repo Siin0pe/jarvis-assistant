@@ -42,6 +42,8 @@ WINDOW_SAMPLES = 32_000
 """2 s: openWakeWord's `total_length` for a clip of about 1.25 s or less (median + 750 ms, 2 s at least),
 which gives exactly 16 vectors."""
 FRAMES, EMB = 16, 96
+STREAM_CHUNK, STREAM_MEL_SAMPLES = 1280, 1760
+"""openWakeWord's live chunk (80 ms) and the samples its mel reads for it (the chunk and 3 hops more)."""
 BACKGROUND_STEP = 6
 """Background windows every 6 vectors (0.48 s): two windows 80 ms apart share 15 vectors of 16, so a denser step
 adds disk and little else."""
@@ -72,9 +74,31 @@ class OwwFeatures:
         if n <= 0:
             return np.zeros((0, EMB), np.float32)
         windows = sliding_window_view(spec, 76, axis=0)[::8].transpose(0, 2, 1)[:, :, :, None].astype(np.float32)
+        return self._embed(windows)
+
+    def _embed(self, windows: np.ndarray) -> np.ndarray:
+        n = len(windows)
         return np.concatenate(
             [self.emb.run(None, {"input_1": windows[b : b + 256]})[0] for b in range(0, n, 256)]
         ).reshape(-1, EMB)
+
+    def streaming_embeddings(self, audio: np.ndarray) -> np.ndarray:
+        """Vectors (n, 96) as openWakeWord computes them live, and Jarvis after it: the mel of the last
+        1,760 samples every 1,280 (one call each, so each has its own 80 dB floor), 8 frames a call,
+        appended to a buffer that starts as 76 frames of ones; one vector per call from its last 76 frames."""
+        x = (audio * 32767).astype(np.float32)
+        frames = [np.ones((76, 32), np.float32)]
+        for end in range(STREAM_CHUNK, len(x) + 1, STREAM_CHUNK):
+            piece = x[max(0, end - STREAM_MEL_SAMPLES) : end]
+            piece = np.concatenate([np.zeros(STREAM_MEL_SAMPLES - len(piece), np.float32), piece])
+            frames.append(np.squeeze(self.mel.run(None, {"input": piece[None, :]})[0]) / 10 + 2)
+        spec = np.concatenate(frames)
+        n = len(frames) - 1
+        if n == 0:
+            return np.zeros((0, EMB), np.float32)
+        ends = 76 + 8 * np.arange(1, n + 1)
+        windows = np.stack([spec[e - 76 : e] for e in ends])[:, :, :, None].astype(np.float32)
+        return self._embed(windows)
 
 
 def held_out(path: Path) -> bool:

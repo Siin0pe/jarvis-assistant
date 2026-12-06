@@ -15,6 +15,7 @@ from pathlib import Path
 import numpy as np
 
 import personal
+import verifier
 from common import SAMPLE_RATE, DataError, read_jsonl, read_wav, write_wav
 
 SR = SAMPLE_RATE
@@ -194,6 +195,7 @@ def web_kit_zip(path: Path, speaker: str, *, per_block: int = 4) -> Path:
     with tempfile.TemporaryDirectory() as tmp:
         for rel, audio in files.items():
             write_wav(Path(tmp) / rel, audio)
+        path.parent.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(path, "w") as z:
             for rel in files:
                 z.write(Path(tmp) / rel, rel)
@@ -276,6 +278,9 @@ class CuttingTests(unittest.TestCase):
         self.assertTrue(all(not (2.9 <= e <= 3.5) for e in ends))
         self.assertTrue(all(end - start == 2 * SR for start, end in crops))
         self.assertEqual(len(personal.negative_crops(SR, None)), 1)  # a short take is one crop
+        # a short mention ending 0.2 s after « Jarvis » has no crop: it would sound like a call
+        self.assertEqual(personal.negative_crops(SR, jarvis_end=0.8), [])
+        self.assertEqual(personal.negative_crops(SR, jarvis_end=0.1), [(0, SR)])
 
 
 class SplitTests(unittest.TestCase):
@@ -347,6 +352,16 @@ class PrepareTests(unittest.TestCase):
             found = personal.unpack(z, Path(tmp) / "raw")
             self.assertTrue((found / "labels.jsonl").is_file())
 
+    def test_two_zips_of_the_same_name_do_not_overwrite_each_other(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            a = web_kit_zip(tmp / "a" / "out.zip", "anna")
+            b = web_kit_zip(tmp / "b" / "out.zip", "bruno")
+            roots = [personal.unpack(z, tmp / "raw") for z in (a, b)]
+            self.assertNotEqual(roots[0], roots[1])
+            self.assertTrue((roots[0] / "anna").is_dir())
+            self.assertTrue((roots[1] / "bruno").is_dir())
+
     def test_a_zip_entry_outside_its_folder_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
             z = Path(tmp) / "bad.zip"
@@ -361,17 +376,17 @@ class ScoringTests(unittest.TestCase):
     def test_a_take_is_accepted_when_one_window_passes_both_stages(self):
         # As openWakeWord: where the main model passes 0.1, the verifier's score replaces it.
         main = np.array([0.05, 0.7, 0.05])
-        self.assertTrue(personal.accepted(main, None))
-        self.assertFalse(personal.accepted(main, np.array([0.9, 0.05, 0.9])))
-        self.assertTrue(personal.accepted(main, np.array([0.0, 0.5, 0.0])))
+        self.assertTrue(verifier.accepted(main, None))
+        self.assertFalse(verifier.accepted(main, np.array([0.9, 0.05, 0.9])))
+        self.assertTrue(verifier.accepted(main, np.array([0.0, 0.5, 0.0])))
 
     def test_the_verifier_gates_false_wakes(self):
         main = np.zeros(100)
         main[[10, 50]] = 0.9
-        verifier = np.zeros(100)
-        verifier[50] = 0.9
-        self.assertEqual(personal.wakes(main, None), [10, 50])
-        self.assertEqual(personal.wakes(main, verifier), [50])
+        second = np.zeros(100)
+        second[50] = 0.9
+        self.assertEqual(verifier.wakes(main, None), [10, 50])
+        self.assertEqual(verifier.wakes(main, second), [50])
 
 
 if __name__ == "__main__":
