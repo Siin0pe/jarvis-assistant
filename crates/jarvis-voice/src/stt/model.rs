@@ -40,19 +40,28 @@ impl TransducerFiles {
     ///
     /// # Errors
     ///
-    /// [`SttError::ModelNotFound`] when a part is missing or the folder
-    /// cannot be read, [`SttError::PathNotUtf8`] when a file name in it is
+    /// [`SttError::ModelNotFound`] when the folder or a part is missing,
+    /// [`SttError::Io`] when the folder cannot be read,
+    /// [`SttError::PathNotUtf8`] when a file name in it is
     /// not UTF-8, [`SttError::InvalidSettings`] when a part matches several
     /// files of the same precision.
     pub fn in_dir(dir: &Path) -> Result<Self, SttError> {
-        let names: Vec<String> = std::fs::read_dir(dir)
-            .map_err(|_| SttError::ModelNotFound {
-                path: dir.to_owned(),
-            })?
-            .map(|entry| {
-                let entry = entry.map_err(|_| SttError::ModelNotFound {
+        let unreadable = |source: std::io::Error| {
+            if source.kind() == std::io::ErrorKind::NotFound {
+                SttError::ModelNotFound {
                     path: dir.to_owned(),
-                })?;
+                }
+            } else {
+                SttError::Io {
+                    path: dir.to_owned(),
+                    source,
+                }
+            }
+        };
+        let names: Vec<String> = std::fs::read_dir(dir)
+            .map_err(unreadable)?
+            .map(|entry| {
+                let entry = entry.map_err(unreadable)?;
                 entry
                     .file_name()
                     .into_string()
@@ -197,7 +206,7 @@ mod tests {
 
     #[test]
     fn the_bench_settings_are_valid() {
-        assert_eq!(TransducerSettings::NEMOTRON.check(), Ok(()));
+        assert!(TransducerSettings::NEMOTRON.check().is_ok());
         assert_eq!(TransducerSettings::NEMOTRON.language_option(), "auto");
     }
 
@@ -233,11 +242,30 @@ mod tests {
         assert!(matches!(error, SttError::InvalidSettings { .. }), "{error}");
         std::fs::remove_file(dir.path().join("tokens.txt")).unwrap();
         let error = TransducerFiles::in_dir(dir.path()).unwrap_err();
-        assert_eq!(
-            error,
-            SttError::ModelNotFound {
-                path: dir.path().join("tokens.txt")
-            }
+        assert!(
+            matches!(&error, SttError::ModelNotFound { path } if *path == dir.path().join("tokens.txt")),
+            "{error}"
         );
+    }
+
+    #[test]
+    fn only_a_missing_folder_is_a_missing_model() {
+        let dir = tempfile::tempdir().unwrap();
+        let missing = dir.path().join("missing");
+        let error = TransducerFiles::in_dir(&missing).unwrap_err();
+        assert!(
+            matches!(&error, SttError::ModelNotFound { path } if *path == missing),
+            "{error}"
+        );
+        // A file where the folder should be: the folder is there but cannot
+        // be read, and the system's error stays as the cause.
+        let file = dir.path().join("a-file");
+        std::fs::write(&file, b"").unwrap();
+        let error = TransducerFiles::in_dir(&file).unwrap_err();
+        assert!(
+            matches!(&error, SttError::Io { path, source } if *path == file && source.kind() != std::io::ErrorKind::NotFound),
+            "{error:?}"
+        );
+        assert!(std::error::Error::source(&error).is_some());
     }
 }

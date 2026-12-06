@@ -1,19 +1,29 @@
 //! A streaming transducer (Nemotron 3.5 ASR Streaming, Zipformer) run by
 //! sherpa-onnx's online recognizer. Ported from Kobi's `kobi-stt` (same
 //! author), to one microphone stream.
+//!
+//! Only this module calls sherpa-onnx; its children compute without it
+//! (AGENTS.md, « Split by dependency too »): `replay` keeps the audio to
+//! give again after an end of utterance, `text` cleans a hypothesis, and
+//! `fake` holds the tests' fakes.
 
-use std::collections::VecDeque;
+#[cfg(test)]
+mod fake;
+mod replay;
+mod text;
+
 use std::fmt;
 use std::path::Path;
-use std::time::Duration;
 
 use jarvis_protocol::Lang;
 use sherpa_onnx::{OnlineRecognizer, OnlineRecognizerConfig, OnlineStream};
 
-use super::model::{REPLAY_MAX, STT_MODEL_ID, TransducerFiles, TransducerSettings};
+use self::replay::{Replay, Utterance};
+use self::text::clean_text;
+use super::model::{STT_MODEL_ID, TransducerFiles, TransducerSettings};
 use super::ports::{SttEngine, SttError, Transcript};
 use crate::priority::{ThreadPriority, raise_voice_thread};
-use crate::vad::{SAMPLE_RATE, samples_in};
+use crate::vad::SAMPLE_RATE;
 
 /// Audio given to the stream at once: 20 ms, much less than a chunk of the
 /// model, so that at most one chunk is decoded between two checks of the
@@ -33,14 +43,8 @@ pub struct StreamingTransducer {
     settings: TransducerSettings,
     /// The last partial text given, to give only changes.
     last_partial: String,
-    /// The last samples received, to replay after an end of utterance.
-    tail: VecDeque<f32>,
-    /// Samples received since the last reset, replay excluded: only these
-    /// may be replayed.
-    since_reset: usize,
-    /// Samples replayed into the stream since the last reset: the stream
-    /// counts them in the utterance's length.
-    replayed: usize,
+    /// The audio to give again after an end of utterance.
+    replay: Replay,
 }
 
 impl fmt::Debug for StreamingTransducer {
@@ -134,9 +138,7 @@ impl StreamingTransducer {
             stream,
             settings: settings.clone(),
             last_partial: String::new(),
-            tail: VecDeque::with_capacity(sample_count(REPLAY_MAX)),
-            since_reset: 0,
-            replayed: 0,
+            replay: Replay::new(),
         })
     }
 
@@ -168,28 +170,22 @@ impl StreamingTransducer {
         let (text, lang) = self.result();
         let mut out = Vec::new();
         if self.recognizer.is_endpoint(&self.stream) {
-            let had_text = !text.is_empty();
-            if had_text {
+            let utterance = if text.is_empty() {
+                Utterance::Empty
+            } else {
                 out.push(Transcript {
                     text,
                     is_final: true,
                     lang,
                 });
-            }
+                Utterance::WithText
+            };
             self.recognizer.reset(&self.stream);
-            let n = replay_len(
-                had_text,
-                self.since_reset + self.replayed,
-                self.since_reset.min(self.tail.len()),
-                &self.settings,
-            );
-            self.since_reset = 0;
-            self.replayed = n;
             self.last_partial.clear();
-            if n > 0 {
-                let tail = self.tail.make_contiguous();
+            let again = self.replay.after_end(utterance, &self.settings);
+            if !again.is_empty() {
                 self.stream
-                    .accept_waveform(SAMPLE_RATE.cast_signed(), &tail[tail.len() - n..]);
+                    .accept_waveform(SAMPLE_RATE.cast_signed(), again);
                 self.decode_ready();
             }
         } else if text != self.last_partial {
@@ -206,33 +202,6 @@ impl StreamingTransducer {
     }
 }
 
-/// Samples to give again to the fresh stream after an end of utterance:
-/// the replay of `settings` for an utterance with or without text, at most
-/// the `available` samples received since the last reset, and none after a
-/// cut by length (rule 3, continuous speech), which would give words again.
-/// `in_stream` counts what the stream held, replay included, as rule 3 does.
-fn replay_len(
-    had_text: bool,
-    in_stream: usize,
-    available: usize,
-    settings: &TransducerSettings,
-) -> usize {
-    if in_stream >= sample_count(settings.max_utterance) {
-        return 0;
-    }
-    sample_count(if had_text {
-        settings.replay_after_text
-    } else {
-        settings.replay_without_text
-    })
-    .min(available)
-}
-
-/// Samples in `duration` at 16 kHz.
-fn sample_count(duration: Duration) -> usize {
-    samples_in(duration, SAMPLE_RATE).unwrap_or(usize::MAX)
-}
-
 fn new_stream(recognizer: &OnlineRecognizer, settings: &TransducerSettings) -> OnlineStream {
     let stream = recognizer.create_stream();
     stream.set_option("language", settings.language_option());
@@ -245,14 +214,10 @@ impl SttEngine for StreamingTransducer {
         // all of them would merge two sentences, and the tail replayed would
         // come from after the end.
         let mut out = Vec::new();
-        let capacity = sample_count(REPLAY_MAX);
         for piece in samples.chunks(FEED_SAMPLES) {
             self.stream
                 .accept_waveform(SAMPLE_RATE.cast_signed(), piece);
-            self.since_reset += piece.len();
-            let overflow = (self.tail.len() + piece.len()).saturating_sub(capacity);
-            self.tail.drain(..overflow);
-            self.tail.extend(piece);
+            self.replay.push(piece);
             out.extend(self.drain());
         }
         Ok(out)
@@ -281,56 +246,16 @@ impl SttEngine for StreamingTransducer {
         // utterance dropped.
         self.stream = new_stream(&self.recognizer, &self.settings);
         self.last_partial.clear();
-        self.tail.clear();
-        self.since_reset = 0;
-        self.replayed = 0;
+        self.replay.clear();
     }
-}
-
-/// Removes the model's tags (`<fr-FR>`, `<unk>`) and extra spaces, and
-/// returns the language of the last language tag, French or English.
-/// Nemotron can write such a tag; its sherpa-onnx 2.0.3 export measured by
-/// the bench wrote none (JAR-85).
-fn clean_text(raw: &str) -> (String, Option<Lang>) {
-    let mut text = String::with_capacity(raw.len());
-    let mut lang = None;
-    let mut rest = raw;
-    while let Some(open) = rest.find('<') {
-        text.push_str(&rest[..open]);
-        let after = &rest[open + 1..];
-        let tag_len = after
-            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))
-            .unwrap_or(after.len());
-        match after[tag_len..].chars().next() {
-            // `<fr-FR>`, `<unk>`: a tag of the model.
-            Some('>') if tag_len > 0 => {
-                match after[..tag_len].split(['-', '_']).next() {
-                    Some("fr") => lang = Some(Lang::Fr),
-                    Some("en") => lang = Some(Lang::En),
-                    _ => {}
-                }
-                rest = &after[tag_len + 1..];
-            }
-            // The start of a tag cut at the end of a partial text.
-            None => {
-                rest = "";
-                break;
-            }
-            // Text, such as « 3 < 5 ».
-            _ => {
-                text.push('<');
-                rest = after;
-            }
-        }
-    }
-    text.push_str(rest);
-    (text.split_whitespace().collect::<Vec<_>>().join(" "), lang)
 }
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
+    use super::fake::CountingPriority;
     use super::*;
-    use crate::priority::{Priority, PriorityError, Raised};
 
     fn settings() -> TransducerSettings {
         TransducerSettings {
@@ -342,53 +267,6 @@ mod tests {
             replay_after_text: Duration::from_secs(1),
             replay_without_text: Duration::from_millis(500),
         }
-    }
-
-    #[test]
-    fn the_replay_is_bounded_by_what_was_received_and_skipped_after_a_cut_by_length() {
-        let s = settings();
-        let second = SAMPLE_RATE as usize;
-        assert_eq!(replay_len(true, 3 * second, 3 * second, &s), second);
-        assert_eq!(replay_len(false, 3 * second, 3 * second, &s), second / 2);
-        // A short utterance replays only what it received.
-        assert_eq!(replay_len(true, second / 4, second / 4, &s), second / 4);
-        // Rule 3 counts the replay given to the stream: 3 s replayed plus
-        // 17 s received reach the 20 s limit, and nothing is replayed.
-        let replay = TransducerSettings {
-            replay_after_text: Duration::from_secs(3),
-            ..s
-        };
-        assert_eq!(replay_len(true, 20 * second, 17 * second, &replay), 0);
-        assert_eq!(
-            replay_len(true, 19 * second, 17 * second, &replay),
-            3 * second
-        );
-    }
-
-    #[test]
-    fn tags_are_removed_and_give_the_language() {
-        assert_eq!(
-            clean_text("<fr-FR> Mets un  minuteur."),
-            ("Mets un minuteur.".to_owned(), Some(Lang::Fr))
-        );
-        assert_eq!(
-            clean_text(" What time is it?<en-US>"),
-            ("What time is it?".to_owned(), Some(Lang::En))
-        );
-        assert_eq!(
-            clean_text("<de-DE> Guten Tag"),
-            ("Guten Tag".to_owned(), None)
-        );
-        assert_eq!(clean_text("plain text"), ("plain text".to_owned(), None));
-        // An unclosed tag is not text.
-        assert_eq!(clean_text("oui <fr"), ("oui".to_owned(), None));
-        // A tag that is not a language keeps the last language; a lone `<`
-        // is text.
-        assert_eq!(
-            clean_text("<fr-FR> trois <unk> heures"),
-            ("trois heures".to_owned(), Some(Lang::Fr))
-        );
-        assert_eq!(clean_text("3 < 5 > 2"), ("3 < 5 > 2".to_owned(), None));
     }
 
     #[test]
@@ -425,35 +303,15 @@ mod tests {
         assert!(matches!(error, SttError::ModelNotFound { .. }), "{error}");
     }
 
-    /// Counts the threads it raised.
-    #[derive(Debug, Default)]
-    struct CountingPriority(std::sync::atomic::AtomicUsize);
-
-    impl ThreadPriority for CountingPriority {
-        fn raise_current(&self) -> Result<Raised, PriorityError> {
-            self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-            Ok(Raised {
-                before: Priority::Nice(0),
-                after: Priority::Nice(-10),
-            })
-        }
-
-        fn current(&self) -> Result<Priority, PriorityError> {
-            Ok(Priority::Nice(0))
-        }
-    }
-
     #[test]
     fn load_raises_the_thread_once_the_files_are_found_before_the_model_loads() {
         let models = tempfile::tempdir().unwrap();
         let priority = CountingPriority::default();
-        let raised = || priority.0.load(std::sync::atomic::Ordering::SeqCst);
+        let raised = || priority.raised();
         let error = StreamingTransducer::load(models.path(), &priority).unwrap_err();
-        assert_eq!(
-            error,
-            SttError::ModelNotFound {
-                path: models.path().join(STT_MODEL_ID)
-            }
+        assert!(
+            matches!(&error, SttError::ModelNotFound { path } if *path == models.path().join(STT_MODEL_ID)),
+            "{error}"
         );
         // No model, no raise: the thread stays as it was.
         assert_eq!(raised(), 0);

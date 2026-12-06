@@ -48,7 +48,9 @@ pub trait SttEngine {
 }
 
 /// Why a speech recognizer could not start or run.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+///
+/// Not `Clone` nor `PartialEq`: [`SttError::Io`] keeps the system's error.
+#[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum SttError {
     /// A file of the model is missing.
@@ -56,6 +58,17 @@ pub enum SttError {
     ModelNotFound {
         /// The missing file, or the folder that should hold it.
         path: PathBuf,
+    },
+    /// The model's folder exists but cannot be read: access refused, a
+    /// disk error, a file in its place. Only a folder that is not there is
+    /// [`SttError::ModelNotFound`], so the user looks for the right cause.
+    #[error("cannot read the speech recognition model folder {}", path.display())]
+    Io {
+        /// The folder.
+        path: PathBuf,
+        /// The system's error.
+        #[source]
+        source: std::io::Error,
     },
     /// sherpa-onnx takes paths as UTF-8 strings.
     #[error("speech recognition model path is not valid UTF-8: {}", path.display())]
