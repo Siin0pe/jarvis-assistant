@@ -2,6 +2,8 @@
 
 use jarvis_protocol::Lang;
 
+use crate::listen::ListenTimeouts;
+
 /// The orchestrator's settings, from `config.toml` and the system. The
 /// model profile comes from [`Profiles`](crate::Profiles).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -18,4 +20,7 @@ pub struct OrchestratorConfig {
     /// Whether the answers are spoken (EF-14): `voiceOutput` of
     /// `config.toml`, as the last `voice.output` left it.
     pub voice_output: bool,
+    /// The listening timers (JAR-107): `idleTimeoutMs`, `followUpMs` and
+    /// `autoPauseMs` of `config.toml`.
+    pub listen: ListenTimeouts,
 }

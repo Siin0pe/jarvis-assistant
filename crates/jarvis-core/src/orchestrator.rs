@@ -48,7 +48,7 @@ use state::Shared;
 pub struct Orchestrator {
     engine: Arc<dyn Engine>,
     voice: Arc<dyn VoiceLink>,
-    listen: ListenController,
+    listen: Arc<ListenController>,
     profiles: Arc<dyn Profiles>,
     settings: Arc<dyn SettingsStore>,
     sessions: Arc<SessionManager>,
@@ -95,7 +95,12 @@ impl Orchestrator {
             sessions,
             clock,
         } = ports;
-        let listen = ListenController::new(Arc::clone(&voice), bus.clone(), Arc::clone(&clock));
+        let listen = ListenController::new(
+            Arc::clone(&voice),
+            bus.clone(),
+            Arc::clone(&clock),
+            config.listen,
+        );
         let shared = Shared::new(config, &profiles.active(), clock, Arc::clone(&sessions));
         Self {
             listen,

@@ -17,8 +17,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, bail};
 use jarvis_core::{
-    AgentLoop, Clock, EventBus, NoPlugins, Orchestrator, OrchestratorConfig, OrchestratorPorts,
-    PermissionGate, ProfileManager, Profiles, SessionManager,
+    AgentLoop, Clock, EventBus, ListenTimeouts, NoPlugins, Orchestrator, OrchestratorConfig,
+    OrchestratorPorts, PermissionGate, ProfileManager, Profiles, SessionManager,
 };
 use jarvis_model::{
     LaunchSpec, Launcher, LlamaClient, LlamaServerConfig, LlamaServerManager, LocalModel,
@@ -172,6 +172,7 @@ impl Jarvis {
                 time_zone,
                 os: std::env::consts::OS.to_owned(),
                 voice_output: settings.voice_output,
+                listen: ListenTimeouts::from(&settings),
             },
         ));
         Ok(Self {
