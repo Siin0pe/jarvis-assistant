@@ -87,36 +87,48 @@ pub fn score_speech(
     for (index, &(start, end)) in utterances.iter().enumerate() {
         let next_start = utterances.get(index + 1).map_or(f64::INFINITY, |u| u.0);
         let window_start = start - EARLY_START;
-        // Segments that overlap the utterance's window.
-        let overlapping: Vec<&Segment> = segments
+        // Speech that started before the window and goes on past the
+        // reference start: the utterance has no start of its own.
+        let going_on = segments
             .iter()
-            .filter(|s| s.start < end + LATE_START && segment_end(s) > window_start)
-            .collect();
-        let Some(first) = overlapping.first() else {
-            counts.missed.push(Miss {
-                recording: recording.to_owned(),
-                start,
-                end,
-            });
-            continue;
-        };
-        if first.start < window_start {
-            counts.merged += 1;
-        } else {
-            counts.start_delays.push(first.start - start);
+            .find(|s| s.start < window_start && segment_end(s) > start);
+        // The utterance's own start: the first one in its window.
+        let own = segments
+            .iter()
+            .find(|s| s.start >= window_start && s.start < end + LATE_START);
+        match (going_on, own) {
+            (None, None) => {
+                counts.missed.push(Miss {
+                    recording: recording.to_owned(),
+                    start,
+                    end,
+                });
+                continue;
+            }
+            (Some(_), _) => counts.merged += 1,
+            (None, Some(own)) => counts.start_delays.push(own.start - start),
         }
-        counts.cuts += overlapping
+        // Segments heard during the utterance: those that started before
+        // its end and had not ended before its window.
+        let during: Vec<&Segment> = segments
+            .iter()
+            .filter(|s| s.start < end && segment_end(s) > window_start)
+            .collect();
+        counts.cuts += during
             .iter()
             .filter_map(|s| s.end)
             .filter(|&t| t > start && t < end)
             .count();
-        if let Some(last) = overlapping.last() {
-            match last.end {
-                Some(t) if t < next_start - EARLY_START => counts.end_delays.push(t - end),
-                Some(_) => counts.held += 1,
-                // Still speaking when the recording ended: no end heard.
-                None => {}
-            }
+        // The end is that of the segment holding the utterance's end: the
+        // last one started before it, or its own start if heard after it.
+        let Some(last) = during.last().copied().or(own) else {
+            continue;
+        };
+        match last.end {
+            Some(t) if t <= next_start => counts.end_delays.push(t - end),
+            Some(_) => counts.held += 1,
+            // Still speaking when the recording ended: no end heard.
+            None => {}
         }
     }
     counts.false_triggers = segments
@@ -304,6 +316,40 @@ mod tests {
         assert_eq!(counts.held, 1);
         assert_eq!(counts.start_delays.len(), 1);
         assert_eq!(counts.end_delays.len(), 1);
+    }
+
+    #[test]
+    fn close_utterances_each_keep_their_start_and_end() {
+        // 0.8 s apart (25 frames): the first segment ends 0.5 s after its
+        // utterance (min_silence), before the next utterance starts, and
+        // within EARLY_START of it.
+        let utterances = [(at(10), at(30)), (at(55), at(80))];
+        let counts = score_speech(
+            "test.wav",
+            &timeline(120, &[(17, 47), (62, 96)]),
+            &utterances,
+        );
+        assert_eq!((counts.merged, counts.held), (0, 0), "{counts:?}");
+        assert_eq!(counts.start_delays.len(), 2);
+        assert_eq!(counts.end_delays.len(), 2);
+    }
+
+    #[test]
+    fn the_end_is_not_taken_from_a_segment_after_the_utterance() {
+        // Utterance over frames 30 to 60, heard 40 to 58 (a cut), then
+        // noise from 70 to 100, inside LATE_START of its end.
+        let counts = score_speech(
+            "test.wav",
+            &timeline(150, &[(40, 58), (70, 100)]),
+            &[(at(30), at(60))],
+        );
+        assert_eq!(counts.cuts, 1);
+        // Silence said after frame 58, known at its end: one frame early.
+        assert!(
+            close(counts.end_delays[0], -at(1)),
+            "{:?}",
+            counts.end_delays
+        );
     }
 
     #[test]

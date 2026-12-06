@@ -111,6 +111,10 @@ struct Noise {
 /// When an input cannot be read, the model cannot be loaded, the load
 /// fails, or the report cannot be written.
 pub fn run(args: &VadArgs) -> anyhow::Result<()> {
+    check_name(&args.name)?;
+    if let Some(snr) = args.snr_db.iter().find(|snr| !snr.is_finite()) {
+        anyhow::bail!("--snr-db must be finite, got {snr}");
+    }
     let corpora = args
         .corpus
         .iter()
@@ -283,6 +287,17 @@ fn run_threshold(
     ))
 }
 
+/// Refuses a model name that cannot be part of a file name on every
+/// system: the report's files are named after it.
+fn check_name(name: &str) -> anyhow::Result<()> {
+    let allowed = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.';
+    anyhow::ensure!(
+        !name.is_empty() && !name.starts_with('.') && name.chars().all(allowed),
+        "--name must be letters, digits, `-`, `_` or `.`, not starting with `.`: {name:?}"
+    );
+    Ok(())
+}
+
 /// The utterances of a recording as `(start, end)` in seconds.
 fn bounds(recording: &Recording) -> Vec<(f64, f64)> {
     recording
@@ -325,4 +340,19 @@ fn folder_name(dir: &Path) -> anyhow::Result<String> {
         .with_context(|| format!("folder {}", dir.display()))?;
     let name = dir.file_name().context("the folder has no name")?;
     Ok(name.to_string_lossy().into_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::check_name;
+
+    #[test]
+    fn a_name_that_is_not_a_plain_file_name_is_refused() {
+        for name in ["silero-v6", "ten_0.5", "v5.1.2"] {
+            assert!(check_name(name).is_ok(), "{name}");
+        }
+        for name in ["", "../silero", "a/b", "a\\b", "v6:test", ".hidden", "é"] {
+            assert!(check_name(name).is_err(), "{name}");
+        }
+    }
 }

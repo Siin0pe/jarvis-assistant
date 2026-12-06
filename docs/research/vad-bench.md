@@ -98,7 +98,7 @@ Unpaced, at threshold 0.5, the clean speech, the speech under each noise at 10 d
 
 No frame took longer than the 32 ms it lasts, at rest or under load: the detector never falls behind the microphone. With the load below the bench's priority, as the voice threads will run, the p99 stays about 1 ms.
 
-At microphone pace (`--paced`, 74 s of the `ab` corpus, at rest), the process CPU, in % of one core:
+At microphone pace (`--paced`, at rest), on the corpus `ab`: one real meeting excerpt of `fr` alone (`real-012c_EBPZ.wav`, 74 s, 10 utterances), the process CPU, in % of one core:
 
 | Model | Process CPU, mean | Peak (0.5 s sample) | Per frame, mean / max | Load average at start |
 |---|---|---|---|---|
