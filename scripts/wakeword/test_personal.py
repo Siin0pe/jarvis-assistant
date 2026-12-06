@@ -1,0 +1,263 @@
+"""Tests of the personal recordings' pipeline (JAR-90): `python -m unittest` in this folder.
+
+Silero VAD and Parakeet are replaced by fakes: these tests check the cutting, the checks, the
+split and the bookkeeping, not the models.
+"""
+
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+import numpy as np
+
+import personal
+from common import SAMPLE_RATE, DataError, read_jsonl, read_wav, write_wav
+
+SR = SAMPLE_RATE
+
+
+def tone(seconds: float, level: float = 0.3) -> np.ndarray:
+    t = np.arange(int(seconds * SR)) / SR
+    return (level * np.sin(2 * np.pi * 220 * t)).astype(np.float32)
+
+
+def silence(seconds: float) -> np.ndarray:
+    return np.zeros(int(seconds * SR), np.float32)
+
+
+class FakeVad:
+    """Speech wherever the audio is louder than -40 dBFS, by 10 ms frames."""
+
+    def __call__(self, audio: np.ndarray) -> list[tuple[float, float]]:
+        frame = SR // 100
+        loud = [np.abs(audio[i : i + frame]).max() > 0.01 for i in range(0, len(audio) - frame + 1, frame)]
+        segments, start = [], None
+        for k, on in enumerate([*loud, False]):
+            if on and start is None:
+                start = k
+            if not on and start is not None:
+                segments.append((start / 100, k / 100))
+                start = None
+        return segments
+
+
+class FakeAsr:
+    """« Jarvis » for any loud take, and a fixed text for a take listed in `texts` by its length."""
+
+    def __init__(self, texts: dict[int, str] | None = None):
+        self.texts = texts or {}
+
+    def __call__(self, audio: np.ndarray) -> personal.Heard:
+        segments = FakeVad()(audio)
+        if not segments:
+            return personal.Heard("", [], [], [])
+        text = self.texts.get(len(audio), "Jarvis.")
+        start, end = segments[0][0], segments[-1][1]
+        words = text.split()
+        step = (end - start) / max(len(words), 1)
+        tokens = [" " + w for w in words]
+        return personal.Heard(text, tokens, [start + k * step for k in range(len(words))], [step] * len(words))
+
+
+def kit(root: Path, *, blocks: int = 2, per_block: int = 4, ambient_s: float = 30.0) -> Path:
+    """A folder laid out as the recording kit's `out/`, with tones for speech."""
+    labels = []
+    interval = 2.5
+    for b in range(1, blocks + 1):
+        audio, cues = [silence(1.5)], []
+        for k in range(per_block):
+            cues.append(1.5 + k * interval)
+            audio += [silence(0.4), tone(0.5), silence(interval - 0.9)]
+        name = f"bloc{b:02d}__120000.wav"
+        write_wav(root / "moi" / "serie" / name, np.concatenate(audio))
+        labels.append(
+            {
+                "audio": f"moi/serie/{name}",
+                "section": "serie",
+                "speaker": "moi",
+                "text": "Jarvis",
+                "note": f"condition {b}",
+                "count": per_block,
+                "cues_s": cues,
+                "interval_s": interval,
+            }
+        )
+    for section, n, label_text in (("wake", 4, "Jarvis"), ("call", 4, "Jarvis, quelle heure est-il ?")):
+        for k in range(n):
+            rel = f"moi/{section}/{section}-{k:02d}.wav"
+            write_wav(root / rel, np.concatenate([silence(0.5), tone(0.6 + 0.1 * k), silence(0.5)]))
+            labels.append(
+                {
+                    "audio": rel,
+                    "id": f"{section}-{k:02d}",
+                    "section": section,
+                    "speaker": "moi",
+                    "text": label_text,
+                    "note": "",
+                }
+            )
+    for section, n in (("near", 4), ("mention", 4)):
+        for k in range(n):
+            rel = f"moi/{section}/{section}-{k:02d}.wav"
+            write_wav(root / rel, np.concatenate([silence(0.5), tone(2.0 + 0.1 * k), silence(0.5)]))
+            labels.append(
+                {
+                    "audio": rel,
+                    "id": f"{section}-{k:02d}",
+                    "section": section,
+                    "speaker": "moi",
+                    "text": "Le service client a rappelé." if section == "near" else "Jarvis !",
+                    "note": "",
+                }
+            )
+    write_wav(root / "ambient" / "ambient-1.wav", (np.random.default_rng(0).normal(size=int(ambient_s * SR)) * 0.003))
+    labels.append({"audio": "ambient/ambient-1.wav", "section": "ambient", "duration_s": ambient_s})
+    (root / "labels.jsonl").write_text("".join(json.dumps(x) + "\n" for x in labels), encoding="utf-8")
+    return root
+
+
+class CuttingTests(unittest.TestCase):
+    def test_a_cue_takes_the_speech_that_follows_it(self):
+        segments = [(0.1, 0.3), (1.9, 2.4), (4.4, 4.9)]
+        self.assertEqual(personal.cue_segment(segments, cue=1.5, interval=2.5), (1.9, 2.4))
+
+    def test_a_cue_without_speech_has_no_segment(self):
+        self.assertIsNone(personal.cue_segment([(0.1, 0.3)], cue=1.5, interval=2.5))
+
+    def test_a_call_in_two_segments_is_one_take(self):
+        # « Hey… Jarvis »: both segments; the previous call's tail, started before the cue, is not.
+        segments = [(1.2, 1.7), (1.9, 2.2), (2.8, 3.6)]
+        self.assertEqual(personal.cue_segment(segments, cue=1.5, interval=2.5), (1.9, 3.6))
+
+    def test_speech_through_the_whole_window_is_marked_saturated(self):
+        # TV in the background: the VAD hears speech all along; the take is the cue's whole window.
+        self.assertEqual(personal.cue_segment([(0.0, 30.0)], cue=1.5, interval=2.5), (1.5, 4.0))
+
+    def test_jarvis_end_follows_parakeets_tokens(self):
+        heard = personal.Heard(
+            "Jarvis, quelle heure",
+            [" J", "ar", "vis", ",", " quelle"],
+            [0.5, 0.6, 0.7, 0.9, 1.0],
+            [0.1, 0.1, 0.15, 0.05, 0.2],
+        )
+        self.assertAlmostEqual(personal.jarvis_end(heard), 0.85)
+
+    def test_no_jarvis_heard_has_no_end(self):
+        self.assertIsNone(personal.jarvis_end(personal.Heard("Gervais", [" G", "ervais"], [0.1, 0.2], [0.1, 0.3])))
+
+    def test_half_heard_spellings_count_and_close_words_do_not(self):
+        for text in ("Jarvis", "Javis", "Charvis", "Djarvis", "Jervis"):
+            self.assertIsNotNone(personal.JARVIS_LIKE.search(text), text)
+        for text in ("Gervais", "service", "jardin", "J'arrive", "Harvest", "J'avais vu ça"):
+            self.assertIsNone(personal.JARVIS_LIKE.search(text), text)
+
+    def test_negative_crops_skip_the_end_of_a_mentioned_jarvis(self):
+        crops = personal.negative_crops(6 * SR, jarvis_end=3.0)
+        ends = [end / SR for _, end in crops]
+        self.assertTrue(all(not (2.9 <= e <= 3.5) for e in ends))
+        self.assertTrue(all(end - start == 2 * SR for start, end in crops))
+        self.assertEqual(len(personal.negative_crops(SR, None)), 1)  # a short take is one crop
+
+
+class SplitTests(unittest.TestCase):
+    def test_one_take_in_two_per_group(self):
+        rows = [{"group": g, "order": k} for g in ("a", "b") for k in range(5)]
+        personal.split(rows)
+        for g in ("a", "b"):
+            splits = [r["split"] for r in rows if r["group"] == g]
+            self.assertEqual(splits, ["train", "eval", "train", "eval", "train"])
+
+
+class PrepareTests(unittest.TestCase):
+    def test_a_kit_folder_becomes_checked_split_takes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = kit(Path(tmp) / "out")
+            out = Path(tmp) / "personal"
+            rows = personal.prepare(root, out, FakeVad(), FakeAsr())
+            serie = [r for r in rows if r["section"] == "serie"]
+            self.assertEqual(len(serie), 8)
+            self.assertTrue(all(r["kept"] for r in serie))
+            self.assertEqual(sorted({r["split"] for r in serie}), ["eval", "train"])
+            for r in rows:
+                if r["kept"]:
+                    self.assertTrue(r["split"] == "train" or (out / r["eval_file"]).is_file())
+            near = [r for r in rows if r["section"] == "near"]
+            self.assertTrue(
+                all(not r["kept"] and "does not match" in r["reason"] for r in near)
+            )  # the fake hears Jarvis
+            self.assertTrue(all(r["kept"] for r in rows if r["section"] == "mention"))
+            ambient = [r for r in rows if r["section"] == "ambient"]
+            self.assertEqual([r["split"] for r in ambient], ["eval"])
+            self.assertEqual(read_jsonl(out / "takes.jsonl"), rows)
+
+    def test_a_take_parakeet_does_not_hear_as_jarvis_is_dropped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = kit(Path(tmp) / "out", blocks=1)
+            wake0 = len(np.concatenate([silence(0.5), tone(0.6), silence(0.5)]))
+            rows = personal.prepare(root, Path(tmp) / "personal", FakeVad(), FakeAsr({wake0: "Charles."}))
+            row = next(r for r in rows if r["id"] == "moi-wake-00")
+            self.assertFalse(row["kept"])
+            self.assertIn("no Jarvis", row["reason"])
+
+    def test_a_close_word_said_as_prompted_is_kept(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = kit(Path(tmp) / "out", blocks=1)
+            near0 = len(np.concatenate([silence(0.5), tone(2.0), silence(0.5)]))
+            asr = FakeAsr({near0: "Le service client a rappelé."})
+            rows = personal.prepare(root, Path(tmp) / "personal", FakeVad(), asr)
+            self.assertTrue(next(r for r in rows if r["id"] == "moi-near-00")["kept"])
+
+    def test_positive_training_clips_end_just_after_jarvis(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = kit(Path(tmp) / "out", blocks=1)
+            out = Path(tmp) / "personal"
+            rows = personal.prepare(root, out, FakeVad(), FakeAsr())
+            for r in rows:
+                if r["kept"] and r["label"] == "positive" and r["split"] == "train":
+                    for f in r["train_files"]:
+                        clip = read_wav(out / f)
+                        self.assertLessEqual(len(clip), (personal.LEAD_SECONDS + personal.TAIL_SECONDS) * SR + 1)
+
+    def test_a_zip_is_unpacked_and_found(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = kit(Path(tmp) / "src" / "out", blocks=1)
+            z = Path(tmp) / "out.zip"
+            with zipfile.ZipFile(z, "w") as f:
+                for p in root.rglob("*"):
+                    f.write(p, p.relative_to(root.parent))
+            found = personal.unpack(z, Path(tmp) / "raw")
+            self.assertTrue((found / "labels.jsonl").is_file())
+
+    def test_a_zip_entry_outside_its_folder_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            z = Path(tmp) / "bad.zip"
+            with zipfile.ZipFile(z, "w") as f:
+                f.writestr("../evil.txt", "x")
+                f.writestr("out/labels.jsonl", "")
+            with self.assertRaises(DataError):
+                personal.unpack(z, Path(tmp) / "raw")
+
+
+class ScoringTests(unittest.TestCase):
+    def test_a_take_is_accepted_when_one_window_passes_both_stages(self):
+        # As openWakeWord: where the main model passes 0.1, the verifier's score replaces it.
+        main = np.array([0.05, 0.7, 0.05])
+        self.assertTrue(personal.accepted(main, None))
+        self.assertFalse(personal.accepted(main, np.array([0.9, 0.05, 0.9])))
+        self.assertTrue(personal.accepted(main, np.array([0.0, 0.5, 0.0])))
+
+    def test_the_verifier_gates_false_wakes(self):
+        main = np.zeros(100)
+        main[[10, 50]] = 0.9
+        verifier = np.zeros(100)
+        verifier[50] = 0.9
+        self.assertEqual(personal.wakes(main, None), [10, 50])
+        self.assertEqual(personal.wakes(main, verifier), [50])
+
+
+if __name__ == "__main__":
+    unittest.main()
