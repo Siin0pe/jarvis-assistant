@@ -20,7 +20,7 @@ use jarvis_protocol::{
     VoiceLink, VoiceMode,
 };
 use jarvis_voice::{
-    AudioBackend, AudioOutput, CaptureError, FRAME_SAMPLES, Frame, Heard, InputDevice,
+    AudioBackend, AudioOutput, CaptureError, FRAME_SAMPLES, Frame, HeardText, InputDevice,
     ListeningParts, OutputError, SampleSink, Speech, SpeechParts, StreamFormat, SttError,
     Transcriber, TtsEngine, TtsError, Vad, VoiceParts, VoiceServiceClient, VoiceStartError,
 };
@@ -122,9 +122,9 @@ impl Vad for LoudVad {
 struct FakeTranscriber(Arc<Mutex<Vec<usize>>>);
 
 impl Transcriber for FakeTranscriber {
-    fn transcribe(&mut self, utterance: &[f32]) -> Result<Option<Heard>, SttError> {
+    fn transcribe(&mut self, utterance: &[f32]) -> Result<Option<HeardText>, SttError> {
         self.0.lock().push(utterance.len());
-        Ok(Some(Heard {
+        Ok(Some(HeardText {
             text: "bonjour".to_owned(),
             lang: Lang::Fr,
         }))
