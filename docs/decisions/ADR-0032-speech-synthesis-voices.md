@@ -1,6 +1,6 @@
 # ADR-0032: Speech synthesis without a GPL phonemizer: Coqui VITS CSS10 for French, the English voice open
 
-- Status: Accepted (2026-12-06)
+- Status: Superseded by [ADR-0042](ADR-0042-pocket-tts-voices.md)
 - Date: 2026-12-06
 - Tickets: JAR-86 (bench), JAR-99 (the engine adapter)
 - Departs from: spec §6.1, « Piper through sherpa-onnx for synthesis »

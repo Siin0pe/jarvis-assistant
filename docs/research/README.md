@@ -19,6 +19,7 @@ Research started on 2026-12-02 and was checked against primary sources (official
 | [stt-bench.md](stt-bench.md) | JAR-85: streaming speech recognition measured on CPU |
 | [s2-voice-chain.md](s2-voice-chain.md) | JAR-42, JAR-88: summary of the S2 spike, the chain proposed, the gap with ENF-01, the English voice options |
 | [english-voice.md](english-voice.md) | JAR-123: English voices without a GPL phonemizer, their lexicons and licenses, Kokoro measured |
+| [voice-pocket.md](voice-pocket.md) | JAR-123: Kyutai's Pocket TTS chosen for French and English, its licenses, why not through sherpa-onnx, measured on the reference machine |
 | [wakeword-data.md](wakeword-data.md) | JAR-89: training data of the « Jarvis » wake word, sources and licenses, CPU cost of openWakeWord's features |
 | [plugins.md](plugins.md) | JAR-23 to JAR-34 |
 | [distribution.md](distribution.md) | JAR-3, JAR-35 to JAR-37 |
