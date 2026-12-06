@@ -133,7 +133,10 @@ impl Tap {
         let wanted = frames.len().min(self.consumer.slots());
         if let Ok(chunk) = self.consumer.read_chunk(wanted) {
             let (first, second) = chunk.as_slices();
-            for (frame, &sample) in frames.by_ref().zip(first.iter().chain(second)) {
+            // Samples first: `zip` pulls its left side before its right
+            // one, so a frame taken with no sample left would be skipped
+            // and keep the device's stale audio.
+            for (&sample, frame) in first.iter().chain(second).zip(frames.by_ref()) {
                 frame.fill(from_f32(sample));
             }
             chunk.commit_all();

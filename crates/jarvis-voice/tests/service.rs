@@ -110,7 +110,9 @@ struct LoudVad;
 
 impl Vad for LoudVad {
     fn detect(&mut self, frame: &Frame) -> bool {
-        frame.iter().map(|s| s.abs()).sum::<f32>() / FRAME_SAMPLES as f32 > 0.05
+        frame.iter().map(|s| s.abs()).sum::<f32>()
+            / f32::from(u16::try_from(FRAME_SAMPLES).unwrap())
+            > 0.05
     }
 
     fn reset(&mut self) {}
