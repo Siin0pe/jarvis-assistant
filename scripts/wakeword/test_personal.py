@@ -120,6 +120,121 @@ def kit(root: Path, *, blocks: int = 2, per_block: int = 4, ambient_s: float = 3
     return root
 
 
+def web_kit_zip(path: Path, speaker: str, *, per_block: int = 4) -> Path:
+    """A zip laid out as `jarvis-kit.html` writes it: `<speaker>/serie/blocNN/bloc.wav`, per-cue clips,
+    `pieges/`, `mesure/`, `ambiance/`, a `session` row, and a redone block (the last row wins)."""
+    files: dict[str, np.ndarray] = {}
+    labels: list[dict] = [{"type": "session", "session": "2026-12-06T20:00:00Z", "speaker": speaker}]
+    for b in (1, 2):
+        audio, cues = [silence(1.5)], []
+        for k in range(per_block):
+            cues.append(1.5 + k * 2.5)
+            audio += [silence(0.4), tone(0.5), silence(1.6)]
+        tag = f"bloc{b:02d}"
+        base = f"{speaker}/serie/{tag}"
+        files[f"{base}/bloc.wav"] = np.concatenate(audio)
+        if b == 1:  # first try, redone: same audio path, wrong cues
+            labels.append(
+                {
+                    "audio": f"{base}/bloc.wav",
+                    "speaker": speaker,
+                    "section": "serie",
+                    "text": "Jarvis",
+                    "note": "première prise",
+                    "cues_s": [99.0],
+                }
+            )
+        labels.append(
+            {
+                "audio": f"{base}/bloc.wav",
+                "speaker": speaker,
+                "section": "serie",
+                "text": "Jarvis",
+                "note": f"condition {b}",
+                "cues_s": cues,
+                "problems": [],
+            }
+        )
+        for k, cue in enumerate(cues):
+            clip = f"{base}/{tag}-{k + 1:02d}.wav"
+            files[clip] = files[f"{base}/bloc.wav"][int((cue - 0.4) * SR) : int((cue + 2.0) * SR)]
+            labels.append(
+                {
+                    "audio": clip,
+                    "speaker": speaker,
+                    "section": "serie-clip",
+                    "text": "Jarvis",
+                    "note": f"condition {b}",
+                    "block": tag,
+                    "cue": k + 1,
+                }
+            )
+    traps = [
+        "Le service client a rappelé.",
+        "Jarvisse est un nom de famille rare.",
+        "J'ai demandé à Jarvis de me rappeler la réunion.",
+        "Jarvis !",
+    ]
+    for i, text in enumerate(traps, 1):
+        rel = f"{speaker}/pieges/piege-{i:03d}.wav"
+        files[rel] = np.concatenate([silence(0.5), tone(2.0 + 0.1 * i), silence(0.5)])
+        labels.append({"audio": rel, "speaker": speaker, "section": "piege", "text": text, "note": ""})
+    files[f"{speaker}/mesure/mesure-001.wav"] = tone(1.0)
+    labels.append(
+        {
+            "audio": f"{speaker}/mesure/mesure-001.wav",
+            "speaker": speaker,
+            "section": "mesure",
+            "text": "Quelle heure est-il ?",
+            "note": "",
+        }
+    )
+    files["ambiance/ambiance-01.wav"] = np.random.default_rng(1).normal(size=20 * SR).astype(np.float32) * 0.003
+    labels.append({"audio": "ambiance/ambiance-01.wav", "speaker": speaker, "section": "ambient", "duration_s": 20.0})
+    with tempfile.TemporaryDirectory() as tmp:
+        for rel, audio in files.items():
+            write_wav(Path(tmp) / rel, audio)
+        with zipfile.ZipFile(path, "w") as z:
+            for rel in files:
+                z.write(Path(tmp) / rel, rel)
+            z.writestr("labels.jsonl", "\n".join(json.dumps(x, ensure_ascii=False) for x in labels) + "\n")
+    return path
+
+
+class WebKitTests(unittest.TestCase):
+    def test_two_web_kit_zips_become_one_set_of_takes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            zips = [
+                web_kit_zip(tmp / "jarvis-enregistrements-moi-a.zip", "moi"),
+                web_kit_zip(tmp / "jarvis-enregistrements-moi-b.zip", "moi"),
+            ]  # two people left « moi »
+            out = tmp / "personal"
+            roots = [personal.unpack(z, out / "raw") for z in zips]
+            self.assertEqual(len({r.resolve() for r in roots}), 2)
+            rows = personal.prepare(roots, out, FakeVad(), FakeAsr())
+            self.assertEqual(len({r["id"] for r in rows}), len(rows))  # unique ids across zips
+            serie = [r for r in rows if r["section"] == "serie"]
+            self.assertEqual(len(serie), 2 * 2 * 4)  # 2 zips × 2 blocks × 4 cues: the redo replaced the first try
+            self.assertTrue(all(r["kept"] for r in serie))
+            self.assertNotIn("première prise", {r["condition"] for r in serie})
+            sections = {r["section"] for r in rows}
+            self.assertEqual(sections, {"serie", "near", "mention", "ambient"})  # no serie-clip, mesure or session
+            by_text = {r["text"]: r["section"] for r in rows if r["section"] in ("near", "mention")}
+            self.assertEqual(by_text["Jarvisse est un nom de famille rare."], "near")
+            self.assertEqual(by_text["J'ai demandé à Jarvis de me rappeler la réunion."], "mention")
+            self.assertEqual(len([r for r in rows if r["section"] == "ambient"]), 2)
+            for r in rows:
+                if r["kept"] and r.get("split") == "eval":
+                    self.assertTrue((out / r["eval_file"]).is_file())
+            groups = {r["group"] for r in serie}
+            self.assertEqual(len(groups), 4)  # each block of each zip splits on its own
+            for g in groups:
+                self.assertEqual(
+                    sorted(r["split"] for r in serie if r["group"] == g), ["eval", "eval", "train", "train"]
+                )
+
+
 class CuttingTests(unittest.TestCase):
     def test_a_cue_takes_the_speech_that_follows_it(self):
         segments = [(0.1, 0.3), (1.9, 2.4), (4.4, 4.9)]
