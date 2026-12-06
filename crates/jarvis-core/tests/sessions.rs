@@ -23,17 +23,34 @@ use futures::stream::{self, BoxStream, StreamExt};
 use jarvis_core::{EventBus, Orchestrator, SessionManager};
 use jarvis_protocol::mock::{MockSessionStore, MockVoiceLink};
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Engine, EngineError, EngineEvent, Event, ListenState,
-    PageSize, PluginEngineSpec, PluginId, PluginNoticeMessage, Session, SessionId, Turn,
-    TurnContext, TurnId, TurnStatus, VoiceEvent,
+    Command, CommandError, CommandOutcome, Engine, EngineError, EngineEvent, Event, Lang,
+    ListenState, PageSize, PluginEngineSpec, PluginId, PluginNoticeMessage, Session, SessionId,
+    Turn, TurnContext, TurnId, TurnStatus, VoiceEvent,
 };
 use parking_lot::Mutex;
-use support::{DrivenEngine, ask, done, setup, until, until_ended};
+use support::{DrivenEngine, NOW_MS, ask, done, setup, until, until_ended};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 async fn handle(orchestrator: &Orchestrator, command: Command) -> CommandOutcome {
     orchestrator.try_handle(command).await.unwrap()
+}
+
+/// Says `text`, its speech ended one second before the clock's time, and
+/// waits for the turn's end: its first word is heard exactly 1,000 ms after.
+async fn spoken(s: &mut support::Setup, text: &str) -> TurnId {
+    s.voice.emit(VoiceEvent::Final {
+        text: text.into(),
+        lang: Lang::Fr,
+        speech_end_ms: NOW_MS - 1_000,
+    });
+    let started = until(&mut s.events, |e| {
+        matches!(e.event, Event::TurnStarted { .. })
+    })
+    .await;
+    let turn_id = started.last().unwrap().turn_id.clone().unwrap();
+    until_ended(&mut s.events, &turn_id).await;
+    turn_id
 }
 
 /// Asks `text` and waits for the turn's end.
@@ -90,7 +107,7 @@ async fn a_turn_waiting_to_be_recorded_is_recorded_once_in_its_latest_version() 
     let _listener = s.orchestrator.listen().unwrap();
     let release = s.history.hold_next_save();
     let first = turn(&mut s, "a").await;
-    let second = turn(&mut s, "b").await;
+    let second = spoken(&mut s, "b").await;
     // Its first word is heard after its end, while its record waits.
     s.voice.emit(VoiceEvent::TtsStarted {
         turn_id: second.clone(),
@@ -105,14 +122,14 @@ async fn a_turn_waiting_to_be_recorded_is_recorded_once_in_its_latest_version() 
     assert_eq!(s.history.saves(), [first, second.clone()]);
     let recorded = s.history.session(&s.orchestrator.session().id).unwrap();
     let latency = recorded.turns[1].latency.unwrap();
-    assert!(latency.first_word_ms.is_some(), "{latency:?}");
+    assert_eq!(latency.first_word_ms, Some(1_000), "{latency:?}");
 }
 
 #[tokio::test]
 async fn a_first_word_heard_after_the_turn_was_recorded_is_recorded_again() {
     let mut s = setup(vec![says(&["Bonjour."])], FakeTools::new(&[]), true);
     let _listener = s.orchestrator.listen().unwrap();
-    let turn_id = turn(&mut s, "salut").await;
+    let turn_id = spoken(&mut s, "salut").await;
     s.sessions.flush().await;
 
     s.voice.emit(VoiceEvent::TtsStarted {
@@ -125,7 +142,10 @@ async fn a_first_word_heard_after_the_turn_was_recorded_is_recorded_again() {
     s.sessions.flush().await;
     assert_eq!(s.history.saves(), [turn_id.clone(), turn_id]);
     let recorded = s.history.session(&s.orchestrator.session().id).unwrap();
-    assert!(recorded.turns[0].latency.unwrap().first_word_ms.is_some());
+    assert_eq!(
+        recorded.turns[0].latency.unwrap().first_word_ms,
+        Some(1_000)
+    );
 }
 
 #[tokio::test]

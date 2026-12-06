@@ -125,7 +125,8 @@ impl Default for HistoryQuery<'_> {
 }
 
 /// One page of `history.list`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct HistoryPage {
     /// The sessions, most recent activity first.
     pub sessions: Vec<SessionSummary>,
@@ -135,7 +136,8 @@ pub struct HistoryPage {
 
 /// A session as the [`SessionStore`](crate::SessionStore) records it with
 /// each turn: everything but its turns.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SessionHead {
     /// Identifier.
     pub id: SessionId,

@@ -270,10 +270,16 @@ impl SessionStore for MockSessionStore {
             .lock()
             .values()
             .filter(|session| {
+                // As storage: the preview only, not the whole request.
                 query.query.is_none_or(|text| {
                     session.turns.first().is_some_and(|turn| {
-                        turn.input
+                        let preview: String = turn
+                            .input
                             .text()
+                            .chars()
+                            .take(HISTORY_PREVIEW_CHARS)
+                            .collect();
+                        preview
                             .to_ascii_lowercase()
                             .contains(&text.to_ascii_lowercase())
                     })
