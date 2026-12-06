@@ -83,14 +83,9 @@ impl Default for MelFrames {
 
 impl MelFrames {
     /// Adds the melspectrogram model's output for one step, raw, and drops
-    /// the oldest frames. Returns `false`, keeping nothing, when `raw` is not
-    /// a whole number of frames.
-    pub(super) fn extend(&mut self, raw: &[f32]) -> bool {
-        let (frames, rest) = raw.as_chunks::<MEL_BINS>();
-        if !rest.is_empty() {
-            return false;
-        }
-        for frame in frames {
+    /// the oldest frames.
+    pub(super) fn extend(&mut self, raw: &[f32; MEL_FRAMES_PER_CHUNK * MEL_BINS]) {
+        for frame in raw.as_chunks::<MEL_BINS>().0 {
             if self.0.len() == MEL_WINDOW {
                 self.0.pop_front();
             }
@@ -98,7 +93,6 @@ impl MelFrames {
             // input the embedding was trained on.
             self.0.push_back(frame.map(|v| v / 10.0 + 2.0));
         }
-        true
     }
 
     /// Writes the window, `[76, 32]` flattened, into `out`.
@@ -130,11 +124,6 @@ impl Embeddings {
         }
         out.extend(self.0.iter().flatten());
         true
-    }
-
-    /// Forgets every vector.
-    pub(super) fn clear(&mut self) {
-        self.0.clear();
     }
 }
 
@@ -206,13 +195,16 @@ mod tests {
             "ones at first"
         );
 
-        let raw: Vec<f32> = (0..80).flat_map(|i| [i as f32 * 10.0; MEL_BINS]).collect();
-        assert!(mel.extend(&raw));
+        for step in 0..10 {
+            let raw: Vec<f32> = (0..MEL_FRAMES_PER_CHUNK)
+                .flat_map(|i| [(step * MEL_FRAMES_PER_CHUNK + i) as f32 * 10.0; MEL_BINS])
+                .collect();
+            mel.extend(raw.as_slice().try_into().unwrap());
+        }
         mel.write(&mut window);
         assert_eq!(window.len(), MEL_WINDOW * MEL_BINS);
         assert!((window[0] - 6.0).abs() < 1e-6, "frame 4: 40 / 10 + 2");
         assert!((window[window.len() - 1] - 81.0).abs() < 1e-6, "frame 79");
-        assert!(!mel.extend(&[0.0; MEL_BINS + 1]), "not whole frames");
     }
 
     #[test]
@@ -230,7 +222,5 @@ mod tests {
         assert_eq!(window.len(), EMBEDDINGS * EMBEDDING);
         assert!((window[0] - 1.0).abs() < f32::EPSILON, "the oldest went");
         assert!((window[window.len() - 1] - 16.0).abs() < f32::EPSILON);
-        embeddings.clear();
-        assert!(!embeddings.write(&mut window));
     }
 }
