@@ -18,7 +18,7 @@ pub enum Priority {
     QosClass(u32),
 }
 
-/// What [`ThreadPriority::raise_current`] obtained: compare `after` with
+/// What [`ThreadPriority::raise_current`](crate::ThreadPriority::raise_current) obtained: compare `after` with
 /// `before` to know whether the system let the thread rise.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Raised {
