@@ -306,6 +306,13 @@ def cmd_build(args: argparse.Namespace) -> None:
     if missing:
         raise DataError(f"the synthetic zip lacks features/{', '.join(missing)}.npy")
     stage("unzip", t0)
+    rounds_report = None
+    if args.synthetic_rounds > 0:
+        from features import add_rounds
+
+        t0 = time.time()
+        rounds_report = add_rounds(data, args.synthetic_rounds, args.jobs, args.seed)
+        stage("synthetic_rounds", t0)
     negatives_report = None
     if args.negatives is not None:
         from negatives import run as prepare_negatives
@@ -345,6 +352,7 @@ def cmd_build(args: argparse.Namespace) -> None:
         "dropped": [{"id": r["id"], "reason": r["reason"]} for r in rows if not r["kept"]],
         "personal_features": features,
         "negatives_hours": negatives_report,
+        "synthetic_rounds": rounds_report,
         "main": {k: v for k, v in main.items() if k != "history"},
         "verifier": verifier_report,
         "evaluation": evaluation,
@@ -452,7 +460,13 @@ def parser() -> argparse.ArgumentParser:
         help="a folder for the real negatives (negatives.py): downloaded and turned into features the first "
         "time, with resume, then reused by every build",
     )
-    b.add_argument("--jobs", type=int, default=4, help="processes for the real negatives' features")
+    b.add_argument("--jobs", type=int, default=4, help="processes for the features of the negatives and rounds")
+    b.add_argument(
+        "--synthetic-rounds",
+        type=int,
+        default=0,
+        help="augmented windows to add per synthetic training clip (openWakeWord wants 20,000+ positives)",
+    )
     b.set_defaults(run=cmd_build)
     n = sub.add_parser("negatives", help="download real speech, music and noise and compute their features")
     n.add_argument("--out", type=Path, required=True, help="the negatives folder (resumed when run again)")

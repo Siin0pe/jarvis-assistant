@@ -178,5 +178,27 @@ class FeaturesTests(unittest.TestCase):
         self.assertEqual(len(vectors), 375 + 375 + 125)  # two pieces of 30 s and one of 10 s
 
 
+class RoundsTests(unittest.TestCase):
+    def test_added_rounds_never_repeat_the_first(self):
+        from augment import Backgrounds
+        from common import write_wav
+        from features import clip_features
+
+        class Fake:
+            def embeddings(self, audio):
+                return np.tile(audio[::2000][:16, None], (1, 96)).astype(np.float32)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            clips = Path(tmp)
+            write_wav(clips / "a.wav", np.random.default_rng(0).normal(scale=0.1, size=16000))
+            rows = [{"id": "a", "file": "a.wav"}]
+            first = clip_features(rows, clips, Fake(), Backgrounds([]), 1, 1)[0]
+            again = clip_features(rows, clips, Fake(), Backgrounds([]), 1, 1)[0]
+            added = clip_features(rows, clips, Fake(), Backgrounds([]), 2, 1, first_round=1)[0]
+        np.testing.assert_array_equal(first, again)
+        self.assertEqual(len(added), 2)
+        self.assertFalse(any(np.array_equal(first[0], w) for w in added))
+
+
 if __name__ == "__main__":
     unittest.main()
