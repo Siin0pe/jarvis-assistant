@@ -2,8 +2,8 @@ name: Prepare sherpa-onnx
 description: >-
   Gives a Rust job the sherpa-onnx static libraries and the models of the
   voice tests, each checked by SHA-256 (.github/scripts/sherpa-onnx.mjs), and
-  sets SHERPA_ONNX_LIB_DIR, JARVIS_TEST_SILERO_VAD and JARVIS_TEST_SPEECH_WAV
-  for the next steps. Every job that compiles `jarvis-voice` runs it before
+  sets SHERPA_ONNX_LIB_DIR, JARVIS_TEST_SILERO_VAD, JARVIS_TEST_SPEECH_WAV
+  and JARVIS_TEST_VOICE_FR (the French voice's folder) for the next steps. Every job that compiles `jarvis-voice` runs it before
   its first cargo command; `jarvis-voice`'s build script fails in CI without
   it (ADR-0025). Needs Node.js.
 runs:

@@ -11,35 +11,63 @@ publish.workspace = true
 [[bin]]
 name = "jarvis-models"
 path = "src/main.rs"
+required-features = ["download"]
+
+[[test]]
+name = "install"
+required-features = ["download"]
+
+[features]
+default = ["download"]
+# The downloads and the `jarvis-models` tool. Without it the crate only
+# reads the manifest: `jarvis-voice` reads its voices from it (JAR-99)
+# without an HTTP client.
+download = [
+    "dep:anyhow",
+    "dep:bzip2",
+    "dep:futures",
+    "dep:http-content-range",
+    "dep:jarvis-storage",
+    "dep:lexopt",
+    "dep:reqwest",
+    "dep:sha2",
+    "dep:tar",
+    "dep:tempfile",
+    "dep:tokio",
+    "dep:tracing",
+    "dep:tracing-subscriber",
+]
 
 [dependencies]
-jarvis-storage.workspace = true
-anyhow.workspace = true
+# `Lang` of a voice (JAR-99).
+jarvis-protocol.workspace = true
+jarvis-storage = { workspace = true, optional = true }
+anyhow = { workspace = true, optional = true }
 # bzip2 1.0.8 compiled from its C source (`static`): the default pure Rust
 # backend, `libbz2-rs-sys`, is under the bzip2-1.0.6 license, which
 # `deny.toml` does not allow.
-bzip2 = { version = "0.6", default-features = false, features = ["bzip2-sys", "static"] }
-futures.workspace = true
+bzip2 = { version = "0.6", default-features = false, features = ["bzip2-sys", "static"], optional = true }
+futures = { workspace = true, optional = true }
 hex = "0.4"
 # The `Content-Range` of a resumed download, by RFC 7233's grammar: one
 # header, no dependency.
-http-content-range = "0.2"
-lexopt = "0.3"
+http-content-range = { version = "0.2", optional = true }
+lexopt = { version = "0.3", optional = true }
 # The system's TLS (SChannel, Security.framework, OpenSSL on Linux, which
 # Tauri already needs): `rustls` brings `aws-lc-rs` or `ring`, whose ISC
 # license `deny.toml` does not allow.
-reqwest = { workspace = true, features = ["native-tls", "stream"] }
+reqwest = { workspace = true, features = ["native-tls", "stream"], optional = true }
 serde.workspace = true
 # 0.10: already in the lockfile (Linux secret store), and its hasher is an
 # `io::Write`, so a file is hashed with `io::copy`.
-sha2 = "0.10"
-tar = { version = "0.4", default-features = false }
-tempfile.workspace = true
+sha2 = { version = "0.10", optional = true }
+tar = { version = "0.4", default-features = false, optional = true }
+tempfile = { workspace = true, optional = true }
 thiserror.workspace = true
-tokio = { workspace = true, features = ["fs", "io-util", "macros", "rt-multi-thread", "time"] }
+tokio = { workspace = true, features = ["fs", "io-util", "macros", "rt-multi-thread", "time"], optional = true }
 toml.workspace = true
-tracing.workspace = true
-tracing-subscriber = { workspace = true, features = ["env-filter"] }
+tracing = { workspace = true, optional = true }
+tracing-subscriber = { workspace = true, features = ["env-filter"], optional = true }
 # The host kind of an address, to allow `http` on the loopback interface only.
 url = "2"
 

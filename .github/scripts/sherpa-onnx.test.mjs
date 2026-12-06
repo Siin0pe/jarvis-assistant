@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-import { archiveFor } from "./sherpa-onnx.mjs";
+import { TEST_ARCHIVES, archiveFor } from "./sherpa-onnx.mjs";
 
 test("picks the static archive of each system Jarvis targets", () => {
   assert.equal(
@@ -18,4 +19,15 @@ test("picks the static archive of each system Jarvis targets", () => {
 test("refuses a system Jarvis does not target", () => {
   assert.throws(() => archiveFor("darwin", "x64"), /no sherpa-onnx static libraries for darwin x64/);
   assert.throws(() => archiveFor("linux", "arm64"), /no sherpa-onnx static libraries/);
+});
+
+test("a voice archive of the tests is the one models.lock names", async () => {
+  const manifest = await readFile(new URL("../../models.lock", import.meta.url), "utf8");
+  for (const archive of TEST_ARCHIVES) {
+    // The same address and digest as the manifest's entry, so the tests
+    // load the voice Jarvis ships.
+    assert.ok(manifest.includes(`url = "${archive.url}"`), archive.url);
+    assert.ok(manifest.includes(`sha256 = "${archive.sha256}"`), archive.sha256);
+    assert.ok(manifest.includes(`id = "${archive.name}"`), archive.name);
+  }
 });

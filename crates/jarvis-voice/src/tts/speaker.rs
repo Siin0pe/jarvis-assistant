@@ -21,6 +21,9 @@
 //! the playback thread so that `tts.ended` does not wait for a synthesis.
 //! A stopped turn keeps its cancelled token until its end: its later
 //! sentences are dropped too.
+//!
+//! Both threads run above other programs (ADR-0032, ADR-0035), as far as
+//! the system lets Jarvis without administrator rights.
 
 use std::collections::HashMap;
 use std::sync::mpsc::{self, Receiver, Sender, SyncSender, TrySendError};
@@ -31,6 +34,7 @@ use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
 
 use super::ports::{AudioOutput, Speech, TtsEngine};
+use crate::priority::{SystemPriority, raise_voice_thread};
 
 mod sentences;
 
@@ -38,13 +42,14 @@ use sentences::{Sentence, ShortSentences};
 
 /// Settings of the [`Speaker`].
 ///
-/// No default on purpose: the value is chosen by the speech synthesis bench
-/// (JAR-86), not here.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// The default is the value the speech synthesis bench chose (JAR-86,
+/// ADR-0032): a short sentence is spoken at once.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SpeakerSettings {
     /// A sentence shorter than this, in characters, waits for the next one
     /// of its turn and is spoken with it, so speech does not sound choppy.
-    /// The turn's last sentence is spoken however short.
+    /// The turn's last sentence is spoken however short. 0 by default:
+    /// joining short sentences cost 500 to 700 ms of first sound (ADR-0032).
     pub min_sentence_chars: usize,
 }
 
@@ -115,14 +120,20 @@ impl Speaker {
         let wake = to_playback.clone();
         let playback = std::thread::Builder::new()
             .name("jarvis-tts-playback".to_owned())
-            .spawn(move || play(output, &from_synthesis, events))
+            .spawn(move || {
+                raise_voice_thread(&SystemPriority);
+                play(output, &from_synthesis, events);
+            })
             .map_err(SpeakerError::Spawn)?;
         let short = ShortSentences::new(settings.min_sentence_chars);
         // When this spawn fails, `to_playback` is dropped with the closure
         // and `wake` on return: the playback thread ends by itself.
         let synthesis = std::thread::Builder::new()
             .name("jarvis-tts-synthesis".to_owned())
-            .spawn(move || synthesize(engine, &from_core, &to_playback, short))
+            .spawn(move || {
+                raise_voice_thread(&SystemPriority);
+                synthesize(engine, &from_core, &to_playback, short);
+            })
             .map_err(SpeakerError::Spawn)?;
         Ok(Self {
             queue: Mutex::new(Queue {

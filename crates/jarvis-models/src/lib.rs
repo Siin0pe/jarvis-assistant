@@ -6,7 +6,12 @@
 //! and SHA-256 before it goes into place, and a download cut short resumes
 //! where it stopped. The `jarvis-models` binary is the development tool
 //! that fills `<data>/models/` (or any folder) for the benches and the CI;
-//! the first-run download (JAR-37) reuses this crate.
+//! the first-run download (JAR-37) reuses this crate. A model that is a
+//! voice of speech synthesis says so, with its language
+//! ([`Model::voice`]): `jarvis-voice` builds its catalog of voices from it.
+//!
+//! The downloads sit behind the default feature `download`; without it the
+//! crate only reads the manifest.
 //!
 //! # Example
 //!
@@ -33,14 +38,20 @@
 //! # Ok::<(), jarvis_models::ModelsError>(())
 //! ```
 
+#[cfg(feature = "download")]
 mod download;
 pub mod error;
+#[cfg(feature = "download")]
 pub mod install;
 pub mod manifest;
+#[cfg(feature = "download")]
 mod unpack;
+pub mod voice;
 
 pub use error::{ModelsError, Result};
+#[cfg(feature = "download")]
 pub use install::{Installer, Outcome, Timeouts};
 pub use manifest::{
     BUNDLED_MANIFEST, MANIFEST_VERSION, Manifest, Model, ModelFile, Sha256Digest, Unpack,
 };
+pub use voice::{Voice, VoiceEngine};

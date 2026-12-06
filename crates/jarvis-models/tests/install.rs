@@ -37,6 +37,7 @@ fn model(id: &str, files: Vec<ModelFile>) -> Model {
         license: "MIT".to_owned(),
         homepage: "https://example.com".to_owned(),
         files,
+        voice: None,
     }
 }
 
