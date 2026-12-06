@@ -1,0 +1,137 @@
+"""Tests of the feature models and the training (JAR-90): `python -m unittest` in this folder."""
+
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+import torch
+import torchaudio
+
+import feature_models
+import train
+from feature_models import PREFIX, embedding_module, mel_module
+
+
+def random_google_weights(seed: int = 0) -> dict[str, np.ndarray]:
+    """Weights with the names and shapes of Google's `speech_embedding` checkpoint."""
+    rng = np.random.default_rng(seed)
+    w = {PREFIX + "ZeroMeanConv2d/weights": rng.normal(size=(3, 3, 1, 24))}
+    channels = [24, 24, 24, 48, 48, 48, 48, 72, 72, 72, 72, 96, 96, 96, 96, 96, 96, 96, 96, 96]
+    for n in range(1, 20):
+        kernel = (1, 3) if n % 2 == 1 and n != 19 else (3, 1)
+        name = "Conv" if n == 1 else f"Conv_{n - 1}"
+        w[PREFIX + f"{name}/weights"] = rng.normal(scale=0.2, size=(*kernel, channels[n - 1], channels[n]))
+    for n in range(19):
+        bn = "BatchNorm" if n == 0 else f"BatchNorm_{n}"
+        c = channels[n]
+        w[PREFIX + f"{bn}/gamma"] = rng.uniform(0.5, 1.5, c)
+        w[PREFIX + f"{bn}/beta"] = rng.normal(size=c)
+        w[PREFIX + f"{bn}/moving_mean"] = rng.normal(size=c)
+        w[PREFIX + f"{bn}/moving_variance"] = rng.uniform(0.5, 2.0, c)
+    return {k: v.astype(np.float32) for k, v in w.items()}
+
+
+class FeatureModelTests(unittest.TestCase):
+    def test_mel_is_torchaudios_transform(self):
+        # The DFT as two convolutions must equal torchaudio's own STFT-based transform.
+        audio = torch.from_numpy(np.random.default_rng(1).normal(scale=3000, size=(1, 32000)).astype(np.float32))
+        reference = torchaudio.transforms.AmplitudeToDB("power", top_db=80.0)(
+            torchaudio.transforms.MelSpectrogram(
+                16000,
+                n_fft=512,
+                win_length=400,
+                hop_length=160,
+                f_min=60.0,
+                f_max=3800.0,
+                n_mels=32,
+                power=2.0,
+                center=False,
+                norm="slaney",
+                mel_scale="slaney",
+            )(audio)
+        )
+        with torch.no_grad():
+            ours = mel_module()(audio)[:, 0].transpose(1, 2)
+        self.assertEqual(ours.shape, reference.shape)
+        self.assertLess(float((ours - reference).abs().max()), 1e-3)
+
+    def test_mel_frames_follow_openwakewords_hop(self):
+        with torch.no_grad():
+            out = mel_module()(torch.zeros(1, 12400) + 1.0)
+        self.assertEqual(tuple(out.shape), (1, 1, (12400 - 512) // 160 + 1, 32))
+
+    def test_embedding_gives_one_vector_per_76_frames(self):
+        with torch.no_grad():
+            out = embedding_module(random_google_weights())(torch.randn(3, 76, 32, 1))
+        self.assertEqual(tuple(out.shape), (3, 1, 1, 96))
+
+    def test_v051_layout_drops_googles_first_relu(self):
+        w = random_google_weights(2)
+        x = torch.randn(2, 76, 32, 1)
+        with torch.no_grad():
+            ours, google = embedding_module(w)(x), embedding_module(w, google_relu=True)(x)
+        self.assertGreater(float((ours - google).abs().max()), 1e-3)
+
+    def test_missing_weight_is_an_error(self):
+        w = random_google_weights()
+        del w[PREFIX + "Conv_18/weights"]
+        with self.assertRaises(feature_models.DataError):
+            embedding_module(w)
+
+
+class TrainingTests(unittest.TestCase):
+    def test_learning_rate_warms_up_holds_and_decays(self):
+        lr = [train.learning_rate(s, 100, 20, 33, 1.0) for s in range(100)]
+        self.assertEqual(lr[0], 0.0)
+        self.assertAlmostEqual(lr[10], 0.5)
+        self.assertEqual(lr[30], 1.0)
+        self.assertEqual(lr[53], 1.0)
+        self.assertLess(lr[99], 0.01)
+
+    def test_a_wake_counts_once_within_the_refractory_time(self):
+        scores = np.zeros(100)
+        scores[[10, 11, 12, 25, 26, 27, 60]] = 0.9
+        self.assertEqual(train.activations(scores, 0.5, 16), 3)  # 10-12 and 25-27 are one wake, 60 another
+
+    def test_best_prefers_recall_under_the_target(self):
+        history = [
+            {"recall": 0.99, "false_wakes_per_hour": 5.0},
+            {"recall": 0.80, "false_wakes_per_hour": 0.1},
+            {"recall": 0.85, "false_wakes_per_hour": 0.2},
+        ]
+        self.assertEqual(train.best(history)["recall"], 0.85)
+        self.assertEqual(train.best(history[:1])["recall"], 0.99)
+
+    def test_training_separates_two_classes_and_exports(self):
+        import onnxruntime as ort
+
+        rng = np.random.default_rng(3)
+
+        def windows(n: int, centre: float) -> np.ndarray:
+            return (rng.normal(size=(n, 16, 96)) * 0.3 + centre).astype(np.float32)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp)
+            f = data / "features"
+            f.mkdir()
+            np.save(f / "positive_train.npy", windows(400, 1.0))
+            np.save(f / "negative_train.npy", windows(400, -1.0))
+            np.save(f / "background_train.npy", windows(2000, -1.0).astype(np.float16))
+            np.save(f / "positive_test.npy", windows(100, 1.0))
+            np.save(f / "negative_test.npy", windows(100, -1.0))
+            np.save(f / "background_validation.npy", windows(1, -1.0).reshape(-1, 96).repeat(200, axis=0))
+            out = data / "model" / "jarvis.onnx"
+            report = train.run(data, out, steps=300, threads=1, seed=1)
+            self.assertGreater(report["chosen"]["recall"], 0.9)
+            self.assertEqual(report["chosen"]["false_wakes_per_hour"], 0.0)
+            session = ort.InferenceSession(str(out), providers=["CPUExecutionProvider"])
+            score = session.run(None, {"input": windows(5, 1.0)})[0]
+            self.assertEqual(score.shape, (5, 1))
+            self.assertTrue(((score >= 0) & (score <= 1)).all())
+
+
+if __name__ == "__main__":
+    unittest.main()

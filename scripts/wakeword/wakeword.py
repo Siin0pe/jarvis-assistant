@@ -1,9 +1,11 @@
-"""Training data for the « Jarvis » wake word: download, generate, features (JAR-89).
+"""The « Jarvis » wake word: training data (JAR-89), feature models and training (JAR-90).
 
     python scripts/wakeword/wakeword.py download              # open negatives, with their SHA-256
     python scripts/wakeword/wakeword.py generate --positives 3000 --negatives 3000
     python scripts/wakeword/wakeword.py features --limit 200  # a trial: CPU time per clip
     python scripts/wakeword/wakeword.py check                 # Parakeet transcripts of a sample per engine
+    python scripts/wakeword/wakeword.py feature-models --weights google.npz  # see extract_google.py
+    python scripts/wakeword/wakeword.py train                 # the classifier, on CPU
     python scripts/wakeword/wakeword.py status
 
 Everything goes to `JARVIS_WAKEWORD_DATA` (default
@@ -173,6 +175,30 @@ def cmd_features(args: argparse.Namespace) -> None:
     run(args.data, args.threads, args.rounds, args.limit, args.seed_features, not args.no_background)
 
 
+def cmd_feature_models(args: argparse.Namespace) -> None:
+    """Builds openWakeWord's two feature models from Google's weights and torchaudio (ADR-0037)."""
+    import numpy as np
+
+    from feature_models import FEATURE_MODELS, export
+    from features import FEATURES_ID
+
+    if not args.weights.is_file():
+        raise DataError(f"{args.weights} is missing: run extract_google.py first (see its docstring)")
+    out = MODELS / FEATURES_ID
+    built = export(out, dict(np.load(args.weights)))
+    for name, sha in built.items():
+        if sha != FEATURE_MODELS[name]:
+            raise DataError(f"{out / name}: SHA-256 {sha}, expected {FEATURE_MODELS[name]} (other torch or onnx?)")
+        print(f"  {name}: {sha}")
+
+
+def cmd_train(args: argparse.Namespace) -> None:
+    from train import run
+
+    report = run(args.data, args.data / "model" / "jarvis.onnx", args.steps, args.threads, args.seed_train)
+    print(f"  {report['seconds']}, chosen {report['chosen']}")
+
+
 def cmd_check(args: argparse.Namespace) -> None:
     """Transcribes a sample of clips per engine with Parakeet: how many are heard as « Jarvis »."""
     import numpy as np
@@ -259,6 +285,14 @@ def parser() -> argparse.ArgumentParser:
     f.add_argument("--seed-features", type=int, default=1)
     f.add_argument("--no-background", action="store_true", help="skip the background features")
     f.set_defaults(run=cmd_features)
+    m = sub.add_parser("feature-models", help="build the melspectrogram and embedding models (ADR-0037)")
+    m.add_argument("--weights", type=Path, required=True, help="Google's weights, from extract_google.py")
+    m.set_defaults(run=cmd_feature_models)
+    t = sub.add_parser("train", help="train the wake word classifier on CPU")
+    t.add_argument("--steps", type=int, default=50_000, help="steps of the first sequence (default %(default)s)")
+    t.add_argument("--threads", type=int, default=2)
+    t.add_argument("--seed-train", type=int, default=1)
+    t.set_defaults(run=cmd_train)
     c = sub.add_parser("check", help="transcribe a sample per engine with Parakeet")
     c.add_argument("--per-engine", type=int, default=40)
     c.add_argument("--threads", type=int, default=2)
