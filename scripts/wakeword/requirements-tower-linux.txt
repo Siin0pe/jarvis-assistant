@@ -1,0 +1,14 @@
+# The human's NVIDIA tower under Linux (JAR-124), installed by tower.sh before
+# requirements-tower-torch.txt (torch last: its exact NVIDIA pins win). The pins of requirements.txt, with CUDA builds:
+# - sherpa-onnx 2.0.3, CUDA 13 + cuDNN 9 build (bundles onnxruntime 1.28.2), from
+#   https://k2-fsa.github.io/sherpa/onnx/cuda.html (read 2026-12-06); SHA-256 from Hugging Face.
+# - onnxruntime-gpu 1.32.0 (PyPI; CUDA 13), whose extras bring CUDA and cuDNN as NVIDIA's pip
+#   packages; torch's cu132 wheel brings cuBLAS. gpu.py loads them before a session starts.
+numpy==2.4.6
+onnx==1.23.2
+scipy==1.17.1
+soundfile==0.14.0
+onnxruntime-gpu[cuda,cudnn]==1.32.0 \
+    --hash=sha256:04d62a0c3df806ece84aa0021b5a5fa7f0ec4a677e96703fb6d7b64c49f12580
+sherpa-onnx @ https://huggingface.co/csukuangfj2/sherpa-onnx-wheels/resolve/c9f5ed2cf4b2663d23f4e93ab7f642b176dc62e3/cuda/2.0.3/sherpa_onnx-2.0.3%2Bcuda13.cudnn9.onnxruntime1.28.2-cp311-cp311-linux_x86_64.whl \
+    --hash=sha256:59f564a091163aaa8029c3a3179fb60cf73960bf6f3eef9fc5cd0a7a05f2026e

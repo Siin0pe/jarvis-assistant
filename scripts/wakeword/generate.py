@@ -132,9 +132,12 @@ _engines: Engines | None = None
 _voices: dict[str, Voice] = {}
 
 
-def _init(threads: int, voices: list[Voice]) -> None:
+def _init(threads: int, voices: list[Voice], provider: str = "cpu") -> None:
     global _engines, _voices
-    _engines = Engines(threads)
+    from gpu import prepare
+
+    prepare(provider)  # before sherpa-onnx loads its CUDA provider
+    _engines = Engines(threads, provider=provider)
     _voices = {v.name: v for v in voices}
 
 
@@ -187,8 +190,10 @@ def known_ids(out: Path) -> set[str]:
     return {row["id"] for name in ("metadata.jsonl", "dropped.jsonl", PENDING) for row in read_jsonl(out / name)}
 
 
-def render(out: Path, data: Path, clips: list[Clip], voices: list[Voice], jobs: int, threads: int) -> None:
-    """Renders the clips not yet known with `jobs` processes of `threads` threads, into PENDING."""
+def render(
+    out: Path, data: Path, clips: list[Clip], voices: list[Voice], jobs: int, threads: int, provider: str = "cpu"
+) -> None:
+    """Renders the clips not yet known with `jobs` processes of `threads` threads on `provider`, into PENDING."""
     known = known_ids(out)
     todo: dict[str, list[Clip]] = {}
     for c in clips:
@@ -200,7 +205,7 @@ def render(out: Path, data: Path, clips: list[Clip], voices: list[Voice], jobs: 
     out.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
     with (
-        multiprocessing.get_context("spawn").Pool(jobs, _init, (threads, voices)) as pool,
+        multiprocessing.get_context("spawn").Pool(jobs, _init, (threads, voices, provider)) as pool,
         (out / PENDING).open("a", encoding="utf-8") as pending,
     ):
         for i, result in enumerate(pool.imap_unordered(_render, [(out, g) for g in groups], chunksize=4)):
@@ -235,6 +240,7 @@ def outliers(rows: list[dict], new: set[str] | None = None) -> set[str]:
 def merge_metadata(out: Path) -> list[dict]:
     """Moves PENDING's rows to `metadata.jsonl` (one per kept clip) or `dropped.jsonl`."""
     meta, dropped, pending = out / "metadata.jsonl", out / "dropped.jsonl", out / PENDING
+    out.mkdir(parents=True, exist_ok=True)  # a first run on a fresh data folder has no clips folder yet
     kept = {row["id"]: row for row in read_jsonl(meta)}
     new_dropped, new = [], set()
     for row in read_jsonl(pending):

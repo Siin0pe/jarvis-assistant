@@ -131,7 +131,7 @@ def cmd_generate(args: argparse.Namespace) -> None:
     out = args.data / "clips"
     print(f"{len(voices)} voices, {len(clips)} clips planned", flush=True)
     merge_metadata(out)  # rows of an interrupted run first
-    render(out, args.data, clips, voices, args.jobs, args.threads)
+    render(out, args.data, clips, voices, args.jobs, args.threads, args.provider)
     write_manifest(out, merge_metadata(out), args)
 
 
@@ -177,7 +177,7 @@ def write_manifest(out: Path, kept: list[dict], args: argparse.Namespace) -> Non
 def cmd_features(args: argparse.Namespace) -> None:
     from features import run
 
-    run(args.data, args.threads, args.rounds, args.limit, args.seed_features, not args.no_background)
+    run(args.data, args.threads, args.rounds, args.limit, args.seed_features, not args.no_background, args.provider)
 
 
 def cmd_feature_models(args: argparse.Namespace) -> None:
@@ -371,6 +371,7 @@ def parser() -> argparse.ArgumentParser:
     g.add_argument("--jobs", type=int, default=2, help="processes (default %(default)s)")
     g.add_argument("--threads", type=int, default=2, help="inference threads per process")
     g.add_argument("--seed", default="jarvis-wakeword-1")
+    g.add_argument("--provider", choices=("cpu", "cuda"), default="cpu", help="cuda on an NVIDIA GPU (tower.py)")
     g.set_defaults(run=cmd_generate)
     f = sub.add_parser("features", help="augment the clips and compute openWakeWord features")
     f.add_argument("--rounds", type=int, default=1, help="augmented windows per clip")
@@ -378,6 +379,7 @@ def parser() -> argparse.ArgumentParser:
     f.add_argument("--threads", type=int, default=2)
     f.add_argument("--seed-features", type=int, default=1)
     f.add_argument("--no-background", action="store_true", help="skip the background features")
+    f.add_argument("--provider", choices=("cpu", "cuda"), default="cpu", help="cuda on an NVIDIA GPU (tower.py)")
     f.set_defaults(run=cmd_features)
     m = sub.add_parser("feature-models", help="build the melspectrogram and embedding models (ADR-0037)")
     m.add_argument("--weights", type=Path, required=True, help="Google's weights, from extract_google.py")
