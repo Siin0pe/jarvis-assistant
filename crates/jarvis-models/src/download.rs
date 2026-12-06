@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use futures::StreamExt;
-use http_content_range::{ContentRange, ContentRangeBytes};
+use http_content_range::{ContentRange, ContentRangeBytes, ContentRangeUnbound};
 use reqwest::StatusCode;
 use reqwest::header::{CONTENT_RANGE, HeaderMap, RANGE};
 use sha2::{Digest, Sha256};
@@ -250,18 +250,26 @@ async fn remove_closed(out: File, path: &Path) -> Result<()> {
 }
 
 /// Whether a `206` answer resumes the partial file: its `Content-Range`
-/// (RFC 7233) starts at the `have` bytes kept, and names the file's whole
-/// `size`, so another file is never appended to them. An absent, malformed
-/// or unsatisfied range is no resume: the file starts over.
+/// (RFC 7233) starts at the `have` bytes kept and, when it names the file's
+/// whole length, that is `size`, so a different file stops at once. A
+/// range of unknown length (`/*`) still resumes: the SHA-256 checked at the
+/// end catches another file. An absent, malformed or unsatisfied range is
+/// no resume: the file starts over.
 fn resumes_at(headers: &HeaderMap, have: u64, size: u64) -> bool {
     let range = headers
         .get(CONTENT_RANGE)
         .and_then(|value| ContentRange::parse_bytes(value.as_bytes()));
-    matches!(
-        range,
-        Some(ContentRange::Bytes(ContentRangeBytes { first_byte, complete_length, .. }))
-            if first_byte == have && complete_length == size
-    )
+    match range {
+        Some(ContentRange::Bytes(ContentRangeBytes {
+            first_byte,
+            complete_length,
+            ..
+        })) => first_byte == have && complete_length == size,
+        Some(ContentRange::UnboundBytes(ContentRangeUnbound { first_byte, .. })) => {
+            first_byte == have
+        }
+        Some(ContentRange::Unsatisfied(_)) | None => false,
+    }
 }
 
 async fn remove(path: &Path) -> Result<()> {
@@ -292,8 +300,10 @@ mod tests {
             100,
             1000
         ));
-        // The length unknown: the file cannot be checked, so no resume.
-        assert!(!resumes_at(&headers(Some("bytes 100-999/*")), 100, 1000));
+        // The length unknown: resumed at the right byte only; the SHA-256
+        // at the end catches another file.
+        assert!(resumes_at(&headers(Some("bytes 100-999/*")), 100, 1000));
+        assert!(!resumes_at(&headers(Some("bytes 0-999/*")), 100, 1000));
     }
 
     #[test]
