@@ -10,22 +10,17 @@
     reason = "test support code outside #[test] functions"
 )]
 
+#[path = "support/time.rs"]
+mod time;
+
 use std::sync::Arc;
 use std::time::Duration;
 
-use jarvis_core::{Clock, EventBus, ListenController, ListenTimeouts, WakeSource};
+use jarvis_core::{EventBus, ListenController, ListenTimeouts, WakeSource};
 use jarvis_protocol::mock::MockVoiceLink;
 use jarvis_protocol::{Event, EventEnvelope, ListenState};
+use time::after;
 use tokio::sync::broadcast;
-
-#[derive(Debug)]
-struct FixedClock;
-
-impl Clock for FixedClock {
-    fn now_ms(&self) -> u64 {
-        1_000
-    }
-}
 
 struct Setup {
     listen: Arc<ListenController>,
@@ -41,19 +36,11 @@ fn setup_with(timeouts: ListenTimeouts) -> Setup {
     let voice = Arc::new(MockVoiceLink::default());
     let bus = EventBus::new();
     let events = bus.subscribe();
-    let listen = ListenController::new(voice.clone(), bus, Arc::new(FixedClock), timeouts);
+    let listen = ListenController::new(voice.clone(), bus, timeouts);
     Setup {
         listen,
         voice,
         events,
-    }
-}
-
-/// Moves tokio's clock by `ms` and lets the timers' tasks run.
-async fn after(ms: u64) {
-    tokio::time::advance(Duration::from_millis(ms)).await;
-    for _ in 0..20 {
-        tokio::task::yield_now().await;
     }
 }
 
@@ -194,11 +181,12 @@ async fn a_minute_without_an_exchange_pauses_the_conversation() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn an_exchange_1_ms_before_the_pause_restarts_the_minute() {
+async fn a_turn_ended_1_ms_before_the_pause_restarts_the_minute() {
     let mut s = setup();
     woken(&mut s).await;
     after(59_999).await;
-    s.listen.on_activity();
+    s.listen.on_turn_started();
+    s.listen.on_turn_ended();
     after(59_999).await;
     assert_eq!(s.listen.state(), ListenState::Active);
     assert!(s.events.try_recv().is_err());
@@ -289,7 +277,7 @@ async fn no_pause_while_jarvis_speaks() {
     let mut s = setup();
     woken(&mut s).await;
     s.listen.on_turn_started();
-    s.listen.on_speech_started();
+    s.listen.on_tts_started();
     s.listen.on_turn_ended();
     // A long answer read after the turn ended.
     after(90_000).await;

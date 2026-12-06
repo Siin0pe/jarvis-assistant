@@ -98,12 +98,7 @@ impl Orchestrator {
             sessions,
             clock,
         } = ports;
-        let listen = ListenController::new(
-            Arc::clone(&voice),
-            bus.clone(),
-            Arc::clone(&clock),
-            config.listen,
-        );
+        let listen = ListenController::new(Arc::clone(&voice), bus.clone(), config.listen);
         let shared = Shared::new(config, &profiles.active(), clock, Arc::clone(&sessions));
         Self {
             listen,

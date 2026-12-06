@@ -14,20 +14,13 @@
 mod fakes;
 #[path = "support/orchestrator.rs"]
 mod support;
-
-use std::time::Duration;
+#[path = "support/time.rs"]
+mod time;
 
 use fakes::{FakeTools, says};
 use jarvis_protocol::{Event, Lang, ListenState, TurnId, UserInput, VoiceEvent};
 use support::{Setup, next, said, setup, until_ended, wake};
-
-/// Moves tokio's clock by `ms` and lets the timers' tasks run.
-async fn after(ms: u64) {
-    tokio::time::advance(Duration::from_millis(ms)).await;
-    for _ in 0..20 {
-        tokio::task::yield_now().await;
-    }
-}
+use time::after;
 
 /// The next event starts a turn for `text`, which then ends.
 async fn turn_for(s: &mut Setup, text: &str) -> TurnId {
