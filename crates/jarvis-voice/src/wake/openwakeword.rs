@@ -112,15 +112,12 @@ impl Models {
             shape,
             samples,
             |raw| {
-                if raw.len() == MEL_FRAMES_PER_CHUNK * MEL_BINS && mel.extend(raw) {
-                    Ok(())
-                } else {
-                    Err(bad_output(
-                        "melspectrogram",
-                        raw.len(),
-                        MEL_FRAMES_PER_CHUNK * MEL_BINS,
-                    ))
-                }
+                let step: &[f32; MEL_FRAMES_PER_CHUNK * MEL_BINS] =
+                    raw.try_into().map_err(|_wrong_length| {
+                        bad_output("melspectrogram", raw.len(), MEL_FRAMES_PER_CHUNK * MEL_BINS)
+                    })?;
+                mel.extend(step);
+                Ok(())
             },
         )?;
         self.mel.write(&mut self.window);
