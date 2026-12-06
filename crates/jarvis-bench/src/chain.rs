@@ -20,7 +20,7 @@ pub mod microphone;
 pub mod report;
 pub mod stop;
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Duration;
 
 use anyhow::Context as _;
