@@ -59,7 +59,7 @@ pub(super) async fn spawn(command: CommandWrap) -> Spawned {
     send((command, runtime, reply))?;
     spawned
         .await
-        .map_err(|_| io::Error::other("the llama-server starting thread stopped"))?
+        .map_err(|_thread_gone| io::Error::other("the llama-server starting thread stopped"))?
 }
 
 /// Sends a request to the starting thread, starting it first if needed.
