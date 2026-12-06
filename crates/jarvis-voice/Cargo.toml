@@ -10,6 +10,11 @@ publish.workspace = true
 
 [dependencies]
 jarvis-protocol.workspace = true
+# The voices of `models.lock`, without its downloads (JAR-99).
+jarvis-models.workspace = true
+# The voices in use, read by the synthesis thread without a lock and
+# swapped by a voice change (JAR-99).
+arc-swap.workspace = true
 sherpa-onnx.workspace = true
 thiserror.workspace = true
 # Stops playback: `AudioOutput::play` checks it (JAR-100, JAR-101).
@@ -26,6 +31,18 @@ cpal = "0.18"
 rtrb = "0.4"
 # Resampling to 16 kHz. Default features: the synchronous FFT resampler.
 rubato = "5.1"
+
+# Raising the voice threads above other programs, one system each
+# (ADR-0035): the nice value on Linux, the QoS class on macOS, the thread
+# priority on Windows.
+[target.'cfg(target_os = "linux")'.dependencies]
+rustix = { version = "1.1", features = ["process", "thread"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libc.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_Threading", "Win32_System_WindowsProgramming"] }
 
 [dev-dependencies]
 anyhow.workspace = true

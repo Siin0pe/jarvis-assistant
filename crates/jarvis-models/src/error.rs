@@ -32,6 +32,7 @@ pub enum ModelsError {
     #[error("another download is running in {}", .0.display())]
     Busy(PathBuf),
     /// The request failed: connection, TLS, or the body was cut.
+    #[cfg(feature = "download")]
     #[error("download of {url} failed: {source}")]
     Http {
         /// The address asked for.

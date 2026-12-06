@@ -1,5 +1,6 @@
 # Model manifest (spec §6.6, §6.8; JAR-82): every model Jarvis or its
-# benches download, with its address, size and SHA-256. Read by the
+# benches download, with its address, size and SHA-256, and for a voice of
+# speech synthesis, its language (`[models.voice]`, JAR-99). Read by the
 # `jarvis-models` crate; `cargo run -p jarvis-models -- fetch` installs them
 # into <data>/models/<id>/. A `tar_bz2` archive is unpacked there without
 # its top folder. Models are never committed to git.
@@ -225,6 +226,14 @@ url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-c
 size = 67044087
 sha256 = "a11143ec2420583466bada28e194494134900761dc4147ac9305857754976699"
 unpack = "tar_bz2"
+
+# The French voice of Jarvis (ADR-0032). A model Jarvis speaks with has a
+# `[models.voice]` table: its language, its engine and its speaker id; the
+# first voice of a language is its default one (JAR-99).
+[models.voice]
+lang = "fr"
+engine = "vits"
+speaker = 0
 
 # Wake word (JAR-42 question 3, JAR-90)
 

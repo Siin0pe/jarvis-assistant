@@ -7,10 +7,12 @@
 //! that reads a [`Vad`] in 32 ms frames and keeps the last seconds of audio,
 //! with Silero VAD as the model, v6.3 since the bench of JAR-84
 //! ([ADR-0033]): [`SileroVad`], JAR-81, JAR-93), the sentence queue of
-//! speech synthesis ([`Speaker`], JAR-100) and a streaming speech recognizer
-//! ([`StreamingTransducer`] behind [`SttEngine`], JAR-85); it will host the
-//! wake word (JAR-12), the rest of speech recognition (JAR-13), the Piper
-//! engine (JAR-99) and the `ListenController` (JAR-15).
+//! speech synthesis ([`Speaker`], JAR-100) with its voice engine
+//! ([`Voices`], the voices of `models.lock` by language, JAR-99), whose
+//! threads run above other programs ([`ThreadPriority`]), and a streaming
+//! speech recognizer ([`StreamingTransducer`] behind [`SttEngine`], JAR-85);
+//! it will host the wake word (JAR-12), the rest of speech recognition
+//! (JAR-13) and the `ListenController` (JAR-15).
 //!
 //! ```
 //! use std::path::Path;
@@ -64,6 +66,7 @@
 mod capture;
 mod history;
 mod levels;
+mod priority;
 mod silero;
 mod speech;
 mod stt;
@@ -76,12 +79,14 @@ pub use capture::{
 };
 pub use history::{AudioHistory, HistoryError};
 pub use levels::{InputMeter, LEVELS_INTERVAL, Levels};
+pub use priority::{Priority, PriorityError, Raised, SystemPriority, ThreadPriority, VOICE_NICE};
 pub use silero::{SileroVad, SileroVadSettings, VadError};
 pub use speech::{SpeechDetector, SpeechDetectorSettings, SpeechEvent};
 pub use stt::{
     StreamingTransducer, SttEngine, SttError, Transcript, TransducerFiles, TransducerSettings,
 };
 pub use tts::{
-    AudioOutput, OutputError, Speaker, SpeakerError, SpeakerSettings, Speech, TtsEngine, TtsError,
+    AudioOutput, CatalogVoice, OutputError, SherpaSettings, Speaker, SpeakerError, SpeakerSettings,
+    Speech, TtsEngine, TtsError, VoiceCatalog, VoiceSetupError, VoiceSwitch, Voices,
 };
 pub use vad::{FRAME_SAMPLES, Frame, SAMPLE_RATE, Vad};

@@ -67,6 +67,20 @@ export const TEST_FILES = [
 ];
 
 /**
+ * Model archives of the ignored tests, unpacked in <folder>: the variable
+ * names the archive's top folder. Digests: the same as `models.lock`.
+ */
+export const TEST_ARCHIVES = [
+  {
+    // The French voice of the speech engine (JAR-99, ADR-0032).
+    variable: "JARVIS_TEST_VOICE_FR",
+    name: "vits-coqui-fr-css10",
+    url: `${RELEASES}/tts-models/vits-coqui-fr-css10.tar.bz2`,
+    sha256: "a11143ec2420583466bada28e194494134900761dc4147ac9305857754976699",
+  },
+];
+
+/**
  * Returns the static library archive of a system.
  *
  * @param {string} platform `process.platform`.
@@ -138,16 +152,15 @@ function extract(archive, folder) {
 }
 
 /**
- * Extracts the libraries in `folder` unless a complete extraction of the same
- * archive is there, and returns their folder.
+ * Extracts `archive`, whose top folder is `archive.name`, in `folder` unless
+ * a complete extraction of the same archive is there, and returns its folder.
  */
-async function fetchLibraries(folder) {
-  const archive = archiveFor(process.platform, process.arch);
-  const libDir = join(folder, archive.name, "lib");
+async function fetchArchive(folder, archive) {
+  const top = join(folder, archive.name);
   // Written last: its presence means the extraction finished.
-  const marker = join(folder, archive.name, ".sha256");
+  const marker = join(top, ".sha256");
   if (existsSync(marker) && (await readFile(marker, "utf8")) === archive.sha256) {
-    return libDir;
+    return top;
   }
   await rm(join(folder, archive.name), { recursive: true, force: true });
   const path = join(folder, `${archive.name}.tar.bz2`);
@@ -159,7 +172,7 @@ async function fetchLibraries(folder) {
     await rm(path, { force: true });
   }
   await writeFile(marker, archive.sha256);
-  return libDir;
+  return top;
 }
 
 async function main() {
@@ -169,7 +182,11 @@ async function main() {
   }
   const folder = resolve(folderArgument);
   await mkdir(folder, { recursive: true });
-  const variables = { SHERPA_ONNX_LIB_DIR: await fetchLibraries(folder) };
+  const libraries = await fetchArchive(folder, archiveFor(process.platform, process.arch));
+  const variables = { SHERPA_ONNX_LIB_DIR: join(libraries, "lib") };
+  for (const archive of TEST_ARCHIVES) {
+    variables[archive.variable] = await fetchArchive(folder, archive);
+  }
   for (const file of TEST_FILES) {
     const path = join(folder, file.name);
     await fetchFile(file.url, path, file.sha256);

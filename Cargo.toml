@@ -26,6 +26,8 @@ publish = false
 jarvis-protocol = { path = "crates/jarvis-protocol" }
 jarvis-core = { path = "crates/jarvis-core" }
 jarvis-model = { path = "crates/jarvis-model" }
+# Without its downloads: a member that needs them adds `features = ["download"]`.
+jarvis-models = { path = "crates/jarvis-models", default-features = false }
 jarvis-storage = { path = "crates/jarvis-storage" }
 jarvis-voice = { path = "crates/jarvis-voice" }
 

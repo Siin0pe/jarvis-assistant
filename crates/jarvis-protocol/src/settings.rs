@@ -52,7 +52,9 @@ pub struct CoreSettings {
     pub wake_threshold: u8,
     /// Microphone, by `AudioDevice::id`; `None` follows the system default.
     pub input_device: Option<String>,
-    /// Piper voice by language; a missing one uses the bundled default.
+    /// Voice by language: the id of a voice model of `models.lock`
+    /// (ADR-0035). A missing one uses the language's first voice there; a
+    /// language with no voice is not spoken.
     pub voices: BTreeMap<Lang, String>,
     /// Jarvis speaks its answers (`voice.output`, EF-14); when off they are
     /// only shown, `true` by default. Read at start; each `voice.output`

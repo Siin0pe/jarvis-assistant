@@ -46,7 +46,9 @@ wakeThreshold: number,
  */
 inputDevice: string | null, 
 /**
- * Piper voice by language; a missing one uses the bundled default.
+ * Voice by language: the id of a voice model of `models.lock`
+ * (ADR-0035). A missing one uses the language's first voice there; a
+ * language with no voice is not spoken.
  */
 voices: { [key in Lang]?: string }, 
 /**
