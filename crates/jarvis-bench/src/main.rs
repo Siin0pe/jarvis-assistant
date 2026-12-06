@@ -45,6 +45,9 @@ enum Command {
     /// Speech synthesis: time to the first sound, gaps between sentences,
     /// real-time factor, CPU and memory.
     Tts(tts_command::TtsArgs),
+    /// Speech detection: start and end of speech, triggers on noise, time
+    /// per frame.
+    Vad(jarvis_bench::vad::VadArgs),
 }
 
 #[derive(Debug, clap::Args)]
@@ -97,6 +100,7 @@ fn main() -> anyhow::Result<()> {
     match Cli::parse().command {
         Command::Stt(args) => stt(&args),
         Command::Tts(args) => tts_command::tts(&args),
+        Command::Vad(args) => jarvis_bench::vad::run(&args),
     }
 }
 

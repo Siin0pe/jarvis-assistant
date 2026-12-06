@@ -37,6 +37,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0030](ADR-0030-untrusted-sources-on-the-card.md) | The card names the tools whose results, text from outside, the model read earlier in the turn (`untrustedOutput`, `untrustedSources`) | Accepted |
 | [0031](ADR-0031-wait-announcement.md) | A slow turn is announced by its relay: `turn.working` at 1.5 s without text or at a tool call, one spoken notice at 6 s, never over an answer | Accepted |
 | [0032](ADR-0032-speech-synthesis-voices.md) | Speech synthesis without a GPL phonemizer: Coqui VITS CSS10 for French, English open, `min_sentence_chars` 0 | Proposed |
+| [0033](ADR-0033-silero-vad-v6.md) | Silero VAD v6.3 detects speech in place of the spec's v5, at threshold 0.5, 250 ms shortest speech, 500 ms of silence, 1.2 s kept before a start; TEN VAD refused for its license | Accepted |
 
 ## Template
 

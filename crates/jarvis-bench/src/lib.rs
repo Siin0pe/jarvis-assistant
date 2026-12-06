@@ -13,6 +13,8 @@
 //! - [`tts`]: the speech synthesis bench (JAR-86): answers spoken through
 //!   the sentence queue, time to the first sound and gaps between
 //!   sentences.
+//! - [`vad`]: the speech detection bench (JAR-84): speech start and end,
+//!   triggers on noise, time per 32 ms frame.
 //!
 //! The [`fake`] recognizer says a script at known delays: it takes the bench
 //! through every step without a model. Ported from Kobi's bench
@@ -61,6 +63,7 @@ pub mod metrics;
 pub mod replay;
 pub mod report;
 pub mod tts;
+pub mod vad;
 pub mod wav;
 
 pub use replay::{Clock, Recognizer, Replayer};

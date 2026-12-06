@@ -99,6 +99,17 @@ cargo run --release -p jarvis-bench -- tts --answers <French answers> --out <rep
 
 `--min-sentence-chars N` sets the queue's `min_sentence_chars`, `--wav-out <folder>` keeps the speech of each answer for listening, `--repeat N` speaks the answers N times, `--engine fake` checks the bench without a model, and `--load-nice 10` runs the load below the bench's priority, as Jarvis's voice threads would run above other programs (Unix). A Pocket TTS voice is a reference recording (Kyutai's voices and their licenses: <https://huggingface.co/kyutai/tts-voices>); a Supertonic voice is a speaker id of the model; a VITS model speaks one language, so its answers file holds that language only. To check that a voice is understood, transcribe its `--wav-out` files with `jarvis-bench stt` (a corpus of 16 kHz WAV files and their text): a faster setting can lose words (ADR-0032).
 
+`jarvis-bench vad` measures a speech detection model (JAR-84): it reads each corpus in 32 ms frames through the model's hysteresis, then each 16 kHz WAV of a noise folder alone and under each corpus at the given speech-to-noise ratios, once per threshold. The report gives, per set, the utterances missed, merged into earlier speech or cut by an early end, the false triggers, the delays of the detected start and end, the audio to keep before a detected start, and the time per frame (mean, p99, max, frames over 32 ms).
+
+```sh
+cargo run --release -p jarvis-bench -- vad --engine silero --name silero-v6 \
+  --model <models>/silero-vad-v6/silero_vad.onnx \
+  --corpus <corpus fr> --corpus <corpus en> --noise <noise folder> \
+  --thresholds 0.3,0.4,0.5,0.6,0.7 --snr-db 10,0 --out <reports folder>
+```
+
+`--paced` gives frames at microphone pace, for the CPU of a detector listening. `--load-cpu N` starts `stress-ng`; a load started by hand (`nice -n 10 stress-ng --cpu 4 &`, the bench at nice 0, as the voice threads will run above other programs) is described with `--load-note`. `--engine ten` reads TEN VAD, a reference only: its license keeps it out of Jarvis.
+
 The tests (`cargo nextest run` or `cargo test`) also regenerate the TypeScript bindings of the protocol and the HUD's JSON fixtures ([ADR-0006](decisions/ADR-0006-typescript-bindings-ts-rs.md)). Commit the regenerated files with the Rust change.
 
 To start, the app needs a model ([ADR-0022](decisions/ADR-0022-composition-root.md)): llama-server, a profile in `config.toml` and its model file in `<data>/models/`; the start error names what is missing. In development, point to llama-server with `JARVIS_LLAMA_SERVER` (a release ships it next to the executable), and describe the profile in `%LOCALAPPDATA%\Jarvis\config.toml`:

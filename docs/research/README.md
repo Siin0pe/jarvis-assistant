@@ -15,6 +15,7 @@ Research started on 2026-12-02 and was checked against primary sources (official
 | [core-and-model.md](core-and-model.md) | JAR-5 to JAR-11 |
 | [multi-os-port.md](multi-os-port.md) | JAR-39 |
 | [voice.md](voice.md) | JAR-12 to JAR-16 |
+| [vad-bench.md](vad-bench.md) | JAR-84: speech detection bench, Silero v5, Silero v6, TEN VAD |
 | [plugins.md](plugins.md) | JAR-23 to JAR-34 |
 | [distribution.md](distribution.md) | JAR-3, JAR-35 to JAR-37 |
 

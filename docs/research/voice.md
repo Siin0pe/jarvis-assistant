@@ -1,6 +1,6 @@
 # Voice (JAR-12 to JAR-16)
 
-The spec imposes the voice stack (§6.1): `cpal` with echo cancellation, openWakeWord, Silero VAD v5, sherpa-onnx for recognition, Piper through sherpa-onnx for synthesis. See [architecture.md](../architecture.md#voice-chain). This page lists what we know about these pieces and what still needs a prototype.
+The spec imposes the voice stack (§6.1): `cpal` with echo cancellation, openWakeWord, Silero VAD v5 (v6.3 since [ADR-0033](../decisions/ADR-0033-silero-vad-v6.md), after the bench in [vad-bench.md](vad-bench.md)), sherpa-onnx for recognition, Piper through sherpa-onnx for synthesis. See [architecture.md](../architecture.md#voice-chain). This page lists what we know about these pieces and what still needs a prototype.
 
 ## sherpa-onnx
 

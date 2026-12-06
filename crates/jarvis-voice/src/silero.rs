@@ -1,4 +1,5 @@
-//! Speech detection with Silero VAD v5, run by sherpa-onnx.
+//! Speech detection with Silero VAD, run by sherpa-onnx: v6.3, chosen over
+//! v5 by the bench of JAR-84 (ADR-0033); both take the same inputs.
 //!
 //! sherpa-onnx applies the hysteresis (`silero-vad-model.cc`, v2.0.3):
 //! speech starts once frames stay above `threshold` for `min_speech`, goes
@@ -14,7 +15,7 @@ use sherpa_onnx::{SileroVadModelConfig, VadModelConfig, VoiceActivityDetector};
 
 use crate::vad::{FRAME_SAMPLES, Frame, SAMPLE_RATE, Vad};
 
-/// Samples per window of Silero VAD v5 at 16 kHz: one [`Frame`].
+/// Samples per window of Silero VAD (v5 and v6) at 16 kHz: one [`Frame`].
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
@@ -43,7 +44,14 @@ pub struct SileroVadSettings {
 
 impl SileroVadSettings {
     /// Refuses a value sherpa-onnx would refuse without saying why.
-    fn check(&self) -> Result<(), VadError> {
+    ///
+    /// [`SileroVad::open`] runs it first; other detectors with the same
+    /// hysteresis (the bench's TEN VAD, JAR-84) run it too.
+    ///
+    /// # Errors
+    ///
+    /// [`VadError::InvalidSettings`], naming the setting and its range.
+    pub fn check(&self) -> Result<(), VadError> {
         let reason = if !(self.threshold > 0.0 && self.threshold < 1.0) {
             "threshold must be between 0 and 1, both excluded"
         } else if self.min_silence.is_zero() || self.min_speech.is_zero() {
@@ -91,7 +99,8 @@ pub enum VadError {
     },
 }
 
-/// Silero VAD v5 speech detector, the first [`Vad`].
+/// Silero VAD speech detector (v6.3, ADR-0033; v5 reads the same way), the
+/// [`Vad`] Jarvis runs.
 pub struct SileroVad {
     detector: VoiceActivityDetector,
 }

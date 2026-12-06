@@ -3,9 +3,9 @@
 //!
 //! [`SpeechDetector`](crate::SpeechDetector) cuts the microphone's audio in
 //! frames, keeps the last seconds and turns the model's answers into
-//! [`SpeechEvent`](crate::SpeechEvent)s. Silero VAD v5 is the first model
-//! ([`SileroVad`](crate::SileroVad)); if the bench (JAR-84) keeps another
-//! one, only the implementation of [`Vad`] changes.
+//! [`SpeechEvent`](crate::SpeechEvent)s. Silero VAD is the model
+//! ([`SileroVad`](crate::SileroVad)): v6.3, chosen over the spec's v5 by
+//! the bench (JAR-84, ADR-0033), which also sets its settings.
 
 use std::time::Duration;
 
@@ -13,8 +13,8 @@ use std::time::Duration;
 /// `[-1, 1]`.
 pub const SAMPLE_RATE: u32 = 16_000;
 
-/// Samples in one frame: 32 ms at [`SAMPLE_RATE`], the window Silero VAD v5
-/// takes at 16 kHz (Silero VAD's README) and the frame of spec §6.1.
+/// Samples in one frame: 32 ms at [`SAMPLE_RATE`], the window Silero VAD (v5
+/// and v6) takes at 16 kHz (Silero VAD's README) and the frame of spec §6.1.
 pub const FRAME_SAMPLES: usize = 512;
 
 /// One frame of audio at [`SAMPLE_RATE`].
