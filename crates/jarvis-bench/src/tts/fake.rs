@@ -1,5 +1,6 @@
-//! A voice that costs a known time and gives silence of a known length: it
-//! takes the speech bench through every step without a model.
+//! A voice that costs a known time and gives speech of a known length,
+//! silent or at a constant level: it takes the speech benches through every
+//! step without a model.
 
 use std::time::Duration;
 
@@ -9,13 +10,15 @@ use jarvis_voice::{Speech, TtsEngine, TtsError};
 /// Sample rate of the fake voice's speech, in hertz: Pocket TTS's.
 pub const FAKE_SAMPLE_RATE: u32 = 24_000;
 
-/// A [`TtsEngine`] that sleeps for its cost and returns silence.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// A [`TtsEngine`] that sleeps for its cost and returns silence, or a
+/// constant level.
+#[derive(Debug, Clone, PartialEq)]
 pub struct FakeVoice {
     fixed_cost: Duration,
     cost_per_char: Duration,
     audio_per_char: Duration,
     fixed_audio: Duration,
+    level: f32,
     failing_on: Option<String>,
 }
 
@@ -30,6 +33,7 @@ impl FakeVoice {
             cost_per_char,
             audio_per_char,
             fixed_audio: Duration::ZERO,
+            level: 0.0,
             failing_on: None,
         }
     }
@@ -38,6 +42,14 @@ impl FakeVoice {
     #[must_use]
     pub fn with_fixed_audio(mut self, audio: Duration) -> Self {
         self.fixed_audio = audio;
+        self
+    }
+
+    /// Fills the speech with `level` instead of silence: a device can then
+    /// tell when it stops sounding (the stop bench, JAR-87).
+    #[must_use]
+    pub fn with_level(mut self, level: f32) -> Self {
+        self.level = level;
         self
     }
 
@@ -64,7 +76,7 @@ impl TtsEngine for FakeVoice {
         )]
         let samples = (audio.as_secs_f64() * f64::from(FAKE_SAMPLE_RATE)).round() as usize;
         Ok(Speech {
-            samples: vec![0.0; samples],
+            samples: vec![self.level; samples],
             sample_rate: FAKE_SAMPLE_RATE,
         })
     }
@@ -90,5 +102,12 @@ mod tests {
         // 100 ms + 4 × 10 ms at 24 kHz.
         assert_eq!(speech.samples.len(), 3_360);
         assert_eq!(speech.sample_rate, FAKE_SAMPLE_RATE);
+        assert!(speech.samples.iter().all(|s| *s == 0.0));
+        let loud = voice.with_level(0.25).synthesize("Oui.", Lang::Fr).unwrap();
+        assert!(
+            loud.samples
+                .iter()
+                .all(|s| (*s - 0.25).abs() < f32::EPSILON)
+        );
     }
 }

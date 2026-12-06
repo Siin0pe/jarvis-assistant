@@ -15,6 +15,9 @@
 //!   sentences.
 //! - [`vad`]: the speech detection bench (JAR-84): speech start and end,
 //!   triggers on noise, time per 32 ms frame.
+//! - [`chain`]: the voice chain prototype (JAR-87): CPU of capture, speech
+//!   detection and wake word at rest, and the delay from `tts.stop()` to
+//!   silence, with a paced microphone and loudspeaker.
 //!
 //! The real engines, run by sherpa-onnx, are in [`engines`]. The [`fake`]
 //! recognizer says a script at known delays: it takes the bench
@@ -56,6 +59,7 @@
 //! # Ok::<(), jarvis_bench::replay::ReplayError>(())
 //! ```
 
+pub mod chain;
 pub mod corpus;
 pub mod engines;
 pub mod fake;

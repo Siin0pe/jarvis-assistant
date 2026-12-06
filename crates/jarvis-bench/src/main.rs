@@ -9,6 +9,10 @@
 //!     --model <models>/nemotron-3.5-asr-streaming-560ms-int8 --threads 2
 //! jarvis-bench stt --corpus <dir> --out reports --engine canary --lang fr \
 //!     --model <models>/canary-180m-flash-int8 --vad-model <models>/silero-vad-v5/silero_vad.onnx
+//! jarvis-bench chain idle --recording <wav> --vad-model <models>/silero-vad-v6/silero_vad.onnx \
+//!     --kws-model <models>/kws-zipformer-gigaspeech-3.3m --out reports
+//! jarvis-bench chain stop --answers crates/jarvis-bench/corpus/tts/answers.jsonl \
+//!     --voice-model <models>/vits-coqui-fr-css10 --out reports
 //! ```
 //!
 //! Measure one thing at a time, with no compilation running: the report
@@ -60,6 +64,9 @@ enum Command {
     /// Speech detection: start and end of speech, triggers on noise, time
     /// per frame.
     Vad(jarvis_bench::vad::VadArgs),
+    /// The voice chain prototype: CPU of the listening chain at rest, and
+    /// the delay from `tts.stop()` to silence.
+    Chain(jarvis_bench::chain::ChainArgs),
 }
 
 #[derive(Debug, clap::Args)]
@@ -155,6 +162,7 @@ fn main() -> anyhow::Result<()> {
         Command::Stt(args) => stt(&args),
         Command::Tts(args) => tts_command::tts(&args),
         Command::Vad(args) => jarvis_bench::vad::run(&args),
+        Command::Chain(args) => jarvis_bench::chain::run(&args),
     }
 }
 

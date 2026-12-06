@@ -2,7 +2,7 @@
 
 Summary report of the S2 spike, written by JAR-88 from the benches of JAR-84 (speech detection), JAR-85 (speech recognition) and JAR-86 (speech synthesis). No new measure was taken for this page: every number comes from [vad-bench.md](vad-bench.md), [stt-bench.md](stt-bench.md), [ADR-0032](../decisions/ADR-0032-speech-synthesis-voices.md) and [ADR-0033](../decisions/ADR-0033-silero-vad-v6.md), measured on 5 and 6 December 2026. The models it proposes are fixed by [ADR-0034](../decisions/ADR-0034-voice-models.md), once the human accepts it.
 
-The wake word, the voice stop, the CPU at rest of a whole chain and the end-to-end first word are not answered yet: see [Left out](#left-out).
+The wake word and the end-to-end first word are not answered yet: see [Left out](#left-out). The CPU at rest of the chain and the voice stop were measured afterwards: [JAR-87](#the-chain-at-rest-and-the-voice-stop-jar-87-measured-6-december-2026).
 
 ## Proposed chain
 
@@ -93,7 +93,7 @@ llama-server runs on the CPU too on a machine without GPU, and generates the ans
 | Recognition RTF ≤ 0.5 at rest, 2 threads | 0.65 with 2 threads, 0.71 with the proposed 3 threads and replay | no |
 | Recognition RTF < 1 under load, 2 threads | 1.59 at equal priority; 0.91 with the voice above | only with the voice above |
 | Synthesis first sound < 300 ms at rest | French 102 ms; English 1,058 ms (Supertonic 5 steps) | French only |
-| CPU at rest < 3 % (ENF-02) | detector alone 0.7 % of one core (1.9 % in the bench process); with capture and the wake word: JAR-87 | not yet measured |
+| CPU at rest < 3 % (ENF-02) | detector alone 0.7 % of one core (1.9 % in the bench process); capture, detector and wake word: 6.8 % of one core, 1.7 % of the machine ([JAR-87](#the-chain-at-rest-and-the-voice-stop-jar-87-measured-6-december-2026)) | an estimate on the reference machine |
 | French WER < 12 % (§6.1) | 17.4 % on mostly spontaneous meeting speech, 2.9 % on synthetic speech | not on this corpus; JAR-76 measures spoken commands |
 
 ## The gap with ENF-01
@@ -139,6 +139,63 @@ Supertonic at 2 or 4 steps is faster but loses half or a sixth of the words (WER
 
 ## Left out
 
-- The wake word (JAR-91), the voice stop and the CPU at rest of a whole chain (JAR-87), echo cancellation (JAR-78).
+- The wake word (JAR-91) and echo cancellation (JAR-78). The voice stop and the CPU at rest of the chain were measured afterwards by JAR-87 ([below](#the-chain-at-rest-and-the-voice-stop-jar-87-measured-6-december-2026)).
 - Real English speech, spoken commands and real noise (JAR-76).
 - The language model's latency (S1, JAR-41) and the end-to-end first word (JAR-118).
+
+## The chain at rest and the voice stop (JAR-87, measured 6 December 2026)
+
+Measured by JAR-87 on the reference machine, after this report was first written: questions 4 and 5 of JAR-42, on a prototype that links capture, speech detection, the wake word and playback (`jarvis-bench chain`). Per the human's decision of 6 December 2026, Jarvis must work on the i5-3470 but is judged on larger machines: the numbers below are **estimates on the reference machine**, never a verdict on ENF-02 or §6.1.
+
+### Method
+
+- **No sound device on the machine.** The microphone is a 16 kHz recording brought to 48 kHz and played in a loop by a thread that delivers 10 ms of audio every 10 ms (WASAPI's default shared-mode period), through `jarvis-voice`'s `AudioBackend` port: `AudioCapture` runs as Jarvis runs it (lock-free ring, mono mix, rubato resampling to 16 kHz). The loudspeaker is a paced device: `Speaker` plays into a 20 ms buffer (two periods) that a thread renders 10 ms at a time, and the delay of a stop runs from the call to `Speaker::stop` to the end of the last non-zero sample rendered. The buffer is not flushed on a stop, so what it holds still plays, as on a device that is not flushed; the device's own latency after it is not modelled.
+- **Speech detection**: Silero VAD v6.3 through `SileroVad` and `SpeechDetector`, with [ADR-0033](../decisions/ADR-0033-silero-vad-v6.md)'s settings (threshold 0.5, `min_speech` 250 ms, `min_silence` 500 ms, `max_speech` 20 s, 1 thread, `pre_speech` 1.2 s).
+- **Wake word**: sherpa-onnx 2.0.3's `KeywordSpotter` with the `kws-zipformer-gigaspeech-3.3m` model (int8, 1 thread, sherpa-onnx's default thresholds), listening for « HEY JARVIS » written as `▁HE Y ▁JA R VI S`: a segmentation built by hand from the model's tokens, as no SentencePiece tool was at hand, so how well it hears the word is not measured here (JAR-91 does). openWakeWord's « hey jarvis » needs `ort`, only published as release candidates that ADR-0008 refuses; it was not measured, not even as a local reference (no ONNX Runtime for Python on the machine). The spotter was checked on its own test file: « LIGHT UP » heard once per loop.
+- **Loop**: one thread reads the capture every 32 ms (one detector frame), gives every sample to the detector and to the wake word, and times each stage. A variant gives the wake word only the audio of detected speech, the 1.2 s kept before its start included (`--gate speech`).
+- **CPU**: the bench process, read by `sysinfo` every second once the models are loaded, in % of one logical core (the machine has 4); its own sampler and the microphone thread included.
+- **Voice**: Coqui VITS CSS10 (French, 2 threads, [ADR-0032](../decisions/ADR-0032-speech-synthesis-voices.md)), the 10 French answers of `corpus/tts`, each stopped once between 0.3 and 3 s after its first sound, 100 stops per load.
+- **Loads**: at rest; `stress-ng --cpu 4` (equal priority); `nice -n 10 stress-ng --cpu 4` (voice above). One measure at a time under the bench lock, no compilation running (checked with `pgrep -x rustc`, `cargo` and `cargo-nextest` before each measure and every 15 s during it). « At rest » is the shared machine: other workers' processes kept it at 42 to 57 % CPU on average, outside the bench; a file search ran during the first minute of the 10 min measure.
+- Reports: `jarvis-bench chain idle` and `chain stop`, JSON and Markdown, in `/root/.local/share/jarvis-bench/reports/jar-87` (first series) and `jar-87-v2` (after the review) on the reference machine.
+
+### CPU of the chain at rest (ENF-02)
+
+| Run | Process CPU, mean / peak (% of one core) | Same, % of the 4 cores | Capture | Detector | Wake word | Audio dropped |
+|---|--:|--:|--:|--:|--:|--:|
+| Keyboard noise, at rest, **10 min** | **6.8 %** / 10.2 % | **1.7 %** | 0.11 % | 1.61 % | 5.12 % | 0 |
+| Keyboard noise, equal priority, 5 min | 6.2 % / 8.0 % | 1.6 % | 0.12 % | 1.82 % | 11.61 % (wall) | 0 |
+| Keyboard noise, voice above, 5 min | 6.4 % / 8.0 % | 1.6 % | 0.11 % | 1.54 % | 6.43 % | 0 |
+| Meeting speech, at rest, 5 min | 6.4 % / 8.2 % | 1.6 % | 0.10 % | 1.42 % | 4.74 % | 0 |
+| Keyboard noise, wake word only in speech, 5 min | **1.8 %** / 3.1 % | **0.45 %** | 0.11 % | 1.43 % | 0 | 0 |
+| Meeting speech, wake word only in speech, 5 min (machine busy, see below) | 6.8 % / 17.0 % | 1.7 % | 0.16 % | 2.71 % | 8.27 % (wall) | 0 |
+
+A stage's share is its wall time inside its calls over the run's length, not its CPU: at rest the stages add up to the process's CPU within 0.1 point (10 min run), but under load a stage also counts the time it waited for a core, so at equal priority the wake word's wall share doubles (11.6 %) while the process's CPU does not change. RAM about 90 MiB. No speech start on the keyboard noise; 60 speech starts in 5 min of meeting; no wake word in any run (35 min of keyboard noise and meeting speech), which says nothing of the false wake rate (JAR-91 measures it on hours of speech).
+
+What it estimates:
+
+- The wake word is three quarters of the cost: the keyword spotter is a small streaming transducer that decodes all the audio. The detector costs 1.4 to 1.8 % of one core, as JAR-93 measured alone (0.7 % for v5 outside the bench); capture and resampling 0.1 %.
+- ENF-02's « CPU < 3 % » does not say of what. Of one core, the whole chain takes 6.8 % here; of the machine's 4 cores, 1.7 %. A larger machine's cores are faster: this is the worst case.
+- **Under load the chain keeps up**: the CPU it takes does not change, no audio was dropped at equal priority or with the voice above, and each 32 ms read was handled in about 4 ms of wall time at equal priority.
+- Giving the wake word only detected speech brings the cost at rest without speech down to the detector's (1.8 % of one core), and keeps « Jarvis » said at the start of speech, since the wake word also reads the 1.2 s kept before it. Where people talk all the time it saves nothing: on meeting speech the gated chain took 6.8 % of one core, as much as the ungated one, and the wake word decodes up to 1.2 s at once at each start (peak 17 %). That run was measured again after a fix found in review (the wake word heard again the audio of a start close to the previous end), with the machine at 100 % CPU from other processes (load average 12, no compiler), so its stage shares are wall times inflated by waiting and it compares with the equal-priority row rather than the rest rows.
+
+### The voice stop (§6.1)
+
+| Load | Stops / cutting sound | `stop()` → last sample heard, median / p90 / max | 100 ms or more | Device periods lost | `stop()` → `tts.ended`, median / max |
+|---|--:|--:|--:|--:|--:|
+| No load started (machine at 100 % from other processes) | 100 / 98 | **22.9 / 27.3 / 29.8 ms** | 0 | 17 | 2.7 / 11.3 ms |
+| Equal priority | 100 / 90 | 22.6 / 26.3 / 28.9 ms | 0 | 38 | 2.1 / 5.1 ms |
+| Voice above | 100 / 97 | 22.2 / 26.5 / 28.5 ms | 0 | 13 | 2.5 / 11.9 ms |
+
+These runs are the second series, after the review of the bench: the device keeps its exact pace at 22,050 Hz and loses a period its thread renders late, as a sound card underruns, instead of rendering two at once; the voice loads before the CPU is sampled. The first series, before these fixes and with the machine less busy at rest, gave the same delays (22.3 / 26.3 / 28.9 ms at rest, 22.1 and 21.8 ms median under load; `tts.ended` 2.4 ms median). The « no load » run of the second series fell while other processes kept the machine at 100 % CPU (load average 12): it is a load of its own. Lost periods are the bench's render thread waking late under that load, not the queue.
+
+A stop that fell in a gap between two sentences (the next one still synthesizing) cut no sound and is left out of the delay: 2, 10 and 3 of them. The delay is the 20 ms buffer plus the output's check of `stop` (every 5 ms of audio) and the render period; the queue itself reacts within a few milliseconds (`tts.ended` at 2.1 to 2.7 ms median), and the synthesis under way, two threads of Coqui VITS, does not slow it, even under load at equal priority.
+
+What it estimates: the queue and its stop leave the device's buffers as the main part of the delay. A real output adds its device's latency after the buffer (not modelled here), so its buffer is what to keep small.
+
+### Proposed for the next records
+
+ADR-0034 is accepted; these are proposals for the tickets that wire the chain, not changes to it:
+
+1. **Wake word (JAR-91, JAR-12)**: measure the keyword spotter against openWakeWord with the CPU at rest as one criterion, since the wake word is most of it; measure it also behind the speech detector (`--gate speech`), which costs only the detector's CPU when nobody speaks; give it a canonical BPE segmentation of « Jarvis » (`text2token` with the model's `bpe.model`).
+2. **Audio output (JAR-99's follow-up, the real device)**: keep the buffer between `AudioOutput::play` and the device small, about two periods (20 ms here), or flush it on a stop: the stop's delay is mostly that buffer.
+3. **ENF-02**: say whether « CPU < 3 % » is of one core or of the machine, and on which machine: the chain is 6.8 % of one i5-3470 core and 1.7 % of the machine.
