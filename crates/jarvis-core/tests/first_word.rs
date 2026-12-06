@@ -4,10 +4,12 @@
 //! (`tts.started`) is measured from the end of speech `voice.final`
 //! carries, on an injected clock, to the millisecond (JAR-112).
 //!
-//! Each step of the way takes its own time, so a measure taken from any
-//! other origin (the transcript's arrival, the turn's start, the sentence
-//! handed to the voice) or at any other end (the turn's end) gives another
-//! value.
+//! Each step of the way takes its own time on that clock: the transcript
+//! arrives, the model thinks before its first text, the voice synthesizes
+//! the first sentence, the rest of the answer follows. A measure taken from
+//! any other origin (the transcript's arrival, which is the turn's start, or
+//! the sentence handed to the voice) or read at any other end (the turn's
+//! end) gives another value.
 
 #![allow(
     clippy::unwrap_used,
@@ -39,12 +41,14 @@ use tokio::sync::{Notify, broadcast};
 
 /// The recognizer's final text comes this long after the end of speech.
 const TRANSCRIPT_MS: u64 = 400;
+/// The model thinks this long before its first text.
+const THINKING_MS: u64 = 300;
 /// The voice's first sound comes this long after it got the first sentence.
 const SYNTHESIS_MS: u64 = 250;
 /// The rest of the answer, after the first sound.
 const REST_MS: u64 = 1_000;
 /// End of speech to first sound: the measure ENF-01 asks for.
-const FIRST_WORD_MS: u32 = 650;
+const FIRST_WORD_MS: u32 = 950;
 
 /// A clock the test moves by hand.
 #[derive(Debug)]
@@ -62,16 +66,20 @@ impl Clock for ManualClock {
     }
 }
 
-/// A model that streams `events`, then waits for `release` before it
-/// finishes: the turn is still running when the voice starts speaking.
+/// A model that thinks for [`THINKING_MS`] on `clock`, streams `events`,
+/// then waits for `release` before it finishes: the turn is still running
+/// when the voice starts speaking.
 struct HeldModel {
     events: Vec<ChatEvent>,
     release: Arc<Notify>,
+    clock: Arc<ManualClock>,
 }
 
 struct HeldAnswer {
     events: VecDeque<ChatEvent>,
     release: Option<Arc<Notify>>,
+    /// Moved forward by [`THINKING_MS`] before the first event, once.
+    thinking: Option<Arc<ManualClock>>,
 }
 
 #[async_trait]
@@ -80,6 +88,7 @@ impl ChatModel for HeldModel {
         Ok(Box::new(HeldAnswer {
             events: self.events.clone().into(),
             release: Some(self.release.clone()),
+            thinking: Some(self.clock.clone()),
         }))
     }
 }
@@ -87,11 +96,17 @@ impl ChatModel for HeldModel {
 #[async_trait]
 impl AnswerStream for HeldAnswer {
     async fn next(&mut self) -> Result<Option<ChatEvent>, ChatError> {
-        // Holds before the last event (the end of the answer).
+        if let Some(clock) = self.thinking.take() {
+            clock.advance(THINKING_MS);
+        }
+        // Holds before the last event (the end of the answer). The handle
+        // is cleared only once the wait is over: a call dropped while it
+        // waits holds again when called anew.
         if self.events.len() == 1
-            && let Some(release) = self.release.take()
+            && let Some(release) = &self.release
         {
             release.notified().await;
+            self.release = None;
         }
         Ok(self.events.pop_front())
     }
@@ -110,14 +125,15 @@ struct Setup {
 /// voice speaking, on a clock at [`NOW_MS`].
 fn setup(answer: Vec<ChatEvent>) -> Setup {
     let release = Arc::new(Notify::new());
+    let clock = Arc::new(ManualClock(AtomicU64::new(NOW_MS)));
     let model = Arc::new(HeldModel {
         events: answer,
         release: release.clone(),
+        clock: clock.clone(),
     });
     let engine = AgentLoop::new(model, FakeTools::new(&[]), FakeGate::allowing());
     let voice = Arc::new(MockVoiceLink::default());
     let history = Arc::new(MockSessionStore::new());
-    let clock = Arc::new(ManualClock(AtomicU64::new(NOW_MS)));
     let bus = EventBus::new();
     let events = bus.subscribe();
     let orchestrator = Arc::new(Orchestrator::new(
@@ -225,7 +241,8 @@ async fn the_first_word_is_measured_from_the_end_of_speech_to_the_first_sound() 
     let turn_id = ask_aloud(&mut s).await;
     first_sound(&mut s, &turn_id).await;
 
-    // The rest of the answer takes its time: the turn's end is no origin.
+    // The rest of the answer takes its time: the first word is not read at
+    // the turn's end.
     s.clock.advance(REST_MS);
     s.release.notify_one();
     let ended = until_ended(&mut s.events, &turn_id).await;
