@@ -20,8 +20,8 @@ use std::time::Duration;
 use async_trait::async_trait;
 use jarvis_model::{LaunchSpec, Launcher, ProcessExit, ServerProcess};
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, CoreSettings, Event, EventEnvelope, Lang, ModelHealth,
-    TurnStatus, VoiceHealth,
+    Command, CommandError, CommandOutcome, Event, EventEnvelope, Lang, ModelHealth, TurnStatus,
+    VoiceHealth,
 };
 use jarvis_shell_lib::Jarvis;
 use jarvis_storage::DataDir;

@@ -74,9 +74,10 @@ impl VoiceParts for FakeParts {
         if matches!(self.listening, Start::Fails) {
             return Err(VoiceStartError::Manifest("the fake detector".to_owned()));
         }
-        self.microphone
-            .plugged
-            .store(!matches!(self.listening, Start::NoMicrophone));
+        self.microphone.plugged.store(
+            !matches!(self.listening, Start::NoMicrophone),
+            Ordering::SeqCst,
+        );
         Ok(ListeningParts {
             audio: Arc::clone(&self.microphone) as Arc<dyn AudioBackend>,
             vad: Box::new(LoudVad),
