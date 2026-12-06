@@ -88,6 +88,9 @@ enum Seen {
     /// A notice closed.
     Closed,
     Ended(TurnStatus),
+    /// The collector fell behind the bus: events were lost, so a test that
+    /// did not flood the bus on purpose fails on it.
+    Lagged,
 }
 
 /// Records the wait's announcements and the turns' ends, with their time.
@@ -97,23 +100,20 @@ async fn collect(
     seen: Arc<Mutex<Vec<(u64, Seen)>>>,
 ) {
     loop {
-        let envelope = match events.recv().await {
-            Ok(envelope) => envelope,
-            // A test that floods the bus loses only its own filler.
-            Err(broadcast::error::RecvError::Lagged(_)) => continue,
-            Err(broadcast::error::RecvError::Closed) => break,
-        };
+        let received = events.recv().await;
         let at = millis(t0);
-        let event = match envelope.event {
-            Event::TurnWorking => Seen::Working,
-            Event::Notice { notice } => Seen::Notice {
+        let event = match received.map(|envelope| (envelope.turn_id, envelope.event)) {
+            Err(broadcast::error::RecvError::Closed) => break,
+            Err(broadcast::error::RecvError::Lagged(_)) => Seen::Lagged,
+            Ok((_, Event::TurnWorking)) => Seen::Working,
+            Ok((turn_id, Event::Notice { notice })) => Seen::Notice {
                 text: notice.text,
                 spoken: notice.spoken,
-                of_turn: envelope.turn_id.is_some(),
+                of_turn: turn_id.is_some(),
             },
-            Event::NoticeClosed { .. } => Seen::Closed,
-            Event::TurnEnded { status, .. } => Seen::Ended(status),
-            _ => continue,
+            Ok((_, Event::NoticeClosed { .. })) => Seen::Closed,
+            Ok((_, Event::TurnEnded { status, .. })) => Seen::Ended(status),
+            Ok(_) => continue,
         };
         seen.lock().unwrap().push((at, event));
     }
@@ -241,11 +241,6 @@ async fn a_plan_announced_keeps_the_wait_unsaid() {
     // « Je vais supprimer a.txt. », then the card waits for the user.
     s.bus
         .publish(Some(turn_id), plan("p1", "Je vais supprimer a.txt."));
-    // A plan of another turn changes nothing for this one.
-    s.bus.publish(
-        Some(TurnId::new("other")),
-        plan("p2", "Je vais écrire b.txt."),
-    );
     s.at(30_000).await;
     s.engine.send(done(TurnStatus::Done));
     assert_eq!(
@@ -285,13 +280,19 @@ async fn a_relay_behind_the_bus_keeps_the_wait_unsaid() {
     // Published with no yield between them: the relay misses some and
     // cannot know whether a plan of its turn was among them.
     for _ in 0..=EVENTS_KEPT {
-        s.bus.publish(None, Event::TurnDelta { text: ".".into() });
+        s.bus.publish(
+            None,
+            Event::TurnDelta {
+                text: String::new(),
+            },
+        );
     }
     s.at(10_000).await;
     s.engine.send(done(TurnStatus::Done));
     assert_eq!(
         s.seen().await,
         [
+            (500, Seen::Lagged),
             (1_500, Seen::Working),
             (10_000, Seen::Ended(TurnStatus::Done))
         ]

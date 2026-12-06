@@ -50,6 +50,10 @@ pub struct EventBus {
 /// 30 s without reading.
 pub const EVENTS_KEPT: usize = 1024;
 
+// `broadcast` rounds its capacity up to a power of two: any other value
+// would keep more events than this constant says.
+const _: () = assert!(EVENTS_KEPT.is_power_of_two());
+
 #[derive(Debug)]
 struct Inner {
     started: Instant,
