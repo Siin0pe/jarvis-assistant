@@ -2,14 +2,15 @@
 //! `config.toml`: the active model profile, behind the protocol's
 //! [`ProfileStore`] port, for the core's `ProfileManager` (JAR-43), and the
 //! settings changed by a command, behind [`SettingsStore`], for the
-//! orchestrator (`voice.output`, JAR-102). The file is read whole at start
+//! orchestrator (`voice.output`, JAR-102) and the shell (`shortcut.set`,
+//! JAR-109). The file is read whole at start
 //! ([`Config::into_parts`]).
 
 use std::path::PathBuf;
 
-use jarvis_protocol::{ModelProfileId, ProfileStore, SettingsStore, StoreError};
+use jarvis_protocol::{ModelProfileId, ProfileStore, SettingsStore, ShortcutAction, StoreError};
 use parking_lot::Mutex;
-use toml_edit::{DocumentMut, Item, Table};
+use toml_edit::{DocumentMut, InlineTable, Item, Table};
 
 use crate::StorageError;
 use crate::config::{self, Config};
@@ -67,22 +68,45 @@ impl ProfileStore for ConfigStore {
 impl SettingsStore for ConfigStore {
     fn save_voice_output(&self, enabled: bool) -> Result<(), StoreError> {
         self.record(|document| {
-            let settings = document
-                .entry("settings")
-                .or_insert_with(|| Item::Table(Table::new()));
-            // `Config::load` accepted the file: `settings` is a table,
-            // standard or inline.
-            if let Some(settings) = settings.as_table_like_mut() {
+            if let Some(settings) =
+                table_in(document.as_item_mut(), "settings").and_then(Item::as_table_like_mut)
+            {
                 settings.insert("voiceOutput", toml_edit::value(enabled));
+            }
+        })
+    }
+
+    fn save_shortcut(&self, action: ShortcutAction, keys: &str) -> Result<(), StoreError> {
+        self.record(|document| {
+            if let Some(shortcuts) = table_in(document.as_item_mut(), "settings")
+                .and_then(|settings| table_in(settings, "shortcuts"))
+                .and_then(Item::as_table_like_mut)
+            {
+                shortcuts.insert(action.as_str(), toml_edit::value(keys));
             }
         })
     }
 }
 
+/// The table `key` of `parent`, created when missing: inline in an inline
+/// table, else a standard one, implicit so that it gets a header only once
+/// it holds a value. `None` when `parent` is no table, which `Config::load`,
+/// run first, refuses.
+fn table_in<'a>(parent: &'a mut Item, key: &str) -> Option<&'a mut Item> {
+    let new = if parent.is_inline_table() {
+        Item::Value(InlineTable::new().into())
+    } else {
+        let mut table = Table::new();
+        table.set_implicit(true);
+        Item::Table(table)
+    };
+    Some(parent.as_table_like_mut()?.entry(key).or_insert(new))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use jarvis_protocol::{CoreSettings, Lang, ModelProfile, ProfileKind};
+    use jarvis_protocol::{CoreSettings, Lang, ModelProfile, ProfileKind, Shortcuts};
 
     fn profile(name: &str) -> ModelProfile {
         ModelProfile {
@@ -222,6 +246,63 @@ mod tests {
         let config = Config::load(&path).unwrap();
         assert!(!config.settings.voice_output);
         assert_eq!(config.settings.language, Lang::En);
+    }
+
+    #[test]
+    fn records_one_shortcut_and_keeps_the_rest() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("config.toml");
+        let written = "# My Jarvis\n[settings]\nlanguage = \"en\"\n";
+        std::fs::write(&path, written).unwrap();
+        let store = ConfigStore::new(&path);
+
+        store
+            .save_shortcut(ShortcutAction::Pause, "Alt+Shift+KeyP")
+            .unwrap();
+        store
+            .save_shortcut(ShortcutAction::Wake, "Alt+Space")
+            .unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(
+            text,
+            "# My Jarvis\n[settings]\nlanguage = \"en\"\n\n[settings.shortcuts]\n\
+             pause = \"Alt+Shift+KeyP\"\nwake = \"Alt+Space\"\n"
+        );
+        // The shortcut left out keeps following the default.
+        let settings = Config::load(&path).unwrap().settings;
+        assert_eq!(
+            settings.shortcuts,
+            Shortcuts {
+                wake: "Alt+Space".into(),
+                pause: "Alt+Shift+KeyP".into(),
+                ..Shortcuts::default()
+            }
+        );
+        assert_eq!(settings.language, Lang::En);
+    }
+
+    #[test]
+    fn a_shortcut_recorded_in_a_missing_or_inline_file() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("config.toml");
+        let store = ConfigStore::new(&path);
+        store
+            .save_shortcut(ShortcutAction::Stop, "Alt+KeyS")
+            .unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            "[settings.shortcuts]\nstop = \"Alt+KeyS\"\n"
+        );
+
+        std::fs::write(&path, "settings = { language = \"en\" }\n").unwrap();
+        store
+            .save_shortcut(ShortcutAction::Stop, "Alt+KeyS")
+            .unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.starts_with("settings = {"), "{text}");
+        let settings = Config::load(&path).unwrap().settings;
+        assert_eq!(settings.shortcuts.stop, "Alt+KeyS");
+        assert_eq!(settings.language, Lang::En);
     }
 
     #[test]

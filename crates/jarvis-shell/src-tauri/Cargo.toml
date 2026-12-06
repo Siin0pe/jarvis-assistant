@@ -34,11 +34,12 @@ tauri.workspace = true
 # `@tauri-apps/plugin-global-shortcut` in the HUD (ADR-0011 aligns them
 # only when both are present).
 tauri-plugin-global-shortcut = "2.4.1"
+parking_lot.workspace = true
 tokio = { workspace = true, features = ["sync"] }
 tracing.workspace = true
 
 [dev-dependencies]
-parking_lot.workspace = true
+jarvis-protocol = { workspace = true, features = ["mock"] }
 serde_json.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["full"] }

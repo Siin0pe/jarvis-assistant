@@ -12,6 +12,7 @@ import type { PluginInfo } from "./PluginInfo";
 import type { Session } from "./Session";
 import type { SessionSummary } from "./SessionSummary";
 import type { SettingValue } from "./SettingValue";
+import type { ShortcutStatus } from "./ShortcutStatus";
 import type { TurnId } from "./TurnId";
 
 /**
@@ -74,7 +75,11 @@ secretsSet: Array<string>, } | { "status": "permission_settings",
 /**
  * Current settings.
  */
-settings: PermissionSettings, } | { "status": "rejected", 
+settings: PermissionSettings, } | { "status": "shortcuts", 
+/**
+ * Each global shortcut, in [`ShortcutAction::ALL`] order.
+ */
+shortcuts: Array<ShortcutStatus>, } | { "status": "rejected", 
 /**
  * Why.
  */

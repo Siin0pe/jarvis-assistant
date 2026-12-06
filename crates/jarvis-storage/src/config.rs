@@ -76,8 +76,24 @@ fn settings_with_defaults<'de, D: Deserializer<'de>>(
 ) -> std::result::Result<CoreSettings, D::Error> {
     let saved = toml::Table::deserialize(deserializer)?;
     let mut settings = toml::Table::try_from(CoreSettings::default()).map_err(D::Error::custom)?;
-    settings.extend(saved);
+    overlay(&mut settings, saved);
     settings.try_into().map_err(D::Error::custom)
+}
+
+/// Puts each key of `saved` over `defaults`, table by table: a nested
+/// table the file holds in part (`[settings.shortcuts]` with `wake` only)
+/// keeps the defaults of the keys it leaves out.
+fn overlay(defaults: &mut toml::Table, saved: toml::Table) {
+    for (key, value) in saved {
+        match (defaults.get_mut(&key), value) {
+            (Some(toml::Value::Table(defaults)), toml::Value::Table(saved)) => {
+                overlay(defaults, saved);
+            }
+            (_, value) => {
+                defaults.insert(key, value);
+            }
+        }
+    }
 }
 
 /// Reads `permissions.toml`; `None` when the file does not exist yet, so the
@@ -162,7 +178,7 @@ fn io_error(path: &Path, source: io::Error) -> StorageError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use jarvis_protocol::ProfileKind;
+    use jarvis_protocol::{Lang, ProfileKind, Shortcuts};
 
     fn profile() -> ModelProfile {
         ModelProfile {
@@ -321,6 +337,34 @@ reducedMotion = false
                 ..CoreSettings::default()
             }
         );
+    }
+
+    #[test]
+    fn reads_a_config_saved_before_the_shortcuts() {
+        // A file saved before JAR-109 has no `shortcuts`; one edited by
+        // hand may hold some of them only.
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("config.toml");
+        fs::write(&path, "[settings]\nlanguage = \"en\"\n").unwrap();
+        let settings = Config::load(&path).unwrap().settings;
+        assert_eq!(settings.shortcuts, Shortcuts::default());
+        assert_eq!(settings.language, Lang::En);
+
+        fs::write(&path, "[settings.shortcuts]\nwake = \"Alt+Space\"\n").unwrap();
+        assert_eq!(
+            Config::load(&path).unwrap().settings.shortcuts,
+            Shortcuts {
+                wake: "Alt+Space".into(),
+                ..Shortcuts::default()
+            }
+        );
+
+        // An unknown shortcut is still refused.
+        fs::write(&path, "[settings.shortcuts]\nmute = \"Alt+KeyM\"\n").unwrap();
+        assert!(matches!(
+            Config::load(&path),
+            Err(StorageError::TomlRead { .. })
+        ));
     }
 
     #[test]

@@ -4,6 +4,7 @@ import type { ModelProfileId } from "./ModelProfileId";
 import type { PlanId } from "./PlanId";
 import type { PluginId } from "./PluginId";
 import type { SessionId } from "./SessionId";
+import type { ShortcutAction } from "./ShortcutAction";
 import type { ToolCallId } from "./ToolCallId";
 import type { TurnId } from "./TurnId";
 
@@ -46,7 +47,23 @@ reason: string, } | { "code": "conflict",
 /**
  * The core's current revision.
  */
-current: number, } | { "code": "model_unavailable" } | { "code": "version_mismatch", 
+current: number, } | { "code": "shortcut_invalid", 
+/**
+ * The keys refused.
+ */
+keys: string, } | { "code": "shortcut_refused", 
+/**
+ * The keys refused.
+ */
+keys: string, } | { "code": "shortcut_in_use", 
+/**
+ * The keys refused.
+ */
+keys: string, 
+/**
+ * The shortcut that has them.
+ */
+action: ShortcutAction, } | { "code": "shortcuts_unavailable" } | { "code": "model_unavailable" } | { "code": "version_mismatch", 
 /**
  * Version of the core.
  */

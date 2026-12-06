@@ -9,6 +9,7 @@ import type { PlanId } from "./PlanId";
 import type { PluginId } from "./PluginId";
 import type { SessionId } from "./SessionId";
 import type { SettingValue } from "./SettingValue";
+import type { ShortcutAction } from "./ShortcutAction";
 import type { ToolCallId } from "./ToolCallId";
 import type { TurnId } from "./TurnId";
 import type { UserDecision } from "./UserDecision";
@@ -101,7 +102,8 @@ pluginId: PluginId | null, } | { "type": "notice.dismiss",
  */
 id: NoticeId, } | { "type": "settings.get" } | { "type": "settings.update", 
 /**
- * The new settings, with the revision they were read at.
+ * The new settings, with the revision they were read at. Boxed:
+ * the largest command by far, it would make every `Command` as big.
  */
 settings: CoreSettings, } | { "type": "audio.devices" } | { "type": "update.check" } | { "type": "update.install" } | { "type": "hud.visibility", 
 /**
@@ -133,4 +135,12 @@ sessionId: SessionId, } | { "type": "permission.settings" } | { "type": "permiss
 /**
  * The new settings, validated by the core.
  */
-settings: PermissionSettings, };
+settings: PermissionSettings, } | { "type": "shortcut.list" } | { "type": "shortcut.set", 
+/**
+ * The shortcut.
+ */
+action: ShortcutAction, 
+/**
+ * Its new keys, as in [`Shortcuts`](crate::Shortcuts).
+ */
+keys: string, };

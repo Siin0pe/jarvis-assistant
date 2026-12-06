@@ -28,7 +28,7 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::agent::{PlanGate, Reviewed, Verdict};
-use crate::events::EventBus;
+use crate::events::{Delivery, EventBus};
 use assess::Assessed;
 use card::{Answer, Card};
 pub use ports::PathResolver;
@@ -265,7 +265,7 @@ impl PermissionGate {
         self.inner.bus.notify(
             NoticeLevel::Warning,
             "Les autorisations n'ont pas pu être enregistrées : elles valent jusqu'à la fermeture de Jarvis.".to_owned(),
-            false,
+            Delivery::Shown,
         );
     }
 }

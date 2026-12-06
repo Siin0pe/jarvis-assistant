@@ -15,7 +15,7 @@ use jarvis_protocol::{
 };
 use parking_lot::Mutex;
 
-use crate::events::EventBus;
+use crate::events::{Delivery, EventBus};
 use crate::orchestrator::Profiles;
 
 /// Why the profiles cannot be used at start.
@@ -207,7 +207,7 @@ impl Inner {
     /// Publishes a notice of Jarvis itself, said aloud: a switch may have
     /// been asked by voice, with the HUD hidden.
     fn notify(&self, level: NoticeLevel, text: String) {
-        self.bus.notify(level, text, true);
+        self.bus.notify(level, text, Delivery::Spoken);
     }
 }
 

@@ -9,6 +9,7 @@ use crate::notice::Notice;
 use crate::permission::{PermissionRequest, ToolPlan, UserDecision};
 use crate::plugin::PluginState;
 use crate::settings::CoreSettings;
+use crate::shortcut::ShortcutStatus;
 use crate::tool::{ToolCall, ToolResult};
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
 use crate::update::UpdateState;
@@ -40,6 +41,7 @@ pub const EVENT_TYPES: &[&str] = &[
     "voice.health",
     "voice.level",
     "ui.show",
+    "shortcuts.state",
 ];
 
 /// An event with what every component needs to join logs (ENF-10).
@@ -249,6 +251,14 @@ pub enum Event {
     VoiceOutput {
         /// `false`: answers are text only.
         enabled: bool,
+    },
+    /// The global shortcuts were registered at start, or one changed
+    /// (`shortcut.set`): their keys and whether they work (JAR-109).
+    #[serde(rename = "shortcuts.state")]
+    ShortcutsState {
+        /// Each global shortcut, in
+        /// [`ShortcutAction::ALL`](crate::ShortcutAction::ALL) order.
+        shortcuts: Vec<ShortcutStatus>,
     },
 }
 

@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::shortcut::Shortcuts;
 use crate::voice::Lang;
 
 /// Hours during which nothing is said aloud: notices are only shown. Minutes since midnight, local time; `start > end` spans midnight.
@@ -65,6 +66,10 @@ pub struct CoreSettings {
     pub auto_update_check: bool,
     /// Fewer animations in the HUD (ENF-07); the system setting also counts.
     pub reduced_motion: bool,
+    /// The keys of the global shortcuts (JAR-109). Read at start; only
+    /// `shortcut.set` changes them, once the system accepts the keys, so
+    /// `settings.update` must leave them as they are.
+    pub shortcuts: Shortcuts,
 }
 
 impl Default for CoreSettings {
@@ -83,6 +88,7 @@ impl Default for CoreSettings {
             quiet_hours: None,
             auto_update_check: true,
             reduced_motion: false,
+            shortcuts: Shortcuts::default(),
         }
     }
 }
