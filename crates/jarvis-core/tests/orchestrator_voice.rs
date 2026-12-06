@@ -47,8 +47,8 @@ async fn a_turn_not_spoken_is_not_ended_on_the_voice() {
     let mut s = setup(vec![says(&["Bonjour."])], FakeTools::new(&[]), false);
     let turn = s.orchestrator.submit(ask("salut")).await;
     until_ended(&mut s.events, &turn).await;
-    assert!(s.voice.spoken().is_empty());
-    assert!(s.voice.ended().is_empty());
+    assert_eq!(s.voice.spoken(), Vec::new());
+    assert_eq!(s.voice.ended(), Vec::new());
 }
 
 #[tokio::test]

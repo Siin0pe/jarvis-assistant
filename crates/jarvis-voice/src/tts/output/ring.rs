@@ -196,7 +196,7 @@ mod tests {
             cancel.cancel();
         });
         // 1 s of audio, 100 ms of ring, nobody reading: only the stop ends it.
-        feed.play(&[0.1; 16_000], &stop, &shared).unwrap();
+        feed.play(&vec![0.1; 16_000], &stop, &shared).unwrap();
         stopper.join().unwrap();
         let waited = started.elapsed();
         assert!(waited >= Duration::from_millis(50), "{waited:?}");
@@ -208,13 +208,13 @@ mod tests {
         let (mut feed, _tap) = channel(16_000);
         let shared = Shared::default();
         shared.fail("unplugged".to_owned());
-        let played = feed.play(&[0.1; 16_000], &CancellationToken::new(), &shared);
+        let played = feed.play(&vec![0.1; 16_000], &CancellationToken::new(), &shared);
         assert_eq!(played, Err(OutputError::Device("unplugged".to_owned())));
     }
 
     #[test]
     fn resampling_keeps_the_duration_and_the_shape() {
-        let ramp: Vec<f32> = (0..220).map(|i| i as f32 / 220.0).collect();
+        let ramp: Vec<f32> = (0..220_u16).map(|i| f32::from(i) / 220.0).collect();
         let out = resample(&ramp, 22_050, 48_000);
         assert_eq!(out.len(), 478);
         assert!(out.windows(2).all(|pair| pair[1] >= pair[0]));

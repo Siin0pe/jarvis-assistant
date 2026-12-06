@@ -111,7 +111,8 @@ pub use stt::{
 pub use stt::{ScriptedStt, ScriptedUtterance};
 pub use tts::{
     AudioOutput, CatalogVoice, OutputError, SherpaSettings, Speaker, SpeakerError, SpeakerSettings,
-    Speech, StartedVoices, TtsEngine, TtsError, VoiceCatalog, VoiceSetupError, VoiceSwitch, Voices,
+    Speech, StartedVoices, SystemOutput, TtsEngine, TtsError, VoiceCatalog, VoiceSetupError,
+    VoiceSwitch, Voices,
 };
 pub use vad::{FRAME_SAMPLES, Frame, SAMPLE_RATE, Vad};
 pub use words::normalize_words;

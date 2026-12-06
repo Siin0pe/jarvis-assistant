@@ -162,9 +162,12 @@ impl AudioBackend for FakeAudio {
         })
     }
 
-    fn open_input(&self, _id: Option<&str>) -> Result<Box<dyn InputDevice>, CaptureError> {
+    fn open_input(&self, id: Option<&str>) -> Result<Box<dyn InputDevice>, CaptureError> {
         if !self.plugged.load() {
             return Err(CaptureError::NoDevice);
+        }
+        if let Some(id) = id.filter(|id| *id != "mic") {
+            return Err(CaptureError::DeviceNotFound { id: id.to_owned() });
         }
         Ok(Box::new(FakeInput {
             device: microphone(),
@@ -358,4 +361,63 @@ async fn nothing_is_heard_while_no_conversation_is_active() {
     let heard = tokio::time::timeout(Duration::from_secs(1), events.recv()).await;
     assert!(heard.is_err(), "{heard:?}");
     assert!(transcripts.lock().is_empty());
+}
+
+#[tokio::test]
+async fn a_microphone_plugged_after_the_start_is_opened_by_the_next_setting() {
+    let parts = FakeParts::new(Start::Works, Start::NoMicrophone);
+    let audio = Arc::clone(&parts.microphone);
+    let voice = VoiceServiceClient::new(Arc::new(parts));
+    let mut events = voice.take_events().unwrap();
+    assert_eq!(
+        voice.start(&CoreSettings::default()).await,
+        VoiceHealth::NoDevice
+    );
+    next(&mut events).await; // voice.health no_device
+
+    audio.plugged.store(true);
+    assert_eq!(voice.input_devices().await, vec![microphone()]);
+    let settings = CoreSettings {
+        input_device: Some("mic".to_owned()),
+        ..CoreSettings::default()
+    };
+    voice.configure(&settings).await.unwrap();
+
+    assert_eq!(
+        next(&mut events).await,
+        VoiceEvent::Health {
+            health: VoiceHealth::Ready
+        }
+    );
+}
+
+#[tokio::test]
+async fn muted_before_the_start_the_microphone_is_never_opened() {
+    let parts = FakeParts::new(Start::Works, Start::NoMicrophone);
+    let voice = VoiceServiceClient::new(Arc::new(parts));
+    voice.set_mode(VoiceMode::Muted).await.unwrap();
+    // No microphone is needed while muted: nothing is missing.
+    assert_eq!(
+        voice.start(&CoreSettings::default()).await,
+        VoiceHealth::Ready
+    );
+}
+
+#[tokio::test]
+async fn a_lost_microphone_is_not_reported_over_a_voice_that_failed() {
+    let parts = FakeParts::new(Start::Fails, Start::Works);
+    let voice = VoiceServiceClient::new(Arc::new(parts));
+    let mut events = voice.take_events().unwrap();
+    let health = voice.start(&CoreSettings::default()).await;
+    assert!(failed(&health, "not installed"), "{health:?}");
+    next(&mut events).await; // voice.health failed
+
+    // Another microphone, missing: the thread keeps quiet, `failed` stays.
+    let settings = CoreSettings {
+        input_device: Some("gone".to_owned()),
+        ..CoreSettings::default()
+    };
+    voice.configure(&settings).await.unwrap();
+    let heard = tokio::time::timeout(Duration::from_millis(300), events.recv()).await;
+    assert!(heard.is_err(), "{heard:?}");
 }
