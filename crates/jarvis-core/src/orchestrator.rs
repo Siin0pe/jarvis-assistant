@@ -49,7 +49,7 @@ use state::Shared;
 pub struct Orchestrator {
     engine: Arc<dyn Engine>,
     voice: Arc<dyn VoiceLink>,
-    listen: ListenController,
+    listen: Arc<ListenController>,
     profiles: Arc<dyn Profiles>,
     cards: Arc<dyn Cards>,
     settings: Arc<dyn SettingsStore>,
@@ -98,7 +98,7 @@ impl Orchestrator {
             sessions,
             clock,
         } = ports;
-        let listen = ListenController::new(Arc::clone(&voice), bus.clone(), Arc::clone(&clock));
+        let listen = ListenController::new(Arc::clone(&voice), bus.clone(), config.listen);
         let shared = Shared::new(config, &profiles.active(), clock, Arc::clone(&sessions));
         Self {
             listen,
@@ -218,8 +218,9 @@ impl Orchestrator {
             .extend(instruction.filter(|_| answered).map(str::to_owned));
         let turn_id = context.turn.id.clone();
         let lang = context.turn.lang;
-        // A request is an exchange: the automatic pause counts from it.
-        self.listen.on_activity();
+        // A request is an exchange: the automatic pause waits for the
+        // turn's end.
+        self.listen.on_turn_started();
         self.bus.publish(
             Some(turn_id.clone()),
             Event::TurnStarted {
@@ -245,6 +246,7 @@ impl Orchestrator {
                 shared: Arc::clone(&self.shared),
                 turn_id: turn_id.clone(),
                 started: Instant::now(),
+                listen: Arc::clone(&self.listen),
             },
             voice: Arc::clone(&self.voice),
             lang,

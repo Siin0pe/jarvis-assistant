@@ -6,13 +6,20 @@
 //! The session is not here: the orchestrator keeps it on a pause and closes
 //! it on a stop, so this module depends on the bus and the voice port only.
 
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
+use std::time::Duration;
 
 use jarvis_protocol::{Event, ListenState, VoiceLink};
 use parking_lot::Mutex;
+use tokio_util::sync::CancellationToken;
 
-use crate::clock::Clock;
 use crate::events::EventBus;
+
+mod timeouts;
+mod timers;
+
+pub use timeouts::ListenTimeouts;
+use timers::{Deadline, Timers};
 
 /// What woke Jarvis up (EF-01).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -44,20 +51,39 @@ fn next(state: ListenState, request: Request) -> ListenState {
 }
 
 /// Conducts the listening states (EF-25 to EF-28), from the wake word, the
-/// shortcuts, the HUD's commands and the voice's direct commands.
+/// shortcuts, the HUD's commands and the voice's direct commands, and their
+/// timers (JAR-107).
 ///
 /// Each new state is published as `listen.state` and sent to the voice
 /// chain. A request that leaves the state as it is (a wake while active, a
 /// pause at rest) publishes and sends nothing.
 ///
 /// Out of a conversation (`Idle`) and in a pause, only the wake word and the
-/// shortcut count (EF-25): [`hears_requests`](Self::hears_requests) is
-/// `false`, and the orchestrator drops what the voice transcribes. A
-/// barge-in still cuts an answer being spoken, whatever the state (EF-05).
+/// shortcut count (EF-25). In a conversation (`Active`), Jarvis hears a
+/// request without the wake word only inside a listening window (JAR-15,
+/// decided 2026-12-05): [`ListenTimeouts::idle`] after a wake, and
+/// [`ListenTimeouts::follow_up`] after Jarvis spoke. Outside of them the
+/// conversation stays open, but « Jarvis » must be said again. Without an
+/// exchange for [`ListenTimeouts::auto_pause`], the conversation pauses
+/// (EF-28); never while a turn runs or Jarvis speaks. A barge-in still cuts
+/// an answer being spoken, whatever the state (EF-05).
+///
+/// The timers run on tokio's clock, each in a task that holds the
+/// controller weakly and no lock while it waits; replacing or clearing a
+/// timer cancels its task.
+///
+/// # Panics
+///
+/// The inputs that arm a timer ([`wake`](Self::wake),
+/// [`on_speech_start`](Self::on_speech_start),
+/// [`on_activity`](Self::on_activity),
+/// [`on_turn_ended`](Self::on_turn_ended),
+/// [`on_answer_spoken`](Self::on_answer_spoken)) spawn a tokio task, and
+/// panic when called outside a tokio runtime.
 pub struct ListenController {
     voice: Arc<dyn VoiceLink>,
     bus: EventBus,
-    clock: Arc<dyn Clock>,
+    timeouts: ListenTimeouts,
     /// The state, read without waiting by [`state`](Self::state). Changed
     /// only once the voice has it.
     state: Mutex<ListenState>,
@@ -66,33 +92,36 @@ pub struct ListenController {
     /// Telling the voice is a short call (it sets a flag of the listening
     /// thread).
     order: tokio::sync::Mutex<()>,
-    /// When the last exchange (a request or an answer) happened, in epoch
-    /// milliseconds: the automatic pause after 1 min without one (EF-28,
-    /// JAR-107) counts from it.
-    last_activity_ms: Mutex<Option<u64>>,
+    /// The listening window and the automatic pause. Never held with
+    /// `state`, nor across a wait.
+    timers: Mutex<Timers>,
+    /// The controller itself, for the timers' tasks.
+    me: Weak<Self>,
 }
 
 impl std::fmt::Debug for ListenController {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ListenController")
             .field("state", &*self.state.lock())
+            .field("timeouts", &self.timeouts)
             .finish_non_exhaustive()
     }
 }
 
 impl ListenController {
     /// A controller at rest (`Idle`), as the voice chain starts, telling
-    /// `voice` and publishing on `bus`.
+    /// `voice`, publishing on `bus` and timing with `timeouts`.
     #[must_use]
-    pub fn new(voice: Arc<dyn VoiceLink>, bus: EventBus, clock: Arc<dyn Clock>) -> Self {
-        Self {
+    pub fn new(voice: Arc<dyn VoiceLink>, bus: EventBus, timeouts: ListenTimeouts) -> Arc<Self> {
+        Arc::new_cyclic(|me| Self {
             voice,
             bus,
-            clock,
+            timeouts,
             state: Mutex::new(ListenState::Idle),
             order: tokio::sync::Mutex::new(()),
-            last_activity_ms: Mutex::new(None),
-        }
+            timers: Mutex::new(Timers::default()),
+            me: me.clone(),
+        })
     }
 
     /// The current state.
@@ -101,19 +130,28 @@ impl ListenController {
         *self.state.lock()
     }
 
-    /// Whether a transcript is a request: only in a conversation that
-    /// listens (`Active`). At rest and in a pause, it is another voice in
-    /// the room (EF-25).
+    /// Whether Jarvis hears a request without the wake word now: in a
+    /// conversation (`Active`), inside a listening window. At rest and in a
+    /// pause, a transcript is another voice in the room (EF-25).
     #[must_use]
     pub fn hears_requests(&self) -> bool {
-        self.state() == ListenState::Active
+        self.state() == ListenState::Active && self.timers.lock().window.is_some()
     }
 
     /// Wakes Jarvis (EF-01): opens a conversation from `Idle`, resumes the
-    /// paused one (EF-26). Returns the new state.
+    /// paused one (EF-26), and opens a listening window of
+    /// [`ListenTimeouts::idle`] for the first word, even when already
+    /// active. The utterance that carried the wake word is heard however
+    /// late its transcript comes: its speech started before the wake word
+    /// was recognized. Returns the new state.
     pub async fn wake(&self, source: WakeSource) -> ListenState {
         tracing::debug!(?source, "wake");
-        self.apply(Request::Wake).await
+        let state = self.apply(Request::Wake).await;
+        if source == WakeSource::WakeWord {
+            // Unlike the shortcut's, set once the state is applied.
+            self.timers.lock().utterance_in_window = state == ListenState::Active;
+        }
+        state
     }
 
     /// Stops listening and keeps the conversation (EF-26); at rest, nothing
@@ -128,16 +166,89 @@ impl ListenController {
         self.apply(Request::Stop).await
     }
 
-    /// An exchange happened now: a request or an answer. The automatic
-    /// pause (EF-28, JAR-107) counts from the last one.
-    pub fn on_activity(&self) {
-        *self.last_activity_ms.lock() = Some(self.clock.now_ms());
+    /// The voice heard speech start (`voice.speech_start`). Inside a
+    /// window, the utterance will be heard whenever its transcript comes,
+    /// and the automatic pause counts again from now: a request said just
+    /// before a deadline is not lost. Outside, it is someone else.
+    pub fn on_speech_start(&self) {
+        let active = self.state() == ListenState::Active;
+        let mut timers = self.timers.lock();
+        timers.utterance_in_window = active && timers.window.is_some();
+        if timers.utterance_in_window {
+            self.arm_auto_pause(&mut timers);
+        }
     }
 
-    /// When the last exchange happened, `None` before any.
-    #[must_use]
-    pub fn last_activity_ms(&self) -> Option<u64> {
-        *self.last_activity_ms.lock()
+    /// Whether the transcript that just came (`voice.final`) is a request:
+    /// in a conversation, said inside a window, or started in one. Consumes
+    /// the utterance.
+    pub fn hears_final(&self) -> bool {
+        let active = self.state() == ListenState::Active;
+        let mut timers = self.timers.lock();
+        let heard = timers.window.is_some() || timers.utterance_in_window;
+        timers.utterance_in_window = false;
+        active && heard
+    }
+
+    /// An exchange that is not a turn happened now (a card answered by
+    /// voice, an answer said again): in a conversation, the minute (EF-28)
+    /// starts again.
+    pub fn on_activity(&self) {
+        if self.state() == ListenState::Active {
+            let mut timers = self.timers.lock();
+            self.arm_auto_pause(&mut timers);
+        }
+    }
+
+    /// A turn started (a request, an exchange): the automatic pause waits
+    /// for its end, however long its tools take.
+    pub fn on_turn_started(&self) {
+        let mut timers = self.timers.lock();
+        timers.turn_running = true;
+        timers.auto_pause = None;
+    }
+
+    /// The turn ended: its answer is an exchange, and in a conversation a
+    /// follow-up window of [`ListenTimeouts::follow_up`] opens, so an
+    /// answer only shown (the voice off) gets one too. A spoken answer
+    /// opens it again from the end of its speech.
+    pub fn on_turn_ended(&self) {
+        self.timers.lock().turn_running = false;
+        self.answered();
+    }
+
+    /// Jarvis started speaking (`tts.started`): the automatic pause waits
+    /// for the end of the speech.
+    pub fn on_tts_started(&self) {
+        let mut timers = self.timers.lock();
+        timers.speaking = true;
+        timers.auto_pause = None;
+    }
+
+    /// Jarvis finished speaking (`tts.ended`: an answer, a reminder): an
+    /// exchange, and in a conversation a follow-up window of
+    /// [`ListenTimeouts::follow_up`] opens.
+    pub fn on_answer_spoken(&self) {
+        self.timers.lock().speaking = false;
+        self.answered();
+    }
+
+    /// An answer came, an exchange: in a conversation, the minute (EF-28)
+    /// starts again and the follow-up window opens.
+    fn answered(&self) {
+        if self.state() == ListenState::Active {
+            let mut timers = self.timers.lock();
+            self.arm_auto_pause(&mut timers);
+            self.arm(&mut timers, Deadline::Window, self.timeouts.follow_up);
+        }
+    }
+
+    /// Closes the listening window (« merci », « c'est bon »): the
+    /// conversation stays open, and the next request needs « Jarvis ».
+    pub fn close_window(&self) {
+        let mut timers = self.timers.lock();
+        timers.window = None;
+        timers.utterance_in_window = false;
     }
 
     /// Tells the voice the new state, then records and publishes it.
@@ -147,6 +258,11 @@ impl ListenController {
     /// recorded first would have found nothing to change.
     async fn apply(&self, request: Request) -> ListenState {
         let _order = self.order.lock().await;
+        self.apply_in_order(request).await
+    }
+
+    /// [`apply`](Self::apply), with `order` held by the caller.
+    async fn apply_in_order(&self, request: Request) -> ListenState {
         let before = self.state();
         let after = next(before, request);
         if after != before {
@@ -154,15 +270,77 @@ impl ListenController {
             *self.state.lock() = after;
             self.bus.publish(None, Event::ListenState { state: after });
         }
+        let mut timers = self.timers.lock();
+        if after != ListenState::Active {
+            timers.clear();
+        } else if request == Request::Wake {
+            self.arm(&mut timers, Deadline::Window, self.timeouts.idle);
+            self.arm_auto_pause(&mut timers);
+        }
         after
+    }
+
+    /// Arms the automatic pause, unless a turn or the speech holds it off:
+    /// their end arms it.
+    fn arm_auto_pause(&self, timers: &mut Timers) {
+        if timers.busy() {
+            timers.auto_pause = None;
+        } else {
+            self.arm(timers, Deadline::AutoPause, self.timeouts.auto_pause);
+        }
+    }
+
+    /// Arms `deadline` to fire `after` from now, replacing (and so
+    /// cancelling) the one in place.
+    fn arm(&self, timers: &mut Timers, deadline: Deadline, after: Duration) {
+        let cancel = CancellationToken::new();
+        let token = cancel.clone();
+        let me = Weak::clone(&self.me);
+        let at = tokio::time::Instant::now() + after;
+        tokio::spawn(async move {
+            // Only the sleep is cancelled: once due, the expiry runs to its
+            // end, even when it clears its own timer.
+            let due = token
+                .clone()
+                .run_until_cancelled_owned(tokio::time::sleep_until(at))
+                .await;
+            if let (Some(()), Some(me)) = (due, me.upgrade()) {
+                me.expire(deadline, &token).await;
+            }
+        });
+        *timers.slot(deadline) = Some(cancel.drop_guard());
+    }
+
+    /// `deadline` came for the timer of `token`: acts if it is still the
+    /// one in place. A timer replaced or cleared had its token cancelled,
+    /// under the same lock as this check.
+    async fn expire(&self, deadline: Deadline, token: &CancellationToken) {
+        match deadline {
+            Deadline::Window => {
+                let mut timers = self.timers.lock();
+                if !token.is_cancelled() {
+                    timers.window = None;
+                    tracing::debug!("listening window closed");
+                }
+            }
+            Deadline::AutoPause => {
+                // The check and the pause in one hold of `order`: no wake
+                // or stop comes between them.
+                let _order = self.order.lock().await;
+                // Read under `timers`, where a timer is replaced.
+                if token.is_cancelled() {
+                    return;
+                }
+                tracing::debug!("no exchange, automatic pause");
+                self.apply_in_order(Request::Pause).await;
+            }
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used, reason = "tests")]
-
-    use std::sync::atomic::{AtomicU64, Ordering};
 
     use jarvis_protocol::mock::MockVoiceLink;
 
@@ -187,30 +365,19 @@ mod tests {
         }
     }
 
-    /// A clock the test moves.
-    #[derive(Debug, Default)]
-    struct TestClock(AtomicU64);
-
-    impl Clock for TestClock {
-        fn now_ms(&self) -> u64 {
-            self.0.load(Ordering::Relaxed)
-        }
-    }
-
     type Events = tokio::sync::broadcast::Receiver<jarvis_protocol::EventEnvelope>;
 
-    fn controller() -> (ListenController, Arc<MockVoiceLink>, Events, Arc<TestClock>) {
+    fn controller() -> (Arc<ListenController>, Arc<MockVoiceLink>, Events) {
         let voice = Arc::new(MockVoiceLink::default());
         let bus = EventBus::new();
         let events = bus.subscribe();
-        let clock = Arc::new(TestClock::default());
-        let listen = ListenController::new(voice.clone(), bus, clock.clone());
-        (listen, voice, events, clock)
+        let listen = ListenController::new(voice.clone(), bus, ListenTimeouts::default());
+        (listen, voice, events)
     }
 
     #[tokio::test]
     async fn a_new_state_is_published_and_sent_to_the_voice() {
-        let (listen, voice, mut events, _clock) = controller();
+        let (listen, voice, mut events) = controller();
         assert_eq!(listen.state(), Idle);
         for (state, request) in [
             (Active, Request::Wake),
@@ -229,7 +396,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_request_that_changes_nothing_publishes_nothing() {
-        let (listen, voice, mut events, _clock) = controller();
+        let (listen, voice, mut events) = controller();
         assert_eq!(listen.pause().await, Idle);
         assert_eq!(listen.stop().await, Idle);
         assert!(events.try_recv().is_err());
@@ -246,7 +413,7 @@ mod tests {
 
     #[tokio::test]
     async fn only_an_active_conversation_hears_requests() {
-        let (listen, _voice, _events, _clock) = controller();
+        let (listen, _voice, _events) = controller();
         assert!(!listen.hears_requests());
         listen.wake(WakeSource::WakeWord).await;
         assert!(listen.hears_requests());
@@ -303,8 +470,7 @@ mod tests {
     async fn a_call_dropped_while_the_voice_is_told_records_nothing() {
         let bus = EventBus::new();
         let mut events = bus.subscribe();
-        let listen =
-            ListenController::new(Arc::new(DeafVoice), bus, Arc::new(TestClock::default()));
+        let listen = ListenController::new(Arc::new(DeafVoice), bus, ListenTimeouts::default());
         // Dropped while the voice is told, as a cancelled caller does: the
         // state stays as it was, so the same request made again sends it.
         let dropped = tokio::time::timeout(
@@ -315,16 +481,5 @@ mod tests {
         assert!(dropped.is_err());
         assert_eq!(listen.state(), Idle);
         assert!(events.try_recv().is_err());
-    }
-
-    #[test]
-    fn activity_keeps_the_last_exchange_from_the_clock() {
-        let (listen, _voice, _events, clock) = controller();
-        assert_eq!(listen.last_activity_ms(), None);
-        clock.0.store(1_000, Ordering::Relaxed);
-        listen.on_activity();
-        clock.0.store(2_500, Ordering::Relaxed);
-        listen.on_activity();
-        assert_eq!(listen.last_activity_ms(), Some(2_500));
     }
 }
