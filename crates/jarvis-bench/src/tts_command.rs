@@ -33,12 +33,17 @@ pub(crate) struct TtsArgs {
     #[arg(long, value_enum, default_value_t = Voice::Fake)]
     pub(crate) engine: Voice,
     /// Model folder (a sherpa-onnx voice).
-    #[arg(long, required_if_eq_any([("engine", "pocket"), ("engine", "supertonic"), ("engine", "vits")]))]
+    #[arg(long, required_if_eq_any([("engine", "pocket"), ("engine", "supertonic"), ("engine", "vits"), ("engine", "kokoro")]))]
     pub(crate) model: Option<PathBuf>,
     /// Voice of a language: `en=<reference wav>` for Pocket TTS,
-    /// `fr=<speaker id>` for Supertonic and VITS (one language for VITS).
+    /// `fr=<speaker id>` for Supertonic, VITS and Kokoro (one language for
+    /// VITS, English for Kokoro).
     #[arg(long, value_parser = parse_voice)]
     pub(crate) voice: Vec<(Lang, String)>,
+    /// A lexicon read after the model's own, for the words it lacks
+    /// (Kokoro): repeat for several.
+    #[arg(long)]
+    pub(crate) lexicon: Vec<PathBuf>,
     /// Seconds of the reference recording used (Pocket TTS).
     #[arg(long, default_value_t = 10.0)]
     pub(crate) reference_seconds: f32,
@@ -76,6 +81,8 @@ pub(crate) enum Voice {
     /// A VITS voice without espeak-ng (characters or a lexicon) through
     /// sherpa-onnx: one language.
     Vits,
+    /// A Kokoro voice reading Misaki's English lexicon through sherpa-onnx.
+    Kokoro,
 }
 
 /// Parses `fr=<voice>`.
@@ -247,8 +254,16 @@ fn write_wavs(dir: &Path, report: &TtsReport, speeches: &[Option<Speech>]) -> an
     Ok(())
 }
 
+/// A speaker id given on the command line.
+fn speaker_id(sid: &str) -> anyhow::Result<u32> {
+    sid.parse().with_context(|| format!("speaker id {sid}"))
+}
+
 /// The sherpa-onnx voice the arguments ask for, if any.
 pub(crate) fn sherpa_settings(args: &TtsArgs) -> anyhow::Result<Option<SherpaSettings>> {
+    if !args.lexicon.is_empty() && args.engine != Voice::Kokoro {
+        anyhow::bail!("--lexicon is for a Kokoro voice");
+    }
     let model = match args.engine {
         Voice::Fake => return Ok(None),
         Voice::Pocket => Model::Pocket {
@@ -263,11 +278,7 @@ pub(crate) fn sherpa_settings(args: &TtsArgs) -> anyhow::Result<Option<SherpaSet
             voices: args
                 .voice
                 .iter()
-                .map(|(lang, sid)| {
-                    sid.parse()
-                        .map(|sid| (*lang, sid))
-                        .with_context(|| format!("speaker id {sid}"))
-                })
+                .map(|(lang, sid)| speaker_id(sid).map(|sid| (*lang, sid)))
                 .collect::<anyhow::Result<_>>()?,
         },
         Voice::Vits => {
@@ -275,10 +286,16 @@ pub(crate) fn sherpa_settings(args: &TtsArgs) -> anyhow::Result<Option<SherpaSet
                 anyhow::bail!("a VITS voice speaks one language: give one --voice");
             };
             Model::Vits {
-                voice: (
-                    *lang,
-                    sid.parse().with_context(|| format!("speaker id {sid}"))?,
-                ),
+                voice: (*lang, speaker_id(sid)?),
+            }
+        }
+        Voice::Kokoro => {
+            let [(Lang::En, sid)] = args.voice.as_slice() else {
+                anyhow::bail!("a Kokoro voice speaks English only: give one --voice en=<id>");
+            };
+            Model::Kokoro {
+                speaker: speaker_id(sid)?,
+                extra_lexicons: args.lexicon.clone(),
             }
         }
     };

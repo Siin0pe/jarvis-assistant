@@ -137,6 +137,8 @@ No English voice measured is fast, intelligible and free of a GPL phonemizer on 
 
 Supertonic at 2 or 4 steps is faster but loses half or a sixth of the words (WER 52 % and 11 to 17 %).
 
+On 6 December 2026 the human set Supertonic aside; JAR-123 found and measured another voice, Kokoro-7M-Distill with Misaki's lexicon (Apache-2.0, WER 0.5 %, first sound close to the French voice's): [english-voice.md](english-voice.md).
+
 ## Left out
 
 - The wake word (JAR-91) and echo cancellation (JAR-78). The voice stop and the CPU at rest of the chain were measured afterwards by JAR-87 ([below](#the-chain-at-rest-and-the-voice-stop-jar-87-measured-6-december-2026)).
