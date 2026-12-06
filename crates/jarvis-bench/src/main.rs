@@ -3,6 +3,8 @@
 //!
 //! ```text
 //! jarvis-bench stt --corpus crates/jarvis-bench/corpus/ci --out reports --load-cpu 4
+//! jarvis-bench tts --answers crates/jarvis-bench/corpus/tts/answers.jsonl --out reports \
+//!     --engine pocket --model <dir> --voice en=<wav> --threads 2
 //! ```
 //!
 //! Measure one thing at a time, with no compilation running: the report
@@ -23,6 +25,8 @@ use jarvis_bench::replay::{Pace, SystemClock};
 use jarvis_bench::report::Report;
 use jarvis_bench::{Recognizer, Replayer};
 
+mod tts_command;
+
 #[derive(Debug, Parser)]
 #[command(
     version,
@@ -38,6 +42,9 @@ enum Command {
     /// Speech recognition: word error rate, delays, real-time factor, CPU
     /// and memory.
     Stt(SttArgs),
+    /// Speech synthesis: time to the first sound, gaps between sentences,
+    /// real-time factor, CPU and memory.
+    Tts(tts_command::TtsArgs),
 }
 
 #[derive(Debug, clap::Args)]
@@ -89,6 +96,7 @@ fn main() -> anyhow::Result<()> {
         .init();
     match Cli::parse().command {
         Command::Stt(args) => stt(&args),
+        Command::Tts(args) => tts_command::tts(&args),
     }
 }
 
@@ -171,4 +179,69 @@ fn corpus_name(dir: &std::path::Path) -> anyhow::Result<String> {
     let dir = dir.canonicalize()?;
     let name = dir.file_name().context("the corpus folder has no name")?;
     Ok(name.to_string_lossy().into_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use jarvis_protocol::Lang;
+
+    use crate::tts_command::{parse_voice, sherpa_settings};
+
+    #[test]
+    fn a_voice_names_its_language() {
+        assert_eq!(
+            parse_voice("fr=voices/estelle.wav"),
+            Ok((Lang::Fr, "voices/estelle.wav".to_owned()))
+        );
+        assert_eq!(parse_voice("en=3"), Ok((Lang::En, "3".to_owned())));
+        assert!(parse_voice("de=3").is_err());
+        assert!(parse_voice("voices/estelle.wav").is_err());
+    }
+
+    #[test]
+    fn supertonic_voices_are_speaker_ids() {
+        let cli = Cli::try_parse_from([
+            "jarvis-bench",
+            "tts",
+            "--answers",
+            "a.jsonl",
+            "--out",
+            "out",
+            "--engine",
+            "supertonic",
+            "--model",
+            "models/supertonic",
+            "--voice",
+            "fr=x",
+        ])
+        .unwrap();
+        let Command::Tts(args) = cli.command else {
+            panic!("tts command");
+        };
+        assert!(sherpa_settings(&args).is_err(), "« x » is no speaker id");
+    }
+
+    /// A run that would measure nothing, or report a niceness Linux does
+    /// not apply (it stops at 19), is refused.
+    #[test]
+    fn repeat_and_load_niceness_are_bounded() {
+        let parse = |extra: &[&str]| {
+            let mut args = vec![
+                "jarvis-bench",
+                "tts",
+                "--answers",
+                "a.jsonl",
+                "--out",
+                "out",
+            ];
+            args.extend_from_slice(extra);
+            Cli::try_parse_from(args)
+        };
+        assert!(parse(&["--repeat", "0"]).is_err());
+        assert!(parse(&["--repeat", "1"]).is_ok());
+        assert!(parse(&["--load-cpu", "4", "--load-nice", "20"]).is_err());
+        assert!(parse(&["--load-cpu", "4", "--load-nice", "19"]).is_ok());
+        assert!(parse(&["--load-nice", "10"]).is_err(), "no load to nice");
+    }
 }

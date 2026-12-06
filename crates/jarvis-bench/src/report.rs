@@ -60,15 +60,8 @@ impl Report {
     /// so the reports of a series have their own files.
     #[must_use]
     pub fn stem(&self) -> String {
-        let load = match &self.load {
-            Load::Idle => "idle".to_owned(),
-            Load::StressNg { cpu_workers, .. } => format!("cpu{cpu_workers}"),
-        };
-        let date: String = self
-            .date
-            .chars()
-            .filter(char::is_ascii_alphanumeric)
-            .collect();
+        let load = self.load.label();
+        let date = date_stem(&self.date);
         format!("{}-{}-{}-{date}", self.corpus, self.engine.name, load)
     }
 
@@ -80,15 +73,7 @@ impl Report {
     ///
     /// When `dir` or a file cannot be written, or a file already exists.
     pub fn write(&self, dir: &Path) -> Result<(PathBuf, PathBuf), ReportError> {
-        std::fs::create_dir_all(dir).map_err(|source| ReportError::Write {
-            path: dir.to_path_buf(),
-            source,
-        })?;
-        let json = dir.join(format!("{}.json", self.stem()));
-        let markdown = dir.join(format!("{}.md", self.stem()));
-        write_new(&json, &(serde_json::to_string_pretty(self)? + "\n"))?;
-        write_new(&markdown, &self.markdown())?;
-        Ok((json, markdown))
+        write_both(dir, &self.stem(), self, &self.markdown())
     }
 
     /// The report for people.
@@ -96,14 +81,6 @@ impl Report {
     pub fn markdown(&self) -> String {
         let (engine, machine, summary, resources) =
             (&self.engine, &self.machine, &self.summary, &self.resources);
-        let load = match &self.load {
-            Load::Idle => "none started by the bench".to_owned(),
-            Load::StressNg {
-                cpu_workers,
-                version,
-            } => format!("`stress-ng --cpu {cpu_workers}` ({version})"),
-        };
-        let [one, five, fifteen] = machine.load_average;
         let pace = match self.pace {
             Pace::Paced { speed } => format!("{speed}× real time"),
             Pace::Unpaced => "unpaced (no delays)".to_owned(),
@@ -120,20 +97,8 @@ impl Report {
                 "- Engine: {}, model {}, version {}, {} thread(s)",
                 engine.name, engine.model, engine.version, engine.threads
             ),
-            format!(
-                "- Machine: {}, {} logical cores ({}), {:.1} GiB, {}, kernel {}",
-                machine.cpu,
-                machine.logical_cores,
-                machine.cpu_features.join(", "),
-                machine.memory_gib,
-                machine.os,
-                machine.kernel
-            ),
-            format!(
-                "- Background load: {load}; machine CPU {:.0} % on average during the measure; \
-                 load average {one:.2} / {five:.2} / {fifteen:.2} at start",
-                resources.machine_cpu_mean_percent
-            ),
+            machine_line(machine),
+            load_line(&self.load, machine, resources),
             format!("- Replay: {pace}, frames of {} ms", self.frame_ms),
             String::new(),
             "| WER | Partial delay median / p90 | Final delay median / p90 | Real-time factor \
@@ -182,7 +147,55 @@ impl Report {
 /// Writes a file that must not exist yet, whole or not at all: a
 /// temporary file in the same folder, synced, then moved to `path` unless
 /// something is there.
-fn write_new(path: &Path, text: &str) -> Result<(), ReportError> {
+/// A report's date as it goes in a file name: digits and letters only.
+pub(crate) fn date_stem(date: &str) -> String {
+    date.chars().filter(char::is_ascii_alphanumeric).collect()
+}
+
+/// Writes `<stem>.json` and `<stem>.md` in `dir`, never over a file, and
+/// returns their paths.
+pub(crate) fn write_both(
+    dir: &Path,
+    stem: &str,
+    report: &impl Serialize,
+    markdown: &str,
+) -> Result<(PathBuf, PathBuf), ReportError> {
+    std::fs::create_dir_all(dir).map_err(|source| ReportError::Write {
+        path: dir.to_path_buf(),
+        source,
+    })?;
+    let json = dir.join(format!("{stem}.json"));
+    let markdown_path = dir.join(format!("{stem}.md"));
+    write_new(&json, &(serde_json::to_string_pretty(report)? + "\n"))?;
+    write_new(&markdown_path, markdown)?;
+    Ok((json, markdown_path))
+}
+
+/// The « Machine » line of a report.
+pub(crate) fn machine_line(machine: &Machine) -> String {
+    format!(
+        "- Machine: {}, {} logical cores ({}), {:.1} GiB, {}, kernel {}",
+        machine.cpu,
+        machine.logical_cores,
+        machine.cpu_features.join(", "),
+        machine.memory_gib,
+        machine.os,
+        machine.kernel
+    )
+}
+
+/// The « Background load » line of a report.
+pub(crate) fn load_line(load: &Load, machine: &Machine, resources: &ResourceStats) -> String {
+    let [one, five, fifteen] = machine.load_average;
+    format!(
+        "- Background load: {}; machine CPU {:.0} % on average during the measure; \
+         load average {one:.2} / {five:.2} / {fifteen:.2} at start",
+        load.describe(),
+        resources.machine_cpu_mean_percent
+    )
+}
+
+pub(crate) fn write_new(path: &Path, text: &str) -> Result<(), ReportError> {
     let failed = |source| ReportError::Write {
         path: path.to_path_buf(),
         source,
@@ -207,7 +220,7 @@ fn delay(stats: Option<DelayStats>) -> String {
 }
 
 /// Text safe in a Markdown table cell.
-fn cell(text: &str) -> String {
+pub(crate) fn cell(text: &str) -> String {
     text.replace('|', "\\|").replace('\n', " ")
 }
 

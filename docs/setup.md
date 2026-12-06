@@ -84,7 +84,20 @@ cargo run --release -p jarvis-bench -- stt --corpus crates/jarvis-bench/corpus/c
 cargo run --release -p jarvis-bench -- stt --corpus <corpus> --out <reports folder> --load-cpu 4   # under stress-ng --cpu 4
 ```
 
-`--speed 4` replays four times faster than real time and `--unpaced` as fast as the engine goes (real-time factor only). `--load-cpu N` starts `stress-ng --cpu N` (install it from the system's packages; there is none on Windows) before the measure and kills it with its workers after; the report gives the load and the machine's CPU during the measure. Measure one thing at a time, with no compilation running. Only the fake engine exists so far; the real engines come with their benches (JAR-84 to JAR-86).
+`--speed 4` replays four times faster than real time and `--unpaced` as fast as the engine goes (real-time factor only). `--load-cpu N` starts `stress-ng --cpu N` (install it from the system's packages; there is none on Windows) before the measure and kills it with its workers after; the report gives the load and the machine's CPU during the measure. Measure one thing at a time, with no compilation running. The speech recognition engines come with their benches (JAR-84, JAR-85).
+
+`jarvis-bench tts` speaks answers through the real sentence queue (`jarvis_voice::Speaker`) to an output that plays in real time, and reports the time from `speak()` to the first sample, the gaps between sentences, the real-time factor of each synthesis, CPU and memory, per language (JAR-86). The answers are one JSON object per line (`lang`, `sentences`); `crates/jarvis-bench/corpus/tts/answers.jsonl` holds ten French and ten English ones. Each language's voice is warmed up with one sentence before the measure. The voices come from `models.lock` (`cargo run -p jarvis-models -- fetch`):
+
+```sh
+cargo run --release -p jarvis-bench -- tts --answers crates/jarvis-bench/corpus/tts/answers.jsonl --out <reports folder> \
+    --engine supertonic --model <data>/models/supertonic-3-int8 --voice fr=0 --voice en=0 --threads 2 --load-cpu 4
+cargo run --release -p jarvis-bench -- tts --answers <English answers> --out <reports folder> \
+    --engine pocket --model <data>/models/pocket-tts-int8 --voice en=<reference wav> --reference-seconds 10
+cargo run --release -p jarvis-bench -- tts --answers <French answers> --out <reports folder> \
+    --engine vits --model <data>/models/vits-coqui-fr-css10 --voice fr=0 --load-cpu 4 --load-nice 10
+```
+
+`--min-sentence-chars N` sets the queue's `min_sentence_chars`, `--wav-out <folder>` keeps the speech of each answer for listening, `--repeat N` speaks the answers N times, `--engine fake` checks the bench without a model, and `--load-nice 10` runs the load below the bench's priority, as Jarvis's voice threads would run above other programs (Unix). A Pocket TTS voice is a reference recording (Kyutai's voices and their licenses: <https://huggingface.co/kyutai/tts-voices>); a Supertonic voice is a speaker id of the model; a VITS model speaks one language, so its answers file holds that language only. To check that a voice is understood, transcribe its `--wav-out` files with `jarvis-bench stt` (a corpus of 16 kHz WAV files and their text): a faster setting can lose words (ADR-0032).
 
 The tests (`cargo nextest run` or `cargo test`) also regenerate the TypeScript bindings of the protocol and the HUD's JSON fixtures ([ADR-0006](decisions/ADR-0006-typescript-bindings-ts-rs.md)). Commit the regenerated files with the Rust change.
 

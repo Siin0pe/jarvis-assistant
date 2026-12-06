@@ -10,6 +10,9 @@
 //! - [`load`]: a background CPU load (`stress-ng --cpu N`) during a measure.
 //! - [`report`]: the report, in JSON and Markdown, with the engine's and
 //!   the machine's versions.
+//! - [`tts`]: the speech synthesis bench (JAR-86): answers spoken through
+//!   the sentence queue, time to the first sound and gaps between
+//!   sentences.
 //!
 //! The [`fake`] recognizer says a script at known delays: it takes the bench
 //! through every step without a model. Ported from Kobi's bench
@@ -57,6 +60,7 @@ pub mod machine;
 pub mod metrics;
 pub mod replay;
 pub mod report;
+pub mod tts;
 pub mod wav;
 
 pub use replay::{Clock, Recognizer, Replayer};

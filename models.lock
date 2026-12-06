@@ -189,7 +189,7 @@ unpack = "tar_bz2"
 
 [[models]]
 id = "pocket-tts-int8"
-description = "Kyutai Pocket TTS int8, candidate against Piper (sherpa-onnx)"
+description = "Kyutai Pocket TTS int8, English only in this export (sherpa-onnx; JAR-86)"
 license = "CC-BY-4.0"
 homepage = "https://huggingface.co/kyutai/pocket-tts"
 
@@ -198,6 +198,32 @@ name = "sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2"
 url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2"
 size = 98337865
 sha256 = "f4da7c7bd465f7b91e89191487fe90504396a51d6f0bcf94d0787633e2657293"
+unpack = "tar_bz2"
+
+[[models]]
+id = "supertonic-3-int8"
+description = "Supertone Supertonic 3 int8, 31 languages with French, no phonemizer (sherpa-onnx; JAR-86)"
+license = "OpenRAIL-M (weights), MIT (code)"
+homepage = "https://huggingface.co/Supertone/supertonic-3"
+
+[[models.files]]
+name = "sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2"
+url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2"
+size = 128774318
+sha256 = "82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427"
+unpack = "tar_bz2"
+
+[[models]]
+id = "vits-coqui-fr-css10"
+description = "Coqui VITS trained on CSS10 French, one voice, reads characters: no phonemizer (sherpa-onnx; JAR-86)"
+license = "BSD-3-Clause (weights, model card); corpus CSS10, Apache-2.0 (its repository), read from LibriVox recordings"
+homepage = "https://huggingface.co/neongeckocom/tts-vits-css10-fr"
+
+[[models.files]]
+name = "vits-coqui-fr-css10.tar.bz2"
+url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-coqui-fr-css10.tar.bz2"
+size = 67044087
+sha256 = "a11143ec2420583466bada28e194494134900761dc4147ac9305857754976699"
 unpack = "tar_bz2"
 
 # Wake word (JAR-42 question 3, JAR-90)

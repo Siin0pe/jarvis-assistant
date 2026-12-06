@@ -1,11 +1,11 @@
-//! WAV files at 16 kHz mono, read and written with [`hound`].
+//! WAV files, read and written with [`hound`]: 16 kHz mono for the
+//! recordings a bench replays, the voice's own rate for synthesized speech.
 
 use std::path::Path;
 
 /// Sample rate of every recording a bench replays, in hertz: the rate of
 /// the microphone stream and of the models (spec §6.1). The same value as
-/// `jarvis_voice::SAMPLE_RATE`, copied so the bench links no sherpa-onnx:
-/// change both together.
+/// `jarvis_voice::SAMPLE_RATE`: change both together.
 pub const SAMPLE_RATE: u32 = 16_000;
 
 /// Length of `samples` samples at [`SAMPLE_RATE`], in seconds.
@@ -86,9 +86,19 @@ pub fn read(path: &Path) -> Result<Vec<f32>, WavError> {
 ///
 /// [`WavError::Wav`] when the file cannot be written.
 pub fn write(path: &Path, samples: &[f32]) -> Result<(), WavError> {
+    write_at(path, samples, SAMPLE_RATE)
+}
+
+/// Writes samples in [-1, 1] as a mono 16-bit WAV file at `sample_rate`:
+/// synthesized speech keeps the voice's rate.
+///
+/// # Errors
+///
+/// [`WavError::Wav`] when the file cannot be written.
+pub fn write_at(path: &Path, samples: &[f32], sample_rate: u32) -> Result<(), WavError> {
     let spec = hound::WavSpec {
         channels: 1,
-        sample_rate: SAMPLE_RATE,
+        sample_rate,
         bits_per_sample: 16,
         sample_format: hound::SampleFormat::Int,
     };
@@ -118,6 +128,16 @@ mod tests {
         assert!((samples[1] - 0.5).abs() < 1e-4);
         assert!((samples[2] + 1.0).abs() < 1e-4);
         assert!((samples[3] - 1.0).abs() < 1e-4, "clamped");
+    }
+
+    #[test]
+    fn writes_speech_at_its_own_rate() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("voice.wav");
+        write_at(&path, &[0.25; 24], 24_000).unwrap();
+        let reader = hound::WavReader::open(&path).unwrap();
+        assert_eq!(reader.spec().sample_rate, 24_000);
+        assert_eq!(reader.duration(), 24);
     }
 
     #[test]
