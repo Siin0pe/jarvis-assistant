@@ -134,10 +134,9 @@ _voices: dict[str, Voice] = {}
 
 def _init(threads: int, voices: list[Voice], provider: str = "cpu") -> None:
     global _engines, _voices
-    if provider == "cuda":
-        from gpu import preload
+    from gpu import prepare
 
-        preload()  # before sherpa-onnx loads its CUDA provider
+    prepare(provider)  # before sherpa-onnx loads its CUDA provider
     _engines = Engines(threads, provider=provider)
     _voices = {v.name: v for v in voices}
 

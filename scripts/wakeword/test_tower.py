@@ -12,10 +12,12 @@ import unittest
 import zipfile
 from pathlib import Path
 
+import tomllib
+
 import tower
 from common import DataError
 from generate import merge_metadata
-from gpu import check_session, fell_back, nvidia_libraries, onnxruntime_providers
+from gpu import check_session, fell_back, nvidia_libraries
 
 
 class FallbackTests(unittest.TestCase):
@@ -50,9 +52,6 @@ class SessionTests(unittest.TestCase):
         check_session(Session(["CUDAExecutionProvider", "CPUExecutionProvider"]), "cuda", "mel")
         check_session(Session(["CPUExecutionProvider"]), "cpu", "mel")
 
-    def test_asks_cuda_alone(self):
-        self.assertEqual(onnxruntime_providers("cuda"), ["CUDAExecutionProvider"])
-
 
 class LibraryTests(unittest.TestCase):
     def test_finds_nvidia_libraries_of_its_system_only(self):
@@ -83,8 +82,6 @@ class InstallTests(unittest.TestCase):
             self.assertEqual((dest / "vocab.json").read_text(), "{}")
 
     def test_every_locked_model_exists_in_models_lock(self):
-        import tomllib
-
         ids = {m["id"] for m in tomllib.loads((tower.REPO / "models.lock").read_text(encoding="utf-8"))["models"]}
         self.assertLessEqual(set(tower.LOCKED_MODELS), ids)
 
@@ -123,6 +120,39 @@ class PackageTests(unittest.TestCase):
                     sorted(z.namelist()), ["clips/metadata.jsonl", "features/positive_train.npy", "tower-report.json"]
                 )
             self.assertEqual(set(report["bytes"]), {tower.SYNTHETIC_ZIP, tower.FEATURES_ZIP})
+
+
+class StepTests(unittest.TestCase):
+    def run_step(self, script: str, strict: bool) -> tuple[bool, Path]:
+        with tempfile.TemporaryDirectory() as tmp:
+            here = Path(tmp) / "scripts"
+            here.mkdir()
+            (here / "wakeword.py").write_text(script)
+            root = Path(tmp) / "root"
+            root.mkdir()
+            original = tower.HERE
+            tower.HERE = here
+            try:
+                return tower.step(root, {"seconds": {}}, "generate", strict=strict), root
+            finally:
+                tower.HERE = original
+
+    def test_reports_a_worker_that_fell_back_to_the_cpu(self):
+        script = "import sys; print('session.cc: Fallback to cpu!', file=sys.stderr)"
+        fell, _ = self.run_step(script, strict=False)
+        self.assertTrue(fell)
+
+    def test_stops_at_the_first_fallback_when_cuda_is_required(self):
+        script = "import sys, time; print('Fallback to cpu!', file=sys.stderr, flush=True); time.sleep(20)"
+        with self.assertRaisesRegex(DataError, "fell back to the CPU"):
+            self.run_step(script, strict=True)
+
+    def test_a_clean_step_did_not_fall_back(self):
+        self.assertFalse(self.run_step("import sys; print('ok', file=sys.stderr)", strict=False)[0])
+
+    def test_a_failed_step_says_how_to_resume(self):
+        with self.assertRaisesRegex(DataError, "run the same command again"):
+            self.run_step("raise SystemExit(3)", strict=False)
 
 
 class MergeTests(unittest.TestCase):

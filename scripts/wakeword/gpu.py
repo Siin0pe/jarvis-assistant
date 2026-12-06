@@ -19,8 +19,8 @@ import re
 import sysconfig
 from pathlib import Path
 
-PROVIDERS = ("cpu", "cuda")
-"""`cpu` on the reference machine, `cuda` on the tower."""
+ONNXRUNTIME = {"cpu": "CPUExecutionProvider", "cuda": "CUDAExecutionProvider"}
+"""onnxruntime's name of each provider: `cpu` on the reference machine, `cuda` on the tower."""
 
 FALLBACK = re.compile(r"fallback to cpu|cuda provider is disabled", re.IGNORECASE)
 """sherpa-onnx's messages when CUDA does not start (session.cc, v2.0.3)."""
@@ -31,17 +31,30 @@ def fell_back(stderr: str) -> bool:
     return bool(FALLBACK.search(stderr))
 
 
+NEEDED = ("cudart", "cublas", "cufft", "curand", "cudnn", "nvrtc", "nvjitlink")
+"""Library name prefixes the CUDA providers of onnxruntime need (its CUDA EP requirements); torch's
+other packages (NCCL, cuSPARSE, cuSOLVER…) share the folder and are left alone."""
+
+
 def nvidia_libraries(site: Path, windows: bool) -> list[Path]:
     """The CUDA and cuDNN libraries of NVIDIA's pip packages under `site`, in name order."""
     root = site / "nvidia"
     if not root.is_dir():
         return []
     pattern = "*.dll" if windows else "*.so*"
-    return sorted(p for p in root.rglob(pattern) if p.is_file())
+    return sorted(
+        p for p in root.rglob(pattern) if p.is_file() and p.name.lower().removeprefix("lib").startswith(NEEDED)
+    )
 
 
-def preload(site: Path | None = None) -> int:
-    """Loads NVIDIA's pip libraries, in any order their dependencies allow; returns how many loaded.
+def prepare(provider: str) -> None:
+    """Makes CUDA's libraries findable before the first session of `provider`: call it first."""
+    if provider == "cuda":
+        preload()
+
+
+def preload(site: Path | None = None) -> None:
+    """Loads NVIDIA's pip libraries, in any order their dependencies allow.
 
     A library whose dependency is not loaded yet fails and is tried again in the next pass; the
     passes stop when one loads nothing more. A library that never loads is left to the provider,
@@ -54,7 +67,6 @@ def preload(site: Path | None = None) -> int:
     if windows:
         for folder in {p.parent for p in todo}:
             os.add_dll_directory(str(folder))
-    loaded = 0
     while todo:
         left = []
         for path in todo:
@@ -63,18 +75,11 @@ def preload(site: Path | None = None) -> int:
                     ctypes.WinDLL(str(path))
                 else:
                     ctypes.CDLL(str(path), mode=ctypes.RTLD_GLOBAL)
-                loaded += 1
             except OSError:
                 left.append(path)
         if len(left) == len(todo):
             break
         todo = left
-    return loaded
-
-
-def onnxruntime_providers(provider: str) -> list[str]:
-    """onnxruntime's provider list for `provider`."""
-    return ["CUDAExecutionProvider"] if provider == "cuda" else ["CPUExecutionProvider"]
 
 
 def check_session(session, provider: str, name: str) -> None:
@@ -83,5 +88,5 @@ def check_session(session, provider: str, name: str) -> None:
     from common import DataError
 
     used = session.get_providers()[0]
-    if used != onnxruntime_providers(provider)[0]:
+    if used != ONNXRUNTIME[provider]:
         raise DataError(f"{name}: runs on {used}, {provider} asked (CUDA or cuDNN missing?)")

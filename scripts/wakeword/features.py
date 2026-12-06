@@ -53,10 +53,9 @@ class OwwFeatures:
     """Mel spectrogram then embeddings, as openWakeWord's `AudioFeatures` computes them."""
 
     def __init__(self, threads: int, models: Path = MODELS / FEATURES_ID, provider: str = "cpu"):
-        from gpu import check_session, onnxruntime_providers, preload
+        from gpu import ONNXRUNTIME, check_session, prepare
 
-        if provider == "cuda":
-            preload()
+        prepare(provider)
         import onnxruntime as ort
 
         for name, sha in FEATURE_MODELS.items():
@@ -66,7 +65,7 @@ class OwwFeatures:
         opts = ort.SessionOptions()
         opts.intra_op_num_threads = threads
         opts.inter_op_num_threads = 1
-        providers = onnxruntime_providers(provider)
+        providers = [ONNXRUNTIME[provider]]
         self.mel = ort.InferenceSession(str(models / "melspectrogram.onnx"), opts, providers=providers)
         self.emb = ort.InferenceSession(str(models / "embedding_model.onnx"), opts, providers=providers)
         check_session(self.mel, provider, "melspectrogram.onnx")
