@@ -48,7 +48,7 @@ Each synthesis draws a voice (each engine gets a fixed share: Pocket TTS 4, Supe
 
 `features` follows openWakeWord's `augment_clips` (`openwakeword/data.py`, main branch read 2026-12-06): each clip is placed in a 2 s window (`total_length`: the median clip plus 750 ms, 2 s at least) ending 0 to 200 ms before its end, then tanh distortion (p = 0.25), reverberation (0.5), colored noise at 10 to 30 dB SNR (0.25), background audio at -10 to 15 dB SNR (0.75) and a gain of -18 to 0 dB. Its parametric equalizer and band-stop filter are left out, and its pitch shift is done at generation. The room responses are synthetic (an exponential tail of RT60 0.15 to 0.8 s with early reflections, ported from Kobi's `train_oww.py`), because the MIT survey openWakeWord uses states no license.
 
-Then openWakeWord's chain: `melspectrogram.onnx` (x/10 + 2) and `embedding_model.onnx` of v0.5.1, as pinned in `models.lock`, give 16 vectors of 96 values per 2 s window. The files are in the shapes openWakeWord's `train.py` reads: `positive_train.npy` (clips, 16, 96), `negative_train.npy` for the close words, `background_train.npy` (windows every 0.5 s, float16) in place of ACAV100M, and `background_validation.npy` (vectors, 96), a stream for false wakes per hour.
+Then openWakeWord's chain: `melspectrogram.onnx` (x/10 + 2) and `embedding_model.onnx`, Jarvis's own build of v0.5.1's (`feature-models`, `jarvis-wakeword-features` in `models.lock`, [ADR-0037](../decisions/ADR-0037-wake-word-feature-models-rebuilt.md); v0.5.1's files were used before JAR-90, with the same outputs within 2e-4), give 16 vectors of 96 values per 2 s window. The files are in the shapes openWakeWord's `train.py` reads: `positive_train.npy` (clips, 16, 96), `negative_train.npy` for the close words, `background_train.npy` (windows every 0.5 s, float16) in place of ACAV100M, and `background_validation.npy` (vectors, 96), a stream for false wakes per hour.
 
 ## Sources
 
@@ -87,10 +87,11 @@ Each download is checked by size and SHA-256 (in `sources.py`); the Commons SHA-
 | Kyutai's `expresso` and `ears` references, Meta's MMS voices | CC BY-NC (ADR-0032) |
 | DEMAND noise (CC BY-SA 3.0) | Allowed, but Zenodo refused this machine (HTTP 403); left for later |
 
-## Open questions for JAR-90
+## Questions settled in JAR-90
 
-- **openWakeWord's own feature models.** Its README puts « all of the included pre-trained models » under CC BY-NC-SA 4.0, and also says the embedding model reimplements Google's `speech_embedding`, released under Apache-2.0. `models.lock` records the whole `openwakeword-hey-jarvis` entry as non-commercial. A model trained on top of `melspectrogram.onnx` and `embedding_model.onnx` depends on them at run time: the human decides whether that is acceptable, or asks the author.
-- **ONNX Runtime.** `onnxruntime` 1.32 (Python) computes the features here; the Rust side's `ort` is released as RC only, an exception to ADR-0008 that JAR-90 records.
+- **openWakeWord's own feature models**: rebuilt from Google's Apache-2.0 `speech_embedding` weights and torchaudio (BSD-2-Clause), decided by the human ([ADR-0037](../decisions/ADR-0037-wake-word-feature-models-rebuilt.md)).
+- **ONNX Runtime from Rust**: `ort` `=2.0.0-rc.15`, an exception to ADR-0008 ([ADR-0036](../decisions/ADR-0036-ort-release-candidate-for-the-wake-word.md)).
+- **First generation's test split**: the 2,000 + 2,000 clips of 2026-12-06 were rendered before the review moved the held-out Pocket TTS references to LibriSpeech speakers only, so a few FLEURS references are in `test`: two FLEURS files may be one person, and the test recall may be slightly optimistic.
 
 ## Measures
 
