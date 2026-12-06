@@ -47,6 +47,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0040](ADR-0040-ort-release-candidate-for-the-wake-word.md) | `ort` `=2.0.0-rc.15` runs the openWakeWord models, an exception to ADR-0008 for `ort` and `ort-sys` only, until `ort` 2.0.0 is stable | Accepted |
 | [0041](ADR-0041-checks-never-bypassed.md) | The whole local CI runs before every push (`pre-push` hook, `npm run ci`); no check is bypassed or weakened without the human's agreement; `#[expect]` instead of `#[allow]`, and every exception list fails on an entry that no longer applies | Accepted |
 | [0042](ADR-0042-pocket-tts-voices.md) | Kyutai's Pocket TTS speaks French (`french`, estelle) and English (`english`, azelma), through Kyutai's model code vendored in `vendor/` (not sherpa-onnx); int8 only with AVX2 | Accepted |
+| [0043](ADR-0043-listening-thread-recognizer-and-barge-in.md) | The listening thread runs the recognizer, the echo canceller and the echo filter; barge-in comes from the text the `EchoFilter` judges the user's, not from speech detected alone | Proposed |
 
 ## Template
 

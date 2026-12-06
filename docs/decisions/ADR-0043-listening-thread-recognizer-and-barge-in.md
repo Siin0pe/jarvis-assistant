@@ -1,4 +1,4 @@
-# ADR-0041: The listening thread runs the recognizer, the echo canceller and the echo filter; barge-in comes from the text
+# ADR-0043: The listening thread runs the recognizer, the echo canceller and the echo filter; barge-in comes from the text
 
 - Status: Proposed
 - Date: 2026-12-06
