@@ -1,0 +1,66 @@
+// Fails when a Rust file passes 500 lines (AGENTS.md, « Module layout »:
+// split it as soon as it gets there), and when an exception of `ALLOWED`
+// no longer applies (the file is shorter, or gone): an exception that no
+// longer applies is removed, as `#[expect]` reports a lint that no longer
+// fires. Files are the ones git tracks, so `target/` is never read.
+
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+/** The most lines a Rust file may have. */
+export const MAX_LINES = 500;
+
+/**
+ * Files allowed past `MAX_LINES`, each with its reason and the human's
+ * agreement (AGENTS.md, « Checks are never bypassed »):
+ * `{ path: "crates/x/src/y.rs", reason: "…" }`. None today.
+ */
+export const ALLOWED = [];
+
+/** The number of lines of `text`, a last line without `\n` included. */
+export function lineCount(text) {
+  if (text.length === 0) return 0;
+  const breaks = text.split("\n").length - 1;
+  return text.endsWith("\n") ? breaks : breaks + 1;
+}
+
+/**
+ * What is wrong with `files` (`[{ path, lines }]`) given `allowed`: the
+ * files too long, and the exceptions that no longer apply.
+ */
+export function problems(files, allowed = ALLOWED, max = MAX_LINES) {
+  const found = [];
+  for (const { path, lines } of files) {
+    if (lines > max && !allowed.some((entry) => entry.path === path)) {
+      found.push(`${path}: ${lines} lines, past ${max}: split it (AGENTS.md, « Module layout »)`);
+    }
+  }
+  for (const { path } of allowed) {
+    const file = files.find((candidate) => candidate.path === path);
+    if (file === undefined || file.lines <= max) {
+      found.push(`${path}: listed in ALLOWED but not past ${max} lines: remove the entry`);
+    }
+  }
+  return found;
+}
+
+function trackedRustFiles() {
+  return execFileSync("git", ["ls-files", "-z", "--", "*.rs"], { encoding: "utf8" })
+    .split("\0")
+    .filter((path) => path.length > 0);
+}
+
+function main() {
+  const files = trackedRustFiles().map((path) => ({ path, lines: lineCount(readFileSync(path, "utf8")) }));
+  const found = problems(files);
+  if (found.length > 0) {
+    for (const problem of found) console.error(problem);
+    process.exit(1);
+  }
+  console.log(`${files.length} Rust files, none past ${MAX_LINES} lines`);
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  main();
+}

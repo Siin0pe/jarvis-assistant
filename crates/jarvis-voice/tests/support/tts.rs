@@ -95,7 +95,7 @@ impl Log {
 /// Encodes text as samples, one per character, so the output can tell
 /// which sentence it plays.
 fn encode(text: &str) -> Vec<f32> {
-    #[allow(
+    #[expect(
         clippy::cast_precision_loss,
         reason = "a char is at most 0x10FFFF, below f32's 2^24 exact integers"
     )]
@@ -103,7 +103,7 @@ fn encode(text: &str) -> Vec<f32> {
 }
 
 fn decode(samples: &[f32]) -> String {
-    #[allow(
+    #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
         reason = "the samples come from `encode`"
@@ -173,7 +173,7 @@ impl AudioOutput for FakeOutput {
             // Each block has its deadline from the sentence's start, as on a
             // sound card: a late wake-up does not add to the next one.
             played += chunk.len();
-            #[allow(clippy::cast_precision_loss, reason = "a test sentence is short")]
+            #[expect(clippy::cast_precision_loss, reason = "a test sentence is short")]
             let seconds = played as f64 / f64::from(speech.sample_rate);
             let deadline = start + Duration::from_secs_f64(seconds);
             std::thread::sleep(deadline.saturating_duration_since(Instant::now()));
@@ -189,7 +189,7 @@ pub(crate) fn speaker(min_sentence_chars: usize) -> (Speaker, Log, Receiver<()>)
 }
 
 /// A speaker with the fakes and hooks on the engine and the output.
-#[allow(clippy::expect_used, reason = "test helper")]
+#[expect(clippy::expect_used, reason = "test helper")]
 pub(crate) fn speaker_with(
     min_sentence_chars: usize,
     after_synthesis: Box<dyn FnMut(&str) + Send>,

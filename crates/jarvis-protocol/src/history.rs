@@ -42,7 +42,7 @@ impl HistoryCursor {
 
 /// A past conversation, as listed by `history.list` (EF-15).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct SessionSummary {
     /// Identifier, for `history.get`.

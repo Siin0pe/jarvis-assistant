@@ -88,7 +88,7 @@ impl IdleReport {
             }
         };
         let cores = self.machine.logical_cores.max(1);
-        #[allow(clippy::cast_precision_loss, reason = "a core count")]
+        #[expect(clippy::cast_precision_loss, reason = "a core count")]
         let machine_share = resources.cpu_mean_percent / cores as f64;
         let lines = [
             "# Listening chain at rest".to_owned(),

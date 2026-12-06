@@ -21,7 +21,8 @@ Run from the repository root.
 
 | Goal | Command |
 |---|---|
-| Install frontend dependencies | `npm install` |
+| Install frontend dependencies (also points git at `.githooks/`, so `git push` runs the local CI first) | `npm install` |
+| Run the whole local CI, as the `pre-push` hook does | `npm run ci` (`.github/scripts/local-ci.mjs`) |
 | Build the Rust workspace | `cargo build` |
 | Run the HUD in dev mode | `npm run tauri dev` |
 | Build the frontend only | `npm run build` |
@@ -31,7 +32,10 @@ Run from the repository root.
 | Run Rust doctests | `cargo test --doc --workspace --all-features` |
 | Build Rust docs | `cargo doc --workspace --no-deps --all-features` |
 | Type-check the frontend | `npm run check` (svelte-check) |
-| Check that no module imports one that imports it back | `node .github/scripts/check-module-cycles.mjs` ([cargo-modules](https://lib.rs/crates/cargo-modules) builds the graph; install it with `cargo install cargo-modules@0.28.0 --locked`) |
+| Check that no module imports one that imports it back, in every library and binary | `node .github/scripts/check-module-cycles.mjs` ([cargo-modules](https://lib.rs/crates/cargo-modules) builds the graph; install it with `cargo install cargo-modules@0.28.0 --locked`) |
+| Check that no Rust file passes 500 lines | `node .github/scripts/check-file-length.mjs` |
+| Test the CI scripts | `node --test .github/scripts/` |
+| Check dependencies (advisories, licenses, bans, sources) | `cargo deny --all-features check -D advisory-not-detected -D license-exception-not-encountered` ([cargo-deny](https://github.com/EmbarkStudios/cargo-deny); `cargo install cargo-deny --locked`) |
 | Audit npm dependencies | `npm audit` |
 | Download and check the models of `models.lock` | `cargo run -p jarvis-models -- fetch` (see [Models](#models)) |
 | Measure code coverage and open the HTML report (optional) | `cargo llvm-cov nextest --workspace --all-features --open` |
@@ -166,10 +170,10 @@ The `CI` workflow in `.github/workflows/ci.yml` runs on every pull request to `m
 
 | Job | Checks |
 |---|---|
-| Rust | Formatting, unused workspace dependencies, Clippy with warnings denied, module cycles (cargo-modules and `check-module-cycles.mjs`), tests (cargo-nextest), the voice model tests, doctests, documentation and generated protocol files |
+| Rust | Formatting, unused workspace dependencies, Clippy with warnings denied, module cycles (cargo-modules and `check-module-cycles.mjs`), file length (`check-file-length.mjs`), tests (cargo-nextest), the voice model tests, doctests, documentation and generated protocol files |
 | Frontend | `npm ci`, `npm run check` and `npm run build` |
 | MSRV | `cargo +1.92 check --workspace --all-targets --all-features --locked` |
-| Supply chain | Tauri version alignment and cargo-deny advisories, licenses, bans and sources |
+| Supply chain | Tests of the CI scripts, Tauri version alignment, pre-releases (ADR-0008, ADR-0040), and cargo-deny advisories, licenses, bans and sources, an ignored advisory or a license exception that no longer matches included |
 | Tauri build | `npm run tauri build`, including the NSIS bundle |
 
 The workflow pins Node through `.node-version` and third-party actions through full commit SHAs. Rust caches serve the Rust, MSRV and Tauri build jobs on every system and are saved only on `main`; the Supply chain job has no Cargo cache, and the npm cache stays enabled on the Frontend and Tauri build jobs only. The tests run with cargo-nextest (installed by `taiki-e/install-action` at a pinned version), which does not run doctests, so a separate `cargo test --doc` step runs them. The generated-file check fails on both modified and untracked files; run `cargo nextest run --workspace --all-features` and commit the result if it fails. The unused workspace dependency check appends `[workspace.lints.cargo] unused_workspace_dependencies = "deny"` to `Cargo.toml` for one `cargo fetch --locked --target x86_64-pc-windows-msvc`, then restores the file: Rust 1.92 does not know that table, so it is not committed.

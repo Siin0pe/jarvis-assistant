@@ -25,7 +25,7 @@ pub struct QuietHours {
 /// Every field is required on the wire: `settings.update` never resets a
 /// setting it left out. `config.toml` fills its missing keys with the
 /// defaults when it is read (`jarvis-storage`).
-#[allow(
+#[expect(
     clippy::struct_excessive_bools,
     reason = "independent on/off settings, one switch each on the settings screen"
 )]
@@ -104,7 +104,7 @@ impl Default for CoreSettings {
 
 /// A microphone (`audio.devices`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct AudioDevice {
     /// Stable identifier, for `CoreSettings::input_device`.

@@ -216,7 +216,7 @@ impl Engine for DrivenEngine {
         _context: TurnContext,
         cancel: CancellationToken,
     ) -> BoxStream<'static, EngineEvent> {
-        #[allow(
+        #[expect(
             clippy::disallowed_methods,
             reason = "a test fake: the test sends a few events of one turn"
         )]

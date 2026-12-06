@@ -143,7 +143,7 @@ async fn fetch(
     Ok(ExitCode::SUCCESS)
 }
 
-#[allow(
+#[expect(
     clippy::cast_precision_loss,
     reason = "a size shown to one decimal place"
 )]

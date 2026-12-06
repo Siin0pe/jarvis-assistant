@@ -54,7 +54,8 @@ pub struct SavedProfiles {
 #[serde(
     tag = "state",
     rename_all = "snake_case",
-    rename_all_fields = "camelCase"
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
 )]
 #[ts(export)]
 pub enum ModelHealth {

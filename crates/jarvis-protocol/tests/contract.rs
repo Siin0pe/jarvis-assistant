@@ -51,7 +51,7 @@ fn plan() -> ToolPlan {
 }
 
 #[test]
-#[allow(clippy::too_many_lines, reason = "one case per event")]
+#[expect(clippy::too_many_lines, reason = "one case per event")]
 fn events_use_spec_names() {
     let cases = [
         (

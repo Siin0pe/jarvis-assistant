@@ -21,7 +21,7 @@ enum Thread {
 
 struct Engine(Sender<(Thread, Priority)>);
 
-#[allow(clippy::unwrap_used, reason = "test fake")]
+#[expect(clippy::unwrap_used, reason = "test fake")]
 impl TtsEngine for Engine {
     fn synthesize(&mut self, _text: &str, _lang: Lang) -> Result<Speech, TtsError> {
         let priority = SystemPriority.current().unwrap();
@@ -35,7 +35,7 @@ impl TtsEngine for Engine {
 
 struct Output(Sender<(Thread, Priority)>);
 
-#[allow(clippy::unwrap_used, reason = "test fake")]
+#[expect(clippy::unwrap_used, reason = "test fake")]
 impl AudioOutput for Output {
     fn play(&mut self, _speech: &Speech, _stop: &CancellationToken) -> Result<(), OutputError> {
         let priority = SystemPriority.current().unwrap();

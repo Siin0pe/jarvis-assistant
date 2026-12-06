@@ -31,7 +31,7 @@ pub struct Line {
 impl Line {
     /// The line through `points`; `None` with fewer than two distinct x.
     #[must_use]
-    #[allow(
+    #[expect(
         clippy::cast_precision_loss,
         reason = "point counts stay far below 2^52"
     )]
@@ -96,7 +96,7 @@ impl LangSummary {
             .collect();
         let syntheses: Vec<&SentenceTiming> =
             answers.iter().flat_map(|a| a.syntheses.iter()).collect();
-        #[allow(
+        #[expect(
             clippy::cast_precision_loss,
             reason = "sentence lengths stay far below 2^52"
         )]

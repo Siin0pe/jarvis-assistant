@@ -93,7 +93,7 @@ impl ResourceMonitor {
     }
 }
 
-#[allow(
+#[expect(
     clippy::cast_precision_loss,
     reason = "memory in bytes and sample counts stay far below 2^52"
 )]

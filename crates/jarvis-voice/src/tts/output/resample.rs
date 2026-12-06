@@ -59,7 +59,7 @@ impl SentenceResampler {
 }
 
 #[cfg(test)]
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,
     reason = "test signals: small counts and samples in [-1, 1]"

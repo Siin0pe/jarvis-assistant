@@ -41,7 +41,7 @@ fn settings() -> SherpaSettings {
 }
 
 /// Seconds of speech of `text`, which must be audible.
-#[allow(clippy::unwrap_used, reason = "test helper")]
+#[expect(clippy::unwrap_used, reason = "test helper")]
 fn seconds(voices: &mut Voices, text: &str, lang: Lang) -> f32 {
     let speech = voices.synthesize(text, lang).unwrap();
     assert!(speech.samples.iter().all(|sample| sample.is_finite()));
@@ -49,7 +49,7 @@ fn seconds(voices: &mut Voices, text: &str, lang: Lang) -> f32 {
         speech.samples.iter().any(|sample| sample.abs() > 0.01),
         "silent"
     );
-    #[allow(clippy::cast_precision_loss, reason = "a sentence is short")]
+    #[expect(clippy::cast_precision_loss, reason = "a sentence is short")]
     let seconds = speech.samples.len() as f32 / speech.sample_rate as f32;
     seconds
 }

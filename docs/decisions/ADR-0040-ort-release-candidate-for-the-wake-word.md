@@ -1,6 +1,6 @@
 # ADR-0040: `ort` 2.0.0-rc.15, a release candidate, runs the openWakeWord models
 
-- Status: Proposed
+- Status: Accepted (by the human, 2026-12-06)
 - Date: 2026-12-06
 - Ticket: JAR-90
 - Makes an exception to: [ADR-0008](ADR-0008-dependency-version-policy.md) (stable releases only), for the `ort` and `ort-sys` crates only

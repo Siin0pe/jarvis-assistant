@@ -33,7 +33,7 @@ pub enum ValidationMode {
 
 /// One tool call of a [`ToolPlan`], as the user sees it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct PlannedCall {
     /// The call, with its path arguments already canonicalized by the gate:
@@ -64,7 +64,7 @@ pub struct PlannedCall {
 /// needs validation. A step of read-only calls with nothing to validate runs
 /// without a plan.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct ToolPlan {
     /// Identifier, answered by `permission.decide`.
@@ -89,7 +89,7 @@ pub struct ToolPlan {
 /// `allow_once`, "non" is `deny`; any other request interrupts the turn and
 /// starts a new one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct PermissionRequest {
     /// The plan announced just before; the calls with `needsValidation`

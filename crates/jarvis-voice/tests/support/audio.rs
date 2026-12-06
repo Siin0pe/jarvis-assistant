@@ -33,7 +33,7 @@ pub(crate) fn rms(x: &[f32]) -> f32 {
 /// # Panics
 ///
 /// If the file cannot be read or is at another rate.
-#[allow(clippy::expect_used, reason = "test helper")]
+#[expect(clippy::expect_used, reason = "test helper")]
 pub(crate) fn recording(path: &std::path::Path) -> Vec<f32> {
     let wave =
         sherpa_onnx::Wave::read(path.to_str().expect("UTF-8 path")).expect("the recording reads");

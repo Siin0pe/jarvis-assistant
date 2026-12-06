@@ -172,6 +172,10 @@ expect_used = "warn"
 print_stdout = "warn"
 print_stderr = "warn"
 allow_attributes_without_reason = "warn"
+# `#[expect(…, reason)]`, never `#[allow]`: an expectation that no longer
+# suppresses anything is reported (`unfulfilled_lint_expectations`), so a
+# stale exception cannot stay.
+allow_attributes = "warn"
 # AGENTS.md rules the compiler enforces (`clippy.toml` holds the lists):
 # `foo.rs` + `foo/bar.rs`, never `mod.rs`.
 mod_module_files = "warn"

@@ -1,0 +1,42 @@
+//! The ready-made phrases that confirm a direct command (JAR-114), in the
+//! language the user spoke. A leaf: the orchestrator's methods name it, so
+//! it imports none of them.
+
+use jarvis_protocol::Lang;
+
+/// A ready-made phrase that confirms a direct command.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Confirmation {
+    /// « pause »: listening stopped, the conversation is kept.
+    Paused,
+    /// « au revoir »: the conversation ended.
+    Goodbye,
+    /// « répète » or « plus court » before any answer.
+    NothingSaid,
+    /// « répète » while a turn runs.
+    StillAnswering,
+    /// « oui » to a card that names untrusted sources (ADR-0030).
+    OnScreen,
+}
+
+impl Confirmation {
+    /// The phrase, in `lang`.
+    pub(super) fn text(self, lang: Lang) -> &'static str {
+        match (self, lang) {
+            (Self::Paused, Lang::Fr) => "Je me mets en pause.",
+            (Self::Paused, Lang::En) => "Pausing.",
+            (Self::Goodbye, Lang::Fr) => "Au revoir.",
+            (Self::Goodbye, Lang::En) => "Goodbye.",
+            (Self::NothingSaid, Lang::Fr) => "Je n'ai encore rien répondu.",
+            (Self::NothingSaid, Lang::En) => "I haven't answered anything yet.",
+            (Self::StillAnswering, Lang::Fr) => "Je n'ai pas fini de répondre.",
+            (Self::StillAnswering, Lang::En) => "I'm not done answering yet.",
+            (Self::OnScreen, Lang::Fr) => {
+                "Cette étape suit un contenu venu de l'extérieur : confirme-la à l'écran."
+            }
+            (Self::OnScreen, Lang::En) => {
+                "This step follows content from outside: please confirm it on screen."
+            }
+        }
+    }
+}

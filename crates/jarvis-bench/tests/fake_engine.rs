@@ -17,7 +17,7 @@ use jarvis_bench::wav::{self, SAMPLE_RATE};
 use jarvis_bench::{Recognizer, Replayer};
 
 /// Two recordings of silence: what counts is the reference and the script.
-#[allow(clippy::unwrap_used, reason = "test helper")]
+#[expect(clippy::unwrap_used, reason = "test helper")]
 fn write_corpus(dir: &Path) {
     std::fs::write(
         dir.join(REFERENCE_FILE),

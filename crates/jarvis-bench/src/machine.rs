@@ -29,7 +29,7 @@ pub struct Machine {
 impl Machine {
     /// Reads the machine running the bench.
     #[must_use]
-    #[allow(
+    #[expect(
         clippy::cast_precision_loss,
         reason = "memory in bytes stays far below 2^52"
     )]

@@ -45,7 +45,7 @@ pub fn mix(speech: &[f32], utterances: &[(f64, f64)], noise: &Noise, snr_db: f64
         .iter()
         .zip(noise.samples.iter().cycle())
         .map(|(&s, &n)| {
-            #[allow(clippy::cast_possible_truncation, reason = "a sample in [-1, 1]")]
+            #[expect(clippy::cast_possible_truncation, reason = "a sample in [-1, 1]")]
             let mixed = (f64::from(s) + gain * f64::from(n)) as f32;
             mixed.clamp(-1.0, 1.0)
         })
@@ -53,7 +53,7 @@ pub fn mix(speech: &[f32], utterances: &[(f64, f64)], noise: &Noise, snr_db: f64
 }
 
 /// Mean square of the samples; 0 when there are none.
-#[allow(
+#[expect(
     clippy::cast_precision_loss,
     reason = "sample counts stay far below 2^52"
 )]

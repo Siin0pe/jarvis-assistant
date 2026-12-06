@@ -34,7 +34,7 @@ pub struct DelayStats {
 impl DelayStats {
     /// Statistics of `samples`; `None` when there is none.
     #[must_use]
-    #[allow(
+    #[expect(
         clippy::cast_precision_loss,
         reason = "delay counts stay far below 2^52"
     )]
@@ -53,7 +53,7 @@ impl DelayStats {
 }
 
 /// Percentile by linear interpolation over sorted values, not empty.
-#[allow(
+#[expect(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,

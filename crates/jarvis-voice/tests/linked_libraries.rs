@@ -5,7 +5,7 @@
 //! release must fail here, not later in a model the old code reads differently.
 
 /// The version of `sherpa-onnx-sys` that `Cargo.lock` holds.
-#[allow(clippy::expect_used, reason = "test helper")]
+#[expect(clippy::expect_used, reason = "test helper")]
 fn locked_sys_version() -> String {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../Cargo.lock");
     let lock: toml::Table = std::fs::read_to_string(path)

@@ -47,7 +47,7 @@ pub const EVENT_TYPES: &[&str] = &[
 
 /// An event with what every component needs to join logs (ENF-10).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct EventEnvelope {
     /// Increasing number, per core run: a gap means a lost event.
@@ -62,7 +62,7 @@ pub struct EventEnvelope {
 
 /// Events published by the core to the HUD, the CLI and the plugins.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
-#[serde(tag = "type", rename_all_fields = "camelCase")]
+#[serde(tag = "type", rename_all_fields = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub enum Event {
     /// A turn started. When another turn was running, its `turn.ended
@@ -277,7 +277,8 @@ pub enum Event {
 #[serde(
     tag = "view",
     rename_all = "snake_case",
-    rename_all_fields = "camelCase"
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
 )]
 #[ts(export)]
 pub enum HudView {

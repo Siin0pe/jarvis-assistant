@@ -48,7 +48,8 @@ pub enum Lang {
 #[serde(
     tag = "state",
     rename_all = "snake_case",
-    rename_all_fields = "camelCase"
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
 )]
 #[ts(export)]
 pub enum VoiceHealth {
@@ -68,7 +69,7 @@ pub enum VoiceHealth {
 /// (`VoiceLink::levels`): levels are continuous, so a stalled reader never
 /// queues them up.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct VoiceLevels {
     /// Microphone, 0 to 100.
@@ -83,7 +84,7 @@ pub struct VoiceLevels {
 /// owns every state and timer (8 s of silence, follow-up window) and calls
 /// `VoiceLink::set_listen_state`. The voice chain reports what it hears.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(tag = "type", rename_all_fields = "camelCase")]
+#[serde(tag = "type", rename_all_fields = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub enum VoiceEvent {
     /// Voice activity started while listening: inside a listening window,

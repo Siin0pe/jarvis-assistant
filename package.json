@@ -11,6 +11,8 @@
     "dev": "npm run dev -w jarvis-shell",
     "build": "npm run build -w jarvis-shell",
     "tauri": "npm run tauri -w jarvis-shell --",
-    "check": "npm run check -w jarvis-shell"
+    "check": "npm run check -w jarvis-shell",
+    "prepare": "node .github/scripts/install-hooks.mjs",
+    "ci": "node .github/scripts/local-ci.mjs"
   }
 }

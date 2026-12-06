@@ -231,7 +231,7 @@ mod tests {
     use super::*;
 
     fn tone(seconds: f64, rate: u32) -> Speech {
-        #[allow(
+        #[expect(
             clippy::cast_possible_truncation,
             clippy::cast_sign_loss,
             reason = "a few seconds of samples"

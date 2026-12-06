@@ -154,7 +154,7 @@ pub struct MockVoiceLink {
 
 impl Default for MockVoiceLink {
     fn default() -> Self {
-        #[allow(
+        #[expect(
             clippy::disallowed_methods,
             reason = "mirrors VoiceLink::take_events, unbounded on purpose (ADR-0029)"
         )]
