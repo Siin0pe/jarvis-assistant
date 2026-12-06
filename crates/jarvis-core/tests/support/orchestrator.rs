@@ -8,6 +8,7 @@
 )]
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use parking_lot::Mutex;
 use std::time::Duration;
@@ -53,6 +54,27 @@ pub(crate) struct FixedClock;
 impl Clock for FixedClock {
     fn now_ms(&self) -> u64 {
         NOW_MS
+    }
+}
+
+/// A clock at [`NOW_MS`] that the test moves by hand.
+#[derive(Debug)]
+pub(crate) struct ManualClock(AtomicU64);
+
+impl ManualClock {
+    pub(crate) fn new() -> Self {
+        Self(AtomicU64::new(NOW_MS))
+    }
+
+    /// Moves the clock `ms` forward.
+    pub(crate) fn advance(&self, ms: u64) {
+        self.0.fetch_add(ms, Ordering::SeqCst);
+    }
+}
+
+impl Clock for ManualClock {
+    fn now_ms(&self) -> u64 {
+        self.0.load(Ordering::SeqCst)
     }
 }
 
@@ -178,6 +200,28 @@ pub(crate) fn setup_engine_with_cards(
     sessions: Arc<SessionManager>,
     cards: Arc<FakeCards>,
 ) -> Arc<Orchestrator> {
+    setup_engine_clocked(
+        engine,
+        voice,
+        bus,
+        voice_output,
+        sessions,
+        cards,
+        Arc::new(FixedClock),
+    )
+}
+
+/// An orchestrator over `engine` and `voice`, publishing on `bus`,
+/// recording through `sessions`, its validation cards `cards`, on `clock`.
+pub(crate) fn setup_engine_clocked(
+    engine: Arc<dyn Engine>,
+    voice: Arc<MockVoiceLink>,
+    bus: EventBus,
+    voice_output: bool,
+    sessions: Arc<SessionManager>,
+    cards: Arc<FakeCards>,
+    clock: Arc<dyn Clock>,
+) -> Arc<Orchestrator> {
     Arc::new(Orchestrator::new(
         OrchestratorPorts {
             engine,
@@ -186,7 +230,7 @@ pub(crate) fn setup_engine_with_cards(
             cards,
             settings: Arc::new(MockSettingsStore::new(voice_output)),
             sessions,
-            clock: Arc::new(FixedClock),
+            clock,
         },
         bus,
         config(voice_output),

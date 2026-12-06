@@ -24,18 +24,17 @@ mod support;
 
 use std::collections::VecDeque;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use async_trait::async_trait;
 use fakes::{FakeGate, FakeTools, finished, text};
-use jarvis_core::{AgentLoop, Clock, EventBus, Orchestrator, OrchestratorPorts, SessionManager};
-use jarvis_protocol::mock::{MockSessionStore, MockSettingsStore, MockVoiceLink};
+use jarvis_core::{AgentLoop, Clock, EventBus, Orchestrator, SessionManager};
+use jarvis_protocol::mock::{MockSessionStore, MockVoiceLink};
 use jarvis_protocol::{
     AnswerStream, ChatError, ChatEvent, ChatModel, ChatRequest, Event, EventEnvelope, FinishReason,
     Lang, LatencyStats, TurnId, UserInput, VoiceEvent,
 };
 use support::{
-    FakeCards, FakeProfiles, NOW_MS, config, eventually, next, until, until_ended, wake,
+    FakeCards, ManualClock, eventually, next, setup_engine_clocked, until, until_ended, wake,
 };
 use tokio::sync::{Notify, broadcast};
 
@@ -47,28 +46,14 @@ const THINKING_MS: u64 = 300;
 const SYNTHESIS_MS: u64 = 250;
 /// The rest of the answer, after the first sound.
 const REST_MS: u64 = 1_000;
-/// End of speech to first sound: the measure ENF-01 asks for.
+/// End of speech to first sound, the measure ENF-01 asks for: the
+/// transcript, the thinking and the synthesis (400 + 300 + 250), written out
+/// so a change of one step's time shows in the expected value.
 const FIRST_WORD_MS: u32 = 950;
 
-/// A clock the test moves by hand.
-#[derive(Debug)]
-struct ManualClock(AtomicU64);
-
-impl ManualClock {
-    fn advance(&self, ms: u64) {
-        self.0.fetch_add(ms, Ordering::SeqCst);
-    }
-}
-
-impl Clock for ManualClock {
-    fn now_ms(&self) -> u64 {
-        self.0.load(Ordering::SeqCst)
-    }
-}
-
-/// A model that thinks for [`THINKING_MS`] on `clock`, streams `events`,
-/// then waits for `release` before it finishes: the turn is still running
-/// when the voice starts speaking.
+/// A model that thinks for [`THINKING_MS`] on `clock` when asked, streams
+/// `events`, then waits for `release` before it finishes: the turn is still
+/// running when the voice starts speaking.
 struct HeldModel {
     events: Vec<ChatEvent>,
     release: Arc<Notify>,
@@ -78,17 +63,15 @@ struct HeldModel {
 struct HeldAnswer {
     events: VecDeque<ChatEvent>,
     release: Option<Arc<Notify>>,
-    /// Moved forward by [`THINKING_MS`] before the first event, once.
-    thinking: Option<Arc<ManualClock>>,
 }
 
 #[async_trait]
 impl ChatModel for HeldModel {
     async fn chat(&self, _request: &ChatRequest) -> Result<Box<dyn AnswerStream>, ChatError> {
+        self.clock.advance(THINKING_MS);
         Ok(Box::new(HeldAnswer {
             events: self.events.clone().into(),
             release: Some(self.release.clone()),
-            thinking: Some(self.clock.clone()),
         }))
     }
 }
@@ -96,9 +79,6 @@ impl ChatModel for HeldModel {
 #[async_trait]
 impl AnswerStream for HeldAnswer {
     async fn next(&mut self) -> Result<Option<ChatEvent>, ChatError> {
-        if let Some(clock) = self.thinking.take() {
-            clock.advance(THINKING_MS);
-        }
         // Holds before the last event (the end of the answer). The handle
         // is cleared only once the wait is over: a call dropped while it
         // waits holds again when called anew.
@@ -121,13 +101,13 @@ struct Setup {
     release: Arc<Notify>,
 }
 
-/// An orchestrator over the real loop and `model`'s answer, the mock
-/// voice speaking, on a clock at [`NOW_MS`].
-fn setup(answer: Vec<ChatEvent>) -> Setup {
+/// An orchestrator over the real loop and [`answer`], the mock voice
+/// speaking, on a manual clock.
+fn setup() -> Setup {
     let release = Arc::new(Notify::new());
-    let clock = Arc::new(ManualClock(AtomicU64::new(NOW_MS)));
+    let clock = Arc::new(ManualClock::new());
     let model = Arc::new(HeldModel {
-        events: answer,
+        events: answer(),
         release: release.clone(),
         clock: clock.clone(),
     });
@@ -136,19 +116,15 @@ fn setup(answer: Vec<ChatEvent>) -> Setup {
     let history = Arc::new(MockSessionStore::new());
     let bus = EventBus::new();
     let events = bus.subscribe();
-    let orchestrator = Arc::new(Orchestrator::new(
-        OrchestratorPorts {
-            engine: Arc::new(engine),
-            voice: voice.clone(),
-            profiles: Arc::new(FakeProfiles::new()),
-            cards: Arc::new(FakeCards::default()),
-            settings: Arc::new(MockSettingsStore::new(true)),
-            sessions: Arc::new(SessionManager::new(history.clone())),
-            clock: clock.clone(),
-        },
+    let orchestrator = setup_engine_clocked(
+        Arc::new(engine),
+        voice.clone(),
         bus,
-        config(true),
-    ));
+        true,
+        Arc::new(SessionManager::new(history.clone())),
+        Arc::new(FakeCards::default()),
+        clock.clone(),
+    );
     Setup {
         orchestrator,
         events,
@@ -223,20 +199,18 @@ fn ended_latency(ended: &[EventEnvelope]) -> LatencyStats {
 /// The turn as the history store recorded it, once it holds `wanted`.
 async fn recorded(s: &Setup, wanted: Option<u32>) -> LatencyStats {
     let session_id = s.orchestrator.session().id;
-    let history = s.history.clone();
-    let latency = move || {
-        history
+    let latency = || {
+        s.history
             .session(&session_id)
             .and_then(|session| session.turns.first().and_then(|turn| turn.latency))
     };
-    let found = latency.clone();
-    eventually(move || found().is_some_and(|latency| latency.first_word_ms == wanted)).await;
+    eventually(|| latency().is_some_and(|latency| latency.first_word_ms == wanted)).await;
     latency().unwrap()
 }
 
 #[tokio::test]
 async fn the_first_word_is_measured_from_the_end_of_speech_to_the_first_sound() {
-    let mut s = setup(answer());
+    let mut s = setup();
     let _listener = s.orchestrator.listen().unwrap();
     let turn_id = ask_aloud(&mut s).await;
     first_sound(&mut s, &turn_id).await;
@@ -254,7 +228,7 @@ async fn the_first_word_is_measured_from_the_end_of_speech_to_the_first_sound() 
 
 #[tokio::test]
 async fn a_first_sound_after_the_turn_ended_is_measured_from_the_end_of_speech() {
-    let mut s = setup(answer());
+    let mut s = setup();
     let _listener = s.orchestrator.listen().unwrap();
     let turn_id = ask_aloud(&mut s).await;
 
