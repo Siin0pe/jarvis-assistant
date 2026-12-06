@@ -158,7 +158,11 @@ impl std::fmt::Debug for SessionManager {
 
 /// The writes waiting, and whether a task is writing them.
 struct Writes {
-    /// One entry per turn, its turn shared with the session.
+    /// One entry per turn, its turn shared with the session. Not bounded,
+    /// on purpose: it grows by one turn per request, at the pace of speech,
+    /// and only while the store fails; a turn dropped to bound it would be
+    /// lost from the history for good (AGENTS.md, « A background write that
+    /// fails is kept for a retry »).
     waiting: Mutex<VecDeque<(SessionHead, Arc<Turn>)>>,
     /// `true` while no writer runs (a failed write may still wait); changed
     /// only under `waiting`'s lock.

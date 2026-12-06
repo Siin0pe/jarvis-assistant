@@ -98,7 +98,7 @@ pub enum TurnStatus {
 /// Latency measures of a turn, in milliseconds from the end of the request:
 /// end of speech (`voice.final`) or the command's arrival.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct LatencyStats {
     /// First text delta from the model.
@@ -111,7 +111,7 @@ pub struct LatencyStats {
 
 /// One request and its answer.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct Turn {
     /// Identifier.
@@ -196,7 +196,7 @@ impl Turn {
 
 /// A conversation. Paused, resumed and closed by the core (EF-26, EF-27).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct Session {
     /// Identifier.

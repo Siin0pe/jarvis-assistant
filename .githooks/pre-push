@@ -1,0 +1,5 @@
+#!/bin/sh
+# Runs the whole local CI before a push (AGENTS.md, « Commands »).
+# Never bypass it with `git push --no-verify` (AGENTS.md, « Checks are never
+# bypassed »): fix what fails.
+exec node .github/scripts/local-ci.mjs

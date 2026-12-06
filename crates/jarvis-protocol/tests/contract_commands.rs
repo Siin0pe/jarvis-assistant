@@ -17,7 +17,7 @@ mod wire;
 use wire::type_of;
 
 #[test]
-#[allow(clippy::too_many_lines, reason = "one case per command")]
+#[expect(clippy::too_many_lines, reason = "one case per command")]
 fn commands_use_spec_names() {
     let plugin = || PluginId::new("jarvis.mail");
     let cases = [

@@ -24,7 +24,7 @@ mod windows {
         }
     }
 
-    #[allow(clippy::unwrap_used, reason = "test helper")]
+    #[expect(clippy::unwrap_used, reason = "test helper")]
     async fn run(words: &[&str]) -> ProcessExit {
         let mut process = SystemLauncher.launch(&spec(words)).await.unwrap();
         tokio::time::timeout(Duration::from_secs(10), process.wait())
@@ -141,7 +141,7 @@ mod unix {
     /// reader never sees half of it.
     const WRITE_PID: &str = r#"echo "$PID" > "$0.tmp" && mv "$0.tmp" "$0""#;
 
-    #[allow(clippy::unwrap_used, reason = "test helper")]
+    #[expect(clippy::unwrap_used, reason = "test helper")]
     async fn run(script: &str) -> ProcessExit {
         let mut process = SystemLauncher.launch(&spec(script, &[])).await.unwrap();
         tokio::time::timeout(Duration::from_secs(10), process.wait())
@@ -165,7 +165,7 @@ mod unix {
     }
 
     /// Whether a process with this id exists (`kill -0` sends no signal).
-    #[allow(clippy::unwrap_used, reason = "test helper")]
+    #[expect(clippy::unwrap_used, reason = "test helper")]
     async fn alive(pid: u32) -> bool {
         tokio::process::Command::new("kill")
             .args(["-0", &pid.to_string()])
@@ -189,7 +189,7 @@ mod unix {
     }
 
     /// Reads the process id the script writes to `file`, for 10 s at most.
-    #[allow(clippy::unwrap_used, reason = "test helper")]
+    #[expect(clippy::unwrap_used, reason = "test helper")]
     async fn read_pid(file: &Path) -> u32 {
         let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
         while tokio::time::Instant::now() < deadline {
@@ -216,7 +216,6 @@ mod unix {
     }
 
     #[tokio::test]
-    #[allow(clippy::unwrap_used, reason = "test")]
     async fn kill_stops_the_process() {
         let mut process = SystemLauncher.launch(&spec("sleep 30", &[])).await.unwrap();
         // `sleep 30` runs 30 s: stopped within 10 s means it was killed.
@@ -227,7 +226,6 @@ mod unix {
     }
 
     #[tokio::test]
-    #[allow(clippy::unwrap_used, reason = "test")]
     async fn dropping_the_process_kills_its_whole_tree() {
         // `sh` starts `sleep`: `kill_on_drop` alone kills `sh`, only killing
         // the group kills `sleep` too.
@@ -248,7 +246,6 @@ mod unix {
     }
 
     #[tokio::test]
-    #[allow(clippy::unwrap_used, reason = "test")]
     async fn wait_kills_what_the_server_left_behind() {
         // `sh` starts `sleep` and exits: the group outlives its leader, and
         // `sleep` keeps the error output open, so `wait` would also hang.
@@ -271,7 +268,6 @@ mod unix {
     }
 
     #[tokio::test]
-    #[allow(clippy::unwrap_used, reason = "test")]
     async fn kill_after_the_server_exited_succeeds() {
         let mut process = SystemLauncher.launch(&spec("exit 0", &[])).await.unwrap();
         // Nothing waits for it: the leader stays a zombie, the only member of
@@ -297,7 +293,6 @@ mod unix {
     /// process of its own and kills. Returns at once when run by `cargo test`.
     #[cfg(target_os = "linux")]
     #[tokio::test]
-    #[allow(clippy::unwrap_used, reason = "test")]
     async fn jarvis_to_kill() {
         let Some(file) = std::env::var_os(PID_FILE_ENV) else {
             return;
@@ -312,7 +307,6 @@ mod unix {
 
     #[cfg(target_os = "linux")]
     #[tokio::test]
-    #[allow(clippy::unwrap_used, reason = "test")]
     async fn dies_with_jarvis() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("pid");
@@ -336,7 +330,6 @@ mod unix {
 
     #[cfg(target_os = "linux")]
     #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
-    #[allow(clippy::unwrap_used, reason = "test")]
     async fn outlives_the_thread_that_launched_it() {
         // The kernel ties the death signal to the starting thread: started
         // from this short-lived thread, the process would die with it.

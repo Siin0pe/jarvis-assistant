@@ -157,7 +157,7 @@ pub struct NoiseCounts {
 impl NoiseCounts {
     /// Speech starts per minute of audio.
     #[must_use]
-    #[allow(
+    #[expect(
         clippy::cast_precision_loss,
         reason = "trigger counts stay far below 2^52"
     )]
@@ -250,7 +250,7 @@ mod tests {
     }
 
     fn at(frame: usize) -> f64 {
-        #[allow(clippy::cast_precision_loss, reason = "small test values")]
+        #[expect(clippy::cast_precision_loss, reason = "small test values")]
         let frame = frame as f64;
         frame * FRAME_SECONDS
     }

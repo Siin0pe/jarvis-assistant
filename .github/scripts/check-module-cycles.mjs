@@ -1,5 +1,8 @@
-// Fails when the modules of a library crate import each other in a cycle,
-// even through a third (AGENTS.md, « Split by dependency too »).
+// Fails when the modules of a crate's library or binary import each other in
+// a cycle, even through a third (AGENTS.md, « Split by dependency too »), and
+// when an accepted cycle of `ALLOWED` is no longer found: an exception that
+// no longer applies is removed, as `#[expect]` reports a lint that no longer
+// fires.
 //
 // cargo-modules builds the graph with rust-analyzer, so `use super::*`,
 // re-exports and macros are resolved. Its own `--acyclic` flag is not used:
@@ -15,35 +18,27 @@ import { fileURLToPath } from "node:url";
 const USES = /^\s*"([^"]+)"\s*->\s*"([^"]+)"\s*\[label="uses"/;
 
 /**
- * Cycles accepted, each with its reason, as an `#[allow(…, reason)]` is.
- * A child that holds an `impl` block of its parent's type, split by domain,
- * names that type: AGENTS.md's one exception (Module layout).
+ * Cycles accepted, each with its reason, as an `#[expect(…, reason)]` is:
+ * `{ modules: ["app::a", "app::a::b"], reason: "…" }`. None today: a child
+ * that holds an `impl` block of its parent's type, AGENTS.md's one
+ * exception (Module layout), forms no cycle while the parent uses nothing
+ * of the child; the types they share go in a leaf (`permissions/card.rs`).
  */
-export const ALLOWED = [
-  {
-    modules: ["jarvis_core::permissions", "jarvis_core::permissions::card"],
-    reason: "card.rs is `impl PermissionGate` split by domain: it imports the gate's type only",
-  },
-  {
-    modules: ["jarvis_core::orchestrator", "jarvis_core::orchestrator::direct"],
-    reason: "direct.rs is `impl Orchestrator` split by domain (the direct commands, JAR-114): it imports the orchestrator's type only",
-  },
-  {
-    modules: ["jarvis_storage::database", "jarvis_storage::database::history"],
-    reason: "history.rs is `impl Database` split by domain: it imports the type and its sibling sql",
-  },
-  {
-    modules: ["jarvis_voice::stt", "jarvis_voice::stt::transducer"],
-    reason: "temporary: transducer.rs imports the parent's SttError and Transcript; #76 moves them to stt/ports.rs, then remove this entry",
-  },
-];
+export const ALLOWED = [];
+
+/** Whether `cycle`, sorted, is the cycle of `modules`. */
+function sameCycle(modules, cycle) {
+  return modules.length === cycle.length && [...modules].sort().every((module, i) => module === cycle[i]);
+}
 
 /** Whether `cycle` is one of `allowed`. */
 export function isAllowed(cycle, allowed = ALLOWED) {
-  return allowed.some(
-    ({ modules }) =>
-      modules.length === cycle.length && [...modules].sort().every((module, i) => module === cycle[i]),
-  );
+  return allowed.some(({ modules }) => sameCycle(modules, cycle));
+}
+
+/** The entries of `allowed` that match none of `cycles`, found in every crate. */
+export function unusedAllowed(cycles, allowed = ALLOWED) {
+  return allowed.filter(({ modules }) => !cycles.some((cycle) => sameCycle(modules, cycle)));
 }
 
 /** The « uses » edges of a cargo-modules DOT graph, as [from, to] pairs. */
@@ -122,26 +117,41 @@ function isLibrary(kind) {
   return ["lib", "rlib", "dylib", "cdylib", "staticlib"].includes(kind);
 }
 
-/** The workspace's packages that have a library target. */
-function libraryPackages() {
+/**
+ * The library and binary targets of the workspace's packages, each with the
+ * cargo-modules option that selects it and its root module's name.
+ */
+export function moduleTargets(packages) {
+  return packages.flatMap((pkg) =>
+    pkg.targets.flatMap((target) => {
+      const root = target.name.replaceAll("-", "_");
+      if (target.kind.some(isLibrary)) {
+        return [{ name: `${pkg.name} (lib)`, pkg: pkg.name, select: ["--lib"], root }];
+      }
+      if (target.kind.includes("bin")) {
+        return [{ name: `${pkg.name} (bin ${target.name})`, pkg: pkg.name, select: ["--bin", target.name], root }];
+      }
+      return [];
+    }),
+  );
+}
+
+function workspaceTargets() {
   const metadata = JSON.parse(
     execFileSync("cargo", ["metadata", "--no-deps", "--format-version", "1"], { encoding: "utf8" }),
   );
-  return metadata.packages
-    .map((pkg) => ({ pkg, lib: pkg.targets.find((target) => target.kind.some(isLibrary)) }))
-    .filter(({ lib }) => lib !== undefined)
-    .map(({ pkg, lib }) => ({ name: pkg.name, root: lib.name.replaceAll("-", "_") }));
+  return moduleTargets(metadata.packages);
 }
 
-function moduleGraph(packageName) {
+function moduleGraph({ pkg, select }) {
   return execFileSync(
     "cargo",
     [
       "modules",
       "dependencies",
-      "--lib",
+      ...select,
       "-p",
-      packageName,
+      pkg,
       "--all-features",
       "--no-owns",
       "--no-fns",
@@ -156,25 +166,33 @@ function moduleGraph(packageName) {
 
 function main() {
   let failed = false;
-  for (const { name, root } of libraryPackages()) {
-    const cycles = findCycles(parseUses(moduleGraph(name)), root);
+  const found = [];
+  for (const target of workspaceTargets()) {
+    const cycles = findCycles(parseUses(moduleGraph(target)), target.root);
+    found.push(...cycles);
     const refused = cycles.filter((cycle) => !isAllowed(cycle));
     for (const cycle of cycles.filter((cycle) => isAllowed(cycle))) {
-      console.log(`${name}: allowed: ${cycle.join(" <-> ")}`);
+      console.log(`${target.name}: allowed: ${cycle.join(" <-> ")}`);
     }
     if (refused.length === 0) {
-      console.log(`${name}: no module cycle`);
+      console.log(`${target.name}: no module cycle`);
       continue;
     }
     failed = true;
     for (const cycle of refused) {
-      console.error(`${name}: modules that import each other: ${cycle.join(" <-> ")}`);
+      console.error(`${target.name}: modules that import each other: ${cycle.join(" <-> ")}`);
     }
   }
   if (failed) {
     console.error(
       "Put the vocabulary they share in a leaf module both import (AGENTS.md, « Split by dependency too »).",
     );
+  }
+  for (const { modules } of unusedAllowed(found)) {
+    failed = true;
+    console.error(`allowed cycle no longer found, remove it from ALLOWED: ${modules.join(" <-> ")}`);
+  }
+  if (failed) {
     process.exit(1);
   }
 }

@@ -26,7 +26,7 @@ pub enum NoticeLevel {
 /// of `jarvis.reminders`, a new mail). Shown as a toast; said aloud when `spoken`, outside quiet hours,
 /// voice on, once no turn runs and the user is not speaking.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct Notice {
     /// Identifier.

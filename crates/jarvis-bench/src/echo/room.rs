@@ -30,7 +30,7 @@ impl Room {
         let mut response = vec![0.0; delay + 1 + tail];
         response[delay] = 1.0;
         // -60 dB over the tail: amplitude 10^(-3 n / tail).
-        #[allow(
+        #[expect(
             clippy::cast_precision_loss,
             reason = "a tail of a few seconds of samples"
         )]
@@ -42,7 +42,7 @@ impl Room {
             state ^= state >> 17;
             state ^= state << 5;
             let uniform = f64::from(state) / f64::from(u32::MAX) * 2.0 - 1.0;
-            #[allow(clippy::cast_possible_truncation, reason = "a sample in [-1, 1]")]
+            #[expect(clippy::cast_possible_truncation, reason = "a sample in [-1, 1]")]
             {
                 *sample = (uniform * envelope) as f32;
             }

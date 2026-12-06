@@ -407,7 +407,7 @@ fn to_rate(samples: &[f32], rate: u32) -> Vec<f32> {
     let len = samples.len() as u64 * u64::from(rate) / u64::from(from);
     (0..len)
         .map(|i| {
-            #[allow(
+            #[expect(
                 clippy::cast_precision_loss,
                 clippy::cast_possible_truncation,
                 clippy::cast_sign_loss,

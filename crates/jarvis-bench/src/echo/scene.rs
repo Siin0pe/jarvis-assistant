@@ -76,7 +76,7 @@ impl Scene {
             1.0
         };
         let len = echo.len().max(voice_at + voice.len());
-        #[allow(clippy::cast_possible_truncation, reason = "a gain near 1")]
+        #[expect(clippy::cast_possible_truncation, reason = "a gain near 1")]
         let echo_gain = echo_gain as f32;
         let mut voice_part = vec![0.0_f32; len];
         voice_part[voice_at..voice_at + voice.len()].copy_from_slice(voice);
@@ -161,7 +161,7 @@ fn clip(range: Range<usize>, len: usize) -> Range<usize> {
 
 /// Mean square of `samples`; 0 when there are none.
 #[must_use]
-#[allow(
+#[expect(
     clippy::cast_precision_loss,
     reason = "sample counts stay far below 2^52"
 )]
@@ -187,7 +187,7 @@ fn white_noise(len: usize, rms: f64) -> Vec<f32> {
             state ^= state >> 17;
             state ^= state << 5;
             let uniform = f64::from(state) / f64::from(u32::MAX) * 2.0 - 1.0;
-            #[allow(clippy::cast_possible_truncation, reason = "a sample in [-1, 1]")]
+            #[expect(clippy::cast_possible_truncation, reason = "a sample in [-1, 1]")]
             let sample = (uniform * amplitude) as f32;
             sample
         })
@@ -198,7 +198,7 @@ fn white_noise(len: usize, rms: f64) -> Vec<f32> {
 mod tests {
     use super::*;
 
-    #[allow(clippy::cast_precision_loss, reason = "a test signal of a few seconds")]
+    #[expect(clippy::cast_precision_loss, reason = "a test signal of a few seconds")]
     fn tone(len: usize) -> Vec<f32> {
         (0..len).map(|i| (i as f32 * 0.05).sin() * 0.3).collect()
     }

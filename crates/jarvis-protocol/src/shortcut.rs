@@ -96,7 +96,7 @@ pub enum ShortcutState {
 /// One global shortcut as the settings show it (`shortcuts.state`,
 /// `shortcut.list`).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct ShortcutStatus {
     /// What it does.

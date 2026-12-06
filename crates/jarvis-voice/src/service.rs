@@ -74,7 +74,7 @@ impl VoiceServiceClient {
     /// A voice chain on `parts`, not started.
     #[must_use]
     pub fn new(parts: Arc<dyn VoiceParts>) -> Self {
-        #[allow(
+        #[expect(
             clippy::disallowed_methods,
             reason = "VoiceLink::take_events is unbounded on purpose (ADR-0029): the voice sends a few events per sentence and must never wait"
         )]

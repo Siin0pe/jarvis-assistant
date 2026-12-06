@@ -97,7 +97,6 @@ const READ: usize = SAMPLE_RATE as usize / 50;
 /// intelligible but changes its waveform; the word error rate is the
 /// bench's (`docs/research/echo-bench.md`).
 #[test]
-#[allow(clippy::print_stdout, reason = "the measures, shown with --no-capture")]
 fn the_echo_is_strongly_reduced_and_the_voice_kept() {
     let sources = Sources::load();
     for voice_to_echo_db in [0.0, -10.0] {

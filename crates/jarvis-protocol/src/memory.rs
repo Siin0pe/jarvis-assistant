@@ -18,7 +18,7 @@ pub enum MemoryKind {
 
 /// One remembered item, shown and erasable in the settings.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct MemoryItem {
     /// Identifier.

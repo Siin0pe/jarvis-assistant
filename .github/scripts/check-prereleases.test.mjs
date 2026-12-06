@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { isPrerelease, refusedPrereleases } from "./check-prereleases.mjs";
+import { isPrerelease, refusedPrereleases, unusedExceptions } from "./check-prereleases.mjs";
 
 /** Packages as `cargo metadata` lists them. */
 const PACKAGES = [
@@ -30,4 +30,14 @@ test("refuses another pre-release", () => {
 test("refuses the exception at another release candidate", () => {
   const packages = [{ name: "ort", version: "2.0.0-rc.16" }, ...PACKAGES.slice(1)];
   assert.deepEqual(refusedPrereleases(packages), ["ort 2.0.0-rc.16"]);
+});
+
+test("an exception that is locked is used", () => {
+  assert.deepEqual(unusedExceptions(PACKAGES), []);
+});
+
+test("an exception no longer locked is reported", () => {
+  const stable = [{ name: "ort", version: "2.0.0" }, { name: "ort-sys", version: "2.0.0" }];
+  assert.deepEqual(unusedExceptions(stable), ["ort 2.0.0-rc.15", "ort-sys 2.0.0-rc.15"]);
+  assert.deepEqual(unusedExceptions(PACKAGES.slice(2)), ["ort 2.0.0-rc.15", "ort-sys 2.0.0-rc.15"]);
 });

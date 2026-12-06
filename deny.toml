@@ -1,9 +1,9 @@
 [advisories]
 yanked = "deny"
-ignore = [
-    # Informational, no vulnerability: only `rolling-file` (JAR-60) uses chrono.
-    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained, only through rolling-file; replaced in JAR-119" },
-]
+# Each entry needs its reason; CI runs `cargo deny` with
+# `-D advisory-not-detected`, so an entry that no longer matches a locked
+# crate fails the check and goes.
+ignore = []
 
 [licenses]
 unused-allowed-license = "deny"

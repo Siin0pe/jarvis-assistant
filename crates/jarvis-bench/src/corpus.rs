@@ -285,7 +285,7 @@ pub fn reference_words(utterances: &[Utterance]) -> Vec<ReferenceWord> {
 /// proportion to their lengths; the last one ends exactly at its `end`.
 /// The reference and the fake engine both estimate word ends with it.
 #[must_use]
-#[allow(
+#[expect(
     clippy::cast_precision_loss,
     reason = "character counts stay far below 2^52"
 )]

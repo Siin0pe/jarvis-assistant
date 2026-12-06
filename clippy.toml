@@ -13,5 +13,5 @@ disallowed-types = [
     { path = "std::sync::RwLock", reason = "parking_lot::RwLock: no poisoning on panic (AGENTS.md, ADR-0018)" },
 ]
 disallowed-methods = [
-    { path = "tokio::sync::mpsc::unbounded_channel", reason = "bound every queue (ADR-0027, ADR-0029): mpsc::channel(n), or an #[allow] that says why this one may grow" },
+    { path = "tokio::sync::mpsc::unbounded_channel", reason = "bound every queue (ADR-0027, ADR-0029): mpsc::channel(n), or an #[expect] that says why this one may grow" },
 ]

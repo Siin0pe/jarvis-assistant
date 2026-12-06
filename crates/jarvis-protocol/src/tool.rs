@@ -9,7 +9,7 @@ use crate::verdict::Decision;
 
 /// A tool as the model sees it (from the plugin's MCP `tools/list`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct ToolSpec {
     /// Unique name, for example `docx.edit`.
@@ -25,7 +25,7 @@ pub struct ToolSpec {
 /// `arguments` stays untyped here; a tool parses them into its own struct
 /// before anything runs (ADR-0007).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct ToolCall {
     /// Identifier.
@@ -45,7 +45,7 @@ pub struct ToolCall {
 
 /// The result of a tool call, as sent back to the model.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct ToolResult {
     /// The call it answers.
@@ -78,7 +78,8 @@ pub struct Undo {
 #[serde(
     tag = "type",
     rename_all = "snake_case",
-    rename_all_fields = "camelCase"
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
 )]
 #[ts(export)]
 pub enum ToolContent {

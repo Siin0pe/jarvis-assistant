@@ -37,7 +37,7 @@ fn model_dir() -> PathBuf {
 }
 
 /// The model, loaded as Jarvis loads it, on this test's thread.
-#[allow(clippy::unwrap_used, reason = "test helper")]
+#[expect(clippy::unwrap_used, reason = "test helper")]
 fn transducer() -> StreamingTransducer {
     let dir = model_dir();
     assert_eq!(
@@ -55,7 +55,7 @@ fn wav(name: &str) -> Vec<f32> {
 /// Feeds `samples` in blocks of `block`, then 1.5 s of silence (more than
 /// the 800 ms end silence, less than the 2.4 s of rule 1), then ends the
 /// audio; returns every transcript in order.
-#[allow(clippy::unwrap_used, reason = "test helper")]
+#[expect(clippy::unwrap_used, reason = "test helper")]
 fn replay(engine: &mut impl SttEngine, samples: &[f32], block: usize) -> Vec<Transcript> {
     let silence = vec![0.0; SAMPLE_RATE as usize * 3 / 2];
     let mut out = Vec::new();
@@ -142,7 +142,7 @@ fn the_final_text_does_not_depend_on_how_the_audio_is_cut() {
 /// Processor time this process used so far, from `/proc/self/stat`
 /// (`utime` and `stime`, in clock ticks, `proc_pid_stat(5)`).
 #[cfg(target_os = "linux")]
-#[allow(clippy::unwrap_used, reason = "test helper")]
+#[expect(clippy::unwrap_used, reason = "test helper")]
 fn process_cpu() -> Duration {
     let stat = std::fs::read_to_string("/proc/self/stat").unwrap();
     // The fields after the command name, which ends with the last `)`.

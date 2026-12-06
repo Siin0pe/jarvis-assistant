@@ -19,6 +19,7 @@ use crate::sessions::SessionManager;
 
 mod commands;
 mod config;
+mod confirmation;
 mod direct;
 mod ports;
 mod sessions;
