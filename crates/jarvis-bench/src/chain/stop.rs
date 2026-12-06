@@ -13,7 +13,7 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
 use jarvis_protocol::{TurnId, VoiceEvent};
-use jarvis_voice::{Speaker, SpeakerError, SpeakerSettings, TtsEngine};
+use jarvis_voice::{AudioOutput, Speaker, SpeakerError, SpeakerSettings, TtsEngine};
 use serde::{Deserialize, Serialize};
 
 use super::device::{DeviceError, PacedDevice};
@@ -100,14 +100,28 @@ pub fn measure_stops(
     settings: &SpeakerSettings,
     plan: &StopPlan,
 ) -> Result<StopRun, StopError> {
+    let device = PacedDevice::start(sample_rate, plan.device_buffer)?;
+    let output = Box::new(device.output());
+    run_stops(engine, &device, output, answers, settings, plan)
+}
+
+/// [`measure_stops`] on `device`, played through `output`: a test puts a
+/// slow output between the queue and the device.
+fn run_stops(
+    engine: Box<dyn TtsEngine>,
+    device: &PacedDevice,
+    output: Box<dyn AudioOutput>,
+    answers: &[Answer],
+    settings: &SpeakerSettings,
+    plan: &StopPlan,
+) -> Result<StopRun, StopError> {
     if answers.is_empty() {
         return Err(StopError::NoAnswer);
     }
-    let device = PacedDevice::start(sample_rate, plan.device_buffer)?;
     // Unbounded: the queue sends two events per answer, at the pace of
     // speech, and its playback thread must never wait for the bench.
     let (events, heard) = mpsc::channel();
-    let speaker = Speaker::start(engine, Box::new(device.output()), settings, move |event| {
+    let speaker = Speaker::start(engine, output, settings, move |event| {
         if events.send((event, Instant::now())).is_err() {
             tracing::debug!("the bench stopped listening");
         }
@@ -115,10 +129,16 @@ pub fn measure_stops(
     let mut trials = Vec::with_capacity(plan.trials);
     for (trial, answer) in answers.iter().cycle().take(plan.trials).enumerate() {
         let turn_id = TurnId::new(format!("stop-{trial}"));
+        let sounded_before = device.last_sound();
         for sentence in &answer.sentences {
             speaker.speak(sentence.clone(), turn_id.clone(), answer.lang)?;
         }
-        let first_sound = wait_for(&heard, &turn_id, Awaited::Started, trial, plan.timeout)?;
+        wait_for(&heard, &turn_id, Awaited::Started, trial, plan.timeout)?;
+        // `tts.started` goes out just before the playback thread writes the
+        // audio: on a loaded machine that thread can wait longer than the
+        // stop's delay, and the stop then fell before any sound (macOS CI,
+        // 0.35 s). The first sound is the device's.
+        let first_sound = wait_for_sound(device, sounded_before, trial, plan.timeout)?;
         let after = stop_after(trial, plan.earliest, plan.latest);
         std::thread::sleep((first_sound + after).saturating_duration_since(Instant::now()));
         let stopped_at = Instant::now();
@@ -155,6 +175,31 @@ fn stop_after(trial: usize, earliest: Duration, latest: Duration) -> Duration {
     #[expect(clippy::cast_precision_loss, reason = "trial counts stay small")]
     let fraction = (trial as f64 * GOLDEN).fract();
     earliest + latest.saturating_sub(earliest).mul_f64(fraction)
+}
+
+/// When `device` first sounded after `before`, its last sound before this
+/// turn. Polled every millisecond: the device has no notification, and a
+/// bench can spend a thread on it.
+fn wait_for_sound(
+    device: &PacedDevice,
+    before: Option<Instant>,
+    trial: usize,
+    timeout: Duration,
+) -> Result<Instant, StopError> {
+    let deadline = Instant::now() + timeout;
+    loop {
+        if device.last_sound() > before {
+            return Ok(Instant::now());
+        }
+        if Instant::now() >= deadline {
+            return Err(StopError::Timeout {
+                trial,
+                event: "device sound",
+                timeout,
+            });
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
 }
 
 /// Which event of a turn to wait for.
@@ -244,14 +289,60 @@ mod tests {
         for trial in &trials {
             assert!(trial.sounding, "{trial:?}");
             // Without the stop the sound would go on for more than 1.4 s;
-            // with it, about 35 ms (buffer, a look, a period).
-            assert!(trial.silence_ms < 300.0, "{trial:?}");
-            assert!(trial.ended_ms < 300.0, "{trial:?}");
+            // with it, about 35 ms (buffer, a look, a period), 178 ms on a
+            // loaded macOS runner: the limit sits far from both.
+            assert!(trial.silence_ms < 700.0, "{trial:?}");
+            assert!(trial.ended_ms < 700.0, "{trial:?}");
+            // Planned between 0.2 and 0.6 s; a late sleep only adds.
             assert!(
-                (0.19..0.75).contains(&trial.after_first_sound_seconds),
+                (0.19..1.5).contains(&trial.after_first_sound_seconds),
                 "{trial:?}"
             );
         }
+    }
+
+    /// An output whose first sentence reaches the device late, as when the
+    /// system leaves the playback thread waiting after `tts.started`.
+    struct LateOutput {
+        inner: Box<dyn AudioOutput>,
+        late: Option<Duration>,
+    }
+
+    impl AudioOutput for LateOutput {
+        fn play(
+            &mut self,
+            speech: &jarvis_voice::Speech,
+            stop: &tokio_util::sync::CancellationToken,
+        ) -> Result<(), jarvis_voice::OutputError> {
+            if let Some(late) = self.late.take() {
+                std::thread::sleep(late);
+            }
+            self.inner.play(speech, stop)
+        }
+    }
+
+    #[test]
+    fn a_playback_thread_late_after_tts_started_still_stops_in_sound() {
+        // The first sentence reaches the device 500 ms after `tts.started`,
+        // past the stop's 200 ms: timed from `tts.started`, the stop fell
+        // before any sound (macOS CI). Timed from the device, it falls in.
+        let answers = [answer(&["Vingt caractères ici."])];
+        let settings = SpeakerSettings {
+            min_sentence_chars: 0,
+        };
+        let mut plan = plan(1);
+        plan.latest = plan.earliest;
+        let device = PacedDevice::start(FAKE_SAMPLE_RATE, plan.device_buffer).unwrap();
+        let output = Box::new(LateOutput {
+            inner: Box::new(device.output()),
+            late: Some(Duration::from_millis(500)),
+        });
+        let engine = tone(Duration::from_millis(5));
+        let trials = run_stops(engine, &device, output, &answers, &settings, &plan)
+            .unwrap()
+            .trials;
+        assert!(trials[0].sounding, "{:?}", trials[0]);
+        assert!(trials[0].silence_ms < 700.0, "{:?}", trials[0]);
     }
 
     #[test]
