@@ -9,7 +9,7 @@ use crate::tool::{ToolContent, ToolSpec};
 use crate::traits::TokenUsage;
 
 /// One message of the conversation sent to the model.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ChatMessage {
     /// The system prompt.
     System(String),
@@ -32,7 +32,7 @@ pub enum ChatMessage {
 }
 
 /// A chat request.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChatRequest {
     /// Model name sent to the server (llama-server serves one model).
     pub model: String,

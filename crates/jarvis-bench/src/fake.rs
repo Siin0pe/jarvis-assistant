@@ -34,6 +34,15 @@ struct Due {
     final_at: usize,
 }
 
+/// How far the hypotheses are due.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Until {
+    /// Up to the samples received so far.
+    Now,
+    /// All of them: the stream has ended.
+    End,
+}
+
 /// Says a script, one recording at a time.
 ///
 /// Each word comes out in a partial hypothesis `partial_delay` after it ends
@@ -118,16 +127,16 @@ impl ScriptedRecognizer {
         self
     }
 
-    /// Hypotheses due at the current position; every one left when the
-    /// stream is `flushed`.
-    fn due(&mut self, flushed: bool) -> Vec<Hypothesis> {
+    /// Hypotheses due `until` the current position, or every one left at
+    /// the end of the stream.
+    fn due(&mut self, until: Until) -> Vec<Hypothesis> {
         let mut out = Vec::new();
         let script = self
             .scripts
             .get(self.recording)
             .map_or(&[][..], Vec::as_slice);
         while let Some(utterance) = script.get(self.utterance) {
-            if flushed || self.received >= utterance.final_at {
+            if until == Until::End || self.received >= utterance.final_at {
                 out.push(say(&utterance.words, true));
                 self.utterance += 1;
                 self.shown = 0;
@@ -202,11 +211,11 @@ impl Recognizer for ScriptedRecognizer {
             clock.advance(Duration::from_secs_f64(wav::seconds(samples.len()) * ratio));
         }
         self.received += samples.len();
-        Ok(self.due(false))
+        Ok(self.due(Until::Now))
     }
 
     fn finish(&mut self) -> Result<Vec<Hypothesis>, EngineError> {
-        let out = self.due(true);
+        let out = self.due(Until::End);
         self.recording += 1;
         self.received = 0;
         self.utterance = 0;

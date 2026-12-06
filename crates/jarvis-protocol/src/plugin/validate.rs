@@ -70,10 +70,10 @@ impl PluginManifest {
             unique("mcp", engine.mcp.iter().map(|m| m.name.as_str()))?;
             unique("tool", engine.tools.iter().map(|t| t.name.as_str()))?;
             for server in &engine.mcp {
-                name_check("bin", &server.bin, false)?;
+                name_check("bin", &server.bin, Dots::Refused)?;
             }
             for tool in &engine.tools {
-                name_check("tool", &tool.name, true)?;
+                name_check("tool", &tool.name, Dots::Allowed)?;
                 if let Some(bad) = tool.paths.iter().find(|p| !p.starts_with('/')) {
                     return Err(ManifestError::BadPointer(bad.clone()));
                 }
@@ -158,7 +158,7 @@ impl PluginManifest {
                     .map(|s| ("shortcut", &s.id, &s.label, &s.action)),
             );
         for (what, id, label, action) in entries {
-            name_check(what, id, false)?;
+            name_check(what, id, Dots::Refused)?;
             if label.trim().is_empty() {
                 return Err(ManifestError::EmptyLabel(id.clone()));
             }
@@ -197,7 +197,7 @@ impl PluginManifest {
     fn validate_settings(&self) -> Result<(), ManifestError> {
         unique("setting", self.settings.iter().map(|s| s.key.as_str()))?;
         for setting in &self.settings {
-            name_check("setting", &setting.key, false)?;
+            name_check("setting", &setting.key, Dots::Refused)?;
             if setting.label.trim().is_empty() {
                 return Err(ManifestError::EmptyLabel(setting.key.clone()));
             }
@@ -273,8 +273,17 @@ fn is_slug(s: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
 }
 
-fn name_check(field: &'static str, value: &str, dots: bool) -> Result<(), ManifestError> {
-    let ok = value.split('.').all(is_slug) && (dots || !value.contains('.'));
+/// Whether a name may be made of dotted parts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Dots {
+    /// One slug: a binary, an id, a setting key.
+    Refused,
+    /// Slugs joined by `.`: a tool name such as `files.delete`.
+    Allowed,
+}
+
+fn name_check(field: &'static str, value: &str, dots: Dots) -> Result<(), ManifestError> {
+    let ok = value.split('.').all(is_slug) && (dots == Dots::Allowed || !value.contains('.'));
     if ok {
         Ok(())
     } else {

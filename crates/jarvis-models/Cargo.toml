@@ -21,6 +21,9 @@ anyhow.workspace = true
 bzip2 = { version = "0.6", default-features = false, features = ["bzip2-sys", "static"] }
 futures.workspace = true
 hex = "0.4"
+# The `Content-Range` of a resumed download, by RFC 7233's grammar: one
+# header, no dependency.
+http-content-range = "0.2"
 lexopt = "0.3"
 # The system's TLS (SChannel, Security.framework, OpenSSL on Linux, which
 # Tauri already needs): `rustls` brings `aws-lc-rs` or `ring`, whose ISC

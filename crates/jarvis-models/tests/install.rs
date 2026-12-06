@@ -193,6 +193,14 @@ async fn a_server_ignoring_the_range_restarts_the_file() {
 
     assert_eq!(installer.install(&model).await.unwrap(), Outcome::Installed);
     assert_eq!(fs::read(dest.path().join("vad/vad.onnx")).unwrap(), bytes);
+    // The whole file sent once replaced the kept bytes and their hash: no
+    // second download from scratch (a stale hash would fail the checksum
+    // and hide behind that retry).
+    assert_eq!(
+        server.ranges(),
+        [None, Some("bytes=10000-".to_owned())],
+        "one request per run"
+    );
 }
 
 #[tokio::test]

@@ -4,8 +4,9 @@
 use std::path::Path;
 
 use futures::StreamExt;
+use http_content_range::{ContentRange, ContentRangeBytes, ContentRangeUnbound};
 use reqwest::StatusCode;
-use reqwest::header::{CONTENT_RANGE, RANGE};
+use reqwest::header::{CONTENT_RANGE, HeaderMap, RANGE};
 use sha2::{Digest, Sha256};
 use tokio::fs::{File, OpenOptions};
 use tokio::io::{AsyncSeekExt, AsyncWriteExt, BufWriter};
@@ -78,57 +79,32 @@ enum Attempt {
 }
 
 async fn attempt(client: &reqwest::Client, file: &ModelFile, part: &Path) -> Result<Attempt> {
-    let mut out = OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(part)
-        .await
-        .map_err(io_error(part))?;
-    let mut have = out.metadata().await.map_err(io_error(part))?.len();
-    if have > file.size {
-        have = 0;
-        out.set_len(0).await.map_err(io_error(part))?;
-    }
-    let mut hasher = {
-        let path = part.to_owned();
-        tokio::task::spawn_blocking(move || hash_prefix(&path, have))
-            .await
-            .map_err(|err| ModelsError::Io {
-                path: part.to_owned(),
-                source: std::io::Error::other(err),
-            })?
-            .map_err(io_error(part))?
-    };
-
-    if have < file.size {
+    let mut partial = PartialFile::open(part, file.size).await?;
+    if partial.len < file.size {
         let mut request = client.get(&file.url);
-        if have > 0 {
-            request = request.header(RANGE, format!("bytes={have}-"));
+        if partial.len > 0 {
+            request = request.header(RANGE, format!("bytes={}-", partial.len));
         }
         let response = request.send().await.map_err(|source| ModelsError::Http {
             url: file.url.clone(),
             source,
         })?;
         match response.status() {
-            StatusCode::PARTIAL_CONTENT if have > 0 && resumes_at(&response, have) => {
-                info!(file = %file.name, from = have, "resuming download");
+            StatusCode::PARTIAL_CONTENT
+                if partial.len > 0 && resumes_at(response.headers(), partial.len, file.size) =>
+            {
+                info!(file = %file.name, from = partial.len, "resuming download");
             }
-            StatusCode::PARTIAL_CONTENT | StatusCode::RANGE_NOT_SATISFIABLE if have > 0 => {
-                debug!(file = %file.name, from = have, "the server cannot resume");
-                drop(out);
-                remove(part).await?;
+            StatusCode::PARTIAL_CONTENT | StatusCode::RANGE_NOT_SATISFIABLE if partial.len > 0 => {
+                debug!(file = %file.name, from = partial.len, "the server cannot resume");
+                partial.delete().await?;
                 return Ok(Attempt::Restart);
             }
             StatusCode::OK => {
-                if have > 0 {
+                if partial.len > 0 {
                     debug!(file = %file.name, "the server ignored the range, starting over");
                 }
-                have = 0;
-                hasher = Sha256::new();
-                out.set_len(0).await.map_err(io_error(part))?;
-                out.rewind().await.map_err(io_error(part))?;
+                partial.truncate().await?;
             }
             status => {
                 return Err(ModelsError::HttpStatus {
@@ -137,95 +113,211 @@ async fn attempt(client: &reqwest::Client, file: &ModelFile, part: &Path) -> Res
                 });
             }
         }
-        out.seek(std::io::SeekFrom::Start(have))
-            .await
-            .map_err(io_error(part))?;
-        match receive(response, file, part, &mut out, &mut hasher, have).await {
-            Ok(len) => have = len,
-            Err(err @ ModelsError::SizeMismatch { .. }) => {
-                // Too long: not the file of the manifest. Closed first, as
-                // Windows refuses to delete an open file.
-                drop(out);
-                remove(part).await?;
-                return Err(err);
+        if let Err(err) = partial.receive(response, file).await {
+            // Too long: not the file of the manifest.
+            if matches!(err, ModelsError::SizeMismatch { .. }) {
+                partial.delete().await?;
             }
-            Err(err) => return Err(err),
+            return Err(err);
         }
     }
-
-    if have != file.size {
-        return Err(ModelsError::SizeMismatch {
-            name: file.name.clone(),
-            expected: file.size,
-            actual: have,
-        });
-    }
-    let actual = Sha256Digest::of(hasher);
-    if actual != file.sha256 {
-        drop(out);
-        remove(part).await?;
-        return Err(ModelsError::ChecksumMismatch {
-            name: file.name.clone(),
-            expected: file.sha256,
-            actual,
-        });
-    }
-    out.sync_all().await.map_err(io_error(part))?;
+    partial.finish(file).await?;
     Ok(Attempt::Done)
 }
 
-/// Whether a `206` answer starts where the partial file ends
-/// (`Content-Range: bytes <have>-…`).
-fn resumes_at(response: &reqwest::Response, have: u64) -> bool {
-    response
-        .headers()
-        .get(CONTENT_RANGE)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.strip_prefix("bytes "))
-        .and_then(|range| range.split_once('-'))
-        .is_some_and(|(start, _)| start.trim().parse() == Ok(have))
+/// The partial file of one download: open, its first `len` bytes hashed.
+struct PartialFile<'a> {
+    path: &'a Path,
+    out: File,
+    hasher: Sha256,
+    len: u64,
 }
 
-/// Writes the body to `out` after the `have` bytes already there, and
-/// returns the new length. Stops with [`ModelsError::SizeMismatch`] as soon
-/// as the file gets longer than the manifest says.
-async fn receive(
-    response: reqwest::Response,
-    file: &ModelFile,
-    part: &Path,
-    out: &mut File,
-    hasher: &mut Sha256,
-    mut have: u64,
-) -> Result<u64> {
-    let mut body = response.bytes_stream();
-    let mut out = BufWriter::with_capacity(WRITE_BUFFER, out);
-    while let Some(chunk) = body.next().await {
-        let chunk = match chunk {
-            Ok(chunk) => chunk,
-            Err(source) => {
-                // Keep what was received: the next run resumes from there.
-                out.flush().await.map_err(io_error(part))?;
-                return Err(ModelsError::Http {
-                    url: file.url.clone(),
-                    source,
+impl<'a> PartialFile<'a> {
+    /// Opens `path`, created when missing, emptied when longer than `size`,
+    /// and hashes the bytes it holds (on a blocking thread).
+    async fn open(path: &'a Path, size: u64) -> Result<Self> {
+        let out = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(path)
+            .await
+            .map_err(io_error(path))?;
+        let mut len = out.metadata().await.map_err(io_error(path))?.len();
+        if len > size {
+            len = 0;
+            out.set_len(0).await.map_err(io_error(path))?;
+        }
+        let owned = path.to_owned();
+        let hasher = tokio::task::spawn_blocking(move || hash_prefix(&owned, len))
+            .await
+            .map_err(|err| ModelsError::Io {
+                path: path.to_owned(),
+                source: std::io::Error::other(err),
+            })?
+            .map_err(io_error(path))?;
+        Ok(Self {
+            path,
+            out,
+            hasher,
+            len,
+        })
+    }
+
+    /// Empties the file: the server sends it whole.
+    async fn truncate(&mut self) -> Result<()> {
+        self.len = 0;
+        self.hasher = Sha256::new();
+        self.out.set_len(0).await.map_err(io_error(self.path))?;
+        self.out.rewind().await.map_err(io_error(self.path))?;
+        Ok(())
+    }
+
+    /// Writes the body after the bytes already there. Stops with
+    /// [`ModelsError::SizeMismatch`] as soon as the file gets longer than
+    /// `file`'s size; on a broken connection, keeps what was received, so
+    /// the next run resumes from there.
+    async fn receive(&mut self, response: reqwest::Response, file: &ModelFile) -> Result<()> {
+        let path = self.path;
+        self.out
+            .seek(std::io::SeekFrom::Start(self.len))
+            .await
+            .map_err(io_error(path))?;
+        let mut body = response.bytes_stream();
+        let mut out = BufWriter::with_capacity(WRITE_BUFFER, &mut self.out);
+        while let Some(chunk) = body.next().await {
+            let chunk = match chunk {
+                Ok(chunk) => chunk,
+                Err(source) => {
+                    out.flush().await.map_err(io_error(path))?;
+                    return Err(ModelsError::Http {
+                        url: file.url.clone(),
+                        source,
+                    });
+                }
+            };
+            let len = self.len + chunk.len() as u64;
+            if len > file.size {
+                return Err(ModelsError::SizeMismatch {
+                    name: file.name.clone(),
+                    expected: file.size,
+                    actual: len,
                 });
             }
-        };
-        have += chunk.len() as u64;
-        if have > file.size {
+            out.write_all(&chunk).await.map_err(io_error(path))?;
+            self.hasher.update(&chunk);
+            self.len = len;
+        }
+        out.flush().await.map_err(io_error(path))
+    }
+
+    /// Checks the size and the SHA-256, then flushes the file to the disk
+    /// (`sync_all`). A complete file with another SHA-256 is deleted; a
+    /// short one is kept, to resume.
+    async fn finish(self, file: &ModelFile) -> Result<()> {
+        if self.len != file.size {
             return Err(ModelsError::SizeMismatch {
                 name: file.name.clone(),
                 expected: file.size,
-                actual: have,
+                actual: self.len,
             });
         }
-        out.write_all(&chunk).await.map_err(io_error(part))?;
-        hasher.update(&chunk);
+        let actual = Sha256Digest::of(self.hasher);
+        if actual != file.sha256 {
+            remove_closed(self.out, self.path).await?;
+            return Err(ModelsError::ChecksumMismatch {
+                name: file.name.clone(),
+                expected: file.sha256,
+                actual,
+            });
+        }
+        self.out.sync_all().await.map_err(io_error(self.path))
     }
-    out.flush().await.map_err(io_error(part))?;
-    Ok(have)
+
+    /// Closes and deletes the file.
+    async fn delete(self) -> Result<()> {
+        remove_closed(self.out, self.path).await
+    }
+}
+
+/// Closes `out`, then deletes `path`: Windows refuses to delete an open
+/// file.
+async fn remove_closed(out: File, path: &Path) -> Result<()> {
+    drop(out);
+    remove(path).await
+}
+
+/// Whether a `206` answer resumes the partial file: its `Content-Range`
+/// (RFC 7233) starts at the `have` bytes kept and, when it names the file's
+/// whole length, that is `size`, so a different file stops at once. A
+/// range of unknown length (`/*`) still resumes: the SHA-256 checked at the
+/// end catches another file. An absent, malformed or unsatisfied range is
+/// no resume: the file starts over.
+fn resumes_at(headers: &HeaderMap, have: u64, size: u64) -> bool {
+    let range = headers
+        .get(CONTENT_RANGE)
+        .and_then(|value| ContentRange::parse_bytes(value.as_bytes()));
+    match range {
+        Some(ContentRange::Bytes(ContentRangeBytes {
+            first_byte,
+            complete_length,
+            ..
+        })) => first_byte == have && complete_length == size,
+        Some(ContentRange::UnboundBytes(ContentRangeUnbound { first_byte, .. })) => {
+            first_byte == have
+        }
+        Some(ContentRange::Unsatisfied(_)) | None => false,
+    }
 }
 
 async fn remove(path: &Path) -> Result<()> {
     tokio::fs::remove_file(path).await.map_err(io_error(path))
+}
+
+#[cfg(test)]
+mod tests {
+    use reqwest::header::HeaderValue;
+
+    use super::*;
+
+    fn headers(range: Option<&'static str>) -> HeaderMap {
+        let mut headers = HeaderMap::new();
+        if let Some(range) = range {
+            headers.insert(CONTENT_RANGE, HeaderValue::from_static(range));
+        }
+        headers
+    }
+
+    #[test]
+    fn a_range_resumes_only_at_the_bytes_kept_and_for_this_file() {
+        assert!(resumes_at(&headers(Some("bytes 100-999/1000")), 100, 1000));
+        // Elsewhere in the file, or the right start of another file.
+        assert!(!resumes_at(&headers(Some("bytes 0-999/1000")), 100, 1000));
+        assert!(!resumes_at(
+            &headers(Some("bytes 100-1999/2000")),
+            100,
+            1000
+        ));
+        // The length unknown: resumed at the right byte only; the SHA-256
+        // at the end catches another file.
+        assert!(resumes_at(&headers(Some("bytes 100-999/*")), 100, 1000));
+        assert!(!resumes_at(&headers(Some("bytes 0-999/*")), 100, 1000));
+    }
+
+    #[test]
+    fn an_absent_unsatisfied_or_malformed_range_starts_over() {
+        for range in [
+            None,
+            Some("bytes */1000"),
+            Some("bytes 100-"),
+            Some("items 100-999/1000"),
+            Some("bytes 999-100/1000"),
+            Some("bytes 100-999/1000 trailing"),
+            Some("bytes 100-99999999999999999999/1000"),
+        ] {
+            assert!(!resumes_at(&headers(range), 100, 1000), "{range:?}");
+        }
+    }
 }

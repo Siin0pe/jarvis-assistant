@@ -122,7 +122,9 @@ async fn fetch(
     let installer = Installer::open(&dest)?;
 
     let mut failed = 0_usize;
-    let mut out = std::io::stdout().lock();
+    // Locked per line, never across a download: a lock held over an
+    // `.await` would make the future not `Send` (see the test below).
+    let mut out = std::io::stdout();
     for model in models {
         match installer.install(model).await {
             Ok(Outcome::AlreadyPresent) => writeln!(out, "present    {}", model.id)?,
@@ -147,4 +149,18 @@ async fn fetch(
 )]
 fn megabytes(bytes: u64) -> f64 {
     bytes as f64 / 1_000_000.0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// No lock is held across a download: the future of `fetch` can move
+    /// between threads. Holding `stdout().lock()` over the loop broke it.
+    #[test]
+    fn fetch_holds_no_lock_across_a_download() {
+        fn sendable<T: Send>(_: &T) {}
+        let manifest = Manifest::bundled().unwrap();
+        sendable(&fetch(&manifest, None, &[]));
+    }
 }
