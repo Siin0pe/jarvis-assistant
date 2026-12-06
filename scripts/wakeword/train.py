@@ -12,7 +12,9 @@ batch with fewer than 128 of them is carried over.
 Differences, for want of data: the background batch comes from the downloaded speech and music
 (`background_train.npy`) instead of ACAV100M, which is non-commercial; and instead of averaging the
 best checkpoints, the one kept has the best recall among those under the false wake target (else
-the fewest false wakes).
+the fewest false wakes), judged on half the held-out positives and close words; the other half
+measures the chosen model (`test` in the report). False wakes come from the one held-out background
+stream, also used to choose: they are a selection metric.
 
 False wakes are counted as activations: windows scored ≥ 0.5 on the held-out background stream,
 merged when closer than `REFRACTORY_VECTORS` (1.28 s), per hour of that stream.
@@ -37,6 +39,8 @@ LR = 1e-4
 MAX_NEGATIVE_WEIGHT = 1500
 TARGET_FALSE_WAKES_PER_HOUR = 0.2
 THRESHOLD = 0.5
+"""Proposed defaults from openWakeWord's `custom_model.yml` (`target_false_positives_per_hour`) and its
+scoring threshold: not in the specification, listed in AGENTS.md's numbers as proposals."""
 REFRACTORY_VECTORS = 16
 VECTOR_SECONDS = 0.08
 VALIDATIONS = 20
@@ -121,12 +125,15 @@ class Sets:
         for name, x in self.train.items():
             if len(x) == 0:
                 raise DataError(f"no {name} training windows")
-        self.positive_test = np.asarray(load("positive_test"), np.float32)
-        self.negative_test = np.asarray(load("negative_test", required=False), np.float32)
+        positive_test = np.asarray(load("positive_test"), np.float32)
+        negative_test = np.asarray(load("negative_test", required=False), np.float32)
+        # Even windows choose the checkpoint, odd ones measure the chosen model: never the same.
+        self.positive_select, self.positive_test = positive_test[0::2], positive_test[1::2]
+        self.negative_select, self.negative_test = negative_test[0::2], negative_test[1::2]
         stream = np.asarray(np.load(features / "background_validation.npy"), np.float32)
         self.validation = stream_windows(stream)
         self.validation_hours = len(stream) * VECTOR_SECONDS / 3600
-        if self.validation_hours == 0 or len(self.positive_test) == 0:
+        if self.validation_hours == 0 or len(self.positive_test) == 0 or len(self.positive_select) == 0:
             raise DataError("no held-out positives or background: the model cannot be judged")
 
     def batch(self, rng: np.random.Generator):
@@ -140,7 +147,8 @@ class Sets:
         return torch.from_numpy(np.concatenate(xs)), torch.from_numpy(np.concatenate(ys))
 
 
-def evaluate(model, sets: Sets) -> dict:
+def evaluate(model, sets: Sets, final: bool = False) -> dict:
+    """Recall, close words accepted and false wakes; on the selection half, or the test half when `final`."""
     import torch
 
     with torch.no_grad():
@@ -149,7 +157,8 @@ def evaluate(model, sets: Sets) -> dict:
             out = [model(torch.from_numpy(np.ascontiguousarray(x[i : i + 4096]))) for i in range(0, len(x), 4096)]
             return torch.cat(out).numpy().ravel() if out else np.zeros(0, np.float32)
 
-        positive, negative, stream = scores(sets.positive_test), scores(sets.negative_test), scores(sets.validation)
+        pos, neg = (sets.positive_test, sets.negative_test) if final else (sets.positive_select, sets.negative_select)
+        positive, negative, stream = scores(pos), scores(neg), scores(sets.validation)
     return {
         "recall": float((positive >= THRESHOLD).mean()),
         "close_words_accepted": float((negative >= THRESHOLD).mean()) if len(negative) else None,
@@ -169,7 +178,8 @@ def sequence(model, optimizer, sets, rng, steps, lr, max_negative_weight, first:
         for group in optimizer.param_groups:
             group["lr"] = learning_rate(step, steps, steps // 5, steps // 3, lr)
         x, y = sets.batch(rng)
-        p = model(x).squeeze(1)
+        with torch.no_grad():
+            p = model(x).squeeze(1)
         keep = ((y == 0) & (p >= 0.001)) | ((y == 1) & (p < 0.999))  # only what is still wrong counts
         if keep.any():
             held_x.append(x[keep])
@@ -240,9 +250,13 @@ def run(data: Path, out: Path, steps: int, threads: int, seed: int) -> dict:
         "seed": seed,
         "seconds": seconds,
         "train_windows": {k: len(v) for k, v in sets.train.items()},
-        "test_windows": {"positive": len(sets.positive_test), "negative": len(sets.negative_test)},
+        "test_windows": {
+            "select": {"positive": len(sets.positive_select), "negative": len(sets.negative_select)},
+            "final": {"positive": len(sets.positive_test), "negative": len(sets.negative_test)},
+        },
         "validation_hours": round(sets.validation_hours, 3),
         "chosen": {k: v for k, v in chosen.items() if k != "state"},
+        "test": evaluate(model, sets, final=True),
         "history": [{k: v for k, v in h.items() if k != "state"} for h in history],
     }
     out.with_suffix(".json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

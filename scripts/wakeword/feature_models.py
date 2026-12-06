@@ -4,9 +4,10 @@ openWakeWord v0.5.1's README puts « all of the included pre-trained models » u
 and never says whether its `melspectrogram.onnx` and `embedding_model.onnx` are among them. Jarvis
 builds its own copies, equal to v0.5.1's on the same input:
 
-- `melspectrogram.onnx`: torchaudio's Hann window and Slaney mel filterbank (BSD-2-Clause), 512-point
-  DFT as two convolutions (the legacy ONNX exporter has no complex STFT), power, 10·log10 with
-  torchaudio's `AmplitudeToDB` (80 dB below the input's peak), at openWakeWord's fixed parameters:
+- `melspectrogram.onnx`: torch's Hann window (BSD-3-Clause) and torchaudio's Slaney mel filterbank
+  (BSD-2-Clause), 512-point DFT as two convolutions (the legacy ONNX exporter has no complex STFT),
+  power, 10·log10, floored at 80 dB below the peak of the whole batch as v0.5.1's graph does
+  (torchaudio's `AmplitudeToDB` takes each clip's own peak), at openWakeWord's fixed parameters:
   400-sample window every 160 samples, no centering, 32 bands from 60 to 3,800 Hz.
 - `embedding_model.onnx`: Google's `speech_embedding` v1 weights (Apache-2.0, Kaggle), in the layers of
   its own graph (`MudpuppyLite`), without the ReLU after the first convolution, as openWakeWord v0.5.1
@@ -29,7 +30,7 @@ N_MELS, F_MIN, F_MAX = 32, 60.0, 3800.0
 TOP_DB = 80.0
 
 FEATURE_MODELS = {
-    "melspectrogram.onnx": "d4b1dc784d5805f2a9065e0a784edb403667f01fea8217a92e38bf3f58191e20",
+    "melspectrogram.onnx": "319efbcc2bbb3420d4e228bb46a662f18ac80d93670b1f75ab4fc3e99ce4c000",
     "embedding_model.onnx": "f963f5342cd6b38f7652471a5b1714470c9b55aceb53b0a31bcfa89a5847ac6e",
 }
 """SHA-256 of the two files `build` writes (torch 2.15.0+cpu, torchaudio 2.11.1+cpu, onnx 1.23.2):
@@ -93,14 +94,14 @@ def mel_module():
                     N_FFT // 2 + 1, F_MIN, F_MAX, N_MELS, SAMPLE_RATE, norm="slaney", mel_scale="slaney"
                 ),
             )
-            self.db = torchaudio.transforms.AmplitudeToDB("power", top_db=TOP_DB)
 
         def forward(self, x):
             x = x[:, None, :]
             re = torch.nn.functional.conv1d(x, self.real, stride=HOP)
             im = torch.nn.functional.conv1d(x, self.imag, stride=HOP)
             power = (re**2 + im**2).transpose(1, 2)
-            return self.db((power @ self.fbank)[:, None])
+            db = 10 * torch.log10(torch.clamp(power @ self.fbank, min=1e-10))
+            return torch.maximum(db, db.max() - TOP_DB)[:, None]  # the batch's peak, as v0.5.1
 
     return Mel().eval()
 

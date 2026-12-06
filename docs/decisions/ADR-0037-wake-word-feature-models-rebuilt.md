@@ -38,15 +38,18 @@ Jarvis builds both files itself, from sources whose licence is plain. The build 
 `scripts/wakeword/feature_models.py`, with `extract_google.py` and the `feature-models` command. The
 outputs equal v0.5.1's on the same input, so the wake word data and models stay compatible.
 
-- **`melspectrogram.onnx`**: torchaudio 2.11.1 (BSD-2-Clause) supplies the Hann window
-  (`torch.hann_window(400)`, centred in 512 points) and the mel filterbank (`melscale_fbanks`, 32 bands
-  from 60 to 3,800 Hz, Slaney scale and norm). The values are openWakeWord v0.5.1's fixed
+- **`melspectrogram.onnx`**: torch 2.15.0 (BSD-3-Clause) supplies the Hann window
+  (`torch.hann_window(400)`, centred in 512 points), and torchaudio 2.11.1 (BSD-2-Clause) the mel
+  filterbank (`melscale_fbanks`, 32 bands from 60 to 3,800 Hz, Slaney scale and norm). The values are openWakeWord v0.5.1's fixed
   parameters, read from its graph:
   - a 512-point DFT, computed as two convolutions, every 160 samples, with no centring;
-  - power, then 10·log10, then torchaudio's `AmplitudeToDB` floor at 80 dB below the peak.
+  - power, then 10·log10, floored at 80 dB below the peak of the whole batch. v0.5.1's graph takes
+    the batch's peak (`ReduceMax` over every axis); torchaudio's `AmplitudeToDB` takes each clip's,
+    so it is not used: with a loud and a quiet clip in one call, the quiet one's features differ by
+    up to 3.4 dB (found in review).
 
   torchaudio's `MelSpectrogram` itself does not export: the legacy ONNX exporter has no complex
-  STFT. A test checks that the convolutions equal that transform.
+  STFT. A test checks that the convolutions equal that transform on one clip.
 - **`embedding_model.onnx`**: Google's `speech_embedding` v1 weights, from the Kaggle archive
   `google/speech-embedding/tensorFlow1/speech-embedding/1` (Apache 2.0, SHA-256
   `0f626c42…0da27f`), read with TensorFlow in a throwaway environment. They are laid out as the
@@ -67,17 +70,18 @@ Measured on 2026-12-06:
 |---|---|---|
 | Our embedding vs Google's TensorFlow graph (with its first ReLU) | 200 windows of real clips' log-mel | 7.1e-5 (relative 1.1e-6) |
 | Our embedding vs v0.5.1's `embedding_model.onnx` | the same 200 windows | 1.0e-4 |
-| Our mel vs v0.5.1's `melspectrogram.onnx`, on the `x/10 + 2` scale openWakeWord feeds on | 20 generated clips and 6 background files | 2.1e-5 |
-| Whole chain (our mel and embedding vs v0.5.1's) | the same 26 files | 1.9e-4 (relative 3.1e-6) |
+| Our mel vs v0.5.1's `melspectrogram.onnx`, on the `x/10 + 2` scale openWakeWord feeds on | 20 generated clips and 6 background files | 3.6e-5 |
+| Our mel vs v0.5.1's, in dB, one call with a clip at amplitude 3,000 and one at 3 | random noise | 3.8e-5 |
+| Whole chain (our mel and embedding vs v0.5.1's) | the same 26 files | 1.9e-4 (relative 3.4e-6) |
 
 Without our change (Google's first ReLU kept), the gap to v0.5.1 is 15.1 (relative 0.23): that is
 how the missing ReLU was found.
 
 ## Consequences
 
-- Wake word features rest on Apache-2.0 weights and BSD-2-Clause code only. The attribution
-  Apache 2.0 asks for goes with the files: Google's `speech_embedding` (Kaggle), openWakeWord (David
-  Scripka) for the architecture and the notebook, and torchaudio.
+- Wake word features rest on Apache-2.0 weights and BSD-3-Clause and BSD-2-Clause code only. The
+  attribution these licences ask for goes with the files: Google's `speech_embedding` (Kaggle),
+  openWakeWord (David Scripka) for the architecture and the notebook, torch and torchaudio.
 - Classifiers trained by openWakeWord's tools (on v0.5.1's features) and those of JAR-90 run on
   our files unchanged. Gaps of the order of 1e-4 on embeddings of magnitude around 60 change no
   score in practice.
@@ -100,6 +104,6 @@ how the missing ReLU was found.
 - [Google `speech_embedding` on Kaggle](https://www.kaggle.com/models/google/speech-embedding): the
   model API gives `licenseName: Apache 2.0`; publication 2020-10-06; paper « Training Keyword
   Spotters with Limited and Synthesized Speech Data » (arXiv 2002.01322).
-- [torchaudio](https://github.com/pytorch/audio) (BSD-2-Clause, GitHub licence API);
+- [torch](https://github.com/pytorch/pytorch) (BSD-3-Clause) and [torchaudio](https://github.com/pytorch/audio) (BSD-2-Clause), GitHub licence API;
   [torchlibrosa](https://github.com/qiuqiangkong/torchlibrosa) (MIT).
 - [ADR-0036](ADR-0036-ort-release-candidate-for-the-wake-word.md): the runtime that loads these files.
