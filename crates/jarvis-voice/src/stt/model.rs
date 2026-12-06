@@ -194,11 +194,16 @@ impl TransducerSettings {
     /// `fr` or `en`.
     #[must_use]
     pub const fn language_option(&self) -> &'static str {
-        match self.lang {
-            None => "auto",
-            Some(Lang::Fr) => "fr",
-            Some(Lang::En) => "en",
-        }
+        language_option(self.lang)
+    }
+}
+
+/// The stream option `language` that names `lang`, `auto` for none.
+pub(super) const fn language_option(lang: Option<Lang>) -> &'static str {
+    match lang {
+        None => "auto",
+        Some(Lang::Fr) => "fr",
+        Some(Lang::En) => "en",
     }
 }
 
