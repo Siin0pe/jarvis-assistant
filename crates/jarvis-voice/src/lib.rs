@@ -11,9 +11,9 @@
 //! ([`Voices`], the voices of `models.lock` by language, JAR-99), whose
 //! threads run above other programs ([`ThreadPriority`]), and a streaming
 //! speech recognizer ([`StreamingTransducer`] behind [`SttEngine`], JAR-85),
-//! loaded with the model and settings of its bench (JAR-96); it will host
-//! the wake word (JAR-12), the end of utterance (JAR-97) and the
-//! `ListenController` (JAR-15).
+//! loaded with the model and settings of its bench (JAR-96), whose
+//! [`Endpointer`] ends each utterance and gives its `voice.final` (JAR-97);
+//! it will host the wake word (JAR-12) and the `ListenController` (JAR-15).
 //!
 //! ```
 //! use std::path::Path;
@@ -84,8 +84,8 @@ pub use priority::{Priority, PriorityError, Raised, SystemPriority, ThreadPriori
 pub use silero::{SileroVad, SileroVadSettings, VadError};
 pub use speech::{SpeechDetector, SpeechDetectorSettings, SpeechEvent};
 pub use stt::{
-    STT_MODEL_ID, StreamingTransducer, SttEngine, SttError, Transcript, TransducerFiles,
-    TransducerSettings,
+    Block, EndpointSettings, Endpointer, STT_MODEL_ID, StreamingTransducer, SttEngine, SttError,
+    Transcript, TransducerFiles, TransducerSettings,
 };
 #[cfg(any(test, feature = "mock"))]
 pub use stt::{ScriptedStt, ScriptedUtterance};
