@@ -1,6 +1,6 @@
 # ADR-0034: The S2 voice models: Nemotron 1.12 s for recognition, the voice threads above other programs
 
-- Status: Proposed
+- Status: Accepted (2026-12-06)
 - Date: 2026-12-06
 - Tickets: JAR-88 (this record), JAR-42 (the S2 spike), JAR-84, JAR-85, JAR-86 (the benches), JAR-96 and JAR-99 (the wiring)
 

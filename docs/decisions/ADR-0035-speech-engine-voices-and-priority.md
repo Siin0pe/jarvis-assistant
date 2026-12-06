@@ -1,6 +1,6 @@
 # ADR-0035: The speech engine: voices declared in `models.lock`, one per language, voice threads raised per system
 
-- Status: Proposed (Linux nice −10 and ADR-0032's values wait for the human's confirmation)
+- Status: Accepted (2026-12-06)
 - Date: 2026-12-06
 - Ticket: JAR-99
 - Builds on: [ADR-0034](ADR-0034-voice-models.md) (proposed: the voice threads above other programs), [ADR-0032](ADR-0032-speech-synthesis-voices.md) (proposed): Coqui VITS CSS10 for French, the English voice open, 2 threads, `min_sentence_chars` 0, voice threads above other programs

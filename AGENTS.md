@@ -56,6 +56,7 @@ Each rule below was violated by generated code once. Check your change against a
 The line says what to do, then what went wrong. A longer before/after goes in [docs/code-examples.md](docs/code-examples.md). Skip it when a tool already catches the mistake (compiler, clippy, CI), and merge it into an existing rule when one covers it.
 
 - **The core holds no business features** (spec §5, principle 1): orchestration, agent engine, permissions and plugin hosting only. Features such as reminders, mail or agenda go in a plugin under `plugins/`.
+- **Jarvis must run on the i5-3470, and is judged on larger machines**: a latency of the spec (ENF-01, §6.1, §6.2) measured on the i5 is reported as an estimate, never as a pass or a failure; what the i5 must show is that the voice stays usable under load (decided by the user, 2026-12-06). JAR-85 measured 2.2 s from the end of speech to the final text there, past ENF-01 on its own.
 - **Use the spec's numbers, never your own.** If you write a timeout, a budget or a latency in code or docs, it must match the table below. If a value is missing there, ask.
 - **"Always allow" covers one precise argument value**, never a whole tool that asks for confirmation ([ADR-0010](docs/decisions/ADR-0010-announce-steps-and-validation-levels.md)). A path in a protected folder is asked every time, in every mode, for that access only (no « always »); Jarvis's data folder and the folders the user forbids are refused with no question; a system command is never allowed for good ([ADR-0028](docs/decisions/ADR-0028-protected-folders-asked.md)).
 - **Never edit an accepted ADR.** A changed decision gets a new ADR that supersedes the old one, and the old one's status says what is superseded.
@@ -141,7 +142,7 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 
 | What | Value | Source |
 |---|---|---|
-| First word heard | < 1.5 s median, < 3 s 90th percentile | ENF-01 |
+| First word heard | < 1.5 s median, < 3 s 90th percentile; not judged on the i5-3470 reference machine, where a measure is an estimate for larger machines | ENF-01; reference machine decided by the user, 2026-12-06 |
 | Idle resources | GPU < 2 %, CPU < 3 % | ENF-02 |
 | Turn interruption (barge-in, "stop") | < 200 ms | §6.2 |
 | Speech stops after `tts.stop()` or barge-in | < 100 ms | §6.1 |
