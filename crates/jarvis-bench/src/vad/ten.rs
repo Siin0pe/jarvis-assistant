@@ -15,10 +15,8 @@
 use std::fmt;
 use std::path::Path;
 
-use jarvis_voice::{Frame, SAMPLE_RATE, Vad};
+use jarvis_voice::{Frame, SAMPLE_RATE, SileroVadSettings, Vad, VadError};
 use sherpa_onnx::{TenVadModelConfig, VadModelConfig, VoiceActivityDetector};
-
-use super::engine::{DetectorSettings, EngineError};
 
 /// Samples per window of TEN VAD at 16 kHz, sherpa-onnx's default.
 const WINDOW_SAMPLES: i32 = 256;
@@ -35,14 +33,24 @@ impl fmt::Debug for TenVad {
 }
 
 impl TenVad {
-    /// Loads `ten-vad.onnx`.
+    /// Loads `ten-vad.onnx`, with Silero's settings: sherpa-onnx applies the
+    /// same hysteresis to both.
     ///
     /// # Errors
     ///
-    /// When the model is missing, its path is not UTF-8, or sherpa-onnx
-    /// refuses it.
-    pub(super) fn open(model: &Path, settings: &DetectorSettings) -> Result<Self, EngineError> {
-        let model_str = super::engine::model_path(model)?;
+    /// The errors of [`jarvis_voice::SileroVad::open`], for the same causes.
+    pub(super) fn open(model: &Path, settings: &SileroVadSettings) -> Result<Self, VadError> {
+        settings.check()?;
+        if !model.is_file() {
+            return Err(VadError::ModelNotFound {
+                path: model.to_owned(),
+            });
+        }
+        let Some(model_str) = model.to_str() else {
+            return Err(VadError::PathNotUtf8 {
+                path: model.to_owned(),
+            });
+        };
         let config = VadModelConfig {
             ten_vad: TenVadModelConfig {
                 model: Some(model_str.to_owned()),
@@ -60,7 +68,7 @@ impl TenVad {
         let buffer = (settings.max_speech + settings.min_silence).as_secs_f32();
         VoiceActivityDetector::create(&config, buffer)
             .map(|detector| Self { detector })
-            .ok_or_else(|| EngineError::Refused {
+            .ok_or_else(|| VadError::Refused {
                 path: model.to_owned(),
             })
     }

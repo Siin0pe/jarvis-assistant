@@ -28,7 +28,9 @@ use crate::load::{BackgroundLoad, Load};
 use crate::machine::Machine;
 use crate::metrics::resources::ResourceMonitor;
 use crate::replay::{Clock, Pace, SystemClock};
-use engine::{DetectorSettings, Engine};
+use engine::Engine;
+use jarvis_voice::{SileroVadSettings, Vad};
+use mix::Noise;
 use report::{SetKind, SetResult, SettingsReport, ThresholdRun, Timing, VadReport};
 use score::{SpeechCounts, SpeechSummary, score_noise, score_speech};
 use timeline::detect;
@@ -89,10 +91,6 @@ pub struct VadArgs {
     pub out: PathBuf,
 }
 
-/// A recording's audio, borrowed or mixed, and its utterances as
-/// `(start, end)` in seconds.
-type Audio<'a> = (Cow<'a, [f32]>, Vec<(f64, f64)>);
-
 /// A corpus loaded, with its name.
 struct Corpus {
     name: String,
@@ -100,9 +98,9 @@ struct Corpus {
 }
 
 /// A noise recording loaded, with its name.
-struct Noise {
+struct NamedNoise {
     name: String,
-    samples: Vec<f32>,
+    noise: Noise,
 }
 
 /// Runs `jarvis-bench vad`.
@@ -116,43 +114,24 @@ pub fn run(args: &VadArgs) -> anyhow::Result<()> {
     if let Some(snr) = args.snr_db.iter().find(|snr| !snr.is_finite()) {
         anyhow::bail!("--snr-db must be finite, got {snr}");
     }
-    let corpora = args
-        .corpus
-        .iter()
-        .map(|dir| {
-            let recordings =
-                corpus::load(dir).with_context(|| format!("corpus {}", dir.display()))?;
-            Ok(Corpus {
-                name: folder_name(dir)?,
-                recordings,
-            })
-        })
-        .collect::<anyhow::Result<Vec<_>>>()?;
-    let noises = args
-        .noise
-        .as_deref()
-        .map(load_noises)
-        .transpose()?
-        .unwrap_or_default();
-    let base = DetectorSettings {
-        threshold: 0.5,
-        min_silence: Duration::from_millis(args.min_silence_ms),
-        min_speech: Duration::from_millis(args.min_speech_ms),
-        max_speech: Duration::from_secs(args.max_speech_s),
-        threads: args.threads,
-    };
-    // Every setting is checked before the measure starts.
-    let settings: Vec<DetectorSettings> = args
+    let (corpora, noises) = load_inputs(args)?;
+    let settings: Vec<SileroVadSettings> = args
         .thresholds
         .iter()
-        .map(|&threshold| DetectorSettings {
+        .map(|&threshold| SileroVadSettings {
             threshold,
-            ..base.clone()
+            min_silence: Duration::from_millis(args.min_silence_ms),
+            min_speech: Duration::from_millis(args.min_speech_ms),
+            max_speech: Duration::from_secs(args.max_speech_s),
+            threads: args.threads,
         })
         .collect();
-    for s in &settings {
-        drop(engine::open(args.engine, &args.model, s)?);
-    }
+    // Every setting is checked, and every detector loaded, before the
+    // measure starts.
+    let mut vads = settings
+        .iter()
+        .map(|s| engine::open(args.engine, &args.model, s))
+        .collect::<Result<Vec<_>, _>>()?;
     std::fs::create_dir_all(&args.out)
         .with_context(|| format!("reports folder {}", args.out.display()))?;
     let pace = if args.paced {
@@ -173,20 +152,23 @@ pub fn run(args: &VadArgs) -> anyhow::Result<()> {
     tracing::info!(model = %args.name, ?load, "measuring");
     let monitor = ResourceMonitor::start(Duration::from_millis(500))?;
     let clock = SystemClock::start();
-    let measured = settings
-        .iter()
-        .map(|s| run_threshold(args, s, &corpora, &noises, pace, &clock))
-        .collect::<anyhow::Result<Vec<_>>>();
+    let mut compute = Vec::new();
+    let sets = measure(
+        args,
+        &mut vads,
+        &corpora,
+        &noises,
+        &Reading {
+            pace,
+            clock: &clock,
+        },
+        &mut compute,
+    );
     let resources = monitor.stop();
     let stopped = background.map(BackgroundLoad::stop).transpose();
-    let measured = measured?;
     let resources = resources?;
     stopped?;
 
-    let compute: Vec<Duration> = measured
-        .iter()
-        .flat_map(|(_, c)| c.iter().copied())
-        .collect();
     let report = VadReport {
         date,
         name: args.name.clone(),
@@ -207,7 +189,14 @@ pub fn run(args: &VadArgs) -> anyhow::Result<()> {
             threads: args.threads,
         },
         timing: Timing::of(&compute),
-        runs: measured.into_iter().map(|(run, _)| run).collect(),
+        runs: settings
+            .iter()
+            .zip(sets)
+            .map(|(s, sets)| ThresholdRun {
+                threshold: s.threshold,
+                sets,
+            })
+            .collect(),
         resources,
     };
     let (json, markdown) = report.write(&args.out)?;
@@ -215,79 +204,134 @@ pub fn run(args: &VadArgs) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Every set at one threshold, and the time of each frame.
-fn run_threshold(
-    args: &VadArgs,
-    settings: &DetectorSettings,
-    corpora: &[Corpus],
-    noises: &[Noise],
+/// The corpora and the noises of `args`, loaded.
+fn load_inputs(args: &VadArgs) -> anyhow::Result<(Vec<Corpus>, Vec<NamedNoise>)> {
+    let corpora = args
+        .corpus
+        .iter()
+        .map(|dir| {
+            let recordings =
+                corpus::load(dir).with_context(|| format!("corpus {}", dir.display()))?;
+            Ok(Corpus {
+                name: corpus::name(dir).with_context(|| format!("corpus {}", dir.display()))?,
+                recordings,
+            })
+        })
+        .collect::<anyhow::Result<Vec<_>>>()?;
+    let noises = args
+        .noise
+        .as_deref()
+        .map(load_noises)
+        .transpose()?
+        .unwrap_or_default();
+    Ok((corpora, noises))
+}
+
+/// How frames are given to the detectors.
+struct Reading<'a> {
     pace: Pace,
-    clock: &dyn Clock,
-) -> anyhow::Result<(ThresholdRun, Vec<Duration>)> {
-    let mut vad = engine::open(args.engine, &args.model, settings)?;
-    let mut compute = Vec::new();
-    let mut sets = Vec::new();
-    let mut read_speech =
-        |name: &str, kind: SetKind, samples: &mut dyn Iterator<Item = (&str, Audio<'_>)>| {
-            let mut counts = SpeechCounts::default();
-            let mut seconds = 0.0;
-            for (recording, (audio, utterances)) in samples {
-                let timeline = detect(vad.as_mut(), &audio, pace, clock);
-                seconds += timeline.seconds();
-                counts.add(score_speech(recording, &timeline, &utterances));
-                compute.extend(timeline.compute);
-            }
-            SetResult {
-                name: name.to_owned(),
-                kind,
-                audio_seconds: seconds,
-                speech: Some(SpeechSummary::from(&counts)),
-                noise: None,
-            }
-        };
+    clock: &'a dyn Clock,
+}
+
+/// Every set, read by each detector of `vads` (one per threshold): each
+/// recording is loaded or mixed once and read by all of them. Returns the
+/// sets of each detector, and pushes the time of each frame to `compute`.
+fn measure(
+    args: &VadArgs,
+    vads: &mut [Box<dyn Vad>],
+    corpora: &[Corpus],
+    noises: &[NamedNoise],
+    reading: &Reading<'_>,
+    compute: &mut Vec<Duration>,
+) -> Vec<Vec<SetResult>> {
+    let mut sets: Vec<Vec<SetResult>> = vads.iter().map(|_| Vec::new()).collect();
+    let mut push = |results: Vec<SetResult>| {
+        for (set, result) in sets.iter_mut().zip(results) {
+            set.push(result);
+        }
+    };
     for corpus in corpora {
-        let mut clean = corpus.recordings.iter().map(|r| {
-            (
-                r.name.as_str(),
-                (Cow::Borrowed(r.samples.as_slice()), bounds(r)),
-            )
-        });
-        sets.push(read_speech(&corpus.name, SetKind::Speech, &mut clean));
+        push(read_speech(vads, corpus, None, reading, compute));
         for noise in noises {
             for &snr_db in &args.snr_db {
-                let mut mixed = corpus.recordings.iter().map(|r| {
-                    let utterances = bounds(r);
-                    let audio = mix::mix(&r.samples, &noise.samples, &utterances, snr_db);
-                    (r.name.as_str(), (Cow::Owned(audio), utterances))
-                });
-                let kind = SetKind::Mixed {
-                    noise: noise.name.clone(),
-                    snr_db,
-                };
-                sets.push(read_speech(&corpus.name, kind, &mut mixed));
+                let mixed = Some((noise, snr_db));
+                push(read_speech(vads, corpus, mixed, reading, compute));
             }
         }
     }
     for noise in noises {
-        let timeline = detect(vad.as_mut(), &noise.samples, pace, clock);
-        let counts = score_noise(&timeline);
-        compute.extend(timeline.compute);
-        sets.push(SetResult {
-            name: noise.name.clone(),
-            kind: SetKind::Noise,
-            audio_seconds: counts.audio_seconds,
-            speech: None,
-            noise: Some(counts),
-        });
+        let results = vads
+            .iter_mut()
+            .map(|vad| {
+                let timeline = detect(
+                    vad.as_mut(),
+                    noise.noise.samples(),
+                    reading.pace,
+                    reading.clock,
+                );
+                compute.extend(&timeline.compute);
+                let counts = score_noise(&timeline);
+                SetResult {
+                    name: noise.name.clone(),
+                    kind: SetKind::Noise,
+                    audio_seconds: counts.audio_seconds,
+                    speech: None,
+                    noise: Some(counts),
+                }
+            })
+            .collect();
+        push(results);
+        tracing::info!(set = %noise.name, "noise measured");
     }
-    tracing::info!(threshold = settings.threshold, "threshold measured");
-    Ok((
-        ThresholdRun {
-            threshold: settings.threshold,
-            sets,
-        },
-        compute,
-    ))
+    sets
+}
+
+/// `corpus`, clean or mixed with a noise at a ratio in dB, read by each
+/// detector of `vads`: one result per detector.
+fn read_speech(
+    vads: &mut [Box<dyn Vad>],
+    corpus: &Corpus,
+    noise: Option<(&NamedNoise, f64)>,
+    reading: &Reading<'_>,
+    compute: &mut Vec<Duration>,
+) -> Vec<SetResult> {
+    let mut counts: Vec<SpeechCounts> = vads.iter().map(|_| SpeechCounts::default()).collect();
+    let mut seconds = 0.0;
+    for recording in &corpus.recordings {
+        let utterances = recording.bounds();
+        let audio = match noise {
+            None => Cow::Borrowed(recording.samples.as_slice()),
+            Some((noise, snr_db)) => Cow::Owned(mix::mix(
+                &recording.samples,
+                &utterances,
+                &noise.noise,
+                snr_db,
+            )),
+        };
+        let mut heard = 0.0;
+        for (vad, counts) in vads.iter_mut().zip(&mut counts) {
+            let timeline = detect(vad.as_mut(), &audio, reading.pace, reading.clock);
+            heard = timeline.seconds();
+            counts.add(score_speech(&recording.name, &timeline, &utterances));
+            compute.extend(&timeline.compute);
+        }
+        seconds += heard;
+    }
+    let kind = noise.map_or(SetKind::Speech, |(noise, snr_db)| SetKind::Mixed {
+        noise: noise.name.clone(),
+        snr_db,
+    });
+    tracing::info!(corpus = %corpus.name, ?kind, "set measured");
+    counts
+        .iter()
+        .map(|counts| SetResult {
+            name: corpus.name.clone(),
+            kind: kind.clone(),
+            audio_seconds: seconds,
+            speech: Some(SpeechSummary::from(counts)),
+            noise: None,
+        })
+        .collect()
 }
 
 /// Refuses a model name that cannot be part of a file name on every
@@ -301,17 +345,8 @@ fn check_name(name: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The utterances of a recording as `(start, end)` in seconds.
-fn bounds(recording: &Recording) -> Vec<(f64, f64)> {
-    recording
-        .utterances
-        .iter()
-        .map(|u| (u.start, u.end))
-        .collect()
-}
-
 /// Every `.wav` of `dir`, by name.
-fn load_noises(dir: &Path) -> anyhow::Result<Vec<Noise>> {
+fn load_noises(dir: &Path) -> anyhow::Result<Vec<NamedNoise>> {
     let mut paths: Vec<PathBuf> = std::fs::read_dir(dir)
         .with_context(|| format!("noise folder {}", dir.display()))?
         .map(|entry| entry.map(|e| e.path()))
@@ -331,18 +366,12 @@ fn load_noises(dir: &Path) -> anyhow::Result<Vec<Noise>> {
             let name = path
                 .file_stem()
                 .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-            Ok(Noise { name, samples })
+            Ok(NamedNoise {
+                name,
+                noise: Noise::new(samples),
+            })
         })
         .collect()
-}
-
-/// Name of a folder, for the report.
-fn folder_name(dir: &Path) -> anyhow::Result<String> {
-    let dir = dir
-        .canonicalize()
-        .with_context(|| format!("folder {}", dir.display()))?;
-    let name = dir.file_name().context("the folder has no name")?;
-    Ok(name.to_string_lossy().into_owned())
 }
 
 #[cfg(test)]

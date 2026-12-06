@@ -9,12 +9,13 @@ use std::time::Duration;
 
 use jarvis_bench::corpus;
 use jarvis_bench::replay::{Pace, SystemClock};
-use jarvis_bench::vad::engine::{self, DetectorSettings, Engine};
+use jarvis_bench::vad::engine::{self, Engine};
 use jarvis_bench::vad::score::{SpeechCounts, SpeechSummary, score_noise, score_speech};
 use jarvis_bench::vad::timeline::detect;
+use jarvis_voice::SileroVadSettings;
 
-fn settings() -> DetectorSettings {
-    DetectorSettings {
+fn settings() -> SileroVadSettings {
+    SileroVadSettings {
         threshold: 0.5,
         min_silence: Duration::from_millis(500),
         min_speech: Duration::from_millis(250),
@@ -37,13 +38,12 @@ fn hears_the_ci_corpus(engine: Engine, model: &Path) {
     let clock = SystemClock::start();
     let mut counts = SpeechCounts::default();
     for recording in &recordings {
-        let utterances: Vec<(f64, f64)> = recording
-            .utterances
-            .iter()
-            .map(|u| (u.start, u.end))
-            .collect();
         let timeline = detect(vad.as_mut(), &recording.samples, Pace::Unpaced, &clock);
-        counts.add(score_speech(&recording.name, &timeline, &utterances));
+        counts.add(score_speech(
+            &recording.name,
+            &timeline,
+            &recording.bounds(),
+        ));
     }
     let summary = SpeechSummary::from(&counts);
     assert_eq!(summary.missed, 0, "{summary:?}");

@@ -1,12 +1,11 @@
 //! A recording read by a speech detector, frame by frame: what it said
 //! after each frame, and how long each frame took.
 
-use std::sync::Arc;
 use std::time::Duration;
 
-use jarvis_voice::{FRAME_SAMPLES, Frame, SAMPLE_RATE, Vad};
+use jarvis_voice::{FRAME_SAMPLES, SAMPLE_RATE, Vad};
 
-use crate::replay::{Clock, ManualClock, Pace};
+use crate::replay::{Clock, Pace};
 
 /// Length of one frame, in seconds: 32 ms (spec §6.1).
 #[allow(
@@ -36,12 +35,6 @@ pub struct Segment {
 }
 
 impl Timeline {
-    /// Frames read.
-    #[must_use]
-    pub fn frames(&self) -> usize {
-        self.speech.len()
-    }
-
     /// Length of the audio read, in seconds.
     #[must_use]
     #[allow(
@@ -88,7 +81,7 @@ fn frame_end(index: usize) -> f64 {
     (index + 1) as f64 * FRAME_SECONDS
 }
 
-/// Reads `samples` (16 kHz mono) into `vad`, one [`Frame`] at a time, from a
+/// Reads `samples` (16 kHz mono) into `vad`, one [`Frame`](jarvis_voice::Frame) at a time, from a
 /// fresh stream. A last frame shorter than 32 ms is not read.
 ///
 /// With [`Pace::Paced`], each frame is given once its audio would have
@@ -115,52 +108,57 @@ pub fn detect(vad: &mut dyn Vad, samples: &[f32], pace: Pace, clock: &dyn Clock)
     timeline
 }
 
-/// A detector that says a script, frame by frame, for the bench's tests.
-#[derive(Debug, Clone)]
-pub struct ScriptedVad {
-    script: Vec<bool>,
-    next: usize,
-    cost: Option<(Arc<ManualClock>, Duration)>,
-}
-
-impl ScriptedVad {
-    /// Says `script[i]` for frame `i`, then silence.
-    #[must_use]
-    pub fn new(script: Vec<bool>) -> Self {
-        Self {
-            script,
-            next: 0,
-            cost: None,
-        }
-    }
-
-    /// Advances `clock` by `cost` at each frame: a detector that takes
-    /// that long.
-    #[must_use]
-    pub fn costing(mut self, clock: Arc<ManualClock>, cost: Duration) -> Self {
-        self.cost = Some((clock, cost));
-        self
-    }
-}
-
-impl Vad for ScriptedVad {
-    fn detect(&mut self, _frame: &Frame) -> bool {
-        if let Some((clock, cost)) = &self.cost {
-            clock.advance(*cost);
-        }
-        let speech = self.script.get(self.next).copied().unwrap_or(false);
-        self.next += 1;
-        speech
-    }
-
-    fn reset(&mut self) {
-        self.next = 0;
-    }
-}
-
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
+    use jarvis_voice::Frame;
+
     use super::*;
+    use crate::replay::ManualClock;
+
+    /// A detector that says a script, frame by frame.
+    #[derive(Debug, Clone)]
+    struct ScriptedVad {
+        script: Vec<bool>,
+        next: usize,
+        cost: Option<(Arc<ManualClock>, Duration)>,
+    }
+
+    impl ScriptedVad {
+        /// Says `script[i]` for frame `i`, then silence.
+        #[must_use]
+        fn new(script: Vec<bool>) -> Self {
+            Self {
+                script,
+                next: 0,
+                cost: None,
+            }
+        }
+
+        /// Advances `clock` by `cost` at each frame: a detector that takes
+        /// that long.
+        #[must_use]
+        fn costing(mut self, clock: Arc<ManualClock>, cost: Duration) -> Self {
+            self.cost = Some((clock, cost));
+            self
+        }
+    }
+
+    impl Vad for ScriptedVad {
+        fn detect(&mut self, _frame: &Frame) -> bool {
+            if let Some((clock, cost)) = &self.cost {
+                clock.advance(*cost);
+            }
+            let speech = self.script.get(self.next).copied().unwrap_or(false);
+            self.next += 1;
+            speech
+        }
+
+        fn reset(&mut self) {
+            self.next = 0;
+        }
+    }
 
     #[test]
     fn segments_start_and_end_at_the_frame_they_are_said_after() {

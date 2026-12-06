@@ -114,7 +114,8 @@ fn stt(args: &SttArgs) -> anyhow::Result<()> {
     };
     let replayer = Replayer::new(Duration::from_millis(args.frame_ms), pace)?;
     // Everything that can fail without the measure fails before it.
-    let corpus = corpus_name(&args.corpus)?;
+    let corpus = jarvis_bench::corpus::name(&args.corpus)
+        .with_context(|| format!("corpus {}", args.corpus.display()))?;
     std::fs::create_dir_all(&args.out)
         .with_context(|| format!("reports folder {}", args.out.display()))?;
 
@@ -176,13 +177,6 @@ fn stt(args: &SttArgs) -> anyhow::Result<()> {
     let (json, markdown) = report.write(&args.out)?;
     tracing::info!(json = %json.display(), markdown = %markdown.display(), "report written");
     Ok(())
-}
-
-/// Name of the corpus folder, for the report and its file name.
-fn corpus_name(dir: &std::path::Path) -> anyhow::Result<String> {
-    let dir = dir.canonicalize()?;
-    let name = dir.file_name().context("the corpus folder has no name")?;
-    Ok(name.to_string_lossy().into_owned())
 }
 
 #[cfg(test)]

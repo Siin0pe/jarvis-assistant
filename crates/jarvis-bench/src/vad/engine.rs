@@ -1,7 +1,6 @@
 //! The detectors under test, behind [`jarvis_voice::Vad`].
 
-use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::path::Path;
 
 use jarvis_voice::{SileroVad, SileroVadSettings, Vad, VadError};
 use serde::{Deserialize, Serialize};
@@ -30,64 +29,8 @@ impl Engine {
     }
 }
 
-/// Settings of a detector's hysteresis, the same for every engine.
-#[derive(Debug, Clone, PartialEq)]
-pub struct DetectorSettings {
-    /// Speech probability above which a window is speech, in `(0, 1)`.
-    pub threshold: f32,
-    /// Silence that ends speech.
-    pub min_silence: Duration,
-    /// Shortest speech.
-    pub min_speech: Duration,
-    /// Longest speech before sherpa-onnx cuts it.
-    pub max_speech: Duration,
-    /// Threads of ONNX Runtime.
-    pub threads: u16,
-}
-
-impl DetectorSettings {
-    fn silero(&self) -> SileroVadSettings {
-        SileroVadSettings {
-            threshold: self.threshold,
-            min_silence: self.min_silence,
-            min_speech: self.min_speech,
-            max_speech: self.max_speech,
-            threads: self.threads,
-        }
-    }
-}
-
-/// Why a detector could not start.
-#[derive(Debug, thiserror::Error)]
-pub enum EngineError {
-    /// Refused by Silero's own checks.
-    #[error(transparent)]
-    Silero(#[from] VadError),
-    /// No file at the model's path.
-    #[error("speech detection model not found: {}", path.display())]
-    ModelNotFound {
-        /// Path of the model.
-        path: PathBuf,
-    },
-    /// sherpa-onnx takes paths as UTF-8 strings.
-    #[error("speech detection model path is not valid UTF-8: {}", path.display())]
-    PathNotUtf8 {
-        /// Path of the model.
-        path: PathBuf,
-    },
-    /// sherpa-onnx refused the model; it writes the cause to its standard
-    /// error only.
-    #[error("sherpa-onnx refused the speech detection model {}", path.display())]
-    Refused {
-        /// Path of the model.
-        path: PathBuf,
-    },
-}
-
-/// Loads `model` with `engine`.
-///
-/// Settings are checked by [`SileroVadSettings::check`] for both engines,
-/// so a value one engine refuses is refused for the other too.
+/// Loads `model` with `engine`. Both take [`SileroVadSettings`]: sherpa-onnx
+/// applies the same hysteresis to both, and checks them the same way.
 ///
 /// # Errors
 ///
@@ -96,35 +39,22 @@ pub enum EngineError {
 pub fn open(
     engine: Engine,
     model: &Path,
-    settings: &DetectorSettings,
-) -> Result<Box<dyn Vad>, EngineError> {
-    match engine {
-        Engine::Silero => Ok(Box::new(SileroVad::open(model, &settings.silero())?)),
-        Engine::Ten => {
-            settings.silero().check()?;
-            Ok(Box::new(TenVad::open(model, settings)?))
-        }
-    }
-}
-
-/// The model's path as sherpa-onnx takes it.
-pub(super) fn model_path(model: &Path) -> Result<&str, EngineError> {
-    if !model.is_file() {
-        return Err(EngineError::ModelNotFound {
-            path: model.to_owned(),
-        });
-    }
-    model.to_str().ok_or_else(|| EngineError::PathNotUtf8 {
-        path: model.to_owned(),
+    settings: &SileroVadSettings,
+) -> Result<Box<dyn Vad>, VadError> {
+    Ok(match engine {
+        Engine::Silero => Box::new(SileroVad::open(model, settings)?),
+        Engine::Ten => Box::new(TenVad::open(model, settings)?),
     })
 }
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use super::*;
 
-    fn settings() -> DetectorSettings {
-        DetectorSettings {
+    fn settings() -> SileroVadSettings {
+        SileroVadSettings {
             threshold: 0.5,
             min_silence: Duration::from_millis(500),
             min_speech: Duration::from_millis(250),
@@ -144,7 +74,7 @@ mod tests {
             panic!("accepted a threshold of 1.5");
         };
         assert!(
-            matches!(error, EngineError::Silero(VadError::InvalidSettings { .. })),
+            matches!(error, VadError::InvalidSettings { .. }),
             "{error:?}"
         );
     }
@@ -153,14 +83,15 @@ mod tests {
     fn a_missing_model_is_an_error_for_both() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let model = dir.path().join("none.onnx");
-        assert!(matches!(
-            open(Engine::Ten, &model, &settings()),
-            Err(EngineError::ModelNotFound { .. })
-        ));
-        assert!(matches!(
-            open(Engine::Silero, &model, &settings()),
-            Err(EngineError::Silero(VadError::ModelNotFound { .. }))
-        ));
+        for engine in [Engine::Ten, Engine::Silero] {
+            assert!(
+                matches!(
+                    open(engine, &model, &settings()),
+                    Err(VadError::ModelNotFound { .. })
+                ),
+                "{engine:?}"
+            );
+        }
     }
 
     #[test]

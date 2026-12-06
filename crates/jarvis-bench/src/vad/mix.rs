@@ -1,6 +1,28 @@
 //! Speech with noise under it, at a given signal-to-noise ratio.
 
-use crate::wav::SAMPLE_RATE;
+use crate::wav;
+
+/// A noise recording and its power, measured once for every mix.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Noise {
+    samples: Vec<f32>,
+    power: f64,
+}
+
+impl Noise {
+    /// Measures the power of `samples`.
+    #[must_use]
+    pub fn new(samples: Vec<f32>) -> Self {
+        let power = power(samples.iter().copied());
+        Self { samples, power }
+    }
+
+    /// Its samples.
+    #[must_use]
+    pub fn samples(&self) -> &[f32] {
+        &self.samples
+    }
+}
 
 /// Adds `noise` (looped to the speech's length) under `speech`, scaled so
 /// that the speech's power over its utterances is `snr_db` above the
@@ -10,35 +32,24 @@ use crate::wav::SAMPLE_RATE;
 /// seconds) only, so the silences between them do not lower it. Returns the
 /// speech unchanged when the noise or the utterances are silent.
 #[must_use]
-pub fn mix(speech: &[f32], noise: &[f32], utterances: &[(f64, f64)], snr_db: f64) -> Vec<f32> {
+pub fn mix(speech: &[f32], utterances: &[(f64, f64)], noise: &Noise, snr_db: f64) -> Vec<f32> {
     let speech_power = power(utterances.iter().flat_map(|&(start, end)| {
-        let range = index(start).min(speech.len())..index(end).min(speech.len());
+        let range = wav::sample_at(start).min(speech.len())..wav::sample_at(end).min(speech.len());
         speech[range].iter().copied()
     }));
-    let noise_power = power(noise.iter().copied());
-    if noise.is_empty() || noise_power <= 0.0 || speech_power <= 0.0 {
+    if noise.samples.is_empty() || noise.power <= 0.0 || speech_power <= 0.0 {
         return speech.to_vec();
     }
-    let gain = (speech_power / noise_power / 10f64.powf(snr_db / 10.0)).sqrt();
+    let gain = (speech_power / noise.power / 10f64.powf(snr_db / 10.0)).sqrt();
     speech
         .iter()
-        .zip(noise.iter().cycle())
+        .zip(noise.samples.iter().cycle())
         .map(|(&s, &n)| {
             #[allow(clippy::cast_possible_truncation, reason = "a sample in [-1, 1]")]
             let mixed = (f64::from(s) + gain * f64::from(n)) as f32;
             mixed.clamp(-1.0, 1.0)
         })
         .collect()
-}
-
-/// Sample index of `seconds`.
-#[allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "a time within a recording, at least 0"
-)]
-fn index(seconds: f64) -> usize {
-    (seconds.max(0.0) * f64::from(SAMPLE_RATE)).round() as usize
 }
 
 /// Mean square of the samples; 0 when there are none.
@@ -64,7 +75,7 @@ mod tests {
         speech.extend(std::iter::repeat_n(0.5, 16_000));
         // Noise of power 0.01, shorter than the speech: looped.
         let noise: Vec<f32> = [0.1, -0.1].repeat(4_000);
-        let mixed = mix(&speech, &noise, &[(1.0, 2.0)], 10.0);
+        let mixed = mix(&speech, &[(1.0, 2.0)], &Noise::new(noise), 10.0);
         assert_eq!(mixed.len(), speech.len());
         // Speech power 0.25 over its utterance, 10 dB above: noise 0.025.
         let added: Vec<f32> = mixed[..16_000].to_vec();
@@ -74,14 +85,23 @@ mod tests {
 
     #[test]
     fn mixed_samples_are_clipped() {
-        let mixed = mix(&[0.9; 100], &[1.0; 10], &[(0.0, 1.0)], -20.0);
+        let mixed = mix(
+            &[0.9; 100],
+            &[(0.0, 1.0)],
+            &Noise::new(vec![1.0; 10]),
+            -20.0,
+        );
         assert!(mixed.iter().all(|&s| s <= 1.0));
     }
 
     #[test]
     fn silent_noise_leaves_the_speech() {
         let speech = [0.5; 100];
-        assert_eq!(mix(&speech, &[0.0; 10], &[(0.0, 1.0)], 10.0), speech);
-        assert_eq!(mix(&speech, &[], &[(0.0, 1.0)], 10.0), speech);
+        for noise in [vec![0.0; 10], Vec::new()] {
+            assert_eq!(
+                mix(&speech, &[(0.0, 1.0)], &Noise::new(noise), 10.0),
+                speech
+            );
+        }
     }
 }

@@ -18,6 +18,18 @@ pub fn seconds(samples: usize) -> f64 {
     samples as f64 / f64::from(SAMPLE_RATE)
 }
 
+/// The sample at which `seconds` of a recording have been heard; 0 before
+/// its start. The inverse of [`seconds`].
+#[must_use]
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "a time in a recording, at least 0 and far below usize::MAX samples"
+)]
+pub fn sample_at(seconds: f64) -> usize {
+    (seconds * f64::from(SAMPLE_RATE)).round().max(0.0) as usize
+}
+
 /// Error while reading or writing a WAV file.
 #[derive(Debug, thiserror::Error)]
 pub enum WavError {
