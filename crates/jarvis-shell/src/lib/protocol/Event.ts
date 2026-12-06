@@ -11,6 +11,7 @@ import type { PermissionRequest } from "./PermissionRequest";
 import type { PlanId } from "./PlanId";
 import type { PluginId } from "./PluginId";
 import type { PluginState } from "./PluginState";
+import type { ShortcutStatus } from "./ShortcutStatus";
 import type { ToolCall } from "./ToolCall";
 import type { ToolCallId } from "./ToolCallId";
 import type { ToolPlan } from "./ToolPlan";
@@ -180,4 +181,9 @@ view: HudView, } | { "type": "voice.output",
 /**
  * `false`: answers are text only.
  */
-enabled: boolean, };
+enabled: boolean, } | { "type": "shortcuts.state", 
+/**
+ * Each global shortcut, in
+ * [`ShortcutAction::ALL`](crate::ShortcutAction::ALL) order.
+ */
+shortcuts: Array<ShortcutStatus>, };

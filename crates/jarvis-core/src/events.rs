@@ -101,19 +101,28 @@ impl EventBus {
         }
     }
 
-    /// Publishes a notice of Jarvis itself (no plugin, no button), said
-    /// aloud when `spoken`.
-    pub(crate) fn notify(&self, level: NoticeLevel, text: String, spoken: bool) {
+    /// Publishes a notice of Jarvis itself (no plugin, no button), shown or
+    /// also said aloud.
+    pub fn notify(&self, level: NoticeLevel, text: String, delivery: Delivery) {
         let notice = Notice {
             id: NoticeId::new(Uuid::now_v7().to_string()),
             plugin_id: None,
             level,
             text,
-            spoken,
+            spoken: delivery == Delivery::Spoken,
             actions: Vec::new(),
         };
         self.publish(None, Event::Notice { notice });
     }
+}
+
+/// How a notice of Jarvis reaches the user ([`EventBus::notify`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Delivery {
+    /// Only shown in the HUD.
+    Shown,
+    /// Shown and said aloud.
+    Spoken,
 }
 
 #[cfg(test)]

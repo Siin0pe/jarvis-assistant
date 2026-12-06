@@ -11,8 +11,10 @@ use std::sync::Arc;
 
 use jarvis_model::SystemLauncher;
 use jarvis_storage::{DataDir, LOG_FILES_KEPT, LogFiles};
+use tauri::Manager;
 
 pub use assembly::{Jarvis, LLAMA_SERVER_ENV, llama_server_program};
+pub use shortcuts::ShortcutService;
 pub use start_failure::show_start_failure;
 
 /// Starts the logs, assembles Jarvis, then runs the Tauri application with
@@ -54,8 +56,18 @@ pub fn run() -> anyhow::Result<i32> {
         // The commands of the HUD reach it through this state (JAR-17).
         .manage(Arc::clone(&jarvis))
         .setup(move |app| {
-            let sink = shortcuts::to_core(Arc::clone(starting.orchestrator()));
-            shortcuts::start(|| shortcuts::PluginKeys::open(app.handle()), &sink);
+            let settings = starting.settings();
+            let shortcuts = shortcuts::ShortcutService::start(
+                || shortcuts::PluginKeys::open(app.handle()),
+                &settings.shortcuts,
+                settings.language,
+                shortcuts::to_core(Arc::clone(starting.orchestrator())),
+                starting.settings_store(),
+                starting.bus().clone(),
+            );
+            // `shortcut.list` and `shortcut.set` reach it through this
+            // state (JAR-17).
+            app.manage(shortcuts);
             tauri::async_runtime::spawn(async move {
                 if let Err(err) = starting.start().await {
                     tracing::error!(error = %format!("{err:#}"), "the model did not start");

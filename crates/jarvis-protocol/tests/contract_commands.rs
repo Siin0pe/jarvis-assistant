@@ -6,8 +6,8 @@ use jarvis_protocol::{
     SessionId, TurnId, UserDecision, UserInput, ValidationMode, VoiceMode,
 };
 use jarvis_protocol::{
-    CoreSettings, HistoryCursor, Lang, Notice, NoticeAction, NoticeId, NoticeLevel, PermissionRule,
-    RuleError, ToolPolicy,
+    HistoryCursor, Lang, Notice, NoticeAction, NoticeId, NoticeLevel, PermissionRule, RuleError,
+    ShortcutAction, ToolPolicy,
 };
 use serde_json::json;
 
@@ -133,9 +133,17 @@ fn commands_use_spec_names() {
             "notice.dismiss",
         ),
         (Command::SettingsGet, "settings.get"),
+        (Command::ShortcutList, "shortcut.list"),
+        (
+            Command::ShortcutSet {
+                action: ShortcutAction::Pause,
+                keys: "Alt+Shift+KeyP".into(),
+            },
+            "shortcut.set",
+        ),
         (
             Command::SettingsUpdate {
-                settings: CoreSettings::default(),
+                settings: Box::default(),
             },
             "settings.update",
         ),
@@ -347,4 +355,28 @@ fn always_allow_never_covers_a_whole_confirmed_tool() {
     ));
     // A tool that asks nothing may be allowed as a whole.
     assert!(rule(None, None, Decision::Allow).check(None).is_ok());
+}
+
+#[test]
+fn shortcut_set_carries_the_action_and_the_keys() {
+    let command: Command = serde_json::from_value(json!({
+        "type": "shortcut.set",
+        "action": "wake",
+        "keys": "Control+Alt+KeyJ"
+    }))
+    .unwrap();
+    assert_eq!(
+        command,
+        Command::ShortcutSet {
+            action: ShortcutAction::Wake,
+            keys: "Control+Alt+KeyJ".into(),
+        }
+    );
+    // An action Jarvis has no shortcut for, or an extra field, is refused.
+    for bad in [
+        json!({ "type": "shortcut.set", "action": "mute", "keys": "Alt+KeyM" }),
+        json!({ "type": "shortcut.set", "action": "wake", "keys": "Alt+KeyM", "global": true }),
+    ] {
+        assert!(serde_json::from_value::<Command>(bad).is_err());
+    }
 }

@@ -15,6 +15,7 @@ use std::collections::BTreeMap;
 use crate::notice::Notice;
 use crate::plugin::{PluginInfo, SettingValue};
 use crate::settings::{AudioDevice, CoreSettings};
+use crate::shortcut::{ShortcutAction, ShortcutStatus};
 use crate::turn::{HistoryCursor, Session, SessionSummary};
 use crate::update::UpdateState;
 use crate::voice::{ListenState, VoiceHealth, VoiceMode};
@@ -176,8 +177,9 @@ pub enum Command {
     /// Replace the core settings; `settings.changed` follows.
     #[serde(rename = "settings.update")]
     SettingsUpdate {
-        /// The new settings, with the revision they were read at.
-        settings: CoreSettings,
+        /// The new settings, with the revision they were read at. Boxed:
+        /// the largest command by far, it would make every `Command` as big.
+        settings: Box<CoreSettings>,
     },
     /// The microphones, for the settings.
     #[serde(rename = "audio.devices")]
@@ -232,6 +234,20 @@ pub enum Command {
     PermissionUpdate {
         /// The new settings, validated by the core.
         settings: PermissionSettings,
+    },
+    /// The global shortcuts, their keys and whether they work (JAR-109).
+    #[serde(rename = "shortcut.list")]
+    ShortcutList,
+    /// Give a global shortcut new keys, at once, without a restart. The new
+    /// keys are registered first: when the system refuses them, the old
+    /// ones stay active. Accepted keys are recorded in `config.toml`;
+    /// `shortcuts.state` follows.
+    #[serde(rename = "shortcut.set")]
+    ShortcutSet {
+        /// The shortcut.
+        action: ShortcutAction,
+        /// Its new keys, as in [`Shortcuts`](crate::Shortcuts).
+        keys: String,
     },
 }
 
@@ -308,6 +324,11 @@ pub enum CommandOutcome {
         /// Current settings.
         settings: PermissionSettings,
     },
+    /// Answer to `shortcut.list`.
+    Shortcuts {
+        /// Each global shortcut, in [`ShortcutAction::ALL`] order.
+        shortcuts: Vec<ShortcutStatus>,
+    },
     /// Refused.
     Rejected {
         /// Why.
@@ -379,6 +400,34 @@ pub enum CommandError {
         /// The core's current revision.
         current: u32,
     },
+    /// `shortcut.set`: the keys cannot be read, or would be taken from
+    /// every text typed (see `ShortcutState::Invalid`). The old keys stay
+    /// active.
+    #[error("invalid shortcut keys {keys}")]
+    ShortcutInvalid {
+        /// The keys refused.
+        keys: String,
+    },
+    /// `shortcut.set`: the system refused the keys (another application
+    /// holds them). The old keys stay active.
+    #[error("shortcut keys {keys} refused by the system")]
+    ShortcutRefused {
+        /// The keys refused.
+        keys: String,
+    },
+    /// `shortcut.set`: another shortcut of Jarvis has these keys. The old
+    /// keys stay active.
+    #[error("shortcut keys {keys} already used by {}", action.as_str())]
+    ShortcutInUse {
+        /// The keys refused.
+        keys: String,
+        /// The shortcut that has them.
+        action: ShortcutAction,
+    },
+    /// `shortcut.set`: this session gives no global shortcut to an
+    /// application (a Wayland session, no X server).
+    #[error("no global shortcut in this session")]
+    ShortcutsUnavailable,
     /// The model server is not ready (starting, down): see `model.health`.
     #[error("the model is not ready")]
     ModelUnavailable,

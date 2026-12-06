@@ -1,12 +1,14 @@
 //! The stores of `config.toml` in memory: [`MockProfileStore`] and
 //! [`MockSettingsStore`].
 
+use std::collections::BTreeMap;
 use std::sync::mpsc as std_mpsc;
 
 use parking_lot::Mutex;
 
 use crate::ids::ModelProfileId;
 use crate::model::{ModelProfile, SavedProfiles};
+use crate::shortcut::ShortcutAction;
 use crate::traits::{ProfileStore, SettingsStore, StoreError};
 
 /// A [`ProfileStore`] in memory: the saved profiles, the active one, and
@@ -61,6 +63,7 @@ impl ProfileStore for MockProfileStore {
 #[derive(Debug)]
 pub struct MockSettingsStore {
     voice_output: Mutex<bool>,
+    shortcuts: Mutex<BTreeMap<ShortcutAction, String>>,
     saves: Mutex<u32>,
     fail_save: Mutex<bool>,
     held: Mutex<Option<std_mpsc::Receiver<()>>>,
@@ -72,6 +75,7 @@ impl MockSettingsStore {
     pub fn new(voice_output: bool) -> Self {
         Self {
             voice_output: Mutex::new(voice_output),
+            shortcuts: Mutex::default(),
             saves: Mutex::default(),
             fail_save: Mutex::default(),
             held: Mutex::default(),
@@ -94,6 +98,12 @@ impl MockSettingsStore {
         *self.voice_output.lock()
     }
 
+    /// The keys recorded for `action`, `None` before any record.
+    #[must_use]
+    pub fn shortcut(&self, action: ShortcutAction) -> Option<String> {
+        self.shortcuts.lock().get(&action).cloned()
+    }
+
     /// How many records succeeded.
     #[must_use]
     pub fn saves(&self) -> u32 {
@@ -106,8 +116,10 @@ impl MockSettingsStore {
     }
 }
 
-impl SettingsStore for MockSettingsStore {
-    fn save_voice_output(&self, enabled: bool) -> Result<(), StoreError> {
+impl MockSettingsStore {
+    /// Waits while the record is held, fails when told to, else applies
+    /// `change` and counts the record.
+    fn record(&self, change: impl FnOnce()) -> Result<(), StoreError> {
         let held = self.held.lock().take();
         if let Some(held) = held {
             // A send or the sender's drop both release the record.
@@ -118,8 +130,20 @@ impl SettingsStore for MockSettingsStore {
         if *self.fail_save.lock() {
             return Err(StoreError::Write("the mock refuses to save".to_owned()));
         }
-        *self.voice_output.lock() = enabled;
+        change();
         *self.saves.lock() += 1;
         Ok(())
+    }
+}
+
+impl SettingsStore for MockSettingsStore {
+    fn save_voice_output(&self, enabled: bool) -> Result<(), StoreError> {
+        self.record(|| *self.voice_output.lock() = enabled)
+    }
+
+    fn save_shortcut(&self, action: ShortcutAction, keys: &str) -> Result<(), StoreError> {
+        self.record(|| {
+            self.shortcuts.lock().insert(action, keys.to_owned());
+        })
     }
 }

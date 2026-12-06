@@ -23,7 +23,9 @@ use jarvis_core::{
 use jarvis_model::{
     LaunchSpec, Launcher, LlamaClient, LlamaServerConfig, LlamaServerManager, LocalModel,
 };
-use jarvis_protocol::{ModelServer, PermissionSettings, ProfileStore, ValidationMode};
+use jarvis_protocol::{
+    CoreSettings, ModelServer, PermissionSettings, ProfileStore, SettingsStore, ValidationMode,
+};
 use jarvis_storage::{Config, ConfigPermissions, ConfigStore, DataDir, Database, load_permissions};
 
 use crate::no_voice::NoVoice;
@@ -55,6 +57,10 @@ pub fn llama_server_program() -> anyhow::Result<PathBuf> {
 /// events, and the model server it talks to.
 pub struct Jarvis {
     orchestrator: Arc<Orchestrator>,
+    /// The settings of `config.toml`, as read at start.
+    settings: CoreSettings,
+    /// Every record in `config.toml`.
+    store: Arc<ConfigStore>,
     bus: EventBus,
     profiles: Arc<ProfileManager>,
     server: Arc<LlamaServerManager>,
@@ -148,7 +154,7 @@ impl Jarvis {
             Arc::new(engine),
             Arc::new(NoVoice::new()),
             Arc::clone(&profiles) as Arc<dyn Profiles>,
-            store,
+            Arc::clone(&store) as Arc<dyn SettingsStore>,
             Arc::new(SystemClock),
             bus.clone(),
             OrchestratorConfig {
@@ -161,6 +167,8 @@ impl Jarvis {
         ));
         Ok(Self {
             orchestrator,
+            settings,
+            store,
             bus,
             profiles,
             server,
@@ -172,6 +180,19 @@ impl Jarvis {
     #[must_use]
     pub fn orchestrator(&self) -> &Arc<Orchestrator> {
         &self.orchestrator
+    }
+
+    /// The settings of `config.toml`, as read at start.
+    #[must_use]
+    pub fn settings(&self) -> &CoreSettings {
+        &self.settings
+    }
+
+    /// Where a change of the settings is recorded: `config.toml`, one key
+    /// at a time.
+    #[must_use]
+    pub fn settings_store(&self) -> Arc<dyn SettingsStore> {
+        Arc::clone(&self.store) as Arc<dyn SettingsStore>
     }
 
     /// The permission gate: `permission.decide`, `permission.settings` and

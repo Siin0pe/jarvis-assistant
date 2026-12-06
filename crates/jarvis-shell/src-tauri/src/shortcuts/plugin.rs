@@ -6,7 +6,7 @@ use tauri::{AppHandle, Runtime};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
 use super::system::unavailable;
-use super::{GlobalKeys, OnPress};
+use super::{GlobalKeys, Keys, OnPress};
 
 /// The plugin, added to the application.
 #[derive(Debug)]
@@ -34,7 +34,7 @@ impl<R: Runtime> PluginKeys<R> {
 }
 
 impl<R: Runtime> GlobalKeys for PluginKeys<R> {
-    fn register(&self, keys: &str, on_press: OnPress) -> anyhow::Result<()> {
+    fn register(&self, keys: Keys, on_press: OnPress) -> anyhow::Result<()> {
         self.app
             .global_shortcut()
             .on_shortcut(keys, move |_, _, event| {
@@ -43,5 +43,12 @@ impl<R: Runtime> GlobalKeys for PluginKeys<R> {
                 }
             })
             .with_context(|| format!("cannot register {keys}"))
+    }
+
+    fn unregister(&self, keys: Keys) -> anyhow::Result<()> {
+        self.app
+            .global_shortcut()
+            .unregister(keys)
+            .with_context(|| format!("cannot release {keys}"))
     }
 }

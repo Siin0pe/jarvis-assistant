@@ -342,8 +342,9 @@ pub trait ProfileStore: Send + Sync {
     fn save_active(&self, profile: &ModelProfileId) -> Result<(), StoreError>;
 }
 
-/// Where the core's orchestrator records a change of the settings made by
-/// a command (`voiceOutput` in `config.toml`, §6.6), so the next start
+/// Where a change of the settings made by a command is recorded
+/// (`voiceOutput` by the core's orchestrator, the shortcuts' keys by the
+/// shell, in `config.toml`, §6.6), so the next start
 /// reads it back. Implemented by `jarvis-storage`. The settings themselves
 /// are read once at start, with the rest of `config.toml` (ADR-0022).
 ///
@@ -356,6 +357,14 @@ pub trait SettingsStore: Send + Sync {
     ///
     /// [`StoreError::Write`] when the file cannot be written.
     fn save_voice_output(&self, enabled: bool) -> Result<(), StoreError>;
+
+    /// Records the keys of the global shortcut `action` (`shortcut.set`,
+    /// JAR-109), keeping the rest of the file.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Write`] when the file cannot be written.
+    fn save_shortcut(&self, action: crate::ShortcutAction, keys: &str) -> Result<(), StoreError>;
 }
 
 /// Where the core's `PermissionGate` (JAR-8) records the permission

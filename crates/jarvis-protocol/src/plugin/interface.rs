@@ -75,9 +75,8 @@ pub fn event_scope(event_type: &str) -> Option<EventScope> {
         | "permission.decision" => EventScope::OwnCalls,
         "turn.ended" | "speech.state" | "listen.state" | "telemetry.tick" | "plugin.state"
         | "model.health" | "profile.changed" | "voice.output" | "theme.changed"
-        | "settings.changed" | "update.state" | "voice.health" | "voice.level" => {
-            EventScope::Public
-        }
+        | "settings.changed" | "update.state" | "voice.health" | "voice.level"
+        | "shortcuts.state" => EventScope::Public,
         _ => return None,
     })
 }

@@ -7,6 +7,7 @@ use std::sync::Arc;
 use jarvis_protocol::{Event, Lang, NoticeLevel};
 
 use super::Orchestrator;
+use crate::events::Delivery;
 
 impl Orchestrator {
     /// Turns the spoken answers on or off (`voice.output`, EF-14), and
@@ -50,7 +51,11 @@ impl Orchestrator {
         self.bus.notify(
             NoticeLevel::Warning,
             not_recorded(language, enabled),
-            enabled,
+            if enabled {
+                Delivery::Spoken
+            } else {
+                Delivery::Shown
+            },
         );
     }
 

@@ -10,7 +10,8 @@ use jarvis_protocol::{
     UserDecision, UserInput, ValidationMode, VoiceEvent, check_version,
 };
 use jarvis_protocol::{
-    CoreSettings, HudView, Lang, Notice, NoticeId, NoticeLevel, Undo, UpdateState, VoiceHealth,
+    CoreSettings, HudView, Lang, Notice, NoticeId, NoticeLevel, ShortcutAction, ShortcutState,
+    ShortcutStatus, Shortcuts, Undo, UpdateState, VoiceHealth,
 };
 use serde_json::json;
 
@@ -146,6 +147,16 @@ fn events_use_spec_names() {
             "model.health",
         ),
         (Event::VoiceOutput { enabled: false }, "voice.output"),
+        (
+            Event::ShortcutsState {
+                shortcuts: vec![ShortcutStatus {
+                    action: ShortcutAction::Wake,
+                    keys: "Control+Space".into(),
+                    state: ShortcutState::Refused,
+                }],
+            },
+            "shortcuts.state",
+        ),
         (
             Event::ThemeChanged {
                 plugin_id: Some(PluginId::new("jarvis.websearch")),
@@ -388,4 +399,51 @@ fn core_settings_refuse_a_missing_field() {
     let mut value = serde_json::to_value(CoreSettings::default()).unwrap();
     value.as_object_mut().unwrap().remove("voiceOutput");
     assert!(serde_json::from_value::<CoreSettings>(value).is_err());
+}
+
+#[test]
+fn core_settings_default_shortcuts_are_the_spec_keys() {
+    // EF-01, EF-26, EF-27: Ctrl+Space, Ctrl+Shift+P, Ctrl+Shift+S.
+    let value = serde_json::to_value(CoreSettings::default()).unwrap();
+    assert_eq!(
+        value["shortcuts"],
+        json!({
+            "wake": "Control+Space",
+            "pause": "Control+Shift+KeyP",
+            "stop": "Control+Shift+KeyS"
+        })
+    );
+    // Every shortcut is required on the wire, as every other setting.
+    let mut value = serde_json::to_value(CoreSettings::default()).unwrap();
+    value["shortcuts"].as_object_mut().unwrap().remove("stop");
+    assert!(serde_json::from_value::<CoreSettings>(value).is_err());
+}
+
+#[test]
+fn shortcut_action_names() {
+    for action in ShortcutAction::ALL {
+        assert_eq!(
+            serde_json::to_value(action).unwrap(),
+            json!(action.as_str())
+        );
+        // `Shortcuts` has one field per action, by the same name.
+        let shortcuts = serde_json::to_value(Shortcuts::default()).unwrap();
+        assert_eq!(
+            shortcuts[action.as_str()],
+            json!(Shortcuts::default().keys(action))
+        );
+    }
+}
+
+#[test]
+fn shortcut_status_shape() {
+    let status = ShortcutStatus {
+        action: ShortcutAction::Stop,
+        keys: "Control+Shift+KeyS".into(),
+        state: ShortcutState::Unavailable,
+    };
+    assert_eq!(
+        serde_json::to_value(&status).unwrap(),
+        json!({ "action": "stop", "keys": "Control+Shift+KeyS", "state": "unavailable" })
+    );
 }
