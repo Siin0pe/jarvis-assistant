@@ -462,7 +462,9 @@ mod tests {
         let (has_started, release) = started.keys.hold_next_register();
         let service = Arc::clone(&started.service);
         let change = std::thread::spawn(move || service.set_now(ShortcutAction::Wake, "Alt+KeyJ"));
-        has_started.recv().unwrap();
+        has_started
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .expect("the registration never started");
 
         let service = Arc::clone(&started.service);
         let (listed, list) = std::sync::mpsc::channel();
