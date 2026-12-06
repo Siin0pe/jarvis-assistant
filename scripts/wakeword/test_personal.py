@@ -297,7 +297,7 @@ class PrepareTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = kit(Path(tmp) / "out")
             out = Path(tmp) / "personal"
-            rows = personal.prepare(root, out, FakeVad(), FakeAsr())
+            rows = personal.prepare([root], out, FakeVad(), FakeAsr())
             serie = [r for r in rows if r["section"] == "serie"]
             self.assertEqual(len(serie), 8)
             self.assertTrue(all(r["kept"] for r in serie))
@@ -318,7 +318,7 @@ class PrepareTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = kit(Path(tmp) / "out", blocks=1)
             wake0 = len(np.concatenate([silence(0.5), tone(0.6), silence(0.5)]))
-            rows = personal.prepare(root, Path(tmp) / "personal", FakeVad(), FakeAsr({wake0: "Charles."}))
+            rows = personal.prepare([root], Path(tmp) / "personal", FakeVad(), FakeAsr({wake0: "Charles."}))
             row = next(r for r in rows if r["id"] == "moi-wake-00")
             self.assertFalse(row["kept"])
             self.assertIn("no Jarvis", row["reason"])
@@ -328,14 +328,14 @@ class PrepareTests(unittest.TestCase):
             root = kit(Path(tmp) / "out", blocks=1)
             near0 = len(np.concatenate([silence(0.5), tone(2.0), silence(0.5)]))
             asr = FakeAsr({near0: "Le service client a rappelé."})
-            rows = personal.prepare(root, Path(tmp) / "personal", FakeVad(), asr)
+            rows = personal.prepare([root], Path(tmp) / "personal", FakeVad(), asr)
             self.assertTrue(next(r for r in rows if r["id"] == "moi-near-00")["kept"])
 
     def test_positive_training_clips_end_just_after_jarvis(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = kit(Path(tmp) / "out", blocks=1)
             out = Path(tmp) / "personal"
-            rows = personal.prepare(root, out, FakeVad(), FakeAsr())
+            rows = personal.prepare([root], out, FakeVad(), FakeAsr())
             for r in rows:
                 if r["kept"] and r["label"] == "positive" and r["split"] == "train":
                     for f in r["train_files"]:

@@ -35,8 +35,8 @@ from pathlib import Path
 import numpy as np
 
 from common import DataError, check_room
+from features import EMB, FRAMES
 
-FRAMES, EMB = 16, 96
 LAYER = 32
 BATCH = {"positive": 50, "negative": 50, "background": 1024}
 """Examples per class and step, as `custom_model.yml`'s `batch_n_per_class` (close words are its
@@ -268,7 +268,7 @@ def best(history: list) -> dict:
     under = [h for h in history if h["false_wakes_per_hour"] <= TARGET_FALSE_WAKES_PER_HOUR and h["recall"] > 0]
     if under:
         return max(under, key=lambda h: (h["recall"], -h["false_wakes_per_hour"]))
-    awake = [h for h in history if h["recall"] > 0] or history
+    awake = [h for h in history if h["recall"] > 0] or history  # all collapsed: `run` refuses it
     return min(awake, key=lambda h: (h["false_wakes_per_hour"], -h["recall"]))
 
 
@@ -306,18 +306,6 @@ def run(
     model.load_state_dict(chosen["state"])
     model.cpu()  # the export and the final measure on the CPU, where Jarvis runs it
     model.eval()
-    check_room(1_000_000, data)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    torch.onnx.export(
-        model,
-        (torch.zeros(1, FRAMES, EMB),),
-        str(out),
-        opset_version=13,
-        dynamo=False,
-        input_names=["input"],
-        output_names=["score"],
-        dynamic_axes={"input": {0: "batch"}, "score": {0: "batch"}},
-    )
     report = {
         "steps": [steps, steps // 10, steps // 10],
         "threads": threads,
@@ -335,5 +323,30 @@ def run(
         "test": evaluate(model, sets, final=True),
         "history": [{k: v for k, v in h.items() if k != "state"} for h in history],
     }
+    out.parent.mkdir(parents=True, exist_ok=True)
     out.with_suffix(".json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    if not chosen["recall"]:
+        raise DataError(
+            f"every checkpoint woke on no held-out positive (recall 0): the model collapsed, nothing exported. "
+            f"{out.with_suffix('.json')} has its history; try a lower --max-negative-weight"
+        )
+    check_room(1_000_000, data)
+    export_classifier(model, out)
     return report
+
+
+def export_classifier(model, out: Path) -> None:
+    """ONNX opset 13, input `input` (batch, 16, 96) → `score` (batch, 1): the contract Jarvis loads,
+    for the main model and the verifier alike."""
+    import torch
+
+    torch.onnx.export(
+        model,
+        (torch.zeros(1, FRAMES, EMB),),
+        str(out),
+        opset_version=13,
+        dynamo=False,
+        input_names=["input"],
+        output_names=["score"],
+        dynamic_axes={"input": {0: "batch"}, "score": {0: "batch"}},
+    )
