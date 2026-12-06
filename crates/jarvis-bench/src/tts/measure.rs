@@ -330,7 +330,15 @@ mod tests {
         let joined = &joined[0].result;
         assert_eq!(joined.syntheses.len(), 1);
         assert_eq!(joined.syntheses[0].chars, 65);
-        assert_near(joined.first_sound_seconds, 0.325, "first sound, joined");
+        // Not joined, the first sound would come at 0.020 s: only the lower
+        // bound tells the two apart. Above it, a sleep ending late on a
+        // loaded runner adds time (0.476 s on macOS CI, JAR-127), so only
+        // the order of size is checked.
+        let first = joined.first_sound_seconds;
+        assert!(
+            (0.325..1.0).contains(&first),
+            "first sound, joined: {first:.3} s"
+        );
         assert_eq!(joined.gaps_seconds, Vec::<f64>::new());
     }
 
