@@ -13,7 +13,7 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 /// A tool a plugin offers, with the plugin it belongs to.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RegisteredTool {
     /// The plugin.
     pub plugin_id: PluginId,
@@ -53,7 +53,7 @@ pub trait ToolExecutor: Send + Sync {
 }
 
 /// What the gate decided for one call.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Verdict {
     /// Run it, with the arguments in [`Reviewed::call`].
     Allow,
@@ -65,7 +65,7 @@ pub enum Verdict {
 }
 
 /// A call after the gate's review.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Reviewed {
     /// The call, with its canonical arguments and summary: what is validated
     /// is what runs (ADR-0007).

@@ -62,7 +62,7 @@ pub enum ValidationMode {
 }
 
 /// One tool call of a [`ToolPlan`], as the user sees it.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct PlannedCall {
@@ -93,7 +93,7 @@ pub struct PlannedCall {
 /// Announced only when worth it: at least one call changes something or
 /// needs validation. A step of read-only calls with nothing to validate runs
 /// without a plan.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct ToolPlan {
@@ -118,7 +118,7 @@ pub struct ToolPlan {
 /// the card's buttons, the CLI, or "oui" / "non" typed or said. "oui" is
 /// `allow_once`, "non" is `deny`; any other request interrupts the turn and
 /// starts a new one.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct PermissionRequest {

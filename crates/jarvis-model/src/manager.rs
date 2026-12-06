@@ -8,7 +8,7 @@ use parking_lot::Mutex;
 use reqwest::Client;
 use tokio::sync::{oneshot, watch};
 use tokio::task::JoinHandle;
-use tokio_util::sync::CancellationToken;
+use tokio_util::sync::{CancellationToken, DropGuard};
 
 use crate::process::{Launcher, SystemLauncher};
 
@@ -71,15 +71,6 @@ impl LlamaServerManager {
     }
 }
 
-impl Drop for LlamaServerManager {
-    fn drop(&mut self) {
-        // The supervision task kills the process when it sees the token.
-        if let Some(supervisor) = self.supervisor.get_mut() {
-            supervisor.cancel.cancel();
-        }
-    }
-}
-
 #[async_trait]
 impl ModelServer for LlamaServerManager {
     async fn start(&self, profile: &ModelProfile) -> Result<(), ModelError> {
@@ -99,7 +90,10 @@ impl ModelServer for LlamaServerManager {
                 cancel.clone(),
                 started,
             ));
-            *supervisor = Some(Supervisor { cancel, task });
+            *supervisor = Some(Supervisor {
+                cancel: cancel.drop_guard(),
+                task,
+            });
         }
         outcome
             .await
@@ -129,17 +123,18 @@ impl ModelServer for LlamaServerManager {
     }
 }
 
-/// The supervision task of the running server.
+/// The supervision task of the running server. Dropped, as when the manager
+/// is, its guard cancels the task, which kills the process.
 #[derive(Debug)]
 struct Supervisor {
-    cancel: CancellationToken,
+    cancel: DropGuard,
     task: JoinHandle<()>,
 }
 
 impl Supervisor {
     /// Stops the task, which kills the process, and waits for it.
     async fn stop(self) -> Result<(), ModelError> {
-        self.cancel.cancel();
+        self.cancel.disarm().cancel();
         self.task
             .await
             .map_err(|err| ModelError::Stop(format!("supervision task failed: {err}")))

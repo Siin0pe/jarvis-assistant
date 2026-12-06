@@ -299,6 +299,21 @@ async fn stop_kills_the_server() {
 }
 
 #[tokio::test]
+async fn dropping_the_manager_kills_the_server() {
+    // Jarvis closes without `stop`: the supervision task still sees its
+    // cancel, and kills the process.
+    let s = setup(timings());
+    s.manager.start(&s.profile).await.unwrap();
+    let fake = s.fake.clone();
+    drop(s);
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    while fake.state().kills == 0 && std::time::Instant::now() < deadline {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(fake.state().kills, 1);
+}
+
+#[tokio::test]
 async fn starting_another_profile_replaces_the_running_server() {
     let s = setup(timings());
     s.manager.start(&s.profile).await.unwrap();

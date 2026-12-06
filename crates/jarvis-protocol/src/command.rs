@@ -252,7 +252,7 @@ pub enum Command {
 }
 
 /// The core's answer to a command.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(
     tag = "status",
     rename_all = "snake_case",
@@ -442,7 +442,7 @@ pub enum CommandError {
 }
 
 /// Snapshot of the core, so a client can rebuild its state at any time.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct CoreStatus {

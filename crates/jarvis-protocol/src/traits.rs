@@ -22,7 +22,7 @@ use crate::turn::{Session, Turn, TurnStatus};
 use crate::voice::{Lang, ListenState, VoiceEvent, VoiceLevels, VoiceMode};
 
 /// Everything the engine needs to run one turn.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TurnContext {
     /// The session, with the previous turns as history.
     pub session: Session,

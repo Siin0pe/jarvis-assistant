@@ -8,7 +8,7 @@ use crate::ids::{PluginId, ToolCallId};
 use crate::permission::Decision;
 
 /// A tool as the model sees it (from the plugin's MCP `tools/list`).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct ToolSpec {
@@ -24,7 +24,7 @@ pub struct ToolSpec {
 ///
 /// `arguments` stays untyped here; a tool parses them into its own struct
 /// before anything runs (ADR-0007).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct ToolCall {

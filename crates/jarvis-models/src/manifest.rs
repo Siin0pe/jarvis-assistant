@@ -267,13 +267,24 @@ const RESERVED_NAMES: [&str; 22] = [
     "com9", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
 ];
 
+/// The letters a portable name may hold.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Letters {
+    /// Lowercase only: a model id, which names a folder.
+    Lowercase,
+    /// Uppercase too: a file name inside a model's folder.
+    AnyCase,
+}
+
 /// Whether `name` is a file or folder name on every system: ASCII
-/// letters, digits, `.`, `_` and `-` (`allow_upper` adds uppercase),
-/// starting with a letter or a digit (no separator, no `..`, no hidden
-/// file), not ending with `.` (Windows drops it), and not a device name.
-fn portable_name(name: &str, allow_upper: bool) -> bool {
+/// `letters`, digits, `.`, `_` and `-`, starting with a letter or a digit
+/// (no separator, no `..`, no hidden file), not ending with `.` (Windows
+/// drops it), and not a device name.
+fn portable_name(name: &str, letters: Letters) -> bool {
     let letter = |b: u8| {
-        b.is_ascii_lowercase() || b.is_ascii_digit() || (allow_upper && b.is_ascii_uppercase())
+        b.is_ascii_lowercase()
+            || b.is_ascii_digit()
+            || (letters == Letters::AnyCase && b.is_ascii_uppercase())
     };
     let mut bytes = name.bytes();
     let stem = name
@@ -288,7 +299,7 @@ fn portable_name(name: &str, allow_upper: bool) -> bool {
 
 /// A model id is its folder's name: lowercase.
 fn check_id(id: &str) -> Result<()> {
-    if portable_name(id, false) {
+    if portable_name(id, Letters::Lowercase) {
         Ok(())
     } else {
         Err(invalid(format!(
@@ -299,7 +310,7 @@ fn check_id(id: &str) -> Result<()> {
 
 /// A file name stays in its model's folder.
 fn check_name(id: &str, name: &str) -> Result<()> {
-    if portable_name(name, true) {
+    if portable_name(name, Letters::AnyCase) {
         Ok(())
     } else {
         Err(invalid(format!(

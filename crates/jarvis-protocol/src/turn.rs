@@ -110,7 +110,7 @@ pub struct LatencyStats {
 }
 
 /// One request and its answer.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct Turn {
@@ -140,7 +140,7 @@ pub struct Turn {
 }
 
 /// A conversation. Paused, resumed and closed by the core (EF-26, EF-27).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct Session {
