@@ -2394,6 +2394,7 @@ dependencies = [
  "jarvis-models",
  "jarvis-protocol",
  "libc",
+ "num2words",
  "parking_lot",
  "proptest",
  "rtrb",

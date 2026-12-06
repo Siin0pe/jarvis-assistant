@@ -92,6 +92,9 @@ known-folders = "1"
 # dangling ones included, a path to create resolved through its existing
 # folders; its `dunce` feature gives `C:\…` rather than `\\?\C:\…` on Windows.
 soft-canonicalize = { version = "0.5", default-features = false }
+# Numbers spelled out in French or English: the bench's word error rate
+# (JAR-85) and the echo filter's words (JAR-104).
+num2words = "1.2"
 # Unicode canonical caseless matching (case folding and NFD), to compare
 # a path with a protected folder as Windows and macOS may see it: case
 # ignored (JAR-8), an accent composed or not (macOS, JAR-122).

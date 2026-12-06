@@ -29,6 +29,8 @@ mod words;
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
+use jarvis_protocol::{Lang, TurnId};
+
 /// Words a phrase has at most to be short: echo only when all its words
 /// come from what Jarvis said (JAR-104, proposed from the corpus of
 /// `tests/echo.rs`).
@@ -38,7 +40,7 @@ pub const SHORT_PHRASE_WORDS: usize = 2;
 const STOP: &str = "stop";
 
 /// Answers that count alone once Jarvis has finished speaking: French and
-/// English, after [`words`](words::words) folded them.
+/// English, as [`words::words`] folds them.
 const ANSWERS: [&str; 4] = ["oui", "non", "yes", "no"];
 
 /// The settings of an [`EchoFilter`].
@@ -49,8 +51,9 @@ pub struct EchoSettings {
     pub echo_share: f32,
     /// How long after Jarvis stopped speaking his echo can still arrive.
     pub tail: Duration,
-    /// Characters of Jarvis's latest words kept to compare with, at most:
-    /// a turn's text plus the previous one's while its echo can arrive.
+    /// Characters of earlier turns' latest words kept to compare with, at
+    /// most, while their echo can arrive. The current turn's words are all
+    /// kept.
     pub kept_chars: usize,
 }
 
@@ -92,7 +95,7 @@ pub enum Heard {
 /// Whether Jarvis's voice may be in the microphone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Voice {
-    /// Jarvis has said nothing yet, or his echo can no longer arrive.
+    /// Jarvis has said nothing yet.
     Quiet,
     /// Text was given to the voice and it has not finished playing it.
     Speaking,
@@ -103,16 +106,22 @@ enum Voice {
 /// Tells Jarvis's echo from the user in transcripts.
 ///
 /// Give it every sentence sent to the voice ([`said`](Self::said)) and the
-/// instant the voice stops ([`stopped`](Self::stopped), on `tts.ended`),
-/// then ask it about each transcript ([`judge`](Self::judge)).
-#[derive(Debug, Clone)]
+/// end of each turn's voice ([`stopped`](Self::stopped)), then ask it about
+/// each transcript ([`judge`](Self::judge)).
+#[derive(Debug, Clone, PartialEq)]
 pub struct EchoFilter {
     settings: EchoSettings,
     voice: Voice,
-    /// Jarvis's latest words, oldest first, folded by [`words::words`].
-    spoken: VecDeque<String>,
-    /// Characters in `spoken`.
-    spoken_chars: usize,
+    /// The latest turn given to [`said`](Self::said).
+    turn: Option<TurnId>,
+    /// That turn's words, all kept: its first sentence may still be playing
+    /// when its last one is given.
+    current: Vec<String>,
+    /// Earlier turns' latest words whose echo can still arrive, oldest
+    /// first, [`kept_chars`](EchoSettings::kept_chars) at most.
+    earlier: VecDeque<String>,
+    /// Characters in `earlier`.
+    earlier_chars: usize,
 }
 
 impl EchoFilter {
@@ -128,45 +137,51 @@ impl EchoFilter {
         Ok(Self {
             settings,
             voice: Voice::Quiet,
-            spoken: VecDeque::new(),
-            spoken_chars: 0,
+            turn: None,
+            current: Vec::new(),
+            earlier: VecDeque::new(),
+            earlier_chars: 0,
         })
     }
 
-    /// Jarvis is saying `text` (a sentence given to the voice): its echo
-    /// can arrive from now on until [`tail`](EchoSettings::tail) after the
-    /// voice stops. The words of a previous turn are kept while their echo
-    /// can still arrive, within [`kept_chars`](EchoSettings::kept_chars).
-    pub fn said(&mut self, text: &str, now: Instant) {
-        if !self.echo_possible(now) {
-            self.spoken.clear();
-            self.spoken_chars = 0;
+    /// Jarvis is saying `text`, in `lang`, for the turn `turn_id` (a
+    /// sentence given to the voice): its echo can arrive from now on until
+    /// [`tail`](EchoSettings::tail) after this turn's voice
+    /// [`stopped`](Self::stopped). The words of an earlier turn are kept
+    /// while their echo can still arrive, within
+    /// [`kept_chars`](EchoSettings::kept_chars).
+    pub fn said(&mut self, turn_id: &TurnId, text: &str, lang: Lang, now: Instant) {
+        if self.turn.as_ref() != Some(turn_id) {
+            let previous = std::mem::take(&mut self.current);
+            if self.echo_possible(now) {
+                self.keep_earlier(previous);
+            } else {
+                self.earlier.clear();
+                self.earlier_chars = 0;
+            }
+            self.turn = Some(turn_id.clone());
         }
         self.voice = Voice::Speaking;
-        for word in words::words(text) {
-            self.spoken_chars += word.chars().count();
-            self.spoken.push_back(word);
-        }
-        while self.spoken_chars > self.settings.kept_chars {
-            let Some(oldest) = self.spoken.pop_front() else {
-                break;
-            };
-            self.spoken_chars -= oldest.chars().count();
-        }
+        self.current.extend(words::words(text, lang));
     }
 
-    /// The voice stopped at `now`: it ended, was cut, or had nothing to say
-    /// it with. Its echo can arrive for [`tail`](EchoSettings::tail) more.
-    pub fn stopped(&mut self, now: Instant) {
-        if self.voice == Voice::Speaking {
+    /// The voice of the turn `turn_id` stopped at `now`: it played its last
+    /// sound (`tts.ended`) or was cut. Its echo can arrive for
+    /// [`tail`](EchoSettings::tail) more. A turn whose voice never sounded
+    /// (no voice for its language, a synthesis that failed) has no
+    /// `tts.ended`: its caller reports it here when the turn ends, or Jarvis
+    /// stays speaking for the filter. An earlier turn's end, arriving once a
+    /// later turn was given text, changes nothing.
+    pub fn stopped(&mut self, turn_id: &TurnId, now: Instant) {
+        if self.turn.as_ref() == Some(turn_id) && self.voice == Voice::Speaking {
             self.voice = Voice::Stopped(now);
         }
     }
 
-    /// What the transcript `text`, heard at `now`, is.
+    /// What the transcript `text`, heard in `lang` at `now`, is.
     #[must_use]
-    pub fn judge(&self, text: &str, now: Instant) -> Heard {
-        let heard = words::words(text);
+    pub fn judge(&self, text: &str, lang: Lang, now: Instant) -> Heard {
+        let heard = words::words(text, lang);
         let speaking = self.voice == Voice::Speaking;
         match heard.as_slice() {
             [] => return Heard::Nothing,
@@ -181,20 +196,34 @@ impl EchoFilter {
         }
         let found = heard
             .iter()
-            .filter(|word| self.spoken.contains(word))
+            .filter(|word| self.current.contains(word) || self.earlier.contains(word))
             .count();
         let echo = if heard.len() <= SHORT_PHRASE_WORDS {
             found == heard.len()
         } else {
-            // Counts of a few hundred words at most: exact in `f32`.
             #[expect(
                 clippy::cast_precision_loss,
-                reason = "word counts stay far below 2^24"
+                reason = "word counts stay far below 2^24, exact in f32"
             )]
             let share = found as f32 / heard.len() as f32;
             share >= self.settings.echo_share
         };
         if echo { Heard::Echo } else { Heard::User }
+    }
+
+    /// Adds a finished turn's words to the earlier ones, then forgets the
+    /// oldest past [`kept_chars`](EchoSettings::kept_chars).
+    fn keep_earlier(&mut self, words: Vec<String>) {
+        for word in words {
+            self.earlier_chars += word.chars().count();
+            self.earlier.push_back(word);
+        }
+        while self.earlier_chars > self.settings.kept_chars {
+            let Some(oldest) = self.earlier.pop_front() else {
+                break;
+            };
+            self.earlier_chars -= oldest.chars().count();
+        }
     }
 
     /// Whether Jarvis's echo can be in a transcript heard at `now`.
