@@ -66,12 +66,21 @@ fn next(state: ListenState, request: Request) -> ListenState {
 /// [`ListenTimeouts::follow_up`] after Jarvis spoke. Outside of them the
 /// conversation stays open, but « Jarvis » must be said again. Without an
 /// exchange for [`ListenTimeouts::auto_pause`], the conversation pauses
-/// (EF-28). A barge-in still cuts an answer being spoken, whatever the
-/// state (EF-05).
+/// (EF-28); never while a turn runs or Jarvis speaks. A barge-in still cuts
+/// an answer being spoken, whatever the state (EF-05).
 ///
 /// The timers run on tokio's clock, each in a task that holds the
 /// controller weakly and no lock while it waits; replacing or clearing a
 /// timer cancels its task.
+///
+/// # Panics
+///
+/// The inputs that arm a timer ([`wake`](Self::wake),
+/// [`on_speech_start`](Self::on_speech_start),
+/// [`on_activity`](Self::on_activity),
+/// [`on_turn_ended`](Self::on_turn_ended),
+/// [`on_answer_spoken`](Self::on_answer_spoken)) spawn a tokio task, and
+/// panic when called outside a tokio runtime.
 pub struct ListenController {
     voice: Arc<dyn VoiceLink>,
     bus: EventBus,
@@ -144,13 +153,16 @@ impl ListenController {
     /// Wakes Jarvis (EF-01): opens a conversation from `Idle`, resumes the
     /// paused one (EF-26), and opens a listening window of
     /// [`ListenTimeouts::idle`] for the first word, even when already
-    /// active. Returns the new state.
-    ///
-    /// Must be called within a tokio runtime, as every input that arms a
-    /// timer.
+    /// active. The utterance that carried the wake word is heard however
+    /// late its transcript comes: its speech started before the wake word
+    /// was recognized. Returns the new state.
     pub async fn wake(&self, source: WakeSource) -> ListenState {
         tracing::debug!(?source, "wake");
-        self.apply(Request::Wake).await
+        let state = self.apply(Request::Wake).await;
+        if source == WakeSource::WakeWord {
+            self.timers.lock().utterance_in_window = state == ListenState::Active;
+        }
+        state
     }
 
     /// Stops listening and keeps the conversation (EF-26); at rest, nothing
@@ -174,7 +186,7 @@ impl ListenController {
         let mut timers = self.timers.lock();
         timers.utterance_in_window = active && timers.window.is_some();
         if timers.utterance_in_window {
-            self.arm(&mut timers, Deadline::AutoPause, self.timeouts.auto_pause);
+            self.arm_auto_pause(&mut timers);
         }
     }
 
@@ -189,20 +201,53 @@ impl ListenController {
         active && heard
     }
 
-    /// An exchange happened now: a request. The automatic pause (EF-28)
-    /// counts from the last one.
+    /// An exchange happened now. The automatic pause (EF-28) counts from
+    /// the last one.
     pub fn on_activity(&self) {
         *self.last_activity_ms.lock() = Some(self.clock.now_ms());
         if self.state() == ListenState::Active {
             let mut timers = self.timers.lock();
-            self.arm(&mut timers, Deadline::AutoPause, self.timeouts.auto_pause);
+            self.arm_auto_pause(&mut timers);
         }
+    }
+
+    /// A turn started (a request, an exchange): the automatic pause waits
+    /// for its end, however long its tools take.
+    pub fn on_turn_started(&self) {
+        *self.last_activity_ms.lock() = Some(self.clock.now_ms());
+        let mut timers = self.timers.lock();
+        timers.turn_running = true;
+        timers.auto_pause = None;
+    }
+
+    /// The turn ended: its answer is an exchange, and in a conversation a
+    /// follow-up window of [`ListenTimeouts::follow_up`] opens, so an
+    /// answer only shown (the voice off) gets one too. A spoken answer
+    /// opens it again from the end of its speech.
+    pub fn on_turn_ended(&self) {
+        self.timers.lock().turn_running = false;
+        self.answered();
+    }
+
+    /// Jarvis started speaking (`tts.started`): the automatic pause waits
+    /// for the end of the speech.
+    pub fn on_speech_started(&self) {
+        let mut timers = self.timers.lock();
+        timers.speaking = true;
+        timers.auto_pause = None;
     }
 
     /// Jarvis finished speaking (`tts.ended`: an answer, a reminder): an
     /// exchange, and in a conversation a follow-up window of
     /// [`ListenTimeouts::follow_up`] opens.
     pub fn on_answer_spoken(&self) {
+        self.timers.lock().speaking = false;
+        self.answered();
+    }
+
+    /// An answer came: the minute starts again, and the follow-up window
+    /// opens.
+    fn answered(&self) {
         self.on_activity();
         if self.state() == ListenState::Active {
             let mut timers = self.timers.lock();
@@ -249,9 +294,19 @@ impl ListenController {
         } else if request == Request::Wake {
             timers.utterance_in_window = false;
             self.arm(&mut timers, Deadline::Window, self.timeouts.idle);
-            self.arm(&mut timers, Deadline::AutoPause, self.timeouts.auto_pause);
+            self.arm_auto_pause(&mut timers);
         }
         after
+    }
+
+    /// Arms the automatic pause, unless a turn or the speech holds it off:
+    /// their end arms it.
+    fn arm_auto_pause(&self, timers: &mut Timers) {
+        if timers.busy() {
+            timers.auto_pause = None;
+        } else {
+            self.arm(timers, Deadline::AutoPause, self.timeouts.auto_pause);
+        }
     }
 
     /// Arms `deadline` to fire `after` from now, replacing (and so

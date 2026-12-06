@@ -17,6 +17,11 @@ pub(super) struct Timers {
     /// heard even if the window closed while it was said. Utterances come
     /// one at a time, so the next start replaces it.
     pub(super) utterance_in_window: bool,
+    /// A turn runs: the automatic pause waits for its end.
+    pub(super) turn_running: bool,
+    /// Jarvis speaks (`tts.started` without its `tts.ended` yet): the
+    /// automatic pause waits for the end of the speech.
+    pub(super) speaking: bool,
 }
 
 impl Timers {
@@ -34,6 +39,13 @@ impl Timers {
             .is_some_and(|armed| armed.generation == generation)
     }
 
+    /// Whether a turn or Jarvis's speech holds the automatic pause off.
+    pub(super) fn busy(&self) -> bool {
+        self.turn_running || self.speaking
+    }
+
+    /// Clears the window and the automatic pause; what runs (a turn, the
+    /// speech) stays known.
     pub(super) fn clear(&mut self) {
         self.window = None;
         self.auto_pause = None;

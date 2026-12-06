@@ -26,6 +26,7 @@ use super::state::Shared;
 use super::wait::{self, Due, WaitAnnouncer};
 use crate::clock;
 use crate::events::{Delivery, EventBus};
+use crate::listen::ListenController;
 use crate::sentence::SentenceSplitter;
 use crate::ui_show;
 
@@ -37,6 +38,9 @@ pub(super) struct TurnLog {
     pub(super) shared: Arc<Mutex<Shared>>,
     pub(super) turn_id: TurnId,
     pub(super) started: Instant,
+    /// Told of the turn's end: the automatic pause counts again, and the
+    /// follow-up window opens (JAR-107).
+    pub(super) listen: Arc<ListenController>,
 }
 
 /// What a turn task needs.
@@ -362,6 +366,7 @@ impl TurnLog {
             latency,
             error,
         });
+        self.listen.on_turn_ended();
     }
 
     fn publish(&self, event: Event) {

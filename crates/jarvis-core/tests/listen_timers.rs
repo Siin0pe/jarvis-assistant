@@ -34,15 +34,14 @@ struct Setup {
 }
 
 fn setup() -> Setup {
+    setup_with(ListenTimeouts::default())
+}
+
+fn setup_with(timeouts: ListenTimeouts) -> Setup {
     let voice = Arc::new(MockVoiceLink::default());
     let bus = EventBus::new();
     let events = bus.subscribe();
-    let listen = ListenController::new(
-        voice.clone(),
-        bus,
-        Arc::new(FixedClock),
-        ListenTimeouts::default(),
-    );
+    let listen = ListenController::new(voice.clone(), bus, Arc::new(FixedClock), timeouts);
     Setup {
         listen,
         voice,
@@ -80,8 +79,10 @@ async fn after_a_wake_jarvis_listens_8_s_without_the_wake_word() {
     after(7_999).await;
     assert!(s.listen.hears_requests());
     after(2).await;
-    // The window closed, the conversation did not (JAR-15).
+    // The window closed, the conversation did not (JAR-15). The wake
+    // word's own transcript still counts, not the next one.
     assert!(!s.listen.hears_requests());
+    assert!(s.listen.hears_final());
     assert!(!s.listen.hears_final());
     assert_eq!(s.listen.state(), ListenState::Active);
     assert!(s.events.try_recv().is_err());
@@ -219,20 +220,95 @@ async fn an_answer_spoken_1_ms_before_the_pause_restarts_the_minute() {
 
 #[tokio::test(start_paused = true)]
 async fn speech_in_a_window_1_ms_before_the_pause_keeps_the_conversation() {
-    let mut s = setup();
+    // A pause due inside the window, so that only the speech can delay it.
+    let mut s = setup_with(ListenTimeouts {
+        auto_pause: Duration::from_secs(5),
+        ..ListenTimeouts::default()
+    });
     woken(&mut s).await;
-    // A follow-up window that ends with the minute: speech starts 1 ms
-    // before both.
-    after(40_000).await;
-    s.listen.on_answer_spoken();
-    after(19_999).await;
+    after(4_999).await;
     s.listen.on_speech_start();
     after(2).await;
     assert_eq!(s.listen.state(), ListenState::Active);
     // Its transcript, however late, is a request.
-    after(20_000).await;
-    assert_eq!(s.listen.state(), ListenState::Active);
+    after(4_000).await;
     assert!(s.listen.hears_final());
+    assert_eq!(s.listen.state(), ListenState::Active);
+    assert!(s.events.try_recv().is_err());
+    // Then the pause counts from the speech start.
+    after(1_000).await;
+    paused(&mut s);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_utterance_that_carried_the_wake_word_is_heard_however_late() {
+    let mut s = setup();
+    // « Jarvis, … » in one breath: the speech starts before the wake word
+    // is recognized, and the transcript comes after the 8 s.
+    s.listen.on_speech_start();
+    woken(&mut s).await;
+    after(9_700).await;
+    assert!(!s.listen.hears_requests());
+    assert!(s.listen.hears_final());
+    assert!(!s.listen.hears_final());
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_shortcut_opens_only_the_window() {
+    let mut s = setup();
+    assert_eq!(
+        s.listen.wake(WakeSource::Shortcut).await,
+        ListenState::Active
+    );
+    s.events.try_recv().unwrap();
+    after(8_001).await;
+    assert!(!s.listen.hears_final());
+}
+
+#[tokio::test(start_paused = true)]
+async fn no_pause_while_a_turn_runs_and_the_minute_counts_from_its_end() {
+    let mut s = setup();
+    woken(&mut s).await;
+    s.listen.on_turn_started();
+    // Tools may take minutes (12 steps, 30 s each).
+    after(300_000).await;
+    assert_eq!(s.listen.state(), ListenState::Active);
+    assert!(s.events.try_recv().is_err());
+    s.listen.on_turn_ended();
+    // The answer, only shown, opens the follow-up window.
+    after(19_999).await;
+    assert!(s.listen.hears_requests());
+    after(40_000).await;
+    assert_eq!(s.listen.state(), ListenState::Active);
+    after(2).await;
+    paused(&mut s);
+}
+
+#[tokio::test(start_paused = true)]
+async fn no_pause_while_jarvis_speaks() {
+    let mut s = setup();
+    woken(&mut s).await;
+    s.listen.on_turn_started();
+    s.listen.on_speech_started();
+    s.listen.on_turn_ended();
+    // A long answer read after the turn ended.
+    after(90_000).await;
+    assert_eq!(s.listen.state(), ListenState::Active);
+    assert!(s.events.try_recv().is_err());
+    s.listen.on_answer_spoken();
+    after(59_999).await;
+    assert_eq!(s.listen.state(), ListenState::Active);
+    after(2).await;
+    paused(&mut s);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_wake_during_a_turn_does_not_arm_the_pause() {
+    let mut s = setup();
+    s.listen.on_turn_started();
+    woken(&mut s).await;
+    after(120_000).await;
+    assert_eq!(s.listen.state(), ListenState::Active);
     assert!(s.events.try_recv().is_err());
 }
 

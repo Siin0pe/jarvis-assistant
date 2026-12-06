@@ -56,6 +56,7 @@ impl Orchestrator {
             VoiceEvent::BargeIn => self.interrupt_current().await,
             VoiceEvent::TtsStarted { turn_id } => {
                 self.shared.lock().first_word(&turn_id);
+                self.listen.on_speech_started();
                 self.bus
                     .publish(Some(turn_id), Event::SpeechState { speaking: true });
             }
