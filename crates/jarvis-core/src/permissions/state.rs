@@ -18,13 +18,8 @@ pub(super) struct State {
     pub(super) settings: PermissionSettings,
     /// The settings' rules, compiled.
     pub(super) rules: Rules,
-    /// The settings' protected folders, canonical and folded once. The
-    /// data folder is not one of them: it is refused, never asked
-    /// (ADR-0028).
-    pub(super) protected: Vec<FolderKey>,
-    /// The folders the user forbids, canonical and folded once: refused,
-    /// never asked.
-    pub(super) forbidden: Vec<FolderKey>,
+    /// The settings' folder lists, canonical and folded once.
+    pub(super) folders: FolderKeys,
     /// The tools of the enabled plugins.
     pub(super) policies: HashMap<(PluginId, String), ToolPolicy>,
 }
@@ -45,13 +40,33 @@ impl State {
     }
 }
 
-/// The keys of `folders`, canonical and folded, built when the settings
-/// change so that a call folds only its own path. Blocking: it resolves
-/// paths on the file system.
-pub(super) fn canonical_folders(
-    resolver: &dyn PathResolver,
-    folders: &[String],
-) -> std::io::Result<Vec<FolderKey>> {
+/// The folder lists of the settings, canonical and folded: built when the
+/// settings change, so that a call folds only its own path.
+#[derive(Debug, Clone)]
+pub(super) struct FolderKeys {
+    /// The protected folders: asked. The data folder is not one of them: it
+    /// is refused, never asked (ADR-0028).
+    pub(super) protected: Vec<FolderKey>,
+    /// The folders the user forbids: refused, never asked.
+    pub(super) forbidden: Vec<FolderKey>,
+}
+
+impl FolderKeys {
+    /// The keys of `settings`' lists. Blocking: it resolves paths on the
+    /// file system.
+    pub(super) fn of(
+        resolver: &dyn PathResolver,
+        settings: &PermissionSettings,
+    ) -> std::io::Result<Self> {
+        Ok(Self {
+            protected: keys(resolver, &settings.protected_folders)?,
+            forbidden: keys(resolver, &settings.forbidden_folders)?,
+        })
+    }
+}
+
+/// The keys of `folders`, canonical and folded.
+fn keys(resolver: &dyn PathResolver, folders: &[String]) -> std::io::Result<Vec<FolderKey>> {
     folders
         .iter()
         .map(|folder| {

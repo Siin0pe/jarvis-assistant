@@ -33,7 +33,7 @@ use assess::Assessed;
 use card::{Answer, Card};
 pub use ports::PathResolver;
 use rules::Rules;
-use state::{State, canonical_folders};
+use state::{FolderKeys, State};
 
 /// Why calls of a refused card do not run, as the model reads it.
 const USER_REFUSED: &str = "the user refused";
@@ -92,8 +92,7 @@ impl PermissionGate {
         let data_dir = Arc::new(assess::FolderKey::new(Path::new(
             &resolver.canonicalize(data_dir)?,
         )));
-        let protected = canonical_folders(resolver.as_ref(), &settings.protected_folders)?;
-        let forbidden = canonical_folders(resolver.as_ref(), &settings.forbidden_folders)?;
+        let folders = FolderKeys::of(resolver.as_ref(), &settings)?;
         let rules = Rules::compile(&settings.rules)
             .map_err(|err| std::io::Error::new(std::io::ErrorKind::InvalidData, err))?;
         Ok(Self {
@@ -105,8 +104,7 @@ impl PermissionGate {
                 state: ArcSwap::from_pointee(State {
                     settings,
                     rules,
-                    protected,
-                    forbidden,
+                    folders,
                     policies: HashMap::new(),
                 }),
                 changing: Mutex::new(()),
@@ -151,15 +149,10 @@ impl PermissionGate {
         let invalid = |reason: String| CommandError::InvalidArgument { reason };
         let rules = Rules::compile(&settings.rules).map_err(invalid)?;
         let resolver = Arc::clone(&self.inner.resolver);
-        let lists = (
-            settings.protected_folders.clone(),
-            settings.forbidden_folders.clone(),
-        );
-        let (protected, forbidden) = tokio::task::spawn_blocking(move || {
-            Ok::<_, std::io::Error>((
-                canonical_folders(resolver.as_ref(), &lists.0)?,
-                canonical_folders(resolver.as_ref(), &lists.1)?,
-            ))
+        // The settings move to the blocking thread and back: nothing copied.
+        let (settings, folders) = tokio::task::spawn_blocking(move || {
+            let folders = FolderKeys::of(resolver.as_ref(), &settings)?;
+            Ok::<_, std::io::Error>((settings, folders))
         })
         .await
         .map_err(|err| invalid(err.to_string()))?
@@ -182,8 +175,7 @@ impl PermissionGate {
                 ..settings
             };
             state.rules = rules;
-            state.protected = protected;
-            state.forbidden = forbidden;
+            state.folders = folders;
             Ok(())
         })?;
         self.record().await;
@@ -221,8 +213,8 @@ impl PermissionGate {
                         &state.rules,
                         &assess::Folders {
                             data: &data_dir,
-                            forbidden: &state.forbidden,
-                            protected: &state.protected,
+                            forbidden: &state.folders.forbidden,
+                            protected: &state.folders.protected,
                         },
                         resolver.as_ref(),
                     )
