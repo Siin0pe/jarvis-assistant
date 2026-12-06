@@ -14,7 +14,7 @@ mod fakes;
 #[path = "support/orchestrator.rs"]
 mod support;
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -27,6 +27,7 @@ use jarvis_protocol::{
     PageSize, PluginEngineSpec, PluginId, PluginNoticeMessage, Session, SessionId, Turn,
     TurnContext, TurnId, TurnStatus, VoiceEvent,
 };
+use parking_lot::Mutex;
 use support::{DrivenEngine, ask, done, setup, until, until_ended};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
@@ -427,7 +428,7 @@ impl Engine for RecordingEngine {
         context: TurnContext,
         _cancel: CancellationToken,
     ) -> BoxStream<'static, EngineEvent> {
-        self.contexts.lock().unwrap().push(context);
+        self.contexts.lock().push(context);
         stream::iter([EngineEvent::TextDelta("ok".into()), done(TurnStatus::Done)]).boxed()
     }
 
@@ -450,7 +451,7 @@ async fn the_engine_reads_the_past_turns_without_a_copy() {
         let turn_id = orchestrator.submit(ask(text)).await;
         until_ended(&mut events, &turn_id).await;
     }
-    let contexts = engine.contexts.lock().unwrap();
+    let contexts = engine.contexts.lock();
     let lengths: Vec<_> = contexts.iter().map(|c| c.history.len()).collect();
     assert_eq!(
         lengths,
