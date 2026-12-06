@@ -2388,6 +2388,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "arc-swap",
+ "caseless",
  "cpal",
  "dbus",
  "jarvis-models",
@@ -2405,6 +2406,7 @@ dependencies = [
  "tokio-util",
  "toml",
  "tracing",
+ "unicode-normalization",
  "whatlang",
  "windows-sys 0.61.2",
 ]

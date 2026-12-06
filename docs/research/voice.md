@@ -40,7 +40,7 @@ Source: [`sherpa-onnx` on docs.rs](https://docs.rs/sherpa-onnx) (v2.0.3, officia
 ## Still to measure
 
 - 🧪 The voice stop (< 100 ms, §6.1) and the CPU at rest with capture, detection and the wake word (< 3 %, ENF-02): JAR-87. The detector alone takes 0.7 % of one core (1.9 % in the bench process).
-- 🧪 Echo cancellation: JAR-78.
+- 🧪 Echo cancellation: JAR-78. Its text filter is built (`EchoFilter`, JAR-104), with values proposed from a written corpus; to measure on real echo transcripts once JAR-103 runs on a speaker and a microphone.
 - 🧪 Real English speech, spoken commands, real noise, and `pre_speech` on a microphone: JAR-76.
 
 ## Alternatives seen

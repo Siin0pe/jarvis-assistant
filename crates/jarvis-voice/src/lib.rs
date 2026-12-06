@@ -12,8 +12,10 @@
 //! threads run above other programs ([`ThreadPriority`]), and a streaming
 //! speech recognizer ([`StreamingTransducer`] behind [`SttEngine`], JAR-85),
 //! loaded with the model and settings of its bench (JAR-96), whose
-//! [`Endpointer`] ends each utterance and gives its `voice.final` (JAR-97);
-//! it will host the wake word (JAR-12) and the `ListenController` (JAR-15).
+//! [`Endpointer`] ends each utterance and gives its `voice.final` (JAR-97),
+//! with the filter that tells Jarvis's own voice from the user in its
+//! transcripts ([`EchoFilter`], JAR-104); it will host the wake word
+//! (JAR-12) and the `ListenController` (JAR-15).
 //!
 //! ```
 //! use std::path::Path;
@@ -65,6 +67,7 @@
 //! [ADR-0033]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0033-silero-vad-v6.md
 
 mod capture;
+mod echo;
 mod history;
 mod levels;
 mod priority;
@@ -78,6 +81,7 @@ pub use capture::{
     AudioBackend, AudioCapture, CaptureError, CaptureSettings, InputDevice, ReadReport, SampleSink,
     StopReporter, StreamFormat, SystemAudio,
 };
+pub use echo::{EchoError, EchoFilter, EchoSettings, Heard, SHORT_PHRASE_WORDS};
 pub use history::{AudioHistory, HistoryError};
 pub use levels::{InputMeter, LEVELS_INTERVAL, Levels};
 pub use priority::{Priority, PriorityError, Raised, SystemPriority, ThreadPriority, VOICE_NICE};

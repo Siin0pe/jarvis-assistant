@@ -39,6 +39,10 @@ rtrb = "0.4"
 whatlang = "0.18"
 # Resampling to 16 kHz. Default features: the synchronous FFT resampler.
 rubato = "5.1"
+# Words of a transcript compared with Jarvis's own, case and accents left
+# out by the Unicode canonical caseless match (JAR-104).
+caseless.workspace = true
+unicode-normalization.workspace = true
 
 # Raising the voice threads above other programs, one system each
 # (ADR-0035): the nice value on Linux, asked of rtkit over D-Bus without the
