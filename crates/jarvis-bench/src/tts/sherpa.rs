@@ -13,13 +13,9 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::Instant;
 
 use jarvis_protocol::Lang;
 use jarvis_voice::{Speech, TtsEngine, TtsError};
-use parking_lot::Mutex;
 use sherpa_onnx::{
     GenerationConfig, OfflineTts, OfflineTtsConfig, OfflineTtsModelConfig,
     OfflineTtsPocketModelConfig, OfflineTtsSupertonicModelConfig, OfflineTtsVitsModelConfig, Wave,
@@ -140,21 +136,16 @@ impl SherpaTts {
             ..Default::default()
         })
         .ok_or_else(|| SherpaError::Load(settings.model_dir.clone()))?;
-        let sids: Vec<u32> = match &settings.model {
-            Model::Pocket { .. } => Vec::new(),
-            Model::Supertonic { voices: speakers } => {
-                speakers.iter().map(|(_, sid)| *sid).collect()
-            }
-            Model::Vits { voice: (_, sid) } => vec![*sid],
-        };
         // A single-speaker model says 0 or 1 speakers: only id 0 exists.
+        // Pocket's voices keep the default id 0.
         let count = tts.num_speakers().max(1);
-        if let Some(sid) = sids
-            .into_iter()
-            .find(|sid| i64::from(*sid) >= i64::from(count))
+        if let Some(sid) = voices
+            .values()
+            .map(|config| config.sid)
+            .find(|sid| *sid >= count)
         {
             return Err(SherpaError::Speaker {
-                sid,
+                sid: sid.unsigned_abs(),
                 speakers: count,
             });
         }
@@ -201,33 +192,12 @@ impl TtsEngine for SherpaTts {
                 "the sentence holds a NUL character".to_owned(),
             ));
         }
-        // Whether sherpa-onnx hands out audio before the sentence's end:
-        // a streaming port could then play it sooner (see the report).
-        let started = Instant::now();
-        let first_chunk = Arc::new(Mutex::new(None::<f64>));
-        let chunks = Arc::new(AtomicUsize::new(0));
-        let callback = {
-            let (first_chunk, chunks) = (Arc::clone(&first_chunk), Arc::clone(&chunks));
-            move |samples: &[f32], _progress: f32| {
-                if !samples.is_empty() {
-                    first_chunk
-                        .lock()
-                        .get_or_insert_with(|| started.elapsed().as_secs_f64());
-                }
-                chunks.fetch_add(1, Ordering::Relaxed);
-                true
-            }
-        };
+        // No progress callback: sherpa-onnx 2.0.3 calls it only once the
+        // whole sentence is generated (AGENTS.md), so it streams nothing.
         let audio = self
             .tts
-            .generate_with_config(text, config, Some(callback))
+            .generate_with_config(text, config, None::<fn(&[f32], f32) -> bool>)
             .ok_or_else(|| TtsError::Synthesis("the engine gave no audio".to_owned()))?;
-        tracing::debug!(
-            first_chunk_ms = first_chunk.lock().map(|s| s * 1000.0),
-            total_ms = started.elapsed().as_secs_f64() * 1000.0,
-            callbacks = chunks.load(Ordering::Relaxed),
-            "synthesis"
-        );
         let sample_rate = u32::try_from(audio.sample_rate())
             .map_err(|_| TtsError::Synthesis("negative sample rate".to_owned()))?;
         Ok(Speech {

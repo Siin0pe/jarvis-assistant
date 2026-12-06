@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 
 use super::answers::Answer;
 pub use super::playback::SentenceTiming;
-use super::playback::{Log, RealTime, SharedLog, Timed};
+use super::playback::{Heard, Log, RealTime, SharedLog, Timed};
 
 /// What a listener heard of one answer.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -43,7 +43,7 @@ pub struct Spoken {
     /// The measures.
     pub result: AnswerResult,
     /// Every sample handed to the output, in order.
-    pub speech: Speech,
+    pub speech: Option<Speech>,
 }
 
 /// Why a measure failed.
@@ -111,25 +111,30 @@ pub fn warm_up(engine: &mut dyn TtsEngine, langs: &[Lang]) -> Result<Duration, T
 }
 
 /// Speaks each answer through a [`Speaker`] holding `engine`, one answer
-/// after the other, each as its own turn, and measures it.
+/// after the other, each as its own turn, and measures it. The speech of
+/// the first `keep_speech_of` answers is kept, to listen to; the others'
+/// is not copied.
 ///
 /// # Errors
 ///
-/// A [`MeasureError`] when the queue fails, the engine fails on a sentence,
-/// an answer is not heard to its end within `timeout`, or the sample rate
-/// changes within an answer.
+/// A [`MeasureError`] when the queue fails, the engine fails on a sentence
+/// or gives it no audio, an answer is not heard to its end within
+/// `timeout`, or the sample rate changes within an answer.
 pub fn speak_all(
     engine: Box<dyn TtsEngine>,
     answers: &[Answer],
     settings: &SpeakerSettings,
     timeout: Duration,
+    keep_speech_of: usize,
 ) -> Result<Vec<Spoken>, MeasureError> {
     let log = SharedLog::default();
-    let (ended, turn_ended) = mpsc::channel();
+    let (heard, news) = mpsc::channel();
+    let ended = heard.clone();
     let speaker = Speaker::start(
         Box::new(Timed {
             inner: engine,
             log: Arc::clone(&log),
+            heard,
         }),
         Box::new(RealTime {
             log: Arc::clone(&log),
@@ -137,7 +142,7 @@ pub fn speak_all(
         settings,
         move |event| {
             if let VoiceEvent::TtsEnded { turn_id } = event
-                && ended.send(turn_id).is_err()
+                && ended.send(Heard::Ended(turn_id)).is_err()
             {
                 tracing::debug!("the bench stopped waiting for the end of a turn");
             }
@@ -146,18 +151,13 @@ pub fn speak_all(
     let mut spoken = Vec::with_capacity(answers.len());
     for (index, answer) in answers.iter().enumerate() {
         let turn_id = TurnId::new(format!("answer-{index}"));
+        log.lock().keep_speech = index < keep_speech_of;
         let started = Instant::now();
         for sentence in &answer.sentences {
             speaker.speak(sentence.clone(), turn_id.clone(), answer.lang)?;
         }
         speaker.end_turn(turn_id.clone())?;
-        wait_for_end(&turn_ended, &turn_id, timeout, || {
-            never_sounds(&log.lock(), index, answer.sentences.len())
-        })?
-        .map_err(|()| MeasureError::Timeout {
-            answer: index,
-            timeout,
-        })?;
+        wait_for_end(&news, &turn_id, index, timeout)?;
         // The turn has ended: both threads of the queue are idle.
         let answer_log = std::mem::take(&mut *log.lock());
         spoken.push(measure(index, answer, started, answer_log)?);
@@ -165,60 +165,49 @@ pub fn speak_all(
     Ok(spoken)
 }
 
-/// How often the bench checks, while it waits for an answer's end, that
-/// the answer can still sound.
-const CHECK: Duration = Duration::from_millis(20);
-
-/// Waits for `tts.ended` of `turn_id`: `Ok(Err(()))` when it does not come
-/// within `timeout`, `Err` as soon as `gave_up` says it never will.
+/// Waits for `tts.ended` of `turn_id`, the end of answer `answer`.
 fn wait_for_end(
-    turn_ended: &mpsc::Receiver<TurnId>,
+    news: &mpsc::Receiver<Heard>,
     turn_id: &TurnId,
+    answer: usize,
     timeout: Duration,
-    gave_up: impl Fn() -> Option<MeasureError>,
-) -> Result<Result<(), ()>, MeasureError> {
+) -> Result<(), MeasureError> {
     let deadline = Instant::now() + timeout;
     loop {
         let left = deadline.saturating_duration_since(Instant::now());
-        if left.is_zero() {
-            return Ok(Err(()));
-        }
-        match turn_ended.recv_timeout(left.min(CHECK)) {
-            Ok(ended) if &ended == turn_id => return Ok(Ok(())),
+        match news.recv_timeout(left) {
+            Ok(Heard::Ended(ended)) if &ended == turn_id => return Ok(()),
             // An earlier turn's end, already waited for: cannot happen, as
             // each answer is waited for, but it is no reason to fail.
-            Ok(_) => {}
-            Err(mpsc::RecvTimeoutError::Timeout) => {
-                if let Some(error) = gave_up() {
-                    return Err(error);
-                }
-            }
-            Err(mpsc::RecvTimeoutError::Disconnected) => return Ok(Err(())),
+            Ok(Heard::Ended(_)) => {}
+            Ok(Heard::Failed(error)) => return Err(MeasureError::Synthesis { answer, error }),
+            Ok(Heard::Silent) => return Err(MeasureError::Silent { answer }),
+            Err(_) => return Err(MeasureError::Timeout { answer, timeout }),
         }
     }
 }
 
-/// Why an answer of `sentences` sentences will never end, if it will not:
-/// the queue sends `tts.ended` only for a turn that started to sound, so
-/// an answer whose sentences all failed or gave no audio is never ended.
-fn never_sounds(log: &Log, answer: usize, sentences: usize) -> Option<MeasureError> {
-    if !log.plays.is_empty() {
-        return None;
-    }
-    let done = log.syntheses.len() + usize::from(log.failure.is_some());
-    if done < sentences && log.failure.is_none() {
-        return None;
-    }
-    if let Some(error) = &log.failure {
-        return Some(MeasureError::Synthesis {
+/// The sentences heard, one after the other; `None` when none was kept.
+fn joined(answer: usize, heard: Vec<Speech>) -> Result<Option<Speech>, MeasureError> {
+    let Some(first) = heard.first() else {
+        return Ok(None);
+    };
+    let sample_rate = first.sample_rate;
+    if let Some(other) = heard.iter().find(|s| s.sample_rate != sample_rate) {
+        return Err(MeasureError::SampleRate {
             answer,
-            error: error.clone(),
+            first: sample_rate,
+            other: other.sample_rate,
         });
     }
-    log.syntheses
-        .iter()
-        .all(|s| s.audio_seconds <= 0.0)
-        .then_some(MeasureError::Silent { answer })
+    let mut samples = Vec::with_capacity(heard.iter().map(|s| s.samples.len()).sum());
+    for speech in heard {
+        samples.extend(speech.samples);
+    }
+    Ok(Some(Speech {
+        samples,
+        sample_rate,
+    }))
 }
 
 fn measure(
@@ -227,12 +216,6 @@ fn measure(
     started: Instant,
     log: Log,
 ) -> Result<Spoken, MeasureError> {
-    if let Some(error) = log.failure {
-        return Err(MeasureError::Synthesis {
-            answer: index,
-            error,
-        });
-    }
     let first_sound_seconds = log
         .plays
         .first()
@@ -242,21 +225,7 @@ fn measure(
         .windows(2)
         .map(|pair| pair[1].0.saturating_duration_since(pair[0].1).as_secs_f64())
         .collect();
-    let mut heard = log.heard.into_iter();
-    let mut speech = heard.next().unwrap_or(Speech {
-        samples: Vec::new(),
-        sample_rate: 0,
-    });
-    for next in heard {
-        if next.sample_rate != speech.sample_rate {
-            return Err(MeasureError::SampleRate {
-                answer: index,
-                first: speech.sample_rate,
-                other: next.sample_rate,
-            });
-        }
-        speech.samples.extend_from_slice(&next.samples);
-    }
+    let speech = joined(index, log.heard)?;
     Ok(Spoken {
         result: AnswerResult {
             lang: answer.lang,
@@ -275,6 +244,8 @@ mod tests {
     use crate::tts::fake::FakeVoice;
 
     const PATIENCE: Duration = Duration::from_secs(10);
+    /// Keeps the speech of every answer.
+    const ALL: usize = usize::MAX;
 
     fn answer(lang: Lang, sentences: &[&str]) -> Answer {
         Answer {
@@ -308,7 +279,7 @@ mod tests {
             Lang::Fr,
             &["Première phrase.", "Deuxième phrase.", "Troisième."],
         )];
-        let spoken = speak_all(Box::new(voice), &answers, &settings(0), PATIENCE).unwrap();
+        let spoken = speak_all(Box::new(voice), &answers, &settings(0), PATIENCE, ALL).unwrap();
         let result = &spoken[0].result;
         assert_near(result.first_sound_seconds, 0.080, "first sound");
         assert_eq!(result.gaps_seconds.len(), 2);
@@ -321,8 +292,8 @@ mod tests {
             assert!((timing.audio_seconds - 0.5).abs() < 1e-9);
         }
         assert_eq!(result.syntheses[2].chars, "Troisième.".chars().count());
-        assert_eq!(spoken[0].speech.samples.len(), 3 * 12_000);
-        assert_eq!(spoken[0].speech.sample_rate, 24_000);
+        assert_eq!(spoken[0].speech.as_ref().unwrap().samples.len(), 3 * 12_000);
+        assert_eq!(spoken[0].speech.as_ref().unwrap().sample_rate, 24_000);
     }
 
     #[test]
@@ -342,14 +313,14 @@ mod tests {
         };
         let answers = [answer(Lang::Fr, &["Oui.", long])];
 
-        let alone = speak_all(voice(), &answers, &settings(0), PATIENCE).unwrap();
+        let alone = speak_all(voice(), &answers, &settings(0), PATIENCE, ALL).unwrap();
         let alone = &alone[0].result;
         assert_near(alone.first_sound_seconds, 0.020, "first sound, alone");
         assert_eq!(alone.gaps_seconds.len(), 1);
         assert_near(alone.gaps_seconds[0], 0.260, "gap after « Oui. »");
 
         // Joined: one synthesis of 65 characters (325 ms), no gap.
-        let joined = speak_all(voice(), &answers, &settings(20), PATIENCE).unwrap();
+        let joined = speak_all(voice(), &answers, &settings(20), PATIENCE, ALL).unwrap();
         let joined = &joined[0].result;
         assert_eq!(joined.syntheses.len(), 1);
         assert_eq!(joined.syntheses[0].chars, 65);
@@ -365,7 +336,7 @@ mod tests {
             answer(Lang::Fr, &["Oui.", "C'est fait."]),
             answer(Lang::En, &["Done."]),
         ];
-        let spoken = speak_all(Box::new(voice), &answers, &settings(0), PATIENCE).unwrap();
+        let spoken = speak_all(Box::new(voice), &answers, &settings(0), PATIENCE, ALL).unwrap();
         assert_eq!(spoken.len(), 2);
         assert_eq!(spoken[0].result.syntheses.len(), 2);
         assert_eq!(spoken[0].result.first_sentence, "Oui.");
@@ -393,7 +364,7 @@ mod tests {
             answer(Lang::Fr, &["Oui."]),
             answer(Lang::En, &["Yes.", "Done."]),
         ];
-        let error = speak_all(Box::new(voice), &answers, &settings(0), PATIENCE).unwrap_err();
+        let error = speak_all(Box::new(voice), &answers, &settings(0), PATIENCE, ALL).unwrap_err();
         assert!(
             matches!(
                 error,
@@ -404,6 +375,17 @@ mod tests {
             ),
             "{error:?}"
         );
+    }
+
+    /// Only the answers asked for keep their speech: the others' is not
+    /// copied while the bench measures.
+    #[test]
+    fn keeps_the_speech_of_the_first_answers_only() {
+        let voice = FakeVoice::new(Duration::ZERO, Duration::ZERO, Duration::from_millis(1));
+        let answers = [answer(Lang::Fr, &["Oui."]), answer(Lang::En, &["Yes."])];
+        let spoken = speak_all(Box::new(voice), &answers, &settings(0), PATIENCE, 1).unwrap();
+        assert!(spoken[0].speech.is_some());
+        assert!(spoken[1].speech.is_none());
     }
 
     /// The queue never starts a turn none of whose sentences sounds, so
@@ -419,6 +401,7 @@ mod tests {
             &[answer(Lang::En, &["Yes."])],
             &settings(0),
             PATIENCE,
+            ALL,
         )
         .unwrap_err();
         assert!(
@@ -431,6 +414,21 @@ mod tests {
             &[answer(Lang::En, &["Yes.", "Done."])],
             &settings(0),
             PATIENCE,
+            ALL,
+        )
+        .unwrap_err();
+        assert!(
+            matches!(error, MeasureError::Silent { answer: 0 }),
+            "{error:?}"
+        );
+        // Joined short sentences make fewer syntheses than sentences.
+        let silent = FakeVoice::new(Duration::ZERO, Duration::ZERO, Duration::ZERO);
+        let error = speak_all(
+            Box::new(silent),
+            &[answer(Lang::En, &["Yes.", "Done."])],
+            &settings(20),
+            PATIENCE,
+            ALL,
         )
         .unwrap_err();
         assert!(

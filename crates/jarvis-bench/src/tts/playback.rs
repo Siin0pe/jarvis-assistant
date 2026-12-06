@@ -3,9 +3,10 @@
 //! as a loudspeaker does.
 
 use std::sync::Arc;
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use jarvis_protocol::Lang;
+use jarvis_protocol::{Lang, TurnId};
 use jarvis_voice::{AudioOutput, OutputError, Speech, TtsEngine, TtsError};
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
@@ -28,11 +29,26 @@ pub struct SentenceTiming {
 #[derive(Debug, Default)]
 pub(crate) struct Log {
     pub(crate) syntheses: Vec<SentenceTiming>,
-    pub(crate) failure: Option<TtsError>,
     /// When each sentence's first sample went to the output, and when its
     /// last did.
     pub(crate) plays: Vec<(Instant, Instant)>,
+    /// The speech heard, kept only when [`Log::keep_speech`] is set.
     pub(crate) heard: Vec<Speech>,
+    /// Whether the output keeps a copy of what it plays.
+    pub(crate) keep_speech: bool,
+}
+
+/// What tells the bench an answer is over: its end, or the reason it will
+/// never come. The queue sends `tts.ended` only for a turn that started to
+/// sound, so a failed or silent sentence must say so itself.
+#[derive(Debug)]
+pub(crate) enum Heard {
+    /// `tts.ended` of a turn.
+    Ended(TurnId),
+    /// The engine failed on a sentence.
+    Failed(TtsError),
+    /// The engine gave a sentence no audio.
+    Silent,
 }
 
 pub(crate) type SharedLog = Arc<Mutex<Log>>;
@@ -41,6 +57,7 @@ pub(crate) type SharedLog = Arc<Mutex<Log>>;
 pub(crate) struct Timed {
     pub(crate) inner: Box<dyn TtsEngine>,
     pub(crate) log: SharedLog,
+    pub(crate) heard: mpsc::Sender<Heard>,
 }
 
 impl TtsEngine for Timed {
@@ -48,16 +65,21 @@ impl TtsEngine for Timed {
         let started = Instant::now();
         let speech = self.inner.synthesize(text, lang);
         let synthesis_seconds = started.elapsed().as_secs_f64();
-        let mut log = self.log.lock();
-        match &speech {
-            Ok(speech) => log.syntheses.push(SentenceTiming {
-                chars: text.chars().count(),
-                synthesis_seconds,
-                audio_seconds: seconds_of(speech),
-            }),
-            Err(error) => {
-                log.failure.get_or_insert_with(|| error.clone());
+        let news = match &speech {
+            Ok(speech) => {
+                self.log.lock().syntheses.push(SentenceTiming {
+                    chars: text.chars().count(),
+                    synthesis_seconds,
+                    audio_seconds: seconds_of(speech),
+                });
+                speech.samples.is_empty().then_some(Heard::Silent)
             }
+            Err(error) => Some(Heard::Failed(error.clone())),
+        };
+        if let Some(news) = news
+            && self.heard.send(news).is_err()
+        {
+            tracing::debug!("the bench stopped listening");
         }
         speech
     }
@@ -81,9 +103,11 @@ impl AudioOutput for RealTime {
             std::thread::sleep((deadline - now).min(Duration::from_millis(10)));
         }
         let ended = Instant::now();
+        // The copy, if any, is made outside the lock.
+        let copy = self.log.lock().keep_speech.then(|| speech.clone());
         let mut log = self.log.lock();
         log.plays.push((started, ended));
-        log.heard.push(speech.clone());
+        log.heard.extend(copy);
         Ok(())
     }
 }

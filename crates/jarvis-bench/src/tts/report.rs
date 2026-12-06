@@ -12,7 +12,7 @@ use crate::machine::Machine;
 use crate::metrics::latency::DelayStats;
 use crate::metrics::resources::ResourceStats;
 use crate::replay::EngineInfo;
-use crate::report::{ReportError, cell, write_new};
+use crate::report::{ReportError, cell, date_stem, load_line, machine_line, write_both};
 
 /// A gap between two sentences longer than this is heard as a hesitation,
 /// in seconds.
@@ -96,8 +96,6 @@ impl LangSummary {
             .collect();
         let syntheses: Vec<&SentenceTiming> =
             answers.iter().flat_map(|a| a.syntheses.iter()).collect();
-        let engine_seconds: f64 = syntheses.iter().map(|s| s.synthesis_seconds).sum();
-        let audio: f64 = syntheses.iter().map(|s| s.audio_seconds).sum();
         #[allow(
             clippy::cast_precision_loss,
             reason = "sentence lengths stay far below 2^52"
@@ -111,7 +109,7 @@ impl LangSummary {
             first_sound: DelayStats::of(&first_sound),
             gaps: DelayStats::of(&gaps),
             audible_gaps: gaps.iter().filter(|g| **g > AUDIBLE_GAP).count(),
-            real_time_factor: ratio(engine_seconds, audio),
+            real_time_factor: real_time_factor(syntheses.iter().copied()),
             synthesis_per_char: Line::fit(&points(|s| s.synthesis_seconds)),
             audio_per_char: Line::fit(&points(|s| s.audio_seconds)),
         })
@@ -152,11 +150,7 @@ impl TtsReport {
     #[must_use]
     pub fn stem(&self) -> String {
         let load = self.load.label();
-        let date: String = self
-            .date
-            .chars()
-            .filter(char::is_ascii_alphanumeric)
-            .collect();
+        let date = date_stem(&self.date);
         format!(
             "tts-{}-t{}-min{}-{load}-{date}",
             self.engine.name, self.engine.threads, self.min_sentence_chars
@@ -170,23 +164,13 @@ impl TtsReport {
     ///
     /// When `dir` or a file cannot be written, or a file already exists.
     pub fn write(&self, dir: &Path) -> Result<(PathBuf, PathBuf), ReportError> {
-        std::fs::create_dir_all(dir).map_err(|source| ReportError::Write {
-            path: dir.to_path_buf(),
-            source,
-        })?;
-        let json = dir.join(format!("{}.json", self.stem()));
-        let markdown = dir.join(format!("{}.md", self.stem()));
-        write_new(&json, &(serde_json::to_string_pretty(self)? + "\n"))?;
-        write_new(&markdown, &self.markdown())?;
-        Ok((json, markdown))
+        write_both(dir, &self.stem(), self, &self.markdown())
     }
 
     /// The report for people.
     #[must_use]
     pub fn markdown(&self) -> String {
         let (engine, machine, resources) = (&self.engine, &self.machine, &self.resources);
-        let load = self.load.describe();
-        let [one, five, fifteen] = machine.load_average;
         let voices: Vec<String> = self
             .voices
             .iter()
@@ -204,20 +188,8 @@ impl TtsReport {
                 engine.threads,
                 voices.join(", ")
             ),
-            format!(
-                "- Machine: {}, {} logical cores ({}), {:.1} GiB, {}, kernel {}",
-                machine.cpu,
-                machine.logical_cores,
-                machine.cpu_features.join(", "),
-                machine.memory_gib,
-                machine.os,
-                machine.kernel
-            ),
-            format!(
-                "- Background load: {load}; machine CPU {:.0} % on average during the measure; \
-                 load average {one:.2} / {five:.2} / {fifteen:.2} at start",
-                resources.machine_cpu_mean_percent
-            ),
+            machine_line(machine),
+            load_line(&self.load, machine, resources),
             format!(
                 "- Queue: `min_sentence_chars` = {}; model loaded in {:.1} s, warmed up in \
                  {:.1} s; process CPU {:.0} % mean, {:.0} % peak; RAM peak {:.0} MiB",
@@ -229,9 +201,11 @@ impl TtsReport {
                 resources.rss_peak_mib
             ),
             String::new(),
-            "| Language | Answers | First sound median / p90 / max | Real-time factor \
-             | Gaps > 50 ms | Gap max | Synthesis: fixed + per char | Speech per char |"
-                .to_owned(),
+            format!(
+                "| Language | Answers | First sound median / p90 / max | Real-time factor \
+                 | Gaps > {} ms | Gap max | Synthesis: fixed + per char | Speech per char |",
+                ms(AUDIBLE_GAP)
+            ),
             "| -- | --: | --: | --: | --: | --: | --: | --: |".to_owned(),
         ];
         lines.extend(self.langs.iter().map(lang_row));
@@ -284,8 +258,6 @@ fn lang_row(s: &LangSummary) -> String {
 
 /// One answer's row of the detail table.
 fn answer_row(a: &AnswerResult) -> String {
-    let engine_seconds: f64 = a.syntheses.iter().map(|s| s.synthesis_seconds).sum();
-    let audio: f64 = a.syntheses.iter().map(|s| s.audio_seconds).sum();
     format!(
         "| {:?} | {} | {} | {} ms | {} | {:.2} |",
         a.lang,
@@ -297,13 +269,18 @@ fn answer_row(a: &AnswerResult) -> String {
             .copied()
             .reduce(f64::max)
             .map_or_else(dash, |g| format!("{} ms", ms(g))),
-        ratio(engine_seconds, audio),
+        real_time_factor(&a.syntheses),
     )
 }
 
-/// `part / whole`, 0 when `whole` is 0.
-fn ratio(part: f64, whole: f64) -> f64 {
-    if whole > 0.0 { part / whole } else { 0.0 }
+/// Time in the engine over the length of its speech, 0 without speech.
+fn real_time_factor<'a>(syntheses: impl IntoIterator<Item = &'a SentenceTiming>) -> f64 {
+    let (engine, audio) = syntheses
+        .into_iter()
+        .fold((0.0, 0.0), |(engine, audio), s| {
+            (engine + s.synthesis_seconds, audio + s.audio_seconds)
+        });
+    if audio > 0.0 { engine / audio } else { 0.0 }
 }
 
 fn dash() -> String {
