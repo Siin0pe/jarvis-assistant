@@ -167,7 +167,7 @@ async fn the_commands_publish_each_new_state() {
 }
 
 #[tokio::test]
-async fn in_a_pause_another_voice_never_cuts_the_answer() {
+async fn in_a_pause_a_transcript_never_cuts_the_answer_a_barge_in_does() {
     let mut s = setup(
         vec![Answer::Hang(text(&["Le mail parle de"]))],
         FakeTools::new(&[]),
@@ -183,7 +183,7 @@ async fn in_a_pause_another_voice_never_cuts_the_answer() {
         .unwrap();
     now(&mut s, ListenState::Paused).await;
 
-    s.voice.emit(VoiceEvent::BargeIn);
+    // « stop » transcribed in a pause is another voice (EF-25).
     s.voice.emit(said("stop", Lang::Fr));
     s.voice.emit(VoiceEvent::Wake);
     now(&mut s, ListenState::Active).await;
@@ -193,8 +193,13 @@ async fn in_a_pause_another_voice_never_cuts_the_answer() {
         TurnStatus::Running
     );
 
-    // Listening again, « stop » counts.
-    s.voice.emit(said("stop", Lang::Fr));
+    // Speaking over the answer cuts it, paused or not (EF-05).
+    s.orchestrator
+        .try_handle(Command::ListenPause)
+        .await
+        .unwrap();
+    now(&mut s, ListenState::Paused).await;
+    s.voice.emit(VoiceEvent::BargeIn);
     let ended = until_ended(&mut s.events, &turn_id).await;
     assert!(matches!(
         ended.last().unwrap().event,

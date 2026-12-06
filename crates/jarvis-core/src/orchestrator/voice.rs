@@ -3,8 +3,9 @@
 //! and « au revoir » pause or end the conversation, and the speech state and
 //! the first word heard (ENF-01) come from `tts.started` / `tts.ended`.
 //!
-//! Out of a conversation that listens, only the wake word counts (EF-25):
-//! a transcript or a barge-in is then another voice in the room, dropped.
+//! Out of a conversation that listens, only the wake word counts (EF-25): a
+//! transcript is then another voice in the room, dropped. A barge-in still
+//! cuts an answer being spoken, whatever the state (EF-05, §6.1).
 
 use std::sync::{Arc, Weak};
 
@@ -40,7 +41,7 @@ impl Orchestrator {
             VoiceEvent::Wake => {
                 self.listen.wake(WakeSource::WakeWord).await;
             }
-            VoiceEvent::Final { .. } | VoiceEvent::BargeIn if !self.listen.hears_voices() => {
+            VoiceEvent::Final { .. } if !self.listen.hears_requests() => {
                 // Never the transcript: it is what the user said (ENF-10).
                 tracing::debug!(state = ?self.listen.state(), "not listening, voice ignored");
             }

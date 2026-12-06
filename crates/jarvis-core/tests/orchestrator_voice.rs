@@ -110,8 +110,8 @@ async fn a_barge_in_ends_the_turn() {
         FakeTools::new(&[]),
         true,
     );
+    // At rest: a barge-in counts in every state (EF-05).
     let _listener = s.orchestrator.listen().unwrap();
-    wake(&s.orchestrator, &mut s.events).await;
     let turn_id = s.orchestrator.submit(ask("météo")).await;
     while !matches!(next(&mut s.events).await.event, Event::TurnDelta { .. }) {}
 
@@ -127,9 +127,8 @@ async fn a_barge_in_ends_the_turn() {
 #[tokio::test]
 async fn a_barge_in_with_no_turn_still_stops_the_voice() {
     // The end of an answer may still be playing after its turn.
-    let mut s = setup(Vec::new(), FakeTools::new(&[]), true);
+    let s = setup(Vec::new(), FakeTools::new(&[]), true);
     let _listener = s.orchestrator.listen().unwrap();
-    wake(&s.orchestrator, &mut s.events).await;
     s.voice.emit(VoiceEvent::BargeIn);
     tokio::time::timeout(std::time::Duration::from_secs(5), async {
         while s.voice.stops() == 0 {

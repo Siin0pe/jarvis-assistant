@@ -51,18 +51,20 @@ fn next(state: ListenState, request: Request) -> ListenState {
 /// pause at rest) publishes and sends nothing.
 ///
 /// Out of a conversation (`Idle`) and in a pause, only the wake word and the
-/// shortcut count (EF-25): [`hears_voices`](Self::hears_voices) is `false`,
-/// and the orchestrator drops the transcripts and the barge-ins.
+/// shortcut count (EF-25): [`hears_requests`](Self::hears_requests) is
+/// `false`, and the orchestrator drops what the voice transcribes. A
+/// barge-in still cuts an answer being spoken, whatever the state (EF-05).
 pub struct ListenController {
     voice: Arc<dyn VoiceLink>,
     bus: EventBus,
     clock: Arc<dyn Clock>,
-    /// The state, read without waiting by [`state`](Self::state).
+    /// The state, read without waiting by [`state`](Self::state). Changed
+    /// only once the voice has it.
     state: Mutex<ListenState>,
-    /// Held while a new state is published and sent to the voice: two
-    /// requests at once reach the voice in the order they changed the state.
+    /// Held from reading the state to recording the new one: two requests
+    /// at once reach the voice in order, each from the state the other left.
     /// Telling the voice is a short call (it sets a flag of the listening
-    /// thread), never cancelled.
+    /// thread).
     order: tokio::sync::Mutex<()>,
     /// When the last exchange (a request or an answer) happened, in epoch
     /// milliseconds: the automatic pause after 1 min without one (EF-28,
@@ -99,12 +101,11 @@ impl ListenController {
         *self.state.lock()
     }
 
-    /// Whether what the voice hears besides the wake word counts, a
-    /// transcript or a barge-in: only in a conversation that listens
-    /// (`Active`). At rest and in a pause, they are other voices in the room
-    /// (EF-25), even over an answer still spoken after a pause.
+    /// Whether a transcript is a request: only in a conversation that
+    /// listens (`Active`). At rest and in a pause, it is another voice in
+    /// the room (EF-25).
     #[must_use]
-    pub fn hears_voices(&self) -> bool {
+    pub fn hears_requests(&self) -> bool {
         self.state() == ListenState::Active
     }
 
@@ -139,18 +140,19 @@ impl ListenController {
         *self.last_activity_ms.lock()
     }
 
-    /// Changes the state, then publishes it and tells the voice, in order.
+    /// Tells the voice the new state, then records and publishes it.
+    ///
+    /// Cancel safe: a call dropped while the voice is told records nothing,
+    /// so the same request made again sends the change again, where one
+    /// recorded first would have found nothing to change.
     async fn apply(&self, request: Request) -> ListenState {
         let _order = self.order.lock().await;
-        let (before, after) = {
-            let mut state = self.state.lock();
-            let before = *state;
-            *state = next(before, request);
-            (before, *state)
-        };
+        let before = self.state();
+        let after = next(before, request);
         if after != before {
-            self.bus.publish(None, Event::ListenState { state: after });
             self.voice.set_listen_state(after).await;
+            *self.state.lock() = after;
+            self.bus.publish(None, Event::ListenState { state: after });
         }
         after
     }
@@ -243,13 +245,75 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn only_an_active_conversation_hears_voices() {
+    async fn only_an_active_conversation_hears_requests() {
         let (listen, _voice, _events, _clock) = controller();
-        assert!(!listen.hears_voices());
+        assert!(!listen.hears_requests());
         listen.wake(WakeSource::WakeWord).await;
-        assert!(listen.hears_voices());
+        assert!(listen.hears_requests());
         listen.pause().await;
-        assert!(!listen.hears_voices());
+        assert!(!listen.hears_requests());
+    }
+
+    /// A voice that never answers `set_listen_state`.
+    struct DeafVoice;
+
+    #[async_trait::async_trait]
+    impl VoiceLink for DeafVoice {
+        async fn speak(
+            &self,
+            _text: String,
+            _turn_id: jarvis_protocol::TurnId,
+            _lang: jarvis_protocol::Lang,
+        ) -> Result<(), jarvis_protocol::VoiceError> {
+            Ok(())
+        }
+        async fn stop(&self) {}
+        async fn set_mode(
+            &self,
+            _mode: jarvis_protocol::VoiceMode,
+        ) -> Result<(), jarvis_protocol::VoiceError> {
+            Ok(())
+        }
+        async fn set_listen_state(&self, _state: ListenState) {
+            std::future::pending::<()>().await;
+        }
+        async fn push_to_talk(&self, _pressed: bool) {}
+        async fn configure(
+            &self,
+            _settings: &jarvis_protocol::CoreSettings,
+        ) -> Result<(), jarvis_protocol::VoiceError> {
+            Ok(())
+        }
+        async fn input_devices(&self) -> Vec<jarvis_protocol::AudioDevice> {
+            Vec::new()
+        }
+        async fn report_levels(&self, _enabled: bool) {}
+        fn levels(&self) -> tokio::sync::watch::Receiver<jarvis_protocol::VoiceLevels> {
+            tokio::sync::watch::Sender::new(jarvis_protocol::VoiceLevels::default()).subscribe()
+        }
+        fn take_events(
+            &self,
+        ) -> Option<tokio::sync::mpsc::UnboundedReceiver<jarvis_protocol::VoiceEvent>> {
+            None
+        }
+    }
+
+    #[tokio::test]
+    async fn a_call_dropped_while_the_voice_is_told_records_nothing() {
+        let bus = EventBus::new();
+        let mut events = bus.subscribe();
+        let listen =
+            ListenController::new(Arc::new(DeafVoice), bus, Arc::new(TestClock::default()));
+        // Dropped while the voice is told, as a cancelled caller does: the
+        // state stays as it was, so the same request made again sends it.
+        let dropped = tokio::time::timeout(
+            std::time::Duration::from_millis(10),
+            listen.wake(WakeSource::Shortcut),
+        )
+        .await;
+        assert!(dropped.is_err());
+        assert_eq!(listen.state(), Idle);
+        assert!(events.try_recv().is_err());
     }
 
     #[test]
