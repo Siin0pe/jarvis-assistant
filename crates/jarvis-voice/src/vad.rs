@@ -35,6 +35,17 @@ pub trait Vad: Send {
     fn reset(&mut self);
 }
 
+/// A boxed model, as the voice service holds the one it opened.
+impl<V: Vad + ?Sized> Vad for Box<V> {
+    fn detect(&mut self, frame: &Frame) -> bool {
+        (**self).detect(frame)
+    }
+
+    fn reset(&mut self) {
+        (**self).reset();
+    }
+}
+
 /// Samples in `duration` at `rate`, rounded down; `None` past `usize`.
 pub(crate) fn samples_in(duration: Duration, rate: u32) -> Option<usize> {
     usize::try_from(duration.as_micros() * u128::from(rate) / 1_000_000).ok()

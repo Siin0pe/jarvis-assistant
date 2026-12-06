@@ -267,6 +267,7 @@ mod tests {
         ) -> Result<(), jarvis_protocol::VoiceError> {
             Ok(())
         }
+        async fn end_turn(&self, _turn_id: jarvis_protocol::TurnId) {}
         async fn stop(&self) {}
         async fn set_mode(
             &self,
