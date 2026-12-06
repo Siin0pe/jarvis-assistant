@@ -250,3 +250,28 @@ fn a_changed_language_is_given_to_a_transcript_that_tells_none() {
         "{events:?}"
     );
 }
+
+#[test]
+fn a_call_heard_by_the_wake_word_sends_the_wake_then_its_request() {
+    let mut rig = rig("Jarvis, quelle heure est-il ?", Lang::Fr);
+    assert_eq!(rig.read(2_000, false, false), []);
+    assert_eq!(rig.read(320, true, false), []);
+    assert!(rig.hearing.wake_heard(&rig.detector));
+    let mut events = rig.read(700, true, false);
+    events.extend(rig.read(3_000, false, false));
+    assert_eq!(texts(&events), ["Wake", "final: quelle heure est-il ?"]);
+}
+
+#[test]
+fn a_mention_heard_by_the_wake_word_opens_nothing() {
+    let mut rig = rig("Jarvis a dit qu'il pleuvrait", Lang::Fr);
+    assert_eq!(rig.read(2_000, false, false), []);
+    assert_eq!(rig.read(320, true, false), []);
+    assert!(rig.hearing.wake_heard(&rig.detector));
+    let mut events = rig.read(700, true, false);
+    events.extend(rig.read(3_000, false, false));
+    assert_eq!(events, []);
+    // Fed to be read, then forgotten: at rest again.
+    assert!(rig.accepted.load(Ordering::SeqCst) > 0);
+    assert!(!rig.hearing.wake_heard(&rig.detector));
+}

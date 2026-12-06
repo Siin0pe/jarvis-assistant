@@ -29,6 +29,7 @@ use crate::echo::{EchoFilter, Heard};
 use crate::speech::{SpeechDetector, SpeechEvent};
 use crate::stt::{Block, EndpointSettings, Endpointer, SttEngine, SttError};
 use crate::vad::{SAMPLE_RATE, Vad, samples_in};
+use crate::wake::Addressing;
 
 /// One block the listening thread read.
 #[derive(Debug, Clone, Copy)]
@@ -66,6 +67,10 @@ pub(super) struct Hearing {
     judged_at: Option<u64>,
     /// A barge-in was sent for this utterance.
     barged: bool,
+    /// The wake word fired in the utterance under way, out of a
+    /// conversation: its transcript says whether « Jarvis » was called or
+    /// only spoken of (JAR-95) before `voice.wake` is sent.
+    wake_heard: bool,
     /// The start of the speech the detector hears, `None` in a silence.
     speech_start: Option<SpeechEvent>,
     /// What the endpointer was last told for the short answers (JAR-98):
@@ -120,6 +125,7 @@ impl Hearing {
             judged_at: None,
             barged: false,
             speech_start: None,
+            wake_heard: false,
             short_answers: None,
             audio: Vec::new(),
         })
@@ -176,7 +182,7 @@ impl Hearing {
                 SpeechEvent::End { .. } => None,
             };
         }
-        if !read.requests && self.sounding.is_none() {
+        if !read.requests && self.sounding.is_none() && !self.wake_heard {
             // Neither a request nor a barge-in can come of it.
             self.drop_utterance();
             return;
@@ -274,7 +280,18 @@ impl Hearing {
 
     /// Stops feeding the recognizer and forgets the utterance under way:
     /// the audio stopped, or nothing can come of it.
+    /// The wake word fired, out of a conversation: the speech it fired in
+    /// is transcribed, and its text read by [`Addressing::read`] when it
+    /// ends; only a call sends `voice.wake` (EF-25). `false` when no speech
+    /// is under way to read: the caller sends `voice.wake` at once.
+    pub(super) fn wake_heard<V: Vad>(&mut self, detector: &SpeechDetector<V>) -> bool {
+        // The start may be in the block just read, which `hear` reads next.
+        self.wake_heard = detector.is_speaking();
+        self.wake_heard
+    }
+
     pub(super) fn drop_utterance(&mut self) {
+        self.wake_heard = false;
         if std::mem::take(&mut self.feeding) {
             self.endpointer.reset();
         }
@@ -325,9 +342,22 @@ impl Hearing {
         requests: bool,
         out: &mut Vec<VoiceEvent>,
     ) {
-        let VoiceEvent::Final { text, lang, .. } = &event else {
+        let VoiceEvent::Final {
+            text,
+            lang,
+            speech_end_ms,
+        } = &event
+        else {
             return;
         };
+        if std::mem::take(&mut self.wake_heard) && !requests {
+            if self.filter.judge(text, *lang, now) == Heard::Echo {
+                tracing::debug!("the wake word fired on Jarvis's own voice");
+            } else {
+                self.addressed(text, *lang, *speech_end_ms, out);
+            }
+            return;
+        }
         match self.filter.judge(text, *lang, now) {
             // Never the transcript: it is what was said (ENF-10).
             Heard::Echo => tracing::debug!("Jarvis's own voice heard, dropped"),
@@ -340,6 +370,30 @@ impl Hearing {
                     out.push(event);
                 }
             }
+        }
+    }
+
+    /// The text the wake word fired in: a call sends `voice.wake`, then its
+    /// request when it says one (« Jarvis, quelle heure est-il ? »); a
+    /// mention or a doubt opens nothing.
+    fn addressed(&mut self, text: &str, lang: Lang, speech_end_ms: u64, out: &mut Vec<VoiceEvent>) {
+        match Addressing::read(text) {
+            Addressing::Call { request } => {
+                if self.sounding.is_some() && !self.barged {
+                    self.barge_in(out);
+                }
+                out.push(VoiceEvent::Wake);
+                if !request.is_empty() {
+                    out.push(VoiceEvent::Final {
+                        text: request,
+                        lang,
+                        speech_end_ms,
+                    });
+                }
+            }
+            // Never the transcript: it is what was said (ENF-10).
+            Addressing::Mention => tracing::debug!("Jarvis spoken of, not called"),
+            Addressing::Doubt => tracing::debug!("the wake word fired, no call heard"),
         }
     }
 

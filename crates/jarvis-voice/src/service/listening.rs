@@ -201,9 +201,7 @@ impl Listening {
     }
 }
 
-/// Loads the recognizer, or says why it cannot hear: requests are then
-/// typed, and `voice.health` shows the reason (AGENTS.md: a file a feature
-/// needs that cannot be read is an error).
+/// Loads the recognizer, or says why it cannot, for `voice.health`.
 fn hearing(load: LoadRecognizer, lang: Lang) -> Result<Hearing, String> {
     let failed = |error: &dyn std::fmt::Display| {
         tracing::warn!(%error, "no speech recognition");
@@ -315,7 +313,15 @@ impl Thread {
             Ok(false) => {}
             Ok(true) => {
                 wake.reset();
-                events::send(&self.events, VoiceEvent::Wake);
+                // At rest, the transcript tells a call first (JAR-95).
+                let judged = !self.gate.open()
+                    && self
+                        .hearing
+                        .as_mut()
+                        .is_some_and(|hearing| hearing.wake_heard(&self.detector));
+                if !judged {
+                    events::send(&self.events, VoiceEvent::Wake);
+                }
             }
             Err(error) => {
                 wake.reset();

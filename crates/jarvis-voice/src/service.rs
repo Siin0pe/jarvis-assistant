@@ -195,6 +195,26 @@ impl State {
 /// filter is left to tell it.
 const REFERENCE_BUFFER: std::time::Duration = std::time::Duration::from_secs(30);
 
+/// Sends the listening thread what the core asked while the parts opened,
+/// under the lock its commands take: none is lost.
+fn catch_up(state: &State, wanted: &Wanted, listening: &Listening) {
+    if state.mode != wanted.mode {
+        listening.send(Command::Mode(state.mode));
+    }
+    if state.listen != wanted.listen {
+        listening.send(Command::Listen(state.listen));
+    }
+    if state.device != wanted.device {
+        listening.send(Command::Device(state.device.clone()));
+    }
+    if state.echo_cancellation != wanted.echo_cancellation {
+        listening.send(Command::EchoCancellation(state.echo_cancellation));
+    }
+    if state.lang != wanted.lang {
+        listening.send(Command::Language(state.lang));
+    }
+}
+
 /// Opens the parts and records them in `state`. Blocking.
 fn open(
     parts: &dyn VoiceParts,
@@ -278,23 +298,7 @@ fn open(
     });
     match listening {
         Ok((listening, _)) => {
-            // What the core asked while the parts opened, under the lock
-            // its commands take: none is lost.
-            if state.mode != wanted.mode {
-                listening.send(Command::Mode(state.mode));
-            }
-            if state.listen != wanted.listen {
-                listening.send(Command::Listen(state.listen));
-            }
-            if state.device != wanted.device {
-                listening.send(Command::Device(state.device.clone()));
-            }
-            if state.echo_cancellation != wanted.echo_cancellation {
-                listening.send(Command::EchoCancellation(state.echo_cancellation));
-            }
-            if state.lang != wanted.lang {
-                listening.send(Command::Language(state.lang));
-            }
+            catch_up(&state, &wanted, &listening);
             state.listening = Some(listening);
         }
         Err(error) => tracing::warn!(%error, "listening did not start"),
