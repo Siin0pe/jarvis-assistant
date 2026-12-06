@@ -6,10 +6,11 @@
 //! levels for the orb ([`Levels`]), speech detection (a [`SpeechDetector`]
 //! that reads a [`Vad`] in 32 ms frames and keeps the last seconds of audio,
 //! with Silero VAD as the model, v6.3 since the bench of JAR-84
-//! ([ADR-0033]): [`SileroVad`], JAR-81, JAR-93) and the
-//! sentence queue of speech synthesis ([`Speaker`], JAR-100); it will host
-//! the wake word (JAR-12), speech recognition (JAR-13), the Piper engine
-//! (JAR-99) and the `ListenController` (JAR-15).
+//! ([ADR-0033]): [`SileroVad`], JAR-81, JAR-93), the sentence queue of
+//! speech synthesis ([`Speaker`], JAR-100) and a streaming speech recognizer
+//! ([`StreamingTransducer`] behind [`SttEngine`], JAR-85); it will host the
+//! wake word (JAR-12), the rest of speech recognition (JAR-13), the Piper
+//! engine (JAR-99) and the `ListenController` (JAR-15).
 //!
 //! ```
 //! use std::path::Path;
@@ -65,6 +66,7 @@ mod history;
 mod levels;
 mod silero;
 mod speech;
+mod stt;
 mod tts;
 mod vad;
 
@@ -76,6 +78,9 @@ pub use history::{AudioHistory, HistoryError};
 pub use levels::{InputMeter, LEVELS_INTERVAL, Levels};
 pub use silero::{SileroVad, SileroVadSettings, VadError};
 pub use speech::{SpeechDetector, SpeechDetectorSettings, SpeechEvent};
+pub use stt::{
+    StreamingTransducer, SttEngine, SttError, Transcript, TransducerFiles, TransducerSettings,
+};
 pub use tts::{
     AudioOutput, OutputError, Speaker, SpeakerError, SpeakerSettings, Speech, TtsEngine, TtsError,
 };
