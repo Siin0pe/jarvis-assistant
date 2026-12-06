@@ -44,7 +44,10 @@ impl Replay {
     /// Keeps `piece`, just given to the stream.
     pub(super) fn push(&mut self, piece: &[f32]) {
         self.since_reset += piece.len();
-        let overflow = (self.tail.len() + piece.len()).saturating_sub(sample_count(REPLAY_MAX));
+        let capacity = sample_count(REPLAY_MAX);
+        // Only the end of a block longer than the tail can be replayed.
+        let piece = &piece[piece.len().saturating_sub(capacity)..];
+        let overflow = (self.tail.len() + piece.len()).saturating_sub(capacity);
         self.tail.drain(..overflow);
         self.tail.extend(piece);
     }
@@ -152,7 +155,10 @@ mod tests {
     fn the_last_samples_are_replayed_once_and_never_after_a_clear() {
         let s = settings();
         let mut replay = Replay::new();
-        let audio: Vec<f32> = (0..3 * SECOND).map(|i| i as f32).collect();
+        // 48,000 distinct samples, to check their order.
+        let audio: Vec<f32> = (0..3 * SECOND)
+            .map(|i| f32::from(u16::try_from(i).unwrap()))
+            .collect();
         for piece in audio.chunks(SECOND / 50) {
             replay.push(piece);
         }
@@ -171,8 +177,14 @@ mod tests {
     #[test]
     fn the_tail_keeps_only_the_longest_replay() {
         let mut replay = Replay::new();
-        let six_seconds = vec![0.5; 6 * SECOND];
+        // One block longer than the tail, then the usual 20 ms blocks.
+        let mut six_seconds = vec![0.0; 6 * SECOND];
+        six_seconds[SECOND] = 1.0;
         replay.push(&six_seconds);
         assert_eq!(replay.tail.len(), sample_count(REPLAY_MAX));
+        assert_eq!(replay.tail.front(), Some(&1.0), "the last 5 s are kept");
+        replay.push(&[0.5; SECOND / 50]);
+        assert_eq!(replay.tail.len(), sample_count(REPLAY_MAX));
+        assert_eq!(replay.tail.back(), Some(&0.5));
     }
 }

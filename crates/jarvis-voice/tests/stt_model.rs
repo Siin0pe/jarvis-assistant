@@ -16,6 +16,7 @@
 //! as Jarvis does, with [`StreamingTransducer::load`] on its parent.
 
 use std::path::{Path, PathBuf};
+#[cfg(target_os = "linux")]
 use std::time::Duration;
 
 use jarvis_voice::{
