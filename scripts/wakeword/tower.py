@@ -12,7 +12,7 @@ Run by `tower.sh` (Linux) or `tower.ps1` (Windows), which create the environment
 3. `data/`: `wakeword.py download` (every source), `generate` and `features`, as on the reference
    machine (same voices, held-out voices, filters and `metadata.jsonl`), each resumed if cut;
 4. `jarvis-wakeword-synthetic.zip`: `data/` without its downloads, the input of JAR-90's
-   `wakeword.py tower-train --synthetic`; `jarvis-wakeword-features.zip`: only the features and the
+   `wakeword.py build --synthetic`; `jarvis-wakeword-features.zip`: only the features and the
    clips' metadata, to send when the audio is too heavy; `tower-report.json`: times and volumes.
 """
 
@@ -149,7 +149,7 @@ def install(root: Path) -> None:
     for folder, name, url, size, sha256, archive in jobs:
         dest = root / folder
         done = root / folder.split("/")[0] / f".installed-{dest.name}" if archive else dest / name
-        if archive and done.is_file() and done.read_text(encoding="utf-8") == sha256:
+        if archive and dest.is_dir() and done.is_file() and done.read_text(encoding="utf-8") == sha256:
             continue
         print(f"  {folder}/{name}", flush=True)
         target = dest / name if not archive else root / "downloads" / name
@@ -189,21 +189,25 @@ def probe(provider: str) -> dict[str, float]:
     return seconds
 
 
-def run_probe(root: Path, provider: str) -> tuple[dict | None, str]:
+def run_probe(root: Path, provider: str, python: str) -> tuple[dict | None, str]:
     """`probe` in a child process: (seconds per engine, None when it failed or fell back; its stderr)."""
     from gpu import fell_back
 
     child = subprocess.run(
-        [sys.executable, str(Path(__file__)), "--root", str(root), "--probe", provider],
+        [python, str(Path(__file__)), "--root", str(root), "--probe", provider],
         env=environment(root),
         capture_output=True,
         text=True,
         encoding="utf-8",
         errors="replace",
     )
-    if child.returncode != 0 or fell_back(child.stderr):
-        return None, child.stderr
-    return json.loads(child.stdout.strip().splitlines()[-1]), child.stderr
+    lines = child.stdout.strip().splitlines()
+    if child.returncode != 0 or fell_back(child.stderr) or not lines:
+        return None, child.stderr or f"exit {child.returncode}"
+    try:
+        return json.loads(lines[-1]), child.stderr
+    except json.JSONDecodeError:
+        return None, child.stderr or f"exit {child.returncode}, stdout {lines[-1]!r}"
 
 
 def features_on_cuda(root: Path) -> str | None:
@@ -217,7 +221,10 @@ def features_on_cuda(root: Path) -> str | None:
         encoding="utf-8",
         errors="replace",
     )
-    return None if child.returncode == 0 else child.stderr.strip().splitlines()[-1]
+    if child.returncode == 0:
+        return None
+    lines = child.stderr.strip().splitlines()
+    return lines[-1] if lines else f"exit {child.returncode}"
 
 
 def gpu_name() -> str:
@@ -232,13 +239,26 @@ def gpu_name() -> str:
     return out.stdout.strip() or out.stderr.strip()
 
 
-def step(root: Path, report: dict, name: str, *args: str) -> None:
-    """Runs `wakeword.py <args>` with the tower's folders; its time goes in the report."""
+def step(root: Path, report: dict, name: str, *args: str, python: str = sys.executable) -> str:
+    """Runs `wakeword.py <args>` with the tower's folders; its time goes in the report.
+
+    Its stderr goes to `logs/<name>.log` and is returned: sherpa-onnx's workers log there when CUDA
+    does not start for them (a probe passing in one process does not prove it for four)."""
+    from common import DataError
+
     print(f"== {name}", flush=True)
+    log = root / "logs" / f"{name}.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
-    subprocess.run([sys.executable, str(HERE / "wakeword.py"), *args], env=environment(root), check=True)
+    with log.open("w", encoding="utf-8") as err:
+        child = subprocess.run([python, str(HERE / "wakeword.py"), *args], env=environment(root), stderr=err)
+    text = log.read_text(encoding="utf-8", errors="replace")
+    if child.returncode != 0:
+        print("\n".join(text.splitlines()[-30:]), file=sys.stderr)
+        raise DataError(f"{name} failed ({child.returncode}), log in {log}; run the same command again to resume")
     report["seconds"][name] = round(time.time() - t0, 1)
     write_report(root, report)
+    return text
 
 
 def write_zip(dest: Path, base: Path, files: list[Path]) -> None:
@@ -270,15 +290,17 @@ def write_report(root: Path, report: dict) -> None:
     (root / REPORT).write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def choose(root: Path, asked: str, report: dict) -> str:
+def choose(root: Path, asked: str, report: dict, python: str) -> str:
     """The provider of the synthesis: CUDA when it works, and when `auto`, only if it is not slower."""
+    from common import DataError  # imported once main() has set the tower's budget
+
     if asked == "cpu":
         return "cpu"
-    cpu = run_probe(root, "cpu")[0] if asked == "auto" else None
-    cuda, err = run_probe(root, "cuda")
+    cpu = run_probe(root, "cpu", python)[0] if asked == "auto" else None
+    cuda, err = run_probe(root, "cuda", python)
     report["probe_seconds"] = {"cpu": cpu, "cuda": cuda}
     if asked == "cuda" and cuda is None:
-        raise SystemExit(f"CUDA does not run sherpa-onnx here:\n{err[-2000:]}")
+        raise DataError(f"CUDA does not run sherpa-onnx here:\n{err[-2000:]}")
     if cuda is None:
         print(f"warning: CUDA failed, synthesis on the CPU\n{err[-1000:]}", file=sys.stderr)
         return "cpu"
@@ -289,6 +311,9 @@ def choose(root: Path, asked: str, report: dict) -> str:
 
 
 def main_run(args: argparse.Namespace) -> None:
+    from common import DataError
+    from gpu import fell_back
+
     root = args.root
     root.mkdir(parents=True, exist_ok=True)
     report: dict = {
@@ -306,17 +331,18 @@ def main_run(args: argparse.Namespace) -> None:
     from sources import SOURCES
 
     step(root, report, "download", "download", "--sources", *(args.sources or [s.id for s in SOURCES]))
-    provider = choose(root, args.provider, report)
+    tts = args.tts_python or sys.executable
+    provider = choose(root, args.provider, report, tts)
     reason = features_on_cuda(root) if args.provider != "cpu" else "cpu asked"
     feature_provider = "cuda" if reason is None else "cpu"
     if reason is not None and args.provider == "cuda":
-        raise SystemExit(f"the feature models do not run on CUDA: {reason}")
+        raise DataError(f"the feature models do not run on CUDA: {reason}")
     jobs = args.jobs or (4 if provider == "cuda" else max(1, (os.cpu_count() or 2) // 2))
     report["providers"] = {"generate": provider, "features": feature_provider, "features_cuda_error": reason}
     report["jobs"] = jobs
     print(f"   synthesis on {provider} ({jobs} processes), features on {feature_provider}", flush=True)
     write_report(root, report)
-    step(
+    log = step(
         root,
         report,
         "generate",
@@ -331,7 +357,14 @@ def main_run(args: argparse.Namespace) -> None:
         "2",
         "--provider",
         provider,
+        python=tts,
     )
+    if provider == "cuda" and fell_back(log):
+        if args.provider == "cuda":
+            raise DataError(f"a synthesis process fell back to the CPU: see {root / 'logs' / 'generate.log'}")
+        print("warning: a synthesis process fell back to the CPU (logs/generate.log)", file=sys.stderr)
+        report["providers"]["generate_fell_back"] = True
+        write_report(root, report)
     step(root, report, "features", "features", "--rounds", str(args.rounds), "--provider", feature_provider)
     manifest = json.loads((paths(root)["data"] / "clips" / "manifest.json").read_text(encoding="utf-8"))
     report["counts"] = manifest["counts"]
@@ -354,6 +387,10 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--jobs", type=int, help="synthesis processes (default 4 on CUDA, half the cores on the CPU)")
     p.add_argument("--rounds", type=int, default=1, help="augmented windows per clip")
     p.add_argument("--sources", nargs="+", help="negative sources to download (default: all of sources.py)")
+    p.add_argument(
+        "--tts-python",
+        help="the Python of the synthesis (tower.ps1: a CUDA 12 environment of its own; default this one)",
+    )
     p.add_argument("--probe", choices=("cpu", "cuda"), help=argparse.SUPPRESS)  # internal: one child's probe
     return p
 
@@ -372,10 +409,6 @@ def main() -> int:
         main_run(args)
     except DataError as error:
         print(f"error: {error}", file=sys.stderr)
-        return 1
-    except subprocess.CalledProcessError as error:
-        step = Path(error.cmd[2]).name if len(error.cmd) > 2 else error.cmd[0]
-        print(f"error: {step} failed ({error.returncode}); run the same command again to resume", file=sys.stderr)
         return 1
     return 0
 
