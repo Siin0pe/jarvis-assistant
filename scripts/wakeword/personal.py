@@ -57,6 +57,10 @@ NEAR_MATCH = 0.5
 lower case, no accents or punctuation): a close word is judged by what was said, Jarvis or not."""
 
 POSITIVE_SECTIONS = ("serie", "wake", "call")
+SERIE_INTERVAL_SECONDS = 2.5
+"""Seconds between cues, when a series label does not say (the web kit's `INTERVAL`)."""
+MENTIONED = re.compile(r"\bjarvis\b", re.IGNORECASE)
+"""A web kit `piege` naming Jarvis (« J'ai demandé à Jarvis… ») is a mention; « Jarvisse » is a close word."""
 NEGATIVE_SECTIONS = ("near", "mention")
 LEAD_SECONDS, TAIL_SECONDS = 1.5, 0.2
 """A positive training clip: up to 1.5 s before the end of « Jarvis », 0.2 s after."""
@@ -234,40 +238,56 @@ def extract(archive: Path, dest: Path) -> None:
 
 
 def unpack(recordings: Path, dest: Path) -> Path:
-    """The kit folder holding `labels.jsonl`: `recordings` itself, or found in it once unzipped into `dest`."""
+    """The kit folder holding `labels.jsonl`: `recordings` itself, or found in it once unzipped into
+    `dest/<zip name>`."""
     if recordings.is_dir():
         root = recordings
     else:
-        extract(recordings, dest)
-        root = dest
+        root = dest / recordings.stem
+        extract(recordings, root)
     found = sorted(root.rglob("labels.jsonl"))
     if len(found) != 1:
         raise DataError(f"{recordings}: expected one labels.jsonl, found {len(found)}")
     return found[0].parent
 
 
-def candidate_takes(root: Path, vad: Vad) -> list[tuple[dict, np.ndarray, np.ndarray | None]]:
-    """Every take of the kit: (row, audio to check and train on, held-out audio or None for prompts)."""
-    labels = {lab["audio"]: lab for lab in read_jsonl(root / "labels.jsonl")}  # a redone take: the last one
+def section_of(lab: dict) -> str:
+    """The section of a label: the web kit's `piege` is a `mention` when its text names Jarvis, else `near`."""
+    if lab.get("section") == "piege":
+        return "mention" if MENTIONED.search(lab.get("text", "")) else "near"
+    return lab.get("section", "")
+
+
+def candidate_takes(root: Path, vad: Vad, prefix: str = "") -> list[tuple[dict, np.ndarray, np.ndarray | None]]:
+    """Every take of a kit folder: (row, audio to check and train on, held-out audio or None for prompts).
+
+    Reads both kits: `record.py`'s `out/` (`serie/blocNN__*.wav`, sections `wake`, `call`, `near`,
+    `mention`) and the web page's zip (`serie/blocNN/bloc.wav`, section `piege`). The page's per-cue
+    clips (`serie-clip`) are not used: the cues are cut again from `bloc.wav` with the VAD. `mesure`,
+    `req` and `short` takes do not concern the wake word. `prefix` keeps ids unique across zips.
+    """
+    # Rows without audio (the page's `session`) are skipped; a redone take: the last row wins.
+    labels = {lab["audio"]: lab for lab in read_jsonl(root / "labels.jsonl") if "audio" in lab}
     takes = []
     for lab in labels.values():
-        section, speaker, note = lab["section"], lab.get("speaker", ""), lab.get("note", "")
+        section, speaker, note = section_of(lab), lab.get("speaker", ""), lab.get("note", "")
+        path = Path(lab["audio"])
         if section == "serie":
             audio = read_wav(root / lab["audio"])
             segments = vad(audio)
-            stem = Path(lab["audio"]).stem.split("__")[0]
+            block = path.parent.name if path.stem == "bloc" else path.stem.split("__")[0]
             for k, cue in enumerate(lab["cues_s"]):
                 row = {
-                    "id": f"{speaker}-{stem}-{k:02d}",
+                    "id": f"{prefix}{speaker}-{block}-{k:02d}",
                     "section": section,
                     "speaker": speaker,
                     "condition": note,
-                    "group": f"serie/{speaker}/{stem}",
+                    "group": f"{prefix}serie/{speaker}/{block}",
                     "order": k,
                     "source": lab["audio"],
                     "cue_s": cue,
                 }
-                interval = lab["interval_s"]
+                interval = lab.get("interval_s", SERIE_INTERVAL_SECONDS)
                 seg = cue_segment(segments, cue, interval)
                 lo = int(max(0.0, cue - SERIE_BEFORE_SECONDS) * SAMPLE_RATE)
                 held = audio[lo : int((cue + interval) * SAMPLE_RATE)]
@@ -279,20 +299,21 @@ def candidate_takes(root: Path, vad: Vad) -> list[tuple[dict, np.ndarray, np.nda
                 b = int(min(cue + interval, seg[1] + PAD_SECONDS) * SAMPLE_RATE)
                 takes.append((row, audio[a:b], held))
         elif section in POSITIVE_SECTIONS or section in NEGATIVE_SECTIONS:
+            name = lab.get("id", path.stem)
             row = {
-                "id": f"{speaker}-{lab['id']}",
+                "id": f"{prefix}{speaker}-{name}",
                 "section": section,
                 "speaker": speaker,
                 "condition": note,
-                "group": f"{section}/{speaker}/{note}",
-                "order": lab["id"],
+                "group": f"{prefix}{section}/{speaker}/{note}",
+                "order": name,
                 "source": lab["audio"],
                 "text": lab.get("text", ""),
             }
             takes.append((row, read_wav(root / lab["audio"]), None))
         elif section == "ambient":
             path = (root / lab["audio"]).resolve()
-            row = {"id": f"ambient-{path.stem}", "section": section, "group": "ambient", "order": path.stem}
+            row = {"id": f"{prefix}{speaker}-{path.stem}", "section": section, "group": "ambient", "order": path.stem}
             takes.append(
                 ({**row, "label": "ambient", "kept": True, "split": "eval", "eval_file": str(path)}, None, None)
             )
@@ -327,14 +348,19 @@ def check(row: dict, audio: np.ndarray, asr: Asr) -> float | None:
     return end
 
 
-def prepare(root: Path, out: Path, vad: Vad, asr: Asr, seed: int = 1) -> list[dict]:
-    """Cuts, checks and splits the kit's takes into `out` (`train/`, `eval/`, `takes.jsonl`); returns the rows."""
+def prepare(roots: Path | list[Path], out: Path, vad: Vad, asr: Asr, seed: int = 1) -> list[dict]:
+    """Cuts, checks and splits the takes of one kit folder or several (one per person) into `out`
+    (`train/`, `eval/`, `takes.jsonl`); returns the rows."""
+    roots = [roots] if isinstance(roots, Path) else roots
     if out.exists():
         for sub in ("train", "eval"):
             shutil.rmtree(out / sub, ignore_errors=True)
     rng = np.random.default_rng(seed)
     rows, audio_of = [], {}
-    for row, audio, held in candidate_takes(root, vad):
+    takes = [
+        t for i, root in enumerate(roots) for t in candidate_takes(root, vad, f"r{i + 1}-" if len(roots) > 1 else "")
+    ]
+    for row, audio, held in takes:
         rows.append(row)
         if row["section"] == "ambient":
             continue

@@ -240,8 +240,8 @@ def cmd_personal(args: argparse.Namespace) -> None:
     import personal
 
     out = args.data / "personal"
-    root = personal.unpack(args.recordings, out / "raw")
-    rows = personal.prepare(root, out, personal.SileroVad(), personal.Parakeet(args.threads))
+    roots = [personal.unpack(r, out / "raw") for r in args.recordings]
+    rows = personal.prepare(roots, out, personal.SileroVad(), personal.Parakeet(args.threads))
     print(json.dumps(personal.summary(rows), indent=2))
     for r in rows:
         if not r["kept"]:
@@ -298,8 +298,8 @@ def cmd_build(args: argparse.Namespace) -> None:
         raise DataError(f"the synthetic zip lacks features/{', '.join(missing)}.npy")
     stage("unzip", t0)
     t0 = time.time()
-    root = personal.unpack(args.recordings, data / "personal" / "raw")
-    rows = personal.prepare(root, data / "personal", personal.SileroVad(), personal.Parakeet(args.threads))
+    roots = [personal.unpack(r, data / "personal" / "raw") for r in args.recordings]
+    rows = personal.prepare(roots, data / "personal", personal.SileroVad(), personal.Parakeet(args.threads))
     features = personal.personal_features(data, args.threads, args.rounds, args.seed)
     stage("recordings", t0)
     t0 = time.time()
@@ -387,7 +387,9 @@ def parser() -> argparse.ArgumentParser:
     c.add_argument("--threads", type=int, default=2)
     c.set_defaults(run=cmd_check)
     pr = sub.add_parser("personal", help="cut, check and split the human's recordings, then their features")
-    pr.add_argument("--recordings", type=Path, required=True, help="the kit's out.zip, or its out/ folder")
+    pr.add_argument(
+        "--recordings", type=Path, nargs="+", required=True, help="the kit's zip(s), one per person, or folders"
+    )
     pr.add_argument("--rounds", type=int, default=10, help="augmented windows per training take")
     pr.add_argument("--threads", type=int, default=2)
     pr.add_argument("--seed-features", type=int, default=1)
@@ -399,7 +401,9 @@ def parser() -> argparse.ArgumentParser:
     e.set_defaults(run=cmd_evaluate)
     b = sub.add_parser("build", help="the whole training in one command (the tower): zips in, .onnx and report out")
     b.add_argument("--synthetic", type=Path, nargs="+", required=True, help="the synthetic zip(s) of JAR-124")
-    b.add_argument("--recordings", type=Path, required=True, help="the recording kit's out.zip")
+    b.add_argument(
+        "--recordings", type=Path, nargs="+", required=True, help="the recording kit's zip(s), one per person"
+    )
     b.add_argument("--out", type=Path, required=True, help="a new folder for the data, models and report")
     b.add_argument("--device", choices=["auto", "cuda", "cpu"], default="auto")
     b.add_argument("--steps", type=int, default=50_000, help="steps of the first sequence (default %(default)s)")

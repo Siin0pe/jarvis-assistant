@@ -95,7 +95,18 @@ The final training runs on the human's tower, which has an NVIDIA GPU (decided 2
 python scripts/wakeword/wakeword.py build --synthetic synthetic.zip --recordings out.zip --out run1
 ```
 
-- **Inputs.** `--synthetic`: the zip(s) of JAR-124, which unzip into a data folder with this page's layout (`features/*.npy`, `clips/metadata.jsonl`, `background/`). `--recordings`: the recording kit's `out.zip` (`labels.jsonl`, `<speaker>/serie/`, one file per prompt, `ambient/`).
+- **Inputs.**
+  - `--synthetic`: the zip(s) of JAR-124. They unzip into a data folder with this page's layout (`features/*.npy`, `clips/metadata.jsonl`, `background/`).
+  - `--recordings`: one zip per person, in either of two layouts. Both carry a `labels.jsonl`, where a redone take repeats its audio path and the last row wins.
+    - **The web page** `jarvis-kit.html` (`jarvis-enregistrements-<name>-<date>.zip`):
+      - `<name>/serie/blocNN/bloc.wav`, with the cues in `cues_s`;
+      - `<name>/pieges/piege-NNN.wav`: a `piege` whose text names « Jarvis » is a `mention`, any other is a `near`;
+      - `ambiance/ambiance-NN.wav`.
+
+      Its per-cue clips (`serie-clip`) are not used, because the cues are cut again from `bloc.wav`. Its `mesure` takes are for the transcription's WER (JAR-117), not for the wake word.
+    - **`record.py`'s `out.zip`**: `<name>/serie/blocNN__*.wav`, then `wake`, `call`, `near`, `mention` and `ambient/`.
+
+    Each zip unzips into its own folder. With several zips, ids and split groups carry the zip's rank, so two people who both left the default name « moi » do not collide.
 - **The real takes** (`personal.py`):
   - **Cut.** Silero VAD v6 finds the speech in each series block. Each cue keeps the speech that starts within its 2.5 s interval, as one take even when it comes in two segments (« Hey… Jarvis »). Speech over 90 % of the interval (the television block) makes the take the whole interval.
   - **Check.** Parakeet transcribes every take. A take recorded for « Jarvis » is kept if the transcript has « Jarvis » or a spelling Parakeet gives a half-heard one (Javis, Charvis, Tavis; not Gervais or J'arrive). A `near` or `mention` take is kept if its transcript matches the prompt (difflib ratio 0.5 or more). A `mention` also needs « Jarvis » heard, to place it. Parakeet's timestamps give the end of « Jarvis », and a positive training clip ends 0.2 s after it.
