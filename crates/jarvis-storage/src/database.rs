@@ -7,7 +7,10 @@
 //! Each turn is stored as the JSON of [`Turn`](jarvis_protocol::Turn), next to the columns used for
 //! sorting and listing, so the protocol type stays the single definition.
 
+#[cfg(test)]
+mod fixtures;
 mod history;
+mod listing;
 mod memory;
 mod sql;
 
