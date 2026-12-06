@@ -51,6 +51,13 @@ pub struct ScriptedStt {
     in_phase: usize,
     accepted: usize,
     resets: usize,
+    /// What each call of [`SttEngine::transcribe_short`] hears, in order;
+    /// an empty text is a take with no word.
+    short_texts: VecDeque<String>,
+    /// The length of each take given to [`SttEngine::transcribe_short`].
+    short_takes: Vec<usize>,
+    /// The language each take was given with.
+    short_langs: Vec<Lang>,
 }
 
 impl ScriptedStt {
@@ -88,7 +95,32 @@ impl ScriptedStt {
             in_phase: 0,
             accepted: 0,
             resets: 0,
+            short_texts: VecDeque::new(),
+            short_takes: Vec::new(),
+            short_langs: Vec::new(),
         }
+    }
+
+    /// What the next calls of [`SttEngine::transcribe_short`] hear, in
+    /// order: an empty text is a take with no word, as is a call past them.
+    #[must_use]
+    pub fn hearing_short(mut self, texts: &[&str]) -> Self {
+        self.short_texts = texts.iter().map(|&text| text.to_owned()).collect();
+        self
+    }
+
+    /// The length in samples of each take given to
+    /// [`SttEngine::transcribe_short`], in order.
+    #[must_use]
+    pub fn short_takes(&self) -> &[usize] {
+        &self.short_takes
+    }
+
+    /// The language each take was given to [`SttEngine::transcribe_short`]
+    /// with, in order.
+    #[must_use]
+    pub fn short_langs(&self) -> &[Lang] {
+        &self.short_langs
     }
 
     /// Samples received since it was made.
@@ -214,6 +246,24 @@ impl SttEngine for ScriptedStt {
     fn reset(&mut self) {
         self.resets += 1;
         self.drop_current();
+    }
+
+    fn transcribe_short(
+        &mut self,
+        take: &[f32],
+        lang: Lang,
+    ) -> Result<Option<Transcript>, SttError> {
+        self.short_langs.push(lang);
+        self.short_takes.push(take.len());
+        Ok(self
+            .short_texts
+            .pop_front()
+            .filter(|text| !text.is_empty())
+            .map(|text| Transcript {
+                text,
+                is_final: true,
+                lang: None,
+            }))
     }
 }
 

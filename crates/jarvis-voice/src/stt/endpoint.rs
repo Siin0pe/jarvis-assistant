@@ -10,6 +10,11 @@
 //! last words come at once instead of waiting for the model's next chunk
 //! (lead 2 of `docs/research/s2-voice-chain.md`).
 //!
+//! While Jarvis speaks or waits for an answer
+//! ([`Endpointer::recover_short_answers`]), speech that ends with no text is
+//! transcribed again on its own ([`ShortTake`]): « oui », « non » or « stop »
+//! said alone gives its `voice.final` at once (JAR-98).
+//!
 //! [ADR-0034]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0034-voice-models.md
 
 use std::time::Duration;
@@ -20,6 +25,8 @@ use tracing::debug;
 use super::language::LanguageGuess;
 use super::model::TransducerSettings;
 use super::ports::{SttEngine, SttError, Transcript};
+use super::short::ShortTake;
+use crate::answer::JarvisVoice;
 use crate::silero::SileroVadSettings;
 use crate::speech::SpeechEvent;
 use crate::vad::{SAMPLE_RATE, samples_in};
@@ -223,6 +230,10 @@ pub struct Endpointer<E> {
     /// Whether the next block opens a new stream: at the start and after a
     /// [`reset`](Endpointer::reset).
     fresh: bool,
+    /// The voice while short answers are recovered, `None` otherwise.
+    answers: Option<JarvisVoice>,
+    /// The last audio, kept while short answers are recovered.
+    short: ShortTake,
 }
 
 impl<E> std::fmt::Debug for Endpointer<E> {
@@ -249,7 +260,23 @@ impl<E: SttEngine> Endpointer<E> {
             language: LanguageGuess::new(fallback),
             utterance: Utterance::default(),
             fresh: true,
+            answers: None,
+            short: ShortTake::new(),
         })
+    }
+
+    /// Recovers short answers said alone while the voice is as `voice`
+    /// says: speech that ends with no text is transcribed again on its own,
+    /// and gives `voice.final` with the answer's word when it says one that
+    /// counts (« stop » while Jarvis speaks; « oui », « non » and « stop »
+    /// once he has finished). `None` stops it, and keeps no audio: call it
+    /// with `None` when Jarvis neither speaks nor waits for an answer (the
+    /// « Je continue ? » card, the follow-up window).
+    pub fn recover_short_answers(&mut self, voice: Option<JarvisVoice>) {
+        if voice.is_none() {
+            self.short.start();
+        }
+        self.answers = voice;
     }
 
     /// Drops the utterance under way and the recognizer's audio: call it
@@ -259,6 +286,7 @@ impl<E: SttEngine> Endpointer<E> {
     pub fn reset(&mut self) {
         self.engine.reset();
         self.utterance = Utterance::default();
+        self.short.start();
         self.fresh = true;
     }
 
@@ -288,11 +316,22 @@ impl<E: SttEngine> Endpointer<E> {
                 return Err(error);
             }
         };
+        if self.answers.is_some() {
+            self.short.push(block.samples);
+            self.short.heard(&transcripts);
+        }
         for transcript in transcripts {
             self.utterance.take(transcript, block.end);
         }
         for &event in block.speech {
             self.utterance.hear(event, &self.limits);
+        }
+        let speech_ended = block
+            .speech
+            .iter()
+            .any(|event| matches!(event, SpeechEvent::End { .. }));
+        if speech_ended && let Some(answer) = self.recover_short(block)? {
+            return Ok(Some(answer));
         }
         match self.ending(block.end) {
             None => Ok(None),
@@ -308,6 +347,31 @@ impl<E: SttEngine> Endpointer<E> {
             }
             Some(Ending::Close(end)) => self.close(end, block).map(Some),
         }
+    }
+
+    /// Speech just ended: when short answers are recovered and it gave no
+    /// text, transcribes its take on its own and gives the answer it says.
+    fn recover_short(&mut self, block: &Block<'_>) -> Result<Option<VoiceEvent>, SttError> {
+        let Some(voice) = self.answers else {
+            return Ok(None);
+        };
+        if self.utterance.speaking || self.utterance.has_text() {
+            return Ok(None);
+        }
+        let lang = self.language.fallback();
+        let Some(answer) = self.short.recover(&mut self.engine, voice, lang)? else {
+            return Ok(None);
+        };
+        let end = self.utterance.speech_end.unwrap_or(block.end);
+        // The stream holds the same word, not decoded yet: dropped, or its
+        // text would come later as a second `voice.final`.
+        self.engine.reset();
+        self.reopen(block.end);
+        Ok(Some(VoiceEvent::Final {
+            text: answer.word(lang).to_owned(),
+            lang,
+            speech_end_ms: ms_at(end, block),
+        }))
     }
 
     /// Whether the utterance under way ends at `now`.
@@ -345,6 +409,7 @@ impl<E: SttEngine> Endpointer<E> {
         let flushed = self.engine.finish();
         let next = Utterance::opened_at(block.end, self.utterance.speaking);
         let mut utterance = std::mem::replace(&mut self.utterance, next);
+        self.short.start();
         let flushed = match flushed {
             Ok(flushed) => flushed,
             Err(error) => {
@@ -362,19 +427,25 @@ impl<E: SttEngine> Endpointer<E> {
         }
         let text = utterance.finals.join(" ");
         let lang = utterance.lang.unwrap_or_else(|| self.language.of(&text));
-        // Samples are 1/16 ms: count back from the block's last sample.
-        let before_ms = block.end.saturating_sub(end) * 1_000 / u64::from(SAMPLE_RATE);
         Ok(VoiceEvent::Final {
             text,
             lang,
-            speech_end_ms: block.read_at_ms.saturating_sub(before_ms),
+            speech_end_ms: ms_at(end, block),
         })
     }
 
     /// Opens the next utterance at `position`.
     fn reopen(&mut self, position: u64) {
         self.utterance = Utterance::opened_at(position, self.utterance.speaking);
+        self.short.start();
     }
+}
+
+/// The instant of the sample at `position`, on the clock of `block`.
+fn ms_at(position: u64, block: &Block<'_>) -> u64 {
+    // Samples are 1/16 ms: count back from the block's last sample.
+    let before_ms = block.end.saturating_sub(position) * 1_000 / u64::from(SAMPLE_RATE);
+    block.read_at_ms.saturating_sub(before_ms)
 }
 
 #[cfg(test)]

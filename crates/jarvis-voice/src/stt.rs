@@ -8,7 +8,9 @@
 //! [`STT_MODEL_ID`], [`TransducerSettings::NEMOTRON`]); JAR-96 loads it from
 //! the models folder. A scripted engine stands in for it in
 //! the tests of the rest of the chain (feature `mock`). The [`Endpointer`]
-//! decides the end of each utterance and gives its `voice.final` (JAR-97).
+//! decides the end of each utterance and gives its `voice.final` (JAR-97). A short
+//! word said alone that the stream gave no text for is transcribed on its
+//! own ([`ShortTake`], JAR-98).
 
 mod endpoint;
 mod language;
@@ -16,6 +18,7 @@ mod model;
 mod ports;
 #[cfg(any(test, feature = "mock"))]
 mod scripted;
+mod short;
 mod transducer;
 
 pub use endpoint::{Block, EndpointSettings, Endpointer};
@@ -23,4 +26,5 @@ pub use model::{STT_MODEL_ID, TransducerFiles, TransducerSettings};
 pub use ports::{SttEngine, SttError, Transcript};
 #[cfg(any(test, feature = "mock"))]
 pub use scripted::{ScriptedStt, ScriptedUtterance};
+pub use short::{SHORT_TAKE_KEPT, SHORT_WORD, ShortTake};
 pub use transducer::StreamingTransducer;

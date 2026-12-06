@@ -70,6 +70,7 @@
 //! [ADR-0033]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0033-silero-vad-v6.md
 
 mod aec;
+mod answer;
 mod capture;
 mod echo;
 mod history;
@@ -86,6 +87,7 @@ mod words;
 pub use aec::{
     CancellerSettings, EchoCanceller, EchoReference, EchoTap, ReferenceError, ReferenceReader,
 };
+pub use answer::{JarvisVoice, ShortAnswer};
 pub use capture::{
     AudioBackend, AudioCapture, CaptureError, CaptureSettings, InputDevice, ReadReport, SampleSink,
     StopReporter, StreamFormat, SystemAudio,
@@ -97,8 +99,8 @@ pub use priority::{Priority, PriorityError, Raised, SystemPriority, ThreadPriori
 pub use silero::{SileroVad, SileroVadSettings, VadError};
 pub use speech::{SpeechDetector, SpeechDetectorSettings, SpeechEvent};
 pub use stt::{
-    Block, EndpointSettings, Endpointer, STT_MODEL_ID, StreamingTransducer, SttEngine, SttError,
-    Transcript, TransducerFiles, TransducerSettings,
+    Block, EndpointSettings, Endpointer, SHORT_TAKE_KEPT, SHORT_WORD, STT_MODEL_ID, ShortTake,
+    StreamingTransducer, SttEngine, SttError, Transcript, TransducerFiles, TransducerSettings,
 };
 #[cfg(any(test, feature = "mock"))]
 pub use stt::{ScriptedStt, ScriptedUtterance};

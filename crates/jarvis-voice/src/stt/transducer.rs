@@ -14,6 +14,7 @@ mod text;
 
 use std::fmt;
 use std::path::Path;
+use std::time::Duration;
 
 use jarvis_protocol::Lang;
 use sherpa_onnx::{OnlineRecognizer, OnlineRecognizerConfig, OnlineStream};
@@ -23,12 +24,25 @@ use self::text::clean_text;
 use super::model::{STT_MODEL_ID, TransducerFiles, TransducerSettings};
 use super::ports::{SttEngine, SttError, Transcript};
 use crate::priority::{ThreadPriority, raise_voice_thread};
-use crate::vad::SAMPLE_RATE;
+use crate::vad::{SAMPLE_RATE, samples_in};
 
 /// Audio given to the stream at once: 20 ms, much less than a chunk of the
 /// model, so that at most one chunk is decoded between two checks of the
 /// end of utterance, and the tail ends where the end was found.
 const FEED_SAMPLES: usize = SAMPLE_RATE as usize / 50;
+
+/// Silence around a short take transcribed on its own: before it, between
+/// its copies, and after them, so the model's last chunk closes on silence.
+/// Kobi's values on the same model and machine (`transcrire_court`,
+/// KOB-197).
+const SHORT_LEAD: Duration = Duration::from_millis(300);
+const SHORT_GAP: Duration = Duration::from_millis(200);
+const SHORT_TAIL: Duration = Duration::from_millis(1_500);
+
+/// How many copies of a short take the model hears, one try each until a
+/// word comes out: a word said twice is heard where a single one gives
+/// nothing (Kobi, KOB-197).
+const SHORT_COPIES: [usize; 2] = [2, 3];
 
 /// A streaming transducer: partial transcripts as the audio comes, a final
 /// one at each end of utterance found by the model's endpoint rules.
@@ -238,6 +252,47 @@ impl SttEngine for StreamingTransducer {
         };
         self.reset();
         Ok(out)
+    }
+
+    fn transcribe_short(
+        &mut self,
+        take: &[f32],
+        lang: Lang,
+    ) -> Result<Option<Transcript>, SttError> {
+        let settings = TransducerSettings {
+            lang: Some(lang),
+            ..self.settings.clone()
+        };
+        let silence = |duration| vec![0.0; samples_in(duration, SAMPLE_RATE).unwrap_or(0)];
+        let (lead, gap, tail) = (silence(SHORT_LEAD), silence(SHORT_GAP), silence(SHORT_TAIL));
+        let rate = SAMPLE_RATE.cast_signed();
+        for copies in SHORT_COPIES {
+            // A stream of its own, the one under way keeps its audio; in the
+            // user's language.
+            let stream = new_stream(&self.recognizer, &settings);
+            stream.accept_waveform(rate, &lead);
+            for _ in 0..copies {
+                stream.accept_waveform(rate, take);
+                stream.accept_waveform(rate, &gap);
+            }
+            stream.accept_waveform(rate, &tail);
+            stream.input_finished();
+            while self.recognizer.is_ready(&stream) {
+                self.recognizer.decode(&stream);
+            }
+            let (text, lang) = self
+                .recognizer
+                .get_result(&stream)
+                .map_or_else(|| (String::new(), None), |r| clean_text(&r.text));
+            if !text.is_empty() {
+                return Ok(Some(Transcript {
+                    text,
+                    is_final: true,
+                    lang,
+                }));
+            }
+        }
+        Ok(None)
     }
 
     fn reset(&mut self) {
