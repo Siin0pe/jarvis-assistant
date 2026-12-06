@@ -30,6 +30,28 @@ fn is_ended(event: &Event, wanted: TurnStatus) -> bool {
 }
 
 #[tokio::test]
+async fn a_spoken_turn_is_ended_once_after_its_last_sentence() {
+    let mut s = setup(
+        vec![says(&["Bonjour. ", "Comment ça va ?"])],
+        FakeTools::new(&[]),
+        true,
+    );
+    let turn = s.orchestrator.submit(ask("salut")).await;
+    until_ended(&mut s.events, &turn).await;
+    assert_eq!(s.voice.spoken().len(), 2);
+    assert_eq!(s.voice.ended(), vec![turn]);
+}
+
+#[tokio::test]
+async fn a_turn_not_spoken_is_not_ended_on_the_voice() {
+    let mut s = setup(vec![says(&["Bonjour."])], FakeTools::new(&[]), false);
+    let turn = s.orchestrator.submit(ask("salut")).await;
+    until_ended(&mut s.events, &turn).await;
+    assert!(s.voice.spoken().is_empty());
+    assert!(s.voice.ended().is_empty());
+}
+
+#[tokio::test]
 async fn a_spoken_request_starts_a_turn_in_its_language() {
     let mut s = setup(vec![says(&["Hello."])], FakeTools::new(&[]), true);
     let _listener = s.orchestrator.listen().unwrap();
@@ -257,6 +279,9 @@ impl VoiceLink for HeldVoice {
         let mut open = self.open.subscribe();
         open.wait_for(|open| *open).await.expect("voice dropped");
         Ok(())
+    }
+    async fn end_turn(&self, turn_id: jarvis_protocol::TurnId) {
+        self.inner.end_turn(turn_id).await;
     }
     async fn stop(&self) {
         self.inner.stop().await;

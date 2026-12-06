@@ -36,6 +36,8 @@ impl VoiceLink for NoVoice {
         Err(VoiceError::Device(NO_VOICE.to_owned()))
     }
 
+    async fn end_turn(&self, _turn_id: TurnId) {}
+
     async fn stop(&self) {}
 
     async fn set_mode(&self, _mode: VoiceMode) -> Result<(), VoiceError> {
