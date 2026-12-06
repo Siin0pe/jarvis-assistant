@@ -1,0 +1,187 @@
+//! Short words said alone, « oui », « non », « stop », recovered on
+//! Nemotron when the stream gives them no text, and short noises ignored
+//! (JAR-98).
+//!
+//! Ignored by default, as `stt_model.rs`: the model is too large for CI. They
+//! run on the bench machine with the model of `models.lock` and a folder of
+//! 16 kHz mono WAV files, each named after what it says, its last word
+//! before `.wav`: `<voice>-oui.wav`, `<voice>-stop.wav`, `noise-<what>.wav`.
+//!
+//! ```text
+//! JARVIS_TEST_STT_MODEL=<models>/nemotron-3.5-asr-streaming-1120ms-int8 \
+//! JARVIS_TEST_SHORT_WORDS=<folder of clips> \
+//!     cargo nextest run -p jarvis-voice --run-ignored only -E 'binary(short_words_model)'
+//! ```
+//!
+//! The human's recordings of 6 December 2026 replay the same way: name them
+//! `<speaker>-<n>-stop.wav` and so on.
+
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use jarvis_protocol::Lang;
+use jarvis_voice::{
+    JarvisVoice, SAMPLE_RATE, ShortAnswer, ShortTake, StreamingTransducer, SttEngine,
+    SystemPriority,
+};
+
+#[path = "support/audio.rs"]
+mod audio;
+
+/// 20 ms, as the microphone gives them.
+const FRAME: usize = SAMPLE_RATE as usize / 50;
+
+/// Silence fed after a clip: the speech detector ends speech after 500 ms
+/// of it (ADR-0033), and the listening loop recovers the take then.
+const END_SILENCE: Duration = Duration::from_millis(500);
+
+fn env_dir(name: &str) -> PathBuf {
+    std::env::var_os(name).map_or_else(|| panic!("set {name}"), PathBuf::from)
+}
+
+/// What a clip says, from its name: `None` for a noise.
+fn expected(path: &Path) -> Option<ShortAnswer> {
+    let stem = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or_default();
+    if stem.starts_with("noise") {
+        return None;
+    }
+    let word = stem.rsplit('-').next().unwrap_or_default();
+    let word = word.trim_end_matches(|c: char| c.is_ascii_digit());
+    Some(match word {
+        "oui" | "ouais" | "yes" | "yeah" => ShortAnswer::Yes,
+        "non" | "nan" | "no" | "nope" => ShortAnswer::No,
+        "stop" => ShortAnswer::Stop,
+        other => panic!("{} says an unknown word: {other}", path.display()),
+    })
+}
+
+/// What one clip gave.
+#[derive(Debug)]
+struct Outcome {
+    /// The stream's text for the take, if any.
+    stream: Option<String>,
+    /// The answer recovered from the take alone, when the stream gave none.
+    recovered: Option<ShortAnswer>,
+    /// The time the recovery took.
+    took: Duration,
+}
+
+impl Outcome {
+    /// The answer the listening loop acts on: the stream's text read as a
+    /// short answer, else the recovered one.
+    fn answer(&self) -> Option<ShortAnswer> {
+        self.stream
+            .as_deref()
+            .and_then(|text| ShortAnswer::read(text, Lang::Fr))
+            .or(self.recovered)
+    }
+}
+
+#[allow(clippy::unwrap_used, reason = "test helper")]
+fn listen(engine: &mut StreamingTransducer, clip: &[f32], voice: JarvisVoice) -> Outcome {
+    engine.reset();
+    let mut take = ShortTake::new();
+    take.start();
+    let mut texts = Vec::new();
+    let silence = vec![0.0; FRAME];
+    let end = END_SILENCE.as_millis() / 20;
+    let frames = clip
+        .chunks(FRAME)
+        .map(|frame| (frame, true))
+        .chain((0..end).map(|_| (silence.as_slice(), false)));
+    for (frame, speech) in frames {
+        let transcripts = engine.accept(frame).unwrap();
+        take.heard(&transcripts);
+        texts.extend(transcripts.into_iter().map(|t| t.text));
+        if speech {
+            take.push(frame);
+        }
+    }
+    let started = Instant::now();
+    let recovered = take.recover(engine, voice, Lang::Fr).unwrap();
+    Outcome {
+        stream: texts.pop(),
+        recovered,
+        took: started.elapsed(),
+    }
+}
+
+#[allow(clippy::unwrap_used, reason = "test")]
+fn clips() -> Vec<(PathBuf, Vec<f32>)> {
+    let mut paths: Vec<PathBuf> = std::fs::read_dir(env_dir("JARVIS_TEST_SHORT_WORDS"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.extension().is_some_and(|e| e == "wav"))
+        .collect();
+    paths.sort();
+    paths
+        .into_iter()
+        .map(|path| {
+            let samples = audio::recording(&path);
+            (path, samples)
+        })
+        .collect()
+}
+
+#[allow(clippy::unwrap_used, reason = "test")]
+fn transducer() -> StreamingTransducer {
+    let dir = env_dir("JARVIS_TEST_STT_MODEL");
+    StreamingTransducer::load(dir.parent().unwrap(), &SystemPriority).unwrap()
+}
+
+#[test]
+#[ignore = "needs the speech recognition model and the clips"]
+fn short_words_alone_are_recognized_and_short_noises_ignored() {
+    let mut engine = transducer();
+    let mut wrong = Vec::new();
+    let (mut words, mut from_stream, mut recovered) = (0, 0, 0);
+    let mut times = Vec::new();
+    for (path, clip) in clips() {
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        let want = expected(&path);
+        let outcome = listen(&mut engine, &clip, JarvisVoice::Finished);
+        println!(
+            "{name:32} stream {:20} recovered {:12} in {:>5} ms",
+            format!("{:?}", outcome.stream),
+            format!("{:?}", outcome.recovered),
+            outcome.took.as_millis()
+        );
+        if outcome.stream.is_none() {
+            times.push(outcome.took);
+        }
+        if want.is_some() {
+            words += 1;
+            from_stream += usize::from(outcome.stream.is_some());
+            recovered += usize::from(outcome.stream.is_none() && outcome.recovered == want);
+        }
+        if outcome.answer() != want {
+            wrong.push(format!("{name}: {:?} for {want:?}", outcome.answer()));
+        }
+    }
+    times.sort();
+    println!(
+        "{words} words: {from_stream} with text from the stream, {recovered} recovered; \
+         recovery time median {:?}, max {:?}",
+        times.get(times.len() / 2),
+        times.last()
+    );
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[test]
+#[ignore = "needs the speech recognition model and the clips"]
+fn while_jarvis_speaks_only_stop_is_recovered() {
+    let mut engine = transducer();
+    for (path, clip) in clips() {
+        let outcome = listen(&mut engine, &clip, JarvisVoice::Speaking);
+        let recovered = outcome.recovered;
+        assert!(
+            recovered.is_none() || recovered == Some(ShortAnswer::Stop),
+            "{}: {recovered:?}",
+            path.display()
+        );
+    }
+}
