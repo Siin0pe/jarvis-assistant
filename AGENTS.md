@@ -184,6 +184,8 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 | Speech engine | 2 inference threads per voice; `min_sentence_chars` 0 (a short sentence is spoken at once) | [ADR-0032](docs/decisions/ADR-0032-speech-synthesis-voices.md), proposed (JAR-86) |
 | Echo filter on transcripts | a phrase of 3 words or more is Jarvis's echo from 0.7 of its words found in what he said; 2 words or fewer, all of them; echo possible while he speaks and 6 s after; his current turn kept whole, the earlier turns' latest 600 characters | JAR-104, **proposed**: 0.7 is the middle of the range (0.65 to 0.8) that classifies the corpus of `crates/jarvis-voice/tests/echo.rs`; 6 s and 600 characters are Kobi's `ECHO_APRES` and `ECHO_GARDE`, on the same reference machine |
 | Voice threads' priority | Windows `THREAD_PRIORITY_ABOVE_NORMAL`; Linux nice −10 (`VOICE_NICE`), set by the thread with `CAP_SYS_NICE`, else asked of rtkit (D-Bus, 25 s libdbus default timeout), else what `RLIMIT_NICE` allows; macOS `QOS_CLASS_USER_INTERACTIVE` | [ADR-0035](docs/decisions/ADR-0035-speech-engine-voices-and-priority.md) (JAR-99), proposed: −10 is the gap ADR-0032 measured with the load niced to 10, to be confirmed by the human |
+| Wake word score threshold | 0.5 | proposed (JAR-90): openWakeWord's default threshold; to be confirmed by the human with the personal verifier |
+| Wake word false wakes allowed when training | 0.2 per hour, on held-out background | proposed (JAR-90): `target_false_positives_per_hour` of openWakeWord's `examples/custom_model.yml`; to be confirmed by the human |
 
 ## Code rules
 

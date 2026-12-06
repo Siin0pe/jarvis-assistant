@@ -24,6 +24,7 @@ import random
 import re
 import shutil
 import sys
+import tempfile
 from collections import Counter
 from pathlib import Path
 
@@ -185,18 +186,22 @@ def cmd_feature_models(args: argparse.Namespace) -> None:
     if not args.weights.is_file():
         raise DataError(f"{args.weights} is missing: run extract_google.py first (see its docstring)")
     out = MODELS / FEATURES_ID
-    built = export(out, dict(np.load(args.weights)))
-    for name, sha in built.items():
-        if sha != FEATURE_MODELS[name]:
-            raise DataError(f"{out / name}: SHA-256 {sha}, expected {FEATURE_MODELS[name]} (other torch or onnx?)")
-        print(f"  {name}: {sha}")
+    out.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=out) as tmp:  # an installed copy is replaced only by a checked build
+        built = export(Path(tmp), dict(np.load(args.weights)))
+        for name, sha in built.items():
+            if sha != FEATURE_MODELS[name]:
+                raise DataError(f"{name}: SHA-256 {sha}, expected {FEATURE_MODELS[name]} (other torch or onnx?)")
+        for name, sha in built.items():
+            (Path(tmp) / name).replace(out / name)
+            print(f"  {name}: {sha}")
 
 
 def cmd_train(args: argparse.Namespace) -> None:
     from train import run
 
     report = run(args.data, args.data / "model" / "jarvis.onnx", args.steps, args.threads, args.seed_train)
-    print(f"  {report['seconds']}, chosen {report['chosen']}")
+    print(f"  {report['seconds']}, chosen {report['chosen']}, test {report['test']}")
 
 
 def cmd_check(args: argparse.Namespace) -> None:

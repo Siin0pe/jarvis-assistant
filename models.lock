@@ -282,14 +282,14 @@ sha256 = "70d164290c1d095d1d4ee149bc5e00543250a7316b59f31d056cff7bd3075c1f"
 [[models]]
 id = "jarvis-wakeword-features"
 description = "openWakeWord's melspectrogram and embedding models, rebuilt from Google's speech_embedding v1 weights and torchaudio; equal to v0.5.1's (ADR-0037)"
-license = "Apache-2.0 (Google speech_embedding weights; openWakeWord architecture); BSD-2-Clause (torchaudio window and mel filterbank)"
+license = "Apache-2.0 (Google speech_embedding weights; openWakeWord architecture); BSD-3-Clause (torch Hann window); BSD-2-Clause (torchaudio mel filterbank)"
 homepage = "https://www.kaggle.com/models/google/speech-embedding"
 
 [[models.files]]
 name = "melspectrogram.onnx"
 url = "https://github.com/Siin0pe/jarvis-assistant/releases/download/models-wakeword-v1/melspectrogram.onnx"
-size = 1090837
-sha256 = "d4b1dc784d5805f2a9065e0a784edb403667f01fea8217a92e38bf3f58191e20"
+size = 1087559
+sha256 = "319efbcc2bbb3420d4e228bb46a662f18ac80d93670b1f75ab4fc3e99ce4c000"
 
 [[models.files]]
 name = "embedding_model.onnx"
