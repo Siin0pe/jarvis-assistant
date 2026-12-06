@@ -311,10 +311,8 @@ impl<E: SttEngine> Endpointer<E> {
     /// Flushes the recognizer and gives the utterance's `voice.final`.
     fn close(&mut self, end: u64, block: &Block<'_>) -> Result<Option<VoiceEvent>, SttError> {
         let flushed = self.engine.finish();
-        let mut utterance = std::mem::replace(
-            &mut self.utterance,
-            Utterance::opened_at(self.position, self.utterance.speaking),
-        );
+        let next = Utterance::opened_at(self.position, self.utterance.speaking);
+        let mut utterance = std::mem::replace(&mut self.utterance, next);
         for transcript in flushed? {
             utterance.take(transcript, self.position);
         }
