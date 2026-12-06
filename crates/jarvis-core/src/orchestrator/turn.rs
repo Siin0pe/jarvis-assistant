@@ -259,11 +259,7 @@ impl Relay {
         if self.cancel.is_cancelled() || self.hush.is_cancelled() {
             return None;
         }
-        let delivery = if self.log.shared.lock().config.voice_output {
-            Delivery::Spoken
-        } else {
-            Delivery::Shown
-        };
+        let delivery = Delivery::as_answers(self.log.shared.lock().config.voice_output);
         tracing::debug!(turn_id = %self.log.turn_id.as_str(), "the wait is announced");
         Some(self.log.bus.notify_turn(
             Some(self.log.turn_id.clone()),

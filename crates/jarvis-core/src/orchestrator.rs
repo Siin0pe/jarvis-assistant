@@ -30,7 +30,7 @@ mod voice;
 mod wait;
 
 pub use config::OrchestratorConfig;
-pub use ports::{Cards, OrchestratorPorts, Profiles};
+pub use ports::{Cards, OrchestratorPorts, Profiles, SpokenAnswer};
 use state::Shared;
 
 /// Conducts the turns of one session.
@@ -82,6 +82,14 @@ struct Running {
     turn_id: TurnId,
     cancel: DropGuard,
     task: JoinHandle<()>,
+}
+
+impl Running {
+    /// Whether the turn still runs: kept here once it ended, until the next
+    /// one replaces it.
+    fn is_running(&self) -> bool {
+        !self.task.is_finished()
+    }
 }
 
 impl Orchestrator {
@@ -188,16 +196,16 @@ impl Orchestrator {
     /// Starts a turn, after interrupting the running one. `speech_end_ms`
     /// is when a spoken request ended, for its first word (ENF-01).
     async fn start(&self, input: UserInput, speech_end_ms: Option<u64>) -> TurnId {
-        self.start_with(input, speech_end_ms, Vec::new()).await
+        self.start_with(input, speech_end_ms, None).await
     }
 
-    /// [`start`](Self::start), with `instructions` added to the system
+    /// [`start`](Self::start), with `instruction` added to the system
     /// prompt of this turn only (« plus court », JAR-114).
     async fn start_with(
         &self,
         input: UserInput,
         speech_end_ms: Option<u64>,
-        instructions: Vec<String>,
+        instruction: Option<&'static str>,
     ) -> TurnId {
         // Held while one turn replaces another: the wait inside is the end
         // of an interrupted turn, which the engine bounds (200 ms, ADR-0016).
@@ -207,7 +215,15 @@ impl Orchestrator {
         }
         let profile = self.profiles.active();
         let mut context = self.shared.lock().begin(input, profile, speech_end_ms);
-        context.extra_context.extend(instructions);
+        // Read in the history this turn gets: a session closed meanwhile
+        // leaves no answer to shorten.
+        let answered = context
+            .history
+            .iter()
+            .any(|turn| !turn.output.trim().is_empty());
+        context
+            .extra_context
+            .extend(instruction.filter(|_| answered).map(str::to_owned));
         let turn_id = context.turn.id.clone();
         let lang = context.turn.lang;
         // A request is an exchange: the automatic pause counts from it.

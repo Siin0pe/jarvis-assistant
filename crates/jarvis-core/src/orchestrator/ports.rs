@@ -70,6 +70,18 @@ pub trait Profiles: Send + Sync {
 pub trait Cards: Send + Sync {
     /// Answers the open card of `turn_id` with `decision`, for every call it
     /// shows: the calls run exactly as the card showed them, none rejected.
-    /// `false` when that turn waits on no card.
-    fn decide_open(&self, turn_id: &TurnId, decision: UserDecision) -> bool;
+    fn decide_open(&self, turn_id: &TurnId, decision: UserDecision) -> SpokenAnswer;
+}
+
+/// What a spoken answer did to a card ([`Cards::decide_open`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SpokenAnswer {
+    /// The card is answered and closed.
+    Decided,
+    /// The turn waits on no card.
+    NoCard,
+    /// A « oui » to a card that names untrusted sources (ADR-0030): only the
+    /// card on screen shows them, so it is answered there; the card stays
+    /// open. A « non » is always taken.
+    OnScreenOnly,
 }

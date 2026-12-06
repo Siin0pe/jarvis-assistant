@@ -16,38 +16,19 @@ mod fakes;
 mod support;
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use fakes::{FakeTools, says, text_of};
-use jarvis_core::{EventBus, Orchestrator, OrchestratorPorts, SessionManager};
-use jarvis_protocol::mock::{MockSessionStore, MockSettingsStore, MockVoiceLink};
+use jarvis_core::{EventBus, Orchestrator, SessionManager};
+use jarvis_protocol::mock::{MockSessionStore, MockVoiceLink};
 use jarvis_protocol::{
     ChatMessage, Event, EventEnvelope, Lang, ListenState, Notice, TurnId, TurnStatus, UserDecision,
     UserInput,
 };
 use support::{
-    DrivenEngine, FakeCards, FakeProfiles, FixedClock, Setup, config, done, next, said, setup,
-    until, until_ended, wake,
+    DrivenEngine, FakeCards, Setup, done, eventually, next, said, setup, setup_engine_with_cards,
+    spoken_turn, until, until_ended, wake,
 };
 use tokio::sync::broadcast;
-
-/// Says `text` in `lang` and waits for the turn it starts to end.
-async fn spoken_turn(s: &mut Setup, text: &str, lang: Lang) -> TurnId {
-    s.voice.emit(said(text, lang));
-    let started = next(&mut s.events).await;
-    assert_eq!(
-        started.event,
-        Event::TurnStarted {
-            input: UserInput::Voice {
-                text: text.into(),
-                lang
-            }
-        }
-    );
-    let turn_id = started.turn_id.unwrap();
-    until_ended(&mut s.events, &turn_id).await;
-    turn_id
-}
 
 /// The next notice.
 async fn notice(events: &mut broadcast::Receiver<EventEnvelope>) -> Notice {
@@ -59,17 +40,6 @@ async fn notice(events: &mut broadcast::Receiver<EventEnvelope>) -> Notice {
         Event::Notice { notice } => notice,
         _ => unreachable!(),
     }
-}
-
-/// Waits until `done` holds, for 5 s at most.
-async fn eventually(done: impl Fn() -> bool) {
-    tokio::time::timeout(Duration::from_secs(5), async {
-        while !done() {
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
-    })
-    .await
-    .expect("never happened");
 }
 
 /// The system prompt of the model's request `index`.
@@ -90,16 +60,26 @@ async fn repeat_says_the_last_answer_again_without_the_model() {
     let _listener = s.orchestrator.listen().unwrap();
     wake(&s.orchestrator, &mut s.events).await;
     let turn_id = spoken_turn(&mut s, "Quel temps fait-il ?", Lang::Fr).await;
-    let answer = vec![
-        (turn_id.clone(), "Il fait beau.".to_owned(), Lang::Fr),
-        (turn_id.clone(), "Prends un pull.".to_owned(), Lang::Fr),
+    let answer = [
+        ("Il fait beau.".to_owned(), Lang::Fr),
+        ("Prends un pull.".to_owned(), Lang::Fr),
     ];
-    assert_eq!(s.voice.spoken(), answer);
+    let said_of = |spoken: &[(TurnId, String, Lang)]| {
+        spoken
+            .iter()
+            .map(|(_, text, lang)| (text.clone(), *lang))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(said_of(&s.voice.spoken()), answer);
 
-    // Said in English, read again in the answer's language.
+    // Said in English, read again in the answer's language, under an id of
+    // its own: a « stop » that silenced the answer does not silence it.
     s.voice.emit(said("Jarvis, repeat.", Lang::En));
     eventually(|| s.voice.spoken().len() == 4).await;
-    assert_eq!(s.voice.spoken()[2..], answer);
+    let spoken = s.voice.spoken();
+    assert_eq!(said_of(&spoken[2..]), answer);
+    assert_ne!(spoken[2].0, turn_id);
+    assert_eq!(spoken[2].0, spoken[3].0);
     assert_eq!(s.model.requests().len(), 1);
     assert_eq!(s.orchestrator.session().turns.len(), 1);
 }
@@ -114,7 +94,7 @@ async fn repeat_with_the_voice_off_shows_the_answer_again() {
     let shown = notice(&mut s.events).await;
     assert_eq!(shown.text, "Il fait beau.");
     assert!(!shown.spoken);
-    assert!(s.voice.spoken().is_empty());
+    assert_eq!(s.voice.spoken(), Vec::new());
 }
 
 #[tokio::test]
@@ -132,7 +112,7 @@ async fn repeat_or_shorter_before_any_answer_says_so_in_the_users_language() {
         "Je n'ai encore rien répondu."
     );
     assert_eq!(s.model.requests().len(), 0);
-    assert!(s.orchestrator.session().turns.is_empty());
+    assert_eq!(s.orchestrator.session().turns.len(), 0);
 }
 
 #[tokio::test]
@@ -165,32 +145,32 @@ async fn shorter_asks_the_model_again_for_a_shorter_answer() {
     );
 }
 
-/// An orchestrator over a driven engine, with fake cards, voice off.
-fn driven() -> (
+/// An orchestrator over a driven engine, with fake cards, voice off, and
+/// what a test drives or reads.
+type Driven = (
     Arc<Orchestrator>,
     broadcast::Receiver<EventEnvelope>,
     Arc<MockVoiceLink>,
     Arc<DrivenEngine>,
     Arc<FakeCards>,
-) {
+);
+
+/// [`Driven`], built.
+fn driven() -> Driven {
     let bus = EventBus::new();
     let events = bus.subscribe();
     let voice = Arc::new(MockVoiceLink::default());
     let engine = Arc::new(DrivenEngine::default());
     let cards = Arc::new(FakeCards::default());
-    let orchestrator = Arc::new(Orchestrator::new(
-        OrchestratorPorts {
-            engine: engine.clone(),
-            voice: voice.clone(),
-            profiles: Arc::new(FakeProfiles::new()),
-            cards: cards.clone(),
-            settings: Arc::new(MockSettingsStore::new(false)),
-            sessions: Arc::new(SessionManager::new(Arc::new(MockSessionStore::new()))),
-            clock: Arc::new(FixedClock),
-        },
+    let sessions = Arc::new(SessionManager::new(Arc::new(MockSessionStore::new())));
+    let orchestrator = setup_engine_with_cards(
+        engine.clone(),
+        voice.clone(),
         bus,
-        config(false),
-    ));
+        false,
+        sessions,
+        cards.clone(),
+    );
     (orchestrator, events, voice, engine, cards)
 }
 
@@ -236,7 +216,7 @@ async fn oui_with_no_card_open_goes_to_the_model() {
             }
         }
     );
-    assert!(cards.decided().is_empty());
+    assert_eq!(cards.decided(), Vec::new());
 }
 
 #[tokio::test]
@@ -264,4 +244,52 @@ async fn pause_and_goodbye_are_confirmed_in_the_users_language() {
         }
     );
     assert_eq!(notice(&mut s.events).await.text, "Goodbye.");
+}
+
+#[tokio::test]
+async fn repeat_while_a_turn_runs_leaves_it_running() {
+    let (orchestrator, mut events, voice, engine, _cards) = driven();
+    let _listener = orchestrator.listen().unwrap();
+    wake(&orchestrator, &mut events).await;
+    voice.emit(said("Supprime a.txt.", Lang::Fr));
+    let turn_id = next(&mut events).await.turn_id.unwrap();
+    voice.emit(said("Répète.", Lang::Fr));
+    assert_eq!(
+        notice(&mut events).await.text,
+        "Je n'ai pas fini de répondre."
+    );
+    engine.send(done(TurnStatus::Done));
+    let ended = until_ended(&mut events, &turn_id).await.pop().unwrap();
+    assert!(
+        matches!(
+            ended.event,
+            Event::TurnEnded {
+                status: TurnStatus::Done,
+                ..
+            }
+        ),
+        "{ended:?}"
+    );
+}
+
+#[tokio::test]
+async fn oui_while_a_turn_runs_with_no_card_is_ignored() {
+    let (orchestrator, mut events, voice, engine, cards) = driven();
+    let _listener = orchestrator.listen().unwrap();
+    wake(&orchestrator, &mut events).await;
+    voice.emit(said("Supprime a.txt.", Lang::Fr));
+    let turn_id = next(&mut events).await.turn_id.unwrap();
+    voice.emit(said("Oui.", Lang::Fr));
+    // Handled before the turn's end: one listener, in order.
+    voice.emit(said("Répète.", Lang::Fr));
+    notice(&mut events).await;
+    engine.send(done(TurnStatus::Done));
+    let seen = until_ended(&mut events, &turn_id).await;
+    assert!(
+        seen.iter()
+            .all(|envelope| !matches!(envelope.event, Event::TurnStarted { .. })),
+        "{seen:?}"
+    );
+    assert_eq!(cards.decided(), Vec::new());
+    assert_eq!(orchestrator.session().turns.len(), 1);
 }

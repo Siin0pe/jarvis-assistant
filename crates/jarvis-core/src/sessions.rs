@@ -80,6 +80,11 @@ impl OpenSession {
             .cloned()
     }
 
+    /// Whether a turn answered something yet.
+    pub(crate) fn has_answer(&self) -> bool {
+        self.turns.iter().any(|turn| !turn.output.trim().is_empty())
+    }
+
     /// The turn `id`, to change. Copied first only when an engine still
     /// reads it as history ([`Arc::make_mut`]): a first word heard after the
     /// turn's end, while the next turn runs.

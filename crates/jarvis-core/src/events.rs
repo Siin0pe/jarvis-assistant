@@ -146,6 +146,18 @@ pub enum Delivery {
     Spoken,
 }
 
+impl Delivery {
+    /// Said aloud when the answers are (`voice.output`, EF-14), else shown.
+    #[must_use]
+    pub fn as_answers(voice_output: bool) -> Self {
+        if voice_output {
+            Self::Spoken
+        } else {
+            Self::Shown
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use tokio::sync::broadcast::error::TryRecvError;

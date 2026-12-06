@@ -15,35 +15,20 @@ mod fakes;
 mod support;
 
 use fakes::{Answer, FakeTools, says, text};
-use jarvis_protocol::{
-    Command, CommandOutcome, Event, Lang, ListenState, TurnStatus, UserInput, VoiceEvent,
-};
-use support::{Setup, ask, next, said, setup, until_ended, wake};
+use jarvis_protocol::{Command, CommandOutcome, Event, Lang, ListenState, TurnStatus, VoiceEvent};
+use support::{Setup, ask, next, said, setup, spoken_turn, until_ended, wake};
 
-/// The next event is `listen.state` with `state`, and the voice was told.
+/// The next event but notices is `listen.state` with `state`, and the voice
+/// was told. The phrase confirming a pause or a goodbye is
+/// `orchestrator_direct.rs`'s.
 async fn now(s: &mut Setup, state: ListenState) {
-    assert_eq!(
-        next(&mut s.events).await.event,
-        Event::ListenState { state }
-    );
+    let mut event = next(&mut s.events).await.event;
+    while matches!(event, Event::Notice { .. }) {
+        event = next(&mut s.events).await.event;
+    }
+    assert_eq!(event, Event::ListenState { state });
     assert_eq!(s.voice.listen_state(), state);
     assert_eq!(s.orchestrator.listen_state(), state);
-}
-
-/// Says `text` and waits for the turn it starts to end.
-async fn spoken_turn(s: &mut Setup, text: &str) {
-    s.voice.emit(said(text, Lang::Fr));
-    let started = next(&mut s.events).await;
-    assert_eq!(
-        started.event,
-        Event::TurnStarted {
-            input: UserInput::Voice {
-                text: text.into(),
-                lang: Lang::Fr
-            }
-        }
-    );
-    until_ended(&mut s.events, started.turn_id.as_ref().unwrap()).await;
 }
 
 #[tokio::test]
@@ -60,7 +45,7 @@ async fn at_rest_only_the_wake_word_counts() {
     assert_eq!(s.model.requests().len(), 0);
     assert_eq!(s.orchestrator.session().turns.len(), 0);
 
-    spoken_turn(&mut s, "Quelle heure est-il ?").await;
+    spoken_turn(&mut s, "Quelle heure est-il ?", Lang::Fr).await;
     assert_eq!(s.model.requests().len(), 1);
 }
 
@@ -75,7 +60,7 @@ async fn jarvis_pause_then_jarvis_finds_the_same_conversation() {
     let _listener = s.orchestrator.listen().unwrap();
     s.voice.emit(VoiceEvent::Wake);
     now(&mut s, ListenState::Active).await;
-    spoken_turn(&mut s, "Compte avec moi.").await;
+    spoken_turn(&mut s, "Compte avec moi.", Lang::Fr).await;
     let conversation = s.orchestrator.session().id;
 
     s.voice.emit(said("Jarvis, pause.", Lang::Fr));
@@ -84,7 +69,7 @@ async fn jarvis_pause_then_jarvis_finds_the_same_conversation() {
     s.voice.emit(said("Et le dîner ?", Lang::Fr));
     s.voice.emit(VoiceEvent::Wake);
     now(&mut s, ListenState::Active).await;
-    spoken_turn(&mut s, "Continue.").await;
+    spoken_turn(&mut s, "Continue.", Lang::Fr).await;
 
     let session = s.orchestrator.session();
     assert_eq!(session.id, conversation);
@@ -109,14 +94,14 @@ async fn goodbye_closes_the_conversation_and_the_next_wake_opens_a_new_one() {
     let _listener = s.orchestrator.listen().unwrap();
     s.voice.emit(VoiceEvent::Wake);
     now(&mut s, ListenState::Active).await;
-    spoken_turn(&mut s, "Compte avec moi.").await;
+    spoken_turn(&mut s, "Compte avec moi.", Lang::Fr).await;
     let closed = s.orchestrator.session().id;
 
     s.voice.emit(said("Au revoir, Jarvis !", Lang::Fr));
     now(&mut s, ListenState::Idle).await;
     s.voice.emit(VoiceEvent::Wake);
     now(&mut s, ListenState::Active).await;
-    spoken_turn(&mut s, "Continue.").await;
+    spoken_turn(&mut s, "Continue.", Lang::Fr).await;
 
     let session = s.orchestrator.session();
     assert_ne!(session.id, closed);

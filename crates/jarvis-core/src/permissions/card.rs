@@ -9,13 +9,16 @@ use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 
 use super::PermissionGate;
-use crate::orchestrator::Cards;
+use crate::orchestrator::{Cards, SpokenAnswer};
 
 /// An open card: its calls, and where its answer goes.
 #[derive(Debug)]
 pub(super) struct Card {
     /// The turn that waits on it: a spoken « oui » answers its card.
     turn_id: TurnId,
+    /// The card names untrusted sources (ADR-0030): a spoken « oui »,
+    /// given without seeing them, does not answer it.
+    untrusted: bool,
     calls: Vec<ToolCallId>,
     answer: oneshot::Sender<Answer>,
 }
@@ -42,6 +45,7 @@ impl PermissionGate {
             plan.id.clone(),
             Card {
                 turn_id: turn_id.clone(),
+                untrusted: !plan.untrusted_sources.is_empty(),
                 calls: to_validate,
                 answer: send,
             },
@@ -106,21 +110,24 @@ impl Card {
 }
 
 impl Cards for PermissionGate {
-    fn decide_open(&self, turn_id: &TurnId, decision: UserDecision) -> bool {
+    fn decide_open(&self, turn_id: &TurnId, decision: UserDecision) -> SpokenAnswer {
         let mut open = self.inner.open.lock();
-        let Some(plan_id) = open
-            .iter()
-            .find(|(_, card)| &card.turn_id == turn_id)
-            .map(|(plan_id, _)| plan_id.clone())
-        else {
-            return false;
+        let Some((plan_id, card)) = open.iter().find(|(_, card)| &card.turn_id == turn_id) else {
+            return SpokenAnswer::NoCard;
         };
-        if let Some(card) = open.remove(&plan_id) {
-            card.send(Answer {
-                decision,
-                rejected: Vec::new(),
-            });
+        if card.untrusted && decision != UserDecision::Deny {
+            return SpokenAnswer::OnScreenOnly;
         }
-        true
+        let plan_id = plan_id.clone();
+        match open.remove(&plan_id) {
+            Some(card) => {
+                card.send(Answer {
+                    decision,
+                    rejected: Vec::new(),
+                });
+                SpokenAnswer::Decided
+            }
+            None => SpokenAnswer::NoCard,
+        }
     }
 }
