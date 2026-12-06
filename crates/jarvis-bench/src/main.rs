@@ -325,7 +325,7 @@ mod tests {
     use super::*;
     use jarvis_protocol::Lang;
 
-    use crate::tts_command::{parse_voice, sherpa_settings};
+    use crate::tts_command::{kyutai_settings, parse_voice, sherpa_settings};
 
     #[test]
     fn a_voice_names_its_language() {
@@ -407,6 +407,45 @@ mod tests {
             parse(&["--lexicon", "x.txt"]).is_err(),
             "nor the fake voice"
         );
+    }
+
+    #[test]
+    fn kyutai_pocket_takes_voice_folders_and_only_it_a_precision() {
+        let parse = |extra: &[&str]| {
+            let mut args = vec![
+                "jarvis-bench",
+                "tts",
+                "--answers",
+                "a.jsonl",
+                "--out",
+                "out",
+            ];
+            args.extend_from_slice(extra);
+            let Command::Tts(args) = Cli::try_parse_from(args).unwrap().command else {
+                panic!("tts command");
+            };
+            args
+        };
+        let args = parse(&[
+            "--engine",
+            "kyutai-pocket",
+            "--voice",
+            "fr=models/pocket-tts-fr-estelle",
+            "--precision",
+            "f32",
+        ]);
+        let settings = kyutai_settings(&args).unwrap().unwrap();
+        assert_eq!(
+            settings.voices,
+            [(Lang::Fr, "models/pocket-tts-fr-estelle".into())]
+        );
+        assert_eq!(
+            settings.precision,
+            jarvis_bench::tts::kyutai::Precision::F32
+        );
+        assert!(sherpa_settings(&args).unwrap().is_none());
+        assert!(kyutai_settings(&parse(&["--engine", "kyutai-pocket"])).is_err());
+        assert!(sherpa_settings(&parse(&["--precision", "int8"])).is_err());
     }
 
     /// A run that would measure nothing, or report a niceness Linux does

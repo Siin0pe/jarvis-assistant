@@ -11,6 +11,9 @@ members = [
     "crates/jarvis-bench",
     "crates/jarvis-shell/src-tauri",
 ]
+# Vendored code (ADR-0042) is a path dependency, not a member: it is kept as
+# upstream wrote it, outside the workspace's lints.
+exclude = ["vendor"]
 
 [workspace.package]
 version = "0.1.0"
@@ -30,6 +33,9 @@ jarvis-model = { path = "crates/jarvis-model" }
 jarvis-models = { path = "crates/jarvis-models", default-features = false }
 jarvis-storage = { path = "crates/jarvis-storage" }
 jarvis-voice = { path = "crates/jarvis-voice" }
+
+# Vendored (ADR-0042): Kyutai's Pocket TTS on the xn-ptts fork, see vendor/README.md.
+pocket-tts = { path = "vendor/pocket-tts" }
 
 # Credential stores of the keyring ecosystem, one per system (ADR-0014).
 apple-native-keyring-store = { version = "1.0", features = ["keychain"] }

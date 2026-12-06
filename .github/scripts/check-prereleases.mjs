@@ -1,5 +1,6 @@
 // ADR-0008: stable releases only. ADR-0040 makes one exception, `ort` and
-// `ort-sys` at exactly 2.0.0-rc.15, for the wake word. This check reads the
+// `ort-sys` at exactly 2.0.0-rc.15, for the wake word; ADR-0042 another,
+// the vendored `ptts` at exactly 0.4.0-rc.3, for Pocket TTS. This check reads the
 // locked packages from `cargo metadata --locked` and fails on any other
 // pre-release (a `-` before any `+` build metadata, SemVer 2.0.0 §9), on
 // the exception at another version, and on an exception no longer locked
@@ -13,6 +14,9 @@ import { pathToFileURL } from "node:url";
 export const ALLOWED = new Map([
   ["ort", "2.0.0-rc.15"],
   ["ort-sys", "2.0.0-rc.15"],
+  // ADR-0042: the xn-ptts fork vendored in `vendor/xn-ptts/` for Pocket TTS,
+  // at the version its commit carries (the human's agreement of 2026-12-06).
+  ["ptts", "0.4.0-rc.3"],
 ]);
 
 /** Whether a SemVer version is a pre-release. */
@@ -51,10 +55,10 @@ function main() {
   const refused = refusedPrereleases(metadata.packages);
   if (refused.length > 0) {
     throw new Error(
-      `pre-releases outside ADR-0040's exception (ADR-0008: stable releases only):\n- ${refused.join("\n- ")}`,
+      `pre-releases outside the exceptions of ADR-0040 and ADR-0042 (ADR-0008: stable releases only):\n- ${refused.join("\n- ")}`,
     );
   }
-  console.log(`no pre-release but ADR-0040's: ${[...ALLOWED].map(([n, v]) => `${n} ${v}`).join(", ")}`);
+  console.log(`no pre-release but those of ADR-0040 and ADR-0042: ${[...ALLOWED].map(([n, v]) => `${n} ${v}`).join(", ")}`);
 }
 
 const isDirectRun =

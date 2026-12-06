@@ -46,7 +46,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0039](ADR-0039-session-manager.md) | Sessions behind a `SessionStore` port: one turn recorded per write, in order and off the turn's way; a pause keeps the conversation, a stop closes it; the engine reads the past turns as `Arc<Turn>`; no summary at the close | Accepted |
 | [0040](ADR-0040-ort-release-candidate-for-the-wake-word.md) | `ort` `=2.0.0-rc.15` runs the openWakeWord models, an exception to ADR-0008 for `ort` and `ort-sys` only, until `ort` 2.0.0 is stable | Accepted |
 | [0041](ADR-0041-checks-never-bypassed.md) | The whole local CI runs before every push (`pre-push` hook, `npm run ci`); no check is bypassed or weakened without the human's agreement; `#[expect]` instead of `#[allow]`, and every exception list fails on an entry that no longer applies | Accepted |
-| [0042](ADR-0042-pocket-tts-voices.md) | Kyutai's Pocket TTS speaks French (`french`, estelle) and English (`english`, azelma); Kyutai's model code rather than sherpa-onnx, int8 only with AVX2 (proposed) | Accepted (voices); runtime proposed |
+| [0042](ADR-0042-pocket-tts-voices.md) | Kyutai's Pocket TTS speaks French (`french`, estelle) and English (`english`, azelma), through Kyutai's model code vendored in `vendor/` (not sherpa-onnx); int8 only with AVX2 | Accepted |
 
 ## Template
 

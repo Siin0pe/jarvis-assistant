@@ -18,6 +18,18 @@ export const MAX_LINES = 500;
  */
 export const ALLOWED = [];
 
+/**
+ * Folders whose files are not checked: vendored code stays as upstream wrote
+ * it, so its diff with upstream stays readable (ADR-0042, the human's
+ * agreement of 2026-12-06).
+ */
+export const EXCLUDED = ["vendor/"];
+
+/** The paths of `paths` this check reads: those outside `EXCLUDED`. */
+export function checked(paths, excluded = EXCLUDED) {
+  return paths.filter((path) => !excluded.some((folder) => path.startsWith(folder)));
+}
+
 /** The number of lines of `text`, a last line without `\n` included. */
 export function lineCount(text) {
   if (text.length === 0) return 0;
@@ -52,7 +64,7 @@ function trackedRustFiles() {
 }
 
 function main() {
-  const files = trackedRustFiles().map((path) => ({ path, lines: lineCount(readFileSync(path, "utf8")) }));
+  const files = checked(trackedRustFiles()).map((path) => ({ path, lines: lineCount(readFileSync(path, "utf8")) }));
   const found = problems(files);
   if (found.length > 0) {
     for (const problem of found) console.error(problem);

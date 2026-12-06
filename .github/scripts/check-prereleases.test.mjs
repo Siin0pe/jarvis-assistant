@@ -7,6 +7,7 @@ import { isPrerelease, refusedPrereleases, unusedExceptions } from "./check-prer
 const PACKAGES = [
   { name: "ort", version: "2.0.0-rc.15" },
   { name: "ort-sys", version: "2.0.0-rc.15" },
+  { name: "ptts", version: "0.4.0-rc.3" },
   { name: "toml_edit", version: "0.25.21+spec-1.1.0" },
   { name: "serde", version: "1.0.229" },
 ];
@@ -18,7 +19,7 @@ test("build metadata is not a pre-release", () => {
   assert.equal(isPrerelease("1.0.0-alpha+build"), true);
 });
 
-test("allows ADR-0040's exception only", () => {
+test("allows the exceptions of ADR-0040 and ADR-0042 only", () => {
   assert.deepEqual(refusedPrereleases(PACKAGES), []);
 });
 
@@ -37,7 +38,12 @@ test("an exception that is locked is used", () => {
 });
 
 test("an exception no longer locked is reported", () => {
-  const stable = [{ name: "ort", version: "2.0.0" }, { name: "ort-sys", version: "2.0.0" }];
-  assert.deepEqual(unusedExceptions(stable), ["ort 2.0.0-rc.15", "ort-sys 2.0.0-rc.15"]);
-  assert.deepEqual(unusedExceptions(PACKAGES.slice(2)), ["ort 2.0.0-rc.15", "ort-sys 2.0.0-rc.15"]);
+  const stable = [
+    { name: "ort", version: "2.0.0" },
+    { name: "ort-sys", version: "2.0.0" },
+    { name: "ptts", version: "0.4.0" },
+  ];
+  const all = ["ort 2.0.0-rc.15", "ort-sys 2.0.0-rc.15", "ptts 0.4.0-rc.3"];
+  assert.deepEqual(unusedExceptions(stable), all);
+  assert.deepEqual(unusedExceptions(PACKAGES.slice(3)), all);
 });
