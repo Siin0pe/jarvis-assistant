@@ -1,6 +1,11 @@
 # Python 3.11. Install outside the repository, e.g.:
 #   uv venv ~/.local/share/jarvis-bench/wakeword/venv
 #   VIRTUAL_ENV=~/.local/share/jarvis-bench/wakeword/venv uv pip install -r scripts/wakeword/requirements.txt
+# torch and torchaudio (feature models, training) come from the CPU index only:
+# PyPI's Linux wheel pulls CUDA, about 4 GB (AGENTS.md). Dry-run first, then:
+#   uv pip install --no-cache --index-url https://download.pytorch.org/whl/cpu torch==2.15.0+cpu torchaudio==2.11.1+cpu
+# They are not listed here, so that installing this file never reaches PyPI for them.
+onnx==1.23.2
 numpy==2.4.6
 onnxruntime==1.32.0
 scipy==1.17.1
