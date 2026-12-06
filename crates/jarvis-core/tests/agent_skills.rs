@@ -50,10 +50,7 @@ async fn skills_given_in_memory_are_listed_and_loaded_through_the_gate() {
         )]))
         .await
         .unwrap();
-    assert_eq!(
-        *tools.registered.lock().unwrap(),
-        std::slice::from_ref(&plugin)
-    );
+    assert_eq!(*tools.registered.lock(), std::slice::from_ref(&plugin));
 
     run(&engine, context("écris à Paul", vec![])).await;
     let requests = model.requests();
@@ -76,7 +73,7 @@ async fn skills_given_in_memory_are_listed_and_loaded_through_the_gate() {
     let after = &model.requests()[3];
     assert!(!text_of(&after.messages[0]).contains("mails"));
     assert_eq!(tool_names(after), ["ui.show"]);
-    assert!(tools.registered.lock().unwrap().is_empty());
+    assert!(tools.registered.lock().is_empty());
 }
 
 #[tokio::test]
@@ -94,6 +91,6 @@ async fn an_empty_skill_refuses_the_plugin() {
             "{empty:?}: {err}"
         );
         // Nothing of it was started.
-        assert_eq!(*tools.registered.lock().unwrap(), Vec::<PluginId>::new());
+        assert_eq!(*tools.registered.lock(), Vec::<PluginId>::new());
     }
 }

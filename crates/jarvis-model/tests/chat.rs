@@ -43,7 +43,8 @@ async fn serve(
     tokio::spawn(async move {
         let (mut stream, _) = listener.accept().await.unwrap();
         let request = read_request(&mut stream).await;
-        let _ = sent.send(request);
+        // The test may not wait for the request.
+        sent.send(request).ok();
         let head = format!(
             "HTTP/1.1 {status}\r\ncontent-type: text/event-stream\r\nconnection: close\r\n\r\n"
         );
@@ -92,7 +93,8 @@ async fn read_request(stream: &mut TcpStream) -> Received {
 fn sse(chunks: &[Value], done: bool) -> String {
     let mut body = String::from(": ping\n\n");
     for chunk in chunks {
-        let _ = write!(body, "data: {chunk}\n\n");
+        // Writing to a `String` cannot fail.
+        write!(body, "data: {chunk}\n\n").unwrap();
     }
     if done {
         body.push_str("data: [DONE]\n\n");
@@ -402,7 +404,10 @@ async fn dropping_the_stream_closes_the_connection() {
         stream.write_all(first.as_bytes()).await.unwrap();
         // The client hangs up: the next read sees the end of the stream.
         let mut buffer = [0_u8; 64];
-        let _ = closed.send(stream.read(&mut buffer).await.map(|read| read == 0));
+        // The test may have its answer already.
+        closed
+            .send(stream.read(&mut buffer).await.map(|read| read == 0))
+            .ok();
     });
 
     let client = LlamaClient::new().unwrap();

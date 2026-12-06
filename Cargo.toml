@@ -172,6 +172,14 @@ expect_used = "warn"
 print_stdout = "warn"
 print_stderr = "warn"
 allow_attributes_without_reason = "warn"
+# AGENTS.md rules the compiler enforces (`clippy.toml` holds the lists):
+# `foo.rs` + `foo/bar.rs`, never `mod.rs`.
+mod_module_files = "warn"
+# Never `let _ =`: write an ignored result explicitly.
+let_underscore_must_use = "warn"
+let_underscore_untyped = "warn"
+# Never drop an error's cause: keep it as the source, or say why not.
+map_err_ignore = "warn"
 
 [profile.release]
 codegen-units = 1

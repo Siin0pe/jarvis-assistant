@@ -148,7 +148,7 @@ pub(crate) fn new_api_key() -> Result<String, getrandom::Error> {
 /// The port of `http://127.0.0.1:<port>`; anything else is refused.
 fn local_port(base_url: &str) -> Result<u16, ProfileError> {
     let bad = || ProfileError::BadBaseUrl(base_url.to_owned());
-    let url = Url::parse(base_url).map_err(|_| bad())?;
+    let url = Url::parse(base_url).map_err(|_unparsable| bad())?;
     let plain = url.scheme() == "http"
         && url.host_str() == Some(HOST)
         && url.username().is_empty()

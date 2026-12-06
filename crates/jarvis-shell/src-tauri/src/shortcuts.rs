@@ -31,60 +31,14 @@ mod keys;
 mod linux;
 mod notice;
 mod plugin;
+mod ports;
 mod queue;
-
-/// Whether the session gives global shortcuts: Linux needs an X11 session.
-#[cfg(target_os = "linux")]
-use linux as system;
-
-/// Windows and macOS give global shortcuts to every session.
-#[cfg(not(target_os = "linux"))]
-mod system {
-    /// Never a reason: every session has global shortcuts.
-    pub(super) fn unavailable() -> Option<&'static str> {
-        None
-    }
-}
+mod system;
 
 use bindings::Bindings;
-pub(crate) use keys::Keys;
 pub(crate) use plugin::PluginKeys;
+pub(crate) use ports::{CommandSink, GlobalKeys};
 pub(crate) use queue::to_core;
-
-/// Runs on each press of a shortcut.
-pub(crate) type OnPress = Box<dyn Fn() + Send + Sync>;
-
-/// Receives the command of a pressed shortcut.
-pub(crate) type CommandSink = Arc<dyn Fn(Command) + Send + Sync>;
-
-/// The system's global shortcuts.
-pub(crate) trait GlobalKeys: Send + Sync {
-    /// Registers `keys`, system-wide; `on_press` runs at each press, not at
-    /// the release.
-    ///
-    /// # Errors
-    ///
-    /// When the system refuses them: another application holds them, or
-    /// they are registered already.
-    fn register(&self, keys: Keys, on_press: OnPress) -> anyhow::Result<()>;
-
-    /// Lets `keys` go.
-    ///
-    /// # Errors
-    ///
-    /// When the system cannot release them.
-    fn unregister(&self, keys: Keys) -> anyhow::Result<()>;
-}
-
-impl<T: GlobalKeys + ?Sized> GlobalKeys for Arc<T> {
-    fn register(&self, keys: Keys, on_press: OnPress) -> anyhow::Result<()> {
-        (**self).register(keys, on_press)
-    }
-
-    fn unregister(&self, keys: Keys) -> anyhow::Result<()> {
-        (**self).unregister(keys)
-    }
-}
 
 /// The global shortcuts while Jarvis runs: registered at start from the
 /// settings, and given new keys by `shortcut.set`. The application keeps it

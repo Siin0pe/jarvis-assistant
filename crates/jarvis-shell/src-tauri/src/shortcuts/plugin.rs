@@ -5,8 +5,9 @@ use anyhow::{Context, bail};
 use tauri::{AppHandle, Runtime};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
+use super::keys::Keys;
+use super::ports::{GlobalKeys, OnPress};
 use super::system::unavailable;
-use super::{GlobalKeys, Keys, OnPress};
 
 /// The plugin, added to the application.
 #[derive(Debug)]

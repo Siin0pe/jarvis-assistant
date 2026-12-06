@@ -8,7 +8,7 @@ use jarvis_protocol::{
 };
 
 use super::keys::{self, Keys};
-use super::{CommandSink, GlobalKeys};
+use super::ports::{CommandSink, GlobalKeys};
 
 /// One shortcut.
 #[derive(Debug)]

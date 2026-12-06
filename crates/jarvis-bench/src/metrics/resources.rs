@@ -89,7 +89,7 @@ impl ResourceMonitor {
         if self.stop.send(()).is_err() {
             tracing::debug!("the sampling thread had ended");
         }
-        self.handle.join().map_err(|_| ResourceError::Panicked)
+        self.handle.join().map_err(|_panic| ResourceError::Panicked)
     }
 }
 

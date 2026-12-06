@@ -67,6 +67,16 @@ pub enum SherpaError {
     /// A model file is missing.
     #[error("missing model file {0}")]
     MissingFile(PathBuf),
+    /// A model folder that exists but cannot be listed: access refused, a
+    /// disk error, a file where the folder should be.
+    #[error("cannot read the model folder {path}")]
+    ReadFolder {
+        /// The folder.
+        path: PathBuf,
+        /// The system's reason.
+        #[source]
+        source: std::io::Error,
+    },
     /// A path is not UTF-8, which sherpa-onnx's C API needs.
     #[error("path is not UTF-8: {0}")]
     Path(PathBuf),
@@ -114,10 +124,10 @@ impl SherpaTts {
     /// A [`SherpaError`] when a file is missing or unreadable, a setting is
     /// out of range, or sherpa-onnx refuses the model.
     pub fn load(settings: &SherpaSettings) -> Result<Self, SherpaError> {
-        let threads =
-            i32::try_from(settings.threads).map_err(|_| SherpaError::OutOfRange("threads"))?;
-        let steps =
-            i32::try_from(settings.steps).map_err(|_| SherpaError::OutOfRange("the steps"))?;
+        let threads = i32::try_from(settings.threads)
+            .map_err(|_out_of_range| SherpaError::OutOfRange("threads"))?;
+        let steps = i32::try_from(settings.steps)
+            .map_err(|_out_of_range| SherpaError::OutOfRange("the steps"))?;
         let mut model = OfflineTtsModelConfig {
             num_threads: threads,
             ..Default::default()
@@ -199,7 +209,7 @@ impl TtsEngine for SherpaTts {
             .generate_with_config(text, config, None::<fn(&[f32], f32) -> bool>)
             .ok_or_else(|| TtsError::Synthesis("the engine gave no audio".to_owned()))?;
         let sample_rate = u32::try_from(audio.sample_rate())
-            .map_err(|_| TtsError::Synthesis("negative sample rate".to_owned()))?;
+            .map_err(|_negative| TtsError::Synthesis("negative sample rate".to_owned()))?;
         Ok(Speech {
             samples: audio.samples().to_vec(),
             sample_rate,
@@ -217,7 +227,7 @@ fn model_file(dir: &Path, name: &str) -> Result<Option<String>, SherpaError> {
 }
 
 fn speaker_id(sid: u32) -> Result<i32, SherpaError> {
-    i32::try_from(sid).map_err(|_| SherpaError::OutOfRange("the speaker id"))
+    i32::try_from(sid).map_err(|_out_of_range| SherpaError::OutOfRange("the speaker id"))
 }
 
 /// Pocket TTS's files, and a reference recording per language.
@@ -239,7 +249,7 @@ fn pocket(
         // One embedding per voice, computed once: the encoder does not run
         // again for every sentence.
         voice_embedding_cache_capacity: i32::try_from(references.len())
-            .map_err(|_| SherpaError::OutOfRange("the number of voices"))?,
+            .map_err(|_out_of_range| SherpaError::OutOfRange("the number of voices"))?,
     };
     let mut voices = HashMap::new();
     for (lang, path) in references {
@@ -324,13 +334,21 @@ fn vits(
 
 /// The only `.onnx` file of `dir`.
 fn only_onnx(dir: &Path) -> Result<PathBuf, SherpaError> {
-    let entries =
-        std::fs::read_dir(dir).map_err(|_| SherpaError::MissingFile(dir.to_path_buf()))?;
+    // Missing, or another reason kept as the source.
+    let unreadable = |source: std::io::Error| {
+        if source.kind() == std::io::ErrorKind::NotFound {
+            SherpaError::MissingFile(dir.to_path_buf())
+        } else {
+            SherpaError::ReadFolder {
+                path: dir.to_path_buf(),
+                source,
+            }
+        }
+    };
+    let entries = std::fs::read_dir(dir).map_err(unreadable)?;
     let mut onnx = Vec::new();
     for entry in entries {
-        let path = entry
-            .map_err(|_| SherpaError::MissingFile(dir.to_path_buf()))?
-            .path();
+        let path = entry.map_err(unreadable)?.path();
         if path.extension().is_some_and(|ext| ext == "onnx") {
             onnx.push(path);
         }

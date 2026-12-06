@@ -26,7 +26,9 @@ impl PathResolver for SystemPaths {
         soft_canonicalize::soft_canonicalize(path)?
             .into_os_string()
             .into_string()
-            .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "the path is not UTF-8"))
+            .map_err(|_not_utf8| {
+                io::Error::new(io::ErrorKind::InvalidData, "the path is not UTF-8")
+            })
     }
 }
 

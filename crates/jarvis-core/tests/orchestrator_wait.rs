@@ -14,7 +14,9 @@ mod fakes;
 #[path = "support/orchestrator.rs"]
 mod support;
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+
+use parking_lot::Mutex;
 use std::time::Duration;
 
 use jarvis_core::{EVENTS_KEPT, EventBus, Orchestrator};
@@ -45,7 +47,7 @@ impl Setup {
         for _ in 0..10 {
             tokio::task::yield_now().await;
         }
-        std::mem::take(&mut *self.seen.lock().unwrap())
+        std::mem::take(&mut *self.seen.lock())
     }
 
     /// Waits until `millis` after `t0`: the paused clock moves to each timer
@@ -115,7 +117,7 @@ async fn collect(
             Ok((_, Event::TurnEnded { status, .. })) => Seen::Ended(status),
             Ok(_) => continue,
         };
-        seen.lock().unwrap().push((at, event));
+        seen.lock().push((at, event));
     }
 }
 
