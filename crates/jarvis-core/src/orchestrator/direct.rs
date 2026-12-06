@@ -137,9 +137,9 @@ impl Orchestrator {
                     }
                 }
             }
-            // The follow-up window it closes is JAR-107's: until then, the
-            // model reads it.
-            DirectCommand::CloseFollowUp => return Handled::ByTheModel(None),
+            // The conversation stays open; the next request needs
+            // « Jarvis » (JAR-107).
+            DirectCommand::CloseFollowUp => self.listen.close_window(),
         }
         Handled::Here
     }

@@ -6,7 +6,8 @@
 //! utterance, [`DirectCommand`] (JAR-113), the model profiles (JAR-43),
 //! the permission gate (JAR-8) and the [`SessionManager`], which records the
 //! conversations and reads the history back (JAR-9), and the
-//! [`ListenController`], which conducts the listening states (JAR-106).
+//! [`ListenController`], which conducts the listening states and their
+//! timers (JAR-106, JAR-107).
 //! Will host the tool
 //! registry (JAR-7) and memory (JAR-10).
 //!
@@ -40,7 +41,7 @@ pub use clock::Clock;
 pub use direct_command::DirectCommand;
 pub use events::{Delivery, EVENTS_KEPT, EventBus};
 pub use jarvis_protocol::PROTOCOL_VERSION;
-pub use listen::{ListenController, WakeSource};
+pub use listen::{ListenController, ListenTimeouts, WakeSource};
 pub use orchestrator::{
     Cards, Orchestrator, OrchestratorConfig, OrchestratorPorts, Profiles, SpokenAnswer,
 };

@@ -4,7 +4,9 @@
 //! the first word heard (ENF-01) come from `tts.started` / `tts.ended`.
 //!
 //! Out of a conversation that listens, only the wake word counts (EF-25): a
-//! transcript is then another voice in the room, dropped. A barge-in still
+//! transcript is then another voice in the room, dropped. In a conversation,
+//! Jarvis listens without the wake word only inside a window, after a wake
+//! or after it spoke (JAR-107); « merci » closes it. A barge-in still
 //! cuts an answer being spoken, whatever the state (EF-05, §6.1).
 
 use std::sync::{Arc, Weak};
@@ -40,7 +42,7 @@ impl Orchestrator {
             VoiceEvent::Wake => {
                 self.listen.wake(WakeSource::WakeWord).await;
             }
-            VoiceEvent::Final { .. } if !self.listen.hears_requests() => {
+            VoiceEvent::Final { .. } if !self.listen.hears_final() => {
                 // Never the transcript: it is what the user said (ENF-10).
                 tracing::debug!(state = ?self.listen.state(), "not listening, voice ignored");
             }
@@ -59,16 +61,16 @@ impl Orchestrator {
             }
             VoiceEvent::TtsEnded { turn_id } => {
                 // An answer is an exchange: the automatic pause counts from
-                // its end.
-                self.listen.on_activity();
+                // its end, and Jarvis listens without the wake word for a
+                // while.
+                self.listen.on_answer_spoken();
                 self.bus
                     .publish(Some(turn_id), Event::SpeechState { speaking: false });
             }
             VoiceEvent::Health { health } => {
                 self.bus.publish(None, Event::VoiceHealth { health });
             }
-            // The silence timer it stops is JAR-107's.
-            VoiceEvent::SpeechStart => {}
+            VoiceEvent::SpeechStart => self.listen.on_speech_start(),
         }
     }
 }
