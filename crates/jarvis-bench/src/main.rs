@@ -45,6 +45,9 @@ enum Command {
     /// Speech synthesis: time to the first sound, gaps between sentences,
     /// real-time factor, CPU and memory.
     Tts(tts_command::TtsArgs),
+    /// Speech detection: start and end of speech, triggers on noise, time
+    /// per frame.
+    Vad(jarvis_bench::vad::VadArgs),
 }
 
 #[derive(Debug, clap::Args)]
@@ -97,6 +100,7 @@ fn main() -> anyhow::Result<()> {
     match Cli::parse().command {
         Command::Stt(args) => stt(&args),
         Command::Tts(args) => tts_command::tts(&args),
+        Command::Vad(args) => jarvis_bench::vad::run(&args),
     }
 }
 
@@ -110,7 +114,8 @@ fn stt(args: &SttArgs) -> anyhow::Result<()> {
     };
     let replayer = Replayer::new(Duration::from_millis(args.frame_ms), pace)?;
     // Everything that can fail without the measure fails before it.
-    let corpus = corpus_name(&args.corpus)?;
+    let corpus = jarvis_bench::corpus::name(&args.corpus)
+        .with_context(|| format!("corpus {}", args.corpus.display()))?;
     std::fs::create_dir_all(&args.out)
         .with_context(|| format!("reports folder {}", args.out.display()))?;
 
@@ -172,13 +177,6 @@ fn stt(args: &SttArgs) -> anyhow::Result<()> {
     let (json, markdown) = report.write(&args.out)?;
     tracing::info!(json = %json.display(), markdown = %markdown.display(), "report written");
     Ok(())
-}
-
-/// Name of the corpus folder, for the report and its file name.
-fn corpus_name(dir: &std::path::Path) -> anyhow::Result<String> {
-    let dir = dir.canonicalize()?;
-    let name = dir.file_name().context("the corpus folder has no name")?;
-    Ok(name.to_string_lossy().into_owned())
 }
 
 #[cfg(test)]

@@ -17,7 +17,8 @@ anyhow.workspace = true
 clap = { version = "4", features = ["derive"] }
 hound = "3.5"
 jarvis-protocol.workspace = true
-# The sentence queue and its `TtsEngine` port, measured as Jarvis runs them.
+# The sentence queue and its `TtsEngine` port, and the speech detector
+# and its `Vad` port, measured as Jarvis runs them (JAR-86, JAR-84).
 jarvis-voice.workspace = true
 jiff.workspace = true
 num2words = "1.2"
@@ -25,7 +26,8 @@ parking_lot.workspace = true
 process-wrap = { workspace = true, features = ["std"] }
 serde.workspace = true
 serde_json.workspace = true
-# Pocket TTS, the voice under test (JAR-86).
+# Pocket TTS, the voice under test (JAR-86), and TEN VAD, a reference
+# measured beside Silero (JAR-84).
 sherpa-onnx.workspace = true
 sysinfo = { workspace = true, features = ["system"] }
 tempfile.workspace = true

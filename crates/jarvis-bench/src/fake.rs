@@ -7,7 +7,7 @@ use std::time::Duration;
 use crate::corpus::{Recording, Utterance, word_ends};
 use crate::metrics::normalize::normalize;
 use crate::replay::{EngineError, EngineInfo, Hypothesis, ManualClock, Recognizer};
-use crate::wav::{self, SAMPLE_RATE};
+use crate::wav;
 
 /// A word of the script, with the time it ends in the recording.
 #[derive(Debug, Clone, PartialEq)]
@@ -66,16 +66,6 @@ pub struct ScriptedRecognizer {
     shown: usize,
 }
 
-/// The sample at which `seconds` of the recording have been heard.
-#[allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "a time in a recording, positive and far below usize::MAX samples"
-)]
-fn sample_at(seconds: f64) -> usize {
-    (seconds * f64::from(SAMPLE_RATE)).round().max(0.0) as usize
-}
-
 impl ScriptedRecognizer {
     /// A recognizer that says `scripts`, one per recording, in the order of
     /// the replays.
@@ -89,9 +79,9 @@ impl ScriptedRecognizer {
                         words: utterance
                             .words
                             .into_iter()
-                            .map(|w| (w.text, sample_at(w.end + partial_delay)))
+                            .map(|w| (w.text, wav::sample_at(w.end + partial_delay)))
                             .collect(),
-                        final_at: sample_at(utterance.end + final_delay),
+                        final_at: wav::sample_at(utterance.end + final_delay),
                     })
                     .collect()
             })

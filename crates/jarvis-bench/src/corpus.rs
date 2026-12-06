@@ -69,6 +69,12 @@ pub struct Recording {
 }
 
 impl Recording {
+    /// Its utterances as `(start, end)` in seconds.
+    #[must_use]
+    pub fn bounds(&self) -> Vec<(f64, f64)> {
+        self.utterances.iter().map(|u| (u.start, u.end)).collect()
+    }
+
     /// Words of the reference, normalized, in the order they are said.
     #[must_use]
     pub fn reference_words(&self) -> Vec<ReferenceWord> {
@@ -129,6 +135,23 @@ pub enum CorpusError {
     /// The reference holds no utterance.
     #[error("{0} holds no utterance")]
     Empty(PathBuf),
+}
+
+/// Name of the corpus folder `dir`, for a report.
+///
+/// # Errors
+///
+/// When `dir` cannot be resolved, or has no name (a root).
+pub fn name(dir: &Path) -> std::io::Result<String> {
+    let dir = dir.canonicalize()?;
+    dir.file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .ok_or_else(|| {
+            std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "the corpus folder has no name",
+            )
+        })
 }
 
 /// Reads the corpus in `dir`: its reference and every recording it names,

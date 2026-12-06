@@ -5,7 +5,8 @@
 //! microphone capture ([`AudioCapture`], 16 kHz mono, JAR-92), the sound
 //! levels for the orb ([`Levels`]), speech detection (a [`SpeechDetector`]
 //! that reads a [`Vad`] in 32 ms frames and keeps the last seconds of audio,
-//! with Silero VAD v5 as the model: [`SileroVad`], JAR-81, JAR-93) and the
+//! with Silero VAD as the model, v6.3 since the bench of JAR-84
+//! ([ADR-0033]): [`SileroVad`], JAR-81, JAR-93) and the
 //! sentence queue of speech synthesis ([`Speaker`], JAR-100); it will host
 //! the wake word (JAR-12), speech recognition (JAR-13), the Piper engine
 //! (JAR-99) and the `ListenController` (JAR-15).
@@ -57,6 +58,7 @@
 //!
 //! [sherpa-onnx]: https://github.com/k2-fsa/sherpa-onnx
 //! [ADR-0025]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0025-sherpa-onnx-static-libraries.md
+//! [ADR-0033]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0033-silero-vad-v6.md
 
 mod capture;
 mod history;
