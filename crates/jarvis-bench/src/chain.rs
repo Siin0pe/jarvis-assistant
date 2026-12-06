@@ -274,21 +274,26 @@ fn stop_command(args: &StopArgs) -> anyhow::Result<()> {
     std::fs::create_dir_all(&args.out)
         .with_context(|| format!("reports folder {}", args.out.display()))?;
 
-    let (load, machine, date, resources, (engine, sample_rate, trials)) =
-        measure(&args.load, || {
-            let (mut voice, engine) = open_voice(args)?;
-            // Warms the model up, and gives the device its rate.
-            let warm_up = answers
-                .first()
-                .and_then(|answer| answer.sentences.first())
-                .context("an answer without sentences")?;
-            let sample_rate = voice.synthesize(warm_up, args.lang)?.sample_rate;
-            let settings = SpeakerSettings {
-                min_sentence_chars: 0,
-            };
-            let trials = stop::measure_stops(voice, sample_rate, &answers, &settings, &plan)?;
-            Ok((engine, sample_rate, trials))
-        })?;
+    // Loaded and warmed up before the measure, which then counts the
+    // answers only; the warm-up also gives the device its rate.
+    let (mut voice, engine) = open_voice(args)?;
+    let warm_up = answers
+        .first()
+        .and_then(|answer| answer.sentences.first())
+        .context("an answer without sentences")?;
+    let sample_rate = voice.synthesize(warm_up, args.lang)?.sample_rate;
+    let settings = SpeakerSettings {
+        min_sentence_chars: 0,
+    };
+    let (load, machine, date, resources, run) = measure(&args.load, || {
+        Ok(stop::measure_stops(
+            voice,
+            sample_rate,
+            &answers,
+            &settings,
+            &plan,
+        )?)
+    })?;
     let report = StopReport {
         date,
         engine,
@@ -298,7 +303,8 @@ fn stop_command(args: &StopArgs) -> anyhow::Result<()> {
         machine,
         load,
         resources,
-        trials,
+        underruns: run.underruns,
+        trials: run.trials,
     };
     let (json, markdown) = report.write(&args.out)?;
     tracing::info!(json = %json.display(), markdown = %markdown.display(), "report written");

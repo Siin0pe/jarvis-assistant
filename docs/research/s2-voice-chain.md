@@ -169,7 +169,7 @@ Measured by JAR-87 on the reference machine, after this report was first written
 | Keyboard noise, wake word only in speech, 5 min | **1.8 %** / 3.1 % | **0.45 %** | 0.11 % | 1.43 % | 0 | 0 |
 | Meeting speech, wake word only in speech, 5 min | 5.9 % / 13.0 % | 1.5 % | 0.11 % | 1.49 % | 4.13 % | 0 |
 
-A stage's share is its wall time inside its calls over the run's length: under load at equal priority the wake word waits for a core, so its wall share doubles (11.6 %) while the process's CPU does not change. The stages add up to the process's CPU within 0.1 point. RAM about 90 MiB. No speech start on the keyboard noise; 60 speech starts in 5 min of meeting; no wake word in any run (35 min of keyboard noise and meeting speech), which says nothing of the false wake rate (JAR-91 measures it on hours of speech).
+A stage's share is its wall time inside its calls over the run's length, not its CPU: at rest the stages add up to the process's CPU within 0.1 point (10 min run), but under load a stage also counts the time it waited for a core, so at equal priority the wake word's wall share doubles (11.6 %) while the process's CPU does not change. RAM about 90 MiB. No speech start on the keyboard noise; 60 speech starts in 5 min of meeting; no wake word in any run (35 min of keyboard noise and meeting speech), which says nothing of the false wake rate (JAR-91 measures it on hours of speech).
 
 What it estimates:
 

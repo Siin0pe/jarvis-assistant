@@ -177,8 +177,11 @@ pub struct StopReport {
     pub machine: Machine,
     /// The background load.
     pub load: Load,
-    /// CPU and memory of the process.
+    /// CPU and memory of the process while it spoke, the voice already
+    /// loaded and warmed up.
     pub resources: ResourceStats,
+    /// Device periods lost because its thread woke too late.
+    pub underruns: u64,
     /// Every stop.
     pub trials: Vec<StopTrial>,
 }
@@ -260,6 +263,10 @@ impl StopReport {
                 stats(self.silence())
             ),
             format!("| Stops at 100 ms or more (the figure of §6.1) | {over} |"),
+            format!(
+                "| Device periods lost (late render thread) | {} |",
+                self.underruns
+            ),
             format!(
                 "| `stop()` → `tts.ended`, median / p90 / max | {} |",
                 stats(DelayStats::of(&ended))

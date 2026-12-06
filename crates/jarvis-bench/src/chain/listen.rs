@@ -70,8 +70,9 @@ impl ListenStats {
 /// Listens to `capture` for `duration`, reading it every `period`.
 ///
 /// The detector reads every sample; the wake word reads every sample, or
-/// only during speech and the audio kept before it, as `gate` says. Allocates only while its buffers
-/// grow to the size of one read.
+/// only during speech and the audio kept before it, as `gate` says, never
+/// twice the same sample. Allocates only while its buffers grow to the size
+/// of one read.
 ///
 /// # Errors
 ///
@@ -88,6 +89,9 @@ pub fn listen<V: Vad>(
     let mut samples = Vec::new();
     let mut events = Vec::new();
     let mut kept = Vec::new();
+    // Position in the detector's history up to which the wake word heard
+    // the audio: a start close to the previous end keeps audio it heard.
+    let mut heard_until = 0;
     let started = Instant::now();
     let mut next = started;
     while started.elapsed() < duration {
@@ -124,7 +128,7 @@ pub fn listen<V: Vad>(
             (WakeGate::Speech, Some(from)) => {
                 kept.clear();
                 let history = detector.history();
-                match history.read(from..history.received(), &mut kept) {
+                match history.read(from.max(heard_until)..history.received(), &mut kept) {
                     Ok(()) => Some(&kept),
                     Err(error) => {
                         tracing::warn!(%error, "audio before the speech is gone");
@@ -137,6 +141,7 @@ pub fn listen<V: Vad>(
         if let Some(heard) = heard {
             stats.wake_words += wake.push(heard) as u64;
             stats.wake_seconds += waking.elapsed().as_secs_f64();
+            heard_until = detector.history().received();
         }
     }
     stats.seconds = started.elapsed().as_secs_f64();
@@ -165,18 +170,27 @@ mod tests {
         fn reset(&mut self) {}
     }
 
-    /// Counts the samples it hears.
+    /// What the wake word cost per call: a known time to find in the stats.
+    const WAKE_COST: Duration = Duration::from_millis(2);
+
+    /// Counts the samples it hears and its calls, and takes [`WAKE_COST`]
+    /// per call.
     #[derive(Default)]
-    struct Counting(u64);
+    struct Counting {
+        samples: u64,
+        calls: u32,
+    }
 
     impl WakeWord for Counting {
         fn push(&mut self, samples: &[f32]) -> usize {
-            self.0 += samples.len() as u64;
+            self.samples += samples.len() as u64;
+            self.calls += 1;
+            std::thread::sleep(WAKE_COST);
             0
         }
     }
 
-    fn run(recording: Vec<f32>, gate: WakeGate) -> (ListenStats, u64) {
+    fn run(recording: Vec<f32>, gate: WakeGate) -> (ListenStats, Counting) {
         let format = StreamFormat {
             sample_rate: 48_000,
             channels: 1,
@@ -208,13 +222,13 @@ mod tests {
             Duration::from_millis(32),
         )
         .unwrap();
-        (stats, wake.0)
+        (stats, wake)
     }
 
     #[test]
     fn every_sample_is_resampled_detected_and_heard() {
         // Silence at 48 kHz: the capture resamples it to 16 kHz.
-        let (stats, heard) = run(vec![0.0; 48_000], WakeGate::Always);
+        let (stats, wake) = run(vec![0.0; 48_000], WakeGate::Always);
         let audio = stats.audio_seconds();
         // About the run's length, less the resampler's first block.
         assert!(
@@ -222,21 +236,55 @@ mod tests {
             "{audio} s of audio in {} s",
             stats.seconds
         );
-        assert_eq!(heard, stats.samples, "the wake word hears every sample");
+        assert_eq!(
+            wake.samples, stats.samples,
+            "the wake word hears every sample"
+        );
         assert_eq!(stats.dropped, 0);
         assert_eq!(stats.speech_starts, 0);
+        // Each stage's time is its own: the wake word's is at least its
+        // known cost per call, and the stages hold no time spent waiting
+        // for the next read.
+        let cost = (WAKE_COST * wake.calls).as_secs_f64();
+        assert!(
+            stats.wake_seconds >= cost,
+            "{stats:?}, {cost} s of wake word"
+        );
+        assert!(
+            stats.wake_seconds < cost + 0.1,
+            "{stats:?}, {cost} s of wake word"
+        );
         assert!(stats.capture_seconds > 0.0 && stats.detector_seconds > 0.0);
+        let busy = stats.capture_seconds + stats.detector_seconds + stats.wake_seconds;
+        assert!(busy < stats.seconds / 2.0, "{stats:?}");
     }
 
     #[test]
     fn the_gated_wake_word_hears_only_speech() {
-        let (silent, heard) = run(vec![0.0; 48_000], WakeGate::Speech);
-        assert_eq!(heard, 0, "{silent:?}");
+        let (silent, wake) = run(vec![0.0; 48_000], WakeGate::Speech);
+        assert_eq!(wake.samples, 0, "{silent:?}");
         assert!(silent.wake_seconds.abs() < f64::EPSILON);
         // Loud from the start: every sample is speech, the first ones
         // heard once the detector notices it, from the history.
-        let (loud, heard) = run(vec![0.5; 48_000], WakeGate::Speech);
+        let (loud, wake) = run(vec![0.5; 48_000], WakeGate::Speech);
         assert_eq!(loud.speech_starts, 1, "{loud:?}");
-        assert_eq!(heard, loud.samples, "{loud:?}");
+        assert_eq!(wake.samples, loud.samples, "{loud:?}");
+    }
+
+    #[test]
+    fn the_gated_wake_word_never_hears_a_sample_twice() {
+        // 100 ms of speech, 100 ms of silence, at 48 kHz: each start's
+        // 300 ms of `pre_speech` reaches back into speech already heard.
+        let bursts: Vec<f32> = (0..9_600)
+            .map(|i| if i < 4_800 { 0.5 } else { 0.0 })
+            .collect();
+        let (stats, wake) = run(bursts, WakeGate::Speech);
+        assert!(stats.speech_starts >= 2, "{stats:?}");
+        assert!(
+            wake.samples <= stats.samples,
+            "{} samples heard of {} read",
+            wake.samples,
+            stats.samples
+        );
     }
 }

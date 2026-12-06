@@ -90,11 +90,12 @@ impl InputDevice for PacedMicrophone {
             .spawn(move || {
                 let mut sink = sink;
                 let channels = usize::from(self.format.channels);
-                let callback = frames_per_callback(self.format.sample_rate) * channels;
+                let rate = self.format.sample_rate;
                 let mut position = 0;
-                let mut buffer = Vec::with_capacity(callback);
+                let mut buffer = Vec::with_capacity((frames_per_callback(rate) + 1) * channels);
                 let mut next = Instant::now();
-                loop {
+                for callback_index in 0_u64.. {
+                    let callback = frames_in_callback(callback_index, rate) * channels;
                     buffer.clear();
                     while buffer.len() < callback {
                         let take = (callback - buffer.len()).min(self.samples.len() - position);
@@ -122,10 +123,18 @@ impl InputDevice for PacedMicrophone {
     }
 }
 
-/// Frames of one callback at `sample_rate`.
+/// Frames of one callback at `sample_rate`, rounded down.
 fn frames_per_callback(sample_rate: u32) -> usize {
-    let frames = u128::from(sample_rate) * CALLBACK_PERIOD.as_micros() / 1_000_000;
-    usize::try_from(frames).unwrap_or(usize::MAX)
+    frames_in_callback(0, sample_rate)
+}
+
+/// Frames of the `index`th callback at `sample_rate`: the frames due by its
+/// end less those due by its start, so a rate that is not a whole number of
+/// frames per period (22,050 Hz) keeps its exact pace over time.
+pub(crate) fn frames_in_callback(index: u64, sample_rate: u32) -> usize {
+    let period = CALLBACK_PERIOD.as_micros();
+    let due = |callbacks: u64| u128::from(callbacks) * period * u128::from(sample_rate) / 1_000_000;
+    usize::try_from(due(index + 1) - due(index)).unwrap_or(usize::MAX)
 }
 
 /// The running stream: dropping it stops the thread, at once.
@@ -182,6 +191,14 @@ mod tests {
         // In a loop: the second turn starts over.
         assert_eq!(samples[..1_600], ramp[..]);
         assert_eq!(samples[1_600..3_200], ramp[..]);
+    }
+
+    #[test]
+    fn a_rate_of_fractional_frames_per_callback_keeps_its_pace() {
+        // 22,050 Hz is 220.5 frames per 10 ms: one second is 22,050 frames.
+        let second: usize = (0..100).map(|i| frames_in_callback(i, 22_050)).sum();
+        assert_eq!(second, 22_050);
+        assert_eq!(frames_in_callback(0, 48_000), 480);
     }
 
     #[test]

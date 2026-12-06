@@ -52,6 +52,15 @@ pub struct StopTrial {
     pub ended_ms: f64,
 }
 
+/// The stops of a run.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StopRun {
+    /// Every stop, in order.
+    pub trials: Vec<StopTrial>,
+    /// Device periods lost because its thread woke too late.
+    pub underruns: u64,
+}
+
 /// Why the measure failed.
 #[derive(Debug, thiserror::Error)]
 pub enum StopError {
@@ -90,7 +99,7 @@ pub fn measure_stops(
     answers: &[Answer],
     settings: &SpeakerSettings,
     plan: &StopPlan,
-) -> Result<Vec<StopTrial>, StopError> {
+) -> Result<StopRun, StopError> {
     if answers.is_empty() {
         return Err(StopError::NoAnswer);
     }
@@ -132,7 +141,10 @@ pub fn measure_stops(
         });
     }
     speaker.shutdown();
-    Ok(trials)
+    Ok(StopRun {
+        trials,
+        underruns: device.underruns(),
+    })
 }
 
 /// The `trial`th stop's time after the first sound: spread evenly over
@@ -170,7 +182,11 @@ fn wait_for(
         match heard.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
             Ok((event, at)) if matches(&event) => return Ok(at),
             Ok(_) => {}
-            Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => {
+            // The queue's playback thread ended: no event will come.
+            Err(RecvTimeoutError::Disconnected) => {
+                return Err(StopError::Speaker(SpeakerError::Stopped));
+            }
+            Err(RecvTimeoutError::Timeout) => {
                 return Err(StopError::Timeout {
                     trial,
                     event: match awaited {
@@ -221,8 +237,9 @@ mod tests {
             min_sentence_chars: 0,
         };
         let engine = tone(Duration::from_millis(5));
-        let trials =
-            measure_stops(engine, FAKE_SAMPLE_RATE, &answers, &settings, &plan(3)).unwrap();
+        let trials = measure_stops(engine, FAKE_SAMPLE_RATE, &answers, &settings, &plan(3))
+            .unwrap()
+            .trials;
         assert_eq!(trials.len(), 3);
         for trial in &trials {
             assert!(trial.sounding, "{trial:?}");
@@ -248,7 +265,9 @@ mod tests {
         let engine = tone(Duration::from_millis(400));
         let mut plan = plan(1);
         plan.latest = plan.earliest;
-        let trials = measure_stops(engine, FAKE_SAMPLE_RATE, &answers, &settings, &plan).unwrap();
+        let trials = measure_stops(engine, FAKE_SAMPLE_RATE, &answers, &settings, &plan)
+            .unwrap()
+            .trials;
         assert!(!trials[0].sounding, "{:?}", trials[0]);
         assert!(trials[0].silence_ms.abs() < f64::EPSILON);
     }

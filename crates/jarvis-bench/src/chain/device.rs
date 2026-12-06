@@ -25,7 +25,7 @@ use jarvis_voice::{AudioOutput, OutputError, Speech};
 use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
 
-use super::microphone::CALLBACK_PERIOD;
+use super::microphone::{CALLBACK_PERIOD, frames_in_callback};
 
 /// State shared by the output and the render thread.
 #[derive(Debug)]
@@ -38,6 +38,8 @@ struct Shared {
     /// End of the last non-zero sample rendered, in nanoseconds after
     /// `origin`; 0 before any.
     last_sound_ns: AtomicU64,
+    /// Periods the render thread was too late to render.
+    underruns: AtomicU64,
     /// Ends the render thread.
     closed: AtomicBool,
 }
@@ -70,7 +72,7 @@ impl PacedDevice {
     /// [`DeviceError::Settings`] when the period or the buffer holds no
     /// sample, [`DeviceError::Spawn`] when the thread cannot start.
     pub fn start(sample_rate: u32, buffer: Duration) -> Result<Self, DeviceError> {
-        let period = samples_in(CALLBACK_PERIOD, sample_rate);
+        let period = frames_in_callback(0, sample_rate);
         let capacity = samples_in(buffer, sample_rate);
         if period == 0 || capacity == 0 {
             return Err(DeviceError::Settings(format!(
@@ -82,12 +84,13 @@ impl PacedDevice {
             capacity,
             origin: Instant::now(),
             last_sound_ns: AtomicU64::new(0),
+            underruns: AtomicU64::new(0),
             closed: AtomicBool::new(false),
         });
         let render = Arc::clone(&shared);
         let thread = std::thread::Builder::new()
             .name("bench-device".to_owned())
-            .spawn(move || render_loop(&render, period, sample_rate))
+            .spawn(move || render_loop(&render, sample_rate))
             .map_err(DeviceError::Spawn)?;
         Ok(Self {
             shared,
@@ -103,6 +106,12 @@ impl PacedDevice {
             shared: Arc::clone(&self.shared),
             sample_rate: self.sample_rate,
         }
+    }
+
+    /// Periods lost because the render thread woke too late.
+    #[must_use]
+    pub fn underruns(&self) -> u64 {
+        self.shared.underruns.load(Ordering::Relaxed)
     }
 
     /// When the last non-zero sample ended, if any sounded yet.
@@ -126,12 +135,27 @@ impl Drop for PacedDevice {
     }
 }
 
-/// Renders one period every period, from absolute deadlines.
-fn render_loop(shared: &Shared, period: usize, sample_rate: u32) {
-    let period_time = CALLBACK_PERIOD;
-    let mut next = Instant::now();
+/// Renders one period every period, from absolute deadlines. A period
+/// whose time passed while the thread was late is lost, as a sound card
+/// underruns: the thread never renders two periods at once, so the buffer
+/// never drains faster than the device's clock.
+fn render_loop(shared: &Shared, sample_rate: u32) {
+    let start = Instant::now();
+    let scheduled = |index: u64| start + CALLBACK_PERIOD * u32::try_from(index).unwrap_or(u32::MAX);
+    let mut index = 0_u64;
     while !shared.closed.load(Ordering::Acquire) {
-        let rendered_at = Instant::now();
+        let now = Instant::now();
+        // Late by whole periods: those were played as silence.
+        let behind = now.saturating_duration_since(scheduled(index)).as_micros()
+            / CALLBACK_PERIOD.as_micros();
+        if behind > 0 {
+            let behind = u64::try_from(behind).unwrap_or(u64::MAX);
+            shared.underruns.fetch_add(behind, Ordering::Relaxed);
+            index += behind;
+        }
+        // The period plays from now, one sample after another.
+        let plays_from = now.max(scheduled(index));
+        let period = frames_in_callback(index, sample_rate);
         let last = {
             let mut buffer = shared.buffer.lock();
             let take = period.min(buffer.len());
@@ -145,15 +169,14 @@ fn render_loop(shared: &Shared, period: usize, sample_rate: u32) {
             last
         };
         if let Some(end) = last {
-            // The period plays from `rendered_at`, one sample after another.
-            let sound_end = rendered_at + duration_of(end, sample_rate);
+            let sound_end = plays_from + duration_of(end, sample_rate);
             let ns = u64::try_from(sound_end.duration_since(shared.origin).as_nanos())
                 .unwrap_or(u64::MAX)
                 .max(1);
             shared.last_sound_ns.store(ns, Ordering::Release);
         }
-        next += period_time;
-        std::thread::sleep(next.saturating_duration_since(Instant::now()));
+        index += 1;
+        std::thread::sleep(scheduled(index).saturating_duration_since(Instant::now()));
     }
 }
 
