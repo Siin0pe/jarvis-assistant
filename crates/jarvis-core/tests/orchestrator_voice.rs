@@ -82,19 +82,19 @@ async fn stop_ends_the_turn_without_asking_the_model() {
 
 #[tokio::test]
 async fn a_direct_command_not_run_yet_still_goes_to_the_model() {
-    // Repeat, shorter and yes / no are recognized (JAR-113) but run only
-    // with JAR-107 and JAR-114.
+    // « merci » is recognized (JAR-113) but closes the follow-up window only
+    // with JAR-107.
     let mut s = setup(vec![says(&["D'accord."])], FakeTools::new(&[]), true);
     let _listener = s.orchestrator.listen().unwrap();
     wake(&s.orchestrator, &mut s.events).await;
-    s.voice.emit(said("Jarvis, répète.", Lang::Fr));
+    s.voice.emit(said("Jarvis, merci.", Lang::Fr));
 
     let started = next(&mut s.events).await;
     assert_eq!(
         started.event,
         Event::TurnStarted {
             input: UserInput::Voice {
-                text: "Jarvis, répète.".into(),
+                text: "Jarvis, merci.".into(),
                 lang: Lang::Fr
             }
         }

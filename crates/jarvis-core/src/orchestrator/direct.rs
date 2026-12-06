@@ -147,10 +147,8 @@ impl Orchestrator {
     /// Answers the card the running turn waits on; `None` when no turn
     /// runs.
     async fn decide_card(&self, decision: UserDecision) -> Option<SpokenAnswer> {
-        let running = self.running.lock().await;
-        let current = running.as_ref().filter(|current| current.is_running())?;
-        let answer = self.cards.decide_open(&current.turn_id, decision);
-        drop(running);
+        let turn_id = self.running_turn().await?;
+        let answer = self.cards.decide_open(&turn_id, decision);
         if answer == SpokenAnswer::Decided {
             self.listen.on_activity();
         }
@@ -161,13 +159,7 @@ impl Orchestrator {
     /// left alone: the request it answers, or the card it waits on, would be
     /// lost. With the voice off, shows the answer again instead.
     async fn repeat(&self, lang: Lang) {
-        if self
-            .running
-            .lock()
-            .await
-            .as_ref()
-            .is_some_and(super::Running::is_running)
-        {
+        if self.running_turn().await.is_some() {
             self.confirm(Confirmation::StillAnswering, lang);
             return;
         }

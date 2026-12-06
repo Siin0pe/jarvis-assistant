@@ -84,14 +84,6 @@ struct Running {
     task: JoinHandle<()>,
 }
 
-impl Running {
-    /// Whether the turn still runs: kept here once it ended, until the next
-    /// one replaces it.
-    fn is_running(&self) -> bool {
-        !self.task.is_finished()
-    }
-}
-
 impl Orchestrator {
     /// An orchestrator for a new session, driving `ports` and publishing on
     /// `bus`.
@@ -267,6 +259,17 @@ impl Orchestrator {
             task,
         });
         turn_id
+    }
+
+    /// The id of the turn that runs, `None` once it ended: an ended turn
+    /// stays in `running` until the next one replaces it.
+    async fn running_turn(&self) -> Option<TurnId> {
+        self.running
+            .lock()
+            .await
+            .as_ref()
+            .filter(|current| !current.task.is_finished())
+            .map(|current| current.turn_id.clone())
     }
 
     /// Interrupts whatever turn runs (barge-in, « stop », a profile
