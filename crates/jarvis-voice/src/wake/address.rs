@@ -3,7 +3,8 @@
 //!
 //! openWakeWord hears « Jarvis » in the audio, not who it is said to; once
 //! it fires, the audio kept around it is transcribed and [`Addressing::read`]
-//! classifies the text. Only a [`Addressing::Call`] opens a turn: someone
+//! classifies the text. Only a [`Addressing::Call`] is to open a turn (the
+//! listening thread applies the rule, JAR-111): someone
 //! who speaks of Jarvis in the room (« Jarvis a dit… », « ask Jarvis »)
 //! opens nothing, and neither does a doubt. A request said before the name
 //! (« Quelle heure est-il ? Jarvis. », « What do you think, Jarvis? ») is
@@ -18,11 +19,12 @@
 mod lexicon;
 
 use lexicon::{
-    AFTER_MENTION, AUXILIARIES, BEFORE_MENTION, GLUED, HEARD, HYPHENATED_SUBJECTS, INTERJECTIONS,
-    INVERTED_SUBJECTS, NAME_ENDINGS, SAID_ALONE, YOU,
+    AFTER_MENTION, AUXILIARIES, BEFORE_MENTION, GLUED, GREETINGS, HEARD, HYPHENATED_SUBJECTS,
+    INTERJECTIONS, INVERTED_SUBJECTS, NAME_ENDINGS, YOU,
 };
 use unicode_normalization::char::is_combining_mark;
 
+use crate::answer::ShortAnswer;
 use crate::words::fold;
 
 /// Longest request, in characters, of a call whose name does not open the
@@ -42,7 +44,7 @@ pub const REQUEST_CHARS_AT_HEAD: usize = 400;
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Addressing {
     /// Spoken to Jarvis: « Jarvis, quelle heure est-il ? », « What do you
-    /// think, Jarvis? ». The only one that emits `voice.wake`.
+    /// think, Jarvis? ». The only one meant to emit `voice.wake`.
     Call {
         /// What the user asks, without the name: what follows it when it
         /// opens the sentence, otherwise the sentence without the name and
@@ -94,11 +96,8 @@ fn classify(text: &str, words: &[Word], ends: &[usize], at: usize) -> Addressing
     // A name that ends its sentence (« Quelle heure est-il ? Jarvis. ») keeps
     // the sentences before it, where its request may be; otherwise the
     // sentence starts after the previous one ends.
-    let ends_sentence = after
-        .trim_start()
-        .chars()
-        .next()
-        .is_none_or(|c| matches!(c, '.' | '?' | '!' | '…'));
+    let next_char = after.trim_start().chars().next();
+    let ends_sentence = next_char.is_none_or(|c| matches!(c, '.' | '?' | '!' | '…'));
     let (start, stop) = if ends_sentence {
         (0, name.end)
     } else {
@@ -114,12 +113,8 @@ fn classify(text: &str, words: &[Word], ends: &[usize], at: usize) -> Addressing
     let before = &text[start..name.start];
 
     let comma_before = before.trim_end().ends_with(',');
-    let comma_after = after.trim_start().starts_with(',');
-    let punctuation_after = after
-        .trim_start()
-        .chars()
-        .next()
-        .is_none_or(|c| matches!(c, ',' | '.' | '?' | '!' | ';' | ':' | '…'));
+    let comma_after = next_char == Some(',');
+    let punctuation_after = ends_sentence || matches!(next_char, Some(',' | ';' | ':'));
     let previous = before_words.last().map(|w| w.key.as_str());
     let next = after_words.first().map(|w| w.key.as_str());
     // « Jarvis can you… »: the sentence speaks to him. Only right after the
@@ -127,14 +122,13 @@ fn classify(text: &str, words: &[Word], ends: &[usize], at: usize) -> Addressing
     let you = after_words
         .get(1)
         .is_some_and(|w| YOU.contains(&w.key.as_str()));
-    let at_head = before_words
-        .iter()
-        .all(|w| INTERJECTIONS.contains(&w.key.as_str()));
+    let at_head = before_words.iter().all(|w| is_interjection(&w.key));
     // « Jarvis is it raining », « Jarvis est-ce que… »: a question.
     let asks = text[name.end..stop].trim_end().ends_with('?');
     let inverted = at_head && inverted_question(text, &after_words, asks);
-    let subject =
-        !punctuation_after && !inverted && next.is_some_and(|w| AFTER_MENTION.contains(&w));
+    // « Jarvis a dit… », unless the sentence speaks to someone.
+    let about_him =
+        !punctuation_after && !inverted && !you && next.is_some_and(|w| AFTER_MENTION.contains(&w));
     // « Est-ce que Jarvis… »: this « que » is not « ce que Jarvis dit ».
     let keys: Vec<&str> = before_words.iter().map(|w| w.key.as_str()).collect();
     let est_ce_que = keys.ends_with(&["est", "ce", "que"]);
@@ -142,21 +136,23 @@ fn classify(text: &str, words: &[Word], ends: &[usize], at: usize) -> Addressing
     let mention_before =
         !comma_before && !est_ce_que && previous.is_some_and(|w| BEFORE_MENTION.contains(&w));
 
-    let is_call = if call_at_head {
-        !(subject && !you)
+    if call_at_head {
+        if about_him {
+            return Addressing::Mention;
+        }
     } else if after_words.is_empty() {
-        !mention_before
-    } else if comma_before && comma_after {
-        true
-    } else if mention_before || (subject && !you) {
-        return Addressing::Mention;
-    } else {
-        // Inside a sentence without commas around it: not a clear call,
-        // even with « tu » (a group conversation is full of them).
-        return Addressing::Doubt;
-    };
-    if !is_call {
-        return Addressing::Mention;
+        if mention_before {
+            return Addressing::Mention;
+        }
+    } else if !(comma_before && comma_after) {
+        // Inside a sentence without commas around it, and neither a mention
+        // nor a sentence about him: not a clear call, even with « tu » (a
+        // group conversation is full of them).
+        return if mention_before || about_him {
+            Addressing::Mention
+        } else {
+            Addressing::Doubt
+        };
     }
 
     let request = if at_head {
@@ -185,7 +181,7 @@ fn request_at_head(text: &str, before_words: &[&Word], after: &str) -> String {
     }
     let alone: Vec<&str> = before_words
         .iter()
-        .filter(|w| SAID_ALONE.contains(&w.key.as_str()))
+        .filter(|w| GREETINGS.contains(&w.key.as_str()) || is_yes_or_no(&w.key))
         .map(|w| &text[w.start..w.end])
         .collect();
     alone.join(" ")
@@ -276,7 +272,7 @@ fn names(text: &str, words: &[Word], ends: &[usize]) -> Vec<usize> {
         if is_name(key) || (opens && half_heard(text, word)) {
             found.push(i);
         }
-        opens &= INTERJECTIONS.contains(&key);
+        opens &= is_interjection(key);
     }
     found
 }
@@ -284,14 +280,27 @@ fn names(text: &str, words: &[Word], ends: &[usize]) -> Vec<usize> {
 /// Whether `word` is a spelling of the name that counts only where a call
 /// stands: glued to an interjection, or heard and followed by a comma.
 fn half_heard(text: &str, word: &Word) -> bool {
-    let glued = GLUED.iter().any(|prefix| {
-        word.key
-            .strip_prefix(prefix)
-            .is_some_and(|rest| rest.chars().count() >= 4 && is_name(rest))
-    });
+    let glued = GLUED
+        .iter()
+        .any(|prefix| word.key.strip_prefix(prefix).is_some_and(is_name));
     glued
         || (HEARD.contains(&reduced(&word.key).as_str())
             && text[word.end..].trim_start().starts_with(','))
+}
+
+/// Whether a folded word may stand before a call: an interjection, or a
+/// spelling of « oui » or « non ».
+fn is_interjection(key: &str) -> bool {
+    INTERJECTIONS.contains(&key) || is_yes_or_no(key)
+}
+
+/// Whether a folded word is a spelling of « oui » or « non »
+/// ([`ShortAnswer`]), not « stop ».
+fn is_yes_or_no(key: &str) -> bool {
+    matches!(
+        ShortAnswer::of_word(key),
+        Some(ShortAnswer::Yes | ShortAnswer::No)
+    )
 }
 
 /// Whether a folded word is a sure spelling of « Jarvis »: `j` or `dj`,

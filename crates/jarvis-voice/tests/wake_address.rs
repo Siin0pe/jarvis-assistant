@@ -148,6 +148,10 @@ fn an_answer_or_a_greeting_before_the_name_is_the_request() {
         ("Oui Jarvis.", call("Oui")),
         ("Non, Jarvis.", call("Non")),
         ("Yes Jarvis.", call("Yes")),
+        // Every spelling of « oui » and « non » the short answers know.
+        ("Ouais Jarvis.", call("Ouais")),
+        ("Nah Jarvis.", call("Nah")),
+        ("Ouais Jarvis, vas-y.", call("vas-y")),
         ("Bonjour Jarvis.", call("Bonjour")),
         ("Good morning, Jarvis.", call("Good morning")),
         // Something follows the name: that is the request.

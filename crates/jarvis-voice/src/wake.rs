@@ -5,7 +5,8 @@
 //! ([`WakeSensitivity`], `CoreSettings::wake_threshold`), which `configure`
 //! changes without a restart ([`SharedSensitivity`]). Once it fires, the
 //! transcript of the audio around it says whether Jarvis was called or only
-//! spoken of ([`Addressing`], JAR-95): only a call emits `voice.wake`.
+//! spoken of ([`Addressing`], JAR-95): only a call is to emit `voice.wake`
+//! (the listening thread applies it, JAR-111).
 //!
 //! Layers, from the leaves: `sensitivity`, `features` and `address` (a pure
 //! rule on text) import no sibling;
