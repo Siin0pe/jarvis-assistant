@@ -27,6 +27,11 @@ mod stores;
 
 pub use stores::{MockProfileStore, MockSettingsStore};
 
+/// Notices the mock engine keeps for a test that has not read them yet:
+/// past that, [`MockEngine::notify`] drops one and returns `false`, as the
+/// plugin host does (ADR-0029).
+pub const MOCK_NOTICES_KEPT: usize = 64;
+
 /// Replays a script of events, one every `delay`, for every turn, and records
 /// the plugins registered.
 #[derive(Debug)]
@@ -34,8 +39,8 @@ pub struct MockEngine {
     script: Vec<EngineEvent>,
     delay: Duration,
     plugins: Mutex<Vec<PluginEngineSpec>>,
-    notices: mpsc::UnboundedSender<(PluginId, PluginNoticeMessage)>,
-    notice_receiver: Mutex<Option<mpsc::UnboundedReceiver<(PluginId, PluginNoticeMessage)>>>,
+    notices: mpsc::Sender<(PluginId, PluginNoticeMessage)>,
+    notice_receiver: Mutex<Option<mpsc::Receiver<(PluginId, PluginNoticeMessage)>>>,
 }
 
 impl MockEngine {
@@ -50,7 +55,7 @@ impl MockEngine {
                 usage: None,
             });
         }
-        let (notices, receiver) = mpsc::unbounded_channel();
+        let (notices, receiver) = mpsc::channel(MOCK_NOTICES_KEPT);
         Self {
             script,
             delay,
@@ -74,7 +79,7 @@ impl MockEngine {
     /// Returns whether the core still listens: a test may have dropped the
     /// receiver on purpose.
     pub fn notify(&self, plugin_id: PluginId, notice: PluginNoticeMessage) -> bool {
-        self.notices.send((plugin_id, notice)).is_ok()
+        self.notices.try_send((plugin_id, notice)).is_ok()
     }
 
     /// Plugins currently registered.
@@ -125,7 +130,7 @@ impl Engine for MockEngine {
         self.plugins.lock().retain(|p| &p.plugin_id != plugin_id);
     }
 
-    fn take_notices(&self) -> Option<mpsc::UnboundedReceiver<(PluginId, PluginNoticeMessage)>> {
+    fn take_notices(&self) -> Option<mpsc::Receiver<(PluginId, PluginNoticeMessage)>> {
         self.notice_receiver.lock().take()
     }
 }

@@ -27,7 +27,10 @@ mod profiles;
 mod sentence;
 mod ui_show;
 
-pub use agent::{AgentLoop, NoPlugins, PlanGate, RegisteredTool, Reviewed, ToolExecutor, Verdict};
+pub use agent::{
+    AgentLoop, ENGINE_EVENTS_KEPT, NoPlugins, PlanGate, RegisteredTool, Reviewed, ToolExecutor,
+    Verdict,
+};
 pub use direct_command::DirectCommand;
 pub use events::{Delivery, EVENTS_KEPT, EventBus};
 pub use jarvis_protocol::PROTOCOL_VERSION;

@@ -183,7 +183,7 @@ impl ToolExecutor for FakeTools {
             .retain(|registered| registered != plugin_id);
     }
 
-    fn take_notices(&self) -> Option<mpsc::UnboundedReceiver<(PluginId, PluginNoticeMessage)>> {
+    fn take_notices(&self) -> Option<mpsc::Receiver<(PluginId, PluginNoticeMessage)>> {
         None
     }
 }

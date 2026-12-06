@@ -49,7 +49,7 @@ pub trait ToolExecutor: Send + Sync {
     async fn unregister(&self, plugin_id: &PluginId);
 
     /// The plugins' notices, single consumer (see `Engine::take_notices`).
-    fn take_notices(&self) -> Option<mpsc::UnboundedReceiver<(PluginId, PluginNoticeMessage)>>;
+    fn take_notices(&self) -> Option<mpsc::Receiver<(PluginId, PluginNoticeMessage)>>;
 }
 
 /// What the gate decided for one call.
