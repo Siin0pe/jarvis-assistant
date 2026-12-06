@@ -75,6 +75,9 @@ struct TurnSpeech {
     /// The voice refused a sentence: the rest of the turn goes on in text,
     /// with one warning rather than one per sentence.
     voice_failed: bool,
+    /// The voice took a sentence of this turn: it is told when the turn
+    /// ends (`end_turn`), so it sends `tts.ended` after the last sound.
+    spoke: bool,
 }
 
 impl Relay {
@@ -198,6 +201,7 @@ impl Relay {
                     {
                         self.speak(&mut speech, &rest).await;
                     }
+                    self.end_speech(&speech).await;
                     self.close(&mut notice);
                     log.end(status, first_token_ms, error);
                     return;
@@ -205,6 +209,7 @@ impl Relay {
             }
         }
         // The engine broke its contract: the stream ended without `Done`.
+        self.end_speech(&speech).await;
         self.close(&mut notice);
         log.end(
             TurnStatus::Failed,
@@ -315,13 +320,24 @@ impl Relay {
             return;
         };
         let turn_id = &self.log.turn_id;
-        if let Err(err) = self.voice.speak(text, turn_id.clone(), self.lang).await {
-            speech.voice_failed = true;
-            tracing::warn!(
-                turn_id = %turn_id.as_str(),
-                error = %err,
-                "cannot speak: the rest of the answer is only shown"
-            );
+        match self.voice.speak(text, turn_id.clone(), self.lang).await {
+            Ok(()) => speech.spoke = true,
+            Err(err) => {
+                speech.voice_failed = true;
+                tracing::warn!(
+                    turn_id = %turn_id.as_str(),
+                    error = %err,
+                    "cannot speak: the rest of the answer is only shown"
+                );
+            }
+        }
+    }
+
+    /// Tells the voice that the turn has no more sentences, once, when it
+    /// took one: its `tts.ended` then follows the turn's last sound.
+    async fn end_speech(&self, speech: &TurnSpeech) {
+        if speech.spoke {
+            self.voice.end_turn(self.log.turn_id.clone()).await;
         }
     }
 }
