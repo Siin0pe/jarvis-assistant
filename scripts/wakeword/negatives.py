@@ -6,11 +6,12 @@ which are CC BY-NC-SA and so not usable here). This module adds about 100 hours 
 French and English, and MUSAN's music and noise, under licenses that allow commercial use, checked
 at each source on 2026-12-06:
 
-| Corpus | Source | License | Kept |
-|---|---|---|---|
-| `mls-fr` | Multilingual LibriSpeech, French, 2 train shards of 34 (Hugging Face, parquet) | CC BY 4.0 (openslr.org/94, dataset card) | about 63 h |
-| `librispeech-en` | LibriSpeech train-clean-100, 5 shards of 14 (Hugging Face, parquet) | CC BY 4.0 (openslr.org/12) | about 36 h |
-| `musan` | MUSAN music and noise (openslr.org/17, one 11 GB archive) | per file: public domain or CC BY only | about 27 h |
+- `mls-fr`: Multilingual LibriSpeech, French, 2 train shards of 34 (Hugging Face parquet), about 63 h,
+  CC BY 4.0 (openslr.org/94 and the dataset card);
+- `librispeech-en`: LibriSpeech train-clean-100, 5 shards of 14 (Hugging Face parquet), about 36 h,
+  CC BY 4.0 (openslr.org/12);
+- `musan`: MUSAN's music and noise (openslr.org/17, one 11 GB archive), about 27 h, public domain or
+  CC BY, per file.
 
 Common Voice (CC0) is left out: since October 2025 it is only served by Mozilla Data Collective, after
 an account and accepted terms, so no script can fetch it unattended. MUSAN's per-file `LICENSE` lists
