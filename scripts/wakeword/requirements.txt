@@ -6,6 +6,7 @@
 #   uv pip install --no-cache --index-url https://download.pytorch.org/whl/cpu torch==2.15.0+cpu torchaudio==2.11.1+cpu
 # They are not listed here, so that installing this file never reaches PyPI for them.
 onnx==1.23.2
+pyarrow==26.0.1
 numpy==2.4.6
 onnxruntime==1.32.0
 scipy==1.17.1

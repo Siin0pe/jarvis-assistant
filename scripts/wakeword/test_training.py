@@ -179,6 +179,41 @@ class TrainingTests(unittest.TestCase):
             self.assertTrue(bool((y[personal] == 1).all()))
             self.assertNotIn("personal_negative", sets.batch_sizes)  # absent file: no draw
 
+    def test_the_sweep_counts_recall_and_false_wakes_per_threshold(self):
+        positive = np.array([0.4, 0.6, 0.85, 0.99])
+        stream = np.zeros(1000)
+        stream[[100, 300]] = 0.6  # two wakes at 0.5, none at 0.7
+        stream[500] = 0.92
+        rows = train.sweep(positive, np.array([0.6]), {"real": (stream, 2.0)})
+        at = {r["threshold"]: r for r in rows}
+        self.assertEqual(at[0.5]["recall"], 0.75)
+        self.assertEqual(at[0.5]["false_wakes_per_hour_real"], 1.5)
+        self.assertEqual(at[0.7]["false_wakes_per_hour_real"], 0.5)
+        self.assertEqual(at[0.95]["false_wakes_per_hour_real"], 0.0)
+        self.assertEqual(at[0.7]["close_words_accepted"], 0.0)
+        self.assertEqual(train.threshold_for(rows, "real", 1.0)["threshold"], 0.7)
+        self.assertEqual(train.threshold_for(rows, "real", 0.2)["threshold"], 0.95)
+        self.assertIsNone(train.threshold_for(rows, "real", -1.0))
+
+    def test_real_negatives_join_the_background_and_hold_out_their_streams(self):
+        rng = np.random.default_rng(7)
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp)
+            for name, n in (("positive_train", 40), ("negative_train", 40), ("background_train", 200)):
+                np.save(f / f"{name}.npy", rng.normal(size=(n, 16, 96)).astype(np.float32))
+            np.save(f / "positive_test.npy", rng.normal(size=(4, 16, 96)).astype(np.float32))
+            np.save(f / "background_validation.npy", rng.normal(size=(100, 96)).astype(np.float32))
+            shard = f / "negatives" / "mls-fr"
+            shard.mkdir(parents=True)
+            np.save(shard / "train-0000.train.npy", np.zeros((300, 16, 96), np.float16))
+            np.save(shard / "train-0000.select.npy", np.zeros((450, 96), np.float32))
+            np.save(shard / "train-0000.test.npy", np.zeros((900, 96), np.float32))
+            sets = train.Sets(f)
+            self.assertEqual(len(sets.train["background"]), 500)
+            self.assertAlmostEqual(sets.validation_hours, 550 * 0.08 / 3600)
+            self.assertAlmostEqual(sets.speech_test_hours, 900 * 0.08 / 3600)
+            self.assertEqual(len(sets.speech_test), 900 - 15)
+
     def test_the_verifier_learns_the_humans_windows_and_exports(self):
         import onnxruntime as ort
 

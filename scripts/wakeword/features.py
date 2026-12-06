@@ -112,13 +112,22 @@ def held_out(path: Path) -> bool:
 
 
 def clip_features(
-    rows: list[dict], clips: Path, feats: OwwFeatures, backgrounds: Backgrounds, rounds: int, seed: int
+    rows: list[dict],
+    clips: Path,
+    feats: OwwFeatures,
+    backgrounds: Backgrounds,
+    rounds: int,
+    seed: int,
+    first_round: int = 0,
 ) -> tuple[np.ndarray, float, float]:
-    """Augmented windows of the clips, `rounds` per clip: (features, augmentation CPU s, feature CPU s)."""
+    """Augmented windows of the clips, `rounds` per clip: (features, augmentation CPU s, feature CPU s).
+
+    Round `r` of a clip always draws the same augmentation; `first_round` starts after rounds already
+    computed, so added rounds never repeat them."""
     out = np.zeros((len(rows) * rounds, FRAMES, EMB), np.float32)
     t_aug = t_feat = 0.0
     k = 0
-    for r in range(rounds):
+    for r in range(first_round, first_round + rounds):
         for row in rows:
             rng = np.random.default_rng([seed, r, int(hashlib.sha256(row["id"].encode()).hexdigest()[:8], 16)])
             t0 = time.process_time()
@@ -203,3 +212,66 @@ def run(
         print(f"  background: {timing['background']}", flush=True)
     (out / "timing.json").write_text(json.dumps(timing, indent=2) + "\n", encoding="utf-8")
     return timing
+
+
+_WORKER: tuple | None = None
+
+
+def _init_rounds(data: str) -> None:
+    global _WORKER
+    files = sorted((Path(data) / "background").glob("*/*.wav"))
+    _WORKER = (Path(data) / "clips", OwwFeatures(1), Backgrounds([f for f in files if not held_out(f)]))
+
+
+def _rounds_of(job: tuple[list[dict], int, int, int]) -> np.ndarray:
+    rows, rounds, seed, first = job
+    clips, feats, backgrounds = _WORKER
+    return clip_features(rows, clips, feats, backgrounds, rounds, seed, first)[0]
+
+
+def rounds_done(features: Path, default: int = 1) -> int:
+    """The augmentation rounds the training files already hold, from `timing.json` (`features --rounds`),
+    so added rounds start after them and never repeat one."""
+    timing = features / "timing.json"
+    if not timing.is_file():
+        return default
+    return int(json.loads(timing.read_text(encoding="utf-8")).get("rounds", default))
+
+
+def add_rounds(data: Path, rounds: int, jobs: int, seed: int) -> dict:
+    """Adds `rounds` augmented windows per training clip to `positive_train.npy` and
+    `negative_train.npy`, in `jobs` processes.
+
+    openWakeWord's `custom_model.yml` asks for 20,000 positive clips at least, « often 100,000+ is
+    best »; the tower made 12,000 with one round each (9,620 training windows). New rounds draw other
+    placements, rooms, noises and gains of the same clips, after the rounds the files already hold.
+    """
+    from multiprocessing import get_context
+
+    rows = read_jsonl(data / "clips" / "metadata.jsonl")
+    out = data / "features"
+    if not rows or not any((data / "background").glob("*/*.wav")):
+        raise DataError(
+            f"{data}: no clips or background audio: --synthetic-rounds needs the synthetic zip, not the features one"
+        )
+    missing = [r["file"] for r in rows[:20] if not (data / "clips" / r["file"]).is_file()]
+    if missing:
+        raise DataError(f"{data / 'clips'}: {missing[0]} is missing: --synthetic-rounds needs the clips' audio")
+    first_round = rounds_done(out)
+    report = {"first_round": first_round}
+    with get_context("spawn").Pool(jobs, initializer=_init_rounds, initargs=(str(data),)) as pool:
+        for label in ("positive", "negative"):
+            subset = sorted((r for r in rows if r["label"] == label and r["split"] == "train"), key=lambda r: r["id"])
+            if not subset:
+                continue
+            chunks = [(subset[k::jobs], rounds, seed, first_round) for k in range(jobs)]
+            added = np.concatenate(pool.map(_rounds_of, chunks))
+            path = out / f"{label}_train.npy"
+            check_room(added.nbytes, data)
+            x = np.concatenate([np.load(path), added])
+            tmp = out / f"{label}_train.tmp.npy"
+            np.save(tmp, x)
+            tmp.replace(path)
+            report[label] = {"clips": len(subset), "windows": len(x)}
+            print(f"  {label}_train: {len(x)} windows", flush=True)
+    return report

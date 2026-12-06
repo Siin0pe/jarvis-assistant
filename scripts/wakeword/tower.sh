@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # The synthetic wake word set on an NVIDIA GPU under Linux, in one command (JAR-124):
-#   bash scripts/wakeword/tower.sh [tower.py options, e.g. --positives 12000]
+#   bash scripts/wakeword/tower.sh [tower.py options, e.g. --positives 12000, or --install-only]
 # Installs uv 0.13.5 if missing, creates the environment under $JARVIS_TOWER_ROOT
 # (default ~/jarvis-wakeword), installs the checked CUDA wheels, then runs tower.py.
+# --install-only stops once the models are installed, Silero VAD v6 included: what `wakeword.py build` needs.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="${JARVIS_TOWER_ROOT:-$HOME/jarvis-wakeword}"

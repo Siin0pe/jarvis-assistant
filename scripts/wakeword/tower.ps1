@@ -1,7 +1,8 @@
 # The synthetic wake word set on an NVIDIA GPU under Windows, in one command (JAR-124):
-#   powershell -ExecutionPolicy Bypass -File scripts\wakeword\tower.ps1 [tower.py options]
+#   powershell -ExecutionPolicy Bypass -File scripts\wakeword\tower.ps1 [tower.py options, or --install-only]
 # Installs uv 0.13.5 if missing, creates the environment under $env:JARVIS_TOWER_ROOT
 # (default %USERPROFILE%\jarvis-wakeword), installs the CUDA wheels (two environments: see below), then runs tower.py.
+# --install-only stops once the models are installed, Silero VAD v6 included: what `wakeword.py build` needs.
 $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot
 $root = if ($env:JARVIS_TOWER_ROOT) { $env:JARVIS_TOWER_ROOT } else { Join-Path $env:USERPROFILE "jarvis-wakeword" }

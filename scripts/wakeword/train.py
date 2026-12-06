@@ -60,6 +60,13 @@ TARGET_FALSE_WAKES_PER_HOUR = 0.2
 THRESHOLD = 0.5
 """Proposed defaults from openWakeWord's `custom_model.yml` (`target_false_positives_per_hour`) and its
 scoring threshold: not in the specification, listed in AGENTS.md's numbers as proposals."""
+THRESHOLDS = (0.3, 0.5, 0.7, 0.8, 0.9, 0.95, 0.98, 0.99, 0.995, 0.999)
+"""Thresholds the report measures recall and false wakes at. openWakeWord reports its models at 0.5 and
+leaves the threshold to the user; Jarvis's `wakeThreshold` maps the user's sensitivity onto it
+(`1 - wakeThreshold / 100`), so the report shows where each threshold puts recall and false wakes."""
+FALSE_WAKE_TARGETS = (1.0, 0.2)
+"""False wakes per hour the report finds a threshold for: §6.1's « fewer than one per hour », and
+openWakeWord's `target_false_positives_per_hour`."""
 REFRACTORY_VECTORS = 16
 VECTOR_SECONDS = 0.08
 VALIDATIONS = 20
@@ -130,7 +137,7 @@ def stream_windows(stream: np.ndarray) -> np.ndarray:
 class Sets:
     """The feature files of `features`, in memory."""
 
-    def __init__(self, features: Path):
+    def __init__(self, features: Path, negatives: Path | None = None):
         def load(name: str, required: bool = True) -> np.ndarray:
             path = features / f"{name}.npy"
             if not path.is_file():
@@ -151,6 +158,9 @@ class Sets:
             x = np.asarray(load(f"{name}_train", required=False), np.float32)
             if len(x):
                 self.train[name] = x
+        real = negative_features(negatives or features / "negatives")
+        if real["train"]:  # the real speech, music and noise of `negatives.py` join the background
+            self.train["background"] = stacked([self.train["background"], *real["train"]])
         self.batch_sizes = {k: n for k, n in (BATCH | PERSONAL_BATCH).items() if k in self.train}
         positive_test = np.asarray(load("positive_test"), np.float32)
         negative_test = np.asarray(load("negative_test", required=False), np.float32)
@@ -158,8 +168,12 @@ class Sets:
         self.positive_select, self.positive_test = positive_test[0::2], positive_test[1::2]
         self.negative_select, self.negative_test = negative_test[0::2], negative_test[1::2]
         stream = np.asarray(np.load(features / "background_validation.npy"), np.float32)
+        stream = np.concatenate([stream, real["select"]])
         self.validation = stream_windows(stream)
         self.validation_hours = len(stream) * VECTOR_SECONDS / 3600
+        # Held-out real negatives never seen by the selection: the threshold table's false wakes.
+        self.speech_test = stream_windows(real["test"])
+        self.speech_test_hours = len(real["test"]) * VECTOR_SECONDS / 3600
         if self.validation_hours == 0 or len(self.positive_test) == 0 or len(self.positive_select) == 0:
             raise DataError("no held-out positives or background: the model cannot be judged")
 
@@ -172,6 +186,60 @@ class Sets:
             xs.append(np.asarray(pool[rng.integers(0, len(pool), n)], np.float32))
             ys.append(np.full(n, 1.0 if name.endswith("positive") else 0.0, np.float32))
         return torch.from_numpy(np.concatenate(xs)), torch.from_numpy(np.concatenate(ys))
+
+
+def negative_features(folder: Path) -> dict:
+    """The real negatives' features (`negatives.py`): the training windows' files, opened as memory maps,
+    and the held-out streams that choose the checkpoint (`select`) and measure it (`test`)."""
+    streams = {part: [np.load(f) for f in sorted(folder.glob(f"*/*.{part}.npy"))] for part in ("select", "test")}
+    return {
+        "train": [np.load(f, mmap_mode="r") for f in sorted(folder.glob("*/*.train.npy"))],
+        **{k: np.concatenate(v) if v else np.zeros((0, EMB), np.float32) for k, v in streams.items()},
+    }
+
+
+def stacked(parts: list[np.ndarray]) -> np.ndarray:
+    """The parts one after the other in one float16 array, filled part by part: the background reaches
+    a gigabyte with the real negatives, and `np.concatenate` of loaded copies would hold it twice."""
+    out = np.empty((sum(len(p) for p in parts), FRAMES, EMB), np.float16)
+    k = 0
+    for p in parts:
+        out[k : k + len(p)] = p
+        k += len(p)
+    return out
+
+
+def sweep(positive: np.ndarray, negative: np.ndarray, streams: dict[str, tuple[np.ndarray, float]]) -> list[dict]:
+    """Recall, close words accepted and false wakes per hour of each stream, at each of `THRESHOLDS`.
+
+    `streams` maps a name to (scores of every window, hours): false wakes are counted as Jarvis
+    counts them, one per refractory time.
+    """
+    rows = []
+    for t in THRESHOLDS:
+        row = {"threshold": t, "recall": round(float((positive >= t).mean()), 4) if len(positive) else None}
+        row["close_words_accepted"] = round(float((negative >= t).mean()), 4) if len(negative) else None
+        for name, (scores, hours) in streams.items():
+            row[f"false_wakes_per_hour_{name}"] = round(activations(scores, t) / hours, 2) if hours else None
+        rows.append(row)
+    return rows
+
+
+def threshold_for(rows: list[dict], stream: str, target: float) -> dict | None:
+    """The lowest threshold of a sweep whose false wakes on `stream` stay at or under `target`."""
+    key = f"false_wakes_per_hour_{stream}"
+    under = [r for r in rows if r.get(key) is not None and r[key] <= target]
+    return min(under, key=lambda r: r["threshold"]) if under else None
+
+
+def model_scores(model, x: np.ndarray) -> np.ndarray:
+    """The model's score of each window, by batches of 4,096."""
+    import torch
+
+    with torch.no_grad():
+        dev = device_of(model)
+        out = [model(torch.from_numpy(np.ascontiguousarray(x[i : i + 4096])).to(dev)) for i in range(0, len(x), 4096)]
+    return torch.cat(out).cpu().numpy().ravel() if out else np.zeros(0, np.float32)
 
 
 def device_of(model) -> str:
@@ -191,19 +259,8 @@ def pick_device(device: str) -> str:
 
 def evaluate(model, sets: Sets, final: bool = False) -> dict:
     """Recall, close words accepted and false wakes; on the selection half, or the test half when `final`."""
-    import torch
-
-    with torch.no_grad():
-
-        def scores(x: np.ndarray) -> np.ndarray:
-            dev = device_of(model)
-            out = [
-                model(torch.from_numpy(np.ascontiguousarray(x[i : i + 4096])).to(dev)) for i in range(0, len(x), 4096)
-            ]
-            return torch.cat(out).cpu().numpy().ravel() if out else np.zeros(0, np.float32)
-
-        pos, neg = (sets.positive_test, sets.negative_test) if final else (sets.positive_select, sets.negative_select)
-        positive, negative, stream = scores(pos), scores(neg), scores(sets.validation)
+    pos, neg = (sets.positive_test, sets.negative_test) if final else (sets.positive_select, sets.negative_select)
+    positive, negative, stream = (model_scores(model, x) for x in (pos, neg, sets.validation))
     return {
         "recall": float((positive >= THRESHOLD).mean()),
         "close_words_accepted": float((negative >= THRESHOLD).mean()) if len(negative) else None,
@@ -280,6 +337,7 @@ def run(
     seed: int,
     device: str = "cpu",
     max_negative_weight: float = MAX_NEGATIVE_WEIGHT,
+    negatives: Path | None = None,
 ) -> dict:
     """Trains, exports `out` (ONNX: input (batch, 16, 96) → score (batch, 1)) and writes its report next to it."""
     import torch
@@ -287,7 +345,7 @@ def run(
     torch.manual_seed(seed)
     torch.set_num_threads(threads)
     rng = np.random.default_rng(seed)
-    sets = Sets(data / "features")
+    sets = Sets(data / "features", negatives)
     device = pick_device(device)
     model = network().to(device)
     optimizer = torch.optim.Adam(model.parameters(), lr=LR)
@@ -321,6 +379,7 @@ def run(
         "validation_hours": round(sets.validation_hours, 3),
         "chosen": {k: v for k, v in chosen.items() if k != "state"},
         "test": evaluate(model, sets, final=True),
+        "thresholds": thresholds(model, sets),
         "history": [{k: v for k, v in h.items() if k != "state"} for h in history],
     }
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -333,6 +392,23 @@ def run(
     check_room(1_000_000, data)
     export_classifier(model, out)
     return report
+
+
+def thresholds(model, sets: Sets) -> dict:
+    """The sweep of `THRESHOLDS` on the test halves, with false wakes on the held-out real negatives
+    when `negatives.py` prepared them (else the selection stream, which then chose the checkpoint too)."""
+    positive, negative = model_scores(model, sets.positive_test), model_scores(model, sets.negative_test)
+    streams = {"validation": (model_scores(model, sets.validation), sets.validation_hours)}
+    stream = "validation"
+    if sets.speech_test_hours:
+        stream = "real_negatives"
+        streams[stream] = (model_scores(model, sets.speech_test), sets.speech_test_hours)
+    rows = sweep(positive, negative, streams)
+    return {
+        "real_negative_hours": round(sets.speech_test_hours, 2),
+        "sweep": rows,
+        "for_target": {f"{t:g}_per_hour": threshold_for(rows, stream, t) for t in FALSE_WAKE_TARGETS},
+    }
 
 
 def export_classifier(model, out: Path) -> None:

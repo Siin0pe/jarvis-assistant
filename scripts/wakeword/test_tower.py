@@ -85,6 +85,24 @@ class InstallTests(unittest.TestCase):
         ids = {m["id"] for m in tomllib.loads((tower.REPO / "models.lock").read_text(encoding="utf-8"))["models"]}
         self.assertLessEqual(set(tower.LOCKED_MODELS), ids)
 
+    def test_the_tower_and_build_share_one_budget(self):
+        import common
+
+        self.assertEqual(tower.BUDGET_BYTES, common.TOWER_BUDGET_BYTES)
+
+    def test_install_only_installs_what_build_needs_and_stops(self):
+        from unittest import mock
+
+        self.assertIn("silero-vad-v6", tower.LOCKED_MODELS)  # personal.py's VAD
+        self.assertIn("parakeet-tdt-0.6b-v3-int8", tower.LOCKED_MODELS)
+        with tempfile.TemporaryDirectory() as tmp:
+            args = tower.parser().parse_args(["--root", tmp, "--install-only"])
+            args.root = Path(tmp)
+            with mock.patch.object(tower, "install") as install, mock.patch.object(tower, "step") as step:
+                tower.main_run(args)
+        install.assert_called_once_with(Path(tmp))
+        step.assert_not_called()  # no download, synthesis nor features
+
 
 class PackageTests(unittest.TestCase):
     def test_zips_the_data_folder_for_training_and_the_features_alone(self):

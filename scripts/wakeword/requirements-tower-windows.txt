@@ -7,6 +7,7 @@
 # cannot hold the CUDA 12 cuDNN of sherpa-onnx and the CUDA 13 one of onnxruntime.
 numpy==2.4.6
 onnx==1.23.2
+pyarrow==26.0.1
 scipy==1.17.1
 soundfile==0.14.0
 onnxruntime-gpu[cuda,cudnn]==1.32.0 \
