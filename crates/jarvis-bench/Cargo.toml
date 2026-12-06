@@ -23,6 +23,8 @@ jarvis-protocol.workspace = true
 jarvis-voice.workspace = true
 jiff.workspace = true
 parking_lot.workspace = true
+# Kyutai's Pocket TTS, vendored (ADR-0042, JAR-123).
+pocket-tts.workspace = true
 process-wrap = { workspace = true, features = ["std"] }
 serde.workspace = true
 serde_json.workspace = true
@@ -35,6 +37,8 @@ thiserror.workspace = true
 tokio-util.workspace = true
 tracing.workspace = true
 tracing-subscriber = { workspace = true, features = ["env-filter"] }
+# The tensors of the vendored Pocket TTS: the version its `ptts` uses.
+xn = "0.2.11"
 
 [lints]
 workspace = true

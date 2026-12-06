@@ -11,6 +11,7 @@ use jarvis_bench::machine::Machine;
 use jarvis_bench::metrics::resources::ResourceMonitor;
 use jarvis_bench::replay::EngineInfo;
 use jarvis_bench::tts::fake::FakeVoice;
+use jarvis_bench::tts::kyutai::{KyutaiSettings, KyutaiTts, Precision};
 use jarvis_bench::tts::report::{LangSummary, TtsReport};
 use jarvis_bench::tts::sherpa::{Model, SherpaSettings, SherpaTts};
 use jarvis_bench::tts::{answers, measure};
@@ -37,7 +38,8 @@ pub(crate) struct TtsArgs {
     pub(crate) model: Option<PathBuf>,
     /// Voice of a language: `en=<reference wav>` for Pocket TTS,
     /// `fr=<speaker id>` for Supertonic, VITS and Kokoro (one language for
-    /// VITS, English for Kokoro).
+    /// VITS, English for Kokoro), `fr=<voice folder>` for Kyutai's Pocket
+    /// TTS (model, tokenizer and voice state, as `models.lock` installs it).
     #[arg(long, value_parser = parse_voice)]
     pub(crate) voice: Vec<(Lang, String)>,
     /// A lexicon read after the model's own, for the words it lacks
@@ -50,6 +52,10 @@ pub(crate) struct TtsArgs {
     /// Inference threads.
     #[arg(long, default_value_t = 2)]
     pub(crate) threads: u32,
+    /// Weights of Kyutai's Pocket TTS: `auto` is int8 where the build and
+    /// the CPU have AVX2, f32 otherwise (ADR-0042).
+    #[arg(long, value_enum, default_value_t = PrecisionArg::Auto)]
+    pub(crate) precision: PrecisionArg,
     /// Sampler steps (a sherpa-onnx voice).
     #[arg(long, default_value_t = 5)]
     pub(crate) steps: u32,
@@ -83,6 +89,17 @@ pub(crate) enum Voice {
     Vits,
     /// A Kokoro voice reading Misaki's English lexicon through sherpa-onnx.
     Kokoro,
+    /// Kyutai's Pocket TTS through Kyutai's own model code (vendored,
+    /// ADR-0042), with its predefined voices.
+    KyutaiPocket,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub(crate) enum PrecisionArg {
+    /// int8 where the build and the CPU have AVX2, f32 otherwise.
+    Auto,
+    F32,
+    Int8,
 }
 
 /// Parses `fr=<voice>`.
@@ -215,7 +232,12 @@ fn load_voice(
     args: &TtsArgs,
     sherpa: Option<&SherpaSettings>,
 ) -> anyhow::Result<(Box<dyn TtsEngine>, EngineInfo)> {
-    // `sherpa_settings` gives settings for every engine but the fake one.
+    if let Some(settings) = kyutai_settings(args)? {
+        let tts = KyutaiTts::load(&settings)?;
+        return Ok((Box::new(tts), KyutaiTts::info(&settings)));
+    }
+    // `sherpa_settings` gives settings for every other engine but the fake
+    // one.
     match sherpa {
         None => Ok((
             Box::new(FakeVoice::new(
@@ -264,8 +286,11 @@ pub(crate) fn sherpa_settings(args: &TtsArgs) -> anyhow::Result<Option<SherpaSet
     if !args.lexicon.is_empty() && args.engine != Voice::Kokoro {
         anyhow::bail!("--lexicon is for a Kokoro voice");
     }
+    if args.precision != PrecisionArg::Auto && args.engine != Voice::KyutaiPocket {
+        anyhow::bail!("--precision is for Kyutai's Pocket TTS");
+    }
     let model = match args.engine {
-        Voice::Fake => return Ok(None),
+        Voice::Fake | Voice::KyutaiPocket => return Ok(None),
         Voice::Pocket => Model::Pocket {
             voices: args
                 .voice
@@ -305,5 +330,28 @@ pub(crate) fn sherpa_settings(args: &TtsArgs) -> anyhow::Result<Option<SherpaSet
         model,
         threads: args.threads,
         steps: args.steps,
+    }))
+}
+
+/// Kyutai's Pocket TTS voices the arguments ask for, if that is the engine.
+pub(crate) fn kyutai_settings(args: &TtsArgs) -> anyhow::Result<Option<KyutaiSettings>> {
+    if args.engine != Voice::KyutaiPocket {
+        return Ok(None);
+    }
+    if args.voice.is_empty() {
+        anyhow::bail!("give a voice folder per language: --voice fr=<folder>");
+    }
+    Ok(Some(KyutaiSettings {
+        voices: args
+            .voice
+            .iter()
+            .map(|(lang, dir)| (*lang, PathBuf::from(dir)))
+            .collect(),
+        precision: match args.precision {
+            PrecisionArg::Auto => Precision::for_this_machine(),
+            PrecisionArg::F32 => Precision::F32,
+            PrecisionArg::Int8 => Precision::Int8,
+        },
+        threads: usize::try_from(args.threads)?,
     }))
 }

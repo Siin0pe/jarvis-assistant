@@ -235,6 +235,70 @@ lang = "fr"
 engine = "vits"
 speaker = 0
 
+# The voices Kyutai's Pocket TTS speaks with (ADR-0042, replacing
+# ADR-0032's choice): one model per language and one predefined voice
+# state each, from the repository without voice cloning (not gated). They
+# come after VITS so that French keeps a voice jarvis-voice can run until
+# its Pocket engine lands (JAR-99, JAR-100), which moves them first.
+
+[[models]]
+id = "pocket-tts-fr-estelle"
+description = "Kyutai Pocket TTS french (6 layers, 110M parameters) with the predefined voice estelle, int8 at load; no phonemizer (ADR-0042)"
+license = "CC-BY-4.0 (weights, Kyutai); voice state from Kyutai's own recording developpeuse-3.wav, CC0 (kyutai/tts-voices README)"
+homepage = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning"
+
+[[models.files]]
+name = "model.safetensors"
+url = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/0fc18535ef60b43603130f82832a2b6dbbe6b04b/languages/french/model.safetensors"
+size = 219029196
+sha256 = "56366cfed6c25bfcd3bf4c61e66e06efaf52e78a5d06e1dcade1c588495bc699"
+
+[[models.files]]
+name = "tokenizer.json"
+url = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/0fc18535ef60b43603130f82832a2b6dbbe6b04b/languages/french/tokenizer.json"
+size = 246403
+sha256 = "6211acffe9cb95172f71f0051f18e26ea305b2b32ea00b331ee976551c70887f"
+
+[[models.files]]
+name = "estelle.safetensors"
+url = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/0fc18535ef60b43603130f82832a2b6dbbe6b04b/languages/french/embeddings/estelle.safetensors"
+size = 7571256
+sha256 = "d9efd55657f74ba9483caec23f9fd1d155e121b058feef86af3760d54ea8aa15"
+
+[models.voice]
+lang = "fr"
+engine = "pocket"
+speaker = 0
+
+[[models]]
+id = "pocket-tts-en-azelma"
+description = "Kyutai Pocket TTS english (2026-10, 6 layers) with the predefined voice azelma, int8 at load; no phonemizer (ADR-0042)"
+license = "CC-BY-4.0 (weights, Kyutai); voice state from VCTK speaker p303, CC BY 4.0 (CSTR, University of Edinburgh)"
+homepage = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning"
+
+[[models.files]]
+name = "model.safetensors"
+url = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/0fc18535ef60b43603130f82832a2b6dbbe6b04b/languages/english/model.safetensors"
+size = 219029196
+sha256 = "4c56cbd171c63e8a26ea61f5d48b8a0cd8f3c51f4652c0ab9a19bfcced8c931d"
+
+[[models.files]]
+name = "tokenizer.json"
+url = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/0fc18535ef60b43603130f82832a2b6dbbe6b04b/languages/english/tokenizer.json"
+size = 245020
+sha256 = "f498428e1eafee50492f7be13dc9bfafcfc12e508cd0eb1b01c92ecd5d8c6687"
+
+[[models.files]]
+name = "azelma.safetensors"
+url = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/0fc18535ef60b43603130f82832a2b6dbbe6b04b/languages/english/embeddings/azelma.safetensors"
+size = 7178040
+sha256 = "3073cbb90cd659fbfe15aa38449ddd4588c6d6c1a1de64fa36422bbb95f96b4e"
+
+[models.voice]
+lang = "en"
+engine = "pocket"
+speaker = 0
+
 # Wake word (JAR-42 question 3, JAR-90)
 
 [[models]]

@@ -36,7 +36,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0029](ADR-0029-bounded-engine-queues.md) | The agent loop's events bounded at 32 with backpressure raced with the cancel; plugin notices bounded; voice events unbounded as a stated exception | Accepted |
 | [0030](ADR-0030-untrusted-sources-on-the-card.md) | The card names the tools whose results, text from outside, the model read earlier in the turn (`untrustedOutput`, `untrustedSources`) | Accepted |
 | [0031](ADR-0031-wait-announcement.md) | A slow turn is announced by its relay: `turn.working` at 1.5 s without text or at a tool call, one spoken notice at 6 s, never over an answer | Accepted |
-| [0032](ADR-0032-speech-synthesis-voices.md) | Speech synthesis without a GPL phonemizer: Coqui VITS CSS10 for French, English open, `min_sentence_chars` 0 | Accepted |
+| [0032](ADR-0032-speech-synthesis-voices.md) | Speech synthesis without a GPL phonemizer: Coqui VITS CSS10 for French, English open, `min_sentence_chars` 0 | Superseded by [0042](ADR-0042-pocket-tts-voices.md) |
 | [0033](ADR-0033-silero-vad-v6.md) | Silero VAD v6.3 detects speech in place of the spec's v5, at threshold 0.5, 250 ms shortest speech, 500 ms of silence, 1.2 s kept before a start; TEN VAD refused for its license | Accepted |
 | [0034](ADR-0034-voice-models.md) | The S2 voice models: Nemotron 3.5 ASR Streaming 1.12 s for recognition, the voice threads above other programs; wake word and English voice open | Accepted |
 | [0035](ADR-0035-speech-engine-voices-and-priority.md) | The speech engine: voices declared in `models.lock`, one per language with no fallback across languages, changed without a restart, warmed up; voice threads raised per system (Linux nice −10) | Accepted |
@@ -46,6 +46,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0039](ADR-0039-session-manager.md) | Sessions behind a `SessionStore` port: one turn recorded per write, in order and off the turn's way; a pause keeps the conversation, a stop closes it; the engine reads the past turns as `Arc<Turn>`; no summary at the close | Accepted |
 | [0040](ADR-0040-ort-release-candidate-for-the-wake-word.md) | `ort` `=2.0.0-rc.15` runs the openWakeWord models, an exception to ADR-0008 for `ort` and `ort-sys` only, until `ort` 2.0.0 is stable | Accepted |
 | [0041](ADR-0041-checks-never-bypassed.md) | The whole local CI runs before every push (`pre-push` hook, `npm run ci`); no check is bypassed or weakened without the human's agreement; `#[expect]` instead of `#[allow]`, and every exception list fails on an entry that no longer applies | Accepted |
+| [0042](ADR-0042-pocket-tts-voices.md) | Kyutai's Pocket TTS speaks French (`french`, estelle) and English (`english`, azelma), through Kyutai's model code vendored in `vendor/` (not sherpa-onnx); int8 only with AVX2 | Accepted |
 
 ## Template
 

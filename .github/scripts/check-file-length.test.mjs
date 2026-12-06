@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { lineCount, problems } from "./check-file-length.mjs";
+import { checked, lineCount, problems } from "./check-file-length.mjs";
 
 test("counts lines as wc -l does, a last line without a newline included", () => {
   assert.equal(lineCount(""), 0);
@@ -28,5 +28,12 @@ test("an exception that no longer applies is reported", () => {
   assert.deepEqual(problems([{ path: "short.rs", lines: 2 }], allowed, 3), [
     "short.rs: listed in ALLOWED but not past 3 lines: remove the entry",
     "gone.rs: listed in ALLOWED but not past 3 lines: remove the entry",
+  ]);
+});
+
+test("vendored files are not checked", () => {
+  assert.deepEqual(checked(["crates/a/src/lib.rs", "vendor/ptts/src/synth.rs", "vendored.rs"]), [
+    "crates/a/src/lib.rs",
+    "vendored.rs",
   ]);
 });

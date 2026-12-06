@@ -208,11 +208,18 @@ mod tests {
     }
 
     #[test]
-    fn the_bundled_catalog_reads_french_only() {
+    fn the_bundled_catalog_keeps_vits_for_french_and_pocket_for_english() {
+        // ADR-0042: Pocket comes after VITS until this crate runs it.
         let manifest = Manifest::bundled().unwrap();
         let catalog = VoiceCatalog::from_manifest(&manifest, Path::new("/models"));
         let chosen = catalog.choose(&BTreeMap::new()).unwrap();
-        assert_eq!(ids(&chosen), [(Lang::Fr, "vits-coqui-fr-css10".to_owned())]);
+        assert_eq!(
+            ids(&chosen),
+            [
+                (Lang::Fr, "vits-coqui-fr-css10".to_owned()),
+                (Lang::En, "pocket-tts-en-azelma".to_owned()),
+            ]
+        );
         assert_eq!(
             chosen[&Lang::Fr].dir,
             Path::new("/models").join("vits-coqui-fr-css10")

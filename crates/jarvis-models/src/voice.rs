@@ -29,8 +29,8 @@ pub struct Voice {
     pub speaker: u32,
 }
 
-/// The sherpa-onnx engines `jarvis-voice` runs a voice with. Only the ones
-/// that read text without a GPL phonemizer (ADR-0032).
+/// The engines that run a voice. Only the ones that read text without a
+/// GPL phonemizer (ADR-0032, ADR-0042).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[non_exhaustive]
@@ -39,6 +39,11 @@ pub enum VoiceEngine {
     /// (`lexicon.txt`), never through espeak-ng: its folder holds one
     /// `.onnx` file and `tokens.txt`.
     Vits,
+    /// Kyutai's Pocket TTS, which reads text through its own tokenizer:
+    /// its folder holds `model.safetensors`, `tokenizer.json` and one
+    /// predefined voice state, `<voice>.safetensors` (ADR-0042). No build
+    /// of `jarvis-voice` runs it yet (JAR-99, JAR-100).
+    Pocket,
 }
 
 #[cfg(test)]
@@ -57,6 +62,13 @@ mod tests {
                 speaker: 3
             }
         );
+    }
+
+    #[test]
+    fn a_pocket_voice_is_read() {
+        let voice: Voice =
+            toml::from_str("lang = \"fr\"\nengine = \"pocket\"\nspeaker = 0\n").unwrap();
+        assert_eq!(voice.engine, VoiceEngine::Pocket);
     }
 
     #[test]
