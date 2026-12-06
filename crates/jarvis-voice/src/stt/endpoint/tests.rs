@@ -457,6 +457,8 @@ fn a_failed_short_transcription_drops_the_utterance_and_the_stream() {
     assert_eq!(errors, 1);
     assert_eq!(endpointer.engine().resets(), 1);
     assert_eq!(endpointer.engine().short_takes().len(), 1);
+}
+
 #[test]
 fn the_text_heard_so_far_is_read_while_the_utterance_goes_on() {
     // Words every 300 ms from 0.5 s: two words by 0.85 s, no end yet.
