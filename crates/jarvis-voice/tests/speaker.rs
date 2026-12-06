@@ -123,7 +123,9 @@ fn synthesizes_the_next_sentence_while_one_plays() {
 
 /// Each sentence starts when the previous one ends, though each takes
 /// 150 ms to synthesize: a queue that synthesized between sentences would
-/// leave 150 ms of silence each time.
+/// leave 150 ms of silence each time, at least. The limit, 120 ms, sits
+/// below that and far above the few milliseconds of a queue that works: a
+/// limit of 75 ms failed once on a loaded macOS runner (76.7 ms).
 #[test]
 fn plays_one_sentence_right_after_another() {
     const SYNTHESIS: Duration = Duration::from_millis(150);
@@ -153,7 +155,10 @@ fn plays_one_sentence_right_after_another() {
     assert_eq!(starts.len(), 3);
     for pair in starts.windows(2) {
         let gap = (pair[1] - pair[0]).saturating_sub(sound);
-        assert!(gap < SYNTHESIS / 2, "{gap:?} of silence between sentences");
+        assert!(
+            gap < SYNTHESIS * 4 / 5,
+            "{gap:?} of silence between sentences"
+        );
     }
 }
 
