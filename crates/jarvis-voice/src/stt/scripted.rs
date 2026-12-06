@@ -24,7 +24,7 @@ pub struct ScriptedUtterance {
 }
 
 /// Where the script stands in the current utterance.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Phase {
     /// Before the first word.
     Waiting,
@@ -37,11 +37,13 @@ enum Phase {
 /// A speech recognizer that plays a script: after an utterance's
 /// `silence_before`, one more word as partial text every `word_every` of
 /// audio, then the whole text as final text `end_silence` after the last
-/// word. [`SttEngine::finish`] gives an utterance under way as final;
-/// [`SttEngine::reset`] drops it.
-#[derive(Debug, Clone)]
+/// word. As a real engine, it gives no empty text: an utterance without
+/// words gives nothing. [`SttEngine::finish`] gives the words heard so far
+/// as final; [`SttEngine::reset`] drops them.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScriptedStt {
-    script: VecDeque<ScriptedUtterance>,
+    /// Each utterance with its `silence_before` in samples.
+    script: VecDeque<(ScriptedUtterance, usize)>,
     word_every: usize,
     end_silence: usize,
     phase: Phase,
@@ -56,8 +58,8 @@ impl ScriptedStt {
     ///
     /// # Panics
     ///
-    /// When `word_every` or `end_silence` is zero or too long to count in
-    /// samples: a test's mistake.
+    /// When `word_every` or `end_silence` is zero, or one of them or a
+    /// `silence_before` is too long to count in samples: a test's mistake.
     #[must_use]
     pub fn new(
         script: Vec<ScriptedUtterance>,
@@ -66,13 +68,22 @@ impl ScriptedStt {
     ) -> Self {
         let samples = |duration: Duration| {
             samples_in(duration, SAMPLE_RATE)
-                .filter(|&n| n > 0)
-                .unwrap_or_else(|| panic!("{duration:?} is not a usable script duration"))
+                .unwrap_or_else(|| panic!("{duration:?} is too long for a script"))
+        };
+        let positive = |duration: Duration| match samples(duration) {
+            0 => panic!("{duration:?} is too short for a script"),
+            n => n,
         };
         Self {
-            script: script.into(),
-            word_every: samples(word_every),
-            end_silence: samples(end_silence),
+            script: script
+                .into_iter()
+                .map(|utterance| {
+                    let before = samples(utterance.silence_before);
+                    (utterance, before)
+                })
+                .collect(),
+            word_every: positive(word_every),
+            end_silence: positive(end_silence),
             phase: Phase::Waiting,
             in_phase: 0,
             accepted: 0,
@@ -100,9 +111,9 @@ impl ScriptedStt {
 
     /// Samples the current phase lasts, `None` when the script is over.
     fn phase_len(&self) -> Option<usize> {
-        let utterance = self.script.front()?;
+        let (_, silence_before) = self.script.front()?;
         Some(match self.phase {
-            Phase::Waiting => samples_in(utterance.silence_before, SAMPLE_RATE).unwrap_or(0),
+            Phase::Waiting => *silence_before,
             Phase::Speaking(_) => self.word_every,
             Phase::Ending => self.end_silence,
         })
@@ -111,16 +122,20 @@ impl ScriptedStt {
     /// Ends the current phase and returns the transcript it gives.
     fn advance(&mut self) -> Option<Transcript> {
         self.in_phase = 0;
-        let utterance = self.script.front()?;
+        let (utterance, _) = self.script.front()?;
         let words = utterance.text.split_whitespace().count();
         let (next, given) = match self.phase {
-            Phase::Waiting if words == 0 => (Phase::Ending, None),
+            // No word: nothing to give, now or at the end.
+            Phase::Waiting if words == 0 => {
+                self.script.pop_front();
+                return None;
+            }
             Phase::Waiting => (Phase::Speaking(1), Some(1)),
             Phase::Speaking(n) if n >= words => (Phase::Ending, None),
             Phase::Speaking(n) => (Phase::Speaking(n + 1), Some(n + 1)),
             Phase::Ending => {
                 self.phase = Phase::Waiting;
-                return self.script.pop_front().map(final_of);
+                return self.script.pop_front().map(|(done, _)| final_of(done));
             }
         };
         self.phase = next;
@@ -165,12 +180,22 @@ impl SttEngine for ScriptedStt {
     }
 
     fn finish(&mut self) -> Result<Vec<Transcript>, SttError> {
-        let out = match self.phase {
-            Phase::Waiting => Vec::new(),
-            Phase::Speaking(_) | Phase::Ending => {
-                self.script.pop_front().map(final_of).into_iter().collect()
-            }
+        // The words heard so far, as a real engine decodes only the audio
+        // it was given.
+        let heard = match self.phase {
+            Phase::Waiting => None,
+            Phase::Speaking(n) => Some(n),
+            Phase::Ending => Some(usize::MAX),
         };
+        let out = heard
+            .and_then(|n| self.script.pop_front().map(|(done, _)| (done, n)))
+            .map(|(done, n)| Transcript {
+                text: first_words(&done.text, n),
+                is_final: true,
+                lang: done.lang,
+            })
+            .into_iter()
+            .collect();
         self.phase = Phase::Waiting;
         self.in_phase = 0;
         Ok(out)
@@ -246,8 +271,9 @@ mod tests {
     #[test]
     fn finish_gives_the_utterance_under_way_and_reset_drops_it() {
         let mut stt = engine();
+        // 500 ms of silence, then a word every 300 ms: two words heard.
         stt.accept(&vec![0.0; 900 * MS]).unwrap();
-        assert_eq!(texts(&stt.finish().unwrap()), [("mets un minuteur", true)]);
+        assert_eq!(texts(&stt.finish().unwrap()), [("mets un", true)]);
         // The next utterance starts after its own silence, counted afresh.
         assert_eq!(stt.finish().unwrap(), []);
         let words = stt.accept(&vec![0.0; 200 * MS]).unwrap();
@@ -256,6 +282,36 @@ mod tests {
         assert_eq!(stt.resets(), 1);
         assert_eq!(stt.remaining(), 0);
         assert_eq!(stt.finish().unwrap(), []);
+    }
+
+    #[test]
+    fn an_utterance_without_words_gives_no_text() {
+        let utterance = |text: &str| ScriptedUtterance {
+            text: text.to_owned(),
+            lang: None,
+            silence_before: Duration::from_millis(100),
+        };
+        let mut stt = ScriptedStt::new(
+            vec![utterance(" "), utterance("oui")],
+            Duration::from_millis(100),
+            Duration::from_millis(100),
+        );
+        let out = stt.accept(&vec![0.0; 1_000 * MS]).unwrap();
+        assert_eq!(texts(&out), [("oui", false), ("oui", true)]);
+    }
+
+    #[test]
+    #[should_panic(expected = "too long for a script")]
+    fn a_silence_too_long_to_count_is_refused() {
+        let _ = ScriptedStt::new(
+            vec![ScriptedUtterance {
+                text: "jamais".to_owned(),
+                lang: None,
+                silence_before: Duration::MAX,
+            }],
+            Duration::from_millis(100),
+            Duration::from_millis(100),
+        );
     }
 
     #[test]

@@ -163,7 +163,7 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 | HUD animation | ≤ 30 fps, frozen when hidden | §6.5 |
 | Telemetry tick | every 1 s, only while the HUD is visible | §6.7 |
 | Log rotation | 10 MB, JSON Lines, 5 files kept (the one being written included) | §6.6; files kept decided by the user, 2026-12-04 |
-| Test time limit (nextest) | 30 s per test, then killed; 150 s for the ignored real llama-server test (ADR-0013's 120 s start + 30 s); 90 s for the ignored speech recognition model tests (a 17.5 s load and up to four replayed files under load) | decided by the user, 2026-12-04; exceptions JAR-72, JAR-96 (proposed) |
+| Test time limit (nextest) | 30 s per test, then killed; 150 s for the ignored real llama-server test (ADR-0013's 120 s start + 30 s); 90 s for the ignored real recognition tests, JAR-96 (the model's load, 17.5 s under load, plus the decoding of up to four replayed files) | decided by the user, 2026-12-04; exceptions JAR-72 and JAR-96 (decided 2026-12-06) |
 | Secret Service connection (Linux) | 5 s, then an error | decided by the user, 2026-12-04 (JAR-63) |
 | Events kept for a subscriber that falls behind | 1,024, then `Lagged(n)` | decided by the user, 2026-12-05, from NATS's .NET default ([ADR-0027](docs/decisions/ADR-0027-bounded-event-bus.md)) |
 | A turn's engine events waiting for the orchestrator | 32, then the loop waits (raced with the cancel) | chosen 2026-12-06 from Tokio's tutorial on bounded channels, at the user's request to follow published practice (`ENGINE_EVENTS_KEPT`, [ADR-0029](docs/decisions/ADR-0029-bounded-engine-queues.md)) |

@@ -82,6 +82,11 @@ impl StreamingTransducer {
     /// samples into a ring, and cpal's `realtime` feature would put it in
     /// a real-time class, which ADR-0034 rules out.
     ///
+    /// The raise lasts as long as the thread, even when the model then
+    /// fails to load: call it on a thread of its own, never on a pool
+    /// thread such as tokio's `spawn_blocking`, which would go on running
+    /// other work above other programs.
+    ///
     /// No warm-up follows: 3 s of silence decoded after loading gained 0.06
     /// to 0.1 s on the first partial text at rest, and nothing on the
     /// sentence, for 3.3 s of processor time at each load (JAR-96).
@@ -93,8 +98,8 @@ impl StreamingTransducer {
     /// [ADR-0034]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0034-voice-models.md
     /// [ADR-0035]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0035-speech-engine-voices-and-priority.md
     pub fn load(models_dir: &Path, priority: &dyn ThreadPriority) -> Result<Self, SttError> {
-        raise_voice_thread(priority);
         let files = TransducerFiles::in_dir(&models_dir.join(STT_MODEL_ID))?;
+        raise_voice_thread(priority);
         Self::open(&files, &TransducerSettings::NEMOTRON)
     }
 
@@ -439,9 +444,10 @@ mod tests {
     }
 
     #[test]
-    fn load_raises_the_thread_before_reading_the_model_of_the_manifest() {
+    fn load_raises_the_thread_once_the_files_are_found_before_the_model_loads() {
         let models = tempfile::tempdir().unwrap();
         let priority = CountingPriority::default();
+        let raised = || priority.0.load(std::sync::atomic::Ordering::SeqCst);
         let error = StreamingTransducer::load(models.path(), &priority).unwrap_err();
         assert_eq!(
             error,
@@ -449,9 +455,18 @@ mod tests {
                 path: models.path().join(STT_MODEL_ID)
             }
         );
-        // Raised before the model is looked for, so before ONNX Runtime
-        // would start its threads.
-        assert_eq!(priority.0.load(std::sync::atomic::Ordering::SeqCst), 1);
+        // No model, no raise: the thread stays as it was.
+        assert_eq!(raised(), 0);
+        // Files that sherpa-onnx refuses: raised before it read them, so
+        // before ONNX Runtime would start its threads.
+        let dir = models.path().join(STT_MODEL_ID);
+        std::fs::create_dir(&dir).unwrap();
+        for name in ["encoder.onnx", "decoder.onnx", "joiner.onnx", "tokens.txt"] {
+            std::fs::write(dir.join(name), b"not a model").unwrap();
+        }
+        let error = StreamingTransducer::load(models.path(), &priority).unwrap_err();
+        assert!(matches!(error, SttError::Refused { .. }), "{error}");
+        assert_eq!(raised(), 1);
     }
 
     #[test]

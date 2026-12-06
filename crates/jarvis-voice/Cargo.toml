@@ -59,5 +59,10 @@ tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }
 toml.workspace = true
 
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+# The clock tick of `/proc/self/stat` in the idle cost test of the speech
+# recognition model (JAR-96).
+rustix = { version = "1.1", features = ["param"] }
+
 [lints]
 workspace = true
