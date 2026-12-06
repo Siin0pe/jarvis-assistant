@@ -23,6 +23,7 @@ mod speech;
 mod state;
 mod turn;
 mod voice;
+mod wait;
 
 pub use config::OrchestratorConfig;
 pub use ports::{Clock, Profiles};
@@ -67,6 +68,8 @@ impl std::fmt::Debug for Orchestrator {
 struct Running {
     turn_id: TurnId,
     cancel: DropGuard,
+    /// Cancelled by `speech.stop`: the turn's wait is no longer said aloud.
+    hush: CancellationToken,
     task: JoinHandle<()>,
 }
 
@@ -126,9 +129,13 @@ impl Orchestrator {
     }
 
     /// Silences the current answer without stopping the turn
-    /// (`speech.stop`).
+    /// (`speech.stop`): the voice first (§6.1, 100 ms), then the turn's
+    /// spoken wait announcement, which stays unsaid.
     pub async fn stop_speech(&self) {
         self.voice.stop().await;
+        if let Some(current) = self.running.lock().await.as_ref() {
+            current.hush.cancel();
+        }
     }
 
     /// The session so far: its turns, the running one included.
@@ -176,6 +183,9 @@ impl Orchestrator {
         );
 
         let cancel = CancellationToken::new();
+        let hush = CancellationToken::new();
+        // Before the engine starts: a plan it announces at once is seen.
+        let seen = self.bus.subscribe();
         // Every log line of the turn carries its id (ENF-10): the engine
         // starts its work inside the span, the relay runs in it. At the
         // `ERROR` level, so that a level filter (`RUST_LOG=warn`) keeps it;
@@ -192,11 +202,14 @@ impl Orchestrator {
             voice: Arc::clone(&self.voice),
             lang,
             cancel: cancel.clone(),
+            hush: hush.clone(),
+            seen,
         };
         let task = relay.spawn(stream, span);
         *running = Some(Running {
             turn_id: turn_id.clone(),
             cancel: cancel.drop_guard(),
+            hush,
             task,
         });
         turn_id
@@ -223,6 +236,7 @@ impl Orchestrator {
             turn_id,
             cancel,
             task,
+            ..
         } = running;
         cancel.disarm().cancel();
         self.voice.stop().await;

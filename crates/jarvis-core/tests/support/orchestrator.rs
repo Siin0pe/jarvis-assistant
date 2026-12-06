@@ -178,6 +178,7 @@ pub(crate) fn kind(event: &Event) -> &'static str {
     match event {
         Event::TurnStarted { .. } => "started",
         Event::TurnDelta { .. } => "delta",
+        Event::TurnWorking => "working",
         Event::ToolCall { .. } => "call",
         Event::ToolResult { .. } => "result",
         Event::UiShow { .. } => "ui",

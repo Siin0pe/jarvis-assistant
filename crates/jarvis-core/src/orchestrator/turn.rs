@@ -1,23 +1,28 @@
 //! One running turn: relays the engine's events to the bus, keeps the turn
 //! up to date in the session, and sends the answer to the voice sentence by
-//! sentence (spec §6.2, steps 3 to 7). Every turn ends with `turn.ended`,
-//! even when its task panics.
+//! sentence (spec §6.2, steps 3 to 7), and announces a wait that lasts
+//! (JAR-115). Every turn ends with `turn.ended`, even when its task panics.
 
 use std::sync::Arc;
 use std::time::Instant;
 
 use futures::StreamExt;
 use futures::stream::BoxStream;
-use jarvis_protocol::{EngineEvent, Event, Lang, LatencyStats, TurnId, TurnStatus, VoiceLink};
+use jarvis_protocol::{
+    EngineEvent, Event, EventEnvelope, Lang, LatencyStats, NoticeLevel, TurnId, TurnStatus,
+    VoiceLink,
+};
 use parking_lot::Mutex;
+use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 use tracing::Instrument;
 
 use super::speech::SpeechFilter;
 use super::state::Shared;
+use super::wait::{self, Due, WaitAnnouncer};
 use crate::clock;
-use crate::events::EventBus;
+use crate::events::{Delivery, EventBus};
 use crate::sentence::SentenceSplitter;
 use crate::ui_show;
 
@@ -37,6 +42,22 @@ pub(super) struct Relay {
     pub(super) lang: Lang,
     /// The turn's token: once cancelled, nothing more is spoken.
     pub(super) cancel: CancellationToken,
+    /// Cancelled by `speech.stop`: the wait is no longer said aloud.
+    pub(super) hush: CancellationToken,
+    /// The bus, subscribed before the engine started: the relay learns
+    /// there of a plan announced by the permission gate, which never goes
+    /// through the engine's stream.
+    pub(super) seen: broadcast::Receiver<EventEnvelope>,
+}
+
+/// What woke the relay up.
+enum Wake {
+    /// The engine's next event; `None` when its stream ended.
+    Engine(Option<EngineEvent>),
+    /// An announcement of the wait is due.
+    Due(Due),
+    /// An event on the bus.
+    Seen(Result<EventEnvelope, RecvError>),
 }
 
 /// What a turn has said aloud so far.
@@ -86,14 +107,48 @@ impl Relay {
 
     /// Relays the engine's stream until its `Done`, then publishes
     /// `turn.ended`.
-    async fn run(self, mut stream: BoxStream<'static, EngineEvent>) {
+    async fn run(mut self, mut stream: BoxStream<'static, EngineEvent>) {
         let mut sentences = SentenceSplitter::new();
         let mut speech = TurnSpeech::default();
         let mut first_token_ms = None;
-        let log = &self.log;
-        while let Some(event) = stream.next().await {
+        let mut wait = WaitAnnouncer::new(tokio::time::Instant::now());
+        let mut seen_open = true;
+        // One timer for the turn, moved to each new deadline.
+        let timer = tokio::time::sleep(wait::SILENT_AFTER);
+        tokio::pin!(timer);
+        loop {
+            let due = wait.next();
+            if let Some((at, _)) = due
+                && timer.deadline() != at
+            {
+                timer.as_mut().reset(at);
+            }
+            // The engine first: an event that came with a deadline wins.
+            let wake = tokio::select! {
+                biased;
+                event = stream.next() => Wake::Engine(event),
+                () = &mut timer, if due.is_some() => {
+                    Wake::Due(due.map_or(Due::Silent, |(_, due)| due))
+                }
+                seen = self.seen.recv(), if seen_open => Wake::Seen(seen),
+            };
+            let event = match wake {
+                Wake::Engine(Some(event)) => event,
+                Wake::Engine(None) => break,
+                Wake::Due(due) => {
+                    wait.done(due);
+                    self.announce(due);
+                    continue;
+                }
+                Wake::Seen(seen) => {
+                    seen_open = self.on_seen(&mut wait, seen);
+                    continue;
+                }
+            };
+            let log = &self.log;
             match event {
                 EngineEvent::TextDelta(text) => {
+                    wait.text(tokio::time::Instant::now());
                     first_token_ms.get_or_insert_with(|| log.elapsed_ms());
                     log.shared.lock().append(&log.turn_id, &text);
                     let ready = sentences.feed(&text);
@@ -103,6 +158,9 @@ impl Relay {
                     }
                 }
                 EngineEvent::ToolUse(call) => {
+                    if wait.tool_called() {
+                        log.publish(Event::TurnWorking);
+                    }
                     let view = ui_show::is_ui_show(&call).then(|| ui_show::view(&call));
                     log.shared.lock().record_call(&log.turn_id, call.clone());
                     log.publish(Event::ToolCall { call });
@@ -143,11 +201,61 @@ impl Relay {
             }
         }
         // The engine broke its contract: the stream ended without `Done`.
-        log.end(
+        self.log.end(
             TurnStatus::Failed,
             first_token_ms,
             Some("the engine stopped without ending the turn".to_owned()),
         );
+    }
+
+    /// Publishes an announcement of the wait that is due, unless the turn
+    /// was cancelled; the spoken one also needs the speech not stopped, and
+    /// is only shown while the answers are not spoken (EF-14).
+    fn announce(&self, due: Due) {
+        if self.cancel.is_cancelled() {
+            return;
+        }
+        match due {
+            Due::Silent => self.log.publish(Event::TurnWorking),
+            Due::Spoken if self.hush.is_cancelled() => {}
+            Due::Spoken => {
+                let delivery = if self.log.shared.lock().config.voice_output {
+                    Delivery::Spoken
+                } else {
+                    Delivery::Shown
+                };
+                tracing::debug!(turn_id = %self.log.turn_id.as_str(), "the wait is announced");
+                self.log.bus.notify(
+                    NoticeLevel::Info,
+                    wait::spoken_text(self.lang).to_owned(),
+                    delivery,
+                );
+            }
+        }
+    }
+
+    /// Follows the bus for a plan of this turn. Returns whether to keep
+    /// reading it. Behind by more than the bus keeps, the relay cannot know
+    /// what was said: the spoken announcement is off (fails closed).
+    fn on_seen(&self, wait: &mut WaitAnnouncer, seen: Result<EventEnvelope, RecvError>) -> bool {
+        match seen {
+            Ok(envelope) => {
+                if matches!(envelope.event, Event::ToolPlan { .. })
+                    && envelope.turn_id.as_ref() == Some(&self.log.turn_id)
+                    && wait.plan_announced()
+                    && !self.cancel.is_cancelled()
+                {
+                    self.log.publish(Event::TurnWorking);
+                }
+                true
+            }
+            Err(RecvError::Lagged(_)) => {
+                wait.hush();
+                true
+            }
+            // The relay's log holds a sender: the bus cannot close first.
+            Err(RecvError::Closed) => false,
+        }
     }
 
     /// Speaks a sentence, without its Markdown, when the voice is on and
