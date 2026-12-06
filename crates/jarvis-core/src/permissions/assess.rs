@@ -16,8 +16,8 @@ use super::rules::Rules;
 
 mod folders;
 
-pub(super) use folders::Folders;
 use folders::Place;
+pub(super) use folders::{FolderKey, Folders};
 
 /// A call assessed: what the plan shows of it, or why it is refused.
 #[derive(Debug, Clone, PartialEq)]
@@ -227,10 +227,11 @@ mod tests {
         protected: &[PathBuf],
         resolver: &dyn PathResolver,
     ) -> Assessed {
+        let protected: Vec<_> = protected.iter().map(|f| FolderKey::new(f)).collect();
         let folders = Folders {
-            data: Path::new("/data/jarvis"),
-            forbidden: &[PathBuf::from("/real/secret/vault")],
-            protected,
+            data: &FolderKey::new(Path::new("/data/jarvis")),
+            forbidden: &[FolderKey::new(Path::new("/real/secret/vault"))],
+            protected: &protected,
         };
         assess(call, policy, settings.0, &settings.1, &folders, resolver)
     }

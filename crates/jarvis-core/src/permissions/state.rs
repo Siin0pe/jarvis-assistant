@@ -3,11 +3,11 @@
 
 use std::borrow::Cow;
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::Path;
 
 use jarvis_protocol::{PermissionSettings, PluginId, ToolCall, ToolPolicy};
 
-use super::assess;
+use super::assess::{self, FolderKey};
 use super::ports::PathResolver;
 use super::rules::Rules;
 
@@ -18,11 +18,13 @@ pub(super) struct State {
     pub(super) settings: PermissionSettings,
     /// The settings' rules, compiled.
     pub(super) rules: Rules,
-    /// The settings' protected folders, canonical. The data folder is not
-    /// one of them: it is refused, never asked (ADR-0028).
-    pub(super) protected: Vec<PathBuf>,
-    /// The folders the user forbids, canonical: refused, never asked.
-    pub(super) forbidden: Vec<PathBuf>,
+    /// The settings' protected folders, canonical and folded once. The
+    /// data folder is not one of them: it is refused, never asked
+    /// (ADR-0028).
+    pub(super) protected: Vec<FolderKey>,
+    /// The folders the user forbids, canonical and folded once: refused,
+    /// never asked.
+    pub(super) forbidden: Vec<FolderKey>,
     /// The tools of the enabled plugins.
     pub(super) policies: HashMap<(PluginId, String), ToolPolicy>,
 }
@@ -43,13 +45,19 @@ impl State {
     }
 }
 
-/// The canonical `folders`. Blocking: it resolves paths on the file system.
+/// The keys of `folders`, canonical and folded, built when the settings
+/// change so that a call folds only its own path. Blocking: it resolves
+/// paths on the file system.
 pub(super) fn canonical_folders(
     resolver: &dyn PathResolver,
     folders: &[String],
-) -> std::io::Result<Vec<PathBuf>> {
+) -> std::io::Result<Vec<FolderKey>> {
     folders
         .iter()
-        .map(|folder| resolver.canonicalize(folder).map(PathBuf::from))
+        .map(|folder| {
+            resolver
+                .canonicalize(folder)
+                .map(|canonical| FolderKey::new(Path::new(&canonical)))
+        })
         .collect()
 }

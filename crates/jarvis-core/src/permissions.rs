@@ -13,7 +13,7 @@ mod state;
 
 use std::collections::HashMap;
 use std::convert::Infallible;
-use std::path::PathBuf;
+use std::path::Path;
 use std::sync::Arc;
 
 use arc_swap::ArcSwap;
@@ -58,7 +58,7 @@ struct Inner {
     store: Arc<dyn PermissionStore>,
     /// The Jarvis data folder, canonical: a path in it is refused, whatever
     /// the settings say and the user answers (ADR-0028).
-    data_dir: Arc<PathBuf>,
+    data_dir: Arc<assess::FolderKey>,
     /// The current state: read without a lock (a review takes a snapshot
     /// and keeps it), replaced at once by a change.
     state: ArcSwap<State>,
@@ -89,7 +89,9 @@ impl PermissionGate {
         data_dir: &str,
         settings: PermissionSettings,
     ) -> std::io::Result<Self> {
-        let data_dir = Arc::new(PathBuf::from(resolver.canonicalize(data_dir)?));
+        let data_dir = Arc::new(assess::FolderKey::new(Path::new(
+            &resolver.canonicalize(data_dir)?,
+        )));
         let protected = canonical_folders(resolver.as_ref(), &settings.protected_folders)?;
         let forbidden = canonical_folders(resolver.as_ref(), &settings.forbidden_folders)?;
         let rules = Rules::compile(&settings.rules)
