@@ -118,6 +118,8 @@ The chat client, `LlamaClient` in `jarvis-model`, sends `/v1/chat/completions` w
 
 The `SentenceSplitter` in `jarvis-core` groups the answer's text deltas into sentences for `tts.speak` (EF-04): a sentence ends at `.`, `!`, `?` or `…` (or a run of them) with its closing quotes once whitespace follows, or at a line break so list items are spoken one by one; numbers, addresses, French and English abbreviations, initials and list numbers do not end one. It releases a sentence as soon as the next character arrives, so it adds no other wait before the first word (ENF-01).
 
+First word heard (ENF-01, JAR-112, built): measured on the injected `Clock` from the end of speech that `voice.final` carries (the turn's start for a typed request) to the turn's `tts.started`, the voice's first sound. When the sound comes while the turn runs, `turn.ended` carries it in its `LatencyStats`; when it comes after the turn ended, the turn is recorded again with it. `first_token_ms` and `total_ms` are timed on the monotonic clock from the turn's start, not on the injected one. `crates/jarvis-core/tests/first_word.rs` checks it end to end, over the real `AgentLoop`, a scripted model and the mock voice, with each step taking its own time on a manual clock, so a measure from any other origin gives another value. `telemetry.tick`'s `lastFirstWordMs` is not filled yet (no telemetry tick is published).
+
 | Setting | Value (spec §6.2) |
 |---|---|
 | Max steps per turn | 12, then Jarvis says what it did and what is left |
