@@ -1,4 +1,5 @@
-//! Signals for the voice tests and the CPU example: noise and its level.
+//! Signals for the voice tests and the CPU example: noise, its level, and
+//! recordings read from WAV files.
 //! Shared through `#[path]`.
 
 #![allow(dead_code, reason = "each file uses a different part of the helpers")]
@@ -25,4 +26,17 @@ pub(crate) fn noise(len: usize, rms: f32) -> Vec<f32> {
 #[expect(clippy::cast_precision_loss, reason = "short test signals")]
 pub(crate) fn rms(x: &[f32]) -> f32 {
     (x.iter().map(|v| v * v).sum::<f32>() / x.len() as f32).sqrt()
+}
+
+/// The samples of a 16 kHz mono WAV file.
+///
+/// # Panics
+///
+/// If the file cannot be read or is at another rate.
+#[allow(clippy::expect_used, reason = "test helper")]
+pub(crate) fn recording(path: &std::path::Path) -> Vec<f32> {
+    let wave =
+        sherpa_onnx::Wave::read(path.to_str().expect("UTF-8 path")).expect("the recording reads");
+    assert_eq!(wave.sample_rate(), jarvis_voice::SAMPLE_RATE.cast_signed());
+    wave.samples().to_vec()
 }

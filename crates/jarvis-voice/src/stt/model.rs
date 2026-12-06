@@ -137,8 +137,8 @@ pub struct TransducerSettings {
 }
 
 impl TransducerSettings {
-    /// The settings of [`STT_MODEL_ID`] proposed by the bench (JAR-85,
-    /// `docs/research/stt-bench.md`) and by [ADR-0034], point 1:
+    /// The settings of [`STT_MODEL_ID`] measured by the bench (JAR-85,
+    /// `docs/research/stt-bench.md`) and decided by [ADR-0034], point 1:
     ///
     /// - 3 threads: RTF 0.71 at rest, 0.82 under a load of 4 cores with the
     ///   voice above it (0.91 with 2 threads);
@@ -203,14 +203,11 @@ mod tests {
 
     #[test]
     fn the_model_is_listed_in_the_manifest() {
-        let manifest: toml::Table =
-            toml::from_str(include_str!("../../../../models.lock")).unwrap();
-        let listed = manifest["models"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|model| model["id"].as_str() == Some(STT_MODEL_ID));
-        assert!(listed, "{STT_MODEL_ID} is not in models.lock");
+        let manifest = jarvis_models::Manifest::bundled().unwrap();
+        assert!(
+            manifest.model(STT_MODEL_ID).is_ok(),
+            "{STT_MODEL_ID} is not in models.lock"
+        );
     }
 
     #[test]

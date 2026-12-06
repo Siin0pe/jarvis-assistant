@@ -147,6 +147,18 @@ impl ScriptedStt {
     }
 }
 
+impl ScriptedStt {
+    /// Ends the utterance under way, if one started, and waits for the next.
+    fn drop_current(&mut self) -> Option<ScriptedUtterance> {
+        let started = self.phase != Phase::Waiting;
+        self.phase = Phase::Waiting;
+        self.in_phase = 0;
+        started
+            .then(|| self.script.pop_front().map(|(utterance, _)| utterance))
+            .flatten()
+    }
+}
+
 fn first_words(text: &str, n: usize) -> String {
     text.split_whitespace()
         .take(n)
@@ -188,26 +200,20 @@ impl SttEngine for ScriptedStt {
             Phase::Ending => Some(usize::MAX),
         };
         let out = heard
-            .and_then(|n| self.script.pop_front().map(|(done, _)| (done, n)))
-            .map(|(done, n)| Transcript {
+            .zip(self.drop_current())
+            .map(|(n, done)| Transcript {
                 text: first_words(&done.text, n),
                 is_final: true,
                 lang: done.lang,
             })
             .into_iter()
             .collect();
-        self.phase = Phase::Waiting;
-        self.in_phase = 0;
         Ok(out)
     }
 
     fn reset(&mut self) {
         self.resets += 1;
-        if self.phase != Phase::Waiting {
-            self.script.pop_front();
-        }
-        self.phase = Phase::Waiting;
-        self.in_phase = 0;
+        self.drop_current();
     }
 }
 

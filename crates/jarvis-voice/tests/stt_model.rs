@@ -22,6 +22,9 @@ use jarvis_voice::{
     SAMPLE_RATE, STT_MODEL_ID, StreamingTransducer, SttEngine, SystemPriority, Transcript,
 };
 
+#[path = "support/audio.rs"]
+mod audio;
+
 const CORPUS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../jarvis-bench/corpus/ci");
 
 /// 20 ms, as the microphone gives them.
@@ -44,12 +47,8 @@ fn transducer() -> StreamingTransducer {
     StreamingTransducer::load(dir.parent().unwrap(), &SystemPriority).unwrap()
 }
 
-#[allow(clippy::unwrap_used, reason = "test helper")]
 fn wav(name: &str) -> Vec<f32> {
-    let path = Path::new(CORPUS).join(name);
-    let wave = sherpa_onnx::Wave::read(path.to_str().unwrap()).unwrap();
-    assert_eq!(wave.sample_rate(), SAMPLE_RATE.cast_signed());
-    wave.samples().to_vec()
+    audio::recording(&Path::new(CORPUS).join(name))
 }
 
 /// Feeds `samples` in blocks of `block`, then 1.5 s of silence (more than
@@ -57,12 +56,9 @@ fn wav(name: &str) -> Vec<f32> {
 /// audio; returns every transcript in order.
 #[allow(clippy::unwrap_used, reason = "test helper")]
 fn replay(engine: &mut impl SttEngine, samples: &[f32], block: usize) -> Vec<Transcript> {
-    let mut out = Vec::new();
-    for piece in samples.chunks(block) {
-        out.extend(engine.accept(piece).unwrap());
-    }
     let silence = vec![0.0; SAMPLE_RATE as usize * 3 / 2];
-    for piece in silence.chunks(FRAME) {
+    let mut out = Vec::new();
+    for piece in samples.chunks(block).chain(silence.chunks(FRAME)) {
         out.extend(engine.accept(piece).unwrap());
     }
     out.extend(engine.finish().unwrap());
@@ -173,5 +169,4 @@ fn a_loaded_engine_costs_no_processor_time_at_rest() {
     // tick. It checks that the engine owns no busy thread, not ENF-02,
     // which is judged on the target machines, not on the reference one.
     assert!(used <= Duration::from_millis(60), "{used:?} in 2 s at rest");
-    drop(engine);
 }
