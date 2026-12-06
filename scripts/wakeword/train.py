@@ -160,6 +160,21 @@ class Sets:
         return torch.from_numpy(np.concatenate(xs)), torch.from_numpy(np.concatenate(ys))
 
 
+def device_of(model) -> str:
+    return str(next(model.parameters()).device)
+
+
+def pick_device(device: str) -> str:
+    """`auto`: CUDA when torch sees a GPU, else the CPU."""
+    import torch
+
+    if device == "auto":
+        return "cuda" if torch.cuda.is_available() else "cpu"
+    if device == "cuda" and not torch.cuda.is_available():
+        raise DataError("--device cuda, but torch sees no GPU (a CPU build of torch?)")
+    return device
+
+
 def evaluate(model, sets: Sets, final: bool = False) -> dict:
     """Recall, close words accepted and false wakes; on the selection half, or the test half when `final`."""
     import torch
@@ -167,8 +182,11 @@ def evaluate(model, sets: Sets, final: bool = False) -> dict:
     with torch.no_grad():
 
         def scores(x: np.ndarray) -> np.ndarray:
-            out = [model(torch.from_numpy(np.ascontiguousarray(x[i : i + 4096]))) for i in range(0, len(x), 4096)]
-            return torch.cat(out).numpy().ravel() if out else np.zeros(0, np.float32)
+            dev = device_of(model)
+            out = [
+                model(torch.from_numpy(np.ascontiguousarray(x[i : i + 4096])).to(dev)) for i in range(0, len(x), 4096)
+            ]
+            return torch.cat(out).cpu().numpy().ravel() if out else np.zeros(0, np.float32)
 
         pos, neg = (sets.positive_test, sets.negative_test) if final else (sets.positive_select, sets.negative_select)
         positive, negative, stream = scores(pos), scores(neg), scores(sets.validation)
@@ -190,7 +208,7 @@ def sequence(model, optimizer, sets, rng, steps, lr, max_negative_weight, first:
     for step in range(steps):
         for group in optimizer.param_groups:
             group["lr"] = learning_rate(step, steps, steps // 5, steps // 3, lr)
-        x, y = sets.batch(rng)
+        x, y = (t.to(device_of(model)) for t in sets.batch(rng))
         with torch.no_grad():
             p = model(x).squeeze(1)
         keep = ((y == 0) & (p >= 0.001)) | ((y == 1) & (p < 0.999))  # only what is still wrong counts
@@ -221,7 +239,7 @@ def best(history: list) -> dict:
     return min(history, key=lambda h: (h["false_wakes_per_hour"], -h["recall"]))
 
 
-def run(data: Path, out: Path, steps: int, threads: int, seed: int) -> dict:
+def run(data: Path, out: Path, steps: int, threads: int, seed: int, device: str = "cpu") -> dict:
     """Trains, exports `out` (ONNX: input (batch, 16, 96) → score (batch, 1)) and writes its report next to it."""
     import torch
 
@@ -229,7 +247,8 @@ def run(data: Path, out: Path, steps: int, threads: int, seed: int) -> dict:
     torch.set_num_threads(threads)
     rng = np.random.default_rng(seed)
     sets = Sets(data / "features")
-    model = network()
+    device = pick_device(device)
+    model = network().to(device)
     optimizer = torch.optim.Adam(model.parameters(), lr=LR)
     history: list[dict] = []
     wall, cpu = time.time(), time.process_time()
@@ -244,6 +263,7 @@ def run(data: Path, out: Path, steps: int, threads: int, seed: int) -> dict:
     seconds = {"wall": round(time.time() - wall, 1), "cpu": round(time.process_time() - cpu, 1)}
     chosen = best(history)
     model.load_state_dict(chosen["state"])
+    model.cpu()  # the export and the final measure on the CPU, where Jarvis runs it
     model.eval()
     check_room(1_000_000, data)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -260,6 +280,7 @@ def run(data: Path, out: Path, steps: int, threads: int, seed: int) -> dict:
     report = {
         "steps": [steps, steps // 10, steps // 10],
         "threads": threads,
+        "device": device,
         "seed": seed,
         "seconds": seconds,
         "train_windows": {k: len(v) for k, v in sets.train.items()},

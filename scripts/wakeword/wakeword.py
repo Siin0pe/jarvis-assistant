@@ -9,6 +9,7 @@
     python scripts/wakeword/wakeword.py personal --recordings out.zip  # the human's takes (then train)
     python scripts/wakeword/wakeword.py verifier              # the personal verifier
     python scripts/wakeword/wakeword.py evaluate              # recall and false wakes on the human's takes
+    python scripts/wakeword/wakeword.py build --synthetic s.zip --recordings out.zip --out run1  # all, on the tower
     python scripts/wakeword/wakeword.py status
 
 Everything goes to `JARVIS_WAKEWORD_DATA` (default
@@ -202,7 +203,7 @@ def cmd_feature_models(args: argparse.Namespace) -> None:
 def cmd_train(args: argparse.Namespace) -> None:
     from train import run
 
-    report = run(args.data, args.data / "model" / "jarvis.onnx", args.steps, args.threads, args.seed_train)
+    report = run(args.data, args.data / "model" / "jarvis.onnx", args.steps, args.threads, args.seed_train, args.device)
     print(f"  {report['seconds']}, chosen {report['chosen']}, test {report['test']}")
 
 
@@ -263,6 +264,73 @@ def cmd_evaluate(args: argparse.Namespace) -> None:
     print(f"  details, with each false wake's time: {args.data / 'personal' / 'evaluation.json'}")
 
 
+def cmd_build(args: argparse.Namespace) -> None:
+    """The whole training in one command, for the tower: synthetic zip(s) and the kit's zip in,
+    the two .onnx, their SHA-256 and the report on the held-out real takes out."""
+    import time
+
+    import personal
+    from common import sha256_file
+    from feature_models import FEATURE_MODELS
+    from features import FEATURES_ID
+    from train import pick_device, run
+
+    out = args.out
+    data = out / "data"
+    if data.exists() and any(data.iterdir()):
+        raise DataError(f"{data} is not empty: give a new --out folder")
+    device = pick_device(args.device)
+    stages: dict[str, float] = {}
+
+    def stage(name: str, t0: float) -> None:
+        stages[name] = round(time.time() - t0, 1)
+        print(f"== {name}: {stages[name]} s", flush=True)
+
+    t0 = time.time()
+    for archive in args.synthetic:
+        personal.extract(archive, data)
+    missing = [
+        n
+        for n in ("positive_train", "negative_train", "background_train", "positive_test", "background_validation")
+        if not (data / "features" / f"{n}.npy").is_file()
+    ]
+    if missing:
+        raise DataError(f"the synthetic zip lacks features/{', '.join(missing)}.npy")
+    stage("unzip", t0)
+    t0 = time.time()
+    root = personal.unpack(args.recordings, data / "personal" / "raw")
+    rows = personal.prepare(root, data / "personal", personal.SileroVad(), personal.Parakeet(args.threads))
+    features = personal.personal_features(data, args.threads, args.rounds, args.seed)
+    stage("recordings", t0)
+    t0 = time.time()
+    main = run(data, out / "jarvis.onnx", args.steps, args.threads, args.seed, device)
+    stage("train", t0)
+    t0 = time.time()
+    verifier = personal.train_verifier(data, out / "jarvis-verifier.onnx", device=device)
+    stage("verifier", t0)
+    t0 = time.time()
+    evaluation = personal.evaluate(data, args.threads, out / "jarvis.onnx", out / "jarvis-verifier.onnx")
+    stage("evaluate", t0)
+    sums = {name: sha256_file(out / name) for name in ("jarvis.onnx", "jarvis-verifier.onnx")}
+    (out / "SHA256SUMS").write_text("".join(f"{h}  {n}\n" for n, h in sums.items()), encoding="utf-8")
+    report = {
+        "device": device,
+        "seconds": stages,
+        "sha256": sums,
+        "feature_models": {"id": FEATURES_ID, "sha256": FEATURE_MODELS},
+        "takes": personal.summary(rows),
+        "dropped": [{"id": r["id"], "reason": r["reason"]} for r in rows if not r["kept"]],
+        "personal_features": features,
+        "main": {k: v for k, v in main.items() if k != "history"},
+        "verifier": verifier,
+        "evaluation": evaluation,
+    }
+    (out / "report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    keys = [k for k in evaluation if k.startswith(("recall_", "close_words_", "false_wakes_per_hour_"))]
+    print(json.dumps({k: evaluation[k] for k in keys} | {"ambient_hours": evaluation["ambient_hours"]}, indent=2))
+    print(f"{out / 'jarvis.onnx'}, {out / 'jarvis-verifier.onnx'}, SHA256SUMS and report.json written")
+
+
 def cmd_status(args: argparse.Namespace) -> None:
     for sub in ("venv", "downloads", "background", "references", "clips", "features"):
         print(f"{sub}: {folder_size(args.data / sub) / 1e6:.0f} MB")
@@ -312,6 +380,7 @@ def parser() -> argparse.ArgumentParser:
     t.add_argument("--steps", type=int, default=50_000, help="steps of the first sequence (default %(default)s)")
     t.add_argument("--threads", type=int, default=2)
     t.add_argument("--seed-train", type=int, default=1)
+    t.add_argument("--device", choices=["auto", "cuda", "cpu"], default="cpu")
     t.set_defaults(run=cmd_train)
     c = sub.add_parser("check", help="transcribe a sample per engine with Parakeet")
     c.add_argument("--per-engine", type=int, default=40)
@@ -328,6 +397,16 @@ def parser() -> argparse.ArgumentParser:
     e = sub.add_parser("evaluate", help="recall and false wakes on the human's held-out takes and room hour")
     e.add_argument("--threads", type=int, default=2)
     e.set_defaults(run=cmd_evaluate)
+    b = sub.add_parser("build", help="the whole training in one command (the tower): zips in, .onnx and report out")
+    b.add_argument("--synthetic", type=Path, nargs="+", required=True, help="the synthetic zip(s) of JAR-124")
+    b.add_argument("--recordings", type=Path, required=True, help="the recording kit's out.zip")
+    b.add_argument("--out", type=Path, required=True, help="a new folder for the data, models and report")
+    b.add_argument("--device", choices=["auto", "cuda", "cpu"], default="auto")
+    b.add_argument("--steps", type=int, default=50_000, help="steps of the first sequence (default %(default)s)")
+    b.add_argument("--rounds", type=int, default=10, help="augmented windows per real training take")
+    b.add_argument("--threads", type=int, default=4)
+    b.add_argument("--seed", type=int, default=1)
+    b.set_defaults(run=cmd_build)
     s = sub.add_parser("status", help="sizes against the budget, and clip counts")
     s.set_defaults(run=cmd_status)
     return p
