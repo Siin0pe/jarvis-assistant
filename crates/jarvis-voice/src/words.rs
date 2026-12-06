@@ -8,8 +8,23 @@
 //! Kobi's bench (`kobi-bench`, same author). The numbers are spelled by
 //! [`num2words`]; only the tokenization of digit groups is ours.
 
+use caseless::Caseless;
 use jarvis_protocol::Lang;
 use num2words::Num2Words;
+use unicode_normalization::UnicodeNormalization;
+use unicode_normalization::char::is_combining_mark;
+
+/// `text` case folded and without accents: the Unicode canonical caseless
+/// match (`caseless` for the case folding, `unicode-normalization` for
+/// NFD), then without its combining marks. The echo filter (JAR-104) and the
+/// wake word's call rule (JAR-95) compare words folded this way.
+pub(crate) fn fold(text: &str) -> String {
+    text.nfd()
+        .default_case_fold()
+        .nfd()
+        .filter(|c| !is_combining_mark(*c))
+        .collect()
+}
 
 /// Normalizes `text` into words: lower case, no punctuation, apostrophes and
 /// hyphens as separators, numbers spelled out in `lang`.

@@ -2,19 +2,14 @@
 //! [`normalize_words`] (numbers spelled out, punctuation left out), with
 //! case and accents left out too.
 //!
-//! The text goes through the Unicode canonical caseless match (`caseless`
-//! for the case folding, `unicode-normalization` for NFD), then loses its
-//! combining marks, so « Été », « été » and « ete » are one word, whether an
-//! accent is composed or not. It is folded before it is cut into words, so a
-//! combining mark never cuts a word, and each word again after, as spelled
-//! numbers carry accents (« zéro »).
+//! The text goes through [`fold`], so « Été », « été » and « ete » are one
+//! word, whether an accent is composed or not. It is folded before it is cut
+//! into words, so a combining mark never cuts a word, and each word again
+//! after, as spelled numbers carry accents (« zéro »).
 
-use caseless::Caseless;
 use jarvis_protocol::Lang;
-use unicode_normalization::UnicodeNormalization;
-use unicode_normalization::char::is_combining_mark;
 
-use crate::words::normalize_words;
+use crate::words::{fold, normalize_words};
 
 /// The words of `text`, written in `lang`, case folded, without accents,
 /// numbers spelled out, in order.
@@ -22,15 +17,6 @@ pub(crate) fn words(text: &str, lang: Lang) -> Vec<String> {
     normalize_words(&fold(text), lang)
         .iter()
         .map(|word| fold(word))
-        .collect()
-}
-
-/// `text` case folded and without accents.
-fn fold(text: &str) -> String {
-    text.nfd()
-        .default_case_fold()
-        .nfd()
-        .filter(|c| !is_combining_mark(*c))
         .collect()
 }
 

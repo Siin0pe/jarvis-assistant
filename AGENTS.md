@@ -196,6 +196,7 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 | Wake word score threshold | 0.5 | proposed (JAR-90): openWakeWord's default threshold; to be confirmed by the human with the personal verifier |
 | Wake word sensitivity (`wakeThreshold`, 0 to 100) | a score of at least `1 - wakeThreshold / 100` wakes Jarvis; 50 (the default) is the 0.5 above, 0 never wakes | JAR-94 (`WakeSensitivity`): maps the spec's 0 to 100 sensitivity onto that threshold, no new number |
 | Wake word false wakes allowed when training | 0.2 per hour, on held-out background | proposed (JAR-90): `target_false_positives_per_hour` of openWakeWord's `examples/custom_model.yml`; to be confirmed by the human |
+| Call rule's longest request | 200 characters when « Jarvis » does not open the sentence, 400 when it does; past it, a doubt | JAR-95, **proposed**: Kobi's `QUESTION_CARACTERES` and `QUESTION_CARACTERES_APPEL` (KOB-237), on the same recognizer and machine; to be confirmed by the human |
 | Voice buffers | loudspeaker ring 100 ms (§6.1's stop budget); microphone ring 1 s while the listening thread is busy, then the newest audio is dropped and counted; speech detection history 22.7 s (1.2 s before speech + 20 s of speech + 500 ms of silence + the microphone ring) | proposed in JAR-110 ([ADR-0038](docs/decisions/ADR-0038-voice-service-client.md)), to be confirmed by the human |
 
 ## Code rules
