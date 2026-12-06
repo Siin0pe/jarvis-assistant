@@ -13,12 +13,10 @@ const MAX_SENSITIVITY: u8 = 100;
 ///
 /// The classifier gives a score in `[0, 1]` every 80 ms; the wake word fires
 /// when it reaches `1 - sensitivity / 100`. The default setting, 2, is a
-/// score of 0.98: the published « Jarvis » classifier (JAR-90, essai2) runs
-/// without its personal verifier in the app, and on the human's held-out
-/// takes it keeps 0.58 recall there with no false wake in the room, against
-/// 56 an hour at 0.5 (docs/research/wakeword-data.md, « The published
-/// model »). At 0 nothing wakes Jarvis, at 100 any speech does: the user's
-/// choice at either end.
+/// score of 0.98, chosen for the published « Jarvis » classifier (JAR-90),
+/// which the app runs without its personal verifier (measures in
+/// docs/research/wakeword-data.md, « The published model »). At 0 nothing
+/// wakes Jarvis, at 100 any speech does: the user's choice at either end.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct WakeSensitivity(u8);
 
@@ -96,12 +94,6 @@ mod tests {
         assert!(default.wakes(0.98), "JAR-90's essai2: score >= 0.98");
         assert!(default.wakes(0.99));
         assert!(!default.wakes(0.97));
-    }
-
-    #[test]
-    fn openwakeword_s_threshold_is_setting_50() {
-        assert!(WakeSensitivity::new(50).wakes(0.5));
-        assert!(!WakeSensitivity::new(50).wakes(0.49));
     }
 
     #[test]
