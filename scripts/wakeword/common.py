@@ -121,6 +121,44 @@ def download(url: str, dest: Path, size: int, sha256: str, data: Path) -> Path:
     return dest
 
 
+def resumable_download(url: str, dest: Path, size: int, digest: str, data: Path, algo: str = "sha256") -> Path:
+    """Downloads a large file to `dest`, resuming a cut download, checked by size and `algo` digest.
+
+    The bytes go to `dest` + `.part`; a run that stops keeps it, and the next asks the server for the
+    rest (an HTTP range). A server that answers with the whole file instead restarts it. The digest is
+    the source's own (SHA-256, or MD5 where the source publishes only that); the file takes its name
+    only once checked.
+    """
+    if dest.is_file() and dest.stat().st_size == size:
+        return dest  # checked before it was renamed
+    part = dest.with_name(dest.name + ".part")
+    have = part.stat().st_size if part.is_file() else 0
+    if have > size:
+        part.unlink()
+        have = 0
+    check_room(size - have, data)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    headers = {"User-Agent": USER_AGENT} | ({"Range": f"bytes={have}-"} if have else {})
+    with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=TIMEOUT_SECONDS) as response:
+        if have and response.status != 206:
+            have = 0  # the server ignored the range: start again
+        with part.open("ab" if have else "wb") as f:
+            for block in iter(lambda: response.read(1 << 20), b""):
+                have += len(block)
+                if have > size:
+                    raise DataError(f"{url}: more than the {size} bytes expected")
+                f.write(block)
+            f.flush()
+            os.fsync(f.fileno())
+    with part.open("rb") as f:
+        got = hashlib.file_digest(f, algo).hexdigest()
+    if have != size or got != digest:
+        part.unlink(missing_ok=True)
+        raise DataError(f"{url}: got {have} bytes with {algo} {got}, expected {size} and {digest}")
+    part.replace(dest)
+    return dest
+
+
 def to_mono_16k(samples: np.ndarray, rate: int) -> np.ndarray:
     """Float samples (any channels) to 16 kHz mono float32."""
     from math import gcd

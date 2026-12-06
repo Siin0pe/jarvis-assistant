@@ -10,6 +10,7 @@
     python scripts/wakeword/wakeword.py verifier              # the personal verifier
     python scripts/wakeword/wakeword.py evaluate              # recall and false wakes on the human's takes
     python scripts/wakeword/wakeword.py build --synthetic s.zip --recordings out.zip --out run1  # all, on the tower
+    python scripts/wakeword/wakeword.py negatives --out negatives  # ~100 h of real speech, music, noise
     python scripts/wakeword/wakeword.py status
 
 Everything goes to `JARVIS_WAKEWORD_DATA` (default
@@ -305,11 +306,27 @@ def cmd_build(args: argparse.Namespace) -> None:
     if missing:
         raise DataError(f"the synthetic zip lacks features/{', '.join(missing)}.npy")
     stage("unzip", t0)
+    negatives_report = None
+    if args.negatives is not None:
+        from negatives import run as prepare_negatives
+
+        t0 = time.time()
+        negatives_report = prepare_negatives(args.negatives, args.jobs, 1)
+        stage("negatives", t0)
     t0 = time.time()
     rows, features = personal.run(data, args.recordings, args.threads, args.rounds, args.seed)
     stage("recordings", t0)
     t0 = time.time()
-    main = run(data, out / "jarvis.onnx", args.steps, args.threads, args.seed, device, args.max_negative_weight)
+    main = run(
+        data,
+        out / "jarvis.onnx",
+        args.steps,
+        args.threads,
+        args.seed,
+        device,
+        args.max_negative_weight,
+        args.negatives,
+    )
     stage("train", t0)
     t0 = time.time()
     verifier_report = verifier.train_verifier(data, out / "jarvis-verifier.onnx", device=device)
@@ -327,6 +344,7 @@ def cmd_build(args: argparse.Namespace) -> None:
         "takes": personal.summary(rows),
         "dropped": [{"id": r["id"], "reason": r["reason"]} for r in rows if not r["kept"]],
         "personal_features": features,
+        "negatives_hours": negatives_report,
         "main": {k: v for k, v in main.items() if k != "history"},
         "verifier": verifier_report,
         "evaluation": evaluation,
@@ -334,7 +352,15 @@ def cmd_build(args: argparse.Namespace) -> None:
     (out / "report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     keys = [k for k in evaluation if k.startswith(("recall_", "close_words_", "false_wakes_per_hour_"))]
     print(json.dumps({k: evaluation[k] for k in keys} | {"ambient_hours": evaluation["ambient_hours"]}, indent=2))
+    print("thresholds (synthetic test positives, held-out real negatives):")
+    print(json.dumps(main["thresholds"]["for_target"], indent=2))
     print(f"{out / 'jarvis.onnx'}, {out / 'jarvis-verifier.onnx'}, SHA256SUMS and report.json written")
+
+
+def cmd_negatives(args: argparse.Namespace) -> None:
+    from negatives import run as prepare_negatives
+
+    print(json.dumps(prepare_negatives(args.out, args.jobs, args.threads, args.corpora, args.keep_downloads), indent=2))
 
 
 def cmd_status(args: argparse.Namespace) -> None:
@@ -420,7 +446,21 @@ def parser() -> argparse.ArgumentParser:
     b.add_argument("--threads", type=int, default=4)
     b.add_argument("--seed", type=int, default=1)
     b.add_argument("--max-negative-weight", type=float, default=MAX_NEGATIVE_WEIGHT)
+    b.add_argument(
+        "--negatives",
+        type=Path,
+        help="a folder for the real negatives (negatives.py): downloaded and turned into features the first "
+        "time, with resume, then reused by every build",
+    )
+    b.add_argument("--jobs", type=int, default=4, help="processes for the real negatives' features")
     b.set_defaults(run=cmd_build)
+    n = sub.add_parser("negatives", help="download real speech, music and noise and compute their features")
+    n.add_argument("--out", type=Path, required=True, help="the negatives folder (resumed when run again)")
+    n.add_argument("--corpora", nargs="+", help="corpus ids of negatives.py (default: all)")
+    n.add_argument("--jobs", type=int, default=4, help="feature processes")
+    n.add_argument("--threads", type=int, default=1, help="inference threads per process")
+    n.add_argument("--keep-downloads", action="store_true")
+    n.set_defaults(run=cmd_negatives)
     s = sub.add_parser("status", help="sizes against the budget, and clip counts")
     s.set_defaults(run=cmd_status)
     return p

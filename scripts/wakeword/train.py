@@ -137,7 +137,7 @@ def stream_windows(stream: np.ndarray) -> np.ndarray:
 class Sets:
     """The feature files of `features`, in memory."""
 
-    def __init__(self, features: Path):
+    def __init__(self, features: Path, negatives: Path | None = None):
         def load(name: str, required: bool = True) -> np.ndarray:
             path = features / f"{name}.npy"
             if not path.is_file():
@@ -158,7 +158,7 @@ class Sets:
             x = np.asarray(load(f"{name}_train", required=False), np.float32)
             if len(x):
                 self.train[name] = x
-        real = negative_features(features / "negatives")
+        real = negative_features(negatives or features / "negatives")
         if len(real["train"]):  # the real speech, music and noise of `negatives.py` join the background
             self.train["background"] = np.concatenate([np.asarray(self.train["background"], np.float16), real["train"]])
         self.batch_sizes = {k: n for k, n in (BATCH | PERSONAL_BATCH).items() if k in self.train}
@@ -331,6 +331,7 @@ def run(
     seed: int,
     device: str = "cpu",
     max_negative_weight: float = MAX_NEGATIVE_WEIGHT,
+    negatives: Path | None = None,
 ) -> dict:
     """Trains, exports `out` (ONNX: input (batch, 16, 96) → score (batch, 1)) and writes its report next to it."""
     import torch
@@ -338,7 +339,7 @@ def run(
     torch.manual_seed(seed)
     torch.set_num_threads(threads)
     rng = np.random.default_rng(seed)
-    sets = Sets(data / "features")
+    sets = Sets(data / "features", negatives)
     device = pick_device(device)
     model = network().to(device)
     optimizer = torch.optim.Adam(model.parameters(), lr=LR)
