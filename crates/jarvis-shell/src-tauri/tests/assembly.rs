@@ -1,7 +1,8 @@
 //! Jarvis assembled by the shell (JAR-62): a typed request goes through the
 //! real orchestrator, agent loop, model client and model server manager to
 //! a fake llama-server, and its answer comes back on the bus. A missing
-//! required service stops the start with a message that names it.
+//! required service stops the start with a message that names it; a voice
+//! that fails to start shows in `voice.health` and typing still works.
 
 #![allow(
     clippy::unwrap_used,
@@ -18,10 +19,12 @@ use std::time::Duration;
 use async_trait::async_trait;
 use jarvis_model::{LaunchSpec, Launcher, ProcessExit, ServerProcess};
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Event, EventEnvelope, ModelHealth, TurnStatus,
+    Command, CommandError, CommandOutcome, CoreSettings, Event, EventEnvelope, ModelHealth,
+    TurnStatus, VoiceHealth,
 };
 use jarvis_shell_lib::Jarvis;
 use jarvis_storage::DataDir;
+use jarvis_voice::{ListeningParts, SpeechParts, VoiceParts, VoiceStartError};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
 use tokio::sync::broadcast::Receiver;
@@ -167,8 +170,30 @@ fn setup() -> Setup {
     }
 }
 
+/// A voice whose models are not installed: it never starts. CI machines
+/// have no sound device, so every test runs with it.
+#[derive(Debug)]
+struct NoVoiceModels;
+
+impl VoiceParts for NoVoiceModels {
+    fn speech(&self, _settings: &CoreSettings) -> Result<SpeechParts, VoiceStartError> {
+        Err(VoiceStartError::NoVoice(
+            "the fake voice is not installed".to_owned(),
+        ))
+    }
+
+    fn listening(&self) -> Result<ListeningParts, VoiceStartError> {
+        Err(VoiceStartError::Manifest("the fake detector".to_owned()))
+    }
+}
+
 fn assemble(setup: &Setup) -> anyhow::Result<Jarvis> {
-    Jarvis::assemble(&setup.data, &setup.program, Arc::new(FakeLlama))
+    Jarvis::assemble(
+        &setup.data,
+        &setup.program,
+        Arc::new(FakeLlama),
+        Arc::new(NoVoiceModels),
+    )
 }
 
 /// The start error as shown to the user: every context, outermost first.
@@ -177,12 +202,22 @@ fn start_error(setup: &Setup) -> String {
 }
 
 #[tokio::test]
-async fn a_typed_request_gets_its_answer_end_to_end() {
+async fn a_typed_request_gets_its_answer_end_to_end_while_the_voice_failed() {
     let setup = setup();
     let jarvis = assemble(&setup).unwrap();
     let mut events = jarvis.bus().subscribe();
 
     jarvis.start().await.unwrap();
+    // The voice that failed says why, and the model starts all the same.
+    let voice = until(&mut events, |event| {
+        matches!(event, Event::VoiceHealth { .. }).then(|| event.clone())
+    })
+    .await;
+    assert!(
+        matches!(&voice, Event::VoiceHealth { health: VoiceHealth::Failed { reason } }
+            if reason.contains("not installed")),
+        "{voice:?}"
+    );
     until_health(&mut events, &ModelHealth::Ready).await;
 
     let outcome = jarvis
@@ -276,7 +311,8 @@ async fn the_voice_output_survives_a_restart() {
 #[tokio::test]
 async fn the_shortcuts_commands_reach_the_assembled_core() {
     // What a shortcut sends (JAR-108): the orchestrator owns them, and the
-    // voice stand-in accepts them, so a press is never refused.
+    // voice accepts them even when it did not start, so a press is never
+    // refused.
     let setup = setup();
     let jarvis = assemble(&setup).unwrap();
     for command in [
@@ -351,14 +387,25 @@ fn an_unopenable_database_is_named() {
 /// Waits until the bus publishes `health` for the model server: the
 /// orchestrator, relaying the same updates, knows it too by then.
 async fn until_health(events: &mut Receiver<EventEnvelope>, health: &ModelHealth) {
+    until(events, |event| {
+        matches!(event, Event::ModelHealth { health: h } if h == health).then_some(())
+    })
+    .await;
+}
+
+/// The first event `wanted` picks, within 10 s.
+async fn until<T>(
+    events: &mut Receiver<EventEnvelope>,
+    mut wanted: impl FnMut(&Event) -> Option<T>,
+) -> T {
     tokio::time::timeout(Duration::from_secs(10), async {
         loop {
             let envelope = events.recv().await.unwrap();
-            if matches!(&envelope.event, Event::ModelHealth { health: h } if h == health) {
-                break;
+            if let Some(found) = wanted(&envelope.event) {
+                break found;
             }
         }
     })
     .await
-    .unwrap_or_else(|_| panic!("the model never became {health:?}"));
+    .expect("the event never came")
 }

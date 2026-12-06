@@ -22,13 +22,16 @@ jarvis-models.workspace = true
 arc-swap.workspace = true
 sherpa-onnx.workspace = true
 thiserror.workspace = true
+# The `VoiceLink` port is an async trait (JAR-110).
+async-trait.workspace = true
 # Stops playback: `AudioOutput::play` checks it (JAR-100, JAR-101).
 tokio-util.workspace = true
 tracing.workspace = true
 # The speaker's queue, locked by `speak` and `stop` (JAR-101).
 parking_lot.workspace = true
-# Latest-value channel of the sound levels (`VoiceLink::levels`).
-tokio = { workspace = true, features = ["sync"] }
+# Latest-value channel of the sound levels (`VoiceLink::levels`), the voice
+# events, and the voice service's blocking start (`spawn_blocking`, JAR-110).
+tokio = { workspace = true, features = ["sync", "rt"] }
 # Microphone capture on every system: WASAPI, ALSA, Core Audio (JAR-92).
 cpal = "0.18"
 # Wait-free single-producer single-consumer ring between the audio callback
@@ -69,7 +72,7 @@ anyhow.workspace = true
 proptest.workspace = true
 tempfile.workspace = true
 # Drops a speaker from an async task (JAR-121).
-tokio = { workspace = true, features = ["macros", "rt"] }
+tokio = { workspace = true, features = ["macros", "rt", "time"] }
 toml.workspace = true
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
