@@ -1,6 +1,6 @@
 # ADR-0025: sherpa-onnx linked statically, its libraries checked in CI
 
-- Status: Accepted
+- Status: Accepted; its bullet leaving `ort` out is superseded by [ADR-0040](ADR-0040-ort-release-candidate-for-the-wake-word.md) once ADR-0040 is accepted
 - Date: 2026-12-05
 - Tickets: JAR-81 (question 8 of the voice spike JAR-42)
 

@@ -4,7 +4,7 @@ openWakeWord's chain: 16 kHz audio → `melspectrogram.onnx` (32 bands, a frame
 every 10 ms, then x/10 + 2) → `embedding_model.onnx` (windows of 76 frames
 every 8, one vector of 96 values every 80 ms) → the wake word model, which
 reads the last 16 vectors. Only that last model is trained (JAR-90); the two
-first come from openWakeWord v0.5.1, as `models.lock` pins them.
+first are Jarvis's own build of openWakeWord v0.5.1's (`feature_models.py`).
 
 Outputs, under `<data>/features/`, in the shapes openWakeWord's `train.py`
 reads:
@@ -31,18 +31,19 @@ from numpy.lib.stride_tricks import sliding_window_view
 
 from augment import Backgrounds, augment
 from common import MODELS, SAMPLE_RATE, DataError, check_room, read_jsonl, read_wav, sha256_file
+from feature_models import FEATURE_MODELS
 from sources import speaker
 
-OWW_MODELS = {
-    "melspectrogram.onnx": "ba2b0e0f8b7b875369a2c89cb13360ff53bac436f2895cced9f479fa65eb176f",
-    "embedding_model.onnx": "70d164290c1d095d1d4ee149bc5e00543250a7316b59f31d056cff7bd3075c1f",
-}
-"""SHA-256 of openWakeWord v0.5.1's feature models, as in `models.lock` (`openwakeword-hey-jarvis`)."""
+FEATURES_ID = "jarvis-wakeword-features"
+"""`models.lock` entry of the two feature models Jarvis builds (`feature_models.py`, ADR-0037): equal to
+openWakeWord v0.5.1's on the same input, from Apache-2.0 and BSD-2-Clause sources only."""
 
 WINDOW_SAMPLES = 32_000
 """2 s: openWakeWord's `total_length` for a clip of about 1.25 s or less (median + 750 ms, 2 s at least),
 which gives exactly 16 vectors."""
 FRAMES, EMB = 16, 96
+STREAM_CHUNK, STREAM_MEL_SAMPLES = 1280, 1760
+"""openWakeWord's live chunk (80 ms) and the samples its mel reads for it (the chunk and 3 hops more)."""
 BACKGROUND_STEP = 6
 """Background windows every 6 vectors (0.48 s): two windows 80 ms apart share 15 vectors of 16, so a denser step
 adds disk and little else."""
@@ -51,13 +52,13 @@ adds disk and little else."""
 class OwwFeatures:
     """Mel spectrogram then embeddings, as openWakeWord's `AudioFeatures` computes them."""
 
-    def __init__(self, threads: int, models: Path = MODELS / "openwakeword-hey-jarvis"):
+    def __init__(self, threads: int, models: Path = MODELS / FEATURES_ID):
         import onnxruntime as ort
 
-        for name, sha in OWW_MODELS.items():
+        for name, sha in FEATURE_MODELS.items():
             path = models / name
             if not path.is_file() or sha256_file(path) != sha:
-                raise DataError(f"{path}: missing or not openWakeWord v0.5.1 (install `openwakeword-hey-jarvis`)")
+                raise DataError(f"{path}: missing or not the pinned build (run `wakeword.py feature-models`)")
         opts = ort.SessionOptions()
         opts.intra_op_num_threads = threads
         opts.inter_op_num_threads = 1
@@ -73,9 +74,30 @@ class OwwFeatures:
         if n <= 0:
             return np.zeros((0, EMB), np.float32)
         windows = sliding_window_view(spec, 76, axis=0)[::8].transpose(0, 2, 1)[:, :, :, None].astype(np.float32)
+        return self._embed(windows)
+
+    def _embed(self, windows: np.ndarray) -> np.ndarray:
+        n = len(windows)
         return np.concatenate(
             [self.emb.run(None, {"input_1": windows[b : b + 256]})[0] for b in range(0, n, 256)]
         ).reshape(-1, EMB)
+
+    def streaming_embeddings(self, audio: np.ndarray) -> np.ndarray:
+        """Vectors (n, 96) as openWakeWord computes them live, and Jarvis after it: the mel of the last
+        1,760 samples every 1,280 (one call each, so each has its own 80 dB floor), 8 frames a call,
+        appended to a buffer that starts as 76 frames of ones; one vector per call from its last 76 frames."""
+        lead = STREAM_MEL_SAMPLES - STREAM_CHUNK
+        x = np.concatenate([np.zeros(lead, np.float32), (audio * 32767).astype(np.float32)])
+        n = (len(x) - lead) // STREAM_CHUNK
+        if n == 0:
+            return np.zeros((0, EMB), np.float32)
+        frames = [np.ones((76, 32), np.float32)]
+        for k in range(n):  # one call per chunk: batching them would share one 80 dB floor
+            piece = x[None, k * STREAM_CHUNK : k * STREAM_CHUNK + STREAM_MEL_SAMPLES]
+            frames.append(np.squeeze(self.mel.run(None, {"input": piece})[0]) / 10 + 2)
+        spec = np.concatenate(frames).astype(np.float32, copy=False)
+        windows = sliding_window_view(spec, 76, axis=0)[8::8].transpose(0, 2, 1)[:, :, :, None]
+        return self._embed(np.ascontiguousarray(windows))
 
 
 def held_out(path: Path) -> bool:
