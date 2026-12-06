@@ -11,7 +11,7 @@ use super::{Hearing, Read};
 use crate::echo::{EchoFilter, EchoSettings};
 use crate::speech::{SpeechDetector, SpeechDetectorSettings};
 use crate::stt::{
-    EndpointSettings, ScriptedStt, ScriptedUtterance, SttEngine, SttError, Transcript,
+    EndpointSettings, ScriptedStt, ScriptedUtterance, ShortStep, SttEngine, SttError, Transcript,
 };
 use crate::vad::{FRAME_SAMPLES, Frame, Vad};
 
@@ -46,12 +46,16 @@ impl SttEngine for Counting {
         self.inner.reset();
     }
 
-    fn transcribe_short(
-        &mut self,
-        take: &[f32],
-        lang: Lang,
-    ) -> Result<Option<Transcript>, SttError> {
-        self.inner.transcribe_short(take, lang)
+    fn start_short(&mut self, take: &[f32], lang: Lang) {
+        self.inner.start_short(take, lang);
+    }
+
+    fn step_short(&mut self) -> Result<ShortStep, SttError> {
+        self.inner.step_short()
+    }
+
+    fn cancel_short(&mut self) {
+        self.inner.cancel_short();
     }
 }
 
@@ -73,6 +77,24 @@ fn rig(text: &str, lang: Lang) -> Rig {
 
 /// [`rig`], the recognizer giving `lang`, `None` for none.
 fn rig_in(text: &str, lang: Option<Lang>) -> Rig {
+    rig_of(ScriptedStt::new(
+        vec![ScriptedUtterance {
+            text: text.to_owned(),
+            lang,
+            silence_before: Duration::from_millis(1_300),
+        }],
+        Duration::from_millis(200),
+        Duration::from_secs(30),
+    ))
+}
+
+/// A rig on the recognizer `inner`.
+fn rig_of(inner: ScriptedStt) -> Rig {
+    let accepted = Arc::new(AtomicUsize::new(0));
+    let engine = Counting {
+        inner,
+        accepted: Arc::clone(&accepted),
+    };
     let detector = SpeechDetector::new(
         Loud,
         &SpeechDetectorSettings {
@@ -81,19 +103,6 @@ fn rig_in(text: &str, lang: Option<Lang>) -> Rig {
         },
     )
     .unwrap();
-    let accepted = Arc::new(AtomicUsize::new(0));
-    let engine = Counting {
-        inner: ScriptedStt::new(
-            vec![ScriptedUtterance {
-                text: text.to_owned(),
-                lang,
-                silence_before: Duration::from_millis(1_300),
-            }],
-            Duration::from_millis(200),
-            Duration::from_secs(30),
-        ),
-        accepted: Arc::clone(&accepted),
-    };
     let settings = EndpointSettings::with_detector(&vad_settings());
     let filter = EchoFilter::new(EchoSettings::default()).unwrap();
     let hearing = Hearing::new(Box::new(engine), &settings, filter, Lang::Fr).unwrap();
@@ -274,4 +283,27 @@ fn a_mention_heard_by_the_wake_word_opens_nothing() {
     // Fed to be read, then forgotten: at rest again.
     assert!(rig.accepted.load(Ordering::SeqCst) > 0);
     assert!(!rig.hearing.wake_heard(&rig.detector));
+}
+
+#[test]
+fn a_short_answer_decoded_past_the_silence_limit_is_still_heard() {
+    // « oui » alone, with no text from the stream: its take is held 150
+    // blocks (4.8 s), longer than the silence after which the recognizer
+    // stops being fed (about 2.9 s), so feeding goes on until it is over.
+    let mut rig = rig_of(
+        ScriptedStt::new(
+            Vec::new(),
+            Duration::from_millis(200),
+            Duration::from_secs(30),
+        )
+        .hearing_short(&["oui"])
+        .holding_short(150),
+    );
+    let mut events = rig.read(2_000, false, true);
+    // The fake detector ends speech at once, not after Silero's 500 ms of
+    // silence the endpointer takes off: of 1 s of speech, the take reads
+    // the first 600 ms, a short word's length.
+    events.extend(rig.read(1_000, true, true));
+    events.extend(rig.read(10_000, false, true));
+    assert_eq!(texts(&events), ["final: oui"]);
 }

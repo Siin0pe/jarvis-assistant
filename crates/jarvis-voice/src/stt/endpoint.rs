@@ -12,9 +12,10 @@
 //!
 //! While Jarvis speaks or waits for an answer
 //! ([`Endpointer::recover_short_answers`]), speech that ends with no text is
-//! transcribed again on its own ([`ShortTake`]) when an utterance with text
+//! transcribed again on its own ([`ShortTake`](super::ShortTake)) when an utterance with text
 //! would end: « oui », « non » or « stop » said alone gives its
-//! `voice.final` (JAR-98).
+//! `voice.final` (JAR-98). The take is decoded a chunk per block while the
+//! stream goes on, so the listening thread never waits for it (JAR-126).
 //!
 //! [ADR-0034]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0034-voice-models.md
 
@@ -23,17 +24,15 @@ use std::time::Duration;
 use jarvis_protocol::{Lang, VoiceEvent};
 use tracing::debug;
 
+use self::utterance::{Limits, Utterance};
 use super::language::LanguageGuess;
 use super::model::TransducerSettings;
 use super::ports::{SttEngine, SttError};
-use super::short::ShortTake;
+use super::short::{Recovered, ShortRecovery};
 use crate::answer::JarvisVoice;
 use crate::silero::SileroVadSettings;
 use crate::speech::SpeechEvent;
 use crate::vad::{SAMPLE_RATE, samples_in};
-use utterance::{Limits, Utterance};
-
-mod utterance;
 
 /// The silences that end an utterance.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -152,8 +151,9 @@ pub struct Endpointer<E> {
     /// Whether the next block opens a new stream: at the start and after a
     /// [`reset`](Endpointer::reset).
     fresh: bool,
-    /// While short answers are recovered: the voice, and the last audio.
-    answers: Option<(JarvisVoice, ShortTake)>,
+    /// While short answers are recovered: the voice, the last audio and
+    /// the take being transcribed.
+    answers: Option<ShortRecovery>,
 }
 
 impl<E> std::fmt::Debug for Endpointer<E> {
@@ -196,11 +196,18 @@ impl<E: SttEngine> Endpointer<E> {
     /// counts (« stop » while Jarvis speaks; « oui », « non » and « stop »
     /// once he has finished). `None` stops it, and keeps no audio: call it
     /// with `None` when Jarvis neither speaks nor waits for an answer (the
-    /// « Je continue ? » card, the follow-up window).
+    /// « Je continue ? » card, the follow-up window); a take being
+    /// transcribed is then dropped. A take transcribed while the voice
+    /// changes is read with the voice it has once it is over.
     pub fn recover_short_answers(&mut self, voice: Option<JarvisVoice>) {
         match (voice, &mut self.answers) {
-            (Some(voice), Some((current, _))) => *current = voice,
-            (voice, answers) => *answers = voice.map(|voice| (voice, ShortTake::default())),
+            (Some(voice), Some(answers)) => answers.set_voice(voice),
+            (Some(voice), answers) => *answers = Some(ShortRecovery::new(voice)),
+            (None, answers) => {
+                if let Some(mut stopped) = answers.take() {
+                    stopped.cancel(&mut self.engine);
+                }
+            }
         }
     }
 
@@ -211,8 +218,8 @@ impl<E: SttEngine> Endpointer<E> {
     pub fn reset(&mut self) {
         self.engine.reset();
         self.utterance = Utterance::default();
-        if let Some((_, short)) = &mut self.answers {
-            short.clear();
+        if let Some(answers) = &mut self.answers {
+            answers.clear();
         }
         self.fresh = true;
     }
@@ -231,6 +238,14 @@ impl<E: SttEngine> Endpointer<E> {
     #[must_use]
     pub fn heard(&self) -> String {
         self.utterance.text()
+    }
+
+    /// Whether a short take is being transcribed (JAR-126): its text comes
+    /// in a later block, so the caller keeps feeding blocks, silence
+    /// included, until it is over.
+    #[must_use]
+    pub fn recovering(&self) -> bool {
+        self.answers.as_ref().is_some_and(ShortRecovery::under_way)
     }
 
     /// The recognizer it feeds.
@@ -255,12 +270,15 @@ impl<E: SttEngine> Endpointer<E> {
             Ok(transcripts) => transcripts,
             Err(error) => {
                 self.engine.reset();
+                if let Some(answers) = &mut self.answers {
+                    answers.clear();
+                }
                 self.reopen(block.end);
                 return Err(error);
             }
         };
-        if let Some((_, short)) = &mut self.answers {
-            short.push(block.samples, block.end);
+        if let Some(answers) = &mut self.answers {
+            answers.push(block.samples, block.end);
         }
         for transcript in transcripts {
             self.utterance.take(transcript, block.end);
@@ -268,7 +286,24 @@ impl<E: SttEngine> Endpointer<E> {
         for &event in block.speech {
             self.utterance.hear(event, &self.limits);
         }
+        if let Some(given) = self.step_recovery(block) {
+            return given;
+        }
+        let recovering = self.recovering();
+        if !recovering {
+            self.utterance.retry_resumed();
+        }
         match self.ending(block.end) {
+            // A request the stream heard ends: a take still under way is
+            // dropped with the stream (`finish`).
+            Some(Ending::Close(end)) => {
+                if let Some(answers) = &mut self.answers {
+                    answers.cancel(&mut self.engine);
+                }
+                self.close(end, block).map(Some)
+            }
+            // The take decides first: the utterance stays as it is.
+            _ if recovering => Ok(None),
             None => Ok(None),
             // The recognizer keeps its audio: it gave no text that could
             // leak, and a reset would drop the audio it has not decoded
@@ -280,41 +315,51 @@ impl<E: SttEngine> Endpointer<E> {
                 self.reopen(block.end);
                 Ok(None)
             }
-            Some(Ending::Close(end)) => self.close(end, block).map(Some),
-            Some(Ending::Short(speech)) => self.recover_short(speech, block),
+            Some(Ending::Short(speech)) => {
+                self.utterance.short_tried = true;
+                let Some(answers) = &mut self.answers else {
+                    return Ok(None);
+                };
+                // Its first chunk in this block, as the stream's would be.
+                answers.start(&mut self.engine, speech, self.language.fallback());
+                self.step_recovery(block).unwrap_or(Ok(None))
+            }
         }
     }
 
-    /// The speech between the positions `speech` gave no text: transcribes
-    /// it again on its own and gives the short answer it says.
-    fn recover_short(
-        &mut self,
-        speech: std::ops::Range<u64>,
-        block: &Block<'_>,
-    ) -> Result<Option<VoiceEvent>, SttError> {
-        let Some((voice, short)) = &mut self.answers else {
-            return Ok(None);
-        };
-        self.utterance.short_tried = true;
+    /// Decodes one more chunk of the short take under way, and gives the
+    /// short answer it says once it is over: in the block that ends it, so
+    /// a « stop » cuts the voice as soon as its text is known (§6.2).
+    /// `None` while the take goes on, or when it gave no answer.
+    ///
+    /// Speech heard meanwhile does not drop the take: a cough or an echo
+    /// would otherwise cancel a « stop ». A request the stream heard
+    /// meanwhile wins over the answer (« non… mets plutôt un minuteur »),
+    /// and its text is kept.
+    fn step_recovery(&mut self, block: &Block<'_>) -> Option<Result<Option<VoiceEvent>, SttError>> {
+        let answers = self.answers.as_mut()?;
         let lang = self.language.fallback();
-        let end = speech.end;
-        let answer = match short.recover(&mut self.engine, *voice, lang, speech) {
-            Ok(None) => return Ok(None),
-            answer => answer,
+        let (answer, end) = match answers.step(&mut self.engine, lang) {
+            Ok(None) => return None,
+            Ok(Some(_)) if self.utterance.has_text() => return None,
+            Ok(Some(Recovered { answer, speech_end })) => (answer, speech_end),
+            Err(error) => {
+                // As for any error of the engine: the stream holds the
+                // same word, never let it come later.
+                self.engine.reset();
+                self.reopen(block.end);
+                return Some(Err(error));
+            }
         };
         // The stream holds the same word, not decoded yet: dropped, or its
-        // text would come later as a second `voice.final`. After a failure
-        // too, as for any error of the engine.
+        // text would come later as a second `voice.final`.
         self.engine.reset();
         self.reopen(block.end);
-        let Some(answer) = answer? else {
-            return Ok(None);
-        };
-        Ok(Some(VoiceEvent::Final {
+        Some(Ok(Some(VoiceEvent::Final {
             text: answer.word(lang).to_owned(),
             lang,
             speech_end_ms: ms_at(end, block),
-        }))
+        })))
     }
 
     /// Whether the utterance under way ends at `now`.
@@ -428,4 +473,7 @@ fn ms_at(position: u64, block: &Block<'_>) -> u64 {
 }
 
 #[cfg(test)]
+mod short_tests;
+#[cfg(test)]
 mod tests;
+mod utterance;

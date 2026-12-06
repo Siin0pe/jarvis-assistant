@@ -10,7 +10,8 @@
 //! the tests of the rest of the chain (feature `mock`). The [`Endpointer`]
 //! decides the end of each utterance and gives its `voice.final` (JAR-97). A short
 //! word said alone that the stream gave no text for is transcribed on its
-//! own ([`ShortTake`], JAR-98).
+//! own ([`ShortTake`], JAR-98), a chunk per block of the stream, so the
+//! listening thread never waits for it ([`ShortStep`], JAR-126).
 
 mod endpoint;
 mod language;
@@ -23,7 +24,7 @@ mod transducer;
 
 pub use endpoint::{Block, EndpointSettings, Endpointer};
 pub use model::{STT_MODEL_ID, TransducerFiles, TransducerSettings};
-pub use ports::{SttEngine, SttError, Transcript};
+pub use ports::{ShortStep, SttEngine, SttError, Transcript};
 #[cfg(any(test, feature = "mock"))]
 pub use scripted::{ScriptedStt, ScriptedUtterance};
 pub use short::ShortTake;

@@ -23,7 +23,7 @@ use std::time::{Duration, Instant};
 
 use jarvis_protocol::Lang;
 use jarvis_voice::{
-    JarvisVoice, SAMPLE_RATE, ShortAnswer, ShortTake, StreamingTransducer, SttEngine,
+    JarvisVoice, SAMPLE_RATE, ShortAnswer, ShortStep, ShortTake, StreamingTransducer, SttEngine,
     SystemPriority,
 };
 
@@ -79,6 +79,9 @@ struct Outcome {
     recovered: Option<ShortAnswer>,
     /// The time the recovery took.
     took: Duration,
+    /// The longest step of the recovery: the longest the listening thread
+    /// would wait for it in one block.
+    longest_step: Duration,
 }
 
 impl Outcome {
@@ -119,15 +122,31 @@ fn listen(
     let speech = 0..clip.len() as u64;
     let started = Instant::now();
     // Only when the stream gave no text, as the endpointer does.
-    let recovered = if texts.is_empty() {
-        take.recover(engine, voice, lang, speech).unwrap()
-    } else {
-        None
-    };
+    let mut longest_step = Duration::ZERO;
+    let mut heard = None;
+    if texts.is_empty()
+        && let Some(word) = take.word(speech)
+    {
+        engine.start_short(word, lang);
+        // A chunk per step, as the endpointer takes one per block.
+        loop {
+            let step = Instant::now();
+            let done = engine.step_short().unwrap();
+            longest_step = longest_step.max(step.elapsed());
+            if let ShortStep::Done(text) = done {
+                heard = text;
+                break;
+            }
+        }
+    }
+    let recovered = heard.and_then(|heard| {
+        ShortAnswer::read(&heard.text, heard.lang.unwrap_or(lang)).filter(|a| a.counts(voice))
+    });
     Outcome {
         stream: texts.pop(),
         recovered,
         took: started.elapsed(),
+        longest_step,
     }
 }
 
@@ -173,10 +192,11 @@ fn short_words_alone_are_recognized_and_short_noises_ignored() {
         let lang = speaker_lang(&path);
         let outcome = listen(&mut engine, &clip, JarvisVoice::Finished, lang);
         println!(
-            "{name:32} stream {:20} recovered {:12} in {:>5} ms",
+            "{name:32} stream {:20} recovered {:12} in {:>5} ms, longest step {:>4} ms",
             format!("{:?}", outcome.stream),
             format!("{:?}", outcome.recovered),
-            outcome.took.as_millis()
+            outcome.took.as_millis(),
+            outcome.longest_step.as_millis()
         );
         if outcome.stream.is_none() {
             times.push(outcome.took);

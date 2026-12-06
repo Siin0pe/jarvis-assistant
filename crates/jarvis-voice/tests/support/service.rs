@@ -9,9 +9,9 @@ use std::time::Duration;
 use jarvis_protocol::{AudioDevice, Lang, VoiceEvent, VoiceHealth};
 use jarvis_voice::{
     AudioBackend, AudioHistory, AudioOutput, CaptureError, FRAME_SAMPLES, Frame, InputDevice,
-    ListeningParts, OutputError, SampleSink, SharedSensitivity, Speech, SpeechEvent, SpeechParts,
-    StreamFormat, SttEngine, SttError, Transcript, TtsEngine, TtsError, Vad, VoiceParts,
-    VoiceStartError, WakeError, WakeWord,
+    ListeningParts, OutputError, SampleSink, SharedSensitivity, ShortStep, Speech, SpeechEvent,
+    SpeechParts, StreamFormat, SttEngine, SttError, Transcript, TtsEngine, TtsError, Vad,
+    VoiceParts, VoiceStartError, WakeError, WakeWord,
 };
 use parking_lot::Mutex;
 use tokio::sync::mpsc::UnboundedReceiver;
@@ -164,13 +164,13 @@ impl SttEngine for FakeRecognizer {
         self.said = false;
     }
 
-    fn transcribe_short(
-        &mut self,
-        _take: &[f32],
-        _lang: Lang,
-    ) -> Result<Option<Transcript>, SttError> {
-        Ok(None)
+    fn start_short(&mut self, _take: &[f32], _lang: Lang) {}
+
+    fn step_short(&mut self) -> Result<ShortStep, SttError> {
+        Ok(ShortStep::Done(None))
     }
+
+    fn cancel_short(&mut self) {}
 }
 
 /// Hears the wake word in any speech start.

@@ -145,6 +145,22 @@ An A/B on the same 74 s of real French speech, unpaced, 3 threads:
 
 **The replay explains the gap**: it fed the model 51 % more audio than the recording holds. The sherpa-onnx version is not the cause (1.11 against 1.14 with the same replay). Kobi's own 0.82 was a 10 s indicative run; his full bench gave 1.5 to 1.6 with two streams at once (one per meeting track), about 0.8 per stream, consistent with these numbers. Reading the result only after a decoded chunk, rather than after each 20 ms frame, changed nothing measurable.
 
+## A short take's recovery off the listening thread (JAR-126)
+
+JAR-98 transcribes a short word the stream gave no text for (« oui », « stop ») again on its own: the take said twice, then three times, in a fresh stream, about 3 to 4 s of audio per try. Decoded at once, it held the listening thread for seconds. Four ways were measured with `examples/short_recovery_cost.rs`: 74 s of real French speech fed at the microphone's pace (20 ms frames, 3 threads), a recovery asked at 10 s then every 15 s (5 takes from JAR-98's clips, both tries decoded, the worst case). « Lag » is how far the listening thread falls behind the microphone; « longest block » is the longest the thread spent on one 20 ms frame.
+
+| Way | Ambient load (9 to 13, other workers) | + `stress-ng --cpu 4` (load 17) |
+|---|---|---|
+| Stream alone | lag up to 7.4 s, longest block 2.7 s | lag up to 82 s (RTF about 2), longest block 3.1 s |
+| Inline (JAR-98) | recovery 7.2 s median; one block of **9.6 s** | recovery 20.7 s; one block of **21.2 s** |
+| Chunked: one chunk of the take per block | recovery 9.5 to 11.8 s median; longest block **2.3 to 2.5 s** | recovery 19.8 s; longest block 7.2 s |
+| Batched: as chunked, the take's chunk decoded with the stream's in one call (`decode_multiple_streams`) | recovery 10.9 s; longest block 2.6 s | recovery 21.2 s; longest block 4.4 s |
+| Second recognizer on its own thread (3 threads; 1 thread) | **+713 MB resident**, loads in 3.3 s; recovery 19.2 s (21.4 s with 1 thread) | recovery 30.5 s |
+
+No measure is at rest: other workers kept the load at 9 to 17 throughout, so every number is an estimate for this machine only (AGENTS.md, reference machine).
+
+**Chosen: chunked.** A chunk of the take costs what a chunk of the stream costs, so the listening thread never holds a block longer than the stream itself does, and it reads the microphone between them; a recovery takes about as long as inline. A second recognizer doubles the model in memory and competes for the same 4 cores: its recoveries took twice as long and the stream fell behind as much. Batching gave the same recovery time at ambient load and a shorter longest block under `stress-ng` in a single run; it needs the stream and the take decoded together inside `accept`, and stays a lead to measure again at rest.
+
 ## Left out
 
 - Whisper, Kyutai and Voxtral: eliminated by Kobi on this machine as too slow; not measured again.

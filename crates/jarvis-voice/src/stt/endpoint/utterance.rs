@@ -42,6 +42,9 @@ pub(super) struct Utterance {
     pub(super) lang: Option<Lang>,
     /// Whether its speech was already transcribed again on its own.
     pub(super) short_tried: bool,
+    /// Where speech heard after that started, the latest: it is tried on
+    /// its own in turn when the first take gave nothing (« non »… « non »).
+    pub(super) resumed: Option<u64>,
 }
 
 impl Utterance {
@@ -86,17 +89,35 @@ impl Utterance {
         }
     }
 
+    /// Once no short take is under way: speech that resumed after the
+    /// first one is tried on its own in turn, unless the stream heard a
+    /// request.
+    pub(super) fn retry_resumed(&mut self) {
+        if self.has_text() {
+            return;
+        }
+        if let Some(start) = self.resumed.take() {
+            self.start = Some(start);
+            self.short_tried = false;
+            if self.speaking {
+                self.speech_end = None;
+            }
+        }
+    }
+
     pub(super) fn hear(&mut self, event: SpeechEvent, limits: &Limits) {
         match event {
             // `from` reaches `pre_speech` back for the audio; the speech
             // itself began about `min_speech` before it was noticed.
             SpeechEvent::Start { detected_at, .. } => {
                 self.speaking = true;
-                self.start.get_or_insert(
-                    detected_at
-                        .saturating_sub(limits.detector_start)
-                        .max(self.opened),
-                );
+                let start = detected_at
+                    .saturating_sub(limits.detector_start)
+                    .max(self.opened);
+                self.start.get_or_insert(start);
+                if self.short_tried {
+                    self.resumed = Some(start);
+                }
             }
             SpeechEvent::End { at } => {
                 self.speaking = false;

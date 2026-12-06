@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use jarvis_protocol::Lang;
 
-use super::ports::{SttEngine, SttError, Transcript};
+use super::ports::{ShortStep, SttEngine, SttError, Transcript};
 use crate::vad::{SAMPLE_RATE, samples_in};
 
 /// One utterance of a [`ScriptedStt`]'s script.
@@ -51,15 +51,22 @@ pub struct ScriptedStt {
     in_phase: usize,
     accepted: usize,
     resets: usize,
-    /// What each call of [`SttEngine::transcribe_short`] hears, in order;
+    /// What each call of [`SttEngine::start_short`] hears, in order;
     /// an empty text is a take with no word.
     short_texts: VecDeque<String>,
-    /// The length of each take given to [`SttEngine::transcribe_short`].
+    /// The length of each take given to [`SttEngine::start_short`].
     short_takes: Vec<usize>,
     /// The language each take was given with.
     short_langs: Vec<Lang>,
-    /// Whether [`SttEngine::transcribe_short`] fails.
+    /// Whether the short takes fail, at the step that would end them.
     short_fails: bool,
+    /// Steps each short take stays [`ShortStep::Pending`], as a real
+    /// engine decodes a take a chunk per step.
+    short_hold: usize,
+    /// Steps left before the take under way is over, if one is.
+    short_left: Option<usize>,
+    /// Steps taken while a take was under way.
+    short_steps: usize,
 }
 
 impl ScriptedStt {
@@ -101,10 +108,13 @@ impl ScriptedStt {
             short_takes: Vec::new(),
             short_langs: Vec::new(),
             short_fails: false,
+            short_hold: 0,
+            short_left: None,
+            short_steps: 0,
         }
     }
 
-    /// What the next calls of [`SttEngine::transcribe_short`] hear, in
+    /// What the next calls of [`SttEngine::start_short`] hear, in
     /// order: an empty text is a take with no word, as is a call past them.
     #[must_use]
     pub fn hearing_short(mut self, texts: &[&str]) -> Self {
@@ -112,8 +122,18 @@ impl ScriptedStt {
         self
     }
 
-    /// Makes every call of [`SttEngine::transcribe_short`] fail, after
-    /// counting its take.
+    /// Keeps each short take [`ShortStep::Pending`] for `steps` calls of
+    /// [`SttEngine::step_short`] before it is over: a transcription that
+    /// holds, as the real one does for a chunk per step.
+    #[must_use]
+    pub const fn holding_short(mut self, steps: usize) -> Self {
+        self.short_hold = steps;
+        self
+    }
+
+    /// Makes every short take fail at the step that would end it (the
+    /// first, unless [`holding_short`](Self::holding_short) holds it),
+    /// after counting it.
     #[must_use]
     pub const fn failing_short(mut self) -> Self {
         self.short_fails = true;
@@ -121,17 +141,23 @@ impl ScriptedStt {
     }
 
     /// The length in samples of each take given to
-    /// [`SttEngine::transcribe_short`], in order.
+    /// [`SttEngine::start_short`], in order.
     #[must_use]
     pub fn short_takes(&self) -> &[usize] {
         &self.short_takes
     }
 
-    /// The language each take was given to [`SttEngine::transcribe_short`]
+    /// The language each take was given to [`SttEngine::start_short`]
     /// with, in order.
     #[must_use]
     pub fn short_langs(&self) -> &[Lang] {
         &self.short_langs
+    }
+
+    /// Calls of [`SttEngine::step_short`] while a take was under way.
+    #[must_use]
+    pub const fn short_steps(&self) -> usize {
+        self.short_steps
     }
 
     /// Samples received since it was made.
@@ -257,29 +283,44 @@ impl SttEngine for ScriptedStt {
     fn reset(&mut self) {
         self.resets += 1;
         self.drop_current();
+        self.short_left = None;
     }
 
-    fn transcribe_short(
-        &mut self,
-        take: &[f32],
-        lang: Lang,
-    ) -> Result<Option<Transcript>, SttError> {
+    fn start_short(&mut self, take: &[f32], lang: Lang) {
         self.short_langs.push(lang);
         self.short_takes.push(take.len());
+        self.short_left = Some(self.short_hold);
+    }
+
+    fn step_short(&mut self) -> Result<ShortStep, SttError> {
+        let Some(left) = self.short_left else {
+            return Ok(ShortStep::Done(None));
+        };
+        self.short_steps += 1;
+        if let Some(next) = left.checked_sub(1) {
+            self.short_left = Some(next);
+            return Ok(ShortStep::Pending);
+        }
+        self.short_left = None;
         if self.short_fails {
             return Err(SttError::InvalidSettings {
                 reason: "a scripted failure",
             });
         }
-        Ok(self
-            .short_texts
-            .pop_front()
-            .filter(|text| !text.is_empty())
-            .map(|text| Transcript {
-                text,
-                is_final: true,
-                lang: None,
-            }))
+        Ok(ShortStep::Done(
+            self.short_texts
+                .pop_front()
+                .filter(|text| !text.is_empty())
+                .map(|text| Transcript {
+                    text,
+                    is_final: true,
+                    lang: None,
+                }),
+        ))
+    }
+
+    fn cancel_short(&mut self) {
+        self.short_left = None;
     }
 }
 
