@@ -309,7 +309,7 @@ mod tests {
     #[test]
     #[should_panic(expected = "too long for a script")]
     fn a_silence_too_long_to_count_is_refused() {
-        let _ = ScriptedStt::new(
+        drop(ScriptedStt::new(
             vec![ScriptedUtterance {
                 text: "jamais".to_owned(),
                 lang: None,
@@ -317,7 +317,7 @@ mod tests {
             }],
             Duration::from_millis(100),
             Duration::from_millis(100),
-        );
+        ));
     }
 
     #[test]

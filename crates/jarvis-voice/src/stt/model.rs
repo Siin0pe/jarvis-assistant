@@ -65,7 +65,9 @@ impl TransducerFiles {
                 entry
                     .file_name()
                     .into_string()
-                    .map_err(|_| SttError::PathNotUtf8 { path: entry.path() })
+                    .map_err(|name| SttError::PathNotUtf8 {
+                        path: dir.join(name),
+                    })
             })
             .collect::<Result<_, _>>()?;
         let tokens = dir.join("tokens.txt");
