@@ -180,6 +180,17 @@ What it estimates:
 - **Under load the chain keeps up**: the CPU it takes does not change, no audio was dropped at equal priority or with the voice above, and each 32 ms read was handled in about 4 ms of wall time at equal priority.
 - Giving the wake word only detected speech brings the cost at rest without speech down to the detector's (1.8 % of one core), and keeps « Jarvis » said at the start of speech, since the wake word also reads the 1.2 s kept before it. Where people talk all the time it saves nothing: on meeting speech the gated chain took 6.8 % of one core, as much as the ungated one, and the wake word decodes up to 1.2 s at once at each start (peak 17 %). That run was measured again after a fix found in review (the wake word heard again the audio of a start close to the previous end), with the machine at 100 % CPU from other processes (load average 12, no compiler), so its stage shares are wall times inflated by waiting and it compares with the equal-priority row rather than the rest rows.
 
+### openWakeWord in place of the keyword spotter (JAR-94)
+
+The same bench, 6 December 2026, with Jarvis's wake word: `WakeListener` running openWakeWord's three models through `ort` (1 thread each), only on the speech Silero VAD v6.3 finds (`jarvis-bench chain idle --wake-models <dir> --gate speech`), with JAR-90's test classifier (recall 0.63, about 39 false wakes an hour: a test model, not the one Jarvis ships). 3 min per run, at rest under the bench lock, no compilation running; other workers kept the machine at 47 % CPU on average. Reports in `/root/.local/share/jarvis-bench/reports/jar-94` on the reference machine.
+
+| Run | Process CPU, mean / peak (% of one core) | Same, % of the 4 cores | Capture | Detector | Wake word | Speech starts / wakes |
+|---|--:|--:|--:|--:|--:|--:|
+| Meeting speech, 3 min | 5.66 % / 12.4 % | 1.42 % | 0.10 % | 1.60 % | 4.07 % | 36 / 5 |
+| Keyboard noise, 3 min | 1.83 % / 3.1 % | 0.46 % | 0.10 % | 1.49 % | 0 | 0 / 0 |
+
+An estimate on the reference machine, as above. Without speech the chain costs the detector's share; on continuous meeting speech the wake word adds about 4 % of one core. The 5 wakes on 3 min of meeting are the test classifier's false wakes, in line with its rate; the classifier trained on the human's machine replaces it.
+
 ### The voice stop (§6.1)
 
 | Load | Stops / cutting sound | `stop()` → last sample heard, median / p90 / max | 100 ms or more | Device periods lost | `stop()` → `tts.ended`, median / max |

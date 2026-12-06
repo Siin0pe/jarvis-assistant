@@ -40,6 +40,11 @@ rtrb = "0.4"
 # The language of a final transcript, French or English: Nemotron gives
 # none in sherpa-onnx 2.0.3 (ADR-0034, JAR-97). Trigrams, no model file.
 whatlang = "0.18"
+# openWakeWord's three ONNX models for the wake word (ADR-0040): a release
+# candidate, pinned exactly; ONNX Runtime loaded at run time (`load-dynamic`)
+# so it does not clash with the one linked inside sherpa-onnx (ADR-0025). No
+# `api-*` feature: API 17, ONNX Runtime 1.17 or later.
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic"] }
 # Resampling to 16 kHz. Default features: the synchronous FFT resampler.
 rubato = "5.1"
 # Words of a transcript compared with Jarvis's own, case and accents left
