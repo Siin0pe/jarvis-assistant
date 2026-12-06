@@ -90,8 +90,12 @@ license, ADR-0032) and the bench's Pocket TTS references, byte for byte the file
 BUDGET_BYTES = 200_000_000_000
 """The tower's data folder budget, in place of the reference machine's 2 GB."""
 
-PROBE_TEXTS = {"coqui": ("Dis Jarvisse.", "fr"), "ljs": ("Hey Jarvis.", "en"), "supertonic": ("Hey Jarvis.", "en")}
-PROBE_POCKET = ("Hey Jarvis.", "en")
+PROBE_TEXTS = {
+    "coqui": ("Dis Jarvisse.", "fr"),
+    "ljs": ("Hey Jarvis.", "en"),
+    "supertonic": ("Hey Jarvis.", "en"),
+    "pocket": ("Hey Jarvis.", "en"),
+}
 
 SYNTHETIC_ZIP = "jarvis-wakeword-synthetic.zip"
 FEATURES_ZIP = "jarvis-wakeword-features.zip"
@@ -159,32 +163,28 @@ def install(root: Path) -> None:
             raise DataError(f"{url}: {error}; or copy the file to {target} (SHA-256 {sha256})") from error
         if not archive:
             continue
-        tmp = target
         dest.parent.mkdir(parents=True, exist_ok=True)
-        unpack(tmp, dest)
+        unpack(target, dest)
         done.write_text(sha256, encoding="utf-8")
-        tmp.unlink()
+        target.unlink()
 
 
 def probe(provider: str) -> dict[str, float]:
     """Seconds of one sentence per engine on `provider`, after a first call that loads the model."""
-    from generate import _init
-    from voices import Voice
+    from gpu import prepare
+    from voices import Engines, Voice
     from wakeword import BENCH_REFERENCES, VOICES_DIR, prepare_reference
 
-    _init(2, [], provider)
-    from generate import _engines
-
-    voices = [Voice(e, f"probe-{e}", (lang,)) for e, (_, lang) in PROBE_TEXTS.items()]
+    prepare(provider)
+    engines = Engines(2, provider=provider)
     file = BENCH_REFERENCES["alba"][0]
     ref = prepare_reference(VOICES_DIR / file, Path(tempfile.mkdtemp()) / file)
-    voices.append(Voice("pocket", "probe-pocket", ("en",), reference=ref))
     seconds = {}
-    for v in voices:
-        text, lang = PROBE_TEXTS.get(v.engine, PROBE_POCKET)
-        _engines.say(v, text, lang, 1.0)
+    for engine, (text, lang) in PROBE_TEXTS.items():
+        v = Voice(engine, f"probe-{engine}", (lang,), reference=ref if engine == "pocket" else None)
+        engines.say(v, text, lang, 1.0)
         t0 = time.perf_counter()
-        _engines.say(v, text, lang, 1.0)
+        engines.say(v, text, lang, 1.0)
         seconds[v.engine] = round(time.perf_counter() - t0, 3)
     return seconds
 
@@ -239,26 +239,42 @@ def gpu_name() -> str:
     return out.stdout.strip() or out.stderr.strip()
 
 
-def step(root: Path, report: dict, name: str, *args: str, python: str = sys.executable) -> str:
+def step(root: Path, report: dict, name: str, *args: str, python: str = sys.executable, strict: bool = False) -> bool:
     """Runs `wakeword.py <args>` with the tower's folders; its time goes in the report.
 
-    Its stderr goes to `logs/<name>.log` and is returned: sherpa-onnx's workers log there when CUDA
-    does not start for them (a probe passing in one process does not prove it for four)."""
+    Its stderr goes to `logs/<name>.log`, read as it comes: sherpa-onnx's workers log there when CUDA
+    does not start for them (a probe passing in one process does not prove it for four). Returns
+    whether one fell back to the CPU; with `strict`, the step is stopped at once instead."""
     from common import DataError
+    from gpu import fell_back
 
     print(f"== {name}", flush=True)
     log = root / "logs" / f"{name}.log"
     log.parent.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
-    with log.open("w", encoding="utf-8") as err:
-        child = subprocess.run([python, str(HERE / "wakeword.py"), *args], env=environment(root), stderr=err)
-    text = log.read_text(encoding="utf-8", errors="replace")
+    fallback = False
+    tail: list[str] = []
+    cmd = [python, str(HERE / "wakeword.py"), *args]
+    with (
+        log.open("w", encoding="utf-8") as out,
+        subprocess.Popen(
+            cmd, env=environment(root), stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace"
+        ) as child,
+    ):
+        for line in child.stderr:
+            out.write(line)
+            tail = [*tail[-29:], line.rstrip()]
+            if fell_back(line):
+                fallback = True
+                if strict:
+                    child.terminate()
+                    raise DataError(f"{name}: a process fell back to the CPU, see {log}")
     if child.returncode != 0:
-        print("\n".join(text.splitlines()[-30:]), file=sys.stderr)
+        print("\n".join(tail), file=sys.stderr)
         raise DataError(f"{name} failed ({child.returncode}), log in {log}; run the same command again to resume")
     report["seconds"][name] = round(time.time() - t0, 1)
     write_report(root, report)
-    return text
+    return fallback
 
 
 def write_zip(dest: Path, base: Path, files: list[Path]) -> None:
@@ -312,7 +328,6 @@ def choose(root: Path, asked: str, report: dict, python: str) -> str:
 
 def main_run(args: argparse.Namespace) -> None:
     from common import DataError
-    from gpu import fell_back
 
     root = args.root
     root.mkdir(parents=True, exist_ok=True)
@@ -342,7 +357,7 @@ def main_run(args: argparse.Namespace) -> None:
     report["jobs"] = jobs
     print(f"   synthesis on {provider} ({jobs} processes), features on {feature_provider}", flush=True)
     write_report(root, report)
-    log = step(
+    fallback = step(
         root,
         report,
         "generate",
@@ -358,10 +373,9 @@ def main_run(args: argparse.Namespace) -> None:
         "--provider",
         provider,
         python=tts,
+        strict=provider == "cuda" and args.provider == "cuda",
     )
-    if provider == "cuda" and fell_back(log):
-        if args.provider == "cuda":
-            raise DataError(f"a synthesis process fell back to the CPU: see {root / 'logs' / 'generate.log'}")
+    if provider == "cuda" and fallback:
         print("warning: a synthesis process fell back to the CPU (logs/generate.log)", file=sys.stderr)
         report["providers"]["generate_fell_back"] = True
         write_report(root, report)
@@ -399,7 +413,6 @@ def main() -> int:
     args = parser().parse_args()
     args.root = args.root.expanduser().resolve()
     os.environ.update(environment(args.root))
-    sys.path.insert(0, str(HERE))
     from common import DataError
 
     if args.probe:
