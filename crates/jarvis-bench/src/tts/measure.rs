@@ -259,9 +259,11 @@ mod tests {
     }
 
     /// Asserts `value` lies in `[low, low + slack]`: the measure includes
-    /// the known cost, plus what a loaded test machine adds.
+    /// the known cost, plus what a loaded test machine adds (151 ms seen on
+    /// macOS CI, JAR-127). 250 ms keeps the one bug value near a bound out:
+    /// a short sentence joined when alone comes at 0.325 s, past 0.270 s.
     fn assert_near(value: f64, low: f64, what: &str) {
-        let slack = 0.15;
+        let slack = 0.25;
         assert!(
             (low..=low + slack).contains(&value),
             "{what}: {value:.3} s, expected {low:.3} to {:.3} s",
