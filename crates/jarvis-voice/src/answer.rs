@@ -80,6 +80,19 @@ impl ShortAnswer {
         }
     }
 
+    /// The word that says this answer in `lang`, as `voice.final` carries
+    /// it.
+    #[must_use]
+    pub const fn word(self, lang: Lang) -> &'static str {
+        match (self, lang) {
+            (Self::Yes, Lang::Fr) => "oui",
+            (Self::Yes, Lang::En) => "yes",
+            (Self::No, Lang::Fr) => "non",
+            (Self::No, Lang::En) => "no",
+            (Self::Stop, _) => "stop",
+        }
+    }
+
     /// Whether this answer counts while the voice is as `voice` says: « stop »
     /// always, « oui » and « non » only once Jarvis has finished speaking.
     #[must_use]
@@ -137,6 +150,17 @@ mod tests {
         ] {
             assert_eq!(ShortAnswer::read(text, Lang::Fr), None, "{text:?}");
         }
+    }
+
+    #[test]
+    fn each_answer_reads_back_as_itself() {
+        for answer in [ShortAnswer::Yes, ShortAnswer::No, ShortAnswer::Stop] {
+            for lang in [Lang::Fr, Lang::En] {
+                assert_eq!(ShortAnswer::read(answer.word(lang), lang), Some(answer));
+            }
+        }
+        assert_eq!(ShortAnswer::Yes.word(Lang::Fr), "oui");
+        assert_eq!(ShortAnswer::No.word(Lang::En), "no");
     }
 
     #[test]

@@ -21,7 +21,7 @@ use sherpa_onnx::{OnlineRecognizer, OnlineRecognizerConfig, OnlineStream};
 
 use self::replay::{Replay, Utterance};
 use self::text::clean_text;
-use super::model::{STT_MODEL_ID, TransducerFiles, TransducerSettings, language_option};
+use super::model::{STT_MODEL_ID, TransducerFiles, TransducerSettings};
 use super::ports::{SttEngine, SttError, Transcript};
 use crate::priority::{ThreadPriority, raise_voice_thread};
 use crate::vad::{SAMPLE_RATE, samples_in};
@@ -254,20 +254,13 @@ impl SttEngine for StreamingTransducer {
         Ok(out)
     }
 
-    fn transcribe_short(
-        &mut self,
-        take: &[f32],
-        lang: Lang,
-    ) -> Result<Option<Transcript>, SttError> {
+    fn transcribe_short(&mut self, take: &[f32]) -> Result<Option<Transcript>, SttError> {
         let silence = |duration| vec![0.0; samples_in(duration, SAMPLE_RATE).unwrap_or(0)];
         let (lead, gap, tail) = (silence(SHORT_LEAD), silence(SHORT_GAP), silence(SHORT_TAIL));
         let rate = SAMPLE_RATE.cast_signed();
         for copies in SHORT_COPIES {
             // A stream of its own: the one under way keeps its audio.
-            let stream = self.recognizer.create_stream();
-            // The turn's language: a lone word gives the model too little to
-            // tell (the clips of JAR-98 were measured with it).
-            stream.set_option("language", language_option(Some(lang)));
+            let stream = new_stream(&self.recognizer, &self.settings);
             stream.accept_waveform(rate, &lead);
             for _ in 0..copies {
                 stream.accept_waveform(rate, take);

@@ -35,6 +35,11 @@ impl LanguageGuess {
         }
     }
 
+    /// The user's language, given to a text that does not tell its own.
+    pub(super) const fn fallback(&self) -> Lang {
+        self.fallback
+    }
+
     /// French or English, as the text reads; the fallback when the text
     /// does not tell it surely enough. With two languages allowed, whatlang
     /// 0.18 always picks one: « non », « merci » or « d'accord » come out

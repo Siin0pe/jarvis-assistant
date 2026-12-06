@@ -3,6 +3,7 @@ use std::time::Duration;
 use jarvis_protocol::{Lang, VoiceEvent};
 
 use super::{Block, EndpointSettings, Endpointer};
+use crate::answer::JarvisVoice;
 use crate::silero::SileroVadSettings;
 use crate::speech::SpeechEvent;
 use crate::stt::{ScriptedStt, ScriptedUtterance, SttError};
@@ -294,4 +295,111 @@ fn settings_out_of_range_are_refused() {
         let error = Endpointer::new(engine(Vec::new(), 300, 800), &case, Lang::Fr).unwrap_err();
         assert!(matches!(error, SttError::InvalidSettings { .. }), "{error}");
     }
+}
+
+/// Feeds `total_ms` of audio in 10 ms blocks, a loud tone from `word_ms.0`
+/// to `word_ms.1` and silence elsewhere, as [`run`] does.
+fn run_word(
+    endpointer: &mut Endpointer<ScriptedStt>,
+    total_ms: u64,
+    word_ms: (u64, u64),
+    events: &[(u64, SpeechEvent)],
+) -> Vec<(u64, VoiceEvent)> {
+    let block_len = usize::try_from(BLOCK_MS * MS).unwrap();
+    let mut out = Vec::new();
+    for block_end in (BLOCK_MS..=total_ms).step_by(usize::try_from(BLOCK_MS).unwrap()) {
+        let block_start = block_end - BLOCK_MS;
+        let level = if (word_ms.0..word_ms.1).contains(&block_start) {
+            0.3
+        } else {
+            0.0
+        };
+        let samples: Vec<f32> = (0..block_len)
+            .map(|i| if i % 2 == 0 { level } else { -level })
+            .collect();
+        let speech: Vec<SpeechEvent> = events
+            .iter()
+            .filter(|(at, _)| (block_start..block_end).contains(at))
+            .map(|&(_, event)| event)
+            .collect();
+        let block = Block {
+            samples: &samples,
+            speech: &speech,
+            end: block_end * MS,
+            read_at_ms: T0 + block_end,
+        };
+        if let Some(event) = endpointer.accept(&block).unwrap() {
+            out.push((block_end, event));
+        }
+    }
+    out
+}
+
+/// A recognizer that gives no text for any audio, and hears `short` in the
+/// takes transcribed on their own.
+fn silent_engine(short: &[&str]) -> ScriptedStt {
+    engine(Vec::new(), 300, 800).hearing_short(short)
+}
+
+/// « oui » said from 1 s to 1.3 s: the detector reports its start at 1.25 s
+/// and its end at 1.8 s.
+const OUI: (u64, u64) = (1_000, 1_300);
+
+fn oui_events() -> [(u64, SpeechEvent); 2] {
+    [start(OUI.0), end(OUI.1 + 500)]
+}
+
+#[test]
+fn a_short_answer_without_text_gives_its_final_at_the_end_of_speech() {
+    let mut endpointer = endpointer(silent_engine(&["Ouais."]), Lang::Fr);
+    endpointer.recover_short_answers(Some(JarvisVoice::Finished));
+    let finals = run_word(&mut endpointer, 5_000, OUI, &oui_events());
+    // At the detector's end, with the speech's end, in the user's language;
+    // and nothing more once the recognizer's own silence passes.
+    assert_eq!(finals, [(1_810, fin("oui", Lang::Fr, 1_300))]);
+    // The word and its 100 ms margins, transcribed once; the stream that
+    // held it dropped, so its text cannot come as a second final.
+    assert_eq!(endpointer.engine().short_takes(), [500 * MS as usize]);
+    assert_eq!(endpointer.engine().resets(), 1);
+}
+
+#[test]
+fn while_jarvis_speaks_only_stop_gives_a_final() {
+    let mut endpointer = endpointer(silent_engine(&["oui", "Stop !"]), Lang::En);
+    endpointer.recover_short_answers(Some(JarvisVoice::Speaking));
+    assert_eq!(run_word(&mut endpointer, 3_000, OUI, &oui_events()), []);
+    let finals = run_word(&mut endpointer, 3_000, OUI, &oui_events());
+    assert_eq!(finals, [(1_810, fin("stop", Lang::En, 1_300))]);
+}
+
+#[test]
+fn short_answers_are_not_recovered_unless_asked() {
+    let mut endpointer = endpointer(silent_engine(&["oui"]), Lang::Fr);
+    assert_eq!(run_word(&mut endpointer, 5_000, OUI, &oui_events()), []);
+    endpointer.recover_short_answers(Some(JarvisVoice::Finished));
+    endpointer.recover_short_answers(None);
+    assert_eq!(run_word(&mut endpointer, 5_000, OUI, &oui_events()), []);
+    assert_eq!(endpointer.engine().short_takes(), [0_usize; 0]);
+}
+
+#[test]
+fn a_short_noise_gives_no_final() {
+    // The take is transcribed, but no word comes out, or none that is an
+    // answer.
+    let mut endpointer = endpointer(silent_engine(&["", "euh"]), Lang::Fr);
+    endpointer.recover_short_answers(Some(JarvisVoice::Finished));
+    assert_eq!(run_word(&mut endpointer, 5_000, OUI, &oui_events()), []);
+    assert_eq!(run_word(&mut endpointer, 5_000, OUI, &oui_events()), []);
+    assert_eq!(endpointer.engine().short_takes().len(), 2);
+}
+
+#[test]
+fn speech_with_text_is_never_transcribed_again() {
+    let stt =
+        engine(vec![utterance("oui", Some(Lang::Fr), 1_000)], 300, 10_000).hearing_short(&["non"]);
+    let mut endpointer = endpointer(stt, Lang::Fr);
+    endpointer.recover_short_answers(Some(JarvisVoice::Finished));
+    let finals = run_word(&mut endpointer, 5_000, OUI, &oui_events());
+    assert_eq!(finals, [(2_350, fin("oui", Lang::Fr, 1_300))]);
+    assert_eq!(endpointer.engine().short_takes(), [0_usize; 0]);
 }
