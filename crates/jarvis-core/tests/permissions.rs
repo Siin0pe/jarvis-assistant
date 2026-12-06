@@ -1,7 +1,8 @@
-//! The permission gate (JAR-8, spec §6.6, ADR-0007, ADR-0010) in the real
-//! agent loop, with fake tools that record their calls: a protected folder,
-//! a refusal or no answer runs nothing; « oui » runs the canonical
-//! arguments; « toujours » adds one precise rule.
+//! The permission gate (JAR-8, JAR-122, spec §6.6, ADR-0007, ADR-0010,
+//! ADR-0028) in the real agent loop, with fake tools that record their
+//! calls: a protected folder is asked in every mode and allowed this time
+//! only; Jarvis's data folder, a refusal or no answer runs nothing; « oui »
+//! runs the canonical arguments; « toujours » adds one precise rule.
 
 #![allow(
     clippy::unwrap_used,
@@ -20,27 +21,66 @@ use std::time::Duration;
 use fakes::{calls, context, run, says, text_of};
 use futures::StreamExt;
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Decision, Engine, Event, PermissionRule,
-    PermissionSettings, UserDecision, ValidationMode,
+    Command, CommandError, CommandOutcome, Decision, Engine, Event, PermissionReason,
+    PermissionRule, PermissionSettings, UserDecision, ValidationMode,
 };
 use support::{decide, next_card, ran, settings, setup, setup_with};
 use tokio_util::sync::CancellationToken;
 
 #[tokio::test]
-async fn a_protected_folder_is_refused_in_every_mode() {
-    let s = setup(
+async fn a_protected_folder_is_asked_even_in_off_mode_and_allowed_this_time_only() {
+    // « Toujours » on the card: the read runs, and no rule is added, so the
+    // same read is asked again (ADR-0028).
+    let mut s = setup(
         vec![
+            calls(&[("files.read", r#"{"path":"/link/secret/key"}"#)]),
+            says(&["ok"]),
             calls(&[("files.read", r#"{"path":"/link/secret/key"}"#)]),
             says(&["ok"]),
         ],
         ValidationMode::Off,
     )
     .await;
-    run(&s.engine, context("lis ma clé", vec![])).await;
+    for _ in 0..2 {
+        let turn = tokio::spawn({
+            let engine = Arc::clone(&s.engine);
+            async move { run(&engine, context("lis ma clé", vec![])).await }
+        });
+        let plan = next_card(&mut s.events).await;
+        assert_eq!(
+            plan.calls[0].reason,
+            Some(PermissionReason::ProtectedFolder),
+            "{plan:?}"
+        );
+        assert!(plan.calls[0].needs_validation);
+        assert_eq!(
+            decide(&s.gate, &plan, UserDecision::AlwaysAllow, Vec::new()).await,
+            CommandOutcome::Accepted
+        );
+        turn.await.unwrap();
+    }
+    assert_eq!(ran(&s.tools), ["/real/secret/key", "/real/secret/key"]);
+    assert!(s.saved.0.lock().unwrap().is_empty(), "no rule recorded");
+}
+
+#[tokio::test]
+async fn a_protected_folder_refused_on_the_card_runs_nothing() {
+    let mut s = setup(
+        vec![
+            calls(&[("files.read", r#"{"path":"/real/secret/key"}"#)]),
+            says(&["d'accord"]),
+        ],
+        ValidationMode::Off,
+    )
+    .await;
+    let turn = tokio::spawn({
+        let engine = Arc::clone(&s.engine);
+        async move { run(&engine, context("lis ma clé", vec![])).await }
+    });
+    let plan = next_card(&mut s.events).await;
+    decide(&s.gate, &plan, UserDecision::Deny, Vec::new()).await;
+    turn.await.unwrap();
     assert_eq!(ran(&s.tools), Vec::<String>::new());
-    let requests = s.model.requests();
-    let result = text_of(requests[1].messages.last().unwrap());
-    assert!(result.contains("protected folder"), "{result}");
 }
 
 #[tokio::test]
@@ -242,7 +282,7 @@ async fn settings_are_updated_on_the_current_revision_only() {
 }
 
 #[tokio::test]
-async fn the_data_folder_stays_protected() {
+async fn the_data_folder_is_refused_without_a_question() {
     let s = setup(
         vec![
             calls(&[("files.read", r#"{"path":"/data/jarvis/config.toml"}"#)]),
@@ -270,6 +310,8 @@ async fn the_data_folder_stays_protected() {
         .unwrap();
     run(&s.engine, context("lis la config", vec![])).await;
     assert_eq!(ran(&s.tools), Vec::<String>::new());
+    let result = text_of(s.model.requests()[1].messages.last().unwrap());
+    assert!(result.contains("data folder"), "{result}");
 }
 
 #[tokio::test]

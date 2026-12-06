@@ -3,6 +3,7 @@
 /**
  * When the user validates tool calls before they run (settings screen).
  *
- * Protected folders are refused in every mode (rule 1).
+ * A path in a protected folder is asked in every mode, `off` included, and
+ * Jarvis's own data folder is refused in every mode (rule 1, ADR-0028).
  */
 export type ValidationMode = "off" | "sensitive" | "actions" | "all";

@@ -14,7 +14,8 @@ use crate::tool::ToolCall;
 pub enum Decision {
     /// Runs without confirmation.
     Allow,
-    /// Refused (protected folder, or a rule).
+    /// Refused: Jarvis's own data folder, a rule, or a path the gate could
+    /// not check.
     Deny,
     /// Needs the user's confirmation on a card.
     Ask,
@@ -33,11 +34,17 @@ pub enum PermissionReason {
     SendMail,
     /// Inviting other people.
     Invite,
+    /// A path in a protected folder (JAR-122, ADR-0028): asked in every
+    /// [`ValidationMode`], whatever the rules allow, and for this access
+    /// only. The card offers no « always »: lasting access is given by
+    /// taking the folder off the list, in the settings.
+    ProtectedFolder,
 }
 
 /// When the user validates tool calls before they run (settings screen).
 ///
-/// Protected folders are refused in every mode (rule 1).
+/// A path in a protected folder is asked in every mode, `off` included, and
+/// Jarvis's own data folder is refused in every mode (rule 1, ADR-0028).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
@@ -123,9 +130,11 @@ pub enum UserDecision {
     /// Run these calls this time.
     AllowOnce,
     /// Run them, and never ask again: for a sensitive call (a tool with a
-    /// `confirm` reason), for this precise command, the canonical value of
-    /// its argument (ADR-0007); for a call asked only by the
-    /// [`ValidationMode`], for the tool.
+    /// `confirm` reason), for this precise value of the argument its
+    /// manifest names (`alwaysAllowBy`, a mail's recipient), else of its
+    /// path (ADR-0007, ADR-0028); for a call asked only by the
+    /// [`ValidationMode`], for the tool. Never for a system command, nor
+    /// for a call in a protected folder: these run this time only.
     AlwaysAllow,
     /// Run none of them; the model is told the user refused.
     Deny,
@@ -218,7 +227,8 @@ pub struct PermissionSettings {
     pub validation: ValidationMode,
     /// Rules of `permissions.toml`, including the "always allow" ones.
     pub rules: Vec<PermissionRule>,
-    /// Protected folders. The core refuses a list without the Jarvis
-    /// configuration folder.
+    /// Protected folders: a path in one is asked every time (ADR-0028).
+    /// Taking a folder off the list gives lasting access to it. Jarvis's
+    /// data folder is not listed: it is refused in any case.
     pub protected_folders: Vec<String>,
 }

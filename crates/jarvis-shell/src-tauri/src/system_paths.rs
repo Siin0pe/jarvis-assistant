@@ -31,24 +31,26 @@ impl PathResolver for SystemPaths {
 }
 
 /// The protected folders of this system when `permissions.toml` does not
-/// exist yet (spec §6.6). The data folder is added by the gate in any case.
+/// exist yet (spec §6.6, ADR-0028): a path in one is asked every time. The
+/// data folder is not one of them: the gate refuses it in any case.
 pub(crate) fn default_protected_folders() -> Vec<String> {
-    let mut folders = system::protected_folders();
-    if let Some(home) = dirs::home_dir() {
-        folders.push(home.join(".ssh").to_string_lossy().into_owned());
-    }
-    folders
+    system::protected_folders(dirs::home_dir().as_deref())
+        .into_iter()
+        .map(|folder| folder.to_string_lossy().into_owned())
+        .collect()
 }
 
 /// Windows: the system folders the spec lists, from the Known Folders API
 /// (`SHGetKnownFolderPath`) rather than from environment variables, which
-/// any parent process can change. A folder this system lacks (no 32-bit
-/// `Program Files` on 32-bit Windows) is left out.
+/// any parent process can change, and the user's `.ssh`. A folder this
+/// system lacks (no 32-bit `Program Files` on 32-bit Windows) is left out.
 #[cfg(windows)]
 mod system {
+    use std::path::{Path, PathBuf};
+
     use known_folders::{KnownFolder, get_known_folder_path};
 
-    pub(super) fn protected_folders() -> Vec<String> {
+    pub(super) fn protected_folders(home: Option<&Path>) -> Vec<PathBuf> {
         let mut folders: Vec<_> = [
             KnownFolder::Windows,
             KnownFolder::ProgramFiles,
@@ -61,19 +63,70 @@ mod system {
         if let Some(roaming) = get_known_folder_path(KnownFolder::RoamingAppData) {
             folders.push(roaming.join("Microsoft"));
         }
+        folders.extend(home.map(|home| home.join(".ssh")));
         folders
-            .into_iter()
-            .map(|folder| folder.to_string_lossy().into_owned())
-            .collect()
     }
 }
 
-/// Linux and macOS: the spec lists no system folder for them (ADR-0024,
-/// an open question); the user's `.ssh` and the data folder are protected.
-#[cfg(not(windows))]
+/// Linux: the system's configuration, boot files and programs, the
+/// packages' state, root's home, and the user's SSH and GnuPG keys
+/// (decided 2026-12-06, JAR-122). `/bin`, `/sbin` and `/lib` may be links
+/// into `/usr`: the gate resolves them.
+#[cfg(target_os = "linux")]
 mod system {
-    pub(super) fn protected_folders() -> Vec<String> {
-        Vec::new()
+    use std::path::{Path, PathBuf};
+
+    pub(super) fn protected_folders(home: Option<&Path>) -> Vec<PathBuf> {
+        let mut folders: Vec<_> = [
+            "/etc", "/boot", "/usr", "/bin", "/sbin", "/lib", "/var/lib", "/root",
+        ]
+        .into_iter()
+        .map(PathBuf::from)
+        .collect();
+        if let Some(home) = home {
+            folders.extend([home.join(".ssh"), home.join(".gnupg")]);
+        }
+        folders
+    }
+}
+
+/// macOS: the system, its shared libraries and configuration, the
+/// programs, the user's keychains, and their SSH and GnuPG keys (decided
+/// 2026-12-06, JAR-122). `/etc` is a link to `/private/etc`.
+#[cfg(target_os = "macos")]
+mod system {
+    use std::path::{Path, PathBuf};
+
+    pub(super) fn protected_folders(home: Option<&Path>) -> Vec<PathBuf> {
+        let mut folders: Vec<_> = [
+            "/System",
+            "/Library",
+            "/usr",
+            "/bin",
+            "/sbin",
+            "/private/etc",
+        ]
+        .into_iter()
+        .map(PathBuf::from)
+        .collect();
+        if let Some(home) = home {
+            folders.extend([
+                home.join("Library").join("Keychains"),
+                home.join(".ssh"),
+                home.join(".gnupg"),
+            ]);
+        }
+        folders
+    }
+}
+
+/// Any other system: the user's `.ssh` only.
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
+mod system {
+    use std::path::{Path, PathBuf};
+
+    pub(super) fn protected_folders(home: Option<&Path>) -> Vec<PathBuf> {
+        home.map(|home| home.join(".ssh")).into_iter().collect()
     }
 }
 
@@ -187,20 +240,24 @@ mod tests {
     }
 
     /// The real resolver keeps the given case for a file to create
-    /// (`.SSH/authorized_keys`, `.ssh` existing or not): the gate still
-    /// refuses it, as Windows and macOS would write into `.ssh` (JAR-8).
+    /// (`.SSH/authorized_keys`, `.ssh` existing or not): the gate still asks
+    /// for it, even in `off` mode, as Windows and macOS would write into
+    /// `.ssh` (JAR-8, JAR-122); refused on the card, it does not run.
     #[tokio::test]
-    async fn a_file_to_create_in_a_protected_folder_is_refused_whatever_the_case() {
+    async fn a_file_to_create_in_a_protected_folder_is_asked_whatever_the_case() {
         use jarvis_core::{EventBus, PermissionGate, PlanGate, Verdict};
         use jarvis_protocol::{
-            PermissionSettings, PluginId, ToolCall, ToolCallId, ToolPolicy, TurnId, ValidationMode,
+            Command, Event, PermissionReason, PermissionSettings, PluginId, ToolCall, ToolCallId,
+            ToolPolicy, TurnId, UserDecision, ValidationMode,
         };
 
         let temp = tempfile::tempdir().unwrap();
         let dir = canonical(temp.path());
         let ssh = dir.join(".ssh");
+        let bus = EventBus::new();
+        let mut events = bus.subscribe();
         let gate = PermissionGate::new(
-            EventBus::new(),
+            bus,
             std::sync::Arc::new(SystemPaths),
             std::sync::Arc::new(NoStore),
             dir.join("data").to_str().unwrap(),
@@ -222,6 +279,7 @@ mod tests {
                 read_only: false,
                 summary: None,
                 paths: vec!["/path".to_owned()],
+                always_allow_by: None,
             }],
         );
         let write = |path: PathBuf| ToolCall {
@@ -237,16 +295,71 @@ mod tests {
             if exists {
                 std::fs::create_dir(&ssh).unwrap();
             }
-            let reviewed = gate
-                .review(
-                    &TurnId::new("turn"),
-                    vec![write(attack.clone())],
-                    &tokio_util::sync::CancellationToken::new(),
-                )
-                .await;
+            let review = tokio::spawn({
+                let gate = gate.clone();
+                let call = write(attack.clone());
+                async move {
+                    gate.review(
+                        &TurnId::new("turn"),
+                        vec![call],
+                        &tokio_util::sync::CancellationToken::new(),
+                    )
+                    .await
+                }
+            });
+            let plan = loop {
+                if let Event::PermissionRequest { request } = events.recv().await.unwrap().event {
+                    break request.plan;
+                }
+            };
+            assert_eq!(
+                plan.calls[0].reason,
+                Some(PermissionReason::ProtectedFolder),
+                "exists: {exists}, {plan:?}"
+            );
+            gate.try_handle(Command::PermissionDecide {
+                plan_id: plan.id.clone(),
+                decision: UserDecision::Deny,
+                rejected: Vec::new(),
+            })
+            .await
+            .unwrap();
+            let reviewed = review.await.unwrap();
             assert!(
-                matches!(&reviewed[0].verdict, Verdict::Refuse { reason } if reason.contains("protected")),
+                matches!(&reviewed[0].verdict, Verdict::Refuse { .. }),
                 "exists: {exists}, {reviewed:?}"
+            );
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn protects_the_linux_system_folders_and_keys() {
+        let folders = default_protected_folders();
+        for expected in ["/etc", "/boot", "/usr", "/var/lib", "/root"] {
+            assert!(folders.iter().any(|f| f == expected), "{folders:?}");
+        }
+        assert!(
+            folders
+                .iter()
+                .any(|folder| Path::new(folder).ends_with(".gnupg")),
+            "{folders:?}"
+        );
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn protects_the_macos_system_folders_and_keys() {
+        let folders = default_protected_folders();
+        for expected in ["/System", "/Library", "/usr", "/private/etc"] {
+            assert!(folders.iter().any(|f| f == expected), "{folders:?}");
+        }
+        for ends in ["Library/Keychains", ".gnupg"] {
+            assert!(
+                folders
+                    .iter()
+                    .any(|folder| Path::new(folder).ends_with(ends)),
+                "{folders:?}"
             );
         }
     }

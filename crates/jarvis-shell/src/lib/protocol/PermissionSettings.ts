@@ -21,7 +21,8 @@ validation: ValidationMode,
  */
 rules: Array<PermissionRule>, 
 /**
- * Protected folders. The core refuses a list without the Jarvis
- * configuration folder.
+ * Protected folders: a path in one is asked every time (ADR-0028).
+ * Taking a folder off the list gives lasting access to it. Jarvis's
+ * data folder is not listed: it is refused in any case.
  */
 protectedFolders: Array<string>, };

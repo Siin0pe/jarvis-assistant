@@ -1,6 +1,6 @@
 # ADR-0024: The permission gate
 
-- Status: Accepted
+- Status: Accepted; the refusal of protected folders (point 1), its `unicase` comparison, and the open questions of its consequences superseded by [ADR-0028](ADR-0028-protected-folders-asked.md)
 - Date: 2026-12-05
 - Tickets: JAR-8
 - Supersedes: in [ADR-0022](ADR-0022-composition-root.md), the `CoreToolsOnly` stand-in of the permission gate (point 3)

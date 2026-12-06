@@ -3,7 +3,7 @@
 
 use std::borrow::Cow;
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use jarvis_protocol::{PermissionSettings, PluginId, ToolCall, ToolPolicy};
 
@@ -18,7 +18,8 @@ pub(super) struct State {
     pub(super) settings: PermissionSettings,
     /// The settings' rules, compiled.
     pub(super) rules: Rules,
-    /// The protected folders, canonical, the data folder included.
+    /// The settings' protected folders, canonical. The data folder is not
+    /// one of them: it is refused, never asked (ADR-0028).
     pub(super) protected: Vec<PathBuf>,
     /// The tools of the enabled plugins.
     pub(super) policies: HashMap<(PluginId, String), ToolPolicy>,
@@ -40,19 +41,13 @@ impl State {
     }
 }
 
-/// The canonical `folders`, with the data folder. Blocking: it resolves
-/// paths on the file system.
+/// The canonical `folders`. Blocking: it resolves paths on the file system.
 pub(super) fn protected_folders(
     resolver: &dyn PathResolver,
-    data_dir: &Path,
     folders: &[String],
 ) -> std::io::Result<Vec<PathBuf>> {
-    let mut folders = folders
+    folders
         .iter()
         .map(|folder| resolver.canonicalize(folder).map(PathBuf::from))
-        .collect::<std::io::Result<Vec<_>>>()?;
-    if !folders.iter().any(|folder| folder == data_dir) {
-        folders.push(data_dir.to_path_buf());
-    }
-    Ok(folders)
+        .collect()
 }

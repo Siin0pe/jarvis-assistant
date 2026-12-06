@@ -1,9 +1,9 @@
 //! [`PermissionGate`]: every tool call goes through it (spec §6.6, ADR-0007,
-//! ADR-0010). It refuses a path in a protected folder, announces the plan of
-//! a step (`tool.plan`), asks « Je continue ? » on a card when a call needs
-//! the user's validation (`permission.request`), and waits for
-//! `permission.decide`. A refusal, or no answer before the turn ends, runs
-//! nothing.
+//! ADR-0010, ADR-0028). It refuses a path in Jarvis's data folder, asks for
+//! one in a protected folder, announces the plan of a step (`tool.plan`),
+//! asks « Je continue ? » on a card when a call needs the user's validation
+//! (`permission.request`), and waits for `permission.decide`. A refusal, or
+//! no answer before the turn ends, runs nothing.
 
 mod assess;
 mod card;
@@ -19,9 +19,9 @@ use std::sync::Arc;
 use arc_swap::ArcSwap;
 use async_trait::async_trait;
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Event, NoticeLevel, PermissionSettings, PermissionStore,
-    PlanId, PlannedCall, PluginId, ToolCall, ToolCallId, ToolPlan, ToolPolicy, TurnId,
-    UserDecision,
+    Command, CommandError, CommandOutcome, Event, NoticeLevel, PermissionReason,
+    PermissionSettings, PermissionStore, PlanId, PlannedCall, PluginId, ToolCall, ToolCallId,
+    ToolPlan, ToolPolicy, TurnId, UserDecision,
 };
 use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
@@ -56,9 +56,9 @@ struct Inner {
     bus: EventBus,
     resolver: Arc<dyn PathResolver>,
     store: Arc<dyn PermissionStore>,
-    /// The Jarvis data folder, canonical: never removed from the protected
-    /// folders.
-    data_dir: PathBuf,
+    /// The Jarvis data folder, canonical: a path in it is refused, whatever
+    /// the settings say and the user answers (ADR-0028).
+    data_dir: Arc<PathBuf>,
     /// The current state: read without a lock (a review takes a snapshot
     /// and keeps it), replaced at once by a change.
     state: ArcSwap<State>,
@@ -74,8 +74,9 @@ struct Inner {
 
 impl PermissionGate {
     /// A gate applying `settings`, read at start from `permissions.toml`
-    /// (or the defaults), recording changes through `store`. `data_dir`, the
-    /// Jarvis data folder, stays protected whatever the settings say.
+    /// (or the defaults), recording changes through `store`. A path in
+    /// `data_dir`, the Jarvis data folder, is refused whatever the settings
+    /// say.
     ///
     /// # Errors
     ///
@@ -88,9 +89,8 @@ impl PermissionGate {
         data_dir: &str,
         settings: PermissionSettings,
     ) -> std::io::Result<Self> {
-        let data_dir = PathBuf::from(resolver.canonicalize(data_dir)?);
-        let protected =
-            protected_folders(resolver.as_ref(), &data_dir, &settings.protected_folders)?;
+        let data_dir = Arc::new(PathBuf::from(resolver.canonicalize(data_dir)?));
+        let protected = protected_folders(resolver.as_ref(), &settings.protected_folders)?;
         let rules = Rules::compile(&settings.rules)
             .map_err(|err| std::io::Error::new(std::io::ErrorKind::InvalidData, err))?;
         Ok(Self {
@@ -147,14 +147,12 @@ impl PermissionGate {
         let invalid = |reason: String| CommandError::InvalidArgument { reason };
         let rules = Rules::compile(&settings.rules).map_err(invalid)?;
         let resolver = Arc::clone(&self.inner.resolver);
-        let data_dir = self.inner.data_dir.clone();
         let folders = settings.protected_folders.clone();
-        let protected = tokio::task::spawn_blocking(move || {
-            protected_folders(resolver.as_ref(), &data_dir, &folders)
-        })
-        .await
-        .map_err(|err| invalid(err.to_string()))?
-        .map_err(|err| invalid(format!("a protected folder cannot be resolved: {err}")))?;
+        let protected =
+            tokio::task::spawn_blocking(move || protected_folders(resolver.as_ref(), &folders))
+                .await
+                .map_err(|err| invalid(err.to_string()))?
+                .map_err(|err| invalid(format!("a protected folder cannot be resolved: {err}")))?;
         self.change(|state| {
             let current = state.settings.revision;
             if settings.revision != current {
@@ -198,6 +196,7 @@ impl PermissionGate {
     async fn assess(&self, calls: Vec<ToolCall>) -> Vec<Assessed> {
         let state = self.inner.state.load_full();
         let resolver = Arc::clone(&self.inner.resolver);
+        let data_dir = Arc::clone(&self.inner.data_dir);
         tokio::task::spawn_blocking(move || {
             calls
                 .into_iter()
@@ -208,7 +207,10 @@ impl PermissionGate {
                         &policy,
                         state.settings.validation,
                         &state.rules,
-                        &state.protected,
+                        &assess::Folders {
+                            data: &data_dir,
+                            protected: &state.protected,
+                        },
                         resolver.as_ref(),
                     )
                 })
@@ -282,9 +284,15 @@ impl PermissionGate {
             })
         };
         if answer.is_some_and(|answer| answer.decision == UserDecision::AlwaysAllow) {
+            // A call in a protected folder runs this time only: lasting
+            // access is taken off the list in the settings (ADR-0028).
             let allowed: Vec<&ToolCall> = calls
                 .iter()
-                .filter(|call| call.needs_validation && !refused(&call.call))
+                .filter(|call| {
+                    call.needs_validation
+                        && call.reason != Some(PermissionReason::ProtectedFolder)
+                        && !refused(&call.call)
+                })
                 .map(|call| &call.call)
                 .collect();
             if self.always_allow(&allowed) {

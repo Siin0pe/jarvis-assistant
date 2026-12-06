@@ -71,6 +71,7 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
             read_only: false,
             summary: Some("Supprimer {/path}".to_owned()),
             paths: vec!["/path".to_owned()],
+            always_allow_by: None,
         },
         ToolPolicy {
             name: "files.read".to_owned(),
@@ -79,6 +80,7 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
             read_only: true,
             summary: Some("Lire {/path}".to_owned()),
             paths: vec!["/path".to_owned()],
+            always_allow_by: None,
         },
     ]
 }

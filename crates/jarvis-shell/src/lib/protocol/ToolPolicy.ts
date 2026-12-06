@@ -38,4 +38,12 @@ summary: string | null,
  * The gate canonicalizes them, checks the protected folders (rule 1) and
  * sends the canonical values to the tool.
  */
-paths: Array<string>, };
+paths: Array<string>, 
+/**
+ * The argument « always allow » keeps for a tool that confirms, as a
+ * JSON pointer to a string, for example `/to` for a mail: « always »
+ * then allows that recipient only. Without it, the first of `paths`.
+ * Ignored for a system command, which is never allowed for good
+ * (ADR-0028).
+ */
+alwaysAllowBy: string | null, };

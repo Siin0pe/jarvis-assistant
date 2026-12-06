@@ -1,8 +1,11 @@
 //! The rules of `permissions.toml` (spec §6.6): matching a call, and the
 //! precise rule an « always allow » answer adds (ADR-0007, ADR-0010).
 
+use std::borrow::Cow;
+
 use globset::{GlobBuilder, GlobMatcher};
-use jarvis_protocol::{Decision, PermissionRule, ToolCall, ToolPolicy};
+use jarvis_protocol::{Decision, PermissionReason, PermissionRule, ToolCall, ToolPolicy};
+use unicode_normalization::{UnicodeNormalization, is_nfc};
 
 /// The rules of the settings, each glob compiled once, when the settings
 /// change: matching a call compiles nothing.
@@ -55,13 +58,14 @@ impl Rules {
 /// The compiled glob of `rule`, `None` for a rule on a whole tool. `*`
 /// stays within one folder; `**` crosses folders. A `deny` rule ignores
 /// case, as Windows and macOS do, so `C:\SECRET` does not escape a rule on
-/// `C:\Secret`; an `allow` rule keeps it, so a case it does not match is
-/// asked rather than allowed.
+/// `C:\Secret`, and compares in NFC, as macOS takes an accent composed or
+/// not for one name (JAR-122); an `allow` rule keeps both, so a spelling it
+/// does not match is asked rather than allowed.
 fn matcher(rule: &PermissionRule) -> Result<Option<GlobMatcher>, String> {
     rule.pattern
         .as_deref()
         .map(|pattern| {
-            GlobBuilder::new(pattern)
+            GlobBuilder::new(&spelling(rule, pattern))
                 .literal_separator(true)
                 .case_insensitive(rule.effect == Decision::Deny)
                 .build()
@@ -83,20 +87,34 @@ fn matches(rule: &PermissionRule, glob: Option<&GlobMatcher>, call: &ToolCall) -
             .arguments
             .pointer(argument)
             .and_then(|value| value.as_str())
-            .is_some_and(|value| glob.is_match(value)),
+            .is_some_and(|value| glob.is_match(spelling(rule, value).as_ref())),
         // An incomplete rule (refused by `PermissionRule::check`) matches nothing.
         _ => false,
     }
 }
 
+/// `text` as `rule` compares it: in NFC for a `deny` rule, as it is for an
+/// `allow` one (see [`matcher`]).
+fn spelling<'a>(rule: &PermissionRule, text: &'a str) -> Cow<'a, str> {
+    if rule.effect == Decision::Deny && !is_nfc(text) {
+        Cow::Owned(text.nfc().collect())
+    } else {
+        Cow::Borrowed(text)
+    }
+}
+
 /// The rule « always allow » adds for `call` (its arguments canonical).
 ///
-/// For a tool that asks for confirmation, one precise value: its first path
-/// argument, else its `confirmWhen` argument, when that value is a string
-/// (ADR-0007). `None` when the tool names no such argument: the answer then
-/// counts once, never for the whole tool. For a tool asked only by the
-/// validation mode, the whole tool.
+/// For a tool that asks for confirmation, one precise value: the argument
+/// its manifest names (`alwaysAllowBy`, a mail's recipient), else its first
+/// path argument, else its `confirmWhen` argument, when that value is a
+/// string (ADR-0007, ADR-0028). `None` when the tool names no such argument,
+/// and for a system command: the answer then counts once, never for the
+/// whole tool. For a tool asked only by the validation mode, the whole tool.
 pub(super) fn always_allow(call: &ToolCall, policy: &ToolPolicy) -> Option<PermissionRule> {
+    if policy.confirm == Some(PermissionReason::SystemCommand) {
+        return None;
+    }
     if policy.confirm.is_none() {
         return Some(PermissionRule {
             tool: call.tool.clone(),
@@ -105,7 +123,11 @@ pub(super) fn always_allow(call: &ToolCall, policy: &ToolPolicy) -> Option<Permi
             effect: Decision::Allow,
         });
     }
-    let argument = policy.paths.first().or(policy.confirm_when.as_ref())?;
+    let argument = policy
+        .always_allow_by
+        .as_ref()
+        .or(policy.paths.first())
+        .or(policy.confirm_when.as_ref())?;
     let value = call.arguments.pointer(argument)?.as_str()?;
     Some(PermissionRule {
         tool: call.tool.clone(),
@@ -155,6 +177,7 @@ mod tests {
             read_only: false,
             summary: None,
             paths: paths.iter().map(|path| (*path).to_owned()).collect(),
+            always_allow_by: None,
         }
     }
 
@@ -230,6 +253,35 @@ mod tests {
     }
 
     #[test]
+    fn a_deny_rule_matches_an_accent_composed_or_not_and_an_allow_rule_does_not() {
+        // « é » as one character (U+00E9, NFC) or as « e » and a combining
+        // acute accent (U+0301, NFD): macOS takes both for one name.
+        let (composed, decomposed) = ("/home/me/Caf\u{e9}", "/home/me/Cafe\u{301}");
+        for (pattern, path) in [(composed, decomposed), (decomposed, composed)] {
+            let deny = [rule(
+                "files.delete",
+                Some("/path"),
+                Some(&format!("{pattern}/**")),
+                Decision::Deny,
+            )];
+            let other = call("files.delete", json!({ "path": format!("{path}/a.txt") }));
+            assert_eq!(effect(&deny, &other), Some(Decision::Deny), "{path:?}");
+        }
+        // Not matched: the call is asked, never allowed by mistake.
+        let allow = [rule(
+            "files.delete",
+            Some("/path"),
+            Some(&format!("{composed}/*")),
+            Decision::Allow,
+        )];
+        let other = call(
+            "files.delete",
+            json!({ "path": format!("{decomposed}/a.txt") }),
+        );
+        assert_eq!(effect(&allow, &other), None);
+    }
+
+    #[test]
     fn a_bad_pattern_is_refused_and_an_incomplete_rule_matches_nothing() {
         let bad = rule(
             "files.delete",
@@ -267,5 +319,31 @@ mod tests {
         // A tool asked only by the validation mode: the whole tool.
         let whole = always_allow(&command, &policy(None, &[])).unwrap();
         assert_eq!((whole.argument, whole.pattern), (None, None));
+    }
+
+    #[test]
+    fn always_allow_keeps_a_mails_recipient() {
+        let mail = call(
+            "mail.send",
+            json!({ "to": "paul@example.org", "body": "Bonjour" }),
+        );
+        let send = ToolPolicy {
+            always_allow_by: Some("/to".to_owned()),
+            ..policy(Some(PermissionReason::SendMail), &[])
+        };
+        let added = always_allow(&mail, &send).unwrap();
+        assert_eq!(added.argument.as_deref(), Some("/to"));
+        assert_eq!(added.pattern.as_deref(), Some("paul@example.org"));
+    }
+
+    #[test]
+    fn a_system_command_is_never_allowed_for_good() {
+        // Even when its manifest names an argument to keep.
+        let command = call("system.run", json!({ "command": "shutdown" }));
+        let run = ToolPolicy {
+            always_allow_by: Some("/command".to_owned()),
+            ..policy(Some(PermissionReason::SystemCommand), &["/command"])
+        };
+        assert_eq!(always_allow(&command, &run), None);
     }
 }
