@@ -258,13 +258,16 @@ mod tests {
         SpeakerSettings { min_sentence_chars }
     }
 
-    /// Asserts `value` lies in `[low, low + slack]`: the measure includes
-    /// the known cost, plus what a loaded test machine adds.
+    /// Asserts `value` lies in `[low - early, low + slack]`: the measure
+    /// includes the known cost, plus what a loaded test machine adds. A gap
+    /// can come out a little short when the sleep of the sentence before it
+    /// ended late (Windows CI: 0.2599 s for 0.260 s).
     fn assert_near(value: f64, low: f64, what: &str) {
-        let slack = 0.15;
+        let (early, slack) = (0.02, 0.15);
         assert!(
-            (low..=low + slack).contains(&value),
-            "{what}: {value:.3} s, expected {low:.3} to {:.3} s",
+            (low - early..=low + slack).contains(&value),
+            "{what}: {value:.3} s, expected {:.3} to {:.3} s",
+            low - early,
             low + slack
         );
     }
