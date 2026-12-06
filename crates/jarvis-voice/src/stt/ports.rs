@@ -49,12 +49,18 @@ pub trait SttEngine {
     /// Transcribes `take` on its own, apart from the stream, which it
     /// leaves as it is: a short take of speech the stream gave no text for,
     /// such as « oui » or « stop » said alone (JAR-98). `None` when no word
-    /// is heard in it either.
+    /// is heard in it either. `lang` is the user's language: a lone word
+    /// gives the model too little to tell, and left to guess, Nemotron
+    /// heard none of the French « oui » of JAR-98's clips.
     ///
     /// # Errors
     ///
     /// When the engine fails.
-    fn transcribe_short(&mut self, take: &[f32]) -> Result<Option<Transcript>, SttError>;
+    fn transcribe_short(
+        &mut self,
+        take: &[f32],
+        lang: Lang,
+    ) -> Result<Option<Transcript>, SttError>;
 }
 
 /// Why a speech recognizer could not start or run.

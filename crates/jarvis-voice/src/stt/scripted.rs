@@ -56,6 +56,8 @@ pub struct ScriptedStt {
     short_texts: VecDeque<String>,
     /// The length of each take given to [`SttEngine::transcribe_short`].
     short_takes: Vec<usize>,
+    /// The language each take was given with.
+    short_langs: Vec<Lang>,
 }
 
 impl ScriptedStt {
@@ -95,6 +97,7 @@ impl ScriptedStt {
             resets: 0,
             short_texts: VecDeque::new(),
             short_takes: Vec::new(),
+            short_langs: Vec::new(),
         }
     }
 
@@ -111,6 +114,13 @@ impl ScriptedStt {
     #[must_use]
     pub fn short_takes(&self) -> &[usize] {
         &self.short_takes
+    }
+
+    /// The language each take was given to [`SttEngine::transcribe_short`]
+    /// with, in order.
+    #[must_use]
+    pub fn short_langs(&self) -> &[Lang] {
+        &self.short_langs
     }
 
     /// Samples received since it was made.
@@ -238,7 +248,12 @@ impl SttEngine for ScriptedStt {
         self.drop_current();
     }
 
-    fn transcribe_short(&mut self, take: &[f32]) -> Result<Option<Transcript>, SttError> {
+    fn transcribe_short(
+        &mut self,
+        take: &[f32],
+        lang: Lang,
+    ) -> Result<Option<Transcript>, SttError> {
+        self.short_langs.push(lang);
         self.short_takes.push(take.len());
         Ok(self
             .short_texts
