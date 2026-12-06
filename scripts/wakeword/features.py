@@ -4,7 +4,7 @@ openWakeWord's chain: 16 kHz audio → `melspectrogram.onnx` (32 bands, a frame
 every 10 ms, then x/10 + 2) → `embedding_model.onnx` (windows of 76 frames
 every 8, one vector of 96 values every 80 ms) → the wake word model, which
 reads the last 16 vectors. Only that last model is trained (JAR-90); the two
-first come from openWakeWord v0.5.1, as `models.lock` pins them.
+first are Jarvis's own build of openWakeWord v0.5.1's (`feature_models.py`).
 
 Outputs, under `<data>/features/`, in the shapes openWakeWord's `train.py`
 reads:
@@ -31,13 +31,12 @@ from numpy.lib.stride_tricks import sliding_window_view
 
 from augment import Backgrounds, augment
 from common import MODELS, SAMPLE_RATE, DataError, check_room, read_jsonl, read_wav, sha256_file
+from feature_models import FEATURE_MODELS
 from sources import speaker
 
-OWW_MODELS = {
-    "melspectrogram.onnx": "ba2b0e0f8b7b875369a2c89cb13360ff53bac436f2895cced9f479fa65eb176f",
-    "embedding_model.onnx": "70d164290c1d095d1d4ee149bc5e00543250a7316b59f31d056cff7bd3075c1f",
-}
-"""SHA-256 of openWakeWord v0.5.1's feature models, as in `models.lock` (`openwakeword-hey-jarvis`)."""
+FEATURES_ID = "jarvis-wakeword-features"
+"""`models.lock` entry of the two feature models Jarvis builds (`feature_models.py`, ADR-0037): equal to
+openWakeWord v0.5.1's on the same input, from Apache-2.0 and BSD-2-Clause sources only."""
 
 WINDOW_SAMPLES = 32_000
 """2 s: openWakeWord's `total_length` for a clip of about 1.25 s or less (median + 750 ms, 2 s at least),
@@ -51,13 +50,13 @@ adds disk and little else."""
 class OwwFeatures:
     """Mel spectrogram then embeddings, as openWakeWord's `AudioFeatures` computes them."""
 
-    def __init__(self, threads: int, models: Path = MODELS / "openwakeword-hey-jarvis"):
+    def __init__(self, threads: int, models: Path = MODELS / FEATURES_ID):
         import onnxruntime as ort
 
-        for name, sha in OWW_MODELS.items():
+        for name, sha in FEATURE_MODELS.items():
             path = models / name
             if not path.is_file() or sha256_file(path) != sha:
-                raise DataError(f"{path}: missing or not openWakeWord v0.5.1 (install `openwakeword-hey-jarvis`)")
+                raise DataError(f"{path}: missing or not the pinned build (run `wakeword.py feature-models`)")
         opts = ort.SessionOptions()
         opts.intra_op_num_threads = threads
         opts.inter_op_num_threads = 1
