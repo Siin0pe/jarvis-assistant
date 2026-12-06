@@ -106,4 +106,4 @@ how the missing ReLU was found.
   Spotters with Limited and Synthesized Speech Data » (arXiv 2002.01322).
 - [torch](https://github.com/pytorch/pytorch) (BSD-3-Clause) and [torchaudio](https://github.com/pytorch/audio) (BSD-2-Clause), GitHub licence API;
   [torchlibrosa](https://github.com/qiuqiangkong/torchlibrosa) (MIT).
-- [ADR-0036](ADR-0036-ort-release-candidate-for-the-wake-word.md): the runtime that loads these files.
+- [ADR-0040](ADR-0040-ort-release-candidate-for-the-wake-word.md): the runtime that loads these files.

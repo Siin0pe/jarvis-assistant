@@ -221,18 +221,24 @@ def quiet_like(audio: np.ndarray, seconds: float, rng: np.random.Generator) -> n
 # --- preparing the takes ---------------------------------------------------------------------------
 
 
+def extract(archive: Path, dest: Path) -> None:
+    """Unzips `archive` into `dest`, refusing any entry that would land outside it."""
+    with zipfile.ZipFile(archive) as z:
+        base = dest.resolve()
+        for info in z.infolist():
+            if not (base / info.filename).resolve().is_relative_to(base):
+                raise DataError(f"{archive}: {info.filename} would land outside {dest}")
+        dest.mkdir(parents=True, exist_ok=True)
+        check_room(sum(i.file_size for i in z.infolist()), dest)
+        z.extractall(dest)
+
+
 def unpack(recordings: Path, dest: Path) -> Path:
     """The kit folder holding `labels.jsonl`: `recordings` itself, or found in it once unzipped into `dest`."""
     if recordings.is_dir():
         root = recordings
     else:
-        with zipfile.ZipFile(recordings) as z:
-            base = dest.resolve()
-            for info in z.infolist():
-                if not (base / info.filename).resolve().is_relative_to(base):
-                    raise DataError(f"{recordings}: {info.filename} would land outside {dest}")
-            check_room(sum(i.file_size for i in z.infolist()), dest.parent)
-            z.extractall(dest)
+        extract(recordings, dest)
         root = dest
     found = sorted(root.rglob("labels.jsonl"))
     if len(found) != 1:
@@ -414,10 +420,13 @@ def verifier_network(mean, std):
     return Verifier()
 
 
-def train_verifier(data: Path, out: Path, steps: int = VERIFIER_STEPS, seed: int = 1) -> dict:
+def train_verifier(data: Path, out: Path, steps: int = VERIFIER_STEPS, seed: int = 1, device: str = "cpu") -> dict:
     """Trains the verifier on the human's training windows and exports `out` (input (batch, 16, 96) → score)."""
     import torch
 
+    from train import pick_device
+
+    device = pick_device(device)
     f = data / "features"
     paths = [f / "personal_positive_train.npy", f / "personal_negative_train.npy", f / "background_train.npy"]
     for p in paths:
@@ -429,11 +438,9 @@ def train_verifier(data: Path, out: Path, steps: int = VERIFIER_STEPS, seed: int
     x = np.concatenate([pos, neg, background[np.sort(pick)]]).astype(np.float32).reshape(-1, 16 * 96)
     y = np.concatenate([np.ones(len(pos)), np.zeros(len(neg) + len(pick))]).astype(np.float32)
     torch.manual_seed(seed)
-    xt, yt = torch.from_numpy(x), torch.from_numpy(y)
-    model = verifier_network(xt.mean(0), xt.std(0) + 1e-6)
-    weight = torch.where(
-        yt == 1, torch.tensor(len(y) / (2 * len(pos))), torch.tensor(len(y) / (2 * (len(y) - len(pos))))
-    )
+    xt, yt = torch.from_numpy(x).to(device), torch.from_numpy(y).to(device)
+    model = verifier_network(xt.mean(0), xt.std(0) + 1e-6).to(device)
+    weight = torch.where(yt == 1, len(y) / (2 * len(pos)), len(y) / (2 * (len(y) - len(pos))))
     optimizer = torch.optim.Adam(model.parameters(), lr=VERIFIER_LR, weight_decay=VERIFIER_DECAY)
     t0 = time.process_time()
     for _ in range(steps):
@@ -443,7 +450,8 @@ def train_verifier(data: Path, out: Path, steps: int = VERIFIER_STEPS, seed: int
         optimizer.step()
     model.eval()
     with torch.no_grad():
-        p = model(xt.view(-1, 16, 96)).squeeze(1).numpy()
+        p = model(xt.view(-1, 16, 96)).squeeze(1).cpu().numpy()
+    model.cpu()
     out.parent.mkdir(parents=True, exist_ok=True)
     torch.onnx.export(
         model,
@@ -460,6 +468,7 @@ def train_verifier(data: Path, out: Path, steps: int = VERIFIER_STEPS, seed: int
         "train_positive_accepted": float((p[: len(pos)] >= 0.5).mean()),
         "train_negative_accepted": float((p[len(pos) :] >= 0.5).mean()),
         "cpu_seconds": round(time.process_time() - t0, 1),
+        "device": device,
     }
     out.with_suffix(".json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     return report
@@ -487,7 +496,7 @@ def wakes(main: np.ndarray, verifier: np.ndarray | None) -> list[int]:
     return wake_indices(combined(main, verifier))
 
 
-def evaluate(data: Path, threads: int) -> dict:
+def evaluate(data: Path, threads: int, main_path: Path | None = None, verifier_path: Path | None = None) -> dict:
     """Recall, close words accepted and false wakes per hour on the held-out takes, both stages."""
     import onnxruntime as ort
 
@@ -499,7 +508,8 @@ def evaluate(data: Path, threads: int) -> dict:
     if not rows:
         raise DataError(f"{out / 'takes.jsonl'}: no held-out take: run `personal` first")
     cpu = ["CPUExecutionProvider"]
-    main_path, verifier_path = data / "model" / "jarvis.onnx", data / "model" / "jarvis-verifier.onnx"
+    main_path = main_path or data / "model" / "jarvis.onnx"
+    verifier_path = verifier_path or data / "model" / "jarvis-verifier.onnx"
     if not main_path.is_file():
         raise DataError(f"{main_path} is missing: run `train` first")
     main = ort.InferenceSession(str(main_path), providers=cpu)

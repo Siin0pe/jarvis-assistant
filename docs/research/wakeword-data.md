@@ -87,10 +87,36 @@ Each download is checked by size and SHA-256 (in `sources.py`); the Commons SHA-
 | Kyutai's `expresso` and `ears` references, Meta's MMS voices | CC BY-NC (ADR-0032) |
 | DEMAND noise (CC BY-SA 3.0) | Allowed, but Zenodo refused this machine (HTTP 403); left for later |
 
+## The human's recordings and the tower (JAR-90)
+
+The final training runs on the human's tower, which has an NVIDIA GPU (decided 2026-12-06); this machine only runs small trials. One command does it all (`scripts/wakeword/LISEZMOI.md`, in French for the human):
+
+```sh
+python scripts/wakeword/wakeword.py build --synthetic synthetic.zip --recordings out.zip --out run1
+```
+
+- **Inputs.** `--synthetic`: the zip(s) of JAR-124, which unzip into a data folder with this page's layout (`features/*.npy`, `clips/metadata.jsonl`, `background/`). `--recordings`: the recording kit's `out.zip` (`labels.jsonl`, `<speaker>/serie/`, one file per prompt, `ambient/`).
+- **The real takes** (`personal.py`):
+  - **Cut.** Silero VAD v6 finds the speech in each series block. Each cue keeps the speech that starts within its 2.5 s interval, as one take even when it comes in two segments (« Hey… Jarvis »). Speech over 90 % of the interval (the television block) makes the take the whole interval.
+  - **Check.** Parakeet transcribes every take. A take recorded for « Jarvis » is kept if the transcript has « Jarvis » or a spelling Parakeet gives a half-heard one (Javis, Charvis, Tavis; not Gervais or J'arrive). A `near` or `mention` take is kept if its transcript matches the prompt (difflib ratio 0.5 or more). A `mention` also needs « Jarvis » heard, to place it. Parakeet's timestamps give the end of « Jarvis », and a positive training clip ends 0.2 s after it.
+  - **Split.** One kept take in two trains and the next is held out, in each series block and in each prompt section and condition. The ambient hour only judges, as the kit's README promises the human.
+- **Training.**
+  - The real training takes go through the synthetic clips' augmentations, 10 windows each (`--rounds`).
+  - Every batch draws 10 real positives and 10 real negatives on top of openWakeWord's 50 + 50 + 1,024. About 40 real takes against 1,634 synthetic clips: each real take is drawn about eight times as often.
+  - `near` and `mention` are hard negatives, as 2 s crops every second. A crop ending in the 0.5 s after a mentioned « Jarvis » is left out: it sounds exactly like a call, and would teach the model to miss calls.
+- **Verifier.** openWakeWord's custom verifier: a logistic regression on standardized 16 × 96 windows. It learns the human's training takes against their `near` and `mention` crops and background windows (four per positive). Where the main score reaches 0.1 (openWakeWord's `custom_verifier_threshold`), the verifier's score replaces it. It holds the human's voice: it stays on the tower and is not published. Running it on the user's machine is JAR-125.
+- **Judgment.** Each held-out take streams through the features, with 1 s of noise at its own floor before it. A take wakes Jarvis if one window reaches 0.5. `report.json` gives:
+  - recall per series condition and prompt section;
+  - close words accepted on the held-out `near` and `mention`;
+  - false wakes per hour on the ambient hour, with the time of each;
+  - each figure with the main model alone and with the verifier.
+- **Outputs.** `jarvis.onnx`, `jarvis-verifier.onnx`, `SHA256SUMS` and `report.json`; `run1/data/` keeps the human's takes and never leaves the tower.
+- **Device.** `--device auto` trains on CUDA when torch sees a GPU, otherwise on the CPU. The export and the final measures always run on the CPU, where Jarvis runs the model.
+
 ## Questions settled in JAR-90
 
 - **openWakeWord's own feature models**: rebuilt from Google's Apache-2.0 `speech_embedding` weights and torchaudio (BSD-2-Clause), decided by the human ([ADR-0037](../decisions/ADR-0037-wake-word-feature-models-rebuilt.md)).
-- **ONNX Runtime from Rust**: `ort` `=2.0.0-rc.15`, an exception to ADR-0008 ([ADR-0036](../decisions/ADR-0036-ort-release-candidate-for-the-wake-word.md)).
+- **ONNX Runtime from Rust**: `ort` `=2.0.0-rc.15`, an exception to ADR-0008 ([ADR-0040](../decisions/ADR-0040-ort-release-candidate-for-the-wake-word.md)).
 - **First generation's test split**: the 2,000 + 2,000 clips of 2026-12-06 were rendered before the review moved the held-out Pocket TTS references to LibriSpeech speakers only, so a few FLEURS references are in `test`: two FLEURS files may be one person, and the test recall may be slightly optimistic.
 
 ## Measures

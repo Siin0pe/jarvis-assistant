@@ -1,4 +1,4 @@
-# ADR-0036: `ort` 2.0.0-rc.15, a release candidate, runs the openWakeWord models
+# ADR-0040: `ort` 2.0.0-rc.15, a release candidate, runs the openWakeWord models
 
 - Status: Proposed
 - Date: 2026-12-06
