@@ -112,12 +112,15 @@ async fn thanks_closes_the_window_and_never_reaches_the_model() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_minute_after_the_last_request_the_conversation_pauses() {
+async fn a_minute_after_the_last_answer_the_conversation_pauses() {
     let (mut s, _listener) = woken().await;
     after(30_000).await;
-    s.voice.emit(VoiceEvent::Wake);
-    s.voice.emit(said("Compte avec moi.", Lang::Fr));
-    turn_for(&mut s, "Compte avec moi.").await;
+    // Typed: no wake re-arms the minute, only the turn does.
+    let turn_id = s
+        .orchestrator
+        .submit(support::ask("Compte avec moi."))
+        .await;
+    until_ended(&mut s.events, &turn_id).await;
     let conversation = s.orchestrator.session().id;
     after(59_999).await;
     assert_eq!(s.orchestrator.listen_state(), ListenState::Active);
@@ -131,4 +134,24 @@ async fn a_minute_after_the_last_request_the_conversation_pauses() {
     assert_eq!(s.voice.listen_state(), ListenState::Paused);
     // A pause keeps the conversation (EF-26).
     assert_eq!(s.orchestrator.session().id, conversation);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_answer_only_shown_opens_the_follow_up_window() {
+    let mut s = setup(
+        vec![says(&["Un."]), says(&["Deux."])],
+        FakeTools::new(&[]),
+        false,
+    );
+    let _listener = s.orchestrator.listen().unwrap();
+    wake(&s.orchestrator, &mut s.events).await;
+    after(10_000).await;
+    let turn_id = s
+        .orchestrator
+        .submit(support::ask("Compte avec moi."))
+        .await;
+    until_ended(&mut s.events, &turn_id).await;
+    after(19_999).await;
+    s.voice.emit(said("Continue.", Lang::Fr));
+    turn_for(&mut s, "Continue.").await;
 }

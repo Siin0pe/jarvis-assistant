@@ -86,8 +86,8 @@ pub struct VoiceLevels {
 #[serde(tag = "type", rename_all_fields = "camelCase")]
 #[ts(export)]
 pub enum VoiceEvent {
-    /// Voice activity started while listening: the core stops its silence
-    /// timer.
+    /// Voice activity started while listening: inside a listening window,
+    /// the core hears the utterance's transcript however late it comes.
     #[serde(rename = "voice.speech_start")]
     SpeechStart,
     /// The wake word was heard.
