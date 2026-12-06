@@ -6,6 +6,7 @@ split and the bookkeeping, not the models.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import tempfile
 import unittest
@@ -410,6 +411,18 @@ class ScoringTests(unittest.TestCase):
         second[50] = 0.9
         self.assertEqual(verifier.wakes(main, None), [10, 50])
         self.assertEqual(verifier.wakes(main, second), [50])
+
+    @unittest.skipUnless(importlib.util.find_spec("torch"), "torch is not installed")
+    def test_the_takes_sweep_counts_each_rooms_file_apart(self):
+        a, b = np.zeros(50), np.zeros(50)
+        a[-1] = b[0] = 0.8  # the end of one file and the start of the next: two wakes
+        peaks = {"positive": [0.6, 0.97], "negative": [0.75]}
+        rows = {r["threshold"]: r for r in verifier.take_sweep(peaks, [a, b], 0.5)}
+        self.assertEqual(rows[0.5]["recall"], 1.0)
+        self.assertEqual(rows[0.7]["recall"], 0.5)
+        self.assertEqual(rows[0.7]["close_words_accepted"], 1.0)
+        self.assertEqual(rows[0.7]["false_wakes_per_hour_room"], 4.0)
+        self.assertEqual(rows[0.9]["false_wakes_per_hour_room"], 0.0)
 
 
 if __name__ == "__main__":
