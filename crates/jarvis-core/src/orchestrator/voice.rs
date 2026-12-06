@@ -52,13 +52,7 @@ impl Orchestrator {
             }
             VoiceEvent::BargeIn => self.interrupt_current().await,
             VoiceEvent::TtsStarted { turn_id } => {
-                {
-                    // Under the session's lock, as the turn's end records.
-                    let mut shared = self.shared.lock();
-                    if let Some((session, turn)) = shared.first_word(&turn_id) {
-                        self.sessions.record(session, turn);
-                    }
-                }
+                self.shared.lock().first_word(&turn_id);
                 self.bus
                     .publish(Some(turn_id), Event::SpeechState { speaking: true });
             }

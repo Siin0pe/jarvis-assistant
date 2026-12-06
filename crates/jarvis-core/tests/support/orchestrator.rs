@@ -148,13 +148,26 @@ pub(crate) fn setup_engine_on(
     bus: EventBus,
     voice_output: bool,
 ) -> Arc<Orchestrator> {
+    let sessions = Arc::new(SessionManager::new(Arc::new(MockSessionStore::new())));
+    setup_engine_recording(engine, voice, bus, voice_output, sessions)
+}
+
+/// An orchestrator over `engine` and `voice`, publishing on `bus` and
+/// recording through `sessions`.
+pub(crate) fn setup_engine_recording(
+    engine: Arc<dyn Engine>,
+    voice: Arc<MockVoiceLink>,
+    bus: EventBus,
+    voice_output: bool,
+    sessions: Arc<SessionManager>,
+) -> Arc<Orchestrator> {
     Arc::new(Orchestrator::new(
         OrchestratorPorts {
             engine,
             voice,
             profiles: Arc::new(FakeProfiles::new()),
             settings: Arc::new(MockSettingsStore::new(voice_output)),
-            sessions: Arc::new(SessionManager::new(Arc::new(MockSessionStore::new()))),
+            sessions,
             clock: Arc::new(FixedClock),
         },
         bus,

@@ -238,10 +238,11 @@ impl Jarvis {
     /// then waits for the last turns to be recorded.
     pub async fn stop(&self) {
         self.orchestrator.close_session().await;
-        if let Err(err) = self.server.stop().await {
+        // Independent: the last writes need no model.
+        let (server, ()) = tokio::join!(self.server.stop(), self.sessions.flush());
+        if let Err(err) = server {
             tracing::warn!(error = %err, "model server did not stop cleanly");
         }
-        self.sessions.flush().await;
     }
 }
 

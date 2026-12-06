@@ -9,6 +9,10 @@ use crate::ids::{ModelProfileId, SessionId};
 /// Most sessions returned by one `history.list`.
 pub const HISTORY_PAGE_MAX: u32 = 100;
 
+/// Longest preview of a session, in characters
+/// ([`SessionSummary::preview`]).
+pub const HISTORY_PREVIEW_CHARS: usize = 120;
+
 /// Where the next page of `history.list` starts (EF-15): the last session
 /// of the previous page.
 ///
@@ -43,7 +47,8 @@ impl HistoryCursor {
 pub struct SessionSummary {
     /// Identifier, for `history.get`.
     pub id: SessionId,
-    /// Beginning of the first request, at most 120 characters.
+    /// Beginning of the first request, at most [`HISTORY_PREVIEW_CHARS`]
+    /// characters.
     pub preview: String,
     /// Number of turns.
     pub turn_count: u32,
@@ -98,7 +103,8 @@ impl PageSize {
 /// The default lists the most recent sessions, [`HISTORY_PAGE_MAX`] at most.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct HistoryQuery<'a> {
-    /// Keeps the sessions whose preview (the first 120 characters of the
+    /// Keeps the sessions whose preview (the first
+    /// [`HISTORY_PREVIEW_CHARS`] characters of the
     /// first request) contains this text, case-insensitive for ASCII.
     pub query: Option<&'a str>,
     /// Keeps the sessions listed after this one: `None` for the first page,
@@ -119,7 +125,7 @@ impl Default for HistoryQuery<'_> {
 }
 
 /// One page of `history.list`.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HistoryPage {
     /// The sessions, most recent activity first.
     pub sessions: Vec<SessionSummary>,

@@ -20,16 +20,14 @@ use std::time::Duration;
 use async_trait::async_trait;
 use fakes::{FakeTools, says};
 use futures::stream::{self, BoxStream, StreamExt};
-use jarvis_core::{EventBus, Orchestrator, OrchestratorPorts, SessionManager};
-use jarvis_protocol::mock::{MockSessionStore, MockSettingsStore, MockVoiceLink};
+use jarvis_core::{EventBus, Orchestrator, SessionManager};
+use jarvis_protocol::mock::{MockSessionStore, MockVoiceLink};
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Engine, EngineError, EngineEvent, Event, ListenState,
     PageSize, PluginEngineSpec, PluginId, PluginNoticeMessage, Session, SessionId, Turn,
     TurnContext, TurnId, TurnStatus, VoiceEvent,
 };
-use support::{
-    DrivenEngine, FakeProfiles, FixedClock, ask, config, done, setup, until, until_ended,
-};
+use support::{DrivenEngine, ask, done, setup, until, until_ended};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
@@ -481,17 +479,7 @@ fn with_engine(
     let events = bus.subscribe();
     let history = Arc::new(MockSessionStore::new());
     let sessions = Arc::new(SessionManager::new(history.clone()));
-    let orchestrator = Arc::new(Orchestrator::new(
-        OrchestratorPorts {
-            engine,
-            voice: Arc::new(MockVoiceLink::default()),
-            profiles: Arc::new(FakeProfiles::new()),
-            settings: Arc::new(MockSettingsStore::new(false)),
-            sessions: sessions.clone(),
-            clock: Arc::new(FixedClock),
-        },
-        bus,
-        config(false),
-    ));
+    let voice = Arc::new(MockVoiceLink::default());
+    let orchestrator = support::setup_engine_recording(engine, voice, bus, false, sessions.clone());
     (orchestrator, events, history, sessions)
 }

@@ -35,7 +35,7 @@ tauri.workspace = true
 # only when both are present).
 tauri-plugin-global-shortcut = "2.4.1"
 parking_lot.workspace = true
-tokio = { workspace = true, features = ["sync"] }
+tokio = { workspace = true, features = ["macros", "sync"] }
 tracing.workspace = true
 
 [dev-dependencies]

@@ -1,17 +1,14 @@
 //! Sessions and turns: saving, loading and listing the history (EF-15).
 
 use jarvis_protocol::{
-    HistoryCursor, HistoryPage, HistoryQuery, ModelProfileId, Session, SessionHead, SessionId,
-    SessionSummary, Turn,
+    HISTORY_PREVIEW_CHARS, HistoryCursor, HistoryPage, HistoryQuery, ModelProfileId, Session,
+    SessionHead, SessionId, SessionSummary, Turn,
 };
 use rusqlite::{OptionalExtension, Transaction, params};
 
 use super::Database;
 use super::sql::{from_sql, to_sql};
 use crate::error::Result;
-
-/// Longest preview kept for a session (`SessionSummary::preview`).
-const PREVIEW_CHARS: usize = 120;
 
 impl Database {
     /// Saves `session` and all its turns, replacing what was stored.
@@ -25,7 +22,13 @@ impl Database {
         let preview: String = session
             .turns
             .first()
-            .map(|turn| turn.input.text().chars().take(PREVIEW_CHARS).collect())
+            .map(|turn| {
+                turn.input
+                    .text()
+                    .chars()
+                    .take(HISTORY_PREVIEW_CHARS)
+                    .collect()
+            })
             .unwrap_or_default();
         tx.execute(
             "INSERT INTO sessions (id, profile, preview, created_at_ms, updated_at_ms)
@@ -61,7 +64,12 @@ impl Database {
     /// [`StorageError::Timestamp`](crate::StorageError::Timestamp).
     pub fn save_turn(&mut self, session: &SessionHead, turn: &Turn) -> Result<()> {
         let tx = self.conn.transaction()?;
-        let preview: String = turn.input.text().chars().take(PREVIEW_CHARS).collect();
+        let preview: String = turn
+            .input
+            .text()
+            .chars()
+            .take(HISTORY_PREVIEW_CHARS)
+            .collect();
         tx.execute(
             "INSERT INTO sessions (id, profile, preview, created_at_ms, updated_at_ms)
              VALUES (?1, ?2, ?3, ?4, ?5)
@@ -488,6 +496,6 @@ mod tests {
         db.save_session(&session("s1", &[&long], 1_000)).unwrap();
         let HistoryPage { sessions: page, .. } =
             db.list_sessions(&HistoryQuery::default()).unwrap();
-        assert_eq!(page[0].preview.chars().count(), PREVIEW_CHARS);
+        assert_eq!(page[0].preview.chars().count(), HISTORY_PREVIEW_CHARS);
     }
 }

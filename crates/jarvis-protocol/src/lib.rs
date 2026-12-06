@@ -57,8 +57,8 @@ pub use chat::{
 pub use command::{Command, CommandError, CommandOutcome, CoreStatus};
 pub use event::{EVENT_TYPES, Event, EventEnvelope, HudView};
 pub use history::{
-    HISTORY_PAGE_MAX, HistoryCursor, HistoryPage, HistoryQuery, PageSize, SessionHead,
-    SessionSummary,
+    HISTORY_PAGE_MAX, HISTORY_PREVIEW_CHARS, HistoryCursor, HistoryPage, HistoryQuery, PageSize,
+    SessionHead, SessionSummary,
 };
 pub use ids::{
     MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, SessionId, ToolCallId, TurnId,

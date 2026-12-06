@@ -6,7 +6,9 @@ use std::sync::mpsc as std_mpsc;
 
 use parking_lot::Mutex;
 
-use crate::history::{HistoryCursor, HistoryPage, HistoryQuery, SessionHead, SessionSummary};
+use crate::history::{
+    HISTORY_PREVIEW_CHARS, HistoryCursor, HistoryPage, HistoryQuery, SessionHead, SessionSummary,
+};
 use crate::ids::{ModelProfileId, SessionId, TurnId};
 use crate::model::{ModelProfile, SavedProfiles};
 use crate::shortcut::ShortcutAction;
@@ -60,6 +62,30 @@ impl ProfileStore for MockProfileStore {
     }
 }
 
+/// The next record a test holds open, as a slow disk would.
+#[derive(Debug, Default)]
+struct Hold(Mutex<Option<std_mpsc::Receiver<()>>>);
+
+impl Hold {
+    /// Holds the next record until the returned sender sends or is dropped.
+    fn next(&self) -> std_mpsc::Sender<()> {
+        let (release, held) = std_mpsc::channel();
+        *self.0.lock() = Some(held);
+        release
+    }
+
+    /// Blocks while the record is held; returns at once otherwise.
+    fn wait(&self) {
+        let held = self.0.lock().take();
+        if let Some(held) = held {
+            // A send or the sender's drop both release the record.
+            match held.recv() {
+                Ok(()) | Err(std_mpsc::RecvError) => {}
+            }
+        }
+    }
+}
+
 /// A [`SettingsStore`] in memory: what was recorded, as the next start
 /// would read it.
 #[derive(Debug)]
@@ -68,7 +94,7 @@ pub struct MockSettingsStore {
     shortcuts: Mutex<BTreeMap<ShortcutAction, String>>,
     saves: Mutex<u32>,
     fail_save: Mutex<bool>,
-    held: Mutex<Option<std_mpsc::Receiver<()>>>,
+    held: Hold,
 }
 
 impl MockSettingsStore {
@@ -80,7 +106,7 @@ impl MockSettingsStore {
             shortcuts: Mutex::default(),
             saves: Mutex::default(),
             fail_save: Mutex::default(),
-            held: Mutex::default(),
+            held: Hold::default(),
         }
     }
 
@@ -89,9 +115,7 @@ impl MockSettingsStore {
     /// the port is blocking I/O.
     #[must_use]
     pub fn hold_next_save(&self) -> std_mpsc::Sender<()> {
-        let (release, held) = std_mpsc::channel();
-        *self.held.lock() = Some(held);
-        release
+        self.held.next()
     }
 
     /// `voiceOutput` as recorded.
@@ -122,13 +146,7 @@ impl MockSettingsStore {
     /// Waits while the record is held, fails when told to, else applies
     /// `change` and counts the record.
     fn record(&self, change: impl FnOnce()) -> Result<(), StoreError> {
-        let held = self.held.lock().take();
-        if let Some(held) = held {
-            // A send or the sender's drop both release the record.
-            match held.recv() {
-                Ok(()) | Err(std_mpsc::RecvError) => {}
-            }
-        }
+        self.held.wait();
         if *self.fail_save.lock() {
             return Err(StoreError::Write("the mock refuses to save".to_owned()));
         }
@@ -157,7 +175,7 @@ pub struct MockSessionStore {
     sessions: Mutex<BTreeMap<SessionId, Session>>,
     saves: Mutex<Vec<TurnId>>,
     fail: Mutex<bool>,
-    held: Mutex<Option<std_mpsc::Receiver<()>>>,
+    held: Hold,
 }
 
 impl MockSessionStore {
@@ -195,9 +213,7 @@ impl MockSessionStore {
     /// the port is blocking I/O.
     #[must_use]
     pub fn hold_next_save(&self) -> std_mpsc::Sender<()> {
-        let (release, held) = std_mpsc::channel();
-        *self.held.lock() = Some(held);
-        release
+        self.held.next()
     }
 
     fn check(&self, error: fn(String) -> StoreError) -> Result<(), StoreError> {
@@ -211,13 +227,7 @@ impl MockSessionStore {
 
 impl SessionStore for MockSessionStore {
     fn save_turn(&self, session: &SessionHead, turn: &Turn) -> Result<(), StoreError> {
-        let held = self.held.lock().take();
-        if let Some(held) = held {
-            // A send or the sender's drop both release the record.
-            match held.recv() {
-                Ok(()) | Err(std_mpsc::RecvError) => {}
-            }
-        }
+        self.held.wait();
         self.check(StoreError::Write)?;
         let mut sessions = self.sessions.lock();
         // As SQLite's upsert: a turn of another session is never moved.
@@ -274,7 +284,13 @@ impl SessionStore for MockSessionStore {
                 preview: session
                     .turns
                     .first()
-                    .map(|turn| turn.input.text().chars().take(120).collect())
+                    .map(|turn| {
+                        turn.input
+                            .text()
+                            .chars()
+                            .take(HISTORY_PREVIEW_CHARS)
+                            .collect()
+                    })
                     .unwrap_or_default(),
                 turn_count: u32::try_from(session.turns.len()).unwrap_or(u32::MAX),
                 created_at_ms: session.created_at_ms,

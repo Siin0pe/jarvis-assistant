@@ -32,9 +32,6 @@ impl Orchestrator {
         after: Option<HistoryCursor>,
         limit: PageSize,
     ) -> CommandOutcome {
-        // A turn still waiting to be written is listed too (a session
-        // closed a moment ago).
-        self.sessions.flush().await;
         match self.sessions.list(query, after, limit).await {
             Ok(page) => CommandOutcome::Sessions {
                 sessions: page.sessions,
@@ -47,15 +44,15 @@ impl Orchestrator {
     /// One conversation (`history.get`, EF-15): the open one as it stands,
     /// its running turn included, or a recorded one.
     pub(super) async fn history_get(&self, session_id: SessionId) -> CommandOutcome {
-        let open = {
-            let shared = self.shared.lock();
-            (shared.session.id() == &session_id).then(|| shared.session.to_session())
-        };
-        if let Some(session) = open {
-            return CommandOutcome::Session { session };
+        let open = self.shared.lock().session.snapshot();
+        if open.id() == &session_id {
+            // The turns are copied after the lock, not under it.
+            return CommandOutcome::Session {
+                session: open.into_session(),
+            };
         }
-        // A session closed a moment ago may still have turns to write.
-        self.sessions.flush().await;
+        // The manager writes what waits first: a session closed a moment
+        // ago is read whole.
         match self.sessions.load(session_id.clone()).await {
             Ok(Some(session)) => CommandOutcome::Session { session },
             Ok(None) => CommandOutcome::Rejected {

@@ -92,7 +92,7 @@ impl Orchestrator {
             sessions,
             clock,
         } = ports;
-        let shared = Shared::new(config, &profiles.active(), clock);
+        let shared = Shared::new(config, &profiles.active(), clock, Arc::clone(&sessions));
         Self {
             engine,
             voice,
@@ -147,7 +147,9 @@ impl Orchestrator {
 
     /// The session so far: its turns, the running one included.
     pub fn session(&self) -> Session {
-        self.shared.lock().session.to_session()
+        // The turns are copied after the lock, not under it.
+        let snapshot = self.shared.lock().session.snapshot();
+        snapshot.into_session()
     }
 
     /// Relays every state of `server` as `model.health` (ENF-05), the
@@ -205,7 +207,6 @@ impl Orchestrator {
             log: turn::TurnLog {
                 bus: self.bus.clone(),
                 shared: Arc::clone(&self.shared),
-                sessions: Arc::clone(&self.sessions),
                 turn_id: turn_id.clone(),
                 started: Instant::now(),
             },
