@@ -191,7 +191,7 @@ impl WakeWord for FakeWake {
 pub(crate) fn tone(ms: usize) -> Vec<f32> {
     (0..ms * 16)
         .map(|i| {
-            #[allow(clippy::cast_precision_loss, reason = "test signal")]
+            #[expect(clippy::cast_precision_loss, reason = "test signal")]
             let t = i as f32 / 16_000.0;
             0.3 * (2.0 * std::f32::consts::PI * 440.0 * t).sin()
         })
