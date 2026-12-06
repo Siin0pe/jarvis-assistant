@@ -31,6 +31,7 @@ Run from the repository root.
 | Run Rust doctests | `cargo test --doc --workspace --all-features` |
 | Build Rust docs | `cargo doc --workspace --no-deps --all-features` |
 | Type-check the frontend | `npm run check` (svelte-check) |
+| Check that no module imports one that imports it back | `node .github/scripts/check-module-cycles.mjs` ([cargo-modules](https://lib.rs/crates/cargo-modules) builds the graph; install it with `cargo install cargo-modules@0.28.0 --locked`) |
 | Audit npm dependencies | `npm audit` |
 | Download and check the models of `models.lock` | `cargo run -p jarvis-models -- fetch` (see [Models](#models)) |
 | Measure code coverage and open the HTML report (optional) | `cargo llvm-cov nextest --workspace --all-features --open` |
@@ -146,7 +147,7 @@ The `CI` workflow in `.github/workflows/ci.yml` runs on every pull request to `m
 
 | Job | Checks |
 |---|---|
-| Rust | Formatting, unused workspace dependencies, Clippy with warnings denied, tests (cargo-nextest), the voice model tests, doctests, documentation and generated protocol files |
+| Rust | Formatting, unused workspace dependencies, Clippy with warnings denied, module cycles (cargo-modules and `check-module-cycles.mjs`), tests (cargo-nextest), the voice model tests, doctests, documentation and generated protocol files |
 | Frontend | `npm ci`, `npm run check` and `npm run build` |
 | MSRV | `cargo +1.92 check --workspace --all-targets --all-features --locked` |
 | Supply chain | Tauri version alignment and cargo-deny advisories, licenses, bans and sources |

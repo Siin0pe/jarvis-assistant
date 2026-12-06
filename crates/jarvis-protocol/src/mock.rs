@@ -153,6 +153,10 @@ pub struct MockVoiceLink {
 
 impl Default for MockVoiceLink {
     fn default() -> Self {
+        #[allow(
+            clippy::disallowed_methods,
+            reason = "mirrors VoiceLink::take_events, unbounded on purpose (ADR-0029)"
+        )]
         let (sender, receiver) = mpsc::unbounded_channel();
         Self {
             spoken: Mutex::default(),

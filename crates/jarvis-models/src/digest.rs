@@ -67,7 +67,7 @@ impl FromStr for Sha256Digest {
             return Err(bad());
         }
         let mut bytes = [0; 32];
-        hex::decode_to_slice(text, &mut bytes).map_err(|_| bad())?;
+        hex::decode_to_slice(text, &mut bytes).map_err(|_checked_above| bad())?;
         Ok(Self(bytes))
     }
 }

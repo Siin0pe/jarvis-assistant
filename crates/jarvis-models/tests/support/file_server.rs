@@ -10,7 +10,9 @@
 )]
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+
+use parking_lot::Mutex;
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -62,11 +64,7 @@ impl FileServer {
 
     /// Serves `bytes` at `/<name>` and returns its address.
     pub(crate) fn put(&self, name: &str, bytes: Vec<u8>) -> String {
-        self.state
-            .lock()
-            .unwrap()
-            .files
-            .insert(format!("/{name}"), bytes);
+        self.state.lock().files.insert(format!("/{name}"), bytes);
         format!("{}/{name}", self.base)
     }
 
@@ -74,19 +72,18 @@ impl FileServer {
     pub(crate) fn redirect(&self, name: &str, location: &str) -> String {
         self.state
             .lock()
-            .unwrap()
             .redirects
             .insert(format!("/{name}"), location.to_owned());
         format!("{}/{name}", self.base)
     }
 
     pub(crate) fn set(&self, behaviour: Behaviour) {
-        self.state.lock().unwrap().behaviour = behaviour;
+        self.state.lock().behaviour = behaviour;
     }
 
     /// The `Range` header of every request so far.
     pub(crate) fn ranges(&self) -> Vec<Option<String>> {
-        self.state.lock().unwrap().ranges.clone()
+        self.state.lock().ranges.clone()
     }
 }
 
@@ -110,7 +107,7 @@ async fn serve(mut stream: TcpStream, state: Arc<Mutex<State>>) {
 
     let mut stall = false;
     let (head, body) = 'answer: {
-        let mut state = state.lock().unwrap();
+        let mut state = state.lock();
         state.ranges.push(range.clone());
         if let Some(location) = state.redirects.get(&path) {
             let head = format!(

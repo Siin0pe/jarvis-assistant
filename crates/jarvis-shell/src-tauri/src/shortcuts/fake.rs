@@ -8,7 +8,7 @@ use jarvis_protocol::Command;
 use parking_lot::Mutex;
 
 use super::keys::{self, Keys};
-use super::{CommandSink, GlobalKeys, OnPress};
+use super::ports::{CommandSink, GlobalKeys, OnPress};
 
 /// Records what is registered, refuses the keys it is told to (held by
 /// another application) and those it already holds, as the system does,

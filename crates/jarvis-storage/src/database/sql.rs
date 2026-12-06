@@ -5,7 +5,7 @@ use crate::error::{Result, StorageError};
 
 /// Milliseconds to an SQLite integer.
 pub(super) fn to_sql(ms: u64) -> Result<i64> {
-    i64::try_from(ms).map_err(|_| StorageError::Timestamp(ms))
+    i64::try_from(ms).map_err(|_too_large| StorageError::Timestamp(ms))
 }
 
 /// SQLite integer back to milliseconds. Values are written by [`to_sql`];

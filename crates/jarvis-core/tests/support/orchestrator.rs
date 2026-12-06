@@ -7,7 +7,9 @@
     reason = "each test file uses a different part of the support"
 )]
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+
+use parking_lot::Mutex;
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -156,7 +158,7 @@ pub(crate) struct DrivenEngine {
 impl DrivenEngine {
     /// Sends `event` to the running turn.
     pub(crate) fn send(&self, event: EngineEvent) {
-        let turn = self.turn.lock().unwrap();
+        let turn = self.turn.lock();
         turn.as_ref().expect("no turn").send(event).unwrap();
     }
 }
@@ -168,8 +170,12 @@ impl Engine for DrivenEngine {
         _context: TurnContext,
         cancel: CancellationToken,
     ) -> BoxStream<'static, EngineEvent> {
+        #[allow(
+            clippy::disallowed_methods,
+            reason = "a test fake: the test sends a few events of one turn"
+        )]
         let (sender, receiver) = mpsc::unbounded_channel();
-        *self.turn.lock().unwrap() = Some(sender);
+        *self.turn.lock() = Some(sender);
         stream::unfold(Some((receiver, cancel)), |state| async move {
             let (mut receiver, cancel) = state?;
             tokio::select! {
@@ -286,14 +292,14 @@ impl FakeProfiles {
 
     /// The profiles `select` was asked for.
     pub(crate) fn selected(&self) -> Vec<ModelProfileId> {
-        self.selected.lock().unwrap().clone()
+        self.selected.lock().clone()
     }
 }
 
 #[async_trait]
 impl Profiles for FakeProfiles {
     fn active(&self) -> ModelProfile {
-        self.active.lock().unwrap().clone()
+        self.active.lock().clone()
     }
 
     fn all(&self) -> Vec<ModelProfile> {
@@ -301,12 +307,12 @@ impl Profiles for FakeProfiles {
     }
 
     async fn select(&self, profile: &ModelProfileId) -> Result<(), CommandError> {
-        self.selected.lock().unwrap().push(profile.clone());
+        self.selected.lock().push(profile.clone());
         let found = self.all().into_iter().find(|known| &known.name == profile);
         let found = found.ok_or_else(|| CommandError::UnknownProfile {
             profile: profile.clone(),
         })?;
-        *self.active.lock().unwrap() = found;
+        *self.active.lock() = found;
         Ok(())
     }
 }

@@ -9,7 +9,9 @@
 )]
 
 use std::io;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+
+use parking_lot::Mutex;
 
 use async_trait::async_trait;
 use jarvis_model::{LaunchSpec, Launcher, ProcessExit, ServerProcess};
@@ -62,8 +64,8 @@ impl FakeLauncher {
         })))
     }
 
-    pub(crate) fn state(&self) -> std::sync::MutexGuard<'_, FakeState> {
-        self.0.lock().unwrap()
+    pub(crate) fn state(&self) -> parking_lot::MutexGuard<'_, FakeState> {
+        self.0.lock()
     }
 
     pub(crate) fn launches(&self) -> usize {
@@ -99,9 +101,11 @@ impl Launcher for FakeLauncher {
         let server = tokio::spawn(async move {
             while let Ok((mut stream, _)) = listener.accept().await {
                 let mut request = [0_u8; 1024];
-                let _ = stream.read(&mut request).await;
+                // The request only has to arrive: its content and length
+                // do not change the answer.
+                let _arrived = stream.read(&mut request).await;
                 let status = {
-                    let mut state = state.lock().unwrap();
+                    let mut state = state.lock();
                     if state.polls_left > 0 {
                         state.polls_left -= 1;
                         Some("503 Service Unavailable")
@@ -125,7 +129,8 @@ impl Launcher for FakeLauncher {
                 let response = format!(
                     "HTTP/1.1 {status}\r\ncontent-length: 2\r\nconnection: close\r\n\r\n{{}}"
                 );
-                let _ = stream.write_all(response.as_bytes()).await;
+                // The client may have gone: nothing to answer then.
+                stream.write_all(response.as_bytes()).await.ok();
             }
         });
         let (crash, crashed) = oneshot::channel();
@@ -153,7 +158,8 @@ impl FakeProcess {
     async fn shut(&mut self) {
         if let Some((server, _)) = self.server.as_mut() {
             server.abort();
-            let _ = server.await;
+            // Aborted just above: its end is a cancellation.
+            server.await.ok();
             self.server = None;
         }
     }
@@ -165,7 +171,8 @@ impl ServerProcess for FakeProcess {
         // Cleared as soon as it fires: `select!` may drop this future right
         // after, and polling a finished oneshot again panics.
         if let Some(crashed) = self.crashed.as_mut() {
-            let _ = crashed.await;
+            // Its result is the crash itself, already counted.
+            crashed.await.ok();
             self.crashed = None;
         }
         self.shut().await;
@@ -177,7 +184,7 @@ impl ServerProcess for FakeProcess {
 
     async fn kill(&mut self) -> io::Result<()> {
         if let Some((_, state)) = &self.server {
-            state.lock().unwrap().kills += 1;
+            state.lock().kills += 1;
         }
         self.crashed = None;
         self.shut().await;

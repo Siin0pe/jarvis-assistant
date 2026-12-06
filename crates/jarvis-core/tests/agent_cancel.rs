@@ -78,7 +78,7 @@ async fn interrupts_a_running_tool_and_cancels_it() {
     let engine = AgentLoop::new(model, tools.clone(), FakeGate::allowing());
     // ToolUse, then the tool hangs.
     interrupt_after(&engine, 1).await;
-    assert!(tools.cancelled.lock().unwrap()[0].is_cancelled());
+    assert!(tools.cancelled.lock()[0].is_cancelled());
 }
 
 #[tokio::test]

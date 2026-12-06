@@ -45,6 +45,10 @@ impl TransducerFiles {
     /// cannot be read, [`SttError::PathNotUtf8`] when a file name in it is
     /// not UTF-8, [`SttError::InvalidSettings`] when a part matches several
     /// files of the same precision.
+    #[allow(
+        clippy::map_err_ignore,
+        reason = "reworked by #76 (stt/model.rs), asked to keep the cause of an unreadable folder"
+    )]
     pub fn in_dir(dir: &Path) -> Result<Self, SttError> {
         let names: Vec<String> = std::fs::read_dir(dir)
             .map_err(|_| SttError::ModelNotFound {

@@ -241,7 +241,7 @@ impl Queue {
             .as_ref()
             .ok_or(SpeakerError::Stopped)?
             .send(command)
-            .map_err(|_| SpeakerError::Stopped)
+            .map_err(|_closed| SpeakerError::Stopped)
     }
 }
 
