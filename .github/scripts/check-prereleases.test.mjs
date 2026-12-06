@@ -1,0 +1,33 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { isPrerelease, refusedPrereleases } from "./check-prereleases.mjs";
+
+/** Packages as `cargo metadata` lists them. */
+const PACKAGES = [
+  { name: "ort", version: "2.0.0-rc.15" },
+  { name: "ort-sys", version: "2.0.0-rc.15" },
+  { name: "toml_edit", version: "0.25.21+spec-1.1.0" },
+  { name: "serde", version: "1.0.229" },
+];
+
+test("build metadata is not a pre-release", () => {
+  assert.equal(isPrerelease("0.25.21+spec-1.1.0"), false);
+  assert.equal(isPrerelease("1.0.4+wasi-0.2.12"), false);
+  assert.equal(isPrerelease("2.0.0-rc.15"), true);
+  assert.equal(isPrerelease("1.0.0-alpha+build"), true);
+});
+
+test("allows ADR-0040's exception only", () => {
+  assert.deepEqual(refusedPrereleases(PACKAGES), []);
+});
+
+test("refuses another pre-release", () => {
+  const packages = [...PACKAGES, { name: "tokio", version: "2.0.0-beta.1" }];
+  assert.deepEqual(refusedPrereleases(packages), ["tokio 2.0.0-beta.1"]);
+});
+
+test("refuses the exception at another release candidate", () => {
+  const packages = [{ name: "ort", version: "2.0.0-rc.16" }, ...PACKAGES.slice(1)];
+  assert.deepEqual(refusedPrereleases(packages), ["ort 2.0.0-rc.16"]);
+});

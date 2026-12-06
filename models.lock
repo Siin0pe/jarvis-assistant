@@ -252,7 +252,7 @@ unpack = "tar_bz2"
 
 [[models]]
 id = "openwakeword-hey-jarvis"
-description = "openWakeWord v0.5.1: pre-trained hey_jarvis model with its melspectrogram and embedding models"
+description = "openWakeWord v0.5.1: pre-trained hey_jarvis model with its melspectrogram and embedding models; kept for comparison only, no Jarvis binary loads them (ADR-0037)"
 license = "CC-BY-NC-SA-4.0 (pre-trained models; non-commercial)"
 homepage = "https://github.com/dscripka/openWakeWord"
 
@@ -273,3 +273,26 @@ name = "embedding_model.onnx"
 url = "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/embedding_model.onnx"
 size = 1326578
 sha256 = "70d164290c1d095d1d4ee149bc5e00543250a7316b59f31d056cff7bd3075c1f"
+
+# Wake word (JAR-90): openWakeWord's two feature models built by Jarvis from
+# Apache-2.0 and BSD-2-Clause sources (ADR-0037), and the « Jarvis »
+# classifier trained on them. Built by scripts/wakeword; the release asset
+# under the tag models-wakeword-v1 is published by the human.
+
+[[models]]
+id = "jarvis-wakeword-features"
+description = "openWakeWord's melspectrogram and embedding models, rebuilt from Google's speech_embedding v1 weights and torchaudio; equal to v0.5.1's (ADR-0037)"
+license = "Apache-2.0 (Google speech_embedding weights; openWakeWord architecture); BSD-3-Clause (torch Hann window); BSD-2-Clause (torchaudio mel filterbank)"
+homepage = "https://www.kaggle.com/models/google/speech-embedding"
+
+[[models.files]]
+name = "melspectrogram.onnx"
+url = "https://github.com/Siin0pe/jarvis-assistant/releases/download/models-wakeword-v1/melspectrogram.onnx"
+size = 1087559
+sha256 = "319efbcc2bbb3420d4e228bb46a662f18ac80d93670b1f75ab4fc3e99ce4c000"
+
+[[models.files]]
+name = "embedding_model.onnx"
+url = "https://github.com/Siin0pe/jarvis-assistant/releases/download/models-wakeword-v1/embedding_model.onnx"
+size = 1346637
+sha256 = "f963f5342cd6b38f7652471a5b1714470c9b55aceb53b0a31bcfa89a5847ac6e"

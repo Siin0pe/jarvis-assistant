@@ -4,7 +4,9 @@
 //!
 //! - [`microphone`]: a recording played in a loop at a sound card's pace,
 //!   behind [`jarvis_voice::AudioBackend`].
-//! - [`keyword`]: sherpa-onnx's keyword spotter, the prototype's wake word.
+//! - [`keyword`]: sherpa-onnx's keyword spotter, the prototype's first wake
+//!   word.
+//! - [`openwakeword`]: Jarvis's wake word, openWakeWord (JAR-94).
 //! - [`listen`]: capture, speech detection and wake word at rest, each
 //!   stage timed (ENF-02: CPU < 3 %).
 //! - [`device`]: a loudspeaker rendered at a sound card's pace, which notes
@@ -17,6 +19,7 @@ pub mod device;
 pub mod keyword;
 pub mod listen;
 pub mod microphone;
+pub mod openwakeword;
 pub mod report;
 pub mod stop;
 
@@ -39,6 +42,7 @@ use crate::tts::sherpa::{Model, SherpaSettings, SherpaTts};
 use keyword::{Spotter, SpotterSettings};
 use listen::WakeGate;
 use microphone::PacedMicrophone;
+use openwakeword::Oww;
 use report::{IdleReport, SourceInfo, StopReport};
 use stop::StopPlan;
 
@@ -96,8 +100,16 @@ struct IdleArgs {
     #[arg(long)]
     vad_model: PathBuf,
     /// sherpa-onnx keyword spotting model folder.
+    #[arg(
+        long,
+        required_unless_present = "wake_models",
+        conflicts_with = "wake_models"
+    )]
+    kws_model: Option<PathBuf>,
+    /// A models folder holding `jarvis-wakeword-features/` and
+    /// `jarvis-wakeword/`: Jarvis's openWakeWord instead of the spotter.
     #[arg(long)]
-    kws_model: PathBuf,
+    wake_models: Option<PathBuf>,
     /// The keywords, in sherpa-onnx's `keywords.txt` format.
     #[arg(long, default_value = "▁HE Y ▁JA R VI S @HEY_JARVIS")]
     keywords: String,
@@ -177,11 +189,6 @@ fn idle(args: &IdleArgs) -> anyhow::Result<()> {
         channels: 1,
     };
     let microphone = PacedMicrophone::new(to_rate(&recording, args.mic_rate), format)?;
-    let spotter_settings = SpotterSettings {
-        model_dir: args.kws_model.clone(),
-        keywords: args.keywords.clone(),
-        threads: args.kws_threads,
-    };
     std::fs::create_dir_all(&args.out)
         .with_context(|| format!("reports folder {}", args.out.display()))?;
 
@@ -191,7 +198,22 @@ fn idle(args: &IdleArgs) -> anyhow::Result<()> {
         channels: 1,
     };
     // Loaded before the measure: ENF-02 is about listening, not starting.
-    let mut spotter = Spotter::open(&spotter_settings)?;
+    let (mut wake, wake_info): (Box<dyn listen::WakeWord>, _) =
+        match (&args.wake_models, &args.kws_model) {
+            (Some(models), _) => (Box::new(Oww::open(models)?), Oww::info(models)),
+            (None, Some(model_dir)) => {
+                let settings = SpotterSettings {
+                    model_dir: model_dir.clone(),
+                    keywords: args.keywords.clone(),
+                    threads: args.kws_threads,
+                };
+                (
+                    Box::new(Spotter::open(&settings)?),
+                    Spotter::info(&settings),
+                )
+            }
+            (None, None) => anyhow::bail!("--kws-model or --wake-models"),
+        };
     let vad = SileroVad::open(&args.vad_model, &VAD_SETTINGS)?;
     let mut detector = SpeechDetector::new(
         vad,
@@ -211,7 +233,7 @@ fn idle(args: &IdleArgs) -> anyhow::Result<()> {
         Ok(listen::listen(
             &mut capture,
             &mut detector,
-            &mut spotter,
+            wake.as_mut(),
             args.gate,
             Duration::from_secs(args.seconds),
             Duration::from_millis(args.read_ms),
@@ -231,7 +253,7 @@ fn idle(args: &IdleArgs) -> anyhow::Result<()> {
             VAD_SETTINGS.threads,
             PRE_SPEECH.as_millis()
         ),
-        wake: Spotter::info(&spotter_settings),
+        wake: wake_info,
         gate: args.gate,
         read_ms: args.read_ms,
         machine,

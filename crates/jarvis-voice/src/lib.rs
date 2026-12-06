@@ -14,11 +14,13 @@
 //! loaded with the model and settings of its bench (JAR-96), whose
 //! [`Endpointer`] ends each utterance and gives its `voice.final` (JAR-97),
 //! with the filter that tells Jarvis's own voice from the user in its
-//! transcripts ([`EchoFilter`], JAR-104), and echo cancellation
+//! transcripts ([`EchoFilter`], JAR-104), echo cancellation
 //! ([`EchoCanceller`], fed by an [`EchoTap`] on the speaker's output,
-//! JAR-103); it will host the wake word (JAR-12). The listening states are
-//! the core's (`ListenController`, JAR-106), which tells the chain each one
-//! through `VoiceLink`.
+//! JAR-103), and the wake word at rest ([`WakeListener`] running
+//! [`OpenWakeWord`]'s models through ONNX Runtime only on the speech the
+//! detector finds, with the user's [`WakeSensitivity`], JAR-94). The
+//! listening states are the core's (`ListenController`, JAR-106), which
+//! tells the chain each one through `VoiceLink`.
 //!
 //! ```
 //! use std::path::Path;
@@ -81,6 +83,7 @@ mod speech;
 mod stt;
 mod tts;
 mod vad;
+mod wake;
 mod words;
 
 pub use aec::{
@@ -107,4 +110,8 @@ pub use tts::{
     Speech, StartedVoices, TtsEngine, TtsError, VoiceCatalog, VoiceSetupError, VoiceSwitch, Voices,
 };
 pub use vad::{FRAME_SAMPLES, Frame, SAMPLE_RATE, Vad};
+pub use wake::{
+    OpenWakeWord, SharedSensitivity, WAKE_FEATURES_MODEL_ID, WAKE_WORD_MODEL_ID, WakeDetected,
+    WakeError, WakeListener, WakeModel, WakeSensitivity, WakeWordFiles, onnx_runtime_library,
+};
 pub use words::normalize_words;

@@ -32,6 +32,9 @@ exceptions = [
     { crate = "webpki-roots", allow = ["CDLA-Permissive-2.0"] },
     { crate = "libbz2-rs-sys", allow = ["bzip2-1.0.6"] },
     { crate = "zstd-sys", allow = ["BSD-2-Clause"] },
+    # `ort` (the wake word, ADR-0040) loads ONNX Runtime at run time with
+    # `libloading`, under the permissive ISC license.
+    { crate = "libloading", allow = ["ISC"] },
 ]
 
 [sources]

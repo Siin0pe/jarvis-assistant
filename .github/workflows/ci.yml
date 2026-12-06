@@ -109,7 +109,7 @@ jobs:
         # The speech recognition model tests (`stt_model`, JAR-96) run on
         # the bench machine only: Nemotron is 653 MB unpacked per system,
         # and the cache holds 8.4 GB of GitHub's 10 GB.
-        run: cargo nextest run --workspace --all-features --locked --run-ignored only -E 'package(jarvis-voice) and not binary(stt_model)'
+        run: cargo nextest run --workspace --all-features --locked --run-ignored only -E 'package(jarvis-voice) and not binary(stt_model) and not binary(wake_model)'
 
       - name: Run Rust doctests
         if: steps.changes.outputs.rust == 'true'
@@ -263,6 +263,14 @@ jobs:
         if: steps.changes.outputs.supplyChain == 'true'
         run: node .github/scripts/check-tauri-versions.mjs
 
+      - name: Test the pre-release checker
+        if: steps.changes.outputs.supplyChain == 'true'
+        run: node --test .github/scripts/check-prereleases.test.mjs
+
+      - name: Check pre-releases (ADR-0008, ADR-0040)
+        if: steps.changes.outputs.supplyChain == 'true'
+        run: node .github/scripts/check-prereleases.mjs
+
       - name: Check dependency advisories
         if: steps.changes.outputs.supplyChain == 'true'
         run: cargo deny --all-features check advisories
@@ -385,7 +393,7 @@ jobs:
         # The speech recognition model tests (`stt_model`, JAR-96) run on
         # the bench machine only: Nemotron is 653 MB unpacked per system,
         # and the cache holds 8.4 GB of GitHub's 10 GB.
-        run: cargo nextest run --workspace --all-features --locked --run-ignored only -E 'package(jarvis-voice) and not binary(stt_model)'
+        run: cargo nextest run --workspace --all-features --locked --run-ignored only -E 'package(jarvis-voice) and not binary(stt_model) and not binary(wake_model)'
 
       - name: Run Rust doctests
         if: steps.changes.outputs.rustLinux == 'true'
@@ -456,7 +464,7 @@ jobs:
         # The speech recognition model tests (`stt_model`, JAR-96) run on
         # the bench machine only: Nemotron is 653 MB unpacked per system,
         # and the cache holds 8.4 GB of GitHub's 10 GB.
-        run: cargo nextest run --workspace --all-features --locked --run-ignored only -E 'package(jarvis-voice) and not binary(stt_model)'
+        run: cargo nextest run --workspace --all-features --locked --run-ignored only -E 'package(jarvis-voice) and not binary(stt_model) and not binary(wake_model)'
 
       - name: Run Rust doctests
         if: steps.changes.outputs.rustMacos == 'true'

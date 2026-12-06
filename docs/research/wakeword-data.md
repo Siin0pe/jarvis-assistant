@@ -48,7 +48,7 @@ Each synthesis draws a voice (each engine gets a fixed share: Pocket TTS 4, Supe
 
 `features` follows openWakeWord's `augment_clips` (`openwakeword/data.py`, main branch read 2026-12-06): each clip is placed in a 2 s window (`total_length`: the median clip plus 750 ms, 2 s at least) ending 0 to 200 ms before its end, then tanh distortion (p = 0.25), reverberation (0.5), colored noise at 10 to 30 dB SNR (0.25), background audio at -10 to 15 dB SNR (0.75) and a gain of -18 to 0 dB. Its parametric equalizer and band-stop filter are left out, and its pitch shift is done at generation. The room responses are synthetic (an exponential tail of RT60 0.15 to 0.8 s with early reflections, ported from Kobi's `train_oww.py`), because the MIT survey openWakeWord uses states no license.
 
-Then openWakeWord's chain: `melspectrogram.onnx` (x/10 + 2) and `embedding_model.onnx` of v0.5.1, as pinned in `models.lock`, give 16 vectors of 96 values per 2 s window. The files are in the shapes openWakeWord's `train.py` reads: `positive_train.npy` (clips, 16, 96), `negative_train.npy` for the close words, `background_train.npy` (windows every 0.5 s, float16) in place of ACAV100M, and `background_validation.npy` (vectors, 96), a stream for false wakes per hour.
+Then openWakeWord's chain: `melspectrogram.onnx` (x/10 + 2) and `embedding_model.onnx`, Jarvis's own build of v0.5.1's (`feature-models`, `jarvis-wakeword-features` in `models.lock`, [ADR-0037](../decisions/ADR-0037-wake-word-feature-models-rebuilt.md); v0.5.1's files were used before JAR-90, with the same outputs within 2e-4), give 16 vectors of 96 values per 2 s window. The files are in the shapes openWakeWord's `train.py` reads: `positive_train.npy` (clips, 16, 96), `negative_train.npy` for the close words, `background_train.npy` (windows every 0.5 s, float16) in place of ACAV100M, and `background_validation.npy` (vectors, 96), a stream for false wakes per hour.
 
 ## Sources
 
@@ -87,10 +87,48 @@ Each download is checked by size and SHA-256 (in `sources.py`); the Commons SHA-
 | Kyutai's `expresso` and `ears` references, Meta's MMS voices | CC BY-NC (ADR-0032) |
 | DEMAND noise (CC BY-SA 3.0) | Allowed, but Zenodo refused this machine (HTTP 403); left for later |
 
-## Open questions for JAR-90
+## The human's recordings and the tower (JAR-90)
 
-- **openWakeWord's own feature models.** Its README puts « all of the included pre-trained models » under CC BY-NC-SA 4.0, and also says the embedding model reimplements Google's `speech_embedding`, released under Apache-2.0. `models.lock` records the whole `openwakeword-hey-jarvis` entry as non-commercial. A model trained on top of `melspectrogram.onnx` and `embedding_model.onnx` depends on them at run time: the human decides whether that is acceptable, or asks the author.
-- **ONNX Runtime.** `onnxruntime` 1.32 (Python) computes the features here; the Rust side's `ort` is released as RC only, an exception to ADR-0008 that JAR-90 records.
+The final training runs on the human's tower, which has an NVIDIA GPU (decided 2026-12-06); this machine only runs small trials. One command does it all (`scripts/wakeword/LISEZMOI.md`, in French for the human):
+
+```sh
+python scripts/wakeword/wakeword.py build --synthetic synthetic.zip --recordings out.zip --out run1
+```
+
+- **Inputs.**
+  - `--synthetic`: the zip(s) of JAR-124. They unzip into a data folder with this page's layout (`features/*.npy`, `clips/metadata.jsonl`, `background/`).
+  - `--recordings`: one zip per person, in either of two layouts. Both carry a `labels.jsonl`, where a redone take repeats its audio path and the last row wins.
+    - **The web page** `jarvis-kit.html` (`jarvis-enregistrements-<name>-<date>.zip`):
+      - `<name>/serie/blocNN/bloc.wav`, with the cues in `cues_s`;
+      - `<name>/pieges/piege-NNN.wav`: a `piege` whose text names « Jarvis » is a `mention`, any other is a `near`;
+      - `ambiance/ambiance-NN.wav`.
+
+      Its per-cue clips (`serie-clip`) are not used, because the cues are cut again from `bloc.wav`. Its `mesure` takes are for the transcription's WER (JAR-117), not for the wake word.
+    - **`record.py`'s `out.zip`**: `<name>/serie/blocNN__*.wav`, then `wake`, `call`, `near`, `mention` and `ambient/`.
+
+    Each zip unzips into its own folder. With several zips, ids and split groups carry the zip's rank, so two people who both left the default name « moi » do not collide.
+- **The real takes** (`personal.py`):
+  - **Cut.** Silero VAD v6 finds the speech in each series block. Each cue keeps the speech that starts within its 2.5 s interval, as one take even when it comes in two segments (« Hey… Jarvis »). Speech over 90 % of the interval (the television block) makes the take the whole interval.
+  - **Check.** Parakeet transcribes every take. A take recorded for « Jarvis » is kept if the transcript has « Jarvis » or a spelling Parakeet gives a half-heard one (Javis, Charvis, Tavis; not Gervais or J'arrive). A `near` or `mention` take is kept if its transcript matches the prompt (difflib ratio 0.5 or more). A `mention` also needs « Jarvis » heard, to place it. Parakeet's timestamps give the end of « Jarvis », and a positive training clip ends 0.2 s after it.
+  - **Split.** One kept take in two trains and the next is held out, in each series block and in each prompt section and condition. The ambient hour only judges, as the kit's README promises the human.
+- **Training.**
+  - The real training takes go through the synthetic clips' augmentations, 10 windows each (`--rounds`).
+  - Every batch draws 10 real positives and 10 real negatives on top of openWakeWord's 50 + 50 + 1,024. About 40 real takes against 1,634 synthetic clips: each real take is drawn about eight times as often.
+  - `near` and `mention` are hard negatives, as 2 s crops every second. A crop ending in the 0.5 s after a mentioned « Jarvis » is left out: it sounds exactly like a call, and would teach the model to miss calls.
+- **Verifier.** openWakeWord's custom verifier: a logistic regression on standardized 16 × 96 windows. It learns the human's training takes against their `near` and `mention` crops and background windows (four per positive). Where the main score reaches 0.1 (openWakeWord's `custom_verifier_threshold`), the verifier's score replaces it. It holds the human's voice: it stays on the tower and is not published. Running it on the user's machine is JAR-125.
+- **Judgment.** Each held-out take streams through the features, with 1 s of noise at its own floor before it. A take wakes Jarvis if one window reaches 0.5. `report.json` gives:
+  - recall per series condition and prompt section;
+  - close words accepted on the held-out `near` and `mention`;
+  - false wakes per hour on the ambient hour, with the time of each;
+  - each figure with the main model alone and with the verifier.
+- **Outputs.** `jarvis.onnx`, `jarvis-verifier.onnx`, `SHA256SUMS` and `report.json`; `run1/data/` keeps the human's takes and never leaves the tower.
+- **Device.** `--device auto` trains on CUDA when torch sees a GPU, otherwise on the CPU. The export and the final measures always run on the CPU, where Jarvis runs the model.
+
+## Questions settled in JAR-90
+
+- **openWakeWord's own feature models**: rebuilt from Google's Apache-2.0 `speech_embedding` weights and torchaudio (BSD-2-Clause), decided by the human ([ADR-0037](../decisions/ADR-0037-wake-word-feature-models-rebuilt.md)).
+- **ONNX Runtime from Rust**: `ort` `=2.0.0-rc.15`, an exception to ADR-0008 ([ADR-0040](../decisions/ADR-0040-ort-release-candidate-for-the-wake-word.md)).
+- **First generation's test split**: the 2,000 + 2,000 clips of 2026-12-06 were rendered before the review moved the held-out Pocket TTS references to LibriSpeech speakers only, so a few FLEURS references are in `test`: two FLEURS files may be one person, and the test recall may be slightly optimistic.
 
 ## Measures
 
