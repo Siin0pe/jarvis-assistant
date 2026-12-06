@@ -10,7 +10,7 @@ pub const SAMPLE_RATE: u32 = 16_000;
 
 /// Length of `samples` samples at [`SAMPLE_RATE`], in seconds.
 #[must_use]
-#[allow(
+#[expect(
     clippy::cast_precision_loss,
     reason = "sample counts stay far below 2^52"
 )]
@@ -21,7 +21,7 @@ pub fn seconds(samples: usize) -> f64 {
 /// The sample at which `seconds` of a recording have been heard; 0 before
 /// its start. The inverse of [`seconds`].
 #[must_use]
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     reason = "a time in a recording, at least 0 and far below usize::MAX samples"
@@ -116,7 +116,7 @@ pub fn write_at(path: &Path, samples: &[f32], sample_rate: u32) -> Result<(), Wa
     };
     let mut writer = hound::WavWriter::create(path, spec)?;
     for &sample in samples {
-        #[allow(
+        #[expect(
             clippy::cast_possible_truncation,
             reason = "clamped to the i16 range first"
         )]

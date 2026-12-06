@@ -57,7 +57,7 @@ where
 }
 
 #[cfg(test)]
-#[allow(
+#[expect(
     clippy::disallowed_methods,
     reason = "the tests' own channels carry a few commands each"
 )]

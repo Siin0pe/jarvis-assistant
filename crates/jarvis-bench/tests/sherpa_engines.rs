@@ -31,7 +31,7 @@ fn models() -> PathBuf {
         .map_or_else(|| panic!("set JARVIS_BENCH_MODELS"), PathBuf::from)
 }
 
-#[allow(clippy::unwrap_used, reason = "test helper")]
+#[expect(clippy::unwrap_used, reason = "test helper")]
 fn french() -> Vec<Recording> {
     corpus::load(Path::new(CI_CORPUS))
         .unwrap()
@@ -41,7 +41,7 @@ fn french() -> Vec<Recording> {
 }
 
 /// Word error rate and final texts per utterance of `engine` on `recordings`.
-#[allow(clippy::unwrap_used, reason = "test helper")]
+#[expect(clippy::unwrap_used, reason = "test helper")]
 fn measure(engine: &mut dyn Recognizer, recordings: &[Recording]) -> Summary {
     let replayer = Replayer::new(Duration::from_millis(20), Pace::Unpaced).unwrap();
     let results = jarvis_bench::run(recordings, engine, &replayer, &ManualClock::new()).unwrap();

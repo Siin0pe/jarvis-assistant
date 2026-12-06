@@ -31,7 +31,7 @@ impl WerCounts {
     /// insertions outnumber the reference. An empty reference gives 0 with
     /// an empty hypothesis, 1 otherwise.
     #[must_use]
-    #[allow(
+    #[expect(
         clippy::cast_precision_loss,
         reason = "word counts stay far below 2^52"
     )]

@@ -69,7 +69,7 @@ impl TtsEngine for FakeVoice {
         let chars = u32::try_from(text.chars().count()).unwrap_or(u32::MAX);
         std::thread::sleep(self.fixed_cost + self.cost_per_char * chars);
         let audio = self.fixed_audio + self.audio_per_char * chars;
-        #[allow(
+        #[expect(
             clippy::cast_possible_truncation,
             clippy::cast_sign_loss,
             reason = "a few seconds of audio, rounded to a whole sample"

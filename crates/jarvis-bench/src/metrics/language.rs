@@ -73,7 +73,7 @@ impl LanguageCounts {
 
     /// Correct / finals; 0 when there is none.
     #[must_use]
-    #[allow(
+    #[expect(
         clippy::cast_precision_loss,
         reason = "counts of texts stay far below 2^52"
     )]

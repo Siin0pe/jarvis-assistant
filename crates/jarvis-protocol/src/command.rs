@@ -255,7 +255,8 @@ pub enum Command {
 #[serde(
     tag = "status",
     rename_all = "snake_case",
-    rename_all_fields = "camelCase"
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
 )]
 #[ts(export)]
 pub enum CommandOutcome {
@@ -340,7 +341,8 @@ pub enum CommandOutcome {
 #[serde(
     tag = "code",
     rename_all = "snake_case",
-    rename_all_fields = "camelCase"
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
 )]
 #[ts(export)]
 pub enum CommandError {
@@ -446,7 +448,7 @@ pub enum CommandError {
 
 /// Snapshot of the core, so a client can rebuild its state at any time.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct CoreStatus {
     /// Listening state.

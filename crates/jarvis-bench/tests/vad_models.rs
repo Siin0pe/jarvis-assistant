@@ -30,7 +30,7 @@ fn model(variable: &str) -> PathBuf {
 
 /// Every utterance of the CI corpus is heard, its start within 0.5 s, and
 /// white noise at -20 dBFS triggers nothing.
-#[allow(clippy::expect_used, reason = "test helper")]
+#[expect(clippy::expect_used, reason = "test helper")]
 fn hears_the_ci_corpus(engine: Engine, model: &Path) {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("corpus/ci");
     let recordings = corpus::load(&dir).expect("the CI corpus loads");
@@ -56,7 +56,7 @@ fn hears_the_ci_corpus(engine: Engine, model: &Path) {
     let noise: Vec<f32> = (0..16_000 * 10)
         .map(|_| {
             state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-            #[allow(clippy::cast_precision_loss, reason = "a test value")]
+            #[expect(clippy::cast_precision_loss, reason = "a test value")]
             let unit = (state >> 8) as f32 / (1 << 24) as f32;
             (unit - 0.5) * 0.2
         })

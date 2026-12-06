@@ -152,7 +152,7 @@ pub fn measure_stops(
 /// the range, and a run gives the same times as the last.
 fn stop_after(trial: usize, earliest: Duration, latest: Duration) -> Duration {
     const GOLDEN: f64 = 0.618_033_988_749_895;
-    #[allow(clippy::cast_precision_loss, reason = "trial counts stay small")]
+    #[expect(clippy::cast_precision_loss, reason = "trial counts stay small")]
     let fraction = (trial as f64 * GOLDEN).fract();
     earliest + latest.saturating_sub(earliest).mul_f64(fraction)
 }

@@ -25,7 +25,7 @@ fn path_from(variable: &str) -> PathBuf {
     std::env::var_os(variable).map_or_else(|| panic!("set {variable}"), PathBuf::from)
 }
 
-#[allow(clippy::expect_used, reason = "test helper")]
+#[expect(clippy::expect_used, reason = "test helper")]
 fn detector() -> SpeechDetector<SileroVad> {
     let vad = SileroVad::open(&path_from("JARVIS_TEST_SILERO_VAD"), &vad_settings())
         .expect("Silero VAD v5 loads");
@@ -47,7 +47,7 @@ fn recording() -> Vec<f32> {
     audio::recording(&path_from("JARVIS_TEST_SPEECH_WAV"))
 }
 
-#[allow(clippy::expect_used, reason = "test helper")]
+#[expect(clippy::expect_used, reason = "test helper")]
 fn seconds(samples: u64) -> f64 {
     f64::from(u32::try_from(samples).expect("a position in the recording")) / f64::from(SAMPLE_RATE)
 }

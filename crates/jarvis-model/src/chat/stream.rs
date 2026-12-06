@@ -179,7 +179,7 @@ impl ChatStream {
             prompt_tokens: usage.prompt_tokens,
             completion_tokens: usage.completion_tokens,
             tokens_per_second: self.timings.and_then(|timings| {
-                #[allow(
+                #[expect(
                     clippy::cast_possible_truncation,
                     reason = "a speed shown in the HUD needs no f64 precision"
                 )]

@@ -29,8 +29,9 @@ use uuid::Uuid;
 
 use crate::agent::{PlanGate, Reviewed, Verdict};
 use crate::events::{Delivery, EventBus};
+use crate::orchestrator::{Cards, SpokenAnswer};
 use assess::Assessed;
-use card::{Answer, Card};
+use card::{Answer, OpenCards};
 pub use ports::PathResolver;
 use rules::Rules;
 use state::{FolderKeys, State};
@@ -66,7 +67,7 @@ struct Inner {
     /// changes run one at a time and none is lost.
     changing: Mutex<()>,
     /// The cards waiting for an answer.
-    open: Mutex<HashMap<PlanId, Card>>,
+    open: OpenCards,
     /// Held while saving: the saves run one at a time, each of the settings
     /// as they are once it holds it, so the last one written is the newest.
     saving: tokio::sync::Mutex<()>,
@@ -108,7 +109,7 @@ impl PermissionGate {
                     policies: HashMap::new(),
                 }),
                 changing: Mutex::new(()),
-                open: Mutex::new(HashMap::new()),
+                open: OpenCards::default(),
                 saving: tokio::sync::Mutex::new(()),
             }),
         })
@@ -126,7 +127,7 @@ impl PermissionGate {
                 plan_id,
                 decision,
                 rejected,
-            } => self.decide(&plan_id, decision, rejected),
+            } => self.inner.open.decide(&plan_id, decision, rejected),
             Command::PermissionSettings => {
                 return Ok(CommandOutcome::PermissionSettings {
                     settings: self.inner.state.load().settings.clone(),
@@ -323,6 +324,12 @@ impl PermissionGate {
     }
 }
 
+impl Cards for PermissionGate {
+    fn decide_open(&self, turn_id: &TurnId, decision: UserDecision) -> SpokenAnswer {
+        self.inner.open.decide_spoken(turn_id, decision)
+    }
+}
+
 #[async_trait]
 impl PlanGate for PermissionGate {
     async fn review(
@@ -373,7 +380,12 @@ impl PlanGate for PermissionGate {
         let answer = if to_validate.is_empty() {
             None
         } else {
-            let Some(answer) = self.ask(turn_id, &plan, to_validate, cancel).await else {
+            let Some(answer) = self
+                .inner
+                .open
+                .ask(bus, turn_id, &plan, to_validate, cancel)
+                .await
+            else {
                 reviewed.extend(plan.calls.into_iter().map(|call| Reviewed {
                     call: call.call,
                     verdict: Verdict::Refuse {

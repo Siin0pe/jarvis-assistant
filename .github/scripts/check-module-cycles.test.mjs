@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { findCycles, isAllowed, parseUses } from "./check-module-cycles.mjs";
+import { findCycles, isAllowed, moduleTargets, parseUses, unusedAllowed } from "./check-module-cycles.mjs";
 
 const DOT = `
 digraph {
@@ -57,4 +57,33 @@ test("an allowed cycle matches whatever the order of its modules", () => {
   assert.equal(isAllowed(["app::db", "app::db::history"], allowed), true);
   assert.equal(isAllowed(["app::db", "app::db::other"], allowed), false);
   assert.equal(isAllowed(["app::db", "app::db::history", "app::x"], allowed), false);
+});
+
+test("an allowed cycle that no longer exists is reported", () => {
+  const allowed = [
+    { modules: ["app::db", "app::db::history"], reason: "found" },
+    { modules: ["app::stt", "app::stt::transducer"], reason: "gone" },
+  ];
+  assert.deepEqual(unusedAllowed([["app::db", "app::db::history"]], allowed), [allowed[1]]);
+  assert.deepEqual(unusedAllowed([], allowed), allowed);
+});
+
+test("checks the library and every binary, not tests or build scripts", () => {
+  const packages = [
+    {
+      name: "jarvis-bench",
+      targets: [
+        { kind: ["lib"], name: "jarvis_bench" },
+        { kind: ["bin"], name: "jarvis-bench" },
+        { kind: ["test"], name: "echo" },
+        { kind: ["custom-build"], name: "build-script-build" },
+      ],
+    },
+    { name: "jarvis-shell", targets: [{ kind: ["staticlib", "cdylib", "rlib"], name: "jarvis_shell_lib" }] },
+  ];
+  assert.deepEqual(moduleTargets(packages), [
+    { name: "jarvis-bench (lib)", pkg: "jarvis-bench", select: ["--lib"], root: "jarvis_bench" },
+    { name: "jarvis-bench (bin jarvis-bench)", pkg: "jarvis-bench", select: ["--bin", "jarvis-bench"], root: "jarvis_bench" },
+    { name: "jarvis-shell (lib)", pkg: "jarvis-shell", select: ["--lib"], root: "jarvis_shell_lib" },
+  ]);
 });

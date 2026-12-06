@@ -113,7 +113,7 @@ impl AudioOutput for RealTime {
 }
 
 /// Length of `speech`, in seconds.
-#[allow(
+#[expect(
     clippy::cast_precision_loss,
     reason = "sample counts stay far below 2^52"
 )]

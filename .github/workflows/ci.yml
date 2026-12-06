@@ -88,8 +88,13 @@ jobs:
 
       - name: Check that no module imports one that imports it back
         if: steps.changes.outputs.rust == 'true'
-        # AGENTS.md, « Split by dependency too »; exceptions and why in the script.
+        # AGENTS.md, « Split by dependency too »: no cycle in any library or binary.
         run: node .github/scripts/check-module-cycles.mjs
+
+      - name: Check that no Rust file passes 500 lines
+        if: steps.changes.outputs.rust == 'true'
+        # AGENTS.md, « Module layout »; exceptions and why in the script.
+        run: node .github/scripts/check-file-length.mjs
 
       - name: Install cargo-nextest
         if: steps.changes.outputs.rust == 'true'
@@ -260,6 +265,10 @@ jobs:
         if: steps.changes.outputs.supplyChain == 'true'
         run: node --test .github/scripts/check-module-cycles.test.mjs
 
+      - name: Test the file length checker
+        if: steps.changes.outputs.supplyChain == 'true'
+        run: node --test .github/scripts/check-file-length.test.mjs
+
       - name: Check Tauri versions
         if: steps.changes.outputs.supplyChain == 'true'
         run: node .github/scripts/check-tauri-versions.mjs
@@ -274,11 +283,11 @@ jobs:
 
       - name: Check dependency advisories
         if: steps.changes.outputs.supplyChain == 'true'
-        run: cargo deny --all-features check advisories
+        run: cargo deny --all-features check advisories -D advisory-not-detected
 
       - name: Check dependency licenses
         if: steps.changes.outputs.supplyChain == 'true'
-        run: cargo deny --all-features check licenses
+        run: cargo deny --all-features check licenses -D license-exception-not-encountered
 
       - name: Check dependency bans
         if: steps.changes.outputs.supplyChain == 'true'

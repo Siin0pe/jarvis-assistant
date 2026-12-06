@@ -8,7 +8,7 @@ use jarvis_voice::{FRAME_SAMPLES, SAMPLE_RATE, Vad};
 use crate::replay::{Clock, Pace};
 
 /// Length of one frame, in seconds: 32 ms (spec §6.1).
-#[allow(
+#[expect(
     clippy::cast_precision_loss,
     reason = "512 and 16,000 are exact in an f64"
 )]
@@ -37,7 +37,7 @@ pub struct Segment {
 impl Timeline {
     /// Length of the audio read, in seconds.
     #[must_use]
-    #[allow(
+    #[expect(
         clippy::cast_precision_loss,
         reason = "frame counts stay far below 2^52"
     )]
@@ -73,7 +73,7 @@ impl Timeline {
 
 /// End of frame `index`, in seconds: when the detector's answer for it is
 /// known.
-#[allow(
+#[expect(
     clippy::cast_precision_loss,
     reason = "frame counts stay far below 2^52"
 )]

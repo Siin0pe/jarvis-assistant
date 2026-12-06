@@ -92,7 +92,7 @@ impl Outcome {
     }
 }
 
-#[allow(clippy::unwrap_used, reason = "test helper")]
+#[expect(clippy::unwrap_used, reason = "test helper")]
 fn listen(
     engine: &mut StreamingTransducer,
     clip: &[f32],
@@ -131,7 +131,7 @@ fn listen(
     }
 }
 
-#[allow(clippy::unwrap_used, reason = "test")]
+#[expect(clippy::unwrap_used, reason = "test")]
 fn clips() -> Vec<(PathBuf, Vec<f32>)> {
     let mut paths: Vec<PathBuf> = std::fs::read_dir(env_dir("JARVIS_TEST_SHORT_WORDS"))
         .unwrap()
@@ -148,7 +148,7 @@ fn clips() -> Vec<(PathBuf, Vec<f32>)> {
         .collect()
 }
 
-#[allow(clippy::unwrap_used, reason = "test")]
+#[expect(clippy::unwrap_used, reason = "test")]
 fn transducer() -> StreamingTransducer {
     let dir = env_dir("JARVIS_TEST_STT_MODEL");
     StreamingTransducer::load(dir.parent().unwrap(), &SystemPriority).unwrap()

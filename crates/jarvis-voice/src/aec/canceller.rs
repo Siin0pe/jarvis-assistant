@@ -201,12 +201,7 @@ fn cancel(aec: &mut AudioProcessing, far: &[f32], mic: &[f32], out: &mut [f32]) 
 }
 
 #[cfg(test)]
-#[allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_precision_loss,
-    clippy::cast_sign_loss,
-    reason = "test signals: small counts and samples in [-1, 1]"
-)]
+#[expect(clippy::cast_precision_loss, reason = "test signals: small counts")]
 mod tests {
     use super::*;
     use crate::EchoReference;

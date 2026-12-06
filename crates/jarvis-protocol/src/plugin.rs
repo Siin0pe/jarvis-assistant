@@ -285,7 +285,8 @@ pub enum ManifestError {
 #[serde(
     tag = "status",
     rename_all = "snake_case",
-    rename_all_fields = "camelCase"
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
 )]
 #[ts(export)]
 pub enum PluginState {
@@ -309,7 +310,7 @@ pub enum PluginState {
 
 /// A plugin as listed by `plugin.list` (EF-11).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct PluginInfo {
     /// Its manifest: surfaces and rights.

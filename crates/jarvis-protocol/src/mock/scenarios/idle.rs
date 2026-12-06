@@ -71,7 +71,7 @@ pub fn idle_events() -> Vec<EventEnvelope> {
 /// minutes" snoozes it without the wake word, then the plugin closes the
 /// notice.
 #[must_use]
-#[allow(
+#[expect(
     clippy::too_many_lines,
     reason = "one long scenario reads better in one piece"
 )]

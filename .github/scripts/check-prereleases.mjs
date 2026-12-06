@@ -1,8 +1,10 @@
 // ADR-0008: stable releases only. ADR-0040 makes one exception, `ort` and
 // `ort-sys` at exactly 2.0.0-rc.15, for the wake word. This check reads the
 // locked packages from `cargo metadata --locked` and fails on any other
-// pre-release (a `-` before any `+` build metadata, SemVer 2.0.0 §9), and on
-// the exception at another version.
+// pre-release (a `-` before any `+` build metadata, SemVer 2.0.0 §9), on
+// the exception at another version, and on an exception no longer locked
+// (the crate left, or moved to a stable release): ADR-0040 then ends, and
+// its entry here goes.
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -26,6 +28,13 @@ export function refusedPrereleases(packages) {
     .map(({ name, version }) => `${name} ${version}`);
 }
 
+/** The exceptions of `ALLOWED` that no package of `packages` matches. */
+export function unusedExceptions(packages) {
+  return [...ALLOWED]
+    .filter(([name, version]) => !packages.some((pkg) => pkg.name === name && pkg.version === version))
+    .map(([name, version]) => `${name} ${version}`);
+}
+
 function main() {
   const metadata = JSON.parse(
     execFileSync("cargo", ["metadata", "--format-version", "1", "--locked"], {
@@ -33,6 +42,12 @@ function main() {
       maxBuffer: 64 * 1024 * 1024,
     }),
   );
+  const unused = unusedExceptions(metadata.packages);
+  if (unused.length > 0) {
+    throw new Error(
+      `pre-release exceptions no longer locked, remove them (and record the end of ADR-0040):\n- ${unused.join("\n- ")}`,
+    );
+  }
   const refused = refusedPrereleases(metadata.packages);
   if (refused.length > 0) {
     throw new Error(
