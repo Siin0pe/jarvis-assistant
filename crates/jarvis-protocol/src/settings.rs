@@ -48,7 +48,8 @@ pub struct CoreSettings {
     /// After Jarvis spoke (an answer, "Je continue ?", a reminder), how long
     /// it keeps listening without the wake word, 20 000 by default.
     pub follow_up_ms: u32,
-    /// Wake word sensitivity, 0 to 100 (§6.1).
+    /// Wake word sensitivity, 0 to 100 (§6.1); 2 by default, a score of
+    /// 0.98 (`jarvis-voice`'s `WakeSensitivity`).
     pub wake_threshold: u8,
     /// Microphone, by `AudioDevice::id`; `None` follows the system default.
     pub input_device: Option<String>,
@@ -88,7 +89,7 @@ impl Default for CoreSettings {
             idle_timeout_ms: 8_000,
             auto_pause_ms: 60_000,
             follow_up_ms: 20_000,
-            wake_threshold: 50,
+            wake_threshold: 2,
             input_device: None,
             voices: BTreeMap::new(),
             voice_output: true,
