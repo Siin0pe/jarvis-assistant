@@ -239,15 +239,12 @@ mod tests {
         assert_eq!(stats.dropped, 0);
         assert_eq!(stats.speech_starts, 0);
         // Each stage's time is its own: the wake word's is at least its
-        // known cost per call, and the stages hold no time spent waiting
-        // for the next read.
+        // known cost per call (a sleep never ends early, but ends late on a
+        // busy runner: 140 ms for 36 ms on macOS CI), and the stages hold
+        // no time spent waiting for the next read.
         let cost = (WAKE_COST * wake.calls).as_secs_f64();
         assert!(
             stats.wake_seconds >= cost,
-            "{stats:?}, {cost} s of wake word"
-        );
-        assert!(
-            stats.wake_seconds < cost + 0.1,
             "{stats:?}, {cost} s of wake word"
         );
         assert!(stats.capture_seconds > 0.0 && stats.detector_seconds > 0.0);
