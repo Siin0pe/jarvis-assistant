@@ -61,7 +61,6 @@ fn french_calls_give_their_request() {
             "Jarvis est-ce qu'il va pleuvoir ?",
             call("est-ce qu'il va pleuvoir ?"),
         ),
-        ("Jarvis a-t-il une idée ?", call("a-t-il une idée ?")),
         (
             "Jarvis tu sais quelle heure il est ?",
             call("tu sais quelle heure il est ?"),
@@ -288,4 +287,91 @@ fn a_long_flow_of_speech_is_a_doubt() {
     ]);
     let longer = "et puis ".repeat(REQUEST_CHARS_AT_HEAD / 8 + 1);
     check(&[(&format!("Jarvis, {longer}"), Addressing::Doubt)]);
+}
+
+#[test]
+fn second_person_counts_only_as_the_subject_after_the_verb() {
+    check(&[
+        ("Jarvis doesn't understand you.", Addressing::Mention),
+        ("Jarvis a dit que tu devais partir.", Addressing::Mention),
+        ("Jarvis can you hear me?", call("can you hear me?")),
+    ]);
+}
+
+#[test]
+fn a_question_about_jarvis_with_il_is_a_mention() {
+    // « il » repeats Jarvis: the question is about him.
+    check(&[
+        ("Jarvis a-t-il encore planté ?", Addressing::Mention),
+        ("Jarvis est-il allumé ?", Addressing::Mention),
+        (
+            "Jarvis, a-t-il plu cette nuit ?",
+            call("a-t-il plu cette nuit ?"),
+        ),
+    ]);
+}
+
+#[test]
+fn a_name_that_ends_its_sentence_ends_the_call_even_with_more_after() {
+    check(&[
+        (
+            "What do you think, Jarvis? Tell me.",
+            call("What do you think? Tell me"),
+        ),
+        ("Merci Jarvis. Bonne nuit.", call("Merci. Bonne nuit")),
+        ("Jarvis? What time is it?", call("What time is it?")),
+        ("Jarvis… éteins la lumière.", call("éteins la lumière")),
+    ]);
+}
+
+#[test]
+fn a_call_after_a_mention_in_the_same_transcript_counts() {
+    check(&[
+        (
+            "Demande à Jarvis. Jarvis, éteins la lumière.",
+            call("éteins la lumière"),
+        ),
+        (
+            "Ask Jarvis. Jarvis, what time is it?",
+            call("what time is it?"),
+        ),
+        (
+            "Jarvis a dit oui. Et Jarvis va le faire.",
+            Addressing::Mention,
+        ),
+    ]);
+}
+
+#[test]
+fn a_request_after_the_name_needs_no_comma() {
+    check(&[
+        (
+            "Hey Jarvis is the door locked?",
+            call("is the door locked?"),
+        ),
+        ("Jarvis never mind.", call("never mind")),
+        (
+            "Jarvis en quelle année est né Napoléon ?",
+            call("en quelle année est né Napoléon ?"),
+        ),
+        ("Jarvis y a-t-il du lait ?", call("y a-t-il du lait ?")),
+    ]);
+}
+
+#[test]
+fn a_sentence_ending_on_a_quote_or_a_unit_is_cut_off() {
+    check(&[
+        (
+            "Il a dit « oui ». Jarvis, éteins la lumière.",
+            call("éteins la lumière"),
+        ),
+        (
+            "On part à 5 h. Jarvis, éteins la lumière.",
+            call("éteins la lumière"),
+        ),
+        (
+            "On en reparlera. Javis, éteins la lumière.",
+            call("éteins la lumière"),
+        ),
+    ]);
 }

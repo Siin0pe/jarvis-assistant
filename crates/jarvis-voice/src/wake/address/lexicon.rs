@@ -127,8 +127,10 @@ pub(super) const BEFORE_MENTION: [&str; 72] = [
 /// Verbs that, right after the name and without a comma, make the name the
 /// subject of a sentence about Jarvis: « Jarvis dit », « Jarvis is ». Not
 /// those that can be an order (« Jarvis note ça », « Jarvis tell me »): at
-/// the head of a sentence, that is a call.
-pub(super) const AFTER_MENTION: [&str; 72] = [
+/// the head of a sentence, that is a call. Nor those that start a request
+/// (« Jarvis y a-t-il… », « Jarvis en quelle année… », « Jarvis never
+/// mind »).
+pub(super) const AFTER_MENTION: [&str; 69] = [
     // French (Kobi's list).
     "dit",
     "disait",
@@ -165,8 +167,6 @@ pub(super) const AFTER_MENTION: [&str; 72] = [
     "m",
     "nous",
     "lui",
-    "y",
-    "en",
     // English; `s` (« Jarvis's », « Jarvis' s ») is in the French part.
     "says",
     "said",
@@ -197,7 +197,6 @@ pub(super) const AFTER_MENTION: [&str; 72] = [
     "might",
     "should",
     "must",
-    "never",
     "always",
     "keeps",
     "answered",
@@ -216,9 +215,10 @@ pub(super) const AUXILIARIES: [&str; 12] = [
 pub(super) const INVERTED_SUBJECTS: [&str; 7] = ["it", "there", "i", "we", "he", "she", "they"];
 
 /// French subjects that make the verb after the name a question when a
-/// hyphen joins them: « Jarvis est-ce que… », « Jarvis a-t-il… »,
-/// « Jarvis peut-on… ».
-pub(super) const HYPHENATED_SUBJECTS: [&str; 6] = ["ce", "il", "elle", "on", "je", "tu"];
+/// hyphen joins them: « Jarvis est-ce que… », « Jarvis peut-on… ». Not
+/// « il » or « elle »: in « Jarvis a-t-il planté ? » they repeat Jarvis,
+/// and the question is about him.
+pub(super) const HYPHENATED_SUBJECTS: [&str; 4] = ["ce", "on", "je", "tu"];
 
 /// The second person: the sentence speaks to someone. Not the « t » of
 /// « t'a », which English « doesn't » writes too.
