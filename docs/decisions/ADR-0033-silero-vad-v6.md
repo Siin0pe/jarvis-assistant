@@ -16,7 +16,7 @@ At threshold 0.5, sherpa-onnx's default:
 |---|---|---|---|
 | Utterances missed, clean (76) | 6 | 3 | 3 |
 | Utterances missed, under noise at 10 dB (380) | 30 | 23 | 44 |
-| Utterances missed, under noise at 0 dB (380) | 59 | 33 | 72 |
+| Utterances missed, under noise at 0 dB (380) | 59 | 33 | 75 |
 | Start delay, French, median / p90 / max | 443 / 1,022 / 2,019 ms | 354 / 470 / 904 ms | 326 / 634 / 1,377 ms |
 | Triggers on keyboards and orchestra (268 s) | 0 | 0 | 3 |
 | Triggers on the sung anthem (120 s) | 1 (5 s) | 13 (68 s) | 2 (8 s) |

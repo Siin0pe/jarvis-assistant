@@ -27,9 +27,9 @@ For each reference utterance:
 
 - **missed**: no speech reported between 0.3 s before its start and 0.5 s after its end;
 - **start delay**: when the detector said speech had started (the end of that frame) minus the reference start. A start up to 0.3 s early counts as the utterance's own;
-- **merged**: speech already going on 0.3 s before the start (the previous utterance or the noise not yet ended): no start measured;
-- **end delay**: when the detector said speech had ended minus the reference end. It holds `min_silence` (500 ms);
-- **held**: speech still reported when the next utterance began: no end measured;
+- **merged**: speech that started more than 0.3 s before the reference start and still goes on at it (the previous utterance or the noise not yet ended): no start measured;
+- **end delay**: when the detector said speech had ended, for the segment holding the utterance's end (the last one started before it), minus the reference end. It holds `min_silence` (500 ms);
+- **held**: that segment still going on when the next utterance began: no end measured;
 - **cuts**: an end reported inside an utterance, a pause taken for the end of speech;
 - **false trigger**: speech reported away from every utterance's window. On a noise recording alone, every start is one.
 
@@ -42,9 +42,9 @@ For each reference utterance:
 | `fr` clean (54) | 6 | 3 | 3 | 443 / 1,022 / 2,019 ms | 354 / 470 / 904 ms | 326 / 634 / 1,377 ms |
 | `en` clean (22) | 0 | 0 | 0 | 335 / 384 / 702 ms | 325 / 382 / 910 ms | 286 / 503 / 942 ms |
 | All noises at 10 dB (380) | 30 | 23 | 44 | | | |
-| All noises at 0 dB (380) | 59 | 33 | 72 | | | |
-| `fr` + keyboard at 0 dB | 21 | 14 | 21 | 646 / 2,866 / 9,576 ms | 544 / 1,544 / 3,715 ms | 982 / 3,588 / 10,518 ms |
-| `fr` + orchestra at 0 dB | 12 | 9 | 13 | 542 / 1,509 / 2,909 ms | 448 / 1,018 / 2,166 ms | 536 / 2,413 / 3,651 ms |
+| All noises at 0 dB (380) | 59 | 33 | 75 | | | |
+| `fr` + computer keyboard at 0 dB | 21 | 14 | 21 | 646 / 2,866 / 9,576 ms | 544 / 1,544 / 3,715 ms | 910 / 3,369 / 10,518 ms |
+| `fr` + orchestra at 0 dB | 12 | 9 | 14 | 542 / 1,509 / 2,909 ms | 448 / 1,018 / 2,166 ms | 536 / 2,048 / 3,651 ms |
 
 The utterances missed on clean speech are single words of 0.12 to 0.39 s in the real meetings (« ouais », « tac », « non », « hein », « et », « qui »), about as short as `min_speech` or shorter: not requests. v6 misses « ouais », « tac » and « non »; v5 the same and « et », « qui », « hein » (0.26 to 0.34 s).
 
@@ -68,11 +68,11 @@ Clean utterances missed, then noise at 10 dB and at 0 dB, then starts on the sun
 
 | Threshold | Silero v5 | Silero v6 | TEN |
 |---|---|---|---|
-| 0.3 | 6, 24, 47, 1 | 1, 12, 24, 8 | 0, 3, 4, 6 (and 13 on keyboards and orchestra) |
-| 0.4 | 6, 27, 51, 1 | 2, 17, 27, 10 | 0, 19, 18, 4 (and 11) |
-| 0.5 | 6, 30, 59, 1 | 3, 23, 33, 13 | 3, 44, 72, 2 (and 3) |
-| 0.6 | 7, 37, 70, 1 | 3, 29, 40, 10 | 9, 70, 112, 2 (and 3) |
-| 0.7 | 8, 40, 77, 1 | 4, 35, 54, 3 | 13, 96, 150, 0 (and 1) |
+| 0.3 | 6, 24, 48, 1 | 1, 12, 24, 8 | 0, 3, 4, 6 (and 13 on keyboards and orchestra) |
+| 0.4 | 6, 27, 51, 1 | 2, 17, 27, 10 | 0, 19, 19, 4 (and 11) |
+| 0.5 | 6, 30, 59, 1 | 3, 23, 33, 13 | 3, 44, 75, 2 (and 3) |
+| 0.6 | 7, 37, 70, 1 | 3, 29, 41, 10 | 9, 71, 112, 2 (and 3) |
+| 0.7 | 8, 40, 78, 1 | 4, 35, 55, 3 | 13, 96, 150, 0 (and 1) |
 
 Silero v6 misses fewer utterances than v5 at every threshold, under every noise. TEN VAD hears everything at 0.3 but then triggers on keyboards and music, and falls behind both Silero models above 0.4. No threshold beats sherpa-onnx's 0.5 for v6 on both counts: below, singing holds the detector longer; above, more utterances are missed under noise.
 
