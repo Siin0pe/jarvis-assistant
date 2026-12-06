@@ -17,6 +17,7 @@ $PY scripts/wakeword/wakeword.py status                      # sizes against the
 
 - **Where**: `JARVIS_WAKEWORD_DATA` (default `~/.local/share/jarvis-bench/wakeword/`), 2 GB at most, the venv included. Every write checks the budget, and every download checks that the disk keeps 3 GB free; it stops otherwise.
 - **Voices**: the models installed from `models.lock` (`JARVIS_BENCH_MODELS`, default `~/.local/share/jarvis-bench/models/`), plus `vits-ljs` of the TTS bench (JAR-86) and its reference recordings (`JARVIS_BENCH_VOICES`). A missing voice stops the run; `--engines` leaves an engine out.
+- **Interrupted runs**: each synthesis's rows go to `clips/pending.jsonl` as it ends; the next run merges them, and never renders again a clip that is kept or dropped.
 - **Growing the set**: each clip is drawn from a generator seeded by its own index, so `--positives 6000` after `--positives 2000` keeps the first 2,000 and renders only the new ones. `download --sources fleurs-en-dev fleurs-fr-test` adds the larger subsets.
 - **Reproducible**: same seed, same plan. The engines draw their own noise (Pocket TTS, Supertonic), so the audio of a clip can change by a few samples from one run to the next; `clips/manifest.json` holds the SHA-256 of every clip of a run.
 
@@ -41,7 +42,7 @@ $PY scripts/wakeword/wakeword.py status                      # sizes against the
 
 Each synthesis draws a voice (each engine gets a fixed share: Pocket TTS 4, Supertonic 3, Coqui 2, VITS LJSpeech 1), a language the voice speaks, a text, a speed given to the engine (0.8 to 1.25) and gives two clips at two pitches (factors 0.88 to 1.12, a resampling that also changes the length: pseudo-speakers). Pocket TTS says a lone « Jarvis » in 0.4 s, heard « Narvis », so it only gets texts of two words or more. Clips are trimmed to 50 ms around the speech and set to a peak between -12 and -1 dBFS.
 
-**Splits.** `test` holds voices never heard in `train`: Supertonic's M5 and F5, one Pocket TTS reference in five, and one clip in ten of the single-speaker voices (Coqui, VITS LJSpeech). One background file in ten (by a hash of its name) is kept for validation.
+**Splits.** `test` holds voices never heard in `train`: Supertonic's M5 and F5, the `marius` reference and one LibriSpeech reference speaker in three for Pocket TTS (FLEURS names no speaker, so none of its references is held out: two files may be one person), and one clip in ten of the single-speaker voices (Coqui, VITS LJSpeech), which are heard in both. About one background speaker or recording in ten (by a hash of the LibriSpeech speaker, the FLEURS utterance or the whole recording) is kept for validation, so no recording straddles training and validation.
 
 ## Augmentation and features
 
@@ -93,4 +94,29 @@ Each download is checked by size and SHA-256 (in `sources.py`); the Commons SHA-
 
 ## Measures
 
-To be filled by the runs of 2026-12-06 below.
+i5-3470, 4 cores without AVX2, shared with other workers: the load average was 12 to 14 during these runs (another bench and compilations), so wall times are pessimistic. CPU times are the process's own (`time.process_time`).
+
+### openWakeWord features (trial, 2026-12-06 12:08, under the bench lock)
+
+`features --rounds 10 --threads 1 --limit 60` on 20 clips (200 augmented windows) and 0.49 h of background:
+
+| Step | CPU per 2 s window, 1 thread |
+|---|--:|
+| Augmentation (placement, distortion, FFT reverberation, noise, background) | 2.6 to 3.3 ms |
+| Mel spectrogram + embeddings (onnxruntime 1.32) | 63.6 to 65.4 ms |
+| Background audio, as a stream | 171 CPU s per audio hour (19 windows of 2 s per CPU second) |
+
+The reverberation was a direct convolution first: up to 1.1 s for one clip, more than the features; `scipy.signal.oaconvolve` brought it to a few ms (found by `/simplify`).
+
+### Estimate of a full training on CPU (JAR-90)
+
+openWakeWord's example asks for 20,000 positives at least, often 100,000, and as many adversarial negatives (`examples/custom_model.yml`).
+
+| Step | Work | CPU time (estimate) | On 4 cores |
+|---|---|--:|--:|
+| Features, 20,000 positives + 20,000 close words, 2 augmentation rounds | 80,000 windows × 65 ms | 1.5 h | about 25 min |
+| Features, 100,000 + 100,000, 2 rounds | 400,000 windows | 7.2 h | about 2 h |
+| Background, 3.4 h (7.4 h with the two larger FLEURS subsets) | 171 s per hour | 10 to 21 min | a few minutes |
+| Model training: openWakeWord's DNN (32 units) on 16 × 96 inputs, 50,000 steps | small dense layers | not measured here (no torch in this venv); Kobi's similar MLP took about 15 min on this machine with 3 threads | — |
+
+The synthesis, not the features, sets the length of a run: see the generation measures below.
