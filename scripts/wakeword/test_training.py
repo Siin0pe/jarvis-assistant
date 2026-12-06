@@ -2,17 +2,23 @@
 
 from __future__ import annotations
 
+import importlib.util
 import tempfile
 import unittest
 from pathlib import Path
 
 import numpy as np
-import torch
-import torchaudio
 
-import feature_models
-import train
-from feature_models import PREFIX, embedding_module, mel_module
+HAS_TORCH = all(importlib.util.find_spec(m) for m in ("torch", "torchaudio"))
+"""torch comes from the CPU index, not requirements.txt: without it these tests are skipped."""
+
+if HAS_TORCH:
+    import torch
+    import torchaudio
+
+    import feature_models
+    import train
+    from feature_models import PREFIX, embedding_module, mel_module
 
 
 def random_google_weights(seed: int = 0) -> dict[str, np.ndarray]:
@@ -34,6 +40,7 @@ def random_google_weights(seed: int = 0) -> dict[str, np.ndarray]:
     return {k: v.astype(np.float32) for k, v in w.items()}
 
 
+@unittest.skipUnless(HAS_TORCH, "torch is not installed")
 class FeatureModelTests(unittest.TestCase):
     def test_mel_is_torchaudios_transform(self):
         # The DFT as two convolutions must equal torchaudio's own STFT-based transform.
@@ -63,6 +70,18 @@ class FeatureModelTests(unittest.TestCase):
             out = mel_module()(torch.zeros(1, 12400) + 1.0)
         self.assertEqual(tuple(out.shape), (1, 1, (12400 - 512) // 160 + 1, 32))
 
+    def test_the_floor_follows_the_batchs_peak_as_v051(self):
+        # v0.5.1 floors at 80 dB below the whole batch's peak, not each clip's.
+        rng = np.random.default_rng(4)
+        loud = rng.normal(scale=3000, size=16000)
+        quiet = rng.normal(scale=3, size=16000)
+        batch = torch.from_numpy(np.stack([loud, quiet]).astype(np.float32))
+        with torch.no_grad():
+            together = mel_module()(batch)
+            alone = mel_module()(batch[1:])
+        self.assertAlmostEqual(float(together.min()), float(together.max()) - 80.0, places=3)
+        self.assertGreater(float((together[1] - alone[0]).abs().max()), 1.0)
+
     def test_embedding_gives_one_vector_per_76_frames(self):
         with torch.no_grad():
             out = embedding_module(random_google_weights())(torch.randn(3, 76, 32, 1))
@@ -82,6 +101,7 @@ class FeatureModelTests(unittest.TestCase):
             embedding_module(w)
 
 
+@unittest.skipUnless(HAS_TORCH, "torch is not installed")
 class TrainingTests(unittest.TestCase):
     def test_learning_rate_warms_up_holds_and_decays(self):
         lr = [train.learning_rate(s, 100, 20, 33, 1.0) for s in range(100)]
