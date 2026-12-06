@@ -27,7 +27,7 @@ crates/
   jarvis-model/       starts and supervises the local llama-server, streams chat with it
   jarvis-models/      model manifest (models.lock) and checked model downloads
   jarvis-cli/         `jarvis` command-line client
-  jarvis-bench/       voice benches: replays audio into an engine, speaks answers, and measures them
+  jarvis-bench/       voice benches: replays audio into an engine, speaks answers, runs the chain at rest, and measures them
   jarvis-shell/       Tauri 2 app and HUD (Svelte 5 + Vite)
 plugins/              built-in plugins
 scripts/wakeword/     training data for the « Jarvis » wake word (Python, outside the app; no audio in the repository)

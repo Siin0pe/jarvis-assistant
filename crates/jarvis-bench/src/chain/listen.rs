@@ -1,0 +1,242 @@
+//! The listening loop at rest: capture, speech detection and wake word, as
+//! Jarvis runs them while nobody talks to it (ENF-02). Each stage's time is
+//! measured, so the report can say which one costs what.
+
+use std::time::{Duration, Instant};
+
+use jarvis_voice::{AudioCapture, CaptureError, SpeechDetector, SpeechEvent, Vad};
+use serde::{Deserialize, Serialize};
+
+use super::keyword::Spotter;
+
+/// What listens for the wake word: the keyword spotter, or a fake in
+/// tests.
+pub trait WakeWord {
+    /// Listens to 16 kHz samples: the number of wake words heard in them.
+    fn push(&mut self, samples: &[f32]) -> usize;
+}
+
+impl WakeWord for Spotter {
+    fn push(&mut self, samples: &[f32]) -> usize {
+        Spotter::push(self, samples)
+    }
+}
+
+/// When the wake word listens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, clap::ValueEnum)]
+#[serde(rename_all = "camelCase")]
+pub enum WakeGate {
+    /// To every sample: what JAR-42's « mixed » approach describes.
+    Always,
+    /// Only while the speech detector hears speech (and to the audio kept
+    /// before it): a lead to lower the cost at rest, not a decision.
+    Speech,
+}
+
+/// Time spent in each stage and what they found, over one run.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ListenStats {
+    /// Wall time of the run, in seconds.
+    pub seconds: f64,
+    /// 16 kHz samples read from the capture.
+    pub samples: u64,
+    /// Microphone frames the capture dropped: the loop fell behind.
+    pub dropped: u64,
+    /// Time inside `AudioCapture::read` (ring and resampling), in seconds.
+    pub capture_seconds: f64,
+    /// Time inside the speech detector, in seconds.
+    pub detector_seconds: f64,
+    /// Time inside the wake word, in seconds.
+    pub wake_seconds: f64,
+    /// Speech starts the detector reported.
+    pub speech_starts: u64,
+    /// Wake words heard.
+    pub wake_words: u64,
+}
+
+impl ListenStats {
+    /// Seconds of audio read.
+    #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "sample counts stay far below 2^52"
+    )]
+    pub fn audio_seconds(&self) -> f64 {
+        self.samples as f64 / f64::from(jarvis_voice::SAMPLE_RATE)
+    }
+}
+
+/// Listens to `capture` for `duration`, reading it every `period`.
+///
+/// The detector reads every sample; the wake word reads every sample, or
+/// only during speech and the audio kept before it, as `gate` says. Allocates only while its buffers
+/// grow to the size of one read.
+///
+/// # Errors
+///
+/// The capture's error, when its stream stops.
+pub fn listen<V: Vad>(
+    capture: &mut AudioCapture,
+    detector: &mut SpeechDetector<V>,
+    wake: &mut dyn WakeWord,
+    gate: WakeGate,
+    duration: Duration,
+    period: Duration,
+) -> Result<ListenStats, CaptureError> {
+    let mut stats = ListenStats::default();
+    let mut samples = Vec::new();
+    let mut events = Vec::new();
+    let mut kept = Vec::new();
+    let started = Instant::now();
+    let mut next = started;
+    while started.elapsed() < duration {
+        next += period;
+        std::thread::sleep(next.saturating_duration_since(Instant::now()));
+
+        samples.clear();
+        let before = Instant::now();
+        let read = capture.read(&mut samples)?;
+        let detecting = Instant::now();
+        stats.capture_seconds += (detecting - before).as_secs_f64();
+        stats.samples += read.samples as u64;
+        stats.dropped += read.dropped;
+
+        events.clear();
+        let was_speaking = detector.is_speaking();
+        detector.push(&samples, &mut events);
+        let waking = Instant::now();
+        stats.detector_seconds += (waking - detecting).as_secs_f64();
+        stats.speech_starts += events
+            .iter()
+            .filter(|event| matches!(event, SpeechEvent::Start { .. }))
+            .count() as u64;
+
+        let start = events.iter().find_map(|event| match *event {
+            SpeechEvent::Start { from, .. } => Some(from),
+            SpeechEvent::End { .. } => None,
+        });
+        let heard: Option<&[f32]> = match (gate, start) {
+            (WakeGate::Always, _) => Some(&samples),
+            (WakeGate::Speech, _) if was_speaking => Some(&samples),
+            // Speech starts here: the wake word also hears the audio kept
+            // before it, where « Jarvis » may be.
+            (WakeGate::Speech, Some(from)) => {
+                kept.clear();
+                let history = detector.history();
+                match history.read(from..history.received(), &mut kept) {
+                    Ok(()) => Some(&kept),
+                    Err(error) => {
+                        tracing::warn!(%error, "audio before the speech is gone");
+                        Some(&samples)
+                    }
+                }
+            }
+            (WakeGate::Speech, None) => None,
+        };
+        if let Some(heard) = heard {
+            stats.wake_words += wake.push(heard) as u64;
+            stats.wake_seconds += waking.elapsed().as_secs_f64();
+        }
+    }
+    stats.seconds = started.elapsed().as_secs_f64();
+    Ok(stats)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use jarvis_voice::{
+        AudioCapture, CaptureSettings, Frame, SpeechDetectorSettings, StreamFormat,
+    };
+
+    use super::*;
+    use crate::chain::microphone::PacedMicrophone;
+
+    /// Hears speech in every frame louder than 0.1.
+    struct Loud;
+
+    impl Vad for Loud {
+        fn detect(&mut self, frame: &Frame) -> bool {
+            frame.iter().any(|s| s.abs() > 0.1)
+        }
+
+        fn reset(&mut self) {}
+    }
+
+    /// Counts the samples it hears.
+    #[derive(Default)]
+    struct Counting(u64);
+
+    impl WakeWord for Counting {
+        fn push(&mut self, samples: &[f32]) -> usize {
+            self.0 += samples.len() as u64;
+            0
+        }
+    }
+
+    fn run(recording: Vec<f32>, gate: WakeGate) -> (ListenStats, u64) {
+        let format = StreamFormat {
+            sample_rate: 48_000,
+            channels: 1,
+        };
+        let microphone = PacedMicrophone::new(recording, format).unwrap();
+        let mut capture = AudioCapture::start(
+            &microphone,
+            &CaptureSettings {
+                device: None,
+                buffer: Duration::from_secs(1),
+            },
+        )
+        .unwrap();
+        let mut detector = SpeechDetector::new(
+            Loud,
+            &SpeechDetectorSettings {
+                history: Duration::from_secs(2),
+                pre_speech: Duration::from_millis(300),
+            },
+        )
+        .unwrap();
+        let mut wake = Counting::default();
+        let stats = listen(
+            &mut capture,
+            &mut detector,
+            &mut wake,
+            gate,
+            Duration::from_millis(600),
+            Duration::from_millis(32),
+        )
+        .unwrap();
+        (stats, wake.0)
+    }
+
+    #[test]
+    fn every_sample_is_resampled_detected_and_heard() {
+        // Silence at 48 kHz: the capture resamples it to 16 kHz.
+        let (stats, heard) = run(vec![0.0; 48_000], WakeGate::Always);
+        let audio = stats.audio_seconds();
+        // About the run's length, less the resampler's first block.
+        assert!(
+            (audio - stats.seconds).abs() < 0.1,
+            "{audio} s of audio in {} s",
+            stats.seconds
+        );
+        assert_eq!(heard, stats.samples, "the wake word hears every sample");
+        assert_eq!(stats.dropped, 0);
+        assert_eq!(stats.speech_starts, 0);
+        assert!(stats.capture_seconds > 0.0 && stats.detector_seconds > 0.0);
+    }
+
+    #[test]
+    fn the_gated_wake_word_hears_only_speech() {
+        let (silent, heard) = run(vec![0.0; 48_000], WakeGate::Speech);
+        assert_eq!(heard, 0, "{silent:?}");
+        assert!(silent.wake_seconds.abs() < f64::EPSILON);
+        // Loud from the start: every sample is speech, the first ones
+        // heard once the detector notices it, from the history.
+        let (loud, heard) = run(vec![0.5; 48_000], WakeGate::Speech);
+        assert_eq!(loud.speech_starts, 1, "{loud:?}");
+        assert_eq!(heard, loud.samples, "{loud:?}");
+    }
+}
