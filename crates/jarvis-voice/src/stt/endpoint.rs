@@ -17,8 +17,10 @@ use std::time::Duration;
 use jarvis_protocol::{Lang, VoiceEvent};
 use tracing::debug;
 
+use super::language::LanguageGuess;
 use super::model::TransducerSettings;
 use super::ports::{SttEngine, SttError, Transcript};
+use crate::silero::SileroVadSettings;
 use crate::speech::SpeechEvent;
 use crate::vad::{SAMPLE_RATE, samples_in};
 
@@ -49,20 +51,24 @@ impl EndpointSettings {
     /// The values of [ADR-0034] point 1, the bench's (JAR-85): 800 ms of
     /// silence end an utterance, 2.4 s drop one without text, 20 s at
     /// most; the same as the recognizer's own rules
-    /// ([`TransducerSettings::NEMOTRON`]). The detector reports an end after
-    /// 500 ms of silence and a start after 250 ms of speech ([ADR-0033]),
-    /// so `voice.final` comes 1.05 s after the end of speech, which it
+    /// ([`TransducerSettings::NEMOTRON`]). The detector's delays come from
+    /// the settings it runs with: with [ADR-0033]'s, it reports an end after
+    /// 500 ms of silence and a start after 250 ms of speech, so
+    /// `voice.final` comes 1.05 s after the end of speech, which it
     /// carries.
     ///
     /// [ADR-0033]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0033-silero-vad-v6.md
     /// [ADR-0034]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0034-voice-models.md
-    pub const BENCH: Self = Self {
-        end_silence: TransducerSettings::NEMOTRON.end_silence,
-        silence_without_text: TransducerSettings::NEMOTRON.silence_without_text,
-        max_utterance: TransducerSettings::NEMOTRON.max_utterance,
-        detector_silence: Duration::from_millis(500),
-        detector_start: Duration::from_millis(250),
-    };
+    #[must_use]
+    pub const fn with_detector(detector: &SileroVadSettings) -> Self {
+        Self {
+            end_silence: TransducerSettings::NEMOTRON.end_silence,
+            silence_without_text: TransducerSettings::NEMOTRON.silence_without_text,
+            max_utterance: TransducerSettings::NEMOTRON.max_utterance,
+            detector_silence: detector.min_silence,
+            detector_start: detector.min_speech,
+        }
+    }
 
     /// The settings in samples.
     fn in_samples(&self) -> Result<Limits, SttError> {
@@ -84,7 +90,7 @@ impl EndpointSettings {
                 })
         };
         Ok(Limits {
-            end_silence: samples(self.end_silence)?,
+            end_wait: samples(self.end_silence + self.detector_start)?,
             silence_without_text: samples(self.silence_without_text)?,
             max_utterance: samples(self.max_utterance)?,
             detector_silence: samples(self.detector_silence)?,
@@ -96,7 +102,8 @@ impl EndpointSettings {
 /// [`EndpointSettings`] in samples at [`SAMPLE_RATE`].
 #[derive(Debug, Clone, Copy)]
 struct Limits {
-    end_silence: u64,
+    /// `end_silence`, then `detector_start` for a start not yet reported.
+    end_wait: u64,
     silence_without_text: u64,
     max_utterance: u64,
     detector_silence: u64,
@@ -132,8 +139,10 @@ struct Utterance {
     speech_end: Option<u64>,
     /// Where the text last changed.
     text_at: Option<u64>,
-    /// Final texts the recognizer gave, in order: it may end a segment of
-    /// its own in a pause.
+    /// Final texts the recognizer gave, in order. Its own endpoint rules
+    /// (sherpa-onnx's, with the same silences) may end a segment in a pause
+    /// the speech detector does not count as an end, so a final transcript
+    /// is a segment here, joined to the next one.
     finals: Vec<String>,
     /// The partial text after them.
     partial: String,
@@ -195,10 +204,9 @@ impl Utterance {
 /// How an utterance ends.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Ending {
-    /// Silence after its text: the speech ended at this position.
-    Silence(u64),
-    /// Too long: cut at this position.
-    Cut(u64),
+    /// Sent, its speech ended at this position: silence after its text, or
+    /// cut at its longest length.
+    Close(u64),
     /// Silence and no text: dropped.
     Nothing,
 }
@@ -210,12 +218,8 @@ enum Ending {
 pub struct Endpointer<E> {
     engine: E,
     limits: Limits,
-    /// The language of a text whose language cannot be told: the user's.
-    fallback: Lang,
-    detector: whatlang::Detector,
+    language: LanguageGuess,
     utterance: Utterance,
-    /// Position after the last block.
-    position: u64,
     /// Whether the next block opens a new stream: at the start and after a
     /// [`reset`](Endpointer::reset).
     fresh: bool,
@@ -224,9 +228,8 @@ pub struct Endpointer<E> {
 impl<E> std::fmt::Debug for Endpointer<E> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Endpointer")
+            // Not the utterance: its text is the user's words, never logged.
             .field("limits", &self.limits)
-            .field("fallback", &self.fallback)
-            .field("position", &self.position)
             .finish_non_exhaustive()
     }
 }
@@ -243,13 +246,8 @@ impl<E: SttEngine> Endpointer<E> {
         Ok(Self {
             engine,
             limits: settings.in_samples()?,
-            fallback,
-            detector: whatlang::Detector::with_allowlist(vec![
-                whatlang::Lang::Fra,
-                whatlang::Lang::Eng,
-            ]),
+            language: LanguageGuess::new(fallback),
             utterance: Utterance::default(),
-            position: 0,
             fresh: true,
         })
     }
@@ -282,12 +280,11 @@ impl<E: SttEngine> Endpointer<E> {
             let opened = block.end.saturating_sub(block.samples.len() as u64);
             self.utterance.opened = opened;
         }
-        self.position = block.end;
         let transcripts = match self.engine.accept(block.samples) {
             Ok(transcripts) => transcripts,
             Err(error) => {
                 self.engine.reset();
-                self.reopen();
+                self.reopen(block.end);
                 return Err(error);
             }
         };
@@ -297,7 +294,7 @@ impl<E: SttEngine> Endpointer<E> {
         for &event in block.speech {
             self.utterance.hear(event, &self.limits);
         }
-        match self.ending() {
+        match self.ending(block.end) {
             None => Ok(None),
             // The recognizer keeps its audio: it gave no text that could
             // leak, and a reset would drop the audio it has not decoded
@@ -306,21 +303,16 @@ impl<E: SttEngine> Endpointer<E> {
             // silences.
             Some(Ending::Nothing) => {
                 debug!("utterance without text dropped");
-                self.reopen();
+                self.reopen(block.end);
                 Ok(None)
             }
-            Some(Ending::Silence(end)) => self.close(end, block),
-            Some(Ending::Cut(end)) => {
-                debug!("utterance cut at its longest length");
-                self.close(end, block)
-            }
+            Some(Ending::Close(end)) => self.close(end, block).map(Some),
         }
     }
 
-    /// Whether the utterance under way ends at the current position.
-    fn ending(&self) -> Option<Ending> {
+    /// Whether the utterance under way ends at `now`.
+    fn ending(&self, now: u64) -> Option<Ending> {
         let u = &self.utterance;
-        let now = self.position;
         if let Some(start) = u.start
             && now.saturating_sub(start) >= self.limits.max_utterance
             && u.has_text()
@@ -330,7 +322,8 @@ impl<E: SttEngine> Endpointer<E> {
             } else {
                 u.speech_end.unwrap_or(now)
             };
-            return Some(Ending::Cut(end));
+            debug!("utterance cut at its longest length");
+            return Some(Ending::Close(end));
         }
         if u.speaking {
             return None;
@@ -338,8 +331,7 @@ impl<E: SttEngine> Endpointer<E> {
         if u.has_text() {
             // Without a speech end from the detector, the text's last change.
             let end = u.speech_end.or(u.text_at)?;
-            (now.saturating_sub(end) >= self.limits.end_silence + self.limits.detector_start)
-                .then_some(Ending::Silence(end))
+            (now.saturating_sub(end) >= self.limits.end_wait).then_some(Ending::Close(end))
         } else {
             let since = u.speech_end.unwrap_or(u.opened);
             (now.saturating_sub(since) >= self.limits.silence_without_text)
@@ -347,10 +339,11 @@ impl<E: SttEngine> Endpointer<E> {
         }
     }
 
-    /// Flushes the recognizer and gives the utterance's `voice.final`.
-    fn close(&mut self, end: u64, block: &Block<'_>) -> Result<Option<VoiceEvent>, SttError> {
+    /// Flushes the recognizer and gives the utterance's `voice.final`. The
+    /// utterance has text: [`ending`](Self::ending) closes no other.
+    fn close(&mut self, end: u64, block: &Block<'_>) -> Result<VoiceEvent, SttError> {
         let flushed = self.engine.finish();
-        let next = Utterance::opened_at(self.position, self.utterance.speaking);
+        let next = Utterance::opened_at(block.end, self.utterance.speaking);
         let mut utterance = std::mem::replace(&mut self.utterance, next);
         let flushed = match flushed {
             Ok(flushed) => flushed,
@@ -362,47 +355,25 @@ impl<E: SttEngine> Endpointer<E> {
             }
         };
         for transcript in flushed {
-            utterance.take(transcript, self.position);
+            utterance.take(transcript, block.end);
         }
-        let mut text = utterance.finals.join(" ");
         if !utterance.partial.is_empty() {
-            if !text.is_empty() {
-                text.push(' ');
-            }
-            text.push_str(&utterance.partial);
+            utterance.finals.push(utterance.partial);
         }
-        if text.is_empty() {
-            return Ok(None);
-        }
-        let lang = utterance.lang.unwrap_or_else(|| self.language_of(&text));
+        let text = utterance.finals.join(" ");
+        let lang = utterance.lang.unwrap_or_else(|| self.language.of(&text));
         // Samples are 1/16 ms: count back from the block's last sample.
         let before_ms = block.end.saturating_sub(end) * 1_000 / u64::from(SAMPLE_RATE);
-        Ok(Some(VoiceEvent::Final {
+        Ok(VoiceEvent::Final {
             text,
             lang,
             speech_end_ms: block.read_at_ms.saturating_sub(before_ms),
-        }))
+        })
     }
 
-    /// French or English, as the text reads; the user's language when the
-    /// text does not tell it reliably. With two languages allowed, whatlang
-    /// 0.18 always picks one: « non », « merci » or « d'accord » come out
-    /// English, unreliable (found in review), so only a reliable answer
-    /// counts.
-    fn language_of(&self, text: &str) -> Lang {
-        match self.detector.detect(text) {
-            Some(info) if info.is_reliable() => match info.lang() {
-                whatlang::Lang::Eng => Lang::En,
-                whatlang::Lang::Fra => Lang::Fr,
-                _ => self.fallback,
-            },
-            _ => self.fallback,
-        }
-    }
-
-    /// Opens the next utterance where the current one stands.
-    fn reopen(&mut self) {
-        self.utterance = Utterance::opened_at(self.position, self.utterance.speaking);
+    /// Opens the next utterance at `position`.
+    fn reopen(&mut self, position: u64) {
+        self.utterance = Utterance::opened_at(position, self.utterance.speaking);
     }
 }
 

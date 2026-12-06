@@ -11,6 +11,7 @@
 //! decides the end of each utterance and gives its `voice.final` (JAR-97).
 
 mod endpoint;
+mod language;
 mod model;
 mod ports;
 #[cfg(any(test, feature = "mock"))]

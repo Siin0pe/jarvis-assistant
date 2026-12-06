@@ -3,14 +3,17 @@ use std::time::Duration;
 use jarvis_protocol::{Lang, VoiceEvent};
 
 use super::{Block, EndpointSettings, Endpointer};
+use crate::silero::SileroVadSettings;
 use crate::speech::SpeechEvent;
 use crate::stt::{ScriptedStt, ScriptedUtterance, SttError};
+use crate::vad::SAMPLE_RATE;
 
 /// The injected clock's time at position 0: a fixed instant, never the
 /// machine's.
 const T0: u64 = 1_700_000_000_000;
 /// Samples in a millisecond.
 const MS: u64 = 16;
+const _: () = assert!(SAMPLE_RATE == 16_000, "MS counts samples at 16 kHz");
 /// The listening thread's blocks: 10 ms, so every instant of the tests
 /// falls on a block's end.
 const BLOCK_MS: u64 = 10;
@@ -33,8 +36,19 @@ fn engine(script: Vec<ScriptedUtterance>, word_ms: u64, end_ms: u64) -> Scripted
     )
 }
 
+/// ADR-0033's detector settings.
+fn settings() -> EndpointSettings {
+    EndpointSettings::with_detector(&SileroVadSettings {
+        threshold: 0.5,
+        min_silence: Duration::from_millis(500),
+        min_speech: Duration::from_millis(250),
+        max_speech: Duration::from_secs(20),
+        threads: 1,
+    })
+}
+
 fn endpointer(engine: ScriptedStt, fallback: Lang) -> Endpointer<ScriptedStt> {
-    Endpointer::new(engine, &EndpointSettings::BENCH, fallback).unwrap()
+    Endpointer::new(engine, &settings(), fallback).unwrap()
 }
 
 /// Speech that begins at `ms`: the detector notices it 250 ms later
@@ -178,19 +192,6 @@ fn the_language_is_found_in_the_text_when_the_model_gives_none() {
         finals,
         [(3_050, fin("what time is it in Tokyo", Lang::En, 2_000))]
     );
-    // A text that tells neither language reliably takes the user's:
-    // whatlang 0.18 reads « non » as English, unreliable.
-    assert_eq!(endpointer.language_of("non"), Lang::Fr);
-    assert_eq!(endpointer.language_of("merci"), Lang::Fr);
-    assert_eq!(endpointer.language_of("42"), Lang::Fr);
-    assert_eq!(
-        endpointer.language_of("rappelle-moi d'acheter du pain demain matin"),
-        Lang::Fr
-    );
-    assert_eq!(
-        endpointer.language_of("remind me to buy bread tomorrow morning"),
-        Lang::En
-    );
 }
 
 #[test]
@@ -282,11 +283,11 @@ fn settings_out_of_range_are_refused() {
     let cases = [
         EndpointSettings {
             end_silence: Duration::ZERO,
-            ..EndpointSettings::BENCH
+            ..settings()
         },
         EndpointSettings {
             max_utterance: Duration::from_millis(800),
-            ..EndpointSettings::BENCH
+            ..settings()
         },
     ];
     for case in cases {
