@@ -10,6 +10,9 @@
 //!   of its built-in voices.
 //! - A VITS voice reads characters (Coqui's CSS10 voices) or phonemes from
 //!   a pronunciation lexicon (`lexicon.txt`), never from espeak-ng.
+//! - A Kokoro voice reads phonemes from Misaki's pronunciation lexicon
+//!   (`lexicon-us-en.txt`): sherpa-onnx 2.0.3 skips a word it does not
+//!   find there, with no phonemizer behind it (JAR-123).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -17,8 +20,9 @@ use std::path::{Path, PathBuf};
 use jarvis_protocol::Lang;
 use jarvis_voice::{Speech, TtsEngine, TtsError};
 use sherpa_onnx::{
-    GenerationConfig, OfflineTts, OfflineTtsConfig, OfflineTtsModelConfig,
-    OfflineTtsPocketModelConfig, OfflineTtsSupertonicModelConfig, OfflineTtsVitsModelConfig, Wave,
+    GenerationConfig, OfflineTts, OfflineTtsConfig, OfflineTtsKokoroModelConfig,
+    OfflineTtsModelConfig, OfflineTtsPocketModelConfig, OfflineTtsSupertonicModelConfig,
+    OfflineTtsVitsModelConfig, Wave,
 };
 
 use crate::replay::EngineInfo;
@@ -44,6 +48,15 @@ pub enum Model {
     Vits {
         /// The language the voice speaks, and its speaker id.
         voice: (Lang, u32),
+    },
+    /// A Kokoro voice (v1.0 and its distills): the folder's only `.onnx`
+    /// file, its `tokens.txt`, `voices.bin` and the lexicon of its language.
+    /// English only: Kokoro's other languages need espeak-ng.
+    Kokoro {
+        /// The speaker id of the English voice.
+        speaker: u32,
+        /// Lexicons read after the folder's own, for the words it lacks.
+        extra_lexicons: Vec<PathBuf>,
     },
 }
 
@@ -140,6 +153,10 @@ impl SherpaTts {
             } => pocket(&mut model, dir, references, *reference_seconds, steps)?,
             Model::Supertonic { voices: speakers } => supertonic(&mut model, dir, speakers, steps)?,
             Model::Vits { voice } => vits(&mut model, dir, *voice)?,
+            Model::Kokoro {
+                speaker,
+                extra_lexicons,
+            } => kokoro(&mut model, dir, *speaker, extra_lexicons)?,
         };
         let tts = OfflineTts::create(&OfflineTtsConfig {
             model,
@@ -169,6 +186,7 @@ impl SherpaTts {
             Model::Pocket { .. } => "pocket-tts",
             Model::Supertonic { .. } => "supertonic",
             Model::Vits { .. } => "vits",
+            Model::Kokoro { .. } => "kokoro",
         };
         let folder = settings.model_dir.file_name().map_or_else(
             || name.to_owned(),
@@ -183,6 +201,9 @@ impl SherpaTts {
             ),
             Model::Supertonic { .. } => format!("{} steps", settings.steps),
             Model::Vits { .. } => "VITS".to_owned(),
+            Model::Kokoro { extra_lexicons, .. } => {
+                format!("Misaki lexicon and {} more", extra_lexicons.len())
+            }
         };
         EngineInfo {
             name: name.to_owned(),
@@ -332,6 +353,41 @@ fn vits(
     Ok(HashMap::from([(lang, config)]))
 }
 
+/// Kokoro's files and Misaki's English lexicon, then `extra` lexicons:
+/// English only.
+fn kokoro(
+    model: &mut OfflineTtsModelConfig,
+    dir: &Path,
+    speaker: u32,
+    extra: &[PathBuf],
+) -> Result<HashMap<Lang, GenerationConfig>, SherpaError> {
+    let onnx = only_onnx(dir)?;
+    let mut lexicons: Vec<String> = model_file(dir, "lexicon-us-en.txt")?.into_iter().collect();
+    for path in extra {
+        if !path.is_file() {
+            return Err(SherpaError::MissingFile(path.clone()));
+        }
+        let path = utf8(path)?;
+        // sherpa-onnx splits its lexicon setting at commas.
+        if path.contains(',') {
+            return Err(SherpaError::Path(PathBuf::from(path)));
+        }
+        lexicons.push(path);
+    }
+    model.kokoro = OfflineTtsKokoroModelConfig {
+        model: Some(utf8(&onnx)?),
+        voices: model_file(dir, "voices.bin")?,
+        tokens: model_file(dir, "tokens.txt")?,
+        lexicon: Some(lexicons.join(",")),
+        ..Default::default()
+    };
+    let config = GenerationConfig {
+        sid: speaker_id(speaker)?,
+        ..Default::default()
+    };
+    Ok(HashMap::from([(Lang::En, config)]))
+}
+
 /// The only `.onnx` file of `dir`.
 fn only_onnx(dir: &Path) -> Result<PathBuf, SherpaError> {
     // Missing, or another reason kept as the source.
@@ -433,6 +489,45 @@ mod tests {
     }
 
     #[test]
+    fn a_kokoro_folder_needs_the_english_lexicon_and_every_extra_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut kokoro = SherpaSettings {
+            model: Model::Kokoro {
+                speaker: 0,
+                extra_lexicons: Vec::new(),
+            },
+            ..pocket(dir.path())
+        };
+        std::fs::write(dir.path().join("model.int8.onnx"), b"").unwrap();
+        match SherpaTts::load(&kokoro) {
+            Err(SherpaError::MissingFile(path)) => {
+                assert_eq!(path, dir.path().join("lexicon-us-en.txt"));
+            }
+            other => panic!("expected the missing lexicon, got {other:?}"),
+        }
+        std::fs::write(dir.path().join("lexicon-us-en.txt"), b"").unwrap();
+        let extra = dir.path().join("suffixes.txt");
+        kokoro.model = Model::Kokoro {
+            speaker: 0,
+            extra_lexicons: vec![extra.clone()],
+        };
+        match SherpaTts::load(&kokoro) {
+            Err(SherpaError::MissingFile(path)) => assert_eq!(path, extra),
+            other => panic!("expected the missing extra lexicon, got {other:?}"),
+        }
+        let comma = dir.path().join("a,b.txt");
+        std::fs::write(&comma, b"").unwrap();
+        kokoro.model = Model::Kokoro {
+            speaker: 0,
+            extra_lexicons: vec![comma],
+        };
+        assert!(matches!(
+            SherpaTts::load(&kokoro),
+            Err(SherpaError::Path(_))
+        ));
+    }
+
+    #[test]
     fn the_report_names_the_model_and_its_settings() {
         let info = SherpaTts::info(&pocket(Path::new("/models/pocket-tts-int8")));
         assert_eq!(info.name, "pocket-tts");
@@ -446,5 +541,15 @@ mod tests {
             ..pocket(Path::new("/models/supertonic-3"))
         };
         assert_eq!(SherpaTts::info(&supertonic).model, "supertonic-3, 3 steps");
+        let kokoro = SherpaSettings {
+            model: Model::Kokoro {
+                speaker: 3,
+                extra_lexicons: vec![PathBuf::from("suffixes.txt")],
+            },
+            ..pocket(Path::new("/models/kokoro-7m"))
+        };
+        let info = SherpaTts::info(&kokoro);
+        assert_eq!(info.name, "kokoro");
+        assert_eq!(info.model, "kokoro-7m, Misaki lexicon and 1 more");
     }
 }

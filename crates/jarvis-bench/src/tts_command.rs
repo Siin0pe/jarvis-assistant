@@ -33,12 +33,17 @@ pub(crate) struct TtsArgs {
     #[arg(long, value_enum, default_value_t = Voice::Fake)]
     pub(crate) engine: Voice,
     /// Model folder (a sherpa-onnx voice).
-    #[arg(long, required_if_eq_any([("engine", "pocket"), ("engine", "supertonic"), ("engine", "vits")]))]
+    #[arg(long, required_if_eq_any([("engine", "pocket"), ("engine", "supertonic"), ("engine", "vits"), ("engine", "kokoro")]))]
     pub(crate) model: Option<PathBuf>,
     /// Voice of a language: `en=<reference wav>` for Pocket TTS,
-    /// `fr=<speaker id>` for Supertonic and VITS (one language for VITS).
+    /// `fr=<speaker id>` for Supertonic, VITS and Kokoro (one language for
+    /// VITS, English for Kokoro).
     #[arg(long, value_parser = parse_voice)]
     pub(crate) voice: Vec<(Lang, String)>,
+    /// A lexicon read after the model's own, for the words it lacks
+    /// (Kokoro): repeat for several.
+    #[arg(long)]
+    pub(crate) lexicon: Vec<PathBuf>,
     /// Seconds of the reference recording used (Pocket TTS).
     #[arg(long, default_value_t = 10.0)]
     pub(crate) reference_seconds: f32,
@@ -76,6 +81,8 @@ pub(crate) enum Voice {
     /// A VITS voice without espeak-ng (characters or a lexicon) through
     /// sherpa-onnx: one language.
     Vits,
+    /// A Kokoro voice reading Misaki's English lexicon through sherpa-onnx.
+    Kokoro,
 }
 
 /// Parses `fr=<voice>`.
@@ -281,7 +288,19 @@ pub(crate) fn sherpa_settings(args: &TtsArgs) -> anyhow::Result<Option<SherpaSet
                 ),
             }
         }
+        Voice::Kokoro => {
+            let [(Lang::En, sid)] = args.voice.as_slice() else {
+                anyhow::bail!("a Kokoro voice speaks English only: give one --voice en=<id>");
+            };
+            Model::Kokoro {
+                speaker: sid.parse().with_context(|| format!("speaker id {sid}"))?,
+                extra_lexicons: args.lexicon.clone(),
+            }
+        }
     };
+    if !args.lexicon.is_empty() && !matches!(model, Model::Kokoro { .. }) {
+        anyhow::bail!("--lexicon is for a Kokoro voice");
+    }
     let model_dir = args.model.clone().context("--model is required")?;
     Ok(Some(SherpaSettings {
         model_dir,
