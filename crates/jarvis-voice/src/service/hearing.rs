@@ -232,7 +232,7 @@ impl Hearing {
         let samples = block.samples.len() as u64;
         match self.endpointer.accept(&block) {
             Ok(Some(event)) => {
-                self.judge_final(event, read, out);
+                self.judge_final(event, read.now, read.requests, out);
                 self.judged_at = None;
                 self.barged = false;
             }
@@ -266,16 +266,7 @@ impl Hearing {
             .endpointer
             .finish(detector.history().received(), read_at_ms)
         {
-            Ok(Some(event)) => {
-                let read = Read {
-                    samples: &[],
-                    speech: &[],
-                    at_ms: read_at_ms,
-                    now,
-                    requests: true,
-                };
-                self.judge_final(event, &read, out);
-            }
+            Ok(Some(event)) => self.judge_final(event, now, true, out),
             Ok(None) => tracing::debug!("utterance without text dropped"),
             Err(error) => tracing::warn!(%error, "speech recognition failed"),
         }
@@ -327,11 +318,17 @@ impl Hearing {
 
     /// The utterance ended: the user's words cut Jarvis if he still speaks,
     /// and are a request if the gate is open; his echo is dropped.
-    fn judge_final(&mut self, event: VoiceEvent, read: &Read<'_>, out: &mut Vec<VoiceEvent>) {
+    fn judge_final(
+        &mut self,
+        event: VoiceEvent,
+        now: Instant,
+        requests: bool,
+        out: &mut Vec<VoiceEvent>,
+    ) {
         let VoiceEvent::Final { text, lang, .. } = &event else {
             return;
         };
-        match self.filter.judge(text, *lang, read.now) {
+        match self.filter.judge(text, *lang, now) {
             // Never the transcript: it is what was said (ENF-10).
             Heard::Echo => tracing::debug!("Jarvis's own voice heard, dropped"),
             Heard::Nothing => tracing::debug!("transcript without words dropped"),
@@ -339,7 +336,7 @@ impl Hearing {
                 if self.sounding.is_some() && !self.barged {
                     self.barge_in(out);
                 }
-                if read.requests {
+                if requests {
                     out.push(event);
                 }
             }

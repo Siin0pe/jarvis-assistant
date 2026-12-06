@@ -405,10 +405,7 @@ impl<E: SttEngine> Endpointer<E> {
         for transcript in flushed {
             utterance.take(transcript, block.end);
         }
-        if !utterance.partial.is_empty() {
-            utterance.finals.push(utterance.partial);
-        }
-        let text = utterance.finals.join(" ");
+        let text = utterance.text();
         let lang = utterance.lang.unwrap_or_else(|| self.language.of(&text));
         Ok(VoiceEvent::Final {
             text,

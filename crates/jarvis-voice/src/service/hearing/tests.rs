@@ -6,9 +6,9 @@ use std::time::{Duration, Instant};
 
 use jarvis_protocol::{Lang, TurnId, VoiceEvent};
 
+use super::super::listening::vad_settings;
 use super::{Hearing, Read};
 use crate::echo::{EchoFilter, EchoSettings};
-use crate::silero::SileroVadSettings;
 use crate::speech::{SpeechDetector, SpeechDetectorSettings};
 use crate::stt::{
     EndpointSettings, ScriptedStt, ScriptedUtterance, SttEngine, SttError, Transcript,
@@ -94,13 +94,7 @@ fn rig_in(text: &str, lang: Option<Lang>) -> Rig {
         ),
         accepted: Arc::clone(&accepted),
     };
-    let settings = EndpointSettings::with_detector(&SileroVadSettings {
-        threshold: 0.5,
-        min_silence: Duration::from_millis(500),
-        min_speech: Duration::from_millis(250),
-        max_speech: Duration::from_secs(20),
-        threads: 1,
-    });
+    let settings = EndpointSettings::with_detector(&vad_settings());
     let filter = EchoFilter::new(EchoSettings::default()).unwrap();
     let hearing = Hearing::new(Box::new(engine), &settings, filter, Lang::Fr).unwrap();
     Rig {

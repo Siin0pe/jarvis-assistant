@@ -292,6 +292,9 @@ fn open(
             if state.echo_cancellation != wanted.echo_cancellation {
                 listening.send(Command::EchoCancellation(state.echo_cancellation));
             }
+            if state.lang != wanted.lang {
+                listening.send(Command::Language(state.lang));
+            }
             state.listening = Some(listening);
         }
         Err(error) => tracing::warn!(%error, "listening did not start"),
