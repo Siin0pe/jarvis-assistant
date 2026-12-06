@@ -30,6 +30,7 @@ crates/
   jarvis-bench/       voice benches: replays audio into an engine, speaks answers, and measures them
   jarvis-shell/       Tauri 2 app and HUD (Svelte 5 + Vite)
 plugins/              built-in plugins
+scripts/wakeword/     training data for the « Jarvis » wake word (Python, outside the app; no audio in the repository)
 models.lock           model manifest: address, size and SHA-256 of each model file
 docs/                 setup, architecture, decisions and research
 ```

@@ -1,0 +1,268 @@
+"""Training data for the « Jarvis » wake word: download, generate, features (JAR-89).
+
+    python scripts/wakeword/wakeword.py download              # open negatives, with their SHA-256
+    python scripts/wakeword/wakeword.py generate --positives 3000 --negatives 3000
+    python scripts/wakeword/wakeword.py features --limit 200  # a trial: CPU time per clip
+    python scripts/wakeword/wakeword.py check                 # Parakeet transcripts of a sample per engine
+    python scripts/wakeword/wakeword.py status
+
+Everything goes to `JARVIS_WAKEWORD_DATA` (default
+`~/.local/share/jarvis-bench/wakeword`), 2 GB at most; nothing goes into
+the repository. Sources and licenses: docs/research/wakeword-data.md.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import os
+import sys
+from collections import Counter
+from pathlib import Path
+
+from common import BUDGET_BYTES, DATA, MIN_FREE_BYTES, DataError, folder_size, write_wav
+
+VOICES_DIR = Path(os.environ.get("JARVIS_BENCH_VOICES", "~/.local/share/jarvis-bench/voices")).expanduser()
+"""Reference recordings of the TTS bench (JAR-86), with the license of each in their SOURCES.md."""
+
+BENCH_REFERENCES = {
+    "alba": ("en-alba.wav", "CC-BY-4.0 (kyutai/tts-voices, alba-mackenna/casual.wav)", False),
+    "marius": ("en-marius.wav", "CC0 (kyutai/tts-voices, voice-donations/Selfie.wav)", True),
+    "estelle": ("fr-estelle.wav", "CC0 (kyutai/tts-voices, unmute-prod-website/developpeuse-3.wav)", False),
+}
+"""fr-cml-10087.wav is left out: its enhancement's license is not stated."""
+
+ENGINES = ("coqui", "ljs", "supertonic", "pocket")
+REFERENCE_SECONDS = (6.0, 12.0)
+
+
+def references(data: Path, count: int) -> list[tuple[str, Path, str, bool]]:
+    """Pocket TTS voices: the bench's references, then `count` speakers of the downloaded speech.
+
+    One file per LibriSpeech speaker and FLEURS files taken in name order (FLEURS names no speaker),
+    6 to 12 s long; one in five is held out for the test split.
+    """
+    out = []
+    refs = data / "references"
+    for name, (file, lic, held) in BENCH_REFERENCES.items():
+        if (VOICES_DIR / file).is_file():
+            out.append((name, prepare_reference(VOICES_DIR / file, refs / f"bench-{name}.wav"), lic, held))
+    picked: list[tuple[str, Path, str]] = []
+    seen_speakers = set()
+    for source, lic in (
+        ("mini-librispeech-dev-clean-2", "CC-BY-4.0 (Mini LibriSpeech)"),
+        ("fleurs-fr-dev", "CC-BY-4.0 (FLEURS fr)"),
+    ):
+        for path in sorted((data / "background" / source).glob("*.wav")):
+            speaker = path.name.split("-")[0] if source.startswith("mini") else path.name
+            if speaker in seen_speakers:
+                continue
+            seconds = path.stat().st_size / 32_000
+            if REFERENCE_SECONDS[0] <= seconds <= REFERENCE_SECONDS[1]:
+                seen_speakers.add(speaker)
+                picked.append((f"{source.split('-')[0]}-{speaker}", path, lic))
+    # Alternate English and French speakers so a small count gets both.
+    en = [p for p in picked if p[0].startswith("mini")]
+    fr = [p for p in picked if p[0].startswith("fleurs")]
+    mixed = [p for pair in zip(en, fr, strict=False) for p in pair] + en[len(fr) :] + fr[len(en) :]
+    for i, (name, path, lic) in enumerate(mixed[:count]):
+        out.append((name, path, lic, i % 5 == 4))
+    return out
+
+
+def prepare_reference(src: Path, dest: Path) -> Path:
+    """A 16 kHz copy of a reference recording (the bench's are 24 kHz)."""
+    if not dest.is_file():
+        import soundfile
+
+        from common import to_mono_16k
+
+        samples, rate = soundfile.read(str(src), dtype="float32")
+        write_wav(dest, to_mono_16k(samples, rate)[: 12 * 16_000])
+    return dest
+
+
+def cmd_download(args: argparse.Namespace) -> None:
+    from sources import SOURCES, fetch
+
+    wanted = set(args.sources) if args.sources else None
+    unknown = (wanted or set()) - {s.id for s in SOURCES}
+    if unknown:
+        raise DataError(f"unknown sources: {sorted(unknown)}")
+    for source in SOURCES:
+        if (wanted is None and source.default) or (wanted is not None and source.id in wanted):
+            print(f"{source.id} ({source.size / 1e6:.0f} MB, {source.license})", flush=True)
+            print(f"  {fetch(source, args.data, args.keep_archives)}", flush=True)
+
+
+def cmd_generate(args: argparse.Namespace) -> None:
+    from generate import merge_metadata, plan, render
+    from voices import roster
+
+    refs = references(args.data, args.references) if "pocket" in args.engines else []
+    voices = roster(args.engines, refs)
+    clips = []
+    for label, n in (("positive", args.positives), ("negative", args.negatives)):
+        clips += plan(voices, label, math.ceil(n / args.pitches), args.pitches, args.seed)
+    out = args.data / "clips"
+    print(f"{len(voices)} voices, {len(clips)} clips planned", flush=True)
+    rows = render(out, clips, voices, args.jobs, args.threads)
+    kept = merge_metadata(out, rows)
+    write_manifest(out, kept, voices, args)
+
+
+def write_manifest(out: Path, kept: list[dict], voices, args: argparse.Namespace) -> None:
+    """Counts, voices and their licenses, and a SHA-256 over every clip (name and bytes)."""
+    digest = hashlib.sha256()
+    for row in sorted(kept, key=lambda r: r["id"]):
+        digest.update(row["id"].encode())
+        digest.update((out / row["file"]).read_bytes())
+    counts = Counter()
+    for row in kept:
+        for key in (
+            row["label"],
+            f"{row['label']}/{row['split']}",
+            f"{row['label']}/{row['lang']}",
+            f"{row['label']}/{row['engine']}",
+        ):
+            counts[key] += 1
+    dropped = out / "dropped.jsonl"
+    manifest = {
+        "generator": "scripts/wakeword/wakeword.py generate",
+        "seed": args.seed,
+        "engines": args.engines,
+        "voices": {
+            v.name: {"engine": v.engine, "langs": v.langs, "license": v.license, "test": v.test} for v in voices
+        },
+        "counts": dict(sorted(counts.items())),
+        "seconds": round(sum(r["seconds"] for r in kept), 1),
+        "dropped": len(dropped.read_text(encoding="utf-8").splitlines()) if dropped.exists() else 0,
+        "sha256_clips": digest.hexdigest(),
+    }
+    (out / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    for key, n in sorted(counts.items()):
+        print(f"  {key}: {n}")
+
+
+def cmd_features(args: argparse.Namespace) -> None:
+    from features import run
+
+    run(args.data, args.threads, args.rounds, args.limit, args.seed_features, not args.no_background)
+
+
+def cmd_check(args: argparse.Namespace) -> None:
+    """Transcribes a sample of clips per engine with Parakeet: how many are heard as « Jarvis »."""
+    import random
+    import re
+
+    import numpy as np
+    import sherpa_onnx as so
+
+    from common import MODELS, read_wav
+
+    d = MODELS / "parakeet-tdt-0.6b-v3-int8"
+    if not d.is_dir():
+        raise DataError(f"{d} is missing: install `parakeet-tdt-0.6b-v3-int8` from models.lock")
+    recognizer = so.OfflineRecognizer.from_transducer(
+        encoder=str(d / "encoder.int8.onnx"),
+        decoder=str(d / "decoder.int8.onnx"),
+        joiner=str(d / "joiner.int8.onnx"),
+        tokens=str(d / "tokens.txt"),
+        num_threads=args.threads,
+        model_type="nemo_transducer",
+    )
+    heard = re.compile(r"j\W?arv|djarv|jervis", re.IGNORECASE)
+    clips = args.data / "clips"
+    rows = [json.loads(line) for line in (clips / "metadata.jsonl").read_text(encoding="utf-8").splitlines()]
+    report = {}
+    for label in ("positive", "negative"):
+        for engine in sorted({r["engine"] for r in rows}):
+            subset = [r for r in rows if r["label"] == label and r["engine"] == engine]
+            sample = random.Random(engine).sample(subset, min(args.per_engine, len(subset)))
+            if not sample:
+                continue
+            hits, examples = 0, []
+            for row in sample:
+                pad = np.zeros(8000, np.float32)  # Parakeet misses words at the very edge of a clip
+                stream = recognizer.create_stream()
+                stream.accept_waveform(16_000, np.concatenate([pad, read_wav(clips / row["file"]), pad]))
+                recognizer.decode_stream(stream)
+                text = stream.result.text
+                hits += bool(heard.search(text))
+                examples.append(f"{row['text']} -> {text}")
+            report[f"{label}/{engine}"] = {
+                "clips": len(sample),
+                "heard_jarvis": round(hits / len(sample), 2),
+                "examples": examples[:5],
+            }
+            print(f"{label}/{engine}: {hits}/{len(sample)} heard as « Jarvis »", flush=True)
+    (clips / "check.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def cmd_status(args: argparse.Namespace) -> None:
+    import shutil
+
+    for sub in ("venv", "downloads", "background", "references", "clips", "features"):
+        print(f"{sub}: {folder_size(args.data / sub) / 1e6:.0f} MB")
+    print(
+        f"total: {folder_size(args.data) / 1e9:.2f} GB of {BUDGET_BYTES / 1e9:.0f} GB; "
+        f"disk free: {shutil.disk_usage(args.data).free / 1e9:.1f} GB (kept free: {MIN_FREE_BYTES / 1e9:.0f} GB)"
+    )
+    manifest = args.data / "clips" / "manifest.json"
+    if manifest.is_file():
+        print(json.dumps(json.loads(manifest.read_text(encoding="utf-8"))["counts"], indent=2))
+
+
+def parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    p.add_argument("--data", type=Path, default=DATA, help="data folder (default %(default)s)")
+    sub = p.add_subparsers(dest="command", required=True)
+    d = sub.add_parser("download", help="download and cut the open negatives")
+    d.add_argument(
+        "--sources",
+        nargs="*",
+        help="source ids (default: the first set; the larger FLEURS "
+        "subsets fleurs-en-dev and fleurs-fr-test only when named)",
+    )
+    d.add_argument("--keep-archives", action="store_true", help="keep the archives once extracted")
+    d.set_defaults(run=cmd_download)
+    g = sub.add_parser("generate", help="synthesize positives and words close to « Jarvis »")
+    g.add_argument("--positives", type=int, default=3000, help="positive clips (default %(default)s)")
+    g.add_argument("--negatives", type=int, default=3000, help="close-word clips (default %(default)s)")
+    g.add_argument("--pitches", type=int, default=2, help="clips per synthesis, at different pitches")
+    g.add_argument("--engines", nargs="+", default=list(ENGINES), choices=[*ENGINES, "espeak"])
+    g.add_argument("--references", type=int, default=24, help="downloaded speakers cloned by Pocket TTS")
+    g.add_argument("--jobs", type=int, default=2, help="processes (default %(default)s)")
+    g.add_argument("--threads", type=int, default=2, help="inference threads per process")
+    g.add_argument("--seed", default="jarvis-wakeword-1")
+    g.set_defaults(run=cmd_generate)
+    f = sub.add_parser("features", help="augment the clips and compute openWakeWord features")
+    f.add_argument("--rounds", type=int, default=1, help="augmented windows per clip")
+    f.add_argument("--limit", type=int, help="first clips of each set only (a trial)")
+    f.add_argument("--threads", type=int, default=2)
+    f.add_argument("--seed-features", type=int, default=1)
+    f.add_argument("--no-background", action="store_true", help="skip the background features")
+    f.set_defaults(run=cmd_features)
+    c = sub.add_parser("check", help="transcribe a sample per engine with Parakeet")
+    c.add_argument("--per-engine", type=int, default=40)
+    c.add_argument("--threads", type=int, default=2)
+    c.set_defaults(run=cmd_check)
+    s = sub.add_parser("status", help="sizes against the budget, and clip counts")
+    s.set_defaults(run=cmd_status)
+    return p
+
+
+def main() -> int:
+    args = parser().parse_args()
+    try:
+        args.run(args)
+    except DataError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

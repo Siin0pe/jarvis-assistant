@@ -1,0 +1,96 @@
+# Training data for the « Jarvis » wake word (JAR-89)
+
+Prepared on 2026-12-06 for the openWakeWord model of JAR-90, trained on CPU on the reference machine (i5-3470, no GPU): the human chose openWakeWord for the MVP on 2026-12-06. The script is [`scripts/wakeword/`](../../scripts/wakeword/); no audio is committed. Every source below was checked at its source on 2026-12-06. A non-commercial license is refused, and so is a file with no stated license.
+
+## Running it
+
+```sh
+uv venv ~/.local/share/jarvis-bench/wakeword/venv
+VIRTUAL_ENV=~/.local/share/jarvis-bench/wakeword/venv uv pip install -r scripts/wakeword/requirements.txt
+PY=~/.local/share/jarvis-bench/wakeword/venv/bin/python
+$PY scripts/wakeword/wakeword.py download                    # negatives, checked by SHA-256
+$PY scripts/wakeword/wakeword.py generate --positives 2000 --negatives 2000
+$PY scripts/wakeword/wakeword.py features --limit 200         # a trial, with the CPU time per clip
+$PY scripts/wakeword/wakeword.py status                      # sizes against the budget, counts
+(cd scripts/wakeword && $PY -m unittest)                     # tests, no model nor network
+```
+
+- **Where**: `JARVIS_WAKEWORD_DATA` (default `~/.local/share/jarvis-bench/wakeword/`), 2 GB at most, the venv included. Every write checks the budget, and every download checks that the disk keeps 3 GB free; it stops otherwise.
+- **Voices**: the models installed from `models.lock` (`JARVIS_BENCH_MODELS`, default `~/.local/share/jarvis-bench/models/`), plus `vits-ljs` of the TTS bench (JAR-86) and its reference recordings (`JARVIS_BENCH_VOICES`). A missing voice stops the run; `--engines` leaves an engine out.
+- **Growing the set**: each clip is drawn from a generator seeded by its own index, so `--positives 6000` after `--positives 2000` keeps the first 2,000 and renders only the new ones. `download --sources fleurs-en-dev fleurs-fr-test` adds the larger subsets.
+- **Reproducible**: same seed, same plan. The engines draw their own noise (Pocket TTS, Supertonic), so the audio of a clip can change by a few samples from one run to the next; `clips/manifest.json` holds the SHA-256 of every clip of a run.
+
+## What it produces
+
+```
+<data>/background/<source>/*.wav     negatives cut in 30 s pieces, 16 kHz mono, done.json per source
+<data>/references/*.wav              Pocket TTS reference recordings, 16 kHz
+<data>/clips/{positive,negative}/{train,test}/*.wav
+<data>/clips/metadata.jsonl          one line per clip: text, voice, engine, speed, pitch, split, seconds
+<data>/clips/dropped.jsonl           syntheses that failed or came out under 0.25 s or over 3 s
+<data>/clips/manifest.json           counts, voices and their licenses, SHA-256 over the clips
+<data>/features/*.npy, timing.json   openWakeWord features, CPU time per clip
+```
+
+| Class | Texts | Notes |
+|---|---|---|
+| Positive, English | « Jarvis. », « Jarvis? », « Jarvis! », « Hey Jarvis. », « Hey, Jarvis! », « Okay Jarvis. », « OK, Jarvis? » | Every positive ends with the wake word, as openWakeWord places it at the end of its window |
+| Positive, French | « Jarvisse. », « Jarvisse ? », « Jarvisse ! », « Dis Jarvisse. », « Dis, Jarvisse ? », « Hé Jarvisse ! », « OK Jarvisse. », « Hey Jarvisse ? » | Written « Jarvis », the French voices say « J'arrive » or « Jarvi » (Parakeet transcripts of the first test); « Jarvisse » is heard « Jarvis » |
+| Negative, close words | English: Travis, Harvest, Davis, Mavis, Elvis, Marvin, Harvey, Garvey, Jarrett, service, nervous, jars, Java, Jasper, jealous, carvings, starving, Charvis, « Jar Visa », Jarvik, and « Hey Travis » style phrases. French: Gervais, service, jardin, « J'arrive », Jarnac, Javel, Jasmine, Clovis, Narcisse, Elvis, Garance, Jacques, jarret, larvaire, gravis, avis, « J'avais dit », « Jars vides », Charvisse, Arvisse, and « Dis Gervais » style phrases | openWakeWord's `custom_negative_phrases`; its own adversarial generator reads English only |
+| Negative, background | Speech, TV, music, keyboard noise (sources below) | Mixed under the clips, and read as negative windows themselves |
+
+Each synthesis draws a voice (each engine gets a fixed share: Pocket TTS 4, Supertonic 3, Coqui 2, VITS LJSpeech 1), a language the voice speaks, a text, a speed given to the engine (0.8 to 1.25) and gives two clips at two pitches (factors 0.88 to 1.12, a resampling that also changes the length: pseudo-speakers). Pocket TTS says a lone « Jarvis » in 0.4 s, heard « Narvis », so it only gets texts of two words or more. Clips are trimmed to 50 ms around the speech and set to a peak between -12 and -1 dBFS.
+
+**Splits.** `test` holds voices never heard in `train`: Supertonic's M5 and F5, one Pocket TTS reference in five, and one clip in ten of the single-speaker voices (Coqui, VITS LJSpeech). One background file in ten (by a hash of its name) is kept for validation.
+
+## Augmentation and features
+
+`features` follows openWakeWord's `augment_clips` (`openwakeword/data.py`, main branch read 2026-12-06): each clip is placed in a 2 s window (`total_length`: the median clip plus 750 ms, 2 s at least) ending 0 to 200 ms before its end, then tanh distortion (p = 0.25), reverberation (0.5), colored noise at 10 to 30 dB SNR (0.25), background audio at -10 to 15 dB SNR (0.75) and a gain of -18 to 0 dB. Its parametric equalizer and band-stop filter are left out, and its pitch shift is done at generation. The room responses are synthetic (an exponential tail of RT60 0.15 to 0.8 s with early reflections, ported from Kobi's `train_oww.py`), because the MIT survey openWakeWord uses states no license.
+
+Then openWakeWord's chain: `melspectrogram.onnx` (x/10 + 2) and `embedding_model.onnx` of v0.5.1, as pinned in `models.lock`, give 16 vectors of 96 values per 2 s window. The files are in the shapes openWakeWord's `train.py` reads: `positive_train.npy` (clips, 16, 96), `negative_train.npy` for the close words, `background_train.npy` (windows every 0.5 s, float16) in place of ACAV100M, and `background_validation.npy` (vectors, 96), a stream for false wakes per hour.
+
+## Sources
+
+### Negatives downloaded
+
+| Id | What | Kept | License | Checked at |
+|---|---|---|---|---|
+| `mini-librispeech-dev-clean-2` | English read speech, 126 MB archive | 2.0 h, 1,090 utterances | CC BY 4.0 | [OpenSLR 31](https://www.openslr.org/31/) |
+| `fleurs-fr-dev` | French read speech, 143 MB archive | 0.8 h, 289 utterances | CC BY 4.0 | [google/fleurs](https://huggingface.co/datasets/google/fleurs) (dataset card and tag), revision `70bb2e8` |
+| `fleurs-en-dev` (when named) | English read speech, 171 MB archive | up to 2 h | CC BY 4.0 | same |
+| `fleurs-fr-test` (when named) | French read speech, 349 MB archive | up to 2 h | CC BY 4.0 | same |
+| `commons-newsreel` | Newsreel narration and music (TV) | 15 min | No restrictions (US government work) | [Commons](https://commons.wikimedia.org/wiki/File:POTATO_BUG,_MUTUAL_NEWSREEL_-_DPLA_-_5ff07029352df5c1f4246042016a3e86.mp3) |
+| `commons-computer-keyboard`, `commons-laptop-keyboard` | Typing, as Wikimedia's MP3 transcodes (the Ogg files carry an Ogg Skeleton stream libsndfile cannot open) | 2.5 min | Public domain | Commons: [1](https://commons.wikimedia.org/wiki/File:Computer_keyboard.ogg), [2](https://commons.wikimedia.org/wiki/File:Laptop_keyboard.ogg) |
+| `commons-anthem-vocal` | Sung music | 3 min | Public domain | [Commons](https://commons.wikimedia.org/wiki/File:Amar_Sonar_Bangla_-_official_vocal_music_of_the_National_anthem_of_Bangladesh.ogg) |
+| `commons-mendelssohn-*` | Orchestra, orchestra with choir (European Archive) | 14 min | Public domain | Commons, `A Midsummer Night's Dream Op. 61` Scherzo, Song with choir, Wedding March |
+
+Each download is checked by size and SHA-256 (in `sources.py`); the Commons SHA-1 matched the one the Commons API gives. Utterances whose transcript holds a word starting with « jarv » are left out (none in these subsets). In all, 3.4 h of negatives by default, against the 10 h JAR-91 asks for validation: `fleurs-en-dev` and `fleurs-fr-test` add up to 4 h within the budget.
+
+### Voices
+
+| Engine | Voices | License | Checked at |
+|---|---|---|---|
+| Coqui VITS CSS10 (French) | 1 reader | Weights BSD-3-Clause, corpus Apache-2.0 | [ADR-0032](../decisions/ADR-0032-speech-synthesis-voices.md), [model card](https://huggingface.co/neongeckocom/tts-vits-css10-fr) |
+| Supertonic 3 (French and English) | 10 built-in (M1-M5, F1-F5) | Weights OpenRAIL-M (use restrictions, commercial use allowed), code MIT | the model's README and LICENSE, [Supertone/supertonic-3](https://huggingface.co/Supertone/supertonic-3) |
+| Pocket TTS (English) | Cloned from references: `alba` (CC BY 4.0), `marius` (CC0), `estelle` (CC0, French speaker), and 24 speakers of Mini LibriSpeech and FLEURS fr (CC BY 4.0), the French ones giving an English « Jarvis » with a French accent | Weights CC BY 4.0 | the model's README; [kyutai/tts-voices](https://huggingface.co/kyutai/tts-voices) for the references |
+| VITS LJSpeech (English) | 1 reader | LJSpeech is public domain; **the weights' source repository states no license** (ADR-0032); the sherpa-onnx card says Apache-2.0 | ⚠️ the human decides before a model trained on it ships; `--engines` leaves it out |
+| espeak-ng (optional, `--engines espeak`) | 30 voices and variants | GPL-3.0: run as an external program when installed, never a dependency | not used by default |
+
+### Refused
+
+| Source | Why |
+|---|---|
+| openWakeWord's precomputed features (ACAV100M, 2,000 h; validation set, 11 h) | CC BY-NC-SA 4.0 ([davidscripka/openwakeword_features](https://huggingface.co/datasets/davidscripka/openwakeword_features)). JAR-91 planned to read its validation set: refused, `background_validation.npy` stands in |
+| MIT environmental impulse responses | No license stated, neither on the [survey page](https://mcdermottlab.mit.edu/Reverb/IR_Survey.html) nor on the [Hugging Face copy](https://huggingface.co/datasets/davidscripka/MIT_environmental_impulse_responses) |
+| Pocket TTS reference `fr-cml-10087` | CML-TTS is CC BY 4.0, but the license of its ai-coustics enhancement is not stated |
+| Kyutai's `expresso` and `ears` references, Meta's MMS voices | CC BY-NC (ADR-0032) |
+| DEMAND noise (CC BY-SA 3.0) | Allowed, but Zenodo refused this machine (HTTP 403); left for later |
+
+## Open questions for JAR-90
+
+- **openWakeWord's own feature models.** Its README puts « all of the included pre-trained models » under CC BY-NC-SA 4.0, and also says the embedding model reimplements Google's `speech_embedding`, released under Apache-2.0. `models.lock` records the whole `openwakeword-hey-jarvis` entry as non-commercial. A model trained on top of `melspectrogram.onnx` and `embedding_model.onnx` depends on them at run time: the human decides whether that is acceptable, or asks the author.
+- **ONNX Runtime.** `onnxruntime` 1.32 (Python) computes the features here; the Rust side's `ort` is released as RC only, an exception to ADR-0008 that JAR-90 records.
+
+## Measures
+
+To be filled by the runs of 2026-12-06 below.

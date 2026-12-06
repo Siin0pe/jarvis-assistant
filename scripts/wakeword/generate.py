@@ -1,0 +1,236 @@
+"""Plans and renders the synthetic clips: « Jarvis » and the words close to it (JAR-89).
+
+Each clip draws a voice, a language the voice speaks, a text, a speed (given
+to the engine) and a pitch (a resampling, which also changes the length: a
+pseudo-speaker). One synthesis gives `pitches` clips at different pitches.
+
+The plan is drawn clip by clip from a generator seeded by the clip's own
+index, so asking for more clips later keeps the first ones: a dataset grows
+without being redrawn. A clip whose file exists is not rendered again.
+
+Held-out voices (`Voice.test`) and one clip in ten of the single-speaker
+voices go to the `test` split, to measure detection on unheard voices.
+"""
+
+from __future__ import annotations
+
+import json
+import multiprocessing
+import random
+import time
+from dataclasses import asdict, dataclass
+from fractions import Fraction
+from pathlib import Path
+
+import numpy as np
+
+from common import SAMPLE_RATE, DataError, check_room, write_wav
+from voices import ENGINE_WEIGHT, NEAR, POSITIVES, Engines, Voice
+
+SPEEDS = (0.8, 0.9, 1.0, 1.1, 1.25)
+"""Engine speed factors: > 1 speaks faster."""
+PITCHES = (0.88, 0.92, 0.96, 1.0, 1.04, 1.08, 1.12)
+"""Pitch factors, about -2.2 to +2 semitones; openWakeWord's training adds up to ±3 semitones."""
+LEAD_SECONDS = 0.05
+MIN_SECONDS = 0.25
+MAX_SECONDS = 3.0
+"""A clip outside 0.25 to 3 s is a failed synthesis: dropped."""
+SHORT_RATIO, LONG_RATIO = 0.6, 2.5
+"""A clip whose length per letter, brought back to speed and pitch 1, is under 0.6 or over 2.5 times
+the median of its engine and language is dropped: Pocket TTS sometimes stops early (« Hey, Jarvis! »
+in 0.5 s, heard « Just »), and a voice may trail or babble (Kobi's 2.5 bound)."""
+SILENCE_DB = -40.0
+"""Leading and trailing audio 40 dB under the clip's peak is trimmed."""
+
+
+@dataclass
+class Clip:
+    """One planned clip."""
+
+    id: str
+    label: str  # positive | negative
+    kind: str  # wake | near
+    split: str
+    lang: str
+    text: str
+    voice: str
+    engine: str
+    speed: float
+    pitch: float
+    synthesis: str  # clips of one synthesis share it
+
+
+def pick_voice(voices: list[Voice], rng: random.Random) -> Voice:
+    """A voice drawn so that each engine gets its ENGINE_WEIGHT share, whatever its number of speakers."""
+    engines = sorted({v.engine for v in voices})
+    engine = rng.choices(engines, weights=[ENGINE_WEIGHT[e] for e in engines])[0]
+    return rng.choice([v for v in voices if v.engine == engine])
+
+
+def plan(voices: list[Voice], label: str, syntheses: int, pitches: int, seed: str) -> list[Clip]:
+    """The clips of `syntheses` syntheses; the same seed and index always give the same clip."""
+    texts = POSITIVES if label == "positive" else NEAR
+    clips = []
+    for n in range(syntheses):
+        rng = random.Random(f"{seed}/{label}/{n}")
+        voice = pick_voice(voices, rng)
+        lang = rng.choice(voice.langs)
+        text = rng.choice([t for t in texts[lang] if len(t.split()) >= voice.min_words])
+        speed = rng.choice(SPEEDS)
+        held = voice.test or (voice.engine in ("coqui", "ljs") and rng.random() < 0.1)
+        for k, pitch in enumerate(rng.sample(PITCHES, pitches)):
+            clips.append(
+                Clip(
+                    id=f"{label}-{n:06d}-{k}",
+                    label=label,
+                    kind="wake" if label == "positive" else "near",
+                    split="test" if held else "train",
+                    lang=lang,
+                    text=text,
+                    voice=voice.name,
+                    engine=voice.engine,
+                    speed=speed,
+                    pitch=pitch,
+                    synthesis=f"{label}-{n:06d}",
+                )
+            )
+    return clips
+
+
+def trim(x: np.ndarray) -> np.ndarray:
+    """Cuts the silence before and after the speech, keeping LEAD_SECONDS on each side."""
+    frame = SAMPLE_RATE // 100
+    n = len(x) // frame
+    if n == 0:
+        return x
+    rms = np.sqrt(np.mean(x[: n * frame].reshape(n, frame) ** 2, axis=1)) + 1e-12
+    loud = np.nonzero(20 * np.log10(rms / rms.max()) > SILENCE_DB)[0]
+    lead = int(LEAD_SECONDS * SAMPLE_RATE)
+    start = max(0, loud[0] * frame - lead)
+    end = min(len(x), (loud[-1] + 1) * frame + lead)
+    return x[start:end]
+
+
+def shift_pitch(x: np.ndarray, factor: float) -> np.ndarray:
+    """Raises the pitch by `factor` (and shortens the clip by as much): resampled, played at the same rate."""
+    if factor == 1.0:
+        return x
+    from scipy.signal import resample_poly
+
+    ratio = Fraction(factor).limit_denominator(50)
+    return resample_poly(x, ratio.denominator, ratio.numerator).astype(np.float32)
+
+
+def level(x: np.ndarray, rng: random.Random) -> np.ndarray:
+    """Peak between -12 and -1 dBFS: augmentation sets the final gain."""
+    peak = float(np.abs(x).max()) + 1e-9
+    return x / peak * 10 ** (rng.uniform(-12, -1) / 20)
+
+
+_engines: Engines | None = None
+_voices: dict[str, Voice] = {}
+
+
+def _init(threads: int, voices: list[Voice]) -> None:
+    global _engines, _voices
+    _engines = Engines(threads)
+    _voices = {v.name: v for v in voices}
+
+
+def _render(args: tuple[Path, list[Clip]]) -> list[dict]:
+    """Synthesizes one clip group (one synthesis), writes its WAV files, returns their metadata."""
+    out, group = args
+    first = group[0]
+    if _engines is None:
+        raise DataError("worker not initialized")
+    t0 = time.process_time()
+    try:
+        speech = trim(_engines.say(_voices[first.voice], first.text, first.lang, first.speed))
+    except Exception as error:  # noqa: BLE001  a voice failing on one text is recorded, not fatal
+        return [{"id": c.id, "voice": c.voice, "text": c.text, "dropped": f"synthesis failed: {error}"} for c in group]
+    cpu = time.process_time() - t0
+    rows = []
+    for c in group:
+        x = shift_pitch(speech, c.pitch)
+        seconds = len(x) / SAMPLE_RATE
+        if not MIN_SECONDS <= seconds <= MAX_SECONDS:
+            rows.append({"id": c.id, "voice": c.voice, "text": c.text, "dropped": f"{seconds:.2f} s"})
+            continue
+        path = out / c.label / c.split / f"{c.id}.wav"
+        write_wav(path, level(x, random.Random(c.id)))
+        rows.append(
+            {
+                **asdict(c),
+                "file": str(path.relative_to(out)),
+                "seconds": round(seconds, 3),
+                "cpu_seconds": round(cpu / len(group), 3),
+            }
+        )
+    return rows
+
+
+def render(out: Path, clips: list[Clip], voices: list[Voice], jobs: int, threads: int) -> list[dict]:
+    """Renders the clips not yet on disk with `jobs` processes of `threads` threads; returns the new rows."""
+    todo: dict[str, list[Clip]] = {}
+    for c in clips:
+        if not (out / c.label / c.split / f"{c.id}.wav").exists():
+            todo.setdefault(c.synthesis, []).append(c)
+    # A clip of 3 s at most is 96 kB: check the room for all of them before starting.
+    check_room(96_000 * sum(len(g) for g in todo.values()))
+    groups = sorted(todo.values(), key=lambda g: (g[0].engine, g[0].voice))
+    rows: list[dict] = []
+    t0 = time.time()
+    with multiprocessing.get_context("spawn").Pool(jobs, _init, (threads, voices)) as pool:
+        for i, result in enumerate(pool.imap_unordered(_render, [(out, g) for g in groups], chunksize=4)):
+            rows += result
+            if (i + 1) % 100 == 0 or i + 1 == len(groups):
+                print(f"  {i + 1}/{len(groups)} syntheses, {time.time() - t0:.0f} s", flush=True)
+    return rows
+
+
+def letters(text: str) -> int:
+    return sum(ch.isalpha() for ch in text)
+
+
+def outliers(rows: list[dict]) -> set[str]:
+    """Ids of the clips far too short or too long for their text (SHORT_RATIO, LONG_RATIO)."""
+    pace = {r["id"]: r["seconds"] * r["speed"] * r["pitch"] / max(letters(r["text"]), 1) for r in rows}
+    medians = {}
+    for key in {(r["engine"], r["lang"]) for r in rows}:
+        values = sorted(pace[r["id"]] for r in rows if (r["engine"], r["lang"]) == key)
+        medians[key] = values[len(values) // 2]
+    return {r["id"] for r in rows if not SHORT_RATIO <= pace[r["id"]] / medians[(r["engine"], r["lang"])] <= LONG_RATIO}
+
+
+def merge_metadata(out: Path, rows: list[dict]) -> list[dict]:
+    """Adds the new rows to `metadata.jsonl` (one per kept clip) and `dropped.jsonl`."""
+    meta, dropped = out / "metadata.jsonl", out / "dropped.jsonl"
+    kept = {}
+    if meta.exists():
+        for line in meta.read_text(encoding="utf-8").splitlines():
+            row = json.loads(line)
+            kept[row["id"]] = row
+    new_dropped = []
+    for row in rows:
+        if "dropped" in row:
+            new_dropped.append(row)
+        else:
+            kept[row["id"]] = row
+    for clip_id in outliers(list(kept.values())):
+        row = kept.pop(clip_id)
+        (out / row["file"]).unlink(missing_ok=True)
+        new_dropped.append(
+            {
+                "id": clip_id,
+                "voice": row["voice"],
+                "text": row["text"],
+                "dropped": f"{row['seconds']:.2f} s, far from its engine's pace",
+            }
+        )
+    lines = [json.dumps(kept[k], ensure_ascii=False) for k in sorted(kept)]
+    meta.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
+    if new_dropped:
+        with dropped.open("a", encoding="utf-8") as f:
+            for row in new_dropped:
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    return list(kept.values())
