@@ -104,15 +104,32 @@ impl EventBus {
     /// Publishes a notice of Jarvis itself (no plugin, no button), shown or
     /// also said aloud.
     pub fn notify(&self, level: NoticeLevel, text: String, delivery: Delivery) {
+        // The callers of `notify` never close their notice.
+        let _id = self.notify_turn(None, level, text, delivery);
+    }
+
+    /// Publishes a notice of Jarvis, as [`notify`](Self::notify), with the
+    /// turn it belongs to (ENF-10). Returns its id, to close it later
+    /// (`notice.closed`).
+    #[must_use]
+    pub fn notify_turn(
+        &self,
+        turn_id: Option<TurnId>,
+        level: NoticeLevel,
+        text: String,
+        delivery: Delivery,
+    ) -> NoticeId {
+        let id = NoticeId::new(Uuid::now_v7().to_string());
         let notice = Notice {
-            id: NoticeId::new(Uuid::now_v7().to_string()),
+            id: id.clone(),
             plugin_id: None,
             level,
             text,
             spoken: delivery == Delivery::Spoken,
             actions: Vec::new(),
         };
-        self.publish(None, Event::Notice { notice });
+        self.publish(turn_id, Event::Notice { notice });
+        id
     }
 }
 

@@ -3,18 +3,20 @@
 //! sentence (spec §6.2, steps 3 to 7), and announces a wait that lasts
 //! (JAR-115). Every turn ends with `turn.ended`, even when its task panics.
 
+use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Instant;
 
 use futures::StreamExt;
 use futures::stream::BoxStream;
 use jarvis_protocol::{
-    EngineEvent, Event, EventEnvelope, Lang, LatencyStats, NoticeLevel, TurnId, TurnStatus,
-    VoiceLink,
+    EngineEvent, Event, EventEnvelope, Lang, LatencyStats, NoticeId, NoticeLevel, TurnId,
+    TurnStatus, VoiceLink,
 };
 use parking_lot::Mutex;
 use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::task::JoinHandle;
+use tokio::time::Sleep;
 use tokio_util::sync::CancellationToken;
 use tracing::Instrument;
 
@@ -44,10 +46,13 @@ pub(super) struct Relay {
     pub(super) cancel: CancellationToken,
     /// Cancelled by `speech.stop`: the wait is no longer said aloud.
     pub(super) hush: CancellationToken,
+    /// When the turn started, on tokio's clock: the wait counts from there.
+    pub(super) started: tokio::time::Instant,
     /// The bus, subscribed before the engine started: the relay learns
     /// there of a plan announced by the permission gate, which never goes
-    /// through the engine's stream.
-    pub(super) seen: broadcast::Receiver<EventEnvelope>,
+    /// through the engine's stream. Dropped once the spoken announcement is
+    /// off: each envelope received is a copy.
+    pub(super) seen: Option<broadcast::Receiver<EventEnvelope>>,
 }
 
 /// What woke the relay up.
@@ -111,37 +116,26 @@ impl Relay {
         let mut sentences = SentenceSplitter::new();
         let mut speech = TurnSpeech::default();
         let mut first_token_ms = None;
-        let mut wait = WaitAnnouncer::new(tokio::time::Instant::now());
-        let mut seen_open = true;
+        let mut wait = WaitAnnouncer::new(self.started);
+        // The spoken announcement on screen, closed when the answer comes.
+        let mut notice = None;
         // One timer for the turn, moved to each new deadline.
         let timer = tokio::time::sleep(wait::SILENT_AFTER);
         tokio::pin!(timer);
         loop {
-            let due = wait.next();
-            if let Some((at, _)) = due
-                && timer.deadline() != at
-            {
-                timer.as_mut().reset(at);
-            }
-            // The engine first: an event that came with a deadline wins.
-            let wake = tokio::select! {
-                biased;
-                event = stream.next() => Wake::Engine(event),
-                () = &mut timer, if due.is_some() => {
-                    Wake::Due(due.map_or(Due::Silent, |(_, due)| due))
-                }
-                seen = self.seen.recv(), if seen_open => Wake::Seen(seen),
-            };
+            let wake = self.wake(&mut stream, &wait, timer.as_mut()).await;
             let event = match wake {
                 Wake::Engine(Some(event)) => event,
                 Wake::Engine(None) => break,
                 Wake::Due(due) => {
                     wait.done(due);
-                    self.announce(due);
+                    notice = notice.or(self.announce(due));
                     continue;
                 }
                 Wake::Seen(seen) => {
-                    seen_open = self.on_seen(&mut wait, seen);
+                    if !self.on_seen(&mut wait, seen) {
+                        self.seen = None;
+                    }
                     continue;
                 }
             };
@@ -149,6 +143,7 @@ impl Relay {
             match event {
                 EngineEvent::TextDelta(text) => {
                     wait.text(tokio::time::Instant::now());
+                    self.close(&mut notice);
                     first_token_ms.get_or_insert_with(|| log.elapsed_ms());
                     log.shared.lock().append(&log.turn_id, &text);
                     let ready = sentences.feed(&text);
@@ -195,12 +190,14 @@ impl Relay {
                     {
                         self.speak(&mut speech, &rest).await;
                     }
+                    self.close(&mut notice);
                     log.end(status, first_token_ms, error);
                     return;
                 }
             }
         }
         // The engine broke its contract: the stream ended without `Done`.
+        self.close(&mut notice);
         self.log.end(
             TurnStatus::Failed,
             first_token_ms,
@@ -208,16 +205,47 @@ impl Relay {
         );
     }
 
+    /// Waits for the engine's next event, a plan on the bus or the next
+    /// announcement of the wait, in that order when several are ready: an
+    /// event that came with a deadline wins, and a plan already published
+    /// turns the spoken announcement off before it is due.
+    async fn wake(
+        &mut self,
+        stream: &mut BoxStream<'static, EngineEvent>,
+        wait: &WaitAnnouncer,
+        mut timer: Pin<&mut Sleep>,
+    ) -> Wake {
+        let due = wait.next();
+        if let Some((at, _)) = due
+            && timer.deadline() != at
+        {
+            timer.as_mut().reset(at);
+        }
+        if !wait.spoken_pending() {
+            self.seen = None;
+        }
+        tokio::select! {
+            biased;
+            event = stream.next() => Wake::Engine(event),
+            seen = next_seen(&mut self.seen), if self.seen.is_some() => Wake::Seen(seen),
+            () = timer, if due.is_some() => Wake::Due(due.map_or(Due::Silent, |(_, due)| due)),
+        }
+    }
+
     /// Publishes an announcement of the wait that is due, unless the turn
     /// was cancelled; the spoken one also needs the speech not stopped, and
-    /// is only shown while the answers are not spoken (EF-14).
-    fn announce(&self, due: Due) {
+    /// is only shown while the answers are not spoken (EF-14). Returns the
+    /// spoken one's notice, to close once the answer comes.
+    fn announce(&self, due: Due) -> Option<NoticeId> {
         if self.cancel.is_cancelled() {
-            return;
+            return None;
         }
         match due {
-            Due::Silent => self.log.publish(Event::TurnWorking),
-            Due::Spoken if self.hush.is_cancelled() => {}
+            Due::Silent => {
+                self.log.publish(Event::TurnWorking);
+                None
+            }
+            Due::Spoken if self.hush.is_cancelled() => None,
             Due::Spoken => {
                 let delivery = if self.log.shared.lock().config.voice_output {
                     Delivery::Spoken
@@ -225,12 +253,21 @@ impl Relay {
                     Delivery::Shown
                 };
                 tracing::debug!(turn_id = %self.log.turn_id.as_str(), "the wait is announced");
-                self.log.bus.notify(
+                Some(self.log.bus.notify_turn(
+                    Some(self.log.turn_id.clone()),
                     NoticeLevel::Info,
                     wait::spoken_text(self.lang).to_owned(),
                     delivery,
-                );
+                ))
             }
+        }
+    }
+
+    /// Closes the spoken announcement still on screen: the answer came, or
+    /// the turn ended.
+    fn close(&self, notice: &mut Option<NoticeId>) {
+        if let Some(id) = notice.take() {
+            self.log.publish(Event::NoticeClosed { id });
         }
     }
 
@@ -281,6 +318,16 @@ impl Relay {
                 "cannot speak: the rest of the answer is only shown"
             );
         }
+    }
+}
+
+/// The next event of the bus; never ready without a subscription.
+async fn next_seen(
+    seen: &mut Option<broadcast::Receiver<EventEnvelope>>,
+) -> Result<EventEnvelope, RecvError> {
+    match seen {
+        Some(seen) => seen.recv().await,
+        None => std::future::pending().await,
     }
 }
 

@@ -67,6 +67,11 @@ impl WaitAnnouncer {
         }
     }
 
+    /// Whether the spoken announcement may still come.
+    pub(super) fn spoken_pending(&self) -> bool {
+        self.spoken_at.is_some()
+    }
+
     /// `due` was announced, or skipped: it is not due any more.
     pub(super) fn done(&mut self, due: Due) {
         match due {

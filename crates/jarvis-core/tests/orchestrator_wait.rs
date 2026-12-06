@@ -157,7 +157,14 @@ fn setup(voice_output: bool) -> Setup {
 #[derive(Debug, Clone, PartialEq)]
 enum Seen {
     Working,
-    Notice { text: String, spoken: bool },
+    /// A spoken notice; `of_turn` when it carries the turn's id (ENF-10).
+    Notice {
+        text: String,
+        spoken: bool,
+        of_turn: bool,
+    },
+    /// A notice closed.
+    Closed,
     Ended(TurnStatus),
 }
 
@@ -174,7 +181,9 @@ async fn collect(
             Event::Notice { notice } => Seen::Notice {
                 text: notice.text,
                 spoken: notice.spoken,
+                of_turn: envelope.turn_id.is_some(),
             },
+            Event::NoticeClosed { .. } => Seen::Closed,
             Event::TurnEnded { status, .. } => Seen::Ended(status),
             _ => continue,
         };
@@ -216,6 +225,7 @@ async fn a_slow_turn_shows_it_at_1_5_s_then_says_it_once_at_6_s() {
                 Seen::Notice {
                     text: SPOKEN_FR.into(),
                     spoken: true,
+                    of_turn: true,
                 }
             )
         ]
@@ -223,10 +233,17 @@ async fn a_slow_turn_shows_it_at_1_5_s_then_says_it_once_at_6_s() {
     // Said once: a minute more of waiting says nothing.
     s.at(66_000).await;
     assert_eq!(s.seen().await, []);
+    // The answer closes the notice.
     s.engine
         .send(EngineEvent::TextDelta("Il fera beau.".into()));
     s.engine.send(done());
-    assert_eq!(s.seen().await, [(66_000, Seen::Ended(TurnStatus::Done))]);
+    assert_eq!(
+        s.seen().await,
+        [
+            (66_000, Seen::Closed),
+            (66_000, Seen::Ended(TurnStatus::Done))
+        ]
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -277,8 +294,10 @@ async fn a_tool_call_shows_it_at_once_and_a_long_tool_is_said_once() {
                 Seen::Notice {
                     text: SPOKEN_FR.into(),
                     spoken: true,
+                    of_turn: true,
                 }
             ),
+            (7_000, Seen::Closed),
             (7_000, Seen::Ended(TurnStatus::Done))
         ]
     );
@@ -390,9 +409,27 @@ async fn with_the_voice_off_the_wait_is_only_shown() {
                 Seen::Notice {
                     text: SPOKEN_FR.into(),
                     spoken: false,
+                    of_turn: true,
                 }
             ),
+            (6_001, Seen::Closed),
             (6_001, Seen::Ended(TurnStatus::Done))
+        ]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_interrupted_turn_closes_its_notice() {
+    let s = setup(true);
+    let turn_id = s.orchestrator.submit(ask("cherche la météo")).await;
+    s.at(7_000).await;
+    s.orchestrator.interrupt(&turn_id).await.unwrap();
+    let seen = s.seen().await;
+    assert_eq!(
+        seen[2..],
+        [
+            (7_000, Seen::Closed),
+            (7_000, Seen::Ended(TurnStatus::Interrupted))
         ]
     );
 }

@@ -48,6 +48,10 @@ pub struct Orchestrator {
     bus: EventBus,
     shared: Arc<Mutex<Shared>>,
     running: tokio::sync::Mutex<Option<Running>>,
+    /// The last turn's hush token, cancelled by `speech.stop`: its wait is
+    /// no longer said aloud. Read without waiting for `running`, which a
+    /// turn being replaced holds.
+    hush: Mutex<CancellationToken>,
     /// Held while a setting is recorded: one record at a time, each of the
     /// value in use.
     settings_write: tokio::sync::Mutex<()>,
@@ -68,8 +72,6 @@ impl std::fmt::Debug for Orchestrator {
 struct Running {
     turn_id: TurnId,
     cancel: DropGuard,
-    /// Cancelled by `speech.stop`: the turn's wait is no longer said aloud.
-    hush: CancellationToken,
     task: JoinHandle<()>,
 }
 
@@ -95,6 +97,7 @@ impl Orchestrator {
             bus,
             shared: Arc::new(Mutex::new(shared)),
             running: tokio::sync::Mutex::new(None),
+            hush: Mutex::new(CancellationToken::new()),
             settings_write: tokio::sync::Mutex::new(()),
         }
     }
@@ -129,13 +132,12 @@ impl Orchestrator {
     }
 
     /// Silences the current answer without stopping the turn
-    /// (`speech.stop`): the voice first (§6.1, 100 ms), then the turn's
-    /// spoken wait announcement, which stays unsaid.
+    /// (`speech.stop`): the voice (§6.1, 100 ms), and the spoken wait
+    /// announcement of the turn that was speaking, which stays unsaid.
     pub async fn stop_speech(&self) {
+        let hush = self.hush.lock().clone();
         self.voice.stop().await;
-        if let Some(current) = self.running.lock().await.as_ref() {
-            current.hush.cancel();
-        }
+        hush.cancel();
     }
 
     /// The session so far: its turns, the running one included.
@@ -184,6 +186,8 @@ impl Orchestrator {
 
         let cancel = CancellationToken::new();
         let hush = CancellationToken::new();
+        *self.hush.lock() = hush.clone();
+        let started = tokio::time::Instant::now();
         // Before the engine starts: a plan it announces at once is seen.
         let seen = self.bus.subscribe();
         // Every log line of the turn carries its id (ENF-10): the engine
@@ -202,14 +206,14 @@ impl Orchestrator {
             voice: Arc::clone(&self.voice),
             lang,
             cancel: cancel.clone(),
-            hush: hush.clone(),
-            seen,
+            hush,
+            started,
+            seen: Some(seen),
         };
         let task = relay.spawn(stream, span);
         *running = Some(Running {
             turn_id: turn_id.clone(),
             cancel: cancel.drop_guard(),
-            hush,
             task,
         });
         turn_id
@@ -236,7 +240,6 @@ impl Orchestrator {
             turn_id,
             cancel,
             task,
-            ..
         } = running;
         cancel.disarm().cancel();
         self.voice.stop().await;
