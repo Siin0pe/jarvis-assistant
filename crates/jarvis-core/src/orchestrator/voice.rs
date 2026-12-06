@@ -40,7 +40,7 @@ impl Orchestrator {
             VoiceEvent::Wake => {
                 self.listen.wake(WakeSource::WakeWord).await;
             }
-            VoiceEvent::Final { .. } | VoiceEvent::BargeIn if !self.listen.hears_requests() => {
+            VoiceEvent::Final { .. } | VoiceEvent::BargeIn if !self.listen.hears_voices() => {
                 // Never the transcript: it is what the user said (ENF-10).
                 tracing::debug!(state = ?self.listen.state(), "not listening, voice ignored");
             }
@@ -75,8 +75,7 @@ impl Orchestrator {
             VoiceEvent::TtsEnded { turn_id } => {
                 // An answer is an exchange: the automatic pause counts from
                 // its end.
-                let now = self.shared.lock().now_ms();
-                self.listen.on_activity(now);
+                self.listen.on_activity();
                 self.bus
                     .publish(Some(turn_id), Event::SpeechState { speaking: false });
             }

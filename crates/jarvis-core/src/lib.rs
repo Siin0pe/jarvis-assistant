@@ -36,11 +36,12 @@ pub use agent::{
     AgentLoop, ENGINE_EVENTS_KEPT, NoPlugins, PlanGate, RegisteredTool, Reviewed, ToolExecutor,
     Verdict,
 };
+pub use clock::Clock;
 pub use direct_command::DirectCommand;
 pub use events::{Delivery, EVENTS_KEPT, EventBus};
 pub use jarvis_protocol::PROTOCOL_VERSION;
 pub use listen::{ListenController, WakeSource};
-pub use orchestrator::{Clock, Orchestrator, OrchestratorConfig, OrchestratorPorts, Profiles};
+pub use orchestrator::{Orchestrator, OrchestratorConfig, OrchestratorPorts, Profiles};
 pub use permissions::{PathResolver, PermissionGate};
 pub use profiles::{ProfileError, ProfileManager};
 pub use sentence::SentenceSplitter;

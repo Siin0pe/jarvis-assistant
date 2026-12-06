@@ -22,16 +22,8 @@ use jarvis_protocol::{
     AudioDevice, CoreSettings, Event, Lang, ListenState, TurnStatus, UserInput, VoiceError,
     VoiceEvent, VoiceHealth, VoiceLevels, VoiceLink, VoiceMode,
 };
-use support::{NOW_MS, ask, next, setup, setup_with, until, until_ended, wake};
+use support::{NOW_MS, ask, next, said, setup, setup_with, until, until_ended, wake};
 use tokio::sync::{mpsc, watch};
-
-fn said(text: &str, lang: Lang) -> VoiceEvent {
-    VoiceEvent::Final {
-        text: text.into(),
-        lang,
-        speech_end_ms: NOW_MS,
-    }
-}
 
 fn is_ended(event: &Event, wanted: TurnStatus) -> bool {
     matches!(event, Event::TurnEnded { status, .. } if *status == wanted)

@@ -22,7 +22,7 @@ use jarvis_protocol::mock::{MockSessionStore, MockSettingsStore, MockVoiceLink};
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Engine, EngineError, EngineEvent, Event, EventEnvelope,
     Lang, ListenState, ModelProfile, ModelProfileId, PluginEngineSpec, PluginId,
-    PluginNoticeMessage, TurnContext, TurnId, TurnStatus, UserInput, VoiceLink,
+    PluginNoticeMessage, TurnContext, TurnId, TurnStatus, UserInput, VoiceEvent, VoiceLink,
 };
 use tokio::sync::{broadcast, mpsc};
 use tokio_util::sync::CancellationToken;
@@ -244,6 +244,15 @@ pub(crate) fn ask(text: &str) -> UserInput {
     UserInput::Text { text: text.into() }
 }
 
+/// A transcript of `text` said in `lang`, its speech ended at [`NOW_MS`].
+pub(crate) fn said(text: &str, lang: Lang) -> VoiceEvent {
+    VoiceEvent::Final {
+        text: text.into(),
+        lang,
+        speech_end_ms: NOW_MS,
+    }
+}
+
 /// Wakes Jarvis with the shortcut (`listen.wake`), as the wake word does,
 /// and reads the `listen.state` it publishes: a spoken request counts only
 /// once Jarvis listens (EF-25).
@@ -261,6 +270,7 @@ pub(crate) async fn wake(
             state: ListenState::Active
         }
     );
+    assert_eq!(orchestrator.listen_state(), ListenState::Active);
 }
 
 /// The next event, within 5 s.

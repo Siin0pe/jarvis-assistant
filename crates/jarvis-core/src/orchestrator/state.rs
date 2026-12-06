@@ -12,8 +12,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use super::config::OrchestratorConfig;
-use super::ports::Clock;
-use crate::clock;
+use crate::clock::{self, Clock};
 use crate::sessions::{OpenSession, SessionManager};
 
 /// The shared state.
@@ -185,11 +184,6 @@ impl Shared {
     pub(super) fn close(&mut self, profile: &ModelProfile) {
         self.session = OpenSession::new(profile.name.clone(), self.clock.now_ms());
         self.heard = None;
-    }
-
-    /// Now, from the clock, in epoch milliseconds.
-    pub(super) fn now_ms(&self) -> u64 {
-        self.clock.now_ms()
     }
 
     /// Queues the turn `turn_id` and its session for the store: one

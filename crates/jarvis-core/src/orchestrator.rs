@@ -29,7 +29,7 @@ mod voice;
 mod wait;
 
 pub use config::OrchestratorConfig;
-pub use ports::{Clock, OrchestratorPorts, Profiles};
+pub use ports::{OrchestratorPorts, Profiles};
 use state::Shared;
 
 /// Conducts the turns of one session.
@@ -95,9 +95,10 @@ impl Orchestrator {
             sessions,
             clock,
         } = ports;
+        let listen = ListenController::new(Arc::clone(&voice), bus.clone(), Arc::clone(&clock));
         let shared = Shared::new(config, &profiles.active(), clock, Arc::clone(&sessions));
         Self {
-            listen: ListenController::new(Arc::clone(&voice), bus.clone()),
+            listen,
             engine,
             voice,
             profiles,
@@ -194,7 +195,7 @@ impl Orchestrator {
         let turn_id = context.turn.id.clone();
         let lang = context.turn.lang;
         // A request is an exchange: the automatic pause counts from it.
-        self.listen.on_activity(context.turn.started_at_ms);
+        self.listen.on_activity();
         self.bus.publish(
             Some(turn_id.clone()),
             Event::TurnStarted {

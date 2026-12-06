@@ -18,15 +18,7 @@ use fakes::{Answer, FakeTools, says, text};
 use jarvis_protocol::{
     Command, CommandOutcome, Event, Lang, ListenState, TurnStatus, UserInput, VoiceEvent,
 };
-use support::{NOW_MS, Setup, ask, next, setup, until_ended};
-
-fn said(text: &str) -> VoiceEvent {
-    VoiceEvent::Final {
-        text: text.into(),
-        lang: Lang::Fr,
-        speech_end_ms: NOW_MS,
-    }
-}
+use support::{Setup, ask, next, said, setup, until_ended, wake};
 
 /// The next event is `listen.state` with `state`, and the voice was told.
 async fn now(s: &mut Setup, state: ListenState) {
@@ -40,7 +32,7 @@ async fn now(s: &mut Setup, state: ListenState) {
 
 /// Says `text` and waits for the turn it starts to end.
 async fn spoken_turn(s: &mut Setup, text: &str) {
-    s.voice.emit(said(text));
+    s.voice.emit(said(text, Lang::Fr));
     let started = next(&mut s.events).await;
     assert_eq!(
         started.event,
@@ -62,7 +54,7 @@ async fn at_rest_only_the_wake_word_counts() {
 
     // Someone talks in the room: no turn (EF-25). The wake that follows is
     // handled after it, so its state is the next event.
-    s.voice.emit(said("Quelle heure est-il ?"));
+    s.voice.emit(said("Quelle heure est-il ?", Lang::Fr));
     s.voice.emit(VoiceEvent::Wake);
     now(&mut s, ListenState::Active).await;
     assert_eq!(s.model.requests().len(), 0);
@@ -86,10 +78,10 @@ async fn jarvis_pause_then_jarvis_finds_the_same_conversation() {
     spoken_turn(&mut s, "Compte avec moi.").await;
     let conversation = s.orchestrator.session().id;
 
-    s.voice.emit(said("Jarvis, pause."));
+    s.voice.emit(said("Jarvis, pause.", Lang::Fr));
     now(&mut s, ListenState::Paused).await;
     // Paused: another voice is not a request; the wake word resumes.
-    s.voice.emit(said("Et le dîner ?"));
+    s.voice.emit(said("Et le dîner ?", Lang::Fr));
     s.voice.emit(VoiceEvent::Wake);
     now(&mut s, ListenState::Active).await;
     spoken_turn(&mut s, "Continue.").await;
@@ -120,7 +112,7 @@ async fn goodbye_closes_the_conversation_and_the_next_wake_opens_a_new_one() {
     spoken_turn(&mut s, "Compte avec moi.").await;
     let closed = s.orchestrator.session().id;
 
-    s.voice.emit(said("Au revoir, Jarvis !"));
+    s.voice.emit(said("Au revoir, Jarvis !", Lang::Fr));
     now(&mut s, ListenState::Idle).await;
     s.voice.emit(VoiceEvent::Wake);
     now(&mut s, ListenState::Active).await;
@@ -182,11 +174,7 @@ async fn in_a_pause_another_voice_never_cuts_the_answer() {
         true,
     );
     let _listener = s.orchestrator.listen().unwrap();
-    s.orchestrator
-        .try_handle(Command::ListenWake)
-        .await
-        .unwrap();
-    now(&mut s, ListenState::Active).await;
+    wake(&s.orchestrator, &mut s.events).await;
     let turn_id = s.orchestrator.submit(ask("résume le mail")).await;
     while !matches!(next(&mut s.events).await.event, Event::TurnDelta { .. }) {}
     s.orchestrator
@@ -196,7 +184,7 @@ async fn in_a_pause_another_voice_never_cuts_the_answer() {
     now(&mut s, ListenState::Paused).await;
 
     s.voice.emit(VoiceEvent::BargeIn);
-    s.voice.emit(said("stop"));
+    s.voice.emit(said("stop", Lang::Fr));
     s.voice.emit(VoiceEvent::Wake);
     now(&mut s, ListenState::Active).await;
     assert_eq!(s.voice.stops(), 0);
@@ -206,7 +194,7 @@ async fn in_a_pause_another_voice_never_cuts_the_answer() {
     );
 
     // Listening again, « stop » counts.
-    s.voice.emit(said("stop"));
+    s.voice.emit(said("stop", Lang::Fr));
     let ended = until_ended(&mut s.events, &turn_id).await;
     assert!(matches!(
         ended.last().unwrap().event,

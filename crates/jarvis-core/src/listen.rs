@@ -11,6 +11,7 @@ use std::sync::Arc;
 use jarvis_protocol::{Event, ListenState, VoiceLink};
 use parking_lot::Mutex;
 
+use crate::clock::Clock;
 use crate::events::EventBus;
 
 /// What woke Jarvis up (EF-01).
@@ -50,11 +51,12 @@ fn next(state: ListenState, request: Request) -> ListenState {
 /// pause at rest) publishes and sends nothing.
 ///
 /// Out of a conversation (`Idle`) and in a pause, only the wake word and the
-/// shortcut count (EF-25): [`hears_requests`](Self::hears_requests) is
-/// `false`, and the orchestrator drops what the voice transcribes.
+/// shortcut count (EF-25): [`hears_voices`](Self::hears_voices) is `false`,
+/// and the orchestrator drops the transcripts and the barge-ins.
 pub struct ListenController {
     voice: Arc<dyn VoiceLink>,
     bus: EventBus,
+    clock: Arc<dyn Clock>,
     /// The state, read without waiting by [`state`](Self::state).
     state: Mutex<ListenState>,
     /// Held while a new state is published and sent to the voice: two
@@ -77,12 +79,14 @@ impl std::fmt::Debug for ListenController {
 }
 
 impl ListenController {
-    /// A controller at rest (`Idle`), as the voice chain starts.
+    /// A controller at rest (`Idle`), as the voice chain starts, telling
+    /// `voice` and publishing on `bus`.
     #[must_use]
-    pub fn new(voice: Arc<dyn VoiceLink>, bus: EventBus) -> Self {
+    pub fn new(voice: Arc<dyn VoiceLink>, bus: EventBus, clock: Arc<dyn Clock>) -> Self {
         Self {
             voice,
             bus,
+            clock,
             state: Mutex::new(ListenState::Idle),
             order: tokio::sync::Mutex::new(()),
             last_activity_ms: Mutex::new(None),
@@ -95,11 +99,12 @@ impl ListenController {
         *self.state.lock()
     }
 
-    /// Whether a transcript is a request: only in a conversation that
-    /// listens (`Active`). At rest and in a pause, other voices in the room
-    /// are ignored (EF-25).
+    /// Whether what the voice hears besides the wake word counts, a
+    /// transcript or a barge-in: only in a conversation that listens
+    /// (`Active`). At rest and in a pause, they are other voices in the room
+    /// (EF-25), even over an answer still spoken after a pause.
     #[must_use]
-    pub fn hears_requests(&self) -> bool {
+    pub fn hears_voices(&self) -> bool {
         self.state() == ListenState::Active
     }
 
@@ -122,11 +127,10 @@ impl ListenController {
         self.apply(Request::Stop).await
     }
 
-    /// An exchange happened at `now_ms` (epoch milliseconds): a request or
-    /// an answer. The automatic pause (EF-28, JAR-107) counts from the last
-    /// one.
-    pub fn on_activity(&self, now_ms: u64) {
-        *self.last_activity_ms.lock() = Some(now_ms);
+    /// An exchange happened now: a request or an answer. The automatic
+    /// pause (EF-28, JAR-107) counts from the last one.
+    pub fn on_activity(&self) {
+        *self.last_activity_ms.lock() = Some(self.clock.now_ms());
     }
 
     /// When the last exchange happened, `None` before any.
@@ -156,6 +160,8 @@ impl ListenController {
 mod tests {
     #![allow(clippy::unwrap_used, reason = "tests")]
 
+    use std::sync::atomic::{AtomicU64, Ordering};
+
     use jarvis_protocol::mock::MockVoiceLink;
 
     use super::*;
@@ -179,22 +185,36 @@ mod tests {
         }
     }
 
-    fn controller() -> (
-        ListenController,
-        Arc<MockVoiceLink>,
-        tokio::sync::broadcast::Receiver<jarvis_protocol::EventEnvelope>,
-    ) {
+    /// A clock the test moves.
+    #[derive(Debug, Default)]
+    struct TestClock(AtomicU64);
+
+    impl Clock for TestClock {
+        fn now_ms(&self) -> u64 {
+            self.0.load(Ordering::Relaxed)
+        }
+    }
+
+    type Events = tokio::sync::broadcast::Receiver<jarvis_protocol::EventEnvelope>;
+
+    fn controller() -> (ListenController, Arc<MockVoiceLink>, Events, Arc<TestClock>) {
         let voice = Arc::new(MockVoiceLink::default());
         let bus = EventBus::new();
         let events = bus.subscribe();
-        (ListenController::new(voice.clone(), bus), voice, events)
+        let clock = Arc::new(TestClock::default());
+        let listen = ListenController::new(voice.clone(), bus, clock.clone());
+        (listen, voice, events, clock)
     }
 
     #[tokio::test]
     async fn a_new_state_is_published_and_sent_to_the_voice() {
-        let (listen, voice, mut events) = controller();
+        let (listen, voice, mut events, _clock) = controller();
         assert_eq!(listen.state(), Idle);
-        for (state, request) in [(Active, Request::Wake), (Paused, Request::Pause)] {
+        for (state, request) in [
+            (Active, Request::Wake),
+            (Paused, Request::Pause),
+            (Idle, Request::Stop),
+        ] {
             assert_eq!(listen.apply(request).await, state);
             assert_eq!(listen.state(), state);
             assert_eq!(voice.listen_state(), state);
@@ -203,17 +223,11 @@ mod tests {
                 Event::ListenState { state }
             );
         }
-        assert_eq!(listen.stop().await, Idle);
-        assert_eq!(voice.listen_state(), Idle);
-        assert_eq!(
-            events.try_recv().unwrap().event,
-            Event::ListenState { state: Idle }
-        );
     }
 
     #[tokio::test]
     async fn a_request_that_changes_nothing_publishes_nothing() {
-        let (listen, voice, mut events) = controller();
+        let (listen, voice, mut events, _clock) = controller();
         assert_eq!(listen.pause().await, Idle);
         assert_eq!(listen.stop().await, Idle);
         assert!(events.try_recv().is_err());
@@ -229,24 +243,23 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn only_an_active_conversation_hears_requests() {
-        let (listen, _voice, _events) = controller();
-        assert!(!listen.hears_requests());
+    async fn only_an_active_conversation_hears_voices() {
+        let (listen, _voice, _events, _clock) = controller();
+        assert!(!listen.hears_voices());
         listen.wake(WakeSource::WakeWord).await;
-        assert!(listen.hears_requests());
+        assert!(listen.hears_voices());
         listen.pause().await;
-        assert!(!listen.hears_requests());
-        listen.wake(WakeSource::Shortcut).await;
-        listen.stop().await;
-        assert!(!listen.hears_requests());
+        assert!(!listen.hears_voices());
     }
 
     #[test]
-    fn activity_keeps_the_last_exchange() {
-        let (listen, _voice, _events) = controller();
+    fn activity_keeps_the_last_exchange_from_the_clock() {
+        let (listen, _voice, _events, clock) = controller();
         assert_eq!(listen.last_activity_ms(), None);
-        listen.on_activity(1_000);
-        listen.on_activity(2_500);
+        clock.0.store(1_000, Ordering::Relaxed);
+        listen.on_activity();
+        clock.0.store(2_500, Ordering::Relaxed);
+        listen.on_activity();
         assert_eq!(listen.last_activity_ms(), Some(2_500));
     }
 }
