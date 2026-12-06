@@ -1,4 +1,4 @@
-# ADR-0031: Speech synthesis without a GPL phonemizer: Coqui VITS CSS10 for French, the English voice open
+# ADR-0032: Speech synthesis without a GPL phonemizer: Coqui VITS CSS10 for French, the English voice open
 
 - Status: Proposed
 - Date: 2026-12-06

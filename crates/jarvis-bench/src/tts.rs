@@ -13,5 +13,6 @@
 pub mod answers;
 pub mod fake;
 pub mod measure;
+mod playback;
 pub mod report;
 pub mod sherpa;

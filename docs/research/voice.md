@@ -8,7 +8,7 @@ Source: [`sherpa-onnx` on docs.rs](https://docs.rs/sherpa-onnx) (v2.0.3, officia
 
 - ✅ Speech recognition: streaming Zipformer, plus offline SenseVoice, Parakeet, Whisper, Paraformer and others.
 - ✅ VAD: Silero (`silero_vad_remove_silence.rs`).
-- ✅ TTS: Piper examples exist in Rust (`vits_tts_lexicon.rs`, `vits_tts_phonemize.rs`). ⚠️ Since sherpa-onnx 2.0 a Piper voice needs a GPL phonemizer, refused: the voices measured without one are in [ADR-0031](../decisions/ADR-0031-speech-synthesis-voices.md).
+- ✅ TTS: Piper examples exist in Rust (`vits_tts_lexicon.rs`, `vits_tts_phonemize.rs`). ⚠️ Since sherpa-onnx 2.0 a Piper voice needs a GPL phonemizer, refused: the voices measured without one are in [ADR-0032](../decisions/ADR-0032-speech-synthesis-voices.md).
 - ✅ Keyword spotting (`KeywordSpotter`, `keyword_spotter.rs`), a possible fallback if openWakeWord does not fit.
 - ✅ Links statically by default and downloads prebuilt libraries at build time, unchecked, unless `SHERPA_ONNX_LIB_DIR` is set. Decided by [ADR-0025](../decisions/ADR-0025-sherpa-onnx-static-libraries.md) (JAR-81): static, and CI builds from an archive checked by SHA-256.
 - 🧪 French recognition quality: the spec's acceptance criterion is a WER under 12 % on the test corpus. Pick the model after measuring.

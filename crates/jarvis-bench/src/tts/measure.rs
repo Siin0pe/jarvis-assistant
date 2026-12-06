@@ -12,27 +12,12 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use jarvis_protocol::{Lang, TurnId, VoiceEvent};
-use jarvis_voice::{
-    AudioOutput, OutputError, Speaker, SpeakerError, SpeakerSettings, Speech, TtsEngine, TtsError,
-};
-use parking_lot::Mutex;
+use jarvis_voice::{Speaker, SpeakerError, SpeakerSettings, Speech, TtsEngine, TtsError};
 use serde::{Deserialize, Serialize};
-use tokio_util::sync::CancellationToken;
 
 use super::answers::Answer;
-
-/// One synthesis, as the queue asked for it: two short sentences joined
-/// count as one.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SentenceTiming {
-    /// Characters of the text synthesized.
-    pub chars: usize,
-    /// Time inside the engine, in seconds.
-    pub synthesis_seconds: f64,
-    /// Length of the speech it gave, in seconds.
-    pub audio_seconds: f64,
-}
+pub use super::playback::SentenceTiming;
+use super::playback::{Log, RealTime, SharedLog, Timed};
 
 /// What a listener heard of one answer.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -84,6 +69,12 @@ pub enum MeasureError {
         /// How long the bench waited.
         timeout: Duration,
     },
+    /// The voice gave no audio for any sentence of an answer.
+    #[error("answer {answer}: the voice gave no audio")]
+    Silent {
+        /// The answer, counted from 0.
+        answer: usize,
+    },
     /// The voice changed its sample rate within an answer.
     #[error("answer {answer}: speech at {first} Hz, then {other} Hz")]
     SampleRate {
@@ -94,82 +85,6 @@ pub enum MeasureError {
         /// Another rate.
         other: u32,
     },
-}
-
-/// What the timed engine and the output saw of the current answer.
-#[derive(Debug, Default)]
-struct Log {
-    syntheses: Vec<SentenceTiming>,
-    failure: Option<TtsError>,
-    /// When each sentence's first sample went to the output, and when its
-    /// last did.
-    plays: Vec<(Instant, Instant)>,
-    heard: Vec<Speech>,
-}
-
-type SharedLog = Arc<Mutex<Log>>;
-
-/// The engine under test, timed.
-struct Timed {
-    inner: Box<dyn TtsEngine>,
-    log: SharedLog,
-}
-
-impl TtsEngine for Timed {
-    fn synthesize(&mut self, text: &str, lang: Lang) -> Result<Speech, TtsError> {
-        let started = Instant::now();
-        let speech = self.inner.synthesize(text, lang);
-        let synthesis_seconds = started.elapsed().as_secs_f64();
-        let mut log = self.log.lock();
-        match &speech {
-            Ok(speech) => log.syntheses.push(SentenceTiming {
-                chars: text.chars().count(),
-                synthesis_seconds,
-                audio_seconds: seconds_of(speech),
-            }),
-            Err(error) => {
-                log.failure.get_or_insert_with(|| error.clone());
-            }
-        }
-        speech
-    }
-}
-
-/// A loudspeaker without a device: takes as long as the speech lasts.
-struct RealTime {
-    log: SharedLog,
-}
-
-impl AudioOutput for RealTime {
-    fn play(&mut self, speech: &Speech, stop: &CancellationToken) -> Result<(), OutputError> {
-        let started = Instant::now();
-        let deadline = started + Duration::from_secs_f64(seconds_of(speech));
-        // Checks `stop` every 10 ms of audio, as the port asks.
-        loop {
-            let now = Instant::now();
-            if now >= deadline || stop.is_cancelled() {
-                break;
-            }
-            std::thread::sleep((deadline - now).min(Duration::from_millis(10)));
-        }
-        let ended = Instant::now();
-        let mut log = self.log.lock();
-        log.plays.push((started, ended));
-        log.heard.push(speech.clone());
-        Ok(())
-    }
-}
-
-/// Length of `speech`, in seconds.
-#[allow(
-    clippy::cast_precision_loss,
-    reason = "sample counts stay far below 2^52"
-)]
-fn seconds_of(speech: &Speech) -> f64 {
-    if speech.sample_rate == 0 {
-        return 0.0;
-    }
-    speech.samples.len() as f64 / f64::from(speech.sample_rate)
 }
 
 /// What a voice says to warm up, per language: not measured.
@@ -236,7 +151,10 @@ pub fn speak_all(
             speaker.speak(sentence.clone(), turn_id.clone(), answer.lang)?;
         }
         speaker.end_turn(turn_id.clone())?;
-        wait_for_end(&turn_ended, &turn_id, timeout).map_err(|()| MeasureError::Timeout {
+        wait_for_end(&turn_ended, &turn_id, timeout, || {
+            never_sounds(&log.lock(), index, answer.sentences.len())
+        })?
+        .map_err(|()| MeasureError::Timeout {
             answer: index,
             timeout,
         })?;
@@ -247,24 +165,60 @@ pub fn speak_all(
     Ok(spoken)
 }
 
-/// Waits for `tts.ended` of `turn_id`; `Err` when it does not come within
-/// `timeout`.
+/// How often the bench checks, while it waits for an answer's end, that
+/// the answer can still sound.
+const CHECK: Duration = Duration::from_millis(20);
+
+/// Waits for `tts.ended` of `turn_id`: `Ok(Err(()))` when it does not come
+/// within `timeout`, `Err` as soon as `gave_up` says it never will.
 fn wait_for_end(
     turn_ended: &mpsc::Receiver<TurnId>,
     turn_id: &TurnId,
     timeout: Duration,
-) -> Result<(), ()> {
+    gave_up: impl Fn() -> Option<MeasureError>,
+) -> Result<Result<(), ()>, MeasureError> {
     let deadline = Instant::now() + timeout;
     loop {
         let left = deadline.saturating_duration_since(Instant::now());
-        match turn_ended.recv_timeout(left) {
-            Ok(ended) if &ended == turn_id => return Ok(()),
+        if left.is_zero() {
+            return Ok(Err(()));
+        }
+        match turn_ended.recv_timeout(left.min(CHECK)) {
+            Ok(ended) if &ended == turn_id => return Ok(Ok(())),
             // An earlier turn's end, already waited for: cannot happen, as
             // each answer is waited for, but it is no reason to fail.
             Ok(_) => {}
-            Err(_) => return Err(()),
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                if let Some(error) = gave_up() {
+                    return Err(error);
+                }
+            }
+            Err(mpsc::RecvTimeoutError::Disconnected) => return Ok(Err(())),
         }
     }
+}
+
+/// Why an answer of `sentences` sentences will never end, if it will not:
+/// the queue sends `tts.ended` only for a turn that started to sound, so
+/// an answer whose sentences all failed or gave no audio is never ended.
+fn never_sounds(log: &Log, answer: usize, sentences: usize) -> Option<MeasureError> {
+    if !log.plays.is_empty() {
+        return None;
+    }
+    let done = log.syntheses.len() + usize::from(log.failure.is_some());
+    if done < sentences && log.failure.is_none() {
+        return None;
+    }
+    if let Some(error) = &log.failure {
+        return Some(MeasureError::Synthesis {
+            answer,
+            error: error.clone(),
+        });
+    }
+    log.syntheses
+        .iter()
+        .all(|s| s.audio_seconds <= 0.0)
+        .then_some(MeasureError::Silent { answer })
 }
 
 fn measure(
@@ -450,5 +404,39 @@ mod tests {
             ),
             "{error:?}"
         );
+    }
+
+    /// The queue never starts a turn none of whose sentences sounds, so
+    /// its end never comes: the bench must not wait for it.
+    #[test]
+    fn an_answer_that_never_sounds_fails_at_once() {
+        let failing = FakeVoice::new(Duration::ZERO, Duration::ZERO, Duration::ZERO)
+            .with_fixed_audio(Duration::from_millis(20))
+            .failing_on("Yes.");
+        let started = Instant::now();
+        let error = speak_all(
+            Box::new(failing),
+            &[answer(Lang::En, &["Yes."])],
+            &settings(0),
+            PATIENCE,
+        )
+        .unwrap_err();
+        assert!(
+            matches!(error, MeasureError::Synthesis { answer: 0, .. }),
+            "{error:?}"
+        );
+        let silent = FakeVoice::new(Duration::ZERO, Duration::ZERO, Duration::ZERO);
+        let error = speak_all(
+            Box::new(silent),
+            &[answer(Lang::En, &["Yes.", "Done."])],
+            &settings(0),
+            PATIENCE,
+        )
+        .unwrap_err();
+        assert!(
+            matches!(error, MeasureError::Silent { answer: 0 }),
+            "{error:?}"
+        );
+        assert!(started.elapsed() < Duration::from_secs(3));
     }
 }

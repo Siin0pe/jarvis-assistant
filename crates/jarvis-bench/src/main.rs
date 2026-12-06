@@ -30,7 +30,7 @@ use jarvis_bench::tts::sherpa::{Model, SherpaSettings, SherpaTts};
 use jarvis_bench::tts::{answers, measure};
 use jarvis_bench::{Recognizer, Replayer, wav};
 use jarvis_protocol::Lang;
-use jarvis_voice::{SpeakerSettings, TtsEngine};
+use jarvis_voice::{SpeakerSettings, Speech, TtsEngine};
 
 #[derive(Debug, Parser)]
 #[command(
@@ -86,14 +86,15 @@ struct TtsArgs {
     #[arg(long, default_value_t = 0)]
     min_sentence_chars: usize,
     /// Speaks each answer this many times.
-    #[arg(long, default_value_t = 1)]
-    repeat: usize,
+    #[arg(long, default_value_t = 1, value_parser = clap::value_parser!(u16).range(1..))]
+    repeat: u16,
     /// Runs `stress-ng --cpu <N>` during the measure, then stops it.
     #[arg(long, value_name = "N")]
     load_cpu: Option<u32>,
     /// Niceness of that load: 10 has it yield to the bench, as Jarvis's
     /// voice threads would run above other programs (Unix only).
-    #[arg(long, default_value_t = 0, requires = "load_cpu")]
+    #[arg(long, default_value_t = 0, requires = "load_cpu",
+          value_parser = clap::value_parser!(u32).range(0..=19))]
     load_nice: u32,
 }
 
@@ -236,11 +237,10 @@ fn tts(args: &TtsArgs) -> anyhow::Result<()> {
     let resources = resources?;
     stopped?;
 
-    if let Some(dir) = &args.wav_out {
-        // The first round only: the others say the same.
-        write_wavs(dir, &spoken[..once.len().min(spoken.len())], &engine)?;
-    }
-    let results: Vec<_> = spoken.into_iter().map(|s| s.result).collect();
+    // The first round only: the others say the same.
+    let (results, mut speeches): (Vec<_>, Vec<_>) =
+        spoken.into_iter().map(|s| (s.result, s.speech)).unzip();
+    speeches.truncate(once.len());
     let report = TtsReport {
         date,
         voices: args
@@ -266,6 +266,9 @@ fn tts(args: &TtsArgs) -> anyhow::Result<()> {
             .collect(),
         answers: results,
     };
+    if let Some(dir) = &args.wav_out {
+        write_wavs(dir, &report, &speeches)?;
+    }
     let (json, markdown) = report.write(&args.out)?;
     tracing::info!(json = %json.display(), markdown = %markdown.display(), "report written");
     Ok(())
@@ -376,15 +379,14 @@ fn load_voice(
     }
 }
 
-/// Writes the speech of each answer to `dir`, to listen to.
-fn write_wavs(dir: &Path, spoken: &[measure::Spoken], engine: &EngineInfo) -> anyhow::Result<()> {
-    for (index, answer) in spoken.iter().enumerate() {
-        let lang = format!("{:?}", answer.result.lang).to_lowercase();
-        let path = dir.join(format!(
-            "{}-t{}-{index:02}-{lang}.wav",
-            engine.name, engine.threads
-        ));
-        wav::write_at(&path, &answer.speech.samples, answer.speech.sample_rate)?;
+/// Writes the speech of each answer to `dir`, to listen to, named after
+/// the report so that no run overwrites another's.
+fn write_wavs(dir: &Path, report: &TtsReport, speeches: &[Speech]) -> anyhow::Result<()> {
+    let stem = report.stem();
+    for (index, (answer, speech)) in report.answers.iter().zip(speeches).enumerate() {
+        let lang = format!("{:?}", answer.lang).to_lowercase();
+        let path = dir.join(format!("{stem}-{index:02}-{lang}.wav"));
+        wav::write_at(&path, &speech.samples, speech.sample_rate)?;
     }
     Ok(())
 }
@@ -476,5 +478,28 @@ mod tests {
             panic!("tts command");
         };
         assert!(sherpa_settings(&args).is_err(), "« x » is no speaker id");
+    }
+
+    /// A run that would measure nothing, or report a niceness Linux does
+    /// not apply (it stops at 19), is refused.
+    #[test]
+    fn repeat_and_load_niceness_are_bounded() {
+        let parse = |extra: &[&str]| {
+            let mut args = vec![
+                "jarvis-bench",
+                "tts",
+                "--answers",
+                "a.jsonl",
+                "--out",
+                "out",
+            ];
+            args.extend_from_slice(extra);
+            Cli::try_parse_from(args)
+        };
+        assert!(parse(&["--repeat", "0"]).is_err());
+        assert!(parse(&["--repeat", "1"]).is_ok());
+        assert!(parse(&["--load-cpu", "4", "--load-nice", "20"]).is_err());
+        assert!(parse(&["--load-cpu", "4", "--load-nice", "19"]).is_ok());
+        assert!(parse(&["--load-nice", "10"]).is_err(), "no load to nice");
     }
 }

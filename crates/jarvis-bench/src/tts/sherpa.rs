@@ -237,7 +237,6 @@ impl TtsEngine for SherpaTts {
     }
 }
 
-/// The only `.onnx` file of `dir`.
 /// The path of `name` in the model's folder, as sherpa-onnx takes it.
 fn model_file(dir: &Path, name: &str) -> Result<Option<String>, SherpaError> {
     let path = dir.join(name);
@@ -353,6 +352,7 @@ fn vits(
     Ok(HashMap::from([(lang, config)]))
 }
 
+/// The only `.onnx` file of `dir`.
 fn only_onnx(dir: &Path) -> Result<PathBuf, SherpaError> {
     let entries =
         std::fs::read_dir(dir).map_err(|_| SherpaError::MissingFile(dir.to_path_buf()))?;
