@@ -1,7 +1,7 @@
 """The CUDA provider of sherpa-onnx and onnxruntime, for the human's NVIDIA tower (JAR-124).
 
 Neither wheel ships CUDA itself: the CUDA and cuDNN libraries come from NVIDIA's pip packages
-(`nvidia-*`, `requirements-gpu-*.txt`), which install them under `site-packages/nvidia/`, a folder
+(`nvidia-*`, `requirements-tower-*.txt`), which install them under `site-packages/nvidia/`, a folder
 no loader searches. `preload` loads them by their full path before a session starts: a library
 already loaded is found again by its name (its soname on Linux, its base name on Windows), so the
 CUDA provider of either runtime finds them.
