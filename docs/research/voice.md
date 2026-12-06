@@ -11,7 +11,7 @@ The spec imposes the voice stack (§6.1): `cpal` with echo cancellation, openWak
 | Speech recognition | sherpa-onnx | Nemotron 3.5 ASR Streaming 1.12 s int8, 3 threads, 800 ms end silence | 🧪 [ADR-0034](../decisions/ADR-0034-voice-models.md), proposed; bench in [stt-bench.md](stt-bench.md) |
 | Speech synthesis, French | Piper | Coqui VITS CSS10 | 🧪 [ADR-0032](../decisions/ADR-0032-speech-synthesis-voices.md), proposed |
 | Speech synthesis, English | Piper | the human's decision: Supertonic 3 at 5 steps (recommended), another voice, or French only | ⚠️ [s2-voice-chain.md](s2-voice-chain.md#the-english-voice) |
-| Thread priority | — | every voice thread above the other applications | ⚠️ required: without it, recognition falls behind under load (Nemotron, 2 threads: RTF 1.59 at equal priority against 0.91 with the voice above); what each system allows without privilege is in [s2-voice-chain.md](s2-voice-chain.md#the-voice-threads-priority) |
+| Thread priority | — | every voice thread above the other applications | ⚠️ required by [ADR-0034](../decisions/ADR-0034-voice-models.md): without it recognition falls behind under load; what each system allows is in [s2-voice-chain.md](s2-voice-chain.md#the-voice-threads-priority) |
 
 ## sherpa-onnx
 
@@ -28,7 +28,7 @@ Source: [`sherpa-onnx` on docs.rs](https://docs.rs/sherpa-onnx) (v2.0.3, officia
 ## First word heard (ENF-01)
 
 - ⚠️ Not met by the voice chain alone on the reference machine: the final text comes 2.0 s after the end of speech at rest (2.2 s under load), the French voice adds 0.1 to 0.15 s, and the language model is not counted yet. ENF-01 asks under 1.5 s median.
-- 🧪 Leads for JAR-96, with their numbers in [s2-voice-chain.md](s2-voice-chain.md#the-gap-with-enf-01): a 500 ms end silence (1.6 s, measured, more cut utterances), ending the utterance on the detector and flushing the last chunk (about 1.4 s, estimated), starting the language model on the partial text (0.2 s alone, up to about 0.8 s with the flush), 560 ms chunks (too slow under load here).
+- 🧪 Leads for JAR-96, with their numbers and costs: [s2-voice-chain.md](s2-voice-chain.md#leads-with-their-numbers).
 - 🧪 The end-to-end first word, with the language model, on 50 requests: JAR-118.
 
 ## Wake word

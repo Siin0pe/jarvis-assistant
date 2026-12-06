@@ -2,7 +2,7 @@
 
 Summary report of the S2 spike, written by JAR-88 from the benches of JAR-84 (speech detection), JAR-85 (speech recognition) and JAR-86 (speech synthesis). No new measure was taken for this page: every number comes from [vad-bench.md](vad-bench.md), [stt-bench.md](stt-bench.md), [ADR-0032](../decisions/ADR-0032-speech-synthesis-voices.md) and [ADR-0033](../decisions/ADR-0033-silero-vad-v6.md), measured on 5 and 6 December 2026. The models it proposes are fixed by [ADR-0034](../decisions/ADR-0034-voice-models.md), once the human accepts it.
 
-Two questions of JAR-42 are not answered yet: the wake word (question 3, JAR-91) and the voice stop and CPU at rest of a whole chain (questions 4 and 5, JAR-87). The first word heard from end to end, with the language model, is measured by JAR-118 on 50 requests.
+The wake word, the voice stop, the CPU at rest of a whole chain and the end-to-end first word are not answered yet: see [Left out](#left-out).
 
 ## Proposed chain
 
@@ -10,7 +10,7 @@ Two questions of JAR-42 are not answered yet: the wake word (question 3, JAR-91)
 |---|---|---|---|
 | Speech detection | Silero VAD v6.3 (MIT) | threshold 0.5, `min_speech` 250 ms, `min_silence` 500 ms, `max_speech` 20 s, 1 thread, `pre_speech` 1.2 s | [ADR-0033](../decisions/ADR-0033-silero-vad-v6.md), accepted |
 | Wake word | not chosen | openWakeWord stays the spec's model until JAR-91 measures it against sherpa-onnx's `KeywordSpotter` and continuous transcription | JAR-91 |
-| Speech recognition | Nemotron 3.5 ASR Streaming, 1.12 s chunks, int8 (OpenMDW-1.1), one model for French and English | 3 threads, end of utterance after 800 ms of silence (rule 2), 2.4 s without text (rule 1), 20 s at most (rule 3), 1 s of audio replayed after an end with text and 1 s after an end without; language found in the text | [stt-bench.md](stt-bench.md), proposed by [ADR-0034](../decisions/ADR-0034-voice-models.md) |
+| Speech recognition | Nemotron 3.5 ASR Streaming, 1.12 s chunks, int8 (OpenMDW-1.1), one model for French and English | 3 threads, end of utterance after 800 ms of silence (`end_silence`), 2.4 s without text (`silence_without_text`), 20 s at most (`max_utterance`), 1 s of audio replayed after an end with text and 1 s after an end without; language found in the text | [stt-bench.md](stt-bench.md), proposed by [ADR-0034](../decisions/ADR-0034-voice-models.md) |
 | Speech synthesis, French | Coqui VITS CSS10 (weights BSD-3-Clause) | 2 threads, `min_sentence_chars` 0 | [ADR-0032](../decisions/ADR-0032-speech-synthesis-voices.md), proposed |
 | Speech synthesis, English | **the human's decision**: see [the English voice](#the-english-voice) | | [ADR-0032](../decisions/ADR-0032-speech-synthesis-voices.md) |
 | All voice threads | above the other applications | capture, detection, recognition, synthesis and playback | required by JAR-85 and JAR-86 |
@@ -22,7 +22,7 @@ Every stage measured runs through sherpa-onnx 2.0.3 (openWakeWord, if JAR-91 kee
 - **Machine**: Intel Core i5-3470 (Ivy Bridge, 4 cores, 4 threads, AVX and F16C, no AVX2 or FMA), 18 GB, no GPU, no sound device, Debian 12 (glibc 2.36). The target PCs are newer: the numbers are a worst case.
 - **Library**: sherpa-onnx 2.0.3 (Rust bindings, static), through `jarvis-voice`'s ports (`Vad`, `SttEngine`, `TtsEngine`) and `jarvis-bench`.
 - **Corpus**: 415 s of French (5 extracts of real meetings, SUMM-RE, CC BY-SA 4.0, plus synthetic speech) and 154 s of synthetic English, replayed at microphone pace in 20 ms frames; 5 public-domain noises for the detector; 10 French and 10 English answers for the voices. No real English speech and no spoken command: JAR-76 records them.
-- **Loads**, as JAR-42 asks: at rest; `stress-ng --cpu 4` at the bench's priority (« equal priority »); `nice -n 10 stress-ng --cpu 4` with the bench at nice 0 (« voice above »). This lowers the load rather than raising the voice, and it is not what any system's setting gives: nice 0 against nice 10 is a CFS weight ratio of about 9 to 1 (1,024 to 110), a Linux thread raised to nice -1 gets about 1.25 to 1, and Windows' `THREAD_PRIORITY_ABOVE_NORMAL` is one level of strict priority, which preempts normal threads. The « voice above » numbers show what a strong priority gap gives, not what the proposed setting gives on a given system: see [the voice threads' priority](#the-voice-threads-priority).
+- **Loads**, as JAR-42 asks: at rest; `stress-ng --cpu 4` at the bench's priority (« equal priority »); `nice -n 10 stress-ng --cpu 4` with the bench at nice 0 (« voice above »). This lowers the load rather than raising the voice: it shows what a strong priority gap gives, not what any system's setting gives ([the voice threads' priority](#the-voice-threads-priority)).
 - One measure at a time, under a shared lock, with no compilation running.
 
 ## Numbers
@@ -74,7 +74,7 @@ The priority of the voice threads above the other applications is what makes the
 | Synthesis, first sound median (Coqui, French) | 377 ms | 145 ms |
 | Detection, p99 per frame (Silero v6) | 3.27 ms | 0.90 ms |
 
-With 3 recognition threads instead of 2, at equal priority, Nemotron did no better (RTF 1.99 against 1.92 with the first replay): the 4 load processes take the cores whatever the count. JAR-96 and JAR-99 raise the priority, per system behind a trait (ADR-0014).
+The bench's gap, nice 0 against nice 10, is a CFS weight ratio of about 9 to 1 (1,024 to 110); a Linux thread raised to nice -1 gets about 1.25 to 1, and Windows' `THREAD_PRIORITY_ABOVE_NORMAL` is one level of strict priority, which preempts normal threads. With 3 recognition threads instead of 2, at equal priority, Nemotron did no better (RTF 1.99 against 1.92, with Kobi's longer replay after silence): the 4 load processes take the cores whatever the count. JAR-96 and JAR-99 raise the priority, per system behind a trait (ADR-0014).
 
 What each system allows an ordinary user (not measured here, from the systems' documentation):
 
@@ -111,7 +111,7 @@ The voice chain alone, without the language model, already takes more than 1.5 s
 
 In English with Supertonic 3 at 5 steps, the first sound adds about 1.1 s at rest and 1.3 s under load, and the English final text comes at 1.8 s median at rest, so about 2.9 s at rest before the model is counted (English was not measured under load).
 
-Where the 2.0 s go: the endpoint waits 800 ms of silence (rule 2), then the final text comes about 1.2 s after the silence ends, because the 1.12 s chunk must fill before the model decodes it and sees the end (stt-bench.md, end silence sweep).
+Where the 2.0 s go: the endpoint waits 800 ms of silence (`end_silence`), then the final text comes about 1.2 s after the silence ends, because the 1.12 s chunk must fill before the model decodes it and sees the end ([end-of-utterance silence](stt-bench.md#end-of-utterance-silence)).
 
 ### Leads, with their numbers
 
