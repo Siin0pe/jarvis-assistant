@@ -198,8 +198,10 @@ pub trait Engine: Send + Sync {
 
     /// Notices sent by plugins ([`crate::notice::PLUGIN_NOTICE_METHOD`]),
     /// outside any turn. Single consumer, the core, which drops those of
-    /// plugins without the `notify` permission.
-    fn take_notices(&self) -> Option<mpsc::UnboundedReceiver<(PluginId, PluginNoticeMessage)>>;
+    /// plugins without the `notify` permission. Bounded: a plugin is another
+    /// process and may send without end, so the host drops a notice past
+    /// its queue and logs it rather than grow Jarvis's memory (ADR-0029).
+    fn take_notices(&self) -> Option<mpsc::Receiver<(PluginId, PluginNoticeMessage)>>;
 }
 
 /// Errors of a [`VoiceLink`].
@@ -240,8 +242,10 @@ pub trait VoiceLink: Send + Sync {
     /// reported; the core relays them as `voice.level`.
     fn levels(&self) -> watch::Receiver<VoiceLevels>;
     /// The voice events. Single consumer, the core: the first call returns
-    /// the receiver, later calls `None`. Unbounded, so no `voice.final` or
-    /// `voice.bargein` is ever dropped.
+    /// the receiver, later calls `None`. Unbounded on purpose, an exception
+    /// to bounding every queue (ADR-0029): the voice chain sends a few
+    /// events per sentence and must never wait, or the microphone falls
+    /// behind, and no `voice.final` or `voice.bargein` may be dropped.
     fn take_events(&self) -> Option<mpsc::UnboundedReceiver<VoiceEvent>>;
 }
 

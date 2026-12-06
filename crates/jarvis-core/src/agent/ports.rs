@@ -49,7 +49,7 @@ pub trait ToolExecutor: Send + Sync {
     async fn unregister(&self, plugin_id: &PluginId);
 
     /// The plugins' notices, single consumer (see `Engine::take_notices`).
-    fn take_notices(&self) -> Option<mpsc::UnboundedReceiver<(PluginId, PluginNoticeMessage)>>;
+    fn take_notices(&self) -> Option<mpsc::Receiver<(PluginId, PluginNoticeMessage)>>;
 }
 
 /// What the gate decided for one call.
@@ -82,13 +82,23 @@ pub trait PlanGate: Send + Sync {
     /// wants it (`permission.request`) and waits for the answer. Returns one
     /// [`Reviewed`] per call; the loop matches them by call id and refuses a
     /// call left out. Every tool call goes through here: none runs without it
-    /// (spec §6.2).
+    /// (spec §6.2). `untrusted_sources` names the tools whose results, text
+    /// from outside, the model read earlier in this turn: the plan carries
+    /// them, so the card warns that the step may come from that text
+    /// (ADR-0030).
     async fn review(
         &self,
         turn_id: &TurnId,
         calls: Vec<ToolCall>,
+        untrusted_sources: &[String],
         cancel: &CancellationToken,
     ) -> Vec<Reviewed>;
+
+    /// Whether `call`'s result is text from outside (its manifest's
+    /// `untrustedOutput`, ADR-0030). By default, no.
+    fn untrusted_output(&self, _call: &ToolCall) -> bool {
+        false
+    }
 
     /// Learns the permission metadata of a plugin's tools (its manifest's
     /// `tools`), when the plugin is enabled.

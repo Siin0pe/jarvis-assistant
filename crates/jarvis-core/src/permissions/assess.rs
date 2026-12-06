@@ -1,25 +1,33 @@
 //! One tool call, assessed alone (spec §6.6): its paths canonicalized and
-//! checked against the protected folders (rule 1), the rules applied, and
-//! whether the user validates it, given the validation mode (rule 2,
-//! ADR-0010). Nothing here waits or publishes.
+//! checked against Jarvis's data folder, refused, and the protected folders,
+//! asked (rule 1, ADR-0028), the rules applied, and whether the user
+//! validates it, given the validation mode (rule 2, ADR-0010). Nothing here
+//! waits or publishes.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use jarvis_protocol::{
     CORE_PLUGIN, Decision, PermissionReason, PlannedCall, ToolCall, ToolPolicy, ValidationMode,
 };
 use serde_json::Value;
-use unicase::UniCase;
 
 use super::ports::PathResolver;
 use super::rules::Rules;
+
+mod folders;
+mod summary;
+
+use folders::Place;
+pub(super) use folders::{FolderKey, Folders};
+use summary::fill;
 
 /// A call assessed: what the plan shows of it, or why it is refused.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum Assessed {
     /// It may run, after the user's validation when `needs_validation`.
     Planned(PlannedCall),
-    /// It never runs: a protected folder, a rule, a bad path.
+    /// It never runs: Jarvis's data folder, a folder the user forbids, a
+    /// rule, a bad path.
     Refused {
         /// The call, as the model sent it.
         call: ToolCall,
@@ -37,31 +45,35 @@ pub(super) fn core_policy(tool: &str) -> ToolPolicy {
         read_only: true,
         summary: None,
         paths: Vec::new(),
+        always_allow_by: None,
+        untrusted_output: false,
     }
 }
 
 /// The policy of a plugin tool its manifest does not describe: it may change
-/// something, and has no reason to confirm.
+/// something, has no reason to confirm, and its result is taken for text
+/// from outside (ADR-0030): what it returns is not known.
 pub(super) fn unknown_policy(tool: &str) -> ToolPolicy {
     ToolPolicy {
         read_only: false,
+        untrusted_output: true,
         ..core_policy(tool)
     }
 }
 
-/// Assesses `call` under `policy`, the validation `mode` and the `rules`.
-/// `protected` holds the canonical protected folders. Blocking: it resolves
-/// paths on the file system.
+/// Assesses `call` under `policy`, the validation `mode`, the `rules` and
+/// the `folders`. Blocking: it resolves paths on the file system.
 pub(super) fn assess(
     mut call: ToolCall,
     policy: &ToolPolicy,
     mode: ValidationMode,
     rules: &Rules,
-    protected: &[PathBuf],
+    folders: &Folders<'_>,
     resolver: &dyn PathResolver,
 ) -> Assessed {
     // Rule 1, on the canonical paths, which are also what the tool gets.
     let mut canonical_paths = Vec::with_capacity(policy.paths.len());
+    let mut in_protected = false;
     for pointer in &policy.paths {
         // A path the gate did not see is never allowed: a tool could fall
         // back on a folder of its own choice, protected or not.
@@ -78,11 +90,18 @@ pub(super) fn assess(
                 return refused(call, reason);
             }
         };
-        if protected
-            .iter()
-            .any(|folder| within(Path::new(&canonical), folder))
-        {
-            return refused(call, format!("{canonical} is in a protected folder"));
+        match folders.place(Path::new(&canonical)) {
+            // Jarvis's own settings: a « oui » obtained by a text the model
+            // read would let it rewrite its own permissions.
+            Place::Data => {
+                return refused(call, format!("{canonical} is in Jarvis's data folder"));
+            }
+            // The user's own choice, made in the settings: no question.
+            Place::Forbidden => {
+                return refused(call, format!("{canonical} is in a folder the user forbids"));
+            }
+            Place::Protected => in_protected = true,
+            Place::Elsewhere => {}
         }
         canonical_paths.push((pointer, canonical));
     }
@@ -96,14 +115,20 @@ pub(super) fn assess(
     if effect == Some(Decision::Deny) {
         return refused(call, "a permission rule refuses it".to_owned());
     }
-    let reason = confirm_reason(&call, policy);
-    let needs_validation = effect != Some(Decision::Allow)
-        && match mode {
-            ValidationMode::Off => false,
-            ValidationMode::Sensitive => reason.is_some(),
-            ValidationMode::Actions => reason.is_some() || !policy.read_only,
-            ValidationMode::All => true,
-        };
+    // A protected folder is asked in every mode, whatever a rule allows.
+    let reason = if in_protected {
+        Some(PermissionReason::ProtectedFolder)
+    } else {
+        confirm_reason(&call, policy)
+    };
+    let needs_validation = in_protected
+        || effect != Some(Decision::Allow)
+            && match mode {
+                ValidationMode::Off => false,
+                ValidationMode::Sensitive => reason.is_some(),
+                ValidationMode::Actions => reason.is_some() || !policy.read_only,
+                ValidationMode::All => true,
+            };
     let summary = policy.summary.as_deref().map_or_else(
         || call.tool.clone(),
         |template| fill(template, &call.arguments),
@@ -120,22 +145,6 @@ pub(super) fn assess(
         read_only: policy.read_only,
         reason,
         needs_validation,
-    })
-}
-
-/// Whether `path` is `folder` or inside it, case ignored (Unicode case
-/// folding). Windows and macOS ignore case, and a resolver may keep the case
-/// it was given for a path to create (`soft-canonicalize` does for
-/// `C:\WINDOWS\new.txt`, JAR-8): comparing case-sensitively let `.SSH`
-/// escape `.ssh`. On a system that does not ignore case, this protects a
-/// little more, never less.
-fn within(path: &Path, folder: &Path) -> bool {
-    let mut components = path.components();
-    folder.components().all(|expected| {
-        components.next().is_some_and(|component| {
-            UniCase::new(component.as_os_str().to_string_lossy())
-                == UniCase::new(expected.as_os_str().to_string_lossy())
-        })
     })
 }
 
@@ -161,28 +170,6 @@ fn confirm_reason(call: &ToolCall, policy: &ToolPolicy) -> Option<PermissionReas
     present.then_some(reason)
 }
 
-/// `template` with each `{/pointer}` replaced by that argument: a string as
-/// it is, any other value as JSON, a missing one as nothing.
-fn fill(template: &str, arguments: &Value) -> String {
-    let mut filled = String::with_capacity(template.len());
-    let mut rest = template;
-    while let Some(open) = rest.find('{') {
-        let Some(close) = rest[open..].find('}').map(|close| open + close) else {
-            break;
-        };
-        filled.push_str(&rest[..open]);
-        let pointer = &rest[open + 1..close];
-        match arguments.pointer(pointer) {
-            Some(Value::String(text)) => filled.push_str(text),
-            Some(other) => filled.push_str(&other.to_string()),
-            None => {}
-        }
-        rest = &rest[close + 1..];
-    }
-    filled.push_str(rest);
-    filled
-}
-
 /// Whether `call` is one of the core's own tools.
 pub(super) fn is_core(call: &ToolCall) -> bool {
     call.plugin_id.as_str() == CORE_PLUGIN
@@ -191,6 +178,7 @@ pub(super) fn is_core(call: &ToolCall) -> bool {
 #[cfg(test)]
 mod tests {
     use std::io;
+    use std::path::PathBuf;
 
     use jarvis_protocol::{PermissionRule, PluginId, ToolCallId};
     use serde_json::json;
@@ -222,7 +210,13 @@ mod tests {
         protected: &[PathBuf],
         resolver: &dyn PathResolver,
     ) -> Assessed {
-        assess(call, policy, settings.0, &settings.1, protected, resolver)
+        let protected: Vec<_> = protected.iter().map(|f| FolderKey::new(f)).collect();
+        let folders = Folders {
+            data: &FolderKey::new(Path::new("/data/jarvis")),
+            forbidden: &[FolderKey::new(Path::new("/real/secret/vault"))],
+            protected: &protected,
+        };
+        assess(call, policy, settings.0, &settings.1, &folders, resolver)
     }
 
     fn delete(path: &str) -> ToolCall {
@@ -244,6 +238,8 @@ mod tests {
             read_only: false,
             summary: Some("Supprimer {/path}".to_owned()),
             paths: vec!["/path".to_owned()],
+            always_allow_by: None,
+            untrusted_output: false,
         }
     }
 
@@ -254,20 +250,31 @@ mod tests {
         }
     }
 
+    /// Asked: a protected folder, in every mode, `off` included.
+    fn assert_asked(assessed: Assessed) {
+        let planned = planned(assessed);
+        assert!(planned.needs_validation, "{planned:?}");
+        assert_eq!(planned.reason, Some(PermissionReason::ProtectedFolder));
+        assert_eq!(planned.call.decision, Some(Decision::Ask));
+    }
+
     #[test]
-    fn a_link_into_a_protected_folder_is_refused() {
+    fn a_link_into_a_protected_folder_is_asked_in_every_mode() {
         let protected = [PathBuf::from("/real/secret")];
-        let assessed = assess_in(
-            delete("/link/secret/key"),
-            &delete_policy(),
-            &settings(ValidationMode::Off, &[]),
-            &protected,
-            &Paths,
-        );
-        assert!(
-            matches!(&assessed, Assessed::Refused { reason, .. } if reason.contains("protected")),
-            "{assessed:?}"
-        );
+        for mode in [
+            ValidationMode::Off,
+            ValidationMode::Sensitive,
+            ValidationMode::Actions,
+            ValidationMode::All,
+        ] {
+            assert_asked(assess_in(
+                delete("/link/secret/key"),
+                &delete_policy(),
+                &settings(mode, &[]),
+                &protected,
+                &Paths,
+            ));
+        }
         // A sibling folder with the same prefix is not inside.
         let sibling = assess_in(
             delete("/real/secrets-not/key"),
@@ -280,19 +287,60 @@ mod tests {
     }
 
     #[test]
-    fn a_protected_folder_is_matched_whatever_the_case() {
-        // A resolver may keep the given case for a path to create, and
-        // Windows and macOS ignore it: `/REAL/Secret` is `/real/secret`.
+    fn a_rule_that_allows_does_not_skip_the_question_and_one_that_denies_refuses() {
         let protected = [PathBuf::from("/real/secret")];
-        let assessed = assess_in(
-            delete("/REAL/Secret/new.txt"),
+        let rule = |effect| PermissionRule {
+            tool: "files.delete".to_owned(),
+            argument: Some("/path".to_owned()),
+            pattern: Some("/real/secret/*".to_owned()),
+            effect,
+        };
+        assert_asked(assess_in(
+            delete("/real/secret/key"),
             &delete_policy(),
-            &settings(ValidationMode::Off, &[]),
+            &settings(ValidationMode::Off, &[rule(Decision::Allow)]),
+            &protected,
+            &Paths,
+        ));
+        let denied = assess_in(
+            delete("/real/secret/key"),
+            &delete_policy(),
+            &settings(ValidationMode::Off, &[rule(Decision::Deny)]),
             &protected,
             &Paths,
         );
+        assert!(matches!(denied, Assessed::Refused { .. }), "{denied:?}");
+    }
+
+    #[test]
+    fn a_tool_no_manifest_describes_returns_text_from_outside() {
+        // What it returns is not known: taken as untrusted (ADR-0030).
+        assert!(unknown_policy("web.fetch").untrusted_output);
+        assert!(!core_policy("ui.show").untrusted_output);
+    }
+
+    #[test]
+    fn jarvis_data_folder_is_refused_whatever_the_rules_and_the_list() {
+        // Not in the protected list, allowed by a rule, mode `off`: still
+        // refused, so no « oui » can open Jarvis's own settings.
+        let allow = PermissionRule {
+            tool: "files.delete".to_owned(),
+            argument: None,
+            pattern: None,
+            effect: Decision::Allow,
+        };
+        let assessed = assess_in(
+            delete("/data/jarvis/permissions.toml"),
+            &ToolPolicy {
+                confirm: None,
+                ..delete_policy()
+            },
+            &settings(ValidationMode::Off, &[allow]),
+            &[],
+            &Paths,
+        );
         assert!(
-            matches!(&assessed, Assessed::Refused { reason, .. } if reason.contains("protected")),
+            matches!(&assessed, Assessed::Refused { reason, .. } if reason.contains("data folder")),
             "{assessed:?}"
         );
     }
@@ -406,6 +454,8 @@ mod tests {
             read_only: false,
             summary: Some("Créer {/title}".to_owned()),
             paths: Vec::new(),
+            always_allow_by: None,
+            untrusted_output: false,
         };
         let event = |attendees: Value| ToolCall {
             tool: "agenda.create".to_owned(),
@@ -424,16 +474,5 @@ mod tests {
         assert!(!alone.needs_validation);
         assert!(with_paul.needs_validation);
         assert_eq!(with_paul.summary, "Créer Point");
-    }
-
-    #[test]
-    fn fills_a_template() {
-        let arguments = json!({ "q": "météo", "n": 3 });
-        assert_eq!(
-            fill("Chercher « {/q} » ({/n})", &arguments),
-            "Chercher « météo » (3)"
-        );
-        assert_eq!(fill("{/absent}!", &arguments), "!");
-        assert_eq!(fill("no brace {", &arguments), "no brace {");
     }
 }

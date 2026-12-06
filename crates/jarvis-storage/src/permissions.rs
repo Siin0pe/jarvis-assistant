@@ -45,7 +45,7 @@ impl PermissionStore for ConfigPermissions {
         // Read once: the text checked is the text edited.
         let text = config::read_text(&self.path).map_err(storage_error)?;
         if let Some(text) = &text {
-            config::parse_toml::<PermissionSettings>(&self.path, text).map_err(storage_error)?;
+            config::parse_permissions(&self.path, text).map_err(storage_error)?;
         }
         let mut document: DocumentMut = text.unwrap_or_default().parse().map_err(toml_error)?;
         let fresh: DocumentMut = toml::to_string(settings)
@@ -84,6 +84,7 @@ mod tests {
                 effect: Decision::Allow,
             }],
             protected_folders: vec!["C:\\Windows".to_owned()],
+            forbidden_folders: Vec::new(),
         }
     }
 
@@ -129,6 +130,19 @@ mod tests {
             "{text}"
         );
         assert_eq!(load_permissions(&path).unwrap(), Some(settings(2)));
+    }
+
+    #[test]
+    fn a_file_saved_before_forbidden_folders_is_recorded_over() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("permissions.toml");
+        std::fs::write(
+            &path,
+            "revision = 0\nvalidation = \"sensitive\"\nrules = []\nprotectedFolders = []\n",
+        )
+        .unwrap();
+        ConfigPermissions::new(&path).save(&settings(1)).unwrap();
+        assert_eq!(load_permissions(&path).unwrap(), Some(settings(1)));
     }
 
     #[test]

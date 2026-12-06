@@ -1,6 +1,6 @@
 # ADR-0010: Announce tool steps and choose a validation level
 
-- Status: Accepted
+- Status: Accepted; « protected folders are refused at every level » (point 4) superseded by [ADR-0028](ADR-0028-protected-folders-asked.md)
 - Date: 2026-12-03
 - Tickets: JAR-2, JAR-6, JAR-8
 - Supersedes: the confirmation settings of [ADR-0007](ADR-0007-permission-gate-and-tool-inputs.md) ("Confirmation can be turned off, or set to 'always allow' per command" and "Turning all confirmations off is a separate, explicit setting"). The rest of ADR-0007 stands.

@@ -58,6 +58,7 @@ pub(crate) fn settings(validation: ValidationMode) -> PermissionSettings {
         validation,
         rules: Vec::new(),
         protected_folders: vec!["/real/secret".to_owned()],
+        forbidden_folders: Vec::new(),
     }
 }
 
@@ -71,6 +72,8 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
             read_only: false,
             summary: Some("Supprimer {/path}".to_owned()),
             paths: vec!["/path".to_owned()],
+            always_allow_by: None,
+            untrusted_output: false,
         },
         ToolPolicy {
             name: "files.read".to_owned(),
@@ -79,6 +82,9 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
             read_only: true,
             summary: Some("Lire {/path}".to_owned()),
             paths: vec!["/path".to_owned()],
+            always_allow_by: None,
+            // A file holds text the user may not have written.
+            untrusted_output: true,
         },
     ]
 }

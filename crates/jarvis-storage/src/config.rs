@@ -104,7 +104,24 @@ fn overlay(defaults: &mut toml::Table, saved: toml::Table) {
 /// [`StorageError::Io`] when the file cannot be read, and
 /// [`StorageError::TomlRead`] when it does not match [`PermissionSettings`].
 pub fn load_permissions(path: &Path) -> Result<Option<PermissionSettings>> {
-    read_toml(path)
+    read_text(path)?
+        .map(|text| parse_permissions(path, &text))
+        .transpose()
+}
+
+/// Parses `text`, the content of `permissions.toml` at `path`. A file saved
+/// before JAR-122 has no `forbiddenFolders`: it reads as empty. Any other
+/// missing key, or an unknown one, is still an error (`PermissionSettings`
+/// requires every field on the wire).
+pub(crate) fn parse_permissions(path: &Path, text: &str) -> Result<PermissionSettings> {
+    let mut table: toml::Table = parse_toml(path, text)?;
+    table
+        .entry("forbiddenFolders")
+        .or_insert_with(|| toml::Value::Array(Vec::new()));
+    table.try_into().map_err(|source| StorageError::TomlRead {
+        path: path.to_path_buf(),
+        source,
+    })
 }
 
 fn read_toml<T: DeserializeOwned>(path: &Path) -> Result<Option<T>> {
@@ -387,6 +404,22 @@ reducedMotion = false
             Config::load(&path),
             Err(StorageError::TomlRead { .. })
         ));
+    }
+
+    #[test]
+    fn a_permissions_file_without_forbidden_folders_reads_as_empty() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("permissions.toml");
+        fs::write(
+            &path,
+            "revision = 1\nvalidation = \"sensitive\"\nrules = []\nprotectedFolders = []\n",
+        )
+        .unwrap();
+        let settings = load_permissions(&path).unwrap().unwrap();
+        assert_eq!(settings.forbidden_folders, Vec::<String>::new());
+        // Another missing key is still an error.
+        fs::write(&path, "revision = 1\nrules = []\nprotectedFolders = []\n").unwrap();
+        assert!(load_permissions(&path).is_err());
     }
 
     #[test]

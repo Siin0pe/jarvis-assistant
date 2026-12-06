@@ -12,12 +12,18 @@
 mod fakes;
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
+
+use async_trait::async_trait;
 
 use fakes::{Answer, Behavior, FakeGate, FakeTools, calls, context, says, status, text};
 use futures::StreamExt;
-use jarvis_core::AgentLoop;
-use jarvis_protocol::{Engine, EngineEvent, ToolContent, TurnStatus};
+use jarvis_core::{AgentLoop, ENGINE_EVENTS_KEPT};
+use jarvis_protocol::{
+    AnswerStream, ChatError, ChatEvent, ChatModel, ChatRequest, Engine, EngineEvent, ToolContent,
+    TurnStatus,
+};
 use tokio_util::sync::CancellationToken;
 
 /// The interruption budget of spec §6.2.
@@ -137,4 +143,94 @@ async fn a_dropped_stream_stops_the_turn() {
     tokio::time::sleep(Duration::from_millis(100)).await;
     assert_eq!(tools.called(), Vec::<String>::new());
     assert_eq!(model.requests().len(), 1);
+}
+
+/// A model that answers text without end, counts what the loop pulled,
+/// and tells when its answer is dropped (the request stops).
+#[derive(Default)]
+struct Endless {
+    pulled: Arc<AtomicUsize>,
+    dropped: Arc<AtomicBool>,
+}
+
+struct EndlessStream {
+    pulled: Arc<AtomicUsize>,
+    dropped: Arc<AtomicBool>,
+}
+
+impl Drop for EndlessStream {
+    fn drop(&mut self) {
+        self.dropped.store(true, Ordering::SeqCst);
+    }
+}
+
+#[async_trait]
+impl ChatModel for Endless {
+    async fn chat(&self, _: &ChatRequest) -> Result<Box<dyn AnswerStream>, ChatError> {
+        Ok(Box::new(EndlessStream {
+            pulled: Arc::clone(&self.pulled),
+            dropped: Arc::clone(&self.dropped),
+        }))
+    }
+}
+
+#[async_trait]
+impl AnswerStream for EndlessStream {
+    async fn next(&mut self) -> Result<Option<ChatEvent>, ChatError> {
+        self.pulled.fetch_add(1, Ordering::SeqCst);
+        tokio::task::yield_now().await;
+        Ok(Some(ChatEvent::Text("mot ".to_owned())))
+    }
+}
+
+#[tokio::test]
+async fn a_turn_nobody_reads_waits_instead_of_piling_up_and_still_stops() {
+    // The orchestrator stops reading (busy, or frozen): the loop pulls no
+    // more than the channel holds, then waits; a cancel still ends it.
+    let model = Arc::new(Endless::default());
+    let pulled = Arc::clone(&model.pulled);
+    let dropped = Arc::clone(&model.dropped);
+    let engine = AgentLoop::new(model, FakeTools::new(&[]), FakeGate::allowing());
+    let cancel = CancellationToken::new();
+    let mut stream = engine.run_turn(context("x", vec![]), cancel.clone());
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    let waiting = pulled.load(Ordering::SeqCst);
+    assert!(
+        waiting <= ENGINE_EVENTS_KEPT + 2,
+        "the loop pulled {waiting} deltas for a channel of {ENGINE_EVENTS_KEPT}"
+    );
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(pulled.load(Ordering::SeqCst), waiting, "it kept pulling");
+
+    // Still nobody reads: the cancel alone stops the model's request,
+    // within the interruption budget.
+    cancel.cancel();
+    let cancelled_at = Instant::now();
+    while !dropped.load(Ordering::SeqCst) && cancelled_at.elapsed() < INTERRUPTION {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    assert!(
+        dropped.load(Ordering::SeqCst),
+        "the request still ran {INTERRUPTION:?} after the cancel"
+    );
+    let done = tokio::time::timeout(Duration::from_secs(5), async {
+        loop {
+            match stream.next().await {
+                Some(EngineEvent::TextDelta(_)) => {}
+                other => return other,
+            }
+        }
+    })
+    .await
+    .expect("no Done after the cancel");
+    assert!(
+        matches!(
+            done,
+            Some(EngineEvent::Done {
+                status: TurnStatus::Interrupted,
+                ..
+            })
+        ),
+        "{done:?}"
+    );
 }

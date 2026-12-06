@@ -318,7 +318,7 @@ impl Engine for Panicking {
 
     async fn unregister(&self, _plugin_id: &PluginId) {}
 
-    fn take_notices(&self) -> Option<mpsc::UnboundedReceiver<(PluginId, PluginNoticeMessage)>> {
+    fn take_notices(&self) -> Option<mpsc::Receiver<(PluginId, PluginNoticeMessage)>> {
         None
     }
 }

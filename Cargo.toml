@@ -89,9 +89,13 @@ known-folders = "1"
 # dangling ones included, a path to create resolved through its existing
 # folders; its `dunce` feature gives `C:\…` rather than `\\?\C:\…` on Windows.
 soft-canonicalize = { version = "0.5", default-features = false }
-# Unicode case folding, to compare a path with a protected folder as
-# Windows and macOS do (JAR-8). Already compiled for `pulldown-cmark`.
-unicase = "2"
+# Unicode canonical caseless matching (case folding and NFD), to compare
+# a path with a protected folder as Windows and macOS may see it: case
+# ignored (JAR-8), an accent composed or not (macOS, JAR-122).
+caseless = "0.2"
+# NFC, to match a `deny` rule whatever way an accent is written (macOS,
+# JAR-122). Already compiled for `caseless`.
+unicode-normalization = "0.1"
 # The globs of the permission rules, matched against canonical paths and
 # values (JAR-8).
 globset = "0.4"

@@ -32,6 +32,9 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0025](ADR-0025-sherpa-onnx-static-libraries.md) | sherpa-onnx linked statically in `jarvis-voice`; CI builds with `SHERPA_ONNX_LIB_DIR` from an archive checked by SHA-256, in its own cache | Accepted |
 | [0026](ADR-0026-voice-output-kept-in-config.md) | The voice output is kept in `config.toml` (`SettingsStore`, one `ConfigStore`), applied before it is recorded, one key edited at a time with `toml_edit` | Accepted |
 | [0027](ADR-0027-bounded-event-bus.md) | The event bus is one `tokio::sync::broadcast` of 1,024 events: memory bounded, a subscriber that falls behind gets `Lagged(n)` and reloads the state | Accepted |
+| [0028](ADR-0028-protected-folders-asked.md) | Protected folders asked every time and for that access only; the data folder and the user's forbidden folders refused; Linux and macOS lists; « always allow » keeps a mail's recipient, never a system command | Accepted |
+| [0029](ADR-0029-bounded-engine-queues.md) | The agent loop's events bounded at 32 with backpressure raced with the cancel; plugin notices bounded; voice events unbounded as a stated exception | Accepted |
+| [0030](ADR-0030-untrusted-sources-on-the-card.md) | The card names the tools whose results, text from outside, the model read earlier in the turn (`untrustedOutput`, `untrustedSources`) | Accepted |
 
 ## Template
 

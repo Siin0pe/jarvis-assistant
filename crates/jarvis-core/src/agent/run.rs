@@ -49,7 +49,7 @@ pub(crate) async fn run(
     parts: Parts,
     context: TurnContext,
     cancel: CancellationToken,
-    events: mpsc::UnboundedSender<EngineEvent>,
+    events: mpsc::Sender<EngineEvent>,
 ) {
     let mut usage = None;
     let done = match turn(&parts, &context, &cancel, &events, &mut usage).await {
@@ -69,27 +69,37 @@ pub(crate) async fn run(
             usage,
         },
     };
-    if events.send(done).is_err() {
+    // Waited for, not raced with the cancel: the orchestrator reads a turn
+    // until its `Done`, or drops the stream, which ends this send.
+    if events.send(done).await.is_err() {
         tracing::debug!("the turn ended after its stream was dropped");
     }
 }
 
-/// Sends an event to the turn's stream.
+/// Sends an event to the turn's stream, waiting while it is full
+/// (backpressure), unless the turn is cancelled first.
 ///
 /// # Errors
 ///
-/// [`Stop::Interrupted`] when the stream was dropped: nobody reads the turn
-/// any more, so it stops as on a cancel, without asking the model or
-/// running a tool for nobody.
-fn emit(events: &mpsc::UnboundedSender<EngineEvent>, event: EngineEvent) -> Result<(), Stop> {
-    events.send(event).map_err(|_dropped| Stop::Interrupted)
+/// [`Stop::Interrupted`] when the turn is cancelled, or the stream was
+/// dropped: nobody reads the turn any more, so it stops as on a cancel,
+/// without asking the model or running a tool for nobody.
+async fn emit(
+    events: &mpsc::Sender<EngineEvent>,
+    cancel: &CancellationToken,
+    event: EngineEvent,
+) -> Result<(), Stop> {
+    // `Sender::send` is cancel safe: a lost race sends nothing.
+    race(cancel, events.send(event))
+        .await?
+        .map_err(|_dropped| Stop::Interrupted)
 }
 
 async fn turn(
     parts: &Parts,
     context: &TurnContext,
     cancel: &CancellationToken,
-    events: &mpsc::UnboundedSender<EngineEvent>,
+    events: &mpsc::Sender<EngineEvent>,
     usage: &mut Option<TokenUsage>,
 ) -> Result<(), Stop> {
     let skills = parts.skills.read().list();
@@ -127,6 +137,9 @@ async fn turn(
     };
     let mut retried = false;
     let mut reader = CallReader::new(&owners, &context.turn.id);
+    // The tools whose results, text from outside, the model has read in
+    // this turn (ADR-0030).
+    let mut untrusted_sources = Vec::new();
     for _ in 0..MAX_STEPS {
         let (text, finish) = answer(parts, &request, cancel, events).await?;
         *usage = finish.usage.or(*usage);
@@ -154,6 +167,7 @@ async fn turn(
                 cancel,
                 events,
                 &mut request.messages,
+                &mut untrusted_sources,
             )
             .await?;
             continue;
@@ -199,7 +213,7 @@ async fn answer(
     parts: &Parts,
     request: &ChatRequest,
     cancel: &CancellationToken,
-    events: &mpsc::UnboundedSender<EngineEvent>,
+    events: &mpsc::Sender<EngineEvent>,
 ) -> Result<(String, ChatFinish), Stop> {
     let mut stream = race(cancel, parts.model.chat(request))
         .await?
@@ -209,7 +223,7 @@ async fn answer(
         match race(cancel, stream.next()).await? {
             Ok(Some(ChatEvent::Text(delta))) => {
                 text.push_str(&delta);
-                emit(events, EngineEvent::TextDelta(delta))?;
+                emit(events, cancel, EngineEvent::TextDelta(delta)).await?;
             }
             // Thinking is not shown nor spoken.
             Ok(Some(ChatEvent::Reasoning(_))) => {}
@@ -225,17 +239,24 @@ async fn answer(
 }
 
 /// Has the calls of one answer reviewed together, then runs the allowed
-/// ones in order, one at a time, and gives every result to the model.
+/// ones in order, one at a time, and gives every result to the model. A
+/// call whose result is text from outside joins `untrusted_sources`, which
+/// the next steps' plans carry.
 async fn run_plan(
     parts: &Parts,
     turn_id: &TurnId,
     calls: Vec<(String, ToolCall)>,
     cancel: &CancellationToken,
-    events: &mpsc::UnboundedSender<EngineEvent>,
+    events: &mpsc::Sender<EngineEvent>,
     messages: &mut Vec<ChatMessage>,
+    untrusted_sources: &mut Vec<String>,
 ) -> Result<(), Stop> {
     let plan = calls.iter().map(|(_, call)| call.clone()).collect();
-    let reviewed = race(cancel, parts.gate.review(turn_id, plan, cancel)).await?;
+    let reviewed = race(
+        cancel,
+        parts.gate.review(turn_id, plan, untrusted_sources, cancel),
+    )
+    .await?;
 
     let mut images = Vec::new();
     for (model_id, call) in calls {
@@ -244,8 +265,15 @@ async fn run_plan(
                 call: allowed,
                 verdict: Verdict::Allow,
             }) => {
-                emit(events, EngineEvent::ToolUse(allowed.clone()))?;
-                execute(parts, turn_id, allowed, cancel).await?
+                emit(events, cancel, EngineEvent::ToolUse(allowed.clone())).await?;
+                let result = execute(parts, turn_id, allowed, cancel).await?;
+                // Read by the model from here on, whatever it says.
+                if parts.gate.untrusted_output(allowed)
+                    && !untrusted_sources.contains(&allowed.tool)
+                {
+                    untrusted_sources.push(allowed.tool.clone());
+                }
+                result
             }
             Some(Reviewed {
                 verdict: Verdict::Refuse { reason },
@@ -263,7 +291,7 @@ async fn run_plan(
                 .cloned(),
         );
         // The result moves into its event: only its images were copied.
-        emit(events, EngineEvent::ToolResult(result))?;
+        emit(events, cancel, EngineEvent::ToolResult(result)).await?;
         messages.push(ChatMessage::Tool {
             call_id: model_id,
             text,

@@ -5,7 +5,7 @@
 use std::time::Duration;
 
 use futures::StreamExt;
-use jarvis_protocol::mock::{MockEngine, MockModelServer, MockVoiceLink};
+use jarvis_protocol::mock::{MOCK_NOTICES_KEPT, MockEngine, MockModelServer, MockVoiceLink};
 use jarvis_protocol::{
     CoreSettings, Lang, NoticeLevel, PluginNotice, PluginNoticeMessage, VoiceLevels,
 };
@@ -185,6 +185,26 @@ async fn plugin_notices_reach_the_core_once() {
         notices.recv().await.unwrap(),
         (PluginId::new("jarvis.mail"), message)
     );
+}
+
+#[test]
+fn plugin_notices_past_the_queue_are_dropped() {
+    // A plugin that sends without end cannot grow the core's memory: the
+    // queue holds its notices until the core reads them, then drops more.
+    let engine = MockEngine::answering("ok", Duration::from_millis(1));
+    let _notices = engine.take_notices().unwrap();
+    let message = PluginNoticeMessage::Show(PluginNotice {
+        level: NoticeLevel::Info,
+        text: "Nouveau mail".into(),
+        spoken: false,
+        actions: vec![],
+        tag: None,
+    });
+    let plugin = PluginId::new("jarvis.mail");
+    for _ in 0..MOCK_NOTICES_KEPT {
+        assert!(engine.notify(plugin.clone(), message.clone()));
+    }
+    assert!(!engine.notify(plugin, message), "a notice past the queue");
 }
 
 #[tokio::test]

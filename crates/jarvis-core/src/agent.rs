@@ -64,6 +64,13 @@ impl AgentLoop {
     }
 }
 
+/// Engine events waiting for the orchestrator, at most. Past that the loop
+/// waits for it (backpressure), and the model's stream with it: a turn's
+/// events never pile up in memory (Tokio's tutorial, « Backpressure and
+/// bounded channels », whose channel between two tasks holds 32). At about
+/// 30 text deltas a second, about one second of answer.
+pub const ENGINE_EVENTS_KEPT: usize = 32;
+
 #[async_trait]
 impl Engine for AgentLoop {
     fn run_turn(
@@ -71,7 +78,7 @@ impl Engine for AgentLoop {
         context: TurnContext,
         cancel: CancellationToken,
     ) -> BoxStream<'static, EngineEvent> {
-        let (events, received) = mpsc::unbounded_channel();
+        let (events, received) = mpsc::channel(ENGINE_EVENTS_KEPT);
         // In the caller's span: the orchestrator's `turn` span, so the
         // loop's and the tools' log lines carry the turn's id (ENF-10).
         tokio::spawn(run::run(self.parts.clone(), context, cancel, events).in_current_span());
@@ -103,7 +110,7 @@ impl Engine for AgentLoop {
         self.parts.skills.write().remove(plugin_id);
     }
 
-    fn take_notices(&self) -> Option<mpsc::UnboundedReceiver<(PluginId, PluginNoticeMessage)>> {
+    fn take_notices(&self) -> Option<mpsc::Receiver<(PluginId, PluginNoticeMessage)>> {
         self.parts.tools.take_notices()
     }
 }

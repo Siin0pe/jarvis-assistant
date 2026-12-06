@@ -122,6 +122,7 @@ fn commands_use_spec_names() {
                     validation: ValidationMode::Actions,
                     rules: vec![],
                     protected_folders: vec![r"C:\Windows".into()],
+                    forbidden_folders: Vec::new(),
                 },
             },
             "permission.update",

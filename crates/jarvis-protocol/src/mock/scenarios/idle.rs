@@ -98,6 +98,7 @@ pub fn reminder_notice() -> Vec<EventEnvelope> {
             needs_validation: false,
         }],
         announcement: "Je reporte le rappel de dix minutes.".into(),
+        untrusted_sources: Vec::new(),
     };
     let ended = |total_ms| Event::TurnEnded {
         status: TurnStatus::Done,

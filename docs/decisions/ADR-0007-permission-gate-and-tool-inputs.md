@@ -1,6 +1,6 @@
 # ADR-0007: PermissionGate rules and tool input handling
 
-- Status: Accepted; confirmation settings superseded by [ADR-0010](ADR-0010-announce-steps-and-validation-levels.md)
+- Status: Accepted; confirmation settings superseded by [ADR-0010](ADR-0010-announce-steps-and-validation-levels.md); the refusal of protected folders (point 1, « never bypassable ») superseded by [ADR-0028](ADR-0028-protected-folders-asked.md): asked every time, the data folder refused
 - Date: 2026-12-03
 - Tickets: JAR-2, JAR-7, JAR-8
 

@@ -87,6 +87,7 @@ pub fn permission_ask() -> Vec<EventEnvelope> {
             needs_validation: true,
         }],
         announcement: "Je vais supprimer Documents\\brouillon.docx.".into(),
+        untrusted_sources: Vec::new(),
     };
     let request = PermissionRequest { plan: plan.clone() };
     Script::new(Some("turn-2"))

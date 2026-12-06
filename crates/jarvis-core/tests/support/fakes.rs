@@ -183,7 +183,7 @@ impl ToolExecutor for FakeTools {
             .retain(|registered| registered != plugin_id);
     }
 
-    fn take_notices(&self) -> Option<mpsc::UnboundedReceiver<(PluginId, PluginNoticeMessage)>> {
+    fn take_notices(&self) -> Option<mpsc::Receiver<(PluginId, PluginNoticeMessage)>> {
         None
     }
 }
@@ -220,6 +220,7 @@ impl PlanGate for FakeGate {
         &self,
         _turn_id: &TurnId,
         calls: Vec<ToolCall>,
+        _untrusted_sources: &[String],
         _cancel: &CancellationToken,
     ) -> Vec<Reviewed> {
         self.plans.lock().unwrap().push(calls.clone());
