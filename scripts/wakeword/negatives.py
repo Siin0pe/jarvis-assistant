@@ -49,7 +49,7 @@ from pathlib import Path
 
 import numpy as np
 
-from common import SAMPLE_RATE, DataError, check_room, resumable_download
+from common import SAMPLE_RATE, DataError, resumable_download
 
 WAKE_IN_TRANSCRIPT = re.compile(r"jarv", re.IGNORECASE)
 """An utterance whose transcript holds « jarv » (Jarvis, Jarvisse…) is not a negative."""
@@ -278,7 +278,9 @@ def _features(item: tuple[str, bytes]) -> tuple[str, np.ndarray, float]:
     samples, rate = soundfile.read(io.BytesIO(data), dtype="float32", always_2d=False)
     audio = to_mono_16k(samples, rate)
     step = PIECE_SECONDS * SAMPLE_RATE
-    pieces = [_FEATS.embeddings(audio[i : i + step]) for i in range(0, len(audio), step)]
+    # A last piece under 1 s is dropped, as `sources.chunks` does: the mel model needs a full frame.
+    starts = [i for i in range(0, len(audio), step) if len(audio) - i >= SAMPLE_RATE]
+    pieces = [_FEATS.embeddings(audio[i : i + step]) for i in starts]
     pieces = [p for p in pieces if len(p)]
     vectors = np.concatenate(pieces) if pieces else np.zeros((0, 96), np.float32)
     return split, vectors.astype(np.float32), len(audio) / SAMPLE_RATE
@@ -325,6 +327,21 @@ def write_part(out: Path, name: str, results: Iterator[tuple[str, np.ndarray, fl
     }
 
 
+NEGATIVES_BUDGET_BYTES = 200_000_000_000
+"""The data budget while the negatives are prepared: MUSAN's archive alone is 11 GB. As `tower.py`'s
+budget; the 3 GB kept free on the disk (`common.MIN_FREE_BYTES`) still holds. A budget set in
+`JARVIS_WAKEWORD_BUDGET_BYTES` wins."""
+
+
+def raise_budget() -> None:
+    import os
+
+    import common
+
+    if "JARVIS_WAKEWORD_BUDGET_BYTES" not in os.environ:
+        common.BUDGET_BYTES = max(common.BUDGET_BYTES, NEGATIVES_BUDGET_BYTES)
+
+
 def run(out: Path, jobs: int, threads: int, corpora: list[str] | None = None, keep: bool = False) -> dict:
     """Downloads and turns every part of the chosen corpora into features under `out`; parts already
     done are skipped. Returns the hours per corpus and split."""
@@ -334,6 +351,7 @@ def run(out: Path, jobs: int, threads: int, corpora: list[str] | None = None, ke
     unknown = set(corpora or ()) - {c.id for c in CORPORA}
     if unknown:
         raise DataError(f"unknown corpora: {sorted(unknown)}")
+    raise_budget()
     report: dict = {}
     with get_context("spawn").Pool(jobs, initializer=_init, initargs=(threads,)) as pool:
         for corpus in chosen:
@@ -353,7 +371,6 @@ def run(out: Path, jobs: int, threads: int, corpora: list[str] | None = None, ke
 def fetch_part(out: Path, corpus: Corpus, part: Part, pool, keep: bool) -> dict:
     downloads = out / "downloads"
     print(f"  {corpus.id}/{part.name}: {part.size / 1e9:.1f} GB", flush=True)
-    check_room(part.size, out)
     path = resumable_download(part.url, downloads / Path(part.url).name, part.size, part.digest, out, part.algo)
     counts = {"left_out": 0}
     t0, cpu = time.time(), time.process_time()

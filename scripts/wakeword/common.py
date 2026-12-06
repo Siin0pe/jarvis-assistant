@@ -136,23 +136,27 @@ def resumable_download(url: str, dest: Path, size: int, digest: str, data: Path,
     if have > size:
         part.unlink()
         have = 0
-    check_room(size - have, data)
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    headers = {"User-Agent": USER_AGENT} | ({"Range": f"bytes={have}-"} if have else {})
-    with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=TIMEOUT_SECONDS) as response:
-        if have and response.status != 206:
-            have = 0  # the server ignored the range: start again
-        with part.open("ab" if have else "wb") as f:
-            for block in iter(lambda: response.read(1 << 20), b""):
-                have += len(block)
-                if have > size:
-                    raise DataError(f"{url}: more than the {size} bytes expected")
-                f.write(block)
-            f.flush()
-            os.fsync(f.fileno())
+    if have < size:  # a complete `.part` (stopped while hashed) is only checked: a range past its end is a 416
+        check_room(size - have, data)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        headers = {"User-Agent": USER_AGENT} | ({"Range": f"bytes={have}-"} if have else {})
+        request = urllib.request.Request(url, headers=headers)
+        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+            if have and response.status != 206:
+                have = 0  # the server ignored the range: start again
+            with part.open("ab" if have else "wb") as f:
+                for block in iter(lambda: response.read(1 << 20), b""):
+                    have += len(block)
+                    if have > size:
+                        raise DataError(f"{url}: more than the {size} bytes expected")
+                    f.write(block)
+                f.flush()
+                os.fsync(f.fileno())
+        if have < size:  # the server closed early: http.client returns b"" without an error
+            raise DataError(f"{url}: cut at {have} of {size} bytes; run again to resume from {part.name}")
     with part.open("rb") as f:
         got = hashlib.file_digest(f, algo).hexdigest()
-    if have != size or got != digest:
+    if got != digest:
         part.unlink(missing_ok=True)
         raise DataError(f"{url}: got {have} bytes with {algo} {got}, expected {size} and {digest}")
     part.replace(dest)

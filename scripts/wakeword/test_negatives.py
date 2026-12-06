@@ -111,6 +111,8 @@ class RangeHandler(SimpleHTTPRequestHandler):
     """Serves files with HTTP ranges (`SimpleHTTPRequestHandler` ignores them), and counts requests."""
 
     requests: list[str | None] = []
+    cut: int | None = None
+    """Bytes sent before the connection closes, announcing the whole length: a server that stops early."""
 
     def log_message(self, *args):
         pass
@@ -123,7 +125,8 @@ class RangeHandler(SimpleHTTPRequestHandler):
         self.send_response(206 if rng else 200)
         self.send_header("Content-Length", str(len(data) - start))
         self.end_headers()
-        self.wfile.write(data[start:])
+        self.wfile.write(data[start : start + RangeHandler.cut] if RangeHandler.cut else data[start:])
+        self.close_connection = True
 
 
 class ResumeTests(unittest.TestCase):
@@ -134,6 +137,7 @@ class ResumeTests(unittest.TestCase):
         self.body = bytes(range(256)) * 400
         (self.dir / "srv" / "big.bin").write_bytes(self.body)
         RangeHandler.requests = []
+        RangeHandler.cut = None
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), partial(RangeHandler, directory=str(self.dir / "srv")))
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.url = f"http://127.0.0.1:{self.server.server_port}/big.bin"
@@ -153,6 +157,25 @@ class ResumeTests(unittest.TestCase):
         self.assertEqual(RangeHandler.requests, ["bytes=40000-"])  # one request, for the rest only
         self.assertFalse(dest.with_name("big.bin.part").exists())
 
+    def test_a_complete_part_is_only_checked(self):
+        dest = self.dir / "data" / "big.bin"
+        dest.parent.mkdir()
+        dest.with_name("big.bin.part").write_bytes(self.body)  # stopped while it was hashed
+        resumable_download(self.url, dest, len(self.body), hashlib.sha256(self.body).hexdigest(), self.dir)
+        self.assertEqual(dest.read_bytes(), self.body)
+        self.assertEqual(RangeHandler.requests, [])  # a range past the end would be a 416
+
+    def test_a_connection_closed_early_keeps_the_part(self):
+        RangeHandler.cut = 30_000
+        dest = self.dir / "data" / "big.bin"
+        with self.assertRaisesRegex(DataError, "run again to resume"):
+            resumable_download(self.url, dest, len(self.body), hashlib.sha256(self.body).hexdigest(), self.dir)
+        self.assertEqual(dest.with_name("big.bin.part").stat().st_size, 30_000)
+        RangeHandler.cut = None
+        resumable_download(self.url, dest, len(self.body), hashlib.sha256(self.body).hexdigest(), self.dir)
+        self.assertEqual(dest.read_bytes(), self.body)
+        self.assertEqual(RangeHandler.requests, [None, "bytes=30000-"])
+
     def test_a_wrong_digest_leaves_no_file(self):
         dest = self.dir / "data" / "big.bin"
         with self.assertRaisesRegex(DataError, "sha256"):
@@ -171,14 +194,23 @@ class FeaturesTests(unittest.TestCase):
 
         negatives._FEATS = Fake()
         buf = io.BytesIO()
-        soundfile.write(buf, np.zeros(16000 * 70, np.float32), 16000, format="WAV")
+        soundfile.write(buf, np.zeros(16000 * 90 + 100, np.float32), 16000, format="WAV")
         split, vectors, seconds = negatives._features(("test", buf.getvalue()))
         self.assertEqual(split, "test")
-        self.assertEqual(seconds, 70.0)
-        self.assertEqual(len(vectors), 375 + 375 + 125)  # two pieces of 30 s and one of 10 s
+        self.assertAlmostEqual(seconds, 90.0, delta=0.01)
+        self.assertEqual(len(vectors), 3 * 375)  # three pieces of 30 s; the last 100 samples are dropped
 
 
 class RoundsTests(unittest.TestCase):
+    def test_added_rounds_start_after_those_the_zip_holds(self):
+        from features import rounds_done
+
+        with tempfile.TemporaryDirectory() as tmp:
+            features = Path(tmp)
+            self.assertEqual(rounds_done(features), 1)
+            (features / "timing.json").write_text('{"rounds": 3}', encoding="utf-8")
+            self.assertEqual(rounds_done(features), 3)
+
     def test_added_rounds_never_repeat_the_first(self):
         from augment import Backgrounds
         from common import write_wav

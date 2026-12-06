@@ -229,6 +229,15 @@ def _rounds_of(job: tuple[list[dict], int, int, int]) -> np.ndarray:
     return clip_features(rows, clips, feats, backgrounds, rounds, seed, first)[0]
 
 
+def rounds_done(features: Path, default: int = 1) -> int:
+    """The augmentation rounds the training files already hold, from `timing.json` (`features --rounds`),
+    so added rounds start after them and never repeat one."""
+    timing = features / "timing.json"
+    if not timing.is_file():
+        return default
+    return int(json.loads(timing.read_text(encoding="utf-8")).get("rounds", default))
+
+
 def add_rounds(data: Path, rounds: int, jobs: int, seed: int, first_round: int = 1) -> dict:
     """Adds `rounds` augmented windows per training clip to `positive_train.npy` and
     `negative_train.npy`, in `jobs` processes.
@@ -241,7 +250,15 @@ def add_rounds(data: Path, rounds: int, jobs: int, seed: int, first_round: int =
 
     rows = read_jsonl(data / "clips" / "metadata.jsonl")
     out = data / "features"
-    report = {}
+    if not rows or not any((data / "background").glob("*/*.wav")):
+        raise DataError(
+            f"{data}: no clips or background audio: --synthetic-rounds needs the synthetic zip, not the features one"
+        )
+    missing = [r["file"] for r in rows[:20] if not (data / "clips" / r["file"]).is_file()]
+    if missing:
+        raise DataError(f"{data / 'clips'}: {missing[0]} is missing: --synthetic-rounds needs the clips' audio")
+    first_round = rounds_done(out, first_round)
+    report = {"first_round": first_round}
     with get_context("spawn").Pool(jobs, initializer=_init_rounds, initargs=(str(data), 1)) as pool:
         for label in ("positive", "negative"):
             subset = sorted((r for r in rows if r["label"] == label and r["split"] == "train"), key=lambda r: r["id"])

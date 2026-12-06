@@ -282,8 +282,10 @@ def cmd_build(args: argparse.Namespace) -> None:
     from common import sha256_file
     from feature_models import FEATURE_MODELS
     from features import FEATURES_ID
+    from negatives import raise_budget
     from train import pick_device, run
 
+    raise_budget()  # the tower's disk, not the reference machine's 2 GB: the zip, rounds and negatives
     out = args.out
     data = out / "data"
     if data.exists() and any(data.iterdir()):
