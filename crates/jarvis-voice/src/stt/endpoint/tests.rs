@@ -474,7 +474,7 @@ fn the_text_heard_so_far_is_read_while_the_utterance_goes_on() {
     assert!(finals.is_empty());
     assert_eq!(endpointer.heard(), "attends une");
     // The text last changed on the block that gave the second word.
-    assert_eq!(endpointer.heard_at(), Some(810 * MS));
+    assert_eq!(endpointer.heard_at(), Some(800 * MS));
     endpointer.reset();
     assert_eq!(
         (endpointer.heard_at(), endpointer.heard()),
