@@ -123,7 +123,9 @@ fn synthesizes_the_next_sentence_while_one_plays() {
 
 /// Each sentence starts when the previous one ends, though each takes
 /// 150 ms to synthesize: a queue that synthesized between sentences would
-/// leave 150 ms of silence each time.
+/// leave 150 ms of silence each time, at least. The limit, 120 ms, sits
+/// below that and far above the few milliseconds of a queue that works: a
+/// limit of 75 ms failed once on a loaded macOS runner (76.7 ms).
 #[test]
 fn plays_one_sentence_right_after_another() {
     const SYNTHESIS: Duration = Duration::from_millis(150);
@@ -153,7 +155,10 @@ fn plays_one_sentence_right_after_another() {
     assert_eq!(starts.len(), 3);
     for pair in starts.windows(2) {
         let gap = (pair[1] - pair[0]).saturating_sub(sound);
-        assert!(gap < SYNTHESIS / 2, "{gap:?} of silence between sentences");
+        assert!(
+            gap < SYNTHESIS * 4 / 5,
+            "{gap:?} of silence between sentences"
+        );
     }
 }
 
@@ -207,7 +212,7 @@ fn a_new_turn_ends_the_previous_one() {
     );
     // A late end of the first turn changes nothing.
     speaker.end_turn(turn("a")).unwrap();
-    drop(speaker);
+    speaker.shutdown();
     assert_eq!(heard(&log.entries()).len(), 6, "{:#?}", log.entries());
 }
 
@@ -258,6 +263,9 @@ fn dropping_the_speaker_stops_the_sound_at_once() {
         "stopped after {:?}",
         dropped.elapsed()
     );
+    // The drop does not wait for the threads: the end of the turn tells
+    // that the sentence's playback returned.
+    wait_for(&log, &woken, &ended("a"));
     let play_ends = log.play_ends();
     assert_eq!(play_ends.len(), 1);
     assert!(play_ends[0] - dropped < STOP_BUDGET);
@@ -268,8 +276,8 @@ fn dropping_the_speaker_stops_the_sound_at_once() {
     );
 }
 
-/// Sentences still queued when the speaker is dropped are never heard, so
-/// they are not synthesized: dropping waits only for the synthesis in
+/// Sentences still queued when the speaker is shut down are never heard,
+/// so they are not synthesized: `shutdown` waits only for the synthesis in
 /// progress.
 #[test]
 fn dropping_the_speaker_synthesizes_nothing_more() {
@@ -292,7 +300,7 @@ fn dropping_the_speaker_synthesizes_nothing_more() {
     // second one, logged when its synthesis starts, takes 200 ms.
     wait_for(&log, &woken, &played(FIRST));
     wait_for(&log, &woken, &synthesized(SECOND));
-    drop(speaker);
+    speaker.shutdown();
     assert_eq!(
         syntheses(&log.entries()),
         [synthesized(FIRST), synthesized(SECOND)]
@@ -312,4 +320,34 @@ fn a_sentence_without_sound_starts_nothing() {
     speaker.end_turn(turn("b")).unwrap();
     let entries = wait_for(&log, &woken, &ended("b"));
     assert_eq!(heard(&entries), [started("b"), played(FIRST), ended("b")]);
+}
+
+/// A speaker dropped by an async task gives the thread back at once, even
+/// while a synthesis takes long: the turn, a « stop » and the barge-in run
+/// on that thread too (JAR-121).
+#[tokio::test(flavor = "current_thread")]
+async fn dropping_the_speaker_does_not_wait_for_a_synthesis() {
+    let (speaker, log, woken) = speaker_with(
+        0,
+        Box::new(|text| {
+            if text == SECOND {
+                std::thread::sleep(Duration::from_secs(1));
+            }
+        }),
+        Box::new(|_| {}),
+    );
+    speaker
+        .speak(FIRST.to_owned(), turn("a"), Lang::Fr)
+        .unwrap();
+    speaker
+        .speak(SECOND.to_owned(), turn("a"), Lang::Fr)
+        .unwrap();
+    wait_for(&log, &woken, &synthesized(SECOND));
+    let dropped = Instant::now();
+    drop(speaker);
+    assert!(
+        dropped.elapsed() < STOP_BUDGET,
+        "the drop held the async thread {:?}",
+        dropped.elapsed()
+    );
 }

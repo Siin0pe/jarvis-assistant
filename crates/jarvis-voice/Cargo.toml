@@ -31,6 +31,8 @@ rubato = "5.1"
 anyhow.workspace = true
 proptest.workspace = true
 tempfile.workspace = true
+# Drops a speaker from an async task (JAR-121).
+tokio = { workspace = true, features = ["macros", "rt"] }
 toml.workspace = true
 
 [lints]
