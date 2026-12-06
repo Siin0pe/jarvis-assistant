@@ -108,7 +108,7 @@ cargo run --release -p jarvis-bench -- vad --engine silero --name silero-v6 \
   --thresholds 0.3,0.4,0.5,0.6,0.7 --snr-db 10,0 --out <reports folder>
 ```
 
-`--paced` gives frames at microphone pace, for the CPU of a detector listening. `--load-cpu N` starts `stress-ng`; a load started by hand (`nice -n 10 stress-ng --cpu 4 &`, the bench at nice 0, as the voice threads will run above other programs) is described with `--load-note`. `--engine ten` reads TEN VAD, a reference only: its license keeps it out of Jarvis.
+`--paced` gives frames at microphone pace, for the CPU of a detector listening. `--load-cpu N` starts `stress-ng`, and `--load-nice 10` runs it at nice 10, below the bench, as the voice threads will run above other programs. `--engine ten` reads TEN VAD, a reference only: its license keeps it out of Jarvis.
 
 The tests (`cargo nextest run` or `cargo test`) also regenerate the TypeScript bindings of the protocol and the HUD's JSON fixtures ([ADR-0006](decisions/ADR-0006-typescript-bindings-ts-rs.md)). Commit the regenerated files with the Rust change.
 

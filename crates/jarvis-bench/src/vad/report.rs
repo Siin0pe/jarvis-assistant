@@ -13,7 +13,7 @@ use crate::load::Load;
 use crate::machine::Machine;
 use crate::metrics::resources::ResourceStats;
 use crate::replay::Pace;
-use crate::report::{ReportError, write_new};
+use crate::report::{ReportError, date_stem, load_line, machine_line, write_both};
 
 /// Everything a speech detection bench measured, and what it ran on.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -35,9 +35,6 @@ pub struct VadReport {
     pub machine: Machine,
     /// The background load started by the bench.
     pub load: Load,
-    /// A load started outside the bench, as described on the command line
-    /// (`nice -n 10 stress-ng --cpu 4`).
-    pub load_note: Option<String>,
     /// Pace of the frames.
     pub pace: Pace,
     /// Hysteresis, but the threshold, which each run sets.
@@ -160,25 +157,21 @@ impl Timing {
 }
 
 impl VadReport {
-    /// File name of the report, without extension: model, load and date.
+    /// File name of the report, without extension: model, load, pace and
+    /// date.
     #[must_use]
     pub fn stem(&self) -> String {
-        let load = match &self.load {
-            Load::Idle if self.load_note.is_some() => "external".to_owned(),
-            Load::Idle => "idle".to_owned(),
-            Load::StressNg { cpu_workers, .. } => format!("cpu{cpu_workers}"),
-        };
         let pace = if matches!(self.pace, Pace::Unpaced) {
             ""
         } else {
             "-paced"
         };
-        let date: String = self
-            .date
-            .chars()
-            .filter(char::is_ascii_alphanumeric)
-            .collect();
-        format!("vad-{}-{load}{pace}-{date}", self.name)
+        format!(
+            "vad-{}-{}{pace}-{}",
+            self.name,
+            self.load.label(),
+            date_stem(&self.date)
+        )
     }
 
     /// Writes `<stem>.json` and `<stem>.md` in `dir`, never over an existing
@@ -188,15 +181,7 @@ impl VadReport {
     ///
     /// When `dir` or a file cannot be written, or a file already exists.
     pub fn write(&self, dir: &Path) -> Result<(PathBuf, PathBuf), ReportError> {
-        std::fs::create_dir_all(dir).map_err(|source| ReportError::Write {
-            path: dir.to_path_buf(),
-            source,
-        })?;
-        let json = dir.join(format!("{}.json", self.stem()));
-        let markdown = dir.join(format!("{}.md", self.stem()));
-        write_new(&json, &(serde_json::to_string_pretty(self)? + "\n"))?;
-        write_new(&markdown, &self.markdown())?;
-        Ok((json, markdown))
+        write_both(dir, &self.stem(), self, &self.markdown())
     }
 
     /// The report for people.
@@ -216,18 +201,7 @@ impl VadReport {
 
     /// Title, model, machine, load and timing.
     fn header(&self) -> String {
-        let (s, t, r, m) = (&self.settings, &self.timing, &self.resources, &self.machine);
-        let load = match (&self.load, &self.load_note) {
-            (
-                Load::StressNg {
-                    cpu_workers,
-                    version,
-                },
-                _,
-            ) => format!("`stress-ng --cpu {cpu_workers}` ({version})"),
-            (Load::Idle, Some(note)) => format!("started outside the bench: {note}"),
-            (Load::Idle, None) => "none started by the bench".to_owned(),
-        };
+        let (s, t, r) = (&self.settings, &self.timing, &self.resources);
         let pace = match self.pace {
             Pace::Paced { speed } => format!("paced, {speed}× real time"),
             Pace::Unpaced => "unpaced".to_owned(),
@@ -247,10 +221,9 @@ impl VadReport {
             &format!(
                 "- Model: `{}`, engine {:?}, sherpa-onnx {}, {} thread(s)\n\
                  - Hysteresis: shortest speech {} ms, silence that ends it {} ms, longest speech {} s; 32 ms frames\n\
-                 - Machine: {} ({} logical cores), {}, load average {:.2} at start\n\
-                 - Background load: {load}; frames {pace}\n\
+                 - Frames: {pace}\n\
                  - Per frame: mean {:.3} ms, p99 {:.3} ms, max {:.3} ms, {} of {} over 32 ms; real-time factor {:.4}\n\
-                 - Process CPU: mean {:.1} % of one core, peak {:.1} %; machine {:.1} %; RSS peak {:.0} MiB\n",
+                 - Process CPU: mean {:.1} % of one core, peak {:.1} %; RSS peak {:.0} MiB",
                 self.model,
                 self.engine,
                 self.sherpa_onnx,
@@ -258,10 +231,6 @@ impl VadReport {
                 s.min_speech_ms,
                 s.min_silence_ms,
                 s.max_speech_s,
-                m.cpu,
-                m.logical_cores,
-                m.os,
-                m.load_average[0],
                 t.mean_ms,
                 t.p99_ms,
                 t.max_ms,
@@ -270,10 +239,12 @@ impl VadReport {
                 t.real_time_factor,
                 r.cpu_mean_percent,
                 r.cpu_peak_percent,
-                r.machine_cpu_mean_percent,
                 r.rss_peak_mib,
             ),
         );
+        line(&mut md, &machine_line(&self.machine));
+        line(&mut md, &load_line(&self.load, &self.machine, r));
+        md.push('\n');
         md
     }
 }

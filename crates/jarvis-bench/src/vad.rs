@@ -77,12 +77,13 @@ pub struct VadArgs {
     #[arg(long)]
     pub paced: bool,
     /// Runs `stress-ng --cpu <N>` during the measure, then stops it.
-    #[arg(long, value_name = "N", conflicts_with = "load_note")]
+    #[arg(long, value_name = "N")]
     pub load_cpu: Option<u32>,
-    /// Describes a load started outside the bench, for the report
-    /// (`nice -n 10 stress-ng --cpu 4`, with the bench at nice 0).
-    #[arg(long)]
-    pub load_note: Option<String>,
+    /// Niceness of that load: 10 has it yield to the bench, as Jarvis's
+    /// voice threads would run above other programs (Unix only).
+    #[arg(long, default_value_t = 0, requires = "load_cpu",
+          value_parser = clap::value_parser!(u32).range(0..=19))]
+    pub load_nice: u32,
     /// Folder of the reports.
     #[arg(long)]
     pub out: PathBuf,
@@ -160,7 +161,10 @@ pub fn run(args: &VadArgs) -> anyhow::Result<()> {
         Pace::Unpaced
     };
 
-    let background = args.load_cpu.map(BackgroundLoad::stress_ng).transpose()?;
+    let background = args
+        .load_cpu
+        .map(|workers| BackgroundLoad::stress_ng_niced(workers, args.load_nice))
+        .transpose()?;
     let load = background.as_ref().map_or(Load::Idle, |b| b.load().clone());
     let machine = Machine::current();
     let date = jiff::Timestamp::now()
@@ -195,7 +199,6 @@ pub fn run(args: &VadArgs) -> anyhow::Result<()> {
         sherpa_onnx: sherpa_onnx::version().to_owned(),
         machine,
         load,
-        load_note: args.load_note.clone(),
         pace,
         settings: SettingsReport {
             min_silence_ms: args.min_silence_ms,
