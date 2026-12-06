@@ -17,7 +17,7 @@ mod support;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use jarvis_core::{EventBus, Orchestrator};
+use jarvis_core::{EVENTS_KEPT, EventBus, Orchestrator};
 use jarvis_protocol::mock::MockVoiceLink;
 use jarvis_protocol::{
     EngineEvent, Event, EventEnvelope, Lang, PlanId, PluginId, ToolCall, ToolCallId, ToolPlan,
@@ -88,6 +88,9 @@ enum Seen {
     /// A notice closed.
     Closed,
     Ended(TurnStatus),
+    /// The collector fell behind the bus: events were lost, so a test that
+    /// did not flood the bus on purpose fails on it.
+    Lagged,
 }
 
 /// Records the wait's announcements and the turns' ends, with their time.
@@ -96,18 +99,21 @@ async fn collect(
     t0: Instant,
     seen: Arc<Mutex<Vec<(u64, Seen)>>>,
 ) {
-    while let Ok(envelope) = events.recv().await {
+    loop {
+        let received = events.recv().await;
         let at = millis(t0);
-        let event = match envelope.event {
-            Event::TurnWorking => Seen::Working,
-            Event::Notice { notice } => Seen::Notice {
+        let event = match received.map(|envelope| (envelope.turn_id, envelope.event)) {
+            Err(broadcast::error::RecvError::Closed) => break,
+            Err(broadcast::error::RecvError::Lagged(_)) => Seen::Lagged,
+            Ok((_, Event::TurnWorking)) => Seen::Working,
+            Ok((turn_id, Event::Notice { notice })) => Seen::Notice {
                 text: notice.text,
                 spoken: notice.spoken,
-                of_turn: envelope.turn_id.is_some(),
+                of_turn: turn_id.is_some(),
             },
-            Event::NoticeClosed { .. } => Seen::Closed,
-            Event::TurnEnded { status, .. } => Seen::Ended(status),
-            _ => continue,
+            Ok((_, Event::NoticeClosed { .. })) => Seen::Closed,
+            Ok((_, Event::TurnEnded { status, .. })) => Seen::Ended(status),
+            Ok(_) => continue,
         };
         seen.lock().unwrap().push((at, event));
     }
@@ -235,11 +241,6 @@ async fn a_plan_announced_keeps_the_wait_unsaid() {
     // « Je vais supprimer a.txt. », then the card waits for the user.
     s.bus
         .publish(Some(turn_id), plan("p1", "Je vais supprimer a.txt."));
-    // A plan of another turn changes nothing for this one.
-    s.bus.publish(
-        Some(TurnId::new("other")),
-        plan("p2", "Je vais écrire b.txt."),
-    );
     s.at(30_000).await;
     s.engine.send(done(TurnStatus::Done));
     assert_eq!(
@@ -247,6 +248,53 @@ async fn a_plan_announced_keeps_the_wait_unsaid() {
         [
             (500, Seen::Working),
             (30_000, Seen::Ended(TurnStatus::Done))
+        ]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn only_a_plan_of_this_turn_counts() {
+    let s = setup(true);
+    s.orchestrator.submit(ask("cherche la météo")).await;
+    s.at(500).await;
+    // Plans of another turn, and of no turn, are not this turn's.
+    s.bus.publish(
+        Some(TurnId::new("other")),
+        plan("p2", "Je vais écrire b.txt."),
+    );
+    s.bus.publish(None, plan("p3", "Je vais lire c.txt."));
+    s.at(1_499).await;
+    assert_eq!(s.seen().await, []);
+    s.at(6_000).await;
+    assert_eq!(
+        s.seen().await,
+        [(1_500, Seen::Working), (6_000, spoken_notice(true))]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_relay_behind_the_bus_keeps_the_wait_unsaid() {
+    let s = setup(true);
+    s.orchestrator.submit(ask("cherche la météo")).await;
+    s.at(500).await;
+    // Published with no yield between them: the relay misses some and
+    // cannot know whether a plan of its turn was among them.
+    for _ in 0..=EVENTS_KEPT {
+        s.bus.publish(
+            None,
+            Event::TurnDelta {
+                text: String::new(),
+            },
+        );
+    }
+    s.at(10_000).await;
+    s.engine.send(done(TurnStatus::Done));
+    assert_eq!(
+        s.seen().await,
+        [
+            (500, Seen::Lagged),
+            (1_500, Seen::Working),
+            (10_000, Seen::Ended(TurnStatus::Done))
         ]
     );
 }
