@@ -7,9 +7,10 @@ use std::time::Duration;
 
 use tracing::{debug, info, warn};
 
+use crate::digest::{Sha256Digest, hash_prefix};
 use crate::download;
 use crate::error::{ModelsError, Result, io_error};
-use crate::manifest::{Model, ModelFile, Sha256Digest, Unpack, hash_prefix};
+use crate::manifest::{Model, ModelFile, Unpack};
 use crate::unpack;
 
 /// The lock file of a destination folder, held while a run installs.

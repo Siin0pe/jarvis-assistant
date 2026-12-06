@@ -44,16 +44,10 @@ pub struct TurnContext {
     pub thinking: bool,
 }
 
-/// Token counts of a turn, for telemetry (EF-13).
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct TokenUsage {
-    /// Tokens of the last request (prompt and history): context used.
-    pub prompt_tokens: u32,
-    /// Tokens generated during the turn.
-    pub completion_tokens: u32,
-    /// Generation speed of the last model answer.
-    pub tokens_per_second: Option<f32>,
-}
+/// Defined with the chat types, which report it; the engine's events carry
+/// it too. Imported from `chat`, never the other way: `chat` imports no
+/// trait (AGENTS.md, « Split by dependency too »).
+pub use crate::chat::TokenUsage;
 
 /// What an engine streams while it runs a turn (spec §6.2, step 3).
 ///

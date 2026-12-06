@@ -24,6 +24,8 @@ use super::ports::{Speech, TtsEngine, TtsError};
 use super::voices::{CatalogVoice, VoiceCatalog, VoiceSetupError};
 use crate::priority::{SystemPriority, ThreadPriority, raise_voice_thread};
 
+#[cfg(test)]
+mod fake;
 mod ports;
 mod sherpa;
 
@@ -278,95 +280,8 @@ mod tests {
 
     use jarvis_models::VoiceEngine;
 
+    use super::fake::{FakeLoader, FakePriority, Shared};
     use super::*;
-    use crate::priority::{Priority, PriorityError, Raised};
-
-    /// What the fakes saw: voices loaded and dropped, sentences spoken
-    /// (warm-ups included), and the thread each load ran on.
-    #[derive(Debug, Default)]
-    struct Seen {
-        loads: Vec<(String, Option<String>)>,
-        drops: Vec<String>,
-        spoken: Vec<String>,
-        raised_on: Vec<Option<String>>,
-    }
-
-    type Shared = Arc<Mutex<Seen>>;
-
-    fn thread_name() -> Option<String> {
-        std::thread::current().name().map(str::to_owned)
-    }
-
-    /// Answers with one sample, its voice's speaker id, so a test knows
-    /// which voice spoke.
-    struct FakeModel {
-        id: String,
-        sample: f32,
-        seen: Shared,
-        fail: bool,
-    }
-
-    impl VoiceModel for FakeModel {
-        fn synthesize(&self, text: &str) -> Result<Speech, TtsError> {
-            self.seen.lock().spoken.push(text.to_owned());
-            if self.fail {
-                return Err(TtsError::Synthesis("broken".to_owned()));
-            }
-            Ok(Speech {
-                samples: vec![self.sample],
-                sample_rate: 16_000,
-            })
-        }
-    }
-
-    impl Drop for FakeModel {
-        fn drop(&mut self) {
-            self.seen.lock().drops.push(self.id.clone());
-        }
-    }
-
-    /// Loads fake models; `missing` fails to load, `broken` to speak.
-    #[derive(Default)]
-    struct FakeLoader {
-        seen: Shared,
-        missing: Option<&'static str>,
-        broken: Option<&'static str>,
-    }
-
-    impl VoiceLoader for FakeLoader {
-        fn load(&self, voice: &CatalogVoice) -> Result<Box<dyn VoiceModel>, VoiceSetupError> {
-            self.seen
-                .lock()
-                .loads
-                .push((voice.id.clone(), thread_name()));
-            if self.missing == Some(voice.id.as_str()) {
-                return Err(VoiceSetupError::MissingFile(voice.dir.clone()));
-            }
-            Ok(Box::new(FakeModel {
-                id: voice.id.clone(),
-                sample: f32::from(u8::try_from(voice.speaker).unwrap()),
-                seen: Arc::clone(&self.seen),
-                fail: self.broken == Some(voice.id.as_str()),
-            }))
-        }
-    }
-
-    #[derive(Debug)]
-    struct FakePriority(Shared);
-
-    impl ThreadPriority for FakePriority {
-        fn raise_current(&self) -> Result<Raised, PriorityError> {
-            self.0.lock().raised_on.push(thread_name());
-            Ok(Raised {
-                before: Priority::Nice(0),
-                after: Priority::Nice(-10),
-            })
-        }
-
-        fn current(&self) -> Result<Priority, PriorityError> {
-            Ok(Priority::Nice(0))
-        }
-    }
 
     fn voice(id: &str, lang: Lang, speaker: u32) -> CatalogVoice {
         CatalogVoice {
