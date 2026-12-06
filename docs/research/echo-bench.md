@@ -58,13 +58,19 @@ AEC3's suppressor lowers each frequency where it thinks echo is left. While Jarv
 | Microphone, no canceller | 113.2 % | 159 (and 318 inserted: Jarvis's words) |
 | Canceller's output | 85.7 % | 778 |
 
-These three runs predate the 2 s of silence after each scene, so all three lose the last chunk of each scene (see below); the voice alone reads 31.9 % where the same utterances in their long recordings read 19.8 % ([stt-bench.md](stt-bench.md)).
+These three runs predate the 2 s of silence after each scene: without it the streaming recognizer never decodes its last chunk, since its `finish` feeds no padding after the audio (a follow-up for the recognizer). With the silence, the voice alone reads 29.8 %; the same utterances in their long recordings read 19.8 % ([stt-bench.md](stt-bench.md)), cut short they lose their context.
 
 AEC3's adaptive filter alone (the suppressor made transparent: the largest thresholds `sonora-aec3` 0.3's `validate` accepts) removed only 4.0 dB of echo on the CI mix, against 25.7 dB with the suppressor: not a way out.
 
 In Jarvis the person does not speak over a whole answer: speech detected during Jarvis's voice is a barge-in, which cuts the answer (spec §6.2, under 200 ms). The bench's `--jarvis-stops-after-ms` stops Jarvis that long after the person's start:
 
-Measured next, in this pull request.
+| Jarvis (80 ms, 0 dB) | ERLE | Voice kept | Voice over echo, before → after | Word error rate, canceller's output |
+|---|---|---|---|---|
+| Over the whole utterance | 28.1 dB | -4.3 dB (-15.5 to -0.7) | 3.1 → 22.8 dB | 85.7 %, before the 2 s of silence (above) |
+| Stops 700 ms after the person's start | 28.5 dB | -1.0 dB (-11.4 to 0.0) | 0.0 → 26.1 dB | 26.9 % |
+| Stops 1.3 s after the person's start | 28.6 dB | -1.7 dB (-12.1 to -0.1) | 0.4 → 24.3 dB | not measured |
+
+700 ms leaves 500 ms to detect the speech, then §6.2's 200 ms to stop; 1.3 s is the longest start delay of Silero v6 measured (1.09 s, [ADR-0033](../decisions/ADR-0033-silero-vad-v6.md)) plus those 200 ms. The voice alone, through the same recognizer: 29.8 %. Once Jarvis stops, AEC3's suppressor lets the voice through: with a stop at 700 ms the canceller's output reads as well as the voice alone (26.9 %, within the run's spread), and its « voice kept » goes from -4.3 to -1.0 dB. Cancellation and barge-in together keep the person heard; a barge-in missed through the cut voice would not, which JAR-15 measures on the speech detector.
 
 ## What this does not measure
 
