@@ -4,8 +4,10 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::command::HISTORY_PAGE_MAX;
 use crate::ids::{ModelProfileId, SessionId};
+
+/// Most sessions returned by one `history.list`.
+pub const HISTORY_PAGE_MAX: u32 = 100;
 
 /// Where the next page of `history.list` starts (EF-15): the last session
 /// of the previous page.
@@ -53,8 +55,25 @@ pub struct SessionSummary {
 
 /// How many sessions one page of `history.list` holds: 1 to
 /// [`HISTORY_PAGE_MAX`], so a page is never empty by request nor unbounded.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+/// A number on the wire, refused when read if out of range.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, TS)]
+#[serde(try_from = "u32", into = "u32")]
+#[ts(export, type = "number")]
 pub struct PageSize(u32);
+
+impl TryFrom<u32> for PageSize {
+    type Error = String;
+
+    fn try_from(size: u32) -> Result<Self, Self::Error> {
+        Self::new(size).ok_or_else(|| format!("page size {size} is not 1 to {HISTORY_PAGE_MAX}"))
+    }
+}
+
+impl From<PageSize> for u32 {
+    fn from(size: PageSize) -> Self {
+        size.0
+    }
+}
 
 impl PageSize {
     /// The largest page, [`HISTORY_PAGE_MAX`] sessions.
@@ -132,5 +151,14 @@ mod tests {
         assert_eq!(PageSize::new(1).map(PageSize::get), Some(1));
         assert_eq!(PageSize::new(HISTORY_PAGE_MAX), Some(PageSize::MAX));
         assert_eq!(PageSize::new(HISTORY_PAGE_MAX + 1), None);
+    }
+
+    #[test]
+    fn a_page_size_out_of_range_is_refused_when_read() {
+        assert_eq!(serde_json::from_str::<PageSize>("20").unwrap().get(), 20);
+        assert_eq!(serde_json::to_string(&PageSize::MAX).unwrap(), "100");
+        for wrong in ["0", "101", "-1"] {
+            assert!(serde_json::from_str::<PageSize>(wrong).is_err(), "{wrong}");
+        }
     }
 }

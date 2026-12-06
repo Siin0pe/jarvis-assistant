@@ -152,8 +152,9 @@ impl Shared {
     }
 
     /// Ends the turn with its status and latency, and returns it with its
-    /// session, to record. `None` when the turn is not this session's (it
-    /// was closed meanwhile) or has ended already, which is a bug, logged.
+    /// session, to record. `None` when the turn is not this session's or has
+    /// ended already: a bug (a session closes only once its turn ended),
+    /// logged, and the turn is not recorded.
     pub(super) fn end(
         &mut self,
         turn_id: &TurnId,
@@ -161,7 +162,10 @@ impl Shared {
         latency: LatencyStats,
     ) -> Option<(SessionHead, Turn)> {
         let now = self.clock.now_ms();
-        let turn = self.session.turn_mut(turn_id)?;
+        let Some(turn) = self.session.turn_mut(turn_id) else {
+            tracing::error!("the turn that ends is not in the open session: not recorded");
+            return None;
+        };
         if let Err(err) = turn.end(status, latency, now) {
             tracing::error!(error = %err, "the turn cannot end");
             return None;

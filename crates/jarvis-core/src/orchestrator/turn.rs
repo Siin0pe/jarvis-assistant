@@ -332,21 +332,23 @@ impl TurnLog {
     /// Closes the turn in the session, records it, and publishes
     /// `turn.ended`.
     fn end(&self, status: TurnStatus, first_token_ms: Option<u32>, error: Option<String>) {
-        let latency = LatencyStats {
-            first_token_ms,
-            // Set by `tts.started`; a first word heard after the end is
-            // added to the session's turn.
-            first_word_ms: self.shared.lock().first_word_ms(&self.turn_id),
-            total_ms: self.elapsed_ms(),
-        };
-        {
-            // Recorded under the session's lock: a first word heard right
-            // after cannot be recorded before this older version.
+        let latency = {
+            // One lock for the first word, the end and the record: a first
+            // word heard meanwhile is either in this latency or recorded
+            // after it, never lost nor overtaken.
             let mut shared = self.shared.lock();
+            let latency = LatencyStats {
+                first_token_ms,
+                // Set by `tts.started`; a first word heard after the end is
+                // added to the session's turn.
+                first_word_ms: shared.first_word_ms(&self.turn_id),
+                total_ms: self.elapsed_ms(),
+            };
             if let Some((session, turn)) = shared.end(&self.turn_id, status, latency) {
                 self.sessions.record(session, turn);
             }
-        }
+            latency
+        };
         self.publish(Event::TurnEnded {
             status,
             latency,

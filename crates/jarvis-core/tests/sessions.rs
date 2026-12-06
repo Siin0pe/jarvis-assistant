@@ -23,9 +23,9 @@ use futures::stream::{self, BoxStream, StreamExt};
 use jarvis_core::{EventBus, Orchestrator, OrchestratorPorts, SessionManager};
 use jarvis_protocol::mock::{MockSessionStore, MockSettingsStore, MockVoiceLink};
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Engine, EngineError, EngineEvent, Event,
-    HISTORY_PAGE_MAX, ListenState, PluginEngineSpec, PluginId, PluginNoticeMessage, Session,
-    SessionId, Turn, TurnContext, TurnId, TurnStatus, VoiceEvent,
+    Command, CommandError, CommandOutcome, Engine, EngineError, EngineEvent, Event, ListenState,
+    PageSize, PluginEngineSpec, PluginId, PluginNoticeMessage, Session, SessionId, Turn,
+    TurnContext, TurnId, TurnStatus, VoiceEvent,
 };
 use support::{
     DrivenEngine, FakeProfiles, FixedClock, ask, config, done, setup, until, until_ended,
@@ -246,7 +246,7 @@ async fn history_lists_the_recorded_sessions_by_page() {
         Command::HistoryList {
             query: None,
             after: None,
-            limit: 1,
+            limit: PageSize::new(1).unwrap(),
         },
     )
     .await
@@ -259,7 +259,7 @@ async fn history_lists_the_recorded_sessions_by_page() {
         Command::HistoryList {
             query: None,
             after: next,
-            limit: 1,
+            limit: PageSize::new(1).unwrap(),
         },
     )
     .await
@@ -275,7 +275,7 @@ async fn history_lists_the_recorded_sessions_by_page() {
         Command::HistoryList {
             query: Some("SECONDE".into()),
             after: None,
-            limit: HISTORY_PAGE_MAX,
+            limit: PageSize::MAX,
         },
     )
     .await
@@ -284,31 +284,6 @@ async fn history_lists_the_recorded_sessions_by_page() {
     };
     assert_eq!(sessions.len(), 1);
     assert_eq!(sessions[0].preview, "seconde");
-}
-
-#[tokio::test]
-async fn history_refuses_a_page_size_out_of_range() {
-    let s = setup(Vec::new(), FakeTools::new(&[]), false);
-    for limit in [0, HISTORY_PAGE_MAX + 1] {
-        let outcome = handle(
-            &s.orchestrator,
-            Command::HistoryList {
-                query: None,
-                after: None,
-                limit,
-            },
-        )
-        .await;
-        assert!(
-            matches!(
-                outcome,
-                CommandOutcome::Rejected {
-                    error: CommandError::InvalidArgument { .. }
-                }
-            ),
-            "{limit}: {outcome:?}"
-        );
-    }
 }
 
 #[tokio::test]
@@ -366,7 +341,7 @@ async fn a_history_that_cannot_be_read_is_refused_without_its_reason() {
             Command::HistoryList {
                 query: None,
                 after: None,
-                limit: 10
+                limit: PageSize::new(10).unwrap()
             }
         )
         .await,
@@ -392,13 +367,53 @@ async fn a_failed_record_does_not_stop_the_conversation() {
         false,
     );
     s.history.fail(true);
-    turn(&mut s, "a").await;
+    let first = turn(&mut s, "a").await;
     s.sessions.flush().await;
+    assert_eq!(s.history.saves(), Vec::<TurnId>::new());
     s.history.fail(false);
     let second = turn(&mut s, "b").await;
     s.sessions.flush().await;
-    assert_eq!(s.history.saves(), [second]);
+    // The failed record was tried again, before the next one.
+    assert_eq!(s.history.saves(), [first, second]);
     assert_eq!(s.orchestrator.session().turns.len(), 2);
+}
+
+#[tokio::test]
+async fn a_failed_record_is_tried_again_before_the_history_is_read() {
+    let mut s = setup(vec![says(&["un"])], FakeTools::new(&[]), false);
+    s.history.fail(true);
+    turn(&mut s, "a").await;
+    s.sessions.flush().await;
+    let closed = s.orchestrator.session().id;
+    handle(&s.orchestrator, Command::ListenStop).await;
+    // The disk is back: reading the history writes the turn first.
+    s.history.fail(false);
+    let CommandOutcome::Session { session } =
+        handle(&s.orchestrator, Command::HistoryGet { session_id: closed }).await
+    else {
+        panic!("the failed turn was lost with its session");
+    };
+    assert_eq!(session.turns[0].output, "un");
+}
+
+#[tokio::test]
+async fn a_session_closed_while_its_record_waits_is_in_the_history() {
+    let mut s = setup(vec![says(&["un"])], FakeTools::new(&[]), false);
+    let release = s.history.hold_next_save();
+    turn(&mut s, "a").await;
+    let closed = s.orchestrator.session().id;
+    handle(&s.orchestrator, Command::ListenStop).await;
+    let orchestrator = Arc::clone(&s.orchestrator);
+    let get = tokio::spawn(async move {
+        handle(&orchestrator, Command::HistoryGet { session_id: closed }).await
+    });
+    // The history is asked while the record is held, as on a slow disk.
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    release.send(()).unwrap();
+    let CommandOutcome::Session { session } = get.await.unwrap() else {
+        panic!("the history was read before the closed session's record");
+    };
+    assert_eq!(session.turns[0].output, "un");
 }
 
 /// Records each turn's context, answers « ok » at once.

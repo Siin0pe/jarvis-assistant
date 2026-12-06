@@ -104,8 +104,11 @@ impl OpenSession {
 /// Writes run on a blocking thread, one at a time and in the order they
 /// were asked, so a slow disk never delays a turn, its interruption or the
 /// voice. Waiting writes are kept one per turn, the latest version of each
-/// replacing the one before: there are never more than the session's turns
-/// waiting, so the queue needs no limit of its own.
+/// replacing the one before, so the queue holds at most one copy of each
+/// turn not yet written, of this session and of those closed before it;
+/// it has no limit of its own: a limit would drop a conversation. A write
+/// that fails is kept and tried again, in its place, at the next record or
+/// [`flush`](Self::flush): never in a loop, never lost while Jarvis runs.
 pub struct SessionManager {
     store: Arc<dyn SessionStore>,
     writes: Arc<Writes>,
@@ -127,8 +130,26 @@ struct Writes {
 #[derive(Default)]
 struct Queue {
     waiting: VecDeque<(SessionHead, Turn)>,
+    /// Writes that failed, oldest first, to try again.
+    failed: Vec<(SessionHead, Turn)>,
     /// The task writing the queue, while there is one.
     writer: Option<JoinHandle<()>>,
+}
+
+impl Queue {
+    /// Puts the failed writes back first, in their order, unless a newer
+    /// version of the same turn already waits.
+    fn retry_failed(&mut self) {
+        for (session, turn) in std::mem::take(&mut self.failed).into_iter().rev() {
+            if !self
+                .waiting
+                .iter()
+                .any(|(_, waiting)| waiting.id == turn.id)
+            {
+                self.waiting.push_front((session, turn));
+            }
+        }
+    }
 }
 
 impl SessionManager {
@@ -148,6 +169,7 @@ impl SessionManager {
     /// the tokio runtime.
     pub(crate) fn record(&self, session: SessionHead, turn: Turn) {
         let mut queue = self.writes.queue.lock();
+        queue.retry_failed();
         match queue
             .waiting
             .iter_mut()
@@ -156,7 +178,12 @@ impl SessionManager {
             Some(waiting) => *waiting = (session, turn),
             None => queue.waiting.push_back((session, turn)),
         }
-        if queue.writer.is_none() {
+        self.start_writer(&mut queue);
+    }
+
+    /// Starts the writer unless one runs or nothing waits.
+    fn start_writer(&self, queue: &mut Queue) {
+        if queue.writer.is_none() && !queue.waiting.is_empty() {
             self.writes.idle.send_replace(false);
             let store = Arc::clone(&self.store);
             let writes = Arc::clone(&self.writes);
@@ -164,10 +191,16 @@ impl SessionManager {
         }
     }
 
-    /// Returns once every turn recorded before the call is written (or
-    /// failed, which is logged): at the end of Jarvis, so the last answer
-    /// is not lost.
+    /// Returns once every turn recorded before the call is written, the
+    /// failed ones tried once more (a failure again is logged and kept):
+    /// before the history is read, and at the end of Jarvis, so the last
+    /// answer is not lost. Must be called inside the tokio runtime.
     pub async fn flush(&self) {
+        {
+            let mut queue = self.writes.queue.lock();
+            queue.retry_failed();
+            self.start_writer(&mut queue);
+        }
         // Waits for idle, which may come later than the writes asked before
         // this call: never sooner.
         let mut idle = self.writes.idle.subscribe();
@@ -229,12 +262,27 @@ async fn write_all(store: Arc<dyn SessionStore>, writes: Arc<Writes>) {
         let (session, turn) = next;
         let turn_id = turn.id.clone();
         let store = Arc::clone(&store);
-        if let Err(err) =
-            blocking(StoreError::Write, move || store.save_turn(&session, &turn)).await
-        {
-            // The turn stays in the session in memory: only its record is
-            // lost. No content in the log (ENF-10).
-            tracing::error!(turn_id = %turn_id.as_str(), error = %err, "cannot record the turn");
+        // The turn comes back with the result: kept for a retry, not copied.
+        let written = tokio::task::spawn_blocking(move || {
+            let result = store.save_turn(&session, &turn);
+            (session, turn, result)
+        })
+        .await;
+        match written {
+            Ok((_, _, Ok(()))) => {}
+            Ok((session, turn, Err(err))) => {
+                // No content in the log (ENF-10).
+                tracing::error!(
+                    turn_id = %turn_id.as_str(),
+                    error = %err,
+                    "cannot record the turn: tried again at the next record"
+                );
+                writes.queue.lock().failed.push((session, turn));
+            }
+            // A panic in the store: the turn went with its thread.
+            Err(err) => {
+                tracing::error!(turn_id = %turn_id.as_str(), error = %err, "the turn's record panicked");
+            }
         }
     }
 }

@@ -54,10 +54,11 @@ pub mod mock;
 pub use chat::{
     ChatError, ChatEvent, ChatFinish, ChatMessage, ChatRequest, FinishReason, RequestedToolCall,
 };
-pub use command::{Command, CommandError, CommandOutcome, CoreStatus, HISTORY_PAGE_MAX};
+pub use command::{Command, CommandError, CommandOutcome, CoreStatus};
 pub use event::{EVENT_TYPES, Event, EventEnvelope, HudView};
 pub use history::{
-    HistoryCursor, HistoryPage, HistoryQuery, PageSize, SessionHead, SessionSummary,
+    HISTORY_PAGE_MAX, HistoryCursor, HistoryPage, HistoryQuery, PageSize, SessionHead,
+    SessionSummary,
 };
 pub use ids::{
     MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, SessionId, ToolCallId, TurnId,

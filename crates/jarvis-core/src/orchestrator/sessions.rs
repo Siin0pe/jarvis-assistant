@@ -30,18 +30,11 @@ impl Orchestrator {
         &self,
         query: Option<String>,
         after: Option<HistoryCursor>,
-        limit: u32,
+        limit: PageSize,
     ) -> CommandOutcome {
-        let Some(limit) = PageSize::new(limit) else {
-            return CommandOutcome::Rejected {
-                error: CommandError::InvalidArgument {
-                    reason: format!(
-                        "the page size must be 1 to {}",
-                        jarvis_protocol::HISTORY_PAGE_MAX
-                    ),
-                },
-            };
-        };
+        // A turn still waiting to be written is listed too (a session
+        // closed a moment ago).
+        self.sessions.flush().await;
         match self.sessions.list(query, after, limit).await {
             Ok(page) => CommandOutcome::Sessions {
                 sessions: page.sessions,
@@ -61,6 +54,8 @@ impl Orchestrator {
         if let Some(session) = open {
             return CommandOutcome::Session { session };
         }
+        // A session closed a moment ago may still have turns to write.
+        self.sessions.flush().await;
         match self.sessions.load(session_id.clone()).await {
             Ok(Some(session)) => CommandOutcome::Session { session },
             Ok(None) => CommandOutcome::Rejected {

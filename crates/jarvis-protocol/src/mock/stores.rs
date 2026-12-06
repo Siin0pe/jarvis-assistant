@@ -220,6 +220,10 @@ impl SessionStore for MockSessionStore {
         }
         self.check(StoreError::Write)?;
         let mut sessions = self.sessions.lock();
+        // As SQLite's upsert: a turn of another session is never moved.
+        let elsewhere = sessions.values().any(|other| {
+            other.id != session.id && other.turns.iter().any(|saved| saved.id == turn.id)
+        });
         let recorded = sessions
             .entry(session.id.clone())
             .or_insert_with(|| Session {
@@ -233,6 +237,7 @@ impl SessionStore for MockSessionStore {
         recorded.updated_at_ms = session.updated_at_ms;
         match recorded.turns.iter_mut().find(|saved| saved.id == turn.id) {
             Some(saved) => *saved = turn.clone(),
+            None if elsewhere => {}
             None => recorded.turns.push(turn.clone()),
         }
         self.saves.lock().push(turn.id.clone());
@@ -245,7 +250,9 @@ impl SessionStore for MockSessionStore {
     }
 
     /// Lists as `jarvis-storage` does: newest activity first, then by
-    /// identifier; the query searched in the first request.
+    /// identifier, a page starting after its cursor's pair (keyset paging,
+    /// whether that session still exists or not); the query searched in
+    /// the first request.
     fn list_sessions(&self, query: &HistoryQuery<'_>) -> Result<HistoryPage, StoreError> {
         self.check(StoreError::Read)?;
         let mut all: Vec<SessionSummary> = self
@@ -279,16 +286,19 @@ impl SessionStore for MockSessionStore {
                 .cmp(&a.updated_at_ms)
                 .then_with(|| a.id.cmp(&b.id))
         });
-        let start = query.after.map_or(0, |after| {
-            all.iter()
-                .position(|s| s.updated_at_ms == after.updated_at_ms && s.id == after.session_id)
-                .map_or(0, |at| at + 1)
-        });
+        if let Some(after) = query.after {
+            all.retain(|s| {
+                s.updated_at_ms < after.updated_at_ms
+                    || (s.updated_at_ms == after.updated_at_ms && s.id > after.session_id)
+            });
+        }
         let limit = query.limit.get() as usize;
-        let sessions: Vec<_> = all.iter().skip(start).take(limit).cloned().collect();
-        let next = (all.len() > start + limit)
-            .then(|| sessions.last().map(HistoryCursor::after))
-            .flatten();
-        Ok(HistoryPage { sessions, next })
+        let more = all.len() > limit;
+        all.truncate(limit);
+        let next = all.last().filter(|_| more).map(HistoryCursor::after);
+        Ok(HistoryPage {
+            sessions: all,
+            next,
+        })
     }
 }
