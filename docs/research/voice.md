@@ -11,7 +11,7 @@ The spec imposes the voice stack (§6.1): `cpal` with echo cancellation, openWak
 | Speech recognition | sherpa-onnx | Nemotron 3.5 ASR Streaming 1.12 s int8, 3 threads, 800 ms end silence | 🧪 [ADR-0034](../decisions/ADR-0034-voice-models.md), proposed; bench in [stt-bench.md](stt-bench.md) |
 | Speech synthesis, French | Piper | Coqui VITS CSS10 | 🧪 [ADR-0032](../decisions/ADR-0032-speech-synthesis-voices.md), proposed |
 | Speech synthesis, English | Piper | the human's decision: Supertonic 3 at 5 steps (recommended), another voice, or French only | ⚠️ [s2-voice-chain.md](s2-voice-chain.md#the-english-voice) |
-| Thread priority | — | every voice thread above the other applications | ⚠️ required: without it, recognition falls behind under load (RTF 1.59 against 0.82) |
+| Thread priority | — | every voice thread above the other applications | ⚠️ required: without it, recognition falls behind under load (Nemotron, 2 threads: RTF 1.59 at equal priority against 0.91 with the voice above); what each system allows without privilege is in [s2-voice-chain.md](s2-voice-chain.md#the-voice-threads-priority) |
 
 ## sherpa-onnx
 
@@ -39,7 +39,7 @@ Source: [`sherpa-onnx` on docs.rs](https://docs.rs/sherpa-onnx) (v2.0.3, officia
 
 ## Still to measure
 
-- 🧪 The voice stop (< 100 ms, §6.1) and the CPU at rest with capture, detection and the wake word (< 3 %, ENF-02): JAR-87. The detector alone takes 1.9 % of one core.
+- 🧪 The voice stop (< 100 ms, §6.1) and the CPU at rest with capture, detection and the wake word (< 3 %, ENF-02): JAR-87. The detector alone takes 0.7 % of one core (1.9 % in the bench process).
 - 🧪 Echo cancellation: JAR-78.
 - 🧪 Real English speech, spoken commands, real noise, and `pre_speech` on a microphone: JAR-76.
 
