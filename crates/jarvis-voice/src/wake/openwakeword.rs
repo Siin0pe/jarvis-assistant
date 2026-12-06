@@ -70,7 +70,7 @@ struct Models {
 }
 
 impl OpenWakeWord {
-    /// Loads ONNX Runtime once (see [`ONNX_RUNTIME_LIBRARY`]), then the
+    /// Loads ONNX Runtime once (see [`onnx_runtime_library`]), then the
     /// three models.
     ///
     /// # Errors
@@ -79,7 +79,7 @@ impl OpenWakeWord {
     /// [`WakeError::Runtime`] when ONNX Runtime cannot be loaded,
     /// [`WakeError::Model`] when it refuses a model.
     ///
-    /// [`ONNX_RUNTIME_LIBRARY`]: crate::ONNX_RUNTIME_LIBRARY
+    /// [`onnx_runtime_library`]: crate::onnx_runtime_library
     pub fn open(files: &WakeWordFiles) -> Result<Self, WakeError> {
         for path in [&files.melspectrogram, &files.embedding, &files.classifier] {
             if !path.is_file() {

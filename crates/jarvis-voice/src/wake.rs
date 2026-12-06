@@ -19,5 +19,5 @@ mod sensitivity;
 pub use listener::{WakeDetected, WakeListener};
 pub use openwakeword::{OpenWakeWord, WAKE_FEATURES_MODEL_ID, WAKE_WORD_MODEL_ID, WakeWordFiles};
 pub use ports::{WakeError, WakeModel};
-pub use runtime::ONNX_RUNTIME_LIBRARY;
+pub use runtime::onnx_runtime_library;
 pub use sensitivity::{MAX_SENSITIVITY, SharedSensitivity, WakeSensitivity};
