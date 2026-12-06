@@ -1,6 +1,6 @@
 # ADR-0036: Echo cancellation with WebRTC's AEC3 through `sonora`, run only while Jarvis speaks
 
-- Status: Proposed
+- Status: Proposed; the barge-in on speech detected through the canceller superseded by [ADR-0041](ADR-0041-listening-thread-recognizer-and-barge-in.md) (barge-in from the text)
 - Date: 2026-12-06
 - Tickets: JAR-103 (this decision), JAR-78 (its parent: Jarvis does not hear itself)
 

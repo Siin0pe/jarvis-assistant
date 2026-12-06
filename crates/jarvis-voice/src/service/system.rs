@@ -9,11 +9,16 @@ use std::sync::Arc;
 use jarvis_models::Manifest;
 use jarvis_protocol::Lang;
 
-use super::listening::{MAX_SPEECH, MIN_SILENCE};
-use super::ports::{ListeningParts, SpeechParts, VoiceParts, VoiceStartError};
+use super::listening::vad_settings;
+use super::ports::{ListeningParts, SpeechParts, VoiceParts, VoiceStartError, WakeWord};
 use crate::capture::SystemAudio;
-use crate::silero::{SileroVad, SileroVadSettings};
+use crate::priority::SystemPriority;
+use crate::silero::SileroVad;
+use crate::stt::{StreamingTransducer, SttEngine};
 use crate::tts::{SherpaSettings, SystemOutput, VoiceCatalog, Voices};
+#[cfg(test)]
+use crate::wake::WakeSensitivity;
+use crate::wake::{OpenWakeWord, SharedSensitivity, WakeListener, WakeWordFiles};
 
 /// Inference threads of each voice (ADR-0032).
 const VOICE_THREADS: u32 = 2;
@@ -21,17 +26,6 @@ const VOICE_THREADS: u32 = 2;
 /// The speech detection model (ADR-0033) and its file.
 const VAD_MODEL: &str = "silero-vad-v6";
 const VAD_FILE: &str = "silero_vad.onnx";
-
-/// Silero VAD's settings (ADR-0033, the bench of JAR-84).
-fn vad_settings() -> SileroVadSettings {
-    SileroVadSettings {
-        threshold: 0.5,
-        min_silence: MIN_SILENCE,
-        min_speech: std::time::Duration::from_millis(250),
-        max_speech: MAX_SPEECH,
-        threads: 1,
-    }
-}
 
 /// The system's voice chain, on the models installed in `models_dir`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -82,16 +76,29 @@ impl VoiceParts for SystemVoice {
         })
     }
 
-    fn listening(&self) -> Result<ListeningParts, VoiceStartError> {
+    fn listening(&self, sensitivity: SharedSensitivity) -> Result<ListeningParts, VoiceStartError> {
         let model = manifest()?
             .model(VAD_MODEL)
             .map_err(|error| VoiceStartError::Manifest(error.to_string()))?
             .dir_in(&self.models_dir)
             .join(VAD_FILE);
+        let models_dir = self.models_dir.clone();
         Ok(ListeningParts {
             audio: Arc::new(SystemAudio),
             vad: Box::new(SileroVad::open(&model, &vad_settings())?),
-            transcriber: None,
+            // Nemotron (ADR-0034), loaded on the listening thread, which it
+            // raises (ADR-0035). A model not installed leaves the requests
+            // typed, with a warning.
+            recognizer: Some(Box::new(move || {
+                StreamingTransducer::load(&models_dir, &SystemPriority)
+                    .map(|engine| Box::new(engine) as Box<dyn SttEngine>)
+            })),
+            // openWakeWord (JAR-94): without its models, the shortcut
+            // still wakes Jarvis.
+            wake: OpenWakeWord::open(&WakeWordFiles::in_models(&self.models_dir))
+                .inspect_err(|error| tracing::warn!(%error, "no wake word"))
+                .ok()
+                .map(|model| Box::new(WakeListener::new(model, sensitivity)) as Box<dyn WakeWord>),
         })
     }
 }
@@ -113,12 +120,9 @@ mod tests {
         let voice = SystemVoice::new(empty.path());
         let speech = voice.speech(&BTreeMap::new()).unwrap_err();
         assert!(matches!(speech, VoiceStartError::NoVoice(_)), "{speech}");
-        let listening = voice.listening().unwrap_err();
+        let listening = voice
+            .listening(SharedSensitivity::new(WakeSensitivity::default()))
+            .unwrap_err();
         assert!(matches!(listening, VoiceStartError::Vad(_)), "{listening}");
-    }
-
-    #[test]
-    fn the_detector_settings_are_valid() {
-        vad_settings().check().unwrap();
     }
 }

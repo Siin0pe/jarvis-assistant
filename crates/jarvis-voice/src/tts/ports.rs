@@ -64,3 +64,11 @@ pub trait AudioOutput: Send {
     /// An [`OutputError`] when the device fails.
     fn play(&mut self, speech: &Speech, stop: &CancellationToken) -> Result<(), OutputError>;
 }
+
+/// A boxed output plays as the output it holds: the voice service wraps
+/// whichever output it is given in an [`EchoTap`](crate::EchoTap).
+impl<O: AudioOutput + ?Sized> AudioOutput for Box<O> {
+    fn play(&mut self, speech: &Speech, stop: &CancellationToken) -> Result<(), OutputError> {
+        (**self).play(speech, stop)
+    }
+}

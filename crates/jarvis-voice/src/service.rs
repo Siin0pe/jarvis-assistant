@@ -3,17 +3,30 @@
 //! the listening thread, both opened from [`VoiceParts`].
 //!
 //! ```text
-//! core ── VoiceLink ──► VoiceServiceClient ──► Speaker (synthesis, playback threads)
-//!   ▲                         │            └─► listening thread (microphone, detector)
-//!   └──── voice events ◄──────┘  tts.started / tts.ended / voice.speech_start / voice.health
+//! core ── VoiceLink ──► VoiceServiceClient ──► Speaker ──► EchoTap ──► loudspeaker
+//!   ▲                         │                    │ tts.*      │ EchoReference
+//!   │                         │                    ▼            ▼
+//!   │                         └─────────────► listening thread (microphone, echo
+//!   │                                         canceller, detector, wake word,
+//!   │                                         recognizer, echo filter)
+//!   └──── voice events ◄── tts.started / tts.ended / voice.speech_start / voice.wake /
+//!                          voice.final / voice.bargein / voice.health
 //! ```
+//!
+//! The speaker's output goes through an [`EchoTap`], whose reference the
+//! listening thread's [`EchoCanceller`](crate::EchoCanceller) removes from
+//! the microphone (ADR-0036). The speaker's `tts.started` and `tts.ended`
+//! and each sentence given to it also reach the listening thread, so its
+//! echo filter tells Jarvis's voice from the user's (JAR-111).
 //!
 //! Nothing loads when it is built: [`VoiceServiceClient::start`] opens the
 //! parts on a blocking thread, so the window never waits for the voices.
 //! A part that fails is reported once as `voice.health` and leaves the rest
 //! of Jarvis working: a request can always be typed.
 
+mod control;
 mod events;
+mod hearing;
 mod listening;
 mod ports;
 mod system;
@@ -29,11 +42,16 @@ use jarvis_protocol::{
 use parking_lot::Mutex;
 use tokio::sync::{mpsc, watch};
 
+use crate::aec::{EchoReference, EchoTap};
 use crate::capture::CaptureError;
 use crate::levels::Levels;
 use crate::tts::{Speaker, SpeakerSettings, VoiceSwitch};
-use listening::{Command, Listening, Wanted};
-pub use ports::{HeardText, ListeningParts, SpeechParts, Transcriber, VoiceParts, VoiceStartError};
+use crate::wake::{SharedSensitivity, WakeSensitivity};
+use control::{Command, Wanted};
+use listening::{Listening, Start};
+pub use ports::{
+    ListeningParts, LoadRecognizer, SpeechParts, VoiceParts, VoiceStartError, WakeWord,
+};
 pub use system::SystemVoice;
 
 /// The voice chain, as the core's `VoiceLink`.
@@ -42,6 +60,9 @@ pub struct VoiceServiceClient {
     events: mpsc::UnboundedSender<VoiceEvent>,
     receiver: Mutex<Option<mpsc::UnboundedReceiver<VoiceEvent>>>,
     levels: Levels,
+    /// The wake word's sensitivity (`CoreSettings::wake_threshold`), read
+    /// by the listening thread at each score.
+    sensitivity: SharedSensitivity,
     state: Arc<Mutex<State>>,
 }
 
@@ -62,10 +83,14 @@ struct State {
     listening: Option<Listening>,
     mode: VoiceMode,
     listen: ListenState,
-    /// The microphone and the voices last asked for: by the start, or by a
-    /// `configure`, which may come while the parts open.
+    /// The microphone, the voices and the echo canceller last asked for:
+    /// by the start, or by a `configure`, which may come while the parts
+    /// open.
     device: Option<String>,
     voices: BTreeMap<Lang, String>,
+    echo_cancellation: bool,
+    /// The language of the settings, read at start.
+    lang: Lang,
     /// A `configure` came: its values win over the start's settings.
     configured: bool,
 }
@@ -84,6 +109,7 @@ impl VoiceServiceClient {
             events,
             receiver: Mutex::new(Some(receiver)),
             levels: Levels::new(),
+            sensitivity: SharedSensitivity::new(WakeSensitivity::default()),
             state: Arc::new(Mutex::new(State {
                 speech: None,
                 switch: None,
@@ -92,6 +118,8 @@ impl VoiceServiceClient {
                 listen: ListenState::Idle,
                 device: None,
                 voices: BTreeMap::new(),
+                echo_cancellation: true,
+                lang: Lang::Fr,
                 configured: false,
             })),
         }
@@ -105,21 +133,26 @@ impl VoiceServiceClient {
     pub async fn start(&self, settings: &CoreSettings) -> VoiceHealth {
         {
             let mut state = self.state.lock();
+            state.lang = settings.language;
             if !state.configured {
                 state.device.clone_from(&settings.input_device);
                 state.voices.clone_from(&settings.voices);
+                state.echo_cancellation = settings.echo_cancellation;
             }
         }
         let parts = Arc::clone(&self.parts);
         let state = Arc::clone(&self.state);
         let events = self.events.clone();
         let levels = self.levels.clone();
-        let health =
-            tokio::task::spawn_blocking(move || open(parts.as_ref(), &state, &levels, events))
-                .await
-                .unwrap_or_else(|error| VoiceHealth::Failed {
-                    reason: format!("the voice start panicked: {error}"),
-                });
+        self.sensitivity.configure(settings);
+        let sensitivity = self.sensitivity.clone();
+        let health = tokio::task::spawn_blocking(move || {
+            open(parts.as_ref(), &state, &levels, sensitivity, events)
+        })
+        .await
+        .unwrap_or_else(|error| VoiceHealth::Failed {
+            reason: format!("the voice start panicked: {error}"),
+        });
         match &health {
             VoiceHealth::Ready => tracing::info!("voice ready"),
             VoiceHealth::NoDevice => tracing::warn!("voice without a microphone"),
@@ -156,11 +189,18 @@ impl State {
     }
 }
 
+/// Speech the echo canceller's reference holds before the listening thread
+/// reads it: the longest sentence the speaker hands to the output at once,
+/// proposed (JAR-111). The end of a longer one keeps its echo, and the text
+/// filter is left to tell it.
+const REFERENCE_BUFFER: std::time::Duration = std::time::Duration::from_secs(30);
+
 /// Opens the parts and records them in `state`. Blocking.
 fn open(
     parts: &dyn VoiceParts,
     state: &Mutex<State>,
     levels: &Levels,
+    sensitivity: SharedSensitivity,
     events: mpsc::UnboundedSender<VoiceEvent>,
 ) -> VoiceHealth {
     let (wanted, voices) = {
@@ -169,26 +209,53 @@ fn open(
             device: state.device.clone(),
             mode: state.mode,
             listen: state.listen,
+            echo_cancellation: state.echo_cancellation,
+            lang: state.lang,
         };
         (wanted, state.voices.clone())
     };
+    let commands = control::commands();
     let speech = parts.speech(&voices).and_then(|speech| {
+        let (reference, reader) = EchoReference::new(REFERENCE_BUFFER)
+            .map_err(|error| VoiceStartError::Thread(error.to_string()))?;
         let to_core = events.clone();
+        let to_listening = commands.0.clone();
         let speaker = Speaker::start(
             speech.engine,
-            speech.output,
+            Box::new(EchoTap::new(speech.output, reference)),
             &SpeakerSettings::default(),
-            move |event| events::send(&to_core, event),
+            move |event| {
+                // The listening thread hears the voice start and stop: its
+                // echo filter and the barge-in follow it.
+                match &event {
+                    VoiceEvent::TtsStarted { turn_id } => {
+                        control::send(&to_listening, Command::Sounds(turn_id.clone()));
+                    }
+                    VoiceEvent::TtsEnded { turn_id } => {
+                        control::send(&to_listening, Command::Silent(turn_id.clone()));
+                    }
+                    _ => {}
+                }
+                events::send(&to_core, event);
+            },
         )
         .map_err(|error| VoiceStartError::Thread(error.to_string()))?;
-        Ok((speaker, speech.switch))
+        Ok((speaker, speech.switch, reader))
     });
     let speech_health = speech.as_ref().err().map(VoiceStartError::health);
-    let listening = parts.listening().and_then(|listening| {
+    let (speech, reference) = match speech {
+        Ok((speaker, switch, reader)) => (Ok((speaker, switch)), Some(reader)),
+        Err(error) => (Err(error), None),
+    };
+    let listening = parts.listening(sensitivity).and_then(|listening| {
         Listening::start(
             listening,
-            wanted.clone(),
-            speech_health.is_none(),
+            Start {
+                wanted: wanted.clone(),
+                speech_ready: speech_health.is_none(),
+                reference,
+                commands,
+            },
             levels,
             events,
         )
@@ -221,6 +288,9 @@ fn open(
             }
             if state.device != wanted.device {
                 listening.send(Command::Device(state.device.clone()));
+            }
+            if state.echo_cancellation != wanted.echo_cancellation {
+                listening.send(Command::EchoCancellation(state.echo_cancellation));
             }
             state.listening = Some(listening);
         }
@@ -259,11 +329,19 @@ impl VoiceLink for VoiceServiceClient {
         };
         // Never waits: the speaker's queue takes the sentence at once.
         speaker
-            .speak(text, turn_id, lang)
-            .map_err(|error| VoiceError::Synthesis(error.to_string()))
+            .speak(text.clone(), turn_id.clone(), lang)
+            .map_err(|error| VoiceError::Synthesis(error.to_string()))?;
+        // Its echo may come back: the listening thread's filter knows it.
+        self.to_listening(Command::Said {
+            turn_id,
+            text,
+            lang,
+        });
+        Ok(())
     }
 
     async fn end_turn(&self, turn_id: TurnId) {
+        self.to_listening(Command::TurnEnded(turn_id.clone()));
         if let Ok(speaker) = self.speaker()
             && let Err(error) = speaker.end_turn(turn_id)
         {
@@ -298,23 +376,32 @@ impl VoiceLink for VoiceServiceClient {
         self.to_listening(Command::PushToTalk(pressed));
     }
 
-    /// Applies the voices and the microphone of `settings`. A voice that
-    /// loads is warmed up first, on a blocking thread.
+    /// Applies the voices, the microphone and the echo canceller of
+    /// `settings`. A voice that loads is warmed up first, on a blocking
+    /// thread.
     ///
     /// During the start, the values are kept and applied once the parts
     /// are open.
     async fn configure(&self, settings: &CoreSettings) -> Result<(), VoiceError> {
-        let (switch, device_changed) = {
+        self.sensitivity.configure(settings);
+        let switch = {
             let mut state = self.state.lock();
-            let changed = state.device != settings.input_device;
-            state.device.clone_from(&settings.input_device);
+            if state.device != settings.input_device {
+                state.device.clone_from(&settings.input_device);
+                if let Some(listening) = &state.listening {
+                    listening.send(Command::Device(settings.input_device.clone()));
+                }
+            }
+            if state.echo_cancellation != settings.echo_cancellation {
+                state.echo_cancellation = settings.echo_cancellation;
+                if let Some(listening) = &state.listening {
+                    listening.send(Command::EchoCancellation(settings.echo_cancellation));
+                }
+            }
             state.voices.clone_from(&settings.voices);
             state.configured = true;
-            (state.switch.clone(), changed)
+            state.switch.clone()
         };
-        if device_changed {
-            self.to_listening(Command::Device(settings.input_device.clone()));
-        }
         let Some(switch) = switch else {
             return Ok(());
         };

@@ -1,101 +1,86 @@
-//! The listening thread: microphone, sound level, speech detection, and an
-//! utterance handed to the recognizer once it ends (spec §6.1).
+//! The listening thread: microphone, echo cancellation, sound level, speech
+//! detection, the wake word, and the recognizer fed from a speech start
+//! (spec §6.1, JAR-111).
 //!
 //! ```text
 //! commands ──► jarvis-listen thread: AudioCapture ──► InputMeter (levels)
-//!                                                 └─► SpeechDetector ──► voice.speech_start
-//!                                                                    └─► Transcriber ──► voice.final
+//!                                                 └─► EchoCanceller ──► SpeechDetector ──► voice.speech_start
+//!                                                                                      ├─► WakeWord ──► voice.wake
+//!                                                                                      └─► Hearing ──► voice.final, voice.bargein
 //! ```
 //!
 //! The thread reads the microphone once a frame (32 ms), waiting on its
 //! command channel in between, so a command is applied at once. The core
 //! owns the listening state; the thread only follows it: an utterance
 //! counts while the conversation is active, or while the push-to-talk key
-//! is held in that mode, never while muted.
+//! is held in that mode, never while muted. While Jarvis speaks, a voice
+//! over him cuts him in every state (EF-05).
+//!
+//! The recognizer loads first thing on the thread (JAR-96), which raises
+//! it above other programs as it does (ADR-0035).
 
 use std::sync::Arc;
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use jarvis_protocol::{ListenState, VoiceEvent, VoiceHealth, VoiceMode};
+use jarvis_protocol::{Lang, VoiceEvent, VoiceHealth, VoiceMode};
 use tokio::sync::mpsc::UnboundedSender;
 
+use super::control::{self, Command, Gate, Wanted};
 use super::events;
-use super::ports::{ListeningParts, Transcriber, VoiceStartError};
+use super::hearing::{Hearing, Read};
+use super::ports::{ListeningParts, LoadRecognizer, VoiceStartError, WakeWord};
+use crate::aec::{CancellerSettings, EchoCanceller, ReferenceReader};
 use crate::capture::{AudioBackend, AudioCapture, CaptureError, CaptureSettings};
+use crate::echo::{EchoFilter, EchoSettings};
 use crate::levels::{InputMeter, Levels};
+use crate::silero::SileroVadSettings;
 use crate::speech::{SpeechDetector, SpeechDetectorSettings, SpeechEvent};
-use crate::vad::{SAMPLE_RATE, Vad};
+use crate::stt::EndpointSettings;
+use crate::vad::Vad;
 
 /// How often the thread reads the microphone: one speech detection frame,
-/// [`FRAME_SAMPLES`] at [`SAMPLE_RATE`].
+/// [`FRAME_SAMPLES`](crate::FRAME_SAMPLES) at [`SAMPLE_RATE`](crate::SAMPLE_RATE).
 const READ_EVERY: Duration = Duration::from_millis(32);
 
 /// Audio the capture ring holds while the thread is busy (a transcription,
 /// JAR-96): past it, the newest audio is dropped and counted.
 const CAPTURE_BUFFER: Duration = Duration::from_secs(1);
 
-/// Silence that ends speech (ADR-0033): the speech ended this long before
-/// the detector said so.
-pub(super) const MIN_SILENCE: Duration = Duration::from_millis(500);
-
 /// Audio kept before a detected start (ADR-0033).
 const PRE_SPEECH: Duration = Duration::from_millis(1_200);
 
-/// Longest speech (ADR-0033).
-pub(super) const MAX_SPEECH: Duration = Duration::from_secs(20);
+/// How long the echo canceller runs after the last sample Jarvis played:
+/// 1.1 s, proposed in ADR-0036 (AEC3's delay reach and a living room's
+/// reverberation, `AGENTS.md`'s numbers table).
+const ECHO_TAIL: Duration = Duration::from_millis(1_100);
+
+/// Silero VAD's settings (ADR-0033, the bench of JAR-84): the detector's,
+/// and the delays the end of an utterance accounts for.
+pub(super) fn vad_settings() -> SileroVadSettings {
+    SileroVadSettings {
+        threshold: 0.5,
+        min_silence: Duration::from_millis(500),
+        min_speech: Duration::from_millis(250),
+        max_speech: Duration::from_secs(20),
+        threads: 1,
+    }
+}
 
 /// The detector's history holds the longest utterance read back: the
 /// audio before it, the longest speech, the silence that ends it, and the
 /// audio read since, at most the capture ring after a busy moment. So an
 /// utterance is always read back whole.
 fn detector_settings() -> SpeechDetectorSettings {
+    let vad = vad_settings();
     SpeechDetectorSettings {
-        history: PRE_SPEECH + MAX_SPEECH + MIN_SILENCE + CAPTURE_BUFFER,
+        history: PRE_SPEECH + vad.max_speech + vad.min_silence + CAPTURE_BUFFER,
         pre_speech: PRE_SPEECH,
     }
 }
 
-/// How an utterance ended, for the time its speech ended.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Ending {
-    /// The detector heard [`MIN_SILENCE`] of silence after it.
-    Silence,
-    /// Cut where the audio stopped: the push-to-talk key was released.
-    Cut,
-}
-
-/// A change for the listening thread.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum Command {
-    /// `voice.set_mode`.
-    Mode(VoiceMode),
-    /// `set_listen_state`.
-    Listen(ListenState),
-    /// `push_to_talk`.
-    PushToTalk(bool),
-    /// Another microphone (`CoreSettings::input_device`).
-    Device(Option<String>),
-}
-
-/// What the core asked of the microphone before the thread started.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Wanted {
-    /// The microphone, `None` for the system default.
-    pub(super) device: Option<String>,
-    /// `voice.set_mode`.
-    pub(super) mode: VoiceMode,
-    /// `set_listen_state`.
-    pub(super) listen: ListenState,
-}
-
 /// The running listening thread. Dropping it ends the thread at its next
 /// frame, and the microphone with it.
-///
-/// Its command queue is unbounded on purpose: commands come from the core
-/// at the pace of the user (a key, a setting, a state of the
-/// conversation), the thread reads them every frame, and dropping one
-/// would leave a muted microphone open.
 pub(super) struct Listening {
     commands: Sender<Command>,
     /// The microphones, for `input_devices`.
@@ -108,20 +93,38 @@ impl std::fmt::Debug for Listening {
     }
 }
 
+/// What the listening thread is started with, beside its parts.
+pub(super) struct Start {
+    /// What the core asked so far.
+    pub(super) wanted: Wanted,
+    /// Whether the voice speaks: only then does the thread report the
+    /// microphone in `voice.health`, which would otherwise hide why the
+    /// voice failed.
+    pub(super) speech_ready: bool,
+    /// What the loudspeaker plays, for the echo canceller; `None` without
+    /// a voice.
+    pub(super) reference: Option<ReferenceReader>,
+    /// The thread's command queue ([`commands`]).
+    pub(super) commands: (Sender<Command>, Receiver<Command>),
+}
+
 impl Listening {
     /// Opens the microphone, unless muted, then starts the thread, with
     /// or without a microphone: a missing one comes back as the error
     /// beside the thread, and a later command (a mode, a device) opens it
-    /// again. `speech_ready` says whether the voice speaks: only then does
-    /// the thread report the microphone in `voice.health`, which would
-    /// otherwise hide why the voice failed.
+    /// again.
     pub(super) fn start(
         parts: ListeningParts,
-        wanted: Wanted,
-        speech_ready: bool,
+        start: Start,
         levels: &Levels,
         events: UnboundedSender<VoiceEvent>,
     ) -> Result<(Self, Option<CaptureError>), VoiceStartError> {
+        let Start {
+            wanted,
+            speech_ready,
+            reference,
+            commands: (commands, received),
+        } = start;
         let detector = SpeechDetector::new(parts.vad, &detector_settings())
             .map_err(|error| VoiceStartError::Thread(error.to_string()))?;
         let gate = Gate {
@@ -140,22 +143,37 @@ impl Listening {
                 Err(error) => (None, Some(error)),
             }
         };
-        let (commands, received) = mpsc::channel();
-        let mut thread = Thread {
-            audio: Arc::clone(&parts.audio),
-            device: wanted.device,
-            capture,
-            detector,
-            transcriber: parts.transcriber,
-            meter: levels.input_meter(),
-            gate,
-            utterance: None,
-            speech_ready,
-            events,
-        };
+        let canceller = reference.map(|reference| {
+            let mut canceller =
+                EchoCanceller::new(reference, &CancellerSettings { tail: ECHO_TAIL });
+            canceller.set_enabled(wanted.echo_cancellation);
+            canceller
+        });
+        let audio = Arc::clone(&parts.audio);
+        let device = wanted.device;
+        let wake = parts.wake;
+        let meter = levels.input_meter();
+        let recognizer = parts.recognizer;
+        let lang = wanted.lang;
         std::thread::Builder::new()
             .name("jarvis-listen".to_owned())
-            .spawn(move || thread.run(&received))
+            .spawn(move || {
+                // The engine is made on this thread and never leaves it.
+                let mut thread = Thread {
+                    audio,
+                    device,
+                    capture,
+                    canceller,
+                    detector,
+                    hearing: recognizer.and_then(|load| hearing(load, lang)),
+                    wake,
+                    meter,
+                    gate,
+                    speech_ready,
+                    events,
+                };
+                thread.run(&received);
+            })
             .map_err(|error| VoiceStartError::Thread(error.to_string()))?;
         Ok((
             Self {
@@ -173,10 +191,23 @@ impl Listening {
 
     /// Sends `command` to the thread.
     pub(super) fn send(&self, command: Command) {
-        if self.commands.send(command).is_err() {
-            tracing::debug!("command sent to a listening thread that has ended");
-        }
+        control::send(&self.commands, command);
     }
+}
+
+/// Loads the recognizer. Without one, an utterance is only detected:
+/// typed requests still work.
+fn hearing(load: LoadRecognizer, lang: Lang) -> Option<Hearing> {
+    let engine = load()
+        .inspect_err(|error| tracing::warn!(%error, "no speech recognition"))
+        .ok()?;
+    let filter = EchoFilter::new(EchoSettings::default())
+        .inspect_err(|error| tracing::warn!(%error, "no echo filter"))
+        .ok()?;
+    let settings = EndpointSettings::with_detector(&vad_settings());
+    Hearing::new(engine, &settings, filter, lang)
+        .inspect_err(|error| tracing::warn!(%error, "no end of utterance"))
+        .ok()
 }
 
 fn capture_settings(device: Option<String>) -> CaptureSettings {
@@ -186,45 +217,29 @@ fn capture_settings(device: Option<String>) -> CaptureSettings {
     }
 }
 
-/// Whether what the microphone hears is a request.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Gate {
-    mode: VoiceMode,
-    listen: ListenState,
-    pressed: bool,
-}
-
-impl Gate {
-    /// An utterance counts while the conversation is active (`Listen`), or
-    /// while the key is held (`Ptt`); never when muted.
-    pub(super) fn open(self) -> bool {
-        match self.mode {
-            VoiceMode::Muted => false,
-            VoiceMode::Listen => self.listen == ListenState::Active,
-            VoiceMode::Ptt => self.pressed,
-        }
-    }
-}
-
 struct Thread {
     audio: Arc<dyn AudioBackend>,
     device: Option<String>,
     /// `None` while muted or after the microphone was lost.
     capture: Option<AudioCapture>,
+    /// `None` without a voice: nothing to remove.
+    canceller: Option<EchoCanceller>,
     detector: SpeechDetector<Box<dyn Vad>>,
-    transcriber: Option<Box<dyn Transcriber>>,
+    /// `None` without a recognizer.
+    hearing: Option<Hearing>,
+    wake: Option<Box<dyn WakeWord>>,
     meter: InputMeter,
     gate: Gate,
-    /// Start of the utterance under way, while it counts.
-    utterance: Option<u64>,
     speech_ready: bool,
     events: UnboundedSender<VoiceEvent>,
 }
 
 impl Thread {
     fn run(&mut self, commands: &Receiver<Command>) {
-        let mut samples = Vec::new();
+        let mut raw = Vec::new();
+        let mut clean = Vec::new();
         let mut found = Vec::new();
+        let mut heard = Vec::new();
         loop {
             // Without a microphone only a command can change anything: the
             // thread sleeps until one comes, rather than wake every frame.
@@ -243,13 +258,36 @@ impl Thread {
             let Some(capture) = self.capture.as_mut() else {
                 continue;
             };
-            samples.clear();
-            let read = capture.read(&mut samples);
-            self.meter.feed(&samples, Instant::now());
+            raw.clear();
+            let read = capture.read(&mut raw);
+            let now = Instant::now();
+            self.meter.feed(&raw, now);
+            let samples = match self.canceller.as_mut() {
+                Some(canceller) => {
+                    clean.clear();
+                    canceller.process(&raw, &mut clean);
+                    &clean
+                }
+                None => &raw,
+            };
             found.clear();
-            self.detector.push(&samples, &mut found);
-            for event in found.drain(..) {
-                self.on_speech(event, Ending::Silence);
+            self.detector.push(samples, &mut found);
+            if self.gate.open() && found.iter().any(|e| matches!(e, SpeechEvent::Start { .. })) {
+                self.send(VoiceEvent::SpeechStart);
+            }
+            self.hear_wake(&found);
+            if let Some(hearing) = self.hearing.as_mut() {
+                let read = Read {
+                    samples,
+                    speech: &found,
+                    read_at_ms: epoch_ms(),
+                    now,
+                    requests: self.gate.open(),
+                };
+                hearing.hear(&read, &self.detector, &mut heard);
+                for event in heard.drain(..) {
+                    events::send(&self.events, event);
+                }
             }
             if let Err(error) = read {
                 self.capture = None;
@@ -259,8 +297,29 @@ impl Thread {
         }
     }
 
+    fn hear_wake(&mut self, found: &[SpeechEvent]) {
+        let Some(wake) = self.wake.as_mut() else {
+            return;
+        };
+        if !self.gate.hears_wake() {
+            return;
+        }
+        match wake.hear(found, self.detector.history()) {
+            Ok(false) => {}
+            Ok(true) => {
+                wake.reset();
+                events::send(&self.events, VoiceEvent::Wake);
+            }
+            Err(error) => {
+                wake.reset();
+                tracing::warn!(%error, "wake word failed");
+            }
+        }
+    }
+
     fn apply(&mut self, command: Command) {
         let was_open = self.gate.open();
+        let now = Instant::now();
         match command {
             Command::Mode(mode) => self.gate.mode = mode,
             Command::Listen(listen) => self.gate.listen = listen,
@@ -272,6 +331,39 @@ impl Thread {
                     self.end_audio();
                 }
             }
+            Command::EchoCancellation(enabled) => {
+                if let Some(canceller) = self.canceller.as_mut() {
+                    canceller.set_enabled(enabled);
+                }
+            }
+            Command::Said {
+                turn_id,
+                text,
+                lang,
+            } => {
+                if let Some(hearing) = self.hearing.as_mut() {
+                    hearing.said(&turn_id, &text, lang, now);
+                }
+                return;
+            }
+            Command::Sounds(turn_id) => {
+                if let Some(hearing) = self.hearing.as_mut() {
+                    hearing.sounds(turn_id, now);
+                }
+                return;
+            }
+            Command::Silent(turn_id) => {
+                if let Some(hearing) = self.hearing.as_mut() {
+                    hearing.silent(&turn_id, now);
+                }
+                return;
+            }
+            Command::TurnEnded(turn_id) => {
+                if let Some(hearing) = self.hearing.as_mut() {
+                    hearing.turn_ended(&turn_id, now);
+                }
+                return;
+            }
         }
         if self.gate.mode == VoiceMode::Muted {
             // The microphone is closed, not only ignored.
@@ -281,14 +373,23 @@ impl Thread {
         } else if self.capture.is_none() {
             self.open();
         }
-        if was_open && !self.gate.open() {
-            // The key released ends the utterance; a closed gate drops it.
-            if self.gate.mode == VoiceMode::Ptt {
-                if let Some(event) = self.detector.finish() {
-                    self.on_speech(event, Ending::Cut);
+        if !self.gate.hears_wake()
+            && let Some(wake) = self.wake.as_mut()
+        {
+            wake.reset();
+        }
+        if was_open && !self.gate.open() && self.gate.mode == VoiceMode::Ptt {
+            // The key released ends the utterance where the audio stops; a
+            // gate closed otherwise drops it at the next block.
+            if self.detector.finish().is_some() {
+                tracing::debug!("utterance cut by the key");
+            }
+            if let Some(hearing) = self.hearing.as_mut() {
+                let mut heard = Vec::new();
+                hearing.finish(&self.detector, epoch_ms(), now, &mut heard);
+                for event in heard {
+                    events::send(&self.events, event);
                 }
-            } else {
-                self.utterance = None;
             }
         }
     }
@@ -316,50 +417,14 @@ impl Thread {
     /// The audio stopped (muted, another microphone, one lost): the
     /// utterance under way is dropped with the audio.
     fn end_audio(&mut self) {
-        self.utterance = None;
-        // Its end is the dropped utterance's.
+        if let Some(hearing) = self.hearing.as_mut() {
+            hearing.drop_utterance();
+        }
+        if let Some(wake) = self.wake.as_mut() {
+            wake.reset();
+        }
         if self.detector.reset().is_some() {
             tracing::debug!("utterance dropped: the microphone stopped");
-        }
-    }
-
-    fn on_speech(&mut self, event: SpeechEvent, ending: Ending) {
-        match event {
-            SpeechEvent::Start { from, .. } => {
-                if self.gate.open() {
-                    self.utterance = Some(from);
-                    self.send(VoiceEvent::SpeechStart);
-                }
-            }
-            SpeechEvent::End { at } => {
-                if let Some(from) = self.utterance.take() {
-                    self.transcribe(from, at, ending);
-                }
-            }
-        }
-    }
-
-    /// Hands the utterance `from..at` to the recognizer, and sends what it
-    /// heard as `voice.final`.
-    fn transcribe(&mut self, from: u64, at: u64, ending: Ending) {
-        let Some(transcriber) = self.transcriber.as_mut() else {
-            tracing::debug!("utterance heard, no speech recognizer yet (JAR-96)");
-            return;
-        };
-        let mut utterance = Vec::new();
-        if let Err(error) = self.detector.history().read(from..at, &mut utterance) {
-            tracing::warn!(%error, "utterance no longer in the history");
-            return;
-        }
-        let speech_end_ms = speech_end_ms(self.detector.history().received() - at, ending);
-        match transcriber.transcribe(&utterance) {
-            Ok(Some(heard)) => self.send(VoiceEvent::Final {
-                text: heard.text,
-                lang: heard.lang,
-                speech_end_ms,
-            }),
-            Ok(None) => tracing::debug!("utterance not understood"),
-            Err(error) => tracing::warn!(%error, "speech recognition failed"),
         }
     }
 
@@ -368,52 +433,25 @@ impl Thread {
     }
 }
 
-/// When the speech ended, in milliseconds since the Unix epoch: `since`
-/// samples were read after the end the detector gave, which comes
-/// [`MIN_SILENCE`] after the speech when silence ended it, and is the
-/// speech's own end when it was cut.
-fn speech_end_ms(since: u64, ending: Ending) -> u64 {
-    let now = SystemTime::now()
+/// Now, in milliseconds since the Unix epoch: when a block was read, which
+/// `voice.final`'s end of speech counts back from.
+fn epoch_ms() -> u64 {
+    SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |elapsed| {
             u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX)
-        });
-    let silence = match ending {
-        Ending::Silence => u64::try_from(MIN_SILENCE.as_millis()).unwrap_or(0),
-        Ending::Cut => 0,
-    };
-    now.saturating_sub(since * 1_000 / u64::from(SAMPLE_RATE) + silence)
+        })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn gate(mode: VoiceMode, listen: ListenState, pressed: bool) -> Gate {
-        Gate {
-            mode,
-            listen,
-            pressed,
-        }
-    }
-
-    #[test]
-    fn a_request_counts_only_in_an_active_conversation_or_with_the_key_held() {
-        use ListenState::{Active, Idle, Paused};
-        use VoiceMode::{Listen, Muted, Ptt};
-        assert!(gate(Listen, Active, false).open());
-        assert!(!gate(Listen, Idle, false).open());
-        assert!(!gate(Listen, Paused, true).open());
-        assert!(gate(Ptt, Idle, true).open());
-        assert!(!gate(Ptt, Active, false).open());
-        assert!(!gate(Muted, Active, true).open());
-    }
-
     #[test]
     fn the_thread_reads_once_a_frame() {
         assert_eq!(
             READ_EVERY.as_micros(),
-            crate::vad::FRAME_SAMPLES as u128 * 1_000_000 / u128::from(SAMPLE_RATE)
+            crate::vad::FRAME_SAMPLES as u128 * 1_000_000 / u128::from(crate::vad::SAMPLE_RATE)
         );
     }
 
@@ -426,27 +464,8 @@ mod tests {
         );
     }
 
-    fn now_ms() -> u128 {
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_millis()
-    }
-
     #[test]
-    fn the_end_of_speech_is_before_the_silence_and_the_audio_read_since() {
-        let before = now_ms();
-        // 16 000 samples read since: 1 s, plus the 500 ms of silence.
-        let end = u128::from(speech_end_ms(16_000, Ending::Silence));
-        let after = now_ms();
-        assert!(end >= before - 1_500 && end <= after - 1_500, "{end}");
-    }
-
-    #[test]
-    fn a_cut_utterance_ends_where_the_audio_stopped() {
-        let before = now_ms();
-        let end = u128::from(speech_end_ms(16_000, Ending::Cut));
-        let after = now_ms();
-        assert!(end >= before - 1_000 && end <= after - 1_000, "{end}");
+    fn the_detector_settings_are_valid() {
+        vad_settings().check().unwrap();
     }
 }

@@ -1,0 +1,330 @@
+//! What the listening thread makes of an utterance (JAR-111): the
+//! recognizer's text, judged by the [`EchoFilter`], becomes `voice.final`
+//! and, while Jarvis speaks, `voice.bargein`.
+//!
+//! ```text
+//! SpeechDetector ──► Hearing: Endpointer (recognizer) ──► voice.final
+//!                             EchoFilter ──────────────► voice.bargein
+//! ```
+//!
+//! The recognizer is fed from a speech start only, with the audio the
+//! detector kept before it, and until the utterance ends: at rest and
+//! between utterances it costs nothing (ENF-02). It is fed while a
+//! transcript is a request (the conversation listens, or the push-to-talk
+//! key is held) and while Jarvis speaks, so a voice over his answer cuts
+//! it whatever the listening state (EF-05, §6.1).
+//!
+//! Barge-in comes from the text, as the original Kobi did
+//! (`kobi-app/src/voix.rs`, `entendu`): as soon as the text of an utterance
+//! heard over Jarvis's voice is not his own echo, Jarvis stops. Speech
+//! alone is not enough: what AEC3 leaves of his voice (ADR-0036) still
+//! reaches the speech detector.
+
+use std::time::{Duration, Instant};
+
+use jarvis_protocol::{Lang, TurnId, VoiceEvent};
+
+use crate::answer::JarvisVoice;
+use crate::echo::{EchoFilter, Heard};
+use crate::speech::{SpeechDetector, SpeechEvent};
+use crate::stt::{Block, EndpointSettings, Endpointer, SttEngine, SttError};
+use crate::vad::{SAMPLE_RATE, Vad, samples_in};
+
+/// One block the listening thread read.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Read<'a> {
+    /// The microphone, echo removed, as the detector received it.
+    pub(super) samples: &'a [f32],
+    /// The speech starts and ends the detector found in it.
+    pub(super) speech: &'a [SpeechEvent],
+    /// When it was read, in milliseconds since the Unix epoch.
+    pub(super) read_at_ms: u64,
+    /// When it was read, for the echo filter.
+    pub(super) now: Instant,
+    /// Whether a transcript is a request now: the gate is open.
+    pub(super) requests: bool,
+}
+
+/// The recognizer, the echo filter and Jarvis's voice, for the listening
+/// thread.
+pub(super) struct Hearing {
+    endpointer: Endpointer<Box<dyn SttEngine>>,
+    filter: EchoFilter,
+    /// The turn whose voice sounds: from its `tts.started` to its
+    /// `tts.ended`.
+    sounding: Option<TurnId>,
+    /// The language of what Jarvis said last: a partial text has none yet.
+    said_lang: Lang,
+    /// The recognizer is fed: an utterance is under way.
+    feeding: bool,
+    /// Samples read since the detector last heard speech while feeding.
+    quiet: u64,
+    /// Past this many quiet samples the endpointer has ended or dropped
+    /// the utterance: feeding stops.
+    quiet_limit: u64,
+    /// Where the text was last judged for a barge-in.
+    judged_at: Option<u64>,
+    /// A barge-in was sent for this utterance.
+    barged: bool,
+    /// What the endpointer was last told for the short answers (JAR-98):
+    /// `None` before the first block.
+    short_answers: Option<Option<JarvisVoice>>,
+    /// The audio read back from the history at a speech start.
+    audio: Vec<f32>,
+}
+
+impl std::fmt::Debug for Hearing {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Hearing")
+            .field("sounding", &self.sounding)
+            .field("feeding", &self.feeding)
+            .field("barged", &self.barged)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Hearing {
+    /// Hears through `engine`, ending utterances with `settings`, telling
+    /// Jarvis's echo with `filter`; a transcript without a language is in
+    /// `fallback`'s.
+    ///
+    /// # Errors
+    ///
+    /// As [`Endpointer::new`].
+    pub(super) fn new(
+        engine: Box<dyn SttEngine>,
+        settings: &EndpointSettings,
+        filter: EchoFilter,
+        fallback: Lang,
+    ) -> Result<Self, SttError> {
+        let endpointer = Endpointer::new(engine, settings, fallback)?;
+        // The endpointer ends an utterance with text `end_silence` and the
+        // detector's start delay after its speech, and drops one without
+        // text `silence_without_text` after it; the detector itself reports
+        // the end `detector_silence` late. One more frame, and it is over.
+        let longest = settings
+            .silence_without_text
+            .max(settings.end_silence + settings.detector_start)
+            + settings.detector_silence
+            + Duration::from_millis(32);
+        Ok(Self {
+            endpointer,
+            filter,
+            sounding: None,
+            said_lang: fallback,
+            feeding: false,
+            quiet: 0,
+            quiet_limit: samples_in(longest, SAMPLE_RATE).map_or(u64::MAX, |n| n as u64),
+            judged_at: None,
+            barged: false,
+            short_answers: None,
+            audio: Vec::new(),
+        })
+    }
+
+    /// Jarvis is given `text` to say for `turn_id` (`VoiceLink::speak`).
+    pub(super) fn said(&mut self, turn_id: &TurnId, text: &str, lang: Lang, now: Instant) {
+        self.said_lang = lang;
+        self.filter.said(turn_id, text, lang, now);
+    }
+
+    /// The voice of `turn_id` started sounding (`tts.started`).
+    pub(super) fn sounds(&mut self, turn_id: TurnId, now: Instant) {
+        // The turn may have ended on the core's side before its first
+        // sentence sounded: its echo is possible again.
+        self.filter.said(&turn_id, "", self.said_lang, now);
+        self.sounding = Some(turn_id);
+    }
+
+    /// The voice of `turn_id` stopped (`tts.ended`).
+    pub(super) fn silent(&mut self, turn_id: &TurnId, now: Instant) {
+        if self.sounding.as_ref() == Some(turn_id) {
+            self.sounding = None;
+        }
+        self.filter.stopped(turn_id, now);
+    }
+
+    /// The core ended `turn_id` (`VoiceLink::end_turn`): a turn whose voice
+    /// never sounded has no `tts.ended`, so its echo stops being possible
+    /// from here. One still sounding ends at its `tts.ended`.
+    pub(super) fn turn_ended(&mut self, turn_id: &TurnId, now: Instant) {
+        if self.sounding.as_ref() != Some(turn_id) {
+            self.filter.stopped(turn_id, now);
+        }
+    }
+
+    /// Reads one block: appends `voice.bargein` and `voice.final` to `out`.
+    pub(super) fn hear<V: Vad>(
+        &mut self,
+        read: &Read<'_>,
+        detector: &SpeechDetector<V>,
+        out: &mut Vec<VoiceEvent>,
+    ) {
+        if !read.requests && self.sounding.is_none() {
+            // Neither a request nor a barge-in can come of it.
+            self.drop_utterance();
+            return;
+        }
+        self.short_answers(read.requests);
+        let history = detector.history();
+        let end = history.received();
+        let block = if self.feeding {
+            Block {
+                samples: read.samples,
+                speech: read.speech,
+                end,
+                read_at_ms: read.read_at_ms,
+            }
+        } else {
+            // Fed from a speech start, with the audio kept before it.
+            let Some((at, from)) = read.speech.iter().enumerate().find_map(|(i, event)| {
+                matches!(event, SpeechEvent::Start { .. }).then_some((i, *event))
+            }) else {
+                return;
+            };
+            let SpeechEvent::Start { from, .. } = from else {
+                return;
+            };
+            self.audio.clear();
+            if let Err(error) = history.read(from.max(history.oldest())..end, &mut self.audio) {
+                tracing::warn!(%error, "utterance no longer in the history");
+                return;
+            }
+            self.endpointer.reset();
+            self.feeding = true;
+            self.quiet = 0;
+            self.judged_at = None;
+            self.barged = false;
+            Block {
+                samples: &self.audio,
+                speech: &read.speech[at..],
+                end,
+                read_at_ms: read.read_at_ms,
+            }
+        };
+        let samples = block.samples.len() as u64;
+        match self.endpointer.accept(&block) {
+            Ok(Some(event)) => {
+                self.judge_final(event, read, out);
+                self.judged_at = None;
+                self.barged = false;
+            }
+            Ok(None) => self.judge_partial(read.now, out),
+            Err(error) => tracing::warn!(%error, "speech recognition failed"),
+        }
+        if detector.is_speaking() {
+            self.quiet = 0;
+        } else {
+            self.quiet += samples;
+            if self.quiet > self.quiet_limit {
+                self.drop_utterance();
+            }
+        }
+    }
+
+    /// The audio stops where the detector's history ends, read at
+    /// `read_at_ms` (the push-to-talk key was released): the utterance
+    /// under way ends there.
+    pub(super) fn finish<V: Vad>(
+        &mut self,
+        detector: &SpeechDetector<V>,
+        read_at_ms: u64,
+        now: Instant,
+        out: &mut Vec<VoiceEvent>,
+    ) {
+        if !std::mem::take(&mut self.feeding) {
+            return;
+        }
+        match self
+            .endpointer
+            .finish(detector.history().received(), read_at_ms)
+        {
+            Ok(Some(event)) => {
+                let read = Read {
+                    samples: &[],
+                    speech: &[],
+                    read_at_ms,
+                    now,
+                    requests: true,
+                };
+                self.judge_final(event, &read, out);
+            }
+            Ok(None) => tracing::debug!("utterance without text dropped"),
+            Err(error) => tracing::warn!(%error, "speech recognition failed"),
+        }
+    }
+
+    /// Stops feeding the recognizer and forgets the utterance under way:
+    /// the audio stopped, or nothing can come of it.
+    pub(super) fn drop_utterance(&mut self) {
+        if std::mem::take(&mut self.feeding) {
+            self.endpointer.reset();
+        }
+    }
+
+    /// Short answers said alone are recovered (JAR-98): « stop » while
+    /// Jarvis's voice sounds, « oui », « non » and « stop » once it has
+    /// finished, while a transcript is a request.
+    fn short_answers(&mut self, requests: bool) {
+        let voice = if self.sounding.is_some() {
+            Some(JarvisVoice::Speaking)
+        } else {
+            requests.then_some(JarvisVoice::Finished)
+        };
+        if self.short_answers != Some(voice) {
+            self.short_answers = Some(voice);
+            self.endpointer.recover_short_answers(voice);
+        }
+    }
+
+    /// While Jarvis's voice sounds, a text that is not his echo cuts it,
+    /// once per utterance.
+    fn judge_partial(&mut self, now: Instant, out: &mut Vec<VoiceEvent>) {
+        if self.barged || self.sounding.is_none() {
+            return;
+        }
+        let at = self.endpointer.heard_at();
+        if at.is_none() || at == self.judged_at {
+            return;
+        }
+        self.judged_at = at;
+        // A partial text has no language yet: Jarvis's echo would be in his.
+        if self
+            .filter
+            .judge(&self.endpointer.heard(), self.said_lang, now)
+            == Heard::User
+        {
+            self.barge_in(out);
+        }
+    }
+
+    /// The utterance ended: the user's words cut Jarvis if he still speaks,
+    /// and are a request if the gate is open; his echo is dropped.
+    fn judge_final(&mut self, event: VoiceEvent, read: &Read<'_>, out: &mut Vec<VoiceEvent>) {
+        let VoiceEvent::Final { text, lang, .. } = &event else {
+            return;
+        };
+        match self.filter.judge(text, *lang, read.now) {
+            // Never the transcript: it is what was said (ENF-10).
+            Heard::Echo => tracing::debug!("Jarvis's own voice heard, dropped"),
+            Heard::Nothing => tracing::debug!("transcript without words dropped"),
+            Heard::User => {
+                if self.sounding.is_some() && !self.barged {
+                    self.barge_in(out);
+                }
+                if read.requests {
+                    out.push(event);
+                }
+            }
+        }
+    }
+
+    fn barge_in(&mut self, out: &mut Vec<VoiceEvent>) {
+        self.barged = true;
+        tracing::debug!("the user speaks over Jarvis");
+        out.push(VoiceEvent::BargeIn);
+    }
+}
+
+#[cfg(test)]
+mod tests;

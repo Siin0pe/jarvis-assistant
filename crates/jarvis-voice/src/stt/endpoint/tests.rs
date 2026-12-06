@@ -457,4 +457,53 @@ fn a_failed_short_transcription_drops_the_utterance_and_the_stream() {
     assert_eq!(errors, 1);
     assert_eq!(endpointer.engine().resets(), 1);
     assert_eq!(endpointer.engine().short_takes().len(), 1);
+#[test]
+fn the_text_heard_so_far_is_read_while_the_utterance_goes_on() {
+    // Words every 300 ms from 0.5 s: two words by 0.85 s, no end yet.
+    let stt = engine(
+        vec![utterance("attends une seconde", Some(Lang::Fr), 500)],
+        300,
+        10_000,
+    );
+    let mut endpointer = endpointer(stt, Lang::Fr);
+    assert_eq!(
+        (endpointer.heard_at(), endpointer.heard()),
+        (None, String::new())
+    );
+    let finals = run(&mut endpointer, 0, 850, &[start(400)]);
+    assert!(finals.is_empty());
+    assert_eq!(endpointer.heard(), "attends une");
+    // The text last changed on the block that gave the second word.
+    assert_eq!(endpointer.heard_at(), Some(810 * MS));
+    endpointer.reset();
+    assert_eq!(
+        (endpointer.heard_at(), endpointer.heard()),
+        (None, String::new())
+    );
+}
+
+#[test]
+fn a_released_key_closes_the_utterance_where_the_audio_stopped() {
+    let stt = engine(
+        vec![utterance("allume la lampe", Some(Lang::Fr), 500)],
+        300,
+        10_000,
+    );
+    let mut endpointer = endpointer(stt, Lang::En);
+    // The key is released at 1.2 s, long before the recognizer's own end.
+    assert!(run(&mut endpointer, 0, 1_200, &[start(400)]).is_empty());
+    let closed = endpointer.finish(1_200 * MS, T0 + 1_200).unwrap();
+    assert_eq!(closed, Some(fin("allume la lampe", Lang::Fr, 1_200)));
+    // Nothing is left for the next utterance.
+    assert_eq!(endpointer.heard(), "");
+}
+
+#[test]
+fn a_released_key_with_no_speech_gives_nothing() {
+    let stt = engine(vec![utterance("rien", None, 500)], 300, 10_000);
+    let mut endpointer = endpointer(stt, Lang::Fr);
+    assert_eq!(endpointer.finish(0, T0).unwrap(), None);
+    // Audio without speech: no start from the detector.
+    assert!(run(&mut endpointer, 0, 300, &[]).is_empty());
+    assert_eq!(endpointer.finish(300 * MS, T0 + 300).unwrap(), None);
 }

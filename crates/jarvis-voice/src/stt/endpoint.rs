@@ -296,6 +296,30 @@ impl<E: SttEngine> Endpointer<E> {
         self.fresh = true;
     }
 
+    /// Where the text of the utterance under way last changed (a position
+    /// counted as [`Block::end`]), `None` before its first word: the
+    /// listening thread reads [`heard`](Self::heard) again only when it
+    /// moves (barge-in, JAR-111).
+    #[must_use]
+    pub const fn heard_at(&self) -> Option<u64> {
+        self.utterance.text_at
+    }
+
+    /// The text of the utterance under way so far: its final pieces, then
+    /// the partial text that follows them.
+    #[must_use]
+    pub fn heard(&self) -> String {
+        let u = &self.utterance;
+        let mut text = u.finals.join(" ");
+        if !u.partial.is_empty() {
+            if !text.is_empty() {
+                text.push(' ');
+            }
+            text.push_str(&u.partial);
+        }
+        text
+    }
+
     /// The recognizer it feeds.
     #[must_use]
     pub const fn engine(&self) -> &E {
@@ -419,8 +443,39 @@ impl<E: SttEngine> Endpointer<E> {
         }
     }
 
+    /// The audio stops at `end`, read at `read_at_ms` (the push-to-talk
+    /// key was released): closes the utterance under way at once, its
+    /// speech ending where the audio stopped, and gives its `voice.final`
+    /// when the recognizer heard words in it. The next block opens a new
+    /// utterance.
+    ///
+    /// # Errors
+    ///
+    /// The engine's error; the utterance is then dropped.
+    pub fn finish(&mut self, end: u64, read_at_ms: u64) -> Result<Option<VoiceEvent>, SttError> {
+        if self.fresh || self.utterance.start.is_none() {
+            // No speech was fed: nothing to say.
+            self.reset();
+            return Ok(None);
+        }
+        self.utterance.speaking = false;
+        let block = Block {
+            samples: &[],
+            speech: &[],
+            end,
+            read_at_ms,
+        };
+        let closed = self.close(end, &block);
+        self.reset();
+        match closed? {
+            VoiceEvent::Final { text, .. } if text.is_empty() => Ok(None),
+            event => Ok(Some(event)),
+        }
+    }
+
     /// Flushes the recognizer and gives the utterance's `voice.final`. The
-    /// utterance has text: [`ending`](Self::ending) closes no other.
+    /// utterance has text, but for [`finish`](Self::finish), whose caller
+    /// drops an empty one.
     fn close(&mut self, end: u64, block: &Block<'_>) -> Result<VoiceEvent, SttError> {
         let flushed = self.engine.finish();
         let next = Utterance::opened_at(block.end, self.utterance.speaking);

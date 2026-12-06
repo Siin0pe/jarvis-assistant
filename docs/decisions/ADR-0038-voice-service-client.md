@@ -1,6 +1,6 @@
 # ADR-0038: The voice service behind `VoiceLink`, started beside the model
 
-- Status: Proposed
+- Status: Proposed; point 6 superseded by [ADR-0041](ADR-0041-listening-thread-recognizer-and-barge-in.md)
 - Date: 2026-12-06
 - Ticket: JAR-110 (parent JAR-16)
 - Supersedes: in [ADR-0022](ADR-0022-composition-root.md), the voice's stand-in `NoVoice` (point 3)

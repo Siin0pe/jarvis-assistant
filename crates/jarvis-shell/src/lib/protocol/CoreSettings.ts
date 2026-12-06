@@ -62,7 +62,7 @@ voiceOutput: boolean,
  * microphone while it speaks, `true` by default. Off for hardware it
  * does not suit, such as a headset or a device that cancels echo
  * itself. Read by the listening thread, which runs the canceller
- * (JAR-15): until it exists, the value is kept and has no effect.
+ * (JAR-111).
  */
 echoCancellation: boolean, 
 /**
