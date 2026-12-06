@@ -138,4 +138,4 @@ Through the queue, a sentence is spoken once it is wholly generated: the `TtsEng
   - French keeps a voice the build runs;
   - English gets « voice unavailable » at start (`VoiceSetupError::Engine`), as it got « no voice » before.
 - **int8 on machines with AVX2** needs a release built for `x86-64-v3`, since xn chooses its int8 kernels at compile time (ADR-0042, point 4): a packaging choice for JAR-35 to JAR-37.
-- **The `paste` advisory** (RUSTSEC-2024-0436, unmaintained), pulled in by `pulp` and `tokenizers`, needs an exception in `deny.toml` that the human has to agree to.
+- **`paste`** (RUSTSEC-2024-0436, unmaintained) came in through `pulp`, `xn-gemm` and `tokenizers`; no stable release of them drops it. The human refused an exception, so these crates are vendored with `pastey` instead (ADR-0042, `vendor/README.md`). Their copies go when upstream releases drop `paste`.

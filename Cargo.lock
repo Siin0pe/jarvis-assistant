@@ -3940,12 +3940,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "paste"
-version = "1.0.15"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "57c0d7b74b563b49d38dae00a0c37d4d6de9b432382b2892f0574ddcae73fd0a"
-
-[[package]]
 name = "pastey"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4221,14 +4215,12 @@ dependencies = [
 [[package]]
 name = "pulp"
 version = "0.22.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "046aa45b989642ec2e4717c8e72d677b13edd831a4d3b6cf37d9a3e54912496a"
 dependencies = [
  "bytemuck",
  "cfg-if",
  "libm",
  "num-complex",
- "paste",
+ "pastey",
  "pulp-wasm-simd-flag",
  "raw-cpuid",
  "reborrow",
@@ -5907,8 +5899,6 @@ checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
 [[package]]
 name = "tokenizers"
 version = "0.23.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7afbf6e88718afcc138bad01d6ccc3051dbbc3b2ce9793d8b8a3aeb610969cfc"
 dependencies = [
  "ahash",
  "compact_str",
@@ -5922,7 +5912,7 @@ dependencies = [
  "log",
  "macro_rules_attribute",
  "monostate",
- "paste",
+ "pastey",
  "rand 0.9.5",
  "rayon",
  "rayon-cond",
@@ -7191,13 +7181,10 @@ dependencies = [
 [[package]]
 name = "xn-gemm"
 version = "0.20.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0f5bcb177032cca83eb7aae3de9d6fa9cc5cbb29a0090bb07ef8880cf82e3c7d"
 dependencies = [
  "dyn-stack",
  "num-complex",
  "num-traits",
- "paste",
  "raw-cpuid",
  "seq-macro",
  "xn-gemm-c32",
@@ -7211,13 +7198,11 @@ dependencies = [
 [[package]]
 name = "xn-gemm-c32"
 version = "0.20.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9137ec88a81f5510045a45b1d5fce27b67f9748b8d83400b39163a51ecae6f04"
 dependencies = [
  "dyn-stack",
  "num-complex",
  "num-traits",
- "paste",
+ "pastey",
  "raw-cpuid",
  "seq-macro",
  "xn-gemm-common",
@@ -7226,13 +7211,11 @@ dependencies = [
 [[package]]
 name = "xn-gemm-c64"
 version = "0.20.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e9ab9a0de939c339098e4b20da0aa863f66dfbf1a4b0396dff9a13645443d510"
 dependencies = [
  "dyn-stack",
  "num-complex",
  "num-traits",
- "paste",
+ "pastey",
  "raw-cpuid",
  "seq-macro",
  "xn-gemm-common",
@@ -7241,8 +7224,6 @@ dependencies = [
 [[package]]
 name = "xn-gemm-common"
 version = "0.20.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c22f986c37636c5cbc0a6b4e120a5315ef8ba25615504c554a075e3b3286f642"
 dependencies = [
  "bytemuck",
  "dyn-stack",
@@ -7251,7 +7232,7 @@ dependencies = [
  "num-complex",
  "num-traits",
  "once_cell",
- "paste",
+ "pastey",
  "pulp",
  "raw-cpuid",
  "rayon",
@@ -7262,14 +7243,11 @@ dependencies = [
 [[package]]
 name = "xn-gemm-f16"
 version = "0.20.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c971a82caab9a5960a7c3a6c32bf0c5b6bf5b76492f403997825a4d308b7f233"
 dependencies = [
  "dyn-stack",
  "half",
  "num-complex",
  "num-traits",
- "paste",
  "raw-cpuid",
  "rayon",
  "seq-macro",
@@ -7280,13 +7258,10 @@ dependencies = [
 [[package]]
 name = "xn-gemm-f32"
 version = "0.20.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "56b8b45a6a11b6d9fedcea8be60bb175c1278170484e7956b29bae507e3c3039"
 dependencies = [
  "dyn-stack",
  "num-complex",
  "num-traits",
- "paste",
  "raw-cpuid",
  "seq-macro",
  "xn-gemm-common",
@@ -7295,13 +7270,10 @@ dependencies = [
 [[package]]
 name = "xn-gemm-f64"
 version = "0.20.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2be9f43b557116575751164c7ce2c9e1a7a5bde9e944843bf87ca3314da7eb41"
 dependencies = [
  "dyn-stack",
  "num-complex",
  "num-traits",
- "paste",
  "raw-cpuid",
  "seq-macro",
  "xn-gemm-common",

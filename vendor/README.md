@@ -1,6 +1,6 @@
 # Vendored code
 
-Code copied into this repository instead of depended on, because the version Jarvis needs is not on crates.io and `deny.toml` refuses git dependencies (ADR-0042). These folders stay out of the workspace (`exclude` in the root `Cargo.toml`): workspace members use them as path dependencies, and the workspace's lints and the file-length check do not apply to them. The code stays as upstream wrote it, apart from the changes listed below, each also marked « Jarvis: » in the code.
+Code copied into this repository instead of depended on, because the version Jarvis needs is not on crates.io and `deny.toml` refuses git dependencies, or because the published version depends on an unmaintained crate (ADR-0042). These folders stay out of the workspace (`exclude` in the root `Cargo.toml`): workspace members use them as path dependencies, and the workspace's lints and the file-length check do not apply to them. The code stays as upstream wrote it, apart from the changes listed below, each also marked « Jarvis: » in the code.
 
 To update a folder: copy the new upstream commit over it, apply the changes below again, update the commit here and in its `Cargo.toml`, and check `cargo deny check` and the MSRV.
 
@@ -39,3 +39,20 @@ To update a folder: copy the new upstream commit over it, apply the changes belo
   - **`model.rs`**:
     - Cloning a voice from a recording is left out: it needs the gated weights and an audio decoder. `get_state_for_audio_prompt` loads voice states only, predefined or exported.
     - The code this leaves unused is marked `#[expect(dead_code)]`, or `#[allow(dead_code)]` for the `encoder` field, which Rust 1.92 does not report as dead.
+
+## Crates of crates.io without `paste`: `pulp/`, `xn-gemm/`, `tokenizers/`
+
+`paste` is unmaintained ([RUSTSEC-2024-0436](https://rustsec.org/advisories/RUSTSEC-2024-0436)). On 2026-12-06 no published stable version of these crates had left it: `pulp` uses it from 0.22.1 to 0.22.3, the latest; `xn-gemm` 0.20.2 is its latest; only the release candidates of `tokenizers` 1.0 drop it. The human chose to update them ourselves (ADR-0042). Each crate is copied from its crates.io package at the version `Cargo.lock` had, and takes [`pastey`](https://github.com/as1100k/pastey) 0.2.3 (MIT OR Apache-2.0), the maintained fork of `paste` with the same macro, in place of `paste`. They keep their names and versions and replace the crates.io ones through `[patch.crates-io]` in the root `Cargo.toml`. `cargo tree -i paste` is empty.
+
+| Folder | Crate and version | Upstream commit (`.cargo_vcs_info.json`) | License |
+|---|---|---|---|
+| `pulp/` | `pulp` 0.22.3 | [sarah-quinones/pulp](https://github.com/sarah-quinones/pulp) `5eb07fd7b68edf0a5e19f71737d315f72a510295` | MIT |
+| `xn-gemm/xn-gemm*/` | `xn-gemm`, `xn-gemm-common`, `-c32`, `-c64`, `-f16`, `-f32`, `-f64` 0.20.2 | [gradium-ai/gemm](https://github.com/gradium-ai/gemm) `f74bc3c2b5c668d9de964b8f4f6151bff97d0f21` | MIT |
+| `tokenizers/` | `tokenizers` 0.23.2 | [huggingface/tokenizers](https://github.com/huggingface/tokenizers) `88a4498ad4ea1a9487b0a9b0ff881383fd5a06a3` | Apache-2.0 |
+
+- **Copied**: the package's `Cargo.toml` (as cargo normalized it for crates.io), `LICENSE`, `README.md`, `src/`, and `build.rs` for `pulp`.
+- **Left out**: benches, examples, tests, and their entries and dev-dependencies in `Cargo.toml`.
+- **Changed**, each marked « Jarvis: »:
+  - `Cargo.toml`: `pastey = "0.2.3"` in place of `paste = "1"`, in `pulp`, `xn-gemm-common`, `xn-gemm-c32`, `xn-gemm-c64` (whose `gemm_cplx_def!` call expands to `paste!`) and `tokenizers`. `xn-gemm`, `-f16`, `-f32`, `-f64` declared `paste` without using it: the dependency is removed.
+  - Source: `paste::paste!` and `use paste::paste` become `pastey::paste!` and `use pastey::paste`: `pulp/src/lib.rs` (one import for its 80 uses), `xn-gemm-common/src/gemm.rs` (one), `tokenizers/src/utils/mod.rs` (two).
+- **To update**: when a release of these crates drops `paste` (`pulp`, `xn-gemm`, or `tokenizers` 1.0 once stable), remove the folder and its `[patch.crates-io]` line. Until then, a version bump copies the new package and applies the same change.
