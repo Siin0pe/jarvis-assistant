@@ -1,6 +1,6 @@
 //! The voice's events (spec §6.1, §6.2): the wake word wakes Jarvis, a
-//! spoken request starts a turn, « stop » or a barge-in ends it, « pause »
-//! and « au revoir » pause or end the conversation, and the speech state and
+//! spoken request starts a turn or runs a direct command (`direct.rs`), a
+//! barge-in ends the turn, and the speech state and
 //! the first word heard (ENF-01) come from `tts.started` / `tts.ended`.
 //!
 //! Out of a conversation that listens, only the wake word counts (EF-25): a
@@ -9,11 +9,10 @@
 
 use std::sync::{Arc, Weak};
 
-use jarvis_protocol::{Event, UserInput, VoiceEvent};
+use jarvis_protocol::{Event, VoiceEvent};
 use tokio::task::JoinHandle;
 
 use super::Orchestrator;
-use crate::DirectCommand;
 use crate::listen::WakeSource;
 
 impl Orchestrator {
@@ -50,22 +49,7 @@ impl Orchestrator {
                 lang,
                 speech_end_ms,
             } => {
-                match DirectCommand::recognize(&text) {
-                    // Never sent to the model: it would answer « stop » with
-                    // a sentence.
-                    Some(DirectCommand::Interrupt) => self.interrupt_current().await,
-                    Some(DirectCommand::Pause) => {
-                        self.listen.pause().await;
-                    }
-                    Some(DirectCommand::EndSession) => self.end_conversation().await,
-                    // The other commands still go to the model until they
-                    // are run: JAR-107 (follow-up window), JAR-114 (repeat,
-                    // shorter, yes / no).
-                    _ => {
-                        self.start(UserInput::Voice { text, lang }, Some(speech_end_ms))
-                            .await;
-                    }
-                }
+                self.on_said(text, lang, speech_end_ms).await;
             }
             VoiceEvent::BargeIn => self.interrupt_current().await,
             VoiceEvent::TtsStarted { turn_id } => {

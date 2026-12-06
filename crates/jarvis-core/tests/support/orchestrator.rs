@@ -15,14 +15,15 @@ use std::time::Duration;
 use async_trait::async_trait;
 use futures::stream::{self, BoxStream, StreamExt};
 use jarvis_core::{
-    AgentLoop, Clock, EventBus, Orchestrator, OrchestratorConfig, OrchestratorPorts, Profiles,
-    SessionManager,
+    AgentLoop, Cards, Clock, EventBus, Orchestrator, OrchestratorConfig, OrchestratorPorts,
+    Profiles, SessionManager, SpokenAnswer,
 };
 use jarvis_protocol::mock::{MockSessionStore, MockSettingsStore, MockVoiceLink};
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Engine, EngineError, EngineEvent, Event, EventEnvelope,
     Lang, ListenState, ModelProfile, ModelProfileId, PluginEngineSpec, PluginId,
-    PluginNoticeMessage, TurnContext, TurnId, TurnStatus, UserInput, VoiceEvent, VoiceLink,
+    PluginNoticeMessage, TurnContext, TurnId, TurnStatus, UserDecision, UserInput, VoiceEvent,
+    VoiceLink,
 };
 use tokio::sync::{broadcast, mpsc};
 use tokio_util::sync::CancellationToken;
@@ -97,6 +98,7 @@ pub(crate) fn setup_with<V: VoiceLink + 'static>(
             engine: Arc::new(engine),
             voice: voice.clone(),
             profiles: profiles.clone(),
+            cards: Arc::new(FakeCards::default()),
             settings: settings.clone(),
             sessions: sessions.clone(),
             clock: Arc::new(FixedClock),
@@ -161,11 +163,26 @@ pub(crate) fn setup_engine_recording(
     voice_output: bool,
     sessions: Arc<SessionManager>,
 ) -> Arc<Orchestrator> {
+    let cards = Arc::new(FakeCards::default());
+    setup_engine_with_cards(engine, voice, bus, voice_output, sessions, cards)
+}
+
+/// An orchestrator over `engine` and `voice`, publishing on `bus`,
+/// recording through `sessions`, its validation cards `cards`.
+pub(crate) fn setup_engine_with_cards(
+    engine: Arc<dyn Engine>,
+    voice: Arc<MockVoiceLink>,
+    bus: EventBus,
+    voice_output: bool,
+    sessions: Arc<SessionManager>,
+    cards: Arc<FakeCards>,
+) -> Arc<Orchestrator> {
     Arc::new(Orchestrator::new(
         OrchestratorPorts {
             engine,
             voice,
             profiles: Arc::new(FakeProfiles::new()),
+            cards,
             settings: Arc::new(MockSettingsStore::new(voice_output)),
             sessions,
             clock: Arc::new(FixedClock),
@@ -273,6 +290,35 @@ pub(crate) async fn wake(
     assert_eq!(orchestrator.listen_state(), ListenState::Active);
 }
 
+/// Says `text` in `lang` and waits for the turn it starts to end.
+pub(crate) async fn spoken_turn(s: &mut Setup, text: &str, lang: Lang) -> TurnId {
+    s.voice.emit(said(text, lang));
+    let started = next(&mut s.events).await;
+    assert_eq!(
+        started.event,
+        Event::TurnStarted {
+            input: UserInput::Voice {
+                text: text.into(),
+                lang
+            }
+        }
+    );
+    let turn_id = started.turn_id.unwrap();
+    until_ended(&mut s.events, &turn_id).await;
+    turn_id
+}
+
+/// Waits until `done` holds, for 5 s at most.
+pub(crate) async fn eventually(done: impl Fn() -> bool) {
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while !done() {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("never happened");
+}
+
 /// The next event, within 5 s.
 pub(crate) async fn next(events: &mut broadcast::Receiver<EventEnvelope>) -> EventEnvelope {
     tokio::time::timeout(Duration::from_secs(5), events.recv())
@@ -371,5 +417,36 @@ impl Profiles for FakeProfiles {
         })?;
         *self.active.lock() = found;
         Ok(())
+    }
+}
+
+/// Validation cards a test opens for a turn; records each decision.
+#[derive(Default)]
+pub(crate) struct FakeCards {
+    open: Mutex<Option<TurnId>>,
+    decided: Mutex<Vec<(TurnId, UserDecision)>>,
+}
+
+impl FakeCards {
+    /// Opens a card for `turn_id`.
+    pub(crate) fn open(&self, turn_id: TurnId) {
+        *self.open.lock() = Some(turn_id);
+    }
+
+    /// The decisions made, in order.
+    pub(crate) fn decided(&self) -> Vec<(TurnId, UserDecision)> {
+        self.decided.lock().clone()
+    }
+}
+
+impl Cards for FakeCards {
+    fn decide_open(&self, turn_id: &TurnId, decision: UserDecision) -> SpokenAnswer {
+        let mut open = self.open.lock();
+        if open.as_ref() != Some(turn_id) {
+            return SpokenAnswer::NoCard;
+        }
+        *open = None;
+        self.decided.lock().push((turn_id.clone(), decision));
+        SpokenAnswer::Decided
     }
 }

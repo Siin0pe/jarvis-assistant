@@ -166,6 +166,7 @@ impl Jarvis {
                 engine: Arc::new(engine),
                 voice: Arc::clone(&voice) as Arc<dyn VoiceLink>,
                 profiles: Arc::clone(&profiles) as Arc<dyn Profiles>,
+                cards: Arc::new(permissions.clone()),
                 settings: Arc::clone(&store) as Arc<dyn SettingsStore>,
                 sessions: Arc::clone(&sessions),
                 clock: Arc::new(SystemClock),

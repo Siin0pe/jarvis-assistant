@@ -25,6 +25,10 @@ export const ALLOWED = [
     reason: "card.rs is `impl PermissionGate` split by domain: it imports the gate's type only",
   },
   {
+    modules: ["jarvis_core::orchestrator", "jarvis_core::orchestrator::direct"],
+    reason: "direct.rs is `impl Orchestrator` split by domain (the direct commands, JAR-114): it imports the orchestrator's type only",
+  },
+  {
     modules: ["jarvis_storage::database", "jarvis_storage::database::history"],
     reason: "history.rs is `impl Database` split by domain: it imports the type and its sibling sql",
   },

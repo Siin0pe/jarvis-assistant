@@ -19,6 +19,7 @@ use crate::sessions::SessionManager;
 
 mod commands;
 mod config;
+mod direct;
 mod ports;
 mod sessions;
 mod settings;
@@ -29,7 +30,7 @@ mod voice;
 mod wait;
 
 pub use config::OrchestratorConfig;
-pub use ports::{OrchestratorPorts, Profiles};
+pub use ports::{Cards, OrchestratorPorts, Profiles, SpokenAnswer};
 use state::Shared;
 
 /// Conducts the turns of one session.
@@ -50,6 +51,7 @@ pub struct Orchestrator {
     voice: Arc<dyn VoiceLink>,
     listen: ListenController,
     profiles: Arc<dyn Profiles>,
+    cards: Arc<dyn Cards>,
     settings: Arc<dyn SettingsStore>,
     sessions: Arc<SessionManager>,
     bus: EventBus,
@@ -91,6 +93,7 @@ impl Orchestrator {
             engine,
             voice,
             profiles,
+            cards,
             settings,
             sessions,
             clock,
@@ -102,6 +105,7 @@ impl Orchestrator {
             engine,
             voice,
             profiles,
+            cards,
             settings,
             sessions,
             bus,
@@ -184,6 +188,17 @@ impl Orchestrator {
     /// Starts a turn, after interrupting the running one. `speech_end_ms`
     /// is when a spoken request ended, for its first word (ENF-01).
     async fn start(&self, input: UserInput, speech_end_ms: Option<u64>) -> TurnId {
+        self.start_with(input, speech_end_ms, None).await
+    }
+
+    /// [`start`](Self::start), with `instruction` added to the system
+    /// prompt of this turn only (« plus court », JAR-114).
+    async fn start_with(
+        &self,
+        input: UserInput,
+        speech_end_ms: Option<u64>,
+        instruction: Option<&'static str>,
+    ) -> TurnId {
         // Held while one turn replaces another: the wait inside is the end
         // of an interrupted turn, which the engine bounds (200 ms, ADR-0016).
         let mut running = self.running.lock().await;
@@ -191,7 +206,16 @@ impl Orchestrator {
             self.stop(previous).await;
         }
         let profile = self.profiles.active();
-        let context = self.shared.lock().begin(input, profile, speech_end_ms);
+        let mut context = self.shared.lock().begin(input, profile, speech_end_ms);
+        // Read in the history this turn gets: a session closed meanwhile
+        // leaves no answer to shorten.
+        let answered = context
+            .history
+            .iter()
+            .any(|turn| !turn.output.trim().is_empty());
+        context
+            .extra_context
+            .extend(instruction.filter(|_| answered).map(str::to_owned));
         let turn_id = context.turn.id.clone();
         let lang = context.turn.lang;
         // A request is an exchange: the automatic pause counts from it.
@@ -235,6 +259,17 @@ impl Orchestrator {
             task,
         });
         turn_id
+    }
+
+    /// The id of the turn that runs, `None` once it ended: an ended turn
+    /// stays in `running` until the next one replaces it.
+    async fn running_turn(&self) -> Option<TurnId> {
+        self.running
+            .lock()
+            .await
+            .as_ref()
+            .filter(|current| !current.task.is_finished())
+            .map(|current| current.turn_id.clone())
     }
 
     /// Interrupts whatever turn runs (barge-in, « stop », a profile

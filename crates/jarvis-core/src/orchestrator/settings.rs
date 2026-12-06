@@ -51,11 +51,7 @@ impl Orchestrator {
         self.bus.notify(
             NoticeLevel::Warning,
             not_recorded(language, enabled),
-            if enabled {
-                Delivery::Spoken
-            } else {
-                Delivery::Shown
-            },
+            Delivery::as_answers(enabled),
         );
     }
 

@@ -1,0 +1,202 @@
+//! The direct commands of a spoken request (JAR-114): what
+//! [`DirectCommand::recognize`] finds runs here, without the model, and
+//! anything else starts a turn.
+//!
+//! « stop » cuts the voice and the turn (EF-05); « pause » pauses listening
+//! (EF-26); « au revoir » ends the conversation (EF-27); « répète » says the
+//! last answer again; « plus court » starts a turn that asks the model for a
+//! shorter version of it; « oui » and « non » answer the card the running
+//! turn waits on (ADR-0010), for the calls exactly as the card shows them;
+//! a « oui » to a card that names untrusted sources is asked on screen
+//! (ADR-0030).
+//! A short ready-made phrase confirms what the user cannot see happen, in
+//! the language they spoke.
+
+use jarvis_protocol::{Lang, NoticeLevel, TurnId, UserDecision, UserInput};
+use uuid::Uuid;
+
+use super::Orchestrator;
+use super::ports::SpokenAnswer;
+use super::speech::SpeechFilter;
+use crate::DirectCommand;
+use crate::events::Delivery;
+use crate::sentence::SentenceSplitter;
+
+/// What the model reads, in the system prompt, of a turn started by « plus
+/// court »: the user's words stay the request.
+pub(super) const SHORTER: &str = "The user asks for a shorter version of your last answer: \
+     say it again in one or two short sentences, without anything new.";
+
+/// Who handles a spoken request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Handled {
+    /// A direct command, run without the model.
+    Here,
+    /// The model: a turn starts, with the instruction it adds to the
+    /// system prompt, if any.
+    ByTheModel(Option<&'static str>),
+}
+
+/// A ready-made phrase that confirms a direct command.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Confirmation {
+    /// « pause »: listening stopped, the conversation is kept.
+    Paused,
+    /// « au revoir »: the conversation ended.
+    Goodbye,
+    /// « répète » or « plus court » before any answer.
+    NothingSaid,
+    /// « répète » while a turn runs.
+    StillAnswering,
+    /// « oui » to a card that names untrusted sources (ADR-0030).
+    OnScreen,
+}
+
+impl Confirmation {
+    fn text(self, lang: Lang) -> &'static str {
+        match (self, lang) {
+            (Self::Paused, Lang::Fr) => "Je me mets en pause.",
+            (Self::Paused, Lang::En) => "Pausing.",
+            (Self::Goodbye, Lang::Fr) => "Au revoir.",
+            (Self::Goodbye, Lang::En) => "Goodbye.",
+            (Self::NothingSaid, Lang::Fr) => "Je n'ai encore rien répondu.",
+            (Self::NothingSaid, Lang::En) => "I haven't answered anything yet.",
+            (Self::StillAnswering, Lang::Fr) => "Je n'ai pas fini de répondre.",
+            (Self::StillAnswering, Lang::En) => "I'm not done answering yet.",
+            (Self::OnScreen, Lang::Fr) => {
+                "Cette étape suit un contenu venu de l'extérieur : confirme-la à l'écran."
+            }
+            (Self::OnScreen, Lang::En) => {
+                "This step follows content from outside: please confirm it on screen."
+            }
+        }
+    }
+}
+
+impl Orchestrator {
+    /// A request said in `lang`, its speech ended at `speech_end_ms`: a
+    /// direct command runs at once, anything else goes to the model.
+    pub(super) async fn on_said(&self, text: String, lang: Lang, speech_end_ms: u64) {
+        let handled = match DirectCommand::recognize(&text) {
+            None => Handled::ByTheModel(None),
+            Some(command) => {
+                // Never the transcript: it is what the user said (ENF-10).
+                tracing::debug!(?command, "direct command");
+                self.run(command, lang).await
+            }
+        };
+        if let Handled::ByTheModel(instruction) = handled {
+            self.start_with(
+                UserInput::Voice { text, lang },
+                Some(speech_end_ms),
+                instruction,
+            )
+            .await;
+        }
+    }
+
+    /// Runs `command`, said in `lang`, or says that the model handles it.
+    async fn run(&self, command: DirectCommand, lang: Lang) -> Handled {
+        match command {
+            // Never sent to the model: it would answer « stop » with a
+            // sentence.
+            DirectCommand::Interrupt => self.interrupt_current().await,
+            DirectCommand::Pause => {
+                self.listen.pause().await;
+                self.confirm(Confirmation::Paused, lang);
+            }
+            DirectCommand::EndSession => {
+                self.end_conversation().await;
+                self.confirm(Confirmation::Goodbye, lang);
+            }
+            DirectCommand::Repeat => self.repeat(lang).await,
+            DirectCommand::Shorter => {
+                if self.shared.lock().session.has_answer() {
+                    return Handled::ByTheModel(Some(SHORTER));
+                }
+                self.confirm(Confirmation::NothingSaid, lang);
+            }
+            DirectCommand::Yes | DirectCommand::No => {
+                let decision = match command {
+                    DirectCommand::Yes => UserDecision::AllowOnce,
+                    _ => UserDecision::Deny,
+                };
+                match self.decide_card(decision).await {
+                    // No turn runs: « oui » answers what Jarvis asked, the
+                    // model reads it.
+                    None => return Handled::ByTheModel(None),
+                    Some(SpokenAnswer::Decided) => {}
+                    Some(SpokenAnswer::OnScreenOnly) => {
+                        self.confirm(Confirmation::OnScreen, lang);
+                    }
+                    // A card answered already, or the next one not open yet:
+                    // a new turn would cut the running one and its approved
+                    // calls.
+                    Some(SpokenAnswer::NoCard) => {
+                        tracing::debug!("yes or no while a turn runs with no card: ignored");
+                    }
+                }
+            }
+            // The follow-up window it closes is JAR-107's: until then, the
+            // model reads it.
+            DirectCommand::CloseFollowUp => return Handled::ByTheModel(None),
+        }
+        Handled::Here
+    }
+
+    /// Answers the card the running turn waits on; `None` when no turn
+    /// runs.
+    async fn decide_card(&self, decision: UserDecision) -> Option<SpokenAnswer> {
+        let turn_id = self.running_turn().await?;
+        let answer = self.cards.decide_open(&turn_id, decision);
+        if answer == SpokenAnswer::Decided {
+            self.listen.on_activity();
+        }
+        Some(answer)
+    }
+
+    /// Says the last answer again, in its own language. A running turn is
+    /// left alone: the request it answers, or the card it waits on, would be
+    /// lost. With the voice off, shows the answer again instead.
+    async fn repeat(&self, lang: Lang) {
+        if self.running_turn().await.is_some() {
+            self.confirm(Confirmation::StillAnswering, lang);
+            return;
+        }
+        let Some(turn) = self.shared.lock().session.last_answer() else {
+            self.confirm(Confirmation::NothingSaid, lang);
+            return;
+        };
+        self.listen.on_activity();
+        if !self.voice_output() {
+            self.bus
+                .notify(NoticeLevel::Info, turn.output.clone(), Delivery::Shown);
+            return;
+        }
+        let mut splitter = SentenceSplitter::new();
+        let mut sentences = splitter.feed(&turn.output);
+        sentences.extend(splitter.flush());
+        // Its own id, not the answer's: a « stop » that cut the answer
+        // leaves the voice silent for that turn, and its first word heard
+        // (ENF-01) is never this one.
+        let speech_id = TurnId::new(Uuid::now_v7().to_string());
+        self.voice.stop().await;
+        let mut filter = SpeechFilter::default();
+        for text in sentences.iter().filter_map(|s| filter.speakable(s)) {
+            if let Err(err) = self.voice.speak(text, speech_id.clone(), turn.lang).await {
+                tracing::warn!(turn_id = %turn.id.as_str(), error = %err, "cannot repeat the answer");
+                return;
+            }
+        }
+    }
+
+    /// Confirms a command with a ready-made phrase in `lang`: said aloud
+    /// when the answers are, shown always.
+    fn confirm(&self, confirmation: Confirmation, lang: Lang) {
+        self.bus.notify(
+            NoticeLevel::Info,
+            confirmation.text(lang).to_owned(),
+            Delivery::as_answers(self.voice_output()),
+        );
+    }
+}
