@@ -131,7 +131,7 @@ struct StopArgs {
     #[arg(long)]
     voice_model: Option<PathBuf>,
     /// The voice's language: only the answers in it are spoken.
-    #[arg(long, value_parser = crate::tts_command::parse_lang, default_value = "fr")]
+    #[arg(long, value_parser = crate::tts::parse_lang, default_value = "fr")]
     lang: Lang,
     /// Inference threads of the voice.
     #[arg(long, default_value_t = 2)]

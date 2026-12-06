@@ -83,16 +83,7 @@ pub(crate) fn parse_voice(text: &str) -> Result<(Lang, String), String> {
     let (lang, path) = text
         .split_once('=')
         .ok_or_else(|| format!("expected <lang>=<wav>, got {text}"))?;
-    Ok((parse_lang(lang)?, path.to_owned()))
-}
-
-/// Parses `fr` or `en`.
-pub(crate) fn parse_lang(text: &str) -> Result<Lang, String> {
-    match text {
-        "fr" => Ok(Lang::Fr),
-        "en" => Ok(Lang::En),
-        other => Err(format!("unknown language {other}")),
-    }
+    Ok((jarvis_bench::tts::parse_lang(lang)?, path.to_owned()))
 }
 
 pub(crate) fn tts(args: &TtsArgs) -> anyhow::Result<()> {

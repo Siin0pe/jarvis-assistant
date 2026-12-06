@@ -16,3 +16,16 @@ pub mod measure;
 mod playback;
 pub mod report;
 pub mod sherpa;
+
+/// Parses a language of the command line, `fr` or `en`.
+///
+/// # Errors
+///
+/// The message for any other text.
+pub fn parse_lang(text: &str) -> Result<jarvis_protocol::Lang, String> {
+    match text {
+        "fr" => Ok(jarvis_protocol::Lang::Fr),
+        "en" => Ok(jarvis_protocol::Lang::En),
+        other => Err(format!("unknown language {other}")),
+    }
+}
