@@ -3,9 +3,10 @@
 //! can cut a body short.
 
 #![allow(
+    dead_code,
     clippy::unwrap_used,
     clippy::expect_used,
-    reason = "test support code outside #[test] functions"
+    reason = "test support code outside #[test] functions, each test file using part of it"
 )]
 
 use std::collections::HashMap;

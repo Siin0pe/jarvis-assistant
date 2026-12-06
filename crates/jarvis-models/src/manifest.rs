@@ -6,14 +6,13 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::digest::Sha256Digest;
 use crate::error::{ModelsError, Result, io_error};
 use crate::voice::Voice;
 
-mod digest;
+mod names;
 
-pub use digest::Sha256Digest;
-#[cfg(feature = "download")]
-pub(crate) use digest::hash_prefix;
+use names::{Letters, portable_name};
 
 /// The manifest kept at the root of the repository, built into the crate.
 pub const BUNDLED_MANIFEST: &str = include_str!("../../../models.lock");
@@ -132,6 +131,14 @@ impl Manifest {
             .ok_or_else(|| ModelsError::UnknownModel(id.to_owned()))
     }
 
+    /// The models that are voices (a `[models.voice]` table, JAR-99), with
+    /// their voice, in the manifest's order.
+    pub fn voices(&self) -> impl Iterator<Item = (&Model, &Voice)> {
+        self.models
+            .iter()
+            .filter_map(|model| model.voice.as_ref().map(|voice| (model, voice)))
+    }
+
     /// Checks what the types cannot express.
     fn validate(&self) -> Result<()> {
         if self.version != MANIFEST_VERSION {
@@ -196,43 +203,6 @@ fn invalid(reason: String) -> ModelsError {
     ModelsError::Invalid(reason)
 }
 
-/// Names Windows keeps for devices, whatever the extension (`nul.txt`
-/// too), compared without case.
-const RESERVED_NAMES: [&str; 22] = [
-    "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8",
-    "com9", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
-];
-
-/// The letters a portable name may hold.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Letters {
-    /// Lowercase only: a model id, which names a folder.
-    Lowercase,
-    /// Uppercase too: a file name inside a model's folder.
-    AnyCase,
-}
-
-/// Whether `name` is a file or folder name on every system: ASCII
-/// `letters`, digits, `.`, `_` and `-`, starting with a letter or a digit
-/// (no separator, no `..`, no hidden file), not ending with `.` (Windows
-/// drops it), and not a device name.
-fn portable_name(name: &str, letters: Letters) -> bool {
-    let letter = |b: u8| {
-        b.is_ascii_lowercase()
-            || b.is_ascii_digit()
-            || (letters == Letters::AnyCase && b.is_ascii_uppercase())
-    };
-    let mut bytes = name.bytes();
-    let stem = name
-        .split_once('.')
-        .map_or(name, |(stem, _)| stem)
-        .to_ascii_lowercase();
-    bytes.next().is_some_and(letter)
-        && bytes.all(|b| letter(b) || matches!(b, b'.' | b'_' | b'-'))
-        && !name.ends_with('.')
-        && !RESERVED_NAMES.contains(&stem.as_str())
-}
-
 /// A model id is its folder's name: lowercase.
 fn check_id(id: &str) -> Result<()> {
     if portable_name(id, Letters::Lowercase) {
@@ -284,29 +254,11 @@ fn check_url(id: &str, url: &str) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+    use jarvis_protocol::Lang;
+
     use super::*;
 
     const DIGEST: &str = "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6";
-
-    #[test]
-    fn a_digest_reads_back_as_written() {
-        let digest: Sha256Digest = DIGEST.parse().unwrap();
-        assert_eq!(digest.to_string(), DIGEST);
-        assert_eq!(digest.as_bytes()[0], 0x9e);
-    }
-
-    #[test]
-    fn a_digest_is_refused_unless_64_lowercase_hex_digits() {
-        for text in [
-            "",
-            &DIGEST[1..],
-            &format!("{DIGEST}0"),
-            &DIGEST.to_uppercase(),
-            &DIGEST.replace('9', "g"),
-        ] {
-            assert!(text.parse::<Sha256Digest>().is_err(), "{text:?} accepted");
-        }
-    }
 
     #[test]
     fn the_bundled_manifest_is_valid() {
@@ -422,6 +374,34 @@ mod tests {
             Manifest::from_toml(&ok).unwrap().models[0].files[0].unpack,
             Some(Unpack::TarBz2)
         );
+    }
+
+    #[test]
+    fn the_voices_are_the_models_with_a_voice_table() {
+        let sha = format!("sha256 = \"{DIGEST}\"");
+        let manifest = manifest_with(
+            &sha,
+            &format!("{sha}\n[models.voice]\nlang = \"en\"\nengine = \"vits\"\nspeaker = 3"),
+        )
+        .unwrap();
+        let voices: Vec<_> = manifest
+            .voices()
+            .map(|(model, voice)| (model.id.as_str(), voice.lang, voice.speaker))
+            .collect();
+        assert_eq!(voices, [("silero-vad-v5", Lang::En, 3)]);
+        assert_eq!(manifest_with(&sha, &sha).unwrap().voices().count(), 0);
+    }
+
+    #[test]
+    fn the_bundled_manifest_has_a_french_voice_and_no_english_one() {
+        // ADR-0032: Coqui VITS CSS10 speaks French; the English voice waits
+        // for the human's decision, so no model claims it.
+        let manifest = Manifest::bundled().unwrap();
+        let voices: Vec<_> = manifest
+            .voices()
+            .map(|(model, voice)| (model.id.as_str(), voice.lang))
+            .collect();
+        assert_eq!(voices, [("vits-coqui-fr-css10", Lang::Fr)]);
     }
 
     #[test]

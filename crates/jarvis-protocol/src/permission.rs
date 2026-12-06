@@ -6,40 +6,10 @@ use ts_rs::TS;
 use crate::ids::PlanId;
 use crate::plugin::ToolPolicy;
 use crate::tool::ToolCall;
-
-/// What the `PermissionGate` decides for a tool call.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum Decision {
-    /// Runs without confirmation.
-    Allow,
-    /// Refused: Jarvis's own data folder, a rule, or a path the gate could
-    /// not check.
-    Deny,
-    /// Needs the user's confirmation on a card.
-    Ask,
-}
-
-/// Why a call needs confirmation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum PermissionReason {
-    /// A file deletion.
-    DeleteFile,
-    /// A system command.
-    SystemCommand,
-    /// Sending a mail.
-    SendMail,
-    /// Inviting other people.
-    Invite,
-    /// A path in a protected folder (JAR-122, ADR-0028): asked in every
-    /// [`ValidationMode`], whatever the rules allow, and for this access
-    /// only. The card offers no « always »: lasting access is given by
-    /// taking the folder off the list, in the settings.
-    ProtectedFolder,
-}
+/// Defined in the leaf `verdict`, which `plugin` and `tool` import too:
+/// none of them imports this module back (AGENTS.md, « Split by dependency
+/// too »).
+pub use crate::verdict::{Decision, PermissionReason};
 
 /// When the user validates tool calls before they run (settings screen).
 ///

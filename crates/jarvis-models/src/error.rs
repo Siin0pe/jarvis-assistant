@@ -3,7 +3,7 @@
 use std::io;
 use std::path::PathBuf;
 
-use crate::manifest::Sha256Digest;
+use crate::digest::{BadDigest, Sha256Digest};
 
 /// Why reading the manifest or installing a model failed.
 #[derive(Debug, thiserror::Error)]
@@ -89,4 +89,11 @@ pub type Result<T, E = ModelsError> = std::result::Result<T, E>;
 pub(crate) fn io_error(path: impl Into<PathBuf>) -> impl FnOnce(io::Error) -> ModelsError {
     let path = path.into();
     move |source| ModelsError::Io { path, source }
+}
+
+/// A malformed digest is a manifest that breaks a rule.
+impl From<BadDigest> for ModelsError {
+    fn from(err: BadDigest) -> Self {
+        Self::Invalid(err.to_string())
+    }
 }

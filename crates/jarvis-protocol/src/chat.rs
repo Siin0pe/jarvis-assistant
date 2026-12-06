@@ -6,7 +6,17 @@
 //! model client: they are not serialized and not exported to the HUD.
 
 use crate::tool::{ToolContent, ToolSpec};
-use crate::traits::TokenUsage;
+
+/// Token counts of a turn, for telemetry (EF-13).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct TokenUsage {
+    /// Tokens of the last request (prompt and history): context used.
+    pub prompt_tokens: u32,
+    /// Tokens generated during the turn.
+    pub completion_tokens: u32,
+    /// Generation speed of the last model answer.
+    pub tokens_per_second: Option<f32>,
+}
 
 /// One message of the conversation sent to the model.
 #[derive(Debug, Clone, PartialEq, Eq)]
