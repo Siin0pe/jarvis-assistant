@@ -146,6 +146,8 @@ def _render(args: tuple[Path, list[Clip]]) -> list[dict]:
     t0 = time.process_time()
     try:
         speech = trim(_engines.say(_voices[first.voice], first.text, first.lang, first.speed))
+    except DataError:
+        raise  # a missing model or reference stops the run
     except Exception as error:  # noqa: BLE001  a voice failing on one text is recorded, not fatal
         return [{"id": c.id, "voice": c.voice, "text": c.text, "dropped": f"synthesis failed: {error}"} for c in group]
     cpu = time.process_time() - t0
@@ -169,42 +171,74 @@ def _render(args: tuple[Path, list[Clip]]) -> list[dict]:
     return rows
 
 
-def render(out: Path, clips: list[Clip], voices: list[Voice], jobs: int, threads: int) -> list[dict]:
-    """Renders the clips not yet on disk with `jobs` processes of `threads` threads; returns the new rows."""
+PENDING = "pending.jsonl"
+"""Rows written as each synthesis ends, so an interrupted run loses none: the next run merges them."""
+
+
+def known_ids(out: Path) -> set[str]:
+    """Ids already kept, dropped, or rendered by an interrupted run: never rendered again."""
+    ids = set()
+    for name in ("metadata.jsonl", "dropped.jsonl", PENDING):
+        path = out / name
+        if path.exists():
+            ids |= {json.loads(line)["id"] for line in path.read_text(encoding="utf-8").splitlines() if line}
+    return ids
+
+
+def render(out: Path, data: Path, clips: list[Clip], voices: list[Voice], jobs: int, threads: int) -> None:
+    """Renders the clips not yet known with `jobs` processes of `threads` threads, into PENDING."""
+    known = known_ids(out)
     todo: dict[str, list[Clip]] = {}
     for c in clips:
-        if not (out / c.label / c.split / f"{c.id}.wav").exists():
+        if c.id not in known:
             todo.setdefault(c.synthesis, []).append(c)
     # A clip of 3 s at most is 96 kB: check the room for all of them before starting.
-    check_room(96_000 * sum(len(g) for g in todo.values()))
+    check_room(96_000 * sum(len(g) for g in todo.values()), data)
     groups = sorted(todo.values(), key=lambda g: (g[0].engine, g[0].voice))
-    rows: list[dict] = []
+    out.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
-    with multiprocessing.get_context("spawn").Pool(jobs, _init, (threads, voices)) as pool:
+    with (
+        multiprocessing.get_context("spawn").Pool(jobs, _init, (threads, voices)) as pool,
+        (out / PENDING).open("a", encoding="utf-8") as pending,
+    ):
         for i, result in enumerate(pool.imap_unordered(_render, [(out, g) for g in groups], chunksize=4)):
-            rows += result
+            for row in result:
+                pending.write(json.dumps(row, ensure_ascii=False) + "\n")
+            pending.flush()
             if (i + 1) % 100 == 0 or i + 1 == len(groups):
                 print(f"  {i + 1}/{len(groups)} syntheses, {time.time() - t0:.0f} s", flush=True)
-    return rows
 
 
 def letters(text: str) -> int:
     return sum(ch.isalpha() for ch in text)
 
 
-def outliers(rows: list[dict]) -> set[str]:
-    """Ids of the clips far too short or too long for their text (SHORT_RATIO, LONG_RATIO)."""
+def outliers(rows: list[dict], new: set[str] | None = None) -> set[str]:
+    """Ids of the clips far too short or too long for their text (SHORT_RATIO, LONG_RATIO).
+
+    Medians come from every row; only the ids in `new` (all when None) can be dropped, so a clip
+    kept by an earlier run stays when the medians move."""
     pace = {r["id"]: r["seconds"] * r["speed"] * r["pitch"] / max(letters(r["text"]), 1) for r in rows}
     medians = {}
     for key in {(r["engine"], r["lang"]) for r in rows}:
         values = sorted(pace[r["id"]] for r in rows if (r["engine"], r["lang"]) == key)
         medians[key] = values[len(values) // 2]
-    return {r["id"] for r in rows if not SHORT_RATIO <= pace[r["id"]] / medians[(r["engine"], r["lang"])] <= LONG_RATIO}
+    return {
+        r["id"]
+        for r in rows
+        if (new is None or r["id"] in new)
+        and not SHORT_RATIO <= pace[r["id"]] / medians[(r["engine"], r["lang"])] <= LONG_RATIO
+    }
 
 
-def merge_metadata(out: Path, rows: list[dict]) -> list[dict]:
-    """Adds the new rows to `metadata.jsonl` (one per kept clip) and `dropped.jsonl`."""
-    meta, dropped = out / "metadata.jsonl", out / "dropped.jsonl"
+def merge_metadata(out: Path) -> list[dict]:
+    """Moves PENDING's rows to `metadata.jsonl` (one per kept clip) or `dropped.jsonl`."""
+    meta, dropped, pending = out / "metadata.jsonl", out / "dropped.jsonl", out / PENDING
+    rows = (
+        [json.loads(line) for line in pending.read_text(encoding="utf-8").splitlines() if line]
+        if pending.exists()
+        else []
+    )
     kept = {}
     if meta.exists():
         for line in meta.read_text(encoding="utf-8").splitlines():
@@ -216,7 +250,8 @@ def merge_metadata(out: Path, rows: list[dict]) -> list[dict]:
             new_dropped.append(row)
         else:
             kept[row["id"]] = row
-    for clip_id in outliers(list(kept.values())):
+    new = {r["id"] for r in rows if "dropped" not in r}
+    for clip_id in outliers(list(kept.values()), new):
         row = kept.pop(clip_id)
         (out / row["file"]).unlink(missing_ok=True)
         new_dropped.append(
@@ -233,4 +268,5 @@ def merge_metadata(out: Path, rows: list[dict]) -> list[dict]:
         with dropped.open("a", encoding="utf-8") as f:
             for row in new_dropped:
                 f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    pending.unlink(missing_ok=True)
     return list(kept.values())

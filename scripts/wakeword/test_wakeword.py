@@ -6,16 +6,19 @@ They need numpy and scipy (requirements.txt), not the models nor the network.
 from __future__ import annotations
 
 import hashlib
+import json
 import tempfile
 import unittest
 from pathlib import Path
 
 import numpy as np
 
+import common
+import generate
 from augment import Backgrounds, augment, place
 from common import SAMPLE_RATE, DataError, check_room, download, read_wav, write_wav
-from features import held_out
-from generate import outliers, plan, shift_pitch, trim
+from features import held_out, recording
+from generate import PENDING, known_ids, merge_metadata, outliers, plan, shift_pitch, trim
 from sources import WAKE_IN_TRANSCRIPT, chunks
 from voices import NEAR, POSITIVES, Voice, roster
 
@@ -23,14 +26,20 @@ from voices import NEAR, POSITIVES, Voice, roster
 class RoomTests(unittest.TestCase):
     def test_refuses_a_write_that_leaves_under_3_gb_free(self):
         with self.assertRaisesRegex(DataError, "free on the disk"):
-            check_room(600_000_000, free=3_500_000_000, used=0)
+            check_room(600_000_000, Path("."), free=3_500_000_000, used=0)
 
     def test_refuses_a_write_past_the_2_gb_budget(self):
         with self.assertRaisesRegex(DataError, "budget"):
-            check_room(200_000_000, free=50_000_000_000, used=1_900_000_000)
+            check_room(200_000_000, Path("."), free=50_000_000_000, used=1_900_000_000)
 
     def test_accepts_a_write_within_both_limits(self):
-        check_room(200_000_000, free=50_000_000_000, used=1_700_000_000)
+        check_room(200_000_000, Path("."), free=50_000_000_000, used=1_700_000_000)
+
+    def test_measures_the_data_folder_it_is_given(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "big.bin").write_bytes(b"x" * 1000)
+            with self.assertRaisesRegex(DataError, "budget"):
+                check_room(common.BUDGET_BYTES - 500, Path(tmp), free=10**13)
 
 
 class DownloadTests(unittest.TestCase):
@@ -46,19 +55,19 @@ class DownloadTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_keeps_a_file_whose_hash_matches(self):
-        dest = download(self.src.as_uri(), self.dir / "data" / "out.bin", self.size, self.sha)
+        dest = download(self.src.as_uri(), self.dir / "data" / "out.bin", self.size, self.sha, self.dir)
         self.assertEqual(dest.read_bytes(), self.src.read_bytes())
 
     def test_refuses_a_wrong_hash_and_leaves_no_file(self):
         dest = self.dir / "data" / "out.bin"
         with self.assertRaisesRegex(DataError, "SHA-256"):
-            download(self.src.as_uri(), dest, self.size, "0" * 64)
+            download(self.src.as_uri(), dest, self.size, "0" * 64, self.dir)
         self.assertFalse(dest.exists())
         self.assertEqual(list(dest.parent.glob("*.part")), [])
 
     def test_refuses_more_bytes_than_announced(self):
         with self.assertRaisesRegex(DataError, "more than"):
-            download(self.src.as_uri(), self.dir / "data" / "out.bin", self.size - 1, self.sha)
+            download(self.src.as_uri(), self.dir / "data" / "out.bin", self.size - 1, self.sha, self.dir)
 
 
 class SourceTests(unittest.TestCase):
@@ -140,9 +149,59 @@ class OutlierTests(unittest.TestCase):
         rows = [self.row(i, 0.8) for i in range(9)] + [self.row(9, 2.2)]
         self.assertEqual(outliers(rows), {"c9"})
 
+    def test_a_clip_kept_earlier_stays_when_the_medians_move(self):
+        rows = [self.row(i, 0.8) for i in range(9)] + [self.row(i, 1.6) for i in range(9, 30)]
+        self.assertEqual(outliers(rows, new={f"c{i}" for i in range(9, 30)}), set())
+
     def test_a_fast_clip_is_kept(self):
         rows = [self.row(i, 0.8) for i in range(9)] + [self.row(9, 0.64, speed=1.25)]
         self.assertEqual(outliers(rows), set())
+
+
+class ResumeTests(unittest.TestCase):
+    def row(self, i: int, **extra) -> dict:
+        return {
+            "id": f"positive-{i:06d}-0",
+            "label": "positive",
+            "split": "train",
+            "engine": "coqui",
+            "lang": "fr",
+            "text": "Jarvisse.",
+            "voice": "coqui-css10-fr",
+            "speed": 1.0,
+            "pitch": 1.0,
+            "seconds": 0.8,
+            "file": f"positive/train/positive-{i:06d}-0.wav",
+            **extra,
+        }
+
+    def test_rows_of_an_interrupted_run_are_merged_and_never_rendered_again(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            with (out / PENDING).open("w") as f:
+                for i in range(5):
+                    f.write(json.dumps(self.row(i)) + "\n")
+                f.write(json.dumps({"id": "positive-000009-0", "voice": "v", "text": "t", "dropped": "0.1 s"}) + "\n")
+            self.assertEqual(len(known_ids(out)), 6)
+            kept = merge_metadata(out)
+            self.assertEqual(len(kept), 5)
+            self.assertFalse((out / PENDING).exists())
+            self.assertIn("positive-000009-0", known_ids(out))
+            merge_metadata(out)  # nothing pending: nothing added twice
+            self.assertEqual(len((out / "dropped.jsonl").read_text().splitlines()), 1)
+
+    def test_a_missing_model_stops_the_run(self):
+        class Missing:
+            def say(self, *args):
+                raise DataError("voice model is missing")
+
+        clip = plan(voices(), "positive", 1, 1, "seed")[0]
+        generate._engines, generate._voices = Missing(), {v.name: v for v in voices()}
+        try:
+            with self.assertRaisesRegex(DataError, "missing"):
+                generate._render((Path("."), [clip]))
+        finally:
+            generate._engines, generate._voices = None, {}
 
 
 class AudioTests(unittest.TestCase):
@@ -186,8 +245,16 @@ class AudioTests(unittest.TestCase):
             self.assertEqual(len(piece), 32000)
             self.assertAlmostEqual(float(np.std(read_wav(path))), 0.1, places=2)
 
-    def test_one_background_file_in_ten_is_held_out(self):
-        share = sum(held_out(Path(f"f{i}.wav")) for i in range(5000)) / 5000
+    def test_a_recording_never_straddles_training_and_validation(self):
+        chunks_ = [Path(f"background/commons-newsreel/commons-newsreel-{k:03d}.wav") for k in range(30)]
+        self.assertEqual(len({held_out(p) for p in chunks_}), 1)
+        speaker = [Path(f"background/mini-librispeech-dev-clean-2/5694-64038-{u:04d}-000.wav") for u in range(40)]
+        self.assertEqual({recording(p) for p in speaker}, {"mini-librispeech-dev-clean-2/5694"})
+        fleurs = Path("background/fleurs-fr-dev/1234-001.wav")
+        self.assertEqual(recording(fleurs), "fleurs-fr-dev/1234")
+
+    def test_one_recording_in_ten_is_held_out(self):
+        share = sum(held_out(Path(f"background/fleurs-fr-dev/{i}-000.wav")) for i in range(5000)) / 5000
         self.assertGreater(share, 0.07)
         self.assertLess(share, 0.13)
 

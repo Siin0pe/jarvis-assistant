@@ -26,7 +26,7 @@ from pathlib import Path
 
 import numpy as np
 
-from common import DATA, SAMPLE_RATE, DataError, check_room, download, folder_size, to_mono_16k, write_wav
+from common import SAMPLE_RATE, DataError, check_room, download, folder_size, to_mono_16k, write_wav
 
 COMMONS = "https://upload.wikimedia.org/wikipedia/commons"
 FLEURS = "https://huggingface.co/datasets/google/fleurs/resolve/70bb2e84b976b7e960aa89f1c648e09c59f894dd/data"
@@ -236,7 +236,7 @@ def chunks(samples: np.ndarray) -> list[np.ndarray]:
     return [samples[i : i + step] for i in range(0, len(samples), step) if len(samples[i : i + step]) >= SAMPLE_RATE]
 
 
-def extract(source: Source, archive: Path, out: Path, transcripts: dict[str, str] | None, data: Path = DATA) -> dict:
+def extract(source: Source, archive: Path, out: Path, transcripts: dict[str, str] | None, data: Path) -> dict:
     """Writes the source's audio under `out`; returns what was kept and left out."""
     kept_seconds, files, left_out = 0.0, 0, []
     budget = source.max_seconds * SAMPLE_RATE
@@ -277,7 +277,7 @@ def extract(source: Source, archive: Path, out: Path, transcripts: dict[str, str
     return {"seconds": round(kept_seconds, 1), "files": files, "left_out": len(left_out)}
 
 
-def fetch(source: Source, data: Path = DATA, keep_archives: bool = False) -> dict:
+def fetch(source: Source, data: Path, keep_archives: bool = False) -> dict:
     """Downloads and extracts one source, once: a `done.json` marks it finished."""
     out = data / "background" / source.id
     done = out / "done.json"
@@ -287,11 +287,11 @@ def fetch(source: Source, data: Path = DATA, keep_archives: bool = False) -> dic
             return record
     downloads = data / "downloads"
     name = source.url.rsplit("/", 1)[1]
-    archive = download(source.url, downloads / f"{source.id}-{name}", source.size, source.sha256)
+    archive = download(source.url, downloads / f"{source.id}-{name}", source.size, source.sha256, data)
     transcripts = None
     if source.transcripts:
         tsv = download(
-            source.transcripts, downloads / f"{source.id}.tsv", source.transcripts_size, source.transcripts_sha256
+            source.transcripts, downloads / f"{source.id}.tsv", source.transcripts_size, source.transcripts_sha256, data
         )
         transcripts = fleurs_transcripts(tsv)
     for old in out.glob("*.wav"):

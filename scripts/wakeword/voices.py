@@ -7,7 +7,8 @@ Every engine runs through sherpa-onnx 2.0.3, which has no GPL phonemizer:
   source repository states no license (ADR-0032): flagged in the manifest;
 - Supertonic 3 (10 built-in voices, French and English), weights OpenRAIL-M;
 - Pocket TTS (English only), weights CC-BY-4.0, cloning the voice of a
-  reference recording: the four CC0 / CC BY 4.0 references of the TTS bench,
+  reference recording: three CC0 / CC BY 4.0 references of the TTS bench (its
+  fourth, `fr-cml-10087`, is left out: its enhancement's license is not stated),
   plus speakers of the downloaded speech (CC BY 4.0), whose French speakers
   give an English « Jarvis » with a French accent.
 

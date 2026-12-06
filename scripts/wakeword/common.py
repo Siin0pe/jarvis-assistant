@@ -35,7 +35,9 @@ USER_AGENT = "jarvis-wakeword-data/1"
 """A generic client name: no personal detail goes to a server."""
 
 TIMEOUT_SECONDS = 60
-"""Socket timeout of a download: 60 s without a byte, as the model downloader (JAR-82)."""
+"""Socket timeout of a download, for the connection and for each read: urllib has no separate
+connection timeout. This is a development script, not Jarvis's model downloader (whose 30 s to
+connect and 60 s without a byte come from JAR-82): 60 s is that downloader's longest wait."""
 
 
 class DataError(Exception):
@@ -49,7 +51,7 @@ def folder_size(path: Path) -> int:
     return sum(f.stat().st_size for f in path.rglob("*") if f.is_file() and not f.is_symlink())
 
 
-def check_room(needed: int, data: Path = DATA, *, free: int | None = None, used: int | None = None) -> None:
+def check_room(needed: int, data: Path, *, free: int | None = None, used: int | None = None) -> None:
     """Refuses to write `needed` more bytes when the disk or the budget would run out.
 
     `free` and `used` default to the disk's free space and the data folder's size;
@@ -83,7 +85,7 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def download(url: str, dest: Path, size: int, sha256: str) -> Path:
+def download(url: str, dest: Path, size: int, sha256: str, data: Path) -> Path:
     """Downloads `url` to `dest`, checked by size and SHA-256.
 
     A file already there with the right hash is kept. The bytes go to a
@@ -92,7 +94,7 @@ def download(url: str, dest: Path, size: int, sha256: str) -> Path:
     """
     if dest.is_file() and dest.stat().st_size == size and sha256_file(dest) == sha256:
         return dest
-    check_room(size)
+    check_room(size, data)
     dest.parent.mkdir(parents=True, exist_ok=True)
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     digest = hashlib.sha256()

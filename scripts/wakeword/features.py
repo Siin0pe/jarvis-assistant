@@ -76,9 +76,20 @@ class OwwFeatures:
         ).reshape(-1, EMB)
 
 
+def recording(path: Path) -> str:
+    """What must not straddle training and validation: the LibriSpeech speaker, a FLEURS utterance
+    (FLEURS names no speaker), the whole recording of any other source."""
+    source = path.parent.name
+    if source.startswith("mini-librispeech"):
+        return f"{source}/{path.stem.split('-')[0]}"
+    if source.startswith("fleurs"):
+        return f"{source}/{path.stem.rsplit('-', 1)[0]}"
+    return source
+
+
 def held_out(path: Path) -> bool:
-    """One background file in ten, by a hash of its name, is kept for validation."""
-    return hashlib.sha256(path.name.encode()).digest()[0] < 26
+    """About one recording (or speaker) in ten, by a hash of its key, is kept for validation."""
+    return hashlib.sha256(recording(path).encode()).digest()[0] < 26
 
 
 def clip_features(
@@ -145,7 +156,7 @@ def run(data: Path, threads: int, rounds: int, limit: int | None, seed: int, wit
                 subset = subset[:limit]
             if not subset:
                 continue
-            check_room(len(subset) * rounds * FRAMES * EMB * 4)
+            check_room(len(subset) * rounds * FRAMES * EMB * 4, data)
             t0 = time.time()
             x, t_aug, t_feat = clip_features(subset, clips, feats, backgrounds, rounds, seed)
             np.save(out / f"{label}_{split}.npy", x)
@@ -160,7 +171,7 @@ def run(data: Path, threads: int, rounds: int, limit: int | None, seed: int, wit
     if with_background and bg_files:
         files = bg_files if limit is None else bg_files[:limit]
         train, validation, seconds, cpu = background_features(files, feats)
-        check_room(train.nbytes + validation.nbytes)
+        check_room(train.nbytes + validation.nbytes, data)
         np.save(out / "background_train.npy", train)
         np.save(out / "background_validation.npy", validation)
         timing["background"] = {

@@ -35,14 +35,17 @@ BENCH_REFERENCES = {
 """fr-cml-10087.wav is left out: its enhancement's license is not stated."""
 
 ENGINES = ("coqui", "ljs", "supertonic", "pocket")
+ALL_ENGINES = (*ENGINES, "espeak")
 REFERENCE_SECONDS = (6.0, 12.0)
 
 
 def references(data: Path, count: int) -> list[tuple[str, Path, str, bool]]:
     """Pocket TTS voices: the bench's references, then `count` speakers of the downloaded speech.
 
-    One file per LibriSpeech speaker and FLEURS files taken in name order (FLEURS names no speaker),
-    6 to 12 s long; one in five is held out for the test split.
+    One file per LibriSpeech speaker and FLEURS files taken in name order, 6 to 12 s long. One
+    LibriSpeech speaker in three is held out for the test split; FLEURS names no speaker, so two
+    of its files may be one person: none is held out. Fewer than `count` speakers is an error
+    (run `download` first), as the plan depends on the voices.
     """
     out = []
     refs = data / "references"
@@ -67,8 +70,15 @@ def references(data: Path, count: int) -> list[tuple[str, Path, str, bool]]:
     en = [p for p in picked if p[0].startswith("mini")]
     fr = [p for p in picked if p[0].startswith("fleurs")]
     mixed = [p for pair in zip(en, fr, strict=False) for p in pair] + en[len(fr) :] + fr[len(en) :]
-    for i, (name, path, lic) in enumerate(mixed[:count]):
-        out.append((name, path, lic, i % 5 == 4))
+    if len(mixed) < count:
+        raise DataError(f"{len(mixed)} speakers for Pocket TTS in the downloaded speech, {count} asked: run `download`")
+    librispeech = 0
+    for name, path, lic in mixed[:count]:
+        held = False
+        if name.startswith("mini"):
+            held = librispeech % 3 == 2
+            librispeech += 1
+        out.append((name, path, lic, held))
     return out
 
 
@@ -108,13 +118,17 @@ def cmd_generate(args: argparse.Namespace) -> None:
         clips += plan(voices, label, math.ceil(n / args.pitches), args.pitches, args.seed)
     out = args.data / "clips"
     print(f"{len(voices)} voices, {len(clips)} clips planned", flush=True)
-    rows = render(out, clips, voices, args.jobs, args.threads)
-    kept = merge_metadata(out, rows)
-    write_manifest(out, kept, voices, args)
+    merge_metadata(out)  # rows of an interrupted run first
+    render(out, args.data, clips, voices, args.jobs, args.threads)
+    kept = merge_metadata(out)
+    pocket = any(r["engine"] == "pocket" for r in kept)
+    known = roster(list(ALL_ENGINES), references(args.data, args.references) if pocket else [])
+    write_manifest(out, kept, [v for v in known if v.name in {r["voice"] for r in kept}], args)
 
 
 def write_manifest(out: Path, kept: list[dict], voices, args: argparse.Namespace) -> None:
-    """Counts, voices and their licenses, and a SHA-256 over every clip (name and bytes)."""
+    """Counts, the voices of the kept clips (earlier runs included) with their licenses, and a
+    SHA-256 over every clip (name and bytes)."""
     digest = hashlib.sha256()
     for row in sorted(kept, key=lambda r: r["id"]):
         digest.update(row["id"].encode())
@@ -232,7 +246,7 @@ def parser() -> argparse.ArgumentParser:
     g.add_argument("--positives", type=int, default=3000, help="positive clips (default %(default)s)")
     g.add_argument("--negatives", type=int, default=3000, help="close-word clips (default %(default)s)")
     g.add_argument("--pitches", type=int, default=2, help="clips per synthesis, at different pitches")
-    g.add_argument("--engines", nargs="+", default=list(ENGINES), choices=[*ENGINES, "espeak"])
+    g.add_argument("--engines", nargs="+", default=list(ENGINES), choices=ALL_ENGINES)
     g.add_argument("--references", type=int, default=24, help="downloaded speakers cloned by Pocket TTS")
     g.add_argument("--jobs", type=int, default=2, help="processes (default %(default)s)")
     g.add_argument("--threads", type=int, default=2, help="inference threads per process")
