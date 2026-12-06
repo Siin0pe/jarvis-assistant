@@ -108,8 +108,9 @@ python scripts/wakeword/wakeword.py build --synthetic synthetic.zip --recordings
 
     Each zip unzips into its own folder. With several zips, ids and split groups carry the zip's rank, so two people who both left the default name « moi » do not collide.
 - **The real takes** (`personal.py`):
-  - **Cut.** Silero VAD v6 finds the speech in each series block. Each cue keeps the speech that starts within its 2.5 s interval, as one take even when it comes in two segments (« Hey… Jarvis »). Speech over 90 % of the interval (the television block) makes the take the whole interval.
-  - **Check.** Parakeet transcribes every take. A take recorded for « Jarvis » is kept if the transcript has « Jarvis » or a spelling Parakeet gives a half-heard one (Javis, Charvis, Tavis; not Gervais or J'arrive). A `near` or `mention` take is kept if its transcript matches the prompt (difflib ratio 0.5 or more). A `mention` also needs « Jarvis » heard, to place it. Parakeet's timestamps give the end of « Jarvis », and a positive training clip ends 0.2 s after it.
+  - **Cut and keep the series.** Silero VAD v6 finds the speech in each series block. The cues are known, so the VAD alone decides (`serie_take`): a take is kept when exactly one speech segment starts between 0.1 s before its cue and 1.2 s after, lasts 0.3 to 1.2 s, has no other speech within 0.25 s, and peaks between 1 % (-40 dBFS) and 99 % of full scale. Its end is the end of « Jarvis », and a positive training clip ends 0.2 s after it. Parakeet's transcript stays in the row as a hint (`heard`, `parakeet_jarvis`).
+    - Why: the first tower run filtered the series on Parakeet's transcript, and dropped 73 takes of 84. A lone « Jarvis », said by the human, is heard « Ciao », « Charlie », « J'arrive », « Paris »… On the same recordings (`rec-moi-1949`), the VAD rule keeps 74 of 84: 9 cues with no speech (the whispered block) and one 1.2 s utterance are dropped. The bounds come from those takes: they start 0.0 to 1.1 s after the cue and last 0.31 s (whispered) to 1.17 s (drawn out).
+  - **Check the prompts.** Parakeet transcribes the other takes. A `wake` or `call` take is kept if the transcript has « Jarvis » or a spelling Parakeet gives a half-heard one (Javis, Charvis, Tavis; not Gervais or J'arrive). A `near` or `mention` take is kept if its transcript matches the prompt (difflib ratio 0.5 or more). A `mention` also needs « Jarvis » heard, to place it, and Parakeet's timestamps give its end.
   - **Split.** One kept take in two trains and the next is held out, in each series block and in each prompt section and condition. The ambient hour only judges, as the kit's README promises the human.
 - **Training.**
   - The real training takes go through the synthetic clips' augmentations, 10 windows each (`--rounds`).
@@ -142,6 +143,40 @@ These are short runs: the tower trains 50,000 steps on JAR-124's larger set. The
 
 A full CPU run of 50,000 steps was stopped after 52 min, before the end of its first sequence. The machine's load average was about 13, and the run had nice 10.
 
+## Real negatives and the threshold (JAR-90, after the first tower run)
+
+The first tower run (2026-12-06, CUDA, 14 min) woke 392 times an hour on 10 min of the human's room, 106 with the verifier; on its synthetic validation, recall 0.64, close words accepted 0.14, about 355 false wakes an hour. It had trained on 9,400 windows of close words and 36,000 of background (3.4 h of speech and music).
+
+**Real negatives** (`negatives.py`, `wakeword.py negatives --out <folder>`, or `build --negatives <folder>`). About 126 h, downloaded once with resume and turned into features in `--jobs` processes, then reused by every build. Licenses checked at each source on 2026-12-06:
+
+| Corpus | Hours | License | Checksum |
+|---|---|---|---|
+| Multilingual LibriSpeech, French: 2 train shards of 34 ([facebook/multilingual_librispeech](https://huggingface.co/datasets/facebook/multilingual_librispeech), revision `2e83e61`, Ogg Opus in parquet) | about 63 | CC BY 4.0 ([openslr.org/94](https://www.openslr.org/94/), dataset card) | SHA-256 (Hugging Face LFS) |
+| LibriSpeech train-clean-100: 5 shards of 14 ([openslr/librispeech_asr](https://huggingface.co/datasets/openslr/librispeech_asr), revision `71cacbf`, FLAC in parquet) | about 36 | CC BY 4.0 ([openslr.org/12](https://www.openslr.org/12/)) | SHA-256 (Hugging Face LFS) |
+| MUSAN music and noise ([openslr.org/17](https://www.openslr.org/17/), one 11 GB archive) | about 27 | per file: public domain or CC BY only | MD5, the only one OpenSLR publishes |
+
+- **Left out.**
+  - Common Voice (CC0): since October 2025 only [Mozilla Data Collective](https://community.mozilladatacollective.com/faq-can-i-get-the-common-voice-or-other-mdc-datasets-from-other-platforms-like-github-or-hugging-face/) serves it, after an account and accepted terms (« You will only be able to download datasets after accepting terms », its API reference), so no script fetches it unattended. Unofficial copies sidestep its consent removal: not used.
+  - MUSAN's paper says it holds only content that allows commercial use, but its per-file `LICENSE` lists name 32 music files CC BY-ND (e.g. jamendo, « Attribution-NoDerivs 3.0 Unported ») and 12 with no license line; both are refused. CC BY-SA (282 music files, 19 h) is refused too, to keep licenses that ask only for attribution. A file no `LICENSE` block names is refused. Kept: music 20.5 h (rfm 8 h, fma 5.7 h, fma-western-art 3.7 h, hd-classical 2 h, jamendo 1.1 h), noise 6.2 h. The `LICENSE` texts were read from a copy (`csukuangfj/musan-subset`); the script reads them from the archive itself.
+  - MUSAN's speech (LibriVox and US government, public domain): the read speech above covers it.
+- **Utterances saying « Jarvis »**: left out by their transcript (`jarv`).
+- **Split by speaker** (MUSAN: by file), by a hash: 5 % `select`, which joins the held-out background to choose the checkpoint, 10 % `test`, about 10 h never used to train nor choose, which measures the false wakes of the threshold table. Training windows are taken every 1.28 s without overlap, as openWakeWord's ACAV100M features (5.6 million windows for 2,000 h).
+
+**Compared with openWakeWord** (`examples/custom_model.yml`, `train.py`, notebook, commit `368c037`):
+
+| | openWakeWord | Jarvis |
+|---|---|---|
+| Model | DNN, `layer_size` 32 | same |
+| Steps | 50,000, then two sequences of 5,000 | same |
+| Positives | `n_samples` 10,000 (« minimum of 20,000 recommended, often 100,000+ is best »), 1 augmentation round | 12,000 clips; `build --synthetic-rounds 2` adds two rounds (about 29,000 training windows) |
+| Negatives | ACAV100M, about 2,000 h (CC BY-NC-SA, refused); its README's models used about 30,000 h | about 126 h of real speech, music and noise, plus 3.4 h and the close words |
+| Batch | 50 positives, 50 close words, 1,024 ACAV100M | same, the background pool holding the real negatives |
+| Negative weight | up to 1,500 per example | up to 100 on the class mean (see above) |
+| False positives per hour | every 80 ms window ≥ 0.5 counted, on an 11 h validation set (CC BY-NC-SA) | one wake per 1.28 s refractory time, as Jarvis counts them, on the held-out real negatives |
+| Threshold | trains and reports at 0.5; « determine the best threshold for your environment » (README); targets under 0.5 false accept per hour and under 5 % false rejects | `report.json` gives recall, close words accepted and false wakes per hour at 10 thresholds (0.3 to 0.999), on the synthetic test positives and the held-out real negatives, then on the human's held-out takes and room with and without the verifier, and the lowest threshold under 1 and 0.2 false wakes per hour |
+
+§6.1's target, fewer than one false wake an hour and under 5 % missed, is read from that table: the threshold under 1 false wake per hour on the held-out real negatives, and its recall on the human's held-out takes. Jarvis's sensitivity (`wakeThreshold`) maps onto the threshold (`1 - wakeThreshold / 100`).
+
 ## The synthetic set on the tower's GPU (JAR-124)
 
 On the reference machine a synthesis takes 2 to 7 s under load: 20,000 clips would take a night. The human's tower runs the same scripts on its NVIDIA GPU, in one command (`scripts/wakeword/LISEZMOI-TOUR.md`, in French for the human):
@@ -160,7 +195,7 @@ powershell -ExecutionPolicy Bypass -File scripts\wakeword\tower.ps1   # Windows
 - **Proof that the GPU is used.** sherpa-onnx never fails when CUDA does not start: it logs « Fallback to cpu » and runs on the CPU (`session.cc`, v2.0.3). `tower.py` synthesizes one sentence per engine in a child process and reads its stderr, then reads the stderr of every synthesis process of the real run (`logs/generate.log`): one process out of four can fail to start CUDA (GPU memory) when the probe passed. onnxruntime also falls back with a warning only, so `OwwFeatures` refuses a session whose first provider is not the one asked. With `--provider auto` (the default), a failing or slower CUDA falls back to the CPU and the report says so; `--provider cuda` stops instead.
 - **Same output as on the CPU.** `generate` and `features` take `--provider cuda` and nothing else changes: same voices, held-out voices, filters, seed and `metadata.jsonl`. The default seed and 12,000 clips of each class contain the reference machine's 1,908 and 1,862, plus about 10,000 new ones. Syntheses run in 4 processes of 2 threads (`--jobs`); sherpa-onnx has no batch synthesis. Interrupted runs resume, as on the CPU.
 - **Outputs**, under the root: `jarvis-wakeword-synthetic.zip` (the data folder without its downloads, the input of `wakeword.py build --synthetic`), `jarvis-wakeword-features.zip` (features and the clips' metadata only, to send when the audio is too heavy), and `tower-report.json` (system, GPU, provider used, probe times, each step's duration, counts and zip sizes).
-- **Models**: `models.lock`'s voices, `jarvis-wakeword-features`, Parakeet and Silero VAD v6 (for `build`), plus VITS LJSpeech and the bench's three Pocket TTS references, pinned in `tower.py` with SHA-256 (the references are byte for byte the bench's files, at `kyutai/tts-voices` commit `323332d`).
+- **Models**: `models.lock`'s voices, `jarvis-wakeword-features`, Parakeet and Silero VAD v6 (for `build`; `--install-only` installs the models and stops, for a tower that only trains), plus VITS LJSpeech and the bench's three Pocket TTS references, pinned in `tower.py` with SHA-256 (the references are byte for byte the bench's files, at `kyutai/tts-voices` commit `323332d`).
 - **Trial here** (CPU, 20 + 20 clips, `--provider cpu`): see Measures.
 
 ## Questions settled in JAR-90

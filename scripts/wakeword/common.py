@@ -31,6 +31,18 @@ BUDGET_BYTES = int(os.environ.get("JARVIS_WAKEWORD_BUDGET_BYTES", "2000000000"))
 """The data folder may hold 2 GB at most (decided for JAR-89: the disk is shared and nearly full).
 The human's tower, which has room, raises it (`tower.py`, JAR-124)."""
 
+TOWER_BUDGET_BYTES = 200_000_000_000
+"""The tower's data budget (`tower.py`, `wakeword.py build` and `negatives`): MUSAN's archive alone is
+11 GB. The 3 GB kept free on the disk still holds."""
+
+
+def use_tower_budget() -> None:
+    """Raises the budget to the tower's, unless `JARVIS_WAKEWORD_BUDGET_BYTES` sets one."""
+    global BUDGET_BYTES
+    if "JARVIS_WAKEWORD_BUDGET_BYTES" not in os.environ:
+        BUDGET_BYTES = max(BUDGET_BYTES, TOWER_BUDGET_BYTES)
+
+
 MIN_FREE_BYTES = 3_000_000_000
 """A download that would leave less than 3 GB free on the disk is refused (the workers' brief)."""
 
@@ -118,6 +130,48 @@ def download(url: str, dest: Path, size: int, sha256: str, data: Path) -> Path:
         tmp_path.unlink(missing_ok=True)
         raise DataError(f"{url}: got {received} bytes with SHA-256 {digest.hexdigest()}, expected {size} and {sha256}")
     tmp_path.replace(dest)
+    return dest
+
+
+def resumable_download(url: str, dest: Path, size: int, digest: str, data: Path, algo: str = "sha256") -> Path:
+    """Downloads a large file to `dest`, resuming a cut download, checked by size and `algo` digest.
+
+    The bytes go to `dest` + `.part`; a run that stops keeps it, and the next asks the server for the
+    rest (an HTTP range). A server that answers with the whole file instead restarts it. The digest is
+    the source's own (SHA-256, or MD5 where the source publishes only that); the file takes its name
+    only once checked.
+    """
+    if dest.is_file() and dest.stat().st_size == size:
+        return dest  # checked before it was renamed
+    part = dest.with_name(dest.name + ".part")
+    have = part.stat().st_size if part.is_file() else 0
+    if have > size:
+        part.unlink()
+        have = 0
+    if have < size:  # a complete `.part` (stopped while hashed) is only checked: a range past its end is a 416
+        check_room(size - have, data)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        headers = {"User-Agent": USER_AGENT} | ({"Range": f"bytes={have}-"} if have else {})
+        request = urllib.request.Request(url, headers=headers)
+        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+            if have and response.status != 206:
+                have = 0  # the server ignored the range: start again
+            with part.open("ab" if have else "wb") as f:
+                for block in iter(lambda: response.read(1 << 20), b""):
+                    have += len(block)
+                    if have > size:
+                        raise DataError(f"{url}: more than the {size} bytes expected")
+                    f.write(block)
+                f.flush()
+                os.fsync(f.fileno())
+        if have < size:  # the server closed early: http.client returns b"" without an error
+            raise DataError(f"{url}: cut at {have} of {size} bytes; run again to resume from {part.name}")
+    with part.open("rb") as f:
+        got = hashlib.file_digest(f, algo).hexdigest()
+    if got != digest:
+        part.unlink(missing_ok=True)
+        raise DataError(f"{url}: got {have} bytes with {algo} {got}, expected {size} and {digest}")
+    part.replace(dest)
     return dest
 
 

@@ -5,13 +5,18 @@ The recording kit (`recording-kit/record.py`, outside the repository) writes an 
 cue's time in `cues_s`), one file per prompt (`<speaker>/<section>/<id>.wav`) and an hour of the
 room (`ambient/*.wav`). From it:
 
-1. **Cut.** Silero VAD finds the speech of each series block; each cue keeps the speech that starts
-   after it, within the cue's interval. When the VAD hears speech through the whole interval
-   (television behind), the take is the interval itself.
-2. **Check.** Parakeet transcribes every take. A « Jarvis » take (`serie`, `wake`, `call`) is kept
-   if Parakeet hears « Jarvis » or a near spelling of it (`JARVIS_LIKE`); a `near` or `mention` take
-   if the transcript matches its prompt (`NEAR_MATCH`), and a `mention` only if « Jarvis » is heard
-   in it. Parakeet's timestamps give the end of « Jarvis »: a positive training clip ends there.
+1. **Cut and keep the series.** Silero VAD finds the speech of each series block. The cue times are
+   known, so a cue's take is kept on the VAD's word alone (`serie_take`): one speech segment that
+   starts just after the cue (`SERIE_START_SECONDS`), lasts as long as a « Jarvis » said alone
+   (`SERIE_SPEECH_SECONDS`), has no other speech next to it, and is neither clipped nor too faint.
+   Its end is the end of « Jarvis ». Parakeet only leaves a hint in the row (`heard`,
+   `parakeet_jarvis`): the first tower run showed it hears a lone « Jarvis » as « Ciao », « Charlie »
+   or « J'arrive », and its filter dropped 73 takes of 84.
+2. **Check the prompts.** Parakeet transcribes every other take. A « Jarvis » prompt (`wake`, `call`)
+   is kept if Parakeet hears « Jarvis » or a near spelling of it (`JARVIS_LIKE`); a `near` or
+   `mention` take if the transcript matches its prompt (`NEAR_MATCH`), and a `mention` only if
+   « Jarvis » is heard in it. Parakeet's timestamps give the end of « Jarvis »: a positive training
+   clip ends there.
 3. **Split.** Within each series block and each prompt condition, one kept take in two trains and
    the other is held out to judge. The room's hour only judges.
 4. **Features.** The training takes go through the synthetic clips' augmentations
@@ -58,9 +63,19 @@ NEGATIVE_SECTIONS = ("near", "mention")
 LEAD_SECONDS, TAIL_SECONDS = 1.5, 0.2
 """A positive training clip: up to 1.5 s before the end of « Jarvis », 0.2 s after."""
 PAD_SECONDS = 0.25
-"""Speech found by the VAD in a series block, widened by this much on each side."""
-SATURATED = 0.9
-"""A cue whose VAD speech covers 90 % of its interval or more is taken whole."""
+"""Speech found by the VAD in a series block, widened by this much on each side; no other speech may
+start or end within it."""
+SERIE_START_SECONDS = (-0.1, 1.2)
+"""Where a series take's speech may start, from its cue. The VAD dates a start up to a few tens of ms
+early; the human's first tower takes started 0.0 to 1.1 s after the cue (`rec-moi-1949`, JAR-90)."""
+SERIE_SPEECH_SECONDS = (0.3, 1.2)
+"""How long a « Jarvis » said alone lasts, as the VAD measures it: 0.31 s whispered to 1.17 s drawn
+out in the human's takes. Longer is another sentence, a television or two words run together."""
+CLIPPED = 0.99
+"""A take whose speech reaches 99 % of full scale is clipped (saturated)."""
+FAINT = 0.01
+"""A take whose speech never passes 1 % of full scale (-40 dBFS) is too faint to train on; the
+whispered takes peak at 2 to 4 %."""
 CROP_SECONDS, CROP_STEP_SECONDS = 2.0, 1.0
 MENTION_GUARD = (-0.1, 0.5)
 """Seconds around the end of a mentioned « Jarvis » where a negative crop may not end."""
@@ -146,19 +161,32 @@ class Parakeet:
 # --- cutting -----------------------------------------------------------------------------------
 
 
-def cue_segment(segments: list[tuple[float, float]], cue: float, interval: float) -> tuple[float, float] | None:
-    """The speech that starts after a cue, within its interval (« Hey… Jarvis » may be two segments).
+def serie_take(
+    segments: list[tuple[float, float]], cue: float, interval: float, audio: np.ndarray
+) -> tuple[tuple[float, float] | None, str]:
+    """The speech of a series cue, decided by the VAD alone: (segment, "") when kept, else (None, why).
 
-    Speech that started before the cue is the previous call's; but speech over 90 % of the interval
-    (television) makes the take the whole interval.
+    Kept when exactly one segment starts within `SERIE_START_SECONDS` of the cue, lasts
+    `SERIE_SPEECH_SECONDS`, has no other speech within `PAD_SECONDS` of it (the previous call's tail,
+    a second word, the television) and peaks between `FAINT` and `CLIPPED`.
     """
-    lo, hi = cue, cue + interval
-    if any(min(e, hi) - max(s, lo) >= SATURATED * interval for s, e in segments):
-        return (lo, hi)
-    inside = [(s, min(e, hi)) for s, e in segments if lo <= s < hi]
-    if not inside:
-        return None
-    return (inside[0][0], max(e for _, e in inside))
+    lo, hi = cue + SERIE_START_SECONDS[0], min(cue + SERIE_START_SECONDS[1], cue + interval)
+    starting = [(s, e) for s, e in segments if lo <= s < hi]
+    if not starting:
+        return None, "no speech after the cue"
+    if len(starting) > 1:
+        return None, f"{len(starting)} speech segments after the cue"
+    s, e = starting[0]
+    if any((s2, e2) != (s, e) and s2 < e + PAD_SECONDS and e2 > s - PAD_SECONDS for s2, e2 in segments):
+        return None, "other speech next to it"
+    if not SERIE_SPEECH_SECONDS[0] <= e - s <= SERIE_SPEECH_SECONDS[1]:
+        return None, f"speech of {e - s:.2f} s, not a lone « Jarvis »"
+    peak = float(np.abs(audio[int(s * SAMPLE_RATE) : int(e * SAMPLE_RATE)]).max(initial=0.0))
+    if peak >= CLIPPED:
+        return None, "clipped"
+    if peak < FAINT:
+        return None, f"too faint (peak {peak:.3f})"
+    return (s, e), ""
 
 
 def jarvis_end(heard: Heard) -> float | None:
@@ -277,15 +305,16 @@ def candidate_takes(root: Path, vad: Vad, prefix: str = "") -> list[tuple[dict, 
                     "cue_s": cue,
                 }
                 interval = lab.get("interval_s", SERIE_INTERVAL_SECONDS)
-                seg = cue_segment(segments, cue, interval)
+                seg, reason = serie_take(segments, cue, interval, audio)
                 lo = int(max(0.0, cue - SERIE_BEFORE_SECONDS) * SAMPLE_RATE)
                 held = audio[lo : int((cue + interval) * SAMPLE_RATE)]
                 if seg is None:
-                    takes.append(({**row, "kept": False, "reason": "no speech after the cue"}, np.zeros(0), held))
+                    takes.append(({**row, "kept": False, "reason": reason}, np.zeros(0), held))
                     continue
-                row["vad_saturated"] = seg == (cue, cue + interval)
                 a = int(max(cue - PAD_SECONDS, seg[0] - PAD_SECONDS, 0) * SAMPLE_RATE)
                 b = int(min(cue + interval, seg[1] + PAD_SECONDS) * SAMPLE_RATE)
+                row |= {"kept": True, "reason": "", "speech_s": [round(seg[0] - cue, 3), round(seg[1] - cue, 3)]}
+                row["jarvis_end_s"] = seg[1] - a / SAMPLE_RATE
                 takes.append((row, audio[a:b], held))
         elif section in POSITIVE_SECTIONS or section in NEGATIVE_SECTIONS:
             name = lab.get("id", path.stem)
@@ -318,7 +347,8 @@ def plain(text: str) -> str:
 
 
 def check(row: dict, audio: np.ndarray, asr: Asr) -> float | None:
-    """Parakeet's verdict on a take, set in `row` (`kept`, `reason`, `heard`); the end of « Jarvis » if heard."""
+    """Parakeet's verdict on a prompt's take, set in `row` (`kept`, `reason`, `heard`); the end of
+    « Jarvis » if heard."""
     from difflib import SequenceMatcher
 
     heard = asr(audio)
@@ -352,8 +382,12 @@ def prepare(roots: list[Path], out: Path, vad: Vad, asr: Asr, seed: int = 1) -> 
         rows.append(row)
         if row["section"] == "ambient":
             continue
-        if "kept" in row:  # a cue with no speech
+        if row["section"] == "serie":  # judged by the VAD (`serie_take`); Parakeet only leaves a hint
             row["label"] = "positive"
+            if row["kept"]:
+                heard = asr(audio)
+                row["heard"], row["parakeet_jarvis"] = heard.text, jarvis_end(heard) is not None
+                audio_of[row["id"]] = (audio, held)
             continue
         row["jarvis_end_s"] = check(row, audio, asr)
         audio_of[row["id"]] = (audio, held)

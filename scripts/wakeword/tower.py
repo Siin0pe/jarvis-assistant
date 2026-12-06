@@ -88,7 +88,8 @@ license, ADR-0032) and the bench's Pocket TTS references, byte for byte the file
 (`voices/SOURCES.md`, same SHA-256)."""
 
 BUDGET_BYTES = 200_000_000_000
-"""The tower's data folder budget, in place of the reference machine's 2 GB."""
+"""The tower's data folder budget, in place of the reference machine's 2 GB: `common.TOWER_BUDGET_BYTES`,
+repeated here because `common` reads the budget's variable when imported, after `main` sets it."""
 
 PROBE_TEXTS = {
     "coqui": ("Dis Jarvisse.", "fr"),
@@ -343,6 +344,9 @@ def main_run(args: argparse.Namespace) -> None:
     print("== models", flush=True)
     install(root)
     report["seconds"]["models"] = round(time.time() - t0, 1)
+    if args.install_only:  # `wakeword.py build` needs the environment and models (Silero VAD, Parakeet) only
+        print(f"Installed: {root / 'models'}")
+        return
     from sources import SOURCES
 
     step(root, report, "download", "download", "--sources", *(args.sources or [s.id for s in SOURCES]))
@@ -404,6 +408,12 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--tts-python",
         help="the Python of the synthesis (tower.ps1: a CUDA 12 environment of its own; default this one)",
+    )
+    p.add_argument(
+        "--install-only",
+        action="store_true",
+        help="install the environment and the models (Silero VAD v6, Parakeet, feature models), then stop: "
+        "what `wakeword.py build` needs",
     )
     p.add_argument("--probe", choices=("cpu", "cuda"), help=argparse.SUPPRESS)  # internal: one child's probe
     return p

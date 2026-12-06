@@ -119,12 +119,24 @@ def wakes(main: np.ndarray, verifier: np.ndarray | None) -> list[int]:
     return wake_indices(combined(main, verifier))
 
 
+def take_sweep(peaks: dict[str, list[float]], ambient: list[np.ndarray], hours: float) -> list[dict]:
+    """`train.sweep` on the human's takes: a take wakes at a threshold its best window reaches; the
+    room's files count their wakes one by one (a wake never straddles two files)."""
+    from train import THRESHOLDS, activations, sweep
+
+    rows = sweep(np.array(peaks["positive"]), np.array(peaks["negative"]), {})
+    for row, t in zip(rows, THRESHOLDS, strict=True):
+        n = sum(activations(a, t) for a in ambient)
+        row["false_wakes_per_hour_room"] = round(n / hours, 2) if hours else None
+    return rows
+
+
 def evaluate(data: Path, threads: int, main_path: Path | None = None, verifier_path: Path | None = None) -> dict:
     """Recall, close words accepted and false wakes per hour on the held-out takes, both stages."""
     import onnxruntime as ort
 
     from features import OwwFeatures
-    from train import FRAMES, VECTOR_SECONDS, stream_windows
+    from train import FRAMES, VECTOR_SECONDS, stream_windows, wake_indices
 
     out = data / "personal"
     rows = [r for r in read_jsonl(out / "takes.jsonl") if r["kept"] and r.get("split") == "eval"]
@@ -149,16 +161,22 @@ def evaluate(data: Path, threads: int, main_path: Path | None = None, verifier_p
     stages = ("main",) if verifier is None else ("main", "with_verifier")
     groups: dict[str, dict[str, list[bool]]] = defaultdict(lambda: defaultdict(list))
     hours, false_wakes = 0.0, {s: [] for s in stages}
+    peaks: dict[str, dict[str, list[float]]] = {s: {"positive": [], "negative": []} for s in stages}
+    ambient: dict[str, list[np.ndarray]] = {s: [] for s in stages}
     for r in rows:
         m, v = scores(out / r["eval_file"])
+        scored = {s: combined(m, v if s == "with_verifier" else None) for s in stages}
         if r["label"] == "ambient":
             hours += (len(m) + FRAMES - 1) * VECTOR_SECONDS / 3600
             for s in stages:
-                for i in wakes(m, v if s == "with_verifier" else None):
+                ambient[s].append(scored[s])
+                for i in wake_indices(scored[s]):
                     false_wakes[s].append(
                         {"file": Path(r["eval_file"]).name, "at_s": round((i + FRAMES) * VECTOR_SECONDS, 2)}
                     )
             continue
+        for s in stages:
+            peaks[s][r["label"]].append(float(scored[s].max(initial=0.0)))
         key = f"{r['label']}/{r['section']}" + (f"/{r['condition']}" if r["section"] == "serie" else "")
         for s in stages:
             groups[key][s].append(accepted(m, v if s == "with_verifier" else None))
@@ -175,5 +193,6 @@ def evaluate(data: Path, threads: int, main_path: Path | None = None, verifier_p
     for s in stages:
         report[f"false_wakes_per_hour_{s}"] = round(len(false_wakes[s]) / hours, 2) if hours else None
         report[f"false_wakes_{s}"] = false_wakes[s]
+    report["thresholds"] = {s: take_sweep(peaks[s], ambient[s], hours) for s in stages}
     (out / "evaluation.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return report
