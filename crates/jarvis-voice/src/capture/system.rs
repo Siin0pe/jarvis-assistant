@@ -127,8 +127,8 @@ fn classify(action: &str, error: &cpal::Error) -> CaptureError {
 }
 
 /// Whether a stream error leaves the stream running: an overrun, a
-/// reroute or a refused real-time priority.
-fn is_glitch(kind: ErrorKind) -> bool {
+/// reroute or a refused real-time priority. The loudspeaker uses it too.
+pub(crate) fn is_glitch(kind: ErrorKind) -> bool {
     matches!(
         kind,
         ErrorKind::Xrun | ErrorKind::DeviceChanged | ErrorKind::RealtimeDenied

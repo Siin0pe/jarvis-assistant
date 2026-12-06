@@ -13,6 +13,7 @@
 //! A part that fails is reported once as `voice.health` and leaves the rest
 //! of Jarvis working: a request can always be typed.
 
+mod events;
 mod listening;
 mod ports;
 mod system;
@@ -28,7 +29,7 @@ use jarvis_protocol::{
 use parking_lot::Mutex;
 use tokio::sync::{mpsc, watch};
 
-use crate::capture::{AudioBackend, CaptureError};
+use crate::capture::CaptureError;
 use crate::levels::Levels;
 use crate::tts::{Speaker, SpeakerSettings, VoiceSwitch};
 use listening::{Command, Listening, Wanted};
@@ -47,31 +48,18 @@ pub struct VoiceServiceClient {
 impl std::fmt::Debug for VoiceServiceClient {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("VoiceServiceClient")
-            .field("state", &self.state.lock().stage)
+            .field("speaking", &matches!(self.state.lock().speech, Some(Ok(_))))
             .finish_non_exhaustive()
     }
-}
-
-/// Where the start is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Stage {
-    /// [`VoiceServiceClient::start`] was not called yet, or runs.
-    Starting,
-    /// Started; the parts that failed are `None`.
-    Started,
 }
 
 /// What runs. Commands that come before the start are kept and applied
 /// once the parts are open.
 struct State {
-    stage: Stage,
-    speaker: Option<Arc<Speaker>>,
+    /// `None` while starting; then the speaker, or why it did not start.
+    speech: Option<Result<Arc<Speaker>, String>>,
     switch: Option<Arc<VoiceSwitch>>,
     listening: Option<Listening>,
-    /// The microphones, once the listening chain opened.
-    audio: Option<Arc<dyn AudioBackend>>,
-    /// Why the speech chain did not start, for `speak`.
-    speech_failure: Option<String>,
     mode: VoiceMode,
     listen: ListenState,
     /// The microphone and the voices last asked for: by the start, or by a
@@ -97,12 +85,9 @@ impl VoiceServiceClient {
             receiver: Mutex::new(Some(receiver)),
             levels: Levels::new(),
             state: Arc::new(Mutex::new(State {
-                stage: Stage::Starting,
-                speaker: None,
+                speech: None,
                 switch: None,
                 listening: None,
-                audio: None,
-                speech_failure: None,
                 mode: VoiceMode::Listen,
                 listen: ListenState::Idle,
                 device: None,
@@ -129,14 +114,12 @@ impl VoiceServiceClient {
         let state = Arc::clone(&self.state);
         let events = self.events.clone();
         let levels = self.levels.clone();
-        let settings = settings.clone();
-        let health = tokio::task::spawn_blocking(move || {
-            open(parts.as_ref(), &settings, &state, &levels, events)
-        })
-        .await
-        .unwrap_or_else(|error| VoiceHealth::Failed {
-            reason: format!("the voice start panicked: {error}"),
-        });
+        let health =
+            tokio::task::spawn_blocking(move || open(parts.as_ref(), &state, &levels, events))
+                .await
+                .unwrap_or_else(|error| VoiceHealth::Failed {
+                    reason: format!("the voice start panicked: {error}"),
+                });
         match &health {
             VoiceHealth::Ready => tracing::info!("voice ready"),
             VoiceHealth::NoDevice => tracing::warn!("voice without a microphone"),
@@ -149,23 +132,11 @@ impl VoiceServiceClient {
     }
 
     fn send(&self, event: VoiceEvent) {
-        if self.events.send(event).is_err() {
-            tracing::debug!("voice event dropped: the core no longer listens");
-        }
+        events::send(&self.events, event);
     }
 
     fn speaker(&self) -> Result<Arc<Speaker>, VoiceError> {
-        let state = self.state.lock();
-        if let Some(speaker) = &state.speaker {
-            return Ok(Arc::clone(speaker));
-        }
-        Err(VoiceError::Device(
-            match (&state.stage, &state.speech_failure) {
-                (Stage::Starting, _) => "the voice is starting".to_owned(),
-                (Stage::Started, Some(reason)) => reason.clone(),
-                (Stage::Started, None) => "the voice did not start".to_owned(),
-            },
-        ))
+        self.state.lock().speaker()
     }
 
     fn to_listening(&self, command: Command) {
@@ -175,10 +146,19 @@ impl VoiceServiceClient {
     }
 }
 
+impl State {
+    fn speaker(&self) -> Result<Arc<Speaker>, VoiceError> {
+        match &self.speech {
+            Some(Ok(speaker)) => Ok(Arc::clone(speaker)),
+            Some(Err(reason)) => Err(VoiceError::Device(reason.clone())),
+            None => Err(VoiceError::Device("the voice is starting".to_owned())),
+        }
+    }
+}
+
 /// Opens the parts and records them in `state`. Blocking.
 fn open(
     parts: &dyn VoiceParts,
-    settings: &CoreSettings,
     state: &Mutex<State>,
     levels: &Levels,
     events: mpsc::UnboundedSender<VoiceEvent>,
@@ -192,26 +172,19 @@ fn open(
         };
         (wanted, state.voices.clone())
     };
-    let mut asked = settings.clone();
-    asked.voices.clone_from(&voices);
-    let speech = parts.speech(&asked).and_then(|speech| {
+    let speech = parts.speech(&voices).and_then(|speech| {
         let to_core = events.clone();
         let speaker = Speaker::start(
             speech.engine,
             speech.output,
             &SpeakerSettings::default(),
-            move |event| {
-                if to_core.send(event).is_err() {
-                    tracing::debug!("voice event dropped: the core no longer listens");
-                }
-            },
+            move |event| events::send(&to_core, event),
         )
         .map_err(|error| VoiceStartError::Thread(error.to_string()))?;
         Ok((speaker, speech.switch))
     });
     let speech_health = speech.as_ref().err().map(VoiceStartError::health);
     let listening = parts.listening().and_then(|listening| {
-        let audio = Arc::clone(&listening.audio);
         Listening::start(
             listening,
             wanted.clone(),
@@ -219,27 +192,25 @@ fn open(
             levels,
             events,
         )
-        .map(|(running, missing)| (running, audio, missing))
     });
     let listening_health = match &listening {
-        Ok((_, _, missing)) => missing.as_ref().map(CaptureError::health),
+        Ok((_, missing)) => missing.as_ref().map(CaptureError::health),
         Err(error) => Some(error.health()),
     };
 
     let mut state = state.lock();
-    state.stage = Stage::Started;
-    match speech {
+    state.speech = Some(match speech {
         Ok((speaker, switch)) => {
-            state.speaker = Some(Arc::new(speaker));
             state.switch = switch.map(Arc::new);
+            Ok(Arc::new(speaker))
         }
         Err(error) => {
             tracing::warn!(%error, "speech synthesis did not start");
-            state.speech_failure = Some(error.to_string());
+            Err(error.to_string())
         }
-    }
+    });
     match listening {
-        Ok((listening, audio, _)) => {
+        Ok((listening, _)) => {
             // What the core asked while the parts opened, under the lock
             // its commands take: none is lost.
             if state.mode != wanted.mode {
@@ -252,7 +223,6 @@ fn open(
                 listening.send(Command::Device(state.device.clone()));
             }
             state.listening = Some(listening);
-            state.audio = Some(audio);
         }
         Err(error) => tracing::warn!(%error, "listening did not start"),
     }
@@ -276,13 +246,19 @@ impl VoiceLink for VoiceServiceClient {
     /// then shows the rest of the turn, with one warning, instead of the
     /// synthesis thread failing on every sentence.
     async fn speak(&self, text: String, turn_id: TurnId, lang: Lang) -> Result<(), VoiceError> {
-        if let Some(switch) = self.state.lock().switch.as_ref()
-            && !switch.selected().contains_key(&lang)
-        {
-            return Err(VoiceError::Synthesis(format!("no voice for {lang:?}")));
-        }
+        let speaker = {
+            let state = self.state.lock();
+            if state
+                .switch
+                .as_ref()
+                .is_some_and(|switch| !switch.speaks(lang))
+            {
+                return Err(VoiceError::Synthesis(format!("no voice for {lang:?}")));
+            }
+            state.speaker()?
+        };
         // Never waits: the speaker's queue takes the sentence at once.
-        self.speaker()?
+        speaker
             .speak(text, turn_id, lang)
             .map_err(|error| VoiceError::Synthesis(error.to_string()))
     }
@@ -350,7 +326,7 @@ impl VoiceLink for VoiceServiceClient {
     }
 
     async fn input_devices(&self) -> Vec<AudioDevice> {
-        let Some(audio) = self.state.lock().audio.clone() else {
+        let Some(audio) = self.state.lock().listening.as_ref().map(Listening::audio) else {
             return Vec::new();
         };
         // Listing asks the audio system: off the async threads.

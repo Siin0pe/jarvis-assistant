@@ -20,6 +20,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use jarvis_protocol::{ListenState, VoiceEvent, VoiceHealth, VoiceMode};
 use tokio::sync::mpsc::UnboundedSender;
 
+use super::events;
 use super::ports::{ListeningParts, Transcriber, VoiceStartError};
 use crate::capture::{AudioBackend, AudioCapture, CaptureError, CaptureSettings};
 use crate::levels::{InputMeter, Levels};
@@ -95,9 +96,16 @@ pub(super) struct Wanted {
 /// at the pace of the user (a key, a setting, a state of the
 /// conversation), the thread reads them every frame, and dropping one
 /// would leave a muted microphone open.
-#[derive(Debug)]
 pub(super) struct Listening {
     commands: Sender<Command>,
+    /// The microphones, for `input_devices`.
+    audio: Arc<dyn AudioBackend>,
+}
+
+impl std::fmt::Debug for Listening {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Listening").finish_non_exhaustive()
+    }
 }
 
 impl Listening {
@@ -134,7 +142,7 @@ impl Listening {
         };
         let (commands, received) = mpsc::channel();
         let mut thread = Thread {
-            audio: parts.audio,
+            audio: Arc::clone(&parts.audio),
             device: wanted.device,
             capture,
             detector,
@@ -149,7 +157,18 @@ impl Listening {
             .name("jarvis-listen".to_owned())
             .spawn(move || thread.run(&received))
             .map_err(|error| VoiceStartError::Thread(error.to_string()))?;
-        Ok((Self { commands }, missing))
+        Ok((
+            Self {
+                commands,
+                audio: parts.audio,
+            },
+            missing,
+        ))
+    }
+
+    /// The microphones.
+    pub(super) fn audio(&self) -> Arc<dyn AudioBackend> {
+        Arc::clone(&self.audio)
     }
 
     /// Sends `command` to the thread.
@@ -207,7 +226,16 @@ impl Thread {
         let mut samples = Vec::new();
         let mut found = Vec::new();
         loop {
-            match commands.recv_timeout(READ_EVERY) {
+            // Without a microphone only a command can change anything: the
+            // thread sleeps until one comes, rather than wake every frame.
+            let command = if self.capture.is_some() {
+                commands.recv_timeout(READ_EVERY)
+            } else {
+                commands
+                    .recv()
+                    .map_err(|_disconnected| RecvTimeoutError::Disconnected)
+            };
+            match command {
                 Ok(command) => self.apply(command),
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => return,
@@ -336,24 +364,25 @@ impl Thread {
     }
 
     fn send(&self, event: VoiceEvent) {
-        if self.events.send(event).is_err() {
-            tracing::debug!("voice event dropped: the core no longer listens");
-        }
+        events::send(&self.events, event);
     }
 }
 
-/// When the speech ended, in milliseconds since the Unix epoch: the
-/// detector noticed the silence [`MIN_SILENCE`] after it, and has read
-/// `since` samples more since then.
-fn speech_end_ms(since: u64) -> u64 {
+/// When the speech ended, in milliseconds since the Unix epoch: `since`
+/// samples were read after the end the detector gave, which comes
+/// [`MIN_SILENCE`] after the speech when silence ended it, and is the
+/// speech's own end when it was cut.
+fn speech_end_ms(since: u64, ending: Ending) -> u64 {
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map_or(0, |since| {
-            u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
+        .map_or(0, |elapsed| {
+            u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX)
         });
-    let late = since * 1_000 / u64::from(SAMPLE_RATE)
-        + u64::try_from(MIN_SILENCE.as_millis()).unwrap_or(0);
-    now.saturating_sub(late)
+    let silence = match ending {
+        Ending::Silence => u64::try_from(MIN_SILENCE.as_millis()).unwrap_or(0),
+        Ending::Cut => 0,
+    };
+    now.saturating_sub(since * 1_000 / u64::from(SAMPLE_RATE) + silence)
 }
 
 #[cfg(test)]

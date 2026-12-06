@@ -2,11 +2,12 @@
 //! of `models.lock`, installed under `<data>/models/`, the system's
 //! loudspeaker and microphones.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use jarvis_models::Manifest;
-use jarvis_protocol::CoreSettings;
+use jarvis_protocol::Lang;
 
 use super::listening::{MAX_SPEECH, MIN_SILENCE};
 use super::ports::{ListeningParts, SpeechParts, VoiceParts, VoiceStartError};
@@ -53,14 +54,14 @@ fn manifest() -> Result<Manifest, VoiceStartError> {
 }
 
 impl VoiceParts for SystemVoice {
-    fn speech(&self, settings: &CoreSettings) -> Result<SpeechParts, VoiceStartError> {
+    fn speech(&self, voices: &BTreeMap<Lang, String>) -> Result<SpeechParts, VoiceStartError> {
         let catalog = VoiceCatalog::from_manifest(&manifest()?, &self.models_dir);
         let started = Voices::start(
             catalog,
             &SherpaSettings {
                 threads: VOICE_THREADS,
             },
-            &settings.voices,
+            voices,
         )?;
         if started.switch.selected().is_empty() {
             let reasons: Vec<String> = started
@@ -110,7 +111,7 @@ mod tests {
     fn models_not_installed_fail_the_start_and_say_so() {
         let empty = tempfile::tempdir().unwrap();
         let voice = SystemVoice::new(empty.path());
-        let speech = voice.speech(&CoreSettings::default()).unwrap_err();
+        let speech = voice.speech(&BTreeMap::new()).unwrap_err();
         assert!(matches!(speech, VoiceStartError::NoVoice(_)), "{speech}");
         let listening = voice.listening().unwrap_err();
         assert!(matches!(listening, VoiceStartError::Vad(_)), "{listening}");

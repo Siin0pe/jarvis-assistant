@@ -2,9 +2,10 @@
 //! of the listening chain. [`SystemVoice`](crate::SystemVoice) opens the real
 //! ones; tests give fakes, a voice that fails to start included.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use jarvis_protocol::{CoreSettings, Lang, VoiceHealth};
+use jarvis_protocol::{Lang, VoiceHealth};
 
 use crate::capture::{AudioBackend, CaptureError};
 use crate::silero::VadError;
@@ -15,13 +16,13 @@ use crate::vad::Vad;
 /// Opens the parts of the voice chain. Both calls block (models load and
 /// warm up): the service makes them on a blocking thread.
 pub trait VoiceParts: Send + Sync {
-    /// The speech chain: the voices of `settings.voices` and the
-    /// loudspeaker.
+    /// The speech chain: the voices chosen in `voices`
+    /// (`CoreSettings::voices`) and the loudspeaker.
     ///
     /// # Errors
     ///
     /// A [`VoiceStartError`] when no voice can speak or there is no output.
-    fn speech(&self, settings: &CoreSettings) -> Result<SpeechParts, VoiceStartError>;
+    fn speech(&self, voices: &BTreeMap<Lang, String>) -> Result<SpeechParts, VoiceStartError>;
 
     /// The listening chain: the microphones, the speech detector and, once
     /// it exists, the recognizer.
