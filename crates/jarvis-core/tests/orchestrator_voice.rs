@@ -22,7 +22,7 @@ use jarvis_protocol::{
     AudioDevice, CoreSettings, Event, Lang, ListenState, TurnStatus, UserInput, VoiceError,
     VoiceEvent, VoiceHealth, VoiceLevels, VoiceLink, VoiceMode,
 };
-use support::{NOW_MS, ask, next, setup, setup_with, until, until_ended};
+use support::{NOW_MS, ask, next, setup, setup_with, until, until_ended, wake};
 use tokio::sync::{mpsc, watch};
 
 fn said(text: &str, lang: Lang) -> VoiceEvent {
@@ -41,6 +41,7 @@ fn is_ended(event: &Event, wanted: TurnStatus) -> bool {
 async fn a_spoken_request_starts_a_turn_in_its_language() {
     let mut s = setup(vec![says(&["Hello."])], FakeTools::new(&[]), true);
     let _listener = s.orchestrator.listen().unwrap();
+    wake(&s.orchestrator, &mut s.events).await;
     s.voice.emit(said("hi", Lang::En));
 
     let started = next(&mut s.events).await;
@@ -72,6 +73,7 @@ async fn stop_ends_the_turn_without_asking_the_model() {
         true,
     );
     let _listener = s.orchestrator.listen().unwrap();
+    wake(&s.orchestrator, &mut s.events).await;
     let turn_id = s.orchestrator.submit(ask("résume le mail")).await;
     while !matches!(next(&mut s.events).await.event, Event::TurnDelta { .. }) {}
 
@@ -88,18 +90,19 @@ async fn stop_ends_the_turn_without_asking_the_model() {
 
 #[tokio::test]
 async fn a_direct_command_not_run_yet_still_goes_to_the_model() {
-    // Pause, end of session, repeat, shorter and yes / no are recognized
-    // (JAR-113) but run only with JAR-106, JAR-107 and JAR-114.
+    // Repeat, shorter and yes / no are recognized (JAR-113) but run only
+    // with JAR-107 and JAR-114.
     let mut s = setup(vec![says(&["D'accord."])], FakeTools::new(&[]), true);
     let _listener = s.orchestrator.listen().unwrap();
-    s.voice.emit(said("Jarvis, pause.", Lang::Fr));
+    wake(&s.orchestrator, &mut s.events).await;
+    s.voice.emit(said("Jarvis, répète.", Lang::Fr));
 
     let started = next(&mut s.events).await;
     assert_eq!(
         started.event,
         Event::TurnStarted {
             input: UserInput::Voice {
-                text: "Jarvis, pause.".into(),
+                text: "Jarvis, répète.".into(),
                 lang: Lang::Fr
             }
         }
@@ -116,6 +119,7 @@ async fn a_barge_in_ends_the_turn() {
         true,
     );
     let _listener = s.orchestrator.listen().unwrap();
+    wake(&s.orchestrator, &mut s.events).await;
     let turn_id = s.orchestrator.submit(ask("météo")).await;
     while !matches!(next(&mut s.events).await.event, Event::TurnDelta { .. }) {}
 
@@ -131,8 +135,9 @@ async fn a_barge_in_ends_the_turn() {
 #[tokio::test]
 async fn a_barge_in_with_no_turn_still_stops_the_voice() {
     // The end of an answer may still be playing after its turn.
-    let s = setup(Vec::new(), FakeTools::new(&[]), true);
+    let mut s = setup(Vec::new(), FakeTools::new(&[]), true);
     let _listener = s.orchestrator.listen().unwrap();
+    wake(&s.orchestrator, &mut s.events).await;
     s.voice.emit(VoiceEvent::BargeIn);
     tokio::time::timeout(std::time::Duration::from_secs(5), async {
         while s.voice.stops() == 0 {
@@ -165,6 +170,7 @@ async fn speech_state_and_first_word_come_from_the_voice() {
         true,
     );
     let _listener = s.orchestrator.listen().unwrap();
+    wake(&s.orchestrator, &mut s.events).await;
     // The user stopped speaking one second before the clock's time.
     s.voice.emit(VoiceEvent::Final {
         text: "salut".into(),

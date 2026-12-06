@@ -6,16 +6,16 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use jarvis_protocol::{
-    CommandError, Engine, Event, ModelServer, Session, SettingsStore, TURN_SPAN, TurnId, UserInput,
-    VoiceLink,
+    CommandError, Engine, Event, ListenState, ModelServer, Session, SettingsStore, TURN_SPAN,
+    TurnId, UserInput, VoiceLink,
 };
-
-use crate::sessions::SessionManager;
 use parking_lot::Mutex;
 use tokio::task::JoinHandle;
 use tokio_util::sync::{CancellationToken, DropGuard};
 
 use crate::events::EventBus;
+use crate::listen::ListenController;
+use crate::sessions::SessionManager;
 
 mod commands;
 mod config;
@@ -42,10 +42,13 @@ use state::Shared;
 ///
 /// Inputs: its methods, the HUD and CLI commands
 /// ([`try_handle`](Self::try_handle)) and the voice's events
-/// ([`listen`](Self::listen)).
+/// ([`listen`](Self::listen)). The listening states (IDLE, ACTIVE, PAUSED)
+/// are its [`ListenController`]'s: a spoken request counts only while it
+/// listens (EF-25).
 pub struct Orchestrator {
     engine: Arc<dyn Engine>,
     voice: Arc<dyn VoiceLink>,
+    listen: ListenController,
     profiles: Arc<dyn Profiles>,
     settings: Arc<dyn SettingsStore>,
     sessions: Arc<SessionManager>,
@@ -94,6 +97,7 @@ impl Orchestrator {
         } = ports;
         let shared = Shared::new(config, &profiles.active(), clock, Arc::clone(&sessions));
         Self {
+            listen: ListenController::new(Arc::clone(&voice), bus.clone()),
             engine,
             voice,
             profiles,
@@ -145,6 +149,11 @@ impl Orchestrator {
         hush.cancel();
     }
 
+    /// The listening state (`listen.state`).
+    pub fn listen_state(&self) -> ListenState {
+        self.listen.state()
+    }
+
     /// The session so far: its turns, the running one included.
     pub fn session(&self) -> Session {
         // The turns are copied after the lock, not under it.
@@ -184,6 +193,8 @@ impl Orchestrator {
         let context = self.shared.lock().begin(input, profile, speech_end_ms);
         let turn_id = context.turn.id.clone();
         let lang = context.turn.lang;
+        // A request is an exchange: the automatic pause counts from it.
+        self.listen.on_activity(context.turn.started_at_ms);
         self.bus.publish(
             Some(turn_id.clone()),
             Event::TurnStarted {

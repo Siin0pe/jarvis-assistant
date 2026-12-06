@@ -4,9 +4,10 @@
 //! `profile.select`, `listen.wake`, `listen.pause`, `listen.stop`,
 //! `history.list`, `history.get`.
 
-use jarvis_protocol::{Command, CommandError, CommandOutcome, ListenState, ModelHealth, UserInput};
+use jarvis_protocol::{Command, CommandError, CommandOutcome, ModelHealth, UserInput};
 
 use super::Orchestrator;
+use crate::listen::WakeSource;
 
 impl Orchestrator {
     /// Handles `command` if it is one of the orchestrator's; otherwise
@@ -59,15 +60,20 @@ impl Orchestrator {
                     }
                 }
             }
-            // Passed on to the voice as they come (JAR-108). A pause keeps
-            // the session, which the next request continues (EF-26); a stop
-            // closes it (EF-27). The listening state machine (JAR-106) will
-            // stand between and publish `listen.state`.
-            Command::ListenWake => self.set_listen_state(ListenState::Active).await,
-            Command::ListenPause => self.set_listen_state(ListenState::Paused).await,
+            // The shortcuts' and the HUD's (JAR-108): a pause keeps the
+            // session, which the next wake resumes (EF-26); a stop closes it
+            // (EF-27).
+            Command::ListenWake => {
+                self.listen.wake(WakeSource::Shortcut).await;
+                CommandOutcome::Accepted
+            }
+            Command::ListenPause => {
+                self.listen.pause().await;
+                CommandOutcome::Accepted
+            }
             Command::ListenStop => {
-                self.close_session().await;
-                self.set_listen_state(ListenState::Idle).await
+                self.end_conversation().await;
+                CommandOutcome::Accepted
             }
             Command::HistoryList {
                 query,
@@ -78,11 +84,6 @@ impl Orchestrator {
             other => return Err(other),
         };
         Ok(outcome)
-    }
-
-    async fn set_listen_state(&self, state: ListenState) -> CommandOutcome {
-        self.voice.set_listen_state(state).await;
-        CommandOutcome::Accepted
     }
 
     /// Refuses a request while the model cannot answer it: it would only

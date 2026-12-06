@@ -1,6 +1,10 @@
-//! The voice's events (spec §6.1, §6.2): a spoken request starts a turn,
-//! « stop » or a barge-in ends it, and the speech state and the first word
-//! heard (ENF-01) come from `tts.started` / `tts.ended`.
+//! The voice's events (spec §6.1, §6.2): the wake word wakes Jarvis, a
+//! spoken request starts a turn, « stop » or a barge-in ends it, « pause »
+//! and « au revoir » pause or end the conversation, and the speech state and
+//! the first word heard (ENF-01) come from `tts.started` / `tts.ended`.
+//!
+//! Out of a conversation that listens, only the wake word counts (EF-25):
+//! a transcript or a barge-in is then another voice in the room, dropped.
 
 use std::sync::{Arc, Weak};
 
@@ -9,6 +13,7 @@ use tokio::task::JoinHandle;
 
 use super::Orchestrator;
 use crate::DirectCommand;
+use crate::listen::WakeSource;
 
 impl Orchestrator {
     /// Starts listening to the voice's events. `None` when they were taken
@@ -32,6 +37,13 @@ impl Orchestrator {
 
     async fn on_voice(&self, event: VoiceEvent) {
         match event {
+            VoiceEvent::Wake => {
+                self.listen.wake(WakeSource::WakeWord).await;
+            }
+            VoiceEvent::Final { .. } | VoiceEvent::BargeIn if !self.listen.hears_requests() => {
+                // Never the transcript: it is what the user said (ENF-10).
+                tracing::debug!(state = ?self.listen.state(), "not listening, voice ignored");
+            }
             VoiceEvent::Final {
                 text,
                 lang,
@@ -41,9 +53,13 @@ impl Orchestrator {
                     // Never sent to the model: it would answer « stop » with
                     // a sentence.
                     Some(DirectCommand::Interrupt) => self.interrupt_current().await,
+                    Some(DirectCommand::Pause) => {
+                        self.listen.pause().await;
+                    }
+                    Some(DirectCommand::EndSession) => self.end_conversation().await,
                     // The other commands still go to the model until they
-                    // are run: JAR-106 (pause, end of session), JAR-107
-                    // (follow-up window), JAR-114 (repeat, shorter, yes / no).
+                    // are run: JAR-107 (follow-up window), JAR-114 (repeat,
+                    // shorter, yes / no).
                     _ => {
                         self.start(UserInput::Voice { text, lang }, Some(speech_end_ms))
                             .await;
@@ -57,15 +73,18 @@ impl Orchestrator {
                     .publish(Some(turn_id), Event::SpeechState { speaking: true });
             }
             VoiceEvent::TtsEnded { turn_id } => {
+                // An answer is an exchange: the automatic pause counts from
+                // its end.
+                let now = self.shared.lock().now_ms();
+                self.listen.on_activity(now);
                 self.bus
                     .publish(Some(turn_id), Event::SpeechState { speaking: false });
             }
             VoiceEvent::Health { health } => {
                 self.bus.publish(None, Event::VoiceHealth { health });
             }
-            // Listening states (wake word, silence timer) belong to the
-            // voice chain's state machine (JAR-16), not to a turn.
-            VoiceEvent::Wake | VoiceEvent::SpeechStart => {}
+            // The silence timer it stops is JAR-107's.
+            VoiceEvent::SpeechStart => {}
         }
     }
 }

@@ -187,6 +187,11 @@ impl Shared {
         self.heard = None;
     }
 
+    /// Now, from the clock, in epoch milliseconds.
+    pub(super) fn now_ms(&self) -> u64 {
+        self.clock.now_ms()
+    }
+
     /// Queues the turn `turn_id` and its session for the store: one
     /// pointer, the turn is not copied.
     fn record(&self, turn_id: &TurnId) {
