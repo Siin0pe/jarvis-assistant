@@ -38,7 +38,7 @@ pub(super) struct Read<'a> {
     /// The speech starts and ends the detector found in it.
     pub(super) speech: &'a [SpeechEvent],
     /// When it was read, in milliseconds since the Unix epoch.
-    pub(super) read_at_ms: u64,
+    pub(super) at_ms: u64,
     /// When it was read, for the echo filter.
     pub(super) now: Instant,
     /// Whether a transcript is a request now: the gate is open.
@@ -66,9 +66,11 @@ pub(super) struct Hearing {
     judged_at: Option<u64>,
     /// A barge-in was sent for this utterance.
     barged: bool,
+    /// The start of the speech the detector hears, `None` in a silence.
+    speech_start: Option<SpeechEvent>,
     /// What the endpointer was last told for the short answers (JAR-98):
-    /// `None` before the first block.
-    short_answers: Option<Option<JarvisVoice>>,
+    /// none at first, as the endpointer starts.
+    short_answers: Option<JarvisVoice>,
     /// The audio read back from the history at a speech start.
     audio: Vec<f32>,
 }
@@ -117,6 +119,7 @@ impl Hearing {
             quiet_limit: samples_in(longest, SAMPLE_RATE).map_or(u64::MAX, |n| n as u64),
             judged_at: None,
             barged: false,
+            speech_start: None,
             short_answers: None,
             audio: Vec::new(),
         })
@@ -160,6 +163,14 @@ impl Hearing {
         detector: &SpeechDetector<V>,
         out: &mut Vec<VoiceEvent>,
     ) {
+        // Every speech start, heard or not: the gate may open, or Jarvis's
+        // voice start, in the middle of it.
+        for event in read.speech {
+            self.speech_start = match event {
+                SpeechEvent::Start { .. } => Some(*event),
+                SpeechEvent::End { .. } => None,
+            };
+        }
         if !read.requests && self.sounding.is_none() {
             // Neither a request nor a barge-in can come of it.
             self.drop_utterance();
@@ -168,21 +179,32 @@ impl Hearing {
         self.short_answers(read.requests);
         let history = detector.history();
         let end = history.received();
+        let replay: [SpeechEvent; 1];
         let block = if self.feeding {
             Block {
                 samples: read.samples,
                 speech: read.speech,
                 end,
-                read_at_ms: read.read_at_ms,
+                read_at_ms: read.at_ms,
             }
         } else {
             // Fed from a speech start, with the audio kept before it.
-            let Some((at, from)) = read.speech.iter().enumerate().find_map(|(i, event)| {
-                matches!(event, SpeechEvent::Start { .. }).then_some((i, *event))
-            }) else {
-                return;
-            };
-            let SpeechEvent::Start { from, .. } = from else {
+            let (from, speech) = if let Some(at) = read
+                .speech
+                .iter()
+                .position(|event| matches!(event, SpeechEvent::Start { .. }))
+                && let SpeechEvent::Start { from, .. } = read.speech[at]
+            {
+                (from, &read.speech[at..])
+            } else if detector.is_speaking()
+                && let Some(start @ SpeechEvent::Start { from, .. }) = self.speech_start
+            {
+                // The gate opened in the middle of speech: « Jarvis, quelle
+                // heure est-il » said in one breath, the wake word heard
+                // before its end. Or Jarvis started speaking over the user.
+                replay = [start];
+                (from, &replay[..])
+            } else {
                 return;
             };
             self.audio.clear();
@@ -197,9 +219,9 @@ impl Hearing {
             self.barged = false;
             Block {
                 samples: &self.audio,
-                speech: &read.speech[at..],
+                speech,
                 end,
-                read_at_ms: read.read_at_ms,
+                read_at_ms: read.at_ms,
             }
         };
         let samples = block.samples.len() as u64;
@@ -243,7 +265,7 @@ impl Hearing {
                 let read = Read {
                     samples: &[],
                     speech: &[],
-                    read_at_ms,
+                    at_ms: read_at_ms,
                     now,
                     requests: true,
                 };
@@ -271,8 +293,8 @@ impl Hearing {
         } else {
             requests.then_some(JarvisVoice::Finished)
         };
-        if self.short_answers != Some(voice) {
-            self.short_answers = Some(voice);
+        if self.short_answers != voice {
+            self.short_answers = voice;
             self.endpointer.recover_short_answers(voice);
         }
     }

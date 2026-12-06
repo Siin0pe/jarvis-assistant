@@ -522,7 +522,7 @@ async fn a_voice_over_jarvis_cuts_him() {
 #[tokio::test]
 async fn jarvis_s_own_echo_does_not_cut_him() {
     let after = over_jarvis("il fera beau", &utterance(600, 300)).await;
-    assert!(after.is_empty(), "{after:?}");
+    assert_eq!(after, []);
 }
 
 #[tokio::test]

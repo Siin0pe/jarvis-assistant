@@ -165,13 +165,19 @@ impl Listening {
                     capture,
                     canceller,
                     detector,
-                    hearing: recognizer.and_then(|load| hearing(load, lang)),
+                    hearing: None,
                     wake,
                     meter,
                     gate,
                     speech_ready,
                     events,
                 };
+                match recognizer.map(|load| hearing(load, lang)) {
+                    Some(Ok(hearing)) => thread.hearing = Some(hearing),
+                    // Requests are typed meanwhile: the HUD says why.
+                    Some(Err(reason)) => thread.report(VoiceHealth::Failed { reason }),
+                    None => {}
+                }
                 thread.run(&received);
             })
             .map_err(|error| VoiceStartError::Thread(error.to_string()))?;
@@ -195,19 +201,18 @@ impl Listening {
     }
 }
 
-/// Loads the recognizer. Without one, an utterance is only detected:
-/// typed requests still work.
-fn hearing(load: LoadRecognizer, lang: Lang) -> Option<Hearing> {
-    let engine = load()
-        .inspect_err(|error| tracing::warn!(%error, "no speech recognition"))
-        .ok()?;
-    let filter = EchoFilter::new(EchoSettings::default())
-        .inspect_err(|error| tracing::warn!(%error, "no echo filter"))
-        .ok()?;
+/// Loads the recognizer, or says why it cannot hear: requests are then
+/// typed, and `voice.health` shows the reason (AGENTS.md: a file a feature
+/// needs that cannot be read is an error).
+fn hearing(load: LoadRecognizer, lang: Lang) -> Result<Hearing, String> {
+    let failed = |error: &dyn std::fmt::Display| {
+        tracing::warn!(%error, "no speech recognition");
+        format!("speech recognition: {error}")
+    };
+    let engine = load().map_err(|error| failed(&error))?;
+    let filter = EchoFilter::new(EchoSettings::default()).map_err(|error| failed(&error))?;
     let settings = EndpointSettings::with_detector(&vad_settings());
-    Hearing::new(engine, &settings, filter, lang)
-        .inspect_err(|error| tracing::warn!(%error, "no end of utterance"))
-        .ok()
+    Hearing::new(engine, &settings, filter, lang).map_err(|error| failed(&error))
 }
 
 fn capture_settings(device: Option<String>) -> CaptureSettings {
@@ -236,6 +241,8 @@ struct Thread {
 
 impl Thread {
     fn run(&mut self, commands: &Receiver<Command>) {
+        // Jarvis may have spoken while the recognizer loaded.
+        self.restart_canceller();
         let mut raw = Vec::new();
         let mut clean = Vec::new();
         let mut found = Vec::new();
@@ -280,7 +287,7 @@ impl Thread {
                 let read = Read {
                     samples,
                     speech: &found,
-                    read_at_ms: epoch_ms(),
+                    at_ms: epoch_ms(),
                     now,
                     requests: self.gate.open(),
                 };
@@ -400,9 +407,18 @@ impl Thread {
         match AudioCapture::start(self.audio.as_ref(), &capture_settings(self.device.clone())) {
             Ok(capture) => {
                 self.capture = Some(capture);
+                self.restart_canceller();
                 self.report(VoiceHealth::Ready);
             }
             Err(error) => self.report(error.health()),
+        }
+    }
+
+    /// The reference played while the microphone was closed, or while the
+    /// recognizer loaded, was never heard: dropped.
+    fn restart_canceller(&mut self) {
+        if let Some(canceller) = self.canceller.as_mut() {
+            canceller.restart();
         }
     }
 
@@ -417,6 +433,7 @@ impl Thread {
     /// The audio stopped (muted, another microphone, one lost): the
     /// utterance under way is dropped with the audio.
     fn end_audio(&mut self) {
+        self.restart_canceller();
         if let Some(hearing) = self.hearing.as_mut() {
             hearing.drop_utterance();
         }

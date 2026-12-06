@@ -121,7 +121,7 @@ impl Rig {
             let read = Read {
                 samples: &samples,
                 speech: &found,
-                read_at_ms: T0,
+                at_ms: T0,
                 now: self.now,
                 requests,
             };
@@ -164,13 +164,13 @@ fn a_voice_over_jarvis_cuts_him_at_its_first_word_once() {
         .said(&turn, "Il fera beau demain matin.", Lang::Fr, rig.now);
     rig.hearing.sounds(turn, rig.now);
 
-    assert!(rig.read(2_000, false, false).is_empty());
+    assert_eq!(rig.read(2_000, false, false), []);
     // The first word comes 100 ms into the speech: the barge-in with it,
     // long before the end of the utterance.
     let during = rig.read(1_000, true, false);
     assert_eq!(texts(&during), ["BargeIn"]);
     // Out of a conversation, the transcript is no request (EF-25).
-    assert!(rig.read(3_000, false, false).is_empty());
+    assert_eq!(rig.read(3_000, false, false), []);
 }
 
 #[test]
@@ -184,13 +184,13 @@ fn jarvis_s_own_echo_neither_cuts_him_nor_asks_anything() {
         rig.now,
     );
     rig.hearing.sounds(turn, rig.now);
-    assert!(rig.utterance(true).is_empty());
+    assert_eq!(rig.utterance(true), []);
 }
 
 #[test]
 fn out_of_a_conversation_with_jarvis_silent_the_recognizer_is_not_fed() {
     let mut rig = rig("quelle heure est-il", Lang::Fr);
-    assert!(rig.utterance(false).is_empty());
+    assert_eq!(rig.utterance(false), []);
     assert_eq!(rig.accepted.load(Ordering::SeqCst), 0);
 }
 
@@ -204,7 +204,7 @@ fn a_turn_ended_before_its_voice_sounded_still_has_its_echo_told() {
     rig.hearing.said(&turn, "Oui, bien sûr.", Lang::Fr, rig.now);
     rig.hearing.turn_ended(&turn, rig.now);
     rig.hearing.sounds(turn, rig.now);
-    assert!(rig.utterance(true).is_empty());
+    assert_eq!(rig.utterance(true), []);
 }
 
 #[test]
@@ -220,11 +220,23 @@ fn once_jarvis_is_silent_his_words_said_again_are_a_request() {
 #[test]
 fn a_released_key_ends_the_utterance_at_once() {
     let mut rig = rig("allume la lampe", Lang::Fr);
-    assert!(rig.read(2_000, false, true).is_empty());
-    assert!(rig.read(1_000, true, true).is_empty());
+    assert_eq!(rig.read(2_000, false, true), []);
+    assert_eq!(rig.read(1_000, true, true), []);
     let mut out = Vec::new();
     rig.hearing.finish(&rig.detector, T0, rig.now, &mut out);
     assert_eq!(texts(&out), ["final: allume la lampe"]);
     // Nothing more comes of the silence that follows.
-    assert!(rig.read(3_000, false, true).is_empty());
+    assert_eq!(rig.read(3_000, false, true), []);
+}
+
+#[test]
+fn a_request_said_in_one_breath_with_the_wake_word_is_heard() {
+    // « Jarvis, attends une seconde »: the gate opens 300 ms into the
+    // speech, once the wake word is heard, with no new speech start.
+    let mut rig = rig("attends une seconde", Lang::Fr);
+    assert_eq!(rig.read(2_000, false, false), []);
+    assert_eq!(rig.read(320, true, false), []);
+    let mut events = rig.read(700, true, true);
+    events.extend(rig.read(3_000, false, true));
+    assert_eq!(texts(&events), ["final: attends une seconde"]);
 }

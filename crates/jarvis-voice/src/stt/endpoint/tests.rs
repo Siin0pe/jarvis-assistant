@@ -473,7 +473,7 @@ fn the_text_heard_so_far_is_read_while_the_utterance_goes_on() {
         (None, String::new())
     );
     let finals = run(&mut endpointer, 0, 850, &[start(400)]);
-    assert!(finals.is_empty());
+    assert_eq!(finals, []);
     assert_eq!(endpointer.heard(), "attends une");
     // The text last changed on the block that gave the second word.
     assert_eq!(endpointer.heard_at(), Some(800 * MS));
@@ -493,7 +493,7 @@ fn a_released_key_closes_the_utterance_where_the_audio_stopped() {
     );
     let mut endpointer = endpointer(stt, Lang::En);
     // The key is released at 1.2 s, long before the recognizer's own end.
-    assert!(run(&mut endpointer, 0, 1_200, &[start(400)]).is_empty());
+    assert_eq!(run(&mut endpointer, 0, 1_200, &[start(400)]), []);
     let closed = endpointer.finish(1_200 * MS, T0 + 1_200).unwrap();
     assert_eq!(closed, Some(fin("allume la lampe", Lang::Fr, 1_200)));
     // Nothing is left for the next utterance.
@@ -506,6 +506,6 @@ fn a_released_key_with_no_speech_gives_nothing() {
     let mut endpointer = endpointer(stt, Lang::Fr);
     assert_eq!(endpointer.finish(0, T0).unwrap(), None);
     // Audio without speech: no start from the detector.
-    assert!(run(&mut endpointer, 0, 300, &[]).is_empty());
+    assert_eq!(run(&mut endpointer, 0, 300, &[]), []);
     assert_eq!(endpointer.finish(300 * MS, T0 + 300).unwrap(), None);
 }
