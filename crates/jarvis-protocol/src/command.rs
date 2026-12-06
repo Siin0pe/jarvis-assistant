@@ -12,11 +12,12 @@ use crate::model::{ModelHealth, ModelProfile};
 use crate::permission::{PermissionRequest, PermissionSettings, UserDecision};
 use std::collections::BTreeMap;
 
+use crate::history::{HistoryCursor, SessionSummary};
 use crate::notice::Notice;
 use crate::plugin::{PluginInfo, SettingValue};
 use crate::settings::{AudioDevice, CoreSettings};
 use crate::shortcut::{ShortcutAction, ShortcutStatus};
-use crate::turn::{HistoryCursor, Session, SessionSummary};
+use crate::turn::Session;
 use crate::update::UpdateState;
 use crate::voice::{ListenState, VoiceHealth, VoiceMode};
 
@@ -387,6 +388,10 @@ pub enum CommandError {
         /// The session.
         session_id: SessionId,
     },
+    /// The history cannot be read (`history.list`, `history.get`): the
+    /// database failed. The reason is in the log, not here.
+    #[error("the history cannot be read")]
+    HistoryUnavailable,
     /// An argument is out of range or the settings break a rule.
     #[error("invalid argument: {reason}")]
     InvalidArgument {

@@ -11,8 +11,8 @@ use jarvis_protocol::{
 };
 use jarvis_protocol::{
     Engine, EngineEvent, ListenState, McpServerSpec, ModelHealth, ModelProfile, ModelProfileId,
-    ModelServer, PluginEngineSpec, PluginId, ProfileKind, Session, SessionId, Turn, TurnContext,
-    TurnId, TurnStatus, UserInput, VoiceEvent, VoiceLink,
+    ModelServer, PluginEngineSpec, PluginId, ProfileKind, SessionId, Turn, TurnContext, TurnId,
+    TurnStatus, UserInput, VoiceEvent, VoiceLink,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -29,10 +29,9 @@ fn profile() -> ModelProfile {
 }
 
 fn context() -> TurnContext {
-    let (session, turn) = session_and_turn();
     TurnContext {
-        session,
-        turn,
+        history: Vec::new(),
+        turn: turn(),
         profile: profile(),
         extra_context: vec![],
         now_ms: 1_796_302_800_000,
@@ -42,8 +41,8 @@ fn context() -> TurnContext {
     }
 }
 
-fn session_and_turn() -> (Session, Turn) {
-    let turn = Turn {
+fn turn() -> Turn {
+    Turn {
         id: TurnId::new("t1"),
         session_id: SessionId::new("s1"),
         input: UserInput::Text {
@@ -57,15 +56,7 @@ fn session_and_turn() -> (Session, Turn) {
         latency: None,
         started_at_ms: 0,
         ended_at_ms: None,
-    };
-    let session = Session {
-        id: SessionId::new("s1"),
-        turns: vec![turn.clone()],
-        profile: ModelProfileId::new("standard"),
-        created_at_ms: 0,
-        updated_at_ms: 0,
-    };
-    (session, turn)
+    }
 }
 
 #[tokio::test]

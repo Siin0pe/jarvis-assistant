@@ -18,8 +18,6 @@ use rusqlite_migration::{M, Migrations};
 
 use crate::error::Result;
 
-pub use history::HistoryQuery;
-
 /// Schema migrations, oldest first.
 const MIGRATION_LIST: &[M<'static>] = &[M::up(
     "CREATE TABLE sessions (

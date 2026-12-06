@@ -18,8 +18,8 @@ pub(crate) use jarvis_protocol::mock::{MockAnswer as Answer, MockChatModel};
 use jarvis_protocol::{
     ChatEvent, ChatFinish, ChatMessage, Engine, EngineError, EngineEvent, FinishReason, Lang,
     ModelProfile, ModelProfileId, PluginEngineSpec, PluginId, PluginNoticeMessage, ProfileKind,
-    RequestedToolCall, Session, SessionId, TokenUsage, ToolCall, ToolContent, ToolResult, ToolSpec,
-    Turn, TurnContext, TurnId, TurnStatus, UserInput,
+    RequestedToolCall, SessionId, TokenUsage, ToolCall, ToolContent, ToolResult, ToolSpec, Turn,
+    TurnContext, TurnId, TurnStatus, UserInput,
 };
 use serde_json::json;
 use tokio::sync::mpsc;
@@ -275,16 +275,8 @@ pub(crate) fn context(request: &str, history: Vec<Turn>) -> TurnContext {
         },
         "",
     );
-    let mut turns = history;
-    turns.push(current.clone());
     TurnContext {
-        session: Session {
-            id: SessionId::new("s1"),
-            turns,
-            profile: ModelProfileId::new("standard"),
-            created_at_ms: 0,
-            updated_at_ms: 0,
-        },
+        history: history.into_iter().map(Arc::new).collect(),
         turn: current,
         profile: profile(),
         extra_context: Vec::new(),

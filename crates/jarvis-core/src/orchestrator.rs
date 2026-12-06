@@ -9,6 +9,8 @@ use jarvis_protocol::{
     CommandError, Engine, Event, ModelServer, Session, SettingsStore, TURN_SPAN, TurnId, UserInput,
     VoiceLink,
 };
+
+use crate::sessions::SessionManager;
 use parking_lot::Mutex;
 use tokio::task::JoinHandle;
 use tokio_util::sync::{CancellationToken, DropGuard};
@@ -18,6 +20,7 @@ use crate::events::EventBus;
 mod commands;
 mod config;
 mod ports;
+mod sessions;
 mod settings;
 mod speech;
 mod state;
@@ -26,7 +29,7 @@ mod voice;
 mod wait;
 
 pub use config::OrchestratorConfig;
-pub use ports::{Clock, Profiles};
+pub use ports::{Clock, OrchestratorPorts, Profiles};
 use state::Shared;
 
 /// Conducts the turns of one session.
@@ -45,6 +48,7 @@ pub struct Orchestrator {
     voice: Arc<dyn VoiceLink>,
     profiles: Arc<dyn Profiles>,
     settings: Arc<dyn SettingsStore>,
+    sessions: Arc<SessionManager>,
     bus: EventBus,
     shared: Arc<Mutex<Shared>>,
     running: tokio::sync::Mutex<Option<Running>>,
@@ -76,24 +80,25 @@ struct Running {
 }
 
 impl Orchestrator {
-    /// An orchestrator for a new session, publishing on `bus`, reading the
-    /// time from `clock` and recording the settings its commands change in
-    /// `settings`.
-    pub fn new(
-        engine: Arc<dyn Engine>,
-        voice: Arc<dyn VoiceLink>,
-        profiles: Arc<dyn Profiles>,
-        settings: Arc<dyn SettingsStore>,
-        clock: Arc<dyn Clock>,
-        bus: EventBus,
-        config: OrchestratorConfig,
-    ) -> Self {
+    /// An orchestrator for a new session, driving `ports` and publishing on
+    /// `bus`.
+    #[must_use]
+    pub fn new(ports: OrchestratorPorts, bus: EventBus, config: OrchestratorConfig) -> Self {
+        let OrchestratorPorts {
+            engine,
+            voice,
+            profiles,
+            settings,
+            sessions,
+            clock,
+        } = ports;
         let shared = Shared::new(config, &profiles.active(), clock);
         Self {
             engine,
             voice,
             profiles,
             settings,
+            sessions,
             bus,
             shared: Arc::new(Mutex::new(shared)),
             running: tokio::sync::Mutex::new(None),
@@ -142,7 +147,7 @@ impl Orchestrator {
 
     /// The session so far: its turns, the running one included.
     pub fn session(&self) -> Session {
-        self.shared.lock().session.clone()
+        self.shared.lock().session.to_session()
     }
 
     /// Relays every state of `server` as `model.health` (ENF-05), the
@@ -200,6 +205,7 @@ impl Orchestrator {
             log: turn::TurnLog {
                 bus: self.bus.clone(),
                 shared: Arc::clone(&self.shared),
+                sessions: Arc::clone(&self.sessions),
                 turn_id: turn_id.clone(),
                 started: Instant::now(),
             },

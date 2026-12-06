@@ -3,8 +3,8 @@
 //! `.await` (ADR-0018).
 
 use jarvis_protocol::{
-    LatencyStats, ModelHealth, ModelProfile, Session, SessionId, ToolCall, ToolResult, Turn,
-    TurnContext, TurnId, TurnStatus, UserInput,
+    LatencyStats, ModelHealth, ModelProfile, SessionHead, ToolCall, ToolResult, Turn, TurnContext,
+    TurnId, TurnStatus, UserInput,
 };
 use std::sync::Arc;
 
@@ -13,11 +13,12 @@ use uuid::Uuid;
 use super::config::OrchestratorConfig;
 use super::ports::Clock;
 use crate::clock;
+use crate::sessions::OpenSession;
 
 /// The shared state.
 #[derive(Debug)]
 pub(super) struct Shared {
-    pub(super) session: Session,
+    pub(super) session: OpenSession,
     pub(super) config: OrchestratorConfig,
     /// The last state relayed from the model server; `None` before any.
     pub(super) model: Option<ModelHealth>,
@@ -43,15 +44,8 @@ impl Shared {
         profile: &ModelProfile,
         clock: Arc<dyn Clock>,
     ) -> Self {
-        let now = clock.now_ms();
         Self {
-            session: Session {
-                id: SessionId::new(Uuid::now_v7().to_string()),
-                turns: Vec::new(),
-                profile: profile.name.clone(),
-                created_at_ms: now,
-                updated_at_ms: now,
-            },
+            session: OpenSession::new(profile.name.clone(), clock.now_ms()),
             config,
             model: None,
             heard: None,
@@ -75,7 +69,7 @@ impl Shared {
         let now = self.clock.now_ms();
         let turn = Turn {
             id: TurnId::new(Uuid::now_v7().to_string()),
-            session_id: self.session.id.clone(),
+            session_id: self.session.id().clone(),
             input,
             lang,
             output: String::new(),
@@ -86,16 +80,16 @@ impl Shared {
             started_at_ms: now,
             ended_at_ms: None,
         };
-        self.session.turns.push(turn.clone());
-        self.session.updated_at_ms = now;
-        self.session.profile = profile.name.clone();
+        // The history the engine reads: the turns before this one.
+        let history = self.session.history();
+        self.session.push(turn.clone(), profile.name.clone(), now);
         self.heard = Some(FirstWord {
             turn_id: turn.id.clone(),
             since_ms: speech_end_ms.unwrap_or(now),
             after_ms: None,
         });
         TurnContext {
-            session: self.session.clone(),
+            history,
             turn,
             profile,
             extra_context: Vec::new(),
@@ -108,42 +102,40 @@ impl Shared {
 
     /// Appends answer text to the turn: kept even when it is interrupted.
     pub(super) fn append(&mut self, turn_id: &TurnId, text: &str) {
-        if let Some(turn) = self.turn_mut(turn_id) {
+        if let Some(turn) = self.session.turn_mut(turn_id) {
             turn.output.push_str(text);
         }
     }
 
     pub(super) fn record_call(&mut self, turn_id: &TurnId, call: ToolCall) {
-        if let Some(turn) = self.turn_mut(turn_id) {
+        if let Some(turn) = self.session.turn_mut(turn_id) {
             turn.tool_calls.push(call);
         }
     }
 
     pub(super) fn record_result(&mut self, turn_id: &TurnId, result: ToolResult) {
-        if let Some(turn) = self.turn_mut(turn_id) {
+        if let Some(turn) = self.session.turn_mut(turn_id) {
             turn.tool_results.push(result);
         }
     }
 
     /// The voice started speaking `turn_id` (`tts.started`): records the
     /// first word, once, in the turn's latency if it has already ended.
-    pub(super) fn first_word(&mut self, turn_id: &TurnId) {
+    /// Returns the ended turn so changed, to record it again.
+    pub(super) fn first_word(&mut self, turn_id: &TurnId) -> Option<(SessionHead, Turn)> {
         let now = self.clock.now_ms();
-        let Some(heard) = self
+        let heard = self
             .heard
             .as_mut()
-            .filter(|heard| &heard.turn_id == turn_id && heard.after_ms.is_none())
-        else {
-            return;
-        };
+            .filter(|heard| &heard.turn_id == turn_id && heard.after_ms.is_none())?;
         let after_ms = clock::latency_ms(now.saturating_sub(heard.since_ms));
         heard.after_ms = Some(after_ms);
-        if let Some(latency) = self
+        let latency = self
+            .session
             .turn_mut(turn_id)
-            .and_then(|turn| turn.latency.as_mut())
-        {
-            latency.first_word_ms = Some(after_ms);
-        }
+            .and_then(|turn| turn.latency.as_mut())?;
+        latency.first_word_ms = Some(after_ms);
+        self.recorded(turn_id)
     }
 
     /// The first word heard of `turn_id`, when the voice spoke it already.
@@ -156,25 +148,39 @@ impl Shared {
 
     /// Whether `turn_id` belongs to this session (`turn.interrupt`).
     pub(super) fn knows(&self, turn_id: &TurnId) -> bool {
-        self.session.turns.iter().any(|turn| &turn.id == turn_id)
+        self.session.turn(turn_id).is_some()
     }
 
-    /// Closes the turn with its status and latency.
-    pub(super) fn end(&mut self, turn_id: &TurnId, status: TurnStatus, latency: LatencyStats) {
+    /// Ends the turn with its status and latency, and returns it with its
+    /// session, to record. `None` when the turn is not this session's (it
+    /// was closed meanwhile) or has ended already, which is a bug, logged.
+    pub(super) fn end(
+        &mut self,
+        turn_id: &TurnId,
+        status: TurnStatus,
+        latency: LatencyStats,
+    ) -> Option<(SessionHead, Turn)> {
         let now = self.clock.now_ms();
-        if let Some(turn) = self.turn_mut(turn_id) {
-            turn.status = status;
-            turn.latency = Some(latency);
-            turn.ended_at_ms = Some(now);
+        let turn = self.session.turn_mut(turn_id)?;
+        if let Err(err) = turn.end(status, latency, now) {
+            tracing::error!(error = %err, "the turn cannot end");
+            return None;
         }
-        self.session.updated_at_ms = now;
+        self.session.touch(now);
+        self.recorded(turn_id)
     }
 
-    fn turn_mut(&mut self, turn_id: &TurnId) -> Option<&mut Turn> {
-        self.session
-            .turns
-            .iter_mut()
-            .rev()
-            .find(|turn| &turn.id == turn_id)
+    /// Closes the session and opens a new one on `profile` (`listen.stop`,
+    /// EF-27): the next request starts a new conversation. A first word
+    /// still due belongs to the closed session and is dropped.
+    pub(super) fn close(&mut self, profile: &ModelProfile) {
+        self.session = OpenSession::new(profile.name.clone(), self.clock.now_ms());
+        self.heard = None;
+    }
+
+    /// The turn `turn_id` and its session, as the store records them.
+    fn recorded(&self, turn_id: &TurnId) -> Option<(SessionHead, Turn)> {
+        let turn = self.session.turn(turn_id)?.clone();
+        Some((self.session.head().clone(), turn))
     }
 }

@@ -5,6 +5,7 @@
 //! `LlamaServerManager` (JAR-5). Mocks live in [`crate::mock`].
 
 use std::fmt;
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use futures::stream::BoxStream;
@@ -12,6 +13,8 @@ use tokio::sync::{mpsc, watch};
 use tokio_util::sync::CancellationToken;
 
 use crate::chat::{ChatError, ChatEvent, ChatRequest};
+use crate::history::{HistoryPage, HistoryQuery, SessionHead};
+use crate::ids::SessionId;
 use crate::ids::{ModelProfileId, PluginId, ToolCallId, TurnId};
 use crate::model::{ModelHealth, ModelProfile};
 use crate::notice::{PluginNotice, PluginNoticeClear};
@@ -24,8 +27,11 @@ use crate::voice::{Lang, ListenState, VoiceEvent, VoiceLevels, VoiceMode};
 /// Everything the engine needs to run one turn.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TurnContext {
-    /// The session, with the previous turns as history.
-    pub session: Session,
+    /// The session's previous turns, oldest first: the history the model
+    /// reads. Shared, not copied: each turn hands over pointers to the turns
+    /// the session already holds, so the cost of a turn does not grow with
+    /// the conversation's text (JAR-9).
+    pub history: Vec<Arc<Turn>>,
     /// The turn to run.
     pub turn: Turn,
     /// The active model profile (`baseUrl`, model, context size), EF-12.
@@ -380,10 +386,50 @@ pub trait PermissionStore: Send + Sync {
     fn save(&self, settings: &crate::PermissionSettings) -> Result<(), StoreError>;
 }
 
-/// Errors of a [`ProfileStore`], a [`SettingsStore`] or a [`PermissionStore`].
+/// Where the core's `SessionManager` (JAR-9) keeps the conversations
+/// (`jarvis.db`, ADR-0012), and reads them back for `history.list` and
+/// `history.get` (EF-15). Implemented by `jarvis-storage`.
+///
+/// Blocking SQLite I/O: an async caller runs it on a blocking thread.
+pub trait SessionStore: Send + Sync {
+    /// Records `turn` of `session`: creates the session or updates its
+    /// profile and last activity, then writes that one turn, replacing it
+    /// when it was recorded before (a first word heard after its end). The
+    /// other turns are not written again. A new turn goes after those of
+    /// the session already recorded: turns are recorded in their order.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Write`] when the database cannot be written.
+    fn save_turn(&self, session: &SessionHead, turn: &Turn) -> Result<(), StoreError>;
+
+    /// The session `id` with its turns, oldest first; `None` when it was
+    /// never recorded.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Read`] when the database cannot be read, or holds a
+    /// value Jarvis cannot read.
+    fn load_session(&self, id: &SessionId) -> Result<Option<Session>, StoreError>;
+
+    /// One page of the recorded sessions matching `query`, most recent
+    /// activity first.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Read`] when the database cannot be read, or holds a
+    /// value Jarvis cannot read.
+    fn list_sessions(&self, query: &HistoryQuery<'_>) -> Result<HistoryPage, StoreError>;
+}
+
+/// Errors of a [`ProfileStore`], a [`SettingsStore`], a [`PermissionStore`]
+/// or a [`SessionStore`].
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum StoreError {
     /// The change cannot be recorded.
     #[error("cannot record the change: {0}")]
     Write(String),
+    /// What was recorded cannot be read.
+    #[error("cannot read what was recorded: {0}")]
+    Read(String),
 }

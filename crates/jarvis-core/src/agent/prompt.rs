@@ -87,12 +87,7 @@ pub(crate) fn conversation(
     skills: &[SkillEntry],
 ) -> Result<Vec<ChatMessage>, String> {
     let system = system_prompt(context, skills)?;
-    let history = context
-        .session
-        .turns
-        .iter()
-        .filter(|turn| turn.id != context.turn.id)
-        .flat_map(past_turn);
+    let history = context.history.iter().flat_map(|turn| past_turn(turn));
     Ok(std::iter::once(ChatMessage::System(system))
         .chain(history)
         .chain(std::iter::once(user(input_text(&context.turn.input))))
@@ -155,7 +150,7 @@ fn local_datetime(now_ms: u64, zone: &str) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use jarvis_protocol::{
-        ModelProfile, ModelProfileId, ProfileKind, Session, SessionId, TurnId, TurnStatus,
+        ModelProfile, ModelProfileId, ProfileKind, SessionId, TurnId, TurnStatus,
     };
 
     use super::*;
@@ -191,13 +186,7 @@ mod tests {
             ended_at_ms: None,
         };
         TurnContext {
-            session: Session {
-                id: SessionId::new("s1"),
-                turns: Vec::new(),
-                profile: ModelProfileId::new("standard"),
-                created_at_ms: 0,
-                updated_at_ms: 0,
-            },
+            history: Vec::new(),
             turn,
             profile: ModelProfile {
                 name: ModelProfileId::new("standard"),

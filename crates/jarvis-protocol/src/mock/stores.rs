@@ -1,15 +1,17 @@
-//! The stores of `config.toml` in memory: [`MockProfileStore`] and
-//! [`MockSettingsStore`].
+//! The stores in memory: those of `config.toml`, [`MockProfileStore`] and
+//! [`MockSettingsStore`], and that of the history, [`MockSessionStore`].
 
 use std::collections::BTreeMap;
 use std::sync::mpsc as std_mpsc;
 
 use parking_lot::Mutex;
 
-use crate::ids::ModelProfileId;
+use crate::history::{HistoryCursor, HistoryPage, HistoryQuery, SessionHead, SessionSummary};
+use crate::ids::{ModelProfileId, SessionId, TurnId};
 use crate::model::{ModelProfile, SavedProfiles};
 use crate::shortcut::ShortcutAction;
-use crate::traits::{ProfileStore, SettingsStore, StoreError};
+use crate::traits::{ProfileStore, SessionStore, SettingsStore, StoreError};
+use crate::turn::{Session, Turn};
 
 /// A [`ProfileStore`] in memory: the saved profiles, the active one, and
 /// what was recorded.
@@ -145,5 +147,148 @@ impl SettingsStore for MockSettingsStore {
         self.record(|| {
             self.shortcuts.lock().insert(action, keys.to_owned());
         })
+    }
+}
+
+/// A [`SessionStore`] in memory: the sessions recorded, and each turn
+/// record in the order it came.
+#[derive(Debug, Default)]
+pub struct MockSessionStore {
+    sessions: Mutex<BTreeMap<SessionId, Session>>,
+    saves: Mutex<Vec<TurnId>>,
+    fail: Mutex<bool>,
+    held: Mutex<Option<std_mpsc::Receiver<()>>>,
+}
+
+impl MockSessionStore {
+    /// An empty store.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The session `id` as recorded.
+    #[must_use]
+    pub fn session(&self, id: &SessionId) -> Option<Session> {
+        self.sessions.lock().get(id).cloned()
+    }
+
+    /// Every session recorded, by identifier.
+    #[must_use]
+    pub fn sessions(&self) -> Vec<Session> {
+        self.sessions.lock().values().cloned().collect()
+    }
+
+    /// The turns recorded, one entry per record that succeeded, in order.
+    #[must_use]
+    pub fn saves(&self) -> Vec<TurnId> {
+        self.saves.lock().clone()
+    }
+
+    /// Makes every call fail (disk full, database locked).
+    pub fn fail(&self, fail: bool) {
+        *self.fail.lock() = fail;
+    }
+
+    /// Holds the next record open, as a slow disk would, until the returned
+    /// sender sends or is dropped. The record blocks its thread meanwhile:
+    /// the port is blocking I/O.
+    #[must_use]
+    pub fn hold_next_save(&self) -> std_mpsc::Sender<()> {
+        let (release, held) = std_mpsc::channel();
+        *self.held.lock() = Some(held);
+        release
+    }
+
+    fn check(&self, error: fn(String) -> StoreError) -> Result<(), StoreError> {
+        if *self.fail.lock() {
+            Err(error("the mock refuses".to_owned()))
+        } else {
+            Ok(())
+        }
+    }
+}
+
+impl SessionStore for MockSessionStore {
+    fn save_turn(&self, session: &SessionHead, turn: &Turn) -> Result<(), StoreError> {
+        let held = self.held.lock().take();
+        if let Some(held) = held {
+            // A send or the sender's drop both release the record.
+            match held.recv() {
+                Ok(()) | Err(std_mpsc::RecvError) => {}
+            }
+        }
+        self.check(StoreError::Write)?;
+        let mut sessions = self.sessions.lock();
+        let recorded = sessions
+            .entry(session.id.clone())
+            .or_insert_with(|| Session {
+                id: session.id.clone(),
+                turns: Vec::new(),
+                profile: session.profile.clone(),
+                created_at_ms: session.created_at_ms,
+                updated_at_ms: session.updated_at_ms,
+            });
+        recorded.profile = session.profile.clone();
+        recorded.updated_at_ms = session.updated_at_ms;
+        match recorded.turns.iter_mut().find(|saved| saved.id == turn.id) {
+            Some(saved) => *saved = turn.clone(),
+            None => recorded.turns.push(turn.clone()),
+        }
+        self.saves.lock().push(turn.id.clone());
+        Ok(())
+    }
+
+    fn load_session(&self, id: &SessionId) -> Result<Option<Session>, StoreError> {
+        self.check(StoreError::Read)?;
+        Ok(self.session(id))
+    }
+
+    /// Lists as `jarvis-storage` does: newest activity first, then by
+    /// identifier; the query searched in the first request.
+    fn list_sessions(&self, query: &HistoryQuery<'_>) -> Result<HistoryPage, StoreError> {
+        self.check(StoreError::Read)?;
+        let mut all: Vec<SessionSummary> = self
+            .sessions
+            .lock()
+            .values()
+            .filter(|session| {
+                query.query.is_none_or(|text| {
+                    session.turns.first().is_some_and(|turn| {
+                        turn.input
+                            .text()
+                            .to_ascii_lowercase()
+                            .contains(&text.to_ascii_lowercase())
+                    })
+                })
+            })
+            .map(|session| SessionSummary {
+                id: session.id.clone(),
+                preview: session
+                    .turns
+                    .first()
+                    .map(|turn| turn.input.text().chars().take(120).collect())
+                    .unwrap_or_default(),
+                turn_count: u32::try_from(session.turns.len()).unwrap_or(u32::MAX),
+                created_at_ms: session.created_at_ms,
+                updated_at_ms: session.updated_at_ms,
+            })
+            .collect();
+        all.sort_by(|a, b| {
+            b.updated_at_ms
+                .cmp(&a.updated_at_ms)
+                .then_with(|| a.id.cmp(&b.id))
+        });
+        let start = query.after.map_or(0, |after| {
+            all.iter()
+                .position(|s| s.updated_at_ms == after.updated_at_ms && s.id == after.session_id)
+                .map_or(0, |at| at + 1)
+        });
+        let limit = query.limit.get() as usize;
+        let sessions: Vec<_> = all.iter().skip(start).take(limit).cloned().collect();
+        let next = (all.len() > start + limit)
+            .then(|| sessions.last().map(HistoryCursor::after))
+            .flatten();
+        Ok(HistoryPage { sessions, next })
     }
 }

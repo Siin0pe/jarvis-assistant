@@ -1,7 +1,8 @@
 //! Sessions and turns: saving, loading and listing the history (EF-15).
 
 use jarvis_protocol::{
-    HISTORY_PAGE_MAX, HistoryCursor, ModelProfileId, Session, SessionId, SessionSummary, Turn,
+    HistoryCursor, HistoryPage, HistoryQuery, ModelProfileId, Session, SessionHead, SessionId,
+    SessionSummary, Turn,
 };
 use rusqlite::{OptionalExtension, Transaction, params};
 
@@ -11,31 +12,6 @@ use crate::error::Result;
 
 /// Longest preview kept for a session (`SessionSummary::preview`).
 const PREVIEW_CHARS: usize = 120;
-
-/// What [`Database::list_sessions`] returns (`history.list`, EF-15).
-///
-/// The default lists the most recent sessions, [`HISTORY_PAGE_MAX`] at most.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct HistoryQuery<'a> {
-    /// Keeps the sessions whose preview (the first 120 characters of the
-    /// first request) contains this text, case-insensitive for ASCII.
-    pub query: Option<&'a str>,
-    /// Keeps the sessions listed after this one: `None` for the first page,
-    /// then the cursor returned with the previous page.
-    pub after: Option<&'a HistoryCursor>,
-    /// Most sessions returned.
-    pub limit: u32,
-}
-
-impl Default for HistoryQuery<'_> {
-    fn default() -> Self {
-        Self {
-            query: None,
-            after: None,
-            limit: HISTORY_PAGE_MAX,
-        }
-    }
-}
 
 impl Database {
     /// Saves `session` and all its turns, replacing what was stored.
@@ -67,6 +43,57 @@ impl Database {
             ],
         )?;
         replace_turns(&tx, session)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Records one turn of a session: creates the session or updates its
+    /// profile and last activity, then writes `turn` alone, in place when it
+    /// was recorded before (`INSERT … ON CONFLICT (id) DO UPDATE`), else
+    /// after the session's last recorded turn. The other turns are not
+    /// written again, so a turn costs the same whatever the length of the
+    /// conversation (JAR-9). The session's preview is its first turn's
+    /// request, set when the session is created.
+    ///
+    /// # Errors
+    ///
+    /// [`StorageError::Sqlite`](crate::StorageError::Sqlite), [`StorageError::Json`](crate::StorageError::Json) or
+    /// [`StorageError::Timestamp`](crate::StorageError::Timestamp).
+    pub fn save_turn(&mut self, session: &SessionHead, turn: &Turn) -> Result<()> {
+        let tx = self.conn.transaction()?;
+        let preview: String = turn.input.text().chars().take(PREVIEW_CHARS).collect();
+        tx.execute(
+            "INSERT INTO sessions (id, profile, preview, created_at_ms, updated_at_ms)
+             VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT (id) DO UPDATE SET
+                profile = excluded.profile,
+                updated_at_ms = excluded.updated_at_ms",
+            params![
+                session.id.as_str(),
+                session.profile.as_str(),
+                preview,
+                to_sql(session.created_at_ms)?,
+                to_sql(session.updated_at_ms)?,
+            ],
+        )?;
+        // A turn recorded before keeps its position; a new one goes last.
+        // Its session cannot change: a turn belongs to one session.
+        tx.execute(
+            "INSERT INTO turns (id, session_id, position, started_at_ms, data)
+             VALUES (?1, ?2,
+                     (SELECT COALESCE(MAX(position) + 1, 0) FROM turns WHERE session_id = ?2),
+                     ?3, ?4)
+             ON CONFLICT (id) DO UPDATE SET
+                started_at_ms = excluded.started_at_ms,
+                data = excluded.data
+             WHERE turns.session_id = excluded.session_id",
+            params![
+                turn.id.as_str(),
+                session.id.as_str(),
+                to_sql(turn.started_at_ms)?,
+                serde_json::to_string(turn)?,
+            ],
+        )?;
         tx.commit()?;
         Ok(())
     }
@@ -117,11 +144,8 @@ impl Database {
     /// # Errors
     ///
     /// [`StorageError::Sqlite`](crate::StorageError::Sqlite) or [`StorageError::Timestamp`](crate::StorageError::Timestamp).
-    pub fn list_sessions(
-        &self,
-        filter: &HistoryQuery<'_>,
-    ) -> Result<(Vec<SessionSummary>, Option<HistoryCursor>)> {
-        let limit = filter.limit;
+    pub fn list_sessions(&self, filter: &HistoryQuery<'_>) -> Result<HistoryPage> {
+        let limit = filter.limit.get();
         // Keyset paging on (updated_at_ms DESC, id ASC), the listing order:
         // the pair is unique, so a session sharing the last one's
         // millisecond is neither skipped nor listed twice (JAR-69).
@@ -163,7 +187,7 @@ impl Database {
         let more = sessions.len() > limit as usize;
         sessions.truncate(limit as usize);
         let next = sessions.last().filter(|_| more).map(HistoryCursor::after);
-        Ok((sessions, next))
+        Ok(HistoryPage { sessions, next })
     }
 }
 
@@ -198,7 +222,7 @@ fn escape_like(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use jarvis_protocol::{Lang, TurnId, TurnStatus, UserInput};
+    use jarvis_protocol::{Lang, LatencyStats, PageSize, TurnId, TurnStatus, UserInput};
 
     fn turn(session: &str, id: &str, text: &str, at: u64) -> Turn {
         Turn {
@@ -238,6 +262,92 @@ mod tests {
         assert_eq!(db.load_session(&SessionId::new("missing")).unwrap(), None);
     }
 
+    fn head(session: &Session) -> SessionHead {
+        SessionHead {
+            id: session.id.clone(),
+            profile: session.profile.clone(),
+            created_at_ms: session.created_at_ms,
+            updated_at_ms: session.updated_at_ms,
+        }
+    }
+
+    #[test]
+    fn turns_saved_one_by_one_give_the_session_saved_whole() {
+        let whole = session("s1", &["météo à Lyon", "et demain ?", "merci"], 1_000);
+        let mut by_turn = Database::open_in_memory().unwrap();
+        for turn in &whole.turns {
+            by_turn.save_turn(&head(&whole), turn).unwrap();
+        }
+        let mut at_once = Database::open_in_memory().unwrap();
+        at_once.save_session(&whole).unwrap();
+
+        let loaded = by_turn.load_session(&whole.id).unwrap();
+        assert_eq!(loaded, Some(whole.clone()));
+        assert_eq!(loaded, at_once.load_session(&whole.id).unwrap());
+        assert_eq!(
+            by_turn.list_sessions(&HistoryQuery::default()).unwrap(),
+            at_once.list_sessions(&HistoryQuery::default()).unwrap(),
+            "same preview and turn count"
+        );
+    }
+
+    #[test]
+    fn saving_a_turn_again_updates_it_in_place() {
+        let mut db = Database::open_in_memory().unwrap();
+        let mut saved = session("s1", &["a", "b"], 1_000);
+        for turn in &saved.turns {
+            db.save_turn(&head(&saved), turn).unwrap();
+        }
+        // The first word of « a » was heard after its end.
+        saved.turns[0].latency = Some(LatencyStats {
+            first_token_ms: Some(5),
+            first_word_ms: Some(900),
+            total_ms: 10,
+        });
+        saved.updated_at_ms = 3_000;
+        db.save_turn(&head(&saved), &saved.turns[0]).unwrap();
+
+        let loaded = db.load_session(&saved.id).unwrap().unwrap();
+        assert_eq!(loaded, saved, "updated, not added, and still first");
+        let count: i64 = db
+            .conn
+            .query_row("SELECT COUNT(*) FROM turns", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(count, 2);
+    }
+
+    #[test]
+    fn a_turn_never_moves_to_another_session() {
+        let mut db = Database::open_in_memory().unwrap();
+        let first = session("s1", &["a"], 1_000);
+        db.save_turn(&head(&first), &first.turns[0]).unwrap();
+        let other = session("s2", &["b"], 2_000);
+        let mut stolen = first.turns[0].clone();
+        stolen.output = "changed".into();
+        db.save_turn(&head(&other), &stolen).unwrap();
+
+        assert_eq!(db.load_session(&first.id).unwrap(), Some(first));
+        assert_eq!(db.load_session(&other.id).unwrap().unwrap().turns, []);
+    }
+
+    #[test]
+    fn the_history_survives_a_restart() {
+        let temp = tempfile::tempdir().unwrap();
+        let file = temp.path().join("jarvis.db");
+        let saved = session("s1", &["météo à Lyon", "et demain ?"], 1_000);
+        {
+            let mut db = Database::open(&file).unwrap();
+            for turn in &saved.turns {
+                db.save_turn(&head(&saved), turn).unwrap();
+            }
+        }
+        let db = Database::open(&file).unwrap();
+        assert_eq!(db.load_session(&saved.id).unwrap(), Some(saved));
+        let page = db.list_sessions(&HistoryQuery::default()).unwrap();
+        assert_eq!(page.sessions.len(), 1);
+        assert_eq!(page.sessions[0].preview, "météo à Lyon");
+    }
+
     #[test]
     fn saving_again_replaces_turns() {
         let mut db = Database::open_in_memory().unwrap();
@@ -265,9 +375,12 @@ mod tests {
         db.save_session(&session("new", &["mail à Paul"], 3_000))
             .unwrap();
 
-        let (page, more) = db
+        let HistoryPage {
+            sessions: page,
+            next: more,
+        } = db
             .list_sessions(&HistoryQuery {
-                limit: 2,
+                limit: PageSize::new(2).unwrap(),
                 ..HistoryQuery::default()
             })
             .unwrap();
@@ -276,10 +389,13 @@ mod tests {
         let next = more.unwrap();
         assert_eq!(next, HistoryCursor::after(&page[1]));
 
-        let (page, more) = db
+        let HistoryPage {
+            sessions: page,
+            next: more,
+        } = db
             .list_sessions(&HistoryQuery {
                 after: Some(&next),
-                limit: 2,
+                limit: PageSize::new(2).unwrap(),
                 ..HistoryQuery::default()
             })
             .unwrap();
@@ -289,7 +405,7 @@ mod tests {
         );
         assert_eq!(more, None);
 
-        let (page, _) = db
+        let HistoryPage { sessions: page, .. } = db
             .list_sessions(&HistoryQuery {
                 query: Some("MAIL"),
                 ..HistoryQuery::default()
@@ -299,7 +415,7 @@ mod tests {
         assert_eq!(page[0].turn_count, 1);
 
         // `%` is literal, not a wildcard.
-        let (page, _) = db
+        let HistoryPage { sessions: page, .. } = db
             .list_sessions(&HistoryQuery {
                 query: Some("50%"),
                 ..HistoryQuery::default()
@@ -325,10 +441,13 @@ mod tests {
         let mut listed = Vec::new();
         let mut after = None;
         loop {
-            let (page, next) = db
+            let HistoryPage {
+                sessions: page,
+                next,
+            } = db
                 .list_sessions(&HistoryQuery {
                     after: after.as_ref(),
-                    limit: 1,
+                    limit: PageSize::new(1).unwrap(),
                     ..HistoryQuery::default()
                 })
                 .unwrap();
@@ -354,7 +473,7 @@ mod tests {
                 ..HistoryQuery::default()
             })
             .unwrap()
-            .0
+            .sessions
             .len()
         };
         assert_eq!(search("lyon"), 1);
@@ -367,7 +486,8 @@ mod tests {
         let mut db = Database::open_in_memory().unwrap();
         let long = "é".repeat(200);
         db.save_session(&session("s1", &[&long], 1_000)).unwrap();
-        let (page, _) = db.list_sessions(&HistoryQuery::default()).unwrap();
+        let HistoryPage { sessions: page, .. } =
+            db.list_sessions(&HistoryQuery::default()).unwrap();
         assert_eq!(page[0].preview.chars().count(), PREVIEW_CHARS);
     }
 }

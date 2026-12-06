@@ -1,7 +1,8 @@
 //! The HUD's, the CLI's and the shortcuts' commands about turns, speech,
-//! profiles and listening (spec §6.7): `turn.submit`, `turn.interrupt`,
-//! `speech.stop`, `voice.output`, `profile.list`, `profile.select`,
-//! `listen.wake`, `listen.pause`, `listen.stop`.
+//! profiles, listening and the history (spec §6.7): `turn.submit`,
+//! `turn.interrupt`, `speech.stop`, `voice.output`, `profile.list`,
+//! `profile.select`, `listen.wake`, `listen.pause`, `listen.stop`,
+//! `history.list`, `history.get`.
 
 use jarvis_protocol::{Command, CommandError, CommandOutcome, ListenState, ModelHealth, UserInput};
 
@@ -58,12 +59,22 @@ impl Orchestrator {
                     }
                 }
             }
-            // Passed on to the voice as they come (JAR-108). The listening
-            // state machine (JAR-106) will stand between: it keeps or ends
-            // the session and publishes `listen.state`.
+            // Passed on to the voice as they come (JAR-108). A pause keeps
+            // the session, which the next request continues (EF-26); a stop
+            // closes it (EF-27). The listening state machine (JAR-106) will
+            // stand between and publish `listen.state`.
             Command::ListenWake => self.set_listen_state(ListenState::Active).await,
             Command::ListenPause => self.set_listen_state(ListenState::Paused).await,
-            Command::ListenStop => self.set_listen_state(ListenState::Idle).await,
+            Command::ListenStop => {
+                self.close_session().await;
+                self.set_listen_state(ListenState::Idle).await
+            }
+            Command::HistoryList {
+                query,
+                after,
+                limit,
+            } => self.history_list(query, after, limit).await,
+            Command::HistoryGet { session_id } => self.history_get(session_id).await,
             other => return Err(other),
         };
         Ok(outcome)
