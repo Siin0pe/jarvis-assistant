@@ -337,10 +337,9 @@ def check(row: dict, audio: np.ndarray, asr: Asr) -> float | None:
     return end
 
 
-def prepare(roots: Path | list[Path], out: Path, vad: Vad, asr: Asr, seed: int = 1) -> list[dict]:
+def prepare(roots: list[Path], out: Path, vad: Vad, asr: Asr, seed: int = 1) -> list[dict]:
     """Cuts, checks and splits the takes of one kit folder or several (one per person) into `out`
     (`train/`, `eval/`, `takes.jsonl`); returns the rows."""
-    roots = [roots] if isinstance(roots, Path) else roots
     if out.exists():
         for sub in ("train", "eval"):
             shutil.rmtree(out / sub, ignore_errors=True)
@@ -383,6 +382,15 @@ def prepare(roots: Path | list[Path], out: Path, vad: Vad, asr: Asr, seed: int =
     out.mkdir(parents=True, exist_ok=True)
     (out / "takes.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), "utf-8")
     return rows
+
+
+def run(data: Path, recordings: list[Path], threads: int, rounds: int, seed: int) -> tuple[list[dict], dict]:
+    """The kits' zips (or folders) unpacked under `data/personal/raw`, cut, checked and split, then their
+    training features: (takes, features summary)."""
+    out = data / "personal"
+    roots = [unpack(r, out / "raw") for r in recordings]
+    rows = prepare(roots, out, SileroVad(), Parakeet(threads))
+    return rows, personal_features(data, threads, rounds, seed)
 
 
 def summary(rows: list[dict]) -> dict:

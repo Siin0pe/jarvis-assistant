@@ -55,7 +55,8 @@ def train_verifier(data: Path, out: Path, steps: int = VERIFIER_STEPS, seed: int
     """Trains the verifier on the human's training windows and exports `out` (input (batch, 16, 96) → score)."""
     import torch
 
-    from train import pick_device
+    from features import EMB, FRAMES
+    from train import export_classifier, pick_device
 
     device = pick_device(device)
     f = data / "features"
@@ -66,7 +67,7 @@ def train_verifier(data: Path, out: Path, steps: int = VERIFIER_STEPS, seed: int
     pos, neg, background = (np.load(p, mmap_mode="r") for p in paths)
     rng = np.random.default_rng(seed)
     pick = rng.choice(len(background), min(len(background), VERIFIER_BACKGROUND * len(pos)), replace=False)
-    x = np.concatenate([pos, neg, background[np.sort(pick)]]).astype(np.float32).reshape(-1, 16 * 96)
+    x = np.concatenate([pos, neg, background[np.sort(pick)]]).astype(np.float32).reshape(-1, FRAMES * EMB)
     y = np.concatenate([np.ones(len(pos)), np.zeros(len(neg) + len(pick))]).astype(np.float32)
     torch.manual_seed(seed)
     xt, yt = torch.from_numpy(x).to(device), torch.from_numpy(y).to(device)
@@ -76,24 +77,15 @@ def train_verifier(data: Path, out: Path, steps: int = VERIFIER_STEPS, seed: int
     t0 = time.process_time()
     for _ in range(steps):
         optimizer.zero_grad()
-        loss = torch.nn.functional.binary_cross_entropy(model(xt.view(-1, 16, 96)).squeeze(1), yt, weight)
+        loss = torch.nn.functional.binary_cross_entropy(model(xt.view(-1, FRAMES, EMB)).squeeze(1), yt, weight)
         loss.backward()
         optimizer.step()
     model.eval()
     with torch.no_grad():
-        p = model(xt.view(-1, 16, 96)).squeeze(1).cpu().numpy()
+        p = model(xt.view(-1, FRAMES, EMB)).squeeze(1).cpu().numpy()
     model.cpu()
     out.parent.mkdir(parents=True, exist_ok=True)
-    torch.onnx.export(
-        model,
-        (torch.zeros(1, 16, 96),),
-        str(out),
-        opset_version=13,
-        dynamo=False,
-        input_names=["input"],
-        output_names=["score"],
-        dynamic_axes={"input": {0: "batch"}, "score": {0: "batch"}},
-    )
+    export_classifier(model, out)
     report = {
         "windows": {"positive": len(pos), "negative": len(neg), "background": len(pick)},
         "train_positive_accepted": float((p[: len(pos)] >= 0.5).mean()),

@@ -86,19 +86,18 @@ class OwwFeatures:
         """Vectors (n, 96) as openWakeWord computes them live, and Jarvis after it: the mel of the last
         1,760 samples every 1,280 (one call each, so each has its own 80 dB floor), 8 frames a call,
         appended to a buffer that starts as 76 frames of ones; one vector per call from its last 76 frames."""
-        x = (audio * 32767).astype(np.float32)
-        frames = [np.ones((76, 32), np.float32)]
-        for end in range(STREAM_CHUNK, len(x) + 1, STREAM_CHUNK):
-            piece = x[max(0, end - STREAM_MEL_SAMPLES) : end]
-            piece = np.concatenate([np.zeros(STREAM_MEL_SAMPLES - len(piece), np.float32), piece])
-            frames.append(np.squeeze(self.mel.run(None, {"input": piece[None, :]})[0]) / 10 + 2)
-        spec = np.concatenate(frames)
-        n = len(frames) - 1
+        lead = STREAM_MEL_SAMPLES - STREAM_CHUNK
+        x = np.concatenate([np.zeros(lead, np.float32), (audio * 32767).astype(np.float32)])
+        n = (len(x) - lead) // STREAM_CHUNK
         if n == 0:
             return np.zeros((0, EMB), np.float32)
-        ends = 76 + 8 * np.arange(1, n + 1)
-        windows = np.stack([spec[e - 76 : e] for e in ends])[:, :, :, None].astype(np.float32)
-        return self._embed(windows)
+        frames = [np.ones((76, 32), np.float32)]
+        for k in range(n):  # one call per chunk: batching them would share one 80 dB floor
+            piece = x[None, k * STREAM_CHUNK : k * STREAM_CHUNK + STREAM_MEL_SAMPLES]
+            frames.append(np.squeeze(self.mel.run(None, {"input": piece})[0]) / 10 + 2)
+        spec = np.concatenate(frames).astype(np.float32, copy=False)
+        windows = sliding_window_view(spec, 76, axis=0)[8::8].transpose(0, 2, 1)[:, :, :, None]
+        return self._embed(np.ascontiguousarray(windows))
 
 
 def held_out(path: Path) -> bool:
