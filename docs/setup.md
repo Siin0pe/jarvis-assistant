@@ -121,6 +121,15 @@ cargo run --release -p jarvis-bench -- vad --engine silero --name silero-v6 \
 
 `--paced` gives frames at microphone pace, for the CPU of a detector listening. `--load-cpu N` starts `stress-ng`, and `--load-nice 10` runs it at nice 10, below the bench, as the voice threads will run above other programs. `--engine ten` reads TEN VAD, a reference only: its license keeps it out of Jarvis.
 
+`jarvis-bench echo` measures the echo canceller (JAR-103): each utterance of a corpus is said over Jarvis's voice (a folder of 16 kHz WAV files, played in a loop from the scene's start) heard through a simulated room, and the microphone goes through `jarvis_voice::EchoCanceller` as the listening thread reads it. The report gives the echo return loss enhancement over the echo alone, the voice's level kept, the voice over what is left of the echo, and the canceller's real-time factor. The folders `voice/`, `mic/` and `aec/` it writes are corpora for `jarvis-bench stt`: the word error rate on each. `--jarvis-stops-after-ms N` stops Jarvis N ms after the person starts, as a barge-in does; without it Jarvis speaks over the whole utterance.
+
+```sh
+cargo run -p jarvis-bench -- echo --played <Jarvis's voice, 16 kHz WAV> --corpus <corpus fr> --out <folder> \
+  --voice-to-echo-db 0 --delay-ms 80 --rt60-ms 300
+cargo run --release -p jarvis-bench -- stt --engine transducer --model <models>/nemotron-3.5-asr-streaming-1120ms-int8 \
+  --unpaced --corpus <folder>/aec --out <reports folder>
+```
+
 The tests (`cargo nextest run` or `cargo test`) also regenerate the TypeScript bindings of the protocol and the HUD's JSON fixtures ([ADR-0006](decisions/ADR-0006-typescript-bindings-ts-rs.md)). Commit the regenerated files with the Rust change.
 
 To start, the app needs a model ([ADR-0022](decisions/ADR-0022-composition-root.md)): llama-server, a profile in `config.toml` and its model file in `<data>/models/`; the start error names what is missing. In development, point to llama-server with `JARVIS_LLAMA_SERVER` (a release ships it next to the executable), and describe the profile in `%LOCALAPPDATA%\Jarvis\config.toml`:

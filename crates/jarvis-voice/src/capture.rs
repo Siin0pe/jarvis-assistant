@@ -7,7 +7,6 @@
 
 mod backend;
 mod error;
-mod resample;
 mod system;
 
 use std::sync::Arc;
@@ -19,8 +18,8 @@ use jarvis_protocol::AudioDevice;
 use backend::SinkState;
 pub use backend::{AudioBackend, InputDevice, SampleSink, StopReporter, StreamFormat};
 pub use error::CaptureError;
-use resample::Resampler;
 
+use crate::resample::{ResampleError, Resampler};
 use crate::vad::samples_in;
 pub use system::SystemAudio;
 
@@ -88,7 +87,7 @@ impl AudioCapture {
             });
         }
         let capacity = ring_capacity(settings.buffer, format.sample_rate)?;
-        let resampler = Resampler::new(format.sample_rate)?;
+        let resampler = Resampler::new(format.sample_rate).map_err(resample_failed)?;
         let (producer, consumer) = rtrb::RingBuffer::new(capacity);
         let state = Arc::new(SinkState::default());
         let sink = SampleSink::new(producer, format.channels, Arc::clone(&state));
@@ -153,8 +152,12 @@ impl AudioCapture {
                         reason: format!("ring read: {error}"),
                     })?;
             let (first, second) = chunk.as_slices();
-            self.resampler.process(first, out)?;
-            self.resampler.process(second, out)?;
+            self.resampler
+                .process(first, out)
+                .map_err(resample_failed)?;
+            self.resampler
+                .process(second, out)
+                .map_err(resample_failed)?;
             chunk.commit_all();
         }
         let dropped = self.state.dropped.swap(0, Ordering::Relaxed);
@@ -172,6 +175,17 @@ impl AudioCapture {
             samples: out.len() - before,
             dropped,
         })
+    }
+}
+
+/// A resampling failure, as the capture reports it.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "used as `map_err(resample_failed)`"
+)]
+fn resample_failed(error: ResampleError) -> CaptureError {
+    CaptureError::Backend {
+        reason: error.to_string(),
     }
 }
 

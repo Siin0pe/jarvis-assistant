@@ -1,20 +1,25 @@
-//! Resampling of the microphone's mono frames to 16 kHz, with rubato's
-//! synchronous FFT resampler (fixed ratio, the microphone's clock).
+//! Resampling of mono audio to 16 kHz, with rubato's synchronous FFT
+//! resampler (fixed ratio): the microphone's frames (JAR-92) and the speech
+//! Jarvis plays, the echo canceller's reference (JAR-103).
 
 use rubato::audioadapter_buffers::direct::InterleavedSlice;
 use rubato::{Fft, FixedSync, Resampler as _};
 
-use super::error::CaptureError;
 use crate::vad::SAMPLE_RATE;
 
-/// Input blocks a second: blocks of about 10 ms of the microphone. With
+/// Why audio could not be resampled. The reason never holds audio.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{0}")]
+pub(crate) struct ResampleError(String);
+
+/// Input blocks a second: blocks of about 10 ms of input. With
 /// `FixedSync::Both`, rubato rounds a block up to whole FFT blocks (441
 /// frames at 44.1 and 22.05 kHz), so no frame waits inside it.
 const BLOCKS_PER_SECOND: u32 = 100;
 
-/// Turns mono frames at the microphone's rate into 16 kHz mono samples.
+/// Turns mono frames at one rate into 16 kHz mono samples.
 pub(crate) enum Resampler {
-    /// The microphone already captures at 16 kHz.
+    /// The input is already at 16 kHz.
     Passthrough,
     /// Any other rate.
     Fft(Box<FftState>),
@@ -33,12 +38,12 @@ pub(crate) struct FftState {
 
 impl Resampler {
     /// A resampler from `in_rate` to 16 kHz.
-    pub(crate) fn new(in_rate: u32) -> Result<Self, CaptureError> {
+    pub(crate) fn new(in_rate: u32) -> Result<Self, ResampleError> {
         if in_rate == SAMPLE_RATE {
             return Ok(Self::Passthrough);
         }
-        let backend = |error: &dyn std::fmt::Display| CaptureError::Backend {
-            reason: format!("no resampler from {in_rate} Hz to 16 kHz: {error}"),
+        let backend = |error: &dyn std::fmt::Display| {
+            ResampleError(format!("no resampler from {in_rate} Hz to 16 kHz: {error}"))
         };
         let fft = Fft::<f32>::new(
             in_rate as usize,
@@ -56,7 +61,7 @@ impl Resampler {
         })))
     }
 
-    /// Microphone frames per input block: no output comes before a block
+    /// Input frames per block: no output comes before a block
     /// is full. 0 when no resampling is needed.
     pub(crate) fn block_frames(&self) -> usize {
         match self {
@@ -71,7 +76,7 @@ impl Resampler {
         &mut self,
         input: &[f32],
         out: &mut Vec<f32>,
-    ) -> Result<(), CaptureError> {
+    ) -> Result<(), ResampleError> {
         match self {
             Self::Passthrough => {
                 out.extend_from_slice(input);
@@ -80,13 +85,32 @@ impl Resampler {
             Self::Fft(state) => state.process(input, out),
         }
     }
+
+    /// Resamples `clip`, a whole stream such as one sentence played, into
+    /// `out` (cleared first): as many 16 kHz samples as the clip lasts, its
+    /// end included, with nothing of an earlier stream before it. rubato
+    /// trims its delay and pushes the frames it holds out with silence
+    /// (`process_all_into_buffer`).
+    pub(crate) fn resample_clip(
+        &mut self,
+        clip: &[f32],
+        out: &mut Vec<f32>,
+    ) -> Result<(), ResampleError> {
+        out.clear();
+        match self {
+            Self::Passthrough => {
+                out.extend_from_slice(clip);
+                Ok(())
+            }
+            Self::Fft(state) => state.resample_clip(clip, out),
+        }
+    }
 }
 
 impl FftState {
-    fn process(&mut self, mut input: &[f32], out: &mut Vec<f32>) -> Result<(), CaptureError> {
-        let failed = |error: &dyn std::fmt::Display| CaptureError::Backend {
-            reason: format!("resampling failed: {error}"),
-        };
+    fn process(&mut self, mut input: &[f32], out: &mut Vec<f32>) -> Result<(), ResampleError> {
+        let failed =
+            |error: &dyn std::fmt::Display| ResampleError(format!("resampling failed: {error}"));
         while !input.is_empty() {
             let needed = self.fft.input_frames_next();
             let take = (needed - self.pending.len()).min(input.len());
@@ -109,6 +133,28 @@ impl FftState {
             out.extend_from_slice(&self.output[skip..written]);
             self.pending.clear();
         }
+        Ok(())
+    }
+
+    fn resample_clip(&mut self, clip: &[f32], out: &mut Vec<f32>) -> Result<(), ResampleError> {
+        if clip.is_empty() {
+            return Ok(());
+        }
+        let failed =
+            |error: &dyn std::fmt::Display| ResampleError(format!("resampling failed: {error}"));
+        self.fft.reset();
+        self.pending.clear();
+        self.to_skip = self.fft.output_delay();
+        out.resize(self.fft.process_all_needed_output_len(clip.len()), 0.0);
+        let len = out.len();
+        let input = InterleavedSlice::new(clip, 1, clip.len()).map_err(|e| failed(&e))?;
+        let mut output =
+            InterleavedSlice::new_mut(out.as_mut_slice(), 1, len).map_err(|e| failed(&e))?;
+        let (_, written) = self
+            .fft
+            .process_all_into_buffer(&input, &mut output, clip.len(), None)
+            .map_err(|e| failed(&e))?;
+        out.truncate(written);
         Ok(())
     }
 }
@@ -216,6 +262,25 @@ mod tests {
         let out = run(&mut resampler, &sine(12_000.0, 48_000, 48_000));
         let attenuation_db = 20.0 * (rms(&out[400..]) / 0.5_f32.sqrt()).log10();
         assert!(attenuation_db < -60.0, "attenuation {attenuation_db} dB");
+    }
+
+    #[test]
+    fn a_clip_comes_out_whole_and_alone() {
+        let mut resampler = Resampler::new(22_050).unwrap();
+        let tone = sine(440.0, 22_050, 22_050);
+        let mut first = Vec::new();
+        resampler.resample_clip(&tone, &mut first).unwrap();
+        assert_eq!(first.len(), 16_000);
+        // The end of the tone, not silence: the frames rubato held came out.
+        assert!(
+            rms(&first[15_000..15_800]) > 0.5,
+            "{}",
+            rms(&first[15_000..15_800])
+        );
+        // The next clip starts afresh: nothing of the first one before it.
+        let mut second = Vec::new();
+        resampler.resample_clip(&tone, &mut second).unwrap();
+        assert_eq!(first, second);
     }
 
     #[test]

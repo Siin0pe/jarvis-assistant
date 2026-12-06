@@ -46,6 +46,9 @@ unicode-normalization.workspace = true
 # Numbers spelled as the recognizers write them: the bench's word error
 # rate (JAR-85) and the echo filter (JAR-104).
 num2words = "1.2"
+# Echo cancellation: a pure Rust port of WebRTC's audio processing, AEC3
+# only (JAR-103, ADR-0036). BSD-3-Clause, MSRV 1.91, SIMD chosen at run time.
+sonora = "0.3"
 
 # Raising the voice threads above other programs, one system each
 # (ADR-0035): the nice value on Linux, asked of rtkit over D-Bus without the

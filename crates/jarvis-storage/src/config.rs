@@ -357,6 +357,25 @@ reducedMotion = false
     }
 
     #[test]
+    fn reads_a_config_saved_before_echo_cancellation() {
+        // A file saved before JAR-103 has no `echoCancellation`: it is on.
+        // One that turns it off keeps it off.
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("config.toml");
+        fs::write(
+            &path,
+            "[settings]\nlanguage = \"en\"\nvoiceOutput = false\n",
+        )
+        .unwrap();
+        let settings = Config::load(&path).unwrap().settings;
+        assert!(settings.echo_cancellation);
+        assert!(!settings.voice_output);
+
+        fs::write(&path, "[settings]\nechoCancellation = false\n").unwrap();
+        assert!(!Config::load(&path).unwrap().settings.echo_cancellation);
+    }
+
+    #[test]
     fn reads_a_config_saved_before_the_shortcuts() {
         // A file saved before JAR-109 has no `shortcuts`; one edited by
         // hand may hold some of them only.

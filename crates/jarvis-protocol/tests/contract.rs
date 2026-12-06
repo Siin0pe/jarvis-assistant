@@ -396,6 +396,16 @@ fn core_settings_listening_delays() {
 }
 
 #[test]
+fn core_settings_cancel_echo_by_default() {
+    // JAR-103: on unless the user turns it off for their hardware.
+    let value = serde_json::to_value(CoreSettings::default()).unwrap();
+    assert_eq!(value["echoCancellation"], true);
+    let mut value = value;
+    value.as_object_mut().unwrap().remove("echoCancellation");
+    assert!(serde_json::from_value::<CoreSettings>(value).is_err());
+}
+
+#[test]
 fn core_settings_refuse_a_missing_field() {
     // `settings.update` comes from the webview: a field it left out is an
     // error, never a reset to the default. `config.toml` fills its own gaps.

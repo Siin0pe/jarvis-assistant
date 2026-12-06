@@ -60,6 +60,12 @@ pub struct CoreSettings {
     /// only shown, `true` by default. Read at start; each `voice.output`
     /// records it.
     pub voice_output: bool,
+    /// Echo cancellation (JAR-103): Jarvis removes its own voice from the
+    /// microphone while it speaks, `true` by default. Off for hardware it
+    /// does not suit, such as a headset or a device that cancels echo
+    /// itself. Read by the listening thread, which runs the canceller
+    /// (JAR-15): until it exists, the value is kept and has no effect.
+    pub echo_cancellation: bool,
     /// Thinking mode of the model (§6.2): slower, better on hard requests.
     pub thinking: bool,
     /// When nothing is said aloud.
@@ -86,6 +92,7 @@ impl Default for CoreSettings {
             input_device: None,
             voices: BTreeMap::new(),
             voice_output: true,
+            echo_cancellation: true,
             thinking: false,
             quiet_hours: None,
             auto_update_check: true,
