@@ -112,10 +112,11 @@ jobs:
         # Ignored by default, they load the models of "Prepare sherpa-onnx".
         # `--workspace` with a filter reuses the build of the previous step.
         # The speech recognition model tests (`stt_model`, JAR-96, and
-        # `short_words_model`, JAR-98) run on
-        # the bench machine only: Nemotron is 653 MB unpacked per system,
-        # and the cache holds 8.4 GB of GitHub's 10 GB.
-        run: cargo nextest run --workspace --all-features --locked --run-ignored only -E 'package(jarvis-voice) and not binary(stt_model) and not binary(wake_model) and not binary(short_words_model)'
+        # `short_words_model`, JAR-98) and the Pocket TTS voices
+        # (`pocket_model`, JAR-128) run on the bench machine only: Nemotron
+        # is 653 MB unpacked per system, the two Pocket models 450 MB, and
+        # the cache holds 8.4 GB of GitHub's 10 GB.
+        run: cargo nextest run --workspace --all-features --locked --run-ignored only -E 'package(jarvis-voice) and not binary(stt_model) and not binary(wake_model) and not binary(short_words_model) and not binary(pocket_model)'
 
       - name: Run Rust doctests
         if: steps.changes.outputs.rust == 'true'
@@ -407,10 +408,11 @@ jobs:
         # Ignored by default, they load the models of "Prepare sherpa-onnx".
         # `--workspace` with a filter reuses the build of the previous step.
         # The speech recognition model tests (`stt_model`, JAR-96, and
-        # `short_words_model`, JAR-98) run on
-        # the bench machine only: Nemotron is 653 MB unpacked per system,
-        # and the cache holds 8.4 GB of GitHub's 10 GB.
-        run: cargo nextest run --workspace --all-features --locked --run-ignored only -E 'package(jarvis-voice) and not binary(stt_model) and not binary(wake_model) and not binary(short_words_model)'
+        # `short_words_model`, JAR-98) and the Pocket TTS voices
+        # (`pocket_model`, JAR-128) run on the bench machine only: Nemotron
+        # is 653 MB unpacked per system, the two Pocket models 450 MB, and
+        # the cache holds 8.4 GB of GitHub's 10 GB.
+        run: cargo nextest run --workspace --all-features --locked --run-ignored only -E 'package(jarvis-voice) and not binary(stt_model) and not binary(wake_model) and not binary(short_words_model) and not binary(pocket_model)'
 
       - name: Run Rust doctests
         if: steps.changes.outputs.rustLinux == 'true'
@@ -479,10 +481,11 @@ jobs:
         # Ignored by default, they load the models of "Prepare sherpa-onnx".
         # `--workspace` with a filter reuses the build of the previous step.
         # The speech recognition model tests (`stt_model`, JAR-96, and
-        # `short_words_model`, JAR-98) run on
-        # the bench machine only: Nemotron is 653 MB unpacked per system,
-        # and the cache holds 8.4 GB of GitHub's 10 GB.
-        run: cargo nextest run --workspace --all-features --locked --run-ignored only -E 'package(jarvis-voice) and not binary(stt_model) and not binary(wake_model) and not binary(short_words_model)'
+        # `short_words_model`, JAR-98) and the Pocket TTS voices
+        # (`pocket_model`, JAR-128) run on the bench machine only: Nemotron
+        # is 653 MB unpacked per system, the two Pocket models 450 MB, and
+        # the cache holds 8.4 GB of GitHub's 10 GB.
+        run: cargo nextest run --workspace --all-features --locked --run-ignored only -E 'package(jarvis-voice) and not binary(stt_model) and not binary(wake_model) and not binary(short_words_model) and not binary(pocket_model)'
 
       - name: Run Rust doctests
         if: steps.changes.outputs.rustMacos == 'true'
