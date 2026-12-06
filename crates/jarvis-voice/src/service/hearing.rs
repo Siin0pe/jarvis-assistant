@@ -61,7 +61,8 @@ pub(super) struct Hearing {
     /// Samples read since the detector last heard speech while feeding.
     quiet: u64,
     /// Past this many quiet samples the endpointer has ended or dropped
-    /// the utterance: feeding stops.
+    /// the utterance, but for a short take still transcribed: feeding
+    /// stops.
     quiet_limit: u64,
     /// Where the text was last judged for a barge-in.
     judged_at: Option<u64>,
@@ -249,7 +250,9 @@ impl Hearing {
             self.quiet = 0;
         } else {
             self.quiet += samples;
-            if self.quiet > self.quiet_limit {
+            // A short take decodes a chunk per block (JAR-126): it may end
+            // long after the silence that would end any utterance.
+            if self.quiet > self.quiet_limit && !self.endpointer.recovering() {
                 self.drop_utterance();
             }
         }

@@ -46,21 +46,40 @@ pub trait SttEngine {
     /// sentence cannot leak into the new one.
     fn reset(&mut self);
 
-    /// Transcribes `take` on its own, apart from the stream, which it
-    /// leaves as it is: a short take of speech the stream gave no text for,
-    /// such as « oui » or « stop » said alone (JAR-98). `None` when no word
-    /// is heard in it either. `lang` is the user's language: a lone word
-    /// gives the model too little to tell, and left to guess, Nemotron
-    /// heard none of the French « oui » of JAR-98's clips.
+    /// Starts transcribing `take` on its own, apart from the stream, which
+    /// it leaves as it is: a short take of speech the stream gave no text
+    /// for, such as « oui » or « stop » said alone (JAR-98). `lang` is the
+    /// user's language: a lone word gives the model too little to tell, and
+    /// left to guess, Nemotron heard none of the French « oui » of JAR-98's
+    /// clips. A take under way is replaced.
+    ///
+    /// Decodes nothing: [`step_short`](SttEngine::step_short) does, a piece
+    /// at a time, so the listening thread goes on reading the microphone
+    /// meanwhile (JAR-126). [`reset`](SttEngine::reset) drops the take too.
+    fn start_short(&mut self, take: &[f32], lang: Lang);
+
+    /// Decodes at most one piece of the short take under way (one chunk of
+    /// the model), as long as one piece of the stream, and says whether it
+    /// is over. With no take under way, [`ShortStep::Done`] with `None`.
     ///
     /// # Errors
     ///
-    /// When the engine fails.
-    fn transcribe_short(
-        &mut self,
-        take: &[f32],
-        lang: Lang,
-    ) -> Result<Option<Transcript>, SttError>;
+    /// When the engine fails; the take is then dropped.
+    fn step_short(&mut self) -> Result<ShortStep, SttError>;
+
+    /// Drops the short take under way, if any, without decoding the rest.
+    fn cancel_short(&mut self);
+}
+
+/// Where the transcription of a short take stands, after one
+/// [`SttEngine::step_short`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ShortStep {
+    /// Audio is left to decode: step again with the next block.
+    Pending,
+    /// Over: the text heard, or `None` when no word was heard in the take
+    /// (or no take was under way).
+    Done(Option<Transcript>),
 }
 
 /// A boxed engine recognizes as the engine it holds: the listening thread
@@ -78,12 +97,16 @@ impl<E: SttEngine + ?Sized> SttEngine for Box<E> {
         (**self).reset();
     }
 
-    fn transcribe_short(
-        &mut self,
-        take: &[f32],
-        lang: Lang,
-    ) -> Result<Option<Transcript>, SttError> {
-        (**self).transcribe_short(take, lang)
+    fn start_short(&mut self, take: &[f32], lang: Lang) {
+        (**self).start_short(take, lang);
+    }
+
+    fn step_short(&mut self) -> Result<ShortStep, SttError> {
+        (**self).step_short()
+    }
+
+    fn cancel_short(&mut self) {
+        (**self).cancel_short();
     }
 }
 

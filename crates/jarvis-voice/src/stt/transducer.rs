@@ -22,7 +22,7 @@ use sherpa_onnx::{OnlineRecognizer, OnlineRecognizerConfig, OnlineStream};
 use self::replay::{Replay, Utterance};
 use self::text::clean_text;
 use super::model::{STT_MODEL_ID, TransducerFiles, TransducerSettings};
-use super::ports::{SttEngine, SttError, Transcript};
+use super::ports::{ShortStep, SttEngine, SttError, Transcript};
 use crate::priority::{ThreadPriority, raise_voice_thread};
 use crate::vad::{SAMPLE_RATE, samples_in};
 
@@ -59,6 +59,21 @@ pub struct StreamingTransducer {
     last_partial: String,
     /// The audio to give again after an end of utterance.
     replay: Replay,
+    /// The short take being transcribed on its own, if any.
+    short: Option<ShortTranscription>,
+}
+
+/// A short take transcribed on its own, a chunk per
+/// [`step_short`](SttEngine::step_short) (JAR-126).
+struct ShortTranscription {
+    /// The take, for the next try.
+    take: Vec<f32>,
+    /// The settings in the user's language.
+    settings: TransducerSettings,
+    /// Which try of [`SHORT_COPIES`] the stream holds.
+    attempt: usize,
+    /// The current try's stream, all its audio given.
+    stream: OnlineStream,
 }
 
 impl fmt::Debug for StreamingTransducer {
@@ -153,6 +168,7 @@ impl StreamingTransducer {
             settings: settings.clone(),
             last_partial: String::new(),
             replay: Replay::new(),
+            short: None,
         })
     }
 
@@ -233,6 +249,30 @@ fn new_stream(recognizer: &OnlineRecognizer, settings: &TransducerSettings) -> O
     stream
 }
 
+/// A stream of its own for a short take, so the one under way keeps its
+/// audio: in the user's language, `copies` copies of the take between
+/// silences, all its audio given.
+fn short_stream(
+    recognizer: &OnlineRecognizer,
+    settings: &TransducerSettings,
+    take: &[f32],
+    copies: usize,
+) -> OnlineStream {
+    // One silence, the longest; the shorter ones are its start.
+    let zeros = vec![0.0; samples_in(SHORT_TAIL, SAMPLE_RATE).unwrap_or(0)];
+    let silence = |duration| &zeros[..samples_in(duration, SAMPLE_RATE).unwrap_or(0)];
+    let rate = SAMPLE_RATE.cast_signed();
+    let stream = new_stream(recognizer, settings);
+    stream.accept_waveform(rate, silence(SHORT_LEAD));
+    for _ in 0..copies {
+        stream.accept_waveform(rate, take);
+        stream.accept_waveform(rate, silence(SHORT_GAP));
+    }
+    stream.accept_waveform(rate, silence(SHORT_TAIL));
+    stream.input_finished();
+    stream
+}
+
 impl SttEngine for StreamingTransducer {
     fn accept(&mut self, samples: &[f32]) -> Result<Vec<Transcript>, SttError> {
         // A long block holds several chunks: an end of utterance found after
@@ -265,42 +305,57 @@ impl SttEngine for StreamingTransducer {
         Ok(out)
     }
 
-    fn transcribe_short(
-        &mut self,
-        take: &[f32],
-        lang: Lang,
-    ) -> Result<Option<Transcript>, SttError> {
+    fn start_short(&mut self, take: &[f32], lang: Lang) {
         let settings = TransducerSettings {
             lang: Some(lang),
             ..self.settings.clone()
         };
-        // One silence, the longest; the shorter ones are its start.
-        let zeros = vec![0.0; samples_in(SHORT_TAIL, SAMPLE_RATE).unwrap_or(0)];
-        let silence = |duration| &zeros[..samples_in(duration, SAMPLE_RATE).unwrap_or(0)];
-        let (lead, gap, tail) = (silence(SHORT_LEAD), silence(SHORT_GAP), silence(SHORT_TAIL));
-        let rate = SAMPLE_RATE.cast_signed();
-        for copies in SHORT_COPIES {
-            // A stream of its own, the one under way keeps its audio; in the
-            // user's language.
-            let stream = new_stream(&self.recognizer, &settings);
-            stream.accept_waveform(rate, lead);
-            for _ in 0..copies {
-                stream.accept_waveform(rate, take);
-                stream.accept_waveform(rate, gap);
-            }
-            stream.accept_waveform(rate, tail);
-            stream.input_finished();
-            decode_ready(&self.recognizer, &stream);
-            let (text, lang) = result(&self.recognizer, &stream);
-            if !text.is_empty() {
-                return Ok(Some(Transcript {
-                    text,
-                    is_final: true,
-                    lang,
-                }));
+        let stream = short_stream(&self.recognizer, &settings, take, SHORT_COPIES[0]);
+        self.short = Some(ShortTranscription {
+            take: take.to_vec(),
+            settings,
+            attempt: 0,
+            stream,
+        });
+    }
+
+    fn step_short(&mut self) -> Result<ShortStep, SttError> {
+        let Some(short) = &mut self.short else {
+            return Ok(ShortStep::Done(None));
+        };
+        // One chunk at most: the listening thread decodes one of the
+        // stream's at the same pace (JAR-126). The text is read in the step
+        // that decodes the last one.
+        if self.recognizer.is_ready(&short.stream) {
+            self.recognizer.decode(&short.stream);
+            if self.recognizer.is_ready(&short.stream) {
+                return Ok(ShortStep::Pending);
             }
         }
-        Ok(None)
+        let (text, lang) = result(&self.recognizer, &short.stream);
+        if !text.is_empty() {
+            self.short = None;
+            return Ok(ShortStep::Done(Some(Transcript {
+                text,
+                is_final: true,
+                lang,
+            })));
+        }
+        short.attempt += 1;
+        let Some(&copies) = SHORT_COPIES.get(short.attempt) else {
+            self.short = None;
+            return Ok(ShortStep::Done(None));
+        };
+        short.stream = short_stream(&self.recognizer, &short.settings, &short.take, copies);
+        // The next try's first chunk, in this step.
+        if self.recognizer.is_ready(&short.stream) {
+            self.recognizer.decode(&short.stream);
+        }
+        Ok(ShortStep::Pending)
+    }
+
+    fn cancel_short(&mut self) {
+        self.short = None;
     }
 
     fn reset(&mut self) {
@@ -310,6 +365,7 @@ impl SttEngine for StreamingTransducer {
         self.stream = new_stream(&self.recognizer, &self.settings);
         self.last_partial.clear();
         self.replay.clear();
+        self.short = None;
     }
 }
 

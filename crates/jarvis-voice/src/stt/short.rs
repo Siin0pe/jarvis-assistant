@@ -7,8 +7,8 @@
 //! speaks or waits for an answer, the [`Endpointer`](super::Endpointer)
 //! keeps the last seconds of audio in a [`ShortTake`]; when speech ended
 //! with no text, the speech is transcribed on its own
-//! ([`SttEngine::transcribe_short`]) and read as a [`ShortAnswer`], which
-//! counts as the rule says ([`ShortAnswer::counts`]). Ported from Kobi
+//! ([`SttEngine::start_short`]) and read as a [`ShortAnswer`], which
+//! counts as the rule says ([`short_answer`]). Ported from Kobi
 //! (`kobi-app/src/ecoute.rs`, `Rattrapage`, KOB-197 and KOB-248).
 
 use std::collections::VecDeque;
@@ -17,7 +17,7 @@ use std::time::Duration;
 
 use jarvis_protocol::Lang;
 
-use super::ports::{SttEngine, SttError};
+use super::ports::{ShortStep, SttEngine, SttError, Transcript};
 use crate::answer::{JarvisVoice, ShortAnswer};
 use crate::vad::{SAMPLE_RATE, samples_in};
 
@@ -73,27 +73,16 @@ impl ShortTake {
         self.audio.extend(samples);
     }
 
-    /// Transcribes the speech between the positions `speech` on its own,
-    /// when its loud part lasts as a short word, and returns the short
-    /// answer it says, if that answer counts while the voice is as `voice`
-    /// says. `lang` is the user's language: the model hears the speech in
-    /// it, and reads the text in it when it names none. Only the speech is
-    /// read, so sound before it (Jarvis's echo) cannot make it look long.
+    /// The speech between the positions `speech`, cut to its loud part and
+    /// 100 ms on each side, when that part lasts as a short word: the
+    /// take to transcribe on its own ([`SttEngine::start_short`]). Only the
+    /// speech is read, so sound before it (Jarvis's echo) cannot make it
+    /// look long.
     ///
     /// Call it for speech the stream gave no text for, only while Jarvis
     /// speaks or waits for an answer (the card, the follow-up window):
     /// elsewhere a short word is not an answer.
-    ///
-    /// # Errors
-    ///
-    /// When the engine fails.
-    pub fn recover(
-        &mut self,
-        engine: &mut (impl SttEngine + ?Sized),
-        voice: JarvisVoice,
-        lang: Lang,
-        speech: Range<u64>,
-    ) -> Result<Option<ShortAnswer>, SttError> {
+    pub fn word(&mut self, speech: Range<u64>) -> Option<&[f32]> {
         let margin = margin_samples() as u64;
         let first = self.end.saturating_sub(self.audio.len() as u64);
         let index = |position: u64| {
@@ -101,17 +90,121 @@ impl ShortTake {
         };
         let from = index(speech.start.saturating_sub(margin));
         let to = index(speech.end.saturating_add(margin));
-        let audio = self.audio.make_contiguous();
-        let Some(word) = audio.get(from..to).and_then(short_word) else {
+        self.audio
+            .make_contiguous()
+            .get(from..to)
+            .and_then(short_word)
+    }
+}
+
+/// The short answer `transcript` says, if that answer counts while the
+/// voice is as `voice` says. `lang` is the user's language: the text is
+/// read in it when the model names none.
+fn short_answer(transcript: &Transcript, lang: Lang, voice: JarvisVoice) -> Option<ShortAnswer> {
+    ShortAnswer::read(&transcript.text, transcript.lang.unwrap_or(lang))
+        .filter(|answer| answer.counts(voice))
+}
+
+/// Short answers recovered while the voice is as it says: the last audio,
+/// and the take being transcribed, a chunk per block of the stream, so the
+/// listening thread never waits for it (JAR-126).
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct ShortRecovery {
+    voice: JarvisVoice,
+    take: ShortTake,
+    /// While a take is transcribed: where its speech ended.
+    speech_end: Option<u64>,
+}
+
+/// A short answer recovered: what it says, and where its speech ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Recovered {
+    pub(super) answer: ShortAnswer,
+    pub(super) speech_end: u64,
+}
+
+impl ShortRecovery {
+    pub(super) fn new(voice: JarvisVoice) -> Self {
+        Self {
+            voice,
+            take: ShortTake::default(),
+            speech_end: None,
+        }
+    }
+
+    /// The voice a take is read with once it is over, even when it changed
+    /// while the take was transcribed.
+    pub(super) const fn set_voice(&mut self, voice: JarvisVoice) {
+        self.voice = voice;
+    }
+
+    /// Keeps `samples`, given to the stream too: see [`ShortTake::push`].
+    pub(super) fn push(&mut self, samples: &[f32], end: u64) {
+        self.take.push(samples, end);
+    }
+
+    /// Forgets the audio kept and the take under way, when the engine
+    /// dropped it too ([`SttEngine::reset`]).
+    pub(super) fn clear(&mut self) {
+        self.take.clear();
+        self.speech_end = None;
+    }
+
+    /// Whether a take is being transcribed.
+    pub(super) const fn under_way(&self) -> bool {
+        self.speech_end.is_some()
+    }
+
+    /// Starts transcribing the speech between the positions `speech` on
+    /// its own, in the user's language `lang`, when it lasts as a short
+    /// word ([`ShortTake::word`]).
+    pub(super) fn start(
+        &mut self,
+        engine: &mut (impl SttEngine + ?Sized),
+        speech: Range<u64>,
+        lang: Lang,
+    ) {
+        let end = speech.end;
+        if let Some(word) = self.take.word(speech) {
+            engine.start_short(word, lang);
+            self.speech_end = Some(end);
+        }
+    }
+
+    /// Drops the take under way, if any.
+    pub(super) fn cancel(&mut self, engine: &mut (impl SttEngine + ?Sized)) {
+        if self.speech_end.take().is_some() {
+            engine.cancel_short();
+        }
+    }
+
+    /// Decodes one more chunk of the take under way ([`SttEngine::step_short`]),
+    /// and reads its text in `lang` once it is over: the answer it says, if
+    /// one counts. `None` while it goes on, or with no take under way.
+    ///
+    /// # Errors
+    ///
+    /// When the engine fails; the take is then dropped.
+    pub(super) fn step(
+        &mut self,
+        engine: &mut (impl SttEngine + ?Sized),
+        lang: Lang,
+    ) -> Result<Option<Recovered>, SttError> {
+        let Some(speech_end) = self.speech_end else {
             return Ok(None);
         };
-        let Some(transcript) = engine.transcribe_short(word, lang)? else {
-            return Ok(None);
+        let heard = match engine.step_short() {
+            Ok(ShortStep::Pending) => return Ok(None),
+            Ok(ShortStep::Done(heard)) => heard,
+            Err(error) => {
+                self.speech_end = None;
+                return Err(error);
+            }
         };
-        Ok(
-            ShortAnswer::read(&transcript.text, transcript.lang.unwrap_or(lang))
-                .filter(|answer| answer.counts(voice)),
-        )
+        self.speech_end = None;
+        Ok(heard
+            .and_then(|heard| short_answer(&heard, lang, self.voice))
+            .map(|answer| Recovered { answer, speech_end }))
     }
 }
 
@@ -166,13 +259,27 @@ mod tests {
         (ms * MS) as u64
     }
 
+    /// The answer the speech `speech` of `short` says, transcribed to its
+    /// end, in French.
+    fn recover_in(
+        short: &mut ShortTake,
+        engine: &mut ScriptedStt,
+        voice: JarvisVoice,
+        speech: Range<u64>,
+    ) -> Option<ShortAnswer> {
+        engine.start_short(short.word(speech)?, Lang::Fr);
+        loop {
+            if let ShortStep::Done(heard) = engine.step_short().unwrap() {
+                return heard.and_then(|heard| short_answer(&heard, Lang::Fr, voice));
+            }
+        }
+    }
+
     /// `audio` alone in a take, all of it speech.
     fn recover(engine: &mut ScriptedStt, audio: &[f32], voice: JarvisVoice) -> Option<ShortAnswer> {
         let mut short = ShortTake::default();
         short.push(audio, audio.len() as u64);
-        short
-            .recover(engine, voice, Lang::Fr, 0..audio.len() as u64)
-            .unwrap()
+        recover_in(&mut short, engine, voice, 0..audio.len() as u64)
     }
 
     #[test]
@@ -230,18 +337,14 @@ mod tests {
         let mut stt = engine(&["stop", "stop"]);
         let speech = position(2_000)..position(2_300);
         assert_eq!(
-            short
-                .recover(&mut stt, JarvisVoice::Speaking, Lang::Fr, speech)
-                .unwrap(),
+            recover_in(&mut short, &mut stt, JarvisVoice::Speaking, speech),
             Some(ShortAnswer::Stop)
         );
         assert_eq!(stt.short_takes(), [500 * MS]);
         // The whole audio as speech: its loud part is too long.
         let all = 0..audio.len() as u64;
         assert_eq!(
-            short
-                .recover(&mut stt, JarvisVoice::Speaking, Lang::Fr, all)
-                .unwrap(),
+            recover_in(&mut short, &mut stt, JarvisVoice::Speaking, all),
             None
         );
     }
@@ -257,22 +360,58 @@ mod tests {
         let mut stt = engine(&["non"]);
         let speech = position(9_300)..position(10_000);
         assert_eq!(
-            short
-                .recover(&mut stt, JarvisVoice::Finished, Lang::Fr, speech)
-                .unwrap(),
+            recover_in(&mut short, &mut stt, JarvisVoice::Finished, speech),
             Some(ShortAnswer::No)
         );
         // Speech that is no longer kept gives nothing.
         assert_eq!(
-            short
-                .recover(
-                    &mut stt,
-                    JarvisVoice::Finished,
-                    Lang::Fr,
-                    0..position(1_000)
-                )
-                .unwrap(),
+            recover_in(
+                &mut short,
+                &mut stt,
+                JarvisVoice::Finished,
+                0..position(1_000)
+            ),
             None
         );
+    }
+
+    #[test]
+    fn a_recovery_steps_until_its_take_is_over_and_reads_it_then() {
+        let mut stt = engine(&["stop"]).holding_short(2);
+        let mut recovery = ShortRecovery::new(JarvisVoice::Speaking);
+        let audio = take(300);
+        recovery.push(&audio, audio.len() as u64);
+        assert_eq!(recovery.step(&mut stt, Lang::Fr).unwrap(), None);
+        recovery.start(&mut stt, 0..position(700), Lang::Fr);
+        assert!(recovery.under_way());
+        for _ in 0..2 {
+            assert_eq!(recovery.step(&mut stt, Lang::Fr).unwrap(), None);
+        }
+        assert_eq!(
+            recovery.step(&mut stt, Lang::Fr).unwrap(),
+            Some(Recovered {
+                answer: ShortAnswer::Stop,
+                speech_end: position(700),
+            })
+        );
+        assert!(!recovery.under_way());
+        assert_eq!(stt.short_steps(), 3);
+    }
+
+    #[test]
+    fn a_failed_or_cancelled_take_is_no_longer_under_way() {
+        let mut stt = engine(&[]).failing_short();
+        let mut recovery = ShortRecovery::new(JarvisVoice::Finished);
+        let audio = take(300);
+        recovery.push(&audio, audio.len() as u64);
+        recovery.start(&mut stt, 0..position(700), Lang::Fr);
+        assert!(recovery.step(&mut stt, Lang::Fr).is_err());
+        assert!(!recovery.under_way());
+        let mut stt = engine(&["oui"]).holding_short(5);
+        recovery.start(&mut stt, 0..position(700), Lang::Fr);
+        recovery.cancel(&mut stt);
+        assert!(!recovery.under_way());
+        // The engine dropped it too: a step gives nothing.
+        assert_eq!(stt.step_short().unwrap(), crate::stt::ShortStep::Done(None));
     }
 }
