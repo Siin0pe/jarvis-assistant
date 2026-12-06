@@ -2,7 +2,6 @@
 //! the HUD. The IPC bridge from the HUD to the core arrives with JAR-17.
 
 mod assembly;
-mod no_voice;
 mod shortcuts;
 mod start_failure;
 mod system_paths;
@@ -11,6 +10,7 @@ use std::sync::Arc;
 
 use jarvis_model::SystemLauncher;
 use jarvis_storage::{DataDir, LOG_FILES_KEPT, LogFiles};
+use jarvis_voice::SystemVoice;
 use tauri::Manager;
 
 pub use assembly::{Jarvis, LLAMA_SERVER_ENV, llama_server_program};
@@ -46,9 +46,13 @@ pub fn run() -> anyhow::Result<i32> {
     tracing::info!(version = env!("CARGO_PKG_VERSION"), "jarvis started");
 
     let jarvis = Arc::new(
-        Jarvis::assemble(&data, &llama_server_program()?, Arc::new(SystemLauncher)).inspect_err(
-            |err| tracing::error!(error = %format!("{err:#}"), "jarvis cannot start"),
-        )?,
+        Jarvis::assemble(
+            &data,
+            &llama_server_program()?,
+            Arc::new(SystemLauncher),
+            Arc::new(SystemVoice::new(data.models_dir())),
+        )
+        .inspect_err(|err| tracing::error!(error = %format!("{err:#}"), "jarvis cannot start"))?,
     );
 
     let starting = Arc::clone(&jarvis);

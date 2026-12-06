@@ -141,6 +141,7 @@ pub struct MockVoiceLink {
     spoken: Mutex<Vec<(TurnId, String, Lang)>>,
     refused: Mutex<Option<u32>>,
     stops: Mutex<u32>,
+    ended: Mutex<Vec<TurnId>>,
     settings: Mutex<Option<CoreSettings>>,
     levels: Mutex<bool>,
     level_sender: watch::Sender<VoiceLevels>,
@@ -162,6 +163,7 @@ impl Default for MockVoiceLink {
             spoken: Mutex::default(),
             refused: Mutex::default(),
             stops: Mutex::default(),
+            ended: Mutex::default(),
             settings: Mutex::default(),
             levels: Mutex::default(),
             level_sender: watch::Sender::new(VoiceLevels::default()),
@@ -217,6 +219,12 @@ impl MockVoiceLink {
         *self.levels.lock()
     }
 
+    /// The turns ended with `end_turn`, in order.
+    #[must_use]
+    pub fn ended(&self) -> Vec<TurnId> {
+        self.ended.lock().clone()
+    }
+
     /// Number of `stop` calls.
     #[must_use]
     pub fn stops(&self) -> u32 {
@@ -251,6 +259,10 @@ impl VoiceLink for MockVoiceLink {
         }
         self.spoken.lock().push((turn_id, text, lang));
         Ok(())
+    }
+
+    async fn end_turn(&self, turn_id: TurnId) {
+        self.ended.lock().push(turn_id);
     }
 
     async fn stop(&self) {
