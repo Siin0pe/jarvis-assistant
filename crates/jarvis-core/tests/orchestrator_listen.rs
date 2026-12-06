@@ -65,8 +65,8 @@ async fn at_rest_only_the_wake_word_counts() {
     s.voice.emit(said("Quelle heure est-il ?"));
     s.voice.emit(VoiceEvent::Wake);
     now(&mut s, ListenState::Active).await;
-    assert!(s.model.requests().is_empty());
-    assert!(s.orchestrator.session().turns.is_empty());
+    assert_eq!(s.model.requests().len(), 0);
+    assert_eq!(s.orchestrator.session().turns.len(), 0);
 
     spoken_turn(&mut s, "Quelle heure est-il ?").await;
     assert_eq!(s.model.requests().len(), 1);
