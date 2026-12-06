@@ -10,6 +10,12 @@
 //! last words come at once instead of waiting for the model's next chunk
 //! (lead 2 of `docs/research/s2-voice-chain.md`).
 //!
+//! While Jarvis speaks or waits for an answer
+//! ([`Endpointer::recover_short_answers`]), speech that ends with no text is
+//! transcribed again on its own ([`ShortTake`]) when an utterance with text
+//! would end: « oui », « non » or « stop » said alone gives its
+//! `voice.final` (JAR-98).
+//!
 //! [ADR-0034]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0034-voice-models.md
 
 use std::time::Duration;
@@ -20,6 +26,8 @@ use tracing::debug;
 use super::language::LanguageGuess;
 use super::model::TransducerSettings;
 use super::ports::{SttEngine, SttError, Transcript};
+use super::short::ShortTake;
+use crate::answer::JarvisVoice;
 use crate::silero::SileroVadSettings;
 use crate::speech::SpeechEvent;
 use crate::vad::{SAMPLE_RATE, samples_in};
@@ -148,6 +156,8 @@ struct Utterance {
     partial: String,
     /// The last language the recognizer gave.
     lang: Option<Lang>,
+    /// Whether its speech was already transcribed again on its own.
+    short_tried: bool,
 }
 
 impl Utterance {
@@ -202,13 +212,17 @@ impl Utterance {
 }
 
 /// How an utterance ends.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 enum Ending {
     /// Sent, its speech ended at this position: silence after its text, or
     /// cut at its longest length.
     Close(u64),
     /// Silence and no text: dropped.
     Nothing,
+    /// No text, the same silence as [`Ending::Close`] after its speech,
+    /// which lies between these positions: its speech is transcribed again
+    /// on its own, a short answer said alone.
+    Short(std::ops::Range<u64>),
 }
 
 /// Decides the end of each utterance and gives its `voice.final`.
@@ -223,6 +237,8 @@ pub struct Endpointer<E> {
     /// Whether the next block opens a new stream: at the start and after a
     /// [`reset`](Endpointer::reset).
     fresh: bool,
+    /// While short answers are recovered: the voice, and the last audio.
+    answers: Option<(JarvisVoice, ShortTake)>,
 }
 
 impl<E> std::fmt::Debug for Endpointer<E> {
@@ -249,7 +265,22 @@ impl<E: SttEngine> Endpointer<E> {
             language: LanguageGuess::new(fallback),
             utterance: Utterance::default(),
             fresh: true,
+            answers: None,
         })
+    }
+
+    /// Recovers short answers said alone while the voice is as `voice`
+    /// says: speech that ends with no text is transcribed again on its own,
+    /// and gives `voice.final` with the answer's word when it says one that
+    /// counts (« stop » while Jarvis speaks; « oui », « non » and « stop »
+    /// once he has finished). `None` stops it, and keeps no audio: call it
+    /// with `None` when Jarvis neither speaks nor waits for an answer (the
+    /// « Je continue ? » card, the follow-up window).
+    pub fn recover_short_answers(&mut self, voice: Option<JarvisVoice>) {
+        match (voice, &mut self.answers) {
+            (Some(voice), Some((current, _))) => *current = voice,
+            (voice, answers) => *answers = voice.map(|voice| (voice, ShortTake::default())),
+        }
     }
 
     /// Drops the utterance under way and the recognizer's audio: call it
@@ -259,6 +290,9 @@ impl<E: SttEngine> Endpointer<E> {
     pub fn reset(&mut self) {
         self.engine.reset();
         self.utterance = Utterance::default();
+        if let Some((_, short)) = &mut self.answers {
+            short.clear();
+        }
         self.fresh = true;
     }
 
@@ -288,6 +322,9 @@ impl<E: SttEngine> Endpointer<E> {
                 return Err(error);
             }
         };
+        if let Some((_, short)) = &mut self.answers {
+            short.push(block.samples, block.end);
+        }
         for transcript in transcripts {
             self.utterance.take(transcript, block.end);
         }
@@ -307,7 +344,40 @@ impl<E: SttEngine> Endpointer<E> {
                 Ok(None)
             }
             Some(Ending::Close(end)) => self.close(end, block).map(Some),
+            Some(Ending::Short(speech)) => self.recover_short(speech, block),
         }
+    }
+
+    /// The speech between the positions `speech` gave no text: transcribes
+    /// it again on its own and gives the short answer it says.
+    fn recover_short(
+        &mut self,
+        speech: std::ops::Range<u64>,
+        block: &Block<'_>,
+    ) -> Result<Option<VoiceEvent>, SttError> {
+        let Some((voice, short)) = &mut self.answers else {
+            return Ok(None);
+        };
+        self.utterance.short_tried = true;
+        let lang = self.language.fallback();
+        let end = speech.end;
+        let answer = match short.recover(&mut self.engine, *voice, lang, speech) {
+            Ok(None) => return Ok(None),
+            answer => answer,
+        };
+        // The stream holds the same word, not decoded yet: dropped, or its
+        // text would come later as a second `voice.final`. After a failure
+        // too, as for any error of the engine.
+        self.engine.reset();
+        self.reopen(block.end);
+        let Some(answer) = answer? else {
+            return Ok(None);
+        };
+        Ok(Some(VoiceEvent::Final {
+            text: answer.word(lang).to_owned(),
+            lang,
+            speech_end_ms: ms_at(end, block),
+        }))
     }
 
     /// Whether the utterance under way ends at `now`.
@@ -333,6 +403,16 @@ impl<E: SttEngine> Endpointer<E> {
             let end = u.speech_end.or(u.text_at)?;
             (now.saturating_sub(end) >= self.limits.end_wait).then_some(Ending::Close(end))
         } else {
+            // A short answer waits as long as a request would: speech that
+            // goes on after a pause (« non… mets plutôt un minuteur ») is one
+            // utterance, never an answer cut off.
+            if self.answers.is_some()
+                && !u.short_tried
+                && let (Some(start), Some(end)) = (u.start, u.speech_end)
+                && now.saturating_sub(end) >= self.limits.end_wait
+            {
+                return Some(Ending::Short(start..end));
+            }
             let since = u.speech_end.unwrap_or(u.opened);
             (now.saturating_sub(since) >= self.limits.silence_without_text)
                 .then_some(Ending::Nothing)
@@ -362,12 +442,10 @@ impl<E: SttEngine> Endpointer<E> {
         }
         let text = utterance.finals.join(" ");
         let lang = utterance.lang.unwrap_or_else(|| self.language.of(&text));
-        // Samples are 1/16 ms: count back from the block's last sample.
-        let before_ms = block.end.saturating_sub(end) * 1_000 / u64::from(SAMPLE_RATE);
         Ok(VoiceEvent::Final {
             text,
             lang,
-            speech_end_ms: block.read_at_ms.saturating_sub(before_ms),
+            speech_end_ms: ms_at(end, block),
         })
     }
 
@@ -375,6 +453,13 @@ impl<E: SttEngine> Endpointer<E> {
     fn reopen(&mut self, position: u64) {
         self.utterance = Utterance::opened_at(position, self.utterance.speaking);
     }
+}
+
+/// The instant of the sample at `position`, on the clock of `block`.
+fn ms_at(position: u64, block: &Block<'_>) -> u64 {
+    // Samples are 1/16 ms: count back from the block's last sample.
+    let before_ms = block.end.saturating_sub(position) * 1_000 / u64::from(SAMPLE_RATE);
+    block.read_at_ms.saturating_sub(before_ms)
 }
 
 #[cfg(test)]

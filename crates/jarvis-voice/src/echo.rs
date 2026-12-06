@@ -10,10 +10,11 @@
 //!
 //! The rules, decided on 5 December 2026 with JAR-98:
 //!
-//! - « stop » said alone is never echo;
-//! - « oui », « non », « yes » or « no » said alone is never echo once
-//!   Jarvis has finished speaking; while he speaks, only « stop » counts, so
-//!   such a word is taken for echo;
+//! - a [`ShortAnswer`] said alone in one word (« stop », « oui », « non »,
+//!   in any of their spellings) is the user's when it
+//!   [counts](ShortAnswer::counts):
+//!   « stop » always, « oui » and « non » once Jarvis has finished speaking;
+//!   while he speaks they are taken for echo;
 //! - a short phrase ([`SHORT_PHRASE_WORDS`] words or fewer) is echo only when
 //!   all its words come from what Jarvis said, so it cuts him as soon as one
 //!   word does not;
@@ -31,17 +32,12 @@ use std::time::{Duration, Instant};
 
 use jarvis_protocol::{Lang, TurnId};
 
+use crate::answer::{JarvisVoice, ShortAnswer};
+
 /// Words a phrase has at most to be short: echo only when all its words
 /// come from what Jarvis said (JAR-104, proposed from the corpus of
 /// `tests/echo.rs`).
 pub const SHORT_PHRASE_WORDS: usize = 2;
-
-/// The word that always counts, said alone.
-const STOP: &str = "stop";
-
-/// Answers that count alone once Jarvis has finished speaking: French and
-/// English, as [`words::words`] folds them.
-const ANSWERS: [&str; 4] = ["oui", "non", "yes", "no"];
 
 /// The settings of an [`EchoFilter`].
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -197,14 +193,24 @@ impl EchoFilter {
             };
         }
         let heard = words::words(text, lang);
-        let speaking = matches!(self.voice, Voice::Speaking(_));
-        match heard.as_slice() {
-            [] => return Heard::Nothing,
-            [word] if word == STOP => return Heard::User,
-            [word] if ANSWERS.contains(&word.as_str()) => {
-                return if speaking { Heard::Echo } else { Heard::User };
-            }
-            _ => {}
+        if heard.is_empty() {
+            return Heard::Nothing;
+        }
+        // One word only: Jarvis's own « Non, non. » heard back stays under
+        // the short phrase rule below.
+        if let [word] = heard.as_slice()
+            && let Some(answer) = ShortAnswer::of_word(word)
+        {
+            let voice = if matches!(self.voice, Voice::Speaking(_)) {
+                JarvisVoice::Speaking
+            } else {
+                JarvisVoice::Finished
+            };
+            return if answer.counts(voice) {
+                Heard::User
+            } else {
+                Heard::Echo
+            };
         }
         let found = heard
             .iter()

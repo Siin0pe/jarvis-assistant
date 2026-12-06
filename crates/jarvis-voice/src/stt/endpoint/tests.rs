@@ -3,6 +3,7 @@ use std::time::Duration;
 use jarvis_protocol::{Lang, VoiceEvent};
 
 use super::{Block, EndpointSettings, Endpointer};
+use crate::answer::JarvisVoice;
 use crate::silero::SileroVadSettings;
 use crate::speech::SpeechEvent;
 use crate::stt::{ScriptedStt, ScriptedUtterance, SttError};
@@ -78,12 +79,33 @@ fn run(
     total_ms: u64,
     events: &[(u64, SpeechEvent)],
 ) -> Vec<(u64, VoiceEvent)> {
-    let samples = vec![0.0; usize::try_from(BLOCK_MS * MS).unwrap()];
+    finals(feed(endpointer, from_ms, total_ms, (0, 0), events))
+}
+
+/// Feeds blocks from `from_ms` for `total_ms`, a loud tone between the
+/// times of `loud_ms` and silence elsewhere, with the speech `events` at
+/// their times; what each block gave, with its end.
+fn feed(
+    endpointer: &mut Endpointer<ScriptedStt>,
+    from_ms: u64,
+    total_ms: u64,
+    loud_ms: (u64, u64),
+    events: &[(u64, SpeechEvent)],
+) -> Vec<(u64, Result<Option<VoiceEvent>, SttError>)> {
+    let block_len = usize::try_from(BLOCK_MS * MS).unwrap();
     let mut out = Vec::new();
     let mut block_end = from_ms;
     while block_end < from_ms + total_ms {
         let block_start = block_end;
         block_end += BLOCK_MS;
+        let level = if (loud_ms.0..loud_ms.1).contains(&block_start) {
+            0.3
+        } else {
+            0.0
+        };
+        let samples: Vec<f32> = (0..block_len)
+            .map(|i| if i % 2 == 0 { level } else { -level })
+            .collect();
         let speech: Vec<SpeechEvent> = events
             .iter()
             .filter(|(at, _)| (block_start..block_end).contains(at))
@@ -95,11 +117,17 @@ fn run(
             end: block_end * MS,
             read_at_ms: T0 + block_end,
         };
-        if let Some(event) = endpointer.accept(&block).unwrap() {
-            out.push((block_end, event));
-        }
+        out.push((block_end, endpointer.accept(&block)));
     }
     out
+}
+
+/// The events of [`feed`]'s blocks, which must all have succeeded.
+fn finals(results: Vec<(u64, Result<Option<VoiceEvent>, SttError>)>) -> Vec<(u64, VoiceEvent)> {
+    results
+        .into_iter()
+        .filter_map(|(at, result)| result.unwrap().map(|event| (at, event)))
+        .collect()
 }
 
 fn fin(text: &str, lang: Lang, speech_end_ms: u64) -> VoiceEvent {
@@ -294,4 +322,139 @@ fn settings_out_of_range_are_refused() {
         let error = Endpointer::new(engine(Vec::new(), 300, 800), &case, Lang::Fr).unwrap_err();
         assert!(matches!(error, SttError::InvalidSettings { .. }), "{error}");
     }
+}
+
+/// Feeds `total_ms` of audio in 10 ms blocks, a loud tone from `word_ms.0`
+/// to `word_ms.1` and silence elsewhere, as [`run`] does.
+fn run_word(
+    endpointer: &mut Endpointer<ScriptedStt>,
+    total_ms: u64,
+    word_ms: (u64, u64),
+    events: &[(u64, SpeechEvent)],
+) -> Vec<(u64, VoiceEvent)> {
+    finals(feed(endpointer, 0, total_ms, word_ms, events))
+}
+
+/// A recognizer that gives no text for any audio, and hears `short` in the
+/// takes transcribed on their own.
+fn silent_engine(short: &[&str]) -> ScriptedStt {
+    engine(Vec::new(), 300, 800).hearing_short(short)
+}
+
+/// « oui » said from 1 s to 1.3 s: the detector reports its start at 1.25 s
+/// and its end at 1.8 s.
+const OUI: (u64, u64) = (1_000, 1_300);
+
+fn oui_events() -> [(u64, SpeechEvent); 2] {
+    [start(OUI.0), end(OUI.1 + 500)]
+}
+
+#[test]
+fn a_short_answer_without_text_gives_its_final_at_the_end_of_speech() {
+    let mut endpointer = endpointer(silent_engine(&["Ouais."]), Lang::Fr);
+    endpointer.recover_short_answers(Some(JarvisVoice::Finished));
+    let finals = run_word(&mut endpointer, 5_000, OUI, &oui_events());
+    // When an utterance with text would end (800 ms + 250 ms after the
+    // speech), with the speech's end, in the user's language; and nothing
+    // more once the recognizer's own silence passes.
+    assert_eq!(finals, [(2_350, fin("oui", Lang::Fr, 1_300))]);
+    // The word and its 100 ms margins, transcribed once; the stream that
+    // held it dropped, so its text cannot come as a second final.
+    assert_eq!(
+        endpointer.engine().short_takes(),
+        [usize::try_from(500 * MS).unwrap()]
+    );
+    assert_eq!(endpointer.engine().resets(), 1);
+    // Heard in the user's language, which the final carries.
+    assert_eq!(endpointer.engine().short_langs(), [Lang::Fr]);
+}
+
+#[test]
+fn while_jarvis_speaks_only_stop_gives_a_final() {
+    let mut endpointer = endpointer(silent_engine(&["oui", "Stop !"]), Lang::En);
+    endpointer.recover_short_answers(Some(JarvisVoice::Speaking));
+    assert_eq!(run_word(&mut endpointer, 3_000, OUI, &oui_events()), []);
+    // A new take, as after a silence the stream was not fed.
+    endpointer.reset();
+    let finals = run_word(&mut endpointer, 3_000, OUI, &oui_events());
+    assert_eq!(finals, [(2_350, fin("stop", Lang::En, 1_300))]);
+    assert_eq!(endpointer.engine().short_langs(), [Lang::En, Lang::En]);
+}
+
+#[test]
+fn short_answers_are_not_recovered_unless_asked() {
+    let mut endpointer = endpointer(silent_engine(&["oui"]), Lang::Fr);
+    assert_eq!(run_word(&mut endpointer, 5_000, OUI, &oui_events()), []);
+    endpointer.reset();
+    endpointer.recover_short_answers(Some(JarvisVoice::Finished));
+    endpointer.recover_short_answers(None);
+    assert_eq!(run_word(&mut endpointer, 5_000, OUI, &oui_events()), []);
+    assert_eq!(endpointer.engine().short_takes(), [0_usize; 0]);
+}
+
+#[test]
+fn a_short_noise_gives_no_final() {
+    // The take is transcribed, but no word comes out, or none that is an
+    // answer.
+    let mut endpointer = endpointer(silent_engine(&["", "euh"]), Lang::Fr);
+    endpointer.recover_short_answers(Some(JarvisVoice::Finished));
+    assert_eq!(run_word(&mut endpointer, 5_000, OUI, &oui_events()), []);
+    endpointer.reset();
+    assert_eq!(run_word(&mut endpointer, 5_000, OUI, &oui_events()), []);
+    assert_eq!(endpointer.engine().short_takes().len(), 2);
+}
+
+#[test]
+fn speech_with_text_is_never_transcribed_again() {
+    let stt =
+        engine(vec![utterance("oui", Some(Lang::Fr), 1_000)], 300, 10_000).hearing_short(&["non"]);
+    let mut endpointer = endpointer(stt, Lang::Fr);
+    endpointer.recover_short_answers(Some(JarvisVoice::Finished));
+    let finals = run_word(&mut endpointer, 5_000, OUI, &oui_events());
+    assert_eq!(finals, [(2_350, fin("oui", Lang::Fr, 1_300))]);
+    assert_eq!(endpointer.engine().short_takes(), [0_usize; 0]);
+}
+
+#[test]
+fn a_short_answer_that_goes_on_after_a_pause_is_one_request() {
+    // « Non… » from 1 s to 1.3 s, then 600 ms later « mets plutôt un
+    // minuteur », whose words the stream gives from 2.1 s.
+    let stt = engine(
+        vec![utterance(
+            "non mets plutôt un minuteur",
+            Some(Lang::Fr),
+            2_100,
+        )],
+        300,
+        10_000,
+    )
+    .hearing_short(&["non"]);
+    let mut endpointer = endpointer(stt, Lang::Fr);
+    endpointer.recover_short_answers(Some(JarvisVoice::Finished));
+    let events = [start(OUI.0), end(OUI.1 + 500), start(1_900), end(3_800)];
+    let finals = run_word(&mut endpointer, 6_000, (OUI.0, 3_300), &events);
+    assert_eq!(
+        finals,
+        [(4_350, fin("non mets plutôt un minuteur", Lang::Fr, 3_300))]
+    );
+    assert_eq!(endpointer.engine().short_takes(), [0_usize; 0]);
+}
+
+#[test]
+fn a_failed_short_transcription_drops_the_utterance_and_the_stream() {
+    let stt = silent_engine(&[]).failing_short();
+    let mut endpointer = endpointer(stt, Lang::Fr);
+    endpointer.recover_short_answers(Some(JarvisVoice::Finished));
+    let results = feed(&mut endpointer, 0, 5_000, OUI, &oui_events());
+    let errors = results.iter().filter(|(_, result)| result.is_err()).count();
+    assert!(
+        results
+            .iter()
+            .all(|(_, result)| matches!(result, Ok(None) | Err(_)))
+    );
+    // One error, when the utterance would end; the stream was reset and the
+    // utterance dropped, so it is not tried again.
+    assert_eq!(errors, 1);
+    assert_eq!(endpointer.engine().resets(), 1);
+    assert_eq!(endpointer.engine().short_takes().len(), 1);
 }
