@@ -27,9 +27,11 @@ import time
 from pathlib import Path
 
 import numpy as np
+from numpy.lib.stride_tricks import sliding_window_view
 
 from augment import Backgrounds, augment
-from common import MODELS, SAMPLE_RATE, DataError, check_room, read_wav, sha256_file
+from common import MODELS, SAMPLE_RATE, DataError, check_room, read_jsonl, read_wav, sha256_file
+from sources import speaker
 
 OWW_MODELS = {
     "melspectrogram.onnx": "ba2b0e0f8b7b875369a2c89cb13360ff53bac436f2895cced9f479fa65eb176f",
@@ -41,8 +43,8 @@ WINDOW_SAMPLES = 32_000
 """2 s: openWakeWord's `total_length` for a clip of about 1.25 s or less (median + 750 ms, 2 s at least),
 which gives exactly 16 vectors."""
 FRAMES, EMB = 16, 96
-BACKGROUND_STEP = SAMPLE_RATE // 2
-"""Background windows every 0.5 s: two windows 80 ms apart share 15 vectors of 16, so a denser step
+BACKGROUND_STEP = 6
+"""Background windows every 6 vectors (0.48 s): two windows 80 ms apart share 15 vectors of 16, so a denser step
 adds disk and little else."""
 
 
@@ -70,26 +72,16 @@ class OwwFeatures:
         n = (spec.shape[0] - 76) // 8 + 1
         if n <= 0:
             return np.zeros((0, EMB), np.float32)
-        windows = np.stack([spec[8 * j : 8 * j + 76] for j in range(n)])[:, :, :, None].astype(np.float32)
+        windows = sliding_window_view(spec, 76, axis=0)[::8].transpose(0, 2, 1)[:, :, :, None].astype(np.float32)
         return np.concatenate(
             [self.emb.run(None, {"input_1": windows[b : b + 256]})[0] for b in range(0, n, 256)]
         ).reshape(-1, EMB)
 
 
-def recording(path: Path) -> str:
-    """What must not straddle training and validation: the LibriSpeech speaker, a FLEURS utterance
-    (FLEURS names no speaker), the whole recording of any other source."""
-    source = path.parent.name
-    if source.startswith("mini-librispeech"):
-        return f"{source}/{path.stem.split('-')[0]}"
-    if source.startswith("fleurs"):
-        return f"{source}/{path.stem.rsplit('-', 1)[0]}"
-    return source
-
-
 def held_out(path: Path) -> bool:
-    """About one recording (or speaker) in ten, by a hash of its key, is kept for validation."""
-    return hashlib.sha256(recording(path).encode()).digest()[0] < 26
+    """About one speaker (or recording) in ten, by a hash of `sources.speaker`, is kept for validation:
+    none straddles training and validation."""
+    return hashlib.sha256(speaker(path.parent.name, path.stem).encode()).digest()[0] < 26
 
 
 def clip_features(
@@ -128,10 +120,9 @@ def background_features(files: list[Path], feats: OwwFeatures) -> tuple[np.ndarr
         if held_out(path):
             stream.append(emb)
             continue
-        step = BACKGROUND_STEP // 1280  # vectors every 80 ms
-        for j in range(0, len(emb) - FRAMES + 1, step):
-            windows.append(emb[j : j + FRAMES])
-    train = np.stack(windows).astype(np.float16) if windows else np.zeros((0, FRAMES, EMB), np.float16)
+        if len(emb) >= FRAMES:
+            windows.append(sliding_window_view(emb, FRAMES, axis=0)[::BACKGROUND_STEP].transpose(0, 2, 1))
+    train = np.concatenate(windows).astype(np.float16) if windows else np.zeros((0, FRAMES, EMB), np.float16)
     validation = np.concatenate(stream) if stream else np.zeros((0, EMB), np.float32)
     return train, validation, seconds, cpu
 
@@ -142,7 +133,7 @@ def run(data: Path, threads: int, rounds: int, limit: int | None, seed: int, wit
     meta = clips / "metadata.jsonl"
     if not meta.is_file():
         raise DataError(f"{meta} is missing: run `generate` first")
-    rows = [json.loads(line) for line in meta.read_text(encoding="utf-8").splitlines()]
+    rows = read_jsonl(meta)
     bg_files = sorted((data / "background").glob("*/*.wav"))
     backgrounds = Backgrounds([f for f in bg_files if not held_out(f)])
     feats = OwwFeatures(threads)

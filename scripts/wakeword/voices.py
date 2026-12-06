@@ -24,13 +24,12 @@ from __future__ import annotations
 import shutil
 import subprocess
 import tempfile
-import wave
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 
-from common import MODELS, DataError, read_wav, to_mono_16k
+from common import MODELS, SAMPLE_RATE, DataError, decode, read_wav, to_mono_16k
 
 POSITIVES = {
     "en": ["Jarvis.", "Jarvis?", "Jarvis!", "Hey Jarvis.", "Hey, Jarvis!", "Okay Jarvis.", "OK, Jarvis?"],
@@ -119,6 +118,7 @@ class Voice:
     reference: Path | None = None  # Pocket TTS: the recording it clones
     license: str = ""
     test: bool = False  # held out: never heard in training
+    test_fraction: float = 0.0  # a single-speaker voice sends this share of its clips to test instead
     min_words: int = 1  # Pocket TTS says a lone « Jarvis » in 0.4 s, heard « Narvis »: 2 words at least
 
 
@@ -129,6 +129,7 @@ class Engines:
         self.threads = threads
         self.models = models
         self.loaded: dict[str, object] = {}
+        self.references: dict[Path, list[float]] = {}  # Pocket TTS references, read once
 
     def _model(self, engine: str):
         import sherpa_onnx as so
@@ -195,8 +196,10 @@ class Engines:
         elif voice.engine == "pocket":
             if voice.reference is None:
                 raise DataError(f"{voice.name}: no reference recording")
-            g.reference_audio = read_wav(voice.reference).tolist()
-            g.reference_sample_rate = 16_000
+            if voice.reference not in self.references:
+                self.references[voice.reference] = read_wav(voice.reference).tolist()
+            g.reference_audio = self.references[voice.reference]
+            g.reference_sample_rate = SAMPLE_RATE
             g.num_steps = 5
             g.extra = {"max_reference_audio_len": "10"}
         else:
@@ -224,9 +227,7 @@ def espeak(voice: Voice, text: str, speed: float) -> np.ndarray:
             capture_output=True,
             timeout=30,
         )
-        with wave.open(str(out), "rb") as w:
-            pcm = np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(np.float32) / 32768
-            return to_mono_16k(pcm, w.getframerate())
+        return decode(out.read_bytes())
 
 
 def roster(engines: list[str], references: list[tuple[str, Path, str, bool]]) -> list[Voice]:
@@ -234,10 +235,24 @@ def roster(engines: list[str], references: list[tuple[str, Path, str, bool]]) ->
     voices: list[Voice] = []
     for engine in engines:
         if engine == "coqui":
-            voices.append(Voice("coqui", "coqui-css10-fr", ("fr",), license="BSD-3-Clause weights, Apache-2.0 corpus"))
+            voices.append(
+                Voice(
+                    "coqui",
+                    "coqui-css10-fr",
+                    ("fr",),
+                    license="BSD-3-Clause weights, Apache-2.0 corpus",
+                    test_fraction=0.1,
+                )
+            )
         elif engine == "ljs":
             voices.append(
-                Voice("ljs", "vits-ljs", ("en",), license="LJSpeech public domain; weights: no stated license")
+                Voice(
+                    "ljs",
+                    "vits-ljs",
+                    ("en",),
+                    license="LJSpeech public domain; weights: no stated license",
+                    test_fraction=0.1,
+                )
             )
         elif engine == "supertonic":
             # Built-in voices M1-M5 (0-4) and F1-F5 (5-9); M5 and F5 held out.

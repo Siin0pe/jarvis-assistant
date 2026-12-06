@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import multiprocessing
 import random
+import statistics
 import time
 from dataclasses import asdict, dataclass
 from fractions import Fraction
@@ -24,7 +25,7 @@ from pathlib import Path
 
 import numpy as np
 
-from common import SAMPLE_RATE, DataError, check_room, write_wav
+from common import SAMPLE_RATE, DataError, check_room, read_jsonl, write_wav
 from voices import ENGINE_WEIGHT, NEAR, POSITIVES, Engines, Voice
 
 SPEEDS = (0.8, 0.9, 1.0, 1.1, 1.25)
@@ -77,7 +78,7 @@ def plan(voices: list[Voice], label: str, syntheses: int, pitches: int, seed: st
         lang = rng.choice(voice.langs)
         text = rng.choice([t for t in texts[lang] if len(t.split()) >= voice.min_words])
         speed = rng.choice(SPEEDS)
-        held = voice.test or (voice.engine in ("coqui", "ljs") and rng.random() < 0.1)
+        held = voice.test or (voice.test_fraction > 0 and rng.random() < voice.test_fraction)
         for k, pitch in enumerate(rng.sample(PITCHES, pitches)):
             clips.append(
                 Clip(
@@ -137,6 +138,11 @@ def _init(threads: int, voices: list[Voice]) -> None:
     _voices = {v.name: v for v in voices}
 
 
+def dropped_row(clip_id: str, voice: str, text: str, reason: str) -> dict:
+    """The record of a clip left out, in `dropped.jsonl`."""
+    return {"id": clip_id, "voice": voice, "text": text, "dropped": reason}
+
+
 def _render(args: tuple[Path, list[Clip]]) -> list[dict]:
     """Synthesizes one clip group (one synthesis), writes its WAV files, returns their metadata."""
     out, group = args
@@ -149,20 +155,21 @@ def _render(args: tuple[Path, list[Clip]]) -> list[dict]:
     except DataError:
         raise  # a missing model or reference stops the run
     except Exception as error:  # noqa: BLE001  a voice failing on one text is recorded, not fatal
-        return [{"id": c.id, "voice": c.voice, "text": c.text, "dropped": f"synthesis failed: {error}"} for c in group]
+        return [dropped_row(c.id, c.voice, c.text, f"synthesis failed: {error}") for c in group]
     cpu = time.process_time() - t0
     rows = []
     for c in group:
         x = shift_pitch(speech, c.pitch)
         seconds = len(x) / SAMPLE_RATE
         if not MIN_SECONDS <= seconds <= MAX_SECONDS:
-            rows.append({"id": c.id, "voice": c.voice, "text": c.text, "dropped": f"{seconds:.2f} s"})
+            rows.append(dropped_row(c.id, c.voice, c.text, f"{seconds:.2f} s"))
             continue
         path = out / c.label / c.split / f"{c.id}.wav"
         write_wav(path, level(x, random.Random(c.id)))
         rows.append(
             {
                 **asdict(c),
+                "license": _voices[c.voice].license,
                 "file": str(path.relative_to(out)),
                 "seconds": round(seconds, 3),
                 "cpu_seconds": round(cpu / len(group), 3),
@@ -177,12 +184,7 @@ PENDING = "pending.jsonl"
 
 def known_ids(out: Path) -> set[str]:
     """Ids already kept, dropped, or rendered by an interrupted run: never rendered again."""
-    ids = set()
-    for name in ("metadata.jsonl", "dropped.jsonl", PENDING):
-        path = out / name
-        if path.exists():
-            ids |= {json.loads(line)["id"] for line in path.read_text(encoding="utf-8").splitlines() if line}
-    return ids
+    return {row["id"] for name in ("metadata.jsonl", "dropped.jsonl", PENDING) for row in read_jsonl(out / name)}
 
 
 def render(out: Path, data: Path, clips: list[Clip], voices: list[Voice], jobs: int, threads: int) -> None:
@@ -221,8 +223,7 @@ def outliers(rows: list[dict], new: set[str] | None = None) -> set[str]:
     pace = {r["id"]: r["seconds"] * r["speed"] * r["pitch"] / max(letters(r["text"]), 1) for r in rows}
     medians = {}
     for key in {(r["engine"], r["lang"]) for r in rows}:
-        values = sorted(pace[r["id"]] for r in rows if (r["engine"], r["lang"]) == key)
-        medians[key] = values[len(values) // 2]
+        medians[key] = statistics.median_high(pace[r["id"]] for r in rows if (r["engine"], r["lang"]) == key)
     return {
         r["id"]
         for r in rows
@@ -234,33 +235,19 @@ def outliers(rows: list[dict], new: set[str] | None = None) -> set[str]:
 def merge_metadata(out: Path) -> list[dict]:
     """Moves PENDING's rows to `metadata.jsonl` (one per kept clip) or `dropped.jsonl`."""
     meta, dropped, pending = out / "metadata.jsonl", out / "dropped.jsonl", out / PENDING
-    rows = (
-        [json.loads(line) for line in pending.read_text(encoding="utf-8").splitlines() if line]
-        if pending.exists()
-        else []
-    )
-    kept = {}
-    if meta.exists():
-        for line in meta.read_text(encoding="utf-8").splitlines():
-            row = json.loads(line)
-            kept[row["id"]] = row
-    new_dropped = []
-    for row in rows:
+    kept = {row["id"]: row for row in read_jsonl(meta)}
+    new_dropped, new = [], set()
+    for row in read_jsonl(pending):
         if "dropped" in row:
             new_dropped.append(row)
         else:
             kept[row["id"]] = row
-    new = {r["id"] for r in rows if "dropped" not in r}
+            new.add(row["id"])
     for clip_id in outliers(list(kept.values()), new):
         row = kept.pop(clip_id)
         (out / row["file"]).unlink(missing_ok=True)
         new_dropped.append(
-            {
-                "id": clip_id,
-                "voice": row["voice"],
-                "text": row["text"],
-                "dropped": f"{row['seconds']:.2f} s, far from its engine's pace",
-            }
+            dropped_row(clip_id, row["voice"], row["text"], f"{row['seconds']:.2f} s, far from its engine's pace")
         )
     lines = [json.dumps(kept[k], ensure_ascii=False) for k in sorted(kept)]
     meta.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")

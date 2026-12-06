@@ -17,9 +17,9 @@ import common
 import generate
 from augment import Backgrounds, augment, place
 from common import SAMPLE_RATE, DataError, check_room, download, read_wav, write_wav
-from features import held_out, recording
+from features import held_out
 from generate import PENDING, known_ids, merge_metadata, outliers, plan, shift_pitch, trim
-from sources import WAKE_IN_TRANSCRIPT, chunks
+from sources import WAKE_IN_TRANSCRIPT, chunks, speaker
 from voices import NEAR, POSITIVES, Voice, roster
 
 
@@ -248,10 +248,9 @@ class AudioTests(unittest.TestCase):
     def test_a_recording_never_straddles_training_and_validation(self):
         chunks_ = [Path(f"background/commons-newsreel/commons-newsreel-{k:03d}.wav") for k in range(30)]
         self.assertEqual(len({held_out(p) for p in chunks_}), 1)
-        speaker = [Path(f"background/mini-librispeech-dev-clean-2/5694-64038-{u:04d}-000.wav") for u in range(40)]
-        self.assertEqual({recording(p) for p in speaker}, {"mini-librispeech-dev-clean-2/5694"})
-        fleurs = Path("background/fleurs-fr-dev/1234-001.wav")
-        self.assertEqual(recording(fleurs), "fleurs-fr-dev/1234")
+        utterances = [Path(f"background/mini-librispeech-dev-clean-2/5694-64038-{u:04d}-000.wav") for u in range(40)]
+        self.assertEqual({speaker(p.parent.name, p.stem) for p in utterances}, {"mini-librispeech-dev-clean-2/5694"})
+        self.assertEqual(speaker("fleurs-fr-dev", "1234-001"), "fleurs-fr-dev/1234")
 
     def test_one_recording_in_ten_is_held_out(self):
         share = sum(held_out(Path(f"background/fleurs-fr-dev/{i}-000.wav")) for i in range(5000)) / 5000

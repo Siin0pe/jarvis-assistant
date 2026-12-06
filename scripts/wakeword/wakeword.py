@@ -18,11 +18,27 @@ import hashlib
 import json
 import math
 import os
+import random
+import re
+import shutil
 import sys
 from collections import Counter
 from pathlib import Path
 
-from common import BUDGET_BYTES, DATA, MIN_FREE_BYTES, DataError, folder_size, write_wav
+from common import (
+    BUDGET_BYTES,
+    DATA,
+    MIN_FREE_BYTES,
+    MODELS,
+    SAMPLE_RATE,
+    DataError,
+    decode,
+    folder_size,
+    read_jsonl,
+    read_wav,
+    write_wav,
+)
+from sources import speaker
 
 VOICES_DIR = Path(os.environ.get("JARVIS_BENCH_VOICES", "~/.local/share/jarvis-bench/voices")).expanduser()
 """Reference recordings of the TTS bench (JAR-86), with the license of each in their SOURCES.md."""
@@ -52,45 +68,34 @@ def references(data: Path, count: int) -> list[tuple[str, Path, str, bool]]:
     for name, (file, lic, held) in BENCH_REFERENCES.items():
         if (VOICES_DIR / file).is_file():
             out.append((name, prepare_reference(VOICES_DIR / file, refs / f"bench-{name}.wav"), lic, held))
-    picked: list[tuple[str, Path, str]] = []
-    seen_speakers = set()
+    lists: dict[str, list[tuple[str, Path, str]]] = {}
     for source, lic in (
         ("mini-librispeech-dev-clean-2", "CC-BY-4.0 (Mini LibriSpeech)"),
         ("fleurs-fr-dev", "CC-BY-4.0 (FLEURS fr)"),
     ):
+        seen = set()
+        picked = lists.setdefault(source, [])
         for path in sorted((data / "background" / source).glob("*.wav")):
-            speaker = path.name.split("-")[0] if source.startswith("mini") else path.name
-            if speaker in seen_speakers:
-                continue
-            seconds = path.stat().st_size / 32_000
-            if REFERENCE_SECONDS[0] <= seconds <= REFERENCE_SECONDS[1]:
-                seen_speakers.add(speaker)
-                picked.append((f"{source.split('-')[0]}-{speaker}", path, lic))
+            who = speaker(source, path.stem)
+            seconds = path.stat().st_size / (2 * SAMPLE_RATE)
+            if who not in seen and REFERENCE_SECONDS[0] <= seconds <= REFERENCE_SECONDS[1]:
+                seen.add(who)
+                name = path.name.split("-")[0] if source.startswith("mini") else path.name
+                picked.append((f"{source.split('-')[0]}-{name}", path, lic))
     # Alternate English and French speakers so a small count gets both.
-    en = [p for p in picked if p[0].startswith("mini")]
-    fr = [p for p in picked if p[0].startswith("fleurs")]
+    en, fr = lists["mini-librispeech-dev-clean-2"], lists["fleurs-fr-dev"]
     mixed = [p for pair in zip(en, fr, strict=False) for p in pair] + en[len(fr) :] + fr[len(en) :]
     if len(mixed) < count:
         raise DataError(f"{len(mixed)} speakers for Pocket TTS in the downloaded speech, {count} asked: run `download`")
-    librispeech = 0
-    for name, path, lic in mixed[:count]:
-        held = False
-        if name.startswith("mini"):
-            held = librispeech % 3 == 2
-            librispeech += 1
-        out.append((name, path, lic, held))
+    held_en = {name for name, _, _ in en[2::3]}  # one LibriSpeech speaker in three
+    out += [(name, path, lic, name in held_en) for name, path, lic in mixed[:count]]
     return out
 
 
 def prepare_reference(src: Path, dest: Path) -> Path:
     """A 16 kHz copy of a reference recording (the bench's are 24 kHz)."""
     if not dest.is_file():
-        import soundfile
-
-        from common import to_mono_16k
-
-        samples, rate = soundfile.read(str(src), dtype="float32")
-        write_wav(dest, to_mono_16k(samples, rate)[: 12 * 16_000])
+        write_wav(dest, decode(src.read_bytes())[: int(REFERENCE_SECONDS[1] * SAMPLE_RATE)])
     return dest
 
 
@@ -120,15 +125,19 @@ def cmd_generate(args: argparse.Namespace) -> None:
     print(f"{len(voices)} voices, {len(clips)} clips planned", flush=True)
     merge_metadata(out)  # rows of an interrupted run first
     render(out, args.data, clips, voices, args.jobs, args.threads)
-    kept = merge_metadata(out)
-    pocket = any(r["engine"] == "pocket" for r in kept)
-    known = roster(list(ALL_ENGINES), references(args.data, args.references) if pocket else [])
-    write_manifest(out, kept, [v for v in known if v.name in {r["voice"] for r in kept}], args)
+    write_manifest(out, merge_metadata(out), args)
 
 
-def write_manifest(out: Path, kept: list[dict], voices, args: argparse.Namespace) -> None:
-    """Counts, the voices of the kept clips (earlier runs included) with their licenses, and a
-    SHA-256 over every clip (name and bytes)."""
+def write_manifest(out: Path, kept: list[dict], args: argparse.Namespace) -> None:
+    """Counts, the voices of the kept clips (earlier runs included) with the license each clip
+    recorded, and a SHA-256 over every clip (name and bytes)."""
+    voices: dict[str, dict] = {}
+    for row in kept:
+        if "license" not in row:
+            raise DataError(f"{row['id']} records no license: generate it again")
+        voice = voices.setdefault(row["voice"], {"engine": row["engine"], "license": row["license"], "splits": []})
+        if row["split"] not in voice["splits"]:
+            voice["splits"].append(row["split"])
     digest = hashlib.sha256()
     for row in sorted(kept, key=lambda r: r["id"]):
         digest.update(row["id"].encode())
@@ -147,12 +156,10 @@ def write_manifest(out: Path, kept: list[dict], voices, args: argparse.Namespace
         "generator": "scripts/wakeword/wakeword.py generate",
         "seed": args.seed,
         "engines": args.engines,
-        "voices": {
-            v.name: {"engine": v.engine, "langs": v.langs, "license": v.license, "test": v.test} for v in voices
-        },
+        "voices": dict(sorted(voices.items())),
         "counts": dict(sorted(counts.items())),
         "seconds": round(sum(r["seconds"] for r in kept), 1),
-        "dropped": len(dropped.read_text(encoding="utf-8").splitlines()) if dropped.exists() else 0,
+        "dropped": len(read_jsonl(dropped)),
         "sha256_clips": digest.hexdigest(),
     }
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -168,13 +175,8 @@ def cmd_features(args: argparse.Namespace) -> None:
 
 def cmd_check(args: argparse.Namespace) -> None:
     """Transcribes a sample of clips per engine with Parakeet: how many are heard as « Jarvis »."""
-    import random
-    import re
-
     import numpy as np
     import sherpa_onnx as so
-
-    from common import MODELS, read_wav
 
     d = MODELS / "parakeet-tdt-0.6b-v3-int8"
     if not d.is_dir():
@@ -189,7 +191,7 @@ def cmd_check(args: argparse.Namespace) -> None:
     )
     heard = re.compile(r"j\W?arv|djarv|jervis", re.IGNORECASE)
     clips = args.data / "clips"
-    rows = [json.loads(line) for line in (clips / "metadata.jsonl").read_text(encoding="utf-8").splitlines()]
+    rows = read_jsonl(clips / "metadata.jsonl")
     report = {}
     for label in ("positive", "negative"):
         for engine in sorted({r["engine"] for r in rows}):
@@ -199,9 +201,9 @@ def cmd_check(args: argparse.Namespace) -> None:
                 continue
             hits, examples = 0, []
             for row in sample:
-                pad = np.zeros(8000, np.float32)  # Parakeet misses words at the very edge of a clip
+                pad = np.zeros(SAMPLE_RATE // 2, np.float32)  # Parakeet misses words at the very edge of a clip
                 stream = recognizer.create_stream()
-                stream.accept_waveform(16_000, np.concatenate([pad, read_wav(clips / row["file"]), pad]))
+                stream.accept_waveform(SAMPLE_RATE, np.concatenate([pad, read_wav(clips / row["file"]), pad]))
                 recognizer.decode_stream(stream)
                 text = stream.result.text
                 hits += bool(heard.search(text))
@@ -216,8 +218,6 @@ def cmd_check(args: argparse.Namespace) -> None:
 
 
 def cmd_status(args: argparse.Namespace) -> None:
-    import shutil
-
     for sub in ("venv", "downloads", "background", "references", "clips", "features"):
         print(f"{sub}: {folder_size(args.data / sub) / 1e6:.0f} MB")
     print(

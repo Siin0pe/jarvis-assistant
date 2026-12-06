@@ -17,7 +17,6 @@ transcript says « Jarvis » (or a word starting with « jarv ») is left out.
 from __future__ import annotations
 
 import csv
-import io
 import json
 import re
 import tarfile
@@ -26,7 +25,7 @@ from pathlib import Path
 
 import numpy as np
 
-from common import SAMPLE_RATE, DataError, check_room, download, folder_size, to_mono_16k, write_wav
+from common import SAMPLE_RATE, DataError, check_room, decode, download, folder_size, write_wav
 
 COMMONS = "https://upload.wikimedia.org/wikipedia/commons"
 FLEURS = "https://huggingface.co/datasets/google/fleurs/resolve/70bb2e84b976b7e960aa89f1c648e09c59f894dd/data"
@@ -202,12 +201,14 @@ SOURCES: tuple[Source, ...] = (
 )
 
 
-def decode(data: bytes) -> np.ndarray:
-    """FLAC, Ogg Vorbis, MP3 or WAV bytes to 16 kHz mono float32 (libsndfile, LGPL)."""
-    import soundfile
-
-    samples, rate = soundfile.read(io.BytesIO(data), dtype="float32", always_2d=False)
-    return to_mono_16k(samples, rate)
+def speaker(source_id: str, stem: str) -> str:
+    """Who speaks in a cut file, as far as the source tells: the LibriSpeech speaker, the FLEURS
+    utterance (FLEURS names no speaker), the whole recording of any other source."""
+    if source_id.startswith("mini-librispeech"):
+        return f"{source_id}/{stem.split('-')[0]}"
+    if source_id.startswith("fleurs"):
+        return f"{source_id}/{stem.rsplit('-', 1)[0]}"
+    return source_id
 
 
 def librispeech_transcripts(tar: tarfile.TarFile) -> dict[str, str]:
@@ -238,7 +239,7 @@ def chunks(samples: np.ndarray) -> list[np.ndarray]:
 
 def extract(source: Source, archive: Path, out: Path, transcripts: dict[str, str] | None, data: Path) -> dict:
     """Writes the source's audio under `out`; returns what was kept and left out."""
-    kept_seconds, files, left_out = 0.0, 0, []
+    kept_seconds, files, left_out = 0.0, 0, 0
     budget = source.max_seconds * SAMPLE_RATE
     used = folder_size(data)  # measured once: walking the folder for each file made the cut quadratic
 
@@ -255,26 +256,26 @@ def extract(source: Source, archive: Path, out: Path, transcripts: dict[str, str
         samples = decode(archive.read_bytes())[:budget]
         keep(source.id, samples)
     else:
-        with tarfile.open(archive, "r:gz") as tar:
-            if transcripts is None:
+        if transcripts is None:
+            with tarfile.open(archive, "r:gz") as tar:
                 transcripts = librispeech_transcripts(tar)
-            with tarfile.open(archive, "r:gz") as audio_tar:
-                for member in audio_tar:
-                    if kept_seconds * SAMPLE_RATE >= budget:
-                        break
-                    name = Path(member.name).name
-                    if not member.isfile() or not name.endswith((".flac", ".wav")):
-                        continue
-                    key = name if source.id.startswith("fleurs") else name.rsplit(".", 1)[0]
-                    text = transcripts.get(key)
-                    if text is None or WAKE_IN_TRANSCRIPT.search(text):
-                        left_out.append(name)  # unknown text or « Jarvis » said: not a negative
-                        continue
-                    f = audio_tar.extractfile(member)
-                    if f is None:
-                        raise DataError(f"cannot read {member.name}")
-                    keep(name.rsplit(".", 1)[0], decode(f.read()))
-    return {"seconds": round(kept_seconds, 1), "files": files, "left_out": len(left_out)}
+        with tarfile.open(archive, "r:gz") as tar:
+            for member in tar:
+                if kept_seconds * SAMPLE_RATE >= budget:
+                    break
+                name = Path(member.name).name
+                if not member.isfile() or not name.endswith((".flac", ".wav")):
+                    continue
+                key = name if source.id.startswith("fleurs") else name.rsplit(".", 1)[0]
+                text = transcripts.get(key)
+                if text is None or WAKE_IN_TRANSCRIPT.search(text):
+                    left_out += 1  # unknown text or « Jarvis » said: not a negative
+                    continue
+                f = tar.extractfile(member)
+                if f is None:
+                    raise DataError(f"cannot read {member.name}")
+                keep(name.rsplit(".", 1)[0], decode(f.read()))
+    return {"seconds": round(kept_seconds, 1), "files": files, "left_out": left_out}
 
 
 def fetch(source: Source, data: Path, keep_archives: bool = False) -> dict:

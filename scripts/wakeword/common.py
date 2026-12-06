@@ -7,6 +7,8 @@ folder (`JARVIS_WAKEWORD_DATA`, default `~/.local/share/jarvis-bench/wakeword`).
 from __future__ import annotations
 
 import hashlib
+import io
+import json
 import os
 import shutil
 import tempfile
@@ -58,7 +60,7 @@ def check_room(needed: int, data: Path, *, free: int | None = None, used: int | 
     tests give them.
     """
     if free is None:
-        probe = data if data.exists() else data.parent
+        probe = data
         while not probe.exists():
             probe = probe.parent
         free = shutil.disk_usage(probe).free
@@ -78,11 +80,8 @@ def check_room(needed: int, data: Path, *, free: int | None = None, used: int | 
 
 def sha256_file(path: Path) -> str:
     """SHA-256 of a file, read by blocks."""
-    digest = hashlib.sha256()
     with path.open("rb") as f:
-        for block in iter(lambda: f.read(1 << 20), b""):
-            digest.update(block)
-    return digest.hexdigest()
+        return hashlib.file_digest(f, "sha256").hexdigest()
 
 
 def download(url: str, dest: Path, size: int, sha256: str, data: Path) -> Path:
@@ -134,6 +133,21 @@ def to_mono_16k(samples: np.ndarray, rate: int) -> np.ndarray:
         g = gcd(rate, SAMPLE_RATE)
         x = resample_poly(x, SAMPLE_RATE // g, rate // g).astype(np.float32)
     return x
+
+
+def decode(data: bytes) -> np.ndarray:
+    """FLAC, Ogg Vorbis, MP3 or WAV bytes, any rate, to 16 kHz mono float32 (libsndfile, LGPL)."""
+    import soundfile
+
+    samples, rate = soundfile.read(io.BytesIO(data), dtype="float32", always_2d=False)
+    return to_mono_16k(samples, rate)
+
+
+def read_jsonl(path: Path) -> list[dict]:
+    """The rows of a JSON Lines file; none when it does not exist."""
+    if not path.exists():
+        return []
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
 
 
 def read_wav(path: Path) -> np.ndarray:
