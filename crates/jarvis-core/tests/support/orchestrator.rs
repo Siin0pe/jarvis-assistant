@@ -14,8 +14,11 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use futures::stream::{self, BoxStream, StreamExt};
-use jarvis_core::{AgentLoop, Clock, EventBus, Orchestrator, OrchestratorConfig, Profiles};
-use jarvis_protocol::mock::{MockSettingsStore, MockVoiceLink};
+use jarvis_core::{
+    AgentLoop, Clock, EventBus, Orchestrator, OrchestratorConfig, OrchestratorPorts, Profiles,
+    SessionManager,
+};
+use jarvis_protocol::mock::{MockSessionStore, MockSettingsStore, MockVoiceLink};
 use jarvis_protocol::{
     CommandError, Engine, EngineError, EngineEvent, Event, EventEnvelope, Lang, ModelProfile,
     ModelProfileId, PluginEngineSpec, PluginId, PluginNoticeMessage, TurnContext, TurnId,
@@ -35,6 +38,8 @@ pub(crate) struct Setup<V = MockVoiceLink> {
     pub(crate) tools: Arc<FakeTools>,
     pub(crate) profiles: Arc<FakeProfiles>,
     pub(crate) settings: Arc<MockSettingsStore>,
+    pub(crate) history: Arc<MockSessionStore>,
+    pub(crate) sessions: Arc<SessionManager>,
 }
 
 /// The time of the tests' clock: 2026-12-04, 09:30 in Paris.
@@ -83,14 +88,19 @@ pub(crate) fn setup_with<V: VoiceLink + 'static>(
     let engine = AgentLoop::new(model.clone(), tools.clone(), FakeGate::allowing());
     let profiles = Arc::new(FakeProfiles::new());
     let settings = Arc::new(MockSettingsStore::new(voice_output));
+    let history = Arc::new(MockSessionStore::new());
+    let sessions = Arc::new(SessionManager::new(history.clone()));
     let bus = EventBus::new();
     let events = bus.subscribe();
     let orchestrator = Arc::new(Orchestrator::new(
-        Arc::new(engine),
-        voice.clone(),
-        profiles.clone(),
-        settings.clone(),
-        Arc::new(FixedClock),
+        OrchestratorPorts {
+            engine: Arc::new(engine),
+            voice: voice.clone(),
+            profiles: profiles.clone(),
+            settings: settings.clone(),
+            sessions: sessions.clone(),
+            clock: Arc::new(FixedClock),
+        },
         bus,
         config(voice_output),
     ));
@@ -102,6 +112,8 @@ pub(crate) fn setup_with<V: VoiceLink + 'static>(
         tools,
         profiles,
         settings,
+        history,
+        sessions,
     }
 }
 
@@ -136,12 +148,28 @@ pub(crate) fn setup_engine_on(
     bus: EventBus,
     voice_output: bool,
 ) -> Arc<Orchestrator> {
+    let sessions = Arc::new(SessionManager::new(Arc::new(MockSessionStore::new())));
+    setup_engine_recording(engine, voice, bus, voice_output, sessions)
+}
+
+/// An orchestrator over `engine` and `voice`, publishing on `bus` and
+/// recording through `sessions`.
+pub(crate) fn setup_engine_recording(
+    engine: Arc<dyn Engine>,
+    voice: Arc<MockVoiceLink>,
+    bus: EventBus,
+    voice_output: bool,
+    sessions: Arc<SessionManager>,
+) -> Arc<Orchestrator> {
     Arc::new(Orchestrator::new(
-        engine,
-        voice,
-        Arc::new(FakeProfiles::new()),
-        Arc::new(MockSettingsStore::new(voice_output)),
-        Arc::new(FixedClock),
+        OrchestratorPorts {
+            engine,
+            voice,
+            profiles: Arc::new(FakeProfiles::new()),
+            settings: Arc::new(MockSettingsStore::new(voice_output)),
+            sessions,
+            clock: Arc::new(FixedClock),
+        },
         bus,
         config(voice_output),
     ))

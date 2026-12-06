@@ -25,7 +25,7 @@ use crate::voice::{Lang, ListenState, VoiceEvent, VoiceLevels, VoiceMode};
 pub mod scenarios;
 mod stores;
 
-pub use stores::{MockProfileStore, MockSettingsStore};
+pub use stores::{MockProfileStore, MockSessionStore, MockSettingsStore};
 
 /// Notices the mock engine keeps for a test that has not read them yet:
 /// past that, [`MockEngine::notify`] drops one and returns `false`, as the

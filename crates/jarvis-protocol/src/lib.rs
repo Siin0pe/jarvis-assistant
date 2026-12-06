@@ -31,6 +31,7 @@
 pub mod chat;
 pub mod command;
 pub mod event;
+pub mod history;
 pub mod ids;
 pub mod memory;
 pub mod model;
@@ -53,8 +54,12 @@ pub mod mock;
 pub use chat::{
     ChatError, ChatEvent, ChatFinish, ChatMessage, ChatRequest, FinishReason, RequestedToolCall,
 };
-pub use command::{Command, CommandError, CommandOutcome, CoreStatus, HISTORY_PAGE_MAX};
+pub use command::{Command, CommandError, CommandOutcome, CoreStatus};
 pub use event::{EVENT_TYPES, Event, EventEnvelope, HudView};
+pub use history::{
+    HISTORY_PAGE_MAX, HISTORY_PREVIEW_CHARS, HistoryCursor, HistoryPage, HistoryQuery, PageSize,
+    SessionHead, SessionSummary,
+};
 pub use ids::{
     MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, SessionId, ToolCallId, TurnId,
 };
@@ -82,15 +87,14 @@ pub use tool::{MCP_META_TURN_ID, ToolCall, ToolContent, ToolResult, ToolSpec, Un
 pub use traits::{
     AnswerStream, ChatModel, Engine, EngineError, EngineEvent, McpServerSpec, ModelEndpoint,
     ModelError, ModelServer, PermissionStore, PluginEngineSpec, PluginNoticeMessage, ProfileStore,
-    SettingsStore, SkillDoc, StoreError, TokenUsage, TurnContext, VoiceError, VoiceLink,
+    SessionStore, SettingsStore, SkillDoc, StoreError, TokenUsage, TurnContext, VoiceError,
+    VoiceLink,
 };
-pub use turn::{
-    HistoryCursor, LatencyStats, Session, SessionSummary, TURN_SPAN, Turn, TurnStatus, UserInput,
-};
+pub use turn::{LatencyStats, Session, TURN_SPAN, Turn, TurnError, TurnStatus, UserInput};
 pub use update::UpdateState;
 pub use voice::{Lang, ListenState, VoiceEvent, VoiceHealth, VoiceLevels, VoiceMode};
 
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 7;
+pub const PROTOCOL_VERSION: u32 = 8;

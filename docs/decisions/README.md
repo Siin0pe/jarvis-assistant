@@ -40,6 +40,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0033](ADR-0033-silero-vad-v6.md) | Silero VAD v6.3 detects speech in place of the spec's v5, at threshold 0.5, 250 ms shortest speech, 500 ms of silence, 1.2 s kept before a start; TEN VAD refused for its license | Accepted |
 | [0034](ADR-0034-voice-models.md) | The S2 voice models: Nemotron 3.5 ASR Streaming 1.12 s for recognition, the voice threads above other programs; wake word and English voice open | Accepted |
 | [0035](ADR-0035-speech-engine-voices-and-priority.md) | The speech engine: voices declared in `models.lock`, one per language with no fallback across languages, changed without a restart, warmed up; voice threads raised per system (Linux nice −10) | Accepted |
+| [0039](ADR-0039-session-manager.md) | Sessions behind a `SessionStore` port: one turn recorded per write, in order and off the turn's way; a pause keeps the conversation, a stop closes it; the engine reads the past turns as `Arc<Turn>`; no summary at the close | Accepted |
 
 ## Template
 

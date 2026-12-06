@@ -5,14 +5,17 @@
 use std::time::Duration;
 
 use futures::StreamExt;
-use jarvis_protocol::mock::{MOCK_NOTICES_KEPT, MockEngine, MockModelServer, MockVoiceLink};
+use jarvis_protocol::mock::{
+    MOCK_NOTICES_KEPT, MockEngine, MockModelServer, MockSessionStore, MockVoiceLink,
+};
 use jarvis_protocol::{
-    CoreSettings, Lang, NoticeLevel, PluginNotice, PluginNoticeMessage, VoiceLevels,
+    CoreSettings, HistoryQuery, Lang, NoticeLevel, PageSize, PluginNotice, PluginNoticeMessage,
+    SessionHead, SessionStore, VoiceLevels,
 };
 use jarvis_protocol::{
     Engine, EngineEvent, ListenState, McpServerSpec, ModelHealth, ModelProfile, ModelProfileId,
-    ModelServer, PluginEngineSpec, PluginId, ProfileKind, Session, SessionId, Turn, TurnContext,
-    TurnId, TurnStatus, UserInput, VoiceEvent, VoiceLink,
+    ModelServer, PluginEngineSpec, PluginId, ProfileKind, SessionId, Turn, TurnContext, TurnId,
+    TurnStatus, UserInput, VoiceEvent, VoiceLink,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -29,10 +32,9 @@ fn profile() -> ModelProfile {
 }
 
 fn context() -> TurnContext {
-    let (session, turn) = session_and_turn();
     TurnContext {
-        session,
-        turn,
+        history: Vec::new(),
+        turn: turn(),
         profile: profile(),
         extra_context: vec![],
         now_ms: 1_796_302_800_000,
@@ -42,8 +44,8 @@ fn context() -> TurnContext {
     }
 }
 
-fn session_and_turn() -> (Session, Turn) {
-    let turn = Turn {
+fn turn() -> Turn {
+    Turn {
         id: TurnId::new("t1"),
         session_id: SessionId::new("s1"),
         input: UserInput::Text {
@@ -57,15 +59,7 @@ fn session_and_turn() -> (Session, Turn) {
         latency: None,
         started_at_ms: 0,
         ended_at_ms: None,
-    };
-    let session = Session {
-        id: SessionId::new("s1"),
-        turns: vec![turn.clone()],
-        profile: ModelProfileId::new("standard"),
-        created_at_ms: 0,
-        updated_at_ms: 0,
-    };
-    (session, turn)
+    }
 }
 
 #[tokio::test]
@@ -279,4 +273,56 @@ async fn chat_model_plays_its_answers_and_records_requests() {
         Some(ChatError::Protocol(_))
     ));
     assert_eq!(model.requests().len(), 3);
+}
+
+fn head(id: &str, updated_at_ms: u64) -> SessionHead {
+    SessionHead {
+        id: SessionId::new(id),
+        profile: ModelProfileId::new("standard"),
+        created_at_ms: 0,
+        updated_at_ms,
+    }
+}
+
+#[test]
+fn session_store_never_moves_a_turn_to_another_session() {
+    // As `jarvis-storage`'s upsert (`WHERE turns.session_id = …`).
+    let store = MockSessionStore::new();
+    store.save_turn(&head("s1", 1), &turn()).unwrap();
+    store.save_turn(&head("s2", 2), &turn()).unwrap();
+    let s1 = store.load_session(&SessionId::new("s1")).unwrap().unwrap();
+    let s2 = store.load_session(&SessionId::new("s2")).unwrap().unwrap();
+    assert_eq!((s1.turns.len(), s2.turns.len()), (1, 0));
+}
+
+#[test]
+fn session_store_pages_after_its_cursor_even_once_that_session_moved() {
+    let store = MockSessionStore::new();
+    for (id, at) in [("a", 3), ("b", 2), ("c", 1)] {
+        let mut turn = turn();
+        turn.id = TurnId::new(id);
+        store.save_turn(&head(id, at), &turn).unwrap();
+    }
+    let first = store
+        .list_sessions(&HistoryQuery {
+            limit: PageSize::new(1).unwrap(),
+            ..HistoryQuery::default()
+        })
+        .unwrap();
+    let cursor = first.next.unwrap();
+    // The listed session gets newer activity: the next page still starts
+    // after the cursor's pair, as SQL keyset paging does.
+    let mut again = turn();
+    again.id = TurnId::new("a");
+    store.save_turn(&head("a", 9), &again).unwrap();
+    let rest = store
+        .list_sessions(&HistoryQuery {
+            after: Some(&cursor),
+            limit: PageSize::MAX,
+            ..HistoryQuery::default()
+        })
+        .unwrap();
+    let ids: Vec<_> = rest.sessions.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(ids, ["b", "c"]);
+    assert_eq!(rest.next, None);
 }

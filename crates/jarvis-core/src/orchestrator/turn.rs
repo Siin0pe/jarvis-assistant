@@ -29,7 +29,8 @@ use crate::events::{Delivery, EventBus};
 use crate::sentence::SentenceSplitter;
 use crate::ui_show;
 
-/// Where a turn is recorded: the session and the bus.
+/// Where a turn is recorded: the session (which queues it for the store
+/// when it ends) and the bus.
 #[derive(Debug, Clone)]
 pub(super) struct TurnLog {
     pub(super) bus: EventBus,
@@ -326,16 +327,24 @@ impl Relay {
 }
 
 impl TurnLog {
-    /// Closes the turn in the session and publishes `turn.ended`.
+    /// Closes the turn in the session, records it, and publishes
+    /// `turn.ended`.
     fn end(&self, status: TurnStatus, first_token_ms: Option<u32>, error: Option<String>) {
-        let latency = LatencyStats {
-            first_token_ms,
-            // Set by `tts.started`; a first word heard after the end is
-            // added to the session's turn.
-            first_word_ms: self.shared.lock().first_word_ms(&self.turn_id),
-            total_ms: self.elapsed_ms(),
+        let latency = {
+            // One lock for the first word and the end (which records): a
+            // first word heard meanwhile is either in this latency or
+            // recorded after it, never lost nor overtaken.
+            let mut shared = self.shared.lock();
+            let latency = LatencyStats {
+                first_token_ms,
+                // Set by `tts.started`; a first word heard after the end is
+                // added to the session's turn.
+                first_word_ms: shared.first_word_ms(&self.turn_id),
+                total_ms: self.elapsed_ms(),
+            };
+            shared.end(&self.turn_id, status, latency);
+            latency
         };
-        self.shared.lock().end(&self.turn_id, status, latency);
         self.publish(Event::TurnEnded {
             status,
             latency,

@@ -5,7 +5,8 @@
 //!
 //! Everything is local, under `Jarvis` in the system's local data folder by default
 //! ([`DataDir`]). The core (`SessionManager`, `MemoryStore`) builds on
-//! these types; it holds no SQL itself.
+//! these types through the protocol's ports ([`HistoryStore`] is its
+//! `SessionStore`); it holds no SQL itself.
 //!
 //! # Example
 //!
@@ -29,6 +30,7 @@ pub mod config;
 pub mod config_store;
 pub mod database;
 pub mod error;
+pub mod history_store;
 pub mod logs;
 pub mod paths;
 pub mod permissions;
@@ -37,8 +39,9 @@ pub mod skills;
 
 pub use config::{Config, load_permissions};
 pub use config_store::ConfigStore;
-pub use database::{Database, HistoryQuery};
+pub use database::Database;
 pub use error::{Result, StorageError};
+pub use history_store::HistoryStore;
 pub use logs::{LOG_FILES_KEPT, LogFiles, LogGuard};
 pub use paths::{DATA_DIR_ENV, DataDir};
 pub use permissions::ConfigPermissions;

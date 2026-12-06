@@ -12,16 +12,14 @@ use crate::model::{ModelHealth, ModelProfile};
 use crate::permission::{PermissionRequest, PermissionSettings, UserDecision};
 use std::collections::BTreeMap;
 
+use crate::history::{HistoryCursor, PageSize, SessionSummary};
 use crate::notice::Notice;
 use crate::plugin::{PluginInfo, SettingValue};
 use crate::settings::{AudioDevice, CoreSettings};
 use crate::shortcut::{ShortcutAction, ShortcutStatus};
-use crate::turn::{HistoryCursor, Session, SessionSummary};
+use crate::turn::Session;
 use crate::update::UpdateState;
 use crate::voice::{ListenState, VoiceHealth, VoiceMode};
-
-/// Most sessions returned by one `history.list`.
-pub const HISTORY_PAGE_MAX: u32 = 100;
 
 /// Commands accepted by the core (spec §6.7).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -217,8 +215,9 @@ pub enum Command {
         query: Option<String>,
         /// `None` for the first page; then the `next` of the previous answer.
         after: Option<HistoryCursor>,
-        /// Page size, 1 to [`HISTORY_PAGE_MAX`].
-        limit: u32,
+        /// Page size, 1 to [`HISTORY_PAGE_MAX`](crate::HISTORY_PAGE_MAX):
+        /// another number is refused when the command is read.
+        limit: PageSize,
     },
     /// Read one past conversation (EF-15).
     #[serde(rename = "history.get")]
@@ -387,6 +386,10 @@ pub enum CommandError {
         /// The session.
         session_id: SessionId,
     },
+    /// The history cannot be read (`history.list`, `history.get`): the
+    /// database failed. The reason is in the log, not here.
+    #[error("the history cannot be read")]
+    HistoryUnavailable,
     /// An argument is out of range or the settings break a rule.
     #[error("invalid argument: {reason}")]
     InvalidArgument {

@@ -17,8 +17,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, bail};
 use jarvis_core::{
-    AgentLoop, Clock, EventBus, NoPlugins, Orchestrator, OrchestratorConfig, PermissionGate,
-    ProfileManager, Profiles,
+    AgentLoop, Clock, EventBus, NoPlugins, Orchestrator, OrchestratorConfig, OrchestratorPorts,
+    PermissionGate, ProfileManager, Profiles, SessionManager,
 };
 use jarvis_model::{
     LaunchSpec, Launcher, LlamaClient, LlamaServerConfig, LlamaServerManager, LocalModel,
@@ -26,7 +26,9 @@ use jarvis_model::{
 use jarvis_protocol::{
     CoreSettings, ModelServer, PermissionSettings, ProfileStore, SettingsStore, ValidationMode,
 };
-use jarvis_storage::{Config, ConfigPermissions, ConfigStore, DataDir, Database, load_permissions};
+use jarvis_storage::{
+    Config, ConfigPermissions, ConfigStore, DataDir, HistoryStore, load_permissions,
+};
 
 use crate::no_voice::NoVoice;
 use crate::system_paths::{SystemPaths, default_protected_folders};
@@ -65,6 +67,8 @@ pub struct Jarvis {
     profiles: Arc<ProfileManager>,
     server: Arc<LlamaServerManager>,
     permissions: PermissionGate,
+    /// The conversations, recorded in `jarvis.db`.
+    sessions: Arc<SessionManager>,
 }
 
 impl std::fmt::Debug for Jarvis {
@@ -97,11 +101,13 @@ impl Jarvis {
         let (settings, saved_profiles) = Config::load(&config_file)
             .with_context(|| format!("configuration: cannot read {}", config_file.display()))?
             .into_parts();
-        // Opened once to create or migrate it; the sessions keep it with JAR-9.
+        // Created or migrated now; the conversations are recorded there and
+        // read back after a restart (JAR-9).
         let database_file = data.database_file();
-        Database::open(&database_file).with_context(|| {
+        let history = HistoryStore::open(&database_file).with_context(|| {
             format!("history database: cannot open {}", database_file.display())
         })?;
+        let sessions = Arc::new(SessionManager::new(Arc::new(history)));
         let time_zone = system_time_zone()?;
 
         if !program.is_file() {
@@ -151,11 +157,14 @@ impl Jarvis {
         tracing::info!("voice off: no voice chain yet");
         tracing::info!("plugins off: no plugin host yet, only the core's tools run");
         let orchestrator = Arc::new(Orchestrator::new(
-            Arc::new(engine),
-            Arc::new(NoVoice::new()),
-            Arc::clone(&profiles) as Arc<dyn Profiles>,
-            Arc::clone(&store) as Arc<dyn SettingsStore>,
-            Arc::new(SystemClock),
+            OrchestratorPorts {
+                engine: Arc::new(engine),
+                voice: Arc::new(NoVoice::new()),
+                profiles: Arc::clone(&profiles) as Arc<dyn Profiles>,
+                settings: Arc::clone(&store) as Arc<dyn SettingsStore>,
+                sessions: Arc::clone(&sessions),
+                clock: Arc::new(SystemClock),
+            },
             bus.clone(),
             OrchestratorConfig {
                 language: settings.language,
@@ -173,6 +182,7 @@ impl Jarvis {
             profiles,
             server,
             permissions,
+            sessions,
         })
     }
 
@@ -223,9 +233,14 @@ impl Jarvis {
         self.profiles.start().await.context("model server")
     }
 
-    /// Stops the model server, at the end of Jarvis.
+    /// At the end of Jarvis: closes the conversation (a running turn ends
+    /// as interrupted, its partial answer kept), stops the model server,
+    /// then waits for the last turns to be recorded.
     pub async fn stop(&self) {
-        if let Err(err) = self.server.stop().await {
+        self.orchestrator.close_session().await;
+        // Independent: the last writes need no model.
+        let (server, ()) = tokio::join!(self.server.stop(), self.sessions.flush());
+        if let Err(err) = server {
             tracing::warn!(error = %err, "model server did not stop cleanly");
         }
     }

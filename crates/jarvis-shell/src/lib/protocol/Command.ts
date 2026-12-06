@@ -4,6 +4,7 @@ import type { HistoryCursor } from "./HistoryCursor";
 import type { MemoryId } from "./MemoryId";
 import type { ModelProfileId } from "./ModelProfileId";
 import type { NoticeId } from "./NoticeId";
+import type { PageSize } from "./PageSize";
 import type { PermissionSettings } from "./PermissionSettings";
 import type { PlanId } from "./PlanId";
 import type { PluginId } from "./PluginId";
@@ -125,9 +126,10 @@ query: string | null,
  */
 after: HistoryCursor | null, 
 /**
- * Page size, 1 to [`HISTORY_PAGE_MAX`].
+ * Page size, 1 to [`HISTORY_PAGE_MAX`](crate::HISTORY_PAGE_MAX):
+ * another number is refused when the command is read.
  */
-limit: number, } | { "type": "history.get", 
+limit: PageSize, } | { "type": "history.get", 
 /**
  * The session.
  */

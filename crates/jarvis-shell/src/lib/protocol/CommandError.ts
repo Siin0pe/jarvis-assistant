@@ -39,7 +39,7 @@ id: MemoryId, } | { "code": "unknown_session",
 /**
  * The session.
  */
-sessionId: SessionId, } | { "code": "invalid_argument", 
+sessionId: SessionId, } | { "code": "history_unavailable" } | { "code": "invalid_argument", 
 /**
  * What is wrong, for the user.
  */

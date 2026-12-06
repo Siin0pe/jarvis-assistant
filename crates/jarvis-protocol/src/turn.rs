@@ -139,6 +139,61 @@ pub struct Turn {
     pub ended_at_ms: Option<u64>,
 }
 
+impl TurnStatus {
+    /// Whether the turn is over: done, interrupted or failed.
+    #[must_use]
+    pub fn is_final(self) -> bool {
+        matches!(self, Self::Done | Self::Interrupted | Self::Failed)
+    }
+}
+
+/// A change of a [`Turn`]'s status that cannot happen.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum TurnError {
+    /// The turn already ended: an ended turn never ends again, nor runs.
+    #[error("turn {turn_id} already ended ({status:?})")]
+    AlreadyOver {
+        /// The turn.
+        turn_id: TurnId,
+        /// How it ended.
+        status: TurnStatus,
+    },
+    /// `status` is not an end: a turn ends done, interrupted or failed.
+    #[error("{0:?} does not end a turn")]
+    NotAnEnd(TurnStatus),
+}
+
+impl Turn {
+    /// Ends the turn with `status`, its latency measures and the time it
+    /// ended, in milliseconds since the Unix epoch.
+    ///
+    /// # Errors
+    ///
+    /// [`TurnError::AlreadyOver`] when the turn has ended already, and
+    /// [`TurnError::NotAnEnd`] when `status` is running or waiting: the
+    /// turn is left unchanged.
+    pub fn end(
+        &mut self,
+        status: TurnStatus,
+        latency: LatencyStats,
+        ended_at_ms: u64,
+    ) -> Result<(), TurnError> {
+        if self.status.is_final() {
+            return Err(TurnError::AlreadyOver {
+                turn_id: self.id.clone(),
+                status: self.status,
+            });
+        }
+        if !status.is_final() {
+            return Err(TurnError::NotAnEnd(status));
+        }
+        self.status = status;
+        self.latency = Some(latency);
+        self.ended_at_ms = Some(ended_at_ms);
+        Ok(())
+    }
+}
+
 /// A conversation. Paused, resumed and closed by the core (EF-26, EF-27).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -156,46 +211,69 @@ pub struct Session {
     pub updated_at_ms: u64,
 }
 
-/// Where the next page of `history.list` starts (EF-15): the last session
-/// of the previous page.
-///
-/// Sessions are listed by last activity, newest first, then by identifier:
-/// the pair is unique, so two sessions active at the same millisecond on
-/// each side of a page boundary are both listed, once each.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[ts(export)]
-pub struct HistoryCursor {
-    /// Last activity of that session, in milliseconds since the Unix epoch.
-    pub updated_at_ms: u64,
-    /// That session.
-    pub session_id: SessionId,
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::voice::Lang;
 
-impl HistoryCursor {
-    /// The cursor that continues after `session`.
-    #[must_use]
-    pub fn after(session: &SessionSummary) -> Self {
-        Self {
-            updated_at_ms: session.updated_at_ms,
-            session_id: session.id.clone(),
+    fn running() -> Turn {
+        Turn {
+            id: TurnId::new("t1"),
+            session_id: SessionId::new("s1"),
+            input: UserInput::Text { text: "a".into() },
+            lang: Lang::Fr,
+            output: String::new(),
+            status: TurnStatus::Running,
+            tool_calls: Vec::new(),
+            tool_results: Vec::new(),
+            latency: None,
+            started_at_ms: 1_000,
+            ended_at_ms: None,
         }
     }
-}
 
-/// A past conversation, as listed by `history.list` (EF-15).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub struct SessionSummary {
-    /// Identifier, for `history.get`.
-    pub id: SessionId,
-    /// Beginning of the first request, at most 120 characters.
-    pub preview: String,
-    /// Number of turns.
-    pub turn_count: u32,
-    /// Creation, in milliseconds since the Unix epoch.
-    pub created_at_ms: u64,
-    /// Last activity, in milliseconds since the Unix epoch.
-    pub updated_at_ms: u64,
+    const LATENCY: LatencyStats = LatencyStats {
+        first_token_ms: Some(10),
+        first_word_ms: None,
+        total_ms: 50,
+    };
+
+    #[test]
+    fn a_running_turn_ends_once() {
+        let mut turn = running();
+        turn.end(TurnStatus::Interrupted, LATENCY, 1_050).unwrap();
+        assert_eq!(turn.status, TurnStatus::Interrupted);
+        assert_eq!(turn.latency, Some(LATENCY));
+        assert_eq!(turn.ended_at_ms, Some(1_050));
+
+        let ended = turn.clone();
+        assert_eq!(
+            turn.end(TurnStatus::Done, LatencyStats::default(), 2_000),
+            Err(TurnError::AlreadyOver {
+                turn_id: TurnId::new("t1"),
+                status: TurnStatus::Interrupted,
+            })
+        );
+        assert_eq!(turn, ended, "a refused end changes nothing");
+    }
+
+    #[test]
+    fn a_turn_waiting_for_permission_can_end() {
+        let mut turn = running();
+        turn.status = TurnStatus::WaitingPermission;
+        turn.end(TurnStatus::Done, LATENCY, 1_050).unwrap();
+        assert_eq!(turn.status, TurnStatus::Done);
+    }
+
+    #[test]
+    fn running_or_waiting_is_not_an_end() {
+        for status in [TurnStatus::Running, TurnStatus::WaitingPermission] {
+            let mut turn = running();
+            assert_eq!(
+                turn.end(status, LATENCY, 1_050),
+                Err(TurnError::NotAnEnd(status))
+            );
+            assert_eq!(turn, running());
+        }
+    }
 }

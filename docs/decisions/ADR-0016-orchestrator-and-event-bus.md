@@ -1,6 +1,6 @@
 # ADR-0016: Orchestrator and event bus
 
-- Status: Accepted; the `std` mutex superseded by [ADR-0018](ADR-0018-profile-manager.md); the unbounded channel per subscriber (point 1) superseded by [ADR-0027](ADR-0027-bounded-event-bus.md); in point 11, `orchestrator/utterance.rs` replaced by `jarvis-core/src/direct_command.rs` (JAR-113)
+- Status: Accepted; the `std` mutex superseded by [ADR-0018](ADR-0018-profile-manager.md); the unbounded channel per subscriber (point 1) superseded by [ADR-0027](ADR-0027-bounded-event-bus.md); in point 11, `orchestrator/utterance.rs` replaced by `jarvis-core/src/direct_command.rs` (JAR-113); the session in memory only (point 7) superseded by [ADR-0039](ADR-0039-session-manager.md), which records each turn
 - Date: 2026-12-04
 - Tickets: JAR-47, JAR-6, JAR-43
 

@@ -6,8 +6,8 @@ use jarvis_protocol::{
     SessionId, TurnId, UserDecision, UserInput, ValidationMode, VoiceMode,
 };
 use jarvis_protocol::{
-    HistoryCursor, Lang, Notice, NoticeAction, NoticeId, NoticeLevel, PermissionRule, RuleError,
-    ShortcutAction, ToolPolicy,
+    HistoryCursor, Lang, Notice, NoticeAction, NoticeId, NoticeLevel, PageSize, PermissionRule,
+    RuleError, ShortcutAction, ToolPolicy,
 };
 use serde_json::json;
 
@@ -104,7 +104,7 @@ fn commands_use_spec_names() {
             Command::HistoryList {
                 query: None,
                 after: None,
-                limit: 20,
+                limit: PageSize::new(20).unwrap(),
             },
             "history.list",
         ),
@@ -202,9 +202,14 @@ fn history_pages_with_a_cursor() {
                 updated_at_ms: 2_000,
                 session_id: SessionId::new("s1"),
             }),
-            limit: 20,
+            limit: PageSize::new(20).unwrap(),
         }
     );
+    // A page size out of range is refused when the command is read.
+    for limit in [0, 101] {
+        let wrong = json!({ "type": "history.list", "query": null, "after": null, "limit": limit });
+        assert!(serde_json::from_value::<Command>(wrong).is_err(), "{limit}");
+    }
     // The old paging field and unknown cursor fields are refused.
     let old = json!({ "type": "history.list", "query": null, "beforeMs": 2000, "limit": 20 });
     assert!(serde_json::from_value::<Command>(old).is_err());

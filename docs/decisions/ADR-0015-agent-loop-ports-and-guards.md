@@ -1,6 +1,6 @@
 # ADR-0015: Agent loop ports and guards
 
-- Status: Accepted; point 4 (unreadable skills) extended to each skill file by [ADR-0018](ADR-0018-profile-manager.md); the reading of the skills folder moved out of the core by [ADR-0023](ADR-0023-core-without-system-access.md)
+- Status: Accepted; point 4 (unreadable skills) extended to each skill file by [ADR-0018](ADR-0018-profile-manager.md); the reading of the skills folder moved out of the core by [ADR-0023](ADR-0023-core-without-system-access.md); the session given by value in `TurnContext` replaced by the past turns, shared, by [ADR-0039](ADR-0039-session-manager.md)
 - Date: 2026-12-04
 - Tickets: JAR-46, JAR-44, JAR-7, JAR-8
 

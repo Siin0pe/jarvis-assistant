@@ -1,0 +1,172 @@
+//! The conversation history (EF-15): how past sessions are listed, and what
+//! the [`SessionStore`](crate::SessionStore) port reads and writes.
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::ids::{ModelProfileId, SessionId};
+
+/// Most sessions returned by one `history.list`.
+pub const HISTORY_PAGE_MAX: u32 = 100;
+
+/// Longest preview of a session, in characters
+/// ([`SessionSummary::preview`]).
+pub const HISTORY_PREVIEW_CHARS: usize = 120;
+
+/// Where the next page of `history.list` starts (EF-15): the last session
+/// of the previous page.
+///
+/// Sessions are listed by last activity, newest first, then by identifier:
+/// the pair is unique, so two sessions active at the same millisecond on
+/// each side of a page boundary are both listed, once each.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct HistoryCursor {
+    /// Last activity of that session, in milliseconds since the Unix epoch.
+    pub updated_at_ms: u64,
+    /// That session.
+    pub session_id: SessionId,
+}
+
+impl HistoryCursor {
+    /// The cursor that continues after `session`.
+    #[must_use]
+    pub fn after(session: &SessionSummary) -> Self {
+        Self {
+            updated_at_ms: session.updated_at_ms,
+            session_id: session.id.clone(),
+        }
+    }
+}
+
+/// A past conversation, as listed by `history.list` (EF-15).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SessionSummary {
+    /// Identifier, for `history.get`.
+    pub id: SessionId,
+    /// Beginning of the first request, at most [`HISTORY_PREVIEW_CHARS`]
+    /// characters.
+    pub preview: String,
+    /// Number of turns.
+    pub turn_count: u32,
+    /// Creation, in milliseconds since the Unix epoch.
+    pub created_at_ms: u64,
+    /// Last activity, in milliseconds since the Unix epoch.
+    pub updated_at_ms: u64,
+}
+
+/// How many sessions one page of `history.list` holds: 1 to
+/// [`HISTORY_PAGE_MAX`], so a page is never empty by request nor unbounded.
+/// A number on the wire, refused when read if out of range.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, TS)]
+#[serde(try_from = "u32", into = "u32")]
+#[ts(export, type = "number")]
+pub struct PageSize(u32);
+
+impl TryFrom<u32> for PageSize {
+    type Error = String;
+
+    fn try_from(size: u32) -> Result<Self, Self::Error> {
+        Self::new(size).ok_or_else(|| format!("page size {size} is not 1 to {HISTORY_PAGE_MAX}"))
+    }
+}
+
+impl From<PageSize> for u32 {
+    fn from(size: PageSize) -> Self {
+        size.0
+    }
+}
+
+impl PageSize {
+    /// The largest page, [`HISTORY_PAGE_MAX`] sessions.
+    pub const MAX: Self = Self(HISTORY_PAGE_MAX);
+
+    /// A page of `size` sessions; `None` when `size` is 0 or above
+    /// [`HISTORY_PAGE_MAX`].
+    #[must_use]
+    pub fn new(size: u32) -> Option<Self> {
+        (1..=HISTORY_PAGE_MAX).contains(&size).then_some(Self(size))
+    }
+
+    /// The number of sessions.
+    #[must_use]
+    pub fn get(self) -> u32 {
+        self.0
+    }
+}
+
+/// Which sessions one `history.list` asks for (EF-15).
+///
+/// The default lists the most recent sessions, [`HISTORY_PAGE_MAX`] at most.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct HistoryQuery<'a> {
+    /// Keeps the sessions whose preview (the first
+    /// [`HISTORY_PREVIEW_CHARS`] characters of the
+    /// first request) contains this text, case-insensitive for ASCII.
+    pub query: Option<&'a str>,
+    /// Keeps the sessions listed after this one: `None` for the first page,
+    /// then the cursor returned with the previous page.
+    pub after: Option<&'a HistoryCursor>,
+    /// Most sessions returned.
+    pub limit: PageSize,
+}
+
+impl Default for HistoryQuery<'_> {
+    fn default() -> Self {
+        Self {
+            query: None,
+            after: None,
+            limit: PageSize::MAX,
+        }
+    }
+}
+
+/// One page of `history.list`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct HistoryPage {
+    /// The sessions, most recent activity first.
+    pub sessions: Vec<SessionSummary>,
+    /// Where the next page starts; `None` when no older session remains.
+    pub next: Option<HistoryCursor>,
+}
+
+/// A session as the [`SessionStore`](crate::SessionStore) records it with
+/// each turn: everything but its turns.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SessionHead {
+    /// Identifier.
+    pub id: SessionId,
+    /// Model profile in use.
+    pub profile: ModelProfileId,
+    /// Creation, in milliseconds since the Unix epoch.
+    pub created_at_ms: u64,
+    /// Last activity, in milliseconds since the Unix epoch.
+    pub updated_at_ms: u64,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_page_holds_1_to_100_sessions() {
+        assert_eq!(PageSize::new(0), None);
+        assert_eq!(PageSize::new(1).map(PageSize::get), Some(1));
+        assert_eq!(PageSize::new(HISTORY_PAGE_MAX), Some(PageSize::MAX));
+        assert_eq!(PageSize::new(HISTORY_PAGE_MAX + 1), None);
+    }
+
+    #[test]
+    fn a_page_size_out_of_range_is_refused_when_read() {
+        assert_eq!(serde_json::from_str::<PageSize>("20").unwrap().get(), 20);
+        assert_eq!(serde_json::to_string(&PageSize::MAX).unwrap(), "100");
+        for wrong in ["0", "101", "-1"] {
+            assert!(serde_json::from_str::<PageSize>(wrong).is_err(), "{wrong}");
+        }
+    }
+}
