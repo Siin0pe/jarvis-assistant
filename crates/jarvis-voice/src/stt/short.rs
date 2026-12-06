@@ -3,13 +3,15 @@
 //!
 //! A word of one syllable said alone, « oui », « non » or « stop », often
 //! comes out of the streaming model with no text: too little audio for its
-//! chunk. While Jarvis speaks or waits for an answer, the listening loop
-//! keeps the audio of each take of speech in a [`ShortTake`]; when speech
-//! ends with no text, the take is transcribed on its own
+//! chunk (Nemotron gave text for 4 of the 47 clips of JAR-98). While Jarvis
+//! speaks or waits for an answer, the [`Endpointer`](super::Endpointer)
+//! keeps the last seconds of audio in a [`ShortTake`]; when speech ends
+//! with no text, the take is transcribed on its own
 //! ([`SttEngine::transcribe_short`]) and read as a [`ShortAnswer`], which
 //! counts as the rule says ([`ShortAnswer::counts`]). Ported from Kobi
 //! (`kobi-app/src/ecoute.rs`, `Rattrapage`, KOB-197 and KOB-248).
 
+use std::collections::VecDeque;
 use std::ops::RangeInclusive;
 use std::time::Duration;
 
@@ -19,8 +21,8 @@ use super::ports::{SttEngine, SttError, Transcript};
 use crate::answer::{JarvisVoice, ShortAnswer};
 use crate::vad::{SAMPLE_RATE, samples_in};
 
-/// Audio of a take kept at most: past it, it is no short word (Kobi's
-/// `RATTRAPAGE_MAX`).
+/// The last audio kept for a take: a short word, its margins and the
+/// detector's 500 ms of silence after it fit (Kobi's `RATTRAPAGE_MAX`).
 pub const SHORT_TAKE_KEPT: Duration = Duration::from_secs(3);
 
 /// How long the loud part of a take lasts when it is a short word (Kobi's
@@ -39,11 +41,12 @@ const LOUD: f32 = 0.02;
 /// with 100 ms it heard 21 Supertonic clips of 24 instead of 8.
 const MARGIN: Duration = Duration::from_millis(100);
 
-/// The audio of the take of speech under way, and whether the stream gave
-/// any text for it.
+/// The last audio of the take of speech under way, and whether the stream
+/// gave any text for it.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ShortTake {
-    audio: Vec<f32>,
+    /// The last [`SHORT_TAKE_KEPT`] of audio at most.
+    audio: VecDeque<f32>,
     text_heard: bool,
 }
 
@@ -60,12 +63,14 @@ impl ShortTake {
         self.text_heard = false;
     }
 
-    /// Keeps `samples`, given to the stream too, up to [`SHORT_TAKE_KEPT`].
+    /// Keeps `samples`, given to the stream too: the last
+    /// [`SHORT_TAKE_KEPT`] of them.
     pub fn push(&mut self, samples: &[f32]) {
         let kept = samples_in(SHORT_TAKE_KEPT, SAMPLE_RATE).unwrap_or(0);
-        let room = kept.saturating_sub(self.audio.len());
-        self.audio
-            .extend_from_slice(&samples[..samples.len().min(room)]);
+        let samples = &samples[samples.len().saturating_sub(kept)..];
+        let overflow = (self.audio.len() + samples.len()).saturating_sub(kept);
+        self.audio.drain(..overflow);
+        self.audio.extend(samples);
     }
 
     /// Notes the transcripts the stream gave for this take: one with text
@@ -92,12 +97,12 @@ impl ShortTake {
         voice: JarvisVoice,
         lang: Lang,
     ) -> Result<Option<ShortAnswer>, SttError> {
-        let audio = std::mem::take(&mut self.audio);
+        let mut audio = std::mem::take(&mut self.audio);
         let text_heard = std::mem::take(&mut self.text_heard);
-        let Some(word) = short_word(&audio).filter(|_| !text_heard) else {
+        let Some(word) = short_word(audio.make_contiguous()).filter(|_| !text_heard) else {
             return Ok(None);
         };
-        let Some(transcript) = engine.transcribe_short(word, lang)? else {
+        let Some(transcript) = engine.transcribe_short(word)? else {
             return Ok(None);
         };
         Ok(
@@ -190,7 +195,7 @@ mod tests {
                 .unwrap(),
             None
         );
-        assert!(stt.short_takes().is_empty());
+        assert_eq!(stt.short_takes(), [0_usize; 0]);
         // The next take starts afresh: the text heard belonged to the last.
         short.start();
         short.push(&take(300));
@@ -208,7 +213,7 @@ mod tests {
         for audio in [take(50), take(1_600), vec![0.0; 500 * MS]] {
             assert_eq!(recover(&mut stt, &audio, JarvisVoice::Finished), None);
         }
-        assert!(stt.short_takes().is_empty());
+        assert_eq!(stt.short_takes(), [0_usize; 0]);
     }
 
     #[test]
@@ -220,10 +225,20 @@ mod tests {
     }
 
     #[test]
-    fn audio_past_the_kept_length_is_dropped() {
+    fn only_the_last_seconds_are_kept() {
         let mut short = ShortTake::new();
-        short.push(&vec![0.0; 2_000 * MS]);
-        short.push(&take(1_500));
+        // A long noise, then a short word: only the word is left in the
+        // last 3 s, so it is recovered.
+        short.push(&take(2_000));
+        short.push(&vec![0.0; 3_000 * MS]);
+        short.push(&take(300));
         assert_eq!(short.audio.len(), 3_000 * MS);
+        let mut stt = engine(&["stop"]);
+        assert_eq!(
+            short
+                .recover(&mut stt, JarvisVoice::Speaking, Lang::Fr)
+                .unwrap(),
+            Some(ShortAnswer::Stop)
+        );
     }
 }

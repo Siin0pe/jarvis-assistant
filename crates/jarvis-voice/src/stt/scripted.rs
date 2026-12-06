@@ -238,11 +238,7 @@ impl SttEngine for ScriptedStt {
         self.drop_current();
     }
 
-    fn transcribe_short(
-        &mut self,
-        take: &[f32],
-        _lang: Lang,
-    ) -> Result<Option<Transcript>, SttError> {
+    fn transcribe_short(&mut self, take: &[f32]) -> Result<Option<Transcript>, SttError> {
         self.short_takes.push(take.len());
         Ok(self
             .short_texts
