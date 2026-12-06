@@ -9,6 +9,7 @@
 
 use std::path::{Path, PathBuf};
 
+use jarvis_voice::{SttError, TransducerFiles};
 use sherpa_onnx::{KeywordSpotter, KeywordSpotterConfig, OnlineModelConfig, OnlineStream};
 
 use crate::replay::EngineInfo;
@@ -31,23 +32,9 @@ pub struct SpotterSettings {
 /// Why the spotter could not start.
 #[derive(Debug, thiserror::Error)]
 pub enum SpotterError {
-    /// A model file is missing.
-    #[error("no {what} in {dir}")]
-    MissingFile {
-        /// Which file.
-        what: &'static str,
-        /// The folder searched.
-        dir: PathBuf,
-    },
-    /// The folder cannot be listed.
-    #[error("cannot read {dir}")]
-    Folder {
-        /// The folder.
-        dir: PathBuf,
-        /// The cause.
-        #[source]
-        source: std::io::Error,
-    },
+    /// A model file is missing, or the folder cannot be read.
+    #[error(transparent)]
+    Files(#[from] SttError),
     /// A path is not UTF-8, which sherpa-onnx's C API needs.
     #[error("path is not UTF-8: {0}")]
     Path(PathBuf),
@@ -83,14 +70,15 @@ impl Spotter {
             return Err(SpotterError::Nul);
         }
         let dir = settings.model_dir.as_path();
-        let files = model_files(dir)?;
+        // Laid out as sherpa-onnx's streaming transducers, int8 first.
+        let files = TransducerFiles::in_dir(dir)?;
         let utf8 = |path: &Path| {
             path.to_str()
                 .map(str::to_owned)
                 .ok_or_else(|| SpotterError::Path(path.to_owned()))
         };
         let mut model = OnlineModelConfig {
-            tokens: Some(utf8(&dir.join("tokens.txt"))?),
+            tokens: Some(utf8(&files.tokens)?),
             num_threads: i32::from(settings.threads),
             ..Default::default()
         };
@@ -104,12 +92,6 @@ impl Spotter {
             keywords_buf: Some(settings.keywords.clone()),
             ..Default::default()
         };
-        if !dir.join("tokens.txt").is_file() {
-            return Err(SpotterError::MissingFile {
-                what: "tokens.txt",
-                dir: dir.to_owned(),
-            });
-        }
         let spotter =
             KeywordSpotter::create(&config).ok_or_else(|| SpotterError::Load(dir.to_owned()))?;
         let stream = spotter.create_stream();
@@ -150,71 +132,9 @@ impl Spotter {
     }
 }
 
-/// The three networks of a transducer.
-struct ModelFiles {
-    encoder: PathBuf,
-    decoder: PathBuf,
-    joiner: PathBuf,
-}
-
-/// Finds each network in `dir`, its int8 variant first.
-fn model_files(dir: &Path) -> Result<ModelFiles, SpotterError> {
-    let names: Vec<String> = std::fs::read_dir(dir)
-        .map_err(|source| SpotterError::Folder {
-            dir: dir.to_owned(),
-            source,
-        })?
-        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
-        .collect();
-    let find = |what: &'static str| {
-        let mut candidates: Vec<&String> = names
-            .iter()
-            .filter(|name| {
-                name.starts_with(what)
-                    && Path::new(name)
-                        .extension()
-                        .is_some_and(|extension| extension.eq_ignore_ascii_case("onnx"))
-            })
-            .collect();
-        // int8 first, then by name, so the choice does not depend on the
-        // order of the folder.
-        candidates.sort_by_key(|name| (!name.ends_with(".int8.onnx"), name.as_str()));
-        candidates
-            .first()
-            .map(|name| dir.join(name))
-            .ok_or_else(|| SpotterError::MissingFile {
-                what,
-                dir: dir.to_owned(),
-            })
-    };
-    Ok(ModelFiles {
-        encoder: find("encoder")?,
-        decoder: find("decoder")?,
-        joiner: find("joiner")?,
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_int8_networks_are_chosen() {
-        let dir = tempfile::tempdir().unwrap();
-        for name in [
-            "encoder-epoch-12.onnx",
-            "encoder-epoch-12.int8.onnx",
-            "decoder-epoch-12.onnx",
-            "joiner-epoch-12.int8.onnx",
-            "tokens.txt",
-        ] {
-            std::fs::write(dir.path().join(name), b"").unwrap();
-        }
-        let files = model_files(dir.path()).unwrap();
-        assert_eq!(files.encoder, dir.path().join("encoder-epoch-12.int8.onnx"));
-        assert_eq!(files.decoder, dir.path().join("decoder-epoch-12.onnx"));
-        assert_eq!(files.joiner, dir.path().join("joiner-epoch-12.int8.onnx"));
-    }
 
     #[test]
     fn a_missing_network_or_a_nul_is_refused() {
@@ -227,10 +147,7 @@ mod tests {
         };
         assert!(matches!(
             Spotter::open(&settings),
-            Err(SpotterError::MissingFile {
-                what: "decoder",
-                ..
-            })
+            Err(SpotterError::Files(SttError::ModelNotFound { .. }))
         ));
         let nul = SpotterSettings {
             keywords: "a\0b".to_owned(),

@@ -44,7 +44,7 @@ impl PacedMicrophone {
                 ),
             });
         }
-        if frames_per_callback(format.sample_rate) == 0 {
+        if frames_in_callback(0, format.sample_rate) == 0 {
             return Err(CaptureError::InvalidSettings {
                 reason: format!("{} Hz gives no frame per callback", format.sample_rate),
             });
@@ -92,7 +92,7 @@ impl InputDevice for PacedMicrophone {
                 let channels = usize::from(self.format.channels);
                 let rate = self.format.sample_rate;
                 let mut position = 0;
-                let mut buffer = Vec::with_capacity((frames_per_callback(rate) + 1) * channels);
+                let mut buffer = Vec::with_capacity((frames_in_callback(0, rate) + 1) * channels);
                 let mut next = Instant::now();
                 for callback_index in 0_u64.. {
                     let callback = frames_in_callback(callback_index, rate) * channels;
@@ -121,11 +121,6 @@ impl InputDevice for PacedMicrophone {
             thread: Some(thread),
         }))
     }
-}
-
-/// Frames of one callback at `sample_rate`, rounded down.
-fn frames_per_callback(sample_rate: u32) -> usize {
-    frames_in_callback(0, sample_rate)
 }
 
 /// Frames of the `index`th callback at `sample_rate`: the frames due by its
@@ -184,8 +179,7 @@ mod tests {
         let elapsed = started.elapsed().as_secs_f64();
         // Paced: about 0.5 s of audio, never more than the time elapsed
         // allows (one callback ahead at most), and not far less.
-        #[allow(clippy::cast_precision_loss, reason = "a few thousand samples")]
-        let seconds = samples.len() as f64 / 16_000.0;
+        let seconds = crate::wav::seconds(samples.len());
         assert!(seconds <= elapsed + 0.011, "{seconds} s in {elapsed} s");
         assert!(seconds >= 0.4, "{seconds} s in {elapsed} s");
         // In a loop: the second turn starts over.

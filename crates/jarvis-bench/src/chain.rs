@@ -131,7 +131,7 @@ struct StopArgs {
     #[arg(long)]
     voice_model: Option<PathBuf>,
     /// The voice's language: only the answers in it are spoken.
-    #[arg(long, value_parser = parse_lang, default_value = "fr")]
+    #[arg(long, value_parser = crate::tts_command::parse_lang, default_value = "fr")]
     lang: Lang,
     /// Inference threads of the voice.
     #[arg(long, default_value_t = 2)]
@@ -154,15 +154,6 @@ struct StopArgs {
     /// Folder of the reports.
     #[arg(long)]
     out: PathBuf,
-}
-
-/// Parses `fr` or `en`.
-fn parse_lang(text: &str) -> Result<Lang, String> {
-    match text {
-        "fr" => Ok(Lang::Fr),
-        "en" => Ok(Lang::En),
-        other => Err(format!("unknown language {other}")),
-    }
 }
 
 /// Runs `jarvis-bench chain`.
@@ -195,7 +186,7 @@ fn idle(args: &IdleArgs) -> anyhow::Result<()> {
         .with_context(|| format!("reports folder {}", args.out.display()))?;
 
     let source = SourceInfo {
-        recording: file_name(&args.recording),
+        recording: crate::engines::model_name(&args.recording),
         sample_rate: args.mic_rate,
         channels: 1,
     };
@@ -232,7 +223,7 @@ fn idle(args: &IdleArgs) -> anyhow::Result<()> {
         detector: format!(
             "Silero VAD ({}), ADR-0033's settings: threshold {}, min_speech {} ms, \
              min_silence {} ms, max_speech {} s, {} thread, pre_speech {} ms",
-            file_name(&args.vad_model),
+            crate::engines::model_name(&args.vad_model),
             VAD_SETTINGS.threshold,
             VAD_SETTINGS.min_speech.as_millis(),
             VAD_SETTINGS.min_silence.as_millis(),
@@ -409,13 +400,6 @@ fn to_rate(samples: &[f32], rate: u32) -> Vec<f32> {
             }
         })
         .collect()
-}
-
-fn file_name(path: &Path) -> String {
-    path.file_name().map_or_else(
-        || path.display().to_string(),
-        |name| name.to_string_lossy().into_owned(),
-    )
 }
 
 #[cfg(test)]

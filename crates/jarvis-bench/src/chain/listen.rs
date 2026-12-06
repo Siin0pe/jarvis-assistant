@@ -58,12 +58,8 @@ pub struct ListenStats {
 impl ListenStats {
     /// Seconds of audio read.
     #[must_use]
-    #[allow(
-        clippy::cast_precision_loss,
-        reason = "sample counts stay far below 2^52"
-    )]
     pub fn audio_seconds(&self) -> f64 {
-        self.samples as f64 / f64::from(jarvis_voice::SAMPLE_RATE)
+        crate::wav::seconds(usize::try_from(self.samples).unwrap_or(usize::MAX))
     }
 }
 
@@ -111,15 +107,13 @@ pub fn listen<V: Vad>(
         detector.push(&samples, &mut events);
         let waking = Instant::now();
         stats.detector_seconds += (waking - detecting).as_secs_f64();
-        stats.speech_starts += events
-            .iter()
-            .filter(|event| matches!(event, SpeechEvent::Start { .. }))
-            .count() as u64;
-
-        let start = events.iter().find_map(|event| match *event {
-            SpeechEvent::Start { from, .. } => Some(from),
-            SpeechEvent::End { .. } => None,
-        });
+        let mut start = None;
+        for event in &events {
+            if let SpeechEvent::Start { from, .. } = *event {
+                stats.speech_starts += 1;
+                start = start.or(Some(from));
+            }
+        }
         let heard: Option<&[f32]> = match (gate, start) {
             (WakeGate::Always, _) => Some(&samples),
             (WakeGate::Speech, _) if was_speaking => Some(&samples),
@@ -141,7 +135,9 @@ pub fn listen<V: Vad>(
         if let Some(heard) = heard {
             stats.wake_words += wake.push(heard) as u64;
             stats.wake_seconds += waking.elapsed().as_secs_f64();
-            heard_until = detector.history().received();
+            if gate == WakeGate::Speech {
+                heard_until = detector.history().received();
+            }
         }
     }
     stats.seconds = started.elapsed().as_secs_f64();
