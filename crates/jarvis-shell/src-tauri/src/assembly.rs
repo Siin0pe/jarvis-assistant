@@ -5,11 +5,11 @@
 //! Required for a text turn, so the start fails and names it when it is
 //! missing: the data folder, `config.toml`, `jarvis.db`, the llama-server
 //! program, a model profile with its files, and the system time zone.
-//! Optional, and off until their ticket: the voice (JAR-12 to JAR-16, the
-//! answers are not spoken), the plugins (JAR-7) with the permission gate
-//! (JAR-8, only the core's own tools run), and the secrets (opened by the
-//! feature that needs them). None of them is replaced by a fake: each
-//! stand-in says what is missing.
+//! Optional: the voice ([`VoiceServiceClient`], JAR-110), started in the
+//! background, whose failure shows as `voice.health` and leaves typed
+//! requests working; and, off until their ticket, the plugins (JAR-7) and
+//! the secrets (opened by the feature that needs them). None of them is
+//! replaced by a fake: each stand-in says what is missing.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -25,12 +25,13 @@ use jarvis_model::{
 };
 use jarvis_protocol::{
     CoreSettings, ModelServer, PermissionSettings, ProfileStore, SettingsStore, ValidationMode,
+    VoiceLink,
 };
 use jarvis_storage::{
     Config, ConfigPermissions, ConfigStore, DataDir, HistoryStore, load_permissions,
 };
+use jarvis_voice::{VoiceParts, VoiceServiceClient};
 
-use crate::no_voice::NoVoice;
 use crate::system_paths::{SystemPaths, default_protected_folders};
 
 /// Environment variable naming the llama-server program, for a development
@@ -69,6 +70,7 @@ pub struct Jarvis {
     permissions: PermissionGate,
     /// The conversations, recorded in `jarvis.db`.
     sessions: Arc<SessionManager>,
+    voice: Arc<VoiceServiceClient>,
 }
 
 impl std::fmt::Debug for Jarvis {
@@ -81,8 +83,10 @@ impl std::fmt::Debug for Jarvis {
 
 impl Jarvis {
     /// Assembles Jarvis on the data folder `data`, with the model server
-    /// started by `launcher` from `program`. Nothing runs yet: [`start`]
-    /// starts the model.
+    /// started by `launcher` from `program`, and the voice chain opened from
+    /// `voice` ([`SystemVoice`](jarvis_voice::SystemVoice) on
+    /// `<data>/models/`). Nothing runs yet: [`start`] starts the voice and
+    /// the model.
     ///
     /// [`start`]: Self::start
     ///
@@ -94,6 +98,7 @@ impl Jarvis {
         data: &DataDir,
         program: &Path,
         launcher: Arc<dyn Launcher>,
+        voice: Arc<dyn VoiceParts>,
     ) -> anyhow::Result<Self> {
         data.create().context("data folder: cannot create it")?;
         let config_file = data.config_file();
@@ -154,12 +159,12 @@ impl Jarvis {
             Arc::new(NoPlugins),
             Arc::new(permissions.clone()),
         );
-        tracing::info!("voice off: no voice chain yet");
+        let voice = Arc::new(VoiceServiceClient::new(voice));
         tracing::info!("plugins off: no plugin host yet, only the core's tools run");
         let orchestrator = Arc::new(Orchestrator::new(
             OrchestratorPorts {
                 engine: Arc::new(engine),
-                voice: Arc::new(NoVoice::new()),
+                voice: Arc::clone(&voice) as Arc<dyn VoiceLink>,
                 profiles: Arc::clone(&profiles) as Arc<dyn Profiles>,
                 settings: Arc::clone(&store) as Arc<dyn SettingsStore>,
                 sessions: Arc::clone(&sessions),
@@ -183,6 +188,7 @@ impl Jarvis {
             server,
             permissions,
             sessions,
+            voice,
         })
     }
 
@@ -218,19 +224,23 @@ impl Jarvis {
         &self.bus
     }
 
-    /// Relays the model's health to the orchestrator, then starts the model
-    /// on the active profile; returns once it is ready, or failed. The state
-    /// goes to the bus as `model.health` meanwhile (`starting`, `ready`,
-    /// `down`), and a typed request is refused until the model is ready.
-    /// Runs inside the async runtime.
+    /// Relays the model's health and the voice's events to the
+    /// orchestrator, then starts the voice and the model on the active
+    /// profile, side by side; returns once both are ready, or failed. The
+    /// states go to the bus meanwhile: `model.health` (`starting`, `ready`,
+    /// `down`), a typed request being refused until the model is ready, and
+    /// one `voice.health`. A voice that fails leaves Jarvis usable from the
+    /// keyboard. Runs inside the async runtime.
     ///
     /// # Errors
     ///
     /// When the model server does not start; its state is `down` then.
     pub async fn start(&self) -> anyhow::Result<()> {
-        // The relay runs as long as the server publishes.
+        // The relays run as long as the server and the voice publish.
         drop(self.orchestrator.relay_model_health(self.server.as_ref()));
-        self.profiles.start().await.context("model server")
+        drop(self.orchestrator.listen());
+        let (_voice, model) = tokio::join!(self.voice.start(&self.settings), self.profiles.start());
+        model.context("model server")
     }
 
     /// At the end of Jarvis: closes the conversation (a running turn ends
