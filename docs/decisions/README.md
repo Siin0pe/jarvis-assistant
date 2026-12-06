@@ -41,7 +41,9 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0034](ADR-0034-voice-models.md) | The S2 voice models: Nemotron 3.5 ASR Streaming 1.12 s for recognition, the voice threads above other programs; wake word and English voice open | Accepted |
 | [0035](ADR-0035-speech-engine-voices-and-priority.md) | The speech engine: voices declared in `models.lock`, one per language with no fallback across languages, changed without a restart, warmed up; voice threads raised per system (Linux nice −10) | Accepted |
 | [0036](ADR-0036-echo-cancellation-aec3.md) | Echo cancellation with WebRTC's AEC3 through `sonora`, fed by an `EchoTap` on the speaker's output, run only while Jarvis speaks and 1.1 s after; `echoCancellation` turns it off | Proposed |
+| [0037](ADR-0037-wake-word-feature-models-rebuilt.md) | The wake word's melspectrogram and embedding models are rebuilt from Google's Apache-2.0 `speech_embedding` weights, torch and torchaudio (BSD), equal to openWakeWord v0.5.1's, instead of v0.5.1's files of unclear licence | Proposed |
 | [0039](ADR-0039-session-manager.md) | Sessions behind a `SessionStore` port: one turn recorded per write, in order and off the turn's way; a pause keeps the conversation, a stop closes it; the engine reads the past turns as `Arc<Turn>`; no summary at the close | Accepted |
+| [0040](ADR-0040-ort-release-candidate-for-the-wake-word.md) | `ort` `=2.0.0-rc.15` runs the openWakeWord models, an exception to ADR-0008 for `ort` and `ort-sys` only, until `ort` 2.0.0 is stable | Proposed |
 
 ## Template
 

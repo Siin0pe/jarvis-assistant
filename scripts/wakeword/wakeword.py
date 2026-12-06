@@ -1,9 +1,15 @@
-"""Training data for the « Jarvis » wake word: download, generate, features (JAR-89).
+"""The « Jarvis » wake word: training data (JAR-89), feature models and training (JAR-90).
 
     python scripts/wakeword/wakeword.py download              # open negatives, with their SHA-256
     python scripts/wakeword/wakeword.py generate --positives 3000 --negatives 3000
     python scripts/wakeword/wakeword.py features --limit 200  # a trial: CPU time per clip
     python scripts/wakeword/wakeword.py check                 # Parakeet transcripts of a sample per engine
+    python scripts/wakeword/wakeword.py feature-models --weights google.npz  # see extract_google.py
+    python scripts/wakeword/wakeword.py train                 # the classifier, on CPU
+    python scripts/wakeword/wakeword.py personal --recordings out.zip  # the human's takes (then train)
+    python scripts/wakeword/wakeword.py verifier              # the personal verifier
+    python scripts/wakeword/wakeword.py evaluate              # recall and false wakes on the human's takes
+    python scripts/wakeword/wakeword.py build --synthetic s.zip --recordings out.zip --out run1  # all, on the tower
     python scripts/wakeword/wakeword.py status
 
 Everything goes to `JARVIS_WAKEWORD_DATA` (default
@@ -19,9 +25,9 @@ import json
 import math
 import os
 import random
-import re
 import shutil
 import sys
+import tempfile
 from collections import Counter
 from pathlib import Path
 
@@ -39,6 +45,7 @@ from common import (
     write_wav,
 )
 from sources import speaker
+from train import MAX_NEGATIVE_WEIGHT
 
 VOICES_DIR = Path(os.environ.get("JARVIS_BENCH_VOICES", "~/.local/share/jarvis-bench/voices")).expanduser()
 """Reference recordings of the TTS bench (JAR-86), with the license of each in their SOURCES.md."""
@@ -173,23 +180,47 @@ def cmd_features(args: argparse.Namespace) -> None:
     run(args.data, args.threads, args.rounds, args.limit, args.seed_features, not args.no_background)
 
 
+def cmd_feature_models(args: argparse.Namespace) -> None:
+    """Builds openWakeWord's two feature models from Google's weights and torchaudio (ADR-0037)."""
+    import numpy as np
+
+    from feature_models import FEATURE_MODELS, export
+    from features import FEATURES_ID
+
+    if not args.weights.is_file():
+        raise DataError(f"{args.weights} is missing: run extract_google.py first (see its docstring)")
+    out = MODELS / FEATURES_ID
+    out.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=out) as tmp:  # an installed copy is replaced only by a checked build
+        built = export(Path(tmp), dict(np.load(args.weights)))
+        for name, sha in built.items():
+            if sha != FEATURE_MODELS[name]:
+                raise DataError(f"{name}: SHA-256 {sha}, expected {FEATURE_MODELS[name]} (other torch or onnx?)")
+        for name, sha in built.items():
+            (Path(tmp) / name).replace(out / name)
+            print(f"  {name}: {sha}")
+
+
+def cmd_train(args: argparse.Namespace) -> None:
+    from train import run
+
+    report = run(
+        args.data,
+        args.data / "model" / "jarvis.onnx",
+        args.steps,
+        args.threads,
+        args.seed_train,
+        args.device,
+        args.max_negative_weight,
+    )
+    print(f"  {report['seconds']}, chosen {report['chosen']}, test {report['test']}")
+
+
 def cmd_check(args: argparse.Namespace) -> None:
     """Transcribes a sample of clips per engine with Parakeet: how many are heard as « Jarvis »."""
-    import numpy as np
-    import sherpa_onnx as so
+    from personal import HEARD, Parakeet
 
-    d = MODELS / "parakeet-tdt-0.6b-v3-int8"
-    if not d.is_dir():
-        raise DataError(f"{d} is missing: install `parakeet-tdt-0.6b-v3-int8` from models.lock")
-    recognizer = so.OfflineRecognizer.from_transducer(
-        encoder=str(d / "encoder.int8.onnx"),
-        decoder=str(d / "decoder.int8.onnx"),
-        joiner=str(d / "joiner.int8.onnx"),
-        tokens=str(d / "tokens.txt"),
-        num_threads=args.threads,
-        model_type="nemo_transducer",
-    )
-    heard = re.compile(r"j\W?arv|djarv|jervis", re.IGNORECASE)
+    transcribe = Parakeet(args.threads)
     clips = args.data / "clips"
     rows = read_jsonl(clips / "metadata.jsonl")
     report = {}
@@ -201,12 +232,8 @@ def cmd_check(args: argparse.Namespace) -> None:
                 continue
             hits, examples = 0, []
             for row in sample:
-                pad = np.zeros(SAMPLE_RATE // 2, np.float32)  # Parakeet misses words at the very edge of a clip
-                stream = recognizer.create_stream()
-                stream.accept_waveform(SAMPLE_RATE, np.concatenate([pad, read_wav(clips / row["file"]), pad]))
-                recognizer.decode_stream(stream)
-                text = stream.result.text
-                hits += bool(heard.search(text))
+                text = transcribe(read_wav(clips / row["file"])).text
+                hits += bool(HEARD.search(text))
                 examples.append(f"{row['text']} -> {text}")
             report[f"{label}/{engine}"] = {
                 "clips": len(sample),
@@ -215,6 +242,99 @@ def cmd_check(args: argparse.Namespace) -> None:
             }
             print(f"{label}/{engine}: {hits}/{len(sample)} heard as « Jarvis »", flush=True)
     (clips / "check.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def cmd_personal(args: argparse.Namespace) -> None:
+    """The human's recordings: cut, checked, split, and their training features."""
+    import personal
+
+    rows, features = personal.run(args.data, args.recordings, args.threads, args.rounds, args.seed_features)
+    print(json.dumps(personal.summary(rows), indent=2))
+    for r in rows:
+        if not r["kept"]:
+            print(f"  dropped {r['id']}: {r['reason']}")
+    print(json.dumps(features, indent=2))
+
+
+def cmd_verifier(args: argparse.Namespace) -> None:
+    from verifier import train_verifier
+
+    print(json.dumps(train_verifier(args.data, args.data / "model" / "jarvis-verifier.onnx"), indent=2))
+
+
+def cmd_evaluate(args: argparse.Namespace) -> None:
+    from verifier import evaluate
+
+    report = evaluate(args.data, args.threads)
+    times = {k for k in report if k.startswith("false_wakes_") and not k.startswith("false_wakes_per_hour")}
+    print(json.dumps({k: v for k, v in report.items() if k not in times}, indent=2, ensure_ascii=False))
+    print(f"  details, with each false wake's time: {args.data / 'personal' / 'evaluation.json'}")
+
+
+def cmd_build(args: argparse.Namespace) -> None:
+    """The whole training in one command, for the tower: synthetic zip(s) and the kit's zip in,
+    the two .onnx, their SHA-256 and the report on the held-out real takes out."""
+    import time
+
+    import personal
+    import verifier
+    from common import sha256_file
+    from feature_models import FEATURE_MODELS
+    from features import FEATURES_ID
+    from train import pick_device, run
+
+    out = args.out
+    data = out / "data"
+    if data.exists() and any(data.iterdir()):
+        raise DataError(f"{data} is not empty: give a new --out folder")
+    device = pick_device(args.device)
+    stages: dict[str, float] = {}
+
+    def stage(name: str, t0: float) -> None:
+        stages[name] = round(time.time() - t0, 1)
+        print(f"== {name}: {stages[name]} s", flush=True)
+
+    t0 = time.time()
+    for archive in args.synthetic:
+        personal.extract(archive, data)
+    missing = [
+        n
+        for n in ("positive_train", "negative_train", "background_train", "positive_test", "background_validation")
+        if not (data / "features" / f"{n}.npy").is_file()
+    ]
+    if missing:
+        raise DataError(f"the synthetic zip lacks features/{', '.join(missing)}.npy")
+    stage("unzip", t0)
+    t0 = time.time()
+    rows, features = personal.run(data, args.recordings, args.threads, args.rounds, args.seed)
+    stage("recordings", t0)
+    t0 = time.time()
+    main = run(data, out / "jarvis.onnx", args.steps, args.threads, args.seed, device, args.max_negative_weight)
+    stage("train", t0)
+    t0 = time.time()
+    verifier_report = verifier.train_verifier(data, out / "jarvis-verifier.onnx", device=device)
+    stage("verifier", t0)
+    t0 = time.time()
+    evaluation = verifier.evaluate(data, args.threads, out / "jarvis.onnx", out / "jarvis-verifier.onnx")
+    stage("evaluate", t0)
+    sums = {name: sha256_file(out / name) for name in ("jarvis.onnx", "jarvis-verifier.onnx")}
+    (out / "SHA256SUMS").write_text("".join(f"{h}  {n}\n" for n, h in sums.items()), encoding="utf-8")
+    report = {
+        "device": device,
+        "seconds": stages,
+        "sha256": sums,
+        "feature_models": {"id": FEATURES_ID, "sha256": FEATURE_MODELS},
+        "takes": personal.summary(rows),
+        "dropped": [{"id": r["id"], "reason": r["reason"]} for r in rows if not r["kept"]],
+        "personal_features": features,
+        "main": {k: v for k, v in main.items() if k != "history"},
+        "verifier": verifier_report,
+        "evaluation": evaluation,
+    }
+    (out / "report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    keys = [k for k in evaluation if k.startswith(("recall_", "close_words_", "false_wakes_per_hour_"))]
+    print(json.dumps({k: evaluation[k] for k in keys} | {"ambient_hours": evaluation["ambient_hours"]}, indent=2))
+    print(f"{out / 'jarvis.onnx'}, {out / 'jarvis-verifier.onnx'}, SHA256SUMS and report.json written")
 
 
 def cmd_status(args: argparse.Namespace) -> None:
@@ -259,10 +379,46 @@ def parser() -> argparse.ArgumentParser:
     f.add_argument("--seed-features", type=int, default=1)
     f.add_argument("--no-background", action="store_true", help="skip the background features")
     f.set_defaults(run=cmd_features)
+    m = sub.add_parser("feature-models", help="build the melspectrogram and embedding models (ADR-0037)")
+    m.add_argument("--weights", type=Path, required=True, help="Google's weights, from extract_google.py")
+    m.set_defaults(run=cmd_feature_models)
+    t = sub.add_parser("train", help="train the wake word classifier on CPU")
+    t.add_argument("--steps", type=int, default=50_000, help="steps of the first sequence (default %(default)s)")
+    t.add_argument("--threads", type=int, default=2)
+    t.add_argument("--seed-train", type=int, default=1)
+    t.add_argument("--device", choices=["auto", "cuda", "cpu"], default="cpu")
+    t.add_argument("--max-negative-weight", type=float, default=MAX_NEGATIVE_WEIGHT)
+    t.set_defaults(run=cmd_train)
     c = sub.add_parser("check", help="transcribe a sample per engine with Parakeet")
     c.add_argument("--per-engine", type=int, default=40)
     c.add_argument("--threads", type=int, default=2)
     c.set_defaults(run=cmd_check)
+    pr = sub.add_parser("personal", help="cut, check and split the human's recordings, then their features")
+    pr.add_argument(
+        "--recordings", type=Path, nargs="+", required=True, help="the kit's zip(s), one per person, or folders"
+    )
+    pr.add_argument("--rounds", type=int, default=10, help="augmented windows per training take")
+    pr.add_argument("--threads", type=int, default=2)
+    pr.add_argument("--seed-features", type=int, default=1)
+    pr.set_defaults(run=cmd_personal)
+    v = sub.add_parser("verifier", help="train the personal verifier on the human's takes")
+    v.set_defaults(run=cmd_verifier)
+    e = sub.add_parser("evaluate", help="recall and false wakes on the human's held-out takes and room hour")
+    e.add_argument("--threads", type=int, default=2)
+    e.set_defaults(run=cmd_evaluate)
+    b = sub.add_parser("build", help="the whole training in one command (the tower): zips in, .onnx and report out")
+    b.add_argument("--synthetic", type=Path, nargs="+", required=True, help="the synthetic zip(s) of JAR-124")
+    b.add_argument(
+        "--recordings", type=Path, nargs="+", required=True, help="the recording kit's zip(s), one per person"
+    )
+    b.add_argument("--out", type=Path, required=True, help="a new folder for the data, models and report")
+    b.add_argument("--device", choices=["auto", "cuda", "cpu"], default="auto")
+    b.add_argument("--steps", type=int, default=50_000, help="steps of the first sequence (default %(default)s)")
+    b.add_argument("--rounds", type=int, default=10, help="augmented windows per real training take")
+    b.add_argument("--threads", type=int, default=4)
+    b.add_argument("--seed", type=int, default=1)
+    b.add_argument("--max-negative-weight", type=float, default=MAX_NEGATIVE_WEIGHT)
+    b.set_defaults(run=cmd_build)
     s = sub.add_parser("status", help="sizes against the budget, and clip counts")
     s.set_defaults(run=cmd_status)
     return p
