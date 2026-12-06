@@ -76,6 +76,7 @@ fn next(state: ListenState, request: Request) -> ListenState {
 ///
 /// The inputs that arm a timer ([`wake`](Self::wake),
 /// [`on_speech_start`](Self::on_speech_start),
+/// [`on_activity`](Self::on_activity),
 /// [`on_turn_ended`](Self::on_turn_ended),
 /// [`on_answer_spoken`](Self::on_answer_spoken)) spawn a tokio task, and
 /// panic when called outside a tokio runtime.
@@ -187,6 +188,16 @@ impl ListenController {
         let heard = timers.window.is_some() || timers.utterance_in_window;
         timers.utterance_in_window = false;
         active && heard
+    }
+
+    /// An exchange that is not a turn happened now (a card answered by
+    /// voice, an answer said again): in a conversation, the minute (EF-28)
+    /// starts again.
+    pub fn on_activity(&self) {
+        if self.state() == ListenState::Active {
+            let mut timers = self.timers.lock();
+            self.arm_auto_pause(&mut timers);
+        }
     }
 
     /// A turn started (a request, an exchange): the automatic pause waits

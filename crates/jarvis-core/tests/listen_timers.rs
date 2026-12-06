@@ -181,6 +181,20 @@ async fn a_minute_without_an_exchange_pauses_the_conversation() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn an_exchange_1_ms_before_the_pause_restarts_the_minute() {
+    // A card answered by voice, an answer said again: not a turn.
+    let mut s = setup();
+    woken(&mut s).await;
+    after(59_999).await;
+    s.listen.on_activity();
+    after(59_999).await;
+    assert_eq!(s.listen.state(), ListenState::Active);
+    assert!(s.events.try_recv().is_err());
+    after(2).await;
+    paused(&mut s);
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_turn_ended_1_ms_before_the_pause_restarts_the_minute() {
     let mut s = setup();
     woken(&mut s).await;
