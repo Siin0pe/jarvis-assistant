@@ -6,6 +6,8 @@
 //! run on the bench machine with the model of `models.lock` and a folder of
 //! 16 kHz mono WAV files, each named after what it says, its last word
 //! before `.wav`: `<voice>-oui.wav`, `<voice>-stop.wav`, `noise-<what>.wav`.
+//! A name holding `-en-` is an English speaker's, heard as the user's
+//! language English; any other, French.
 //!
 //! ```text
 //! JARVIS_TEST_STT_MODEL=<models>/nemotron-3.5-asr-streaming-1120ms-int8 \
@@ -58,6 +60,19 @@ fn expected(path: &Path) -> Option<ShortAnswer> {
     })
 }
 
+/// The language of the clip's speaker, the user's language setting.
+fn speaker_lang(path: &Path) -> Lang {
+    let name = path
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or_default();
+    if name.contains("-en-") {
+        Lang::En
+    } else {
+        Lang::Fr
+    }
+}
+
 /// What one clip gave.
 #[derive(Debug)]
 struct Outcome {
@@ -72,16 +87,21 @@ struct Outcome {
 impl Outcome {
     /// The answer the listening loop acts on: the stream's text read as a
     /// short answer, else the recovered one.
-    fn answer(&self) -> Option<ShortAnswer> {
+    fn answer(&self, lang: Lang) -> Option<ShortAnswer> {
         self.stream
             .as_deref()
-            .and_then(|text| ShortAnswer::read(text, Lang::Fr))
+            .and_then(|text| ShortAnswer::read(text, lang))
             .or(self.recovered)
     }
 }
 
 #[allow(clippy::unwrap_used, reason = "test helper")]
-fn listen(engine: &mut StreamingTransducer, clip: &[f32], voice: JarvisVoice) -> Outcome {
+fn listen(
+    engine: &mut StreamingTransducer,
+    clip: &[f32],
+    voice: JarvisVoice,
+    lang: Lang,
+) -> Outcome {
     engine.reset();
     let mut take = ShortTake::new();
     take.start();
@@ -101,7 +121,7 @@ fn listen(engine: &mut StreamingTransducer, clip: &[f32], voice: JarvisVoice) ->
         }
     }
     let started = Instant::now();
-    let recovered = take.recover(engine, voice, Lang::Fr).unwrap();
+    let recovered = take.recover(engine, voice, lang).unwrap();
     Outcome {
         stream: texts.pop(),
         recovered,
@@ -148,7 +168,8 @@ fn short_words_alone_are_recognized_and_short_noises_ignored() {
     for (path, clip) in clips() {
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
         let want = expected(&path);
-        let outcome = listen(&mut engine, &clip, JarvisVoice::Finished);
+        let lang = speaker_lang(&path);
+        let outcome = listen(&mut engine, &clip, JarvisVoice::Finished, lang);
         println!(
             "{name:32} stream {:20} recovered {:12} in {:>5} ms",
             format!("{:?}", outcome.stream),
@@ -163,7 +184,7 @@ fn short_words_alone_are_recognized_and_short_noises_ignored() {
             from_stream += usize::from(outcome.stream.is_some());
             recovered += usize::from(outcome.stream.is_none() && outcome.recovered == want);
         }
-        match outcome.answer() {
+        match outcome.answer(lang) {
             got if got == want => recognized.extend(got),
             None => missed.push(name),
             got => wrong.push(format!("{name}: {got:?} for {want:?}")),
@@ -188,7 +209,12 @@ fn short_words_alone_are_recognized_and_short_noises_ignored() {
 fn while_jarvis_speaks_only_stop_is_recovered() {
     let mut engine = transducer();
     for (path, clip) in clips() {
-        let outcome = listen(&mut engine, &clip, JarvisVoice::Speaking);
+        let outcome = listen(
+            &mut engine,
+            &clip,
+            JarvisVoice::Speaking,
+            speaker_lang(&path),
+        );
         let recovered = outcome.recovered;
         assert!(
             recovered.is_none() || recovered == Some(ShortAnswer::Stop),

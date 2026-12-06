@@ -359,8 +359,13 @@ fn a_short_answer_without_text_gives_its_final_at_the_end_of_speech() {
     assert_eq!(finals, [(1_810, fin("oui", Lang::Fr, 1_300))]);
     // The word and its 100 ms margins, transcribed once; the stream that
     // held it dropped, so its text cannot come as a second final.
-    assert_eq!(endpointer.engine().short_takes(), [500 * MS as usize]);
+    assert_eq!(
+        endpointer.engine().short_takes(),
+        [usize::try_from(500 * MS).unwrap()]
+    );
     assert_eq!(endpointer.engine().resets(), 1);
+    // Heard in the user's language, which the final carries.
+    assert_eq!(endpointer.engine().short_langs(), [Lang::Fr]);
 }
 
 #[test]
@@ -370,6 +375,7 @@ fn while_jarvis_speaks_only_stop_gives_a_final() {
     assert_eq!(run_word(&mut endpointer, 3_000, OUI, &oui_events()), []);
     let finals = run_word(&mut endpointer, 3_000, OUI, &oui_events());
     assert_eq!(finals, [(1_810, fin("stop", Lang::En, 1_300))]);
+    assert_eq!(endpointer.engine().short_langs(), [Lang::En, Lang::En]);
 }
 
 #[test]

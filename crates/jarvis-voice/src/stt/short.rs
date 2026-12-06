@@ -82,8 +82,8 @@ impl ShortTake {
     /// Speech ended: when the stream gave no text and the take's loud part
     /// lasts as a short word, transcribes it on its own and returns the
     /// short answer it says, if that answer counts while the voice is as
-    /// `voice` says. `lang` is the language the text is read in when the
-    /// engine names none. Forgets the take.
+    /// `voice` says. `lang` is the user's language: the model hears the take
+    /// in it, and reads the text in it when it names none. Forgets the take.
     ///
     /// Call it only while Jarvis speaks or waits for an answer (the card,
     /// the follow-up window): elsewhere a short word is not an answer.
@@ -102,7 +102,7 @@ impl ShortTake {
         let Some(word) = short_word(audio.make_contiguous()).filter(|_| !text_heard) else {
             return Ok(None);
         };
-        let Some(transcript) = engine.transcribe_short(word)? else {
+        let Some(transcript) = engine.transcribe_short(word, lang)? else {
             return Ok(None);
         };
         Ok(
