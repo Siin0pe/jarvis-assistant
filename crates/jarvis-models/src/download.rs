@@ -4,8 +4,9 @@
 use std::path::Path;
 
 use futures::StreamExt;
+use http_content_range::{ContentRange, ContentRangeBytes};
 use reqwest::StatusCode;
-use reqwest::header::{CONTENT_RANGE, RANGE};
+use reqwest::header::{CONTENT_RANGE, HeaderMap, RANGE};
 use sha2::{Digest, Sha256};
 use tokio::fs::{File, OpenOptions};
 use tokio::io::{AsyncSeekExt, AsyncWriteExt, BufWriter};
@@ -90,7 +91,7 @@ async fn attempt(client: &reqwest::Client, file: &ModelFile, part: &Path) -> Res
         })?;
         match response.status() {
             StatusCode::PARTIAL_CONTENT
-                if partial.len > 0 && resumes_at(&response, partial.len) =>
+                if partial.len > 0 && resumes_at(response.headers(), partial.len, file.size) =>
             {
                 info!(file = %file.name, from = partial.len, "resuming download");
             }
@@ -248,18 +249,65 @@ async fn remove_closed(out: File, path: &Path) -> Result<()> {
     remove(path).await
 }
 
-/// Whether a `206` answer starts where the partial file ends
-/// (`Content-Range: bytes <have>-…`).
-fn resumes_at(response: &reqwest::Response, have: u64) -> bool {
-    response
-        .headers()
+/// Whether a `206` answer resumes the partial file: its `Content-Range`
+/// (RFC 7233) starts at the `have` bytes kept, and names the file's whole
+/// `size`, so another file is never appended to them. An absent, malformed
+/// or unsatisfied range is no resume: the file starts over.
+fn resumes_at(headers: &HeaderMap, have: u64, size: u64) -> bool {
+    let range = headers
         .get(CONTENT_RANGE)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.strip_prefix("bytes "))
-        .and_then(|range| range.split_once('-'))
-        .is_some_and(|(start, _)| start.trim().parse() == Ok(have))
+        .and_then(|value| ContentRange::parse_bytes(value.as_bytes()));
+    matches!(
+        range,
+        Some(ContentRange::Bytes(ContentRangeBytes { first_byte, complete_length, .. }))
+            if first_byte == have && complete_length == size
+    )
 }
 
 async fn remove(path: &Path) -> Result<()> {
     tokio::fs::remove_file(path).await.map_err(io_error(path))
+}
+
+#[cfg(test)]
+mod tests {
+    use reqwest::header::HeaderValue;
+
+    use super::*;
+
+    fn headers(range: Option<&'static str>) -> HeaderMap {
+        let mut headers = HeaderMap::new();
+        if let Some(range) = range {
+            headers.insert(CONTENT_RANGE, HeaderValue::from_static(range));
+        }
+        headers
+    }
+
+    #[test]
+    fn a_range_resumes_only_at_the_bytes_kept_and_for_this_file() {
+        assert!(resumes_at(&headers(Some("bytes 100-999/1000")), 100, 1000));
+        // Elsewhere in the file, or the right start of another file.
+        assert!(!resumes_at(&headers(Some("bytes 0-999/1000")), 100, 1000));
+        assert!(!resumes_at(
+            &headers(Some("bytes 100-1999/2000")),
+            100,
+            1000
+        ));
+        // The length unknown: the file cannot be checked, so no resume.
+        assert!(!resumes_at(&headers(Some("bytes 100-999/*")), 100, 1000));
+    }
+
+    #[test]
+    fn an_absent_unsatisfied_or_malformed_range_starts_over() {
+        for range in [
+            None,
+            Some("bytes */1000"),
+            Some("bytes 100-"),
+            Some("items 100-999/1000"),
+            Some("bytes 999-100/1000"),
+            Some("bytes 100-999/1000 trailing"),
+            Some("bytes 100-99999999999999999999/1000"),
+        ] {
+            assert!(!resumes_at(&headers(range), 100, 1000), "{range:?}");
+        }
+    }
 }
