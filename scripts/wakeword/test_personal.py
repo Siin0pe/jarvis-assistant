@@ -49,14 +49,15 @@ class FakeVad:
 class FakeAsr:
     """« Jarvis » for any loud take, and a fixed text for a take listed in `texts` by its length."""
 
-    def __init__(self, texts: dict[int, str] | None = None):
+    def __init__(self, texts: dict[int, str] | None = None, default: str = "Jarvis."):
         self.texts = texts or {}
+        self.default = default
 
     def __call__(self, audio: np.ndarray) -> personal.Heard:
         segments = FakeVad()(audio)
         if not segments:
             return personal.Heard("", [], [], [])
-        text = self.texts.get(len(audio), "Jarvis.")
+        text = self.texts.get(len(audio), self.default)
         start, end = segments[0][0], segments[-1][1]
         words = text.split()
         step = (end - start) / max(len(words), 1)
@@ -238,21 +239,43 @@ class WebKitTests(unittest.TestCase):
 
 
 class CuttingTests(unittest.TestCase):
-    def test_a_cue_takes_the_speech_that_follows_it(self):
+    def take(self, segments, cue=1.5, interval=2.5, level=0.3):
+        return personal.serie_take(segments, cue, interval, np.full(10 * SR, level, np.float32))
+
+    def test_a_lone_word_just_after_the_cue_is_kept(self):
         segments = [(0.1, 0.3), (1.9, 2.4), (4.4, 4.9)]
-        self.assertEqual(personal.cue_segment(segments, cue=1.5, interval=2.5), (1.9, 2.4))
+        self.assertEqual(self.take(segments), ((1.9, 2.4), ""))
 
-    def test_a_cue_without_speech_has_no_segment(self):
-        self.assertIsNone(personal.cue_segment([(0.1, 0.3)], cue=1.5, interval=2.5))
+    def test_speech_dated_just_before_the_cue_is_kept(self):
+        self.assertEqual(self.take([(1.45, 2.2)]), ((1.45, 2.2), ""))
 
-    def test_a_call_in_two_segments_is_one_take(self):
-        # « Hey… Jarvis »: both segments; the previous call's tail, started before the cue, is not.
-        segments = [(1.2, 1.7), (1.9, 2.2), (2.8, 3.6)]
-        self.assertEqual(personal.cue_segment(segments, cue=1.5, interval=2.5), (1.9, 3.6))
+    def test_a_cue_without_speech_is_dropped(self):
+        self.assertEqual(self.take([(0.1, 0.3)]), (None, "no speech after the cue"))
+        self.assertEqual(self.take([(3.0, 3.5)]), (None, "no speech after the cue"))  # started too late
 
-    def test_speech_through_the_whole_window_is_marked_saturated(self):
-        # TV in the background: the VAD hears speech all along; the take is the cue's whole window.
-        self.assertEqual(personal.cue_segment([(0.0, 30.0)], cue=1.5, interval=2.5), (1.5, 4.0))
+    def test_two_words_after_the_cue_are_dropped(self):
+        self.assertEqual(self.take([(1.9, 2.2), (2.5, 2.9)])[0], None)
+
+    def test_the_previous_calls_tail_next_to_it_drops_the_take(self):
+        self.assertEqual(self.take([(0.8, 1.7), (1.8, 2.3)]), (None, "other speech next to it"))
+
+    def test_speech_too_short_or_too_long_is_dropped(self):
+        self.assertIsNone(self.take([(1.9, 2.1)])[0])
+        self.assertIsNone(self.take([(1.6, 4.0)])[0])  # television through the interval
+
+    def test_a_clipped_or_faint_take_is_dropped(self):
+        self.assertEqual(self.take([(1.9, 2.4)], level=1.0), (None, "clipped"))
+        self.assertIsNone(self.take([(1.9, 2.4)], level=0.005)[0])
+        self.assertIsNotNone(self.take([(1.9, 2.4)], level=0.02)[0])  # a whisper
+
+    def test_the_first_tower_runs_takes_are_kept_whatever_parakeet_hears(self):
+        # 84 takes, 73 dropped because Parakeet heard « Ciao » or « Charlie »: the VAD alone decides now.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = kit(Path(tmp) / "out", blocks=2)
+            rows = personal.prepare([root], Path(tmp) / "personal", FakeVad(), FakeAsr(default="Ciao."))
+            serie = [r for r in rows if r["section"] == "serie"]
+            self.assertTrue(all(r["kept"] for r in serie), [r["reason"] for r in serie])
+            self.assertTrue(all(r["heard"] == "Ciao." and not r["parakeet_jarvis"] for r in serie))
 
     def test_jarvis_end_follows_parakeets_tokens(self):
         heard = personal.Heard(
