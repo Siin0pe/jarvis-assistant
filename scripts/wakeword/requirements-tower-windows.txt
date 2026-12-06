@@ -1,0 +1,22 @@
+# The human's NVIDIA tower under Windows (JAR-124), installed by tower.ps1 after
+# requirements-tower-torch.txt. The pins of requirements.txt, with CUDA builds:
+# - sherpa-onnx 2.0.1, CUDA 12 + cuDNN 9 build: no Windows CUDA wheel exists for 2.0.2 or 2.0.3
+#   (https://k2-fsa.github.io/sherpa/onnx/cuda.html, read 2026-12-06), and sherpa-onnx's
+#   CHANGELOG lists no change to its speech synthesis in 2.0.2 and 2.0.3. SHA-256 from Hugging Face.
+#   Its CUDA 12 libraries come from NVIDIA's cu12 pip packages below.
+# - onnxruntime-gpu 1.32.0 (PyPI; CUDA 13), with CUDA and cuDNN from its extras, and cuBLAS 13
+#   (torch's Windows wheel bundles its own CUDA). gpu.py loads them before a session starts.
+numpy==2.4.6
+onnx==1.23.2
+scipy==1.17.1
+soundfile==0.14.0
+onnxruntime-gpu[cuda,cudnn]==1.32.0 \
+    --hash=sha256:eb141a4b6f49f76af1d0a7bcbc3ef7d55b63a8bcdb6ed0816765e1c20449a5f5
+nvidia-cublas==13.8.0.4
+sherpa-onnx @ https://huggingface.co/csukuangfj2/sherpa-onnx-wheels/resolve/c9f5ed2cf4b2663d23f4e93ab7f642b176dc62e3/cuda/2.0.1/sherpa_onnx-2.0.1%2Bcuda12.cudnn9-cp311-cp311-win_amd64.whl \
+    --hash=sha256:c55a39f676835b57fe139863d69ce1a15b183829631578e087aa9bbdd9ae4642
+nvidia-cuda-runtime-cu12==12.9.79
+nvidia-cublas-cu12==12.9.1.4
+nvidia-cufft-cu12==11.4.1.4
+nvidia-curand-cu12==10.3.10.19
+nvidia-cudnn-cu12==9.29.0.40

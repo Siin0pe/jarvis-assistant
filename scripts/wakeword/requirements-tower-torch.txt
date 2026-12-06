@@ -1,0 +1,7 @@
+# The human's NVIDIA tower only (JAR-124), installed by tower.sh / tower.ps1 from
+# https://download.pytorch.org/whl/cu132 alone: torch 2.15.0, the version of the CPU wheel of
+# requirements.txt, so the classifier's ONNX export matches (JAR-90). 2.15.0 has no cu128 build;
+# cu132 and cu134 exist (index read 2026-12-06). Hashes: that index.
+torch==2.15.0+cu132 \
+    --hash=sha256:eae9eece6dafe688bbc7afd689781b77778038c9043baae21c084261abe4f5ad \
+    --hash=sha256:6a8508e286b91dfd4cd47a1063f62d8d303e7178426ffbff79f074ca822fd926

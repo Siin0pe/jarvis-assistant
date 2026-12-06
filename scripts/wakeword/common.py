@@ -27,8 +27,9 @@ DATA = Path(os.environ.get("JARVIS_WAKEWORD_DATA", "~/.local/share/jarvis-bench/
 MODELS = Path(os.environ.get("JARVIS_BENCH_MODELS", "~/.local/share/jarvis-bench/models")).expanduser()
 """Models installed from `models.lock` (and the benches' voices)."""
 
-BUDGET_BYTES = 2_000_000_000
-"""The data folder may hold 2 GB at most (decided for JAR-89: the disk is shared and nearly full)."""
+BUDGET_BYTES = int(os.environ.get("JARVIS_WAKEWORD_BUDGET_BYTES", "2000000000"))
+"""The data folder may hold 2 GB at most (decided for JAR-89: the disk is shared and nearly full).
+The human's tower, which has room, raises it (`tower.py`, JAR-124)."""
 
 MIN_FREE_BYTES = 3_000_000_000
 """A download that would leave less than 3 GB free on the disk is refused (the workers' brief)."""
