@@ -1,0 +1,255 @@
+use std::time::Duration;
+
+use jarvis_protocol::{Lang, VoiceEvent};
+
+use super::{Block, EndpointSettings, Endpointer};
+use crate::speech::SpeechEvent;
+use crate::stt::{ScriptedStt, ScriptedUtterance, SttError};
+
+/// The injected clock's time at position 0: a fixed instant, never the
+/// machine's.
+const T0: u64 = 1_700_000_000_000;
+/// Samples in a millisecond.
+const MS: u64 = 16;
+/// The listening thread's blocks: 20 ms.
+const BLOCK_MS: u64 = 20;
+
+fn utterance(text: &str, lang: Option<Lang>, silence_before_ms: u64) -> ScriptedUtterance {
+    ScriptedUtterance {
+        text: text.to_owned(),
+        lang,
+        silence_before: Duration::from_millis(silence_before_ms),
+    }
+}
+
+/// A recognizer giving a word every `word_ms`, whose own end of utterance
+/// comes `end_ms` after the last word.
+fn engine(script: Vec<ScriptedUtterance>, word_ms: u64, end_ms: u64) -> ScriptedStt {
+    ScriptedStt::new(
+        script,
+        Duration::from_millis(word_ms),
+        Duration::from_millis(end_ms),
+    )
+}
+
+fn endpointer(engine: ScriptedStt, fallback: Lang) -> Endpointer<ScriptedStt> {
+    Endpointer::new(engine, &EndpointSettings::BENCH, fallback).unwrap()
+}
+
+fn start(ms: u64) -> (u64, SpeechEvent) {
+    (
+        ms,
+        SpeechEvent::Start {
+            from: ms * MS,
+            detected_at: (ms + 250) * MS,
+        },
+    )
+}
+
+/// The detector reports an end at `ms`, 500 ms after the speech ended.
+fn end(ms: u64) -> (u64, SpeechEvent) {
+    (ms, SpeechEvent::End { at: ms * MS })
+}
+
+/// Feeds `total_ms` of audio in 20 ms blocks, each read at `T0` plus its
+/// end, with the detector's `events` in the block holding their position;
+/// returns each `voice.final` with the end of the block that gave it, in ms.
+fn run(
+    endpointer: &mut Endpointer<ScriptedStt>,
+    from_ms: u64,
+    total_ms: u64,
+    events: &[(u64, SpeechEvent)],
+) -> Vec<(u64, VoiceEvent)> {
+    let samples = vec![0.0; usize::try_from(BLOCK_MS * MS).unwrap()];
+    let mut out = Vec::new();
+    let mut block_end = from_ms;
+    while block_end < from_ms + total_ms {
+        let block_start = block_end;
+        block_end += BLOCK_MS;
+        let speech: Vec<SpeechEvent> = events
+            .iter()
+            .filter(|(at, _)| (block_start..block_end).contains(at))
+            .map(|&(_, event)| event)
+            .collect();
+        let block = Block {
+            samples: &samples,
+            speech: &speech,
+            end: block_end * MS,
+            read_at_ms: T0 + block_end,
+        };
+        if let Some(event) = endpointer.accept(&block).unwrap() {
+            out.push((block_end, event));
+        }
+    }
+    out
+}
+
+fn fin(text: &str, lang: Lang, speech_end_ms: u64) -> VoiceEvent {
+    VoiceEvent::Final {
+        text: text.to_owned(),
+        lang,
+        speech_end_ms: T0 + speech_end_ms,
+    }
+}
+
+#[test]
+fn the_utterance_ends_800_ms_after_the_speech_with_its_exact_end() {
+    // Words at 0.5, 0.8 and 1.1 s; the recognizer's own end would come
+    // 10 s later, so the endpointer ends it and flushes the text.
+    let stt = engine(
+        vec![utterance("mets un minuteur", Some(Lang::Fr), 500)],
+        300,
+        10_000,
+    );
+    let mut endpointer = endpointer(stt, Lang::En);
+    // The detector reports the end at 2 s: the speech ended at 1.5 s.
+    let finals = run(&mut endpointer, 0, 5_000, &[start(400), end(2_000)]);
+    // 1.5 s + 800 ms: not one block earlier.
+    assert_eq!(
+        finals,
+        [(2_300, fin("mets un minuteur", Lang::Fr, 1_500))],
+        "the language the model gives wins over the fallback"
+    );
+}
+
+#[test]
+fn a_short_pause_in_the_middle_does_not_end_the_utterance() {
+    let stt = engine(
+        vec![utterance(
+            "quelle heure est-il à Tokyo",
+            Some(Lang::Fr),
+            500,
+        )],
+        300,
+        10_000,
+    );
+    let mut endpointer = endpointer(stt, Lang::Fr);
+    // Speech ends at 1.1 s and starts again at 1.7 s, 600 ms later; then
+    // ends at 2.2 s.
+    let events = [start(400), end(1_600), start(1_700), end(2_700)];
+    let finals = run(&mut endpointer, 0, 5_000, &events);
+    assert_eq!(
+        finals,
+        [(3_000, fin("quelle heure est-il à Tokyo", Lang::Fr, 2_200))]
+    );
+}
+
+#[test]
+fn segments_the_recognizer_ends_in_a_pause_make_one_utterance() {
+    // The recognizer ends a segment 400 ms after « minuteur » (at 1.8 s);
+    // the user goes on at 2 s.
+    let stt = engine(
+        vec![
+            utterance("mets un minuteur", None, 500),
+            utterance("de cinq minutes", None, 200),
+        ],
+        300,
+        400,
+    );
+    let mut endpointer = endpointer(stt, Lang::En);
+    let events = [start(400), end(1_900), start(1_950), end(3_400)];
+    let finals = run(&mut endpointer, 0, 5_000, &events);
+    assert_eq!(
+        finals,
+        [(
+            3_700,
+            fin("mets un minuteur de cinq minutes", Lang::Fr, 2_900)
+        )],
+        "French found in the text, though the fallback is English"
+    );
+}
+
+#[test]
+fn the_language_is_found_in_the_text_when_the_model_gives_none() {
+    let stt = engine(
+        vec![utterance("what time is it in Tokyo", None, 500)],
+        300,
+        10_000,
+    );
+    let mut endpointer = endpointer(stt, Lang::Fr);
+    let finals = run(&mut endpointer, 0, 5_000, &[start(400), end(2_500)]);
+    assert_eq!(
+        finals,
+        [(2_800, fin("what time is it in Tokyo", Lang::En, 2_000))]
+    );
+    // A text that tells neither language takes the user's.
+    assert_eq!(endpointer.language_of("42"), Lang::Fr);
+    assert_eq!(
+        endpointer.language_of("rappelle-moi d'acheter du pain demain matin"),
+        Lang::Fr
+    );
+    assert_eq!(
+        endpointer.language_of("remind me to buy bread tomorrow morning"),
+        Lang::En
+    );
+}
+
+#[test]
+fn an_utterance_too_long_is_sent_as_it_is_at_20_s() {
+    // A word every second from the first sample, for 30 s, without a pause.
+    let text: Vec<String> = (1..=30).map(|n| format!("mot{n}")).collect();
+    let stt = engine(
+        vec![utterance(&text.join(" "), Some(Lang::Fr), 0)],
+        1_000,
+        10_000,
+    );
+    let mut endpointer = endpointer(stt, Lang::Fr);
+    let finals = run(&mut endpointer, 0, 25_000, &[start(0)]);
+    // Words at 0 s to 20 s: 21 of them, cut at 20 s, still speaking.
+    assert_eq!(
+        finals,
+        [(20_000, fin(&text[..21].join(" "), Lang::Fr, 20_000))]
+    );
+}
+
+#[test]
+fn a_noise_without_text_is_dropped_after_2_4_s() {
+    let mut endpointer = endpointer(engine(Vec::new(), 300, 800), Lang::Fr);
+    // A cough: speech from 0.1 s to 0.1 s, reported at 0.6 s.
+    let finals = run(&mut endpointer, 0, 2_480, &[start(100), end(600)]);
+    assert_eq!(finals, []);
+    assert_eq!(endpointer.engine().resets(), 0);
+    // 2.4 s after the speech ended at 0.1 s.
+    assert_eq!(run(&mut endpointer, 2_480, 20, &[]), []);
+    assert_eq!(endpointer.engine().resets(), 1);
+}
+
+#[test]
+fn the_next_utterance_starts_afresh_after_a_final() {
+    let stt = engine(
+        vec![
+            utterance("stop", Some(Lang::En), 500),
+            utterance("merci", Some(Lang::Fr), 2_000),
+        ],
+        300,
+        10_000,
+    );
+    let mut endpointer = endpointer(stt, Lang::Fr);
+    let events = [start(400), end(1_300), start(3_500), end(4_300)];
+    let finals = run(&mut endpointer, 0, 6_000, &events);
+    assert_eq!(
+        finals,
+        [
+            (1_600, fin("stop", Lang::En, 800)),
+            (4_600, fin("merci", Lang::Fr, 3_800)),
+        ]
+    );
+}
+
+#[test]
+fn settings_out_of_range_are_refused() {
+    let cases = [
+        EndpointSettings {
+            end_silence: Duration::ZERO,
+            ..EndpointSettings::BENCH
+        },
+        EndpointSettings {
+            max_utterance: Duration::from_millis(800),
+            ..EndpointSettings::BENCH
+        },
+    ];
+    for case in cases {
+        let error = Endpointer::new(engine(Vec::new(), 300, 800), &case, Lang::Fr).unwrap_err();
+        assert!(matches!(error, SttError::InvalidSettings { .. }), "{error}");
+    }
+}

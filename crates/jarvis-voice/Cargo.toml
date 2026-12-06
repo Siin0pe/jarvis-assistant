@@ -34,6 +34,9 @@ cpal = "0.18"
 # Wait-free single-producer single-consumer ring between the audio callback
 # and the listening thread: no lock and no allocation in the callback.
 rtrb = "0.4"
+# The language of a final transcript, French or English: Nemotron gives
+# none in sherpa-onnx 2.0.3 (ADR-0034, JAR-97). Trigrams, no model file.
+whatlang = "0.18"
 # Resampling to 16 kHz. Default features: the synchronous FFT resampler.
 rubato = "5.1"
 

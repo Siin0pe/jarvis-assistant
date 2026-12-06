@@ -7,15 +7,17 @@
 //! sherpa-onnx, Nemotron 3.5 ASR Streaming ([`StreamingTransducer`],
 //! [`STT_MODEL_ID`], [`TransducerSettings::NEMOTRON`]); JAR-96 loads it from
 //! the models folder. A scripted engine stands in for it in
-//! the tests of the rest of the chain (feature `mock`). The end of utterance
-//! and `voice.final` are JAR-97.
+//! the tests of the rest of the chain (feature `mock`). The [`Endpointer`]
+//! decides the end of each utterance and gives its `voice.final` (JAR-97).
 
+mod endpoint;
 mod model;
 mod ports;
 #[cfg(any(test, feature = "mock"))]
 mod scripted;
 mod transducer;
 
+pub use endpoint::{Block, EndpointSettings, Endpointer};
 pub use model::{STT_MODEL_ID, TransducerFiles, TransducerSettings};
 pub use ports::{SttEngine, SttError, Transcript};
 #[cfg(any(test, feature = "mock"))]
