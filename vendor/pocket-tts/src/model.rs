@@ -121,7 +121,8 @@ pub struct TtsModel<Q: CpuBackend> {
     pub config: Config,
     pub origin: Origin,
     model: TTSModel<Q>,
-    #[expect(
+    // Jarvis: `allow`, not `expect`: Rust 1.92 (the MSRV) does not report this field as dead.
+    #[allow(
         dead_code,
         reason = "Jarvis: cloning from a recording is left out of this copy"
     )]

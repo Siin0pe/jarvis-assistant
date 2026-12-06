@@ -38,4 +38,4 @@ To update a folder: copy the new upstream commit over it, apply the changes belo
   - **`tokenizer.rs`** reads `tokenizer.json` only (Hugging Face `tokenizers`). The SentencePiece `.model` of community models, which builds C++, is left out.
   - **`model.rs`**:
     - Cloning a voice from a recording is left out: it needs the gated weights and an audio decoder. `get_state_for_audio_prompt` loads voice states only, predefined or exported.
-    - The code this leaves unused is marked `#[expect(dead_code)]`.
+    - The code this leaves unused is marked `#[expect(dead_code)]`, or `#[allow(dead_code)]` for the `encoder` field, which Rust 1.92 does not report as dead.

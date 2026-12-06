@@ -86,7 +86,7 @@ JAR-86 had rejected Pocket TTS because sherpa-onnx 2.0.3 runs it slower than rea
   - « Pocket TTS by Kyutai, CC BY 4.0 » for the weights;
   - « VCTK Corpus, speaker p303, by CSTR, University of Edinburgh (Christophe Veaux, Junichi Yamagishi, Kirsten MacDonald), CC BY 4.0 » for azelma, whose state is derived from that recording.
 
-  estelle (CC0) and the code (MIT, its copyright notice kept if code is vendored) ask for nothing more. Kyutai's prohibited uses apply: no impersonation, and no generated audio passed off as a real person's recording.
+  estelle (CC0) and the code (MIT and Apache-2.0, whose license files `vendor/` keeps) ask for nothing more. Kyutai's prohibited uses apply: no impersonation, and no generated audio passed off as a real person's recording.
 - `jarvis-bench tts --engine kyutai-pocket` measures the voices through the vendored code and the voice's sentence queue, as the engine of `jarvis-voice` will run them.
 - `models.lock` lists the two Pocket voices **after** Coqui VITS until `jarvis-voice` runs them (the ticket that follows JAR-123, then JAR-99 and JAR-100). French therefore keeps a voice the build runs, and English gets « voice unavailable » at start instead of « no voice ». The PR that adds the engine moves them first and removes VITS from the voices.
 - **`jarvis-voice` runs VITS only** (`SherpaLoader`). The Pocket engine is a new adapter of the `VoiceLoader` port, not a configuration of sherpa-onnx.

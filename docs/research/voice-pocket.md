@@ -68,7 +68,7 @@ None of this exists upstream today.
 - Released binaries target x86-64-v3 (AVX2). Kyutai's [PR #430](https://github.com/kyutai-labs/pocket-tts/pull/430) adds `-v2` builds for older CPUs: « `--quantize` is slower there (xn picks its int8 kernels at compile time), the default f32 mode is not ».
 - Limits for Jarvis:
   - The crate is a program (`publish = false`), not a library.
-  - The model depends on a git fork, which `deny.toml` refuses (`allow-git = []`).
+  - The model depends on a git fork, which `deny.toml` refuses (`allow-git = []`). Jarvis vendors both instead (ADR-0042).
   - The SentencePiece tokenizer of community models needs CMake and a C++ compiler; the `tokenizers` one of Kyutai's models does not.
 - **On the reference machine:**
   - Built with `target-cpu=native` (Ivy Bridge: AVX without AVX2), `--quantize` dies of `Illegal instruction` at the first request.
@@ -123,15 +123,19 @@ For comparison, from ADR-0032 (JAR-86, at rest): Coqui VITS CSS10, French, 102/5
 
 Artifacts (not in the repository): `<data>/reports/jar-123-pocket/` (`campaign.log`, one folder per run with the WAVs and `report.json`, `asr/reports/` for Parakeet). The two scripts are next to it: `pocket-bench.py` (Python package) and `pocket-http-bench.py` with `pocket-campaign.sh` (Rust port).
 
+## Through Jarvis's sentence queue
+
+The port's model code and the `ptts` crate are vendored in `vendor/` (ADR-0042) and behind `jarvis-bench tts --engine kyutai-pocket`. That command runs them through the voice's `Speaker` and `TtsEngine` port, as `jarvis-voice` will. A first run on the reference machine (5 answers, French estelle and English azelma, f32 chosen automatically for lack of AVX2, 4 threads) loads both voices in 6.2 s and peaks at 1,286 MiB for the two models.
+
+Its timings are not a measure: other builds held the machine at a load average of 16 to 22, so the real-time factor was 2.2 and the first sound about 3 s. The engine's figures are to be measured again on a quiet machine, with the engine of `jarvis-voice`.
+
+Through the queue, a sentence is spoken once it is wholly generated: the `TtsEngine` port takes a whole sentence. The frame-by-frame streaming above would need a port that streams.
+
 ## What Jarvis needs next
 
-- **An engine `pocket` in `jarvis-voice` (JAR-99, JAR-100).** It is not a small change, whichever way:
-  - Through sherpa-onnx, the export and the C++ patch above.
-  - Through Kyutai's model code, a dependency that `deny.toml` refuses today. Possible ways around it:
-    - an `allow-git` entry for the pinned fork;
-    - vendoring the fork's model code (MIT OR Apache-2.0) in a workspace crate;
-    - waiting for xn-ptts to merge Pocket's support and publish it.
+- **An engine `pocket` in `jarvis-voice`**, the ticket after JAR-123: an adapter of the `VoiceLoader` port over the vendored code, as `jarvis-bench`'s `kyutai` module does. It then lists the Pocket voices first in `models.lock` and removes VITS from the voices.
 - **Until then**, `models.lock` lists the two Pocket voices after Coqui VITS:
   - French keeps a voice the build runs;
   - English gets « voice unavailable » at start (`VoiceSetupError::Engine`), as it got « no voice » before.
-- **Precision on the reference machine.** The decision says int8 everywhere. On a CPU without AVX2, fp32 is faster: 1.11 against 1.51 for French. The engine could choose by CPU, int8 only where AVX2 is present. That choice is for the human.
+- **int8 on machines with AVX2** needs a release built for `x86-64-v3`, since xn chooses its int8 kernels at compile time (ADR-0042, point 4): a packaging choice for JAR-35 to JAR-37.
+- **The `paste` advisory** (RUSTSEC-2024-0436, unmaintained), pulled in by `pulp` and `tokenizers`, needs an exception in `deny.toml` that the human has to agree to.
