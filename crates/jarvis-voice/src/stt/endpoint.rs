@@ -25,12 +25,15 @@ use tracing::debug;
 
 use super::language::LanguageGuess;
 use super::model::TransducerSettings;
-use super::ports::{SttEngine, SttError, Transcript};
+use super::ports::{SttEngine, SttError};
 use super::short::ShortTake;
 use crate::answer::JarvisVoice;
 use crate::silero::SileroVadSettings;
 use crate::speech::SpeechEvent;
 use crate::vad::{SAMPLE_RATE, samples_in};
+use utterance::{Limits, Utterance};
+
+mod utterance;
 
 /// The silences that end an utterance.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -107,17 +110,6 @@ impl EndpointSettings {
     }
 }
 
-/// [`EndpointSettings`] in samples at [`SAMPLE_RATE`].
-#[derive(Debug, Clone, Copy)]
-struct Limits {
-    /// `end_silence`, then `detector_start` for a start not yet reported.
-    end_wait: u64,
-    silence_without_text: u64,
-    max_utterance: u64,
-    detector_silence: u64,
-    detector_start: u64,
-}
-
 /// One block of the microphone's audio, as the listening thread read it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Block<'a> {
@@ -132,83 +124,6 @@ pub struct Block<'a> {
     /// the listening thread's clock: the instant of its last sample. The
     /// instant of any other sample is counted back from it.
     pub read_at_ms: u64,
-}
-
-/// The utterance under way.
-#[derive(Debug, Clone, Default)]
-struct Utterance {
-    /// Where its first speech starts, once the detector heard one.
-    start: Option<u64>,
-    /// Where the audio fed for it started: after the previous utterance.
-    opened: u64,
-    /// Whether the detector hears speech.
-    speaking: bool,
-    /// Where the last speech ended, the detector's own silence taken off.
-    speech_end: Option<u64>,
-    /// Where the text last changed.
-    text_at: Option<u64>,
-    /// Final texts the recognizer gave, in order. Its own endpoint rules
-    /// (sherpa-onnx's, with the same silences) may end a segment in a pause
-    /// the speech detector does not count as an end, so a final transcript
-    /// is a segment here, joined to the next one.
-    finals: Vec<String>,
-    /// The partial text after them.
-    partial: String,
-    /// The last language the recognizer gave.
-    lang: Option<Lang>,
-    /// Whether its speech was already transcribed again on its own.
-    short_tried: bool,
-}
-
-impl Utterance {
-    fn opened_at(position: u64, speaking: bool) -> Self {
-        Self {
-            start: speaking.then_some(position),
-            opened: position,
-            speaking,
-            ..Self::default()
-        }
-    }
-
-    fn has_text(&self) -> bool {
-        !self.finals.is_empty() || !self.partial.is_empty()
-    }
-
-    fn take(&mut self, transcript: Transcript, at: u64) {
-        if transcript.lang.is_some() {
-            self.lang = transcript.lang;
-        }
-        if transcript.text.is_empty() {
-            return;
-        }
-        self.text_at = Some(at);
-        if transcript.is_final {
-            self.partial.clear();
-            self.finals.push(transcript.text);
-        } else {
-            self.partial = transcript.text;
-        }
-    }
-
-    fn hear(&mut self, event: SpeechEvent, limits: &Limits) {
-        match event {
-            // `from` reaches `pre_speech` back for the audio; the speech
-            // itself began about `min_speech` before it was noticed.
-            SpeechEvent::Start { detected_at, .. } => {
-                self.speaking = true;
-                self.start.get_or_insert(
-                    detected_at
-                        .saturating_sub(limits.detector_start)
-                        .max(self.opened),
-                );
-            }
-            SpeechEvent::End { at } => {
-                self.speaking = false;
-                let start = self.start.unwrap_or(self.opened);
-                self.speech_end = Some(at.saturating_sub(limits.detector_silence).max(start));
-            }
-        }
-    }
 }
 
 /// How an utterance ends.
@@ -269,6 +184,12 @@ impl<E: SttEngine> Endpointer<E> {
         })
     }
 
+    /// The user's language changed (`CoreSettings::language`): given to a
+    /// transcript that does not tell its own, and to a short answer.
+    pub const fn set_language(&mut self, lang: Lang) {
+        self.language.set_fallback(lang);
+    }
+
     /// Recovers short answers said alone while the voice is as `voice`
     /// says: speech that ends with no text is transcribed again on its own,
     /// and gives `voice.final` with the answer's word when it says one that
@@ -309,15 +230,7 @@ impl<E: SttEngine> Endpointer<E> {
     /// the partial text that follows them.
     #[must_use]
     pub fn heard(&self) -> String {
-        let u = &self.utterance;
-        let mut text = u.finals.join(" ");
-        if !u.partial.is_empty() {
-            if !text.is_empty() {
-                text.push(' ');
-            }
-            text.push_str(&u.partial);
-        }
-        text
+        self.utterance.text()
     }
 
     /// The recognizer it feeds.

@@ -267,7 +267,7 @@ mod tests {
     fn a_restart_drops_the_speech_the_microphone_never_heard() {
         let (mut writer, mut echo) = canceller(Duration::from_millis(100));
         // Jarvis spoke while the microphone was closed.
-        writer.push(&[0.1; 16_000]);
+        writer.push(&vec![0.1; 16_000]);
         echo.restart();
         let mut out = Vec::new();
         let mic = ramp(512);

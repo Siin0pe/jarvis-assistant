@@ -19,6 +19,8 @@ pub(super) enum Command {
     Device(Option<String>),
     /// `CoreSettings::echo_cancellation`.
     EchoCancellation(bool),
+    /// `CoreSettings::language`, for a transcript that does not tell its own.
+    Language(Lang),
     /// A sentence given to the voice (`VoiceLink::speak`): its echo may come.
     Said {
         /// Its turn.

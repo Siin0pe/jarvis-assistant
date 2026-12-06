@@ -89,10 +89,11 @@ async fn wake_ask_hear_follow_up_and_cut() {
         }
     );
 
-    // A request, answered aloud.
+    // A request, answered: its last sentence still sounds once the turn
+    // has ended.
     let first = request(&mut s, "Quelle heure est-il ?").await;
-    let mut seen = sounds(&mut s, &first).await;
-    seen.extend(until_ended(&mut s.events, &first).await);
+    let mut seen = until_ended(&mut s.events, &first).await;
+    seen.extend(sounds(&mut s, &first).await);
     s.voice.emit(VoiceEvent::TtsEnded {
         turn_id: first.clone(),
     });
@@ -104,7 +105,7 @@ async fn wake_ask_hear_follow_up_and_cut() {
     );
     all_of_turn(&seen, &first);
     let spoken: Vec<String> = s.voice.spoken().into_iter().map(|s| s.1).collect();
-    assert_eq!(spoken.concat(), "Il est 9 h 30. Bonne journée.");
+    assert_eq!(spoken, ["Il est 9 h 30.", "Bonne journée."]);
     assert_eq!(s.voice.ended(), vec![first.clone()]);
 
     // A follow-up, without the wake word: Jarvis just spoke.

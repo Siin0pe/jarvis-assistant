@@ -89,7 +89,7 @@ struct State {
     device: Option<String>,
     voices: BTreeMap<Lang, String>,
     echo_cancellation: bool,
-    /// The language of the settings, read at start.
+    /// The language of the settings.
     lang: Lang,
     /// A `configure` came: its values win over the start's settings.
     configured: bool,
@@ -133,8 +133,9 @@ impl VoiceServiceClient {
     pub async fn start(&self, settings: &CoreSettings) -> VoiceHealth {
         {
             let mut state = self.state.lock();
-            state.lang = settings.language;
             if !state.configured {
+                self.sensitivity.configure(settings);
+                state.lang = settings.language;
                 state.device.clone_from(&settings.input_device);
                 state.voices.clone_from(&settings.voices);
                 state.echo_cancellation = settings.echo_cancellation;
@@ -144,7 +145,6 @@ impl VoiceServiceClient {
         let state = Arc::clone(&self.state);
         let events = self.events.clone();
         let levels = self.levels.clone();
-        self.sensitivity.configure(settings);
         let sensitivity = self.sensitivity.clone();
         let health = tokio::task::spawn_blocking(move || {
             open(parts.as_ref(), &state, &levels, sensitivity, events)
@@ -396,6 +396,12 @@ impl VoiceLink for VoiceServiceClient {
                 state.echo_cancellation = settings.echo_cancellation;
                 if let Some(listening) = &state.listening {
                     listening.send(Command::EchoCancellation(settings.echo_cancellation));
+                }
+            }
+            if state.lang != settings.language {
+                state.lang = settings.language;
+                if let Some(listening) = &state.listening {
+                    listening.send(Command::Language(settings.language));
                 }
             }
             state.voices.clone_from(&settings.voices);

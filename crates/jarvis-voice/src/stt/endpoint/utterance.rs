@@ -1,0 +1,108 @@
+//! The utterance under way and the limits that end it, in samples: the
+//! endpointer's state, apart from its rules.
+
+use jarvis_protocol::Lang;
+
+use crate::speech::SpeechEvent;
+use crate::stt::ports::Transcript;
+
+/// [`EndpointSettings`](super::EndpointSettings) in samples at
+/// [`SAMPLE_RATE`](crate::vad::SAMPLE_RATE).
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Limits {
+    /// `end_silence`, then `detector_start` for a start not yet reported.
+    pub(super) end_wait: u64,
+    pub(super) silence_without_text: u64,
+    pub(super) max_utterance: u64,
+    pub(super) detector_silence: u64,
+    pub(super) detector_start: u64,
+}
+
+/// The utterance under way.
+#[derive(Debug, Clone, Default)]
+pub(super) struct Utterance {
+    /// Where its first speech starts, once the detector heard one.
+    pub(super) start: Option<u64>,
+    /// Where the audio fed for it started: after the previous utterance.
+    pub(super) opened: u64,
+    /// Whether the detector hears speech.
+    pub(super) speaking: bool,
+    /// Where the last speech ended, the detector's own silence taken off.
+    pub(super) speech_end: Option<u64>,
+    /// Where the text last changed.
+    pub(super) text_at: Option<u64>,
+    /// Final texts the recognizer gave, in order. Its own endpoint rules
+    /// (sherpa-onnx's, with the same silences) may end a segment in a pause
+    /// the speech detector does not count as an end, so a final transcript
+    /// is a segment here, joined to the next one.
+    pub(super) finals: Vec<String>,
+    /// The partial text after them.
+    pub(super) partial: String,
+    /// The last language the recognizer gave.
+    pub(super) lang: Option<Lang>,
+    /// Whether its speech was already transcribed again on its own.
+    pub(super) short_tried: bool,
+}
+
+impl Utterance {
+    pub(super) fn opened_at(position: u64, speaking: bool) -> Self {
+        Self {
+            start: speaking.then_some(position),
+            opened: position,
+            speaking,
+            ..Self::default()
+        }
+    }
+
+    /// Its final pieces, then the partial text that follows them.
+    pub(super) fn text(&self) -> String {
+        let mut text = self.finals.join(" ");
+        if !self.partial.is_empty() {
+            if !text.is_empty() {
+                text.push(' ');
+            }
+            text.push_str(&self.partial);
+        }
+        text
+    }
+
+    pub(super) fn has_text(&self) -> bool {
+        !self.finals.is_empty() || !self.partial.is_empty()
+    }
+
+    pub(super) fn take(&mut self, transcript: Transcript, at: u64) {
+        if transcript.lang.is_some() {
+            self.lang = transcript.lang;
+        }
+        if transcript.text.is_empty() {
+            return;
+        }
+        self.text_at = Some(at);
+        if transcript.is_final {
+            self.partial.clear();
+            self.finals.push(transcript.text);
+        } else {
+            self.partial = transcript.text;
+        }
+    }
+
+    pub(super) fn hear(&mut self, event: SpeechEvent, limits: &Limits) {
+        match event {
+            // `from` reaches `pre_speech` back for the audio; the speech
+            // itself began about `min_speech` before it was noticed.
+            SpeechEvent::Start { detected_at, .. } => {
+                self.speaking = true;
+                self.start.get_or_insert(
+                    detected_at
+                        .saturating_sub(limits.detector_start)
+                        .max(self.opened),
+                );
+            }
+            SpeechEvent::End { at } => {
+                self.speaking = false;
+                let start = self.start.unwrap_or(self.opened);
+                self.speech_end = Some(at.saturating_sub(limits.detector_silence).max(start));
+            }
+        }
+    }
+}

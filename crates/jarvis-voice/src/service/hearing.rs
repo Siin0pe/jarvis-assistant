@@ -125,6 +125,11 @@ impl Hearing {
         })
     }
 
+    /// The user's language changed.
+    pub(super) const fn set_language(&mut self, lang: Lang) {
+        self.endpointer.set_language(lang);
+    }
+
     /// Jarvis is given `text` to say for `turn_id` (`VoiceLink::speak`).
     pub(super) fn said(&mut self, turn_id: &TurnId, text: &str, lang: Lang, now: Instant) {
         self.said_lang = lang;

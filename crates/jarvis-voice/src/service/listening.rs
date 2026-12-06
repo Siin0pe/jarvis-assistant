@@ -343,6 +343,11 @@ impl Thread {
                     canceller.set_enabled(enabled);
                 }
             }
+            Command::Language(lang) => {
+                if let Some(hearing) = self.hearing.as_mut() {
+                    hearing.set_language(lang);
+                }
+            }
             Command::Said {
                 turn_id,
                 text,

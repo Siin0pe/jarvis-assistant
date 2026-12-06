@@ -68,6 +68,11 @@ const T0: u64 = 1_700_000_000_000;
 /// speech (fed from 1.2 s before it), one more every 200 ms, and no end of
 /// its own.
 fn rig(text: &str, lang: Lang) -> Rig {
+    rig_in(text, Some(lang))
+}
+
+/// [`rig`], the recognizer giving `lang`, `None` for none.
+fn rig_in(text: &str, lang: Option<Lang>) -> Rig {
     let detector = SpeechDetector::new(
         Loud,
         &SpeechDetectorSettings {
@@ -81,7 +86,7 @@ fn rig(text: &str, lang: Lang) -> Rig {
         inner: ScriptedStt::new(
             vec![ScriptedUtterance {
                 text: text.to_owned(),
-                lang: Some(lang),
+                lang,
                 silence_before: Duration::from_millis(1_300),
             }],
             Duration::from_millis(200),
@@ -239,4 +244,15 @@ fn a_request_said_in_one_breath_with_the_wake_word_is_heard() {
     let mut events = rig.read(700, true, true);
     events.extend(rig.read(3_000, false, true));
     assert_eq!(texts(&events), ["final: attends une seconde"]);
+}
+
+#[test]
+fn a_changed_language_is_given_to_a_transcript_that_tells_none() {
+    let mut rig = rig_in("ok", None);
+    rig.hearing.set_language(Lang::En);
+    let events = rig.utterance(true);
+    assert!(
+        matches!(&events[..], [VoiceEvent::Final { lang: Lang::En, .. }]),
+        "{events:?}"
+    );
 }

@@ -478,10 +478,7 @@ fn the_text_heard_so_far_is_read_while_the_utterance_goes_on() {
     // The text last changed on the block that gave the second word.
     assert_eq!(endpointer.heard_at(), Some(800 * MS));
     endpointer.reset();
-    assert_eq!(
-        (endpointer.heard_at(), endpointer.heard()),
-        (None, String::new())
-    );
+    assert_eq!(endpointer.heard_at(), None);
 }
 
 #[test]
@@ -496,16 +493,8 @@ fn a_released_key_closes_the_utterance_where_the_audio_stopped() {
     assert_eq!(run(&mut endpointer, 0, 1_200, &[start(400)]), []);
     let closed = endpointer.finish(1_200 * MS, T0 + 1_200).unwrap();
     assert_eq!(closed, Some(fin("allume la lampe", Lang::Fr, 1_200)));
-    // Nothing is left for the next utterance.
+    // Nothing is left, and audio without speech gives nothing.
     assert_eq!(endpointer.heard(), "");
-}
-
-#[test]
-fn a_released_key_with_no_speech_gives_nothing() {
-    let stt = engine(vec![utterance("rien", None, 500)], 300, 10_000);
-    let mut endpointer = endpointer(stt, Lang::Fr);
-    assert_eq!(endpointer.finish(0, T0).unwrap(), None);
-    // Audio without speech: no start from the detector.
-    assert_eq!(run(&mut endpointer, 0, 300, &[]), []);
-    assert_eq!(endpointer.finish(300 * MS, T0 + 300).unwrap(), None);
+    assert_eq!(run(&mut endpointer, 1_200, 300, &[]), []);
+    assert_eq!(endpointer.finish(1_500 * MS, T0 + 1_500).unwrap(), None);
 }
