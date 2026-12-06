@@ -111,6 +111,15 @@ class TrainingTests(unittest.TestCase):
         self.assertEqual(lr[53], 1.0)
         self.assertLess(lr[99], 0.01)
 
+    def test_each_class_keeps_its_share_of_the_loss_whatever_the_mix(self):
+        # 50 positives among 1,124 examples: with the class weights, the positives still carry 1 / (1 + w).
+        for n_pos, n_neg in ((50, 1074), (5, 300), (120, 8)):
+            y = torch.cat([torch.ones(n_pos), torch.zeros(n_neg)])
+            w = train.class_weights(y, 30.0)
+            share = float(w[y == 1].sum() / w.sum())
+            self.assertAlmostEqual(share, 1 / 31, places=5)
+            self.assertAlmostEqual(float(w.mean()), 1.0, places=5)
+
     def test_a_wake_counts_once_within_the_refractory_time(self):
         scores = np.zeros(100)
         scores[[10, 11, 12, 25, 26, 27, 60]] = 0.9
@@ -124,6 +133,8 @@ class TrainingTests(unittest.TestCase):
         ]
         self.assertEqual(train.best(history)["recall"], 0.85)
         self.assertEqual(train.best(history[:1])["recall"], 0.99)
+        collapsed = {"recall": 0.0, "false_wakes_per_hour": 0.0}
+        self.assertEqual(train.best([collapsed, history[0]])["recall"], 0.99)
 
     def test_training_separates_two_classes_and_exports(self):
         import onnxruntime as ort
@@ -171,7 +182,7 @@ class TrainingTests(unittest.TestCase):
     def test_the_verifier_learns_the_humans_windows_and_exports(self):
         import onnxruntime as ort
 
-        import personal
+        import verifier
 
         rng = np.random.default_rng(6)
         with tempfile.TemporaryDirectory() as tmp:
@@ -182,7 +193,7 @@ class TrainingTests(unittest.TestCase):
             np.save(f / "personal_negative_train.npy", (rng.normal(size=(60, 16, 96)) - 1).astype(np.float32))
             np.save(f / "background_train.npy", (rng.normal(size=(300, 16, 96)) - 1).astype(np.float16))
             out = data / "model" / "jarvis-verifier.onnx"
-            report = personal.train_verifier(data, out, steps=200)
+            report = verifier.train_verifier(data, out, steps=200)
             self.assertGreater(report["train_positive_accepted"], 0.95)
             self.assertLess(report["train_negative_accepted"], 0.05)
             session = ort.InferenceSession(str(out), providers=["CPUExecutionProvider"])

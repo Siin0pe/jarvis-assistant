@@ -11,6 +11,10 @@ batch with fewer than 128 of them is carried over.
 
 The human's recordings, once prepared (`personal.py`), join every batch (`PERSONAL_BATCH`).
 
+One difference in the loss: the negative weight multiplies the negatives' mean loss against the
+positives' mean (`class_weights`), not each negative example. openWakeWord's per-example weight
+made every model here score every window under 0.5 (recall 0) within a few hundred steps.
+
 Differences, for want of data: the background batch comes from the downloaded speech and music
 (`background_train.npy`) instead of ACAV100M, which is non-commercial; and instead of averaging the
 best checkpoints, the one kept has the best recall among those under the false wake target (else
@@ -41,7 +45,17 @@ PERSONAL_BATCH = {"personal_positive": 10, "personal_negative": 10}
 """Added to each batch when the human's recordings are prepared (`personal.py`): about 40 training takes
 against 1,634 synthetic clips, so each real take is drawn about eight times as often as a synthetic one."""
 LR = 1e-4
-MAX_NEGATIVE_WEIGHT = 1500
+MAX_NEGATIVE_WEIGHT = 100
+"""Top of the negatives' weight against the positives' (`class_weights`), reached at the end of the
+first sequence. Measured on JAR-89's data, 1,500 steps on CPU (2026-12-06):
+
+| Weight | Recall (held-out) | False wakes per hour |
+|---|---|---|
+| 30 | 0.63 | 39 |
+| 100 | 0.51 | 19 |
+| 300 or more | 0 (collapsed) | 0 |
+
+openWakeWord's 1,500 is per example, in a loss of another form."""
 TARGET_FALSE_WAKES_PER_HOUR = 0.2
 THRESHOLD = 0.5
 """Proposed defaults from openWakeWord's `custom_model.yml` (`target_false_positives_per_hour`) and its
@@ -197,6 +211,23 @@ def evaluate(model, sets: Sets, final: bool = False) -> dict:
     }
 
 
+def class_weights(y, negative_weight: float):
+    """Each class's mean loss, the negatives' times `negative_weight`, as per-example weights.
+
+    openWakeWord weighs each negative example by up to 1,500 against 1 for a positive. With 50
+    positives among about 1,100 examples, the positives then carry under 1/5,000 of the loss, and on
+    these data the model put every window under 0.5 within a few hundred steps, recall 0, whatever
+    the activation (measured with ReLU and LeakyReLU, 1,500 steps, 2026-12-06). Weighing class means
+    keeps the positives' share whatever the batch's mix.
+    """
+    import torch
+
+    n = len(y)
+    pos = (y == 1).sum().clamp(min=1)
+    neg = (y == 0).sum().clamp(min=1)
+    return torch.where(y == 1, n / pos, negative_weight * n / neg) / (1 + negative_weight)
+
+
 def sequence(model, optimizer, sets, rng, steps, lr, max_negative_weight, first: bool, history: list) -> None:
     """One of openWakeWord's training sequences, recording each validation in `history`."""
     import torch
@@ -218,7 +249,7 @@ def sequence(model, optimizer, sets, rng, steps, lr, max_negative_weight, first:
         if sum(len(h) for h in held_y) >= 128:
             xb, yb = torch.cat(held_x), torch.cat(held_y)
             held_x, held_y = [], []
-            w = torch.where(yb == 1, torch.ones_like(yb), torch.full_like(yb, float(weights[step])))
+            w = class_weights(yb, float(weights[step]))
             optimizer.zero_grad()
             torch.nn.functional.binary_cross_entropy(model(xb).squeeze(1), yb, w).backward()
             optimizer.step()
@@ -232,14 +263,24 @@ def sequence(model, optimizer, sets, rng, steps, lr, max_negative_weight, first:
 
 
 def best(history: list) -> dict:
-    """The best recall under the false wake target, else the fewest false wakes."""
-    under = [h for h in history if h["false_wakes_per_hour"] <= TARGET_FALSE_WAKES_PER_HOUR]
+    """The best recall under the false wake target, else the fewest false wakes; a checkpoint that
+    wakes on nothing (recall 0) is never under the target, it has collapsed."""
+    under = [h for h in history if h["false_wakes_per_hour"] <= TARGET_FALSE_WAKES_PER_HOUR and h["recall"] > 0]
     if under:
         return max(under, key=lambda h: (h["recall"], -h["false_wakes_per_hour"]))
-    return min(history, key=lambda h: (h["false_wakes_per_hour"], -h["recall"]))
+    awake = [h for h in history if h["recall"] > 0] or history
+    return min(awake, key=lambda h: (h["false_wakes_per_hour"], -h["recall"]))
 
 
-def run(data: Path, out: Path, steps: int, threads: int, seed: int, device: str = "cpu") -> dict:
+def run(
+    data: Path,
+    out: Path,
+    steps: int,
+    threads: int,
+    seed: int,
+    device: str = "cpu",
+    max_negative_weight: float = MAX_NEGATIVE_WEIGHT,
+) -> dict:
     """Trains, exports `out` (ONNX: input (batch, 16, 96) → score (batch, 1)) and writes its report next to it."""
     import torch
 
@@ -252,7 +293,7 @@ def run(data: Path, out: Path, steps: int, threads: int, seed: int, device: str 
     optimizer = torch.optim.Adam(model.parameters(), lr=LR)
     history: list[dict] = []
     wall, cpu = time.time(), time.process_time()
-    lr, negative_weight = LR, MAX_NEGATIVE_WEIGHT
+    lr, negative_weight = LR, max_negative_weight
     for k, n in enumerate((steps, steps // 10, steps // 10)):
         if k > 0:
             lr /= 10
@@ -281,6 +322,7 @@ def run(data: Path, out: Path, steps: int, threads: int, seed: int, device: str 
         "steps": [steps, steps // 10, steps // 10],
         "threads": threads,
         "device": device,
+        "max_negative_weight": max_negative_weight,
         "seed": seed,
         "seconds": seconds,
         "train_windows": {k: len(v) for k, v in sets.train.items()},

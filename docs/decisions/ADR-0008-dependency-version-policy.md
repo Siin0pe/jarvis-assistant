@@ -1,6 +1,6 @@
 # ADR-0008: Dependency version policy
 
-- Status: Accepted; the Tauri version alignment rules superseded by [ADR-0011](ADR-0011-tauri-version-alignment.md)
+- Status: Accepted; the Tauri version alignment rules superseded by [ADR-0011](ADR-0011-tauri-version-alignment.md); an exception for `ort` and `ort-sys` (release candidates) proposed in [ADR-0040](ADR-0040-ort-release-candidate-for-the-wake-word.md)
 - Date: 2026-12-03
 - Tickets: JAR-1, JAR-3
 
