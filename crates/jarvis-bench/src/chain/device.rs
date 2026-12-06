@@ -255,10 +255,18 @@ mod tests {
         // still sounds.
         let returned = started.elapsed();
         assert!(returned >= Duration::from_millis(250), "{returned:?}");
-        std::thread::sleep(Duration::from_millis(100));
+        std::thread::sleep(Duration::from_millis(600));
         let end = device.last_sound().unwrap().duration_since(started);
+        // Lower bounds only, and an upper one of the right order of size:
+        // a loaded macOS runner wakes the render thread late, so the device
+        // plays slower than real time, and the sound ended 130 ms after
+        // `play` returned with a 20 ms buffer (JAR-123's CI).
         assert!(
-            end >= Duration::from_millis(290) && end <= returned + Duration::from_millis(100),
+            end >= Duration::from_millis(290) && end >= returned,
+            "sound ended {end:?} after the start, play returned at {returned:?}"
+        );
+        assert!(
+            end <= returned + Duration::from_millis(500),
             "sound ended {end:?} after the start, play returned at {returned:?}"
         );
     }

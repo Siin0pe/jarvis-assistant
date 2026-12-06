@@ -361,6 +361,54 @@ mod tests {
         assert!(sherpa_settings(&args).is_err(), "« x » is no speaker id");
     }
 
+    #[test]
+    fn a_kokoro_voice_speaks_english_and_only_it_takes_lexicons() {
+        let parse = |extra: &[&str]| {
+            let mut args = vec![
+                "jarvis-bench",
+                "tts",
+                "--answers",
+                "a.jsonl",
+                "--out",
+                "out",
+                "--model",
+                "models/kokoro",
+            ];
+            args.extend_from_slice(extra);
+            let Command::Tts(args) = Cli::try_parse_from(args).unwrap().command else {
+                panic!("tts command");
+            };
+            sherpa_settings(&args)
+        };
+        let english = parse(&[
+            "--engine",
+            "kokoro",
+            "--voice",
+            "en=3",
+            "--lexicon",
+            "x.txt",
+        ])
+        .unwrap()
+        .unwrap();
+        assert_eq!(
+            english.model,
+            jarvis_bench::tts::sherpa::Model::Kokoro {
+                speaker: 3,
+                extra_lexicons: vec![std::path::PathBuf::from("x.txt")],
+            }
+        );
+        assert!(parse(&["--engine", "kokoro", "--voice", "fr=3"]).is_err());
+        assert!(parse(&["--engine", "kokoro", "--voice", "en=x"]).is_err());
+        assert!(
+            parse(&["--engine", "vits", "--voice", "en=0", "--lexicon", "x.txt"]).is_err(),
+            "a lexicon for another voice would be ignored"
+        );
+        assert!(
+            parse(&["--lexicon", "x.txt"]).is_err(),
+            "nor the fake voice"
+        );
+    }
+
     /// A run that would measure nothing, or report a niceness Linux does
     /// not apply (it stops at 19), is refused.
     #[test]
