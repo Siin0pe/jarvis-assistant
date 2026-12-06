@@ -3,12 +3,17 @@
 //! the [`WakeModel`] port, run only on the utterances the speech detector
 //! finds ([`WakeListener`]), and judged with the user's sensitivity
 //! ([`WakeSensitivity`], `CoreSettings::wake_threshold`), which `configure`
-//! changes without a restart ([`SharedSensitivity`]).
+//! changes without a restart ([`SharedSensitivity`]). Once it fires, the
+//! transcript of the audio around it says whether Jarvis was called or only
+//! spoken of ([`Addressing`], JAR-95): only a call is to emit `voice.wake`
+//! (the listening thread applies it, JAR-111).
 //!
-//! Layers, from the leaves: `sensitivity` and `features` import no sibling;
+//! Layers, from the leaves: `sensitivity`, `features` and `address` (a pure
+//! rule on text) import no sibling;
 //! `ports` holds the port and its errors; `listener` uses the port;
 //! `runtime` and `openwakeword` are the edge that names `ort`.
 
+mod address;
 mod features;
 mod listener;
 mod openwakeword;
@@ -16,6 +21,7 @@ mod ports;
 mod runtime;
 mod sensitivity;
 
+pub use address::{Addressing, REQUEST_CHARS, REQUEST_CHARS_AT_HEAD};
 pub use listener::{WakeDetected, WakeListener};
 pub use openwakeword::{OpenWakeWord, WAKE_FEATURES_MODEL_ID, WAKE_WORD_MODEL_ID, WakeWordFiles};
 pub use ports::{WakeError, WakeModel};

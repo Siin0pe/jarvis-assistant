@@ -1,0 +1,229 @@
+//! The words the call rule reads around « Jarvis », French and English
+//! together, case folded and without accents (`crate::words::fold`).
+//!
+//! The two languages share one list each: a transcript's language comes
+//! from the recognizer, which can be wrong on a short phrase (JAR-98), and
+//! no word of one list changes meaning in the other at the place the rule
+//! reads it. Ported from Kobi's `mot_cle.rs` (KOB-168, KOB-179, KOB-237),
+//! which wrote the French lists against Nemotron's transcripts on this
+//! machine; the English lists follow the same roles.
+
+/// Spellings of the name a recognizer writes, once repeated letters are
+/// reduced (« Jarvisse » is `jarvise`), after `j` or `dj` and `arv`:
+/// « Jarvis », « Jarvisse » (the French spelling of the wake word data,
+/// JAR-89), « Jarvi » (how the French voices said « Jarvis », JAR-89),
+/// « Jarvys », « Jarviz », « Jarvie ».
+pub(super) const NAME_ENDINGS: &[&str] = &["i", "is", "ise", "iz", "y", "ys", "ie", "ix", "ice"];
+
+/// Spellings Parakeet gives a half-heard « Jarvis » (JAR-91's checked
+/// takes): real words or names elsewhere, so they count only where a call
+/// stands, first in the sentence and followed by a comma. « J'arrive » and
+/// « Gervais » are never the name: they are what the wake word must learn
+/// to ignore (`docs/research/wakeword-data.md`).
+pub(super) const HEARD: &[&str] = &["javis", "charvis", "tavis"];
+
+/// Short words a recognizer glues before the name (« Heyjarvis »,
+/// « Okjarvis », Kobi's KOB-179 for its own name).
+pub(super) const GLUED: &[&str] = &[
+    "hey", "he", "eh", "ok", "oke", "okay", "okei", "oui", "et", "dis", "di", "yo",
+];
+
+/// Short words that may stand before a call without making it a mention:
+/// « Euh, dis Jarvis… », « Hey Jarvis », « OK Jarvis ». Any spelling of
+/// « oui » or « non » (`ShortAnswer`) counts too (« Ouais Jarvis »).
+pub(super) const INTERJECTIONS: &[&str] = &[
+    // French (Kobi's list).
+    "euh",
+    "eh",
+    "he",
+    "hey",
+    "ho",
+    "oh",
+    "ah",
+    "bah",
+    "ben",
+    "bon",
+    "alors",
+    "oui",
+    "non",
+    "ok",
+    "okay",
+    "dis",
+    "dites",
+    "moi",
+    "allo",
+    "salut",
+    "bonjour",
+    "bonsoir",
+    "coucou",
+    "tiens",
+    "ecoute",
+    "pardon",
+    "hm",
+    "hmm",
+    "mais",
+    "et",
+    "donc",
+    "di",
+    "dit",
+    "oke",
+    "okei",
+    "okey",
+    "voila",
+    "allez",
+    "bref",
+    "attends",
+    // English.
+    "hi",
+    "hello",
+    "um",
+    "uh",
+    "er",
+    "erm",
+    "so",
+    "well",
+    "yes",
+    "no",
+    "yeah",
+    "yep",
+    "nope",
+    "please",
+    "excuse",
+    "me",
+    "sorry",
+    "say",
+    "listen",
+    "and",
+    "but",
+    "right",
+    "alright",
+    "yo",
+    "good",
+    "morning",
+    "evening",
+    "afternoon",
+];
+
+/// Greetings that are themselves what the user says to Jarvis when nothing
+/// follows the name: « Bonjour Jarvis. » greets him. A « oui » or « non »
+/// (`ShortAnswer`) counts the same way: « Oui Jarvis. » answers a card or a
+/// question of Jarvis. Not « OK »: « OK Jarvis » is a wake phrase, the
+/// request comes next.
+pub(super) const GREETINGS: &[&str] = &[
+    "bonjour", "bonsoir", "salut", "coucou", "hi", "hello", "good", "morning", "evening",
+];
+
+/// Words that, right before the name and without a comma, make it a
+/// mention: « à Jarvis », « que Jarvis », « to Jarvis », « ask Jarvis ».
+pub(super) const BEFORE_MENTION: &[&str] = &[
+    // French (Kobi's list), « dit » added: « j'ai dit Jarvis ».
+    "a", "au", "aux", "de", "d", "du", "des", "que", "qu", "avec", "pour", "par", "sur", "chez",
+    "le", "la", "les", "l", "comme", "sans", "contre", "entre", "vers", "selon", "dont", "ce",
+    "cet", "mon", "ton", "son", "notre", "votre", "leur", "ou", "si", "dit", // English.
+    "to", "with", "for", "by", "of", "about", "from", "at", "on", "that", "the", "an", "my",
+    "your", "his", "her", "our", "their", "its", "this", "like", "than", "as", "without", "if",
+    "whether", "ask", "asked", "tell", "told", "use", "using", "called", "named", "say", "said",
+];
+
+/// Verbs that, right after the name and without a comma, make the name the
+/// subject of a sentence about Jarvis: « Jarvis dit », « Jarvis is ». Not
+/// those that can be an order (« Jarvis note ça », « Jarvis tell me »): at
+/// the head of a sentence, that is a call. Nor those that start a request
+/// (« Jarvis y a-t-il… », « Jarvis en quelle année… », « Jarvis never
+/// mind »).
+pub(super) const AFTER_MENTION: &[&str] = &[
+    // French (Kobi's list).
+    "dit",
+    "disait",
+    "a",
+    "avait",
+    "aura",
+    "est",
+    "etait",
+    "sera",
+    "fait",
+    "faisait",
+    "pense",
+    "peut",
+    "pourrait",
+    "sait",
+    "va",
+    "allait",
+    "veut",
+    "voulait",
+    "doit",
+    "devrait",
+    "ne",
+    "n",
+    "aime",
+    "comprend",
+    "marche",
+    "plante",
+    "bugue",
+    "entend",
+    "connait",
+    "semble",
+    "s",
+    "se",
+    "m",
+    "nous",
+    "lui",
+    // English; `s` (« Jarvis's », « Jarvis' s ») is in the French part.
+    "says",
+    "said",
+    "is",
+    "was",
+    "will",
+    "would",
+    "can",
+    "could",
+    "does",
+    "did",
+    "doesn",
+    "didn",
+    "isn",
+    "wasn",
+    "has",
+    "had",
+    "knows",
+    "thinks",
+    "wants",
+    "likes",
+    "understands",
+    "works",
+    "crashed",
+    "seems",
+    "gets",
+    "got",
+    "might",
+    "should",
+    "must",
+    "always",
+    "keeps",
+    "answered",
+    "heard",
+    "told",
+];
+
+/// English auxiliaries that open a question when a subject follows them
+/// at the head of the sentence: « Jarvis is it raining », « Jarvis will it
+/// be long ». Not « Jarvis said it… », a sentence about him.
+pub(super) const AUXILIARIES: &[&str] = &[
+    "is", "was", "will", "would", "can", "could", "does", "did", "has", "should", "might", "must",
+];
+
+/// English subjects that make an [`AUXILIARIES`] after the name a question.
+pub(super) const INVERTED_SUBJECTS: &[&str] = &["it", "there", "i", "we", "he", "she", "they"];
+
+/// French subjects that make the verb after the name a question when a
+/// hyphen joins them: « Jarvis est-ce que… », « Jarvis peut-on… ». Not
+/// « il » or « elle »: in « Jarvis a-t-il planté ? » they repeat Jarvis,
+/// and the question is about him.
+pub(super) const HYPHENATED_SUBJECTS: &[&str] = &["ce", "on", "je", "tu"];
+
+/// The second person: the sentence speaks to someone. Not the « t » of
+/// « t'a », which English « doesn't » writes too.
+pub(super) const YOU: &[&str] = &[
+    "tu", "toi", "te", "ton", "ta", "tes", "vous", "votre", "vos", "you", "your", "yours",
+    "yourself",
+];

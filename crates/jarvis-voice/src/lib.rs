@@ -18,7 +18,8 @@
 //! ([`EchoCanceller`], fed by an [`EchoTap`] on the speaker's output,
 //! JAR-103), and the wake word at rest ([`WakeListener`] running
 //! [`OpenWakeWord`]'s models through ONNX Runtime only on the speech the
-//! detector finds, with the user's [`WakeSensitivity`], JAR-94).
+//! detector finds, with the user's [`WakeSensitivity`], JAR-94), whose transcript tells a
+//! call to Jarvis from a mention of him ([`Addressing`], JAR-95).
 //! [`VoiceServiceClient`] wires the chain behind the core's `VoiceLink` port
 //! (JAR-110), on the parts [`SystemVoice`] opens, the recognizer behind
 //! [`Transcriber`]. The listening states are the core's (`ListenController`,
@@ -121,7 +122,8 @@ pub use tts::{
 };
 pub use vad::{FRAME_SAMPLES, Frame, SAMPLE_RATE, Vad};
 pub use wake::{
-    OpenWakeWord, SharedSensitivity, WAKE_FEATURES_MODEL_ID, WAKE_WORD_MODEL_ID, WakeDetected,
-    WakeError, WakeListener, WakeModel, WakeSensitivity, WakeWordFiles, onnx_runtime_library,
+    Addressing, OpenWakeWord, REQUEST_CHARS, REQUEST_CHARS_AT_HEAD, SharedSensitivity,
+    WAKE_FEATURES_MODEL_ID, WAKE_WORD_MODEL_ID, WakeDetected, WakeError, WakeListener, WakeModel,
+    WakeSensitivity, WakeWordFiles, onnx_runtime_library,
 };
 pub use words::normalize_words;
