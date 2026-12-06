@@ -23,11 +23,11 @@ use crate::vad::{SAMPLE_RATE, samples_in};
 
 /// The last audio kept: a short word, its margins and the wait for the end
 /// of an utterance after it (1.05 s) fit (Kobi's `RATTRAPAGE_MAX`).
-pub const SHORT_TAKE_KEPT: Duration = Duration::from_secs(3);
+const SHORT_TAKE_KEPT: Duration = Duration::from_secs(3);
 
 /// How long the loud part of a take lasts when it is a short word (Kobi's
 /// `MOT_COURT`): shorter is a click, longer is no short word.
-pub const SHORT_WORD: RangeInclusive<Duration> =
+const SHORT_WORD: RangeInclusive<Duration> =
     Duration::from_millis(100)..=Duration::from_millis(1_500);
 
 /// Amplitude, linear, above which a sample belongs to the word: about
@@ -52,12 +52,6 @@ pub struct ShortTake {
 }
 
 impl ShortTake {
-    /// An empty take.
-    #[must_use]
-    pub fn new() -> Self {
-        Self::default()
-    }
-
     /// Forgets the audio kept.
     pub fn clear(&mut self) {
         self.audio.clear();
@@ -100,7 +94,7 @@ impl ShortTake {
         lang: Lang,
         speech: Range<u64>,
     ) -> Result<Option<ShortAnswer>, SttError> {
-        let margin = samples_in(MARGIN, SAMPLE_RATE).unwrap_or(0) as u64;
+        let margin = margin_samples() as u64;
         let first = self.end.saturating_sub(self.audio.len() as u64);
         let index = |position: u64| {
             usize::try_from(position.clamp(first, self.end) - first).unwrap_or(usize::MAX)
@@ -121,6 +115,11 @@ impl ShortTake {
     }
 }
 
+/// [`MARGIN`] in samples.
+fn margin_samples() -> usize {
+    samples_in(MARGIN, SAMPLE_RATE).unwrap_or(0)
+}
+
 /// The loud part of `audio` with [`MARGIN`] on each side, when the loud
 /// part lasts as a short word.
 fn short_word(audio: &[f32]) -> Option<&[f32]> {
@@ -129,7 +128,7 @@ fn short_word(audio: &[f32]) -> Option<&[f32]> {
     let end = audio.iter().rposition(loud)? + 1;
     let shortest = samples_in(*SHORT_WORD.start(), SAMPLE_RATE)?;
     let longest = samples_in(*SHORT_WORD.end(), SAMPLE_RATE)?;
-    let margin = samples_in(MARGIN, SAMPLE_RATE)?;
+    let margin = margin_samples();
     (shortest..=longest)
         .contains(&(end - start))
         .then(|| &audio[start.saturating_sub(margin)..(end + margin).min(audio.len())])
@@ -169,7 +168,7 @@ mod tests {
 
     /// `audio` alone in a take, all of it speech.
     fn recover(engine: &mut ScriptedStt, audio: &[f32], voice: JarvisVoice) -> Option<ShortAnswer> {
-        let mut short = ShortTake::new();
+        let mut short = ShortTake::default();
         short.push(audio, audio.len() as u64);
         short
             .recover(engine, voice, Lang::Fr, 0..audio.len() as u64)
@@ -223,7 +222,7 @@ mod tests {
         audio.extend(vec![0.0; 500 * MS]);
         audio.extend(tone(300));
         audio.extend(vec![0.0; 500 * MS]);
-        let mut short = ShortTake::new();
+        let mut short = ShortTake::default();
         // In two blocks, as the listening thread reads them.
         let half = audio.len() / 2;
         short.push(&audio[..half], half as u64);
@@ -249,7 +248,7 @@ mod tests {
 
     #[test]
     fn only_the_last_seconds_are_kept_and_a_gap_starts_afresh() {
-        let mut short = ShortTake::new();
+        let mut short = ShortTake::default();
         short.push(&vec![0.0; 4_000 * MS], position(4_000));
         assert_eq!(short.audio.len(), 3_000 * MS);
         // Audio from after a gap replaces what was kept.

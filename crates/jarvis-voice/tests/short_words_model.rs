@@ -52,12 +52,9 @@ fn expected(path: &Path) -> Option<ShortAnswer> {
     }
     let word = stem.rsplit('-').next().unwrap_or_default();
     let word = word.trim_end_matches(|c: char| c.is_ascii_digit());
-    Some(match word {
-        "oui" | "ouais" | "yes" | "yeah" => ShortAnswer::Yes,
-        "non" | "nan" | "no" | "nope" => ShortAnswer::No,
-        "stop" => ShortAnswer::Stop,
-        other => panic!("{} says an unknown word: {other}", path.display()),
-    })
+    // Read as the code reads it, so a spelling it knows names a clip.
+    let answer = ShortAnswer::read(word, speaker_lang(path));
+    Some(answer.unwrap_or_else(|| panic!("{} says an unknown word: {word}", path.display())))
 }
 
 /// The language of the clip's speaker, the user's language setting.
@@ -103,7 +100,7 @@ fn listen(
     lang: Lang,
 ) -> Outcome {
     engine.reset();
-    let mut take = ShortTake::new();
+    let mut take = ShortTake::default();
     let mut texts = Vec::new();
     let silence = vec![0.0; FRAME];
     let end = END_SILENCE.as_millis() / 20;

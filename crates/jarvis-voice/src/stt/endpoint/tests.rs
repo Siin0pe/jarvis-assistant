@@ -79,12 +79,33 @@ fn run(
     total_ms: u64,
     events: &[(u64, SpeechEvent)],
 ) -> Vec<(u64, VoiceEvent)> {
-    let samples = vec![0.0; usize::try_from(BLOCK_MS * MS).unwrap()];
+    finals(feed(endpointer, from_ms, total_ms, (0, 0), events))
+}
+
+/// Feeds blocks from `from_ms` for `total_ms`, a loud tone between the
+/// times of `loud_ms` and silence elsewhere, with the speech `events` at
+/// their times; what each block gave, with its end.
+fn feed(
+    endpointer: &mut Endpointer<ScriptedStt>,
+    from_ms: u64,
+    total_ms: u64,
+    loud_ms: (u64, u64),
+    events: &[(u64, SpeechEvent)],
+) -> Vec<(u64, Result<Option<VoiceEvent>, SttError>)> {
+    let block_len = usize::try_from(BLOCK_MS * MS).unwrap();
     let mut out = Vec::new();
     let mut block_end = from_ms;
     while block_end < from_ms + total_ms {
         let block_start = block_end;
         block_end += BLOCK_MS;
+        let level = if (loud_ms.0..loud_ms.1).contains(&block_start) {
+            0.3
+        } else {
+            0.0
+        };
+        let samples: Vec<f32> = (0..block_len)
+            .map(|i| if i % 2 == 0 { level } else { -level })
+            .collect();
         let speech: Vec<SpeechEvent> = events
             .iter()
             .filter(|(at, _)| (block_start..block_end).contains(at))
@@ -96,11 +117,17 @@ fn run(
             end: block_end * MS,
             read_at_ms: T0 + block_end,
         };
-        if let Some(event) = endpointer.accept(&block).unwrap() {
-            out.push((block_end, event));
-        }
+        out.push((block_end, endpointer.accept(&block)));
     }
     out
+}
+
+/// The events of [`feed`]'s blocks, which must all have succeeded.
+fn finals(results: Vec<(u64, Result<Option<VoiceEvent>, SttError>)>) -> Vec<(u64, VoiceEvent)> {
+    results
+        .into_iter()
+        .filter_map(|(at, result)| result.unwrap().map(|event| (at, event)))
+        .collect()
 }
 
 fn fin(text: &str, lang: Lang, speech_end_ms: u64) -> VoiceEvent {
@@ -305,34 +332,7 @@ fn run_word(
     word_ms: (u64, u64),
     events: &[(u64, SpeechEvent)],
 ) -> Vec<(u64, VoiceEvent)> {
-    let block_len = usize::try_from(BLOCK_MS * MS).unwrap();
-    let mut out = Vec::new();
-    for block_end in (BLOCK_MS..=total_ms).step_by(usize::try_from(BLOCK_MS).unwrap()) {
-        let block_start = block_end - BLOCK_MS;
-        let level = if (word_ms.0..word_ms.1).contains(&block_start) {
-            0.3
-        } else {
-            0.0
-        };
-        let samples: Vec<f32> = (0..block_len)
-            .map(|i| if i % 2 == 0 { level } else { -level })
-            .collect();
-        let speech: Vec<SpeechEvent> = events
-            .iter()
-            .filter(|(at, _)| (block_start..block_end).contains(at))
-            .map(|&(_, event)| event)
-            .collect();
-        let block = Block {
-            samples: &samples,
-            speech: &speech,
-            end: block_end * MS,
-            read_at_ms: T0 + block_end,
-        };
-        if let Some(event) = endpointer.accept(&block).unwrap() {
-            out.push((block_end, event));
-        }
-    }
-    out
+    finals(feed(endpointer, 0, total_ms, word_ms, events))
 }
 
 /// A recognizer that gives no text for any audio, and hears `short` in the
@@ -445,31 +445,13 @@ fn a_failed_short_transcription_drops_the_utterance_and_the_stream() {
     let stt = silent_engine(&[]).failing_short();
     let mut endpointer = endpointer(stt, Lang::Fr);
     endpointer.recover_short_answers(Some(JarvisVoice::Finished));
-    let events = oui_events();
-    let mut errors = 0;
-    for block_end in (BLOCK_MS..=5_000).step_by(usize::try_from(BLOCK_MS).unwrap()) {
-        let level = if (OUI.0..OUI.1).contains(&(block_end - BLOCK_MS)) {
-            0.3
-        } else {
-            0.0
-        };
-        let samples = vec![level; usize::try_from(BLOCK_MS * MS).unwrap()];
-        let speech: Vec<SpeechEvent> = events
+    let results = feed(&mut endpointer, 0, 5_000, OUI, &oui_events());
+    let errors = results.iter().filter(|(_, result)| result.is_err()).count();
+    assert!(
+        results
             .iter()
-            .filter(|(at, _)| (block_end - BLOCK_MS..block_end).contains(at))
-            .map(|&(_, event)| event)
-            .collect();
-        let block = Block {
-            samples: &samples,
-            speech: &speech,
-            end: block_end * MS,
-            read_at_ms: T0 + block_end,
-        };
-        match endpointer.accept(&block) {
-            Ok(event) => assert_eq!(event, None),
-            Err(_) => errors += 1,
-        }
-    }
+            .all(|(_, result)| matches!(result, Ok(None) | Err(_)))
+    );
     // One error, when the utterance would end; the stream was reset and the
     // utterance dropped, so it is not tried again.
     assert_eq!(errors, 1);

@@ -5,8 +5,11 @@
 //! counts, and an answer is taken for his echo; once he has finished (the
 //! « Je continue ? » card, the follow-up window), « oui » and « non » count
 //! too. The echo filter and the recovery of a short take that gave no text
-//! both read a transcript through [`ShortAnswer::read`] and apply
-//! [`ShortAnswer::counts`], so the two never disagree.
+//! both read the answer here and apply [`ShortAnswer::counts`]. The echo
+//! filter takes it from a single word only: a repeated answer heard back
+//! (Jarvis's own « Non, non. ») stays under its short phrase rule, while the
+//! recovery, which hears only the user's speech the stream gave no text
+//! for, reads « stop, stop » as « stop ».
 
 use jarvis_protocol::Lang;
 
@@ -54,9 +57,8 @@ impl ShortAnswer {
         Self::of_words(&normalize_words(text, lang))
     }
 
-    /// The answer of a text already cut into words by [`normalize_words`], or
-    /// by the echo filter, which also leaves accents out.
-    pub(crate) fn of_words(words: &[String]) -> Option<Self> {
+    /// The answer of a text already cut into words by [`normalize_words`].
+    fn of_words(words: &[String]) -> Option<Self> {
         let mut answer = None;
         for word in words {
             let this = Self::of_word(word)?;
@@ -68,7 +70,8 @@ impl ShortAnswer {
         answer
     }
 
-    fn of_word(word: &str) -> Option<Self> {
+    /// The answer one word, cut as [`normalize_words`] cuts, says.
+    pub(crate) fn of_word(word: &str) -> Option<Self> {
         if YES.contains(&word) {
             Some(Self::Yes)
         } else if NO.contains(&word) {

@@ -158,19 +158,12 @@ impl StreamingTransducer {
 
     /// Decodes every chunk ready; returns whether there was one.
     fn decode_ready(&self) -> bool {
-        let mut decoded = false;
-        while self.recognizer.is_ready(&self.stream) {
-            self.recognizer.decode(&self.stream);
-            decoded = true;
-        }
-        decoded
+        decode_ready(&self.recognizer, &self.stream)
     }
 
     /// The current text and the language tag the model wrote, if any.
     fn result(&self) -> (String, Option<Lang>) {
-        self.recognizer
-            .get_result(&self.stream)
-            .map_or_else(|| (String::new(), None), |r| clean_text(&r.text))
+        result(&self.recognizer, &self.stream)
     }
 
     /// Decodes what is ready and returns the transcripts it gives.
@@ -214,6 +207,24 @@ impl StreamingTransducer {
         }
         out
     }
+}
+
+/// Decodes what is ready in `stream`; whether anything was.
+fn decode_ready(recognizer: &OnlineRecognizer, stream: &OnlineStream) -> bool {
+    let mut decoded = false;
+    while recognizer.is_ready(stream) {
+        recognizer.decode(stream);
+        decoded = true;
+    }
+    decoded
+}
+
+/// The current text of `stream` and the language tag the model wrote, if
+/// any.
+fn result(recognizer: &OnlineRecognizer, stream: &OnlineStream) -> (String, Option<Lang>) {
+    recognizer
+        .get_result(stream)
+        .map_or_else(|| (String::new(), None), |r| clean_text(&r.text))
 }
 
 fn new_stream(recognizer: &OnlineRecognizer, settings: &TransducerSettings) -> OnlineStream {
@@ -263,27 +274,24 @@ impl SttEngine for StreamingTransducer {
             lang: Some(lang),
             ..self.settings.clone()
         };
-        let silence = |duration| vec![0.0; samples_in(duration, SAMPLE_RATE).unwrap_or(0)];
+        // One silence, the longest; the shorter ones are its start.
+        let zeros = vec![0.0; samples_in(SHORT_TAIL, SAMPLE_RATE).unwrap_or(0)];
+        let silence = |duration| &zeros[..samples_in(duration, SAMPLE_RATE).unwrap_or(0)];
         let (lead, gap, tail) = (silence(SHORT_LEAD), silence(SHORT_GAP), silence(SHORT_TAIL));
         let rate = SAMPLE_RATE.cast_signed();
         for copies in SHORT_COPIES {
             // A stream of its own, the one under way keeps its audio; in the
             // user's language.
             let stream = new_stream(&self.recognizer, &settings);
-            stream.accept_waveform(rate, &lead);
+            stream.accept_waveform(rate, lead);
             for _ in 0..copies {
                 stream.accept_waveform(rate, take);
-                stream.accept_waveform(rate, &gap);
+                stream.accept_waveform(rate, gap);
             }
-            stream.accept_waveform(rate, &tail);
+            stream.accept_waveform(rate, tail);
             stream.input_finished();
-            while self.recognizer.is_ready(&stream) {
-                self.recognizer.decode(&stream);
-            }
-            let (text, lang) = self
-                .recognizer
-                .get_result(&stream)
-                .map_or_else(|| (String::new(), None), |r| clean_text(&r.text));
+            decode_ready(&self.recognizer, &stream);
+            let (text, lang) = result(&self.recognizer, &stream);
             if !text.is_empty() {
                 return Ok(Some(Transcript {
                     text,

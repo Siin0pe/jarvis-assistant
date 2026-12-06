@@ -26,5 +26,5 @@ pub use model::{STT_MODEL_ID, TransducerFiles, TransducerSettings};
 pub use ports::{SttEngine, SttError, Transcript};
 #[cfg(any(test, feature = "mock"))]
 pub use scripted::{ScriptedStt, ScriptedUtterance};
-pub use short::{SHORT_TAKE_KEPT, SHORT_WORD, ShortTake};
+pub use short::ShortTake;
 pub use transducer::StreamingTransducer;

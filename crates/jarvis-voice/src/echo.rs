@@ -198,8 +198,8 @@ impl EchoFilter {
         }
         // One word only: Jarvis's own « Non, non. » heard back stays under
         // the short phrase rule below.
-        if let [_] = heard.as_slice()
-            && let Some(answer) = ShortAnswer::of_words(&heard)
+        if let [word] = heard.as_slice()
+            && let Some(answer) = ShortAnswer::of_word(word)
         {
             let voice = if matches!(self.voice, Voice::Speaking(_)) {
                 JarvisVoice::Speaking
