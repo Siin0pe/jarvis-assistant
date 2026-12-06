@@ -4,172 +4,29 @@
 
 use std::collections::VecDeque;
 use std::fmt;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Duration;
 
 use jarvis_protocol::Lang;
 use sherpa_onnx::{OnlineRecognizer, OnlineRecognizerConfig, OnlineStream};
 
-use super::{SttEngine, SttError, Transcript};
+use super::model::{REPLAY_MAX, STT_MODEL_ID, TransducerFiles, TransducerSettings};
+use super::ports::{SttEngine, SttError, Transcript};
+use crate::priority::{ThreadPriority, raise_voice_thread};
 use crate::vad::{SAMPLE_RATE, samples_in};
-
-/// Longest audio given again after an end of utterance: what the tail keeps.
-const REPLAY_MAX: Duration = Duration::from_secs(5);
 
 /// Audio given to the stream at once: 20 ms, much less than a chunk of the
 /// model, so that at most one chunk is decoded between two checks of the
 /// end of utterance, and the tail ends where the end was found.
 const FEED_SAMPLES: usize = SAMPLE_RATE as usize / 50;
 
-/// The four files of a transducer exported for sherpa-onnx.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct TransducerFiles {
-    /// The encoder, `encoder*.onnx`.
-    pub encoder: PathBuf,
-    /// The decoder (prediction network), `decoder*.onnx`.
-    pub decoder: PathBuf,
-    /// The joiner, `joiner*.onnx`.
-    pub joiner: PathBuf,
-    /// The token table, `tokens.txt`.
-    pub tokens: PathBuf,
-}
-
-impl TransducerFiles {
-    /// Finds the files in a model folder as sherpa-onnx's packages lay them
-    /// out: `<part>*.onnx` for each part, the int8 one when the folder has
-    /// both precisions, and `tokens.txt`.
-    ///
-    /// # Errors
-    ///
-    /// [`SttError::ModelNotFound`] when a part is missing or the folder
-    /// cannot be read, [`SttError::PathNotUtf8`] when a file name in it is
-    /// not UTF-8, [`SttError::InvalidSettings`] when a part matches several
-    /// files of the same precision.
-    #[allow(
-        clippy::map_err_ignore,
-        reason = "reworked by #76 (stt/model.rs), asked to keep the cause of an unreadable folder"
-    )]
-    pub fn in_dir(dir: &Path) -> Result<Self, SttError> {
-        let names: Vec<String> = std::fs::read_dir(dir)
-            .map_err(|_| SttError::ModelNotFound {
-                path: dir.to_owned(),
-            })?
-            .map(|entry| {
-                let entry = entry.map_err(|_| SttError::ModelNotFound {
-                    path: dir.to_owned(),
-                })?;
-                entry
-                    .file_name()
-                    .into_string()
-                    .map_err(|_| SttError::PathNotUtf8 { path: entry.path() })
-            })
-            .collect::<Result<_, _>>()?;
-        let tokens = dir.join("tokens.txt");
-        if !tokens.is_file() {
-            return Err(SttError::ModelNotFound { path: tokens });
-        }
-        Ok(Self {
-            encoder: dir.join(pick(&names, "encoder", dir)?),
-            decoder: dir.join(pick(&names, "decoder", dir)?),
-            joiner: dir.join(pick(&names, "joiner", dir)?),
-            tokens,
-        })
-    }
-}
-
-/// The one `<part>*.onnx` file, int8 first.
-fn pick<'a>(names: &'a [String], part: &str, dir: &Path) -> Result<&'a str, SttError> {
-    let found: Vec<&str> = names
-        .iter()
-        .map(String::as_str)
-        .filter(|name| {
-            name.starts_with(part)
-                && Path::new(name)
-                    .extension()
-                    .is_some_and(|ext| ext.eq_ignore_ascii_case("onnx"))
-        })
-        .collect();
-    let int8: Vec<&str> = found
-        .iter()
-        .copied()
-        .filter(|name| name.contains(".int8."))
-        .collect();
-    let candidates = if int8.is_empty() { found } else { int8 };
-    match candidates.as_slice() {
-        [one] => Ok(one),
-        [] => Err(SttError::ModelNotFound {
-            path: dir.join(format!("{part}*.onnx")),
-        }),
-        _ => Err(SttError::InvalidSettings {
-            reason: "the model folder holds several files for one part of the model",
-        }),
-    }
-}
-
-/// Settings of a [`StreamingTransducer`].
-///
-/// No default on purpose: the bench (JAR-85) chooses the values.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct TransducerSettings {
-    /// Threads of ONNX Runtime for this model.
-    pub threads: u16,
-    /// Silence after recognized speech that ends the utterance (sherpa-onnx's
-    /// rule 2).
-    pub end_silence: Duration,
-    /// Longest utterance: longer speech is cut (rule 3).
-    pub max_utterance: Duration,
-    /// Trailing silence that ends an utterance in which nothing was
-    /// recognized (rule 1). Kobi used 2.4 s; each end found this way can
-    /// replay `replay_without_text`.
-    pub silence_without_text: Duration,
-    /// Language to transcribe, for a model that takes one (Nemotron); `None`
-    /// lets the model detect it.
-    pub lang: Option<Lang>,
-    /// Audio given again after an end of utterance that gave text. The
-    /// reset keeps the audio not decoded yet but starts the encoder afresh
-    /// (sherpa-onnx's `OnlineStream::Reset`, 2.0.3), so the next sentence
-    /// begins without left context; the replay, appended after the audio
-    /// still waiting, gives it back, at the price of decoding up to one
-    /// chunk twice. Kobi used 1 s (KOB-342); without it the bench lost words
-    /// at sentence starts (JAR-85). At most 5 s.
-    pub replay_after_text: Duration,
-    /// Audio given again after an end of utterance without text (rule 1),
-    /// which can fire just as the next sentence starts; Kobi used 2.5 s, the
-    /// bench proposes 1 s (JAR-85). Each replay is decoded again. At most
-    /// 5 s.
-    pub replay_without_text: Duration,
-}
-
-impl TransducerSettings {
-    fn check(&self) -> Result<(), SttError> {
-        let reason = if self.threads == 0 {
-            "threads must be at least 1"
-        } else if self.end_silence.is_zero() || self.silence_without_text.is_zero() {
-            "end_silence and silence_without_text must be longer than zero"
-        } else if self.max_utterance <= self.end_silence {
-            "max_utterance must be longer than end_silence"
-        } else if self.replay_after_text > REPLAY_MAX || self.replay_without_text > REPLAY_MAX {
-            "a replay must last 5 s at most"
-        } else {
-            return Ok(());
-        };
-        Err(SttError::InvalidSettings { reason })
-    }
-
-    /// The stream option `language` of sherpa-onnx's Nemotron: `auto`,
-    /// `fr` or `en`.
-    #[must_use]
-    pub const fn language_option(&self) -> &'static str {
-        match self.lang {
-            None => "auto",
-            Some(Lang::Fr) => "fr",
-            Some(Lang::En) => "en",
-        }
-    }
-}
-
 /// A streaming transducer: partial transcripts as the audio comes, a final
 /// one at each end of utterance found by the model's endpoint rules.
+///
+/// sherpa-onnx's online recognizer cannot move between threads: create the
+/// transducer on the thread that will feed it. ONNX Runtime starts its own
+/// threads when the model loads, and on Linux they inherit the loading
+/// thread's priority, so raise that thread first.
 pub struct StreamingTransducer {
     recognizer: OnlineRecognizer,
     stream: OnlineStream,
@@ -209,6 +66,38 @@ fn utf8(path: &Path) -> Result<String, SttError> {
 }
 
 impl StreamingTransducer {
+    /// Loads Jarvis's model, [`STT_MODEL_ID`] in `models_dir`, with the
+    /// settings of the bench ([`TransducerSettings::NEMOTRON`]). Blocks
+    /// while the model loads: 17.5 s on the reference machine under the
+    /// load of other builds (JAR-96).
+    ///
+    /// Call it on the listening thread, which reads the microphone
+    /// ([`AudioCapture::read`](crate::AudioCapture::read) resamples there),
+    /// detects speech and feeds this engine: it first raises that thread
+    /// above other programs with `priority` ([ADR-0034], [ADR-0035]), so
+    /// the threads ONNX Runtime starts while the model loads inherit it on
+    /// Linux. Without the priority the recognizer fell behind under load
+    /// (RTF 1.59). A refusal is logged, never fatal. The microphone's
+    /// callback thread belongs to cpal and stays as it is: it only copies
+    /// samples into a ring, and cpal's `realtime` feature would put it in
+    /// a real-time class, which ADR-0034 rules out.
+    ///
+    /// No warm-up follows: 3 s of silence decoded after loading gained 0.06
+    /// to 0.1 s on the first partial text at rest, and nothing on the
+    /// sentence, for 3.3 s of processor time at each load (JAR-96).
+    ///
+    /// # Errors
+    ///
+    /// As [`TransducerFiles::in_dir`] and [`StreamingTransducer::open`].
+    ///
+    /// [ADR-0034]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0034-voice-models.md
+    /// [ADR-0035]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0035-speech-engine-voices-and-priority.md
+    pub fn load(models_dir: &Path, priority: &dyn ThreadPriority) -> Result<Self, SttError> {
+        raise_voice_thread(priority);
+        let files = TransducerFiles::in_dir(&models_dir.join(STT_MODEL_ID))?;
+        Self::open(&files, &TransducerSettings::NEMOTRON)
+    }
+
     /// Loads a transducer.
     ///
     /// # Errors
@@ -377,12 +266,19 @@ impl SttEngine for StreamingTransducer {
                 lang,
             }]
         };
+        self.reset();
+        Ok(out)
+    }
+
+    fn reset(&mut self) {
+        // A new stream, not `OnlineRecognizer::reset`: that one keeps the
+        // audio not decoded yet (sherpa-onnx 2.0.3), which belongs to the
+        // utterance dropped.
         self.stream = new_stream(&self.recognizer, &self.settings);
         self.last_partial.clear();
         self.tail.clear();
         self.since_reset = 0;
         self.replayed = 0;
-        Ok(out)
     }
 }
 
@@ -429,6 +325,7 @@ fn clean_text(raw: &str) -> (String, Option<Lang>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::priority::{Priority, PriorityError, Raised};
 
     fn settings() -> TransducerSettings {
         TransducerSettings {
@@ -523,35 +420,38 @@ mod tests {
         assert!(matches!(error, SttError::ModelNotFound { .. }), "{error}");
     }
 
-    #[test]
-    fn files_are_found_int8_first() {
-        let dir = tempfile::tempdir().unwrap();
-        for name in [
-            "encoder-epoch-29.onnx",
-            "encoder-epoch-29.int8.onnx",
-            "decoder.int8.onnx",
-            "joiner.onnx",
-            "tokens.txt",
-            "README.md",
-        ] {
-            std::fs::write(dir.path().join(name), b"").unwrap();
-        }
-        let files = TransducerFiles::in_dir(dir.path()).unwrap();
-        assert_eq!(files.encoder, dir.path().join("encoder-epoch-29.int8.onnx"));
-        assert_eq!(files.decoder, dir.path().join("decoder.int8.onnx"));
-        assert_eq!(files.joiner, dir.path().join("joiner.onnx"));
+    /// Counts the threads it raised.
+    #[derive(Debug, Default)]
+    struct CountingPriority(std::sync::atomic::AtomicUsize);
 
-        std::fs::write(dir.path().join("joiner-2.onnx"), b"").unwrap();
-        let error = TransducerFiles::in_dir(dir.path()).unwrap_err();
-        assert!(matches!(error, SttError::InvalidSettings { .. }), "{error}");
-        std::fs::remove_file(dir.path().join("tokens.txt")).unwrap();
-        let error = TransducerFiles::in_dir(dir.path()).unwrap_err();
+    impl ThreadPriority for CountingPriority {
+        fn raise_current(&self) -> Result<Raised, PriorityError> {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok(Raised {
+                before: Priority::Nice(0),
+                after: Priority::Nice(-10),
+            })
+        }
+
+        fn current(&self) -> Result<Priority, PriorityError> {
+            Ok(Priority::Nice(0))
+        }
+    }
+
+    #[test]
+    fn load_raises_the_thread_before_reading_the_model_of_the_manifest() {
+        let models = tempfile::tempdir().unwrap();
+        let priority = CountingPriority::default();
+        let error = StreamingTransducer::load(models.path(), &priority).unwrap_err();
         assert_eq!(
             error,
             SttError::ModelNotFound {
-                path: dir.path().join("tokens.txt")
+                path: models.path().join(STT_MODEL_ID)
             }
         );
+        // Raised before the model is looked for, so before ONNX Runtime
+        // would start its threads.
+        assert_eq!(priority.0.load(std::sync::atomic::Ordering::SeqCst), 1);
     }
 
     #[test]

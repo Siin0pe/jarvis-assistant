@@ -1,0 +1,246 @@
+//! The speech recognition model Jarvis runs: its id in `models.lock`, the
+//! files sherpa-onnx loads, and the settings the transcription bench chose
+//! for it ([stt-bench.md], JAR-85).
+//!
+//! [stt-bench.md]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/research/stt-bench.md
+
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use jarvis_protocol::Lang;
+
+use super::ports::SttError;
+
+/// The model of `models.lock` Jarvis transcribes with: Nemotron 3.5 ASR
+/// Streaming 0.6B, 1.12 s chunks, int8, the only model of the bench
+/// accurate in French and English that keeps up with real time on the
+/// reference machine (JAR-85). It lives in `<models>/<id>/`.
+pub const STT_MODEL_ID: &str = "nemotron-3.5-asr-streaming-1120ms-int8";
+
+/// Longest audio given again after an end of utterance: what the tail keeps.
+pub(super) const REPLAY_MAX: Duration = Duration::from_secs(5);
+
+/// The four files of a transducer exported for sherpa-onnx.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct TransducerFiles {
+    /// The encoder, `encoder*.onnx`.
+    pub encoder: PathBuf,
+    /// The decoder (prediction network), `decoder*.onnx`.
+    pub decoder: PathBuf,
+    /// The joiner, `joiner*.onnx`.
+    pub joiner: PathBuf,
+    /// The token table, `tokens.txt`.
+    pub tokens: PathBuf,
+}
+
+impl TransducerFiles {
+    /// Finds the files in a model folder as sherpa-onnx's packages lay them
+    /// out: `<part>*.onnx` for each part, the int8 one when the folder has
+    /// both precisions, and `tokens.txt`.
+    ///
+    /// # Errors
+    ///
+    /// [`SttError::ModelNotFound`] when a part is missing or the folder
+    /// cannot be read, [`SttError::PathNotUtf8`] when a file name in it is
+    /// not UTF-8, [`SttError::InvalidSettings`] when a part matches several
+    /// files of the same precision.
+    pub fn in_dir(dir: &Path) -> Result<Self, SttError> {
+        let names: Vec<String> = std::fs::read_dir(dir)
+            .map_err(|_| SttError::ModelNotFound {
+                path: dir.to_owned(),
+            })?
+            .map(|entry| {
+                let entry = entry.map_err(|_| SttError::ModelNotFound {
+                    path: dir.to_owned(),
+                })?;
+                entry
+                    .file_name()
+                    .into_string()
+                    .map_err(|_| SttError::PathNotUtf8 { path: entry.path() })
+            })
+            .collect::<Result<_, _>>()?;
+        let tokens = dir.join("tokens.txt");
+        if !tokens.is_file() {
+            return Err(SttError::ModelNotFound { path: tokens });
+        }
+        Ok(Self {
+            encoder: dir.join(pick(&names, "encoder", dir)?),
+            decoder: dir.join(pick(&names, "decoder", dir)?),
+            joiner: dir.join(pick(&names, "joiner", dir)?),
+            tokens,
+        })
+    }
+}
+
+/// The one `<part>*.onnx` file, int8 first.
+fn pick<'a>(names: &'a [String], part: &str, dir: &Path) -> Result<&'a str, SttError> {
+    let found: Vec<&str> = names
+        .iter()
+        .map(String::as_str)
+        .filter(|name| {
+            name.starts_with(part)
+                && Path::new(name)
+                    .extension()
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("onnx"))
+        })
+        .collect();
+    let int8: Vec<&str> = found
+        .iter()
+        .copied()
+        .filter(|name| name.contains(".int8."))
+        .collect();
+    let candidates = if int8.is_empty() { found } else { int8 };
+    match candidates.as_slice() {
+        [one] => Ok(one),
+        [] => Err(SttError::ModelNotFound {
+            path: dir.join(format!("{part}*.onnx")),
+        }),
+        _ => Err(SttError::InvalidSettings {
+            reason: "the model folder holds several files for one part of the model",
+        }),
+    }
+}
+
+/// Settings of a [`StreamingTransducer`](super::StreamingTransducer).
+///
+/// [`TransducerSettings::NEMOTRON`] holds the values the bench chose for
+/// Jarvis's model (JAR-85); the bench sets each one to compare others.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct TransducerSettings {
+    /// Threads of ONNX Runtime for this model.
+    pub threads: u16,
+    /// Silence after recognized speech that ends the utterance (sherpa-onnx's
+    /// rule 2).
+    pub end_silence: Duration,
+    /// Longest utterance: longer speech is cut (rule 3).
+    pub max_utterance: Duration,
+    /// Trailing silence that ends an utterance in which nothing was
+    /// recognized (rule 1). Kobi used 2.4 s; each end found this way can
+    /// replay `replay_without_text`.
+    pub silence_without_text: Duration,
+    /// Language to transcribe, for a model that takes one (Nemotron); `None`
+    /// lets the model detect it.
+    pub lang: Option<Lang>,
+    /// Audio given again after an end of utterance that gave text. The
+    /// reset keeps the audio not decoded yet but starts the encoder afresh
+    /// (sherpa-onnx's `OnlineStream::Reset`, 2.0.3), so the next sentence
+    /// begins without left context; the replay, appended after the audio
+    /// still waiting, gives it back, at the price of decoding up to one
+    /// chunk twice. Kobi used 1 s (KOB-342); without it the bench lost words
+    /// at sentence starts (JAR-85). At most 5 s.
+    pub replay_after_text: Duration,
+    /// Audio given again after an end of utterance without text (rule 1),
+    /// which can fire just as the next sentence starts; Kobi used 2.5 s, the
+    /// bench proposes 1 s (JAR-85). Each replay is decoded again. At most
+    /// 5 s.
+    pub replay_without_text: Duration,
+}
+
+impl TransducerSettings {
+    /// The settings of [`STT_MODEL_ID`] proposed by the bench (JAR-85,
+    /// `docs/research/stt-bench.md`) and by [ADR-0034], point 1:
+    ///
+    /// - 3 threads: RTF 0.71 at rest, 0.82 under a load of 4 cores with the
+    ///   voice above it (0.91 with 2 threads);
+    /// - 800 ms of silence end an utterance (Kobi's value, the bench's; a
+    ///   longer one gave the final text later for little accuracy);
+    /// - utterances cut at 20 s, the speech detector's longest speech
+    ///   (ADR-0033);
+    /// - 2.4 s of silence end an utterance without text (Kobi's rule 1, the
+    ///   bench's);
+    /// - 1 s replayed after an end with text and after one without: without
+    ///   them the bench lost words at sentence starts (English WER 2.8 % →
+    ///   6.4 %);
+    /// - the language left to the model: Jarvis hears French and English.
+    ///
+    /// [ADR-0034]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0034-voice-models.md
+    pub const NEMOTRON: Self = Self {
+        threads: 3,
+        end_silence: Duration::from_millis(800),
+        max_utterance: Duration::from_secs(20),
+        silence_without_text: Duration::from_millis(2_400),
+        lang: None,
+        replay_after_text: Duration::from_secs(1),
+        replay_without_text: Duration::from_secs(1),
+    };
+
+    pub(super) fn check(&self) -> Result<(), SttError> {
+        let reason = if self.threads == 0 {
+            "threads must be at least 1"
+        } else if self.end_silence.is_zero() || self.silence_without_text.is_zero() {
+            "end_silence and silence_without_text must be longer than zero"
+        } else if self.max_utterance <= self.end_silence {
+            "max_utterance must be longer than end_silence"
+        } else if self.replay_after_text > REPLAY_MAX || self.replay_without_text > REPLAY_MAX {
+            "a replay must last 5 s at most"
+        } else {
+            return Ok(());
+        };
+        Err(SttError::InvalidSettings { reason })
+    }
+
+    /// The stream option `language` of sherpa-onnx's Nemotron: `auto`,
+    /// `fr` or `en`.
+    #[must_use]
+    pub const fn language_option(&self) -> &'static str {
+        match self.lang {
+            None => "auto",
+            Some(Lang::Fr) => "fr",
+            Some(Lang::En) => "en",
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_bench_settings_are_valid() {
+        assert_eq!(TransducerSettings::NEMOTRON.check(), Ok(()));
+        assert_eq!(TransducerSettings::NEMOTRON.language_option(), "auto");
+    }
+
+    #[test]
+    fn the_model_is_listed_in_the_manifest() {
+        let manifest: toml::Table =
+            toml::from_str(include_str!("../../../../models.lock")).unwrap();
+        let listed = manifest["models"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|model| model["id"].as_str() == Some(STT_MODEL_ID));
+        assert!(listed, "{STT_MODEL_ID} is not in models.lock");
+    }
+
+    #[test]
+    fn files_are_found_int8_first() {
+        let dir = tempfile::tempdir().unwrap();
+        for name in [
+            "encoder-epoch-29.onnx",
+            "encoder-epoch-29.int8.onnx",
+            "decoder.int8.onnx",
+            "joiner.onnx",
+            "tokens.txt",
+            "README.md",
+        ] {
+            std::fs::write(dir.path().join(name), b"").unwrap();
+        }
+        let files = TransducerFiles::in_dir(dir.path()).unwrap();
+        assert_eq!(files.encoder, dir.path().join("encoder-epoch-29.int8.onnx"));
+        assert_eq!(files.decoder, dir.path().join("decoder.int8.onnx"));
+        assert_eq!(files.joiner, dir.path().join("joiner.onnx"));
+
+        std::fs::write(dir.path().join("joiner-2.onnx"), b"").unwrap();
+        let error = TransducerFiles::in_dir(dir.path()).unwrap_err();
+        assert!(matches!(error, SttError::InvalidSettings { .. }), "{error}");
+        std::fs::remove_file(dir.path().join("tokens.txt")).unwrap();
+        let error = TransducerFiles::in_dir(dir.path()).unwrap_err();
+        assert_eq!(
+            error,
+            SttError::ModelNotFound {
+                path: dir.path().join("tokens.txt")
+            }
+        );
+    }
+}

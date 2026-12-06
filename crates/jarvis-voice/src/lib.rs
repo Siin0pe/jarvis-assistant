@@ -10,9 +10,10 @@
 //! speech synthesis ([`Speaker`], JAR-100) with its voice engine
 //! ([`Voices`], the voices of `models.lock` by language, JAR-99), whose
 //! threads run above other programs ([`ThreadPriority`]), and a streaming
-//! speech recognizer ([`StreamingTransducer`] behind [`SttEngine`], JAR-85);
-//! it will host the wake word (JAR-12), the rest of speech recognition
-//! (JAR-13) and the `ListenController` (JAR-15).
+//! speech recognizer ([`StreamingTransducer`] behind [`SttEngine`], JAR-85),
+//! loaded with the model and settings of its bench (JAR-96); it will host
+//! the wake word (JAR-12), the end of utterance (JAR-97) and the
+//! `ListenController` (JAR-15).
 //!
 //! ```
 //! use std::path::Path;
@@ -83,8 +84,11 @@ pub use priority::{Priority, PriorityError, Raised, SystemPriority, ThreadPriori
 pub use silero::{SileroVad, SileroVadSettings, VadError};
 pub use speech::{SpeechDetector, SpeechDetectorSettings, SpeechEvent};
 pub use stt::{
-    StreamingTransducer, SttEngine, SttError, Transcript, TransducerFiles, TransducerSettings,
+    STT_MODEL_ID, StreamingTransducer, SttEngine, SttError, Transcript, TransducerFiles,
+    TransducerSettings,
 };
+#[cfg(any(test, feature = "mock"))]
+pub use stt::{ScriptedStt, ScriptedUtterance};
 pub use tts::{
     AudioOutput, CatalogVoice, OutputError, SherpaSettings, Speaker, SpeakerError, SpeakerSettings,
     Speech, StartedVoices, TtsEngine, TtsError, VoiceCatalog, VoiceSetupError, VoiceSwitch, Voices,
