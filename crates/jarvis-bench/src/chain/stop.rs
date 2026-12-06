@@ -257,13 +257,17 @@ mod tests {
     #[test]
     fn a_stop_in_a_gap_is_not_counted_as_sounding() {
         // One character (0.1 s) per sentence, the next one 400 ms later:
-        // a stop at 200 ms or more falls in a gap.
+        // the gap runs from 100 to 400 ms. The stop falls in its middle,
+        // 150 ms from both ends: a loaded macOS runner stamps the first
+        // sound and plays it tens of milliseconds late, and a stop at
+        // 200 ms was still counted as sounding (JAR-123's CI).
         let answers = [answer(&["a", "b"])];
         let settings = SpeakerSettings {
             min_sentence_chars: 0,
         };
         let engine = tone(Duration::from_millis(400));
         let mut plan = plan(1);
+        plan.earliest = Duration::from_millis(250);
         plan.latest = plan.earliest;
         let trials = measure_stops(engine, FAKE_SAMPLE_RATE, &answers, &settings, &plan)
             .unwrap()
