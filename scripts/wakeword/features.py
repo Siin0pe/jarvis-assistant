@@ -52,7 +52,10 @@ adds disk and little else."""
 class OwwFeatures:
     """Mel spectrogram then embeddings, as openWakeWord's `AudioFeatures` computes them."""
 
-    def __init__(self, threads: int, models: Path = MODELS / FEATURES_ID):
+    def __init__(self, threads: int, models: Path = MODELS / FEATURES_ID, provider: str = "cpu"):
+        from gpu import ONNXRUNTIME, check_session, prepare
+
+        prepare(provider)
         import onnxruntime as ort
 
         for name, sha in FEATURE_MODELS.items():
@@ -62,9 +65,11 @@ class OwwFeatures:
         opts = ort.SessionOptions()
         opts.intra_op_num_threads = threads
         opts.inter_op_num_threads = 1
-        cpu = ["CPUExecutionProvider"]
-        self.mel = ort.InferenceSession(str(models / "melspectrogram.onnx"), opts, providers=cpu)
-        self.emb = ort.InferenceSession(str(models / "embedding_model.onnx"), opts, providers=cpu)
+        providers = [ONNXRUNTIME[provider]]
+        self.mel = ort.InferenceSession(str(models / "melspectrogram.onnx"), opts, providers=providers)
+        self.emb = ort.InferenceSession(str(models / "embedding_model.onnx"), opts, providers=providers)
+        check_session(self.mel, provider, "melspectrogram.onnx")
+        check_session(self.emb, provider, "embedding_model.onnx")
 
     def embeddings(self, audio: np.ndarray) -> np.ndarray:
         """Vectors (n, 96) of a float clip in [-1, 1]; openWakeWord reads int16-scaled samples."""
@@ -149,7 +154,9 @@ def background_features(files: list[Path], feats: OwwFeatures) -> tuple[np.ndarr
     return train, validation, seconds, cpu
 
 
-def run(data: Path, threads: int, rounds: int, limit: int | None, seed: int, with_background: bool) -> dict:
+def run(
+    data: Path, threads: int, rounds: int, limit: int | None, seed: int, with_background: bool, provider: str = "cpu"
+) -> dict:
     """Computes every feature file; `limit` keeps the first clips of each set (a trial)."""
     clips = data / "clips"
     meta = clips / "metadata.jsonl"
@@ -158,7 +165,7 @@ def run(data: Path, threads: int, rounds: int, limit: int | None, seed: int, wit
     rows = read_jsonl(meta)
     bg_files = sorted((data / "background").glob("*/*.wav"))
     backgrounds = Backgrounds([f for f in bg_files if not held_out(f)])
-    feats = OwwFeatures(threads)
+    feats = OwwFeatures(threads, provider=provider)
     out = data / "features"
     out.mkdir(parents=True, exist_ok=True)
     timing: dict = {"threads": threads, "rounds": rounds, "window_seconds": WINDOW_SAMPLES / SAMPLE_RATE, "sets": {}}

@@ -123,11 +123,12 @@ class Voice:
 
 
 class Engines:
-    """Loads each engine once, on first use, with `threads` inference threads."""
+    """Loads each engine once, on first use, with `threads` inference threads on `provider` (cpu or cuda)."""
 
-    def __init__(self, threads: int, models: Path = MODELS):
+    def __init__(self, threads: int, models: Path = MODELS, provider: str = "cpu"):
         self.threads = threads
         self.models = models
+        self.provider = provider
         self.loaded: dict[str, object] = {}
         self.references: dict[Path, list[float]] = {}  # Pocket TTS references, read once
 
@@ -136,7 +137,7 @@ class Engines:
 
         if engine in self.loaded:
             return self.loaded[engine]
-        m = so.OfflineTtsModelConfig(num_threads=self.threads)
+        m = so.OfflineTtsModelConfig(num_threads=self.threads, provider=self.provider)
         if engine == "coqui":
             d = self._dir("vits-coqui-fr-css10")
             m.vits = so.OfflineTtsVitsModelConfig(model=str(d / "model.onnx"), tokens=str(d / "tokens.txt"))

@@ -1,0 +1,15 @@
+# The human's NVIDIA tower under Windows (JAR-124): the main environment, installed by tower.ps1
+# before requirements-tower-torch.txt. Features (onnxruntime-gpu 1.32.0, PyPI, CUDA 13, with
+# CUDA and cuDNN from its extras and cuBLAS 13: torch's Windows wheel bundles its own CUDA) and
+# JAR-90's `build`, whose sherpa-onnx (VAD, Parakeet) runs on the CPU. The synthesis runs in its
+# own environment, requirements-tower-windows-tts.txt: nvidia-cudnn-cu12 and nvidia-cudnn-cu13
+# both install into site-packages/nvidia/cudnn/bin (read in their wheels), so one environment
+# cannot hold the CUDA 12 cuDNN of sherpa-onnx and the CUDA 13 one of onnxruntime.
+numpy==2.4.6
+onnx==1.23.2
+scipy==1.17.1
+soundfile==0.14.0
+onnxruntime-gpu[cuda,cudnn]==1.32.0 \
+    --hash=sha256:eb141a4b6f49f76af1d0a7bcbc3ef7d55b63a8bcdb6ed0816765e1c20449a5f5
+nvidia-cublas==13.8.0.4
+sherpa-onnx==2.0.3
