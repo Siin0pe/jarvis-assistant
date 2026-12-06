@@ -22,6 +22,7 @@ pub use error::CaptureError;
 use crate::resample::{ResampleError, Resampler};
 use crate::vad::samples_in;
 pub use system::SystemAudio;
+pub(crate) use system::is_glitch;
 
 /// Which microphone to capture, and how much audio may wait for the reader.
 #[derive(Debug, Clone, PartialEq, Eq)]

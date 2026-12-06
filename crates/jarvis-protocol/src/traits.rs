@@ -222,6 +222,10 @@ pub trait VoiceLink: Send + Sync {
     /// Queues one sentence of a turn's answer (`tts.speak`), with the voice
     /// of its language.
     async fn speak(&self, text: String, turn_id: TurnId, lang: Lang) -> Result<(), VoiceError>;
+    /// No more sentences for `turn_id`: the core calls it once after a
+    /// turn's last [`speak`](Self::speak). The voice then speaks a sentence
+    /// it held back and sends `tts.ended` after the turn's last sound.
+    async fn end_turn(&self, turn_id: TurnId);
     /// Stops speech within 100 ms and empties the queue (`tts.stop`).
     async fn stop(&self);
     /// Changes how the microphone is used (`voice.set_mode`).

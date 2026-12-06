@@ -317,6 +317,12 @@ jobs:
         if: steps.changes.outputs.tauriBuild == 'true'
         run: npm ci
 
+      # The application links jarvis-voice (JAR-110), whose build script
+      # needs the sherpa-onnx libraries in CI (ADR-0025).
+      - name: Prepare sherpa-onnx
+        if: steps.changes.outputs.tauriBuild == 'true'
+        uses: ./.github/actions/sherpa-onnx
+
       - name: Build Tauri
         if: steps.changes.outputs.tauriBuild == 'true'
         run: npm run tauri build
@@ -511,6 +517,12 @@ jobs:
         if: steps.changes.outputs.tauriBuildLinux == 'true'
         run: npm ci
 
+      # The application links jarvis-voice (JAR-110), whose build script
+      # needs the sherpa-onnx libraries in CI (ADR-0025).
+      - name: Prepare sherpa-onnx
+        if: steps.changes.outputs.tauriBuildLinux == 'true'
+        uses: ./.github/actions/sherpa-onnx
+
       - name: Build Tauri
         if: steps.changes.outputs.tauriBuildLinux == 'true'
         # The configured bundle target is NSIS (Windows only); the Linux
@@ -562,6 +574,12 @@ jobs:
       - name: Install npm dependencies
         if: steps.changes.outputs.tauriBuildMacos == 'true'
         run: npm ci
+
+      # The application links jarvis-voice (JAR-110), whose build script
+      # needs the sherpa-onnx libraries in CI (ADR-0025).
+      - name: Prepare sherpa-onnx
+        if: steps.changes.outputs.tauriBuildMacos == 'true'
+        uses: ./.github/actions/sherpa-onnx
 
       - name: Build Tauri
         if: steps.changes.outputs.tauriBuildMacos == 'true'

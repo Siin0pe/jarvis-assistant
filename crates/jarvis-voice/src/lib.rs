@@ -16,9 +16,11 @@
 //! with the filter that tells Jarvis's own voice from the user in its
 //! transcripts ([`EchoFilter`], JAR-104), and echo cancellation
 //! ([`EchoCanceller`], fed by an [`EchoTap`] on the speaker's output,
-//! JAR-103); it will host the wake word (JAR-12). The listening states are
-//! the core's (`ListenController`, JAR-106), which tells the chain each one
-//! through `VoiceLink`.
+//! JAR-103). [`VoiceServiceClient`] wires the chain behind the core's
+//! `VoiceLink` port (JAR-110), on the parts [`SystemVoice`] opens, the
+//! recognizer behind [`Transcriber`]. The listening states are the core's
+//! (`ListenController`, JAR-106), which tells the chain each one through
+//! `VoiceLink`. The crate will host the wake word (JAR-12).
 //!
 //! ```
 //! use std::path::Path;
@@ -76,6 +78,7 @@ mod history;
 mod levels;
 mod priority;
 mod resample;
+mod service;
 mod silero;
 mod speech;
 mod stt;
@@ -94,6 +97,10 @@ pub use echo::{EchoError, EchoFilter, EchoSettings, Heard, SHORT_PHRASE_WORDS};
 pub use history::{AudioHistory, HistoryError};
 pub use levels::{InputMeter, LEVELS_INTERVAL, Levels};
 pub use priority::{Priority, PriorityError, Raised, SystemPriority, ThreadPriority, VOICE_NICE};
+pub use service::{
+    HeardText, ListeningParts, SpeechParts, SystemVoice, Transcriber, VoiceParts,
+    VoiceServiceClient, VoiceStartError,
+};
 pub use silero::{SileroVad, SileroVadSettings, VadError};
 pub use speech::{SpeechDetector, SpeechDetectorSettings, SpeechEvent};
 pub use stt::{
@@ -104,7 +111,8 @@ pub use stt::{
 pub use stt::{ScriptedStt, ScriptedUtterance};
 pub use tts::{
     AudioOutput, CatalogVoice, OutputError, SherpaSettings, Speaker, SpeakerError, SpeakerSettings,
-    Speech, StartedVoices, TtsEngine, TtsError, VoiceCatalog, VoiceSetupError, VoiceSwitch, Voices,
+    Speech, StartedVoices, SystemOutput, TtsEngine, TtsError, VoiceCatalog, VoiceSetupError,
+    VoiceSwitch, Voices,
 };
 pub use vad::{FRAME_SAMPLES, Frame, SAMPLE_RATE, Vad};
 pub use words::normalize_words;
