@@ -60,7 +60,7 @@ async fn a_protected_folder_is_asked_even_in_off_mode_and_allowed_this_time_only
         turn.await.unwrap();
     }
     assert_eq!(ran(&s.tools), ["/real/secret/key", "/real/secret/key"]);
-    assert!(s.saved.0.lock().unwrap().is_empty(), "no rule recorded");
+    assert!(s.saved.0.lock().is_empty(), "no rule recorded");
 }
 
 #[tokio::test]
@@ -187,7 +187,7 @@ async fn toujours_adds_one_precise_rule() {
     decide(&s.gate, &plan, UserDecision::AlwaysAllow, Vec::new()).await;
     first.await.unwrap();
 
-    let saved = s.saved.0.lock().unwrap().clone();
+    let saved = s.saved.0.lock().clone();
     assert_eq!(saved.len(), 1);
     assert_eq!(saved[0].revision, 1);
     assert_eq!(
@@ -280,7 +280,7 @@ async fn settings_are_updated_on_the_current_revision_only() {
             error: CommandError::Conflict { current: 1 }
         }
     );
-    assert_eq!(s.saved.0.lock().unwrap()[0].validation, ValidationMode::All);
+    assert_eq!(s.saved.0.lock()[0].validation, ValidationMode::All);
 }
 
 #[tokio::test]
@@ -445,7 +445,7 @@ async fn a_missing_path_argument_runs_nothing() {
     )
     .await;
     run(&s.engine, context("lis", vec![])).await;
-    assert_eq!(s.tools.calls.lock().unwrap().len(), 0);
+    assert_eq!(s.tools.calls.lock().len(), 0);
     let result = text_of(s.model.requests()[1].messages.last().unwrap());
     assert!(result.contains("/path is missing"), "{result}");
 }

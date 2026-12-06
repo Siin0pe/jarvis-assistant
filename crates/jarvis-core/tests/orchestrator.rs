@@ -306,7 +306,7 @@ async fn relays_the_model_server_states() {
 /// keeps the turn's token, to see whether the turn was cancelled.
 #[derive(Default)]
 struct Panicking {
-    cancel: std::sync::Mutex<Option<CancellationToken>>,
+    cancel: parking_lot::Mutex<Option<CancellationToken>>,
 }
 
 #[async_trait::async_trait]
@@ -316,7 +316,7 @@ impl Engine for Panicking {
         _context: TurnContext,
         cancel: CancellationToken,
     ) -> BoxStream<'static, EngineEvent> {
-        *self.cancel.lock().unwrap() = Some(cancel);
+        *self.cancel.lock() = Some(cancel);
         stream::poll_fn(|_| panic!("a bug in the turn")).boxed()
     }
 
@@ -347,7 +347,7 @@ async fn a_panic_in_the_turn_still_ends_it() {
     );
     assert_eq!(orchestrator.session().turns[0].status, TurnStatus::Failed);
     // The engine's work (model request, tools) is cancelled too.
-    let cancel = engine.cancel.lock().unwrap().clone().unwrap();
+    let cancel = engine.cancel.lock().clone().unwrap();
     assert!(cancel.is_cancelled());
     // The orchestrator goes on: the next turn starts after it.
     let next_turn = orchestrator.submit(ask("y")).await;

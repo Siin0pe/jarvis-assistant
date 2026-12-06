@@ -10,7 +10,9 @@
 )]
 
 use std::io;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+
+use parking_lot::Mutex;
 use std::time::Duration;
 
 use jarvis_core::{AgentLoop, EventBus, PathResolver, PermissionGate};
@@ -47,7 +49,7 @@ pub(crate) struct Saved(pub(crate) Mutex<Vec<PermissionSettings>>);
 
 impl PermissionStore for Saved {
     fn save(&self, settings: &PermissionSettings) -> Result<(), StoreError> {
-        self.0.lock().unwrap().push(settings.clone());
+        self.0.lock().push(settings.clone());
         Ok(())
     }
 }
@@ -157,7 +159,6 @@ pub(crate) fn ran(tools: &FakeTools) -> Vec<String> {
     tools
         .calls
         .lock()
-        .unwrap()
         .iter()
         .map(|call| call.arguments["path"].as_str().unwrap().to_owned())
         .collect()

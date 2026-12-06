@@ -244,9 +244,9 @@ impl VoiceSwitch {
                 .into_iter()
                 .map(|thread| {
                     thread
-                        .map_err(|_| VoiceSetupError::Thread)?
+                        .map_err(|_refused| VoiceSetupError::Thread)?
                         .join()
-                        .map_err(|_| VoiceSetupError::Thread)?
+                        .map_err(|_panic| VoiceSetupError::Thread)?
                 })
                 .collect()
         })

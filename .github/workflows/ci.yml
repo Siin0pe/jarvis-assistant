@@ -81,6 +81,16 @@ jobs:
         if: steps.changes.outputs.rust == 'true'
         run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 
+      - name: Install cargo-modules
+        if: steps.changes.outputs.rust == 'true'
+        # No prebuilt binary: built once, then kept with the cache (~/.cargo/bin).
+        run: cargo install cargo-modules@0.28.0 --locked
+
+      - name: Check that no module imports one that imports it back
+        if: steps.changes.outputs.rust == 'true'
+        # AGENTS.md, « Split by dependency too »; exceptions and why in the script.
+        run: node .github/scripts/check-module-cycles.mjs
+
       - name: Install cargo-nextest
         if: steps.changes.outputs.rust == 'true'
         uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2
@@ -96,7 +106,10 @@ jobs:
         if: steps.changes.outputs.rust == 'true'
         # Ignored by default, they load the models of "Prepare sherpa-onnx".
         # `--workspace` with a filter reuses the build of the previous step.
-        run: cargo nextest run --workspace --all-features --locked --run-ignored only -E 'package(jarvis-voice)'
+        # The speech recognition model tests (`stt_model`, JAR-96) run on
+        # the bench machine only: Nemotron is 653 MB unpacked per system,
+        # and the cache holds 8.4 GB of GitHub's 10 GB.
+        run: cargo nextest run --workspace --all-features --locked --run-ignored only -E 'package(jarvis-voice) and not binary(stt_model)'
 
       - name: Run Rust doctests
         if: steps.changes.outputs.rust == 'true'
@@ -242,6 +255,10 @@ jobs:
         if: steps.changes.outputs.supplyChain == 'true'
         run: node --test .github/scripts/sherpa-onnx.test.mjs
 
+      - name: Test the module cycle checker
+        if: steps.changes.outputs.supplyChain == 'true'
+        run: node --test .github/scripts/check-module-cycles.test.mjs
+
       - name: Check Tauri versions
         if: steps.changes.outputs.supplyChain == 'true'
         run: node .github/scripts/check-tauri-versions.mjs
@@ -365,7 +382,10 @@ jobs:
         if: steps.changes.outputs.rustLinux == 'true'
         # Ignored by default, they load the models of "Prepare sherpa-onnx".
         # `--workspace` with a filter reuses the build of the previous step.
-        run: cargo nextest run --workspace --all-features --locked --run-ignored only -E 'package(jarvis-voice)'
+        # The speech recognition model tests (`stt_model`, JAR-96) run on
+        # the bench machine only: Nemotron is 653 MB unpacked per system,
+        # and the cache holds 8.4 GB of GitHub's 10 GB.
+        run: cargo nextest run --workspace --all-features --locked --run-ignored only -E 'package(jarvis-voice) and not binary(stt_model)'
 
       - name: Run Rust doctests
         if: steps.changes.outputs.rustLinux == 'true'
@@ -433,7 +453,10 @@ jobs:
         if: steps.changes.outputs.rustMacos == 'true'
         # Ignored by default, they load the models of "Prepare sherpa-onnx".
         # `--workspace` with a filter reuses the build of the previous step.
-        run: cargo nextest run --workspace --all-features --locked --run-ignored only -E 'package(jarvis-voice)'
+        # The speech recognition model tests (`stt_model`, JAR-96) run on
+        # the bench machine only: Nemotron is 653 MB unpacked per system,
+        # and the cache holds 8.4 GB of GitHub's 10 GB.
+        run: cargo nextest run --workspace --all-features --locked --run-ignored only -E 'package(jarvis-voice) and not binary(stt_model)'
 
       - name: Run Rust doctests
         if: steps.changes.outputs.rustMacos == 'true'

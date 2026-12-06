@@ -29,7 +29,7 @@ impl SherpaLoader {
     pub(super) fn new(settings: &SherpaSettings) -> Result<Self, VoiceSetupError> {
         Ok(Self {
             threads: i32::try_from(settings.threads)
-                .map_err(|_| VoiceSetupError::OutOfRange("the thread count"))?,
+                .map_err(|_out_of_range| VoiceSetupError::OutOfRange("the thread count"))?,
         })
     }
 }
@@ -56,7 +56,7 @@ impl VoiceLoader for SherpaLoader {
             id: voice.id.clone(),
         })?;
         let sid = i32::try_from(voice.speaker)
-            .map_err(|_| VoiceSetupError::OutOfRange("the speaker id"))?;
+            .map_err(|_out_of_range| VoiceSetupError::OutOfRange("the speaker id"))?;
         // A single-speaker model says 0 or 1 speakers: only id 0 exists.
         let speakers = tts.num_speakers().max(1);
         if sid >= speakers {
@@ -98,10 +98,10 @@ fn vits(dir: &Path) -> Result<OfflineTtsVitsModelConfig, VoiceSetupError> {
 
 /// The only `.onnx` file of `dir`.
 fn only_onnx(dir: &Path) -> Result<PathBuf, VoiceSetupError> {
-    let missing = || VoiceSetupError::MissingFile(dir.to_path_buf());
+    let unreadable = |err: std::io::Error| folder_error(dir, &err);
     let mut onnx = Vec::new();
-    for entry in std::fs::read_dir(dir).map_err(|_| missing())? {
-        let path = entry.map_err(|_| missing())?.path();
+    for entry in std::fs::read_dir(dir).map_err(unreadable)? {
+        let path = entry.map_err(unreadable)?.path();
         if path.extension().is_some_and(|ext| ext == "onnx") {
             onnx.push(path);
         }
@@ -109,6 +109,18 @@ fn only_onnx(dir: &Path) -> Result<PathBuf, VoiceSetupError> {
     match <[PathBuf; 1]>::try_from(onnx) {
         Ok([path]) => Ok(path),
         Err(_) => Err(VoiceSetupError::OnnxFile(dir.to_path_buf())),
+    }
+}
+
+/// Why `dir` cannot be listed: missing, or another reason the error keeps.
+fn folder_error(dir: &Path, err: &std::io::Error) -> VoiceSetupError {
+    if err.kind() == std::io::ErrorKind::NotFound {
+        VoiceSetupError::MissingFile(dir.to_path_buf())
+    } else {
+        VoiceSetupError::ReadFolder {
+            path: dir.to_path_buf(),
+            reason: err.to_string(),
+        }
     }
 }
 
@@ -139,7 +151,7 @@ impl VoiceModel for SherpaVoice {
             .generate_with_config(text, &self.config, None::<fn(&[f32], f32) -> bool>)
             .ok_or_else(|| TtsError::Synthesis("the engine gave no audio".to_owned()))?;
         let sample_rate = u32::try_from(audio.sample_rate())
-            .map_err(|_| TtsError::Synthesis("negative sample rate".to_owned()))?;
+            .map_err(|_negative| TtsError::Synthesis("negative sample rate".to_owned()))?;
         Ok(Speech {
             samples: audio.samples().to_vec(),
             sample_rate,
@@ -197,5 +209,21 @@ mod tests {
             SherpaLoader::new(&SherpaSettings { threads: u32::MAX }),
             Err(VoiceSetupError::OutOfRange(_))
         ));
+    }
+
+    #[test]
+    fn a_model_folder_that_cannot_be_listed_keeps_its_cause() {
+        // A file where the folder should be: listing it fails, and not
+        // because it is missing. The user is told why, not to download it.
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("not-a-folder");
+        std::fs::write(&file, b"").unwrap();
+        assert!(
+            matches!(only_onnx(&file), Err(VoiceSetupError::ReadFolder { path, .. }) if path == file)
+        );
+        let absent = dir.path().join("absent");
+        assert!(
+            matches!(only_onnx(&absent), Err(VoiceSetupError::MissingFile(path)) if path == absent)
+        );
     }
 }

@@ -8,6 +8,11 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[features]
+# `ScriptedStt`, a speech recognizer without a model, for the tests of the
+# rest of the listening chain (JAR-96).
+mock = []
+
 [dependencies]
 jarvis-protocol.workspace = true
 # The voices of `models.lock`, without its downloads (JAR-99).
@@ -53,6 +58,11 @@ tempfile.workspace = true
 # Drops a speaker from an async task (JAR-121).
 tokio = { workspace = true, features = ["macros", "rt"] }
 toml.workspace = true
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+# The clock tick of `/proc/self/stat` in the idle cost test of the speech
+# recognition model (JAR-96).
+rustix = { version = "1.1", features = ["param"] }
 
 [lints]
 workspace = true

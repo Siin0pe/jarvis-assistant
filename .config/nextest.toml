@@ -26,3 +26,17 @@ flaky-result = "fail"
 [[profile.default.overrides]]
 filter = 'binary_id(jarvis-model::real_server)'
 slow-timeout = { period = "30s", terminate-after = 5 }
+
+# The ignored real recognition tests (JAR-96, decided 2026-12-06), local
+# only, load Nemotron,
+# 17.5 s on the reference machine under the load of other builds, then
+# replay up to four 5 s files at a real-time factor of up to 1.8 under that
+# load: 3 periods of 30 s. They run one at a time: each model takes 3 of
+# the 4 cores, and five at once took 50 s each.
+[[profile.default.overrides]]
+filter = 'binary_id(jarvis-voice::stt_model)'
+slow-timeout = { period = "30s", terminate-after = 3 }
+test-group = "speech-recognition-model"
+
+[test-groups]
+speech-recognition-model = { max-threads = 1 }

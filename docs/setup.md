@@ -31,6 +31,7 @@ Run from the repository root.
 | Run Rust doctests | `cargo test --doc --workspace --all-features` |
 | Build Rust docs | `cargo doc --workspace --no-deps --all-features` |
 | Type-check the frontend | `npm run check` (svelte-check) |
+| Check that no module imports one that imports it back | `node .github/scripts/check-module-cycles.mjs` ([cargo-modules](https://lib.rs/crates/cargo-modules) builds the graph; install it with `cargo install cargo-modules@0.28.0 --locked`) |
 | Audit npm dependencies | `npm audit` |
 | Download and check the models of `models.lock` | `cargo run -p jarvis-models -- fetch` (see [Models](#models)) |
 | Measure code coverage and open the HTML report (optional) | `cargo llvm-cov nextest --workspace --all-features --open` |
@@ -72,8 +73,18 @@ The build script does not rerun when the files under `SHERPA_ONNX_LIB_DIR` chang
 Two tests load Silero VAD v5 and find the speech of a 60 s recording; they are ignored by default. With the variables printed by the script set:
 
 ```sh
-cargo nextest run -p jarvis-voice --run-ignored only
+cargo nextest run -p jarvis-voice --run-ignored only -E 'not binary(stt_model)'
 ```
+
+The speech recognition model tests (`crates/jarvis-voice/tests/stt_model.rs`, JAR-96) replay French and English sentences of `jarvis-bench`'s CI corpus into Nemotron 3.5 ASR Streaming. They run locally only, never in CI: the model is 653 MB unpacked per system, and the CI cache, at 8.4 of GitHub's 10 GB, cannot hold it (decided 2026-12-06). Install the model with `jarvis-models` (see [Models](#models)), then name its folder:
+
+```sh
+cargo run -p jarvis-models -- fetch nemotron-3.5-asr-streaming-1120ms-int8 --dest ~/.local/share/jarvis-bench/models
+JARVIS_TEST_STT_MODEL=~/.local/share/jarvis-bench/models/nemotron-3.5-asr-streaming-1120ms-int8 \
+    cargo nextest run -p jarvis-voice --run-ignored only -E 'binary(stt_model)'
+```
+
+They run one at a time, with 90 s each: the model takes 17.5 s to load on the reference machine under load (`.config/nextest.toml`).
 
 ### Voice benches (jarvis-bench)
 
@@ -146,7 +157,7 @@ The `CI` workflow in `.github/workflows/ci.yml` runs on every pull request to `m
 
 | Job | Checks |
 |---|---|
-| Rust | Formatting, unused workspace dependencies, Clippy with warnings denied, tests (cargo-nextest), the voice model tests, doctests, documentation and generated protocol files |
+| Rust | Formatting, unused workspace dependencies, Clippy with warnings denied, module cycles (cargo-modules and `check-module-cycles.mjs`), tests (cargo-nextest), the voice model tests, doctests, documentation and generated protocol files |
 | Frontend | `npm ci`, `npm run check` and `npm run build` |
 | MSRV | `cargo +1.92 check --workspace --all-targets --all-features --locked` |
 | Supply chain | Tauri version alignment and cargo-deny advisories, licenses, bans and sources |
@@ -162,7 +173,7 @@ Each job starts by running the change detector `.github/scripts/ci-changes.mjs` 
 
 The `Cache cleanup` workflow (`.github/workflows/cache-cleanup.yml`, JAR-50) runs after each `CI` run of a push to `main`, and manually with `workflow_dispatch`. A cache key ends with hashes of its inputs (Cargo manifests and lockfile, toolchain, `package-lock.json`), so each change saves new entries and nothing deleted the old ones: the repository went past GitHub's 10 GB cache limit. The workflow keeps, for each ref and each key without its trailing hashes (one job on one system), only the newest entry, the one the next run restores, and deletes the others. It is the only workflow with `actions: write`, which deleting a cache needs; it never runs code from a pull request. The rule is in `.github/scripts/cache-cleanup.mjs`, tested with `node --test .github/scripts/cache-cleanup.test.mjs`; `node .github/scripts/cache-cleanup.mjs --dry-run`, with `GH_TOKEN` and `GITHUB_REPOSITORY` set, lists what it would delete.
 
-Every job that compiles `jarvis-voice` (Rust on the three systems, MSRV, Coverage) first runs the composite action `.github/actions/sherpa-onnx` ([ADR-0025](decisions/ADR-0025-sherpa-onnx-static-libraries.md)): it restores the extracted sherpa-onnx libraries and the voice test files from their own cache entry, runs `.github/scripts/sherpa-onnx.mjs` (tested with `node --test .github/scripts/sherpa-onnx.test.mjs`), which downloads and checks by SHA-256 what is missing, and sets `SHERPA_ONNX_LIB_DIR`, `JARVIS_TEST_SILERO_VAD` and `JARVIS_TEST_SPEECH_WAV`. Without that variable, the build script would download unchecked libraries into `target/`, and rust-cache, which deletes the files of unknown `target/` folders but keeps the folders, would restore an empty `lib/` folder that breaks the next link. The cache key is the hash of the script, so a new entry is saved only when the sherpa-onnx release or the test files change, and only on `main`, like the Rust caches; the cache cleanup deletes the superseded one. An entry takes 117 MB on Windows, 28 MB on Linux and 23 MB on macOS (JAR-81). The Rust jobs then run the voice model tests (`cargo nextest run -p jarvis-voice --run-ignored only`).
+Every job that compiles `jarvis-voice` (Rust on the three systems, MSRV, Coverage) first runs the composite action `.github/actions/sherpa-onnx` ([ADR-0025](decisions/ADR-0025-sherpa-onnx-static-libraries.md)): it restores the extracted sherpa-onnx libraries and the voice test files from their own cache entry, runs `.github/scripts/sherpa-onnx.mjs` (tested with `node --test .github/scripts/sherpa-onnx.test.mjs`), which downloads and checks by SHA-256 what is missing, and sets `SHERPA_ONNX_LIB_DIR`, `JARVIS_TEST_SILERO_VAD` and `JARVIS_TEST_SPEECH_WAV`. Without that variable, the build script would download unchecked libraries into `target/`, and rust-cache, which deletes the files of unknown `target/` folders but keeps the folders, would restore an empty `lib/` folder that breaks the next link. The cache key is the hash of the script, so a new entry is saved only when the sherpa-onnx release or the test files change, and only on `main`, like the Rust caches; the cache cleanup deletes the superseded one. An entry takes 117 MB on Windows, 28 MB on Linux and 23 MB on macOS (JAR-81). The Rust jobs then run the voice model tests (`cargo nextest run -p jarvis-voice --run-ignored only`), all but the speech recognition model's (`stt_model`), which run locally only.
 
 The dependency policy is in `deny.toml`. Tauri version alignment is defined by [ADR-0011](decisions/ADR-0011-tauri-version-alignment.md) and checked by `.github/scripts/check-tauri-versions.mjs`; run its tests with `node --test .github/scripts/check-tauri-versions.test.mjs`.
 

@@ -7,7 +7,7 @@ use jarvis_core::Orchestrator;
 use jarvis_protocol::{Command, CommandOutcome};
 use tokio::sync::mpsc::{self, error::TrySendError};
 
-use super::CommandSink;
+use super::ports::CommandSink;
 
 /// Presses waiting for the core, at most; past that, a press is dropped and
 /// logged. An input queue is bounded, never left to grow: QEMU caps its
@@ -57,6 +57,10 @@ where
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "the tests' own channels carry a few commands each"
+)]
 mod tests {
     use super::*;
 

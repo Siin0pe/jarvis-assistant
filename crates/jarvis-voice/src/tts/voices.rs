@@ -59,6 +59,16 @@ pub enum VoiceSetupError {
     /// A file of the model is missing: the model is not downloaded.
     #[error("missing model file {}", .0.display())]
     MissingFile(PathBuf),
+    /// A model folder that exists but cannot be listed: access refused, a
+    /// disk error, a file where the folder should be. The cause is kept, so
+    /// the user does not look for a missing model.
+    #[error("cannot read the model folder {}: {reason}", .path.display())]
+    ReadFolder {
+        /// The folder.
+        path: PathBuf,
+        /// The system's reason.
+        reason: String,
+    },
     /// A path is not UTF-8, which sherpa-onnx's C API needs.
     #[error("path is not UTF-8: {}", .0.display())]
     Path(PathBuf),

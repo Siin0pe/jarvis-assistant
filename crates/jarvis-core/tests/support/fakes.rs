@@ -6,7 +6,9 @@
     reason = "each test file uses a different part of the doubles"
 )]
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+
+use parking_lot::Mutex;
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -114,7 +116,6 @@ impl FakeTools {
     pub(crate) fn called(&self) -> Vec<String> {
         self.calls
             .lock()
-            .unwrap()
             .iter()
             .map(|call| call.tool.clone())
             .collect()
@@ -133,7 +134,6 @@ impl ToolExecutor for FakeTools {
     async fn tools(&self) -> Vec<RegisteredTool> {
         self.tools
             .lock()
-            .unwrap()
             .iter()
             .map(|(tool, _)| tool.clone())
             .collect()
@@ -147,12 +147,11 @@ impl ToolExecutor for FakeTools {
     ) -> ToolResult {
         // A tool logs as a plugin's host will: its lines must carry the turn.
         tracing::info!(tool = %call.tool, "the fake tool ran");
-        self.calls.lock().unwrap().push(call.clone());
-        self.cancelled.lock().unwrap().push(cancel);
+        self.calls.lock().push(call.clone());
+        self.cancelled.lock().push(cancel);
         let behavior = self
             .tools
             .lock()
-            .unwrap()
             .iter()
             .find(|(tool, _)| tool.spec.name == call.tool)
             .map(|(_, behavior)| behavior.clone())
@@ -169,17 +168,13 @@ impl ToolExecutor for FakeTools {
     }
 
     async fn register(&self, plugin: &PluginEngineSpec) -> Result<(), EngineError> {
-        self.registered
-            .lock()
-            .unwrap()
-            .push(plugin.plugin_id.clone());
+        self.registered.lock().push(plugin.plugin_id.clone());
         Ok(())
     }
 
     async fn unregister(&self, plugin_id: &PluginId) {
         self.registered
             .lock()
-            .unwrap()
             .retain(|registered| registered != plugin_id);
     }
 
@@ -207,7 +202,6 @@ impl FakeGate {
     pub(crate) fn plans(&self) -> Vec<Vec<String>> {
         self.plans
             .lock()
-            .unwrap()
             .iter()
             .map(|plan| plan.iter().map(|call| call.tool.clone()).collect())
             .collect()
@@ -223,7 +217,7 @@ impl PlanGate for FakeGate {
         _untrusted_sources: &[String],
         _cancel: &CancellationToken,
     ) -> Vec<Reviewed> {
-        self.plans.lock().unwrap().push(calls.clone());
+        self.plans.lock().push(calls.clone());
         if self.hang {
             std::future::pending::<()>().await;
         }

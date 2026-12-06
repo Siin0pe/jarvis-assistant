@@ -43,16 +43,8 @@ fn replay(detector: &mut SpeechDetector<SileroVad>, samples: &[f32]) -> Vec<Spee
     events
 }
 
-#[allow(clippy::expect_used, reason = "test helper")]
 fn recording() -> Vec<f32> {
-    let wave = sherpa_onnx::Wave::read(
-        path_from("JARVIS_TEST_SPEECH_WAV")
-            .to_str()
-            .expect("UTF-8 path"),
-    )
-    .expect("the recording reads");
-    assert_eq!(wave.sample_rate(), SAMPLE_RATE.cast_signed());
-    wave.samples().to_vec()
+    audio::recording(&path_from("JARVIS_TEST_SPEECH_WAV"))
 }
 
 #[allow(clippy::expect_used, reason = "test helper")]
