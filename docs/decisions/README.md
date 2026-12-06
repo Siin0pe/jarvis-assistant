@@ -41,6 +41,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0034](ADR-0034-voice-models.md) | The S2 voice models: Nemotron 3.5 ASR Streaming 1.12 s for recognition, the voice threads above other programs; wake word and English voice open | Accepted |
 | [0035](ADR-0035-speech-engine-voices-and-priority.md) | The speech engine: voices declared in `models.lock`, one per language with no fallback across languages, changed without a restart, warmed up; voice threads raised per system (Linux nice −10) | Accepted |
 | [0036](ADR-0036-echo-cancellation-aec3.md) | Echo cancellation with WebRTC's AEC3 through `sonora`, fed by an `EchoTap` on the speaker's output, run only while Jarvis speaks and 1.1 s after; `echoCancellation` turns it off | Proposed |
+| [0038](ADR-0038-voice-service-client.md) | The voice service `VoiceServiceClient` behind `VoiceLink`, opened through `VoiceParts` beside the model; one `voice.health` at start, typing works without the voice; a cpal loudspeaker; `VoiceLink::end_turn` | Proposed |
 | [0039](ADR-0039-session-manager.md) | Sessions behind a `SessionStore` port: one turn recorded per write, in order and off the turn's way; a pause keeps the conversation, a stop closes it; the engine reads the past turns as `Arc<Turn>`; no summary at the close | Accepted |
 
 ## Template
