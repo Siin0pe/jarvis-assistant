@@ -17,7 +17,7 @@ mod support;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use jarvis_core::{EventBus, Orchestrator};
+use jarvis_core::{EVENTS_KEPT, EventBus, Orchestrator};
 use jarvis_protocol::mock::MockVoiceLink;
 use jarvis_protocol::{
     EngineEvent, Event, EventEnvelope, Lang, PlanId, PluginId, ToolCall, ToolCallId, ToolPlan,
@@ -96,7 +96,13 @@ async fn collect(
     t0: Instant,
     seen: Arc<Mutex<Vec<(u64, Seen)>>>,
 ) {
-    while let Ok(envelope) = events.recv().await {
+    loop {
+        let envelope = match events.recv().await {
+            Ok(envelope) => envelope,
+            // A test that floods the bus loses only its own filler.
+            Err(broadcast::error::RecvError::Lagged(_)) => continue,
+            Err(broadcast::error::RecvError::Closed) => break,
+        };
         let at = millis(t0);
         let event = match envelope.event {
             Event::TurnWorking => Seen::Working,
@@ -247,6 +253,47 @@ async fn a_plan_announced_keeps_the_wait_unsaid() {
         [
             (500, Seen::Working),
             (30_000, Seen::Ended(TurnStatus::Done))
+        ]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn only_a_plan_of_this_turn_counts() {
+    let s = setup(true);
+    s.orchestrator.submit(ask("cherche la météo")).await;
+    s.at(500).await;
+    // Plans of another turn, and of no turn, are not this turn's.
+    s.bus.publish(
+        Some(TurnId::new("other")),
+        plan("p2", "Je vais écrire b.txt."),
+    );
+    s.bus.publish(None, plan("p3", "Je vais lire c.txt."));
+    s.at(1_499).await;
+    assert_eq!(s.seen().await, []);
+    s.at(6_000).await;
+    assert_eq!(
+        s.seen().await,
+        [(1_500, Seen::Working), (6_000, spoken_notice(true))]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_relay_behind_the_bus_keeps_the_wait_unsaid() {
+    let s = setup(true);
+    s.orchestrator.submit(ask("cherche la météo")).await;
+    s.at(500).await;
+    // Published with no yield between them: the relay misses some and
+    // cannot know whether a plan of its turn was among them.
+    for _ in 0..=EVENTS_KEPT {
+        s.bus.publish(None, Event::TurnDelta { text: ".".into() });
+    }
+    s.at(10_000).await;
+    s.engine.send(done(TurnStatus::Done));
+    assert_eq!(
+        s.seen().await,
+        [
+            (1_500, Seen::Working),
+            (10_000, Seen::Ended(TurnStatus::Done))
         ]
     );
 }
