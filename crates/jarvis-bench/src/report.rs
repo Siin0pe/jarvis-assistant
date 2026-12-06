@@ -60,10 +60,7 @@ impl Report {
     /// so the reports of a series have their own files.
     #[must_use]
     pub fn stem(&self) -> String {
-        let load = match &self.load {
-            Load::Idle => "idle".to_owned(),
-            Load::StressNg { cpu_workers, .. } => format!("cpu{cpu_workers}"),
-        };
+        let load = self.load.label();
         let date: String = self
             .date
             .chars()
@@ -96,13 +93,7 @@ impl Report {
     pub fn markdown(&self) -> String {
         let (engine, machine, summary, resources) =
             (&self.engine, &self.machine, &self.summary, &self.resources);
-        let load = match &self.load {
-            Load::Idle => "none started by the bench".to_owned(),
-            Load::StressNg {
-                cpu_workers,
-                version,
-            } => format!("`stress-ng --cpu {cpu_workers}` ({version})"),
-        };
+        let load = self.load.describe();
         let [one, five, fifteen] = machine.load_average;
         let pace = match self.pace {
             Pace::Paced { speed } => format!("{speed}× real time"),
@@ -182,7 +173,7 @@ impl Report {
 /// Writes a file that must not exist yet, whole or not at all: a
 /// temporary file in the same folder, synced, then moved to `path` unless
 /// something is there.
-fn write_new(path: &Path, text: &str) -> Result<(), ReportError> {
+pub(crate) fn write_new(path: &Path, text: &str) -> Result<(), ReportError> {
     let failed = |source| ReportError::Write {
         path: path.to_path_buf(),
         source,
@@ -207,7 +198,7 @@ fn delay(stats: Option<DelayStats>) -> String {
 }
 
 /// Text safe in a Markdown table cell.
-fn cell(text: &str) -> String {
+pub(crate) fn cell(text: &str) -> String {
     text.replace('|', "\\|").replace('\n', " ")
 }
 

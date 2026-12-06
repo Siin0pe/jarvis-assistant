@@ -3,13 +3,15 @@
 //!
 //! ```text
 //! jarvis-bench stt --corpus crates/jarvis-bench/corpus/ci --out reports --load-cpu 4
+//! jarvis-bench tts --answers crates/jarvis-bench/corpus/tts/answers.jsonl --out reports \
+//!     --engine pocket --model <dir> --voice en=<wav> --threads 2
 //! ```
 //!
 //! Measure one thing at a time, with no compilation running: the report
 //! gives the background load, but cannot tell a build from a bench.
 
-use std::path::PathBuf;
-use std::time::Duration;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use anyhow::Context as _;
 use clap::{Parser, Subcommand, ValueEnum};
@@ -19,9 +21,16 @@ use jarvis_bench::load::{BackgroundLoad, Load};
 use jarvis_bench::machine::Machine;
 use jarvis_bench::metrics::Summary;
 use jarvis_bench::metrics::resources::ResourceMonitor;
+use jarvis_bench::replay::EngineInfo;
 use jarvis_bench::replay::{Pace, SystemClock};
 use jarvis_bench::report::Report;
-use jarvis_bench::{Recognizer, Replayer};
+use jarvis_bench::tts::fake::FakeVoice;
+use jarvis_bench::tts::report::{LangSummary, TtsReport};
+use jarvis_bench::tts::sherpa::{Model, SherpaSettings, SherpaTts};
+use jarvis_bench::tts::{answers, measure};
+use jarvis_bench::{Recognizer, Replayer, wav};
+use jarvis_protocol::Lang;
+use jarvis_voice::{SpeakerSettings, TtsEngine};
 
 #[derive(Debug, Parser)]
 #[command(
@@ -38,6 +47,81 @@ enum Command {
     /// Speech recognition: word error rate, delays, real-time factor, CPU
     /// and memory.
     Stt(SttArgs),
+    /// Speech synthesis: time to the first sound, gaps between sentences,
+    /// real-time factor, CPU and memory.
+    Tts(TtsArgs),
+}
+
+#[derive(Debug, clap::Args)]
+struct TtsArgs {
+    /// Answers to speak: one JSON object per line (`lang`, `sentences`).
+    #[arg(long)]
+    answers: PathBuf,
+    /// Folder of the reports.
+    #[arg(long)]
+    out: PathBuf,
+    /// Folder for the speech of each answer, as WAV files to listen to.
+    #[arg(long)]
+    wav_out: Option<PathBuf>,
+    /// Voice under test.
+    #[arg(long, value_enum, default_value_t = Voice::Fake)]
+    engine: Voice,
+    /// Model folder (a sherpa-onnx voice).
+    #[arg(long, required_if_eq_any([("engine", "pocket"), ("engine", "supertonic"), ("engine", "vits")]))]
+    model: Option<PathBuf>,
+    /// Voice of a language: `en=<reference wav>` for Pocket TTS,
+    /// `fr=<speaker id>` for Supertonic and VITS (one language for VITS).
+    #[arg(long, value_parser = parse_voice)]
+    voice: Vec<(Lang, String)>,
+    /// Seconds of the reference recording used (Pocket TTS).
+    #[arg(long, default_value_t = 10.0)]
+    reference_seconds: f32,
+    /// Inference threads.
+    #[arg(long, default_value_t = 2)]
+    threads: u32,
+    /// Sampler steps (a sherpa-onnx voice).
+    #[arg(long, default_value_t = 5)]
+    steps: u32,
+    /// The queue's `min_sentence_chars`.
+    #[arg(long, default_value_t = 0)]
+    min_sentence_chars: usize,
+    /// Speaks each answer this many times.
+    #[arg(long, default_value_t = 1)]
+    repeat: usize,
+    /// Runs `stress-ng --cpu <N>` during the measure, then stops it.
+    #[arg(long, value_name = "N")]
+    load_cpu: Option<u32>,
+    /// Niceness of that load: 10 has it yield to the bench, as Jarvis's
+    /// voice threads would run above other programs (Unix only).
+    #[arg(long, default_value_t = 0, requires = "load_cpu")]
+    load_nice: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum Voice {
+    /// 50 ms + 2 ms per character, 60 ms of silence per character: checks
+    /// the bench, not a model.
+    Fake,
+    /// Kyutai's Pocket TTS through sherpa-onnx.
+    Pocket,
+    /// Supertone's Supertonic 3 through sherpa-onnx.
+    Supertonic,
+    /// A VITS voice without espeak-ng (characters or a lexicon) through
+    /// sherpa-onnx: one language.
+    Vits,
+}
+
+/// Parses `fr=<voice>`.
+fn parse_voice(text: &str) -> Result<(Lang, String), String> {
+    let (lang, path) = text
+        .split_once('=')
+        .ok_or_else(|| format!("expected <lang>=<wav>, got {text}"))?;
+    let lang = match lang {
+        "fr" => Lang::Fr,
+        "en" => Lang::En,
+        other => return Err(format!("unknown language {other}")),
+    };
+    Ok((lang, path.to_owned()))
 }
 
 #[derive(Debug, clap::Args)]
@@ -89,7 +173,102 @@ fn main() -> anyhow::Result<()> {
         .init();
     match Cli::parse().command {
         Command::Stt(args) => stt(&args),
+        Command::Tts(args) => tts(&args),
     }
+}
+
+fn tts(args: &TtsArgs) -> anyhow::Result<()> {
+    let once = answers::load(&args.answers)
+        .with_context(|| format!("answers {}", args.answers.display()))?;
+    let answers: Vec<_> = (0..args.repeat)
+        .flat_map(|_| once.iter().cloned())
+        .collect();
+    std::fs::create_dir_all(&args.out)
+        .with_context(|| format!("reports folder {}", args.out.display()))?;
+    if let Some(dir) = &args.wav_out {
+        std::fs::create_dir_all(dir).with_context(|| format!("WAV folder {}", dir.display()))?;
+    }
+    let sherpa = sherpa_settings(args)?;
+
+    let background = args
+        .load_cpu
+        .map(|workers| BackgroundLoad::stress_ng_niced(workers, args.load_nice))
+        .transpose()?;
+    let load = background.as_ref().map_or(Load::Idle, |b| b.load().clone());
+    let machine = Machine::current();
+    let date = jiff::Timestamp::now()
+        .round(jiff::Unit::Second)?
+        .to_string();
+    tracing::info!(answers = answers.len(), ?load, "measuring");
+
+    // Started before the engine, so its model's memory is counted.
+    let monitor = ResourceMonitor::start(Duration::from_millis(500))?;
+    let loading = Instant::now();
+    let engine = load_voice(args, sherpa.as_ref());
+    let load_seconds = loading.elapsed().as_secs_f64();
+    let settings = SpeakerSettings {
+        min_sentence_chars: args.min_sentence_chars,
+    };
+    let mut langs: Vec<Lang> = answers.iter().map(|a| a.lang).collect();
+    langs.sort_unstable();
+    langs.dedup();
+    let mut warm_up_seconds = 0.0;
+    let spoken = engine.and_then(|(mut engine, info)| {
+        warm_up_seconds = measure::warm_up(engine.as_mut(), &langs)?.as_secs_f64();
+        measure::speak_all(engine, &answers, &settings, Duration::from_secs(120))
+            .map(|spoken| (spoken, info))
+            .map_err(Into::into)
+    });
+    let resources = monitor.stop();
+    let stopped = background.map(BackgroundLoad::stop).transpose();
+    let (spoken, engine) = match spoken {
+        Ok(spoken) => spoken,
+        Err(error) => {
+            if let Err(other) = &resources {
+                tracing::warn!(error = %other, "resource monitor");
+            }
+            if let Err(other) = &stopped {
+                tracing::warn!(error = %other, "background load");
+            }
+            return Err(error);
+        }
+    };
+    let resources = resources?;
+    stopped?;
+
+    if let Some(dir) = &args.wav_out {
+        // The first round only: the others say the same.
+        write_wavs(dir, &spoken[..once.len().min(spoken.len())], &engine)?;
+    }
+    let results: Vec<_> = spoken.into_iter().map(|s| s.result).collect();
+    let report = TtsReport {
+        date,
+        voices: args
+            .voice
+            .iter()
+            .map(|(lang, voice)| {
+                let name = Path::new(voice)
+                    .file_name()
+                    .map_or_else(|| voice.clone(), |n| n.to_string_lossy().into_owned());
+                (*lang, name)
+            })
+            .collect(),
+        engine,
+        machine,
+        load,
+        min_sentence_chars: args.min_sentence_chars,
+        resources,
+        load_seconds,
+        warm_up_seconds,
+        langs: [Lang::Fr, Lang::En]
+            .into_iter()
+            .filter_map(|lang| LangSummary::of(lang, &results))
+            .collect(),
+        answers: results,
+    };
+    let (json, markdown) = report.write(&args.out)?;
+    tracing::info!(json = %json.display(), markdown = %markdown.display(), "report written");
+    Ok(())
 }
 
 fn stt(args: &SttArgs) -> anyhow::Result<()> {
@@ -166,9 +345,136 @@ fn stt(args: &SttArgs) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Loads the voice the arguments ask for.
+fn load_voice(
+    args: &TtsArgs,
+    sherpa: Option<&SherpaSettings>,
+) -> anyhow::Result<(Box<dyn TtsEngine>, EngineInfo)> {
+    match (args.engine, sherpa) {
+        (Voice::Fake, _) => Ok((
+            Box::new(FakeVoice::new(
+                Duration::from_millis(50),
+                Duration::from_millis(2),
+                Duration::from_millis(60),
+            )),
+            EngineInfo {
+                name: "fake".to_owned(),
+                model: "fake".to_owned(),
+                version: env!("CARGO_PKG_VERSION").to_owned(),
+                threads: args.threads,
+            },
+        )),
+        (_, Some(settings)) => SherpaTts::load(settings)
+            .map(|tts| {
+                (
+                    Box::new(tts) as Box<dyn TtsEngine>,
+                    SherpaTts::info(settings),
+                )
+            })
+            .map_err(Into::into),
+        (_, None) => Err(anyhow::anyhow!("--model is required")),
+    }
+}
+
+/// Writes the speech of each answer to `dir`, to listen to.
+fn write_wavs(dir: &Path, spoken: &[measure::Spoken], engine: &EngineInfo) -> anyhow::Result<()> {
+    for (index, answer) in spoken.iter().enumerate() {
+        let lang = format!("{:?}", answer.result.lang).to_lowercase();
+        let path = dir.join(format!(
+            "{}-t{}-{index:02}-{lang}.wav",
+            engine.name, engine.threads
+        ));
+        wav::write_at(&path, &answer.speech.samples, answer.speech.sample_rate)?;
+    }
+    Ok(())
+}
+
+/// The sherpa-onnx voice the arguments ask for, if any.
+fn sherpa_settings(args: &TtsArgs) -> anyhow::Result<Option<SherpaSettings>> {
+    let model = match args.engine {
+        Voice::Fake => return Ok(None),
+        Voice::Pocket => Model::Pocket {
+            voices: args
+                .voice
+                .iter()
+                .map(|(lang, wav)| (*lang, PathBuf::from(wav)))
+                .collect(),
+            reference_seconds: args.reference_seconds,
+        },
+        Voice::Supertonic => Model::Supertonic {
+            voices: args
+                .voice
+                .iter()
+                .map(|(lang, sid)| {
+                    sid.parse()
+                        .map(|sid| (*lang, sid))
+                        .with_context(|| format!("speaker id {sid}"))
+                })
+                .collect::<anyhow::Result<_>>()?,
+        },
+        Voice::Vits => {
+            let [(lang, sid)] = args.voice.as_slice() else {
+                anyhow::bail!("a VITS voice speaks one language: give one --voice");
+            };
+            Model::Vits {
+                voice: (
+                    *lang,
+                    sid.parse().with_context(|| format!("speaker id {sid}"))?,
+                ),
+            }
+        }
+    };
+    let model_dir = args.model.clone().context("--model is required")?;
+    Ok(Some(SherpaSettings {
+        model_dir,
+        model,
+        threads: args.threads,
+        steps: args.steps,
+    }))
+}
+
 /// Name of the corpus folder, for the report and its file name.
 fn corpus_name(dir: &std::path::Path) -> anyhow::Result<String> {
     let dir = dir.canonicalize()?;
     let name = dir.file_name().context("the corpus folder has no name")?;
     Ok(name.to_string_lossy().into_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_voice_names_its_language() {
+        assert_eq!(
+            parse_voice("fr=voices/estelle.wav"),
+            Ok((Lang::Fr, "voices/estelle.wav".to_owned()))
+        );
+        assert_eq!(parse_voice("en=3"), Ok((Lang::En, "3".to_owned())));
+        assert!(parse_voice("de=3").is_err());
+        assert!(parse_voice("voices/estelle.wav").is_err());
+    }
+
+    #[test]
+    fn supertonic_voices_are_speaker_ids() {
+        let cli = Cli::try_parse_from([
+            "jarvis-bench",
+            "tts",
+            "--answers",
+            "a.jsonl",
+            "--out",
+            "out",
+            "--engine",
+            "supertonic",
+            "--model",
+            "models/supertonic",
+            "--voice",
+            "fr=x",
+        ])
+        .unwrap();
+        let Command::Tts(args) = cli.command else {
+            panic!("tts command");
+        };
+        assert!(sherpa_settings(&args).is_err(), "« x » is no speaker id");
+    }
 }
