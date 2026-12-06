@@ -87,6 +87,6 @@ pub use stt::{
 };
 pub use tts::{
     AudioOutput, CatalogVoice, OutputError, SherpaSettings, Speaker, SpeakerError, SpeakerSettings,
-    Speech, TtsEngine, TtsError, VoiceCatalog, VoiceSetupError, VoiceSwitch, Voices,
+    Speech, StartedVoices, TtsEngine, TtsError, VoiceCatalog, VoiceSetupError, VoiceSwitch, Voices,
 };
 pub use vad::{FRAME_SAMPLES, Frame, SAMPLE_RATE, Vad};

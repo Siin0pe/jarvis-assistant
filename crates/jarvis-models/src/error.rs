@@ -7,6 +7,7 @@ use crate::manifest::Sha256Digest;
 
 /// Why reading the manifest or installing a model failed.
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum ModelsError {
     /// The manifest is not valid TOML or does not match its type: syntax,
     /// missing or unknown field.

@@ -8,7 +8,7 @@ use rustix::io::Errno;
 use rustix::process::{Resource, getpriority_process, getrlimit, setpriority_process};
 use rustix::thread::gettid;
 
-use super::{Priority, Raised, VOICE_NICE};
+use super::level::{Priority, Raised, VOICE_NICE};
 
 pub(super) fn raise_current() -> io::Result<Raised> {
     let thread = Some(gettid());

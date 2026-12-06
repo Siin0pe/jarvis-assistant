@@ -8,7 +8,9 @@
 //!
 //! The synthesis thread reads the voices as a snapshot, without a lock: a
 //! switch loads the new voices beside the ones in use, then swaps them, so
-//! a sentence under way ends with the voice it started with.
+//! a sentence under way ends with the voice it started with. The switch
+//! keeps the voices it replaced until the next one: a model is freed on a
+//! switch's thread, never on the synthesis thread between two sentences.
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -22,21 +24,11 @@ use super::ports::{Speech, TtsEngine, TtsError};
 use super::voices::{CatalogVoice, VoiceCatalog, VoiceSetupError};
 use crate::priority::{SystemPriority, ThreadPriority, raise_voice_thread};
 
+mod ports;
 mod sherpa;
 
+use ports::{VoiceLoader, VoiceModel};
 pub use sherpa::SherpaSettings;
-
-/// A loaded voice: the model of one [`CatalogVoice`].
-pub(crate) trait VoiceModel: Send + Sync {
-    /// Synthesizes one sentence. Blocking.
-    fn synthesize(&self, text: &str) -> Result<Speech, TtsError>;
-}
-
-/// Loads a voice's model. Blocking: a model takes up to seconds.
-pub(crate) trait VoiceLoader: Send + Sync {
-    /// Loads `voice`.
-    fn load(&self, voice: &CatalogVoice) -> Result<Box<dyn VoiceModel>, VoiceSetupError>;
-}
 
 /// A voice in use.
 struct LoadedVoice {
@@ -78,9 +70,22 @@ pub struct VoiceSwitch {
     loader: Arc<dyn VoiceLoader>,
     priority: Arc<dyn ThreadPriority>,
     in_use: Arc<ArcSwap<InUse>>,
-    /// Held by a switch from its check to its swap: two switches at once
-    /// apply in the order they took it, the last one wins.
-    switching: Mutex<()>,
+    /// The voices the last switch replaced. Held by a switch from its check
+    /// to its swap: two switches at once apply in the order they took it,
+    /// the last one wins.
+    switching: Mutex<Option<Arc<InUse>>>,
+}
+
+/// What [`Voices::start`] gives.
+#[derive(Debug)]
+pub struct StartedVoices {
+    /// The engine, for the [`Speaker`](crate::Speaker).
+    pub voices: Voices,
+    /// Changes its voices.
+    pub switch: VoiceSwitch,
+    /// The languages whose voice could not be loaded or warmed up: they
+    /// get [`TtsError::NoVoice`], the others speak.
+    pub unavailable: BTreeMap<Lang, VoiceSetupError>,
 }
 
 impl std::fmt::Debug for VoiceSwitch {
@@ -102,18 +107,21 @@ fn ids(in_use: &InUse) -> BTreeMap<Lang, String> {
 impl Voices {
     /// Loads and warms up the voice of each language, sherpa-onnx's
     /// models, from `choices` (`CoreSettings.voices`); a language without a
-    /// choice gets its first voice in the catalog. Blocking: call it off
-    /// the async threads.
+    /// choice gets its first voice in the catalog. Each language loads on
+    /// its own: a voice that fails (a model not downloaded yet) leaves its
+    /// language without a voice, listed in
+    /// [`unavailable`](StartedVoices::unavailable), and the others speak.
+    /// Blocking: call it off the async threads.
     ///
     /// # Errors
     ///
     /// A [`VoiceSetupError`] when a choice is unknown or of another
-    /// language, or a voice cannot be loaded or warmed up.
+    /// language, or a setting is out of range.
     pub fn start(
         catalog: VoiceCatalog,
         settings: &SherpaSettings,
         choices: &BTreeMap<Lang, String>,
-    ) -> Result<(Self, VoiceSwitch), VoiceSetupError> {
+    ) -> Result<StartedVoices, VoiceSetupError> {
         Self::with_loader(
             catalog,
             Arc::new(sherpa::SherpaLoader::new(settings)?),
@@ -127,17 +135,32 @@ impl Voices {
         loader: Arc<dyn VoiceLoader>,
         priority: Arc<dyn ThreadPriority>,
         choices: &BTreeMap<Lang, String>,
-    ) -> Result<(Self, VoiceSwitch), VoiceSetupError> {
+    ) -> Result<StartedVoices, VoiceSetupError> {
         let in_use = Arc::new(ArcSwap::from_pointee(InUse::new()));
         let switch = VoiceSwitch {
             catalog,
             loader,
             priority,
             in_use: Arc::clone(&in_use),
-            switching: Mutex::new(()),
+            switching: Mutex::new(None),
         };
-        switch.select(choices)?;
-        Ok((Self { in_use }, switch))
+        let mut ready = InUse::new();
+        let mut unavailable = BTreeMap::new();
+        for (lang, voice) in switch.catalog.choose(choices)? {
+            match switch.load_raised(&[(lang, voice)]) {
+                Ok(voices) => ready.extend(voices),
+                Err(error) => {
+                    tracing::warn!(?lang, voice = %voice.id, %error, "voice unavailable");
+                    unavailable.insert(lang, error);
+                }
+            }
+        }
+        in_use.store(Arc::new(ready));
+        Ok(StartedVoices {
+            voices: Self { in_use },
+            switch,
+            unavailable,
+        })
     }
 }
 
@@ -163,7 +186,7 @@ impl VoiceSwitch {
     ///
     /// As [`Voices::start`].
     pub fn select(&self, choices: &BTreeMap<Lang, String>) -> Result<(), VoiceSetupError> {
-        let _switching = self.switching.lock();
+        let mut replaced = self.switching.lock();
         let chosen = self.catalog.choose(choices)?;
         let current = self.in_use.load_full();
         let mut next = InUse::new();
@@ -180,6 +203,8 @@ impl VoiceSwitch {
             next.extend(self.load_raised(&to_load)?);
         }
         self.in_use.store(Arc::new(next));
+        // Drops the voices the previous switch replaced, here.
+        *replaced = Some(current);
         Ok(())
     }
 
@@ -240,4 +265,226 @@ impl VoiceSwitch {
 }
 
 #[cfg(test)]
-mod tests;
+mod tests {
+    use std::path::PathBuf;
+
+    use jarvis_models::VoiceEngine;
+
+    use super::*;
+    use crate::priority::{Priority, PriorityError, Raised};
+
+    /// What the fakes saw: voices loaded and dropped, sentences spoken
+    /// (warm-ups included), and the thread each load ran on.
+    #[derive(Debug, Default)]
+    struct Seen {
+        loads: Vec<(String, Option<String>)>,
+        drops: Vec<String>,
+        spoken: Vec<String>,
+        raised_on: Vec<Option<String>>,
+    }
+
+    type Shared = Arc<Mutex<Seen>>;
+
+    fn thread_name() -> Option<String> {
+        std::thread::current().name().map(str::to_owned)
+    }
+
+    /// Answers with one sample, its voice's speaker id, so a test knows
+    /// which voice spoke.
+    struct FakeModel {
+        id: String,
+        sample: f32,
+        seen: Shared,
+        fail: bool,
+    }
+
+    impl VoiceModel for FakeModel {
+        fn synthesize(&self, text: &str) -> Result<Speech, TtsError> {
+            self.seen.lock().spoken.push(text.to_owned());
+            if self.fail {
+                return Err(TtsError::Synthesis("broken".to_owned()));
+            }
+            Ok(Speech {
+                samples: vec![self.sample],
+                sample_rate: 16_000,
+            })
+        }
+    }
+
+    impl Drop for FakeModel {
+        fn drop(&mut self) {
+            self.seen.lock().drops.push(self.id.clone());
+        }
+    }
+
+    /// Loads fake models; `missing` fails to load, `broken` to speak.
+    #[derive(Default)]
+    struct FakeLoader {
+        seen: Shared,
+        missing: Option<&'static str>,
+        broken: Option<&'static str>,
+    }
+
+    impl VoiceLoader for FakeLoader {
+        fn load(&self, voice: &CatalogVoice) -> Result<Box<dyn VoiceModel>, VoiceSetupError> {
+            self.seen
+                .lock()
+                .loads
+                .push((voice.id.clone(), thread_name()));
+            if self.missing == Some(voice.id.as_str()) {
+                return Err(VoiceSetupError::MissingFile(voice.dir.clone()));
+            }
+            Ok(Box::new(FakeModel {
+                id: voice.id.clone(),
+                sample: f32::from(u8::try_from(voice.speaker).unwrap()),
+                seen: Arc::clone(&self.seen),
+                fail: self.broken == Some(voice.id.as_str()),
+            }))
+        }
+    }
+
+    #[derive(Debug)]
+    struct FakePriority(Shared);
+
+    impl ThreadPriority for FakePriority {
+        fn raise_current(&self) -> Result<Raised, PriorityError> {
+            self.0.lock().raised_on.push(thread_name());
+            Ok(Raised {
+                before: Priority::Nice(0),
+                after: Priority::Nice(-10),
+            })
+        }
+
+        fn current(&self) -> Result<Priority, PriorityError> {
+            Ok(Priority::Nice(0))
+        }
+    }
+
+    fn voice(id: &str, lang: Lang, speaker: u32) -> CatalogVoice {
+        CatalogVoice {
+            id: id.to_owned(),
+            lang,
+            engine: VoiceEngine::Vits,
+            speaker,
+            dir: PathBuf::from(id),
+        }
+    }
+
+    /// Two French voices and one English, each speaking its speaker id.
+    fn catalog() -> VoiceCatalog {
+        VoiceCatalog::new(vec![
+            voice("fr-a", Lang::Fr, 1),
+            voice("fr-b", Lang::Fr, 2),
+            voice("en-a", Lang::En, 3),
+        ])
+    }
+
+    fn start(catalog: VoiceCatalog, loader: FakeLoader) -> (StartedVoices, Shared) {
+        let seen = Arc::clone(&loader.seen);
+        let started = Voices::with_loader(
+            catalog,
+            Arc::new(loader),
+            Arc::new(FakePriority(Arc::clone(&seen))),
+            &BTreeMap::new(),
+        )
+        .unwrap();
+        (started, seen)
+    }
+
+    fn loaded(seen: &Shared) -> Vec<String> {
+        seen.lock().loads.iter().map(|(id, _)| id.clone()).collect()
+    }
+
+    fn spoken_by(voices: &mut Voices, lang: Lang) -> Result<f32, TtsError> {
+        voices
+            .synthesize("Une phrase.", lang)
+            .map(|speech| speech.samples[0])
+    }
+
+    fn choose(lang: Lang, id: &str) -> BTreeMap<Lang, String> {
+        BTreeMap::from([(lang, id.to_owned())])
+    }
+
+    #[test]
+    fn speaks_each_language_with_its_voice_warmed_up_on_a_raised_thread() {
+        let (mut started, seen) = start(catalog(), FakeLoader::default());
+        assert!(started.unavailable.is_empty());
+        // One warm-up sentence per voice, in its language, before any answer.
+        let mut warm_ups = seen.lock().spoken.clone();
+        warm_ups.sort();
+        assert_eq!(warm_ups, ["Bonjour, je suis prêt.", "Hello, I am ready."]);
+        let loading = Some("jarvis-tts-load".to_owned());
+        assert!(seen.lock().loads.iter().all(|(_, on)| *on == loading));
+        assert_eq!(seen.lock().raised_on, [loading.clone(), loading]);
+        assert_eq!(spoken_by(&mut started.voices, Lang::Fr).unwrap(), 1.0);
+        assert_eq!(spoken_by(&mut started.voices, Lang::En).unwrap(), 3.0);
+    }
+
+    #[test]
+    fn a_language_without_a_voice_is_refused_not_spoken_by_another() {
+        let catalog = VoiceCatalog::new(vec![voice("fr-a", Lang::Fr, 0)]);
+        let (mut started, _) = start(catalog, FakeLoader::default());
+        assert_eq!(
+            started.voices.synthesize("Hello.", Lang::En),
+            Err(TtsError::NoVoice { lang: Lang::En })
+        );
+    }
+
+    #[test]
+    fn a_voice_that_fails_at_start_silences_its_language_only() {
+        let loader = FakeLoader {
+            broken: Some("en-a"),
+            ..FakeLoader::default()
+        };
+        let (mut started, _) = start(catalog(), loader);
+        assert!(matches!(
+            &started.unavailable[&Lang::En],
+            VoiceSetupError::WarmUp { id, .. } if id == "en-a"
+        ));
+        assert_eq!(spoken_by(&mut started.voices, Lang::Fr).unwrap(), 1.0);
+        assert_eq!(
+            spoken_by(&mut started.voices, Lang::En),
+            Err(TtsError::NoVoice { lang: Lang::En })
+        );
+    }
+
+    #[test]
+    fn a_switch_loads_only_the_new_voice_and_frees_the_old_one_later() {
+        let (mut started, seen) = start(catalog(), FakeLoader::default());
+        started.switch.select(&choose(Lang::Fr, "fr-b")).unwrap();
+        assert_eq!(spoken_by(&mut started.voices, Lang::Fr).unwrap(), 2.0);
+        assert_eq!(spoken_by(&mut started.voices, Lang::En).unwrap(), 3.0);
+        // The English voice in use was kept, not loaded again; the French
+        // one it replaced lives until the next switch, so the synthesis
+        // thread never frees it.
+        assert_eq!(loaded(&seen), ["fr-a", "en-a", "fr-b"]);
+        assert_eq!(seen.lock().drops, [] as [String; 0]);
+        started.switch.select(&BTreeMap::new()).unwrap();
+        assert_eq!(spoken_by(&mut started.voices, Lang::Fr).unwrap(), 1.0);
+        assert_eq!(seen.lock().drops, ["fr-a"], "the first fr-a, replaced");
+    }
+
+    #[test]
+    fn a_refused_or_failed_switch_changes_nothing() {
+        let loader = FakeLoader {
+            missing: Some("fr-b"),
+            ..FakeLoader::default()
+        };
+        let (mut started, seen) = start(catalog(), loader);
+        let mut choices = choose(Lang::Fr, "fr-b");
+        choices.insert(Lang::En, "nope".to_owned());
+        assert_eq!(
+            started.switch.select(&choices),
+            Err(VoiceSetupError::UnknownVoice {
+                id: "nope".to_owned()
+            })
+        );
+        assert_eq!(loaded(&seen), ["fr-a", "en-a"], "checked before loading");
+        assert!(matches!(
+            started.switch.select(&choose(Lang::Fr, "fr-b")),
+            Err(VoiceSetupError::MissingFile(_))
+        ));
+        assert_eq!(started.switch.selected()[&Lang::Fr], "fr-a");
+        assert_eq!(spoken_by(&mut started.voices, Lang::Fr).unwrap(), 1.0);
+    }
+}

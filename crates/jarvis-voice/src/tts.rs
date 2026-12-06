@@ -13,7 +13,7 @@ mod ports;
 mod speaker;
 mod voices;
 
-pub use engine::{SherpaSettings, VoiceSwitch, Voices};
+pub use engine::{SherpaSettings, StartedVoices, VoiceSwitch, Voices};
 pub use ports::{AudioOutput, OutputError, Speech, TtsEngine, TtsError};
 pub use speaker::{Speaker, SpeakerError, SpeakerSettings};
 pub use voices::{CatalogVoice, VoiceCatalog, VoiceSetupError};

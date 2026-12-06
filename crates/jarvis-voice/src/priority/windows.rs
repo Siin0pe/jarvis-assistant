@@ -7,7 +7,7 @@ use windows_sys::Win32::System::Threading::{
 };
 use windows_sys::Win32::System::WindowsProgramming::THREAD_PRIORITY_ERROR_RETURN;
 
-use super::{Priority, Raised};
+use super::level::{Priority, Raised};
 
 pub(super) fn raise_current() -> io::Result<Raised> {
     let before = thread_priority()?;

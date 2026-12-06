@@ -5,7 +5,7 @@ use std::io;
 
 use libc::{pthread_get_qos_class_np, pthread_self, pthread_set_qos_class_self_np, qos_class_t};
 
-use super::{Priority, Raised};
+use super::level::{Priority, Raised};
 
 /// `QOS_CLASS_USER_INTERACTIVE`: work the user is waiting on right now.
 const USER_INTERACTIVE: u32 = 0x21;

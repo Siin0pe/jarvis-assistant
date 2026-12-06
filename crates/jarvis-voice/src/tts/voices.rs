@@ -37,7 +37,7 @@ pub struct VoiceCatalog {
 }
 
 /// Why voices could not be chosen or loaded.
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum VoiceSetupError {
     /// No voice of the catalog has this id.

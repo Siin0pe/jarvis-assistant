@@ -10,7 +10,7 @@ use sherpa_onnx::{
     OfflineTtsVitsModelConfig,
 };
 
-use super::{VoiceLoader, VoiceModel};
+use super::ports::{VoiceLoader, VoiceModel};
 use crate::tts::ports::{Speech, TtsError};
 use crate::tts::voices::{CatalogVoice, VoiceSetupError};
 
