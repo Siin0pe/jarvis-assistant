@@ -33,7 +33,7 @@ input: UserInput, } | { "type": "turn.delta",
 /**
  * Text to append.
  */
-text: string, } | { "type": "tool.plan", 
+text: string, } | { "type": "turn.working" } | { "type": "tool.plan", 
 /**
  * The plan.
  */

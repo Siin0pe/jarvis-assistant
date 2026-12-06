@@ -130,7 +130,10 @@ async fn tool_calls_are_relayed_and_kept_in_the_turn() {
         .iter()
         .map(|envelope| kind(&envelope.event))
         .collect();
-    assert_eq!(kinds, ["started", "call", "result", "delta", "ended"]);
+    assert_eq!(
+        kinds,
+        ["started", "working", "call", "result", "delta", "ended"]
+    );
     let turn = s.orchestrator.session().turns.pop().unwrap();
     assert_eq!(turn.tool_calls.len(), 1);
     assert_eq!(turn.tool_results.len(), 1);
@@ -153,7 +156,12 @@ async fn ui_show_opens_the_view() {
         .iter()
         .map(|envelope| kind(&envelope.event))
         .collect();
-    assert_eq!(kinds, ["started", "call", "ui", "result", "delta", "ended"]);
+    assert_eq!(
+        kinds,
+        [
+            "started", "working", "call", "ui", "result", "delta", "ended"
+        ]
+    );
     assert!(events.iter().any(|envelope| envelope.event
         == Event::UiShow {
             view: HudView::Fullscreen

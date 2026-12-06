@@ -35,6 +35,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0028](ADR-0028-protected-folders-asked.md) | Protected folders asked every time and for that access only; the data folder and the user's forbidden folders refused; Linux and macOS lists; « always allow » keeps a mail's recipient, never a system command | Accepted |
 | [0029](ADR-0029-bounded-engine-queues.md) | The agent loop's events bounded at 32 with backpressure raced with the cancel; plugin notices bounded; voice events unbounded as a stated exception | Accepted |
 | [0030](ADR-0030-untrusted-sources-on-the-card.md) | The card names the tools whose results, text from outside, the model read earlier in the turn (`untrustedOutput`, `untrustedSources`) | Accepted |
+| [0031](ADR-0031-wait-announcement.md) | A slow turn is announced by its relay: `turn.working` at 1.5 s without text or at a tool call, one spoken notice at 6 s, never over an answer | Accepted |
 
 ## Template
 

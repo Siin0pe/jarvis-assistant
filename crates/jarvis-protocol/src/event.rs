@@ -19,6 +19,7 @@ use crate::voice::{ListenState, VoiceHealth};
 pub const EVENT_TYPES: &[&str] = &[
     "turn.started",
     "turn.delta",
+    "turn.working",
     "tool.plan",
     "tool.call",
     "tool.progress",
@@ -77,6 +78,14 @@ pub enum Event {
         /// Text to append.
         text: String,
     },
+    /// The turn takes time: no answer text for 1.5 s, or a tool called. The
+    /// orb shows « je m'en occupe », silently, until the next `turn.delta`
+    /// or `turn.ended`. If the wait goes on, a spoken `notice` follows once,
+    /// closed (`notice.closed`) when the answer comes or the turn ends
+    /// (JAR-115). An open `permission.request` card comes first: the turn
+    /// then waits for the user.
+    #[serde(rename = "turn.working")]
+    TurnWorking,
     /// "Je vais …": what Jarvis is about to do, before any call of the step
     /// runs, shown and spoken. A `permission.request` follows when something
     /// needs validation. The HUD shows the calls as a list of steps that

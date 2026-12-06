@@ -12,70 +12,18 @@ mod fakes;
 #[path = "support/orchestrator.rs"]
 mod support;
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use fakes::{FakeTools, says};
-use futures::stream::{self, BoxStream, StreamExt};
-use jarvis_protocol::{
-    Engine, EngineError, EngineEvent, Event, EventEnvelope, PluginEngineSpec, PluginId,
-    PluginNoticeMessage, TurnContext, TurnStatus,
-};
-use support::{ask, setup, setup_engine_with_voice, until_ended};
+use jarvis_protocol::{EngineEvent, Event, EventEnvelope, TurnStatus};
+use support::{DrivenEngine, ask, done, setup, setup_engine_with_voice, until_ended};
 use tokio::sync::broadcast;
-use tokio::sync::mpsc;
-use tokio_util::sync::CancellationToken;
-
-/// An engine whose turn plays what the test sends it, when it sends it.
-#[derive(Default)]
-struct Fed {
-    events: Mutex<Option<mpsc::UnboundedReceiver<EngineEvent>>>,
-}
-
-impl Fed {
-    /// The engine, and where its one turn's events go.
-    fn new() -> (Arc<Self>, mpsc::UnboundedSender<EngineEvent>) {
-        let (sender, receiver) = mpsc::unbounded_channel();
-        let engine = Self {
-            events: Mutex::new(Some(receiver)),
-        };
-        (Arc::new(engine), sender)
-    }
-}
-
-#[async_trait::async_trait]
-impl Engine for Fed {
-    fn run_turn(
-        &self,
-        _context: TurnContext,
-        _cancel: CancellationToken,
-    ) -> BoxStream<'static, EngineEvent> {
-        let receiver = self.events.lock().unwrap().take().expect("one turn only");
-        stream::unfold(receiver, |mut receiver| async move {
-            receiver.recv().await.map(|event| (event, receiver))
-        })
-        .boxed()
-    }
-
-    async fn register(&self, _plugin: PluginEngineSpec) -> Result<(), EngineError> {
-        Ok(())
-    }
-
-    async fn unregister(&self, _plugin_id: &PluginId) {}
-
-    fn take_notices(&self) -> Option<mpsc::Receiver<(PluginId, PluginNoticeMessage)>> {
-        None
-    }
-}
 
 /// Sends `text` and waits until the bus relayed it. The relay publishes a
 /// delta before it speaks the sentences the delta completes: once the next
 /// delta is seen, those are handled.
-async fn feed(
-    sender: &mpsc::UnboundedSender<EngineEvent>,
-    events: &mut broadcast::Receiver<EventEnvelope>,
-    text: &str,
-) {
-    sender.send(EngineEvent::TextDelta(text.into())).unwrap();
+async fn feed(engine: &DrivenEngine, events: &mut broadcast::Receiver<EventEnvelope>, text: &str) {
+    engine.send(EngineEvent::TextDelta(text.into()));
     support::until(
         events,
         |envelope| matches!(&envelope.event, Event::TurnDelta { text: delta } if delta == text),
@@ -85,24 +33,18 @@ async fn feed(
 
 #[tokio::test]
 async fn the_voice_back_on_during_an_answer_speaks_only_what_comes_next() {
-    let (engine, sender) = Fed::new();
-    let (orchestrator, mut events, voice) = setup_engine_with_voice(engine, false);
+    let engine = Arc::new(DrivenEngine::default());
+    let (orchestrator, mut events, voice) = setup_engine_with_voice(engine.clone(), false);
     let turn_id = orchestrator.submit(ask("météo")).await;
 
     // The first sentence is complete once the second one starts, and
     // handled once the delta after it is seen.
-    feed(&sender, &mut events, "Il fait beau. ").await;
-    feed(&sender, &mut events, "Demain").await;
-    feed(&sender, &mut events, " matin").await;
+    feed(&engine, &mut events, "Il fait beau. ").await;
+    feed(&engine, &mut events, "Demain").await;
+    feed(&engine, &mut events, " matin").await;
     orchestrator.set_voice_output(true).await;
-    feed(&sender, &mut events, ", il pleut. Après-demain").await;
-    sender
-        .send(EngineEvent::Done {
-            status: TurnStatus::Done,
-            error: None,
-            usage: None,
-        })
-        .unwrap();
+    feed(&engine, &mut events, ", il pleut. Après-demain").await;
+    engine.send(done(TurnStatus::Done));
     until_ended(&mut events, &turn_id).await;
 
     // The sentence shown while the voice was off is never read.

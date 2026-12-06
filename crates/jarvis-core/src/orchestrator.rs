@@ -23,6 +23,7 @@ mod speech;
 mod state;
 mod turn;
 mod voice;
+mod wait;
 
 pub use config::OrchestratorConfig;
 pub use ports::{Clock, Profiles};
@@ -47,6 +48,10 @@ pub struct Orchestrator {
     bus: EventBus,
     shared: Arc<Mutex<Shared>>,
     running: tokio::sync::Mutex<Option<Running>>,
+    /// The last turn's hush token, cancelled by `speech.stop`: its wait is
+    /// no longer said aloud. Read without waiting for `running`, which a
+    /// turn being replaced holds.
+    hush: Mutex<CancellationToken>,
     /// Held while a setting is recorded: one record at a time, each of the
     /// value in use.
     settings_write: tokio::sync::Mutex<()>,
@@ -92,6 +97,7 @@ impl Orchestrator {
             bus,
             shared: Arc::new(Mutex::new(shared)),
             running: tokio::sync::Mutex::new(None),
+            hush: Mutex::new(CancellationToken::new()),
             settings_write: tokio::sync::Mutex::new(()),
         }
     }
@@ -126,9 +132,12 @@ impl Orchestrator {
     }
 
     /// Silences the current answer without stopping the turn
-    /// (`speech.stop`).
+    /// (`speech.stop`): the voice (§6.1, 100 ms), and the spoken wait
+    /// announcement of the turn that was speaking, which stays unsaid.
     pub async fn stop_speech(&self) {
+        let hush = self.hush.lock().clone();
         self.voice.stop().await;
+        hush.cancel();
     }
 
     /// The session so far: its turns, the running one included.
@@ -176,6 +185,11 @@ impl Orchestrator {
         );
 
         let cancel = CancellationToken::new();
+        let hush = CancellationToken::new();
+        *self.hush.lock() = hush.clone();
+        let started = tokio::time::Instant::now();
+        // Before the engine starts: a plan it announces at once is seen.
+        let seen = self.bus.subscribe();
         // Every log line of the turn carries its id (ENF-10): the engine
         // starts its work inside the span, the relay runs in it. At the
         // `ERROR` level, so that a level filter (`RUST_LOG=warn`) keeps it;
@@ -192,8 +206,10 @@ impl Orchestrator {
             voice: Arc::clone(&self.voice),
             lang,
             cancel: cancel.clone(),
+            hush,
+            started,
         };
-        let task = relay.spawn(stream, span);
+        let task = relay.spawn(stream, Some(seen), span);
         *running = Some(Running {
             turn_id: turn_id.clone(),
             cancel: cancel.drop_guard(),

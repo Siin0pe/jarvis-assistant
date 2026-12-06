@@ -1,0 +1,336 @@
+//! The wait announcement of a slow turn (JAR-115), on tokio's paused clock:
+//! `turn.working` at 1.5 s without text or at a tool call, one spoken notice
+//! at 6 s, nothing when the answer comes quickly, and no timer left once the
+//! turn ends, is interrupted or « stop » is said.
+
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "test support code outside #[test] functions"
+)]
+
+#[path = "support/fakes.rs"]
+mod fakes;
+#[path = "support/orchestrator.rs"]
+mod support;
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use jarvis_core::{EventBus, Orchestrator};
+use jarvis_protocol::mock::MockVoiceLink;
+use jarvis_protocol::{
+    EngineEvent, Event, EventEnvelope, Lang, PlanId, PluginId, ToolCall, ToolCallId, ToolPlan,
+    TurnId, TurnStatus, VoiceEvent,
+};
+use serde_json::json;
+use support::{DrivenEngine, ask, done, setup_engine_on};
+use tokio::sync::broadcast;
+use tokio::time::Instant;
+
+struct Setup {
+    orchestrator: Arc<Orchestrator>,
+    engine: Arc<DrivenEngine>,
+    voice: Arc<MockVoiceLink>,
+    bus: EventBus,
+    /// When the test started, on the paused clock.
+    t0: Instant,
+    seen: Arc<Mutex<Vec<(u64, Seen)>>>,
+}
+
+impl Setup {
+    /// The announcements and ends published since the last call, each with
+    /// its time since `t0`. Lets every woken task run first.
+    async fn seen(&self) -> Vec<(u64, Seen)> {
+        for _ in 0..10 {
+            tokio::task::yield_now().await;
+        }
+        std::mem::take(&mut *self.seen.lock().unwrap())
+    }
+
+    /// Waits until `millis` after `t0`: the paused clock moves to each timer
+    /// due on the way.
+    async fn at(&self, millis: u64) {
+        tokio::time::sleep_until(self.t0 + Duration::from_millis(millis)).await;
+    }
+}
+
+fn setup(voice_output: bool) -> Setup {
+    let engine = Arc::new(DrivenEngine::default());
+    let voice = Arc::new(MockVoiceLink::default());
+    let bus = EventBus::new();
+    let t0 = Instant::now();
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    // Stamps each event when it is published: the paused clock does not move
+    // while a woken task waits to run.
+    tokio::spawn(collect(bus.subscribe(), t0, Arc::clone(&seen)));
+    let orchestrator = setup_engine_on(engine.clone(), voice.clone(), bus.clone(), voice_output);
+    Setup {
+        orchestrator,
+        engine,
+        voice,
+        bus,
+        t0,
+        seen,
+    }
+}
+
+/// What a test looks at: the wait's announcements, when they came.
+#[derive(Debug, Clone, PartialEq)]
+enum Seen {
+    Working,
+    /// A spoken notice; `of_turn` when it carries the turn's id (ENF-10).
+    Notice {
+        text: String,
+        spoken: bool,
+        of_turn: bool,
+    },
+    /// A notice closed.
+    Closed,
+    Ended(TurnStatus),
+}
+
+/// Records the wait's announcements and the turns' ends, with their time.
+async fn collect(
+    mut events: broadcast::Receiver<EventEnvelope>,
+    t0: Instant,
+    seen: Arc<Mutex<Vec<(u64, Seen)>>>,
+) {
+    while let Ok(envelope) = events.recv().await {
+        let at = millis(t0);
+        let event = match envelope.event {
+            Event::TurnWorking => Seen::Working,
+            Event::Notice { notice } => Seen::Notice {
+                text: notice.text,
+                spoken: notice.spoken,
+                of_turn: envelope.turn_id.is_some(),
+            },
+            Event::NoticeClosed { .. } => Seen::Closed,
+            Event::TurnEnded { status, .. } => Seen::Ended(status),
+            _ => continue,
+        };
+        seen.lock().unwrap().push((at, event));
+    }
+}
+
+fn millis(t0: Instant) -> u64 {
+    u64::try_from(t0.elapsed().as_millis()).unwrap()
+}
+
+fn tool_call() -> ToolCall {
+    ToolCall {
+        id: ToolCallId::new("c1"),
+        plugin_id: PluginId::new("jarvis.websearch"),
+        tool: "search".into(),
+        arguments: json!({ "query": "météo" }),
+        decision: None,
+        summary: None,
+    }
+}
+
+/// The spoken announcement of a French turn, as seen.
+fn spoken_notice(spoken: bool) -> Seen {
+    Seen::Notice {
+        text: "Ça prend un peu plus de temps, je m'en occupe.".into(),
+        spoken,
+        of_turn: true,
+    }
+}
+
+/// A plan announced by the permission gate.
+fn plan(id: &str, announcement: &str) -> Event {
+    Event::ToolPlan {
+        plan: ToolPlan {
+            id: PlanId::new(id),
+            announcement: announcement.into(),
+            calls: Vec::new(),
+            untrusted_sources: Vec::new(),
+        },
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_slow_turn_shows_it_at_1_5_s_then_says_it_once_at_6_s() {
+    let s = setup(true);
+    s.orchestrator.submit(ask("cherche la météo")).await;
+
+    s.at(1_499).await;
+    assert_eq!(s.seen().await, []);
+    s.at(6_000).await;
+    assert_eq!(
+        s.seen().await,
+        [(1_500, Seen::Working), (6_000, spoken_notice(true))]
+    );
+    // Said once: a minute more of waiting says nothing.
+    s.at(66_000).await;
+    assert_eq!(s.seen().await, []);
+    // The answer closes the notice.
+    s.engine
+        .send(EngineEvent::TextDelta("Il fera beau.".into()));
+    s.engine.send(done(TurnStatus::Done));
+    assert_eq!(
+        s.seen().await,
+        [
+            (66_000, Seen::Closed),
+            (66_000, Seen::Ended(TurnStatus::Done))
+        ]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_quick_answer_announces_nothing() {
+    let s = setup(true);
+    s.orchestrator.submit(ask("salut")).await;
+    s.at(1_000).await;
+    s.engine.send(EngineEvent::TextDelta("Salut !".into()));
+    s.at(1_200).await;
+    s.engine.send(done(TurnStatus::Done));
+    // The turn's timers end with it: nothing comes later.
+    s.at(60_000).await;
+    assert_eq!(s.seen().await, [(1_200, Seen::Ended(TurnStatus::Done))]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_answer_under_way_is_never_cut_by_the_spoken_one() {
+    let s = setup(true);
+    s.orchestrator.submit(ask("raconte")).await;
+    s.at(1_000).await;
+    s.engine.send(EngineEvent::TextDelta("Alors, ".into()));
+    // No text for 1.5 s after the last: shown again, never said.
+    s.at(20_000).await;
+    s.engine.send(done(TurnStatus::Done));
+    assert_eq!(
+        s.seen().await,
+        [
+            (2_500, Seen::Working),
+            (20_000, Seen::Ended(TurnStatus::Done))
+        ]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_tool_call_shows_it_at_once_and_a_long_tool_is_said_once() {
+    let s = setup(true);
+    s.orchestrator.submit(ask("cherche la météo")).await;
+    s.at(200).await;
+    s.engine.send(EngineEvent::ToolUse(tool_call()));
+    s.at(7_000).await;
+    s.engine.send(done(TurnStatus::Done));
+    assert_eq!(
+        s.seen().await,
+        [
+            (200, Seen::Working),
+            (6_000, spoken_notice(true)),
+            (7_000, Seen::Closed),
+            (7_000, Seen::Ended(TurnStatus::Done))
+        ]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_plan_announced_keeps_the_wait_unsaid() {
+    let s = setup(true);
+    let turn_id = s.orchestrator.submit(ask("supprime a.txt")).await;
+    s.at(500).await;
+    // « Je vais supprimer a.txt. », then the card waits for the user.
+    s.bus
+        .publish(Some(turn_id), plan("p1", "Je vais supprimer a.txt."));
+    // A plan of another turn changes nothing for this one.
+    s.bus.publish(
+        Some(TurnId::new("other")),
+        plan("p2", "Je vais écrire b.txt."),
+    );
+    s.at(30_000).await;
+    s.engine.send(done(TurnStatus::Done));
+    assert_eq!(
+        s.seen().await,
+        [
+            (500, Seen::Working),
+            (30_000, Seen::Ended(TurnStatus::Done))
+        ]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn stop_said_ends_the_timers_with_the_turn() {
+    let s = setup(true);
+    s.orchestrator.listen().unwrap();
+    s.orchestrator.submit(ask("cherche la météo")).await;
+    s.at(1_000).await;
+    s.voice.emit(VoiceEvent::Final {
+        text: "Jarvis, stop !".into(),
+        lang: Lang::Fr,
+        speech_end_ms: support::NOW_MS,
+    });
+    s.at(60_000).await;
+    assert_eq!(
+        s.seen().await,
+        [(1_000, Seen::Ended(TurnStatus::Interrupted))]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_interrupted_turn_announces_nothing_more() {
+    let s = setup(true);
+    let turn_id = s.orchestrator.submit(ask("cherche la météo")).await;
+    s.at(2_000).await;
+    s.orchestrator.interrupt(&turn_id).await.unwrap();
+    s.at(60_000).await;
+    assert_eq!(
+        s.seen().await,
+        [
+            (1_500, Seen::Working),
+            (2_000, Seen::Ended(TurnStatus::Interrupted))
+        ]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn speech_stop_keeps_the_wait_unsaid() {
+    let s = setup(true);
+    s.orchestrator.submit(ask("cherche la météo")).await;
+    s.at(2_000).await;
+    s.orchestrator.stop_speech().await;
+    s.at(10_000).await;
+    s.engine.send(done(TurnStatus::Done));
+    assert_eq!(
+        s.seen().await,
+        [
+            (1_500, Seen::Working),
+            (10_000, Seen::Ended(TurnStatus::Done))
+        ]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn with_the_voice_off_the_wait_is_only_shown() {
+    let s = setup(false);
+    s.orchestrator.submit(ask("cherche la météo")).await;
+    s.at(6_001).await;
+    s.engine.send(done(TurnStatus::Done));
+    assert_eq!(
+        s.seen().await,
+        [
+            (1_500, Seen::Working),
+            (6_000, spoken_notice(false)),
+            (6_001, Seen::Closed),
+            (6_001, Seen::Ended(TurnStatus::Done))
+        ]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_interrupted_turn_closes_its_notice() {
+    let s = setup(true);
+    let turn_id = s.orchestrator.submit(ask("cherche la météo")).await;
+    s.at(7_000).await;
+    s.orchestrator.interrupt(&turn_id).await.unwrap();
+    let seen = s.seen().await;
+    assert_eq!(
+        seen[2..],
+        [
+            (7_000, Seen::Closed),
+            (7_000, Seen::Ended(TurnStatus::Interrupted))
+        ]
+    );
+}
