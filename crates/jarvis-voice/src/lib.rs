@@ -15,7 +15,8 @@
 //! [`Endpointer`] ends each utterance and gives its `voice.final` (JAR-97),
 //! with the filter that tells Jarvis's own voice from the user in its
 //! transcripts ([`EchoFilter`], JAR-104); it will host the wake word
-//! (JAR-12) and the `ListenController` (JAR-15).
+//! (JAR-12). The listening states are the core's (`ListenController`,
+//! JAR-106), which tells the chain each one through `VoiceLink`.
 //!
 //! ```
 //! use std::path::Path;

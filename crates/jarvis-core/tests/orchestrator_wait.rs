@@ -22,8 +22,8 @@ use std::time::Duration;
 use jarvis_core::{EVENTS_KEPT, EventBus, Orchestrator};
 use jarvis_protocol::mock::MockVoiceLink;
 use jarvis_protocol::{
-    EngineEvent, Event, EventEnvelope, Lang, PlanId, PluginId, ToolCall, ToolCallId, ToolPlan,
-    TurnId, TurnStatus, VoiceEvent,
+    Command, EngineEvent, Event, EventEnvelope, Lang, PlanId, PluginId, ToolCall, ToolCallId,
+    ToolPlan, TurnId, TurnStatus, VoiceEvent,
 };
 use serde_json::json;
 use support::{DrivenEngine, ask, done, setup_engine_on};
@@ -305,6 +305,10 @@ async fn a_relay_behind_the_bus_keeps_the_wait_unsaid() {
 async fn stop_said_ends_the_timers_with_the_turn() {
     let s = setup(true);
     s.orchestrator.listen().unwrap();
+    s.orchestrator
+        .try_handle(Command::ListenWake)
+        .await
+        .unwrap();
     s.orchestrator.submit(ask("cherche la météo")).await;
     s.at(1_000).await;
     s.voice.emit(VoiceEvent::Final {

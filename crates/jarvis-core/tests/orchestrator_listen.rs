@@ -1,0 +1,211 @@
+//! The listening states through the orchestrator (EF-25 to EF-27, JAR-106):
+//! the wake word and the shortcut wake Jarvis, other voices are ignored out
+//! of a conversation that listens, « pause » keeps the conversation for the
+//! next wake, « au revoir » and `listen.stop` close it.
+
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "test support code outside #[test] functions"
+)]
+
+#[path = "support/fakes.rs"]
+mod fakes;
+#[path = "support/orchestrator.rs"]
+mod support;
+
+use fakes::{Answer, FakeTools, says, text};
+use jarvis_protocol::{
+    Command, CommandOutcome, Event, Lang, ListenState, TurnStatus, UserInput, VoiceEvent,
+};
+use support::{Setup, ask, next, said, setup, until_ended, wake};
+
+/// The next event is `listen.state` with `state`, and the voice was told.
+async fn now(s: &mut Setup, state: ListenState) {
+    assert_eq!(
+        next(&mut s.events).await.event,
+        Event::ListenState { state }
+    );
+    assert_eq!(s.voice.listen_state(), state);
+    assert_eq!(s.orchestrator.listen_state(), state);
+}
+
+/// Says `text` and waits for the turn it starts to end.
+async fn spoken_turn(s: &mut Setup, text: &str) {
+    s.voice.emit(said(text, Lang::Fr));
+    let started = next(&mut s.events).await;
+    assert_eq!(
+        started.event,
+        Event::TurnStarted {
+            input: UserInput::Voice {
+                text: text.into(),
+                lang: Lang::Fr
+            }
+        }
+    );
+    until_ended(&mut s.events, started.turn_id.as_ref().unwrap()).await;
+}
+
+#[tokio::test]
+async fn at_rest_only_the_wake_word_counts() {
+    let mut s = setup(vec![says(&["Il est 9 h 30."])], FakeTools::new(&[]), true);
+    let _listener = s.orchestrator.listen().unwrap();
+    assert_eq!(s.orchestrator.listen_state(), ListenState::Idle);
+
+    // Someone talks in the room: no turn (EF-25). The wake that follows is
+    // handled after it, so its state is the next event.
+    s.voice.emit(said("Quelle heure est-il ?", Lang::Fr));
+    s.voice.emit(VoiceEvent::Wake);
+    now(&mut s, ListenState::Active).await;
+    assert_eq!(s.model.requests().len(), 0);
+    assert_eq!(s.orchestrator.session().turns.len(), 0);
+
+    spoken_turn(&mut s, "Quelle heure est-il ?").await;
+    assert_eq!(s.model.requests().len(), 1);
+}
+
+#[tokio::test]
+async fn jarvis_pause_then_jarvis_finds_the_same_conversation() {
+    // The ticket's acceptance scenario (JAR-15, JAR-106).
+    let mut s = setup(
+        vec![says(&["Un."]), says(&["Deux."])],
+        FakeTools::new(&[]),
+        true,
+    );
+    let _listener = s.orchestrator.listen().unwrap();
+    s.voice.emit(VoiceEvent::Wake);
+    now(&mut s, ListenState::Active).await;
+    spoken_turn(&mut s, "Compte avec moi.").await;
+    let conversation = s.orchestrator.session().id;
+
+    s.voice.emit(said("Jarvis, pause.", Lang::Fr));
+    now(&mut s, ListenState::Paused).await;
+    // Paused: another voice is not a request; the wake word resumes.
+    s.voice.emit(said("Et le dîner ?", Lang::Fr));
+    s.voice.emit(VoiceEvent::Wake);
+    now(&mut s, ListenState::Active).await;
+    spoken_turn(&mut s, "Continue.").await;
+
+    let session = s.orchestrator.session();
+    assert_eq!(session.id, conversation);
+    assert_eq!(session.turns.len(), 2);
+    // « pause » never reached the model, and the model read the turn before.
+    assert_eq!(s.model.requests().len(), 2);
+    let request = s.model.requests().pop().unwrap();
+    assert!(
+        request.messages.iter().any(|m| fakes::text_of(m) == "Un."),
+        "{:?}",
+        request.messages
+    );
+}
+
+#[tokio::test]
+async fn goodbye_closes_the_conversation_and_the_next_wake_opens_a_new_one() {
+    let mut s = setup(
+        vec![says(&["Un."]), says(&["Deux."])],
+        FakeTools::new(&[]),
+        true,
+    );
+    let _listener = s.orchestrator.listen().unwrap();
+    s.voice.emit(VoiceEvent::Wake);
+    now(&mut s, ListenState::Active).await;
+    spoken_turn(&mut s, "Compte avec moi.").await;
+    let closed = s.orchestrator.session().id;
+
+    s.voice.emit(said("Au revoir, Jarvis !", Lang::Fr));
+    now(&mut s, ListenState::Idle).await;
+    s.voice.emit(VoiceEvent::Wake);
+    now(&mut s, ListenState::Active).await;
+    spoken_turn(&mut s, "Continue.").await;
+
+    let session = s.orchestrator.session();
+    assert_ne!(session.id, closed);
+    assert_eq!(session.turns.len(), 1);
+    let request = s.model.requests().pop().unwrap();
+    assert!(
+        !request.messages.iter().any(|m| fakes::text_of(m) == "Un."),
+        "{:?}",
+        request.messages
+    );
+}
+
+#[tokio::test]
+async fn the_commands_publish_each_new_state() {
+    let mut s = setup(vec![says(&["Un."])], FakeTools::new(&[]), false);
+    let turn_id = s.orchestrator.submit(ask("a")).await;
+    until_ended(&mut s.events, &turn_id).await;
+    let typed = s.orchestrator.session().id;
+
+    for (command, state) in [
+        (Command::ListenWake, ListenState::Active),
+        (Command::ListenPause, ListenState::Paused),
+        (Command::ListenWake, ListenState::Active),
+    ] {
+        assert_eq!(
+            s.orchestrator.try_handle(command).await,
+            Ok(CommandOutcome::Accepted)
+        );
+        now(&mut s, state).await;
+    }
+    // Neither the wake nor the pause touched the conversation.
+    assert_eq!(s.orchestrator.session().id, typed);
+
+    s.orchestrator
+        .try_handle(Command::ListenStop)
+        .await
+        .unwrap();
+    now(&mut s, ListenState::Idle).await;
+    assert_ne!(s.orchestrator.session().id, typed);
+
+    // Nothing to pause at rest, nothing published.
+    s.orchestrator
+        .try_handle(Command::ListenPause)
+        .await
+        .unwrap();
+    assert_eq!(s.orchestrator.listen_state(), ListenState::Idle);
+    assert!(s.events.try_recv().is_err());
+}
+
+#[tokio::test]
+async fn in_a_pause_a_transcript_never_cuts_the_answer_a_barge_in_does() {
+    let mut s = setup(
+        vec![Answer::Hang(text(&["Le mail parle de"]))],
+        FakeTools::new(&[]),
+        true,
+    );
+    let _listener = s.orchestrator.listen().unwrap();
+    wake(&s.orchestrator, &mut s.events).await;
+    let turn_id = s.orchestrator.submit(ask("résume le mail")).await;
+    while !matches!(next(&mut s.events).await.event, Event::TurnDelta { .. }) {}
+    s.orchestrator
+        .try_handle(Command::ListenPause)
+        .await
+        .unwrap();
+    now(&mut s, ListenState::Paused).await;
+
+    // « stop » transcribed in a pause is another voice (EF-25).
+    s.voice.emit(said("stop", Lang::Fr));
+    s.voice.emit(VoiceEvent::Wake);
+    now(&mut s, ListenState::Active).await;
+    assert_eq!(s.voice.stops(), 0);
+    assert_eq!(
+        s.orchestrator.session().turns[0].status,
+        TurnStatus::Running
+    );
+
+    // Speaking over the answer cuts it, paused or not (EF-05).
+    s.orchestrator
+        .try_handle(Command::ListenPause)
+        .await
+        .unwrap();
+    now(&mut s, ListenState::Paused).await;
+    s.voice.emit(VoiceEvent::BargeIn);
+    let ended = until_ended(&mut s.events, &turn_id).await;
+    assert!(matches!(
+        ended.last().unwrap().event,
+        Event::TurnEnded {
+            status: TurnStatus::Interrupted,
+            ..
+        }
+    ));
+}

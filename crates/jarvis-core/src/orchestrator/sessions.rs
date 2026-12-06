@@ -1,7 +1,8 @@
-//! The session's commands (EF-15, EF-26, EF-27): closing the conversation
-//! (`listen.stop`), and reading the history (`history.list`,
-//! `history.get`). A pause (`listen.pause`) keeps the session as it is: the
-//! next request continues it, so it needs nothing here.
+//! The session's commands (EF-15, EF-26, EF-27): ending the conversation
+//! (`listen.stop`, « au revoir »), and reading the history
+//! (`history.list`, `history.get`). A pause (`listen.pause`, « pause »)
+//! keeps the session as it is: the wake that resumes it continues it, so it
+//! needs nothing here.
 
 use jarvis_protocol::{
     CommandError, CommandOutcome, HistoryCursor, PageSize, SessionId, StoreError,
@@ -10,6 +11,13 @@ use jarvis_protocol::{
 use super::Orchestrator;
 
 impl Orchestrator {
+    /// Ends the conversation (EF-27): listening stops first, so nothing more
+    /// is heard as a request, then the session is closed.
+    pub(super) async fn end_conversation(&self) {
+        self.listen.stop().await;
+        self.close_session().await;
+    }
+
     /// Closes the conversation (`listen.stop`, EF-27): the running turn is
     /// interrupted, then a new session opens, which the next request starts.
     /// The closed session's turns are recorded as each ended; one with no

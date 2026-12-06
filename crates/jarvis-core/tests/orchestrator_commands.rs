@@ -1,7 +1,7 @@
 //! The orchestrator's commands (spec §6.7): `turn.submit`,
 //! `turn.interrupt`, `speech.stop`, `voice.output`, `profile.list`,
-//! `profile.select`, `listen.wake`, `listen.pause`, `listen.stop`; any
-//! other command is given back.
+//! `profile.select`; any other command is given back. The listening
+//! commands are tested in `orchestrator_listen.rs`.
 
 #![allow(
     clippy::unwrap_used,
@@ -19,8 +19,8 @@ use std::time::Duration;
 use fakes::{Answer, FakeTools, profile, says, text};
 use jarvis_protocol::mock::MockModelServer;
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Event, ListenState, ModelProfileId, ModelServer,
-    NoticeLevel, TurnId, TurnStatus,
+    Command, CommandError, CommandOutcome, Event, ModelProfileId, ModelServer, NoticeLevel, TurnId,
+    TurnStatus,
 };
 use support::{FakeProfiles, ask, next, setup, until_ended};
 
@@ -319,23 +319,6 @@ async fn an_unknown_profile_is_refused_without_cutting_the_turn() {
     );
     assert_eq!(s.profiles.selected(), []);
     s.orchestrator.interrupt(&turn_id).await.unwrap();
-}
-
-#[tokio::test]
-async fn listen_commands_reach_the_voice() {
-    // The shortcuts' commands (JAR-108): the voice starts at rest, so each
-    // state below can only come from its command, `Idle` included.
-    let s = setup(Vec::new(), FakeTools::new(&[]), false);
-    for (command, state) in [
-        (Command::ListenWake, ListenState::Active),
-        (Command::ListenPause, ListenState::Paused),
-        (Command::ListenWake, ListenState::Active),
-        (Command::ListenStop, ListenState::Idle),
-    ] {
-        let outcome = s.orchestrator.try_handle(command.clone()).await;
-        assert_eq!(outcome, Ok(CommandOutcome::Accepted), "{command:?}");
-        assert_eq!(s.voice.listen_state(), state, "{command:?}");
-    }
 }
 
 #[tokio::test]

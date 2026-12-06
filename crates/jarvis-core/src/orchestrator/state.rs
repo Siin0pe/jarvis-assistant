@@ -12,8 +12,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use super::config::OrchestratorConfig;
-use super::ports::Clock;
-use crate::clock;
+use crate::clock::{self, Clock};
 use crate::sessions::{OpenSession, SessionManager};
 
 /// The shared state.

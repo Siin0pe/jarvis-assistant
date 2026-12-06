@@ -12,7 +12,9 @@ use std::sync::Arc;
 
 use jarvis_core::{EventBus, Orchestrator, SessionManager};
 use jarvis_protocol::mock::{MockSessionStore, MockVoiceLink};
-use jarvis_protocol::{Command, CommandOutcome, Engine, Event, Lang, TurnId, VoiceEvent};
+use jarvis_protocol::{
+    Command, CommandOutcome, Engine, Event, Lang, ListenState, TurnId, VoiceEvent,
+};
 
 use crate::support::{self, NOW_MS, ask, until, until_ended};
 
@@ -22,7 +24,12 @@ pub(crate) async fn handle(orchestrator: &Orchestrator, command: Command) -> Com
 
 /// Says `text`, its speech ended one second before the clock's time, and
 /// waits for the turn's end: its first word is heard exactly 1,000 ms after.
+/// Says « Jarvis » first when Jarvis is not listening: a transcript counts
+/// only then (EF-25).
 pub(crate) async fn spoken(s: &mut support::Setup, text: &str) -> TurnId {
+    if s.orchestrator.listen_state() != ListenState::Active {
+        s.voice.emit(VoiceEvent::Wake);
+    }
     s.voice.emit(VoiceEvent::Final {
         text: text.into(),
         lang: Lang::Fr,

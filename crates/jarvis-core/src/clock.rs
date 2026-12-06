@@ -1,8 +1,17 @@
-//! Milliseconds for the events and the latencies, from `Duration`:
-//! saturating, never wrapping. The wall clock is a port,
-//! [`Clock`](crate::Clock), given by the application.
+//! The wall clock, a port given by the application ([`Clock`]), and
+//! milliseconds for the events and the latencies, from `Duration`:
+//! saturating, never wrapping.
 
+use std::fmt::Debug;
 use std::time::Duration;
+
+/// The wall clock, for the session's and turns' times, the first word heard
+/// (ENF-01), the last exchange of the listening states and the date in the
+/// system prompt. Given by the application, so a test fixes the time.
+pub trait Clock: Send + Sync + Debug {
+    /// Now, in milliseconds since the Unix epoch.
+    fn now_ms(&self) -> u64;
+}
 
 /// Whole milliseconds in `duration`. Saturates at `u64::MAX`, after 584
 /// million years: no conversion can fail.
