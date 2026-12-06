@@ -97,4 +97,4 @@ pub use voice::{Lang, ListenState, VoiceEvent, VoiceHealth, VoiceLevels, VoiceMo
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 8;
+pub const PROTOCOL_VERSION: u32 = 9;

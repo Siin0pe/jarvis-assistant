@@ -18,6 +18,8 @@
 //! - [`chain`]: the voice chain prototype (JAR-87): CPU of capture, speech
 //!   detection and wake word at rest, and the delay from `tts.stop()` to
 //!   silence, with a paced microphone and loudspeaker.
+//! - [`echo`]: the echo cancellation bench (JAR-103): Jarvis's voice through
+//!   a simulated room under a person's voice, echo removed and voice kept.
 //!
 //! The real engines, run by sherpa-onnx, are in [`engines`]. The [`fake`]
 //! recognizer says a script at known delays: it takes the bench
@@ -61,6 +63,7 @@
 
 pub mod chain;
 pub mod corpus;
+pub mod echo;
 pub mod engines;
 pub mod fake;
 pub mod load;

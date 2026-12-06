@@ -9,14 +9,16 @@
 //! ([ADR-0033]): [`SileroVad`], JAR-81, JAR-93), the sentence queue of
 //! speech synthesis ([`Speaker`], JAR-100) with its voice engine
 //! ([`Voices`], the voices of `models.lock` by language, JAR-99), whose
-//! threads run above other programs ([`ThreadPriority`]), and a streaming
+//! threads run above other programs ([`ThreadPriority`]), a streaming
 //! speech recognizer ([`StreamingTransducer`] behind [`SttEngine`], JAR-85),
 //! loaded with the model and settings of its bench (JAR-96), whose
 //! [`Endpointer`] ends each utterance and gives its `voice.final` (JAR-97),
 //! with the filter that tells Jarvis's own voice from the user in its
-//! transcripts ([`EchoFilter`], JAR-104); it will host the wake word
-//! (JAR-12). The listening states are the core's (`ListenController`,
-//! JAR-106), which tells the chain each one through `VoiceLink`.
+//! transcripts ([`EchoFilter`], JAR-104), and echo cancellation
+//! ([`EchoCanceller`], fed by an [`EchoTap`] on the speaker's output,
+//! JAR-103); it will host the wake word (JAR-12). The listening states are
+//! the core's (`ListenController`, JAR-106), which tells the chain each one
+//! through `VoiceLink`.
 //!
 //! ```
 //! use std::path::Path;
@@ -67,11 +69,13 @@
 //! [ADR-0025]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0025-sherpa-onnx-static-libraries.md
 //! [ADR-0033]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0033-silero-vad-v6.md
 
+mod aec;
 mod capture;
 mod echo;
 mod history;
 mod levels;
 mod priority;
+mod resample;
 mod silero;
 mod speech;
 mod stt;
@@ -79,6 +83,9 @@ mod tts;
 mod vad;
 mod words;
 
+pub use aec::{
+    CancellerSettings, EchoCanceller, EchoReference, EchoTap, ReferenceError, ReferenceReader,
+};
 pub use capture::{
     AudioBackend, AudioCapture, CaptureError, CaptureSettings, InputDevice, ReadReport, SampleSink,
     StopReporter, StreamFormat, SystemAudio,

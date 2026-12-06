@@ -58,6 +58,14 @@ voices: { [key in Lang]?: string },
  */
 voiceOutput: boolean, 
 /**
+ * Echo cancellation (JAR-103): Jarvis removes its own voice from the
+ * microphone while it speaks, `true` by default. Off for hardware it
+ * does not suit, such as a headset or a device that cancels echo
+ * itself. Read by the listening thread, which runs the canceller
+ * (JAR-15): until it exists, the value is kept and has no effect.
+ */
+echoCancellation: boolean, 
+/**
  * Thinking mode of the model (§6.2): slower, better on hard requests.
  */
 thinking: boolean, 

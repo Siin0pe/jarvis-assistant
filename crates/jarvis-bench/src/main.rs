@@ -67,6 +67,10 @@ enum Command {
     /// The voice chain prototype: CPU of the listening chain at rest, and
     /// the delay from `tts.stop()` to silence.
     Chain(jarvis_bench::chain::ChainArgs),
+    /// Echo cancellation: Jarvis's voice through a simulated room under a
+    /// person's voice, cleaned by the canceller; echo removed, voice kept,
+    /// and corpora for `stt` to measure the word error rate.
+    Echo(jarvis_bench::echo::run::EchoArgs),
 }
 
 #[derive(Debug, clap::Args)]
@@ -163,6 +167,7 @@ fn main() -> anyhow::Result<()> {
         Command::Tts(args) => tts_command::tts(&args),
         Command::Vad(args) => jarvis_bench::vad::run(&args),
         Command::Chain(args) => jarvis_bench::chain::run(&args),
+        Command::Echo(args) => jarvis_bench::echo::run::run(&args),
     }
 }
 

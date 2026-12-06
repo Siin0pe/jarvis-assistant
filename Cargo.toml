@@ -188,3 +188,21 @@ opt-level = 3
 # Keep the default `panic = "unwind"`: core, voice and HUD share one process, so a
 # panic in one tokio task must be caught and logged instead of killing the app.
 strip = true
+
+# Echo cancellation follows the microphone in real time (JAR-103): optimized
+# even in debug builds and tests, as Kobi does for its AEC3 (KOB-248), or a
+# debug build falls behind the microphone and the tests run for minutes.
+[profile.dev.package.sonora]
+opt-level = 3
+
+[profile.dev.package.sonora-aec3]
+opt-level = 3
+
+[profile.dev.package.sonora-common-audio]
+opt-level = 3
+
+[profile.dev.package.sonora-fft]
+opt-level = 3
+
+[profile.dev.package.sonora-simd]
+opt-level = 3
