@@ -153,7 +153,11 @@ fn say(words: &[(String, usize)], is_final: bool) -> Hypothesis {
         .map(|(text, _)| text.as_str())
         .collect::<Vec<_>>()
         .join(" ");
-    Hypothesis { text, is_final }
+    Hypothesis {
+        text,
+        is_final,
+        lang: None,
+    }
 }
 
 /// The words of an utterance as written, each ending where the reference
@@ -265,7 +269,8 @@ mod tests {
             last,
             [Hypothesis {
                 text: "un".into(),
-                is_final: true
+                is_final: true,
+                lang: None,
             }]
         );
         let next = engine.accept(&[0.0; 3200]).unwrap();
@@ -273,7 +278,8 @@ mod tests {
             next,
             [Hypothesis {
                 text: "deux".into(),
-                is_final: false
+                is_final: false,
+                lang: None,
             }]
         );
     }

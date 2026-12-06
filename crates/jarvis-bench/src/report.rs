@@ -118,6 +118,17 @@ impl Report {
                 resources.rss_peak_mib,
             ),
             String::new(),
+            format!(
+                "Language of the final texts: {} correct of {} ({} given by the engine, the \
+                 others found in the text). Final texts given before the end of an utterance: \
+                 {} for {} utterances.",
+                percent(summary.language.accuracy()),
+                summary.language.finals,
+                summary.language.by_engine,
+                summary.early_finals,
+                summary.utterances,
+            ),
+            String::new(),
             "| Recording | Audio | WER | Final delay median / p90 | Transcript |".to_owned(),
             "| -- | --: | --: | --: | -- |".to_owned(),
         ];

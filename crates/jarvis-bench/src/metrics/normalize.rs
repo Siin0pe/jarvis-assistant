@@ -8,7 +8,7 @@ use num2words::Num2Words;
 use serde::{Deserialize, Serialize};
 
 /// Language of a text, which decides how its numbers are spelled.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, clap::ValueEnum)]
 #[serde(rename_all = "lowercase")]
 pub enum Lang {
     /// French.
@@ -18,10 +18,37 @@ pub enum Lang {
 }
 
 impl Lang {
+    /// The language's code: `fr` or `en`.
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Fr => "fr",
+            Self::En => "en",
+        }
+    }
+
     fn num2words(self) -> num2words::Lang {
         match self {
             Self::Fr => num2words::Lang::French,
             Self::En => num2words::Lang::English,
+        }
+    }
+}
+
+impl From<jarvis_protocol::Lang> for Lang {
+    fn from(lang: jarvis_protocol::Lang) -> Self {
+        match lang {
+            jarvis_protocol::Lang::Fr => Self::Fr,
+            jarvis_protocol::Lang::En => Self::En,
+        }
+    }
+}
+
+impl From<Lang> for jarvis_protocol::Lang {
+    fn from(lang: Lang) -> Self {
+        match lang {
+            Lang::Fr => Self::Fr,
+            Lang::En => Self::En,
         }
     }
 }

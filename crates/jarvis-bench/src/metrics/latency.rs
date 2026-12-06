@@ -156,6 +156,7 @@ mod tests {
             hypothesis: Hypothesis {
                 text: text.into(),
                 is_final,
+                lang: None,
             },
             audio_position: position,
             audio_time: at,
