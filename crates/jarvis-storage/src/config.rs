@@ -350,6 +350,7 @@ reducedMotion = false
             CoreSettings {
                 revision: 3,
                 follow_up_ms: 6_000,
+                wake_threshold: 50, // saved: kept, whatever the default
                 thinking: true,
                 ..CoreSettings::default()
             }
