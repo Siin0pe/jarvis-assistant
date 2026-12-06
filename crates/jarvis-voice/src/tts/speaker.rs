@@ -101,6 +101,11 @@ struct Queue {
     /// The token of each turn under way. A turn leaves at its end:
     /// `end_turn` comes after its last sentence.
     turns: HashMap<TurnId, CancellationToken>,
+    /// The parent of the tokens of the turns started since the last stop,
+    /// which cancels it and starts another: a turn that already left
+    /// `turns` may still be playing its last sentences, and a stop cuts it
+    /// too (JAR-111: the core ends its turn, then the user speaks over it).
+    generation: CancellationToken,
 }
 
 impl Speaker {
@@ -135,13 +140,15 @@ impl Speaker {
                 synthesize(engine, &from_core, &to_playback, short);
             })
             .map_err(SpeakerError::Spawn)?;
+        let root = CancellationToken::new();
         Ok(Self {
             queue: Mutex::new(Queue {
                 commands: Some(commands),
                 wake: Some(wake),
                 turns: HashMap::new(),
+                generation: root.child_token(),
             }),
-            root: CancellationToken::new(),
+            root,
             threads: vec![synthesis, playback],
         })
     }
@@ -158,7 +165,7 @@ impl Speaker {
         let stop = if let Some(stop) = queue.turns.get(&turn_id) {
             stop.clone()
         } else {
-            let stop = self.root.child_token();
+            let stop = queue.generation.child_token();
             queue.turns.insert(turn_id.clone(), stop.clone());
             stop
         };
@@ -193,10 +200,10 @@ impl Speaker {
     /// turn started after the stop. A turn whose very first sentence comes
     /// after the stop cannot be told from a new one, and is spoken.
     pub fn stop(&self) {
-        let queue = self.queue.lock();
-        for stop in queue.turns.values() {
-            stop.cancel();
-        }
+        let mut queue = self.queue.lock();
+        // Every turn started so far, ended ones still playing included.
+        queue.generation.cancel();
+        queue.generation = self.root.child_token();
         // A full channel wakes the playback thread as well: its next
         // message is already there.
         if let Some(Err(TrySendError::Disconnected(_))) = queue

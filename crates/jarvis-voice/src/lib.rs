@@ -16,14 +16,16 @@
 //! with the filter that tells Jarvis's own voice from the user in its
 //! transcripts ([`EchoFilter`], JAR-104), echo cancellation
 //! ([`EchoCanceller`], fed by an [`EchoTap`] on the speaker's output,
-//! JAR-103), and the wake word at rest ([`WakeListener`] running
+//! JAR-103), and the wake word ([`WakeListener`] running
 //! [`OpenWakeWord`]'s models through ONNX Runtime only on the speech the
 //! detector finds, with the user's [`WakeSensitivity`], JAR-94), whose transcript tells a
 //! call to Jarvis from a mention of him ([`Addressing`], JAR-95).
 //! [`VoiceServiceClient`] wires the chain behind the core's `VoiceLink` port
-//! (JAR-110), on the parts [`SystemVoice`] opens, the recognizer behind
-//! [`Transcriber`]. The listening states are the core's (`ListenController`,
-//! JAR-106), which tells the chain each one through `VoiceLink`.
+//! (JAR-110), on the parts [`SystemVoice`] opens; its listening thread runs
+//! the canceller, the wake word, the recognizer and the echo filter, and
+//! gives `voice.wake`, `voice.final` and the barge-in (JAR-111). The
+//! listening states are the core's (`ListenController`, JAR-106), which
+//! tells the chain each one through `VoiceLink`.
 //!
 //! ```
 //! use std::path::Path;
@@ -104,8 +106,8 @@ pub use history::{AudioHistory, HistoryError};
 pub use levels::{InputMeter, LEVELS_INTERVAL, Levels};
 pub use priority::{Priority, PriorityError, Raised, SystemPriority, ThreadPriority, VOICE_NICE};
 pub use service::{
-    HeardText, ListeningParts, SpeechParts, SystemVoice, Transcriber, VoiceParts,
-    VoiceServiceClient, VoiceStartError,
+    ListeningParts, LoadRecognizer, SpeechParts, SystemVoice, VoiceParts, VoiceServiceClient,
+    VoiceStartError, WakeWord,
 };
 pub use silero::{SileroVad, SileroVadSettings, VadError};
 pub use speech::{SpeechDetector, SpeechDetectorSettings, SpeechEvent};

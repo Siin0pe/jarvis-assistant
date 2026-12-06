@@ -25,7 +25,7 @@ use jarvis_protocol::{
 };
 use jarvis_shell_lib::Jarvis;
 use jarvis_storage::DataDir;
-use jarvis_voice::{ListeningParts, SpeechParts, VoiceParts, VoiceStartError};
+use jarvis_voice::{ListeningParts, SharedSensitivity, SpeechParts, VoiceParts, VoiceStartError};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
 use tokio::sync::broadcast::Receiver;
@@ -183,7 +183,10 @@ impl VoiceParts for NoVoiceModels {
         ))
     }
 
-    fn listening(&self) -> Result<ListeningParts, VoiceStartError> {
+    fn listening(
+        &self,
+        _sensitivity: SharedSensitivity,
+    ) -> Result<ListeningParts, VoiceStartError> {
         Err(VoiceStartError::Manifest("the fake detector".to_owned()))
     }
 }

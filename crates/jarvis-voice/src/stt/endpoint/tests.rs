@@ -458,3 +458,43 @@ fn a_failed_short_transcription_drops_the_utterance_and_the_stream() {
     assert_eq!(endpointer.engine().resets(), 1);
     assert_eq!(endpointer.engine().short_takes().len(), 1);
 }
+
+#[test]
+fn the_text_heard_so_far_is_read_while_the_utterance_goes_on() {
+    // Words every 300 ms from 0.5 s: two words by 0.85 s, no end yet.
+    let stt = engine(
+        vec![utterance("attends une seconde", Some(Lang::Fr), 500)],
+        300,
+        10_000,
+    );
+    let mut endpointer = endpointer(stt, Lang::Fr);
+    assert_eq!(
+        (endpointer.heard_at(), endpointer.heard()),
+        (None, String::new())
+    );
+    let finals = run(&mut endpointer, 0, 850, &[start(400)]);
+    assert_eq!(finals, []);
+    assert_eq!(endpointer.heard(), "attends une");
+    // The text last changed on the block that gave the second word.
+    assert_eq!(endpointer.heard_at(), Some(800 * MS));
+    endpointer.reset();
+    assert_eq!(endpointer.heard_at(), None);
+}
+
+#[test]
+fn a_released_key_closes_the_utterance_where_the_audio_stopped() {
+    let stt = engine(
+        vec![utterance("allume la lampe", Some(Lang::Fr), 500)],
+        300,
+        10_000,
+    );
+    let mut endpointer = endpointer(stt, Lang::En);
+    // The key is released at 1.2 s, long before the recognizer's own end.
+    assert_eq!(run(&mut endpointer, 0, 1_200, &[start(400)]), []);
+    let closed = endpointer.finish(1_200 * MS, T0 + 1_200).unwrap();
+    assert_eq!(closed, Some(fin("allume la lampe", Lang::Fr, 1_200)));
+    // Nothing is left, and audio without speech gives nothing.
+    assert_eq!(endpointer.heard(), "");
+    assert_eq!(run(&mut endpointer, 1_200, 300, &[]), []);
+    assert_eq!(endpointer.finish(1_500 * MS, T0 + 1_500).unwrap(), None);
+}

@@ -63,6 +63,30 @@ pub trait SttEngine {
     ) -> Result<Option<Transcript>, SttError>;
 }
 
+/// A boxed engine recognizes as the engine it holds: the listening thread
+/// runs whichever engine the voice parts load.
+impl<E: SttEngine + ?Sized> SttEngine for Box<E> {
+    fn accept(&mut self, samples: &[f32]) -> Result<Vec<Transcript>, SttError> {
+        (**self).accept(samples)
+    }
+
+    fn finish(&mut self) -> Result<Vec<Transcript>, SttError> {
+        (**self).finish()
+    }
+
+    fn reset(&mut self) {
+        (**self).reset();
+    }
+
+    fn transcribe_short(
+        &mut self,
+        take: &[f32],
+        lang: Lang,
+    ) -> Result<Option<Transcript>, SttError> {
+        (**self).transcribe_short(take, lang)
+    }
+}
+
 /// Why a speech recognizer could not start or run.
 ///
 /// Not `Clone` nor `PartialEq`: [`SttError::Io`] keeps the system's error.

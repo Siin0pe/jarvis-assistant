@@ -111,6 +111,18 @@ impl EchoCanceller {
         self.enabled = enabled;
     }
 
+    /// The microphone stopped or starts again (muted, another microphone,
+    /// one lost): what Jarvis played meanwhile was never heard by it, so the
+    /// reference waiting is dropped, with the microphone samples waiting for
+    /// a block, and the canceller is at rest. AEC3 keeps what it learned of
+    /// the room.
+    pub fn restart(&mut self) {
+        self.reference.discard();
+        self.since_reference = None;
+        self.pending.clear();
+        self.stale = 0;
+    }
+
     /// Whether AEC3 is running: Jarvis is speaking, or spoke less than the
     /// tail ago.
     #[must_use]
@@ -249,6 +261,19 @@ mod tests {
         out.clear();
         echo.process(&ramp(85), &mut out);
         assert_eq!(out, ramp(85));
+    }
+
+    #[test]
+    fn a_restart_drops_the_speech_the_microphone_never_heard() {
+        let (mut writer, mut echo) = canceller(Duration::from_millis(100));
+        // Jarvis spoke while the microphone was closed.
+        writer.push(&vec![0.1; 16_000]);
+        echo.restart();
+        let mut out = Vec::new();
+        let mic = ramp(512);
+        echo.process(&mic, &mut out);
+        assert_eq!(out, mic);
+        assert!(!echo.is_active());
     }
 
     #[test]

@@ -1,0 +1,290 @@
+//! Fake parts for the voice service's tests: a voice, a microphone, a
+//! recognizer and a wake word that need no sound device and no model.
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::time::Duration;
+
+use jarvis_protocol::{AudioDevice, Lang, VoiceEvent, VoiceHealth};
+use jarvis_voice::{
+    AudioBackend, AudioHistory, AudioOutput, CaptureError, FRAME_SAMPLES, Frame, InputDevice,
+    ListeningParts, OutputError, SampleSink, SharedSensitivity, Speech, SpeechEvent, SpeechParts,
+    StreamFormat, SttEngine, SttError, Transcript, TtsEngine, TtsError, Vad, VoiceParts,
+    VoiceStartError, WakeError, WakeWord,
+};
+use parking_lot::Mutex;
+use tokio::sync::mpsc::UnboundedReceiver;
+use tokio_util::sync::CancellationToken;
+
+pub(crate) const PATIENCE: Duration = Duration::from_secs(5);
+
+/// What the fake parts give at start.
+#[derive(Clone, Copy)]
+pub(crate) enum Start {
+    Works,
+    Fails,
+    NoMicrophone,
+}
+
+pub(crate) struct FakeParts {
+    pub(crate) speech: Start,
+    pub(crate) listening: Start,
+    pub(crate) microphone: Arc<FakeAudio>,
+    /// What the recognizer hears in any utterance.
+    pub(crate) heard: &'static str,
+    /// Samples the recognizer was given.
+    pub(crate) fed: Arc<AtomicUsize>,
+    /// How long each sentence plays.
+    pub(crate) sentence: Duration,
+}
+
+impl FakeParts {
+    pub(crate) fn new(speech: Start, listening: Start) -> Self {
+        Self {
+            speech,
+            listening,
+            microphone: Arc::new(FakeAudio::default()),
+            heard: "bonjour",
+            fed: Arc::default(),
+            sentence: Duration::from_millis(10),
+        }
+    }
+}
+
+impl VoiceParts for FakeParts {
+    fn speech(&self, _voices: &BTreeMap<Lang, String>) -> Result<SpeechParts, VoiceStartError> {
+        match self.speech {
+            Start::Fails => Err(VoiceStartError::NoVoice(
+                "the fake voice is not installed".to_owned(),
+            )),
+            _ => Ok(SpeechParts {
+                engine: Box::new(FakeEngine(self.sentence)),
+                output: Box::new(FakeOutput),
+                switch: None,
+            }),
+        }
+    }
+
+    fn listening(
+        &self,
+        _sensitivity: SharedSensitivity,
+    ) -> Result<ListeningParts, VoiceStartError> {
+        if matches!(self.listening, Start::Fails) {
+            return Err(VoiceStartError::Manifest("the fake detector".to_owned()));
+        }
+        self.microphone.plugged.store(
+            !matches!(self.listening, Start::NoMicrophone),
+            Ordering::SeqCst,
+        );
+        let recognizer = FakeRecognizer {
+            text: self.heard,
+            fed: Arc::clone(&self.fed),
+            said: false,
+        };
+        Ok(ListeningParts {
+            audio: Arc::clone(&self.microphone) as Arc<dyn AudioBackend>,
+            vad: Box::new(LoudVad),
+            recognizer: Some(Box::new(move || {
+                Ok(Box::new(recognizer) as Box<dyn SttEngine>)
+            })),
+            wake: Some(Box::new(FakeWake)),
+        })
+    }
+}
+
+/// Each sentence lasts the given time, in silence: the echo canceller has
+/// nothing to remove from the test's microphone.
+pub(crate) struct FakeEngine(Duration);
+
+impl TtsEngine for FakeEngine {
+    fn synthesize(&mut self, _text: &str, _lang: Lang) -> Result<Speech, TtsError> {
+        let samples = usize::try_from(self.0.as_millis()).unwrap() * 16;
+        Ok(Speech {
+            samples: vec![0.0; samples],
+            sample_rate: 16_000,
+        })
+    }
+}
+
+/// Plays in real time, checking the stop every 10 ms.
+pub(crate) struct FakeOutput;
+
+impl AudioOutput for FakeOutput {
+    fn play(&mut self, speech: &Speech, stop: &CancellationToken) -> Result<(), OutputError> {
+        for _ in 0..speech.samples.len() / 160 {
+            if stop.is_cancelled() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        Ok(())
+    }
+}
+
+/// Speech is any frame louder than 0.05 on average.
+pub(crate) struct LoudVad;
+
+impl Vad for LoudVad {
+    fn detect(&mut self, frame: &Frame) -> bool {
+        frame.iter().map(|s| s.abs()).sum::<f32>()
+            / f32::from(u16::try_from(FRAME_SAMPLES).unwrap())
+            > 0.05
+    }
+
+    fn reset(&mut self) {}
+}
+
+/// Hears its text in any utterance, at once, and counts the samples fed.
+pub(crate) struct FakeRecognizer {
+    pub(crate) text: &'static str,
+    pub(crate) fed: Arc<AtomicUsize>,
+    pub(crate) said: bool,
+}
+
+impl SttEngine for FakeRecognizer {
+    fn accept(&mut self, samples: &[f32]) -> Result<Vec<Transcript>, SttError> {
+        self.fed.fetch_add(samples.len(), Ordering::SeqCst);
+        if std::mem::replace(&mut self.said, true) {
+            return Ok(Vec::new());
+        }
+        Ok(vec![Transcript {
+            text: self.text.to_owned(),
+            is_final: false,
+            lang: Some(Lang::Fr),
+        }])
+    }
+
+    fn finish(&mut self) -> Result<Vec<Transcript>, SttError> {
+        self.said = false;
+        Ok(Vec::new())
+    }
+
+    fn reset(&mut self) {
+        self.said = false;
+    }
+
+    fn transcribe_short(
+        &mut self,
+        _take: &[f32],
+        _lang: Lang,
+    ) -> Result<Option<Transcript>, SttError> {
+        Ok(None)
+    }
+}
+
+/// Hears the wake word in any speech start.
+pub(crate) struct FakeWake;
+
+impl WakeWord for FakeWake {
+    fn hear(&mut self, speech: &[SpeechEvent], _history: &AudioHistory) -> Result<bool, WakeError> {
+        Ok(speech
+            .iter()
+            .any(|event| matches!(event, SpeechEvent::Start { .. })))
+    }
+
+    fn reset(&mut self) {}
+}
+
+/// A 440 Hz tone: speech for the fake detector, kept by the echo
+/// canceller's high-pass filter.
+pub(crate) fn tone(ms: usize) -> Vec<f32> {
+    (0..ms * 16)
+        .map(|i| {
+            #[expect(clippy::cast_precision_loss, reason = "test signal")]
+            let t = i as f32 / 16_000.0;
+            0.3 * (2.0 * std::f32::consts::PI * 440.0 * t).sin()
+        })
+        .collect()
+}
+
+/// Says `audio` into the microphone at its own pace, 32 ms at a time, so
+/// its 1 s ring never overflows.
+pub(crate) async fn say(sink: &Mutex<Option<SampleSink>>, audio: &[f32]) {
+    for chunk in audio.chunks(512) {
+        sink.lock()
+            .as_mut()
+            .expect("the microphone is open")
+            .push_interleaved(chunk, |s| s);
+        tokio::time::sleep(Duration::from_millis(32)).await;
+    }
+}
+
+/// `speech_ms` of speech, then `silence_ms` of silence.
+pub(crate) fn utterance(speech_ms: usize, silence_ms: usize) -> Vec<f32> {
+    let mut audio = tone(speech_ms);
+    audio.extend(vec![0.0_f32; silence_ms * 16]);
+    audio
+}
+
+/// One 16 kHz mono microphone, or none; the test writes into its capture.
+#[derive(Default)]
+pub(crate) struct FakeAudio {
+    pub(crate) plugged: AtomicBool,
+    pub(crate) sink: Arc<Mutex<Option<SampleSink>>>,
+}
+
+pub(crate) fn microphone() -> AudioDevice {
+    AudioDevice {
+        id: "mic".to_owned(),
+        name: "Microphone".to_owned(),
+        is_default: true,
+    }
+}
+
+impl AudioBackend for FakeAudio {
+    fn input_devices(&self) -> Result<Vec<AudioDevice>, CaptureError> {
+        Ok(if self.plugged.load(Ordering::SeqCst) {
+            vec![microphone()]
+        } else {
+            Vec::new()
+        })
+    }
+
+    fn open_input(&self, id: Option<&str>) -> Result<Box<dyn InputDevice>, CaptureError> {
+        if !self.plugged.load(Ordering::SeqCst) {
+            return Err(CaptureError::NoDevice);
+        }
+        if let Some(id) = id.filter(|id| *id != "mic") {
+            return Err(CaptureError::DeviceNotFound { id: id.to_owned() });
+        }
+        Ok(Box::new(FakeInput {
+            device: microphone(),
+            sink: Arc::clone(&self.sink),
+        }))
+    }
+}
+
+pub(crate) struct FakeInput {
+    pub(crate) device: AudioDevice,
+    pub(crate) sink: Arc<Mutex<Option<SampleSink>>>,
+}
+
+impl InputDevice for FakeInput {
+    fn device(&self) -> &AudioDevice {
+        &self.device
+    }
+
+    fn format(&self) -> StreamFormat {
+        StreamFormat {
+            sample_rate: 16_000,
+            channels: 1,
+        }
+    }
+
+    fn start(self: Box<Self>, sink: SampleSink) -> Result<Box<dyn Send>, CaptureError> {
+        *self.sink.lock() = Some(sink);
+        Ok(Box::new(()))
+    }
+}
+
+pub(crate) async fn next(events: &mut UnboundedReceiver<VoiceEvent>) -> VoiceEvent {
+    tokio::time::timeout(PATIENCE, events.recv())
+        .await
+        .expect("no voice event")
+        .expect("voice events closed")
+}
+
+pub(crate) fn failed(health: &VoiceHealth, part: &str) -> bool {
+    matches!(health, VoiceHealth::Failed { reason } if reason.contains(part))
+}

@@ -62,6 +62,26 @@ fn stop_cuts_the_sound_within_100_ms_and_nothing_plays_after() {
     );
 }
 
+/// The core ends its turn after its last sentence, then the user speaks
+/// over it (JAR-111): the stop still cuts the sentence playing.
+#[test]
+fn stop_cuts_a_turn_already_ended_by_the_core() {
+    let (speaker, log, woken) = speaker(0);
+    let ten_seconds = "x".repeat(10_000);
+    speaker
+        .speak(ten_seconds.clone(), turn("a"), Lang::Fr)
+        .unwrap();
+    speaker.end_turn(turn("a")).unwrap();
+    wait_for(&log, &woken, &played(&ten_seconds));
+    let stopped = Instant::now();
+    speaker.stop();
+    let entries = wait_for(&log, &woken, &ended("a"));
+    let play_ends = log.play_ends();
+    assert_eq!(play_ends.len(), 1, "{entries:#?}");
+    let delay = play_ends[0].saturating_duration_since(stopped);
+    assert!(delay < STOP_BUDGET, "the sound stopped after {delay:?}");
+}
+
 /// The race of JAR-16: a sentence of the stopped turn that reaches the queue
 /// just after the stop (the core had started sending it) is never heard; the
 /// next turn's sentences are.
