@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 
+use crate::metrics::normalize::Lang;
 use crate::wav::{self, SAMPLE_RATE};
 
 /// A speech recognizer under test.
@@ -61,6 +62,8 @@ pub struct Hypothesis {
     pub text: String,
     /// Whether the utterance is over: its text will not change.
     pub is_final: bool,
+    /// The language the engine says it heard, when it says one.
+    pub lang: Option<Lang>,
 }
 
 /// A hypothesis, with when it came out.
@@ -323,6 +326,7 @@ mod tests {
             Ok(vec![Hypothesis {
                 text: "fin".into(),
                 is_final: true,
+                lang: None,
             }])
         }
     }

@@ -16,7 +16,8 @@
 //! - [`vad`]: the speech detection bench (JAR-84): speech start and end,
 //!   triggers on noise, time per 32 ms frame.
 //!
-//! The [`fake`] recognizer says a script at known delays: it takes the bench
+//! The real engines, run by sherpa-onnx, are in [`engines`]. The [`fake`]
+//! recognizer says a script at known delays: it takes the bench
 //! through every step without a model. Ported from Kobi's bench
 //! (`kobi-bench`, same author) to one microphone stream.
 //!
@@ -56,6 +57,7 @@
 //! ```
 
 pub mod corpus;
+pub mod engines;
 pub mod fake;
 pub mod load;
 pub mod machine;
