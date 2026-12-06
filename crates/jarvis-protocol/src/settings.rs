@@ -66,8 +66,9 @@ pub struct CoreSettings {
     pub auto_update_check: bool,
     /// Fewer animations in the HUD (ENF-07); the system setting also counts.
     pub reduced_motion: bool,
-    /// The keys of the global shortcuts (JAR-109). Read at start; each
-    /// `shortcut.set` the system accepts records its keys.
+    /// The keys of the global shortcuts (JAR-109). Read at start; only
+    /// `shortcut.set` changes them, once the system accepts the keys, so
+    /// `settings.update` must leave them as they are.
     pub shortcuts: Shortcuts,
 }
 

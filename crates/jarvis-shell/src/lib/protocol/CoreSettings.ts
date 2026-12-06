@@ -72,7 +72,8 @@ autoUpdateCheck: boolean,
  */
 reducedMotion: boolean, 
 /**
- * The keys of the global shortcuts (JAR-109). Read at start; each
- * `shortcut.set` the system accepts records its keys.
+ * The keys of the global shortcuts (JAR-109). Read at start; only
+ * `shortcut.set` changes them, once the system accepts the keys, so
+ * `settings.update` must leave them as they are.
  */
 shortcuts: Shortcuts, };

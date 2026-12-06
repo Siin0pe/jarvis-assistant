@@ -76,6 +76,16 @@ pub(crate) trait GlobalKeys: Send + Sync {
     fn unregister(&self, keys: Keys) -> anyhow::Result<()>;
 }
 
+impl<T: GlobalKeys + ?Sized> GlobalKeys for Arc<T> {
+    fn register(&self, keys: Keys, on_press: OnPress) -> anyhow::Result<()> {
+        (**self).register(keys, on_press)
+    }
+
+    fn unregister(&self, keys: Keys) -> anyhow::Result<()> {
+        (**self).unregister(keys)
+    }
+}
+
 /// The global shortcuts while Jarvis runs: registered at start from the
 /// settings, and given new keys by `shortcut.set`. The application keeps it
 /// in Tauri's state, for the HUD's commands (JAR-17).
@@ -135,20 +145,14 @@ impl ShortcutService {
             changing: Mutex::new(()),
         });
         for status in &statuses {
-            if let Some(text) = notice::not_working(lang, status.action, &status.keys, status.state)
-            {
+            if let Some(text) = notice::not_working(lang, status) {
                 service
                     .bus
                     .notify(NoticeLevel::Warning, text, Delivery::Shown);
             }
         }
         tracing::info!(shortcuts = ?statuses, "global shortcuts");
-        service.bus.publish(
-            None,
-            Event::ShortcutsState {
-                shortcuts: statuses,
-            },
-        );
+        service.publish(statuses);
         service
     }
 
@@ -213,30 +217,25 @@ impl ShortcutService {
             bindings.apply(change);
             bindings.statuses()
         };
-        tracing::info!(
-            action = action.as_str(),
-            keys = keys.trim(),
-            "shortcut keys changed"
-        );
-        self.bus.publish(
-            None,
-            Event::ShortcutsState {
-                shortcuts: statuses,
-            },
-        );
-        self.record(action);
+        let keys = keys.trim();
+        tracing::info!(action = action.as_str(), keys, "shortcut keys changed");
+        self.publish(statuses);
+        self.record(action, keys);
         CommandOutcome::Accepted
+    }
+
+    fn publish(&self, shortcuts: Vec<ShortcutStatus>) {
+        self.bus.publish(None, Event::ShortcutsState { shortcuts });
     }
 
     /// Records the keys of `action` in use, under `changing`: the file never
     /// ends on older keys.
-    fn record(&self, action: ShortcutAction) {
-        let keys = self.bindings.lock().text(action).to_owned();
-        if let Err(err) = self.store.save_shortcut(action, &keys) {
+    fn record(&self, action: ShortcutAction, keys: &str) {
+        if let Err(err) = self.store.save_shortcut(action, keys) {
             tracing::error!(action = action.as_str(), error = %err, "cannot record the shortcut keys");
             self.bus.notify(
                 NoticeLevel::Warning,
-                notice::not_recorded(self.lang, &keys),
+                notice::not_recorded(self.lang, keys),
                 Delivery::Shown,
             );
         }
@@ -267,7 +266,7 @@ mod tests {
         let events = bus.subscribe();
         let opened = Arc::clone(&keys);
         let service = ShortcutService::start(
-            move || Ok(SharedKeys(opened)),
+            move || Ok(opened),
             shortcuts,
             Lang::Fr,
             sink,
@@ -280,19 +279,6 @@ mod tests {
             store,
             sent,
             events,
-        }
-    }
-
-    /// The fake, opened as the plugin is: owned by the service.
-    struct SharedKeys(Arc<FakeKeys>);
-
-    impl GlobalKeys for SharedKeys {
-        fn register(&self, keys: Keys, on_press: OnPress) -> anyhow::Result<()> {
-            self.0.register(keys, on_press)
-        }
-
-        fn unregister(&self, keys: Keys) -> anyhow::Result<()> {
-            self.0.unregister(keys)
         }
     }
 
@@ -360,7 +346,7 @@ mod tests {
         let bus = EventBus::new();
         let mut events = bus.subscribe();
         let service = ShortcutService::start(
-            || -> anyhow::Result<SharedKeys> { bail!("a Wayland session") },
+            || -> anyhow::Result<Arc<FakeKeys>> { bail!("a Wayland session") },
             &Shortcuts::default(),
             Lang::Fr,
             sink,

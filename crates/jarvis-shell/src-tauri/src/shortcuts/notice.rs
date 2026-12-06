@@ -1,19 +1,15 @@
 //! The notices about the shortcuts, in the answers' language. They are only
 //! shown, never said aloud.
 
-use jarvis_protocol::{Lang, ShortcutAction, ShortcutState};
+use jarvis_protocol::{Lang, ShortcutAction, ShortcutState, ShortcutStatus};
 
 /// A shortcut of the settings that does not work since the start, or
 /// `None` when nothing needs telling: it works, or the session has no
 /// global shortcut at all (logged; the settings show it).
-pub(super) fn not_working(
-    lang: Lang,
-    action: ShortcutAction,
-    keys: &str,
-    state: ShortcutState,
-) -> Option<String> {
-    let what = label(lang, action);
-    Some(match (lang, state) {
+pub(super) fn not_working(lang: Lang, status: &ShortcutStatus) -> Option<String> {
+    let what = label(lang, status.action);
+    let keys = &status.keys;
+    Some(match (lang, status.state) {
         (_, ShortcutState::Active | ShortcutState::Unavailable) => return None,
         (Lang::Fr, ShortcutState::Refused) => format!(
             "Le raccourci {keys} ({what}) est pris par une autre application ou par le système : \

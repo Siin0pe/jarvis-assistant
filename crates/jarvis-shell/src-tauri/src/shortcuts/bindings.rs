@@ -53,36 +53,28 @@ impl Bindings {
             slots: Vec::with_capacity(ShortcutAction::ALL.len()),
         };
         for action in ShortcutAction::ALL {
-            let text = shortcuts.keys(action).trim().to_owned();
-            let (registered, state) = bindings.first_registration(action, &text);
+            let text = shortcuts.keys(action);
             bindings.slots.push(Binding {
-                text,
-                registered,
-                state,
+                text: text.trim().to_owned(),
+                registered: None,
+                state: ShortcutState::Invalid,
             });
+            // The same checks as a change; the earlier shortcuts only hold
+            // keys yet.
+            let state = match bindings.plan(action, text) {
+                Ok(change) => match change.run() {
+                    Ok(()) => {
+                        bindings.apply(change);
+                        continue;
+                    }
+                    Err(_) => ShortcutState::Refused,
+                },
+                Err(CommandError::ShortcutsUnavailable) => ShortcutState::Unavailable,
+                Err(_) => ShortcutState::Invalid,
+            };
+            bindings.slots[slot(action)].state = state;
         }
         bindings
-    }
-
-    fn first_registration(
-        &self,
-        action: ShortcutAction,
-        text: &str,
-    ) -> (Option<Keys>, ShortcutState) {
-        let Some(parsed) = keys::parse(text) else {
-            return (None, ShortcutState::Invalid);
-        };
-        // The earlier shortcuts only: the later ones are not bound yet.
-        if self.holder(parsed).is_some() {
-            return (None, ShortcutState::Invalid);
-        }
-        let Some(system) = &self.keys else {
-            return (None, ShortcutState::Unavailable);
-        };
-        match register(system.as_ref(), &self.sink, action, parsed) {
-            Ok(()) => (Some(parsed), ShortcutState::Active),
-            Err(()) => (None, ShortcutState::Refused),
-        }
     }
 
     /// Checks that `action` can have the keys written in `text`, and says
@@ -138,6 +130,7 @@ impl Bindings {
     }
 
     /// The keys of `action`, as the settings hold them.
+    #[cfg(test)]
     pub(super) fn text(&self, action: ShortcutAction) -> &str {
         &self.binding(action).text
     }
@@ -276,6 +269,13 @@ mod tests {
             .iter()
             .map(|status| status.state)
             .collect()
+    }
+
+    #[test]
+    fn each_action_has_its_place() {
+        for (place, action) in ShortcutAction::ALL.into_iter().enumerate() {
+            assert_eq!(slot(action), place);
+        }
     }
 
     #[test]
@@ -459,8 +459,8 @@ mod tests {
         let keys = FakeKeys::new();
         let (sink, _) = recording();
         let mut bindings = Bindings::register(Some(keys.system()), &Shortcuts::default(), sink);
+        // Registered again, the fake would refuse keys it already holds.
         rebind(&mut bindings, ShortcutAction::Wake, "Ctrl+Space").unwrap();
-        assert_eq!(keys.registrations(), 3, "registered again");
         assert_eq!(bindings.text(ShortcutAction::Wake), "Ctrl+Space");
     }
 

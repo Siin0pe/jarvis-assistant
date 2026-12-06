@@ -59,15 +59,6 @@ impl Shortcuts {
             ShortcutAction::Stop => &self.stop,
         }
     }
-
-    /// Gives `action` the keys `keys`.
-    pub fn set(&mut self, action: ShortcutAction, keys: String) {
-        match action {
-            ShortcutAction::Wake => self.wake = keys,
-            ShortcutAction::Pause => self.pause = keys,
-            ShortcutAction::Stop => self.stop = keys,
-        }
-    }
 }
 
 /// The keys of the specification. `Control` is the Ctrl key on every

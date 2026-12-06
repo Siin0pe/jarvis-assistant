@@ -12,7 +12,7 @@ use super::CommandSink;
 /// Presses waiting for the core, at most; past that, a press is dropped and
 /// logged. An input queue is bounded, never left to grow: QEMU caps its
 /// keyboard queue at 1,024 events and drops the new ones (CVE-2017-8379).
-pub(crate) const PRESSES_KEPT: usize = 1024;
+const PRESSES_KEPT: usize = 1024;
 
 /// A sink that hands each command to `orchestrator`, in order (see
 /// [`in_order`]).

@@ -17,7 +17,6 @@ use super::{CommandSink, GlobalKeys, OnPress};
 pub(super) struct FakeKeys {
     refused: Vec<Keys>,
     registered: Mutex<Vec<(Keys, Arc<OnPress>)>>,
-    registrations: Mutex<usize>,
     /// The next registration says it started, then waits to be released.
     held: Mutex<Option<(mpsc::Sender<()>, mpsc::Receiver<()>)>>,
 }
@@ -59,11 +58,6 @@ impl FakeKeys {
             .collect()
     }
 
-    /// How many registrations succeeded.
-    pub(super) fn registrations(&self) -> usize {
-        *self.registrations.lock()
-    }
-
     pub(super) fn holds(&self, text: &str) -> bool {
         self.registered().contains(&keys::parse(text).unwrap())
     }
@@ -103,7 +97,6 @@ impl GlobalKeys for FakeKeys {
             bail!("{keys} is already registered");
         }
         registered.push((keys, Arc::new(on_press)));
-        *self.registrations.lock() += 1;
         Ok(())
     }
 
