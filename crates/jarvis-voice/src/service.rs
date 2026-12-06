@@ -17,6 +17,7 @@ mod listening;
 mod ports;
 mod system;
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -27,10 +28,10 @@ use jarvis_protocol::{
 use parking_lot::Mutex;
 use tokio::sync::{mpsc, watch};
 
-use crate::capture::AudioBackend;
+use crate::capture::{AudioBackend, CaptureError};
 use crate::levels::Levels;
 use crate::tts::{Speaker, SpeakerSettings, VoiceSwitch};
-use listening::{Command, Listening};
+use listening::{Command, Listening, Wanted};
 pub use ports::{Heard, ListeningParts, SpeechParts, Transcriber, VoiceParts, VoiceStartError};
 pub use system::SystemVoice;
 
@@ -73,13 +74,22 @@ struct State {
     speech_failure: Option<String>,
     mode: VoiceMode,
     listen: ListenState,
+    /// The microphone and the voices last asked for: by the start, or by a
+    /// `configure`, which may come while the parts open.
     device: Option<String>,
+    voices: BTreeMap<Lang, String>,
+    /// A `configure` came: its values win over the start's settings.
+    configured: bool,
 }
 
 impl VoiceServiceClient {
     /// A voice chain on `parts`, not started.
     #[must_use]
     pub fn new(parts: Arc<dyn VoiceParts>) -> Self {
+        #[allow(
+            clippy::disallowed_methods,
+            reason = "VoiceLink::take_events is unbounded on purpose (ADR-0029): the voice sends a few events per sentence and must never wait"
+        )]
         let (events, receiver) = mpsc::unbounded_channel();
         Self {
             parts,
@@ -96,6 +106,8 @@ impl VoiceServiceClient {
                 mode: VoiceMode::Listen,
                 listen: ListenState::Idle,
                 device: None,
+                voices: BTreeMap::new(),
+                configured: false,
             })),
         }
     }
@@ -106,6 +118,13 @@ impl VoiceServiceClient {
     /// the first reason. Returns that health. Call it once, inside the
     /// async runtime.
     pub async fn start(&self, settings: &CoreSettings) -> VoiceHealth {
+        {
+            let mut state = self.state.lock();
+            if !state.configured {
+                state.device.clone_from(&settings.input_device);
+                state.voices.clone_from(&settings.voices);
+            }
+        }
         let parts = Arc::clone(&self.parts);
         let state = Arc::clone(&self.state);
         let events = self.events.clone();
@@ -164,7 +183,18 @@ fn open(
     levels: &Levels,
     events: mpsc::UnboundedSender<VoiceEvent>,
 ) -> VoiceHealth {
-    let speech = parts.speech(settings).and_then(|speech| {
+    let (wanted, voices) = {
+        let state = state.lock();
+        let wanted = Wanted {
+            device: state.device.clone(),
+            mode: state.mode,
+            listen: state.listen,
+        };
+        (wanted, state.voices.clone())
+    };
+    let mut asked = settings.clone();
+    asked.voices.clone_from(&voices);
+    let speech = parts.speech(&asked).and_then(|speech| {
         let to_core = events.clone();
         let speaker = Speaker::start(
             speech.engine,
@@ -180,23 +210,24 @@ fn open(
         Ok((speaker, speech.switch))
     });
     let speech_health = speech.as_ref().err().map(VoiceStartError::health);
-    let device = settings.input_device.clone();
     let listening = parts.listening().and_then(|listening| {
         let audio = Arc::clone(&listening.audio);
         Listening::start(
             listening,
-            device.clone(),
+            wanted.clone(),
             speech_health.is_none(),
             levels,
             events,
         )
-        .map(|running| (running, audio))
+        .map(|(running, missing)| (running, audio, missing))
     });
-    let listening_health = listening.as_ref().err().map(VoiceStartError::health);
+    let listening_health = match &listening {
+        Ok((_, _, missing)) => missing.as_ref().map(CaptureError::health),
+        Err(error) => Some(error.health()),
+    };
 
     let mut state = state.lock();
     state.stage = Stage::Started;
-    state.device = device;
     match speech {
         Ok((speaker, switch)) => {
             state.speaker = Some(Arc::new(speaker));
@@ -208,15 +239,31 @@ fn open(
         }
     }
     match listening {
-        Ok((listening, audio)) => {
-            // What the core asked before the start, under the lock its
-            // commands take: none is lost.
-            listening.send(Command::Mode(state.mode));
-            listening.send(Command::Listen(state.listen));
+        Ok((listening, audio, _)) => {
+            // What the core asked while the parts opened, under the lock
+            // its commands take: none is lost.
+            if state.mode != wanted.mode {
+                listening.send(Command::Mode(state.mode));
+            }
+            if state.listen != wanted.listen {
+                listening.send(Command::Listen(state.listen));
+            }
+            if state.device != wanted.device {
+                listening.send(Command::Device(state.device.clone()));
+            }
             state.listening = Some(listening);
             state.audio = Some(audio);
         }
         Err(error) => tracing::warn!(%error, "listening did not start"),
+    }
+    let switch = state.switch.clone().filter(|_| state.voices != voices);
+    let voices = state.voices.clone();
+    drop(state);
+    // Voices chosen while these loaded: loaded now, on this blocking thread.
+    if let Some(switch) = switch
+        && let Err(error) = switch.select(&voices)
+    {
+        tracing::warn!(%error, "the voices chosen during the start were refused");
     }
     speech_health
         .or(listening_health)
@@ -225,7 +272,15 @@ fn open(
 
 #[async_trait]
 impl VoiceLink for VoiceServiceClient {
+    /// Refuses a language without a voice at once (ADR-0035): the core
+    /// then shows the rest of the turn, with one warning, instead of the
+    /// synthesis thread failing on every sentence.
     async fn speak(&self, text: String, turn_id: TurnId, lang: Lang) -> Result<(), VoiceError> {
+        if let Some(switch) = self.state.lock().switch.as_ref()
+            && !switch.selected().contains_key(&lang)
+        {
+            return Err(VoiceError::Synthesis(format!("no voice for {lang:?}")));
+        }
         // Never waits: the speaker's queue takes the sentence at once.
         self.speaker()?
             .speak(text, turn_id, lang)
@@ -269,11 +324,16 @@ impl VoiceLink for VoiceServiceClient {
 
     /// Applies the voices and the microphone of `settings`. A voice that
     /// loads is warmed up first, on a blocking thread.
+    ///
+    /// During the start, the values are kept and applied once the parts
+    /// are open.
     async fn configure(&self, settings: &CoreSettings) -> Result<(), VoiceError> {
         let (switch, device_changed) = {
             let mut state = self.state.lock();
             let changed = state.device != settings.input_device;
             state.device.clone_from(&settings.input_device);
+            state.voices.clone_from(&settings.voices);
+            state.configured = true;
             (state.switch.clone(), changed)
         };
         if device_changed {
