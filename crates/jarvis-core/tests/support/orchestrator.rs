@@ -15,8 +15,8 @@ use std::time::Duration;
 use async_trait::async_trait;
 use futures::stream::{self, BoxStream, StreamExt};
 use jarvis_core::{
-    AgentLoop, Clock, EventBus, Orchestrator, OrchestratorConfig, OrchestratorPorts, Profiles,
-    SessionManager,
+    AgentLoop, Clock, EventBus, ListenTimeouts, Orchestrator, OrchestratorConfig,
+    OrchestratorPorts, Profiles, SessionManager,
 };
 use jarvis_protocol::mock::{MockSessionStore, MockSettingsStore, MockVoiceLink};
 use jarvis_protocol::{
@@ -64,6 +64,7 @@ pub(crate) fn config(voice_output: bool) -> OrchestratorConfig {
         // A system no machine of the project runs: it can only come from here.
         os: "freebsd".into(),
         voice_output,
+        listen: ListenTimeouts::default(),
     }
 }
 
