@@ -33,7 +33,7 @@ use crate::capture::CaptureError;
 use crate::levels::Levels;
 use crate::tts::{Speaker, SpeakerSettings, VoiceSwitch};
 use listening::{Command, Listening, Wanted};
-pub use ports::{Heard, ListeningParts, SpeechParts, Transcriber, VoiceParts, VoiceStartError};
+pub use ports::{HeardText, ListeningParts, SpeechParts, Transcriber, VoiceParts, VoiceStartError};
 pub use system::SystemVoice;
 
 /// The voice chain, as the core's `VoiceLink`.

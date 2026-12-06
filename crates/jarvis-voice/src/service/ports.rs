@@ -74,7 +74,7 @@ impl std::fmt::Debug for ListeningParts {
 
 /// What was said in an utterance.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Heard {
+pub struct HeardText {
     /// The transcript.
     pub text: String,
     /// The language it was said in.
@@ -90,7 +90,7 @@ pub trait Transcriber: Send {
     /// # Errors
     ///
     /// An [`SttError`] when the recognizer fails.
-    fn transcribe(&mut self, utterance: &[f32]) -> Result<Option<Heard>, SttError>;
+    fn transcribe(&mut self, utterance: &[f32]) -> Result<Option<HeardText>, SttError>;
 }
 
 /// Why a part of the voice chain did not start.
