@@ -41,7 +41,7 @@ const LOUD: f32 = 0.02;
 /// with 100 ms it heard 21 Supertonic clips of 24 instead of 8.
 const MARGIN: Duration = Duration::from_millis(100);
 
-/// The last [`SHORT_TAKE_KEPT`] of the audio given to the stream, with
+/// The last 3 s of the audio given to the stream, with
 /// their positions, to transcribe a short speech again on its own.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ShortTake {
