@@ -38,7 +38,8 @@
             "needsValidation": true
           }
         ],
-        "announcement": "Je vais supprimer Documents\\brouillon.docx."
+        "announcement": "Je vais supprimer Documents\\brouillon.docx.",
+        "untrustedSources": []
       }
     }
   },
@@ -69,7 +70,8 @@
               "needsValidation": true
             }
           ],
-          "announcement": "Je vais supprimer Documents\\brouillon.docx."
+          "announcement": "Je vais supprimer Documents\\brouillon.docx.",
+          "untrustedSources": []
         }
       }
     }

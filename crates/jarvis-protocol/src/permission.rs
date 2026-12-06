@@ -104,6 +104,11 @@ pub struct ToolPlan {
     /// "Je vais …", built by the core from the summaries, for example "Je
     /// vais supprimer brouillon.docx et envoyer le mail à Paul."
     pub announcement: String,
+    /// The tools whose results, text from outside (`untrustedOutput`), the
+    /// model read earlier in this turn, in the order first read. Not empty:
+    /// the step may come from that text rather than from the user, and the
+    /// card says so (ADR-0030).
+    pub untrusted_sources: Vec<String>,
 }
 
 /// A validation card: the turn is suspended until the user answers.

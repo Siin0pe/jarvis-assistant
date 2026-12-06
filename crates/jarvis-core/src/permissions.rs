@@ -337,6 +337,7 @@ impl PlanGate for PermissionGate {
         &self,
         turn_id: &TurnId,
         calls: Vec<ToolCall>,
+        untrusted_sources: &[String],
         cancel: &CancellationToken,
     ) -> Vec<Reviewed> {
         let mut reviewed = Vec::with_capacity(calls.len());
@@ -370,6 +371,7 @@ impl PlanGate for PermissionGate {
             id: PlanId::new(Uuid::now_v7().to_string()),
             announcement: announcement(planned.iter().map(|call| call.summary.as_str())),
             calls: planned,
+            untrusted_sources: untrusted_sources.to_vec(),
         };
         let bus = &self.inner.bus;
         bus.publish(
@@ -392,6 +394,10 @@ impl PlanGate for PermissionGate {
         };
         reviewed.extend(self.verdicts(plan.calls, answer.as_ref()).await);
         reviewed
+    }
+
+    fn untrusted_output(&self, call: &ToolCall) -> bool {
+        self.inner.state.load().policy(call).untrusted_output
     }
 
     fn register(&self, plugin_id: &PluginId, tools: &[ToolPolicy]) {

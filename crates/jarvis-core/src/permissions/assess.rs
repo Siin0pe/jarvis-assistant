@@ -15,9 +15,11 @@ use super::ports::PathResolver;
 use super::rules::Rules;
 
 mod folders;
+mod summary;
 
 use folders::Place;
 pub(super) use folders::{FolderKey, Folders};
+use summary::fill;
 
 /// A call assessed: what the plan shows of it, or why it is refused.
 #[derive(Debug, Clone, PartialEq)]
@@ -44,14 +46,17 @@ pub(super) fn core_policy(tool: &str) -> ToolPolicy {
         summary: None,
         paths: Vec::new(),
         always_allow_by: None,
+        untrusted_output: false,
     }
 }
 
 /// The policy of a plugin tool its manifest does not describe: it may change
-/// something, and has no reason to confirm.
+/// something, has no reason to confirm, and its result is taken for text
+/// from outside (ADR-0030): what it returns is not known.
 pub(super) fn unknown_policy(tool: &str) -> ToolPolicy {
     ToolPolicy {
         read_only: false,
+        untrusted_output: true,
         ..core_policy(tool)
     }
 }
@@ -165,28 +170,6 @@ fn confirm_reason(call: &ToolCall, policy: &ToolPolicy) -> Option<PermissionReas
     present.then_some(reason)
 }
 
-/// `template` with each `{/pointer}` replaced by that argument: a string as
-/// it is, any other value as JSON, a missing one as nothing.
-fn fill(template: &str, arguments: &Value) -> String {
-    let mut filled = String::with_capacity(template.len());
-    let mut rest = template;
-    while let Some(open) = rest.find('{') {
-        let Some(close) = rest[open..].find('}').map(|close| open + close) else {
-            break;
-        };
-        filled.push_str(&rest[..open]);
-        let pointer = &rest[open + 1..close];
-        match arguments.pointer(pointer) {
-            Some(Value::String(text)) => filled.push_str(text),
-            Some(other) => filled.push_str(&other.to_string()),
-            None => {}
-        }
-        rest = &rest[close + 1..];
-    }
-    filled.push_str(rest);
-    filled
-}
-
 /// Whether `call` is one of the core's own tools.
 pub(super) fn is_core(call: &ToolCall) -> bool {
     call.plugin_id.as_str() == CORE_PLUGIN
@@ -256,6 +239,7 @@ mod tests {
             summary: Some("Supprimer {/path}".to_owned()),
             paths: vec!["/path".to_owned()],
             always_allow_by: None,
+            untrusted_output: false,
         }
     }
 
@@ -326,6 +310,13 @@ mod tests {
             &Paths,
         );
         assert!(matches!(denied, Assessed::Refused { .. }), "{denied:?}");
+    }
+
+    #[test]
+    fn a_tool_no_manifest_describes_returns_text_from_outside() {
+        // What it returns is not known: taken as untrusted (ADR-0030).
+        assert!(unknown_policy("web.fetch").untrusted_output);
+        assert!(!core_policy("ui.show").untrusted_output);
     }
 
     #[test]
@@ -464,6 +455,7 @@ mod tests {
             summary: Some("Créer {/title}".to_owned()),
             paths: Vec::new(),
             always_allow_by: None,
+            untrusted_output: false,
         };
         let event = |attendees: Value| ToolCall {
             tool: "agenda.create".to_owned(),
@@ -482,16 +474,5 @@ mod tests {
         assert!(!alone.needs_validation);
         assert!(with_paul.needs_validation);
         assert_eq!(with_paul.summary, "Créer Point");
-    }
-
-    #[test]
-    fn fills_a_template() {
-        let arguments = json!({ "q": "météo", "n": 3 });
-        assert_eq!(
-            fill("Chercher « {/q} » ({/n})", &arguments),
-            "Chercher « météo » (3)"
-        );
-        assert_eq!(fill("{/absent}!", &arguments), "!");
-        assert_eq!(fill("no brace {", &arguments), "no brace {");
     }
 }

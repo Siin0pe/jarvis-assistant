@@ -135,7 +135,8 @@
             "needsValidation": false
           }
         ],
-        "announcement": "Je reporte le rappel de dix minutes."
+        "announcement": "Je reporte le rappel de dix minutes.",
+        "untrustedSources": []
       }
     }
   },

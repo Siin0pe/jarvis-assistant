@@ -281,6 +281,7 @@ mod tests {
                 summary: None,
                 paths: vec!["/path".to_owned()],
                 always_allow_by: None,
+                untrusted_output: false,
             }],
         );
         let write = |path: PathBuf| ToolCall {
@@ -303,6 +304,7 @@ mod tests {
                     gate.review(
                         &TurnId::new("turn"),
                         vec![call],
+                        &[],
                         &tokio_util::sync::CancellationToken::new(),
                     )
                     .await

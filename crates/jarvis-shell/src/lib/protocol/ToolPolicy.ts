@@ -46,4 +46,10 @@ paths: Array<string>,
  * Ignored for a system command, which is never allowed for good
  * (ADR-0028).
  */
-alwaysAllowBy: string | null, };
+alwaysAllowBy: string | null, 
+/**
+ * `true` when the tool's result holds text from outside, which neither
+ * Jarvis nor the user wrote: a mail, a web page, a file. A step the
+ * model asks for after reading it is flagged on the card (ADR-0030).
+ */
+untrustedOutput: boolean, };

@@ -46,6 +46,7 @@ fn plan() -> ToolPlan {
         id: PlanId::new("p1"),
         calls: vec![planned()],
         announcement: "Je vais supprimer a.txt.".into(),
+        untrusted_sources: Vec::new(),
     }
 }
 

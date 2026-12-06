@@ -137,6 +137,9 @@ async fn turn(
     };
     let mut retried = false;
     let mut reader = CallReader::new(&owners, &context.turn.id);
+    // The tools whose results, text from outside, the model has read in
+    // this turn (ADR-0030).
+    let mut untrusted_sources = Vec::new();
     for _ in 0..MAX_STEPS {
         let (text, finish) = answer(parts, &request, cancel, events).await?;
         *usage = finish.usage.or(*usage);
@@ -164,6 +167,7 @@ async fn turn(
                 cancel,
                 events,
                 &mut request.messages,
+                &mut untrusted_sources,
             )
             .await?;
             continue;
@@ -235,7 +239,9 @@ async fn answer(
 }
 
 /// Has the calls of one answer reviewed together, then runs the allowed
-/// ones in order, one at a time, and gives every result to the model.
+/// ones in order, one at a time, and gives every result to the model. A
+/// call whose result is text from outside joins `untrusted_sources`, which
+/// the next steps' plans carry.
 async fn run_plan(
     parts: &Parts,
     turn_id: &TurnId,
@@ -243,9 +249,14 @@ async fn run_plan(
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
     messages: &mut Vec<ChatMessage>,
+    untrusted_sources: &mut Vec<String>,
 ) -> Result<(), Stop> {
     let plan = calls.iter().map(|(_, call)| call.clone()).collect();
-    let reviewed = race(cancel, parts.gate.review(turn_id, plan, cancel)).await?;
+    let reviewed = race(
+        cancel,
+        parts.gate.review(turn_id, plan, untrusted_sources, cancel),
+    )
+    .await?;
 
     let mut images = Vec::new();
     for (model_id, call) in calls {
@@ -255,7 +266,14 @@ async fn run_plan(
                 verdict: Verdict::Allow,
             }) => {
                 emit(events, cancel, EngineEvent::ToolUse(allowed.clone())).await?;
-                execute(parts, turn_id, allowed, cancel).await?
+                let result = execute(parts, turn_id, allowed, cancel).await?;
+                // Read by the model from here on, whatever it says.
+                if parts.gate.untrusted_output(allowed)
+                    && !untrusted_sources.contains(&allowed.tool)
+                {
+                    untrusted_sources.push(allowed.tool.clone());
+                }
+                result
             }
             Some(Reviewed {
                 verdict: Verdict::Refuse { reason },

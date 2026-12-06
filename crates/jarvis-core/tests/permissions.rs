@@ -99,6 +99,8 @@ async fn non_runs_nothing() {
     });
     let plan = next_card(&mut s.events).await;
     assert_eq!(plan.announcement, "Je vais supprimer /real/a.txt.");
+    // Nothing from outside was read before this step.
+    assert_eq!(plan.untrusted_sources, Vec::<String>::new());
     assert_eq!(
         decide(&s.gate, &plan, UserDecision::Deny, Vec::new()).await,
         CommandOutcome::Accepted
@@ -279,6 +281,31 @@ async fn settings_are_updated_on_the_current_revision_only() {
         }
     );
     assert_eq!(s.saved.0.lock().unwrap()[0].validation, ValidationMode::All);
+}
+
+#[tokio::test]
+async fn a_step_after_reading_a_file_names_it_on_the_card() {
+    // The model reads a file (text from outside), then asks to delete
+    // another: the card says the step may come from what it read
+    // (ADR-0030). The read itself, read-only, needs no card.
+    let mut s = setup(
+        vec![
+            calls(&[("files.read", r#"{"path":"/real/notes.txt"}"#)]),
+            calls(&[("files.delete", r#"{"path":"/real/a.txt"}"#)]),
+            says(&["d'accord"]),
+        ],
+        ValidationMode::Sensitive,
+    )
+    .await;
+    let turn = tokio::spawn({
+        let engine = Arc::clone(&s.engine);
+        async move { run(&engine, context("range mes notes", vec![])).await }
+    });
+    let plan = next_card(&mut s.events).await;
+    assert_eq!(plan.untrusted_sources, ["files.read"]);
+    decide(&s.gate, &plan, UserDecision::Deny, Vec::new()).await;
+    turn.await.unwrap();
+    assert_eq!(ran(&s.tools), ["/real/notes.txt"]);
 }
 
 #[tokio::test]

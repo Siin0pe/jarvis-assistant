@@ -220,6 +220,7 @@ impl PlanGate for FakeGate {
         &self,
         _turn_id: &TurnId,
         calls: Vec<ToolCall>,
+        _untrusted_sources: &[String],
         _cancel: &CancellationToken,
     ) -> Vec<Reviewed> {
         self.plans.lock().unwrap().push(calls.clone());
