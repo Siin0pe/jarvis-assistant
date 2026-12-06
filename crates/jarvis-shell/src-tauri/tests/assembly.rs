@@ -10,6 +10,7 @@
     reason = "test code: a failed unwrap is a failed test"
 )]
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::PathBuf;
@@ -19,7 +20,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use jarvis_model::{LaunchSpec, Launcher, ProcessExit, ServerProcess};
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, CoreSettings, Event, EventEnvelope, ModelHealth,
+    Command, CommandError, CommandOutcome, CoreSettings, Event, EventEnvelope, Lang, ModelHealth,
     TurnStatus, VoiceHealth,
 };
 use jarvis_shell_lib::Jarvis;
@@ -176,7 +177,7 @@ fn setup() -> Setup {
 struct NoVoiceModels;
 
 impl VoiceParts for NoVoiceModels {
-    fn speech(&self, _settings: &CoreSettings) -> Result<SpeechParts, VoiceStartError> {
+    fn speech(&self, _voices: &BTreeMap<Lang, String>) -> Result<SpeechParts, VoiceStartError> {
         Err(VoiceStartError::NoVoice(
             "the fake voice is not installed".to_owned(),
         ))

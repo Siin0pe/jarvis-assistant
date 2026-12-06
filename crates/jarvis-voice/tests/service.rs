@@ -10,7 +10,9 @@
     reason = "test support code outside #[test] functions"
 )]
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use jarvis_protocol::{
@@ -55,7 +57,7 @@ impl FakeParts {
 }
 
 impl VoiceParts for FakeParts {
-    fn speech(&self, _settings: &CoreSettings) -> Result<SpeechParts, VoiceStartError> {
+    fn speech(&self, _voices: &BTreeMap<Lang, String>) -> Result<SpeechParts, VoiceStartError> {
         match self.speech {
             Start::Fails => Err(VoiceStartError::NoVoice(
                 "the fake voice is not installed".to_owned(),
@@ -129,20 +131,8 @@ impl Transcriber for FakeTranscriber {
 /// One 16 kHz mono microphone, or none; the test writes into its capture.
 #[derive(Default)]
 struct FakeAudio {
-    plugged: AtomicFlag,
+    plugged: AtomicBool,
     sink: Arc<Mutex<Option<SampleSink>>>,
-}
-
-#[derive(Default)]
-struct AtomicFlag(std::sync::atomic::AtomicBool);
-
-impl AtomicFlag {
-    fn store(&self, value: bool) {
-        self.0.store(value, std::sync::atomic::Ordering::SeqCst);
-    }
-    fn load(&self) -> bool {
-        self.0.load(std::sync::atomic::Ordering::SeqCst)
-    }
 }
 
 fn microphone() -> AudioDevice {
@@ -155,7 +145,7 @@ fn microphone() -> AudioDevice {
 
 impl AudioBackend for FakeAudio {
     fn input_devices(&self) -> Result<Vec<AudioDevice>, CaptureError> {
-        Ok(if self.plugged.load() {
+        Ok(if self.plugged.load(Ordering::SeqCst) {
             vec![microphone()]
         } else {
             Vec::new()
@@ -163,7 +153,7 @@ impl AudioBackend for FakeAudio {
     }
 
     fn open_input(&self, id: Option<&str>) -> Result<Box<dyn InputDevice>, CaptureError> {
-        if !self.plugged.load() {
+        if !self.plugged.load(Ordering::SeqCst) {
             return Err(CaptureError::NoDevice);
         }
         if let Some(id) = id.filter(|id| *id != "mic") {
@@ -375,7 +365,7 @@ async fn a_microphone_plugged_after_the_start_is_opened_by_the_next_setting() {
     );
     next(&mut events).await; // voice.health no_device
 
-    audio.plugged.store(true);
+    audio.plugged.store(true, Ordering::SeqCst);
     assert_eq!(voice.input_devices().await, vec![microphone()]);
     let settings = CoreSettings {
         input_device: Some("mic".to_owned()),

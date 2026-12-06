@@ -2,24 +2,25 @@
 //! cpal (WASAPI, ALSA, Core Audio), on the system's default output.
 //!
 //! ```text
-//! playback thread ──► resample ──► rtrb ring (100 ms) ──► cpal callback ──► device
-//!                                   ▲ flushed at a stop
+//! playback thread ──► rubato ──► rtrb ring (100 ms) ──► cpal callback ──► device
+//!                                 ▲ flushed at a stop
 //! ```
 //!
 //! The callback only copies from a wait-free ring: no lock, no allocation,
 //! no log. A stop raises a flag that the callback reads before its next
 //! copy and empties the ring: what was queued is never heard.
 
+mod resample;
 mod ring;
-
-use std::sync::Arc;
 
 use cpal::traits::{DeviceTrait as _, HostTrait as _, StreamTrait as _};
 use cpal::{FromSample, I24, SampleFormat, SizedSample, U24};
 use tokio_util::sync::CancellationToken;
 
 use super::ports::{AudioOutput, OutputError, Speech};
-use ring::{Feed, Shared, Tap};
+use crate::capture::is_glitch;
+use resample::SentenceResampler;
+use ring::{Failures, Feed, Tap};
 
 /// The system's default loudspeaker. Opened at start, so a machine
 /// without one says so before the first answer; opened again at the next
@@ -31,7 +32,7 @@ pub struct SystemOutput {
 impl std::fmt::Debug for SystemOutput {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("SystemOutput")
-            .field("sample_rate", &self.stream.as_ref().map(|s| s.sample_rate))
+            .field("open", &self.stream.is_some())
             .finish_non_exhaustive()
     }
 }
@@ -41,8 +42,7 @@ struct Running {
     // Dropped first: the callback stops before the ring goes.
     _stream: cpal::Stream,
     feed: Feed,
-    shared: Arc<Shared>,
-    sample_rate: u32,
+    resampler: SentenceResampler,
 }
 
 impl SystemOutput {
@@ -61,21 +61,19 @@ impl SystemOutput {
 
 impl AudioOutput for SystemOutput {
     fn play(&mut self, speech: &Speech, stop: &CancellationToken) -> Result<(), OutputError> {
-        if self
-            .stream
-            .as_ref()
-            .is_none_or(|running| running.shared.failure().is_some())
-        {
-            // Dropping the dead stream first frees the device.
-            self.stream = None;
-            self.stream = Some(Running::open()?);
-            tracing::info!("audio output opened again");
-        }
-        let Some(running) = self.stream.as_mut() else {
-            return Err(device("no audio output"));
+        let running = match self.stream.take() {
+            Some(running) if !running.feed.failed() => self.stream.insert(running),
+            // A dead stream is dropped first, which frees the device.
+            _ => {
+                let running = self.stream.insert(Running::open()?);
+                tracing::info!("audio output opened again");
+                running
+            }
         };
-        let samples = ring::resample(&speech.samples, speech.sample_rate, running.sample_rate);
-        running.feed.play(&samples, stop, &running.shared)
+        let samples = running
+            .resampler
+            .resample(&speech.samples, speech.sample_rate)?;
+        running.feed.play(&samples, stop)
     }
 }
 
@@ -90,19 +88,25 @@ impl Running {
             .map_err(|e| device(&format!("reading the output format: {e}")))?;
         let sample_rate = config.sample_rate();
         let channels = usize::from(config.channels().max(1));
-        let shared = Arc::new(Shared::default());
-        let (feed, tap) = ring::channel(sample_rate);
+        let (feed, tap, failures) = ring::channel(sample_rate);
+        let out = Output {
+            device: &device_out,
+            config: &config,
+            channels,
+        };
         let stream = match config.sample_format() {
-            SampleFormat::F32 => build::<f32>(&device_out, &config, tap, channels, &shared),
-            SampleFormat::F64 => build::<f64>(&device_out, &config, tap, channels, &shared),
-            SampleFormat::I8 => build::<i8>(&device_out, &config, tap, channels, &shared),
-            SampleFormat::I16 => build::<i16>(&device_out, &config, tap, channels, &shared),
-            SampleFormat::I24 => build::<I24>(&device_out, &config, tap, channels, &shared),
-            SampleFormat::I32 => build::<i32>(&device_out, &config, tap, channels, &shared),
-            SampleFormat::U8 => build::<u8>(&device_out, &config, tap, channels, &shared),
-            SampleFormat::U16 => build::<u16>(&device_out, &config, tap, channels, &shared),
-            SampleFormat::U24 => build::<U24>(&device_out, &config, tap, channels, &shared),
-            SampleFormat::U32 => build::<u32>(&device_out, &config, tap, channels, &shared),
+            SampleFormat::F32 => out.build::<f32>(tap, failures),
+            SampleFormat::F64 => out.build::<f64>(tap, failures),
+            SampleFormat::I8 => out.build::<i8>(tap, failures),
+            SampleFormat::I16 => out.build::<i16>(tap, failures),
+            SampleFormat::I24 => out.build::<I24>(tap, failures),
+            SampleFormat::I32 => out.build::<i32>(tap, failures),
+            SampleFormat::I64 => out.build::<i64>(tap, failures),
+            SampleFormat::U8 => out.build::<u8>(tap, failures),
+            SampleFormat::U16 => out.build::<u16>(tap, failures),
+            SampleFormat::U24 => out.build::<U24>(tap, failures),
+            SampleFormat::U32 => out.build::<u32>(tap, failures),
+            SampleFormat::U64 => out.build::<u64>(tap, failures),
             other => Err(device(&format!("unsupported output sample format {other}"))),
         }?;
         stream
@@ -112,42 +116,38 @@ impl Running {
         Ok(Self {
             _stream: stream,
             feed,
-            shared,
-            sample_rate,
+            resampler: SentenceResampler::new(sample_rate),
         })
     }
 }
 
-fn build<T>(
-    device_out: &cpal::Device,
-    config: &cpal::SupportedStreamConfig,
-    mut tap: Tap,
+/// The device a stream is built on.
+struct Output<'a> {
+    device: &'a cpal::Device,
+    config: &'a cpal::SupportedStreamConfig,
     channels: usize,
-    shared: &Arc<Shared>,
-) -> Result<cpal::Stream, OutputError>
-where
-    T: SizedSample + FromSample<f32> + Send + 'static,
-{
-    let on_data = {
-        let shared = Arc::clone(shared);
-        move |data: &mut [T], _: &cpal::OutputCallbackInfo| {
-            tap.fill(data, channels, &shared, T::from_sample_);
-        }
-    };
-    let on_error = {
-        let shared = Arc::clone(shared);
-        move |error: cpal::Error| match error.kind() {
-            cpal::ErrorKind::Xrun
-            | cpal::ErrorKind::DeviceChanged
-            | cpal::ErrorKind::RealtimeDenied => {
+}
+
+impl Output<'_> {
+    fn build<T>(&self, mut tap: Tap, failures: Failures) -> Result<cpal::Stream, OutputError>
+    where
+        T: SizedSample + FromSample<f32> + Send + 'static,
+    {
+        let channels = self.channels;
+        let on_data = move |data: &mut [T], _: &cpal::OutputCallbackInfo| {
+            tap.fill(data, channels, T::from_sample_);
+        };
+        let on_error = move |error: cpal::Error| {
+            if is_glitch(error.kind()) {
                 tracing::debug!(%error, "audio output glitch");
+            } else {
+                failures.fail(format!("audio output stopped: {error}"));
             }
-            _ => shared.fail(format!("audio output stopped: {error}")),
-        }
-    };
-    device_out
-        .build_output_stream::<T, _, _>(config.config(), on_data, on_error, None)
-        .map_err(|e| device(&format!("opening the output: {e}")))
+        };
+        self.device
+            .build_output_stream::<T, _, _>(self.config.config(), on_data, on_error, None)
+            .map_err(|e| device(&format!("opening the output: {e}")))
+    }
 }
 
 fn device(reason: &str) -> OutputError {

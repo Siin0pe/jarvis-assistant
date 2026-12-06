@@ -213,6 +213,14 @@ impl VoiceSwitch {
         Ok(())
     }
 
+    /// Whether a voice speaks `lang`: without one, a sentence would fail
+    /// with [`TtsError::NoVoice`]. Reads the voices in use without a lock or
+    /// a copy.
+    #[must_use]
+    pub fn speaks(&self, lang: Lang) -> bool {
+        self.in_use.load().contains_key(&lang)
+    }
+
     /// The voice in use for each language.
     #[must_use]
     pub fn selected(&self) -> BTreeMap<Lang, String> {
