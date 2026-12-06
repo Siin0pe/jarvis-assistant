@@ -12,6 +12,7 @@
 
 pub mod answers;
 pub mod fake;
+pub mod kyutai;
 pub mod measure;
 mod playback;
 pub mod report;

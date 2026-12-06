@@ -1,5 +1,7 @@
 # An English voice without a GPL phonemizer (JAR-123)
 
+> **Superseded** on 6 December 2026: the human chose Kyutai's Pocket TTS for French and English ([voice-pocket.md](voice-pocket.md), [ADR-0042](../decisions/ADR-0042-pocket-tts-voices.md)). Kokoro, below, was rejected after listening.
+
 Follows JAR-86 ([ADR-0032](../decisions/ADR-0032-speech-synthesis-voices.md)): on 6 December 2026 the human set Supertonic 3 aside for now and asked for another English voice. Constraints: neither espeak-ng nor `piper-phonemize` (GPL-3.0), no non-commercial license, nothing `deny.toml` refuses; Pocket TTS is too slow (JAR-86). Numbers measured on the i5-3470 are estimates for larger machines, not thresholds (decided by the human, 6 December 2026).
 
 ## What sherpa-onnx 2.0.3 can read without espeak-ng
