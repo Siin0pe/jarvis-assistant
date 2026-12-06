@@ -22,7 +22,6 @@ jarvis-protocol.workspace = true
 # (JAR-86, JAR-84, JAR-85).
 jarvis-voice.workspace = true
 jiff.workspace = true
-num2words.workspace = true
 parking_lot.workspace = true
 process-wrap = { workspace = true, features = ["std"] }
 serde.workspace = true

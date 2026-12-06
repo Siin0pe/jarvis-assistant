@@ -2211,7 +2211,6 @@ dependencies = [
  "jarvis-protocol",
  "jarvis-voice",
  "jiff 1.1.0",
- "num2words",
  "parking_lot",
  "process-wrap",
  "serde",

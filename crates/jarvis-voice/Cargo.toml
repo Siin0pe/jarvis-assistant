@@ -43,8 +43,9 @@ rubato = "5.1"
 # out by the Unicode canonical caseless match (JAR-104).
 caseless.workspace = true
 unicode-normalization.workspace = true
-# Numbers of Jarvis's text spelled as the recognizer writes them (JAR-104).
-num2words.workspace = true
+# Numbers spelled as the recognizers write them: the bench's word error
+# rate (JAR-85) and the echo filter (JAR-104).
+num2words = "1.2"
 
 # Raising the voice threads above other programs, one system each
 # (ADR-0035): the nice value on Linux, asked of rtkit over D-Bus without the

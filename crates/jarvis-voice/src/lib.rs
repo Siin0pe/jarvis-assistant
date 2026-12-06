@@ -76,6 +76,7 @@ mod speech;
 mod stt;
 mod tts;
 mod vad;
+mod words;
 
 pub use capture::{
     AudioBackend, AudioCapture, CaptureError, CaptureSettings, InputDevice, ReadReport, SampleSink,
@@ -98,3 +99,4 @@ pub use tts::{
     Speech, StartedVoices, TtsEngine, TtsError, VoiceCatalog, VoiceSetupError, VoiceSwitch, Voices,
 };
 pub use vad::{FRAME_SAMPLES, Frame, SAMPLE_RATE, Vad};
+pub use words::normalize_words;

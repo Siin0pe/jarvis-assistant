@@ -134,40 +134,43 @@ fn speaking(settings: EchoSettings, lang: Lang, sentence: &str, now: Instant) ->
     filter
 }
 
-/// Whether `settings` classify the whole corpus right while Jarvis speaks.
-fn corpus_right(settings: EchoSettings) -> bool {
+/// Whether `settings` judge every transcript of `corpus` as `expected`
+/// while Jarvis speaks its sentence, and the first one they do not.
+fn misjudged<'a>(
+    settings: EchoSettings,
+    corpus: &[(Lang, &str, &[&'a str])],
+    expected: Heard,
+) -> Option<&'a str> {
     let now = Instant::now();
-    let all = |corpus: &[(Lang, &str, &[&str])], expected: Heard| {
-        corpus.iter().all(|(lang, sentence, heard)| {
-            let filter = speaking(settings, *lang, sentence, now);
-            heard
-                .iter()
-                .all(|text| filter.judge(text, *lang, now) == expected)
-        })
-    };
-    all(ECHOES, Heard::Echo) && all(INTERRUPTIONS, Heard::User)
+    corpus.iter().find_map(|(lang, sentence, heard)| {
+        let filter = speaking(settings, *lang, sentence, now);
+        heard
+            .iter()
+            .copied()
+            .find(|text| filter.judge(text, *lang, now) != expected)
+    })
+}
+
+/// Whether `settings` classify the whole corpus right.
+fn corpus_right(settings: EchoSettings) -> bool {
+    misjudged(settings, ECHOES, Heard::Echo).is_none()
+        && misjudged(settings, INTERRUPTIONS, Heard::User).is_none()
 }
 
 #[test]
 fn the_echo_of_what_jarvis_says_is_ignored() {
-    let now = Instant::now();
-    for (lang, sentence, heard) in ECHOES {
-        let filter = speaking(EchoSettings::default(), *lang, sentence, now);
-        for text in *heard {
-            assert_eq!(filter.judge(text, *lang, now), Heard::Echo, "{text:?}");
-        }
-    }
+    assert_eq!(
+        misjudged(EchoSettings::default(), ECHOES, Heard::Echo),
+        None
+    );
 }
 
 #[test]
 fn a_real_interruption_is_kept() {
-    let now = Instant::now();
-    for (lang, sentence, heard) in INTERRUPTIONS {
-        let filter = speaking(EchoSettings::default(), *lang, sentence, now);
-        for text in *heard {
-            assert_eq!(filter.judge(text, *lang, now), Heard::User, "{text:?}");
-        }
-    }
+    assert_eq!(
+        misjudged(EchoSettings::default(), INTERRUPTIONS, Heard::User),
+        None
+    );
 }
 
 /// The proposed share sits inside the range of shares that classify the
@@ -193,11 +196,9 @@ fn the_proposed_share_is_inside_the_corpus_range() {
         "{right:?}"
     );
     assert_eq!((lowest, highest), (13, 16), "corpus range moved");
+    // 0.7, a step inside each end.
     let proposed = (EchoSettings::default().echo_share * 20.0).round();
-    assert!(
-        f32::from(lowest) < proposed && proposed < f32::from(highest),
-        "corpus right from {lowest}/20 to {highest}/20, proposed {proposed}/20"
-    );
+    assert!((proposed - 14.0).abs() < f32::EPSILON, "{proposed}/20");
 }
 
 #[test]
