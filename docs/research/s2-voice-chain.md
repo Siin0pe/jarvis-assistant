@@ -156,7 +156,7 @@ Measured by JAR-87 on the reference machine, after this report was first written
 - **CPU**: the bench process, read by `sysinfo` every second once the models are loaded, in % of one logical core (the machine has 4); its own sampler and the microphone thread included.
 - **Voice**: Coqui VITS CSS10 (French, 2 threads, [ADR-0032](../decisions/ADR-0032-speech-synthesis-voices.md)), the 10 French answers of `corpus/tts`, each stopped once between 0.3 and 3 s after its first sound, 100 stops per load.
 - **Loads**: at rest; `stress-ng --cpu 4` (equal priority); `nice -n 10 stress-ng --cpu 4` (voice above). One measure at a time under the bench lock, no compilation running (checked with `pgrep -x rustc`, `cargo` and `cargo-nextest` before each measure and every 15 s during it). « At rest » is the shared machine: other workers' processes kept it at 42 to 57 % CPU on average, outside the bench; a file search ran during the first minute of the 10 min measure.
-- Reports: `jarvis-bench chain idle` and `chain stop`, JSON and Markdown, in `/root/.local/share/jarvis-bench/reports/jar-87` on the reference machine.
+- Reports: `jarvis-bench chain idle` and `chain stop`, JSON and Markdown, in `/root/.local/share/jarvis-bench/reports/jar-87` (first series) and `jar-87-v2` (after the review) on the reference machine.
 
 ### CPU of the chain at rest (ENF-02)
 
@@ -167,7 +167,7 @@ Measured by JAR-87 on the reference machine, after this report was first written
 | Keyboard noise, voice above, 5 min | 6.4 % / 8.0 % | 1.6 % | 0.11 % | 1.54 % | 6.43 % | 0 |
 | Meeting speech, at rest, 5 min | 6.4 % / 8.2 % | 1.6 % | 0.10 % | 1.42 % | 4.74 % | 0 |
 | Keyboard noise, wake word only in speech, 5 min | **1.8 %** / 3.1 % | **0.45 %** | 0.11 % | 1.43 % | 0 | 0 |
-| Meeting speech, wake word only in speech, 5 min | 5.9 % / 13.0 % | 1.5 % | 0.11 % | 1.49 % | 4.13 % | 0 |
+| Meeting speech, wake word only in speech, 5 min (machine busy, see below) | 6.8 % / 17.0 % | 1.7 % | 0.16 % | 2.71 % | 8.27 % (wall) | 0 |
 
 A stage's share is its wall time inside its calls over the run's length, not its CPU: at rest the stages add up to the process's CPU within 0.1 point (10 min run), but under load a stage also counts the time it waited for a core, so at equal priority the wake word's wall share doubles (11.6 %) while the process's CPU does not change. RAM about 90 MiB. No speech start on the keyboard noise; 60 speech starts in 5 min of meeting; no wake word in any run (35 min of keyboard noise and meeting speech), which says nothing of the false wake rate (JAR-91 measures it on hours of speech).
 
@@ -176,17 +176,19 @@ What it estimates:
 - The wake word is three quarters of the cost: the keyword spotter is a small streaming transducer that decodes all the audio. The detector costs 1.4 to 1.8 % of one core, as JAR-93 measured alone (0.7 % for v5 outside the bench); capture and resampling 0.1 %.
 - ENF-02's « CPU < 3 % » does not say of what. Of one core, the whole chain takes 6.8 % here; of the machine's 4 cores, 1.7 %. A larger machine's cores are faster: this is the worst case.
 - **Under load the chain keeps up**: the CPU it takes does not change, no audio was dropped at equal priority or with the voice above, and each 32 ms read was handled in about 4 ms of wall time at equal priority.
-- Giving the wake word only detected speech brings the cost at rest without speech down to the detector's (1.8 % of one core), and keeps « Jarvis » said at the start of speech, since the wake word also reads the 1.2 s kept before it. Where people talk all the time it saves little (5.9 %), and the wake word then decodes 1.2 s at once at each start (peak 13 %).
+- Giving the wake word only detected speech brings the cost at rest without speech down to the detector's (1.8 % of one core), and keeps « Jarvis » said at the start of speech, since the wake word also reads the 1.2 s kept before it. Where people talk all the time it saves nothing: on meeting speech the gated chain took 6.8 % of one core, as much as the ungated one, and the wake word decodes up to 1.2 s at once at each start (peak 17 %). That run was measured again after a fix found in review (the wake word heard again the audio of a start close to the previous end), with the machine at 100 % CPU from other processes (load average 12, no compiler), so its stage shares are wall times inflated by waiting and it compares with the equal-priority row rather than the rest rows.
 
 ### The voice stop (§6.1)
 
-| Load | Stops / cutting sound | `stop()` → last sample heard, median / p90 / max | 100 ms or more | `stop()` → `tts.ended`, median / max |
-|---|--:|--:|--:|--:|
-| At rest | 100 / 98 | **22.3 / 26.3 / 28.9 ms** | 0 | 2.4 / 6.2 ms |
-| Equal priority | 100 / 93 | 22.1 / 26.9 / 29.9 ms | 0 | 2.4 / 8.5 ms |
-| Voice above | 100 / 97 | 21.8 / 26.5 / 30.3 ms | 0 | 2.2 / 5.8 ms |
+| Load | Stops / cutting sound | `stop()` → last sample heard, median / p90 / max | 100 ms or more | Device periods lost | `stop()` → `tts.ended`, median / max |
+|---|--:|--:|--:|--:|--:|
+| No load started (machine at 100 % from other processes) | 100 / 98 | **22.9 / 27.3 / 29.8 ms** | 0 | 17 | 2.7 / 11.3 ms |
+| Equal priority | 100 / 90 | 22.6 / 26.3 / 28.9 ms | 0 | 38 | 2.1 / 5.1 ms |
+| Voice above | 100 / 97 | 22.2 / 26.5 / 28.5 ms | 0 | 13 | 2.5 / 11.9 ms |
 
-A stop that fell in a gap between two sentences (the next one still synthesizing) cut no sound and is left out of the delay: 2, 7 and 3 of them. The delay is the 20 ms buffer plus the output's check of `stop` (every 5 ms of audio) and the render period; the queue itself reacts within a few milliseconds (`tts.ended` at 2.4 ms median), and the synthesis under way, two threads of Coqui VITS, does not slow it, even under load at equal priority.
+These runs are the second series, after the review of the bench: the device keeps its exact pace at 22,050 Hz and loses a period its thread renders late, as a sound card underruns, instead of rendering two at once; the voice loads before the CPU is sampled. The first series, before these fixes and with the machine less busy at rest, gave the same delays (22.3 / 26.3 / 28.9 ms at rest, 22.1 and 21.8 ms median under load; `tts.ended` 2.4 ms median). The « no load » run of the second series fell while other processes kept the machine at 100 % CPU (load average 12): it is a load of its own. Lost periods are the bench's render thread waking late under that load, not the queue.
+
+A stop that fell in a gap between two sentences (the next one still synthesizing) cut no sound and is left out of the delay: 2, 10 and 3 of them. The delay is the 20 ms buffer plus the output's check of `stop` (every 5 ms of audio) and the render period; the queue itself reacts within a few milliseconds (`tts.ended` at 2.1 to 2.7 ms median), and the synthesis under way, two threads of Coqui VITS, does not slow it, even under load at equal priority.
 
 What it estimates: the queue and its stop leave the device's buffers as the main part of the delay. A real output adds its device's latency after the buffer (not modelled here), so its buffer is what to keep small.
 
