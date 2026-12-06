@@ -104,24 +104,29 @@ fn listen(
 ) -> Outcome {
     engine.reset();
     let mut take = ShortTake::new();
-    take.start();
     let mut texts = Vec::new();
     let silence = vec![0.0; FRAME];
     let end = END_SILENCE.as_millis() / 20;
     let frames = clip
         .chunks(FRAME)
-        .map(|frame| (frame, true))
-        .chain((0..end).map(|_| (silence.as_slice(), false)));
-    for (frame, speech) in frames {
+        .chain((0..end).map(|_| silence.as_slice()));
+    // Every frame is kept, as the endpointer keeps every block: the clip is
+    // the speech, the silence after it the detector's wait.
+    let mut position = 0;
+    for frame in frames {
         let transcripts = engine.accept(frame).unwrap();
-        take.heard(&transcripts);
         texts.extend(transcripts.into_iter().map(|t| t.text));
-        if speech {
-            take.push(frame);
-        }
+        position += frame.len() as u64;
+        take.push(frame, position);
     }
+    let speech = 0..clip.len() as u64;
     let started = Instant::now();
-    let recovered = take.recover(engine, voice, lang).unwrap();
+    // Only when the stream gave no text, as the endpointer does.
+    let recovered = if texts.is_empty() {
+        take.recover(engine, voice, lang, speech).unwrap()
+    } else {
+        None
+    };
     Outcome {
         stream: texts.pop(),
         recovered,
@@ -208,6 +213,7 @@ fn short_words_alone_are_recognized_and_short_noises_ignored() {
 #[ignore = "needs the speech recognition model and the clips"]
 fn while_jarvis_speaks_only_stop_is_recovered() {
     let mut engine = transducer();
+    let mut stops = 0;
     for (path, clip) in clips() {
         let outcome = listen(
             &mut engine,
@@ -221,5 +227,9 @@ fn while_jarvis_speaks_only_stop_is_recovered() {
             "{}: {recovered:?}",
             path.display()
         );
+        stops += usize::from(recovered == Some(ShortAnswer::Stop));
     }
+    // « stop » is still recovered while Jarvis speaks, not only the others
+    // refused.
+    assert!(stops > 0, "no « stop » recovered while Jarvis speaks");
 }

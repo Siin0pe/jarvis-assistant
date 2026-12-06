@@ -58,6 +58,8 @@ pub struct ScriptedStt {
     short_takes: Vec<usize>,
     /// The language each take was given with.
     short_langs: Vec<Lang>,
+    /// Whether [`SttEngine::transcribe_short`] fails.
+    short_fails: bool,
 }
 
 impl ScriptedStt {
@@ -98,6 +100,7 @@ impl ScriptedStt {
             short_texts: VecDeque::new(),
             short_takes: Vec::new(),
             short_langs: Vec::new(),
+            short_fails: false,
         }
     }
 
@@ -106,6 +109,14 @@ impl ScriptedStt {
     #[must_use]
     pub fn hearing_short(mut self, texts: &[&str]) -> Self {
         self.short_texts = texts.iter().map(|&text| text.to_owned()).collect();
+        self
+    }
+
+    /// Makes every call of [`SttEngine::transcribe_short`] fail, after
+    /// counting its take.
+    #[must_use]
+    pub const fn failing_short(mut self) -> Self {
+        self.short_fails = true;
         self
     }
 
@@ -255,6 +266,11 @@ impl SttEngine for ScriptedStt {
     ) -> Result<Option<Transcript>, SttError> {
         self.short_langs.push(lang);
         self.short_takes.push(take.len());
+        if self.short_fails {
+            return Err(SttError::InvalidSettings {
+                reason: "a scripted failure",
+            });
+        }
         Ok(self
             .short_texts
             .pop_front()

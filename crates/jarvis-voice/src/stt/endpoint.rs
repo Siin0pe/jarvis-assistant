@@ -12,8 +12,9 @@
 //!
 //! While Jarvis speaks or waits for an answer
 //! ([`Endpointer::recover_short_answers`]), speech that ends with no text is
-//! transcribed again on its own ([`ShortTake`]): « oui », « non » or « stop »
-//! said alone gives its `voice.final` at once (JAR-98).
+//! transcribed again on its own ([`ShortTake`]) when an utterance with text
+//! would end: « oui », « non » or « stop » said alone gives its
+//! `voice.final` (JAR-98).
 //!
 //! [ADR-0034]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0034-voice-models.md
 
@@ -155,6 +156,8 @@ struct Utterance {
     partial: String,
     /// The last language the recognizer gave.
     lang: Option<Lang>,
+    /// Whether its speech was already transcribed again on its own.
+    short_tried: bool,
 }
 
 impl Utterance {
@@ -216,6 +219,10 @@ enum Ending {
     Close(u64),
     /// Silence and no text: dropped.
     Nothing,
+    /// No text, the same silence as [`Ending::Close`] after its speech,
+    /// which lies between these positions: its speech is transcribed again
+    /// on its own, a short answer said alone.
+    Short(u64, u64),
 }
 
 /// Decides the end of each utterance and gives its `voice.final`.
@@ -274,7 +281,7 @@ impl<E: SttEngine> Endpointer<E> {
     /// « Je continue ? » card, the follow-up window).
     pub fn recover_short_answers(&mut self, voice: Option<JarvisVoice>) {
         if voice.is_none() {
-            self.short.start();
+            self.short.clear();
         }
         self.answers = voice;
     }
@@ -286,7 +293,7 @@ impl<E: SttEngine> Endpointer<E> {
     pub fn reset(&mut self) {
         self.engine.reset();
         self.utterance = Utterance::default();
-        self.short.start();
+        self.short.clear();
         self.fresh = true;
     }
 
@@ -317,21 +324,13 @@ impl<E: SttEngine> Endpointer<E> {
             }
         };
         if self.answers.is_some() {
-            self.short.push(block.samples);
-            self.short.heard(&transcripts);
+            self.short.push(block.samples, block.end);
         }
         for transcript in transcripts {
             self.utterance.take(transcript, block.end);
         }
         for &event in block.speech {
             self.utterance.hear(event, &self.limits);
-        }
-        let speech_ended = block
-            .speech
-            .iter()
-            .any(|event| matches!(event, SpeechEvent::End { .. }));
-        if speech_ended && let Some(answer) = self.recover_short(block)? {
-            return Ok(Some(answer));
         }
         match self.ending(block.end) {
             None => Ok(None),
@@ -346,23 +345,32 @@ impl<E: SttEngine> Endpointer<E> {
                 Ok(None)
             }
             Some(Ending::Close(end)) => self.close(end, block).map(Some),
+            Some(Ending::Short(start, end)) => self.recover_short(start..end, block),
         }
     }
 
-    /// Speech just ended: when short answers are recovered and it gave no
-    /// text, transcribes its take on its own and gives the answer it says.
-    fn recover_short(&mut self, block: &Block<'_>) -> Result<Option<VoiceEvent>, SttError> {
+    /// The speech between the positions `speech` gave no text: transcribes
+    /// it again on its own and gives the short answer it says.
+    fn recover_short(
+        &mut self,
+        speech: std::ops::Range<u64>,
+        block: &Block<'_>,
+    ) -> Result<Option<VoiceEvent>, SttError> {
         let Some(voice) = self.answers else {
             return Ok(None);
         };
-        if self.utterance.speaking || self.utterance.has_text() {
-            return Ok(None);
-        }
+        self.utterance.short_tried = true;
         let lang = self.language.fallback();
-        let Some(answer) = self.short.recover(&mut self.engine, voice, lang)? else {
-            return Ok(None);
+        let end = speech.end;
+        let answer = match self.short.recover(&mut self.engine, voice, lang, speech) {
+            Ok(Some(answer)) => answer,
+            Ok(None) => return Ok(None),
+            Err(error) => {
+                self.engine.reset();
+                self.reopen(block.end);
+                return Err(error);
+            }
         };
-        let end = self.utterance.speech_end.unwrap_or(block.end);
         // The stream holds the same word, not decoded yet: dropped, or its
         // text would come later as a second `voice.final`.
         self.engine.reset();
@@ -397,6 +405,16 @@ impl<E: SttEngine> Endpointer<E> {
             let end = u.speech_end.or(u.text_at)?;
             (now.saturating_sub(end) >= self.limits.end_wait).then_some(Ending::Close(end))
         } else {
+            // A short answer waits as long as a request would: speech that
+            // goes on after a pause (« non… mets plutôt un minuteur ») is one
+            // utterance, never an answer cut off.
+            if self.answers.is_some()
+                && !u.short_tried
+                && let (Some(start), Some(end)) = (u.start, u.speech_end)
+                && now.saturating_sub(end) >= self.limits.end_wait
+            {
+                return Some(Ending::Short(start, end));
+            }
             let since = u.speech_end.unwrap_or(u.opened);
             (now.saturating_sub(since) >= self.limits.silence_without_text)
                 .then_some(Ending::Nothing)
@@ -409,7 +427,6 @@ impl<E: SttEngine> Endpointer<E> {
         let flushed = self.engine.finish();
         let next = Utterance::opened_at(block.end, self.utterance.speaking);
         let mut utterance = std::mem::replace(&mut self.utterance, next);
-        self.short.start();
         let flushed = match flushed {
             Ok(flushed) => flushed,
             Err(error) => {
@@ -437,7 +454,6 @@ impl<E: SttEngine> Endpointer<E> {
     /// Opens the next utterance at `position`.
     fn reopen(&mut self, position: u64) {
         self.utterance = Utterance::opened_at(position, self.utterance.speaking);
-        self.short.start();
     }
 }
 

@@ -10,8 +10,9 @@
 //!
 //! The rules, decided on 5 December 2026 with JAR-98:
 //!
-//! - a [`ShortAnswer`] said alone (« stop », « oui », « non », in any of
-//!   their spellings) is the user's when it [counts](ShortAnswer::counts):
+//! - a [`ShortAnswer`] said alone in one word (« stop », « oui », « non »,
+//!   in any of their spellings) is the user's when it
+//!   [counts](ShortAnswer::counts):
 //!   « stop » always, « oui » and « non » once Jarvis has finished speaking;
 //!   while he speaks they are taken for echo;
 //! - a short phrase ([`SHORT_PHRASE_WORDS`] words or fewer) is echo only when
@@ -195,7 +196,11 @@ impl EchoFilter {
         if heard.is_empty() {
             return Heard::Nothing;
         }
-        if let Some(answer) = ShortAnswer::of_words(&heard) {
+        // One word only: Jarvis's own « Non, non. » heard back stays under
+        // the short phrase rule below.
+        if let [_] = heard.as_slice()
+            && let Some(answer) = ShortAnswer::of_words(&heard)
+        {
             let voice = if matches!(self.voice, Voice::Speaking(_)) {
                 JarvisVoice::Speaking
             } else {
