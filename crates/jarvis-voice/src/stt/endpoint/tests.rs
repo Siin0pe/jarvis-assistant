@@ -11,8 +11,9 @@ use crate::stt::{ScriptedStt, ScriptedUtterance, SttError};
 const T0: u64 = 1_700_000_000_000;
 /// Samples in a millisecond.
 const MS: u64 = 16;
-/// The listening thread's blocks: 20 ms.
-const BLOCK_MS: u64 = 20;
+/// The listening thread's blocks: 10 ms, so every instant of the tests
+/// falls on a block's end.
+const BLOCK_MS: u64 = 10;
 
 fn utterance(text: &str, lang: Option<Lang>, silence_before_ms: u64) -> ScriptedUtterance {
     ScriptedUtterance {
@@ -36,12 +37,15 @@ fn endpointer(engine: ScriptedStt, fallback: Lang) -> Endpointer<ScriptedStt> {
     Endpointer::new(engine, &EndpointSettings::BENCH, fallback).unwrap()
 }
 
+/// Speech that begins at `ms`: the detector notices it 250 ms later
+/// (`min_speech`) and reports it then, reaching 1.2 s back (`pre_speech`).
 fn start(ms: u64) -> (u64, SpeechEvent) {
+    let detected = ms + 250;
     (
-        ms,
+        detected,
         SpeechEvent::Start {
-            from: ms * MS,
-            detected_at: (ms + 250) * MS,
+            from: detected.saturating_sub(1_200) * MS,
+            detected_at: detected * MS,
         },
     )
 }
@@ -51,7 +55,7 @@ fn end(ms: u64) -> (u64, SpeechEvent) {
     (ms, SpeechEvent::End { at: ms * MS })
 }
 
-/// Feeds `total_ms` of audio in 20 ms blocks, each read at `T0` plus its
+/// Feeds `total_ms` of audio in 10 ms blocks, each read at `T0` plus its
 /// end, with the detector's `events` in the block holding their position;
 /// returns each `voice.final` with the end of the block that gave it, in ms.
 fn run(
@@ -104,10 +108,11 @@ fn the_utterance_ends_800_ms_after_the_speech_with_its_exact_end() {
     let mut endpointer = endpointer(stt, Lang::En);
     // The detector reports the end at 2 s: the speech ended at 1.5 s.
     let finals = run(&mut endpointer, 0, 5_000, &[start(400), end(2_000)]);
-    // 1.5 s + 800 ms: not one block earlier.
+    // 1.5 s + 800 ms, + 250 ms for a start the detector would not have
+    // reported yet: not one block earlier.
     assert_eq!(
         finals,
-        [(2_300, fin("mets un minuteur", Lang::Fr, 1_500))],
+        [(2_550, fin("mets un minuteur", Lang::Fr, 1_500))],
         "the language the model gives wins over the fallback"
     );
 }
@@ -124,13 +129,14 @@ fn a_short_pause_in_the_middle_does_not_end_the_utterance() {
         10_000,
     );
     let mut endpointer = endpointer(stt, Lang::Fr);
-    // Speech ends at 1.1 s and starts again at 1.7 s, 600 ms later; then
-    // ends at 2.2 s.
-    let events = [start(400), end(1_600), start(1_700), end(2_700)];
+    // Speech ends at 1.1 s and starts again at 1.85 s, 750 ms later; the
+    // detector reports it at 2.1 s, past 1.1 s + 800 ms. Then it ends at
+    // 2.2 s.
+    let events = [start(400), end(1_600), start(1_850), end(2_700)];
     let finals = run(&mut endpointer, 0, 5_000, &events);
     assert_eq!(
         finals,
-        [(3_000, fin("quelle heure est-il à Tokyo", Lang::Fr, 2_200))]
+        [(3_250, fin("quelle heure est-il à Tokyo", Lang::Fr, 2_200))]
     );
 }
 
@@ -152,7 +158,7 @@ fn segments_the_recognizer_ends_in_a_pause_make_one_utterance() {
     assert_eq!(
         finals,
         [(
-            3_700,
+            3_950,
             fin("mets un minuteur de cinq minutes", Lang::Fr, 2_900)
         )],
         "French found in the text, though the fallback is English"
@@ -170,9 +176,12 @@ fn the_language_is_found_in_the_text_when_the_model_gives_none() {
     let finals = run(&mut endpointer, 0, 5_000, &[start(400), end(2_500)]);
     assert_eq!(
         finals,
-        [(2_800, fin("what time is it in Tokyo", Lang::En, 2_000))]
+        [(3_050, fin("what time is it in Tokyo", Lang::En, 2_000))]
     );
-    // A text that tells neither language takes the user's.
+    // A text that tells neither language reliably takes the user's:
+    // whatlang 0.18 reads « non » as English, unreliable.
+    assert_eq!(endpointer.language_of("non"), Lang::Fr);
+    assert_eq!(endpointer.language_of("merci"), Lang::Fr);
     assert_eq!(endpointer.language_of("42"), Lang::Fr);
     assert_eq!(
         endpointer.language_of("rappelle-moi d'acheter du pain demain matin"),
@@ -203,15 +212,47 @@ fn an_utterance_too_long_is_sent_as_it_is_at_20_s() {
 }
 
 #[test]
-fn a_noise_without_text_is_dropped_after_2_4_s() {
-    let mut endpointer = endpointer(engine(Vec::new(), 300, 800), Lang::Fr);
-    // A cough: speech from 0.1 s to 0.1 s, reported at 0.6 s.
-    let finals = run(&mut endpointer, 0, 2_480, &[start(100), end(600)]);
-    assert_eq!(finals, []);
+fn a_noise_without_text_is_dropped_and_the_recognizer_keeps_its_audio() {
+    // The recognizer hears a word at 2.6 s, which the detector notices only
+    // at 2.75 s: after the noise is dropped at 2.5 s.
+    let stt = engine(
+        vec![utterance("éteins", Some(Lang::Fr), 2_600)],
+        300,
+        10_000,
+    );
+    let mut endpointer = endpointer(stt, Lang::Fr);
+    // A cough: speech from 0.1 s to 0.1 s, reported at 0.6 s; dropped
+    // 2.4 s later, at 2.5 s.
+    let events = [start(100), end(600), start(2_500), end(3_400)];
+    let finals = run(&mut endpointer, 0, 5_000, &events);
+    // A reset at 2.5 s would have dropped the request's start.
     assert_eq!(endpointer.engine().resets(), 0);
-    // 2.4 s after the speech ended at 0.1 s.
-    assert_eq!(run(&mut endpointer, 2_480, 20, &[]), []);
+    assert_eq!(finals, [(3_950, fin("éteins", Lang::Fr, 2_900))]);
+}
+
+#[test]
+fn a_reset_drops_the_utterance_under_way() {
+    let stt = engine(
+        vec![
+            utterance("mets un minuteur", Some(Lang::Fr), 500),
+            utterance("quelle heure", Some(Lang::Fr), 500),
+        ],
+        300,
+        10_000,
+    );
+    let mut endpointer = endpointer(stt, Lang::Fr);
+    // « mets un » heard, then the listening loop stops feeding.
+    assert_eq!(run(&mut endpointer, 0, 900, &[start(400)]), []);
+    endpointer.reset();
     assert_eq!(endpointer.engine().resets(), 1);
+    // A minute later, a new request: only its words, its own end.
+    let finals = run(
+        &mut endpointer,
+        60_000,
+        3_000,
+        &[start(60_400), end(61_600)],
+    );
+    assert_eq!(finals, [(62_150, fin("quelle heure", Lang::Fr, 61_100))]);
 }
 
 #[test]
@@ -230,8 +271,8 @@ fn the_next_utterance_starts_afresh_after_a_final() {
     assert_eq!(
         finals,
         [
-            (1_600, fin("stop", Lang::En, 800)),
-            (4_600, fin("merci", Lang::Fr, 3_800)),
+            (1_850, fin("stop", Lang::En, 800)),
+            (4_850, fin("merci", Lang::Fr, 3_800)),
         ]
     );
 }
