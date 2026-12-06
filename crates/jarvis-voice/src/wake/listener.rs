@@ -4,8 +4,6 @@
 
 use std::ops::Range;
 
-use jarvis_protocol::VoiceEvent;
-
 use super::ports::{WakeError, WakeModel};
 use super::sensitivity::SharedSensitivity;
 use crate::history::AudioHistory;
@@ -24,14 +22,6 @@ pub struct WakeDetected {
     pub at: u64,
     /// The classifier's score.
     pub score: f32,
-}
-
-impl WakeDetected {
-    /// The event the core receives: `voice.wake`.
-    #[must_use]
-    pub fn voice_event(self) -> VoiceEvent {
-        VoiceEvent::Wake
-    }
 }
 
 /// Runs a [`WakeModel`] on the utterances a
@@ -111,7 +101,7 @@ impl<M: WakeModel> WakeListener<M> {
                         let heard = self.feed(self.heard_until..at, history);
                         // Ended even on an error, so the next utterance is
                         // heard.
-                        self.end_utterance();
+                        self.reset();
                         detected = detected.or(heard?);
                     }
                 }
@@ -121,7 +111,7 @@ impl<M: WakeModel> WakeListener<M> {
             match self.feed(self.heard_until..history.received(), history) {
                 Ok(heard) => detected = detected.or(heard),
                 Err(error) => {
-                    self.end_utterance();
+                    self.reset();
                     return Err(error);
                 }
             }
@@ -129,12 +119,9 @@ impl<M: WakeModel> WakeListener<M> {
         Ok(detected)
     }
 
-    /// Forgets the utterance under way, if any: the detector was reset.
+    /// Forgets the utterance under way, if any: at its end, or when the
+    /// detector was reset.
     pub fn reset(&mut self) {
-        self.end_utterance();
-    }
-
-    fn end_utterance(&mut self) {
         self.speaking = false;
         self.fired = false;
         self.model.reset();
@@ -321,7 +308,7 @@ mod tests {
             detected_at: 1_280,
         };
         assert!(listener.hear(&[start], &history).unwrap().is_some());
-        history.push(&[1.0; 12_800]);
+        history.push(&vec![1.0; 12_800]);
         listener.hear(&[], &history).unwrap();
         assert_eq!(listener.model.heard, 1_280, "the request is not scored");
     }

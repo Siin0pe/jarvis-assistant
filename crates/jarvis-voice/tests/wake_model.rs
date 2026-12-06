@@ -29,9 +29,6 @@ mod audio;
 #[path = "support/silero.rs"]
 mod silero;
 
-/// The default setting, a score of 0.5 (`CoreSettings::wake_threshold`).
-const DEFAULT_SENSITIVITY: u8 = 50;
-
 fn path_from(variable: &str) -> PathBuf {
     std::env::var_os(variable).map_or_else(|| panic!("set {variable}"), PathBuf::from)
 }
@@ -79,7 +76,7 @@ fn in_room(clip: &[f32], before: Duration) -> Vec<f32> {
 #[test]
 #[ignore = "needs ONNX Runtime, the wake word models and clips"]
 fn jarvis_scores_above_the_threshold_close_words_below() {
-    let sensitivity = WakeSensitivity::new(DEFAULT_SENSITIVITY);
+    let sensitivity = WakeSensitivity::default();
     for (name, positive, clip) in clips() {
         let mut model = model();
         // Enough before the word for 16 embeddings, as the classifier was
@@ -114,7 +111,7 @@ fn the_chain_at_rest_wakes_on_jarvis_only() {
             ..silero::detector_settings()
         };
         let mut detector = SpeechDetector::new(vad, &settings).unwrap();
-        let sensitivity = SharedSensitivity::new(WakeSensitivity::new(DEFAULT_SENSITIVITY));
+        let sensitivity = SharedSensitivity::new(WakeSensitivity::default());
         let mut listener = WakeListener::new(model(), sensitivity);
 
         let audio = in_room(&clip, Duration::from_secs(2));

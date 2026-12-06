@@ -1,21 +1,25 @@
-//! Jarvis's wake word in the prototype: `jarvis-voice`'s [`OpenWakeWord`]
-//! (JAR-94), openWakeWord's three models through ONNX Runtime, judged at
-//! the default sensitivity.
+//! Jarvis's wake word in the prototype: `jarvis-voice`'s [`WakeListener`]
+//! running [`OpenWakeWord`] (JAR-94), openWakeWord's three models through
+//! ONNX Runtime, at the default sensitivity, gated by the speech detector as
+//! Jarvis gates it.
 
 use std::path::Path;
 
-use jarvis_voice::{OpenWakeWord, WakeError, WakeModel, WakeSensitivity, WakeWordFiles};
+use jarvis_voice::{
+    AudioHistory, OpenWakeWord, SharedSensitivity, SpeechEvent, WakeError, WakeListener, WakeModel,
+    WakeSensitivity, WakeWordFiles,
+};
 
 use super::listen::WakeWord;
 use crate::replay::EngineInfo;
 
-/// `CoreSettings::wake_threshold`'s default: a score of 0.5.
-const DEFAULT_SENSITIVITY: u8 = 50;
-
-/// openWakeWord scoring every 80 ms; a wake word is counted when a score
-/// passes after one that did not.
+/// openWakeWord, through Jarvis's [`WakeListener`] with `--gate speech`, or
+/// on every sample with `--gate always`, where a wake word is counted when a
+/// score passes after one that did not.
 #[derive(Debug)]
 pub struct Oww {
+    listener: WakeListener<OpenWakeWord>,
+    /// The model of `--gate always`, read without the listener.
     model: OpenWakeWord,
     sensitivity: WakeSensitivity,
     scores: Vec<f32>,
@@ -29,9 +33,15 @@ impl Oww {
     ///
     /// When ONNX Runtime or a model cannot be loaded.
     pub fn open(models: &Path) -> Result<Self, WakeError> {
+        let files = WakeWordFiles::in_models(models);
+        let sensitivity = WakeSensitivity::default();
         Ok(Self {
-            model: OpenWakeWord::open(&WakeWordFiles::in_models(models))?,
-            sensitivity: WakeSensitivity::new(DEFAULT_SENSITIVITY),
+            listener: WakeListener::new(
+                OpenWakeWord::open(&files)?,
+                SharedSensitivity::new(sensitivity),
+            ),
+            model: OpenWakeWord::open(&files)?,
+            sensitivity,
             scores: Vec::new(),
             passing: false,
         })
@@ -65,5 +75,15 @@ impl WakeWord for Oww {
             self.passing = passes;
         }
         heard
+    }
+
+    fn hear(&mut self, events: &[SpeechEvent], history: &AudioHistory) -> Option<usize> {
+        match self.listener.hear(events, history) {
+            Ok(heard) => Some(usize::from(heard.is_some())),
+            Err(error) => {
+                tracing::warn!(%error, "wake word failed");
+                Some(0)
+            }
+        }
     }
 }

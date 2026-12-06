@@ -4,7 +4,7 @@
 
 use std::time::{Duration, Instant};
 
-use jarvis_voice::{AudioCapture, CaptureError, SpeechDetector, SpeechEvent, Vad};
+use jarvis_voice::{AudioCapture, AudioHistory, CaptureError, SpeechDetector, SpeechEvent, Vad};
 use serde::{Deserialize, Serialize};
 
 use super::keyword::Spotter;
@@ -14,6 +14,14 @@ use super::keyword::Spotter;
 pub trait WakeWord {
     /// Listens to 16 kHz samples: the number of wake words heard in them.
     fn push(&mut self, samples: &[f32]) -> usize;
+
+    /// With [`WakeGate::Speech`], a wake word that gates itself as Jarvis
+    /// does (`jarvis_voice::WakeListener`) hears the detector's events and
+    /// history of each read, and returns the wake words heard; `None`, the
+    /// default, has the loop gate it and call [`push`](Self::push).
+    fn hear(&mut self, _events: &[SpeechEvent], _history: &AudioHistory) -> Option<usize> {
+        None
+    }
 }
 
 impl WakeWord for Spotter {
@@ -114,6 +122,13 @@ pub fn listen<V: Vad>(
                 start = start.or(Some(from));
             }
         }
+        if gate == WakeGate::Speech
+            && let Some(heard) = wake.hear(&events, detector.history())
+        {
+            stats.wake_words += heard as u64;
+            stats.wake_seconds += waking.elapsed().as_secs_f64();
+            continue;
+        }
         let heard: Option<&[f32]> = match (gate, start) {
             (WakeGate::Always, _) => Some(&samples),
             (WakeGate::Speech, _) if was_speaking => Some(&samples),
@@ -175,13 +190,17 @@ mod tests {
     struct Counting {
         samples: u64,
         calls: u32,
+        /// Time spent in its calls, as it measured it.
+        inside: Duration,
     }
 
     impl WakeWord for Counting {
         fn push(&mut self, samples: &[f32]) -> usize {
+            let entered = std::time::Instant::now();
             self.samples += samples.len() as u64;
             self.calls += 1;
             std::thread::sleep(WAKE_COST);
+            self.inside += entered.elapsed();
             0
         }
     }
@@ -248,12 +267,17 @@ mod tests {
             "{stats:?}, {cost} s of wake word"
         );
         assert!(stats.capture_seconds > 0.0 && stats.detector_seconds > 0.0);
-        // The fake wake word's sleeps run late on a loaded runner (285 ms
-        // for 0.6 s on macOS CI, JAR-94), so only the real stages are held
-        // to half the run; the wake word's time stays within the run.
+        // The fake's sleeps run late on a loaded runner (285 ms for 0.6 s on
+        // macOS CI, JAR-94): the wake word's time is held to what the fake
+        // measured inside its calls, which no wait between reads is part
+        // of, and the real stages to half the run.
+        let inside = wake.inside.as_secs_f64();
+        assert!(
+            (stats.wake_seconds - inside).abs() < 0.05,
+            "{stats:?}, {inside} s inside the wake word"
+        );
         let busy = stats.capture_seconds + stats.detector_seconds;
         assert!(busy < stats.seconds / 2.0, "{stats:?}");
-        assert!(stats.wake_seconds < stats.seconds, "{stats:?}");
     }
 
     #[test]

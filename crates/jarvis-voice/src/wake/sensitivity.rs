@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU8, Ordering};
 use jarvis_protocol::CoreSettings;
 
 /// The setting the HUD shows: 0 is the least sensitive, 100 the most.
-pub const MAX_SENSITIVITY: u8 = 100;
+const MAX_SENSITIVITY: u8 = 100;
 
 /// How readily the wake word fires, from `CoreSettings::wake_threshold`.
 ///
@@ -40,6 +40,13 @@ impl WakeSensitivity {
         // Compared in hundredths, rather than with a float threshold that
         // 0.3 or 0.7 would round.
         self.0 > 0 && score * f32::from(MAX_SENSITIVITY) >= f32::from(MAX_SENSITIVITY - self.0)
+    }
+}
+
+impl Default for WakeSensitivity {
+    /// `CoreSettings`' default setting.
+    fn default() -> Self {
+        Self::new(CoreSettings::default().wake_threshold)
     }
 }
 
@@ -82,7 +89,8 @@ mod tests {
 
     #[test]
     fn the_default_setting_is_openwakeword_s_threshold() {
-        let default = WakeSensitivity::new(50);
+        let default = WakeSensitivity::default();
+        assert_eq!(default.setting(), 50);
         assert!(default.wakes(0.5), "JAR-90's rule: score >= 0.5");
         assert!(default.wakes(0.51));
         assert!(!default.wakes(0.49));

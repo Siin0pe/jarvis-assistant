@@ -167,7 +167,14 @@ impl WakeModel for OpenWakeWord {
     fn reset(&mut self) {
         self.framer = Framer::default();
         self.models.mel = MelFrames::default();
-        self.models.embeddings.clear();
+        self.models.embeddings = Embeddings::default();
+    }
+}
+
+fn model_error(model: &'static str, error: impl std::fmt::Display) -> WakeError {
+    WakeError::Model {
+        model,
+        reason: error.to_string(),
     }
 }
 
@@ -183,17 +190,16 @@ fn bad_output(model: &'static str, values: usize, expected: usize) -> WakeError 
 /// speech detector at rest, and one thread keeps its cost lowest (ENF-02).
 fn session(path: &Path, model: &'static str) -> Result<Session, WakeError> {
     let environment = super::runtime::environment()?;
-    let failed = |reason: String| WakeError::Model { model, reason };
     Session::builder(&environment)
-        .map_err(|error| failed(error.to_string()))?
+        .map_err(|error| model_error(model, error))?
         .with_optimization_level(GraphOptimizationLevel::Level3)
-        .map_err(|error| failed(error.to_string()))?
+        .map_err(|error| model_error(model, error))?
         .with_intra_threads(1)
-        .map_err(|error| failed(error.to_string()))?
+        .map_err(|error| model_error(model, error))?
         .with_inter_threads(1)
-        .map_err(|error| failed(error.to_string()))?
+        .map_err(|error| model_error(model, error))?
         .commit_from_file(path)
-        .map_err(|error| failed(error.to_string()))
+        .map_err(|error| model_error(model, error))
 }
 
 /// Runs a model on one input of shape `shape`, and reads its first output
@@ -205,10 +211,7 @@ fn run<const N: usize, R>(
     input: &[f32],
     read: impl FnOnce(&[f32]) -> Result<R, WakeError>,
 ) -> Result<R, WakeError> {
-    let failed = |error: ort::Error| WakeError::Model {
-        model,
-        reason: error.to_string(),
-    };
+    let failed = |error: ort::Error| model_error(model, error);
     let tensor = TensorRef::from_array_view((shape, input)).map_err(failed)?;
     let outputs = session.run(ort::inputs![tensor]).map_err(failed)?;
     let (_, values) = outputs[0].try_extract_tensor::<f32>().map_err(failed)?;
