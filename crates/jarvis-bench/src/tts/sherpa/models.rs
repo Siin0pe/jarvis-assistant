@@ -13,15 +13,28 @@ use super::settings::SherpaError;
 
 /// The path of `name` in the model's folder, as sherpa-onnx takes it.
 fn model_file(dir: &Path, name: &str) -> Result<Option<String>, SherpaError> {
-    let path = dir.join(name);
+    existing_file(&dir.join(name)).map(Some)
+}
+
+/// `path`, which must be a file, as sherpa-onnx takes it.
+fn existing_file(path: &Path) -> Result<String, SherpaError> {
     if !path.is_file() {
-        return Err(SherpaError::MissingFile(path));
+        return Err(SherpaError::MissingFile(path.to_path_buf()));
     }
-    utf8(&path).map(Some)
+    utf8(path)
 }
 
 fn speaker_id(sid: u32) -> Result<i32, SherpaError> {
     i32::try_from(sid).map_err(|_out_of_range| SherpaError::OutOfRange("the speaker id"))
+}
+
+/// The generation setting of a voice that speaks one language.
+fn one_voice(lang: Lang, sid: u32) -> Result<HashMap<Lang, GenerationConfig>, SherpaError> {
+    let config = GenerationConfig {
+        sid: speaker_id(sid)?,
+        ..Default::default()
+    };
+    Ok(HashMap::from([(lang, config)]))
 }
 
 /// Pocket TTS's files, and a reference recording per language.
@@ -119,11 +132,7 @@ pub(super) fn vits(
         },
         ..Default::default()
     };
-    let config = GenerationConfig {
-        sid: speaker_id(sid)?,
-        ..Default::default()
-    };
-    Ok(HashMap::from([(lang, config)]))
+    one_voice(lang, sid)
 }
 
 /// Kokoro's files and Misaki's English lexicon, then `extra` lexicons:
@@ -147,19 +156,12 @@ pub(super) fn kokoro(
         lexicon: Some(lexicons.join(",")),
         ..Default::default()
     };
-    let config = GenerationConfig {
-        sid: speaker_id(speaker)?,
-        ..Default::default()
-    };
-    Ok(HashMap::from([(Lang::En, config)]))
+    one_voice(Lang::En, speaker)
 }
 
 /// A lexicon's path as sherpa-onnx takes it in a list of lexicons.
 fn lexicon(path: &Path) -> Result<String, SherpaError> {
-    if !path.is_file() {
-        return Err(SherpaError::MissingFile(path.to_path_buf()));
-    }
-    let text = utf8(path)?;
+    let text = existing_file(path)?;
     // sherpa-onnx splits its lexicon setting at commas.
     if text.contains(',') {
         return Err(SherpaError::Comma(path.to_path_buf()));

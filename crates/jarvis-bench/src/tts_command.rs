@@ -254,6 +254,11 @@ fn write_wavs(dir: &Path, report: &TtsReport, speeches: &[Option<Speech>]) -> an
     Ok(())
 }
 
+/// A speaker id given on the command line.
+fn speaker_id(sid: &str) -> anyhow::Result<u32> {
+    sid.parse().with_context(|| format!("speaker id {sid}"))
+}
+
 /// The sherpa-onnx voice the arguments ask for, if any.
 pub(crate) fn sherpa_settings(args: &TtsArgs) -> anyhow::Result<Option<SherpaSettings>> {
     if !args.lexicon.is_empty() && args.engine != Voice::Kokoro {
@@ -273,11 +278,7 @@ pub(crate) fn sherpa_settings(args: &TtsArgs) -> anyhow::Result<Option<SherpaSet
             voices: args
                 .voice
                 .iter()
-                .map(|(lang, sid)| {
-                    sid.parse()
-                        .map(|sid| (*lang, sid))
-                        .with_context(|| format!("speaker id {sid}"))
-                })
+                .map(|(lang, sid)| speaker_id(sid).map(|sid| (*lang, sid)))
                 .collect::<anyhow::Result<_>>()?,
         },
         Voice::Vits => {
@@ -285,10 +286,7 @@ pub(crate) fn sherpa_settings(args: &TtsArgs) -> anyhow::Result<Option<SherpaSet
                 anyhow::bail!("a VITS voice speaks one language: give one --voice");
             };
             Model::Vits {
-                voice: (
-                    *lang,
-                    sid.parse().with_context(|| format!("speaker id {sid}"))?,
-                ),
+                voice: (*lang, speaker_id(sid)?),
             }
         }
         Voice::Kokoro => {
@@ -296,7 +294,7 @@ pub(crate) fn sherpa_settings(args: &TtsArgs) -> anyhow::Result<Option<SherpaSet
                 anyhow::bail!("a Kokoro voice speaks English only: give one --voice en=<id>");
             };
             Model::Kokoro {
-                speaker: sid.parse().with_context(|| format!("speaker id {sid}"))?,
+                speaker: speaker_id(sid)?,
                 extra_lexicons: args.lexicon.clone(),
             }
         }

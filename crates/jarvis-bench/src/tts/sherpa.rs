@@ -169,6 +169,17 @@ mod tests {
         }
     }
 
+    /// A Kokoro voice in `dir`, with `extra` lexicons.
+    fn kokoro(dir: &Path, extra: Vec<PathBuf>) -> SherpaSettings {
+        SherpaSettings {
+            model: Model::Kokoro {
+                speaker: 0,
+                extra_lexicons: extra,
+            },
+            ..pocket(dir)
+        }
+    }
+
     #[test]
     fn names_the_missing_file() {
         let dir = tempfile::tempdir().unwrap();
@@ -222,15 +233,9 @@ mod tests {
     #[test]
     fn a_kokoro_folder_needs_the_english_lexicon_and_every_extra_one() {
         let dir = tempfile::tempdir().unwrap();
-        let mut kokoro = SherpaSettings {
-            model: Model::Kokoro {
-                speaker: 0,
-                extra_lexicons: Vec::new(),
-            },
-            ..pocket(dir.path())
-        };
         std::fs::write(dir.path().join("model.int8.onnx"), b"").unwrap();
-        match SherpaTts::load(&kokoro) {
+        // The lexicon is checked before the voices and the tokens.
+        match SherpaTts::load(&kokoro(dir.path(), Vec::new())) {
             Err(SherpaError::MissingFile(path)) => {
                 assert_eq!(path, dir.path().join("lexicon-us-en.txt"));
             }
@@ -238,22 +243,14 @@ mod tests {
         }
         std::fs::write(dir.path().join("lexicon-us-en.txt"), b"").unwrap();
         let extra = dir.path().join("suffixes.txt");
-        kokoro.model = Model::Kokoro {
-            speaker: 0,
-            extra_lexicons: vec![extra.clone()],
-        };
-        match SherpaTts::load(&kokoro) {
+        match SherpaTts::load(&kokoro(dir.path(), vec![extra.clone()])) {
             Err(SherpaError::MissingFile(path)) => assert_eq!(path, extra),
             other => panic!("expected the missing extra lexicon, got {other:?}"),
         }
         let comma = dir.path().join("a,b.txt");
         std::fs::write(&comma, b"").unwrap();
-        kokoro.model = Model::Kokoro {
-            speaker: 0,
-            extra_lexicons: vec![comma],
-        };
         assert!(matches!(
-            SherpaTts::load(&kokoro),
+            SherpaTts::load(&kokoro(dir.path(), vec![comma])),
             Err(SherpaError::Comma(_))
         ));
     }
@@ -266,14 +263,7 @@ mod tests {
         for name in ["model.int8.onnx", "lexicon-us-en.txt"] {
             std::fs::write(dir.join(name), b"").unwrap();
         }
-        let kokoro = SherpaSettings {
-            model: Model::Kokoro {
-                speaker: 0,
-                extra_lexicons: Vec::new(),
-            },
-            ..pocket(&dir)
-        };
-        match SherpaTts::load(&kokoro) {
+        match SherpaTts::load(&kokoro(&dir, Vec::new())) {
             Err(SherpaError::Comma(path)) => assert_eq!(path, dir.join("lexicon-us-en.txt")),
             other => panic!("expected the comma refused, got {other:?}"),
         }
@@ -293,14 +283,10 @@ mod tests {
             ..pocket(Path::new("/models/supertonic-3"))
         };
         assert_eq!(SherpaTts::info(&supertonic).model, "supertonic-3, 3 steps");
-        let kokoro = SherpaSettings {
-            model: Model::Kokoro {
-                speaker: 3,
-                extra_lexicons: vec![PathBuf::from("suffixes.txt")],
-            },
-            ..pocket(Path::new("/models/kokoro-7m"))
-        };
-        let info = SherpaTts::info(&kokoro);
+        let info = SherpaTts::info(&kokoro(
+            Path::new("/models/kokoro-7m"),
+            vec![PathBuf::from("suffixes.txt")],
+        ));
         assert_eq!(info.name, "kokoro");
         assert_eq!(info.model, "kokoro-7m, Misaki lexicon and 1 more");
     }
