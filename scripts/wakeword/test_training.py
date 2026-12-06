@@ -152,6 +152,44 @@ class TrainingTests(unittest.TestCase):
             self.assertEqual(score.shape, (5, 1))
             self.assertTrue(((score >= 0) & (score <= 1)).all())
 
+    def test_the_humans_takes_join_every_batch(self):
+        rng = np.random.default_rng(5)
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp)
+            for name, n in (("positive_train", 40), ("negative_train", 40), ("background_train", 200)):
+                np.save(f / f"{name}.npy", rng.normal(size=(n, 16, 96)).astype(np.float32))
+            np.save(f / "positive_test.npy", rng.normal(size=(4, 16, 96)).astype(np.float32))
+            np.save(f / "background_validation.npy", rng.normal(size=(100, 96)).astype(np.float32))
+            np.save(f / "personal_positive_train.npy", np.full((3, 16, 96), 7.0, np.float32))
+            sets = train.Sets(f)
+            x, y = sets.batch(rng)
+            personal = (x == 7.0).all(dim=(1, 2))
+            self.assertEqual(int(personal.sum()), train.PERSONAL_BATCH["personal_positive"])
+            self.assertTrue(bool((y[personal] == 1).all()))
+            self.assertNotIn("personal_negative", sets.batch_sizes)  # absent file: no draw
+
+    def test_the_verifier_learns_the_humans_windows_and_exports(self):
+        import onnxruntime as ort
+
+        import personal
+
+        rng = np.random.default_rng(6)
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp)
+            f = data / "features"
+            f.mkdir()
+            np.save(f / "personal_positive_train.npy", (rng.normal(size=(60, 16, 96)) + 1).astype(np.float32))
+            np.save(f / "personal_negative_train.npy", (rng.normal(size=(60, 16, 96)) - 1).astype(np.float32))
+            np.save(f / "background_train.npy", (rng.normal(size=(300, 16, 96)) - 1).astype(np.float16))
+            out = data / "model" / "jarvis-verifier.onnx"
+            report = personal.train_verifier(data, out, steps=200)
+            self.assertGreater(report["train_positive_accepted"], 0.95)
+            self.assertLess(report["train_negative_accepted"], 0.05)
+            session = ort.InferenceSession(str(out), providers=["CPUExecutionProvider"])
+            score = session.run(None, {"input": (rng.normal(size=(4, 16, 96)) + 1).astype(np.float32)})[0]
+            self.assertEqual(score.shape, (4, 1))
+            self.assertTrue((score > 0.5).all())
+
 
 if __name__ == "__main__":
     unittest.main()

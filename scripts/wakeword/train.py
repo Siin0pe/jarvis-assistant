@@ -9,6 +9,8 @@ with warm-up, hold and cosine decay; the weight of negatives grows linearly up t
 the examples the model still gets wrong count (negatives scored ≥ 0.001, positives < 0.999), and a
 batch with fewer than 128 of them is carried over.
 
+The human's recordings, once prepared (`personal.py`), join every batch (`PERSONAL_BATCH`).
+
 Differences, for want of data: the background batch comes from the downloaded speech and music
 (`background_train.npy`) instead of ACAV100M, which is non-commercial; and instead of averaging the
 best checkpoints, the one kept has the best recall among those under the false wake target (else
@@ -35,6 +37,9 @@ LAYER = 32
 BATCH = {"positive": 50, "negative": 50, "background": 1024}
 """Examples per class and step, as `custom_model.yml`'s `batch_n_per_class` (close words are its
 `adversarial_negative`)."""
+PERSONAL_BATCH = {"personal_positive": 10, "personal_negative": 10}
+"""Added to each batch when the human's recordings are prepared (`personal.py`): about 40 training takes
+against 1,634 synthetic clips, so each real take is drawn about eight times as often as a synthetic one."""
 LR = 1e-4
 MAX_NEGATIVE_WEIGHT = 1500
 TARGET_FALSE_WAKES_PER_HOUR = 0.2
@@ -86,14 +91,17 @@ def learning_rate(step: int, total: int, warmup: int, hold: int, target: float) 
     return 0.5 * target * (1 + np.cos(np.pi * (step - warmup - hold) / float(total - warmup - hold)))
 
 
-def activations(scores: np.ndarray, threshold: float = THRESHOLD, refractory: int = REFRACTORY_VECTORS) -> int:
+def wake_indices(scores: np.ndarray, threshold: float = THRESHOLD, refractory: int = REFRACTORY_VECTORS) -> list[int]:
     """Wakes in a stream of scores: a score ≥ threshold, then none counted for `refractory` vectors."""
-    count, quiet_until = 0, -1
+    out: list[int] = []
     for i in np.flatnonzero(scores >= threshold):
-        if i > quiet_until:
-            count += 1
-            quiet_until = i + refractory - 1
-    return count
+        if not out or i > out[-1] + refractory - 1:
+            out.append(int(i))
+    return out
+
+
+def activations(scores: np.ndarray, threshold: float = THRESHOLD, refractory: int = REFRACTORY_VECTORS) -> int:
+    return len(wake_indices(scores, threshold, refractory))
 
 
 def stream_windows(stream: np.ndarray) -> np.ndarray:
@@ -125,6 +133,11 @@ class Sets:
         for name, x in self.train.items():
             if len(x) == 0:
                 raise DataError(f"no {name} training windows")
+        for name in PERSONAL_BATCH:
+            x = np.asarray(load(f"{name}_train", required=False), np.float32)
+            if len(x):
+                self.train[name] = x
+        self.batch_sizes = {k: n for k, n in (BATCH | PERSONAL_BATCH).items() if k in self.train}
         positive_test = np.asarray(load("positive_test"), np.float32)
         negative_test = np.asarray(load("negative_test", required=False), np.float32)
         # Even windows choose the checkpoint, odd ones measure the chosen model: never the same.
@@ -140,10 +153,10 @@ class Sets:
         import torch
 
         xs, ys = [], []
-        for name, n in BATCH.items():
+        for name, n in self.batch_sizes.items():
             pool = self.train[name]
             xs.append(np.asarray(pool[rng.integers(0, len(pool), n)], np.float32))
-            ys.append(np.full(n, 1.0 if name == "positive" else 0.0, np.float32))
+            ys.append(np.full(n, 1.0 if name.endswith("positive") else 0.0, np.float32))
         return torch.from_numpy(np.concatenate(xs)), torch.from_numpy(np.concatenate(ys))
 
 

@@ -6,6 +6,9 @@
     python scripts/wakeword/wakeword.py check                 # Parakeet transcripts of a sample per engine
     python scripts/wakeword/wakeword.py feature-models --weights google.npz  # see extract_google.py
     python scripts/wakeword/wakeword.py train                 # the classifier, on CPU
+    python scripts/wakeword/wakeword.py personal --recordings out.zip  # the human's takes (then train)
+    python scripts/wakeword/wakeword.py verifier              # the personal verifier
+    python scripts/wakeword/wakeword.py evaluate              # recall and false wakes on the human's takes
     python scripts/wakeword/wakeword.py status
 
 Everything goes to `JARVIS_WAKEWORD_DATA` (default
@@ -21,7 +24,6 @@ import json
 import math
 import os
 import random
-import re
 import shutil
 import sys
 import tempfile
@@ -206,21 +208,9 @@ def cmd_train(args: argparse.Namespace) -> None:
 
 def cmd_check(args: argparse.Namespace) -> None:
     """Transcribes a sample of clips per engine with Parakeet: how many are heard as « Jarvis »."""
-    import numpy as np
-    import sherpa_onnx as so
+    from personal import HEARD, Parakeet
 
-    d = MODELS / "parakeet-tdt-0.6b-v3-int8"
-    if not d.is_dir():
-        raise DataError(f"{d} is missing: install `parakeet-tdt-0.6b-v3-int8` from models.lock")
-    recognizer = so.OfflineRecognizer.from_transducer(
-        encoder=str(d / "encoder.int8.onnx"),
-        decoder=str(d / "decoder.int8.onnx"),
-        joiner=str(d / "joiner.int8.onnx"),
-        tokens=str(d / "tokens.txt"),
-        num_threads=args.threads,
-        model_type="nemo_transducer",
-    )
-    heard = re.compile(r"j\W?arv|djarv|jervis", re.IGNORECASE)
+    transcribe = Parakeet(args.threads)
     clips = args.data / "clips"
     rows = read_jsonl(clips / "metadata.jsonl")
     report = {}
@@ -232,12 +222,8 @@ def cmd_check(args: argparse.Namespace) -> None:
                 continue
             hits, examples = 0, []
             for row in sample:
-                pad = np.zeros(SAMPLE_RATE // 2, np.float32)  # Parakeet misses words at the very edge of a clip
-                stream = recognizer.create_stream()
-                stream.accept_waveform(SAMPLE_RATE, np.concatenate([pad, read_wav(clips / row["file"]), pad]))
-                recognizer.decode_stream(stream)
-                text = stream.result.text
-                hits += bool(heard.search(text))
+                text = transcribe(read_wav(clips / row["file"])).text
+                hits += bool(HEARD.search(text))
                 examples.append(f"{row['text']} -> {text}")
             report[f"{label}/{engine}"] = {
                 "clips": len(sample),
@@ -246,6 +232,35 @@ def cmd_check(args: argparse.Namespace) -> None:
             }
             print(f"{label}/{engine}: {hits}/{len(sample)} heard as « Jarvis »", flush=True)
     (clips / "check.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def cmd_personal(args: argparse.Namespace) -> None:
+    """The human's recordings: cut, checked, split, and their training features."""
+    import personal
+
+    out = args.data / "personal"
+    root = personal.unpack(args.recordings, out / "raw")
+    rows = personal.prepare(root, out, personal.SileroVad(), personal.Parakeet(args.threads))
+    print(json.dumps(personal.summary(rows), indent=2))
+    for r in rows:
+        if not r["kept"]:
+            print(f"  dropped {r['id']}: {r['reason']}")
+    print(json.dumps(personal.personal_features(args.data, args.threads, args.rounds, args.seed_features), indent=2))
+
+
+def cmd_verifier(args: argparse.Namespace) -> None:
+    from personal import train_verifier
+
+    print(json.dumps(train_verifier(args.data, args.data / "model" / "jarvis-verifier.onnx"), indent=2))
+
+
+def cmd_evaluate(args: argparse.Namespace) -> None:
+    from personal import evaluate
+
+    report = evaluate(args.data, args.threads)
+    times = {k for k in report if k.startswith("false_wakes_") and not k.startswith("false_wakes_per_hour")}
+    print(json.dumps({k: v for k, v in report.items() if k not in times}, indent=2, ensure_ascii=False))
+    print(f"  details, with each false wake's time: {args.data / 'personal' / 'evaluation.json'}")
 
 
 def cmd_status(args: argparse.Namespace) -> None:
@@ -302,6 +317,17 @@ def parser() -> argparse.ArgumentParser:
     c.add_argument("--per-engine", type=int, default=40)
     c.add_argument("--threads", type=int, default=2)
     c.set_defaults(run=cmd_check)
+    pr = sub.add_parser("personal", help="cut, check and split the human's recordings, then their features")
+    pr.add_argument("--recordings", type=Path, required=True, help="the kit's out.zip, or its out/ folder")
+    pr.add_argument("--rounds", type=int, default=10, help="augmented windows per training take")
+    pr.add_argument("--threads", type=int, default=2)
+    pr.add_argument("--seed-features", type=int, default=1)
+    pr.set_defaults(run=cmd_personal)
+    v = sub.add_parser("verifier", help="train the personal verifier on the human's takes")
+    v.set_defaults(run=cmd_verifier)
+    e = sub.add_parser("evaluate", help="recall and false wakes on the human's held-out takes and room hour")
+    e.add_argument("--threads", type=int, default=2)
+    e.set_defaults(run=cmd_evaluate)
     s = sub.add_parser("status", help="sizes against the budget, and clip counts")
     s.set_defaults(run=cmd_status)
     return p
