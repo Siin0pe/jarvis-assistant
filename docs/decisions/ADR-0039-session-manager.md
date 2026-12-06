@@ -1,4 +1,4 @@
-# ADR-0036: Session manager
+# ADR-0039: Session manager
 
 - Status: Accepted
 - Date: 2026-12-06

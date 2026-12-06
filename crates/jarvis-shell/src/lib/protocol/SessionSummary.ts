@@ -10,7 +10,8 @@ export type SessionSummary = {
  */
 id: SessionId, 
 /**
- * Beginning of the first request, at most 120 characters.
+ * Beginning of the first request, at most [`HISTORY_PREVIEW_CHARS`]
+ * characters.
  */
 preview: string, 
 /**
