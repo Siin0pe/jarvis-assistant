@@ -70,6 +70,16 @@ impl OpenSession {
         self.turns.iter().rev().find(|turn| &turn.id == id)
     }
 
+    /// The last turn that answered something, shared: « répète » reads it
+    /// again (JAR-114).
+    pub(crate) fn last_answer(&self) -> Option<Arc<Turn>> {
+        self.turns
+            .iter()
+            .rev()
+            .find(|turn| !turn.output.trim().is_empty())
+            .cloned()
+    }
+
     /// The turn `id`, to change. Copied first only when an engine still
     /// reads it as history ([`Arc::make_mut`]): a first word heard after the
     /// turn's end, while the next turn runs.

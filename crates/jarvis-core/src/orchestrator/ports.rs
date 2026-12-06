@@ -5,7 +5,8 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    CommandError, Engine, ModelProfile, ModelProfileId, SettingsStore, VoiceLink,
+    CommandError, Engine, ModelProfile, ModelProfileId, SettingsStore, TurnId, UserDecision,
+    VoiceLink,
 };
 
 use crate::clock::Clock;
@@ -20,6 +21,8 @@ pub struct OrchestratorPorts {
     pub voice: Arc<dyn VoiceLink>,
     /// The model profiles.
     pub profiles: Arc<dyn Profiles>,
+    /// The validation cards, answered by a spoken « oui » or « non ».
+    pub cards: Arc<dyn Cards>,
     /// Where the settings its commands change are recorded.
     pub settings: Arc<dyn SettingsStore>,
     /// Where the conversations are recorded and read back (EF-15).
@@ -59,4 +62,14 @@ pub trait Profiles: Send + Sync {
     /// [`CommandError::UnknownProfile`] when no profile has that name, and
     /// [`CommandError::InvalidArgument`] while another switch runs.
     async fn select(&self, profile: &ModelProfileId) -> Result<(), CommandError>;
+}
+
+/// The validation cards (ADR-0010), owned by the
+/// [`PermissionGate`](crate::PermissionGate): a spoken « oui » or « non »
+/// answers the card the running turn waits on (JAR-114).
+pub trait Cards: Send + Sync {
+    /// Answers the open card of `turn_id` with `decision`, for every call it
+    /// shows: the calls run exactly as the card showed them, none rejected.
+    /// `false` when that turn waits on no card.
+    fn decide_open(&self, turn_id: &TurnId, decision: UserDecision) -> bool;
 }

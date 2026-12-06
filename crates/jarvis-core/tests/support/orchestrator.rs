@@ -15,14 +15,15 @@ use std::time::Duration;
 use async_trait::async_trait;
 use futures::stream::{self, BoxStream, StreamExt};
 use jarvis_core::{
-    AgentLoop, Clock, EventBus, Orchestrator, OrchestratorConfig, OrchestratorPorts, Profiles,
-    SessionManager,
+    AgentLoop, Cards, Clock, EventBus, Orchestrator, OrchestratorConfig, OrchestratorPorts,
+    Profiles, SessionManager,
 };
 use jarvis_protocol::mock::{MockSessionStore, MockSettingsStore, MockVoiceLink};
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Engine, EngineError, EngineEvent, Event, EventEnvelope,
     Lang, ListenState, ModelProfile, ModelProfileId, PluginEngineSpec, PluginId,
-    PluginNoticeMessage, TurnContext, TurnId, TurnStatus, UserInput, VoiceEvent, VoiceLink,
+    PluginNoticeMessage, TurnContext, TurnId, TurnStatus, UserDecision, UserInput, VoiceEvent,
+    VoiceLink,
 };
 use tokio::sync::{broadcast, mpsc};
 use tokio_util::sync::CancellationToken;
@@ -37,6 +38,7 @@ pub(crate) struct Setup<V = MockVoiceLink> {
     pub(crate) model: Arc<MockChatModel>,
     pub(crate) tools: Arc<FakeTools>,
     pub(crate) profiles: Arc<FakeProfiles>,
+    pub(crate) cards: Arc<FakeCards>,
     pub(crate) settings: Arc<MockSettingsStore>,
     pub(crate) history: Arc<MockSessionStore>,
     pub(crate) sessions: Arc<SessionManager>,
@@ -87,6 +89,7 @@ pub(crate) fn setup_with<V: VoiceLink + 'static>(
     let model = fakes::model(answers);
     let engine = AgentLoop::new(model.clone(), tools.clone(), FakeGate::allowing());
     let profiles = Arc::new(FakeProfiles::new());
+    let cards = Arc::new(FakeCards::default());
     let settings = Arc::new(MockSettingsStore::new(voice_output));
     let history = Arc::new(MockSessionStore::new());
     let sessions = Arc::new(SessionManager::new(history.clone()));
@@ -97,6 +100,7 @@ pub(crate) fn setup_with<V: VoiceLink + 'static>(
             engine: Arc::new(engine),
             voice: voice.clone(),
             profiles: profiles.clone(),
+            cards: cards.clone(),
             settings: settings.clone(),
             sessions: sessions.clone(),
             clock: Arc::new(FixedClock),
@@ -111,6 +115,7 @@ pub(crate) fn setup_with<V: VoiceLink + 'static>(
         model,
         tools,
         profiles,
+        cards,
         settings,
         history,
         sessions,
@@ -166,6 +171,7 @@ pub(crate) fn setup_engine_recording(
             engine,
             voice,
             profiles: Arc::new(FakeProfiles::new()),
+            cards: Arc::new(FakeCards::default()),
             settings: Arc::new(MockSettingsStore::new(voice_output)),
             sessions,
             clock: Arc::new(FixedClock),
@@ -371,5 +377,36 @@ impl Profiles for FakeProfiles {
         })?;
         *self.active.lock() = found;
         Ok(())
+    }
+}
+
+/// Validation cards a test opens for a turn; records each decision.
+#[derive(Default)]
+pub(crate) struct FakeCards {
+    open: Mutex<Option<TurnId>>,
+    decided: Mutex<Vec<(TurnId, UserDecision)>>,
+}
+
+impl FakeCards {
+    /// Opens a card for `turn_id`.
+    pub(crate) fn open(&self, turn_id: TurnId) {
+        *self.open.lock() = Some(turn_id);
+    }
+
+    /// The decisions made, in order.
+    pub(crate) fn decided(&self) -> Vec<(TurnId, UserDecision)> {
+        self.decided.lock().clone()
+    }
+}
+
+impl Cards for FakeCards {
+    fn decide_open(&self, turn_id: &TurnId, decision: UserDecision) -> bool {
+        let mut open = self.open.lock();
+        if open.as_ref() != Some(turn_id) {
+            return false;
+        }
+        *open = None;
+        self.decided.lock().push((turn_id.clone(), decision));
+        true
     }
 }

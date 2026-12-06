@@ -1,5 +1,6 @@
 //! The validation card of a plan (ADR-0010): opened by the gate's review,
-//! answered by `permission.decide`, closed whichever way the wait ends.
+//! answered by `permission.decide` or a spoken « oui » / « non » (JAR-114),
+//! closed whichever way the wait ends.
 
 use jarvis_protocol::{
     CommandError, Event, PermissionRequest, PlanId, ToolCallId, ToolPlan, TurnId, UserDecision,
@@ -8,10 +9,13 @@ use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 
 use super::PermissionGate;
+use crate::orchestrator::Cards;
 
 /// An open card: its calls, and where its answer goes.
 #[derive(Debug)]
 pub(super) struct Card {
+    /// The turn that waits on it: a spoken « oui » answers its card.
+    turn_id: TurnId,
     calls: Vec<ToolCallId>,
     answer: oneshot::Sender<Answer>,
 }
@@ -37,6 +41,7 @@ impl PermissionGate {
         self.inner.open.lock().insert(
             plan.id.clone(),
             Card {
+                turn_id: turn_id.clone(),
                 calls: to_validate,
                 answer: send,
             },
@@ -85,11 +90,37 @@ impl PermissionGate {
                 call_id: unknown.clone(),
             });
         }
-        if let Some(card) = open.remove(plan_id)
-            && card.answer.send(Answer { decision, rejected }).is_err()
-        {
-            tracing::debug!("a card was answered as its turn ended");
+        if let Some(card) = open.remove(plan_id) {
+            card.send(Answer { decision, rejected });
         }
         Ok(())
+    }
+}
+
+impl Card {
+    fn send(self, answer: Answer) {
+        if self.answer.send(answer).is_err() {
+            tracing::debug!("a card was answered as its turn ended");
+        }
+    }
+}
+
+impl Cards for PermissionGate {
+    fn decide_open(&self, turn_id: &TurnId, decision: UserDecision) -> bool {
+        let mut open = self.inner.open.lock();
+        let Some(plan_id) = open
+            .iter()
+            .find(|(_, card)| &card.turn_id == turn_id)
+            .map(|(plan_id, _)| plan_id.clone())
+        else {
+            return false;
+        };
+        if let Some(card) = open.remove(&plan_id) {
+            card.send(Answer {
+                decision,
+                rejected: Vec::new(),
+            });
+        }
+        true
     }
 }
