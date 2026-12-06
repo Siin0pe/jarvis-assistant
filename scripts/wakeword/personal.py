@@ -347,20 +347,14 @@ def plain(text: str) -> str:
 
 
 def check(row: dict, audio: np.ndarray, asr: Asr) -> float | None:
-    """Parakeet's verdict on a take, set in `row` (`kept`, `reason`, `heard`); the end of « Jarvis » if heard.
-
-    A series take was already judged by the VAD (`serie_take`): Parakeet only records a hint
-    (`parakeet_jarvis`), and the end of « Jarvis » stays the VAD's.
-    """
+    """Parakeet's verdict on a prompt's take, set in `row` (`kept`, `reason`, `heard`); the end of
+    « Jarvis » if heard."""
     from difflib import SequenceMatcher
 
     heard = asr(audio)
     end = jarvis_end(heard)
     row["heard"] = heard.text
     row["label"] = "positive" if row["section"] in POSITIVE_SECTIONS else "negative"
-    if row["section"] == "serie":
-        row["parakeet_jarvis"] = end is not None
-        return row["jarvis_end_s"]
     reasons = []
     if row["section"] in NEGATIVE_SECTIONS:
         match = SequenceMatcher(None, plain(heard.text), plain(row["text"])).ratio()
@@ -388,8 +382,12 @@ def prepare(roots: list[Path], out: Path, vad: Vad, asr: Asr, seed: int = 1) -> 
         rows.append(row)
         if row["section"] == "ambient":
             continue
-        if not row.get("kept", True):  # a series cue the VAD turned away
+        if row["section"] == "serie":  # judged by the VAD (`serie_take`); Parakeet only leaves a hint
             row["label"] = "positive"
+            if row["kept"]:
+                heard = asr(audio)
+                row["heard"], row["parakeet_jarvis"] = heard.text, jarvis_end(heard) is not None
+                audio_of[row["id"]] = (audio, held)
             continue
         row["jarvis_end_s"] = check(row, audio, asr)
         audio_of[row["id"]] = (audio, held)

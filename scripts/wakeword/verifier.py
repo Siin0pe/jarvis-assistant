@@ -136,7 +136,7 @@ def evaluate(data: Path, threads: int, main_path: Path | None = None, verifier_p
     import onnxruntime as ort
 
     from features import OwwFeatures
-    from train import FRAMES, VECTOR_SECONDS, stream_windows
+    from train import FRAMES, VECTOR_SECONDS, stream_windows, wake_indices
 
     out = data / "personal"
     rows = [r for r in read_jsonl(out / "takes.jsonl") if r["kept"] and r.get("split") == "eval"]
@@ -165,20 +165,18 @@ def evaluate(data: Path, threads: int, main_path: Path | None = None, verifier_p
     ambient: dict[str, list[np.ndarray]] = {s: [] for s in stages}
     for r in rows:
         m, v = scores(out / r["eval_file"])
-        for s in stages:
-            c = combined(m, v if s == "with_verifier" else None)
-            if r["label"] == "ambient":
-                ambient[s].append(c)
-            else:
-                peaks[s][r["label"]].append(float(c.max(initial=0.0)))
+        scored = {s: combined(m, v if s == "with_verifier" else None) for s in stages}
         if r["label"] == "ambient":
             hours += (len(m) + FRAMES - 1) * VECTOR_SECONDS / 3600
             for s in stages:
-                for i in wakes(m, v if s == "with_verifier" else None):
+                ambient[s].append(scored[s])
+                for i in wake_indices(scored[s]):
                     false_wakes[s].append(
                         {"file": Path(r["eval_file"]).name, "at_s": round((i + FRAMES) * VECTOR_SECONDS, 2)}
                     )
             continue
+        for s in stages:
+            peaks[s][r["label"]].append(float(scored[s].max(initial=0.0)))
         key = f"{r['label']}/{r['section']}" + (f"/{r['condition']}" if r["section"] == "serie" else "")
         for s in stages:
             groups[key][s].append(accepted(m, v if s == "with_verifier" else None))

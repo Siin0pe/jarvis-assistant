@@ -88,7 +88,8 @@ license, ADR-0032) and the bench's Pocket TTS references, byte for byte the file
 (`voices/SOURCES.md`, same SHA-256)."""
 
 BUDGET_BYTES = 200_000_000_000
-"""The tower's data folder budget, in place of the reference machine's 2 GB."""
+"""The tower's data folder budget, in place of the reference machine's 2 GB: `common.TOWER_BUDGET_BYTES`,
+repeated here because `common` reads the budget's variable when imported, after `main` sets it."""
 
 PROBE_TEXTS = {
     "coqui": ("Dis Jarvisse.", "fr"),

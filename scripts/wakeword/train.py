@@ -159,8 +159,8 @@ class Sets:
             if len(x):
                 self.train[name] = x
         real = negative_features(negatives or features / "negatives")
-        if len(real["train"]):  # the real speech, music and noise of `negatives.py` join the background
-            self.train["background"] = np.concatenate([np.asarray(self.train["background"], np.float16), real["train"]])
+        if real["train"]:  # the real speech, music and noise of `negatives.py` join the background
+            self.train["background"] = stacked([self.train["background"], *real["train"]])
         self.batch_sizes = {k: n for k, n in (BATCH | PERSONAL_BATCH).items() if k in self.train}
         positive_test = np.asarray(load("positive_test"), np.float32)
         negative_test = np.asarray(load("negative_test", required=False), np.float32)
@@ -188,18 +188,24 @@ class Sets:
         return torch.from_numpy(np.concatenate(xs)), torch.from_numpy(np.concatenate(ys))
 
 
-def negative_features(folder: Path) -> dict[str, np.ndarray]:
-    """The real negatives' features (`negatives.py`): training windows, and the held-out streams that
-    choose the checkpoint (`select`) and measure it (`test`); empty when none were prepared."""
-    out = {
-        "train": np.zeros((0, FRAMES, EMB), np.float16),
-        "select": np.zeros((0, EMB), np.float32),
-        "test": np.zeros((0, EMB), np.float32),
+def negative_features(folder: Path) -> dict:
+    """The real negatives' features (`negatives.py`): the training windows' files, opened as memory maps,
+    and the held-out streams that choose the checkpoint (`select`) and measure it (`test`)."""
+    streams = {part: [np.load(f) for f in sorted(folder.glob(f"*/*.{part}.npy"))] for part in ("select", "test")}
+    return {
+        "train": [np.load(f, mmap_mode="r") for f in sorted(folder.glob("*/*.train.npy"))],
+        **{k: np.concatenate(v) if v else np.zeros((0, EMB), np.float32) for k, v in streams.items()},
     }
-    for part, dtype in (("train", np.float16), ("select", np.float32), ("test", np.float32)):
-        files = sorted(folder.glob(f"*/*.{part}.npy"))
-        if files:
-            out[part] = np.concatenate([np.asarray(np.load(f), dtype) for f in files])
+
+
+def stacked(parts: list[np.ndarray]) -> np.ndarray:
+    """The parts one after the other in one float16 array, filled part by part: the background reaches
+    a gigabyte with the real negatives, and `np.concatenate` of loaded copies would hold it twice."""
+    out = np.empty((sum(len(p) for p in parts), FRAMES, EMB), np.float16)
+    k = 0
+    for p in parts:
+        out[k : k + len(p)] = p
+        k += len(p)
     return out
 
 
@@ -393,10 +399,11 @@ def thresholds(model, sets: Sets) -> dict:
     when `negatives.py` prepared them (else the selection stream, which then chose the checkpoint too)."""
     positive, negative = model_scores(model, sets.positive_test), model_scores(model, sets.negative_test)
     streams = {"validation": (model_scores(model, sets.validation), sets.validation_hours)}
+    stream = "validation"
     if sets.speech_test_hours:
-        streams["real_negatives"] = (model_scores(model, sets.speech_test), sets.speech_test_hours)
+        stream = "real_negatives"
+        streams[stream] = (model_scores(model, sets.speech_test), sets.speech_test_hours)
     rows = sweep(positive, negative, streams)
-    stream = "real_negatives" if sets.speech_test_hours else "validation"
     return {
         "real_negative_hours": round(sets.speech_test_hours, 2),
         "sweep": rows,

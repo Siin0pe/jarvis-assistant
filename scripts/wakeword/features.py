@@ -217,10 +217,10 @@ def run(
 _WORKER: tuple | None = None
 
 
-def _init_rounds(data: str, threads: int) -> None:
+def _init_rounds(data: str) -> None:
     global _WORKER
     files = sorted((Path(data) / "background").glob("*/*.wav"))
-    _WORKER = (Path(data) / "clips", OwwFeatures(threads), Backgrounds([f for f in files if not held_out(f)]))
+    _WORKER = (Path(data) / "clips", OwwFeatures(1), Backgrounds([f for f in files if not held_out(f)]))
 
 
 def _rounds_of(job: tuple[list[dict], int, int, int]) -> np.ndarray:
@@ -238,7 +238,7 @@ def rounds_done(features: Path, default: int = 1) -> int:
     return int(json.loads(timing.read_text(encoding="utf-8")).get("rounds", default))
 
 
-def add_rounds(data: Path, rounds: int, jobs: int, seed: int, first_round: int = 1) -> dict:
+def add_rounds(data: Path, rounds: int, jobs: int, seed: int) -> dict:
     """Adds `rounds` augmented windows per training clip to `positive_train.npy` and
     `negative_train.npy`, in `jobs` processes.
 
@@ -257,9 +257,9 @@ def add_rounds(data: Path, rounds: int, jobs: int, seed: int, first_round: int =
     missing = [r["file"] for r in rows[:20] if not (data / "clips" / r["file"]).is_file()]
     if missing:
         raise DataError(f"{data / 'clips'}: {missing[0]} is missing: --synthetic-rounds needs the clips' audio")
-    first_round = rounds_done(out, first_round)
+    first_round = rounds_done(out)
     report = {"first_round": first_round}
-    with get_context("spawn").Pool(jobs, initializer=_init_rounds, initargs=(str(data), 1)) as pool:
+    with get_context("spawn").Pool(jobs, initializer=_init_rounds, initargs=(str(data),)) as pool:
         for label in ("positive", "negative"):
             subset = sorted((r for r in rows if r["label"] == label and r["split"] == "train"), key=lambda r: r["id"])
             if not subset:

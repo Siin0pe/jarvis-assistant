@@ -18,9 +18,10 @@ an account and accepted terms, so no script can fetch it unattended. MUSAN's per
 also hold CC BY-ND files (32) and files with no license line (12): both are refused, and so is
 CC BY-SA (282 music files), kept out to stay with licenses that ask only for attribution. MUSAN's
 speech part (LibriVox and US government recordings, public domain) is not used: the read speech
-above covers it. A speech utterance whose transcript holds « jarv » is left out.
+above covers it. A speech utterance whose transcript has a word starting with « jarv » is left out
+(`sources.WAKE_IN_TRANSCRIPT`).
 
-Each part (a parquet shard, or a MUSAN folder) is downloaded (with resume: an HTTP range, and the
+Each part (a parquet shard, or MUSAN's archive) is downloaded (with resume: an HTTP range, and the
 SHA-256 the source publishes, MD5 for MUSAN, which publishes only that), decoded, cut into its
 openWakeWord features in `jobs` processes, then deleted. Under `<out>/<corpus>/`:
 
@@ -38,7 +39,6 @@ openWakeWord features in `jobs` processes, then deleted. Under `<out>/<corpus>/`
 from __future__ import annotations
 
 import hashlib
-import io
 import json
 import re
 import tarfile
@@ -49,17 +49,14 @@ from pathlib import Path
 
 import numpy as np
 
-from common import SAMPLE_RATE, DataError, resumable_download
+from common import DataError, decode, resumable_download
+from sources import WAKE_IN_TRANSCRIPT, chunks
 
-WAKE_IN_TRANSCRIPT = re.compile(r"jarv", re.IGNORECASE)
-"""An utterance whose transcript holds « jarv » (Jarvis, Jarvisse…) is not a negative."""
 TRAIN_STEP = 16
 """A training window every 16 vectors (1.28 s), without overlap, as openWakeWord's ACAV100M features."""
 HELD_OUT = (13, 39)
 """By the first byte of a speaker's SHA-256: under 13 (5 %) goes to `select`, under 39 (10 % more) to
 `test`, the rest trains. No speaker straddles two of them."""
-PIECE_SECONDS = 30
-"""A long file (MUSAN music) is cut into pieces of 30 s before its features, to bound memory."""
 
 MLS = (
     "https://huggingface.co/datasets/facebook/multilingual_librispeech/resolve/2e83e61823b4c47dcbcb1980bb88601274127609"
@@ -270,31 +267,21 @@ def _init(threads: int) -> None:
 
 def _features(item: tuple[str, bytes]) -> tuple[str, np.ndarray, float]:
     """(split, vectors (n, 96), seconds) of one encoded file."""
-    import soundfile
-
-    from common import to_mono_16k
+    from common import SAMPLE_RATE
 
     split, data = item
-    samples, rate = soundfile.read(io.BytesIO(data), dtype="float32", always_2d=False)
-    audio = to_mono_16k(samples, rate)
-    step = PIECE_SECONDS * SAMPLE_RATE
-    # A last piece under 1 s is dropped, as `sources.chunks` does: the mel model needs a full frame.
-    starts = [i for i in range(0, len(audio), step) if len(audio) - i >= SAMPLE_RATE]
-    pieces = [_FEATS.embeddings(audio[i : i + step]) for i in starts]
-    pieces = [p for p in pieces if len(p)]
+    audio = decode(data)
+    # Pieces of 30 s bound the memory of a long file (MUSAN music); a last piece under 1 s is dropped.
+    pieces = [p for p in (_FEATS.embeddings(c) for c in chunks(audio)) if len(p)]
     vectors = np.concatenate(pieces) if pieces else np.zeros((0, 96), np.float32)
-    return split, vectors.astype(np.float32), len(audio) / SAMPLE_RATE
+    return split, vectors, len(audio) / SAMPLE_RATE
 
 
 def windows(vectors: np.ndarray) -> np.ndarray:
     """Training windows (n, 16, 96) float16 of one file's vectors, one every `TRAIN_STEP`."""
-    from numpy.lib.stride_tricks import sliding_window_view
+    from train import stream_windows
 
-    from features import EMB, FRAMES
-
-    if len(vectors) < FRAMES:
-        return np.zeros((0, FRAMES, EMB), np.float16)
-    return sliding_window_view(vectors, FRAMES, axis=0)[::TRAIN_STEP].transpose(0, 2, 1).astype(np.float16)
+    return stream_windows(vectors)[::TRAIN_STEP].astype(np.float16)
 
 
 def write_part(out: Path, name: str, results: Iterator[tuple[str, np.ndarray, float]]) -> dict:
@@ -327,21 +314,6 @@ def write_part(out: Path, name: str, results: Iterator[tuple[str, np.ndarray, fl
     }
 
 
-NEGATIVES_BUDGET_BYTES = 200_000_000_000
-"""The data budget while the negatives are prepared: MUSAN's archive alone is 11 GB. As `tower.py`'s
-budget; the 3 GB kept free on the disk (`common.MIN_FREE_BYTES`) still holds. A budget set in
-`JARVIS_WAKEWORD_BUDGET_BYTES` wins."""
-
-
-def raise_budget() -> None:
-    import os
-
-    import common
-
-    if "JARVIS_WAKEWORD_BUDGET_BYTES" not in os.environ:
-        common.BUDGET_BYTES = max(common.BUDGET_BYTES, NEGATIVES_BUDGET_BYTES)
-
-
 def run(out: Path, jobs: int, threads: int, corpora: list[str] | None = None, keep: bool = False) -> dict:
     """Downloads and turns every part of the chosen corpora into features under `out`; parts already
     done are skipped. Returns the hours per corpus and split."""
@@ -351,7 +323,6 @@ def run(out: Path, jobs: int, threads: int, corpora: list[str] | None = None, ke
     unknown = set(corpora or ()) - {c.id for c in CORPORA}
     if unknown:
         raise DataError(f"unknown corpora: {sorted(unknown)}")
-    raise_budget()
     report: dict = {}
     with get_context("spawn").Pool(jobs, initializer=_init, initargs=(threads,)) as pool:
         for corpus in chosen:

@@ -85,6 +85,11 @@ class InstallTests(unittest.TestCase):
         ids = {m["id"] for m in tomllib.loads((tower.REPO / "models.lock").read_text(encoding="utf-8"))["models"]}
         self.assertLessEqual(set(tower.LOCKED_MODELS), ids)
 
+    def test_the_tower_and_build_share_one_budget(self):
+        import common
+
+        self.assertEqual(tower.BUDGET_BYTES, common.TOWER_BUDGET_BYTES)
+
     def test_install_only_installs_what_build_needs_and_stops(self):
         from unittest import mock
 

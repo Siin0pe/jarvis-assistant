@@ -31,6 +31,18 @@ BUDGET_BYTES = int(os.environ.get("JARVIS_WAKEWORD_BUDGET_BYTES", "2000000000"))
 """The data folder may hold 2 GB at most (decided for JAR-89: the disk is shared and nearly full).
 The human's tower, which has room, raises it (`tower.py`, JAR-124)."""
 
+TOWER_BUDGET_BYTES = 200_000_000_000
+"""The tower's data budget (`tower.py`, `wakeword.py build` and `negatives`): MUSAN's archive alone is
+11 GB. The 3 GB kept free on the disk still holds."""
+
+
+def use_tower_budget() -> None:
+    """Raises the budget to the tower's, unless `JARVIS_WAKEWORD_BUDGET_BYTES` sets one."""
+    global BUDGET_BYTES
+    if "JARVIS_WAKEWORD_BUDGET_BYTES" not in os.environ:
+        BUDGET_BYTES = max(BUDGET_BYTES, TOWER_BUDGET_BYTES)
+
+
 MIN_FREE_BYTES = 3_000_000_000
 """A download that would leave less than 3 GB free on the disk is refused (the workers' brief)."""
 

@@ -279,13 +279,12 @@ def cmd_build(args: argparse.Namespace) -> None:
 
     import personal
     import verifier
-    from common import sha256_file
+    from common import sha256_file, use_tower_budget
     from feature_models import FEATURE_MODELS
     from features import FEATURES_ID
-    from negatives import raise_budget
     from train import pick_device, run
 
-    raise_budget()  # the tower's disk, not the reference machine's 2 GB: the zip, rounds and negatives
+    use_tower_budget()  # the tower's disk, not the reference machine's 2 GB: the zip, rounds and negatives
     out = args.out
     data = out / "data"
     if data.exists() and any(data.iterdir()):
@@ -368,8 +367,10 @@ def cmd_build(args: argparse.Namespace) -> None:
 
 
 def cmd_negatives(args: argparse.Namespace) -> None:
+    from common import use_tower_budget
     from negatives import run as prepare_negatives
 
+    use_tower_budget()  # MUSAN's archive alone is 11 GB
     print(json.dumps(prepare_negatives(args.out, args.jobs, args.threads, args.corpora, args.keep_downloads), indent=2))
 
 
