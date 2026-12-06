@@ -349,7 +349,12 @@ mod tests {
     fn warming_up_speaks_once_per_language() {
         let mut voice = FakeVoice::new(Duration::from_millis(30), Duration::ZERO, Duration::ZERO);
         let took = warm_up(&mut voice, &[Lang::Fr, Lang::En]).unwrap();
-        assert_near(took.as_secs_f64(), 0.060, "two warm-up sentences");
+        // A sleep never ends early, but a busy runner makes it end late
+        // (macOS CI: 251 ms for 2 × 30 ms): the time holds both sentences.
+        assert!(
+            (Duration::from_millis(60)..Duration::from_secs(1)).contains(&took),
+            "{took:?}"
+        );
         let mut failing = FakeVoice::new(Duration::ZERO, Duration::ZERO, Duration::ZERO)
             .failing_on(warm_up_text(Lang::En));
         assert!(warm_up(&mut failing, &[Lang::Fr, Lang::En]).is_err());
