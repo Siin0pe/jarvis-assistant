@@ -119,8 +119,8 @@ pub use tts::{
 };
 pub use vad::{FRAME_SAMPLES, Frame, SAMPLE_RATE, Vad};
 pub use wake::{
-    MAX_SENSITIVITY, ONNX_RUNTIME_LIBRARY, OpenWakeWord, SharedSensitivity, WAKE_FEATURES_MODEL_ID,
-    WAKE_WORD_MODEL_ID, WakeDetected, WakeError, WakeListener, WakeModel, WakeSensitivity,
-    WakeWordFiles,
+    MAX_SENSITIVITY, OpenWakeWord, SharedSensitivity, WAKE_FEATURES_MODEL_ID, WAKE_WORD_MODEL_ID,
+    WakeDetected, WakeError, WakeListener, WakeModel, WakeSensitivity, WakeWordFiles,
+    onnx_runtime_library,
 };
 pub use words::normalize_words;

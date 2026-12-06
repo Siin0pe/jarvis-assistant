@@ -43,15 +43,15 @@ impl WakeDetected {
 /// `pre_speech` kept before it, where « Jarvis » may begin), then every
 /// sample until the speech ends; then it is reset, so each utterance is
 /// scored on its own. Outside speech it hears nothing. It fires at most once
-/// per utterance.
+/// per utterance, and stops scoring once it has.
 #[derive(Debug)]
 pub struct WakeListener<M> {
     model: M,
     sensitivity: SharedSensitivity,
     /// Whether an utterance is being heard.
     speaking: bool,
-    /// Where the model's audio stands: every sample before it was heard, or
-    /// skipped as silence.
+    /// Where the model's audio stands in the current utterance: every
+    /// sample from `stream_from` to it was heard.
     heard_until: u64,
     /// Where the model's current stream began, to place its scores.
     stream_from: u64,
@@ -97,37 +97,46 @@ impl<M: WakeModel> WakeListener<M> {
                 SpeechEvent::Start { from, .. } => {
                     if !self.speaking {
                         self.speaking = true;
-                        // Audio heard by the previous utterance is not
-                        // heard twice.
-                        self.heard_until = self.heard_until.max(from);
-                        self.stream_from = self.heard_until;
+                        // The model was reset at the previous end: it hears
+                        // this utterance's whole `pre_speech`, even audio the
+                        // previous one heard, or a short « Jarvis » right
+                        // after another word would have too little lead to
+                        // be scored.
+                        self.stream_from = from.max(history.oldest());
+                        self.heard_until = self.stream_from;
                     }
                 }
                 SpeechEvent::End { at } => {
                     if self.speaking {
-                        let heard = self.feed(self.heard_until..at, history)?;
-                        detected = detected.or(heard);
-                        self.end_utterance(at);
+                        let heard = self.feed(self.heard_until..at, history);
+                        // Ended even on an error, so the next utterance is
+                        // heard.
+                        self.end_utterance();
+                        detected = detected.or(heard?);
                     }
                 }
             }
         }
         if self.speaking {
-            let heard = self.feed(self.heard_until..history.received(), history)?;
-            detected = detected.or(heard);
+            match self.feed(self.heard_until..history.received(), history) {
+                Ok(heard) => detected = detected.or(heard),
+                Err(error) => {
+                    self.end_utterance();
+                    return Err(error);
+                }
+            }
         }
         Ok(detected)
     }
 
     /// Forgets the utterance under way, if any: the detector was reset.
-    pub fn reset(&mut self, history: &AudioHistory) {
-        self.end_utterance(history.received());
+    pub fn reset(&mut self) {
+        self.end_utterance();
     }
 
-    fn end_utterance(&mut self, at: u64) {
+    fn end_utterance(&mut self) {
         self.speaking = false;
         self.fired = false;
-        self.heard_until = self.heard_until.max(at);
         self.model.reset();
     }
 
@@ -139,14 +148,18 @@ impl<M: WakeModel> WakeListener<M> {
         if range.is_empty() {
             return Ok(None);
         }
+        if self.fired {
+            // Already woken: the rest of the utterance is the request, and
+            // the model is reset at its end. Scoring it would cost three
+            // models every 80 ms for nothing.
+            self.heard_until = range.end;
+            return Ok(None);
+        }
         self.audio.clear();
         history.read(range.clone(), &mut self.audio)?;
         self.heard_until = range.end;
         self.scores.clear();
         self.model.score(&self.audio, &mut self.scores)?;
-        if self.fired {
-            return Ok(None);
-        }
         let sensitivity = self.sensitivity.get();
         // The scores are those of the last steps completed in this stream.
         let completed = (self.heard_until - self.stream_from) / STEP;
@@ -277,7 +290,7 @@ mod tests {
     }
 
     #[test]
-    fn audio_heard_before_is_not_heard_twice() {
+    fn a_new_utterance_hears_its_whole_pre_speech() {
         let (mut listener, _) = listener(50);
         let mut history = history_of(&[0.0; 2_560]);
         let start = SpeechEvent::Start {
@@ -288,14 +301,59 @@ mod tests {
         listener.hear(&[start, end], &history).unwrap();
         assert_eq!(listener.model.heard, 2_560);
 
-        history.push(&[0.0; 1_280]);
-        // The next start reaches back into audio the first utterance heard.
+        history.push(&[1.0; 1_280]);
+        // The next start reaches back into audio the first utterance heard:
+        // the model was reset, so it hears it again.
         let start = SpeechEvent::Start {
             from: 1_280,
             detected_at: 3_840,
         };
         listener.hear(&[start], &history).unwrap();
-        assert_eq!(listener.model.heard, 3_840, "only the new 1,280 samples");
+        assert_eq!(listener.model.heard, 2_560 + 2_560);
+    }
+
+    #[test]
+    fn once_woken_the_model_rests_until_the_end() {
+        let (mut listener, _) = listener(50);
+        let mut history = history_of(&[1.0; 1_280]);
+        let start = SpeechEvent::Start {
+            from: 0,
+            detected_at: 1_280,
+        };
+        assert!(listener.hear(&[start], &history).unwrap().is_some());
+        history.push(&[1.0; 12_800]);
+        listener.hear(&[], &history).unwrap();
+        assert_eq!(listener.model.heard, 1_280, "the request is not scored");
+    }
+
+    #[test]
+    fn audio_gone_from_the_history_ends_the_utterance() {
+        let (mut listener, _) = listener(50);
+        let history = history_of(&[0.0; 1_280]);
+        let start = SpeechEvent::Start {
+            from: 0,
+            detected_at: 1_280,
+        };
+        listener.hear(&[start], &history).unwrap();
+
+        // A history that kept only its last 1,280 samples: the rest of the
+        // utterance is gone.
+        let mut short = AudioHistory::new(1_280).unwrap();
+        short.push(&vec![1.0; 12_800]);
+        let end = SpeechEvent::End { at: 12_800 };
+        assert!(matches!(
+            listener.hear(&[end], &short),
+            Err(WakeError::History(_))
+        ));
+
+        // The next utterance is heard all the same.
+        short.push(&[1.0; 1_280]);
+        let start = SpeechEvent::Start {
+            from: 12_800,
+            detected_at: 14_080,
+        };
+        let found = listener.hear(&[start], &short).unwrap();
+        assert_eq!(found.map(|w| w.at), Some(14_080));
     }
 
     #[test]
@@ -323,7 +381,7 @@ mod tests {
             detected_at: 1_000,
         };
         listener.hear(&[start], &history).unwrap();
-        listener.reset(&history);
+        listener.reset();
         assert_eq!(listener.model.resets, 1);
         history.push(&[1.0; 1_280]);
         listener.hear(&[], &history).unwrap();
