@@ -116,9 +116,22 @@ describe("demo parameters", () => {
       atMs: 1_500,
       speed: 0.5,
       asText: false,
+      stream: null,
+      size: null,
     });
-    expect(parseDemoParams("?demo=rest")).toEqual({ name: "rest", atMs: null, speed: 1, asText: false });
+    expect(parseDemoParams("?demo=rest")).toEqual({
+      name: "rest",
+      atMs: null,
+      speed: 1,
+      asText: false,
+      stream: null,
+      size: null,
+    });
     expect(parseDemoParams("?demo=rest&state")?.asText).toBe(true);
+  });
+
+  it("reads a page's stream and size", () => {
+    expect(parseDemoParams("?demo=orb&stream=listening&size=80")).toMatchObject({ stream: "listening", size: 80 });
   });
 
   it("is off without demo", () => {
@@ -131,5 +144,7 @@ describe("demo parameters", () => {
     expect(() => parseDemoParams("?demo=rest&t=soon")).toThrow(/t=/);
     expect(() => parseDemoParams("?demo=rest&speed=0")).toThrow(/speed=/);
     expect(() => parseDemoParams("?demo=../secret")).toThrow(/fixture name/);
+    expect(() => parseDemoParams("?demo=orb&stream=../secret")).toThrow(/fixture name/);
+    expect(() => parseDemoParams("?demo=orb&size=big")).toThrow(/size=/);
   });
 });

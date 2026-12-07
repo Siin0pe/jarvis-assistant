@@ -63,6 +63,13 @@ export interface TurnView {
   status: TurnStatus;
   /** `turn.working` seen and no answer text since. */
   working: boolean;
+  /**
+   * What it did last: answer text (`turn.delta`), or a step of work
+   * (`turn.working`, a plan, a tool's call, progress or result). The voice
+   * stays on from a turn's first sound to its last (`speech.state`), tools
+   * included, so this tells a turn that speaks from one that works.
+   */
+  activity: "none" | "text" | "work";
   /** `tsMs` of `turn.started`. */
   startedAtMs: number;
   /** `tsMs` of `turn.ended`. */
@@ -258,6 +265,7 @@ function newTurn(id: TurnId | null, input: UserInput, at: number): TurnView {
     text: "",
     status: "running",
     working: false,
+    activity: "none",
     startedAtMs: at,
     endedAtMs: null,
     latency: null,
@@ -292,6 +300,8 @@ type TurnEvent = Extract<
 
 function applyToTurn(turn: TurnView | null, turnId: TurnId | null, event: TurnEvent, at: number): void {
   if (turn === null || turnId !== turn.id) return;
+  if (event.type === "turn.delta") turn.activity = "text";
+  else if (WORK.has(event.type)) turn.activity = "work";
   switch (event.type) {
     case "turn.delta":
       turn.text += event.text;
@@ -349,6 +359,15 @@ function applyToTurn(turn: TurnView | null, turnId: TurnId | null, event: TurnEv
       return;
   }
 }
+
+/** The events of a step of work, as opposed to answer text. */
+const WORK: ReadonlySet<TurnEvent["type"]> = new Set([
+  "turn.working",
+  "tool.plan",
+  "tool.call",
+  "tool.progress",
+  "tool.result",
+]);
 
 function stepOf(turn: TurnView, id: ToolCallId, summary: string): ToolStep {
   let step = turn.steps.find((s) => s.id === id);

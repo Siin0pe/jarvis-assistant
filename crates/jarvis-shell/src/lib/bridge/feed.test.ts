@@ -56,6 +56,7 @@ describe("the core's feed", () => {
     shell.send(snapshot);
     const turnId = snapshot.status.activeTurn;
     expect(store.state.turn).toMatchObject({ id: turnId, text: "À Lyon, il fait 12 degrés", status: "running" });
+    expect(store.state.turn?.activity).toBe("text");
     expect(store.state.listen?.value).toBe("active");
     expect(store.state.reloaded).toBeNull();
     expect(store.state.speaking.value).toBe(snapshot.status.speaking);

@@ -48,12 +48,16 @@ function turnShown(
   const running = turn.id === active;
   // A card open belongs to the running turn: only one turn runs.
   const permission = running ? (cards.at(-1) ?? null) : null;
+  const steps = stepsOf(turn);
   return {
     id: turn.id,
     input: turn.input,
     text: turn.output,
     status: permission === null ? turn.status : "waiting_permission",
     working: false,
+    // The history keeps no order between the text and the work: a card open
+    // is work, then the answer's text, then any step.
+    activity: permission !== null ? "work" : turn.output !== "" ? "text" : steps.length > 0 ? "work" : "none",
     // The core's history times its turns on the wall clock, not on the
     // bus's: the snapshot's time is the closest known on the HUD's.
     startedAtMs: tsMs,
@@ -63,7 +67,7 @@ function turnShown(
     firstWordMs: turn.latency?.firstWordMs ?? null,
     error: null,
     plan: permission?.plan ?? null,
-    steps: stepsOf(turn),
+    steps,
     permission,
     // A card the snapshot shows enters from the snapshot's time.
     permissionAtMs: permission === null ? null : tsMs,

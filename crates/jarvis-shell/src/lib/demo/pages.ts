@@ -10,6 +10,8 @@ import DiagnosticDemo from "./DiagnosticDemo.svelte";
 import NavigationDemo from "./NavigationDemo.svelte";
 import PopupsDemo from "./PopupsDemo.svelte";
 import { popupSamples } from "./popups";
+import OrbDemo from "./orb/OrbDemo.svelte";
+import OrbStatesDemo from "./orb/OrbStatesDemo.svelte";
 import TokensPage from "./TokensPage.svelte";
 
 /** Demo pages, by `?demo=` name. */
@@ -18,6 +20,10 @@ export const demoPages: Partial<Record<string, Component>> = {
   diag: DiagnosticDemo,
   // Both windows and the moves between them (JAR-136).
   nav: NavigationDemo,
+  // The reduced mode's orb, fed by `&stream=<fixture>` (JAR-146).
+  orb: OrbDemo,
+  // Its six states side by side, as the mockup's frame (JAR-146).
+  orbs: OrbStatesDemo,
   // The design tokens, in both themes (JAR-132).
   tokens: TokensPage,
   // The base components, in each state (JAR-135).

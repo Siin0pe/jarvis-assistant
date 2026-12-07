@@ -1,4 +1,5 @@
-// Reads the demo's address: `?demo=<name>&t=<ms>&speed=<x>&state`.
+// Reads the demo's address: `?demo=<name>&t=<ms>&speed=<x>&state`, and for
+// a page that replays a stream itself, `&stream=<fixture>&size=<px>`.
 
 /** What `?demo=` asks for. */
 export interface DemoParams {
@@ -10,6 +11,10 @@ export interface DemoParams {
   speed: number;
   /** `&state`: the store shown as text instead of the full screen. */
   asText: boolean;
+  /** For a page: the fixture it replays (`?demo=orb&stream=…`). */
+  stream: string | null;
+  /** For a page: the size it draws at, in CSS pixels. */
+  size: number | null;
 }
 
 /**
@@ -21,15 +26,23 @@ export function parseDemoParams(search: string): DemoParams | null {
   const params = new URLSearchParams(search);
   const name = params.get("demo");
   if (name === null) return null;
-  if (!/^[a-z0-9_]+$/.test(name)) throw new Error(`demo name ${JSON.stringify(name)} is not a fixture name`);
+  const stream = params.get("stream");
   const t = params.get("t");
   const speed = params.get("speed");
+  const size = params.get("size");
   return {
-    name,
+    name: fixtureName(name),
     atMs: t === null ? null : number("t", t, (v) => v >= 0),
     speed: speed === null ? 1 : number("speed", speed, (v) => v > 0),
     asText: params.has("state"),
+    stream: stream === null ? null : fixtureName(stream),
+    size: size === null ? null : number("size", size, (v) => v > 0),
   };
+}
+
+function fixtureName(name: string): string {
+  if (!/^[a-z0-9_]+$/.test(name)) throw new Error(`demo name ${JSON.stringify(name)} is not a fixture name`);
+  return name;
 }
 
 function number(key: string, text: string, valid: (value: number) => boolean): number {
