@@ -34,12 +34,12 @@
     edges_down: { fixture: "model_down", plugins: true },
   };
 
-  const params = parseDemoParams(location.search);
-  const shown = CASES[params?.name ?? ""] ?? CASES.edges;
+  const shown = CASES[new URLSearchParams(location.search).get("demo") ?? ""] ?? CASES.edges;
   const send: Send = shown.plugins ? demoSend : refuseAll;
   const nav = new Navigator({ reduce: async () => {}, restore: async () => {} });
 
   void (async () => {
+    const params = parseDemoParams(location.search);
     const events = await loadFixture(shown.fixture);
     if (params === null || events === null || events.length === 0) {
       failure = `no fixture named ${shown.fixture}`;
@@ -49,7 +49,9 @@
     const store = new HudStore(clock);
     stop = store.connect(new ReplaySource(events, clock));
     replay = { store, wallClock: { now: () => MOCKUP_TIME + clock.now() - events[0].tsMs } };
-  })();
+  })().catch((e: unknown) => {
+    failure = e instanceof Error ? e.message : String(e);
+  });
 
   onDestroy(() => stop());
 </script>

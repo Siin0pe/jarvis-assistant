@@ -25,15 +25,13 @@ export const texts = {
   brand: {
     name: "JARVIS",
     tagline: "Modèle local, rien ne quitte cet ordinateur",
+    /** The tagline while Jarvis does not know which plugins run. */
+    taglineUnknown: "Modèle local",
     /** The tagline while plugins allowed to reach the Internet are on. */
     taglineOnline: (names: string[]) =>
       `Modèle local ; ${namesList.format(names)} ${
         names.length > 1 ? "peuvent" : "peut"
       } envoyer des données sur Internet`,
-  },
-  clock: {
-    /** The clock's accessible name. */
-    label: "Heure",
   },
   model: {
     starting: "Le modèle démarre",

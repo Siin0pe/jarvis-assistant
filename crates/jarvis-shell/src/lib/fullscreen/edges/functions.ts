@@ -50,28 +50,41 @@ export function activeFunction(turn: TurnView | null): PluginId | null {
   return null;
 }
 
+/** The ids `plugin.state` named that `plugin.list` did not give: a plugin started since. */
+export function unlisted(plugins: PluginInfo[], states: Record<PluginId, PluginState>): PluginId[] {
+  return Object.keys(states).filter((id) => !plugins.some((p) => p.manifest.plugin.id === id));
+}
+
 /**
  * The names of the usable plugins allowed to reach the Internet: what may
  * leave the computer. The tagline names them, so « rien ne quitte cet
- * ordinateur » is said only when it is true.
+ * ordinateur » is said only when it is true. `null` when Jarvis cannot tell:
+ * the list is unknown (`plugins` is `null`), or a plugin it does not list
+ * runs. A security claim fails closed on what it did not see.
  */
-export function reachingOut(plugins: PluginInfo[], states: Record<PluginId, PluginState>): string[] {
+export function reachingOut(plugins: PluginInfo[] | null, states: Record<PluginId, PluginState>): string[] | null {
+  if (plugins === null) return null;
+  if (unlisted(plugins, states).some((id) => usable(states[id]))) return null;
   return plugins
     .filter((p) => usable(stateOf(p, states)) && p.manifest.plugin.permissions.includes("network"))
     .map((p) => p.manifest.plugin.name);
 }
 
 /**
- * Asks the core for its plugins. A refusal (a core with no plugin host yet)
- * or a failure to reach it gives none: the screen then shows no function
- * but « Réglages ».
+ * Asks the core for its plugins. A core with no plugin host yet refuses
+ * with `unavailable`: no plugin runs, so none. Any other refusal, or a core
+ * out of reach, gives `null`, unknown: the screen then shows no function
+ * but « Réglages », and claims nothing about what leaves the computer.
  */
-export async function loadPlugins(send: Send): Promise<PluginInfo[]> {
+export async function loadPlugins(send: Send): Promise<PluginInfo[] | null> {
   try {
     const outcome = await send({ type: "plugin.list" });
-    return outcome.status === "plugins" ? outcome.plugins : [];
+    if (outcome.status === "plugins") return outcome.plugins;
+    if (outcome.status === "rejected" && outcome.error.code === "unavailable") return [];
+    console.warn("plugin.list was refused", outcome);
+    return null;
   } catch (e: unknown) {
     console.warn("plugin.list did not reach the core", e);
-    return [];
+    return null;
   }
 }

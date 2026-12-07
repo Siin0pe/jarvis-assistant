@@ -22,8 +22,8 @@
     lang: Lang;
     /** The model server's state; `null` before the core said one. */
     model: ModelHealth | null;
-    /** The plugins on that may reach the Internet, by name. */
-    reachingOut: string[];
+    /** The plugins on that may reach the Internet, by name; `null` when unknown. */
+    reachingOut: string[] | null;
     /** The machine's time, for the clock (the demo stops it). */
     wallClock: Clock;
     onreduce: () => void;
@@ -39,27 +39,49 @@
       timer = setTimeout(tick, untilNextMinute(now));
     };
     tick();
-    return () => clearTimeout(timer);
+    // A timer does not count a sleep, and a hidden page's runs late: read
+    // the time again when the page comes back.
+    const back = () => {
+      clearTimeout(timer);
+      tick();
+    };
+    document.addEventListener("visibilitychange", back);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", back);
+    };
   });
 
   const clock = $derived(formatClock(now, lang));
   const line = $derived(modelLine(model));
-  const tagline = $derived(reachingOut.length === 0 ? texts.brand.tagline : texts.brand.taglineOnline(reachingOut));
+  const tagline = $derived(
+    reachingOut === null
+      ? texts.brand.taglineUnknown
+      : reachingOut.length === 0
+        ? texts.brand.tagline
+        : texts.brand.taglineOnline(reachingOut),
+  );
 </script>
 
 <header>
   <div>
     <h1 class="text-brand" tabindex="-1" use:focusOnMount>{texts.brand.name}</h1>
     <p class="tagline text-caption">{tagline}</p>
-    {#if line !== null}
-      <p class="model {line.tone}" role="status">
-        {texts.model[line.state]}{#if line.percent !== null}<span class="num">&nbsp;{line.percent}&nbsp;%</span>{/if}
-        {#if line.reason !== null}<span class="reason">{line.reason}</span>{/if}
-      </p>
-    {/if}
+    <!-- Always there, so a screen reader announces a change of state; the
+         share of a download is shown, not announced at each percent. -->
+    <div role="status">
+      {#if line !== null}
+        <p class="model {line.tone}">
+          {texts.model[line.state]}{#if line.percent !== null}<span class="num" aria-hidden="true"
+              >&nbsp;{line.percent}&nbsp;%</span
+            >{/if}
+          {#if line.reason !== null}<span class="reason">{line.reason}</span>{/if}
+        </p>
+      {/if}
+    </div>
   </div>
   <div class="end">
-    <time class="clock" datetime={clock.datetime} aria-label={texts.clock.label}>
+    <time class="clock" datetime={clock.datetime}>
       <span class="time num">{clock.time}</span>
       <span class="date text-caption">{clock.date}</span>
     </time>

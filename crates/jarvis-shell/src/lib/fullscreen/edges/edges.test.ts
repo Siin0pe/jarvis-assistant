@@ -4,9 +4,10 @@ import { describe, expect, it } from "vitest";
 import type { PluginInfo } from "../../protocol/PluginInfo";
 import type { PluginPermission } from "../../protocol/PluginPermission";
 import type { ToolCall } from "../../protocol/ToolCall";
+import { emptyAnswer } from "../../stores/answer";
 import type { Telemetry, TurnView } from "../../stores/hud";
 import { formatClock, untilNextMinute } from "./clock";
-import { activeFunction, functionChips, loadPlugins, reachingOut } from "./functions";
+import { activeFunction, functionChips, loadPlugins, reachingOut, unlisted } from "./functions";
 import { modelLine } from "./model";
 import { UNKNOWN, formatTelemetry } from "./telemetry";
 
@@ -132,6 +133,20 @@ describe("reachingOut", () => {
     expect(reachingOut([WEB, FILES], {})).toEqual(["Web"]);
     expect(reachingOut([WEB, FILES], { "jarvis.web": { status: "disabled" } })).toEqual([]);
   });
+
+  it("cannot tell when the list is unknown, or a plugin it does not list runs", () => {
+    expect(reachingOut(null, {})).toBeNull();
+    expect(reachingOut([FILES], { "jarvis.web": { status: "running" } })).toBeNull();
+    expect(reachingOut([FILES], { "jarvis.web": { status: "disabled" } })).toEqual([]);
+  });
+});
+
+describe("unlisted", () => {
+  it("names the plugins `plugin.state` gave and `plugin.list` did not", () => {
+    expect(unlisted([FILES], { "jarvis.web": { status: "running" }, "jarvis.files": { status: "running" } })).toEqual([
+      "jarvis.web",
+    ]);
+  });
 });
 
 function call(pluginId: string): ToolCall {
@@ -143,11 +158,14 @@ function turn(status: TurnView["status"], pluginIds: (string | null)[]): TurnVie
     id: "turn-1",
     input: { source: "text", text: "x" },
     text: "",
+    answer: emptyAnswer(),
     status,
     working: false,
+    activity: "none",
     startedAtMs: 0,
     endedAtMs: null,
     latency: null,
+    firstWordMs: null,
     error: null,
     plan: null,
     steps: pluginIds.map((p, i) => ({
@@ -158,7 +176,9 @@ function turn(status: TurnView["status"], pluginIds: (string | null)[]): TurnVie
       result: null,
     })),
     permission: null,
+    permissionAtMs: null,
     decision: null,
+    decidedAtMs: null,
   };
 }
 
@@ -180,10 +200,15 @@ describe("loadPlugins", () => {
     await expect(loadPlugins(async () => ({ status: "plugins", plugins: [WEB] }))).resolves.toEqual([WEB]);
   });
 
-  it("gives none when the core refuses or cannot be reached", async () => {
+  it("gives none when the core has no plugin host", async () => {
     const refused = async () =>
       ({ status: "rejected", error: { code: "unavailable", command: "plugin.list" } }) as const;
     await expect(loadPlugins(refused)).resolves.toEqual([]);
-    await expect(loadPlugins(() => Promise.reject(new Error("no core")))).resolves.toEqual([]);
+  });
+
+  it("knows nothing when the core refuses otherwise or cannot be reached", async () => {
+    const refused = async () => ({ status: "rejected", error: { code: "history_unavailable" } }) as const;
+    await expect(loadPlugins(refused)).resolves.toBeNull();
+    await expect(loadPlugins(() => Promise.reject(new Error("no core")))).resolves.toBeNull();
   });
 });

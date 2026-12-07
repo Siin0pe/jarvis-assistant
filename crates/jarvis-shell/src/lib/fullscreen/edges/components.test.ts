@@ -20,7 +20,8 @@ describe("Header", () => {
   it("says nothing leaves the computer when no plugin may reach the Internet", () => {
     const root = header();
     expect(find(root, ".tagline").textContent).toBe("Modèle local, rien ne quitte cet ordinateur");
-    expect(root.querySelector("[role=status]")).toBeNull();
+    // The live region is there, empty, so a later state is announced.
+    expect(find(root, "[role=status]").textContent?.trim()).toBe("");
     expect(find(root, "time").getAttribute("datetime")).toBe("2026-12-01T09:42");
     expect(find(root, ".time").textContent).toBe("09:42");
     expect(find(root, ".date").textContent).toBe("Mardi 1 décembre");
@@ -33,11 +34,15 @@ describe("Header", () => {
     );
   });
 
+  it("claims nothing about what leaves when the plugins are unknown", () => {
+    expect(find(header({ reachingOut: null }), ".tagline").textContent).toBe("Modèle local");
+  });
+
   it("shows the model starting, and a failure with its reason", () => {
     const starting = header({ model: { state: "starting" } });
     expect(find(starting, "[role=status]").textContent?.trim()).toBe("Le modèle démarre");
     const down = header({ model: { state: "down", reason: "llama-server exited" } });
-    expect(find(down, "[role=status]").classList).toContain("danger");
+    expect(find(down, "[role=status] .model").classList).toContain("danger");
     expect(find(down, ".reason").textContent).toBe("llama-server exited");
   });
 

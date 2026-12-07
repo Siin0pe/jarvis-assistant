@@ -6,7 +6,7 @@
   // waits at the bottom right, as near the orb. The core and the panels fill
   // it with JAR-142 and the screens after it; until then it shows what it is
   // given between its parts.
-  import type { Snippet } from "svelte";
+  import { type Snippet, untrack } from "svelte";
   import Approval from "../approval/Approval.svelte";
   import { send as coreSend, type Send } from "../bridge/send";
   import type { Clock } from "../clock";
@@ -16,7 +16,7 @@
   import Header from "../fullscreen/edges/Header.svelte";
   import Telemetry from "../fullscreen/edges/Telemetry.svelte";
   import { machineClock } from "../fullscreen/edges/clock";
-  import { activeFunction, functionChips, loadPlugins, reachingOut } from "../fullscreen/edges/functions";
+  import { activeFunction, functionChips, loadPlugins, reachingOut, unlisted } from "../fullscreen/edges/functions";
   import { currentKeySystem, keyHints } from "../fullscreen/keys";
   import type { Navigator } from "../nav/navigator.svelte";
   import { DEFAULT_SECTION } from "../nav/screen";
@@ -53,14 +53,22 @@
   const system = currentKeySystem();
   const hints = $derived(keyHints(store?.state.shortcuts ?? null, system));
 
-  /** `null` while `plugin.list` has not answered: the chips say they load (`aria-busy`). */
+  /** The chips say they load (`aria-busy`) until the first answer of `plugin.list`. */
+  let loading = $state(true);
+  /** The core's plugins; `null` while unknown (loading, refused, out of reach). */
   let listed: PluginInfo[] | null = $state(null);
+  let closed = false;
+
+  function list(): void {
+    void loadPlugins(send ?? coreSend).then((plugins) => {
+      if (closed) return;
+      listed = plugins;
+      loading = false;
+    });
+  }
 
   $effect(() => {
-    let closed = false;
-    void loadPlugins(send ?? coreSend).then((plugins) => {
-      if (!closed) listed = plugins;
-    });
+    list();
     return () => void (closed = true);
   });
 
@@ -69,7 +77,12 @@
   const plugins = $derived(listed ?? []);
   const states = $derived(hud?.plugins ?? {});
   const chips = $derived(functionChips(plugins, states));
-  const online = $derived(reachingOut(plugins, states));
+  const online = $derived(reachingOut(listed, states));
+  // A plugin started since the list was read: read it again, once per change.
+  const missing = $derived(listed !== null && unlisted(listed, states).length > 0);
+  $effect(() => {
+    if (missing) untrack(list);
+  });
   const active = $derived(activeFunction(hud?.turn ?? null));
   const showTelemetry = $derived(hud !== null && hud.settings?.showTelemetry !== false);
 </script>
@@ -88,7 +101,7 @@
   {/if}
 
   <div class="bottom">
-    <div class="shortcuts" aria-busy={listed === null}>
+    <div class="shortcuts" aria-busy={loading}>
       <FunctionChips
         {chips}
         {active}
@@ -163,7 +176,6 @@
     display: flex;
     justify-content: center;
     gap: var(--space-10);
-  }
   }
 
   .approval {
