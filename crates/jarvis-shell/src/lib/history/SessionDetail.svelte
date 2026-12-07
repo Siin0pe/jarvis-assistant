@@ -47,6 +47,18 @@
     cancelButton?.focus();
   }
 
+  let detail: HTMLDivElement | undefined = $state();
+
+  /**
+   * Deletes once confirmed. The focus goes back to « Supprimer » when the
+   * core refused, else to the column, which shows the next conversation.
+   */
+  async function confirmDelete(): Promise<void> {
+    const deleted = await actions.confirmDelete();
+    await tick();
+    (deleted ? detail : deleteButton)?.focus();
+  }
+
   /** Keeps the conversation; the focus goes back to « Supprimer ». */
   async function cancelDelete(): Promise<void> {
     actions.cancelDelete();
@@ -61,7 +73,7 @@
   };
 </script>
 
-<div class="detail" aria-busy={reader.loading}>
+<div class="detail" aria-busy={reader.loading} tabindex="-1" bind:this={detail}>
   {#if reader.loading}
     <p class="note" role="status">{texts.history.sessionLoading}</p>
   {:else if reader.failure !== null}
@@ -109,7 +121,7 @@
         <div class="confirm" role="group" aria-labelledby="{missingId}-confirm">
           <p id="{missingId}-confirm">{texts.history.deleteConfirm(session.turns.length)}</p>
           <div class="buttons">
-            <Button variant="danger" disabled={actions.busy} onclick={() => void actions.confirmDelete()}>
+            <Button variant="danger" disabled={actions.busy} onclick={() => void confirmDelete()}>
               {texts.history.deleteConfirmed}
             </Button>
             <Button bind:ref={cancelButton} disabled={actions.busy} onclick={() => void cancelDelete()}>
@@ -142,6 +154,7 @@
 <style>
   .detail {
     min-height: 100%;
+    outline: none;
     display: flex;
     flex-direction: column;
     gap: var(--space-24);

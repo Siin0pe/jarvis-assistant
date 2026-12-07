@@ -27,7 +27,9 @@
         // The conversation continues where its turns are shown.
         resumed: () => nav.open(FULLSCREEN),
         deleted: (id) => {
-          const next = list.remove(id);
+          const next = list.remove(id) ?? list.sessions[0] ?? null;
+          // Another conversation chosen meanwhile stays open.
+          if (reader.selected !== id) return;
           if (next === null) reader.clear();
           else open(next.id);
         },

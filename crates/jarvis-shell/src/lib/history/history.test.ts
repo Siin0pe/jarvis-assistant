@@ -234,19 +234,80 @@ describe("History", () => {
     expect(sent.at(-1)?.type).toBe("history.get");
   });
 
-  it("keeps the conversation and says why when the core refuses to delete", async () => {
+  /** Deletes the open conversation, as the user does: « Supprimer », then the confirmation. */
+  async function deleteOpen(root: HTMLElement) {
+    button(root, "Supprimer").click();
+    await settle();
+    button(root, "Supprimer définitivement").click();
+    await settle();
+  }
+
+  it("keeps the conversation and says why when the core cannot delete it", async () => {
+    const { root } = await screen("history", (send) => async (command) =>
+      command.type === "history.delete"
+        ? { status: "rejected", error: { code: "history_unavailable" } }
+        : await send(command),
+    );
+    const kept = openId(root);
+    await deleteOpen(root);
+    expect(openId(root)).toBe(kept);
+    expect(find(root, "footer [role=alert]").textContent).toBe("L'historique ne peut pas être modifié pour l'instant.");
+    expect(document.activeElement?.textContent?.trim()).toBe("Supprimer");
+  });
+
+  it("drops a conversation the core no longer has, as a deleted one", async () => {
     const { root } = await screen("history", (send) => async (command) =>
       command.type === "history.delete"
         ? { status: "rejected", error: { code: "unknown_session", sessionId: command.sessionId } }
         : await send(command),
     );
-    const kept = openId(root);
+    const gone = openId(root);
+    await deleteOpen(root);
+    expect(root.querySelector(`[data-session-id="${gone}"]`)).toBeNull();
+    expect(openId(root)).not.toBe(gone);
+    expect(root.querySelector("footer [role=alert]")).toBeNull();
+  });
+
+  it("gives the focus to the column once deleted", async () => {
+    const { root } = await screen("history");
+    await deleteOpen(root);
+    expect(document.activeElement).toBe(find(root, ".detail"));
+  });
+
+  it("keeps the conversation chosen while a delete was on its way", async () => {
+    let answer: (outcome: CommandOutcome) => void = () => {};
+    const { root } = await screen("history", (send) => async (command) =>
+      command.type === "history.delete"
+        ? await new Promise<CommandOutcome>((done) => (answer = done))
+        : await send(command),
+    );
     button(root, "Supprimer").click();
     await settle();
     button(root, "Supprimer définitivement").click();
     await settle();
-    expect(openId(root)).toBe(kept);
-    expect(find(root, "footer [role=alert]").textContent).toBe("Cette conversation n'existe plus.");
+    const rows = [...root.querySelectorAll<HTMLElement>("[data-history-list] li[data-session-id]")];
+    const chosen = rows[3].dataset.sessionId;
+    find<HTMLButtonElement>(rows[3], "button").click();
+    await settle();
+    answer({ status: "accepted" });
+    await settle();
+    expect(openId(root)).toBe(chosen);
+  });
+
+  it("opens the first one listed when the deleted one was not in the list", async () => {
+    const { root, sent } = await screen("history");
+    const rows = () => [...root.querySelectorAll<HTMLElement>("[data-history-list] li[data-session-id]")];
+    // « Affiche le graphique des ventes », which « build » does not find.
+    const sales = rows()[1];
+    const deleted = sales.dataset.sessionId;
+    find<HTMLButtonElement>(sales, "button").click();
+    await settle();
+    await type(root, "build");
+    expect(rows().map((li) => li.dataset.sessionId)).not.toContain(deleted);
+    await deleteOpen(root);
+    const first = rows()[0].dataset.sessionId;
+    expect(sent.at(-1)).toEqual({ type: "history.get", sessionId: first });
+    expect(openId(root)).toBe(first);
   });
 
   it("never renders an answer as HTML", async () => {

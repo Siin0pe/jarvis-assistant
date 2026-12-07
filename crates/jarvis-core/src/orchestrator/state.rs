@@ -249,7 +249,24 @@ impl Shared {
     /// EF-27): the next request starts a new conversation. A first word
     /// still due belongs to the closed session and is dropped.
     pub(super) fn close(&mut self, profile: &ModelProfile) {
-        self.session = OpenSession::new(profile.name.clone(), self.clock.now_ms());
+        drop(self.take(profile));
+    }
+
+    /// Closes the session as [`close`](Self::close) does, and gives it
+    /// back: `history.delete` reopens it when the store cannot delete it.
+    pub(super) fn take(&mut self, profile: &ModelProfile) -> OpenSession {
+        self.heard = None;
+        // A new conversation holds nothing in the model's context yet.
+        self.measures.context = None;
+        std::mem::replace(
+            &mut self.session,
+            OpenSession::new(profile.name.clone(), self.clock.now_ms()),
+        )
+    }
+
+    /// Opens `session` again, as it was when [`take`](Self::take) closed it.
+    pub(super) fn reopen(&mut self, session: OpenSession) {
+        self.session = session;
         self.heard = None;
         self.measures.context = None;
     }
@@ -259,8 +276,7 @@ impl Shared {
     /// read as history. A first word still due belongs to the closed
     /// session and is dropped.
     pub(super) fn resume(&mut self, session: Session) {
-        self.session = OpenSession::resumed(session);
-        self.heard = None;
+        self.reopen(OpenSession::resumed(session));
     }
 
     /// Queues the turn `turn_id` and its session for the store: one

@@ -309,3 +309,100 @@ async fn a_history_that_cannot_be_changed_is_refused_without_its_reason() {
     );
     assert_eq!(s.orchestrator.session().id, open, "nothing was resumed");
 }
+
+#[tokio::test]
+async fn the_open_conversation_is_kept_when_the_store_cannot_delete_it() {
+    let mut s = setup(
+        vec![says(&["un"]), says(&["deux"])],
+        FakeTools::new(&[]),
+        false,
+    );
+    turn(&mut s, "a").await;
+    s.sessions.flush().await;
+    let open = s.orchestrator.session();
+    s.history.fail(true);
+
+    assert_eq!(
+        handle(
+            &s.orchestrator,
+            Command::HistoryDelete {
+                session_id: open.id.clone()
+            }
+        )
+        .await,
+        CommandOutcome::Rejected {
+            error: CommandError::HistoryUnavailable
+        }
+    );
+    assert_eq!(s.orchestrator.session(), open, "opened again as it was");
+    s.history.fail(false);
+    turn(&mut s, "b").await;
+    s.sessions.flush().await;
+    assert_eq!(s.history.session(&open.id).unwrap().turns.len(), 2);
+}
+
+#[tokio::test]
+async fn a_failed_delete_keeps_the_turns_still_to_be_written() {
+    let mut s = setup(vec![says(&["un"])], FakeTools::new(&[]), false);
+    s.history.fail(true);
+    turn(&mut s, "a").await;
+    s.sessions.flush().await;
+    let past = s.orchestrator.session().id;
+    handle(&s.orchestrator, Command::ListenStop).await;
+
+    assert_eq!(
+        handle(
+            &s.orchestrator,
+            Command::HistoryDelete {
+                session_id: past.clone()
+            }
+        )
+        .await,
+        CommandOutcome::Rejected {
+            error: CommandError::HistoryUnavailable
+        }
+    );
+    // The disk is back: the turn that waited is written, not lost.
+    s.history.fail(false);
+    s.sessions.flush().await;
+    assert_eq!(s.history.session(&past).unwrap().turns[0].output, "un");
+}
+
+#[tokio::test]
+async fn a_conversation_deleted_while_it_is_resumed_stays_deleted() {
+    let mut s = setup(
+        vec![says(&["un"]), says(&["deux"]), says(&["trois"])],
+        FakeTools::new(&[]),
+        false,
+    );
+    turn(&mut s, "a").await;
+    let past = s.orchestrator.session().id;
+    handle(&s.orchestrator, Command::ListenStop).await;
+    // A write held, as on a slow disk: the resume's read waits behind it.
+    let release = s.history.hold_next_save();
+    turn(&mut s, "b").await;
+    let resume = {
+        let orchestrator = Arc::clone(&s.orchestrator);
+        let session_id = past.clone();
+        tokio::spawn(
+            async move { handle(&orchestrator, Command::HistoryResume { session_id }).await },
+        )
+    };
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    let delete = {
+        let orchestrator = Arc::clone(&s.orchestrator);
+        let session_id = past.clone();
+        tokio::spawn(
+            async move { handle(&orchestrator, Command::HistoryDelete { session_id }).await },
+        )
+    };
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    release.send(()).unwrap();
+    assert_eq!(resume.await.unwrap(), CommandOutcome::Accepted);
+    assert_eq!(delete.await.unwrap(), CommandOutcome::Accepted);
+
+    assert_ne!(s.orchestrator.session().id, past, "not left open");
+    turn(&mut s, "c").await;
+    s.sessions.flush().await;
+    assert_eq!(s.history.session(&past), None, "never recorded again");
+}

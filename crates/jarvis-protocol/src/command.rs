@@ -8,21 +8,22 @@ use crate::ids::{
     MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, SessionId, ToolCallId, TurnId,
 };
 use crate::memory::MemoryItem;
-use crate::model::{ModelHealth, ModelProfile};
-use crate::permission::{PermissionRequest, PermissionSettings, UserDecision};
+use crate::model::ModelProfile;
+use crate::permission::{PermissionSettings, UserDecision};
 use std::collections::BTreeMap;
 
 use crate::history::{HistoryCursor, PageSize, SessionSummary};
-use crate::notice::Notice;
 use crate::plugin::{PluginInfo, SettingValue};
 use crate::settings::{AudioDevice, CoreSettings};
 use crate::shortcut::{ShortcutAction, ShortcutStatus};
 use crate::theme::Theme;
 use crate::turn::Session;
-use crate::update::UpdateState;
-use crate::voice::{ListenState, VoiceHealth, VoiceMode};
+use crate::voice::VoiceMode;
 
 mod name;
+mod status;
+
+pub use status::CoreStatus;
 
 /// Commands accepted by the core (spec §6.7).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -480,39 +481,4 @@ pub enum CommandError {
         /// Version of the client.
         got: u32,
     },
-}
-
-/// Snapshot of the core, so a client can rebuild its state at any time.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[ts(export)]
-pub struct CoreStatus {
-    /// Listening state.
-    pub listen: ListenState,
-    /// Microphone mode.
-    pub voice_mode: VoiceMode,
-    /// `false` when the assistant's voice is cut (EF-14).
-    pub voice_output: bool,
-    /// Current conversation, if any.
-    pub session_id: Option<SessionId>,
-    /// Running turn, if any.
-    pub active_turn: Option<TurnId>,
-    /// Validation cards waiting for an answer.
-    pub pending_requests: Vec<PermissionRequest>,
-    /// Active model profile.
-    pub profile: ModelProfileId,
-    /// Model server state.
-    pub model: ModelHealth,
-    /// The theme in use.
-    pub theme: Theme,
-    /// Voice chain state; `None` until the voice reported one, while it
-    /// starts.
-    pub voice: Option<VoiceHealth>,
-    /// Where the update stands; `None` until an update service reports
-    /// (JAR-36): no check has run.
-    pub update: Option<UpdateState>,
-    /// Notices shown and not yet dismissed.
-    pub notices: Vec<Notice>,
-    /// Jarvis's voice plays (`speech.state`).
-    pub speaking: bool,
 }

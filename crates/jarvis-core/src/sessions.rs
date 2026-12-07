@@ -191,6 +191,10 @@ impl std::fmt::Debug for SessionManager {
     }
 }
 
+/// One turn to record, with its session as it stood: the turn shared with
+/// the session, not copied.
+type Write = (SessionHead, Arc<Turn>);
+
 /// The writes waiting, and whether a task is writing them.
 struct Writes {
     queue: Mutex<Queue>,
@@ -207,11 +211,36 @@ struct Queue {
     /// and only while the store fails; a turn dropped to bound it would be
     /// lost from the history for good (AGENTS.md, « A background write that
     /// fails is kept for a retry »).
-    waiting: VecDeque<(SessionHead, Arc<Turn>)>,
-    /// The sessions [`SessionManager::delete`] is deleting: a write of
-    /// theirs that fails meanwhile is dropped, not kept for a retry that
-    /// would record them again. One entry per delete under way.
-    deleting: Vec<SessionId>,
+    waiting: VecDeque<Write>,
+    /// The deletes under way ([`SessionManager::delete`]), each with the
+    /// writes of its session set aside: the ones waiting when it started,
+    /// then one that failed meanwhile, at its head (it was older). They are
+    /// dropped once the session is deleted, and put back at the head of
+    /// `waiting` when the delete fails, so a failed delete loses no turn
+    /// and a write never records a session being deleted.
+    deleting: Vec<(SessionId, Vec<Write>)>,
+}
+
+impl Queue {
+    /// Puts `write` back at the head, unless a newer version of its turn
+    /// was recorded meanwhile, which replaces it.
+    fn requeue(&mut self, write: Write) {
+        if !self
+            .waiting
+            .iter()
+            .any(|(_, queued)| queued.id == write.1.id)
+        {
+            self.waiting.push_front(write);
+        }
+    }
+
+    /// The writes set aside for the delete of `id`, if one is under way.
+    fn set_aside(&mut self, id: &SessionId) -> Option<&mut Vec<Write>> {
+        self.deleting
+            .iter_mut()
+            .find(|(deleting, _)| deleting == id)
+            .map(|(_, writes)| writes)
+    }
 }
 
 impl SessionManager {
@@ -304,10 +333,12 @@ impl SessionManager {
     }
 
     /// Deletes the recorded session `id` and its turns (`history.delete`);
-    /// `false` when it was never recorded. Its writes still waiting are
-    /// dropped, and the one being written, if any, ends first: no turn of
-    /// it is recorded again after the delete. The caller closes it first
-    /// when it is the open one: a turn recorded later would bring it back.
+    /// `false` when it was never recorded. Its writes still waiting are set
+    /// aside, and the one being written, if any, ends first: no turn of it
+    /// is recorded again after the delete. When the delete fails, the
+    /// writes set aside wait again, at the head, so no turn is lost. The
+    /// caller makes sure nothing records the session meanwhile: when it is
+    /// the open one, a turn recorded later would bring it back.
     ///
     /// # Errors
     ///
@@ -315,19 +346,31 @@ impl SessionManager {
     pub async fn delete(&self, id: SessionId) -> Result<bool, StoreError> {
         {
             let mut queue = self.writes.queue.lock();
-            queue.waiting.retain(|(session, _)| session.id != id);
-            queue.deleting.push(id.clone());
+            let (theirs, others): (VecDeque<_>, VecDeque<_>) = std::mem::take(&mut queue.waiting)
+                .into_iter()
+                .partition(|(session, _)| session.id == id);
+            queue.waiting = others;
+            queue.deleting.push((id.clone(), theirs.into()));
         }
         // The write under way, of this session or another, ends first.
         self.flush().await;
         let store = Arc::clone(&self.store);
         let target = id.clone();
-        let deleted = tokio::task::spawn_blocking(move || store.delete_session(&target))
-            .await
-            .unwrap_or_else(|err| Err(StoreError::Write(err.to_string())));
+        let deleted = blocking(move || store.delete_session(&target), StoreError::Write).await;
         let mut queue = self.writes.queue.lock();
-        if let Some(at) = queue.deleting.iter().position(|deleting| *deleting == id) {
-            queue.deleting.swap_remove(at);
+        if let Some(at) = queue
+            .deleting
+            .iter()
+            .position(|(deleting, _)| *deleting == id)
+        {
+            let (_, set_aside) = queue.deleting.swap_remove(at);
+            if deleted.is_err() {
+                // Back at the head, in their order: they were older than
+                // what waits now, and the next record or flush writes them.
+                for write in set_aside.into_iter().rev() {
+                    queue.requeue(write);
+                }
+            }
         }
         deleted
     }
@@ -365,11 +408,13 @@ async fn write_all(store: Arc<dyn SessionStore>, writes: Arc<Writes>) {
                     "cannot record the turn: tried again at the next record"
                 );
                 let mut queue = writes.queue.lock();
-                // A newer version recorded meanwhile replaces this one, and
-                // a session being deleted keeps none.
-                let newer = queue.waiting.iter().any(|(_, queued)| queued.id == turn.id);
-                if !newer && !queue.deleting.contains(&session.id) {
-                    queue.waiting.push_front((session, turn));
+                // A newer version recorded meanwhile replaces this one. A
+                // session being deleted gets it set aside instead: written
+                // again only if the delete fails.
+                let id = session.id.clone();
+                match queue.set_aside(&id) {
+                    Some(set_aside) => set_aside.insert(0, (session, turn)),
+                    None => queue.requeue((session, turn)),
                 }
                 // Under the lock that `record` takes, as when none is left.
                 writes.idle.send_replace(true);
@@ -388,7 +433,16 @@ async fn write_all(store: Arc<dyn SessionStore>, writes: Arc<Writes>) {
 async fn read<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, StoreError> + Send + 'static,
 ) -> Result<T, StoreError> {
+    blocking(work, StoreError::Read).await
+}
+
+/// Runs a call of the store on a blocking thread. A panic there is the
+/// call's failure, made by `failed`, not a panic of the caller.
+async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, StoreError> + Send + 'static,
+    failed: fn(String) -> StoreError,
+) -> Result<T, StoreError> {
     tokio::task::spawn_blocking(work)
         .await
-        .unwrap_or_else(|err| Err(StoreError::Read(err.to_string())))
+        .unwrap_or_else(|err| Err(failed(err.to_string())))
 }

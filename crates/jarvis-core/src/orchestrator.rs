@@ -67,6 +67,10 @@ pub struct Orchestrator {
     /// Held while a setting or the theme is recorded: one record at a
     /// time, each of the value in use.
     settings_write: tokio::sync::Mutex<()>,
+    /// Held by `history.resume` and `history.delete` from their check to
+    /// their change: a session deleted while it is resumed would be opened
+    /// again, and its next turn would record it back. Turns never take it.
+    history_change: tokio::sync::Mutex<()>,
 }
 
 impl std::fmt::Debug for Orchestrator {
@@ -120,6 +124,7 @@ impl Orchestrator {
             running: tokio::sync::Mutex::new(None),
             hush: Mutex::new(CancellationToken::new()),
             settings_write: tokio::sync::Mutex::new(()),
+            history_change: tokio::sync::Mutex::new(()),
         }
     }
 
@@ -333,11 +338,19 @@ impl Orchestrator {
     /// switch). With no turn running, still stops the voice: the end of an
     /// answer may still be playing.
     async fn interrupt_current(&self) {
+        drop(self.interrupt_held().await);
+    }
+
+    /// Interrupts whatever turn runs, as [`interrupt_current`](Self::interrupt_current)
+    /// does, and keeps the running lock: no turn starts until the caller,
+    /// which changes the session, drops it.
+    async fn interrupt_held(&self) -> tokio::sync::MutexGuard<'_, Option<Running>> {
         let mut running = self.running.lock().await;
         match running.take() {
             Some(current) => self.stop(current).await,
             None => self.voice.stop().await,
         }
+        running
     }
 
     /// Cancels a turn, stops the voice, and waits for the turn's end.

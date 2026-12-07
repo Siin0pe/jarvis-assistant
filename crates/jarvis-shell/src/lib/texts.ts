@@ -1,6 +1,7 @@
 // Every text the HUD shows, in one module: French for now, as the mockups;
 // English comes later by swapping this module (HUD rules, § 2).
 
+import type { SessionFailure } from "./history/session.svelte";
 import type { SettingsSection } from "./nav/screen";
 import type { OrbState } from "./orb/state";
 import type { ShortcutAction } from "./protocol/ShortcutAction";
@@ -361,7 +362,7 @@ export const texts = {
       unknown: "Cette conversation n'existe plus.",
       unavailable: "L'historique ne peut pas être modifié pour l'instant.",
       failed: "Jarvis n'a pas pu le faire. Réessaie dans un instant.",
-    } satisfies Record<"unknown" | "unavailable" | "failed", string>,
+    } satisfies Record<SessionFailure, string>,
   },
   settings: {
     functions: "Fonctions",

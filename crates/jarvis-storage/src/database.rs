@@ -22,8 +22,9 @@ use rusqlite_migration::{M, Migrations};
 use crate::error::Result;
 
 /// Schema migrations, oldest first.
-const MIGRATION_LIST: &[M<'static>] = &[M::up(
-    "CREATE TABLE sessions (
+const MIGRATION_LIST: &[M<'static>] = &[
+    M::up(
+        "CREATE TABLE sessions (
         id            TEXT PRIMARY KEY NOT NULL,
         profile       TEXT NOT NULL,
         preview       TEXT NOT NULL,
@@ -48,7 +49,11 @@ const MIGRATION_LIST: &[M<'static>] = &[M::up(
         source_session TEXT REFERENCES sessions (id) ON DELETE SET NULL,
         created_at_ms  INTEGER NOT NULL
     ) STRICT;",
-)];
+    ),
+    // A session's delete clears the source of its memory items
+    // (`ON DELETE SET NULL`): found by this index, not by a scan (JAR-157).
+    M::up("CREATE INDEX memory_by_source ON memory_items (source_session);"),
+];
 
 const MIGRATIONS: Migrations<'static> = Migrations::from_slice(MIGRATION_LIST);
 

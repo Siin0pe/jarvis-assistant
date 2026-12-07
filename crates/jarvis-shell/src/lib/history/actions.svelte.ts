@@ -5,17 +5,8 @@
 // its format (JAR-157): its button stays off.
 
 import type { Send } from "../bridge/send";
-import type { CommandOutcome } from "../protocol/CommandOutcome";
 import type { SessionId } from "../protocol/SessionId";
-import type { SessionFailure } from "./session.svelte";
-
-/** Why the core refused, or could not be asked. */
-function failureOf(outcome: CommandOutcome): SessionFailure | null {
-  if (outcome.status === "accepted") return null;
-  if (outcome.status === "rejected" && outcome.error.code === "unknown_session") return "unknown";
-  if (outcome.status === "rejected" && outcome.error.code === "history_unavailable") return "unavailable";
-  return "failed";
-}
+import { failureOf, type SessionFailure } from "./session.svelte";
 
 /** The actions on one conversation, and what happens once each is done. */
 export class SessionActions {
@@ -52,13 +43,23 @@ export class SessionActions {
     this.confirming = null;
   }
 
-  /** Deletes the conversation whose delete the user confirmed. */
-  async confirmDelete(): Promise<void> {
+  /**
+   * Deletes the conversation whose delete the user confirmed. One the core
+   * does not know (deleted from another window) leaves the list too.
+   * Returns whether it left.
+   */
+  async confirmDelete(): Promise<boolean> {
     const id = this.confirming;
-    if (id === null) return;
+    if (id === null) return false;
     const deleted = await this.#run({ type: "history.delete", sessionId: id });
     this.confirming = null;
-    if (deleted) this.done.deleted(id);
+    // A conversation the core no longer has is gone all the same.
+    if (deleted || this.failure === "unknown") {
+      this.failure = null;
+      this.done.deleted(id);
+      return true;
+    }
+    return false;
   }
 
   /** Another conversation is open: what was asked about the last one is dropped. */
@@ -73,7 +74,8 @@ export class SessionActions {
     this.failure = null;
     let failure: SessionFailure | null;
     try {
-      failure = failureOf(await this.send(command));
+      const outcome = await this.send(command);
+      failure = outcome.status === "accepted" ? null : failureOf(outcome);
     } catch (e: unknown) {
       console.error(`${command.type} did not reach the core`, e);
       failure = "failed";
