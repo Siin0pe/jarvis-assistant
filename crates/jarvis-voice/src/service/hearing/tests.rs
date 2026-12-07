@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use jarvis_protocol::{Lang, TurnId, VoiceEvent};
 
-use super::super::listening::vad_settings;
+use super::super::config::vad_settings;
 use super::{Hearing, Read};
 use crate::echo::{EchoFilter, EchoSettings};
 use crate::speech::{SpeechDetector, SpeechDetectorSettings};

@@ -20,69 +20,28 @@
 //! it above other programs as it does (ADR-0035).
 
 use std::sync::Arc;
-use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::sync::mpsc::{Receiver, RecvTimeoutError};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use jarvis_protocol::{Lang, VoiceEvent, VoiceHealth, VoiceMode};
 use tokio::sync::mpsc::UnboundedSender;
 
-use super::control::{self, Command, Gate, Wanted};
+use super::config::{ECHO_TAIL, READ_EVERY, capture_settings, detector_settings, vad_settings};
+use super::control::{Command, Gate, Wanted};
 use super::events;
 use super::hearing::{Hearing, Read};
 use super::ports::{ListeningParts, LoadRecognizer, VoiceStartError, WakeWord};
 use crate::aec::{CancellerSettings, EchoCanceller, ReferenceReader};
-use crate::capture::{AudioBackend, AudioCapture, CaptureError, CaptureSettings};
+use crate::capture::{AudioBackend, AudioCapture, CaptureError};
 use crate::echo::{EchoFilter, EchoSettings};
 use crate::levels::{InputMeter, Levels};
-use crate::silero::SileroVadSettings;
-use crate::speech::{SpeechDetector, SpeechDetectorSettings, SpeechEvent};
+use crate::speech::{SpeechDetector, SpeechEvent};
 use crate::stt::EndpointSettings;
 use crate::vad::Vad;
-
-/// How often the thread reads the microphone: one speech detection frame,
-/// [`FRAME_SAMPLES`](crate::FRAME_SAMPLES) at [`SAMPLE_RATE`](crate::SAMPLE_RATE).
-const READ_EVERY: Duration = Duration::from_millis(32);
-
-/// Audio the capture ring holds while the thread is busy (a transcription,
-/// JAR-96): past it, the newest audio is dropped and counted.
-const CAPTURE_BUFFER: Duration = Duration::from_secs(1);
-
-/// Audio kept before a detected start (ADR-0033).
-const PRE_SPEECH: Duration = Duration::from_millis(1_200);
-
-/// How long the echo canceller runs after the last sample Jarvis played:
-/// 1.1 s, proposed in ADR-0036 (AEC3's delay reach and a living room's
-/// reverberation, `AGENTS.md`'s numbers table).
-const ECHO_TAIL: Duration = Duration::from_millis(1_100);
-
-/// Silero VAD's settings (ADR-0033, the bench of JAR-84): the detector's,
-/// and the delays the end of an utterance accounts for.
-pub(super) fn vad_settings() -> SileroVadSettings {
-    SileroVadSettings {
-        threshold: 0.5,
-        min_silence: Duration::from_millis(500),
-        min_speech: Duration::from_millis(250),
-        max_speech: Duration::from_secs(20),
-        threads: 1,
-    }
-}
-
-/// The detector's history holds the longest utterance read back: the
-/// audio before it, the longest speech, the silence that ends it, and the
-/// audio read since, at most the capture ring after a busy moment. So an
-/// utterance is always read back whole.
-fn detector_settings() -> SpeechDetectorSettings {
-    let vad = vad_settings();
-    SpeechDetectorSettings {
-        history: PRE_SPEECH + vad.max_speech + vad.min_silence + CAPTURE_BUFFER,
-        pre_speech: PRE_SPEECH,
-    }
-}
 
 /// The running listening thread. Dropping it ends the thread at its next
 /// frame, and the microphone with it.
 pub(super) struct Listening {
-    commands: Sender<Command>,
     /// The microphones, for `input_devices`.
     audio: Arc<dyn AudioBackend>,
 }
@@ -104,26 +63,28 @@ pub(super) struct Start {
     /// What the loudspeaker plays, for the echo canceller; `None` without
     /// a voice.
     pub(super) reference: Option<ReferenceReader>,
-    /// The thread's command queue ([`commands`]).
-    pub(super) commands: (Sender<Command>, Receiver<Command>),
+    /// The thread's command queue, filled by the client.
+    pub(super) commands: Receiver<Command>,
 }
 
 impl Listening {
-    /// Opens the microphone, unless muted, then starts the thread, with
-    /// or without a microphone: a missing one comes back as the error
-    /// beside the thread, and a later command (a mode, a device) opens it
-    /// again.
+    /// Starts the thread, which loads the recognizer, then opens the
+    /// microphone, unless muted; returns once it did, so the voice is
+    /// `ready` only when Jarvis hears. With or without a microphone or a
+    /// recognizer: what is missing comes back as the health beside the
+    /// thread (the microphone first), and a later command (a mode, a
+    /// device) opens the microphone again.
     pub(super) fn start(
         parts: ListeningParts,
         start: Start,
         levels: &Levels,
         events: UnboundedSender<VoiceEvent>,
-    ) -> Result<(Self, Option<CaptureError>), VoiceStartError> {
+    ) -> Result<(Self, Option<VoiceHealth>), VoiceStartError> {
         let Start {
             wanted,
             speech_ready,
             reference,
-            commands: (commands, received),
+            commands,
         } = start;
         let detector = SpeechDetector::new(parts.vad, &detector_settings())
             .map_err(|error| VoiceStartError::Thread(error.to_string()))?;
@@ -131,17 +92,6 @@ impl Listening {
             mode: wanted.mode,
             listen: wanted.listen,
             pressed: false,
-        };
-        let (capture, missing) = if gate.mode == VoiceMode::Muted {
-            (None, None)
-        } else {
-            match AudioCapture::start(
-                parts.audio.as_ref(),
-                &capture_settings(wanted.device.clone()),
-            ) {
-                Ok(capture) => (Some(capture), None),
-                Err(error) => (None, Some(error)),
-            }
         };
         let canceller = reference.map(|reference| {
             let mut canceller =
@@ -155,6 +105,11 @@ impl Listening {
         let meter = levels.input_meter();
         let recognizer = parts.recognizer;
         let lang = wanted.lang;
+        // The microphone opens once the recognizer has loaded (Nemotron:
+        // 17.5 s on the reference machine), and the start waits for it:
+        // opened before, nothing read it meanwhile and the first request
+        // was lost while `voice.health` said `ready` (JAR-139).
+        let (opened, open) = std::sync::mpsc::sync_channel(1);
         std::thread::Builder::new()
             .name("jarvis-listen".to_owned())
             .spawn(move || {
@@ -162,7 +117,7 @@ impl Listening {
                 let mut thread = Thread {
                     audio,
                     device,
-                    capture,
+                    capture: None,
                     canceller,
                     detector,
                     hearing: None,
@@ -170,34 +125,47 @@ impl Listening {
                     meter,
                     gate,
                     speech_ready,
+                    unheard: None,
+                    started: false,
                     events,
                 };
+                // Without a recognizer, requests are typed: the HUD says why.
                 match recognizer.map(|load| hearing(load, lang)) {
                     Some(Ok(hearing)) => thread.hearing = Some(hearing),
-                    // Requests are typed meanwhile: the HUD says why.
-                    Some(Err(reason)) => thread.report(VoiceHealth::Failed { reason }),
+                    Some(Err(reason)) => thread.unheard = Some(VoiceHealth::Failed { reason }),
                     None => {}
                 }
-                thread.run(&received);
+                // What the core asked during the load (a mute, another
+                // microphone, the sentences said) before the microphone
+                // opens: a mute during the load never opens it.
+                while let Ok(command) = commands.try_recv() {
+                    thread.apply(command);
+                }
+                thread.started = true;
+                let missing = if thread.gate.mode == VoiceMode::Muted {
+                    None
+                } else {
+                    thread.try_open().err()
+                };
+                // The microphone first, then the recognizer.
+                let health = missing
+                    .map(|missing| missing.health())
+                    .or_else(|| thread.unheard.clone());
+                if opened.send(health).is_err() {
+                    tracing::debug!("the voice start stopped waiting for the microphone");
+                }
+                thread.run(&commands);
             })
             .map_err(|error| VoiceStartError::Thread(error.to_string()))?;
-        Ok((
-            Self {
-                commands,
-                audio: parts.audio,
-            },
-            missing,
-        ))
+        let health = open.recv().map_err(|_thread_ended| {
+            VoiceStartError::Thread("the listening thread ended while it started".to_owned())
+        })?;
+        Ok((Self { audio: parts.audio }, health))
     }
 
     /// The microphones.
     pub(super) fn audio(&self) -> Arc<dyn AudioBackend> {
         Arc::clone(&self.audio)
-    }
-
-    /// Sends `command` to the thread.
-    pub(super) fn send(&self, command: Command) {
-        control::send(&self.commands, command);
     }
 }
 
@@ -211,13 +179,6 @@ fn hearing(load: LoadRecognizer, lang: Lang) -> Result<Hearing, String> {
     let filter = EchoFilter::new(EchoSettings::default()).map_err(|error| failed(&error))?;
     let settings = EndpointSettings::with_detector(&vad_settings());
     Hearing::new(engine, &settings, filter, lang).map_err(|error| failed(&error))
-}
-
-fn capture_settings(device: Option<String>) -> CaptureSettings {
-    CaptureSettings {
-        device,
-        buffer: CAPTURE_BUFFER,
-    }
 }
 
 struct Thread {
@@ -234,10 +195,22 @@ struct Thread {
     meter: InputMeter,
     gate: Gate,
     speech_ready: bool,
+    /// Why requests are not heard: the recognizer did not load.
+    unheard: Option<VoiceHealth>,
+    /// The start is over: a command may open the microphone.
+    started: bool,
     events: UnboundedSender<VoiceEvent>,
 }
 
 impl Thread {
+    /// Opens the microphone.
+    fn try_open(&mut self) -> Result<(), CaptureError> {
+        let capture =
+            AudioCapture::start(self.audio.as_ref(), &capture_settings(self.device.clone()))?;
+        self.capture = Some(capture);
+        Ok(())
+    }
+
     fn run(&mut self, commands: &Receiver<Command>) {
         // Jarvis may have spoken while the recognizer loaded.
         self.restart_canceller();
@@ -388,7 +361,7 @@ impl Thread {
             if self.capture.take().is_some() {
                 self.end_audio();
             }
-        } else if self.capture.is_none() {
+        } else if self.capture.is_none() && self.started {
             self.open();
         }
         if !self.gate.hears_wake()
@@ -415,11 +388,11 @@ impl Thread {
     /// Opens the microphone again: after a mute, a change of microphone, or
     /// once it was lost (at the next command).
     fn open(&mut self) {
-        match AudioCapture::start(self.audio.as_ref(), &capture_settings(self.device.clone())) {
-            Ok(capture) => {
-                self.capture = Some(capture);
+        match self.try_open() {
+            Ok(()) => {
                 self.restart_canceller();
-                self.report(VoiceHealth::Ready);
+                // Without a recognizer the voice is still not ready.
+                self.report(self.unheard.clone().unwrap_or(VoiceHealth::Ready));
             }
             Err(error) => self.report(error.health()),
         }
@@ -469,31 +442,4 @@ fn epoch_ms() -> u64 {
         .map_or(0, |elapsed| {
             u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX)
         })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_thread_reads_once_a_frame() {
-        assert_eq!(
-            READ_EVERY.as_micros(),
-            crate::vad::FRAME_SAMPLES as u128 * 1_000_000 / u128::from(crate::vad::SAMPLE_RATE)
-        );
-    }
-
-    #[test]
-    fn the_history_holds_the_longest_utterance_and_what_was_read_after_it() {
-        let settings = detector_settings();
-        assert_eq!(
-            settings.history,
-            Duration::from_millis(1_200 + 20_000 + 500 + 1_000)
-        );
-    }
-
-    #[test]
-    fn the_detector_settings_are_valid() {
-        vad_settings().check().unwrap();
-    }
 }

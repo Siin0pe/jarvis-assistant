@@ -38,6 +38,26 @@ filter = 'binary_id(jarvis-voice::stt_model) | binary_id(jarvis-voice::short_wor
 slow-timeout = { period = "30s", terminate-after = 3 }
 test-group = "speech-recognition-model"
 
+# The recette of the whole voice chain on files (JAR-139), local only:
+# Jarvis assembled on the real models and a room that plays clips in real
+# time. Each test loads every model of the voice (Nemotron alone takes
+# 17.5 s under load), then plays its clips and the answers at the pace of
+# speech. The scenario of the ticket took 34 s on the reference machine with
+# the models in the page cache, about 50 s with Nemotron read from disk: 4
+# periods of 30 s, proposed (JAR-139). The synthetic corpus (40
+# requests, about 20 min) and the 30 min of background speech that count
+# false wakes are measures, not checks: 90 periods, proposed. One at a
+# time, and never beside the recognition tests: they share the cores.
+[[profile.default.overrides]]
+filter = 'binary_id(jarvis-shell::voice_chain) & test(=a_request_its_follow_up_and_a_stop_go_through_the_real_chain)'
+slow-timeout = { period = "30s", terminate-after = 4 }
+test-group = "speech-recognition-model"
+
+[[profile.default.overrides]]
+filter = 'binary_id(jarvis-shell::voice_chain)'
+slow-timeout = { period = "30s", terminate-after = 90 }
+test-group = "speech-recognition-model"
+
 # The ignored Pocket TTS tests (JAR-128), local only, load a 225 MB model
 # each and compute speech on every core: one at a time, 3 periods of 30 s
 # under the load of other builds on the reference machine.
