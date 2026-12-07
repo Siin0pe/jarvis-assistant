@@ -14,6 +14,11 @@
 //! the buffer still plays, as it would on a device whose buffer is not
 //! flushed. The silence after `tts.stop()` thus counts the queue's reaction
 //! and the buffer's length.
+//!
+//! A bench reads the device, not its own clock: whether a speech is still
+//! being written into it ([`PacedDevice::is_fed`]), even while a late
+//! writer lets the buffer run dry, and when it has played everything
+//! written ([`PacedDevice::wait_played`]), however late its render thread.
 
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -40,6 +45,15 @@ struct Shared {
     last_sound_ns: AtomicU64,
     /// Periods the render thread was too late to render.
     underruns: AtomicU64,
+    /// Whether an output is writing a speech into the buffer.
+    fed: AtomicBool,
+    /// Periods rendered, counted once `last_sound_ns` holds what each
+    /// played.
+    rendered: AtomicU64,
+    /// How long the render thread sleeps before its next period, once: the
+    /// system leaving it asleep. Nanoseconds; 0 for none.
+    #[cfg(test)]
+    late_render_ns: AtomicU64,
     /// Ends the render thread.
     closed: AtomicBool,
 }
@@ -85,6 +99,10 @@ impl PacedDevice {
             origin: Instant::now(),
             last_sound_ns: AtomicU64::new(0),
             underruns: AtomicU64::new(0),
+            fed: AtomicBool::new(false),
+            rendered: AtomicU64::new(0),
+            #[cfg(test)]
+            late_render_ns: AtomicU64::new(0),
             closed: AtomicBool::new(false),
         });
         let render = Arc::clone(&shared);
@@ -105,6 +123,8 @@ impl PacedDevice {
         DeviceOutput {
             shared: Arc::clone(&self.shared),
             sample_rate: self.sample_rate,
+            #[cfg(test)]
+            late: None,
         }
     }
 
@@ -112,6 +132,39 @@ impl PacedDevice {
     #[must_use]
     pub fn underruns(&self) -> u64 {
         self.shared.underruns.load(Ordering::Relaxed)
+    }
+
+    /// Whether an output is still writing a speech into the device: true
+    /// from the start of [`DeviceOutput::play`] to its return. Its buffer
+    /// may have run dry meanwhile, when the system left the writing thread
+    /// waiting longer than the buffer lasts: the speech is still under way,
+    /// starved, not over.
+    #[must_use]
+    pub fn is_fed(&self) -> bool {
+        self.shared.fed.load(Ordering::Acquire)
+    }
+
+    /// Waits until the device has played everything written into it:
+    /// its buffer is empty and a period was rendered since, so
+    /// [`last_sound`](Self::last_sound) is final. Polled every millisecond,
+    /// for a bench. Call it once nothing writes any more.
+    ///
+    /// Returns false when `timeout` passed first.
+    #[must_use]
+    pub fn wait_played(&self, timeout: Duration) -> bool {
+        let deadline = Instant::now() + timeout;
+        let mut emptied = None;
+        while Instant::now() < deadline {
+            let rendered = self.shared.rendered.load(Ordering::Acquire);
+            match emptied {
+                Some(at) if rendered > at => return true,
+                Some(_) => {}
+                None if self.shared.buffer.lock().is_empty() => emptied = Some(rendered),
+                None => {}
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        false
     }
 
     /// When the last non-zero sample ended, if any sounded yet.
@@ -144,6 +197,11 @@ fn render_loop(shared: &Shared, sample_rate: u32) {
     let scheduled = |index: u64| start + CALLBACK_PERIOD * u32::try_from(index).unwrap_or(u32::MAX);
     let mut index = 0_u64;
     while !shared.closed.load(Ordering::Acquire) {
+        #[cfg(test)]
+        match shared.late_render_ns.swap(0, Ordering::AcqRel) {
+            0 => {}
+            ns => std::thread::sleep(Duration::from_nanos(ns)),
+        }
         let now = Instant::now();
         // Late by whole periods: those were played as silence.
         let behind = now.saturating_duration_since(scheduled(index)).as_micros()
@@ -175,6 +233,7 @@ fn render_loop(shared: &Shared, sample_rate: u32) {
                 .max(1);
             shared.last_sound_ns.store(ns, Ordering::Release);
         }
+        shared.rendered.fetch_add(1, Ordering::Release);
         index += 1;
         std::thread::sleep(scheduled(index).saturating_duration_since(Instant::now()));
     }
@@ -185,6 +244,72 @@ fn render_loop(shared: &Shared, sample_rate: u32) {
 pub struct DeviceOutput {
     shared: Arc<Shared>,
     sample_rate: u32,
+    /// A thread the system leaves asleep once some speech is written.
+    #[cfg(test)]
+    late: Option<Late>,
+}
+
+/// Once `after` samples of a speech are written, `thread` sleeps
+/// `duration` more than it meant to, once.
+#[cfg(test)]
+#[derive(Debug, Clone, Copy)]
+struct Late {
+    after: usize,
+    duration: Duration,
+    thread: Sleeper,
+}
+
+/// Which thread of the device sleeps late.
+#[cfg(test)]
+#[derive(Debug, Clone, Copy)]
+enum Sleeper {
+    /// The thread that writes into the buffer: the buffer may run dry.
+    Writer,
+    /// The render thread: the buffer plays later.
+    Render,
+}
+
+#[cfg(test)]
+impl DeviceOutput {
+    /// This output, whose writing thread sleeps `late` between two looks
+    /// once `after` of a speech is written.
+    pub(crate) fn waking_late(self, after: Duration, late: Duration) -> Self {
+        self.late(after, late, Sleeper::Writer)
+    }
+
+    /// This output, whose device's render thread sleeps `late` before a
+    /// period once `after` of a speech is written.
+    pub(crate) fn rendering_late(self, after: Duration, late: Duration) -> Self {
+        self.late(after, late, Sleeper::Render)
+    }
+
+    fn late(mut self, after: Duration, duration: Duration, thread: Sleeper) -> Self {
+        self.late = Some(Late {
+            after: samples_in(after, self.sample_rate),
+            duration,
+            thread,
+        });
+        self
+    }
+
+    /// How long the writer waits between two looks once `written` samples
+    /// are in, and the render thread's lateness set when it is due.
+    fn wait_after(&mut self, written: usize, wait: Duration) -> Duration {
+        match self.late {
+            Some(late) if written >= late.after => {
+                self.late = None;
+                match late.thread {
+                    Sleeper::Writer => late.duration,
+                    Sleeper::Render => {
+                        let ns = u64::try_from(late.duration.as_nanos()).unwrap_or(u64::MAX);
+                        self.shared.late_render_ns.store(ns, Ordering::Release);
+                        wait
+                    }
+                }
+            }
+            _ => wait,
+        }
+    }
 }
 
 impl AudioOutput for DeviceOutput {
@@ -195,6 +320,8 @@ impl AudioOutput for DeviceOutput {
                 speech.sample_rate, self.sample_rate
             )));
         }
+        self.shared.fed.store(true, Ordering::Release);
+        let _fed = Fed(&self.shared.fed);
         let mut rest = speech.samples.as_slice();
         // Half a period between two looks at the buffer: `stop` is checked
         // every 5 ms of audio, within the port's 10 ms.
@@ -210,10 +337,21 @@ impl AudioOutput for DeviceOutput {
                 rest = &rest[take..];
             }
             if !rest.is_empty() {
+                #[cfg(test)]
+                let wait = self.wait_after(speech.samples.len() - rest.len(), wait);
                 std::thread::sleep(wait);
             }
         }
         Ok(())
+    }
+}
+
+/// Clears the device's `fed` flag when `play` returns, whichever way.
+struct Fed<'a>(&'a AtomicBool);
+
+impl Drop for Fed<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
     }
 }
 

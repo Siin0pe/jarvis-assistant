@@ -41,9 +41,13 @@ pub struct StopPlan {
 pub struct StopTrial {
     /// When the stop came after the answer's first sound, in seconds.
     pub after_first_sound_seconds: f64,
-    /// Whether sound was still coming out when `stop` was called: false
-    /// when the stop fell in a gap between two sentences (or after the
-    /// answer's end), where there was nothing to cut.
+    /// Whether a sentence was still sounding when `stop` was called: the
+    /// device sounded after the call, or a sentence was still being written
+    /// into it ([`PacedDevice::is_fed`]: a playback thread the system left
+    /// waiting longer than the device's buffer lets it run dry, and the
+    /// device is silent for a moment inside the sentence). False when the
+    /// stop fell in a gap between two sentences (or after the answer's
+    /// end), where there was nothing to cut.
     pub sounding: bool,
     /// From the call to `stop` to the end of the last non-zero sample
     /// rendered, in milliseconds; 0 when nothing was sounding.
@@ -141,15 +145,23 @@ fn run_stops(
         let first_sound = wait_for_sound(device, sounded_before, trial, plan.timeout)?;
         let after = stop_after(trial, plan.earliest, plan.latest);
         std::thread::sleep((first_sound + after).saturating_duration_since(Instant::now()));
+        let fed = device.is_fed();
         let stopped_at = Instant::now();
         speaker.stop();
         let ended_at = wait_for(&heard, &turn_id, Awaited::Ended, trial, plan.timeout)?;
-        // What is left in the device's buffer plays out: wait for it, and
-        // more, before reading the end of the sound.
-        std::thread::sleep(plan.device_buffer + Duration::from_millis(200));
+        // What is left in the device's buffer plays out: wait until the
+        // device has played it, never for a fixed time, which a render
+        // thread left asleep on a loaded machine outlasts.
+        if !device.wait_played(plan.timeout) {
+            return Err(StopError::Timeout {
+                trial,
+                event: "device played out",
+                timeout: plan.timeout,
+            });
+        }
         let last_sound = device.last_sound();
         speaker.end_turn(turn_id)?;
-        let sounding = last_sound.is_some_and(|end| end > stopped_at);
+        let sounding = fed || last_sound.is_some_and(|end| end > stopped_at);
         let silence = last_sound.map_or(Duration::ZERO, |end| {
             end.saturating_duration_since(stopped_at)
         });
@@ -343,6 +355,69 @@ mod tests {
             .trials;
         assert!(trials[0].sounding, "{:?}", trials[0]);
         assert!(trials[0].silence_ms < 700.0, "{:?}", trials[0]);
+    }
+
+    #[test]
+    fn a_stop_while_the_device_starves_mid_sentence_is_in_sound() {
+        // The playback thread writes 0.2 s of a 2.1 s sentence, then sleeps
+        // 0.6 s between two looks: the 20 ms buffer runs dry and the device
+        // is silent from about 0.2 s. The stop falls at 0.45 s, 0.25 s
+        // from the start of the stall and 0.35 s from its end, inside a
+        // sentence still under way. Read from the
+        // device's sound alone, it fell in a gap (macOS CI, three times:
+        // stops 0.21 to 0.36 s into a sentence, `sounding: false`).
+        let answers = [answer(&["Vingt caractères ici."])];
+        let settings = SpeakerSettings {
+            min_sentence_chars: 0,
+        };
+        let mut plan = plan(1);
+        plan.earliest = Duration::from_millis(450);
+        plan.latest = plan.earliest;
+        let device = PacedDevice::start(FAKE_SAMPLE_RATE, plan.device_buffer).unwrap();
+        let output = Box::new(
+            device
+                .output()
+                .waking_late(Duration::from_millis(200), Duration::from_millis(600)),
+        );
+        let engine = tone(Duration::from_millis(5));
+        let trials = run_stops(engine, &device, output, &answers, &settings, &plan)
+            .unwrap()
+            .trials;
+        assert!(trials[0].sounding, "{:?}", trials[0]);
+        // Once the playback thread wakes, it sees the stop and writes
+        // nothing more: without the stop, 1.9 s of the sentence would
+        // still sound after its stall.
+        assert!(trials[0].silence_ms < 700.0, "{:?}", trials[0]);
+    }
+
+    #[test]
+    fn the_sound_left_in_the_buffer_counts_even_when_the_device_plays_it_late() {
+        // The render thread sleeps 0.6 s from about 0.3 s (once 0.3 s of
+        // the sentence is written, 20 ms ahead of it), so the 20 ms left in
+        // the buffer at the stop (0.45 s) plays from about 0.9 s, past the
+        // 220 ms the measure once slept after `tts.ended`: read then, the
+        // device's last sound was before the stop and the silence 0.
+        let answers = [answer(&["Vingt caractères ici."])];
+        let settings = SpeakerSettings {
+            min_sentence_chars: 0,
+        };
+        let mut plan = plan(1);
+        plan.earliest = Duration::from_millis(450);
+        plan.latest = plan.earliest;
+        let device = PacedDevice::start(FAKE_SAMPLE_RATE, plan.device_buffer).unwrap();
+        let output = Box::new(
+            device
+                .output()
+                .rendering_late(Duration::from_millis(300), Duration::from_millis(600)),
+        );
+        let engine = tone(Duration::from_millis(5));
+        let trial = run_stops(engine, &device, output, &answers, &settings, &plan)
+            .unwrap()
+            .trials[0];
+        assert!(trial.sounding, "{trial:?}");
+        // The buffer's sound ends at least 0.4 s after the stop: from 0.45
+        // s to the render thread's wake at 0.9 s, at the earliest.
+        assert!(trial.silence_ms >= 400.0, "{trial:?}");
     }
 
     #[test]
