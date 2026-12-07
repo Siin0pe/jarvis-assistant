@@ -137,4 +137,28 @@ describe("PopupFrame", () => {
     expect(frame({ placement: "side" }).querySelectorAll(".corner")).toHaveLength(4);
     expect(frame({ placement: "orb" }).querySelectorAll(".corner")).toHaveLength(0);
   });
+
+  it("puts the close button and the privacy line in its aside panel, at the center", () => {
+    const root = frame({
+      placement: "center",
+      privacy: "Seule la recherche est sortie.",
+      aside: { title: "Sources", subtitle: "Recherche : x", content: text("liste") },
+    });
+    const dialog = find<HTMLDialogElement>(root, "dialog");
+    expect(dialog.classList.contains("split")).toBe(true);
+    const aside = find(root, "section.aside");
+    expect(aside.getAttribute("aria-labelledby")).toBe(find(aside, "h3").id);
+    expect(find(aside, "h3").textContent).toBe("Sources");
+    expect(find(aside, "button.close")).toBeTruthy();
+    expect(aside.lastElementChild?.textContent).toBe("Seule la recherche est sortie.");
+    expect(dialog.getAttribute("aria-describedby")).toBe(aside.lastElementChild?.id);
+    expect(find(root, "section.main h2").textContent).toBe("Jarvis a modifié jest.config.js");
+    expect(root.querySelectorAll("button.close")).toHaveLength(1);
+  });
+
+  it("ignores an aside away from the center", () => {
+    const root = frame({ placement: "orb", aside: { title: "Sources", content: text("liste") } });
+    expect(root.querySelector("section.aside")).toBeNull();
+    expect(find(root, "dialog").classList.contains("split")).toBe(false);
+  });
 });

@@ -36,6 +36,10 @@ tauri.workspace = true
 # `@tauri-apps/plugin-global-shortcut` in the HUD (ADR-0011 aligns them
 # only when both are present).
 tauri-plugin-global-shortcut = "2.4.1"
+# The links of a popup (a web search's sources, JAR-161) open in the
+# system's browser, never in the webview; `capabilities/default.json` lets
+# it open http(s) addresses only, with the default program.
+tauri-plugin-opener = "2.7.3"
 parking_lot.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync"] }
 # The HUD's event feeds are cancelled by their owner (JAR-137).
