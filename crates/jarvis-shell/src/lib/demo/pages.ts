@@ -17,6 +17,7 @@ import OrbStatesDemo from "./orb/OrbStatesDemo.svelte";
 import ReducedDemo from "./ReducedDemo.svelte";
 import SettingsDemo from "./SettingsDemo.svelte";
 import SettingsMissingDemo from "./SettingsMissingDemo.svelte";
+import SettingsVoiceDemo from "./SettingsVoiceDemo.svelte";
 import TokensPage from "./TokensPage.svelte";
 
 /** Demo pages, by `?demo=` name. */
@@ -32,6 +33,8 @@ export const demoPages: Partial<Record<string, Component>> = {
   // The settings: a model switch, and a section waiting for its core (JAR-150).
   settings: SettingsDemo,
   settings_missing: SettingsMissingDemo,
+  // The voice column's settings changing (JAR-151).
+  settings_voice: SettingsVoiceDemo,
   // The design tokens, in both themes (JAR-132).
   tokens: TokensPage,
   // The full screen on a replayed fixture: `&fixture=<name>` (JAR-143).

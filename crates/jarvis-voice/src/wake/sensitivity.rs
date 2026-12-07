@@ -128,9 +128,16 @@ impl SharedSensitivity {
     }
 
     /// Applies `wake_threshold` from the settings, for `VoiceLink::configure`:
-    /// at start and on each `settings.changed`, with no restart.
+    /// at start and on each `settings.changed`, with no restart. With
+    /// `wake_word` off the sensitivity is 0, where nothing wakes Jarvis, and
+    /// the setting kept in `wake_threshold` comes back when it is on again.
     pub fn configure(&self, settings: &CoreSettings) {
-        self.set(WakeSensitivity::new(settings.wake_threshold));
+        let setting = if settings.wake_word {
+            settings.wake_threshold
+        } else {
+            0
+        };
+        self.set(WakeSensitivity::new(setting));
     }
 }
 
@@ -202,5 +209,24 @@ mod tests {
             ..CoreSettings::default()
         });
         assert_eq!(listener.get().setting(), 35, "from wake_threshold");
+    }
+
+    #[test]
+    fn the_wake_word_off_wakes_nothing_and_keeps_its_setting() {
+        let shared = SharedSensitivity::new(WakeSensitivity::default());
+        let off = CoreSettings {
+            wake_word: false,
+            wake_threshold: 100,
+            ..CoreSettings::default()
+        };
+        shared.configure(&off);
+        for stage in [Model, Verifier] {
+            assert!(!shared.get().wakes(stage, 1.0), "off: nothing wakes");
+        }
+        shared.configure(&CoreSettings {
+            wake_word: true,
+            ..off
+        });
+        assert_eq!(shared.get().setting(), 100, "back on, at its setting");
     }
 }

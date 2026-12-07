@@ -14,6 +14,7 @@ mod reduced;
 mod script;
 mod states;
 mod turns;
+mod voice_settings;
 
 pub use answers::{answer_stream, long_answer, typed_stop};
 pub use cards::{permission_command, permission_untrusted};
@@ -26,6 +27,7 @@ pub use states::{
     core_states, listening, orb_cycle, paused, rest, speaking, telemetry, thinking, tool_turn,
 };
 pub use turns::{failed_turn, full_turn, interrupted_turn, permission_ask};
+pub use voice_settings::voice_settings;
 
 /// Every scenario, by fixture name.
 #[must_use]
@@ -58,6 +60,7 @@ pub fn all() -> Vec<(&'static str, Vec<EventEnvelope>)> {
         ("bubble_states", bubble_states()),
         ("notice_stack", notice_stack()),
         ("profile_switch", profile_switch()),
+        ("voice_settings", voice_settings()),
     ]
 }
 

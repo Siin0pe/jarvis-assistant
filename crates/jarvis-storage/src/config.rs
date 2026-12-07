@@ -387,6 +387,19 @@ reducedMotion = false
     }
 
     #[test]
+    fn reads_a_config_saved_before_the_wake_word_switch() {
+        // A file saved before JAR-151 has no `wakeWord`: the name wakes
+        // Jarvis. One that turns it off keeps it off.
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("config.toml");
+        fs::write(&path, "[settings]\nwakeThreshold = 35\n").unwrap();
+        assert!(Config::load(&path).unwrap().settings.wake_word);
+
+        fs::write(&path, "[settings]\nwakeWord = false\n").unwrap();
+        assert!(!Config::load(&path).unwrap().settings.wake_word);
+    }
+
+    #[test]
     fn reads_a_config_saved_before_the_shortcuts() {
         // A file saved before JAR-109 has no `shortcuts`; one edited by
         // hand may hold some of them only.

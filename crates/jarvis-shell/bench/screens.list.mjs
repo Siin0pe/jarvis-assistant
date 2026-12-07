@@ -234,7 +234,7 @@ export default [
     demo: "settings",
     t: 0,
     mockup: { board: "03-reglages.png", x: 0, y: 776, width: 1223, height: 764 },
-    tickets: ["JAR-150"],
+    tickets: ["JAR-150", "JAR-151"],
   },
   {
     // A switch from Standard to Léger: the server restarts (`model.health`),
@@ -246,6 +246,17 @@ export default [
     t: 2000,
     animation: { fromMs: 500, durationMs: 5000, fps: 15 },
     tickets: ["JAR-150"],
+  },
+  {
+    // The voice column (JAR-151): the sensitivity moves from 50 to 70, waking
+    // on the name goes off (the slider is disabled, kept at 70) and on, then
+    // the voice is cut and given back, each from the core's events.
+    name: "settings-voice",
+    title: "Réglages · Voix : sensibilité, réveil coupé, voix coupée (?demo=settings_voice)",
+    demo: "settings_voice",
+    t: 3000,
+    animation: { fromMs: 0, durationMs: 6000, fps: 15 },
+    tickets: ["JAR-151"],
   },
   {
     name: "settings-missing",

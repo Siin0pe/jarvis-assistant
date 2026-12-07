@@ -38,6 +38,12 @@ autoPauseMs: number,
  */
 followUpMs: number, 
 /**
+ * Saying « Jarvis » wakes Jarvis, `true` by default (JAR-151). When
+ * off, only the shortcut and the HUD wake him; `wake_threshold` is kept
+ * for when it is turned back on.
+ */
+wakeWord: boolean, 
+/**
  * Wake word sensitivity, 0 to 100 (§6.1); 50 by default, a score of
  * 0.995 with the user's verifier and 0.98 without (`jarvis-voice`'s
  * `WakeSensitivity`, a logarithmic scale, JAR-130).

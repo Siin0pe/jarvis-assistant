@@ -1,0 +1,15 @@
+{
+  "status": "audio_devices",
+  "devices": [
+    {
+      "id": "alsa:default",
+      "name": "Microphone interne",
+      "isDefault": true
+    },
+    {
+      "id": "alsa:usb-headset",
+      "name": "Casque USB",
+      "isDefault": false
+    }
+  ]
+}

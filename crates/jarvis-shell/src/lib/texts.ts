@@ -209,16 +209,14 @@ export const texts = {
   missingTitle: "Pas encore disponible",
   missing: {
     functions: "Le cœur ne liste pas encore les fonctions et ne sait pas les couper : elles arrivent avec JAR-154.",
-    voice: "Le réveil, la voix de Jarvis et le micro se règlent ici avec JAR-151.",
     listening: "Les commandes d'écoute, leurs raccourcis et la pause automatique arrivent avec JAR-152, les souvenirs avec JAR-153.",
     permissions: "Les règles d'autorisation se règlent ici avec JAR-155.",
     updates: "Jarvis ne cherche pas encore de mise à jour : cet écran arrive avec JAR-159.",
     privacy: "Les réglages de confidentialité arrivent avec JAR-155.",
-  } satisfies Record<Exclude<SettingsSection, "model"> | "voice", string>,
+  } satisfies Record<Exclude<SettingsSection, "model">, string>,
   model: {
     title: "Modèle",
     lead: "Tout tourne sur cet ordinateur. Change à tout moment, sans redémarrer.",
-    voiceTitle: "Voix",
     legend: "Choix du modèle",
     kinds: {
       standard: { title: "Standard", help: "Pour une carte graphique de 16 Go ou plus." },
@@ -241,6 +239,39 @@ export const texts = {
       unknown: (profile: string) => `Le profil « ${profile} » n'existe plus.`,
       other: (code: string) => `Le changement a été refusé (${code}).`,
       unreachable: "Jarvis ne répond pas : le modèle n'a pas changé.",
+    },
+  },
+  voice: {
+    title: "Voix",
+    wakeWord: "Réveiller Jarvis en disant son nom",
+    voiceOutput: "Répondre à voix haute",
+    sensitivity: "Sensibilité du réveil",
+    /**
+     * The slider's value for a screen reader: the core's own setting, 0 to
+     * 100 (`wakeThreshold`), never the score it stands for (JAR-130).
+     */
+    sensitivityValue: (setting: number) =>
+      setting === 0 ? "0 sur 100 : Jarvis ne se réveille plus à son nom" : `${setting} sur 100, plus haut se réveille plus facilement`,
+    sensitivityOff: "Le réveil par le nom est coupé : le raccourci réveille toujours Jarvis.",
+    voice: "Voix de Jarvis",
+    voiceMissing: "Le cœur ne liste pas encore les voix installées : leur choix et le test arrivent avec JAR-171.",
+    voiceInUse: "Voix installée",
+    microphone: "Micro",
+    systemMicrophone: "Micro du système",
+    /** A microphone the system uses by default. */
+    defaultDevice: (name: string) => `${name} (par défaut)`,
+    /** A microphone the settings name but the system no longer lists. */
+    absentDevice: (id: string) => `${id} (absent)`,
+    noMicrophone: "Aucun micro trouvé : Jarvis suit celui du système dès qu'il en voit un.",
+    test: "Tester la voix",
+    loading: "Lecture des réglages…",
+    loadFailed: "Les réglages n'ont pas pu être lus.",
+    retry: "Réessayer",
+    refused: {
+      conflict: "Les réglages ont changé ailleurs entre-temps : relis-les et recommence.",
+      invalid: (reason: string) => `Réglage refusé : ${reason}`,
+      other: (code: string) => `Le changement a été refusé (${code}).`,
+      unreachable: "Jarvis ne répond pas : le réglage n'a pas changé.",
     },
   },
 } as const;
