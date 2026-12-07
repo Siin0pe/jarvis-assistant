@@ -3,6 +3,13 @@
  * Text styles are classes so a component picks a role, not a size.
  */
 
+html,
+body,
+#app {
+  margin: 0;
+  height: 100%;
+}
+
 body {
   font-family: var(--font-sans);
   font-size: var(--text-body);
@@ -105,8 +112,8 @@ a:hover {
  * The user asked for less motion: no CSS animation or transition runs (ENF-07).
  * Elements end in their final state, as the mockups do with `animation: none`.
  * Svelte's `transition:`, `in:`, `out:` and `animate:` run through the Web
- * Animations API, which this rule does not reach: give them `motionMs()`
- * (`motion.ts`) as their duration.
+ * Animations API, which this rule does not reach: give them a duration of 0
+ * when `prefersReducedMotion.current` (`svelte/motion`) is true.
  */
 @media (prefers-reduced-motion: reduce) {
   *,

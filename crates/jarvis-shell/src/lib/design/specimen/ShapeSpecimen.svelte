@@ -1,5 +1,7 @@
 <script lang="ts">
   // Spacing, shapes, shadows and motion tokens, each shown in use.
+  import { readCssVars } from "./cssVars";
+
   const spaces = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 44, 56, 64, 72];
   const shadows = ["popup", "card", "window", "glow"];
   const motions = [
@@ -18,12 +20,7 @@
 
   // The values the page computes, so the table never goes stale.
   let section: HTMLElement | undefined = $state();
-  let values: Record<string, string> = $state({});
-  $effect(() => {
-    if (!section) return;
-    const style = getComputedStyle(section);
-    values = Object.fromEntries(motions.map((name) => [name, style.getPropertyValue(name).trim()]));
-  });
+  const values = $derived(section ? readCssVars(section, motions) : {});
 
   // Restarts the entry animation: a new key mounts the element again.
   let replay = $state(0);
@@ -125,31 +122,23 @@
   }
 
   .tl {
-    left: 0;
-    top: 0;
-    border-left-width: var(--stroke-hairline);
-    border-top-width: var(--stroke-hairline);
+    inset: 0 auto auto 0;
+    border-width: var(--stroke-hairline) 0 0 var(--stroke-hairline);
   }
 
   .tr {
-    right: 0;
-    top: 0;
-    border-right-width: var(--stroke-hairline);
-    border-top-width: var(--stroke-hairline);
+    inset: 0 0 auto auto;
+    border-width: var(--stroke-hairline) var(--stroke-hairline) 0 0;
   }
 
   .bl {
-    left: 0;
-    bottom: 0;
-    border-left-width: var(--stroke-hairline);
-    border-bottom-width: var(--stroke-hairline);
+    inset: auto auto 0 0;
+    border-width: 0 0 var(--stroke-hairline) var(--stroke-hairline);
   }
 
   .br {
-    right: 0;
-    bottom: 0;
-    border-right-width: var(--stroke-hairline);
-    border-bottom-width: var(--stroke-hairline);
+    inset: auto 0 0 auto;
+    border-width: 0 var(--stroke-hairline) var(--stroke-hairline) 0;
   }
 
   button {

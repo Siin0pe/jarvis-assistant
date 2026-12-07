@@ -3,7 +3,6 @@ import App from "./App.svelte";
 import "./lib/design/fonts";
 import "./lib/design/tokens.css";
 import "./lib/design/base.css";
-import "./styles.css";
 
 const target = document.getElementById("app");
 if (!target) {

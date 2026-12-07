@@ -1,5 +1,7 @@
 <script lang="ts">
   // One theme's colors, each with the value the page actually computes.
+  import { readCssVars } from "./cssVars";
+
   let { theme, title }: { theme: "dark" | "light"; title: string } = $props();
 
   const groups: { name: string; tokens: string[] }[] = [
@@ -15,20 +17,20 @@
     { name: "Traits", tokens: ["line-faint", "line", "line-strong", "danger-line"] },
   ];
 
-  let root: HTMLElement | undefined = $state();
-  let values: Record<string, string> = $state({});
+  const names = groups.flatMap((group) => group.tokens.map((token) => `--color-${token}`));
 
-  $effect(() => {
-    if (!root) return;
-    const style = getComputedStyle(root);
-    const read: Record<string, string> = {};
-    for (const group of groups) {
-      for (const token of group.tokens) {
-        read[token] = style.getPropertyValue(`--color-${token}`).trim();
-      }
-    }
-    values = read;
-  });
+  // A text sample in each text color, on the theme's raised surface.
+  const samples: [token: string, label: string][] = [
+    ["text", "Texte principal"],
+    ["text-soft", "secondaire"],
+    ["text-muted", "discret"],
+    ["warning", "ton accord"],
+    ["success", "fait"],
+    ["danger", "Supprimer"],
+  ];
+
+  let root: HTMLElement | undefined = $state();
+  const values = $derived(root ? readCssVars(root, names) : {});
 </script>
 
 <section class="palette" data-theme={theme} bind:this={root} aria-label={title}>
@@ -40,18 +42,15 @@
         <li>
           <span class="swatch" style:background={`var(--color-${token})`}></span>
           <span class="text-small">--color-{token}</span>
-          <span class="text-caption num">{values[token] ?? ""}</span>
+          <span class="text-caption num">{values[`--color-${token}`] ?? ""}</span>
         </li>
       {/each}
     </ul>
   {/each}
   <p class="sample">
-    <span>Texte principal</span>
-    <span class="soft">secondaire</span>
-    <span class="muted">discret</span>
-    <span class="warning">ton accord</span>
-    <span class="success">fait</span>
-    <span class="danger">Supprimer</span>
+    {#each samples as [token, label] (token)}
+      <span style:color={`var(--color-${token})`}>{label}</span>
+    {/each}
   </p>
 </section>
 
@@ -109,25 +108,5 @@
     margin: var(--space-20) 0 0;
     padding: var(--space-12) var(--space-14);
     background: var(--color-surface-raised);
-  }
-
-  .soft {
-    color: var(--color-text-soft);
-  }
-
-  .muted {
-    color: var(--color-text-muted);
-  }
-
-  .warning {
-    color: var(--color-warning);
-  }
-
-  .success {
-    color: var(--color-success);
-  }
-
-  .danger {
-    color: var(--color-danger);
   }
 </style>
