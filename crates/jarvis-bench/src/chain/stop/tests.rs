@@ -164,17 +164,17 @@ fn stalling(after: Duration, asleep: Asleep) -> impl FnOnce(DeviceOutput) -> Box
 
 #[test]
 fn a_stop_while_the_device_starves_mid_sentence_is_in_the_sentence() {
-    // The playback thread writes 0.1 s of a 2.1 s sentence, then sleeps
+    // The playback thread writes 50 ms of a 2.1 s sentence, then sleeps
     // 1.2 s: the 20 ms buffer runs dry and the device is silent from
-    // about 0.1 s (0.3 s on a runner that plays it three times
-    // slower). The stop falls at 0.45 s, inside the stall and a
-    // sentence still under way. Read from the device's sound alone, it
+    // about 50 ms (0.2 s on a runner that plays it three times slower).
+    // The stop falls at 0.45 s, inside the stall and a sentence still
+    // under way. Read from the device's sound alone, it
     // fell in a gap (macOS CI, three times: stops 0.21 to 0.36 s into a
     // sentence, `sounding: false`).
     let trial = one_stop(
         Duration::from_millis(450),
         stalling(
-            Duration::from_millis(100),
+            Duration::from_millis(50),
             Asleep::Writer(Duration::from_millis(1_200)),
         ),
     );
@@ -184,23 +184,26 @@ fn a_stop_while_the_device_starves_mid_sentence_is_in_the_sentence() {
 
 #[test]
 fn the_sound_left_in_the_buffer_counts_even_when_the_device_plays_it_late() {
-    // The render thread sleeps 1.2 s once 0.3 s of the sentence is
-    // written (about 0.28 s into its sound), so the 20 ms left in the
-    // buffer at the stop (0.45 s) plays from about 1.5 s, past the
-    // 220 ms the measure once slept after `tts.ended`: read then, the
-    // device's last sound was before the stop and the silence 0.
+    // The render thread sleeps 1.2 s once 50 ms of the sentence is
+    // written (about 30 ms into its sound, 0.1 s on a runner that plays
+    // three times slower), so the 20 ms left in the buffer at the stop
+    // (0.45 s) plays from about 1.2 s, past the 220 ms the measure once
+    // slept after `tts.ended`: read then, the device's last sound was
+    // before the stop and the silence 0. The stall must start before
+    // the stop: triggered after 0.3 s of sound, it started after it on
+    // macOS CI, and the test failed on working code.
     let trial = one_stop(
         Duration::from_millis(450),
         stalling(
-            Duration::from_millis(300),
+            Duration::from_millis(50),
             Asleep::Render(Duration::from_millis(1_200)),
         ),
     );
     assert_eq!(trial.at, StopAt::Sound, "{trial:?}");
-    // The buffer's sound ends about 1 s after the stop, 0 with the bug:
-    // a late bench thread moves the stop, and the bound, far from
-    // both, holds.
-    assert!(trial.silence_ms >= 400.0, "{trial:?}");
+    // The buffer's sound ends about 0.8 s after the stop, 0 with the
+    // bug; a bench thread 0.3 s late still leaves about 0.45 s, and the
+    // bound sits between.
+    assert!(trial.silence_ms >= 200.0, "{trial:?}");
 }
 
 #[test]
