@@ -1,0 +1,13 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "orb",
+  "description": "Capabilities of the reduced window (JAR-136): it sends `hud.visibility` through the app's one command, `command`, and a click on the orb finds the main window, shows and focuses it, then hides this one.",
+  "windows": ["orb"],
+  "permissions": [
+    "allow-command",
+    "core:window:allow-get-all-windows",
+    "core:window:allow-show",
+    "core:window:allow-hide",
+    "core:window:allow-set-focus"
+  ]
+}

@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+
+import { DEFAULT_SECTION, FULLSCREEN, SETTINGS_SECTIONS, fromKey, fromView, section, type Screen } from "./screen";
+
+describe("fromView", () => {
+  it("reduces to the orb", () => {
+    expect(fromView({ view: "orb" })).toEqual({ kind: "reduce" });
+  });
+
+  it("opens full screen, history and each settings section", () => {
+    expect(fromView({ view: "fullscreen" })).toEqual({ kind: "show", screen: FULLSCREEN });
+    expect(fromView({ view: "history" })).toEqual({ kind: "show", screen: { name: "history" } });
+    for (const s of SETTINGS_SECTIONS) {
+      expect(fromView({ view: "settings", page: s })).toEqual({
+        kind: "show",
+        screen: { name: "settings", section: s },
+      });
+    }
+  });
+
+  it("opens the default section for no page or one the HUD does not know", () => {
+    expect(section(null)).toBe(DEFAULT_SECTION);
+    expect(section("voice")).toBe(DEFAULT_SECTION);
+    expect(section("Model")).toBe(DEFAULT_SECTION);
+  });
+
+  it("leaves a widget to the full screen", () => {
+    expect(fromView({ view: "widget", pluginId: "jarvis.web", widgetId: "results" })).toEqual({ kind: "stay" });
+  });
+});
+
+describe("fromKey", () => {
+  const settings: Screen = { name: "settings", section: "privacy" };
+
+  it("reduces the full screen on Escape", () => {
+    expect(fromKey(FULLSCREEN, "Escape")).toEqual({ kind: "reduce" });
+  });
+
+  it("goes back to the full screen from settings and history", () => {
+    expect(fromKey(settings, "Escape")).toEqual({ kind: "show", screen: FULLSCREEN });
+    expect(fromKey({ name: "history" }, "Escape")).toEqual({ kind: "show", screen: FULLSCREEN });
+  });
+
+  it("keeps the first launch open", () => {
+    expect(fromKey({ name: "onboarding" }, "Escape")).toEqual({ kind: "stay" });
+  });
+
+  it("ignores other keys", () => {
+    expect(fromKey(FULLSCREEN, "Enter")).toEqual({ kind: "stay" });
+    expect(fromKey(settings, "Backspace")).toEqual({ kind: "stay" });
+  });
+});

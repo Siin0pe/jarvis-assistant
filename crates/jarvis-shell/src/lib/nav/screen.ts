@@ -1,0 +1,80 @@
+// The main window's screens and how the user and the core move between them
+// (JAR-136). Pure: `Navigator` applies these moves, the windows carry them.
+
+import type { HudView } from "../protocol/HudView";
+
+/** The settings' sections, in the mockup's order. */
+export const SETTINGS_SECTIONS = [
+  "functions",
+  "model",
+  "listening",
+  "permissions",
+  "updates",
+  "privacy",
+] as const;
+
+/** One section of the settings; also the `page` of `ui.show`. */
+export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
+
+/** The section opened when none, or an unknown one, is asked for: the mockup's. */
+export const DEFAULT_SECTION: SettingsSection = "model";
+
+/** A screen of the main window. */
+export type Screen =
+  | { name: "fullscreen" }
+  | { name: "settings"; section: SettingsSection }
+  | { name: "history" }
+  | { name: "onboarding" };
+
+/** What a request asks of the windows. */
+export type Move =
+  /** Show this screen in the main window, and the main window. */
+  | { kind: "show"; screen: Screen }
+  /** Hide the main window and show the orb. */
+  | { kind: "reduce" }
+  /** Nothing to do. */
+  | { kind: "stay" };
+
+/** The full screen. */
+export const FULLSCREEN: Screen = { name: "fullscreen" };
+
+/** The section a `ui.show` page names, or the default one. */
+export function section(page: string | null): SettingsSection {
+  return SETTINGS_SECTIONS.find((s) => s === page) ?? DEFAULT_SECTION;
+}
+
+/** The move a `ui.show` of the core asks for. */
+export function fromView(view: HudView): Move {
+  switch (view.view) {
+    case "orb":
+      return { kind: "reduce" };
+    case "fullscreen":
+      return { kind: "show", screen: FULLSCREEN };
+    case "settings":
+      return { kind: "show", screen: { name: "settings", section: section(view.page) } };
+    case "history":
+      return { kind: "show", screen: { name: "history" } };
+    case "widget":
+      // A plugin's widget sits in the full screen's slots (JAR-145): the
+      // core never asks for one through `ui.show` today.
+      return { kind: "stay" };
+  }
+}
+
+/**
+ * The move a key asks for on `screen`. Escape reduces the full screen (the
+ * mockup's « Échap pour réduire ») and goes back to it from settings and
+ * history; the first launch has no way out but its own end.
+ */
+export function fromKey(screen: Screen, key: string): Move {
+  if (key !== "Escape") return { kind: "stay" };
+  switch (screen.name) {
+    case "fullscreen":
+      return { kind: "reduce" };
+    case "settings":
+    case "history":
+      return { kind: "show", screen: FULLSCREEN };
+    case "onboarding":
+      return { kind: "stay" };
+  }
+}

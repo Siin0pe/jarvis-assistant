@@ -287,7 +287,9 @@ pub enum HudView {
     Orb,
     /// Full screen.
     Fullscreen,
-    /// The settings, at a page if given (`model`, `voice`, `plugins`…).
+    /// The settings, at a page if given: `functions`, `model`, `listening`,
+    /// `permissions`, `updates` or `privacy`, the HUD's sections; the HUD
+    /// opens its model section for a page it does not know.
     Settings {
         /// The page.
         page: Option<String>,

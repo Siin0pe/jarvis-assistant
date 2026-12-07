@@ -40,7 +40,7 @@ pub(crate) fn spec() -> ToolSpec {
             "type": "object",
             "properties": {
                 "view": { "type": "string", "enum": ["orb", "fullscreen", "settings", "history"] },
-                "page": { "type": "string", "description": "Settings page, for example model or voice." },
+                "page": { "type": "string", "description": "Settings page: functions, model, listening, permissions, updates or privacy." },
             },
             "required": ["view"],
             "additionalProperties": false,

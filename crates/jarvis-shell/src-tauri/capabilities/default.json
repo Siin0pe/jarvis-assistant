@@ -1,7 +1,15 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capabilities of the main window: the HUD sends its commands through the app's command `command` (JAR-138), and receives the core's events through the feed it opens with `subscribe` and acknowledges with `feed_ack` (JAR-137). It calls no other Tauri API.",
+  "description": "Capabilities of the main window: the HUD sends its commands through the app's command `command` (JAR-138), and receives the core's events through the feed it opens with `subscribe` and acknowledges with `feed_ack` (JAR-137); « Réduire » finds the orb's window, shows it and hides this one, and a `ui.show` of the core while reduced shows and focuses this one (JAR-136).",
   "windows": ["main"],
-  "permissions": ["allow-command", "allow-subscribe", "allow-feed-ack"]
+  "permissions": [
+    "allow-command",
+    "allow-subscribe",
+    "allow-feed-ack",
+    "core:window:allow-get-all-windows",
+    "core:window:allow-show",
+    "core:window:allow-hide",
+    "core:window:allow-set-focus"
+  ]
 }

@@ -1,0 +1,344 @@
+[
+  {
+    "seq": 1,
+    "tsMs": 12000,
+    "turnId": "turn-ui-1",
+    "event": {
+      "type": "turn.started",
+      "input": {
+        "source": "voice",
+        "text": "Jarvis, ouvre les réglages du modèle",
+        "lang": "fr"
+      }
+    }
+  },
+  {
+    "seq": 2,
+    "tsMs": 12600,
+    "turnId": "turn-ui-1",
+    "event": {
+      "type": "tool.call",
+      "call": {
+        "id": "call-ui-1",
+        "pluginId": "jarvis.core",
+        "tool": "ui.show",
+        "arguments": {
+          "page": "model",
+          "view": "settings"
+        },
+        "decision": "allow",
+        "summary": null
+      }
+    }
+  },
+  {
+    "seq": 3,
+    "tsMs": 12600,
+    "turnId": "turn-ui-1",
+    "event": {
+      "type": "ui.show",
+      "view": {
+        "view": "settings",
+        "page": "model"
+      }
+    }
+  },
+  {
+    "seq": 4,
+    "tsMs": 12605,
+    "turnId": "turn-ui-1",
+    "event": {
+      "type": "tool.result",
+      "result": {
+        "callId": "call-ui-1",
+        "content": [
+          {
+            "type": "text",
+            "text": "shown"
+          }
+        ],
+        "isError": false,
+        "undo": null
+      }
+    }
+  },
+  {
+    "seq": 5,
+    "tsMs": 12905,
+    "turnId": "turn-ui-1",
+    "event": {
+      "type": "turn.delta",
+      "text": "Voici les réglages du modèle."
+    }
+  },
+  {
+    "seq": 6,
+    "tsMs": 12915,
+    "turnId": "turn-ui-1",
+    "event": {
+      "type": "turn.ended",
+      "status": "done",
+      "latency": {
+        "firstTokenMs": 900,
+        "firstWordMs": 1200,
+        "totalMs": 1400
+      },
+      "error": null
+    }
+  },
+  {
+    "seq": 7,
+    "tsMs": 14915,
+    "turnId": "turn-ui-2",
+    "event": {
+      "type": "turn.started",
+      "input": {
+        "source": "voice",
+        "text": "Jarvis, montre l'historique",
+        "lang": "fr"
+      }
+    }
+  },
+  {
+    "seq": 8,
+    "tsMs": 15515,
+    "turnId": "turn-ui-2",
+    "event": {
+      "type": "tool.call",
+      "call": {
+        "id": "call-ui-2",
+        "pluginId": "jarvis.core",
+        "tool": "ui.show",
+        "arguments": {
+          "view": "history"
+        },
+        "decision": "allow",
+        "summary": null
+      }
+    }
+  },
+  {
+    "seq": 9,
+    "tsMs": 15515,
+    "turnId": "turn-ui-2",
+    "event": {
+      "type": "ui.show",
+      "view": {
+        "view": "history"
+      }
+    }
+  },
+  {
+    "seq": 10,
+    "tsMs": 15520,
+    "turnId": "turn-ui-2",
+    "event": {
+      "type": "tool.result",
+      "result": {
+        "callId": "call-ui-2",
+        "content": [
+          {
+            "type": "text",
+            "text": "shown"
+          }
+        ],
+        "isError": false,
+        "undo": null
+      }
+    }
+  },
+  {
+    "seq": 11,
+    "tsMs": 15820,
+    "turnId": "turn-ui-2",
+    "event": {
+      "type": "turn.delta",
+      "text": "Voici tes conversations."
+    }
+  },
+  {
+    "seq": 12,
+    "tsMs": 15830,
+    "turnId": "turn-ui-2",
+    "event": {
+      "type": "turn.ended",
+      "status": "done",
+      "latency": {
+        "firstTokenMs": 900,
+        "firstWordMs": 1200,
+        "totalMs": 1400
+      },
+      "error": null
+    }
+  },
+  {
+    "seq": 13,
+    "tsMs": 17830,
+    "turnId": "turn-ui-3",
+    "event": {
+      "type": "turn.started",
+      "input": {
+        "source": "voice",
+        "text": "Jarvis, réduis-toi",
+        "lang": "fr"
+      }
+    }
+  },
+  {
+    "seq": 14,
+    "tsMs": 18430,
+    "turnId": "turn-ui-3",
+    "event": {
+      "type": "tool.call",
+      "call": {
+        "id": "call-ui-3",
+        "pluginId": "jarvis.core",
+        "tool": "ui.show",
+        "arguments": {
+          "view": "orb"
+        },
+        "decision": "allow",
+        "summary": null
+      }
+    }
+  },
+  {
+    "seq": 15,
+    "tsMs": 18430,
+    "turnId": "turn-ui-3",
+    "event": {
+      "type": "ui.show",
+      "view": {
+        "view": "orb"
+      }
+    }
+  },
+  {
+    "seq": 16,
+    "tsMs": 18435,
+    "turnId": "turn-ui-3",
+    "event": {
+      "type": "tool.result",
+      "result": {
+        "callId": "call-ui-3",
+        "content": [
+          {
+            "type": "text",
+            "text": "shown"
+          }
+        ],
+        "isError": false,
+        "undo": null
+      }
+    }
+  },
+  {
+    "seq": 17,
+    "tsMs": 18735,
+    "turnId": "turn-ui-3",
+    "event": {
+      "type": "turn.delta",
+      "text": "D'accord."
+    }
+  },
+  {
+    "seq": 18,
+    "tsMs": 18745,
+    "turnId": "turn-ui-3",
+    "event": {
+      "type": "turn.ended",
+      "status": "done",
+      "latency": {
+        "firstTokenMs": 900,
+        "firstWordMs": 1200,
+        "totalMs": 1400
+      },
+      "error": null
+    }
+  },
+  {
+    "seq": 19,
+    "tsMs": 20745,
+    "turnId": "turn-ui-4",
+    "event": {
+      "type": "turn.started",
+      "input": {
+        "source": "voice",
+        "text": "Jarvis, plein écran",
+        "lang": "fr"
+      }
+    }
+  },
+  {
+    "seq": 20,
+    "tsMs": 21345,
+    "turnId": "turn-ui-4",
+    "event": {
+      "type": "tool.call",
+      "call": {
+        "id": "call-ui-4",
+        "pluginId": "jarvis.core",
+        "tool": "ui.show",
+        "arguments": {
+          "view": "fullscreen"
+        },
+        "decision": "allow",
+        "summary": null
+      }
+    }
+  },
+  {
+    "seq": 21,
+    "tsMs": 21345,
+    "turnId": "turn-ui-4",
+    "event": {
+      "type": "ui.show",
+      "view": {
+        "view": "fullscreen"
+      }
+    }
+  },
+  {
+    "seq": 22,
+    "tsMs": 21350,
+    "turnId": "turn-ui-4",
+    "event": {
+      "type": "tool.result",
+      "result": {
+        "callId": "call-ui-4",
+        "content": [
+          {
+            "type": "text",
+            "text": "shown"
+          }
+        ],
+        "isError": false,
+        "undo": null
+      }
+    }
+  },
+  {
+    "seq": 23,
+    "tsMs": 21650,
+    "turnId": "turn-ui-4",
+    "event": {
+      "type": "turn.delta",
+      "text": "Me voilà."
+    }
+  },
+  {
+    "seq": 24,
+    "tsMs": 21660,
+    "turnId": "turn-ui-4",
+    "event": {
+      "type": "turn.ended",
+      "status": "done",
+      "latency": {
+        "firstTokenMs": 900,
+        "firstWordMs": 1200,
+        "totalMs": 1400
+      },
+      "error": null
+    }
+  }
+]

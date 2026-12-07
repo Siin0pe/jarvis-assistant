@@ -5,7 +5,10 @@
 //! [`Command`] and gives the service that owns it, in this order:
 //! [`Jarvis`] (`status`, the orchestrator's, the permission gate's, then
 //! `hud.visibility`),
-//! then the [`ShortcutService`]. A command that no service handles yet is
+//! then the [`ShortcutService`]. `hud.visibility` goes first through the
+//! shell's [`HudPresence`], which records it under the label of the window
+//! that sent it (JAR-136); the core then hears whether any window is seen.
+//! A command that no service handles yet is
 //! refused with [`CommandError::Unavailable`], never answered with a
 //! pretended success.
 //!
@@ -24,7 +27,7 @@ use tauri::{AppHandle, Manager, Runtime, Window};
 
 use crate::feed::{CoreState, FeedSink, Feeds, SinkClosed, Snapshots};
 use crate::routing::{Handler, try_route};
-use crate::{Jarvis, ShortcutService};
+use crate::{HudPresence, Jarvis, ShortcutService};
 
 #[async_trait]
 impl Handler for Jarvis {
@@ -45,6 +48,7 @@ impl Handler for Arc<ShortcutService> {
 pub(crate) struct Bridge {
     pub(crate) jarvis: Arc<Jarvis>,
     pub(crate) shortcuts: Arc<ShortcutService>,
+    pub(crate) presence: Arc<HudPresence>,
 }
 
 /// Gives `command` to each of `services` in turn; one that none handles is
@@ -68,13 +72,26 @@ pub(crate) async fn route(services: &[&dyn Handler], command: Command) -> Comman
 
 /// The HUD's one entry for commands (`invoke("command", { command })`).
 /// Takes the application, not borrowed state, so that it answers the
-/// outcome itself, a refusal included.
+/// outcome itself, a refusal included; and the window that sent it, which
+/// `hud.visibility` is about.
 #[tauri::command]
-pub(crate) async fn command<R: Runtime>(app: AppHandle<R>, command: Command) -> CommandOutcome {
+pub(crate) async fn command<R: Runtime>(
+    app: AppHandle<R>,
+    window: Window<R>,
+    command: Command,
+) -> CommandOutcome {
     let Some(bridge) = app.try_state::<Bridge>() else {
         // `run` manages it in `setup`, before a window can send anything.
         tracing::error!(command = command.name(), "the bridge is not set up");
         return route(&[], command).await;
+    };
+    let command = match bridge.presence.try_handle(window.label(), command) {
+        // The window's report is recorded; the core hears whether any
+        // window is seen, for its telemetry and sound levels (JAR-140).
+        Ok(_) => Command::HudVisibility {
+            visible: bridge.presence.is_visible(),
+        },
+        Err(command) => command,
     };
     route(&[bridge.jarvis.as_ref(), &bridge.shortcuts], command).await
 }

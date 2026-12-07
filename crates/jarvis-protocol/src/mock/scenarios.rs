@@ -5,11 +5,13 @@
 use crate::event::EventEnvelope;
 
 mod idle;
+mod navigation;
 mod script;
 mod states;
 mod turns;
 
 pub use idle::{idle_events, reminder_notice};
+pub use navigation::navigation;
 pub use states::{listening, paused, rest, speaking, telemetry, thinking, tool_turn};
 pub use turns::{failed_turn, full_turn, interrupted_turn, permission_ask};
 
@@ -30,6 +32,7 @@ pub fn all() -> Vec<(&'static str, Vec<EventEnvelope>)> {
         ("reminder_notice", reminder_notice()),
         ("failed_turn", failed_turn()),
         ("idle_events", idle_events()),
+        ("navigation", navigation()),
     ]
 }
 
