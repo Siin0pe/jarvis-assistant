@@ -132,7 +132,10 @@
             "summary": "reporter « appeler Paul » de 10 minutes",
             "readOnly": false,
             "reason": null,
-            "needsValidation": false
+            "needsValidation": false,
+            "value": null,
+            "folder": null,
+            "always": "never"
           }
         ],
         "announcement": "Je reporte le rappel de dix minutes.",

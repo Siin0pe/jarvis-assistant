@@ -1,0 +1,90 @@
+<script lang="ts">
+  // The approval card in place (JAR-147): it opens on `permission.request`
+  // and closes on `permission.decision`, never by itself; a click only sends
+  // `permission.decide`, and the card waits for the core's decision to
+  // leave. Its entrance and exit run on the store's clock (`Ticker`), so a
+  // demo capture shows the frame of its instant.
+  import { onDestroy, untrack } from "svelte";
+  import type { Send } from "../bridge/send";
+  import type { PermissionRequest } from "../protocol/PermissionRequest";
+  import type { UserDecision } from "../protocol/UserDecision";
+  import type { HudStore } from "../stores/hud.svelte";
+  import { texts } from "../texts";
+  import ApprovalCard from "./ApprovalCard.svelte";
+  import { ENTER_MS, LEAVE_MS, progress } from "./card";
+  import { Ticker } from "./ticker.svelte";
+
+  let { store, send }: { store: HudStore; send: Send } = $props();
+
+  // The store is the window's for its whole life.
+  const ticker = new Ticker(untrack(() => store.clock));
+  onDestroy(() => ticker.stop());
+
+  const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const turn = $derived(store.state.turn);
+  const open = $derived(turn?.permission ?? null);
+  // The card last shown, kept while it leaves after its answer.
+  let last: PermissionRequest | null = $state(null);
+  let busy = $state(false);
+  let error: string | null = $state(null);
+
+  $effect(() => {
+    if (open !== null && open !== last) {
+      last = open;
+      busy = false;
+      error = null;
+    }
+  });
+
+  // From the card's request, then from its answer: where it stands.
+  const shown = $derived.by(() => {
+    if (reduced) return open === null ? 0 : 1;
+    const now = ticker.now;
+    if (open !== null) return progress(now, turn?.permissionAtMs ?? now, ENTER_MS);
+    const decided = turn?.decidedAtMs ?? null;
+    if (last === null || decided === null) return 0;
+    return 1 - progress(now, decided, LEAVE_MS);
+  });
+
+  // Runs again on a new card or answer only: the ticker's writes are not
+  // its dependencies.
+  $effect(() => {
+    if (reduced) return;
+    const opened = open !== null ? turn?.permissionAtMs : null;
+    const decided = turn?.decidedAtMs;
+    untrack(() => {
+      if (opened != null) ticker.runUntil(opened + ENTER_MS);
+      else if (decided != null) ticker.runUntil(decided + LEAVE_MS);
+    });
+  });
+
+  const card = $derived(open ?? (shown > 0 ? last : null));
+
+  async function answer(decision: UserDecision): Promise<void> {
+    if (open === null || busy) return;
+    busy = true;
+    error = null;
+    try {
+      const outcome = await send({ type: "permission.decide", planId: open.plan.id, decision, rejected: [] });
+      if (outcome.status === "rejected") error = `${texts.approval.refused} ${outcome.error.code}`;
+    } catch {
+      error = texts.approval.unsent;
+    }
+    // Accepted: the card stays until `permission.decision` closes it.
+    busy = error === null && open !== null;
+  }
+</script>
+
+{#if card !== null}
+  {#key card.plan.id}
+    <ApprovalCard
+      request={card}
+      listening={store.state.listen?.value === "active"}
+      onanswer={(decision) => void answer(decision)}
+      {shown}
+      busy={busy || open === null}
+      {error}
+    />
+  {/key}
+{/if}

@@ -82,8 +82,12 @@ export interface TurnView {
   steps: ToolStep[];
   /** The card waiting for the user's answer. */
   permission: PermissionRequest | null;
+  /** `tsMs` of the last `permission.request`, for the card's entrance. */
+  permissionAtMs: number | null;
   /** The user's answer to the last card. */
   decision: UserDecision | null;
+  /** `tsMs` of the last card's answer, for its exit. */
+  decidedAtMs: number | null;
 }
 
 /** A boolean state and when it last changed, for animations. */
@@ -262,7 +266,9 @@ function newTurn(id: TurnId | null, input: UserInput, at: number): TurnView {
     plan: null,
     steps: [],
     permission: null,
+    permissionAtMs: null,
     decision: null,
+    decidedAtMs: null,
   };
 }
 
@@ -319,6 +325,7 @@ function applyToTurn(turn: TurnView | null, turnId: TurnId | null, event: TurnEv
     }
     case "permission.request":
       turn.permission = event.request;
+      turn.permissionAtMs = at;
       turn.status = "waiting_permission";
       // The turn now waits for the user, not for the model.
       turn.working = false;
@@ -327,6 +334,7 @@ function applyToTurn(turn: TurnView | null, turnId: TurnId | null, event: TurnEv
       if (turn.permission?.plan.id === event.planId) {
         turn.permission = null;
         turn.decision = event.decision;
+        turn.decidedAtMs = at;
         turn.status = "running";
       }
       return;

@@ -81,4 +81,39 @@ export default [
     mockup: { board: "06-popups-mail-office.png", x: 0, y: 776, width: 1223, height: 764 },
     tickets: ["JAR-160"],
   },
+  {
+    // Mockup 02: « Lancer npm test » by the orb, the voice listening.
+    name: "card-orb",
+    title: "Carte d'accord près de l'orbe : commande système, voix à l'écoute (?demo=card_orb)",
+    demo: "card_orb",
+    t: 4000,
+    mockup: { board: "02-mode-reduit.png", x: 0, y: 0, width: 1223, height: 764 },
+    // Opens on `permission.request` (1.9 s), leaves on `permission.decision` (5.2 s).
+    animation: { fromMs: 1500, durationMs: 4500, fps: 15 },
+    tickets: ["JAR-147"],
+  },
+  {
+    name: "card-orb-untrusted",
+    title: "Carte d'accord après un texte venu de l'extérieur, « Toujours » proposé (?demo=card_orb_untrusted)",
+    demo: "card_orb_untrusted",
+    t: 4000,
+    mockup: { board: "02-mode-reduit.png", x: 0, y: 0, width: 1223, height: 764 },
+    tickets: ["JAR-147"],
+  },
+  {
+    name: "card-orb-delete",
+    title: "Carte d'accord d'une suppression, voix coupée (?demo=card_orb_delete)",
+    demo: "card_orb_delete",
+    t: 1500,
+    mockup: { board: "02-mode-reduit.png", x: 0, y: 0, width: 1223, height: 764 },
+    tickets: ["JAR-147"],
+  },
+  {
+    name: "card-fullscreen",
+    title: "Carte d'accord dans le plein écran (?demo=card_fullscreen)",
+    demo: "card_fullscreen",
+    t: 4000,
+    mockup: { board: "01-plein-ecran.png", x: 0, y: 0, width: 1223, height: 764 },
+    tickets: ["JAR-147"],
+  },
 ];

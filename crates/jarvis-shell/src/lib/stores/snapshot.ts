@@ -65,7 +65,10 @@ function turnShown(
     plan: permission?.plan ?? null,
     steps: stepsOf(turn),
     permission,
+    // A card the snapshot shows enters from the snapshot's time.
+    permissionAtMs: permission === null ? null : tsMs,
     decision: null,
+    decidedAtMs: null,
   };
 }
 

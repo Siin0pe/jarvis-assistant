@@ -51,9 +51,13 @@ describe("replaying a fixture gives the state it is named after", () => {
     const waiting = await stateAt("permission_ask", 1_000);
     expect(waiting.turn?.status).toBe("waiting_permission");
     expect(waiting.turn?.permission?.plan.id).toBe("plan-1");
+    // The card's entrance and exit run from the events' own times.
+    expect(waiting.turn?.permissionAtMs).toBe(10_605);
+    expect(waiting.turn?.decidedAtMs).toBeNull();
     const state = await stateAt("permission_ask");
     expect(state.turn?.permission).toBeNull();
     expect(state.turn?.decision).toBe("allow_once");
+    expect(state.turn?.decidedAtMs).toBe(13_755);
     expect(state.turn?.steps.map((s) => s.result?.isError)).toEqual([false]);
     expect(state.turn?.status).toBe("done");
   });
@@ -158,7 +162,7 @@ describe("apply", () => {
     apply(state, {
       ...envelope(3, {
         type: "permission.request",
-        request: { plan: { id: "plan-1", calls: [], announcement: "", untrustedSources: [] } },
+        request: { plan: { id: "plan-1", calls: [], announcement: "", untrustedSources: [] }, always: "never" },
       }),
     });
     expect(state.turn?.working).toBe(false);
@@ -171,7 +175,7 @@ describe("apply", () => {
     apply(state, {
       ...envelope(2, {
         type: "permission.request",
-        request: { plan: { id: "plan-1", calls: [], announcement: "", untrustedSources: [] } },
+        request: { plan: { id: "plan-1", calls: [], announcement: "", untrustedSources: [] }, always: "never" },
       }),
     });
     apply(state, envelope(3, { type: "permission.decision", planId: "plan-0", decision: "deny", rejected: [] }));

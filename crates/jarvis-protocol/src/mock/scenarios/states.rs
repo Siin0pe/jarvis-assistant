@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use crate::event::{Event, EventEnvelope};
 use crate::ids::{PlanId, PluginId, ToolCallId};
 use crate::model::ModelHealth;
-use crate::permission::{Decision, PlannedCall, ToolPlan};
+use crate::permission::{AlwaysOffer, Decision, PlannedCall, ToolPlan};
 use crate::tool::ToolCall;
 use crate::tool::ToolResult;
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
@@ -230,6 +230,9 @@ fn planned(call: ToolCall, summary: &str) -> PlannedCall {
         read_only: true,
         reason: None,
         needs_validation: false,
+        value: None,
+        folder: None,
+        always: AlwaysOffer::Never,
     }
 }
 

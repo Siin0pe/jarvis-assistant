@@ -4,8 +4,9 @@
 //! under `fixtures/outcomes/`, named after the command's `type`.
 
 use crate::command::{Command, CommandOutcome, CoreStatus};
-use crate::ids::{ModelProfileId, SessionId};
+use crate::ids::{ModelProfileId, PlanId, SessionId};
 use crate::model::{ModelHealth, ModelProfile, ProfileKind};
+use crate::permission::UserDecision;
 use crate::theme::Theme;
 use crate::voice::{ListenState, VoiceHealth, VoiceMode};
 
@@ -59,6 +60,16 @@ pub fn all() -> Vec<(&'static str, CommandOutcome)> {
     vec![
         (Command::Status.name(), status()),
         (Command::ProfileList.name(), profile_list()),
+        // The card's answer (JAR-147): taken; `permission.decision` follows.
+        (
+            Command::PermissionDecide {
+                plan_id: PlanId::new("plan-1"),
+                decision: UserDecision::AllowOnce,
+                rejected: Vec::new(),
+            }
+            .name(),
+            CommandOutcome::Accepted,
+        ),
     ]
 }
 

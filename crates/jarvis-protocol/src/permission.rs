@@ -50,6 +50,51 @@ pub struct PlannedCall {
     /// `true` when the user must validate this call before it runs, given
     /// the [`ValidationMode`] and the rules.
     pub needs_validation: bool,
+    /// The exact value the user approves, shown as is on the card (a
+    /// command, a path, a recipient): the string argument its manifest
+    /// names (`alwaysAllowBy`), else its first path, else its `confirmWhen`
+    /// argument, canonical for a path. `None` when the tool names none.
+    pub value: Option<String>,
+    /// The folder it acts in, canonical: its first path argument other than
+    /// [`value`](Self::value), for example a command's working folder.
+    pub folder: Option<String>,
+    /// What « always allow » would keep for this call, so the card offers
+    /// it only when the core would (ADR-0010, ADR-0028).
+    pub always: AlwaysOffer,
+}
+
+/// What « always allow » keeps for a call, as the card offers it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum AlwaysOffer {
+    /// Not offered: a system command, a path in a protected folder, a call
+    /// with nothing to validate, or a sensitive tool with no string value to
+    /// keep. The answer counts once.
+    Never,
+    /// This precise [`value`](PlannedCall::value), for a sensitive tool.
+    Value,
+    /// The whole tool, for a call asked only by the [`ValidationMode`].
+    Tool,
+}
+
+impl AlwaysOffer {
+    /// What a card offers for all of `calls`: « always » only when every
+    /// call to validate offers the same kind, so the button says exactly
+    /// what the answer keeps: a card mixing whole tools and precise values,
+    /// or holding one call that cannot be kept, offers nothing.
+    #[must_use]
+    pub fn of_card(calls: &[PlannedCall]) -> Self {
+        let mut asked = calls.iter().filter(|call| call.needs_validation);
+        let Some(first) = asked.next() else {
+            return Self::Never;
+        };
+        if asked.all(|call| call.always == first.always) {
+            first.always
+        } else {
+            Self::Never
+        }
+    }
 }
 
 /// What Jarvis is about to do: the tool calls of one model response.
@@ -95,6 +140,26 @@ pub struct PermissionRequest {
     /// The plan announced just before; the calls with `needsValidation`
     /// wait for the answer, the others run with them.
     pub plan: ToolPlan,
+    /// Whether the card offers « always allow », and for what
+    /// ([`AlwaysOffer::of_card`]); never after text from outside. The core
+    /// takes « always » on a card that does not offer it as « once ».
+    pub always: AlwaysOffer,
+}
+
+impl PermissionRequest {
+    /// The card of `plan`, its « always » offer taken from its calls. A
+    /// step that follows text from outside (`untrusted_sources`) runs this
+    /// time only: a lasting rule would keep a value that text may have
+    /// chosen (ADR-0030).
+    #[must_use]
+    pub fn new(plan: ToolPlan) -> Self {
+        let always = if plan.untrusted_sources.is_empty() {
+            AlwaysOffer::of_card(&plan.calls)
+        } else {
+            AlwaysOffer::Never
+        };
+        Self { plan, always }
+    }
 }
 
 /// The user's answer to a confirmation card.
@@ -211,4 +276,75 @@ pub struct PermissionSettings {
     /// Empty unless the user fills it; a `permissions.toml` without it
     /// reads as empty.
     pub forbidden_folders: Vec<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::ids::{PluginId, ToolCallId};
+
+    fn planned(needs_validation: bool, always: AlwaysOffer) -> PlannedCall {
+        PlannedCall {
+            call: ToolCall {
+                id: ToolCallId::new("c1"),
+                plugin_id: PluginId::new("jarvis.files"),
+                tool: "files.delete".into(),
+                arguments: json!({}),
+                decision: None,
+                summary: None,
+            },
+            summary: "supprimer a.txt".into(),
+            read_only: false,
+            reason: None,
+            needs_validation,
+            value: None,
+            folder: None,
+            always,
+        }
+    }
+
+    /// « Always » on a card would be silently partial if one call to
+    /// validate could not keep it: the card then offers it to none.
+    #[test]
+    fn a_card_offers_always_only_when_every_asked_call_does() {
+        use AlwaysOffer::{Never, Tool, Value};
+        let card = |calls: &[(bool, AlwaysOffer)]| {
+            let calls: Vec<_> = calls
+                .iter()
+                .map(|&(asked, always)| planned(asked, always))
+                .collect();
+            AlwaysOffer::of_card(&calls)
+        };
+        assert_eq!(card(&[]), Never);
+        assert_eq!(card(&[(true, Tool)]), Tool);
+        assert_eq!(card(&[(true, Value)]), Value);
+        assert_eq!(card(&[(true, Value), (true, Value)]), Value);
+        // A whole tool beside a precise value: the button could not say both.
+        assert_eq!(card(&[(true, Tool), (true, Value)]), Never);
+        assert_eq!(card(&[(true, Value), (true, Tool)]), Never);
+        assert_eq!(card(&[(true, Value), (true, Never)]), Never);
+        assert_eq!(card(&[(true, Never), (true, Value)]), Never);
+        // A call that runs without validation does not count.
+        assert_eq!(card(&[(true, Value), (false, Never)]), Value);
+    }
+
+    /// After text from outside, no lasting rule: it may have chosen the
+    /// value (ADR-0030).
+    #[test]
+    fn a_card_after_untrusted_text_never_offers_always() {
+        let plan = |sources: Vec<String>| ToolPlan {
+            id: PlanId::new("p1"),
+            calls: vec![planned(true, AlwaysOffer::Value)],
+            announcement: String::new(),
+            untrusted_sources: sources,
+        };
+        assert_eq!(
+            PermissionRequest::new(plan(Vec::new())).always,
+            AlwaysOffer::Value
+        );
+        let after_a_mail = PermissionRequest::new(plan(vec!["mail.read".into()]));
+        assert_eq!(after_a_mail.always, AlwaysOffer::Never);
+    }
 }

@@ -12,12 +12,16 @@
   import Settings from "../screens/Settings.svelte";
   import { texts } from "../texts";
   import type { WindowSwitch } from "./switch";
+  import type { Send } from "../bridge/send";
+  import type { HudStore } from "../stores/hud.svelte";
 
   let {
     view,
     windows,
     screen,
     children,
+    store = null,
+    send,
   }: {
     /** The core's last `ui.show`; `null` until the core asks for one. */
     view: Since<HudView> | null;
@@ -27,6 +31,10 @@
     screen?: Screen;
     /** What the full screen shows between its frame's parts. */
     children?: Snippet;
+    /** The core's state; `null` until the bridge feeds one (JAR-137). */
+    store?: HudStore | null;
+    /** Sends the commands of the screens. */
+    send?: Send;
   } = $props();
 
   // The first screen is read once: later moves belong to the navigator.
@@ -50,7 +58,7 @@
 <svelte:window {onkeydown} />
 
 {#if nav.screen.name === "fullscreen"}
-  <Fullscreen {nav} {children} />
+  <Fullscreen {nav} {store} {send} {children} />
 {:else if nav.screen.name === "settings"}
   <Settings {nav} section={nav.screen.section} />
 {:else if nav.screen.name === "history"}

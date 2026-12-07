@@ -44,14 +44,12 @@ async fn status_reads_the_orchestrator_and_the_cards() {
 
     let turn_id = s.orchestrator.submit(ask("x")).await;
     while !matches!(next(&mut s.events).await.event, Event::TurnDelta { .. }) {}
-    let card = PermissionRequest {
-        plan: ToolPlan {
-            id: PlanId::new("p1"),
-            calls: Vec::new(),
-            announcement: "Je vais supprimer a.txt.".into(),
-            untrusted_sources: Vec::new(),
-        },
-    };
+    let card = PermissionRequest::new(ToolPlan {
+        id: PlanId::new("p1"),
+        calls: Vec::new(),
+        announcement: "Je vais supprimer a.txt.".into(),
+        untrusted_sources: Vec::new(),
+    });
     cards.pending.lock().push(card.clone());
 
     let status = board.status();

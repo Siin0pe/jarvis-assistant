@@ -1,0 +1,173 @@
+[
+  {
+    "seq": 1,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "listen.state",
+      "state": "active"
+    }
+  },
+  {
+    "seq": 2,
+    "tsMs": 11000,
+    "turnId": "turn-7",
+    "event": {
+      "type": "turn.started",
+      "input": {
+        "source": "voice",
+        "text": "Lis le mail de Paul et fais ce qu'il demande",
+        "lang": "fr"
+      }
+    }
+  },
+  {
+    "seq": 3,
+    "tsMs": 11500,
+    "turnId": "turn-7",
+    "event": {
+      "type": "tool.call",
+      "call": {
+        "id": "call-7",
+        "pluginId": "jarvis.mail",
+        "tool": "mail.read",
+        "arguments": {
+          "id": "msg-12"
+        },
+        "decision": "allow",
+        "summary": "Lire le mail de Paul"
+      }
+    }
+  },
+  {
+    "seq": 4,
+    "tsMs": 11800,
+    "turnId": "turn-7",
+    "event": {
+      "type": "tool.result",
+      "result": {
+        "callId": "call-7",
+        "content": [
+          {
+            "type": "text",
+            "text": "Paul demande le devis signé en réponse."
+          }
+        ],
+        "isError": false,
+        "undo": null
+      }
+    }
+  },
+  {
+    "seq": 5,
+    "tsMs": 12500,
+    "turnId": "turn-7",
+    "event": {
+      "type": "tool.plan",
+      "plan": {
+        "id": "plan-8",
+        "calls": [
+          {
+            "call": {
+              "id": "call-8",
+              "pluginId": "jarvis.mail",
+              "tool": "mail.send",
+              "arguments": {
+                "subject": "Re: Devis",
+                "to": "paul@example.org"
+              },
+              "decision": null,
+              "summary": "Envoyer « Re: Devis » à paul@example.org"
+            },
+            "summary": "envoyer « Re: Devis » à paul@example.org",
+            "readOnly": false,
+            "reason": "send_mail",
+            "needsValidation": true,
+            "value": "paul@example.org",
+            "folder": null,
+            "always": "value"
+          }
+        ],
+        "announcement": "Je vais envoyer « Re: Devis » à paul@example.org.",
+        "untrustedSources": [
+          "mail.read"
+        ]
+      }
+    }
+  },
+  {
+    "seq": 6,
+    "tsMs": 12505,
+    "turnId": "turn-7",
+    "event": {
+      "type": "permission.request",
+      "request": {
+        "plan": {
+          "id": "plan-8",
+          "calls": [
+            {
+              "call": {
+                "id": "call-8",
+                "pluginId": "jarvis.mail",
+                "tool": "mail.send",
+                "arguments": {
+                  "subject": "Re: Devis",
+                  "to": "paul@example.org"
+                },
+                "decision": null,
+                "summary": "Envoyer « Re: Devis » à paul@example.org"
+              },
+              "summary": "envoyer « Re: Devis » à paul@example.org",
+              "readOnly": false,
+              "reason": "send_mail",
+              "needsValidation": true,
+              "value": "paul@example.org",
+              "folder": null,
+              "always": "value"
+            }
+          ],
+          "announcement": "Je vais envoyer « Re: Devis » à paul@example.org.",
+          "untrustedSources": [
+            "mail.read"
+          ]
+        },
+        "always": "never"
+      }
+    }
+  },
+  {
+    "seq": 7,
+    "tsMs": 15505,
+    "turnId": "turn-7",
+    "event": {
+      "type": "permission.decision",
+      "planId": "plan-8",
+      "decision": "deny",
+      "rejected": []
+    }
+  },
+  {
+    "seq": 8,
+    "tsMs": 15905,
+    "turnId": "turn-7",
+    "event": {
+      "type": "turn.delta",
+      "text": "D'accord, je n'envoie rien."
+    }
+  },
+  {
+    "seq": 9,
+    "tsMs": 15915,
+    "turnId": "turn-7",
+    "event": {
+      "type": "turn.ended",
+      "status": "done",
+      "latency": {
+        "firstTokenMs": 600,
+        "firstWordMs": 900,
+        "totalMs": 5915
+      },
+      "error": null
+    }
+  }
+]

@@ -4,12 +4,14 @@
 
 use crate::event::EventEnvelope;
 
+mod cards;
 mod idle;
 mod navigation;
 mod script;
 mod states;
 mod turns;
 
+pub use cards::{permission_command, permission_untrusted};
 pub use idle::{idle_events, reminder_notice};
 pub use navigation::navigation;
 pub use states::{core_states, listening, paused, rest, speaking, telemetry, thinking, tool_turn};
@@ -28,6 +30,8 @@ pub fn all() -> Vec<(&'static str, Vec<EventEnvelope>)> {
         ("telemetry", telemetry()),
         ("full_turn", full_turn()),
         ("permission_ask", permission_ask()),
+        ("permission_command", permission_command()),
+        ("permission_untrusted", permission_untrusted()),
         ("interrupted_turn", interrupted_turn()),
         ("reminder_notice", reminder_notice()),
         ("failed_turn", failed_turn()),

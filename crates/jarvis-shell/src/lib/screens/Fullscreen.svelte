@@ -2,14 +2,31 @@
   // The full screen's frame (JAR-136): the brand, « Réduire », the ways to
   // the settings and the history, and the keyboard hint. The core, the
   // answer and the panels fill it with JAR-145 and the screens after it;
-  // until then it shows what it is given between its parts.
+  // until then it shows what it is given between its parts. The approval
+  // card (JAR-147) waits at the bottom right, as near the orb.
   import type { Snippet } from "svelte";
+  import Approval from "../approval/Approval.svelte";
+  import type { Send } from "../bridge/send";
+  import type { HudStore } from "../stores/hud.svelte";
   import type { Navigator } from "../nav/navigator.svelte";
   import { focusOnMount } from "../nav/focus";
   import { DEFAULT_SECTION } from "../nav/screen";
   import { texts } from "../texts";
 
-  let { nav, children }: { nav: Navigator; children?: Snippet } = $props();
+  let {
+    nav,
+    children,
+    store = null,
+    send,
+  }: {
+    nav: Navigator;
+    /** The core's state; `null` until the bridge feeds one (JAR-137). */
+    store?: HudStore | null;
+    /** Sends the card's answer. */
+    send?: Send;
+    /** What the full screen shows between its frame's parts. */
+    children?: Snippet;
+  } = $props();
 </script>
 
 <div class="fullscreen">
@@ -31,6 +48,12 @@
     </button>
     <button type="button" onclick={() => nav.open({ name: "history" })}>{texts.nav.history}</button>
   </nav>
+
+  {#if store !== null && send !== undefined}
+    <div class="approval">
+      <Approval {store} {send} />
+    </div>
+  {/if}
 
   <footer class="text-caption">
     <span></span>
@@ -117,6 +140,12 @@
   .shortcuts button {
     min-height: var(--target-min);
     padding: var(--space-8) var(--space-14);
+  }
+
+  .approval {
+    position: absolute;
+    right: var(--space-40);
+    bottom: 140px;
   }
 
   footer {
