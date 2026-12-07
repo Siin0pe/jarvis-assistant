@@ -69,15 +69,18 @@ export function checkList(list) {
     if (typeof entry.demo !== "string" || !/^[a-z0-9_]+$/.test(entry.demo)) fail("demo must be a fixture or page name");
     if (!isMs(entry.t)) fail("t must be a whole number of ms, 0 or more (a still capture is taken at a fixed instant)");
     if (entry.viewport !== undefined) {
+      if (typeof entry.viewport !== "object" || entry.viewport === null) fail("viewport must be an object");
       const { width, height } = entry.viewport;
       if (!isSize(width) || !isSize(height)) fail("viewport needs a positive width and height");
     }
     if (entry.mockup !== undefined) {
+      if (typeof entry.mockup !== "object" || entry.mockup === null) fail("mockup must be an object");
       const { board, x, y, width, height } = entry.mockup;
       if (typeof board !== "string" || !/^[0-9a-z-]+\.png$/.test(board)) fail("mockup.board must be a PNG of docs/design/mockups/");
       if (!isMs(x) || !isMs(y) || !isSize(width) || !isSize(height)) fail("mockup needs x, y, width and height in board pixels");
     }
     if (entry.animation !== undefined) {
+      if (typeof entry.animation !== "object" || entry.animation === null) fail("animation must be an object");
       const { fromMs, durationMs, fps } = entry.animation;
       if (!isMs(fromMs)) fail("animation.fromMs must be a whole number of ms, 0 or more");
       if (!isMs(durationMs) || durationMs < ANIMATION.minMs || durationMs > ANIMATION.maxMs) fail("animation.durationMs must be 2000 to 6000");

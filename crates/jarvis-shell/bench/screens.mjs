@@ -97,8 +97,9 @@ if (errors.length > 0) {
 console.log(`\n${manifest.reduce((n, e) => n + e.files.length, 0)} files in ${path.relative(process.cwd(), out) || "."}`);
 
 /**
- * Opens a demo address, waits for it to render with its fonts, and captures
- * the window. CSS animations are stopped by Playwright: what moves must read
+ * Opens a demo address, waits for it to render, for every part marked
+ * `aria-busy="true"` to finish loading, and for its fonts, then captures the
+ * window. CSS animations are stopped by Playwright: what moves must read
  * the demo clock, or it shows in no GIF.
  *
  * @param {import("playwright").Page} page
@@ -109,6 +110,11 @@ console.log(`\n${manifest.reduce((n, e) => n + e.files.length, 0)} files in ${pa
 async function capture(page, url) {
   await page.goto(url);
   await page.waitForFunction(() => (document.querySelector("main")?.childElementCount ?? 0) > 0, null, {
+    timeout: RENDER_TIMEOUT_MS,
+  });
+  // A part that loads after the first render (a lazy import, a command's
+  // answer) says so with `aria-busy`, as it should for a screen reader.
+  await page.waitForFunction(() => document.querySelector('[aria-busy="true"]') === null, null, {
     timeout: RENDER_TIMEOUT_MS,
   });
   const alert = await page.locator("main > [role=alert]").textContent({ timeout: 1 }).catch(() => null);

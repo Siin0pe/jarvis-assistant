@@ -67,3 +67,9 @@ test("entries are picked by ticket", () => {
   const picked = entriesFor([{ ...still, tickets: ["JAR-1"] }, { ...still, name: "b" }], "JAR-1");
   assert.deepEqual(picked.map((e) => e.name), ["orb"]);
 });
+
+test("a null optional field is refused by name", () => {
+  for (const field of ["viewport", "mockup", "animation"]) {
+    assert.throws(() => checkList([{ ...still, [field]: null }]), new RegExp(`"orb": ${field} must be an object`));
+  }
+});

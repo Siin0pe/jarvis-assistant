@@ -52,7 +52,7 @@
         <h2 id="title-{command.type}"><code>{command.type}</code></h2>
         <button type="button" onclick={() => run(command)}>{label}</button>
       </header>
-      <div aria-live="polite">
+      <div aria-live="polite" aria-busy={answer === undefined || answer.kind === "waiting"}>
         {#if answer === undefined || answer.kind === "waiting"}
           <p>En attente de la réponse…</p>
         {:else if answer.kind === "failed"}
