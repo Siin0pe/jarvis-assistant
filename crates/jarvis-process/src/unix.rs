@@ -1,4 +1,4 @@
-//! Linux and macOS: llama-server leads its own process group, so killing the
+//! Linux and macOS: a child leads its own process group, so killing the
 //! group kills it and every process it started.
 //!
 //! `process-wrap`'s `KillOnDrop` only sets tokio's `kill_on_drop`, which kills
@@ -7,7 +7,7 @@
 //!
 //! The group outlives its leader while another member runs, and the group
 //! child's `wait` returns once the leader exits: the owner calls
-//! [`kill_group_after_exit`] right after it, so nothing the server started
+//! [`kill_group_after_exit`] right after it, so nothing the child started
 //! keeps running. On Linux the parent-death signal is not inherited, so that
 //! is the only thing that stops such a process.
 //!
@@ -50,7 +50,7 @@ pub(super) fn kill_group(child: &mut dyn ChildWrapper) -> io::Result<()> {
 ///
 /// Call it once, right after the wait that reaped the leader. POSIX does not
 /// reuse a process group id while the group has a member: either a process
-/// the server started still runs, and the id is still this group's, or the
+/// the child started still runs, and the id is still this group's, or the
 /// group is empty and `killpg` fails with `ESRCH`, which is ignored. The
 /// group child kept the id: `start_kill` does not need tokio's.
 ///

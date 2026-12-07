@@ -1,0 +1,106 @@
+//! Jarvis plugin servers (spec §6.4, ADR-0004): starts a plugin's MCP server
+//! as a child process and talks to it over its standard input and output
+//! with [`rmcp`], the official Rust MCP SDK.
+//!
+//! [`StdioLauncher`] implements the [`McpLauncher`] port of
+//! `jarvis-protocol`; the core's tool registry (JAR-7) drives it. The server
+//! dies with Jarvis, with every process it starts (`jarvis-process`).
+//!
+//! # Example
+//!
+//! ```no_run
+//! # async fn run() -> Result<(), jarvis_protocol::EngineError> {
+//! use jarvis_plugins::StdioLauncher;
+//! use jarvis_protocol::{McpLauncher, McpServerSpec, PluginId};
+//! use tokio::sync::mpsc;
+//!
+//! let (notices, _received) = mpsc::channel(64);
+//! let server = McpServerSpec {
+//!     name: "echo".to_owned(),
+//!     command: "jarvis-echo".to_owned(),
+//!     args: Vec::new(),
+//!     env: Vec::new(),
+//! };
+//! let session = StdioLauncher
+//!     .start(&PluginId::new("jarvis.echo"), &server, notices)
+//!     .await?;
+//! println!("{} tools", session.tools().len());
+//! session.stop().await;
+//! # Ok(())
+//! # }
+//! ```
+
+use async_trait::async_trait;
+use jarvis_process::{Child, Pipes, Program};
+use jarvis_protocol::{
+    EngineError, McpLauncher, McpServerSpec, McpSession, NoticeSender, PluginId,
+};
+use rmcp::ServiceExt;
+use tokio_util::sync::CancellationToken;
+
+mod convert;
+mod describe;
+mod notices;
+mod session;
+
+use notices::Notices;
+use session::RmcpSession;
+
+/// Starts each MCP server as a child process and speaks MCP over its
+/// standard input and output (the stdio transport).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub struct StdioLauncher;
+
+#[async_trait]
+impl McpLauncher for StdioLauncher {
+    async fn start(
+        &self,
+        plugin_id: &PluginId,
+        server: &McpServerSpec,
+        notices: NoticeSender,
+    ) -> Result<Box<dyn McpSession>, EngineError> {
+        let failed = |reason: String| EngineError::Mcp {
+            plugin_id: plugin_id.clone(),
+            name: server.name.clone(),
+            reason,
+        };
+        let program = Program {
+            path: server.command.clone().into(),
+            args: server.args.iter().map(Into::into).collect(),
+            env: server
+                .env
+                .iter()
+                .map(|(name, value)| (name.into(), value.into()))
+                .collect(),
+        };
+        // Cancel safe from here on: dropping `child` kills the process.
+        let mut child = Child::spawn(program, Pipes::Stdio)
+            .await
+            .map_err(|err| failed(format!("cannot start: {err}")))?;
+        let (Some(stdin), Some(stdout)) = (child.take_stdin(), child.take_stdout()) else {
+            return Err(failed("its standard input or output is missing".to_owned()));
+        };
+        let stop = CancellationToken::new();
+        let service = Notices::new(plugin_id.clone(), notices)
+            // A child token: rmcp cancels its own when the connection ends, and
+            // `stop` must tell only a stop Jarvis asked for.
+            .serve_with_ct((stdout, stdin), stop.child_token())
+            .await
+            .map_err(|err| failed(describe::initialization(&err)))?;
+        let tools = service
+            .peer()
+            .list_all_tools()
+            .await
+            .map_err(|err| failed(format!("tools/list failed: {}", describe::request(&err))))?;
+        let tools = tools.into_iter().map(convert::tool_spec).collect();
+        tracing::info!(plugin_id = %plugin_id, server = %server.name, "plugin server started");
+        Ok(Box::new(RmcpSession::run(
+            plugin_id.clone(),
+            server.name.clone(),
+            tools,
+            child,
+            service,
+            stop,
+        )))
+    }
+}

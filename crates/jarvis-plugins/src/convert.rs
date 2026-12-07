@@ -1,0 +1,203 @@
+//! From `rmcp`'s types to the protocol's, and back: the only module that
+//! names both.
+
+use jarvis_protocol::{
+    MCP_META_TURN_ID, ToolCall, ToolCallId, ToolContent, ToolResult, ToolSpec, TurnId,
+};
+use rmcp::model::{
+    CallToolRequestParams, CallToolResult, ContentBlock, MetaObject, RequestMetaObject, Tool,
+};
+use serde_json::Value;
+
+/// A tool as the model sees it.
+pub(crate) fn tool_spec(tool: Tool) -> ToolSpec {
+    ToolSpec {
+        name: tool.name.into_owned(),
+        description: tool
+            .description
+            .map(std::borrow::Cow::into_owned)
+            .unwrap_or_default(),
+        // Moved out: the tool list owns the only reference.
+        input_schema: Value::Object(std::sync::Arc::unwrap_or_clone(tool.input_schema)),
+    }
+}
+
+/// The `tools/call` request of `call`, the turn's id in `_meta` (ENF-10).
+///
+/// # Errors
+///
+/// The text of the error result when the arguments are not a JSON object.
+pub(crate) fn call_params(
+    turn_id: &TurnId,
+    call: &ToolCall,
+) -> Result<CallToolRequestParams, String> {
+    let arguments = match &call.arguments {
+        Value::Object(arguments) => Some(arguments.clone()),
+        Value::Null => None,
+        _other => return Err("the arguments must be a JSON object".to_owned()),
+    };
+    let mut meta = serde_json::Map::new();
+    meta.insert(
+        MCP_META_TURN_ID.to_owned(),
+        Value::String(turn_id.as_str().to_owned()),
+    );
+    let mut params = CallToolRequestParams::new(call.tool.clone());
+    params.arguments = arguments;
+    params.meta = Some(RequestMetaObject(MetaObject(meta)));
+    Ok(params)
+}
+
+/// The result the model reads. Content the protocol has no place for
+/// (audio, resources) is named, not dropped silently. Structured content
+/// alone is given as its JSON: MCP asks a server to repeat it as text, and
+/// one that did not would otherwise answer nothing.
+pub(crate) fn tool_result(call_id: &ToolCallId, result: CallToolResult) -> ToolResult {
+    let mut content: Vec<ToolContent> = result
+        .content
+        .into_iter()
+        .map(|block| match block {
+            ContentBlock::Text(text) => ToolContent::Text { text: text.text },
+            ContentBlock::Image(image) => ToolContent::Image {
+                mime_type: image.mime_type,
+                data: image.data,
+            },
+            ContentBlock::Audio(_) => unsupported("audio"),
+            ContentBlock::Resource(_) => unsupported("an embedded resource"),
+            ContentBlock::ResourceLink(_) => unsupported("a resource link"),
+            // A kind a later MCP revision adds (`ContentBlock` is non-exhaustive).
+            _ => unsupported("content of an unknown kind"),
+        })
+        .collect();
+    if content.is_empty()
+        && let Some(structured) = result.structured_content
+    {
+        content.push(ToolContent::Text {
+            text: structured.to_string(),
+        });
+    }
+    ToolResult {
+        call_id: call_id.clone(),
+        content,
+        is_error: result.is_error.unwrap_or(false),
+        undo: None,
+    }
+}
+
+/// An error result with `text`, for the model.
+pub(crate) fn error_result(call_id: &ToolCallId, text: impl Into<String>) -> ToolResult {
+    ToolResult {
+        call_id: call_id.clone(),
+        content: vec![ToolContent::Text { text: text.into() }],
+        is_error: true,
+        undo: None,
+    }
+}
+
+fn unsupported(kind: &str) -> ToolContent {
+    ToolContent::Text {
+        text: format!("[the tool returned {kind}, which Jarvis does not read]"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use jarvis_protocol::PluginId;
+    use serde_json::json;
+
+    use super::*;
+
+    fn call(arguments: Value) -> ToolCall {
+        ToolCall {
+            id: ToolCallId::new("c1"),
+            plugin_id: PluginId::new("jarvis.echo"),
+            tool: "echo.say".to_owned(),
+            arguments,
+            decision: None,
+            summary: None,
+        }
+    }
+
+    #[test]
+    fn a_call_carries_its_arguments_and_the_turn_id() {
+        let params = call_params(&TurnId::new("t-7"), &call(json!({ "text": "salut" }))).unwrap();
+        let wire = serde_json::to_value(&params).unwrap();
+        assert_eq!(wire["name"], "echo.say");
+        assert_eq!(wire["arguments"], json!({ "text": "salut" }));
+        assert_eq!(wire["_meta"][MCP_META_TURN_ID], "t-7");
+    }
+
+    #[test]
+    fn arguments_that_are_not_an_object_are_refused() {
+        assert!(call_params(&TurnId::new("t"), &call(json!(["a"]))).is_err());
+        let none = call_params(&TurnId::new("t"), &call(Value::Null)).unwrap();
+        assert!(none.arguments.is_none());
+    }
+
+    #[test]
+    fn a_result_keeps_text_images_and_the_error_flag() {
+        let result: CallToolResult = serde_json::from_value(json!({
+            "content": [
+                { "type": "text", "text": "fait" },
+                { "type": "image", "mimeType": "image/png", "data": "AAAA" },
+                { "type": "audio", "mimeType": "audio/wav", "data": "AAAA" }
+            ],
+            "isError": true
+        }))
+        .unwrap();
+        let converted = tool_result(&ToolCallId::new("c1"), result);
+        assert!(converted.is_error);
+        assert_eq!(converted.content.len(), 3);
+        assert_eq!(
+            converted.content[0],
+            ToolContent::Text {
+                text: "fait".to_owned()
+            }
+        );
+        assert_eq!(
+            converted.content[1],
+            ToolContent::Image {
+                mime_type: "image/png".to_owned(),
+                data: "AAAA".to_owned()
+            }
+        );
+        assert!(
+            matches!(&converted.content[2], ToolContent::Text { text } if text.contains("audio"))
+        );
+    }
+
+    #[test]
+    fn structured_content_alone_is_given_as_json() {
+        let result: CallToolResult = serde_json::from_value(json!({
+            "content": [],
+            "structuredContent": { "temp": 12 }
+        }))
+        .unwrap();
+        let converted = tool_result(&ToolCallId::new("c1"), result);
+        assert_eq!(
+            converted.content,
+            [ToolContent::Text {
+                text: r#"{"temp":12}"#.to_owned()
+            }]
+        );
+        // Repeated as text by the server: given once.
+        let result: CallToolResult = serde_json::from_value(json!({
+            "content": [{ "type": "text", "text": "12 degrees" }],
+            "structuredContent": { "temp": 12 }
+        }))
+        .unwrap();
+        assert_eq!(tool_result(&ToolCallId::new("c1"), result).content.len(), 1);
+    }
+
+    #[test]
+    fn a_tool_without_description_gets_an_empty_one() {
+        let tool: Tool = serde_json::from_value(json!({
+            "name": "echo.say",
+            "inputSchema": { "type": "object" }
+        }))
+        .unwrap();
+        let spec = tool_spec(tool);
+        assert_eq!(spec.name, "echo.say");
+        assert_eq!(spec.description, "");
+        assert_eq!(spec.input_schema, json!({ "type": "object" }));
+    }
+}

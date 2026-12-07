@@ -1,0 +1,19 @@
+# Jarvis's test plugin: a minimal MCP server for the plugin host's tests
+# (JAR-7). Not listed in the build's plugins: never shipped.
+[plugin]
+id = "jarvis.echo"
+name = "Écho (test)"
+version = "0.1.0"
+api = "1"
+defaultEnabled = false
+permissions = ["notify"]
+
+[engine]
+mcp = [{ name = "echo", bin = "jarvis-echo" }]
+tools = [
+  { name = "echo.say", readOnly = true, summary = "Répéter « {/text} »" },
+  { name = "echo.turn", readOnly = true },
+  { name = "echo.wait", readOnly = true },
+  { name = "echo.notify", readOnly = true },
+  { name = "echo.crash", readOnly = true },
+]

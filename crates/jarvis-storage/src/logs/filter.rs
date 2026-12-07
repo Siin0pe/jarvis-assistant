@@ -1,5 +1,6 @@
 //! Which lines are written: the filter of [`LEVEL_ENV`], and the turn's
-//! span whatever it says.
+//! span whatever it says; never what a plugin's MCP library logs of its
+//! peer's messages.
 
 use jarvis_protocol::TURN_SPAN;
 use tracing::Metadata;
@@ -68,9 +69,43 @@ pub(super) fn turn_span() -> FilterFn<fn(&Metadata<'_>) -> bool> {
     FilterFn::new(is_turn_span as fn(&Metadata<'_>) -> bool).with_max_level_hint(LevelFilter::ERROR)
 }
 
+/// Lets through only the errors of `rmcp`, the plugins' MCP library,
+/// whatever [`LEVEL_ENV`] says. rmcp 3.12 logs every notification it
+/// receives at `info` (`?notification`, a plugin notice's text included),
+/// its peer's error messages at `warn` and each request and response at
+/// `debug`: a plugin's output, which may hold user content, never reaches
+/// the logs (ADR-0013, ADR-0046). Its `error` lines name its own failures
+/// (a closed sink, a join error).
+pub(super) fn quiet_mcp() -> FilterFn<fn(&Metadata<'_>) -> bool> {
+    fn allowed(metadata: &Metadata<'_>) -> bool {
+        let target = metadata.target();
+        let mcp = target == "rmcp" || target.starts_with("rmcp::");
+        !mcp || *metadata.level() == tracing::Level::ERROR
+    }
+    // No limit of its own: without a hint, `And` and `Or` would give none
+    // either, and every `debug!` of the process would be checked per
+    // callsite instead of by its level (tracing-subscriber 0.3.23).
+    FilterFn::new(allowed as fn(&Metadata<'_>) -> bool).with_max_level_hint(LevelFilter::TRACE)
+}
+
 #[cfg(test)]
 mod tests {
+    use tracing_subscriber::Registry;
+    use tracing_subscriber::filter::FilterExt;
+    use tracing_subscriber::layer::Filter;
+
     use super::*;
+
+    #[test]
+    fn the_mcp_filter_keeps_the_level_hint() {
+        // Without its hint, every disabled `debug!` of the process went
+        // through a callsite lookup.
+        let combined = filter("").unwrap().and(quiet_mcp()).or(turn_span());
+        assert_eq!(
+            Filter::<Registry>::max_level_hint(&combined),
+            Some(LevelFilter::INFO)
+        );
+    }
 
     #[test]
     fn refuses_a_bare_word_that_is_not_a_level() {

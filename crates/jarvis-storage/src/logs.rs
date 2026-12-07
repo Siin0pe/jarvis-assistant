@@ -26,7 +26,7 @@ use tracing_subscriber::{EnvFilter, Registry};
 
 use crate::error::Result;
 use files::open;
-use filter::{filter_from_env, turn_span};
+use filter::{filter_from_env, quiet_mcp, turn_span};
 
 pub use files::{LOG_FILE, LOG_FILES_KEPT, LogFiles, ROTATE_AT_BYTES};
 
@@ -96,8 +96,9 @@ fn subscriber(
         .with_span_list(true)
         .with_current_span(false)
         .with_writer(writer)
-        // The filter of `RUST_LOG`, but the turn's span whatever it says.
-        .with_filter(filter.or(turn_span()));
+        // The filter of `RUST_LOG`, but the turn's span whatever it says,
+        // and only rmcp's errors.
+        .with_filter(filter.and(quiet_mcp()).or(turn_span()));
     let subscriber = Registry::default().with(layer);
     Ok((subscriber, LogGuard { _worker: worker }))
 }
@@ -308,6 +309,30 @@ mod tests {
             .map(|line| line["fields"]["message"].clone())
             .collect();
         assert_eq!(messages, ["first run", "second run"]);
+    }
+
+    #[test]
+    fn never_lets_rmcp_log_below_error_whatever_the_filter_says() {
+        // A target alone (`rmcp=trace`) drops the `info` default: each list
+        // keeps `info` for the other crates.
+        for directives in ["", "trace", "rmcp=trace,info", "rmcp::service=trace,info"] {
+            let temp = tempfile::tempdir().unwrap();
+            let files = LogFiles::new(temp.path(), LOG_FILES_KEPT).unwrap();
+            write_logs(&files, directives, || {
+                tracing::info!(target: "rmcp::service", "received notification");
+                tracing::warn!(target: "rmcp::service", "response error");
+                tracing::info!(target: "rmcp", "a notice");
+                tracing::error!(target: "rmcp::service", "fail to close sink");
+                tracing::info!(target: "rmcpx", "another crate");
+                tracing::info!(target: "jarvis_plugins", "plugin running");
+            });
+            let lines = lines(&files.current());
+            assert_eq!(
+                messages(&lines),
+                ["fail to close sink", "another crate", "plugin running"],
+                "{directives:?}"
+            );
+        }
     }
 
     #[test]
