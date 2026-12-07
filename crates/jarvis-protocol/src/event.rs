@@ -28,6 +28,7 @@ pub const EVENT_TYPES: &[&str] = &[
     "permission.request",
     "permission.decision",
     "turn.ended",
+    "turn.first_word",
     "speech.state",
     "listen.state",
     "telemetry.tick",
@@ -148,6 +149,15 @@ pub enum Event {
         latency: LatencyStats,
         /// What went wrong, when `status` is `failed`.
         error: Option<String>,
+    },
+    /// The user heard the turn's first word (ENF-01), measured as
+    /// [`LatencyStats::first_word_ms`]. Sent once per turn, as soon as the
+    /// voice starts speaking it: during the turn, or after `turn.ended`
+    /// when the voice speaks once the answer is complete.
+    #[serde(rename = "turn.first_word")]
+    TurnFirstWord {
+        /// Milliseconds from the end of the request to the first word.
+        after_ms: u32,
     },
     /// Jarvis started or stopped speaking (orb "parole" state), relayed
     /// from `tts.started` / `tts.ended`.

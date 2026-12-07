@@ -216,12 +216,21 @@
     "tsMs": 13701,
     "turnId": "turn-10",
     "event": {
+      "type": "turn.first_word",
+      "afterMs": 3401
+    }
+  },
+  {
+    "seq": 16,
+    "tsMs": 13701,
+    "turnId": "turn-10",
+    "event": {
       "type": "speech.state",
       "speaking": true
     }
   },
   {
-    "seq": 16,
+    "seq": 17,
     "tsMs": 16101,
     "turnId": "turn-10",
     "event": {
@@ -230,7 +239,7 @@
     }
   },
   {
-    "seq": 17,
+    "seq": 18,
     "tsMs": 16111,
     "turnId": "turn-10",
     "event": {

@@ -73,10 +73,10 @@ pub fn event_scope(event_type: &str) -> Option<EventScope> {
         | "tool.result"
         | "permission.request"
         | "permission.decision" => EventScope::OwnCalls,
-        "turn.ended" | "turn.working" | "speech.state" | "listen.state" | "telemetry.tick"
-        | "plugin.state" | "model.health" | "profile.changed" | "voice.output"
-        | "theme.changed" | "settings.changed" | "update.state" | "voice.health"
-        | "voice.level" | "shortcuts.state" => EventScope::Public,
+        "turn.ended" | "turn.first_word" | "turn.working" | "speech.state" | "listen.state"
+        | "telemetry.tick" | "plugin.state" | "model.health" | "profile.changed"
+        | "voice.output" | "theme.changed" | "settings.changed" | "update.state"
+        | "voice.health" | "voice.level" | "shortcuts.state" => EventScope::Public,
         _ => return None,
     })
 }

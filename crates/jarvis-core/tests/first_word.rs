@@ -187,6 +187,19 @@ async fn first_sound(s: &mut Setup, turn_id: &TurnId) {
         speaking.last().unwrap().event,
         Event::SpeechState { speaking: true }
     );
+    // The HUD shows the measure as soon as it is taken (JAR-142).
+    let first_word: Vec<_> = speaking
+        .iter()
+        .filter(|envelope| matches!(envelope.event, Event::TurnFirstWord { .. }))
+        .collect();
+    assert_eq!(first_word.len(), 1, "{speaking:?}");
+    assert_eq!(first_word[0].turn_id.as_ref(), Some(turn_id));
+    assert_eq!(
+        first_word[0].event,
+        Event::TurnFirstWord {
+            after_ms: FIRST_WORD_MS
+        }
+    );
 }
 
 fn ended_latency(ended: &[EventEnvelope]) -> LatencyStats {

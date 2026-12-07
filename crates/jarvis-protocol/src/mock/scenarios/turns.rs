@@ -56,7 +56,8 @@ pub fn full_turn() -> Vec<EventEnvelope> {
                 text: "15 h 42.".into(),
             },
         )
-        .after(300, Event::SpeechState { speaking: true })
+        // The turn started as the speech ended: 780 ms after both.
+        .first_sound(300, 780)
         .after(1_200, Event::SpeechState { speaking: false })
         .after(
             10,

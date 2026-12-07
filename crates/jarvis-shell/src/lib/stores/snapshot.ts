@@ -59,6 +59,8 @@ function turnShown(
     startedAtMs: tsMs,
     endedAtMs: running ? null : tsMs,
     latency: turn.latency,
+    // A turn the snapshot reads has its first word in its latency, if any.
+    firstWordMs: turn.latency?.firstWordMs ?? null,
     error: null,
     plan: permission?.plan ?? null,
     steps: stepsOf(turn),

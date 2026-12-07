@@ -218,6 +218,7 @@ fn events_use_spec_names() {
             "ui.show",
         ),
         (Event::TurnWorking, "turn.working"),
+        (Event::TurnFirstWord { after_ms: 1_300 }, "turn.first_word"),
     ];
     let names: Vec<String> = cases.iter().map(|(event, _)| type_of(event)).collect();
     for (event, name) in &cases {

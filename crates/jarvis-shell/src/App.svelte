@@ -4,6 +4,7 @@
   // window's store is fed by the core through the shell's feed (JAR-137),
   // which brings the core's `ui.show`; in dev, `?demo=` (JAR-133) replaces
   // both windows.
+  // A replay shows the full screen; `&state` shows the store as text.
   import { tick, type Component } from "svelte";
   import Live from "./lib/bridge/Live.svelte";
   import { CoreClock, TauriSource } from "./lib/bridge/feed";
@@ -16,7 +17,7 @@
 
   type View =
     | { kind: "page"; page: Component }
-    | { kind: "replay"; store: HudStore; StateView: Component<{ store: HudStore }> }
+    | { kind: "replay"; store: HudStore; Screen: Component<{ store: HudStore }> }
     | { kind: "error"; message: string };
 
   // `import.meta.env.DEV` is `false` in a production build: Vite drops the
@@ -53,14 +54,14 @@
       const { parseDemoParams } = await import("./lib/demo/params");
       const params = parseDemoParams(location.search);
       if (params === null) return;
-      const [{ startDemo }, { default: StateView }] = await Promise.all([
+      const [{ startDemo }, { default: Screen }] = await Promise.all([
         import("./lib/demo/start"),
-        import("./lib/demo/StateView.svelte"),
+        params.asText ? import("./lib/demo/StateView.svelte") : import("./lib/fullscreen/FullScreen.svelte"),
       ]);
       const started = await startDemo(params);
       if (started.kind === "replay") stop = started.stop;
       if (closed) return stop();
-      view = started.kind === "page" ? started : { kind: "replay", store: started.store, StateView };
+      view = started.kind === "page" ? started : { kind: "replay", store: started.store, Screen };
       // The capture bench (JAR-134) waits for this before it captures.
       await tick();
       document.documentElement.dataset.demo = "ready";
@@ -82,7 +83,7 @@
     {:else if view?.kind === "page"}
       <view.page />
     {:else if view?.kind === "replay"}
-      <view.StateView store={view.store} />
+      <view.Screen store={view.store} />
     {/if}
   </main>
 {:else if label === ORB_WINDOW}

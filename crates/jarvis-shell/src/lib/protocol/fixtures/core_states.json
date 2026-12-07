@@ -1,0 +1,1164 @@
+[
+  {
+    "seq": 1,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "model.health",
+      "health": {
+        "state": "ready"
+      }
+    }
+  },
+  {
+    "seq": 2,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "voice.health",
+      "health": {
+        "state": "ready"
+      }
+    }
+  },
+  {
+    "seq": 3,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "listen.state",
+      "state": "idle"
+    }
+  },
+  {
+    "seq": 4,
+    "tsMs": 11500,
+    "turnId": null,
+    "event": {
+      "type": "listen.state",
+      "state": "active"
+    }
+  },
+  {
+    "seq": 5,
+    "tsMs": 11534,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 8,
+      "output": 0
+    }
+  },
+  {
+    "seq": 6,
+    "tsMs": 11568,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 14,
+      "output": 0
+    }
+  },
+  {
+    "seq": 7,
+    "tsMs": 11602,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 22,
+      "output": 0
+    }
+  },
+  {
+    "seq": 8,
+    "tsMs": 11636,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 32,
+      "output": 0
+    }
+  },
+  {
+    "seq": 9,
+    "tsMs": 11670,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 28,
+      "output": 0
+    }
+  },
+  {
+    "seq": 10,
+    "tsMs": 11704,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 24,
+      "output": 0
+    }
+  },
+  {
+    "seq": 11,
+    "tsMs": 11738,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 17,
+      "output": 0
+    }
+  },
+  {
+    "seq": 12,
+    "tsMs": 11772,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 28,
+      "output": 0
+    }
+  },
+  {
+    "seq": 13,
+    "tsMs": 11806,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 41,
+      "output": 0
+    }
+  },
+  {
+    "seq": 14,
+    "tsMs": 11840,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 56,
+      "output": 0
+    }
+  },
+  {
+    "seq": 15,
+    "tsMs": 11874,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 48,
+      "output": 0
+    }
+  },
+  {
+    "seq": 16,
+    "tsMs": 11908,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 38,
+      "output": 0
+    }
+  },
+  {
+    "seq": 17,
+    "tsMs": 11942,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 27,
+      "output": 0
+    }
+  },
+  {
+    "seq": 18,
+    "tsMs": 11976,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 43,
+      "output": 0
+    }
+  },
+  {
+    "seq": 19,
+    "tsMs": 12010,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 60,
+      "output": 0
+    }
+  },
+  {
+    "seq": 20,
+    "tsMs": 12044,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 80,
+      "output": 0
+    }
+  },
+  {
+    "seq": 21,
+    "tsMs": 12078,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 60,
+      "output": 0
+    }
+  },
+  {
+    "seq": 22,
+    "tsMs": 12112,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 43,
+      "output": 0
+    }
+  },
+  {
+    "seq": 23,
+    "tsMs": 12146,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 27,
+      "output": 0
+    }
+  },
+  {
+    "seq": 24,
+    "tsMs": 12180,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 38,
+      "output": 0
+    }
+  },
+  {
+    "seq": 25,
+    "tsMs": 12214,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 48,
+      "output": 0
+    }
+  },
+  {
+    "seq": 26,
+    "tsMs": 12248,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 56,
+      "output": 0
+    }
+  },
+  {
+    "seq": 27,
+    "tsMs": 12282,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 41,
+      "output": 0
+    }
+  },
+  {
+    "seq": 28,
+    "tsMs": 12316,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 28,
+      "output": 0
+    }
+  },
+  {
+    "seq": 29,
+    "tsMs": 12350,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 17,
+      "output": 0
+    }
+  },
+  {
+    "seq": 30,
+    "tsMs": 12384,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 24,
+      "output": 0
+    }
+  },
+  {
+    "seq": 31,
+    "tsMs": 12418,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 28,
+      "output": 0
+    }
+  },
+  {
+    "seq": 32,
+    "tsMs": 12452,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 32,
+      "output": 0
+    }
+  },
+  {
+    "seq": 33,
+    "tsMs": 12486,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 22,
+      "output": 0
+    }
+  },
+  {
+    "seq": 34,
+    "tsMs": 12520,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 14,
+      "output": 0
+    }
+  },
+  {
+    "seq": 35,
+    "tsMs": 12554,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 8,
+      "output": 0
+    }
+  },
+  {
+    "seq": 36,
+    "tsMs": 12588,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 14,
+      "output": 0
+    }
+  },
+  {
+    "seq": 37,
+    "tsMs": 12622,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 22,
+      "output": 0
+    }
+  },
+  {
+    "seq": 38,
+    "tsMs": 12656,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 32,
+      "output": 0
+    }
+  },
+  {
+    "seq": 39,
+    "tsMs": 12690,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 28,
+      "output": 0
+    }
+  },
+  {
+    "seq": 40,
+    "tsMs": 12724,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 24,
+      "output": 0
+    }
+  },
+  {
+    "seq": 41,
+    "tsMs": 12758,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 17,
+      "output": 0
+    }
+  },
+  {
+    "seq": 42,
+    "tsMs": 12792,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 28,
+      "output": 0
+    }
+  },
+  {
+    "seq": 43,
+    "tsMs": 12826,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 41,
+      "output": 0
+    }
+  },
+  {
+    "seq": 44,
+    "tsMs": 12860,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 56,
+      "output": 0
+    }
+  },
+  {
+    "seq": 45,
+    "tsMs": 12894,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 48,
+      "output": 0
+    }
+  },
+  {
+    "seq": 46,
+    "tsMs": 12928,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 38,
+      "output": 0
+    }
+  },
+  {
+    "seq": 47,
+    "tsMs": 12962,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 27,
+      "output": 0
+    }
+  },
+  {
+    "seq": 48,
+    "tsMs": 12996,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 43,
+      "output": 0
+    }
+  },
+  {
+    "seq": 49,
+    "tsMs": 13030,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 60,
+      "output": 0
+    }
+  },
+  {
+    "seq": 50,
+    "tsMs": 13230,
+    "turnId": "turn-10",
+    "event": {
+      "type": "turn.started",
+      "input": {
+        "source": "voice",
+        "text": "Résume-moi mes mails de ce matin",
+        "lang": "fr"
+      }
+    }
+  },
+  {
+    "seq": 51,
+    "tsMs": 14730,
+    "turnId": "turn-10",
+    "event": {
+      "type": "turn.working"
+    }
+  },
+  {
+    "seq": 52,
+    "tsMs": 15630,
+    "turnId": "turn-10",
+    "event": {
+      "type": "turn.delta",
+      "text": "Trois mails ce matin, dont un de la banque."
+    }
+  },
+  {
+    "seq": 53,
+    "tsMs": 15780,
+    "turnId": "turn-10",
+    "event": {
+      "type": "turn.first_word",
+      "afterMs": 2550
+    }
+  },
+  {
+    "seq": 54,
+    "tsMs": 15780,
+    "turnId": "turn-10",
+    "event": {
+      "type": "speech.state",
+      "speaking": true
+    }
+  },
+  {
+    "seq": 55,
+    "tsMs": 15814,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 7
+    }
+  },
+  {
+    "seq": 56,
+    "tsMs": 15848,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 12
+    }
+  },
+  {
+    "seq": 57,
+    "tsMs": 15882,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 19
+    }
+  },
+  {
+    "seq": 58,
+    "tsMs": 15916,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 28
+    }
+  },
+  {
+    "seq": 59,
+    "tsMs": 15950,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 25
+    }
+  },
+  {
+    "seq": 60,
+    "tsMs": 15984,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 21
+    }
+  },
+  {
+    "seq": 61,
+    "tsMs": 16018,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 15
+    }
+  },
+  {
+    "seq": 62,
+    "tsMs": 16052,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 25
+    }
+  },
+  {
+    "seq": 63,
+    "tsMs": 16086,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 36
+    }
+  },
+  {
+    "seq": 64,
+    "tsMs": 16120,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 49
+    }
+  },
+  {
+    "seq": 65,
+    "tsMs": 16154,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 42
+    }
+  },
+  {
+    "seq": 66,
+    "tsMs": 16188,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 33
+    }
+  },
+  {
+    "seq": 67,
+    "tsMs": 16222,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 23
+    }
+  },
+  {
+    "seq": 68,
+    "tsMs": 16256,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 37
+    }
+  },
+  {
+    "seq": 69,
+    "tsMs": 16290,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 53
+    }
+  },
+  {
+    "seq": 70,
+    "tsMs": 16324,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 70
+    }
+  },
+  {
+    "seq": 71,
+    "tsMs": 16358,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 53
+    }
+  },
+  {
+    "seq": 72,
+    "tsMs": 16392,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 37
+    }
+  },
+  {
+    "seq": 73,
+    "tsMs": 16426,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 23
+    }
+  },
+  {
+    "seq": 74,
+    "tsMs": 16460,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 33
+    }
+  },
+  {
+    "seq": 75,
+    "tsMs": 16494,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 42
+    }
+  },
+  {
+    "seq": 76,
+    "tsMs": 16528,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 49
+    }
+  },
+  {
+    "seq": 77,
+    "tsMs": 16562,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 36
+    }
+  },
+  {
+    "seq": 78,
+    "tsMs": 16596,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 25
+    }
+  },
+  {
+    "seq": 79,
+    "tsMs": 16630,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 15
+    }
+  },
+  {
+    "seq": 80,
+    "tsMs": 16664,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 21
+    }
+  },
+  {
+    "seq": 81,
+    "tsMs": 16698,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 25
+    }
+  },
+  {
+    "seq": 82,
+    "tsMs": 16732,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 28
+    }
+  },
+  {
+    "seq": 83,
+    "tsMs": 16766,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 19
+    }
+  },
+  {
+    "seq": 84,
+    "tsMs": 16800,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 12
+    }
+  },
+  {
+    "seq": 85,
+    "tsMs": 16834,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 7
+    }
+  },
+  {
+    "seq": 86,
+    "tsMs": 16868,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 12
+    }
+  },
+  {
+    "seq": 87,
+    "tsMs": 16902,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 19
+    }
+  },
+  {
+    "seq": 88,
+    "tsMs": 16936,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 28
+    }
+  },
+  {
+    "seq": 89,
+    "tsMs": 16970,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 25
+    }
+  },
+  {
+    "seq": 90,
+    "tsMs": 17004,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 21
+    }
+  },
+  {
+    "seq": 91,
+    "tsMs": 17038,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 15
+    }
+  },
+  {
+    "seq": 92,
+    "tsMs": 17072,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 25
+    }
+  },
+  {
+    "seq": 93,
+    "tsMs": 17106,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 36
+    }
+  },
+  {
+    "seq": 94,
+    "tsMs": 17140,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 49
+    }
+  },
+  {
+    "seq": 95,
+    "tsMs": 17174,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 42
+    }
+  },
+  {
+    "seq": 96,
+    "tsMs": 17208,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 33
+    }
+  },
+  {
+    "seq": 97,
+    "tsMs": 17242,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 23
+    }
+  },
+  {
+    "seq": 98,
+    "tsMs": 17276,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 37
+    }
+  },
+  {
+    "seq": 99,
+    "tsMs": 17310,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 53
+    }
+  },
+  {
+    "seq": 100,
+    "tsMs": 17344,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 70
+    }
+  },
+  {
+    "seq": 101,
+    "tsMs": 17378,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 53
+    }
+  },
+  {
+    "seq": 102,
+    "tsMs": 17412,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 37
+    }
+  },
+  {
+    "seq": 103,
+    "tsMs": 17446,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 23
+    }
+  },
+  {
+    "seq": 104,
+    "tsMs": 17480,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 33
+    }
+  },
+  {
+    "seq": 105,
+    "tsMs": 17514,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 42
+    }
+  },
+  {
+    "seq": 106,
+    "tsMs": 17548,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 49
+    }
+  },
+  {
+    "seq": 107,
+    "tsMs": 17582,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 36
+    }
+  },
+  {
+    "seq": 108,
+    "tsMs": 17616,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 25
+    }
+  },
+  {
+    "seq": 109,
+    "tsMs": 17650,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 15
+    }
+  },
+  {
+    "seq": 110,
+    "tsMs": 17684,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 21
+    }
+  },
+  {
+    "seq": 111,
+    "tsMs": 17718,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 25
+    }
+  },
+  {
+    "seq": 112,
+    "tsMs": 17752,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 28
+    }
+  },
+  {
+    "seq": 113,
+    "tsMs": 17786,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 19
+    }
+  },
+  {
+    "seq": 114,
+    "tsMs": 17820,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 12
+    }
+  },
+  {
+    "seq": 115,
+    "tsMs": 17830,
+    "turnId": "turn-10",
+    "event": {
+      "type": "speech.state",
+      "speaking": false
+    }
+  },
+  {
+    "seq": 116,
+    "tsMs": 17840,
+    "turnId": "turn-10",
+    "event": {
+      "type": "turn.ended",
+      "status": "done",
+      "latency": {
+        "firstTokenMs": 2400,
+        "firstWordMs": 2550,
+        "totalMs": 4610
+      },
+      "error": null
+    }
+  }
+]

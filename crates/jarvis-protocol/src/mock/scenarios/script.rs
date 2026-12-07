@@ -39,6 +39,14 @@ impl Script {
         self
     }
 
+    /// The voice's first sound, `ms` after the previous event and
+    /// `after_ms` after the end of speech: the core publishes
+    /// `turn.first_word` just before `speech.state`.
+    pub(super) fn first_sound(self, ms: u64, after_ms: u32) -> Self {
+        self.after(ms, Event::TurnFirstWord { after_ms })
+            .after(0, Event::SpeechState { speaking: true })
+    }
+
     /// Following events belong to another turn.
     pub(super) fn turn(mut self, turn: &str) -> Self {
         self.turn = Some(TurnId::new(turn));

@@ -12,7 +12,7 @@ mod turns;
 
 pub use idle::{idle_events, reminder_notice};
 pub use navigation::navigation;
-pub use states::{listening, paused, rest, speaking, telemetry, thinking, tool_turn};
+pub use states::{core_states, listening, paused, rest, speaking, telemetry, thinking, tool_turn};
 pub use turns::{failed_turn, full_turn, interrupted_turn, permission_ask};
 
 /// Every scenario, by fixture name.
@@ -33,6 +33,7 @@ pub fn all() -> Vec<(&'static str, Vec<EventEnvelope>)> {
         ("failed_turn", failed_turn()),
         ("idle_events", idle_events()),
         ("navigation", navigation()),
+        ("core_states", core_states()),
     ]
 }
 

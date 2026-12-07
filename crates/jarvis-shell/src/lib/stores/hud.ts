@@ -69,6 +69,11 @@ export interface TurnView {
   endedAtMs: number | null;
   /** Latency measures, once ended. */
   latency: LatencyStats | null;
+  /**
+   * The first word heard, in milliseconds from the end of the request, as
+   * the core measured it (`turn.first_word`, or `turn.ended`'s latency).
+   */
+  firstWordMs: number | null;
   /** What went wrong, when it failed. */
   error: string | null;
   /** The last plan announced. */
@@ -101,6 +106,11 @@ export interface HudState {
   listen: Since<ListenState> | null;
   /** Whether Jarvis's voice plays. */
   speaking: Since<boolean>;
+  /**
+   * The turn whose words Jarvis says, from `speech.state`'s envelope: not
+   * always the turn shown (« répète », a spoken notice).
+   */
+  speechTurn: TurnId | null;
   /** Sound levels, 0 to 100. */
   levels: { input: number; output: number; atMs: number };
   /** The turn shown. */
@@ -139,6 +149,7 @@ export function initialState(): HudState {
     reloaded: null,
     listen: null,
     speaking: { value: false, sinceMs: 0 },
+    speechTurn: null,
     levels: { input: 0, output: 0, atMs: 0 },
     turn: null,
     notices: [],
@@ -177,6 +188,7 @@ export function apply(state: HudState, envelope: EventEnvelope): void {
       state.listen = { value: event.state, sinceMs: at };
       return;
     case "speech.state":
+      state.speechTurn = envelope.turnId;
       if (state.speaking.value !== event.speaking) {
         state.speaking = { value: event.speaking, sinceMs: at };
       }
@@ -245,6 +257,7 @@ function newTurn(id: TurnId | null, input: UserInput, at: number): TurnView {
     startedAtMs: at,
     endedAtMs: null,
     latency: null,
+    firstWordMs: null,
     error: null,
     plan: null,
     steps: [],
@@ -260,6 +273,7 @@ type TurnEvent = Extract<
     type:
       | "turn.delta"
       | "turn.working"
+      | "turn.first_word"
       | "tool.plan"
       | "tool.call"
       | "tool.progress"
@@ -279,6 +293,9 @@ function applyToTurn(turn: TurnView | null, turnId: TurnId | null, event: TurnEv
       return;
     case "turn.working":
       turn.working = true;
+      return;
+    case "turn.first_word":
+      turn.firstWordMs = event.afterMs;
       return;
     case "tool.plan":
       turn.plan = event.plan;
@@ -316,6 +333,7 @@ function applyToTurn(turn: TurnView | null, turnId: TurnId | null, event: TurnEv
     case "turn.ended":
       turn.status = event.status;
       turn.latency = event.latency;
+      turn.firstWordMs = event.latency.firstWordMs ?? turn.firstWordMs;
       turn.error = event.error;
       turn.endedAtMs = at;
       turn.working = false;

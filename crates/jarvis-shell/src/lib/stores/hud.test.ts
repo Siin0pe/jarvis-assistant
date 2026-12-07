@@ -1,19 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { loadFixture } from "../demo/fixtures";
 import type { Event } from "../protocol/Event";
 import type { EventEnvelope } from "../protocol/EventEnvelope";
-import { apply, initialState, type HudState } from "./hud";
-
-/** The state after replaying a fixture up to `atMs` after its first event, or to its end. */
-async function stateAt(name: string, atMs = Infinity): Promise<HudState> {
-  const events = await loadFixture(name);
-  if (events === null) throw new Error(`no fixture ${name}`);
-  const state = initialState();
-  for (const e of events) {
-    if (e.tsMs - events[0].tsMs <= atMs) apply(state, e);
-  }
-  return state;
-}
+import { apply, initialState } from "./hud";
+import { stateAt } from "./replayed";
 
 function envelope(seq: number, event: Event, turnId: string | null = "turn-1"): EventEnvelope {
   return { seq, tsMs: 1_000 + seq, turnId, event };
@@ -200,5 +189,36 @@ describe("apply", () => {
     apply(state, envelope(2, notice("n2", "b"), null));
     apply(state, envelope(3, notice("n1", "c"), null));
     expect(state.notices.map((n) => n.text)).toEqual(["b", "c"]);
+  });
+});
+
+describe("first word", () => {
+  it("is the core's measure, from turn.first_word, before the turn ends", () => {
+    const state = initialState();
+    apply(state, envelope(1, { type: "turn.started", input: { source: "text", text: "salut" } }));
+    apply(state, envelope(2, { type: "turn.first_word", afterMs: 1_300 }));
+    expect(state.turn?.firstWordMs).toBe(1_300);
+    expect(state.turn?.latency).toBeNull();
+  });
+
+  it("stays when the turn ends before the voice spoke, and comes after it", () => {
+    const state = initialState();
+    apply(state, envelope(1, { type: "turn.started", input: { source: "text", text: "salut" } }));
+    apply(state, envelope(2, {
+      type: "turn.ended",
+      status: "done",
+      latency: { firstTokenMs: 200, firstWordMs: null, totalMs: 400 },
+      error: null,
+    }));
+    expect(state.turn?.firstWordMs).toBeNull();
+    apply(state, envelope(3, { type: "turn.first_word", afterMs: 900 }));
+    expect(state.turn?.firstWordMs).toBe(900);
+  });
+
+  it("is ignored for another turn than the one shown", () => {
+    const state = initialState();
+    apply(state, envelope(1, { type: "turn.started", input: { source: "text", text: "salut" } }));
+    apply(state, envelope(2, { type: "turn.first_word", afterMs: 900 }, "turn-0"));
+    expect(state.turn?.firstWordMs).toBeNull();
   });
 });

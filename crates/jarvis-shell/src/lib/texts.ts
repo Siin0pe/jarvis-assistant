@@ -84,3 +84,16 @@ export const refusalTexts = {
   invalid: "Pas pris :",
   other: "Le cœur a refusé la commande :",
 } as const;
+
+/** What the central core says in each of its states. */
+export const coreTexts = {
+  rest: { title: "Au repos", caption: "Dis « Jarvis » pour commencer" },
+  paused: { title: "En pause", caption: "La conversation est gardée" },
+  listening: { title: "Je t'écoute", caption: "Parle, je suis là" },
+  thinking: { title: "Je réfléchis", caption: "La réponse arrive" },
+  speaking: { title: "Jarvis parle", caption: "Dis « stop » pour l'arrêter" },
+  waiting: { title: "Jarvis attend ta réponse", caption: "Dis « oui » ou « non »" },
+  latency: { before: "Jarvis répond", unit: "s", after: "avant le premier mot" },
+  /** The core's name for assistive technologies. */
+  label: "État de Jarvis",
+} as const;

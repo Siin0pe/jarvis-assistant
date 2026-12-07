@@ -44,12 +44,21 @@
     "tsMs": 12580,
     "turnId": "turn-1",
     "event": {
+      "type": "turn.first_word",
+      "afterMs": 780
+    }
+  },
+  {
+    "seq": 6,
+    "tsMs": 12580,
+    "turnId": "turn-1",
+    "event": {
       "type": "speech.state",
       "speaking": true
     }
   },
   {
-    "seq": 6,
+    "seq": 7,
     "tsMs": 13780,
     "turnId": "turn-1",
     "event": {
@@ -58,7 +67,7 @@
     }
   },
   {
-    "seq": 7,
+    "seq": 8,
     "tsMs": 13790,
     "turnId": "turn-1",
     "event": {
