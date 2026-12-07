@@ -1,0 +1,180 @@
+// @vitest-environment happy-dom
+// The bottom of the full screen (JAR-143): the answer written from the
+// deltas, a stopped or failed turn, and the keyboard entry's commands.
+import { flushSync, tick } from "svelte";
+import { describe, expect, it, vi } from "vitest";
+import type { Send } from "../../bridge/send";
+import type { Clock } from "../../clock";
+import { loadFixture } from "../../demo/fixtures";
+import type { Command } from "../../protocol/Command";
+import { apply, initialState, type HudState, type TurnView } from "../../stores/hud";
+import { find, render } from "../../ui/test/mount";
+import Answer from "./Answer.svelte";
+import Composer from "./Composer.svelte";
+import { liveState } from "./test/live.svelte";
+
+/** The state at `atMs` after a fixture's first event, and a clock stopped there. */
+async function replay(name: string, atMs: number): Promise<{ state: HudState; clock: Clock }> {
+  const events = await loadFixture(name);
+  if (events === null) throw new Error(`no fixture ${name}`);
+  const state = initialState();
+  const now = events[0].tsMs + atMs;
+  for (const e of events) if (e.tsMs <= now) apply(state, e);
+  return { state, clock: { now: () => now } };
+}
+
+function turnOf(state: HudState): TurnView {
+  if (state.turn === null) throw new Error("no turn");
+  return state.turn;
+}
+
+function answerText(root: HTMLElement): string {
+  return [...root.querySelectorAll(".word")].map((w) => w.textContent).join(" ");
+}
+
+describe("the answer", () => {
+  it("shows the request between quotes and the words put together from the deltas", async () => {
+    const { state, clock } = await replay("answer_stream", 10_000);
+    const root = render(Answer, { turn: turnOf(state), clock });
+    expect(find(root, ".request").textContent).toBe("« Cherche les derniers résultats du build et résume-moi les erreurs. »");
+    expect(answerText(root)).toBe(turnOf(state).text);
+    expect(root.querySelector(".caret")).toBeNull();
+  });
+
+  it("writes word by word: at an instant, only the words due, the last one fading in", async () => {
+    // The first delta arrives 1.3 s in; words then come 90 ms apart.
+    const { state, clock } = await replay("answer_stream", 1_300 + 2 * 90 + 50);
+    const root = render(Answer, { turn: turnOf(state), clock });
+    const words = [...root.querySelectorAll<HTMLElement>(".word")];
+    expect(words.map((w) => w.textContent)).toEqual(["Deux", "tests", "d'intégration"]);
+    // Shown at 1.3 s, 1.39 s and 1.48 s, each fading in over 250 ms.
+    expect(words.map((w) => Number(w.style.opacity))).toEqual([230 / 250, 140 / 250, 50 / 250]);
+    expect(root.querySelector(".caret")).not.toBeNull();
+  });
+
+  it("keeps writing the words still due after the turn ended", async () => {
+    // `typed_stop` ends 4.71 s in, while words are still paced 90 ms apart.
+    const events = await loadFixture("typed_stop");
+    if (events === null) throw new Error("no fixture typed_stop");
+    const state = liveState();
+    let now = events[0].tsMs;
+    const start = events.findIndex((e) => e.event.type === "turn.started");
+    const end = events.findIndex((e) => e.event.type === "turn.ended");
+    for (const e of events.slice(0, start + 1)) apply(state, e);
+    const root = render(Answer, { turn: turnOf(state), clock: { now: () => now } });
+    // The deltas arrive while the answer is shown, as from the core.
+    for (const e of events.slice(start + 1, end)) {
+      now = e.tsMs;
+      apply(state, e);
+      flushSync();
+    }
+    now = events[end].tsMs;
+    const total = turnOf(state).answer.words.length;
+    expect(root.querySelectorAll(".word").length).toBeLessThan(total);
+    apply(state, events[end]);
+    flushSync();
+    now += 2_000;
+    await vi.waitFor(() => expect(root.querySelectorAll(".word").length).toBe(total));
+  });
+
+  it("says when the turn was stopped, after the words it had", async () => {
+    const { state, clock } = await replay("typed_stop", 10_000);
+    const root = render(Answer, { turn: turnOf(state), clock });
+    expect(answerText(root)).toMatch(/^La réunion de lundi .* les tests$/);
+    expect(find(root, "[role=status]").textContent).toBe("Réponse arrêtée.");
+    expect(root.querySelector(".caret")).toBeNull();
+  });
+
+  it("says why the turn failed", async () => {
+    const { state, clock } = await replay("failed_turn", 1_500);
+    const status = find(render(Answer, { turn: turnOf(state), clock }), "[role=status]");
+    expect(status.textContent).toBe("Le modèle s'est arrêté. Redémarrage en cours.");
+    expect(status.classList.contains("failed")).toBe(true);
+  });
+
+  it("shows Markdown as plain text, never as markup", () => {
+    const turn = turnOf(stateWith("**gras** <b>x</b>"));
+    const root = render(Answer, { turn, clock: { now: () => 1e9 } });
+    expect(root.querySelector("b, strong")).toBeNull();
+    expect(answerText(root)).toBe("**gras** <b>x</b>");
+  });
+});
+
+function stateWith(text: string): HudState {
+  const state = initialState();
+  apply(state, { seq: 1, tsMs: 0, turnId: "t", event: { type: "turn.started", input: { source: "text", text: "?" } } });
+  apply(state, { seq: 2, tsMs: 1, turnId: "t", event: { type: "turn.delta", text } });
+  return state;
+}
+
+function key(target: EventTarget, init: KeyboardEventInit): KeyboardEvent {
+  const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
+  target.dispatchEvent(event);
+  flushSync();
+  return event;
+}
+
+describe("the keyboard entry", () => {
+  function mountComposer(turn: TurnView | null, answer: Awaited<ReturnType<Send>> = { status: "turn_started", turnId: "t2" }) {
+    const sent: Command[] = [];
+    const send = vi.fn<Send>(async (command) => {
+      sent.push(command);
+      return answer;
+    });
+    const root = render(Composer, { turn, send });
+    return { root, sent };
+  }
+
+  it("opens with the character typed in the window, and sends it on Enter", async () => {
+    const { root, sent } = mountComposer(null);
+    expect(root.querySelector("input")).toBeNull();
+    key(document.body, { key: "Q" });
+    const input = find<HTMLInputElement>(root, "input");
+    expect(input.value).toBe("Q");
+    input.value = "Quelle heure est-il ?";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    find<HTMLFormElement>(root, "form").requestSubmit();
+    await vi.waitFor(() => expect(root.querySelector("input")).toBeNull());
+    expect(sent).toEqual([{ type: "turn.submit", text: "Quelle heure est-il ?" }]);
+  });
+
+  it("is not opened by a shortcut or by Space", () => {
+    const { root } = mountComposer(null);
+    key(document.body, { key: "k", ctrlKey: true });
+    key(document.body, { key: " " });
+    expect(root.querySelector("input")).toBeNull();
+  });
+
+  it("closes on Escape without letting the window reduce", async () => {
+    const { root } = mountComposer(null);
+    find<HTMLButtonElement>(root, "button.open").click();
+    await tick();
+    const escape = key(find(root, "input"), { key: "Escape" });
+    expect(escape.defaultPrevented).toBe(true);
+    await tick();
+    expect(root.querySelector("input")).toBeNull();
+  });
+
+  it("shows the core's refusal and keeps the text", async () => {
+    const { root } = mountComposer(null, { status: "rejected", error: { code: "model_unavailable" } });
+    key(document.body, { key: "a" });
+    find<HTMLFormElement>(root, "form").requestSubmit();
+    await vi.waitFor(() => expect(root.querySelector("[role=alert]")?.textContent).toBe("Le modèle n'est pas prêt : réessaie dans un instant."));
+    expect(find<HTMLInputElement>(root, "input").value).toBe("a");
+  });
+
+  it("offers « Arrêter » during a turn, which interrupts that turn", async () => {
+    const { state } = await replay("typed_stop", 4_000);
+    const { root, sent } = mountComposer(turnOf(state), { status: "accepted" });
+    const stop = [...root.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Arrêter");
+    if (stop === undefined) throw new Error("no « Arrêter »");
+    stop.click();
+    await vi.waitFor(() => expect(sent).toEqual([{ type: "turn.interrupt", turnId: "turn-8" }]));
+  });
+
+  it("offers no « Arrêter » once the turn ended", async () => {
+    const { state } = await replay("typed_stop", 10_000);
+    const { root } = mountComposer(turnOf(state));
+    expect([...root.querySelectorAll("button")].map((b) => b.textContent?.trim())).not.toContain("Arrêter");
+  });
+});

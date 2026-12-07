@@ -5,13 +5,12 @@
   // at the bottom right of a desktop, its real size. Dev only (JAR-136).
   import { onDestroy } from "svelte";
   import type { Screen } from "../nav/screen";
-  import { HudStore } from "../stores/hud.svelte";
+  import type { HudStore } from "../stores/hud.svelte";
   import MainWindow from "../windows/MainWindow.svelte";
   import OrbWindow from "../windows/OrbWindow.svelte";
   import type { WindowSwitch } from "../windows/switch";
-  import { loadFixture } from "./fixtures";
+  import { replayFixture } from "./fixtureReplay";
   import { parseDemoParams } from "./params";
-  import { ReplayClock, ReplaySource } from "./replay";
 
   let reduced = $state(false);
   let store: HudStore | null = $state(null);
@@ -27,12 +26,10 @@
 
   void (async () => {
     const params = parseDemoParams(location.search);
-    const events = await loadFixture("navigation");
-    if (params === null || events === null || events.length === 0) return;
-    const clock = new ReplayClock(events[0].tsMs, params.atMs, params.speed);
-    const replay = new HudStore(clock);
-    stop = replay.connect(new ReplaySource(events, clock));
-    store = replay;
+    const replay = params === null ? null : await replayFixture("navigation", params);
+    if (replay === null) return;
+    stop = replay.stop;
+    store = replay.store;
   })();
 
   onDestroy(() => stop());
@@ -40,7 +37,7 @@
 
 {#if store !== null}
   <div class="main" class:hidden={reduced}>
-    <MainWindow view={store.state.view} {windows} {screen} />
+    <MainWindow view={store.state.view} {windows} {screen} {store} />
   </div>
   {#if reduced}
     <div class="desktop">

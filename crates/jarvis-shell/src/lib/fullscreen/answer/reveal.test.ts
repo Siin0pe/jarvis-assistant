@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import type { AnswerWord } from "../../stores/answer";
+import { Reveal, opacityAt, shownCount } from "./reveal";
+
+function words(...times: number[]): AnswerWord[] {
+  return times.map((atMs, i) => ({ text: `w${i}`, atMs, line: false }));
+}
+
+describe("the answer is written word by word", () => {
+  it("spreads the words of one delta 90 ms apart", () => {
+    expect(new Reveal().times(words(1_000, 1_000, 1_000))).toEqual([1_000, 1_090, 1_180]);
+  });
+
+  it("shows a word that arrives late when it arrives", () => {
+    expect(new Reveal().times(words(1_000, 1_500))).toEqual([1_000, 1_500]);
+  });
+
+  it("keeps the times already known when words are added", () => {
+    const reveal = new Reveal();
+    const all = words(0, 0, 0);
+    const first = reveal.times(all.slice(0, 2));
+    expect(first).toEqual([0, 90]);
+    expect(reveal.times(all)).toEqual([0, 90, 180]);
+  });
+
+  it("counts the words shown at an instant", () => {
+    const times = [0, 90, 180, 400];
+    expect(shownCount(times, -1)).toBe(0);
+    expect(shownCount(times, 0)).toBe(1);
+    expect(shownCount(times, 179)).toBe(2);
+    expect(shownCount(times, 180)).toBe(3);
+    expect(shownCount(times, 10_000)).toBe(4);
+  });
+
+  it("fades a word in over 250 ms", () => {
+    expect(opacityAt(1_000, 1_000)).toBe(0);
+    expect(opacityAt(1_000, 1_125)).toBe(0.5);
+    expect(opacityAt(1_000, 1_500)).toBe(1);
+  });
+});

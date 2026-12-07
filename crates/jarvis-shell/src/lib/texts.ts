@@ -3,6 +3,7 @@
 
 import type { SettingsSection } from "./nav/screen";
 import type { OrbState } from "./orb/state";
+import type { ShortcutAction } from "./protocol/ShortcutAction";
 
 /** The states a status badge names. */
 export type BadgeState = "active" | "ready" | "waiting" | "working";
@@ -29,7 +30,7 @@ export const texts = {
     back: "Revenir à Jarvis",
     settings: "Réglages",
     history: "Historique",
-    /** The full screen's keyboard hint (mockup's footer). */
+    /** The full screen's keyboard hint for Escape (mockup's footer). */
     keys: "Échap pour réduire",
     /** The reduced window's button, read by a screen reader. */
     openFullscreen: "Ouvrir le plein écran",
@@ -58,6 +59,49 @@ export const texts = {
     refused: "La réponse n'a pas été prise :",
     /** Shown when the answer could not reach the core. */
     unsent: "La réponse n'a pas pu être envoyée.",
+  },
+  answer: {
+    /** The answer's scrolling region, read by a screen reader. */
+    region: "Réponse de Jarvis",
+    /** A turn stopped before its end (`turn.ended` interrupted). */
+    interrupted: "Réponse arrêtée.",
+    /** A turn that failed without saying why. */
+    failed: "La réponse a échoué.",
+  },
+  entry: {
+    /** The button that opens the field. */
+    open: "Écrire",
+    /** The field's name, read by a screen reader. */
+    label: "Écrire à Jarvis",
+    placeholder: "Écris ta demande, Entrée pour l'envoyer",
+    send: "Envoyer",
+    /** Sends `turn.interrupt` for the running turn. */
+    stop: "Arrêter",
+    /** The core could not be reached. */
+    unreachable: "Jarvis ne répond pas : la demande n'est pas partie.",
+    modelUnavailable: "Le modèle n'est pas prêt : réessaie dans un instant.",
+    /** Another refusal of `turn.submit` or `turn.interrupt`. */
+    refused: "Jarvis n'a pas pu prendre la demande.",
+  },
+  keys: {
+    /** Separates the hints of the footer. */
+    separator: " · ",
+    /** Typing opens the field (window key, always there). */
+    type: "Tape pour écrire",
+    /** What each global shortcut does, after its keys. */
+    actions: {
+      wake: "pour m'appeler",
+      pause: "pour me mettre en pause",
+      stop: "pour m'arrêter",
+    } satisfies Record<ShortcutAction, string>,
+    /** The Super key (Tauri's `Super`, `Meta`, `Command`), as each system names it. */
+    superKey: { windows: "Win", macos: "Cmd", linux: "Super" },
+    /** Key names as the user's keyboard shows them. */
+    names: {
+      Control: "Ctrl",
+      Shift: "Maj",
+      Space: "Espace",
+    } as Record<string, string>,
   },
   screens: {
     onboarding: "Bienvenue",

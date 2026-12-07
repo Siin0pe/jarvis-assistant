@@ -27,6 +27,7 @@ import type { UpdateState } from "../protocol/UpdateState";
 import type { UserDecision } from "../protocol/UserDecision";
 import type { UserInput } from "../protocol/UserInput";
 import type { VoiceHealth } from "../protocol/VoiceHealth";
+import { addDelta, emptyAnswer, type Answer } from "./answer";
 
 /** The fields of one event type, without its tag. */
 type Payload<T extends Event["type"]> = Omit<Extract<Event, { type: T }>, "type">;
@@ -59,6 +60,8 @@ export interface TurnView {
   input: UserInput;
   /** The answer so far. */
   text: string;
+  /** The same answer as words, each with the time it arrived. */
+  answer: Answer;
   /** Running, waiting for the user, or how it ended. */
   status: TurnStatus;
   /** `turn.working` seen and no answer text since. */
@@ -150,6 +153,11 @@ export interface HudState {
   view: Since<HudView> | null;
   /** Global shortcuts. */
   shortcuts: ShortcutStatus[] | null;
+}
+
+/** Whether `turn` is still going: answering, or waiting for the user's card. */
+export function isRunning(turn: TurnView | null): turn is TurnView {
+  return turn?.status === "running" || turn?.status === "waiting_permission";
 }
 
 /** The state before any event. */
@@ -263,6 +271,7 @@ function newTurn(id: TurnId | null, input: UserInput, at: number): TurnView {
     id,
     input,
     text: "",
+    answer: emptyAnswer(),
     status: "running",
     working: false,
     activity: "none",
@@ -305,6 +314,7 @@ function applyToTurn(turn: TurnView | null, turnId: TurnId | null, event: TurnEv
   switch (event.type) {
     case "turn.delta":
       turn.text += event.text;
+      addDelta(turn.answer, event.text, at);
       turn.working = false;
       return;
     case "turn.working":

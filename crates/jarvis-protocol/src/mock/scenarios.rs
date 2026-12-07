@@ -4,6 +4,7 @@
 
 use crate::event::EventEnvelope;
 
+mod answers;
 mod cards;
 mod idle;
 mod navigation;
@@ -11,6 +12,7 @@ mod script;
 mod states;
 mod turns;
 
+pub use answers::{answer_stream, long_answer, typed_stop};
 pub use cards::{permission_command, permission_untrusted};
 pub use idle::{idle_events, reminder_notice};
 pub use navigation::navigation;
@@ -41,6 +43,9 @@ pub fn all() -> Vec<(&'static str, Vec<EventEnvelope>)> {
         ("navigation", navigation()),
         ("core_states", core_states()),
         ("orb_cycle", orb_cycle()),
+        ("answer_stream", answer_stream()),
+        ("long_answer", long_answer()),
+        ("typed_stop", typed_stop()),
     ]
 }
 

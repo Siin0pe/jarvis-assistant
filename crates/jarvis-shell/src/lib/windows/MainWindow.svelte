@@ -6,6 +6,7 @@
   import type { Screen } from "../nav/screen";
   import type { HudView } from "../protocol/HudView";
   import type { Since } from "../stores/hud";
+  import type { HudStore } from "../stores/hud.svelte";
   import Fullscreen from "../screens/Fullscreen.svelte";
   import History from "../screens/History.svelte";
   import Onboarding from "../screens/Onboarding.svelte";
@@ -13,7 +14,6 @@
   import { texts } from "../texts";
   import type { WindowSwitch } from "./switch";
   import type { Send } from "../bridge/send";
-  import type { HudStore } from "../stores/hud.svelte";
 
   let {
     view,
