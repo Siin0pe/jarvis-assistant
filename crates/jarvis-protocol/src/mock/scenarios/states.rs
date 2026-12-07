@@ -151,8 +151,7 @@ pub fn speaking() -> Vec<EventEnvelope> {
         )
         // Measured from the end of speech, 430 ms of transcript before
         // `turn.started`: 1.3 s, as the mockup shows.
-        .after(150, Event::TurnFirstWord { after_ms: 1_300 })
-        .after(0, Event::SpeechState { speaking: true });
+        .first_sound(150, 1_300);
     levels(script, 90, 0, 70).done()
 }
 
@@ -187,8 +186,7 @@ pub fn core_states() -> Vec<EventEnvelope> {
         )
         // The turn started as the speech ended: the first word comes
         // 2,550 ms after both.
-        .after(150, Event::TurnFirstWord { after_ms: 2_550 })
-        .after(0, Event::SpeechState { speaking: true });
+        .first_sound(150, 2_550);
     levels(script, 60, 0, 70)
         .after(10, Event::SpeechState { speaking: false })
         .after(
@@ -313,8 +311,7 @@ pub fn tool_turn() -> Vec<EventEnvelope> {
             },
         )
         // The turn started as the speech ended: 3,401 ms after both.
-        .after(200, Event::TurnFirstWord { after_ms: 3_401 })
-        .after(0, Event::SpeechState { speaking: true })
+        .first_sound(200, 3_401)
         .after(2_400, Event::SpeechState { speaking: false })
         .after(
             10,

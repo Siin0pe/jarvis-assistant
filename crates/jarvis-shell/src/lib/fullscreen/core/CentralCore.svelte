@@ -62,11 +62,11 @@
     const draw = () =>
       untrack(() => {
         const now = store.clock.now();
-        const level = current === "speaking" ? store.state.levels.output : store.state.levels.input;
+        const level = follows === null ? 0 : store.state.levels[follows];
         motion = motion === null ? startMotion(current, now, level) : advance(motion, current, level, now);
         show(frameOf(motion, current), colors);
       });
-    const frameMs = MODE_MOTION[current].frameMs;
+    const { level: follows, frameMs } = MODE_MOTION[current];
     if (frameMs === null) {
       // Still: one frame, then nothing until the state changes.
       draw();
@@ -132,6 +132,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
+  }
+  .mode-speaking .center {
     will-change: transform;
   }
   .mode-waiting .center {

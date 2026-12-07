@@ -3,7 +3,7 @@
 // circle. One canvas costs a machine without a GPU far less than five SVG
 // layers composited at every frame (ENF-02, measured in JAR-142). Geometry
 // from `Main.dc.html`, on its 560 px square.
-import { BAR_COUNT, type Frame } from "./motion";
+import { BAR_COUNT, BAR_PHASES, type Frame } from "./motion";
 
 /** The core's side, in CSS px. */
 export const SIZE = 560;
@@ -65,8 +65,6 @@ const MARK_OFFSET = -640;
 export function paint(g: Paint, frame: Frame, colors: Palette, scale: number): void {
   g.setTransform(scale, 0, 0, scale, 0, 0);
   g.clearRect(0, 0, SIZE, SIZE);
-  g.lineCap = "butt";
-  g.setLineDash([]);
 
   // The sweep line and its dot.
   g.save();
@@ -112,32 +110,28 @@ export function paint(g: Paint, frame: Frame, colors: Palette, scale: number): v
   g.setLineDash(MARK);
   g.lineDashOffset = MARK_OFFSET;
   circle(g, 218, colors.mark, 1, 3);
-  g.setLineDash([]);
-  g.lineDashOffset = 0;
   g.restore();
 
-  // The spectrum: 72 bars from 160 px out, each at its own opacity.
+  // The spectrum: 72 bars from 160 px out, one path for the bars of each
+  // phase, which share an opacity; then the inner circle.
   g.save();
   g.translate(C, C);
   g.strokeStyle = colors.bar;
   g.lineWidth = 2;
   g.lineCap = "round";
-  for (let i = 0; i < BAR_COUNT; i++) {
-    const b = BARS[i];
-    const end = 160 + frame.length[i];
-    g.globalAlpha = frame.opacity[i];
+  for (let p = 0; p < BAR_PHASES; p++) {
+    g.globalAlpha = frame.opacity[p];
     g.beginPath();
-    g.moveTo(160 * b.sin, -160 * b.cos);
-    g.lineTo(end * b.sin, -end * b.cos);
+    for (let i = p; i < BAR_COUNT; i += BAR_PHASES) {
+      const b = BARS[i];
+      const end = 160 + frame.length[i];
+      g.moveTo(160 * b.sin, -160 * b.cos);
+      g.lineTo(end * b.sin, -end * b.cos);
+    }
     g.stroke();
   }
-  g.restore();
-
-  g.save();
-  g.translate(C, C);
   circle(g, 150, colors.accent, 0.3, 1);
   g.restore();
-  g.globalAlpha = 1;
 }
 
 /** Moves the origin to the centre, turned by `degrees` clockwise. */

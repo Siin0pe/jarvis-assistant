@@ -12,11 +12,11 @@ describe("startDemo", () => {
   it("opens a registered page before any fixture", async () => {
     const page = (() => {}) as unknown as Component;
     demoPages.test_page = page;
-    expect(await startDemo({ name: "test_page", atMs: null, speed: 1 })).toEqual({ kind: "page", page });
+    expect(await startDemo({ name: "test_page", atMs: null, speed: 1, asText: false })).toEqual({ kind: "page", page });
   });
 
   it("names the demos it knows when asked for another", async () => {
-    await expect(startDemo({ name: "nothing_like_this", atMs: null, speed: 1 })).rejects.toThrow(
+    await expect(startDemo({ name: "nothing_like_this", atMs: null, speed: 1, asText: false })).rejects.toThrow(
       /no demo named nothing_like_this; known: .*tool_turn/,
     );
   });
@@ -24,7 +24,7 @@ describe("startDemo", () => {
   it("replays a fixture stopped at t into a store on the replay clock", async () => {
     const events = await loadFixture("permission_ask");
     if (events === null) throw new Error("no permission_ask fixture");
-    const demo = await startDemo({ name: "permission_ask", atMs: 1_000, speed: 3 });
+    const demo = await startDemo({ name: "permission_ask", atMs: 1_000, speed: 3, asText: false });
     if (demo.kind !== "replay") throw new Error("not a replay");
     expect(demo.store.clock.now()).toBe(events[0].tsMs + 1_000);
     expect(demo.store.state.turn?.status).toBe("waiting_permission");
@@ -32,7 +32,7 @@ describe("startDemo", () => {
   });
 
   it("starts a new count when a store connects a new stream", async () => {
-    const first = await startDemo({ name: "rest", atMs: null, speed: 1 });
+    const first = await startDemo({ name: "rest", atMs: null, speed: 1, asText: false });
     if (first.kind !== "replay") throw new Error("not a replay");
     first.stop();
     const events = await loadFixture("paused");

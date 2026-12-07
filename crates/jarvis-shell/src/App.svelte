@@ -54,10 +54,9 @@
       const { parseDemoParams } = await import("./lib/demo/params");
       const params = parseDemoParams(location.search);
       if (params === null) return;
-      const asText = new URLSearchParams(location.search).has("state");
       const [{ startDemo }, { default: Screen }] = await Promise.all([
         import("./lib/demo/start"),
-        asText ? import("./lib/demo/StateView.svelte") : import("./lib/fullscreen/FullScreen.svelte"),
+        params.asText ? import("./lib/demo/StateView.svelte") : import("./lib/fullscreen/FullScreen.svelte"),
       ]);
       const started = await startDemo(params);
       if (started.kind === "replay") stop = started.stop;

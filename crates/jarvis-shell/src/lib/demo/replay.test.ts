@@ -111,8 +111,14 @@ describe("fixtures", () => {
 
 describe("demo parameters", () => {
   it("reads the name, the instant and the speed", () => {
-    expect(parseDemoParams("?demo=speaking&t=1500&speed=0.5")).toEqual({ name: "speaking", atMs: 1_500, speed: 0.5 });
-    expect(parseDemoParams("?demo=rest")).toEqual({ name: "rest", atMs: null, speed: 1 });
+    expect(parseDemoParams("?demo=speaking&t=1500&speed=0.5")).toEqual({
+      name: "speaking",
+      atMs: 1_500,
+      speed: 0.5,
+      asText: false,
+    });
+    expect(parseDemoParams("?demo=rest")).toEqual({ name: "rest", atMs: null, speed: 1, asText: false });
+    expect(parseDemoParams("?demo=rest&state")?.asText).toBe(true);
   });
 
   it("is off without demo", () => {

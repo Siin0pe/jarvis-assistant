@@ -9,11 +9,11 @@ import type { CoreMode } from "./mode";
 const turn = (seconds: number) => 360 / (seconds * 1_000);
 
 /** The graduated ring (`r1`): one turn in 180 s. */
-export const R1_SPEED = turn(180);
+const R1_SPEED = turn(180);
 /** The arcs' ring (`r2`): one turn in 60 s, the other way. */
-export const R2_SPEED = -turn(60);
+const R2_SPEED = -turn(60);
 /** The sweep line: one turn in 6 s. */
-export const SWEEP_SPEED = turn(6);
+const SWEEP_SPEED = turn(6);
 /** A speed change reaches 63 % of its target in this time, so a ring speeds up instead of jumping. */
 const SPEED_EASE_MS = 400;
 /**
@@ -31,7 +31,7 @@ const BEAT_PERIOD_MS = 1_000;
 const BEAT_SCALE = 0.06;
 
 /** How the core moves in one state. */
-export interface ModeMotion {
+interface ModeMotion {
   /** Speed of each ring, as a share of its own speed above. */
   r1: number;
   r2: number;
@@ -73,10 +73,12 @@ const BAR_LENGTHS = [6, 10, 16, 22, 14, 8, 18, 26, 20, 12, 7, 15, 24, 30, 18, 10
 export function barLength(i: number): number {
   return BAR_LENGTHS[i % BAR_LENGTHS.length];
 }
-/** A bar's pulse starts this late: 0.11 s more for each of 12 neighbours. */
-function barDelayMs(i: number): number {
-  return (i % 12) * 110;
-}
+/**
+ * The bars pulse in this many phases, bar `i` in phase `i % BAR_PHASES`,
+ * each 0.11 s after the one before.
+ */
+export const BAR_PHASES = 12;
+const PHASE_DELAY_MS = 110;
 
 /** The moving part of a frame, carried from one frame to the next. */
 export interface Motion {
@@ -97,7 +99,7 @@ export interface Frame {
   r1: number;
   r2: number;
   sweep: number;
-  /** Each bar's opacity. */
+  /** The opacity of each phase's bars ({@link BAR_PHASES}). */
   opacity: number[];
   /** Each bar's length, in px. */
   length: number[];
@@ -161,11 +163,14 @@ export function frameOf(motion: Motion, mode: CoreMode): Frame {
   const m = MODE_MOTION[mode];
   const [low, high] = m.opacity;
   const opacity: number[] = [];
+  for (let p = 0; p < BAR_PHASES; p++) {
+    // `sp`: low at 0 % and 100 %, high at 50 %, eased in and out.
+    const wave =
+      m.pulseMs === null ? 0 : 0.5 - 0.5 * Math.cos((2 * Math.PI * (motion.atMs - p * PHASE_DELAY_MS)) / m.pulseMs);
+    opacity.push(round(low + (high - low) * wave));
+  }
   const length: number[] = [];
   for (let i = 0; i < BAR_COUNT; i++) {
-    // `sp`: low at 0 % and 100 %, high at 50 %, eased in and out.
-    const wave = m.pulseMs === null ? 0 : 0.5 - 0.5 * Math.cos((2 * Math.PI * (motion.atMs - barDelayMs(i))) / m.pulseMs);
-    opacity.push(round(low + (high - low) * wave));
     // A followed voice stretches the bars from half to 1.5 times their length.
     length.push(round(m.level === null ? barLength(i) : barLength(i) * (0.5 + motion.level)));
   }
@@ -181,7 +186,7 @@ export function stillFrame(mode: CoreMode): Frame {
     r1: 0,
     r2: 0,
     sweep: 0,
-    opacity: Array.from({ length: BAR_COUNT }, () => value),
+    opacity: Array.from({ length: BAR_PHASES }, () => value),
     length: Array.from({ length: BAR_COUNT }, (_, i) => barLength(i)),
     scale: 1,
   };

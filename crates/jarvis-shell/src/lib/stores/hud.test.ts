@@ -1,19 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { loadFixture } from "../demo/fixtures";
 import type { Event } from "../protocol/Event";
 import type { EventEnvelope } from "../protocol/EventEnvelope";
-import { apply, initialState, type HudState } from "./hud";
-
-/** The state after replaying a fixture up to `atMs` after its first event, or to its end. */
-async function stateAt(name: string, atMs = Infinity): Promise<HudState> {
-  const events = await loadFixture(name);
-  if (events === null) throw new Error(`no fixture ${name}`);
-  const state = initialState();
-  for (const e of events) {
-    if (e.tsMs - events[0].tsMs <= atMs) apply(state, e);
-  }
-  return state;
-}
+import { apply, initialState } from "./hud";
+import { stateAt } from "./replayed";
 
 function envelope(seq: number, event: Event, turnId: string | null = "turn-1"): EventEnvelope {
   return { seq, tsMs: 1_000 + seq, turnId, event };

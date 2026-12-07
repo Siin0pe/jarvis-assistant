@@ -33,7 +33,7 @@ export interface FrameHost {
 }
 
 /** The page's own services. */
-export const browserHost: FrameHost = {
+const browserHost: FrameHost = {
   now: () => performance.now(),
   setTimer: (run, ms) => window.setTimeout(run, ms),
   clearTimer: (id) => window.clearTimeout(id),

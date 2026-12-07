@@ -1,4 +1,4 @@
-// Reads the demo's address: `?demo=<name>&t=<ms>&speed=<x>`.
+// Reads the demo's address: `?demo=<name>&t=<ms>&speed=<x>&state`.
 
 /** What `?demo=` asks for. */
 export interface DemoParams {
@@ -8,6 +8,8 @@ export interface DemoParams {
   atMs: number | null;
   /** Replay speed: 2 plays twice as fast. */
   speed: number;
+  /** `&state`: the store shown as text instead of the full screen. */
+  asText: boolean;
 }
 
 /**
@@ -26,6 +28,7 @@ export function parseDemoParams(search: string): DemoParams | null {
     name,
     atMs: t === null ? null : number("t", t, (v) => v >= 0),
     speed: speed === null ? 1 : number("speed", speed, (v) => v > 0),
+    asText: params.has("state"),
   };
 }
 

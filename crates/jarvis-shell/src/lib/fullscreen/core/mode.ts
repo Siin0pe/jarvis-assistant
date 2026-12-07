@@ -37,7 +37,7 @@ export function coreCenter(state: HudState, mode: CoreMode): CoreCenter {
   const turn = state.turn;
   const firstWordMs = turn?.firstWordMs ?? null;
   const ofTheTurn =
-    (mode === "thinking" && turn?.status === "running") ||
+    mode === "thinking" ||
     (mode === "speaking" && turn !== null && state.speechTurn === turn.id);
   if (ofTheTurn && firstWordMs !== null) {
     return { kind: "latency", seconds: seconds.format(firstWordMs / 1_000) };

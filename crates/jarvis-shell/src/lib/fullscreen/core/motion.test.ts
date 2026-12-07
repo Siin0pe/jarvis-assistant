@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   BAR_COUNT,
-  R1_SPEED,
-  R2_SPEED,
+  BAR_PHASES,
   advance,
   barLength,
   frameOf,
@@ -18,8 +17,6 @@ describe("motion", () => {
     m = advance(m, "listening", 0, 30_000);
     expect(m.r1).toBeCloseTo(60, 6);
     expect(m.r2).toBeCloseTo(-180, 6);
-    expect(R1_SPEED).toBeCloseTo(360 / 180_000);
-    expect(R2_SPEED).toBeCloseTo(-360 / 60_000);
   });
 
   it("starts a page opened at t at the voice's level, so a stopped clock shows it", () => {
@@ -85,7 +82,8 @@ describe("motion", () => {
 
   it("pulses each bar between the state's two opacities", () => {
     const f = frameOf(startMotion("rest", 2_000), "rest");
-    expect(f.opacity).toHaveLength(BAR_COUNT);
+    expect(f.opacity).toHaveLength(BAR_PHASES);
+    expect(f.length).toHaveLength(BAR_COUNT);
     for (const o of f.opacity) {
       expect(o).toBeGreaterThanOrEqual(0.1);
       expect(o).toBeLessThanOrEqual(0.35);
