@@ -89,7 +89,7 @@ Every run dropped microphone audio: run 1, 26.9 s over 49 drops in 20 min, up to
 - **The machine**: 4 cores; a headless Chromium (`--type=gpu-process`, running for 20 h) took a whole core during every measure, other workers compiled, and the container gives no voice priority (no `CAP_SYS_NICE`, no rtkit: `the system kept the voice thread's priority after=Nice(0)`). The product raises its voice threads (ADR-0035); here they ran at the load's priority.
 - **Proposal, for the human**: a capture ring that covers a chunk's decoding under load, not one second.
 
-  Tried, not committed: the same corpus with a 4 s ring (`CAPTURE_BUFFER`, 04:43 to 05:03, machine 37 % idle, load 3.5, as in run 2):
+  Tried, not committed: the same corpus with a 4 s ring (`CAPTURE_BUFFER`, 03:44 to 04:03, machine 37 % idle, load 3.5, as in run 2):
 
   | Ring | Microphone audio dropped | FR woke | FR WER | FR « stop » cut | EN woke | EN WER | EN « stop » cut |
   |---|--:|--:|--:|--:|--:|--:|--:|
