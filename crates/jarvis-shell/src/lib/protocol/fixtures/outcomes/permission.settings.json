@@ -1,0 +1,39 @@
+{
+  "status": "permission_settings",
+  "settings": {
+    "revision": 3,
+    "validation": "sensitive",
+    "rules": [
+      {
+        "tool": "mail.send",
+        "argument": "/to",
+        "pattern": "paul.martin@exemple.fr",
+        "effect": "allow"
+      },
+      {
+        "tool": "files.delete",
+        "argument": "/path",
+        "pattern": "C:\\Users\\Lea\\Documents\\Brouillons\\rapport-v1.docx",
+        "effect": "allow"
+      },
+      {
+        "tool": "web.search",
+        "argument": null,
+        "pattern": null,
+        "effect": "allow"
+      }
+    ],
+    "protectedFolders": [
+      "C:\\Windows",
+      "C:\\Program Files",
+      "C:\\Program Files (x86)",
+      "C:\\ProgramData",
+      "C:\\Users\\Lea\\AppData\\Roaming\\Microsoft",
+      "C:\\Users\\Lea\\.ssh"
+    ],
+    "forbiddenFolders": [
+      "C:\\Users\\Lea\\Documents\\Banque"
+    ]
+  },
+  "dataFolder": "C:\\Users\\Lea\\AppData\\Local\\Jarvis"
+}

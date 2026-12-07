@@ -281,5 +281,31 @@ export default [
     demo: "settings_listening_wayland",
     t: 0,
     tickets: ["JAR-152"],
+    // No mockup draws « Autorisations »: it is set beside « Écoute et
+    // mémoire », whose two columns of rows it follows.
+    name: "settings-permissions",
+    title: "Réglages · Autorisations (?demo=settings_permissions), sans maquette : face à « Écoute et mémoire »",
+    demo: "settings_permissions",
+    t: 0,
+    mockup: { board: "03-reglages.png", x: 0, y: 1552, width: 1223, height: 764 },
+    tickets: ["JAR-155"],
+  },
+  {
+    // The first rule's « Retirer » takes the focus, is pressed, and the list
+    // closes up with the focus on the rule that took its place.
+    name: "settings-rule-removal",
+    title: "Réglages · retrait d'une règle « toujours » (?demo=settings_rule_removal)",
+    demo: "settings_rule_removal",
+    t: 2400,
+    animation: { fromMs: 0, durationMs: 2400, fps: 15 },
+    tickets: ["JAR-155"],
+  },
+  {
+    name: "settings-privacy",
+    title: "Réglages · Confidentialité (?demo=settings_privacy), sans maquette : face à « Écoute et mémoire »",
+    demo: "settings_privacy",
+    t: 0,
+    mockup: { board: "03-reglages.png", x: 0, y: 1552, width: 1223, height: 764 },
+    tickets: ["JAR-155"],
   },
 ];

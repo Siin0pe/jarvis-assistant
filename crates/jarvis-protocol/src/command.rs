@@ -330,6 +330,11 @@ pub enum CommandOutcome {
     PermissionSettings {
         /// Current settings.
         settings: PermissionSettings,
+        /// Jarvis's data folder, canonical: refused in any case, whatever
+        /// the settings say (ADR-0028), so it is not one of `settings`'
+        /// folders. Shown by the settings' « Autorisations » and
+        /// « Confidentialité » (JAR-155).
+        data_folder: String,
     },
     /// Answer to `shortcut.list`.
     Shortcuts {

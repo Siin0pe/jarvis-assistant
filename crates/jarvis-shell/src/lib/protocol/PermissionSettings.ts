@@ -9,7 +9,10 @@ export type PermissionSettings = {
 /**
  * Version of the settings. `permission.update` is refused with
  * `conflict` when it does not match the core's, so a stale copy never
- * erases a rule added meanwhile by "always allow".
+ * erases a rule added meanwhile by "always allow". An update accepted
+ * on revision `n` makes the settings sent the current ones, at
+ * revision `n + 1` (wrapping): the sender knows them without asking
+ * again.
  */
 revision: number, 
 /**

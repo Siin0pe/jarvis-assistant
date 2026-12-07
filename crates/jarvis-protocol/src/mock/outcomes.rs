@@ -13,6 +13,7 @@ use crate::plugin::{
 };
 use crate::settings::{AudioDevice, CoreSettings};
 use crate::shortcut::{ShortcutAction, ShortcutState, ShortcutStatus, Shortcuts};
+use crate::permission::{Decision, PermissionRule, PermissionSettings, ValidationMode};
 use crate::theme::Theme;
 use crate::voice::{ListenState, VoiceHealth, VoiceMode};
 
@@ -184,6 +185,53 @@ pub fn shortcut_set() -> Vec<CommandOutcome> {
         },
         CommandOutcome::Accepted,
     ]
+/// `permission.settings` on Windows, the reference system (JAR-155): two
+/// « always allow » of a confirmed tool, each on one exact value, one on a
+/// tool asked only by the validation mode, the spec's protected folders and
+/// one folder the user forbids.
+#[must_use]
+pub fn permission_settings() -> CommandOutcome {
+    let rule = |tool: &str, value: Option<(&str, &str)>| PermissionRule {
+        tool: tool.to_owned(),
+        argument: value.map(|(argument, _)| argument.to_owned()),
+        pattern: value.map(|(_, pattern)| pattern.to_owned()),
+        effect: Decision::Allow,
+    };
+    let home = r"C:\Users\Lea";
+    CommandOutcome::PermissionSettings {
+        settings: PermissionSettings {
+            revision: 3,
+            validation: ValidationMode::Sensitive,
+            rules: vec![
+                rule("mail.send", Some(("/to", "paul.martin@exemple.fr"))),
+                rule(
+                    "files.delete",
+                    Some((
+                        "/path",
+                        &format!(r"{home}\Documents\Brouillons\rapport-v1.docx"),
+                    )),
+                ),
+                rule("web.search", None),
+            ],
+            protected_folders: vec![
+                r"C:\Windows".to_owned(),
+                r"C:\Program Files".to_owned(),
+                r"C:\Program Files (x86)".to_owned(),
+                r"C:\ProgramData".to_owned(),
+                format!(r"{home}\AppData\Roaming\Microsoft"),
+                format!(r"{home}\.ssh"),
+            ],
+            forbidden_folders: vec![format!(r"{home}\Documents\Banque")],
+        },
+        data_folder: format!(r"{home}\AppData\Local\Jarvis"),
+    }
+}
+
+/// `permission.update`: accepted; the settings sent become the current
+/// ones, one revision on.
+#[must_use]
+pub fn permission_update() -> CommandOutcome {
+    CommandOutcome::Accepted
 }
 
 /// Every scripted answer, by the `type` of the command it answers.
@@ -234,6 +282,20 @@ pub fn all() -> Vec<(&'static str, CommandOutcome)> {
             CommandOutcome::Accepted,
         ),
         (Command::ShortcutList.name(), shortcut_list()),
+        (Command::PermissionSettings.name(), permission_settings()),
+        (
+            Command::PermissionUpdate {
+                settings: PermissionSettings {
+                    revision: 0,
+                    validation: ValidationMode::Sensitive,
+                    rules: Vec::new(),
+                    protected_folders: Vec::new(),
+                    forbidden_folders: Vec::new(),
+                },
+            }
+            .name(),
+            permission_update(),
+        ),
     ]
 }
 

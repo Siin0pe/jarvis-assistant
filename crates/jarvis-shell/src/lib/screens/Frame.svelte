@@ -73,6 +73,10 @@
     height: min(780px, calc(100% - 2 * var(--space-40)));
     display: grid;
     grid-template-columns: 240px minmax(0, 1fr);
+    /* The row keeps the panel's height: a long section scrolls inside
+       \`main\`, rather than growing the row past the panel, which clipped
+       it and scrolled the whole panel when a control took the focus. */
+    grid-template-rows: minmax(0, 1fr);
     overflow: hidden;
     background: var(--color-surface);
     border-radius: var(--radius);

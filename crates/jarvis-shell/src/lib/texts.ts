@@ -8,6 +8,9 @@ import type { NoticeLevel } from "./protocol/NoticeLevel";
 import type { BubbleKey } from "./reduced/bubble";
 import type { ProfileKind } from "./protocol/ProfileKind";
 import type { ShortcutState } from "./protocol/ShortcutState";
+import type { Decision } from "./protocol/Decision";
+import type { ProfileKind } from "./protocol/ProfileKind";
+import type { ValidationMode } from "./protocol/ValidationMode";
 
 /** The states a status badge names. */
 export type BadgeState = "active" | "ready" | "waiting" | "working";
@@ -215,6 +218,10 @@ export const texts = {
     updates: "Jarvis ne cherche pas encore de mise à jour : cet écran arrive avec JAR-159.",
     privacy: "Les réglages de confidentialité arrivent avec JAR-155.",
   } satisfies Record<Exclude<SettingsSection, "model" | "listening"> | "memory", string>,
+    voice: "Le réveil, la voix de Jarvis et le micro se règlent ici avec JAR-151.",
+    listening: "Les commandes d'écoute, leurs raccourcis et la pause automatique arrivent avec JAR-152, les souvenirs avec JAR-153.",
+    updates: "Jarvis ne cherche pas encore de mise à jour : cet écran arrive avec JAR-159.",
+  } satisfies Record<Exclude<SettingsSection, "model" | "permissions" | "privacy"> | "voice", string>,
   model: {
     title: "Modèle",
     lead: "Tout tourne sur cet ordinateur. Change à tout moment, sans redémarrer.",
@@ -371,4 +378,95 @@ export const coreTexts = {
   latency: { before: "Jarvis répond", unit: "s", after: "avant le premier mot" },
   /** The core's name for assistive technologies. */
   label: "État de Jarvis",
+  permissions: {
+    rulesTitle: "Autorisations",
+    rulesLead: "Ce que Jarvis fait sans te demander. Un « Toujours autoriser » vaut pour une valeur précise, jamais pour tout un outil qui demande confirmation.",
+    validationLabel: "Jarvis te demande avant",
+    validation: {
+      off: "Jamais (déconseillé)",
+      sensitive: "Suppression, commande, mail, invitation",
+      actions: "Toute action qui change quelque chose",
+      all: "Chaque outil, même pour lire",
+    } satisfies Record<ValidationMode, string>,
+    offWarning: "Sans validation, Jarvis supprime, envoie et lance des commandes sans te demander, même quand un texte lu sur le web ou dans un mail le pousse à le faire. Les dossiers protégés restent demandés à chaque fois.",
+    offConfirm: "Couper les validations",
+    offCancel: "Garder les validations",
+    rulesListTitle: "Règles enregistrées",
+    rulesEmpty: "Aucune règle : Jarvis demande à chaque fois que la validation le prévoit.",
+    effects: {
+      allow: "Toujours autorisé",
+      deny: "Toujours refusé",
+      ask: "Toujours demandé",
+    } satisfies Record<Decision, string>,
+    /** A rule on every call of a tool. */
+    wholeTool: "Tous les appels de cet outil",
+    /** « mail.send, valeur de /to ». */
+    ruleDetail: (tool: string, argument: string) => `${tool}, valeur de ${argument}`,
+    remove: "Retirer",
+    /** Names the button for a screen reader: « Retirer la règle paul@… ». */
+    removeRule: (what: string) => `Retirer la règle ${what}`,
+    removeFolder: (folder: string) => `Retirer le dossier ${folder}`,
+    removed: (what: string) => `Règle retirée : ${what}.`,
+    foldersTitle: "Dossiers",
+    foldersLead: "Jarvis ne touche à ces dossiers qu'avec ton accord, ou jamais.",
+    forbiddenTitle: "Interdits",
+    forbiddenHelp: "Refusés sans question, quoi que disent les règles et la validation.",
+    forbiddenEmpty: "Aucun dossier interdit.",
+    forbiddenField: "Dossier à interdire",
+    forbiddenPlaceholder: "Par exemple D:\\Banque",
+    forbiddenAdd: "Interdire",
+    forbiddenAdded: (folder: string) => `Dossier interdit : ${folder}.`,
+    forbiddenRemoved: (folder: string) => `Dossier de nouveau permis : ${folder}.`,
+    alreadyListed: "Ce dossier est déjà interdit.",
+    protectedTitle: "Protégés",
+    protectedHelp: "Jarvis demande à chaque fois, pour cet accès seulement, même sans validation.",
+    protectedEmpty: "Aucun dossier protégé.",
+    dataTitle: "Données de Jarvis",
+    dataHelp: "Toujours refusé : ses réglages et ses autorisations y sont. Aucune réponse ne l'ouvre.",
+    loading: "Lecture des autorisations…",
+    loadFailed: "Les autorisations n'ont pas pu être lues.",
+    retry: "Réessayer",
+    saved: "Enregistré.",
+    refused: {
+      conflict: "Les autorisations ont changé entre-temps (une réponse « Toujours autoriser », par exemple) : voici les nouvelles, recommence si besoin.",
+      invalid: (reason: string) => `Refusé par Jarvis : ${reason}`,
+      other: (code: string) => `Le changement a été refusé (${code}).`,
+      unreachable: "Jarvis ne répond pas : rien n'a changé.",
+    },
+  },
+  privacy: {
+    outTitle: "Ce qui sort de cet ordinateur",
+    outLead: "Seules la recherche web, la mise à jour, le mail et l'agenda passent par internet.",
+    modelLocal: (address: string) => `Le modèle tourne ici (${address}) : tes demandes ne partent pas en ligne.`,
+    modelRemote: (address: string) => `Le modèle de ce profil est à l'adresse ${address}.`,
+    modelUnknown: "Le profil du modèle n'a pas pu être lu.",
+    voice: "L'écoute, la reconnaissance et la voix tournent ici.",
+    pluginsMissing: "Le détail fonction par fonction arrive avec la liste des fonctions (JAR-154).",
+    pluginNetwork: "Passe par internet, sur demande",
+    pluginLocal: "Reste sur cet ordinateur",
+    whereTitle: "Où sont tes données",
+    whereLead: "Tout est dans un dossier, sur cet ordinateur :",
+    whereUnknown: "Le dossier de données n'a pas pu être lu.",
+    files: [
+      ["config.toml", "réglages et profils du modèle"],
+      ["permissions.toml", "autorisations"],
+      ["jarvis.db", "conversations et souvenirs"],
+      ["plugins", "données de chaque fonction"],
+      ["models", "modèles"],
+      ["logs", "journaux"],
+    ] as const,
+    secrets: "Mots de passe et jetons : dans le coffre de ton système, jamais en clair ni dans un fichier.",
+    logsTitle: "Journaux",
+    logsLead: "Ce que Jarvis fait, pour comprendre une panne, dans le dossier logs.",
+    logsRotation: "Un nouveau fichier tous les 10 Mo, les 5 derniers gardés, les plus anciens effacés.",
+    logsContent: "Jamais de mot de passe, de jeton, ni le contenu de tes demandes, de tes fichiers ou de tes mails.",
+    eraseTitle: "Effacer",
+    eraseLead: "Ce que Jarvis garde s'efface là où il le montre.",
+    memories: "Souvenirs",
+    memoriesHelp: "Oublier un souvenir, ou tous : dans Écoute et mémoire.",
+    memoriesOpen: "Ouvrir Écoute et mémoire",
+    conversations: "Conversations",
+    conversationsHelp: "Supprimer une conversation : dans l'Historique.",
+    conversationsOpen: "Ouvrir l'historique",
+  },
 } as const;

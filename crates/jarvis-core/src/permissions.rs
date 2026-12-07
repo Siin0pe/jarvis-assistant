@@ -60,6 +60,8 @@ struct Inner {
     /// The Jarvis data folder, canonical: a path in it is refused, whatever
     /// the settings say and the user answers (ADR-0028).
     data_dir: Arc<assess::FolderKey>,
+    /// The same folder as the user reads it, for `permission.settings`.
+    data_folder: String,
     /// The current state: read without a lock (a review takes a snapshot
     /// and keeps it), replaced at once by a change.
     state: ArcSwap<State>,
@@ -90,9 +92,8 @@ impl PermissionGate {
         data_dir: &str,
         settings: PermissionSettings,
     ) -> std::io::Result<Self> {
-        let data_dir = Arc::new(assess::FolderKey::new(Path::new(
-            &resolver.canonicalize(data_dir)?,
-        )));
+        let data_folder = resolver.canonicalize(data_dir)?;
+        let data_dir = Arc::new(assess::FolderKey::new(Path::new(&data_folder)));
         let folders = FolderKeys::of(resolver.as_ref(), &settings)?;
         let rules = Rules::compile(&settings.rules)
             .map_err(|err| std::io::Error::new(std::io::ErrorKind::InvalidData, err))?;
@@ -102,6 +103,7 @@ impl PermissionGate {
                 resolver,
                 store,
                 data_dir,
+                data_folder,
                 state: ArcSwap::from_pointee(State {
                     settings,
                     rules,
@@ -131,6 +133,7 @@ impl PermissionGate {
             Command::PermissionSettings => {
                 return Ok(CommandOutcome::PermissionSettings {
                     settings: self.inner.state.load().settings.clone(),
+                    data_folder: self.inner.data_folder.clone(),
                 });
             }
             Command::PermissionUpdate { settings } => self.update(settings).await,

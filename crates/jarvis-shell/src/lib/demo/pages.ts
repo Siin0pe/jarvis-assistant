@@ -20,6 +20,9 @@ import SettingsListeningDemo from "./SettingsListeningDemo.svelte";
 import SettingsMissingDemo from "./SettingsMissingDemo.svelte";
 import SettingsVoiceDemo from "./SettingsVoiceDemo.svelte";
 import SettingsWaylandDemo from "./SettingsWaylandDemo.svelte";
+import SettingsPermissionsDemo from "./SettingsPermissionsDemo.svelte";
+import SettingsPrivacyDemo from "./SettingsPrivacyDemo.svelte";
+import SettingsRuleRemovalDemo from "./SettingsRuleRemovalDemo.svelte";
 import TokensPage from "./TokensPage.svelte";
 
 /** Demo pages, by `?demo=` name. */
@@ -40,6 +43,10 @@ export const demoPages: Partial<Record<string, Component>> = {
   // The listening commands, their keys and the automatic pause (JAR-152).
   settings_listening: SettingsListeningDemo,
   settings_listening_wayland: SettingsWaylandDemo,
+  // « Autorisations », a rule taken off, and « Confidentialité » (JAR-155).
+  settings_permissions: SettingsPermissionsDemo,
+  settings_rule_removal: SettingsRuleRemovalDemo,
+  settings_privacy: SettingsPrivacyDemo,
   // The design tokens, in both themes (JAR-132).
   tokens: TokensPage,
   // The full screen on a replayed fixture: `&fixture=<name>` (JAR-143).
