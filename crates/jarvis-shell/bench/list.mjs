@@ -38,6 +38,7 @@ export const GIF_START_WIDTH = 720;
  * @property {string} title Shown above the side-by-side image.
  * @property {string} demo `?demo=` name: a fixture or a demo page.
  * @property {number} t Demo time of the still capture, in ms (`&t=`).
+ * @property {Record<string, string>} [query] More demo parameters, such as a demo page's `fixture`.
  * @property {{ width: number, height: number }} [viewport] Window size.
  * @property {Crop} [mockup] The mockup region this capture is compared with.
  * @property {Animation} [animation] Frames to assemble into a GIF.
@@ -60,7 +61,7 @@ export function checkList(list) {
       throw new Error(`${where}: ${why}`);
     };
     if (typeof entry !== "object" || entry === null) fail("is not an object");
-    const known = ["name", "title", "demo", "t", "viewport", "mockup", "animation", "tickets"];
+    const known = ["name", "title", "demo", "t", "query", "viewport", "mockup", "animation", "tickets"];
     for (const key of Object.keys(entry)) if (!known.includes(key)) fail(`unknown field ${key}`);
     if (typeof entry.name !== "string" || !/^[a-z0-9-]+$/.test(entry.name)) fail("name must be lowercase letters, digits and -");
     if (names.has(entry.name)) fail("name is used twice");
@@ -68,6 +69,13 @@ export function checkList(list) {
     if (typeof entry.title !== "string" || entry.title.trim() === "") fail("title is missing");
     if (typeof entry.demo !== "string" || !/^[a-z0-9_]+$/.test(entry.demo)) fail("demo must be a fixture or page name");
     if (!isMs(entry.t)) fail("t must be a whole number of ms, 0 or more (a still capture is taken at a fixed instant)");
+    if (entry.query !== undefined) {
+      if (typeof entry.query !== "object" || entry.query === null) fail("query must be an object");
+      for (const [key, value] of Object.entries(entry.query)) {
+        if (["demo", "t"].includes(key)) fail(`query.${key} is set by the bench`);
+        if (!/^[a-z]+$/.test(key) || typeof value !== "string" || !/^[a-z0-9_]+$/.test(value)) fail("query holds lowercase names and values");
+      }
+    }
     if (entry.viewport !== undefined) {
       if (typeof entry.viewport !== "object" || entry.viewport === null) fail("viewport must be an object");
       const { width, height } = entry.viewport;
@@ -102,7 +110,8 @@ export function checkList(list) {
  * @param {number} t Demo time, in ms.
  */
 export function demoPath(entry, t) {
-  return `/?demo=${entry.demo}&t=${t}`;
+  const more = Object.entries(entry.query ?? {}).map(([key, value]) => `&${key}=${value}`);
+  return `/?demo=${entry.demo}${more.join("")}&t=${t}`;
 }
 
 /**

@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+import { loadFixture } from "../demo/fixtures";
+import { addDelta, emptyAnswer, type Answer } from "./answer";
+import { apply, initialState } from "./hud";
+
+function words(answer: Answer): string[] {
+  return answer.words.map((w) => w.text);
+}
+
+describe("an answer is put together from its deltas", () => {
+  it("joins a word cut across two deltas, and keeps the time of its first piece", () => {
+    const answer = emptyAnswer();
+    addDelta(answer, "Deux tests d'inté", 100);
+    addDelta(answer, "gration échouent", 200);
+    expect(words(answer)).toEqual(["Deux", "tests", "d'intégration", "échouent"]);
+    expect(answer.words.map((w) => w.atMs)).toEqual([100, 100, 100, 200]);
+  });
+
+  it("starts a new word after a space that ends a delta or starts the next", () => {
+    const answer = emptyAnswer();
+    addDelta(answer, "Il est ", 100);
+    addDelta(answer, "15", 200);
+    addDelta(answer, " h", 300);
+    expect(words(answer)).toEqual(["Il", "est", "15", "h"]);
+  });
+
+  it("marks a word that follows a line break, not one after a space", () => {
+    const answer = emptyAnswer();
+    addDelta(answer, "\nVoici :\n\n- **un**", 0);
+    addDelta(answer, " essai", 10);
+    expect(answer.words.map((w) => [w.text, w.line])).toEqual([
+      ["Voici", false],
+      [":", false],
+      ["-", true],
+      ["**un**", false],
+      ["essai", false],
+    ]);
+  });
+
+  it("ignores a delta of spaces only, except for ending the word", () => {
+    const answer = emptyAnswer();
+    addDelta(answer, "a", 0);
+    addDelta(answer, "  ", 1);
+    addDelta(answer, "b", 2);
+    expect(words(answer)).toEqual(["a", "b"]);
+  });
+
+  it("gives back every word of a streamed fixture, as the core wrote it", async () => {
+    const events = await loadFixture("long_answer");
+    if (events === null) throw new Error("no fixture long_answer");
+    const state = initialState();
+    for (const e of events) apply(state, e);
+    const turn = state.turn;
+    if (turn === null) throw new Error("no turn");
+    expect(words(turn.answer)).toEqual(turn.text.split(/\s+/).filter((w) => w !== ""));
+    // Each word took the time of a delta, in order.
+    const times = turn.answer.words.map((w) => w.atMs);
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+    expect(new Set(times).size).toBeGreaterThan(10);
+  });
+});

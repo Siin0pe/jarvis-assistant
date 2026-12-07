@@ -40,7 +40,7 @@
 
 {#if store !== null}
   <div class="main" class:hidden={reduced}>
-    <MainWindow view={store.state.view} {windows} {screen} />
+    <MainWindow view={store.state.view} {windows} {screen} {store} />
   </div>
   {#if reduced}
     <div class="desktop">

@@ -1,16 +1,20 @@
 <script lang="ts">
   // The full screen's frame (JAR-136): the brand, « Réduire », the ways to
-  // the settings and the history, and the keyboard hint. The core, the
-  // answer and the panels fill it with JAR-145 and the screens after it;
-  // until then it shows what it is given between its parts. The approval
-  // card (JAR-147) waits at the bottom right, as near the orb.
+  // the settings and the history, and the keyboard hints. At the bottom, the
+  // request and the answer word by word, the keyboard entry and « Arrêter »
+  // (JAR-143). The approval card (JAR-147) waits at the bottom right, as
+  // near the orb. The core and the panels fill it with JAR-145 and the
+  // screens after it; until then it shows what it is given between its parts.
   import type { Snippet } from "svelte";
   import Approval from "../approval/Approval.svelte";
-  import type { Send } from "../bridge/send";
-  import type { HudStore } from "../stores/hud.svelte";
+  import { send as coreSend, type Send } from "../bridge/send";
+  import Answer from "../fullscreen/answer/Answer.svelte";
+  import Composer from "../fullscreen/answer/Composer.svelte";
+  import { keyHints } from "../fullscreen/keys";
   import type { Navigator } from "../nav/navigator.svelte";
   import { focusOnMount } from "../nav/focus";
   import { DEFAULT_SECTION } from "../nav/screen";
+  import type { HudStore } from "../stores/hud.svelte";
   import { texts } from "../texts";
 
   let {
@@ -18,15 +22,25 @@
     children,
     store = null,
     send,
+    draft,
   }: {
     nav: Navigator;
     /** The core's state; `null` until the bridge feeds one (JAR-137). */
     store?: HudStore | null;
-    /** Sends the card's answer. */
+    /**
+     * Sends the card's answer, and the keyboard entry's commands. The card
+     * shows only when it is given (JAR-147); the entry uses the core's
+     * `send` without it.
+     */
     send?: Send;
+    /** Opens the keyboard entry with this text (the demo's typing). */
+    draft?: string;
     /** What the full screen shows between its frame's parts. */
     children?: Snippet;
   } = $props();
+
+  const turn = $derived(store?.state.turn ?? null);
+  const hints = $derived(keyHints(store?.state.shortcuts ?? null));
 </script>
 
 <div class="fullscreen">
@@ -42,12 +56,17 @@
     <div class="content">{@render children()}</div>
   {/if}
 
-  <nav class="shortcuts" aria-label="Jarvis">
-    <button type="button" onclick={() => nav.open({ name: "settings", section: DEFAULT_SECTION })}>
-      {texts.nav.settings}
-    </button>
-    <button type="button" onclick={() => nav.open({ name: "history" })}>{texts.nav.history}</button>
-  </nav>
+  <div class="bottom">
+    <nav class="shortcuts" aria-label="Jarvis">
+      <button type="button" onclick={() => nav.open({ name: "settings", section: DEFAULT_SECTION })}>
+        {texts.nav.settings}
+      </button>
+      <button type="button" onclick={() => nav.open({ name: "history" })}>{texts.nav.history}</button>
+    </nav>
+    {#if store !== null}
+      <Answer {turn} clock={store.clock} />
+    {/if}
+  </div>
 
   {#if store !== null && send !== undefined}
     <div class="approval">
@@ -57,7 +76,8 @@
 
   <footer class="text-caption">
     <span></span>
-    <span>{texts.nav.keys}</span>
+    <Composer {turn} send={send ?? coreSend} {draft} />
+    <span class="hints">{hints.join(texts.keys.separator)}</span>
   </footer>
 </div>
 
@@ -127,18 +147,27 @@
     overflow: auto;
   }
 
-  .shortcuts {
+  /* The mockup's column: the chips at 668 px, the request at 716 px of 900. */
+  .bottom {
     position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 140px;
+    left: 300px;
+    right: 300px;
+    top: 668px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-12);
+  }
+
+  .shortcuts {
     display: flex;
     justify-content: center;
     gap: var(--space-10);
   }
 
+  /* The mockup's chips, 34 px: a compact target, over WCAG 2.5.8's 24 px. */
   .shortcuts button {
-    min-height: var(--target-min);
+    min-height: var(--target-compact);
     padding: var(--space-8) var(--space-14);
   }
 
@@ -152,8 +181,15 @@
     position: absolute;
     left: var(--space-56);
     right: var(--space-56);
-    bottom: var(--space-32);
-    display: flex;
-    justify-content: space-between;
+    bottom: var(--space-24);
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: var(--space-24);
+  }
+
+  .hints {
+    justify-self: end;
+    white-space: nowrap;
   }
 </style>

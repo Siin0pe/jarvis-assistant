@@ -40,6 +40,7 @@ test("a mockup outside docs/design/mockups is refused", () => {
 
 test("the demo address carries the instant", () => {
   assert.equal(demoPath(still, 1234), "/?demo=listening&t=1234");
+  assert.equal(demoPath({ ...still, query: { fixture: "answer_stream" } }, 5), "/?demo=listening&fixture=answer_stream&t=5");
 });
 
 test("frames cover the duration at the asked rate, from the first instant", () => {
@@ -67,4 +68,10 @@ test("a null optional field is refused by name", () => {
   for (const field of ["viewport", "mockup", "animation"]) {
     assert.throws(() => checkList([{ ...still, [field]: null }]), new RegExp(`"orb": ${field} must be an object`));
   }
+});
+
+test("a query cannot set the demo or its instant, nor hold another address", () => {
+  assert.doesNotThrow(() => checkList([{ ...still, query: { fixture: "long_answer" } }]));
+  assert.throws(() => checkList([{ ...still, query: { t: "5" } }]), /query.t is set by the bench/);
+  assert.throws(() => checkList([{ ...still, query: { fixture: "a&b" } }]), /lowercase names and values/);
 });
