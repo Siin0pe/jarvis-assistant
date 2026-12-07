@@ -53,6 +53,12 @@ const FINAL_PATIENCE: Duration = Duration::from_secs(10);
 const SOUND_PATIENCE: Duration = Duration::from_secs(20);
 /// « Stop » is said this long into the answer.
 const STOP_INTO_ANSWER: Duration = Duration::from_millis(3_000);
+/// How long a stop or an answer can take to end: the fake model's answer
+/// sounds for about 8 s.
+const STOP_PATIENCE: Duration = Duration::from_secs(10);
+/// How long a misheard « stop » takes to start a turn: the end of its
+/// utterance (800 ms of silence, `EndpointSettings`) and the transcript.
+const MISHEARD_PATIENCE: Duration = Duration::from_secs(3);
 
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs the voice models: see tests/support/chain.rs"]
@@ -276,48 +282,39 @@ async fn run_request(chain: &Chain, clip: &Clip, stop: Option<&Clip>) -> Value {
 /// Says « stop » and measures the cut of the voice and the end of the turn.
 async fn run_stop(chain: &Chain, stop: &Clip) -> Value {
     let Heard { start, end } = chain.room.say(stop.samples.clone()).await;
-    let silent = chain
+    // Cut or not, the answer ends: then the loudspeaker has noted a cut,
+    // at its next period at most.
+    let _silent = chain
         .bus
-        .wait(start, Duration::from_secs(10), |event| {
+        .wait(start, STOP_PATIENCE, |event| {
             matches!(event, Event::SpeechState { speaking: false }).then_some(())
         })
         .await;
-    let cut = chain
-        .room
-        .played()
-        .into_iter()
-        .find(|played| played.cut && played.end >= start)
-        .map(|played| played.end);
-    // A « stop » heard as a request starts a turn: the chain misheard it.
+    let cut = chain.room.cut(start, Duration::from_millis(200)).await;
+    // A « stop » heard as a request starts a turn once its utterance has
+    // ended: the chain misheard it.
     let misheard = chain
         .bus
-        .since(start)
-        .into_iter()
-        .find_map(|(_, event)| match event {
+        .wait(start, MISHEARD_PATIENCE, |event| match event {
             Event::TurnStarted {
                 input: UserInput::Voice { text, .. },
-            } => Some(text),
+            } => Some(text.clone()),
             _ => None,
-        });
+        })
+        .await
+        .map(|(_, text)| text);
     json!({
         "cutSeconds": cut.map(|at| seconds(end, at)),
-        "silentSeconds": silent.map(|(at, ())| seconds(end, at)),
         "misheardAs": misheard,
     })
 }
 
 /// Waits until Jarvis is silent and at rest.
 async fn settle(chain: &Chain) {
-    let now = Instant::now();
-    if chain
-        .room
-        .played()
-        .last()
-        .is_some_and(|played| played.end + Duration::from_millis(50) > now)
-    {
+    if let Some(since) = chain.bus.speaking_since() {
         let _silent = chain
             .bus
-            .wait(now, Duration::from_secs(30), |event| {
+            .wait(since, STOP_PATIENCE, |event| {
                 matches!(event, Event::SpeechState { speaking: false }).then_some(())
             })
             .await;

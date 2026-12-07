@@ -71,15 +71,16 @@ pub(super) struct Start {
 impl Listening {
     /// Starts the thread, which loads the recognizer, then opens the
     /// microphone, unless muted; returns once it did, so the voice is
-    /// `ready` only when Jarvis hears. With or without a microphone: a
-    /// missing one comes back as the error beside the thread, and a later
-    /// command (a mode, a device) opens it again.
+    /// `ready` only when Jarvis hears. With or without a microphone or a
+    /// recognizer: what is missing comes back as the health beside the
+    /// thread (the microphone first), and a later command (a mode, a
+    /// device) opens the microphone again.
     pub(super) fn start(
         parts: ListeningParts,
         start: Start,
         levels: &Levels,
         events: UnboundedSender<VoiceEvent>,
-    ) -> Result<(Self, Option<CaptureError>), VoiceStartError> {
+    ) -> Result<(Self, Option<VoiceHealth>), VoiceStartError> {
         let Start {
             wanted,
             speech_ready,
@@ -127,20 +128,26 @@ impl Listening {
                     speech_ready,
                     events,
                 };
-                match recognizer.map(|load| hearing(load, lang)) {
-                    Some(Ok(hearing)) => thread.hearing = Some(hearing),
-                    // Requests are typed meanwhile: the HUD says why.
-                    Some(Err(reason)) => thread.report(VoiceHealth::Failed { reason }),
-                    None => {}
-                }
-                let missing = thread.open_first();
-                if opened.send(missing).is_err() {
+                // Without a recognizer, requests are typed: the HUD says why.
+                let unheard = match recognizer.map(|load| hearing(load, lang)) {
+                    Some(Ok(hearing)) => {
+                        thread.hearing = Some(hearing);
+                        None
+                    }
+                    Some(Err(reason)) => Some(VoiceHealth::Failed { reason }),
+                    None => None,
+                };
+                let health = thread
+                    .open_first()
+                    .map(|missing| missing.health())
+                    .or(unheard);
+                if opened.send(health).is_err() {
                     tracing::debug!("the voice start stopped waiting for the microphone");
                 }
                 thread.run(&received);
             })
             .map_err(|error| VoiceStartError::Thread(error.to_string()))?;
-        let missing = open.recv().map_err(|_thread_ended| {
+        let health = open.recv().map_err(|_thread_ended| {
             VoiceStartError::Thread("the listening thread ended while it started".to_owned())
         })?;
         Ok((
@@ -148,7 +155,7 @@ impl Listening {
                 commands,
                 audio: parts.audio,
             },
-            missing,
+            health,
         ))
     }
 

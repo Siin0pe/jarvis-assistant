@@ -9,6 +9,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use jarvis_protocol::{Event, EventEnvelope, Lang, ModelHealth, VoiceHealth};
@@ -109,6 +110,8 @@ pub(crate) async fn start(answer: Answer) -> Chain {
 pub(crate) struct Recorder {
     log: Arc<Mutex<Vec<(Instant, EventEnvelope)>>>,
     changed: Arc<Notify>,
+    /// Events the recorder missed: a measure taken after is wrong.
+    missed: Arc<AtomicU64>,
 }
 
 impl Recorder {
@@ -116,6 +119,7 @@ impl Recorder {
         let recorder = Self {
             log: Arc::default(),
             changed: Arc::new(Notify::new()),
+            missed: Arc::default(),
         };
         let mut events = jarvis.bus().subscribe();
         let writer = recorder.clone();
@@ -127,7 +131,10 @@ impl Recorder {
                         writer.changed.notify_waiters();
                     }
                     Err(tokio::sync::broadcast::error::RecvError::Lagged(missed)) => {
-                        panic!("the recorder missed {missed} events");
+                        // Panicking here would only end this task: the
+                        // test's next read fails instead.
+                        writer.missed.fetch_add(missed, Ordering::SeqCst);
+                        writer.changed.notify_waiters();
                     }
                     Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
                 }
@@ -147,6 +154,7 @@ impl Recorder {
         let deadline = tokio::time::Instant::now() + patience;
         loop {
             let changed = self.changed.notified();
+            self.check();
             if let Some(found) = self
                 .log
                 .lock()
@@ -162,8 +170,29 @@ impl Recorder {
         }
     }
 
+    /// Fails the test once the recorder has missed an event.
+    fn check(&self) {
+        let missed = self.missed.load(Ordering::SeqCst);
+        assert_eq!(missed, 0, "the recorder missed {missed} events");
+    }
+
+    /// When Jarvis started speaking, if he still speaks.
+    pub(crate) fn speaking_since(&self) -> Option<Instant> {
+        self.check();
+        self.log
+            .lock()
+            .iter()
+            .rev()
+            .find_map(|(at, envelope)| match envelope.event {
+                Event::SpeechState { speaking } => Some(speaking.then_some(*at)),
+                _ => None,
+            })
+            .flatten()
+    }
+
     /// The events since `after`.
     pub(crate) fn since(&self, after: Instant) -> Vec<(Instant, Event)> {
+        self.check();
         self.log
             .lock()
             .iter()

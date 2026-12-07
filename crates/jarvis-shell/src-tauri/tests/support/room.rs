@@ -110,9 +110,22 @@ impl Room {
             .expect("the microphone stopped before the clip ended")
     }
 
-    /// The sentences played so far.
-    pub(crate) fn played(&self) -> Vec<Played> {
-        self.played.lock().clone()
+    /// When a sentence that sounded at `after` or later was cut, waited for
+    /// up to `patience`: the loudspeaker notes the cut at its next period.
+    pub(crate) async fn cut(&self, after: Instant, patience: Duration) -> Option<Instant> {
+        let deadline = Instant::now() + patience;
+        loop {
+            let found = self
+                .played
+                .lock()
+                .iter()
+                .find(|played| played.cut && played.end >= after)
+                .map(|played| played.end);
+            if found.is_some() || Instant::now() >= deadline {
+                return found;
+            }
+            tokio::time::sleep(PERIOD).await;
+        }
     }
 
     /// The first sound rendered at or after `after`, waited for up to
@@ -135,9 +148,11 @@ impl Room {
 
     /// The microphone's and the loudspeaker's recordings, the same length.
     pub(crate) fn recordings(&self) -> (Vec<f32>, Vec<f32>) {
-        let microphone = self.microphone.lock().clone();
+        let mut microphone = self.microphone.lock().clone();
         let mut loudspeaker = self.loudspeaker.lock().clone();
-        loudspeaker.resize(microphone.len().max(loudspeaker.len()), 0.0);
+        let len = microphone.len().max(loudspeaker.len());
+        microphone.resize(len, 0.0);
+        loudspeaker.resize(len, 0.0);
         (microphone, loudspeaker)
     }
 
@@ -196,7 +211,14 @@ impl Room {
         }
         drop(echo);
         if self.record.load(Ordering::SeqCst) {
-            self.microphone.lock().extend_from_slice(block);
+            // On the loudspeaker's timeline, so an echo lines up with the
+            // voice that made it.
+            let mut microphone = self.microphone.lock();
+            let index = self.sample_index(at);
+            if microphone.len() < index + block.len() {
+                microphone.resize(index + block.len(), 0.0);
+            }
+            microphone[index..index + block.len()].copy_from_slice(block);
         }
     }
 

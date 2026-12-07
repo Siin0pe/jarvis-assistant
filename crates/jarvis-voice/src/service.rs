@@ -44,7 +44,6 @@ use parking_lot::Mutex;
 use tokio::sync::{mpsc, watch};
 
 use crate::aec::{EchoReference, EchoTap};
-use crate::capture::CaptureError;
 use crate::levels::Levels;
 use crate::tts::{Speaker, SpeakerSettings, VoiceSwitch};
 use crate::wake::{SharedSensitivity, WakeSensitivity};
@@ -82,6 +81,10 @@ struct State {
     speech: Option<Result<Arc<Speaker>, String>>,
     switch: Option<Arc<VoiceSwitch>>,
     listening: Option<Listening>,
+    /// The listening thread's commands while it loads its recognizer: the
+    /// sentences said, a turn's end and the push-to-talk key wait for it in
+    /// order, as the voice already speaks (JAR-139).
+    loading: Option<std::sync::mpsc::Sender<Command>>,
     mode: VoiceMode,
     listen: ListenState,
     /// The microphone, the voices and the echo canceller last asked for:
@@ -115,6 +118,7 @@ impl VoiceServiceClient {
                 speech: None,
                 switch: None,
                 listening: None,
+                loading: None,
                 mode: VoiceMode::Listen,
                 listen: ListenState::Idle,
                 device: None,
@@ -174,8 +178,11 @@ impl VoiceServiceClient {
     }
 
     fn to_listening(&self, command: Command) {
-        if let Some(listening) = &self.state.lock().listening {
+        let state = self.state.lock();
+        if let Some(listening) = &state.listening {
             listening.send(command);
+        } else if let Some(loading) = &state.loading {
+            control::send(loading, command);
         }
     }
 }
@@ -272,6 +279,7 @@ fn open(
     // request is answered aloud meanwhile.
     {
         let mut state = state.lock();
+        state.loading = Some(commands.0.clone());
         state.speech = Some(match speech {
             Ok((speaker, switch)) => {
                 state.switch = switch.map(Arc::new);
@@ -297,11 +305,12 @@ fn open(
         )
     });
     let listening_health = match &listening {
-        Ok((_, missing)) => missing.as_ref().map(CaptureError::health),
+        Ok((_, health)) => health.clone(),
         Err(error) => Some(error.health()),
     };
 
     let mut state = state.lock();
+    state.loading = None;
     match listening {
         Ok((listening, _)) => {
             catch_up(&state, &wanted, &listening);

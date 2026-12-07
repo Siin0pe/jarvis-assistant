@@ -24,7 +24,7 @@ use jarvis_voice::VoiceServiceClient;
 #[path = "support/service.rs"]
 mod fakes;
 
-use fakes::{FakeParts, Start, failed, microphone, next, say, utterance};
+use fakes::{FakeParts, Release, Start, failed, microphone, next, say, utterance};
 
 #[tokio::test]
 async fn a_voice_that_fails_to_start_says_so_and_refuses_to_speak() {
@@ -90,8 +90,8 @@ async fn no_microphone_is_no_device_and_the_answers_are_still_spoken() {
 #[tokio::test]
 async fn the_voice_is_ready_once_the_recognizer_has_loaded_and_speaks_meanwhile() {
     let parts = FakeParts::new(Start::Works, Start::Works);
-    let held = Arc::clone(&parts.load_held);
-    held.store(true, Ordering::SeqCst);
+    parts.load_held.store(true, Ordering::SeqCst);
+    let release = Release(Arc::clone(&parts.load_held));
     let loading = Arc::clone(&parts.loading);
     let microphone = Arc::clone(&parts.microphone);
     let voice = Arc::new(VoiceServiceClient::new(Arc::new(parts)));
@@ -121,9 +121,84 @@ async fn the_voice_is_ready_once_the_recognizer_has_loaded_and_speaks_meanwhile(
         .await
         .unwrap();
 
-    held.store(false, Ordering::SeqCst);
+    drop(release);
     assert_eq!(starting.await.unwrap(), VoiceHealth::Ready);
     assert!(microphone.sink.lock().is_some(), "the microphone is open");
+}
+
+/// A sentence spoken while the recognizer loads reaches the echo filter
+/// once it has loaded: the voice speaks during the load (JAR-139), and its
+/// echo heard after it must not cut it (found in review).
+#[tokio::test]
+async fn a_sentence_spoken_while_the_recognizer_loads_is_known_as_jarvis_s_echo() {
+    let mut parts = FakeParts::new(Start::Works, Start::Works);
+    parts.heard = "il fera beau";
+    parts.sentence = Duration::from_secs(5);
+    parts.load_held.store(true, Ordering::SeqCst);
+    let release = Release(Arc::clone(&parts.load_held));
+    let loading = Arc::clone(&parts.loading);
+    let sink = Arc::clone(&parts.microphone.sink);
+    let voice = Arc::new(VoiceServiceClient::new(Arc::new(parts)));
+    let mut events = voice.take_events().unwrap();
+    voice.set_mode(VoiceMode::Ptt).await.unwrap();
+    let starting = {
+        let voice = Arc::clone(&voice);
+        tokio::spawn(async move { voice.start(&CoreSettings::default()).await })
+    };
+    tokio::time::timeout(fakes::PATIENCE, async {
+        while !loading.load(Ordering::SeqCst) {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("the recognizer never started loading");
+
+    let turn = TurnId::new("t1");
+    voice
+        .speak("Il fera beau demain.".to_owned(), turn.clone(), Lang::Fr)
+        .await
+        .unwrap();
+    voice.end_turn(turn.clone()).await;
+    assert_eq!(
+        next(&mut events).await,
+        VoiceEvent::TtsStarted { turn_id: turn }
+    );
+    drop(release);
+    assert_eq!(starting.await.unwrap(), VoiceHealth::Ready);
+    assert_eq!(
+        next(&mut events).await,
+        VoiceEvent::Health {
+            health: VoiceHealth::Ready
+        }
+    );
+
+    say(&sink, &utterance(600, 300)).await;
+    let mut after = Vec::new();
+    while let Ok(Some(event)) = tokio::time::timeout(Duration::from_secs(1), events.recv()).await {
+        after.push(event);
+    }
+    assert_eq!(after, [], "his own echo cut him");
+}
+
+/// A recognizer that cannot load is the voice's health, not one event
+/// followed by `ready` (found in review, JAR-139).
+#[tokio::test]
+async fn a_recognizer_that_fails_to_load_is_the_voice_s_health() {
+    let mut parts = FakeParts::new(Start::Works, Start::Works);
+    parts.no_recognizer = true;
+    let voice = VoiceServiceClient::new(Arc::new(parts));
+    let mut events = voice.take_events().unwrap();
+
+    let health = voice.start(&CoreSettings::default()).await;
+
+    assert!(failed(&health, "speech recognition"), "{health:?}");
+    assert_eq!(next(&mut events).await, VoiceEvent::Health { health });
+    assert!(
+        tokio::time::timeout(Duration::from_millis(200), events.recv())
+            .await
+            .is_err(),
+        "another voice.health came"
+    );
 }
 
 #[tokio::test]
