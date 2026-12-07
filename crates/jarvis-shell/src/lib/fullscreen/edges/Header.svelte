@@ -33,15 +33,12 @@
 
   // Read now, then once a minute, at the minute: the clock shows no seconds.
   $effect.pre(() => {
-    now = wallClock.now();
     let timer: ReturnType<typeof setTimeout>;
-    const next = () => {
-      timer = setTimeout(() => {
-        now = wallClock.now();
-        next();
-      }, untilNextMinute(wallClock.now()));
+    const tick = () => {
+      now = wallClock.now();
+      timer = setTimeout(tick, untilNextMinute(now));
     };
-    next();
+    tick();
     return () => clearTimeout(timer);
   });
 
@@ -111,7 +108,7 @@
     width: var(--space-6);
     height: var(--space-6);
     background: currentColor;
-    animation: beat 1.6s ease-in-out infinite;
+    animation: beat var(--duration-beat) var(--ease-pulse) infinite;
   }
 
   .muted {

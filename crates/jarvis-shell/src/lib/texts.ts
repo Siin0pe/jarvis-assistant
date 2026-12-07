@@ -8,6 +8,9 @@ import type { ShortcutAction } from "./protocol/ShortcutAction";
 /** The states a status badge names. */
 export type BadgeState = "active" | "ready" | "waiting" | "working";
 
+/** « Web, Écran et E-mails »: names joined as French joins them. */
+const namesList = new Intl.ListFormat("fr", { type: "conjunction" });
+
 export const texts = {
   badge: {
     active: "Actif",
@@ -24,7 +27,7 @@ export const texts = {
     tagline: "Modèle local, rien ne quitte cet ordinateur",
     /** The tagline while plugins allowed to reach the Internet are on. */
     taglineOnline: (names: string[]) =>
-      `Modèle local ; ${new Intl.ListFormat("fr", { type: "conjunction" }).format(names)} ${
+      `Modèle local ; ${namesList.format(names)} ${
         names.length > 1 ? "peuvent" : "peut"
       } envoyer des données sur Internet`,
   },

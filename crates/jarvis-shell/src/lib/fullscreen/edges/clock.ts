@@ -14,11 +14,27 @@ export interface ClockText {
   datetime: string;
 }
 
+/** Date formats by language, built once. */
+const formats = new Map<Lang, { time: Intl.DateTimeFormat; date: Intl.DateTimeFormat }>();
+
+function formatsOf(lang: Lang) {
+  let found = formats.get(lang);
+  if (found === undefined) {
+    found = {
+      time: new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }),
+      date: new Intl.DateTimeFormat(lang, { weekday: "long", day: "numeric", month: "long" }),
+    };
+    formats.set(lang, found);
+  }
+  return found;
+}
+
 /** Formats `ms` (machine time) in the machine's time zone, in `lang`. */
 export function formatClock(ms: number, lang: Lang): ClockText {
   const at = new Date(ms);
-  const time = new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at);
-  const date = new Intl.DateTimeFormat(lang, { weekday: "long", day: "numeric", month: "long" }).format(at);
+  const format = formatsOf(lang);
+  const time = format.time.format(at);
+  const date = format.date.format(at);
   const pad = (n: number) => String(n).padStart(2, "0");
   const datetime = `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}T${pad(at.getHours())}:${pad(at.getMinutes())}`;
   return { time, date: date.charAt(0).toLocaleUpperCase(lang) + date.slice(1), datetime };

@@ -10,7 +10,6 @@ import { activeFunction, functionChips, loadPlugins, reachingOut } from "./funct
 import { modelLine } from "./model";
 import { UNKNOWN, formatTelemetry } from "./telemetry";
 
-const UNITS = { gigabytes: "Go", tokensPerSecond: "tokens/s" };
 /** French groups thousands with a narrow no-break space. */
 const strip = (text: string) => text.replace(/[  ]/g, " ");
 
@@ -46,26 +45,26 @@ function tick(fields: Partial<Telemetry> = {}): Telemetry {
 
 describe("formatTelemetry", () => {
   it("writes the mockup's figures, in GB and grouped tokens", () => {
-    const shown = formatTelemetry(tick(), "fr", UNITS);
+    const shown = formatTelemetry(tick(), "fr");
     expect(strip(shown.memory)).toBe("14,2 / 24 Go");
     expect(shown.speed).toBe("38 tokens/s");
     expect(strip(shown.context)).toBe("19 000 / 32 768");
   });
 
   it("shows an unknown value as a dash, never as 0", () => {
-    const shown = formatTelemetry(tick({ vramUsedMib: null, tokensPerSecond: null }), "fr", UNITS);
+    const shown = formatTelemetry(tick({ vramUsedMib: null, tokensPerSecond: null }), "fr");
     expect(shown.memory).toBe(`${UNKNOWN} / 24 Go`);
     expect(shown.speed).toBe(UNKNOWN);
-    const none = formatTelemetry(tick({ vramUsedMib: null, vramTotalMib: null }), "fr", UNITS);
+    const none = formatTelemetry(tick({ vramUsedMib: null, vramTotalMib: null }), "fr");
     expect(none.memory).toBe(UNKNOWN);
   });
 
   it("knows nothing before the first tick", () => {
-    expect(formatTelemetry(null, "fr", UNITS)).toEqual({ memory: UNKNOWN, speed: UNKNOWN, context: UNKNOWN });
+    expect(formatTelemetry(null, "fr")).toEqual({ memory: UNKNOWN, speed: UNKNOWN, context: UNKNOWN });
   });
 
   it("keeps a real 0 as 0", () => {
-    expect(formatTelemetry(tick({ tokensPerSecond: 0, contextUsedTokens: 0 }), "fr", UNITS).speed).toBe("0 tokens/s");
+    expect(formatTelemetry(tick({ tokensPerSecond: 0, contextUsedTokens: 0 }), "fr").speed).toBe("0 tokens/s");
   });
 });
 

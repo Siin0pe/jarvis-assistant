@@ -9,7 +9,7 @@
 
   let { tick, lang }: { tick: Telemetry | null; lang: Lang } = $props();
 
-  const shown = $derived(formatTelemetry(tick, lang, texts.telemetry.units));
+  const shown = $derived(formatTelemetry(tick, lang));
 </script>
 
 <dl class="telemetry num" aria-label={texts.telemetry.label}>

@@ -53,23 +53,24 @@
   const system = currentKeySystem();
   const hints = $derived(keyHints(store?.state.shortcuts ?? null, system));
 
-  let plugins: PluginInfo[] = $state([]);
-  /** The chips wait for `plugin.list`: said to a screen reader (`aria-busy`). */
-  let loading = $state(true);
+  /** `null` while `plugin.list` has not answered: the chips say they load (`aria-busy`). */
+  let listed: PluginInfo[] | null = $state(null);
 
   $effect(() => {
     let closed = false;
-    void loadPlugins(send ?? coreSend).then((listed) => {
-      if (closed) return;
-      plugins = listed;
-      loading = false;
+    void loadPlugins(send ?? coreSend).then((plugins) => {
+      if (!closed) listed = plugins;
     });
     return () => void (closed = true);
   });
 
   const hud = $derived(store?.state ?? null);
   const lang = $derived(hud?.settings?.language ?? "fr");
+  const plugins = $derived(listed ?? []);
   const states = $derived(hud?.plugins ?? {});
+  const chips = $derived(functionChips(plugins, states));
+  const online = $derived(reachingOut(plugins, states));
+  const active = $derived(activeFunction(hud?.turn ?? null));
   const showTelemetry = $derived(hud !== null && hud.settings?.showTelemetry !== false);
 </script>
 
@@ -77,7 +78,7 @@
   <Header
     {lang}
     model={hud?.model ?? null}
-    reachingOut={reachingOut(plugins, states)}
+    reachingOut={online}
     {wallClock}
     onreduce={() => nav.reduce()}
   />
@@ -87,10 +88,10 @@
   {/if}
 
   <div class="bottom">
-    <div class="shortcuts" aria-busy={loading}>
+    <div class="shortcuts" aria-busy={listed === null}>
       <FunctionChips
-        chips={functionChips(plugins, states)}
-        active={activeFunction(hud?.turn ?? null)}
+        {chips}
+        {active}
         onfunction={() => nav.open({ name: "settings", section: "functions" })}
         onsettings={() => nav.open({ name: "settings", section: DEFAULT_SECTION })}
         onhistory={() => nav.open({ name: "history" })}

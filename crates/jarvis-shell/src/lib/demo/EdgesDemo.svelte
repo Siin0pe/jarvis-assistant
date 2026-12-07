@@ -15,15 +15,14 @@
   import Fullscreen from "../screens/Fullscreen.svelte";
   import { HudStore } from "../stores/hud.svelte";
   import { loadFixture } from "./fixtures";
-  import { demoSend } from "./outcomes";
+  import { demoSend, refuseAll } from "./outcomes";
   import { parseDemoParams } from "./params";
   import { ReplayClock, ReplaySource } from "./replay";
 
   /** The mockup's time, in the machine's time zone, whatever it is. */
   const MOCKUP_TIME = new Date(2026, 11, 1, 9, 42).getTime();
 
-  let store: HudStore | null = $state(null);
-  let wallClock: Clock | null = $state(null);
+  let replay: { store: HudStore; wallClock: Clock } | null = $state(null);
   let failure: string | null = $state(null);
   let stop = () => {};
 
@@ -37,23 +36,19 @@
 
   const params = parseDemoParams(location.search);
   const shown = CASES[params?.name ?? ""] ?? CASES.edges;
-  const send: Send = !shown.plugins
-      ? async (command) => ({ status: "rejected", error: { code: "unavailable", command: command.type } })
-      : demoSend;
+  const send: Send = shown.plugins ? demoSend : refuseAll;
   const nav = new Navigator({ reduce: async () => {}, restore: async () => {} });
 
   void (async () => {
-    const name = shown.fixture;
-    const events = await loadFixture(name);
+    const events = await loadFixture(shown.fixture);
     if (params === null || events === null || events.length === 0) {
-      failure = `no fixture named ${name}`;
+      failure = `no fixture named ${shown.fixture}`;
       return;
     }
     const clock = new ReplayClock(events[0].tsMs, params.atMs, params.speed);
-    const replay = new HudStore(clock);
-    stop = replay.connect(new ReplaySource(events, clock));
-    wallClock = { now: () => MOCKUP_TIME + clock.now() - events[0].tsMs };
-    store = replay;
+    const store = new HudStore(clock);
+    stop = store.connect(new ReplaySource(events, clock));
+    replay = { store, wallClock: { now: () => MOCKUP_TIME + clock.now() - events[0].tsMs } };
   })();
 
   onDestroy(() => stop());
@@ -61,6 +56,6 @@
 
 {#if failure !== null}
   <p role="alert">{failure}</p>
-{:else if store !== null && wallClock !== null}
-  <Fullscreen {nav} {store} {send} {wallClock} />
+{:else if replay !== null}
+  <Fullscreen {nav} store={replay.store} {send} wallClock={replay.wallClock} />
 {/if}

@@ -18,28 +18,25 @@ export interface ModelLine {
   reason: string | null;
 }
 
+/** How each state that is not `ready` looks. */
+const TONE: Record<ModelLine["state"], ModelTone> = {
+  starting: "working",
+  downloading: "working",
+  stopped: "muted",
+  degraded: "warning",
+  down: "danger",
+};
+
 /**
  * The line for `health`. `null` when the model is ready, or before the core
  * said anything (no state is not a failure).
  */
 export function modelLine(health: ModelHealth | null): ModelLine | null {
-  if (health === null) return null;
-  switch (health.state) {
-    case "ready":
-      return null;
-    case "starting":
-      return { state: "starting", tone: "working", percent: null, reason: null };
-    case "downloading": {
-      const { doneBytes, totalBytes } = health;
-      const percent =
-        totalBytes === null || totalBytes <= 0 ? null : Math.min(100, Math.floor((doneBytes / totalBytes) * 100));
-      return { state: "downloading", tone: "working", percent, reason: null };
-    }
-    case "stopped":
-      return { state: "stopped", tone: "muted", percent: null, reason: null };
-    case "degraded":
-      return { state: "degraded", tone: "warning", percent: null, reason: health.reason };
-    case "down":
-      return { state: "down", tone: "danger", percent: null, reason: health.reason };
-  }
+  if (health === null || health.state === "ready") return null;
+  const percent =
+    health.state === "downloading" && health.totalBytes !== null && health.totalBytes > 0
+      ? Math.min(100, Math.floor((health.doneBytes / health.totalBytes) * 100))
+      : null;
+  const reason = "reason" in health ? health.reason : null;
+  return { state: health.state, tone: TONE[health.state], percent, reason };
 }
