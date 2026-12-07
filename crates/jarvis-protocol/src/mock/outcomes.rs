@@ -9,12 +9,12 @@ use crate::model::{ModelHealth, ModelProfile, ProfileKind};
 use crate::permission::UserDecision;
 use crate::permission::{Decision, PermissionRule, PermissionSettings, ValidationMode};
 use crate::plugin::{
-    FrontSurface, PLUGIN_API, PluginInfo, PluginManifest, PluginMeta, PluginPermission,
-    PluginState, Widget, WidgetSlot,
+    EngineSurface, FrontSurface, McpServerDecl, PLUGIN_API, PluginInfo, PluginManifest, PluginMeta,
+    PluginPermission, PluginState, Widget, WidgetSlot,
 };
 use crate::settings::{AudioDevice, CoreSettings};
 use crate::shortcut::{ShortcutAction, ShortcutState, ShortcutStatus, Shortcuts};
-use crate::theme::Theme;
+use crate::theme::{Appearance, Theme};
 use crate::voice::{ListenState, VoiceHealth, VoiceMode};
 
 /// `status` of a core at rest, the model and the voice ready, after a
@@ -66,20 +66,37 @@ pub fn profile_list() -> CommandOutcome {
     }
 }
 
-/// A built-in plugin with one widget, running: what the full screen's
-/// function chips list (JAR-145).
-fn plugin(id: &str, name: &str, permissions: Vec<PluginPermission>) -> PluginInfo {
+/// One built-in plugin of `plugin.list`, running, with one MCP server and
+/// one widget: the settings' « Fonctions » list it (JAR-154), the full
+/// screen's function chips show it (JAR-145).
+fn plugin(
+    name: &str,
+    title: &str,
+    description: &str,
+    permissions: Vec<PluginPermission>,
+    hosts: &[&str],
+) -> PluginInfo {
     PluginInfo {
         manifest: PluginManifest {
             plugin: PluginMeta {
-                id: PluginId::new(id),
-                name: name.to_owned(),
+                id: PluginId::new(format!("jarvis.{name}")),
+                name: title.to_owned(),
+                description: description.to_owned(),
                 version: "0.1.0".to_owned(),
                 api: PLUGIN_API.to_owned(),
                 default_enabled: true,
                 permissions,
+                hosts: hosts.iter().map(|&h| h.to_owned()).collect(),
             },
-            engine: None,
+            engine: Some(EngineSurface {
+                mcp: vec![McpServerDecl {
+                    name: name.to_owned(),
+                    bin: format!("jarvis-{name}"),
+                }],
+                skills: Some("skills/".to_owned()),
+                hooks: Vec::new(),
+                tools: Vec::new(),
+            }),
             front: Some(FrontSurface {
                 widgets: vec![Widget {
                     id: "popup".to_owned(),
@@ -96,20 +113,40 @@ fn plugin(id: &str, name: &str, permissions: Vec<PluginPermission>) -> PluginInf
     }
 }
 
-/// `plugin.list`: the four functions of the full screen's mockup, running.
-/// The web search and the mail reach the Internet, so the full screen says
-/// so.
+/// `plugin.list`: the first built-in plugins of spec §6.4, as the settings'
+/// « Fonctions » mockup shows them, all running (JAR-154).
 #[must_use]
 pub fn plugin_list() -> CommandOutcome {
+    use PluginPermission::{Files, Mail, Network, Office, Screen, SystemCommands};
     CommandOutcome::Plugins {
         plugins: vec![
-            plugin("jarvis.web", "Web", vec![PluginPermission::Network]),
-            plugin("jarvis.screen", "Écran", vec![PluginPermission::Screen]),
-            plugin("jarvis.files", "Fichiers", vec![PluginPermission::Files]),
             plugin(
-                "jarvis.mail",
-                "E-mails",
-                vec![PluginPermission::Mail, PluginPermission::Network],
+                "websearch",
+                "Recherche web",
+                "Cherche sur le web et lit les pages utiles quand tu poses une question d'actualité.",
+                vec![Network],
+                &["api.search.brave.com"],
+            ),
+            plugin(
+                "files",
+                "Fichiers et écran",
+                "Lit et modifie tes fichiers, lance des commandes, regarde une zone de l'écran. Seules les suppressions et les commandes te demandent ton accord.",
+                vec![Files, Screen, SystemCommands],
+                &[],
+            ),
+            plugin(
+                "office",
+                "Documents Office",
+                "Rédige et retouche tes documents Word, PowerPoint et Excel en gardant leur mise en forme. Dans Word, tout passe en suivi des modifications.",
+                vec![Office],
+                &[],
+            ),
+            plugin(
+                "mailtemplates",
+                "Modèles d'e-mails",
+                "Prépare un e-mail à partir de tes modèles et l'ouvre dans ta messagerie. N'envoie jamais rien seul.",
+                vec![Files, Mail],
+                &[],
             ),
         ],
     }
@@ -236,6 +273,13 @@ pub fn permission_update() -> CommandOutcome {
     CommandOutcome::Accepted
 }
 
+/// `plugin.enable`, `plugin.disable` and `theme.select`: accepted; the
+/// change itself is reported by events (`plugin.state`, `theme.changed`).
+#[must_use]
+pub fn accepted() -> CommandOutcome {
+    CommandOutcome::Accepted
+}
+
 /// Every scripted answer, by the `type` of the command it answers.
 /// `notice.dismiss` is accepted as the core accepts it (`jarvis-core`'s
 /// `status.rs`); the notice then closes by the core's `notice.closed`, which
@@ -298,6 +342,30 @@ pub fn all() -> Vec<(&'static str, CommandOutcome)> {
             .name(),
             permission_update(),
         ),
+        (
+            Command::PluginEnable {
+                plugin_id: PluginId::new("jarvis.files"),
+            }
+            .name(),
+            accepted(),
+        ),
+        (
+            Command::PluginDisable {
+                plugin_id: PluginId::new("jarvis.files"),
+            }
+            .name(),
+            accepted(),
+        ),
+        (
+            Command::ThemeSelect {
+                theme: Theme {
+                    plugin_id: None,
+                    appearance: Appearance::Light,
+                },
+            }
+            .name(),
+            accepted(),
+        ),
     ]
 }
 
@@ -318,6 +386,20 @@ pub fn sequences() -> Vec<(&'static str, Vec<CommandOutcome>)> {
 
 #[cfg(test)]
 mod tests {
+    use crate::command::CommandOutcome;
+
+    /// The demo's plugins are manifests the core would load.
+    #[test]
+    fn listed_plugins_are_valid_manifests() {
+        let CommandOutcome::Plugins { plugins } = super::plugin_list() else {
+            panic!("plugin.list answers plugins");
+        };
+        assert_eq!(plugins.len(), 4);
+        for plugin in plugins {
+            plugin.manifest.validate().unwrap();
+        }
+    }
+
     /// Writes the answers as JSON fixtures for the HUD, next to the event
     /// streams (`TS_RS_EXPORT_DIR/fixtures/outcomes`).
     #[test]

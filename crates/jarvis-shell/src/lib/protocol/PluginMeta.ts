@@ -15,6 +15,11 @@ id: PluginId,
  */
 name: string, 
 /**
+ * What the plugin does for the user, one or two sentences shown under
+ * its name in the settings (EF-11, JAR-154).
+ */
+description: string, 
+/**
  * Plugin version (semver).
  */
 version: string, 
@@ -29,4 +34,10 @@ defaultEnabled: boolean,
 /**
  * Rights shown in the settings (EF-11).
  */
-permissions: Array<PluginPermission>, };
+permissions: Array<PluginPermission>, 
+/**
+ * The hosts its network access reaches, as `api.search.brave.com`,
+ * shown in the settings (« Se connecte à … », JAR-154); needs the
+ * `network` permission. Empty with `network`: any host.
+ */
+hosts: Array<string>, };

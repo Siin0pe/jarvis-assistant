@@ -24,10 +24,12 @@ const EXAMPLE: &str = r##"
 [plugin]
 id = "jarvis.websearch"
 name = "Recherche web"
+description = "Cherche sur le web et lit les pages utiles."
 version = "0.1.0"
 api = "1"
 defaultEnabled = true
 permissions = ["network"]
+hosts = ["api.search.brave.com"]
 
 [engine]
 mcp = [{ name = "search", bin = "jarvis-websearch" }]
@@ -70,8 +72,7 @@ kind = "number"
 default = 5
 "##;
 
-const MINIMAL: &str =
-    "[plugin]\nid = \"jarvis.x\"\nname = \"X\"\nversion = \"0.1.0\"\napi = \"1\"\n";
+const MINIMAL: &str = "[plugin]\nid = \"jarvis.x\"\nname = \"X\"\ndescription = \"Y\"\nversion = \"0.1.0\"\napi = \"1\"\n";
 
 fn with(from: &str, to: &str) -> Result<PluginManifest, ManifestError> {
     let text = EXAMPLE.replacen(from, to, 1);
@@ -83,6 +84,7 @@ fn with(from: &str, to: &str) -> Result<PluginManifest, ManifestError> {
 fn spec_example_parses() {
     let manifest = PluginManifest::from_toml(EXAMPLE).unwrap();
     assert_eq!(manifest.plugin.permissions, [PluginPermission::Network]);
+    assert_eq!(manifest.plugin.hosts, ["api.search.brave.com"]);
     let engine = manifest.engine.unwrap();
     assert_eq!(engine.mcp[0].bin, "jarvis-websearch");
     assert_eq!(engine.hooks, [HookTopic::TurnAfter]);
@@ -108,6 +110,7 @@ fn minimal_manifest_defaults() {
         PluginManifest::from_toml(&format!("{MINIMAL}[engine]\nskills = \"skills/\"\n")).unwrap();
     assert!(manifest.plugin.default_enabled);
     assert_eq!(manifest.plugin.permissions, []);
+    assert_eq!(manifest.plugin.hosts, Vec::<String>::new());
 }
 
 #[test]

@@ -23,6 +23,8 @@ import SettingsWaylandDemo from "./SettingsWaylandDemo.svelte";
 import SettingsPermissionsDemo from "./SettingsPermissionsDemo.svelte";
 import SettingsPrivacyDemo from "./SettingsPrivacyDemo.svelte";
 import SettingsRuleRemovalDemo from "./SettingsRuleRemovalDemo.svelte";
+import SettingsThemeDemo from "./SettingsThemeDemo.svelte";
+import { SETTINGS_SECTIONS } from "../nav/screen";
 import TokensPage from "./TokensPage.svelte";
 
 /** Demo pages, by `?demo=` name. */
@@ -47,6 +49,9 @@ export const demoPages: Partial<Record<string, Component>> = {
   settings_permissions: SettingsPermissionsDemo,
   settings_rule_removal: SettingsRuleRemovalDemo,
   settings_privacy: SettingsPrivacyDemo,
+  // The light theme turned on and off, on each section (JAR-154).
+  settings_theme: SettingsThemeDemo,
+  ...Object.fromEntries(SETTINGS_SECTIONS.map((section) => [`settings_theme_${section}`, SettingsThemeDemo])),
   // The design tokens, in both themes (JAR-132).
   tokens: TokensPage,
   // The full screen on a replayed fixture: `&fixture=<name>` (JAR-143).

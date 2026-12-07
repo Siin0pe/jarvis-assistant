@@ -4,47 +4,30 @@
     {
       "manifest": {
         "plugin": {
-          "id": "jarvis.web",
-          "name": "Web",
+          "id": "jarvis.websearch",
+          "name": "Recherche web",
+          "description": "Cherche sur le web et lit les pages utiles quand tu poses une question d'actualité.",
           "version": "0.1.0",
           "api": "1",
           "defaultEnabled": true,
           "permissions": [
             "network"
+          ],
+          "hosts": [
+            "api.search.brave.com"
           ]
         },
-        "engine": null,
-        "front": {
-          "widgets": [
+        "engine": {
+          "mcp": [
             {
-              "id": "popup",
-              "entry": "widget.js",
-              "slot": "panel.left",
-              "events": [],
-              "commands": []
+              "name": "websearch",
+              "bin": "jarvis-websearch"
             }
-          ]
+          ],
+          "skills": "skills/",
+          "hooks": [],
+          "tools": []
         },
-        "interface": null,
-        "settings": []
-      },
-      "state": {
-        "status": "running"
-      }
-    },
-    {
-      "manifest": {
-        "plugin": {
-          "id": "jarvis.screen",
-          "name": "Écran",
-          "version": "0.1.0",
-          "api": "1",
-          "defaultEnabled": true,
-          "permissions": [
-            "screen"
-          ]
-        },
-        "engine": null,
         "front": {
           "widgets": [
             {
@@ -67,15 +50,29 @@
       "manifest": {
         "plugin": {
           "id": "jarvis.files",
-          "name": "Fichiers",
+          "name": "Fichiers et écran",
+          "description": "Lit et modifie tes fichiers, lance des commandes, regarde une zone de l'écran. Seules les suppressions et les commandes te demandent ton accord.",
           "version": "0.1.0",
           "api": "1",
           "defaultEnabled": true,
           "permissions": [
-            "files"
-          ]
+            "files",
+            "screen",
+            "system_commands"
+          ],
+          "hosts": []
         },
-        "engine": null,
+        "engine": {
+          "mcp": [
+            {
+              "name": "files",
+              "bin": "jarvis-files"
+            }
+          ],
+          "skills": "skills/",
+          "hooks": [],
+          "tools": []
+        },
         "front": {
           "widgets": [
             {
@@ -97,17 +94,72 @@
     {
       "manifest": {
         "plugin": {
-          "id": "jarvis.mail",
-          "name": "E-mails",
+          "id": "jarvis.office",
+          "name": "Documents Office",
+          "description": "Rédige et retouche tes documents Word, PowerPoint et Excel en gardant leur mise en forme. Dans Word, tout passe en suivi des modifications.",
           "version": "0.1.0",
           "api": "1",
           "defaultEnabled": true,
           "permissions": [
-            "mail",
-            "network"
+            "office"
+          ],
+          "hosts": []
+        },
+        "engine": {
+          "mcp": [
+            {
+              "name": "office",
+              "bin": "jarvis-office"
+            }
+          ],
+          "skills": "skills/",
+          "hooks": [],
+          "tools": []
+        },
+        "front": {
+          "widgets": [
+            {
+              "id": "popup",
+              "entry": "widget.js",
+              "slot": "panel.left",
+              "events": [],
+              "commands": []
+            }
           ]
         },
-        "engine": null,
+        "interface": null,
+        "settings": []
+      },
+      "state": {
+        "status": "running"
+      }
+    },
+    {
+      "manifest": {
+        "plugin": {
+          "id": "jarvis.mailtemplates",
+          "name": "Modèles d'e-mails",
+          "description": "Prépare un e-mail à partir de tes modèles et l'ouvre dans ta messagerie. N'envoie jamais rien seul.",
+          "version": "0.1.0",
+          "api": "1",
+          "defaultEnabled": true,
+          "permissions": [
+            "files",
+            "mail"
+          ],
+          "hosts": []
+        },
+        "engine": {
+          "mcp": [
+            {
+              "name": "mailtemplates",
+              "bin": "jarvis-mailtemplates"
+            }
+          ],
+          "skills": "skills/",
+          "hooks": [],
+          "tools": []
+        },
         "front": {
           "widgets": [
             {

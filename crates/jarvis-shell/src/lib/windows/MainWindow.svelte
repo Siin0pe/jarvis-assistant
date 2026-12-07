@@ -1,6 +1,7 @@
 <script lang="ts">
   // The main window (JAR-136): one of four screens, moved by the user and
-  // by the core's `ui.show`; Escape reduces the full screen.
+  // by the core's `ui.show`; Escape reduces the full screen. Its colors are
+  // the theme the core says is in use (JAR-154).
   import { type Snippet, untrack } from "svelte";
   import { send as coreSend, type Send } from "../bridge/send";
   import { Navigator } from "../nav/navigator.svelte";
@@ -11,6 +12,7 @@
   import History from "../screens/History.svelte";
   import Onboarding from "../screens/Onboarding.svelte";
   import Settings from "../screens/Settings.svelte";
+  import { ThemeChoice } from "../settings/theme.svelte";
   import { texts } from "../texts";
   import type { WindowSwitch } from "./switch";
 
@@ -46,6 +48,16 @@
     untrack(() => screen),
   );
 
+  const theme = new ThemeChoice(untrack(() => send));
+  void theme.load();
+
+  $effect(() => theme.follow(state.theme));
+
+  // The tokens' `[data-theme]` sets (JAR-132), on the whole document.
+  $effect(() => {
+    document.documentElement.dataset.theme = theme.appearance;
+  });
+
   // Runs again on a new `ui.show` only: `follow` reads the screen too.
   $effect(() => {
     const shown = state.view;
@@ -63,7 +75,7 @@
 {#if nav.screen.name === "fullscreen"}
   <Fullscreen {nav} {store} {send} {children} />
 {:else if nav.screen.name === "settings"}
-  <Settings {nav} section={nav.screen.section} hud={state} {send} />
+  <Settings {nav} section={nav.screen.section} hud={state} {send} {theme} />
 {:else if nav.screen.name === "history"}
   <History {nav} />
 {:else}

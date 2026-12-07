@@ -6,6 +6,7 @@ import type { OrbState } from "./orb/state";
 import type { ShortcutAction } from "./protocol/ShortcutAction";
 import type { NoticeLevel } from "./protocol/NoticeLevel";
 import type { BubbleKey } from "./reduced/bubble";
+import type { PluginPermission } from "./protocol/PluginPermission";
 import type { ProfileKind } from "./protocol/ProfileKind";
 import type { ShortcutState } from "./protocol/ShortcutState";
 import type { Decision } from "./protocol/Decision";
@@ -46,10 +47,6 @@ export const texts = {
     stopped: "Modèle arrêté",
     degraded: "Le modèle répond mal",
     down: "Le modèle est en panne",
-  },
-  functions: {
-    /** The chips' landmark. */
-    label: "Fonctions",
   },
   telemetry: {
     /** The footer's telemetry, read by a screen reader as one group. */
@@ -211,10 +208,60 @@ export const texts = {
   /** A settings section whose core does not exist yet: what is missing, and its ticket. */
   missingTitle: "Pas encore disponible",
   missing: {
-    functions: "Le cœur ne liste pas encore les fonctions et ne sait pas les couper : elles arrivent avec JAR-154.",
     memory: "Les souvenirs se lisent et s'oublient ici avec JAR-153.",
     updates: "Jarvis ne cherche pas encore de mise à jour : cet écran arrive avec JAR-159.",
-  } satisfies Record<Exclude<SettingsSection, "model" | "listening" | "permissions" | "privacy"> | "memory", string>,
+  } satisfies Record<
+    Exclude<SettingsSection, "model" | "functions" | "listening" | "permissions" | "privacy"> | "memory",
+    string
+  >,
+  functions: {
+    /** The full screen's chips' landmark. */
+    label: "Fonctions",
+    lead: "Livrées avec Jarvis et mises à jour avec lui. Désactive celles dont tu n'as pas besoin.",
+    loading: "Lecture des fonctions…",
+    loadFailed: "Les fonctions n'ont pas pu être lues.",
+    retry: "Réessayer",
+    /** Before the plugin host: the core lists no plugin and cannot switch one. */
+    missing: "Les fonctions (recherche web, fichiers, documents Office, e-mails) arrivent avec le plugin hôte, JAR-7.",
+    /** The host runs, with no plugin installed. */
+    none: "Aucune fonction n'est installée.",
+    anyHost: "internet",
+    /** « Se connecte à api.search.brave.com », and what it reaches on the computer. */
+    connects: (hosts: string, local: string[]) =>
+      local.length === 0 ? `Se connecte à ${hosts}` : `Se connecte à ${hosts}, et accède à ${local.join(", ")}`,
+    /** « Reste sur cet ordinateur : … ». */
+    stays: (local: string[]) =>
+      local.length === 0 ? "Reste sur cet ordinateur" : `Reste sur cet ordinateur : ${local.join(", ")}`,
+    rights: {
+      network: "internet",
+      files: "tes fichiers, hors dossiers protégés",
+      screen: "l'écran",
+      system_commands: "des commandes système",
+      office: "Word, PowerPoint et Excel",
+      mail: "ta messagerie",
+      agenda: "ton agenda",
+      clipboard: "le texte sélectionné",
+      conversation: "la conversation",
+      notify: "des notifications",
+    } satisfies Record<PluginPermission, string>,
+    starting: "Démarrage…",
+    restarting: (attempt: number) => `Redémarrage, essai ${attempt} sur 3`,
+    failed: (reason: string) => `Coupée après trois plantages : ${reason}`,
+    refused: {
+      unknown: "Cette fonction n'existe plus.",
+      unavailable: "Jarvis ne sait pas encore couper une fonction : cela arrive avec JAR-7.",
+      other: (code: string) => `Le changement a été refusé (${code}).`,
+      unreachable: "Jarvis ne répond pas : rien n'a changé.",
+    },
+  },
+  theme: {
+    title: "Thème clair",
+    help: "Passe l'interface en tons clairs, pour les bureaux lumineux.",
+    /** The core's theme could not be read: the switch waits for it. */
+    unknown: "Le thème en cours n'a pas pu être lu.",
+    refused: (code: string) => `Le thème n'a pas changé (${code}).`,
+    unreachable: "Jarvis ne répond pas : le thème n'a pas changé.",
+  },
   model: {
     title: "Modèle",
     lead: "Tout tourne sur cet ordinateur. Change à tout moment, sans redémarrer.",

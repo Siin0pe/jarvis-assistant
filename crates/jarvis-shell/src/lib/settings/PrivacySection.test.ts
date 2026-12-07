@@ -23,7 +23,7 @@ const PROFILES: CommandOutcome = {
 function plugin(name: string, permissions: PluginInfo["manifest"]["plugin"]["permissions"]): PluginInfo {
   return {
     manifest: {
-      plugin: { id: `jarvis.${name}`, name, version: "1.0.0", api: "1", defaultEnabled: true, permissions },
+      plugin: { id: `jarvis.${name}`, name, description: "", version: "1.0.0", api: "1", defaultEnabled: true, permissions, hosts: [] },
       engine: null,
       front: null,
       interface: null,
