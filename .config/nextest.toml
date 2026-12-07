@@ -38,5 +38,13 @@ filter = 'binary_id(jarvis-voice::stt_model) | binary_id(jarvis-voice::short_wor
 slow-timeout = { period = "30s", terminate-after = 3 }
 test-group = "speech-recognition-model"
 
+# The ignored Pocket TTS tests (JAR-128), local only, load a 225 MB model
+# each and compute speech on every core: one at a time, 3 periods of 30 s
+# under the load of other builds on the reference machine.
+[[profile.default.overrides]]
+filter = 'binary_id(jarvis-voice::pocket_model)'
+slow-timeout = { period = "30s", terminate-after = 3 }
+test-group = "speech-recognition-model"
+
 [test-groups]
 speech-recognition-model = { max-threads = 1 }
