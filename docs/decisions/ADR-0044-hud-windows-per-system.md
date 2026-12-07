@@ -28,11 +28,14 @@ macOS working, and asks for each gap to be written down.
    primary screen's work area (`Monitor::work_area`, the screen without its task bar or dock).
    No configuration key places a window at a corner.
 4. **Closing the main window ends Jarvis**: otherwise the hidden orb window would keep the process
-   alive with no way back. The shell exits on the main window's `Destroyed` event.
+   alive with no way back. The shell exits on the main window's `Destroyed` event. Closing the orb
+   (Alt+F4 once it has the focus) is refused and brings the main window back instead.
 5. **`hud.visibility` is the shell's**: each window sends it on its page's `visibilitychange`, and
    the shell's `HudPresence` records it under the sending window's label; the HUD counts as
-   visible while one window is. The telemetry and sound levels of § 6.7 follow
-   `HudPresence::subscribe`.
+   visible while one window is. The telemetry and sound levels of § 6.7 (JAR-140) are to follow
+   `HudPresence::subscribe`, relayed to the core's telemetry by whichever of JAR-136 and JAR-140
+   lands second. The orb's window may send `hud.visibility` only; the shell refuses any other
+   command from it as `unavailable`, until the approval card (JAR-19) answers from there.
 
 ## Consequences
 

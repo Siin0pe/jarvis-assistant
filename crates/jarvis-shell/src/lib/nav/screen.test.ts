@@ -4,14 +4,14 @@ import { DEFAULT_SECTION, FULLSCREEN, SETTINGS_SECTIONS, fromKey, fromView, sect
 
 describe("fromView", () => {
   it("reduces to the orb", () => {
-    expect(fromView({ view: "orb" })).toEqual({ kind: "reduce" });
+    expect(fromView(FULLSCREEN, { view: "orb" })).toEqual({ kind: "reduce" });
   });
 
   it("opens full screen, history and each settings section", () => {
-    expect(fromView({ view: "fullscreen" })).toEqual({ kind: "show", screen: FULLSCREEN });
-    expect(fromView({ view: "history" })).toEqual({ kind: "show", screen: { name: "history" } });
+    expect(fromView(FULLSCREEN, { view: "fullscreen" })).toEqual({ kind: "show", screen: FULLSCREEN });
+    expect(fromView(FULLSCREEN, { view: "history" })).toEqual({ kind: "show", screen: { name: "history" } });
     for (const s of SETTINGS_SECTIONS) {
-      expect(fromView({ view: "settings", page: s })).toEqual({
+      expect(fromView(FULLSCREEN, { view: "settings", page: s })).toEqual({
         kind: "show",
         screen: { name: "settings", section: s },
       });
@@ -24,8 +24,13 @@ describe("fromView", () => {
     expect(section("Model")).toBe(DEFAULT_SECTION);
   });
 
+  it("keeps the first launch open", () => {
+    expect(fromView({ name: "onboarding" }, { view: "orb" })).toEqual({ kind: "stay" });
+    expect(fromView({ name: "onboarding" }, { view: "history" })).toEqual({ kind: "stay" });
+  });
+
   it("leaves a widget to the full screen", () => {
-    expect(fromView({ view: "widget", pluginId: "jarvis.web", widgetId: "results" })).toEqual({ kind: "stay" });
+    expect(fromView(FULLSCREEN, { view: "widget", pluginId: "jarvis.web", widgetId: "results" })).toEqual({ kind: "stay" });
   });
 });
 

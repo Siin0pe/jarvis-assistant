@@ -7,8 +7,10 @@
 //! `hud.visibility`),
 //! then the [`ShortcutService`]. `hud.visibility` goes first through the
 //! shell's [`HudPresence`], which records it under the label of the window
-//! that sent it (JAR-136); the core then hears whether any window is seen.
-//! A command that no service handles yet is
+//! that sent it (JAR-136), then on to the core, which hears whether any
+//! window is seen (JAR-140); it is the only command the orb's window may
+//! send, any other from it is refused as `unavailable`. A command that no
+//! service handles yet is
 //! refused with [`CommandError::Unavailable`], never answered with a
 //! pretended success.
 //!
@@ -26,6 +28,8 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, Runtime, Window};
 
 use crate::feed::{CoreState, FeedSink, Feeds, SinkClosed, Snapshots};
+use crate::hud_windows;
+use crate::presence::FromWindow;
 use crate::routing::{Handler, try_route};
 use crate::{HudPresence, Jarvis, ShortcutService};
 
@@ -85,15 +89,23 @@ pub(crate) async fn command<R: Runtime>(
         tracing::error!(command = command.name(), "the bridge is not set up");
         return route(&[], command).await;
     };
-    let command = match bridge.presence.try_handle(window.label(), command) {
-        // The window's report is recorded; the core hears whether any
-        // window is seen, for its telemetry and sound levels (JAR-140).
-        Ok(_) => Command::HudVisibility {
-            visible: bridge.presence.is_visible(),
-        },
-        Err(command) => command,
+    if !hud_windows::may_send(window.label(), &command) {
+        tracing::warn!(
+            command = command.name(),
+            window = window.label(),
+            "a command this window may not send"
+        );
+        return route(&[], command).await;
+    }
+    let presence = FromWindow {
+        label: window.label(),
+        presence: &bridge.presence,
     };
-    route(&[bridge.jarvis.as_ref(), &bridge.shortcuts], command).await
+    route(
+        &[&presence, bridge.jarvis.as_ref(), &bridge.shortcuts],
+        command,
+    )
+    .await
 }
 
 /// The HUD opens its event feed: the core's state, then the bus's events,

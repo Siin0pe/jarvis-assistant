@@ -46,9 +46,7 @@ pub fn builder(feeds: Feeds) -> tauri::Builder<tauri::Wry> {
             {
                 feeds.close(window.label());
             }
-            if hud_windows::ends_jarvis(window.label(), event) {
-                window.app_handle().exit(0);
-            }
+            hud_windows::on_event(window, event);
         })
 }
 

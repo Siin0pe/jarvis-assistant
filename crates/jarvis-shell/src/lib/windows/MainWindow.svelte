@@ -35,8 +35,10 @@
     untrack(() => screen),
   );
 
+  // Runs again on a new `ui.show` only: `follow` reads the screen too.
   $effect(() => {
-    void nav.follow(view);
+    const shown = view;
+    untrack(() => void nav.follow(shown));
   });
 
   function onkeydown(event: KeyboardEvent): void {

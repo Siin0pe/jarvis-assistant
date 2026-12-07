@@ -6,7 +6,7 @@
 </script>
 
 <main class="onboarding">
-  <p class="brand">{texts.brand.name}</p>
+  <p class="brand text-brand">{texts.brand.name}</p>
   <h1 class="text-display" tabindex="-1" use:focusOnMount>{texts.screens.onboarding}</h1>
   <p class="muted">{texts.screens.notYet}</p>
 </main>
@@ -24,11 +24,6 @@
 
   .brand {
     margin: 0;
-    font-family: var(--font-condensed);
-    font-size: var(--text-heading);
-    font-weight: var(--weight-semibold);
-    letter-spacing: 0.32em;
-    color: var(--color-accent);
   }
 
   h1 {

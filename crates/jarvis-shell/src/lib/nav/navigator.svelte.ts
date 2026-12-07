@@ -10,11 +10,15 @@ import { FULLSCREEN, fromKey, fromView, type Move, type Screen } from "./screen"
 /** The screen shown and the way to the other window. */
 export class Navigator {
   /** The screen of the main window. */
-  screen: Screen = $state(FULLSCREEN);
+  screen: Screen;
   /** Why the last window switch failed, `null` when it did not. */
   failure: string | null = $state(null);
-  /** `sinceMs` of the last `ui.show` followed, so each is followed once. */
-  #followed: number | null = null;
+  /**
+   * The last `ui.show` followed, so each is followed once. Compared by
+   * identity: the store keeps a new object per event, and two events can
+   * share a millisecond.
+   */
+  #followed: Since<HudView> | null = null;
 
   /**
    * @param windows Carries the moves between the two windows.
@@ -24,7 +28,7 @@ export class Navigator {
     private readonly windows: WindowSwitch,
     screen: Screen = FULLSCREEN,
   ) {
-    this.screen = screen;
+    this.screen = $state(screen);
   }
 
   /** Shows `screen` in the main window, from the main window itself. */
@@ -48,9 +52,9 @@ export class Navigator {
    * followed is not applied again, so the user can move away from it.
    */
   follow(view: Since<HudView> | null): Promise<void> {
-    if (view === null || view.sinceMs === this.#followed) return Promise.resolve();
-    this.#followed = view.sinceMs;
-    const move = fromView(view.value);
+    if (view === null || view === this.#followed) return Promise.resolve();
+    this.#followed = view;
+    const move = fromView(this.screen, view.value);
     if (move.kind !== "show") return this.#local(move);
     this.screen = move.screen;
     return this.#switch(() => this.windows.restore());

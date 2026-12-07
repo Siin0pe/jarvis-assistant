@@ -71,6 +71,23 @@ describe("Navigator", () => {
     expect(windows.calls).toEqual(["restore"]);
   });
 
+  it("follows two ui.show of the same millisecond", async () => {
+    const windows = new FakeSwitch();
+    const nav = new Navigator(windows);
+    await nav.follow(shown({ view: "settings", page: "model" }, 10));
+    await nav.follow(shown({ view: "history" }, 10));
+    expect(nav.screen).toEqual({ name: "history" });
+  });
+
+  it("keeps the first launch open when the core asks for a view", async () => {
+    const windows = new FakeSwitch();
+    const nav = new Navigator(windows, { name: "onboarding" });
+    await nav.follow(shown({ view: "orb" }, 10));
+    await nav.follow(shown({ view: "history" }, 20));
+    expect(nav.screen).toEqual({ name: "onboarding" });
+    expect(windows.calls).toEqual([]);
+  });
+
   it("says why a switch failed, and clears it once one works", async () => {
     const windows = new FakeSwitch();
     const nav = new Navigator(windows);

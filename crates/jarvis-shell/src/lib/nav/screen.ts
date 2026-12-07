@@ -43,8 +43,12 @@ export function section(page: string | null): SettingsSection {
   return SETTINGS_SECTIONS.find((s) => s === page) ?? DEFAULT_SECTION;
 }
 
-/** The move a `ui.show` of the core asks for. */
-export function fromView(view: HudView): Move {
+/**
+ * The move a `ui.show` of the core asks for on `screen`. The first launch
+ * is not left for it: it ends on its own (JAR-158).
+ */
+export function fromView(screen: Screen, view: HudView): Move {
+  if (screen.name === "onboarding") return { kind: "stay" };
   switch (view.view) {
     case "orb":
       return { kind: "reduce" };

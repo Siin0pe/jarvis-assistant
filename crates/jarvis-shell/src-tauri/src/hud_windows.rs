@@ -1,12 +1,14 @@
 //! The HUD's two windows (JAR-136), declared in `tauri.conf.json`: `main`
 //! for the full screen, settings, history and first launch, and `orb`, the
 //! reduced window. The HUD switches between them itself; the shell places
-//! the orb at the bottom right of the primary screen and ends Jarvis when
-//! the main window is closed, which would otherwise leave the hidden orb
-//! running with no way back.
+//! the orb at the bottom right of the primary screen, ends Jarvis when the
+//! main window is closed (the hidden orb would otherwise keep it running
+//! with no way back), and turns a close of the orb (Alt+F4 once focused)
+//! into a way back to the main window.
 
+use jarvis_protocol::Command;
 use tauri::{
-    AppHandle, Manager, PhysicalPosition, PhysicalRect, PhysicalSize, Runtime, WindowEvent,
+    AppHandle, Manager, PhysicalPosition, PhysicalRect, PhysicalSize, Runtime, Window, WindowEvent,
 };
 
 /// The main window's label.
@@ -68,10 +70,76 @@ pub(crate) fn place_orb<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
-/// Whether `event` on the window `label` ends Jarvis: the main window
-/// closed does, so the hidden orb does not keep it running.
-pub(crate) fn ends_jarvis(label: &str, event: &WindowEvent) -> bool {
-    label == MAIN_WINDOW && matches!(event, WindowEvent::Destroyed)
+/// What the shell does for a window event.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum WindowAction {
+    /// Nothing.
+    None,
+    /// End Jarvis: the main window is gone.
+    Exit,
+    /// Keep the orb's window, show the main one and hide the orb: closing
+    /// the orb would leave Jarvis running with no window.
+    Restore,
+}
+
+/// How a window is going away.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Closing {
+    /// The user asks to close it (a close button, Alt+F4).
+    Requested,
+    /// It is gone.
+    Destroyed,
+}
+
+/// What `closing` the window `label` asks of the shell.
+pub(crate) fn action(label: &str, closing: Closing) -> WindowAction {
+    match (label, closing) {
+        (MAIN_WINDOW, Closing::Destroyed) => WindowAction::Exit,
+        (ORB_WINDOW, Closing::Requested) => WindowAction::Restore,
+        _ => WindowAction::None,
+    }
+}
+
+/// Applies [`action`] to an event of `window`.
+pub(crate) fn on_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
+    let closing = match event {
+        WindowEvent::CloseRequested { api, .. } => {
+            if action(window.label(), Closing::Requested) == WindowAction::Restore {
+                api.prevent_close();
+            }
+            Closing::Requested
+        }
+        WindowEvent::Destroyed => Closing::Destroyed,
+        _ => return,
+    };
+    match action(window.label(), closing) {
+        WindowAction::None => {}
+        WindowAction::Exit => window.app_handle().exit(0),
+        WindowAction::Restore => {
+            let shown = window
+                .app_handle()
+                .get_webview_window(MAIN_WINDOW)
+                .map(|main| main.show().and_then(|()| main.set_focus()));
+            match shown {
+                Some(Ok(())) => {
+                    if let Err(err) = window.hide() {
+                        tracing::warn!(error = %err, "the orb could not be hidden");
+                    }
+                }
+                Some(Err(err)) => {
+                    tracing::warn!(error = %err, "the main window could not be shown");
+                }
+                None => tracing::warn!("the main window is missing"),
+            }
+        }
+    }
+}
+
+/// Whether the window `label` may send `command`: the orb only reports
+/// its visibility until the approval card (JAR-19) answers from it; the
+/// main window sends any command.
+pub(crate) fn may_send(label: &str, command: &Command) -> bool {
+    label != ORB_WINDOW || matches!(command, Command::HudVisibility { .. })
 }
 
 #[cfg(test)]
@@ -110,8 +178,26 @@ mod tests {
 
     #[test]
     fn only_the_main_window_closed_ends_jarvis() {
-        assert!(ends_jarvis(MAIN_WINDOW, &WindowEvent::Destroyed));
-        assert!(!ends_jarvis(ORB_WINDOW, &WindowEvent::Destroyed));
-        assert!(!ends_jarvis(MAIN_WINDOW, &WindowEvent::Focused(true)));
+        assert_eq!(action(MAIN_WINDOW, Closing::Destroyed), WindowAction::Exit);
+        assert_eq!(action(ORB_WINDOW, Closing::Destroyed), WindowAction::None);
+    }
+
+    #[test]
+    fn closing_the_orb_brings_the_main_window_back() {
+        assert_eq!(
+            action(ORB_WINDOW, Closing::Requested),
+            WindowAction::Restore
+        );
+        // The main window closes as any window does.
+        assert_eq!(action(MAIN_WINDOW, Closing::Requested), WindowAction::None);
+    }
+
+    #[test]
+    fn the_orb_only_reports_its_visibility() {
+        let visibility = Command::HudVisibility { visible: true };
+        assert!(may_send(ORB_WINDOW, &visibility));
+        assert!(!may_send(ORB_WINDOW, &Command::Status));
+        assert!(!may_send(ORB_WINDOW, &Command::SpeechStop));
+        assert!(may_send(MAIN_WINDOW, &Command::Status));
     }
 }

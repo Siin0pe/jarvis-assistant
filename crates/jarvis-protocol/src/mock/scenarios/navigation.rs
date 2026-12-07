@@ -1,8 +1,6 @@
 //! Scripted requests that open HUD views: « Jarvis, ouvre les réglages du
 //! modèle », then the history, the orb and full screen again.
 
-use serde_json::{Value, json};
-
 use crate::event::{Event, EventEnvelope, HudView};
 use crate::ids::{PluginId, ToolCallId};
 use crate::permission::Decision;
@@ -21,7 +19,6 @@ pub fn navigation() -> Vec<EventEnvelope> {
     let requests = [
         (
             "Jarvis, ouvre les réglages du modèle",
-            json!({ "view": "settings", "page": "model" }),
             HudView::Settings {
                 page: Some("model".into()),
             },
@@ -29,40 +26,25 @@ pub fn navigation() -> Vec<EventEnvelope> {
         ),
         (
             "Jarvis, montre l'historique",
-            json!({ "view": "history" }),
             HudView::History,
             "Voici tes conversations.",
         ),
-        (
-            "Jarvis, réduis-toi",
-            json!({ "view": "orb" }),
-            HudView::Orb,
-            "D'accord.",
-        ),
-        (
-            "Jarvis, plein écran",
-            json!({ "view": "fullscreen" }),
-            HudView::Fullscreen,
-            "Me voilà.",
-        ),
+        ("Jarvis, réduis-toi", HudView::Orb, "D'accord."),
+        ("Jarvis, plein écran", HudView::Fullscreen, "Me voilà."),
     ];
     let mut script = Script::new(None);
-    for (n, (said, arguments, view, answer)) in requests.into_iter().enumerate() {
-        script = request(script, n + 1, said, arguments, view, answer);
+    for (n, (said, view, answer)) in requests.into_iter().enumerate() {
+        script = request(script, n + 1, said, view, answer);
     }
     script.done()
 }
 
 /// Appends one request, its `ui.show` call, the view and the answer, two
-/// seconds after the previous one.
-fn request(
-    script: Script,
-    n: usize,
-    said: &str,
-    arguments: Value,
-    view: HudView,
-    answer: &str,
-) -> Script {
+/// seconds after the previous one. The call's arguments are the view as
+/// it serializes (`{ "view": …, "page": … }`), the tool's own schema.
+fn request(script: Script, n: usize, said: &str, view: HudView, answer: &str) -> Script {
+    // A `HudView` always serializes (strings and a tag); `Null` never shows.
+    let arguments = serde_json::to_value(&view).unwrap_or_default();
     let call_id = ToolCallId::new(format!("call-ui-{n}"));
     script
         .turn(&format!("turn-ui-{n}"))

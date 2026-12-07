@@ -1,8 +1,9 @@
 <script lang="ts">
   // The panel the settings and the history share (mockups `Reglages`,
-  // `Historique`): a side navigation ending with « Revenir à Jarvis », and
-  // the screen's content.
+  // `Historique`): a titled side navigation ending with « Revenir à Jarvis »,
+  // and the screen's heading and content.
   import type { Snippet } from "svelte";
+  import { focusOnMount } from "../nav/focus";
   import type { Navigator } from "../nav/navigator.svelte";
   import { FULLSCREEN } from "../nav/screen";
   import { texts } from "../texts";
@@ -10,27 +11,36 @@
   let {
     nav,
     label,
+    title,
     side,
     children,
   }: {
     nav: Navigator;
-    /** The side navigation's accessible name. */
+    /** The side navigation's title and accessible name. */
     label: string;
+    /** The screen's heading. */
+    title: string;
     /** The side navigation's entries. */
-    side: Snippet;
-    /** The screen's content. */
-    children: Snippet;
+    side?: Snippet;
+    /** The screen's content; until its ticket, a line saying it is not there yet. */
+    children?: Snippet;
   } = $props();
 </script>
 
 <div class="backdrop">
   <div class="panel">
     <nav aria-label={label}>
-      {@render side()}
+      <p class="side-title">{label}</p>
+      {@render side?.()}
       <button type="button" class="back" onclick={() => nav.open(FULLSCREEN)}>{texts.nav.back}</button>
     </nav>
     <main>
-      {@render children()}
+      <h1 class="text-title" tabindex="-1" use:focusOnMount>{title}</h1>
+      {#if children}
+        {@render children()}
+      {:else}
+        <p class="not-yet">{texts.screens.notYet}</p>
+      {/if}
     </main>
   </div>
 </div>
@@ -98,7 +108,17 @@
     font-weight: var(--weight-medium);
   }
 
-  nav :global(.side-title) {
+  h1 {
+    margin: 0;
+  }
+
+  .not-yet {
+    margin: var(--space-8) 0 0;
+    font-size: var(--text-lead);
+    color: var(--color-text-muted);
+  }
+
+  .side-title {
     margin: 0;
     padding: 0 var(--space-12) var(--space-18);
     font-size: var(--text-section);

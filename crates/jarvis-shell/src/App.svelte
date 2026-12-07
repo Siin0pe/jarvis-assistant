@@ -86,7 +86,10 @@
     {/if}
   </main>
 {:else if label === ORB_WINDOW}
-  <OrbWindow onopen={() => void windows.restore()} />
+  <OrbWindow
+    onopen={() =>
+      windows.restore().catch((e: unknown) => console.error("the main window could not be shown", e))}
+  />
 {:else}
   <MainWindow view={live?.state.view ?? null} {windows}>
     <!-- Until the full screen's own parts (JAR-145), it shows the bridge's

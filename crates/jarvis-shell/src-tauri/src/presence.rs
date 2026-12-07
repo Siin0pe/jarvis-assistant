@@ -1,13 +1,16 @@
 //! Whether the user can see the HUD (JAR-136). Each window says whether it
 //! is seen with `hud.visibility`; the HUD is visible while one of them is.
-//! The telemetry ticks and the sound levels (§ 6.7) follow
-//! [`HudPresence::subscribe`], so a hidden HUD costs nothing.
+//! The core's telemetry ticks and sound levels (§ 6.7, JAR-140) follow
+//! it: the bridge passes on whether any window is seen.
 
 use std::collections::BTreeMap;
 
+use async_trait::async_trait;
 use jarvis_protocol::{Command, CommandOutcome};
 use parking_lot::Mutex;
 use tokio::sync::watch;
+
+use crate::routing::Handler;
 
 /// The HUD's windows that are seen, and whether any is.
 #[derive(Debug)]
@@ -58,8 +61,8 @@ impl HudPresence {
         *self.visible.borrow()
     }
 
-    /// Follows whether the HUD is seen: the telemetry and the sound levels
-    /// run only while it is (§ 6.7).
+    /// Follows whether the HUD is seen, for the telemetry and the sound
+    /// levels, which are to run only while it is (§ 6.7, JAR-140).
     #[must_use]
     pub fn subscribe(&self) -> watch::Receiver<bool> {
         self.visible.subscribe()
@@ -78,6 +81,29 @@ impl HudPresence {
                 Ok(CommandOutcome::Accepted)
             }
             other => Err(other),
+        }
+    }
+}
+
+/// [`HudPresence`] as one window's service: it handles that window's
+/// `hud.visibility` in the bridge's route.
+pub(crate) struct FromWindow<'a> {
+    /// The sending window's label.
+    pub(crate) label: &'a str,
+    /// Where its visibility goes.
+    pub(crate) presence: &'a HudPresence,
+}
+
+#[async_trait]
+impl Handler for FromWindow<'_> {
+    /// Records the window's `hud.visibility`, then gives the core whether
+    /// any window is seen, for its telemetry and sound levels (JAR-140).
+    async fn try_handle(&self, command: Command) -> Result<CommandOutcome, Command> {
+        match self.presence.try_handle(self.label, command) {
+            Ok(_) => Err(Command::HudVisibility {
+                visible: self.presence.is_visible(),
+            }),
+            Err(command) => Err(command),
         }
     }
 }
@@ -130,5 +156,25 @@ mod tests {
             presence.try_handle("orb", Command::Status),
             Err(Command::Status)
         );
+    }
+
+    #[tokio::test]
+    async fn a_window_report_goes_on_to_the_core_as_whether_any_window_is_seen() {
+        let presence = HudPresence::new();
+        let from = |label| FromWindow {
+            label,
+            presence: &presence,
+        };
+        let shown = from("orb")
+            .try_handle(Command::HudVisibility { visible: true })
+            .await;
+        assert_eq!(shown, Err(Command::HudVisibility { visible: true }));
+        // The main window hidden while the orb is seen: the HUD still is.
+        let hidden = from("main")
+            .try_handle(Command::HudVisibility { visible: false })
+            .await;
+        assert_eq!(hidden, Err(Command::HudVisibility { visible: true }));
+        let other = from("main").try_handle(Command::Status).await;
+        assert_eq!(other, Err(Command::Status));
     }
 }

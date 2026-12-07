@@ -15,8 +15,8 @@
 <div class="fullscreen">
   <header>
     <div>
-      <h1 class="brand" tabindex="-1" use:focusOnMount>{texts.brand.name}</h1>
-      <p class="tagline">{texts.brand.tagline}</p>
+      <h1 class="text-brand" tabindex="-1" use:focusOnMount>{texts.brand.name}</h1>
+      <p class="tagline text-caption">{texts.brand.tagline}</p>
     </div>
     <button type="button" class="reduce" onclick={() => nav.reduce()}>{texts.nav.reduce}</button>
   </header>
@@ -32,7 +32,7 @@
     <button type="button" onclick={() => nav.open({ name: "history" })}>{texts.nav.history}</button>
   </nav>
 
-  <footer>
+  <footer class="text-caption">
     <span></span>
     <span>{texts.nav.keys}</span>
   </footer>
@@ -61,19 +61,12 @@
     align-items: flex-start;
   }
 
-  .brand {
+  h1 {
     margin: 0;
-    font-family: var(--font-condensed);
-    font-size: var(--text-heading);
-    font-weight: var(--weight-semibold);
-    letter-spacing: 0.32em;
-    color: var(--color-accent);
   }
 
   .tagline {
     margin: var(--space-4) 0 0;
-    font-size: var(--text-caption);
-    color: var(--color-text-muted);
   }
 
   button {
@@ -133,7 +126,5 @@
     bottom: var(--space-32);
     display: flex;
     justify-content: space-between;
-    font-size: var(--text-caption);
-    color: var(--color-text-muted);
   }
 </style>
