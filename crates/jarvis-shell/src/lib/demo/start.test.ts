@@ -27,6 +27,8 @@ describe("startDemo", () => {
     const demo = await startDemo({ name: "permission_ask", atMs: 1_000, speed: 3 });
     if (demo.kind !== "replay") throw new Error("not a replay");
     expect(demo.store.clock.now()).toBe(events[0].tsMs + 1_000);
+    // The full screen's entry starts with the replay.
+    expect(demo.openedAtMs).toBe(events[0].tsMs);
     expect(demo.store.state.turn?.status).toBe("waiting_permission");
     demo.stop();
   });

@@ -576,3 +576,28 @@ export const coreTexts = {
   /** The core's name for assistive technologies. */
   label: "État de Jarvis",
 } as const;
+
+/** The full screen's panels (JAR-144). */
+export const panelTexts = {
+  activity: {
+    title: "Activité",
+    /** The steps no longer shown, above the list. */
+    earlier: (n: number) => (n === 1 ? "1 étape plus tôt" : `${n} étapes plus tôt`),
+    /** What a step's right column says, by its state; a step done shows its duration. */
+    state: {
+      planned: "à venir",
+      waiting: "ton accord",
+      running: "en cours",
+      failed: "échec",
+      refused: "refusé",
+      stopped: "arrêté",
+      skipped: "non lancé",
+    },
+    /** A step's progress, when its tool counts: « 12/40 ». */
+    progress: (done: number, total: number) => `${done}/${total}`,
+  },
+  sources: {
+    title: "Recherche web",
+    caption: (n: number) => (n === 1 ? "1 page lue pour cette réponse" : `${n} pages lues pour cette réponse`),
+  },
+} as const;

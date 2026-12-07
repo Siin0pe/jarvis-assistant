@@ -39,6 +39,8 @@ export const GIF_START_WIDTH = 720;
  * @property {string} demo `?demo=` name: a fixture or a demo page.
  * @property {number} t Demo time of the still capture, in ms (`&t=`).
  * @property {Record<string, string>} [query] More demo parameters, such as a demo page's `fixture`.
+ * @property {string[]} [flags] Demo switches added to the address, such as
+ *   `sources` (`&sources`).
  * @property {{ width: number, height: number }} [viewport] Window size.
  * @property {Crop} [mockup] The mockup region this capture is compared with.
  * @property {Animation} [animation] Frames to assemble into a GIF.
@@ -61,7 +63,7 @@ export function checkList(list) {
       throw new Error(`${where}: ${why}`);
     };
     if (typeof entry !== "object" || entry === null) fail("is not an object");
-    const known = ["name", "title", "demo", "t", "query", "viewport", "mockup", "animation", "tickets"];
+    const known = ["name", "title", "demo", "t", "query", "flags", "viewport", "mockup", "animation", "tickets"];
     for (const key of Object.keys(entry)) if (!known.includes(key)) fail(`unknown field ${key}`);
     if (typeof entry.name !== "string" || !/^[a-z0-9-]+$/.test(entry.name)) fail("name must be lowercase letters, digits and -");
     if (names.has(entry.name)) fail("name is used twice");
@@ -74,6 +76,11 @@ export function checkList(list) {
       for (const [key, value] of Object.entries(entry.query)) {
         if (["demo", "t"].includes(key)) fail(`query.${key} is set by the bench`);
         if (!/^[a-z]+$/.test(key) || typeof value !== "string" || !/^[a-z0-9_]+$/.test(value)) fail("query holds lowercase names and values");
+      }
+    }
+    if (entry.flags !== undefined) {
+      if (!Array.isArray(entry.flags) || !entry.flags.every((/** @type {unknown} */ f) => typeof f === "string" && /^[a-z]+$/.test(f))) {
+        fail("flags must be lowercase words such as sources");
       }
     }
     if (entry.viewport !== undefined) {
@@ -111,7 +118,8 @@ export function checkList(list) {
  */
 export function demoPath(entry, t) {
   const more = Object.entries(entry.query ?? {}).map(([key, value]) => `&${key}=${value}`);
-  return `/?demo=${entry.demo}${more.join("")}&t=${t}`;
+  const flags = (entry.flags ?? []).map((flag) => `&${flag}`).join("");
+  return `/?demo=${entry.demo}${more.join("")}&t=${t}${flags}`;
 }
 
 /**

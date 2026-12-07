@@ -1,0 +1,374 @@
+[
+  {
+    "seq": 1,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "model.health",
+      "health": {
+        "state": "ready"
+      }
+    }
+  },
+  {
+    "seq": 2,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "voice.health",
+      "health": {
+        "state": "ready"
+      }
+    }
+  },
+  {
+    "seq": 3,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "listen.state",
+      "state": "idle"
+    }
+  },
+  {
+    "seq": 4,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "listen.state",
+      "state": "active"
+    }
+  },
+  {
+    "seq": 5,
+    "tsMs": 10300,
+    "turnId": "turn-20",
+    "event": {
+      "type": "turn.started",
+      "input": {
+        "source": "voice",
+        "text": "Cherche les derniers résultats du build et résume-moi les erreurs.",
+        "lang": "fr"
+      }
+    }
+  },
+  {
+    "seq": 6,
+    "tsMs": 10700,
+    "turnId": "turn-20",
+    "event": {
+      "type": "tool.call",
+      "call": {
+        "id": "call-a1",
+        "pluginId": "jarvis.dev",
+        "tool": "ci.status",
+        "arguments": {},
+        "decision": "allow",
+        "summary": "État du dernier build"
+      }
+    }
+  },
+  {
+    "seq": 7,
+    "tsMs": 10701,
+    "turnId": "turn-20",
+    "event": {
+      "type": "turn.working"
+    }
+  },
+  {
+    "seq": 8,
+    "tsMs": 11101,
+    "turnId": "turn-20",
+    "event": {
+      "type": "tool.result",
+      "result": {
+        "callId": "call-a1",
+        "content": [
+          {
+            "type": "text",
+            "text": "Build 412 : 2 tests en échec."
+          }
+        ],
+        "isError": false,
+        "undo": null
+      }
+    }
+  },
+  {
+    "seq": 9,
+    "tsMs": 11106,
+    "turnId": "turn-20",
+    "event": {
+      "type": "tool.call",
+      "call": {
+        "id": "call-a2",
+        "pluginId": "jarvis.files",
+        "tool": "files.read",
+        "arguments": {
+          "path": "logs/ci.log"
+        },
+        "decision": "allow",
+        "summary": "Lecture de logs/ci.log"
+      }
+    }
+  },
+  {
+    "seq": 10,
+    "tsMs": 11256,
+    "turnId": "turn-20",
+    "event": {
+      "type": "tool.result",
+      "result": {
+        "callId": "call-a2",
+        "content": [
+          {
+            "type": "text",
+            "text": "logs/ci.log est introuvable."
+          }
+        ],
+        "isError": true,
+        "undo": null
+      }
+    }
+  },
+  {
+    "seq": 11,
+    "tsMs": 11261,
+    "turnId": "turn-20",
+    "event": {
+      "type": "tool.call",
+      "call": {
+        "id": "call-a3",
+        "pluginId": "jarvis.files",
+        "tool": "files.read",
+        "arguments": {
+          "path": "logs/test.log"
+        },
+        "decision": "allow",
+        "summary": "Lecture de logs/test.log"
+      }
+    }
+  },
+  {
+    "seq": 12,
+    "tsMs": 11361,
+    "turnId": "turn-20",
+    "event": {
+      "type": "tool.result",
+      "result": {
+        "callId": "call-a3",
+        "content": [
+          {
+            "type": "text",
+            "text": "2 échecs : délai de connexion dépassé."
+          }
+        ],
+        "isError": false,
+        "undo": null
+      }
+    }
+  },
+  {
+    "seq": 13,
+    "tsMs": 11961,
+    "turnId": "turn-20",
+    "event": {
+      "type": "tool.plan",
+      "plan": {
+        "id": "plan-a",
+        "calls": [
+          {
+            "call": {
+              "id": "call-a4",
+              "pluginId": "jarvis.dev",
+              "tool": "shell.run",
+              "arguments": {
+                "args": [
+                  "test"
+                ],
+                "command": "npm"
+              },
+              "decision": "ask",
+              "summary": "Lancer npm test"
+            },
+            "summary": "Lancer npm test",
+            "readOnly": false,
+            "reason": "system_command",
+            "needsValidation": true
+          }
+        ],
+        "announcement": "Je vais lancer npm test.",
+        "untrustedSources": []
+      }
+    }
+  },
+  {
+    "seq": 14,
+    "tsMs": 11966,
+    "turnId": "turn-20",
+    "event": {
+      "type": "permission.request",
+      "request": {
+        "plan": {
+          "id": "plan-a",
+          "calls": [
+            {
+              "call": {
+                "id": "call-a4",
+                "pluginId": "jarvis.dev",
+                "tool": "shell.run",
+                "arguments": {
+                  "args": [
+                    "test"
+                  ],
+                  "command": "npm"
+                },
+                "decision": "ask",
+                "summary": "Lancer npm test"
+              },
+              "summary": "Lancer npm test",
+              "readOnly": false,
+              "reason": "system_command",
+              "needsValidation": true
+            }
+          ],
+          "announcement": "Je vais lancer npm test.",
+          "untrustedSources": []
+        }
+      }
+    }
+  },
+  {
+    "seq": 15,
+    "tsMs": 12116,
+    "turnId": "turn-20",
+    "event": {
+      "type": "speech.state",
+      "speaking": true
+    }
+  },
+  {
+    "seq": 16,
+    "tsMs": 13516,
+    "turnId": "turn-20",
+    "event": {
+      "type": "speech.state",
+      "speaking": false
+    }
+  },
+  {
+    "seq": 17,
+    "tsMs": 14716,
+    "turnId": "turn-20",
+    "event": {
+      "type": "permission.decision",
+      "planId": "plan-a",
+      "decision": "allow_once",
+      "rejected": []
+    }
+  },
+  {
+    "seq": 18,
+    "tsMs": 14721,
+    "turnId": "turn-20",
+    "event": {
+      "type": "tool.call",
+      "call": {
+        "id": "call-a4",
+        "pluginId": "jarvis.dev",
+        "tool": "shell.run",
+        "arguments": {
+          "args": [
+            "test"
+          ],
+          "command": "npm"
+        },
+        "decision": "allow",
+        "summary": "Lancer npm test"
+      }
+    }
+  },
+  {
+    "seq": 19,
+    "tsMs": 15521,
+    "turnId": "turn-20",
+    "event": {
+      "type": "tool.progress",
+      "callId": "call-a4",
+      "message": "12 tests sur 40",
+      "progress": 12.0,
+      "total": 40.0
+    }
+  },
+  {
+    "seq": 20,
+    "tsMs": 17021,
+    "turnId": "turn-20",
+    "event": {
+      "type": "tool.result",
+      "result": {
+        "callId": "call-a4",
+        "content": [
+          {
+            "type": "text",
+            "text": "38 réussis, 2 en échec."
+          }
+        ],
+        "isError": false,
+        "undo": null
+      }
+    }
+  },
+  {
+    "seq": 21,
+    "tsMs": 17521,
+    "turnId": "turn-20",
+    "event": {
+      "type": "turn.delta",
+      "text": "Deux tests d'intégration échouent, tous deux sur le délai de connexion à la base."
+    }
+  },
+  {
+    "seq": 22,
+    "tsMs": 17721,
+    "turnId": "turn-20",
+    "event": {
+      "type": "turn.first_word",
+      "afterMs": 1300
+    }
+  },
+  {
+    "seq": 23,
+    "tsMs": 17721,
+    "turnId": "turn-20",
+    "event": {
+      "type": "speech.state",
+      "speaking": true
+    }
+  },
+  {
+    "seq": 24,
+    "tsMs": 20721,
+    "turnId": "turn-20",
+    "event": {
+      "type": "speech.state",
+      "speaking": false
+    }
+  },
+  {
+    "seq": 25,
+    "tsMs": 20731,
+    "turnId": "turn-20",
+    "event": {
+      "type": "turn.ended",
+      "status": "done",
+      "latency": {
+        "firstTokenMs": 6220,
+        "firstWordMs": 1300,
+        "totalMs": 9430
+      },
+      "error": null
+    }
+  }
+]

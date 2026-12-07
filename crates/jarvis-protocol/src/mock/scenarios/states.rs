@@ -103,7 +103,7 @@ pub fn listening() -> Vec<EventEnvelope> {
 
 /// Ready, then « Jarvis » heard and a spoken request that opens `turn`
 /// 300 ms later.
-fn spoken_request(turn: &str, request: &str) -> Script {
+pub(super) fn spoken_request(turn: &str, request: &str) -> Script {
     ready(Script::new(None))
         .after(
             0,

@@ -9,6 +9,7 @@
   import Live from "./lib/bridge/Live.svelte";
   import { CoreClock, TauriSource } from "./lib/bridge/feed";
   import { send } from "./lib/bridge/send";
+  import type { Source } from "./lib/fullscreen/panels/sources";
   import { HudStore } from "./lib/stores/hud.svelte";
   import MainWindow from "./lib/windows/MainWindow.svelte";
   import OrbWindow from "./lib/windows/OrbWindow.svelte";
@@ -18,7 +19,13 @@
 
   type View =
     | { kind: "page"; page: Component }
-    | { kind: "replay"; store: HudStore; Screen: Component<{ store: HudStore }> }
+    | {
+        kind: "replay";
+        store: HudStore;
+        openedAtMs: number;
+        sources: Source[];
+        Screen: Component<{ store: HudStore; openedAtMs: number; sources: Source[] }>;
+      }
     | { kind: "error"; message: string };
 
   // `import.meta.env.DEV` is `false` in a production build: Vite drops the
@@ -56,14 +63,24 @@
       const { parseDemoParams } = await import("./lib/demo/params");
       const params = parseDemoParams(location.search);
       if (params === null) return;
-      const [{ startDemo }, { default: Screen }] = await Promise.all([
+      const [{ startDemo }, { demoSources }, { default: Screen }] = await Promise.all([
         import("./lib/demo/start"),
+        import("./lib/demo/sources"),
         params.asText ? import("./lib/demo/StateView.svelte") : import("./lib/fullscreen/FullScreen.svelte"),
       ]);
       const started = await startDemo(params);
       if (started.kind === "replay") stop = started.stop;
       if (closed) return stop();
-      view = started.kind === "page" ? started : { kind: "replay", store: started.store, Screen };
+      view =
+        started.kind === "page"
+          ? started
+          : {
+              kind: "replay",
+              store: started.store,
+              openedAtMs: started.openedAtMs,
+              sources: params.sources ? demoSources : [],
+              Screen,
+            };
       // The capture bench (JAR-134) waits for this before it captures.
       await tick();
       document.documentElement.dataset.demo = "ready";
@@ -85,7 +102,7 @@
     {:else if view?.kind === "page"}
       <view.page />
     {:else if view?.kind === "replay"}
-      <view.Screen store={view.store} />
+      <view.Screen store={view.store} openedAtMs={view.openedAtMs} sources={view.sources} />
     {/if}
   </main>
 {:else if label === ORB_WINDOW}

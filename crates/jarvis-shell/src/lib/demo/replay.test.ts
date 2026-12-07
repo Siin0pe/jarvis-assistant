@@ -118,6 +118,7 @@ describe("demo parameters", () => {
       asText: false,
       stream: null,
       size: null,
+      sources: false,
     });
     expect(parseDemoParams("?demo=rest")).toEqual({
       name: "rest",
@@ -126,8 +127,10 @@ describe("demo parameters", () => {
       asText: false,
       stream: null,
       size: null,
+      sources: false,
     });
     expect(parseDemoParams("?demo=rest&state")?.asText).toBe(true);
+    expect(parseDemoParams("?demo=rest&sources")?.sources).toBe(true);
   });
 
   it("reads a page's stream and size", () => {

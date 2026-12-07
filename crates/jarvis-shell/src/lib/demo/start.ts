@@ -12,7 +12,7 @@ import type { DemoParams } from "./params";
 /** What a demo address opens. */
 export type Demo =
   | { kind: "page"; page: Component }
-  | { kind: "replay"; store: HudStore; stop: () => void };
+  | { kind: "replay"; store: HudStore; stop: () => void; openedAtMs: number };
 
 /**
  * Opens the demo `params` asks for.
@@ -28,5 +28,6 @@ export async function startDemo(params: Pick<DemoParams, "name" | "atMs" | "spee
     const known = [...Object.keys(demoPages), ...fixtureNames()].join(", ");
     throw new Error(`no demo named ${params.name}; known: ${known}`);
   }
-  return { kind: "replay", store: replay.store, stop: replay.stop };
+  // The full screen opens with the replay: its entry starts at the first event.
+  return { kind: "replay", store: replay.store, stop: replay.stop, openedAtMs: replay.events[0].tsMs };
 }
