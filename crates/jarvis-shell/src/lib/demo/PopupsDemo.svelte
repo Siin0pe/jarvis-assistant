@@ -30,7 +30,7 @@
 
   const params = parseDemoParams(location.search);
   const surface = (params?.name.replace(/^popup_/, "") ?? "web") as PopupSurface;
-  const sample: PopupSample | null = surface === "web" ? null : popupSamples[surface];
+  const sample: PopupSample | null = surface === "web" ? null : (popupSamples[surface] ?? null);
   const frozen = params?.atMs != null;
   const clock = new ReplayClock(0, params?.atMs ?? null, params?.speed ?? 1);
 

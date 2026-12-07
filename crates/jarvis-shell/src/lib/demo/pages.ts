@@ -11,6 +11,8 @@ import FullscreenDemo from "./FullscreenDemo.svelte";
 import EdgesDemo from "./EdgesDemo.svelte";
 import HistoryDemo from "./HistoryDemo.svelte";
 import NavigationDemo from "./NavigationDemo.svelte";
+import MailDemo from "./MailDemo.svelte";
+import OfficeDemo from "./OfficeDemo.svelte";
 import PopupsDemo from "./PopupsDemo.svelte";
 import { popupSamples } from "./popups";
 import OrbDemo from "./orb/OrbDemo.svelte";
@@ -85,4 +87,7 @@ export const demoPages: Partial<Record<string, Component>> = {
   // « Regarder l'écran » and « Fichier modifié », with their content (JAR-162).
   popup_screen: ScreenLookDemo,
   popup_file: FileChangeDemo,
+  // The e-mail template and the Office cards (JAR-163).
+  popup_email: MailDemo,
+  popup_office: OfficeDemo,
 };

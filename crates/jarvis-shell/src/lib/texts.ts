@@ -14,6 +14,9 @@ import type { ValidationMode } from "./protocol/ValidationMode";
 import type { DiffLineKind } from "./popups/file/change";
 import type { LookMode } from "./popups/screen/look";
 
+/** Small counts said in words (« Il manque deux informations »), from 0. */
+const numberWords = ["zéro", "une", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix"];
+
 /** The states a status badge names. */
 export type BadgeState = "active" | "ready" | "waiting" | "working";
 
@@ -223,6 +226,45 @@ export const texts = {
       undone: (file: string) => `Modification annulée : ${file} a retrouvé sa version d'avant.`,
       open: "Ouvrir le fichier",
       privacy: "La modification reste annulable un moment, et une copie de l'ancienne version est gardée.",
+    },
+    /** The e-mail template surface (JAR-163). */
+    mail: {
+      title: "Modèles d'e-mails",
+      list: "Modèles",
+      newTemplate: "Nouveau modèle",
+      preview: "Aperçu",
+      to: "À",
+      subject: "Objet",
+      /** The right column's heading: how much the template still lacks. */
+      missing: (count: number) =>
+        count === 0
+          ? "Tout est complété"
+          : count === 1
+            ? "Il manque une information"
+            : `Il manque ${count < numberWords.length ? numberWords[count] : count} informations`,
+      dictate: "Tu peux aussi les dicter.",
+      nothingSent: "Jarvis n'envoie rien : le message s'ouvre dans ta messagerie.",
+      open: "Ouvrir dans la messagerie",
+      copy: "Copier le texte",
+      copied: "Texte copié.",
+      copyFailed: "Le texte n'a pas pu être copié.",
+      /** Said under the buttons when the core cannot open the mail application yet. */
+      openUnavailable: "L'ouverture dans la messagerie n'est pas encore reliée.",
+    },
+    /** The Office surfaces (JAR-163). */
+    office: {
+      eyebrow: "Documents Office",
+      changes: (count: number, document: string) =>
+        `${count} modification${count > 1 ? "s" : ""} dans ${document}`,
+      tracked: "En suivi des modifications. Mise en forme d'origine conservée.",
+      list: "Modifications",
+      acceptAll: "Accepter tout",
+      showIn: (app: string) => `Voir dans ${app}`,
+      cancel: "Annuler",
+      /** Said under the buttons when the core cannot act on the document yet. */
+      actionsUnavailable: "Ces actions ne sont pas encore reliées au document.",
+      rendered: "Vérifié par rendu",
+      slideAdded: (slide: number, document: string) => `Diapositive ${slide} ajoutée à ${document}`,
     },
   },
   /** The reduced window's status bubble (JAR-148): what Jarvis is doing. */

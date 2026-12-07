@@ -106,21 +106,35 @@ export default [
     mockup: { board: "05-popups-web-ecran-fichiers.png", x: 0, y: 1552, width: 1223, height: 764 },
     tickets: ["JAR-162"],
   },
+  // The e-mail template (JAR-163): still at rest with its fields empty, as
+  // the mockup, then completed; the GIF types both fields and the text fills.
   {
     name: "popup-email",
-    title: "Cadre de popup, au centre : modèle d'e-mail (?demo=popup_email)",
+    title: "Modèle d'e-mail à compléter (?demo=popup_email)",
     demo: "popup_email",
-    t: 1500,
+    t: 1200,
     mockup: { board: "06-popups-mail-office.png", x: 0, y: 0, width: 1223, height: 764 },
-    tickets: ["JAR-160"],
+    animation: { fromMs: 1000, durationMs: 2600, fps: 20 },
+    tickets: ["JAR-163"],
   },
   {
+    name: "popup-email-filled",
+    title: "Modèle d'e-mail complété (?demo=popup_email)",
+    demo: "popup_email",
+    t: 3600,
+    mockup: { board: "06-popups-mail-office.png", x: 0, y: 0, width: 1223, height: 764 },
+    tickets: ["JAR-163"],
+  },
+  // The Office cards (JAR-163), beside where Word stands: the changes come
+  // in one after another, then the render's card.
+  {
     name: "popup-office",
-    title: "Cadre de popup, sur le côté : modifications Office (?demo=popup_office)",
+    title: "Modifications Office et vérification par rendu (?demo=popup_office)",
     demo: "popup_office",
-    t: 1500,
+    t: 4000,
     mockup: { board: "06-popups-mail-office.png", x: 0, y: 776, width: 1223, height: 764 },
-    tickets: ["JAR-160"],
+    animation: { fromMs: 0, durationMs: 4200, fps: 15 },
+    tickets: ["JAR-163"],
   },
   {
     // Mockup 02: « Lancer npm test » by the orb, the voice listening.

@@ -50,7 +50,8 @@ const easeIn = cubicBezier(0.42, 0, 1, 1);
  * entry leaves from where the entry had got to.
  */
 export function frameMotion({ openedAtMs, closedAtMs }: PopupTimes, nowMs: number, reducedMotion: boolean): FrameMotion {
-  if (nowMs < openedAtMs) return GONE;
+  // Closed before it opened (a card due later, closed with the one before): never shown.
+  if (nowMs < openedAtMs || (closedAtMs !== null && closedAtMs <= openedAtMs)) return GONE;
   if (closedAtMs === null || nowMs < closedAtMs) return entry(nowMs - openedAtMs, reducedMotion);
   const left = nowMs - closedAtMs;
   if (reducedMotion || left >= LEAVE.durationMs) return GONE;
