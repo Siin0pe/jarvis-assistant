@@ -333,6 +333,73 @@ pub fn tool_turn() -> Vec<EventEnvelope> {
         .done()
 }
 
+/// The orb's whole cycle (JAR-146): at rest, « Jarvis » heard, a request
+/// said, the wait, the answer read aloud, then « au revoir » and back to
+/// rest.
+#[must_use]
+pub fn orb_cycle() -> Vec<EventEnvelope> {
+    let script = ready(Script::new(None)).after(
+        1_500,
+        Event::ListenState {
+            state: ListenState::Active,
+        },
+    );
+    // « Quelle heure est-il à Tokyo ? », 1.5 s of speech.
+    let script = levels(script, 45, 80, 0)
+        .turn("turn-11")
+        .after(
+            300,
+            Event::TurnStarted {
+                input: UserInput::Voice {
+                    text: "Quelle heure est-il à Tokyo ?".into(),
+                    lang: Lang::Fr,
+                },
+            },
+        )
+        .after(1_500, Event::TurnWorking)
+        .after(
+            700,
+            Event::TurnDelta {
+                text: "À Tokyo, il est ".into(),
+            },
+        )
+        .after(
+            100,
+            Event::TurnDelta {
+                text: "23 h 42.".into(),
+            },
+        )
+        .after(200, Event::SpeechState { speaking: true });
+    // The answer read aloud, 2 s.
+    let script = levels(script, 60, 0, 70)
+        .after(10, Event::SpeechState { speaking: false })
+        .after(
+            10,
+            Event::TurnEnded {
+                status: TurnStatus::Done,
+                // From `turn.started`: the first `turn.delta` 2,200 ms
+                // later, `speech.state` on at 2,500 ms, the end at 4,560 ms.
+                latency: LatencyStats {
+                    first_token_ms: Some(2_200),
+                    first_word_ms: Some(2_500),
+                    total_ms: 4_560,
+                },
+                error: None,
+            },
+        );
+    // A second of silence in the follow-up window, then « au revoir », 0.6 s.
+    let script = levels(script, 30, 0, 0);
+    let script = levels(script, 18, 60, 0);
+    script
+        .after(
+            900,
+            Event::ListenState {
+                state: ListenState::Idle,
+            },
+        )
+        .done()
+}
+
 /// Telemetry once a second while the HUD is visible (§6.7): the GPU busy
 /// for an answer, then back to rest.
 #[must_use]

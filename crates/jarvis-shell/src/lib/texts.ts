@@ -2,6 +2,7 @@
 // English comes later by swapping this module (HUD rules, § 2).
 
 import type { SettingsSection } from "./nav/screen";
+import type { OrbState } from "./orb/state";
 
 /** The states a status badge names. */
 export type BadgeState = "active" | "ready" | "waiting" | "working";
@@ -75,6 +76,28 @@ export const texts = {
     updates: "Mises à jour",
     privacy: "Confidentialité",
   } satisfies Record<SettingsSection, string>,
+  orb: {
+    /** What the orb shows, read aloud by a screen reader (the mockup's captions). */
+    states: {
+      rest: "Au repos, attend « Jarvis »",
+      paused: "En pause, garde la conversation",
+      listening: "T’écoute",
+      thinking: "Réfléchit",
+      speaking: "Parle",
+      waiting: "Attend ta réponse",
+    } satisfies Record<OrbState, string>,
+    /** What each state looks like, under the six orbs of the mockup's frame. */
+    captions: {
+      rest: "Au repos, attend « Jarvis »",
+      paused: "En pause, garde la conversation",
+      listening: "T’écoute, le spectre suit ta voix",
+      thinking: "Réfléchit, l’anneau accélère",
+      speaking: "Parle, le cœur bat",
+      waiting: "Attend ta réponse, passe à l’ambre",
+    } satisfies Record<OrbState, string>,
+    /** The mockup frame's title. */
+    statesTitle: "Le noyau réduit, selon ce que fait Jarvis",
+  },
 } as const;
 
 /** The first journey: write, read the answer, interrupt, answer the card (JAR-141). */
