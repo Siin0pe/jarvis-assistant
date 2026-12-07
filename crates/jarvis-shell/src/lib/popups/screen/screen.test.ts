@@ -14,10 +14,9 @@ function look(props: Partial<Parameters<typeof render<typeof ScreenLookPopup>>[1
   return render(ScreenLookPopup, {
     mode: "zone",
     rect: { x: 112, y: 130, width: 728, height: 340 },
-    phase: "choosing",
     nowMs: 5_000,
     shownAtMs: 0,
-    lookedAtMs: null,
+    lookingSinceMs: null,
     card: null,
     reducedMotion: false,
     onmode: () => {},
@@ -60,10 +59,10 @@ describe("ScreenLookPopup", () => {
   });
 
   it("runs the scan line only while Jarvis looks, says so, and lets nothing be pressed meanwhile", () => {
-    expect(look({ phase: "choosing", lookedAtMs: 1_000 }).querySelector(".scan")).toBeNull();
+    expect(look({ lookingSinceMs: null }).querySelector(".scan")).toBeNull();
     const onlook = vi.fn();
     const onmode = vi.fn();
-    const root = look({ phase: "looking", lookedAtMs: 4_000, onlook, onmode });
+    const root = look({ lookingSinceMs: 4_000, onlook, onmode });
     expect(root.querySelector(".scan")).not.toBeNull();
     expect(find(root, '[role="status"]').textContent).toBe("Jarvis regarde la zone choisie.");
     const all = buttons(root);
@@ -78,7 +77,7 @@ describe("ScreenLookPopup", () => {
   });
 
   it("shows no scan line with reduced motion", () => {
-    expect(look({ phase: "looking", lookedAtMs: 4_000, reducedMotion: true }).querySelector(".scan")).toBeNull();
+    expect(look({ lookingSinceMs: 4_000, reducedMotion: true }).querySelector(".scan")).toBeNull();
   });
 
   it("brings the toolbar in 0.4 s after the area", () => {
@@ -90,7 +89,6 @@ describe("ScreenLookPopup", () => {
     const onsave = vi.fn();
     const onlookelsewhere = vi.fn();
     const root = look({
-      phase: "answered",
       card: { answer, times: { openedAtMs: 0, closedAtMs: null } },
       onsave,
       onlookelsewhere,

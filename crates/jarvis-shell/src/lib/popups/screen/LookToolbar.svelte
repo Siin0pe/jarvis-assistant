@@ -69,7 +69,7 @@
     border: var(--stroke-hairline) solid var(--color-line-strong);
     border-radius: var(--radius);
     background: var(--color-bg);
-    box-shadow: 0 10px 30px rgb(0 0 0 / 0.25);
+    box-shadow: var(--shadow-window);
   }
 
   .segment {
@@ -91,6 +91,7 @@
     background: rgb(var(--color-accent-rgb) / 0.18);
   }
 
+  /* The mockup's bar is flat: « Regarder » is a filled segment, not the chamfered `Button`. */
   .look {
     margin-left: var(--space-6);
     background: var(--color-accent);
@@ -100,11 +101,6 @@
   .look:hover:not([aria-disabled="true"]) {
     background: var(--color-accent);
     filter: brightness(1.08);
-  }
-
-  .segment:focus-visible {
-    outline: var(--focus-ring);
-    outline-offset: var(--focus-offset);
   }
 
   /*

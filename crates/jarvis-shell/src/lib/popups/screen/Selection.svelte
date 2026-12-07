@@ -10,15 +10,15 @@
     rect: LookRect;
     /** The HUD's clock, in ms. */
     nowMs: number;
-    /** When Jarvis started looking, on the same clock; `null` while the user chooses. */
-    lookedAtMs: number | null;
+    /** Since when Jarvis looks, on the same clock; `null` when he does not. */
+    lookingSinceMs: number | null;
     reducedMotion: boolean;
   }
 
-  let { rect, nowMs, lookedAtMs, reducedMotion }: Props = $props();
+  let { rect, nowMs, lookingSinceMs, reducedMotion }: Props = $props();
 
   const ants = $derived(antsOffsetPx(nowMs, reducedMotion));
-  const scan = $derived(lookedAtMs === null ? null : scanLine(nowMs - lookedAtMs, rect.height, reducedMotion));
+  const scan = $derived(lookingSinceMs === null ? null : scanLine(nowMs - lookingSinceMs, rect.height, reducedMotion));
 </script>
 
 <div

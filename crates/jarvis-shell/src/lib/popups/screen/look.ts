@@ -19,12 +19,6 @@ export interface LookRect {
   height: number;
 }
 
-/**
- * Where the look is: the user chooses the area, Jarvis looks at it (the
- * scan line runs), or Jarvis answered (the card is open).
- */
-export type LookPhase = "choosing" | "looking" | "answered";
-
 /** What Jarvis answered about the area: the user's question and the answer. */
 export interface ScreenAnswer {
   question: string;

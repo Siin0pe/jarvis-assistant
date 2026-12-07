@@ -134,10 +134,10 @@ export const fileSample: FileChange = {
   folder: "~/projets/api",
   changedAtMs: 0,
   lines: [
-    { number: 13, kind: "kept", text: "  testEnvironment: 'node'," },
-    { number: 14, kind: "removed", text: "  testTimeout: 5000," },
-    { number: 14, kind: "added", text: "  testTimeout: 20000," },
-    { number: 15, kind: "kept", text: "  setupFiles: ['./test/setup.js']," },
+    { kind: "kept", oldNumber: 13, newNumber: 13, text: "  testEnvironment: 'node'," },
+    { kind: "removed", oldNumber: 14, text: "  testTimeout: 5000," },
+    { kind: "added", newNumber: 14, text: "  testTimeout: 20000," },
+    { kind: "kept", oldNumber: 15, newNumber: 15, text: "  setupFiles: ['./test/setup.js']," },
   ],
 };
 

@@ -14,10 +14,10 @@ const change: FileChange = {
   folder: "~/projets/api",
   changedAtMs: 0,
   lines: [
-    { number: 13, kind: "kept", text: "  testEnvironment: 'node'," },
-    { number: 14, kind: "removed", text: "  testTimeout: 5000," },
-    { number: 14, kind: "added", text: "  testTimeout: 20000," },
-    { number: 15, kind: "kept", text: "  setupFiles: ['./test/setup.js']," },
+    { kind: "kept", oldNumber: 13, newNumber: 13, text: "  testEnvironment: 'node'," },
+    { kind: "removed", oldNumber: 14, text: "  testTimeout: 5000," },
+    { kind: "added", newNumber: 14, text: "  testTimeout: 20000," },
+    { kind: "kept", oldNumber: 15, newNumber: 15, text: "  setupFiles: ['./test/setup.js']," },
   ],
 };
 
@@ -69,7 +69,7 @@ describe("FileChangePopup", () => {
   });
 
   it("shows a line's text as text, never as HTML", () => {
-    const root = popup({ change: { ...change, lines: [{ number: 1, kind: "added", text: "<img src=x onerror=alert(1)>" }] } });
+    const root = popup({ change: { ...change, lines: [{ kind: "added", newNumber: 1, text: "<img src=x onerror=alert(1)>" }] } });
     expect(root.querySelector(".diff img")).toBeNull();
   });
 
@@ -103,6 +103,23 @@ describe("FileChangePopup", () => {
     expect(added.style.opacity).toBe("0");
     expect(removed.querySelector(".visually-hidden")?.textContent).toContain("inchangée");
     expect(find(root, ".diff").getAttribute("style")).toContain("--undo: 1");
+  });
+
+  it("once undone, numbers the kept lines as in the file restored", () => {
+    const grown: FileChange = {
+      ...change,
+      lines: [
+        { kind: "removed", oldNumber: 14, text: "  testTimeout: 5000," },
+        { kind: "added", newNumber: 14, text: "  testTimeout: 20000," },
+        { kind: "added", newNumber: 15, text: "  slowTestThreshold: 10," },
+        { kind: "kept", oldNumber: 15, newNumber: 16, text: "  setupFiles: []," },
+      ],
+    };
+    const numbers = (root: HTMLElement) => [...root.querySelectorAll(".number")].map((n) => n.textContent);
+    expect(numbers(popup({ change: grown }))).toEqual(["14", "14", "15", "16"]);
+    const undone = popup({ change: grown, status: { kind: "undone", atMs: 0 } });
+    expect(numbers(undone)[3]).toBe("15");
+    expect(undone.querySelectorAll(".visually-hidden")[3].textContent).toContain("ligne 15");
   });
 
   it("gives the focus to « Ouvrir le fichier » when the undo button it was on goes", () => {

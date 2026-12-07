@@ -9,7 +9,7 @@
   import { texts } from "../../texts";
   import Button from "../../ui/Button.svelte";
   import Diff from "./Diff.svelte";
-  import { sinceText, undoProgress, type FileChange, type FileChangeStatus } from "./change";
+  import { sinceText, type FileChange, type FileChangeStatus } from "./change";
 
   interface Props {
     change: FileChange;
@@ -50,13 +50,7 @@
   {motion}
   {onclose}
 >
-  <Diff
-    lines={change.lines}
-    elapsedMs={nowMs - openedAtMs}
-    undo={undoProgress(status, nowMs, reducedMotion)}
-    {undone}
-    {reducedMotion}
-  />
+  <Diff lines={change.lines} {status} {nowMs} {openedAtMs} {reducedMotion} />
   <p class="undone" role="status">{undone ? texts.popups.file.undone(change.file) : ""}</p>
   <div class="actions" bind:this={actions}>
     {#if !undone}

@@ -62,13 +62,21 @@
     }, FILE_UNDO_MS);
   }
 
+  /** A restore still pending belongs to the popup that asked for it. */
+  function forgetRestore() {
+    if (restore !== null) clearTimeout(restore);
+    restore = null;
+  }
+
   function close() {
     if (times.closedAtMs !== null) return;
+    forgetRestore();
     times = { ...times, closedAtMs: clock.now() };
     ticker.run();
   }
 
   function reopen() {
+    forgetRestore();
     running = { kind: "applied" };
     note = "";
     times = { openedAtMs: clock.now(), closedAtMs: null };
@@ -78,7 +86,7 @@
   ticker.run(FILE_TIMELINE.openAtMs);
   onDestroy(() => {
     ticker.stop();
-    if (restore !== null) clearTimeout(restore);
+    forgetRestore();
   });
 </script>
 

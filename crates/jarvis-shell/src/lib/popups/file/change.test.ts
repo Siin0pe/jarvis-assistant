@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FLASH, UNDO, lineFlash, linesSettledAfterMs, sinceText, undoProgress } from "./change";
+import { FLASH, UNDO_MS, lineFlash, lineNumber, linesSettledAfterMs, sinceText, undoProgress } from "./change";
 
 describe("lineFlash", () => {
   it("keeps each line transparent and bright until its turn, 0.25 s after the one before", () => {
@@ -35,10 +35,10 @@ describe("undoProgress", () => {
     expect(undoProgress({ kind: "undoing" }, 5_000, false)).toBe(0);
     const undone = { kind: "undone", atMs: 1_000 } as const;
     expect(undoProgress(undone, 1_000, false)).toBe(0);
-    const halfway = undoProgress(undone, 1_000 + UNDO.durationMs / 2, false);
+    const halfway = undoProgress(undone, 1_000 + UNDO_MS / 2, false);
     expect(halfway).toBeGreaterThan(0.5);
     expect(halfway).toBeLessThan(1);
-    expect(undoProgress(undone, 1_000 + UNDO.durationMs, false)).toBe(1);
+    expect(undoProgress(undone, 1_000 + UNDO_MS, false)).toBe(1);
   });
 
   it("is 1 at once with reduced motion", () => {
@@ -57,5 +57,20 @@ describe("sinceText", () => {
 
   it("never says a time to come, when the clocks differ a little", () => {
     expect(sinceText(1_000, 0)).toBe("il y a quelques secondes");
+  });
+});
+
+describe("lineNumber", () => {
+  it("numbers a kept line in the changed file, and in the file as it was once undone", () => {
+    // One line removed, two added: the old line 15 is now line 16.
+    const kept = { kind: "kept", oldNumber: 15, newNumber: 16, text: "x" } as const;
+    expect(lineNumber(kept, false)).toBe(16);
+    expect(lineNumber(kept, true)).toBe(15);
+  });
+
+  it("keeps a removed line's old number and an added line's new one", () => {
+    expect(lineNumber({ kind: "removed", oldNumber: 14, text: "x" }, false)).toBe(14);
+    expect(lineNumber({ kind: "removed", oldNumber: 14, text: "x" }, true)).toBe(14);
+    expect(lineNumber({ kind: "added", newNumber: 15, text: "x" }, false)).toBe(15);
   });
 });

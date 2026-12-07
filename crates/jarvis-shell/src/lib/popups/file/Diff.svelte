@@ -5,41 +5,45 @@
   // a screen reader hears each line's kind. The lines come computed: the HUD
   // compares nothing. Once the change is undone, the diff turns back into
   // the file as it is: the added lines fold away, the removed ones lose
-  // their mark (`undo` from 0 to 1, read from the HUD's clock).
+  // their mark (`undoProgress`, read from the HUD's clock).
   import { texts } from "../../texts";
-  import { lineFlash, type DiffLine } from "./change";
+  import { lineFlash, lineNumber, undoProgress, type DiffLine, type FileChangeStatus } from "./change";
 
   interface Props {
     lines: DiffLine[];
-    /** Since the popup opened, for the lines' flash. */
-    elapsedMs: number;
-    /** How far the undo is drawn, 0 to 1 (`undoProgress`). */
-    undo: number;
-    /** The change is undone: the lines read as the file is now. */
-    undone: boolean;
+    status: FileChangeStatus;
+    /** The HUD's clock, in ms. */
+    nowMs: number;
+    /** When the popup opened, on the same clock, for the lines' flash. */
+    openedAtMs: number;
     reducedMotion: boolean;
   }
 
-  let { lines, elapsedMs, undo, undone, reducedMotion }: Props = $props();
+  let { lines, status, nowMs, openedAtMs, reducedMotion }: Props = $props();
+
+  /** Once undone, the lines read as the file is now. */
+  const undone = $derived(status.kind === "undone");
+  const undo = $derived(undoProgress(status, nowMs, reducedMotion));
 
   const SIGNS = { kept: "", removed: "−", added: "+" } as const;
 </script>
 
 <div class="diff" role="group" aria-label={texts.popups.file.diff} style:--undo={undo}>
   {#each lines as line, index (index)}
-    {@const flash = lineFlash(index, elapsedMs, reducedMotion)}
+    {@const flash = lineFlash(index, nowMs - openedAtMs, reducedMotion)}
     {@const gone = undone && line.kind === "added"}
+    {@const number = lineNumber(line, undone)}
     <div
       class="line {line.kind}"
       aria-hidden={gone}
       style:opacity={flash.opacity * (line.kind === "added" ? 1 - undo : 1)}
       style:filter={flash.brightness === 1 ? undefined : `brightness(${flash.brightness})`}
     >
-      <span class="number">{line.number}</span>
+      <span class="number">{number}</span>
       <span class="sign" aria-hidden="true">{SIGNS[line.kind]}</span>
       <span class="text"
         ><span class="visually-hidden"
-          >{texts.popups.file.line(line.number)}, {undone ? texts.popups.file.kinds.kept : texts.popups.file.kinds[line.kind]} :
+          >{texts.popups.file.line(number)}, {undone ? texts.popups.file.kinds.kept : texts.popups.file.kinds[line.kind]} :
         </span>{line.text}</span
       >
     </div>

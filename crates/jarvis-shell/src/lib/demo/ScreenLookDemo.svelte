@@ -11,7 +11,7 @@
   import { prefersReducedMotion } from "svelte/motion";
   import type { PopupTimes } from "../popups/motion";
   import ScreenLookPopup from "../popups/screen/ScreenLookPopup.svelte";
-  import type { LookMode, LookPhase } from "../popups/screen/look";
+  import type { LookMode } from "../popups/screen/look";
   import Button from "../ui/Button.svelte";
   import OrbWindow from "../windows/OrbWindow.svelte";
   import { parseDemoParams } from "./params";
@@ -26,57 +26,71 @@
   let now = $state(clock.now());
   let mode: LookMode = $state("zone");
   let shown = $state(true);
+  let shownAtMs = $state(0);
   // Running: the state the plugin would report. Stopped: read from the timeline.
-  let phase: LookPhase = $state("choosing");
-  let lookedAtMs: number | null = $state(null);
+  let lookingSinceMs: number | null = $state(null);
   let cardTimes: PopupTimes | null = $state(null);
   let note = $state("");
 
   const view = $derived.by(() => {
-    if (!frozen) return { phase, lookedAtMs, cardTimes };
+    if (!frozen) return { lookingSinceMs, cardTimes };
     const { lookAtMs, answerAtMs } = SCREEN_TIMELINE;
     return {
-      phase: (now < lookAtMs ? "choosing" : now < answerAtMs ? "looking" : "answered") as LookPhase,
-      lookedAtMs: lookAtMs,
+      lookingSinceMs: now >= lookAtMs && now < answerAtMs ? lookAtMs : null,
       cardTimes: now < answerAtMs ? null : { openedAtMs: answerAtMs, closedAtMs: null },
     };
   });
 
+  /**
+   * The ants always move while the area is shown; with reduced motion
+   * nothing does (no ants, no scan line, the toolbar and the card at rest at
+   * once), so no frame is drawn: each change of state draws one (`changed`).
+   */
+  const moving = $derived(shown && !prefersReducedMotion.current);
+
   let answer: ReturnType<typeof setTimeout> | null = null;
   const ticker = new DemoTicker(
     clock,
-    () => shown,
+    () => moving,
     (nowMs) => (now = nowMs),
   );
 
+  /** Brings the drawing up to the clock after a change of state, and draws on while something moves. */
+  function changed() {
+    now = clock.now();
+    ticker.run();
+  }
+
   function look() {
-    phase = "looking";
-    lookedAtMs = clock.now();
+    lookingSinceMs = clock.now();
     note = "";
     answer = setTimeout(() => {
       answer = null;
-      phase = "answered";
+      lookingSinceMs = null;
       cardTimes = { openedAtMs: clock.now(), closedAtMs: null };
+      changed();
     }, SCREEN_LOOK_MS);
+    changed();
   }
 
   /** The card leaves; the area stays for another choice. */
   function lookElsewhere() {
     if (cardTimes !== null && cardTimes.closedAtMs === null) cardTimes = { ...cardTimes, closedAtMs: clock.now() };
-    phase = "choosing";
+    changed();
   }
 
   function end() {
     if (answer !== null) clearTimeout(answer);
     answer = null;
     shown = false;
-    phase = "choosing";
+    lookingSinceMs = null;
     cardTimes = null;
   }
 
   function again() {
     shown = true;
-    ticker.run();
+    shownAtMs = clock.now();
+    changed();
   }
 
   ticker.run();
@@ -104,13 +118,15 @@
     <ScreenLookPopup
       {mode}
       rect={screenSample.areas[mode]}
-      phase={view.phase}
       nowMs={now}
-      shownAtMs={0}
-      lookedAtMs={view.lookedAtMs}
+      {shownAtMs}
+      lookingSinceMs={view.lookingSinceMs}
       card={view.cardTimes === null ? null : { answer: screenSample.answer, times: view.cardTimes }}
       reducedMotion={prefersReducedMotion.current}
-      onmode={(next) => (mode = next)}
+      onmode={(next) => {
+        mode = next;
+        changed();
+      }}
       onlook={look}
       onsave={() => (note = "L'enregistrement de l'image arrive avec JAR-25.")}
       onlookelsewhere={lookElsewhere}

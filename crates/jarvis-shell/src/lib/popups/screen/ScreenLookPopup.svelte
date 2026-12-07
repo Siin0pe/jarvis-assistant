@@ -11,7 +11,7 @@
   import Button from "../../ui/Button.svelte";
   import LookToolbar from "./LookToolbar.svelte";
   import Selection from "./Selection.svelte";
-  import type { LookMode, LookPhase, LookRect, ScreenAnswer } from "./look";
+  import type { LookMode, LookRect, ScreenAnswer } from "./look";
 
   /** The toolbar comes in this long after the area (`animation-delay: .4s`). */
   const TOOLBAR_DELAY_MS = 400;
@@ -21,13 +21,12 @@
   interface Props {
     mode: LookMode;
     rect: LookRect;
-    phase: LookPhase;
     /** The HUD's clock, in ms. */
     nowMs: number;
-    /** When the area was first shown. */
+    /** When the area was shown: the toolbar comes in after it. */
     shownAtMs: number;
-    /** When Jarvis started looking; `null` while the user chooses. */
-    lookedAtMs: number | null;
+    /** Since when Jarvis looks (the scan line runs); `null` while the user chooses or reads the answer. */
+    lookingSinceMs: number | null;
     /** The answer and its card's times, kept while the card leaves. */
     card: { answer: ScreenAnswer; times: PopupTimes } | null;
     reducedMotion: boolean;
@@ -43,10 +42,9 @@
   let {
     mode,
     rect,
-    phase,
     nowMs,
     shownAtMs,
-    lookedAtMs,
+    lookingSinceMs,
     card,
     reducedMotion,
     onmode,
@@ -59,15 +57,16 @@
   const toolbarMotion = $derived(
     frameMotion({ openedAtMs: shownAtMs + TOOLBAR_DELAY_MS, closedAtMs: null }, nowMs, reducedMotion),
   );
+  const looking = $derived(lookingSinceMs !== null);
   const cardMotion = $derived(card === null ? null : frameMotion(card.times, nowMs, reducedMotion));
 </script>
 
 <div class="overlay">
-  <Selection {rect} {nowMs} lookedAtMs={phase === "looking" ? lookedAtMs : null} {reducedMotion} />
+  <Selection {rect} {nowMs} {lookingSinceMs} {reducedMotion} />
   {#if toolbarMotion.present}
     <LookToolbar
       {mode}
-      looking={phase === "looking"}
+      {looking}
       motion={toolbarMotion}
       left={rect.x}
       top={rect.y + rect.height + TOOLBAR_GAP_PX}
@@ -75,7 +74,7 @@
       {onlook}
     />
   {/if}
-  <p class="visually-hidden" role="status">{phase === "looking" ? texts.popups.screen.lookingArea : ""}</p>
+  <p class="visually-hidden" role="status">{looking ? texts.popups.screen.lookingArea : ""}</p>
 </div>
 
 {#if card && cardMotion?.present}

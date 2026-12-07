@@ -4,16 +4,34 @@
 // Its motion is a pure function of the HUD's clock, as the frame's.
 
 import { texts } from "../../texts";
-import { cubicBezier } from "../motion";
+import { cubicBezier, easeOut as undoEase } from "../motion";
 
 /** A line of the diff: kept around the change, removed, or added. */
 export type DiffLineKind = "kept" | "removed" | "added";
 
-/** One line of the diff, with its number in the file (the old one for a removed line). */
-export interface DiffLine {
-  number: number;
-  kind: DiffLineKind;
-  text: string;
+/**
+ * One line of the diff, with its numbers: a kept line has one in the file
+ * before the change and one after, a removed line only the first, an added
+ * line only the second.
+ */
+export type DiffLine =
+  | { kind: "kept"; oldNumber: number; newNumber: number; text: string }
+  | { kind: "removed"; oldNumber: number; text: string }
+  | { kind: "added"; newNumber: number; text: string };
+
+/**
+ * The number a line shows: in the changed file, or once the change is
+ * undone in the file as it was (an added line, folded away, keeps its own).
+ */
+export function lineNumber(line: DiffLine, undone: boolean): number {
+  switch (line.kind) {
+    case "kept":
+      return undone ? line.oldNumber : line.newNumber;
+    case "removed":
+      return line.oldNumber;
+    case "added":
+      return line.newNumber;
+  }
 }
 
 /** The change, as the plugin reports it. */
@@ -72,15 +90,13 @@ export function linesSettledAfterMs(count: number, reducedMotion: boolean): numb
  * is again, in 0.5 s (`--duration-fade`'s order) on `--ease-out`: the added
  * lines fold away and the removed ones lose their mark.
  */
-export const UNDO = Object.freeze({ durationMs: 500 });
-
-const undoEase = cubicBezier(0.2, 0.7, 0.2, 1);
+export const UNDO_MS = 500;
 
 /** How far the undo is drawn at `nowMs`, 0 (the change) to 1 (the file as before); 1 at once with `reducedMotion`. */
 export function undoProgress(status: FileChangeStatus, nowMs: number, reducedMotion: boolean): number {
   if (status.kind !== "undone") return 0;
   if (reducedMotion) return 1;
-  return undoEase(Math.min(1, Math.max(0, (nowMs - status.atMs) / UNDO.durationMs)));
+  return undoEase(Math.min(1, Math.max(0, (nowMs - status.atMs) / UNDO_MS)));
 }
 
 /**

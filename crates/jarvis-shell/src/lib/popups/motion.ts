@@ -40,7 +40,8 @@ export const AT_REST: FrameMotion = Object.freeze({ opacity: 1, offsetPx: 0, pre
 
 const GONE: FrameMotion = Object.freeze({ opacity: 0, offsetPx: 0, present: false, moving: false });
 
-const easeOut = cubicBezier(0.2, 0.7, 0.2, 1);
+/** The mockups' `--ease-out`, `cubic-bezier(.2, .7, .2, 1)`. */
+export const easeOut = cubicBezier(0.2, 0.7, 0.2, 1);
 const easeIn = cubicBezier(0.42, 0, 1, 1);
 
 /**
