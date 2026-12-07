@@ -23,7 +23,7 @@
 </script>
 
 <button {type} class="button {variant} {size}" {...rest}>
-  <span class="label">{@render children()}</span>
+  {@render children()}
 </button>
 
 <style>
@@ -57,24 +57,16 @@
     z-index: -1;
     border: var(--stroke-hairline) solid var(--color-line-strong);
     background: transparent;
-    clip-path: polygon(
-      var(--chamfer-sm) 0,
-      100% 0,
-      100% calc(100% - var(--chamfer-sm)),
-      calc(100% - var(--chamfer-sm)) 100%,
-      0 100%,
-      0 var(--chamfer-sm)
-    );
+    clip-path: var(--clip-chamfer-sm);
     transition: background-color var(--duration-switch) var(--ease-fade);
   }
 
-  /* The full screen's and the cards' buttons sit 3 px from their ring (JAR-135). */
   .button:focus-visible {
-    outline-offset: 3px;
+    outline-offset: var(--focus-offset-chamfer);
   }
 
   .compact {
-    min-height: 36px;
+    min-height: var(--target-compact);
     padding: 0 var(--space-12);
     font-size: var(--text-small);
   }
@@ -94,7 +86,7 @@
   }
 
   .secondary:hover::before {
-    background: rgb(var(--color-accent-rgb) / 0.12);
+    background: var(--color-accent-fill);
   }
 
   .danger {
@@ -118,11 +110,5 @@
   .button:disabled::before {
     border-color: transparent;
     background: var(--color-line);
-  }
-
-  .label {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-8);
   }
 </style>

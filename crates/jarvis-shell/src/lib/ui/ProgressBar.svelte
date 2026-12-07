@@ -28,7 +28,7 @@
   aria-valuetext={valueText ?? (percent === undefined ? texts.progress.indeterminate : undefined)}
 >
   <div class="fill" class:indeterminate={share === undefined} style:width={share === undefined ? undefined : `${share * 100}%`}>
-    {#if share !== 1}<span class="shine"></span>{/if}
+    {#if share !== undefined && share < 1}<span class="shine"></span>{/if}
   </div>
 </div>
 
@@ -58,7 +58,7 @@
     position: absolute;
     inset: 0 auto 0 0;
     width: 30%;
-    background: linear-gradient(90deg, transparent, rgb(216 238 246 / 0.7), transparent);
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-text) 70%, transparent), transparent);
     animation: shine var(--duration-shine) var(--ease-pulse) infinite;
   }
 

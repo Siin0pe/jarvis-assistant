@@ -12,25 +12,22 @@
   import type { HTMLSelectAttributes } from "svelte/elements";
 
 
-  interface Props extends Omit<HTMLSelectAttributes, "value" | "onchange"> {
+  interface Props extends Omit<HTMLSelectAttributes, "value"> {
     options: readonly SelectOption<T>[];
     value?: T;
     label?: string;
     /** Marks the list invalid; the message itself is shown by its row. */
     invalid?: boolean;
-    onchange?: (value: T) => void;
   }
 
-  let { options, value = $bindable(), label, invalid = false, onchange, ...rest }: Props = $props();
+  let { options, value = $bindable(), label, invalid = false, ...rest }: Props = $props();
 </script>
 
 <select
   class="select"
-  class:invalid
   aria-label={label}
   aria-invalid={invalid || undefined}
   bind:value
-  onchange={() => value !== undefined && onchange?.(value)}
   {...rest}
 >
   {#each options as option (option.value)}
@@ -54,8 +51,7 @@
     border-color: var(--color-accent);
   }
 
-  .invalid,
-  .invalid:hover {
+  .select[aria-invalid="true"] {
     border-color: var(--color-danger);
   }
 

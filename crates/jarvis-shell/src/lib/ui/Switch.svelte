@@ -21,8 +21,8 @@
     appearance: none;
     position: relative;
     flex: none;
-    width: var(--target-min);
-    height: 26px;
+    width: var(--switch-width);
+    height: var(--switch-height);
     margin: 0;
     border-radius: var(--radius);
     background: var(--color-line);
@@ -33,13 +33,13 @@
   .switch::after {
     content: "";
     position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 20px;
-    height: 20px;
+    top: var(--switch-inset);
+    left: var(--switch-inset);
+    width: var(--control-size);
+    height: var(--control-size);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
-    transition: left var(--duration-switch) var(--ease-out);
+    transition: transform var(--duration-switch) var(--ease-out);
   }
 
   .switch:hover {
@@ -52,7 +52,7 @@
   }
 
   .switch:checked::after {
-    left: 21px;
+    transform: translateX(calc(var(--switch-width) - var(--control-size) - 2 * var(--switch-inset)));
   }
 
   .switch:checked:hover {
@@ -60,7 +60,7 @@
   }
 
   .switch:disabled {
-    opacity: 0.45;
+    opacity: var(--opacity-disabled);
     cursor: not-allowed;
   }
 </style>

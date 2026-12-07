@@ -17,11 +17,10 @@
 </script>
 
 <div class="field">
-  <label for={id} class:hidden={!showLabel}>{label}</label>
+  <label for={id} class:visually-hidden={!showLabel}>{label}</label>
   <input
     {id}
     {type}
-    class:invalid={Boolean(error)}
     aria-invalid={error ? true : undefined}
     aria-describedby={error ? `${id}-error` : undefined}
     bind:value
@@ -40,16 +39,6 @@
   label {
     font-size: var(--text-small);
     color: var(--color-text-soft);
-  }
-
-  /* Read by a screen reader, not shown (the search field's placeholder says it). */
-  .hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
 
   input {
@@ -72,8 +61,7 @@
     border-color: var(--color-line-strong);
   }
 
-  .invalid,
-  .invalid:hover {
+  input[aria-invalid="true"] {
     border-color: var(--color-danger);
   }
 

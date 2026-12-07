@@ -14,13 +14,17 @@
   let { checked = $bindable(false), label, disabled, children, ...rest }: Props = $props();
 </script>
 
+{#snippet box()}
+  <input type="checkbox" aria-label={label} bind:checked {disabled} {...rest} />
+{/snippet}
+
 {#if children}
   <label class="checkbox" class:disabled>
     <span>{@render children()}</span>
-    <input type="checkbox" aria-label={label} bind:checked {disabled} {...rest} />
+    {@render box()}
   </label>
 {:else}
-  <input type="checkbox" aria-label={label} bind:checked {disabled} {...rest} />
+  {@render box()}
 {/if}
 
 <style>
@@ -35,23 +39,18 @@
 
   input {
     flex: none;
-    width: 20px;
-    height: 20px;
+    width: var(--control-size);
+    height: var(--control-size);
     margin: 0;
     accent-color: var(--color-text);
     cursor: pointer;
   }
 
-  .checkbox:hover input:not(:disabled),
-  input:hover:not(:disabled) {
+  /* Hover rings the box faintly; focus keeps its accent ring (base.css). */
+  .checkbox:hover input:not(:disabled, :focus-visible),
+  input:hover:not(:disabled, :focus-visible) {
     outline: var(--stroke-hairline) solid var(--color-line-strong);
     outline-offset: var(--focus-offset);
-  }
-
-  /* Focus wins over hover: same outline, the accent. */
-  input:focus-visible,
-  .checkbox:hover input:focus-visible {
-    outline: var(--focus-ring);
   }
 
   input:disabled,

@@ -20,7 +20,7 @@
 <div class="row">
   <div class="text">
     <label for={id}>{label}</label>
-    {#if help}<p id={helpId} class="help">{help}</p>{/if}
+    {#if help}<p id={helpId} class="help text-caption">{help}</p>{/if}
   </div>
   {@render control(id, helpId)}
 </div>
@@ -46,7 +46,5 @@
 
   .help {
     margin: var(--space-2) 0 0;
-    font-size: var(--text-caption);
-    color: var(--color-text-muted);
   }
 </style>

@@ -8,7 +8,7 @@
 // own CSS; nothing of this reaches the application.
 
 /** The state a demo cell forces on its elements. */
-export type ForcedState = "hover" | "focus";
+type ForcedState = "hover" | "focus";
 
 const PSEUDO: Record<ForcedState, { pattern: RegExp; className: string }> = {
   hover: { pattern: /:hover\b/g, className: "pseudo-hover" },
@@ -19,7 +19,7 @@ const PSEUDO: Record<ForcedState, { pattern: RegExp; className: string }> = {
 const FOCUSABLE = "a[href], button, input, select, textarea, [tabindex]";
 
 /** The copy of a rule with the forced pseudo-classes, or none if it has none. */
-export function forcedRule(rule: CSSRule): string | undefined {
+function forcedRule(rule: CSSRule): string | undefined {
   if (rule instanceof CSSStyleRule) {
     let selector = rule.selectorText;
     for (const { pattern, className } of Object.values(PSEUDO)) {

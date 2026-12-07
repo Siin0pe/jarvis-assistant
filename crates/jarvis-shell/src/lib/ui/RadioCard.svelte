@@ -3,6 +3,7 @@
   // help and an optional aside (a status badge). The model choice of the
   // settings. Arrow keys move between the cards of one `name`, natively.
   import type { Snippet } from "svelte";
+  import type { HTMLInputAttributes } from "svelte/elements";
 
   interface Props {
     name: string;
@@ -13,7 +14,7 @@
     description?: string;
     disabled?: boolean;
     aside?: Snippet;
-    onchange?: (value: string) => void;
+    onchange?: HTMLInputAttributes["onchange"];
   }
 
   let { name, value, group = $bindable(), title, description, disabled = false, aside, onchange }: Props = $props();
@@ -28,11 +29,11 @@
     {disabled}
     bind:group
     aria-describedby={description ? descriptionId : undefined}
-    onchange={() => onchange?.(value)}
+    {onchange}
   />
   <span>
     <span class="title">{title}</span>
-    {#if description}<span id={descriptionId} class="description">{description}</span>{/if}
+    {#if description}<span id={descriptionId} class="description text-small">{description}</span>{/if}
   </span>
   <span class="aside">{@render aside?.()}</span>
 </label>
@@ -54,11 +55,11 @@
     border-color: var(--color-line-strong);
   }
 
-  /* The chosen card: a 2 px border in the text color, its padding 1 px less. */
+  /* The chosen card: a 2 px border in the text color, the second pixel inside. */
   .chosen,
   .chosen:hover {
-    padding: 15px 17px;
-    border: 2px solid var(--color-text);
+    border-color: var(--color-text);
+    box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-text);
   }
 
   /* The card shows the focus of its radio, which is small and inside it. */
@@ -88,7 +89,6 @@
   .description {
     display: block;
     margin-top: 3px;
-    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 

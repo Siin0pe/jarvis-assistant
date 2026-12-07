@@ -11,6 +11,7 @@
   import Slider from "../ui/Slider.svelte";
   import Switch from "../ui/Switch.svelte";
   import TextField from "../ui/TextField.svelte";
+  import { VOICES } from "./voices";
 
   type DemoState = "normal" | "hover" | "focus" | "disabled" | "error";
 
@@ -22,32 +23,24 @@
     { state: "error", title: "Erreur" },
   ];
 
-  const INTERACTIVE: DemoState[] = ["normal", "hover", "focus", "disabled"];
-  const WITH_ERROR: DemoState[] = [...INTERACTIVE, "error"];
-
-  const VOICES = [
-    { value: "deep", label: "Française, grave" },
-    { value: "clear", label: "Française, claire" },
-    { value: "english", label: "Anglaise" },
-  ] as const;
-
   interface Row {
     name: string;
-    states: DemoState[];
+    /** Every control has the first four states; only fields have an error. */
+    hasError?: true;
     cell: Snippet<[DemoState]>;
   }
 
   const rows: Row[] = [
-    { name: "Bouton principal", states: INTERACTIVE, cell: primary },
-    { name: "Bouton secondaire", states: INTERACTIVE, cell: secondary },
-    { name: "Bouton danger", states: INTERACTIVE, cell: danger },
-    { name: "Interrupteur", states: INTERACTIVE, cell: switchCell },
-    { name: "Case à cocher", states: INTERACTIVE, cell: checkbox },
-    { name: "Carte de choix", states: INTERACTIVE, cell: radioCard },
-    { name: "Liste déroulante", states: WITH_ERROR, cell: select },
-    { name: "Curseur", states: INTERACTIVE, cell: slider },
-    { name: "Champ texte", states: WITH_ERROR, cell: textField },
-    { name: "Puce", states: INTERACTIVE, cell: chip },
+    { name: "Bouton principal", cell: primary },
+    { name: "Bouton secondaire", cell: secondary },
+    { name: "Bouton danger", cell: danger },
+    { name: "Interrupteur", cell: switchCell },
+    { name: "Case à cocher", cell: checkbox },
+    { name: "Carte de choix", cell: radioCard },
+    { name: "Liste déroulante", hasError: true, cell: select },
+    { name: "Curseur", cell: slider },
+    { name: "Champ texte", hasError: true, cell: textField },
+    { name: "Puce", cell: chip },
   ];
 </script>
 
@@ -132,7 +125,7 @@
         <th scope="row" class="text-small">{row.name}</th>
         {#each STATES as { state } (state)}
           <td data-pseudo={state === "hover" || state === "focus" ? state : undefined}>
-            {#if row.states.includes(state)}
+            {#if state !== "error" || row.hasError}
               {@render row.cell(state)}
             {:else}
               <span class="text-caption" aria-label="sans objet">—</span>
@@ -165,7 +158,6 @@
   }
 
   tbody th {
-    width: 150px;
     font-weight: var(--weight-medium);
   }
 

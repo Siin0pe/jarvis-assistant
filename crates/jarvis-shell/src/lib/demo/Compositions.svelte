@@ -15,6 +15,7 @@
   import StatusBadge from "../ui/StatusBadge.svelte";
   import Switch from "../ui/Switch.svelte";
   import TextField from "../ui/TextField.svelte";
+  import { VOICES } from "./voices";
 
   let model = $state("standard");
   let wake = $state(true);
@@ -27,11 +28,6 @@
   let search = $state("");
   let chip = $state("web");
 
-  const VOICES = [
-    { value: "deep", label: "Française, grave" },
-    { value: "clear", label: "Française, claire" },
-    { value: "english", label: "Anglaise" },
-  ];
   const MICROPHONES = [{ value: "system", label: "Micro du système" }];
   const CHIPS = [
     { id: "web", label: "Web" },
@@ -49,7 +45,7 @@
       <div>
         <h4 class="text-title">Modèle</h4>
         <fieldset>
-          <legend class="hidden">Choix du modèle</legend>
+          <legend class="visually-hidden">Choix du modèle</legend>
           <RadioCard name="model" value="standard" bind:group={model} title="Standard" description="Qwen3.8-27B. Pour une carte graphique de 16 Go ou plus.">
             {#snippet aside()}<StatusBadge state="active" />{/snippet}
           </RadioCard>
@@ -190,14 +186,6 @@
     margin: 0;
     padding: 0;
     border: 0;
-  }
-
-  .hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
 
   .after {

@@ -35,7 +35,7 @@
     {/if}
   {/if}
   {#if title}
-    <svelte:element this={`h${level}`} id={titleId} class="title">{title}</svelte:element>
+    <svelte:element this={`h${level}`} id={titleId} class="title text-section">{title}</svelte:element>
   {/if}
   {@render children()}
 </section>
@@ -57,12 +57,7 @@
 
   .title {
     margin: 0 0 var(--space-14);
-    font-family: var(--font-condensed);
-    font-size: var(--text-section);
-    font-weight: var(--weight-semibold);
-    letter-spacing: var(--tracking-condensed);
     line-height: var(--leading-title);
-    color: var(--color-accent);
   }
 
   .corner {

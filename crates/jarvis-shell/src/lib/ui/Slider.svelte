@@ -4,14 +4,13 @@
   // words when the number alone means little.
   import type { HTMLInputAttributes } from "svelte/elements";
 
-  interface Props extends Omit<HTMLInputAttributes, "type" | "value" | "onchange"> {
+  interface Props extends Omit<HTMLInputAttributes, "type" | "value"> {
     value?: number;
     min?: number;
     max?: number;
     step?: number;
     label?: string;
     valueText?: string;
-    onchange?: (value: number) => void;
   }
 
   let {
@@ -21,7 +20,6 @@
     step = 1,
     label,
     valueText,
-    onchange,
     ...rest
   }: Props = $props();
 </script>
@@ -35,7 +33,6 @@
   aria-label={label}
   aria-valuetext={valueText}
   bind:value
-  onchange={() => onchange?.(value)}
   {...rest}
 />
 
@@ -52,7 +49,7 @@
   }
 
   .slider:disabled {
-    opacity: 0.45;
+    opacity: var(--opacity-disabled);
     cursor: not-allowed;
   }
 </style>

@@ -29,7 +29,7 @@
     isolation: isolate;
     display: inline-flex;
     align-items: center;
-    min-height: 36px;
+    min-height: var(--target-compact);
     box-sizing: border-box;
     padding: 0 var(--space-14);
     border: 0;
@@ -52,11 +52,11 @@
   }
 
   .chip:focus-visible {
-    outline-offset: 3px;
+    outline-offset: var(--focus-offset-chamfer);
   }
 
   .chip:hover::before {
-    background: rgb(var(--color-accent-rgb) / 0.12);
+    background: var(--color-accent-fill);
   }
 
   .selected {
@@ -67,14 +67,7 @@
   .selected:hover::before {
     border-color: transparent;
     background: var(--color-accent);
-    clip-path: polygon(
-      var(--chamfer-sm) 0,
-      100% 0,
-      100% calc(100% - var(--chamfer-sm)),
-      calc(100% - var(--chamfer-sm)) 100%,
-      0 100%,
-      0 var(--chamfer-sm)
-    );
+    clip-path: var(--clip-chamfer-sm);
   }
 
   .chip:disabled {
