@@ -169,12 +169,11 @@ function stepMs(fromMs: number, toMs: number): number {
 
 /** The angles and time of `state` at `nowMs` from the time alone: the first frame, as a capture at `&t=`. */
 export function startSpin(nowMs: number, state: OrbState): Spin {
-  const moving = moves(state, false);
   return {
     atMs: nowMs,
     ms: nowMs,
-    ticksDeg: moving ? turn(nowMs, TICKS_TURN_MS) : 0,
-    arcDeg: moving ? -turn(nowMs, ARC_TURN_MS[state]) : 0,
+    ticksDeg: state !== "paused" ? turn(nowMs, TICKS_TURN_MS) : 0,
+    arcDeg: state !== "paused" ? -turn(nowMs, ARC_TURN_MS[state]) : 0,
   };
 }
 
