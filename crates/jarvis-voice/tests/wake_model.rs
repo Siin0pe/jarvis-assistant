@@ -60,10 +60,10 @@ fn clips() -> Vec<(String, bool, Vec<f32>)> {
     clips
 }
 
-/// 50, a score of 0.5: the threshold the test classifier was trained and
-/// checked with, not the app's default.
+/// 78, a score of 0.498 for a classifier alone: about the 0.5 the test
+/// classifier was trained and checked with, not the app's default.
 fn trained_sensitivity() -> WakeSensitivity {
-    WakeSensitivity::new(50)
+    WakeSensitivity::new(78)
 }
 
 fn file_name(path: &Path) -> String {
@@ -95,7 +95,7 @@ fn jarvis_scores_above_the_threshold_close_words_below() {
         let best = scores.iter().copied().fold(0.0_f32, f32::max);
         println!("{name}: best score {best:.3} over {} steps", scores.len());
         assert_eq!(
-            sensitivity.wakes(best),
+            sensitivity.wakes(model.stage(), best),
             positive,
             "{name}: best score {best}"
         );

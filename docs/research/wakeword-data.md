@@ -175,7 +175,7 @@ The first tower run (2026-12-06, CUDA, 14 min) woke 392 times an hour on 10 min 
 | False positives per hour | every 80 ms window ≥ 0.5 counted, on an 11 h validation set (CC BY-NC-SA) | one wake per 1.28 s refractory time, as Jarvis counts them, on the held-out real negatives |
 | Threshold | trains and reports at 0.5; « determine the best threshold for your environment » (README); targets under 0.5 false accept per hour and under 5 % false rejects | `report.json` gives recall, close words accepted and false wakes per hour at 10 thresholds (0.3 to 0.999), on the synthetic test positives and the held-out real negatives, then on the human's held-out takes and room with and without the verifier, and the lowest threshold under 1 and 0.2 false wakes per hour |
 
-§6.1's target, fewer than one false wake an hour and under 5 % missed, is read from that table: the threshold under 1 false wake per hour on the held-out real negatives, and its recall on the human's held-out takes. Jarvis's sensitivity (`wakeThreshold`) maps onto the threshold (`1 - wakeThreshold / 100`).
+§6.1's target, fewer than one false wake an hour and under 5 % missed, is read from that table: the threshold under 1 false wake per hour on the held-out real negatives, and its recall on the human's held-out takes. Jarvis's sensitivity (`wakeThreshold`) maps onto the threshold on a logarithmic scale (« The app's default sensitivity », below).
 
 ## The published model (essai2, JAR-90)
 
@@ -211,16 +211,34 @@ The model alone has not been measured on the held-out real speech: those feature
 
 **Known defects.**
 - **One voice.** The model is tuned on the human's voice. With the verifier at 0.995, held-out synthetic voices are woken 0.13 of the time and their close words 0.003. The model and its verifier are made for the human; anyone else needs their own takes.
-- **No app support for the verifier.** Jarvis cannot load the verifier yet. `WakeWordFiles` reads only `jarvis-wakeword/jarvis.onnx`, and nothing reads `jarvis-verifier.onnx`. Inside the app, the model therefore runs alone: recall 0.22 at 0.995.
+- **The verifier is the user's own.** The app loads it from `<data>/wakeword/jarvis-verifier.onnx` when it is there (JAR-130); JAR-125 trains it on the user's machine. Without it, the model runs alone: recall 0.22 at 0.995.
 - **VITS LJSpeech in the training data.** The synthetic set of the tower (`tower-report.json`) holds 1,198 positive and 1,178 negative LJSpeech clips. The source repository of that voice's weights states no license, and the table above says the human decides before a model trained on it ships. The model's `license` field in `models.lock` names it.
 
-**The app's default sensitivity is now 2, a score of 0.98, not 0.995.**
-- **The scale.** `WakeSensitivity` (JAR-94) compares the score in hundredths: setting `s` wakes at `1 - s/100`. Setting 1 gives 0.99, setting 0 turns waking off, and no setting gives 0.995.
-- **The verifier.** The app runs the model without the verifier, and the model alone hears only 0.22 of the human's takes at 0.995. A default of 0.995 makes sense only once the app loads the verifier, and the scale then needs a finer step near 1 (JAR-130).
-- **Why not 0.5.** At the old default, 50, the model alone wakes 56 times an hour in the human's room and accepts 0.18 of the close words. `jarvis-models fetch` now installs the classifier, so the old default would reach every user.
-- **What 0.98 gives.** The model alone keeps 0.58 recall, accepts 0.09 of the close words and has no false wake on 0.16 h of room. At rest, a wake also needs the transcript to call Jarvis (JAR-95), which drops the close words a transcript tells apart.
-- **What remains unknown.** The model alone has not been measured on real speech at 0.98. This number is proposed, in AGENTS.md's table.
-- **Saved settings.** A config saved earlier keeps its `wakeThreshold`. Only new settings take 2.
+**The app's default sensitivity: 50, a score of 0.995 with the verifier and 0.98 without (JAR-130).**
+- **The scale.** JAR-94 compared the score in hundredths: setting `s` woke at `1 - s/100`, setting 1 gave 0.99, and no setting gave 0.995. `WakeSensitivity` is now logarithmic in the margin below 1: setting `s` wakes at `1 - margin * 10^((s - 50) / 20)`, where the margin is the stage's: 0.005 when the verifier judges, 0.02 for the model alone. Next to the default a step moves the verified threshold by less than 0.001; 30 gives 0.9995 and 0.998, 70 gives 0.95 and 0.8; 0 still turns waking off, and 100 wakes on any speech.
+- **Why one setting, two thresholds.** The verifier sharpens the scores near 1: the same threshold does not mean the same thing with and without it. The user sets how readily Jarvis wakes; the stage in use says which score that asks for.
+- **With the verifier, 0.995**: essai2's chosen threshold, recall 0.81, no close word, no room false wake and 0.39 false wakes per hour of held-out real speech (the table above).
+- **The model alone, 0.98**: JAR-90's proposal. At the old default, 0.5, the model alone wakes 56 times an hour in the human's room and accepts 0.18 of the close words; at 0.98 it keeps 0.58 recall, accepts 0.09 of the close words and has no false wake on 0.16 h of room. At rest, a wake also needs the transcript to call Jarvis (JAR-95), which drops the close words a transcript tells apart. The model alone has not been measured on real speech at 0.98.
+- **Saved settings.** A config saved earlier keeps its `wakeThreshold`, now read on the new scale. Only a value the user changed is saved (ADR-0026), so a config that kept the default takes 50.
+- **The 20 steps per decade and both margins are proposed**, in AGENTS.md's table, to be confirmed by the human.
+
+**The app's chain on the held-out takes (JAR-130).** `jarvis-bench chain takes` streams each held-out take of `takes.jsonl` through Jarvis's `OpenWakeWord`, as `verifier.evaluate` does in Python, with or without `--wake-verifier`. On the takes cut here (above), with essai2's two models, it gives the Python figures exactly:
+
+| Threshold | Recall, alone | Recall, with the verifier | Close words, alone | Close words, with the verifier | Room false wakes/h, alone | Room false wakes/h, with the verifier |
+|---|---|---|---|---|---|---|
+| 0.5 | 0.833 | 0.861 | 0.182 | 0.273 | 56.1 | 112.1 |
+| 0.9 | 0.639 | 0.861 | 0.091 | 0.182 | 18.7 | 37.4 |
+| 0.98 | 0.583 | 0.833 | 0.091 | 0 | 0 | 6.2 |
+| 0.99 | 0.444 | 0.833 | 0.091 | 0 | 0 | 0 |
+| 0.995 | 0.222 | 0.806 | 0.091 | 0 | 0 | 0 |
+| Setting 50 (0.98 alone, 0.995 verified) | 0.583 | 0.806 | 0.091 | 0 | 0 | 0 |
+
+36 « Jarvis » takes, 11 close words and mentions, 0.16 h of room; measured 2026-12-07 on the reference machine (a debug build, load average 20: the figures do not depend on time). The verifier at 0.995 gives essai2's tower figure, 0.806; the takes cut here are one take higher than the tower's at the lower thresholds (above). Commands:
+
+```sh
+ORT_DYLIB_PATH=<libonnxruntime.so> jarvis-bench chain takes --takes <data>/personal/takes.jsonl \
+  --wake-models <models> [--wake-verifier <folder holding jarvis-verifier.onnx>] --out <reports>
+```
 
 ## The synthetic set on the tower's GPU (JAR-124)
 

@@ -38,8 +38,9 @@ autoPauseMs: number,
  */
 followUpMs: number, 
 /**
- * Wake word sensitivity, 0 to 100 (§6.1); 2 by default, a score of
- * 0.98 (`jarvis-voice`'s `WakeSensitivity`).
+ * Wake word sensitivity, 0 to 100 (§6.1); 50 by default, a score of
+ * 0.995 with the user's verifier and 0.98 without (`jarvis-voice`'s
+ * `WakeSensitivity`, a logarithmic scale, JAR-130).
  */
 wakeThreshold: number, 
 /**

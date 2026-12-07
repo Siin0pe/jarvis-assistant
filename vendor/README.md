@@ -57,3 +57,16 @@ To update a folder: copy the new upstream commit over it, apply the changes belo
   - `Cargo.toml`: `pastey = "0.2.3"` in place of `paste = "1"`, in `pulp`, `xn-gemm-common`, `xn-gemm-c32`, `xn-gemm-c64` (whose `gemm_cplx_def!` call expands to `paste!`) and `tokenizers`. `xn-gemm`, `-f16`, `-f32`, `-f64` declared `paste` without using it: the dependency is removed.
   - Source: `paste::paste!` and `use paste::paste` become `pastey::paste!` and `use pastey::paste`: `pulp/src/lib.rs` (one import for its 80 uses), `xn-gemm-common/src/gemm.rs` (one), `tokenizers/src/utils/mod.rs` (two).
 - **To update**: when a release of these crates drops `paste` (`pulp`, `xn-gemm`, or `tokenizers` 1.0 once stable), remove the folder and its `[patch.crates-io]` line. Until then, a version bump copies the new package and applies the same change.
+
+## `rolling-file/`: the log rotation, without `chrono`
+
+`chrono` is unmaintained ([RUSTSEC-2026-0543](https://rustsec.org/advisories/RUSTSEC-2026-0543)), with no safe upgrade. On 2026-12-07 `rolling-file` 0.2.0, the latest, was the only crate that pulled it, and the human refuses an advisory exception. `jarvis-storage` rotates its logs by size only and never reads a date from the crate.
+
+- **Source**: the crates.io package `rolling-file` 0.2.0, upstream [Axcient/rolling-file-rs](https://github.com/Axcient/rolling-file-rs) at commit `39110315616248dc290edcc5ea05c213a92c35f5` (`.cargo_vcs_info.json`).
+- **License**: MIT OR Apache-2.0 (`LICENSE`, copied from the package).
+- **Copied**: the package's `Cargo.toml` (as cargo normalized it for crates.io), `LICENSE`, `README.md`, `rustfmt.toml`, `src/`.
+- **Changed**, each marked « Jarvis: »:
+  - `Cargo.toml`: `jiff = "1"` (the workspace's) in place of `chrono = "0.4.23"`.
+  - `src/lib.rs`: the rolling condition takes a `jiff::civil::DateTime` (the local wall clock) in place of `chrono::DateTime<Local>`; `write` reads `jiff::ZonedDateTime::now().datetime()`; `RollingFrequency::equivalent_datetime` truncates with `Date::at`, which cannot fail, where chrono's `with_ymd_and_hms(…).unwrap()` panicked on a local time skipped by a DST change. The crate's own tests take the same dates through `jiff::civil::date(…).at(…)`; they pass (`cargo test --manifest-path vendor/rolling-file/Cargo.toml`).
+- It replaces the crates.io crate through `[patch.crates-io]`. `cargo tree -i chrono --target all --all-features` is empty (`Cargo.lock` still lists `chrono` as an optional dependency of `serde_with` that no build turns on).
+- **To update**: when a release of `rolling-file` drops `chrono`, remove the folder and its `[patch.crates-io]` line.
