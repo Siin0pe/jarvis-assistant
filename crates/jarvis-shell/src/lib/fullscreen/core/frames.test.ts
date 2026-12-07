@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { FRAME_MS, runFrames, type FrameHost } from "./frames";
 
+/** A 60 Hz screen's repaint period. */
+const REPAINT_60_MS = 1_000 / 60;
+
+/** The gaps between successive times. */
+const diffs = (times: number[]): number[] => times.slice(1).map((t, i) => t - times[i]);
+
 /**
  * A host whose time and visibility the test drives: a screen at `hz`, and
  * timers that fire `lateMs` after their time, as on a loaded machine.
@@ -137,7 +143,7 @@ describe("runFrames", () => {
     const at: number[] = [];
     runFrames(() => void at.push(f.host.now()), intervalMs, f.host);
     f.advance(ms);
-    return at.slice(2).map((t, i) => t - at[i + 1]);
+    return diffs(at.slice(1));
   }
 
   it("draws on every other repaint of a 60 Hz screen, even when its timers wake late (JAR-193)", () => {
@@ -183,7 +189,6 @@ describe("runFrames", () => {
     }
     // Never two frames on neighbouring repaints: at most half a repaint
     // under the interval, as the repaint after a stall falls off the grid.
-    const g = at.slice(1).map((t, i) => t - at[i]);
-    expect(Math.min(...g)).toBeGreaterThanOrEqual(FRAME_MS - 1_000 / 60 / 2);
+    expect(Math.min(...diffs(at))).toBeGreaterThanOrEqual(FRAME_MS - REPAINT_60_MS / 2);
   });
 });

@@ -13,7 +13,7 @@ import type { Feed } from "../protocol/Feed";
 import { HudStore } from "../stores/hud.svelte";
 import { find, render } from "../ui/test/mount";
 import OrbWindow from "../windows/OrbWindow.svelte";
-import { FRAME_MS } from "./motion";
+import { FRAME_MS, frameMs } from "./motion";
 import Orb from "./Orb.svelte";
 
 /** The shell's end of the feed: sends what the test asks. */
@@ -49,6 +49,9 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+/** A rest frame's interval and the repaint it may wait for. */
+const REST_STEP_MS = frameMs("rest", false) * 1.5;
+
 /** Moves time on by `ms`: the orb draws the frames due meanwhile. */
 function frame(ms = FRAME_MS): void {
   machineMs += ms;
@@ -83,9 +86,9 @@ describe("the orb on the app's store", () => {
     const { store } = await live();
     const root = render(Orb, { store });
     const drawn = [ticksDeg(root)];
-    // At rest, 10 frames a second, drawn on the repaints: one at least every 150 ms.
+    // At rest, 10 frames a second, drawn on the repaints.
     for (let i = 0; i < 3; i += 1) {
-      frame(150);
+      frame(REST_STEP_MS);
       drawn.push(ticksDeg(root));
     }
     expect(find(root, "svg").dataset.state).toBe("rest");
@@ -147,7 +150,7 @@ describe("the orb on the app's store", () => {
     const { store } = await live();
     const root = render(OrbWindow, { store, onopen: () => {} });
     const before = ticksDeg(root);
-    frame(150);
+    frame(REST_STEP_MS);
     expect(ticksDeg(root)).not.toBe(before);
   });
 });

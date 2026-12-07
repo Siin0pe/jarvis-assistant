@@ -6,10 +6,8 @@
 // Frames are drawn on the screen's repaints (`requestAnimationFrame`), on
 // an even cadence (JAR-193): the next frame is due one interval after the
 // previous one was *due*, not after it was drawn, and it is drawn on the
-// first repaint within half a repaint of that time. A timer woken late, or
-// a frame decided on the machine's time rather than the repaint's, gave
-// gaps of two then three repaints, which the eye sees as stutter. Between
-// two frames far apart (10 a second at rest) the loop sleeps on a timer,
+// first repaint within half a repaint of that time, so frames never fall
+// two then three repaints apart (stutter). Between two frames far apart (10 a second at rest) the loop sleeps on a timer,
 // and wakes a few repaints early: on a machine without a GPU each wake
 // costs (ENF-02).
 
@@ -71,19 +69,16 @@ export function runFrames(draw: () => boolean | void, intervalMs: number, host: 
   // The screen's repaint period, from the shortest gap seen between two.
   let repaint = DEFAULT_REPAINT_MS;
   let lastRepaint: number | null = null;
-  let ended = false;
   const cancel = () => {
     if (timer !== null) host.clearTimer(timer);
     if (frame !== null) host.cancelFrame(frame);
     timer = frame = null;
-    lastRepaint = null;
     // A window shown again may be on another screen.
     repaint = DEFAULT_REPAINT_MS;
   };
   /** Draws; `false` when `draw` asked to stop, and then nothing is left running. */
   const drawNow = () => {
     if (draw() !== false) return true;
-    ended = true;
     stop();
     return false;
   };
@@ -96,27 +91,23 @@ export function runFrames(draw: () => boolean | void, intervalMs: number, host: 
     if (at >= due - repaint / 2) {
       // On cadence; a frame drawn late (a stall) starts the cadence again
       // from here, rather than catch up with a gap under the interval (§6.5).
-      const next = due + interval;
-      due = next - at < interval - repaint / 2 ? at + interval : next;
+      due = (at - due > repaint / 2 ? at : due) + interval;
       if (!drawNow()) return;
     }
     schedule();
   };
+  const wake = () => {
+    timer = null;
+    frame = host.requestFrame(onRepaint);
+  };
   const schedule = () => {
     const sleep = due - host.now() - WAKE_REPAINTS * repaint;
-    if (sleep <= 0) {
-      frame = host.requestFrame(onRepaint);
-      return;
-    }
-    lastRepaint = null;
-    timer = host.setTimer(() => {
-      timer = null;
-      frame = host.requestFrame(onRepaint);
-    }, sleep);
+    if (sleep <= 0) wake();
+    else timer = host.setTimer(wake, sleep);
   };
   const sync = () => {
     if (host.hidden()) cancel();
-    else if (timer === null && frame === null && !ended) {
+    else if (timer === null && frame === null) {
       due = host.now() + interval;
       if (drawNow()) schedule();
     }
