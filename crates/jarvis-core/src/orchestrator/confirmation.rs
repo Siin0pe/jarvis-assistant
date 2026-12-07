@@ -17,6 +17,9 @@ pub(super) enum Confirmation {
     StillAnswering,
     /// « oui » to a card that names untrusted sources (ADR-0030).
     OnScreen,
+    /// A typed « oui » or « non » while a turn runs with no card open
+    /// (JAR-141): the turn goes on.
+    NoCardOpen,
 }
 
 impl Confirmation {
@@ -36,6 +39,10 @@ impl Confirmation {
             }
             (Self::OnScreen, Lang::En) => {
                 "This step follows content from outside: please confirm it on screen."
+            }
+            (Self::NoCardOpen, Lang::Fr) => "Aucune question n'attend de réponse : je continue.",
+            (Self::NoCardOpen, Lang::En) => {
+                "No question is waiting for an answer: I'm carrying on."
             }
         }
     }

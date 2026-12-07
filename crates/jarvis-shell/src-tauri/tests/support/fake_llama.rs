@@ -1,0 +1,226 @@
+//! A fake llama-server for the shell's tests (JAR-62, JAR-141): it answers
+//! `/health`, and streams on `/v1/chat/completions` an answer chosen from
+//! the request, as an OpenAI-compatible server does.
+//!
+//! - A request that carries a tool's result gets [`AFTER_TOOL`], or
+//!   [`REFUSED`] when the user refused the call.
+//! - « Montre … » gets one call of the core's `ui.show`, so a validation
+//!   card opens when every call is asked (`validation = "all"`).
+//! - « Raconte … » gets [`SLOW_WORDS`], one word every [`SLOW_PACE`], for an
+//!   interruption mid-answer.
+//! - Anything else gets [`ANSWER`], in two chunks.
+
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "test support code: a failed unwrap is a failed test"
+)]
+
+use std::io;
+use std::time::Duration;
+
+use async_trait::async_trait;
+use jarvis_model::{LaunchSpec, Launcher, ProcessExit, ServerProcess};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::watch;
+use tokio::task::JoinHandle;
+
+/// The answer to an ordinary request, in two stream chunks.
+pub(crate) const ANSWER: [&str; 2] = ["Bonjour, ", "je suis Jarvis."];
+
+/// The answer once the tool ran.
+pub(crate) const AFTER_TOOL: &str = "C'est affiché.";
+
+/// The answer once the user refused the call.
+pub(crate) const REFUSED: &str = "D'accord, je n'affiche rien.";
+
+/// The long answer, one word at a time.
+pub(crate) const SLOW_WORDS: usize = 200;
+
+/// The pause between two words of the long answer.
+pub(crate) const SLOW_PACE: Duration = Duration::from_millis(50);
+
+/// The fake launcher: the manager starts it as it would llama-server. It
+/// checks the port is free before launching (ADR-0013), so the test cannot
+/// hold it meanwhile, as llama-server cannot either.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct FakeLlama {
+    /// Still loading its model: `/health` answers 503 for ever.
+    pub(crate) loading: bool,
+}
+
+#[async_trait]
+impl Launcher for FakeLlama {
+    async fn launch(&self, spec: &LaunchSpec) -> io::Result<Box<dyn ServerProcess>> {
+        let listener = TcpListener::bind(("127.0.0.1", spec.port)).await?;
+        let loading = self.loading;
+        let server = tokio::spawn(async move {
+            while let Ok((stream, _)) = listener.accept().await {
+                tokio::spawn(answer(stream, loading));
+            }
+        });
+        let (exit, exited) = watch::channel(false);
+        Ok(Box::new(FakeProcess {
+            server: Some(server),
+            exit,
+            exited,
+        }))
+    }
+}
+
+/// What the fake streams for one request.
+enum Reply {
+    Chunks(&'static [&'static str]),
+    Call,
+    Slow,
+}
+
+impl Reply {
+    fn of(body: &str) -> Self {
+        let request: serde_json::Value = serde_json::from_str(body).unwrap();
+        let messages = request["messages"].as_array().cloned().unwrap_or_default();
+        if let Some(result) = messages
+            .iter()
+            .rev()
+            .find(|message| message["role"] == "tool")
+        {
+            let refused = result["content"].to_string().contains("the user refused");
+            return Self::Chunks(if refused { &[REFUSED] } else { &[AFTER_TOOL] });
+        }
+        let last_user = messages
+            .iter()
+            .rev()
+            .find(|message| message["role"] == "user")
+            .map(|message| message["content"].to_string())
+            .unwrap_or_default();
+        if last_user.contains("Montre") {
+            Self::Call
+        } else if last_user.contains("Raconte") {
+            Self::Slow
+        } else {
+            Self::Chunks(&ANSWER)
+        }
+    }
+}
+
+/// One `data:` line of a chat stream.
+fn data(delta: &serde_json::Value, finish: Option<&str>) -> String {
+    let chunk = serde_json::json!({
+        "choices": [{ "index": 0, "delta": delta, "finish_reason": finish }]
+    });
+    format!("data: {chunk}\n\n")
+}
+
+/// The last `data:` line before `[DONE]`, with its finish reason.
+fn finish(reason: &str) -> String {
+    data(&serde_json::json!({}), Some(reason))
+}
+
+fn text(text: &str) -> String {
+    data(&serde_json::json!({ "content": text }), None)
+}
+
+/// Reads one request, then answers it and closes the connection. A client
+/// that leaves mid-answer (an interruption) ends the answer.
+async fn answer(stream: TcpStream, loading: bool) {
+    let mut stream = BufReader::new(stream);
+    let mut request_line = String::new();
+    stream.read_line(&mut request_line).await.unwrap();
+    let mut length = 0;
+    loop {
+        let mut header = String::new();
+        stream.read_line(&mut header).await.unwrap();
+        let header = header.trim_end();
+        if header.is_empty() {
+            break;
+        }
+        if let Some((name, value)) = header.split_once(':')
+            && name.eq_ignore_ascii_case("content-length")
+        {
+            length = value.trim().parse().unwrap();
+        }
+    }
+    let mut body = vec![0; length];
+    stream.read_exact(&mut body).await.unwrap();
+
+    if !request_line.starts_with("POST /v1/chat/completions") {
+        // llama-server's answers while it loads, and once ready.
+        let health = if loading {
+            "HTTP/1.1 503 Service Unavailable\r\ncontent-length: 42\r\nconnection: close\r\n\r\n\
+             {\"error\":{\"code\":503,\"message\":\"Loading\"}}"
+        } else {
+            "HTTP/1.1 200 OK\r\ncontent-length: 15\r\nconnection: close\r\n\r\n{\"status\":\"ok\"}"
+        };
+        stream.write_all(health.as_bytes()).await.unwrap();
+        return;
+    }
+    let head = "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\nconnection: close\r\n\r\n";
+    // A client gone (an interrupted turn stops reading) ends the answer.
+    if stream.write_all(head.as_bytes()).await.is_err() {
+        return;
+    }
+    let mut out = String::new();
+    match Reply::of(&String::from_utf8(body).unwrap()) {
+        Reply::Chunks(chunks) => {
+            out.extend(chunks.iter().map(|chunk| text(chunk)));
+            out.push_str(&finish("stop"));
+        }
+        Reply::Call => {
+            let call = serde_json::json!({ "tool_calls": [{
+                "index": 0,
+                "id": "call_0",
+                "type": "function",
+                "function": { "name": "ui.show", "arguments": "{\"view\":\"fullscreen\"}" },
+            }]});
+            out.push_str(&data(&call, None));
+            out.push_str(&finish("tool_calls"));
+        }
+        Reply::Slow => {
+            for word in 0..SLOW_WORDS {
+                let line = text(&format!("mot{word} "));
+                if stream.write_all(line.as_bytes()).await.is_err() {
+                    return;
+                }
+                tokio::time::sleep(SLOW_PACE).await;
+            }
+            out.push_str(&finish("stop"));
+        }
+    }
+    out.push_str("data: [DONE]\n\n");
+    if stream.write_all(out.as_bytes()).await.is_err() {
+        // Gone before the end: nothing left to do.
+    }
+}
+
+/// The fake server's process: killing it stops the server.
+#[derive(Debug)]
+struct FakeProcess {
+    server: Option<JoinHandle<()>>,
+    exit: watch::Sender<bool>,
+    exited: watch::Receiver<bool>,
+}
+
+#[async_trait]
+impl ServerProcess for FakeProcess {
+    /// Cancel safe: a `watch` change can be awaited again after a drop.
+    async fn wait(&mut self) -> ProcessExit {
+        while !*self.exited.borrow_and_update() {
+            if self.exited.changed().await.is_err() {
+                break;
+            }
+        }
+        ProcessExit {
+            status: "exit code: 0".to_owned(),
+            last_error_line: None,
+        }
+    }
+
+    async fn kill(&mut self) -> io::Result<()> {
+        if let Some(server) = self.server.take() {
+            server.abort();
+        }
+        self.exit.send_replace(true);
+        Ok(())
+    }
+}

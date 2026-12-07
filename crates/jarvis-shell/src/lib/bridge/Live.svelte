@@ -1,13 +1,15 @@
 <script lang="ts">
   // The core's state as the HUD receives it (JAR-137), until the screens
-  // exist (JAR-142 onwards): the feed's position, what it lost, and the
-  // state each event changes. Real data only: what the core sent.
+  // exist (JAR-142 onwards): the first journey (JAR-141), then the feed's
+  // position, what it lost, and the state each event changes. Real data
+  // only: what the core sent.
   import type { HudStore } from "../stores/hud.svelte";
+  import Journey from "./Journey.svelte";
+  import type { Send } from "./send";
 
-  let { store, error }: { store: HudStore; error: string | null } = $props();
+  let { store, send, error }: { store: HudStore; send: Send; error: string | null } = $props();
 
   const state = $derived(store.state);
-  const turnText = $derived(state.turn === null ? "—" : state.turn.text || "…");
 </script>
 
 <main aria-labelledby="live-title">
@@ -19,6 +21,7 @@
       <p>Connexion au cœur…</p>
     {/if}
   </div>
+  <Journey {store} {send} />
   <dl>
     <dt>Dernier événement</dt>
     <dd>n° {state.seq ?? "—"}</dd>
@@ -45,10 +48,6 @@
     <dt>Tour</dt>
     <dd>{state.turn?.status ?? "—"}</dd>
   </dl>
-  <section aria-labelledby="turn-title">
-    <h2 id="turn-title">Réponse</h2>
-    <p class="answer">{turnText}</p>
-  </section>
 </main>
 
 <style>
@@ -66,10 +65,6 @@
     margin: 0 0 0.75rem;
     font-size: 1.25rem;
   }
-  h2 {
-    margin: 0 0 0.5rem;
-    font-size: 1rem;
-  }
   dl {
     display: grid;
     grid-template-columns: max-content 1fr;
@@ -82,16 +77,6 @@
   dd {
     margin: 0;
     font-variant-numeric: tabular-nums;
-  }
-  section {
-    border: 1px solid #2c4a56;
-    border-radius: 6px;
-    padding: 0.75rem 1rem;
-  }
-  .answer {
-    margin: 0;
-    font-size: 1.1rem;
-    white-space: pre-wrap;
   }
   .refused {
     color: #ffb4a8;

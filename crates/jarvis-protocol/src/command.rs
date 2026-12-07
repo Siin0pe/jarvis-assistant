@@ -39,7 +39,10 @@ pub enum Command {
     /// Start a turn (EF-02, EF-16). While a turn runs, it is interrupted
     /// first and the new one continues the same session, as a spoken request
     /// does: the user is never told to wait. While a card is open, "oui" or
-    /// "non" answers it instead (reply `accepted`), as when said aloud.
+    /// "non" answers it instead (reply `accepted`), as when said aloud. While
+    /// a turn runs, a "oui" or "non" that answers nothing (no card open, or
+    /// a "oui" to a card that names untrusted sources, ADR-0030) is refused
+    /// with `invalid_argument`, its reason for the user, and the turn goes on.
     ///
     /// Only typed text: the core builds the other [`UserInput`](crate::UserInput) sources
     /// itself (voice from `voice.final`, action from `tool.run`, notice

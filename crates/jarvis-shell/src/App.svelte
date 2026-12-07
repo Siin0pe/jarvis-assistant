@@ -6,6 +6,7 @@
   import { tick, type Component } from "svelte";
   import Live from "./lib/bridge/Live.svelte";
   import { CoreClock, TauriSource } from "./lib/bridge/feed";
+  import { send } from "./lib/bridge/send";
   import { HudStore } from "./lib/stores/hud.svelte";
 
   type View =
@@ -65,7 +66,7 @@
   {#if view?.kind === "error"}
     <p role="alert">{view.message}</p>
   {:else if view?.kind === "live"}
-    <Live store={view.store} error={feedError} />
+    <Live store={view.store} {send} error={feedError} />
   {:else if view?.kind === "page"}
     <view.page />
   {:else if view?.kind === "replay"}
