@@ -19,7 +19,7 @@ use std::sync::atomic::Ordering;
 use jarvis_protocol::{Event, NoticeLevel, PluginId, PluginState};
 
 use mcp::{FakeLauncher, FakePluginStore};
-use plugin_host::{WAIT, next, plugin, setup, state_of, tool_names};
+use plugin_host::{WAIT, next, notice_of, plugin, setup, state_of, tool_names};
 
 #[tokio::test]
 async fn a_crash_is_restarted_three_times_then_given_up_with_a_notice() {
@@ -56,11 +56,7 @@ async fn a_crash_is_restarted_three_times_then_given_up_with_a_notice() {
             reason: "panicked at main.rs".to_owned()
         }
     );
-    let notice = next(&mut s.events, |event| match event {
-        Event::Notice { notice } => Some(notice),
-        _ => None,
-    })
-    .await;
+    let notice = notice_of(&mut s.events).await;
     assert_eq!(notice.level, NoticeLevel::Error);
     assert!(notice.spoken);
     assert_eq!(
@@ -178,11 +174,7 @@ async fn with_the_voice_off_the_give_up_notice_is_only_shown() {
     );
     s.voice.store(false, Ordering::SeqCst);
     s.host.start();
-    let notice = next(&mut s.events, |event| match event {
-        Event::Notice { notice } => Some(notice),
-        _ => None,
-    })
-    .await;
+    let notice = notice_of(&mut s.events).await;
     assert_eq!(notice.level, NoticeLevel::Error);
     assert!(!notice.spoken);
 }

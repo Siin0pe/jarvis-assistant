@@ -8,13 +8,13 @@ use async_trait::async_trait;
 use futures::future::{self, Either};
 use jarvis_protocol::{
     CORE_TOOLS, EngineError, McpLauncher, McpSession, PluginEngineSpec, PluginId,
-    PluginNoticeMessage, ProcessExit, ToolCall, ToolContent, ToolResult, TurnId,
+    PluginNoticeMessage, ProcessExit, ToolCall, ToolResult, TurnId,
 };
 use parking_lot::{Mutex, RwLock};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
-use crate::agent::{RegisteredTool, ToolExecutor};
+use crate::agent::{RegisteredTool, ToolExecutor, error_result};
 
 /// Plugin notices waiting for the core, at most; a notice past them is
 /// dropped and logged by the MCP client ([ADR-0029], proposed in JAR-7: the
@@ -29,26 +29,24 @@ struct Hosted {
     sessions: Vec<Arc<dyn McpSession>>,
     /// Each tool's server, an index in `sessions`.
     tools: HashMap<String, usize>,
+    /// The tools as the model sees them, core tools left out (ADR-0015),
+    /// built once at the start.
+    listed: Vec<RegisteredTool>,
     /// Fired when the plugin is unregistered, before its servers stop: its
     /// watcher then knows the stop was asked for.
     removed: CancellationToken,
 }
 
 impl Hosted {
-    /// The plugin's tools, as the model sees them.
-    fn registered(&self, plugin_id: &PluginId) -> impl Iterator<Item = RegisteredTool> {
-        self.sessions.iter().flat_map(move |session| {
-            session.tools().iter().map(move |spec| RegisteredTool {
-                plugin_id: plugin_id.clone(),
-                spec: spec.clone(),
-            })
-        })
-    }
-
     async fn stop(&self) {
         self.removed.cancel();
-        future::join_all(self.sessions.iter().map(|session| session.stop())).await;
+        stop_all(&self.sessions).await;
     }
+}
+
+/// Stops `sessions`' servers, all at once.
+async fn stop_all(sessions: &[Arc<dyn McpSession>]) {
+    future::join_all(sessions.iter().map(|session| session.stop())).await;
 }
 
 /// Runs the plugins' tools on their MCP servers, started through an
@@ -108,6 +106,7 @@ impl ToolRegistry {
     async fn start_all(&self, plugin: &PluginEngineSpec) -> Result<Hosted, EngineError> {
         let mut sessions: Vec<Arc<dyn McpSession>> = Vec::new();
         let mut tools = HashMap::new();
+        let mut listed = Vec::new();
         for server in &plugin.servers {
             let started = self
                 .launcher
@@ -116,7 +115,7 @@ impl ToolRegistry {
             let session: Arc<dyn McpSession> = match started {
                 Ok(session) => Arc::from(session),
                 Err(err) => {
-                    future::join_all(sessions.iter().map(|session| session.stop())).await;
+                    stop_all(&sessions).await;
                     return Err(err);
                 }
             };
@@ -126,25 +125,30 @@ impl ToolRegistry {
                     continue;
                 }
                 if let Some(other) = tools.insert(spec.name.clone(), sessions.len()) {
-                    future::join_all(sessions.iter().map(|session| session.stop())).await;
-                    session.stop().await;
                     let reason = if other == sessions.len() {
                         format!("the server lists the tool {} twice", spec.name)
                     } else {
                         format!("two servers list the tool {}", spec.name)
                     };
+                    sessions.push(session);
+                    stop_all(&sessions).await;
                     return Err(EngineError::Mcp {
                         plugin_id: plugin.plugin_id.clone(),
                         name: server.name.clone(),
                         reason,
                     });
                 }
+                listed.push(RegisteredTool {
+                    plugin_id: plugin.plugin_id.clone(),
+                    spec: spec.clone(),
+                });
             }
             sessions.push(session);
         }
         Ok(Hosted {
             sessions,
             tools,
+            listed,
             removed: CancellationToken::new(),
         })
     }
@@ -153,11 +157,11 @@ impl ToolRegistry {
 #[async_trait]
 impl ToolExecutor for ToolRegistry {
     async fn tools(&self) -> Vec<RegisteredTool> {
-        let plugins = self.plugins.read().clone();
-        let mut tools: Vec<RegisteredTool> = plugins
-            .iter()
-            .flat_map(|(plugin_id, hosted)| hosted.registered(plugin_id).collect::<Vec<_>>())
-            .filter(|tool| !CORE_TOOLS.contains(&tool.spec.name.as_str()))
+        let mut tools: Vec<RegisteredTool> = self
+            .plugins
+            .read()
+            .values()
+            .flat_map(|hosted| hosted.listed.iter().cloned())
             .collect();
         // A stable order: the prompt, and so the model's cache, do not change
         // from one turn to the next.
@@ -174,14 +178,14 @@ impl ToolExecutor for ToolRegistry {
         let hosted = self.plugins.read().get(&call.plugin_id).cloned();
         let Some(hosted) = hosted else {
             return error_result(
-                call,
-                format!("the plugin {} is not enabled", call.plugin_id),
+                &call.id,
+                &format!("the plugin {} is not enabled", call.plugin_id),
             );
         };
         let Some(&index) = hosted.tools.get(&call.tool) else {
             return error_result(
-                call,
-                format!("the plugin {} has no tool {}", call.plugin_id, call.tool),
+                &call.id,
+                &format!("the plugin {} has no tool {}", call.plugin_id, call.tool),
             );
         };
         hosted.sessions[index].call(turn_id, call, cancel).await
@@ -189,39 +193,39 @@ impl ToolExecutor for ToolRegistry {
 
     async fn register(&self, plugin: &PluginEngineSpec) -> Result<(), EngineError> {
         let hosted = Arc::new(self.start_all(plugin).await?);
-        let inserted = {
+        let mut taken = None;
+        let mut previous = None;
+        {
             let mut plugins = self.plugins.write();
-            let taken = plugins.iter().find_map(|(other, registered)| {
-                (other != &plugin.plugin_id)
-                    .then(|| {
-                        hosted
-                            .tools
-                            .keys()
-                            .find(|name| registered.tools.contains_key(*name))
-                    })
-                    .flatten()
-                    .map(|name| (other.clone(), name.clone()))
+            for (other, registered) in plugins.iter() {
+                if other == &plugin.plugin_id {
+                    continue;
+                }
+                if let Some(name) = hosted
+                    .tools
+                    .keys()
+                    .find(|name| registered.tools.contains_key(*name))
+                {
+                    taken = Some((other.clone(), name.clone()));
+                    break;
+                }
+            }
+            if taken.is_none() {
+                previous = plugins.insert(plugin.plugin_id.clone(), Arc::clone(&hosted));
+            }
+        }
+        if let Some((other, name)) = taken {
+            hosted.stop().await;
+            return Err(EngineError::Mcp {
+                plugin_id: plugin.plugin_id.clone(),
+                name: plugin
+                    .servers
+                    .first()
+                    .map(|server| server.name.clone())
+                    .unwrap_or_default(),
+                reason: format!("the tool {name} is already the plugin {other}'s"),
             });
-            match taken {
-                Some(taken) => Err(taken),
-                None => Ok(plugins.insert(plugin.plugin_id.clone(), Arc::clone(&hosted))),
-            }
-        };
-        let previous = match inserted {
-            Ok(previous) => previous,
-            Err((other, name)) => {
-                hosted.stop().await;
-                return Err(EngineError::Mcp {
-                    plugin_id: plugin.plugin_id.clone(),
-                    name: plugin
-                        .servers
-                        .first()
-                        .map(|server| server.name.clone())
-                        .unwrap_or_default(),
-                    reason: format!("the tool {name} is already the plugin {other}'s"),
-                });
-            }
-        };
+        }
         if let Some(previous) = previous {
             previous.stop().await;
         }
@@ -237,14 +241,5 @@ impl ToolExecutor for ToolRegistry {
 
     fn take_notices(&self) -> Option<mpsc::Receiver<(PluginId, PluginNoticeMessage)>> {
         self.received.lock().take()
-    }
-}
-
-fn error_result(call: &ToolCall, text: String) -> ToolResult {
-    ToolResult {
-        call_id: call.id.clone(),
-        content: vec![ToolContent::Text { text }],
-        is_error: true,
-        undo: None,
     }
 }

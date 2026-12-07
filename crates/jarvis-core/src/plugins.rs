@@ -12,6 +12,8 @@ use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 
+use futures::future;
+
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Engine, Event, Lang, NoticeLevel, PluginEngineSpec,
     PluginId, PluginInfo, PluginManifest, PluginPermission, PluginState, PluginStore,
@@ -106,10 +108,9 @@ impl PluginHost {
         let plugins = plugins
             .into_iter()
             .map(|plugin| {
-                let state = PluginState::Disabled;
                 let entry = Entry {
                     plugin: Arc::new(plugin),
-                    state,
+                    state: PluginState::Disabled,
                     restarts: Restarts::default(),
                     run: None,
                 };
@@ -216,15 +217,9 @@ impl PluginHost {
             let entry = plugins
                 .get_mut(plugin_id)
                 .ok_or_else(|| unknown(plugin_id))?;
-            entry.run.take()
+            take_run(entry)
         };
-        if let Some((cancel, task)) = run {
-            cancel.cancel();
-            if let Err(err) = task.await {
-                tracing::warn!(plugin_id = %plugin_id, error = %err, "plugin task ended badly");
-            }
-        }
-        self.inner.engine.unregister(plugin_id).await;
+        stop(&self.inner, plugin_id, run).await;
         set_state(&self.inner, plugin_id, PluginState::Disabled);
         self.record(plugin_id, false).await;
         Ok(())
@@ -238,25 +233,19 @@ impl PluginHost {
         if let Some(relay) = self.inner.relay.lock().take() {
             relay.abort();
         }
-        let runs: Vec<(PluginId, CancellationToken, JoinHandle<()>)> = self
+        let runs: Vec<(PluginId, Option<JoinHandle<()>>)> = self
             .inner
             .plugins
             .lock()
             .iter_mut()
-            .filter_map(|(id, entry)| {
-                entry
-                    .run
-                    .take()
-                    .map(|(cancel, task)| (id.clone(), cancel, task))
-            })
+            .filter(|(_, entry)| entry.run.is_some())
+            .map(|(id, entry)| (id.clone(), take_run(entry)))
             .collect();
-        for (id, cancel, task) in runs {
-            cancel.cancel();
-            if let Err(err) = task.await {
-                tracing::warn!(plugin_id = %id, error = %err, "plugin task ended badly");
-            }
-            self.inner.engine.unregister(&id).await;
-        }
+        future::join_all(
+            runs.into_iter()
+                .map(|(id, run)| async move { stop(&self.inner, &id, run).await }),
+        )
+        .await;
     }
 
     /// Handles `plugin.list`, `plugin.enable` and `plugin.disable`; gives
@@ -318,14 +307,7 @@ fn name(inner: &Inner, plugin_id: &PluginId) -> String {
 /// Starts `entry`'s task, which starts the plugin and watches it.
 fn launch(inner: &Arc<Inner>, plugin_id: &PluginId, entry: &mut Entry) {
     let cancel = CancellationToken::new();
-    entry.state = PluginState::Starting;
-    inner.bus.publish(
-        None,
-        Event::PluginState {
-            plugin_id: plugin_id.clone(),
-            state: PluginState::Starting,
-        },
-    );
+    publish_state(&inner.bus, plugin_id, entry, PluginState::Starting);
     let task = tokio::spawn(supervise(
         Arc::clone(inner),
         Arc::clone(&entry.plugin),
@@ -355,20 +337,43 @@ async fn supervise(inner: Arc<Inner>, plugin: Arc<BuiltinPlugin>, cancel: Cancel
     }
 }
 
+/// Takes `entry`'s task and cancels it, under the host's lock: a task that
+/// sees its token cancelled knows it no longer owns the plugin.
+fn take_run(entry: &mut Entry) -> Option<JoinHandle<()>> {
+    entry.run.take().map(|(cancel, task)| {
+        cancel.cancel();
+        task
+    })
+}
+
+/// Waits for a cancelled task, then stops the plugin's servers.
+async fn stop(inner: &Inner, plugin_id: &PluginId, run: Option<JoinHandle<()>>) {
+    if let Some(task) = run
+        && let Err(err) = task.await
+    {
+        tracing::warn!(plugin_id = %plugin_id, error = %err, "plugin task ended badly");
+    }
+    inner.engine.unregister(plugin_id).await;
+}
+
 /// Sets and publishes `plugin_id`'s state, under the lock that changes it,
 /// so clients get the states in order.
 fn set_state(inner: &Inner, plugin_id: &PluginId, state: PluginState) {
-    let mut plugins = inner.plugins.lock();
-    if let Some(entry) = plugins.get_mut(plugin_id) {
-        entry.state = state.clone();
-        inner.bus.publish(
-            None,
-            Event::PluginState {
-                plugin_id: plugin_id.clone(),
-                state,
-            },
-        );
+    if let Some(entry) = inner.plugins.lock().get_mut(plugin_id) {
+        publish_state(&inner.bus, plugin_id, entry, state);
     }
+}
+
+/// Sets `entry`'s state and publishes it; the caller holds the host's lock.
+fn publish_state(bus: &EventBus, plugin_id: &PluginId, entry: &mut Entry, state: PluginState) {
+    entry.state = state.clone();
+    bus.publish(
+        None,
+        Event::PluginState {
+            plugin_id: plugin_id.clone(),
+            state,
+        },
+    );
 }
 
 /// Starts `plugin` and watches it until `cancel` fires: a crash, or a
@@ -376,7 +381,7 @@ fn set_state(inner: &Inner, plugin_id: &PluginId, state: PluginState) {
 /// notice (§6.4).
 async fn run(inner: Arc<Inner>, plugin: Arc<BuiltinPlugin>, cancel: CancellationToken) {
     let id = plugin.manifest.plugin.id.clone();
-    let Some(spec) = plugin.engine.clone() else {
+    let Some(spec) = plugin.engine.as_ref() else {
         // Nothing to start: a widget, a theme.
         set_state(&inner, &id, PluginState::Running);
         return;
@@ -388,7 +393,7 @@ async fn run(inner: Arc<Inner>, plugin: Arc<BuiltinPlugin>, cancel: Cancellation
         };
         let reason = match started {
             Ok(Ok(())) => {
-                set_restarts(&inner, &id, |restarts| {
+                with_restarts(&inner, &id, |restarts| {
                     restarts.started(tokio::time::Instant::now());
                 });
                 set_state(&inner, &id, PluginState::Running);
@@ -417,11 +422,10 @@ async fn run(inner: Arc<Inner>, plugin: Arc<BuiltinPlugin>, cancel: Cancellation
         if cancel.is_cancelled() {
             return;
         }
-        let mut after = AfterCrash::GiveUp;
-        set_restarts(&inner, &id, |restarts| {
-            after = restarts.crashed(tokio::time::Instant::now());
+        let after = with_restarts(&inner, &id, |restarts| {
+            restarts.crashed(tokio::time::Instant::now())
         });
-        match after {
+        match after.unwrap_or(AfterCrash::GiveUp) {
             AfterCrash::Restart(attempt) => {
                 set_state(&inner, &id, PluginState::Restarting { attempt });
             }
@@ -433,11 +437,18 @@ async fn run(inner: Arc<Inner>, plugin: Arc<BuiltinPlugin>, cancel: Cancellation
     }
 }
 
-/// Changes `plugin_id`'s restart count under the host's lock.
-fn set_restarts(inner: &Inner, plugin_id: &PluginId, change: impl FnOnce(&mut Restarts)) {
-    if let Some(entry) = inner.plugins.lock().get_mut(plugin_id) {
-        change(&mut entry.restarts);
-    }
+/// Changes `plugin_id`'s restart count under the host's lock, and gives
+/// back what `change` returns; `None` for a plugin the host does not know.
+fn with_restarts<R>(
+    inner: &Inner,
+    plugin_id: &PluginId,
+    change: impl FnOnce(&mut Restarts) -> R,
+) -> Option<R> {
+    inner
+        .plugins
+        .lock()
+        .get_mut(plugin_id)
+        .map(|entry| change(&mut entry.restarts))
 }
 
 /// Leaves the plugin stopped after its restarts, and tells the user: said
@@ -449,22 +460,15 @@ fn give_up(inner: &Inner, plugin_id: &PluginId, cancel: &CancellationToken, reas
         let Some(entry) = plugins.get_mut(plugin_id) else {
             return;
         };
-        // `disable` takes the task under this lock, then cancels it.
-        if entry.run.is_none() || cancel.is_cancelled() {
+        // `disable` and `shutdown` cancel the task under this lock.
+        if cancel.is_cancelled() {
             return;
         }
         tracing::warn!(plugin_id = %plugin_id, "plugin given up after its restarts");
         // Its task ends here: the plugin no longer runs. `enable` starts it
         // again.
         entry.run = None;
-        entry.state = PluginState::Failed { reason };
-        inner.bus.publish(
-            None,
-            Event::PluginState {
-                plugin_id: plugin_id.clone(),
-                state: entry.state.clone(),
-            },
-        );
+        publish_state(&inner.bus, plugin_id, entry, PluginState::Failed { reason });
         entry.plugin.manifest.plugin.name.clone()
     };
     inner.bus.notify(

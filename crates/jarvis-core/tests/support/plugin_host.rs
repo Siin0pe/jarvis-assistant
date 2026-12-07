@@ -12,8 +12,8 @@ use std::time::Duration;
 
 use jarvis_core::{AgentLoop, BuiltinPlugin, EventBus, PluginHost, ToolExecutor, ToolRegistry};
 use jarvis_protocol::{
-    Engine, Event, EventEnvelope, Lang, McpServerSpec, PLUGIN_API, PluginEngineSpec, PluginId,
-    PluginManifest, PluginMeta, PluginPermission, PluginState,
+    Engine, Event, EventEnvelope, Lang, McpServerSpec, Notice, PLUGIN_API, PluginEngineSpec,
+    PluginId, PluginManifest, PluginMeta, PluginPermission, PluginState,
 };
 use tokio::sync::broadcast;
 
@@ -142,4 +142,13 @@ pub(crate) async fn tool_names(registry: &ToolRegistry) -> Vec<String> {
         .into_iter()
         .map(|tool| tool.spec.name)
         .collect()
+}
+
+/// Waits for the next notice.
+pub(crate) async fn notice_of(events: &mut broadcast::Receiver<EventEnvelope>) -> Notice {
+    next(events, |event| match event {
+        Event::Notice { notice } => Some(notice),
+        _ => None,
+    })
+    .await
 }

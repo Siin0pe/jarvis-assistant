@@ -20,6 +20,8 @@ mod calls;
 mod ports;
 mod prompt;
 mod run;
+
+pub(crate) use calls::error_result;
 mod skills;
 
 pub use builtin_only::NoPlugins;

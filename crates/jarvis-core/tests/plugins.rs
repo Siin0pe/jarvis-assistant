@@ -23,7 +23,7 @@ use jarvis_protocol::{
 use serde_json::json;
 
 use mcp::{FakeLauncher, FakePluginStore};
-use plugin_host::{WAIT, next, plugin, setup, state_of, tool_names};
+use plugin_host::{WAIT, next, notice_of, plugin, setup, state_of, tool_names};
 
 #[tokio::test]
 async fn starts_the_enabled_plugins_only_and_lists_them() {
@@ -211,11 +211,7 @@ async fn shows_the_notices_of_a_plugin_with_the_notify_right_only() {
         .send((PluginId::new("jarvis.mail"), say("from mail")))
         .await
         .unwrap();
-    let notice = next(&mut s.events, |event| match event {
-        Event::Notice { notice } => Some(notice),
-        _ => None,
-    })
-    .await;
+    let notice = notice_of(&mut s.events).await;
     assert_eq!(notice.text, "from mail");
     assert_eq!(notice.plugin_id, Some(PluginId::new("jarvis.mail")));
 }

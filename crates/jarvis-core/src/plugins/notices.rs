@@ -126,12 +126,12 @@ mod tests {
     }
 
     fn spoken(text: &str) -> PluginNoticeMessage {
+        let PluginNoticeMessage::Show(notice) = notice(text, None) else {
+            unreachable!("notice builds a notice")
+        };
         PluginNoticeMessage::Show(PluginNotice {
-            level: NoticeLevel::Info,
-            text: text.to_owned(),
             spoken: true,
-            actions: Vec::new(),
-            tag: None,
+            ..notice
         })
     }
 
