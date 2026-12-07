@@ -125,6 +125,19 @@ describe("the orb on the app's store", () => {
     expect(heart(root)).toBeCloseTo(0.7);
   });
 
+  it("fades on from the frame drawn when a fade is cut short", async () => {
+    const { store, shell } = await live();
+    const root = render(Orb, { store });
+    frame();
+    shell.send(1, 1, { type: "listen.state", state: "active" });
+    flushSync();
+    frame(200);
+    const halfway = heart(root);
+    shell.send(2, 2, { type: "listen.state", state: "paused" });
+    flushSync();
+    expect(heart(root)).toBeCloseTo(halfway);
+  });
+
   it("stops drawing while its window is hidden", async () => {
     const { store } = await live();
     render(Orb, { store, visible: false });

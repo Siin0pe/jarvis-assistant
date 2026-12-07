@@ -19,6 +19,7 @@
     SPECTRUM_LINES,
     startSpin,
     stepMs,
+    type OrbFrame,
     type Spin,
   } from "./motion";
   import { orbState, type OrbState } from "./state";
@@ -46,16 +47,19 @@
   // change of speed or a jump of the clock never makes the orb jump. None
   // before the first frame, drawn from the time alone, as a capture.
   let spin: Spin | undefined;
-  // The state the orb fades from, and how long it has faded (JAR-182).
-  let fadeFrom: OrbState | null = $state(null);
+  // The frame the orb fades from, as drawn when the state changed (a fade
+  // cut short included), and how long it has faded (JAR-182).
+  let fadeFrom: OrbFrame | null = $state(null);
   let fadedMs = $state(0);
   let previous = untrack(() => shown);
+  let drawn: OrbFrame | undefined;
 
-  // Before the new state is drawn, so its first frame is already faded.
+  // Before the new state is drawn, so its first frame is already faded. A
+  // hidden or still orb changes at once: nobody would see the fade.
   $effect.pre(() => {
     const next = shown;
     if (next === previous) return;
-    fadeFrom = untrack(() => (still ? null : previous));
+    fadeFrom = untrack(() => (still || !visible ? null : (drawn ?? null)));
     fadedMs = 0;
     previous = next;
   });
@@ -87,13 +91,15 @@
     return follows === null ? 0 : store.state.levels[follows];
   };
 
-  // Reads only the levels the states drawn follow, so another level's
-  // change draws nothing.
+  // Reads only the level the state follows, so another level's change
+  // draws nothing.
   const frame = $derived.by(() => {
     const to = frameAt(now, { state: shown, level: levelOf(shown), still }, spin);
-    if (fadeFrom === null) return to;
-    const from = frameAt(now, { state: fadeFrom, level: levelOf(fadeFrom), still }, spin);
-    return fade(from, to, fadedMs / FADE_MS);
+    return fadeFrom === null ? to : fade(fadeFrom, to, fadedMs / FADE_MS);
+  });
+
+  $effect(() => {
+    drawn = frame;
   });
 
   /** A point `r` from the centre, at `turn` of a full turn from the top. */

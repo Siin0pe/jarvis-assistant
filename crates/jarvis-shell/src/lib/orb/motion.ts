@@ -114,8 +114,9 @@ export function moves(state: OrbState, still: boolean): boolean {
 }
 
 /**
- * The frame at `nowMs`, on the HUD's clock. Its angles are those of `spin`
- * when given (see `advance`), else the time's own, as a capture at `&t=`.
+ * The frame at `nowMs`, on the HUD's clock. Its angles and the time its
+ * pulses and beat read are those of `spin` when given (see `advance`), else
+ * the time's own, as a capture at `&t=`.
  */
 export function frameAt(nowMs: number, { state, level, still }: OrbInput, spin?: Spin): OrbFrame {
   if (still) return stillFrame(state);
@@ -128,26 +129,30 @@ export function frameAt(nowMs: number, { state, level, still }: OrbInput, spin?:
     };
   const period = pulseMs(state);
   const { spectrum, core } = LOOK[state];
+  const ms = spin?.ms ?? nowMs;
   return {
     ticksDeg: spin?.ticksDeg ?? turn(nowMs, TICKS_TURN_MS),
     arcDeg: spin?.arcDeg ?? -turn(nowMs, ARC_TURN_MS[state]),
-    pulse: Array.from({ length: PULSE_GROUP }, (_, i) => pulse(nowMs - i * PULSE_STAGGER_MS, period)),
+    pulse: Array.from({ length: PULSE_GROUP }, (_, i) => pulse(ms - i * PULSE_STAGGER_MS, period)),
     reach: followsLevel(state) === null ? 1 : levelReach(level),
-    scale: state === "speaking" ? 1 + BEAT_SCALE * ease(bounce(nowMs, BEAT_HALF_MS)) : 1,
+    scale: state === "speaking" ? 1 + BEAT_SCALE * ease(bounce(ms, BEAT_HALF_MS)) : 1,
     spectrum,
     core,
   };
 }
 
 /**
- * The orb's angles, carried from one frame to the next: each state turns at
- * its own speed, so angles computed from the time alone would jump at each
- * change of state, and at the first message of the core, which sets the
- * clock from the machine's time to the core's (`CoreClock`, JAR-182).
+ * The orb's angles and time, carried from one frame to the next: each state
+ * turns at its own speed, so angles computed from the time alone would jump
+ * at each change of state, and the pulses at the first message of the core,
+ * which sets the clock from the machine's time to the core's (`CoreClock`,
+ * JAR-182).
  */
 export interface Spin {
   /** The clock's time of these angles. */
   atMs: number;
+  /** The time the pulses and the beat read: the clock's, less its jumps. */
+  ms: number;
   /** Rotation of the outer ticks, in degrees. */
   ticksDeg: number;
   /** Rotation of the arc, in degrees. */
@@ -167,11 +172,12 @@ export function stepMs(fromMs: number, toMs: number): number {
   return step < 0 ? 0 : step > MAX_STEP_MS ? FRAME_MS : step;
 }
 
-/** The angles of `state` at `nowMs` from the time alone: the first frame, as a capture at `&t=`. */
+/** The angles and time of `state` at `nowMs` from the time alone: the first frame, as a capture at `&t=`. */
 export function startSpin(nowMs: number, state: OrbState): Spin {
   const moving = state !== "paused";
   return {
     atMs: nowMs,
+    ms: nowMs,
     ticksDeg: moving ? turn(nowMs, TICKS_TURN_MS) : 0,
     arcDeg: moving ? -turn(nowMs, ARC_TURN_MS[state]) : 0,
   };
@@ -186,6 +192,7 @@ export function advance(spin: Spin, nowMs: number, state: OrbState): Spin {
   if (state === "paused") return { ...spin, atMs: nowMs };
   return {
     atMs: nowMs,
+    ms: spin.ms + step,
     ticksDeg: (spin.ticksDeg + (step * 360) / TICKS_TURN_MS) % 360,
     arcDeg: (spin.arcDeg - (step * 360) / ARC_TURN_MS[state]) % 360,
   };

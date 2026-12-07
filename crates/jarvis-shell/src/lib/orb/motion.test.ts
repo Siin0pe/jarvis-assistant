@@ -97,6 +97,14 @@ describe("the orb's angles from frame to frame (JAR-182)", () => {
     expect(advance(spin, 500, "rest").ticksDeg).toBe(spin.ticksDeg);
   });
 
+  it("keep the pulses' time when the clock jumps", () => {
+    const spin = startSpin(1_000, "listening");
+    const jumped = advance(spin, 1_765_000_012_345, "listening");
+    expect(frameAt(1_765_000_012_345, input("listening"), jumped).pulse).toEqual(
+      frameAt(1_000 + FRAME_MS, input("listening")).pulse,
+    );
+  });
+
   it("stay where they were while paused, and the paused frame keeps them", () => {
     const spin = advance(startSpin(0, "listening"), 5_000, "listening");
     const paused = advance(spin, 5_100, "paused");
