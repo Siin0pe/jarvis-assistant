@@ -12,6 +12,7 @@
   import { HudStore } from "./lib/stores/hud.svelte";
   import MainWindow from "./lib/windows/MainWindow.svelte";
   import OrbWindow from "./lib/windows/OrbWindow.svelte";
+  import { tauriWindowFit } from "./lib/windows/fit";
   import { ORB_WINDOW, currentWindowLabel, tauriWindowSwitch } from "./lib/windows/switch";
   import { Visibility } from "./lib/windows/visibility.svelte";
 
@@ -25,6 +26,7 @@
   const demo = import.meta.env.DEV && new URLSearchParams(location.search).has("demo");
   const label = currentWindowLabel();
   const windows = tauriWindowSwitch();
+  const fit = label === ORB_WINDOW ? tauriWindowFit() : undefined;
 
   let view: View | null = $state(null);
   let live: HudStore | null = $state(null);
@@ -88,6 +90,7 @@
   </main>
 {:else if label === ORB_WINDOW}
   <OrbWindow
+    {fit}
     onopen={() =>
       windows.restore().catch((e: unknown) => console.error("the main window could not be shown", e))}
   />

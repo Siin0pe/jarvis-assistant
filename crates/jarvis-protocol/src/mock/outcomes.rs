@@ -4,7 +4,7 @@
 //! under `fixtures/outcomes/`, named after the command's `type`.
 
 use crate::command::{Command, CommandOutcome, CoreStatus};
-use crate::ids::{ModelProfileId, PlanId, PluginId, SessionId};
+use crate::ids::{ModelProfileId, NoticeId, PlanId, PluginId, SessionId};
 use crate::model::{ModelHealth, ModelProfile, ProfileKind};
 use crate::permission::UserDecision;
 use crate::plugin::{
@@ -108,6 +108,9 @@ pub fn plugin_list() -> CommandOutcome {
 }
 
 /// Every scripted answer, by the `type` of the command it answers.
+/// `notice.dismiss` is accepted as the core accepts it (`jarvis-core`'s
+/// `status.rs`); the notice then closes by the core's `notice.closed`, which
+/// a scripted stream does not send on a click.
 #[must_use]
 pub fn all() -> Vec<(&'static str, CommandOutcome)> {
     vec![
@@ -119,6 +122,13 @@ pub fn all() -> Vec<(&'static str, CommandOutcome)> {
                 plan_id: PlanId::new("plan-1"),
                 decision: UserDecision::AllowOnce,
                 rejected: Vec::new(),
+            }
+            .name(),
+            CommandOutcome::Accepted,
+        ),
+        (
+            Command::NoticeDismiss {
+                id: NoticeId::new("notice-r1"),
             }
             .name(),
             CommandOutcome::Accepted,

@@ -1,0 +1,101 @@
+[
+  {
+    "seq": 1,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "listen.state",
+      "state": "idle"
+    }
+  },
+  {
+    "seq": 2,
+    "tsMs": 10400,
+    "turnId": null,
+    "event": {
+      "type": "notice",
+      "notice": {
+        "id": "notice-r1",
+        "pluginId": "jarvis.reminders",
+        "level": "info",
+        "text": "Rappel : sortir le linge.",
+        "spoken": false,
+        "actions": [
+          {
+            "label": "C'est fait",
+            "tool": "reminders.done",
+            "arguments": {
+              "id": "rem-2"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "seq": 3,
+    "tsMs": 11200,
+    "turnId": null,
+    "event": {
+      "type": "notice",
+      "notice": {
+        "id": "notice-u1",
+        "pluginId": null,
+        "level": "success",
+        "text": "Une mise à jour de Jarvis est prête.",
+        "spoken": false,
+        "actions": []
+      }
+    }
+  },
+  {
+    "seq": 4,
+    "tsMs": 12000,
+    "turnId": null,
+    "event": {
+      "type": "notice",
+      "notice": {
+        "id": "notice-m1",
+        "pluginId": null,
+        "level": "warning",
+        "text": "Le plugin Mail a redémarré après une erreur.",
+        "spoken": false,
+        "actions": []
+      }
+    }
+  },
+  {
+    "seq": 5,
+    "tsMs": 12800,
+    "turnId": null,
+    "event": {
+      "type": "notice",
+      "notice": {
+        "id": "notice-a1",
+        "pluginId": null,
+        "level": "error",
+        "text": "Le plugin Agenda est arrêté : il a planté trois fois de suite.",
+        "spoken": false,
+        "actions": []
+      }
+    }
+  },
+  {
+    "seq": 6,
+    "tsMs": 14000,
+    "turnId": null,
+    "event": {
+      "type": "notice.closed",
+      "id": "notice-r1"
+    }
+  },
+  {
+    "seq": 7,
+    "tsMs": 14900,
+    "turnId": null,
+    "event": {
+      "type": "notice.closed",
+      "id": "notice-m1"
+    }
+  }
+]

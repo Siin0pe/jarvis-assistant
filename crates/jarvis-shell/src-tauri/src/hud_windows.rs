@@ -135,11 +135,17 @@ pub(crate) fn on_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
     }
 }
 
-/// Whether the window `label` may send `command`: the orb only reports
-/// its visibility until the approval card (JAR-19) answers from it; the
-/// main window sends any command.
+/// Whether the window `label` may send `command`: the orb reports its
+/// visibility and closes a notice shown by it (JAR-148), until the approval
+/// card (JAR-19) answers from it; the main window sends any command. A
+/// notice's buttons run a plugin's tool (`tool.run`): they stay in the main
+/// window.
 pub(crate) fn may_send(label: &str, command: &Command) -> bool {
-    label != ORB_WINDOW || matches!(command, Command::HudVisibility { .. })
+    label != ORB_WINDOW
+        || matches!(
+            command,
+            Command::HudVisibility { .. } | Command::NoticeDismiss { .. }
+        )
 }
 
 #[cfg(test)]
@@ -193,9 +199,20 @@ mod tests {
     }
 
     #[test]
-    fn the_orb_only_reports_its_visibility() {
+    fn the_orb_only_reports_its_visibility_and_closes_notices() {
         let visibility = Command::HudVisibility { visible: true };
         assert!(may_send(ORB_WINDOW, &visibility));
+        let dismiss = Command::NoticeDismiss {
+            id: jarvis_protocol::NoticeId::new("notice-1"),
+        };
+        assert!(may_send(ORB_WINDOW, &dismiss));
+        let run = Command::ToolRun {
+            plugin_id: jarvis_protocol::PluginId::new("jarvis.reminders"),
+            tool: "reminders.done".into(),
+            arguments: serde_json::json!({ "id": "rem-1" }),
+            label: "C'est fait".into(),
+        };
+        assert!(!may_send(ORB_WINDOW, &run));
         assert!(!may_send(ORB_WINDOW, &Command::Status));
         assert!(!may_send(ORB_WINDOW, &Command::SpeechStop));
         assert!(may_send(MAIN_WINDOW, &Command::Status));
