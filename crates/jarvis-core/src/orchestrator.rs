@@ -34,6 +34,7 @@ mod wait;
 pub use config::OrchestratorConfig;
 pub use ports::{Cards, OrchestratorPorts, Profiles, SpokenAnswer};
 use state::Shared;
+pub use state::TurnMeasures;
 
 /// Conducts the turns of one session.
 ///
@@ -190,6 +191,13 @@ impl Orchestrator {
     /// The model profile the next turn runs on (`status`).
     pub fn active_profile(&self) -> ModelProfileId {
         self.profiles.active().name
+    }
+
+    /// The last measures of the turns (`telemetry.tick`), the context as
+    /// held by the active profile's model.
+    pub fn measures(&self) -> TurnMeasures {
+        let profile = self.profiles.active();
+        self.shared.lock().measures(&profile)
     }
 
     /// The session so far: its turns, the running one included.

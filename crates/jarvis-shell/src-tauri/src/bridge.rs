@@ -3,7 +3,8 @@
 //!
 //! The HUD's commands (JAR-138): one Tauri command, `command`, takes a
 //! [`Command`] and gives the service that owns it, in this order:
-//! [`Jarvis`] (`status`, the orchestrator's, then the permission gate's),
+//! [`Jarvis`] (`status`, the orchestrator's, the permission gate's, then
+//! `hud.visibility`),
 //! then the [`ShortcutService`]. A command that no service handles yet is
 //! refused with [`CommandError::Unavailable`], never answered with a
 //! pretended success.
