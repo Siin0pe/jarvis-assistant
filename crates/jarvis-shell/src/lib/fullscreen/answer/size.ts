@@ -1,7 +1,7 @@
 // How large the full screen writes an answer (JAR-185). The mockup writes
 // it at 25 px on two lines of 820 px; a longer answer is written smaller,
-// three lines and a half then shown, so more of it reads without
-// scrolling. The size follows the words received: it changes once, when
+// about three lines in the same box, so more of it reads without
+// scrolling and the box never grows over the footer. The size follows the words received: it changes once, when
 // they pass what two lines hold, the text easing to its new size.
 
 /**

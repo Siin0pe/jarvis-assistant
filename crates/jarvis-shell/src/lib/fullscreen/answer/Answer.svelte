@@ -147,11 +147,11 @@
      is more, and the wheel and the keyboard still scroll. */
   .answer {
     --size: var(--text-answer);
-    --lines: 2.5;
     --line: calc(var(--leading-answer) * var(--size));
     /* `size.ts` counts what two lines of this width hold. */
     max-width: 820px;
-    max-height: calc(var(--lines) * var(--line));
+    /* The mockup's box, whatever the size: it never grows over the footer. */
+    max-height: calc(2.5 * var(--leading-answer) * var(--text-answer));
     overflow-y: auto;
     scrollbar-width: none;
     /* Words above the top, or below the bottom, are cut by a fade, not a
@@ -166,10 +166,9 @@
     display: none;
   }
 
-  /* A long answer: smaller, three lines and a half. */
+  /* A long answer: smaller, so about three lines fit in the same box. */
   .answer.compact {
     --size: var(--text-subtitle);
-    --lines: 3.5;
   }
 
   .answer:focus-visible {
