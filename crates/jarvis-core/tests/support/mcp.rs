@@ -7,8 +7,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    EngineError, McpExit, McpLauncher, McpServerSpec, McpSession, NoticeSender, PluginId,
-    PluginStore, StoreError, ToolCall, ToolContent, ToolResult, ToolSpec, TurnId,
+    EngineError, McpLauncher, McpServerSpec, McpSession, NoticeSender, PluginId, PluginStore,
+    ProcessExit, StoreError, ToolCall, ToolContent, ToolResult, ToolSpec, TurnId,
 };
 use parking_lot::Mutex;
 use serde_json::json;
@@ -25,7 +25,7 @@ pub(crate) struct FakeLauncher {
     /// Starts that never end, by command.
     pub(crate) hang: Mutex<Vec<String>>,
     /// The running sessions' crash switches, by command.
-    crash: Mutex<HashMap<String, watch::Sender<Option<McpExit>>>>,
+    crash: Mutex<HashMap<String, watch::Sender<Option<ProcessExit>>>>,
     /// The notice channel of the latest start.
     pub(crate) notices: Mutex<Option<NoticeSender>>,
     pub(crate) starts: AtomicUsize,
@@ -48,7 +48,7 @@ impl FakeLauncher {
     pub(crate) fn crash(&self, command: &str, line: &str) {
         let crash = self.crash.lock().get(command).cloned();
         let crash = crash.expect("no running server");
-        crash.send_replace(Some(McpExit {
+        crash.send_replace(Some(ProcessExit {
             status: "exit status: 3".to_owned(),
             last_error_line: Some(line.to_owned()),
         }));
@@ -119,7 +119,7 @@ impl McpLauncher for FakeLauncher {
 
 struct FakeSession {
     tools: Vec<ToolSpec>,
-    exit: watch::Receiver<Option<McpExit>>,
+    exit: watch::Receiver<Option<ProcessExit>>,
     stopped: CancellationToken,
     stops: Arc<AtomicUsize>,
 }
@@ -146,10 +146,10 @@ impl McpSession for FakeSession {
         }
     }
 
-    async fn stopped(&self) -> McpExit {
+    async fn stopped(&self) -> ProcessExit {
         let mut exit = self.exit.clone();
         tokio::select! {
-            () = self.stopped.cancelled() => McpExit {
+            () = self.stopped.cancelled() => ProcessExit {
                 status: "stopped".to_owned(),
                 last_error_line: None,
             },

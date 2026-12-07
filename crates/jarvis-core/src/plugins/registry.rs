@@ -7,8 +7,8 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use futures::future::{self, Either};
 use jarvis_protocol::{
-    CORE_TOOLS, EngineError, McpExit, McpLauncher, McpSession, PluginEngineSpec, PluginId,
-    PluginNoticeMessage, ToolCall, ToolContent, ToolResult, TurnId,
+    CORE_TOOLS, EngineError, McpLauncher, McpSession, PluginEngineSpec, PluginId,
+    PluginNoticeMessage, ProcessExit, ToolCall, ToolContent, ToolResult, TurnId,
 };
 use parking_lot::{Mutex, RwLock};
 use tokio::sync::mpsc;
@@ -86,7 +86,7 @@ impl ToolRegistry {
     /// an exit, a closed connection) and says how. `None` once the plugin
     /// is unregistered, or when it is not registered: a stop that was asked
     /// for is not a crash.
-    pub async fn stopped(&self, plugin_id: &PluginId) -> Option<McpExit> {
+    pub async fn stopped(&self, plugin_id: &PluginId) -> Option<ProcessExit> {
         let hosted = self.plugins.read().get(plugin_id).cloned()?;
         if hosted.sessions.is_empty() {
             hosted.removed.cancelled().await;
