@@ -65,22 +65,46 @@ export default [
     mockup: { board: "05-popups-web-ecran-fichiers.png", x: 0, y: 0, width: 1223, height: 764 },
     tickets: ["JAR-161"],
   },
+  // « Regarder l'écran » (JAR-162): Jarvis looking (the scan line over the
+  // area, the toolbar busy), then the answer card at rest beside its
+  // mockup; the GIF runs `SCREEN_TIMELINE`: the marching ants, « Regarder »,
+  // one sweep of the scan line, the card's entry.
   {
     name: "popup-screen",
-    title: "Cadre de popup, près de l'orbe : écran regardé (?demo=popup_screen)",
+    title: "Regarder l'écran : la zone, la barre et la réponse (?demo=popup_screen)",
     demo: "popup_screen",
-    t: 1500,
+    t: 4400,
     mockup: { board: "05-popups-web-ecran-fichiers.png", x: 0, y: 776, width: 1223, height: 764 },
-    tickets: ["JAR-160"],
+    animation: { fromMs: 0, durationMs: 4400, fps: 20 },
+    tickets: ["JAR-160", "JAR-162"],
   },
   {
+    name: "popup-screen-looking",
+    title: "Regarder l'écran : Jarvis regarde, la ligne de scan passe (?demo=popup_screen)",
+    demo: "popup_screen",
+    t: 2000,
+    mockup: { board: "05-popups-web-ecran-fichiers.png", x: 0, y: 776, width: 1223, height: 764 },
+    tickets: ["JAR-162"],
+  },
+  // « Fichier modifié » (JAR-162): at rest once its lines are in, beside its
+  // mockup, then undone; the GIF runs `FILE_TIMELINE`: the entry, the lines'
+  // flash, « Annuler la modification », the diff folding back, the close.
+  {
     name: "popup-file",
-    title: "Cadre de popup, près de l'orbe : fichier modifié (?demo=popup_file)",
+    title: "Fichier modifié : le diff et ses actions (?demo=popup_file)",
     demo: "popup_file",
-    t: 1500,
+    t: 2700,
     mockup: { board: "05-popups-web-ecran-fichiers.png", x: 0, y: 1552, width: 1223, height: 764 },
-    animation: { fromMs: 0, durationMs: 3600, fps: 20 },
-    tickets: ["JAR-160"],
+    animation: { fromMs: 0, durationMs: 6000, fps: 15 },
+    tickets: ["JAR-160", "JAR-162"],
+  },
+  {
+    name: "popup-file-undone",
+    title: "Fichier modifié : la modification annulée (?demo=popup_file)",
+    demo: "popup_file",
+    t: 4400,
+    mockup: { board: "05-popups-web-ecran-fichiers.png", x: 0, y: 1552, width: 1223, height: 764 },
+    tickets: ["JAR-162"],
   },
   {
     name: "popup-email",

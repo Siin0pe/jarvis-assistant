@@ -11,6 +11,8 @@ import type { ProfileKind } from "./protocol/ProfileKind";
 import type { ShortcutState } from "./protocol/ShortcutState";
 import type { Decision } from "./protocol/Decision";
 import type { ValidationMode } from "./protocol/ValidationMode";
+import type { DiffLineKind } from "./popups/file/change";
+import type { LookMode } from "./popups/screen/look";
 
 /** The states a status badge names. */
 export type BadgeState = "active" | "ready" | "waiting" | "working";
@@ -176,6 +178,51 @@ export const texts = {
       /** JAR-169's `only_query_sent`. */
       privacy:
         "Seule la recherche est sortie de cet ordinateur, vers le service de recherche. La réponse a été écrite en local.",
+    },
+    /** « Regarder l'écran » (`PopupEcran`, JAR-162). */
+    screen: {
+      /** The toolbar, read by a screen reader. */
+      toolbar: "Zone à regarder",
+      modes: {
+        zone: "Zone",
+        window: "Fenêtre",
+        screen: "Écran entier",
+      } satisfies Record<LookMode, string>,
+      look: "Regarder",
+      /** The look button while Jarvis looks. */
+      looking: "Jarvis regarde…",
+      /** The selection, read by a screen reader while Jarvis looks. */
+      lookingArea: "Jarvis regarde la zone choisie.",
+      privacy: "Image analysée sur cet ordinateur, non enregistrée.",
+      save: "Enregistrer l'image",
+      lookElsewhere: "Regarder ailleurs",
+    },
+    /** « Fichier modifié » (`PopupFichier`, JAR-162). */
+    file: {
+      title: (file: string) => `Jarvis a modifié ${file}`,
+      /** Where and when: « Dans ~/projets/api, il y a quelques secondes ». */
+      subtitle: (folder: string, since: string) => `Dans ${folder}, ${since}`,
+      since: {
+        seconds: "il y a quelques secondes",
+        minute: "il y a une minute",
+        minutes: (n: number) => `il y a ${n} minutes`,
+        hour: "il y a une heure",
+        hours: (n: number) => `il y a ${n} heures`,
+      },
+      /** The diff, read by a screen reader. */
+      diff: "Lignes modifiées",
+      /** Each line's kind, read by a screen reader (the colors and the sign show it). */
+      kinds: {
+        kept: "inchangée",
+        removed: "retirée",
+        added: "ajoutée",
+      } satisfies Record<DiffLineKind, string>,
+      line: (n: number) => `ligne ${n}`,
+      undo: "Annuler la modification",
+      undoing: "Annulation…",
+      undone: (file: string) => `Modification annulée : ${file} a retrouvé sa version d'avant.`,
+      open: "Ouvrir le fichier",
+      privacy: "La modification reste annulable un moment, et une copie de l'ancienne version est gardée.",
     },
   },
   /** The reduced window's status bubble (JAR-148): what Jarvis is doing. */

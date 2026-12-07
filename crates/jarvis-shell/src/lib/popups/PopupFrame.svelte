@@ -35,6 +35,12 @@
     width?: number;
     /** The heading, which also names the dialog. */
     title: string;
+    /**
+     * How the heading reads: a `title` (« Jarvis a modifié jest.config.js »),
+     * or the user's `question` the content answers (`PopupEcran`: smaller,
+     * muted, so the answer under it leads).
+     */
+    tone?: "title" | "question";
     /** A line under the heading: where, when, what was asked. */
     subtitle?: string;
     /** Where the data went, said at the bottom (« Image analysée sur cet ordinateur, non enregistrée. »). */
@@ -53,7 +59,8 @@
     children: Snippet;
   }
 
-  let { placement, width = 440, title, subtitle, privacy, motion, onclose, badge, aside, children }: Props = $props();
+  let { placement, width = 440, title, tone = "title", subtitle, privacy, motion, onclose, badge, aside, children }: Props =
+    $props();
   const split = $derived(placement === "center" && aside !== undefined);
   const id = $props.id();
 
@@ -92,7 +99,6 @@
     event.preventDefault();
     onclose();
   }
-
 </script>
 
 {#snippet close()}
@@ -111,7 +117,7 @@
   <div class="heading">
     <div class="title">
       {@render badge?.()}
-      <h2 id="{id}-title" tabindex="-1">{title}</h2>
+      <h2 id="{id}-title" class:question={tone === "question"} tabindex="-1">{title}</h2>
     </div>
     {#if subtitle}
       <p class="subtitle">{subtitle}</p>
@@ -306,6 +312,15 @@
     font-weight: var(--weight-semibold);
     letter-spacing: var(--tracking-title);
     line-height: var(--leading-title);
+  }
+
+  /* `PopupEcran`'s « Qu'est-ce qui cloche sur ce graphique ? ». */
+  h2.question {
+    font-size: var(--text-body);
+    font-weight: var(--weight-medium);
+    letter-spacing: normal;
+    line-height: var(--leading-body);
+    color: var(--color-text-muted);
   }
 
   /* Focused by the frame to announce it, not to be acted on: no ring. */
