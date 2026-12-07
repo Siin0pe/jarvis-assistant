@@ -64,6 +64,10 @@ export const texts = {
     context: "Contexte",
     units: { gigabytes: "Go", tokensPerSecond: "tokens/s" },
   },
+  bridge: {
+    /** Shown when the core's event feed does not open, before its reason. */
+    feedFailed: "Le flux d'événements du cœur ne s'ouvre pas :",
+  },
   nav: {
     /** The full screen's button that hides it for the orb. */
     reduce: "Réduire",
@@ -575,6 +579,8 @@ export const coreTexts = {
   latency: { before: "Jarvis répond", unit: "s", after: "avant le premier mot" },
   /** The core's name for assistive technologies. */
   label: "État de Jarvis",
+  /** Under the core when the system asks for less motion (ENF-07, JAR-180). */
+  stillMotion: "Animations figées : le système demande moins de mouvement",
 } as const;
 
 /** The full screen's panels (JAR-144). */
