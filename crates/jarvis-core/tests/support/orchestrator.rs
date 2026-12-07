@@ -22,7 +22,7 @@ use jarvis_core::{
 use jarvis_protocol::mock::{MockSessionStore, MockSettingsStore, MockVoiceLink};
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Engine, EngineError, EngineEvent, Event, EventEnvelope,
-    Lang, ListenState, ModelProfile, ModelProfileId, PluginEngineSpec, PluginId,
+    Lang, ListenState, ModelProfile, ModelProfileId, PermissionRequest, PluginEngineSpec, PluginId,
     PluginNoticeMessage, TurnContext, TurnId, TurnStatus, UserDecision, UserInput, VoiceEvent,
     VoiceLink,
 };
@@ -470,6 +470,8 @@ impl Profiles for FakeProfiles {
 pub(crate) struct FakeCards {
     open: Mutex<Option<TurnId>>,
     decided: Mutex<Vec<(TurnId, UserDecision)>>,
+    /// What `pending` gives.
+    pub(crate) pending: Mutex<Vec<PermissionRequest>>,
 }
 
 impl FakeCards {
@@ -493,5 +495,9 @@ impl Cards for FakeCards {
         *open = None;
         self.decided.lock().push((turn_id.clone(), decision));
         SpokenAnswer::Decided
+    }
+
+    fn pending(&self) -> Vec<PermissionRequest> {
+        self.pending.lock().clone()
     }
 }

@@ -19,7 +19,7 @@ use std::sync::Arc;
 use arc_swap::ArcSwap;
 use async_trait::async_trait;
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Event, NoticeLevel, PermissionReason,
+    Command, CommandError, CommandOutcome, Event, NoticeLevel, PermissionReason, PermissionRequest,
     PermissionSettings, PermissionStore, PlanId, PlannedCall, PluginId, ToolCall, ToolCallId,
     ToolPlan, ToolPolicy, TurnId, UserDecision,
 };
@@ -327,6 +327,11 @@ impl PermissionGate {
 impl Cards for PermissionGate {
     fn decide_open(&self, turn_id: &TurnId, decision: UserDecision) -> SpokenAnswer {
         self.inner.open.decide_spoken(turn_id, decision)
+    }
+
+    /// A HUD that reloads shows these cards again.
+    fn pending(&self) -> Vec<PermissionRequest> {
+        self.inner.open.pending()
     }
 }
 

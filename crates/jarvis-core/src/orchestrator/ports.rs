@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    CommandError, Engine, ModelProfile, ModelProfileId, SettingsStore, TurnId, UserDecision,
-    VoiceLink,
+    CommandError, Engine, ModelProfile, ModelProfileId, PermissionRequest, SettingsStore, TurnId,
+    UserDecision, VoiceLink,
 };
 
 use crate::clock::Clock;
@@ -71,6 +71,8 @@ pub trait Cards: Send + Sync {
     /// Answers the open card of `turn_id` with `decision`, for every call it
     /// shows: the calls run exactly as the card showed them, none rejected.
     fn decide_open(&self, turn_id: &TurnId, decision: UserDecision) -> SpokenAnswer;
+    /// The cards waiting for an answer, as announced (`status`).
+    fn pending(&self) -> Vec<PermissionRequest>;
 }
 
 /// What a spoken answer did to a card ([`Cards::decide_open`]).

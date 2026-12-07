@@ -253,6 +253,7 @@ Worked examples of each rule (errors, docs, ts-rs types, untrusted input, logs, 
 
 ## Tauri and HUD rules
 
+- Declare every app command in the app manifest of `src-tauri/build.rs` (`AppManifest::commands`) and grant it by name in `capabilities/` (`allow-command`): without a manifest, Tauri checks no app command sent by local content against the capabilities (tauri 2.13, `webview/mod.rs`), so every window reaches every command. The HUD has one command, `command`; a new need is a protocol `Command`, not a new Tauri command (JAR-138).
 - Keep an explicit CSP in `tauri.conf.json`; never set `"csp": null` to silence an error. Keep `"capabilities"` listed, and give a new Tauri plugin only the permission it needs, never a wildcard ([Tauri security](https://v2.tauri.app/security/)).
 - The HUD only displays: state comes from core events, actions go back as commands. No business logic in Svelte ([ADR-0005](docs/decisions/ADR-0005-hud-svelte-vite.md)).
 - Svelte 5 runes (`$state`, `$derived`, `$effect`); TypeScript strict; import protocol types from `src/lib/protocol/`, never redeclare them.

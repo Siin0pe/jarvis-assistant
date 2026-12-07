@@ -52,9 +52,10 @@ model: ModelHealth,
  */
 theme: PluginId | null, 
 /**
- * Voice chain state.
+ * Voice chain state; `None` until the voice reported one, while it
+ * starts.
  */
-voice: VoiceHealth, 
+voice: VoiceHealth | null, 
 /**
  * Where the update stands.
  */

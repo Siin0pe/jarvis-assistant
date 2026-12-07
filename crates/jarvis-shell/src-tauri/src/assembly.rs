@@ -18,14 +18,14 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use anyhow::{Context, bail};
 use jarvis_core::{
     AgentLoop, Clock, EventBus, ListenTimeouts, NoPlugins, Orchestrator, OrchestratorConfig,
-    OrchestratorPorts, PermissionGate, ProfileManager, Profiles, SessionManager,
+    OrchestratorPorts, PermissionGate, ProfileManager, Profiles, SessionManager, StatusBoard,
 };
 use jarvis_model::{
     LaunchSpec, Launcher, LlamaClient, LlamaServerConfig, LlamaServerManager, LocalModel,
 };
 use jarvis_protocol::{
-    CoreSettings, ModelServer, PermissionSettings, ProfileStore, SettingsStore, ValidationMode,
-    VoiceLink,
+    Command, CommandOutcome, CoreSettings, ModelServer, PermissionSettings, ProfileStore,
+    SettingsStore, ValidationMode, VoiceLink,
 };
 use jarvis_storage::{
     Config, ConfigPermissions, ConfigStore, DataDir, HistoryStore, load_permissions,
@@ -71,6 +71,8 @@ pub struct Jarvis {
     /// The conversations, recorded in `jarvis.db`.
     sessions: Arc<SessionManager>,
     voice: Arc<VoiceServiceClient>,
+    /// Answers `status`.
+    status: StatusBoard,
 }
 
 impl std::fmt::Debug for Jarvis {
@@ -181,7 +183,13 @@ impl Jarvis {
                 listen: ListenTimeouts::from(&settings),
             },
         ));
+        let status = StatusBoard::new(
+            &bus,
+            Arc::clone(&orchestrator),
+            Arc::new(permissions.clone()),
+        );
         Ok(Self {
+            status,
             orchestrator,
             settings,
             store,
@@ -220,6 +228,26 @@ impl Jarvis {
         &self.permissions
     }
 
+    /// Handles `command` if a service of the core owns it, in this order:
+    /// `status`, then the orchestrator's commands, then the permission
+    /// gate's (`permission.*`); otherwise gives it back, for the shell's own
+    /// services (the shortcuts, JAR-138).
+    ///
+    /// # Errors
+    ///
+    /// The command itself, when no service of the core handles it.
+    pub async fn handle(&self, command: Command) -> Result<CommandOutcome, Command> {
+        let command = match self.status.try_handle(command) {
+            Ok(outcome) => return Ok(outcome),
+            Err(command) => command,
+        };
+        let command = match self.orchestrator.try_handle(command).await {
+            Ok(outcome) => return Ok(outcome),
+            Err(command) => command,
+        };
+        self.permissions.try_handle(command).await
+    }
+
     /// The event bus: the HUD subscribes to it (JAR-17).
     #[must_use]
     pub fn bus(&self) -> &EventBus {
@@ -238,7 +266,9 @@ impl Jarvis {
     ///
     /// When the model server does not start; its state is `down` then.
     pub async fn start(&self) -> anyhow::Result<()> {
-        // The relays run as long as the server and the voice publish.
+        // The relays run as long as the server and the voice publish, and
+        // `status` follows the bus as long as it lives.
+        drop(self.status.follow());
         drop(self.orchestrator.relay_model_health(self.server.as_ref()));
         drop(self.orchestrator.listen());
         let (_voice, model) = tokio::join!(self.voice.start(&self.settings), self.profiles.start());

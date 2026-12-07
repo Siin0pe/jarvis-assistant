@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use jarvis_protocol::{
     HistoryCursor, HistoryPage, HistoryQuery, ModelProfileId, PageSize, Session, SessionHead,
-    SessionId, SessionStore, StoreError, Turn, TurnId,
+    SessionId, SessionStore, StoreError, Turn, TurnId, TurnStatus,
 };
 use parking_lot::Mutex;
 use tokio::sync::watch;
@@ -78,6 +78,25 @@ impl OpenSession {
             .rev()
             .find(|turn| !turn.output.trim().is_empty())
             .cloned()
+    }
+
+    /// The turn not ended yet, if any: the last one, while it runs or waits
+    /// on a card.
+    pub(crate) fn running(&self) -> Option<&TurnId> {
+        self.turns
+            .last()
+            .filter(|turn| {
+                matches!(
+                    turn.status,
+                    TurnStatus::Running | TurnStatus::WaitingPermission
+                )
+            })
+            .map(|turn| &turn.id)
+    }
+
+    /// Whether the conversation has a turn yet: an empty one is not shown.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.turns.is_empty()
     }
 
     /// Whether a turn answered something yet.

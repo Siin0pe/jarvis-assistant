@@ -250,6 +250,53 @@ pub enum Command {
     },
 }
 
+impl Command {
+    /// The command's `type` on the wire, as `memory.list`: names a command
+    /// in an error or a log line without its arguments, which may hold
+    /// what the user typed.
+    #[must_use]
+    pub const fn name(&self) -> &'static str {
+        match self {
+            Self::Status => "status",
+            Self::TurnSubmit { .. } => "turn.submit",
+            Self::TurnInterrupt { .. } => "turn.interrupt",
+            Self::PermissionDecide { .. } => "permission.decide",
+            Self::ProfileList => "profile.list",
+            Self::ProfileSelect { .. } => "profile.select",
+            Self::PluginList => "plugin.list",
+            Self::PluginEnable { .. } => "plugin.enable",
+            Self::PluginDisable { .. } => "plugin.disable",
+            Self::ListenWake => "listen.wake",
+            Self::ListenPause => "listen.pause",
+            Self::ListenStop => "listen.stop",
+            Self::MemoryList => "memory.list",
+            Self::MemoryForget { .. } => "memory.forget",
+            Self::MemoryClear => "memory.clear",
+            Self::VoiceSetMode { .. } => "voice.set_mode",
+            Self::VoicePtt { .. } => "voice.ptt",
+            Self::ToolRun { .. } => "tool.run",
+            Self::PluginSettings { .. } => "plugin.settings",
+            Self::PluginConfigure { .. } => "plugin.configure",
+            Self::ThemeSelect { .. } => "theme.select",
+            Self::NoticeDismiss { .. } => "notice.dismiss",
+            Self::SettingsGet => "settings.get",
+            Self::SettingsUpdate { .. } => "settings.update",
+            Self::AudioDevices => "audio.devices",
+            Self::UpdateCheck => "update.check",
+            Self::UpdateInstall => "update.install",
+            Self::HudVisibility { .. } => "hud.visibility",
+            Self::SpeechStop => "speech.stop",
+            Self::VoiceOutput { .. } => "voice.output",
+            Self::HistoryList { .. } => "history.list",
+            Self::HistoryGet { .. } => "history.get",
+            Self::PermissionSettings => "permission.settings",
+            Self::PermissionUpdate { .. } => "permission.update",
+            Self::ShortcutList => "shortcut.list",
+            Self::ShortcutSet { .. } => "shortcut.set",
+        }
+    }
+}
+
 /// The core's answer to a command.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(
@@ -436,6 +483,14 @@ pub enum CommandError {
     /// The model server is not ready (starting, down): see `model.health`.
     #[error("the model is not ready")]
     ModelUnavailable,
+    /// No service of the core handles this command yet: its feature is
+    /// still to build (memory JAR-10, plugins JAR-7, settings, updates
+    /// JAR-36). Never a pretended success.
+    #[error("{command} is not available yet")]
+    Unavailable {
+        /// The command's `type`, as `memory.list`.
+        command: String,
+    },
     /// The client speaks another protocol version.
     #[error("protocol version {got}, expected {expected}")]
     VersionMismatch {
@@ -469,8 +524,9 @@ pub struct CoreStatus {
     pub model: ModelHealth,
     /// Plugin whose theme is used, `None` for the Jarvis theme.
     pub theme: Option<PluginId>,
-    /// Voice chain state.
-    pub voice: VoiceHealth,
+    /// Voice chain state; `None` until the voice reported one, while it
+    /// starts.
+    pub voice: Option<VoiceHealth>,
     /// Where the update stands.
     pub update: UpdateState,
     /// Notices shown and not yet dismissed.
