@@ -33,6 +33,12 @@
     placement: PopupPlacement;
     /** The card's width in px, for `orb` and `side`; `center` takes the screen's. */
     width?: number;
+    /** For `side`: px from the top of the screen, to stack a second card under the first. */
+    top?: number;
+    /** For `side`: the brackets on four corners, or two (top left, bottom right). */
+    corners?: "four" | "two";
+    /** A short accent line above the heading, naming what speaks (« Documents Office »). */
+    eyebrow?: string;
     /** The heading, which also names the dialog. */
     title: string;
     /**
@@ -59,8 +65,22 @@
     children: Snippet;
   }
 
-  let { placement, width = 440, title, tone = "title", subtitle, privacy, motion, onclose, badge, aside, children }: Props =
-    $props();
+  let {
+    placement,
+    width = 440,
+    top = 48,
+    corners = "four",
+    eyebrow,
+    title,
+    tone = "title",
+    subtitle,
+    privacy,
+    motion,
+    onclose,
+    badge,
+    aside,
+    children,
+  }: Props = $props();
   const split = $derived(placement === "center" && aside !== undefined);
   const id = $props.id();
 
@@ -115,6 +135,9 @@
 
 {#snippet heading()}
   <div class="heading">
+    {#if eyebrow}
+      <p class="eyebrow">{eyebrow}</p>
+    {/if}
     <div class="title">
       {@render badge?.()}
       <h2 id="{id}-title" class:question={tone === "question"} tabindex="-1">{title}</h2>
@@ -132,6 +155,7 @@
   aria-describedby={privacy ? `${id}-privacy` : undefined}
   style:--popup-opacity={motion.opacity}
   style:--popup-width={placement === "center" ? undefined : `${width}px`}
+  style:--popup-top={placement === "side" ? `${top}px` : undefined}
   style:transform="translateY({motion.offsetPx}px)"
   use:present={placement === "center"}
   {onkeydown}
@@ -159,7 +183,7 @@
     </section>
   {:else}
     {#if placement === "side"}
-      <Corners />
+      <Corners count={corners} />
     {/if}
     <header>
       {@render heading()}
@@ -230,9 +254,9 @@
   }
 
   .side {
-    inset: 48px 56px auto auto;
+    inset: var(--popup-top) 56px auto auto;
     width: min(var(--popup-width), calc(100vw - 2 * 56px));
-    max-height: calc(100vh - 2 * 48px);
+    max-height: calc(100vh - var(--popup-top) - 48px);
     padding: 22px var(--space-24);
     border-radius: 0;
     background: var(--color-scrim);
@@ -326,6 +350,15 @@
   /* Focused by the frame to announce it, not to be acted on: no ring. */
   h2:focus {
     outline: none;
+  }
+
+  /* The Office cards' « Documents Office »: condensed, in the accent. */
+  .eyebrow {
+    margin: 0 0 var(--space-6);
+    font-family: var(--font-condensed);
+    font-size: var(--text-small);
+    letter-spacing: var(--tracking-condensed);
+    color: var(--color-accent);
   }
 
   .subtitle {

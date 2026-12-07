@@ -48,6 +48,15 @@ describe("PopupFrame", () => {
     expect(dialog.lastElementChild).toBe(privacy);
   });
 
+  it("puts the eyebrow above the heading, and a side card at the top asked for", () => {
+    const root = frame({ placement: "side", top: 470, corners: "two", eyebrow: "Documents Office" });
+    const heading = find(root, "h2");
+    expect(heading.previousElementSibling?.textContent).toBe("Documents Office");
+    const dialog = find<HTMLDialogElement>(root, "dialog");
+    expect(dialog.style.getPropertyValue("--popup-top")).toBe("470px");
+    expect(dialog.querySelectorAll(".corner")).toHaveLength(2);
+  });
+
   it("has no description without a privacy line", () => {
     expect(find(frame(), "dialog").hasAttribute("aria-describedby")).toBe(false);
   });

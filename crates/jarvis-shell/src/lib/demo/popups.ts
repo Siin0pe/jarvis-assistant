@@ -20,25 +20,11 @@ export interface PopupSample {
   ticket: string;
 }
 
-/** The surfaces of `Popup*.dc.html`, by `?demo=popup_<name>`. */
-export const popupSamples = {
-  // PopupEmail: the template to complete.
-  email: {
-    placement: "center",
-    title: "Modèle d'e-mail : Retard de livraison",
-    privacy: "Jarvis n'envoie rien : le message s'ouvre dans ta messagerie.",
-    ticket: "JAR-163",
-  },
-  // PopupOffice: the tracked changes, beside Word; the mockup has no
-  // privacy line, and the frame shows none.
-  office: {
-    placement: "side",
-    width: 448,
-    title: "3 modifications dans Rapport T4.docx",
-    subtitle: "En suivi des modifications. Mise en forme d'origine conservée.",
-    ticket: "JAR-163",
-  },
-} satisfies Record<string, PopupSample>;
+/**
+ * The surfaces drawn by the frame alone, from their sample: none since
+ * JAR-161 to JAR-163 gave each surface a page of its own.
+ */
+export const popupSamples: Partial<Record<string, PopupSample>> = {};
 
 /**
  * A surface of the demo: one drawn by the frame alone from its sample, or
