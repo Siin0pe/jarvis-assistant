@@ -1,0 +1,24 @@
+{
+  "status": "status",
+  "core": {
+    "listen": "idle",
+    "voiceMode": "listen",
+    "voiceOutput": true,
+    "sessionId": "019af3c2-5d10-7c4e-9b1a-3f2e8d6c4b20",
+    "activeTurn": null,
+    "pendingRequests": [],
+    "profile": "standard",
+    "model": {
+      "state": "ready"
+    },
+    "theme": null,
+    "voice": {
+      "state": "ready"
+    },
+    "update": {
+      "phase": "up_to_date",
+      "checkedAtMs": null
+    },
+    "notices": []
+  }
+}

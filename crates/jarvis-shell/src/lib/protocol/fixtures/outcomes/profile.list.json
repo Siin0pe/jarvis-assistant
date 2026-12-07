@@ -1,0 +1,15 @@
+{
+  "status": "profiles",
+  "profiles": [
+    {
+      "name": "standard",
+      "kind": "standard",
+      "baseUrl": "http://127.0.0.1:8080",
+      "model": "Qwen3.8-27B-Q4_K_M.gguf",
+      "mmproj": null,
+      "ctxSize": 32768,
+      "local": true
+    }
+  ],
+  "active": "standard"
+}
