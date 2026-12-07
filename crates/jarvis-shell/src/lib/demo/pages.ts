@@ -9,6 +9,7 @@ import ComponentsPage from "./ComponentsPage.svelte";
 import DiagnosticDemo from "./DiagnosticDemo.svelte";
 import FullscreenDemo from "./FullscreenDemo.svelte";
 import EdgesDemo from "./EdgesDemo.svelte";
+import HistoryDemo from "./HistoryDemo.svelte";
 import NavigationDemo from "./NavigationDemo.svelte";
 import PopupsDemo from "./PopupsDemo.svelte";
 import { popupSamples } from "./popups";
@@ -75,4 +76,8 @@ export const demoPages: Partial<Record<string, Component>> = {
   card_orb_untrusted: ApprovalDemo,
   card_orb_delete: ApprovalDemo,
   card_fullscreen: ApprovalDemo,
+  // The history, its empty and unreadable states (JAR-156).
+  history: HistoryDemo,
+  history_empty: HistoryDemo,
+  history_unavailable: HistoryDemo,
 };

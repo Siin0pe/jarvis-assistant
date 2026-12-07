@@ -1,0 +1,75 @@
+// The conversation open in the history (JAR-156), read by `history.get`,
+// and whether its model ran on this computer, read from `profile.list`.
+// Opening another conversation drops the late answer of the previous one.
+
+import type { Send } from "../bridge/send";
+import type { ModelProfile } from "../protocol/ModelProfile";
+import type { Session } from "../protocol/Session";
+import type { SessionId } from "../protocol/SessionId";
+
+/** Why the conversation could not be shown. */
+export type SessionFailure =
+  /** The core has no such session any more (`unknown_session`). */
+  | "unknown"
+  /** The core cannot read its store (`history_unavailable`). */
+  | "unavailable"
+  /** Any other refusal, or no core to ask. */
+  | "failed";
+
+/** The conversation open, and the profiles that tell where its model ran. */
+export class SessionReader {
+  /** The conversation asked for; `null` before the first. */
+  selected: SessionId | null = $state(null);
+  /** The conversation read; `null` while it loads or when it could not be. */
+  session: Session | null = $state(null);
+  loading = $state(false);
+  failure: SessionFailure | null = $state(null);
+  /** The profiles Jarvis knows; `null` until read, or when they could not be. */
+  profiles: ModelProfile[] | null = $state(null);
+  #opened = 0;
+
+  constructor(private readonly send: Send) {}
+
+  /** Reads the conversation `id` and shows it. */
+  async open(id: SessionId): Promise<void> {
+    const opened = ++this.#opened;
+    this.selected = id;
+    this.session = null;
+    this.failure = null;
+    this.loading = true;
+    let session: Session | SessionFailure;
+    try {
+      const outcome = await this.send({ type: "history.get", sessionId: id });
+      if (outcome.status === "session") session = outcome.session;
+      else if (outcome.status === "rejected" && outcome.error.code === "unknown_session") session = "unknown";
+      else if (outcome.status === "rejected" && outcome.error.code === "history_unavailable") session = "unavailable";
+      else session = "failed";
+    } catch (e: unknown) {
+      console.error("history.get did not reach the core", e);
+      session = "failed";
+    }
+    if (opened !== this.#opened) return;
+    this.loading = false;
+    if (typeof session === "string") this.failure = session;
+    else this.session = session;
+  }
+
+  /** Reads the profiles once; without them a model is named, not placed. */
+  async loadProfiles(): Promise<void> {
+    try {
+      const outcome = await this.send({ type: "profile.list" });
+      if (outcome.status === "profiles") this.profiles = outcome.profiles;
+    } catch (e: unknown) {
+      console.error("profile.list did not reach the core", e);
+    }
+  }
+
+  /**
+   * Whether the profile `name` runs on this computer: `true` or `false`
+   * from its `local` mark, `null` when Jarvis does not know it (removed
+   * since, or the profiles unread).
+   */
+  isLocal(name: string): boolean | null {
+    return this.profiles?.find((p) => p.name === name)?.local ?? null;
+  }
+}

@@ -4,6 +4,7 @@
   // the theme the core says is in use (JAR-154).
   import { type Snippet, untrack } from "svelte";
   import { send as coreSend, type Send } from "../bridge/send";
+  import { systemClock, type Clock } from "../clock";
   import { Navigator } from "../nav/navigator.svelte";
   import type { Screen } from "../nav/screen";
   import { initialState, type HudState } from "../stores/hud";
@@ -23,6 +24,7 @@
     children,
     store = null,
     send = coreSend,
+    clock = systemClock,
   }: {
     /** What the core said, the last `ui.show` included; the store's state when not given. */
     hud?: HudState;
@@ -36,6 +38,8 @@
     store?: HudStore | null;
     /** Sends the commands of the screens. */
     send?: Send;
+    /** The time the screens read, to tell today from yesterday. */
+    clock?: Clock;
   } = $props();
 
   // Before the bridge feeds a store, the screens show a core that said nothing yet.
@@ -77,7 +81,7 @@
 {:else if nav.screen.name === "settings"}
   <Settings {nav} section={nav.screen.section} hud={state} {send} {theme} />
 {:else if nav.screen.name === "history"}
-  <History {nav} />
+  <History {nav} {send} {clock} />
 {:else}
   <Onboarding />
 {/if}

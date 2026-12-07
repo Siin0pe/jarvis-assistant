@@ -6,6 +6,11 @@
 import { defineConfig, mergeConfig } from "vitest/config";
 import viteConfig from "./vite.config";
 
+// The demo's dates are Paris times (the history's today, `mock::history`):
+// the tests read them on that calendar on any machine. Set before the
+// workers start, which inherit it.
+process.env.TZ = "Europe/Paris";
+
 export default defineConfig((env) =>
   mergeConfig(viteConfig(env), {
     resolve: { conditions: ["browser"] },

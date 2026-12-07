@@ -1,7 +1,8 @@
 <script lang="ts">
   // The panel the settings and the history share (mockups `Reglages`,
-  // `Historique`): a titled side navigation ending with « Revenir à Jarvis »,
-  // and the screen's heading and content.
+  // `Historique`): a side navigation ending with « Revenir à Jarvis », and
+  // the screen's heading and content. The history's side is wider, holds its
+  // search instead of a title, and its content brings its own heading.
   import type { Snippet } from "svelte";
   import { focusOnMount } from "../nav/focus";
   import { isMenuKey, menuTarget } from "../nav/menu";
@@ -14,16 +15,19 @@
     label,
     title,
     titleHidden = false,
+    wide = false,
     side,
     children,
   }: {
     nav: Navigator;
-    /** The side navigation's title and accessible name. */
+    /** The side navigation's accessible name, and its title unless `wide`. */
     label: string;
-    /** The screen's heading. */
-    title: string;
+    /** The screen's heading; without it, `children` brings its own. */
+    title?: string;
     /** Keeps the heading for screen readers only, when the content's own headings show. */
     titleHidden?: boolean;
+    /** The history's side: 340 px, no title (mockup `Historique`). */
+    wide?: boolean;
     /** The side navigation's entries. */
     side?: Snippet;
     /** The screen's content; until its ticket, a line saying it is not there yet. */
@@ -42,15 +46,17 @@
 </script>
 
 <div class="backdrop">
-  <div class="panel">
+  <div class="panel" class:wide>
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <nav aria-label={label} {onkeydown}>
-      <p class="side-title">{label}</p>
+      {#if !wide}<p class="side-title">{label}</p>{/if}
       {@render side?.()}
       <button type="button" class="back" onclick={() => nav.open(FULLSCREEN)}>{texts.nav.back}</button>
     </nav>
     <main>
-      <h1 class="text-title" class:visually-hidden={titleHidden} tabindex="-1" use:focusOnMount>{title}</h1>
+      {#if title !== undefined}
+        <h1 class="text-title" class:visually-hidden={titleHidden} tabindex="-1" use:focusOnMount>{title}</h1>
+      {/if}
       {#if children}
         {@render children()}
       {:else}
@@ -81,6 +87,14 @@
     background: var(--color-surface);
     border-radius: var(--radius);
     box-shadow: var(--shadow-popup);
+  }
+
+  .wide {
+    grid-template-columns: 340px minmax(0, 1fr);
+  }
+
+  .wide nav {
+    padding-top: var(--space-24);
   }
 
   nav {

@@ -12,3 +12,10 @@ export interface Clock {
 // `performance.now()` has another origin than `tsMs`, and a screen would
 // compute meaningless durations from it. The bridge (JAR-137) builds one
 // aligned on the core's `tsMs`.
+
+/**
+ * The machine's calendar time, `Date.now()`: what the history needs to tell
+ * today from yesterday. Never a measure of durations between core events
+ * (see above).
+ */
+export const systemClock: Clock = { now: () => Date.now() };
