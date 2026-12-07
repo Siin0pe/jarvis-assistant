@@ -34,10 +34,12 @@ pub(crate) fn plugin(
             plugin: PluginMeta {
                 id: plugin_id.clone(),
                 name: id.trim_start_matches("jarvis.").to_owned(),
+                description: String::new(),
                 version: "0.1.0".to_owned(),
                 api: PLUGIN_API.to_owned(),
                 default_enabled: enabled,
                 permissions,
+                hosts: Vec::new(),
             },
             engine: None,
             front: None,
