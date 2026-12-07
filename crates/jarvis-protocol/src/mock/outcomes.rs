@@ -16,7 +16,7 @@ use crate::plugin::{
 use crate::settings::{AudioDevice, CoreSettings};
 use crate::shortcut::{ShortcutAction, ShortcutState, ShortcutStatus, Shortcuts};
 use crate::theme::{Appearance, Theme};
-use crate::voice::{ListenState, VoiceHealth, VoiceMode};
+use crate::voice::{Lang, ListenState, VoiceHealth, VoiceInfo, VoiceMode};
 
 /// `status` of a core at rest, the model and the voice ready, after a
 /// first conversation.
@@ -284,6 +284,29 @@ pub fn accepted() -> CommandOutcome {
     CommandOutcome::Accepted
 }
 
+/// The voices of `models.lock`, as `voice.list` gives them on a machine
+/// that downloaded the default ones and not Coqui's (JAR-171).
+#[must_use]
+pub fn voices() -> Vec<VoiceInfo> {
+    let voice = |id: &str, lang, name: &str, installed| VoiceInfo {
+        id: id.to_owned(),
+        lang,
+        name: name.to_owned(),
+        installed,
+    };
+    vec![
+        voice("pocket-tts-fr-estelle", Lang::Fr, "Estelle", true),
+        voice("pocket-tts-en-azelma", Lang::En, "Azelma", true),
+        voice("vits-coqui-fr-css10", Lang::Fr, "Coqui CSS10", false),
+    ]
+}
+
+/// `voice.list`: [`voices`].
+#[must_use]
+pub fn voice_list() -> CommandOutcome {
+    CommandOutcome::Voices { voices: voices() }
+}
+
 /// Every scripted answer, by the `type` of the command it answers.
 /// `notice.dismiss` is accepted as the core accepts it (`jarvis-core`'s
 /// `status.rs`); the notice then closes by the core's `notice.closed`, which
@@ -327,6 +350,11 @@ pub fn all() -> Vec<(&'static str, CommandOutcome)> {
             CommandOutcome::Accepted,
         ),
         (Command::AudioDevices.name(), audio_devices()),
+        (Command::VoiceList.name(), voice_list()),
+        (
+            Command::VoiceTest { lang: Lang::Fr }.name(),
+            CommandOutcome::Accepted,
+        ),
         (
             Command::VoiceOutput { enabled: true }.name(),
             CommandOutcome::Accepted,

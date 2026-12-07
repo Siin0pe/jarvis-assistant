@@ -10,7 +10,8 @@ use jarvis_protocol::{InstallOutcome, InstallProgress, ModelStore, ModelStoreErr
 use tokio_util::sync::CancellationToken;
 
 use crate::error::ModelsError;
-use crate::install::{Installer, Outcome, Timeouts, installed};
+use crate::install::{Installer, Outcome, Timeouts};
+use crate::installed::installed;
 use crate::manifest::Manifest;
 
 /// The models folder, for the models of `manifest` the application needs.
@@ -64,7 +65,7 @@ impl ModelStore for ModelsFolder {
                     Ok(NeededModel {
                         model_id: model.id.clone(),
                         part,
-                        lang: model.voice.map(|voice| voice.lang),
+                        lang: model.voice.as_ref().map(|voice| voice.lang),
                         size: model.files.iter().map(|file| file.size).sum(),
                         installed: installed(&dest, model).map_err(|err| store_error(&err))?,
                     })

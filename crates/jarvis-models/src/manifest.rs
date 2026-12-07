@@ -218,6 +218,13 @@ impl Model {
                 return Err(invalid(format!("model {id}: {} is empty", file.name)));
             }
         }
+        if self
+            .voice
+            .as_ref()
+            .is_some_and(|voice| voice.name.trim().is_empty())
+        {
+            return Err(invalid(format!("model {id}: the voice has no name")));
+        }
         Ok(())
     }
 }
@@ -405,7 +412,7 @@ mod tests {
         let sha = format!("sha256 = \"{DIGEST}\"");
         let manifest = manifest_with(
             &sha,
-            &format!("{sha}\n[models.voice]\nlang = \"en\"\nengine = \"vits\"\nspeaker = 3"),
+            &format!("{sha}\n[models.voice]\nname = \"Ann\"\nlang = \"en\"\nengine = \"vits\"\nspeaker = 3"),
         )
         .unwrap();
         let voices: Vec<_> = manifest
@@ -414,6 +421,11 @@ mod tests {
             .collect();
         assert_eq!(voices, [("silero-vad-v5", Lang::En, 3)]);
         assert_eq!(manifest_with(&sha, &sha).unwrap().voices().count(), 0);
+        // The settings show the name: a blank one is refused (JAR-171).
+        let blank = format!(
+            "{sha}\n[models.voice]\nname = \" \"\nlang = \"en\"\nengine = \"vits\"\nspeaker = 3"
+        );
+        assert!(manifest_with(&sha, &blank).is_err());
     }
 
     #[test]

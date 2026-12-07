@@ -16,9 +16,10 @@ use crate::error::{ModelsError, Result, io_error};
 use crate::manifest::{Model, ModelFile, Unpack};
 
 mod folders;
-mod record;
 
-use folders::{ARCHIVE_MARKER, remove_leftovers, replace_with_archive};
+use crate::installed::ARCHIVE_MARKER;
+use crate::record;
+use folders::{remove_leftovers, replace_with_archive};
 
 /// The lock file of a destination folder, held while a run installs.
 const LOCK_FILE: &str = ".lock";
@@ -57,37 +58,6 @@ pub enum Outcome {
     /// Stopped by the cancel token of [`Installer::install_watched`]; the
     /// bytes received are kept, and the next install resumes them.
     Stopped,
-}
-
-/// Whether `model` is installed in `dest`, from what proves it without
-/// hashing a file again: an unpacked archive's `.archive.sha256`, and for
-/// each plain file its size and the record of the SHA-256 it was checked
-/// with (`.<name>.sha256`, written by [`Installer::install`]). A file
-/// installed before these records existed reads as not installed; an
-/// install then hashes it once and records it, without downloading it.
-///
-/// Blocking file I/O: an async caller runs it on a blocking thread. Takes
-/// no lock: an install running meanwhile shows as not installed yet.
-///
-/// # Errors
-///
-/// [`ModelsError::Io`] when a file or a record exists but cannot be read.
-pub fn installed(dest: &Path, model: &Model) -> Result<bool> {
-    let dir = model.dir_in(dest);
-    if let [
-        file @ ModelFile {
-            unpack: Some(_), ..
-        },
-    ] = model.files.as_slice()
-    {
-        return record::names(&dir.join(ARCHIVE_MARKER), &file.sha256);
-    }
-    for file in &model.files {
-        if !record::holds(&dir, file)? {
-            return Ok(false);
-        }
-    }
-    Ok(true)
 }
 
 /// Downloads models into a destination folder, `<dest>/<id>/` per model.
@@ -201,7 +171,7 @@ impl Installer {
     /// and the call returns [`Outcome::Stopped`], the bytes received kept.
     /// An archive already downloaded is unpacked first.
     ///
-    /// Each file checked is recorded (`.<name>.sha256`), for [`installed`].
+    /// Each file checked is recorded (`.<name>.sha256`), for [`installed`](crate::installed()).
     ///
     /// # Errors
     ///

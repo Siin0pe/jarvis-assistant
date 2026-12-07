@@ -493,8 +493,15 @@ export const texts = {
       setting === 0 ? "0 sur 100 : Jarvis ne se réveille plus à son nom" : `${setting} sur 100, plus haut se réveille plus facilement`,
     sensitivityOff: "Le réveil par le nom est coupé : le raccourci réveille toujours Jarvis.",
     voice: "Voix de Jarvis",
-    voiceMissing: "Le cœur ne liste pas encore les voix installées : leur choix et le test arrivent avec JAR-171.",
-    voiceInUse: "Voix installée",
+    /** A voice of `models.lock` whose model is not downloaded. */
+    toDownload: (name: string) => `${name} (à télécharger)`,
+    /** A voice the settings name but the core no longer lists. */
+    absentVoice: (id: string) => `${id} (absente)`,
+    noVoice: "Aucune voix pour cette langue : les réponses restent écrites.",
+    voicesFailed: "Les voix n'ont pas pu être lues.",
+    testing: "Jarvis dit une phrase avec cette voix.",
+    testRefused: (reason: string) => `Test impossible : ${reason}`,
+    testUnreachable: "Jarvis ne répond pas : la voix n'a pas été testée.",
     microphone: "Micro",
     systemMicrophone: "Micro du système",
     /** A microphone the system uses by default. */

@@ -226,8 +226,9 @@ unpack = "tar_bz2"
 # choice), run by jarvis-voice through Kyutai's vendored code (JAR-128). One
 # model per language and one predefined voice state each, from the
 # repository without voice cloning (not gated). A model Jarvis speaks with
-# has a `[models.voice]` table: its language, its engine and its speaker id;
-# the first voice of a language is its default one (JAR-99).
+# has a `[models.voice]` table: the name the settings show (JAR-171), its
+# language, its engine and its speaker id; the first voice of a language is
+# its default one (JAR-99).
 
 [[models]]
 id = "pocket-tts-fr-estelle"
@@ -255,6 +256,7 @@ size = 7571256
 sha256 = "d9efd55657f74ba9483caec23f9fd1d155e121b058feef86af3760d54ea8aa15"
 
 [models.voice]
+name = "Estelle"
 lang = "fr"
 engine = "pocket"
 speaker = 0
@@ -285,6 +287,7 @@ size = 7178040
 sha256 = "3073cbb90cd659fbfe15aa38449ddd4588c6d6c1a1de64fa36422bbb95f96b4e"
 
 [models.voice]
+name = "Azelma"
 lang = "en"
 engine = "pocket"
 speaker = 0
@@ -305,6 +308,7 @@ unpack = "tar_bz2"
 # Coqui VITS, ADR-0032's French voice, stays in the catalog after Pocket
 # TTS's: a voice to choose in the settings (JAR-128).
 [models.voice]
+name = "Coqui CSS10"
 lang = "fr"
 engine = "vits"
 speaker = 0

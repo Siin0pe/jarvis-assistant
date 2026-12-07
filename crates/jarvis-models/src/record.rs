@@ -8,7 +8,9 @@
 //! was checked passes until an install checks it again.
 
 use std::fs;
-use std::io::{self, Write as _};
+use std::io;
+#[cfg(feature = "download")]
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
 use crate::digest::Sha256Digest;
@@ -16,6 +18,7 @@ use crate::error::{Result, io_error};
 use crate::manifest::ModelFile;
 
 /// Start of a record's temporary file, in its model's folder.
+#[cfg(feature = "download")]
 const TEMP_PREFIX: &str = ".record-";
 
 /// Where the record of `file` sits, in its model's folder `dir`.
@@ -28,7 +31,7 @@ fn path(dir: &Path, file: &ModelFile) -> PathBuf {
 /// # Errors
 ///
 /// When the file or its record exists but cannot be read.
-pub(super) fn holds(dir: &Path, file: &ModelFile) -> Result<bool> {
+pub(crate) fn holds(dir: &Path, file: &ModelFile) -> Result<bool> {
     let target = dir.join(&file.name);
     let len = match fs::metadata(&target) {
         Ok(meta) => meta.len(),
@@ -47,7 +50,7 @@ pub(super) fn holds(dir: &Path, file: &ModelFile) -> Result<bool> {
 /// # Errors
 ///
 /// When it exists but cannot be read.
-pub(super) fn names(record: &Path, sha256: &Sha256Digest) -> Result<bool> {
+pub(crate) fn names(record: &Path, sha256: &Sha256Digest) -> Result<bool> {
     match fs::read_to_string(record) {
         Ok(text) => Ok(text.trim() == sha256.to_string()),
         Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(false),
@@ -62,7 +65,8 @@ pub(super) fn names(record: &Path, sha256: &Sha256Digest) -> Result<bool> {
 /// # Errors
 ///
 /// When the record cannot be written.
-pub(super) fn write(dir: &Path, file: &ModelFile) -> Result<()> {
+#[cfg(feature = "download")]
+pub(crate) fn write(dir: &Path, file: &ModelFile) -> Result<()> {
     let record = path(dir, file);
     let mut out = tempfile::Builder::new()
         .prefix(TEMP_PREFIX)
@@ -82,7 +86,8 @@ pub(super) fn write(dir: &Path, file: &ModelFile) -> Result<()> {
 /// # Errors
 ///
 /// When the record exists and cannot be removed.
-pub(super) fn remove(dir: &Path, file: &ModelFile) -> Result<()> {
+#[cfg(feature = "download")]
+pub(crate) fn remove(dir: &Path, file: &ModelFile) -> Result<()> {
     let record = path(dir, file);
     match fs::remove_file(&record) {
         Ok(()) => Ok(()),
@@ -96,7 +101,8 @@ pub(super) fn remove(dir: &Path, file: &ModelFile) -> Result<()> {
 /// # Errors
 ///
 /// When `dir` or one of them cannot be read or removed.
-pub(super) fn clean(dir: &Path) -> Result<()> {
+#[cfg(feature = "download")]
+pub(crate) fn clean(dir: &Path) -> Result<()> {
     let entries = match fs::read_dir(dir) {
         Ok(entries) => entries,
         Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(()),

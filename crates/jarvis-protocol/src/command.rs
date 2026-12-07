@@ -19,7 +19,7 @@ use crate::settings::{AudioDevice, CoreSettings};
 use crate::shortcut::{ShortcutAction, ShortcutStatus};
 use crate::theme::Theme;
 use crate::turn::Session;
-use crate::voice::VoiceMode;
+use crate::voice::{Lang, VoiceInfo, VoiceMode};
 
 mod error;
 mod name;
@@ -200,6 +200,20 @@ pub enum Command {
     /// The microphones, for the settings.
     #[serde(rename = "audio.devices")]
     AudioDevices,
+    /// The voices of speech synthesis `models.lock` lists, downloaded or
+    /// not, for the settings (JAR-171).
+    #[serde(rename = "voice.list")]
+    VoiceList,
+    /// Says a short sentence, in `lang`, with the voice chosen for it: the
+    /// settings' « Tester la voix » (JAR-171). Under an id of its own, never
+    /// a turn's; refused while a turn runs, which it would talk over. Said
+    /// even with the voice cut (`voiceOutput` false): the user asked to
+    /// hear it.
+    #[serde(rename = "voice.test")]
+    VoiceTest {
+        /// The language whose voice is tested.
+        lang: Lang,
+    },
     /// Check for an update now.
     #[serde(rename = "update.check")]
     UpdateCheck,
@@ -405,6 +419,12 @@ pub enum CommandOutcome {
     AudioDevices {
         /// The microphones.
         devices: Vec<AudioDevice>,
+    },
+    /// Answer to `voice.list`.
+    Voices {
+        /// The voices, in the manifest's order: a language's first voice is
+        /// its default one.
+        voices: Vec<VoiceInfo>,
     },
     /// Answer to `plugin.settings`.
     PluginSettings {

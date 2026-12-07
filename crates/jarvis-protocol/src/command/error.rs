@@ -110,6 +110,13 @@ pub enum CommandError {
     /// application (a Wayland session, no X server).
     #[error("no global shortcut in this session")]
     ShortcutsUnavailable,
+    /// The voice cannot do it: not started, no voice for the language, or
+    /// its models cannot be read (`voice.list`, `voice.test`).
+    #[error("the voice cannot do it: {reason}")]
+    VoiceUnavailable {
+        /// Why, for the user.
+        reason: String,
+    },
     /// The model server is not ready (starting, down): see `model.health`.
     #[error("the model is not ready")]
     ModelUnavailable,

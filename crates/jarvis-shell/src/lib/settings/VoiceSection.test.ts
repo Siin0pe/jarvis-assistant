@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 // The voice section against a fake core (JAR-151): each setting is sent as
 // the core expects it, follows `settings.changed` and `voice.output`, and
-// goes back to the core's value when the core refuses it.
+// goes back to the core's value when the core refuses it. The voices come
+// from `voice.list` and are tested with `voice.test` (JAR-171).
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
@@ -42,13 +43,24 @@ const DEVICES: CommandOutcome = {
   ],
 };
 
-/** A core that reads `SETTINGS` and `DEVICES`, and answers changes with `answer`. */
+const VOICES: CommandOutcome = {
+  status: "voices",
+  voices: [
+    { id: "pocket-tts-fr-estelle", lang: "fr", name: "Estelle", installed: true },
+    { id: "pocket-tts-en-azelma", lang: "en", name: "Azelma", installed: true },
+    { id: "vits-coqui-fr-css10", lang: "fr", name: "Coqui CSS10", installed: false },
+    { id: "fr-other", lang: "fr", name: "Autre", installed: true },
+  ],
+};
+
+/** A core that reads `SETTINGS`, `DEVICES` and `VOICES`, and answers the rest with `answer`. */
 function core(answer: CommandOutcome | Error = { status: "accepted" }): { send: Send; sent: Command[] } {
   const sent: Command[] = [];
   const send = vi.fn(async (command: Command): Promise<CommandOutcome> => {
     sent.push(command);
     if (command.type === "settings.get") return { status: "settings", settings: SETTINGS };
     if (command.type === "audio.devices") return DEVICES;
+    if (command.type === "voice.list") return VOICES;
     if (answer instanceof Error) throw answer;
     return answer;
   });
@@ -96,6 +108,13 @@ const WAKE = "Réveiller Jarvis en disant son nom";
 const OUTPUT = "Répondre à voix haute";
 const SENSITIVITY = "Sensibilité du réveil";
 const MICROPHONE = "Micro";
+const VOICE = "Voix de Jarvis";
+
+function testButton(root: HTMLElement): HTMLButtonElement {
+  const button = [...root.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Tester la voix");
+  if (!button) throw new Error("no test button");
+  return button;
+}
 
 describe("VoiceSection", () => {
   it("shows the core's settings", async () => {
@@ -201,12 +220,71 @@ describe("VoiceSection", () => {
     expect(root.textContent).toContain("Jarvis ne répond pas");
   });
 
-  it("keeps the voices and their test disabled, naming the core ticket", async () => {
+  it("lists the voices of the settings' language by name, a voice to download not choosable", async () => {
     const { root } = await mounted(core().send);
-    expect(control<HTMLSelectElement>(root, "Voix de Jarvis").disabled).toBe(true);
-    const test = [...root.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Tester la voix");
-    expect(test?.disabled).toBe(true);
-    expect(root.textContent).toContain("JAR-171");
+    const select = control<HTMLSelectElement>(root, VOICE);
+    expect(select.disabled).toBe(false);
+    expect([...select.options].map((o) => [o.value, o.text, o.disabled])).toEqual([
+      ["pocket-tts-fr-estelle", "Estelle", false],
+      ["vits-coqui-fr-css10", "Coqui CSS10 (à télécharger)", true],
+      ["fr-other", "Autre", false],
+    ]);
+    // No choice in the settings: the language's first voice, as the core.
+    expect(select.value).toBe("pocket-tts-fr-estelle");
+  });
+
+  it("sends the voice chosen for the settings' language, keeping the others", async () => {
+    const { send, sent } = core();
+    const { root } = await mounted(send);
+    choose(control(root, VOICE), "fr-other");
+    await settle();
+    expect(sent.at(-1)).toEqual({ type: "settings.update", settings: { ...SETTINGS, voices: { fr: "fr-other" } } });
+    expect(control<HTMLSelectElement>(root, VOICE).value).toBe("fr-other");
+  });
+
+  it("tests the voice of the settings' language with voice.test", async () => {
+    const { send, sent } = core();
+    const { root } = await mounted(send);
+    testButton(root).click();
+    await settle();
+    expect(sent.at(-1)).toEqual({ type: "voice.test", lang: "fr" });
+    expect(find(root, "[role=status].live").textContent).toContain("Jarvis dit une phrase avec cette voix.");
+  });
+
+  it("says why the core refused the test", async () => {
+    const { send } = core({ status: "rejected", error: { code: "invalid_argument", reason: "Je n'ai pas fini de répondre." } });
+    const { root } = await mounted(send);
+    testButton(root).click();
+    await settle();
+    expect(find(root, "[role=status].live").textContent).toContain("Test impossible : Je n'ai pas fini de répondre.");
+  });
+
+  it("says nothing of the voices while they load, and shows the chosen one as is when the list fails", async () => {
+    let answer: (value: CommandOutcome) => void = () => {};
+    const send: Send = async (command) => {
+      if (command.type === "settings.get") return { status: "settings", settings: { ...SETTINGS, voices: { fr: "fr-other" } } };
+      if (command.type === "voice.list") return await new Promise<CommandOutcome>((resolve) => (answer = resolve));
+      return DEVICES;
+    };
+    const { root } = await mounted(send);
+    expect(root.textContent).not.toContain("Aucune voix");
+    expect([...control<HTMLSelectElement>(root, VOICE).options].map((o) => o.text)).toEqual(["fr-other"]);
+    answer({ status: "rejected", error: { code: "voice_unavailable", reason: "Les voix installées ne peuvent pas être lues." } });
+    await settle();
+    expect(root.textContent).toContain("Les voix n'ont pas pu être lues.");
+    expect([...control<HTMLSelectElement>(root, VOICE).options].map((o) => o.text)).toEqual(["fr-other"]);
+  });
+
+  it("keeps the voice list and its test off when the core lists no voice for the language", async () => {
+    const send: Send = async (command) => {
+      if (command.type === "settings.get") return { status: "settings", settings: SETTINGS };
+      if (command.type === "voice.list") return { status: "voices", voices: [] };
+      return DEVICES;
+    };
+    const { root } = await mounted(send);
+    expect(control<HTMLSelectElement>(root, VOICE).disabled).toBe(true);
+    expect(testButton(root).disabled).toBe(true);
+    expect(root.textContent).toContain("Aucune voix pour cette langue");
   });
 
   it("says no microphone was found when the core lists none", async () => {

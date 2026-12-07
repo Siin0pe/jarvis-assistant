@@ -54,6 +54,22 @@ pub enum Lang {
     En,
 }
 
+/// A voice of speech synthesis Jarvis knows (`voice.list`, JAR-171): a
+/// model of `models.lock` with a `[models.voice]` table.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct VoiceInfo {
+    /// Its id: the value of `CoreSettings.voices` that chooses it.
+    pub id: String,
+    /// The language it reads.
+    pub lang: Lang,
+    /// The name to show, from the manifest (« Estelle »).
+    pub name: String,
+    /// Its model is downloaded: a voice that is not cannot be chosen yet.
+    pub installed: bool,
+}
+
 /// State of the voice chain (ENF-05).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(

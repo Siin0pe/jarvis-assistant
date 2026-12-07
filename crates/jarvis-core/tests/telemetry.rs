@@ -81,6 +81,9 @@ impl VoiceLink for HeldVoice {
     async fn input_devices(&self) -> Vec<AudioDevice> {
         self.0.input_devices().await
     }
+    async fn voices(&self) -> Result<Vec<jarvis_protocol::VoiceInfo>, VoiceError> {
+        self.0.voices().await
+    }
     async fn report_levels(&self, enabled: bool) {
         self.0.report_levels(enabled).await;
         tokio::time::sleep(Duration::from_millis(100)).await;

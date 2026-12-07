@@ -9,11 +9,10 @@ use tracing::warn;
 
 use crate::digest::Sha256Digest;
 use crate::error::{ModelsError, Result, io_error};
+use crate::installed::ARCHIVE_MARKER;
 use crate::manifest::Unpack;
 use crate::unpack;
 
-/// In an unpacked model's folder, the SHA-256 of the archive it came from.
-pub(super) const ARCHIVE_MARKER: &str = ".archive.sha256";
 /// Prefix of the temporary folder an archive is unpacked into.
 const STAGING_PREFIX: &str = ".unpack-";
 /// Prefix of the temporary folder an old version is moved into.

@@ -38,7 +38,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use jarvis_protocol::{
     AudioDevice, CoreSettings, Lang, ListenState, TurnId, VoiceError, VoiceEvent, VoiceHealth,
-    VoiceLevels, VoiceLink, VoiceMode,
+    VoiceInfo, VoiceLevels, VoiceLink, VoiceMode,
 };
 use parking_lot::Mutex;
 use tokio::sync::{mpsc, watch};
@@ -449,6 +449,16 @@ impl VoiceLink for VoiceServiceClient {
                 Vec::new()
             }
         }
+    }
+
+    /// Read from the parts, before or after the start: listing needs no
+    /// voice loaded. Off the async threads, as it reads the disk.
+    async fn voices(&self) -> Result<Vec<VoiceInfo>, VoiceError> {
+        let parts = Arc::clone(&self.parts);
+        tokio::task::spawn_blocking(move || parts.voices())
+            .await
+            .map_err(|error| VoiceError::Models(format!("listing the voices panicked: {error}")))?
+            .map_err(|error| VoiceError::Models(error.to_string()))
     }
 
     async fn report_levels(&self, enabled: bool) {

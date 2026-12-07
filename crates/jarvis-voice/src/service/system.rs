@@ -7,8 +7,8 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use jarvis_models::Manifest;
-use jarvis_protocol::Lang;
+use jarvis_models::{Manifest, ModelsError};
+use jarvis_protocol::{Lang, VoiceInfo};
 
 use super::config::vad_settings;
 use super::ports::{ListeningParts, SpeechParts, VoiceParts, VoiceStartError, WakeWord};
@@ -16,7 +16,9 @@ use crate::capture::{AudioBackend, SystemAudio};
 use crate::priority::SystemPriority;
 use crate::silero::SileroVad;
 use crate::stt::{StreamingTransducer, SttEngine};
-use crate::tts::{AudioOutput, OutputError, SherpaSettings, SystemOutput, VoiceCatalog, Voices};
+use crate::tts::{
+    AudioOutput, OutputError, SherpaSettings, SystemOutput, VoiceCatalog, VoiceSetupError, Voices,
+};
 #[cfg(test)]
 use crate::wake::WakeSensitivity;
 use crate::wake::{OpenWakeWord, SharedSensitivity, WakeListener, WakeWordFiles};
@@ -150,6 +152,31 @@ impl VoiceParts for SystemVoice {
                 .map(|model| Box::new(WakeListener::new(model, sensitivity)) as Box<dyn WakeWord>),
         })
     }
+
+    fn voices(&self) -> Result<Vec<VoiceInfo>, VoiceStartError> {
+        manifest()?
+            .voices()
+            .map(|(model, voice)| {
+                let installed = jarvis_models::installed(&self.models_dir, model).map_err(
+                    |error| match error {
+                        ModelsError::Io { path, source } => {
+                            VoiceStartError::Voices(VoiceSetupError::ReadFolder {
+                                path,
+                                reason: source.to_string(),
+                            })
+                        }
+                        other => VoiceStartError::Manifest(other.to_string()),
+                    },
+                )?;
+                Ok(VoiceInfo {
+                    id: model.id.clone(),
+                    lang: voice.lang,
+                    name: voice.name.clone(),
+                    installed,
+                })
+            })
+            .collect()
+    }
 }
 
 #[cfg(test)]
@@ -173,6 +200,66 @@ mod tests {
             .listening(SharedSensitivity::new(WakeSensitivity::default()))
             .unwrap_err();
         assert!(matches!(listening, VoiceStartError::Vad(_)), "{listening}");
+    }
+
+    #[test]
+    fn the_voices_are_the_manifests_with_the_ones_installed() {
+        // JAR-171: read from models.lock, never a list in code; a voice is
+        // installed once each of its files is there with its size and the
+        // record of its checked SHA-256 (JAR-37's rule).
+        let models = tempfile::tempdir().unwrap();
+        let voice = SystemVoice::new(models.path());
+        let listed = |voice: &SystemVoice| -> Vec<(String, Lang, String, bool)> {
+            voice
+                .voices()
+                .unwrap()
+                .into_iter()
+                .map(|voice| (voice.id, voice.lang, voice.name, voice.installed))
+                .collect()
+        };
+        let expected = |estelle| {
+            vec![
+                (
+                    "pocket-tts-fr-estelle".to_owned(),
+                    Lang::Fr,
+                    "Estelle".to_owned(),
+                    estelle,
+                ),
+                (
+                    "pocket-tts-en-azelma".to_owned(),
+                    Lang::En,
+                    "Azelma".to_owned(),
+                    false,
+                ),
+                (
+                    "vits-coqui-fr-css10".to_owned(),
+                    Lang::Fr,
+                    "Coqui CSS10".to_owned(),
+                    false,
+                ),
+            ]
+        };
+        assert_eq!(listed(&voice), expected(false));
+        let manifest = manifest().unwrap();
+        let estelle = manifest.model("pocket-tts-fr-estelle").unwrap();
+        let dir = estelle.dir_in(models.path());
+        std::fs::create_dir_all(&dir).unwrap();
+        for file in &estelle.files {
+            // Sparse: the size counts, not the bytes.
+            std::fs::File::create(dir.join(&file.name))
+                .unwrap()
+                .set_len(file.size)
+                .unwrap();
+        }
+        assert_eq!(listed(&voice), expected(false), "no record of a check");
+        for file in &estelle.files {
+            std::fs::write(
+                dir.join(format!(".{}.sha256", file.name)),
+                file.sha256.to_string(),
+            )
+            .unwrap();
+        }
+        assert_eq!(listed(&voice), expected(true));
     }
 
     #[test]

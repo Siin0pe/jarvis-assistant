@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use jarvis_protocol::{Lang, VoiceHealth};
+use jarvis_protocol::{Lang, VoiceHealth, VoiceInfo};
 
 use crate::capture::{AudioBackend, CaptureError};
 use crate::history::AudioHistory;
@@ -35,6 +35,16 @@ pub trait VoiceParts: Send + Sync {
     ///
     /// A [`VoiceStartError`] when the speech detector cannot load.
     fn listening(&self, sensitivity: SharedSensitivity) -> Result<ListeningParts, VoiceStartError>;
+
+    /// The voices that [`speech`](Self::speech) chooses from, in their
+    /// order, each with whether its model is installed (`voice.list`,
+    /// JAR-171). Blocking: it reads the models' folders.
+    ///
+    /// # Errors
+    ///
+    /// A [`VoiceStartError`] when the manifest or a model's folder cannot
+    /// be read.
+    fn voices(&self) -> Result<Vec<VoiceInfo>, VoiceStartError>;
 }
 
 /// The speech chain, for the [`Speaker`](crate::Speaker).
