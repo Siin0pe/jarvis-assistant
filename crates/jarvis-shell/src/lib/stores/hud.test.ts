@@ -202,3 +202,34 @@ describe("apply", () => {
     expect(state.notices.map((n) => n.text)).toEqual(["b", "c"]);
   });
 });
+
+describe("first word", () => {
+  it("is the core's measure, from turn.first_word, before the turn ends", () => {
+    const state = initialState();
+    apply(state, envelope(1, { type: "turn.started", input: { source: "text", text: "salut" } }));
+    apply(state, envelope(2, { type: "turn.first_word", afterMs: 1_300 }));
+    expect(state.turn?.firstWordMs).toBe(1_300);
+    expect(state.turn?.latency).toBeNull();
+  });
+
+  it("stays when the turn ends before the voice spoke, and comes after it", () => {
+    const state = initialState();
+    apply(state, envelope(1, { type: "turn.started", input: { source: "text", text: "salut" } }));
+    apply(state, envelope(2, {
+      type: "turn.ended",
+      status: "done",
+      latency: { firstTokenMs: 200, firstWordMs: null, totalMs: 400 },
+      error: null,
+    }));
+    expect(state.turn?.firstWordMs).toBeNull();
+    apply(state, envelope(3, { type: "turn.first_word", afterMs: 900 }));
+    expect(state.turn?.firstWordMs).toBe(900);
+  });
+
+  it("is ignored for another turn than the one shown", () => {
+    const state = initialState();
+    apply(state, envelope(1, { type: "turn.started", input: { source: "text", text: "salut" } }));
+    apply(state, envelope(2, { type: "turn.first_word", afterMs: 900 }, "turn-0"));
+    expect(state.turn?.firstWordMs).toBeNull();
+  });
+});

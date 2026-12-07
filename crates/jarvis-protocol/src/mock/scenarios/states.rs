@@ -156,6 +156,56 @@ pub fn speaking() -> Vec<EventEnvelope> {
     levels(script, 90, 0, 70).done()
 }
 
+/// The central core's four states in a row (JAR-142): at rest, « Jarvis »
+/// heard and a request said, a silent wait (`turn.working`), then the answer
+/// read aloud, its first word measured by the core.
+#[must_use]
+pub fn core_states() -> Vec<EventEnvelope> {
+    let script = ready(Script::new(None)).after(
+        1_500,
+        Event::ListenState {
+            state: ListenState::Active,
+        },
+    );
+    let script = levels(script, 45, 80, 0)
+        .turn("turn-10")
+        .after(
+            200,
+            Event::TurnStarted {
+                input: UserInput::Voice {
+                    text: "Résume-moi mes mails de ce matin".into(),
+                    lang: Lang::Fr,
+                },
+            },
+        )
+        .after(1_500, Event::TurnWorking)
+        .after(
+            900,
+            Event::TurnDelta {
+                text: "Trois mails ce matin, dont un de la banque.".into(),
+            },
+        )
+        // The turn started as the speech ended: the first word comes
+        // 2,550 ms after both.
+        .after(150, Event::TurnFirstWord { after_ms: 2_550 })
+        .after(0, Event::SpeechState { speaking: true });
+    levels(script, 60, 0, 70)
+        .after(10, Event::SpeechState { speaking: false })
+        .after(
+            10,
+            Event::TurnEnded {
+                status: TurnStatus::Done,
+                latency: LatencyStats {
+                    first_token_ms: Some(2_400),
+                    first_word_ms: Some(2_550),
+                    total_ms: 4_610,
+                },
+                error: None,
+            },
+        )
+        .done()
+}
+
 /// One call of the `jarvis.web` plugin: `decision` is `None` in the plan,
 /// `Allow` once it runs.
 fn web_call(
