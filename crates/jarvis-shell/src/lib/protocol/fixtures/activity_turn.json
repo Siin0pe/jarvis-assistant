@@ -195,7 +195,10 @@
             "summary": "Lancer npm test",
             "readOnly": false,
             "reason": "system_command",
-            "needsValidation": true
+            "needsValidation": true,
+            "value": null,
+            "folder": null,
+            "always": "never"
           }
         ],
         "announcement": "Je vais lancer npm test.",
@@ -230,12 +233,16 @@
               "summary": "Lancer npm test",
               "readOnly": false,
               "reason": "system_command",
-              "needsValidation": true
+              "needsValidation": true,
+              "value": null,
+              "folder": null,
+              "always": "never"
             }
           ],
           "announcement": "Je vais lancer npm test.",
           "untrustedSources": []
-        }
+        },
+        "always": "never"
       }
     }
   },

@@ -8,7 +8,7 @@ use serde_json::json;
 use crate::event::{Event, EventEnvelope};
 use crate::ids::{PlanId, ToolCallId};
 use crate::permission::{
-    Decision, PermissionReason, PermissionRequest, PlannedCall, ToolPlan, UserDecision,
+    AlwaysOffer, Decision, PermissionReason, PermissionRequest, PlannedCall, ToolPlan, UserDecision,
 };
 use crate::tool::ToolCall;
 use crate::turn::{LatencyStats, TurnStatus};
@@ -45,7 +45,10 @@ pub fn activity_turn() -> Vec<EventEnvelope> {
         "Lancer npm test",
     );
     let plan = card(npm_test(Some(Decision::Ask)));
-    let request = PermissionRequest { plan: plan.clone() };
+    let request = PermissionRequest {
+        plan: plan.clone(),
+        always: AlwaysOffer::Never,
+    };
     let decision = Event::PermissionDecision {
         plan_id: PlanId::new("plan-a"),
         decision: UserDecision::AllowOnce,
@@ -126,6 +129,10 @@ fn card(call: ToolCall) -> ToolPlan {
             read_only: false,
             reason: Some(PermissionReason::SystemCommand),
             needs_validation: true,
+            value: None,
+            folder: None,
+            // A system command is never allowed for good (ADR-0028).
+            always: AlwaysOffer::Never,
         }],
         announcement: "Je vais lancer npm test.".into(),
         untrusted_sources: Vec::new(),
