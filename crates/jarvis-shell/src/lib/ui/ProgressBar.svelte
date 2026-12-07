@@ -1,0 +1,82 @@
+<script lang="ts">
+  // A progress bar (the first launch's download): a 6 px track and its fill,
+  // with the mockups' light sweep while it runs. `value` is a share from 0 to
+  // 1; without one, the bar says the end is unknown. `valueText` says the
+  // progress in words (« 8,1 Go sur 13,4 Go »).
+  import { texts } from "../texts";
+
+  interface Props {
+    value?: number;
+    label: string;
+    valueText?: string;
+  }
+
+  let { value, label, valueText }: Props = $props();
+
+  // A share outside 0..1 (a size that grew) is shown at the nearest end.
+  const share = $derived(value === undefined ? undefined : Math.min(1, Math.max(0, value)));
+  const percent = $derived(share === undefined ? undefined : Math.round(share * 100));
+</script>
+
+<div
+  class="track"
+  role="progressbar"
+  aria-label={label}
+  aria-valuemin={0}
+  aria-valuemax={100}
+  aria-valuenow={percent}
+  aria-valuetext={valueText ?? (percent === undefined ? texts.progress.indeterminate : undefined)}
+>
+  <div class="fill" class:indeterminate={share === undefined} style:width={share === undefined ? undefined : `${share * 100}%`}>
+    {#if share !== 1}<span class="shine"></span>{/if}
+  </div>
+</div>
+
+<style>
+  .track {
+    height: 6px;
+    border-radius: var(--radius);
+    background: var(--color-line-faint);
+    overflow: hidden;
+  }
+
+  .fill {
+    position: relative;
+    height: 100%;
+    border-radius: var(--radius);
+    background: var(--color-accent);
+    overflow: hidden;
+    transition: width var(--duration-fade) var(--ease-out);
+  }
+
+  .indeterminate {
+    width: 30%;
+    animation: slide var(--duration-shine) var(--ease-pulse) infinite;
+  }
+
+  .shine {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 30%;
+    background: linear-gradient(90deg, transparent, rgb(216 238 246 / 0.7), transparent);
+    animation: shine var(--duration-shine) var(--ease-pulse) infinite;
+  }
+
+  @keyframes shine {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(250%);
+    }
+  }
+
+  @keyframes slide {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(340%);
+    }
+  }
+</style>

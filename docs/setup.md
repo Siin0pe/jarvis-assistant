@@ -36,6 +36,8 @@ Run from the repository root.
 | See the HUD replay a scripted stream | `npm run dev`, then open `http://localhost:1420/?demo=<name>` (`&t=<ms>` stops the clock, `&speed=<x>`), names in `crates/jarvis-shell/src/lib/protocol/fixtures/` |
 | Test the HUD's design tokens (contrast of both themes) | `node --test crates/jarvis-shell/src/lib/design/contrast.test.mjs` |
 | Show the design tokens in the HUD | `npm run dev`, then open `http://localhost:1420/?demo=tokens` (development only) |
+| Test the HUD's components (vitest, happy-dom) | `npm test -w jarvis-shell` |
+| Show the base components in each state | `npm run dev`, then open `http://localhost:1420/?demo=components` (`&theme=light` for the light theme; development only) |
 | Check that no module imports one that imports it back, in every library and binary | `node .github/scripts/check-module-cycles.mjs` ([cargo-modules](https://lib.rs/crates/cargo-modules) builds the graph; install it with `cargo install cargo-modules@0.28.0 --locked`) |
 | Check that no Rust file passes 500 lines | `node .github/scripts/check-file-length.mjs` |
 | Test the CI scripts | `node --test .github/scripts/` |
@@ -183,7 +185,7 @@ The `CI` workflow in `.github/workflows/ci.yml` runs on every pull request to `m
 | Job | Checks |
 |---|---|
 | Rust | Formatting, unused workspace dependencies, Clippy with warnings denied, module cycles (cargo-modules and `check-module-cycles.mjs`), file length (`check-file-length.mjs`), tests (cargo-nextest), the voice model tests, doctests, documentation and generated protocol files |
-| Frontend | `npm ci`, `npm run check`, `npm test` and `npm run build` |
+| Frontend | `npm ci`, `npm run check`, `npm test -w jarvis-shell` and `npm run build` |
 | MSRV | `cargo +1.92 check --workspace --all-targets --all-features --locked` |
 | Supply chain | Tests of the CI scripts, Tauri version alignment, pre-releases (ADR-0008, ADR-0040), and cargo-deny advisories, licenses, bans and sources, an ignored advisory or a license exception that no longer matches included |
 | Tauri build | `npm run tauri build`, including the NSIS bundle |
