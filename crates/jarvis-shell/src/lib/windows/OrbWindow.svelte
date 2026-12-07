@@ -1,35 +1,67 @@
 <script lang="ts">
   // The reduced window (JAR-136): borderless and transparent, it holds the
-  // orb only; a click on it brings the full screen back. The orb's six
-  // states come with JAR-146 and the status bubble with JAR-148. The
-  // approval card (JAR-147) sits above the orb; the window grows to hold it
-  // when the orb's ticket sizes the window by its content.
+  // orb; a click on it brings the full screen back. The orb's six states
+  // come with JAR-146 and the approval card with JAR-147. By the orb, the
+  // status bubble and the core's notices (JAR-148); the window grows to hold
+  // them, then shrinks back to the orb (`fit.ts`).
   import Approval from "../approval/Approval.svelte";
   import type { Send } from "../bridge/send";
+  import NoticeStack from "../notices/NoticeStack.svelte";
+  import { bubbleOf } from "../reduced/bubble";
+  import StatusBubble from "../reduced/StatusBubble.svelte";
   import type { HudStore } from "../stores/hud.svelte";
   import { texts } from "../texts";
+  import { windowSizeFor, type WindowFit } from "./fit";
 
   let {
     onopen,
     store = null,
     send,
+    fit,
   }: {
     /** Brings the main window back. */
     onopen: () => void;
     /** The core's state; `null` until the bridge feeds one (JAR-137). */
     store?: HudStore | null;
-    /** Sends the card's answer. */
+    /** Sends the commands of what is shown by the orb (`notice.dismiss`). */
     send?: Send;
+    /** Sizes the window to what it holds; none in a demo, which draws it. */
+    fit?: WindowFit;
   } = $props();
+
+  const bubble = $derived(store === null ? null : bubbleOf(store.state));
+  let content: HTMLElement | undefined = $state();
+
+  $effect(() => {
+    const element = content;
+    const window = fit;
+    if (element === undefined || window === undefined) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const [box] = entry.borderBoxSize;
+      window.fit(windowSizeFor(box.inlineSize, box.blockSize)).catch((e: unknown) => {
+        console.error("the reduced window could not be resized", e);
+      });
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  });
 </script>
 
 <div class="orb-window">
-  {#if store !== null && send !== undefined}
-    <Approval {store} {send} />
-  {/if}
-  <button type="button" class="orb" aria-label={texts.nav.openFullscreen} onclick={onopen}>
-    <span class="core" aria-hidden="true"></span>
-  </button>
+  <div class="content" bind:this={content}>
+    {#if store !== null && send !== undefined}
+      <Approval {store} {send} />
+    {/if}
+    {#if store !== null}
+      <NoticeStack notices={store.state.notices} {send} />
+    {/if}
+    <div class="row">
+      <StatusBubble {bubble} />
+      <button type="button" class="orb" aria-label={texts.nav.openFullscreen} onclick={onopen}>
+        <span class="core" aria-hidden="true"></span>
+      </button>
+    </div>
+  </div>
 </div>
 
 <style>
@@ -44,12 +76,28 @@
   .orb-window {
     box-sizing: border-box;
     height: 100%;
-    padding: var(--space-8);
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* Anchored at the bottom right, 8 px in (`ORB_WINDOW_MARGIN`), at its own
+     size whatever the window's: the window is sized from it. */
+  .content {
+    position: absolute;
+    right: var(--space-8);
+    bottom: var(--space-8);
+    width: max-content;
     display: flex;
     flex-direction: column;
     align-items: flex-end;
-    justify-content: flex-end;
-    gap: var(--space-20);
+    gap: var(--space-12);
+  }
+
+  /* Mockup 02: the bubble 12 px left of the orb, centred on it. */
+  .row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-12);
   }
 
   .orb {

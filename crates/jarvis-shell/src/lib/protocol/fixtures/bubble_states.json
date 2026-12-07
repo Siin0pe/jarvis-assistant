@@ -1,0 +1,155 @@
+[
+  {
+    "seq": 1,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "voice.health",
+      "health": {
+        "state": "ready"
+      }
+    }
+  },
+  {
+    "seq": 2,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "listen.state",
+      "state": "idle"
+    }
+  },
+  {
+    "seq": 3,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "model.health",
+      "health": {
+        "state": "starting"
+      }
+    }
+  },
+  {
+    "seq": 4,
+    "tsMs": 10700,
+    "turnId": null,
+    "event": {
+      "type": "model.health",
+      "health": {
+        "state": "ready"
+      }
+    }
+  },
+  {
+    "seq": 5,
+    "tsMs": 11200,
+    "turnId": null,
+    "event": {
+      "type": "listen.state",
+      "state": "active"
+    }
+  },
+  {
+    "seq": 6,
+    "tsMs": 11700,
+    "turnId": "turn-bubble",
+    "event": {
+      "type": "turn.started",
+      "input": {
+        "source": "voice",
+        "text": "Jarvis, quel temps fera-t-il demain ?",
+        "lang": "fr"
+      }
+    }
+  },
+  {
+    "seq": 7,
+    "tsMs": 12000,
+    "turnId": "turn-bubble",
+    "event": {
+      "type": "turn.working"
+    }
+  },
+  {
+    "seq": 8,
+    "tsMs": 12800,
+    "turnId": "turn-bubble",
+    "event": {
+      "type": "turn.delta",
+      "text": "Demain, du soleil et 14 degrés."
+    }
+  },
+  {
+    "seq": 9,
+    "tsMs": 12805,
+    "turnId": "turn-bubble",
+    "event": {
+      "type": "speech.state",
+      "speaking": true
+    }
+  },
+  {
+    "seq": 10,
+    "tsMs": 13605,
+    "turnId": "turn-bubble",
+    "event": {
+      "type": "speech.state",
+      "speaking": false
+    }
+  },
+  {
+    "seq": 11,
+    "tsMs": 13606,
+    "turnId": "turn-bubble",
+    "event": {
+      "type": "turn.ended",
+      "status": "done",
+      "latency": {
+        "firstTokenMs": 1150,
+        "firstWordMs": 1300,
+        "totalMs": 1910
+      },
+      "error": null
+    }
+  },
+  {
+    "seq": 12,
+    "tsMs": 14206,
+    "turnId": null,
+    "event": {
+      "type": "listen.state",
+      "state": "idle"
+    }
+  },
+  {
+    "seq": 13,
+    "tsMs": 14706,
+    "turnId": null,
+    "event": {
+      "type": "listen.state",
+      "state": "paused"
+    }
+  },
+  {
+    "seq": 14,
+    "tsMs": 15406,
+    "turnId": null,
+    "event": {
+      "type": "listen.state",
+      "state": "idle"
+    }
+  },
+  {
+    "seq": 15,
+    "tsMs": 15806,
+    "turnId": null,
+    "event": {
+      "type": "model.health",
+      "health": {
+        "state": "down",
+        "reason": "llama-server stopped 3 times in a row"
+      }
+    }
+  }
+]

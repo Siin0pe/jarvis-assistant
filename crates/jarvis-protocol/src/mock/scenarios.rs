@@ -9,6 +9,7 @@ mod cards;
 mod edges;
 mod idle;
 mod navigation;
+mod reduced;
 mod script;
 mod states;
 mod turns;
@@ -18,6 +19,7 @@ pub use cards::{permission_command, permission_untrusted};
 pub use edges::{model_down, model_starting, web_search};
 pub use idle::{idle_events, reminder_notice};
 pub use navigation::navigation;
+pub use reduced::{bubble_states, notice_stack};
 pub use states::{
     core_states, listening, orb_cycle, paused, rest, speaking, telemetry, thinking, tool_turn,
 };
@@ -51,6 +53,8 @@ pub fn all() -> Vec<(&'static str, Vec<EventEnvelope>)> {
         ("model_starting", model_starting()),
         ("model_down", model_down()),
         ("web_search", web_search()),
+        ("bubble_states", bubble_states()),
+        ("notice_stack", notice_stack()),
     ]
 }
 

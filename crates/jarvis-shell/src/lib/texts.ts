@@ -4,6 +4,8 @@
 import type { SettingsSection } from "./nav/screen";
 import type { OrbState } from "./orb/state";
 import type { ShortcutAction } from "./protocol/ShortcutAction";
+import type { NoticeLevel } from "./protocol/NoticeLevel";
+import type { BubbleKey } from "./reduced/bubble";
 
 /** The states a status badge names. */
 export type BadgeState = "active" | "ready" | "waiting" | "working";
@@ -140,6 +142,36 @@ export const texts = {
   popups: {
     /** The frame's close button, read by a screen reader (the glyph is ×). */
     close: "Fermer",
+  },
+  /** The reduced window's status bubble (JAR-148): what Jarvis is doing. */
+  bubble: {
+    listening: "Je t'écoute",
+    working: "Je m'en occupe",
+    paused: "En pause",
+    modelDownloading: "Je télécharge le modèle",
+    modelStarting: "Le modèle démarre",
+    modelDegraded: "Le modèle répond mal",
+    modelDown: "Le modèle est en panne",
+  } satisfies Record<BubbleKey, string>,
+  /** The core's notices, by the orb and on the full screen (JAR-148). */
+  notices: {
+    /** The live region's name, read by a screen reader. */
+    region: "Notices de Jarvis",
+    /** Each level's word, so it is not told by its color alone. */
+    level: {
+      info: "Info",
+      success: "Fait",
+      warning: "Attention",
+      error: "Erreur",
+    } satisfies Record<NoticeLevel, string>,
+    /** The close button, read with the notice's text. */
+    dismiss: "Fermer",
+    /** Shown on a notice whose command the core refused, with its code. */
+    refused: (code: string) => `Jarvis n'a pas pu le faire (${code}).`,
+    /** The folded oldest notice's button, to read it whole. */
+    unfold: "Déplier",
+    /** Notices past the ones shown: « 2 autres notices ». */
+    more: (count: number) => (count === 1 ? "1 autre notice" : `${count} autres notices`),
   },
   settings: {
     functions: "Fonctions",

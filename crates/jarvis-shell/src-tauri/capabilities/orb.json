@@ -1,13 +1,18 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "orb",
-  "description": "Capabilities of the reduced window (JAR-136): it sends `hud.visibility` through the app's one command, `command`, and a click on the orb finds the main window, shows and focuses it, then hides this one.",
+  "description": "Capabilities of the reduced window: it sends `hud.visibility` and `notice.dismiss` through the app's one command, `command` (`hud_windows.rs`, `may_send`); a click on the orb finds the main window, shows and focuses it, then hides this one (JAR-136); the window reads its corner, size and scale and sets its size and position to hold the bubble, the card and the notices with its bottom right corner kept (JAR-148, `fit.ts`).",
   "windows": ["orb"],
   "permissions": [
     "allow-command",
     "core:window:allow-get-all-windows",
     "core:window:allow-show",
     "core:window:allow-hide",
-    "core:window:allow-set-focus"
+    "core:window:allow-set-focus",
+    "core:window:allow-outer-position",
+    "core:window:allow-outer-size",
+    "core:window:allow-scale-factor",
+    "core:window:allow-set-size",
+    "core:window:allow-set-position"
   ]
 }

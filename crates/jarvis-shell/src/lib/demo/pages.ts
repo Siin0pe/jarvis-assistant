@@ -14,6 +14,7 @@ import PopupsDemo from "./PopupsDemo.svelte";
 import { popupSamples } from "./popups";
 import OrbDemo from "./orb/OrbDemo.svelte";
 import OrbStatesDemo from "./orb/OrbStatesDemo.svelte";
+import ReducedDemo from "./ReducedDemo.svelte";
 import TokensPage from "./TokensPage.svelte";
 
 /** Demo pages, by `?demo=` name. */
@@ -35,6 +36,10 @@ export const demoPages: Partial<Record<string, Component>> = {
   edges_bare: EdgesDemo,
   edges_starting: EdgesDemo,
   edges_down: EdgesDemo,
+  // The status bubble and the notices, by the orb and full screen (JAR-148).
+  reduced_bubble: ReducedDemo,
+  reduced_notices: ReducedDemo,
+  notices_fullscreen: ReducedDemo,
   // The base components, in each state (JAR-135).
   components: ComponentsPage,
   // The popup frame, for each surface of the next tickets (JAR-160).

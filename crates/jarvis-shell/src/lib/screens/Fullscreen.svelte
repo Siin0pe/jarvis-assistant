@@ -5,7 +5,8 @@
   // keyboard entry and « Arrêter » (JAR-143). The approval card (JAR-147)
   // waits at the bottom right, as near the orb. The core and the panels fill
   // it with JAR-142 and the screens after it; until then it shows what it is
-  // given between its parts.
+  // given between its parts. The core's notices (JAR-148) pile up at the top
+  // right, with their buttons.
   import { type Snippet, untrack } from "svelte";
   import Approval from "../approval/Approval.svelte";
   import { send as coreSend, type Send } from "../bridge/send";
@@ -17,6 +18,7 @@
   import Telemetry from "../fullscreen/edges/Telemetry.svelte";
   import { machineClock } from "../fullscreen/edges/clock";
   import { activeFunction, functionChips, loadPlugins, reachingOut, unlisted } from "../fullscreen/edges/functions";
+  import NoticeStack from "../notices/NoticeStack.svelte";
   import { currentKeySystem, keyHints } from "../fullscreen/keys";
   import type { Navigator } from "../nav/navigator.svelte";
   import { DEFAULT_SECTION } from "../nav/screen";
@@ -121,6 +123,12 @@
     </div>
   {/if}
 
+  {#if store !== null}
+    <div class="notices">
+      <NoticeStack notices={store.state.notices} {send} actions />
+    </div>
+  {/if}
+
   <footer class="text-caption">
     {#if showTelemetry}
       <Telemetry tick={hud?.telemetry ?? null} {lang} />
@@ -182,6 +190,12 @@
     position: absolute;
     right: var(--space-40);
     bottom: 140px;
+  }
+
+  .notices {
+    position: absolute;
+    right: var(--space-56);
+    top: 120px;
   }
 
   footer {
