@@ -56,7 +56,8 @@ pub fn full_turn() -> Vec<EventEnvelope> {
                 text: "15 h 42.".into(),
             },
         )
-        .after(300, Event::SpeechState { speaking: true })
+        .after(300, Event::TurnFirstWord { after_ms: 780 })
+        .after(0, Event::SpeechState { speaking: true })
         .after(1_200, Event::SpeechState { speaking: false })
         .after(
             10,

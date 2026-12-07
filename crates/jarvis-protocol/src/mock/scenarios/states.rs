@@ -149,7 +149,10 @@ pub fn speaking() -> Vec<EventEnvelope> {
                 text: "éclaircies l'après-midi, 14 degrés.".into(),
             },
         )
-        .after(150, Event::SpeechState { speaking: true });
+        // Measured from the end of speech, 430 ms of transcript before
+        // `turn.started`: 1.3 s, as the mockup shows.
+        .after(150, Event::TurnFirstWord { after_ms: 1_300 })
+        .after(0, Event::SpeechState { speaking: true });
     levels(script, 90, 0, 70).done()
 }
 
@@ -259,7 +262,8 @@ pub fn tool_turn() -> Vec<EventEnvelope> {
                 text: "seulement le bassin sportif.".into(),
             },
         )
-        .after(200, Event::SpeechState { speaking: true })
+        .after(200, Event::TurnFirstWord { after_ms: 3_401 })
+        .after(0, Event::SpeechState { speaking: true })
         .after(2_400, Event::SpeechState { speaking: false })
         .after(
             10,

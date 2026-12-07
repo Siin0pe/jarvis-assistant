@@ -1,7 +1,8 @@
 //! The voice's events (spec §6.1, §6.2): the wake word wakes Jarvis, a
 //! spoken request starts a turn or runs a direct command (`direct.rs`), a
 //! barge-in ends the turn, and the speech state and
-//! the first word heard (ENF-01) come from `tts.started` / `tts.ended`.
+//! the first word heard (ENF-01, published as `turn.first_word`) come from
+//! `tts.started` / `tts.ended`.
 //!
 //! Out of a conversation that listens, only the wake word counts (EF-25): a
 //! transcript is then another voice in the room, dropped. In a conversation,
@@ -55,7 +56,11 @@ impl Orchestrator {
             }
             VoiceEvent::BargeIn => self.interrupt_current().await,
             VoiceEvent::TtsStarted { turn_id } => {
-                self.shared.lock().first_word(&turn_id);
+                let first_word = self.shared.lock().first_word(&turn_id);
+                if let Some(after_ms) = first_word {
+                    self.bus
+                        .publish(Some(turn_id.clone()), Event::TurnFirstWord { after_ms });
+                }
                 self.listen.on_tts_started();
                 self.bus
                     .publish(Some(turn_id), Event::SpeechState { speaking: true });

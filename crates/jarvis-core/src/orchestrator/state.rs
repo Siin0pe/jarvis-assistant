@@ -158,29 +158,27 @@ impl Shared {
 
     /// The voice started speaking `turn_id` (`tts.started`): records the
     /// first word, once, in the turn's latency if it has already ended,
-    /// and records the ended turn again.
-    pub(super) fn first_word(&mut self, turn_id: &TurnId) {
+    /// and records the ended turn again. Returns the measure when this call
+    /// took it, `None` when it was taken already or the turn is not heard.
+    pub(super) fn first_word(&mut self, turn_id: &TurnId) -> Option<u32> {
         let now = self.clock.now_ms();
-        let Some(heard) = self
+        let heard = self
             .heard
             .as_mut()
-            .filter(|heard| &heard.turn_id == turn_id && heard.after_ms.is_none())
-        else {
-            return;
-        };
+            .filter(|heard| &heard.turn_id == turn_id && heard.after_ms.is_none())?;
         let after_ms = clock::latency_ms(now.saturating_sub(heard.since_ms));
         heard.after_ms = Some(after_ms);
         self.measures.first_word_ms = Some(after_ms);
         // Still running: its end reads the first word (`first_word_ms`).
-        let Some(latency) = self
+        if let Some(latency) = self
             .session
             .turn_mut(turn_id)
             .and_then(|turn| turn.latency.as_mut())
-        else {
-            return;
-        };
-        latency.first_word_ms = Some(after_ms);
-        self.record(turn_id);
+        {
+            latency.first_word_ms = Some(after_ms);
+            self.record(turn_id);
+        }
+        Some(after_ms)
     }
 
     /// The first word heard of `turn_id`, when the voice spoke it already.

@@ -90,7 +90,11 @@ latency: LatencyStats,
 /**
  * What went wrong, when `status` is `failed`.
  */
-error: string | null, } | { "type": "speech.state", 
+error: string | null, } | { "type": "turn.first_word", 
+/**
+ * Milliseconds from the end of the request to the first word.
+ */
+afterMs: number, } | { "type": "speech.state", 
 /**
  * `true` while the assistant's voice is playing.
  */
