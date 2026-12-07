@@ -11,7 +11,7 @@
     advance,
     fade,
     FADE_MS,
-    FRAME_MS,
+    frameMs,
     followsLevel,
     frameAt,
     LOOK,
@@ -73,7 +73,7 @@
       spin = spin === undefined ? startSpin(t, shown) : advance(spin, t, shown);
       if (fadeFrom !== null && spin.ms - fadeFrom.ms >= FADE_MS) fadeFrom = null;
       now = t;
-    }, FRAME_MS);
+    }, frameMs(shown, fading));
   });
 
   // Reads only the level the state follows, so another level's change

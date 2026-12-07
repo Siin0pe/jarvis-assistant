@@ -83,8 +83,9 @@ describe("the orb on the app's store", () => {
     const { store } = await live();
     const root = render(Orb, { store });
     const drawn = [ticksDeg(root)];
+    // At rest, 10 frames a second.
     for (let i = 0; i < 3; i += 1) {
-      frame();
+      frame(100);
       drawn.push(ticksDeg(root));
     }
     expect(find(root, "svg").dataset.state).toBe("rest");
@@ -146,7 +147,7 @@ describe("the orb on the app's store", () => {
     const { store } = await live();
     const root = render(OrbWindow, { store, onopen: () => {} });
     const before = ticksDeg(root);
-    frame();
+    frame(100);
     expect(ticksDeg(root)).not.toBe(before);
   });
 });
