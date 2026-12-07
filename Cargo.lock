@@ -2636,6 +2636,7 @@ dependencies = [
  "anyhow",
  "async-trait",
  "dirs",
+ "jarvis-bench",
  "jarvis-core",
  "jarvis-model",
  "jarvis-protocol",
@@ -2645,6 +2646,7 @@ dependencies = [
  "known-folders",
  "parking_lot",
  "rfd",
+ "serde",
  "serde_json",
  "soft-canonicalize",
  "tauri",
@@ -2654,6 +2656,7 @@ dependencies = [
  "tokio",
  "tokio-util",
  "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]
@@ -2697,6 +2700,7 @@ dependencies = [
  "num2words",
  "ort",
  "parking_lot",
+ "pocket-tts",
  "proptest",
  "rtrb",
  "rubato",
@@ -2712,6 +2716,7 @@ dependencies = [
  "unicode-normalization",
  "whatlang",
  "windows-sys 0.61.2",
+ "xn",
 ]
 
 [[package]]

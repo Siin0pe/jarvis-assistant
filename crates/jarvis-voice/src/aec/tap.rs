@@ -74,6 +74,25 @@ impl<O: AudioOutput> AudioOutput for EchoTap<O> {
         }
         played
     }
+
+    /// A part of a sentence (JAR-128) goes to the reference as a sentence
+    /// does, just before it plays.
+    fn play_part(&mut self, speech: &Speech, stop: &CancellationToken) -> Result<(), OutputError> {
+        if !stop.is_cancelled() {
+            self.copy_to_reference(speech);
+        }
+        let played = self.output.play_part(speech, stop);
+        if stop.is_cancelled() || played.is_err() {
+            self.reference.clear();
+        }
+        played
+    }
+
+    /// The few milliseconds an output still holds of a sentence at its end
+    /// are not copied to the reference: AEC3 does without them.
+    fn end_sentence(&mut self, stop: &CancellationToken) -> Result<(), OutputError> {
+        self.output.end_sentence(stop)
+    }
 }
 
 #[cfg(test)]

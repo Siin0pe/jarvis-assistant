@@ -61,7 +61,35 @@ impl SystemOutput {
 
 impl AudioOutput for SystemOutput {
     fn play(&mut self, speech: &Speech, stop: &CancellationToken) -> Result<(), OutputError> {
-        let running = match self.stream.take() {
+        self.play_part(speech, stop)?;
+        self.end_sentence(stop)
+    }
+
+    fn play_part(&mut self, speech: &Speech, stop: &CancellationToken) -> Result<(), OutputError> {
+        let running = self.running()?;
+        let samples = running
+            .resampler
+            .part(&speech.samples, speech.sample_rate)?;
+        running.feed.play(&samples, stop)
+    }
+
+    fn end_sentence(&mut self, stop: &CancellationToken) -> Result<(), OutputError> {
+        let Some(running) = self.stream.as_mut() else {
+            return Ok(());
+        };
+        if stop.is_cancelled() {
+            running.resampler.drop_sentence();
+            return Ok(());
+        }
+        let rest = running.resampler.end()?;
+        running.feed.play(&rest, stop)
+    }
+}
+
+impl SystemOutput {
+    /// The stream, opened again if it died.
+    fn running(&mut self) -> Result<&mut Running, OutputError> {
+        Ok(match self.stream.take() {
             Some(running) if !running.feed.failed() => self.stream.insert(running),
             // A dead stream is dropped first, which frees the device.
             _ => {
@@ -69,11 +97,7 @@ impl AudioOutput for SystemOutput {
                 tracing::info!("audio output opened again");
                 running
             }
-        };
-        let samples = running
-            .resampler
-            .resample(&speech.samples, speech.sample_rate)?;
-        running.feed.play(&samples, stop)
+        })
     }
 }
 

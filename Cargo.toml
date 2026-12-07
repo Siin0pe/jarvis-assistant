@@ -33,6 +33,7 @@ jarvis-model = { path = "crates/jarvis-model" }
 jarvis-models = { path = "crates/jarvis-models", default-features = false }
 jarvis-storage = { path = "crates/jarvis-storage" }
 jarvis-voice = { path = "crates/jarvis-voice" }
+jarvis-bench = { path = "crates/jarvis-bench" }
 
 # Vendored (ADR-0042): Kyutai's Pocket TTS on the xn-ptts fork, see vendor/README.md.
 pocket-tts = { path = "vendor/pocket-tts" }
@@ -213,6 +214,34 @@ opt-level = 3
 opt-level = 3
 
 [profile.dev.package.sonora-fft]
+opt-level = 3
+
+# The voice computes speech in real time (JAR-128): Pocket TTS's model code and
+# its tensors, optimized in debug builds and tests as echo cancellation is, or
+# a debug build of Jarvis speaks ten times slower than it should.
+
+[profile.dev.package.pocket-tts]
+opt-level = 3
+
+[profile.dev.package.ptts]
+opt-level = 3
+
+[profile.dev.package.xn]
+opt-level = 3
+
+[profile.dev.package.xn-gemm]
+opt-level = 3
+
+[profile.dev.package.xn-gemm-common]
+opt-level = 3
+
+[profile.dev.package.xn-gemm-f32]
+opt-level = 3
+
+[profile.dev.package.xn-gemm-f16]
+opt-level = 3
+
+[profile.dev.package.pulp]
 opt-level = 3
 
 [profile.dev.package.sonora-simd]

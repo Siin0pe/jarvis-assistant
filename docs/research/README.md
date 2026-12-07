@@ -18,6 +18,7 @@ Research started on 2026-12-02 and was checked against primary sources (official
 | [vad-bench.md](vad-bench.md) | JAR-84: speech detection bench, Silero v5, Silero v6, TEN VAD |
 | [stt-bench.md](stt-bench.md) | JAR-85: streaming speech recognition measured on CPU |
 | [s2-voice-chain.md](s2-voice-chain.md) | JAR-42, JAR-88: summary of the S2 spike, the chain proposed, the gap with ENF-01, the English voice options |
+| [voice-chain-synthetic.md](voice-chain-synthetic.md) | JAR-139: the whole voice chain on the real models through a file microphone, synthetic speech: wake rate, WER, delays, « stop », false wakes; estimates to replace with JAR-117, JAR-118 and JAR-91 |
 | [english-voice.md](english-voice.md) | JAR-123: English voices without a GPL phonemizer, their lexicons and licenses, Kokoro measured |
 | [voice-pocket.md](voice-pocket.md) | JAR-123: Kyutai's Pocket TTS chosen for French and English, its licenses, why not through sherpa-onnx, measured on the reference machine |
 | [wakeword-data.md](wakeword-data.md) | JAR-89: training data of the « Jarvis » wake word, sources and licenses, CPU cost of openWakeWord's features |

@@ -40,6 +40,33 @@ pub trait TtsEngine: Send {
     ///
     /// A [`TtsError`] when no voice speaks `lang` or the engine fails.
     fn synthesize(&mut self, text: &str, lang: Lang) -> Result<Speech, TtsError>;
+
+    /// Synthesizes one sentence with the voice of `lang`, giving its speech
+    /// to `part` as it is computed, in order (JAR-128): the first part can
+    /// play while the rest is generated. It returns once the sentence is
+    /// whole, soon after `stop` is cancelled, or soon after `part` returns
+    /// `false` (nobody listens any more).
+    ///
+    /// The default gives the whole sentence as one part: an engine that
+    /// cannot stream, such as sherpa-onnx's (AGENTS.md).
+    ///
+    /// # Errors
+    ///
+    /// As [`synthesize`](Self::synthesize). A stopped sentence is not an
+    /// error.
+    fn synthesize_parts(
+        &mut self,
+        text: &str,
+        lang: Lang,
+        stop: &CancellationToken,
+        part: &mut (dyn FnMut(Speech) -> bool + Send),
+    ) -> Result<(), TtsError> {
+        let speech = self.synthesize(text, lang)?;
+        if !stop.is_cancelled() {
+            part(speech);
+        }
+        Ok(())
+    }
 }
 
 /// Why the audio output could not play.
@@ -63,6 +90,32 @@ pub trait AudioOutput: Send {
     ///
     /// An [`OutputError`] when the device fails.
     fn play(&mut self, speech: &Speech, stop: &CancellationToken) -> Result<(), OutputError>;
+
+    /// Plays one part of a sentence, as [`play`](Self::play) does: the
+    /// parts of a sentence follow each other, then
+    /// [`end_sentence`](Self::end_sentence) ends it (JAR-128). An output
+    /// that processes audio in blocks, such as a resampler, keeps its state
+    /// from one part to the next, so the joins are not heard.
+    ///
+    /// The default plays each part as a sentence of its own.
+    ///
+    /// # Errors
+    ///
+    /// An [`OutputError`] when the device fails.
+    fn play_part(&mut self, speech: &Speech, stop: &CancellationToken) -> Result<(), OutputError> {
+        self.play(speech, stop)
+    }
+
+    /// Ends the sentence whose parts [`play_part`](Self::play_part) played:
+    /// what an output still holds of it is played. The default holds
+    /// nothing.
+    ///
+    /// # Errors
+    ///
+    /// An [`OutputError`] when the device fails.
+    fn end_sentence(&mut self, _stop: &CancellationToken) -> Result<(), OutputError> {
+        Ok(())
+    }
 }
 
 /// A boxed output plays as the output it holds: the voice service wraps
@@ -70,5 +123,13 @@ pub trait AudioOutput: Send {
 impl<O: AudioOutput + ?Sized> AudioOutput for Box<O> {
     fn play(&mut self, speech: &Speech, stop: &CancellationToken) -> Result<(), OutputError> {
         (**self).play(speech, stop)
+    }
+
+    fn play_part(&mut self, speech: &Speech, stop: &CancellationToken) -> Result<(), OutputError> {
+        (**self).play_part(speech, stop)
+    }
+
+    fn end_sentence(&mut self, stop: &CancellationToken) -> Result<(), OutputError> {
+        (**self).end_sentence(stop)
     }
 }

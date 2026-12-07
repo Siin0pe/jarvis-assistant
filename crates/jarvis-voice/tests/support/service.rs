@@ -37,6 +37,13 @@ pub(crate) struct FakeParts {
     pub(crate) fed: Arc<AtomicUsize>,
     /// How long each sentence plays.
     pub(crate) sentence: Duration,
+    /// While set, the recognizer's load waits: a test sets it to keep the
+    /// load under way (JAR-139).
+    pub(crate) load_held: Arc<AtomicBool>,
+    /// Set once the recognizer's load began.
+    pub(crate) loading: Arc<AtomicBool>,
+    /// The recognizer's model is missing: its load fails.
+    pub(crate) no_recognizer: bool,
 }
 
 impl FakeParts {
@@ -48,6 +55,9 @@ impl FakeParts {
             heard: "bonjour",
             fed: Arc::default(),
             sentence: Duration::from_millis(10),
+            load_held: Arc::default(),
+            loading: Arc::default(),
+            no_recognizer: false,
         }
     }
 }
@@ -82,10 +92,22 @@ impl VoiceParts for FakeParts {
             fed: Arc::clone(&self.fed),
             said: false,
         };
+        let held = Arc::clone(&self.load_held);
+        let loading = Arc::clone(&self.loading);
+        let no_recognizer = self.no_recognizer;
         Ok(ListeningParts {
             audio: Arc::clone(&self.microphone) as Arc<dyn AudioBackend>,
             vad: Box::new(LoudVad),
             recognizer: Some(Box::new(move || {
+                loading.store(true, Ordering::SeqCst);
+                while held.load(Ordering::SeqCst) {
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+                if no_recognizer {
+                    return Err(SttError::ModelNotFound {
+                        path: "nemotron".into(),
+                    });
+                }
                 Ok(Box::new(recognizer) as Box<dyn SttEngine>)
             })),
             wake: Some(Box::new(FakeWake)),
@@ -283,6 +305,35 @@ pub(crate) async fn next(events: &mut UnboundedReceiver<VoiceEvent>) -> VoiceEve
         .await
         .expect("no voice event")
         .expect("voice events closed")
+}
+
+impl FakeParts {
+    /// Holds the recognizer's load until the returned guard is dropped.
+    pub(crate) fn hold_load(&self) -> Release {
+        self.load_held.store(true, Ordering::SeqCst);
+        Release(Arc::clone(&self.load_held))
+    }
+}
+
+/// Waits until the recognizer's load has begun.
+pub(crate) async fn loading_began(loading: &AtomicBool) {
+    tokio::time::timeout(PATIENCE, async {
+        while !loading.load(Ordering::SeqCst) {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("the recognizer never started loading");
+}
+
+/// Lets a held recognizer load go on when dropped, so a test that fails
+/// while it holds the load fails instead of hanging.
+pub(crate) struct Release(pub(crate) Arc<AtomicBool>);
+
+impl Drop for Release {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
 }
 
 pub(crate) fn failed(health: &VoiceHealth, part: &str) -> bool {

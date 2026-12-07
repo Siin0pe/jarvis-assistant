@@ -17,8 +17,10 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use arc_swap::ArcSwap;
+use jarvis_models::VoiceEngine;
 use jarvis_protocol::Lang;
 use parking_lot::Mutex;
+use tokio_util::sync::CancellationToken;
 
 use super::ports::{Speech, TtsEngine, TtsError};
 use super::voices::{CatalogVoice, VoiceCatalog, VoiceSetupError};
@@ -26,11 +28,28 @@ use crate::priority::{SystemPriority, ThreadPriority, raise_voice_thread};
 
 #[cfg(test)]
 mod fake;
+mod pocket;
 mod ports;
 mod sherpa;
 
 use ports::{VoiceLoader, VoiceModel};
 pub use sherpa::SherpaSettings;
+
+/// The loader of each engine (ADR-0035, ADR-0042): sherpa-onnx for VITS,
+/// Kyutai's model code for Pocket TTS.
+struct Engines {
+    sherpa: sherpa::SherpaLoader,
+    pocket: pocket::PocketLoader,
+}
+
+impl VoiceLoader for Engines {
+    fn load(&self, voice: &CatalogVoice) -> Result<Box<dyn VoiceModel>, VoiceSetupError> {
+        match voice.engine {
+            VoiceEngine::Pocket => self.pocket.load(voice),
+            _ => self.sherpa.load(voice),
+        }
+    }
+}
 
 /// A voice in use.
 struct LoadedVoice {
@@ -107,8 +126,8 @@ fn ids(in_use: &InUse) -> BTreeMap<Lang, String> {
 }
 
 impl Voices {
-    /// Loads and warms up the voice of each language, sherpa-onnx's
-    /// models, from `choices` (`CoreSettings.voices`); a language without a
+    /// Loads and warms up the voice of each language, Pocket TTS's models
+    /// through Kyutai's code and VITS's through sherpa-onnx, from `choices` (`CoreSettings.voices`); a language without a
     /// choice gets its first voice in the catalog. Each language loads on
     /// its own: a voice that fails (a model not downloaded yet) leaves its
     /// language without a voice, listed in
@@ -126,7 +145,10 @@ impl Voices {
     ) -> Result<StartedVoices, VoiceSetupError> {
         Self::with_loader(
             catalog,
-            Arc::new(sherpa::SherpaLoader::new(settings)?),
+            Arc::new(Engines {
+                sherpa: sherpa::SherpaLoader::new(settings)?,
+                pocket: pocket::PocketLoader::new(),
+            }),
             Arc::new(SystemPriority),
             choices,
         )
@@ -178,6 +200,22 @@ impl TtsEngine for Voices {
             .cloned()
             .ok_or(TtsError::NoVoice { lang })?;
         voice.model.synthesize(text)
+    }
+
+    fn synthesize_parts(
+        &mut self,
+        text: &str,
+        lang: Lang,
+        stop: &CancellationToken,
+        part: &mut (dyn FnMut(Speech) -> bool + Send),
+    ) -> Result<(), TtsError> {
+        let voice = self
+            .in_use
+            .load()
+            .get(&lang)
+            .cloned()
+            .ok_or(TtsError::NoVoice { lang })?;
+        voice.model.synthesize_parts(text, stop, part)
     }
 }
 
@@ -285,8 +323,6 @@ impl VoiceSwitch {
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
-
-    use jarvis_models::VoiceEngine;
 
     use super::fake::{FakeLoader, FakePriority, Shared};
     use super::*;
