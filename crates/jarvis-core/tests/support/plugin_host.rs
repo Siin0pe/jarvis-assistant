@@ -1,0 +1,145 @@
+//! A plugin host on the fake MCP launcher, and waits on its events. Shared
+//! by the plugin tests through `#[path]`, with `fakes.rs` and `mcp.rs`.
+
+#![allow(
+    dead_code,
+    reason = "each test file uses a different part of the doubles"
+)]
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
+use jarvis_core::{AgentLoop, BuiltinPlugin, EventBus, PluginHost, ToolExecutor, ToolRegistry};
+use jarvis_protocol::{
+    Engine, Event, EventEnvelope, Lang, McpServerSpec, PLUGIN_API, PluginEngineSpec, PluginId,
+    PluginManifest, PluginMeta, PluginPermission, PluginState,
+};
+use tokio::sync::broadcast;
+
+use crate::fakes::{FakeGate, model};
+use crate::mcp::{FakeLauncher, FakePluginStore};
+
+pub(crate) const WAIT: Duration = Duration::from_secs(5);
+
+pub(crate) fn plugin(
+    id: &str,
+    command: &str,
+    enabled: bool,
+    permissions: Vec<PluginPermission>,
+) -> BuiltinPlugin {
+    let plugin_id = PluginId::new(id);
+    BuiltinPlugin {
+        manifest: PluginManifest {
+            plugin: PluginMeta {
+                id: plugin_id.clone(),
+                name: id.trim_start_matches("jarvis.").to_owned(),
+                version: "0.1.0".to_owned(),
+                api: PLUGIN_API.to_owned(),
+                default_enabled: enabled,
+                permissions,
+            },
+            engine: None,
+            front: None,
+            interface: None,
+            settings: Vec::new(),
+        },
+        engine: Some(PluginEngineSpec {
+            plugin_id,
+            servers: vec![McpServerSpec {
+                name: "main".to_owned(),
+                command: command.to_owned(),
+                args: Vec::new(),
+                env: Vec::new(),
+            }],
+            skills: Vec::new(),
+            tools: Vec::new(),
+        }),
+        enabled,
+    }
+}
+
+pub(crate) struct Setup {
+    pub(crate) host: PluginHost,
+    pub(crate) launcher: Arc<FakeLauncher>,
+    pub(crate) registry: Arc<ToolRegistry>,
+    pub(crate) store: Arc<FakePluginStore>,
+    /// The answers' `voice.output` the host reads.
+    pub(crate) voice: Arc<AtomicBool>,
+    pub(crate) events: broadcast::Receiver<EventEnvelope>,
+}
+
+pub(crate) fn setup(
+    launcher: Arc<FakeLauncher>,
+    plugins: Vec<BuiltinPlugin>,
+    store: FakePluginStore,
+) -> Setup {
+    let registry = Arc::new(ToolRegistry::new(launcher.clone()));
+    let engine: Arc<dyn Engine> = Arc::new(AgentLoop::new(
+        model(Vec::new()),
+        registry.clone(),
+        FakeGate::allowing(),
+    ));
+    let bus = EventBus::new();
+    let events = bus.subscribe();
+    let store = Arc::new(store);
+    let voice = Arc::new(AtomicBool::new(true));
+    let voice_output = {
+        let voice = Arc::clone(&voice);
+        Arc::new(move || voice.load(Ordering::SeqCst))
+    };
+    let host = PluginHost::new(
+        engine,
+        registry.clone(),
+        bus,
+        store.clone(),
+        Lang::Fr,
+        voice_output,
+        plugins,
+    );
+    Setup {
+        host,
+        launcher,
+        registry,
+        store,
+        voice,
+        events,
+    }
+}
+
+/// Waits for the next event `pick` keeps.
+pub(crate) async fn next<T>(
+    events: &mut broadcast::Receiver<EventEnvelope>,
+    mut pick: impl FnMut(Event) -> Option<T>,
+) -> T {
+    tokio::time::timeout(WAIT, async {
+        loop {
+            let envelope = events.recv().await.expect("bus closed");
+            if let Some(found) = pick(envelope.event) {
+                return found;
+            }
+        }
+    })
+    .await
+    .expect("no such event in time")
+}
+
+pub(crate) async fn state_of(
+    events: &mut broadcast::Receiver<EventEnvelope>,
+    id: &str,
+) -> PluginState {
+    next(events, |event| match event {
+        Event::PluginState { plugin_id, state } if plugin_id.as_str() == id => Some(state),
+        _ => None,
+    })
+    .await
+}
+
+pub(crate) async fn tool_names(registry: &ToolRegistry) -> Vec<String> {
+    registry
+        .tools()
+        .await
+        .into_iter()
+        .map(|tool| tool.spec.name)
+        .collect()
+}

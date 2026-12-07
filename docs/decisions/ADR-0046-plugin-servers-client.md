@@ -19,13 +19,13 @@ A plugin's engine side is an MCP server, a child process reached over stdio with
 3. **`jarvis-process`**, a crate of its own, holds the child processes that die with Jarvis, moved from `jarvis-model` unchanged: `jarvis-model`'s `SystemLauncher` and `jarvis-plugins` both start their child with it, `Pipes::Drained` for llama-server, `Pipes::Stdio` for an MCP server.
 4. **A plugin's words never reach the logs.** rmcp 3.12 logs every notification it receives at `info` (a notice's text included), its peer's error messages at `warn` and each request at `debug`: the logger lets only its `error` lines through, whatever `RUST_LOG` says (`jarvis-storage`'s `quiet_mcp`). An rmcp error is logged, and given as a `failed` reason, by its kind or JSON-RPC code (`jarvis-plugins`' `describe`), never its message; the model still reads the plugin's answer.
 5. **A test plugin, `plugins/echo`** (`jarvis-echo`, never shipped): its integration tests run `jarvis-plugins` against it as a real child process (tools, turn id, cancel, notice, crash with its last error line, stop).
-6. The core's `ToolRegistry` (implementing `ToolExecutor` over `McpLauncher`) and `PluginHost` come next (JAR-174); the application wires `StdioLauncher` (JAR-175).
+6. **The core's `ToolRegistry` and `PluginHost`** (JAR-174): the registry implements `ToolExecutor` over `McpLauncher` and tells the host when a server stops on its own; a stop the host asked for is told apart there, by the host's own token, so the adapter reports the real exit status. The host starts each enabled plugin on its own task, watched for a panic, restarts it three times after a crash or a start that fails or takes more than `PLUGIN_START_LIMIT` (30 s, proposed), then gives it up with a notice. The application wires `StdioLauncher` (JAR-175).
 
 ## Consequences
 
 - `jarvis-core` stays without process code and without `rmcp`: its tests use a fake `McpLauncher`.
 - `jarvis-model` lost `process-wrap` and `libc`; its process tests still run through `SystemLauncher`, now on `jarvis-process`.
-- The launcher sets no time limit on a start; the core's host does (JAR-174).
+- The launcher sets no time limit on a start; the core's host does (`PLUGIN_START_LIMIT`).
 - A tool's progress notifications are not relayed yet (`EngineEvent::ToolProgress` has no source).
 
 ## Sources

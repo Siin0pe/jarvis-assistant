@@ -414,7 +414,8 @@ pub trait PermissionStore: Send + Sync {
 
 /// Where the core's `PluginHost` (JAR-7) records which plugins the user
 /// turned on or off (`plugin.enable`, `plugin.disable`), so the next start
-/// keeps the choice. Implemented by `jarvis-storage` in `config.toml`.
+/// keeps the choice. To be implemented by `jarvis-storage` in
+/// `config.toml` (JAR-175).
 ///
 /// Small, blocking file I/O: an async caller runs it on a blocking thread.
 pub trait PluginStore: Send + Sync {

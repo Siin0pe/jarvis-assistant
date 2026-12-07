@@ -125,13 +125,18 @@ impl ToolRegistry {
                     // The loop ignores it too (ADR-0015).
                     continue;
                 }
-                if tools.insert(spec.name.clone(), sessions.len()).is_some() {
+                if let Some(other) = tools.insert(spec.name.clone(), sessions.len()) {
                     future::join_all(sessions.iter().map(|session| session.stop())).await;
                     session.stop().await;
+                    let reason = if other == sessions.len() {
+                        format!("the server lists the tool {} twice", spec.name)
+                    } else {
+                        format!("two servers list the tool {}", spec.name)
+                    };
                     return Err(EngineError::Mcp {
                         plugin_id: plugin.plugin_id.clone(),
                         name: server.name.clone(),
-                        reason: format!("two servers list the tool {}", spec.name),
+                        reason,
                     });
                 }
             }

@@ -1,14 +1,16 @@
 //! The plugins' notices (`notifications/jarvis/notice`), shown in the HUD:
 //! only from a plugin with the `notify` right, a later one with the same tag
-//! replacing the earlier, `notice_clear` closing it.
+//! replacing the earlier, `notice_clear` closing it, and said aloud only
+//! when the answers are (quiet hours are not built yet).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use jarvis_protocol::{Event, Notice, NoticeId, PluginId, PluginNotice, PluginNoticeMessage};
 use tokio::sync::mpsc;
 use uuid::Uuid;
 
 use crate::events::EventBus;
+use crate::plugins::VoiceOutput;
 
 /// A notice's longest text, in characters (`PluginNotice::text`).
 const TEXT_CHARS: usize = 300;
@@ -21,25 +23,25 @@ pub(crate) struct NoticeRelay {
     bus: EventBus,
     /// The plugins with the `notify` right.
     allowed: HashSet<PluginId>,
-    /// The open notice of each plugin's tag.
-    tags: HashMap<(PluginId, String), NoticeId>,
+    voice_output: VoiceOutput,
 }
 
 impl NoticeRelay {
     /// A relay to `bus` for the plugins in `allowed`.
-    pub(crate) fn new(bus: EventBus, allowed: HashSet<PluginId>) -> Self {
+    pub(crate) fn new(
+        bus: EventBus,
+        allowed: HashSet<PluginId>,
+        voice_output: VoiceOutput,
+    ) -> Self {
         Self {
             bus,
             allowed,
-            tags: HashMap::new(),
+            voice_output,
         }
     }
 
     /// Publishes every notice `received` brings, until nobody can send one.
-    pub(crate) async fn run(
-        mut self,
-        mut received: mpsc::Receiver<(PluginId, PluginNoticeMessage)>,
-    ) {
+    pub(crate) async fn run(self, mut received: mpsc::Receiver<(PluginId, PluginNoticeMessage)>) {
         while let Some((plugin_id, message)) = received.recv().await {
             self.apply(plugin_id, message);
         }
@@ -47,42 +49,48 @@ impl NoticeRelay {
 
     /// Shows, replaces or closes one notice. One the plugin may not send is
     /// dropped and logged, without its text: it may hold user content.
-    pub(crate) fn apply(&mut self, plugin_id: PluginId, message: PluginNoticeMessage) {
+    pub(crate) fn apply(&self, plugin_id: PluginId, message: PluginNoticeMessage) {
         if !self.allowed.contains(&plugin_id) {
             tracing::warn!(plugin_id = %plugin_id, "notice of a plugin without the notify right dropped");
             return;
         }
         match message {
             PluginNoticeMessage::Show(notice) => self.show(plugin_id, notice),
-            PluginNoticeMessage::Clear(clear) => {
-                if let Some(id) = self.tags.remove(&(plugin_id, clear.tag)) {
-                    self.bus.dismiss(id);
-                }
-            }
+            PluginNoticeMessage::Clear(clear) => self.bus.dismiss(tagged(&plugin_id, &clear.tag)),
         }
     }
 
-    fn show(&mut self, plugin_id: PluginId, notice: PluginNotice) {
+    fn show(&self, plugin_id: PluginId, notice: PluginNotice) {
         if notice.text.chars().count() > TEXT_CHARS || notice.actions.len() > ACTIONS {
             tracing::warn!(plugin_id = %plugin_id, actions = notice.actions.len(), "plugin notice too long, dropped");
             return;
         }
-        let id = NoticeId::new(Uuid::now_v7().to_string());
-        if let Some(tag) = notice.tag
-            && let Some(previous) = self.tags.insert((plugin_id.clone(), tag), id.clone())
-        {
-            self.bus.dismiss(previous);
-        }
+        // A tagged notice's id comes from its tag: the next one closes it
+        // by id, and nothing is kept per tag (a plugin may send new ones
+        // without end; the bus keeps the open notices, bounded).
+        let id = match &notice.tag {
+            Some(tag) => {
+                let id = tagged(&plugin_id, tag);
+                self.bus.dismiss(id.clone());
+                id
+            }
+            None => NoticeId::new(Uuid::now_v7().to_string()),
+        };
         let notice = Notice {
             id,
             plugin_id: Some(plugin_id),
             level: notice.level,
             text: notice.text,
-            spoken: notice.spoken,
+            spoken: notice.spoken && (self.voice_output)(),
             actions: notice.actions,
         };
         self.bus.publish(None, Event::Notice { notice });
     }
+}
+
+/// The id of `plugin_id`'s notice tagged `tag`.
+fn tagged(plugin_id: &PluginId, tag: &str) -> NoticeId {
+    NoticeId::new(format!("{plugin_id}/{tag}"))
 }
 
 #[cfg(test)]
@@ -90,6 +98,8 @@ mod tests {
     use jarvis_protocol::{NoticeAction, NoticeLevel, PluginNoticeClear};
     use serde_json::json;
     use tokio::sync::broadcast::error::TryRecvError;
+
+    use std::sync::Arc;
 
     use super::*;
 
@@ -104,7 +114,38 @@ mod tests {
     }
 
     fn relay(bus: &EventBus) -> NoticeRelay {
-        NoticeRelay::new(bus.clone(), HashSet::from([PluginId::new("jarvis.mail")]))
+        relay_with_voice(bus, true)
+    }
+
+    fn relay_with_voice(bus: &EventBus, voice_output: bool) -> NoticeRelay {
+        NoticeRelay::new(
+            bus.clone(),
+            HashSet::from([PluginId::new("jarvis.mail")]),
+            Arc::new(move || voice_output),
+        )
+    }
+
+    fn spoken(text: &str) -> PluginNoticeMessage {
+        PluginNoticeMessage::Show(PluginNotice {
+            level: NoticeLevel::Info,
+            text: text.to_owned(),
+            spoken: true,
+            actions: Vec::new(),
+            tag: None,
+        })
+    }
+
+    #[test]
+    fn says_a_notice_aloud_only_when_the_answers_are() {
+        for voice_output in [true, false] {
+            let bus = EventBus::new();
+            let mut events = bus.subscribe();
+            relay_with_voice(&bus, voice_output).apply(PluginId::new("jarvis.mail"), spoken("x"));
+            let Event::Notice { notice } = next(&mut events) else {
+                panic!("no notice");
+            };
+            assert_eq!(notice.spoken, voice_output);
+        }
     }
 
     fn next(
@@ -132,7 +173,7 @@ mod tests {
     fn a_tag_replaces_then_clears_its_notice() {
         let bus = EventBus::new();
         let mut events = bus.subscribe();
-        let mut relay = relay(&bus);
+        let relay = relay(&bus);
         let mail = PluginId::new("jarvis.mail");
         relay.apply(mail.clone(), notice("1 mail", Some("inbox")));
         let Event::Notice { notice: first } = next(&mut events) else {
@@ -156,7 +197,7 @@ mod tests {
     fn drops_what_a_plugin_may_not_send() {
         let bus = EventBus::new();
         let mut events = bus.subscribe();
-        let mut relay = relay(&bus);
+        let relay = relay(&bus);
         // No `notify` right.
         relay.apply(PluginId::new("jarvis.files"), notice("x", None));
         // Too long, too many buttons.

@@ -36,6 +36,10 @@ use restarts::{AfterCrash, Restarts};
 /// JAR-7: the 30 s a tool call gets (§6.2), to confirm.
 pub const PLUGIN_START_LIMIT: Duration = Duration::from_secs(30);
 
+/// Whether the answers are said aloud (`voice.output`, EF-14), read at
+/// each spoken notice: the orchestrator's setting, given by the application.
+pub type VoiceOutput = Arc<dyn Fn() -> bool + Send + Sync>;
+
 /// A plugin of the build, as the application read it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BuiltinPlugin {
@@ -65,7 +69,11 @@ struct Inner {
     store: Arc<dyn PluginStore>,
     /// Language of the notices: the answers' language (EF-03).
     language: Lang,
+    voice_output: VoiceOutput,
     plugins: Mutex<BTreeMap<PluginId, Entry>>,
+    /// The notice relay's task, from [`PluginHost::start`] to
+    /// [`PluginHost::shutdown`].
+    relay: Mutex<Option<JoinHandle<()>>>,
     /// Held by `plugin.enable` and `plugin.disable` from check to end, so
     /// two of them on one plugin never overlap.
     changes: tokio::sync::Mutex<()>,
@@ -92,6 +100,7 @@ impl PluginHost {
         bus: EventBus,
         store: Arc<dyn PluginStore>,
         language: Lang,
+        voice_output: VoiceOutput,
         plugins: Vec<BuiltinPlugin>,
     ) -> Self {
         let plugins = plugins
@@ -114,7 +123,9 @@ impl PluginHost {
                 bus,
                 store,
                 language,
+                voice_output,
                 plugins: Mutex::new(plugins),
+                relay: Mutex::new(None),
                 changes: tokio::sync::Mutex::new(()),
             }),
         }
@@ -139,7 +150,12 @@ impl PluginHost {
                 .collect()
         };
         if let Some(received) = self.inner.engine.take_notices() {
-            tokio::spawn(NoticeRelay::new(self.inner.bus.clone(), allowed).run(received));
+            let relay = NoticeRelay::new(
+                self.inner.bus.clone(),
+                allowed,
+                Arc::clone(&self.inner.voice_output),
+            );
+            *self.inner.relay.lock() = Some(tokio::spawn(relay.run(received)));
         }
         let mut plugins = self.inner.plugins.lock();
         for (id, entry) in plugins.iter_mut() {
@@ -214,6 +230,35 @@ impl PluginHost {
         Ok(())
     }
 
+    /// Stops every plugin and the notice relay, as Jarvis exits; the
+    /// choices recorded stay as they are. Their servers are gone when this
+    /// returns.
+    pub async fn shutdown(&self) {
+        let _changing = self.inner.changes.lock().await;
+        if let Some(relay) = self.inner.relay.lock().take() {
+            relay.abort();
+        }
+        let runs: Vec<(PluginId, CancellationToken, JoinHandle<()>)> = self
+            .inner
+            .plugins
+            .lock()
+            .iter_mut()
+            .filter_map(|(id, entry)| {
+                entry
+                    .run
+                    .take()
+                    .map(|(cancel, task)| (id.clone(), cancel, task))
+            })
+            .collect();
+        for (id, cancel, task) in runs {
+            cancel.cancel();
+            if let Err(err) = task.await {
+                tracing::warn!(plugin_id = %id, error = %err, "plugin task ended badly");
+            }
+            self.inner.engine.unregister(&id).await;
+        }
+    }
+
     /// Handles `plugin.list`, `plugin.enable` and `plugin.disable`; gives
     /// any other command back.
     ///
@@ -281,12 +326,33 @@ fn launch(inner: &Arc<Inner>, plugin_id: &PluginId, entry: &mut Entry) {
             state: PluginState::Starting,
         },
     );
-    let task = tokio::spawn(run(
+    let task = tokio::spawn(supervise(
         Arc::clone(inner),
         Arc::clone(&entry.plugin),
         cancel.clone(),
     ));
     entry.run = Some((cancel, task));
+}
+
+/// Runs `plugin`'s task and owes its end: a task that panics would leave
+/// the plugin `starting` or `running` for good, so it is given up instead.
+async fn supervise(inner: Arc<Inner>, plugin: Arc<BuiltinPlugin>, cancel: CancellationToken) {
+    let id = plugin.manifest.plugin.id.clone();
+    let task = tokio::spawn(run(Arc::clone(&inner), plugin, cancel.clone()));
+    // A cancelled `disable` drops this task, not `run`: `cancel` ends it.
+    match task.await {
+        Err(err) if err.is_panic() => {
+            tracing::error!(plugin_id = %id, "plugin task panicked");
+            inner.engine.unregister(&id).await;
+            give_up(
+                &inner,
+                &id,
+                &cancel,
+                "Jarvis's plugin task failed".to_owned(),
+            );
+        }
+        Ok(()) | Err(_) => {}
+    }
 }
 
 /// Sets and publishes `plugin_id`'s state, under the lock that changes it,
@@ -360,7 +426,7 @@ async fn run(inner: Arc<Inner>, plugin: Arc<BuiltinPlugin>, cancel: Cancellation
                 set_state(&inner, &id, PluginState::Restarting { attempt });
             }
             AfterCrash::GiveUp => {
-                give_up(&inner, &id, reason);
+                give_up(&inner, &id, &cancel, reason);
                 return;
             }
         }
@@ -375,23 +441,36 @@ fn set_restarts(inner: &Inner, plugin_id: &PluginId, change: impl FnOnce(&mut Re
 }
 
 /// Leaves the plugin stopped after its restarts, and tells the user: said
-/// aloud when the answers are (JAR-7).
-fn give_up(inner: &Inner, plugin_id: &PluginId, reason: String) {
-    tracing::warn!(plugin_id = %plugin_id, "plugin given up after its restarts");
-    let name = name(inner, plugin_id);
-    {
+/// aloud when the answers are (JAR-7). Nothing when the user disabled it
+/// meanwhile: a plugin just turned off is not reported as broken.
+fn give_up(inner: &Inner, plugin_id: &PluginId, cancel: &CancellationToken, reason: String) {
+    let name = {
         let mut plugins = inner.plugins.lock();
-        if let Some(entry) = plugins.get_mut(plugin_id) {
-            // Its task ends here: the plugin no longer runs. `enable` starts
-            // it again.
-            entry.run = None;
+        let Some(entry) = plugins.get_mut(plugin_id) else {
+            return;
+        };
+        // `disable` takes the task under this lock, then cancels it.
+        if entry.run.is_none() || cancel.is_cancelled() {
+            return;
         }
-    }
-    set_state(inner, plugin_id, PluginState::Failed { reason });
+        tracing::warn!(plugin_id = %plugin_id, "plugin given up after its restarts");
+        // Its task ends here: the plugin no longer runs. `enable` starts it
+        // again.
+        entry.run = None;
+        entry.state = PluginState::Failed { reason };
+        inner.bus.publish(
+            None,
+            Event::PluginState {
+                plugin_id: plugin_id.clone(),
+                state: entry.state.clone(),
+            },
+        );
+        entry.plugin.manifest.plugin.name.clone()
+    };
     inner.bus.notify(
         NoticeLevel::Error,
         texts::given_up(inner.language, &name),
-        Delivery::Spoken,
+        Delivery::as_answers((inner.voice_output)()),
     );
 }
 

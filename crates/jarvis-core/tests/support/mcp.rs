@@ -1,6 +1,11 @@
 //! A fake MCP launcher: sessions that answer at once, crash on demand and
 //! count their starts and stops. Shared through `#[path]`.
 
+#![allow(
+    dead_code,
+    reason = "each test file uses a different part of the doubles"
+)]
+
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -24,6 +29,8 @@ pub(crate) struct FakeLauncher {
     pub(crate) refuse: Mutex<HashMap<String, usize>>,
     /// Starts that never end, by command.
     pub(crate) hang: Mutex<Vec<String>>,
+    /// Starts that panic, by command: a bug inside Jarvis's plugin task.
+    pub(crate) panic: Mutex<Vec<String>>,
     /// The running sessions' crash switches, by command.
     crash: Mutex<HashMap<String, watch::Sender<Option<ProcessExit>>>>,
     /// The notice channel of the latest start.
@@ -73,6 +80,10 @@ impl McpLauncher for FakeLauncher {
     ) -> Result<Box<dyn McpSession>, EngineError> {
         self.starts.fetch_add(1, Ordering::SeqCst);
         *self.notices.lock() = Some(notices);
+        assert!(
+            !self.panic.lock().contains(&server.command),
+            "the fake launcher panics on request"
+        );
         if self.hang.lock().contains(&server.command) {
             std::future::pending::<()>().await;
         }

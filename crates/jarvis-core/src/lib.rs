@@ -51,7 +51,7 @@ pub use orchestrator::{
 };
 pub use permissions::{PathResolver, PermissionGate};
 pub use plugins::{
-    BuiltinPlugin, PLUGIN_NOTICES_KEPT, PLUGIN_START_LIMIT, PluginHost, ToolRegistry,
+    BuiltinPlugin, PLUGIN_NOTICES_KEPT, PLUGIN_START_LIMIT, PluginHost, ToolRegistry, VoiceOutput,
 };
 pub use profiles::{ProfileError, ProfileManager};
 pub use sentence::SentenceSplitter;
