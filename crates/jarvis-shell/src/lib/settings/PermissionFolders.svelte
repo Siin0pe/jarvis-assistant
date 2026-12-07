@@ -7,6 +7,7 @@
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import TextField from "../ui/TextField.svelte";
+  import { focusAfterRemoval } from "./focus";
   import { folderProblem } from "./permissions";
 
   interface Props {
@@ -24,20 +25,19 @@
 
   let typed = $state("");
   let forbiddenList: HTMLElement | undefined = $state();
-  const problem = $derived(folderProblem(settings, typed));
+  const folder = $derived(typed.trim());
+  const problem = $derived(folderProblem(settings, folder));
+  const canAdd = $derived(folder !== "" && problem === null);
 
   async function forbid(event: SubmitEvent): Promise<void> {
     event.preventDefault();
-    const folder = typed.trim();
-    if (folder === "" || problem !== null) return;
-    if (await onforbid(folder)) typed = "";
+    if (canAdd && (await onforbid(folder))) typed = "";
   }
 
   async function allow(index: number, folder: string): Promise<void> {
     if (!(await onallow(index, folder))) return;
     await tick();
-    const buttons = forbiddenList?.querySelectorAll<HTMLButtonElement>("li button") ?? [];
-    (buttons[Math.min(index, buttons.length - 1)] ?? forbiddenList?.querySelector<HTMLElement>("input"))?.focus();
+    if (forbiddenList) focusAfterRemoval(forbiddenList, "li button", index, "input");
   }
 </script>
 
@@ -71,7 +71,7 @@
         autocomplete="off"
         spellcheck={false}
       />
-      <Button type="submit" disabled={busy || typed.trim() === "" || problem !== null}>{texts.permissions.forbiddenAdd}</Button>
+      <Button type="submit" disabled={busy || !canAdd}>{texts.permissions.forbiddenAdd}</Button>
     </form>
   </div>
 

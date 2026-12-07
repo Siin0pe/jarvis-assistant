@@ -9,7 +9,6 @@ import type { BubbleKey } from "./reduced/bubble";
 import type { ProfileKind } from "./protocol/ProfileKind";
 import type { ShortcutState } from "./protocol/ShortcutState";
 import type { Decision } from "./protocol/Decision";
-import type { ProfileKind } from "./protocol/ProfileKind";
 import type { ValidationMode } from "./protocol/ValidationMode";
 
 /** The states a status badge names. */
@@ -214,14 +213,8 @@ export const texts = {
   missing: {
     functions: "Le cœur ne liste pas encore les fonctions et ne sait pas les couper : elles arrivent avec JAR-154.",
     memory: "Les souvenirs se lisent et s'oublient ici avec JAR-153.",
-    permissions: "Les règles d'autorisation se règlent ici avec JAR-155.",
     updates: "Jarvis ne cherche pas encore de mise à jour : cet écran arrive avec JAR-159.",
-    privacy: "Les réglages de confidentialité arrivent avec JAR-155.",
-  } satisfies Record<Exclude<SettingsSection, "model" | "listening"> | "memory", string>,
-    voice: "Le réveil, la voix de Jarvis et le micro se règlent ici avec JAR-151.",
-    listening: "Les commandes d'écoute, leurs raccourcis et la pause automatique arrivent avec JAR-152, les souvenirs avec JAR-153.",
-    updates: "Jarvis ne cherche pas encore de mise à jour : cet écran arrive avec JAR-159.",
-  } satisfies Record<Exclude<SettingsSection, "model" | "permissions" | "privacy"> | "voice", string>,
+  } satisfies Record<Exclude<SettingsSection, "model" | "listening" | "permissions" | "privacy"> | "memory", string>,
   model: {
     title: "Modèle",
     lead: "Tout tourne sur cet ordinateur. Change à tout moment, sans redémarrer.",
@@ -330,54 +323,6 @@ export const texts = {
       loadFailed: "Les réglages n'ont pas pu être lus.",
     },
   },
-} as const;
-
-/** The first journey: write, read the answer, interrupt, answer the card (JAR-141). */
-export const journeyTexts = {
-  title: "Parler à Jarvis",
-  field: "Ta demande",
-  placeholder: "Écris ta demande, puis Entrée",
-  send: "Envoyer",
-  sending: "Envoi…",
-  interrupt: "Interrompre",
-  answer: "Réponse",
-  noAnswer: "Pas encore de demande.",
-  thinking: "Jarvis réfléchit…",
-  interrupted: "Réponse interrompue.",
-  failed: "La réponse a échoué :",
-  card: "Je continue ?",
-  cardHint: "Réponds avec les boutons, ou écris « oui » ou « non ».",
-  cardHintOnScreen: "Confirme avec les boutons : « oui » écrit ou dit n'est pas pris pour cette étape.",
-  untrusted: "Cette étape suit un contenu venu de l'extérieur :",
-  yes: "Oui",
-  no: "Non",
-  allowed: "Tu as dit oui.",
-  denied: "Tu as dit non.",
-  modelStarting: "Le modèle démarre : ta demande pourra partir dans un instant.",
-  modelDown: "Le modèle est arrêté : aucune demande ne peut partir.",
-  unreachable: "La commande n'a pas atteint le cœur :",
-} as const;
-
-/** Why the core refused a request, in the user's words. */
-export const refusalTexts = {
-  model_unavailable: "Le modèle n'est pas encore prêt. Réessaie dans un instant.",
-  unknown_turn: "Ce tour n'existe plus.",
-  unknown_plan: "Cette carte n'est plus ouverte.",
-  invalid: "Pas pris :",
-  other: "Le cœur a refusé la commande :",
-} as const;
-
-/** What the central core says in each of its states. */
-export const coreTexts = {
-  rest: { title: "Au repos", caption: "Dis « Jarvis » pour commencer" },
-  paused: { title: "En pause", caption: "La conversation est gardée" },
-  listening: { title: "Je t'écoute", caption: "Parle, je suis là" },
-  thinking: { title: "Je réfléchis", caption: "La réponse arrive" },
-  speaking: { title: "Jarvis parle", caption: "Dis « stop » pour l'arrêter" },
-  waiting: { title: "Jarvis attend ta réponse", caption: "Dis « oui » ou « non »" },
-  latency: { before: "Jarvis répond", unit: "s", after: "avant le premier mot" },
-  /** The core's name for assistive technologies. */
-  label: "État de Jarvis",
   permissions: {
     rulesTitle: "Autorisations",
     rulesLead: "Ce que Jarvis fait sans te demander. Un « Toujours autoriser » vaut pour une valeur précise, jamais pour tout un outil qui demande confirmation.",
@@ -429,6 +374,7 @@ export const coreTexts = {
     saved: "Enregistré.",
     refused: {
       conflict: "Les autorisations ont changé entre-temps (une réponse « Toujours autoriser », par exemple) : voici les nouvelles, recommence si besoin.",
+      stale: "Les autorisations ont changé entre-temps et n'ont pas pu être relues : rien n'a changé, rouvre cette page.",
       invalid: (reason: string) => `Refusé par Jarvis : ${reason}`,
       other: (code: string) => `Le changement a été refusé (${code}).`,
       unreachable: "Jarvis ne répond pas : rien n'a changé.",
@@ -437,8 +383,10 @@ export const coreTexts = {
   privacy: {
     outTitle: "Ce qui sort de cet ordinateur",
     outLead: "Seules la recherche web, la mise à jour, le mail et l'agenda passent par internet.",
+    /** The lead when the active profile's model is not on this computer. */
+    outLeadRemote: "Tes demandes partent au modèle ci-dessous ; à part lui, seules la recherche web, la mise à jour, le mail et l'agenda passent par internet.",
     modelLocal: (address: string) => `Le modèle tourne ici (${address}) : tes demandes ne partent pas en ligne.`,
-    modelRemote: (address: string) => `Le modèle de ce profil est à l'adresse ${address}.`,
+    modelRemote: (address: string) => `Le modèle de ce profil est hors de cet ordinateur, à l'adresse ${address} : tes demandes y partent.`,
     modelUnknown: "Le profil du modèle n'a pas pu être lu.",
     voice: "L'écoute, la reconnaissance et la voix tournent ici.",
     pluginsMissing: "Le détail fonction par fonction arrive avec la liste des fonctions (JAR-154).",
@@ -453,12 +401,12 @@ export const coreTexts = {
       ["jarvis.db", "conversations et souvenirs"],
       ["plugins", "données de chaque fonction"],
       ["models", "modèles"],
+      ["wakeword", "ton modèle de réveil, appris sur ta voix"],
       ["logs", "journaux"],
     ] as const,
     secrets: "Mots de passe et jetons : dans le coffre de ton système, jamais en clair ni dans un fichier.",
     logsTitle: "Journaux",
-    logsLead: "Ce que Jarvis fait, pour comprendre une panne, dans le dossier logs.",
-    logsRotation: "Un nouveau fichier tous les 10 Mo, les 5 derniers gardés, les plus anciens effacés.",
+    logsRotation: "Ce que Jarvis fait, pour comprendre une panne, dans logs : un nouveau fichier tous les 10 Mo, les 5 derniers gardés.",
     logsContent: "Jamais de mot de passe, de jeton, ni le contenu de tes demandes, de tes fichiers ou de tes mails.",
     eraseTitle: "Effacer",
     eraseLead: "Ce que Jarvis garde s'efface là où il le montre.",
@@ -469,4 +417,52 @@ export const coreTexts = {
     conversationsHelp: "Supprimer une conversation : dans l'Historique.",
     conversationsOpen: "Ouvrir l'historique",
   },
+} as const;
+
+/** The first journey: write, read the answer, interrupt, answer the card (JAR-141). */
+export const journeyTexts = {
+  title: "Parler à Jarvis",
+  field: "Ta demande",
+  placeholder: "Écris ta demande, puis Entrée",
+  send: "Envoyer",
+  sending: "Envoi…",
+  interrupt: "Interrompre",
+  answer: "Réponse",
+  noAnswer: "Pas encore de demande.",
+  thinking: "Jarvis réfléchit…",
+  interrupted: "Réponse interrompue.",
+  failed: "La réponse a échoué :",
+  card: "Je continue ?",
+  cardHint: "Réponds avec les boutons, ou écris « oui » ou « non ».",
+  cardHintOnScreen: "Confirme avec les boutons : « oui » écrit ou dit n'est pas pris pour cette étape.",
+  untrusted: "Cette étape suit un contenu venu de l'extérieur :",
+  yes: "Oui",
+  no: "Non",
+  allowed: "Tu as dit oui.",
+  denied: "Tu as dit non.",
+  modelStarting: "Le modèle démarre : ta demande pourra partir dans un instant.",
+  modelDown: "Le modèle est arrêté : aucune demande ne peut partir.",
+  unreachable: "La commande n'a pas atteint le cœur :",
+} as const;
+
+/** Why the core refused a request, in the user's words. */
+export const refusalTexts = {
+  model_unavailable: "Le modèle n'est pas encore prêt. Réessaie dans un instant.",
+  unknown_turn: "Ce tour n'existe plus.",
+  unknown_plan: "Cette carte n'est plus ouverte.",
+  invalid: "Pas pris :",
+  other: "Le cœur a refusé la commande :",
+} as const;
+
+/** What the central core says in each of its states. */
+export const coreTexts = {
+  rest: { title: "Au repos", caption: "Dis « Jarvis » pour commencer" },
+  paused: { title: "En pause", caption: "La conversation est gardée" },
+  listening: { title: "Je t'écoute", caption: "Parle, je suis là" },
+  thinking: { title: "Je réfléchis", caption: "La réponse arrive" },
+  speaking: { title: "Jarvis parle", caption: "Dis « stop » pour l'arrêter" },
+  waiting: { title: "Jarvis attend ta réponse", caption: "Dis « oui » ou « non »" },
+  latency: { before: "Jarvis répond", unit: "s", after: "avant le premier mot" },
+  /** The core's name for assistive technologies. */
+  label: "État de Jarvis",
 } as const;

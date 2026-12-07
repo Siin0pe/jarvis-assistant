@@ -128,6 +128,39 @@ describe("PermissionsSection", () => {
     expect(find(root, "[role=status]").textContent).toContain("ont changé entre-temps");
   });
 
+  it("says nothing changed when the settings cannot be read again after a conflict", async () => {
+    let reads = 0;
+    const send = vi.fn(async (command: Command): Promise<CommandOutcome> => {
+      if (command.type === "permission.update") return { status: "rejected", error: { code: "conflict", current: 9 } };
+      reads += 1;
+      if (reads > 1) throw new Error("bridge down");
+      return { status: "permission_settings", settings: SETTINGS, dataFolder: DATA };
+    });
+    const root = render(PermissionsSection, { send });
+    await settle();
+    const select = find<HTMLSelectElement>(root, "select");
+    select.value = "all";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    await settle();
+    expect(select.value).toBe("sensitive");
+    expect(find(root, "[role=status]").textContent).toContain("n'ont pas pu être relues");
+    expect(find<HTMLButtonElement>(root, ".rules li button").disabled).toBe(false);
+  });
+
+  it("closes the warning when turning validation off fails", async () => {
+    const { send } = core([{ status: "rejected", error: { code: "invalid_argument", reason: "no" } }]);
+    const root = render(PermissionsSection, { send });
+    await settle();
+    const select = find<HTMLSelectElement>(root, "select");
+    select.value = "off";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    await settle();
+    [...root.querySelectorAll("button")].find((b) => b.textContent?.includes("Couper les validations"))?.click();
+    await settle();
+    expect(root.querySelector("[role=alert]")).toBeNull();
+    expect(select.value).toBe("sensitive");
+  });
+
   it("keeps the rule the core refused to take off, and gives its reason", async () => {
     const { send } = core([{ status: "rejected", error: { code: "invalid_argument", reason: "a folder cannot be resolved" } }]);
     const root = render(PermissionsSection, { send });

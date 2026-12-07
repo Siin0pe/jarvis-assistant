@@ -19,14 +19,20 @@ export interface RuleLine {
   effect: string;
 }
 
+/** A glob character in a class of its own, as `globset::escape` writes it. */
+const ESCAPED = /\[([*?[\]{}])\]/g;
+
 /**
- * The value a pattern matches, as the user wrote or said it: an « always
- * allow » escapes the value's glob characters, each in a class of its own
- * (`globset::escape`: `*` becomes `[*]`), and `[*]` matches only `*`, so
- * showing `*` says the same thing.
+ * The value a pattern matches, as the user wrote or said it, when the
+ * pattern is one exact value: an « always allow » escapes the value's glob
+ * characters, each in a class of its own (`globset::escape`: `*` becomes
+ * `[*]`). A pattern with a glob character left (one written by hand in
+ * `permissions.toml`, matching many values) is shown as written, so a
+ * wildcard never reads like one exact file.
  */
 export function patternText(pattern: string): string {
-  return pattern.replace(/\[([*?[\]{}])\]/g, "$1");
+  const unescaped = pattern.replace(ESCAPED, "");
+  return /[*?[\]{}]/.test(unescaped) ? pattern : pattern.replace(ESCAPED, "$1");
 }
 
 /** The line of `rule`. */
@@ -89,7 +95,8 @@ export function folderProblem(settings: PermissionSettings, typed: string): stri
 export function refusalText(error: CommandError): string {
   switch (error.code) {
     case "conflict":
-      return texts.permissions.refused.conflict;
+      // Reached only when the newer settings could not be read again.
+      return texts.permissions.refused.stale;
     case "invalid_argument":
       return texts.permissions.refused.invalid(error.reason);
     default:

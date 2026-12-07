@@ -33,11 +33,11 @@ function plugin(name: string, permissions: PluginInfo["manifest"]["plugin"]["per
   };
 }
 
-function core(plugins: CommandOutcome | null): Send {
+function core(plugins: CommandOutcome | null, profiles: CommandOutcome = PROFILES): Send {
   return vi.fn(async (command: Command): Promise<CommandOutcome> => {
     switch (command.type) {
       case "profile.list":
-        return PROFILES;
+        return profiles;
       case "permission.settings":
         return {
           status: "permission_settings",
@@ -67,12 +67,28 @@ describe("PrivacySection", () => {
   });
 
   it("names each plugin that may go online once the core lists them", async () => {
-    const listed: CommandOutcome = { status: "plugins", plugins: [plugin("Recherche web", ["network"]), plugin("Fichiers", ["files"])] };
+    const listed: CommandOutcome = {
+      status: "plugins",
+      plugins: [plugin("Recherche web", ["network"]), plugin("Mail", ["mail"]), plugin("Fichiers", ["files"])],
+    };
     const root = render(PrivacySection, { send: core(listed), nav: nav() });
     await settle();
     const rows = [...root.querySelectorAll("li")].map((li) => li.textContent?.replace(/\s+/g, " ").trim());
     expect(rows).toContain("Recherche web Passe par internet, sur demande");
+    expect(rows).toContain("Mail Passe par internet, sur demande");
     expect(rows).toContain("Fichiers Reste sur cet ordinateur");
+  });
+
+  it("names a model off this computer, in the lead too", async () => {
+    const remote: CommandOutcome = {
+      status: "profiles",
+      profiles: [{ name: "far", kind: "standard", baseUrl: "https://llm.exemple.fr/", model: "m.gguf", mmproj: null, ctxSize: 32768, local: false }],
+      active: "far",
+    };
+    const root = render(PrivacySection, { send: core(null, remote), nav: nav() });
+    await settle();
+    expect(root.textContent).toContain("hors de cet ordinateur, à l'adresse llm.exemple.fr");
+    expect(find(root, ".lead").textContent).toContain("Tes demandes partent au modèle");
   });
 
   it("opens the screens that erase memories and conversations", async () => {

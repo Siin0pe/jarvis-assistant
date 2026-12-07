@@ -11,12 +11,12 @@
   import type { CommandOutcome } from "../protocol/CommandOutcome";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
-  import { modelLine, pluginLines, type PluginLine } from "./privacy";
+  import { modelLine, pluginLines, type ModelLine, type PluginLine } from "./privacy";
 
   let { send, nav }: { send: Send; nav: Navigator } = $props();
 
-  let loading = $state(true);
-  let model = $state("");
+  /** `null` until the core answered. */
+  let model: ModelLine | null = $state(null);
   let plugins: PluginLine[] | null = $state(null);
   let dataFolder: string | null = $state(null);
 
@@ -38,25 +38,24 @@
     model = modelLine(profiles);
     plugins = pluginLines(listed);
     dataFolder = permissions.status === "permission_settings" ? permissions.dataFolder : null;
-    loading = false;
   }
 
   void load();
 </script>
 
-<div class="columns" aria-busy={loading}>
+<div class="columns" aria-busy={model === null}>
   <div class="column">
     <section aria-labelledby="out-title">
       <h2 id="out-title" class="text-title">{texts.privacy.outTitle}</h2>
-      <p class="lead">{texts.privacy.outLead}</p>
-      {#if !loading}
+      <p class="lead">{model?.remote ? texts.privacy.outLeadRemote : texts.privacy.outLead}</p>
+      {#if model !== null}
         <ul>
-          <li class="row"><span>{model}</span></li>
+          <li class="row"><span class:network={model.remote}>{model.text}</span></li>
           <li class="row"><span>{texts.privacy.voice}</span></li>
           {#if plugins === null}
             <li class="row"><span class="muted">{texts.privacy.pluginsMissing}</span></li>
           {:else}
-            {#each plugins as plugin (plugin.name)}
+            {#each plugins as plugin (plugin.id)}
               <li class="row pair">
                 <span>{plugin.name}</span>
                 <span class:network={plugin.network} class="muted">{plugin.text}</span>
@@ -92,7 +91,7 @@
   <div class="column">
     <section aria-labelledby="where-title">
       <h2 id="where-title" class="text-title">{texts.privacy.whereTitle}</h2>
-      {#if !loading}
+      {#if model !== null}
         {#if dataFolder === null}
           <p class="lead problem">{texts.privacy.whereUnknown}</p>
         {:else}
@@ -110,8 +109,7 @@
 
     <section aria-labelledby="logs-title">
       <h2 id="logs-title" class="text-title">{texts.privacy.logsTitle}</h2>
-      <p class="lead">{texts.privacy.logsLead}</p>
-      <ul>
+      <ul class="after-title">
         <li class="row"><span>{texts.privacy.logsRotation}</span></li>
         <li class="row"><span>{texts.privacy.logsContent}</span></li>
       </ul>
@@ -131,7 +129,7 @@
   .column {
     display: flex;
     flex-direction: column;
-    gap: var(--space-40);
+    gap: var(--space-32);
   }
 
   h2 {
@@ -150,8 +148,12 @@
     padding: 0;
   }
 
+  .after-title {
+    margin-top: var(--space-14);
+  }
+
   .row {
-    padding: var(--space-12) 0;
+    padding: var(--space-10) 0;
     border-top: var(--stroke-hairline) solid var(--color-line-faint);
     font-size: var(--text-small);
     line-height: 1.4;

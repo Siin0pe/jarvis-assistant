@@ -7,13 +7,13 @@ use crate::command::{Command, CommandError, CommandOutcome, CoreStatus};
 use crate::ids::{ModelProfileId, NoticeId, PlanId, PluginId, SessionId};
 use crate::model::{ModelHealth, ModelProfile, ProfileKind};
 use crate::permission::UserDecision;
+use crate::permission::{Decision, PermissionRule, PermissionSettings, ValidationMode};
 use crate::plugin::{
     FrontSurface, PLUGIN_API, PluginInfo, PluginManifest, PluginMeta, PluginPermission,
     PluginState, Widget, WidgetSlot,
 };
 use crate::settings::{AudioDevice, CoreSettings};
 use crate::shortcut::{ShortcutAction, ShortcutState, ShortcutStatus, Shortcuts};
-use crate::permission::{Decision, PermissionRule, PermissionSettings, ValidationMode};
 use crate::theme::Theme;
 use crate::voice::{ListenState, VoiceHealth, VoiceMode};
 
@@ -185,6 +185,8 @@ pub fn shortcut_set() -> Vec<CommandOutcome> {
         },
         CommandOutcome::Accepted,
     ]
+}
+
 /// `permission.settings` on Windows, the reference system (JAR-155): two
 /// « always allow » of a confirmed tool, each on one exact value, one on a
 /// tool asked only by the validation mode, the spec's protected folders and

@@ -14,6 +14,7 @@
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import Select from "../ui/Select.svelte";
+  import { focusAfterRemoval } from "./focus";
   import PermissionFolders from "./PermissionFolders.svelte";
   import {
     VALIDATION_MODES,
@@ -47,13 +48,16 @@
   const lines = $derived(settings?.rules.map(ruleLine) ?? []);
   const modes = VALIDATION_MODES.map((value) => ({ value, label: texts.permissions.validation[value] }));
 
-  async function load(): Promise<void> {
+  /** Reads the core's settings; `false` when they could not be read. */
+  async function load(): Promise<boolean> {
     try {
       const outcome = await send({ type: "permission.settings" });
       if (outcome.status !== "permission_settings") throw new Error(outcome.status);
       show(outcome.settings, outcome.dataFolder);
+      return true;
     } catch {
       if (loaded.kind !== "ready") loaded = { kind: "failed" };
+      return false;
     }
   }
 
@@ -67,41 +71,49 @@
    * Sends `next` whole; `true` once the core accepted it, and the screen
    * shows it. On a conflict the core's newer settings are read again.
    */
-  async function update(next: PermissionSettings, done: string): Promise<boolean> {
+  async function update(change: (current: PermissionSettings) => PermissionSettings, done: string): Promise<boolean> {
     if (loaded.kind !== "ready") return false;
-    const dataFolder = loaded.dataFolder;
+    const { dataFolder } = loaded;
+    const next = change(loaded.settings);
     busy = true;
     notice = null;
-    let outcome: CommandOutcome;
     try {
-      outcome = await send({ type: "permission.update", settings: next });
-    } catch {
+      let outcome: CommandOutcome;
+      try {
+        outcome = await send({ type: "permission.update", settings: next });
+      } catch {
+        return refuse(texts.permissions.refused.unreachable);
+      }
+      if (outcome.status !== "rejected") {
+        show(accepted(next), dataFolder);
+        notice = { text: done, problem: false };
+        return true;
+      }
+      // A conflict: the core's settings changed meanwhile. The controls
+      // wait for them, and say so only once they are shown.
+      if (outcome.error.code === "conflict" && (await load())) {
+        notice = { text: texts.permissions.refused.conflict, problem: true };
+        return false;
+      }
+      return refuse(refusalText(outcome.error));
+    } finally {
       busy = false;
-      notice = { text: texts.permissions.refused.unreachable, problem: true };
-      mode = loaded.settings.validation;
-      return false;
     }
-    busy = false;
-    if (outcome.status === "rejected") {
-      notice = { text: refusalText(outcome.error), problem: true };
-      if (outcome.error.code === "conflict") await load();
-      else mode = loaded.settings.validation;
-      return false;
-    }
-    show(accepted(next), dataFolder);
-    notice = { text: done, problem: false };
-    return true;
+  }
+
+  /** Leaves the screen as the core has it, and says why nothing changed. */
+  function refuse(text: string): false {
+    notice = { text, problem: true };
+    if (loaded.kind === "ready") mode = loaded.settings.validation;
+    confirmingOff = false;
+    return false;
   }
 
   async function removeRule(index: number): Promise<void> {
-    if (settings === null) return;
     const title = lines[index].title;
-    if (!(await update(withoutRule(settings, index), texts.permissions.removed(title)))) return;
+    if (!(await update((s) => withoutRule(s, index), texts.permissions.removed(title)))) return;
     await tick();
-    // The focus stays in the list: on the rule that took this place, the
-    // one before it, or the list's title when it is empty.
-    const buttons = rulesList?.querySelectorAll<HTMLButtonElement>("button") ?? [];
-    (buttons[Math.min(index, buttons.length - 1)] ?? rulesList?.querySelector<HTMLElement>("h3"))?.focus();
+    if (rulesList) focusAfterRemoval(rulesList, "li button", index, "h3");
   }
 
   /** Reads the select itself: its own `change` may reach this before the binding. */
@@ -112,21 +124,20 @@
       return;
     }
     confirmingOff = mode === "off";
-    if (!confirmingOff) void update(withValidation(settings, mode), texts.permissions.saved);
+    const chosen = mode;
+    if (!confirmingOff) void update((s) => withValidation(s, chosen), texts.permissions.saved);
   }
 
   function turnOff(): void {
-    if (settings !== null) void update(withValidation(settings, "off"), texts.permissions.saved);
+    void update((s) => withValidation(s, "off"), texts.permissions.saved);
   }
 
   function forbid(folder: string): Promise<boolean> {
-    if (settings === null) return Promise.resolve(false);
-    return update(withForbidden(settings, folder), texts.permissions.forbiddenAdded(folder));
+    return update((s) => withForbidden(s, folder), texts.permissions.forbiddenAdded(folder));
   }
 
   function allow(index: number, folder: string): Promise<boolean> {
-    if (settings === null) return Promise.resolve(false);
-    return update(withoutForbidden(settings, index), texts.permissions.forbiddenRemoved(folder));
+    return update((s) => withoutForbidden(s, index), texts.permissions.forbiddenRemoved(folder));
   }
 
   function keepValidation(): void {

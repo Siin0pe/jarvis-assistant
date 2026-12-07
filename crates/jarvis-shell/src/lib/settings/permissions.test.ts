@@ -15,7 +15,10 @@ const SETTINGS: PermissionSettings = {
 describe("permissions", () => {
   it("shows an escaped value as it was written", () => {
     expect(patternText("C:\\Docs\\a[*]b[?][[][]][{][}].txt")).toBe("C:\\Docs\\a*b?[]{}.txt");
+    // A wildcard written by hand stays as written, escaped parts included:
+    // it must not read like one exact file.
     expect(patternText("/home/*.txt")).toBe("/home/*.txt");
+    expect(patternText("/home/a[*]/*.txt")).toBe("/home/a[*]/*.txt");
   });
 
   it("reads a rule on one value, and one on a whole tool", () => {
