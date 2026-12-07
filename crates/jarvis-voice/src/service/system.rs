@@ -31,6 +31,8 @@ const VAD_FILE: &str = "silero_vad.onnx";
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SystemVoice {
     models_dir: PathBuf,
+    /// Where the user's wake word verifier may be (JAR-130).
+    wakeword_dir: Option<PathBuf>,
 }
 
 impl SystemVoice {
@@ -39,6 +41,27 @@ impl SystemVoice {
     pub fn new(models_dir: impl Into<PathBuf>) -> Self {
         Self {
             models_dir: models_dir.into(),
+            wakeword_dir: None,
+        }
+    }
+
+    /// Looks for the user's wake word verifier,
+    /// [`WAKE_VERIFIER_FILE`](crate::WAKE_VERIFIER_FILE), in `folder`
+    /// (`<data>/wakeword/`): when it is there, it judges after the
+    /// classifier; when it is not, the classifier runs alone.
+    #[must_use]
+    pub fn with_wakeword_dir(self, folder: impl Into<PathBuf>) -> Self {
+        Self {
+            wakeword_dir: Some(folder.into()),
+            ..self
+        }
+    }
+
+    fn wake_files(&self) -> WakeWordFiles {
+        let files = WakeWordFiles::in_models(&self.models_dir);
+        match &self.wakeword_dir {
+            Some(folder) => files.with_verifier_in(folder),
+            None => files,
         }
     }
 }
@@ -93,9 +116,9 @@ impl VoiceParts for SystemVoice {
                 StreamingTransducer::load(&models_dir, &SystemPriority)
                     .map(|engine| Box::new(engine) as Box<dyn SttEngine>)
             })),
-            // openWakeWord (JAR-94): without its models, the shortcut
-            // still wakes Jarvis.
-            wake: OpenWakeWord::open(&WakeWordFiles::in_models(&self.models_dir))
+            // openWakeWord (JAR-94), with the verifier if there is one
+            // (JAR-130): without its models, the shortcut still wakes Jarvis.
+            wake: OpenWakeWord::open(&self.wake_files())
                 .inspect_err(|error| tracing::warn!(%error, "no wake word"))
                 .ok()
                 .map(|model| Box::new(WakeListener::new(model, sensitivity)) as Box<dyn WakeWord>),
@@ -124,5 +147,16 @@ mod tests {
             .listening(SharedSensitivity::new(WakeSensitivity::default()))
             .unwrap_err();
         assert!(matches!(listening, VoiceStartError::Vad(_)), "{listening}");
+    }
+
+    #[test]
+    fn the_verifier_is_looked_for_in_the_wakeword_folder() {
+        let voice = SystemVoice::new("data/models");
+        assert_eq!(voice.wake_files().verifier, None);
+        let voice = voice.with_wakeword_dir("data/wakeword");
+        assert_eq!(
+            voice.wake_files().verifier.as_deref(),
+            Some(std::path::Path::new("data/wakeword/jarvis-verifier.onnx"))
+        );
     }
 }

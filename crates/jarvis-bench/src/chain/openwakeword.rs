@@ -1,7 +1,7 @@
 //! Jarvis's wake word in the prototype: `jarvis-voice`'s [`WakeListener`]
 //! running [`OpenWakeWord`] (JAR-94), openWakeWord's three models through
-//! ONNX Runtime, at the default sensitivity, gated by the speech detector as
-//! Jarvis gates it.
+//! ONNX Runtime, then the user's verifier when one is given (JAR-130), at the
+//! default sensitivity, gated by the speech detector as Jarvis gates it.
 
 use std::path::Path;
 
@@ -27,20 +27,36 @@ pub struct Oww {
 }
 
 impl Oww {
-    /// Loads the models of `models.lock` from the models folder `models`.
+    /// The models of `models.lock` in the models folder `models`, and the
+    /// verifier in `verifier`, a folder, when given.
+    #[must_use]
+    pub fn files(models: &Path, verifier: Option<&Path>) -> WakeWordFiles {
+        let files = WakeWordFiles::in_models(models);
+        match verifier {
+            Some(folder) => files.with_verifier_in(folder),
+            None => files,
+        }
+    }
+
+    /// Loads `files`.
     ///
     /// # Errors
     ///
-    /// When ONNX Runtime or a model cannot be loaded.
-    pub fn open(models: &Path) -> Result<Self, WakeError> {
-        let files = WakeWordFiles::in_models(models);
+    /// When ONNX Runtime or a model cannot be loaded, or a verifier folder
+    /// was given without the verifier in it.
+    pub fn open(files: &WakeWordFiles) -> Result<Self, WakeError> {
+        if let Some(path) = files.verifier.as_ref().filter(|path| !path.is_file()) {
+            // The app runs without it; a bench asked for it measures nothing
+            // without it.
+            return Err(WakeError::ModelNotFound { path: path.clone() });
+        }
         let sensitivity = WakeSensitivity::default();
         Ok(Self {
             listener: WakeListener::new(
-                OpenWakeWord::open(&files)?,
+                OpenWakeWord::open(files)?,
                 SharedSensitivity::new(sensitivity),
             ),
-            model: OpenWakeWord::open(&files)?,
+            model: OpenWakeWord::open(files)?,
             sensitivity,
             scores: Vec::new(),
             passing: false,
@@ -49,10 +65,16 @@ impl Oww {
 
     /// What the report says of it.
     #[must_use]
-    pub fn info(models: &Path) -> EngineInfo {
+    pub fn info(files: &WakeWordFiles) -> EngineInfo {
+        let classifier = crate::engines::model_name(&files.classifier);
         EngineInfo {
             name: "openwakeword-ort".to_owned(),
-            model: crate::engines::model_name(&WakeWordFiles::in_models(models).classifier),
+            model: match &files.verifier {
+                Some(verifier) => {
+                    format!("{classifier} + {}", crate::engines::model_name(verifier))
+                }
+                None => classifier,
+            },
             version: "ort 2.0.0-rc.15".to_owned(),
             threads: 1,
         }
@@ -67,8 +89,9 @@ impl WakeWord for Oww {
             return 0;
         }
         let mut heard = 0;
+        let stage = self.model.stage();
         for &score in &self.scores {
-            let passes = self.sensitivity.wakes(score);
+            let passes = self.sensitivity.wakes(stage, score);
             if passes && !self.passing {
                 heard += 1;
             }

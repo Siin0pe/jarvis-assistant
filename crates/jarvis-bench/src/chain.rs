@@ -7,6 +7,8 @@
 //! - [`keyword`]: sherpa-onnx's keyword spotter, the prototype's first wake
 //!   word.
 //! - [`openwakeword`]: Jarvis's wake word, openWakeWord (JAR-94).
+//! - [`takes`]: the wake word on the human's held-out takes, with or
+//!   without the personal verifier (JAR-130).
 //! - [`listen`]: capture, speech detection and wake word at rest, each
 //!   stage timed (ENF-02: CPU < 3 %).
 //! - [`device`]: a loudspeaker rendered at a sound card's pace, which notes
@@ -22,6 +24,7 @@ pub mod microphone;
 pub mod openwakeword;
 pub mod report;
 pub mod stop;
+pub mod takes;
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -72,6 +75,28 @@ enum ChainCommand {
     Idle(IdleArgs),
     /// The voice stop: the delay from `tts.stop()` to silence (§6.1).
     Stop(StopArgs),
+    /// The wake word on the held-out takes of `scripts/wakeword`'s
+    /// `personal`: recall, close words and room false wakes per threshold.
+    Takes(TakesArgs),
+}
+
+/// Arguments of `jarvis-bench chain takes`.
+#[derive(Debug, clap::Args)]
+struct TakesArgs {
+    /// `takes.jsonl` of `personal`; its `eval_file` paths are read from its
+    /// folder.
+    #[arg(long)]
+    takes: PathBuf,
+    /// A models folder holding `jarvis-wakeword-features/` and
+    /// `jarvis-wakeword/`.
+    #[arg(long)]
+    wake_models: PathBuf,
+    /// A folder holding the user's `jarvis-verifier.onnx`.
+    #[arg(long)]
+    wake_verifier: Option<PathBuf>,
+    /// Folder of the reports.
+    #[arg(long)]
+    out: PathBuf,
 }
 
 /// The background load of a measure.
@@ -110,6 +135,10 @@ struct IdleArgs {
     /// `jarvis-wakeword/`: Jarvis's openWakeWord instead of the spotter.
     #[arg(long)]
     wake_models: Option<PathBuf>,
+    /// A folder holding the user's `jarvis-verifier.onnx` (JAR-130): it
+    /// judges after the classifier of `--wake-models`, as in the app.
+    #[arg(long, requires = "wake_models")]
+    wake_verifier: Option<PathBuf>,
     /// The keywords, in sherpa-onnx's `keywords.txt` format.
     #[arg(long, default_value = "▁HE Y ▁JA R VI S @HEY_JARVIS")]
     keywords: String,
@@ -178,7 +207,33 @@ pub fn run(args: &ChainArgs) -> anyhow::Result<()> {
     match &args.command {
         ChainCommand::Idle(args) => idle(args),
         ChainCommand::Stop(args) => stop_command(args),
+        ChainCommand::Takes(args) => takes_command(args),
     }
+}
+
+fn takes_command(args: &TakesArgs) -> anyhow::Result<()> {
+    let files = Oww::files(&args.wake_models, args.wake_verifier.as_deref());
+    let info = Oww::info(&files);
+    if let Some(path) = files.verifier.as_ref().filter(|path| !path.is_file()) {
+        anyhow::bail!("no verifier at {}", path.display());
+    }
+    let mut model = jarvis_voice::OpenWakeWord::open(&files)?;
+    let report = takes::measure(&mut model, &args.takes, info.model)?;
+    std::fs::create_dir_all(&args.out)
+        .with_context(|| format!("reports folder {}", args.out.display()))?;
+    let name = if report.verified {
+        "takes-verified"
+    } else {
+        "takes-model"
+    };
+    let json = args.out.join(format!("{name}.json"));
+    std::fs::write(&json, serde_json::to_string_pretty(&report)?)
+        .with_context(|| format!("report {}", json.display()))?;
+    let md = args.out.join(format!("{name}.md"));
+    std::fs::write(&md, takes::markdown(&report))
+        .with_context(|| format!("report {}", md.display()))?;
+    tracing::info!(report = %md.display(), "takes measured");
+    Ok(())
 }
 
 fn idle(args: &IdleArgs) -> anyhow::Result<()> {
@@ -200,7 +255,10 @@ fn idle(args: &IdleArgs) -> anyhow::Result<()> {
     // Loaded before the measure: ENF-02 is about listening, not starting.
     let (mut wake, wake_info): (Box<dyn listen::WakeWord>, _) =
         match (&args.wake_models, &args.kws_model) {
-            (Some(models), _) => (Box::new(Oww::open(models)?), Oww::info(models)),
+            (Some(models), _) => {
+                let files = Oww::files(models, args.wake_verifier.as_deref());
+                (Box::new(Oww::open(&files)?), Oww::info(&files))
+            }
             (None, Some(model_dir)) => {
                 let settings = SpotterSettings {
                     model_dir: model_dir.clone(),

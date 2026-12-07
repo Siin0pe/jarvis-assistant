@@ -125,7 +125,8 @@ pub use tts::{
 pub use vad::{FRAME_SAMPLES, Frame, SAMPLE_RATE, Vad};
 pub use wake::{
     Addressing, OpenWakeWord, REQUEST_CHARS, REQUEST_CHARS_AT_HEAD, SharedSensitivity,
-    WAKE_FEATURES_MODEL_ID, WAKE_WORD_MODEL_ID, WakeDetected, WakeError, WakeListener, WakeModel,
-    WakeSensitivity, WakeWordFiles, onnx_runtime_library,
+    VERIFIER_TRIGGER, WAKE_FEATURES_MODEL_ID, WAKE_VERIFIER_FILE, WAKE_WORD_MODEL_ID, WakeDetected,
+    WakeError, WakeListener, WakeModel, WakeSensitivity, WakeStage, WakeWordFiles,
+    onnx_runtime_library,
 };
 pub use words::normalize_words;
