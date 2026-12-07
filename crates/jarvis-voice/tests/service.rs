@@ -90,11 +90,11 @@ async fn no_microphone_is_no_device_and_the_answers_are_still_spoken() {
 #[tokio::test]
 async fn the_voice_is_ready_once_the_recognizer_has_loaded_and_speaks_meanwhile() {
     let parts = FakeParts::new(Start::Works, Start::Works);
-    let gate = Arc::clone(&parts.load_gate);
+    let held = Arc::clone(&parts.load_held);
+    held.store(true, Ordering::SeqCst);
     let loading = Arc::clone(&parts.loading);
     let microphone = Arc::clone(&parts.microphone);
     let voice = Arc::new(VoiceServiceClient::new(Arc::new(parts)));
-    let held = gate.lock();
     let starting = {
         let voice = Arc::clone(&voice);
         tokio::spawn(async move { voice.start(&CoreSettings::default()).await })
@@ -121,7 +121,7 @@ async fn the_voice_is_ready_once_the_recognizer_has_loaded_and_speaks_meanwhile(
         .await
         .unwrap();
 
-    drop(held);
+    held.store(false, Ordering::SeqCst);
     assert_eq!(starting.await.unwrap(), VoiceHealth::Ready);
     assert!(microphone.sink.lock().is_some(), "the microphone is open");
 }

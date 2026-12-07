@@ -37,9 +37,9 @@ pub(crate) struct FakeParts {
     pub(crate) fed: Arc<AtomicUsize>,
     /// How long each sentence plays.
     pub(crate) sentence: Duration,
-    /// The recognizer's load holds this lock: a test holds it to keep the
+    /// While set, the recognizer's load waits: a test sets it to keep the
     /// load under way (JAR-139).
-    pub(crate) load_gate: Arc<Mutex<()>>,
+    pub(crate) load_held: Arc<AtomicBool>,
     /// Set once the recognizer's load began.
     pub(crate) loading: Arc<AtomicBool>,
 }
@@ -53,7 +53,7 @@ impl FakeParts {
             heard: "bonjour",
             fed: Arc::default(),
             sentence: Duration::from_millis(10),
-            load_gate: Arc::default(),
+            load_held: Arc::default(),
             loading: Arc::default(),
         }
     }
@@ -89,14 +89,16 @@ impl VoiceParts for FakeParts {
             fed: Arc::clone(&self.fed),
             said: false,
         };
-        let gate = Arc::clone(&self.load_gate);
+        let held = Arc::clone(&self.load_held);
         let loading = Arc::clone(&self.loading);
         Ok(ListeningParts {
             audio: Arc::clone(&self.microphone) as Arc<dyn AudioBackend>,
             vad: Box::new(LoudVad),
             recognizer: Some(Box::new(move || {
                 loading.store(true, Ordering::SeqCst);
-                drop(gate.lock());
+                while held.load(Ordering::SeqCst) {
+                    std::thread::sleep(Duration::from_millis(1));
+                }
                 Ok(Box::new(recognizer) as Box<dyn SttEngine>)
             })),
             wake: Some(Box::new(FakeWake)),
