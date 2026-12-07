@@ -162,9 +162,15 @@ impl Relay {
                     wait.text(tokio::time::Instant::now());
                     self.close(&mut notice);
                     first_token_ms.get_or_insert_with(|| log.elapsed_ms());
-                    log.shared.lock().append(&log.turn_id, &text);
                     let ready = sentences.feed(&text);
-                    log.publish(Event::TurnDelta { text });
+                    {
+                        // Appended and published under one lock: a reader
+                        // of the session and the bus's `seq` together
+                        // (`Orchestrator::session_at`) sees both or neither.
+                        let mut shared = log.shared.lock();
+                        shared.append(&log.turn_id, &text);
+                        log.publish(Event::TurnDelta { text });
+                    }
                     for sentence in ready {
                         self.speak(&mut speech, &sentence).await;
                     }

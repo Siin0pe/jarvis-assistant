@@ -1,9 +1,11 @@
 //! Jarvis Tauri shell: it assembles Jarvis ([`Jarvis`], JAR-62) and runs
 //! the HUD. The HUD's commands reach the service that owns them through one
-//! Tauri command, `command` (JAR-138); the events follow with JAR-141.
+//! Tauri command, `command` (JAR-138); the core's events reach it through
+//! the feed it opens with `subscribe` ([`Feeds`], JAR-137).
 
 mod assembly;
 mod bridge;
+mod feed;
 mod routing;
 mod shortcuts;
 mod start_failure;
@@ -17,8 +19,30 @@ use jarvis_voice::SystemVoice;
 use tauri::Manager;
 
 pub use assembly::{Jarvis, LLAMA_SERVER_ENV, llama_server_program};
+pub use feed::{CoreState, FeedSink, Feeds, SinkClosed, Snapshots};
 pub use shortcuts::ShortcutService;
 pub use start_failure::show_start_failure;
+
+/// The Tauri application with the HUD's Tauri commands and its event
+/// feeds, `feeds`, before any setup: [`run`] adds Jarvis's, and a
+/// development example its test bus.
+#[must_use]
+pub fn builder(feeds: Feeds) -> tauri::Builder<tauri::Wry> {
+    tauri::Builder::default()
+        .manage(feeds)
+        .invoke_handler(tauri::generate_handler![
+            bridge::command,
+            bridge::subscribe,
+            bridge::feed_ack
+        ])
+        .on_window_event(|window, event| {
+            if matches!(event, tauri::WindowEvent::Destroyed)
+                && let Some(feeds) = window.try_state::<Feeds>()
+            {
+                feeds.close(window.label());
+            }
+        })
+}
 
 /// Starts the logs, assembles Jarvis, then runs the Tauri application with
 /// it, and returns its exit code once the window is closed, the model
@@ -59,8 +83,7 @@ pub fn run() -> anyhow::Result<i32> {
     );
 
     let starting = Arc::clone(&jarvis);
-    let app = tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![bridge::command])
+    let app = builder(Feeds::new(jarvis.bus().clone(), Arc::clone(&jarvis) as _))
         .setup(move |app| {
             let settings = starting.settings();
             let shortcuts = shortcuts::ShortcutService::start(
@@ -89,7 +112,13 @@ pub fn run() -> anyhow::Result<i32> {
         .inspect_err(|err| tracing::error!(error = %err, "tauri failed to start"))?;
     // `run_return`, not `run`: `run` exits the process itself, before the
     // log writer could write its last lines.
-    let code = app.run_return(|_, _| {});
+    let code = app.run_return(|app, event| {
+        if matches!(event, tauri::RunEvent::Exit)
+            && let Some(feeds) = app.try_state::<Feeds>()
+        {
+            feeds.close_all();
+        }
+    });
     tauri::async_runtime::block_on(jarvis.stop());
     tracing::info!(code, "jarvis stopped");
     drop(logs);

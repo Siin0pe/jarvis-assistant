@@ -23,6 +23,8 @@ pub(crate) struct Current {
     pub(crate) update: Option<UpdateState>,
     /// `notice` not yet `notice.closed`, oldest first.
     pub(crate) notices: VecDeque<Notice>,
+    /// `speech.state`: Jarvis's voice plays.
+    pub(crate) speaking: bool,
 }
 
 impl Current {
@@ -39,6 +41,7 @@ impl Current {
                 self.notices.push_back(notice.clone());
             }
             Event::NoticeClosed { id } => self.notices.retain(|notice| &notice.id != id),
+            Event::SpeechState { speaking } => self.speaking = *speaking,
             _ => {}
         }
     }

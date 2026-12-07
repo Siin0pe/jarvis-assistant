@@ -22,6 +22,7 @@ use crate::traits::{
 use crate::turn::TurnStatus;
 use crate::voice::{Lang, ListenState, VoiceEvent, VoiceLevels, VoiceMode};
 
+pub mod feed;
 pub mod outcomes;
 pub mod scenarios;
 mod stores;

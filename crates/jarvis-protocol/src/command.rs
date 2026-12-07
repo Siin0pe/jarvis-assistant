@@ -489,4 +489,6 @@ pub struct CoreStatus {
     pub update: Option<UpdateState>,
     /// Notices shown and not yet dismissed.
     pub notices: Vec<Notice>,
+    /// Jarvis's voice plays (`speech.state`).
+    pub speaking: bool,
 }

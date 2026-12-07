@@ -93,8 +93,10 @@ export interface Since<T> {
 export interface HudState {
   /** `seq` of the last event applied, `null` before the first event of a stream. */
   seq: number | null;
-  /** Events missed: the sum of the gaps between `seq` values. */
+  /** Events missed: the sum of the gaps between `seq` values, and the events a snapshot replaced. */
   lostEvents: number;
+  /** The last snapshot that replaced lost events (JAR-137); `null` while none was lost. */
+  reloaded: { missed: number; atMs: number } | null;
   /** Listening state. */
   listen: Since<ListenState> | null;
   /** Whether Jarvis's voice plays. */
@@ -134,6 +136,7 @@ export function initialState(): HudState {
   return {
     seq: null,
     lostEvents: 0,
+    reloaded: null,
     listen: null,
     speaking: { value: false, sinceMs: 0 },
     levels: { input: 0, output: 0, atMs: 0 },

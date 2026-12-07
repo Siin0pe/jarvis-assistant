@@ -24,8 +24,8 @@ use jarvis_model::{
     LaunchSpec, Launcher, LlamaClient, LlamaServerConfig, LlamaServerManager, LocalModel,
 };
 use jarvis_protocol::{
-    Command, CommandOutcome, CoreSettings, ModelServer, PermissionSettings, ProfileStore,
-    SettingsStore, ValidationMode, VoiceLink,
+    Command, CommandOutcome, CoreSettings, CoreStatus, ModelServer, PermissionSettings,
+    ProfileStore, SettingsStore, ValidationMode, VoiceLink,
 };
 use jarvis_storage::{
     Config, ConfigPermissions, ConfigStore, DataDir, HistoryStore, load_permissions,
@@ -249,6 +249,12 @@ impl Jarvis {
             command,
         )
         .await
+    }
+
+    /// The core's state now, as `status` answers it.
+    #[must_use]
+    pub fn status(&self) -> CoreStatus {
+        self.status.status()
     }
 
     /// The event bus: the HUD subscribes to it (JAR-17).

@@ -1,0 +1,78 @@
+// Rebuilds the HUD's state from a snapshot of the core (JAR-137): when the
+// feed opens, and after it fell behind the bus. Like `apply`, it records
+// what the core said and decides nothing.
+
+import type { PermissionRequest } from "../protocol/PermissionRequest";
+import type { Session } from "../protocol/Session";
+import type { Turn } from "../protocol/Turn";
+import type { TurnId } from "../protocol/TurnId";
+import type { HudState, ToolStep, TurnView } from "./hud";
+import type { Snapshot } from "./source";
+
+/**
+ * Replaces in `state` what the snapshot carries: the listening state, the
+ * model, the voice, the profile, the theme, the update, the notices,
+ * whether Jarvis speaks, and
+ * the turn shown (the running one, else the last one of the open
+ * conversation). The rest (levels, telemetry, plugins, settings,
+ * shortcuts, view) stays as it was until its next event. The events that
+ * follow go on from the snapshot's `seq`: the ones it already holds are
+ * skipped, and the events lost before it are counted in `lostEvents`.
+ */
+export function reload(state: HudState, snapshot: Snapshot): void {
+  const { status, session, tsMs } = snapshot;
+  state.seq = snapshot.seq;
+  state.lostEvents += snapshot.missed;
+  if (snapshot.missed > 0) state.reloaded = { missed: snapshot.missed, atMs: tsMs };
+  if (state.listen?.value !== status.listen) state.listen = { value: status.listen, sinceMs: tsMs };
+  state.voiceOutput = status.voiceOutput;
+  state.profile = status.profile;
+  state.model = status.model;
+  state.theme = status.theme;
+  state.voice = status.voice;
+  state.update = status.update;
+  state.notices = [...status.notices];
+  if (state.speaking.value !== status.speaking) state.speaking = { value: status.speaking, sinceMs: tsMs };
+  state.turn = turnShown(session, status.activeTurn, status.pendingRequests, tsMs);
+}
+
+function turnShown(
+  session: Session | null,
+  active: TurnId | null,
+  cards: PermissionRequest[],
+  tsMs: number,
+): TurnView | null {
+  const turns = session?.turns ?? [];
+  const turn = active === null ? turns.at(-1) : turns.find((t) => t.id === active);
+  if (turn === undefined) return null;
+  const running = turn.id === active;
+  // A card open belongs to the running turn: only one turn runs.
+  const permission = running ? (cards.at(-1) ?? null) : null;
+  return {
+    id: turn.id,
+    input: turn.input,
+    text: turn.output,
+    status: permission === null ? turn.status : "waiting_permission",
+    working: false,
+    // The core's history times its turns on the wall clock, not on the
+    // bus's: the snapshot's time is the closest known on the HUD's.
+    startedAtMs: tsMs,
+    endedAtMs: running ? null : tsMs,
+    latency: turn.latency,
+    error: null,
+    plan: permission?.plan ?? null,
+    steps: stepsOf(turn),
+    permission,
+    decision: null,
+  };
+}
+
+function stepsOf(turn: Turn): ToolStep[] {
+  return turn.toolCalls.map((call) => ({
+    id: call.id,
+    summary: call.summary ?? call.tool,
+    call,
+    progress: null,
+    result: turn.toolResults.find((r) => r.callId === call.id) ?? null,
+  }));
+}

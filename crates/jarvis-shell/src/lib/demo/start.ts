@@ -20,7 +20,8 @@ export type Demo =
  * @throws When no page or fixture has that name, or the fixture is empty.
  */
 export async function startDemo(params: DemoParams): Promise<Demo> {
-  const page = demoPages[params.name];
+  // Own keys only: `constructor` and the like are not pages.
+  const page = Object.hasOwn(demoPages, params.name) ? demoPages[params.name] : undefined;
   if (page !== undefined) return { kind: "page", page };
   const events = await loadFixture(params.name);
   if (events === null) {

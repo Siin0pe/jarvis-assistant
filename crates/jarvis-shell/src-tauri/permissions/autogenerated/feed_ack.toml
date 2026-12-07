@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-feed-ack"
+description = "Enables the feed_ack command without any pre-configured scope."
+commands.allow = ["feed_ack"]
+
+[[permission]]
+identifier = "deny-feed-ack"
+description = "Denies the feed_ack command without any pre-configured scope."
+commands.deny = ["feed_ack"]

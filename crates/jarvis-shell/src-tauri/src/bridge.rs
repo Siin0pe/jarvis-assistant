@@ -1,3 +1,6 @@
+//! The HUD's Tauri commands: `command` for its commands to the core, and
+//! `subscribe` and `feed_ack` for the core's events (JAR-137, [`Feeds`]).
+//!
 //! The HUD's commands (JAR-138): one Tauri command, `command`, takes a
 //! [`Command`] and gives the service that owns it, in this order:
 //! [`Jarvis`] (`status`, the orchestrator's, then the permission gate's),
@@ -14,9 +17,11 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use jarvis_protocol::{Command, CommandError, CommandOutcome};
-use tauri::{AppHandle, Manager, Runtime};
+use jarvis_protocol::{Command, CommandError, CommandOutcome, Feed};
+use tauri::ipc::Channel;
+use tauri::{AppHandle, Manager, Runtime, Window};
 
+use crate::feed::{CoreState, FeedSink, Feeds, SinkClosed, Snapshots};
 use crate::routing::{Handler, try_route};
 use crate::{Jarvis, ShortcutService};
 
@@ -71,6 +76,54 @@ pub(crate) async fn command<R: Runtime>(app: AppHandle<R>, command: Command) -> 
         return route(&[], command).await;
     };
     route(&[bridge.jarvis.as_ref(), &bridge.shortcuts], command).await
+}
+
+/// The HUD opens its event feed: the core's state, then the bus's events,
+/// over `channel`. A window has one feed: subscribing again (a reload)
+/// replaces it.
+#[tauri::command]
+pub(crate) async fn subscribe<R: Runtime>(
+    app: AppHandle<R>,
+    window: Window<R>,
+    channel: Channel<Feed>,
+) {
+    let Some(feeds) = app.try_state::<Feeds>() else {
+        // `builder` manages it before any window exists.
+        tracing::error!("the event feed is not set up");
+        return;
+    };
+    // The task is owned by `feeds`, under the window's label.
+    drop(feeds.subscribe(window.label(), Arc::new(channel)));
+}
+
+/// The HUD applied the last message of its feed: the next one can go.
+#[tauri::command]
+pub(crate) async fn feed_ack<R: Runtime>(app: AppHandle<R>, window: Window<R>) {
+    if let Some(feeds) = app.try_state::<Feeds>() {
+        feeds.ack(window.label());
+    }
+}
+
+impl FeedSink for Channel<Feed> {
+    fn send(&self, feed: Feed) -> Result<(), SinkClosed> {
+        Channel::send(self, feed).map_err(|err| {
+            tracing::debug!(error = %err, "the HUD's channel is closed");
+            SinkClosed
+        })
+    }
+}
+
+impl Snapshots for Jarvis {
+    /// The open conversation with the bus's `seq` in one read, then
+    /// `status`: an event after that `seq` sets again what it carries.
+    fn snapshot(&self) -> CoreState {
+        let (session, seq) = self.orchestrator().session_at();
+        CoreState {
+            seq,
+            session: (!session.turns.is_empty()).then_some(session),
+            status: self.status(),
+        }
+    }
 }
 
 #[cfg(test)]

@@ -31,6 +31,7 @@
 pub mod chat;
 pub mod command;
 pub mod event;
+pub mod feed;
 pub mod history;
 pub mod ids;
 pub mod memory;
@@ -57,6 +58,7 @@ pub use chat::{
 };
 pub use command::{Command, CommandError, CommandOutcome, CoreStatus};
 pub use event::{EVENT_TYPES, Event, EventEnvelope, HudView};
+pub use feed::Feed;
 pub use history::{
     HISTORY_PAGE_MAX, HISTORY_PREVIEW_CHARS, HistoryCursor, HistoryPage, HistoryQuery, PageSize,
     SessionHead, SessionSummary,
@@ -99,4 +101,4 @@ pub use voice::{Lang, ListenState, VoiceEvent, VoiceHealth, VoiceLevels, VoiceMo
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 11;
+pub const PROTOCOL_VERSION: u32 = 12;
