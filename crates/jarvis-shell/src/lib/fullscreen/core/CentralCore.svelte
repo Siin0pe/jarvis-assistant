@@ -79,8 +79,10 @@
 <section class="core mode-{mode}" aria-label={coreTexts.label}>
   <canvas bind:this={canvas} width={SIZE * scale} height={SIZE * scale} aria-hidden="true"></canvas>
   <div class="center" style:transform={beat === 1 ? null : `scale(${beat})`}>
-    <p class="text" aria-live="polite">
-      <span class="title">{center.title}</span>
+    <p class="text">
+      <!-- The state is read out; the step under way is not, the Activity
+           panel lists it already. -->
+      <span class="title" aria-live="polite">{center.title}</span>
       <span class="caption">{center.caption}</span>
     </p>
     {#if prefersReducedMotion.current}
@@ -166,7 +168,13 @@
   .mode-waiting .title {
     color: var(--color-warning);
   }
+  /* A step's label is the core's, of any length: two lines at most. */
   .caption {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
     font-size: var(--text-caption);
     color: var(--color-text-muted);
   }

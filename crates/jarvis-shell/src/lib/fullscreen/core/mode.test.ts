@@ -60,6 +60,28 @@ describe("coreCenter", () => {
     expect(coreCenter(state, coreMode(state))).toEqual({ title: "Je réfléchis", caption: "La réponse arrive" });
   });
 
+  it("finds a running step past the Activity panel's last rows", async () => {
+    const state = await stateAt("tool_turn", 1_500);
+    const turn = state.turn!;
+    const planned = (n: number) => ({ ...turn.steps[0], id: `later-${n}`, summary: `étape ${n}`, call: null, startedAtMs: null });
+    turn.steps.push(...Array.from({ length: 7 }, (_, n) => planned(n)));
+    expect(coreCenter(state, "thinking").caption).toBe("Chercher les horaires de la piscine");
+  });
+
+  it("names no step of the running turn while Jarvis says another turn's words", async () => {
+    const state = await stateAt("tool_turn", 1_500);
+    state.speaking = { value: true, sinceMs: 0 };
+    state.speechTurn = "repeat-1";
+    expect(coreCenter(state, coreMode(state))).toEqual({ title: "Je parle", caption: "Dis « stop » pour m'arrêter" });
+  });
+
+  it("names no step the core gave no summary, only a tool id", async () => {
+    const state = await stateAt("tool_turn", 1_500);
+    const step = state.turn!.steps.find((s) => s.call !== null && s.result === null)!;
+    step.summary = step.call!.tool;
+    expect(coreCenter(state, "thinking").caption).toBe("La réponse arrive");
+  });
+
   it("names no step at rest after a turn", async () => {
     const state = await stateAt("full_turn");
     expect(coreCenter(state, coreMode(state))).toMatchObject({ title: "Je t'écoute" });
