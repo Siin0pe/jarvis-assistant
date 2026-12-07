@@ -1,19 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { loadFixture } from "../demo/fixtures";
 import type { Event } from "../protocol/Event";
+import { replayAt } from "../demo/orb/replayAt";
+import { ORB_STREAMS } from "../demo/orb/streams";
 import { apply, initialState, type HudState } from "../stores/hud";
 import { ORB_STATES, orbState } from "./state";
-
-/** The state after replaying a fixture up to `atMs` after its first event, or to its end. */
-async function stateAt(name: string, atMs = Infinity): Promise<HudState> {
-  const events = await loadFixture(name);
-  if (events === null) throw new Error(`no fixture ${name}`);
-  const state = initialState();
-  for (const e of events) {
-    if (e.tsMs - events[0].tsMs <= atMs) apply(state, e);
-  }
-  return state;
-}
 
 /** A state built from `events`, all of turn `turn-1` when they belong to a turn. */
 function after(...events: Event[]): HudState {
@@ -74,14 +65,28 @@ describe("each state of the orb, from the core's events", () => {
     expect(orbState(after(active, { type: "voice.output", enabled: false }, started, delta, delta))).toBe("thinking");
   });
 
-  it("back to listening once the answer was spoken, before the turn's end arrives", () => {
-    // The core ends the voice a few milliseconds before the turn: the orb
-    // does not flash « thinking » in between.
-    expect(orbState(after(active, started, delta, speaking, silent))).toBe("listening");
+  it("thinking while tools run, though the turn's voice stays on until its last sound", () => {
+    // `speech.state` goes off only after the turn's last sound: « Je
+    // regarde. » said, then a tool, is work, not speech.
+    const call: Event = {
+      type: "tool.call",
+      call: { id: "call-1", pluginId: "jarvis.web", tool: "web.search", arguments: {}, decision: "allow", summary: null },
+    };
+    expect(orbState(after(active, started, delta, speaking, call))).toBe("thinking");
+    // A second step needs no new `turn.working`: the core sends it once a turn.
+    expect(orbState(after(active, started, delta, speaking, { type: "turn.working" }, delta, call))).toBe(
+      "thinking",
+    );
+    // The next answer text is spoken again.
+    expect(orbState(after(active, started, delta, speaking, call, delta))).toBe("speaking");
   });
 
-  it("thinking again when the turn works on after speaking (a plan read aloud, then tools)", () => {
-    expect(orbState(after(active, started, delta, speaking, silent, { type: "turn.working" }))).toBe("thinking");
+  it("speaking while another id speaks during a turn (« répète »), thinking once it stops", () => {
+    const state = after(active, started, delta);
+    apply(state, { seq: 10, tsMs: 2_000, turnId: "speech-9", event: speaking });
+    expect(orbState(state)).toBe("speaking");
+    apply(state, { seq: 11, tsMs: 2_100, turnId: "speech-9", event: silent });
+    expect(orbState(state)).toBe("thinking");
   });
 
   it("speaking while Jarvis's voice plays", () => {
@@ -91,10 +96,6 @@ describe("each state of the orb, from the core's events", () => {
   it("waiting while a permission card is open", () => {
     expect(orbState(after(active, started, card))).toBe("waiting");
     expect(orbState(after(active, started, card, answered))).toBe("thinking");
-  });
-
-  it("names every state once", () => {
-    expect(new Set(ORB_STATES).size).toBe(6);
   });
 });
 
@@ -121,22 +122,18 @@ describe("priority when several states hold at once", () => {
     expect(orbState(after(idle, started))).toBe("thinking");
   });
 
-  it("the turn's end goes back to the listening state", () => {
-    expect(orbState(after(active, started, delta, speaking, silent, ended))).toBe("listening");
-    expect(orbState(after(active, started, delta, speaking, silent, ended, idle))).toBe("rest");
+  it("the voice speaks on after the turn's end, until its last sound", () => {
+    // The core publishes `turn.ended`, then `speech.state` off after the last sound.
+    expect(orbState(after(active, started, delta, speaking, ended))).toBe("speaking");
+    expect(orbState(after(active, started, delta, speaking, ended, silent))).toBe("listening");
+    expect(orbState(after(active, started, delta, speaking, ended, silent, idle))).toBe("rest");
   });
 });
 
 describe("the demo streams reach the state they are named after", () => {
-  it.each([
-    ["rest", Infinity, "rest"],
-    ["paused", Infinity, "paused"],
-    ["listening", Infinity, "listening"],
-    ["thinking", Infinity, "thinking"],
-    ["speaking", Infinity, "speaking"],
-    ["permission_ask", 1_000, "waiting"],
-  ] as const)("%s", async (name, atMs, expected) => {
-    expect(orbState(await stateAt(name, atMs))).toBe(expected);
+  it.each(ORB_STATES)("%s", async (state) => {
+    const { name, atMs } = ORB_STREAMS[state];
+    expect(orbState((await replayAt(name, atMs, atMs)).state)).toBe(state);
   });
 
   it("orb_cycle goes through every state but pause, in order, back to rest", async () => {

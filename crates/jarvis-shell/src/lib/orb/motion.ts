@@ -12,24 +12,16 @@ export const FRAME_MS = 1_000 / 30;
 const TICKS_TURN_MS = 40_000;
 
 /** One full turn of the arc, backwards (`.m2`): slow at rest, fast while thinking. */
-const ARC_TURN_MS: Record<OrbState, number | null> = {
+const ARC_TURN_MS: Record<Exclude<OrbState, "paused">, number> = {
   rest: 30_000,
-  paused: null,
   listening: 12_000,
   thinking: 2_500,
   speaking: 12_000,
   waiting: 12_000,
 };
 
-/** One pulse of the spectrum's lines (`.sp`), slower at rest. */
-const PULSE_MS: Record<OrbState, number | null> = {
-  rest: 4_000,
-  paused: null,
-  listening: 1_200,
-  thinking: 1_200,
-  speaking: 1_200,
-  waiting: 1_200,
-};
+/** One pulse of the spectrum's lines (`.sp`): 1.2 s, slower at rest (`.slow .sp`). */
+const pulseMs = (state: OrbState): number => (state === "rest" ? 4_000 : 1_200);
 
 /** The heart beat while speaking (`.talk`): 1 to 1.06 and back, 0.5 s each way. */
 const BEAT_HALF_MS = 500;
@@ -52,14 +44,7 @@ export const LOOK: Record<OrbState, { color: string; spectrum: number; core: num
  * The arc's fixed angle with less motion: thinking turns it half a turn, so
  * it differs from rest by its shape too, not only by its strength.
  */
-const STILL_ARC_DEG: Record<OrbState, number> = {
-  rest: 0,
-  paused: 0,
-  listening: 0,
-  thinking: 180,
-  speaking: 0,
-  waiting: 0,
-};
+const stillArcDeg = (state: OrbState): number => (state === "thinking" ? 180 : 0);
 
 /** One frame of the orb. */
 export interface OrbFrame {
@@ -67,8 +52,11 @@ export interface OrbFrame {
   ticksDeg: number;
   /** Rotation of the arc, in degrees. */
   arcDeg: number;
-  /** Opacity of each of the spectrum's 24 lines, 0 to 1, before the state's strength. */
-  pulse: number[];
+  /**
+   * Opacity of the spectrum's lines, 0 to 1, before the state's strength:
+   * line `i` takes `pulse[i % 8]`, the lines pulse in groups of 8.
+   */
+  pulse: readonly number[];
   /** Length of the spectrum's lines, 0 to 1 of their full length. */
   reach: number;
   /** Scale of the whole orb. */
@@ -78,38 +66,50 @@ export interface OrbFrame {
 /** The spectrum's line count. */
 export const SPECTRUM_LINES = 24;
 
+/** Lines that pulse one after the other before the next group starts again. */
+export const PULSE_GROUP = 8;
+
 /** What moves the orb besides time. */
 export interface OrbInput {
   /** The state drawn. */
   state: OrbState;
-  /** Microphone level, 0 to 100. */
-  input: number;
-  /** Jarvis's voice level, 0 to 100. */
-  output: number;
+  /** The voice the spectrum follows, 0 to 100: see `followsLevel`. */
+  level: number;
   /** The user asked for less motion: one still frame per state. */
   still: boolean;
 }
 
+/**
+ * The sound level the spectrum follows: the microphone while listening,
+ * Jarvis's voice while speaking, none otherwise. A reader passes only that
+ * one, so a level that changes in another state draws nothing new.
+ */
+export function followsLevel(state: OrbState): "input" | "output" | null {
+  return state === "listening" ? "input" : state === "speaking" ? "output" : null;
+}
+
+/** A frame that does not move: pause, and every state with less motion. */
+function stillFrame(state: OrbState): OrbFrame {
+  return { ticksDeg: 0, arcDeg: stillArcDeg(state), pulse: STILL_PULSE, reach: 1, scale: 1 };
+}
+
+const STILL_PULSE: readonly number[] = new Array<number>(PULSE_GROUP).fill(1);
+
+/** Whether `state` moves at all: a paused orb is still. */
+export function moves(state: OrbState, still: boolean): boolean {
+  return !still && state !== "paused";
+}
+
 /** The frame at `nowMs`, on the HUD's clock. */
-export function frameAt(nowMs: number, { state, input, output, still }: OrbInput): OrbFrame {
-  if (still) {
-    return {
-      ticksDeg: 0,
-      arcDeg: STILL_ARC_DEG[state],
-      pulse: new Array<number>(SPECTRUM_LINES).fill(1),
-      reach: 1,
-      scale: 1,
-    };
-  }
-  const arcTurn = ARC_TURN_MS[state];
-  const pulseMs = PULSE_MS[state];
+export function frameAt(nowMs: number, { state, level, still }: OrbInput): OrbFrame {
+  // Written out rather than `!moves(…)`, so `state` narrows past pause.
+  if (still || state === "paused") return stillFrame(state);
+  const period = pulseMs(state);
   return {
-    ticksDeg: state === "paused" ? 0 : turn(nowMs, TICKS_TURN_MS),
-    arcDeg: arcTurn === null ? 0 : -turn(nowMs, arcTurn),
-    pulse: Array.from({ length: SPECTRUM_LINES }, (_, i) =>
-      pulseMs === null ? 1 : pulse(nowMs - (i % 8) * PULSE_STAGGER_MS, pulseMs),
-    ),
-    reach: state === "listening" ? levelReach(input) : state === "speaking" ? levelReach(output) : 1,
+    ticksDeg: turn(nowMs, TICKS_TURN_MS),
+    arcDeg: -turn(nowMs, ARC_TURN_MS[state]),
+    pulse: Array.from({ length: PULSE_GROUP }, (_, i) => pulse(nowMs - i * PULSE_STAGGER_MS, period)),
+    reach: followsLevel(state) === null ? 1 : levelReach(level),
     scale: state === "speaking" ? 1 + BEAT_SCALE * ease(bounce(nowMs, BEAT_HALF_MS)) : 1,
   };
 }

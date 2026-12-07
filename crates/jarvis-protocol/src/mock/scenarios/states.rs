@@ -369,24 +369,25 @@ pub fn orb_cycle() -> Vec<EventEnvelope> {
                 text: "23 h 42.".into(),
             },
         )
-        .after(200, Event::SpeechState { speaking: true });
-    // The answer read aloud, 2 s.
-    let script = levels(script, 60, 0, 70)
-        .after(10, Event::SpeechState { speaking: false })
+        .after(200, Event::SpeechState { speaking: true })
+        // The answer is whole: the turn ends while the voice reads it, and
+        // `speech.state` goes off after its last sound (`end_turn`).
         .after(
             10,
             Event::TurnEnded {
                 status: TurnStatus::Done,
                 // From `turn.started`: the first `turn.delta` 2,200 ms
-                // later, `speech.state` on at 2,500 ms, the end at 4,560 ms.
+                // later, `speech.state` on at 2,500 ms, the end at 2,510 ms.
                 latency: LatencyStats {
                     first_token_ms: Some(2_200),
                     first_word_ms: Some(2_500),
-                    total_ms: 4_560,
+                    total_ms: 2_510,
                 },
                 error: None,
             },
         );
+    // The answer read aloud, 2 s.
+    let script = levels(script, 60, 0, 70).after(10, Event::SpeechState { speaking: false });
     // A second of silence in the follow-up window, then « au revoir », 0.6 s.
     let script = levels(script, 30, 0, 0);
     let script = levels(script, 18, 60, 0);

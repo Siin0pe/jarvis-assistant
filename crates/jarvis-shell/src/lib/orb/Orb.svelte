@@ -6,7 +6,7 @@
   import { prefersReducedMotion } from "svelte/motion";
   import type { HudStore } from "../stores/hud.svelte";
   import { texts } from "../texts";
-  import { FRAME_MS, frameAt, LOOK, SPECTRUM_LINES } from "./motion";
+  import { FRAME_MS, followsLevel, frameAt, LOOK, moves, PULSE_GROUP, SPECTRUM_LINES } from "./motion";
   import { orbState } from "./state";
 
   let {
@@ -30,7 +30,8 @@
   let now = $state(untrack(() => store.clock.now()));
 
   $effect(() => {
-    if (!visible || still) return;
+    // Nothing to draw anew: hidden, paused, or less motion.
+    if (!visible || !moves(shown, still)) return;
     let last = -Infinity;
     let id = requestAnimationFrame(function tick(at) {
       // A display at 60 Hz or more draws every other frame or fewer.
@@ -43,14 +44,14 @@
     return () => cancelAnimationFrame(id);
   });
 
-  const frame = $derived(
-    frameAt(now, {
-      state: shown,
-      input: store.state.levels.input,
-      output: store.state.levels.output,
-      still,
-    }),
-  );
+  // Reads only the level the state follows, so another level's change
+  // draws nothing.
+  const level = $derived.by(() => {
+    const follows = followsLevel(shown);
+    return follows === null ? 0 : store.state.levels[follows];
+  });
+
+  const frame = $derived(frameAt(now, { state: shown, level, still }));
 
   /** A point `r` from the centre, at `turn` of a full turn from the top. */
   const at = (turn: number, r: number) => ({
@@ -64,15 +65,14 @@
     return { a: at(i / 48, 37), b: at(i / 48, major ? 32 : 35), opacity: major ? 0.8 : 0.3 };
   });
 
-  // The spectrum: 24 lines out of the heart, of six lengths.
+  // The spectrum: 24 lines out of the heart, of six lengths. Their place
+  // never changes; each frame only stretches them and sets their opacity.
   const LENGTHS = [3, 6, 9, 5, 8, 4];
-  const spectrum = $derived(
-    Array.from({ length: SPECTRUM_LINES }, (_, i) => ({
-      a: at(i / SPECTRUM_LINES, 14),
-      b: at(i / SPECTRUM_LINES, 14 + LENGTHS[i % 6] * frame.reach),
-      opacity: look.spectrum * frame.pulse[i],
-    })),
-  );
+  const rays = Array.from({ length: SPECTRUM_LINES }, (_, i) => {
+    const a = at(i / SPECTRUM_LINES, 14);
+    const tip = at(i / SPECTRUM_LINES, 14 + LENGTHS[i % 6]);
+    return { a, dx: tip.x - a.x, dy: tip.y - a.y };
+  });
 </script>
 
 <span class="orb" style:width="{size}px" style:height="{size}px">
@@ -100,14 +100,14 @@
       stroke-dasharray="40 16 20 100"
       transform="rotate({frame.arcDeg} 40 40)"
     />
-    {#each spectrum as s, i (i)}
+    {#each rays as r, i (i)}
       <line
-        x1={s.a.x}
-        y1={s.a.y}
-        x2={s.b.x}
-        y2={s.b.y}
+        x1={r.a.x}
+        y1={r.a.y}
+        x2={r.a.x + r.dx * frame.reach}
+        y2={r.a.y + r.dy * frame.reach}
         stroke={look.color}
-        stroke-opacity={s.opacity}
+        stroke-opacity={look.spectrum * frame.pulse[i % PULSE_GROUP]}
         stroke-width="1.5"
         stroke-linecap="round"
       />

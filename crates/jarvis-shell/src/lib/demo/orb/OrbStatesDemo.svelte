@@ -3,28 +3,19 @@
   // selon ce que fait Jarvis », each orb fed by the stream of its state
   // (JAR-146). `t` stops their clocks for a capture.
   import Orb from "../../orb/Orb.svelte";
-  import { ORB_STATES, type OrbState } from "../../orb/state";
+  import { ORB_STATES } from "../../orb/state";
   import type { HudStore } from "../../stores/hud.svelte";
   import { texts } from "../../texts";
   import { parseDemoParams } from "../params";
   import { replayAt } from "./replayAt";
-
-  /** Each state's stream, and the instant it shows that state. */
-  const STREAMS: Record<OrbState, [name: string, atMs: number]> = {
-    rest: ["rest", Infinity],
-    paused: ["paused", Infinity],
-    listening: ["listening", 1_000],
-    thinking: ["thinking", Infinity],
-    speaking: ["speaking", 1_500],
-    waiting: ["permission_ask", 1_000],
-  };
+  import { ORB_STREAMS } from "./streams";
 
   let stores: HudStore[] | null = $state(null);
   let error: string | null = $state(null);
 
   $effect(() => {
     const clockAt = parseDemoParams(location.search)?.atMs ?? null;
-    Promise.all(ORB_STATES.map((s) => replayAt(STREAMS[s][0], STREAMS[s][1], clockAt)))
+    Promise.all(ORB_STATES.map((s) => replayAt(ORB_STREAMS[s].name, ORB_STREAMS[s].atMs, clockAt)))
       .then((all) => (stores = all))
       .catch((e: unknown) => (error = e instanceof Error ? e.message : String(e)));
   });

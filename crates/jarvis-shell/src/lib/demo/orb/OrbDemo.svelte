@@ -6,21 +6,18 @@
   import { parseDemoParams } from "../params";
   import { startDemo } from "../start";
 
-  const search = new URLSearchParams(location.search);
-  const size = Number(search.get("size") ?? 80);
+  const params = parseDemoParams(location.search);
 
   let store: HudStore | null = $state(null);
   let error: string | null = $state(null);
 
   $effect(() => {
+    if (params === null) return;
     let stop = () => {};
     let closed = false;
-    const params = parseDemoParams(location.search);
-    const stream = search.get("stream") ?? "orb_cycle";
-    if (params === null) return;
-    startDemo({ ...params, name: stream })
+    startDemo({ name: params.stream ?? "orb_cycle", atMs: params.atMs, speed: params.speed })
       .then((demo) => {
-        if (demo.kind !== "replay") throw new Error(`${stream} is not a stream`);
+        if (demo.kind !== "replay") throw new Error(`${params.stream} is not a stream`);
         stop = demo.stop;
         if (closed) return stop();
         store = demo.store;
@@ -37,7 +34,7 @@
   {#if error !== null}
     <p role="alert">{error}</p>
   {:else if store !== null}
-    <Orb {store} {size} />
+    <Orb {store} size={params?.size ?? 80} />
   {/if}
 </div>
 

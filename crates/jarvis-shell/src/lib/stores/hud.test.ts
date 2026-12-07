@@ -226,3 +226,26 @@ describe("first word", () => {
     expect(state.turn?.firstWordMs).toBeNull();
   });
 });
+
+describe("what a turn did last", () => {
+  it("is text after a delta, work after a step, text again after the next delta", () => {
+    const state = initialState();
+    apply(state, envelope(1, { type: "turn.started", input: { source: "text", text: "Bonjour" } }));
+    expect(state.turn?.activity).toBe("none");
+    apply(state, envelope(2, { type: "turn.delta", text: "Je regarde." }));
+    expect(state.turn?.activity).toBe("text");
+    apply(state, envelope(3, { type: "turn.working" }));
+    expect(state.turn?.activity).toBe("work");
+    apply(state, envelope(4, { type: "turn.delta", text: " Il fait beau." }));
+    expect(state.turn?.activity).toBe("text");
+    apply(state, envelope(5, { type: "tool.progress", callId: "call-1", message: null, progress: null, total: null }));
+    expect(state.turn?.activity).toBe("work");
+  });
+
+  it("ignores another turn's events", () => {
+    const state = initialState();
+    apply(state, envelope(1, { type: "turn.started", input: { source: "text", text: "Bonjour" } }));
+    apply(state, envelope(2, { type: "turn.working" }, "turn-0"));
+    expect(state.turn?.activity).toBe("none");
+  });
+});

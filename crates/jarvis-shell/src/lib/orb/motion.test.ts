@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { frameAt, type OrbInput } from "./motion";
+import { followsLevel, frameAt, moves, type OrbInput } from "./motion";
 import { ORB_STATES, type OrbState } from "./state";
 
 const input = (state: OrbState, more: Partial<OrbInput> = {}): OrbInput => ({
   state,
-  input: 0,
-  output: 0,
+  level: 0,
   still: false,
   ...more,
 });
@@ -32,11 +31,19 @@ describe("the orb's frame", () => {
   });
 
   it("the spectrum follows the microphone while listening, and Jarvis's voice while speaking", () => {
-    expect(frameAt(0, input("listening", { input: 0 })).reach).toBeCloseTo(0.25);
-    expect(frameAt(0, input("listening", { input: 100 })).reach).toBeCloseTo(1);
-    expect(frameAt(0, input("listening", { output: 100 })).reach).toBeCloseTo(0.25);
-    expect(frameAt(0, input("speaking", { output: 60 })).reach).toBeCloseTo(0.7);
-    expect(frameAt(0, input("thinking", { input: 0 })).reach).toBe(1);
+    expect(followsLevel("listening")).toBe("input");
+    expect(followsLevel("speaking")).toBe("output");
+    expect(followsLevel("thinking")).toBeNull();
+    expect(frameAt(0, input("listening", { level: 0 })).reach).toBeCloseTo(0.25);
+    expect(frameAt(0, input("listening", { level: 100 })).reach).toBeCloseTo(1);
+    expect(frameAt(0, input("speaking", { level: 60 })).reach).toBeCloseTo(0.7);
+    expect(frameAt(0, input("thinking", { level: 100 })).reach).toBe(1);
+  });
+
+  it("only a paused orb, or less motion, stands still: the frame loop stops", () => {
+    expect(moves("paused", false)).toBe(false);
+    expect(moves("rest", true)).toBe(false);
+    expect(moves("rest", false)).toBe(true);
   });
 
   it("the heart beats only while speaking, up to 1.06", () => {
@@ -54,7 +61,7 @@ describe("the orb's frame", () => {
 
   it("with less motion, one still frame per state, whatever the time and the levels", () => {
     for (const state of ORB_STATES) {
-      const still = { still: true, input: 90, output: 90 };
+      const still = { still: true, level: 90 };
       expect(frameAt(0, input(state, still))).toEqual(frameAt(4_321, input(state, still)));
       expect(frameAt(4_321, input(state, still)).scale).toBe(1);
     }
