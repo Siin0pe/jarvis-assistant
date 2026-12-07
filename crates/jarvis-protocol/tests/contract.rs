@@ -403,6 +403,16 @@ fn core_settings_listening_delays() {
 }
 
 #[test]
+fn core_settings_wake_on_the_name_by_default() {
+    // JAR-151: « Jarvis » wakes him unless the user turns it off.
+    let value = serde_json::to_value(CoreSettings::default()).unwrap();
+    assert_eq!(value["wakeWord"], true);
+    let mut value = value;
+    value.as_object_mut().unwrap().remove("wakeWord");
+    assert!(serde_json::from_value::<CoreSettings>(value).is_err());
+}
+
+#[test]
 fn core_settings_cancel_echo_by_default() {
     // JAR-103: on unless the user turns it off for their hardware.
     let value = serde_json::to_value(CoreSettings::default()).unwrap();

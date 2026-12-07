@@ -1,0 +1,228 @@
+// @vitest-environment happy-dom
+// The voice section against a fake core (JAR-151): each setting is sent as
+// the core expects it, follows `settings.changed` and `voice.output`, and
+// goes back to the core's value when the core refuses it.
+import { flushSync } from "svelte";
+import { describe, expect, it, vi } from "vitest";
+import type { Send } from "../bridge/send";
+import type { Command } from "../protocol/Command";
+import type { CommandOutcome } from "../protocol/CommandOutcome";
+import type { CoreSettings } from "../protocol/CoreSettings";
+import type { Event } from "../protocol/Event";
+import { HudStore } from "../stores/hud.svelte";
+import { find, render } from "../ui/test/mount";
+import VoiceSection from "./VoiceSection.svelte";
+
+const SETTINGS: CoreSettings = {
+  revision: 4,
+  language: "fr",
+  idleTimeoutMs: 8000,
+  autoPauseMs: 60000,
+  followUpMs: 20000,
+  wakeWord: true,
+  wakeThreshold: 50,
+  inputDevice: null,
+  voices: {},
+  voiceOutput: true,
+  echoCancellation: true,
+  thinking: false,
+  quietHours: null,
+  autoUpdateCheck: true,
+  reducedMotion: false,
+  showTelemetry: true,
+  shortcuts: { wake: "Control+Space", pause: "Control+Shift+KeyP", stop: "Control+Shift+KeyS" },
+};
+
+const DEVICES: CommandOutcome = {
+  status: "audio_devices",
+  devices: [
+    { id: "mic-a", name: "Micro interne", isDefault: true },
+    { id: "mic-b", name: "Casque USB", isDefault: false },
+  ],
+};
+
+/** A core that reads `SETTINGS` and `DEVICES`, and answers changes with `answer`. */
+function core(answer: CommandOutcome | Error = { status: "accepted" }): { send: Send; sent: Command[] } {
+  const sent: Command[] = [];
+  const send = vi.fn(async (command: Command): Promise<CommandOutcome> => {
+    sent.push(command);
+    if (command.type === "settings.get") return { status: "settings", settings: SETTINGS };
+    if (command.type === "audio.devices") return DEVICES;
+    if (answer instanceof Error) throw answer;
+    return answer;
+  });
+  return { send, sent };
+}
+
+async function settle(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  flushSync();
+}
+
+function publisher(store: HudStore): (event: Event) => void {
+  let seq = 0;
+  return (event) => {
+    seq += 1;
+    store.receive({ seq, tsMs: seq, turnId: null, event });
+    flushSync();
+  };
+}
+
+/** The control of the row labelled `label`. */
+function control<E extends HTMLElement>(root: HTMLElement, label: string): E {
+  const name = [...root.querySelectorAll("label")].find((l) => l.textContent?.trim() === label);
+  if (!name) throw new Error(`no row ${label}`);
+  return find<E>(root, `#${CSS.escape(name.htmlFor)}`);
+}
+
+function toggle(input: HTMLInputElement): void {
+  input.click();
+}
+
+function choose(element: HTMLInputElement | HTMLSelectElement, value: string): void {
+  element.value = value;
+  element.dispatchEvent(new window.Event("change", { bubbles: true }));
+}
+
+async function mounted(send: Send): Promise<{ root: HTMLElement; store: HudStore }> {
+  const store = new HudStore({ now: () => 0 });
+  const root = render(VoiceSection, { hud: store.state, send });
+  await settle();
+  return { root, store };
+}
+
+const WAKE = "Réveiller Jarvis en disant son nom";
+const OUTPUT = "Répondre à voix haute";
+const SENSITIVITY = "Sensibilité du réveil";
+const MICROPHONE = "Micro";
+
+describe("VoiceSection", () => {
+  it("shows the core's settings", async () => {
+    const { root } = await mounted(core().send);
+    expect(control<HTMLInputElement>(root, WAKE).checked).toBe(true);
+    expect(control<HTMLInputElement>(root, OUTPUT).checked).toBe(true);
+    const slider = control<HTMLInputElement>(root, SENSITIVITY);
+    expect([slider.min, slider.max, slider.value]).toEqual(["0", "100", "50"]);
+    expect(slider.getAttribute("aria-valuetext")).toBe("50 sur 100, plus haut se réveille plus facilement");
+    expect(control<HTMLSelectElement>(root, MICROPHONE).value).toBe("");
+  });
+
+  it("turns waking on the name off with settings.update, keeping the sensitivity", async () => {
+    const { send, sent } = core();
+    const { root } = await mounted(send);
+    toggle(control(root, WAKE));
+    await settle();
+    expect(sent.at(-1)).toEqual({ type: "settings.update", settings: { ...SETTINGS, wakeWord: false } });
+    expect(control<HTMLInputElement>(root, WAKE).checked).toBe(false);
+    const slider = control<HTMLInputElement>(root, SENSITIVITY);
+    expect(slider.disabled).toBe(true);
+    expect(slider.value).toBe("50");
+    expect(root.textContent).toContain("le raccourci réveille toujours Jarvis");
+  });
+
+  it("sends the sensitivity on the core's own scale, and follows settings.changed", async () => {
+    const { send, sent } = core();
+    const { root, store } = await mounted(send);
+    choose(control(root, SENSITIVITY), "65");
+    await settle();
+    expect(sent.at(-1)).toEqual({ type: "settings.update", settings: { ...SETTINGS, wakeThreshold: 65 } });
+    expect(control<HTMLInputElement>(root, SENSITIVITY).value).toBe("65");
+
+    // The core applied another value meanwhile: its revision wins.
+    publisher(store)({ type: "settings.changed", settings: { ...SETTINGS, revision: 5, wakeThreshold: 60 } });
+    expect(control<HTMLInputElement>(root, SENSITIVITY).value).toBe("60");
+    expect(control<HTMLInputElement>(root, SENSITIVITY).getAttribute("aria-valuetext")).toContain("60 sur 100");
+  });
+
+  it("says 0 never wakes Jarvis", async () => {
+    const { root } = await mounted(core().send);
+    choose(control(root, SENSITIVITY), "0");
+    await settle();
+    expect(control(root, SENSITIVITY).getAttribute("aria-valuetext")).toBe("0 sur 100 : Jarvis ne se réveille plus à son nom");
+  });
+
+  it("cuts the voice with voice.output and follows the core's event", async () => {
+    const { send, sent } = core();
+    const { root, store } = await mounted(send);
+    toggle(control(root, OUTPUT));
+    await settle();
+    expect(sent.at(-1)).toEqual({ type: "voice.output", enabled: false });
+    expect(control<HTMLInputElement>(root, OUTPUT).checked).toBe(false);
+
+    const publish = publisher(store);
+    publish({ type: "voice.output", enabled: false });
+    publish({ type: "voice.output", enabled: true });
+    expect(control<HTMLInputElement>(root, OUTPUT).checked).toBe(true);
+  });
+
+  it("lists the microphones after the system's own, and sends the one chosen", async () => {
+    const { send, sent } = core();
+    const { root } = await mounted(send);
+    const select = control<HTMLSelectElement>(root, MICROPHONE);
+    expect([...select.options].map((o) => [o.value, o.text])).toEqual([
+      ["", "Micro du système"],
+      ["mic-a", "Micro interne (par défaut)"],
+      ["mic-b", "Casque USB"],
+    ]);
+    choose(select, "mic-b");
+    await settle();
+    expect(sent.at(-1)).toEqual({ type: "settings.update", settings: { ...SETTINGS, inputDevice: "mic-b" } });
+
+    choose(control(root, MICROPHONE), "");
+    await settle();
+    expect(sent.at(-1)).toEqual({ type: "settings.update", settings: { ...SETTINGS, inputDevice: null } });
+  });
+
+  it("puts a refused change back and says why", async () => {
+    const { send } = core({ status: "rejected", error: { code: "invalid_argument", reason: "no microphone mic-b" } });
+    const { root } = await mounted(send);
+    choose(control(root, MICROPHONE), "mic-b");
+    await settle();
+    expect(control<HTMLSelectElement>(root, MICROPHONE).value).toBe("");
+    expect(find(root, "[role=status].live").textContent).toContain("Réglage refusé : no microphone mic-b");
+  });
+
+  it("reads the settings again after a conflict", async () => {
+    const { send, sent } = core({ status: "rejected", error: { code: "conflict", current: 7 } });
+    const { root } = await mounted(send);
+    toggle(control(root, WAKE));
+    await settle();
+    expect(sent.filter((c) => c.type === "settings.get")).toHaveLength(2);
+    expect(control<HTMLInputElement>(root, WAKE).checked).toBe(true);
+    expect(root.textContent).toContain("Les réglages ont changé ailleurs");
+  });
+
+  it("puts the voice back when the core cannot be reached", async () => {
+    const { root } = await mounted(core(new Error("not in Tauri")).send);
+    toggle(control(root, OUTPUT));
+    await settle();
+    expect(control<HTMLInputElement>(root, OUTPUT).checked).toBe(true);
+    expect(root.textContent).toContain("Jarvis ne répond pas");
+  });
+
+  it("keeps the voices and their test disabled, naming the core ticket", async () => {
+    const { root } = await mounted(core().send);
+    expect(control<HTMLSelectElement>(root, "Voix de Jarvis").disabled).toBe(true);
+    const test = [...root.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Tester la voix");
+    expect(test?.disabled).toBe(true);
+    expect(root.textContent).toContain("JAR-171");
+  });
+
+  it("says no microphone was found when the core lists none", async () => {
+    const send: Send = async (command) =>
+      command.type === "settings.get" ? { status: "settings", settings: SETTINGS } : { status: "audio_devices", devices: [] };
+    const { root } = await mounted(send);
+    expect(root.textContent).toContain("Aucun micro trouvé");
+  });
+
+  it("says when the settings cannot be read, and reads them again on demand", async () => {
+    let answer: CommandOutcome = { status: "rejected", error: { code: "unavailable", command: "settings.get" } };
+    const send: Send = async (command) => (command.type === "audio.devices" ? DEVICES : answer);
+    const { root } = await mounted(send);
+    expect(find(root, "[role=alert]").textContent).toBe("Les réglages n'ont pas pu être lus.");
+    answer = { status: "settings", settings: SETTINGS };
+    find(root, "button").click();
+    await settle();
+    expect(control<HTMLInputElement>(root, WAKE).checked).toBe(true);
+  });
+});

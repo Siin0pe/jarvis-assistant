@@ -1,0 +1,277 @@
+[
+  {
+    "seq": 1,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "voice.output",
+      "enabled": true
+    }
+  },
+  {
+    "seq": 2,
+    "tsMs": 10800,
+    "turnId": null,
+    "event": {
+      "type": "settings.changed",
+      "settings": {
+        "revision": 5,
+        "language": "fr",
+        "idleTimeoutMs": 8000,
+        "autoPauseMs": 60000,
+        "followUpMs": 20000,
+        "wakeWord": true,
+        "wakeThreshold": 55,
+        "inputDevice": null,
+        "voices": {},
+        "voiceOutput": true,
+        "echoCancellation": true,
+        "thinking": false,
+        "quietHours": null,
+        "autoUpdateCheck": true,
+        "reducedMotion": false,
+        "showTelemetry": true,
+        "shortcuts": {
+          "wake": "Control+Space",
+          "pause": "Control+Shift+KeyP",
+          "stop": "Control+Shift+KeyS"
+        }
+      }
+    }
+  },
+  {
+    "seq": 3,
+    "tsMs": 11000,
+    "turnId": null,
+    "event": {
+      "type": "settings.changed",
+      "settings": {
+        "revision": 6,
+        "language": "fr",
+        "idleTimeoutMs": 8000,
+        "autoPauseMs": 60000,
+        "followUpMs": 20000,
+        "wakeWord": true,
+        "wakeThreshold": 60,
+        "inputDevice": null,
+        "voices": {},
+        "voiceOutput": true,
+        "echoCancellation": true,
+        "thinking": false,
+        "quietHours": null,
+        "autoUpdateCheck": true,
+        "reducedMotion": false,
+        "showTelemetry": true,
+        "shortcuts": {
+          "wake": "Control+Space",
+          "pause": "Control+Shift+KeyP",
+          "stop": "Control+Shift+KeyS"
+        }
+      }
+    }
+  },
+  {
+    "seq": 4,
+    "tsMs": 11200,
+    "turnId": null,
+    "event": {
+      "type": "settings.changed",
+      "settings": {
+        "revision": 7,
+        "language": "fr",
+        "idleTimeoutMs": 8000,
+        "autoPauseMs": 60000,
+        "followUpMs": 20000,
+        "wakeWord": true,
+        "wakeThreshold": 65,
+        "inputDevice": null,
+        "voices": {},
+        "voiceOutput": true,
+        "echoCancellation": true,
+        "thinking": false,
+        "quietHours": null,
+        "autoUpdateCheck": true,
+        "reducedMotion": false,
+        "showTelemetry": true,
+        "shortcuts": {
+          "wake": "Control+Space",
+          "pause": "Control+Shift+KeyP",
+          "stop": "Control+Shift+KeyS"
+        }
+      }
+    }
+  },
+  {
+    "seq": 5,
+    "tsMs": 11400,
+    "turnId": null,
+    "event": {
+      "type": "settings.changed",
+      "settings": {
+        "revision": 8,
+        "language": "fr",
+        "idleTimeoutMs": 8000,
+        "autoPauseMs": 60000,
+        "followUpMs": 20000,
+        "wakeWord": true,
+        "wakeThreshold": 70,
+        "inputDevice": null,
+        "voices": {},
+        "voiceOutput": true,
+        "echoCancellation": true,
+        "thinking": false,
+        "quietHours": null,
+        "autoUpdateCheck": true,
+        "reducedMotion": false,
+        "showTelemetry": true,
+        "shortcuts": {
+          "wake": "Control+Space",
+          "pause": "Control+Shift+KeyP",
+          "stop": "Control+Shift+KeyS"
+        }
+      }
+    }
+  },
+  {
+    "seq": 6,
+    "tsMs": 12400,
+    "turnId": null,
+    "event": {
+      "type": "settings.changed",
+      "settings": {
+        "revision": 9,
+        "language": "fr",
+        "idleTimeoutMs": 8000,
+        "autoPauseMs": 60000,
+        "followUpMs": 20000,
+        "wakeWord": false,
+        "wakeThreshold": 70,
+        "inputDevice": null,
+        "voices": {},
+        "voiceOutput": true,
+        "echoCancellation": true,
+        "thinking": false,
+        "quietHours": null,
+        "autoUpdateCheck": true,
+        "reducedMotion": false,
+        "showTelemetry": true,
+        "shortcuts": {
+          "wake": "Control+Space",
+          "pause": "Control+Shift+KeyP",
+          "stop": "Control+Shift+KeyS"
+        }
+      }
+    }
+  },
+  {
+    "seq": 7,
+    "tsMs": 13600,
+    "turnId": null,
+    "event": {
+      "type": "settings.changed",
+      "settings": {
+        "revision": 10,
+        "language": "fr",
+        "idleTimeoutMs": 8000,
+        "autoPauseMs": 60000,
+        "followUpMs": 20000,
+        "wakeWord": true,
+        "wakeThreshold": 70,
+        "inputDevice": null,
+        "voices": {},
+        "voiceOutput": true,
+        "echoCancellation": true,
+        "thinking": false,
+        "quietHours": null,
+        "autoUpdateCheck": true,
+        "reducedMotion": false,
+        "showTelemetry": true,
+        "shortcuts": {
+          "wake": "Control+Space",
+          "pause": "Control+Shift+KeyP",
+          "stop": "Control+Shift+KeyS"
+        }
+      }
+    }
+  },
+  {
+    "seq": 8,
+    "tsMs": 14600,
+    "turnId": null,
+    "event": {
+      "type": "voice.output",
+      "enabled": false
+    }
+  },
+  {
+    "seq": 9,
+    "tsMs": 14600,
+    "turnId": null,
+    "event": {
+      "type": "settings.changed",
+      "settings": {
+        "revision": 11,
+        "language": "fr",
+        "idleTimeoutMs": 8000,
+        "autoPauseMs": 60000,
+        "followUpMs": 20000,
+        "wakeWord": true,
+        "wakeThreshold": 70,
+        "inputDevice": null,
+        "voices": {},
+        "voiceOutput": false,
+        "echoCancellation": true,
+        "thinking": false,
+        "quietHours": null,
+        "autoUpdateCheck": true,
+        "reducedMotion": false,
+        "showTelemetry": true,
+        "shortcuts": {
+          "wake": "Control+Space",
+          "pause": "Control+Shift+KeyP",
+          "stop": "Control+Shift+KeyS"
+        }
+      }
+    }
+  },
+  {
+    "seq": 10,
+    "tsMs": 15800,
+    "turnId": null,
+    "event": {
+      "type": "voice.output",
+      "enabled": true
+    }
+  },
+  {
+    "seq": 11,
+    "tsMs": 15800,
+    "turnId": null,
+    "event": {
+      "type": "settings.changed",
+      "settings": {
+        "revision": 12,
+        "language": "fr",
+        "idleTimeoutMs": 8000,
+        "autoPauseMs": 60000,
+        "followUpMs": 20000,
+        "wakeWord": true,
+        "wakeThreshold": 70,
+        "inputDevice": null,
+        "voices": {},
+        "voiceOutput": true,
+        "echoCancellation": true,
+        "thinking": false,
+        "quietHours": null,
+        "autoUpdateCheck": true,
+        "reducedMotion": false,
+        "showTelemetry": true,
+        "shortcuts": {
+          "wake": "Control+Space",
+          "pause": "Control+Shift+KeyP",
+          "stop": "Control+Shift+KeyS"
+        }
+      }
+    }
+  }
+]

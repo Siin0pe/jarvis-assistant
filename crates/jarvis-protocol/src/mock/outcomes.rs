@@ -11,6 +11,7 @@ use crate::plugin::{
     FrontSurface, PLUGIN_API, PluginInfo, PluginManifest, PluginMeta, PluginPermission,
     PluginState, Widget, WidgetSlot,
 };
+use crate::settings::{AudioDevice, CoreSettings};
 use crate::theme::Theme;
 use crate::voice::{ListenState, VoiceHealth, VoiceMode};
 
@@ -119,6 +120,33 @@ pub fn profile_select() -> CommandOutcome {
     CommandOutcome::Accepted
 }
 
+/// `settings.get`: the defaults, read at revision 4 (JAR-151).
+#[must_use]
+pub fn settings_get() -> CommandOutcome {
+    CommandOutcome::Settings {
+        settings: CoreSettings {
+            revision: 4,
+            ..CoreSettings::default()
+        },
+    }
+}
+
+/// `audio.devices`: the system's microphone and a USB headset beside it.
+#[must_use]
+pub fn audio_devices() -> CommandOutcome {
+    let device = |id: &str, name: &str, is_default| AudioDevice {
+        id: id.to_owned(),
+        name: name.to_owned(),
+        is_default,
+    };
+    CommandOutcome::AudioDevices {
+        devices: vec![
+            device("alsa:default", "Microphone interne", true),
+            device("alsa:usb-headset", "Casque USB", false),
+        ],
+    }
+}
+
 /// Every scripted answer, by the `type` of the command it answers.
 /// `notice.dismiss` is accepted as the core accepts it (`jarvis-core`'s
 /// `status.rs`); the notice then closes by the core's `notice.closed`, which
@@ -152,6 +180,19 @@ pub fn all() -> Vec<(&'static str, CommandOutcome)> {
             }
             .name(),
             profile_select(),
+        ),
+        (Command::SettingsGet.name(), settings_get()),
+        (
+            Command::SettingsUpdate {
+                settings: Box::default(),
+            }
+            .name(),
+            CommandOutcome::Accepted,
+        ),
+        (Command::AudioDevices.name(), audio_devices()),
+        (
+            Command::VoiceOutput { enabled: true }.name(),
+            CommandOutcome::Accepted,
         ),
     ]
 }
