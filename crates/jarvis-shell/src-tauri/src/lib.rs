@@ -6,6 +6,7 @@
 mod assembly;
 mod bridge;
 mod feed;
+mod gpu;
 mod routing;
 mod shortcuts;
 mod start_failure;

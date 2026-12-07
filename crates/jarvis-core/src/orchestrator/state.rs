@@ -4,8 +4,8 @@
 //! that lock, so an older version can never be queued after a newer one.
 
 use jarvis_protocol::{
-    LatencyStats, ModelHealth, ModelProfile, ToolCall, ToolResult, Turn, TurnContext, TurnId,
-    TurnStatus, UserInput,
+    LatencyStats, ModelHealth, ModelProfile, ModelProfileId, TokenUsage, ToolCall, ToolResult,
+    Turn, TurnContext, TurnId, TurnStatus, UserInput,
 };
 use std::sync::Arc;
 
@@ -24,8 +24,41 @@ pub(super) struct Shared {
     pub(super) model: Option<ModelHealth>,
     /// When the user stopped asking, for the first word of the turn.
     heard: Option<FirstWord>,
+    /// The last measures of the turns, for the telemetry (`telemetry.tick`).
+    measures: Measures,
     clock: Arc<dyn Clock>,
     sessions: Arc<SessionManager>,
+}
+
+/// What the telemetry shows of the last turns (spec §6.7, EF-13): each
+/// value as last measured, `None` until it is.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct TurnMeasures {
+    /// Generation speed of the last answer the model timed: llama-server's
+    /// `timings.predicted_per_second`, through the engine's `Done { usage }`.
+    pub tokens_per_second: Option<f32>,
+    /// First word heard of the last turn spoken (`tts.started`, ENF-01),
+    /// the value `turn.ended` carries or, when the voice speaks after the
+    /// turn ended, the one recorded in the turn then.
+    pub first_word_ms: Option<u32>,
+    /// Tokens the open session holds in the active profile's context: the
+    /// prompt and the answer of its last model request (`usage`). 0 for a
+    /// session that has sent nothing to that profile's model yet: a profile
+    /// switch starts the count again.
+    pub context_used_tokens: u32,
+    /// The active profile's context size, in tokens: read with the context
+    /// used, so both are the same profile's.
+    pub context_max_tokens: u32,
+}
+
+/// The measures kept between turns.
+#[derive(Debug, Default)]
+struct Measures {
+    tokens_per_second: Option<f32>,
+    first_word_ms: Option<u32>,
+    /// The open session's, with the profile whose model counted them;
+    /// reset with the session.
+    context: Option<(ModelProfileId, u32)>,
 }
 
 /// The first word heard of the current turn (ENF-01).
@@ -51,6 +84,7 @@ impl Shared {
             config,
             model: None,
             heard: None,
+            measures: Measures::default(),
             clock,
             sessions,
         }
@@ -136,6 +170,7 @@ impl Shared {
         };
         let after_ms = clock::latency_ms(now.saturating_sub(heard.since_ms));
         heard.after_ms = Some(after_ms);
+        self.measures.first_word_ms = Some(after_ms);
         // Still running: its end reads the first word (`first_word_ms`).
         let Some(latency) = self
             .session
@@ -154,6 +189,40 @@ impl Shared {
             .as_ref()
             .filter(|heard| &heard.turn_id == turn_id)
             .and_then(|heard| heard.after_ms)
+    }
+
+    /// The engine's token counts at the end of `turn_id`: the speed of its
+    /// answer when the model timed it, and the context the session holds in
+    /// the model of the profile the turn ran on.
+    pub(super) fn measured(&mut self, turn_id: &TurnId, usage: Option<TokenUsage>) {
+        let Some(usage) = usage else {
+            return;
+        };
+        if let Some(speed) = usage.tokens_per_second {
+            self.measures.tokens_per_second = Some(speed);
+        }
+        // The turn still runs here, and the session's profile is the one it
+        // was pushed on.
+        if self.session.running() == Some(turn_id) {
+            let tokens = usage.prompt_tokens.saturating_add(usage.completion_tokens);
+            self.measures.context = Some((self.session.head().profile.clone(), tokens));
+        }
+    }
+
+    /// The last measures, for the telemetry, the context as held in
+    /// `profile`'s model.
+    pub(super) fn measures(&self, profile: &ModelProfile) -> TurnMeasures {
+        TurnMeasures {
+            tokens_per_second: self.measures.tokens_per_second,
+            first_word_ms: self.measures.first_word_ms,
+            context_used_tokens: self
+                .measures
+                .context
+                .as_ref()
+                .filter(|(counted_by, _)| *counted_by == profile.name)
+                .map_or(0, |(_, tokens)| *tokens),
+            context_max_tokens: profile.ctx_size,
+        }
     }
 
     /// Whether `turn_id` belongs to this session (`turn.interrupt`).
@@ -184,6 +253,7 @@ impl Shared {
     pub(super) fn close(&mut self, profile: &ModelProfile) {
         self.session = OpenSession::new(profile.name.clone(), self.clock.now_ms());
         self.heard = None;
+        self.measures.context = None;
     }
 
     /// Queues the turn `turn_id` and its session for the store: one
