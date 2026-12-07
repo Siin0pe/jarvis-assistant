@@ -340,8 +340,9 @@ sha256 = "70d164290c1d095d1d4ee149bc5e00543250a7316b59f31d056cff7bd3075c1f"
 
 # Wake word (JAR-90): openWakeWord's two feature models built by Jarvis from
 # Apache-2.0 and BSD-2-Clause sources (ADR-0037), and the « Jarvis »
-# classifier trained on them. Built by scripts/wakeword; the release asset
-# under the tag models-wakeword-v1 is published by the human.
+# classifier trained on them (`jarvis-wakeword`, essai2). Built by
+# scripts/wakeword; the release assets under the tag models-wakeword-v1 are
+# published by the human.
 
 [[models]]
 id = "jarvis-wakeword-features"
@@ -360,3 +361,15 @@ name = "embedding_model.onnx"
 url = "https://github.com/Siin0pe/jarvis-assistant/releases/download/models-wakeword-v1/embedding_model.onnx"
 size = 1346637
 sha256 = "f963f5342cd6b38f7652471a5b1714470c9b55aceb53b0a31bcfa89a5847ac6e"
+
+[[models]]
+id = "jarvis-wakeword"
+description = "The « Jarvis » wake word classifier, trained by scripts/wakeword on the tower (JAR-90, essai2: two runs averaged by weight interpolation, 30,000 steps). Known defects: tuned on one voice, the human's: with the human's verifier at 0.995, recall is 0.13 on held-out synthetic voices; the model alone is unmeasured on other voices. The app runs it without that verifier, which is personal and not published: there it is much weaker (measures in docs/research/wakeword-data.md). Built with tower changes to scripts/wakeword not yet in git"
+license = "MIT (weights trained by Jarvis). Training data: the human's own recordings; MLS French, LibriSpeech, FLEURS and Pocket TTS weights CC BY 4.0; MUSAN music and noise public domain or CC BY; Coqui VITS CSS10 BSD-3-Clause and Apache-2.0; Supertonic 3 OpenRAIL-M; VITS LJSpeech weights with no stated license (ADR-0032)"
+homepage = "https://github.com/Siin0pe/jarvis-assistant/tree/main/scripts/wakeword"
+
+[[models.files]]
+name = "jarvis.onnx"
+url = "https://github.com/Siin0pe/jarvis-assistant/releases/download/models-wakeword-v1/jarvis.onnx"
+size = 205385
+sha256 = "2a75a827e5a1854a90db61dd23a102de4eff79734ea0a336c84cb24b61c2c686"
