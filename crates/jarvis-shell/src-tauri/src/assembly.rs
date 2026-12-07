@@ -5,8 +5,10 @@
 //! Required for a text turn, so the start fails and names it when it is
 //! missing: the data folder, `config.toml`, `jarvis.db`, the llama-server
 //! program, a model profile with its files, and the system time zone.
-//! Optional: the voice ([`VoiceServiceClient`], JAR-110), started in the
-//! background, whose failure shows as `voice.health` and leaves typed
+//! Installed in the background: the models of `models.lock` the
+//! application needs ([`ModelInstaller`], JAR-37), whose progress shows as
+//! `models.state`. Optional: the voice ([`VoiceServiceClient`], JAR-110),
+//! started in the background, whose failure shows as `voice.health` and leaves typed
 //! requests working; and, off until their ticket, the plugins (JAR-7) and
 //! the secrets (opened by the feature that needs them). None of them is
 //! replaced by a fake: each stand-in says what is missing.
@@ -17,14 +19,15 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, bail};
 use jarvis_core::{
-    AgentLoop, Clock, EventBus, NoPlugins, Orchestrator, OrchestratorConfig, OrchestratorPorts,
-    PermissionGate, ProfileManager, Profiles, SessionManager, StatusBoard, Telemetry,
+    AgentLoop, Clock, EventBus, ModelInstaller, NoPlugins, Orchestrator, OrchestratorConfig,
+    OrchestratorPorts, PermissionGate, ProfileManager, Profiles, SessionManager, StatusBoard,
+    Telemetry,
 };
 use jarvis_model::{
     LaunchSpec, Launcher, LlamaClient, LlamaServerConfig, LlamaServerManager, LocalModel,
 };
 use jarvis_protocol::{
-    Command, CommandOutcome, CoreSettings, CoreStatus, ModelServer, PermissionSettings,
+    Command, CommandOutcome, CoreSettings, CoreStatus, ModelServer, ModelStore, PermissionSettings,
     ProfileStore, SettingsStore, ValidationMode, VoiceLink,
 };
 use jarvis_storage::{
@@ -77,6 +80,8 @@ pub struct Jarvis {
     status: StatusBoard,
     /// The telemetry and sound levels of a visible HUD (`hud.visibility`).
     telemetry: Telemetry,
+    /// The models' installation (`models.download`, `models.pause`).
+    models: ModelInstaller,
 }
 
 impl std::fmt::Debug for Jarvis {
@@ -91,8 +96,10 @@ impl Jarvis {
     /// Assembles Jarvis on the data folder `data`, with the model server
     /// started by `launcher` from `program`, and the voice chain opened from
     /// `voice` ([`SystemVoice`](jarvis_voice::SystemVoice) on
-    /// `<data>/models/`). Nothing runs yet: [`start`] starts the voice and
-    /// the model.
+    /// `<data>/models/`); the models it needs are installed through
+    /// `models` ([`ModelsFolder`](jarvis_models::ModelsFolder) on
+    /// `<data>/models/`). Nothing runs yet: [`start`] starts the
+    /// installation, the voice and the model.
     ///
     /// [`start`]: Self::start
     ///
@@ -105,6 +112,7 @@ impl Jarvis {
         program: &Path,
         launcher: Arc<dyn Launcher>,
         voice: Arc<dyn VoiceParts>,
+        models: Arc<dyn ModelStore>,
     ) -> anyhow::Result<Self> {
         data.create().context("data folder: cannot create it")?;
         let config_file = data.config_file();
@@ -205,6 +213,7 @@ impl Jarvis {
             Arc::clone(&voice) as Arc<dyn VoiceLink>,
             Arc::new(UnreadGpu::default()),
         );
+        let models = ModelInstaller::new(bus.clone(), models);
         Ok(Self {
             orchestrator,
             settings,
@@ -217,6 +226,7 @@ impl Jarvis {
             voice,
             status,
             telemetry,
+            models,
         })
     }
 
@@ -256,8 +266,8 @@ impl Jarvis {
     /// Handles `command` if a service of the core owns it, in this order:
     /// `status` and `notice.dismiss`, then the orchestrator's commands (the
     /// settings, the microphones and the theme among them, JAR-149), then
-    /// the permission gate's (`permission.*`), then `hud.visibility`;
-    /// otherwise gives it back, for the shell's own services (the
+    /// the permission gate's (`permission.*`), then `hud.visibility`, then
+    /// `models.download` and `models.pause`; otherwise gives it back, for the shell's own services (the
     /// shortcuts, JAR-138).
     ///
     /// # Errors
@@ -270,6 +280,7 @@ impl Jarvis {
                 self.orchestrator.as_ref(),
                 &self.permissions,
                 &self.telemetry,
+                &self.models,
             ],
             command,
         )
@@ -288,7 +299,8 @@ impl Jarvis {
         &self.bus
     }
 
-    /// Relays the model's health and the voice's events to the
+    /// Starts the models' installation in the background (`models.state`),
+    /// relays the model's health and the voice's events to the
     /// orchestrator, then starts the voice and the model on the active
     /// profile, side by side; returns once both are ready, or failed. The
     /// states go to the bus meanwhile: `model.health` (`starting`, `ready`,
@@ -303,6 +315,7 @@ impl Jarvis {
         // The relays run as long as the server and the voice publish.
         drop(self.orchestrator.relay_model_health(self.server.as_ref()));
         drop(self.orchestrator.listen());
+        self.models.start().await;
         let (_voice, model) = tokio::join!(self.voice.start(&self.settings), self.profiles.start());
         model.context("model server")
     }

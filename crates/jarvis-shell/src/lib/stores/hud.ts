@@ -10,6 +10,7 @@ import type { HudView } from "../protocol/HudView";
 import type { LatencyStats } from "../protocol/LatencyStats";
 import type { ListenState } from "../protocol/ListenState";
 import type { ModelHealth } from "../protocol/ModelHealth";
+import type { ModelInstall } from "../protocol/ModelInstall";
 import type { ModelProfileId } from "../protocol/ModelProfileId";
 import type { Notice } from "../protocol/Notice";
 import type { PermissionRequest } from "../protocol/PermissionRequest";
@@ -159,6 +160,8 @@ export interface HudState {
   view: Since<HudView> | null;
   /** Global shortcuts. */
   shortcuts: ShortcutStatus[] | null;
+  /** The models' installation, for the first start screen (JAR-37). */
+  models: ModelInstall | null;
 }
 
 /** Whether `turn` is still going: answering, or waiting for the user's card. */
@@ -189,6 +192,7 @@ export function initialState(): HudState {
     voiceOutput: null,
     view: null,
     shortcuts: null,
+    models: null,
   };
 }
 
@@ -266,6 +270,9 @@ export function apply(state: HudState, envelope: EventEnvelope): void {
       return;
     case "shortcuts.state":
       state.shortcuts = event.shortcuts;
+      return;
+    case "models.state":
+      state.models = event.install;
       return;
     default:
       applyToTurn(state.turn, envelope.turnId, event, at);

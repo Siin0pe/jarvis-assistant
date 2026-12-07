@@ -154,4 +154,4 @@ action: ShortcutAction,
 /**
  * Its new keys, as in [`Shortcuts`](crate::Shortcuts).
  */
-keys: string, };
+keys: string, } | { "type": "models.download" } | { "type": "models.pause" };

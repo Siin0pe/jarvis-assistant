@@ -5,6 +5,7 @@ use ts_rs::TS;
 
 use crate::ids::{ModelProfileId, NoticeId, PlanId, PluginId, ToolCallId, TurnId};
 use crate::model::ModelHealth;
+use crate::model_install::ModelInstall;
 use crate::notice::Notice;
 use crate::permission::{PermissionRequest, ToolPlan, UserDecision};
 use crate::plugin::PluginState;
@@ -45,6 +46,7 @@ pub const EVENT_TYPES: &[&str] = &[
     "voice.level",
     "ui.show",
     "shortcuts.state",
+    "models.state",
 ];
 
 /// An event with what every component needs to join logs (ENF-10).
@@ -279,6 +281,15 @@ pub enum Event {
         /// Each global shortcut, in
         /// [`ShortcutAction::ALL`](crate::ShortcutAction::ALL) order.
         shortcuts: Vec<ShortcutStatus>,
+    },
+    /// The installation of the models moved on (JAR-37): a model started,
+    /// progressed, ended or failed, or the whole was paused or resumed.
+    /// Progress is sent at most once per second, each state change at once;
+    /// the last one is kept for `status`.
+    #[serde(rename = "models.state")]
+    ModelsState {
+        /// The installation, whole.
+        install: ModelInstall,
     },
 }
 

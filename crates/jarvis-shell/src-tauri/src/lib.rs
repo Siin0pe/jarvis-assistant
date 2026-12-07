@@ -17,7 +17,9 @@ mod system_paths;
 
 use std::sync::Arc;
 
+use anyhow::Context as _;
 use jarvis_model::SystemLauncher;
+use jarvis_models::{Manifest, ModelsFolder};
 use jarvis_storage::{DataDir, LOG_FILES_KEPT, LogFiles};
 use jarvis_voice::SystemVoice;
 use tauri::Manager;
@@ -94,6 +96,10 @@ pub fn run() -> anyhow::Result<i32> {
             &llama_server_program()?,
             Arc::new(SystemLauncher),
             Arc::new(SystemVoice::new(data.models_dir()).with_wakeword_dir(data.wakeword_dir())),
+            Arc::new(ModelsFolder::new(
+                Manifest::bundled().context("models.lock")?,
+                data.models_dir(),
+            )),
         )
         .inspect_err(|err| tracing::error!(error = %format!("{err:#}"), "jarvis cannot start"))?,
     );

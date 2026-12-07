@@ -5,7 +5,7 @@
 
 use std::collections::VecDeque;
 
-use jarvis_protocol::{Event, Notice, NoticeId, Theme, UpdateState, VoiceHealth};
+use jarvis_protocol::{Event, ModelInstall, Notice, NoticeId, Theme, UpdateState, VoiceHealth};
 
 /// Open notices kept: [`EVENTS_KEPT`](super::EVENTS_KEPT), the oldest
 /// dropped past it, so that notices nobody closes never grow the memory.
@@ -25,6 +25,9 @@ pub(crate) struct Current {
     pub(crate) notices: VecDeque<Notice>,
     /// `speech.state`: Jarvis's voice plays.
     pub(crate) speaking: bool,
+    /// `models.state`; `None` until the installation has read what is
+    /// installed (JAR-37).
+    pub(crate) models: Option<ModelInstall>,
 }
 
 impl Current {
@@ -42,6 +45,7 @@ impl Current {
             }
             Event::NoticeClosed { id } => self.notices.retain(|notice| &notice.id != id),
             Event::SpeechState { speaking } => self.speaking = *speaking,
+            Event::ModelsState { install } => self.models = Some(install.clone()),
             _ => {}
         }
     }

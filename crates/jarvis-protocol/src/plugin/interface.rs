@@ -76,7 +76,7 @@ pub fn event_scope(event_type: &str) -> Option<EventScope> {
         "turn.ended" | "turn.first_word" | "turn.working" | "speech.state" | "listen.state"
         | "telemetry.tick" | "plugin.state" | "model.health" | "profile.changed"
         | "voice.output" | "theme.changed" | "settings.changed" | "update.state"
-        | "voice.health" | "voice.level" | "shortcuts.state" => EventScope::Public,
+        | "voice.health" | "voice.level" | "shortcuts.state" | "models.state" => EventScope::Public,
         _ => return None,
     })
 }

@@ -5,6 +5,7 @@
 
 use crate::command::{Command, CommandError, CommandOutcome, CoreStatus};
 use crate::ids::{ModelProfileId, NoticeId, PlanId, PluginId, SessionId};
+use crate::mock::models::models_installed;
 use crate::model::{ModelHealth, ModelProfile, ProfileKind};
 use crate::permission::UserDecision;
 use crate::permission::{Decision, PermissionRule, PermissionSettings, ValidationMode};
@@ -21,7 +22,9 @@ use crate::voice::{ListenState, VoiceHealth, VoiceMode};
 /// first conversation.
 #[must_use]
 pub fn status() -> CommandOutcome {
-    CommandOutcome::Status { core: at_rest() }
+    CommandOutcome::Status {
+        core: Box::new(at_rest()),
+    }
 }
 
 /// The state of a core at rest that [`status`] answers.
@@ -41,6 +44,7 @@ pub fn at_rest() -> CoreStatus {
         update: None,
         notices: Vec::new(),
         speaking: false,
+        models: Some(models_installed()),
     }
 }
 

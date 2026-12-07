@@ -4,6 +4,7 @@ import type { HudView } from "./HudView";
 import type { LatencyStats } from "./LatencyStats";
 import type { ListenState } from "./ListenState";
 import type { ModelHealth } from "./ModelHealth";
+import type { ModelInstall } from "./ModelInstall";
 import type { ModelProfileId } from "./ModelProfileId";
 import type { Notice } from "./Notice";
 import type { NoticeId } from "./NoticeId";
@@ -191,4 +192,8 @@ enabled: boolean, } | { "type": "shortcuts.state",
  * Each global shortcut, in
  * [`ShortcutAction::ALL`](crate::ShortcutAction::ALL) order.
  */
-shortcuts: Array<ShortcutStatus>, };
+shortcuts: Array<ShortcutStatus>, } | { "type": "models.state", 
+/**
+ * The installation, whole.
+ */
+install: ModelInstall, };

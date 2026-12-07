@@ -158,6 +158,8 @@ fn commands_use_spec_names() {
         (Command::UpdateCheck, "update.check"),
         (Command::UpdateInstall, "update.install"),
         (Command::HudVisibility { visible: false }, "hud.visibility"),
+        (Command::ModelsDownload, "models.download"),
+        (Command::ModelsPause, "models.pause"),
     ];
     for (command, name) in cases {
         assert_eq!(type_of(&command), name);

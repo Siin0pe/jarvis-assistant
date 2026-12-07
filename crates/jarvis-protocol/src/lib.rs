@@ -38,6 +38,7 @@ pub mod ids;
 pub mod mcp;
 pub mod memory;
 pub mod model;
+pub mod model_install;
 pub mod notice;
 pub mod permission;
 pub mod pipe;
@@ -73,6 +74,10 @@ pub use ids::{
 pub use mcp::{McpLauncher, McpSession, NoticeSender};
 pub use memory::{MemoryItem, MemoryKind};
 pub use model::{ModelHealth, ModelProfile, ProfileKind, SavedProfiles};
+pub use model_install::{
+    InstallOutcome, InstallPhase, InstallProgress, ModelInstall, ModelItem, ModelItemStatus,
+    ModelPart, ModelStore, ModelStoreError, NeededModel,
+};
 pub use notice::{
     Notice, NoticeAction, NoticeLevel, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD,
     PluginNotice, PluginNoticeClear,
@@ -107,4 +112,4 @@ pub use voice::{Lang, ListenState, VoiceEvent, VoiceHealth, VoiceLevels, VoiceMo
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 16;
+pub const PROTOCOL_VERSION: u32 = 17;

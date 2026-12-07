@@ -31,6 +31,7 @@ pub(crate) fn model(id: &str, files: Vec<ModelFile>) -> Model {
         homepage: "https://example.com".to_owned(),
         files,
         voice: None,
+        app: None,
     }
 }
 

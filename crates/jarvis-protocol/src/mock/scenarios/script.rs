@@ -80,6 +80,7 @@ fn outside_turn(event: &Event) -> bool {
             | Event::ThemeChanged { .. }
             | Event::SettingsChanged { .. }
             | Event::UpdateState { .. }
+            | Event::ModelsState { .. }
     )
 }
 

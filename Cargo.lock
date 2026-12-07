@@ -2781,6 +2781,7 @@ name = "jarvis-models"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "async-trait",
  "bzip2 0.6.1",
  "futures",
  "hex",
@@ -2796,6 +2797,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
+ "tokio-util",
  "toml",
  "tracing",
  "tracing-subscriber",
@@ -2856,6 +2858,7 @@ dependencies = [
  "jarvis-bench",
  "jarvis-core",
  "jarvis-model",
+ "jarvis-models",
  "jarvis-protocol",
  "jarvis-storage",
  "jarvis-voice",

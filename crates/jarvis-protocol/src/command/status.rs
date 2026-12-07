@@ -6,6 +6,7 @@ use ts_rs::TS;
 
 use crate::ids::{ModelProfileId, SessionId, TurnId};
 use crate::model::ModelHealth;
+use crate::model_install::ModelInstall;
 use crate::notice::Notice;
 use crate::permission::PermissionRequest;
 use crate::theme::Theme;
@@ -45,4 +46,7 @@ pub struct CoreStatus {
     pub notices: Vec<Notice>,
     /// Jarvis's voice plays (`speech.state`).
     pub speaking: bool,
+    /// The installation of the models (`models.state`, JAR-37); `None`
+    /// until it has read what is installed.
+    pub models: Option<ModelInstall>,
 }

@@ -52,7 +52,7 @@ impl StatusBoard {
     pub fn try_handle(&self, command: Command) -> Result<CommandOutcome, Command> {
         match command {
             Command::Status => Ok(CommandOutcome::Status {
-                core: self.status(),
+                core: Box::new(self.status()),
             }),
             Command::NoticeDismiss { id } => {
                 self.bus.dismiss(id);
@@ -82,6 +82,7 @@ impl StatusBoard {
             update: current.update,
             notices: current.notices.into(),
             speaking: current.speaking,
+            models: current.models,
         }
     }
 }

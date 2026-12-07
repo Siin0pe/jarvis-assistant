@@ -47,6 +47,8 @@ impl Command {
             Self::PermissionUpdate { .. } => "permission.update",
             Self::ShortcutList => "shortcut.list",
             Self::ShortcutSet { .. } => "shortcut.set",
+            Self::ModelsDownload => "models.download",
+            Self::ModelsPause => "models.pause",
         }
     }
 }

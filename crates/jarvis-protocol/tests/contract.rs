@@ -3,11 +3,12 @@
 //! in `contract_commands.rs`.
 
 use jarvis_protocol::{
-    AlwaysOffer, Command, CommandOutcome, EVENT_TYPES, Event, EventEnvelope, Hello, LatencyStats,
-    ListenState, ModelHealth, ModelProfile, ModelProfileId, PROTOCOL_VERSION, PermissionReason,
-    PermissionRequest, PermissionSettings, PipeFrame, PlanId, PlannedCall, PluginId, PluginState,
-    ProfileKind, ToolCall, ToolCallId, ToolContent, ToolPlan, ToolResult, TurnId, TurnStatus,
-    UserDecision, UserInput, ValidationMode, VoiceEvent, check_version,
+    AlwaysOffer, Command, CommandOutcome, EVENT_TYPES, Event, EventEnvelope, Hello, InstallPhase,
+    LatencyStats, ListenState, ModelHealth, ModelInstall, ModelProfile, ModelProfileId,
+    PROTOCOL_VERSION, PermissionReason, PermissionRequest, PermissionSettings, PipeFrame, PlanId,
+    PlannedCall, PluginId, PluginState, ProfileKind, ToolCall, ToolCallId, ToolContent, ToolPlan,
+    ToolResult, TurnId, TurnStatus, UserDecision, UserInput, ValidationMode, VoiceEvent,
+    check_version,
 };
 use jarvis_protocol::{
     Appearance, CoreSettings, HudView, Lang, Notice, NoticeId, NoticeLevel, ShortcutAction,
@@ -222,6 +223,19 @@ fn events_use_spec_names() {
         ),
         (Event::TurnWorking, "turn.working"),
         (Event::TurnFirstWord { after_ms: 1_300 }, "turn.first_word"),
+        (
+            Event::ModelsState {
+                install: ModelInstall {
+                    phase: InstallPhase::Ready,
+                    items: Vec::new(),
+                    done_bytes: 0,
+                    total_bytes: 0,
+                    remaining_ms: None,
+                    error: None,
+                },
+            },
+            "models.state",
+        ),
     ];
     let names: Vec<String> = cases.iter().map(|(event, _)| type_of(event)).collect();
     for (event, name) in &cases {

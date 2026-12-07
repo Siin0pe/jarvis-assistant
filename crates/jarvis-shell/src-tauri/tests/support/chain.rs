@@ -12,6 +12,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
+use jarvis_protocol::mock::MockModelStore;
 use jarvis_protocol::{Event, EventEnvelope, Lang, ModelHealth, VoiceHealth};
 use jarvis_shell_lib::Jarvis;
 use jarvis_voice::SystemVoice;
@@ -68,6 +69,7 @@ pub(crate) async fn start(answer: Answer) -> Chain {
         &setup.program,
         Arc::new(FakeLlama(answer)),
         Arc::new(voice),
+        Arc::new(MockModelStore::installed()),
     )
     .expect("Jarvis assembles");
     let bus = Recorder::start(&jarvis);
