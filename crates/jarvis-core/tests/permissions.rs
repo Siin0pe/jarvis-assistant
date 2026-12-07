@@ -20,11 +20,12 @@ use std::time::Duration;
 
 use fakes::{calls, context, run, says, text_of};
 use futures::StreamExt;
+use jarvis_core::{EventBus, PermissionGate};
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Decision, Engine, Event, PermissionReason,
     PermissionRule, PermissionSettings, UserDecision, ValidationMode,
 };
-use support::{decide, next_card, ran, settings, setup, setup_with};
+use support::{Paths, Saved, decide, next_card, ran, settings, setup, setup_with};
 use tokio_util::sync::CancellationToken;
 
 #[tokio::test]
@@ -230,7 +231,7 @@ async fn a_read_only_step_is_neither_announced_nor_asked() {
 #[tokio::test]
 async fn settings_are_updated_on_the_current_revision_only() {
     let s = setup(Vec::new(), ValidationMode::Sensitive).await;
-    let CommandOutcome::PermissionSettings { settings } = s
+    let CommandOutcome::PermissionSettings { settings, .. } = s
         .gate
         .try_handle(Command::PermissionSettings)
         .await
@@ -352,7 +353,7 @@ async fn the_data_folder_is_refused_without_a_question() {
     )
     .await;
     // The settings name no protected folder: the data folder still is one.
-    let CommandOutcome::PermissionSettings { settings } = s
+    let CommandOutcome::PermissionSettings { settings, .. } = s
         .gate
         .try_handle(Command::PermissionSettings)
         .await
@@ -373,6 +374,29 @@ async fn the_data_folder_is_refused_without_a_question() {
     assert_eq!(ran(&s.tools), Vec::<String>::new());
     let result = text_of(s.model.requests()[1].messages.last().unwrap());
     assert!(result.contains("data folder"), "{result}");
+}
+
+#[tokio::test]
+async fn the_settings_name_the_data_folder_apart_canonical() {
+    // The fake resolver turns `/link` into `/real`: the folder named is the
+    // one the gate refuses, not the path it was given.
+    let gate = PermissionGate::new(
+        EventBus::new(),
+        Arc::new(Paths),
+        Arc::new(Saved::default()),
+        "/link/jarvis",
+        settings(ValidationMode::Sensitive),
+    )
+    .unwrap();
+    let CommandOutcome::PermissionSettings {
+        settings,
+        data_folder,
+    } = gate.try_handle(Command::PermissionSettings).await.unwrap()
+    else {
+        panic!("no settings");
+    };
+    assert_eq!(data_folder, "/real/jarvis");
+    assert!(!settings.protected_folders.contains(&data_folder));
 }
 
 #[tokio::test]

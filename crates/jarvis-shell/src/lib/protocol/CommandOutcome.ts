@@ -75,7 +75,12 @@ secretsSet: Array<string>, } | { "status": "permission_settings",
 /**
  * Current settings.
  */
-settings: PermissionSettings, } | { "status": "shortcuts", 
+settings: PermissionSettings, 
+/**
+ * Jarvis's data folder, canonical: always refused (ADR-0028), so not
+ * one of `settings`' folders; shown by the settings (JAR-155).
+ */
+dataFolder: string, } | { "status": "shortcuts", 
 /**
  * Each global shortcut, in [`ShortcutAction::ALL`] order.
  */

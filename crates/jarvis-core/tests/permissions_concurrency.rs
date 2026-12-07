@@ -66,7 +66,7 @@ async fn a_slow_save_holds_no_lock_and_no_async_thread() {
         .await
         .unwrap();
     let start = Instant::now();
-    let CommandOutcome::PermissionSettings { settings } =
+    let CommandOutcome::PermissionSettings { settings, .. } =
         gate.try_handle(Command::PermissionSettings).await.unwrap()
     else {
         panic!("no settings");
