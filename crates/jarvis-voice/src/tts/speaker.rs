@@ -272,6 +272,9 @@ enum ToPlayback {
         speech: Speech,
         stop: CancellationToken,
     },
+    /// The sentence whose parts came before is whole, or was cut: the
+    /// output plays what it still holds of it, or drops it once stopped.
+    SentenceEnd(CancellationToken),
     EndTurn(TurnId),
     /// A stop: the turn speaking may have been cut.
     Wake,
@@ -288,21 +291,28 @@ fn synthesize(
         if sentence.stop.is_cancelled() {
             return true;
         }
-        let speech = match engine.synthesize(&sentence.text, sentence.lang) {
-            Ok(speech) => speech,
+        // Each part plays as soon as it is computed (JAR-128); a voice that
+        // cannot stream gives the whole sentence as one part.
+        let mut open = true;
+        let mut send = |speech: Speech| {
+            open = playback
+                .send(ToPlayback::Speech {
+                    turn_id: sentence.turn_id.clone(),
+                    speech,
+                    stop: sentence.stop.clone(),
+                })
+                .is_ok();
+            open
+        };
+        if let Err(error) =
+            engine.synthesize_parts(&sentence.text, sentence.lang, &sentence.stop, &mut send)
+        {
             // The turn goes on: its text is on the HUD, and the next
             // sentence may work.
-            Err(error) => {
-                tracing::warn!(turn_id = %sentence.turn_id, %error, "cannot synthesize a sentence");
-                return true;
-            }
-        };
-        playback
-            .send(ToPlayback::Speech {
-                turn_id: sentence.turn_id,
-                speech,
-                stop: sentence.stop,
-            })
+            tracing::warn!(turn_id = %sentence.turn_id, %error, "cannot synthesize a sentence");
+        }
+        open && playback
+            .send(ToPlayback::SentenceEnd(sentence.stop))
             .is_ok()
     };
     for command in commands {
@@ -362,10 +372,17 @@ fn play(
                         turn_id: turn_id.clone(),
                     });
                 }
-                if let Err(error) = output.play(&speech, &stop) {
+                if let Err(error) = output.play_part(&speech, &stop) {
                     tracing::warn!(turn_id = %turn_id, %error, "cannot play a sentence");
                 }
                 speaking = Some((turn_id, stop));
+            }
+            // Also for a sentence stopped or never heard: the output drops
+            // what it holds of it.
+            ToPlayback::SentenceEnd(stop) => {
+                if let Err(error) = output.end_sentence(&stop) {
+                    tracing::warn!(%error, "cannot end a sentence");
+                }
             }
             ToPlayback::EndTurn(turn_id) => {
                 if is_speaking(&speaking, &turn_id) {

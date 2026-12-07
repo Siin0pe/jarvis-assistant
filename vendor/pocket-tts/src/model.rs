@@ -22,6 +22,9 @@ use xn::{BackendQ, Tensor, WithDTypeF};
 
 /// The backends this binary runs on: the CPU, with f32 or int8 weights.
 pub trait CpuBackend: BackendQ<B = xn::CpuDevice> {}
+/// Jarvis: the frames decoded in one pass at most, 320 ms of audio.
+const MAX_DECODE_FRAMES: usize = 4;
+
 impl<Q: BackendQ<B = xn::CpuDevice>> CpuBackend for Q {}
 
 const TOKENS_PER_SECOND_ESTIMATE: f64 = 3.0;
@@ -430,7 +433,7 @@ impl<Q: CpuBackend> TtsModel<Q> {
         let sample_rate = self.sample_rate();
         let (latent_tx, latent_rx) = std::sync::mpsc::channel::<Option<Tensor<Q::T, Q::B>>>();
         let (generated, decoded) = std::thread::scope(|s| {
-            let decoder = s.spawn(move || self.decode_worker(latent_rx, on_chunk));
+            let decoder = s.spawn(move || self.decode_worker(latent_rx, stop, on_chunk));
             let generated = self.autoregressive_generation(
                 &mut state,
                 max_gen_len,
@@ -518,6 +521,7 @@ impl<Q: CpuBackend> TtsModel<Q> {
     fn decode_worker(
         &self,
         latent_rx: std::sync::mpsc::Receiver<Option<Tensor<Q::T, Q::B>>>,
+        stop: &AtomicBool,
         on_chunk: &mut (dyn FnMut(&[f32]) -> Result<()> + Send),
     ) -> Result<usize> {
         let mut mimi_state = self.model.init_mimi_state(1)?;
@@ -529,7 +533,9 @@ impl<Q: CpuBackend> TtsModel<Q> {
         while let Ok(Some(latent)) = latent_rx.recv() {
             let mut latents = vec![latent];
             let mut finished = false;
-            loop {
+            // Jarvis: at most `MAX_DECODE_FRAMES` a pass, so a stop waits for
+            // that much decoding at most, however far the decoder fell behind.
+            while latents.len() < MAX_DECODE_FRAMES {
                 match latent_rx.try_recv() {
                     Ok(Some(latent)) => latents.push(latent),
                     Ok(None) | Err(TryRecvError::Disconnected) => {
@@ -538,6 +544,11 @@ impl<Q: CpuBackend> TtsModel<Q> {
                     }
                     Err(TryRecvError::Empty) => break,
                 }
+            }
+            // Jarvis: a stop drops the frames still queued, undecoded, so the
+            // sentence ends within a frame of it.
+            if stop.load(Ordering::Relaxed) {
+                break;
             }
             let refs: Vec<&Tensor<Q::T, Q::B>> = latents.iter().collect();
             let batch = Tensor::cat(&refs, 1)?;

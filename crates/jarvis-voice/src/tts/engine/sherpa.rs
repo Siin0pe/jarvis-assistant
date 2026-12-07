@@ -113,7 +113,7 @@ fn only_onnx(dir: &Path) -> Result<PathBuf, VoiceSetupError> {
 }
 
 /// Why `dir` cannot be listed: missing, or another reason the error keeps.
-fn folder_error(dir: &Path, err: &std::io::Error) -> VoiceSetupError {
+pub(super) fn folder_error(dir: &Path, err: &std::io::Error) -> VoiceSetupError {
     if err.kind() == std::io::ErrorKind::NotFound {
         VoiceSetupError::MissingFile(dir.to_path_buf())
     } else {
@@ -124,8 +124,9 @@ fn folder_error(dir: &Path, err: &std::io::Error) -> VoiceSetupError {
     }
 }
 
-/// `path` as the UTF-8 string sherpa-onnx's C API takes.
-fn utf8(path: &Path) -> Result<String, VoiceSetupError> {
+/// `path` as the UTF-8 string sherpa-onnx's C API takes, and Pocket TTS's
+/// model code.
+pub(super) fn utf8(path: &Path) -> Result<String, VoiceSetupError> {
     path.to_str()
         .map(str::to_owned)
         .ok_or_else(|| VoiceSetupError::Path(path.to_path_buf()))

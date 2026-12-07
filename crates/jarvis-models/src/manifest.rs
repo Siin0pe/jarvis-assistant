@@ -394,10 +394,10 @@ mod tests {
     }
 
     #[test]
-    fn the_bundled_manifest_lists_pocket_after_vits() {
+    fn the_bundled_manifest_lists_pocket_first_then_vits() {
         // ADR-0042: Pocket TTS speaks French (estelle) and English
-        // (azelma). Coqui VITS CSS10 stays first, French's default, until
-        // jarvis-voice runs Pocket (JAR-99, JAR-100).
+        // (azelma), each language's default; Coqui VITS CSS10 stays in the
+        // catalog, a French voice to choose (JAR-128).
         let manifest = Manifest::bundled().unwrap();
         let voices: Vec<_> = manifest
             .voices()
@@ -406,9 +406,9 @@ mod tests {
         assert_eq!(
             voices,
             [
-                ("vits-coqui-fr-css10", Lang::Fr, VoiceEngine::Vits),
                 ("pocket-tts-fr-estelle", Lang::Fr, VoiceEngine::Pocket),
                 ("pocket-tts-en-azelma", Lang::En, VoiceEngine::Pocket),
+                ("vits-coqui-fr-css10", Lang::Fr, VoiceEngine::Vits),
             ]
         );
     }

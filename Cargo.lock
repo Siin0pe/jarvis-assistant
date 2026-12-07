@@ -2700,6 +2700,7 @@ dependencies = [
  "num2words",
  "ort",
  "parking_lot",
+ "pocket-tts",
  "proptest",
  "rtrb",
  "rubato",
@@ -2715,6 +2716,7 @@ dependencies = [
  "unicode-normalization",
  "whatlang",
  "windows-sys 0.61.2",
+ "xn",
 ]
 
 [[package]]
