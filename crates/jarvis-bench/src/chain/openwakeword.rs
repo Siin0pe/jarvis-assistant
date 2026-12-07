@@ -29,12 +29,17 @@ pub struct Oww {
 impl Oww {
     /// The models of `models.lock` in the models folder `models`, and the
     /// verifier in `verifier`, a folder, when given.
-    #[must_use]
-    pub fn files(models: &Path, verifier: Option<&Path>) -> WakeWordFiles {
-        let files = WakeWordFiles::in_models(models);
-        match verifier {
-            Some(folder) => files.with_verifier_in(folder),
-            None => files,
+    ///
+    /// # Errors
+    ///
+    /// [`WakeError::ModelNotFound`] when a verifier folder was given without
+    /// the verifier in it: the app runs without it, but a bench that asked
+    /// for it would measure the classifier alone.
+    pub fn files(models: &Path, verifier: Option<&Path>) -> Result<WakeWordFiles, WakeError> {
+        let files = WakeWordFiles::in_models(models).with_verifier_in(verifier);
+        match files.verifier.as_ref().filter(|path| !path.is_file()) {
+            Some(path) => Err(WakeError::ModelNotFound { path: path.clone() }),
+            None => Ok(files),
         }
     }
 
@@ -42,14 +47,8 @@ impl Oww {
     ///
     /// # Errors
     ///
-    /// When ONNX Runtime or a model cannot be loaded, or a verifier folder
-    /// was given without the verifier in it.
+    /// When ONNX Runtime or a model cannot be loaded.
     pub fn open(files: &WakeWordFiles) -> Result<Self, WakeError> {
-        if let Some(path) = files.verifier.as_ref().filter(|path| !path.is_file()) {
-            // The app runs without it; a bench asked for it measures nothing
-            // without it.
-            return Err(WakeError::ModelNotFound { path: path.clone() });
-        }
         let sensitivity = WakeSensitivity::default();
         Ok(Self {
             listener: WakeListener::new(

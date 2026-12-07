@@ -58,11 +58,7 @@ impl SystemVoice {
     }
 
     fn wake_files(&self) -> WakeWordFiles {
-        let files = WakeWordFiles::in_models(&self.models_dir);
-        match &self.wakeword_dir {
-            Some(folder) => files.with_verifier_in(folder),
-            None => files,
-        }
+        WakeWordFiles::in_models(&self.models_dir).with_verifier_in(self.wakeword_dir.as_deref())
     }
 }
 

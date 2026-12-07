@@ -26,8 +26,7 @@ mod sensitivity;
 pub use address::{Addressing, REQUEST_CHARS, REQUEST_CHARS_AT_HEAD};
 pub use listener::{WakeDetected, WakeListener};
 pub use openwakeword::{
-    OpenWakeWord, VERIFIER_TRIGGER, WAKE_FEATURES_MODEL_ID, WAKE_VERIFIER_FILE, WAKE_WORD_MODEL_ID,
-    WakeWordFiles,
+    OpenWakeWord, WAKE_FEATURES_MODEL_ID, WAKE_VERIFIER_FILE, WAKE_WORD_MODEL_ID, WakeWordFiles,
 };
 pub use ports::{WakeError, WakeModel};
 pub use runtime::onnx_runtime_library;

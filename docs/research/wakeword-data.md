@@ -175,7 +175,7 @@ The first tower run (2026-12-06, CUDA, 14 min) woke 392 times an hour on 10 min 
 | False positives per hour | every 80 ms window ≥ 0.5 counted, on an 11 h validation set (CC BY-NC-SA) | one wake per 1.28 s refractory time, as Jarvis counts them, on the held-out real negatives |
 | Threshold | trains and reports at 0.5; « determine the best threshold for your environment » (README); targets under 0.5 false accept per hour and under 5 % false rejects | `report.json` gives recall, close words accepted and false wakes per hour at 10 thresholds (0.3 to 0.999), on the synthetic test positives and the held-out real negatives, then on the human's held-out takes and room with and without the verifier, and the lowest threshold under 1 and 0.2 false wakes per hour |
 
-§6.1's target, fewer than one false wake an hour and under 5 % missed, is read from that table: the threshold under 1 false wake per hour on the held-out real negatives, and its recall on the human's held-out takes. Jarvis's sensitivity (`wakeThreshold`) maps onto the threshold (`1 - wakeThreshold / 100`).
+§6.1's target, fewer than one false wake an hour and under 5 % missed, is read from that table: the threshold under 1 false wake per hour on the held-out real negatives, and its recall on the human's held-out takes. Jarvis's sensitivity (`wakeThreshold`) maps onto the threshold on a logarithmic scale (« The app's default sensitivity », below).
 
 ## The published model (essai2, JAR-90)
 

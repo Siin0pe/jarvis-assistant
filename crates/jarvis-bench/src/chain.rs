@@ -212,7 +212,7 @@ fn idle(args: &IdleArgs) -> anyhow::Result<()> {
     let (mut wake, wake_info): (Box<dyn listen::WakeWord>, _) =
         match (&args.wake_models, &args.kws_model) {
             (Some(models), _) => {
-                let files = Oww::files(models, args.wake_verifier.as_deref());
+                let files = Oww::files(models, args.wake_verifier.as_deref())?;
                 (Box::new(Oww::open(&files)?), Oww::info(&files))
             }
             (None, Some(model_dir)) => {

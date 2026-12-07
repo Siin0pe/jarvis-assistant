@@ -34,7 +34,7 @@ pub const WAKE_VERIFIER_FILE: &str = "jarvis-verifier.onnx";
 /// the verifier's score replaces it (openWakeWord's
 /// `custom_verifier_threshold` default, `VERIFIER_TRIGGER` of
 /// `scripts/wakeword/verifier.py`).
-pub const VERIFIER_TRIGGER: f32 = 0.1;
+const VERIFIER_TRIGGER: f32 = 0.1;
 
 /// The files openWakeWord runs.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -66,11 +66,11 @@ impl WakeWordFiles {
     }
 
     /// The same files, with the verifier looked for in `folder`
-    /// ([`WAKE_VERIFIER_FILE`]).
+    /// ([`WAKE_VERIFIER_FILE`]), or none.
     #[must_use]
-    pub fn with_verifier_in(self, folder: &Path) -> Self {
+    pub fn with_verifier_in(self, folder: Option<&Path>) -> Self {
         Self {
-            verifier: Some(folder.join(WAKE_VERIFIER_FILE)),
+            verifier: folder.map(|folder| folder.join(WAKE_VERIFIER_FILE)),
             ..self
         }
     }
@@ -124,18 +124,22 @@ impl OpenWakeWord {
             },
             None => None,
         };
-        tracing::info!(verifier = verifier.is_some(), "wake word models loaded");
+        let models = Models {
+            melspectrogram: session(&files.melspectrogram, "melspectrogram")?,
+            embedding: session(&files.embedding, "embedding")?,
+            classifier: session(&files.classifier, "classifier")?,
+            verifier,
+            mel: MelFrames::default(),
+            embeddings: Embeddings::default(),
+            window: Vec::with_capacity(EMBEDDINGS * EMBEDDING),
+        };
+        tracing::info!(
+            verifier = models.verifier.is_some(),
+            "wake word models loaded"
+        );
         Ok(Self {
             framer: Framer::default(),
-            models: Models {
-                melspectrogram: session(&files.melspectrogram, "melspectrogram")?,
-                embedding: session(&files.embedding, "embedding")?,
-                classifier: session(&files.classifier, "classifier")?,
-                verifier,
-                mel: MelFrames::default(),
-                embeddings: Embeddings::default(),
-                window: Vec::with_capacity(EMBEDDINGS * EMBEDDING),
-            },
+            models,
         })
     }
 }
@@ -299,7 +303,7 @@ mod tests {
             Path::new("models/jarvis-wakeword/jarvis.onnx")
         );
         assert_eq!(files.verifier, None, "no verifier unless asked");
-        let files = files.with_verifier_in(Path::new("data/wakeword"));
+        let files = files.with_verifier_in(Some(Path::new("data/wakeword")));
         assert_eq!(
             files.verifier.as_deref(),
             Some(Path::new("data/wakeword/jarvis-verifier.onnx"))

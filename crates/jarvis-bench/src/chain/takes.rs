@@ -8,7 +8,7 @@
 //! Each take streams alone through a reset model, every window scored, as
 //! `evaluate` does: a take wakes Jarvis when one score reaches the
 //! threshold; a room file counts a wake at a score that reaches it, then
-//! none for 16 scores (`train.wake_indices`).
+//! none for the next 15 scores, 1.28 s in all (`train.wake_indices`).
 
 use std::path::{Path, PathBuf};
 
@@ -19,9 +19,10 @@ use serde::{Deserialize, Serialize};
 use super::openwakeword::Oww;
 
 /// The thresholds `train.py` reports (`THRESHOLDS`).
-pub const THRESHOLDS: [f64; 10] = [0.3, 0.5, 0.7, 0.8, 0.9, 0.95, 0.98, 0.99, 0.995, 0.999];
+const THRESHOLDS: [f64; 10] = [0.3, 0.5, 0.7, 0.8, 0.9, 0.95, 0.98, 0.99, 0.995, 0.999];
 
-/// Scores after a wake that count no other (`REFRACTORY_VECTORS`, 1.28 s).
+/// Scores from one wake to the next that may count (`REFRACTORY_VECTORS`,
+/// 1.28 s): the 15 after a wake count none.
 const REFRACTORY: usize = 16;
 
 /// Embeddings in a window: a stream of `n` scores spans `n + 15` of them.
@@ -36,13 +37,14 @@ struct Take {
     kept: bool,
     #[serde(default)]
     split: Option<String>,
-    label: String,
+    label: Label,
     #[serde(default)]
     eval_file: Option<PathBuf>,
 }
 
 /// The kind of a held-out take.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
 enum Label {
     /// « Jarvis ».
     Positive,
@@ -112,25 +114,15 @@ pub struct TakesArgs {
 /// When a model, the list or a clip cannot be read, or a report cannot be
 /// written.
 pub fn run(args: &TakesArgs) -> anyhow::Result<()> {
-    let files = Oww::files(&args.wake_models, args.wake_verifier.as_deref());
-    let info = Oww::info(&files);
-    if let Some(path) = files.verifier.as_ref().filter(|path| !path.is_file()) {
-        anyhow::bail!("no verifier at {}", path.display());
-    }
+    let files = Oww::files(&args.wake_models, args.wake_verifier.as_deref())?;
     let mut model = OpenWakeWord::open(&files)?;
-    let report = measure(&mut model, &args.takes, info.model)?;
-    std::fs::create_dir_all(&args.out)
-        .with_context(|| format!("reports folder {}", args.out.display()))?;
+    let report = measure(&mut model, &args.takes, Oww::info(&files).model)?;
     let name = if report.verified {
         "takes-verified"
     } else {
         "takes-model"
     };
-    let json = args.out.join(format!("{name}.json"));
-    std::fs::write(&json, serde_json::to_string_pretty(&report)?)
-        .with_context(|| format!("report {}", json.display()))?;
-    let md = args.out.join(format!("{name}.md"));
-    std::fs::write(&md, markdown(&report)).with_context(|| format!("report {}", md.display()))?;
+    let (_, md) = crate::report::write_both(&args.out, name, &report, &markdown(&report))?;
     tracing::info!(report = %md.display(), "takes measured");
     Ok(())
 }
@@ -149,11 +141,7 @@ struct Scores {
 /// # Errors
 ///
 /// When the list or a clip cannot be read, or the model fails.
-pub fn measure(
-    model: &mut OpenWakeWord,
-    takes: &Path,
-    name: String,
-) -> anyhow::Result<TakesReport> {
+fn measure(model: &mut OpenWakeWord, takes: &Path, name: String) -> anyhow::Result<TakesReport> {
     let folder = takes.parent().unwrap_or(Path::new("."));
     let text =
         std::fs::read_to_string(takes).with_context(|| format!("takes {}", takes.display()))?;
@@ -166,15 +154,15 @@ pub fn measure(
     {
         let take: Take = serde_json::from_str(row)
             .with_context(|| format!("{}:{}", takes.display(), line + 1))?;
-        let (true, Some("eval"), Some(file)) = (take.kept, take.split.as_deref(), &take.eval_file)
-        else {
+        if !take.kept || take.split.as_deref() != Some("eval") {
             continue;
-        };
-        let label = match take.label.as_str() {
-            "positive" => Label::Positive,
-            "negative" => Label::Negative,
-            "ambient" => Label::Ambient,
-            other => anyhow::bail!("{}:{}: unknown label {other}", takes.display(), line + 1),
+        }
+        let Some(file) = &take.eval_file else {
+            anyhow::bail!(
+                "{}:{}: a held-out take without `eval_file`",
+                takes.display(),
+                line + 1
+            );
         };
         let path = folder.join(file);
         let audio = crate::wav::read(&path).with_context(|| format!("take {}", path.display()))?;
@@ -182,26 +170,29 @@ pub fn measure(
         buffer.clear();
         model.score(&audio, &mut buffer)?;
         let peak = buffer.iter().copied().fold(0.0_f32, f32::max);
-        match label {
+        match take.label {
             Label::Positive => scores.positive.push(peak),
             Label::Negative => scores.negative.push(peak),
-            Label::Ambient => scores.ambient.push(buffer.clone()),
+            Label::Ambient => scores.ambient.push(std::mem::take(&mut buffer)),
         }
     }
+    // An empty category would read as a perfect score.
     anyhow::ensure!(!scores.positive.is_empty(), "no held-out « Jarvis » take");
+    anyhow::ensure!(!scores.negative.is_empty(), "no held-out close word");
+    anyhow::ensure!(!scores.ambient.is_empty(), "no held-out room file");
     let stage = model.stage();
     let room_hours = scores
         .ambient
         .iter()
-        .map(|stream| ratio(stream.len() + WINDOW - 1, 1) * SCORE_SECONDS / 3_600.0)
-        .fold(0.0, |sum, hours| sum + hours);
+        .map(|stream| count(stream.len() + WINDOW - 1) * SCORE_SECONDS / 3_600.0)
+        .sum::<f64>();
     let at = |wakes: &dyn Fn(f32) -> bool, threshold: f64| TakesRow {
         threshold,
         recall: share(&scores.positive, wakes),
         close_words_accepted: share(&scores.negative, wakes),
         room_false_wakes_per_hour: if room_hours > 0.0 {
             let wakes: usize = scores.ambient.iter().map(|s| room_wakes(s, wakes)).sum();
-            ratio(wakes, 1) / room_hours
+            count(wakes) / room_hours
         } else {
             0.0
         },
@@ -227,19 +218,16 @@ fn share(peaks: &[f32], wakes: &dyn Fn(f32) -> bool) -> f64 {
     if peaks.is_empty() {
         return 0.0;
     }
-    ratio(
-        peaks.iter().filter(|&&peak| wakes(peak)).count(),
-        peaks.len(),
-    )
+    count(peaks.iter().filter(|&&peak| wakes(peak)).count()) / count(peaks.len())
 }
 
-/// `n / d` for counts far below 2^52.
+/// A count of takes or scores, far below 2^52.
 #[expect(
     clippy::cast_precision_loss,
     reason = "counts of takes and scores, exact in an f64"
 )]
-fn ratio(n: usize, d: usize) -> f64 {
-    n as f64 / d as f64
+fn count(n: usize) -> f64 {
+    n as f64
 }
 
 /// Wakes in a stream of scores, one per [`REFRACTORY`] scores at most.
@@ -256,8 +244,9 @@ fn room_wakes(stream: &[f32], wakes: &dyn Fn(f32) -> bool) -> usize {
 }
 
 /// The report as a Markdown table.
-#[must_use]
-pub fn markdown(report: &TakesReport) -> String {
+fn markdown(report: &TakesReport) -> String {
+    use std::fmt::Write as _;
+
     let mut out = format!(
         "# Wake word on the held-out takes\n\n{}, verifier: {}; {} « Jarvis » takes, {} close \
          words, {:.2} h of room.\n\n| Threshold | Recall | Close words accepted | Room false \
@@ -268,17 +257,26 @@ pub fn markdown(report: &TakesReport) -> String {
         report.negatives,
         report.room_hours
     );
-    let rows = report.thresholds.iter().chain([&report.default_setting]);
-    for (i, row) in rows.enumerate() {
-        let name = if i == report.thresholds.len() {
-            format!("default setting ({:.4})", row.threshold)
-        } else {
-            format!("{}", row.threshold)
-        };
-        out.push_str(&format!(
-            "| {name} | {:.3} | {:.3} | {:.1} |\n",
+    let default = &report.default_setting;
+    let rows = report
+        .thresholds
+        .iter()
+        .map(|row| (row.threshold.to_string(), row))
+        .chain([(
+            format!("default setting ({:.4})", default.threshold),
+            default,
+        )]);
+    for (name, row) in rows {
+        // Writing to a `String` cannot fail.
+        if writeln!(
+            out,
+            "| {name} | {:.3} | {:.3} | {:.1} |",
             row.recall, row.close_words_accepted, row.room_false_wakes_per_hour
-        ));
+        )
+        .is_err()
+        {
+            break;
+        }
     }
     out
 }
@@ -288,7 +286,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_room_wake_silences_the_next_16_scores() {
+    fn a_room_wake_silences_the_next_15_scores() {
         let mut stream = vec![0.0; 40];
         stream[0] = 1.0;
         stream[15] = 1.0;
