@@ -60,7 +60,7 @@ toml_edit = "0.25.21"
 # so the generated TypeScript stays exact. Remove the feature to audit new warnings.
 ts-rs = { version = "12", features = ["serde-json-impl", "no-serde-warnings"] }
 # Build-time check of the protocol's serde attributes (crates/jarvis-protocol/build.rs).
-syn = { version = "2", features = ["full"] }
+syn = { version = "3", features = ["full"] }
 
 # Storage
 # `bundled` compiles SQLite from source: no system SQLite needed on Windows.
