@@ -40,6 +40,10 @@ export const texts = {
     /** A screen whose content comes with a later ticket. */
     notYet: "Cet écran n'est pas encore disponible.",
   },
+  popups: {
+    /** The frame's close button, read by a screen reader (the glyph is ×). */
+    close: "Fermer",
+  },
   settings: {
     functions: "Fonctions",
     model: "Modèle et voix",

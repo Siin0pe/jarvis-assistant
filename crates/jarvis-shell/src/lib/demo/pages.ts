@@ -7,6 +7,8 @@ import type { Component } from "svelte";
 import ComponentsPage from "./ComponentsPage.svelte";
 import DiagnosticDemo from "./DiagnosticDemo.svelte";
 import NavigationDemo from "./NavigationDemo.svelte";
+import PopupsDemo from "./PopupsDemo.svelte";
+import { popupSamples } from "./popups";
 import TokensPage from "./TokensPage.svelte";
 
 /** Demo pages, by `?demo=` name. */
@@ -19,4 +21,6 @@ export const demoPages: Partial<Record<string, Component>> = {
   tokens: TokensPage,
   // The base components, in each state (JAR-135).
   components: ComponentsPage,
+  // The popup frame, for each surface of the next tickets (JAR-160).
+  ...Object.fromEntries(Object.keys(popupSamples).map((surface) => [`popup_${surface}`, PopupsDemo])),
 };
