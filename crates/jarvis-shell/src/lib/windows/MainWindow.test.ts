@@ -27,6 +27,13 @@ describe("MainWindow outside the demo", () => {
     expect(root.textContent).not.toContain("Diagnostic du pont");
   });
 
+  it("shows the core at once, with no entry, whatever the store's clock", () => {
+    const store = new HudStore({ now: () => 0 });
+    const root = render(MainWindow, { store, send: refuse, windows });
+    const layer = find(root, `section[aria-label="${coreTexts.label}"]`).parentElement;
+    expect(layer?.style.opacity).toBe("1");
+  });
+
   it("follows the store: listening moves the core off rest", () => {
     const store = new HudStore({ now: () => 0 });
     const root = render(MainWindow, { store, send: refuse, windows });

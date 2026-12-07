@@ -96,7 +96,7 @@
 <div class="fullscreen" bind:clientHeight={height}>
   {#if store !== null}
     <!-- First, so the edges below paint over it. -->
-    <div class="stage" style:transform={scale === 1 ? null : `scale(${scale})`}><Stage {store} backdrop={false} /></div>
+    <div class="stage" style:transform={scale === 1 ? null : `scale(${scale})`}><Stage {store} framed /></div>
   {/if}
 
   <Header
