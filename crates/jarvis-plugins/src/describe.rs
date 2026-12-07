@@ -18,6 +18,15 @@ pub(crate) fn request(err: &ServiceError) -> String {
     }
 }
 
+/// What the model reads of a failed call: the server's words, after
+/// whether it refused the call (its arguments, say) or did not answer.
+pub(crate) fn for_the_model(err: &ServiceError) -> String {
+    match err {
+        ServiceError::McpError(_) => format!("the plugin refused the call: {err}"),
+        _ => format!("the plugin did not answer: {err}"),
+    }
+}
+
 /// An MCP initialization that failed.
 pub(crate) fn initialization(err: &ClientInitializeError) -> String {
     match err {
@@ -53,5 +62,20 @@ mod tests {
         assert_eq!(init, "the server answered error -32600");
         let closed = initialization(&ClientInitializeError::ConnectionClosed(secret.to_owned()));
         assert!(!closed.contains("bob"), "{closed}");
+    }
+
+    #[test]
+    fn tells_the_model_a_refusal_from_a_silence() {
+        let refused = for_the_model(&ServiceError::McpError(ErrorData::invalid_params(
+            "text is missing",
+            None,
+        )));
+        assert!(
+            refused.starts_with("the plugin refused the call"),
+            "{refused}"
+        );
+        assert!(refused.contains("text is missing"), "{refused}");
+        let silent = for_the_model(&ServiceError::TransportClosed);
+        assert!(silent.starts_with("the plugin did not answer"), "{silent}");
     }
 }

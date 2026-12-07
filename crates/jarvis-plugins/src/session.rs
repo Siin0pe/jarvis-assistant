@@ -126,7 +126,7 @@ impl McpSession for RmcpSession {
                     // plugin's output anyway, gets its words.
                     let failure = describe::request(&err);
                     tracing::warn!(plugin_id = %self.plugin_id, server = %self.server, tool = %call.tool, failure, "plugin tool call failed");
-                    convert::error_result(&call.id, format!("the plugin did not answer: {err}"))
+                    convert::error_result(&call.id, describe::for_the_model(&err))
                 }
             },
         }
