@@ -27,27 +27,27 @@ use tokio::sync::watch;
 use tokio::task::JoinHandle;
 
 /// The answer to an ordinary request, in two stream chunks.
-pub const ANSWER: [&str; 2] = ["Bonjour, ", "je suis Jarvis."];
+pub(crate) const ANSWER: [&str; 2] = ["Bonjour, ", "je suis Jarvis."];
 
 /// The answer once the tool ran.
-pub const AFTER_TOOL: &str = "C'est affiché.";
+pub(crate) const AFTER_TOOL: &str = "C'est affiché.";
 
 /// The answer once the user refused the call.
-pub const REFUSED: &str = "D'accord, je n'affiche rien.";
+pub(crate) const REFUSED: &str = "D'accord, je n'affiche rien.";
 
 /// The long answer, one word at a time.
-pub const SLOW_WORDS: usize = 200;
+pub(crate) const SLOW_WORDS: usize = 200;
 
 /// The pause between two words of the long answer.
-pub const SLOW_PACE: Duration = Duration::from_millis(50);
+pub(crate) const SLOW_PACE: Duration = Duration::from_millis(50);
 
 /// The fake launcher: the manager starts it as it would llama-server. It
 /// checks the port is free before launching (ADR-0013), so the test cannot
 /// hold it meanwhile, as llama-server cannot either.
 #[derive(Debug, Clone, Copy, Default)]
-pub struct FakeLlama {
+pub(crate) struct FakeLlama {
     /// Still loading its model: `/health` answers 503 for ever.
-    pub loading: bool,
+    pub(crate) loading: bool,
 }
 
 #[async_trait]
@@ -71,7 +71,7 @@ impl Launcher for FakeLlama {
 
 /// What the fake streams for one request.
 enum Reply {
-    Chunks(Vec<String>),
+    Chunks(&'static [&'static str]),
     Call,
     Slow,
 }
@@ -86,7 +86,7 @@ impl Reply {
             .find(|message| message["role"] == "tool")
         {
             let refused = result["content"].to_string().contains("the user refused");
-            return Self::Chunks(vec![if refused { REFUSED } else { AFTER_TOOL }.to_owned()]);
+            return Self::Chunks(if refused { &[REFUSED] } else { &[AFTER_TOOL] });
         }
         let last_user = messages
             .iter()
@@ -99,7 +99,7 @@ impl Reply {
         } else if last_user.contains("Raconte") {
             Self::Slow
         } else {
-            Self::Chunks(ANSWER.map(str::to_owned).to_vec())
+            Self::Chunks(&ANSWER)
         }
     }
 }
@@ -110,6 +110,11 @@ fn data(delta: &serde_json::Value, finish: Option<&str>) -> String {
         "choices": [{ "index": 0, "delta": delta, "finish_reason": finish }]
     });
     format!("data: {chunk}\n\n")
+}
+
+/// The last `data:` line before `[DONE]`, with its finish reason.
+fn finish(reason: &str) -> String {
+    data(&serde_json::json!({}), Some(reason))
 }
 
 fn text(text: &str) -> String {
@@ -151,12 +156,15 @@ async fn answer(stream: TcpStream, loading: bool) {
         return;
     }
     let head = "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\nconnection: close\r\n\r\n";
-    let done = "data: [DONE]\n\n";
-    let mut out = head.to_owned();
+    // A client gone (an interrupted turn stops reading) ends the answer.
+    if stream.write_all(head.as_bytes()).await.is_err() {
+        return;
+    }
+    let mut out = String::new();
     match Reply::of(&String::from_utf8(body).unwrap()) {
         Reply::Chunks(chunks) => {
             out.extend(chunks.iter().map(|chunk| text(chunk)));
-            out.push_str(&data(&serde_json::json!({}), Some("stop")));
+            out.push_str(&finish("stop"));
         }
         Reply::Call => {
             let call = serde_json::json!({ "tool_calls": [{
@@ -166,23 +174,22 @@ async fn answer(stream: TcpStream, loading: bool) {
                 "function": { "name": "ui.show", "arguments": "{\"view\":\"fullscreen\"}" },
             }]});
             out.push_str(&data(&call, None));
-            out.push_str(&data(&serde_json::json!({}), Some("tool_calls")));
+            out.push_str(&finish("tool_calls"));
         }
         Reply::Slow => {
-            // Word by word; a client gone (an interruption) ends it.
             for word in 0..SLOW_WORDS {
-                if stream.write_all(out.as_bytes()).await.is_err() {
+                let line = text(&format!("mot{word} "));
+                if stream.write_all(line.as_bytes()).await.is_err() {
                     return;
                 }
-                out = text(&format!("mot{word} "));
                 tokio::time::sleep(SLOW_PACE).await;
             }
-            out.push_str(&data(&serde_json::json!({}), Some("stop")));
+            out.push_str(&finish("stop"));
         }
     }
-    out.push_str(done);
+    out.push_str("data: [DONE]\n\n");
     if stream.write_all(out.as_bytes()).await.is_err() {
-        // The client left: an interrupted turn stops reading.
+        // Gone before the end: nothing left to do.
     }
 }
 

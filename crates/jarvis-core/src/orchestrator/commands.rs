@@ -24,8 +24,8 @@ impl Orchestrator {
     pub async fn try_handle(&self, command: Command) -> Result<CommandOutcome, Command> {
         let outcome = match command {
             // Typed text only: the core alone builds the other sources. A
-            // « oui » or « non » answers an open card first (JAR-141), with
-            // or without a model.
+            // « oui » or « non » while a turn runs answers its card first
+            // (JAR-141), with or without a model.
             Command::TurnSubmit { text } => match self.typed_answer(&text).await {
                 Some(outcome) => outcome,
                 None => match self.model_ready() {

@@ -38,6 +38,10 @@ export function refusal(outcome: CommandOutcome): string | null {
     case "unknown_turn":
     case "unknown_plan":
       return refusalTexts[error.code];
+    // The core's reason, in the user's language: a « oui » that answers no
+    // card, for example.
+    case "invalid_argument":
+      return `${refusalTexts.invalid} ${error.reason}`;
     default:
       return `${refusalTexts.other} ${error.code}`;
   }

@@ -157,7 +157,7 @@ local = true
 
 The window opens at once; a typed request is refused until the model is ready (`model.health`). The voice and the plugins are off until their tickets.
 
-To run the app without a model, `scripts/dev/fake-llama-server.py` (Python 3, standard library only) stands in for llama-server: it reads `--host` and `--port` and streams scripted answers, the same as the shell's tests (`tests/support/fake_llama.rs`): « Raconte … » gets a long answer word by word, to interrupt; « Montre … » calls `ui.show`, which opens a « Je continue ? » card with `validation = "all"` in `permissions.toml`; anything else gets a short answer. Point `JARVIS_LLAMA_SERVER` at it, and give the profile any model file name, with an empty file of that name in `<data>/models/`:
+To run the app without a model on Linux or macOS, `scripts/dev/fake-llama-server.py` (Python 3, standard library only) stands in for llama-server: it reads `--host` and `--port` and streams scripted answers, the same as the shell's tests (`tests/support/fake_llama.rs`): « Raconte … » gets a long answer word by word, to interrupt; « Montre … » calls `ui.show`, which opens a « Je continue ? » card with `validation = "all"` in `permissions.toml`; anything else gets a short answer. Point `JARVIS_LLAMA_SERVER` at it (Unix only: Windows cannot start a `.py` file as a program), and give the profile any model file name, with an empty file of that name in `<data>/models/`:
 
 ```sh
 export JARVIS_DATA_DIR=/tmp/jarvis-data JARVIS_LLAMA_SERVER=$PWD/scripts/dev/fake-llama-server.py

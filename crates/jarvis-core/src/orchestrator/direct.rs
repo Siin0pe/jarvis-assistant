@@ -12,7 +12,9 @@
 //! A short ready-made phrase confirms what the user cannot see happen, in
 //! the language they spoke.
 
-use jarvis_protocol::{CommandOutcome, Lang, NoticeLevel, TurnId, UserDecision, UserInput};
+use jarvis_protocol::{
+    CommandError, CommandOutcome, Lang, NoticeLevel, TurnId, UserDecision, UserInput,
+};
 use uuid::Uuid;
 
 use super::Orchestrator;
@@ -82,9 +84,8 @@ impl Orchestrator {
                 self.confirm(Confirmation::NothingSaid, lang);
             }
             DirectCommand::Yes | DirectCommand::No => {
-                let decision = match command {
-                    DirectCommand::Yes => UserDecision::AllowOnce,
-                    _ => UserDecision::Deny,
+                let Some(decision) = card_decision(command) else {
+                    return Handled::Here;
                 };
                 match self.decide_card(decision).await {
                     // No turn runs: « oui » answers what Jarvis asked, the
@@ -109,27 +110,26 @@ impl Orchestrator {
         Handled::Here
     }
 
-    /// A typed « oui » or « non » (`turn.submit`) answers the card the
-    /// running turn waits on, as when said aloud (JAR-141), and the
-    /// outcome says so; `None` for any other text, or when no card is
-    /// open: the text is then a request.
+    /// A typed « oui » or « non » (`turn.submit`) while a turn runs: it
+    /// answers the card the turn waits on, as when said aloud (JAR-141).
+    /// Without a card open (one answered by its buttons already), or for a
+    /// « oui » to a card that names untrusted sources (ADR-0030: the card's
+    /// buttons show them), it is refused with the reason, in the user's
+    /// language, and the turn goes on: a new turn would cut it. `None` for
+    /// any other text, or when no turn runs: the text is then a request.
     pub(super) async fn typed_answer(&self, text: &str) -> Option<CommandOutcome> {
-        let decision = match DirectCommand::recognize(text)? {
-            DirectCommand::Yes => UserDecision::AllowOnce,
-            DirectCommand::No => UserDecision::Deny,
-            _ => return None,
+        let decision = card_decision(DirectCommand::recognize(text)?)?;
+        let refused = match self.decide_card(decision).await? {
+            SpokenAnswer::Decided => return Some(CommandOutcome::Accepted),
+            SpokenAnswer::OnScreenOnly => Confirmation::OnScreen,
+            SpokenAnswer::NoCard => Confirmation::NoCardOpen,
         };
-        match self.decide_card(decision).await? {
-            SpokenAnswer::Decided => {}
-            // The buttons of the card, not the text field, show the untrusted
-            // sources (ADR-0030).
-            SpokenAnswer::OnScreenOnly => {
-                let lang = self.shared.lock().config.language;
-                self.confirm(Confirmation::OnScreen, lang);
-            }
-            SpokenAnswer::NoCard => return None,
-        }
-        Some(CommandOutcome::Accepted)
+        let lang = self.shared.lock().config.language;
+        Some(CommandOutcome::Rejected {
+            error: CommandError::InvalidArgument {
+                reason: refused.text(lang).to_owned(),
+            },
+        })
     }
 
     /// Answers the card the running turn waits on; `None` when no turn
@@ -186,5 +186,15 @@ impl Orchestrator {
             confirmation.text(lang).to_owned(),
             Delivery::as_answers(self.voice_output()),
         );
+    }
+}
+
+/// The answer to a card that « oui » or « non » gives, said or typed; `None`
+/// for any other command.
+fn card_decision(command: DirectCommand) -> Option<UserDecision> {
+    match command {
+        DirectCommand::Yes => Some(UserDecision::AllowOnce),
+        DirectCommand::No => Some(UserDecision::Deny),
+        _ => None,
     }
 }

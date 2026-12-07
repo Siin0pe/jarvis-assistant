@@ -24,13 +24,13 @@ use super::fake_llama::FakeLlama;
 
 /// A data folder with `config.toml` naming one profile on a free port, its
 /// model file, and a stand-in for the llama-server program.
-pub struct Setup {
+pub(crate) struct Setup {
     _temp: tempfile::TempDir,
-    pub data: DataDir,
-    pub program: PathBuf,
+    pub(crate) data: DataDir,
+    pub(crate) program: PathBuf,
 }
 
-pub fn setup() -> Setup {
+pub(crate) fn setup() -> Setup {
     let temp = tempfile::tempdir().unwrap();
     let data = DataDir::new(temp.path().join("data"));
     data.create().unwrap();
@@ -61,7 +61,7 @@ pub fn setup() -> Setup {
 /// A voice whose models are not installed: it never starts. CI machines
 /// have no sound device, so every test runs with it.
 #[derive(Debug)]
-pub struct NoVoiceModels;
+pub(crate) struct NoVoiceModels;
 
 impl VoiceParts for NoVoiceModels {
     fn speech(&self, _voices: &BTreeMap<Lang, String>) -> Result<SpeechParts, VoiceStartError> {
@@ -78,12 +78,12 @@ impl VoiceParts for NoVoiceModels {
     }
 }
 
-pub fn assemble(setup: &Setup) -> anyhow::Result<Jarvis> {
+pub(crate) fn assemble(setup: &Setup) -> anyhow::Result<Jarvis> {
     assemble_with(setup, FakeLlama::default())
 }
 
 /// Jarvis over `llama`, with no voice.
-pub fn assemble_with(setup: &Setup, llama: FakeLlama) -> anyhow::Result<Jarvis> {
+pub(crate) fn assemble_with(setup: &Setup, llama: FakeLlama) -> anyhow::Result<Jarvis> {
     Jarvis::assemble(
         &setup.data,
         &setup.program,
@@ -94,7 +94,7 @@ pub fn assemble_with(setup: &Setup, llama: FakeLlama) -> anyhow::Result<Jarvis> 
 
 /// Waits until the bus publishes `health` for the model server: the
 /// orchestrator, relaying the same updates, knows it too by then.
-pub async fn until_health(events: &mut Receiver<EventEnvelope>, health: &ModelHealth) {
+pub(crate) async fn until_health(events: &mut Receiver<EventEnvelope>, health: &ModelHealth) {
     until(events, |event| {
         matches!(event, Event::ModelHealth { health: h } if h == health).then_some(())
     })
@@ -102,7 +102,7 @@ pub async fn until_health(events: &mut Receiver<EventEnvelope>, health: &ModelHe
 }
 
 /// The first event `wanted` picks, within 10 s.
-pub async fn until<T>(
+pub(crate) async fn until<T>(
     events: &mut Receiver<EventEnvelope>,
     mut wanted: impl FnMut(&Event) -> Option<T>,
 ) -> T {

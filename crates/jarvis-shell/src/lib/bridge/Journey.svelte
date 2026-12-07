@@ -4,6 +4,7 @@
   // its buttons or by typing « oui » or « non ». Everything shown comes from
   // the core's events; every action is a command (ADR-0005).
   import type { Command } from "../protocol/Command";
+  import type { UserDecision } from "../protocol/UserDecision";
   import type { HudStore } from "../stores/hud.svelte";
   import { journeyTexts as t } from "../texts";
   import { decideCommand, interruptCommand, modelNotice, refusal, submitCommand } from "./journey";
@@ -13,11 +14,13 @@
 
   const turn = $derived(store.state.turn);
   const card = $derived(turn?.permission ?? null);
+  const untrusted = $derived(card?.plan.untrustedSources ?? []);
   const interrupt = $derived(interruptCommand(turn));
   const notice = $derived(modelNotice(store.state.model));
 
   let text = $state("");
   let sending = $state(false);
+  let deciding = $state(false);
   let problem: string | null = $state(null);
 
   /** Sends `command`, and says why if the core refused it. */
@@ -36,9 +39,19 @@
     event.preventDefault();
     if (sending) return;
     sending = true;
-    // The field keeps a refused request, to send it again.
-    if (await run(submitCommand(text))) text = "";
+    const sent = text;
+    // The field keeps a refused request, to send it again, and what was
+    // typed while the request went.
+    if ((await run(submitCommand(sent))) && text === sent) text = "";
     sending = false;
+  }
+
+  /** Answers the card once: a second click would find it closed. */
+  async function decide(decision: UserDecision): Promise<void> {
+    if (deciding) return;
+    deciding = true;
+    await run(decideCommand(turn, decision));
+    deciding = false;
   }
 </script>
 
@@ -75,14 +88,16 @@
     <div class="card" role="group" aria-labelledby="card-title">
       <h3 id="card-title">{t.card}</h3>
       <p>{card.plan.announcement}</p>
-      {#if card.plan.untrustedSources.length > 0}
-        <p class="untrusted">{t.untrusted} {card.plan.untrustedSources.join(", ")}</p>
+      {#if untrusted.length > 0}
+        <p class="untrusted">{t.untrusted} {untrusted.join(", ")}</p>
       {/if}
       <div class="row">
-        <button type="button" onclick={() => run(decideCommand(turn, "allow_once"))}>{t.yes}</button>
-        <button type="button" onclick={() => run(decideCommand(turn, "deny"))}>{t.no}</button>
+        <button type="button" disabled={deciding} onclick={() => decide("allow_once")}>{t.yes}</button>
+        <button type="button" disabled={deciding} onclick={() => decide("deny")}>{t.no}</button>
       </div>
-      <p class="hint">{t.cardHint}</p>
+      <p class="hint">
+        {untrusted.length > 0 ? t.cardHintOnScreen : t.cardHint}
+      </p>
     </div>
   {/if}
 

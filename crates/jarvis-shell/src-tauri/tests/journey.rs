@@ -19,7 +19,7 @@ mod shell;
 use std::fs;
 use std::time::{Duration, Instant};
 
-use fake_llama::{AFTER_TOOL, ANSWER, FakeLlama, REFUSED};
+use fake_llama::{AFTER_TOOL, ANSWER, FakeLlama, REFUSED, SLOW_WORDS};
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Event, EventEnvelope, HudView, ModelHealth, TurnId,
     TurnStatus, UserDecision,
@@ -135,18 +135,20 @@ async fn an_interruption_ends_the_answer_mid_stream() {
         })
         .await
         .unwrap();
-    // `turn.interrupt` returns once `turn.ended` is published: within the
-    // 200 ms of spec §6.2.
+    // `turn.interrupt` returns once `turn.ended` is published. The 200 ms
+    // of spec §6.2 are the orchestrator's tests'; here the bound only sits
+    // far from a cancel that does not work, which waits for the fake's
+    // 10 s answer, and far from a loaded CI runner (AGENTS.md).
     let took = asked.elapsed();
     assert_eq!(outcome, CommandOutcome::Accepted);
-    assert!(took < Duration::from_millis(200), "{took:?}");
+    assert!(took < Duration::from_secs(2), "{took:?}");
 
     let after = turn_until(&mut events, &turn_id, ended).await;
     assert_eq!(status_of(&after), Some(TurnStatus::Interrupted));
-    // Cut mid-answer: the fake streams one word every 50 ms for 10 s.
+    // Cut mid-answer: the fake streams SLOW_WORDS words, one per SLOW_PACE.
     let text = text_of(&before) + &text_of(&after);
     assert!(text.starts_with("mot0 "), "{text}");
-    assert!(!text.contains("mot199"), "{text}");
+    assert!(!text.contains(&format!("mot{} ", SLOW_WORDS - 1)), "{text}");
     jarvis.stop().await;
 }
 
@@ -159,8 +161,9 @@ fn ask_every_call(setup: &Setup) {
     .unwrap();
 }
 
-#[tokio::test]
-async fn a_typed_oui_answers_the_open_card_instead_of_starting_a_turn() {
+/// Opens a card on a fresh Jarvis, answers it by typing `word`, and gives
+/// the turn's events up to its end.
+async fn answer_card(word: &str) -> Vec<Event> {
     let setup = setup();
     ask_every_call(&setup);
     let (jarvis, mut events) = ready(&setup).await;
@@ -170,73 +173,55 @@ async fn a_typed_oui_answers_the_open_card_instead_of_starting_a_turn() {
     })
     .await;
 
-    assert_eq!(submit(&jarvis, "Oui").await, CommandOutcome::Accepted);
+    assert_eq!(submit(&jarvis, word).await, CommandOutcome::Accepted);
     let seen = turn_until(&mut events, &turn_id, ended).await;
-    assert!(
-        seen.iter().any(|event| matches!(
-            event,
-            Event::PermissionDecision {
-                decision: UserDecision::AllowOnce,
-                ..
-            }
-        )),
-        "{seen:?}"
-    );
-    // The call ran, then the same turn answered.
-    assert!(
-        seen.iter().any(|event| matches!(
-            event,
-            Event::UiShow {
-                view: HudView::Fullscreen
-            }
-        )),
-        "{seen:?}"
-    );
+    // The answer started no turn: the same one ends.
     assert!(
         !seen
             .iter()
             .any(|event| matches!(event, Event::TurnStarted { .. })),
         "{seen:?}"
     );
-    assert_eq!(text_of(&seen), AFTER_TOOL);
     assert_eq!(status_of(&seen), Some(TurnStatus::Done));
     assert_eq!(jarvis.orchestrator().session().turns.len(), 1);
     jarvis.stop().await;
+    seen
+}
+
+fn decided(events: &[Event]) -> Option<UserDecision> {
+    events.iter().find_map(|event| match event {
+        Event::PermissionDecision { decision, .. } => Some(*decision),
+        _ => None,
+    })
+}
+
+fn shown(events: &[Event]) -> bool {
+    events.iter().any(|event| {
+        matches!(
+            event,
+            Event::UiShow {
+                view: HudView::Fullscreen
+            }
+        )
+    })
+}
+
+#[tokio::test]
+async fn a_typed_oui_answers_the_open_card_instead_of_starting_a_turn() {
+    let seen = answer_card("Oui").await;
+    assert_eq!(decided(&seen), Some(UserDecision::AllowOnce));
+    // The call ran, then the same turn answered.
+    assert!(shown(&seen), "{seen:?}");
+    assert_eq!(text_of(&seen), AFTER_TOOL);
 }
 
 #[tokio::test]
 async fn a_typed_non_refuses_the_open_card() {
-    let setup = setup();
-    ask_every_call(&setup);
-    let (jarvis, mut events) = ready(&setup).await;
-    let turn_id = started(&jarvis, "Montre le plein écran").await;
-    turn_until(&mut events, &turn_id, |event| {
-        matches!(event, Event::PermissionRequest { .. })
-    })
-    .await;
-
-    assert_eq!(submit(&jarvis, "non").await, CommandOutcome::Accepted);
-    let seen = turn_until(&mut events, &turn_id, ended).await;
-    assert!(
-        seen.iter().any(|event| matches!(
-            event,
-            Event::PermissionDecision {
-                decision: UserDecision::Deny,
-                ..
-            }
-        )),
-        "{seen:?}"
-    );
-    assert!(
-        !seen
-            .iter()
-            .any(|event| matches!(event, Event::UiShow { .. } | Event::TurnStarted { .. })),
-        "{seen:?}"
-    );
+    let seen = answer_card("non").await;
+    assert_eq!(decided(&seen), Some(UserDecision::Deny));
+    assert!(!shown(&seen), "{seen:?}");
     // The model read the refusal.
     assert_eq!(text_of(&seen), REFUSED);
-    assert_eq!(jarvis.orchestrator().session().turns.len(), 1);
-    jarvis.stop().await;
 }
 
 #[tokio::test]
@@ -251,19 +236,16 @@ async fn a_request_while_the_model_loads_is_refused_as_unavailable() {
     });
     until_health(&mut events, &ModelHealth::Starting).await;
 
-    assert_eq!(
-        submit(&jarvis, "Bonjour").await,
-        CommandOutcome::Rejected {
-            error: CommandError::ModelUnavailable
-        }
-    );
-    // A « oui » with no card open is a request too, refused the same way.
-    assert_eq!(
-        submit(&jarvis, "oui").await,
-        CommandOutcome::Rejected {
-            error: CommandError::ModelUnavailable
-        }
-    );
+    // A « oui » with no turn running is a request too, refused the same way.
+    for text in ["Bonjour", "oui"] {
+        assert_eq!(
+            submit(&jarvis, text).await,
+            CommandOutcome::Rejected {
+                error: CommandError::ModelUnavailable
+            },
+            "{text}"
+        );
+    }
     starting.abort();
     jarvis.stop().await;
 }

@@ -83,7 +83,7 @@ class Handler(BaseHTTPRequestHandler):
         tools = [json.dumps(m.get("content", "")) for m in messages if m.get("role") == "tool"]
         if tools:
             refused = "the user refused" in tools[-1]
-            self.say(words(REFUSED if refused else AFTER_TOOL), PACE_S)
+            self.say(words(REFUSED if refused else AFTER_TOOL))
             return
         last = next((m for m in reversed(messages) if m.get("role") == "user"), {})
         content = json.dumps(last.get("content", ""), ensure_ascii=False)
@@ -100,13 +100,13 @@ class Handler(BaseHTTPRequestHandler):
             }
             self.wfile.write(chunk(call) + chunk({}, "tool_calls") + b"data: [DONE]\n\n")
             return
-        self.say(words(STORY if "Raconte" in content else ANSWER), PACE_S)
+        self.say(words(STORY if "Raconte" in content else ANSWER))
 
-    def say(self, pieces, pace):
+    def say(self, pieces):
         for piece in pieces:
             self.wfile.write(chunk({"content": piece}))
             self.wfile.flush()
-            time.sleep(pace)
+            time.sleep(PACE_S)
         self.wfile.write(chunk({}, "stop") + b"data: [DONE]\n\n")
 
 
