@@ -8,9 +8,8 @@
 //! conversations and reads the history back (JAR-9), and the
 //! [`ListenController`], which conducts the listening states and their
 //! timers (JAR-106, JAR-107), and the [`Telemetry`] a visible HUD gets
-//! (JAR-140).
-//! Will host the tool
-//! registry (JAR-7) and memory (JAR-10).
+//! (JAR-140), and the [`PluginHost`] with its [`ToolRegistry`] (JAR-7).
+//! Will host memory (JAR-10).
 //!
 //! # Example
 //!
@@ -29,6 +28,7 @@ mod events;
 mod listen;
 mod orchestrator;
 mod permissions;
+mod plugins;
 mod profiles;
 mod sentence;
 mod sessions;
@@ -50,6 +50,9 @@ pub use orchestrator::{
     TurnMeasures,
 };
 pub use permissions::{PathResolver, PermissionGate};
+pub use plugins::{
+    BuiltinPlugin, PLUGIN_NOTICES_KEPT, PLUGIN_START_LIMIT, PluginHost, ToolRegistry, VoiceOutput,
+};
 pub use profiles::{ProfileError, ProfileManager};
 pub use sentence::SentenceSplitter;
 pub use sessions::SessionManager;
