@@ -3,12 +3,10 @@
 // its privacy line, modal only at the center, closed by its button or
 // Escape through its owner, and the focus taken and given back.
 import { flushSync, mount, unmount } from "svelte";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { find, render, text } from "../ui/test/mount";
 import PopupFrame from "./PopupFrame.svelte";
-import type { FrameMotion } from "./motion";
-
-const atRest: FrameMotion = { opacity: 1, offsetPx: 0, present: true, moving: false };
+import { AT_REST as atRest } from "./motion";
 
 function frame(props: Partial<Parameters<typeof render<typeof PopupFrame>>[1]> = {}) {
   return render(PopupFrame, {
@@ -19,6 +17,23 @@ function frame(props: Partial<Parameters<typeof render<typeof PopupFrame>>[1]> =
     children: text("contenu"),
     ...props,
   });
+}
+
+afterEach(() => vi.restoreAllMocks());
+
+/** Mounts a modal frame and returns what unmounts it, for the focus's return. */
+function openCenter(): () => void {
+  const target = document.createElement("div");
+  document.body.append(target);
+  const popup = mount(PopupFrame, {
+    target,
+    props: { placement: "center", title: "Web", motion: atRest, onclose: () => {}, children: text("x") },
+  });
+  flushSync();
+  return () => {
+    void unmount(popup);
+    flushSync();
+  };
 }
 
 describe("PopupFrame", () => {
@@ -50,28 +65,43 @@ describe("PopupFrame", () => {
     }
     expect(modal).toHaveBeenCalledTimes(1);
     expect(modeless).toHaveBeenCalledTimes(2);
-    vi.restoreAllMocks();
   });
 
-  it("moves the focus to its heading", () => {
-    const root = frame();
+  it("moves the focus to its heading when modal, and leaves it alone beside the user's work", () => {
+    const field = document.createElement("input");
+    document.body.append(field);
+    field.focus();
+    frame({ placement: "orb" });
+    expect(document.activeElement).toBe(field);
+    const root = frame({ placement: "center" });
     expect(document.activeElement).toBe(find(root, "h2"));
+  });
+
+  it("leaves a focus the user moved elsewhere when it closes", () => {
+    const opener = document.createElement("button");
+    const elsewhere = document.createElement("input");
+    document.body.append(opener, elsewhere);
+    opener.focus();
+    const close = openCenter();
+    elsewhere.focus();
+    close();
+    expect(document.activeElement).toBe(elsewhere);
+  });
+
+  it("ignores an Escape that ends an input method's composition", () => {
+    const onclose = vi.fn();
+    const root = frame({ onclose });
+    find(root, "h2").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", isComposing: true, bubbles: true }));
+    expect(onclose).not.toHaveBeenCalled();
   });
 
   it("gives the focus back to what had it once unmounted", () => {
     const opener = document.createElement("button");
     document.body.append(opener);
     opener.focus();
-    const target = document.createElement("div");
-    document.body.append(target);
-    const popup = mount(PopupFrame, {
-      target,
-      props: { placement: "side", title: "Office", motion: atRest, onclose: () => {}, children: text("x") },
-    });
-    flushSync();
+    const close = openCenter();
     expect(document.activeElement).not.toBe(opener);
-    void unmount(popup);
-    flushSync();
+    close();
     expect(document.activeElement).toBe(opener);
   });
 

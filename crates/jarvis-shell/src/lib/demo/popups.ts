@@ -30,7 +30,6 @@ export const popupSamples = {
   // PopupEcran: the answer card about the area looked at.
   screen: {
     placement: "orb",
-    width: 440,
     title: "Qu'est-ce qui cloche sur ce graphique ?",
     privacy: "Image analysée sur cet ordinateur, non enregistrée.",
     ticket: "JAR-162",

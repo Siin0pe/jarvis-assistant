@@ -10,6 +10,7 @@
   // (the full screen's panels, the Office cards) and a title in Saira
   // Condensed cyan. A titled panel is a landmark named by its title.
   import type { Snippet } from "svelte";
+  import Corners from "./Corners.svelte";
 
 
   interface Props {
@@ -27,12 +28,7 @@
 
 <section class="panel {ground}" aria-labelledby={title ? titleId : undefined}>
   {#if corners !== "none"}
-    <span class="corner tl" aria-hidden="true"></span>
-    <span class="corner br" aria-hidden="true"></span>
-    {#if corners === "four"}
-      <span class="corner tr" aria-hidden="true"></span>
-      <span class="corner bl" aria-hidden="true"></span>
-    {/if}
+    <Corners count={corners} />
   {/if}
   {#if title}
     <svelte:element this={`h${level}`} id={titleId} class="title text-section">{title}</svelte:element>
@@ -58,33 +54,5 @@
   .title {
     margin: 0 0 var(--space-14);
     line-height: var(--leading-title);
-  }
-
-  .corner {
-    position: absolute;
-    width: var(--bracket-size);
-    height: var(--bracket-size);
-    border: 0 solid var(--color-accent);
-    pointer-events: none;
-  }
-
-  .tl {
-    inset: 0 auto auto 0;
-    border-width: var(--stroke-hairline) 0 0 var(--stroke-hairline);
-  }
-
-  .tr {
-    inset: 0 0 auto auto;
-    border-width: var(--stroke-hairline) var(--stroke-hairline) 0 0;
-  }
-
-  .bl {
-    inset: auto auto 0 0;
-    border-width: 0 0 var(--stroke-hairline) var(--stroke-hairline);
-  }
-
-  .br {
-    inset: auto 0 0 auto;
-    border-width: 0 var(--stroke-hairline) var(--stroke-hairline) 0;
   }
 </style>

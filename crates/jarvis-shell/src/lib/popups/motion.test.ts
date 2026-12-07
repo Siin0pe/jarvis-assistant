@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENTER, LEAVE, cubicBezier, frameMotion } from "./motion";
+import { AT_REST, ENTER, LEAVE, cubicBezier, frameMotion } from "./motion";
 
 describe("cubicBezier", () => {
   it("is linear for the diagonal curve", () => {
@@ -18,34 +18,48 @@ describe("cubicBezier", () => {
 });
 
 describe("frameMotion", () => {
-  const opening = { state: "opening", sinceMs: 1_000 } as const;
-  const closing = { state: "closing", sinceMs: 5_000 } as const;
+  const open = { openedAtMs: 1_000, closedAtMs: null };
+  const closed = { openedAtMs: 1_000, closedAtMs: 5_000 };
 
-  it("starts the entry transparent and 14 px low", () => {
-    expect(frameMotion(opening, 1_000, false)).toEqual({ opacity: 0, offsetPx: ENTER.offsetPx, present: true, moving: true });
+  it("is absent before it opens", () => {
+    expect(frameMotion(open, 999, false).present).toBe(false);
   });
 
-  it("is halfway in place before the middle of the entry (ease-out)", () => {
-    const motion = frameMotion(opening, 1_000 + ENTER.durationMs / 2, false);
+  it("starts the entry transparent and 14 px low", () => {
+    expect(frameMotion(open, 1_000, false)).toEqual({ opacity: 0, offsetPx: ENTER.offsetPx, present: true, moving: true });
+  });
+
+  it("is mostly in place by the middle of the entry (ease-out)", () => {
+    const motion = frameMotion(open, 1_000 + ENTER.durationMs / 2, false);
     expect(motion.opacity).toBeGreaterThan(0.8);
     expect(motion.opacity).toBeLessThan(1);
     expect(motion.moving).toBe(true);
   });
 
   it("rests once the entry's 0.7 s are over, and asks for no more frames", () => {
-    expect(frameMotion(opening, 1_000 + ENTER.durationMs, false)).toEqual({ opacity: 1, offsetPx: 0, present: true, moving: false });
+    expect(frameMotion(open, 1_000 + ENTER.durationMs, false)).toEqual({ opacity: 1, offsetPx: 0, present: true, moving: false });
+    expect(frameMotion(closed, 4_999, false)).toBe(AT_REST);
   });
 
   it("leaves in 0.25 s and is then gone", () => {
-    const mid = frameMotion(closing, 5_000 + LEAVE.durationMs / 2, false);
+    const mid = frameMotion(closed, 5_000 + LEAVE.durationMs / 2, false);
     expect(mid.present).toBe(true);
     expect(mid.opacity).toBeGreaterThan(0);
     expect(mid.opacity).toBeLessThan(1);
-    expect(frameMotion(closing, 5_000 + LEAVE.durationMs, false)).toMatchObject({ present: false, moving: false });
+    expect(mid.offsetPx).toBeGreaterThan(0);
+    expect(frameMotion(closed, 5_000 + LEAVE.durationMs, false)).toMatchObject({ present: false, moving: false });
+  });
+
+  it("leaves from where the entry had got to when closed during it", () => {
+    const entry = frameMotion(open, 1_100, false);
+    const leave = frameMotion({ openedAtMs: 1_000, closedAtMs: 1_100 }, 1_100, false);
+    expect(leave.opacity).toBeCloseTo(entry.opacity, 10);
+    expect(leave.offsetPx).toBeCloseTo(entry.offsetPx, 10);
+    expect(leave.opacity).toBeLessThan(1);
   });
 
   it("does not move with reduced motion", () => {
-    expect(frameMotion(opening, 1_000, true)).toMatchObject({ opacity: 1, offsetPx: 0, moving: false });
-    expect(frameMotion(closing, 5_000, true)).toMatchObject({ present: false });
+    expect(frameMotion(open, 1_000, true)).toBe(AT_REST);
+    expect(frameMotion(closed, 5_000, true).present).toBe(false);
   });
 });

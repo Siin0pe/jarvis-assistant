@@ -23,10 +23,13 @@
   // The owner keeps it mounted while it opens and closes, and gives it its
   // motion (`motion.ts`), read from the HUD's clock.
   import type { Snippet } from "svelte";
+  import { focusOnMount } from "../nav/focus";
   import { texts } from "../texts";
+  import Corners from "../ui/Corners.svelte";
   import type { FrameMotion } from "./motion";
 
   interface Props {
+    /** Fixed for the frame's life: a placement belongs to a surface. */
     placement: PopupPlacement;
     /** The card's width in px, for `orb` and `side`; `center` takes the screen's. */
     width?: number;
@@ -46,25 +49,31 @@
   const id = $props.id();
 
   /**
-   * Opens the dialog, modal or not, and moves the focus to its heading, so
-   * a screen reader says what opened and Tab starts inside it. On unmount,
-   * the focus goes back where it was before.
+   * Opens the dialog. A modal one takes the focus on its heading, so a
+   * screen reader says what opened and Tab starts inside it; a card beside
+   * the user's work leaves the focus where it is, so typing goes on. On
+   * unmount, a focus still inside the dialog (or lost to the page) goes
+   * back where it was before; a focus the user moved elsewhere stays.
    */
   function present(dialog: HTMLDialogElement, modal: boolean) {
     const before = document.activeElement;
     if (modal) dialog.showModal();
     else dialog.show();
-    dialog.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
+    const heading = dialog.querySelector("h2");
+    if (modal && heading !== null) focusOnMount(heading);
     return {
       destroy() {
+        const active = document.activeElement;
+        const ours = active === null || active === document.body || dialog.contains(active);
         if (dialog.open) dialog.close();
-        if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
+        if (ours && before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
       },
     };
   }
 
   function onkeydown(event: KeyboardEvent) {
-    if (event.key !== "Escape") return;
+    // An Escape that cancels an input method's composition is not for us.
+    if (event.key !== "Escape" || event.isComposing) return;
     // The owner closes it, after its leave: not the browser, at once.
     event.preventDefault();
     onclose();
@@ -75,31 +84,21 @@
     onclose();
   }
 
-  const style = $derived(
-    [
-      `--popup-opacity: ${motion.opacity}`,
-      `transform: translateY(${motion.offsetPx}px)`,
-      placement === "center" ? "" : `--popup-width: ${width}px`,
-    ]
-      .filter(Boolean)
-      .join("; "),
-  );
 </script>
 
 <dialog
   class="popup {placement}"
   aria-labelledby="{id}-title"
   aria-describedby={privacy ? `${id}-privacy` : undefined}
-  {style}
+  style:--popup-opacity={motion.opacity}
+  style:--popup-width={placement === "center" ? undefined : `${width}px`}
+  style:transform="translateY({motion.offsetPx}px)"
   use:present={placement === "center"}
   {onkeydown}
   {oncancel}
 >
   {#if placement === "side"}
-    <span class="corner tl" aria-hidden="true"></span>
-    <span class="corner tr" aria-hidden="true"></span>
-    <span class="corner bl" aria-hidden="true"></span>
-    <span class="corner br" aria-hidden="true"></span>
+    <Corners />
   {/if}
   <header>
     <div class="heading">
@@ -131,28 +130,34 @@
     border-radius: var(--radius);
     color: var(--color-text);
     font-family: var(--font-sans);
+    flex-direction: column;
+    gap: var(--space-14);
     opacity: var(--popup-opacity, 1);
   }
 
+  /* The browser's `dialog:not([open])` hides it until then. */
   .popup[open] {
     display: flex;
-    flex-direction: column;
-    gap: var(--space-14);
   }
 
   .popup::backdrop {
-    /* `PopupEcran`'s dimming of what lies outside the selection. */
+    /*
+     * A modal (center) popup dims the HUD behind it, as `PopupEcran` dims
+     * what lies outside its selection. It fades with the card where
+     * `::backdrop` inherits from its dialog (Chromium 122+); elsewhere it
+     * shows and goes at once.
+     */
     background: rgb(0 0 0 / 0.32);
     opacity: var(--popup-opacity, 1);
   }
 
   .center {
     inset: 0;
+    gap: var(--space-28);
     width: min(1200px, calc(100vw - 2 * var(--space-40)));
     height: min(732px, calc(100vh - 2 * var(--space-40)));
     margin: auto;
     padding: var(--space-36) var(--space-44);
-    gap: var(--space-28);
     background: var(--color-surface);
     box-shadow: var(--shadow-popup);
   }
@@ -230,33 +235,5 @@
     font-size: var(--text-small);
     line-height: var(--leading-body);
     color: var(--color-text-muted);
-  }
-
-  .corner {
-    position: absolute;
-    width: var(--bracket-size);
-    height: var(--bracket-size);
-    border: 0 solid var(--color-accent);
-    pointer-events: none;
-  }
-
-  .tl {
-    inset: 0 auto auto 0;
-    border-width: var(--stroke-hairline) 0 0 var(--stroke-hairline);
-  }
-
-  .tr {
-    inset: 0 0 auto auto;
-    border-width: var(--stroke-hairline) var(--stroke-hairline) 0 0;
-  }
-
-  .bl {
-    inset: auto auto 0 0;
-    border-width: 0 0 var(--stroke-hairline) var(--stroke-hairline);
-  }
-
-  .br {
-    inset: auto 0 0 auto;
-    border-width: 0 var(--stroke-hairline) var(--stroke-hairline) 0;
   }
 </style>
