@@ -32,7 +32,7 @@ crates/
 plugins/              built-in plugins
 scripts/wakeword/     training data for the « Jarvis » wake word (Python, outside the app; no audio in the repository)
 models.lock           model manifest: address, size and SHA-256 of each model file
-docs/                 setup, architecture, decisions and research
+docs/                 setup, architecture, decisions, research and the HUD mockups (docs/design/)
 ```
 
 ## Documentation

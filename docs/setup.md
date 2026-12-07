@@ -32,6 +32,8 @@ Run from the repository root.
 | Run Rust doctests | `cargo test --doc --workspace --all-features` |
 | Build Rust docs | `cargo doc --workspace --no-deps --all-features` |
 | Type-check the frontend | `npm run check` (svelte-check) |
+| Test the HUD's design tokens (contrast of both themes) | `node --test crates/jarvis-shell/src/lib/design/contrast.test.mjs` |
+| Show the design tokens in the HUD | `npm run dev`, then open `http://localhost:1420/?demo=tokens` (development only) |
 | Check that no module imports one that imports it back, in every library and binary | `node .github/scripts/check-module-cycles.mjs` ([cargo-modules](https://lib.rs/crates/cargo-modules) builds the graph; install it with `cargo install cargo-modules@0.28.0 --locked`) |
 | Check that no Rust file passes 500 lines | `node .github/scripts/check-file-length.mjs` |
 | Test the CI scripts | `node --test .github/scripts/` |
@@ -151,6 +153,14 @@ local = true
 The window opens at once; a typed request is refused until the model is ready (`model.health`). The voice and the plugins are off until their tickets.
 
 The app writes its logs to `logs/jarvis.log` in the data folder (`%LOCALAPPDATA%\Jarvis` on Windows, or `JARVIS_DATA_DIR`), one JSON object per line. For more detail, set the `RUST_LOG` environment variable before starting the app, for example to `debug` or `jarvis_core=trace,info`; the default is `info`. A filter the app cannot read stops the start, and so does a bare word that is not a level (`debg`, or a target without its level such as `jarvis_core`: write `jarvis_core=trace`). A release build on Windows has no console: an error that stops the start is shown in a message box, and logged when the logs could be opened; a panic is logged.
+
+## HUD mockups
+
+The reference boards are in [`docs/design/mockups/`](design/README.md). Their HTML and CSS sources (`*.dc.html`, `canvas.json`) are not versioned: the capture bench and anyone reading a value take them from the folder named by `JARVIS_MOCKUPS_DIR`, which holds `png/` and `sources/` (on the shared Linux server, `/root/.local/share/jarvis-bench/maquettes`). Read the sources as text, never run them.
+
+```sh
+export JARVIS_MOCKUPS_DIR=/root/.local/share/jarvis-bench/maquettes
+```
 
 ## Models
 
