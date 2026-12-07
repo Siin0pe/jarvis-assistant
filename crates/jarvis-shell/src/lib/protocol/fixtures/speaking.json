@@ -1,0 +1,982 @@
+[
+  {
+    "seq": 1,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "model.health",
+      "health": {
+        "state": "ready"
+      }
+    }
+  },
+  {
+    "seq": 2,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "voice.health",
+      "health": {
+        "state": "ready"
+      }
+    }
+  },
+  {
+    "seq": 3,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "listen.state",
+      "state": "idle"
+    }
+  },
+  {
+    "seq": 4,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "listen.state",
+      "state": "active"
+    }
+  },
+  {
+    "seq": 5,
+    "tsMs": 10300,
+    "turnId": "turn-9",
+    "event": {
+      "type": "turn.started",
+      "input": {
+        "source": "voice",
+        "text": "Quel temps fera-t-il demain ?",
+        "lang": "fr"
+      }
+    }
+  },
+  {
+    "seq": 6,
+    "tsMs": 10900,
+    "turnId": "turn-9",
+    "event": {
+      "type": "turn.delta",
+      "text": "Demain, ciel voilé le matin, "
+    }
+  },
+  {
+    "seq": 7,
+    "tsMs": 11020,
+    "turnId": "turn-9",
+    "event": {
+      "type": "turn.delta",
+      "text": "éclaircies l'après-midi, 14 degrés."
+    }
+  },
+  {
+    "seq": 8,
+    "tsMs": 11170,
+    "turnId": "turn-9",
+    "event": {
+      "type": "speech.state",
+      "speaking": true
+    }
+  },
+  {
+    "seq": 9,
+    "tsMs": 11204,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 7
+    }
+  },
+  {
+    "seq": 10,
+    "tsMs": 11238,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 12
+    }
+  },
+  {
+    "seq": 11,
+    "tsMs": 11272,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 19
+    }
+  },
+  {
+    "seq": 12,
+    "tsMs": 11306,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 28
+    }
+  },
+  {
+    "seq": 13,
+    "tsMs": 11340,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 25
+    }
+  },
+  {
+    "seq": 14,
+    "tsMs": 11374,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 21
+    }
+  },
+  {
+    "seq": 15,
+    "tsMs": 11408,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 15
+    }
+  },
+  {
+    "seq": 16,
+    "tsMs": 11442,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 25
+    }
+  },
+  {
+    "seq": 17,
+    "tsMs": 11476,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 36
+    }
+  },
+  {
+    "seq": 18,
+    "tsMs": 11510,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 49
+    }
+  },
+  {
+    "seq": 19,
+    "tsMs": 11544,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 42
+    }
+  },
+  {
+    "seq": 20,
+    "tsMs": 11578,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 33
+    }
+  },
+  {
+    "seq": 21,
+    "tsMs": 11612,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 23
+    }
+  },
+  {
+    "seq": 22,
+    "tsMs": 11646,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 37
+    }
+  },
+  {
+    "seq": 23,
+    "tsMs": 11680,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 53
+    }
+  },
+  {
+    "seq": 24,
+    "tsMs": 11714,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 70
+    }
+  },
+  {
+    "seq": 25,
+    "tsMs": 11748,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 53
+    }
+  },
+  {
+    "seq": 26,
+    "tsMs": 11782,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 37
+    }
+  },
+  {
+    "seq": 27,
+    "tsMs": 11816,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 23
+    }
+  },
+  {
+    "seq": 28,
+    "tsMs": 11850,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 33
+    }
+  },
+  {
+    "seq": 29,
+    "tsMs": 11884,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 42
+    }
+  },
+  {
+    "seq": 30,
+    "tsMs": 11918,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 49
+    }
+  },
+  {
+    "seq": 31,
+    "tsMs": 11952,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 36
+    }
+  },
+  {
+    "seq": 32,
+    "tsMs": 11986,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 25
+    }
+  },
+  {
+    "seq": 33,
+    "tsMs": 12020,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 15
+    }
+  },
+  {
+    "seq": 34,
+    "tsMs": 12054,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 21
+    }
+  },
+  {
+    "seq": 35,
+    "tsMs": 12088,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 25
+    }
+  },
+  {
+    "seq": 36,
+    "tsMs": 12122,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 28
+    }
+  },
+  {
+    "seq": 37,
+    "tsMs": 12156,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 19
+    }
+  },
+  {
+    "seq": 38,
+    "tsMs": 12190,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 12
+    }
+  },
+  {
+    "seq": 39,
+    "tsMs": 12224,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 7
+    }
+  },
+  {
+    "seq": 40,
+    "tsMs": 12258,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 12
+    }
+  },
+  {
+    "seq": 41,
+    "tsMs": 12292,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 19
+    }
+  },
+  {
+    "seq": 42,
+    "tsMs": 12326,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 28
+    }
+  },
+  {
+    "seq": 43,
+    "tsMs": 12360,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 25
+    }
+  },
+  {
+    "seq": 44,
+    "tsMs": 12394,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 21
+    }
+  },
+  {
+    "seq": 45,
+    "tsMs": 12428,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 15
+    }
+  },
+  {
+    "seq": 46,
+    "tsMs": 12462,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 25
+    }
+  },
+  {
+    "seq": 47,
+    "tsMs": 12496,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 36
+    }
+  },
+  {
+    "seq": 48,
+    "tsMs": 12530,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 49
+    }
+  },
+  {
+    "seq": 49,
+    "tsMs": 12564,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 42
+    }
+  },
+  {
+    "seq": 50,
+    "tsMs": 12598,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 33
+    }
+  },
+  {
+    "seq": 51,
+    "tsMs": 12632,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 23
+    }
+  },
+  {
+    "seq": 52,
+    "tsMs": 12666,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 37
+    }
+  },
+  {
+    "seq": 53,
+    "tsMs": 12700,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 53
+    }
+  },
+  {
+    "seq": 54,
+    "tsMs": 12734,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 70
+    }
+  },
+  {
+    "seq": 55,
+    "tsMs": 12768,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 53
+    }
+  },
+  {
+    "seq": 56,
+    "tsMs": 12802,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 37
+    }
+  },
+  {
+    "seq": 57,
+    "tsMs": 12836,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 23
+    }
+  },
+  {
+    "seq": 58,
+    "tsMs": 12870,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 33
+    }
+  },
+  {
+    "seq": 59,
+    "tsMs": 12904,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 42
+    }
+  },
+  {
+    "seq": 60,
+    "tsMs": 12938,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 49
+    }
+  },
+  {
+    "seq": 61,
+    "tsMs": 12972,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 36
+    }
+  },
+  {
+    "seq": 62,
+    "tsMs": 13006,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 25
+    }
+  },
+  {
+    "seq": 63,
+    "tsMs": 13040,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 15
+    }
+  },
+  {
+    "seq": 64,
+    "tsMs": 13074,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 21
+    }
+  },
+  {
+    "seq": 65,
+    "tsMs": 13108,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 25
+    }
+  },
+  {
+    "seq": 66,
+    "tsMs": 13142,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 28
+    }
+  },
+  {
+    "seq": 67,
+    "tsMs": 13176,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 19
+    }
+  },
+  {
+    "seq": 68,
+    "tsMs": 13210,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 12
+    }
+  },
+  {
+    "seq": 69,
+    "tsMs": 13244,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 7
+    }
+  },
+  {
+    "seq": 70,
+    "tsMs": 13278,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 12
+    }
+  },
+  {
+    "seq": 71,
+    "tsMs": 13312,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 19
+    }
+  },
+  {
+    "seq": 72,
+    "tsMs": 13346,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 28
+    }
+  },
+  {
+    "seq": 73,
+    "tsMs": 13380,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 25
+    }
+  },
+  {
+    "seq": 74,
+    "tsMs": 13414,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 21
+    }
+  },
+  {
+    "seq": 75,
+    "tsMs": 13448,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 15
+    }
+  },
+  {
+    "seq": 76,
+    "tsMs": 13482,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 25
+    }
+  },
+  {
+    "seq": 77,
+    "tsMs": 13516,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 36
+    }
+  },
+  {
+    "seq": 78,
+    "tsMs": 13550,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 49
+    }
+  },
+  {
+    "seq": 79,
+    "tsMs": 13584,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 42
+    }
+  },
+  {
+    "seq": 80,
+    "tsMs": 13618,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 33
+    }
+  },
+  {
+    "seq": 81,
+    "tsMs": 13652,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 23
+    }
+  },
+  {
+    "seq": 82,
+    "tsMs": 13686,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 37
+    }
+  },
+  {
+    "seq": 83,
+    "tsMs": 13720,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 53
+    }
+  },
+  {
+    "seq": 84,
+    "tsMs": 13754,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 70
+    }
+  },
+  {
+    "seq": 85,
+    "tsMs": 13788,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 53
+    }
+  },
+  {
+    "seq": 86,
+    "tsMs": 13822,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 37
+    }
+  },
+  {
+    "seq": 87,
+    "tsMs": 13856,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 23
+    }
+  },
+  {
+    "seq": 88,
+    "tsMs": 13890,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 33
+    }
+  },
+  {
+    "seq": 89,
+    "tsMs": 13924,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 42
+    }
+  },
+  {
+    "seq": 90,
+    "tsMs": 13958,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 49
+    }
+  },
+  {
+    "seq": 91,
+    "tsMs": 13992,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 36
+    }
+  },
+  {
+    "seq": 92,
+    "tsMs": 14026,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 25
+    }
+  },
+  {
+    "seq": 93,
+    "tsMs": 14060,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 15
+    }
+  },
+  {
+    "seq": 94,
+    "tsMs": 14094,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 21
+    }
+  },
+  {
+    "seq": 95,
+    "tsMs": 14128,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 25
+    }
+  },
+  {
+    "seq": 96,
+    "tsMs": 14162,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 28
+    }
+  },
+  {
+    "seq": 97,
+    "tsMs": 14196,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 19
+    }
+  },
+  {
+    "seq": 98,
+    "tsMs": 14230,
+    "turnId": null,
+    "event": {
+      "type": "voice.level",
+      "input": 0,
+      "output": 12
+    }
+  }
+]

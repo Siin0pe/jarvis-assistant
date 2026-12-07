@@ -1,0 +1,204 @@
+import { describe, expect, it } from "vitest";
+import { loadFixture } from "../demo/fixtures";
+import type { Event } from "../protocol/Event";
+import type { EventEnvelope } from "../protocol/EventEnvelope";
+import { apply, initialState, type HudState } from "./hud";
+
+/** The state after replaying a fixture up to `atMs` after its first event, or to its end. */
+async function stateAt(name: string, atMs = Infinity): Promise<HudState> {
+  const events = await loadFixture(name);
+  if (events === null) throw new Error(`no fixture ${name}`);
+  const state = initialState();
+  for (const e of events) {
+    if (e.tsMs - events[0].tsMs <= atMs) apply(state, e);
+  }
+  return state;
+}
+
+function envelope(seq: number, event: Event, turnId: string | null = "turn-1"): EventEnvelope {
+  return { seq, tsMs: 1_000 + seq, turnId, event };
+}
+
+describe("replaying a fixture gives the state it is named after", () => {
+  it("rest: ready, waiting for « Jarvis »", async () => {
+    const state = await stateAt("rest");
+    expect(state.listen?.value).toBe("idle");
+    expect(state.model).toEqual({ state: "ready" });
+    expect(state.voice).toEqual({ state: "ready" });
+    expect(state.turn).toBeNull();
+    expect(state.speaking.value).toBe(false);
+  });
+
+  it("paused", async () => {
+    expect((await stateAt("paused")).listen?.value).toBe("paused");
+  });
+
+  it("listening: the microphone level moves", async () => {
+    const state = await stateAt("listening", 1_000);
+    expect(state.listen?.value).toBe("active");
+    expect(state.levels.input).toBeGreaterThan(0);
+    expect(state.levels.output).toBe(0);
+    const later = await stateAt("listening", 1_100);
+    expect(later.levels.input).not.toBe(state.levels.input);
+  });
+
+  it("thinking: the turn works silently, no text yet", async () => {
+    const before = await stateAt("thinking", 1_000);
+    expect(before.turn?.status).toBe("running");
+    expect(before.turn?.working).toBe(false);
+    const state = await stateAt("thinking");
+    expect(state.turn?.working).toBe(true);
+    expect(state.turn?.text).toBe("");
+  });
+
+  it("speaking: the answer is read aloud and Jarvis's level moves", async () => {
+    const state = await stateAt("speaking");
+    expect(state.speaking.value).toBe(true);
+    expect(state.turn?.text).toBe("Demain, ciel voilé le matin, éclaircies l'après-midi, 14 degrés.");
+    expect(state.levels.output).toBeGreaterThan(0);
+  });
+
+  it("permission_ask: the card waits, then the answer closes it", async () => {
+    const waiting = await stateAt("permission_ask", 1_000);
+    expect(waiting.turn?.status).toBe("waiting_permission");
+    expect(waiting.turn?.permission?.plan.id).toBe("plan-1");
+    const state = await stateAt("permission_ask");
+    expect(state.turn?.permission).toBeNull();
+    expect(state.turn?.decision).toBe("allow_once");
+    expect(state.turn?.steps.map((s) => s.result?.isError)).toEqual([false]);
+    expect(state.turn?.status).toBe("done");
+  });
+
+  it("tool_turn: the plan's steps tick off, then the answer ends the turn", async () => {
+    const planned = await stateAt("tool_turn", 1_004);
+    expect(planned.turn?.steps.map((s) => [s.id, s.call !== null])).toEqual([
+      ["call-4", false],
+      ["call-5", false],
+    ]);
+    const reading = await stateAt("tool_turn", 2_500);
+    expect(reading.turn?.working).toBe(true);
+    expect(reading.turn?.steps[0].result).not.toBeNull();
+    expect(reading.turn?.steps[1].call?.tool).toBe("web.read");
+    expect(reading.turn?.steps[1].progress?.message).toBe("Lecture de la page");
+    expect(reading.turn?.steps[1].result).toBeNull();
+    const state = await stateAt("tool_turn");
+    expect(state.turn?.steps.every((s) => s.result !== null)).toBe(true);
+    expect(state.turn?.text).toBe("Oui, dimanche de 9 h à 13 h, seulement le bassin sportif.");
+    expect(state.turn?.working).toBe(false);
+    expect(state.turn?.status).toBe("done");
+    expect(state.turn?.latency?.firstWordMs).toBe(3_401);
+    expect(state.speaking.value).toBe(false);
+  });
+
+  it("telemetry: the last tick is shown", async () => {
+    expect((await stateAt("telemetry", 3_000)).telemetry?.gpuPercent).toBe(92.5);
+    const state = await stateAt("telemetry");
+    expect(state.telemetry?.gpuPercent).toBe(1);
+    expect(state.telemetry?.contextMaxTokens).toBe(32_768);
+  });
+
+  it("reminder_notice: the notice opens, then the plugin closes it", async () => {
+    const open = await stateAt("reminder_notice", 0);
+    expect(open.notices.map((n) => n.text)).toEqual(["Rappel : appeler Paul."]);
+    expect((await stateAt("reminder_notice")).notices).toEqual([]);
+  });
+
+  it("interrupted_turn: the next turn replaces the interrupted one", async () => {
+    const interrupted = await stateAt("interrupted_turn", 3_200);
+    expect(interrupted.turn?.status).toBe("interrupted");
+    expect(interrupted.turn?.steps[0].progress?.progress).toBe(12);
+    const state = await stateAt("interrupted_turn");
+    expect(state.turn?.id).toBe("turn-5");
+    expect(state.turn?.steps).toEqual([]);
+    expect(state.turn?.status).toBe("done");
+  });
+
+  it("failed_turn: the error is kept, the model restarts", async () => {
+    const failed = await stateAt("failed_turn", 1_100);
+    expect(failed.turn?.status).toBe("failed");
+    expect(failed.turn?.error).toBe("Le modèle s'est arrêté. Redémarrage en cours.");
+    expect(failed.model?.state).toBe("starting");
+    expect((await stateAt("failed_turn")).model).toEqual({ state: "ready" });
+  });
+});
+
+describe("apply", () => {
+  const started: Event = { type: "turn.started", input: { source: "text", text: "bonjour" } };
+
+  it("ignores a repeated event and counts the lost ones", () => {
+    const state = initialState();
+    apply(state, envelope(1, started));
+    apply(state, envelope(2, { type: "turn.delta", text: "a" }));
+    apply(state, envelope(2, { type: "turn.delta", text: "a" }));
+    expect(state.turn?.text).toBe("a");
+    expect(state.lostEvents).toBe(0);
+    apply(state, envelope(5, { type: "turn.delta", text: "b" }));
+    expect(state.turn?.text).toBe("ab");
+    expect(state.lostEvents).toBe(2);
+    expect(state.seq).toBe(5);
+  });
+
+  it("ignores a late event of another turn", () => {
+    const state = initialState();
+    apply(state, envelope(1, started, "turn-2"));
+    apply(state, envelope(2, { type: "turn.delta", text: "old" }, "turn-1"));
+    apply(state, envelope(3, { type: "turn.working" }, "turn-1"));
+    expect(state.turn?.text).toBe("");
+    expect(state.turn?.working).toBe(false);
+  });
+
+  it("stops showing the wait at the first answer text", () => {
+    const state = initialState();
+    apply(state, envelope(1, started));
+    apply(state, envelope(2, { type: "turn.working" }));
+    apply(state, envelope(3, { type: "turn.delta", text: "Voilà" }));
+    expect(state.turn?.working).toBe(false);
+  });
+
+  it("keeps when the voice started, not when it was said again", () => {
+    const state = initialState();
+    apply(state, envelope(1, { type: "speech.state", speaking: true }, null));
+    apply(state, envelope(2, { type: "speech.state", speaking: true }, null));
+    expect(state.speaking).toEqual({ value: true, sinceMs: 1_001 });
+  });
+
+  it("stops showing the work once a card waits for the user", () => {
+    const state = initialState();
+    apply(state, envelope(1, started));
+    apply(state, envelope(2, { type: "turn.working" }));
+    apply(state, {
+      ...envelope(3, {
+        type: "permission.request",
+        request: { plan: { id: "plan-1", calls: [], announcement: "", untrustedSources: [] } },
+      }),
+    });
+    expect(state.turn?.working).toBe(false);
+    expect(state.turn?.status).toBe("waiting_permission");
+  });
+
+  it("closes a card only with the answer to its own plan", () => {
+    const state = initialState();
+    apply(state, envelope(1, started));
+    apply(state, {
+      ...envelope(2, {
+        type: "permission.request",
+        request: { plan: { id: "plan-1", calls: [], announcement: "", untrustedSources: [] } },
+      }),
+    });
+    apply(state, envelope(3, { type: "permission.decision", planId: "plan-0", decision: "deny", rejected: [] }));
+    expect(state.turn?.permission?.plan.id).toBe("plan-1");
+    expect(state.turn?.status).toBe("waiting_permission");
+  });
+
+  it("shows a notice sent again once, at its new place", () => {
+    const state = initialState();
+    const notice = (id: string, text: string): Event => ({
+      type: "notice",
+      notice: { id, pluginId: null, level: "info", text, spoken: false, actions: [] },
+    });
+    apply(state, envelope(1, notice("n1", "a"), null));
+    apply(state, envelope(2, notice("n2", "b"), null));
+    apply(state, envelope(3, notice("n1", "c"), null));
+    expect(state.notices.map((n) => n.text)).toEqual(["b", "c"]);
+  });
+});

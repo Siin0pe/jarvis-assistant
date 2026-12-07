@@ -1,0 +1,247 @@
+[
+  {
+    "seq": 1,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "model.health",
+      "health": {
+        "state": "ready"
+      }
+    }
+  },
+  {
+    "seq": 2,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "voice.health",
+      "health": {
+        "state": "ready"
+      }
+    }
+  },
+  {
+    "seq": 3,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "listen.state",
+      "state": "idle"
+    }
+  },
+  {
+    "seq": 4,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "listen.state",
+      "state": "active"
+    }
+  },
+  {
+    "seq": 5,
+    "tsMs": 10300,
+    "turnId": "turn-10",
+    "event": {
+      "type": "turn.started",
+      "input": {
+        "source": "voice",
+        "text": "La piscine est ouverte dimanche ?",
+        "lang": "fr"
+      }
+    }
+  },
+  {
+    "seq": 6,
+    "tsMs": 11000,
+    "turnId": "turn-10",
+    "event": {
+      "type": "tool.plan",
+      "plan": {
+        "id": "plan-4",
+        "calls": [
+          {
+            "call": {
+              "id": "call-4",
+              "pluginId": "jarvis.web",
+              "tool": "web.search",
+              "arguments": {
+                "query": "horaires piscine municipale dimanche"
+              },
+              "decision": null,
+              "summary": "Chercher « horaires piscine municipale dimanche »"
+            },
+            "summary": "chercher les horaires de la piscine",
+            "readOnly": true,
+            "reason": null,
+            "needsValidation": false
+          },
+          {
+            "call": {
+              "id": "call-5",
+              "pluginId": "jarvis.web",
+              "tool": "web.read",
+              "arguments": {
+                "url": "https://example.org/piscine"
+              },
+              "decision": null,
+              "summary": "Lire example.org/piscine"
+            },
+            "summary": "lire la page de la piscine",
+            "readOnly": true,
+            "reason": null,
+            "needsValidation": false
+          }
+        ],
+        "announcement": "Je cherche les horaires de la piscine.",
+        "untrustedSources": []
+      }
+    }
+  },
+  {
+    "seq": 7,
+    "tsMs": 11005,
+    "turnId": "turn-10",
+    "event": {
+      "type": "tool.call",
+      "call": {
+        "id": "call-4",
+        "pluginId": "jarvis.web",
+        "tool": "web.search",
+        "arguments": {
+          "query": "horaires piscine municipale dimanche"
+        },
+        "decision": "allow",
+        "summary": "Chercher « horaires piscine municipale dimanche »"
+      }
+    }
+  },
+  {
+    "seq": 8,
+    "tsMs": 11006,
+    "turnId": "turn-10",
+    "event": {
+      "type": "turn.working"
+    }
+  },
+  {
+    "seq": 9,
+    "tsMs": 11906,
+    "turnId": "turn-10",
+    "event": {
+      "type": "tool.result",
+      "result": {
+        "callId": "call-4",
+        "content": [
+          {
+            "type": "text",
+            "text": "3 résultats, dont example.org/piscine."
+          }
+        ],
+        "isError": false,
+        "undo": null
+      }
+    }
+  },
+  {
+    "seq": 10,
+    "tsMs": 11911,
+    "turnId": "turn-10",
+    "event": {
+      "type": "tool.call",
+      "call": {
+        "id": "call-5",
+        "pluginId": "jarvis.web",
+        "tool": "web.read",
+        "arguments": {
+          "url": "https://example.org/piscine"
+        },
+        "decision": "allow",
+        "summary": "Lire example.org/piscine"
+      }
+    }
+  },
+  {
+    "seq": 11,
+    "tsMs": 12311,
+    "turnId": "turn-10",
+    "event": {
+      "type": "tool.progress",
+      "callId": "call-5",
+      "message": "Lecture de la page",
+      "progress": null,
+      "total": null
+    }
+  },
+  {
+    "seq": 12,
+    "tsMs": 12911,
+    "turnId": "turn-10",
+    "event": {
+      "type": "tool.result",
+      "result": {
+        "callId": "call-5",
+        "content": [
+          {
+            "type": "text",
+            "text": "Dimanche : 9 h – 13 h, bassin sportif seul."
+          }
+        ],
+        "isError": false,
+        "undo": null
+      }
+    }
+  },
+  {
+    "seq": 13,
+    "tsMs": 13411,
+    "turnId": "turn-10",
+    "event": {
+      "type": "turn.delta",
+      "text": "Oui, dimanche de 9 h à 13 h, "
+    }
+  },
+  {
+    "seq": 14,
+    "tsMs": 13501,
+    "turnId": "turn-10",
+    "event": {
+      "type": "turn.delta",
+      "text": "seulement le bassin sportif."
+    }
+  },
+  {
+    "seq": 15,
+    "tsMs": 13701,
+    "turnId": "turn-10",
+    "event": {
+      "type": "speech.state",
+      "speaking": true
+    }
+  },
+  {
+    "seq": 16,
+    "tsMs": 16101,
+    "turnId": "turn-10",
+    "event": {
+      "type": "speech.state",
+      "speaking": false
+    }
+  },
+  {
+    "seq": 17,
+    "tsMs": 16111,
+    "turnId": "turn-10",
+    "event": {
+      "type": "turn.ended",
+      "status": "done",
+      "latency": {
+        "firstTokenMs": 3111,
+        "firstWordMs": 3401,
+        "totalMs": 5811
+      },
+      "error": null
+    }
+  }
+]

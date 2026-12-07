@@ -1,0 +1,13 @@
+// Demo pages that are not a replay of core events: `?demo=<name>` shows the
+// page registered here under that name, before looking for a fixture.
+// Dev only, like the rest of `src/lib/demo/`.
+
+import type { Component } from "svelte";
+
+import TokensPage from "./TokensPage.svelte";
+
+/** Demo pages, by `?demo=` name. */
+export const demoPages: Partial<Record<string, Component>> = {
+  // The design tokens, in both themes (JAR-132).
+  tokens: TokensPage,
+};

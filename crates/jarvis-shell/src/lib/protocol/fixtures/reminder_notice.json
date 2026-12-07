@@ -89,7 +89,7 @@
   {
     "seq": 7,
     "tsMs": 11678,
-    "turnId": "turn-6",
+    "turnId": null,
     "event": {
       "type": "listen.state",
       "state": "active"

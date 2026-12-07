@@ -204,12 +204,13 @@ A plugin that crashes is restarted three times, then disabled with a notificatio
 
 ## HUD
 
-Status: **empty window built** (JAR-1); **design tokens built** (JAR-132). Screens: project 03 · Interface HUD. Mockups: the "Jarvis — Maquettes" design document, its boards in [`docs/design/mockups/`](design/README.md).
+Status: **empty window built** (JAR-1); **design tokens built** (JAR-132); store and demo mode **built** (JAR-133). Screens: project 03 · Interface HUD. Mockups: the "Jarvis — Maquettes" design document, its boards in [`docs/design/mockups/`](design/README.md).
 
 - Design tokens: the mockups' values, once, as CSS variables in `crates/jarvis-shell/src/lib/design/tokens.css` (colors, spacing, shapes, shadows, motion, type), text styles and the reduced-motion switch in `base.css`. Two themes on the same variables: dark (the mockups) and light (proposed, every text at 4.5:1 or more, checked by `contrast.test.mjs`), chosen by `data-theme` on an element. `prefers-reduced-motion` stops every CSS animation and transition; a Svelte transition, which the CSS rule cannot reach, takes a duration of 0 when `prefersReducedMotion.current` (`svelte/motion`) is true. Saira and Saira Condensed (OFL) are bundled through Fontsource, never fetched, so the CSP stays `'self'`. `?demo=tokens` shows them in development.
 
 - Svelte 5 + Vite + TypeScript in the Tauri webview, display only ([ADR-0005](decisions/ADR-0005-hud-svelte-vite.md)).
-- One state store fed by core events; components read it and send commands.
+- One state store fed by core events; components read it and send commands. Built (JAR-133): `HudStore` (`src/lib/stores/`) applies each `EventEnvelope` to one `HudState` and holds the `Clock` that screens and animations draw with; an `EventSource` feeds it, the core through Tauri (JAR-17, JAR-137) or, in a dev build only, a demo replay.
+- Demo mode (JAR-133, built, dev only): `?demo=<name>` replays `src/lib/protocol/fixtures/<name>.json`, written by `cargo test` from `jarvis_protocol::mock::scenarios`, at its `tsMs`; `&t=<ms>` stops the replay clock that long after the first event, for captures; `&speed=<x>` plays faster or slower. A name in `src/lib/demo/pages.ts` opens a demo page instead. `App.svelte` imports the demo behind `import.meta.env.DEV`, so a production build has none of it. Streams: `rest`, `paused`, `listening`, `thinking`, `speaking`, `permission_ask`, `tool_turn`, `telemetry`, `reminder_notice`, `full_turn`, `interrupted_turn`, `failed_turn`, `idle_events`. Front tests: Vitest (`npm test`).
 - Modes: orb (160×160 window, bottom right) and full-screen translucent HUD.
 - The core is drawn in SVG and CSS (or light WebGL), 30 fps at most, frozen when hidden.
 - Accessibility: fully keyboard-driven, reduced-motion option, contrast ≥ 4.5:1.
