@@ -177,6 +177,10 @@ The reference boards are in [`docs/design/mockups/`](design/README.md). Their HT
 export JARVIS_MOCKUPS_DIR=/root/.local/share/jarvis-bench/maquettes
 ```
 
+## App icon
+
+The app icon's source is [`crates/jarvis-shell/src-tauri/icons/icon.svg`](../crates/jarvis-shell/src-tauri/icons/icon.svg) (JAR-190). After a change to it, regenerate the icons with `npx tauri icon src-tauri/icons/icon.svg -o <folder>` from `crates/jarvis-shell`, then copy into `src-tauri/icons/` only the files already there (the Android and iOS folders it also writes are not used).
+
 ## HUD captures
 
 `npm run screens -w jarvis-shell` (JAR-134) starts Vite on a free port from 1430, opens every entry of [`crates/jarvis-shell/bench/screens.list.mjs`](../crates/jarvis-shell/bench/screens.list.mjs) in Chromium with Playwright, and writes to `crates/jarvis-shell/screens/` (not versioned, emptied at each run):
