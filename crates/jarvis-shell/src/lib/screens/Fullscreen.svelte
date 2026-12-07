@@ -54,11 +54,15 @@
   const hints = $derived(keyHints(store?.state.shortcuts ?? null, system));
 
   let plugins: PluginInfo[] = $state([]);
+  /** The chips wait for `plugin.list`: said to a screen reader (`aria-busy`). */
+  let loading = $state(true);
 
   $effect(() => {
     let closed = false;
     void loadPlugins(send ?? coreSend).then((listed) => {
-      if (!closed) plugins = listed;
+      if (closed) return;
+      plugins = listed;
+      loading = false;
     });
     return () => void (closed = true);
   });
@@ -83,7 +87,7 @@
   {/if}
 
   <div class="bottom">
-    <div class="shortcuts">
+    <div class="shortcuts" aria-busy={loading}>
       <FunctionChips
         chips={functionChips(plugins, states)}
         active={activeFunction(hud?.turn ?? null)}
