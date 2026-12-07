@@ -47,10 +47,16 @@
     return 1 - progress(now, decided, LEAVE_MS);
   });
 
+  // Runs again on a new card or answer only: the ticker's writes are not
+  // its dependencies.
   $effect(() => {
     if (reduced) return;
-    if (open !== null && turn?.permissionAtMs != null) ticker.runUntil(turn.permissionAtMs + ENTER_MS);
-    else if (turn?.decidedAtMs != null) ticker.runUntil(turn.decidedAtMs + LEAVE_MS);
+    const opened = open !== null ? turn?.permissionAtMs : null;
+    const decided = turn?.decidedAtMs;
+    untrack(() => {
+      if (opened != null) ticker.runUntil(opened + ENTER_MS);
+      else if (decided != null) ticker.runUntil(decided + LEAVE_MS);
+    });
   });
 
   const card = $derived(open ?? (shown > 0 ? last : null));

@@ -4,6 +4,7 @@
   // step may come from (ADR-0030), and the answers the core takes
   // (ADR-0010, ADR-0028). It shows what it is given and calls `onanswer`;
   // `Approval.svelte` opens it, closes it and sends the answer.
+  import { onDestroy } from "svelte";
   import Button from "../ui/Button.svelte";
   import { focusOnMount } from "../nav/focus";
   import type { PermissionRequest } from "../protocol/PermissionRequest";
@@ -38,16 +39,24 @@
   const hint = $derived(voiceHint(request, listening));
   const sources = $derived(request.plan.untrustedSources);
 
+  // The focus goes back where the user left it when the card leaves
+  // (a non-modal dialog, ENF-07); the card takes it on arrival.
+  const before = document.activeElement;
+  onDestroy(() => {
+    if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
+  });
+
   function onkeydown(event: KeyboardEvent): void {
-    if (event.defaultPrevented || busy) return;
+    if (event.defaultPrevented) return;
     // Enter on a button presses that button; on the card itself it runs,
     // when the step is not risky.
     if (event.key === "Enter" && event.target !== event.currentTarget) return;
     const answer = keyAnswer(event.key, request);
     if (answer === null) return;
-    // Escape would also reduce the full screen (`MainWindow`).
+    // Escape would also reduce the full screen (`MainWindow`), even while
+    // an answer is on its way.
     event.preventDefault();
-    onanswer(answer);
+    if (!busy) onanswer(answer);
   }
 </script>
 

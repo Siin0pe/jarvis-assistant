@@ -7,7 +7,8 @@
 use std::collections::HashMap;
 
 use jarvis_protocol::{
-    CommandError, Event, PermissionRequest, PlanId, ToolCallId, ToolPlan, TurnId, UserDecision,
+    AlwaysOffer, CommandError, Event, PermissionRequest, PlanId, ToolCallId, ToolPlan, TurnId,
+    UserDecision,
 };
 use parking_lot::Mutex;
 use tokio::sync::oneshot;
@@ -108,7 +109,8 @@ impl OpenCards {
         pending
     }
 
-    /// Answers the card of `plan_id` (`permission.decide`).
+    /// Answers the card of `plan_id` (`permission.decide`). « Always » on a
+    /// card that does not offer it counts once: the card said so.
     pub(super) fn decide(
         &self,
         plan_id: &PlanId,
@@ -125,6 +127,10 @@ impl OpenCards {
                 call_id: unknown.clone(),
             });
         }
+        let decision = match (decision, card.request.always) {
+            (UserDecision::AlwaysAllow, AlwaysOffer::Never) => UserDecision::AllowOnce,
+            (decision, _) => decision,
+        };
         if let Some(card) = open.remove(plan_id) {
             card.send(Answer { decision, rejected });
         }

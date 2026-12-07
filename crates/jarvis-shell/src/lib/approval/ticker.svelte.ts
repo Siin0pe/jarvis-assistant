@@ -21,11 +21,16 @@ export class Ticker {
     this.now = clock.now();
   }
 
-  /** Refreshes `now` frame by frame until the clock passes `untilMs`. */
+  /**
+   * Refreshes `now` frame by frame until the clock passes `untilMs`. It
+   * only writes `now`, never reads it: an effect that calls it would
+   * otherwise depend on the value it writes and run again at each call.
+   */
   runUntil(untilMs: number): void {
-    this.now = this.clock.now();
+    const now = this.clock.now();
+    this.now = now;
     this.#until = Math.max(this.#until, untilMs);
-    if (this.#frame === null && this.now < this.#until) this.#frame = requestAnimationFrame(this.#tick);
+    if (this.#frame === null && now < this.#until) this.#frame = requestAnimationFrame(this.#tick);
   }
 
   /** Stops refreshing. */
@@ -36,10 +41,11 @@ export class Ticker {
 
   #tick = (frameMs: number): void => {
     this.#frame = null;
+    const now = this.clock.now();
     if (frameMs - this.#last >= FRAME_MS) {
       this.#last = frameMs;
-      this.now = this.clock.now();
+      this.now = now;
     }
-    if (this.now < this.#until) this.#frame = requestAnimationFrame(this.#tick);
+    if (now < this.#until) this.#frame = requestAnimationFrame(this.#tick);
   };
 }

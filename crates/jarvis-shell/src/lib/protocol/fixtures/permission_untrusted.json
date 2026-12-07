@@ -131,7 +131,7 @@
             "mail.read"
           ]
         },
-        "always": "value"
+        "always": "never"
       }
     }
   },

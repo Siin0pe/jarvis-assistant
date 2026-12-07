@@ -68,11 +68,13 @@ describe("the approval card", () => {
     expect(root.querySelector("[role=dialog]")).toBeNull();
   });
 
-  it("never offers « always » for a system command, and offers it for a precise value", async () => {
+  it("offers « always » for a precise value, never for a system command nor after text from outside", async () => {
     const command = await replayed("permission_command", 3_000);
     expect(buttons(render(Approval, { store: command.store, send: sender().send }))).toEqual(["Lancer", "Non"]);
     const mail = await replayed("permission_untrusted", 3_000);
-    expect(buttons(render(Approval, { store: mail.store, send: sender().send }))).toEqual([
+    expect(buttons(render(Approval, { store: mail.store, send: sender().send }))).toEqual(["Lancer", "Non"]);
+    const deletion = await replayed("permission_ask", 1_000);
+    expect(buttons(render(Approval, { store: deletion.store, send: sender().send }))).toEqual([
       "Lancer",
       "Non",
       "Toujours pour cette valeur",
@@ -105,6 +107,25 @@ describe("the approval card", () => {
     expect(sent[0]).toMatchObject({ decision: "deny" });
     // The full screen does not take the same Escape to reduce itself.
     expect(escape.defaultPrevented).toBe(true);
+    // Nor once the answer is on its way, and nothing more is sent.
+    await vi.waitFor(() => expect(find<HTMLButtonElement>(dialog, "button").disabled).toBe(true));
+    const again = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    dialog.dispatchEvent(again);
+    expect(again.defaultPrevented).toBe(true);
+    expect(sent).toHaveLength(1);
+  });
+
+  it("gives the focus back where it was once the card leaves", async () => {
+    const { store, advance } = await replayed("permission_command", 1_000);
+    const elsewhere = document.createElement("button");
+    document.body.append(elsewhere);
+    elsewhere.focus();
+    const root = render(Approval, { store, send: sender().send });
+    advance(3_000);
+    expect(document.activeElement).toBe(find(root, "[role=dialog]"));
+    advance(6_000);
+    expect(root.querySelector("[role=dialog]")).toBeNull();
+    expect(document.activeElement).toBe(elsewhere);
   });
 
   it("shows why the core did not take the answer, and lets the user answer again", async () => {

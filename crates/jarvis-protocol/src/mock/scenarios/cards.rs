@@ -134,8 +134,9 @@ pub fn permission_command() -> Vec<EventEnvelope> {
 }
 
 /// A reply to Paul asked after reading a mail: the card names `mail.read`,
-/// text from outside the step may come from (ADR-0030), and offers to
-/// always allow this recipient; the user answers « Non ».
+/// text from outside the step may come from (ADR-0030), and offers no
+/// « always », though a mail's recipient could be kept; the user answers
+/// « Non ».
 #[must_use]
 pub fn permission_untrusted() -> Vec<EventEnvelope> {
     let read = call(
@@ -231,10 +232,10 @@ mod tests {
     }
 
     /// The cards offer « always » as the core would: never for a system
-    /// command, for the recipient of a mail.
+    /// command, nor after text from outside.
     #[test]
     fn the_cards_offer_always_as_the_core_would() {
         assert_eq!(card(&permission_command()).always, AlwaysOffer::Never);
-        assert_eq!(card(&permission_untrusted()).always, AlwaysOffer::Value);
+        assert_eq!(card(&permission_untrusted()).always, AlwaysOffer::Never);
     }
 }

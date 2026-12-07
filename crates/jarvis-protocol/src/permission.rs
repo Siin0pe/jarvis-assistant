@@ -80,19 +80,20 @@ pub enum AlwaysOffer {
 
 impl AlwaysOffer {
     /// What a card offers for all of `calls`: « always » only when every
-    /// call to validate offers it, so the answer is never silently partial;
-    /// [`Value`](Self::Value) when one of them keeps a precise value.
+    /// call to validate offers the same kind, so the button says exactly
+    /// what the answer keeps: a card mixing whole tools and precise values,
+    /// or holding one call that cannot be kept, offers nothing.
     #[must_use]
     pub fn of_card(calls: &[PlannedCall]) -> Self {
-        let mut offer = Self::Never;
-        for call in calls.iter().filter(|call| call.needs_validation) {
-            match (call.always, offer) {
-                (Self::Never, _) => return Self::Never,
-                (Self::Value, _) | (Self::Tool, Self::Value) => offer = Self::Value,
-                (Self::Tool, _) => offer = Self::Tool,
-            }
+        let mut asked = calls.iter().filter(|call| call.needs_validation);
+        let Some(first) = asked.next() else {
+            return Self::Never;
+        };
+        if asked.all(|call| call.always == first.always) {
+            first.always
+        } else {
+            Self::Never
         }
-        offer
     }
 }
 
@@ -140,15 +141,23 @@ pub struct PermissionRequest {
     /// wait for the answer, the others run with them.
     pub plan: ToolPlan,
     /// Whether the card offers « always allow », and for what
-    /// ([`AlwaysOffer::of_card`]).
+    /// ([`AlwaysOffer::of_card`]); never after text from outside. The core
+    /// takes « always » on a card that does not offer it as « once ».
     pub always: AlwaysOffer,
 }
 
 impl PermissionRequest {
-    /// The card of `plan`, its « always » offer taken from its calls.
+    /// The card of `plan`, its « always » offer taken from its calls. A
+    /// step that follows text from outside (`untrusted_sources`) runs this
+    /// time only: a lasting rule would keep a value that text may have
+    /// chosen (ADR-0030).
     #[must_use]
     pub fn new(plan: ToolPlan) -> Self {
-        let always = AlwaysOffer::of_card(&plan.calls);
+        let always = if plan.untrusted_sources.is_empty() {
+            AlwaysOffer::of_card(&plan.calls)
+        } else {
+            AlwaysOffer::Never
+        };
         Self { plan, always }
     }
 }
@@ -311,11 +320,31 @@ mod tests {
         assert_eq!(card(&[]), Never);
         assert_eq!(card(&[(true, Tool)]), Tool);
         assert_eq!(card(&[(true, Value)]), Value);
-        assert_eq!(card(&[(true, Tool), (true, Value)]), Value);
-        assert_eq!(card(&[(true, Value), (true, Tool)]), Value);
+        assert_eq!(card(&[(true, Value), (true, Value)]), Value);
+        // A whole tool beside a precise value: the button could not say both.
+        assert_eq!(card(&[(true, Tool), (true, Value)]), Never);
+        assert_eq!(card(&[(true, Value), (true, Tool)]), Never);
         assert_eq!(card(&[(true, Value), (true, Never)]), Never);
         assert_eq!(card(&[(true, Never), (true, Value)]), Never);
         // A call that runs without validation does not count.
         assert_eq!(card(&[(true, Value), (false, Never)]), Value);
+    }
+
+    /// After text from outside, no lasting rule: it may have chosen the
+    /// value (ADR-0030).
+    #[test]
+    fn a_card_after_untrusted_text_never_offers_always() {
+        let plan = |sources: Vec<String>| ToolPlan {
+            id: PlanId::new("p1"),
+            calls: vec![planned(true, AlwaysOffer::Value)],
+            announcement: String::new(),
+            untrusted_sources: sources,
+        };
+        assert_eq!(
+            PermissionRequest::new(plan(Vec::new())).always,
+            AlwaysOffer::Value
+        );
+        let after_a_mail = PermissionRequest::new(plan(vec!["mail.read".into()]));
+        assert_eq!(after_a_mail.always, AlwaysOffer::Never);
     }
 }
