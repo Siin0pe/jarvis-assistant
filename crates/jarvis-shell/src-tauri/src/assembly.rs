@@ -18,7 +18,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use anyhow::{Context, bail};
 use jarvis_core::{
     AgentLoop, Clock, EventBus, NoPlugins, Orchestrator, OrchestratorConfig, OrchestratorPorts,
-    PermissionGate, ProfileManager, Profiles, SessionManager, StatusBoard,
+    PermissionGate, ProfileManager, Profiles, SessionManager, StatusBoard, Telemetry, UnreadGpu,
 };
 use jarvis_model::{
     LaunchSpec, Launcher, LlamaClient, LlamaServerConfig, LlamaServerManager, LocalModel,
@@ -74,6 +74,8 @@ pub struct Jarvis {
     voice: Arc<VoiceServiceClient>,
     /// Answers `status`.
     status: StatusBoard,
+    /// The telemetry and sound levels of a visible HUD (`hud.visibility`).
+    telemetry: Telemetry,
 }
 
 impl std::fmt::Debug for Jarvis {
@@ -194,6 +196,14 @@ impl Jarvis {
             Arc::clone(&orchestrator),
             Arc::new(permissions.clone()),
         );
+        // No system reading of the graphics card yet: its values stay
+        // unknown (JAR-166).
+        let telemetry = Telemetry::new(
+            bus.clone(),
+            Arc::clone(&orchestrator),
+            Arc::clone(&voice) as Arc<dyn VoiceLink>,
+            Arc::new(UnreadGpu::default()),
+        );
         Ok(Self {
             orchestrator,
             settings,
@@ -205,6 +215,7 @@ impl Jarvis {
             sessions,
             voice,
             status,
+            telemetry,
         })
     }
 
@@ -234,18 +245,31 @@ impl Jarvis {
         &self.permissions
     }
 
+    /// The telemetry and sound levels of a visible HUD: the shell tells it
+    /// when the HUD is shown or hidden.
+    #[must_use]
+    pub fn telemetry(&self) -> &Telemetry {
+        &self.telemetry
+    }
+
     /// Handles `command` if a service of the core owns it, in this order:
     /// `status` and `notice.dismiss`, then the orchestrator's commands (the
     /// settings, the microphones and the theme among them, JAR-149), then
-    /// the permission gate's (`permission.*`); otherwise gives it back, for
-    /// the shell's own services (the shortcuts, JAR-138).
+    /// the permission gate's (`permission.*`), then `hud.visibility`;
+    /// otherwise gives it back, for the shell's own services (the
+    /// shortcuts, JAR-138).
     ///
     /// # Errors
     ///
     /// The command itself, when no service of the core handles it.
     pub async fn handle(&self, command: Command) -> Result<CommandOutcome, Command> {
         try_route(
-            &[&self.status, self.orchestrator.as_ref(), &self.permissions],
+            &[
+                &self.status,
+                self.orchestrator.as_ref(),
+                &self.permissions,
+                &self.telemetry,
+            ],
             command,
         )
         .await

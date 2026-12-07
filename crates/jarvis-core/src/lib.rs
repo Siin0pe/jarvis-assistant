@@ -7,7 +7,8 @@
 //! the permission gate (JAR-8) and the [`SessionManager`], which records the
 //! conversations and reads the history back (JAR-9), and the
 //! [`ListenController`], which conducts the listening states and their
-//! timers (JAR-106, JAR-107).
+//! timers (JAR-106, JAR-107), and the [`Telemetry`] a visible HUD gets
+//! (JAR-140).
 //! Will host the tool
 //! registry (JAR-7) and memory (JAR-10).
 //!
@@ -32,6 +33,7 @@ mod profiles;
 mod sentence;
 mod sessions;
 mod status;
+mod telemetry;
 mod ui_show;
 
 pub use agent::{
@@ -45,9 +47,11 @@ pub use jarvis_protocol::PROTOCOL_VERSION;
 pub use listen::{ListenController, ListenTimeouts, WakeSource};
 pub use orchestrator::{
     Cards, Orchestrator, OrchestratorConfig, OrchestratorPorts, Profiles, SpokenAnswer,
+    TurnMeasures,
 };
 pub use permissions::{PathResolver, PermissionGate};
 pub use profiles::{ProfileError, ProfileManager};
 pub use sentence::SentenceSplitter;
 pub use sessions::SessionManager;
 pub use status::StatusBoard;
+pub use telemetry::{TELEMETRY_TICK, Telemetry, UnreadGpu};

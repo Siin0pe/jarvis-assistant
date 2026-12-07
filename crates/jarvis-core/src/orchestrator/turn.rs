@@ -11,8 +11,8 @@ use futures::StreamExt;
 use futures::future::OptionFuture;
 use futures::stream::BoxStream;
 use jarvis_protocol::{
-    EngineEvent, Event, EventEnvelope, Lang, LatencyStats, NoticeId, NoticeLevel, TurnId,
-    TurnStatus, VoiceLink,
+    EngineEvent, Event, EventEnvelope, Lang, LatencyStats, NoticeId, NoticeLevel, TokenUsage,
+    TurnId, TurnStatus, VoiceLink,
 };
 use parking_lot::Mutex;
 use tokio::sync::broadcast::{self, error::RecvError};
@@ -111,6 +111,7 @@ impl Relay {
                             TurnStatus::Failed,
                             None,
                             Some("the turn stopped on an internal error".to_owned()),
+                            None,
                         );
                     }
                     // Only `abort` cancels a task, and nothing aborts it.
@@ -203,7 +204,11 @@ impl Relay {
                         .record_result(&log.turn_id, result.clone());
                     log.publish(Event::ToolResult { result });
                 }
-                EngineEvent::Done { status, error, .. } => {
+                EngineEvent::Done {
+                    status,
+                    error,
+                    usage,
+                } => {
                     // An interrupted answer stops where it is: its last words
                     // are not spoken.
                     if status != TurnStatus::Interrupted
@@ -213,7 +218,7 @@ impl Relay {
                     }
                     self.end_speech(&speech).await;
                     self.close(&mut notice);
-                    log.end(status, first_token_ms, error);
+                    log.end(status, first_token_ms, error, usage);
                     return;
                 }
             }
@@ -225,6 +230,7 @@ impl Relay {
             TurnStatus::Failed,
             first_token_ms,
             Some("the engine stopped without ending the turn".to_owned()),
+            None,
         );
     }
 
@@ -349,9 +355,15 @@ impl Relay {
 }
 
 impl TurnLog {
-    /// Closes the turn in the session, records it, and publishes
-    /// `turn.ended`.
-    fn end(&self, status: TurnStatus, first_token_ms: Option<u32>, error: Option<String>) {
+    /// Closes the turn in the session, records it and the engine's token
+    /// counts (`usage`, for the telemetry), and publishes `turn.ended`.
+    fn end(
+        &self,
+        status: TurnStatus,
+        first_token_ms: Option<u32>,
+        error: Option<String>,
+        usage: Option<TokenUsage>,
+    ) {
         let latency = {
             // One lock for the first word and the end (which records): a
             // first word heard meanwhile is either in this latency or
@@ -364,6 +376,7 @@ impl TurnLog {
                 first_word_ms: shared.first_word_ms(&self.turn_id),
                 total_ms: self.elapsed_ms(),
             };
+            shared.measured(&self.turn_id, usage);
             shared.end(&self.turn_id, status, latency);
             latency
         };

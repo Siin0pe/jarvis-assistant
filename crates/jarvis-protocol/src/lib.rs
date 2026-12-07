@@ -32,6 +32,7 @@ pub mod chat;
 pub mod command;
 pub mod event;
 pub mod feed;
+pub mod gpu;
 pub mod history;
 pub mod ids;
 pub mod memory;
@@ -59,6 +60,7 @@ pub use chat::{
 pub use command::{Command, CommandError, CommandOutcome, CoreStatus};
 pub use event::{EVENT_TYPES, Event, EventEnvelope, HudView};
 pub use feed::Feed;
+pub use gpu::{GpuProbe, GpuSample};
 pub use history::{
     HISTORY_PAGE_MAX, HISTORY_PREVIEW_CHARS, HistoryCursor, HistoryPage, HistoryQuery, PageSize,
     SessionHead, SessionSummary,
