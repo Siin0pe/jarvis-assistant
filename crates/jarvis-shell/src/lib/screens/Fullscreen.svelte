@@ -14,6 +14,7 @@
   import Answer from "../fullscreen/answer/Answer.svelte";
   import Composer from "../fullscreen/answer/Composer.svelte";
   import Stage from "../fullscreen/FullScreen.svelte";
+  import { stageScale } from "../fullscreen/stage";
   import FunctionChips from "../fullscreen/edges/FunctionChips.svelte";
   import Header from "../fullscreen/edges/Header.svelte";
   import Telemetry from "../fullscreen/edges/Telemetry.svelte";
@@ -87,13 +88,15 @@
     if (missing) untrack(list);
   });
   const active = $derived(activeFunction(hud?.turn ?? null));
+  let height = $state(900);
+  const scale = $derived(stageScale(height));
   const showTelemetry = $derived(hud !== null && hud.settings?.showTelemetry !== false);
 </script>
 
-<div class="fullscreen">
+<div class="fullscreen" bind:clientHeight={height}>
   {#if store !== null}
     <!-- First, so the edges below paint over it. -->
-    <div class="stage"><Stage {store} /></div>
+    <div class="stage" style:transform={scale === 1 ? null : `scale(${scale})`}><Stage {store} backdrop={false} /></div>
   {/if}
 
   <Header
@@ -164,9 +167,12 @@
     );
   }
 
+  /* Shrunk from the top centre on a window lower than the mockup's, so
+     the core ends above the chips (`stage.ts`). */
   .stage {
     position: absolute;
     inset: 0;
+    transform-origin: 50% 0;
   }
 
   .content {

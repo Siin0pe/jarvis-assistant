@@ -21,12 +21,15 @@
     store,
     openedAtMs,
     sources = [],
+    backdrop = true,
   }: {
     store: HudStore;
     /** When the screen opened, on the store's clock; now when not given. */
     openedAtMs?: number;
     /** The pages read for the answer: none until the core says (JAR-170). */
     sources?: Source[];
+    /** Draws its own backdrop; off under the main window's, which has one (JAR-180). */
+    backdrop?: boolean;
   } = $props();
 
   const activity = $derived(activityRows(store.state.turn));
@@ -71,6 +74,7 @@
 
 <div
   class="screen"
+  class:bare={!backdrop}
   bind:clientWidth={width}
   style:--core-top="{LAYOUT.coreTop}px"
   style:--panel-top="{LAYOUT.panelTop}px"
@@ -118,6 +122,9 @@
       var(--color-bg) 75%
     );
     color: var(--color-text);
+  }
+  .bare {
+    background: none;
   }
   /* Centred across; its top and the panels' places come from `LAYOUT`. */
   .core {
