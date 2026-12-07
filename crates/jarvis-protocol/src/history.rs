@@ -87,8 +87,13 @@ impl PageSize {
     /// A page of `size` sessions; `None` when `size` is 0 or above
     /// [`HISTORY_PAGE_MAX`].
     #[must_use]
-    pub fn new(size: u32) -> Option<Self> {
-        (1..=HISTORY_PAGE_MAX).contains(&size).then_some(Self(size))
+    pub const fn new(size: u32) -> Option<Self> {
+        // `const`: a constant page size is checked when it is compiled.
+        if size >= 1 && size <= HISTORY_PAGE_MAX {
+            Some(Self(size))
+        } else {
+            None
+        }
     }
 
     /// The number of sessions.

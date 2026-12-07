@@ -30,6 +30,12 @@ const VARIANTS = /** @type {const} */ ([
   { suffix: ".reduced", reducedMotion: "reduce", montage: false },
 ]);
 
+/**
+ * The time zone of every capture: the demo's dates are Paris times (the
+ * history's today, `mock::history`), so a capture is the same on any machine.
+ */
+const TIME_ZONE = "Europe/Paris";
+
 /** How long a page may take to render before the bench gives up on it, in ms. */
 const RENDER_TIMEOUT_MS = 15_000;
 
@@ -55,7 +61,7 @@ try {
     const files = [];
     const urlAt = (/** @type {number} */ t) => new URL(demoPath(entry, t), base).href;
     for (const variant of VARIANTS) {
-      const context = await browser.newContext({ viewport, reducedMotion: variant.reducedMotion });
+      const context = await browser.newContext({ viewport, reducedMotion: variant.reducedMotion, timezoneId: TIME_ZONE });
       const page = await context.newPage();
       const seen = watch(page, entry.name + variant.suffix, errors);
       const still = await capture(page, urlAt(entry.t));

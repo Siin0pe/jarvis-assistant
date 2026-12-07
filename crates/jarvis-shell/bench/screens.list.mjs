@@ -333,4 +333,37 @@ export default [
     t: 2000,
     tickets: ["JAR-154"],
   })),
+  {
+    // The demo's day is 7 December 2026 in Paris (`mock::history`): the
+    // bench captures in that time zone, so today and yesterday hold.
+    name: "history",
+    title: "Historique (?demo=history), face à la planche du milieu",
+    demo: "history",
+    t: 0,
+    mockup: { board: "04-premier-lancement-historique-mises-a-jour.png", x: 0, y: 776, width: 1223, height: 764 },
+    tickets: ["JAR-156"],
+  },
+  {
+    // The list scrolls down and loads the older pages, then « build » is typed.
+    name: "history-scroll-search",
+    title: "Historique : défilement puis recherche (?demo=history)",
+    demo: "history",
+    t: 4500,
+    animation: { fromMs: 0, durationMs: 5000, fps: 15 },
+    tickets: ["JAR-156"],
+  },
+  {
+    name: "history-empty",
+    title: "Historique vide (?demo=history_empty)",
+    demo: "history_empty",
+    t: 0,
+    tickets: ["JAR-156"],
+  },
+  {
+    name: "history-unavailable",
+    title: "Historique illisible (?demo=history_unavailable)",
+    demo: "history_unavailable",
+    t: 0,
+    tickets: ["JAR-156"],
+  },
 ];

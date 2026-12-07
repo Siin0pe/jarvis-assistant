@@ -3,12 +3,15 @@
 
 import type { EventEnvelope } from "../protocol/EventEnvelope";
 
+/** The loaders of an `import.meta.glob` of JSON files, by file name without `.json`. */
+export function byName<T>(glob: Record<string, () => Promise<T>>): Map<string, () => Promise<T>> {
+  return new Map(
+    Object.entries(glob).map(([path, load]) => [path.slice(path.lastIndexOf("/") + 1, -".json".length), load]),
+  );
+}
+
 /** Each fixture's loader, by name. */
-const loaders = new Map(
-  Object.entries(
-    import.meta.glob<EventEnvelope[]>("../protocol/fixtures/*.json", { import: "default" }),
-  ).map(([path, load]) => [path.slice(path.lastIndexOf("/") + 1, -".json".length), load]),
-);
+const loaders = byName(import.meta.glob<EventEnvelope[]>("../protocol/fixtures/*.json", { import: "default" }));
 
 /** The fixtures available, by name, sorted. */
 export function fixtureNames(): string[] {

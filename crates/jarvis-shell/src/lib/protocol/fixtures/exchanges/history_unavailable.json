@@ -1,0 +1,103 @@
+{
+  "nowMs": 1796634900000,
+  "exchanges": [
+    {
+      "command": {
+        "type": "history.list",
+        "query": null,
+        "after": null,
+        "limit": 30
+      },
+      "outcome": {
+        "status": "rejected",
+        "error": {
+          "code": "history_unavailable"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.list",
+        "query": "b",
+        "after": null,
+        "limit": 30
+      },
+      "outcome": {
+        "status": "rejected",
+        "error": {
+          "code": "history_unavailable"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.list",
+        "query": "bu",
+        "after": null,
+        "limit": 30
+      },
+      "outcome": {
+        "status": "rejected",
+        "error": {
+          "code": "history_unavailable"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.list",
+        "query": "bui",
+        "after": null,
+        "limit": 30
+      },
+      "outcome": {
+        "status": "rejected",
+        "error": {
+          "code": "history_unavailable"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.list",
+        "query": "buil",
+        "after": null,
+        "limit": 30
+      },
+      "outcome": {
+        "status": "rejected",
+        "error": {
+          "code": "history_unavailable"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.list",
+        "query": "build",
+        "after": null,
+        "limit": 30
+      },
+      "outcome": {
+        "status": "rejected",
+        "error": {
+          "code": "history_unavailable"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.list",
+        "query": "xyz",
+        "after": null,
+        "limit": 30
+      },
+      "outcome": {
+        "status": "rejected",
+        "error": {
+          "code": "history_unavailable"
+        }
+      }
+    }
+  ]
+}

@@ -4,17 +4,21 @@
   // history, the orb, then full screen again; the reduced window is drawn
   // at the bottom right of a desktop, its real size. Dev only (JAR-136).
   import { onDestroy } from "svelte";
+  import type { Send } from "../bridge/send";
+  import type { Clock } from "../clock";
   import type { Screen } from "../nav/screen";
   import type { HudStore } from "../stores/hud.svelte";
   import MainWindow from "../windows/MainWindow.svelte";
   import OrbWindow from "../windows/OrbWindow.svelte";
   import type { WindowSwitch } from "../windows/switch";
   import { replayFixture } from "./fixtureReplay";
-  import { demoSend } from "./outcomes";
+  import { loadExchanges, replayed } from "./exchanges";
   import { parseDemoParams } from "./params";
 
   let reduced = $state(false);
   let store: HudStore | null = $state(null);
+  // The history opened by the stream reads the demo's recorded history.
+  let history: { send: Send; clock: Clock } | null = $state(null);
   let stop = () => {};
 
   const windows: WindowSwitch = {
@@ -27,18 +31,21 @@
 
   void (async () => {
     const params = parseDemoParams(location.search);
-    const replay = params === null ? null : await replayFixture("navigation", params);
+    if (params === null) return;
+    const [replay, set] = await Promise.all([replayFixture("navigation", params), loadExchanges("history")]);
     if (replay === null) return;
     stop = replay.stop;
+    if (set === null) return;
+    history = replayed(set);
     store = replay.store;
   })();
 
   onDestroy(() => stop());
 </script>
 
-{#if store !== null}
+{#if store !== null && history !== null}
   <div class="main" class:hidden={reduced}>
-    <MainWindow {store} send={demoSend} {windows} {screen} />
+    <MainWindow {store} send={history.send} clock={history.clock} {windows} {screen} />
   </div>
   {#if reduced}
     <div class="desktop">

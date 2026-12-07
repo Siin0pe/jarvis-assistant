@@ -37,6 +37,7 @@
     {#each SETTINGS_SECTIONS as entry (entry)}
       <button
         type="button"
+        class="side-entry"
         aria-current={entry === section ? "page" : undefined}
         onclick={() => nav.open({ name: "settings", section: entry })}
       >

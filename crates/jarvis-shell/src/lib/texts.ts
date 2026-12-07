@@ -17,6 +17,14 @@ export type BadgeState = "active" | "ready" | "waiting" | "working";
 
 /** « Web, Écran et E-mails »: names joined as French joins them. */
 const namesList = new Intl.ListFormat("fr", { type: "conjunction" });
+/** How an action of a past turn ended (`history/turns.ts`). */
+export type ActionOutcome = "done" | "agreed" | "refused" | "notDone" | "pending";
+
+/** How a past turn ended, when it did not end with its whole answer. */
+export type TurnEnd = "interrupted" | "failed" | "running";
+
+/** The locale dates and times are written in (`Intl`). */
+export const LOCALE = "fr-FR";
 
 export const texts = {
   badge: {
@@ -174,6 +182,61 @@ export const texts = {
     unfold: "Déplier",
     /** Notices past the ones shown: « 2 autres notices ». */
     more: (count: number) => (count === 1 ? "1 autre notice" : `${count} autres notices`),
+  },
+  history: {
+    search: "Chercher",
+    searchPlaceholder: "Chercher dans l'historique",
+    /** What the search covers: `history.list`'s preview, nothing more. */
+    searchScope: "Cherche dans le début de la première demande de chaque conversation.",
+    today: "Aujourd'hui",
+    yesterday: "Hier",
+    /** A day of the month as French writes it: « 1er », then « 2 ». */
+    dayOfMonth: (day: string) => (day === "1" ? "1er" : day),
+    /** A time of day, from `Intl`'s hour and minute: « 9 h 42 ». */
+    time: (hour: string, minute: string) => `${hour} h ${minute}`,
+    /** When a conversation happened: « Aujourd'hui à 9 h 42 ». */
+    when: (day: string, time: string) => `${day} à ${time}`,
+    /** The model of a profile marked local. */
+    localModel: "modèle sur cet ordinateur",
+    /** The model of a profile Jarvis no longer has, or could not read. */
+    namedModel: (name: string) => `modèle « ${name} »`,
+    loading: "Chargement de l'historique…",
+    loadingMore: "Chargement des conversations plus anciennes…",
+    empty: "Aucune conversation pour l'instant. Elles s'afficheront ici après ta première demande.",
+    noMatch: (query: string) => `Aucune première demande ne contient « ${query} ».`,
+    unavailable: "L'historique ne peut pas être lu pour l'instant.",
+    failed: "L'historique n'a pas pu être chargé.",
+    moreFailed: "Les conversations plus anciennes n'ont pas pu être chargées.",
+    retry: "Réessayer",
+    sessionLoading: "Chargement de la conversation…",
+    sessionUnknown: "Cette conversation n'existe plus.",
+    sessionFailed: "Cette conversation n'a pas pu être chargée.",
+    /** Shown beside the list when no conversation is open. */
+    pick: "Choisis une conversation à gauche pour la relire.",
+    /** The heading of a conversation whose first request is empty. */
+    untitled: "Conversation sans demande",
+    /** A call whose tool has no summary template: never its raw arguments. */
+    tool: (name: string) => `Outil « ${name} »`,
+    action: {
+      done: "",
+      agreed: ", avec ton accord",
+      refused: ", refusé",
+      notDone: ", non effectué",
+      pending: ", interrompu",
+    } satisfies Record<ActionOutcome, string>,
+    actionsLabel: "Actions faites",
+    end: {
+      interrupted: "Réponse interrompue.",
+      failed: "La réponse n'a pas abouti.",
+      running: "Réponse en cours.",
+    } satisfies Record<TurnEnd, string>,
+    /** A notice Jarvis or a plugin said, recorded as the turn's input. */
+    notice: "Annonce",
+    resume: "Reprendre la conversation",
+    export: "Exporter",
+    delete: "Supprimer",
+    /** Why the three buttons above are off, until the core has them (JAR-157). */
+    actionsMissing: "Jarvis ne sait pas encore reprendre, exporter ni supprimer une conversation.",
   },
   settings: {
     functions: "Fonctions",

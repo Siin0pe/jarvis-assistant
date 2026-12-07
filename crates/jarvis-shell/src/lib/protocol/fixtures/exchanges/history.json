@@ -1,0 +1,2220 @@
+{
+  "nowMs": 1796634900000,
+  "exchanges": [
+    {
+      "command": {
+        "type": "profile.list"
+      },
+      "outcome": {
+        "status": "profiles",
+        "profiles": [
+          {
+            "name": "standard",
+            "kind": "standard",
+            "baseUrl": "http://127.0.0.1:8080",
+            "model": "Qwen3.8-27B-Q4_K_M.gguf",
+            "mmproj": null,
+            "ctxSize": 32768,
+            "local": true
+          },
+          {
+            "name": "light",
+            "kind": "light",
+            "baseUrl": "http://127.0.0.1:8080",
+            "model": "Qwen3.8-8B-Q4_K_M.gguf",
+            "mmproj": null,
+            "ctxSize": 32768,
+            "local": true
+          }
+        ],
+        "active": "standard"
+      }
+    },
+    {
+      "command": {
+        "type": "history.list",
+        "query": null,
+        "after": null,
+        "limit": 30
+      },
+      "outcome": {
+        "status": "sessions",
+        "sessions": [
+          {
+            "id": "demo-session-00",
+            "preview": "Cherche les derniers résultats du build et résume-moi les erreurs.",
+            "turnCount": 1,
+            "createdAtMs": 1796632920000,
+            "updatedAtMs": 1796632924000
+          },
+          {
+            "id": "demo-session-01",
+            "preview": "Affiche le graphique des ventes à l'écran.",
+            "turnCount": 1,
+            "createdAtMs": 1796630220000,
+            "updatedAtMs": 1796630224000
+          },
+          {
+            "id": "demo-session-02",
+            "preview": "Rédige une relance pour un retard de livraison.",
+            "turnCount": 1,
+            "createdAtMs": 1796574000000,
+            "updatedAtMs": 1796574004000
+          },
+          {
+            "id": "demo-session-03",
+            "preview": "Quels serveurs de recherche gratuits existent ?",
+            "turnCount": 1,
+            "createdAtMs": 1796551380000,
+            "updatedAtMs": 1796551384000
+          },
+          {
+            "id": "demo-session-04",
+            "preview": "Lis-moi la météo de la semaine à Lyon.",
+            "turnCount": 1,
+            "createdAtMs": 1796544900000,
+            "updatedAtMs": 1796544904000
+          },
+          {
+            "id": "demo-session-05",
+            "preview": "Pourquoi le build de la branche principale est-il si lent ?",
+            "turnCount": 1,
+            "createdAtMs": 1796492400000,
+            "updatedAtMs": 1796492404000
+          },
+          {
+            "id": "demo-session-06",
+            "preview": "Combien de temps pour cuire des œufs mollets ?",
+            "turnCount": 1,
+            "createdAtMs": 1796482920000,
+            "updatedAtMs": 1796482924000
+          },
+          {
+            "id": "demo-session-07",
+            "preview": "Traduis « délai de livraison » en anglais.",
+            "turnCount": 1,
+            "createdAtMs": 1796463060000,
+            "updatedAtMs": 1796463064000
+          },
+          {
+            "id": "demo-session-08",
+            "preview": "Mets un minuteur de vingt minutes.",
+            "turnCount": 1,
+            "createdAtMs": 1796415120000,
+            "updatedAtMs": 1796415124000
+          },
+          {
+            "id": "demo-session-09",
+            "preview": "Résume le document ouvert en trois points.",
+            "turnCount": 1,
+            "createdAtMs": 1796392080000,
+            "updatedAtMs": 1796392084000
+          },
+          {
+            "id": "demo-session-10",
+            "preview": "Qu'est-ce qu'on a décidé à la réunion de lundi ?",
+            "turnCount": 1,
+            "createdAtMs": 1796371500000,
+            "updatedAtMs": 1796371504000
+          },
+          {
+            "id": "demo-session-11",
+            "preview": "Trouve une recette avec des poireaux et du riz.",
+            "turnCount": 1,
+            "createdAtMs": 1796322420000,
+            "updatedAtMs": 1796322424000
+          },
+          {
+            "id": "demo-session-12",
+            "preview": "Convertis 72 degrés Fahrenheit en Celsius.",
+            "turnCount": 1,
+            "createdAtMs": 1796296200000,
+            "updatedAtMs": 1796296204000
+          },
+          {
+            "id": "demo-session-13",
+            "preview": "Quels sont mes rendez-vous de demain ?",
+            "turnCount": 1,
+            "createdAtMs": 1796238180000,
+            "updatedAtMs": 1796238184000
+          },
+          {
+            "id": "demo-session-14",
+            "preview": "Explique la différence entre un thread et un processus.",
+            "turnCount": 1,
+            "createdAtMs": 1796222160000,
+            "updatedAtMs": 1796222164000
+          },
+          {
+            "id": "demo-session-15",
+            "preview": "Relance le build de la documentation.",
+            "turnCount": 1,
+            "createdAtMs": 1796143860000,
+            "updatedAtMs": 1796143864000
+          },
+          {
+            "id": "demo-session-16",
+            "preview": "Écris un message d'anniversaire pour Claire.",
+            "turnCount": 1,
+            "createdAtMs": 1796116920000,
+            "updatedAtMs": 1796116924000
+          },
+          {
+            "id": "demo-session-17",
+            "preview": "Combien de jours jusqu'à Noël ?",
+            "turnCount": 1,
+            "createdAtMs": 1796058540000,
+            "updatedAtMs": 1796058544000
+          },
+          {
+            "id": "demo-session-18",
+            "preview": "Ouvre le dossier des factures.",
+            "turnCount": 1,
+            "createdAtMs": 1796028240000,
+            "updatedAtMs": 1796028244000
+          },
+          {
+            "id": "demo-session-19",
+            "preview": "Donne-moi une idée de cadeau pour un collègue.",
+            "turnCount": 1,
+            "createdAtMs": 1795966200000,
+            "updatedAtMs": 1795966204000
+          },
+          {
+            "id": "demo-session-20",
+            "preview": "Vérifie l'orthographe de ce paragraphe.",
+            "turnCount": 1,
+            "createdAtMs": 1795949880000,
+            "updatedAtMs": 1795949884000
+          },
+          {
+            "id": "demo-session-21",
+            "preview": "Quelle heure est-il à Tokyo ?",
+            "turnCount": 1,
+            "createdAtMs": 1795889640000,
+            "updatedAtMs": 1795889644000
+          },
+          {
+            "id": "demo-session-22",
+            "preview": "Planifie ma matinée de travail.",
+            "turnCount": 1,
+            "createdAtMs": 1795852020000,
+            "updatedAtMs": 1795852024000
+          },
+          {
+            "id": "demo-session-23",
+            "preview": "Compare deux forfaits de téléphone.",
+            "turnCount": 1,
+            "createdAtMs": 1795795380000,
+            "updatedAtMs": 1795795384000
+          },
+          {
+            "id": "demo-session-24",
+            "preview": "Cherche pourquoi le build Windows échoue sur l'éditeur de liens.",
+            "turnCount": 1,
+            "createdAtMs": 1795782300000,
+            "updatedAtMs": 1795782304000
+          },
+          {
+            "id": "demo-session-25",
+            "preview": "Propose un titre pour mon article.",
+            "turnCount": 1,
+            "createdAtMs": 1795722000000,
+            "updatedAtMs": 1795722004000
+          },
+          {
+            "id": "demo-session-26",
+            "preview": "Rappelle-moi d'appeler Paul à 15 h.",
+            "turnCount": 1,
+            "createdAtMs": 1795681080000,
+            "updatedAtMs": 1795681084000
+          },
+          {
+            "id": "demo-session-27",
+            "preview": "Comment nettoyer le cache de npm ?",
+            "turnCount": 1,
+            "createdAtMs": 1795629300000,
+            "updatedAtMs": 1795629304000
+          },
+          {
+            "id": "demo-session-28",
+            "preview": "Résume l'actualité du jour.",
+            "turnCount": 1,
+            "createdAtMs": 1795612020000,
+            "updatedAtMs": 1795612024000
+          },
+          {
+            "id": "demo-session-29",
+            "preview": "Joue une musique calme.",
+            "turnCount": 1,
+            "createdAtMs": 1795552200000,
+            "updatedAtMs": 1795552204000
+          }
+        ],
+        "next": {
+          "updatedAtMs": 1795552204000,
+          "sessionId": "demo-session-29"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.list",
+        "query": null,
+        "after": {
+          "updatedAtMs": 1795552204000,
+          "sessionId": "demo-session-29"
+        },
+        "limit": 30
+      },
+      "outcome": {
+        "status": "sessions",
+        "sessions": [
+          {
+            "id": "demo-session-30",
+            "preview": "Combien fait 17 % de 2 450 ?",
+            "turnCount": 1,
+            "createdAtMs": 1795510920000,
+            "updatedAtMs": 1795510924000
+          },
+          {
+            "id": "demo-session-31",
+            "preview": "Écris un courriel pour décaler la réunion.",
+            "turnCount": 1,
+            "createdAtMs": 1795448640000,
+            "updatedAtMs": 1795448644000
+          },
+          {
+            "id": "demo-session-32",
+            "preview": "Quels fichiers ont changé hier ?",
+            "turnCount": 1,
+            "createdAtMs": 1795421520000,
+            "updatedAtMs": 1795421524000
+          },
+          {
+            "id": "demo-session-33",
+            "preview": "Lis-moi ce que j'ai noté sur le projet Atlas.",
+            "turnCount": 1,
+            "createdAtMs": 1795370460000,
+            "updatedAtMs": 1795370464000
+          },
+          {
+            "id": "demo-session-34",
+            "preview": "Donne-moi un synonyme de « rapide ».",
+            "turnCount": 1,
+            "createdAtMs": 1795257180000,
+            "updatedAtMs": 1795257184000
+          },
+          {
+            "id": "demo-session-35",
+            "preview": "Combien pèse le dossier Téléchargements ?",
+            "turnCount": 1,
+            "createdAtMs": 1795191960000,
+            "updatedAtMs": 1795191964000
+          },
+          {
+            "id": "demo-session-36",
+            "preview": "Liste les tâches de la semaine.",
+            "turnCount": 1,
+            "createdAtMs": 1795081800000,
+            "updatedAtMs": 1795081804000
+          },
+          {
+            "id": "demo-session-37",
+            "preview": "Explique ce que fait ce script.",
+            "turnCount": 1,
+            "createdAtMs": 1795011300000,
+            "updatedAtMs": 1795011304000
+          },
+          {
+            "id": "demo-session-38",
+            "preview": "Quelle est la capitale de l'Australie ?",
+            "turnCount": 1,
+            "createdAtMs": 1794904680000,
+            "updatedAtMs": 1794904684000
+          },
+          {
+            "id": "demo-session-39",
+            "preview": "Prépare la liste de courses de la semaine.",
+            "turnCount": 1,
+            "createdAtMs": 1794849600000,
+            "updatedAtMs": 1794849604000
+          },
+          {
+            "id": "demo-session-40",
+            "preview": "Comment s'écrit « rendez-vous » au pluriel ?",
+            "turnCount": 1,
+            "createdAtMs": 1794743100000,
+            "updatedAtMs": 1794743104000
+          },
+          {
+            "id": "demo-session-41",
+            "preview": "Résume le dernier courriel de Marc.",
+            "turnCount": 1,
+            "createdAtMs": 1794582300000,
+            "updatedAtMs": 1794582304000
+          },
+          {
+            "id": "demo-session-42",
+            "preview": "Calcule mon temps de trajet pour Lyon.",
+            "turnCount": 1,
+            "createdAtMs": 1794302880000,
+            "updatedAtMs": 1794302884000
+          },
+          {
+            "id": "demo-session-43",
+            "preview": "Range les captures d'écran par mois.",
+            "turnCount": 1,
+            "createdAtMs": 1793990520000,
+            "updatedAtMs": 1793990524000
+          },
+          {
+            "id": "demo-session-44",
+            "preview": "Quelle est la date de la prochaine pleine lune ?",
+            "turnCount": 1,
+            "createdAtMs": 1793365200000,
+            "updatedAtMs": 1793365204000
+          }
+        ],
+        "next": null
+      }
+    },
+    {
+      "command": {
+        "type": "history.list",
+        "query": "b",
+        "after": null,
+        "limit": 30
+      },
+      "outcome": {
+        "status": "sessions",
+        "sessions": [
+          {
+            "id": "demo-session-00",
+            "preview": "Cherche les derniers résultats du build et résume-moi les erreurs.",
+            "turnCount": 1,
+            "createdAtMs": 1796632920000,
+            "updatedAtMs": 1796632924000
+          },
+          {
+            "id": "demo-session-05",
+            "preview": "Pourquoi le build de la branche principale est-il si lent ?",
+            "turnCount": 1,
+            "createdAtMs": 1796492400000,
+            "updatedAtMs": 1796492404000
+          },
+          {
+            "id": "demo-session-06",
+            "preview": "Combien de temps pour cuire des œufs mollets ?",
+            "turnCount": 1,
+            "createdAtMs": 1796482920000,
+            "updatedAtMs": 1796482924000
+          },
+          {
+            "id": "demo-session-15",
+            "preview": "Relance le build de la documentation.",
+            "turnCount": 1,
+            "createdAtMs": 1796143860000,
+            "updatedAtMs": 1796143864000
+          },
+          {
+            "id": "demo-session-17",
+            "preview": "Combien de jours jusqu'à Noël ?",
+            "turnCount": 1,
+            "createdAtMs": 1796058540000,
+            "updatedAtMs": 1796058544000
+          },
+          {
+            "id": "demo-session-24",
+            "preview": "Cherche pourquoi le build Windows échoue sur l'éditeur de liens.",
+            "turnCount": 1,
+            "createdAtMs": 1795782300000,
+            "updatedAtMs": 1795782304000
+          },
+          {
+            "id": "demo-session-30",
+            "preview": "Combien fait 17 % de 2 450 ?",
+            "turnCount": 1,
+            "createdAtMs": 1795510920000,
+            "updatedAtMs": 1795510924000
+          },
+          {
+            "id": "demo-session-35",
+            "preview": "Combien pèse le dossier Téléchargements ?",
+            "turnCount": 1,
+            "createdAtMs": 1795191960000,
+            "updatedAtMs": 1795191964000
+          }
+        ],
+        "next": null
+      }
+    },
+    {
+      "command": {
+        "type": "history.list",
+        "query": "bu",
+        "after": null,
+        "limit": 30
+      },
+      "outcome": {
+        "status": "sessions",
+        "sessions": [
+          {
+            "id": "demo-session-00",
+            "preview": "Cherche les derniers résultats du build et résume-moi les erreurs.",
+            "turnCount": 1,
+            "createdAtMs": 1796632920000,
+            "updatedAtMs": 1796632924000
+          },
+          {
+            "id": "demo-session-05",
+            "preview": "Pourquoi le build de la branche principale est-il si lent ?",
+            "turnCount": 1,
+            "createdAtMs": 1796492400000,
+            "updatedAtMs": 1796492404000
+          },
+          {
+            "id": "demo-session-15",
+            "preview": "Relance le build de la documentation.",
+            "turnCount": 1,
+            "createdAtMs": 1796143860000,
+            "updatedAtMs": 1796143864000
+          },
+          {
+            "id": "demo-session-24",
+            "preview": "Cherche pourquoi le build Windows échoue sur l'éditeur de liens.",
+            "turnCount": 1,
+            "createdAtMs": 1795782300000,
+            "updatedAtMs": 1795782304000
+          }
+        ],
+        "next": null
+      }
+    },
+    {
+      "command": {
+        "type": "history.list",
+        "query": "bui",
+        "after": null,
+        "limit": 30
+      },
+      "outcome": {
+        "status": "sessions",
+        "sessions": [
+          {
+            "id": "demo-session-00",
+            "preview": "Cherche les derniers résultats du build et résume-moi les erreurs.",
+            "turnCount": 1,
+            "createdAtMs": 1796632920000,
+            "updatedAtMs": 1796632924000
+          },
+          {
+            "id": "demo-session-05",
+            "preview": "Pourquoi le build de la branche principale est-il si lent ?",
+            "turnCount": 1,
+            "createdAtMs": 1796492400000,
+            "updatedAtMs": 1796492404000
+          },
+          {
+            "id": "demo-session-15",
+            "preview": "Relance le build de la documentation.",
+            "turnCount": 1,
+            "createdAtMs": 1796143860000,
+            "updatedAtMs": 1796143864000
+          },
+          {
+            "id": "demo-session-24",
+            "preview": "Cherche pourquoi le build Windows échoue sur l'éditeur de liens.",
+            "turnCount": 1,
+            "createdAtMs": 1795782300000,
+            "updatedAtMs": 1795782304000
+          }
+        ],
+        "next": null
+      }
+    },
+    {
+      "command": {
+        "type": "history.list",
+        "query": "buil",
+        "after": null,
+        "limit": 30
+      },
+      "outcome": {
+        "status": "sessions",
+        "sessions": [
+          {
+            "id": "demo-session-00",
+            "preview": "Cherche les derniers résultats du build et résume-moi les erreurs.",
+            "turnCount": 1,
+            "createdAtMs": 1796632920000,
+            "updatedAtMs": 1796632924000
+          },
+          {
+            "id": "demo-session-05",
+            "preview": "Pourquoi le build de la branche principale est-il si lent ?",
+            "turnCount": 1,
+            "createdAtMs": 1796492400000,
+            "updatedAtMs": 1796492404000
+          },
+          {
+            "id": "demo-session-15",
+            "preview": "Relance le build de la documentation.",
+            "turnCount": 1,
+            "createdAtMs": 1796143860000,
+            "updatedAtMs": 1796143864000
+          },
+          {
+            "id": "demo-session-24",
+            "preview": "Cherche pourquoi le build Windows échoue sur l'éditeur de liens.",
+            "turnCount": 1,
+            "createdAtMs": 1795782300000,
+            "updatedAtMs": 1795782304000
+          }
+        ],
+        "next": null
+      }
+    },
+    {
+      "command": {
+        "type": "history.list",
+        "query": "build",
+        "after": null,
+        "limit": 30
+      },
+      "outcome": {
+        "status": "sessions",
+        "sessions": [
+          {
+            "id": "demo-session-00",
+            "preview": "Cherche les derniers résultats du build et résume-moi les erreurs.",
+            "turnCount": 1,
+            "createdAtMs": 1796632920000,
+            "updatedAtMs": 1796632924000
+          },
+          {
+            "id": "demo-session-05",
+            "preview": "Pourquoi le build de la branche principale est-il si lent ?",
+            "turnCount": 1,
+            "createdAtMs": 1796492400000,
+            "updatedAtMs": 1796492404000
+          },
+          {
+            "id": "demo-session-15",
+            "preview": "Relance le build de la documentation.",
+            "turnCount": 1,
+            "createdAtMs": 1796143860000,
+            "updatedAtMs": 1796143864000
+          },
+          {
+            "id": "demo-session-24",
+            "preview": "Cherche pourquoi le build Windows échoue sur l'éditeur de liens.",
+            "turnCount": 1,
+            "createdAtMs": 1795782300000,
+            "updatedAtMs": 1795782304000
+          }
+        ],
+        "next": null
+      }
+    },
+    {
+      "command": {
+        "type": "history.list",
+        "query": "xyz",
+        "after": null,
+        "limit": 30
+      },
+      "outcome": {
+        "status": "sessions",
+        "sessions": [],
+        "next": null
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-00"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-00",
+          "turns": [
+            {
+              "id": "demo-turn-00",
+              "sessionId": "demo-session-00",
+              "input": {
+                "source": "text",
+                "text": "Cherche les derniers résultats du build et résume-moi les erreurs."
+              },
+              "lang": "fr",
+              "output": "Le dernier build a échoué sur deux tests d'intégration, tous deux sur le délai de connexion à la base. Relancés avec 20 secondes de délai, ils passent.",
+              "status": "done",
+              "toolCalls": [
+                {
+                  "id": "demo-call-00-0",
+                  "pluginId": "builtin.files",
+                  "tool": "files.read",
+                  "arguments": {},
+                  "decision": "allow",
+                  "summary": "Lire l'état du dernier build"
+                },
+                {
+                  "id": "demo-call-00-1",
+                  "pluginId": "builtin.files",
+                  "tool": "files.read",
+                  "arguments": {},
+                  "decision": "allow",
+                  "summary": "Ouvrir logs/test.log"
+                },
+                {
+                  "id": "demo-call-00-2",
+                  "pluginId": "builtin.files",
+                  "tool": "files.read",
+                  "arguments": {},
+                  "decision": "ask",
+                  "summary": "Lancer « npm test »"
+                }
+              ],
+              "toolResults": [
+                {
+                  "callId": "demo-call-00-0",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "ok"
+                    }
+                  ],
+                  "isError": false,
+                  "undo": null
+                },
+                {
+                  "callId": "demo-call-00-1",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "ok"
+                    }
+                  ],
+                  "isError": false,
+                  "undo": null
+                },
+                {
+                  "callId": "demo-call-00-2",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "ok"
+                    }
+                  ],
+                  "isError": false,
+                  "undo": null
+                }
+              ],
+              "latency": null,
+              "startedAtMs": 1796632920000,
+              "endedAtMs": 1796632924000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1796632920000,
+          "updatedAtMs": 1796632924000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-01"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-01",
+          "turns": [
+            {
+              "id": "demo-turn-01",
+              "sessionId": "demo-session-01",
+              "input": {
+                "source": "text",
+                "text": "Affiche le graphique des ventes à l'écran."
+              },
+              "lang": "fr",
+              "output": "Voilà les ventes de l'année, mois par mois : novembre est le meilleur mois.",
+              "status": "done",
+              "toolCalls": [
+                {
+                  "id": "demo-call-01-0",
+                  "pluginId": "builtin.files",
+                  "tool": "files.read",
+                  "arguments": {},
+                  "decision": "allow",
+                  "summary": "Ouvrir ventes-2026.xlsx"
+                }
+              ],
+              "toolResults": [
+                {
+                  "callId": "demo-call-01-0",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "ok"
+                    }
+                  ],
+                  "isError": false,
+                  "undo": null
+                }
+              ],
+              "latency": null,
+              "startedAtMs": 1796630220000,
+              "endedAtMs": 1796630224000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1796630220000,
+          "updatedAtMs": 1796630224000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-02"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-02",
+          "turns": [
+            {
+              "id": "demo-turn-02",
+              "sessionId": "demo-session-02",
+              "input": {
+                "source": "text",
+                "text": "Rédige une relance pour un retard de livraison."
+              },
+              "lang": "fr",
+              "output": "Voici un brouillon poli et ferme, qui rappelle la date promise et demande une nouvelle date.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1796574000000,
+              "endedAtMs": 1796574004000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1796574000000,
+          "updatedAtMs": 1796574004000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-03"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-03",
+          "turns": [
+            {
+              "id": "demo-turn-03",
+              "sessionId": "demo-session-03",
+              "input": {
+                "source": "text",
+                "text": "Quels serveurs de recherche gratuits existent ?"
+              },
+              "lang": "fr",
+              "output": "SearXNG et YaCy se lancent sur ton ordinateur ; les deux sont libres.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1796551380000,
+              "endedAtMs": 1796551384000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1796551380000,
+          "updatedAtMs": 1796551384000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-04"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-04",
+          "turns": [
+            {
+              "id": "demo-turn-04",
+              "sessionId": "demo-session-04",
+              "input": {
+                "source": "text",
+                "text": "Lis-moi la météo de la semaine à Lyon."
+              },
+              "lang": "fr",
+              "output": "Lundi, nuageux, 6 degrés ; mardi,",
+              "status": "interrupted",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1796544900000,
+              "endedAtMs": 1796544904000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1796544900000,
+          "updatedAtMs": 1796544904000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-05"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-05",
+          "turns": [
+            {
+              "id": "demo-turn-05",
+              "sessionId": "demo-session-05",
+              "input": {
+                "source": "text",
+                "text": "Pourquoi le build de la branche principale est-il si lent ?"
+              },
+              "lang": "fr",
+              "output": "La compilation des dépendances n'est plus en cache depuis la mise à jour de la chaîne d'outils.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1796492400000,
+              "endedAtMs": 1796492404000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1796492400000,
+          "updatedAtMs": 1796492404000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-06"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-06",
+          "turns": [
+            {
+              "id": "demo-turn-06",
+              "sessionId": "demo-session-06",
+              "input": {
+                "source": "text",
+                "text": "Combien de temps pour cuire des œufs mollets ?"
+              },
+              "lang": "fr",
+              "output": "Six minutes dans l'eau bouillante, puis de l'eau froide.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1796482920000,
+              "endedAtMs": 1796482924000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1796482920000,
+          "updatedAtMs": 1796482924000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-07"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-07",
+          "turns": [
+            {
+              "id": "demo-turn-07",
+              "sessionId": "demo-session-07",
+              "input": {
+                "source": "text",
+                "text": "Traduis « délai de livraison » en anglais."
+              },
+              "lang": "fr",
+              "output": "« Delivery time », ou « lead time » dans un contexte industriel.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1796463060000,
+              "endedAtMs": 1796463064000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1796463060000,
+          "updatedAtMs": 1796463064000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-08"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-08",
+          "turns": [
+            {
+              "id": "demo-turn-08",
+              "sessionId": "demo-session-08",
+              "input": {
+                "source": "text",
+                "text": "Mets un minuteur de vingt minutes."
+              },
+              "lang": "fr",
+              "output": "Minuteur lancé : je te préviens dans vingt minutes.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1796415120000,
+              "endedAtMs": 1796415124000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1796415120000,
+          "updatedAtMs": 1796415124000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-09"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-09",
+          "turns": [
+            {
+              "id": "demo-turn-09",
+              "sessionId": "demo-session-09",
+              "input": {
+                "source": "text",
+                "text": "Résume le document ouvert en trois points."
+              },
+              "lang": "fr",
+              "output": "Le budget augmente, le calendrier glisse d'un mois, deux postes sont à pourvoir.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1796392080000,
+              "endedAtMs": 1796392084000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1796392080000,
+          "updatedAtMs": 1796392084000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-10"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-10",
+          "turns": [
+            {
+              "id": "demo-turn-10",
+              "sessionId": "demo-session-10",
+              "input": {
+                "source": "text",
+                "text": "Qu'est-ce qu'on a décidé à la réunion de lundi ?"
+              },
+              "lang": "fr",
+              "output": "De livrer la version bêta le 15 et de garder la réunion du lundi.",
+              "status": "done",
+              "toolCalls": [
+                {
+                  "id": "demo-call-10-0",
+                  "pluginId": "builtin.files",
+                  "tool": "files.read",
+                  "arguments": {},
+                  "decision": "allow",
+                  "summary": "Lire notes/réunion.md"
+                }
+              ],
+              "toolResults": [
+                {
+                  "callId": "demo-call-10-0",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "ok"
+                    }
+                  ],
+                  "isError": false,
+                  "undo": null
+                }
+              ],
+              "latency": null,
+              "startedAtMs": 1796371500000,
+              "endedAtMs": 1796371504000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1796371500000,
+          "updatedAtMs": 1796371504000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-11"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-11",
+          "turns": [
+            {
+              "id": "demo-turn-11",
+              "sessionId": "demo-session-11",
+              "input": {
+                "source": "text",
+                "text": "Trouve une recette avec des poireaux et du riz."
+              },
+              "lang": "fr",
+              "output": "Un risotto aux poireaux : 300 g de riz, trois poireaux, un bouillon de légumes.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1796322420000,
+              "endedAtMs": 1796322424000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1796322420000,
+          "updatedAtMs": 1796322424000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-12"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-12",
+          "turns": [
+            {
+              "id": "demo-turn-12",
+              "sessionId": "demo-session-12",
+              "input": {
+                "source": "text",
+                "text": "Convertis 72 degrés Fahrenheit en Celsius."
+              },
+              "lang": "fr",
+              "output": "72 °F font environ 22 °C.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1796296200000,
+              "endedAtMs": 1796296204000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1796296200000,
+          "updatedAtMs": 1796296204000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-13"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-13",
+          "turns": [
+            {
+              "id": "demo-turn-13",
+              "sessionId": "demo-session-13",
+              "input": {
+                "source": "text",
+                "text": "Quels sont mes rendez-vous de demain ?"
+              },
+              "lang": "fr",
+              "output": "Je ne vois pas ton agenda : ce plugin n'est pas installé.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1796238180000,
+              "endedAtMs": 1796238184000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1796238180000,
+          "updatedAtMs": 1796238184000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-14"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-14",
+          "turns": [
+            {
+              "id": "demo-turn-14",
+              "sessionId": "demo-session-14",
+              "input": {
+                "source": "text",
+                "text": "Explique la différence entre un thread et un processus."
+              },
+              "lang": "fr",
+              "output": "Un processus a sa propre mémoire ; ses threads la partagent.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1796222160000,
+              "endedAtMs": 1796222164000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1796222160000,
+          "updatedAtMs": 1796222164000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-15"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-15",
+          "turns": [
+            {
+              "id": "demo-turn-15",
+              "sessionId": "demo-session-15",
+              "input": {
+                "source": "text",
+                "text": "Relance le build de la documentation."
+              },
+              "lang": "fr",
+              "output": "Fait : la documentation se construit sans avertissement.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1796143860000,
+              "endedAtMs": 1796143864000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1796143860000,
+          "updatedAtMs": 1796143864000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-16"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-16",
+          "turns": [
+            {
+              "id": "demo-turn-16",
+              "sessionId": "demo-session-16",
+              "input": {
+                "source": "text",
+                "text": "Écris un message d'anniversaire pour Claire."
+              },
+              "lang": "fr",
+              "output": "Joyeux anniversaire, Claire ! Que cette année t'apporte de beaux projets.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1796116920000,
+              "endedAtMs": 1796116924000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1796116920000,
+          "updatedAtMs": 1796116924000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-17"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-17",
+          "turns": [
+            {
+              "id": "demo-turn-17",
+              "sessionId": "demo-session-17",
+              "input": {
+                "source": "text",
+                "text": "Combien de jours jusqu'à Noël ?"
+              },
+              "lang": "fr",
+              "output": "Dix-huit jours.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1796058540000,
+              "endedAtMs": 1796058544000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1796058540000,
+          "updatedAtMs": 1796058544000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-18"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-18",
+          "turns": [
+            {
+              "id": "demo-turn-18",
+              "sessionId": "demo-session-18",
+              "input": {
+                "source": "text",
+                "text": "Ouvre le dossier des factures."
+              },
+              "lang": "fr",
+              "output": "Le dossier des factures est ouvert.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1796028240000,
+              "endedAtMs": 1796028244000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1796028240000,
+          "updatedAtMs": 1796028244000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-19"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-19",
+          "turns": [
+            {
+              "id": "demo-turn-19",
+              "sessionId": "demo-session-19",
+              "input": {
+                "source": "text",
+                "text": "Donne-moi une idée de cadeau pour un collègue."
+              },
+              "lang": "fr",
+              "output": "Un bon carnet et un stylo, ou un livre qu'il cite souvent.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1795966200000,
+              "endedAtMs": 1795966204000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1795966200000,
+          "updatedAtMs": 1795966204000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-20"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-20",
+          "turns": [
+            {
+              "id": "demo-turn-20",
+              "sessionId": "demo-session-20",
+              "input": {
+                "source": "text",
+                "text": "Vérifie l'orthographe de ce paragraphe."
+              },
+              "lang": "fr",
+              "output": "Deux accords à corriger : « les données reçues », « elle s'est rendu compte ».",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1795949880000,
+              "endedAtMs": 1795949884000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1795949880000,
+          "updatedAtMs": 1795949884000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-21"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-21",
+          "turns": [
+            {
+              "id": "demo-turn-21",
+              "sessionId": "demo-session-21",
+              "input": {
+                "source": "text",
+                "text": "Quelle heure est-il à Tokyo ?"
+              },
+              "lang": "fr",
+              "output": "Il est 3 h 14 du matin à Tokyo.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1795889640000,
+              "endedAtMs": 1795889644000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1795889640000,
+          "updatedAtMs": 1795889644000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-22"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-22",
+          "turns": [
+            {
+              "id": "demo-turn-22",
+              "sessionId": "demo-session-22",
+              "input": {
+                "source": "text",
+                "text": "Planifie ma matinée de travail."
+              },
+              "lang": "fr",
+              "output": "Mails jusqu'à 9 h 30, la revue de code ensuite, la réunion à 11 h.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1795852020000,
+              "endedAtMs": 1795852024000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1795852020000,
+          "updatedAtMs": 1795852024000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-23"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-23",
+          "turns": [
+            {
+              "id": "demo-turn-23",
+              "sessionId": "demo-session-23",
+              "input": {
+                "source": "text",
+                "text": "Compare deux forfaits de téléphone."
+              },
+              "lang": "fr",
+              "output": "Le second coûte 4 € de plus pour 80 Go de plus : rentable si tu dépasses 20 Go.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1795795380000,
+              "endedAtMs": 1795795384000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1795795380000,
+          "updatedAtMs": 1795795384000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-24"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-24",
+          "turns": [
+            {
+              "id": "demo-turn-24",
+              "sessionId": "demo-session-24",
+              "input": {
+                "source": "text",
+                "text": "Cherche pourquoi le build Windows échoue sur l'éditeur de liens."
+              },
+              "lang": "fr",
+              "output": "Une bibliothèque est liée avec un autre runtime C : l'avertissement LNK4098 le dit.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1795782300000,
+              "endedAtMs": 1795782304000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1795782300000,
+          "updatedAtMs": 1795782304000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-25"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-25",
+          "turns": [
+            {
+              "id": "demo-turn-25",
+              "sessionId": "demo-session-25",
+              "input": {
+                "source": "text",
+                "text": "Propose un titre pour mon article."
+              },
+              "lang": "fr",
+              "output": "« Un assistant qui reste chez vous ».",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1795722000000,
+              "endedAtMs": 1795722004000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1795722000000,
+          "updatedAtMs": 1795722004000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-26"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-26",
+          "turns": [
+            {
+              "id": "demo-turn-26",
+              "sessionId": "demo-session-26",
+              "input": {
+                "source": "text",
+                "text": "Rappelle-moi d'appeler Paul à 15 h."
+              },
+              "lang": "fr",
+              "output": "C'est noté : je te le rappelle à 15 h.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1795681080000,
+              "endedAtMs": 1795681084000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1795681080000,
+          "updatedAtMs": 1795681084000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-27"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-27",
+          "turns": [
+            {
+              "id": "demo-turn-27",
+              "sessionId": "demo-session-27",
+              "input": {
+                "source": "text",
+                "text": "Comment nettoyer le cache de npm ?"
+              },
+              "lang": "fr",
+              "output": "npm cache clean --force, puis npm install.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1795629300000,
+              "endedAtMs": 1795629304000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1795629300000,
+          "updatedAtMs": 1795629304000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-28"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-28",
+          "turns": [
+            {
+              "id": "demo-turn-28",
+              "sessionId": "demo-session-28",
+              "input": {
+                "source": "text",
+                "text": "Résume l'actualité du jour."
+              },
+              "lang": "fr",
+              "output": "Je n'ai pas accès à internet : je ne peux pas lire l'actualité.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1795612020000,
+              "endedAtMs": 1795612024000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1795612020000,
+          "updatedAtMs": 1795612024000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-29"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-29",
+          "turns": [
+            {
+              "id": "demo-turn-29",
+              "sessionId": "demo-session-29",
+              "input": {
+                "source": "text",
+                "text": "Joue une musique calme."
+              },
+              "lang": "fr",
+              "output": "Je ne peux pas encore lancer de musique.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1795552200000,
+              "endedAtMs": 1795552204000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1795552200000,
+          "updatedAtMs": 1795552204000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-30"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-30",
+          "turns": [
+            {
+              "id": "demo-turn-30",
+              "sessionId": "demo-session-30",
+              "input": {
+                "source": "text",
+                "text": "Combien fait 17 % de 2 450 ?"
+              },
+              "lang": "fr",
+              "output": "416,50.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1795510920000,
+              "endedAtMs": 1795510924000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1795510920000,
+          "updatedAtMs": 1795510924000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-31"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-31",
+          "turns": [
+            {
+              "id": "demo-turn-31",
+              "sessionId": "demo-session-31",
+              "input": {
+                "source": "text",
+                "text": "Écris un courriel pour décaler la réunion."
+              },
+              "lang": "fr",
+              "output": "Voici un message court qui propose jeudi ou vendredi matin.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1795448640000,
+              "endedAtMs": 1795448644000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1795448640000,
+          "updatedAtMs": 1795448644000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-32"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-32",
+          "turns": [
+            {
+              "id": "demo-turn-32",
+              "sessionId": "demo-session-32",
+              "input": {
+                "source": "text",
+                "text": "Quels fichiers ont changé hier ?"
+              },
+              "lang": "fr",
+              "output": "Trois fichiers du dossier src ont changé.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1795421520000,
+              "endedAtMs": 1795421524000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1795421520000,
+          "updatedAtMs": 1795421524000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-33"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-33",
+          "turns": [
+            {
+              "id": "demo-turn-33",
+              "sessionId": "demo-session-33",
+              "input": {
+                "source": "text",
+                "text": "Lis-moi ce que j'ai noté sur le projet Atlas."
+              },
+              "lang": "fr",
+              "output": "Tu as noté de vérifier le budget et d'appeler le fournisseur.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1795370460000,
+              "endedAtMs": 1795370464000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1795370460000,
+          "updatedAtMs": 1795370464000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-34"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-34",
+          "turns": [
+            {
+              "id": "demo-turn-34",
+              "sessionId": "demo-session-34",
+              "input": {
+                "source": "text",
+                "text": "Donne-moi un synonyme de « rapide »."
+              },
+              "lang": "fr",
+              "output": "Prompt, vif, expéditif.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1795257180000,
+              "endedAtMs": 1795257184000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1795257180000,
+          "updatedAtMs": 1795257184000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-35"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-35",
+          "turns": [
+            {
+              "id": "demo-turn-35",
+              "sessionId": "demo-session-35",
+              "input": {
+                "source": "text",
+                "text": "Combien pèse le dossier Téléchargements ?"
+              },
+              "lang": "fr",
+              "output": "12,4 Go, dont 9 Go de vidéos.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1795191960000,
+              "endedAtMs": 1795191964000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1795191960000,
+          "updatedAtMs": 1795191964000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-36"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-36",
+          "turns": [
+            {
+              "id": "demo-turn-36",
+              "sessionId": "demo-session-36",
+              "input": {
+                "source": "text",
+                "text": "Liste les tâches de la semaine."
+              },
+              "lang": "fr",
+              "output": "Cinq tâches : deux pour lundi, trois pour jeudi.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1795081800000,
+              "endedAtMs": 1795081804000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1795081800000,
+          "updatedAtMs": 1795081804000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-37"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-37",
+          "turns": [
+            {
+              "id": "demo-turn-37",
+              "sessionId": "demo-session-37",
+              "input": {
+                "source": "text",
+                "text": "Explique ce que fait ce script."
+              },
+              "lang": "fr",
+              "output": "Il copie chaque nuit le dossier Documents sur le disque externe.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1795011300000,
+              "endedAtMs": 1795011304000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1795011300000,
+          "updatedAtMs": 1795011304000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-38"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-38",
+          "turns": [
+            {
+              "id": "demo-turn-38",
+              "sessionId": "demo-session-38",
+              "input": {
+                "source": "text",
+                "text": "Quelle est la capitale de l'Australie ?"
+              },
+              "lang": "fr",
+              "output": "Canberra.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1794904680000,
+              "endedAtMs": 1794904684000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1794904680000,
+          "updatedAtMs": 1794904684000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-39"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-39",
+          "turns": [
+            {
+              "id": "demo-turn-39",
+              "sessionId": "demo-session-39",
+              "input": {
+                "source": "text",
+                "text": "Prépare la liste de courses de la semaine."
+              },
+              "lang": "fr",
+              "output": "Pâtes, riz, poireaux, œufs, lait, pommes et café.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1794849600000,
+              "endedAtMs": 1794849604000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1794849600000,
+          "updatedAtMs": 1794849604000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-40"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-40",
+          "turns": [
+            {
+              "id": "demo-turn-40",
+              "sessionId": "demo-session-40",
+              "input": {
+                "source": "text",
+                "text": "Comment s'écrit « rendez-vous » au pluriel ?"
+              },
+              "lang": "fr",
+              "output": "Il ne change pas : des rendez-vous.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1794743100000,
+              "endedAtMs": 1794743104000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1794743100000,
+          "updatedAtMs": 1794743104000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-41"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-41",
+          "turns": [
+            {
+              "id": "demo-turn-41",
+              "sessionId": "demo-session-41",
+              "input": {
+                "source": "text",
+                "text": "Résume le dernier courriel de Marc."
+              },
+              "lang": "fr",
+              "output": "Marc confirme la livraison pour vendredi.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1794582300000,
+              "endedAtMs": 1794582304000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1794582300000,
+          "updatedAtMs": 1794582304000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-42"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-42",
+          "turns": [
+            {
+              "id": "demo-turn-42",
+              "sessionId": "demo-session-42",
+              "input": {
+                "source": "text",
+                "text": "Calcule mon temps de trajet pour Lyon."
+              },
+              "lang": "fr",
+              "output": "Environ deux heures en train depuis Paris.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1794302880000,
+              "endedAtMs": 1794302884000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1794302880000,
+          "updatedAtMs": 1794302884000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-43"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-43",
+          "turns": [
+            {
+              "id": "demo-turn-43",
+              "sessionId": "demo-session-43",
+              "input": {
+                "source": "text",
+                "text": "Range les captures d'écran par mois."
+              },
+              "lang": "fr",
+              "output": "Fait : 214 captures rangées dans douze dossiers.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1793990520000,
+              "endedAtMs": 1793990524000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1793990520000,
+          "updatedAtMs": 1793990524000
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.get",
+        "sessionId": "demo-session-44"
+      },
+      "outcome": {
+        "status": "session",
+        "session": {
+          "id": "demo-session-44",
+          "turns": [
+            {
+              "id": "demo-turn-44",
+              "sessionId": "demo-session-44",
+              "input": {
+                "source": "text",
+                "text": "Quelle est la date de la prochaine pleine lune ?"
+              },
+              "lang": "fr",
+              "output": "Le 24 décembre.",
+              "status": "done",
+              "toolCalls": [],
+              "toolResults": [],
+              "latency": null,
+              "startedAtMs": 1793365200000,
+              "endedAtMs": 1793365204000
+            }
+          ],
+          "profile": "standard",
+          "createdAtMs": 1793365200000,
+          "updatedAtMs": 1793365204000
+        }
+      }
+    }
+  ]
+}
