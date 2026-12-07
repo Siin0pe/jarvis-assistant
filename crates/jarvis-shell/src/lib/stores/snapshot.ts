@@ -6,6 +6,7 @@ import type { PermissionRequest } from "../protocol/PermissionRequest";
 import type { Session } from "../protocol/Session";
 import type { Turn } from "../protocol/Turn";
 import type { TurnId } from "../protocol/TurnId";
+import { addDelta, emptyAnswer, type Answer } from "./answer";
 import type { HudState, ToolStep, TurnView } from "./hud";
 import type { Snapshot } from "./source";
 
@@ -53,6 +54,7 @@ function turnShown(
     id: turn.id,
     input: turn.input,
     text: turn.output,
+    answer: answerOf(turn.output, tsMs),
     status: permission === null ? turn.status : "waiting_permission",
     working: false,
     // The history keeps no order between the text and the work: a card open
@@ -74,6 +76,13 @@ function turnShown(
     decision: null,
     decidedAtMs: null,
   };
+}
+
+/** The answer the snapshot holds, its words all known at the snapshot's time. */
+function answerOf(text: string, tsMs: number): Answer {
+  const answer = emptyAnswer();
+  if (text !== "") addDelta(answer, text, tsMs);
+  return answer;
 }
 
 function stepsOf(turn: Turn): ToolStep[] {
