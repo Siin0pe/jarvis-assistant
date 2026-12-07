@@ -16,6 +16,8 @@ use anyhow::Context as _;
 use jarvis_voice::{OpenWakeWord, WakeModel, WakeSensitivity, WakeStage};
 use serde::{Deserialize, Serialize};
 
+use super::openwakeword::Oww;
+
 /// The thresholds `train.py` reports (`THRESHOLDS`).
 pub const THRESHOLDS: [f64; 10] = [0.3, 0.5, 0.7, 0.8, 0.9, 0.95, 0.98, 0.99, 0.995, 0.999];
 
@@ -82,6 +84,55 @@ pub struct TakesReport {
     pub thresholds: Vec<TakesRow>,
     /// At the default setting (`WakeSensitivity::default`), for this stage.
     pub default_setting: TakesRow,
+}
+
+/// Arguments of `jarvis-bench chain takes`.
+#[derive(Debug, clap::Args)]
+pub struct TakesArgs {
+    /// `takes.jsonl` of `personal`; its `eval_file` paths are read from its
+    /// folder.
+    #[arg(long)]
+    takes: PathBuf,
+    /// A models folder holding `jarvis-wakeword-features/` and
+    /// `jarvis-wakeword/`.
+    #[arg(long)]
+    wake_models: PathBuf,
+    /// A folder holding the user's `jarvis-verifier.onnx`.
+    #[arg(long)]
+    wake_verifier: Option<PathBuf>,
+    /// Folder of the reports.
+    #[arg(long)]
+    out: PathBuf,
+}
+
+/// Runs `jarvis-bench chain takes`.
+///
+/// # Errors
+///
+/// When a model, the list or a clip cannot be read, or a report cannot be
+/// written.
+pub fn run(args: &TakesArgs) -> anyhow::Result<()> {
+    let files = Oww::files(&args.wake_models, args.wake_verifier.as_deref());
+    let info = Oww::info(&files);
+    if let Some(path) = files.verifier.as_ref().filter(|path| !path.is_file()) {
+        anyhow::bail!("no verifier at {}", path.display());
+    }
+    let mut model = OpenWakeWord::open(&files)?;
+    let report = measure(&mut model, &args.takes, info.model)?;
+    std::fs::create_dir_all(&args.out)
+        .with_context(|| format!("reports folder {}", args.out.display()))?;
+    let name = if report.verified {
+        "takes-verified"
+    } else {
+        "takes-model"
+    };
+    let json = args.out.join(format!("{name}.json"));
+    std::fs::write(&json, serde_json::to_string_pretty(&report)?)
+        .with_context(|| format!("report {}", json.display()))?;
+    let md = args.out.join(format!("{name}.md"));
+    std::fs::write(&md, markdown(&report)).with_context(|| format!("report {}", md.display()))?;
+    tracing::info!(report = %md.display(), "takes measured");
+    Ok(())
 }
 
 /// Scores of each held-out take.

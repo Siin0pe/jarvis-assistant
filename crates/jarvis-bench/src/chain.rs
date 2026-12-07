@@ -77,26 +77,7 @@ enum ChainCommand {
     Stop(StopArgs),
     /// The wake word on the held-out takes of `scripts/wakeword`'s
     /// `personal`: recall, close words and room false wakes per threshold.
-    Takes(TakesArgs),
-}
-
-/// Arguments of `jarvis-bench chain takes`.
-#[derive(Debug, clap::Args)]
-struct TakesArgs {
-    /// `takes.jsonl` of `personal`; its `eval_file` paths are read from its
-    /// folder.
-    #[arg(long)]
-    takes: PathBuf,
-    /// A models folder holding `jarvis-wakeword-features/` and
-    /// `jarvis-wakeword/`.
-    #[arg(long)]
-    wake_models: PathBuf,
-    /// A folder holding the user's `jarvis-verifier.onnx`.
-    #[arg(long)]
-    wake_verifier: Option<PathBuf>,
-    /// Folder of the reports.
-    #[arg(long)]
-    out: PathBuf,
+    Takes(takes::TakesArgs),
 }
 
 /// The background load of a measure.
@@ -207,33 +188,8 @@ pub fn run(args: &ChainArgs) -> anyhow::Result<()> {
     match &args.command {
         ChainCommand::Idle(args) => idle(args),
         ChainCommand::Stop(args) => stop_command(args),
-        ChainCommand::Takes(args) => takes_command(args),
+        ChainCommand::Takes(args) => takes::run(args),
     }
-}
-
-fn takes_command(args: &TakesArgs) -> anyhow::Result<()> {
-    let files = Oww::files(&args.wake_models, args.wake_verifier.as_deref());
-    let info = Oww::info(&files);
-    if let Some(path) = files.verifier.as_ref().filter(|path| !path.is_file()) {
-        anyhow::bail!("no verifier at {}", path.display());
-    }
-    let mut model = jarvis_voice::OpenWakeWord::open(&files)?;
-    let report = takes::measure(&mut model, &args.takes, info.model)?;
-    std::fs::create_dir_all(&args.out)
-        .with_context(|| format!("reports folder {}", args.out.display()))?;
-    let name = if report.verified {
-        "takes-verified"
-    } else {
-        "takes-model"
-    };
-    let json = args.out.join(format!("{name}.json"));
-    std::fs::write(&json, serde_json::to_string_pretty(&report)?)
-        .with_context(|| format!("report {}", json.display()))?;
-    let md = args.out.join(format!("{name}.md"));
-    std::fs::write(&md, takes::markdown(&report))
-        .with_context(|| format!("report {}", md.display()))?;
-    tracing::info!(report = %md.display(), "takes measured");
-    Ok(())
 }
 
 fn idle(args: &IdleArgs) -> anyhow::Result<()> {
