@@ -35,6 +35,13 @@
   let view: View | null = $state(null);
   let live: HudStore | null = $state(null);
   let feedError: string | null = $state(null);
+  // A feed error stays shown until the core's next event is applied: the
+  // feed goes on after a message it could not apply.
+  $effect(() => {
+    void live?.state.seq;
+    feedError = null;
+  });
+
   let Bridge: Component<{ store: HudStore; send: typeof send; error: string | null }> | null = $state(null);
 
   $effect(() => {
