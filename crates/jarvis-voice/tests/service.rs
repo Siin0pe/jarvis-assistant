@@ -81,6 +81,51 @@ async fn no_microphone_is_no_device_and_the_answers_are_still_spoken() {
         .unwrap();
 }
 
+/// The recognizer loads first on the listening thread (Nemotron: 17.5 s
+/// on the reference machine). The recette on the real models found the
+/// voice `ready` and the microphone open while it loaded, nothing reading
+/// the microphone: the first request was lost (JAR-139). The start now
+/// waits for the load, then opens the microphone; the voice speaks
+/// meanwhile.
+#[tokio::test]
+async fn the_voice_is_ready_once_the_recognizer_has_loaded_and_speaks_meanwhile() {
+    let parts = FakeParts::new(Start::Works, Start::Works);
+    let gate = Arc::clone(&parts.load_gate);
+    let loading = Arc::clone(&parts.loading);
+    let microphone = Arc::clone(&parts.microphone);
+    let voice = Arc::new(VoiceServiceClient::new(Arc::new(parts)));
+    let held = gate.lock();
+    let starting = {
+        let voice = Arc::clone(&voice);
+        tokio::spawn(async move { voice.start(&CoreSettings::default()).await })
+    };
+    tokio::time::timeout(fakes::PATIENCE, async {
+        while !loading.load(Ordering::SeqCst) {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("the recognizer never started loading");
+    tokio::time::sleep(Duration::from_millis(50)).await;
+
+    assert!(
+        !starting.is_finished(),
+        "ready before the recognizer loaded"
+    );
+    assert!(
+        microphone.sink.lock().is_none(),
+        "the microphone opened before anything reads it"
+    );
+    voice
+        .speak("Bonjour.".to_owned(), TurnId::new("t1"), Lang::Fr)
+        .await
+        .unwrap();
+
+    drop(held);
+    assert_eq!(starting.await.unwrap(), VoiceHealth::Ready);
+    assert!(microphone.sink.lock().is_some(), "the microphone is open");
+}
+
 #[tokio::test]
 async fn a_sentence_before_the_start_is_refused_as_starting() {
     let voice = VoiceServiceClient::new(Arc::new(FakeParts::new(Start::Works, Start::Works)));

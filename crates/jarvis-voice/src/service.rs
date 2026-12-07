@@ -267,6 +267,21 @@ fn open(
         Ok((speaker, switch, reader)) => (Ok((speaker, switch)), Some(reader)),
         Err(error) => (Err(error), None),
     };
+    // The voice speaks while the recognizer loads (JAR-139): a typed
+    // request is answered aloud meanwhile.
+    {
+        let mut state = state.lock();
+        state.speech = Some(match speech {
+            Ok((speaker, switch)) => {
+                state.switch = switch.map(Arc::new);
+                Ok(Arc::new(speaker))
+            }
+            Err(error) => {
+                tracing::warn!(%error, "speech synthesis did not start");
+                Err(error.to_string())
+            }
+        });
+    }
     let listening = parts.listening(sensitivity).and_then(|listening| {
         Listening::start(
             listening,
@@ -286,16 +301,6 @@ fn open(
     };
 
     let mut state = state.lock();
-    state.speech = Some(match speech {
-        Ok((speaker, switch)) => {
-            state.switch = switch.map(Arc::new);
-            Ok(Arc::new(speaker))
-        }
-        Err(error) => {
-            tracing::warn!(%error, "speech synthesis did not start");
-            Err(error.to_string())
-        }
-    });
     match listening {
         Ok((listening, _)) => {
             catch_up(&state, &wanted, &listening);

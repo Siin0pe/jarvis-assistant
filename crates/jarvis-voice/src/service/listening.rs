@@ -109,10 +109,11 @@ pub(super) struct Start {
 }
 
 impl Listening {
-    /// Opens the microphone, unless muted, then starts the thread, with
-    /// or without a microphone: a missing one comes back as the error
-    /// beside the thread, and a later command (a mode, a device) opens it
-    /// again.
+    /// Starts the thread, which loads the recognizer, then opens the
+    /// microphone, unless muted; returns once it did, so the voice is
+    /// `ready` only when Jarvis hears. With or without a microphone: a
+    /// missing one comes back as the error beside the thread, and a later
+    /// command (a mode, a device) opens it again.
     pub(super) fn start(
         parts: ListeningParts,
         start: Start,
@@ -132,17 +133,6 @@ impl Listening {
             listen: wanted.listen,
             pressed: false,
         };
-        let (capture, missing) = if gate.mode == VoiceMode::Muted {
-            (None, None)
-        } else {
-            match AudioCapture::start(
-                parts.audio.as_ref(),
-                &capture_settings(wanted.device.clone()),
-            ) {
-                Ok(capture) => (Some(capture), None),
-                Err(error) => (None, Some(error)),
-            }
-        };
         let canceller = reference.map(|reference| {
             let mut canceller =
                 EchoCanceller::new(reference, &CancellerSettings { tail: ECHO_TAIL });
@@ -155,6 +145,11 @@ impl Listening {
         let meter = levels.input_meter();
         let recognizer = parts.recognizer;
         let lang = wanted.lang;
+        // The microphone opens once the recognizer has loaded (Nemotron:
+        // 17.5 s on the reference machine), and the start waits for it:
+        // opened before, nothing read it meanwhile and the first request
+        // was lost while `voice.health` said `ready` (JAR-139).
+        let (opened, open) = std::sync::mpsc::sync_channel(1);
         std::thread::Builder::new()
             .name("jarvis-listen".to_owned())
             .spawn(move || {
@@ -162,7 +157,7 @@ impl Listening {
                 let mut thread = Thread {
                     audio,
                     device,
-                    capture,
+                    capture: None,
                     canceller,
                     detector,
                     hearing: None,
@@ -178,9 +173,16 @@ impl Listening {
                     Some(Err(reason)) => thread.report(VoiceHealth::Failed { reason }),
                     None => {}
                 }
+                let missing = thread.open_first();
+                if opened.send(missing).is_err() {
+                    tracing::debug!("the voice start stopped waiting for the microphone");
+                }
                 thread.run(&received);
             })
             .map_err(|error| VoiceStartError::Thread(error.to_string()))?;
+        let missing = open.recv().map_err(|_thread_ended| {
+            VoiceStartError::Thread("the listening thread ended while it started".to_owned())
+        })?;
         Ok((
             Self {
                 commands,
@@ -238,6 +240,21 @@ struct Thread {
 }
 
 impl Thread {
+    /// Opens the microphone at start, unless muted: the error of a missing
+    /// one goes back to the start, which reports it.
+    fn open_first(&mut self) -> Option<CaptureError> {
+        if self.gate.mode == VoiceMode::Muted {
+            return None;
+        }
+        match AudioCapture::start(self.audio.as_ref(), &capture_settings(self.device.clone())) {
+            Ok(capture) => {
+                self.capture = Some(capture);
+                None
+            }
+            Err(error) => Some(error),
+        }
+    }
+
     fn run(&mut self, commands: &Receiver<Command>) {
         // Jarvis may have spoken while the recognizer loaded.
         self.restart_canceller();
