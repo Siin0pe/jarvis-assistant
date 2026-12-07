@@ -238,7 +238,7 @@ pub fn failed_turn() -> Vec<EventEnvelope> {
                 },
             },
         )
-        .global(
+        .after(
             900,
             Event::ModelHealth {
                 health: ModelHealth::Down {
@@ -258,13 +258,13 @@ pub fn failed_turn() -> Vec<EventEnvelope> {
                 error: Some("Le modèle s'est arrêté. Redémarrage en cours.".into()),
             },
         )
-        .global(
+        .after(
             100,
             Event::ModelHealth {
                 health: ModelHealth::Starting,
             },
         )
-        .global(
+        .after(
             40_000,
             Event::ModelHealth {
                 health: ModelHealth::Ready,

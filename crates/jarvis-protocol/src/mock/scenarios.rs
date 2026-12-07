@@ -54,10 +54,13 @@ mod tests {
         }
     }
 
-    /// The core stamps no turn on health, listening and level events: a
-    /// fixture that did would show the HUD a stream the core never sends.
+    /// The core publishes these with no turn id (`publish(None, …)` in
+    /// `jarvis-core`'s `orchestrator.rs`, `orchestrator/voice.rs`,
+    /// `listen.rs`, `profiles.rs`, `orchestrator/settings.rs`, and the
+    /// shell's `shortcuts.rs`): a fixture that stamped one would show the
+    /// HUD a stream the core never sends.
     #[test]
-    fn events_outside_a_turn_carry_no_turn_id() {
+    fn events_the_core_sends_outside_a_turn_carry_no_turn_id() {
         use crate::event::Event;
         for (name, events) in super::all() {
             for envelope in events {
@@ -65,8 +68,10 @@ mod tests {
                     envelope.event,
                     Event::ModelHealth { .. }
                         | Event::VoiceHealth { .. }
-                        | Event::VoiceLevel { .. }
-                        | Event::TelemetryTick { .. }
+                        | Event::ListenState { .. }
+                        | Event::ProfileChanged { .. }
+                        | Event::VoiceOutput { .. }
+                        | Event::ShortcutsState { .. }
                 ) {
                     assert_eq!(envelope.turn_id, None, "{name}: seq {}", envelope.seq);
                 }

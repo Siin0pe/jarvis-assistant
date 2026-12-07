@@ -4,10 +4,12 @@
   import type { Component } from "svelte";
   import type { HudStore } from "./lib/stores/hud.svelte";
 
-  let store: HudStore | null = $state(null);
-  let page: Component | null = $state(null);
-  let error: string | null = $state(null);
-  let StateView: Component<{ store: HudStore }> | null = $state(null);
+  type View =
+    | { kind: "page"; page: Component }
+    | { kind: "replay"; store: HudStore; StateView: Component<{ store: HudStore }> }
+    | { kind: "error"; message: string };
+
+  let view: View | null = $state(null);
 
   $effect(() => {
     // `import.meta.env.DEV` is `false` in a production build: Vite drops
@@ -19,21 +21,16 @@
       const { parseDemoParams } = await import("./lib/demo/params");
       const params = parseDemoParams(location.search);
       if (params === null) return;
-      const { startDemo } = await import("./lib/demo/start");
+      const [{ startDemo }, { default: StateView }] = await Promise.all([
+        import("./lib/demo/start"),
+        import("./lib/demo/StateView.svelte"),
+      ]);
       const demo = await startDemo(params);
-      if (closed) {
-        if (demo.kind === "replay") demo.stop();
-        return;
-      }
-      if (demo.kind === "page") {
-        page = demo.page;
-        return;
-      }
-      stop = demo.stop;
-      StateView = (await import("./lib/demo/StateView.svelte")).default;
-      store = demo.store;
+      if (demo.kind === "replay") stop = demo.stop;
+      if (closed) return stop();
+      view = demo.kind === "page" ? demo : { kind: "replay", store: demo.store, StateView };
     })().catch((e: unknown) => {
-      error = e instanceof Error ? e.message : String(e);
+      view = { kind: "error", message: e instanceof Error ? e.message : String(e) };
     });
     return () => {
       closed = true;
@@ -43,13 +40,12 @@
 </script>
 
 <main>
-  {#if error !== null}
-    <p role="alert">{error}</p>
-  {:else if page !== null}
-    {@const Page = page}
-    <Page />
-  {:else if store !== null && StateView !== null}
-    <StateView {store} />
+  {#if view?.kind === "error"}
+    <p role="alert">{view.message}</p>
+  {:else if view?.kind === "page"}
+    <view.page />
+  {:else if view?.kind === "replay"}
+    <view.StateView store={view.store} />
   {/if}
 </main>
 

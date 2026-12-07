@@ -25,22 +25,17 @@ impl Script {
     pub(super) fn after(mut self, ms: u64, event: Event) -> Self {
         self.seq += 1;
         self.ts_ms += ms;
+        let turn_id = if outside_turn(&event) {
+            None
+        } else {
+            self.turn.clone()
+        };
         self.events.push(EventEnvelope {
             seq: self.seq,
             ts_ms: self.ts_ms,
-            turn_id: self.turn.clone(),
+            turn_id,
             event,
         });
-        self
-    }
-
-    /// An event outside any turn (health, levels), while the following
-    /// ones still belong to the current turn: the core stamps no turn on
-    /// them.
-    pub(super) fn global(mut self, ms: u64, event: Event) -> Self {
-        let turn = self.turn.take();
-        self = self.after(ms, event);
-        self.turn = turn;
         self
     }
 
@@ -53,6 +48,28 @@ impl Script {
     pub(super) fn done(self) -> Vec<EventEnvelope> {
         self.events
     }
+}
+
+/// Whether the core publishes `event` with no turn id: the state of the
+/// model, the voice, listening, the profile and the shortcuts
+/// (`publish(None, …)` in `jarvis-core` and the shell), and what is not
+/// about one turn (levels, telemetry, plugins, theme, settings, updates).
+fn outside_turn(event: &Event) -> bool {
+    matches!(
+        event,
+        Event::ModelHealth { .. }
+            | Event::VoiceHealth { .. }
+            | Event::ListenState { .. }
+            | Event::ProfileChanged { .. }
+            | Event::VoiceOutput { .. }
+            | Event::ShortcutsState { .. }
+            | Event::VoiceLevel { .. }
+            | Event::TelemetryTick { .. }
+            | Event::PluginState { .. }
+            | Event::ThemeChanged { .. }
+            | Event::SettingsChanged { .. }
+            | Event::UpdateState { .. }
+    )
 }
 
 pub(super) fn text(text: &str) -> Vec<ToolContent> {

@@ -3,7 +3,7 @@
 //! from what the core sends a HUD that has just connected, so a replay of
 //! one stream alone reaches the state it is named after.
 
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::event::{Event, EventEnvelope};
 use crate::ids::{PlanId, PluginId, ToolCallId};
@@ -44,8 +44,8 @@ fn ready(script: Script) -> Script {
 }
 
 /// A level that rises and falls like a voice: syllables of about 200 ms
-/// under a slower phrase envelope, from `peak / 10` to `peak`. No randomness,
-/// so a capture is the same at every run.
+/// under a slower phrase envelope, from `peak / 10` to `peak` (0 for a `peak`
+/// of 0). No randomness, so a capture is the same at every run.
 fn voice_level(step: u64, peak: u64) -> u8 {
     let syllable = step % 6;
     let syllable = if syllable < 3 { syllable } else { 6 - syllable };
@@ -58,19 +58,11 @@ fn voice_level(step: u64, peak: u64) -> u8 {
 /// `count` sound levels, one every [`LEVEL_STEP_MS`].
 fn levels(mut script: Script, count: u64, input: u64, output: u64) -> Script {
     for step in 0..count {
-        script = script.global(
+        script = script.after(
             LEVEL_STEP_MS,
             Event::VoiceLevel {
-                input: if input == 0 {
-                    0
-                } else {
-                    voice_level(step, input)
-                },
-                output: if output == 0 {
-                    0
-                } else {
-                    voice_level(step, output)
-                },
+                input: voice_level(step, input),
+                output: voice_level(step, output),
             },
         );
     }
@@ -109,10 +101,9 @@ pub fn listening() -> Vec<EventEnvelope> {
     levels(script, 120, 80, 0).done()
 }
 
-/// A request heard, then a wait with no answer text: `turn.working` at
-/// 1.5 s (JAR-115), the orb's ring speeds up.
-#[must_use]
-pub fn thinking() -> Vec<EventEnvelope> {
+/// Ready, then « Jarvis » heard and a spoken request that opens `turn`
+/// 300 ms later.
+fn spoken_request(turn: &str, request: &str) -> Script {
     ready(Script::new(None))
         .after(
             0,
@@ -120,16 +111,23 @@ pub fn thinking() -> Vec<EventEnvelope> {
                 state: ListenState::Active,
             },
         )
-        .turn("turn-8")
+        .turn(turn)
         .after(
             300,
             Event::TurnStarted {
                 input: UserInput::Voice {
-                    text: "Prépare-moi un résumé de la semaine".into(),
+                    text: request.into(),
                     lang: Lang::Fr,
                 },
             },
         )
+}
+
+/// A request heard, then a wait with no answer text: `turn.working` at
+/// 1.5 s (JAR-115), the orb's ring speeds up.
+#[must_use]
+pub fn thinking() -> Vec<EventEnvelope> {
+    spoken_request("turn-8", "Prépare-moi un résumé de la semaine")
         .after(1_500, Event::TurnWorking)
         .done()
 }
@@ -138,23 +136,7 @@ pub fn thinking() -> Vec<EventEnvelope> {
 /// voice for 3 s.
 #[must_use]
 pub fn speaking() -> Vec<EventEnvelope> {
-    let script = ready(Script::new(None))
-        .after(
-            0,
-            Event::ListenState {
-                state: ListenState::Active,
-            },
-        )
-        .turn("turn-9")
-        .after(
-            300,
-            Event::TurnStarted {
-                input: UserInput::Voice {
-                    text: "Quel temps fera-t-il demain ?".into(),
-                    lang: Lang::Fr,
-                },
-            },
-        )
+    let script = spoken_request("turn-9", "Quel temps fera-t-il demain ?")
         .after(
             600,
             Event::TurnDelta {
@@ -171,25 +153,22 @@ pub fn speaking() -> Vec<EventEnvelope> {
     levels(script, 90, 0, 70).done()
 }
 
-fn search_call(decision: Option<Decision>) -> ToolCall {
-    ToolCall {
-        id: ToolCallId::new("call-4"),
+/// One call of the `jarvis.web` plugin: `decision` is `None` in the plan,
+/// `Allow` once it runs.
+fn web_call(
+    id: &str,
+    tool: &str,
+    arguments: Value,
+    summary: &str,
+) -> impl Fn(Option<Decision>) -> ToolCall {
+    let (id, tool, summary) = (id.to_owned(), tool.to_owned(), summary.to_owned());
+    move |decision| ToolCall {
+        id: ToolCallId::new(id.clone()),
         plugin_id: PluginId::new("jarvis.web"),
-        tool: "web.search".into(),
-        arguments: json!({ "query": "horaires piscine municipale dimanche" }),
+        tool: tool.clone(),
+        arguments: arguments.clone(),
         decision,
-        summary: Some("Chercher « horaires piscine municipale dimanche »".into()),
-    }
-}
-
-fn read_call(decision: Option<Decision>) -> ToolCall {
-    ToolCall {
-        id: ToolCallId::new("call-5"),
-        plugin_id: PluginId::new("jarvis.web"),
-        tool: "web.read".into(),
-        arguments: json!({ "url": "https://example.org/piscine" }),
-        decision,
-        summary: Some("Lire example.org/piscine".into()),
+        summary: Some(summary.clone()),
     }
 }
 
@@ -207,6 +186,18 @@ fn planned(call: ToolCall, summary: &str) -> PlannedCall {
 /// results, then the answer read aloud.
 #[must_use]
 pub fn tool_turn() -> Vec<EventEnvelope> {
+    let search_call = web_call(
+        "call-4",
+        "web.search",
+        json!({ "query": "horaires piscine municipale dimanche" }),
+        "Chercher « horaires piscine municipale dimanche »",
+    );
+    let read_call = web_call(
+        "call-5",
+        "web.read",
+        json!({ "url": "https://example.org/piscine" }),
+        "Lire example.org/piscine",
+    );
     let plan = ToolPlan {
         id: PlanId::new("plan-4"),
         calls: vec![
@@ -224,23 +215,7 @@ pub fn tool_turn() -> Vec<EventEnvelope> {
             undo: None,
         },
     };
-    ready(Script::new(None))
-        .after(
-            0,
-            Event::ListenState {
-                state: ListenState::Active,
-            },
-        )
-        .turn("turn-10")
-        .after(
-            300,
-            Event::TurnStarted {
-                input: UserInput::Voice {
-                    text: "La piscine est ouverte dimanche ?".into(),
-                    lang: Lang::Fr,
-                },
-            },
-        )
+    spoken_request("turn-10", "La piscine est ouverte dimanche ?")
         .after(700, Event::ToolPlan { plan })
         .after(
             5,

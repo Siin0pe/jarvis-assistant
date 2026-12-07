@@ -178,7 +178,11 @@ export function apply(state: HudState, envelope: EventEnvelope): void {
       }
       return;
     case "voice.level":
-      state.levels = { input: event.input, output: event.output, atMs: at };
+      // In place: up to 30 a second, and only the readers of a field that
+      // changed run again.
+      state.levels.input = event.input;
+      state.levels.output = event.output;
+      state.levels.atMs = at;
       return;
     case "telemetry.tick": {
       const { type: _type, ...telemetry } = event;
@@ -274,11 +278,7 @@ function applyToTurn(turn: TurnView | null, turnId: TurnId | null, event: TurnEv
       return;
     case "tool.plan":
       turn.plan = event.plan;
-      for (const planned of event.plan.calls) {
-        if (!turn.steps.some((s) => s.id === planned.call.id)) {
-          turn.steps.push({ id: planned.call.id, summary: planned.summary, call: null, progress: null, result: null });
-        }
-      }
+      for (const planned of event.plan.calls) stepOf(turn, planned.call.id, planned.summary);
       return;
     case "tool.call": {
       const step = stepOf(turn, event.call.id, event.call.summary ?? event.call.tool);
