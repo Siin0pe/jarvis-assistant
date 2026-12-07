@@ -41,6 +41,15 @@ describe("Checkbox", () => {
   });
 });
 
+describe("Checkbox without text", () => {
+  it("is the bare box, named by its label", () => {
+    const root = render(Checkbox, { label: "Vérifier automatiquement", checked: true });
+    expect(root.querySelector("label")).toBeNull();
+    const input = find<HTMLInputElement>(root, "input");
+    expect([input.checked, input.getAttribute("aria-label")]).toEqual([true, "Vérifier automatiquement"]);
+  });
+});
+
 describe("RadioCard", () => {
   it("sends its value when chosen, and is described by its help", () => {
     const onchange = vi.fn();
