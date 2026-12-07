@@ -1,8 +1,9 @@
 //! The HUD's, the CLI's and the shortcuts' commands about turns, speech,
-//! profiles, listening and the history (spec §6.7): `turn.submit`,
-//! `turn.interrupt`, `speech.stop`, `voice.output`, `profile.list`,
-//! `profile.select`, `listen.wake`, `listen.pause`, `listen.stop`,
-//! `history.list`, `history.get`.
+//! profiles, listening, the history and the settings (spec §6.7):
+//! `turn.submit`, `turn.interrupt`, `speech.stop`, `voice.output`,
+//! `profile.list`, `profile.select`, `listen.wake`, `listen.pause`,
+//! `listen.stop`, `history.list`, `history.get`, `settings.get`,
+//! `settings.update`, `audio.devices`, `theme.select`.
 
 use jarvis_protocol::{Command, CommandError, CommandOutcome, ModelHealth, UserInput};
 
@@ -81,6 +82,16 @@ impl Orchestrator {
                 limit,
             } => self.history_list(query, after, limit).await,
             Command::HistoryGet { session_id } => self.history_get(session_id).await,
+            Command::SettingsGet => CommandOutcome::Settings {
+                settings: self.settings(),
+            },
+            Command::SettingsUpdate { settings } => self.update_settings(*settings).await,
+            // The voice's microphones (JAR-149): an empty list while the
+            // voice has not started, or cannot list them.
+            Command::AudioDevices => CommandOutcome::AudioDevices {
+                devices: self.voice.input_devices().await,
+            },
+            Command::ThemeSelect { theme } => accepted(self.select_theme(theme).await),
             other => return Err(other),
         };
         Ok(outcome)

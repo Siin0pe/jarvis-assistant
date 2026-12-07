@@ -17,8 +17,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, bail};
 use jarvis_core::{
-    AgentLoop, Clock, EventBus, ListenTimeouts, NoPlugins, Orchestrator, OrchestratorConfig,
-    OrchestratorPorts, PermissionGate, ProfileManager, Profiles, SessionManager, StatusBoard,
+    AgentLoop, Clock, EventBus, NoPlugins, Orchestrator, OrchestratorConfig, OrchestratorPorts,
+    PermissionGate, ProfileManager, Profiles, SessionManager, StatusBoard,
 };
 use jarvis_model::{
     LaunchSpec, Launcher, LlamaClient, LlamaServerConfig, LlamaServerManager, LocalModel,
@@ -105,10 +105,17 @@ impl Jarvis {
     ) -> anyhow::Result<Self> {
         data.create().context("data folder: cannot create it")?;
         let config_file = data.config_file();
-        // Read once: the settings here, the profiles for the ProfileManager.
-        let (settings, saved_profiles) = Config::load(&config_file)
-            .with_context(|| format!("configuration: cannot read {}", config_file.display()))?
-            .into_parts();
+        // Read once: the settings and the theme here, the profiles for the
+        // ProfileManager.
+        let config = Config::load(&config_file)
+            .with_context(|| format!("configuration: cannot read {}", config_file.display()))?;
+        let mut theme = config.theme.clone();
+        if let Some(plugin) = theme.plugin_id.take() {
+            // `theme.select` refuses a plugin's colors until the plugin host
+            // exists (JAR-7): a hand-written one is not shown either.
+            tracing::warn!(%plugin, "a plugin's theme is ignored: no plugin runs yet");
+        }
+        let (settings, saved_profiles) = config.into_parts();
         // Created or migrated now; the conversations are recorded there and
         // read back after a restart (JAR-9).
         let database_file = data.database_file();
@@ -132,7 +139,8 @@ impl Jarvis {
             )
             .context("model server")?,
         );
-        let bus = EventBus::new();
+        // `status` reads the recorded theme before any `theme.select`.
+        let bus = EventBus::with_theme(theme);
         // One store for every record in `config.toml`: they are made one at
         // a time.
         let store = Arc::new(ConfigStore::new(&config_file));
@@ -176,12 +184,9 @@ impl Jarvis {
             },
             bus.clone(),
             OrchestratorConfig {
-                language: settings.language,
-                thinking: settings.thinking,
+                settings: settings.clone(),
                 time_zone,
                 os: std::env::consts::OS.to_owned(),
-                voice_output: settings.voice_output,
-                listen: ListenTimeouts::from(&settings),
             },
         ));
         let status = StatusBoard::new(
@@ -230,7 +235,8 @@ impl Jarvis {
     }
 
     /// Handles `command` if a service of the core owns it, in this order:
-    /// `status` and `notice.dismiss`, then the orchestrator's commands, then
+    /// `status` and `notice.dismiss`, then the orchestrator's commands (the
+    /// settings, the microphones and the theme among them, JAR-149), then
     /// the permission gate's (`permission.*`); otherwise gives it back, for
     /// the shell's own services (the shortcuts, JAR-138).
     ///

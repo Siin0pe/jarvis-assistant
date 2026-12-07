@@ -3,15 +3,15 @@
 //! in `contract_commands.rs`.
 
 use jarvis_protocol::{
+    Appearance, CoreSettings, HudView, Lang, Notice, NoticeId, NoticeLevel, ShortcutAction,
+    ShortcutState, ShortcutStatus, Shortcuts, Theme, Undo, UpdateState, VoiceHealth,
+};
+use jarvis_protocol::{
     Command, CommandOutcome, EVENT_TYPES, Event, EventEnvelope, Hello, LatencyStats, ListenState,
     ModelHealth, ModelProfile, ModelProfileId, PROTOCOL_VERSION, PermissionReason,
     PermissionRequest, PermissionSettings, PipeFrame, PlanId, PlannedCall, PluginId, PluginState,
     ProfileKind, ToolCall, ToolCallId, ToolContent, ToolPlan, ToolResult, TurnId, TurnStatus,
     UserDecision, UserInput, ValidationMode, VoiceEvent, check_version,
-};
-use jarvis_protocol::{
-    CoreSettings, HudView, Lang, Notice, NoticeId, NoticeLevel, ShortcutAction, ShortcutState,
-    ShortcutStatus, Shortcuts, Undo, UpdateState, VoiceHealth,
 };
 use serde_json::json;
 
@@ -160,7 +160,10 @@ fn events_use_spec_names() {
         ),
         (
             Event::ThemeChanged {
-                plugin_id: Some(PluginId::new("jarvis.websearch")),
+                theme: Theme {
+                    plugin_id: Some(PluginId::new("jarvis.websearch")),
+                    appearance: Appearance::Light,
+                },
             },
             "theme.changed",
         ),

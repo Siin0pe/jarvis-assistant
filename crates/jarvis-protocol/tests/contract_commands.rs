@@ -8,7 +8,7 @@ use jarvis_protocol::{
 };
 use jarvis_protocol::{
     HistoryCursor, Lang, Notice, NoticeAction, NoticeId, NoticeLevel, PageSize, PermissionRule,
-    RuleError, ShortcutAction, ToolPolicy,
+    RuleError, ShortcutAction, Theme, ToolPolicy,
 };
 use serde_json::json;
 
@@ -99,7 +99,12 @@ fn commands_use_spec_names() {
             },
             "plugin.configure",
         ),
-        (Command::ThemeSelect { plugin_id: None }, "theme.select"),
+        (
+            Command::ThemeSelect {
+                theme: Theme::default(),
+            },
+            "theme.select",
+        ),
         (Command::VoiceOutput { enabled: false }, "voice.output"),
         (
             Command::HistoryList {

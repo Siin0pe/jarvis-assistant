@@ -11,6 +11,7 @@ import type { PluginId } from "./PluginId";
 import type { SessionId } from "./SessionId";
 import type { SettingValue } from "./SettingValue";
 import type { ShortcutAction } from "./ShortcutAction";
+import type { Theme } from "./Theme";
 import type { ToolCallId } from "./ToolCallId";
 import type { TurnId } from "./TurnId";
 import type { UserDecision } from "./UserDecision";
@@ -95,9 +96,9 @@ pluginId: PluginId,
  */
 values: { [key in string]: SettingValue | null }, } | { "type": "theme.select", 
 /**
- * The plugin whose `[interface] tokens` apply.
+ * The theme.
  */
-pluginId: PluginId | null, } | { "type": "notice.dismiss", 
+theme: Theme, } | { "type": "notice.dismiss", 
 /**
  * The notice.
  */

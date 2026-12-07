@@ -151,14 +151,18 @@ async fn voice_output_is_recorded_for_the_next_start() {
     assert!(s.orchestrator.voice_output());
     assert!(s.settings.voice_output());
     assert_eq!(s.settings.saves(), 2);
-    assert_eq!(
-        next(&mut s.events).await.event,
-        Event::VoiceOutput { enabled: false }
-    );
-    assert_eq!(
-        next(&mut s.events).await.event,
-        Event::VoiceOutput { enabled: true }
-    );
+    for enabled in [false, true] {
+        assert_eq!(
+            next(&mut s.events).await.event,
+            Event::VoiceOutput { enabled }
+        );
+        // The settings follow (JAR-149).
+        let Event::SettingsChanged { settings } = next(&mut s.events).await.event else {
+            panic!("no settings.changed");
+        };
+        assert_eq!(settings.voice_output, enabled);
+    }
+    assert_eq!(s.orchestrator.settings().revision, 2);
     assert!(
         s.events.try_recv().is_err(),
         "no notice: both were recorded"
@@ -183,6 +187,10 @@ async fn a_voice_output_not_recorded_still_applies_and_says_so() {
         next(&mut s.events).await.event,
         Event::VoiceOutput { enabled: false }
     );
+    assert!(matches!(
+        next(&mut s.events).await.event,
+        Event::SettingsChanged { .. }
+    ));
     let Event::Notice { notice } = next(&mut s.events).await.event else {
         panic!("no notice");
     };
@@ -208,6 +216,10 @@ async fn a_slow_record_neither_delays_a_change_nor_outlives_it() {
         next(&mut s.events).await.event,
         Event::VoiceOutput { enabled: true }
     );
+    assert!(matches!(
+        next(&mut s.events).await.event,
+        Event::SettingsChanged { .. }
+    ));
     // The record of `true` is held open, as on a slow disk. Cutting the
     // voice does not wait for it: the voice stops at once.
     let second = tokio::spawn({

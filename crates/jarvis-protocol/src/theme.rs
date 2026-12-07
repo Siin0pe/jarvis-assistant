@@ -1,0 +1,34 @@
+//! The HUD's theme (`theme.select`, `theme.changed`): a plugin's colors
+//! over the Jarvis ones, and dark or light (JAR-132, JAR-149).
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::ids::PluginId;
+
+/// Dark or light: which of the HUD's two sets of colors applies (JAR-132).
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, TS,
+)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum Appearance {
+    /// The mockups' colors, the default.
+    #[default]
+    Dark,
+    /// The light set of the same tokens (« Thème clair »).
+    Light,
+}
+
+/// The theme in use, recorded in `config.toml` (`theme`) and kept across a
+/// restart.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct Theme {
+    /// The plugin whose `[interface] tokens` apply over the Jarvis colors,
+    /// `None` for the Jarvis colors alone.
+    pub plugin_id: Option<PluginId>,
+    /// Dark or light.
+    pub appearance: Appearance,
+}

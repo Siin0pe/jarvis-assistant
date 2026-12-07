@@ -12,6 +12,7 @@ import type { PlanId } from "./PlanId";
 import type { PluginId } from "./PluginId";
 import type { PluginState } from "./PluginState";
 import type { ShortcutStatus } from "./ShortcutStatus";
+import type { Theme } from "./Theme";
 import type { ToolCall } from "./ToolCall";
 import type { ToolCallId } from "./ToolCallId";
 import type { ToolPlan } from "./ToolPlan";
@@ -143,9 +144,9 @@ health: ModelHealth, } | { "type": "profile.changed",
  */
 profile: ModelProfileId, } | { "type": "theme.changed", 
 /**
- * The plugin whose theme is used, `None` for the Jarvis theme.
+ * The theme now in use.
  */
-pluginId: PluginId | null, } | { "type": "notice", 
+theme: Theme, } | { "type": "notice", 
 /**
  * The notice.
  */

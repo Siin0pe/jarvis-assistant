@@ -14,7 +14,7 @@ use tokio::task::JoinHandle;
 use tokio_util::sync::{CancellationToken, DropGuard};
 
 use crate::events::EventBus;
-use crate::listen::ListenController;
+use crate::listen::{ListenController, ListenTimeouts};
 use crate::sessions::SessionManager;
 
 mod commands;
@@ -26,6 +26,7 @@ mod sessions;
 mod settings;
 mod speech;
 mod state;
+mod theme;
 mod turn;
 mod voice;
 mod wait;
@@ -62,8 +63,8 @@ pub struct Orchestrator {
     /// no longer said aloud. Read without waiting for `running`, which a
     /// turn being replaced holds.
     hush: Mutex<CancellationToken>,
-    /// Held while a setting is recorded: one record at a time, each of the
-    /// value in use.
+    /// Held while a setting or the theme is recorded: one record at a
+    /// time, each of the value in use.
     settings_write: tokio::sync::Mutex<()>,
 }
 
@@ -99,7 +100,11 @@ impl Orchestrator {
             sessions,
             clock,
         } = ports;
-        let listen = ListenController::new(Arc::clone(&voice), bus.clone(), config.listen);
+        let listen = ListenController::new(
+            Arc::clone(&voice),
+            bus.clone(),
+            ListenTimeouts::from(&config.settings),
+        );
         let shared = Shared::new(config, &profiles.active(), clock, Arc::clone(&sessions));
         Self {
             listen,

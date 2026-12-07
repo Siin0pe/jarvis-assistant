@@ -69,6 +69,7 @@ pub fn run() -> anyhow::Result<i32> {
                 settings.language,
                 shortcuts::to_core(Arc::clone(starting.orchestrator())),
                 starting.settings_store(),
+                settings_follow(Arc::clone(starting.orchestrator())),
                 starting.bus().clone(),
             );
             // The HUD's commands reach the core and the shortcuts through
@@ -93,4 +94,11 @@ pub fn run() -> anyhow::Result<i32> {
     tracing::info!(code, "jarvis stopped");
     drop(logs);
     Ok(code)
+}
+
+/// Keys the system accepted for a shortcut reach the core's settings
+/// (`settings.get`, JAR-149): the shell owns the shortcuts, the core the
+/// settings.
+fn settings_follow(orchestrator: Arc<jarvis_core::Orchestrator>) -> shortcuts::KeysChanged {
+    Arc::new(move |action, keys| orchestrator.shortcut_changed(action, keys))
 }

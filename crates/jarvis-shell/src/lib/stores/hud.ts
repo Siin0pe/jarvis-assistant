@@ -16,6 +16,7 @@ import type { PermissionRequest } from "../protocol/PermissionRequest";
 import type { PluginId } from "../protocol/PluginId";
 import type { PluginState } from "../protocol/PluginState";
 import type { ShortcutStatus } from "../protocol/ShortcutStatus";
+import type { Theme } from "../protocol/Theme";
 import type { ToolCall } from "../protocol/ToolCall";
 import type { ToolCallId } from "../protocol/ToolCallId";
 import type { ToolPlan } from "../protocol/ToolPlan";
@@ -114,8 +115,8 @@ export interface HudState {
   plugins: Record<PluginId, PluginState>;
   /** Model profile in use. */
   profile: ModelProfileId | null;
-  /** Plugin whose theme is used; `null` for Jarvis's own. */
-  theme: PluginId | null;
+  /** Theme in use: a plugin's colors or Jarvis's, dark or light. */
+  theme: Theme | null;
   /** Settings last published. */
   settings: CoreSettings | null;
   /** Update state. */
@@ -209,7 +210,7 @@ export function apply(state: HudState, envelope: EventEnvelope): void {
       state.profile = event.profile;
       return;
     case "theme.changed":
-      state.theme = event.pluginId;
+      state.theme = event.theme;
       return;
     case "settings.changed":
       state.settings = event.settings;

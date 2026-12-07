@@ -10,6 +10,7 @@ use crate::permission::{PermissionRequest, ToolPlan, UserDecision};
 use crate::plugin::PluginState;
 use crate::settings::CoreSettings;
 use crate::shortcut::ShortcutStatus;
+use crate::theme::Theme;
 use crate::tool::{ToolCall, ToolResult};
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
 use crate::update::UpdateState;
@@ -203,8 +204,8 @@ pub enum Event {
     /// The theme changed (`theme.select`).
     #[serde(rename = "theme.changed")]
     ThemeChanged {
-        /// The plugin whose theme is used, `None` for the Jarvis theme.
-        plugin_id: Option<PluginId>,
+        /// The theme now in use.
+        theme: Theme,
     },
     /// Something to tell the user without being asked.
     #[serde(rename = "notice")]

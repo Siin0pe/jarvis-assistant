@@ -11,7 +11,9 @@ use crate::history::{
 };
 use crate::ids::{ModelProfileId, SessionId, TurnId};
 use crate::model::{ModelProfile, SavedProfiles};
+use crate::settings::CoreSettings;
 use crate::shortcut::ShortcutAction;
+use crate::theme::Theme;
 use crate::traits::{ProfileStore, SessionStore, SettingsStore, StoreError};
 use crate::turn::{Session, Turn};
 
@@ -91,6 +93,8 @@ impl Hold {
 #[derive(Debug)]
 pub struct MockSettingsStore {
     voice_output: Mutex<bool>,
+    settings: Mutex<Option<CoreSettings>>,
+    theme: Mutex<Option<Theme>>,
     shortcuts: Mutex<BTreeMap<ShortcutAction, String>>,
     saves: Mutex<u32>,
     fail_save: Mutex<bool>,
@@ -103,6 +107,8 @@ impl MockSettingsStore {
     pub fn new(voice_output: bool) -> Self {
         Self {
             voice_output: Mutex::new(voice_output),
+            settings: Mutex::default(),
+            theme: Mutex::default(),
             shortcuts: Mutex::default(),
             saves: Mutex::default(),
             fail_save: Mutex::default(),
@@ -128,6 +134,18 @@ impl MockSettingsStore {
     #[must_use]
     pub fn shortcut(&self, action: ShortcutAction) -> Option<String> {
         self.shortcuts.lock().get(&action).cloned()
+    }
+
+    /// The settings of the last `save_settings`, `None` before any.
+    #[must_use]
+    pub fn settings(&self) -> Option<CoreSettings> {
+        self.settings.lock().clone()
+    }
+
+    /// The theme recorded, `None` before any record.
+    #[must_use]
+    pub fn theme(&self) -> Option<Theme> {
+        self.theme.lock().clone()
     }
 
     /// How many records succeeded.
@@ -165,6 +183,17 @@ impl SettingsStore for MockSettingsStore {
         self.record(|| {
             self.shortcuts.lock().insert(action, keys.to_owned());
         })
+    }
+
+    fn save_settings(&self, settings: &CoreSettings) -> Result<(), StoreError> {
+        self.record(|| {
+            *self.voice_output.lock() = settings.voice_output;
+            *self.settings.lock() = Some(settings.clone());
+        })
+    }
+
+    fn save_theme(&self, theme: &Theme) -> Result<(), StoreError> {
+        self.record(|| *self.theme.lock() = Some(theme.clone()))
     }
 }
 

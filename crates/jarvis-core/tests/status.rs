@@ -18,8 +18,9 @@ use std::sync::Arc;
 use fakes::{Answer, FakeTools, says, text};
 use jarvis_core::{Delivery, EventBus, StatusBoard};
 use jarvis_protocol::{
-    Command, CommandOutcome, Event, ListenState, ModelHealth, ModelProfileId, NoticeLevel,
-    PermissionRequest, PlanId, PluginId, ToolPlan, UpdateState, VoiceHealth, VoiceMode,
+    Appearance, Command, CommandOutcome, Event, ListenState, ModelHealth, ModelProfileId,
+    NoticeLevel, PermissionRequest, PlanId, PluginId, Theme, ToolPlan, UpdateState, VoiceHealth,
+    VoiceMode,
 };
 use support::{FakeCards, ask, next, setup, until_ended};
 
@@ -101,7 +102,7 @@ async fn status_reads_the_states_the_bus_carried() {
     // Before any event: nothing reported yet, no update check pretended.
     let status = board.status();
     assert_eq!(status.voice, None);
-    assert_eq!(status.theme, None);
+    assert_eq!(status.theme, Theme::default());
     assert_eq!(status.update, None);
     assert_eq!(status.notices, []);
 
@@ -120,7 +121,7 @@ async fn status_reads_the_states_the_bus_carried() {
     bus.publish(
         None,
         Event::ThemeChanged {
-            plugin_id: Some(PluginId::new("jarvis.mail")),
+            theme: mail_theme(),
         },
     );
     bus.publish(
@@ -136,7 +137,7 @@ async fn status_reads_the_states_the_bus_carried() {
     // Read at once: the bus keeps them as it publishes, no reader to lag.
     let status = board.status();
     assert_eq!(status.voice, Some(VoiceHealth::NoDevice));
-    assert_eq!(status.theme, Some(PluginId::new("jarvis.mail")));
+    assert_eq!(status.theme, mail_theme());
     assert_eq!(status.update, Some(UpdateState::Checking));
     let texts: Vec<_> = status.notices.iter().map(|n| n.text.as_str()).collect();
     assert_eq!(texts, ["un"]);
@@ -164,4 +165,12 @@ async fn notice_dismiss_closes_the_notice_for_every_client() {
     // Closed already, or by another client: accepted, nothing published.
     assert_eq!(board.try_handle(dismiss), Ok(CommandOutcome::Accepted));
     assert!(events.try_recv().is_err());
+}
+
+/// The mail plugin's colors, light.
+fn mail_theme() -> Theme {
+    Theme {
+        plugin_id: Some(PluginId::new("jarvis.mail")),
+        appearance: Appearance::Light,
+    }
 }
