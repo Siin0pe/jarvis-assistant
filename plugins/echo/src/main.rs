@@ -15,15 +15,15 @@
 
 use std::process::ExitCode;
 
-use jarvis_protocol::{MCP_META_TURN_ID, PLUGIN_NOTICE_METHOD};
+use jarvis_protocol::{MCP_META_TURN_ID, NoticeLevel, PLUGIN_NOTICE_METHOD, PluginNotice};
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, CustomNotification,
-    ErrorData, JsonObject, ListToolsResult, PaginatedRequestParams, ServerCapabilities,
-    ServerConfig, ServerNotification, Tool,
+    ErrorData, ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig,
+    ServerNotification, Tool,
 };
 use rmcp::service::{RequestContext, RoleServer};
 use rmcp::{ServerHandler, ServiceExt};
-use serde_json::{Value, json};
+use serde_json::Value;
 
 /// The exit code of `echo.crash`.
 const CRASH_CODE: i32 = 3;
@@ -34,12 +34,12 @@ struct Echo;
 
 impl Echo {
     fn tools() -> Vec<Tool> {
-        let text_argument = json!({
+        let text_argument = rmcp::object!({
             "type": "object",
             "properties": { "text": { "type": "string" } },
             "required": ["text"]
         });
-        let no_argument = json!({ "type": "object" });
+        let no_argument = rmcp::object!({ "type": "object" });
         [
             ("echo.say", "Answers the text it gets.", &text_argument),
             ("echo.turn", "Answers the turn id it gets.", &no_argument),
@@ -56,14 +56,9 @@ impl Echo {
             ("echo.crash", "Exits with code 3.", &no_argument),
         ]
         .into_iter()
-        .map(|(name, description, schema)| Tool::new(name, description, object(schema)))
+        .map(|(name, description, schema)| Tool::new(name, description, schema.clone()))
         .collect()
     }
-}
-
-/// `value`'s map: every schema above is an object.
-fn object(value: &Value) -> JsonObject {
-    value.as_object().cloned().unwrap_or_default()
 }
 
 /// The `text` argument, or an error for the client.
@@ -79,10 +74,17 @@ fn text(request: &CallToolRequestParams) -> Result<String, ErrorData> {
 
 /// Sends a notice with `text` to Jarvis.
 async fn notify(context: &RequestContext<RoleServer>, text: &str) -> Result<(), ErrorData> {
-    let notice = CustomNotification::new(
-        PLUGIN_NOTICE_METHOD,
-        Some(json!({ "level": "info", "text": text })),
-    );
+    // Written from the protocol's type: the wire format is the host's.
+    let notice = PluginNotice {
+        level: NoticeLevel::Info,
+        text: text.to_owned(),
+        spoken: false,
+        actions: Vec::new(),
+        tag: None,
+    };
+    let params = serde_json::to_value(notice)
+        .map_err(|err| ErrorData::internal_error(err.to_string(), None))?;
+    let notice = CustomNotification::new(PLUGIN_NOTICE_METHOD, Some(params));
     context
         .peer
         .send_notification(ServerNotification::CustomNotification(notice))

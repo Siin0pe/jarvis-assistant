@@ -39,7 +39,8 @@ pub trait ServerProcess: Send + fmt::Debug {
 
 /// Starts the real `llama-server` as a child process that dies with Jarvis,
 /// with every process it starts ([`jarvis_process`], which says how on each
-/// system). Its output is read and thrown away, never logged (ADR-0013):
+/// system). Its output goes nowhere and its error output is read and
+/// thrown away, never logged (ADR-0013):
 /// until the S1 spike (JAR-41) shows llama-server never prints prompts, its
 /// output may hold user content. The last error line is kept for the `down`
 /// reason shown in the HUD, apart from the exit status that the logs get.
@@ -54,22 +55,18 @@ impl Launcher for SystemLauncher {
             args: spec.args.clone(),
             env: vec![(API_KEY_ENV.into(), spec.api_key.clone().into())],
         };
-        let child = Child::spawn(program, Pipes::Drained).await?;
-        Ok(Box::new(SystemProcess(child)))
+        Ok(Box::new(Child::spawn(program, Pipes::Drained).await?))
     }
 }
 
 /// The real `llama-server` child process.
-#[derive(Debug)]
-struct SystemProcess(Child);
-
 #[async_trait]
-impl ServerProcess for SystemProcess {
+impl ServerProcess for Child {
     async fn wait(&mut self) -> ProcessExit {
-        self.0.wait().await
+        Child::wait(self).await
     }
 
     async fn kill(&mut self) -> io::Result<()> {
-        self.0.kill().await
+        Child::kill(self).await
     }
 }

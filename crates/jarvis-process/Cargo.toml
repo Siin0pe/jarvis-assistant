@@ -9,6 +9,8 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+# The exit a process ends with, shared with the plugins' MCP port.
+jarvis-protocol.workspace = true
 process-wrap.workspace = true
 tokio = { workspace = true, features = ["io-util", "process", "rt", "sync"] }
 tracing.workspace = true

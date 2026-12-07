@@ -194,7 +194,14 @@ async fn stop_ends_the_server() {
     let exit = timeout(WAIT, session.stopped())
         .await
         .expect("no exit seen");
-    assert_eq!(exit.status, "stopped");
+    // Its own exit, or the kill after the closed connection: whichever
+    // came first, the server is gone and said nothing.
+    assert!(
+        exit.status.starts_with("exit") || exit.status.starts_with("closed the connection"),
+        "{}",
+        exit.status
+    );
+    assert_eq!(exit.last_error_line, None);
     let after = run(session.as_ref(), "echo.say", json!({ "text": "encore" })).await;
     assert!(after.is_error);
     // A second stop does nothing.

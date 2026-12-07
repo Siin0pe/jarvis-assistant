@@ -44,6 +44,7 @@ use std::io;
 use std::path::PathBuf;
 use std::process::{ExitStatus, Stdio};
 
+pub use jarvis_protocol::ProcessExit;
 use process_wrap::tokio::{ChildWrapper, CommandWrap, KillOnDrop};
 use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
 use tokio::process::{ChildStdin, ChildStdout};
@@ -95,7 +96,7 @@ impl fmt::Debug for Program {
 /// What becomes of the standard input and output.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Pipes {
-    /// No input; the output is read and thrown away, never logged
+    /// No input, and the output goes nowhere: never read, never logged
     /// (`llama-server`, ADR-0013).
     Drained,
     /// Both are pipes the caller takes, with [`Child::take_stdin`] and
@@ -103,38 +104,21 @@ pub enum Pipes {
     Stdio,
 }
 
-/// How a process ended.
-///
-/// Its [`Debug`](fmt::Debug) hides the error line, so logging the whole value
-/// cannot leak it.
-#[derive(Clone, PartialEq, Eq)]
-pub struct ProcessExit {
-    /// The exit status, such as `exit code: 3`: safe to log.
-    pub status: String,
-    /// The last non-empty line of the error output, if any. It may hold user
-    /// content (ADR-0013): it may be shown to the user, never logged.
-    pub last_error_line: Option<String>,
-}
-
-impl fmt::Debug for ProcessExit {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("ProcessExit")
-            .field("status", &self.status)
-            .field(
-                "last_error_line",
-                &self.last_error_line.as_ref().map(|_| "<hidden>"),
-            )
-            .finish()
+impl Pipes {
+    /// The standard input's and output's setting.
+    fn stdio(self) -> Stdio {
+        match self {
+            Self::Drained => Stdio::null(),
+            Self::Stdio => Stdio::piped(),
+        }
     }
 }
 
 /// A running child process.
 pub struct Child {
     process: Box<dyn ChildWrapper>,
-    /// Reads the error output until it closes; cleared once it has.
-    stderr: Option<JoinHandle<Option<String>>>,
-    /// The error output's last line, once it closed.
-    last_error_line: Option<String>,
+    /// The error output, read until it closes.
+    stderr: ErrorOutput,
     /// Whether the rest of the group was killed after the leader was reaped:
     /// only once, as the group id may be reused later.
     #[cfg(unix)]
@@ -162,11 +146,8 @@ impl Child {
             command
                 .args(&program.args)
                 .envs(program.env.iter().map(|(name, value)| (name, value)))
-                .stdin(match pipes {
-                    Pipes::Drained => Stdio::null(),
-                    Pipes::Stdio => Stdio::piped(),
-                })
-                .stdout(Stdio::piped())
+                .stdin(pipes.stdio())
+                .stdout(pipes.stdio())
                 .stderr(Stdio::piped());
         });
         command.wrap(KillOnDrop);
@@ -183,28 +164,16 @@ impl Child {
         let mut child = linux::spawn(command).await?;
         #[cfg(not(target_os = "linux"))]
         let mut child = command.spawn()?;
-        if pipes == Pipes::Drained
-            && let Some(stdout) = child.stdout().take()
-        {
-            tokio::spawn(drain(stdout));
-        }
-        let stderr = child
-            .stderr()
-            .take()
-            .map(|stderr| tokio::spawn(drain(stderr)));
+        let stderr = match child.stderr().take() {
+            Some(stderr) => ErrorOutput::Reading(tokio::spawn(drain(stderr))),
+            None => ErrorOutput::Read(None),
+        };
         Ok(Self {
             process: child,
             stderr,
-            last_error_line: None,
             #[cfg(unix)]
             group_killed: false,
         })
-    }
-
-    /// The process's id, until it is reaped.
-    #[must_use]
-    pub fn id(&self) -> Option<u32> {
-        self.process.id()
     }
 
     /// The standard input, once, with [`Pipes::Stdio`].
@@ -229,18 +198,19 @@ impl Child {
         };
         // The error output closes when the process exits: waiting for its
         // reader gives the last line without a race. A process it started
-        // could keep it open: `reap` killed it.
-        // The reader stays in `self` until it is done: a wait dropped
-        // while it reads loses nothing, the next one goes on.
-        if let Some(reader) = self.stderr.as_mut() {
-            let read = reader.await;
-            self.stderr = None;
-            self.last_error_line = read.unwrap_or_else(|err| {
+        // could keep it open: `reap` killed it. The reader stays in `self`
+        // until it is done, so a wait dropped while it reads loses nothing.
+        if let ErrorOutput::Reading(reader) = &mut self.stderr {
+            let line = reader.await.unwrap_or_else(|err| {
                 tracing::warn!(error = %err, "child output reader failed");
                 None
             });
+            self.stderr = ErrorOutput::Read(line);
         }
-        let last_error_line = self.last_error_line.clone();
+        let last_error_line = match &self.stderr {
+            ErrorOutput::Read(line) => line.clone(),
+            ErrorOutput::Reading(_) => None,
+        };
         ProcessExit {
             status,
             last_error_line,
@@ -278,6 +248,14 @@ impl Child {
         }
         status
     }
+}
+
+/// The error output of a child.
+enum ErrorOutput {
+    /// Read by this task, whose result is its last line.
+    Reading(JoinHandle<Option<String>>),
+    /// Closed, with its last line.
+    Read(Option<String>),
 }
 
 /// Reads an output of the process until it closes, so the pipe never fills

@@ -42,6 +42,7 @@ pub mod notice;
 pub mod permission;
 pub mod pipe;
 pub mod plugin;
+pub mod process;
 pub mod settings;
 pub mod shortcut;
 pub mod theme;
@@ -69,7 +70,7 @@ pub use history::{
 pub use ids::{
     MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, SessionId, ToolCallId, TurnId,
 };
-pub use mcp::{McpExit, McpLauncher, McpSession, NoticeSender};
+pub use mcp::{McpLauncher, McpSession, NoticeSender};
 pub use memory::{MemoryItem, MemoryKind};
 pub use model::{ModelHealth, ModelProfile, ProfileKind, SavedProfiles};
 pub use notice::{
@@ -88,6 +89,7 @@ pub use plugin::{
     SettingValue, Shortcut, THEME_TOKENS, ToolPolicy, WIDGET_COMMANDS, Widget, WidgetSlot,
     event_scope,
 };
+pub use process::ProcessExit;
 pub use settings::{AudioDevice, CoreSettings, QuietHours, SettingsError};
 pub use shortcut::{ShortcutAction, ShortcutState, ShortcutStatus, Shortcuts};
 pub use theme::{Appearance, Theme};

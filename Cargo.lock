@@ -2640,6 +2640,7 @@ dependencies = [
 name = "jarvis-process"
 version = "0.1.0"
 dependencies = [
+ "jarvis-protocol",
  "libc",
  "parking_lot",
  "process-wrap",

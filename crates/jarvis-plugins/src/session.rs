@@ -3,7 +3,7 @@
 
 use async_trait::async_trait;
 use jarvis_process::Child;
-use jarvis_protocol::{McpExit, McpSession, PluginId, ToolCall, ToolResult, ToolSpec, TurnId};
+use jarvis_protocol::{McpSession, PluginId, ProcessExit, ToolCall, ToolResult, ToolSpec, TurnId};
 use rmcp::Peer;
 use rmcp::service::{RoleClient, RunningService};
 use tokio::sync::watch;
@@ -11,9 +11,6 @@ use tokio_util::sync::{CancellationToken, DropGuard};
 
 use crate::notices::Notices;
 use crate::{convert, describe};
-
-/// What [`McpExit::status`] says after [`McpSession::stop`].
-const STOPPED: &str = "stopped";
 
 /// A plugin's MCP server, reached through `rmcp`.
 pub(crate) struct RmcpSession {
@@ -23,7 +20,7 @@ pub(crate) struct RmcpSession {
     /// Sends the requests; usable from several calls at once.
     peer: Peer<RoleClient>,
     /// Set once by the watching task, when the server stopped.
-    exit: watch::Receiver<Option<McpExit>>,
+    exit: watch::Receiver<Option<ProcessExit>>,
     /// Asks the watching task to stop the server.
     stop: CancellationToken,
     /// Cancels `stop` when the session is dropped: no server outlives its
@@ -65,48 +62,42 @@ impl RmcpSession {
 
 /// Waits until the process exits, the connection closes, or `stop` fires
 /// (which closes the connection), then makes sure the process is gone and
-/// publishes how the server stopped.
+/// publishes how it ended. A stop Jarvis asked for is told apart by the
+/// caller, which asked: this side only keeps it out of the warnings.
 async fn watch_server(
     plugin_id: PluginId,
     server: String,
     mut child: Child,
     service: RunningService<RoleClient, Notices>,
     stop: CancellationToken,
-    exit: watch::Sender<Option<McpExit>>,
+    exit: watch::Sender<Option<ProcessExit>>,
 ) {
-    let closed = service.waiting();
-    tokio::pin!(closed);
-    let ended = tokio::select! {
-        ended = child.wait() => {
-            // A server asked to stop exits on the closed input, sometimes
-            // before the connection's task ends: still a stop.
-            if stop.is_cancelled() {
-                McpExit { status: STOPPED.to_owned(), last_error_line: ended.last_error_line }
-            } else {
-                tracing::warn!(plugin_id = %plugin_id, server = %server, status = %ended.status, "plugin server exited");
-                McpExit { status: ended.status, last_error_line: ended.last_error_line }
-            }
-        }
-        quit = &mut closed => {
-            let stopped = stop.is_cancelled();
-            if !stopped {
+    let (ended, closed_first) = tokio::select! {
+        ended = child.wait() => (ended, false),
+        quit = service.waiting() => {
+            if !stop.is_cancelled() {
                 tracing::warn!(plugin_id = %plugin_id, server = %server, reason = ?quit, "plugin server closed the connection");
             }
             if let Err(err) = child.kill().await {
                 tracing::warn!(plugin_id = %plugin_id, server = %server, error = %err, "could not kill the plugin server");
             }
-            let ended = child.wait().await;
-            let status = if stopped {
-                STOPPED.to_owned()
-            } else {
-                format!("closed the connection, then {}", ended.status)
-            };
-            McpExit { status, last_error_line: ended.last_error_line }
+            (child.wait().await, true)
         }
+    };
+    let status = if closed_first {
+        format!("closed the connection, then {}", ended.status)
+    } else {
+        if !stop.is_cancelled() {
+            tracing::warn!(plugin_id = %plugin_id, server = %server, status = %ended.status, "plugin server exited");
+        }
+        ended.status
     };
     // Closes the connection if the process died first.
     stop.cancel();
-    exit.send_replace(Some(ended));
+    exit.send_replace(Some(ProcessExit {
+        status,
+        last_error_line: ended.last_error_line,
+    }));
 }
 
 #[async_trait]
@@ -141,7 +132,7 @@ impl McpSession for RmcpSession {
         }
     }
 
-    async fn stopped(&self) -> McpExit {
+    async fn stopped(&self) -> ProcessExit {
         let mut exit = self.exit.clone();
         match exit.wait_for(Option::is_some).await {
             Ok(ended) => ended.clone().unwrap_or_else(lost),
@@ -158,8 +149,8 @@ impl McpSession for RmcpSession {
 
 /// How a server whose watching task vanished stopped, as far as anyone can
 /// tell.
-fn lost() -> McpExit {
-    McpExit {
+fn lost() -> ProcessExit {
+    ProcessExit {
         status: "the plugin server's watcher ended".to_owned(),
         last_error_line: None,
     }

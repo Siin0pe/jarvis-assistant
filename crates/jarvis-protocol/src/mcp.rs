@@ -7,13 +7,12 @@
 //! asks an [`McpLauncher`] for a server, then calls its tools and watches it
 //! through the [`McpSession`] it gets back.
 
-use std::fmt;
-
 use async_trait::async_trait;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use crate::ids::{PluginId, TurnId};
+use crate::process::ProcessExit;
 use crate::tool::{ToolCall, ToolResult, ToolSpec};
 use crate::traits::{EngineError, McpServerSpec, PluginNoticeMessage};
 
@@ -71,52 +70,10 @@ pub trait McpSession: Send + Sync {
     /// it also stops after [`stop`](Self::stop). Every caller gets the same
     /// answer, and a caller that comes after the stop gets it at once.
     /// Cancel safe.
-    async fn stopped(&self) -> McpExit;
+    async fn stopped(&self) -> ProcessExit;
 
     /// Stops the server: closes the connection, kills the process and every
     /// process it started, and waits until it is gone. Stopping a server
     /// that already stopped does nothing.
     async fn stop(&self);
-}
-
-/// How an MCP server stopped.
-///
-/// Its [`Debug`](fmt::Debug) hides the error line, so logging the whole value
-/// cannot leak it.
-#[derive(Clone, PartialEq, Eq)]
-pub struct McpExit {
-    /// What happened, such as `exit code: 3` or `stopped`: safe to log.
-    pub status: String,
-    /// The last non-empty line the server wrote on its error output, if
-    /// any. It may hold user content: it may be shown to the user (a
-    /// plugin's `failed` reason), never logged.
-    pub last_error_line: Option<String>,
-}
-
-impl fmt::Debug for McpExit {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("McpExit")
-            .field("status", &self.status)
-            .field(
-                "last_error_line",
-                &self.last_error_line.as_ref().map(|_| "<hidden>"),
-            )
-            .finish()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn debug_hides_the_error_line() {
-        let exit = McpExit {
-            status: "exit code: 3".to_owned(),
-            last_error_line: Some("the user's mail".to_owned()),
-        };
-        let shown = format!("{exit:?}");
-        assert!(shown.contains("exit code: 3"), "{shown}");
-        assert!(!shown.contains("mail"), "{shown}");
-    }
 }

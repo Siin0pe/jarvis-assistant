@@ -312,6 +312,30 @@ mod tests {
     }
 
     #[test]
+    fn never_lets_rmcp_log_below_error_whatever_the_filter_says() {
+        // A target alone (`rmcp=trace`) drops the `info` default: each list
+        // keeps `info` for the other crates.
+        for directives in ["", "trace", "rmcp=trace,info", "rmcp::service=trace,info"] {
+            let temp = tempfile::tempdir().unwrap();
+            let files = LogFiles::new(temp.path(), LOG_FILES_KEPT).unwrap();
+            write_logs(&files, directives, || {
+                tracing::info!(target: "rmcp::service", "received notification");
+                tracing::warn!(target: "rmcp::service", "response error");
+                tracing::info!(target: "rmcp", "a notice");
+                tracing::error!(target: "rmcp::service", "fail to close sink");
+                tracing::info!(target: "rmcpx", "another crate");
+                tracing::info!(target: "jarvis_plugins", "plugin running");
+            });
+            let lines = lines(&files.current());
+            assert_eq!(
+                messages(&lines),
+                ["fail to close sink", "another crate", "plugin running"],
+                "{directives:?}"
+            );
+        }
+    }
+
+    #[test]
     fn the_filter_sets_the_level() {
         let temp = tempfile::tempdir().unwrap();
         let files = LogFiles::new(temp.path(), LOG_FILES_KEPT).unwrap();

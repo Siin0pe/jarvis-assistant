@@ -82,50 +82,29 @@ pub(super) fn quiet_mcp() -> FilterFn<fn(&Metadata<'_>) -> bool> {
         let mcp = target == "rmcp" || target.starts_with("rmcp::");
         !mcp || *metadata.level() == tracing::Level::ERROR
     }
-    FilterFn::new(allowed as fn(&Metadata<'_>) -> bool)
+    // No limit of its own: without a hint, `And` and `Or` would give none
+    // either, and every `debug!` of the process would be checked per
+    // callsite instead of by its level (tracing-subscriber 0.3.23).
+    FilterFn::new(allowed as fn(&Metadata<'_>) -> bool).with_max_level_hint(LevelFilter::TRACE)
 }
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
-
-    use parking_lot::Mutex;
-    use tracing_subscriber::layer::{Context, Layer, SubscriberExt};
-    use tracing_subscriber::{Registry, filter::FilterExt};
+    use tracing_subscriber::Registry;
+    use tracing_subscriber::filter::FilterExt;
+    use tracing_subscriber::layer::Filter;
 
     use super::*;
 
-    /// Records the target of each line it is given.
-    struct Lines(Arc<Mutex<Vec<String>>>);
-
-    impl<S: tracing::Subscriber> Layer<S> for Lines {
-        fn on_event(&self, event: &tracing::Event<'_>, _ctx: Context<'_, S>) {
-            self.0.lock().push(event.metadata().target().to_owned());
-        }
-    }
-
     #[test]
-    fn never_lets_rmcp_log_below_error_whatever_the_filter_says() {
-        // A target alone (`rmcp=trace`) drops the `info` default: each list
-        // keeps `info` for the other crates.
-        for directives in ["", "trace", "rmcp=trace,info", "rmcp::service=trace,info"] {
-            let lines = Arc::new(Mutex::new(Vec::new()));
-            let layer = Lines(Arc::clone(&lines))
-                .with_filter(filter(directives).unwrap().and(quiet_mcp()).or(turn_span()));
-            tracing::subscriber::with_default(Registry::default().with(layer), || {
-                tracing::info!(target: "rmcp::service", "received notification");
-                tracing::warn!(target: "rmcp::service", "response error");
-                tracing::info!(target: "rmcp", "a notice");
-                tracing::error!(target: "rmcp::service", "fail to close sink");
-                tracing::info!(target: "rmcpx", "another crate");
-                tracing::info!(target: "jarvis_plugins", "plugin running");
-            });
-            assert_eq!(
-                *lines.lock(),
-                ["rmcp::service", "rmcpx", "jarvis_plugins"],
-                "{directives:?}"
-            );
-        }
+    fn the_mcp_filter_keeps_the_level_hint() {
+        // Without its hint, every disabled `debug!` of the process went
+        // through a callsite lookup.
+        let combined = filter("").unwrap().and(quiet_mcp()).or(turn_span());
+        assert_eq!(
+            Filter::<Registry>::max_level_hint(&combined),
+            Some(LevelFilter::INFO)
+        );
     }
 
     #[test]
