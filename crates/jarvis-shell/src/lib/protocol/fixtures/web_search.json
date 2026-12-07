@@ -1,0 +1,191 @@
+[
+  {
+    "seq": 1,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "model.health",
+      "health": {
+        "state": "ready"
+      }
+    }
+  },
+  {
+    "seq": 2,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "voice.health",
+      "health": {
+        "state": "ready"
+      }
+    }
+  },
+  {
+    "seq": 3,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "listen.state",
+      "state": "idle"
+    }
+  },
+  {
+    "seq": 4,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "telemetry.tick",
+      "vramUsedMib": 14541,
+      "vramTotalMib": 24576,
+      "gpuPercent": null,
+      "tokensPerSecond": 38.0,
+      "lastFirstWordMs": null,
+      "contextUsedTokens": 18200,
+      "contextMaxTokens": 32768
+    }
+  },
+  {
+    "seq": 5,
+    "tsMs": 10200,
+    "turnId": null,
+    "event": {
+      "type": "listen.state",
+      "state": "active"
+    }
+  },
+  {
+    "seq": 6,
+    "tsMs": 10500,
+    "turnId": "turn-20",
+    "event": {
+      "type": "turn.started",
+      "input": {
+        "source": "voice",
+        "text": "Cherche les derniers résultats du build et résume-moi les erreurs.",
+        "lang": "fr"
+      }
+    }
+  },
+  {
+    "seq": 7,
+    "tsMs": 11000,
+    "turnId": "turn-20",
+    "event": {
+      "type": "tool.call",
+      "call": {
+        "id": "call-20",
+        "pluginId": "jarvis.web",
+        "tool": "web.search",
+        "arguments": {
+          "query": "résultats du dernier build"
+        },
+        "decision": "allow",
+        "summary": "Chercher « résultats du dernier build »"
+      }
+    }
+  },
+  {
+    "seq": 8,
+    "tsMs": 11000,
+    "turnId": null,
+    "event": {
+      "type": "telemetry.tick",
+      "vramUsedMib": 14541,
+      "vramTotalMib": 24576,
+      "gpuPercent": null,
+      "tokensPerSecond": 38.0,
+      "lastFirstWordMs": null,
+      "contextUsedTokens": 19000,
+      "contextMaxTokens": 32768
+    }
+  },
+  {
+    "seq": 9,
+    "tsMs": 12000,
+    "turnId": null,
+    "event": {
+      "type": "telemetry.tick",
+      "vramUsedMib": 14541,
+      "vramTotalMib": 24576,
+      "gpuPercent": null,
+      "tokensPerSecond": 38.0,
+      "lastFirstWordMs": null,
+      "contextUsedTokens": 19000,
+      "contextMaxTokens": 32768
+    }
+  },
+  {
+    "seq": 10,
+    "tsMs": 12500,
+    "turnId": "turn-20",
+    "event": {
+      "type": "tool.result",
+      "result": {
+        "callId": "call-20",
+        "content": [
+          {
+            "type": "text",
+            "text": "3 pages lues."
+          }
+        ],
+        "isError": false,
+        "undo": null
+      }
+    }
+  },
+  {
+    "seq": 11,
+    "tsMs": 12800,
+    "turnId": "turn-20",
+    "event": {
+      "type": "turn.delta",
+      "text": "Deux tests d'intégration échouent."
+    }
+  },
+  {
+    "seq": 12,
+    "tsMs": 13000,
+    "turnId": null,
+    "event": {
+      "type": "telemetry.tick",
+      "vramUsedMib": 14541,
+      "vramTotalMib": 24576,
+      "gpuPercent": null,
+      "tokensPerSecond": 38.0,
+      "lastFirstWordMs": null,
+      "contextUsedTokens": 19400,
+      "contextMaxTokens": 32768
+    }
+  },
+  {
+    "seq": 13,
+    "tsMs": 13800,
+    "turnId": "turn-20",
+    "event": {
+      "type": "turn.ended",
+      "status": "done",
+      "latency": {
+        "firstTokenMs": 1600,
+        "firstWordMs": null,
+        "totalMs": 2600
+      },
+      "error": null
+    }
+  },
+  {
+    "seq": 14,
+    "tsMs": 13800,
+    "turnId": null,
+    "event": {
+      "type": "telemetry.tick",
+      "vramUsedMib": 14541,
+      "vramTotalMib": 24576,
+      "gpuPercent": null,
+      "tokensPerSecond": 38.0,
+      "lastFirstWordMs": null,
+      "contextUsedTokens": 19400,
+      "contextMaxTokens": 32768
+    }
+  }
+]

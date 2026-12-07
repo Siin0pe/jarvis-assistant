@@ -156,4 +156,40 @@ export default [
     mockup: { board: "01-plein-ecran.png", x: 0, y: 560, width: 1223, height: 204 },
     tickets: ["JAR-143"],
   },
+  {
+    // The web search runs: « Web » is the chip in use; four plugins, two of
+    // which may reach the Internet, so the tagline says so.
+    name: "edges-full",
+    title: "Plein écran : en-tête, horloge, fonctions et télémétrie (?demo=edges)",
+    demo: "edges",
+    t: 1500,
+    mockup: { board: "01-plein-ecran.png", x: 0, y: 0, width: 1223, height: 764 },
+    animation: { fromMs: 0, durationMs: 4000, fps: 15 },
+    tickets: ["JAR-145"],
+  },
+  {
+    name: "edges-bare",
+    title: "Plein écran sans plugins : « Réglages » seul (?demo=edges_bare)",
+    demo: "edges_bare",
+    t: 1500,
+    mockup: { board: "01-plein-ecran.png", x: 0, y: 0, width: 1223, height: 764 },
+    tickets: ["JAR-145"],
+  },
+  {
+    name: "edges-starting",
+    title: "Plein écran : le modèle démarre, télémétrie inconnue (?demo=edges_starting)",
+    demo: "edges_starting",
+    t: 2000,
+    mockup: { board: "01-plein-ecran.png", x: 0, y: 0, width: 1223, height: 764 },
+    animation: { fromMs: 500, durationMs: 6000, fps: 15 },
+    tickets: ["JAR-145"],
+  },
+  {
+    name: "edges-down",
+    title: "Plein écran : le modèle est en panne (?demo=edges_down)",
+    demo: "edges_down",
+    t: 2500,
+    mockup: { board: "01-plein-ecran.png", x: 0, y: 0, width: 1223, height: 764 },
+    tickets: ["JAR-145"],
+  },
 ];

@@ -1,0 +1,130 @@
+{
+  "status": "plugins",
+  "plugins": [
+    {
+      "manifest": {
+        "plugin": {
+          "id": "jarvis.web",
+          "name": "Web",
+          "version": "0.1.0",
+          "api": "1",
+          "defaultEnabled": true,
+          "permissions": [
+            "network"
+          ]
+        },
+        "engine": null,
+        "front": {
+          "widgets": [
+            {
+              "id": "popup",
+              "entry": "widget.js",
+              "slot": "panel.left",
+              "events": [],
+              "commands": []
+            }
+          ]
+        },
+        "interface": null,
+        "settings": []
+      },
+      "state": {
+        "status": "running"
+      }
+    },
+    {
+      "manifest": {
+        "plugin": {
+          "id": "jarvis.screen",
+          "name": "Écran",
+          "version": "0.1.0",
+          "api": "1",
+          "defaultEnabled": true,
+          "permissions": [
+            "screen"
+          ]
+        },
+        "engine": null,
+        "front": {
+          "widgets": [
+            {
+              "id": "popup",
+              "entry": "widget.js",
+              "slot": "panel.left",
+              "events": [],
+              "commands": []
+            }
+          ]
+        },
+        "interface": null,
+        "settings": []
+      },
+      "state": {
+        "status": "running"
+      }
+    },
+    {
+      "manifest": {
+        "plugin": {
+          "id": "jarvis.files",
+          "name": "Fichiers",
+          "version": "0.1.0",
+          "api": "1",
+          "defaultEnabled": true,
+          "permissions": [
+            "files"
+          ]
+        },
+        "engine": null,
+        "front": {
+          "widgets": [
+            {
+              "id": "popup",
+              "entry": "widget.js",
+              "slot": "panel.left",
+              "events": [],
+              "commands": []
+            }
+          ]
+        },
+        "interface": null,
+        "settings": []
+      },
+      "state": {
+        "status": "running"
+      }
+    },
+    {
+      "manifest": {
+        "plugin": {
+          "id": "jarvis.mail",
+          "name": "E-mails",
+          "version": "0.1.0",
+          "api": "1",
+          "defaultEnabled": true,
+          "permissions": [
+            "mail",
+            "network"
+          ]
+        },
+        "engine": null,
+        "front": {
+          "widgets": [
+            {
+              "id": "popup",
+              "entry": "widget.js",
+              "slot": "panel.left",
+              "events": [],
+              "commands": []
+            }
+          ]
+        },
+        "interface": null,
+        "settings": []
+      },
+      "state": {
+        "status": "running"
+      }
+    }
+  ]
+}
