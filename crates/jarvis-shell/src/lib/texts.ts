@@ -6,6 +6,7 @@ import type { OrbState } from "./orb/state";
 import type { ShortcutAction } from "./protocol/ShortcutAction";
 import type { NoticeLevel } from "./protocol/NoticeLevel";
 import type { BubbleKey } from "./reduced/bubble";
+import type { ProfileKind } from "./protocol/ProfileKind";
 
 /** The states a status badge names. */
 export type BadgeState = "active" | "ready" | "waiting" | "working";
@@ -35,7 +36,8 @@ export const texts = {
         names.length > 1 ? "peuvent" : "peut"
       } envoyer des données sur Internet`,
   },
-  model: {
+  /** The model's state in the full screen's header (JAR-145). */
+  modelState: {
     starting: "Le modèle démarre",
     downloading: "Téléchargement du modèle",
     stopped: "Modèle arrêté",
@@ -202,6 +204,44 @@ export const texts = {
     } satisfies Record<OrbState, string>,
     /** The mockup frame's title. */
     statesTitle: "Le noyau réduit, selon ce que fait Jarvis",
+  },
+  /** A settings section whose core does not exist yet: what is missing, and its ticket. */
+  missingTitle: "Pas encore disponible",
+  missing: {
+    functions: "Le cœur ne liste pas encore les fonctions et ne sait pas les couper : elles arrivent avec JAR-154.",
+    voice: "Le réveil, la voix de Jarvis et le micro se règlent ici avec JAR-151.",
+    listening: "Les commandes d'écoute, leurs raccourcis et la pause automatique arrivent avec JAR-152, les souvenirs avec JAR-153.",
+    permissions: "Les règles d'autorisation se règlent ici avec JAR-155.",
+    updates: "Jarvis ne cherche pas encore de mise à jour : cet écran arrive avec JAR-159.",
+    privacy: "Les réglages de confidentialité arrivent avec JAR-155.",
+  } satisfies Record<Exclude<SettingsSection, "model"> | "voice", string>,
+  model: {
+    title: "Modèle",
+    lead: "Tout tourne sur cet ordinateur. Change à tout moment, sans redémarrer.",
+    voiceTitle: "Voix",
+    legend: "Choix du modèle",
+    kinds: {
+      standard: { title: "Standard", help: "Pour une carte graphique de 16 Go ou plus." },
+      light: { title: "Léger", help: "Modèle plus petit, plus rapide, un peu moins précis." },
+    } satisfies Record<ProfileKind, { title: string; help: string }>,
+    loading: "Lecture des profils…",
+    loadFailed: "Les profils n'ont pas pu être lus.",
+    retry: "Réessayer",
+    /** Applies the card chosen with the arrow keys. */
+    apply: "Utiliser ce modèle",
+    /** « Mémoire graphique utilisée : 14,2 Go sur 24 ». */
+    vram: (used: string, total: string) => `Mémoire graphique utilisée : ${used} Go sur ${total}`,
+    restarting: "Le modèle redémarre…",
+    downloading: (file: string) => `Téléchargement de ${file}`,
+    stopped: "Le modèle est arrêté.",
+    degraded: (reason: string) => `Le modèle répond mal : ${reason}`,
+    down: (reason: string) => `Le modèle ne répond plus : ${reason}`,
+    refused: {
+      busy: "Un changement de modèle est déjà en cours.",
+      unknown: (profile: string) => `Le profil « ${profile} » n'existe plus.`,
+      other: (code: string) => `Le changement a été refusé (${code}).`,
+      unreachable: "Jarvis ne répond pas : le modèle n'a pas changé.",
+    },
   },
 } as const;
 

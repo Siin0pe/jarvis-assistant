@@ -136,15 +136,17 @@ pub(crate) fn on_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
 }
 
 /// Whether the window `label` may send `command`: the orb reports its
-/// visibility and closes a notice shown by it (JAR-148), until the approval
-/// card (JAR-19) answers from it; the main window sends any command. A
+/// visibility, closes a notice shown by it (JAR-148) and answers the
+/// approval card shown by it (JAR-147); the main window sends any command. A
 /// notice's buttons run a plugin's tool (`tool.run`): they stay in the main
 /// window.
 pub(crate) fn may_send(label: &str, command: &Command) -> bool {
     label != ORB_WINDOW
         || matches!(
             command,
-            Command::HudVisibility { .. } | Command::NoticeDismiss { .. }
+            Command::HudVisibility { .. }
+                | Command::NoticeDismiss { .. }
+                | Command::PermissionDecide { .. }
         )
 }
 
@@ -199,13 +201,19 @@ mod tests {
     }
 
     #[test]
-    fn the_orb_only_reports_its_visibility_and_closes_notices() {
+    fn the_orb_only_reports_its_visibility_closes_notices_and_answers_cards() {
         let visibility = Command::HudVisibility { visible: true };
         assert!(may_send(ORB_WINDOW, &visibility));
         let dismiss = Command::NoticeDismiss {
             id: jarvis_protocol::NoticeId::new("notice-1"),
         };
         assert!(may_send(ORB_WINDOW, &dismiss));
+        let decide = Command::PermissionDecide {
+            plan_id: jarvis_protocol::PlanId::new("plan-1"),
+            decision: jarvis_protocol::UserDecision::AllowOnce,
+            rejected: Vec::new(),
+        };
+        assert!(may_send(ORB_WINDOW, &decide));
         let run = Command::ToolRun {
             plugin_id: jarvis_protocol::PluginId::new("jarvis.reminders"),
             tool: "reminders.done".into(),

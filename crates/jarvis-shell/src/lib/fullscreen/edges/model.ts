@@ -9,7 +9,7 @@ export type ModelTone = "working" | "muted" | "warning" | "danger";
 
 /** What the header says about the model, or `null` when it says nothing. */
 export interface ModelLine {
-  /** Which text of `texts.model` names the state. */
+  /** Which text of `texts.modelState` names the state. */
   state: Exclude<ModelHealth["state"], "ready">;
   tone: ModelTone;
   /** Downloaded share, 0 to 100, when the size is known. */

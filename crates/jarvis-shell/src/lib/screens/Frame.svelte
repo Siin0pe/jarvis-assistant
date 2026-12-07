@@ -4,6 +4,7 @@
   // and the screen's heading and content.
   import type { Snippet } from "svelte";
   import { focusOnMount } from "../nav/focus";
+  import { isMenuKey, menuTarget } from "../nav/menu";
   import type { Navigator } from "../nav/navigator.svelte";
   import { FULLSCREEN } from "../nav/screen";
   import { texts } from "../texts";
@@ -12,6 +13,7 @@
     nav,
     label,
     title,
+    titleHidden = false,
     side,
     children,
   }: {
@@ -20,22 +22,35 @@
     label: string;
     /** The screen's heading. */
     title: string;
+    /** Keeps the heading for screen readers only, when the content's own headings show. */
+    titleHidden?: boolean;
     /** The side navigation's entries. */
     side?: Snippet;
     /** The screen's content; until its ticket, a line saying it is not there yet. */
     children?: Snippet;
   } = $props();
+
+  // The arrows move between the menu's entries, « Revenir à Jarvis » included.
+  function onkeydown(event: KeyboardEvent): void {
+    if (!isMenuKey(event.key)) return;
+    const entries = [...(event.currentTarget as HTMLElement).querySelectorAll("button")];
+    const target = menuTarget(event.key, entries.indexOf(event.target as HTMLButtonElement), entries.length);
+    if (target === null) return;
+    event.preventDefault();
+    entries[target].focus();
+  }
 </script>
 
 <div class="backdrop">
   <div class="panel">
-    <nav aria-label={label}>
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <nav aria-label={label} {onkeydown}>
       <p class="side-title">{label}</p>
       {@render side?.()}
       <button type="button" class="back" onclick={() => nav.open(FULLSCREEN)}>{texts.nav.back}</button>
     </nav>
     <main>
-      <h1 class="text-title" tabindex="-1" use:focusOnMount>{title}</h1>
+      <h1 class="text-title" class:visually-hidden={titleHidden} tabindex="-1" use:focusOnMount>{title}</h1>
       {#if children}
         {@render children()}
       {:else}
