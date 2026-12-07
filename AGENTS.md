@@ -225,6 +225,9 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 | Model server start | `/health` every 500 ms while loading, 120 s at most, `starting` shown meanwhile | ADR-0013 |
 | Model server health | `/health` every 10 s; 3 failed checks in a row or a crash: restart; 3 restarts, then `down`; count reset after 10 min without trouble | ADR-0013 |
 | Crashed plugin | restarted 3 times, then disabled with a notice | §6.4 |
+| Plugin restarts forgotten | after 10 min running without a crash | JAR-7, **proposed**: the model server's rule (ADR-0013); to be confirmed by the human |
+| Plugin start | 30 s at most for its servers to start and list their tools, else counted as a crash | JAR-7, **proposed**: the 30 s a tool gets (§6.2); to be confirmed by the human |
+| Plugin notices waiting for the core | 64, then a new notice is dropped and logged | JAR-7, **proposed**: the protocol mock's capacity, ADR-0029's rule; to be confirmed by the human (`PLUGIN_NOTICES_KEPT`) |
 | HUD animation | ≤ 30 fps, frozen when hidden | §6.5 |
 | Telemetry tick | every 1 s, only while the HUD is visible | §6.7 |
 | Log rotation | 10 MB, JSON Lines, 5 files kept (the one being written included) | §6.6; files kept decided by the user, 2026-12-04 |

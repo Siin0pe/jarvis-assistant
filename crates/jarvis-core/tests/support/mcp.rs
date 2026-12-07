@@ -1,0 +1,190 @@
+//! A fake MCP launcher: sessions that answer at once, crash on demand and
+//! count their starts and stops. Shared through `#[path]`.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use async_trait::async_trait;
+use jarvis_protocol::{
+    EngineError, McpExit, McpLauncher, McpServerSpec, McpSession, NoticeSender, PluginId,
+    PluginStore, StoreError, ToolCall, ToolContent, ToolResult, ToolSpec, TurnId,
+};
+use parking_lot::Mutex;
+use serde_json::json;
+use tokio::sync::watch;
+use tokio_util::sync::CancellationToken;
+
+/// What the fake does with one server, by its command.
+#[derive(Default)]
+pub(crate) struct FakeLauncher {
+    /// Each command's tools.
+    pub(crate) tools: Mutex<HashMap<String, Vec<String>>>,
+    /// Starts still to refuse, by command.
+    pub(crate) refuse: Mutex<HashMap<String, usize>>,
+    /// Starts that never end, by command.
+    pub(crate) hang: Mutex<Vec<String>>,
+    /// The running sessions' crash switches, by command.
+    crash: Mutex<HashMap<String, watch::Sender<Option<McpExit>>>>,
+    /// The notice channel of the latest start.
+    pub(crate) notices: Mutex<Option<NoticeSender>>,
+    pub(crate) starts: AtomicUsize,
+    pub(crate) stops: Arc<AtomicUsize>,
+}
+
+impl FakeLauncher {
+    pub(crate) fn with(servers: &[(&str, &[&str])]) -> Arc<Self> {
+        let launcher = Self::default();
+        for (command, tools) in servers {
+            launcher.tools.lock().insert(
+                (*command).to_owned(),
+                tools.iter().map(|tool| (*tool).to_owned()).collect(),
+            );
+        }
+        Arc::new(launcher)
+    }
+
+    /// Makes the running server of `command` crash with `line`.
+    pub(crate) fn crash(&self, command: &str, line: &str) {
+        let crash = self.crash.lock().get(command).cloned();
+        let crash = crash.expect("no running server");
+        crash.send_replace(Some(McpExit {
+            status: "exit status: 3".to_owned(),
+            last_error_line: Some(line.to_owned()),
+        }));
+    }
+
+    pub(crate) fn starts(&self) -> usize {
+        self.starts.load(Ordering::SeqCst)
+    }
+
+    pub(crate) fn stops(&self) -> usize {
+        self.stops.load(Ordering::SeqCst)
+    }
+}
+
+#[async_trait]
+impl McpLauncher for FakeLauncher {
+    async fn start(
+        &self,
+        _plugin_id: &PluginId,
+        server: &McpServerSpec,
+        notices: NoticeSender,
+    ) -> Result<Box<dyn McpSession>, EngineError> {
+        self.starts.fetch_add(1, Ordering::SeqCst);
+        *self.notices.lock() = Some(notices);
+        if self.hang.lock().contains(&server.command) {
+            std::future::pending::<()>().await;
+        }
+        let refused = {
+            let mut refuse = self.refuse.lock();
+            match refuse.get_mut(&server.command) {
+                Some(left) if *left > 0 => {
+                    *left -= 1;
+                    true
+                }
+                _ => false,
+            }
+        };
+        if refused {
+            return Err(EngineError::Mcp {
+                plugin_id: PluginId::new("x"),
+                name: server.name.clone(),
+                reason: "cannot start: refused".to_owned(),
+            });
+        }
+        let tools = self
+            .tools
+            .lock()
+            .get(&server.command)
+            .cloned()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|name| ToolSpec {
+                name,
+                description: "a tool".to_owned(),
+                input_schema: json!({"type": "object"}),
+            })
+            .collect();
+        let (crash, exit) = watch::channel(None);
+        self.crash.lock().insert(server.command.clone(), crash);
+        Ok(Box::new(FakeSession {
+            tools,
+            exit,
+            stopped: CancellationToken::new(),
+            stops: Arc::clone(&self.stops),
+        }))
+    }
+}
+
+struct FakeSession {
+    tools: Vec<ToolSpec>,
+    exit: watch::Receiver<Option<McpExit>>,
+    stopped: CancellationToken,
+    stops: Arc<AtomicUsize>,
+}
+
+#[async_trait]
+impl McpSession for FakeSession {
+    fn tools(&self) -> &[ToolSpec] {
+        &self.tools
+    }
+
+    async fn call(
+        &self,
+        _turn_id: &TurnId,
+        call: &ToolCall,
+        _cancel: CancellationToken,
+    ) -> ToolResult {
+        ToolResult {
+            call_id: call.id.clone(),
+            content: vec![ToolContent::Text {
+                text: format!("ran {}", call.tool),
+            }],
+            is_error: false,
+            undo: None,
+        }
+    }
+
+    async fn stopped(&self) -> McpExit {
+        let mut exit = self.exit.clone();
+        tokio::select! {
+            () = self.stopped.cancelled() => McpExit {
+                status: "stopped".to_owned(),
+                last_error_line: None,
+            },
+            crashed = async {
+                // The guard is dropped before any other wait.
+                let found = exit.wait_for(Option::is_some).await.map(|exit| exit.clone());
+                match found {
+                    Ok(Some(exit)) => exit,
+                    _ => std::future::pending().await,
+                }
+            } => crashed,
+        }
+    }
+
+    async fn stop(&self) {
+        if !self.stopped.is_cancelled() {
+            self.stops.fetch_add(1, Ordering::SeqCst);
+            self.stopped.cancel();
+        }
+    }
+}
+
+/// Records each choice `PluginStore::save_enabled` is given, or fails.
+#[derive(Default)]
+pub(crate) struct FakePluginStore {
+    pub(crate) saved: Mutex<Vec<(String, bool)>>,
+    pub(crate) fail: bool,
+}
+
+impl PluginStore for FakePluginStore {
+    fn save_enabled(&self, plugin_id: &PluginId, enabled: bool) -> Result<(), StoreError> {
+        if self.fail {
+            return Err(StoreError::Write("disk full".to_owned()));
+        }
+        self.saved.lock().push((plugin_id.to_string(), enabled));
+        Ok(())
+    }
+}

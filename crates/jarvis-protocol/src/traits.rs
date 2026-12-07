@@ -412,6 +412,20 @@ pub trait PermissionStore: Send + Sync {
     fn save(&self, settings: &crate::PermissionSettings) -> Result<(), StoreError>;
 }
 
+/// Where the core's `PluginHost` (JAR-7) records which plugins the user
+/// turned on or off (`plugin.enable`, `plugin.disable`), so the next start
+/// keeps the choice. Implemented by `jarvis-storage` in `config.toml`.
+///
+/// Small, blocking file I/O: an async caller runs it on a blocking thread.
+pub trait PluginStore: Send + Sync {
+    /// Records whether `plugin_id` is on, keeping the rest of the file.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Write`] when the file cannot be written.
+    fn save_enabled(&self, plugin_id: &PluginId, enabled: bool) -> Result<(), StoreError>;
+}
+
 /// Where the core's `SessionManager` (JAR-9) keeps the conversations
 /// (`jarvis.db`, ADR-0012), and reads them back for `history.list` and
 /// `history.get` (EF-15). Implemented by `jarvis-storage`.

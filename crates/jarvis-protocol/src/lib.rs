@@ -96,9 +96,9 @@ pub use theme::{Appearance, Theme};
 pub use tool::{MCP_META_TURN_ID, ToolCall, ToolContent, ToolResult, ToolSpec, Undo};
 pub use traits::{
     AnswerStream, ChatModel, Engine, EngineError, EngineEvent, McpServerSpec, ModelEndpoint,
-    ModelError, ModelServer, PermissionStore, PluginEngineSpec, PluginNoticeMessage, ProfileStore,
-    SessionStore, SettingsStore, SkillDoc, StoreError, TokenUsage, TurnContext, VoiceError,
-    VoiceLink,
+    ModelError, ModelServer, PermissionStore, PluginEngineSpec, PluginNoticeMessage, PluginStore,
+    ProfileStore, SessionStore, SettingsStore, SkillDoc, StoreError, TokenUsage, TurnContext,
+    VoiceError, VoiceLink,
 };
 pub use turn::{LatencyStats, Session, TURN_SPAN, Turn, TurnError, TurnStatus, UserInput};
 pub use update::UpdateState;
