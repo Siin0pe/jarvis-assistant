@@ -3,9 +3,9 @@
   // state, the function chips, and the telemetry with the keyboard hints
   // (JAR-145). At the bottom, the request and the answer word by word, the
   // keyboard entry and « Arrêter » (JAR-143). The approval card (JAR-147)
-  // waits at the bottom right, as near the orb. The core and the panels fill
-  // it with JAR-142 and the screens after it; until then it shows what it is
-  // given between its parts. The core's notices (JAR-148) pile up at the top
+  // waits at the bottom right, as near the orb. Behind them, the central core
+  // and its panels (JAR-142, JAR-144), fed by the same store in the app as in
+  // the demo (JAR-180). The core's notices (JAR-148) pile up at the top
   // right, with their buttons.
   import { type Snippet, untrack } from "svelte";
   import Approval from "../approval/Approval.svelte";
@@ -13,6 +13,8 @@
   import type { Clock } from "../clock";
   import Answer from "../fullscreen/answer/Answer.svelte";
   import Composer from "../fullscreen/answer/Composer.svelte";
+  import Stage from "../fullscreen/FullScreen.svelte";
+  import { stageScale } from "../fullscreen/stage";
   import FunctionChips from "../fullscreen/edges/FunctionChips.svelte";
   import Header from "../fullscreen/edges/Header.svelte";
   import Telemetry from "../fullscreen/edges/Telemetry.svelte";
@@ -86,10 +88,17 @@
     if (missing) untrack(list);
   });
   const active = $derived(activeFunction(hud?.turn ?? null));
+  let height = $state(900);
+  const scale = $derived(stageScale(height));
   const showTelemetry = $derived(hud !== null && hud.settings?.showTelemetry !== false);
 </script>
 
-<div class="fullscreen">
+<div class="fullscreen" bind:clientHeight={height}>
+  {#if store !== null}
+    <!-- First, so the edges below paint over it. -->
+    <div class="stage" style:transform={scale === 1 ? null : `scale(${scale})`}><Stage {store} framed /></div>
+  {/if}
+
   <Header
     {lang}
     model={hud?.model ?? null}
@@ -156,6 +165,14 @@
       var(--color-bg-glow-mid) 45%,
       var(--color-bg) 80%
     );
+  }
+
+  /* Shrunk from the top centre on a window lower than the mockup's, so
+     the core ends above the chips (`stage.ts`). */
+  .stage {
+    position: absolute;
+    inset: 0;
+    transform-origin: 50% 0;
   }
 
   .content {

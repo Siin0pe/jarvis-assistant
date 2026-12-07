@@ -5,8 +5,9 @@
   // which brings the core's `ui.show`; in dev, `?demo=` (JAR-133) replaces
   // both windows.
   // A replay shows the full screen; `&state` shows the store as text.
+  // The bridge's diagnostic page (`Live`, JAR-137) is a dev tool: `?bridge`
+  // shows it in a dev build, never in the shipped app (JAR-180).
   import { tick, type Component } from "svelte";
-  import Live from "./lib/bridge/Live.svelte";
   import { CoreClock, TauriSource } from "./lib/bridge/feed";
   import { send } from "./lib/bridge/send";
   import type { ReplayProps } from "./lib/demo/start";
@@ -16,6 +17,7 @@
   import { tauriWindowFit } from "./lib/windows/fit";
   import { ORB_WINDOW, currentWindowLabel, tauriWindowSwitch } from "./lib/windows/switch";
   import { Visibility } from "./lib/windows/visibility.svelte";
+  import { texts } from "./lib/texts";
 
   type View =
     | { kind: "page"; page: Component }
@@ -25,6 +27,7 @@
   // `import.meta.env.DEV` is `false` in a production build: Vite drops the
   // demo branch and the demo modules with it.
   const demo = import.meta.env.DEV && new URLSearchParams(location.search).has("demo");
+  const bridgePage = import.meta.env.DEV && new URLSearchParams(location.search).has("bridge");
   const label = currentWindowLabel();
   const windows = tauriWindowSwitch();
   const fit = label === ORB_WINDOW ? tauriWindowFit() : undefined;
@@ -32,6 +35,19 @@
   let view: View | null = $state(null);
   let live: HudStore | null = $state(null);
   let feedError: string | null = $state(null);
+  // A feed error stays shown until the core's next event is applied: the
+  // feed goes on after a message it could not apply.
+  $effect(() => {
+    void live?.state.seq;
+    feedError = null;
+  });
+
+  let Bridge: Component<{ store: HudStore; send: typeof send; error: string | null }> | null = $state(null);
+
+  $effect(() => {
+    if (!import.meta.env.DEV || !bridgePage) return;
+    void import("./lib/bridge/Live.svelte").then((page) => (Bridge = page.default));
+  });
 
   $effect(() => {
     if (demo) return;
@@ -98,17 +114,31 @@
       windows.restore().catch((e: unknown) => console.error("the main window could not be shown", e))}
   />
 {:else}
-  <MainWindow store={live} {send} {windows}>
-    <!-- Until the full screen's own parts (JAR-145), it shows the bridge's
-         live page and its first journey (JAR-137, JAR-141). -->
-    {#if live !== null}
-      <Live store={live} {send} error={feedError} />
+  {#if Bridge !== null && live !== null}
+    <Bridge store={live} {send} error={feedError} />
+  {:else}
+    <MainWindow store={live} {send} {windows} />
+    {#if feedError !== null}
+      <p class="feed-error" role="alert">{texts.bridge.feedFailed} {feedError}</p>
     {/if}
-  </MainWindow>
+  {/if}
 {/if}
 
 <style>
   .demo {
     height: 100%;
+  }
+
+  .feed-error {
+    position: fixed;
+    left: 50%;
+    top: var(--space-24);
+    transform: translateX(-50%);
+    margin: 0;
+    padding: var(--space-8) var(--space-14);
+    font-size: var(--text-small);
+    color: var(--color-danger);
+    background: var(--color-surface);
+    border: var(--stroke-hairline) solid var(--color-danger-line);
   }
 </style>

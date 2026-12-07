@@ -21,12 +21,19 @@
     store,
     openedAtMs,
     sources = [],
+    framed = false,
   }: {
     store: HudStore;
     /** When the screen opened, on the store's clock; now when not given. */
     openedAtMs?: number;
     /** The pages read for the answer: none until the core says (JAR-170). */
     sources?: Source[];
+    /**
+     * Inside the main window's frame (JAR-180): no backdrop of its own, the
+     * frame has one, and no entry, so the core shows at once whatever the
+     * clock (a stopped demo clock, the core's clock aligned on its snapshot).
+     */
+    framed?: boolean;
   } = $props();
 
   const activity = $derived(activityRows(store.state.turn));
@@ -38,7 +45,7 @@
   let entry: EntryFrame = $state(ENTERED);
 
   $effect(() => {
-    if (prefersReducedMotion.current) {
+    if (framed || prefersReducedMotion.current) {
       entry = ENTERED;
       return;
     }
@@ -71,6 +78,7 @@
 
 <div
   class="screen"
+  class:bare={framed}
   bind:clientWidth={width}
   style:--core-top="{LAYOUT.coreTop}px"
   style:--panel-top="{LAYOUT.panelTop}px"
@@ -118,6 +126,9 @@
       var(--color-bg) 75%
     );
     color: var(--color-text);
+  }
+  .bare {
+    background: none;
   }
   /* Centred across; its top and the panels' places come from `LAYOUT`. */
   .core {
