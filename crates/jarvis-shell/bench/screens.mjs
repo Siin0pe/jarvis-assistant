@@ -26,8 +26,8 @@ const out = path.join(shell, "screens");
 
 /** The two ways each entry is captured. */
 const VARIANTS = /** @type {const} */ ([
-  { suffix: "", reducedMotion: "no-preference" },
-  { suffix: ".reduced", reducedMotion: "reduce" },
+  { suffix: "", reducedMotion: "no-preference", montage: true },
+  { suffix: ".reduced", reducedMotion: "reduce", montage: false },
 ]);
 
 /** How long a page may take to render before the bench gives up on it, in ms. */
@@ -46,20 +46,21 @@ const base = vite.resolvedUrls?.local[0];
 const browser = await chromium.launch();
 /** @type {string[]} */
 const errors = [];
-/** @type {{ name: string, files: string[], tickets: string[] }[]} */
+/** @type {import("./list.mjs").ManifestEntry[]} */
 const manifest = [];
 try {
   const workbench = await (await browser.newContext()).newPage();
   for (const entry of entries) {
     const viewport = entry.viewport ?? DEFAULT_VIEWPORT;
     const files = [];
+    const urlAt = (/** @type {number} */ t) => new URL(demoPath(entry, t), base).href;
     for (const variant of VARIANTS) {
       const context = await browser.newContext({ viewport, reducedMotion: variant.reducedMotion });
       const page = await context.newPage();
       const seen = watch(page, entry.name + variant.suffix, errors);
-      const still = await capture(page, new URL(demoPath(entry, entry.t), base).href);
+      const still = await capture(page, urlAt(entry.t));
       files.push(await save(`${entry.name}${variant.suffix}.png`, still));
-      if (variant.suffix === "" && entry.mockup !== undefined) {
+      if (variant.montage && entry.mockup !== undefined) {
         const board = await readFile(path.join(boards, entry.mockup.board));
         const montage = await sideBySide(workbench, {
           board,
@@ -73,7 +74,7 @@ try {
       if (entry.animation !== undefined) {
         const frames = [];
         for (const t of frameTimes(entry.animation)) {
-          frames.push(await capture(page, new URL(demoPath(entry, t), base).href));
+          frames.push(await capture(page, urlAt(t)));
         }
         const { gif, width } = await encodeGif(workbench, frames, entry.animation.fps);
         files.push(await save(`${entry.name}${variant.suffix}.gif`, gif));
@@ -109,14 +110,14 @@ console.log(`\n${manifest.reduce((n, e) => n + e.files.length, 0)} files in ${pa
  */
 async function capture(page, url) {
   await page.goto(url);
-  await page.waitForFunction(() => (document.querySelector("main")?.childElementCount ?? 0) > 0, null, {
-    timeout: RENDER_TIMEOUT_MS,
-  });
-  // A part that loads after the first render (a lazy import, a command's
-  // answer) says so with `aria-busy`, as it should for a screen reader.
-  await page.waitForFunction(() => document.querySelector('[aria-busy="true"]') === null, null, {
-    timeout: RENDER_TIMEOUT_MS,
-  });
+  // `App.svelte` marks the document once the demo has rendered, or failed;
+  // a part that loads after that says so with `aria-busy`, as it should for
+  // a screen reader.
+  await page.waitForFunction(
+    () => document.documentElement.dataset.demo !== undefined && document.querySelector('[aria-busy="true"]') === null,
+    null,
+    { timeout: RENDER_TIMEOUT_MS },
+  );
   const alert = await page.locator("main > [role=alert]").textContent({ timeout: 1 }).catch(() => null);
   if (alert !== null) throw new Error(`${url} did not render: ${alert}`);
   await page.evaluate(async () => {

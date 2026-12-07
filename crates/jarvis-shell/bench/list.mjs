@@ -139,14 +139,11 @@ export function nextGifWidth(bytes, width, budget = GIF_BUDGET_BYTES) {
 }
 
 /**
- * Entries whose images go to `ticket`.
- *
- * @param {Entry[]} list
- * @param {string} ticket
+ * @typedef {object} ManifestEntry What one entry produced (`screens/manifest.json`).
+ * @property {string} name
+ * @property {string[]} files File names in `screens/`.
+ * @property {string[]} tickets
  */
-export function entriesFor(list, ticket) {
-  return list.filter((entry) => entry.tickets?.includes(ticket));
-}
 
 /** @param {unknown} value */
 function isMs(value) {

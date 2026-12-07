@@ -14,7 +14,7 @@ if (ticket === undefined || !/^JAR-\d+$/.test(ticket)) {
   process.exit(2);
 }
 
-/** @type {{ name: string, files: string[], tickets: string[] }[]} */
+/** @type {import("./list.mjs").ManifestEntry[]} */
 const manifest = JSON.parse(await readFile(path.join(out, "manifest.json"), "utf8"));
 const files = manifest.filter((entry) => entry.tickets.includes(ticket)).flatMap((entry) => entry.files);
 if (files.length === 0) {

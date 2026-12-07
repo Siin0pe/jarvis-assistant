@@ -20,7 +20,6 @@ const { GIFEncoder, quantize, applyPalette } = gifenc;
  * @throws When even the narrowest GIF allowed is too heavy.
  */
 export async function encodeGif(page, frames, fps) {
-  /** @type {number | null} */
   let width = GIF_START_WIDTH;
   for (;;) {
     const gif = await encodeAt(page, frames, fps, width);

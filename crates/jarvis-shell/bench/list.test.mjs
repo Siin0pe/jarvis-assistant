@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { GIF_BUDGET_BYTES, GIF_MIN_WIDTH, checkList, demoPath, entriesFor, frameTimes, nextGifWidth } from "./list.mjs";
+import { GIF_BUDGET_BYTES, GIF_MIN_WIDTH, checkList, demoPath, frameTimes, nextGifWidth } from "./list.mjs";
 import list from "./screens.list.mjs";
 
 const still = { name: "orb", title: "Orbe", demo: "listening", t: 500 };
@@ -61,11 +61,6 @@ test("a GIF four times too heavy is made less than half as wide", () => {
 
 test("a GIF that would go under the narrowest width fails", () => {
   assert.throws(() => nextGifWidth(GIF_BUDGET_BYTES * 100, 720), new RegExp(`${GIF_MIN_WIDTH} px`));
-});
-
-test("entries are picked by ticket", () => {
-  const picked = entriesFor([{ ...still, tickets: ["JAR-1"] }, { ...still, name: "b" }], "JAR-1");
-  assert.deepEqual(picked.map((e) => e.name), ["orb"]);
 });
 
 test("a null optional field is refused by name", () => {
