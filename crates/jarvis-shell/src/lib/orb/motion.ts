@@ -120,19 +120,14 @@ export function moves(state: OrbState, still: boolean): boolean {
  */
 export function frameAt(nowMs: number, { state, level, still }: OrbInput, spin?: Spin): OrbFrame {
   if (still) return stillFrame(state);
+  const { ticksDeg, arcDeg, ms } = spin ?? startSpin(nowMs, state);
   // A paused orb stops where it was: its angles stay, nothing else moves.
-  if (state === "paused")
-    return {
-      ...stillFrame(state),
-      ticksDeg: spin?.ticksDeg ?? 0,
-      arcDeg: spin?.arcDeg ?? 0,
-    };
+  if (state === "paused") return { ...stillFrame(state), ticksDeg, arcDeg };
   const period = pulseMs(state);
   const { spectrum, core } = LOOK[state];
-  const ms = spin?.ms ?? nowMs;
   return {
-    ticksDeg: spin?.ticksDeg ?? turn(nowMs, TICKS_TURN_MS),
-    arcDeg: spin?.arcDeg ?? -turn(nowMs, ARC_TURN_MS[state]),
+    ticksDeg,
+    arcDeg,
     pulse: Array.from({ length: PULSE_GROUP }, (_, i) => pulse(ms - i * PULSE_STAGGER_MS, period)),
     reach: followsLevel(state) === null ? 1 : levelReach(level),
     scale: state === "speaking" ? 1 + BEAT_SCALE * ease(bounce(ms, BEAT_HALF_MS)) : 1,
@@ -167,14 +162,14 @@ export interface Spin {
 export const MAX_STEP_MS = 250;
 
 /** The time the orb moves by from `fromMs` to `toMs`: never back, one frame past `MAX_STEP_MS`. */
-export function stepMs(fromMs: number, toMs: number): number {
+function stepMs(fromMs: number, toMs: number): number {
   const step = toMs - fromMs;
   return step < 0 ? 0 : step > MAX_STEP_MS ? FRAME_MS : step;
 }
 
 /** The angles and time of `state` at `nowMs` from the time alone: the first frame, as a capture at `&t=`. */
 export function startSpin(nowMs: number, state: OrbState): Spin {
-  const moving = state !== "paused";
+  const moving = moves(state, false);
   return {
     atMs: nowMs,
     ms: nowMs,
@@ -189,7 +184,7 @@ export function startSpin(nowMs: number, state: OrbState): Spin {
  */
 export function advance(spin: Spin, nowMs: number, state: OrbState): Spin {
   const step = stepMs(spin.atMs, nowMs);
-  if (state === "paused") return { ...spin, atMs: nowMs };
+  if (state === "paused") return { ...spin, atMs: nowMs, ms: spin.ms + step };
   return {
     atMs: nowMs,
     ms: spin.ms + step,

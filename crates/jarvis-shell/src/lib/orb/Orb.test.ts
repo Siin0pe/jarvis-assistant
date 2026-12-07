@@ -35,26 +35,24 @@ class FakeShell implements FeedTransport {
   }
 }
 
-/** The machine's time and the page's frames, both moved by the test. */
+/** The machine's time, moved by the test with the page's timers and frames. */
 let machineMs = 0;
-let frames: FrameRequestCallback[] = [];
 
 beforeEach(() => {
   machineMs = 1_000;
-  frames = [];
-  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => frames.push(callback));
-  vi.stubGlobal("cancelAnimationFrame", () => {});
+  vi.useFakeTimers({
+    toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame", "performance"],
+  });
 });
 
 afterEach(() => {
-  vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
-/** Moves time on by `ms` and lets the page draw its next frame. */
+/** Moves time on by `ms`: the orb draws the frames due meanwhile. */
 function frame(ms = FRAME_MS): void {
   machineMs += ms;
-  const waiting = frames.splice(0);
-  for (const callback of waiting) callback(machineMs);
+  vi.advanceTimersByTime(ms);
   flushSync();
 }
 
@@ -141,7 +139,7 @@ describe("the orb on the app's store", () => {
   it("stops drawing while its window is hidden", async () => {
     const { store } = await live();
     render(Orb, { store, visible: false });
-    expect(frames).toHaveLength(0);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("is drawn in the reduced window, which had only a still disc before", async () => {

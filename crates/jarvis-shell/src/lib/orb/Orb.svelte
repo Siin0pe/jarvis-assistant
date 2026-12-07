@@ -6,6 +6,7 @@
   import { prefersReducedMotion } from "svelte/motion";
   import type { HudStore } from "../stores/hud.svelte";
   import { texts } from "../texts";
+  import { runFrames } from "../fullscreen/core/frames";
   import {
     advance,
     fade,
@@ -18,11 +19,10 @@
     PULSE_GROUP,
     SPECTRUM_LINES,
     startSpin,
-    stepMs,
     type OrbFrame,
     type Spin,
   } from "./motion";
-  import { orbState, type OrbState } from "./state";
+  import { orbState } from "./state";
 
   let {
     store,
@@ -39,7 +39,6 @@
 
   const shown = $derived(orbState(store.state));
   const still = $derived(prefersReducedMotion.current);
-  const look = $derived(LOOK[shown]);
 
   // The clock's time of the frame drawn; only the frame loop moves it.
   let now = $state(untrack(() => store.clock.now()));
@@ -48,54 +47,45 @@
   // before the first frame, drawn from the time alone, as a capture.
   let spin: Spin | undefined;
   // The frame the orb fades from, as drawn when the state changed (a fade
-  // cut short included), and how long it has faded (JAR-182).
-  let fadeFrom: OrbFrame | null = $state(null);
-  let fadedMs = $state(0);
+  // cut short included), and the orb's time then (`Spin.ms`, JAR-182).
+  let fadeFrom: { frame: OrbFrame; ms: number } | null = $state(null);
   let previous = untrack(() => shown);
   let drawn: OrbFrame | undefined;
 
   // Before the new state is drawn, so its first frame is already faded. A
-  // hidden or still orb changes at once: nobody would see the fade.
+  // hidden or still orb, or one never drawn moving, changes at once.
   $effect.pre(() => {
     const next = shown;
     if (next === previous) return;
-    fadeFrom = untrack(() => (still || !visible ? null : (drawn ?? null)));
-    fadedMs = 0;
     previous = next;
+    fadeFrom = untrack(() =>
+      still || !visible || drawn === undefined || spin === undefined ? null : { frame: drawn, ms: spin.ms },
+    );
   });
 
+  // Nothing to draw anew: hidden, or neither moving nor fading. Between
+  // frames the loop sleeps on a timer (`runFrames`, ENF-02).
+  const fading = $derived(fadeFrom !== null);
   $effect(() => {
-    // Nothing to draw anew: hidden, or neither moving nor fading.
-    if (!visible || (!moves(shown, still) && fadeFrom === null)) return;
-    let last = -Infinity;
-    let id = requestAnimationFrame(function tick(at) {
-      // A display at 60 Hz or more draws every other frame or fewer.
-      if (at - last >= FRAME_MS - 2) {
-        last = at;
-        const t = store.clock.now();
-        if (fadeFrom !== null && spin !== undefined) {
-          fadedMs += stepMs(spin.atMs, t);
-          if (fadedMs >= FADE_MS) fadeFrom = null;
-        }
-        spin = spin === undefined ? startSpin(t, shown) : advance(spin, t, shown);
-        now = t;
-      }
-      id = requestAnimationFrame(tick);
-    });
-    return () => cancelAnimationFrame(id);
+    if (!visible || (!moves(shown, still) && !fading)) return;
+    return runFrames(() => {
+      const t = store.clock.now();
+      spin = spin === undefined ? startSpin(t, shown) : advance(spin, t, shown);
+      if (fadeFrom !== null && spin.ms - fadeFrom.ms >= FADE_MS) fadeFrom = null;
+      now = t;
+    }, FRAME_MS);
   });
-
-  /** The level `state` follows, 0 if none. */
-  const levelOf = (state: OrbState): number => {
-    const follows = followsLevel(state);
-    return follows === null ? 0 : store.state.levels[follows];
-  };
 
   // Reads only the level the state follows, so another level's change
   // draws nothing.
+  const level = $derived.by(() => {
+    const follows = followsLevel(shown);
+    return follows === null ? 0 : store.state.levels[follows];
+  });
+
   const frame = $derived.by(() => {
-    const to = frameAt(now, { state: shown, level: levelOf(shown), still }, spin);
-    return fadeFrom === null ? to : fade(fadeFrom, to, fadedMs / FADE_MS);
+    const to = frameAt(now, { state: shown, level, still }, spin);
+    return fadeFrom === null || spin === undefined ? to : fade(fadeFrom.frame, to, (spin.ms - fadeFrom.ms) / FADE_MS);
   });
 
   $effect(() => {
@@ -131,7 +121,7 @@
     viewBox="0 0 80 80"
     aria-hidden="true"
     data-state={shown}
-    style:color={look.color}
+    style:color={LOOK[shown].color}
     style:transform="scale({frame.scale})"
   >
     <circle cx="40" cy="40" r="39" class="ground" />
