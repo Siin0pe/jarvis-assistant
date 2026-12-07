@@ -94,15 +94,14 @@ export const texts = {
       pause: "pour me mettre en pause",
       stop: "pour m'arrêter",
     } satisfies Record<ShortcutAction, string>,
+    /** The Super key (Tauri's `Super`, `Meta`, `Command`), as each system names it. */
+    superKey: { windows: "Win", macos: "Cmd", linux: "Super" },
     /** Key names as the user's keyboard shows them. */
     names: {
       Control: "Ctrl",
       Ctrl: "Ctrl",
       Shift: "Maj",
       Alt: "Alt",
-      Super: "Win",
-      Meta: "Win",
-      Win: "Win",
       Space: "Espace",
     } as Record<string, string>,
   },

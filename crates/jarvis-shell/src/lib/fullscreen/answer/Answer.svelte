@@ -13,7 +13,7 @@
   import type { TurnView } from "../../stores/hud";
   import { texts } from "../../texts";
   import { FrameTime } from "./frames.svelte";
-  import { MOCKUP_PACE, Reveal, WORD_FADE_MS, caretShown, opacityAt, shownCount } from "./reveal";
+  import { MOCKUP_PACE, Reveal, WORD_FADE_MS, opacityAt, shownCount } from "./reveal";
 
   let { turn, clock }: { turn: TurnView | null; clock: Clock } = $props();
 
@@ -28,14 +28,15 @@
   });
   const words = $derived(turn?.answer.words ?? []);
   // With less motion, each word is shown as it arrives: no pace, no fade.
-  const times = $derived(still ? null : reveal.times(words));
-  const count = $derived(times === null ? words.length : shownCount(times, frame.now));
-  const lastAt = $derived(times?.at(-1) ?? null);
+  // `Reveal` extends one array in place: the new object at each word, not
+  // a copy of the array, tells the readers it changed.
+  const schedule = $derived(still ? null : { times: reveal.times(words), words: words.length });
+  const count = $derived(schedule === null ? words.length : shownCount(schedule.times, frame.now));
+  const lastAt = $derived(schedule?.times.at(-1) ?? null);
   const running = $derived(turn?.status === "running" || turn?.status === "waiting_permission");
-  const moving = $derived(!still && (running || (lastAt !== null && frame.now < lastAt + WORD_FADE_MS)));
-  const caret = $derived(
-    running && turn !== null && caretShown(lastAt ?? turn.startedAtMs, frame.now, !still),
-  );
+  // Frames only while a word is due or fading: the caret blinks in CSS, so
+  // a turn waiting on a card asks for no frame (ENF-02).
+  const moving = $derived(lastAt !== null && frame.now < lastAt + WORD_FADE_MS);
   const request = $derived(turn === null ? null : requestOf(turn.input));
   const ending = $derived(endingOf(turn));
 
@@ -52,8 +53,10 @@
     following = true;
   });
 
+  // The last word, a new line, the caret or the ending can each push the
+  // text down.
   $effect(() => {
-    void count;
+    void [count, running, ending];
     if (box === undefined || !following) return;
     box.scrollTop = box.scrollHeight;
     scrolled = box.scrollTop > 0;
@@ -66,8 +69,8 @@
   }
 
   function opacity(i: number): number | undefined {
-    if (times === null) return undefined;
-    const value = opacityAt(times[i], frame.now, WORD_FADE_MS);
+    if (schedule === null) return undefined;
+    const value = opacityAt(schedule.times[i], frame.now, WORD_FADE_MS);
     return value < 1 ? value : undefined;
   }
 
@@ -104,7 +107,7 @@
           {#each words as word, i (i)}{#if i < count}{#if word.line && i > 0}<br />{/if}<span
                 class="word"
                 style:opacity={opacity(i)}>{word.text}</span
-              >{" "}{/if}{/each}{#if running}<span class="caret" class:off={!caret} aria-hidden="true">▍</span>{/if}{#if ending !== null}<span
+              >{" "}{/if}{/each}{#if running}<span class="caret" aria-hidden="true">▍</span>{/if}{#if ending !== null}<span
               class="ending"
               class:failed={ending.failed}
               role="status">{ending.text}</span
@@ -160,12 +163,17 @@
     overflow-wrap: anywhere;
   }
 
+  /* The mockup's caret: shown, then hidden, each half of 1 s. Stopped with
+     less motion and in a hidden window (`base.css`). */
   .caret {
     color: var(--color-accent);
+    animation: caret var(--duration-caret) steps(1) infinite;
   }
 
-  .caret.off {
-    visibility: hidden;
+  @keyframes caret {
+    50% {
+      opacity: 0;
+    }
   }
 
   /* After the last word, in the answer's line: no line of its own to take. */

@@ -148,7 +148,7 @@
   /* Discreet: a line under the text, as the mockup's hairlines. */
   input {
     box-sizing: border-box;
-    width: 420px;
+    width: clamp(220px, 30vw, 420px);
     min-height: var(--target-compact);
     padding: 0 var(--space-4);
     border: 0;

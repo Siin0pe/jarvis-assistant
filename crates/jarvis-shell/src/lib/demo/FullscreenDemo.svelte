@@ -21,15 +21,18 @@
   let draft: string | undefined = $state();
   let failure: string | null = $state(null);
   let stop = () => {};
+  let destroyed = false;
 
   const nav = new Navigator({ reduce: async () => {}, restore: async () => {} });
   const send: Send = async () => ({ status: "accepted" });
 
   void (async () => {
     const params = parseDemoParams(location.search);
+    if (params === null) return;
     const name = new URLSearchParams(location.search).get("fixture") ?? "answer_stream";
     const events = await loadFixture(name);
-    if (params === null || events === null || events.length === 0) {
+    if (destroyed) return;
+    if (events === null || events.length === 0) {
       failure = `no fixture named ${name}`;
       return;
     }
@@ -38,7 +41,9 @@
     stop = replay.connect(new ReplaySource(events, clock));
     if (name === "typed_stop" && params.atMs !== null) draft = typed(params.atMs);
     store = replay;
-  })();
+  })().catch((e: unknown) => {
+    failure = e instanceof Error ? e.message : String(e);
+  });
 
   /** What the user has typed `atMs` into `typed_stop`; nothing once it is sent. */
   function typed(atMs: number): string | undefined {
@@ -46,7 +51,10 @@
     return TYPING.text.slice(0, Math.floor((atMs - TYPING.fromMs) / TYPING.perCharMs));
   }
 
-  onDestroy(() => stop());
+  onDestroy(() => {
+    destroyed = true;
+    stop();
+  });
 </script>
 
 {#if failure !== null}

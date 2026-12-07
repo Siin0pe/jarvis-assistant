@@ -10,7 +10,7 @@
   import { send as coreSend, type Send } from "../bridge/send";
   import Answer from "../fullscreen/answer/Answer.svelte";
   import Composer from "../fullscreen/answer/Composer.svelte";
-  import { keyHints } from "../fullscreen/keys";
+  import { currentKeySystem, keyHints } from "../fullscreen/keys";
   import type { Navigator } from "../nav/navigator.svelte";
   import { focusOnMount } from "../nav/focus";
   import { DEFAULT_SECTION } from "../nav/screen";
@@ -40,7 +40,8 @@
   } = $props();
 
   const turn = $derived(store?.state.turn ?? null);
-  const hints = $derived(keyHints(store?.state.shortcuts ?? null));
+  const system = currentKeySystem();
+  const hints = $derived(keyHints(store?.state.shortcuts ?? null, system));
 </script>
 
 <div class="fullscreen">
@@ -76,7 +77,12 @@
 
   <footer class="text-caption">
     <span></span>
-    <Composer {turn} send={send ?? coreSend} {draft} />
+    {#if store !== null}
+      <!-- Typing waits for the bridge to show what it starts (JAR-137). -->
+      <Composer {turn} send={send ?? coreSend} {draft} />
+    {:else}
+      <span></span>
+    {/if}
     <span class="hints">{hints.join(texts.keys.separator)}</span>
   </footer>
 </div>
@@ -143,16 +149,17 @@
     left: var(--space-56);
     right: var(--space-56);
     top: 140px;
-    bottom: 200px;
+    bottom: 232px;
     overflow: auto;
   }
 
-  /* The mockup's column: the chips at 668 px, the request at 716 px of 900. */
+  /* The mockup's column: the chips 232 px above the bottom (668 px of 900),
+     whatever the window's height, so the answer never reaches the footer. */
   .bottom {
     position: absolute;
-    left: 300px;
-    right: 300px;
-    top: 668px;
+    left: max(var(--space-56), calc(50% - 420px));
+    right: max(var(--space-56), calc(50% - 420px));
+    top: calc(100% - 232px);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -183,13 +190,14 @@
     right: var(--space-56);
     bottom: var(--space-24);
     display: grid;
-    grid-template-columns: 1fr auto 1fr;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
     gap: var(--space-24);
   }
 
+  /* Wraps on a narrow window rather than leave it. */
   .hints {
     justify-self: end;
-    white-space: nowrap;
+    text-align: right;
   }
 </style>

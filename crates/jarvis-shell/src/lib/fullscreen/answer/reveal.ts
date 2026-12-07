@@ -12,22 +12,14 @@ export const WORD_STEP_MS = 90;
 /** The mockup's fade of a word (`--duration-word`), in milliseconds. */
 export const WORD_FADE_MS = 250;
 
-/** The caret's blink (`--duration-caret`): shown half of it, in milliseconds. */
-export const CARET_BLINK_MS = 1_000;
-
 /** How a word appears. */
 export interface Pace {
   /** Least time between two words. */
   stepMs: number;
-  /** Its fade in. */
-  fadeMs: number;
 }
 
 /** The mockup's pace. */
-export const MOCKUP_PACE: Pace = { stepMs: WORD_STEP_MS, fadeMs: WORD_FADE_MS };
-
-/** With less motion asked for: each word as it arrives, with no fade. */
-export const STILL_PACE: Pace = { stepMs: 0, fadeMs: 0 };
+export const MOCKUP_PACE: Pace = { stepMs: WORD_STEP_MS };
 
 /**
  * The times words appear, extended as words arrive: the words of an answer
@@ -65,10 +57,4 @@ export function shownCount(times: readonly number[], now: number): number {
 export function opacityAt(at: number, now: number, fadeMs: number): number {
   if (fadeMs <= 0) return now >= at ? 1 : 0;
   return Math.min(1, Math.max(0, (now - at) / fadeMs));
-}
-
-/** Whether the caret shows at `now`; it blinks from `since`, steady when `blink` is off. */
-export function caretShown(since: number, now: number, blink: boolean): boolean {
-  if (!blink) return true;
-  return Math.floor(Math.max(0, now - since) / (CARET_BLINK_MS / 2)) % 2 === 0;
 }

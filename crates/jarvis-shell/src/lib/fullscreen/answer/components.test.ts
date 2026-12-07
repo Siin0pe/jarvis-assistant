@@ -11,6 +11,7 @@ import { apply, initialState, type HudState, type TurnView } from "../../stores/
 import { find, render } from "../../ui/test/mount";
 import Answer from "./Answer.svelte";
 import Composer from "./Composer.svelte";
+import { liveState } from "./test/live.svelte";
 
 /** The state at `atMs` after a fixture's first event, and a clock stopped there. */
 async function replay(name: string, atMs: number): Promise<{ state: HudState; clock: Clock }> {
@@ -49,6 +50,31 @@ describe("the answer", () => {
     // Shown at 1.3 s, 1.39 s and 1.48 s, each fading in over 250 ms.
     expect(words.map((w) => Number(w.style.opacity))).toEqual([230 / 250, 140 / 250, 50 / 250]);
     expect(root.querySelector(".caret")).not.toBeNull();
+  });
+
+  it("keeps writing the words still due after the turn ended", async () => {
+    // `typed_stop` ends 4.71 s in, while words are still paced 90 ms apart.
+    const events = await loadFixture("typed_stop");
+    if (events === null) throw new Error("no fixture typed_stop");
+    const state = liveState();
+    let now = events[0].tsMs;
+    const start = events.findIndex((e) => e.event.type === "turn.started");
+    const end = events.findIndex((e) => e.event.type === "turn.ended");
+    for (const e of events.slice(0, start + 1)) apply(state, e);
+    const root = render(Answer, { turn: turnOf(state), clock: { now: () => now } });
+    // The deltas arrive while the answer is shown, as from the core.
+    for (const e of events.slice(start + 1, end)) {
+      now = e.tsMs;
+      apply(state, e);
+      flushSync();
+    }
+    now = events[end].tsMs;
+    const total = turnOf(state).answer.words.length;
+    expect(root.querySelectorAll(".word").length).toBeLessThan(total);
+    apply(state, events[end]);
+    flushSync();
+    now += 2_000;
+    await vi.waitFor(() => expect(root.querySelectorAll(".word").length).toBe(total));
   });
 
   it("says when the turn was stopped, after the words it had", async () => {
