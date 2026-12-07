@@ -1,8 +1,9 @@
 <script lang="ts">
   // The panel the settings and the history share (mockups `Reglages`,
   // `Historique`): a side navigation ending with « Revenir à Jarvis », and
-  // the screen's heading and content. The history's side is wider, holds its
-  // search instead of a title, and its content brings its own heading.
+  // the screen's heading and content. Its entries take the class
+  // `side-entry`; the history's side is wider, has no title, and its content
+  // brings its own heading.
   import type { Snippet } from "svelte";
   import { focusOnMount } from "../nav/focus";
   import { isMenuKey, menuTarget } from "../nav/menu";
@@ -15,19 +16,22 @@
     label,
     title,
     titleHidden = false,
-    wide = false,
+    showLabel = true,
+    sideWidth = "240px",
     side,
     children,
   }: {
     nav: Navigator;
-    /** The side navigation's accessible name, and its title unless `wide`. */
+    /** The side navigation's accessible name, and its title when `showLabel`. */
     label: string;
     /** The screen's heading; without it, `children` brings its own. */
     title?: string;
     /** Keeps the heading for screen readers only, when the content's own headings show. */
     titleHidden?: boolean;
-    /** The history's side: 340 px, no title (mockup `Historique`). */
-    wide?: boolean;
+    /** Shows `label` as the side's title (the settings' mockup); the history has none. */
+    showLabel?: boolean;
+    /** The side's width: the settings' 240 px, the history's 340 px. */
+    sideWidth?: string;
     /** The side navigation's entries. */
     side?: Snippet;
     /** The screen's content; until its ticket, a line saying it is not there yet. */
@@ -46,10 +50,10 @@
 </script>
 
 <div class="backdrop">
-  <div class="panel" class:wide>
+  <div class="panel" style:--side-width={sideWidth}>
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <nav aria-label={label} {onkeydown}>
-      {#if !wide}<p class="side-title">{label}</p>{/if}
+      {#if showLabel}<p class="side-title">{label}</p>{/if}
       {@render side?.()}
       <button type="button" class="back" onclick={() => nav.open(FULLSCREEN)}>{texts.nav.back}</button>
     </nav>
@@ -78,7 +82,7 @@
     width: min(1200px, calc(100% - 2 * var(--space-40)));
     height: min(780px, calc(100% - 2 * var(--space-40)));
     display: grid;
-    grid-template-columns: 240px minmax(0, 1fr);
+    grid-template-columns: var(--side-width) minmax(0, 1fr);
     /* The row keeps the panel's height: a long section scrolls inside
        \`main\`, rather than growing the row past the panel, which clipped
        it and scrolled the whole panel when a control took the focus. */
@@ -87,14 +91,6 @@
     background: var(--color-surface);
     border-radius: var(--radius);
     box-shadow: var(--shadow-popup);
-  }
-
-  .wide {
-    grid-template-columns: 340px minmax(0, 1fr);
-  }
-
-  .wide nav {
-    padding-top: var(--space-24);
   }
 
   nav {
@@ -111,13 +107,11 @@
     overflow: auto;
   }
 
-  .back {
-    margin-top: auto;
-    color: var(--color-text-muted);
-  }
-
-  /* The side entries of both screens: the mockups' `.nav`. */
-  nav :global(button) {
+  /* The side entries of both screens (the mockups' `.nav` and `.conv`), and
+     « Revenir à Jarvis ». `:where` keeps the rule at one class, so a
+     screen's own entry style wins without raising its own. */
+  .back,
+  :where(nav) :global(.side-entry) {
     display: block;
     width: 100%;
     min-height: var(--field-min);
@@ -132,13 +126,19 @@
     cursor: pointer;
   }
 
-  nav :global(button:hover) {
+  .back:hover,
+  :where(nav) :global(.side-entry:hover) {
     background: var(--color-surface-raised);
   }
 
-  nav :global(button[aria-current="page"]) {
+  :where(nav) :global(.side-entry[aria-current="page"]) {
     background: var(--color-surface-raised);
     font-weight: var(--weight-medium);
+  }
+
+  .back {
+    margin-top: auto;
+    color: var(--color-text-muted);
   }
 
   h1 {

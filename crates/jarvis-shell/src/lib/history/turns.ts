@@ -22,6 +22,8 @@ export function actionsOf(turn: Turn): Action[] {
     let outcome: ActionOutcome;
     if (call.decision === "deny") outcome = "refused";
     else if (result === undefined) outcome = "pending";
+    // An error result is a failure or a refusal on the card: the decision
+    // stays `ask` either way, so both read « non effectué ».
     else if (result.isError) outcome = "notDone";
     else outcome = call.decision === "ask" ? "agreed" : "done";
     return { id: call.id, text: call.summary ?? texts.history.tool(call.tool), outcome };

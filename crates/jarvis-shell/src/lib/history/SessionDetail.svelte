@@ -29,7 +29,7 @@
   }
 
   function model(session: Session): string {
-    return reader.isLocal(session.profile) === true ? texts.history.localModel : texts.history.namedModel(session.profile);
+    return reader.isLocal(session.profile) ? texts.history.localModel : texts.history.namedModel(session.profile);
   }
 
   const failures: Record<SessionFailure, string> = {

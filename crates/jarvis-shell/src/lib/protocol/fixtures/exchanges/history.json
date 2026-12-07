@@ -16,6 +16,15 @@
             "mmproj": null,
             "ctxSize": 32768,
             "local": true
+          },
+          {
+            "name": "light",
+            "kind": "light",
+            "baseUrl": "http://127.0.0.1:8080",
+            "model": "Qwen3.8-8B-Q4_K_M.gguf",
+            "mmproj": null,
+            "ctxSize": 32768,
+            "local": true
           }
         ],
         "active": "standard"
@@ -26,7 +35,7 @@
         "type": "history.list",
         "query": null,
         "after": null,
-        "limit": 20
+        "limit": 30
       },
       "outcome": {
         "status": "sessions",
@@ -170,27 +179,7 @@
             "turnCount": 1,
             "createdAtMs": 1795966200000,
             "updatedAtMs": 1795966204000
-          }
-        ],
-        "next": {
-          "updatedAtMs": 1795966204000,
-          "sessionId": "demo-session-19"
-        }
-      }
-    },
-    {
-      "command": {
-        "type": "history.list",
-        "query": null,
-        "after": {
-          "updatedAtMs": 1795966204000,
-          "sessionId": "demo-session-19"
-        },
-        "limit": 20
-      },
-      "outcome": {
-        "status": "sessions",
-        "sessions": [
+          },
           {
             "id": "demo-session-20",
             "preview": "Vérifie l'orthographe de ce paragraphe.",
@@ -260,7 +249,27 @@
             "turnCount": 1,
             "createdAtMs": 1795552200000,
             "updatedAtMs": 1795552204000
-          },
+          }
+        ],
+        "next": {
+          "updatedAtMs": 1795552204000,
+          "sessionId": "demo-session-29"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "history.list",
+        "query": null,
+        "after": {
+          "updatedAtMs": 1795552204000,
+          "sessionId": "demo-session-29"
+        },
+        "limit": 30
+      },
+      "outcome": {
+        "status": "sessions",
+        "sessions": [
           {
             "id": "demo-session-30",
             "preview": "Combien fait 17 % de 2 450 ?",
@@ -330,27 +339,7 @@
             "turnCount": 1,
             "createdAtMs": 1794849600000,
             "updatedAtMs": 1794849604000
-          }
-        ],
-        "next": {
-          "updatedAtMs": 1794849604000,
-          "sessionId": "demo-session-39"
-        }
-      }
-    },
-    {
-      "command": {
-        "type": "history.list",
-        "query": null,
-        "after": {
-          "updatedAtMs": 1794849604000,
-          "sessionId": "demo-session-39"
-        },
-        "limit": 20
-      },
-      "outcome": {
-        "status": "sessions",
-        "sessions": [
+          },
           {
             "id": "demo-session-40",
             "preview": "Comment s'écrit « rendez-vous » au pluriel ?",
@@ -395,7 +384,7 @@
         "type": "history.list",
         "query": "b",
         "after": null,
-        "limit": 20
+        "limit": 30
       },
       "outcome": {
         "status": "sessions",
@@ -465,7 +454,7 @@
         "type": "history.list",
         "query": "bu",
         "after": null,
-        "limit": 20
+        "limit": 30
       },
       "outcome": {
         "status": "sessions",
@@ -507,7 +496,7 @@
         "type": "history.list",
         "query": "bui",
         "after": null,
-        "limit": 20
+        "limit": 30
       },
       "outcome": {
         "status": "sessions",
@@ -549,7 +538,7 @@
         "type": "history.list",
         "query": "buil",
         "after": null,
-        "limit": 20
+        "limit": 30
       },
       "outcome": {
         "status": "sessions",
@@ -591,7 +580,7 @@
         "type": "history.list",
         "query": "build",
         "after": null,
-        "limit": 20
+        "limit": 30
       },
       "outcome": {
         "status": "sessions",
@@ -633,7 +622,7 @@
         "type": "history.list",
         "query": "xyz",
         "after": null,
-        "limit": 20
+        "limit": 30
       },
       "outcome": {
         "status": "sessions",

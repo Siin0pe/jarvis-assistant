@@ -10,8 +10,7 @@
   import type { Clock } from "../clock";
   import { Navigator } from "../nav/navigator.svelte";
   import History from "../screens/History.svelte";
-  import { exchangeSend, loadExchanges } from "./exchanges";
-  import { demoSend } from "./outcomes";
+  import { loadExchanges, replayed } from "./exchanges";
   import { parseDemoParams } from "./params";
 
   let ready: { send: Send; clock: Clock } | null = $state(null);
@@ -46,7 +45,7 @@
     void (async () => {
       const set = await loadExchanges(name);
       if (set === null) throw new Error(`no exchanges named ${name}`);
-      ready = { send: exchangeSend(set, demoSend), clock: { now: () => set.nowMs } };
+      ready = replayed(set);
       await settle();
       if (name === "history" && params?.atMs != null) {
         const { scroll, query } = script(params.atMs);

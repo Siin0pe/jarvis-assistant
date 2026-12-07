@@ -11,13 +11,10 @@
 
   let {
     list,
-    nowMs,
     selected,
     onselect,
   }: {
     list: HistoryList;
-    /** Now, to tell today and yesterday. */
-    nowMs: number;
     /** The conversation open. */
     selected: SessionId | null;
     onselect: (id: SessionId) => void;
@@ -28,30 +25,27 @@
   let scroller: HTMLElement | undefined = $state();
   let end: HTMLElement | undefined = $state();
 
-  const groups = $derived(groupByDay(list.sessions, (s) => s.updatedAtMs, nowMs));
+  const groups = $derived(groupByDay(list.sessions, (s) => s.updatedAtMs, list.nowMs));
   const busy = $derived(list.loading || list.loadingMore);
 
-  // The end of the list in view (or within half a screen of it) asks for
-  // the next page; `more` does nothing while a page is on its way.
+  // The end of the list in view asks for the next page. Observed again with
+  // each page, since `observe` reports the end's visibility at once: a page
+  // that leaves the end in view asks for the next one. Never after a failure:
+  // only « Réessayer » or a new search asks again, or a refusing core would
+  // be asked in a loop. A hidden list has no layout, so its end is never in
+  // view. `more` does nothing while a page is on its way.
   $effect(() => {
+    // Each page, or a new search, replaces the array (`$state.raw`).
+    void list.sessions;
     if (scroller === undefined || end === undefined) return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((e) => e.isIntersecting)) void list.more();
+        if (entries.some((e) => e.isIntersecting) && list.moreFailure === null) void list.more();
       },
-      { root: scroller, rootMargin: "0px 0px 50% 0px" },
+      { root: scroller },
     );
     observer.observe(end);
     return () => observer.disconnect();
-  });
-
-  // A page added while the end is still in view asks for the next one: the
-  // observer reports a change of visibility only.
-  $effect(() => {
-    void list.sessions.length;
-    if (scroller === undefined || end === undefined || list.loadingMore || list.next === null) return;
-    const bottom = scroller.getBoundingClientRect().bottom + scroller.clientHeight / 2;
-    if (end.getBoundingClientRect().top <= bottom) void list.more();
   });
 
   function message(failure: ListFailure): string {
@@ -94,7 +88,7 @@
           <li>
             <button
               type="button"
-              class="conversation"
+              class="side-entry conversation"
               aria-current={session.id === selected ? "true" : undefined}
               onclick={() => onselect(session.id)}
             >
@@ -158,8 +152,8 @@
     list-style: none;
   }
 
-  /* The frame styles the side's buttons (`Frame.svelte`); an entry adds its two lines. */
-  .conversations .conversation {
+  /* A side entry (`Frame.svelte`) on two lines. */
+  .conversation {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
@@ -193,12 +187,14 @@
     margin: 0 0 var(--space-8);
   }
 
-  .conversations .retry {
-    display: inline-block;
-    width: auto;
+  .retry {
     min-height: var(--target-compact);
     padding: 0;
+    font: inherit;
     color: var(--color-accent);
+    background: none;
+    border: 0;
+    cursor: pointer;
     text-decoration: underline;
   }
 

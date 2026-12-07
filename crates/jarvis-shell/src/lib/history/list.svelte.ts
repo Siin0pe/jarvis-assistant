@@ -4,17 +4,18 @@
 // late answer of the older one is dropped.
 
 import type { Send } from "../bridge/send";
+import type { Clock } from "../clock";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
 import type { HistoryCursor } from "../protocol/HistoryCursor";
 import type { SessionSummary } from "../protocol/SessionSummary";
 
 /**
- * Sessions asked for per page: about two screens of the list, so a page
- * fills the column and the next one loads before the user reaches its end.
- * Within `HISTORY_PAGE_MAX` (100); the demo's fixture pages by the same
- * number (`jarvis-protocol`'s `DEMO_PAGE_SIZE`, checked by a test).
+ * Sessions asked for per page: 30, GitHub's REST API default `per_page`
+ * (AGENTS.md's numbers table, proposed in JAR-156), within
+ * `HISTORY_PAGE_MAX` (100). The demo's fixture pages by the same number
+ * (`jarvis-protocol`'s `DEMO_PAGE_SIZE`, checked by a test).
  */
-export const HISTORY_PAGE_SIZE = 20;
+export const HISTORY_PAGE_SIZE = 30;
 
 /** Why the history could not be read. */
 export type ListFailure =
@@ -38,8 +39,8 @@ export function queryOf(text: string): string | null {
 
 /** The conversations listed for the current search. */
 export class HistoryList {
-  /** The sessions of the pages loaded, newest first. */
-  sessions: SessionSummary[] = $state([]);
+  /** The sessions of the pages loaded, newest first; replaced whole, never changed in place. */
+  sessions: SessionSummary[] = $state.raw([]);
   /** The search the sessions answer; `null` for all of them. */
   query: string | null = $state(null);
   /** Where the next page starts; `null` once the last one is loaded. */
@@ -52,10 +53,20 @@ export class HistoryList {
   failure: ListFailure | null = $state(null);
   /** Why the last following page could not be read; `null` when it was. */
   moreFailure: ListFailure | null = $state(null);
+  /**
+   * Now, read when the last page came: the days are named against it, so a
+   * search after midnight names them again.
+   */
+  nowMs: number;
   /** Counts the searches, so an older one's late answer is dropped. */
   #search = 0;
 
-  constructor(private readonly send: Send) {}
+  constructor(
+    private readonly send: Send,
+    private readonly clock: Clock,
+  ) {
+    this.nowMs = $state(clock.now());
+  }
 
   /** Lists the first page of the conversations matching `text`. */
   async search(text: string): Promise<void> {
@@ -75,6 +86,7 @@ export class HistoryList {
       return;
     }
     this.failure = null;
+    this.nowMs = this.clock.now();
     this.sessions = page.sessions;
     this.next = page.next;
   }
@@ -96,6 +108,7 @@ export class HistoryList {
       this.moreFailure = page;
       return;
     }
+    this.nowMs = this.clock.now();
     this.sessions = [...this.sessions, ...page.sessions];
     this.next = page.next;
   }

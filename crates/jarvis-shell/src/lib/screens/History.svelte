@@ -15,24 +15,19 @@
 
   let { nav, send, clock }: { nav: Navigator; send: Send; clock: Clock } = $props();
 
-  const list = untrack(() => new HistoryList(send));
+  const list = untrack(() => new HistoryList(send, clock));
   const reader = untrack(() => new SessionReader(send));
-  // Read when the screen opens: today does not change under the user's eyes.
-  const nowMs = untrack(() => clock.now());
-
-  void list.search("");
-  void reader.loadProfiles();
-
   // The newest conversation opens with the screen, as the mockup shows it.
-  $effect(() => {
+  void list.search("").then(() => {
     const first = list.sessions[0];
-    if (first !== undefined && untrack(() => reader.selected) === null) void untrack(() => reader.open(first.id));
+    if (first !== undefined && reader.selected === null) void reader.open(first.id);
   });
+  void reader.loadProfiles();
 </script>
 
-<Frame {nav} label={texts.nav.history} wide>
+<Frame {nav} label={texts.nav.history} showLabel={false} sideWidth="340px">
   {#snippet side()}
-    <SessionList {list} {nowMs} selected={reader.selected} onselect={(id) => void reader.open(id)} />
+    <SessionList {list} selected={reader.selected} onselect={(id) => void reader.open(id)} />
   {/snippet}
-  <SessionDetail {reader} {nowMs} listed={list.sessions.length > 0} />
+  <SessionDetail {reader} nowMs={list.nowMs} listed={list.sessions.length > 0} />
 </Frame>

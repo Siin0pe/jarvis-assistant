@@ -3,30 +3,36 @@
 // first conversation open, the search and its scope, the empty and
 // unreadable states, and the buttons that wait for the core.
 import { flushSync } from "svelte";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
-import { exchangeSend, loadExchanges } from "../demo/exchanges";
+import { loadExchanges, replayed } from "../demo/exchanges";
 import type { Command } from "../protocol/Command";
+import type { CommandOutcome } from "../protocol/CommandOutcome";
+import type { Turn } from "../protocol/Turn";
 import { Navigator } from "../nav/navigator.svelte";
 import History from "../screens/History.svelte";
 import { find, render } from "../ui/test/mount";
 
-async function screen(name: string) {
+/** A navigator whose window switches do nothing, on the history. */
+const historyNav = () => new Navigator({ reduce: async () => {}, restore: async () => {} }, { name: "history" });
+
+/**
+ * The history screen answered by the recorded exchanges `name`, through
+ * `wrap` when given; every command sent is kept.
+ */
+async function screen(name: string, wrap: (send: Send) => Send = (send) => send) {
   const set = await loadExchanges(name);
   if (set === null) throw new Error(`no fixture ${name}`);
+  const { send: recorded, clock } = replayed(set);
+  const answer = wrap(recorded);
   const sent: Command[] = [];
-  const answer = exchangeSend(set, async (command) => ({
-    status: "rejected",
-    error: { code: "unavailable", command: command.type },
-  }));
   const send: Send = (command) => {
     sent.push(command);
     return answer(command);
   };
-  const nav = new Navigator({ reduce: async () => {}, restore: async () => {} }, { name: "history" });
-  const root = render(History, { nav, send, clock: { now: () => set.nowMs } });
+  const root = render(History, { nav: historyNav(), send, clock });
   await settle();
-  return { root, sent };
+  return { root, sent, nowMs: set.nowMs };
 }
 
 async function settle() {
@@ -35,6 +41,16 @@ async function settle() {
     flushSync();
   }
 }
+
+/** Types `text` in the search, as the user does. */
+async function type(root: HTMLElement, text: string) {
+  const input = find<HTMLInputElement>(root, "input[type=search]");
+  input.value = text;
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  await settle();
+}
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe("History", () => {
   it("lists the conversations by day with their time, and opens the newest", async () => {
@@ -71,21 +87,55 @@ describe("History", () => {
     expect(document.getElementById(input.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
       "Cherche dans le début de la première demande de chaque conversation.",
     );
-    input.value = "build";
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    await settle();
+    await type(root, "build");
     expect(sent.at(-1)).toMatchObject({ type: "history.list", query: "build", after: null });
     const previews = [...root.querySelectorAll("[data-history-list] .preview")].map((p) => p.textContent);
     expect(previews).toHaveLength(4);
     expect(previews.every((p) => p?.toLowerCase().includes("build"))).toBe(true);
   });
 
+  it("asks for a refused next page once, until « Réessayer »", async () => {
+    // happy-dom has no layout: the end of the list is always in view, and
+    // each observer reports it after `observe`, as a browser does, or again
+    // when `scrolled` (the user brings the end back into view).
+    const observers = new Set<() => void>();
+    const scrolled = () => observers.forEach((report) => report());
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        #report = () => this.callback([{ isIntersecting: true } as IntersectionObserverEntry], this as never);
+        constructor(private readonly callback: IntersectionObserverCallback) {}
+        observe() {
+          observers.add(this.#report);
+          queueMicrotask(this.#report);
+        }
+        disconnect() {
+          observers.delete(this.#report);
+        }
+      },
+    );
+    const { root, sent } = await screen("history", (recorded) => async (command) =>
+      command.type === "history.list" && command.after !== null
+        ? { status: "rejected", error: { code: "history_unavailable" } }
+        : recorded(command),
+    );
+    const pages = () => sent.filter((c) => c.type === "history.list" && c.after !== null).length;
+    expect(pages()).toBe(1);
+    const list = find(root, "[data-history-list]");
+    expect(find(list, "[role=alert]").textContent).toContain("Les conversations plus anciennes n'ont pas pu être chargées.");
+    scrolled();
+    await settle();
+    expect(pages()).toBe(1);
+    find<HTMLButtonElement>(root, "[data-history-list] [role=alert] button").click();
+    await settle();
+    expect(pages()).toBe(2);
+    await type(root, "");
+    expect(pages()).toBe(3);
+  });
+
   it("says when no first request contains the search", async () => {
     const { root } = await screen("history");
-    const input = find<HTMLInputElement>(root, "input[type=search]");
-    input.value = "xyz";
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    await settle();
+    await type(root, "xyz");
     expect(find(root, "[data-history-list] [role=status]").textContent?.trim()).toBe(
       "Aucune première demande ne contient « xyz ».",
     );
@@ -121,40 +171,27 @@ describe("History", () => {
   });
 
   it("never renders an answer as HTML", async () => {
-    const set = await loadExchanges("history");
-    if (set === null) throw new Error("no fixture");
-    const send: Send = async (command) =>
-      command.type === "history.get"
-        ? {
-            status: "session",
-            session: {
-              id: "s",
-              profile: "standard",
-              createdAtMs: set.nowMs,
-              updatedAtMs: set.nowMs,
-              turns: [
-                {
-                  id: "t",
-                  sessionId: "s",
-                  input: { source: "text", text: "<b>gras</b>" },
-                  lang: "fr",
-                  output: "<img src=x onerror=alert(1)>",
-                  status: "done",
-                  toolCalls: [],
-                  toolResults: [],
-                  latency: null,
-                  startedAtMs: set.nowMs,
-                  endedAtMs: set.nowMs,
-                },
-              ],
-            },
-          }
-        : command.type === "history.list"
-          ? { status: "sessions", sessions: [{ id: "s", preview: "<b>gras</b>", turnCount: 1, createdAtMs: set.nowMs, updatedAtMs: set.nowMs }], next: null }
-          : { status: "rejected", error: { code: "unavailable", command: command.type } };
-    const nav = new Navigator({ reduce: async () => {}, restore: async () => {} }, { name: "history" });
-    const root = render(History, { nav, send: vi.fn(send), clock: { now: () => set.nowMs } });
-    await settle();
+    const { root } = await screen("history", () => async (command): Promise<CommandOutcome> => {
+      const at = 1_796_634_900_000;
+      if (command.type === "history.list") {
+        return { status: "sessions", sessions: [{ id: "s", preview: "<b>gras</b>", turnCount: 1, createdAtMs: at, updatedAtMs: at }], next: null };
+      }
+      if (command.type !== "history.get") return { status: "rejected", error: { code: "unavailable", command: command.type } };
+      const turn: Turn = {
+        id: "t",
+        sessionId: "s",
+        input: { source: "text", text: "<b>gras</b>" },
+        lang: "fr",
+        output: "<img src=x onerror=alert(1)>",
+        status: "done",
+        toolCalls: [],
+        toolResults: [],
+        latency: null,
+        startedAtMs: at,
+        endedAtMs: at,
+      };
+      return { status: "session", session: { id: "s", profile: "standard", createdAtMs: at, updatedAtMs: at, turns: [turn] } };
+    });
     expect(root.querySelector("img")).toBeNull();
     expect(find(root, ".answer").textContent).toBe("<img src=x onerror=alert(1)>");
     expect(find(root, ".meta").textContent).toContain("modèle « standard »");

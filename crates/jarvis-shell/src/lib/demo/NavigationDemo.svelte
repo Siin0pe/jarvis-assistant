@@ -12,8 +12,7 @@
   import OrbWindow from "../windows/OrbWindow.svelte";
   import type { WindowSwitch } from "../windows/switch";
   import { replayFixture } from "./fixtureReplay";
-  import { exchangeSend, loadExchanges } from "./exchanges";
-  import { demoSend } from "./outcomes";
+  import { loadExchanges, replayed } from "./exchanges";
   import { parseDemoParams } from "./params";
 
   let reduced = $state(false);
@@ -37,7 +36,7 @@
     if (replay === null) return;
     stop = replay.stop;
     if (set === null) return;
-    history = { send: exchangeSend(set, demoSend), clock: { now: () => set.nowMs } };
+    history = replayed(set);
     store = replay.store;
   })();
 

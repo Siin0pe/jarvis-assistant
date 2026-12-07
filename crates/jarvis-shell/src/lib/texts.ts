@@ -182,6 +182,7 @@ export const texts = {
     unfold: "Déplier",
     /** Notices past the ones shown: « 2 autres notices ». */
     more: (count: number) => (count === 1 ? "1 autre notice" : `${count} autres notices`),
+  },
   history: {
     search: "Chercher",
     searchPlaceholder: "Chercher dans l'historique",
@@ -220,7 +221,7 @@ export const texts = {
       done: "",
       agreed: ", avec ton accord",
       refused: ", refusé",
-      notDone: ", sans succès",
+      notDone: ", non effectué",
       pending: ", interrompu",
     } satisfies Record<ActionOutcome, string>,
     actionsLabel: "Actions faites",

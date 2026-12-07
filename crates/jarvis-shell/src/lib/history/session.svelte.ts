@@ -20,12 +20,12 @@ export type SessionFailure =
 export class SessionReader {
   /** The conversation asked for; `null` before the first. */
   selected: SessionId | null = $state(null);
-  /** The conversation read; `null` while it loads or when it could not be. */
-  session: Session | null = $state(null);
+  /** The conversation read; `null` while it loads or when it could not be. Only read. */
+  session: Session | null = $state.raw(null);
   loading = $state(false);
   failure: SessionFailure | null = $state(null);
   /** The profiles Jarvis knows; `null` until read, or when they could not be. */
-  profiles: ModelProfile[] | null = $state(null);
+  profiles: ModelProfile[] | null = $state.raw(null);
   #opened = 0;
 
   constructor(private readonly send: Send) {}
@@ -65,11 +65,10 @@ export class SessionReader {
   }
 
   /**
-   * Whether the profile `name` runs on this computer: `true` or `false`
-   * from its `local` mark, `null` when Jarvis does not know it (removed
-   * since, or the profiles unread).
+   * Whether the profile `name` is marked local; `false` when Jarvis does not
+   * know it (removed since, or the profiles unread): it is then named.
    */
-  isLocal(name: string): boolean | null {
-    return this.profiles?.find((p) => p.name === name)?.local ?? null;
+  isLocal(name: string): boolean {
+    return this.profiles?.find((p) => p.name === name)?.local ?? false;
   }
 }

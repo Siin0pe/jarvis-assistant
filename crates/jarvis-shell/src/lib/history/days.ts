@@ -13,6 +13,11 @@ export interface DayGroup<T> {
   items: T[];
 }
 
+// Built once: a formatter costs far more to build than to use.
+const dateThisYear = new Intl.DateTimeFormat(LOCALE, { weekday: "long", day: "numeric", month: "long" });
+const dateOtherYear = new Intl.DateTimeFormat(LOCALE, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+const time = new Intl.DateTimeFormat(LOCALE, { hour: "numeric", minute: "2-digit", hourCycle: "h23" });
+
 /** The local calendar day of `ms`, as `YYYY-MM-DD`. */
 export function dayKey(ms: number): string {
   const date = new Date(ms);
@@ -33,12 +38,7 @@ export function dayLabel(ms: number, nowMs: number): string {
   const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
   if (key === dayKey(yesterday.getTime())) return texts.history.yesterday;
   const sameYear = new Date(ms).getFullYear() === now.getFullYear();
-  const date = new Intl.DateTimeFormat(LOCALE, {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: sameYear ? undefined : "numeric",
-  })
+  const date = (sameYear ? dateThisYear : dateOtherYear)
     .formatToParts(ms)
     .map((part) => (part.type === "day" ? texts.history.dayOfMonth(part.value) : part.value))
     .join("");
@@ -47,7 +47,7 @@ export function dayLabel(ms: number, nowMs: number): string {
 
 /** The time of day of `ms`, in the user's words: « 9 h 42 ». */
 export function timeLabel(ms: number): string {
-  const parts = new Intl.DateTimeFormat(LOCALE, { hour: "numeric", minute: "2-digit", hourCycle: "h23" }).formatToParts(ms);
+  const parts = time.formatToParts(ms);
   const hour = parts.find((p) => p.type === "hour")?.value ?? "";
   const minute = parts.find((p) => p.type === "minute")?.value ?? "";
   // `Intl` writes « 09 » in French; the mockup writes « 9 h 42 ».
