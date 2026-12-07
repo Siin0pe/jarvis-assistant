@@ -417,14 +417,33 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_load_that_ends_during_the_measure_fails_the_stop() {
-        let mut load = BackgroundLoad::spawn(
-            OsStr::new("sh"),
-            &["-c".into(), "sleep 0.2".into()],
-            Load::Idle,
-        )
-        .unwrap();
+        // The child stays alive until the test ends it, so no margin of
+        // wall-clock time decides whether it outlives the warm-up: a loaded
+        // runner ended `sleep 0.2` before the check (JAR-129).
+        let dir = tempfile::tempdir().unwrap();
+        let marker = dir.path().join("end");
+        let script = format!(
+            "while [ ! -e \"{}\" ]; do sleep 0.01; done",
+            marker.display()
+        );
+        let mut load =
+            BackgroundLoad::spawn(OsStr::new("sh"), &["-c".into(), script], Load::Idle).unwrap();
         load.warm_up(Duration::from_millis(10)).unwrap();
-        std::thread::sleep(Duration::from_millis(600));
+        std::fs::write(&marker, b"").unwrap();
+        // Poll until the child has ended, bounded: a bug that keeps it
+        // running fails the test instead of hanging it.
+        let started = std::time::Instant::now();
+        loop {
+            match load.still_running() {
+                Err(LoadError::Ended { .. }) => break,
+                Ok(()) => assert!(
+                    started.elapsed() < Duration::from_secs(10),
+                    "the load never ended"
+                ),
+                Err(error) => panic!("{error}"),
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
         let error = load.stop().unwrap_err();
         assert!(matches!(error, LoadError::Ended { .. }), "{error}");
     }
