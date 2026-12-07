@@ -19,7 +19,8 @@ pub struct GpuSample {
 }
 
 /// Reads the graphics card, once a second while the HUD is visible.
-/// Implemented per system by the application, through each system's API.
+/// Implemented per system, through each system's API, by an adapter crate
+/// the shell wires (JAR-166).
 #[async_trait]
 pub trait GpuProbe: Send + Sync {
     /// The card's state now. Runs off the async threads when the system's

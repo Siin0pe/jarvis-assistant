@@ -11,7 +11,8 @@
 //!   by the [`Orchestrator`] ([`TurnMeasures`](crate::TurnMeasures));
 //! - the context used, from the open session's last model request, and its
 //!   size, from the active profile;
-//! - the graphics card, from the system ([`GpuProbe`]).
+//! - the graphics card, from the system ([`GpuProbe`], an adapter of the
+//!   application).
 //!
 //! The levels come from the voice's `watch` channel, which keeps the latest
 //! value only: a HUD slower than the voice skips levels, nothing queues.
@@ -19,11 +20,10 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use async_trait::async_trait;
 use jarvis_protocol::{Command, CommandOutcome, Event, GpuProbe, GpuSample, VoiceLink};
 use tokio::task::JoinHandle;
 use tokio::time::MissedTickBehavior;
-use tokio_util::sync::CancellationToken;
+use tokio_util::sync::{CancellationToken, DropGuard};
 
 use crate::events::EventBus;
 use crate::orchestrator::Orchestrator;
@@ -49,9 +49,10 @@ struct Sources {
     gpu: Arc<dyn GpuProbe>,
 }
 
-/// The tasks that run while the HUD is visible, stopped by `stop`.
+/// The tasks that run while the HUD is visible. Dropped (the telemetry
+/// dropped, a hide), its guard cancels them: no task outlives its owner.
 struct Feed {
-    stop: CancellationToken,
+    stop: DropGuard,
     ticks: JoinHandle<()>,
     levels: JoinHandle<()>,
 }
@@ -104,33 +105,41 @@ impl Telemetry {
 
     /// Shown, starts the ticks (the first at once) and the levels; hidden,
     /// stops both and the voice's measure. Telling the same state twice
-    /// changes nothing.
+    /// starts no second feed.
+    ///
+    /// Cancel safe: the feed is recorded or dropped before the voice is
+    /// told, and the voice is told every time, so a call dropped while it
+    /// waits for the voice leaves nothing the next call does not set right.
     pub async fn set_visible(&self, visible: bool) {
         let mut feed = self.feed.lock().await;
-        match (visible, feed.take()) {
-            (true, Some(running)) => *feed = Some(running),
-            (true, None) => {
-                self.sources.voice.report_levels(true).await;
+        if visible {
+            if feed.is_none() {
                 *feed = Some(self.start());
             }
-            (false, Some(running)) => {
-                running.stop.cancel();
-                // Both end at their next wait, which the token races: no
-                // event is published once they are joined.
-                for task in [running.ticks, running.levels] {
-                    if let Err(err) = task.await {
-                        tracing::error!(error = %err, "a telemetry task failed");
-                    }
-                }
-                self.sources.voice.report_levels(false).await;
-            }
-            (false, None) => {}
+            self.sources.voice.report_levels(true).await;
+            return;
         }
-    }
-
-    /// Whether the HUD is visible, as last told.
-    pub async fn visible(&self) -> bool {
-        self.feed.lock().await.is_some()
+        let stopped = feed.take();
+        // The tasks are cancelled here, when the guard drops: before any
+        // wait.
+        let tasks = stopped.map(
+            |Feed {
+                 stop,
+                 ticks,
+                 levels,
+             }| {
+                drop(stop);
+                [ticks, levels]
+            },
+        );
+        self.sources.voice.report_levels(false).await;
+        // Both end at their next wait, which the token races: no event is
+        // published once they are joined.
+        for task in tasks.into_iter().flatten() {
+            if let Err(err) = task.await {
+                tracing::error!(error = %err, "a telemetry task failed");
+            }
+        }
     }
 
     fn start(&self) -> Feed {
@@ -138,7 +147,7 @@ impl Telemetry {
         let ticks = tokio::spawn(Arc::clone(&self.sources).ticks(stop.clone()));
         let levels = tokio::spawn(Arc::clone(&self.sources).levels(stop.clone()));
         Feed {
-            stop,
+            stop: stop.drop_guard(),
             ticks,
             levels,
         }
@@ -173,7 +182,7 @@ impl Sources {
             tokens_per_second: measures.tokens_per_second,
             last_first_word_ms: measures.first_word_ms,
             context_used_tokens: measures.context_used_tokens,
-            context_max_tokens: self.orchestrator.context_max_tokens(),
+            context_max_tokens: measures.context_max_tokens,
         }
     }
 
@@ -203,35 +212,5 @@ impl Sources {
                 },
             );
         }
-    }
-}
-
-/// A [`GpuProbe`] for a system whose reading is not built yet: every value
-/// is unknown, and the HUD shows none. It says so once, at the first
-/// reading.
-#[derive(Debug, Default)]
-pub struct UnreadGpu {
-    said: std::sync::atomic::AtomicBool,
-}
-
-#[async_trait]
-impl GpuProbe for UnreadGpu {
-    async fn sample(&self) -> GpuSample {
-        if !self.said.swap(true, std::sync::atomic::Ordering::Relaxed) {
-            tracing::info!("graphics card telemetry off: no system reading built yet");
-        }
-        GpuSample::default()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[tokio::test]
-    async fn an_unread_gpu_knows_no_value() {
-        let gpu = UnreadGpu::default();
-        assert_eq!(gpu.sample().await, GpuSample::default());
-        assert_eq!(gpu.sample().await.vram_total_mib, None);
     }
 }

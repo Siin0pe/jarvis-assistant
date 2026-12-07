@@ -18,7 +18,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use anyhow::{Context, bail};
 use jarvis_core::{
     AgentLoop, Clock, EventBus, NoPlugins, Orchestrator, OrchestratorConfig, OrchestratorPorts,
-    PermissionGate, ProfileManager, Profiles, SessionManager, StatusBoard, Telemetry, UnreadGpu,
+    PermissionGate, ProfileManager, Profiles, SessionManager, StatusBoard, Telemetry,
 };
 use jarvis_model::{
     LaunchSpec, Launcher, LlamaClient, LlamaServerConfig, LlamaServerManager, LocalModel,
@@ -32,6 +32,7 @@ use jarvis_storage::{
 };
 use jarvis_voice::{VoiceParts, VoiceServiceClient};
 
+use crate::gpu::UnreadGpu;
 use crate::routing::try_route;
 use crate::system_paths::{SystemPaths, default_protected_folders};
 
@@ -306,10 +307,12 @@ impl Jarvis {
         model.context("model server")
     }
 
-    /// At the end of Jarvis: closes the conversation (a running turn ends
+    /// At the end of Jarvis: stops the telemetry, closes the conversation (a running turn ends
     /// as interrupted, its partial answer kept), stops the model server,
     /// then waits for the last turns to be recorded.
     pub async fn stop(&self) {
+        // Nothing is measured for a HUD that is gone.
+        self.telemetry.set_visible(false).await;
         self.orchestrator.close_session().await;
         // Independent: the last writes need no model.
         let (server, ()) = tokio::join!(self.server.stop(), self.sessions.flush());

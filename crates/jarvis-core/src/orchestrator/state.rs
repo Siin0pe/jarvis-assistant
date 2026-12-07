@@ -4,8 +4,8 @@
 //! that lock, so an older version can never be queued after a newer one.
 
 use jarvis_protocol::{
-    LatencyStats, ModelHealth, ModelProfile, TokenUsage, ToolCall, ToolResult, Turn, TurnContext,
-    TurnId, TurnStatus, UserInput,
+    LatencyStats, ModelHealth, ModelProfile, ModelProfileId, TokenUsage, ToolCall, ToolResult,
+    Turn, TurnContext, TurnId, TurnStatus, UserInput,
 };
 use std::sync::Arc;
 
@@ -41,10 +41,14 @@ pub struct TurnMeasures {
     /// the value `turn.ended` carries or, when the voice speaks after the
     /// turn ended, the one recorded in the turn then.
     pub first_word_ms: Option<u32>,
-    /// Tokens the open session holds in the model's context: the prompt and
-    /// the answer of its last model request (`usage`). 0 for a session that
-    /// has sent nothing to the model yet.
+    /// Tokens the open session holds in the active profile's context: the
+    /// prompt and the answer of its last model request (`usage`). 0 for a
+    /// session that has sent nothing to that profile's model yet: a profile
+    /// switch starts the count again.
     pub context_used_tokens: u32,
+    /// The active profile's context size, in tokens: read with the context
+    /// used, so both are the same profile's.
+    pub context_max_tokens: u32,
 }
 
 /// The measures kept between turns.
@@ -52,8 +56,9 @@ pub struct TurnMeasures {
 struct Measures {
     tokens_per_second: Option<f32>,
     first_word_ms: Option<u32>,
-    /// The open session's; reset with it.
-    context_tokens: u32,
+    /// The open session's, with the profile whose model counted them;
+    /// reset with the session.
+    context: Option<(ModelProfileId, u32)>,
 }
 
 /// The first word heard of the current turn (ENF-01).
@@ -187,24 +192,36 @@ impl Shared {
     }
 
     /// The engine's token counts at the end of `turn_id`: the speed of its
-    /// answer when the model timed it, and the context the session holds.
-    /// A turn of a session closed meanwhile counts for nothing.
+    /// answer when the model timed it, and the context the session holds in
+    /// the model of the profile the turn ran on.
     pub(super) fn measured(&mut self, turn_id: &TurnId, usage: Option<TokenUsage>) {
-        let Some(usage) = usage.filter(|_| self.knows(turn_id)) else {
+        let Some(usage) = usage else {
             return;
         };
         if let Some(speed) = usage.tokens_per_second {
             self.measures.tokens_per_second = Some(speed);
         }
-        self.measures.context_tokens = usage.prompt_tokens.saturating_add(usage.completion_tokens);
+        // The turn still runs here, and the session's profile is the one it
+        // was pushed on.
+        if self.session.running() == Some(turn_id) {
+            let tokens = usage.prompt_tokens.saturating_add(usage.completion_tokens);
+            self.measures.context = Some((self.session.head().profile.clone(), tokens));
+        }
     }
 
-    /// The last measures, for the telemetry.
-    pub(super) fn measures(&self) -> TurnMeasures {
+    /// The last measures, for the telemetry, the context as held in
+    /// `profile`'s model.
+    pub(super) fn measures(&self, profile: &ModelProfile) -> TurnMeasures {
         TurnMeasures {
             tokens_per_second: self.measures.tokens_per_second,
             first_word_ms: self.measures.first_word_ms,
-            context_used_tokens: self.measures.context_tokens,
+            context_used_tokens: self
+                .measures
+                .context
+                .as_ref()
+                .filter(|(counted_by, _)| *counted_by == profile.name)
+                .map_or(0, |(_, tokens)| *tokens),
+            context_max_tokens: profile.ctx_size,
         }
     }
 
@@ -236,7 +253,7 @@ impl Shared {
     pub(super) fn close(&mut self, profile: &ModelProfile) {
         self.session = OpenSession::new(profile.name.clone(), self.clock.now_ms());
         self.heard = None;
-        self.measures.context_tokens = 0;
+        self.measures.context = None;
     }
 
     /// Queues the turn `turn_id` and its session for the store: one

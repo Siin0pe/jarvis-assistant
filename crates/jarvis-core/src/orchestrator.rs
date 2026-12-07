@@ -193,14 +193,11 @@ impl Orchestrator {
         self.profiles.active().name
     }
 
-    /// The last measures of the turns (`telemetry.tick`).
+    /// The last measures of the turns (`telemetry.tick`), the context as
+    /// held by the active profile's model.
     pub fn measures(&self) -> TurnMeasures {
-        self.shared.lock().measures()
-    }
-
-    /// The context size of the profile the next turn runs on, in tokens.
-    pub fn context_max_tokens(&self) -> u32 {
-        self.profiles.active().ctx_size
+        let profile = self.profiles.active();
+        self.shared.lock().measures(&profile)
     }
 
     /// The session so far: its turns, the running one included.

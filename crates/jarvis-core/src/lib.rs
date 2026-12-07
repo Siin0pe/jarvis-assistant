@@ -54,4 +54,4 @@ pub use profiles::{ProfileError, ProfileManager};
 pub use sentence::SentenceSplitter;
 pub use sessions::SessionManager;
 pub use status::StatusBoard;
-pub use telemetry::{TELEMETRY_TICK, Telemetry, UnreadGpu};
+pub use telemetry::{TELEMETRY_TICK, Telemetry};

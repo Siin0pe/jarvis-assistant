@@ -17,14 +17,15 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use jarvis_core::{EventBus, Orchestrator, SessionManager, TELEMETRY_TICK, Telemetry, UnreadGpu};
+use jarvis_core::{EventBus, Orchestrator, SessionManager, TELEMETRY_TICK, Telemetry};
 use jarvis_protocol::mock::{MockSessionStore, MockVoiceLink};
 use jarvis_protocol::{
-    Command, CommandOutcome, EngineEvent, Event, EventEnvelope, GpuProbe, GpuSample, TokenUsage,
-    TurnStatus, VoiceEvent, VoiceLevels,
+    AudioDevice, Command, CommandOutcome, CoreSettings, EngineEvent, Event, EventEnvelope,
+    GpuProbe, GpuSample, Lang, ListenState, ModelProfileId, TokenUsage, TurnId, TurnStatus,
+    VoiceError, VoiceEvent, VoiceLevels, VoiceLink, VoiceMode,
 };
 use support::{DrivenEngine, FakeCards, ManualClock, ask, eventually, until_ended};
-use tokio::sync::broadcast;
+use tokio::sync::{broadcast, mpsc, watch};
 
 /// A card that reads the same values every time.
 struct FixedGpu;
@@ -40,7 +41,60 @@ impl GpuProbe for FixedGpu {
     }
 }
 
+/// A machine whose card nobody reads: every value unknown.
+struct NoGpu;
+
+#[async_trait]
+impl GpuProbe for NoGpu {
+    async fn sample(&self) -> GpuSample {
+        GpuSample::default()
+    }
+}
+
+/// The mock voice, whose `report_levels` holds the call 100 ms once it has
+/// told the voice: a caller can be dropped while it waits there.
+struct HeldVoice(Arc<MockVoiceLink>);
+
+#[async_trait]
+impl VoiceLink for HeldVoice {
+    async fn speak(&self, text: String, turn_id: TurnId, lang: Lang) -> Result<(), VoiceError> {
+        self.0.speak(text, turn_id, lang).await
+    }
+    async fn end_turn(&self, turn_id: TurnId) {
+        self.0.end_turn(turn_id).await;
+    }
+    async fn stop(&self) {
+        self.0.stop().await;
+    }
+    async fn set_mode(&self, mode: VoiceMode) -> Result<(), VoiceError> {
+        self.0.set_mode(mode).await
+    }
+    async fn set_listen_state(&self, state: ListenState) {
+        self.0.set_listen_state(state).await;
+    }
+    async fn push_to_talk(&self, pressed: bool) {
+        self.0.push_to_talk(pressed).await;
+    }
+    async fn configure(&self, settings: &CoreSettings) -> Result<(), VoiceError> {
+        self.0.configure(settings).await
+    }
+    async fn input_devices(&self) -> Vec<AudioDevice> {
+        self.0.input_devices().await
+    }
+    async fn report_levels(&self, enabled: bool) {
+        self.0.report_levels(enabled).await;
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    fn levels(&self) -> watch::Receiver<VoiceLevels> {
+        self.0.levels()
+    }
+    fn take_events(&self) -> Option<mpsc::UnboundedReceiver<VoiceEvent>> {
+        self.0.take_events()
+    }
+}
+
 struct Feed {
+    bus: EventBus,
     telemetry: Telemetry,
     orchestrator: Arc<Orchestrator>,
     engine: Arc<DrivenEngine>,
@@ -64,8 +118,9 @@ fn feed(gpu: Arc<dyn GpuProbe>) -> Feed {
         Arc::new(FakeCards::default()),
         clock.clone(),
     );
-    let telemetry = Telemetry::new(bus, Arc::clone(&orchestrator), voice.clone(), gpu);
+    let telemetry = Telemetry::new(bus.clone(), Arc::clone(&orchestrator), voice.clone(), gpu);
     Feed {
+        bus,
         telemetry,
         orchestrator,
         engine,
@@ -107,6 +162,22 @@ async fn run_for(elapsed: Duration) {
     tokio::task::yield_now().await;
 }
 
+/// Ends a turn whose model counted `prompt` tokens, answered 20, at
+/// `speed`.
+async fn answered(f: &mut Feed, prompt: u32, speed: Option<f32>) {
+    let turn = f.orchestrator.submit(ask("et demain ?")).await;
+    f.engine.send(EngineEvent::Done {
+        status: TurnStatus::Done,
+        error: None,
+        usage: Some(TokenUsage {
+            prompt_tokens: prompt,
+            completion_tokens: 20,
+            tokens_per_second: speed,
+        }),
+    });
+    until_ended(&mut f.events, &turn).await;
+}
+
 fn shown() -> Command {
     Command::HudVisibility { visible: true }
 }
@@ -145,7 +216,6 @@ async fn a_hidden_hud_gets_no_tick() {
     assert_eq!(ticks(&published(&mut f.events)).len(), 2);
 
     f.telemetry.try_handle(hidden()).await.unwrap();
-    assert!(!f.telemetry.visible().await);
     run_for(Duration::from_secs(10)).await;
     assert_eq!(published(&mut f.events), Vec::new(), "nothing once hidden");
 }
@@ -202,7 +272,7 @@ async fn a_tick_reads_each_value_where_it_is_measured() {
 
 #[tokio::test(start_paused = true)]
 async fn an_unknown_value_stays_unknown() {
-    let mut f = feed(Arc::new(UnreadGpu::default()));
+    let mut f = feed(Arc::new(NoGpu));
     f.telemetry.try_handle(shown()).await.unwrap();
     run_for(Duration::from_millis(10)).await;
     assert_eq!(
@@ -221,20 +291,9 @@ async fn an_unknown_value_stays_unknown() {
 
 #[tokio::test(start_paused = true)]
 async fn an_answer_the_model_did_not_time_keeps_the_last_speed() {
-    let mut f = feed(Arc::new(UnreadGpu::default()));
-    for (prompt, speed) in [(900, Some(21.0)), (1_500, None)] {
-        let turn = f.orchestrator.submit(ask("et demain ?")).await;
-        f.engine.send(EngineEvent::Done {
-            status: TurnStatus::Done,
-            error: None,
-            usage: Some(TokenUsage {
-                prompt_tokens: prompt,
-                completion_tokens: 20,
-                tokens_per_second: speed,
-            }),
-        });
-        until_ended(&mut f.events, &turn).await;
-    }
+    let mut f = feed(Arc::new(NoGpu));
+    answered(&mut f, 900, Some(21.0)).await;
+    answered(&mut f, 1_500, None).await;
     let measures = f.orchestrator.measures();
     assert_eq!(measures.tokens_per_second, Some(21.0));
     assert_eq!(measures.context_used_tokens, 1_520);
@@ -247,7 +306,7 @@ async fn an_answer_the_model_did_not_time_keeps_the_last_speed() {
 
 #[tokio::test(start_paused = true)]
 async fn the_levels_follow_the_hud_and_stop_with_it() {
-    let mut f = feed(Arc::new(UnreadGpu::default()));
+    let mut f = feed(Arc::new(NoGpu));
     f.voice.set_levels(VoiceLevels {
         input: 10,
         output: 0,
@@ -281,7 +340,7 @@ async fn the_levels_follow_the_hud_and_stop_with_it() {
 
 #[tokio::test(start_paused = true)]
 async fn levels_faster_than_the_relay_keep_only_the_latest() {
-    let mut f = feed(Arc::new(UnreadGpu::default()));
+    let mut f = feed(Arc::new(NoGpu));
     f.telemetry.try_handle(shown()).await.unwrap();
     run_for(Duration::from_millis(10)).await;
     drop(published(&mut f.events));
@@ -293,9 +352,58 @@ async fn levels_faster_than_the_relay_keep_only_the_latest() {
     assert_eq!(levels(&published(&mut f.events)), [(30, 0)]);
 }
 
+#[tokio::test(start_paused = true)]
+async fn the_context_is_counted_in_the_profile_that_holds_it() {
+    let mut f = feed(Arc::new(NoGpu));
+    answered(&mut f, 2_000, Some(12.0)).await;
+    assert_eq!(f.orchestrator.measures().context_used_tokens, 2_020);
+
+    let light = ModelProfileId::new("light");
+    f.orchestrator
+        .try_handle(Command::ProfileSelect { profile: light })
+        .await
+        .unwrap();
+    // The light model holds nothing of the conversation yet.
+    assert_eq!(f.orchestrator.measures().context_used_tokens, 0);
+    assert_eq!(f.orchestrator.measures().tokens_per_second, Some(12.0));
+    answered(&mut f, 500, Some(12.0)).await;
+    assert_eq!(f.orchestrator.measures().context_used_tokens, 520);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_show_dropped_while_the_voice_is_told_is_set_right_by_the_hide() {
+    let mut f = feed(Arc::new(NoGpu));
+    let telemetry = Telemetry::new(
+        f.bus.clone(),
+        Arc::clone(&f.orchestrator),
+        Arc::new(HeldVoice(f.voice.clone())),
+        Arc::new(NoGpu),
+    );
+    let shown = tokio::time::timeout(Duration::from_millis(10), telemetry.set_visible(true)).await;
+    assert!(shown.is_err(), "dropped while the voice holds the call");
+    assert!(f.voice.levels_reported());
+
+    telemetry.set_visible(false).await;
+    assert!(!f.voice.levels_reported(), "the voice stops measuring");
+    drop(published(&mut f.events));
+    run_for(Duration::from_secs(3)).await;
+    assert_eq!(published(&mut f.events), Vec::new(), "no tick once hidden");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_dropped_telemetry_stops_its_ticks() {
+    let mut f = feed(Arc::new(NoGpu));
+    f.telemetry.set_visible(true).await;
+    run_for(Duration::from_millis(10)).await;
+    drop(f.telemetry);
+    drop(published(&mut f.events));
+    run_for(Duration::from_secs(3)).await;
+    assert_eq!(published(&mut f.events), Vec::new());
+}
+
 #[tokio::test]
 async fn another_command_is_given_back() {
-    let f = feed(Arc::new(UnreadGpu::default()));
+    let f = feed(Arc::new(NoGpu));
     assert_eq!(
         f.telemetry.try_handle(Command::Status).await,
         Err(Command::Status)
