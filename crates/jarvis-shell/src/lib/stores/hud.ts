@@ -155,6 +155,11 @@ export interface HudState {
   shortcuts: ShortcutStatus[] | null;
 }
 
+/** Whether `turn` is still going: answering, or waiting for the user's card. */
+export function isRunning(turn: TurnView | null): turn is TurnView {
+  return turn?.status === "running" || turn?.status === "waiting_permission";
+}
+
 /** The state before any event. */
 export function initialState(): HudState {
   return {

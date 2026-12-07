@@ -99,9 +99,7 @@ export const texts = {
     /** Key names as the user's keyboard shows them. */
     names: {
       Control: "Ctrl",
-      Ctrl: "Ctrl",
       Shift: "Maj",
-      Alt: "Alt",
       Space: "Espace",
     } as Record<string, string>,
   },

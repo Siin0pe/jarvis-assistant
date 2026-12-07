@@ -7,7 +7,7 @@
   import { tick, untrack } from "svelte";
   import type { Send } from "../../bridge/send";
   import type { CommandOutcome } from "../../protocol/CommandOutcome";
-  import type { TurnView } from "../../stores/hud";
+  import { isRunning, type TurnView } from "../../stores/hud";
   import { texts } from "../../texts";
   import Button from "../../ui/Button.svelte";
   import { isTyping, refusal } from "./entry";
@@ -30,9 +30,8 @@
   let field: HTMLInputElement | undefined = $state();
   let opener: HTMLButtonElement | undefined = $state();
 
-  const stoppable = $derived(
-    turn !== null && turn.id !== null && (turn.status === "running" || turn.status === "waiting_permission"),
-  );
+  const stoppable = $derived(isRunning(turn) && turn.id !== null);
+  const id = $props.id();
 
   $effect(() => {
     if (open) field?.focus();
@@ -101,9 +100,9 @@
 <div class="composer">
   {#if open}
     <form onsubmit={submit}>
-      <label class="visually-hidden" for="jarvis-entry">{texts.entry.label}</label>
+      <label class="visually-hidden" for={id}>{texts.entry.label}</label>
       <input
-        id="jarvis-entry"
+        {id}
         bind:this={field}
         bind:value={draft}
         onkeydown={onfieldkey}
@@ -111,7 +110,7 @@
         autocomplete="off"
         spellcheck="true"
         aria-invalid={error !== null ? true : undefined}
-        aria-describedby={error !== null ? "jarvis-entry-error" : undefined}
+        aria-describedby={error !== null ? `${id}-error` : undefined}
       />
       <Button type="submit" size="compact" variant="primary" disabled={sending || draft.trim() === ""}>
         {texts.entry.send}
@@ -126,7 +125,7 @@
     <Button size="compact" variant="danger" onclick={() => void stop()} disabled={sending}>{texts.entry.stop}</Button>
   {/if}
   {#if error !== null}
-    <p id="jarvis-entry-error" class="error" role="alert">{error}</p>
+    <p id="{id}-error" class="error" role="alert">{error}</p>
   {/if}
 </div>
 

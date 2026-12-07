@@ -5,7 +5,7 @@ import type { CommandOutcome } from "../../protocol/CommandOutcome";
 import { texts } from "../../texts";
 
 /** The parts of a key press the entry reads. */
-export type KeyPress = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "isComposing" | "target"> & {
+type KeyPress = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "isComposing" | "target"> & {
   getModifierState(key: string): boolean;
 };
 

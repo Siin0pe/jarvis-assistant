@@ -32,8 +32,8 @@ export function emptyAnswer(): Answer {
 
 /** Adds the text of one delta, arrived at `atMs`. */
 export function addDelta(answer: Answer, text: string, atMs: number): void {
-  for (const [piece] of text.matchAll(/\s+|\S+/g)) {
-    if (/^\s/.test(piece)) {
+  for (const [piece, space] of text.matchAll(/(\s+)|\S+/g)) {
+    if (space !== undefined) {
       answer.open = false;
       // A break before the first word is the model's leading blank line.
       if (piece.includes("\n") && answer.words.length > 0) answer.breakPending = true;

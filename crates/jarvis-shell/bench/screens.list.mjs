@@ -137,7 +137,7 @@ export default [
     tickets: ["JAR-143"],
   },
   {
-    // The field opens at 0.3 s, the request leaves at 3 s, « Arrêter » at 4.7 s.
+    // Typed from 0.72 s, sent at 3 s, stopped by « Arrêter » at 4.71 s.
     name: "fullscreen-typed-stop",
     title: "Plein écran : saisie au clavier, puis « Arrêter » (?demo=fullscreen&fixture=typed_stop)",
     demo: "fullscreen",

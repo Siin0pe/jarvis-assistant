@@ -10,10 +10,10 @@
   import { prefersReducedMotion } from "svelte/motion";
   import type { Clock } from "../../clock";
   import type { UserInput } from "../../protocol/UserInput";
-  import type { TurnView } from "../../stores/hud";
+  import { isRunning, type TurnView } from "../../stores/hud";
   import { texts } from "../../texts";
   import { FrameTime } from "./frames.svelte";
-  import { MOCKUP_PACE, Reveal, WORD_FADE_MS, opacityAt, shownCount } from "./reveal";
+  import { Reveal, WORD_FADE_MS, opacityAt, shownCount } from "./reveal";
 
   let { turn, clock }: { turn: TurnView | null; clock: Clock } = $props();
 
@@ -24,16 +24,18 @@
   // A new schedule for each turn: the store makes a new object per turn.
   const reveal = $derived.by(() => {
     void turn;
-    return new Reveal(MOCKUP_PACE);
+    return new Reveal();
   });
   const words = $derived(turn?.answer.words ?? []);
   // With less motion, each word is shown as it arrives: no pace, no fade.
-  // `Reveal` extends one array in place: the new object at each word, not
-  // a copy of the array, tells the readers it changed.
-  const schedule = $derived(still ? null : { times: reveal.times(words), words: words.length });
+  // `Reveal` extends one array in place: a new object per change tells the
+  // readers it changed, with no copy of the array.
+  const schedule = $derived(still ? null : { times: reveal.times(words) });
   const count = $derived(schedule === null ? words.length : shownCount(schedule.times, frame.now));
+  // Words before this one have faded in: they are drawn once and left alone.
+  const settled = $derived(schedule === null ? count : shownCount(schedule.times, frame.now - WORD_FADE_MS));
   const lastAt = $derived(schedule?.times.at(-1) ?? null);
-  const running = $derived(turn?.status === "running" || turn?.status === "waiting_permission");
+  const running = $derived(isRunning(turn));
   // Frames only while a word is due or fading: the caret blinks in CSS, so
   // a turn waiting on a card asks for no frame (ENF-02).
   const moving = $derived(lastAt !== null && frame.now < lastAt + WORD_FADE_MS);
@@ -59,19 +61,13 @@
     void [count, running, ending];
     if (box === undefined || !following) return;
     box.scrollTop = box.scrollHeight;
-    scrolled = box.scrollTop > 0;
+    onscroll();
   });
 
   function onscroll(): void {
     if (box === undefined) return;
     following = box.scrollTop + box.clientHeight >= box.scrollHeight - 2;
     scrolled = box.scrollTop > 0;
-  }
-
-  function opacity(i: number): number | undefined {
-    if (schedule === null) return undefined;
-    const value = opacityAt(schedule.times[i], frame.now, WORD_FADE_MS);
-    return value < 1 ? value : undefined;
   }
 
   /** What the user asked, as they said or typed it; a notice is Jarvis's own words. */
@@ -85,6 +81,11 @@
     return null;
   }
 </script>
+
+{#snippet word(i: number, opacity?: number)}{#if words[i].line && i > 0}<br />{/if}<span
+    class="word"
+    style:opacity>{words[i].text}</span
+  >{" "}{/snippet}
 
 {#if turn !== null}
   <div class="conversation">
@@ -104,10 +105,10 @@
         tabindex={count > 0 ? 0 : -1}
       >
         <p class="text-answer">
-          {#each words as word, i (i)}{#if i < count}{#if word.line && i > 0}<br />{/if}<span
-                class="word"
-                style:opacity={opacity(i)}>{word.text}</span
-              >{" "}{/if}{/each}{#if running}<span class="caret" aria-hidden="true">▍</span>{/if}{#if ending !== null}<span
+          {#each { length: settled }, i}{@render word(i)}{/each}{#each { length: count - settled }, j}{@render word(
+              settled + j,
+              opacityAt(schedule?.times[settled + j] ?? 0, frame.now),
+            )}{/each}{#if running}<span class="caret" aria-hidden="true">▍</span>{/if}{#if ending !== null}<span
               class="ending"
               class:failed={ending.failed}
               role="status">{ending.text}</span

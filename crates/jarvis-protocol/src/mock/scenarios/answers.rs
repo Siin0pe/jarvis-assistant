@@ -76,12 +76,18 @@ fn stream(mut script: Script, first_ms: u64, text: &str) -> Script {
     script
 }
 
-fn done(total_ms: u32) -> Event {
+/// The end of a turn that wrote its first word `first_token_ms` in.
+fn ended(
+    status: TurnStatus,
+    first_token_ms: u32,
+    first_word_ms: Option<u32>,
+    total_ms: u32,
+) -> Event {
     Event::TurnEnded {
-        status: TurnStatus::Done,
+        status,
         latency: LatencyStats {
-            first_token_ms: Some(900),
-            first_word_ms: Some(1_300),
+            first_token_ms: Some(first_token_ms),
+            first_word_ms,
             total_ms,
         },
         error: None,
@@ -110,7 +116,7 @@ pub fn answer_stream() -> Vec<EventEnvelope> {
             },
         );
     stream(script, 900, MOCKUP_ANSWER)
-        .after(1_500, done(4_100))
+        .after(1_500, ended(TurnStatus::Done, 900, Some(1_300), 4_100))
         .done()
 }
 
@@ -132,7 +138,9 @@ pub fn long_answer() -> Vec<EventEnvelope> {
             },
         },
     );
-    stream(script, 900, answer).after(400, done(5_000)).done()
+    stream(script, 900, answer)
+        .after(400, ended(TurnStatus::Done, 900, Some(1_300), 5_000))
+        .done()
 }
 
 /// A typed request whose answer the user stops with « Arrêter ».
@@ -151,18 +159,7 @@ pub fn typed_stop() -> Vec<EventEnvelope> {
         700,
         "La réunion de lundi a fixé la date du lancement au 14 et confié les tests",
     )
-    .after(
-        200,
-        Event::TurnEnded {
-            status: TurnStatus::Interrupted,
-            latency: LatencyStats {
-                first_token_ms: Some(700),
-                first_word_ms: None,
-                total_ms: 1_530,
-            },
-            error: None,
-        },
-    )
+    .after(200, ended(TurnStatus::Interrupted, 700, None, 1_530))
     .done()
 }
 

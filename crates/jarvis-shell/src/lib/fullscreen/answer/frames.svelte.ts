@@ -6,7 +6,7 @@
 import type { Clock } from "../../clock";
 
 /** The most frames a second (§ 6.5). */
-export const MAX_FPS = 30;
+const MAX_FPS = 30;
 
 /** A clock reading that Svelte tracks. */
 export class FrameTime {

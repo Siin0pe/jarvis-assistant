@@ -12,15 +12,6 @@ export const WORD_STEP_MS = 90;
 /** The mockup's fade of a word (`--duration-word`), in milliseconds. */
 export const WORD_FADE_MS = 250;
 
-/** How a word appears. */
-export interface Pace {
-  /** Least time between two words. */
-  stepMs: number;
-}
-
-/** The mockup's pace. */
-export const MOCKUP_PACE: Pace = { stepMs: WORD_STEP_MS };
-
 /**
  * The times words appear, extended as words arrive: the words of an answer
  * only grow, so the times already known are kept, not computed again.
@@ -28,14 +19,12 @@ export const MOCKUP_PACE: Pace = { stepMs: WORD_STEP_MS };
 export class Reveal {
   readonly #times: number[] = [];
 
-  constructor(readonly pace: Pace) {}
-
   /** The time each of `words` appears; computes only the new ones. */
   times(words: readonly AnswerWord[]): readonly number[] {
     for (let i = this.#times.length; i < words.length; i += 1) {
       const previous = this.#times.at(-1);
       const at = words[i].atMs;
-      this.#times.push(previous === undefined ? at : Math.max(at, previous + this.pace.stepMs));
+      this.#times.push(previous === undefined ? at : Math.max(at, previous + WORD_STEP_MS));
     }
     return this.#times;
   }
@@ -54,7 +43,6 @@ export function shownCount(times: readonly number[], now: number): number {
 }
 
 /** A word's opacity at `now`, 0 to 1, for a word that appears at `at`. */
-export function opacityAt(at: number, now: number, fadeMs: number): number {
-  if (fadeMs <= 0) return now >= at ? 1 : 0;
-  return Math.min(1, Math.max(0, (now - at) / fadeMs));
+export function opacityAt(at: number, now: number): number {
+  return Math.min(1, Math.max(0, (now - at) / WORD_FADE_MS));
 }
