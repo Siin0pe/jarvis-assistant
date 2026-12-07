@@ -60,7 +60,7 @@ reqwest = { workspace = true, features = ["native-tls", "stream"], optional = tr
 serde.workspace = true
 # 0.10: already in the lockfile (Linux secret store), and its hasher is an
 # `io::Write`, so a file is hashed with `io::copy`.
-sha2 = { version = "0.10", optional = true }
+sha2 = { version = "0.11", optional = true }
 tar = { version = "0.4", default-features = false, optional = true }
 tempfile = { workspace = true, optional = true }
 thiserror.workspace = true
