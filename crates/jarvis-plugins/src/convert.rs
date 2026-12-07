@@ -47,9 +47,11 @@ pub(crate) fn call_params(
 }
 
 /// The result the model reads. Content the protocol has no place for
-/// (audio, resources) is named, not dropped silently.
+/// (audio, resources) is named, not dropped silently. Structured content
+/// alone is given as its JSON: MCP asks a server to repeat it as text, and
+/// one that did not would otherwise answer nothing.
 pub(crate) fn tool_result(call_id: &ToolCallId, result: CallToolResult) -> ToolResult {
-    let content = result
+    let mut content: Vec<ToolContent> = result
         .content
         .into_iter()
         .map(|block| match block {
@@ -65,6 +67,13 @@ pub(crate) fn tool_result(call_id: &ToolCallId, result: CallToolResult) -> ToolR
             _ => unsupported("content of an unknown kind"),
         })
         .collect();
+    if content.is_empty()
+        && let Some(structured) = result.structured_content
+    {
+        content.push(ToolContent::Text {
+            text: structured.to_string(),
+        });
+    }
     ToolResult {
         call_id: call_id.clone(),
         content,
@@ -153,6 +162,29 @@ mod tests {
         assert!(
             matches!(&converted.content[2], ToolContent::Text { text } if text.contains("audio"))
         );
+    }
+
+    #[test]
+    fn structured_content_alone_is_given_as_json() {
+        let result: CallToolResult = serde_json::from_value(json!({
+            "content": [],
+            "structuredContent": { "temp": 12 }
+        }))
+        .unwrap();
+        let converted = tool_result(&ToolCallId::new("c1"), result);
+        assert_eq!(
+            converted.content,
+            [ToolContent::Text {
+                text: r#"{"temp":12}"#.to_owned()
+            }]
+        );
+        // Repeated as text by the server: given once.
+        let result: CallToolResult = serde_json::from_value(json!({
+            "content": [{ "type": "text", "text": "12 degrees" }],
+            "structuredContent": { "temp": 12 }
+        }))
+        .unwrap();
+        assert_eq!(tool_result(&ToolCallId::new("c1"), result).content.len(), 1);
     }
 
     #[test]

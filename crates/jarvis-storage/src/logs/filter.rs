@@ -1,5 +1,6 @@
 //! Which lines are written: the filter of [`LEVEL_ENV`], and the turn's
-//! span whatever it says.
+//! span whatever it says; never what a plugin's MCP library logs of its
+//! peer's messages.
 
 use jarvis_protocol::TURN_SPAN;
 use tracing::Metadata;
@@ -68,9 +69,64 @@ pub(super) fn turn_span() -> FilterFn<fn(&Metadata<'_>) -> bool> {
     FilterFn::new(is_turn_span as fn(&Metadata<'_>) -> bool).with_max_level_hint(LevelFilter::ERROR)
 }
 
+/// Lets through only the errors of `rmcp`, the plugins' MCP library,
+/// whatever [`LEVEL_ENV`] says. rmcp 3.12 logs every notification it
+/// receives at `info` (`?notification`, a plugin notice's text included),
+/// its peer's error messages at `warn` and each request and response at
+/// `debug`: a plugin's output, which may hold user content, never reaches
+/// the logs (ADR-0013, ADR-0046). Its `error` lines name its own failures
+/// (a closed sink, a join error).
+pub(super) fn quiet_mcp() -> FilterFn<fn(&Metadata<'_>) -> bool> {
+    fn allowed(metadata: &Metadata<'_>) -> bool {
+        let target = metadata.target();
+        let mcp = target == "rmcp" || target.starts_with("rmcp::");
+        !mcp || *metadata.level() == tracing::Level::ERROR
+    }
+    FilterFn::new(allowed as fn(&Metadata<'_>) -> bool)
+}
+
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
+    use parking_lot::Mutex;
+    use tracing_subscriber::layer::{Context, Layer, SubscriberExt};
+    use tracing_subscriber::{Registry, filter::FilterExt};
+
     use super::*;
+
+    /// Records the target of each line it is given.
+    struct Lines(Arc<Mutex<Vec<String>>>);
+
+    impl<S: tracing::Subscriber> Layer<S> for Lines {
+        fn on_event(&self, event: &tracing::Event<'_>, _ctx: Context<'_, S>) {
+            self.0.lock().push(event.metadata().target().to_owned());
+        }
+    }
+
+    #[test]
+    fn never_lets_rmcp_log_below_error_whatever_the_filter_says() {
+        // A target alone (`rmcp=trace`) drops the `info` default: each list
+        // keeps `info` for the other crates.
+        for directives in ["", "trace", "rmcp=trace,info", "rmcp::service=trace,info"] {
+            let lines = Arc::new(Mutex::new(Vec::new()));
+            let layer = Lines(Arc::clone(&lines))
+                .with_filter(filter(directives).unwrap().and(quiet_mcp()).or(turn_span()));
+            tracing::subscriber::with_default(Registry::default().with(layer), || {
+                tracing::info!(target: "rmcp::service", "received notification");
+                tracing::warn!(target: "rmcp::service", "response error");
+                tracing::info!(target: "rmcp", "a notice");
+                tracing::error!(target: "rmcp::service", "fail to close sink");
+                tracing::info!(target: "rmcpx", "another crate");
+                tracing::info!(target: "jarvis_plugins", "plugin running");
+            });
+            assert_eq!(
+                *lines.lock(),
+                ["rmcp::service", "rmcpx", "jarvis_plugins"],
+                "{directives:?}"
+            );
+        }
+    }
 
     #[test]
     fn refuses_a_bare_word_that_is_not_a_level() {

@@ -26,7 +26,7 @@ use tracing_subscriber::{EnvFilter, Registry};
 
 use crate::error::Result;
 use files::open;
-use filter::{filter_from_env, turn_span};
+use filter::{filter_from_env, quiet_mcp, turn_span};
 
 pub use files::{LOG_FILE, LOG_FILES_KEPT, LogFiles, ROTATE_AT_BYTES};
 
@@ -96,8 +96,9 @@ fn subscriber(
         .with_span_list(true)
         .with_current_span(false)
         .with_writer(writer)
-        // The filter of `RUST_LOG`, but the turn's span whatever it says.
-        .with_filter(filter.or(turn_span()));
+        // The filter of `RUST_LOG`, but the turn's span whatever it says,
+        // and only rmcp's errors.
+        .with_filter(filter.and(quiet_mcp()).or(turn_span()));
     let subscriber = Registry::default().with(layer);
     Ok((subscriber, LogGuard { _worker: worker }))
 }

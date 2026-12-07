@@ -131,8 +131,10 @@ impl fmt::Debug for ProcessExit {
 /// A running child process.
 pub struct Child {
     process: Box<dyn ChildWrapper>,
-    /// Reads the error output; its result is the last error line.
+    /// Reads the error output until it closes; cleared once it has.
     stderr: Option<JoinHandle<Option<String>>>,
+    /// The error output's last line, once it closed.
+    last_error_line: Option<String>,
     /// Whether the rest of the group was killed after the leader was reaped:
     /// only once, as the group id may be reused later.
     #[cfg(unix)]
@@ -147,6 +149,14 @@ impl Child {
     /// # Errors
     ///
     /// The [`io::Error`] of the failed start (missing program, no rights…).
+    #[cfg_attr(
+        not(target_os = "linux"),
+        expect(
+            clippy::unused_async,
+            clippy::unused_async_trait_impl,
+            reason = "only Linux awaits, its starter thread; the API stays one on every system"
+        )
+    )]
     pub async fn spawn(program: Program, pipes: Pipes) -> io::Result<Self> {
         let mut command = CommandWrap::with_new(&program.path, |command| {
             command
@@ -185,6 +195,7 @@ impl Child {
         Ok(Self {
             process: child,
             stderr,
+            last_error_line: None,
             #[cfg(unix)]
             group_killed: false,
         })
@@ -219,16 +230,17 @@ impl Child {
         // The error output closes when the process exits: waiting for its
         // reader gives the last line without a race. A process it started
         // could keep it open: `reap` killed it.
-        let last_error_line = match self.stderr.take() {
-            Some(reader) => match reader.await {
-                Ok(line) => line,
-                Err(err) => {
-                    tracing::warn!(error = %err, "child output reader failed");
-                    None
-                }
-            },
-            None => None,
-        };
+        // The reader stays in `self` until it is done: a wait dropped
+        // while it reads loses nothing, the next one goes on.
+        if let Some(reader) = self.stderr.as_mut() {
+            let read = reader.await;
+            self.stderr = None;
+            self.last_error_line = read.unwrap_or_else(|err| {
+                tracing::warn!(error = %err, "child output reader failed");
+                None
+            });
+        }
+        let last_error_line = self.last_error_line.clone();
         ProcessExit {
             status,
             last_error_line,
@@ -311,5 +323,34 @@ mod tests {
         let shown = format!("{program:?}");
         assert!(shown.contains("KEY"), "{shown}");
         assert!(!shown.contains("secret"), "{shown}");
+    }
+
+    /// A wait dropped while the error output is still read keeps the last
+    /// line for the next wait (a `select!` racing the exit with a closed
+    /// connection drops it there).
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_wait_dropped_mid_way_keeps_the_last_error_line() {
+        let mut program = Program::new("sh");
+        // The background `sleep` holds the error output open until `reap`
+        // kills the group: the reader is still pending when the process is
+        // reaped, and the wait is dropped right there.
+        program.args = vec![
+            "-c".into(),
+            "echo first >&2; echo boom >&2; sleep 30 & exit 3".into(),
+        ];
+        let mut child = Child::spawn(program, Pipes::Drained).await.unwrap();
+        let exit = loop {
+            // Each attempt polls the wait once, then drops it.
+            match tokio::time::timeout(std::time::Duration::ZERO, child.wait()).await {
+                Ok(exit) => break exit,
+                Err(_elapsed) => {}
+            }
+            tokio::task::yield_now().await;
+        };
+        assert_eq!(exit.last_error_line.as_deref(), Some("boom"));
+        assert!(exit.status.contains('3'), "{}", exit.status);
+        // Asked again: the same line.
+        assert_eq!(child.wait().await.last_error_line.as_deref(), Some("boom"));
     }
 }

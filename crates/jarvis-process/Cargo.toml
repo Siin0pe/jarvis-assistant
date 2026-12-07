@@ -9,13 +9,16 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
-parking_lot.workspace = true
 process-wrap.workspace = true
 tokio = { workspace = true, features = ["io-util", "process", "rt", "sync"] }
 tracing.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
+
+# The starter thread's queue (`linux.rs`).
+[target.'cfg(target_os = "linux")'.dependencies]
+parking_lot.workspace = true
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["io-util", "macros", "process", "rt-multi-thread", "time"] }

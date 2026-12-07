@@ -47,8 +47,9 @@ impl Notices {
                 return;
             }
             Err(err) => {
-                // The error names a field or a position, never the content.
-                tracing::warn!(plugin_id = %self.plugin_id, method, error = %err, "unreadable plugin notice dropped");
+                // serde_json's message may quote a value: only its kind and
+                // position are logged.
+                tracing::warn!(plugin_id = %self.plugin_id, method, category = ?err.classify(), line = err.line(), column = err.column(), "unreadable plugin notice dropped");
                 return;
             }
         };

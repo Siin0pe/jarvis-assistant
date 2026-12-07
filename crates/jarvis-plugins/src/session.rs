@@ -9,8 +9,8 @@ use rmcp::service::{RoleClient, RunningService};
 use tokio::sync::watch;
 use tokio_util::sync::{CancellationToken, DropGuard};
 
-use crate::convert;
 use crate::notices::Notices;
+use crate::{convert, describe};
 
 /// What [`McpExit::status`] says after [`McpSession::stop`].
 const STOPPED: &str = "stopped";
@@ -78,8 +78,14 @@ async fn watch_server(
     tokio::pin!(closed);
     let ended = tokio::select! {
         ended = child.wait() => {
-            tracing::warn!(plugin_id = %plugin_id, server = %server, status = %ended.status, "plugin server exited");
-            McpExit { status: ended.status, last_error_line: ended.last_error_line }
+            // A server asked to stop exits on the closed input, sometimes
+            // before the connection's task ends: still a stop.
+            if stop.is_cancelled() {
+                McpExit { status: STOPPED.to_owned(), last_error_line: ended.last_error_line }
+            } else {
+                tracing::warn!(plugin_id = %plugin_id, server = %server, status = %ended.status, "plugin server exited");
+                McpExit { status: ended.status, last_error_line: ended.last_error_line }
+            }
         }
         quit = &mut closed => {
             let stopped = stop.is_cancelled();
@@ -125,7 +131,10 @@ impl McpSession for RmcpSession {
             result = self.peer.call_tool(params) => match result {
                 Ok(result) => convert::tool_result(&call.id, result),
                 Err(err) => {
-                    tracing::warn!(plugin_id = %self.plugin_id, server = %self.server, tool = %call.tool, error = %err, "plugin tool call failed");
+                    // The log names the failure; the model, which reads the
+                    // plugin's output anyway, gets its words.
+                    let failure = describe::request(&err);
+                    tracing::warn!(plugin_id = %self.plugin_id, server = %self.server, tool = %call.tool, failure, "plugin tool call failed");
                     convert::error_result(&call.id, format!("the plugin did not answer: {err}"))
                 }
             },

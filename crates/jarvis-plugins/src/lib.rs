@@ -39,6 +39,7 @@ use rmcp::ServiceExt;
 use tokio_util::sync::CancellationToken;
 
 mod convert;
+mod describe;
 mod notices;
 mod session;
 
@@ -81,14 +82,16 @@ impl McpLauncher for StdioLauncher {
         };
         let stop = CancellationToken::new();
         let service = Notices::new(plugin_id.clone(), notices)
-            .serve_with_ct((stdout, stdin), stop.clone())
+            // A child token: rmcp cancels its own when the connection ends, and
+            // `stop` must tell only a stop Jarvis asked for.
+            .serve_with_ct((stdout, stdin), stop.child_token())
             .await
-            .map_err(|err| failed(format!("initialization failed: {err}")))?;
+            .map_err(|err| failed(describe::initialization(&err)))?;
         let tools = service
             .peer()
             .list_all_tools()
             .await
-            .map_err(|err| failed(format!("tools/list failed: {err}")))?;
+            .map_err(|err| failed(format!("tools/list failed: {}", describe::request(&err))))?;
         let tools = tools.into_iter().map(convert::tool_spec).collect();
         tracing::info!(plugin_id = %plugin_id, server = %server.name, "plugin server started");
         Ok(Box::new(RmcpSession::run(
