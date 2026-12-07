@@ -116,7 +116,7 @@ async fn an_open_card_is_pending_until_answered() {
         ValidationMode::Sensitive,
     )
     .await;
-    assert!(s.gate.pending().is_empty());
+    assert_eq!(s.gate.pending(), []);
     let request = context("supprime a.txt", vec![]);
     let turn_id = request.turn.id.clone();
     let turn = tokio::spawn({
@@ -129,5 +129,5 @@ async fn an_open_card_is_pending_until_answered() {
     assert_eq!(pending[0].plan, plan);
     s.gate.decide_open(&turn_id, UserDecision::AllowOnce);
     turn.await.unwrap();
-    assert!(s.gate.pending().is_empty());
+    assert_eq!(s.gate.pending(), []);
 }

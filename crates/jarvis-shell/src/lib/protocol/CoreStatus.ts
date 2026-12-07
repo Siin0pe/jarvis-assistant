@@ -57,9 +57,10 @@ theme: PluginId | null,
  */
 voice: VoiceHealth | null, 
 /**
- * Where the update stands.
+ * Where the update stands; `None` until an update service reports
+ * (JAR-36): no check has run.
  */
-update: UpdateState, 
+update: UpdateState | null, 
 /**
  * Notices shown and not yet dismissed.
  */

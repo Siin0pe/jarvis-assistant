@@ -6,8 +6,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use jarvis_protocol::{
-    CommandError, Engine, Event, ListenState, ModelProfileId, ModelServer, Session, SessionId,
-    SettingsStore, TURN_SPAN, TurnId, UserInput, VoiceLink,
+    CommandError, Engine, Event, ListenState, ModelHealth, ModelProfileId, ModelServer, Session,
+    SessionId, SettingsStore, TURN_SPAN, TurnId, UserInput, VoiceLink,
 };
 use parking_lot::Mutex;
 use tokio::task::JoinHandle;
@@ -170,6 +170,16 @@ impl Orchestrator {
     /// The turn running now, if any (`status`).
     pub fn active_turn(&self) -> Option<TurnId> {
         self.shared.lock().session.running().cloned()
+    }
+
+    /// The model server's last state (`status`): `stopped`, its first
+    /// state, before any is relayed.
+    pub fn model_health(&self) -> ModelHealth {
+        self.shared
+            .lock()
+            .model
+            .clone()
+            .unwrap_or(ModelHealth::Stopped)
     }
 
     /// The model profile the next turn runs on (`status`).

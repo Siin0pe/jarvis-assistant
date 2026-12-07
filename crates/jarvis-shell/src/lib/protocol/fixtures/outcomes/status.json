@@ -15,10 +15,7 @@
     "voice": {
       "state": "ready"
     },
-    "update": {
-      "phase": "up_to_date",
-      "checkedAtMs": null
-    },
+    "update": null,
     "notices": []
   }
 }

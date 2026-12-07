@@ -21,6 +21,8 @@ use crate::turn::Session;
 use crate::update::UpdateState;
 use crate::voice::{ListenState, VoiceHealth, VoiceMode};
 
+mod name;
+
 /// Commands accepted by the core (spec §6.7).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 // Unknown fields are refused (ADR-0007 §6). ts-rs does not read
@@ -248,53 +250,6 @@ pub enum Command {
         /// Its new keys, as in [`Shortcuts`](crate::Shortcuts).
         keys: String,
     },
-}
-
-impl Command {
-    /// The command's `type` on the wire, as `memory.list`: names a command
-    /// in an error or a log line without its arguments, which may hold
-    /// what the user typed.
-    #[must_use]
-    pub const fn name(&self) -> &'static str {
-        match self {
-            Self::Status => "status",
-            Self::TurnSubmit { .. } => "turn.submit",
-            Self::TurnInterrupt { .. } => "turn.interrupt",
-            Self::PermissionDecide { .. } => "permission.decide",
-            Self::ProfileList => "profile.list",
-            Self::ProfileSelect { .. } => "profile.select",
-            Self::PluginList => "plugin.list",
-            Self::PluginEnable { .. } => "plugin.enable",
-            Self::PluginDisable { .. } => "plugin.disable",
-            Self::ListenWake => "listen.wake",
-            Self::ListenPause => "listen.pause",
-            Self::ListenStop => "listen.stop",
-            Self::MemoryList => "memory.list",
-            Self::MemoryForget { .. } => "memory.forget",
-            Self::MemoryClear => "memory.clear",
-            Self::VoiceSetMode { .. } => "voice.set_mode",
-            Self::VoicePtt { .. } => "voice.ptt",
-            Self::ToolRun { .. } => "tool.run",
-            Self::PluginSettings { .. } => "plugin.settings",
-            Self::PluginConfigure { .. } => "plugin.configure",
-            Self::ThemeSelect { .. } => "theme.select",
-            Self::NoticeDismiss { .. } => "notice.dismiss",
-            Self::SettingsGet => "settings.get",
-            Self::SettingsUpdate { .. } => "settings.update",
-            Self::AudioDevices => "audio.devices",
-            Self::UpdateCheck => "update.check",
-            Self::UpdateInstall => "update.install",
-            Self::HudVisibility { .. } => "hud.visibility",
-            Self::SpeechStop => "speech.stop",
-            Self::VoiceOutput { .. } => "voice.output",
-            Self::HistoryList { .. } => "history.list",
-            Self::HistoryGet { .. } => "history.get",
-            Self::PermissionSettings => "permission.settings",
-            Self::PermissionUpdate { .. } => "permission.update",
-            Self::ShortcutList => "shortcut.list",
-            Self::ShortcutSet { .. } => "shortcut.set",
-        }
-    }
 }
 
 /// The core's answer to a command.
@@ -527,8 +482,9 @@ pub struct CoreStatus {
     /// Voice chain state; `None` until the voice reported one, while it
     /// starts.
     pub voice: Option<VoiceHealth>,
-    /// Where the update stands.
-    pub update: UpdateState,
+    /// Where the update stands; `None` until an update service reports
+    /// (JAR-36): no check has run.
+    pub update: Option<UpdateState>,
     /// Notices shown and not yet dismissed.
     pub notices: Vec<Notice>,
 }

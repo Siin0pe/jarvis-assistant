@@ -5,9 +5,11 @@
 //! refused with [`CommandError::Unavailable`], never answered with a
 //! pretended success.
 //!
-//! The command is parsed by Tauri into the protocol's [`Command`], which
-//! refuses unknown fields (ADR-0007): a message that does not parse never
-//! reaches a service, and the HUD's call fails with Tauri's error.
+//! The command is parsed by Tauri into the protocol's [`Command`]: a message
+//! that does not parse never reaches a service, and the HUD's call fails
+//! with Tauri's error. Unknown fields are refused (ADR-0007), except on the
+//! commands that carry no data (`status`, `listen.stop`…), where serde
+//! ignores them: such a command has no argument to smuggle anything in.
 
 use std::sync::Arc;
 
@@ -15,18 +17,8 @@ use async_trait::async_trait;
 use jarvis_protocol::{Command, CommandError, CommandOutcome};
 use tauri::{AppHandle, Manager, Runtime};
 
+use crate::routing::{Handler, try_route};
 use crate::{Jarvis, ShortcutService};
-
-/// A service that handles some commands and gives the others back.
-#[async_trait]
-pub(crate) trait Handler: Send + Sync {
-    /// Handles `command` if it is this service's.
-    ///
-    /// # Errors
-    ///
-    /// The command itself, when it is not this service's.
-    async fn try_handle(&self, command: Command) -> Result<CommandOutcome, Command>;
-}
 
 #[async_trait]
 impl Handler for Jarvis {
@@ -42,43 +34,43 @@ impl Handler for Arc<ShortcutService> {
     }
 }
 
-/// Gives `command` to each of `services` in turn, until one handles it.
+/// The services the HUD's commands reach, built once the shortcuts are
+/// registered and kept in Tauri's state.
+pub(crate) struct Bridge {
+    pub(crate) jarvis: Arc<Jarvis>,
+    pub(crate) shortcuts: Arc<ShortcutService>,
+}
+
+/// Gives `command` to each of `services` in turn; one that none handles is
+/// refused as `unavailable`, never answered with a pretended success.
 pub(crate) async fn route(services: &[&dyn Handler], command: Command) -> CommandOutcome {
-    let mut command = command;
-    for service in services {
-        match service.try_handle(command).await {
-            Ok(outcome) => return outcome,
-            Err(given_back) => command = given_back,
+    match try_route(services, command).await {
+        Ok(outcome) => outcome,
+        Err(command) => {
+            tracing::debug!(
+                command = command.name(),
+                "no service handles this command yet"
+            );
+            CommandOutcome::Rejected {
+                error: CommandError::Unavailable {
+                    command: command.name().to_owned(),
+                },
+            }
         }
-    }
-    tracing::debug!(
-        command = command.name(),
-        "no service handles this command yet"
-    );
-    CommandOutcome::Rejected {
-        error: CommandError::Unavailable {
-            command: command.name().to_owned(),
-        },
     }
 }
 
 /// The HUD's one entry for commands (`invoke("command", { command })`).
 /// Takes the application, not borrowed state, so that it answers the
-/// outcome itself, a refusal included. Both services are in Tauri's state
-/// before a window can send anything (`run`); one missing would only leave
-/// its commands `unavailable`.
+/// outcome itself, a refusal included.
 #[tauri::command]
 pub(crate) async fn command<R: Runtime>(app: AppHandle<R>, command: Command) -> CommandOutcome {
-    let jarvis = app.try_state::<Arc<Jarvis>>();
-    let shortcuts = app.try_state::<Arc<ShortcutService>>();
-    let mut services: Vec<&dyn Handler> = Vec::with_capacity(2);
-    if let Some(jarvis) = &jarvis {
-        services.push(jarvis.inner().as_ref());
-    }
-    if let Some(shortcuts) = &shortcuts {
-        services.push(shortcuts.inner());
-    }
-    route(&services, command).await
+    let Some(bridge) = app.try_state::<Bridge>() else {
+        // `run` manages it in `setup`, before a window can send anything.
+        tracing::error!(command = command.name(), "the bridge is not set up");
+        return route(&[], command).await;
+    };
+    route(&[bridge.jarvis.as_ref(), &bridge.shortcuts], command).await
 }
 
 #[cfg(test)]

@@ -6,7 +6,6 @@
 use crate::command::{Command, CommandOutcome, CoreStatus};
 use crate::ids::{ModelProfileId, SessionId};
 use crate::model::{ModelHealth, ModelProfile, ProfileKind};
-use crate::update::UpdateState;
 use crate::voice::{ListenState, VoiceHealth, VoiceMode};
 
 /// `status` of a core at rest, the model and the voice ready, after a
@@ -25,9 +24,7 @@ pub fn status() -> CommandOutcome {
             model: ModelHealth::Ready,
             theme: None,
             voice: Some(VoiceHealth::Ready),
-            update: UpdateState::UpToDate {
-                checked_at_ms: None,
-            },
+            update: None,
             notices: Vec::new(),
         },
     }

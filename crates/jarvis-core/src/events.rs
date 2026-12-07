@@ -11,6 +11,10 @@ use uuid::Uuid;
 
 use crate::clock;
 
+mod current;
+
+pub(crate) use current::Current;
+
 /// Publishes the core's events to every subscriber, in one order.
 ///
 /// Each event goes in an [`EventEnvelope`]: an increasing `seq` (a gap
@@ -58,9 +62,19 @@ const _: () = assert!(EVENTS_KEPT.is_power_of_two());
 struct Inner {
     started: Instant,
     sender: broadcast::Sender<EventEnvelope>,
-    /// The last number given, locked while its event is sent: `seq` order
-    /// is delivery order.
-    seq: Mutex<u64>,
+    /// Locked while an event is numbered, applied and sent: `seq` order is
+    /// delivery order, and a client that read event `n` reads the state at
+    /// `n` or later.
+    state: Mutex<Published>,
+}
+
+/// What the bus keeps of the events published.
+#[derive(Debug, Default)]
+struct Published {
+    /// The last number given.
+    seq: u64,
+    /// The state the events carried.
+    current: Current,
 }
 
 impl Default for EventBus {
@@ -77,7 +91,7 @@ impl EventBus {
             inner: Arc::new(Inner {
                 started: Instant::now(),
                 sender: broadcast::Sender::new(EVENTS_KEPT),
-                seq: Mutex::new(0),
+                state: Mutex::new(Published::default()),
             }),
         }
     }
@@ -90,11 +104,16 @@ impl EventBus {
 
     /// Publishes `event`, with the turn it belongs to.
     pub fn publish(&self, turn_id: Option<TurnId>, event: Event) {
-        // `send` never waits: the lock is short.
-        let mut seq = self.inner.seq.lock();
-        *seq += 1;
+        self.publish_locked(&mut self.inner.state.lock(), turn_id, event);
+    }
+
+    /// Numbers, applies and sends `event` under the lock `state` holds.
+    /// `send` never waits: the lock is short.
+    fn publish_locked(&self, state: &mut Published, turn_id: Option<TurnId>, event: Event) {
+        state.seq += 1;
+        state.current.apply(&event);
         let envelope = EventEnvelope {
-            seq: *seq,
+            seq: state.seq,
             // Saturates after 584 million years of uptime.
             ts_ms: clock::millis(self.inner.started.elapsed()),
             turn_id,
@@ -102,6 +121,22 @@ impl EventBus {
         };
         if self.inner.sender.send(envelope).is_err() {
             tracing::trace!("an event with no subscriber");
+        }
+    }
+
+    /// The state the events published so far carry: the voice's health,
+    /// the theme, the update, the open notices (`status`).
+    pub(crate) fn current(&self) -> Current {
+        self.inner.state.lock().current.clone()
+    }
+
+    /// Closes the notice `id` (`notice.dismiss`): `notice.closed` follows,
+    /// so every client hides it. A notice already closed, or never shown,
+    /// changes nothing: a click racing another client is not an error.
+    pub fn dismiss(&self, id: NoticeId) {
+        let mut state = self.inner.state.lock();
+        if state.current.is_open(&id) {
+            self.publish_locked(&mut state, None, Event::NoticeClosed { id });
         }
     }
 

@@ -32,6 +32,7 @@ use jarvis_storage::{
 };
 use jarvis_voice::{VoiceParts, VoiceServiceClient};
 
+use crate::routing::try_route;
 use crate::system_paths::{SystemPaths, default_protected_folders};
 
 /// Environment variable naming the llama-server program, for a development
@@ -184,12 +185,11 @@ impl Jarvis {
             },
         ));
         let status = StatusBoard::new(
-            &bus,
+            bus.clone(),
             Arc::clone(&orchestrator),
             Arc::new(permissions.clone()),
         );
         Ok(Self {
-            status,
             orchestrator,
             settings,
             store,
@@ -199,6 +199,7 @@ impl Jarvis {
             permissions,
             sessions,
             voice,
+            status,
         })
     }
 
@@ -229,23 +230,19 @@ impl Jarvis {
     }
 
     /// Handles `command` if a service of the core owns it, in this order:
-    /// `status`, then the orchestrator's commands, then the permission
-    /// gate's (`permission.*`); otherwise gives it back, for the shell's own
-    /// services (the shortcuts, JAR-138).
+    /// `status` and `notice.dismiss`, then the orchestrator's commands, then
+    /// the permission gate's (`permission.*`); otherwise gives it back, for
+    /// the shell's own services (the shortcuts, JAR-138).
     ///
     /// # Errors
     ///
     /// The command itself, when no service of the core handles it.
     pub async fn handle(&self, command: Command) -> Result<CommandOutcome, Command> {
-        let command = match self.status.try_handle(command) {
-            Ok(outcome) => return Ok(outcome),
-            Err(command) => command,
-        };
-        let command = match self.orchestrator.try_handle(command).await {
-            Ok(outcome) => return Ok(outcome),
-            Err(command) => command,
-        };
-        self.permissions.try_handle(command).await
+        try_route(
+            &[&self.status, self.orchestrator.as_ref(), &self.permissions],
+            command,
+        )
+        .await
     }
 
     /// The event bus: the HUD subscribes to it (JAR-17).
@@ -266,9 +263,7 @@ impl Jarvis {
     ///
     /// When the model server does not start; its state is `down` then.
     pub async fn start(&self) -> anyhow::Result<()> {
-        // The relays run as long as the server and the voice publish, and
-        // `status` follows the bus as long as it lives.
-        drop(self.status.follow());
+        // The relays run as long as the server and the voice publish.
         drop(self.orchestrator.relay_model_health(self.server.as_ref()));
         drop(self.orchestrator.listen());
         let (_voice, model) = tokio::join!(self.voice.start(&self.settings), self.profiles.start());

@@ -1,6 +1,6 @@
-//! `status` (JAR-138): each field read from the part that owns it, and the
-//! states only the bus carries kept as they pass, those published before
-//! the board follows the bus included.
+//! `status` and `notice.dismiss` (JAR-138): each field read from the part
+//! that owns it, the states only events carry kept by the bus as it
+//! publishes them, and a notice closed for every client.
 
 #![allow(
     clippy::unwrap_used,
@@ -14,39 +14,20 @@ mod fakes;
 mod support;
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use fakes::{Answer, FakeTools, says, text};
 use jarvis_core::{Delivery, EventBus, StatusBoard};
 use jarvis_protocol::{
-    Command, CommandOutcome, CoreStatus, Event, ListenState, ModelHealth, ModelProfileId,
-    NoticeLevel, PermissionRequest, PlanId, PluginId, ToolPlan, UpdateState, VoiceHealth,
-    VoiceMode,
+    Command, CommandOutcome, Event, ListenState, ModelHealth, ModelProfileId, NoticeLevel,
+    PermissionRequest, PlanId, PluginId, ToolPlan, UpdateState, VoiceHealth, VoiceMode,
 };
 use support::{FakeCards, ask, next, setup, until_ended};
-
-/// Reads `status` until `done` holds, for 5 s at most: the board applies
-/// the bus's events in its own task.
-async fn status_once(board: &StatusBoard, done: impl Fn(&CoreStatus) -> bool) -> CoreStatus {
-    tokio::time::timeout(Duration::from_secs(5), async {
-        loop {
-            let status = board.status();
-            if done(&status) {
-                return status;
-            }
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
-    })
-    .await
-    .expect("status never reached the state")
-}
 
 #[tokio::test]
 async fn status_reads_the_orchestrator_and_the_cards() {
     let mut s = setup(vec![Answer::Hang(text(&["Je"]))], FakeTools::new(&[]), true);
     let cards = Arc::new(FakeCards::default());
-    let bus = EventBus::new();
-    let board = StatusBoard::new(&bus, Arc::clone(&s.orchestrator), cards.clone());
+    let board = StatusBoard::new(EventBus::new(), Arc::clone(&s.orchestrator), cards.clone());
 
     // Before any request: no conversation shown, nothing running.
     let status = board.status();
@@ -56,7 +37,9 @@ async fn status_reads_the_orchestrator_and_the_cards() {
     assert_eq!(status.session_id, None);
     assert_eq!(status.active_turn, None);
     assert_eq!(status.profile, ModelProfileId::new("standard"));
-    assert!(status.pending_requests.is_empty());
+    // No state relayed yet: the server's first one.
+    assert_eq!(status.model, ModelHealth::Stopped);
+    assert_eq!(status.pending_requests, []);
 
     let turn_id = s.orchestrator.submit(ask("x")).await;
     while !matches!(next(&mut s.events).await.event, Event::TurnDelta { .. }) {}
@@ -88,7 +71,7 @@ async fn status_reads_the_orchestrator_and_the_cards() {
 async fn status_answers_the_status_command_only() {
     let s = setup(vec![says(&["ok"])], FakeTools::new(&[]), false);
     let board = StatusBoard::new(
-        &EventBus::new(),
+        EventBus::new(),
         Arc::clone(&s.orchestrator),
         Arc::new(FakeCards::default()),
     );
@@ -106,37 +89,28 @@ async fn status_answers_the_status_command_only() {
 }
 
 #[tokio::test]
-async fn status_keeps_the_states_the_bus_carries() {
+async fn status_reads_the_states_the_bus_carried() {
     let s = setup(vec![says(&["ok"])], FakeTools::new(&[]), false);
     let bus = EventBus::new();
     let board = StatusBoard::new(
-        &bus,
+        bus.clone(),
         Arc::clone(&s.orchestrator),
         Arc::new(FakeCards::default()),
     );
 
-    // Before any event: nothing reported yet.
+    // Before any event: nothing reported yet, no update check pretended.
     let status = board.status();
-    assert_eq!(status.model, ModelHealth::Stopped);
     assert_eq!(status.voice, None);
     assert_eq!(status.theme, None);
-    assert_eq!(
-        status.update,
-        UpdateState::UpToDate {
-            checked_at_ms: None
-        }
-    );
-    assert!(status.notices.is_empty());
+    assert_eq!(status.update, None);
+    assert_eq!(status.notices, []);
 
-    // Published before the board follows: kept all the same.
     bus.publish(
         None,
         Event::ModelHealth {
             health: ModelHealth::Ready,
         },
     );
-    let _follows = board.follow().unwrap();
-    assert!(board.follow().is_none(), "one task only");
     bus.publish(
         None,
         Event::VoiceHealth {
@@ -157,14 +131,37 @@ async fn status_keeps_the_states_the_bus_carries() {
     );
     bus.notify(NoticeLevel::Warning, "un".into(), Delivery::Shown);
     let closed = bus.notify_turn(None, NoticeLevel::Info, "deux".into(), Delivery::Shown);
+    bus.publish(None, Event::NoticeClosed { id: closed });
 
-    let status = status_once(&board, |status| status.notices.len() == 2).await;
-    assert_eq!(status.model, ModelHealth::Ready);
+    // Read at once: the bus keeps them as it publishes, no reader to lag.
+    let status = board.status();
     assert_eq!(status.voice, Some(VoiceHealth::NoDevice));
     assert_eq!(status.theme, Some(PluginId::new("jarvis.mail")));
-    assert_eq!(status.update, UpdateState::Checking);
+    assert_eq!(status.update, Some(UpdateState::Checking));
+    let texts: Vec<_> = status.notices.iter().map(|n| n.text.as_str()).collect();
+    assert_eq!(texts, ["un"]);
+}
 
-    bus.publish(None, Event::NoticeClosed { id: closed });
-    let status = status_once(&board, |status| status.notices.len() == 1).await;
-    assert_eq!(status.notices[0].text, "un");
+#[tokio::test]
+async fn notice_dismiss_closes_the_notice_for_every_client() {
+    let s = setup(vec![says(&["ok"])], FakeTools::new(&[]), false);
+    let bus = EventBus::new();
+    let board = StatusBoard::new(
+        bus.clone(),
+        Arc::clone(&s.orchestrator),
+        Arc::new(FakeCards::default()),
+    );
+    let id = bus.notify_turn(None, NoticeLevel::Warning, "un".into(), Delivery::Shown);
+    let mut events = bus.subscribe();
+
+    let dismiss = Command::NoticeDismiss { id: id.clone() };
+    assert_eq!(
+        board.try_handle(dismiss.clone()),
+        Ok(CommandOutcome::Accepted)
+    );
+    assert_eq!(board.status().notices, []);
+    assert_eq!(events.try_recv().unwrap().event, Event::NoticeClosed { id });
+    // Closed already, or by another client: accepted, nothing published.
+    assert_eq!(board.try_handle(dismiss), Ok(CommandOutcome::Accepted));
+    assert!(events.try_recv().is_err());
 }

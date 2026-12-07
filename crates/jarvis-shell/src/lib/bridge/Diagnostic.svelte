@@ -20,14 +20,21 @@
   ];
 
   let answers: Record<string, Answer> = $state({});
+  // The last run of each command: an older answer that comes back later
+  // never replaces a newer one.
+  const latest: Record<string, object> = {};
 
   async function run(command: Command): Promise<void> {
+    const id = {};
+    latest[command.type] = id;
     answers[command.type] = { kind: "waiting" };
+    let answer: Answer;
     try {
-      answers[command.type] = { kind: "outcome", outcome: await send(command) };
+      answer = { kind: "outcome", outcome: await send(command) };
     } catch (e: unknown) {
-      answers[command.type] = { kind: "failed", message: e instanceof Error ? e.message : String(e) };
+      answer = { kind: "failed", message: e instanceof Error ? e.message : String(e) };
     }
+    if (latest[command.type] === id) answers[command.type] = answer;
   }
 
   $effect(() => {
