@@ -90,7 +90,7 @@ export interface Since<T> {
 
 /** Everything the HUD shows. */
 export interface HudState {
-  /** `seq` of the last event applied, `null` before the first. */
+  /** `seq` of the last event applied, `null` before the first event of a stream. */
   seq: number | null;
   /** Events missed: the sum of the gaps between `seq` values. */
   lostEvents: number;
@@ -299,6 +299,8 @@ function applyToTurn(turn: TurnView | null, turnId: TurnId | null, event: TurnEv
     case "permission.request":
       turn.permission = event.request;
       turn.status = "waiting_permission";
+      // The turn now waits for the user, not for the model.
+      turn.working = false;
       return;
     case "permission.decision":
       if (turn.permission?.plan.id === event.planId) {

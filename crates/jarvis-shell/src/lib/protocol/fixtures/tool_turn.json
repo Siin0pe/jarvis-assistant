@@ -2,7 +2,7 @@
   {
     "seq": 1,
     "tsMs": 10000,
-    "turnId": "turn-10",
+    "turnId": null,
     "event": {
       "type": "model.health",
       "health": {
@@ -13,7 +13,7 @@
   {
     "seq": 2,
     "tsMs": 10000,
-    "turnId": "turn-10",
+    "turnId": null,
     "event": {
       "type": "voice.health",
       "health": {
@@ -24,7 +24,7 @@
   {
     "seq": 3,
     "tsMs": 10000,
-    "turnId": "turn-10",
+    "turnId": null,
     "event": {
       "type": "listen.state",
       "state": "idle"
@@ -33,7 +33,7 @@
   {
     "seq": 4,
     "tsMs": 10000,
-    "turnId": "turn-10",
+    "turnId": null,
     "event": {
       "type": "listen.state",
       "state": "active"
@@ -237,9 +237,9 @@
       "type": "turn.ended",
       "status": "done",
       "latency": {
-        "firstTokenMs": 700,
-        "firstWordMs": 3810,
-        "totalMs": 6110
+        "firstTokenMs": 3111,
+        "firstWordMs": 3401,
+        "totalMs": 5811
       },
       "error": null
     }

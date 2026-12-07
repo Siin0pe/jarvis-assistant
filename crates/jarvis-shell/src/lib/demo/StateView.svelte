@@ -14,6 +14,9 @@
   section {
     height: 100%;
     overflow: auto;
+    /* Light on dark, well past 4.5:1, whatever the theme under it. */
+    background: #0b1418;
+    color: #d8eef6;
   }
   pre {
     margin: 0;

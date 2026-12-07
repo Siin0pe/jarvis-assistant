@@ -14,7 +14,7 @@
   {
     "seq": 2,
     "tsMs": 10900,
-    "turnId": "turn-3",
+    "turnId": null,
     "event": {
       "type": "model.health",
       "health": {
@@ -41,7 +41,7 @@
   {
     "seq": 4,
     "tsMs": 11005,
-    "turnId": "turn-3",
+    "turnId": null,
     "event": {
       "type": "model.health",
       "health": {
@@ -52,7 +52,7 @@
   {
     "seq": 5,
     "tsMs": 51005,
-    "turnId": "turn-3",
+    "turnId": null,
     "event": {
       "type": "model.health",
       "health": {

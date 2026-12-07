@@ -86,7 +86,7 @@ describe("replaying a fixture gives the state it is named after", () => {
     expect(state.turn?.text).toBe("Oui, dimanche de 9 h à 13 h, seulement le bassin sportif.");
     expect(state.turn?.working).toBe(false);
     expect(state.turn?.status).toBe("done");
-    expect(state.turn?.latency?.firstWordMs).toBe(3_810);
+    expect(state.turn?.latency?.firstWordMs).toBe(3_401);
     expect(state.speaking.value).toBe(false);
   });
 
@@ -160,6 +160,20 @@ describe("apply", () => {
     apply(state, envelope(1, { type: "speech.state", speaking: true }, null));
     apply(state, envelope(2, { type: "speech.state", speaking: true }, null));
     expect(state.speaking).toEqual({ value: true, sinceMs: 1_001 });
+  });
+
+  it("stops showing the work once a card waits for the user", () => {
+    const state = initialState();
+    apply(state, envelope(1, started));
+    apply(state, envelope(2, { type: "turn.working" }));
+    apply(state, {
+      ...envelope(3, {
+        type: "permission.request",
+        request: { plan: { id: "plan-1", calls: [], announcement: "", untrustedSources: [] } },
+      }),
+    });
+    expect(state.turn?.working).toBe(false);
+    expect(state.turn?.status).toBe("waiting_permission");
   });
 
   it("closes a card only with the answer to its own plan", () => {

@@ -23,8 +23,13 @@ export class HudStore {
     apply(this.state, envelope);
   }
 
-  /** Listens to `source` until the returned function is called. */
+  /**
+   * Listens to `source` until the returned function is called. Its `seq`
+   * starts a new count: a stream that starts again at 1 (a replay, a core
+   * that restarted) is applied, not taken for repeats of the last one.
+   */
   connect(source: EventSource): () => void {
+    this.state.seq = null;
     return source.start((envelope) => this.receive(envelope));
   }
 }

@@ -7,11 +7,8 @@ export interface Clock {
   /** The current time, in milliseconds. */
   now(): number;
 }
-
-/**
- * The machine's monotonic clock. Until the bridge to the core (JAR-137)
- * aligns it on the core's `tsMs`, it only gives durations.
- */
-export const systemClock: Clock = {
-  now: () => performance.now(),
-};
+//
+// There is no clock for the real core yet on purpose: the machine's
+// `performance.now()` has another origin than `tsMs`, and a screen would
+// compute meaningless durations from it. The bridge (JAR-137) builds one
+// aligned on the core's `tsMs`.

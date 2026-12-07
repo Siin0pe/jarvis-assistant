@@ -54,6 +54,26 @@ mod tests {
         }
     }
 
+    /// The core stamps no turn on health, listening and level events: a
+    /// fixture that did would show the HUD a stream the core never sends.
+    #[test]
+    fn events_outside_a_turn_carry_no_turn_id() {
+        use crate::event::Event;
+        for (name, events) in super::all() {
+            for envelope in events {
+                if matches!(
+                    envelope.event,
+                    Event::ModelHealth { .. }
+                        | Event::VoiceHealth { .. }
+                        | Event::VoiceLevel { .. }
+                        | Event::TelemetryTick { .. }
+                ) {
+                    assert_eq!(envelope.turn_id, None, "{name}: seq {}", envelope.seq);
+                }
+            }
+        }
+    }
+
     /// Writes the scenarios as JSON fixtures for the HUD, next to the
     /// TypeScript bindings (`TS_RS_EXPORT_DIR/fixtures`).
     #[test]

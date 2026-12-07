@@ -17,8 +17,8 @@ use crate::voice::{Lang, ListenState, VoiceHealth};
 use super::script::{Script, text};
 
 /// Time between two `voice.level` events: the core relays at most 30 a
-/// second (`Event::VoiceLevel`).
-const LEVEL_STEP_MS: u64 = 33;
+/// second (`Event::VoiceLevel`), so one every 34 ms.
+const LEVEL_STEP_MS: u64 = 34;
 
 /// The model and the voice are ready, Jarvis listens for its name.
 fn ready(script: Script) -> Script {
@@ -44,7 +44,7 @@ fn ready(script: Script) -> Script {
 }
 
 /// A level that rises and falls like a voice: syllables of about 200 ms
-/// under a slower phrase envelope, from `0` to about `peak`. No randomness,
+/// under a slower phrase envelope, from `peak / 10` to `peak`. No randomness,
 /// so a capture is the same at every run.
 fn voice_level(step: u64, peak: u64) -> u8 {
     let syllable = step % 6;
@@ -58,7 +58,7 @@ fn voice_level(step: u64, peak: u64) -> u8 {
 /// `count` sound levels, one every [`LEVEL_STEP_MS`].
 fn levels(mut script: Script, count: u64, input: u64, output: u64) -> Script {
     for step in 0..count {
-        script = script.after(
+        script = script.global(
             LEVEL_STEP_MS,
             Event::VoiceLevel {
                 input: if input == 0 {
@@ -113,13 +113,14 @@ pub fn listening() -> Vec<EventEnvelope> {
 /// 1.5 s (JAR-115), the orb's ring speeds up.
 #[must_use]
 pub fn thinking() -> Vec<EventEnvelope> {
-    ready(Script::new(Some("turn-8")))
+    ready(Script::new(None))
         .after(
             0,
             Event::ListenState {
                 state: ListenState::Active,
             },
         )
+        .turn("turn-8")
         .after(
             300,
             Event::TurnStarted {
@@ -137,13 +138,14 @@ pub fn thinking() -> Vec<EventEnvelope> {
 /// voice for 3 s.
 #[must_use]
 pub fn speaking() -> Vec<EventEnvelope> {
-    let script = ready(Script::new(Some("turn-9")))
+    let script = ready(Script::new(None))
         .after(
             0,
             Event::ListenState {
                 state: ListenState::Active,
             },
         )
+        .turn("turn-9")
         .after(
             300,
             Event::TurnStarted {
@@ -222,13 +224,14 @@ pub fn tool_turn() -> Vec<EventEnvelope> {
             undo: None,
         },
     };
-    ready(Script::new(Some("turn-10")))
+    ready(Script::new(None))
         .after(
             0,
             Event::ListenState {
                 state: ListenState::Active,
             },
         )
+        .turn("turn-10")
         .after(
             300,
             Event::TurnStarted {
@@ -287,10 +290,12 @@ pub fn tool_turn() -> Vec<EventEnvelope> {
             10,
             Event::TurnEnded {
                 status: TurnStatus::Done,
+                // From `turn.started`: the first `turn.delta` 3,111 ms
+                // later, `speech.state` on at 3,401 ms, the end at 5,811 ms.
                 latency: LatencyStats {
-                    first_token_ms: Some(700),
-                    first_word_ms: Some(3_810),
-                    total_ms: 6_110,
+                    first_token_ms: Some(3_111),
+                    first_word_ms: Some(3_401),
+                    total_ms: 5_811,
                 },
                 error: None,
             },

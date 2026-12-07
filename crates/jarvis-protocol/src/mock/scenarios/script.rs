@@ -34,6 +34,16 @@ impl Script {
         self
     }
 
+    /// An event outside any turn (health, levels), while the following
+    /// ones still belong to the current turn: the core stamps no turn on
+    /// them.
+    pub(super) fn global(mut self, ms: u64, event: Event) -> Self {
+        let turn = self.turn.take();
+        self = self.after(ms, event);
+        self.turn = turn;
+        self
+    }
+
     /// Following events belong to another turn.
     pub(super) fn turn(mut self, turn: &str) -> Self {
         self.turn = Some(TurnId::new(turn));
