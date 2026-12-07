@@ -41,15 +41,38 @@ pub struct StopPlan {
 pub struct StopTrial {
     /// When the stop came after the answer's first sound, in seconds.
     pub after_first_sound_seconds: f64,
-    /// Whether sound was still coming out when `stop` was called: false
-    /// when the stop fell in a gap between two sentences (or after the
-    /// answer's end), where there was nothing to cut.
-    pub sounding: bool,
+    /// Where in the answer the stop fell.
+    pub at: StopAt,
     /// From the call to `stop` to the end of the last non-zero sample
-    /// rendered, in milliseconds; 0 when nothing was sounding.
+    /// rendered, in milliseconds; 0 when the stop cut no sound.
     pub silence_ms: f64,
     /// From the call to `stop` to `tts.ended`, in milliseconds.
     pub ended_ms: f64,
+}
+
+/// Where in an answer a stop fell, as the device saw it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum StopAt {
+    /// The device sounded after the call: the stop cut sound, and its
+    /// silence is the delay of §6.1.
+    Sound,
+    /// A sentence was still being written into the device
+    /// ([`PacedDevice::is_fed`]), but its buffer had run dry: a playback
+    /// thread the system left asleep longer than the buffer lasts (or a
+    /// voice computing its next part). Inside a sentence, yet the stop cut
+    /// no sound, so its silence measures nothing.
+    Starved,
+    /// Between two sentences, or after the answer's end: nothing to cut.
+    Gap,
+}
+
+impl StopAt {
+    /// Whether the stop fell inside a sentence.
+    #[must_use]
+    pub fn in_sentence(self) -> bool {
+        self != Self::Gap
+    }
 }
 
 /// The stops of a run.
@@ -141,21 +164,33 @@ fn run_stops(
         let first_sound = wait_for_sound(device, sounded_before, trial, plan.timeout)?;
         let after = stop_after(trial, plan.earliest, plan.latest);
         std::thread::sleep((first_sound + after).saturating_duration_since(Instant::now()));
+        let fed = device.is_fed();
         let stopped_at = Instant::now();
         speaker.stop();
         let ended_at = wait_for(&heard, &turn_id, Awaited::Ended, trial, plan.timeout)?;
-        // What is left in the device's buffer plays out: wait for it, and
-        // more, before reading the end of the sound.
-        std::thread::sleep(plan.device_buffer + Duration::from_millis(200));
+        // What is left in the device's buffer plays out: wait until the
+        // device has played it, never for a fixed time, which a render
+        // thread left asleep on a loaded machine outlasts.
+        if !device.wait_played(plan.timeout) {
+            return Err(StopError::Timeout {
+                trial,
+                event: "device played out",
+                timeout: plan.timeout,
+            });
+        }
         let last_sound = device.last_sound();
         speaker.end_turn(turn_id)?;
-        let sounding = last_sound.is_some_and(|end| end > stopped_at);
+        let at = match (last_sound.is_some_and(|end| end > stopped_at), fed) {
+            (true, _) => StopAt::Sound,
+            (false, true) => StopAt::Starved,
+            (false, false) => StopAt::Gap,
+        };
         let silence = last_sound.map_or(Duration::ZERO, |end| {
             end.saturating_duration_since(stopped_at)
         });
         trials.push(StopTrial {
             after_first_sound_seconds: (stopped_at - first_sound).as_secs_f64(),
-            sounding,
+            at,
             silence_ms: silence.as_secs_f64() * 1_000.0,
             ended_ms: ended_at.saturating_duration_since(stopped_at).as_secs_f64() * 1_000.0,
         });
@@ -246,140 +281,4 @@ fn wait_for(
 }
 
 #[cfg(test)]
-mod tests {
-    use jarvis_protocol::Lang;
-
-    use super::*;
-    use crate::tts::fake::{FAKE_SAMPLE_RATE, FakeVoice};
-
-    /// 0.1 s of sound per character, after `cost`.
-    fn tone(cost: Duration) -> Box<dyn TtsEngine> {
-        Box::new(FakeVoice::new(cost, Duration::ZERO, Duration::from_millis(100)).with_level(0.25))
-    }
-
-    fn plan(trials: usize) -> StopPlan {
-        StopPlan {
-            trials,
-            earliest: Duration::from_millis(200),
-            latest: Duration::from_millis(600),
-            device_buffer: Duration::from_millis(20),
-            timeout: Duration::from_secs(5),
-        }
-    }
-
-    fn answer(sentences: &[&str]) -> Answer {
-        Answer {
-            lang: Lang::Fr,
-            sentences: sentences.iter().map(|s| (*s).to_owned()).collect(),
-        }
-    }
-
-    #[test]
-    fn a_stop_silences_the_device_within_its_buffer() {
-        // Each sentence lasts 2 s: every stop falls in sound.
-        let answers = [answer(&["Vingt caractères ici.", "Et vingt de plus, là."])];
-        let settings = SpeakerSettings {
-            min_sentence_chars: 0,
-        };
-        let engine = tone(Duration::from_millis(5));
-        let trials = measure_stops(engine, FAKE_SAMPLE_RATE, &answers, &settings, &plan(3))
-            .unwrap()
-            .trials;
-        assert_eq!(trials.len(), 3);
-        for trial in &trials {
-            assert!(trial.sounding, "{trial:?}");
-            // Without the stop the sound would go on for more than 1.4 s;
-            // with it, about 35 ms (buffer, a look, a period), 178 ms on a
-            // loaded macOS runner: the limit sits far from both.
-            assert!(trial.silence_ms < 700.0, "{trial:?}");
-            assert!(trial.ended_ms < 700.0, "{trial:?}");
-            // Planned between 0.2 and 0.6 s; a late sleep only adds.
-            assert!(
-                (0.19..1.5).contains(&trial.after_first_sound_seconds),
-                "{trial:?}"
-            );
-        }
-    }
-
-    /// An output whose first sentence reaches the device late, as when the
-    /// system leaves the playback thread waiting after `tts.started`.
-    struct LateOutput {
-        inner: Box<dyn AudioOutput>,
-        late: Option<Duration>,
-    }
-
-    impl AudioOutput for LateOutput {
-        fn play(
-            &mut self,
-            speech: &jarvis_voice::Speech,
-            stop: &tokio_util::sync::CancellationToken,
-        ) -> Result<(), jarvis_voice::OutputError> {
-            if let Some(late) = self.late.take() {
-                std::thread::sleep(late);
-            }
-            self.inner.play(speech, stop)
-        }
-    }
-
-    #[test]
-    fn a_playback_thread_late_after_tts_started_still_stops_in_sound() {
-        // The first sentence reaches the device 500 ms after `tts.started`,
-        // past the stop's 200 ms: timed from `tts.started`, the stop fell
-        // before any sound (macOS CI). Timed from the device, it falls in.
-        let answers = [answer(&["Vingt caractères ici."])];
-        let settings = SpeakerSettings {
-            min_sentence_chars: 0,
-        };
-        let mut plan = plan(1);
-        plan.latest = plan.earliest;
-        let device = PacedDevice::start(FAKE_SAMPLE_RATE, plan.device_buffer).unwrap();
-        let output = Box::new(LateOutput {
-            inner: Box::new(device.output()),
-            late: Some(Duration::from_millis(500)),
-        });
-        let engine = tone(Duration::from_millis(5));
-        let trials = run_stops(engine, &device, output, &answers, &settings, &plan)
-            .unwrap()
-            .trials;
-        assert!(trials[0].sounding, "{:?}", trials[0]);
-        assert!(trials[0].silence_ms < 700.0, "{:?}", trials[0]);
-    }
-
-    #[test]
-    fn a_stop_in_a_gap_is_not_counted_as_sounding() {
-        // One character (0.1 s) per sentence, the next one 1.5 s later:
-        // the gap runs from 0.1 to 1.5 s, and the stop falls at 0.8 s,
-        // 0.7 s from both ends. A loaded macOS runner plays the paced
-        // device up to three times slower than real time, and a stop
-        // 100 to 150 ms after the first sentence was still counted as
-        // sounding (JAR-123's CI).
-        let answers = [answer(&["a", "b"])];
-        let settings = SpeakerSettings {
-            min_sentence_chars: 0,
-        };
-        let engine = tone(Duration::from_millis(1_500));
-        let mut plan = plan(1);
-        plan.earliest = Duration::from_millis(800);
-        plan.latest = plan.earliest;
-        let trials = measure_stops(engine, FAKE_SAMPLE_RATE, &answers, &settings, &plan)
-            .unwrap()
-            .trials;
-        assert!(!trials[0].sounding, "{:?}", trials[0]);
-        assert!(trials[0].silence_ms.abs() < f64::EPSILON);
-    }
-
-    #[test]
-    fn stops_spread_over_the_range() {
-        let (earliest, latest) = (Duration::from_millis(300), Duration::from_secs(3));
-        let times: Vec<Duration> = (0..20).map(|t| stop_after(t, earliest, latest)).collect();
-        assert_eq!(times[0], earliest);
-        assert!(times.iter().all(|t| (earliest..latest).contains(t)));
-        // Every tenth of the range holds at least one stop.
-        let range = latest.saturating_sub(earliest);
-        for tenth in 0..10 {
-            let low = earliest + range * tenth / 10;
-            let high = earliest + range * (tenth + 1) / 10;
-            assert!(times.iter().any(|t| (low..high).contains(t)), "{tenth}");
-        }
-    }
-}
+mod tests;
