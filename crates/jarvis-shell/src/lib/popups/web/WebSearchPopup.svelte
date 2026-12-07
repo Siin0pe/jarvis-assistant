@@ -11,6 +11,7 @@
   import PopupFrame from "../PopupFrame.svelte";
   import { rowMotion, type FrameMotion } from "../motion";
   import Answer from "./Answer.svelte";
+  import type { EmphasisReport } from "./emphasis";
   import SourceList from "./SourceList.svelte";
   import type { WebAnswer } from "./sources";
 
@@ -28,13 +29,18 @@
   let { data, motion, elapsedMs, emphasis = null, onclose }: Props = $props();
   const id = $props.id();
 
-  let pointed: number | null = $state(null);
-  const emphasized = $derived(emphasis ?? pointed);
+  let hovered: number | null = $state(null);
+  let focused: number | null = $state(null);
+  const emphasized = $derived(emphasis ?? focused ?? hovered);
+  const report: EmphasisReport = {
+    onhover: (number) => (hovered = number),
+    onfocusmove: (number) => (focused = number),
+  };
 
   const idOf = (number: number) => `${id}-source-${number}`;
 
+  /** Moves the focus to the cited source, which puts it forward as it takes it. */
   function follow(cite: number) {
-    pointed = cite;
     document.getElementById(idOf(cite))?.focus();
   }
 </script>
@@ -49,7 +55,7 @@
     {idOf}
     {emphasized}
     rowMotion={(index) => rowMotion(index, elapsedMs, prefersReducedMotion.current)}
-    onpoint={(number) => (pointed = number)}
+    {report}
   />
 {/snippet}
 
@@ -67,7 +73,7 @@
     answer={data.answer}
     sources={data.sources}
     {emphasized}
-    onpoint={(cite) => (pointed = cite)}
+    {report}
     onfollow={follow}
   />
 </PopupFrame>

@@ -155,7 +155,9 @@ export const texts = {
     web: {
       /** The heading: « Jarvis a trouvé quatre sources ». */
       found: (count: number) =>
-        `Jarvis a trouvé ${count === 1 ? "une source" : `${frenchNumber(count)} sources`}`,
+        count === 0
+          ? "Jarvis n'a trouvé aucune source"
+          : `Jarvis a trouvé ${count === 1 ? "une source" : `${frenchNumber(count)} sources`}`,
       sources: "Sources",
       /** Under « Sources »: what was sent to the search service. */
       query: (query: string) => `Recherche : ${query}`,
@@ -622,6 +624,6 @@ export const panelTexts = {
 } as const;
 /** « deux » to « dix », as the mockups write a count; digits past ten. */
 function frenchNumber(count: number): string {
-  const words = ["zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix"];
-  return words[count] ?? String(count);
+  const words = ["", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix"];
+  return words[count] || String(count);
 }

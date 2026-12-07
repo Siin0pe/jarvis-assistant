@@ -17,6 +17,9 @@ export type OpenExternal = (url: string) => Promise<void>;
  */
 export function externalClick(url: string, open: OpenExternal = openUrl, inApp: () => boolean = isTauri) {
   return (event: MouseEvent) => {
+    // The main button (`click`) and the middle one (`auxclick`) open it; a
+    // right click is for the context menu, back and forward are not ours.
+    if (event.button !== 0 && event.button !== 1) return;
     if (!inApp()) return;
     event.preventDefault();
     open(url).catch((error: unknown) => {

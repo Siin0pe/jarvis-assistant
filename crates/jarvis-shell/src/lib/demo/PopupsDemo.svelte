@@ -30,7 +30,7 @@
 
   const params = parseDemoParams(location.search);
   const surface = (params?.name.replace(/^popup_/, "") ?? "web") as PopupSurface;
-  const sample: PopupSample = popupSamples[surface];
+  const sample: PopupSample | null = surface === "web" ? null : popupSamples[surface];
   const frozen = params?.atMs != null;
   const clock = new ReplayClock(0, params?.atMs ?? null, params?.speed ?? 1);
 
@@ -43,10 +43,10 @@
   const motion = $derived(frameMotion(times, now, prefersReducedMotion.current));
   const elapsedMs = $derived(now - times.openedAtMs);
   /** Still drawing: the frame moves, or the web sources are still coming in. */
-  const moving = $derived(
-    motion.moving ||
-      (surface === "web" && !prefersReducedMotion.current && elapsedMs < rowsSettledAfterMs(webSample.sources.length)),
+  const settledAfterMs = $derived(
+    surface === "web" ? rowsSettledAfterMs(webSample.sources.length, prefersReducedMotion.current) : 0,
   );
+  const moving = $derived(motion.moving || elapsedMs < settledAfterMs);
 
   let frame: number | null = null;
   let wait: ReturnType<typeof setTimeout> | null = null;
@@ -90,7 +90,7 @@
 </script>
 
 <div class="desktop">
-  {#if motion.present && surface === "web"}
+  {#if motion.present && sample === null}
     <WebSearchPopup
       data={webSample}
       {motion}
@@ -98,7 +98,7 @@
       emphasis={frozen ? pointedAt(now) : null}
       onclose={close}
     />
-  {:else if motion.present}
+  {:else if motion.present && sample}
     <PopupFrame
       placement={sample.placement}
       width={sample.width}
@@ -113,7 +113,7 @@
   {:else if !frozen && times.closedAtMs !== null}
     <div class="reopen"><Button onclick={reopen}>Rouvrir</Button></div>
   {/if}
-  {#if sample.placement === "orb"}
+  {#if sample?.placement === "orb"}
     <!-- The reduced window, its real size (`NavigationDemo`). -->
     <div class="orb-window">
       <OrbWindow onopen={() => {}} />

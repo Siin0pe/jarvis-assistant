@@ -6,6 +6,7 @@
 // HTML.
 import { flushSync } from "svelte";
 import { describe, expect, it } from "vitest";
+import { texts } from "../../texts";
 import { find, render } from "../../ui/test/mount";
 import { AT_REST } from "../motion";
 import { citedSource, linkOf, type WebAnswer } from "./sources";
@@ -66,10 +67,34 @@ describe("WebSearchPopup", () => {
     flushSync();
     expect(rows(root)[1].classList.contains("on")).toBe(true);
     // From the list's side: the source's link puts its citation forward.
+    second.blur();
     rows(root)[0].dispatchEvent(new PointerEvent("pointerenter"));
     flushSync();
     expect(first.classList.contains("on")).toBe(true);
     expect(second.classList.contains("on")).toBe(false);
+  });
+
+  it("keeps the focused source forward while the pointer crosses another citation", () => {
+    const root = popup();
+    const [first, second] = cites(root);
+    second.focus();
+    first.dispatchEvent(new PointerEvent("pointerenter"));
+    first.dispatchEvent(new PointerEvent("pointerleave"));
+    flushSync();
+    expect(rows(root).map((row) => row.classList.contains("on"))).toEqual([false, true, false]);
+  });
+
+  it("puts forward a source without a link when a citation sends the focus to it", () => {
+    const root = render(WebSearchPopup, {
+      data: { ...data, answer: [[{ text: "x" }, { cite: 3 }]] },
+      motion: AT_REST,
+      elapsedMs: 60_000,
+      onclose: () => {},
+    });
+    cites(root)[0].click();
+    flushSync();
+    expect(document.activeElement).toBe(rows(root)[2]);
+    expect(rows(root)[2].classList.contains("on")).toBe(true);
   });
 
   it("moves the focus to the source when a citation is pressed", () => {
@@ -115,17 +140,36 @@ describe("WebSearchPopup", () => {
     expect(midway[0]).toBeGreaterThan(midway[1]);
     expect(midway[1]).toBeGreaterThan(0);
     expect(midway[2]).toBe(0);
-    expect(opacity(popup({ elapsedMs: 2500 }))).toEqual([1, 1, 1]);
+    // A row not drawn yet can be neither clicked nor reached.
+    expect([...popup({ elapsedMs: 1100 }).querySelectorAll("li")].map((li) => li.inert)).toEqual([false, false, true]);
+    // In place: no style left on the rows.
+    const settled = [...popup({ elapsedMs: 2500 }).querySelectorAll("li")];
+    expect(settled.map((li) => li.getAttribute("style") ?? "")).toEqual(["", "", ""]);
   });
 });
 
 describe("linkOf", () => {
+  it("never links this machine's own addresses", () => {
+    for (const url of ["http://localhost:1420/", "https://tauri.localhost/x", "http://127.0.0.1:8080/", "http://[::1]/"]) {
+      expect(linkOf(url)).toBeNull();
+    }
+  });
+
   it("keeps http and https addresses only", () => {
     expect(linkOf("https://brave.com/a?b=1")).toBe("https://brave.com/a?b=1");
     expect(linkOf("HTTP://Example.org")).toBe("http://example.org/");
     for (const url of ["javascript:alert(1)", "file:///etc/passwd", "data:text/html,x", "mailto:a@b.c", "brave.com", ""]) {
       expect(linkOf(url)).toBeNull();
     }
+  });
+});
+
+describe("the heading", () => {
+  it("counts the sources in words, and says when there is none", () => {
+    expect(texts.popups.web.found(0)).toBe("Jarvis n'a trouvé aucune source");
+    expect(texts.popups.web.found(1)).toBe("Jarvis a trouvé une source");
+    expect(texts.popups.web.found(4)).toBe("Jarvis a trouvé quatre sources");
+    expect(texts.popups.web.found(12)).toBe("Jarvis a trouvé 12 sources");
   });
 });
 

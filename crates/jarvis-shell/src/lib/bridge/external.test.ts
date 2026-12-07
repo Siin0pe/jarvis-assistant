@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import capability from "../../../src-tauri/capabilities/default.json";
 import { externalClick } from "./external";
 
-const click = () => new MouseEvent("click", { cancelable: true });
+const click = (button = 0) => new MouseEvent(button === 0 ? "click" : "auxclick", { button, cancelable: true });
 
 describe("externalClick", () => {
   it("hands the address to the system's browser in the app, and stops the webview", async () => {
@@ -15,6 +15,19 @@ describe("externalClick", () => {
     externalClick("https://brave.com/", open, () => true)(event);
     expect(event.defaultPrevented).toBe(true);
     expect(open).toHaveBeenCalledWith("https://brave.com/");
+  });
+
+  it("opens on the middle button too, never on the right one or back and forward", () => {
+    const open = vi.fn(async () => {});
+    const handler = externalClick("https://brave.com/", open, () => true);
+    handler(click(1));
+    expect(open).toHaveBeenCalledTimes(1);
+    for (const button of [2, 3, 4]) {
+      const event = click(button);
+      handler(event);
+      expect(event.defaultPrevented).toBe(false);
+    }
+    expect(open).toHaveBeenCalledTimes(1);
   });
 
   it("leaves the link to the browser outside the app", () => {
@@ -35,8 +48,15 @@ describe("externalClick", () => {
 });
 
 describe("the main window's capability", () => {
-  it("lets the opener open http and https addresses only", () => {
+  it("lets the opener open http and https addresses only, never this machine's", () => {
     const opener = capability.permissions.filter((p) => JSON.stringify(p).includes("opener:"));
-    expect(opener).toEqual([{ identifier: "opener:allow-open-url", allow: [{ url: "https://*" }, { url: "http://*" }] }]);
+    expect(opener).toHaveLength(1);
+    const [permission] = opener as { identifier: string; allow: { url: string }[]; deny: { url: string }[] }[];
+    expect(permission.identifier).toBe("opener:allow-open-url");
+    expect(permission.allow).toEqual([{ url: "https://*" }, { url: "http://*" }]);
+    const denied = permission.deny.map((entry) => entry.url);
+    for (const host of ["localhost", "127.", "[[]::1]", "tauri.localhost"]) {
+      for (const scheme of ["http", "https"]) expect(denied).toContain(`${scheme}://${host}*`);
+    }
   });
 });

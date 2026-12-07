@@ -140,7 +140,7 @@
     </section>
     <section class="aside" aria-labelledby="{id}-aside">
       <header class="aside-head">
-        <h3 id="{id}-aside">{aside.title}</h3>
+        <h3 id="{id}-aside" class="text-heading">{aside.title}</h3>
         {@render close()}
       </header>
       {#if aside.subtitle}
@@ -200,10 +200,15 @@
 
   .center {
     inset: 0;
-    gap: var(--space-28);
     width: min(1200px, calc(100vw - 2 * var(--space-40)));
     height: min(732px, calc(100vh - 2 * var(--space-40)));
     margin: auto;
+  }
+
+  /* The center popup's ground, or its main panel's when it has an aside. */
+  .center,
+  .main {
+    gap: var(--space-28);
     padding: var(--space-36) var(--space-44);
     background: var(--color-surface);
     box-shadow: var(--shadow-popup);
@@ -232,9 +237,6 @@
    * between, each on its own ground; the dialog itself draws nothing.
    */
   .center.split {
-    display: grid;
-    grid-template-columns: minmax(0, 700fr) minmax(0, 476fr);
-    gap: var(--space-24);
     padding: 0;
     background: none;
     box-shadow: none;
@@ -242,6 +244,8 @@
 
   .center.split[open] {
     display: grid;
+    grid-template-columns: minmax(0, 700fr) minmax(0, 476fr);
+    gap: var(--space-24);
   }
 
   .main,
@@ -250,13 +254,6 @@
     flex-direction: column;
     min-height: 0;
     border-radius: var(--radius);
-  }
-
-  .main {
-    gap: var(--space-28);
-    padding: var(--space-36) var(--space-44);
-    background: var(--color-surface);
-    box-shadow: var(--shadow-popup);
   }
 
   .aside {
@@ -272,8 +269,6 @@
 
   .aside h3 {
     margin: 0;
-    font-size: var(--text-heading);
-    font-weight: var(--weight-semibold);
   }
 
   .aside-head {

@@ -41,8 +41,15 @@ pub fn builder(feeds: Feeds) -> tauri::Builder<tauri::Wry> {
             bridge::feed_ack
         ])
         // Opens a popup's links in the system's browser (JAR-161); the main
-        // window's capability scopes it to http(s).
-        .plugin(tauri_plugin_opener::init())
+        // window's capability scopes it to http(s) away from this machine.
+        // Without its page script, which would hand every `_blank` or
+        // Ctrl-clicked link to the opener: the HUD opens only the links it
+        // means to (`bridge/external.ts`).
+        .plugin(
+            tauri_plugin_opener::Builder::new()
+                .open_js_links_on_click(false)
+                .build(),
+        )
         .on_window_event(|window, event| {
             if matches!(event, tauri::WindowEvent::Destroyed)
                 && let Some(feeds) = window.try_state::<Feeds>()

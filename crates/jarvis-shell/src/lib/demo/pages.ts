@@ -69,7 +69,7 @@ export const demoPages: Partial<Record<string, Component>> = {
   // The base components, in each state (JAR-135).
   components: ComponentsPage,
   // The popup frame, for each surface of the next tickets (JAR-160).
-  ...Object.fromEntries(Object.keys(popupSamples).map((surface) => [`popup_${surface}`, PopupsDemo])),
+  ...Object.fromEntries(["web", ...Object.keys(popupSamples)].map((surface) => [`popup_${surface}`, PopupsDemo])),
   // The approval card (JAR-147): by the orb, with text from outside, a
   // deletion with the voice off, and in the full screen.
   card_orb: ApprovalDemo,

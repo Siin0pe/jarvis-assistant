@@ -19,16 +19,6 @@ export interface PopupSample {
 
 /** The surfaces of `Popup*.dc.html`, by `?demo=popup_<name>`. */
 export const popupSamples = {
-  // PopupWeb: answer and sources. Drawn by `WebSearchPopup` from
-  // `webSample` below (JAR-161); this entry names its page.
-  web: {
-    placement: "center",
-    title: "Jarvis a trouvé quatre sources",
-    subtitle: "Recherche : serveur MCP recherche web gratuit",
-    privacy:
-      "Seule la recherche est sortie de cet ordinateur, vers le service de recherche. La réponse a été écrite en local.",
-    ticket: "JAR-161",
-  },
   // PopupEcran: the answer card about the area looked at.
   screen: {
     placement: "orb",
@@ -63,8 +53,12 @@ export const popupSamples = {
   },
 } satisfies Record<string, PopupSample>;
 
-/** A surface of the demo. */
-export type PopupSurface = keyof typeof popupSamples;
+/**
+ * A surface of the demo: one drawn by the frame alone from its sample, or
+ * the web search (`?demo=popup_web`), drawn by `WebSearchPopup` from
+ * `webSample` (JAR-161).
+ */
+export type PopupSurface = keyof typeof popupSamples | "web";
 
 /** The demo's timeline, in ms on the demo clock: opens, then closes. */
 export const POPUP_TIMELINE = Object.freeze({ openAtMs: 300, closeAtMs: 3000 });

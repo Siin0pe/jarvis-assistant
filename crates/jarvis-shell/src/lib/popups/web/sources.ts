@@ -32,10 +32,11 @@ export interface WebAnswer {
 }
 
 /**
- * The address a source's link may carry: an `http:` or `https:` URL, else
- * `null` and the source is shown without a link. The shell opens nothing
- * else either (`capabilities/default.json`); a `javascript:` or `file:`
- * address from a search result never reaches an `href`.
+ * The address a source's link may carry: an `http:` or `https:` URL away
+ * from this machine, else `null` and the source is shown without a link.
+ * The shell opens nothing else either (`capabilities/default.json`): a
+ * `javascript:` or `file:` address from a search result never reaches an
+ * `href`, nor one of the HUD's own or a local service's.
  */
 export function linkOf(url: string): string | null {
   let parsed: URL;
@@ -44,7 +45,18 @@ export function linkOf(url: string): string | null {
   } catch {
     return null;
   }
-  return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.href : null;
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+  return isLocal(parsed.hostname) ? null : parsed.href;
+}
+
+/** `localhost`, the HUD's `tauri.localhost`, a loopback address. */
+function isLocal(hostname: string): boolean {
+  return (
+    hostname === "localhost" ||
+    hostname.endsWith(".localhost") ||
+    hostname === "[::1]" ||
+    /^127\.\d+\.\d+\.\d+$/.test(hostname)
+  );
 }
 
 /** The source a citation names, or `undefined` for a number out of range. */

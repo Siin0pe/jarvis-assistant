@@ -113,7 +113,7 @@ export function rowMotion(index: number, elapsedMs: number, reducedMotion: boole
   return entry(elapsedMs - (STAGGER.firstMs + STAGGER.stepMs * index), reducedMotion);
 }
 
-/** How long after its popup opened a list of `count` rows is all in place. */
-export function rowsSettledAfterMs(count: number): number {
-  return count === 0 ? 0 : STAGGER.firstMs + STAGGER.stepMs * (count - 1) + ENTER.durationMs;
+/** How long after its popup opened a list of `count` rows is all in place: at once with `reducedMotion`. */
+export function rowsSettledAfterMs(count: number, reducedMotion: boolean): number {
+  return count === 0 || reducedMotion ? 0 : STAGGER.firstMs + STAGGER.stepMs * (count - 1) + ENTER.durationMs;
 }

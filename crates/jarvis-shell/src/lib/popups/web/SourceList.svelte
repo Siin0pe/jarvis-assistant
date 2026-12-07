@@ -7,6 +7,7 @@
   import { externalClick } from "../../bridge/external";
   import { texts } from "../../texts";
   import type { FrameMotion } from "../motion";
+  import { emphasisHandlers, type EmphasisReport } from "./emphasis";
   import { linkOf, type WebSource } from "./sources";
 
   interface Props {
@@ -17,11 +18,11 @@
     emphasized: number | null;
     /** Row `index`'s entry. */
     rowMotion: (index: number) => FrameMotion;
-    /** The pointer or the focus reached or left a source (`null`). */
-    onpoint: (number: number | null) => void;
+    /** The pointer or the focus reached or left a source. */
+    report: EmphasisReport;
   }
 
-  let { sources, idOf, emphasized, rowMotion, onpoint }: Props = $props();
+  let { sources, idOf, emphasized, rowMotion, report }: Props = $props();
 </script>
 
 <ol class="sources">
@@ -29,12 +30,17 @@
     {@const number = i + 1}
     {@const href = linkOf(source.url)}
     {@const motion = rowMotion(i)}
-    <li style:opacity={motion.opacity} style:transform="translateY({motion.offsetPx}px)">
+    <!-- A row not drawn yet can be neither clicked nor reached. -->
+    <li
+      inert={motion.opacity === 0}
+      style:opacity={motion.moving ? motion.opacity : undefined}
+      style:transform={motion.moving ? `translateY(${motion.offsetPx}px)` : undefined}
+    >
       {#snippet row()}
         <span class="number" aria-hidden="true">{number}</span>
         <span class="text">
           <span class="title">{source.title}</span>
-          <span class="domain">{source.opened ? source.domain : texts.popups.web.notOpened}</span>
+          <span class="domain text-caption">{source.opened ? source.domain : texts.popups.web.notOpened}</span>
         </span>
       {/snippet}
       {#if href}
@@ -48,10 +54,7 @@
           rel="noopener noreferrer"
           onclick={externalClick(href)}
           onauxclick={externalClick(href)}
-          onpointerenter={() => onpoint(number)}
-          onpointerleave={() => onpoint(null)}
-          onfocus={() => onpoint(number)}
-          onblur={() => onpoint(null)}>{@render row()}</a
+          {...emphasisHandlers(number, report)}>{@render row()}</a
         >
       {:else}
         <div
@@ -61,6 +64,7 @@
           class:unopened={!source.opened}
           tabindex="-1"
           title={texts.popups.web.noLink}
+          {...emphasisHandlers(number, report)}
         >
           {@render row()}
         </div>
@@ -130,8 +134,6 @@
   .domain {
     display: block;
     margin-top: 3px;
-    font-size: var(--text-caption);
-    color: var(--color-text-muted);
   }
 
   /* Found, not read: greyed, as the mockup draws it. */

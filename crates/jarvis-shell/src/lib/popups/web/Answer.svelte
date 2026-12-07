@@ -4,6 +4,7 @@
   // is a button: pointing at it or focusing it puts its source forward, and
   // pressing it moves the focus to the source, whose link opens the page.
   import { texts } from "../../texts";
+  import { emphasisHandlers, type EmphasisReport } from "./emphasis";
   import { citedSource, type AnswerPart, type WebSource } from "./sources";
 
   interface Props {
@@ -12,32 +13,25 @@
     sources: readonly WebSource[];
     /** The source put forward, by its number, or `null`. */
     emphasized: number | null;
-    /** The pointer or the focus reached or left a citation (`null`). */
-    onpoint: (cite: number | null) => void;
+    /** The pointer or the focus reached or left a citation. */
+    report: EmphasisReport;
     /** A citation was pressed: the owner moves the focus to its source. */
     onfollow: (cite: number) => void;
   }
 
-  let { question, answer, sources, emphasized, onpoint, onfollow }: Props = $props();
-
-  function label(cite: number): string {
-    const source = citedSource(sources, cite);
-    return source ? texts.popups.web.cite(cite, source.title) : texts.popups.web.unknownCite(cite);
-  }
+  let { question, answer, sources, emphasized, report, onfollow }: Props = $props();
 </script>
 
 {#snippet cite(number: number)}
+  {@const source = citedSource(sources, number)}
   <sup
     ><button
       type="button"
       class="cite"
       class:on={emphasized === number}
-      aria-label={label(number)}
-      disabled={citedSource(sources, number) === undefined}
-      onpointerenter={() => onpoint(number)}
-      onpointerleave={() => onpoint(null)}
-      onfocus={() => onpoint(number)}
-      onblur={() => onpoint(null)}
+      aria-label={source ? texts.popups.web.cite(number, source.title) : texts.popups.web.unknownCite(number)}
+      disabled={source === undefined}
+      {...emphasisHandlers(number, report)}
       onclick={() => onfollow(number)}>{number}</button
     ></sup
   >
@@ -58,7 +52,7 @@
     font-size: 28px;
     font-weight: var(--weight-medium);
     line-height: 1.25;
-    letter-spacing: -0.015em;
+    letter-spacing: var(--tracking-title);
     color: var(--color-text-muted);
   }
 
