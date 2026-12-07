@@ -134,3 +134,15 @@ a:hover {
     scroll-behavior: auto !important;
   }
 }
+
+/*
+ * A hidden window freezes its animations (§ 6.5): `Visibility` sets
+ * `data-hidden` on the root element while the page is not seen (JAR-136).
+ * Script-driven animations stop with `requestAnimationFrame`, which a hidden
+ * page does not call, or read `Visibility.visible`.
+ */
+:root[data-hidden] *,
+:root[data-hidden] *::before,
+:root[data-hidden] *::after {
+  animation-play-state: paused !important;
+}

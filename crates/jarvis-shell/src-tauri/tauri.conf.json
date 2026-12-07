@@ -14,13 +14,33 @@
       {
         "label": "main",
         "title": "Jarvis",
-        "width": 1024,
-        "height": 640
+        "width": 1280,
+        "height": 800,
+        "minWidth": 960,
+        "minHeight": 600,
+        "center": true
+      },
+      {
+        "label": "orb",
+        "title": "Jarvis",
+        "width": 96,
+        "height": 96,
+        "resizable": false,
+        "maximizable": false,
+        "minimizable": false,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "visibleOnAllWorkspaces": true,
+        "visible": false,
+        "focus": false
       }
     ],
     "security": {
       "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src ipc: http://ipc.localhost; object-src 'none'; base-uri 'self'; form-action 'none'",
-      "capabilities": ["default"]
+      "capabilities": ["default", "orb"]
     }
   },
   "bundle": {

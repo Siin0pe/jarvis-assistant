@@ -1,6 +1,8 @@
 // Every text the HUD shows, in one module: French for now, as the mockups;
 // English comes later by swapping this module (HUD rules, § 2).
 
+import type { SettingsSection } from "./nav/screen";
+
 /** The states a status badge names. */
 export type BadgeState = "active" | "ready" | "waiting" | "working";
 
@@ -15,6 +17,37 @@ export const texts = {
     /** Read by a screen reader when the progress has no known end. */
     indeterminate: "En cours",
   },
+  brand: {
+    name: "JARVIS",
+    tagline: "Modèle local, rien ne quitte cet ordinateur",
+  },
+  nav: {
+    /** The full screen's button that hides it for the orb. */
+    reduce: "Réduire",
+    /** The way back to the full screen, from every other screen. */
+    back: "Revenir à Jarvis",
+    settings: "Réglages",
+    history: "Historique",
+    /** The full screen's keyboard hint (mockup's footer). */
+    keys: "Échap pour réduire",
+    /** The reduced window's button, read by a screen reader. */
+    openFullscreen: "Ouvrir le plein écran",
+    /** Shown when the window could not be switched. */
+    switchFailed: "La fenêtre n'a pas pu changer.",
+  },
+  screens: {
+    onboarding: "Bienvenue",
+    /** A screen whose content comes with a later ticket. */
+    notYet: "Cet écran n'est pas encore disponible.",
+  },
+  settings: {
+    functions: "Fonctions",
+    model: "Modèle et voix",
+    listening: "Écoute et mémoire",
+    permissions: "Autorisations",
+    updates: "Mises à jour",
+    privacy: "Confidentialité",
+  } satisfies Record<SettingsSection, string>,
 } as const;
 
 /** The first journey: write, read the answer, interrupt, answer the card (JAR-141). */

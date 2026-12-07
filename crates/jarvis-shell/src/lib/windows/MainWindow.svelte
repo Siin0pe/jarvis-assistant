@@ -1,0 +1,85 @@
+<script lang="ts">
+  // The main window (JAR-136): one of four screens, moved by the user and
+  // by the core's `ui.show`; Escape reduces the full screen.
+  import { type Snippet, untrack } from "svelte";
+  import { Navigator } from "../nav/navigator.svelte";
+  import type { Screen } from "../nav/screen";
+  import type { HudView } from "../protocol/HudView";
+  import type { Since } from "../stores/hud";
+  import Fullscreen from "../screens/Fullscreen.svelte";
+  import History from "../screens/History.svelte";
+  import Onboarding from "../screens/Onboarding.svelte";
+  import Settings from "../screens/Settings.svelte";
+  import { texts } from "../texts";
+  import type { WindowSwitch } from "./switch";
+
+  let {
+    view,
+    windows,
+    screen,
+    children,
+  }: {
+    /** The core's last `ui.show`; `null` until the core asks for one. */
+    view: Since<HudView> | null;
+    /** Carries the moves to the reduced window. */
+    windows: WindowSwitch;
+    /** The screen shown first; the full screen when not given. */
+    screen?: Screen;
+    /** What the full screen shows between its frame's parts. */
+    children?: Snippet;
+  } = $props();
+
+  // The first screen is read once: later moves belong to the navigator.
+  const nav = new Navigator(
+    untrack(() => windows),
+    untrack(() => screen),
+  );
+
+  // Runs again on a new `ui.show` only: `follow` reads the screen too.
+  $effect(() => {
+    const shown = view;
+    untrack(() => void nav.follow(shown));
+  });
+
+  function onkeydown(event: KeyboardEvent): void {
+    if (event.defaultPrevented || event.repeat) return;
+    void nav.key(event.key);
+  }
+</script>
+
+<svelte:window {onkeydown} />
+
+{#if nav.screen.name === "fullscreen"}
+  <Fullscreen {nav} {children} />
+{:else if nav.screen.name === "settings"}
+  <Settings {nav} section={nav.screen.section} />
+{:else if nav.screen.name === "history"}
+  <History {nav} />
+{:else}
+  <Onboarding />
+{/if}
+
+{#if nav.failure !== null}
+  <p class="failure" role="alert">{texts.nav.switchFailed} {nav.failure}</p>
+{/if}
+
+<style>
+  /* A heading focused on arrival (`focusOnMount`) is a landmark for the
+     screen reader and the start of Tab, not a control: no ring. */
+  :global(h1[tabindex="-1"]:focus) {
+    outline: none;
+  }
+
+  .failure {
+    position: fixed;
+    left: 50%;
+    bottom: var(--space-72);
+    transform: translateX(-50%);
+    margin: 0;
+    padding: var(--space-8) var(--space-14);
+    font-size: var(--text-small);
+    color: var(--color-danger);
+    background: var(--color-surface);
+    border: var(--stroke-hairline) solid var(--color-danger-line);
+  }
+</style>

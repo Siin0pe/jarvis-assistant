@@ -5,7 +5,12 @@
 //! [`Command`] and gives the service that owns it, in this order:
 //! [`Jarvis`] (`status`, the orchestrator's, the permission gate's, then
 //! `hud.visibility`),
-//! then the [`ShortcutService`]. A command that no service handles yet is
+//! then the [`ShortcutService`]. `hud.visibility` goes first through the
+//! shell's [`HudPresence`], which records it under the label of the window
+//! that sent it (JAR-136), then on to the core, which hears whether any
+//! window is seen (JAR-140); it is the only command the orb's window may
+//! send, any other from it is refused as `unavailable`. A command that no
+//! service handles yet is
 //! refused with [`CommandError::Unavailable`], never answered with a
 //! pretended success.
 //!
@@ -23,8 +28,10 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, Runtime, Window};
 
 use crate::feed::{CoreState, FeedSink, Feeds, SinkClosed, Snapshots};
+use crate::hud_windows;
+use crate::presence::FromWindow;
 use crate::routing::{Handler, try_route};
-use crate::{Jarvis, ShortcutService};
+use crate::{HudPresence, Jarvis, ShortcutService};
 
 #[async_trait]
 impl Handler for Jarvis {
@@ -45,6 +52,7 @@ impl Handler for Arc<ShortcutService> {
 pub(crate) struct Bridge {
     pub(crate) jarvis: Arc<Jarvis>,
     pub(crate) shortcuts: Arc<ShortcutService>,
+    pub(crate) presence: Arc<HudPresence>,
 }
 
 /// Gives `command` to each of `services` in turn; one that none handles is
@@ -68,15 +76,36 @@ pub(crate) async fn route(services: &[&dyn Handler], command: Command) -> Comman
 
 /// The HUD's one entry for commands (`invoke("command", { command })`).
 /// Takes the application, not borrowed state, so that it answers the
-/// outcome itself, a refusal included.
+/// outcome itself, a refusal included; and the window that sent it, which
+/// `hud.visibility` is about.
 #[tauri::command]
-pub(crate) async fn command<R: Runtime>(app: AppHandle<R>, command: Command) -> CommandOutcome {
+pub(crate) async fn command<R: Runtime>(
+    app: AppHandle<R>,
+    window: Window<R>,
+    command: Command,
+) -> CommandOutcome {
     let Some(bridge) = app.try_state::<Bridge>() else {
         // `run` manages it in `setup`, before a window can send anything.
         tracing::error!(command = command.name(), "the bridge is not set up");
         return route(&[], command).await;
     };
-    route(&[bridge.jarvis.as_ref(), &bridge.shortcuts], command).await
+    if !hud_windows::may_send(window.label(), &command) {
+        tracing::warn!(
+            command = command.name(),
+            window = window.label(),
+            "a command this window may not send"
+        );
+        return route(&[], command).await;
+    }
+    let presence = FromWindow {
+        label: window.label(),
+        presence: &bridge.presence,
+    };
+    route(
+        &[&presence, bridge.jarvis.as_ref(), &bridge.shortcuts],
+        command,
+    )
+    .await
 }
 
 /// The HUD opens its event feed: the core's state, then the bus's events,

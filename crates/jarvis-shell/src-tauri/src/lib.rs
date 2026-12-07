@@ -1,12 +1,15 @@
 //! Jarvis Tauri shell: it assembles Jarvis ([`Jarvis`], JAR-62) and runs
 //! the HUD. The HUD's commands reach the service that owns them through one
 //! Tauri command, `command` (JAR-138); the core's events reach it through
-//! the feed it opens with `subscribe` ([`Feeds`], JAR-137).
+//! the feed it opens with `subscribe` ([`Feeds`], JAR-137). It has two
+//! windows, the main one and the reduced orb (JAR-136).
 
 mod assembly;
 mod bridge;
 mod feed;
 mod gpu;
+mod hud_windows;
+mod presence;
 mod routing;
 mod shortcuts;
 mod start_failure;
@@ -21,6 +24,7 @@ use tauri::Manager;
 
 pub use assembly::{Jarvis, LLAMA_SERVER_ENV, llama_server_program};
 pub use feed::{CoreState, FeedSink, Feeds, SinkClosed, Snapshots};
+pub use presence::HudPresence;
 pub use shortcuts::ShortcutService;
 pub use start_failure::show_start_failure;
 
@@ -42,6 +46,7 @@ pub fn builder(feeds: Feeds) -> tauri::Builder<tauri::Wry> {
             {
                 feeds.close(window.label());
             }
+            hud_windows::on_event(window, event);
         })
 }
 
@@ -86,6 +91,7 @@ pub fn run() -> anyhow::Result<i32> {
     let starting = Arc::clone(&jarvis);
     let app = builder(Feeds::new(jarvis.bus().clone(), Arc::clone(&jarvis) as _))
         .setup(move |app| {
+            hud_windows::place_orb(app.handle());
             let settings = starting.settings();
             let shortcuts = shortcuts::ShortcutService::start(
                 || shortcuts::PluginKeys::open(app.handle()),
@@ -101,6 +107,7 @@ pub fn run() -> anyhow::Result<i32> {
             app.manage(bridge::Bridge {
                 jarvis: Arc::clone(&starting),
                 shortcuts,
+                presence: Arc::new(HudPresence::new()),
             });
             tauri::async_runtime::spawn(async move {
                 if let Err(err) = starting.start().await {

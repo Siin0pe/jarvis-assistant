@@ -48,6 +48,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0041](ADR-0041-checks-never-bypassed.md) | The whole local CI runs before every push (`pre-push` hook, `npm run ci`); no check is bypassed or weakened without the human's agreement; `#[expect]` instead of `#[allow]`, and every exception list fails on an entry that no longer applies | Accepted |
 | [0042](ADR-0042-pocket-tts-voices.md) | Kyutai's Pocket TTS speaks French (`french`, estelle) and English (`english`, azelma), through Kyutai's model code vendored in `vendor/` (not sherpa-onnx); int8 only with AVX2 | Accepted |
 | [0043](ADR-0043-listening-thread-recognizer-and-barge-in.md) | The listening thread runs the recognizer, the echo canceller and the echo filter; barge-in comes from the text the `EchoFilter` judges the user's, not from speech detected alone | Proposed |
+| [0044](ADR-0044-hud-windows-per-system.md) | The HUD's two windows, `main` and the reduced `orb`, switched by the HUD itself; what each window option does on Windows, Linux and macOS | Proposed |
 | [0045](ADR-0045-hud-event-feed.md) | The HUD receives the core's events over a Tauri channel it opens, one message in flight until it acknowledges, with a snapshot of the core first and after every lag | Proposed |
 
 ## Template

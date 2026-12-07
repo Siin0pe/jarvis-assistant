@@ -6,12 +6,15 @@ import type { Component } from "svelte";
 
 import ComponentsPage from "./ComponentsPage.svelte";
 import DiagnosticDemo from "./DiagnosticDemo.svelte";
+import NavigationDemo from "./NavigationDemo.svelte";
 import TokensPage from "./TokensPage.svelte";
 
 /** Demo pages, by `?demo=` name. */
 export const demoPages: Partial<Record<string, Component>> = {
   // The commands' bridge: `status` and `profile.list` (JAR-138).
   diag: DiagnosticDemo,
+  // Both windows and the moves between them (JAR-136).
+  nav: NavigationDemo,
   // The design tokens, in both themes (JAR-132).
   tokens: TokensPage,
   // The base components, in each state (JAR-135).
