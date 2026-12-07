@@ -1,0 +1,188 @@
+[
+  {
+    "seq": 1,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "listen.state",
+      "state": "active"
+    }
+  },
+  {
+    "seq": 2,
+    "tsMs": 11200,
+    "turnId": "turn-6",
+    "event": {
+      "type": "turn.started",
+      "input": {
+        "source": "voice",
+        "text": "Lance les tests de l'API",
+        "lang": "fr"
+      }
+    }
+  },
+  {
+    "seq": 3,
+    "tsMs": 11900,
+    "turnId": "turn-6",
+    "event": {
+      "type": "tool.plan",
+      "plan": {
+        "id": "plan-6",
+        "calls": [
+          {
+            "call": {
+              "id": "call-6",
+              "pluginId": "jarvis.system",
+              "tool": "system.run",
+              "arguments": {
+                "command": "npm test -- --timeout=20000",
+                "cwd": "C:\\Users\\me\\projets\\api"
+              },
+              "decision": null,
+              "summary": "Lancer npm test dans projets\\api"
+            },
+            "summary": "lancer npm test dans projets\\api",
+            "readOnly": false,
+            "reason": "system_command",
+            "needsValidation": true,
+            "value": "npm test -- --timeout=20000",
+            "folder": "C:\\Users\\me\\projets\\api",
+            "always": "never"
+          }
+        ],
+        "announcement": "Je vais lancer npm test dans projets\\api.",
+        "untrustedSources": []
+      }
+    }
+  },
+  {
+    "seq": 4,
+    "tsMs": 11905,
+    "turnId": "turn-6",
+    "event": {
+      "type": "permission.request",
+      "request": {
+        "plan": {
+          "id": "plan-6",
+          "calls": [
+            {
+              "call": {
+                "id": "call-6",
+                "pluginId": "jarvis.system",
+                "tool": "system.run",
+                "arguments": {
+                  "command": "npm test -- --timeout=20000",
+                  "cwd": "C:\\Users\\me\\projets\\api"
+                },
+                "decision": null,
+                "summary": "Lancer npm test dans projets\\api"
+              },
+              "summary": "lancer npm test dans projets\\api",
+              "readOnly": false,
+              "reason": "system_command",
+              "needsValidation": true,
+              "value": "npm test -- --timeout=20000",
+              "folder": "C:\\Users\\me\\projets\\api",
+              "always": "never"
+            }
+          ],
+          "announcement": "Je vais lancer npm test dans projets\\api.",
+          "untrustedSources": []
+        },
+        "always": "never"
+      }
+    }
+  },
+  {
+    "seq": 5,
+    "tsMs": 12055,
+    "turnId": "turn-6",
+    "event": {
+      "type": "speech.state",
+      "speaking": true
+    }
+  },
+  {
+    "seq": 6,
+    "tsMs": 13555,
+    "turnId": "turn-6",
+    "event": {
+      "type": "speech.state",
+      "speaking": false
+    }
+  },
+  {
+    "seq": 7,
+    "tsMs": 15155,
+    "turnId": "turn-6",
+    "event": {
+      "type": "permission.decision",
+      "planId": "plan-6",
+      "decision": "allow_once",
+      "rejected": []
+    }
+  },
+  {
+    "seq": 8,
+    "tsMs": 15160,
+    "turnId": "turn-6",
+    "event": {
+      "type": "tool.call",
+      "call": {
+        "id": "call-6",
+        "pluginId": "jarvis.system",
+        "tool": "system.run",
+        "arguments": {
+          "command": "npm test -- --timeout=20000",
+          "cwd": "C:\\Users\\me\\projets\\api"
+        },
+        "decision": "allow",
+        "summary": "Lancer npm test dans projets\\api"
+      }
+    }
+  },
+  {
+    "seq": 9,
+    "tsMs": 18160,
+    "turnId": "turn-6",
+    "event": {
+      "type": "tool.result",
+      "result": {
+        "callId": "call-6",
+        "content": [
+          {
+            "type": "text",
+            "text": "42 tests passés."
+          }
+        ],
+        "isError": false,
+        "undo": null
+      }
+    }
+  },
+  {
+    "seq": 10,
+    "tsMs": 18660,
+    "turnId": "turn-6",
+    "event": {
+      "type": "turn.delta",
+      "text": "Les 42 tests passent."
+    }
+  },
+  {
+    "seq": 11,
+    "tsMs": 18670,
+    "turnId": "turn-6",
+    "event": {
+      "type": "turn.ended",
+      "status": "done",
+      "latency": {
+        "firstTokenMs": 600,
+        "firstWordMs": 900,
+        "totalMs": 7310
+      },
+      "error": null
+    }
+  }
+]

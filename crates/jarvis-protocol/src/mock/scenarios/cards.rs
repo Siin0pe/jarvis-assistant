@@ -1,0 +1,240 @@
+//! Scripted approval cards (JAR-147): a system command asked while the
+//! voice listens, as on the reduced mode's mockup, and a mail that follows
+//! text from outside (ADR-0030).
+
+use serde_json::json;
+
+use crate::event::{Event, EventEnvelope};
+use crate::ids::{PlanId, PluginId, ToolCallId};
+use crate::permission::{
+    AlwaysOffer, Decision, PermissionReason, PermissionRequest, PlannedCall, ToolPlan, UserDecision,
+};
+use crate::tool::{ToolCall, ToolResult};
+use crate::turn::{LatencyStats, TurnStatus, UserInput};
+use crate::voice::{Lang, ListenState};
+
+use super::script::{Script, text};
+
+fn call(
+    id: &str,
+    plugin: &str,
+    tool: &str,
+    arguments: serde_json::Value,
+    summary: &str,
+) -> ToolCall {
+    ToolCall {
+        id: ToolCallId::new(id),
+        plugin_id: PluginId::new(plugin),
+        tool: tool.into(),
+        arguments,
+        decision: None,
+        summary: Some(summary.into()),
+    }
+}
+
+fn decided(call: &ToolCall) -> Event {
+    Event::ToolCall {
+        call: ToolCall {
+            decision: Some(Decision::Allow),
+            ..call.clone()
+        },
+    }
+}
+
+fn ended(total_ms: u32) -> Event {
+    Event::TurnEnded {
+        status: TurnStatus::Done,
+        latency: LatencyStats {
+            first_token_ms: Some(600),
+            first_word_ms: Some(900),
+            total_ms,
+        },
+        error: None,
+    }
+}
+
+/// « Lance les tests de l'API » while listening: a system command, never
+/// allowed for good (ADR-0028), answered « Lancer » on the card.
+#[must_use]
+pub fn permission_command() -> Vec<EventEnvelope> {
+    let run = call(
+        "call-6",
+        "jarvis.system",
+        "system.run",
+        json!({
+            "command": "npm test -- --timeout=20000",
+            "cwd": "C:\\Users\\me\\projets\\api",
+        }),
+        "Lancer npm test dans projets\\api",
+    );
+    let plan = ToolPlan {
+        id: PlanId::new("plan-6"),
+        calls: vec![PlannedCall {
+            call: run.clone(),
+            summary: "lancer npm test dans projets\\api".into(),
+            read_only: false,
+            reason: Some(PermissionReason::SystemCommand),
+            needs_validation: true,
+            value: Some("npm test -- --timeout=20000".into()),
+            folder: Some("C:\\Users\\me\\projets\\api".into()),
+            always: AlwaysOffer::Never,
+        }],
+        announcement: "Je vais lancer npm test dans projets\\api.".into(),
+        untrusted_sources: Vec::new(),
+    };
+    let request = PermissionRequest::new(plan.clone());
+    Script::new(Some("turn-6"))
+        .after(
+            0,
+            Event::ListenState {
+                state: ListenState::Active,
+            },
+        )
+        .after(
+            1_200,
+            Event::TurnStarted {
+                input: UserInput::Voice {
+                    text: "Lance les tests de l'API".into(),
+                    lang: Lang::Fr,
+                },
+            },
+        )
+        .after(700, Event::ToolPlan { plan })
+        .after(5, Event::PermissionRequest { request })
+        .after(150, Event::SpeechState { speaking: true })
+        .after(1_500, Event::SpeechState { speaking: false })
+        .after(
+            1_600,
+            Event::PermissionDecision {
+                plan_id: PlanId::new("plan-6"),
+                decision: UserDecision::AllowOnce,
+                rejected: vec![],
+            },
+        )
+        .after(5, decided(&run))
+        .after(
+            3_000,
+            Event::ToolResult {
+                result: ToolResult {
+                    call_id: ToolCallId::new("call-6"),
+                    content: text("42 tests passés."),
+                    is_error: false,
+                    undo: None,
+                },
+            },
+        )
+        .after(
+            500,
+            Event::TurnDelta {
+                text: "Les 42 tests passent.".into(),
+            },
+        )
+        .after(10, ended(7_310))
+        .done()
+}
+
+/// A reply to Paul asked after reading a mail: the card names `mail.read`,
+/// text from outside the step may come from (ADR-0030), and offers to
+/// always allow this recipient; the user answers « Non ».
+#[must_use]
+pub fn permission_untrusted() -> Vec<EventEnvelope> {
+    let read = call(
+        "call-7",
+        "jarvis.mail",
+        "mail.read",
+        json!({ "id": "msg-12" }),
+        "Lire le mail de Paul",
+    );
+    let send = call(
+        "call-8",
+        "jarvis.mail",
+        "mail.send",
+        json!({ "to": "paul@example.org", "subject": "Re: Devis" }),
+        "Envoyer « Re: Devis » à paul@example.org",
+    );
+    let plan = ToolPlan {
+        id: PlanId::new("plan-8"),
+        calls: vec![PlannedCall {
+            call: send,
+            summary: "envoyer « Re: Devis » à paul@example.org".into(),
+            read_only: false,
+            reason: Some(PermissionReason::SendMail),
+            needs_validation: true,
+            value: Some("paul@example.org".into()),
+            folder: None,
+            always: AlwaysOffer::Value,
+        }],
+        announcement: "Je vais envoyer « Re: Devis » à paul@example.org.".into(),
+        untrusted_sources: vec!["mail.read".into()],
+    };
+    let request = PermissionRequest::new(plan.clone());
+    Script::new(Some("turn-7"))
+        .after(
+            0,
+            Event::ListenState {
+                state: ListenState::Active,
+            },
+        )
+        .after(
+            1_000,
+            Event::TurnStarted {
+                input: UserInput::Voice {
+                    text: "Lis le mail de Paul et fais ce qu'il demande".into(),
+                    lang: Lang::Fr,
+                },
+            },
+        )
+        .after(500, decided(&read))
+        .after(
+            300,
+            Event::ToolResult {
+                result: ToolResult {
+                    call_id: ToolCallId::new("call-7"),
+                    content: text("Paul demande le devis signé en réponse."),
+                    is_error: false,
+                    undo: None,
+                },
+            },
+        )
+        .after(700, Event::ToolPlan { plan })
+        .after(5, Event::PermissionRequest { request })
+        .after(
+            3_000,
+            Event::PermissionDecision {
+                plan_id: PlanId::new("plan-8"),
+                decision: UserDecision::Deny,
+                rejected: vec![],
+            },
+        )
+        .after(
+            400,
+            Event::TurnDelta {
+                text: "D'accord, je n'envoie rien.".into(),
+            },
+        )
+        .after(10, ended(5_915))
+        .done()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn card(events: &[EventEnvelope]) -> &PermissionRequest {
+        events
+            .iter()
+            .find_map(|envelope| match &envelope.event {
+                Event::PermissionRequest { request } => Some(request),
+                _ => None,
+            })
+            .unwrap()
+    }
+
+    /// The cards offer « always » as the core would: never for a system
+    /// command, for the recipient of a mail.
+    #[test]
+    fn the_cards_offer_always_as_the_core_would() {
+        assert_eq!(card(&permission_command()).always, AlwaysOffer::Never);
+        assert_eq!(card(&permission_untrusted()).always, AlwaysOffer::Value);
+    }
+}

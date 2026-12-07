@@ -63,7 +63,7 @@ impl OpenCards {
         cancel: &CancellationToken,
     ) -> Option<Answer> {
         let (send, receive) = oneshot::channel();
-        let request = PermissionRequest { plan: plan.clone() };
+        let request = PermissionRequest::new(plan.clone());
         self.0.lock().insert(
             plan.id.clone(),
             Card {

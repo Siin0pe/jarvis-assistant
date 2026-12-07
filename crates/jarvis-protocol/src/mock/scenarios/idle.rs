@@ -6,7 +6,7 @@ use crate::event::{Event, EventEnvelope};
 use crate::ids::NoticeId;
 use crate::ids::{ModelProfileId, PlanId, PluginId, ToolCallId};
 use crate::notice::{Notice, NoticeAction, NoticeLevel};
-use crate::permission::{Decision, PlannedCall, ToolPlan};
+use crate::permission::{AlwaysOffer, Decision, PlannedCall, ToolPlan};
 use crate::tool::{ToolCall, ToolResult};
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
 use crate::voice::{Lang, ListenState};
@@ -96,6 +96,9 @@ pub fn reminder_notice() -> Vec<EventEnvelope> {
             read_only: false,
             reason: None,
             needs_validation: false,
+            value: None,
+            folder: None,
+            always: AlwaysOffer::Never,
         }],
         announcement: "Je reporte le rappel de dix minutes.".into(),
         untrusted_sources: Vec::new(),

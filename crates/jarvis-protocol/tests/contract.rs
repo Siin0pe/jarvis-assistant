@@ -7,7 +7,7 @@ use jarvis_protocol::{
     ShortcutState, ShortcutStatus, Shortcuts, Theme, Undo, UpdateState, VoiceHealth,
 };
 use jarvis_protocol::{
-    Command, CommandOutcome, EVENT_TYPES, Event, EventEnvelope, Hello, LatencyStats, ListenState,
+    AlwaysOffer, Command, CommandOutcome, EVENT_TYPES, Event, EventEnvelope, Hello, LatencyStats, ListenState,
     ModelHealth, ModelProfile, ModelProfileId, PROTOCOL_VERSION, PermissionReason,
     PermissionRequest, PermissionSettings, PipeFrame, PlanId, PlannedCall, PluginId, PluginState,
     ProfileKind, ToolCall, ToolCallId, ToolContent, ToolPlan, ToolResult, TurnId, TurnStatus,
@@ -38,6 +38,9 @@ fn planned() -> PlannedCall {
         read_only: false,
         reason: Some(PermissionReason::DeleteFile),
         needs_validation: true,
+        value: Some("C:\\Users\\me\\a.txt".into()),
+        folder: None,
+        always: AlwaysOffer::Value,
     }
 }
 
@@ -89,7 +92,7 @@ fn events_use_spec_names() {
         ),
         (
             Event::PermissionRequest {
-                request: PermissionRequest { plan: plan() },
+                request: PermissionRequest::new(plan()),
             },
             "permission.request",
         ),

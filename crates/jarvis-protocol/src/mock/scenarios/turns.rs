@@ -6,7 +6,7 @@ use crate::event::{Event, EventEnvelope};
 use crate::ids::{PlanId, PluginId, ToolCallId};
 use crate::model::ModelHealth;
 use crate::permission::{
-    Decision, PermissionReason, PermissionRequest, PlannedCall, ToolPlan, UserDecision,
+    AlwaysOffer, Decision, PermissionReason, PermissionRequest, PlannedCall, ToolPlan, UserDecision,
 };
 use crate::tool::{ToolCall, ToolResult};
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
@@ -86,11 +86,14 @@ pub fn permission_ask() -> Vec<EventEnvelope> {
             read_only: false,
             reason: Some(PermissionReason::DeleteFile),
             needs_validation: true,
+            value: Some("C:\\Users\\me\\Documents\\brouillon.docx".into()),
+            folder: None,
+            always: AlwaysOffer::Value,
         }],
         announcement: "Je vais supprimer Documents\\brouillon.docx.".into(),
         untrusted_sources: Vec::new(),
     };
-    let request = PermissionRequest { plan: plan.clone() };
+    let request = PermissionRequest::new(plan.clone());
     Script::new(Some("turn-2"))
         .after(
             0,

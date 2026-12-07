@@ -15,10 +15,12 @@ use super::ports::PathResolver;
 use super::rules::Rules;
 
 mod folders;
+mod shown;
 mod summary;
 
 use folders::Place;
 pub(super) use folders::{FolderKey, Folders};
+use shown::shown;
 use summary::fill;
 
 /// A call assessed: what the plan shows of it, or why it is refused.
@@ -139,12 +141,16 @@ pub(super) fn assess(
     } else {
         Decision::Allow
     });
+    let shown = shown(&call, policy, needs_validation, reason);
     Assessed::Planned(PlannedCall {
         call,
         summary,
         read_only: policy.read_only,
         reason,
         needs_validation,
+        value: shown.value,
+        folder: shown.folder,
+        always: shown.always,
     })
 }
 

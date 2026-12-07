@@ -75,7 +75,10 @@
             "summary": "chercher les horaires de la piscine",
             "readOnly": true,
             "reason": null,
-            "needsValidation": false
+            "needsValidation": false,
+            "value": null,
+            "folder": null,
+            "always": "never"
           },
           {
             "call": {
@@ -91,7 +94,10 @@
             "summary": "lire la page de la piscine",
             "readOnly": true,
             "reason": null,
-            "needsValidation": false
+            "needsValidation": false,
+            "value": null,
+            "folder": null,
+            "always": "never"
           }
         ],
         "announcement": "Je cherche les horaires de la piscine.",

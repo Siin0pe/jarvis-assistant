@@ -75,8 +75,8 @@ pub use notice::{
     PluginNotice, PluginNoticeClear,
 };
 pub use permission::{
-    Decision, PermissionReason, PermissionRequest, PermissionRule, PermissionSettings, PlannedCall,
-    RuleError, ToolPlan, UserDecision, ValidationMode,
+    AlwaysOffer, Decision, PermissionReason, PermissionRequest, PermissionRule, PermissionSettings,
+    PlannedCall, RuleError, ToolPlan, UserDecision, ValidationMode,
 };
 pub use pipe::{Hello, PipeFrame, check_version};
 pub use plugin::{
@@ -103,4 +103,4 @@ pub use voice::{Lang, ListenState, VoiceEvent, VoiceHealth, VoiceLevels, VoiceMo
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 13;
+pub const PROTOCOL_VERSION: u32 = 14;

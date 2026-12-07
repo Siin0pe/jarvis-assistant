@@ -35,7 +35,10 @@
             "summary": "supprimer Documents\\brouillon.docx",
             "readOnly": false,
             "reason": "delete_file",
-            "needsValidation": true
+            "needsValidation": true,
+            "value": "C:\\Users\\me\\Documents\\brouillon.docx",
+            "folder": null,
+            "always": "value"
           }
         ],
         "announcement": "Je vais supprimer Documents\\brouillon.docx.",
@@ -67,12 +70,16 @@
               "summary": "supprimer Documents\\brouillon.docx",
               "readOnly": false,
               "reason": "delete_file",
-              "needsValidation": true
+              "needsValidation": true,
+              "value": "C:\\Users\\me\\Documents\\brouillon.docx",
+              "folder": null,
+              "always": "value"
             }
           ],
           "announcement": "Je vais supprimer Documents\\brouillon.docx.",
           "untrustedSources": []
-        }
+        },
+        "always": "value"
       }
     }
   },
