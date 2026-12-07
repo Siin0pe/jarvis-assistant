@@ -50,6 +50,8 @@ serde_json.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["full"] }
 tokio-util.workspace = true
+# The chain's logs in the recette, filtered by `RUST_LOG` (JAR-139).
+tracing-subscriber = { workspace = true, features = ["env-filter"] }
 
 # A native message box for a start failure, in a release build without a
 # console (JAR-68). On Windows `rfd` calls `MessageBoxW`; its default

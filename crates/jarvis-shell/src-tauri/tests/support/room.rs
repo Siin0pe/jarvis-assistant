@@ -115,6 +115,24 @@ impl Room {
         self.played.lock().clone()
     }
 
+    /// The first sound rendered at or after `after`, waited for up to
+    /// `patience`.
+    pub(crate) async fn first_sound(&self, after: Instant, patience: Duration) -> Option<Instant> {
+        let deadline = Instant::now() + patience;
+        loop {
+            let found = self
+                .played
+                .lock()
+                .iter()
+                .find(|played| played.start >= after)
+                .map(|played| played.start);
+            if found.is_some() || Instant::now() >= deadline {
+                return found;
+            }
+            tokio::time::sleep(PERIOD).await;
+        }
+    }
+
     /// The microphone's and the loudspeaker's recordings, the same length.
     pub(crate) fn recordings(&self) -> (Vec<f32>, Vec<f32>) {
         let microphone = self.microphone.lock().clone();
@@ -290,29 +308,36 @@ impl Drop for Capture {
 struct RoomOutput(Arc<Room>);
 
 impl AudioOutput for RoomOutput {
+    /// Notes the sentence at its first sound, so a test sees it while it
+    /// plays, then its end, or the cut.
     fn play(&mut self, speech: &Speech, stop: &CancellationToken) -> Result<(), OutputError> {
         let voice = to_16k(&speech.samples, speech.sample_rate);
-        let start = Instant::now();
-        let mut next = start;
+        let mut next = Instant::now();
+        let mut noted = None;
         let mut cut = false;
-        let mut first_sound = None;
         for period in voice.chunks(PERIOD_SAMPLES) {
             if stop.is_cancelled() {
                 cut = true;
                 break;
             }
-            if first_sound.is_none() && period.iter().any(|sample| sample.abs() > 1e-4) {
-                first_sound = Some(next);
+            if noted.is_none() && period.iter().any(|sample| sample.abs() > 1e-4) {
+                let mut played = self.0.played.lock();
+                played.push(Played {
+                    start: next,
+                    end: next,
+                    cut: false,
+                });
+                noted = Some(played.len() - 1);
             }
             self.0.render(next, period);
             next += PERIOD;
             std::thread::sleep(next.saturating_duration_since(Instant::now()));
         }
-        self.0.played.lock().push(Played {
-            start: first_sound.unwrap_or(start),
-            end: Instant::now(),
-            cut,
-        });
+        if let Some(index) = noted {
+            let mut played = self.0.played.lock();
+            played[index].end = if cut { Instant::now() } else { next };
+            played[index].cut = cut;
+        }
         Ok(())
     }
 }

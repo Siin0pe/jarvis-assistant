@@ -6,7 +6,13 @@ speech, with a `clips.jsonl` index the test reads, and builds the
 background speech without « Jarvis » that counts false wakes.
 
     python clips.py requests <answers.jsonl> <tts wav folder> <out folder>
+    python clips.py add <wav> <out folder> <name> <kind> <lang> <text>
     python clips.py background <minutes> <out.wav> <folder of 16 kHz WAV>...
+
+`add` puts one take in the index, as the ticket's scenario (kind
+`scenario`): a take of « Jarvis ! Quelle heure est-il ? » that the wake word
+model and Nemotron both hear offline, so the scenario tests the chain, not
+one take's recall (JAR-139).
 
 Needs numpy, scipy and soundfile (the wake word venv has them). The input
 recordings are never committed.
@@ -81,6 +87,15 @@ def requests(answers, wav_dir, out):
             f.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
 
+def add(wav, out, name, kind_, lang, text):
+    samples, rate = soundfile.read(wav, dtype="float32")
+    clip = trim(to_16k(samples, rate))
+    soundfile.write(out / name, clip, RATE, subtype="PCM_16")
+    with open(out / "clips.jsonl", "a") as f:
+        entry = {"file": name, "lang": lang, "kind": kind_, "text": text, "seconds": round(len(clip) / RATE, 3)}
+        f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+
 def background(minutes, out, folders):
     """Equal shares of each folder, files in name order, 0.5 s apart."""
     share = minutes * 60 * RATE // len(folders)
@@ -103,6 +118,8 @@ def background(minutes, out, folders):
 if __name__ == "__main__":
     if sys.argv[1] == "requests":
         requests(Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]))
+    elif sys.argv[1] == "add":
+        add(Path(sys.argv[2]), Path(sys.argv[3]), *sys.argv[4:8])
     elif sys.argv[1] == "background":
         background(float(sys.argv[2]), Path(sys.argv[3]), sys.argv[4:])
     else:

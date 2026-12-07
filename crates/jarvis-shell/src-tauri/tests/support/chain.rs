@@ -43,6 +43,18 @@ pub(crate) struct Chain {
 /// devices and a fake model answering `answer`, then starts it. Panics when
 /// the voice is not ready: the reason is the bug the recette looks for.
 pub(crate) async fn start(answer: Answer) -> Chain {
+    // The chain's logs, on the test's output (`RUST_LOG`, default `info`).
+    if tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_unset| tracing_subscriber::EnvFilter::new("info")),
+        )
+        .with_test_writer()
+        .try_init()
+        .is_err()
+    {
+        tracing::debug!("a logger was already set");
+    }
     let setup = setup();
     let room = Room::new();
     let loudspeaker = Arc::clone(&room);
@@ -79,8 +91,12 @@ pub(crate) async fn start(answer: Answer) -> Chain {
     })
     .await
     .expect("the fake model is ready");
+    let start_seconds = started.elapsed().as_secs_f64();
+    // A second of the room's silence before anyone speaks: the speech
+    // detector and the wake word read the audio before a word too.
+    tokio::time::sleep(Duration::from_secs(1)).await;
     Chain {
-        start_seconds: started.elapsed().as_secs_f64(),
+        start_seconds,
         jarvis,
         room,
         bus,
