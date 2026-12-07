@@ -7,6 +7,7 @@ import type { ShortcutAction } from "./protocol/ShortcutAction";
 import type { NoticeLevel } from "./protocol/NoticeLevel";
 import type { BubbleKey } from "./reduced/bubble";
 import type { ProfileKind } from "./protocol/ProfileKind";
+import type { ShortcutState } from "./protocol/ShortcutState";
 
 /** The states a status badge names. */
 export type BadgeState = "active" | "ready" | "waiting" | "working";
@@ -209,11 +210,11 @@ export const texts = {
   missingTitle: "Pas encore disponible",
   missing: {
     functions: "Le cœur ne liste pas encore les fonctions et ne sait pas les couper : elles arrivent avec JAR-154.",
-    listening: "Les commandes d'écoute, leurs raccourcis et la pause automatique arrivent avec JAR-152, les souvenirs avec JAR-153.",
+    memory: "Les souvenirs se lisent et s'oublient ici avec JAR-153.",
     permissions: "Les règles d'autorisation se règlent ici avec JAR-155.",
     updates: "Jarvis ne cherche pas encore de mise à jour : cet écran arrive avec JAR-159.",
     privacy: "Les réglages de confidentialité arrivent avec JAR-155.",
-  } satisfies Record<Exclude<SettingsSection, "model">, string>,
+  } satisfies Record<Exclude<SettingsSection, "model" | "listening"> | "memory", string>,
   model: {
     title: "Modèle",
     lead: "Tout tourne sur cet ordinateur. Change à tout moment, sans redémarrer.",
@@ -272,6 +273,54 @@ export const texts = {
       invalid: (reason: string) => `Réglage refusé : ${reason}`,
       other: (code: string) => `Le changement a été refusé (${code}).`,
       unreachable: "Jarvis ne répond pas : le réglage n'a pas changé.",
+    },
+  },
+  listening: {
+    title: "Écoute",
+    lead: "Jarvis n'écoute que quand tu l'appelles. Les personnes qui parlent autour de toi sont ignorées.",
+    memoryTitle: "Mémoire",
+    commands: {
+      wake: { say: "« Jarvis »", help: "Ouvre une conversation, ou reprend celle en pause." },
+      pause: { say: "« Jarvis, pause »", help: "Arrête d'écouter et garde la conversation en cours." },
+      stop: { say: "« Jarvis, stop »", help: "Arrête d'écouter et ferme la conversation." },
+    } satisfies Record<ShortcutAction, { say: string; help: string }>,
+    /** The keys of a command, read by a screen reader: « Raccourci : Ctrl + Espace ». */
+    keys: (keys: string) => `Raccourci : ${keys}`,
+    noKeys: "Aucun raccourci",
+    edit: "Modifier",
+    /** The edit button, read by a screen reader. */
+    editLabel: (say: string) => `Modifier le raccourci de ${say}`,
+    cancel: "Annuler",
+    recording: "Appuie sur les touches voulues, Échap pour annuler.",
+    sending: "Enregistrement…",
+    loading: "Lecture des raccourcis…",
+    loadFailed: "Les raccourcis n'ont pas pu être lus.",
+    retry: "Réessayer",
+    changed: (say: string, keys: string) => `Le raccourci de ${say} est maintenant ${keys}.`,
+    state: {
+      invalid: "Ces touches ne sont pas valables : ce raccourci ne marche pas.",
+      refused: "Une autre application ou le système a déjà ces touches : ce raccourci ne marche pas.",
+      unavailable: "Ce système ne permet pas les raccourcis globaux (par exemple sous Wayland).",
+    } satisfies Record<Exclude<ShortcutState, "active">, string>,
+    refused: {
+      invalid: (keys: string) =>
+        `${keys} : ces touches ne sont pas valables. Il faut Ctrl, Alt ou Win avec une autre touche, et pas Ctrl + Alt avec une lettre ou un chiffre, qui tape un caractère.`,
+      inUse: (keys: string, say: string) => `${keys} : ces touches sont déjà celles de ${say}.`,
+      system: (keys: string) => `${keys} : une autre application ou le système a déjà ces touches.`,
+      unavailable: "Ce système ne permet pas les raccourcis globaux : les touches n'ont pas changé.",
+      other: (code: string) => `Le changement a été refusé (${code}).`,
+      unreachable: "Jarvis ne répond pas : le raccourci n'a pas changé.",
+    },
+    autoPause: {
+      label: "Pause automatique sans échange depuis",
+      seconds: (n: number) => (n === 1 ? "1 seconde" : `${n.toLocaleString("fr-FR")} secondes`),
+      minutes: (n: number) => (n === 1 ? "1 minute" : `${n} minutes`),
+      mixed: (minutes: number, seconds: number) => `${minutes} min ${seconds} s`,
+      conflict: "Les réglages ont changé entre-temps : relis la valeur et choisis de nouveau.",
+      invalid: (reason: string) => `La valeur a été refusée : ${reason}`,
+      other: (code: string) => `Le changement a été refusé (${code}).`,
+      unreachable: "Jarvis ne répond pas : la pause automatique n'a pas changé.",
+      loadFailed: "Les réglages n'ont pas pu être lus.",
     },
   },
 } as const;

@@ -1,0 +1,20 @@
+[
+  {
+    "status": "rejected",
+    "error": {
+      "code": "shortcut_invalid",
+      "keys": "KeyJ"
+    }
+  },
+  {
+    "status": "rejected",
+    "error": {
+      "code": "shortcut_in_use",
+      "keys": "Control+Space",
+      "action": "wake"
+    }
+  },
+  {
+    "status": "accepted"
+  }
+]

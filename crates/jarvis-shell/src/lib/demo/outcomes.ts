@@ -7,7 +7,7 @@ import type { Command } from "../protocol/Command";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
 import type { Send } from "../bridge/send";
 
-const loaders = import.meta.glob<CommandOutcome>("../protocol/fixtures/outcomes/*.json", {
+const loaders = import.meta.glob<CommandOutcome | CommandOutcome[]>("../protocol/fixtures/outcomes/*.json", {
   import: "default",
 });
 
@@ -20,9 +20,16 @@ export const refuseAll: Send = async (command) => ({
   status: "rejected",
   error: { code: "unavailable", command: command.type },
 });
+/** Calls answered so far, by command type: the next answer of a list. */
+const calls = new Map<string, number>();
 
 /** Answers `command` from the fixtures, as the core would. */
 export const demoSend: Send = async (command) => {
   const load = loaders[pathOf(command)];
-  return load === undefined ? await refuseAll(command) : await load();
+  if (load === undefined) return await refuseAll(command);
+  const scripted = await load();
+  if (!Array.isArray(scripted)) return scripted;
+  const call = calls.get(command.type) ?? 0;
+  calls.set(command.type, call + 1);
+  return scripted[Math.min(call, scripted.length - 1)];
 };

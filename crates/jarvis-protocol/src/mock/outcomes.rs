@@ -3,7 +3,7 @@
 //! instead of the core's answer. `cargo test` writes them as JSON fixtures
 //! under `fixtures/outcomes/`, named after the command's `type`.
 
-use crate::command::{Command, CommandOutcome, CoreStatus};
+use crate::command::{Command, CommandError, CommandOutcome, CoreStatus};
 use crate::ids::{ModelProfileId, NoticeId, PlanId, PluginId, SessionId};
 use crate::model::{ModelHealth, ModelProfile, ProfileKind};
 use crate::permission::UserDecision;
@@ -12,6 +12,7 @@ use crate::plugin::{
     PluginState, Widget, WidgetSlot,
 };
 use crate::settings::{AudioDevice, CoreSettings};
+use crate::shortcut::{ShortcutAction, ShortcutState, ShortcutStatus, Shortcuts};
 use crate::theme::Theme;
 use crate::voice::{ListenState, VoiceHealth, VoiceMode};
 
@@ -147,6 +148,44 @@ pub fn audio_devices() -> CommandOutcome {
     }
 }
 
+/// `shortcut.list`: the default keys, each one active (JAR-152).
+#[must_use]
+pub fn shortcut_list() -> CommandOutcome {
+    let keys = Shortcuts::default();
+    CommandOutcome::Shortcuts {
+        shortcuts: ShortcutAction::ALL
+            .into_iter()
+            .map(|action| ShortcutStatus {
+                action,
+                keys: keys.keys(action).to_owned(),
+                state: ShortcutState::Active,
+            })
+            .collect(),
+    }
+}
+
+/// `shortcut.set`, answered in order as the shell's `ShortcutService`
+/// answers « pause » given new keys three times (JAR-152): `J` alone types
+/// text, so it is invalid; `Ctrl+Espace` is held by « Jarvis »; then
+/// `Ctrl+Maj+J` is accepted (the last answer stands for any later call).
+#[must_use]
+pub fn shortcut_set() -> Vec<CommandOutcome> {
+    vec![
+        CommandOutcome::Rejected {
+            error: CommandError::ShortcutInvalid {
+                keys: "KeyJ".to_owned(),
+            },
+        },
+        CommandOutcome::Rejected {
+            error: CommandError::ShortcutInUse {
+                keys: "Control+Space".to_owned(),
+                action: ShortcutAction::Wake,
+            },
+        },
+        CommandOutcome::Accepted,
+    ]
+}
+
 /// Every scripted answer, by the `type` of the command it answers.
 /// `notice.dismiss` is accepted as the core accepts it (`jarvis-core`'s
 /// `status.rs`); the notice then closes by the core's `notice.closed`, which
@@ -194,7 +233,23 @@ pub fn all() -> Vec<(&'static str, CommandOutcome)> {
             Command::VoiceOutput { enabled: true }.name(),
             CommandOutcome::Accepted,
         ),
+        (Command::ShortcutList.name(), shortcut_list()),
     ]
+}
+
+/// Scripted answers given in order, one per call, by the `type` of the
+/// command they answer; the last one answers every later call. Written as
+/// a JSON array.
+#[must_use]
+pub fn sequences() -> Vec<(&'static str, Vec<CommandOutcome>)> {
+    vec![(
+        Command::ShortcutSet {
+            action: ShortcutAction::Pause,
+            keys: String::new(),
+        }
+        .name(),
+        shortcut_set(),
+    )]
 }
 
 #[cfg(test)]
@@ -212,5 +267,20 @@ mod tests {
             let json = serde_json::to_string_pretty(&outcome).unwrap();
             std::fs::write(dir.join(format!("{name}.json")), json + "\n").unwrap();
         }
+        for (name, outcomes) in super::sequences() {
+            let json = serde_json::to_string_pretty(&outcomes).unwrap();
+            std::fs::write(dir.join(format!("{name}.json")), json + "\n").unwrap();
+        }
+    }
+
+    /// A command answered both ways would have two fixtures of one name.
+    #[test]
+    fn a_command_is_scripted_once() {
+        let mut names: Vec<_> = super::all().into_iter().map(|(name, _)| name).collect();
+        names.extend(super::sequences().into_iter().map(|(name, _)| name));
+        let count = names.len();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), count);
     }
 }

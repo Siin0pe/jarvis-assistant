@@ -1,0 +1,27 @@
+[
+  {
+    "seq": 1,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "shortcuts.state",
+      "shortcuts": [
+        {
+          "action": "wake",
+          "keys": "Control+Space",
+          "state": "unavailable"
+        },
+        {
+          "action": "pause",
+          "keys": "Control+Shift+KeyP",
+          "state": "unavailable"
+        },
+        {
+          "action": "stop",
+          "keys": "Control+Shift+KeyS",
+          "state": "unavailable"
+        }
+      ]
+    }
+  }
+]

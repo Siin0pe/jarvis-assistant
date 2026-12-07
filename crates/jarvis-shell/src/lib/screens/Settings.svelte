@@ -1,11 +1,14 @@
 <script lang="ts">
   // The settings (JAR-136 frame, JAR-150 content): one entry per section, as
   // the mockup orders them. « Modèle et voix » holds the model choice and
-  // the voice (JAR-151); the other sections say which ticket brings them.
+  // the voice (JAR-151), « Écoute et mémoire » the listening commands
+  // (JAR-152); the memory column and the other sections say which ticket
+  // brings them.
   import type { Send } from "../bridge/send";
   import type { Navigator } from "../nav/navigator.svelte";
   import { SETTINGS_SECTIONS, type SettingsSection } from "../nav/screen";
   import Missing from "../settings/Missing.svelte";
+  import ListeningSection from "../settings/ListeningSection.svelte";
   import ModelSection from "../settings/ModelSection.svelte";
   import VoiceSection from "../settings/VoiceSection.svelte";
   import type { HudState } from "../stores/hud";
@@ -20,7 +23,7 @@
   }: { nav: Navigator; section: SettingsSection; hud: HudState; send: Send } = $props();
 </script>
 
-<Frame {nav} label={texts.nav.settings} title={texts.settings[section]} titleHidden={section === "model"}>
+<Frame {nav} label={texts.nav.settings} title={texts.settings[section]} titleHidden={section === "model" || section === "listening"}>
   {#snippet side()}
     {#each SETTINGS_SECTIONS as entry (entry)}
       <button
@@ -37,17 +40,33 @@
       <ModelSection {hud} {send} />
       <VoiceSection {hud} {send} />
     </div>
+  {:else if section === "listening"}
+    <div class="columns even">
+      <ListeningSection {hud} {send} />
+      <section aria-labelledby="memory-title">
+        <h2 id="memory-title" class="text-title">{texts.listening.memoryTitle}</h2>
+        <Missing text={texts.missing.memory} />
+      </section>
+    </div>
   {:else}
     <Missing text={texts.missing[section]} />
   {/if}
 </Frame>
 
 <style>
-  /* The mockup's two columns: the model, then the voice. */
+  /* The mockup's two columns: the model, then the voice; the listening, then the memory. */
   .columns {
     display: grid;
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
     gap: var(--space-56);
     align-content: start;
+  }
+
+  .columns.even {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  h2 {
+    margin: 0;
   }
 </style>

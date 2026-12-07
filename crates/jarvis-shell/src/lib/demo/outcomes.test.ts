@@ -16,4 +16,14 @@ describe("demoSend", () => {
       error: { code: "unavailable", command: "memory.list" },
     });
   });
+
+  it("gives a list's answers in order, then the last one to every later call", async () => {
+    const set = () => demoSend({ type: "shortcut.set", action: "pause", keys: "Control+Shift+KeyJ" });
+    const codes = [];
+    for (let i = 0; i < 4; i++) {
+      const outcome = await set();
+      codes.push(outcome.status === "rejected" ? outcome.error.code : outcome.status);
+    }
+    expect(codes).toEqual(["shortcut_invalid", "shortcut_in_use", "accepted", "accepted"]);
+  });
 });
