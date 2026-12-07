@@ -16,8 +16,10 @@ import OrbDemo from "./orb/OrbDemo.svelte";
 import OrbStatesDemo from "./orb/OrbStatesDemo.svelte";
 import ReducedDemo from "./ReducedDemo.svelte";
 import SettingsDemo from "./SettingsDemo.svelte";
+import SettingsListeningDemo from "./SettingsListeningDemo.svelte";
 import SettingsMissingDemo from "./SettingsMissingDemo.svelte";
 import SettingsVoiceDemo from "./SettingsVoiceDemo.svelte";
+import SettingsWaylandDemo from "./SettingsWaylandDemo.svelte";
 import TokensPage from "./TokensPage.svelte";
 
 /** Demo pages, by `?demo=` name. */
@@ -35,6 +37,9 @@ export const demoPages: Partial<Record<string, Component>> = {
   settings_missing: SettingsMissingDemo,
   // The voice column's settings changing (JAR-151).
   settings_voice: SettingsVoiceDemo,
+  // The listening commands, their keys and the automatic pause (JAR-152).
+  settings_listening: SettingsListeningDemo,
+  settings_listening_wayland: SettingsWaylandDemo,
   // The design tokens, in both themes (JAR-132).
   tokens: TokensPage,
   // The full screen on a replayed fixture: `&fixture=<name>` (JAR-143).

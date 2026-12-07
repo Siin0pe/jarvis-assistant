@@ -12,6 +12,7 @@ mod navigation;
 mod profiles;
 mod reduced;
 mod script;
+mod shortcuts;
 mod states;
 mod turns;
 mod voice_settings;
@@ -23,6 +24,7 @@ pub use idle::{idle_events, reminder_notice};
 pub use navigation::navigation;
 pub use profiles::profile_switch;
 pub use reduced::{bubble_states, notice_stack};
+pub use shortcuts::shortcuts_unavailable;
 pub use states::{
     core_states, listening, orb_cycle, paused, rest, speaking, telemetry, thinking, tool_turn,
 };
@@ -61,6 +63,7 @@ pub fn all() -> Vec<(&'static str, Vec<EventEnvelope>)> {
         ("notice_stack", notice_stack()),
         ("profile_switch", profile_switch()),
         ("voice_settings", voice_settings()),
+        ("shortcuts_unavailable", shortcuts_unavailable()),
     ]
 }
 

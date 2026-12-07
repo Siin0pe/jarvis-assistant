@@ -1,0 +1,20 @@
+{
+  "status": "shortcuts",
+  "shortcuts": [
+    {
+      "action": "wake",
+      "keys": "Control+Space",
+      "state": "active"
+    },
+    {
+      "action": "pause",
+      "keys": "Control+Shift+KeyP",
+      "state": "active"
+    },
+    {
+      "action": "stop",
+      "keys": "Control+Shift+KeyS",
+      "state": "active"
+    }
+  ]
+}

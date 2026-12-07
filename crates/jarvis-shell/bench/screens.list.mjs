@@ -266,4 +266,20 @@ export default [
     mockup: { board: "03-reglages.png", x: 0, y: 0, width: 1223, height: 764 },
     tickets: ["JAR-150"],
   },
+  {
+    name: "settings-listening",
+    title: "Réglages · Écoute et mémoire (?demo=settings_listening), face à la planche Réglages",
+    demo: "settings_listening",
+    t: 0,
+    mockup: { board: "03-reglages.png", x: 0, y: 1552, width: 1223, height: 764 },
+    tickets: ["JAR-152"],
+  },
+  {
+    // The shell under Wayland: each shortcut `unavailable` (JAR-108).
+    name: "settings-listening-wayland",
+    title: "Réglages · Écoute, raccourcis indisponibles sous Wayland (?demo=settings_listening_wayland)",
+    demo: "settings_listening_wayland",
+    t: 0,
+    tickets: ["JAR-152"],
+  },
 ];

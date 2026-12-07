@@ -4,7 +4,9 @@
   // from the standard profile to the light one; commands are answered by
   // `demoSend`. `?demo=settings_missing` opens « Fonctions », a section whose
   // core does not exist yet; `?demo=settings_voice` replays `voice_settings`,
-  // the voice column's settings changing (JAR-151). Dev only (JAR-150).
+  // the voice column's settings changing (JAR-151). `?demo=settings_listening`
+  // opens « Écoute et mémoire » at rest, `?demo=settings_listening_wayland`
+  // with the shortcuts the session cannot have (JAR-152). Dev only (JAR-150).
   import { onDestroy } from "svelte";
   import type { SettingsSection } from "../nav/screen";
   import { HudStore } from "../stores/hud.svelte";
