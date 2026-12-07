@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capabilities of the main window: the HUD sends its commands through the app's command `command` (JAR-138), and receives the core's events through the feed it opens with `subscribe` and acknowledges with `feed_ack` (JAR-137); « Réduire » finds the orb's window, shows it and hides this one, and a `ui.show` of the core while reduced shows and focuses this one (JAR-136), full screen (JAR-181).",
+  "description": "Capabilities of the main window: the HUD sends its commands through the app's command `command` (JAR-138), and receives the core's events through the feed it opens with `subscribe` and acknowledges with `feed_ack` (JAR-137); « Réduire » finds the orb's window, shows it and hides this one, and a `ui.show` of the core while reduced shows and focuses this one (JAR-136), full screen (JAR-181). A popup's link (a web search's source, JAR-161) opens in the system's browser, http and https only, with the default program.",
   "windows": ["main"],
   "permissions": [
     "allow-command",
@@ -11,6 +11,10 @@
     "core:window:allow-show",
     "core:window:allow-hide",
     "core:window:allow-set-focus",
-    "core:window:allow-set-simple-fullscreen"
+    "core:window:allow-set-simple-fullscreen",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [{ "url": "https://*" }, { "url": "http://*" }]
+    }
   ]
 }

@@ -1,0 +1,42 @@
+// @vitest-environment happy-dom
+// A link outside Jarvis (JAR-161): in the app the webview never follows it
+// and the system's browser opens it; in a browser it opens as usual. And
+// the shell's capability lets the opener open http(s) only.
+import { describe, expect, it, vi } from "vitest";
+import capability from "../../../src-tauri/capabilities/default.json";
+import { externalClick } from "./external";
+
+const click = () => new MouseEvent("click", { cancelable: true });
+
+describe("externalClick", () => {
+  it("hands the address to the system's browser in the app, and stops the webview", async () => {
+    const open = vi.fn(async () => {});
+    const event = click();
+    externalClick("https://brave.com/", open, () => true)(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(open).toHaveBeenCalledWith("https://brave.com/");
+  });
+
+  it("leaves the link to the browser outside the app", () => {
+    const open = vi.fn(async () => {});
+    const event = click();
+    externalClick("https://brave.com/", open, () => false)(event);
+    expect(event.defaultPrevented).toBe(false);
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("warns without the address when the shell refuses it", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    externalClick("https://secret.example/token", async () => Promise.reject(new Error("forbidden")), () => true)(click());
+    await vi.waitFor(() => expect(warn).toHaveBeenCalled());
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("secret.example");
+    warn.mockRestore();
+  });
+});
+
+describe("the main window's capability", () => {
+  it("lets the opener open http and https addresses only", () => {
+    const opener = capability.permissions.filter((p) => JSON.stringify(p).includes("opener:"));
+    expect(opener).toEqual([{ identifier: "opener:allow-open-url", allow: [{ url: "https://*" }, { url: "http://*" }] }]);
+  });
+});

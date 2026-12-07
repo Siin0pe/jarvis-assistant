@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AT_REST, ENTER, LEAVE, cubicBezier, frameMotion } from "./motion";
+import { AT_REST, ENTER, LEAVE, STAGGER, cubicBezier, frameMotion, rowMotion, rowsSettledAfterMs } from "./motion";
 
 describe("cubicBezier", () => {
   it("is linear for the diagonal curve", () => {
@@ -61,5 +61,26 @@ describe("frameMotion", () => {
   it("does not move with reduced motion", () => {
     expect(frameMotion(open, 1_000, true)).toBe(AT_REST);
     expect(frameMotion(closed, 5_000, true).present).toBe(false);
+  });
+});
+
+describe("rowMotion", () => {
+  it("waits for each row's turn, then plays the entry", () => {
+    // `PopupWeb`: the first row at 0.6 s, then every 0.3 s.
+    expect(rowMotion(0, STAGGER.firstMs - 1, false)).toMatchObject({ opacity: 0, offsetPx: ENTER.offsetPx, moving: true });
+    expect(rowMotion(1, 900, false).opacity).toBe(0);
+    expect(rowMotion(1, 900 + ENTER.durationMs / 2, false).opacity).toBeGreaterThan(0);
+    expect(rowMotion(3, 1_500 + ENTER.durationMs, false)).toBe(AT_REST);
+  });
+
+  it("is at rest at once with reduced motion", () => {
+    expect(rowMotion(3, 0, true)).toBe(AT_REST);
+  });
+
+  it("says when the whole list is in", () => {
+    expect(rowsSettledAfterMs(0)).toBe(0);
+    expect(rowsSettledAfterMs(4)).toBe(2_200);
+    expect(rowMotion(3, rowsSettledAfterMs(4), false)).toBe(AT_REST);
+    expect(rowMotion(3, rowsSettledAfterMs(4) - 1, false).moving).toBe(true);
   });
 });

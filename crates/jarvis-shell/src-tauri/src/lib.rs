@@ -40,6 +40,9 @@ pub fn builder(feeds: Feeds) -> tauri::Builder<tauri::Wry> {
             bridge::subscribe,
             bridge::feed_ack
         ])
+        // Opens a popup's links in the system's browser (JAR-161); the main
+        // window's capability scopes it to http(s).
+        .plugin(tauri_plugin_opener::init())
         .on_window_event(|window, event| {
             if matches!(event, tauri::WindowEvent::Destroyed)
                 && let Some(feeds) = window.try_state::<Feeds>()

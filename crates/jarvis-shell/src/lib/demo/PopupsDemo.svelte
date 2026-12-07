@@ -3,15 +3,26 @@
   // its mockup places it (JAR-160). Stopped at `&t=`, it opens at 0.3 s and
   // closes at 3 s (`POPUP_TIMELINE`), so the bench draws both in one GIF;
   // running, it opens once and the close button or Escape closes it, and
-  // « Rouvrir » opens it again. Dev only.
+  // « Rouvrir » opens it again. The web search (JAR-161) shows its content
+  // and follows a longer timeline (`WEB_TIMELINE`): stopped, it points at
+  // each citation in turn before closing. Dev only.
   import { onDestroy } from "svelte";
   import { prefersReducedMotion } from "svelte/motion";
   import PopupFrame from "../popups/PopupFrame.svelte";
-  import { frameMotion, type PopupTimes } from "../popups/motion";
+  import { frameMotion, rowsSettledAfterMs, type PopupTimes } from "../popups/motion";
+  import WebSearchPopup from "../popups/web/WebSearchPopup.svelte";
   import Button from "../ui/Button.svelte";
   import OrbWindow from "../windows/OrbWindow.svelte";
   import { parseDemoParams } from "./params";
-  import { POPUP_TIMELINE, popupSamples, type PopupSample, type PopupSurface } from "./popups";
+  import {
+    POPUP_TIMELINE,
+    WEB_TIMELINE,
+    pointedAt,
+    popupSamples,
+    webSample,
+    type PopupSample,
+    type PopupSurface,
+  } from "./popups";
   import { ReplayClock } from "./replay";
 
   /** At most 30 frames a second (§ 6.5); 1 ms early still counts as on time. */
@@ -23,12 +34,19 @@
   const frozen = params?.atMs != null;
   const clock = new ReplayClock(0, params?.atMs ?? null, params?.speed ?? 1);
 
+  const timeline = surface === "web" ? WEB_TIMELINE : POPUP_TIMELINE;
   let times: PopupTimes = $state({
-    openedAtMs: POPUP_TIMELINE.openAtMs,
-    closedAtMs: frozen ? POPUP_TIMELINE.closeAtMs : null,
+    openedAtMs: timeline.openAtMs,
+    closedAtMs: frozen ? timeline.closeAtMs : null,
   });
   let now = $state(clock.now());
   const motion = $derived(frameMotion(times, now, prefersReducedMotion.current));
+  const elapsedMs = $derived(now - times.openedAtMs);
+  /** Still drawing: the frame moves, or the web sources are still coming in. */
+  const moving = $derived(
+    motion.moving ||
+      (surface === "web" && !prefersReducedMotion.current && elapsedMs < rowsSettledAfterMs(webSample.sources.length)),
+  );
 
   let frame: number | null = null;
   let wait: ReturnType<typeof setTimeout> | null = null;
@@ -48,7 +66,7 @@
         last = time;
         now = clock.now();
       }
-      if (motion.moving || last !== time) frame = requestAnimationFrame(step);
+      if (moving || last !== time) frame = requestAnimationFrame(step);
     };
     frame = requestAnimationFrame(step);
   }
@@ -72,7 +90,15 @@
 </script>
 
 <div class="desktop">
-  {#if motion.present}
+  {#if motion.present && surface === "web"}
+    <WebSearchPopup
+      data={webSample}
+      {motion}
+      {elapsedMs}
+      emphasis={frozen ? pointedAt(now) : null}
+      onclose={close}
+    />
+  {:else if motion.present}
     <PopupFrame
       placement={sample.placement}
       width={sample.width}

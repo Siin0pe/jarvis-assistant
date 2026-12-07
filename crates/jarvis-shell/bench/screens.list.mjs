@@ -44,14 +44,26 @@ export default [
   // The popup frame of each surface (JAR-160), at rest (opened at 0.3 s,
   // entered by 1 s), beside its mockup; the content comes with JAR-161 to
   // JAR-163. Two GIFs show the open and the close, modal and not.
+  // The web search popup (JAR-161): at rest once its sources are in
+  // (2.5 s), then with the second citation pointed at, its source put
+  // forward; the GIF runs its whole timeline (`WEB_TIMELINE`): the entry,
+  // the sources one after another, each citation pointed at, the close.
   {
     name: "popup-web",
-    title: "Cadre de popup, au centre : recherche web (?demo=popup_web)",
+    title: "Recherche web : réponse et sources (?demo=popup_web)",
     demo: "popup_web",
-    t: 1500,
+    t: 2600,
     mockup: { board: "05-popups-web-ecran-fichiers.png", x: 0, y: 0, width: 1223, height: 764 },
-    animation: { fromMs: 0, durationMs: 3600, fps: 20 },
-    tickets: ["JAR-160"],
+    animation: { fromMs: 0, durationMs: 6000, fps: 15 },
+    tickets: ["JAR-160", "JAR-161"],
+  },
+  {
+    name: "popup-web-cite",
+    title: "Recherche web : un renvoi pointé met sa source en avant (?demo=popup_web)",
+    demo: "popup_web",
+    t: 3600,
+    mockup: { board: "05-popups-web-ecran-fichiers.png", x: 0, y: 0, width: 1223, height: 764 },
+    tickets: ["JAR-161"],
   },
   {
     name: "popup-screen",

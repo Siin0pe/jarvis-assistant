@@ -97,3 +97,23 @@ export function cubicBezier(x1: number, y1: number, x2: number, y2: number): (t:
     return at(y1, y2, s);
   };
 }
+
+/**
+ * The rows of a popup's list come in one after another (`PopupWeb`'s
+ * sources: the first 0.6 s after the popup opened, then every 0.3 s), each
+ * with the frame's entry.
+ */
+export const STAGGER = Object.freeze({ firstMs: 600, stepMs: 300 });
+
+/**
+ * Row `index`'s motion, `elapsedMs` after its popup opened: transparent and
+ * lower until its turn, then the entry. With `reducedMotion`, at rest.
+ */
+export function rowMotion(index: number, elapsedMs: number, reducedMotion: boolean): FrameMotion {
+  return entry(elapsedMs - (STAGGER.firstMs + STAGGER.stepMs * index), reducedMotion);
+}
+
+/** How long after its popup opened a list of `count` rows is all in place. */
+export function rowsSettledAfterMs(count: number): number {
+  return count === 0 ? 0 : STAGGER.firstMs + STAGGER.stepMs * (count - 1) + ENTER.durationMs;
+}

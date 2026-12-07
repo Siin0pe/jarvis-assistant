@@ -152,6 +152,25 @@ export const texts = {
   popups: {
     /** The frame's close button, read by a screen reader (the glyph is ×). */
     close: "Fermer",
+    web: {
+      /** The heading: « Jarvis a trouvé quatre sources ». */
+      found: (count: number) =>
+        `Jarvis a trouvé ${count === 1 ? "une source" : `${frenchNumber(count)} sources`}`,
+      sources: "Sources",
+      /** Under « Sources »: what was sent to the search service. */
+      query: (query: string) => `Recherche : ${query}`,
+      /** In place of the site, for a page the answer does not rest on. */
+      notOpened: "Trouvé, pas ouvert",
+      /** A citation's name for a screen reader: « Source 1 : Brave Search API… ». */
+      cite: (number: number, title: string) => `Source ${number} : ${title}`,
+      /** A source whose address is not a web page: shown, not linked. */
+      noLink: "adresse non ouvrable",
+      /** The answer cites a source the list does not have. */
+      unknownCite: (number: number) => `Source ${number} introuvable`,
+      /** JAR-169's `only_query_sent`. */
+      privacy:
+        "Seule la recherche est sortie de cet ordinateur, vers le service de recherche. La réponse a été écrite en local.",
+    },
   },
   /** The reduced window's status bubble (JAR-148): what Jarvis is doing. */
   bubble: {
@@ -601,3 +620,8 @@ export const panelTexts = {
     caption: (n: number) => (n === 1 ? "1 page lue pour cette réponse" : `${n} pages lues pour cette réponse`),
   },
 } as const;
+/** « deux » to « dix », as the mockups write a count; digits past ten. */
+function frenchNumber(count: number): string {
+  const words = ["zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix"];
+  return words[count] ?? String(count);
+}

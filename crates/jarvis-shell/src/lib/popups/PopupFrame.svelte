@@ -42,10 +42,19 @@
     motion: FrameMotion;
     /** The close button or Escape: the owner plays the leave, then unmounts. */
     onclose: () => void;
+    /** Drawn before the heading (`PopupWeb`'s small core). */
+    badge?: Snippet;
+    /**
+     * A panel beside the content, at the center only (`PopupWeb`'s
+     * « Sources »): it takes its own heading, the close button and the
+     * privacy line, as the mockup draws them.
+     */
+    aside?: { title: string; subtitle?: string; content: Snippet };
     children: Snippet;
   }
 
-  let { placement, width = 440, title, subtitle, privacy, motion, onclose, children }: Props = $props();
+  let { placement, width = 440, title, subtitle, privacy, motion, onclose, badge, aside, children }: Props = $props();
+  const split = $derived(placement === "center" && aside !== undefined);
   const id = $props.id();
 
   /**
@@ -86,8 +95,33 @@
 
 </script>
 
+{#snippet close()}
+  <button type="button" class="close" aria-label={texts.popups.close} onclick={onclose}>
+    <span aria-hidden="true">×</span>
+  </button>
+{/snippet}
+
+{#snippet privacyLine()}
+  {#if privacy}
+    <p id="{id}-privacy" class="privacy">{privacy}</p>
+  {/if}
+{/snippet}
+
+{#snippet heading()}
+  <div class="heading">
+    <div class="title">
+      {@render badge?.()}
+      <h2 id="{id}-title" tabindex="-1">{title}</h2>
+    </div>
+    {#if subtitle}
+      <p class="subtitle">{subtitle}</p>
+    {/if}
+  </div>
+{/snippet}
+
 <dialog
   class="popup {placement}"
+  class:split
   aria-labelledby="{id}-title"
   aria-describedby={privacy ? `${id}-privacy` : undefined}
   style:--popup-opacity={motion.opacity}
@@ -97,25 +131,38 @@
   {onkeydown}
   {oncancel}
 >
-  {#if placement === "side"}
-    <Corners />
-  {/if}
-  <header>
-    <div class="heading">
-      <h2 id="{id}-title" tabindex="-1">{title}</h2>
-      {#if subtitle}
-        <p class="subtitle">{subtitle}</p>
+  {#if split && aside}
+    <section class="main">
+      <header>{@render heading()}</header>
+      <div class="body">
+        {@render children()}
+      </div>
+    </section>
+    <section class="aside" aria-labelledby="{id}-aside">
+      <header class="aside-head">
+        <h3 id="{id}-aside">{aside.title}</h3>
+        {@render close()}
+      </header>
+      {#if aside.subtitle}
+        <p class="subtitle">{aside.subtitle}</p>
       {/if}
+      <div class="body">
+        {@render aside.content()}
+      </div>
+      {@render privacyLine()}
+    </section>
+  {:else}
+    {#if placement === "side"}
+      <Corners />
+    {/if}
+    <header>
+      {@render heading()}
+      {@render close()}
+    </header>
+    <div class="body">
+      {@render children()}
     </div>
-    <button type="button" class="close" aria-label={texts.popups.close} onclick={onclose}>
-      <span aria-hidden="true">×</span>
-    </button>
-  </header>
-  <div class="body">
-    {@render children()}
-  </div>
-  {#if privacy}
-    <p id="{id}-privacy" class="privacy">{privacy}</p>
+    {@render privacyLine()}
   {/if}
 </dialog>
 
@@ -180,10 +227,81 @@
     background: var(--color-scrim);
   }
 
+  /*
+   * `PopupWeb`: two panels side by side, 700 and 476 px of 1200 with 24 px
+   * between, each on its own ground; the dialog itself draws nothing.
+   */
+  .center.split {
+    display: grid;
+    grid-template-columns: minmax(0, 700fr) minmax(0, 476fr);
+    gap: var(--space-24);
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .center.split[open] {
+    display: grid;
+  }
+
+  .main,
+  .aside {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    border-radius: var(--radius);
+  }
+
+  .main {
+    gap: var(--space-28);
+    padding: var(--space-36) var(--space-44);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-popup);
+  }
+
+  .aside {
+    padding: var(--space-28) 30px;
+    background: var(--color-surface-raised);
+    box-shadow: var(--shadow-popup);
+  }
+
+  /* `PopupWeb`'s « Jarvis a trouvé quatre sources », beside its small core. */
+  .main h2 {
+    font-size: var(--text-section);
+  }
+
+  .aside h3 {
+    margin: 0;
+    font-size: var(--text-heading);
+    font-weight: var(--weight-semibold);
+  }
+
+  .aside-head {
+    align-items: center;
+  }
+
+  .aside .subtitle {
+    margin-top: var(--space-6);
+  }
+
+  .aside .body {
+    margin-top: var(--space-18);
+  }
+
+  .aside .privacy {
+    padding-top: var(--space-18);
+  }
+
   header {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
+    gap: var(--space-16);
+  }
+
+  .title {
+    display: flex;
+    align-items: center;
     gap: var(--space-16);
   }
 
