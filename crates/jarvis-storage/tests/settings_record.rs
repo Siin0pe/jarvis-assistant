@@ -12,6 +12,10 @@ use jarvis_storage::{Config, ConfigStore};
 const WRITTEN: &str = "# My Jarvis\n\n[settings]\n# Answers in English.\nlanguage = \"en\"\n\
                        # Quick to give up.\nidleTimeoutMs = 5000\n";
 
+#[expect(
+    clippy::unwrap_used,
+    reason = "test helper: a file the test wrote must read back"
+)]
 fn read(path: &Path) -> String {
     std::fs::read_to_string(path).unwrap()
 }
