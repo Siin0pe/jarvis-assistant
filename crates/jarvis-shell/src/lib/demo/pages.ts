@@ -15,6 +15,8 @@ import { popupSamples } from "./popups";
 import OrbDemo from "./orb/OrbDemo.svelte";
 import OrbStatesDemo from "./orb/OrbStatesDemo.svelte";
 import ReducedDemo from "./ReducedDemo.svelte";
+import SettingsDemo from "./SettingsDemo.svelte";
+import SettingsMissingDemo from "./SettingsMissingDemo.svelte";
 import TokensPage from "./TokensPage.svelte";
 
 /** Demo pages, by `?demo=` name. */
@@ -27,6 +29,9 @@ export const demoPages: Partial<Record<string, Component>> = {
   orb: OrbDemo,
   // Its six states side by side, as the mockup's frame (JAR-146).
   orbs: OrbStatesDemo,
+  // The settings: a model switch, and a section waiting for its core (JAR-150).
+  settings: SettingsDemo,
+  settings_missing: SettingsMissingDemo,
   // The design tokens, in both themes (JAR-132).
   tokens: TokensPage,
   // The full screen on a replayed fixture: `&fixture=<name>` (JAR-143).

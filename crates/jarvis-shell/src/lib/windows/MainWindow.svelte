@@ -2,10 +2,10 @@
   // The main window (JAR-136): one of four screens, moved by the user and
   // by the core's `ui.show`; Escape reduces the full screen.
   import { type Snippet, untrack } from "svelte";
+  import { send as coreSend, type Send } from "../bridge/send";
   import { Navigator } from "../nav/navigator.svelte";
   import type { Screen } from "../nav/screen";
-  import type { HudView } from "../protocol/HudView";
-  import type { Since } from "../stores/hud";
+  import { initialState, type HudState } from "../stores/hud";
   import type { HudStore } from "../stores/hud.svelte";
   import Fullscreen from "../screens/Fullscreen.svelte";
   import History from "../screens/History.svelte";
@@ -13,18 +13,17 @@
   import Settings from "../screens/Settings.svelte";
   import { texts } from "../texts";
   import type { WindowSwitch } from "./switch";
-  import type { Send } from "../bridge/send";
 
   let {
-    view,
+    hud,
     windows,
     screen,
     children,
     store = null,
-    send,
+    send = coreSend,
   }: {
-    /** The core's last `ui.show`; `null` until the core asks for one. */
-    view: Since<HudView> | null;
+    /** What the core said, the last `ui.show` included; the store's state when not given. */
+    hud?: HudState;
     /** Carries the moves to the reduced window. */
     windows: WindowSwitch;
     /** The screen shown first; the full screen when not given. */
@@ -37,6 +36,10 @@
     send?: Send;
   } = $props();
 
+  // Before the bridge feeds a store, the screens show a core that said nothing yet.
+  const empty = initialState();
+  const state = $derived(hud ?? store?.state ?? empty);
+
   // The first screen is read once: later moves belong to the navigator.
   const nav = new Navigator(
     untrack(() => windows),
@@ -45,7 +48,7 @@
 
   // Runs again on a new `ui.show` only: `follow` reads the screen too.
   $effect(() => {
-    const shown = view;
+    const shown = state.view;
     untrack(() => void nav.follow(shown));
   });
 
@@ -60,7 +63,7 @@
 {#if nav.screen.name === "fullscreen"}
   <Fullscreen {nav} {store} {send} {children} />
 {:else if nav.screen.name === "settings"}
-  <Settings {nav} section={nav.screen.section} />
+  <Settings {nav} section={nav.screen.section} hud={state} {send} />
 {:else if nav.screen.name === "history"}
   <History {nav} />
 {:else}

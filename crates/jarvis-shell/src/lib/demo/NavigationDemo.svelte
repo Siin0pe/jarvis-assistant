@@ -10,6 +10,7 @@
   import OrbWindow from "../windows/OrbWindow.svelte";
   import type { WindowSwitch } from "../windows/switch";
   import { replayFixture } from "./fixtureReplay";
+  import { demoSend } from "./outcomes";
   import { parseDemoParams } from "./params";
 
   let reduced = $state(false);
@@ -37,7 +38,7 @@
 
 {#if store !== null}
   <div class="main" class:hidden={reduced}>
-    <MainWindow view={store.state.view} {windows} {screen} {store} />
+    <MainWindow {store} send={demoSend} {windows} {screen} />
   </div>
   {#if reduced}
     <div class="desktop">

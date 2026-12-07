@@ -41,19 +41,24 @@ pub fn at_rest() -> CoreStatus {
     }
 }
 
-/// `profile.list`: the profile of `docs/setup.md`'s example, active.
+/// `profile.list`: the standard profile of `docs/setup.md`'s example,
+/// active, and a light one beside it (the settings' two cards, JAR-150).
 #[must_use]
 pub fn profile_list() -> CommandOutcome {
+    let profile = |name: &str, kind, model: &str| ModelProfile {
+        name: ModelProfileId::new(name),
+        kind,
+        base_url: "http://127.0.0.1:8080".to_owned(),
+        model: model.to_owned(),
+        mmproj: None,
+        ctx_size: 32_768,
+        local: true,
+    };
     CommandOutcome::Profiles {
-        profiles: vec![ModelProfile {
-            name: ModelProfileId::new("standard"),
-            kind: ProfileKind::Standard,
-            base_url: "http://127.0.0.1:8080".to_owned(),
-            model: "Qwen3.8-27B-Q4_K_M.gguf".to_owned(),
-            mmproj: None,
-            ctx_size: 32_768,
-            local: true,
-        }],
+        profiles: vec![
+            profile("standard", ProfileKind::Standard, "Qwen3.8-27B-Q4_K_M.gguf"),
+            profile("light", ProfileKind::Light, "Qwen3.8-8B-Q4_K_M.gguf"),
+        ],
         active: ModelProfileId::new("standard"),
     }
 }
@@ -107,6 +112,13 @@ pub fn plugin_list() -> CommandOutcome {
     }
 }
 
+/// `profile.select`: accepted; the switch itself is reported by events
+/// (`mock::scenarios::profile_switch`).
+#[must_use]
+pub fn profile_select() -> CommandOutcome {
+    CommandOutcome::Accepted
+}
+
 /// Every scripted answer, by the `type` of the command it answers.
 /// `notice.dismiss` is accepted as the core accepts it (`jarvis-core`'s
 /// `status.rs`); the notice then closes by the core's `notice.closed`, which
@@ -134,6 +146,13 @@ pub fn all() -> Vec<(&'static str, CommandOutcome)> {
             CommandOutcome::Accepted,
         ),
         (Command::PluginList.name(), plugin_list()),
+        (
+            Command::ProfileSelect {
+                profile: ModelProfileId::new("light"),
+            }
+            .name(),
+            profile_select(),
+        ),
     ]
 }
 

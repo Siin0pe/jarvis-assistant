@@ -91,11 +91,13 @@
 {:else if label === ORB_WINDOW}
   <OrbWindow
     {fit}
+    store={live}
+    {send}
     onopen={() =>
       windows.restore().catch((e: unknown) => console.error("the main window could not be shown", e))}
   />
 {:else}
-  <MainWindow view={live?.state.view ?? null} {windows} store={live}>
+  <MainWindow store={live} {send} {windows}>
     <!-- Until the full screen's own parts (JAR-145), it shows the bridge's
          live page and its first journey (JAR-137, JAR-141). -->
     {#if live !== null}

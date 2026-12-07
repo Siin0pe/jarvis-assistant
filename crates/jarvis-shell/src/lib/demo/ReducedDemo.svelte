@@ -50,7 +50,7 @@
 {#if store !== null && page !== undefined}
   {#if page.fullscreen}
     <div class="main">
-      <MainWindow view={null} {windows} {store} send={demoSend} />
+      <MainWindow {windows} {store} send={demoSend} />
     </div>
   {:else}
     <div class="desktop">

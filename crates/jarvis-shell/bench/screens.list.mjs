@@ -228,4 +228,31 @@ export default [
     t: 600,
     tickets: ["JAR-148"],
   },
+  {
+    name: "settings-model",
+    title: "Réglages · Modèle et voix (?demo=settings), face à la planche Réglages",
+    demo: "settings",
+    t: 0,
+    mockup: { board: "03-reglages.png", x: 0, y: 776, width: 1223, height: 764 },
+    tickets: ["JAR-150"],
+  },
+  {
+    // A switch from Standard to Léger: the server restarts (`model.health`),
+    // the graphics memory follows `telemetry.tick`, then `profile.changed`
+    // moves « Actif ».
+    name: "settings-switch",
+    title: "Réglages · changement de profil, le modèle redémarre (?demo=settings)",
+    demo: "settings",
+    t: 2000,
+    animation: { fromMs: 500, durationMs: 5000, fps: 15 },
+    tickets: ["JAR-150"],
+  },
+  {
+    name: "settings-missing",
+    title: "Réglages · Fonctions, une section sans cœur encore (?demo=settings_missing)",
+    demo: "settings_missing",
+    t: 0,
+    mockup: { board: "03-reglages.png", x: 0, y: 0, width: 1223, height: 764 },
+    tickets: ["JAR-150"],
+  },
 ];

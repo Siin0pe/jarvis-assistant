@@ -72,7 +72,7 @@
     <div role="status">
       {#if line !== null}
         <p class="model {line.tone}">
-          {texts.model[line.state]}{#if line.percent !== null}<span class="num" aria-hidden="true"
+          {texts.modelState[line.state]}{#if line.percent !== null}<span class="num" aria-hidden="true"
               >&nbsp;{line.percent}&nbsp;%</span
             >{/if}
           {#if line.reason !== null}<span class="reason">{line.reason}</span>{/if}
