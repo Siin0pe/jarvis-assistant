@@ -11,6 +11,7 @@ import { apply, initialState, type HudState, type TurnView } from "../../stores/
 import { find, render } from "../../ui/test/mount";
 import Answer from "./Answer.svelte";
 import Composer from "./Composer.svelte";
+import { FULL_SIZE_CHARS, answerSize } from "./size";
 import { liveState } from "./test/live.svelte";
 
 /** The state at `atMs` after a fixture's first event, and a clock stopped there. */
@@ -90,6 +91,31 @@ describe("the answer", () => {
     const status = find(render(Answer, { turn: turnOf(state), clock }), "[role=status]");
     expect(status.textContent).toBe("Le modèle s'est arrêté. Redémarrage en cours.");
     expect(status.classList.contains("failed")).toBe(true);
+  });
+
+  it("writes a short answer at the mockup's size", async () => {
+    const { state, clock } = await replay("answer_stream", 10_000);
+    const root = render(Answer, { turn: turnOf(state), clock });
+    expect(find(root, ".answer").classList.contains("compact")).toBe(false);
+  });
+
+  it("writes a long answer smaller, and it stays reachable by the keyboard", async () => {
+    const { state, clock } = await replay("long_answer", 60_000);
+    expect(turnOf(state).text.length).toBeGreaterThan(FULL_SIZE_CHARS);
+    const root = render(Answer, { turn: turnOf(state), clock });
+    const answer = find(root, ".answer");
+    expect(answer.classList.contains("compact")).toBe(true);
+    expect(answer.tabIndex).toBe(0);
+  });
+
+  it("chooses the size on the words received, not on the words shown yet", async () => {
+    // 2.6 s into `long_answer`: past the mockup's two lines received, far
+    // fewer shown, 90 ms apart from 1.2 s.
+    const { state, clock } = await replay("long_answer", 2_600);
+    const root = render(Answer, { turn: turnOf(state), clock });
+    expect(answerText(root).length).toBeLessThan(FULL_SIZE_CHARS);
+    expect(answerSize(turnOf(state).answer.words)).toBe("compact");
+    expect(find(root, ".answer").classList.contains("compact")).toBe(true);
   });
 
   it("shows Markdown as plain text, never as markup", () => {
