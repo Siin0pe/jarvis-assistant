@@ -61,11 +61,10 @@ describe("RadioCard", () => {
     expect(onchange).toHaveBeenCalledTimes(1);
   });
 
-  it("shows as chosen when the group holds its value", () => {
-    const chosen = find(render(RadioCard, { name: "m", value: "standard", group: "standard", title: "Standard" }), "label");
-    const other = find(render(RadioCard, { name: "n", value: "light", group: "standard", title: "Léger" }), "label");
-    expect([chosen.classList.contains("chosen"), other.classList.contains("chosen")]).toEqual([true, false]);
-    expect(find<HTMLInputElement>(chosen, "input").checked).toBe(true);
+  it("is checked when the group holds its value", () => {
+    const chosen = find<HTMLInputElement>(render(RadioCard, { name: "m", value: "standard", group: "standard", title: "Standard" }), "input");
+    const other = find<HTMLInputElement>(render(RadioCard, { name: "n", value: "light", group: "standard", title: "Léger" }), "input");
+    expect([chosen.checked, other.checked]).toEqual([true, false]);
   });
 });
 
@@ -115,6 +114,19 @@ describe("TextField", () => {
     expect(input.type).toBe("search");
     expect(input.labels?.[0]?.textContent).toBe("Chercher dans l'historique");
     expect(input.hasAttribute("aria-invalid")).toBe(false);
+  });
+
+  it("keeps the id and the description a setting row gives it, and adds its error", () => {
+    const help = document.createElement("p");
+    help.id = "row-help";
+    document.body.append(help);
+    const input = find<HTMLInputElement>(
+      render(TextField, { label: "Destinataire", id: "row", "aria-describedby": "row-help", error: "Adresse incomplète." }),
+      "input",
+    );
+    expect(input.id).toBe("row");
+    expect(input.getAttribute("aria-describedby")).toBe("row-help row-error");
+    expect(find(document, "#row-error").textContent).toBe("Adresse incomplète.");
   });
 
   it("ties its error message to the field", () => {

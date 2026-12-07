@@ -79,4 +79,11 @@
     border-color: var(--color-line-faint);
     background: transparent;
   }
+
+  /* Still the selected one, greyed: filled and chamfered as the disabled button. */
+  .selected:disabled::before {
+    border-color: transparent;
+    background: var(--color-line);
+    clip-path: var(--clip-chamfer-sm);
+  }
 </style>

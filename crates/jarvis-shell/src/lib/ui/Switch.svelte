@@ -42,7 +42,16 @@
     transition: transform var(--duration-switch) var(--ease-out);
   }
 
-  .switch:hover {
+  /*
+   * The off track's own ring, in the muted text color (4.5:1 on every surface):
+   * the mockup's track alone reads at 1.6:1 in the light theme, under WCAG
+   * 1.4.11's 3:1 for a control.
+   */
+  .switch:not(:checked) {
+    box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-text-muted);
+  }
+
+  .switch:not(:disabled):hover {
     background: var(--color-line-strong);
     box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-accent);
   }
@@ -55,7 +64,7 @@
     transform: translateX(calc(var(--switch-width) - var(--control-size) - 2 * var(--switch-inset)));
   }
 
-  .switch:checked:hover {
+  .switch:checked:not(:disabled):hover {
     background: var(--color-text);
   }
 

@@ -93,6 +93,12 @@ describe("ProgressBar", () => {
     expect(find<HTMLElement>(over, ".fill").style.width).toBe("100%");
   });
 
+  it("shows a share that is not a number as an unknown end, never a full bar", () => {
+    const bar = find(render(ProgressBar, { label: "Téléchargement", value: Number.NaN }), '[role="progressbar"]');
+    expect(bar.hasAttribute("aria-valuenow")).toBe(false);
+    expect(find(bar, ".fill").classList).toContain("indeterminate");
+  });
+
   it("has no value when the end is unknown, and says it is under way", () => {
     const bar = find(render(ProgressBar, { label: "Vérification" }), '[role="progressbar"]');
     expect(bar.hasAttribute("aria-valuenow")).toBe(false);

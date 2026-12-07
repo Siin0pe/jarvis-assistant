@@ -13,8 +13,9 @@
 
   let { value, label, valueText }: Props = $props();
 
-  // A share outside 0..1 (a size that grew) is shown at the nearest end.
-  const share = $derived(value === undefined ? undefined : Math.min(1, Math.max(0, value)));
+  // A share outside 0..1 (a size that grew) is shown at the nearest end; one
+  // that is not a number (0 of an unknown 0) is an unknown end.
+  const share = $derived(value === undefined || !Number.isFinite(value) ? undefined : Math.min(1, Math.max(0, value)));
   const percent = $derived(share === undefined ? undefined : Math.round(share * 100));
 </script>
 

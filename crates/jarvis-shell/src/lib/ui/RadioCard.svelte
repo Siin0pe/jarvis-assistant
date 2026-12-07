@@ -21,7 +21,7 @@
   const descriptionId = $props.id();
 </script>
 
-<label class="card" class:chosen={group === value} class:disabled>
+<label class="card" class:disabled>
   <input
     type="radio"
     {name}
@@ -51,13 +51,16 @@
     cursor: pointer;
   }
 
-  .card:hover {
+  .card:not(.disabled):hover {
     border-color: var(--color-line-strong);
   }
 
-  /* The chosen card: a 2 px border in the text color, the second pixel inside. */
-  .chosen,
-  .chosen:hover {
+  /*
+   * The chosen card: a 2 px border in the text color, the second pixel inside.
+   * Read from the radio itself, so a screen that passes `group` without
+   * binding it never shows two chosen cards while the core answers.
+   */
+  .card:has(input:checked) {
     border-color: var(--color-text);
     box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-text);
   }

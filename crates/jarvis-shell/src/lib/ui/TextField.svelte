@@ -12,21 +12,27 @@
     error?: string;
   }
 
-  let { type = "text", value = $bindable(""), label, showLabel = false, error, ...rest }: Props = $props();
-  const id = $props.id();
+  let {
+    type = "text",
+    value = $bindable(""),
+    label,
+    showLabel = false,
+    error,
+    id: givenId,
+    "aria-describedby": describedBy,
+    ...rest
+  }: Props = $props();
+  const ownId = $props.id();
+  // A setting row hands its own id and help: they are kept, the error added.
+  const id = $derived(givenId ?? ownId);
+  const errorId = $derived(`${id}-error`);
+  const describers = $derived([describedBy, error ? errorId : undefined].filter(Boolean).join(" ") || undefined);
 </script>
 
 <div class="field">
   <label for={id} class:visually-hidden={!showLabel}>{label}</label>
-  <input
-    {id}
-    {type}
-    aria-invalid={error ? true : undefined}
-    aria-describedby={error ? `${id}-error` : undefined}
-    bind:value
-    {...rest}
-  />
-  {#if error}<p id="{id}-error" class="error">{error}</p>{/if}
+  <input {...rest} {id} {type} aria-invalid={error ? true : undefined} aria-describedby={describers} bind:value />
+  {#if error}<p id={errorId} class="error">{error}</p>{/if}
 </div>
 
 <style>
