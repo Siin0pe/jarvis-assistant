@@ -21,6 +21,12 @@ jarvis-models.workspace = true
 # swapped by a voice change (JAR-99).
 arc-swap.workspace = true
 sherpa-onnx.workspace = true
+# Kyutai's Pocket TTS, vendored (ADR-0042), the voice of French and English
+# (JAR-128), on xn's tensors at the version its `ptts` takes; its errors are
+# `anyhow`'s.
+pocket-tts.workspace = true
+xn = "0.2.11"
+anyhow.workspace = true
 thiserror.workspace = true
 # The `VoiceLink` port is an async trait (JAR-110).
 async-trait.workspace = true

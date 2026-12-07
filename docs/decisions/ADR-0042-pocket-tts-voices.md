@@ -98,6 +98,17 @@ JAR-86 had rejected Pocket TTS because sherpa-onnx 2.0.3 runs it slower than rea
 - **Changing a voice** is now a choice among Kyutai's predefined voices of the same model. Cloning a new voice from a recording needs the gated weights and their terms: it is not part of this decision.
 - **ADR-0032's rules on threads and `min_sentence_chars`** were measured with VITS. Pocket's engine runs 4 threads of its own, generation and decoding on two more; JAR-99 measures them again in `jarvis-voice`.
 
+## The engine in `jarvis-voice` (JAR-128, 2026-12-07)
+
+- The Pocket engine is built: `tts/engine/pocket.rs`, an adapter of the `VoiceLoader` port, beside sherpa-onnx's. int8 where the build and the processor have AVX2, f32 otherwise; xn's threads stay at one per processor, since `xn::set_num_threads` writes `RAYON_NUM_THREADS` into the process's environment, unsound once other threads run.
+- **VITS stays in the catalog**, after the two Pocket voices: Pocket is each language's default, VITS a French voice to choose. Ticket JAR-128 decided this, against the consequence above that removed it.
+- Speech is played as it is computed: each pass of Kyutai's decoder is one part, played at once. Two changes to the vendored decoder (`vendor/README.md`): it checks the stop flag before each pass, and it takes 4 frames at most per pass. Under load, its passes had doubled in size up to 21 frames, and a stop waited for the pass under way.
+- Estimates on the reference machine (i5-3470, f32, the Pocket stack optimized), measured with `pocket_model`'s ignored test. It was never at rest that night: about ten other workers kept its load average near 17.
+  - Under that load: first sound 0.74 to 0.94 s, real-time factor 2.2 to 2.9.
+  - With `stress-ng --cpu 4` at nice 10 on top: first sound 0.81 to 1.09 s, real-time factor 2.8 to 3.4.
+
+  A real-time factor above 1 means playback waits between parts. JAR-123's measure at rest was 1.11. These numbers are estimates, not a verdict on the machine.
+
 ## Sources
 
 - The human's decision of 6 December 2026 (JAR-123), relayed by the orchestrator, with his measures on the tower.

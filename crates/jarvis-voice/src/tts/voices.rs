@@ -69,7 +69,8 @@ pub enum VoiceSetupError {
         /// The system's reason.
         reason: String,
     },
-    /// A path is not UTF-8, which sherpa-onnx's C API needs.
+    /// A path is not UTF-8, which sherpa-onnx's C API and Pocket TTS's
+    /// model code need.
     #[error("path is not UTF-8: {}", .0.display())]
     Path(PathBuf),
     /// The model's folder holds no `.onnx` file, or several.
@@ -80,6 +81,18 @@ pub enum VoiceSetupError {
     Load {
         /// The voice.
         id: String,
+    },
+    /// A Pocket TTS voice's folder holds no voice state, or several: the
+    /// `.safetensors` file of the voice besides `model.safetensors`.
+    #[error("{} must hold exactly one voice state (.safetensors) besides model.safetensors", .0.display())]
+    VoiceState(PathBuf),
+    /// Pocket TTS's model code refused the voice's files (ADR-0042).
+    #[error("cannot load the voice {id:?}: {reason}")]
+    Model {
+        /// The voice.
+        id: String,
+        /// The model code's reason.
+        reason: String,
     },
     /// The model has no such speaker.
     #[error("voice {id:?} has no speaker {speaker}: the model has {speakers}")]
@@ -208,22 +221,27 @@ mod tests {
     }
 
     #[test]
-    fn the_bundled_catalog_keeps_vits_for_french_and_pocket_for_english() {
-        // ADR-0042: Pocket comes after VITS until this crate runs it.
+    fn the_bundled_catalog_speaks_pocket_and_keeps_vits_to_choose() {
+        // ADR-0042, JAR-128: Pocket TTS is each language's default voice,
+        // and VITS CSS10 a French voice to choose.
         let manifest = Manifest::bundled().unwrap();
         let catalog = VoiceCatalog::from_manifest(&manifest, Path::new("/models"));
         let chosen = catalog.choose(&BTreeMap::new()).unwrap();
         assert_eq!(
             ids(&chosen),
             [
-                (Lang::Fr, "vits-coqui-fr-css10".to_owned()),
+                (Lang::Fr, "pocket-tts-fr-estelle".to_owned()),
                 (Lang::En, "pocket-tts-en-azelma".to_owned()),
             ]
         );
         assert_eq!(
             chosen[&Lang::Fr].dir,
-            Path::new("/models").join("vits-coqui-fr-css10")
+            Path::new("/models").join("pocket-tts-fr-estelle")
         );
+        let vits = BTreeMap::from([(Lang::Fr, "vits-coqui-fr-css10".to_owned())]);
+        let chosen = catalog.choose(&vits).unwrap();
+        assert_eq!(chosen[&Lang::Fr].engine, VoiceEngine::Vits);
+        assert_eq!(chosen[&Lang::En].id, "pocket-tts-en-azelma");
     }
 
     #[test]

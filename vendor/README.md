@@ -39,6 +39,7 @@ To update a folder: copy the new upstream commit over it, apply the changes belo
   - **`model.rs`**:
     - Cloning a voice from a recording is left out: it needs the gated weights and an audio decoder. `get_state_for_audio_prompt` loads voice states only, predefined or exported.
     - The code this leaves unused is marked `#[expect(dead_code)]`, or `#[allow(dead_code)]` for the `encoder` field, which Rust 1.92 does not report as dead.
+    - The decoder checks the stop flag before each batch of frames, and drops the frames still queued when it is set (JAR-128): upstream, a stop ends the generation, but the decoder still decodes every frame queued, up to 750 ms on the reference machine under load. The decoder also takes at most 4 frames (320 ms) a pass: upstream it takes every frame queued, and under load its batches doubled (1, 2, 5, 10, 21 frames), each one a wait for a stop.
 
 ## Crates of crates.io without `paste`: `pulp/`, `xn-gemm/`, `tokenizers/`
 
