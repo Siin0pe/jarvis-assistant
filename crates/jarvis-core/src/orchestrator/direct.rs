@@ -124,7 +124,7 @@ impl Orchestrator {
             SpokenAnswer::OnScreenOnly => Confirmation::OnScreen,
             SpokenAnswer::NoCard => Confirmation::NoCardOpen,
         };
-        let lang = self.shared.lock().config.language;
+        let lang = self.shared.lock().config.settings.language;
         Some(CommandOutcome::Rejected {
             error: CommandError::InvalidArgument {
                 reason: refused.text(lang).to_owned(),
