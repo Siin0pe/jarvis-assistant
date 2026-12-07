@@ -260,11 +260,11 @@ export default [
   },
   {
     name: "settings-missing",
-    title: "Réglages · Fonctions, une section sans cœur encore (?demo=settings_missing)",
+    title: "Réglages · Fonctions avant le plugin hôte JAR-7, comme l'application aujourd'hui (?demo=settings_missing)",
     demo: "settings_missing",
     t: 0,
     mockup: { board: "03-reglages.png", x: 0, y: 0, width: 1223, height: 764 },
-    tickets: ["JAR-150"],
+    tickets: ["JAR-150", "JAR-154"],
   },
   {
     name: "settings-listening",
@@ -308,4 +308,29 @@ export default [
     mockup: { board: "03-reglages.png", x: 0, y: 1552, width: 1223, height: 764 },
     tickets: ["JAR-155"],
   },
+  {
+    name: "settings-functions",
+    title: "Réglages · Fonctions, les plugins de plugin.list (?demo=settings_theme), face à la planche Réglages",
+    demo: "settings_theme",
+    t: 0,
+    mockup: { board: "03-reglages.png", x: 0, y: 0, width: 1223, height: 764 },
+    tickets: ["JAR-154"],
+  },
+  {
+    // `theme.changed` turns the light theme on at 1 s and off at 4 s: the
+    // whole window changes its colors, the switch follows.
+    name: "settings-theme",
+    title: "Réglages · Thème clair allumé puis éteint (?demo=settings_theme)",
+    demo: "settings_theme",
+    t: 2000,
+    animation: { fromMs: 500, durationMs: 4000, fps: 15 },
+    tickets: ["JAR-154"],
+  },
+  ...["model", "listening", "permissions", "updates", "privacy"].map((section) => ({
+    name: `settings-light-${section}`,
+    title: `Réglages en thème clair · ${section} (?demo=settings_theme_${section})`,
+    demo: `settings_theme_${section}`,
+    t: 2000,
+    tickets: ["JAR-154"],
+  })),
 ];

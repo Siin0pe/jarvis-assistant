@@ -1,0 +1,69 @@
+// The theme in use (JAR-154), as the core last said it: `status` when the
+// window opens, then each `theme.select` it accepted and each
+// `theme.changed`, the latest winning. The core records the theme and
+// publishes `theme.changed` at once (JAR-149); this only remembers what it
+// said, so the window keeps its colors until the events reach the HUD
+// (JAR-137). It decides nothing: a refused choice changes nothing.
+
+import type { Send } from "../bridge/send";
+import type { Appearance } from "../protocol/Appearance";
+import type { Theme } from "../protocol/Theme";
+import { texts } from "../texts";
+
+export class ThemeChoice {
+  /** The theme in use; `null` until the core said it. */
+  current: Theme | null = $state(null);
+  /** Why the last read or choice failed, for the user; `null` otherwise. */
+  problem: string | null = $state(null);
+  /** A `theme.select` waits for the core's answer. */
+  busy = $state(false);
+
+  readonly #send: Send;
+
+  constructor(send: Send) {
+    this.#send = send;
+  }
+
+  /** The appearance to draw: the core's, dark until it is known. */
+  get appearance(): Appearance {
+    return this.current?.appearance ?? "dark";
+  }
+
+  /** Reads the theme in use from `status`. */
+  async load(): Promise<void> {
+    try {
+      const outcome = await this.#send({ type: "status" });
+      if (outcome.status !== "status") throw new Error(outcome.status);
+      // A `theme.changed` or an accepted choice is newer than this answer.
+      this.current ??= outcome.core.theme;
+    } catch {
+      this.problem ??= texts.theme.unknown;
+    }
+  }
+
+  /** Follows the core's `theme.changed`. */
+  follow(theme: Theme | null): void {
+    if (theme === null) return;
+    this.current = theme;
+    this.problem = null;
+  }
+
+  /**
+   * Asks the core for `appearance`, keeping the plugin colors in use; the
+   * theme changes once the core accepted it.
+   */
+  async select(appearance: Appearance): Promise<void> {
+    const theme: Theme = { pluginId: this.current?.pluginId ?? null, appearance };
+    this.busy = true;
+    this.problem = null;
+    try {
+      const outcome = await this.#send({ type: "theme.select", theme });
+      if (outcome.status === "rejected") this.problem = texts.theme.refused(outcome.error.code);
+      else this.current = theme;
+    } catch {
+      this.problem = texts.theme.unreachable;
+    } finally {
+      this.busy = false;
+    }
+  }
+}

@@ -1,0 +1,58 @@
+[
+  {
+    "seq": 1,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "model.health",
+      "health": {
+        "state": "ready"
+      }
+    }
+  },
+  {
+    "seq": 2,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "profile.changed",
+      "profile": "standard"
+    }
+  },
+  {
+    "seq": 3,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "theme.changed",
+      "theme": {
+        "pluginId": null,
+        "appearance": "dark"
+      }
+    }
+  },
+  {
+    "seq": 4,
+    "tsMs": 11000,
+    "turnId": null,
+    "event": {
+      "type": "theme.changed",
+      "theme": {
+        "pluginId": null,
+        "appearance": "light"
+      }
+    }
+  },
+  {
+    "seq": 5,
+    "tsMs": 14000,
+    "turnId": null,
+    "event": {
+      "type": "theme.changed",
+      "theme": {
+        "pluginId": null,
+        "appearance": "dark"
+      }
+    }
+  }
+]

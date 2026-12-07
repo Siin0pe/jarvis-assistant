@@ -52,6 +52,9 @@ pub struct PluginMeta {
     pub id: PluginId,
     /// Name shown in the HUD.
     pub name: String,
+    /// What the plugin does for the user, one or two sentences shown under
+    /// its name in the settings (EF-11, JAR-154).
+    pub description: String,
     /// Plugin version (semver).
     pub version: String,
     /// API line, must equal [`PLUGIN_API`].
@@ -62,6 +65,11 @@ pub struct PluginMeta {
     /// Rights shown in the settings (EF-11).
     #[serde(default)]
     pub permissions: Vec<PluginPermission>,
+    /// The hosts its network access reaches, as `api.search.brave.com`,
+    /// shown in the settings (« Se connecte à … », JAR-154); needs the
+    /// `network` permission. Empty with `network`: any host.
+    #[serde(default)]
+    pub hosts: Vec<String>,
 }
 
 fn enabled_by_default() -> bool {
@@ -208,6 +216,15 @@ pub enum ManifestError {
     /// A version that is not `MAJOR.MINOR.PATCH`.
     #[error("version {0} is not MAJOR.MINOR.PATCH")]
     BadVersion(String),
+    /// A description left empty.
+    #[error("plugin {0} needs a description")]
+    NoDescription(String),
+    /// A host that is not a lowercase DNS name, as `api.search.brave.com`.
+    #[error("host {0:?} is not a lowercase DNS name")]
+    BadHost(String),
+    /// Hosts listed without the `network` permission.
+    #[error("plugin {0} lists hosts without the network permission")]
+    HostsWithoutNetwork(String),
     /// A binary or tool name with characters outside `[a-z0-9_-]` (`.` allowed in tool names).
     #[error("{field} {value} has forbidden characters")]
     BadName {

@@ -14,6 +14,7 @@ mod reduced;
 mod script;
 mod shortcuts;
 mod states;
+mod theme;
 mod turns;
 mod voice_settings;
 
@@ -28,6 +29,7 @@ pub use shortcuts::shortcuts_unavailable;
 pub use states::{
     core_states, listening, orb_cycle, paused, rest, speaking, telemetry, thinking, tool_turn,
 };
+pub use theme::theme_switch;
 pub use turns::{failed_turn, full_turn, interrupted_turn, permission_ask};
 pub use voice_settings::voice_settings;
 
@@ -64,6 +66,7 @@ pub fn all() -> Vec<(&'static str, Vec<EventEnvelope>)> {
         ("profile_switch", profile_switch()),
         ("voice_settings", voice_settings()),
         ("shortcuts_unavailable", shortcuts_unavailable()),
+        ("theme_switch", theme_switch()),
     ]
 }
 

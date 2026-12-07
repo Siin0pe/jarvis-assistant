@@ -1,17 +1,20 @@
 <script lang="ts">
   // The settings (JAR-136 frame, JAR-150 content): one entry per section, as
-  // the mockup orders them. « Modèle et voix » holds the model choice and
-  // the voice (JAR-151), « Écoute et mémoire » the listening commands
-  // (JAR-152), « Autorisations » and « Confidentialité » come with JAR-155;
-  // the memory column and the other sections say which ticket brings them.
+  // the mockup orders them. « Fonctions » holds the plugins and the light
+  // theme (JAR-154), « Modèle et voix » the model choice and the voice
+  // (JAR-151), « Écoute et mémoire » the listening commands (JAR-152),
+  // « Autorisations » and « Confidentialité » come with JAR-155; the memory
+  // column and the other sections say which ticket brings them.
   import type { Send } from "../bridge/send";
   import type { Navigator } from "../nav/navigator.svelte";
   import { SETTINGS_SECTIONS, type SettingsSection } from "../nav/screen";
+  import FunctionsSection from "../settings/FunctionsSection.svelte";
   import Missing from "../settings/Missing.svelte";
   import ListeningSection from "../settings/ListeningSection.svelte";
   import ModelSection from "../settings/ModelSection.svelte";
   import PermissionsSection from "../settings/PermissionsSection.svelte";
   import PrivacySection from "../settings/PrivacySection.svelte";
+  import type { ThemeChoice } from "../settings/theme.svelte";
   import VoiceSection from "../settings/VoiceSection.svelte";
   import type { HudState } from "../stores/hud";
   import { texts } from "../texts";
@@ -22,7 +25,8 @@
     section,
     hud,
     send,
-  }: { nav: Navigator; section: SettingsSection; hud: HudState; send: Send } = $props();
+    theme,
+  }: { nav: Navigator; section: SettingsSection; hud: HudState; send: Send; theme: ThemeChoice } = $props();
 
   /** Sections whose columns carry their own titles: the frame's is only read by a screen reader. */
   const OWN_TITLES = new Set<SettingsSection>(["model", "listening", "permissions", "privacy"]);
@@ -40,7 +44,9 @@
       </button>
     {/each}
   {/snippet}
-  {#if section === "model"}
+  {#if section === "functions"}
+    <FunctionsSection {hud} {send} {theme} />
+  {:else if section === "model"}
     <div class="columns">
       <ModelSection {hud} {send} />
       <VoiceSection {hud} {send} />

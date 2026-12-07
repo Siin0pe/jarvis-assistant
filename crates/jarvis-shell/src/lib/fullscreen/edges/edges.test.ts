@@ -89,7 +89,7 @@ describe("modelLine", () => {
 function plugin(id: string, name: string, permissions: PluginPermission[], widgets = 1): PluginInfo {
   return {
     manifest: {
-      plugin: { id, name, version: "0.1.0", api: "1", defaultEnabled: true, permissions },
+      plugin: { id, name, description: "", version: "0.1.0", api: "1", defaultEnabled: true, permissions, hosts: [] },
       engine: null,
       front: {
         widgets: Array.from({ length: widgets }, (_, i) => ({

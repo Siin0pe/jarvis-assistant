@@ -48,6 +48,16 @@ impl PluginManifest {
         if !is_slug(name) || meta.id.as_str() == CORE_PLUGIN {
             return Err(bad_id());
         }
+        // Shown under the name in the settings (EF-11): never a blank line.
+        if meta.description.trim().is_empty() {
+            return Err(ManifestError::NoDescription(meta.id.to_string()));
+        }
+        if !meta.hosts.is_empty() && !meta.permissions.contains(&PluginPermission::Network) {
+            return Err(ManifestError::HostsWithoutNetwork(meta.id.to_string()));
+        }
+        if let Some(bad) = meta.hosts.iter().find(|h| !is_host(h)) {
+            return Err(ManifestError::BadHost(bad.clone()));
+        }
         // SemVer 2.0.0, as Cargo reads it: no leading zero, no empty
         // identifier in the pre-release or build parts.
         if semver::Version::parse(&meta.version).is_err() {
@@ -271,6 +281,21 @@ fn is_slug(s: &str) -> bool {
     !s.is_empty()
         && s.bytes()
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
+}
+
+/// A host name as RFC 1123 (§2.1) writes it, in lowercase: dot-separated
+/// labels of letters, digits and inner hyphens, 63 bytes each, 253 in all.
+/// No scheme, port, path or IP literal: the settings show it as written.
+fn is_host(s: &str) -> bool {
+    s.len() <= 253
+        && s.split('.').all(|label| {
+            (1..=63).contains(&label.len())
+                && !label.starts_with('-')
+                && !label.ends_with('-')
+                && label
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+        })
 }
 
 /// Whether a name may be made of dotted parts.

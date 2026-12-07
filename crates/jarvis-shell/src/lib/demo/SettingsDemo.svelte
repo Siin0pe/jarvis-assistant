@@ -2,13 +2,18 @@
   // `?demo=settings[&t=<ms>]`: the settings' « Modèle et voix » section
   // while the `profile_switch` stream of `jarvis-protocol` replays a switch
   // from the standard profile to the light one; commands are answered by
-  // `demoSend`. `?demo=settings_missing` opens « Fonctions », a section whose
-  // core does not exist yet; `?demo=settings_voice` replays `voice_settings`,
-  // the voice column's settings changing (JAR-151). `?demo=settings_listening`
-  // opens « Écoute et mémoire » at rest, `?demo=settings_listening_wayland`
-  // with the shortcuts the session cannot have (JAR-152). Dev only (JAR-150).
+  // `demoSend`. `?demo=settings_missing` opens « Fonctions » before the
+  // plugin host, `?demo=settings_theme` the light theme (JAR-154);
+  // `?demo=settings_voice` replays `voice_settings`, the voice column's
+  // settings changing (JAR-151). `?demo=settings_listening` opens « Écoute et
+  // mémoire » at rest, `?demo=settings_listening_wayland` with the shortcuts
+  // the session cannot have (JAR-152). A `stream` replays another fixture, and
+  // the commands in `without` are refused as a core without their service
+  // refuses them. Dev only (JAR-150).
   import { onDestroy } from "svelte";
+  import type { Send } from "../bridge/send";
   import type { SettingsSection } from "../nav/screen";
+  import type { Command } from "../protocol/Command";
   import { HudStore } from "../stores/hud.svelte";
   import MainWindow from "../windows/MainWindow.svelte";
   import type { WindowSwitch } from "../windows/switch";
@@ -16,7 +21,16 @@
   import { parseDemoParams } from "./params";
   import { startDemo } from "./start";
 
-  let { section = "model", stream = "profile_switch" }: { section?: SettingsSection; stream?: string } = $props();
+  let {
+    section = "model",
+    stream = "profile_switch",
+    without = [],
+  }: { section?: SettingsSection; stream?: string; without?: Command["type"][] } = $props();
+
+  const send: Send = (command) =>
+    without.includes(command.type)
+      ? Promise.resolve({ status: "rejected", error: { code: "unavailable", command: command.type } })
+      : demoSend(command);
 
   let store: HudStore | null = $state(null);
   let stop = () => {};
@@ -37,5 +51,5 @@
 </script>
 
 {#if store !== null}
-  <MainWindow hud={store.state} send={demoSend} {windows} screen={{ name: "settings", section }} />
+  <MainWindow hud={store.state} {send} {windows} screen={{ name: "settings", section }} />
 {/if}

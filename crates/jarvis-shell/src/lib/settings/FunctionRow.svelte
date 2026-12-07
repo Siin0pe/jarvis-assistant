@@ -1,0 +1,119 @@
+<script lang="ts">
+  // One row of « Fonctions » (mockup `Plugins`): a title naming the switch on
+  // the right, its description, then an optional note (where the plugin's
+  // work goes, amber when it leaves the computer) and a live line for its
+  // state or a refusal.
+  import Switch from "../ui/Switch.svelte";
+
+  let {
+    title,
+    description,
+    note = null,
+    outside = false,
+    status = null,
+    problem = false,
+    checked,
+    disabled = false,
+    onchange,
+  }: {
+    title: string;
+    description: string;
+    /** The line under the description. */
+    note?: string | null;
+    /** The note says the work leaves the computer. */
+    outside?: boolean;
+    /** A state or a refusal, read out when it changes. */
+    status?: string | null;
+    /** The status is a problem. */
+    problem?: boolean;
+    /** The switch's position, as the core says it. */
+    checked: boolean;
+    disabled?: boolean;
+    /** The user moved the switch to `on`. */
+    onchange: (on: boolean) => void;
+  } = $props();
+
+  const id = $props.id();
+  /**
+   * The drawn position: the core's. A move is put back at once and only
+   * asked for; the switch moves when `checked` does.
+   */
+  let shown = $derived(checked);
+</script>
+
+<div class="row">
+  <div class="text">
+    <label for={id}>{title}</label>
+    <p id="{id}-description" class="description">{description}</p>
+    {#if note !== null}
+      <p class="note" class:outside>{note}</p>
+    {/if}
+    <p class="status" class:problem role="status">{status ?? ""}</p>
+  </div>
+  <Switch
+    {id}
+    bind:checked={shown}
+    {disabled}
+    aria-describedby="{id}-description"
+    onchange={() => {
+      const on = shown;
+      shown = checked;
+      onchange(on);
+    }}
+  />
+</div>
+
+<style>
+  /* The mockup's row: text, then a 60 px column for the switch. */
+  .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 60px;
+    gap: var(--space-24);
+    align-items: start;
+    padding: var(--space-16) 0;
+    border-top: var(--stroke-hairline) solid var(--color-line-faint);
+  }
+
+  .row:last-child {
+    border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
+  }
+
+  label {
+    font-size: var(--text-heading);
+    font-weight: var(--weight-semibold);
+    cursor: pointer;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  .description {
+    margin: var(--space-6) 0 var(--space-10);
+    font-size: var(--text-body);
+    line-height: 1.5;
+    color: var(--color-text-soft);
+  }
+
+  .note {
+    font-size: var(--text-small);
+    color: var(--color-text-muted);
+  }
+
+  .outside {
+    color: var(--color-warning);
+  }
+
+  .status {
+    font-size: var(--text-small);
+    color: var(--color-text-muted);
+  }
+
+  .status:not(:empty) {
+    margin-top: var(--space-6);
+  }
+
+  .problem {
+    color: var(--color-danger);
+  }
+</style>
