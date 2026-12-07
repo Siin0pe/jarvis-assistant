@@ -10,7 +10,7 @@ use std::sync::Arc;
 use jarvis_models::Manifest;
 use jarvis_protocol::Lang;
 
-use super::listening::vad_settings;
+use super::config::vad_settings;
 use super::ports::{ListeningParts, SpeechParts, VoiceParts, VoiceStartError, WakeWord};
 use crate::capture::{AudioBackend, SystemAudio};
 use crate::priority::SystemPriority;

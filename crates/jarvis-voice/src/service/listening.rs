@@ -21,63 +21,23 @@
 
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use jarvis_protocol::{Lang, VoiceEvent, VoiceHealth, VoiceMode};
 use tokio::sync::mpsc::UnboundedSender;
 
+use super::config::{ECHO_TAIL, READ_EVERY, capture_settings, detector_settings, vad_settings};
 use super::control::{self, Command, Gate, Wanted};
 use super::events;
 use super::hearing::{Hearing, Read};
 use super::ports::{ListeningParts, LoadRecognizer, VoiceStartError, WakeWord};
 use crate::aec::{CancellerSettings, EchoCanceller, ReferenceReader};
-use crate::capture::{AudioBackend, AudioCapture, CaptureError, CaptureSettings};
+use crate::capture::{AudioBackend, AudioCapture, CaptureError};
 use crate::echo::{EchoFilter, EchoSettings};
 use crate::levels::{InputMeter, Levels};
-use crate::silero::SileroVadSettings;
-use crate::speech::{SpeechDetector, SpeechDetectorSettings, SpeechEvent};
+use crate::speech::{SpeechDetector, SpeechEvent};
 use crate::stt::EndpointSettings;
 use crate::vad::Vad;
-
-/// How often the thread reads the microphone: one speech detection frame,
-/// [`FRAME_SAMPLES`](crate::FRAME_SAMPLES) at [`SAMPLE_RATE`](crate::SAMPLE_RATE).
-const READ_EVERY: Duration = Duration::from_millis(32);
-
-/// Audio the capture ring holds while the thread is busy (a transcription,
-/// JAR-96): past it, the newest audio is dropped and counted.
-const CAPTURE_BUFFER: Duration = Duration::from_secs(1);
-
-/// Audio kept before a detected start (ADR-0033).
-const PRE_SPEECH: Duration = Duration::from_millis(1_200);
-
-/// How long the echo canceller runs after the last sample Jarvis played:
-/// 1.1 s, proposed in ADR-0036 (AEC3's delay reach and a living room's
-/// reverberation, `AGENTS.md`'s numbers table).
-const ECHO_TAIL: Duration = Duration::from_millis(1_100);
-
-/// Silero VAD's settings (ADR-0033, the bench of JAR-84): the detector's,
-/// and the delays the end of an utterance accounts for.
-pub(super) fn vad_settings() -> SileroVadSettings {
-    SileroVadSettings {
-        threshold: 0.5,
-        min_silence: Duration::from_millis(500),
-        min_speech: Duration::from_millis(250),
-        max_speech: Duration::from_secs(20),
-        threads: 1,
-    }
-}
-
-/// The detector's history holds the longest utterance read back: the
-/// audio before it, the longest speech, the silence that ends it, and the
-/// audio read since, at most the capture ring after a busy moment. So an
-/// utterance is always read back whole.
-fn detector_settings() -> SpeechDetectorSettings {
-    let vad = vad_settings();
-    SpeechDetectorSettings {
-        history: PRE_SPEECH + vad.max_speech + vad.min_silence + CAPTURE_BUFFER,
-        pre_speech: PRE_SPEECH,
-    }
-}
 
 /// The running listening thread. Dropping it ends the thread at its next
 /// frame, and the microphone with it.
@@ -213,13 +173,6 @@ fn hearing(load: LoadRecognizer, lang: Lang) -> Result<Hearing, String> {
     let filter = EchoFilter::new(EchoSettings::default()).map_err(|error| failed(&error))?;
     let settings = EndpointSettings::with_detector(&vad_settings());
     Hearing::new(engine, &settings, filter, lang).map_err(|error| failed(&error))
-}
-
-fn capture_settings(device: Option<String>) -> CaptureSettings {
-    CaptureSettings {
-        device,
-        buffer: CAPTURE_BUFFER,
-    }
 }
 
 struct Thread {
@@ -486,31 +439,4 @@ fn epoch_ms() -> u64 {
         .map_or(0, |elapsed| {
             u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX)
         })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_thread_reads_once_a_frame() {
-        assert_eq!(
-            READ_EVERY.as_micros(),
-            crate::vad::FRAME_SAMPLES as u128 * 1_000_000 / u128::from(crate::vad::SAMPLE_RATE)
-        );
-    }
-
-    #[test]
-    fn the_history_holds_the_longest_utterance_and_what_was_read_after_it() {
-        let settings = detector_settings();
-        assert_eq!(
-            settings.history,
-            Duration::from_millis(1_200 + 20_000 + 500 + 1_000)
-        );
-    }
-
-    #[test]
-    fn the_detector_settings_are_valid() {
-        vad_settings().check().unwrap();
-    }
 }

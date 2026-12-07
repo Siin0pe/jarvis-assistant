@@ -24,6 +24,7 @@
 //! A part that fails is reported once as `voice.health` and leaves the rest
 //! of Jarvis working: a request can always be typed.
 
+mod config;
 mod control;
 mod events;
 mod hearing;
