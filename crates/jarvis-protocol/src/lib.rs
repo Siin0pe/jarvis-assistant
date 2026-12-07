@@ -72,7 +72,9 @@ pub use ids::{
     MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, SessionId, ToolCallId, TurnId,
 };
 pub use mcp::{McpLauncher, McpSession, NoticeSender};
-pub use memory::{MemoryItem, MemoryKind};
+pub use memory::{
+    MEMORY_ITEM_MAX_BYTES, MemoryCursor, MemoryItem, MemoryKind, MemoryPage, MemoryStore,
+};
 pub use model::{ModelHealth, ModelProfile, ProfileKind, SavedProfiles};
 pub use model_install::{
     InstallOutcome, InstallPhase, InstallProgress, ModelInstall, ModelItem, ModelItemStatus,
@@ -112,4 +114,4 @@ pub use voice::{Lang, ListenState, VoiceEvent, VoiceHealth, VoiceLevels, VoiceMo
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 19;
+pub const PROTOCOL_VERSION: u32 = 20;

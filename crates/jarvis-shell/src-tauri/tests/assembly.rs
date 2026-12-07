@@ -237,7 +237,7 @@ async fn each_command_of_the_core_reaches_the_service_that_owns_it() {
         matches!(outcome, Ok(CommandOutcome::PermissionSettings { .. })),
         "{outcome:?}"
     );
-    for command in [Command::ShortcutList, Command::MemoryList] {
+    for command in [Command::ShortcutList, Command::PluginList] {
         assert_eq!(jarvis.handle(command.clone()).await, Err(command));
     }
     jarvis.stop().await;

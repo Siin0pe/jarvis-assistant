@@ -400,6 +400,17 @@ reducedMotion = false
     }
 
     #[test]
+    fn reads_a_config_saved_before_the_memory_switch() {
+        // A file saved before JAR-10 has no `memory`: Jarvis remembers.
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("config.toml");
+        fs::write(&path, "[settings]\nlanguage = \"en\"\n").unwrap();
+        assert!(Config::load(&path).unwrap().settings.memory);
+        fs::write(&path, "[settings]\nmemory = false\n").unwrap();
+        assert!(!Config::load(&path).unwrap().settings.memory);
+    }
+
+    #[test]
     fn reads_a_config_saved_before_the_shortcuts() {
         // A file saved before JAR-109 has no `shortcuts`; one edited by
         // hand may hold some of them only.

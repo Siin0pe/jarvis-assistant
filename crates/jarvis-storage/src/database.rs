@@ -53,6 +53,31 @@ const MIGRATION_LIST: &[M<'static>] = &[
     // A session's delete clears the source of its memory items
     // (`ON DELETE SET NULL`): found by this index, not by a scan (JAR-157).
     M::up("CREATE INDEX memory_by_source ON memory_items (source_session);"),
+    // JAR-10: the memory listed newest first, an item found by its content
+    // (a request remembered again is not kept twice), and searched by
+    // words for the recall. The search index copies the content: an
+    // external-content FTS5 table would follow `memory_items`' rowid, which
+    // `VACUUM` may change on a table whose key is not an integer
+    // (sqlite.org/fts5.html §4.4.3, sqlite.org/lang_vacuum.html). A new
+    // item reaches it by a trigger; `forget` and `clear` delete from both
+    // tables themselves: `id` is not indexed in FTS5, so a delete trigger
+    // would scan the whole index once per row, and `memory.clear` would
+    // take quadratic time. Jarvis never changes an item's content.
+    M::up(
+        "CREATE INDEX memory_by_date ON memory_items (created_at_ms DESC, id);
+    CREATE INDEX memory_by_content ON memory_items (content);
+
+    CREATE VIRTUAL TABLE memory_search USING fts5 (
+        id UNINDEXED,
+        content,
+        tokenize = 'unicode61 remove_diacritics 2'
+    );
+    INSERT INTO memory_search (id, content) SELECT id, content FROM memory_items;
+
+    CREATE TRIGGER memory_search_insert AFTER INSERT ON memory_items BEGIN
+        INSERT INTO memory_search (id, content) VALUES (new.id, new.content);
+    END;",
+    ),
 ];
 
 const MIGRATIONS: Migrations<'static> = Migrations::from_slice(MIGRATION_LIST);

@@ -21,10 +21,10 @@ describe("sender", () => {
   it("resolves with a refusal: the outcome says it, not the promise", async () => {
     const refused: CommandOutcome = {
       status: "rejected",
-      error: { code: "unavailable", command: "memory.list" },
+      error: { code: "unavailable", command: "plugin.list" },
     };
     const send = sender(async () => refused);
-    expect(await send({ type: "memory.list" })).toEqual(refused);
+    expect(await send({ type: "plugin.list" })).toEqual(refused);
   });
 
   it("rejects when the command never reached a service", async () => {

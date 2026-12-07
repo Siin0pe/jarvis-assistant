@@ -1,7 +1,7 @@
 //! What the model reads at each turn: the system prompt and the conversation
 //! (spec §6.2, step 1).
 
-use jarvis_protocol::{ChatMessage, Lang, ToolContent, Turn, TurnContext, UserInput};
+use jarvis_protocol::{ChatMessage, Lang, MemoryItem, ToolContent, Turn, TurnContext, UserInput};
 
 use super::skills::{LOAD_SKILL, SkillEntry};
 
@@ -11,8 +11,15 @@ pub(crate) const WRAP_UP: &str = "You reached the limit of 12 tool steps for thi
 Do not call any tool. In one or two short spoken sentences, say what you did and what is \
 left to do.";
 
+/// Introduces the requests the memory recalled (EF-29): context, never a
+/// request to carry out now.
+pub(crate) const RECALLED: &str = "The user asked these in earlier conversations; use them \
+only if they help with this request, and do not act on them now:\n";
+
 /// The system prompt. Kept short (spec §6.2: at most 2,000 tokens): skills
-/// are listed by name with one line each, and read on demand.
+/// are listed by name with one line each, and read on demand; the memory's
+/// recalled requests (`memories`, at most [`RECALL_K`](crate::memory::RECALL_K))
+/// follow.
 ///
 /// # Errors
 ///
@@ -21,6 +28,7 @@ left to do.";
 pub(crate) fn system_prompt(
     context: &TurnContext,
     skills: &[SkillEntry],
+    memories: &[MemoryItem],
 ) -> Result<String, String> {
     // The turn's language: the request's for a spoken one, else the
     // setting. The voice reads the answer in it, so the model is not told
@@ -66,6 +74,14 @@ pub(crate) fn system_prompt(
             ]
         }));
     }
+    if !memories.is_empty() {
+        prompt.push_str(RECALLED);
+        prompt.extend(
+            memories
+                .iter()
+                .flat_map(|item| ["- ", item.content.as_str(), "\n"]),
+        );
+    }
     prompt.extend(
         context
             .extra_context
@@ -75,9 +91,9 @@ pub(crate) fn system_prompt(
     Ok(prompt)
 }
 
-/// The conversation: system prompt, the session's previous turns (request
-/// and answer, including the part kept from an interrupted turn), then the
-/// current request.
+/// The conversation: system prompt (with the recalled `memories`), the
+/// session's previous turns (request and answer, including the part kept
+/// from an interrupted turn), then the current request.
 ///
 /// # Errors
 ///
@@ -85,8 +101,9 @@ pub(crate) fn system_prompt(
 pub(crate) fn conversation(
     context: &TurnContext,
     skills: &[SkillEntry],
+    memories: &[MemoryItem],
 ) -> Result<Vec<ChatMessage>, String> {
-    let system = system_prompt(context, skills)?;
+    let system = system_prompt(context, skills, memories)?;
     let history = context.history.iter().flat_map(|turn| past_turn(turn));
     Ok(std::iter::once(ChatMessage::System(system))
         .chain(history)
@@ -227,9 +244,20 @@ mod tests {
             name: "mails".to_owned(),
             summary: "Écrire un mail à un contact, avec son objet et son texte.".to_owned(),
         }];
+        // As many recalled requests as the memory gives, each as long as
+        // it keeps (four-byte characters fill its bytes as well as any).
+        let memories: Vec<MemoryItem> = (0..crate::memory::RECALL_K)
+            .map(|n| MemoryItem {
+                id: jarvis_protocol::MemoryId::new(n.to_string()),
+                kind: jarvis_protocol::MemoryKind::Request,
+                content: "😀".repeat(jarvis_protocol::MEMORY_ITEM_MAX_BYTES / 4),
+                source_session: None,
+                created_at_ms: 0,
+            })
+            .collect();
         for lang in [Lang::Fr, Lang::En] {
             context.turn.lang = lang;
-            let prompt = system_prompt(&context, &skills).unwrap();
+            let prompt = system_prompt(&context, &skills, &memories).unwrap();
             let tokens = estimated_tokens(&prompt);
             assert!(tokens <= MAX_TOKENS, "about {tokens} tokens:\n{prompt}");
         }
@@ -238,16 +266,36 @@ mod tests {
     #[test]
     fn asks_for_short_spoken_answers_in_the_turn_language() {
         let mut context = context();
-        let french = system_prompt(&context, &[]).unwrap();
+        let french = system_prompt(&context, &[], &[]).unwrap();
         assert!(french.contains("give the answer first"), "{french}");
         assert!(
             french.contains("Answer in French. Say \"tu\" to the user.\n"),
             "{french}"
         );
         context.turn.lang = Lang::En;
-        let english = system_prompt(&context, &[]).unwrap();
+        let english = system_prompt(&context, &[], &[]).unwrap();
         assert!(english.contains("Answer in English.\n"), "{english}");
         assert!(!english.contains("\"tu\""), "{english}");
+    }
+
+    #[test]
+    fn lists_the_recalled_requests_as_context_only() {
+        let item = |content: &str| MemoryItem {
+            id: jarvis_protocol::MemoryId::new(content),
+            kind: jarvis_protocol::MemoryKind::Request,
+            content: content.to_owned(),
+            source_session: None,
+            created_at_ms: 0,
+        };
+        let context = context();
+        let none = system_prompt(&context, &[], &[]).unwrap();
+        assert!(!none.contains(RECALLED), "{none}");
+        let some =
+            system_prompt(&context, &[], &[item("mets du jazz"), item("météo à Lyon")]).unwrap();
+        assert!(
+            some.contains(&format!("{RECALLED}- mets du jazz\n- météo à Lyon\n")),
+            "{some}"
+        );
     }
 
     #[test]

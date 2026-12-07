@@ -7,8 +7,9 @@ use jarvis_protocol::{
     VoiceMode,
 };
 use jarvis_protocol::{
-    HistoryCursor, HudScreen, HudView, Lang, Notice, NoticeAction, NoticeId, NoticeLevel, PageSize,
-    PermissionRule, RuleError, ShortcutAction, Theme, ToolPolicy,
+    HistoryCursor, HudScreen, HudView, Lang, MemoryCursor, MemoryItem, MemoryKind, Notice,
+    NoticeAction, NoticeId, NoticeLevel, PageSize, PermissionRule, RuleError, ShortcutAction,
+    Theme, ToolPolicy,
 };
 use serde_json::json;
 
@@ -68,7 +69,13 @@ fn commands_use_spec_names() {
         ),
         (Command::ListenPause, "listen.pause"),
         (Command::ListenStop, "listen.stop"),
-        (Command::MemoryList, "memory.list"),
+        (
+            Command::MemoryList {
+                after: None,
+                limit: PageSize::new(20).unwrap(),
+            },
+            "memory.list",
+        ),
         (
             Command::MemoryForget {
                 id: MemoryId::new("m1"),
@@ -178,7 +185,7 @@ fn commands_use_spec_names() {
 #[test]
 fn a_command_no_service_handles_yet_is_refused_by_name() {
     let error = CommandError::Unavailable {
-        command: Command::MemoryList.name().to_owned(),
+        command: Command::PluginList.name().to_owned(),
     };
     assert_eq!(
         serde_json::to_value(CommandOutcome::Rejected {
@@ -187,10 +194,10 @@ fn a_command_no_service_handles_yet_is_refused_by_name() {
         .unwrap(),
         json!({
             "status": "rejected",
-            "error": { "code": "unavailable", "command": "memory.list" }
+            "error": { "code": "unavailable", "command": "plugin.list" }
         })
     );
-    assert_eq!(error.to_string(), "memory.list is not available yet");
+    assert_eq!(error.to_string(), "plugin.list is not available yet");
 }
 
 #[test]
@@ -255,6 +262,67 @@ fn history_pages_with_a_cursor() {
         "limit": 20,
     });
     assert!(serde_json::from_value::<Command>(typo).is_err());
+}
+
+#[test]
+fn memory_pages_with_a_cursor_and_a_total() {
+    // JAR-10: newest first, after a (date, item) pair; the answer counts
+    // the whole memory for « 5 souvenirs affichés sur 38 » (JAR-153).
+    let next = json!({
+        "type": "memory.list",
+        "after": { "createdAtMs": 2000, "id": "m1" },
+        "limit": 5,
+    });
+    assert_eq!(
+        serde_json::from_value::<Command>(next).unwrap(),
+        Command::MemoryList {
+            after: Some(MemoryCursor {
+                created_at_ms: 2_000,
+                id: MemoryId::new("m1"),
+            }),
+            limit: PageSize::new(5).unwrap(),
+        }
+    );
+    for limit in [0, 101] {
+        let wrong = json!({ "type": "memory.list", "after": null, "limit": limit });
+        assert!(serde_json::from_value::<Command>(wrong).is_err(), "{limit}");
+    }
+    // The command of before JAR-10, with no page, is refused.
+    assert!(serde_json::from_value::<Command>(json!({ "type": "memory.list" })).is_err());
+    let item = MemoryItem {
+        id: MemoryId::new("m2"),
+        kind: MemoryKind::Request,
+        content: "mets la musique".into(),
+        source_session: Some(SessionId::new("s1")),
+        created_at_ms: 1_000,
+    };
+    let answer = CommandOutcome::Memory {
+        next: Some(MemoryCursor::after(&item)),
+        items: vec![item],
+        total: 38,
+    };
+    assert_eq!(
+        serde_json::to_value(&answer).unwrap(),
+        json!({
+            "status": "memory",
+            "items": [{
+                "id": "m2",
+                "kind": "request",
+                "content": "mets la musique",
+                "sourceSession": "s1",
+                "createdAtMs": 1000,
+            }],
+            "total": 38,
+            "next": { "createdAtMs": 1000, "id": "m2" },
+        })
+    );
+    assert_eq!(
+        serde_json::to_value(CommandOutcome::Rejected {
+            error: CommandError::MemoryUnavailable
+        })
+        .unwrap(),
+        json!({ "status": "rejected", "error": { "code": "memory_unavailable" } })
+    );
 }
 
 #[test]

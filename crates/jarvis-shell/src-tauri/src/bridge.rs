@@ -250,12 +250,12 @@ mod tests {
     async fn a_command_no_service_handles_is_refused_by_name() {
         let core = Stub::new(|_| false);
         let shortcuts = shortcuts();
-        let outcome = route(&[&core, &shortcuts], Command::MemoryList).await;
+        let outcome = route(&[&core, &shortcuts], Command::PluginList).await;
         assert_eq!(
             outcome,
             CommandOutcome::Rejected {
                 error: CommandError::Unavailable {
-                    command: "memory.list".into()
+                    command: "plugin.list".into()
                 }
             }
         );

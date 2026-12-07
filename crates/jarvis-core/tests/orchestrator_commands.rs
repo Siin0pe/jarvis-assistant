@@ -337,8 +337,8 @@ async fn an_unknown_profile_is_refused_without_cutting_the_turn() {
 async fn another_services_command_is_given_back() {
     let s = setup(Vec::new(), FakeTools::new(&[]), false);
     assert_eq!(
-        s.orchestrator.try_handle(Command::MemoryClear).await,
-        Err(Command::MemoryClear)
+        s.orchestrator.try_handle(Command::PluginList).await,
+        Err(Command::PluginList)
     );
 }
 

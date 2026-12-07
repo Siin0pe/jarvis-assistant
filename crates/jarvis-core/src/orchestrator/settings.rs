@@ -72,6 +72,8 @@ impl Orchestrator {
             Err(error) => return CommandOutcome::Rejected { error },
         };
         self.listen.set_timeouts(ListenTimeouts::from(&applied));
+        // The settings in use now: a later change may have come meanwhile.
+        self.memory.set_enabled(self.settings().memory);
         if current.voice_output && !applied.voice_output {
             self.voice.stop().await;
         }

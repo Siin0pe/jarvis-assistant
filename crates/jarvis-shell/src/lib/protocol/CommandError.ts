@@ -39,7 +39,7 @@ id: MemoryId, } | { "code": "unknown_session",
 /**
  * The session.
  */
-sessionId: SessionId, } | { "code": "history_unavailable" } | { "code": "invalid_argument", 
+sessionId: SessionId, } | { "code": "history_unavailable" } | { "code": "memory_unavailable" } | { "code": "invalid_argument", 
 /**
  * What is wrong, for the user.
  */
@@ -65,7 +65,7 @@ keys: string,
  */
 action: ShortcutAction, } | { "code": "shortcuts_unavailable" } | { "code": "model_unavailable" } | { "code": "unavailable", 
 /**
- * The command's `type`, as `memory.list`.
+ * The command's `type`, as `plugin.list`.
  */
 command: string, } | { "code": "version_mismatch", 
 /**

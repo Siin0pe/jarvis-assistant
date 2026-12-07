@@ -78,6 +78,13 @@ echoCancellation: boolean,
  */
 thinking: boolean, 
 /**
+ * Jarvis remembers the requests of a closed conversation and recalls
+ * the relevant ones in the next (EF-29, « Se souvenir de mes
+ * demandes »), `true` by default. Off, nothing new is kept and nothing
+ * is recalled; what was kept stays listed until it is erased.
+ */
+memory: boolean, 
+/**
  * When nothing is said aloud.
  */
 quietHours: QuietHours | null, 

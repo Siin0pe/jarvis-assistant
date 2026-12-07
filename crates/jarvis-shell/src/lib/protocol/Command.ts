@@ -2,6 +2,7 @@
 import type { CoreSettings } from "./CoreSettings";
 import type { HistoryCursor } from "./HistoryCursor";
 import type { HudScreen } from "./HudScreen";
+import type { MemoryCursor } from "./MemoryCursor";
 import type { MemoryId } from "./MemoryId";
 import type { ModelProfileId } from "./ModelProfileId";
 import type { NoticeId } from "./NoticeId";
@@ -55,7 +56,16 @@ pluginId: PluginId, } | { "type": "plugin.disable",
 /**
  * The plugin.
  */
-pluginId: PluginId, } | { "type": "listen.wake" } | { "type": "listen.pause" } | { "type": "listen.stop" } | { "type": "memory.list" } | { "type": "memory.forget", 
+pluginId: PluginId, } | { "type": "listen.wake" } | { "type": "listen.pause" } | { "type": "listen.stop" } | { "type": "memory.list", 
+/**
+ * `None` for the first page; then the `next` of the previous answer.
+ */
+after: MemoryCursor | null, 
+/**
+ * Page size, 1 to [`HISTORY_PAGE_MAX`](crate::HISTORY_PAGE_MAX):
+ * another number is refused when the command is read.
+ */
+limit: PageSize, } | { "type": "memory.forget", 
 /**
  * The item.
  */

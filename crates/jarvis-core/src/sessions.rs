@@ -430,7 +430,7 @@ async fn write_all(store: Arc<dyn SessionStore>, writes: Arc<Writes>) {
 
 /// Runs a read of the store on a blocking thread. A panic there is a
 /// failure to read, not a panic of the caller.
-async fn read<T: Send + 'static>(
+pub(crate) async fn read<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, StoreError> + Send + 'static,
 ) -> Result<T, StoreError> {
     blocking(work, StoreError::Read).await

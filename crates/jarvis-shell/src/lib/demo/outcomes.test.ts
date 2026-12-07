@@ -11,9 +11,9 @@ describe("demoSend", () => {
   });
 
   it("refuses a command with no scripted answer, as the core does", async () => {
-    expect(await demoSend({ type: "memory.list" })).toEqual({
+    expect(await demoSend({ type: "plugin.list" })).toEqual({
       status: "rejected",
-      error: { code: "unavailable", command: "memory.list" },
+      error: { code: "unavailable", command: "plugin.list" },
     });
   });
 

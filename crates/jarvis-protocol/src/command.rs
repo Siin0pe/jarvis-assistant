@@ -7,7 +7,7 @@ use ts_rs::TS;
 use crate::ids::{
     MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, SessionId, ToolCallId, TurnId,
 };
-use crate::memory::MemoryItem;
+use crate::memory::{MemoryCursor, MemoryItem};
 use crate::model::ModelProfile;
 use crate::permission::{PermissionSettings, UserDecision};
 use std::collections::BTreeMap;
@@ -25,6 +25,7 @@ mod error;
 mod name;
 mod status;
 
+pub use error::CommandError;
 pub use status::CoreStatus;
 
 pub use error::CommandError;
@@ -114,9 +115,15 @@ pub enum Command {
     /// Stop listening and close the conversation (EF-27).
     #[serde(rename = "listen.stop")]
     ListenStop,
-    /// List the memory items (EF-29).
+    /// One page of the memory items, newest first (EF-29).
     #[serde(rename = "memory.list")]
-    MemoryList,
+    MemoryList {
+        /// `None` for the first page; then the `next` of the previous answer.
+        after: Option<MemoryCursor>,
+        /// Page size, 1 to [`HISTORY_PAGE_MAX`](crate::HISTORY_PAGE_MAX):
+        /// another number is refused when the command is read.
+        limit: PageSize,
+    },
     /// Erase one memory item.
     #[serde(rename = "memory.forget")]
     MemoryForget {
@@ -370,8 +377,12 @@ pub enum CommandOutcome {
     },
     /// Answer to `memory.list`.
     Memory {
-        /// The memory items, newest first.
+        /// The memory items of this page, newest first.
         items: Vec<MemoryItem>,
+        /// How many items the memory holds in all.
+        total: u32,
+        /// Where the next page starts; `None` on the last page.
+        next: Option<MemoryCursor>,
     },
     /// Answer to `history.list`.
     Sessions {

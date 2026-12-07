@@ -247,36 +247,29 @@ impl Shared {
 
     /// Closes the session and opens a new one on `profile` (`listen.stop`,
     /// EF-27): the next request starts a new conversation. A first word
-    /// still due belongs to the closed session and is dropped.
-    pub(super) fn close(&mut self, profile: &ModelProfile) {
-        drop(self.take(profile));
+    /// still due belongs to the closed session and is dropped. Gives the
+    /// closed session back: its requests go to the memory (ADR-0039), and
+    /// `history.delete` reopens it when the store cannot delete it.
+    pub(super) fn take(&mut self, profile: &ModelProfile) -> OpenSession {
+        self.reopen(OpenSession::new(profile.name.clone(), self.clock.now_ms()))
     }
 
-    /// Closes the session as [`close`](Self::close) does, and gives it
-    /// back: `history.delete` reopens it when the store cannot delete it.
-    pub(super) fn take(&mut self, profile: &ModelProfile) -> OpenSession {
+    /// Opens `session` in place of the open one, which it gives back, as it
+    /// was when [`take`](Self::take) closed it.
+    pub(super) fn reopen(&mut self, session: OpenSession) -> OpenSession {
         self.heard = None;
         // A new conversation holds nothing in the model's context yet.
         self.measures.context = None;
-        std::mem::replace(
-            &mut self.session,
-            OpenSession::new(profile.name.clone(), self.clock.now_ms()),
-        )
-    }
-
-    /// Opens `session` again, as it was when [`take`](Self::take) closed it.
-    pub(super) fn reopen(&mut self, session: OpenSession) {
-        self.session = session;
-        self.heard = None;
-        self.measures.context = None;
+        std::mem::replace(&mut self.session, session)
     }
 
     /// Closes the session and opens the recorded `session` again
     /// (`history.resume`, EF-15): the next request continues it, its turns
     /// read as history. A first word still due belongs to the closed
-    /// session and is dropped.
-    pub(super) fn resume(&mut self, session: Session) {
-        self.reopen(OpenSession::resumed(session));
+    /// session and is dropped. Gives the closed session back, for its
+    /// memory.
+    pub(super) fn resume(&mut self, session: Session) -> OpenSession {
+        self.reopen(OpenSession::resumed(session))
     }
 
     /// Queues the turn `turn_id` and its session for the store: one

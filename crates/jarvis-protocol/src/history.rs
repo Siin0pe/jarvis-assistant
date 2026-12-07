@@ -6,7 +6,8 @@ use ts_rs::TS;
 
 use crate::ids::{ModelProfileId, SessionId};
 
-/// Most sessions returned by one `history.list`.
+/// Most items returned by one page: sessions of `history.list`, memory
+/// items of `memory.list`.
 pub const HISTORY_PAGE_MAX: u32 = 100;
 
 /// Longest preview of a session, in characters
@@ -58,7 +59,8 @@ pub struct SessionSummary {
     pub updated_at_ms: u64,
 }
 
-/// How many sessions one page of `history.list` holds: 1 to
+/// How many items one page holds, sessions of `history.list` or memory
+/// items of `memory.list`: 1 to
 /// [`HISTORY_PAGE_MAX`], so a page is never empty by request nor unbounded.
 /// A number on the wire, refused when read if out of range.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, TS)]

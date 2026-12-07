@@ -4,6 +4,7 @@ import type { CommandError } from "./CommandError";
 import type { CoreSettings } from "./CoreSettings";
 import type { CoreStatus } from "./CoreStatus";
 import type { HistoryCursor } from "./HistoryCursor";
+import type { MemoryCursor } from "./MemoryCursor";
 import type { MemoryItem } from "./MemoryItem";
 import type { ModelProfile } from "./ModelProfile";
 import type { ModelProfileId } from "./ModelProfileId";
@@ -41,9 +42,17 @@ active: ModelProfileId, } | { "status": "plugins",
  */
 plugins: Array<PluginInfo>, } | { "status": "memory", 
 /**
- * The memory items, newest first.
+ * The memory items of this page, newest first.
  */
-items: Array<MemoryItem>, } | { "status": "sessions", 
+items: Array<MemoryItem>, 
+/**
+ * How many items the memory holds in all.
+ */
+total: number, 
+/**
+ * Where the next page starts; `None` on the last page.
+ */
+next: MemoryCursor | null, } | { "status": "sessions", 
 /**
  * One page of sessions, newest first.
  */
