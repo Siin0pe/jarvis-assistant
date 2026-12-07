@@ -12,11 +12,11 @@ const MAX_SENSITIVITY: u8 = 100;
 /// How readily the wake word fires, from `CoreSettings::wake_threshold`.
 ///
 /// The classifier gives a score in `[0, 1]` every 80 ms; the wake word fires
-/// when it reaches `1 - sensitivity / 100`. The default setting, 50, is a
-/// score of 0.5, openWakeWord's default threshold and the one JAR-90 trained
-/// and evaluated the « Jarvis » classifier with (`score >= 0.5`). At 0
-/// nothing wakes Jarvis, at 100 any speech does: the user's choice at either
-/// end.
+/// when it reaches `1 - sensitivity / 100`. The default setting, 2, is a
+/// score of 0.98, chosen for the published « Jarvis » classifier (JAR-90),
+/// which the app runs without its personal verifier (measures in
+/// docs/research/wakeword-data.md, « The published model »). At 0 nothing
+/// wakes Jarvis, at 100 any speech does: the user's choice at either end.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct WakeSensitivity(u8);
 
@@ -88,12 +88,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_default_setting_is_openwakeword_s_threshold() {
+    fn the_default_setting_is_the_published_model_s_threshold() {
         let default = WakeSensitivity::default();
-        assert_eq!(default.setting(), 50);
-        assert!(default.wakes(0.5), "JAR-90's rule: score >= 0.5");
-        assert!(default.wakes(0.51));
-        assert!(!default.wakes(0.49));
+        assert_eq!(default.setting(), 2);
+        assert!(default.wakes(0.98), "JAR-90's essai2: score >= 0.98");
+        assert!(default.wakes(0.99));
+        assert!(!default.wakes(0.97));
     }
 
     #[test]

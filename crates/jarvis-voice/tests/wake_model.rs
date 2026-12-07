@@ -60,6 +60,12 @@ fn clips() -> Vec<(String, bool, Vec<f32>)> {
     clips
 }
 
+/// 50, a score of 0.5: the threshold the test classifier was trained and
+/// checked with, not the app's default.
+fn trained_sensitivity() -> WakeSensitivity {
+    WakeSensitivity::new(50)
+}
+
 fn file_name(path: &Path) -> String {
     path.file_name().unwrap().to_string_lossy().into_owned()
 }
@@ -76,7 +82,7 @@ fn in_room(clip: &[f32], before: Duration) -> Vec<f32> {
 #[test]
 #[ignore = "needs ONNX Runtime, the wake word models and clips"]
 fn jarvis_scores_above_the_threshold_close_words_below() {
-    let sensitivity = WakeSensitivity::default();
+    let sensitivity = trained_sensitivity();
     for (name, positive, clip) in clips() {
         let mut model = model();
         // Enough before the word for 16 embeddings, as the classifier was
@@ -111,7 +117,7 @@ fn the_chain_at_rest_wakes_on_jarvis_only() {
             ..silero::detector_settings()
         };
         let mut detector = SpeechDetector::new(vad, &settings).unwrap();
-        let sensitivity = SharedSensitivity::new(WakeSensitivity::default());
+        let sensitivity = SharedSensitivity::new(trained_sensitivity());
         let mut listener = WakeListener::new(model(), sensitivity);
 
         let audio = in_room(&clip, Duration::from_secs(2));
