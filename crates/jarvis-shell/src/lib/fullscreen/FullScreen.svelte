@@ -15,7 +15,7 @@
   import { activityRows } from "./panels/activity";
   import SourcesPanel from "./panels/SourcesPanel.svelte";
   import type { Source } from "./panels/sources";
-  import { CORE, linkPoints } from "./links";
+  import { LAYOUT, linkPoints, type Link } from "./links";
 
   let {
     store,
@@ -42,19 +42,15 @@
       entry = ENTERED;
       return;
     }
-    let stop: (() => void) | null = null;
     let last = Number.NaN;
-    const draw = () => {
+    return runFrames(() => {
       const now = store.clock.now();
       entry = entryAt(now - opened);
-      // Ended, or a clock stopped by the demo: nothing more will move.
-      // `runFrames` schedules the next frame after this call, so it stops
-      // just after.
-      if (now - opened >= ENTRY_MS || now === last) queueMicrotask(() => stop?.());
+      // Go on until the entry ends, or while a demo's clock is not stopped.
+      const going = now - opened < ENTRY_MS && now !== last;
       last = now;
-    };
-    stop = runFrames(draw, FRAME_MS);
-    return () => stop?.();
+      return going;
+    }, FRAME_MS);
   });
 
   const left = $derived(linkPoints("left", width));
@@ -68,19 +64,22 @@
   }
 </script>
 
-<div class="screen" bind:clientWidth={width}>
-  <svg class="links" width={width} height={CORE.top + 2 * CORE.radius} aria-hidden="true">
-    {#each [showSources ? left : null, showActivity ? right : null] as link, i (i)}
-      {#if link !== null}
-        <polyline
-          points={link.points}
-          pathLength="1"
-          stroke-dasharray="1"
-          stroke-dashoffset={1 - entry.links}
-        ></polyline>
-        <circle cx={link.dot.x} cy={link.dot.y} r="3" opacity={entry.links > 0 ? 1 : 0}></circle>
-      {/if}
-    {/each}
+{#snippet line(link: Link)}
+  <polyline points={link.points} pathLength="1" stroke-dasharray="1" stroke-dashoffset={1 - entry.links}></polyline>
+  <circle cx={link.dot.x} cy={link.dot.y} r="3" opacity={entry.links > 0 ? 1 : 0}></circle>
+{/snippet}
+
+<div
+  class="screen"
+  bind:clientWidth={width}
+  style:--core-top="{LAYOUT.coreTop}px"
+  style:--panel-top="{LAYOUT.panelTop}px"
+  style:--panel-margin="{LAYOUT.panelMargin}px"
+  style:--panel-width="{LAYOUT.panelWidth}px"
+>
+  <svg class="links" {width} height={LAYOUT.coreTop + LAYOUT.coreSize} aria-hidden="true">
+    {#if showSources}{@render line(left)}{/if}
+    {#if showActivity}{@render line(right)}{/if}
   </svg>
 
   <div
@@ -120,11 +119,11 @@
     );
     color: var(--color-text);
   }
-  /* Where the mockup puts it: centred, 100 px from the top of 900. */
+  /* Centred across; its top and the panels' places come from `LAYOUT`. */
   .core {
     position: absolute;
     left: 50%;
-    top: 100px;
+    top: var(--core-top);
     transform: translateX(-50%);
   }
   .links {
@@ -142,16 +141,15 @@
   circle {
     fill: var(--color-accent);
   }
-  /* The mockup's panels: 320 px wide, 56 px from the sides, 196 px down. */
   .side {
     position: absolute;
-    top: 196px;
-    width: 320px;
+    top: var(--panel-top);
+    width: var(--panel-width);
   }
   .left {
-    left: var(--space-56);
+    left: var(--panel-margin);
   }
   .right {
-    right: var(--space-56);
+    right: var(--panel-margin);
   }
 </style>

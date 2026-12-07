@@ -12,6 +12,8 @@
 
 /** The whole full screen board, for the screens that fill it (JAR-145). */
 const FULL_BOARD = Object.freeze({ board: "01-plein-ecran.png", x: 0, y: 0, width: 1223, height: 764 });
+/** The whole full screen board (`01-plein-ecran.png`). */
+const FULL_SCREEN = { board: "01-plein-ecran.png", x: 0, y: 0, width: 1223, height: 764 };
 
 /** @type {import("./list.mjs").Entry[]} */
 export default [
@@ -20,7 +22,7 @@ export default [
     title: "Jetons de design (?demo=tokens), face à la planche plein écran",
     demo: "tokens",
     t: 0,
-    mockup: { board: "01-plein-ecran.png", x: 0, y: 0, width: 1223, height: 764 },
+    mockup: FULL_SCREEN,
     tickets: ["JAR-132", "JAR-134"],
   },
   {
@@ -371,7 +373,7 @@ export default [
     demo: "activity_turn",
     flags: ["sources"],
     t: 3000,
-    mockup: { board: "01-plein-ecran.png", x: 0, y: 0, width: 1223, height: 764 },
+    mockup: FULL_SCREEN,
     tickets: ["JAR-144"],
   },
   {
@@ -379,7 +381,7 @@ export default [
     title: "Plein écran : Activité seule (aucune source)",
     demo: "activity_turn",
     t: 3000,
-    mockup: { board: "01-plein-ecran.png", x: 0, y: 0, width: 1223, height: 764 },
+    mockup: FULL_SCREEN,
     tickets: ["JAR-144"],
   },
   {
@@ -388,7 +390,7 @@ export default [
     demo: "rest",
     flags: ["sources"],
     t: 3000,
-    mockup: { board: "01-plein-ecran.png", x: 0, y: 0, width: 1223, height: 764 },
+    mockup: FULL_SCREEN,
     tickets: ["JAR-144"],
   },
   {
@@ -396,7 +398,7 @@ export default [
     title: "Plein écran sans panneau",
     demo: "rest",
     t: 3000,
-    mockup: { board: "01-plein-ecran.png", x: 0, y: 0, width: 1223, height: 764 },
+    mockup: FULL_SCREEN,
     tickets: ["JAR-144"],
   },
   {

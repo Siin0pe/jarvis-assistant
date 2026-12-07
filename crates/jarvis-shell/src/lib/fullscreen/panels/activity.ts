@@ -29,9 +29,8 @@ export const ROWS_SHOWN = 6;
 /** The rows of `turn`, the latest {@link ROWS_SHOWN}, and how many came before. */
 export function activityRows(turn: TurnView | null): { rows: ActivityRow[]; earlier: number } {
   if (turn === null) return { rows: [], earlier: 0 };
-  const rows = turn.steps.map((step) => row(turn, step));
-  const earlier = Math.max(0, rows.length - ROWS_SHOWN);
-  return { rows: rows.slice(earlier), earlier };
+  const earlier = Math.max(0, turn.steps.length - ROWS_SHOWN);
+  return { rows: turn.steps.slice(earlier).map((step) => row(turn, step)), earlier };
 }
 
 function row(turn: TurnView, step: ToolStep): ActivityRow {
@@ -51,11 +50,4 @@ function state(turn: TurnView, step: ToolStep): StepState {
   const asked = turn.permission?.plan.calls.find((planned) => planned.call.id === step.id);
   if (asked?.needsValidation) return "waiting";
   return turn.status === "running" || turn.status === "waiting_permission" ? "planned" : "skipped";
-}
-
-const SECONDS = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-
-/** A duration as the mockup writes it: « 0,4 s ». */
-export function seconds(ms: number): string {
-  return `${SECONDS.format(ms / 1_000)} s`;
 }

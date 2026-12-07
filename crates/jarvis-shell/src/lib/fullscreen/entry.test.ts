@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ENTERED, ENTRY, ENTRY_MS, EASE_OUT, UP, ease, entryAt } from "./entry";
 
@@ -43,5 +44,21 @@ describe("the entry", () => {
     expect(ENTERED).toEqual({ core: 1, links: 1, left: 1, right: 1 });
     expect(entryAt(ENTRY_MS + 60_000)).toEqual(ENTERED);
     expect(entryAt(ENTRY_MS - 50).right).toBeLessThan(1);
+  });
+});
+
+describe("the entry's timings", () => {
+  // The design tokens the CSS animations use: the entry runs in script on
+  // the store's clock, so it states them again, and must agree.
+  const tokens = readFileSync(new URL("../design/tokens.css", import.meta.url), "utf8");
+  const token = (name: string) => new RegExp(`--${name}:\\s*([^;]+);`).exec(tokens)?.[1].trim();
+  const ms = (value: string | undefined) => (value === undefined ? NaN : parseFloat(value) * 1_000);
+
+  it("match the motion tokens", () => {
+    expect(token("ease-out")).toBe(`cubic-bezier(${UP.join(", ")})`);
+    expect(ms(token("duration-boot"))).toBe(ENTRY.core.durationMs);
+    expect(ms(token("duration-draw"))).toBe(ENTRY.links.durationMs);
+    expect(ms(token("duration-enter"))).toBe(ENTRY.left.durationMs);
+    expect(ms(token("duration-enter"))).toBe(ENTRY.right.durationMs);
   });
 });

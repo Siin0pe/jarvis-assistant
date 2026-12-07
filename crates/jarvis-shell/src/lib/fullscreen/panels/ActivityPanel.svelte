@@ -4,7 +4,8 @@
   // in amber, a failure in red. Only shown when there is a step.
   import Panel from "../../ui/Panel.svelte";
   import { panelTexts } from "../../texts";
-  import { seconds, type ActivityRow } from "./activity";
+  import { seconds } from "../seconds";
+  import type { ActivityRow } from "./activity";
 
   let { rows, earlier }: { rows: ActivityRow[]; earlier: number } = $props();
 
@@ -21,7 +22,7 @@
   {#if earlier > 0}
     <p class="earlier">{texts.earlier(earlier)}</p>
   {/if}
-  <ol>
+  <ol class="panel-list text-small">
     {#each rows as row (row.id)}
       <li class={row.state}>
         <span class="label">{row.label}</span>
@@ -32,16 +33,6 @@
 </Panel>
 
 <style>
-  ol {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-12);
-    font-size: var(--text-small);
-    line-height: var(--leading-list);
-  }
   li {
     display: flex;
     justify-content: space-between;

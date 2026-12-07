@@ -21,7 +21,10 @@ interface Part {
   curve: Curve;
 }
 
-/** The mockup's parts: `.boot`, `.draw`, `.fromL` and `.fromR`. */
+/**
+ * The mockup's parts: `.boot`, `.draw`, `.fromL` and `.fromR`, with the
+ * motion tokens' curves and durations (`tokens.css`, checked by the tests).
+ */
 export const ENTRY = {
   core: { delayMs: 0, durationMs: 1_200, curve: UP },
   links: { delayMs: 900, durationMs: 800, curve: EASE_OUT },
@@ -33,12 +36,7 @@ export const ENTRY = {
 export const ENTRY_MS = Math.max(...Object.values(ENTRY).map((p) => p.delayMs + p.durationMs));
 
 /** How far each part has come, 0 to 1, eased by its curve. */
-export interface EntryFrame {
-  core: number;
-  links: number;
-  left: number;
-  right: number;
-}
+export type EntryFrame = Record<keyof typeof ENTRY, number>;
 
 /** The entry `elapsedMs` after the screen opened. */
 export function entryAt(elapsedMs: number): EntryFrame {

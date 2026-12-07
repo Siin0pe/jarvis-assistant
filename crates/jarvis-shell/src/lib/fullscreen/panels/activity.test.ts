@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { TurnView } from "../../stores/hud";
 import { stateAt } from "../../stores/replayed";
-import { ROWS_SHOWN, activityRows, seconds } from "./activity";
+import { seconds } from "../seconds";
+import { ROWS_SHOWN, activityRows } from "./activity";
 
 const rowsAt = async (atMs?: number) => activityRows((await stateAt("activity_turn", atMs)).turn);
 const brief = (rows: Awaited<ReturnType<typeof rowsAt>>) =>

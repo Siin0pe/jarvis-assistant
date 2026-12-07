@@ -48,9 +48,14 @@ const browserHost: FrameHost = {
 
 /**
  * Calls `draw` at once, then every `intervalMs` (at least {@link FRAME_MS})
- * while the window is shown, until the returned function is called.
+ * while the window is shown, until the returned function is called or
+ * `draw` returns `false` (an animation that has ended).
  */
-export function runFrames(draw: () => void, intervalMs: number, host: FrameHost = browserHost): () => void {
+export function runFrames(
+  draw: () => boolean | void,
+  intervalMs: number,
+  host: FrameHost = browserHost,
+): () => void {
   const interval = Math.max(FRAME_MS, intervalMs);
   let timer: number | null = null;
   let frame: number | null = null;
@@ -60,9 +65,14 @@ export function runFrames(draw: () => void, intervalMs: number, host: FrameHost 
     if (frame !== null) host.cancelFrame(frame);
     timer = frame = null;
   };
+  let ended = false;
+  /** Draws; `false` when `draw` asked to stop, and then nothing is left running. */
   const drawNow = () => {
     drawnAt = host.now();
-    draw();
+    if (draw() !== false) return true;
+    ended = true;
+    stop();
+    return false;
   };
   const schedule = () => {
     const wait = Math.max(0, interval - (host.now() - drawnAt) - EARLY_MS);
@@ -72,22 +82,20 @@ export function runFrames(draw: () => void, intervalMs: number, host: FrameHost 
       frame = host.requestFrame(() => {
         frame = null;
         // A repaint that came early waits for the next one.
-        if (host.now() - drawnAt >= interval - EARLY_MS / 2) drawNow();
+        if (host.now() - drawnAt >= interval - EARLY_MS / 2 && !drawNow()) return;
         schedule();
       });
     }, wait);
   };
   const sync = () => {
     if (host.hidden()) cancel();
-    else if (timer === null && frame === null) {
-      drawNow();
-      schedule();
-    }
+    else if (timer === null && frame === null && !ended && drawNow()) schedule();
   };
   const stopVisibility = host.onVisibility(sync);
-  sync();
-  return () => {
+  function stop(): void {
     stopVisibility();
     cancel();
-  };
+  }
+  sync();
+  return stop;
 }

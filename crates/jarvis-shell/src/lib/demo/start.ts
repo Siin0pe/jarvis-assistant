@@ -3,16 +3,26 @@
 // `import.meta.env.DEV` only, so a production build has none of it.
 
 import type { Component } from "svelte";
+import type { Source } from "../fullscreen/panels/sources";
 import type { HudStore } from "../stores/hud.svelte";
 import { replayFixture } from "./fixtureReplay";
 import { fixtureNames } from "./fixtures";
 import { demoPages } from "./pages";
 import type { DemoParams } from "./params";
+import { demoSources } from "./sources";
+
+/** What a replay gives the screen it shows, besides the store. */
+export interface ReplayProps {
+  /** When the screen opened: the first event, where its entry starts. */
+  openedAtMs: number;
+  /** The Sources panel's pages, with `&sources` (no core event carries them yet, JAR-170). */
+  sources: Source[];
+}
 
 /** What a demo address opens. */
 export type Demo =
   | { kind: "page"; page: Component }
-  | { kind: "replay"; store: HudStore; stop: () => void; openedAtMs: number };
+  | { kind: "replay"; store: HudStore; stop: () => void; props: ReplayProps };
 
 /**
  * Opens the demo `params` asks for.
@@ -29,5 +39,6 @@ export async function startDemo(params: Pick<DemoParams, "name" | "atMs" | "spee
     throw new Error(`no demo named ${params.name}; known: ${known}`);
   }
   // The full screen opens with the replay: its entry starts at the first event.
-  return { kind: "replay", store: replay.store, stop: replay.stop, openedAtMs: replay.events[0].tsMs };
+  const props = { openedAtMs: replay.events[0].tsMs, sources: params.sources ? demoSources : [] };
+  return { kind: "replay", store: replay.store, stop: replay.stop, props };
 }

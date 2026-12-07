@@ -6,15 +6,14 @@
 use serde_json::{Value, json};
 
 use crate::event::{Event, EventEnvelope};
-use crate::ids::{PlanId, PluginId, ToolCallId};
+use crate::ids::{PlanId, ToolCallId};
 use crate::model::ModelHealth;
 use crate::permission::{AlwaysOffer, Decision, PlannedCall, ToolPlan};
 use crate::tool::ToolCall;
-use crate::tool::ToolResult;
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
 use crate::voice::{Lang, ListenState, VoiceHealth};
 
-use super::script::{Script, text};
+use super::script::{Script, tool_call, tool_result};
 
 /// Time between two `voice.level` events: the core relays at most 30 a
 /// second (`Event::VoiceLevel`), so one every 34 ms.
@@ -204,23 +203,14 @@ pub fn core_states() -> Vec<EventEnvelope> {
         .done()
 }
 
-/// One call of the `jarvis.web` plugin: `decision` is `None` in the plan,
-/// `Allow` once it runs.
+/// One call of the `jarvis.web` plugin.
 fn web_call(
     id: &str,
     tool: &str,
     arguments: Value,
     summary: &str,
 ) -> impl Fn(Option<Decision>) -> ToolCall {
-    let (id, tool, summary) = (id.to_owned(), tool.to_owned(), summary.to_owned());
-    move |decision| ToolCall {
-        id: ToolCallId::new(id.clone()),
-        plugin_id: PluginId::new("jarvis.web"),
-        tool: tool.clone(),
-        arguments: arguments.clone(),
-        decision,
-        summary: Some(summary.clone()),
-    }
+    tool_call(id, "jarvis.web", tool, arguments, summary)
 }
 
 fn planned(call: ToolCall, summary: &str) -> PlannedCall {
@@ -261,14 +251,7 @@ pub fn tool_turn() -> Vec<EventEnvelope> {
         announcement: "Je cherche les horaires de la piscine.".into(),
         untrusted_sources: Vec::new(),
     };
-    let result = |id: &str, content: &str| Event::ToolResult {
-        result: ToolResult {
-            call_id: ToolCallId::new(id),
-            content: text(content),
-            is_error: false,
-            undo: None,
-        },
-    };
+    let result = |id: &str, content: &str| tool_result(id, content, false);
     spoken_request("turn-10", "La piscine est ouverte dimanche ?")
         .after(700, Event::ToolPlan { plan })
         .after(
