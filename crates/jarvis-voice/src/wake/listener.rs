@@ -20,7 +20,8 @@ pub struct WakeDetected {
     /// [`SAMPLE_RATE`] since the speech detector started, as
     /// [`AudioHistory`] counts them: the request follows it.
     pub at: u64,
-    /// The classifier's score.
+    /// The score that passed: the classifier's, or the verifier's where it
+    /// judged ([`WakeModel::stage`]).
     pub score: f32,
 }
 
@@ -148,6 +149,7 @@ impl<M: WakeModel> WakeListener<M> {
         self.scores.clear();
         self.model.score(&self.audio, &mut self.scores)?;
         let sensitivity = self.sensitivity.get();
+        let stage = self.model.stage();
         // The scores are those of the last steps completed in this stream.
         let completed = (self.heard_until - self.stream_from) / STEP;
         let first_step = completed.saturating_sub(self.scores.len() as u64);
@@ -155,7 +157,7 @@ impl<M: WakeModel> WakeListener<M> {
             .scores
             .iter()
             .zip(first_step + 1..)
-            .find(|(score, _)| sensitivity.wakes(**score))
+            .find(|(score, _)| sensitivity.wakes(stage, **score))
             .map(|(&score, step)| WakeDetected {
                 at: self.stream_from + step * STEP,
                 score,
@@ -175,15 +177,17 @@ impl<M: WakeModel> WakeListener<M> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::wake::sensitivity::WakeSensitivity;
+    use crate::wake::sensitivity::{WakeSensitivity, WakeStage};
 
-    /// Scores every whole step of 1,280 samples: 0.9 when the step's mean
+    /// Scores every whole step of 1,280 samples: 0.99 when the step's mean
     /// is above 0.5, 0.1 otherwise; counts what it hears and its resets.
+    /// The classifier alone unless `verified`.
     #[derive(Debug, Default)]
     struct StepModel {
         pending: Vec<f32>,
         heard: u64,
         resets: u32,
+        verified: bool,
     }
 
     impl WakeModel for StepModel {
@@ -193,7 +197,7 @@ mod tests {
             while self.pending.len() >= 1_280 {
                 let step: Vec<f32> = self.pending.drain(..1_280).collect();
                 let mean = step.iter().sum::<f32>() / 1_280.0;
-                scores.push(if mean > 0.5 { 0.9 } else { 0.1 });
+                scores.push(if mean > 0.5 { 0.99 } else { 0.1 });
             }
             Ok(())
         }
@@ -201,6 +205,14 @@ mod tests {
         fn reset(&mut self) {
             self.pending.clear();
             self.resets += 1;
+        }
+
+        fn stage(&self) -> WakeStage {
+            if self.verified {
+                WakeStage::Verifier
+            } else {
+                WakeStage::Model
+            }
         }
     }
 
@@ -243,7 +255,7 @@ mod tests {
             found,
             Some(WakeDetected {
                 at: 3_840,
-                score: 0.9
+                score: 0.99
             }),
             "placed at the end of the step that passed"
         );
@@ -345,13 +357,13 @@ mod tests {
 
     #[test]
     fn the_sensitivity_applies_to_the_next_score() {
-        let (mut listener, sensitivity) = listener(5);
+        let (mut listener, sensitivity) = listener(30);
         let mut history = history_of(&[1.0; 1_280]);
         let start = SpeechEvent::Start {
             from: 0,
             detected_at: 1_280,
         };
-        // At 5, a score must pass 0.95: 0.9 does not.
+        // At 30, a score must pass 0.998: 0.99 does not.
         assert_eq!(listener.hear(&[start], &history).unwrap(), None);
         sensitivity.set(WakeSensitivity::new(50));
         history.push(&[1.0; 1_280]);
@@ -373,5 +385,20 @@ mod tests {
         history.push(&[1.0; 1_280]);
         listener.hear(&[], &history).unwrap();
         assert_eq!(listener.model.heard, 1_000, "nothing heard after the reset");
+    }
+
+    #[test]
+    fn the_threshold_is_the_one_of_the_model_s_stage() {
+        // 0.99 passes the classifier's 0.98 at 50, not the verifier's 0.995.
+        let history = history_of(&[1.0; 1_280]);
+        let start = SpeechEvent::Start {
+            from: 0,
+            detected_at: 1_280,
+        };
+        let (mut alone, _) = listener(50);
+        assert!(alone.hear(&[start], &history).unwrap().is_some());
+        let (mut verified, _) = listener(50);
+        verified.model.verified = true;
+        assert_eq!(verified.hear(&[start], &history).unwrap(), None);
     }
 }

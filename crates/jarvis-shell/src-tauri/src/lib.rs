@@ -50,7 +50,7 @@ pub fn run() -> anyhow::Result<i32> {
             &data,
             &llama_server_program()?,
             Arc::new(SystemLauncher),
-            Arc::new(SystemVoice::new(data.models_dir())),
+            Arc::new(SystemVoice::new(data.models_dir()).with_wakeword_dir(data.wakeword_dir())),
         )
         .inspect_err(|err| tracing::error!(error = %format!("{err:#}"), "jarvis cannot start"))?,
     );

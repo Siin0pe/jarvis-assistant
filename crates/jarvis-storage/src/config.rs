@@ -335,7 +335,7 @@ revision = 3
 language = "fr"
 idleTimeoutMs = 8000
 followUpMs = 6000
-wakeThreshold = 50
+wakeThreshold = 35
 thinking = true
 autoUpdateCheck = true
 reducedMotion = false
@@ -350,7 +350,7 @@ reducedMotion = false
             CoreSettings {
                 revision: 3,
                 follow_up_ms: 6_000,
-                wake_threshold: 50, // saved: kept, whatever the default
+                wake_threshold: 35, // saved: kept, whatever the default
                 thinking: true,
                 ..CoreSettings::default()
             }

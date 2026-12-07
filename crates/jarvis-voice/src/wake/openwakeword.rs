@@ -1,7 +1,8 @@
 //! openWakeWord's three models through ONNX Runtime (`ort`, ADR-0040): the
 //! melspectrogram and embedding Jarvis rebuilt (ADR-0037), and the « Jarvis »
-//! classifier trained on their output (JAR-90). The only module that names
-//! `ort` with [`runtime`](super::runtime).
+//! classifier trained on their output (JAR-90), then the user's personal
+//! verifier when there is one (JAR-130). The only module that names `ort`
+//! with [`runtime`](super::runtime).
 
 use std::path::{Path, PathBuf};
 
@@ -14,6 +15,7 @@ use super::features::{
     MelFrames,
 };
 use super::ports::{WakeError, WakeModel};
+use super::sensitivity::WakeStage;
 
 /// The model of `models.lock` that holds the melspectrogram and embedding
 /// models, in `<models>/<id>/` (ADR-0037).
@@ -23,7 +25,18 @@ pub const WAKE_FEATURES_MODEL_ID: &str = "jarvis-wakeword-features";
 /// `jarvis.onnx`, in `<models>/<id>/` (JAR-90).
 pub const WAKE_WORD_MODEL_ID: &str = "jarvis-wakeword";
 
-/// The three files openWakeWord runs.
+/// The personal verifier's file name, in the folder JAR-125 trains it into
+/// (`<data>/wakeword/`). It holds the user's voice: it is never published
+/// and is not in `models.lock`.
+pub const WAKE_VERIFIER_FILE: &str = "jarvis-verifier.onnx";
+
+/// Where the classifier's score lets the verifier judge: from this score up,
+/// the verifier's score replaces it (openWakeWord's
+/// `custom_verifier_threshold` default, `VERIFIER_TRIGGER` of
+/// `scripts/wakeword/verifier.py`).
+const VERIFIER_TRIGGER: f32 = 0.1;
+
+/// The files openWakeWord runs.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct WakeWordFiles {
     /// `melspectrogram.onnx`: 16-bit-scaled samples to log-mel frames.
@@ -32,6 +45,9 @@ pub struct WakeWordFiles {
     pub embedding: PathBuf,
     /// The classifier: 16 vectors to a score in `[0, 1]`.
     pub classifier: PathBuf,
+    /// Where the user's verifier would be: the same 16 vectors to a score.
+    /// Optional: when the file does not exist, the classifier runs alone.
+    pub verifier: Option<PathBuf>,
 }
 
 impl WakeWordFiles {
@@ -45,6 +61,17 @@ impl WakeWordFiles {
             melspectrogram: features.join("melspectrogram.onnx"),
             embedding: features.join("embedding_model.onnx"),
             classifier: models.join(WAKE_WORD_MODEL_ID).join("jarvis.onnx"),
+            verifier: None,
+        }
+    }
+
+    /// The same files, with the verifier looked for in `folder`
+    /// ([`WAKE_VERIFIER_FILE`]), or none.
+    #[must_use]
+    pub fn with_verifier_in(self, folder: Option<&Path>) -> Self {
+        Self {
+            verifier: folder.map(|folder| folder.join(WAKE_VERIFIER_FILE)),
+            ..self
         }
     }
 }
@@ -57,12 +84,13 @@ pub struct OpenWakeWord {
     models: Models,
 }
 
-/// The three sessions and the windows they read.
+/// The sessions and the windows they read.
 #[derive(Debug)]
 struct Models {
     melspectrogram: Session,
     embedding: Session,
     classifier: Session,
+    verifier: Option<Session>,
     mel: MelFrames,
     embeddings: Embeddings,
     /// The window given to a model, kept to reuse its memory.
@@ -71,13 +99,15 @@ struct Models {
 
 impl OpenWakeWord {
     /// Loads ONNX Runtime once (see [`onnx_runtime_library`]), then the
-    /// three models.
+    /// three models, and the verifier when its file exists.
     ///
     /// # Errors
     ///
-    /// [`WakeError::ModelNotFound`] for a missing file,
-    /// [`WakeError::Runtime`] when ONNX Runtime cannot be loaded,
-    /// [`WakeError::Model`] when it refuses a model.
+    /// [`WakeError::ModelNotFound`] for a missing file (the verifier
+    /// excepted), [`WakeError::Runtime`] when ONNX Runtime cannot be loaded,
+    /// [`WakeError::Model`] when it refuses a model, the verifier included:
+    /// a verifier Jarvis cannot read is an error, never a classifier left
+    /// alone without a word.
     ///
     /// [`onnx_runtime_library`]: crate::onnx_runtime_library
     pub fn open(files: &WakeWordFiles) -> Result<Self, WakeError> {
@@ -86,16 +116,30 @@ impl OpenWakeWord {
                 return Err(WakeError::ModelNotFound { path: path.clone() });
             }
         }
+        let verifier = match &files.verifier {
+            Some(path) => match path.try_exists() {
+                Ok(true) => Some(session(path, "verifier")?),
+                Ok(false) => None,
+                Err(error) => return Err(model_error("verifier", error)),
+            },
+            None => None,
+        };
+        let models = Models {
+            melspectrogram: session(&files.melspectrogram, "melspectrogram")?,
+            embedding: session(&files.embedding, "embedding")?,
+            classifier: session(&files.classifier, "classifier")?,
+            verifier,
+            mel: MelFrames::default(),
+            embeddings: Embeddings::default(),
+            window: Vec::with_capacity(EMBEDDINGS * EMBEDDING),
+        };
+        tracing::info!(
+            verifier = models.verifier.is_some(),
+            "wake word models loaded"
+        );
         Ok(Self {
             framer: Framer::default(),
-            models: Models {
-                melspectrogram: session(&files.melspectrogram, "melspectrogram")?,
-                embedding: session(&files.embedding, "embedding")?,
-                classifier: session(&files.classifier, "classifier")?,
-                mel: MelFrames::default(),
-                embeddings: Embeddings::default(),
-                window: Vec::with_capacity(EMBEDDINGS * EMBEDDING),
-            },
+            models,
         })
     }
 }
@@ -136,17 +180,33 @@ impl Models {
         if !self.embeddings.write(&mut self.window) {
             return Ok(None);
         }
-        let shape = [1, EMBEDDINGS, EMBEDDING];
-        run(
-            &mut self.classifier,
-            "classifier",
-            shape,
-            &self.window,
-            |raw| match raw {
-                [score] => Ok(Some(*score)),
-                other => Err(bad_output("classifier", other.len(), 1)),
-            },
-        )
+        let score = classify(&mut self.classifier, "classifier", &self.window)?;
+        let window = &self.window;
+        let score = match &mut self.verifier {
+            Some(verifier) => verified(score, || classify(verifier, "verifier", window))?,
+            None => score,
+        };
+        Ok(Some(score))
+    }
+}
+
+/// The score of a 16-vector window by a classifier or the verifier.
+fn classify(session: &mut Session, model: &'static str, window: &[f32]) -> Result<f32, WakeError> {
+    let shape = [1, EMBEDDINGS, EMBEDDING];
+    run(session, model, shape, window, |raw| match raw {
+        [score] => Ok(*score),
+        other => Err(bad_output(model, other.len(), 1)),
+    })
+}
+
+/// openWakeWord's two stages (`combined` of `scripts/wakeword/verifier.py`):
+/// where the classifier's `score` reaches [`VERIFIER_TRIGGER`], the
+/// verifier's replaces it; below, the verifier is not run.
+fn verified(score: f32, verify: impl FnOnce() -> Result<f32, WakeError>) -> Result<f32, WakeError> {
+    if score >= VERIFIER_TRIGGER {
+        verify()
+    } else {
+        Ok(score)
     }
 }
 
@@ -165,6 +225,14 @@ impl WakeModel for OpenWakeWord {
         self.framer = Framer::default();
         self.models.mel = MelFrames::default();
         self.models.embeddings = Embeddings::default();
+    }
+
+    fn stage(&self) -> WakeStage {
+        if self.models.verifier.is_some() {
+            WakeStage::Verifier
+        } else {
+            WakeStage::Model
+        }
     }
 }
 
@@ -234,6 +302,38 @@ mod tests {
             files.classifier,
             Path::new("models/jarvis-wakeword/jarvis.onnx")
         );
+        assert_eq!(files.verifier, None, "no verifier unless asked");
+        let files = files.with_verifier_in(Some(Path::new("data/wakeword")));
+        assert_eq!(
+            files.verifier.as_deref(),
+            Some(Path::new("data/wakeword/jarvis-verifier.onnx"))
+        );
+    }
+
+    #[test]
+    fn the_verifier_judges_from_the_trigger_up() {
+        let never = || -> Result<f32, WakeError> { panic!("the verifier must not run") };
+        assert_eq!(verified(0.0, never).unwrap(), 0.0);
+        assert_eq!(
+            verified(0.099, never).unwrap(),
+            0.099,
+            "below: the classifier's"
+        );
+        assert_eq!(
+            verified(0.1, || Ok(0.02)).unwrap(),
+            0.02,
+            "at the trigger: the verifier's"
+        );
+        assert_eq!(verified(0.999, || Ok(0.3)).unwrap(), 0.3, "it can refuse");
+        assert_eq!(verified(0.2, || Ok(0.997)).unwrap(), 0.997, "and accept");
+        let failed = verified(0.5, || Err(bad_output("verifier", 2, 1))).unwrap_err();
+        assert!(matches!(
+            failed,
+            WakeError::BadOutput {
+                model: "verifier",
+                ..
+            }
+        ));
     }
 
     #[test]

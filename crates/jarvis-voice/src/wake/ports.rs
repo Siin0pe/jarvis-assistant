@@ -4,6 +4,7 @@
 
 use std::path::PathBuf;
 
+use super::sensitivity::WakeStage;
 use crate::history::HistoryError;
 
 /// Errors of the wake word.
@@ -27,7 +28,7 @@ pub enum WakeError {
     /// ONNX Runtime refused a model or failed to run it.
     #[error("wake word model {model}: {reason}")]
     Model {
-        /// Which of the three models.
+        /// Which of the models.
         model: &'static str,
         /// ONNX Runtime's message.
         reason: String,
@@ -36,7 +37,7 @@ pub enum WakeError {
     /// model.
     #[error("wake word model {model} gave {values} values, expected {expected}")]
     BadOutput {
-        /// Which of the three models.
+        /// Which of the models.
         model: &'static str,
         /// Values it gave.
         values: usize,
@@ -63,4 +64,8 @@ pub trait WakeModel: Send {
 
     /// Forgets the audio read so far: the next sample starts a new stream.
     fn reset(&mut self);
+
+    /// Which stage gives the scores: the threshold of a sensitivity depends
+    /// on it ([`WakeStage::margin`]).
+    fn stage(&self) -> WakeStage;
 }
