@@ -24,31 +24,66 @@ describe("coreMode", () => {
 });
 
 describe("coreCenter", () => {
-  it("shows the first word's latency the core measured, in French", async () => {
+  it("says each state in words, with its own caption", async () => {
+    const cases: [string, number, string, string][] = [
+      ["rest", Infinity, "Au repos", "Dis « Jarvis » pour commencer"],
+      ["paused", Infinity, "En pause", "La conversation est gardée"],
+      ["listening", 1_000, "Je t'écoute", "Parle, je suis là"],
+      ["thinking", Infinity, "Je réfléchis", "La réponse arrive"],
+      ["speaking", Infinity, "Je parle", "Dis « stop » pour m'arrêter"],
+      ["permission_ask", 1_000, "Jarvis attend ta réponse", "Dis « oui » ou « non »"],
+    ];
+    for (const [fixture, atMs, title, caption] of cases) {
+      const state = await stateAt(fixture, atMs);
+      expect(coreCenter(state, coreMode(state)), fixture).toEqual({ title, caption });
+    }
+  });
+
+  it("never shows the first word's latency, even once the core measured it", async () => {
     const state = await stateAt("speaking");
-    expect(coreCenter(state, coreMode(state))).toEqual({ kind: "latency", seconds: "1,3" });
+    expect(state.turn?.firstWordMs).not.toBeNull();
+    expect(coreCenter(state, coreMode(state))).toEqual({ title: "Je parle", caption: "Dis « stop » pour m'arrêter" });
   });
 
-  it("shows a sentence until the core measured the first word", async () => {
-    const state = await stateAt("thinking");
-    expect(coreCenter(state, "thinking")).toMatchObject({ kind: "phrase", title: "Je réfléchis" });
+  it("names the step the core runs while Jarvis thinks", async () => {
+    const searching = await stateAt("tool_turn", 1_500);
+    expect(coreCenter(searching, coreMode(searching))).toEqual({
+      title: "Je réfléchis",
+      caption: "Chercher les horaires de la piscine",
+    });
+    const reading = await stateAt("tool_turn", 2_500);
+    expect(coreCenter(reading, coreMode(reading)).caption).toBe("Lire la page de la piscine");
   });
 
-  it("shows a sentence at rest, even after a measured turn", async () => {
-    const state = await stateAt("full_turn");
-    expect(state.turn?.firstWordMs).toBe(780);
-    expect(coreCenter(state, coreMode(state))).toMatchObject({ kind: "phrase", title: "Je t'écoute" });
+  it("goes back to the state's caption once the step ended", async () => {
+    const state = await stateAt("tool_turn", 3_000);
+    expect(coreCenter(state, coreMode(state))).toEqual({ title: "Je réfléchis", caption: "La réponse arrive" });
   });
 
-  it("shows no latency while Jarvis says another turn's words", async () => {
-    const state = await stateAt("full_turn");
+  it("finds a running step past the Activity panel's last rows", async () => {
+    const state = await stateAt("tool_turn", 1_500);
+    const turn = state.turn!;
+    const planned = (n: number) => ({ ...turn.steps[0], id: `later-${n}`, summary: `étape ${n}`, call: null, startedAtMs: null });
+    turn.steps.push(...Array.from({ length: 7 }, (_, n) => planned(n)));
+    expect(coreCenter(state, "thinking").caption).toBe("Chercher les horaires de la piscine");
+  });
+
+  it("names no step of the running turn while Jarvis says another turn's words", async () => {
+    const state = await stateAt("tool_turn", 1_500);
     state.speaking = { value: true, sinceMs: 0 };
     state.speechTurn = "repeat-1";
-    expect(coreCenter(state, coreMode(state))).toMatchObject({ kind: "phrase", title: "Jarvis parle" });
+    expect(coreCenter(state, coreMode(state))).toEqual({ title: "Je parle", caption: "Dis « stop » pour m'arrêter" });
   });
 
-  it("asks for the answer while a card waits", async () => {
-    const state = await stateAt("permission_ask", 1_000);
-    expect(coreCenter(state, "waiting")).toMatchObject({ kind: "phrase", title: "Jarvis attend ta réponse" });
+  it("names no step the core gave no summary, only a tool id", async () => {
+    const state = await stateAt("tool_turn", 1_500);
+    const step = state.turn!.steps.find((s) => s.call !== null && s.result === null)!;
+    step.summary = step.call!.tool;
+    expect(coreCenter(state, "thinking").caption).toBe("La réponse arrive");
+  });
+
+  it("names no step at rest after a turn", async () => {
+    const state = await stateAt("full_turn");
+    expect(coreCenter(state, coreMode(state))).toMatchObject({ title: "Je t'écoute" });
   });
 });

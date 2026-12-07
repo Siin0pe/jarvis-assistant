@@ -40,10 +40,11 @@ function row(turn: TurnView, step: ToolStep): ActivityRow {
     step.result === null && step.progress?.progress != null && step.progress.total != null
       ? { done: step.progress.progress, total: step.progress.total }
       : null;
-  return { id: step.id, label: step.summary, state: state(turn, step), durationMs, progress };
+  return { id: step.id, label: step.summary, state: stepState(turn, step), durationMs, progress };
 }
 
-function state(turn: TurnView, step: ToolStep): StepState {
+/** How `step` of `turn` stands, by what the core said. */
+export function stepState(turn: TurnView, step: ToolStep): StepState {
   if (step.refused) return "refused";
   if (step.result !== null) return step.result.isError ? "failed" : "done";
   if (step.call !== null) return turn.status === "running" ? "running" : "stopped";

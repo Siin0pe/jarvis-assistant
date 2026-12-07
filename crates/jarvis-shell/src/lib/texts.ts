@@ -684,9 +684,8 @@ export const coreTexts = {
   paused: { title: "En pause", caption: "La conversation est gardée" },
   listening: { title: "Je t'écoute", caption: "Parle, je suis là" },
   thinking: { title: "Je réfléchis", caption: "La réponse arrive" },
-  speaking: { title: "Jarvis parle", caption: "Dis « stop » pour l'arrêter" },
+  speaking: { title: "Je parle", caption: "Dis « stop » pour m'arrêter" },
   waiting: { title: "Jarvis attend ta réponse", caption: "Dis « oui » ou « non »" },
-  latency: { before: "Jarvis répond", unit: "s", after: "avant le premier mot" },
   /** The core's name for assistive technologies. */
   label: "État de Jarvis",
   /** Under the core when the system asks for less motion (ENF-07, JAR-180). */
