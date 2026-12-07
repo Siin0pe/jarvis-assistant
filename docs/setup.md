@@ -34,6 +34,8 @@ Run from the repository root.
 | Type-check the frontend | `npm run check` (svelte-check) |
 | See the HUD replay a scripted stream | `npm run dev`, then open `http://localhost:1420/?demo=<name>` (`&t=<ms>` stops the clock, `&speed=<x>`), names in `crates/jarvis-shell/src/lib/protocol/fixtures/` |
 | Test the HUD's design tokens (contrast of both themes) | `node --test crates/jarvis-shell/src/lib/design/contrast.test.mjs` |
+| Test the capture bench's list rules | `node --test crates/jarvis-shell/bench/list.test.mjs` |
+| Capture the HUD's screens, beside their mockups, and their animations as GIFs | `npm run screens -w jarvis-shell` ([details](#hud-captures)) |
 | Show the design tokens in the HUD | `npm run dev`, then open `http://localhost:1420/?demo=tokens` (development only) |
 | Test the HUD: its components (vitest, happy-dom), then the contrast of both themes | `npm test -w jarvis-shell` |
 | Show the base components in each state | `npm run dev`, then open `http://localhost:1420/?demo=components` (`&theme=light` for the light theme; development only) |
@@ -164,6 +166,27 @@ The reference boards are in [`docs/design/mockups/`](design/README.md). Their HT
 ```sh
 export JARVIS_MOCKUPS_DIR=/root/.local/share/jarvis-bench/maquettes
 ```
+
+## HUD captures
+
+`npm run screens -w jarvis-shell` (JAR-134) starts Vite on a free port from 1430, opens every entry of [`crates/jarvis-shell/bench/screens.list.mjs`](../crates/jarvis-shell/bench/screens.list.mjs) in Chromium with Playwright, and writes to `crates/jarvis-shell/screens/` (not versioned, emptied at each run):
+
+- `<name>.png`, the window at 1440 × 900 (or the entry's `viewport`), and `<name>.reduced.png`, with `prefers-reduced-motion: reduce`;
+- `<name>.side-by-side.png`, when the entry names a `mockup` region: that region of the board of `docs/design/mockups/` on the left, at the same scale, the capture on the right, under the entry's title. The montage is drawn in a canvas of the Playwright page, with no native image library;
+- `<name>.gif` and `<name>.reduced.gif`, when the entry declares an `animation` (start, 2 to 6 s, 15 to 30 frames per second): the bench sets the demo clock to each frame's instant (`&t=`), captures it, and encodes the frames with `gifenc` (MIT, pure JavaScript), 720 px wide, narrower until the GIF fits 5 MB;
+- `manifest.json`, the files of each entry and the tickets they go to.
+
+Every image is taken at a fixed instant of the demo clock, never in real time, so two runs give the same images. Playwright stops CSS animations before each capture: what moves on a screen reads the demo clock (`HudStore`'s `Clock`), or it shows in no GIF. The run fails when a page shows an error or nothing within 15 s, or on any console error. `--only tokens,diag` captures those entries alone. A HUD ticket adds its screens, states and animations to the list (`bench/list.mjs` documents and checks each field).
+
+`playwright` is pinned to 1.64.0, whose Chromium (headless shell revision 1248) is already in `~/.cache/ms-playwright` on the shared server; elsewhere, install it once with `npx playwright install chromium-headless-shell`.
+
+**Posting the images to a Linear ticket.** Give the entries the ticket in their `tickets`, run `npm run screens`, then:
+
+```sh
+npm run -s screens:publish -w jarvis-shell -- JAR-134
+```
+
+prints each image with its content type and exact size in bytes. For each one, call the Linear connector's `prepare_file_upload` (file name, content type, size), send the file with `curl -X PUT --data-binary @<file>` and the signed headers it returns, verbatim, within 60 s, one file at a time, then paste the returned markdown into the ticket's comment. Never link a local file. Delete `screens/` once posted.
 
 ## Models
 

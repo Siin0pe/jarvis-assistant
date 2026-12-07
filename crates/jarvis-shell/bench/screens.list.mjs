@@ -1,0 +1,39 @@
+// The capture bench's list (JAR-134): every screen, flow and instant that
+// `npm run screens` captures. The one file each HUD ticket completes with the
+// screens it builds. Rules on each field: `list.mjs` (`Entry`).
+//
+// - `demo` and `t` make the address `/?demo=<demo>&t=<t>`: a still capture is
+//   always taken at a fixed instant of the demo clock.
+// - `mockup` crops a region of a board of `docs/design/mockups/`, in the
+//   board's own pixels (1223 px wide for a 1440 px screen), to set beside the
+//   capture.
+// - `animation` steps the demo clock frame by frame into a GIF.
+// - `tickets` lists where the images are posted (`npm run screens:publish`).
+
+/** @type {import("./list.mjs").Entry[]} */
+export default [
+  {
+    name: "tokens",
+    title: "Jetons de design (?demo=tokens), face à la planche plein écran",
+    demo: "tokens",
+    t: 0,
+    mockup: { board: "01-plein-ecran.png", x: 0, y: 0, width: 1223, height: 764 },
+    tickets: ["JAR-132", "JAR-134"],
+  },
+  {
+    name: "diag",
+    title: "Diagnostic du pont des commandes (?demo=diag)",
+    demo: "diag",
+    t: 0,
+  },
+  {
+    // A trial GIF until the screens exist: the store's state while a whole
+    // turn is replayed (the answer arrives word by word).
+    name: "full-turn",
+    title: "Tour complet rejoué (?demo=full_turn)",
+    demo: "full_turn",
+    t: 3790,
+    animation: { fromMs: 0, durationMs: 4000, fps: 15 },
+    tickets: ["JAR-134"],
+  },
+];

@@ -11,7 +11,7 @@
 | `05-popups-web-ecran-fichiers.png` | Web, screen and file popups |
 | `06-popups-mail-office.png` | Mail and Office popups |
 
-They come from the design document « Jarvis — Maquettes de l'interface » in Linear (project 03 · Interface HUD), which also holds the visual system and the animated canvas. The capture bench compares the HUD with them side by side.
+They come from the design document « Jarvis — Maquettes de l'interface » in Linear (project 03 · Interface HUD), which also holds the visual system and the animated canvas. The capture bench (`npm run screens`, [setup](../setup.md#hud-captures)) compares the HUD with them side by side.
 
 **Values, not structure.** The mockups were drawn as HTML and CSS boards (`*.dc.html`). The HUD takes their values (colors, sizes, spacing, durations, easing curves), never their markup. Those values live once, as CSS variables, in [`crates/jarvis-shell/src/lib/design/tokens.css`](../../crates/jarvis-shell/src/lib/design/tokens.css); components use the variables, never a literal. In development, `?demo=tokens` shows them.
 
