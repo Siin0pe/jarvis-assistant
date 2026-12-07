@@ -11,7 +11,7 @@ use std::path::Path;
 use tempfile::NamedTempFile;
 
 use jarvis_protocol::{
-    CoreSettings, ModelProfile, ModelProfileId, PermissionSettings, SavedProfiles,
+    CoreSettings, ModelProfile, ModelProfileId, PermissionSettings, SavedProfiles, Theme,
 };
 use serde::de::DeserializeOwned;
 use serde::de::Error as _;
@@ -34,6 +34,10 @@ pub struct Config {
     /// Model profiles (EF-12).
     #[serde(default)]
     pub profiles: Vec<ModelProfile>,
+    /// The HUD's theme (`theme.select`, JAR-149); the Jarvis colors, dark,
+    /// when missing.
+    #[serde(default)]
+    pub theme: Theme,
 }
 
 impl Config {
@@ -195,7 +199,7 @@ fn io_error(path: &Path, source: io::Error) -> StorageError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use jarvis_protocol::{Lang, ProfileKind, Shortcuts};
+    use jarvis_protocol::{Appearance, Lang, ProfileKind, Shortcuts};
 
     fn profile() -> ModelProfile {
         ModelProfile {
@@ -226,6 +230,7 @@ mod tests {
             active_profile: Some(ModelProfileId::new("local")),
             settings: settings.clone(),
             profiles: vec![profile()],
+            theme: Theme::default(),
         };
         assert_eq!(
             config.into_parts(),
@@ -255,6 +260,10 @@ mod tests {
             active_profile: Some(ModelProfileId::new("local")),
             settings: CoreSettings::default(),
             profiles: vec![profile()],
+            theme: Theme {
+                plugin_id: None,
+                appearance: Appearance::Light,
+            },
         };
         config.save(&path).unwrap();
         assert_eq!(Config::load(&path).unwrap(), config);

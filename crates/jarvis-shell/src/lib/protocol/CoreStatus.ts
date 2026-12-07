@@ -4,8 +4,8 @@ import type { ModelHealth } from "./ModelHealth";
 import type { ModelProfileId } from "./ModelProfileId";
 import type { Notice } from "./Notice";
 import type { PermissionRequest } from "./PermissionRequest";
-import type { PluginId } from "./PluginId";
 import type { SessionId } from "./SessionId";
+import type { Theme } from "./Theme";
 import type { TurnId } from "./TurnId";
 import type { UpdateState } from "./UpdateState";
 import type { VoiceHealth } from "./VoiceHealth";
@@ -48,9 +48,9 @@ profile: ModelProfileId,
  */
 model: ModelHealth, 
 /**
- * Plugin whose theme is used, `None` for the Jarvis theme.
+ * The theme in use.
  */
-theme: PluginId | null, 
+theme: Theme, 
 /**
  * Voice chain state; `None` until the voice reported one, while it
  * starts.

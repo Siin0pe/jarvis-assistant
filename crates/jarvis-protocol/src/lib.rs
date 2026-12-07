@@ -41,6 +41,7 @@ pub mod pipe;
 pub mod plugin;
 pub mod settings;
 pub mod shortcut;
+pub mod theme;
 pub mod tool;
 pub mod traits;
 pub mod turn;
@@ -81,8 +82,9 @@ pub use plugin::{
     SettingValue, Shortcut, THEME_TOKENS, ToolPolicy, WIDGET_COMMANDS, Widget, WidgetSlot,
     event_scope,
 };
-pub use settings::{AudioDevice, CoreSettings, QuietHours};
+pub use settings::{AudioDevice, CoreSettings, QuietHours, SettingsError};
 pub use shortcut::{ShortcutAction, ShortcutState, ShortcutStatus, Shortcuts};
+pub use theme::{Appearance, Theme};
 pub use tool::{MCP_META_TURN_ID, ToolCall, ToolContent, ToolResult, ToolSpec, Undo};
 pub use traits::{
     AnswerStream, ChatModel, Engine, EngineError, EngineEvent, McpServerSpec, ModelEndpoint,
@@ -97,4 +99,4 @@ pub use voice::{Lang, ListenState, VoiceEvent, VoiceHealth, VoiceLevels, VoiceMo
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 10;
+pub const PROTOCOL_VERSION: u32 = 11;

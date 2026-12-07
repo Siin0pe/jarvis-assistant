@@ -2,18 +2,32 @@
 //! `config.toml`: the active model profile, behind the protocol's
 //! [`ProfileStore`] port, for the core's `ProfileManager` (JAR-43), and the
 //! settings changed by a command, behind [`SettingsStore`], for the
-//! orchestrator (`voice.output`, JAR-102) and the shell (`shortcut.set`,
-//! JAR-109). The file is read whole at start
-//! ([`Config::into_parts`]).
+//! orchestrator (`voice.output`, JAR-102; `settings.update` and
+//! `theme.select`, JAR-149) and the shell (`shortcut.set`, JAR-109). The
+//! file is read whole at start ([`Config::into_parts`]).
 
 use std::path::PathBuf;
 
-use jarvis_protocol::{ModelProfileId, ProfileStore, SettingsStore, ShortcutAction, StoreError};
+use jarvis_protocol::{
+    CoreSettings, ModelProfileId, ProfileStore, SettingsStore, ShortcutAction, StoreError, Theme,
+};
 use parking_lot::Mutex;
+use serde::Serialize;
 use toml_edit::{DocumentMut, InlineTable, Item, Table};
 
 use crate::StorageError;
 use crate::config::{self, Config};
+
+mod keys;
+
+/// The settings `save_settings` never writes: `revision` is counted while
+/// Jarvis runs, the shortcuts' keys are recorded one by one by
+/// `save_shortcut`.
+const SETTINGS_NOT_RECORDED: [&str; 2] = ["revision", "shortcuts"];
+
+/// Every key of a [`Theme`]: `pluginId` is left out of its serialized form
+/// when `None`, and must then be removed from the file.
+const THEME_KEYS: [&str; 2] = ["pluginId", "appearance"];
 
 /// The records of one `config.toml`.
 ///
@@ -86,6 +100,44 @@ impl SettingsStore for ConfigStore {
             }
         })
     }
+
+    fn save_settings(
+        &self,
+        recorded: &CoreSettings,
+        settings: &CoreSettings,
+    ) -> Result<(), StoreError> {
+        let (before, after) = (toml_table(recorded)?, toml_table(settings)?);
+        let changed: Vec<&str> = keys::changed_keys(&before, &after)
+            .into_iter()
+            .filter(|key| !SETTINGS_NOT_RECORDED.contains(key))
+            .collect();
+        if changed.is_empty() {
+            return Ok(());
+        }
+        self.record(|document| {
+            if let Some(table) =
+                table_in(document.as_item_mut(), "settings").and_then(Item::as_table_like_mut)
+            {
+                keys::write_keys(table, &after, changed);
+            }
+        })
+    }
+
+    fn save_theme(&self, theme: &Theme) -> Result<(), StoreError> {
+        let theme = toml_table(theme)?;
+        self.record(|document| {
+            if let Some(table) =
+                table_in(document.as_item_mut(), "theme").and_then(Item::as_table_like_mut)
+            {
+                keys::write_keys(table, &theme, THEME_KEYS);
+            }
+        })
+    }
+}
+
+/// `value` as a TOML table, as `config.toml` holds it.
+fn toml_table<T: Serialize>(value: &T) -> Result<toml::Table, StoreError> {
+    toml::Table::try_from(value).map_err(|err| StoreError::Write(err.to_string()))
 }
 
 /// The table `key` of `parent`, created when missing: inline in an inline
@@ -128,6 +180,7 @@ mod tests {
                 ..CoreSettings::default()
             },
             profiles: vec![profile("standard"), profile("light")],
+            theme: Theme::default(),
         };
         config.save(path).unwrap();
         config

@@ -16,13 +16,13 @@ use std::time::Duration;
 use async_trait::async_trait;
 use futures::stream::{self, BoxStream, StreamExt};
 use jarvis_core::{
-    AgentLoop, Clock, EventBus, ListenTimeouts, Orchestrator, OrchestratorConfig,
-    OrchestratorPorts, Profiles, SessionManager,
+    AgentLoop, Clock, EventBus, Orchestrator, OrchestratorConfig, OrchestratorPorts, Profiles,
+    SessionManager,
 };
 use jarvis_protocol::mock::{MockSessionStore, MockSettingsStore, MockVoiceLink};
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Engine, EngineError, EngineEvent, Event, EventEnvelope,
-    Lang, ListenState, ModelProfile, ModelProfileId, PluginEngineSpec, PluginId,
+    Command, CommandError, CommandOutcome, CoreSettings, Engine, EngineError, EngineEvent, Event,
+    EventEnvelope, Lang, ListenState, ModelProfile, ModelProfileId, PluginEngineSpec, PluginId,
     PluginNoticeMessage, TurnContext, TurnId, TurnStatus, UserInput, VoiceEvent, VoiceLink,
 };
 use tokio::sync::{broadcast, mpsc};
@@ -84,13 +84,15 @@ impl Clock for ManualClock {
 /// French, no thinking, Paris time, on `freebsd`.
 pub(crate) fn config(voice_output: bool) -> OrchestratorConfig {
     OrchestratorConfig {
-        language: Lang::Fr,
-        thinking: false,
+        settings: CoreSettings {
+            language: Lang::Fr,
+            thinking: false,
+            voice_output,
+            ..CoreSettings::default()
+        },
         time_zone: "Europe/Paris".into(),
         // A system no machine of the project runs: it can only come from here.
         os: "freebsd".into(),
-        voice_output,
-        listen: ListenTimeouts::default(),
     }
 }
 

@@ -121,6 +121,7 @@ mod tests {
             Lang::Fr,
             Arc::new(|_| {}),
             Arc::new(MockSettingsStore::new(true)),
+            Arc::new(|_, _| {}),
             EventBus::new(),
         )
     }

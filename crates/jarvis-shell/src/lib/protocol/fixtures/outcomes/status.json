@@ -11,7 +11,10 @@
     "model": {
       "state": "ready"
     },
-    "theme": null,
+    "theme": {
+      "pluginId": null,
+      "appearance": "dark"
+    },
     "voice": {
       "state": "ready"
     },

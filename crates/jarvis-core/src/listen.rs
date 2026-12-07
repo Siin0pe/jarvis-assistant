@@ -83,7 +83,8 @@ fn next(state: ListenState, request: Request) -> ListenState {
 pub struct ListenController {
     voice: Arc<dyn VoiceLink>,
     bus: EventBus,
-    timeouts: ListenTimeouts,
+    /// Changed by `settings.update`; a timer already armed keeps its end.
+    timeouts: Mutex<ListenTimeouts>,
     /// The state, read without waiting by [`state`](Self::state). Changed
     /// only once the voice has it.
     state: Mutex<ListenState>,
@@ -103,7 +104,7 @@ impl std::fmt::Debug for ListenController {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ListenController")
             .field("state", &*self.state.lock())
-            .field("timeouts", &self.timeouts)
+            .field("timeouts", &*self.timeouts.lock())
             .finish_non_exhaustive()
     }
 }
@@ -116,12 +117,18 @@ impl ListenController {
         Arc::new_cyclic(|me| Self {
             voice,
             bus,
-            timeouts,
+            timeouts: Mutex::new(timeouts),
             state: Mutex::new(ListenState::Idle),
             order: tokio::sync::Mutex::new(()),
             timers: Mutex::new(Timers::default()),
             me: me.clone(),
         })
+    }
+
+    /// New timers (`settings.update`, JAR-149), for the next window or
+    /// pause armed: one already running keeps its end.
+    pub fn set_timeouts(&self, timeouts: ListenTimeouts) {
+        *self.timeouts.lock() = timeouts;
     }
 
     /// The current state.
@@ -239,7 +246,11 @@ impl ListenController {
         if self.state() == ListenState::Active {
             let mut timers = self.timers.lock();
             self.arm_auto_pause(&mut timers);
-            self.arm(&mut timers, Deadline::Window, self.timeouts.follow_up);
+            self.arm(
+                &mut timers,
+                Deadline::Window,
+                self.timeouts.lock().follow_up,
+            );
         }
     }
 
@@ -274,7 +285,7 @@ impl ListenController {
         if after != ListenState::Active {
             timers.clear();
         } else if request == Request::Wake {
-            self.arm(&mut timers, Deadline::Window, self.timeouts.idle);
+            self.arm(&mut timers, Deadline::Window, self.timeouts.lock().idle);
             self.arm_auto_pause(&mut timers);
         }
         after
@@ -286,7 +297,7 @@ impl ListenController {
         if timers.busy() {
             timers.auto_pause = None;
         } else {
-            self.arm(timers, Deadline::AutoPause, self.timeouts.auto_pause);
+            self.arm(timers, Deadline::AutoPause, self.timeouts.lock().auto_pause);
         }
     }
 

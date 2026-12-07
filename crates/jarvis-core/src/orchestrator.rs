@@ -6,15 +6,15 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use jarvis_protocol::{
-    CommandError, Engine, Event, ListenState, ModelHealth, ModelProfileId, ModelServer, Session,
-    SessionId, SettingsStore, TURN_SPAN, TurnId, UserInput, VoiceLink,
+    CommandError, CoreSettings, Engine, Event, ListenState, ModelHealth, ModelProfileId,
+    ModelServer, Session, SessionId, SettingsStore, TURN_SPAN, TurnId, UserInput, VoiceLink,
 };
 use parking_lot::Mutex;
 use tokio::task::JoinHandle;
 use tokio_util::sync::{CancellationToken, DropGuard};
 
 use crate::events::EventBus;
-use crate::listen::ListenController;
+use crate::listen::{ListenController, ListenTimeouts};
 use crate::sessions::SessionManager;
 
 mod commands;
@@ -26,6 +26,7 @@ mod sessions;
 mod settings;
 mod speech;
 mod state;
+mod theme;
 mod turn;
 mod voice;
 mod wait;
@@ -62,9 +63,16 @@ pub struct Orchestrator {
     /// no longer said aloud. Read without waiting for `running`, which a
     /// turn being replaced holds.
     hush: Mutex<CancellationToken>,
-    /// Held while a setting is recorded: one record at a time, each of the
-    /// value in use.
-    settings_write: tokio::sync::Mutex<()>,
+    /// The settings as `config.toml` holds them, held while a setting is
+    /// recorded: one record at a time, each of the value in use, written
+    /// as the keys that differ from this copy.
+    settings_write: tokio::sync::Mutex<CoreSettings>,
+    /// Held through a whole `settings.update`, from its checks to its
+    /// effects: one update at a time.
+    settings_change: tokio::sync::Mutex<()>,
+    /// Held while the theme is recorded: one record at a time, each of the
+    /// theme in use.
+    theme_write: tokio::sync::Mutex<()>,
 }
 
 impl std::fmt::Debug for Orchestrator {
@@ -99,7 +107,12 @@ impl Orchestrator {
             sessions,
             clock,
         } = ports;
-        let listen = ListenController::new(Arc::clone(&voice), bus.clone(), config.listen);
+        let listen = ListenController::new(
+            Arc::clone(&voice),
+            bus.clone(),
+            ListenTimeouts::from(&config.settings),
+        );
+        let recorded = config.settings.clone();
         let shared = Shared::new(config, &profiles.active(), clock, Arc::clone(&sessions));
         Self {
             listen,
@@ -113,7 +126,9 @@ impl Orchestrator {
             shared: Arc::new(Mutex::new(shared)),
             running: tokio::sync::Mutex::new(None),
             hush: Mutex::new(CancellationToken::new()),
-            settings_write: tokio::sync::Mutex::new(()),
+            settings_write: tokio::sync::Mutex::new(recorded),
+            settings_change: tokio::sync::Mutex::new(()),
+            theme_write: tokio::sync::Mutex::new(()),
         }
     }
 

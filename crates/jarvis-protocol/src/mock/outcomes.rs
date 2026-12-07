@@ -6,6 +6,7 @@
 use crate::command::{Command, CommandOutcome, CoreStatus};
 use crate::ids::{ModelProfileId, SessionId};
 use crate::model::{ModelHealth, ModelProfile, ProfileKind};
+use crate::theme::Theme;
 use crate::voice::{ListenState, VoiceHealth, VoiceMode};
 
 /// `status` of a core at rest, the model and the voice ready, after a
@@ -22,7 +23,7 @@ pub fn status() -> CommandOutcome {
             pending_requests: Vec::new(),
             profile: ModelProfileId::new("standard"),
             model: ModelHealth::Ready,
-            theme: None,
+            theme: Theme::default(),
             voice: Some(VoiceHealth::Ready),
             update: None,
             notices: Vec::new(),

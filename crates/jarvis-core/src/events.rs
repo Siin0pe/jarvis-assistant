@@ -4,7 +4,7 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use jarvis_protocol::{Event, EventEnvelope, Notice, NoticeId, NoticeLevel, TurnId};
+use jarvis_protocol::{Event, EventEnvelope, Notice, NoticeId, NoticeLevel, Theme, TurnId};
 use parking_lot::Mutex;
 use tokio::sync::broadcast;
 use uuid::Uuid;
@@ -94,6 +94,21 @@ impl EventBus {
                 state: Mutex::new(Published::default()),
             }),
         }
+    }
+
+    /// A bus with no subscriber, on the theme `theme`, the one recorded
+    /// (JAR-149): `status` reads it before any `theme.changed`.
+    #[must_use]
+    pub fn with_theme(theme: Theme) -> Self {
+        let bus = Self::new();
+        bus.inner.state.lock().current.theme = theme;
+        bus
+    }
+
+    /// The theme in use.
+    #[must_use]
+    pub fn theme(&self) -> Theme {
+        self.inner.state.lock().current.theme.clone()
     }
 
     /// A new subscriber: it gets every event published from now on.

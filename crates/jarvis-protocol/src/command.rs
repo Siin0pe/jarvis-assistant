@@ -17,6 +17,7 @@ use crate::notice::Notice;
 use crate::plugin::{PluginInfo, SettingValue};
 use crate::settings::{AudioDevice, CoreSettings};
 use crate::shortcut::{ShortcutAction, ShortcutStatus};
+use crate::theme::Theme;
 use crate::turn::Session;
 use crate::update::UpdateState;
 use crate::voice::{ListenState, VoiceHealth, VoiceMode};
@@ -159,11 +160,12 @@ pub enum Command {
         /// Values by key.
         values: BTreeMap<String, Option<SettingValue>>,
     },
-    /// Use a plugin's theme, or `null` for the Jarvis theme.
+    /// Use a theme: a plugin's colors or the Jarvis ones, dark or light;
+    /// `theme.changed` follows.
     #[serde(rename = "theme.select")]
     ThemeSelect {
-        /// The plugin whose `[interface] tokens` apply.
-        plugin_id: Option<PluginId>,
+        /// The theme.
+        theme: Theme,
     },
     /// The user closed a notice, or the HUD ran one of its actions.
     #[serde(rename = "notice.dismiss")]
@@ -477,8 +479,8 @@ pub struct CoreStatus {
     pub profile: ModelProfileId,
     /// Model server state.
     pub model: ModelHealth,
-    /// Plugin whose theme is used, `None` for the Jarvis theme.
-    pub theme: Option<PluginId>,
+    /// The theme in use.
+    pub theme: Theme,
     /// Voice chain state; `None` until the voice reported one, while it
     /// starts.
     pub voice: Option<VoiceHealth>,

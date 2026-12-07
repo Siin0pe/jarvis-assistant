@@ -104,6 +104,55 @@ impl Default for CoreSettings {
     }
 }
 
+/// Minutes in a day: [`QuietHours`] counts from 0 to this, excluded.
+const MINUTES_A_DAY: u16 = 24 * 60;
+
+/// Why `settings.update` refuses a value (JAR-149); the message is shown to
+/// the user, in the HUD's error.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum SettingsError {
+    /// `wakeThreshold` is a sensitivity from 0 to 100 (§6.1).
+    #[error("the wake word sensitivity goes from 0 to 100, not {0}")]
+    WakeThreshold(u8),
+    /// A listening delay of 0 ms ends its window or the conversation the
+    /// moment it starts: no request could ever be heard.
+    #[error("{0} cannot be 0")]
+    NoDelay(&'static str),
+    /// A time of `quietHours` past the day's last minute.
+    #[error("quiet hours go from minute 0 to 1439 of the day, not {0}")]
+    QuietHours(u16),
+}
+
+impl CoreSettings {
+    /// Checks each value against its own rule, before any of them applies.
+    ///
+    /// # Errors
+    ///
+    /// The first value that breaks its rule.
+    pub fn check(&self) -> Result<(), SettingsError> {
+        if self.wake_threshold > 100 {
+            return Err(SettingsError::WakeThreshold(self.wake_threshold));
+        }
+        for (key, delay) in [
+            ("idleTimeoutMs", self.idle_timeout_ms),
+            ("followUpMs", self.follow_up_ms),
+            ("autoPauseMs", self.auto_pause_ms),
+        ] {
+            if delay == 0 {
+                return Err(SettingsError::NoDelay(key));
+            }
+        }
+        if let Some(hours) = self.quiet_hours {
+            for minute in [hours.start_min, hours.end_min] {
+                if minute >= MINUTES_A_DAY {
+                    return Err(SettingsError::QuietHours(minute));
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
 /// A microphone (`audio.devices`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -115,4 +164,76 @@ pub struct AudioDevice {
     pub name: String,
     /// The system default.
     pub is_default: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_defaults_pass() {
+        assert_eq!(CoreSettings::default().check(), Ok(()));
+    }
+
+    #[test]
+    fn each_value_out_of_its_range_is_refused() {
+        let base = CoreSettings::default();
+        let refused = [
+            (
+                CoreSettings {
+                    wake_threshold: 101,
+                    ..base.clone()
+                },
+                SettingsError::WakeThreshold(101),
+            ),
+            (
+                CoreSettings {
+                    idle_timeout_ms: 0,
+                    ..base.clone()
+                },
+                SettingsError::NoDelay("idleTimeoutMs"),
+            ),
+            (
+                CoreSettings {
+                    follow_up_ms: 0,
+                    ..base.clone()
+                },
+                SettingsError::NoDelay("followUpMs"),
+            ),
+            (
+                CoreSettings {
+                    auto_pause_ms: 0,
+                    ..base.clone()
+                },
+                SettingsError::NoDelay("autoPauseMs"),
+            ),
+            (
+                CoreSettings {
+                    quiet_hours: Some(QuietHours {
+                        start_min: 1_320,
+                        end_min: 1_440,
+                    }),
+                    ..base.clone()
+                },
+                SettingsError::QuietHours(1_440),
+            ),
+        ];
+        for (settings, error) in refused {
+            assert_eq!(settings.check(), Err(error));
+        }
+    }
+
+    #[test]
+    fn the_bounds_themselves_pass() {
+        let settings = CoreSettings {
+            wake_threshold: 100,
+            idle_timeout_ms: 1,
+            quiet_hours: Some(QuietHours {
+                start_min: 0,
+                end_min: 1_439,
+            }),
+            ..CoreSettings::default()
+        };
+        assert_eq!(settings.check(), Ok(()));
+    }
 }

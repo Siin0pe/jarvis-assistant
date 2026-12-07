@@ -353,8 +353,9 @@ pub trait ProfileStore: Send + Sync {
 }
 
 /// Where a change of the settings made by a command is recorded
-/// (`voiceOutput` by the core's orchestrator, the shortcuts' keys by the
-/// shell, in `config.toml`, §6.6), so the next start
+/// (`voice.output`, `settings.update` and `theme.select` by the core's
+/// orchestrator, the shortcuts' keys by the shell, in `config.toml`, §6.6),
+/// so the next start
 /// reads it back. Implemented by `jarvis-storage`. The settings themselves
 /// are read once at start, with the rest of `config.toml` (ADR-0022).
 ///
@@ -375,6 +376,29 @@ pub trait SettingsStore: Send + Sync {
     ///
     /// [`StoreError::Write`] when the file cannot be written.
     fn save_shortcut(&self, action: crate::ShortcutAction, keys: &str) -> Result<(), StoreError>;
+
+    /// Records the settings a `settings.update` changed (JAR-149): each key
+    /// whose value differs between `recorded`, what the file holds, and
+    /// `settings`, and nothing else, keeping the rest of the file. Neither
+    /// `revision`, counted while Jarvis runs, nor `shortcuts`, recorded by
+    /// [`save_shortcut`](Self::save_shortcut), is written.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Write`] when the file cannot be written.
+    fn save_settings(
+        &self,
+        recorded: &crate::CoreSettings,
+        settings: &crate::CoreSettings,
+    ) -> Result<(), StoreError>;
+
+    /// Records the theme (`theme.select`, JAR-149), keeping the rest of the
+    /// file.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Write`] when the file cannot be written.
+    fn save_theme(&self, theme: &crate::Theme) -> Result<(), StoreError>;
 }
 
 /// Where the core's `PermissionGate` (JAR-8) records the permission

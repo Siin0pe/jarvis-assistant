@@ -1,0 +1,96 @@
+//! Writes chosen keys of a value into a table of `config.toml`, leaving the
+//! others, their comments and their layout as they were. A leaf: it knows
+//! `toml` and `toml_edit`, nothing of Jarvis.
+
+use toml_edit::{Array, InlineTable, TableLike, Value};
+
+/// Writes each of `keys` into `table` as `next` holds it: inserted or
+/// replaced when `next` has it, removed when it does not (an `Option` set
+/// to `None` is left out by the serializer, and reads back as `None`).
+pub(super) fn write_keys<'a>(
+    table: &mut dyn TableLike,
+    next: &toml::Table,
+    keys: impl IntoIterator<Item = &'a str>,
+) {
+    for key in keys {
+        match next.get(key) {
+            Some(value) => match table.get_mut(key).and_then(|item| item.as_value_mut()) {
+                // Replaced in place: the comment before the key stays.
+                Some(old) => {
+                    let decor = old.decor().clone();
+                    *old = edit_value(value);
+                    *old.decor_mut() = decor;
+                }
+                None => {
+                    table.insert(key, toml_edit::Item::Value(edit_value(value)));
+                }
+            },
+            None => {
+                table.remove(key);
+            }
+        }
+    }
+}
+
+/// The keys whose value differs between `before` and `after`, in either.
+pub(super) fn changed_keys<'a>(before: &'a toml::Table, after: &'a toml::Table) -> Vec<&'a str> {
+    let mut keys: Vec<&str> = before
+        .keys()
+        .chain(after.keys())
+        .map(String::as_str)
+        .filter(|key| before.get(*key) != after.get(*key))
+        .collect();
+    keys.sort_unstable();
+    keys.dedup();
+    keys
+}
+
+/// `value` as `toml_edit` writes it; a table becomes an inline table, so a
+/// key stays one line under its own table.
+fn edit_value(value: &toml::Value) -> Value {
+    match value {
+        toml::Value::String(text) => Value::from(text.as_str()),
+        toml::Value::Integer(number) => Value::from(*number),
+        toml::Value::Float(number) => Value::from(*number),
+        toml::Value::Boolean(flag) => Value::from(*flag),
+        toml::Value::Datetime(time) => Value::from(time.to_string()),
+        toml::Value::Array(items) => Value::Array(items.iter().map(edit_value).collect::<Array>()),
+        toml::Value::Table(table) => Value::InlineTable(
+            table
+                .iter()
+                .map(|(key, value)| (key.as_str(), edit_value(value)))
+                .collect::<InlineTable>(),
+        ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use toml_edit::DocumentMut;
+
+    fn table(text: &str) -> toml::Table {
+        text.parse().unwrap()
+    }
+
+    #[test]
+    fn only_the_changed_keys_are_listed() {
+        let before = table("a = 1\nb = 2\nc = { x = 1 }\nd = 4\n");
+        let after = table("a = 1\nb = 3\nc = { x = 2 }\ne = 5\n");
+        assert_eq!(changed_keys(&before, &after), ["b", "c", "d", "e"]);
+    }
+
+    #[test]
+    fn writes_replaces_and_removes_keeping_the_comments() {
+        let mut document: DocumentMut = "# head\n[t]\n# about a\na = 1\nb = 2\n# about c\nc = 3\n"
+            .parse()
+            .unwrap();
+        let next = table("a = 10\nd = { fr = \"x\" }\n");
+        let section = document["t"].as_table_like_mut().unwrap();
+        write_keys(section, &next, ["a", "c", "d"]);
+        assert_eq!(
+            document.to_string(),
+            "# head\n[t]\n# about a\na = 10\nb = 2\nd = { fr = \"x\" }\n"
+        );
+    }
+}

@@ -37,7 +37,7 @@ mod system;
 
 use bindings::Bindings;
 pub(crate) use plugin::PluginKeys;
-pub(crate) use ports::{CommandSink, GlobalKeys};
+pub(crate) use ports::{CommandSink, GlobalKeys, KeysChanged};
 pub(crate) use queue::to_core;
 
 /// The global shortcuts while Jarvis runs: registered at start from the
@@ -46,6 +46,8 @@ pub(crate) use queue::to_core;
 pub struct ShortcutService {
     bindings: Mutex<Bindings>,
     store: Arc<dyn SettingsStore>,
+    /// Told the keys accepted, for the core's settings.
+    changed: KeysChanged,
     bus: EventBus,
     /// Language of the notices: the answers' language at start.
     lang: Lang,
@@ -67,7 +69,8 @@ impl std::fmt::Debug for ShortcutService {
 impl ShortcutService {
     /// Registers `shortcuts` on the system's shortcuts, opened by `open`;
     /// each press sends its command to `sink`. Changed keys are recorded in
-    /// `store`, and the state of the shortcuts published on `bus`.
+    /// `store` and told to `changed`, and the state of the shortcuts
+    /// published on `bus`.
     ///
     /// Nothing here fails the start: shortcuts that cannot open (a Wayland
     /// session) or keys that are refused stay off, and say so.
@@ -77,6 +80,7 @@ impl ShortcutService {
         lang: Lang,
         sink: CommandSink,
         store: Arc<dyn SettingsStore>,
+        changed: KeysChanged,
         bus: EventBus,
     ) -> Arc<Self> {
         let keys = match open() {
@@ -94,6 +98,7 @@ impl ShortcutService {
         let service = Arc::new(Self {
             bindings: Mutex::new(bindings),
             store,
+            changed,
             bus,
             lang,
             changing: Mutex::new(()),
@@ -174,6 +179,7 @@ impl ShortcutService {
         let keys = keys.trim();
         tracing::info!(action = action.as_str(), keys, "shortcut keys changed");
         self.publish(statuses);
+        (self.changed)(action, keys.to_owned());
         self.record(action, keys);
         CommandOutcome::Accepted
     }
@@ -210,7 +216,19 @@ mod tests {
         service: Arc<ShortcutService>,
         store: Arc<MockSettingsStore>,
         sent: Arc<Mutex<Vec<Command>>>,
+        /// The keys told to the core's settings.
+        told: Arc<Mutex<Vec<(ShortcutAction, String)>>>,
         events: broadcast::Receiver<EventEnvelope>,
+    }
+
+    /// Records what the core's settings are told.
+    fn telling() -> (KeysChanged, Arc<Mutex<Vec<(ShortcutAction, String)>>>) {
+        let told = Arc::new(Mutex::new(Vec::new()));
+        let teller = Arc::clone(&told);
+        (
+            Arc::new(move |action, keys| teller.lock().push((action, keys))),
+            told,
+        )
     }
 
     fn start_with(keys: Arc<FakeKeys>, shortcuts: &Shortcuts) -> Started {
@@ -219,12 +237,14 @@ mod tests {
         let bus = EventBus::new();
         let events = bus.subscribe();
         let opened = Arc::clone(&keys);
+        let (changed, told) = telling();
         let service = ShortcutService::start(
             move || Ok(opened),
             shortcuts,
             Lang::Fr,
             sink,
             Arc::clone(&store) as Arc<dyn SettingsStore>,
+            changed,
             bus,
         );
         Started {
@@ -232,6 +252,7 @@ mod tests {
             service,
             store,
             sent,
+            told,
             events,
         }
     }
@@ -305,6 +326,7 @@ mod tests {
             Lang::Fr,
             sink,
             Arc::new(MockSettingsStore::new(true)),
+            telling().0,
             bus,
         );
         let events = drain(&mut events);
@@ -339,6 +361,11 @@ mod tests {
             started.store.shortcut(ShortcutAction::Wake).as_deref(),
             Some("Alt+Shift+KeyJ")
         );
+        // The core's settings follow (JAR-149).
+        assert_eq!(
+            *started.told.lock(),
+            [(ShortcutAction::Wake, "Alt+Shift+KeyJ".to_owned())]
+        );
         let events = drain(&mut started.events);
         assert_eq!(state_event(&events)[0].keys, "Alt+Shift+KeyJ");
         assert_eq!(
@@ -371,6 +398,7 @@ mod tests {
             assert_eq!(outcome, CommandOutcome::Rejected { error });
         }
         assert_eq!(started.store.saves(), 0);
+        assert!(started.told.lock().is_empty(), "refused keys are not told");
         assert_eq!(drain(&mut started.events), []);
         // The old keys still work.
         started.keys.press("Control+Space");

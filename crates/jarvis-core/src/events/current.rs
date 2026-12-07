@@ -5,7 +5,7 @@
 
 use std::collections::VecDeque;
 
-use jarvis_protocol::{Event, Notice, NoticeId, PluginId, UpdateState, VoiceHealth};
+use jarvis_protocol::{Event, Notice, NoticeId, Theme, UpdateState, VoiceHealth};
 
 /// Open notices kept: [`EVENTS_KEPT`](super::EVENTS_KEPT), the oldest
 /// dropped past it, so that notices nobody closes never grow the memory.
@@ -17,8 +17,8 @@ const NOTICES_KEPT: usize = super::EVENTS_KEPT;
 pub(crate) struct Current {
     /// `voice.health`; `None` until the voice reports.
     pub(crate) voice: Option<VoiceHealth>,
-    /// `theme.changed`; `None` is the Jarvis theme.
-    pub(crate) theme: Option<PluginId>,
+    /// `theme.changed`; the default (Jarvis, dark) before any.
+    pub(crate) theme: Theme,
     /// `update.state`; `None` until an update service reports (JAR-36).
     pub(crate) update: Option<UpdateState>,
     /// `notice` not yet `notice.closed`, oldest first.
@@ -30,7 +30,7 @@ impl Current {
     pub(crate) fn apply(&mut self, event: &Event) {
         match event {
             Event::VoiceHealth { health } => self.voice = Some(health.clone()),
-            Event::ThemeChanged { plugin_id } => self.theme.clone_from(plugin_id),
+            Event::ThemeChanged { theme } => self.theme.clone_from(theme),
             Event::UpdateState { state } => self.update = Some(state.clone()),
             Event::Notice { notice } => {
                 if self.notices.len() == NOTICES_KEPT {
