@@ -362,11 +362,10 @@ function applyToTurn(turn: TurnView | null, turnId: TurnId | null, event: TurnEv
       return;
     case "permission.decision":
       if (turn.permission?.plan.id === event.planId) {
-        // « non » refuses every call the card asked about; otherwise only
-        // the calls refused one by one.
+        // « non » refuses every call of the plan, as the core's gate does
+        // (`PermissionGate::verdicts`); otherwise only those refused one by one.
         for (const planned of turn.permission.plan.calls) {
-          const refused =
-            event.rejected.includes(planned.call.id) || (event.decision === "deny" && planned.needsValidation);
+          const refused = event.decision === "deny" || event.rejected.includes(planned.call.id);
           const step = turn.steps.find((s) => s.id === planned.call.id);
           if (step && refused) step.refused = true;
         }
