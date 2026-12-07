@@ -3,9 +3,10 @@
   // the request between quotes, then the answer written word by word, each
   // word fading in, a caret after it while the turn runs, and how it
   // ended when it was stopped or failed. A long answer is written smaller
-  // (JAR-185), scrolls inside its place with no scroll bar, the words above
-  // cut by a fade, and follows the last word unless the user scrolled up
-  // to read (the wheel, touch or the keyboard once focused). The model's
+  // (JAR-185, `size.ts`), scrolls inside its place with no scroll bar, the
+  // words above or below the view cut by a fade, and follows the last word
+  // unless the user scrolled up to read (the wheel, touch or the keyboard
+  // once focused). The model's
   // text is shown as plain text, Markdown marks included: never `{@html}`.
   import { untrack } from "svelte";
   import { prefersReducedMotion } from "svelte/motion";
@@ -52,6 +53,7 @@
   let box: HTMLElement | undefined = $state();
   let following = true;
   let scrolled = $state(false);
+  let below = $state(false);
 
   $effect(() => {
     void turn;
@@ -71,6 +73,7 @@
     if (box === undefined) return;
     following = box.scrollTop + box.clientHeight >= box.scrollHeight - 2;
     scrolled = box.scrollTop > 0;
+    below = !following;
   }
 
   /** What the user asked, as they said or typed it; a notice is Jarvis's own words. */
@@ -101,6 +104,7 @@
       <div
         class="answer"
         class:scrolled
+        class:below
         class:compact={size === "compact"}
         bind:this={box}
         {onscroll}
@@ -171,13 +175,26 @@
     outline-offset: var(--space-4);
   }
 
-  /* Words above the top are cut by a fade, not a hard edge. */
+  /* Words above the top, or below the bottom, are cut by a fade, not a
+     hard edge: with no scroll bar, it says there is more. */
+  .answer {
+    --top: black;
+    --bottom: black;
+    mask-image: linear-gradient(to bottom, var(--top), black var(--line), black calc(100% - var(--line)), var(--bottom));
+  }
+
   .answer.scrolled {
-    mask-image: linear-gradient(to bottom, transparent, black var(--line));
+    --top: transparent;
+  }
+
+  .answer.below {
+    --bottom: transparent;
   }
 
   .text-answer {
     font-size: var(--size);
+    /* The one change of size, past two lines, eases rather than jumps. */
+    transition: font-size var(--duration-word) ease-out;
     text-wrap: pretty;
     overflow-wrap: anywhere;
   }

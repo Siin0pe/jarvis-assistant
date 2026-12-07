@@ -108,9 +108,31 @@ describe("the answer", () => {
     expect(answer.tabIndex).toBe(0);
   });
 
-  it("chooses the size on the words received, not on the words shown yet", async () => {
-    // 2.6 s into `long_answer`: past the mockup's two lines received, far
-    // fewer shown, 90 ms apart from 1.2 s.
+  it("fades the words below when the user scrolled up, as it does the words above", async () => {
+    const { state, clock } = await replay("long_answer", 60_000);
+    const root = render(Answer, { turn: turnOf(state), clock });
+    const answer = find(root, ".answer");
+    // happy-dom lays nothing out: a box of 100 px over 400 px of text.
+    const at = (top: number) => {
+      Object.defineProperties(answer, {
+        scrollHeight: { value: 400, configurable: true },
+        clientHeight: { value: 100, configurable: true },
+        scrollTop: { value: top, configurable: true, writable: true },
+      });
+      answer.dispatchEvent(new Event("scroll"));
+      flushSync();
+    };
+    at(300);
+    expect([answer.classList.contains("scrolled"), answer.classList.contains("below")]).toEqual([true, false]);
+    at(150);
+    expect([answer.classList.contains("scrolled"), answer.classList.contains("below")]).toEqual([true, true]);
+    at(0);
+    expect([answer.classList.contains("scrolled"), answer.classList.contains("below")]).toEqual([false, true]);
+  });
+
+  it("follows the words received, not the words shown yet", async () => {
+    // 2.6 s into `long_answer`: past the mockup's two lines received, fewer
+    // shown, 90 ms apart from 1.2 s.
     const { state, clock } = await replay("long_answer", 2_600);
     const root = render(Answer, { turn: turnOf(state), clock });
     expect(answerText(root).length).toBeLessThan(FULL_SIZE_CHARS);
