@@ -20,6 +20,10 @@ describe("dayLabel", () => {
     expect(dayLabel(at(2025, 12, 31), NOW)).toBe("Mercredi 31 décembre 2025");
   });
 
+  it("writes the first of the month « 1er », as French does", () => {
+    expect(dayLabel(at(2026, 12, 1), NOW)).toBe("Mardi 1er décembre");
+  });
+
   it("finds yesterday across a month's start", () => {
     expect(dayLabel(at(2026, 11, 30, 22), at(2026, 12, 1, 8))).toBe("Hier");
   });

@@ -11,7 +11,16 @@
   import type { SessionFailure, SessionReader } from "./session.svelte";
   import { actionsOf, endOf } from "./turns";
 
-  let { reader, nowMs }: { reader: SessionReader; nowMs: number } = $props();
+  let {
+    reader,
+    nowMs,
+    listed,
+  }: {
+    reader: SessionReader;
+    nowMs: number;
+    /** Whether the list shows a conversation to choose; without one, the column stays empty. */
+    listed: boolean;
+  } = $props();
 
   const missingId = $props.id();
 
@@ -67,7 +76,7 @@
         </section>
       {/each}
     </article>
-  {:else}
+  {:else if listed}
     <p class="note">{texts.history.pick}</p>
   {/if}
 

@@ -34,5 +34,5 @@
   {#snippet side()}
     <SessionList {list} {nowMs} selected={reader.selected} onselect={(id) => void reader.open(id)} />
   {/snippet}
-  <SessionDetail {reader} {nowMs} />
+  <SessionDetail {reader} {nowMs} listed={list.sessions.length > 0} />
 </Frame>

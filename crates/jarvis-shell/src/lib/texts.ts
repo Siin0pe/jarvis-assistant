@@ -189,6 +189,8 @@ export const texts = {
     searchScope: "Cherche dans le début de la première demande de chaque conversation.",
     today: "Aujourd'hui",
     yesterday: "Hier",
+    /** A day of the month as French writes it: « 1er », then « 2 ». */
+    dayOfMonth: (day: string) => (day === "1" ? "1er" : day),
     /** A time of day, from `Intl`'s hour and minute: « 9 h 42 ». */
     time: (hour: string, minute: string) => `${hour} h ${minute}`,
     /** When a conversation happened: « Aujourd'hui à 9 h 42 ». */

@@ -38,7 +38,10 @@ export function dayLabel(ms: number, nowMs: number): string {
     day: "numeric",
     month: "long",
     year: sameYear ? undefined : "numeric",
-  }).format(ms);
+  })
+    .formatToParts(ms)
+    .map((part) => (part.type === "day" ? texts.history.dayOfMonth(part.value) : part.value))
+    .join("");
   return date.charAt(0).toLocaleUpperCase(LOCALE) + date.slice(1);
 }
 

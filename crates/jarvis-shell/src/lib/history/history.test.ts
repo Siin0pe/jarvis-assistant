@@ -95,6 +95,7 @@ describe("History", () => {
     const { root } = await screen("history_empty");
     expect(find(root, "[data-history-list] [role=status]").textContent?.trim()).toMatch(/^Aucune conversation/);
     expect(root.querySelector("article")).toBeNull();
+    expect(root.textContent).not.toContain("Choisis une conversation");
   });
 
   it("says when the history cannot be read, and tries again on demand", async () => {

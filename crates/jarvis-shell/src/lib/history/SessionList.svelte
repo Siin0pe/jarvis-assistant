@@ -197,7 +197,7 @@
     display: inline-block;
     width: auto;
     min-height: var(--target-compact);
-    padding: 0 var(--space-12);
+    padding: 0;
     color: var(--color-accent);
     text-decoration: underline;
   }
