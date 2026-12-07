@@ -81,10 +81,10 @@ struct State {
     speech: Option<Result<Arc<Speaker>, String>>,
     switch: Option<Arc<VoiceSwitch>>,
     listening: Option<Listening>,
-    /// The listening thread's commands while it loads its recognizer: the
-    /// sentences said, a turn's end and the push-to-talk key wait for it in
-    /// order, as the voice already speaks (JAR-139).
-    loading: Option<std::sync::mpsc::Sender<Command>>,
+    /// The listening thread's commands, from the moment its queue exists:
+    /// what comes while it loads its recognizer waits there, in order, and
+    /// the thread applies it before it opens the microphone (JAR-139).
+    commands: Option<std::sync::mpsc::Sender<Command>>,
     mode: VoiceMode,
     listen: ListenState,
     /// The microphone, the voices and the echo canceller last asked for:
@@ -118,7 +118,7 @@ impl VoiceServiceClient {
                 speech: None,
                 switch: None,
                 listening: None,
-                loading: None,
+                commands: None,
                 mode: VoiceMode::Listen,
                 listen: ListenState::Idle,
                 device: None,
@@ -178,16 +178,18 @@ impl VoiceServiceClient {
     }
 
     fn to_listening(&self, command: Command) {
-        let state = self.state.lock();
-        if let Some(listening) = &state.listening {
-            listening.send(command);
-        } else if let Some(loading) = &state.loading {
-            control::send(loading, command);
-        }
+        self.state.lock().send(command);
     }
 }
 
 impl State {
+    /// Sends `command` to the listening thread, once its queue exists.
+    fn send(&self, command: Command) {
+        if let Some(commands) = &self.commands {
+            control::send(commands, command);
+        }
+    }
+
     fn speaker(&self) -> Result<Arc<Speaker>, VoiceError> {
         match &self.speech {
             Some(Ok(speaker)) => Ok(Arc::clone(speaker)),
@@ -203,23 +205,23 @@ impl State {
 /// filter is left to tell it.
 const REFERENCE_BUFFER: std::time::Duration = std::time::Duration::from_secs(30);
 
-/// Sends the listening thread what the core asked while the parts opened,
-/// under the lock its commands take: none is lost.
-fn catch_up(state: &State, wanted: &Wanted, listening: &Listening) {
+/// Sends the listening thread what the core asked before its queue
+/// existed, under the lock its commands take: none is lost.
+fn catch_up(state: &State, wanted: &Wanted, commands: &std::sync::mpsc::Sender<Command>) {
     if state.mode != wanted.mode {
-        listening.send(Command::Mode(state.mode));
+        control::send(commands, Command::Mode(state.mode));
     }
     if state.listen != wanted.listen {
-        listening.send(Command::Listen(state.listen));
+        control::send(commands, Command::Listen(state.listen));
     }
     if state.device != wanted.device {
-        listening.send(Command::Device(state.device.clone()));
+        control::send(commands, Command::Device(state.device.clone()));
     }
     if state.echo_cancellation != wanted.echo_cancellation {
-        listening.send(Command::EchoCancellation(state.echo_cancellation));
+        control::send(commands, Command::EchoCancellation(state.echo_cancellation));
     }
     if state.lang != wanted.lang {
-        listening.send(Command::Language(state.lang));
+        control::send(commands, Command::Language(state.lang));
     }
 }
 
@@ -279,7 +281,8 @@ fn open(
     // request is answered aloud meanwhile.
     {
         let mut state = state.lock();
-        state.loading = Some(commands.0.clone());
+        catch_up(&state, &wanted, &commands.0);
+        state.commands = Some(commands.0.clone());
         state.speech = Some(match speech {
             Ok((speaker, switch)) => {
                 state.switch = switch.map(Arc::new);
@@ -298,7 +301,7 @@ fn open(
                 wanted: wanted.clone(),
                 speech_ready: speech_health.is_none(),
                 reference,
-                commands,
+                commands: commands.1,
             },
             levels,
             events,
@@ -310,13 +313,12 @@ fn open(
     };
 
     let mut state = state.lock();
-    state.loading = None;
     match listening {
-        Ok((listening, _)) => {
-            catch_up(&state, &wanted, &listening);
-            state.listening = Some(listening);
+        Ok((listening, _)) => state.listening = Some(listening),
+        Err(error) => {
+            state.commands = None;
+            tracing::warn!(%error, "listening did not start");
         }
-        Err(error) => tracing::warn!(%error, "listening did not start"),
     }
     let switch = state.switch.clone().filter(|_| state.voices != voices);
     let voices = state.voices.clone();
@@ -380,18 +382,14 @@ impl VoiceLink for VoiceServiceClient {
     async fn set_mode(&self, mode: VoiceMode) -> Result<(), VoiceError> {
         let mut state = self.state.lock();
         state.mode = mode;
-        if let Some(listening) = &state.listening {
-            listening.send(Command::Mode(mode));
-        }
+        state.send(Command::Mode(mode));
         Ok(())
     }
 
     async fn set_listen_state(&self, listen: ListenState) {
         let mut state = self.state.lock();
         state.listen = listen;
-        if let Some(listening) = &state.listening {
-            listening.send(Command::Listen(listen));
-        }
+        state.send(Command::Listen(listen));
     }
 
     async fn push_to_talk(&self, pressed: bool) {
@@ -410,21 +408,15 @@ impl VoiceLink for VoiceServiceClient {
             let mut state = self.state.lock();
             if state.device != settings.input_device {
                 state.device.clone_from(&settings.input_device);
-                if let Some(listening) = &state.listening {
-                    listening.send(Command::Device(settings.input_device.clone()));
-                }
+                state.send(Command::Device(settings.input_device.clone()));
             }
             if state.echo_cancellation != settings.echo_cancellation {
                 state.echo_cancellation = settings.echo_cancellation;
-                if let Some(listening) = &state.listening {
-                    listening.send(Command::EchoCancellation(settings.echo_cancellation));
-                }
+                state.send(Command::EchoCancellation(settings.echo_cancellation));
             }
             if state.lang != settings.language {
                 state.lang = settings.language;
-                if let Some(listening) = &state.listening {
-                    listening.send(Command::Language(settings.language));
-                }
+                state.send(Command::Language(settings.language));
             }
             state.voices.clone_from(&settings.voices);
             state.configured = true;

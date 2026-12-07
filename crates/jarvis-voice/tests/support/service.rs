@@ -307,6 +307,25 @@ pub(crate) async fn next(events: &mut UnboundedReceiver<VoiceEvent>) -> VoiceEve
         .expect("voice events closed")
 }
 
+impl FakeParts {
+    /// Holds the recognizer's load until the returned guard is dropped.
+    pub(crate) fn hold_load(&self) -> Release {
+        self.load_held.store(true, Ordering::SeqCst);
+        Release(Arc::clone(&self.load_held))
+    }
+}
+
+/// Waits until the recognizer's load has begun.
+pub(crate) async fn loading_began(loading: &AtomicBool) {
+    tokio::time::timeout(PATIENCE, async {
+        while !loading.load(Ordering::SeqCst) {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("the recognizer never started loading");
+}
+
 /// Lets a held recognizer load go on when dropped, so a test that fails
 /// while it holds the load fails instead of hanging.
 pub(crate) struct Release(pub(crate) Arc<AtomicBool>);

@@ -38,7 +38,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use chain::{Chain, Clip, answer, clips, path_from, seconds, start};
-use jarvis_bench::metrics::normalize::{self, normalize};
+use jarvis_bench::metrics::normalize::normalize;
 use jarvis_bench::metrics::wer::word_errors;
 use jarvis_protocol::{Command, Event, Lang, ListenState, UserInput};
 use room::Heard;
@@ -69,7 +69,7 @@ async fn a_request_its_follow_up_and_a_stop_go_through_the_real_chain() {
     let pick = |kind: &str| {
         clips
             .iter()
-            .rfind(|clip| clip.entry.lang == "fr" && clip.entry.kind == kind)
+            .rfind(|clip| clip.entry.lang == Lang::Fr && clip.entry.kind == kind)
             .unwrap_or_else(|| panic!("a French {kind} clip"))
     };
     let chain = start(answer).await;
@@ -254,8 +254,8 @@ async fn run_request(chain: &Chain, clip: &Clip, stop: Option<&Clip>) -> Value {
             rest.trim_start_matches(|c: char| c.is_ascii_punctuation() || c.is_whitespace())
         });
     let wer = word_errors(
-        &normalize(reference, bench_lang(clip.lang())),
-        &normalize(&transcript, bench_lang(clip.lang())),
+        &normalize(reference, clip.entry.lang.into()),
+        &normalize(&transcript, clip.entry.lang.into()),
     );
     result["transcript"] = json!(transcript);
     result["transcriptLang"] = json!(lang);
@@ -332,13 +332,6 @@ fn record(chain: &Chain, name: &str) {
     let (microphone, loudspeaker) = chain.room.recordings();
     jarvis_bench::wav::write(&out.join(format!("{name}-microphone.wav")), &microphone).unwrap();
     jarvis_bench::wav::write(&out.join(format!("{name}-loudspeaker.wav")), &loudspeaker).unwrap();
-}
-
-fn bench_lang(lang: Lang) -> normalize::Lang {
-    match lang {
-        Lang::En => normalize::Lang::En,
-        Lang::Fr => normalize::Lang::Fr,
-    }
 }
 
 fn write_json(path: &std::path::Path, value: &Value) {

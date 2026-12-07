@@ -24,7 +24,7 @@ use jarvis_voice::VoiceServiceClient;
 #[path = "support/service.rs"]
 mod fakes;
 
-use fakes::{FakeParts, Release, Start, failed, microphone, next, say, utterance};
+use fakes::{FakeParts, Start, failed, microphone, next, say, utterance};
 
 #[tokio::test]
 async fn a_voice_that_fails_to_start_says_so_and_refuses_to_speak() {
@@ -90,8 +90,7 @@ async fn no_microphone_is_no_device_and_the_answers_are_still_spoken() {
 #[tokio::test]
 async fn the_voice_is_ready_once_the_recognizer_has_loaded_and_speaks_meanwhile() {
     let parts = FakeParts::new(Start::Works, Start::Works);
-    parts.load_held.store(true, Ordering::SeqCst);
-    let release = Release(Arc::clone(&parts.load_held));
+    let release = parts.hold_load();
     let loading = Arc::clone(&parts.loading);
     let microphone = Arc::clone(&parts.microphone);
     let voice = Arc::new(VoiceServiceClient::new(Arc::new(parts)));
@@ -99,13 +98,7 @@ async fn the_voice_is_ready_once_the_recognizer_has_loaded_and_speaks_meanwhile(
         let voice = Arc::clone(&voice);
         tokio::spawn(async move { voice.start(&CoreSettings::default()).await })
     };
-    tokio::time::timeout(fakes::PATIENCE, async {
-        while !loading.load(Ordering::SeqCst) {
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
-    })
-    .await
-    .expect("the recognizer never started loading");
+    fakes::loading_began(&loading).await;
     tokio::time::sleep(Duration::from_millis(50)).await;
 
     assert!(
@@ -134,8 +127,7 @@ async fn a_sentence_spoken_while_the_recognizer_loads_is_known_as_jarvis_s_echo(
     let mut parts = FakeParts::new(Start::Works, Start::Works);
     parts.heard = "il fera beau";
     parts.sentence = Duration::from_secs(5);
-    parts.load_held.store(true, Ordering::SeqCst);
-    let release = Release(Arc::clone(&parts.load_held));
+    let release = parts.hold_load();
     let loading = Arc::clone(&parts.loading);
     let sink = Arc::clone(&parts.microphone.sink);
     let voice = Arc::new(VoiceServiceClient::new(Arc::new(parts)));
@@ -145,13 +137,7 @@ async fn a_sentence_spoken_while_the_recognizer_loads_is_known_as_jarvis_s_echo(
         let voice = Arc::clone(&voice);
         tokio::spawn(async move { voice.start(&CoreSettings::default()).await })
     };
-    tokio::time::timeout(fakes::PATIENCE, async {
-        while !loading.load(Ordering::SeqCst) {
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
-    })
-    .await
-    .expect("the recognizer never started loading");
+    fakes::loading_began(&loading).await;
 
     let turn = TurnId::new("t1");
     voice
@@ -423,6 +409,26 @@ async fn muted_before_the_start_the_microphone_is_never_opened() {
         voice.start(&CoreSettings::default()).await,
         VoiceHealth::Ready
     );
+}
+
+/// A mute while the recognizer loads keeps the microphone closed: the
+/// thread applies what came during the load before it opens it (found in
+/// review, JAR-139).
+#[tokio::test]
+async fn muted_while_the_recognizer_loads_the_microphone_is_never_opened() {
+    let parts = FakeParts::new(Start::Works, Start::NoMicrophone);
+    let release = parts.hold_load();
+    let loading = Arc::clone(&parts.loading);
+    let voice = Arc::new(VoiceServiceClient::new(Arc::new(parts)));
+    let starting = {
+        let voice = Arc::clone(&voice);
+        tokio::spawn(async move { voice.start(&CoreSettings::default()).await })
+    };
+    fakes::loading_began(&loading).await;
+    voice.set_mode(VoiceMode::Muted).await.unwrap();
+    drop(release);
+    // Opened, the missing microphone would be `no_device`.
+    assert_eq!(starting.await.unwrap(), VoiceHealth::Ready);
 }
 
 #[tokio::test]

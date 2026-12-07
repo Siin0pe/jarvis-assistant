@@ -207,7 +207,7 @@ impl Recorder {
 #[serde(deny_unknown_fields)]
 pub(crate) struct ClipEntry {
     pub(crate) file: String,
-    pub(crate) lang: String,
+    pub(crate) lang: Lang,
     pub(crate) kind: String,
     pub(crate) text: String,
     pub(crate) seconds: f64,
@@ -218,16 +218,6 @@ pub(crate) struct ClipEntry {
 pub(crate) struct Clip {
     pub(crate) entry: ClipEntry,
     pub(crate) samples: Vec<f32>,
-}
-
-impl Clip {
-    pub(crate) fn lang(&self) -> Lang {
-        if self.entry.lang == "en" {
-            Lang::En
-        } else {
-            Lang::Fr
-        }
-    }
 }
 
 /// The clips of `dir`, in the order of its `clips.jsonl`.

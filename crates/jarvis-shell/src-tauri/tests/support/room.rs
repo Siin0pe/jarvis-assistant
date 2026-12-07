@@ -113,32 +113,31 @@ impl Room {
     /// When a sentence that sounded at `after` or later was cut, waited for
     /// up to `patience`: the loudspeaker notes the cut at its next period.
     pub(crate) async fn cut(&self, after: Instant, patience: Duration) -> Option<Instant> {
-        let deadline = Instant::now() + patience;
-        loop {
-            let found = self
-                .played
-                .lock()
-                .iter()
-                .find(|played| played.cut && played.end >= after)
-                .map(|played| played.end);
-            if found.is_some() || Instant::now() >= deadline {
-                return found;
-            }
-            tokio::time::sleep(PERIOD).await;
-        }
+        self.wait_played(patience, |played| {
+            (played.cut && played.end >= after).then_some(played.end)
+        })
+        .await
     }
 
     /// The first sound rendered at or after `after`, waited for up to
     /// `patience`.
     pub(crate) async fn first_sound(&self, after: Instant, patience: Duration) -> Option<Instant> {
+        self.wait_played(patience, |played| {
+            (played.start >= after).then_some(played.start)
+        })
+        .await
+    }
+
+    /// The first sentence played that `pick` picks, polled each period for
+    /// up to `patience`.
+    async fn wait_played(
+        &self,
+        patience: Duration,
+        pick: impl Fn(&Played) -> Option<Instant>,
+    ) -> Option<Instant> {
         let deadline = Instant::now() + patience;
         loop {
-            let found = self
-                .played
-                .lock()
-                .iter()
-                .find(|played| played.start >= after)
-                .map(|played| played.start);
+            let found = self.played.lock().iter().find_map(&pick);
             if found.is_some() || Instant::now() >= deadline {
                 return found;
             }
@@ -210,30 +209,33 @@ impl Room {
             }
         }
         drop(echo);
-        if self.record.load(Ordering::SeqCst) {
-            // On the loudspeaker's timeline, so an echo lines up with the
-            // voice that made it.
-            let mut microphone = self.microphone.lock();
-            let index = self.sample_index(at);
-            if microphone.len() < index + block.len() {
-                microphone.resize(index + block.len(), 0.0);
-            }
-            microphone[index..index + block.len()].copy_from_slice(block);
-        }
+        // On the loudspeaker's timeline, so an echo lines up with the voice
+        // that made it.
+        self.write_at(&self.microphone, at, block);
     }
 
     fn render(&self, at: Instant, voice: &[f32]) {
-        self.echo
-            .lock()
-            .extend(voice.iter().map(|sample| sample * ECHO_GAIN));
-        if self.record.load(Ordering::SeqCst) {
-            let mut loudspeaker = self.loudspeaker.lock();
-            let index = self.sample_index(at);
-            if loudspeaker.len() < index + voice.len() {
-                loudspeaker.resize(index + voice.len(), 0.0);
-            }
-            loudspeaker[index..index + voice.len()].copy_from_slice(voice);
+        // No echo waits for a microphone not open yet: the voice speaks
+        // while the recognizer loads.
+        if self.sink.lock().is_some() {
+            self.echo
+                .lock()
+                .extend(voice.iter().map(|sample| sample * ECHO_GAIN));
         }
+        self.write_at(&self.loudspeaker, at, voice);
+    }
+
+    /// Writes `samples` into `recording` at `at`, while recording.
+    fn write_at(&self, recording: &Mutex<Vec<f32>>, at: Instant, samples: &[f32]) {
+        if !self.record.load(Ordering::SeqCst) {
+            return;
+        }
+        let mut recording = recording.lock();
+        let index = self.sample_index(at);
+        if recording.len() < index + samples.len() {
+            recording.resize(index + samples.len(), 0.0);
+        }
+        recording[index..index + samples.len()].copy_from_slice(samples);
     }
 }
 

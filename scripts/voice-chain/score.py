@@ -18,12 +18,11 @@ import onnxruntime
 import soundfile
 
 RATE = 16_000
-WINDOWS = 16
 
 
 def main(wakeword, model, clips):
     sys.path.insert(0, str(wakeword))
-    from features import OwwFeatures
+    from features import FRAMES, OwwFeatures
 
     features = OwwFeatures(2)
     classifier = onnxruntime.InferenceSession(str(model))
@@ -34,9 +33,9 @@ def main(wakeword, model, clips):
         if rate != RATE:
             raise SystemExit(f"{path}: {rate} Hz, expected {RATE}")
         embeddings = features.streaming_embeddings(np.concatenate([silence, samples, silence]))
-        if len(embeddings) < WINDOWS:
+        if len(embeddings) < FRAMES:
             continue
-        windows = np.stack([embeddings[i : i + WINDOWS] for i in range(len(embeddings) - WINDOWS + 1)])
+        windows = np.stack([embeddings[i : i + FRAMES] for i in range(len(embeddings) - FRAMES + 1)])
         scores = classifier.run(None, {name: windows.astype(np.float32)})[0].ravel()
         print(Path(path).name, round(float(scores.max()), 3))
 

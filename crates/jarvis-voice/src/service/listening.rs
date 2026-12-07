@@ -20,14 +20,14 @@
 //! it above other programs as it does (ADR-0035).
 
 use std::sync::Arc;
-use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
+use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use jarvis_protocol::{Lang, VoiceEvent, VoiceHealth, VoiceMode};
 use tokio::sync::mpsc::UnboundedSender;
 
 use super::config::{ECHO_TAIL, READ_EVERY, capture_settings, detector_settings, vad_settings};
-use super::control::{self, Command, Gate, Wanted};
+use super::control::{Command, Gate, Wanted};
 use super::events;
 use super::hearing::{Hearing, Read};
 use super::ports::{ListeningParts, LoadRecognizer, VoiceStartError, WakeWord};
@@ -42,7 +42,6 @@ use crate::vad::Vad;
 /// The running listening thread. Dropping it ends the thread at its next
 /// frame, and the microphone with it.
 pub(super) struct Listening {
-    commands: Sender<Command>,
     /// The microphones, for `input_devices`.
     audio: Arc<dyn AudioBackend>,
 }
@@ -64,8 +63,8 @@ pub(super) struct Start {
     /// What the loudspeaker plays, for the echo canceller; `None` without
     /// a voice.
     pub(super) reference: Option<ReferenceReader>,
-    /// The thread's command queue ([`commands`]).
-    pub(super) commands: (Sender<Command>, Receiver<Command>),
+    /// The thread's command queue, filled by the client.
+    pub(super) commands: Receiver<Command>,
 }
 
 impl Listening {
@@ -85,7 +84,7 @@ impl Listening {
             wanted,
             speech_ready,
             reference,
-            commands: (commands, received),
+            commands,
         } = start;
         let detector = SpeechDetector::new(parts.vad, &detector_settings())
             .map_err(|error| VoiceStartError::Thread(error.to_string()))?;
@@ -126,47 +125,47 @@ impl Listening {
                     meter,
                     gate,
                     speech_ready,
+                    unheard: None,
+                    started: false,
                     events,
                 };
                 // Without a recognizer, requests are typed: the HUD says why.
-                let unheard = match recognizer.map(|load| hearing(load, lang)) {
-                    Some(Ok(hearing)) => {
-                        thread.hearing = Some(hearing);
-                        None
-                    }
-                    Some(Err(reason)) => Some(VoiceHealth::Failed { reason }),
-                    None => None,
+                match recognizer.map(|load| hearing(load, lang)) {
+                    Some(Ok(hearing)) => thread.hearing = Some(hearing),
+                    Some(Err(reason)) => thread.unheard = Some(VoiceHealth::Failed { reason }),
+                    None => {}
+                }
+                // What the core asked during the load (a mute, another
+                // microphone, the sentences said) before the microphone
+                // opens: a mute during the load never opens it.
+                while let Ok(command) = commands.try_recv() {
+                    thread.apply(command);
+                }
+                thread.started = true;
+                let missing = if thread.gate.mode == VoiceMode::Muted {
+                    None
+                } else {
+                    thread.try_open().err()
                 };
-                let health = thread
-                    .open_first()
+                // The microphone first, then the recognizer.
+                let health = missing
                     .map(|missing| missing.health())
-                    .or(unheard);
+                    .or_else(|| thread.unheard.clone());
                 if opened.send(health).is_err() {
                     tracing::debug!("the voice start stopped waiting for the microphone");
                 }
-                thread.run(&received);
+                thread.run(&commands);
             })
             .map_err(|error| VoiceStartError::Thread(error.to_string()))?;
         let health = open.recv().map_err(|_thread_ended| {
             VoiceStartError::Thread("the listening thread ended while it started".to_owned())
         })?;
-        Ok((
-            Self {
-                commands,
-                audio: parts.audio,
-            },
-            health,
-        ))
+        Ok((Self { audio: parts.audio }, health))
     }
 
     /// The microphones.
     pub(super) fn audio(&self) -> Arc<dyn AudioBackend> {
         Arc::clone(&self.audio)
-    }
-
-    /// Sends `command` to the thread.
-    pub(super) fn send(&self, command: Command) {
-        control::send(&self.commands, command);
     }
 }
 
@@ -196,23 +195,20 @@ struct Thread {
     meter: InputMeter,
     gate: Gate,
     speech_ready: bool,
+    /// Why requests are not heard: the recognizer did not load.
+    unheard: Option<VoiceHealth>,
+    /// The start is over: a command may open the microphone.
+    started: bool,
     events: UnboundedSender<VoiceEvent>,
 }
 
 impl Thread {
-    /// Opens the microphone at start, unless muted: the error of a missing
-    /// one goes back to the start, which reports it.
-    fn open_first(&mut self) -> Option<CaptureError> {
-        if self.gate.mode == VoiceMode::Muted {
-            return None;
-        }
-        match AudioCapture::start(self.audio.as_ref(), &capture_settings(self.device.clone())) {
-            Ok(capture) => {
-                self.capture = Some(capture);
-                None
-            }
-            Err(error) => Some(error),
-        }
+    /// Opens the microphone.
+    fn try_open(&mut self) -> Result<(), CaptureError> {
+        let capture =
+            AudioCapture::start(self.audio.as_ref(), &capture_settings(self.device.clone()))?;
+        self.capture = Some(capture);
+        Ok(())
     }
 
     fn run(&mut self, commands: &Receiver<Command>) {
@@ -365,7 +361,7 @@ impl Thread {
             if self.capture.take().is_some() {
                 self.end_audio();
             }
-        } else if self.capture.is_none() {
+        } else if self.capture.is_none() && self.started {
             self.open();
         }
         if !self.gate.hears_wake()
@@ -392,11 +388,11 @@ impl Thread {
     /// Opens the microphone again: after a mute, a change of microphone, or
     /// once it was lost (at the next command).
     fn open(&mut self) {
-        match AudioCapture::start(self.audio.as_ref(), &capture_settings(self.device.clone())) {
-            Ok(capture) => {
-                self.capture = Some(capture);
+        match self.try_open() {
+            Ok(()) => {
                 self.restart_canceller();
-                self.report(VoiceHealth::Ready);
+                // Without a recognizer the voice is still not ready.
+                self.report(self.unheard.clone().unwrap_or(VoiceHealth::Ready));
             }
             Err(error) => self.report(error.health()),
         }
