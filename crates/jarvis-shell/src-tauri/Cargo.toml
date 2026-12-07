@@ -37,7 +37,9 @@ tauri.workspace = true
 # only when both are present).
 tauri-plugin-global-shortcut = "2.4.1"
 parking_lot.workspace = true
-tokio = { workspace = true, features = ["macros", "sync"] }
+tokio = { workspace = true, features = ["macros", "rt", "sync"] }
+# The HUD's event feeds are cancelled by their owner (JAR-137).
+tokio-util.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
@@ -49,7 +51,6 @@ serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["full"] }
-tokio-util.workspace = true
 # The chain's logs in the recette, filtered by `RUST_LOG` (JAR-139).
 tracing-subscriber = { workspace = true, features = ["env-filter"] }
 

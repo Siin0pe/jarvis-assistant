@@ -1,0 +1,68 @@
+{
+  "kind": "snapshot",
+  "missed": 1500,
+  "seq": 2600,
+  "tsMs": 95000,
+  "status": {
+    "listen": "active",
+    "voiceMode": "listen",
+    "voiceOutput": true,
+    "sessionId": "019af3c2-5d10-7c4e-9b1a-3f2e8d6c4b20",
+    "activeTurn": "019af3c2-7a01-7c4e-9b1a-3f2e8d6c4b22",
+    "pendingRequests": [],
+    "profile": "standard",
+    "model": {
+      "state": "ready"
+    },
+    "theme": null,
+    "voice": {
+      "state": "ready"
+    },
+    "update": null,
+    "notices": []
+  },
+  "session": {
+    "id": "019af3c2-5d10-7c4e-9b1a-3f2e8d6c4b20",
+    "turns": [
+      {
+        "id": "019af3c2-6f00-7c4e-9b1a-3f2e8d6c4b21",
+        "sessionId": "019af3c2-5d10-7c4e-9b1a-3f2e8d6c4b20",
+        "input": {
+          "source": "text",
+          "text": "Quelle heure est-il ?"
+        },
+        "lang": "fr",
+        "output": "Il est 9 h 30.",
+        "status": "done",
+        "toolCalls": [],
+        "toolResults": [],
+        "latency": {
+          "firstTokenMs": 420,
+          "firstWordMs": 910,
+          "totalMs": 1300
+        },
+        "startedAtMs": 1796636000000,
+        "endedAtMs": 1796636001300
+      },
+      {
+        "id": "019af3c2-7a01-7c4e-9b1a-3f2e8d6c4b22",
+        "sessionId": "019af3c2-5d10-7c4e-9b1a-3f2e8d6c4b20",
+        "input": {
+          "source": "text",
+          "text": "Et la météo à Lyon ?"
+        },
+        "lang": "fr",
+        "output": "À Lyon, il fait 12 degrés",
+        "status": "running",
+        "toolCalls": [],
+        "toolResults": [],
+        "latency": null,
+        "startedAtMs": 1796636060000,
+        "endedAtMs": null
+      }
+    ],
+    "profile": "standard",
+    "createdAtMs": 1796636000000,
+    "updatedAtMs": 1796636060000
+  }
+}

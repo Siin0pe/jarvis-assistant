@@ -5,7 +5,8 @@
 import type { Clock } from "../clock";
 import type { EventEnvelope } from "../protocol/EventEnvelope";
 import { apply, initialState, type HudState } from "./hud";
-import type { EventSource } from "./source";
+import { reload } from "./snapshot";
+import type { EventSource, Snapshot } from "./source";
 
 /** The state shown, kept from the core's events. */
 export class HudStore {
@@ -23,6 +24,11 @@ export class HudStore {
     apply(this.state, envelope);
   }
 
+  /** Rebuilds the state from a snapshot of the core (JAR-137). */
+  reload(snapshot: Snapshot): void {
+    reload(this.state, snapshot);
+  }
+
   /**
    * Listens to `source` until the returned function is called. Its `seq`
    * starts a new count: a stream that starts again at 1 (a replay, a core
@@ -30,6 +36,9 @@ export class HudStore {
    */
   connect(source: EventSource): () => void {
     this.state.seq = null;
-    return source.start((envelope) => this.receive(envelope));
+    return source.start(
+      (envelope) => this.receive(envelope),
+      (snapshot) => this.reload(snapshot),
+    );
   }
 }

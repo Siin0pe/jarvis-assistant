@@ -13,21 +13,25 @@ use crate::voice::{ListenState, VoiceHealth, VoiceMode};
 /// first conversation.
 #[must_use]
 pub fn status() -> CommandOutcome {
-    CommandOutcome::Status {
-        core: CoreStatus {
-            listen: ListenState::Idle,
-            voice_mode: VoiceMode::Listen,
-            voice_output: true,
-            session_id: Some(SessionId::new("019af3c2-5d10-7c4e-9b1a-3f2e8d6c4b20")),
-            active_turn: None,
-            pending_requests: Vec::new(),
-            profile: ModelProfileId::new("standard"),
-            model: ModelHealth::Ready,
-            theme: Theme::default(),
-            voice: Some(VoiceHealth::Ready),
-            update: None,
-            notices: Vec::new(),
-        },
+    CommandOutcome::Status { core: at_rest() }
+}
+
+/// The state of a core at rest that [`status`] answers.
+#[must_use]
+pub fn at_rest() -> CoreStatus {
+    CoreStatus {
+        listen: ListenState::Idle,
+        voice_mode: VoiceMode::Listen,
+        voice_output: true,
+        session_id: Some(SessionId::new("019af3c2-5d10-7c4e-9b1a-3f2e8d6c4b20")),
+        active_turn: None,
+        pending_requests: Vec::new(),
+        profile: ModelProfileId::new("standard"),
+        model: ModelHealth::Ready,
+        theme: Theme::default(),
+        voice: Some(VoiceHealth::Ready),
+        update: None,
+        notices: Vec::new(),
     }
 }
 

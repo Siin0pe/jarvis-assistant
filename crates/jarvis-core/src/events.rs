@@ -117,6 +117,21 @@ impl EventBus {
         self.inner.sender.subscribe()
     }
 
+    /// The `seq` of the last event published, 0 before the first one. A
+    /// client that reads the state after this call sees every event up to
+    /// it: the HUD's feed takes it before a snapshot, so the events it
+    /// still holds up to that number are already in the snapshot (JAR-137).
+    #[must_use]
+    pub fn last_seq(&self) -> u64 {
+        self.inner.state.lock().seq
+    }
+
+    /// The bus's clock now, on the scale of an event's `tsMs`.
+    #[must_use]
+    pub fn now_ms(&self) -> u64 {
+        clock::millis(self.inner.started.elapsed())
+    }
+
     /// Publishes `event`, with the turn it belongs to.
     pub fn publish(&self, turn_id: Option<TurnId>, event: Event) {
         self.publish_locked(&mut self.inner.state.lock(), turn_id, event);
@@ -130,7 +145,7 @@ impl EventBus {
         let envelope = EventEnvelope {
             seq: state.seq,
             // Saturates after 584 million years of uptime.
-            ts_ms: clock::millis(self.inner.started.elapsed()),
+            ts_ms: self.now_ms(),
             turn_id,
             event,
         };
@@ -259,6 +274,18 @@ mod tests {
         // Told how many it missed, never a silent gap, then the oldest kept.
         assert_eq!(stuck.try_recv(), Err(TryRecvError::Lagged(10)));
         assert_eq!(stuck.try_recv().unwrap().seq, 11);
+    }
+
+    #[test]
+    fn last_seq_names_the_last_event_published() {
+        let bus = EventBus::new();
+        assert_eq!(bus.last_seq(), 0);
+        bus.publish(None, Event::VoiceOutput { enabled: true });
+        bus.publish(None, Event::VoiceOutput { enabled: false });
+        assert_eq!(bus.last_seq(), 2);
+        let mut late = bus.subscribe();
+        bus.publish(None, Event::VoiceOutput { enabled: true });
+        assert_eq!(late.try_recv().unwrap().seq, bus.last_seq());
     }
 
     #[test]
