@@ -16,3 +16,36 @@ export const texts = {
     indeterminate: "En cours",
   },
 } as const;
+
+/** The first journey: write, read the answer, interrupt, answer the card (JAR-141). */
+export const journeyTexts = {
+  title: "Parler à Jarvis",
+  field: "Ta demande",
+  placeholder: "Écris ta demande, puis Entrée",
+  send: "Envoyer",
+  sending: "Envoi…",
+  interrupt: "Interrompre",
+  answer: "Réponse",
+  noAnswer: "Pas encore de demande.",
+  thinking: "Jarvis réfléchit…",
+  interrupted: "Réponse interrompue.",
+  failed: "La réponse a échoué :",
+  card: "Je continue ?",
+  cardHint: "Réponds avec les boutons, ou écris « oui » ou « non ».",
+  untrusted: "Cette étape suit un contenu venu de l'extérieur :",
+  yes: "Oui",
+  no: "Non",
+  allowed: "Tu as dit oui.",
+  denied: "Tu as dit non.",
+  modelStarting: "Le modèle démarre : ta demande pourra partir dans un instant.",
+  modelDown: "Le modèle est arrêté : aucune demande ne peut partir.",
+  unreachable: "La commande n'a pas atteint le cœur :",
+} as const;
+
+/** Why the core refused a request, in the user's words. */
+export const refusalTexts = {
+  model_unavailable: "Le modèle n'est pas encore prêt. Réessaie dans un instant.",
+  unknown_turn: "Ce tour n'existe plus.",
+  unknown_plan: "Cette carte n'est plus ouverte.",
+  other: "Le cœur a refusé la commande :",
+} as const;

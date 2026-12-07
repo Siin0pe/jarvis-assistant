@@ -21,8 +21,8 @@ use fakes::{FakeTools, says, text_of};
 use jarvis_core::{EventBus, Orchestrator, SessionManager};
 use jarvis_protocol::mock::{MockSessionStore, MockVoiceLink};
 use jarvis_protocol::{
-    ChatMessage, Event, EventEnvelope, Lang, ListenState, Notice, TurnId, TurnStatus, UserDecision,
-    UserInput,
+    ChatMessage, Command, CommandOutcome, Event, EventEnvelope, Lang, ListenState, Notice, TurnId,
+    TurnStatus, UserDecision, UserInput,
 };
 use support::{
     DrivenEngine, FakeCards, Setup, done, eventually, next, said, setup, setup_engine_with_cards,
@@ -292,4 +292,65 @@ async fn oui_while_a_turn_runs_with_no_card_is_ignored() {
     );
     assert_eq!(cards.decided(), Vec::new());
     assert_eq!(orchestrator.session().turns.len(), 1);
+}
+
+/// Types `text` in the HUD (`turn.submit`).
+async fn typed(orchestrator: &Orchestrator, text: &str) -> CommandOutcome {
+    orchestrator
+        .try_handle(Command::TurnSubmit {
+            text: text.to_owned(),
+        })
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn a_typed_oui_or_non_answers_the_open_card_instead_of_starting_a_turn() {
+    // JAR-141: the protocol's `turn.submit` answers an open card with « oui »
+    // or « non » (reply `accepted`), as when said aloud.
+    let (orchestrator, mut events, _voice, engine, cards) = driven();
+    for (word, decision) in [
+        ("oui", UserDecision::AllowOnce),
+        ("Non.", UserDecision::Deny),
+    ] {
+        let CommandOutcome::TurnStarted { turn_id } = typed(&orchestrator, "Supprime a.txt").await
+        else {
+            panic!("no turn started");
+        };
+        // Its own start, read before the answer.
+        assert_eq!(next(&mut events).await.turn_id.as_ref(), Some(&turn_id));
+        cards.open(turn_id.clone());
+        assert_eq!(typed(&orchestrator, word).await, CommandOutcome::Accepted);
+        assert_eq!(cards.decided().last(), Some(&(turn_id.clone(), decision)));
+        // The same turn goes on, and ends as the engine says.
+        engine.send(done(TurnStatus::Done));
+        let seen = until_ended(&mut events, &turn_id).await;
+        assert!(
+            seen.iter()
+                .all(|envelope| !matches!(envelope.event, Event::TurnStarted { .. })),
+            "{seen:?}"
+        );
+    }
+    assert_eq!(orchestrator.session().turns.len(), 2);
+}
+
+#[tokio::test]
+async fn a_typed_oui_with_no_card_open_is_a_request() {
+    let (orchestrator, mut events, _voice, _engine, cards) = driven();
+    let CommandOutcome::TurnStarted { turn_id } = typed(&orchestrator, "Supprime a.txt").await
+    else {
+        panic!("no turn started");
+    };
+    // A turn runs and waits on no card: the typed text is a new request.
+    let outcome = typed(&orchestrator, "Oui").await;
+    assert!(
+        matches!(&outcome, CommandOutcome::TurnStarted { turn_id: next } if *next != turn_id),
+        "{outcome:?}"
+    );
+    let started = until(&mut events, |envelope| {
+        matches!(&envelope.event, Event::TurnStarted { input: UserInput::Text { text } } if text == "Oui")
+    })
+    .await;
+    assert!(!started.is_empty());
+    assert_eq!(cards.decided(), Vec::new());
 }

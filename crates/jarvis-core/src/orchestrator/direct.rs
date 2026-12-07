@@ -12,7 +12,7 @@
 //! A short ready-made phrase confirms what the user cannot see happen, in
 //! the language they spoke.
 
-use jarvis_protocol::{Lang, NoticeLevel, TurnId, UserDecision, UserInput};
+use jarvis_protocol::{CommandOutcome, Lang, NoticeLevel, TurnId, UserDecision, UserInput};
 use uuid::Uuid;
 
 use super::Orchestrator;
@@ -107,6 +107,29 @@ impl Orchestrator {
             DirectCommand::CloseFollowUp => self.listen.close_window(),
         }
         Handled::Here
+    }
+
+    /// A typed « oui » or « non » (`turn.submit`) answers the card the
+    /// running turn waits on, as when said aloud (JAR-141), and the
+    /// outcome says so; `None` for any other text, or when no card is
+    /// open: the text is then a request.
+    pub(super) async fn typed_answer(&self, text: &str) -> Option<CommandOutcome> {
+        let decision = match DirectCommand::recognize(text)? {
+            DirectCommand::Yes => UserDecision::AllowOnce,
+            DirectCommand::No => UserDecision::Deny,
+            _ => return None,
+        };
+        match self.decide_card(decision).await? {
+            SpokenAnswer::Decided => {}
+            // The buttons of the card, not the text field, show the untrusted
+            // sources (ADR-0030).
+            SpokenAnswer::OnScreenOnly => {
+                let lang = self.shared.lock().config.language;
+                self.confirm(Confirmation::OnScreen, lang);
+            }
+            SpokenAnswer::NoCard => return None,
+        }
+        Some(CommandOutcome::Accepted)
     }
 
     /// Answers the card the running turn waits on; `None` when no turn

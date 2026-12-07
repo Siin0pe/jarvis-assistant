@@ -157,6 +157,16 @@ local = true
 
 The window opens at once; a typed request is refused until the model is ready (`model.health`). The voice and the plugins are off until their tickets.
 
+To run the app without a model, `scripts/dev/fake-llama-server.py` (Python 3, standard library only) stands in for llama-server: it reads `--host` and `--port` and streams scripted answers, the same as the shell's tests (`tests/support/fake_llama.rs`): « Raconte … » gets a long answer word by word, to interrupt; « Montre … » calls `ui.show`, which opens a « Je continue ? » card with `validation = "all"` in `permissions.toml`; anything else gets a short answer. Point `JARVIS_LLAMA_SERVER` at it, and give the profile any model file name, with an empty file of that name in `<data>/models/`:
+
+```sh
+export JARVIS_DATA_DIR=/tmp/jarvis-data JARVIS_LLAMA_SERVER=$PWD/scripts/dev/fake-llama-server.py
+mkdir -p $JARVIS_DATA_DIR/models && touch $JARVIS_DATA_DIR/models/fake.gguf
+printf '[[profiles]]\nname = "standard"\nkind = "standard"\nbaseUrl = "http://127.0.0.1:8080"\nmodel = "fake.gguf"\nctxSize = 4096\nlocal = true\n' > $JARVIS_DATA_DIR/config.toml
+printf 'revision = 0\nvalidation = "all"\nrules = []\nprotectedFolders = []\n' > $JARVIS_DATA_DIR/permissions.toml
+npm run tauri dev
+```
+
 The app writes its logs to `logs/jarvis.log` in the data folder (`%LOCALAPPDATA%\Jarvis` on Windows, or `JARVIS_DATA_DIR`), one JSON object per line. For more detail, set the `RUST_LOG` environment variable before starting the app, for example to `debug` or `jarvis_core=trace,info`; the default is `info`. A filter the app cannot read stops the start, and so does a bare word that is not a level (`debg`, or a target without its level such as `jarvis_core`: write `jarvis_core=trace`). A release build on Windows has no console: an error that stops the start is shown in a message box, and logged when the logs could be opened; a panic is logged.
 
 ## HUD mockups
