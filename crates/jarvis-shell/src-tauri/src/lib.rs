@@ -92,6 +92,11 @@ pub fn run() -> anyhow::Result<i32> {
     let app = builder(Feeds::new(jarvis.bus().clone(), Arc::clone(&jarvis) as _))
         .setup(move |app| {
             hud_windows::place_orb(app.handle());
+            // `tauri.conf.json` fills the screen elsewhere (`hud_windows`).
+            #[cfg(target_os = "macos")]
+            if let Some(main) = app.get_webview_window(hud_windows::MAIN_WINDOW) {
+                hud_windows::try_fill_screen(&main);
+            }
             let settings = starting.settings();
             let shortcuts = shortcuts::ShortcutService::start(
                 || shortcuts::PluginKeys::open(app.handle()),

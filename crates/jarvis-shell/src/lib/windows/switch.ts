@@ -1,7 +1,9 @@
 // Switching between the main window and the reduced one (JAR-136): the
 // orb's window shows before the main one hides, so the HUD never vanishes
-// in between. Through Tauri's window API, with exactly the permissions of
-// `capabilities/` (`get-all-windows`, `show`, `hide`, `set-focus`).
+// in between. The main window comes back full screen (JAR-181), as it
+// opens. Through Tauri's window API, with exactly the permissions of
+// `capabilities/` (`get-all-windows`, `show`, `hide`, `set-focus`,
+// `set-simple-fullscreen`).
 
 import { getCurrentWindow, Window } from "@tauri-apps/api/window";
 
@@ -14,7 +16,10 @@ export const ORB_WINDOW = "orb";
 export interface WindowSwitch {
   /** Shows the orb's window, then hides the main one. */
   reduce(): Promise<void>;
-  /** Shows the main window and gives it the focus, then hides the orb's. */
+  /**
+   * Shows the main window full screen and gives it the focus, then hides
+   * the orb's.
+   */
   restore(): Promise<void>;
 }
 
@@ -23,6 +28,11 @@ export interface WindowHandle {
   show(): Promise<void>;
   hide(): Promise<void>;
   setFocus(): Promise<void>;
+  /**
+   * Full screen without a Space of its own on macOS, the full screen
+   * elsewhere (`hud_windows.rs`); nothing when the window already fills it.
+   */
+  setSimpleFullscreen(fullscreen: boolean): Promise<void>;
 }
 
 /** What the switch needs of Tauri: Tauri's API in the app, a fake in tests. */
@@ -47,6 +57,10 @@ export function windowSwitch(windows: Windows): WindowSwitch {
     async restore() {
       const [main, orb] = await Promise.all([get(MAIN_WINDOW), get(ORB_WINDOW)]);
       await main.show();
+      // Asked every time, a refusal logged: see `hud_windows::bring_back`.
+      await main.setSimpleFullscreen(true).catch((e: unknown) => {
+        console.warn("the main window could not fill the screen", e);
+      });
       await main.setFocus();
       await orb.hide();
     },

@@ -4,7 +4,14 @@
 //! the orb at the bottom right of the primary screen, ends Jarvis when the
 //! main window is closed (the hidden orb would otherwise keep it running
 //! with no way back), and turns a close of the orb (Alt+F4 once focused)
-//! into a way back to the main window.
+//! into a way back to the main window, full screen (JAR-181).
+//!
+//! The main window fills the screen: `fullscreen: true` in
+//! `tauri.conf.json` on Windows and Linux, and the shell's [`try_fill_screen`]
+//! at start on macOS, where `tauri.macos.conf.json` leaves it out (the
+//! native full screen moves the window to a Space of its own, which hiding
+//! it would leave black). Tauri's `set_simple_fullscreen`, macOS's full
+//! screen without a Space, is `set_fullscreen` on Windows and Linux.
 
 use jarvis_protocol::Command;
 use tauri::{
@@ -70,6 +77,54 @@ pub(crate) fn place_orb<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
+/// What bringing the main window back needs of it: Tauri's window in the
+/// app, a fake in tests.
+pub(crate) trait MainWindow {
+    /// The window's error.
+    type Error: std::fmt::Display;
+    /// Shows the window.
+    fn show(&self) -> Result<(), Self::Error>;
+    /// Makes it fill the screen; nothing when it already does.
+    fn fill_screen(&self) -> Result<(), Self::Error>;
+    /// Gives it the keyboard focus.
+    fn focus(&self) -> Result<(), Self::Error>;
+}
+
+impl<R: Runtime> MainWindow for tauri::WebviewWindow<R> {
+    type Error = tauri::Error;
+    fn show(&self) -> tauri::Result<()> {
+        tauri::WebviewWindow::show(self)
+    }
+    fn fill_screen(&self) -> tauri::Result<()> {
+        self.set_simple_fullscreen(true)
+    }
+    fn focus(&self) -> tauri::Result<()> {
+        self.set_focus()
+    }
+}
+
+/// Shows `main` full screen and focuses it, as the HUD's own switch does
+/// (`switch.ts`). Full screen is asked every time: a system may drop it
+/// while the window is hidden, and tao 0.38's Linux getter only remembers
+/// the last request, so asking it first proves nothing. A refusal is logged
+/// and the window still comes back.
+///
+/// # Errors
+///
+/// When the window cannot be shown or focused.
+pub(crate) fn bring_back<W: MainWindow>(main: &W) -> Result<(), W::Error> {
+    main.show()?;
+    try_fill_screen(main);
+    main.focus()
+}
+
+/// Makes `main` fill the screen, logging a refusal.
+pub(crate) fn try_fill_screen<W: MainWindow>(main: &W) {
+    if let Err(err) = main.fill_screen() {
+        tracing::warn!(error = %err, "the main window could not fill the screen");
+    }
+}
+
 /// What the shell does for a window event.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum WindowAction {
@@ -119,7 +174,7 @@ pub(crate) fn on_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
             let shown = window
                 .app_handle()
                 .get_webview_window(MAIN_WINDOW)
-                .map(|main| main.show().and_then(|()| main.set_focus()));
+                .map(|main| bring_back(&main));
             match shown {
                 Some(Ok(())) => {
                     if let Err(err) = window.hide() {
@@ -127,7 +182,7 @@ pub(crate) fn on_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
                     }
                 }
                 Some(Err(err)) => {
-                    tracing::warn!(error = %err, "the main window could not be shown");
+                    tracing::warn!(error = %err, "the main window could not be shown or focused");
                 }
                 None => tracing::warn!("the main window is missing"),
             }
@@ -182,6 +237,47 @@ mod tests {
     fn a_window_larger_than_the_area_starts_at_its_corner() {
         let at = bottom_right(area(10, 20, 50, 50), PhysicalSize::new(96, 96), 32);
         assert_eq!(at, PhysicalPosition::new(10, 20));
+    }
+
+    /// A main window that logs what is done to it, refusing full screen
+    /// when `refuses` says so.
+    #[derive(Default)]
+    struct FakeMain {
+        log: std::cell::RefCell<Vec<&'static str>>,
+        refuses: bool,
+    }
+
+    impl MainWindow for FakeMain {
+        type Error = &'static str;
+        fn show(&self) -> Result<(), &'static str> {
+            self.log.borrow_mut().push("show");
+            Ok(())
+        }
+        fn fill_screen(&self) -> Result<(), &'static str> {
+            self.log.borrow_mut().push("fill");
+            if self.refuses { Err("refused") } else { Ok(()) }
+        }
+        fn focus(&self) -> Result<(), &'static str> {
+            self.log.borrow_mut().push("focus");
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn the_main_window_comes_back_full_screen_then_focused() {
+        let main = FakeMain::default();
+        assert_eq!(bring_back(&main), Ok(()));
+        assert_eq!(*main.log.borrow(), ["show", "fill", "focus"]);
+    }
+
+    #[test]
+    fn a_refused_full_screen_still_brings_the_main_window_back() {
+        let main = FakeMain {
+            refuses: true,
+            ..FakeMain::default()
+        };
+        assert_eq!(bring_back(&main), Ok(()));
+        assert_eq!(*main.log.borrow(), ["show", "fill", "focus"]);
     }
 
     #[test]
