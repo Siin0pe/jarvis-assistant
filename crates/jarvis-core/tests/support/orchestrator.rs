@@ -16,20 +16,23 @@ use std::time::Duration;
 use async_trait::async_trait;
 use futures::stream::{self, BoxStream, StreamExt};
 use jarvis_core::{
-    AgentLoop, Cards, Clock, EventBus, ListenTimeouts, Orchestrator, OrchestratorConfig,
-    OrchestratorPorts, Profiles, SessionManager, SpokenAnswer,
+    AgentLoop, Clock, EventBus, ListenTimeouts, Orchestrator, OrchestratorConfig,
+    OrchestratorPorts, Profiles, SessionManager,
 };
 use jarvis_protocol::mock::{MockSessionStore, MockSettingsStore, MockVoiceLink};
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Engine, EngineError, EngineEvent, Event, EventEnvelope,
     Lang, ListenState, ModelProfile, ModelProfileId, PluginEngineSpec, PluginId,
-    PluginNoticeMessage, TurnContext, TurnId, TurnStatus, UserDecision, UserInput, VoiceEvent,
-    VoiceLink,
+    PluginNoticeMessage, TurnContext, TurnId, TurnStatus, UserInput, VoiceEvent, VoiceLink,
 };
 use tokio::sync::{broadcast, mpsc};
 use tokio_util::sync::CancellationToken;
 
 use crate::fakes::{self, Answer, FakeGate, FakeTools, MockChatModel};
+
+#[path = "cards.rs"]
+mod cards;
+pub(crate) use cards::FakeCards;
 
 /// An orchestrator and what a test looks at.
 pub(crate) struct Setup<V = MockVoiceLink> {
@@ -462,36 +465,5 @@ impl Profiles for FakeProfiles {
         })?;
         *self.active.lock() = found;
         Ok(())
-    }
-}
-
-/// Validation cards a test opens for a turn; records each decision.
-#[derive(Default)]
-pub(crate) struct FakeCards {
-    open: Mutex<Option<TurnId>>,
-    decided: Mutex<Vec<(TurnId, UserDecision)>>,
-}
-
-impl FakeCards {
-    /// Opens a card for `turn_id`.
-    pub(crate) fn open(&self, turn_id: TurnId) {
-        *self.open.lock() = Some(turn_id);
-    }
-
-    /// The decisions made, in order.
-    pub(crate) fn decided(&self) -> Vec<(TurnId, UserDecision)> {
-        self.decided.lock().clone()
-    }
-}
-
-impl Cards for FakeCards {
-    fn decide_open(&self, turn_id: &TurnId, decision: UserDecision) -> SpokenAnswer {
-        let mut open = self.open.lock();
-        if open.as_ref() != Some(turn_id) {
-            return SpokenAnswer::NoCard;
-        }
-        *open = None;
-        self.decided.lock().push((turn_id.clone(), decision));
-        SpokenAnswer::Decided
     }
 }

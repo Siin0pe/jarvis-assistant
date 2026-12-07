@@ -1,0 +1,75 @@
+//! Scripted answers to commands, as the core would give them, for the HUD's
+//! demo mode (JAR-138): a demo page sends a command and reads one of these
+//! instead of the core's answer. `cargo test` writes them as JSON fixtures
+//! under `fixtures/outcomes/`, named after the command's `type`.
+
+use crate::command::{Command, CommandOutcome, CoreStatus};
+use crate::ids::{ModelProfileId, SessionId};
+use crate::model::{ModelHealth, ModelProfile, ProfileKind};
+use crate::voice::{ListenState, VoiceHealth, VoiceMode};
+
+/// `status` of a core at rest, the model and the voice ready, after a
+/// first conversation.
+#[must_use]
+pub fn status() -> CommandOutcome {
+    CommandOutcome::Status {
+        core: CoreStatus {
+            listen: ListenState::Idle,
+            voice_mode: VoiceMode::Listen,
+            voice_output: true,
+            session_id: Some(SessionId::new("019af3c2-5d10-7c4e-9b1a-3f2e8d6c4b20")),
+            active_turn: None,
+            pending_requests: Vec::new(),
+            profile: ModelProfileId::new("standard"),
+            model: ModelHealth::Ready,
+            theme: None,
+            voice: Some(VoiceHealth::Ready),
+            update: None,
+            notices: Vec::new(),
+        },
+    }
+}
+
+/// `profile.list`: the profile of `docs/setup.md`'s example, active.
+#[must_use]
+pub fn profile_list() -> CommandOutcome {
+    CommandOutcome::Profiles {
+        profiles: vec![ModelProfile {
+            name: ModelProfileId::new("standard"),
+            kind: ProfileKind::Standard,
+            base_url: "http://127.0.0.1:8080".to_owned(),
+            model: "Qwen3.8-27B-Q4_K_M.gguf".to_owned(),
+            mmproj: None,
+            ctx_size: 32_768,
+            local: true,
+        }],
+        active: ModelProfileId::new("standard"),
+    }
+}
+
+/// Every scripted answer, by the `type` of the command it answers.
+#[must_use]
+pub fn all() -> Vec<(&'static str, CommandOutcome)> {
+    vec![
+        (Command::Status.name(), status()),
+        (Command::ProfileList.name(), profile_list()),
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    /// Writes the answers as JSON fixtures for the HUD, next to the event
+    /// streams (`TS_RS_EXPORT_DIR/fixtures/outcomes`).
+    #[test]
+    fn export_outcomes() {
+        let Some(dir) = std::env::var_os("TS_RS_EXPORT_DIR") else {
+            return;
+        };
+        let dir = std::path::Path::new(&dir).join("fixtures/outcomes");
+        std::fs::create_dir_all(&dir).unwrap();
+        for (name, outcome) in super::all() {
+            let json = serde_json::to_string_pretty(&outcome).unwrap();
+            std::fs::write(dir.join(format!("{name}.json")), json + "\n").unwrap();
+        }
+    }
+}

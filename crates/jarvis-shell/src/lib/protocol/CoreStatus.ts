@@ -52,13 +52,15 @@ model: ModelHealth,
  */
 theme: PluginId | null, 
 /**
- * Voice chain state.
+ * Voice chain state; `None` until the voice reported one, while it
+ * starts.
  */
-voice: VoiceHealth, 
+voice: VoiceHealth | null, 
 /**
- * Where the update stands.
+ * Where the update stands; `None` until an update service reports
+ * (JAR-36): no check has run.
  */
-update: UpdateState, 
+update: UpdateState | null, 
 /**
  * Notices shown and not yet dismissed.
  */

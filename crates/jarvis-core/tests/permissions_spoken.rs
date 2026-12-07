@@ -104,3 +104,30 @@ async fn oui_to_a_card_naming_untrusted_sources_is_taken_on_screen_only() {
     turn.await.unwrap();
     assert_eq!(ran(&s.tools), ["/real/notes.txt"]);
 }
+
+#[tokio::test]
+async fn an_open_card_is_pending_until_answered() {
+    // A HUD that reloads reads the open cards in `status`.
+    let mut s = setup(
+        vec![
+            calls(&[("files.delete", r#"{"path":"/link/a.txt"}"#)]),
+            says(&["fait"]),
+        ],
+        ValidationMode::Sensitive,
+    )
+    .await;
+    assert_eq!(s.gate.pending(), []);
+    let request = context("supprime a.txt", vec![]);
+    let turn_id = request.turn.id.clone();
+    let turn = tokio::spawn({
+        let engine = Arc::clone(&s.engine);
+        async move { run(&engine, request).await }
+    });
+    let plan = next_card(&mut s.events).await;
+    let pending = s.gate.pending();
+    assert_eq!(pending.len(), 1);
+    assert_eq!(pending[0].plan, plan);
+    s.gate.decide_open(&turn_id, UserDecision::AllowOnce);
+    turn.await.unwrap();
+    assert_eq!(s.gate.pending(), []);
+}

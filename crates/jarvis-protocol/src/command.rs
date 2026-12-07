@@ -21,6 +21,8 @@ use crate::turn::Session;
 use crate::update::UpdateState;
 use crate::voice::{ListenState, VoiceHealth, VoiceMode};
 
+mod name;
+
 /// Commands accepted by the core (spec §6.7).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 // Unknown fields are refused (ADR-0007 §6). ts-rs does not read
@@ -436,6 +438,14 @@ pub enum CommandError {
     /// The model server is not ready (starting, down): see `model.health`.
     #[error("the model is not ready")]
     ModelUnavailable,
+    /// No service of the core handles this command yet: its feature is
+    /// still to build (memory JAR-10, plugins JAR-7, settings, updates
+    /// JAR-36). Never a pretended success.
+    #[error("{command} is not available yet")]
+    Unavailable {
+        /// The command's `type`, as `memory.list`.
+        command: String,
+    },
     /// The client speaks another protocol version.
     #[error("protocol version {got}, expected {expected}")]
     VersionMismatch {
@@ -469,10 +479,12 @@ pub struct CoreStatus {
     pub model: ModelHealth,
     /// Plugin whose theme is used, `None` for the Jarvis theme.
     pub theme: Option<PluginId>,
-    /// Voice chain state.
-    pub voice: VoiceHealth,
-    /// Where the update stands.
-    pub update: UpdateState,
+    /// Voice chain state; `None` until the voice reported one, while it
+    /// starts.
+    pub voice: Option<VoiceHealth>,
+    /// Where the update stands; `None` until an update service reports
+    /// (JAR-36): no check has run.
+    pub update: Option<UpdateState>,
     /// Notices shown and not yet dismissed.
     pub notices: Vec<Notice>,
 }

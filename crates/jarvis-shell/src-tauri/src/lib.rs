@@ -1,7 +1,10 @@
 //! Jarvis Tauri shell: it assembles Jarvis ([`Jarvis`], JAR-62) and runs
-//! the HUD. The IPC bridge from the HUD to the core arrives with JAR-17.
+//! the HUD. The HUD's commands reach the service that owns them through one
+//! Tauri command, `command` (JAR-138); the events follow with JAR-141.
 
 mod assembly;
+mod bridge;
+mod routing;
 mod shortcuts;
 mod start_failure;
 mod system_paths;
@@ -57,8 +60,7 @@ pub fn run() -> anyhow::Result<i32> {
 
     let starting = Arc::clone(&jarvis);
     let app = tauri::Builder::default()
-        // The commands of the HUD reach it through this state (JAR-17).
-        .manage(Arc::clone(&jarvis))
+        .invoke_handler(tauri::generate_handler![bridge::command])
         .setup(move |app| {
             let settings = starting.settings();
             let shortcuts = shortcuts::ShortcutService::start(
@@ -69,9 +71,12 @@ pub fn run() -> anyhow::Result<i32> {
                 starting.settings_store(),
                 starting.bus().clone(),
             );
-            // `shortcut.list` and `shortcut.set` reach it through this
-            // state (JAR-17).
-            app.manage(shortcuts);
+            // The HUD's commands reach the core and the shortcuts through
+            // this state (JAR-138).
+            app.manage(bridge::Bridge {
+                jarvis: Arc::clone(&starting),
+                shortcuts,
+            });
             tauri::async_runtime::spawn(async move {
                 if let Err(err) = starting.start().await {
                     tracing::error!(error = %format!("{err:#}"), "the model did not start");

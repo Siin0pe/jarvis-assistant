@@ -192,6 +192,55 @@ async fn the_shortcuts_commands_reach_the_assembled_core() {
     }
 }
 
+#[tokio::test]
+async fn each_command_of_the_core_reaches_the_service_that_owns_it() {
+    // JAR-138: `status`, then the orchestrator's, then the gate's; the
+    // shell's own and those no service handles yet come back.
+    let setup = setup();
+    let jarvis = assemble(&setup).unwrap();
+    let mut events = jarvis.bus().subscribe();
+    jarvis.start().await.unwrap();
+    until_health(&mut events, &ModelHealth::Ready).await;
+
+    // `status` follows the bus: the model's state reaches it.
+    let status = tokio::time::timeout(Duration::from_secs(5), async {
+        loop {
+            match jarvis.handle(Command::Status).await {
+                Ok(CommandOutcome::Status { core }) if core.model == ModelHealth::Ready => {
+                    break core;
+                }
+                Ok(CommandOutcome::Status { .. }) => {
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+                other => panic!("{other:?}"),
+            }
+        }
+    })
+    .await
+    .expect("status never saw the model ready");
+    assert_eq!(status.profile.as_str(), "standard");
+    assert!(
+        matches!(&status.voice, Some(VoiceHealth::Failed { .. })),
+        "{:?}",
+        status.voice
+    );
+
+    let outcome = jarvis.handle(Command::ProfileList).await;
+    assert!(
+        matches!(&outcome, Ok(CommandOutcome::Profiles { active, .. }) if active.as_str() == "standard"),
+        "{outcome:?}"
+    );
+    let outcome = jarvis.handle(Command::PermissionSettings).await;
+    assert!(
+        matches!(outcome, Ok(CommandOutcome::PermissionSettings { .. })),
+        "{outcome:?}"
+    );
+    for command in [Command::ShortcutList, Command::MemoryList] {
+        assert_eq!(jarvis.handle(command.clone()).await, Err(command));
+    }
+    jarvis.stop().await;
+}
+
 #[test]
 fn a_missing_llama_server_is_named() {
     let setup = setup();

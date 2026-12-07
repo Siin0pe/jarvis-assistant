@@ -18,20 +18,21 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use anyhow::{Context, bail};
 use jarvis_core::{
     AgentLoop, Clock, EventBus, ListenTimeouts, NoPlugins, Orchestrator, OrchestratorConfig,
-    OrchestratorPorts, PermissionGate, ProfileManager, Profiles, SessionManager,
+    OrchestratorPorts, PermissionGate, ProfileManager, Profiles, SessionManager, StatusBoard,
 };
 use jarvis_model::{
     LaunchSpec, Launcher, LlamaClient, LlamaServerConfig, LlamaServerManager, LocalModel,
 };
 use jarvis_protocol::{
-    CoreSettings, ModelServer, PermissionSettings, ProfileStore, SettingsStore, ValidationMode,
-    VoiceLink,
+    Command, CommandOutcome, CoreSettings, ModelServer, PermissionSettings, ProfileStore,
+    SettingsStore, ValidationMode, VoiceLink,
 };
 use jarvis_storage::{
     Config, ConfigPermissions, ConfigStore, DataDir, HistoryStore, load_permissions,
 };
 use jarvis_voice::{VoiceParts, VoiceServiceClient};
 
+use crate::routing::try_route;
 use crate::system_paths::{SystemPaths, default_protected_folders};
 
 /// Environment variable naming the llama-server program, for a development
@@ -71,6 +72,8 @@ pub struct Jarvis {
     /// The conversations, recorded in `jarvis.db`.
     sessions: Arc<SessionManager>,
     voice: Arc<VoiceServiceClient>,
+    /// Answers `status`.
+    status: StatusBoard,
 }
 
 impl std::fmt::Debug for Jarvis {
@@ -181,6 +184,11 @@ impl Jarvis {
                 listen: ListenTimeouts::from(&settings),
             },
         ));
+        let status = StatusBoard::new(
+            bus.clone(),
+            Arc::clone(&orchestrator),
+            Arc::new(permissions.clone()),
+        );
         Ok(Self {
             orchestrator,
             settings,
@@ -191,6 +199,7 @@ impl Jarvis {
             permissions,
             sessions,
             voice,
+            status,
         })
     }
 
@@ -218,6 +227,22 @@ impl Jarvis {
     #[must_use]
     pub fn permissions(&self) -> &PermissionGate {
         &self.permissions
+    }
+
+    /// Handles `command` if a service of the core owns it, in this order:
+    /// `status` and `notice.dismiss`, then the orchestrator's commands, then
+    /// the permission gate's (`permission.*`); otherwise gives it back, for
+    /// the shell's own services (the shortcuts, JAR-138).
+    ///
+    /// # Errors
+    ///
+    /// The command itself, when no service of the core handles it.
+    pub async fn handle(&self, command: Command) -> Result<CommandOutcome, Command> {
+        try_route(
+            &[&self.status, self.orchestrator.as_ref(), &self.permissions],
+            command,
+        )
+        .await
     }
 
     /// The event bus: the HUD subscribes to it (JAR-17).

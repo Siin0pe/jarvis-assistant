@@ -63,7 +63,11 @@ keys: string,
 /**
  * The shortcut that has them.
  */
-action: ShortcutAction, } | { "code": "shortcuts_unavailable" } | { "code": "model_unavailable" } | { "code": "version_mismatch", 
+action: ShortcutAction, } | { "code": "shortcuts_unavailable" } | { "code": "model_unavailable" } | { "code": "unavailable", 
+/**
+ * The command's `type`, as `memory.list`.
+ */
+command: string, } | { "code": "version_mismatch", 
 /**
  * Version of the core.
  */

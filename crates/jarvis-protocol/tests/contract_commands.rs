@@ -2,8 +2,9 @@
 //! shapes parsed, malformed and unknown fields refused.
 
 use jarvis_protocol::{
-    Command, Decision, MemoryId, ModelProfileId, PermissionSettings, PipeFrame, PlanId, PluginId,
-    SessionId, TurnId, UserDecision, UserInput, ValidationMode, VoiceMode,
+    Command, CommandError, CommandOutcome, Decision, MemoryId, ModelProfileId, PermissionSettings,
+    PipeFrame, PlanId, PluginId, SessionId, TurnId, UserDecision, UserInput, ValidationMode,
+    VoiceMode,
 };
 use jarvis_protocol::{
     HistoryCursor, Lang, Notice, NoticeAction, NoticeId, NoticeLevel, PageSize, PermissionRule,
@@ -155,7 +156,27 @@ fn commands_use_spec_names() {
     ];
     for (command, name) in cases {
         assert_eq!(type_of(&command), name);
+        // The name an error gives is the one on the wire.
+        assert_eq!(command.name(), name);
     }
+}
+
+#[test]
+fn a_command_no_service_handles_yet_is_refused_by_name() {
+    let error = CommandError::Unavailable {
+        command: Command::MemoryList.name().to_owned(),
+    };
+    assert_eq!(
+        serde_json::to_value(CommandOutcome::Rejected {
+            error: error.clone()
+        })
+        .unwrap(),
+        json!({
+            "status": "rejected",
+            "error": { "code": "unavailable", "command": "memory.list" }
+        })
+    );
+    assert_eq!(error.to_string(), "memory.list is not available yet");
 }
 
 #[test]

@@ -31,6 +31,7 @@ mod permissions;
 mod profiles;
 mod sentence;
 mod sessions;
+mod status;
 mod ui_show;
 
 pub use agent::{
@@ -49,3 +50,4 @@ pub use permissions::{PathResolver, PermissionGate};
 pub use profiles::{ProfileError, ProfileManager};
 pub use sentence::SentenceSplitter;
 pub use sessions::SessionManager;
+pub use status::StatusBoard;

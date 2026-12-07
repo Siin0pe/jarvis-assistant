@@ -25,6 +25,8 @@ struct Card {
     /// given without seeing them, does not answer it.
     untrusted: bool,
     calls: Vec<ToolCallId>,
+    /// The card as announced, for a client that reloads (`status`).
+    request: PermissionRequest,
     answer: oneshot::Sender<Answer>,
 }
 
@@ -61,12 +63,14 @@ impl OpenCards {
         cancel: &CancellationToken,
     ) -> Option<Answer> {
         let (send, receive) = oneshot::channel();
+        let request = PermissionRequest { plan: plan.clone() };
         self.0.lock().insert(
             plan.id.clone(),
             Card {
                 turn_id: turn_id.clone(),
                 untrusted: !plan.untrusted_sources.is_empty(),
                 calls: to_validate,
+                request: request.clone(),
                 answer: send,
             },
         );
@@ -75,12 +79,7 @@ impl OpenCards {
         scopeguard::defer! {
             self.0.lock().remove(&plan.id);
         }
-        bus.publish(
-            Some(turn_id.clone()),
-            Event::PermissionRequest {
-                request: PermissionRequest { plan: plan.clone() },
-            },
-        );
+        bus.publish(Some(turn_id.clone()), Event::PermissionRequest { request });
         let answer = tokio::select! {
             answer = receive => answer.ok(),
             () = cancel.cancelled() => None,
@@ -94,6 +93,19 @@ impl OpenCards {
             },
         );
         Some(answer)
+    }
+
+    /// The cards waiting for an answer, as they were announced, by plan id:
+    /// the same order at each call (`status`).
+    pub(super) fn pending(&self) -> Vec<PermissionRequest> {
+        let mut pending: Vec<PermissionRequest> = self
+            .0
+            .lock()
+            .values()
+            .map(|card| card.request.clone())
+            .collect();
+        pending.sort_by(|a, b| a.plan.id.as_str().cmp(b.plan.id.as_str()));
+        pending
     }
 
     /// Answers the card of `plan_id` (`permission.decide`).
