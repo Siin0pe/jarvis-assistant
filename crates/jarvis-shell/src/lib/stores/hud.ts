@@ -1,0 +1,328 @@
+// What the HUD shows, kept from the core's events. One state for every
+// screen; it only records what the core said, it decides nothing (ADR-0005).
+// `apply` changes the state in place, so a Svelte `$state` proxy tracks
+// each field without the state being copied at every event.
+
+import type { CoreSettings } from "../protocol/CoreSettings";
+import type { Event } from "../protocol/Event";
+import type { EventEnvelope } from "../protocol/EventEnvelope";
+import type { HudView } from "../protocol/HudView";
+import type { LatencyStats } from "../protocol/LatencyStats";
+import type { ListenState } from "../protocol/ListenState";
+import type { ModelHealth } from "../protocol/ModelHealth";
+import type { ModelProfileId } from "../protocol/ModelProfileId";
+import type { Notice } from "../protocol/Notice";
+import type { PermissionRequest } from "../protocol/PermissionRequest";
+import type { PluginId } from "../protocol/PluginId";
+import type { PluginState } from "../protocol/PluginState";
+import type { ShortcutStatus } from "../protocol/ShortcutStatus";
+import type { ToolCall } from "../protocol/ToolCall";
+import type { ToolCallId } from "../protocol/ToolCallId";
+import type { ToolPlan } from "../protocol/ToolPlan";
+import type { ToolResult } from "../protocol/ToolResult";
+import type { TurnId } from "../protocol/TurnId";
+import type { TurnStatus } from "../protocol/TurnStatus";
+import type { UpdateState } from "../protocol/UpdateState";
+import type { UserDecision } from "../protocol/UserDecision";
+import type { UserInput } from "../protocol/UserInput";
+import type { VoiceHealth } from "../protocol/VoiceHealth";
+
+/** The fields of one event type, without its tag. */
+type Payload<T extends Event["type"]> = Omit<Extract<Event, { type: T }>, "type">;
+
+/** The last `telemetry.tick`. */
+export type Telemetry = Payload<"telemetry.tick">;
+
+/** The last `tool.progress` of a call. */
+export type ToolProgress = Omit<Payload<"tool.progress">, "callId">;
+
+/** One step of a turn: a call announced by its plan, run, then answered. */
+export interface ToolStep {
+  /** The call's id. */
+  id: ToolCallId;
+  /** What it does, in the user's words. */
+  summary: string;
+  /** The call once it runs; `null` while it is only planned. */
+  call: ToolCall | null;
+  /** Its last progress report. */
+  progress: ToolProgress | null;
+  /** Its result, once it ended. */
+  result: ToolResult | null;
+}
+
+/** The turn shown: the running one, or the last one ended. */
+export interface TurnView {
+  /** Its id, from the envelope. */
+  id: TurnId | null;
+  /** What the user asked. */
+  input: UserInput;
+  /** The answer so far. */
+  text: string;
+  /** Running, waiting for the user, or how it ended. */
+  status: TurnStatus;
+  /** `turn.working` seen and no answer text since. */
+  working: boolean;
+  /** `tsMs` of `turn.started`. */
+  startedAtMs: number;
+  /** `tsMs` of `turn.ended`. */
+  endedAtMs: number | null;
+  /** Latency measures, once ended. */
+  latency: LatencyStats | null;
+  /** What went wrong, when it failed. */
+  error: string | null;
+  /** The last plan announced. */
+  plan: ToolPlan | null;
+  /** Its calls, in the plan's order, then any call outside a plan. */
+  steps: ToolStep[];
+  /** The card waiting for the user's answer. */
+  permission: PermissionRequest | null;
+  /** The user's answer to the last card. */
+  decision: UserDecision | null;
+}
+
+/** A boolean state and when it last changed, for animations. */
+export interface Since<T> {
+  /** The value. */
+  value: T;
+  /** `tsMs` of the event that set it. */
+  sinceMs: number;
+}
+
+/** Everything the HUD shows. */
+export interface HudState {
+  /** `seq` of the last event applied, `null` before the first. */
+  seq: number | null;
+  /** Events missed: the sum of the gaps between `seq` values. */
+  lostEvents: number;
+  /** Listening state. */
+  listen: Since<ListenState> | null;
+  /** Whether Jarvis's voice plays. */
+  speaking: Since<boolean>;
+  /** Sound levels, 0 to 100. */
+  levels: { input: number; output: number; atMs: number };
+  /** The turn shown. */
+  turn: TurnView | null;
+  /** Notices open, oldest first. */
+  notices: Notice[];
+  /** The last telemetry tick. */
+  telemetry: Telemetry | null;
+  /** Model server state. */
+  model: ModelHealth | null;
+  /** Voice chain state. */
+  voice: VoiceHealth | null;
+  /** Plugin states, by id. */
+  plugins: Record<PluginId, PluginState>;
+  /** Model profile in use. */
+  profile: ModelProfileId | null;
+  /** Plugin whose theme is used; `null` for Jarvis's own. */
+  theme: PluginId | null;
+  /** Settings last published. */
+  settings: CoreSettings | null;
+  /** Update state. */
+  update: UpdateState | null;
+  /** `false` when answers are text only. */
+  voiceOutput: boolean | null;
+  /** View the core asked to open last. */
+  view: Since<HudView> | null;
+  /** Global shortcuts. */
+  shortcuts: ShortcutStatus[] | null;
+}
+
+/** The state before any event. */
+export function initialState(): HudState {
+  return {
+    seq: null,
+    lostEvents: 0,
+    listen: null,
+    speaking: { value: false, sinceMs: 0 },
+    levels: { input: 0, output: 0, atMs: 0 },
+    turn: null,
+    notices: [],
+    telemetry: null,
+    model: null,
+    voice: null,
+    plugins: {},
+    profile: null,
+    theme: null,
+    settings: null,
+    update: null,
+    voiceOutput: null,
+    view: null,
+    shortcuts: null,
+  };
+}
+
+/**
+ * Applies one event to `state`. An event whose `seq` is not past the last
+ * one applied is a repeat and is ignored; a turn's event that names another
+ * turn than the one shown is late and is ignored too.
+ */
+export function apply(state: HudState, envelope: EventEnvelope): void {
+  if (state.seq !== null) {
+    if (envelope.seq <= state.seq) return;
+    state.lostEvents += envelope.seq - state.seq - 1;
+  }
+  state.seq = envelope.seq;
+  const at = envelope.tsMs;
+  const event = envelope.event;
+  switch (event.type) {
+    case "turn.started":
+      state.turn = newTurn(envelope.turnId, event.input, at);
+      return;
+    case "listen.state":
+      state.listen = { value: event.state, sinceMs: at };
+      return;
+    case "speech.state":
+      if (state.speaking.value !== event.speaking) {
+        state.speaking = { value: event.speaking, sinceMs: at };
+      }
+      return;
+    case "voice.level":
+      state.levels = { input: event.input, output: event.output, atMs: at };
+      return;
+    case "telemetry.tick": {
+      const { type: _type, ...telemetry } = event;
+      state.telemetry = telemetry;
+      return;
+    }
+    case "notice":
+      state.notices = state.notices.filter((n) => n.id !== event.notice.id);
+      state.notices.push(event.notice);
+      return;
+    case "notice.closed":
+      state.notices = state.notices.filter((n) => n.id !== event.id);
+      return;
+    case "model.health":
+      state.model = event.health;
+      return;
+    case "voice.health":
+      state.voice = event.health;
+      return;
+    case "plugin.state":
+      state.plugins[event.pluginId] = event.state;
+      return;
+    case "profile.changed":
+      state.profile = event.profile;
+      return;
+    case "theme.changed":
+      state.theme = event.pluginId;
+      return;
+    case "settings.changed":
+      state.settings = event.settings;
+      return;
+    case "update.state":
+      state.update = event.state;
+      return;
+    case "voice.output":
+      state.voiceOutput = event.enabled;
+      return;
+    case "ui.show":
+      state.view = { value: event.view, sinceMs: at };
+      return;
+    case "shortcuts.state":
+      state.shortcuts = event.shortcuts;
+      return;
+    default:
+      applyToTurn(state.turn, envelope.turnId, event, at);
+  }
+}
+
+function newTurn(id: TurnId | null, input: UserInput, at: number): TurnView {
+  return {
+    id,
+    input,
+    text: "",
+    status: "running",
+    working: false,
+    startedAtMs: at,
+    endedAtMs: null,
+    latency: null,
+    error: null,
+    plan: null,
+    steps: [],
+    permission: null,
+    decision: null,
+  };
+}
+
+/** The events that belong to the turn shown. */
+type TurnEvent = Extract<
+  Event,
+  {
+    type:
+      | "turn.delta"
+      | "turn.working"
+      | "tool.plan"
+      | "tool.call"
+      | "tool.progress"
+      | "tool.result"
+      | "permission.request"
+      | "permission.decision"
+      | "turn.ended";
+  }
+>;
+
+function applyToTurn(turn: TurnView | null, turnId: TurnId | null, event: TurnEvent, at: number): void {
+  if (turn === null || turnId !== turn.id) return;
+  switch (event.type) {
+    case "turn.delta":
+      turn.text += event.text;
+      turn.working = false;
+      return;
+    case "turn.working":
+      turn.working = true;
+      return;
+    case "tool.plan":
+      turn.plan = event.plan;
+      for (const planned of event.plan.calls) {
+        if (!turn.steps.some((s) => s.id === planned.call.id)) {
+          turn.steps.push({ id: planned.call.id, summary: planned.summary, call: null, progress: null, result: null });
+        }
+      }
+      return;
+    case "tool.call": {
+      const step = stepOf(turn, event.call.id, event.call.summary ?? event.call.tool);
+      step.call = event.call;
+      return;
+    }
+    case "tool.progress": {
+      const { type: _type, callId, ...progress } = event;
+      const step = turn.steps.find((s) => s.id === callId);
+      if (step) step.progress = progress;
+      return;
+    }
+    case "tool.result": {
+      const step = turn.steps.find((s) => s.id === event.result.callId);
+      if (step) step.result = event.result;
+      return;
+    }
+    case "permission.request":
+      turn.permission = event.request;
+      turn.status = "waiting_permission";
+      return;
+    case "permission.decision":
+      if (turn.permission?.plan.id === event.planId) {
+        turn.permission = null;
+        turn.decision = event.decision;
+        turn.status = "running";
+      }
+      return;
+    case "turn.ended":
+      turn.status = event.status;
+      turn.latency = event.latency;
+      turn.error = event.error;
+      turn.endedAtMs = at;
+      turn.working = false;
+      turn.permission = null;
+      return;
+  }
+}
+
+function stepOf(turn: TurnView, id: ToolCallId, summary: string): ToolStep {
+  let step = turn.steps.find((s) => s.id === id);
+  if (!step) {
+    step = { id, summary, call: null, progress: null, result: null };
+    turn.steps.push(step);
+  }
+  return step;
+}

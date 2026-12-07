@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 // @ts-expect-error no @types/node in this package
 import process from "node:process";
@@ -20,5 +20,11 @@ export default defineConfig(() => ({
     watch: {
       ignored: ["**/src-tauri/**"],
     },
+  },
+
+  // Front tests (JAR-133): the store and the demo replay, run by `npm test`.
+  test: {
+    include: ["src/**/*.test.ts"],
+    environment: "node",
   },
 }));

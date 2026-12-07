@@ -1,0 +1,323 @@
+//! One scripted stream per state the HUD draws (JAR-133): at rest, paused,
+//! listening, thinking, speaking, a turn with tools, telemetry. Each starts
+//! from what the core sends a HUD that has just connected, so a replay of
+//! one stream alone reaches the state it is named after.
+
+use serde_json::json;
+
+use crate::event::{Event, EventEnvelope};
+use crate::ids::{PlanId, PluginId, ToolCallId};
+use crate::model::ModelHealth;
+use crate::permission::{Decision, PlannedCall, ToolPlan};
+use crate::tool::ToolCall;
+use crate::tool::ToolResult;
+use crate::turn::{LatencyStats, TurnStatus, UserInput};
+use crate::voice::{Lang, ListenState, VoiceHealth};
+
+use super::script::{Script, text};
+
+/// Time between two `voice.level` events: the core relays at most 30 a
+/// second (`Event::VoiceLevel`).
+const LEVEL_STEP_MS: u64 = 33;
+
+/// The model and the voice are ready, Jarvis listens for its name.
+fn ready(script: Script) -> Script {
+    script
+        .after(
+            0,
+            Event::ModelHealth {
+                health: ModelHealth::Ready,
+            },
+        )
+        .after(
+            0,
+            Event::VoiceHealth {
+                health: VoiceHealth::Ready,
+            },
+        )
+        .after(
+            0,
+            Event::ListenState {
+                state: ListenState::Idle,
+            },
+        )
+}
+
+/// A level that rises and falls like a voice: syllables of about 200 ms
+/// under a slower phrase envelope, from `0` to about `peak`. No randomness,
+/// so a capture is the same at every run.
+fn voice_level(step: u64, peak: u64) -> u8 {
+    let syllable = step % 6;
+    let syllable = if syllable < 3 { syllable } else { 6 - syllable };
+    let phrase = step % 30;
+    let phrase = if phrase < 15 { phrase } else { 30 - phrase };
+    let level = peak * (2 + syllable) * (5 + phrase) / (5 * 20);
+    u8::try_from(level.min(100)).unwrap_or(100)
+}
+
+/// `count` sound levels, one every [`LEVEL_STEP_MS`].
+fn levels(mut script: Script, count: u64, input: u64, output: u64) -> Script {
+    for step in 0..count {
+        script = script.after(
+            LEVEL_STEP_MS,
+            Event::VoiceLevel {
+                input: if input == 0 {
+                    0
+                } else {
+                    voice_level(step, input)
+                },
+                output: if output == 0 {
+                    0
+                } else {
+                    voice_level(step, output)
+                },
+            },
+        );
+    }
+    script
+}
+
+/// Jarvis at rest: ready, waiting for « Jarvis ».
+#[must_use]
+pub fn rest() -> Vec<EventEnvelope> {
+    ready(Script::new(None)).done()
+}
+
+/// Listening paused by the user: the conversation is kept.
+#[must_use]
+pub fn paused() -> Vec<EventEnvelope> {
+    ready(Script::new(None))
+        .after(
+            500,
+            Event::ListenState {
+                state: ListenState::Paused,
+            },
+        )
+        .done()
+}
+
+/// « Jarvis » heard: listening, the microphone level follows the voice for
+/// 4 s.
+#[must_use]
+pub fn listening() -> Vec<EventEnvelope> {
+    let script = ready(Script::new(None)).after(
+        500,
+        Event::ListenState {
+            state: ListenState::Active,
+        },
+    );
+    levels(script, 120, 80, 0).done()
+}
+
+/// A request heard, then a wait with no answer text: `turn.working` at
+/// 1.5 s (JAR-115), the orb's ring speeds up.
+#[must_use]
+pub fn thinking() -> Vec<EventEnvelope> {
+    ready(Script::new(Some("turn-8")))
+        .after(
+            0,
+            Event::ListenState {
+                state: ListenState::Active,
+            },
+        )
+        .after(
+            300,
+            Event::TurnStarted {
+                input: UserInput::Voice {
+                    text: "Prépare-moi un résumé de la semaine".into(),
+                    lang: Lang::Fr,
+                },
+            },
+        )
+        .after(1_500, Event::TurnWorking)
+        .done()
+}
+
+/// An answer read aloud: `speech.state` on, Jarvis's level follows his
+/// voice for 3 s.
+#[must_use]
+pub fn speaking() -> Vec<EventEnvelope> {
+    let script = ready(Script::new(Some("turn-9")))
+        .after(
+            0,
+            Event::ListenState {
+                state: ListenState::Active,
+            },
+        )
+        .after(
+            300,
+            Event::TurnStarted {
+                input: UserInput::Voice {
+                    text: "Quel temps fera-t-il demain ?".into(),
+                    lang: Lang::Fr,
+                },
+            },
+        )
+        .after(
+            600,
+            Event::TurnDelta {
+                text: "Demain, ciel voilé le matin, ".into(),
+            },
+        )
+        .after(
+            120,
+            Event::TurnDelta {
+                text: "éclaircies l'après-midi, 14 degrés.".into(),
+            },
+        )
+        .after(150, Event::SpeechState { speaking: true });
+    levels(script, 90, 0, 70).done()
+}
+
+fn search_call(decision: Option<Decision>) -> ToolCall {
+    ToolCall {
+        id: ToolCallId::new("call-4"),
+        plugin_id: PluginId::new("jarvis.web"),
+        tool: "web.search".into(),
+        arguments: json!({ "query": "horaires piscine municipale dimanche" }),
+        decision,
+        summary: Some("Chercher « horaires piscine municipale dimanche »".into()),
+    }
+}
+
+fn read_call(decision: Option<Decision>) -> ToolCall {
+    ToolCall {
+        id: ToolCallId::new("call-5"),
+        plugin_id: PluginId::new("jarvis.web"),
+        tool: "web.read".into(),
+        arguments: json!({ "url": "https://example.org/piscine" }),
+        decision,
+        summary: Some("Lire example.org/piscine".into()),
+    }
+}
+
+fn planned(call: ToolCall, summary: &str) -> PlannedCall {
+    PlannedCall {
+        call,
+        summary: summary.into(),
+        read_only: true,
+        reason: None,
+        needs_validation: false,
+    }
+}
+
+/// A whole turn with two read-only tools, no card: plan, calls, progress,
+/// results, then the answer read aloud.
+#[must_use]
+pub fn tool_turn() -> Vec<EventEnvelope> {
+    let plan = ToolPlan {
+        id: PlanId::new("plan-4"),
+        calls: vec![
+            planned(search_call(None), "chercher les horaires de la piscine"),
+            planned(read_call(None), "lire la page de la piscine"),
+        ],
+        announcement: "Je cherche les horaires de la piscine.".into(),
+        untrusted_sources: Vec::new(),
+    };
+    let result = |id: &str, content: &str| Event::ToolResult {
+        result: ToolResult {
+            call_id: ToolCallId::new(id),
+            content: text(content),
+            is_error: false,
+            undo: None,
+        },
+    };
+    ready(Script::new(Some("turn-10")))
+        .after(
+            0,
+            Event::ListenState {
+                state: ListenState::Active,
+            },
+        )
+        .after(
+            300,
+            Event::TurnStarted {
+                input: UserInput::Voice {
+                    text: "La piscine est ouverte dimanche ?".into(),
+                    lang: Lang::Fr,
+                },
+            },
+        )
+        .after(700, Event::ToolPlan { plan })
+        .after(
+            5,
+            Event::ToolCall {
+                call: search_call(Some(Decision::Allow)),
+            },
+        )
+        .after(1, Event::TurnWorking)
+        .after(
+            900,
+            result("call-4", "3 résultats, dont example.org/piscine."),
+        )
+        .after(
+            5,
+            Event::ToolCall {
+                call: read_call(Some(Decision::Allow)),
+            },
+        )
+        .after(
+            400,
+            Event::ToolProgress {
+                call_id: ToolCallId::new("call-5"),
+                message: Some("Lecture de la page".into()),
+                progress: None,
+                total: None,
+            },
+        )
+        .after(
+            600,
+            result("call-5", "Dimanche : 9 h – 13 h, bassin sportif seul."),
+        )
+        .after(
+            500,
+            Event::TurnDelta {
+                text: "Oui, dimanche de 9 h à 13 h, ".into(),
+            },
+        )
+        .after(
+            90,
+            Event::TurnDelta {
+                text: "seulement le bassin sportif.".into(),
+            },
+        )
+        .after(200, Event::SpeechState { speaking: true })
+        .after(2_400, Event::SpeechState { speaking: false })
+        .after(
+            10,
+            Event::TurnEnded {
+                status: TurnStatus::Done,
+                latency: LatencyStats {
+                    first_token_ms: Some(700),
+                    first_word_ms: Some(3_810),
+                    total_ms: 6_110,
+                },
+                error: None,
+            },
+        )
+        .done()
+}
+
+/// Telemetry once a second while the HUD is visible (§6.7): the GPU busy
+/// for an answer, then back to rest.
+#[must_use]
+pub fn telemetry() -> Vec<EventEnvelope> {
+    let mut script = ready(Script::new(None));
+    let gpu = [1.0, 1.5, 64.0, 92.5, 88.0, 40.0, 2.0, 1.0];
+    for (gpu_percent, second) in gpu.into_iter().zip(0_u32..) {
+        let busy = gpu_percent > 10.0;
+        script = script.after(
+            if second == 0 { 0 } else { 1_000 },
+            Event::TelemetryTick {
+                vram_used_mib: Some(if busy { 17_400 } else { 15_200 }),
+                vram_total_mib: Some(24_576),
+                gpu_percent: Some(gpu_percent),
+                tokens_per_second: Some(31.5),
+                last_first_word_ms: Some(780),
+                context_used_tokens: 6_144 + 256 * second,
+                context_max_tokens: 32_768,
+            },
+        );
+    }
+    script.done()
+}
