@@ -3,7 +3,7 @@
   // they read is fed by the core through the shell's feed (JAR-137) or, in
   // dev, by `?demo=` (JAR-133). Until the screens exist, the core's state
   // shows on the bridge's diagnostic page.
-  import type { Component } from "svelte";
+  import { tick, type Component } from "svelte";
   import Live from "./lib/bridge/Live.svelte";
   import { CoreClock, TauriSource } from "./lib/bridge/feed";
   import { HudStore } from "./lib/stores/hud.svelte";
@@ -47,8 +47,12 @@
       if (demo.kind === "replay") stop = demo.stop;
       if (closed) return stop();
       view = demo.kind === "page" ? demo : { kind: "replay", store: demo.store, StateView };
+      // The capture bench (JAR-134) waits for this before it captures.
+      await tick();
+      document.documentElement.dataset.demo = "ready";
     })().catch((e: unknown) => {
       view = { kind: "error", message: e instanceof Error ? e.message : String(e) };
+      document.documentElement.dataset.demo = "error";
     });
     return () => {
       closed = true;

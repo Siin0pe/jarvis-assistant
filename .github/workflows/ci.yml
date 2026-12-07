@@ -175,6 +175,9 @@ jobs:
         if: steps.changes.outputs.frontend == 'true'
         # vitest (components), then the contrast of the design tokens.
         run: npm test -w jarvis-shell
+      - name: Test the HUD's capture bench list
+        if: steps.changes.outputs.frontend == 'true'
+        run: npm run test:bench -w jarvis-shell
 
       - name: Build the HUD
         if: steps.changes.outputs.frontend == 'true'

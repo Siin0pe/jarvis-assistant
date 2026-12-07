@@ -25,6 +25,7 @@ export const STEPS = [
   { name: "generated bindings unchanged", cmd: ["git", "diff", "--exit-code", "--", "crates/jarvis-shell/src/lib/protocol/"] },
   { name: "HUD check", cmd: ["npm", "run", "check"] },
   { name: "HUD tests", cmd: ["npm", "test", "-w", "jarvis-shell"] },
+  { name: "HUD capture bench list", cmd: ["node", "--test", "crates/jarvis-shell/bench/list.test.mjs"] },
   { name: "script tests", cmd: ["node", "--test", ".github/scripts/"] },
   {
     name: "module cycles",
