@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+import { ENTER, LEAVE, cubicBezier, frameMotion } from "./motion";
+
+describe("cubicBezier", () => {
+  it("is linear for the diagonal curve", () => {
+    const linear = cubicBezier(1 / 3, 1 / 3, 2 / 3, 2 / 3);
+    for (const t of [0.1, 0.25, 0.5, 0.9]) expect(linear(t)).toBeCloseTo(t, 5);
+  });
+
+  it("matches CSS's ease-out curve of the mockups at known points", () => {
+    // cubic-bezier(.2,.7,.2,1) reaches x = 0.2 at s ≈ 0.3865, where y ≈ 0.6382
+    // (B(s) solved independently with a 1e-9 bisection in Python).
+    const ease = cubicBezier(0.2, 0.7, 0.2, 1);
+    expect(ease(0.2)).toBeCloseTo(0.6382, 4);
+    expect(ease(0)).toBe(0);
+    expect(ease(1)).toBe(1);
+  });
+});
+
+describe("frameMotion", () => {
+  const opening = { state: "opening", sinceMs: 1_000 } as const;
+  const closing = { state: "closing", sinceMs: 5_000 } as const;
+
+  it("starts the entry transparent and 14 px low", () => {
+    expect(frameMotion(opening, 1_000, false)).toEqual({ opacity: 0, offsetPx: ENTER.offsetPx, present: true, moving: true });
+  });
+
+  it("is halfway in place before the middle of the entry (ease-out)", () => {
+    const motion = frameMotion(opening, 1_000 + ENTER.durationMs / 2, false);
+    expect(motion.opacity).toBeGreaterThan(0.8);
+    expect(motion.opacity).toBeLessThan(1);
+    expect(motion.moving).toBe(true);
+  });
+
+  it("rests once the entry's 0.7 s are over, and asks for no more frames", () => {
+    expect(frameMotion(opening, 1_000 + ENTER.durationMs, false)).toEqual({ opacity: 1, offsetPx: 0, present: true, moving: false });
+  });
+
+  it("leaves in 0.25 s and is then gone", () => {
+    const mid = frameMotion(closing, 5_000 + LEAVE.durationMs / 2, false);
+    expect(mid.present).toBe(true);
+    expect(mid.opacity).toBeGreaterThan(0);
+    expect(mid.opacity).toBeLessThan(1);
+    expect(frameMotion(closing, 5_000 + LEAVE.durationMs, false)).toMatchObject({ present: false, moving: false });
+  });
+
+  it("does not move with reduced motion", () => {
+    expect(frameMotion(opening, 1_000, true)).toMatchObject({ opacity: 1, offsetPx: 0, moving: false });
+    expect(frameMotion(closing, 5_000, true)).toMatchObject({ present: false });
+  });
+});
