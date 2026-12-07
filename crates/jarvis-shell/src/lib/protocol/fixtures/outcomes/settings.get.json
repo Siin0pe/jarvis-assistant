@@ -13,6 +13,7 @@
     "voiceOutput": true,
     "echoCancellation": true,
     "thinking": false,
+    "memory": true,
     "quietHours": null,
     "autoUpdateCheck": true,
     "reducedMotion": false,
