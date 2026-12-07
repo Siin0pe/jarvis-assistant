@@ -1,19 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { FRAME_MS, runFrames, type FrameHost } from "./frames";
 
-/** A host whose time and visibility the test drives. */
-function fakeHost() {
+/**
+ * A host whose time and visibility the test drives: a screen at `hz`, and
+ * timers that fire `lateMs` after their time, as on a loaded machine.
+ */
+function fakeHost({ hz = 60, lateMs = 0 }: { hz?: number; lateMs?: number } = {}) {
   let now = 0;
   let ids = 0;
   let hidden = false;
   let listener: (() => void) | null = null;
   let lastRepaint = 0;
   const timers = new Map<number, { at: number; run: () => void }>();
-  const frames = new Map<number, () => void>();
+  const frames = new Map<number, (at: number) => void>();
   const host: FrameHost = {
     now: () => now,
     setTimer: (run, ms) => {
-      timers.set(++ids, { at: now + ms, run });
+      timers.set(++ids, { at: now + ms + lateMs, run });
       return ids;
     },
     clearTimer: (id) => void timers.delete(id),
@@ -32,23 +35,23 @@ function fakeHost() {
   };
   return {
     host,
-    /** Moves time on by `ms`, 1 ms at a time, running timers due and a repaint every 1/60 s. */
+    /** Moves time on by `ms`, 0.1 ms at a time, running timers due and a repaint every 1/`hz` s. */
     advance(ms: number) {
       const end = now + ms;
-      for (; now < end; now += 1) {
+      for (; now < end; now = Math.round((now + 0.1) * 10) / 10) {
         for (const [id, t] of [...timers]) {
           if (t.at <= now) {
             timers.delete(id);
             t.run();
           }
         }
-        // A 60 Hz screen: one repaint every 16.7 ms.
-        const repaint = Math.floor(now / (1_000 / 60));
+        // One repaint every 1/hz s, its frames given the repaint's time.
+        const repaint = Math.floor(now / (1_000 / hz));
         if (repaint !== lastRepaint) {
           lastRepaint = repaint;
           const due = [...frames.values()];
           frames.clear();
-          for (const run of due) run();
+          for (const run of due) run(now);
         }
       }
     },
@@ -122,5 +125,34 @@ describe("runFrames", () => {
     expect(drawn).toBe(3);
     expect(later.idle()).toBe(true);
     expect(later.listening()).toBe(false);
+  });
+
+  /** The gaps between the draws of `ms` of a loop at `intervalMs` on `host`. */
+  function gaps(f: ReturnType<typeof fakeHost>, intervalMs: number, ms: number): number[] {
+    const at: number[] = [];
+    runFrames(() => void at.push(f.host.now()), intervalMs, f.host);
+    f.advance(ms);
+    return at.slice(2).map((t, i) => t - at[i + 1]);
+  }
+
+  it("draws on every other repaint of a 60 Hz screen, even when its timers wake late (JAR-193)", () => {
+    for (const lateMs of [0, 5, 12]) {
+      const g = gaps(fakeHost({ hz: 60, lateMs }), FRAME_MS, 60_000);
+      expect(Math.max(...g), `timers ${lateMs} ms late`).toBeLessThanOrEqual(34);
+      expect(Math.min(...g), `timers ${lateMs} ms late`).toBeGreaterThanOrEqual(33);
+    }
+  });
+
+  it("keeps an even cadence on a 144 Hz screen: every 4 or 5 repaints, never fewer or more (JAR-193)", () => {
+    const g = gaps(fakeHost({ hz: 144, lateMs: 5 }), FRAME_MS, 60_000);
+    expect(Math.max(...g)).toBeLessThanOrEqual(35);
+    expect(Math.min(...g)).toBeGreaterThanOrEqual(27);
+    expect(g.reduce((a, b) => a + b, 0) / g.length).toBeCloseTo(FRAME_MS, 0);
+  });
+
+  it("draws at rest every 100 ms, on a repaint, even with late timers", () => {
+    const g = gaps(fakeHost({ hz: 60, lateMs: 12 }), 100, 10_000);
+    expect(Math.max(...g)).toBeLessThanOrEqual(101);
+    expect(Math.min(...g)).toBeGreaterThanOrEqual(99);
   });
 });
