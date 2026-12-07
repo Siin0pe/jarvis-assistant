@@ -4,13 +4,17 @@
 //! when the answers are (quiet hours are not built yet).
 
 use std::collections::HashSet;
+use std::sync::Arc;
 
 use jarvis_protocol::{Event, Notice, NoticeId, PluginId, PluginNotice, PluginNoticeMessage};
 use tokio::sync::mpsc;
 use uuid::Uuid;
 
 use crate::events::EventBus;
-use crate::plugins::VoiceOutput;
+
+/// Whether the answers are said aloud (`voice.output`, EF-14), read at
+/// each spoken notice: the orchestrator's setting, given by the application.
+pub type VoiceOutput = Arc<dyn Fn() -> bool + Send + Sync>;
 
 /// A notice's longest text, in characters (`PluginNotice::text`).
 const TEXT_CHARS: usize = 300;

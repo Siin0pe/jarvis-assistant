@@ -31,16 +31,13 @@ mod restarts;
 pub use registry::{PLUGIN_NOTICES_KEPT, ToolRegistry};
 
 use notices::NoticeRelay;
+pub use notices::VoiceOutput;
 use restarts::{AfterCrash, Restarts};
 
 /// The longest a plugin's start may take, its servers' initialization and
 /// tool lists included; past it, the start counts as a crash. Proposed in
 /// JAR-7: the 30 s a tool call gets (§6.2), to confirm.
 pub const PLUGIN_START_LIMIT: Duration = Duration::from_secs(30);
-
-/// Whether the answers are said aloud (`voice.output`, EF-14), read at
-/// each spoken notice: the orchestrator's setting, given by the application.
-pub type VoiceOutput = Arc<dyn Fn() -> bool + Send + Sync>;
 
 /// A plugin of the build, as the application read it.
 #[derive(Debug, Clone, PartialEq, Eq)]
