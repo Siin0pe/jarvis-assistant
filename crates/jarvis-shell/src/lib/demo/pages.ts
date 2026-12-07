@@ -4,6 +4,7 @@
 
 import type { Component } from "svelte";
 
+import ApprovalDemo from "./ApprovalDemo.svelte";
 import ComponentsPage from "./ComponentsPage.svelte";
 import DiagnosticDemo from "./DiagnosticDemo.svelte";
 import NavigationDemo from "./NavigationDemo.svelte";
@@ -23,4 +24,10 @@ export const demoPages: Partial<Record<string, Component>> = {
   components: ComponentsPage,
   // The popup frame, for each surface of the next tickets (JAR-160).
   ...Object.fromEntries(Object.keys(popupSamples).map((surface) => [`popup_${surface}`, PopupsDemo])),
+  // The approval card (JAR-147): by the orb, with text from outside, a
+  // deletion with the voice off, and in the full screen.
+  card_orb: ApprovalDemo,
+  card_orb_untrusted: ApprovalDemo,
+  card_orb_delete: ApprovalDemo,
+  card_fullscreen: ApprovalDemo,
 };

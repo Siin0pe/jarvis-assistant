@@ -1,0 +1,55 @@
+// The card's rules read from the core's request: what it asks, what Enter
+// does, what the voice hint says, and where its animation stands.
+import { describe, expect, it } from "vitest";
+import { loadFixture } from "../demo/fixtures";
+import type { PermissionRequest } from "../protocol/PermissionRequest";
+import { askedCalls, enterRuns, keyAnswer, progress, question, voiceHint } from "./card";
+
+async function cardOf(fixture: string): Promise<PermissionRequest> {
+  const events = (await loadFixture(fixture)) ?? [];
+  for (const { event } of events) if (event.type === "permission.request") return event.request;
+  throw new Error(`no card in ${fixture}`);
+}
+
+/** A card of one call asked by the validation mode alone: not risky. */
+async function modeOnly(): Promise<PermissionRequest> {
+  const card = structuredClone(await cardOf("permission_ask"));
+  card.plan.calls[0].reason = null;
+  card.always = "tool";
+  return card;
+}
+
+describe("the card's rules", () => {
+  it("asks the calls to validate, each by its tool's summary", async () => {
+    const card = await cardOf("permission_command");
+    expect(askedCalls(card).map(question)).toEqual(["Lancer npm test dans projets\\api ?"]);
+  });
+
+  it("lets Enter run only a step that is not risky; Escape always says no", async () => {
+    for (const risky of ["permission_command", "permission_untrusted", "permission_ask"]) {
+      const card = await cardOf(risky);
+      expect(enterRuns(card), risky).toBe(false);
+      expect(keyAnswer("Enter", card), risky).toBeNull();
+      expect(keyAnswer("Escape", card), risky).toBe("deny");
+    }
+    const safe = await modeOnly();
+    expect(keyAnswer("Enter", safe)).toBe("allow_once");
+    expect(keyAnswer("a", safe)).toBeNull();
+  });
+
+  it("names the spoken answers the core takes, only while the voice listens", async () => {
+    const command = await cardOf("permission_command");
+    expect(voiceHint(command, true)).toBe("both");
+    expect(voiceHint(command, false)).toBeNull();
+    // A spoken « oui » to a card with text from outside is refused (ADR-0030).
+    expect(voiceHint(await cardOf("permission_untrusted"), true)).toBe("no");
+  });
+
+  it("eases from 0 to 1 over its duration, and holds outside it", () => {
+    expect(progress(900, 1_000, 700)).toBe(0);
+    expect(progress(1_000, 1_000, 700)).toBe(0);
+    expect(progress(1_350, 1_000, 700)).toBeCloseTo(0.875);
+    expect(progress(1_700, 1_000, 700)).toBe(1);
+    expect(progress(5_000, 1_000, 700)).toBe(1);
+  });
+});

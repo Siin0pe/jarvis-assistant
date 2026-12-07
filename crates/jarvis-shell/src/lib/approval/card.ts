@@ -1,0 +1,64 @@
+// What the approval card (JAR-147) shows of a `permission.request`, and
+// what its keys answer. The core decides what is asked, what « always »
+// keeps (`always`) and which « oui » it takes by voice (ADR-0030); these
+// functions only read it.
+
+import type { PermissionRequest } from "../protocol/PermissionRequest";
+import type { PlannedCall } from "../protocol/PlannedCall";
+import type { UserDecision } from "../protocol/UserDecision";
+
+/** The calls the card asks about: those the user validates. */
+export function askedCalls(request: PermissionRequest): PlannedCall[] {
+  return request.plan.calls.filter((call) => call.needsValidation);
+}
+
+/** The question for one call: its summary as the tool writes it. */
+export function question(call: PlannedCall): string {
+  return `${call.call.summary ?? call.summary} ?`;
+}
+
+/**
+ * Whether Enter runs the calls. Only when the step is not risky: no call
+ * with a reason of the spec to confirm (deletion, system command, mail,
+ * invitation, protected folder) and no text from outside behind it. A call
+ * asked only by the validation mode (`actions`, `all`) is not risky.
+ */
+export function enterRuns(request: PermissionRequest): boolean {
+  return request.plan.untrustedSources.length === 0 && askedCalls(request).every((call) => call.reason === null);
+}
+
+/** What the voice hint says: both answers, « non » only, or nothing. */
+export type VoiceHint = "both" | "no" | null;
+
+/**
+ * The voice hint while the voice `listening`. The core takes a spoken
+ * « non » always, but a spoken « oui » only for a card that names no
+ * untrusted source (`SpokenAnswer::OnScreenOnly`, ADR-0030).
+ */
+export function voiceHint(request: PermissionRequest, listening: boolean): VoiceHint {
+  if (!listening) return null;
+  return request.plan.untrustedSources.length === 0 ? "both" : "no";
+}
+
+/** The answer a key gives on the card, or `null` for a key it leaves alone. */
+export function keyAnswer(key: string, request: PermissionRequest): UserDecision | null {
+  if (key === "Escape") return "deny";
+  if (key === "Enter" && enterRuns(request)) return "allow_once";
+  return null;
+}
+
+/** How long the card takes to come in (the mockup's `up`, 0.7 s). */
+export const ENTER_MS = 700;
+
+/** How long the card takes to leave once answered. */
+export const LEAVE_MS = 250;
+
+/**
+ * Where an animation of `durationMs` started at `fromMs` stands at `nowMs`,
+ * from 0 to 1, eased like the mockup's `cubic-bezier(.2,.7,.2,1)` (an
+ * ease-out; a cubic approximation is close enough for 0.7 s).
+ */
+export function progress(nowMs: number, fromMs: number, durationMs: number): number {
+  const linear = Math.min(1, Math.max(0, (nowMs - fromMs) / durationMs));
+  return 1 - (1 - linear) ** 3;
+}

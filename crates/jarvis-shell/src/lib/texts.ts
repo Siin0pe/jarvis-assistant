@@ -35,6 +35,29 @@ export const texts = {
     /** Shown when the window could not be switched. */
     switchFailed: "La fenêtre n'a pas pu changer.",
   },
+  approval: {
+    /** The card's kicker (mockup 02). */
+    waiting: "Jarvis attend ta réponse",
+    run: "Lancer",
+    no: "Non",
+    /** « Toujours », for the precise value shown (ADR-0010). */
+    alwaysValue: "Toujours pour cette valeur",
+    /** « Toujours », for a tool asked only by the validation mode. */
+    alwaysTool: "Toujours pour cet outil",
+    /** Before the folder a call acts in. */
+    folder: "Dans",
+    /** ADR-0030's warning; the sources follow. */
+    untrusted: (sources: string) =>
+      `Cette étape suit la lecture de ${sources} : vérifie que c'est bien toi qui la demandes.`,
+    voiceBoth: "Tu peux aussi répondre « oui » ou « non » à voix haute.",
+    voiceNo: "Tu peux aussi répondre « non » à voix haute ; « oui » se donne ici.",
+    keysRun: "Entrée pour lancer, Échap pour refuser",
+    keysNo: "Échap pour refuser",
+    /** Shown when the core did not take the answer; its reason follows. */
+    refused: "La réponse n'a pas été prise :",
+    /** Shown when the answer could not reach the core. */
+    unsent: "La réponse n'a pas pu être envoyée.",
+  },
   screens: {
     onboarding: "Bienvenue",
     /** A screen whose content comes with a later ticket. */

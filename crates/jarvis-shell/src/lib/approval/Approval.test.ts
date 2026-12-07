@@ -1,0 +1,118 @@
+// @vitest-environment happy-dom
+// The approval card in place: it opens on `permission.request`, closes on
+// `permission.decision` only, offers the answers the core takes, and sends
+// `permission.decide`.
+import { flushSync } from "svelte";
+import { describe, expect, it, vi } from "vitest";
+import type { Send } from "../bridge/send";
+import { loadFixture } from "../demo/fixtures";
+import type { Command } from "../protocol/Command";
+import type { EventEnvelope } from "../protocol/EventEnvelope";
+import { HudStore } from "../stores/hud.svelte";
+import { find, render } from "../ui/test/mount";
+import Approval from "./Approval.svelte";
+
+/** A store fed by `fixture` up to `atMs` after its first event, on a clock stopped there. */
+async function replayed(fixture: string, atMs: number) {
+  const events = (await loadFixture(fixture)) ?? [];
+  const clock = { now: () => events[0].tsMs + atMs };
+  const store = new HudStore(clock);
+  const rest: EventEnvelope[] = [];
+  for (const e of events) (e.tsMs - events[0].tsMs <= atMs ? store.receive(e) : rest.push(e));
+  /** Applies the next events up to `toMs`, the clock moved there. */
+  const advance = (toMs: number) => {
+    clock.now = () => events[0].tsMs + toMs;
+    while (rest.length > 0 && rest[0].tsMs - events[0].tsMs <= toMs) store.receive(rest.shift()!);
+    flushSync();
+  };
+  return { store, advance };
+}
+
+function sender(): { send: Send; sent: Command[] } {
+  const sent: Command[] = [];
+  return { sent, send: vi.fn(async (command: Command) => (sent.push(command), { status: "accepted" as const })) };
+}
+
+const buttons = (root: HTMLElement) => [...root.querySelectorAll("button")].map((b) => b.textContent?.trim());
+
+describe("the approval card", () => {
+  it("is not shown before a card is asked, opens on the request and takes the focus", async () => {
+    const { store, advance } = await replayed("permission_command", 1_000);
+    const root = render(Approval, { store, send: sender().send });
+    expect(root.querySelector("[role=dialog]")).toBeNull();
+
+    advance(3_000);
+    const dialog = find(root, "[role=dialog]");
+    expect(document.activeElement).toBe(dialog);
+    expect(dialog.textContent).toContain("Jarvis attend ta réponse");
+    expect(find(root, "h2").textContent).toBe("Lancer npm test dans projets\\api ?");
+    expect(find(root, ".value").textContent).toBe("npm test -- --timeout=20000");
+    expect(find(root, ".folder").textContent).toContain("C:\\Users\\me\\projets\\api");
+  });
+
+  it("stays open after a click, and closes on the core's decision only", async () => {
+    const { store, advance } = await replayed("permission_command", 3_000);
+    const { send, sent } = sender();
+    const root = render(Approval, { store, send });
+    find(root, "button").click();
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toEqual({ type: "permission.decide", planId: "plan-6", decision: "allow_once", rejected: [] });
+    // Taken: the card waits for the decision, its buttons idle.
+    await vi.waitFor(() => expect(find<HTMLButtonElement>(root, "button").disabled).toBe(true));
+    expect(root.querySelector("[role=dialog]")).not.toBeNull();
+
+    // The stream's `permission.decision` comes 3.2 s after the card.
+    advance(5_150);
+    expect(root.querySelector("[role=dialog]")).not.toBeNull();
+    advance(6_000);
+    expect(root.querySelector("[role=dialog]")).toBeNull();
+  });
+
+  it("never offers « always » for a system command, and offers it for a precise value", async () => {
+    const command = await replayed("permission_command", 3_000);
+    expect(buttons(render(Approval, { store: command.store, send: sender().send }))).toEqual(["Lancer", "Non"]);
+    const mail = await replayed("permission_untrusted", 3_000);
+    expect(buttons(render(Approval, { store: mail.store, send: sender().send }))).toEqual([
+      "Lancer",
+      "Non",
+      "Toujours pour cette valeur",
+    ]);
+  });
+
+  it("warns of the text from outside the step may come from, and offers a spoken « non » only", async () => {
+    const { store } = await replayed("permission_untrusted", 3_000);
+    const root = render(Approval, { store, send: sender().send });
+    expect(find(root, "[role=note]").textContent).toContain("mail.read");
+    expect(root.textContent).toContain("« non » à voix haute ; « oui » se donne ici");
+  });
+
+  it("says a spoken answer works only while the voice listens", async () => {
+    const listening = render(Approval, { store: (await replayed("permission_command", 3_000)).store, send: sender().send });
+    expect(listening.textContent).toContain("Tu peux aussi répondre « oui » ou « non » à voix haute.");
+    const deaf = render(Approval, { store: (await replayed("permission_ask", 1_000)).store, send: sender().send });
+    expect(find(deaf, "[role=dialog]")).toBeTruthy();
+    expect(deaf.textContent).not.toContain("à voix haute");
+  });
+
+  it("answers « Non » on Escape and leaves Enter alone on a risky step", async () => {
+    const { store } = await replayed("permission_command", 3_000);
+    const { send, sent } = sender();
+    const dialog = find(render(Approval, { store, send }), "[role=dialog]");
+    dialog.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    dialog.dispatchEvent(escape);
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({ decision: "deny" });
+    // The full screen does not take the same Escape to reduce itself.
+    expect(escape.defaultPrevented).toBe(true);
+  });
+
+  it("shows why the core did not take the answer, and lets the user answer again", async () => {
+    const { store } = await replayed("permission_command", 3_000);
+    const send: Send = async () => ({ status: "rejected", error: { code: "unknown_plan", planId: "plan-6" } });
+    const root = render(Approval, { store, send });
+    find(root, "button").click();
+    await vi.waitFor(() => expect(find(root, "[role=alert]").textContent).toContain("unknown_plan"));
+    expect(find<HTMLButtonElement>(root, "button").disabled).toBe(false);
+  });
+});

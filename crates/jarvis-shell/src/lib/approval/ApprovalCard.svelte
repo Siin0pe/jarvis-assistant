@@ -1,0 +1,229 @@
+<script lang="ts">
+  // The approval card (JAR-147, mockup 02): what Jarvis waits for the
+  // user's answer on, the exact value, the folder, the text from outside the
+  // step may come from (ADR-0030), and the answers the core takes
+  // (ADR-0010, ADR-0028). It shows what it is given and calls `onanswer`;
+  // `Approval.svelte` opens it, closes it and sends the answer.
+  import Button from "../ui/Button.svelte";
+  import { focusOnMount } from "../nav/focus";
+  import type { PermissionRequest } from "../protocol/PermissionRequest";
+  import type { UserDecision } from "../protocol/UserDecision";
+  import { texts } from "../texts";
+  import { askedCalls, enterRuns, keyAnswer, question, voiceHint } from "./card";
+
+  let {
+    request,
+    listening,
+    onanswer,
+    shown = 1,
+    busy = false,
+    error = null,
+  }: {
+    /** The card's request, from `permission.request`. */
+    request: PermissionRequest;
+    /** Whether the voice listens: a spoken answer is then possible. */
+    listening: boolean;
+    /** Called with the user's answer. */
+    onanswer: (decision: UserDecision) => void;
+    /** How far in the card is, from 0 (out) to 1 (in place). */
+    shown?: number;
+    /** While an answer is on its way: the buttons wait. */
+    busy?: boolean;
+    /** Why the last answer did not go through. */
+    error?: string | null;
+  } = $props();
+
+  const id = $derived(`approval-${request.plan.id}`);
+  const asked = $derived(askedCalls(request));
+  const hint = $derived(voiceHint(request, listening));
+  const sources = $derived(request.plan.untrustedSources);
+
+  function onkeydown(event: KeyboardEvent): void {
+    if (event.defaultPrevented || busy) return;
+    // Enter on a button presses that button; on the card itself it runs,
+    // when the step is not risky.
+    if (event.key === "Enter" && event.target !== event.currentTarget) return;
+    const answer = keyAnswer(event.key, request);
+    if (answer === null) return;
+    // Escape would also reduce the full screen (`MainWindow`).
+    event.preventDefault();
+    onanswer(answer);
+  }
+</script>
+
+<div
+  class="card"
+  role="dialog"
+  aria-labelledby="{id}-title"
+  aria-describedby="{id}-body"
+  tabindex="-1"
+  style:opacity={shown}
+  style:transform={shown < 1 ? `translateY(${(1 - shown) * 14}px)` : undefined}
+  use:focusOnMount
+  {onkeydown}
+>
+  <p class="kicker" id="{id}-title">{texts.approval.waiting}</p>
+  <div class="calls" id="{id}-body">
+    {#each asked as call (call.call.id)}
+      <div class="call">
+        <h2>{question(call)}</h2>
+        {#if call.value !== null}
+          <code class="value">{call.value}</code>
+        {/if}
+        {#if call.folder !== null}
+          <p class="folder">{texts.approval.folder} <code>{call.folder}</code></p>
+        {/if}
+      </div>
+    {/each}
+    {#if sources.length > 0}
+      <p class="untrusted" role="note">
+        <span aria-hidden="true">⚠</span>
+        {texts.approval.untrusted(sources.join(", "))}
+      </p>
+    {/if}
+  </div>
+
+  <div class="answers">
+    <Button variant="primary" disabled={busy} onclick={() => onanswer("allow_once")}>{texts.approval.run}</Button>
+    <Button disabled={busy} onclick={() => onanswer("deny")}>{texts.approval.no}</Button>
+  </div>
+  {#if request.always !== "never"}
+    <Button size="compact" disabled={busy} onclick={() => onanswer("always_allow")}>
+      {request.always === "value" ? texts.approval.alwaysValue : texts.approval.alwaysTool}
+    </Button>
+  {/if}
+
+  {#if error !== null}
+    <p class="error" role="alert">{error}</p>
+  {/if}
+  {#if hint !== null}
+    <p class="hint">{hint === "both" ? texts.approval.voiceBoth : texts.approval.voiceNo}</p>
+  {/if}
+  <p class="hint keys">{enterRuns(request) ? texts.approval.keysRun : texts.approval.keysNo}</p>
+</div>
+
+<style>
+  /* The mockup's card: amber hairline, dark scrim, 12 px chamfers. The shape
+     is drawn on `::before` and `::after`, so the focus ring is not cut
+     (WCAG 2.4.7, as the buttons). */
+  .card {
+    --chamfer-card: 12px;
+    --clip-card: polygon(
+      var(--chamfer-card) 0,
+      100% 0,
+      100% calc(100% - var(--chamfer-card)),
+      calc(100% - var(--chamfer-card)) 100%,
+      0 100%,
+      0 var(--chamfer-card)
+    );
+    position: relative;
+    isolation: isolate;
+    box-sizing: border-box;
+    width: 400px;
+    max-width: 100%;
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-14);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+  }
+
+  .card::before,
+  .card::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    clip-path: var(--clip-card);
+  }
+
+  .card::before {
+    inset: 0;
+    background: color-mix(in srgb, var(--color-warning) 45%, transparent);
+  }
+
+  .card::after {
+    inset: 1px;
+    background: var(--color-scrim);
+  }
+
+  /* Focused on arrival so its keys answer and a screen reader reads it:
+     a landmark, not a control (as the screens' headings); its buttons keep
+     their ring. */
+  .card:focus {
+    outline: none;
+  }
+
+  p,
+  h2 {
+    margin: 0;
+  }
+
+  .kicker {
+    font-family: var(--font-condensed);
+    font-size: var(--text-small);
+    color: var(--color-warning);
+  }
+
+  .calls,
+  .call {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-10);
+  }
+
+  .calls {
+    gap: var(--space-14);
+  }
+
+  h2 {
+    font-size: 19px;
+    font-weight: var(--weight-medium);
+    overflow-wrap: anywhere;
+  }
+
+  code {
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    font-size: var(--text-caption);
+    overflow-wrap: anywhere;
+  }
+
+  .value {
+    padding: var(--space-10) var(--space-12);
+    background: var(--color-accent-fill);
+    color: var(--color-text);
+  }
+
+  .folder,
+  .hint {
+    font-size: var(--text-caption);
+    color: var(--color-text-muted);
+  }
+
+  .folder code {
+    color: var(--color-text-soft);
+  }
+
+  .untrusted {
+    font-size: var(--text-caption);
+    color: var(--color-warning);
+  }
+
+  .error {
+    font-size: var(--text-caption);
+    color: var(--color-danger);
+  }
+
+  .answers {
+    display: flex;
+    gap: var(--space-8);
+  }
+
+  .answers > :global(*) {
+    flex: 1;
+  }
+
+  .keys {
+    font-size: var(--text-micro);
+  }
+</style>
