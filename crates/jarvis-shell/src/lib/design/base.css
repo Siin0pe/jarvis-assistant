@@ -1,0 +1,116 @@
+/*
+ * Global rules built on the tokens: text styles, focus, and the motion switch.
+ * Text styles are classes so a component picks a role, not a size.
+ */
+
+body {
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  color: var(--color-text);
+  background: var(--color-bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--color-accent);
+}
+
+a:hover {
+  color: var(--color-text);
+}
+
+:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* Text styles of the mockups. */
+
+.text-display {
+  font-size: var(--text-display);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-display);
+  line-height: var(--leading-tight);
+}
+
+.text-title {
+  font-size: var(--text-title);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-title);
+  line-height: var(--leading-title);
+}
+
+.text-heading {
+  font-size: var(--text-heading);
+  font-weight: var(--weight-semibold);
+}
+
+.text-section {
+  font-family: var(--font-condensed);
+  font-size: var(--text-section);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-condensed);
+  color: var(--color-accent);
+}
+
+.text-answer {
+  font-size: var(--text-answer);
+  font-weight: var(--weight-light);
+  line-height: var(--leading-answer);
+}
+
+.text-body {
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+}
+
+.text-small {
+  font-size: var(--text-small);
+  line-height: var(--leading-list);
+}
+
+.text-caption {
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+}
+
+.text-label {
+  font-family: var(--font-condensed);
+  font-size: var(--text-small);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-condensed);
+}
+
+.text-brand {
+  font-family: var(--font-condensed);
+  font-size: var(--text-heading);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-brand);
+  color: var(--color-accent);
+}
+
+.text-figure {
+  font-size: var(--text-figure);
+  font-weight: var(--weight-light);
+  line-height: 1;
+}
+
+/* Figures that change in place (clock, latency, counters) keep their width. */
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * The user asked for less motion: nothing moves, everywhere (ENF-07).
+ * Elements end in their final state, as the mockups do with `animation: none`.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
