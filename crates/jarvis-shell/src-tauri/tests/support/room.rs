@@ -26,7 +26,7 @@ use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 
 /// The microphone's rate, the chain's.
-pub const RATE: u32 = 16_000;
+pub(crate) const RATE: u32 = 16_000;
 /// One audio callback, and one rendered period of the loudspeaker: WASAPI's
 /// default device period, as `jarvis-bench`'s paced devices use.
 const PERIOD: Duration = Duration::from_millis(10);
@@ -38,18 +38,18 @@ const ECHO_GAIN: f32 = 0.25;
 /// When a clip was heard: its first and its last sample, on the
 /// microphone's clock (the sample's callback).
 #[derive(Debug, Clone, Copy)]
-pub struct Heard {
-    pub start: Instant,
-    pub end: Instant,
+pub(crate) struct Heard {
+    pub(crate) start: Instant,
+    pub(crate) end: Instant,
 }
 
 /// One sentence played: when its first sound was rendered, when the last
 /// period was, and whether a stop cut it.
 #[derive(Debug, Clone, Copy)]
-pub struct Played {
-    pub start: Instant,
-    pub end: Instant,
-    pub cut: bool,
+pub(crate) struct Played {
+    pub(crate) start: Instant,
+    pub(crate) end: Instant,
+    pub(crate) cut: bool,
 }
 
 struct Clip {
@@ -60,7 +60,7 @@ struct Clip {
 }
 
 /// What the microphone and the loudspeaker share.
-pub struct Room {
+pub(crate) struct Room {
     origin: Instant,
     clips: Mutex<VecDeque<Clip>>,
     /// Jarvis's voice at 16 kHz, not yet back in the microphone.
@@ -76,7 +76,7 @@ pub struct Room {
 }
 
 impl Room {
-    pub fn new() -> Arc<Self> {
+    pub(crate) fn new() -> Arc<Self> {
         Arc::new(Self {
             origin: Instant::now(),
             clips: Mutex::new(VecDeque::new()),
@@ -90,7 +90,7 @@ impl Room {
     }
 
     /// Stops keeping the recordings.
-    pub fn stop_recording(&self) {
+    pub(crate) fn stop_recording(&self) {
         self.record.store(false, Ordering::SeqCst);
         self.microphone.lock().clear();
         self.loudspeaker.lock().clear();
@@ -98,7 +98,7 @@ impl Room {
 
     /// Says `samples` (16 kHz) into the microphone after the clips already
     /// queued; resolves once its last sample was captured.
-    pub async fn say(&self, samples: Vec<f32>) -> Heard {
+    pub(crate) async fn say(&self, samples: Vec<f32>) -> Heard {
         let (heard, said) = oneshot::channel();
         self.clips.lock().push_back(Clip {
             samples,
@@ -111,12 +111,12 @@ impl Room {
     }
 
     /// The sentences played so far.
-    pub fn played(&self) -> Vec<Played> {
+    pub(crate) fn played(&self) -> Vec<Played> {
         self.played.lock().clone()
     }
 
     /// The microphone's and the loudspeaker's recordings, the same length.
-    pub fn recordings(&self) -> (Vec<f32>, Vec<f32>) {
+    pub(crate) fn recordings(&self) -> (Vec<f32>, Vec<f32>) {
         let microphone = self.microphone.lock().clone();
         let mut loudspeaker = self.loudspeaker.lock().clone();
         loudspeaker.resize(microphone.len().max(loudspeaker.len()), 0.0);
@@ -124,12 +124,12 @@ impl Room {
     }
 
     /// The microphone, for `SystemVoice::with_devices`.
-    pub fn microphone(self: &Arc<Self>) -> Arc<dyn AudioBackend> {
+    pub(crate) fn microphone(self: &Arc<Self>) -> Arc<dyn AudioBackend> {
         Arc::new(RoomMicrophone(Arc::clone(self)))
     }
 
     /// The loudspeaker, for `SystemVoice::with_devices`.
-    pub fn loudspeaker(self: &Arc<Self>) -> Box<dyn AudioOutput> {
+    pub(crate) fn loudspeaker(self: &Arc<Self>) -> Box<dyn AudioOutput> {
         Box::new(RoomOutput(Arc::clone(self)))
     }
 
@@ -163,7 +163,7 @@ impl Room {
                 if let (Some(heard), Some(start)) = (done.heard.take(), done.started) {
                     // The test may have stopped waiting.
                     if heard.send(Heard { start, end: at }).is_err() {
-                        eprintln!("a clip ended with nobody waiting for it");
+                        tracing::warn!("a clip ended with nobody waiting for it");
                     }
                 }
             }
@@ -282,7 +282,7 @@ impl Drop for Capture {
         if let Some(thread) = self.thread.take()
             && thread.join().is_err()
         {
-            eprintln!("the room microphone panicked");
+            tracing::error!("the room microphone panicked");
         }
     }
 }

@@ -229,6 +229,7 @@ async fn run_request(chain: &Chain, clip: &Clip, stop: Option<&Clip>) -> Value {
         "file": clip.entry.file,
         "lang": clip.entry.lang,
         "reference": clip.entry.text,
+        "clipSeconds": clip.entry.seconds,
         "woke": woke.is_some(),
         "wakeSeconds": woke.map(|(at, ())| seconds(heard.end, at)),
     });
@@ -321,7 +322,7 @@ async fn settle(chain: &Chain) {
 fn bench_lang(lang: Lang) -> normalize::Lang {
     match lang {
         Lang::En => normalize::Lang::En,
-        _ => normalize::Lang::Fr,
+        Lang::Fr => normalize::Lang::Fr,
     }
 }
 

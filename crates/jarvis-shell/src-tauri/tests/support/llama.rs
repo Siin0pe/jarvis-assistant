@@ -14,14 +14,14 @@ use tokio::sync::watch;
 use tokio::task::JoinHandle;
 
 /// What the fake model answers to a request body: the chunks it streams.
-pub type Answer = fn(&str) -> Vec<String>;
+pub(crate) type Answer = fn(&str) -> Vec<String>;
 
 /// A fake llama-server: it answers `/health` and streams its [`Answer`] on
 /// `/v1/chat/completions`, on the port of the profile. The manager checks
 /// that port is free before launching (ADR-0013), so the test cannot hold
 /// it meanwhile, as llama-server cannot either.
 #[derive(Debug)]
-pub struct FakeLlama(pub Answer);
+pub(crate) struct FakeLlama(pub Answer);
 
 #[async_trait]
 impl Launcher for FakeLlama {
@@ -119,13 +119,13 @@ impl ServerProcess for FakeProcess {
 
 /// A data folder with `config.toml` naming one profile on a free port, its
 /// model file, and a stand-in for the llama-server program.
-pub struct Setup {
+pub(crate) struct Setup {
     _temp: tempfile::TempDir,
-    pub data: DataDir,
-    pub program: PathBuf,
+    pub(crate) data: DataDir,
+    pub(crate) program: PathBuf,
 }
 
-pub fn setup() -> Setup {
+pub(crate) fn setup() -> Setup {
     let temp = tempfile::tempdir().unwrap();
     let data = DataDir::new(temp.path().join("data"));
     data.create().unwrap();

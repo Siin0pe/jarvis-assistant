@@ -22,26 +22,27 @@ use crate::llama::{Answer, FakeLlama, Setup, setup};
 use crate::room::Room;
 
 /// A path from the environment variable `name`.
-pub fn path_from(name: &str) -> PathBuf {
-    std::env::var_os(name)
-        .map(PathBuf::from)
-        .unwrap_or_else(|| panic!("set {name}: see tests/support/chain.rs"))
+pub(crate) fn path_from(name: &str) -> PathBuf {
+    std::env::var_os(name).map_or_else(
+        || panic!("set {name}: see tests/support/chain.rs"),
+        PathBuf::from,
+    )
 }
 
 /// Jarvis on the room, started: the model and the voice are ready.
-pub struct Chain {
-    pub jarvis: Jarvis,
-    pub room: Arc<Room>,
-    pub bus: Recorder,
+pub(crate) struct Chain {
+    pub(crate) jarvis: Jarvis,
+    pub(crate) room: Arc<Room>,
+    pub(crate) bus: Recorder,
     /// From `start` to both ready.
-    pub start_seconds: f64,
+    pub(crate) start_seconds: f64,
     _setup: Setup,
 }
 
 /// Assembles Jarvis on the real models of `JARVIS_TEST_MODELS`, the room's
 /// devices and a fake model answering `answer`, then starts it. Panics when
 /// the voice is not ready: the reason is the bug the recette looks for.
-pub async fn start(answer: Answer) -> Chain {
+pub(crate) async fn start(answer: Answer) -> Chain {
     let setup = setup();
     let room = Room::new();
     let loudspeaker = Arc::clone(&room);
@@ -89,7 +90,7 @@ pub async fn start(answer: Answer) -> Chain {
 
 /// Every event of the bus, with when it came.
 #[derive(Clone)]
-pub struct Recorder {
+pub(crate) struct Recorder {
     log: Arc<Mutex<Vec<(Instant, EventEnvelope)>>>,
     changed: Arc<Notify>,
 }
@@ -121,7 +122,7 @@ impl Recorder {
 
     /// The first event at or after `after` that `wanted` picks, and when it
     /// came; `None` after `patience`.
-    pub async fn wait<T>(
+    pub(crate) async fn wait<T>(
         &self,
         after: Instant,
         patience: Duration,
@@ -146,7 +147,7 @@ impl Recorder {
     }
 
     /// The events since `after`.
-    pub fn since(&self, after: Instant) -> Vec<(Instant, Event)> {
+    pub(crate) fn since(&self, after: Instant) -> Vec<(Instant, Event)> {
         self.log
             .lock()
             .iter()
@@ -159,23 +160,23 @@ impl Recorder {
 /// One clip of `clips.jsonl`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ClipEntry {
-    pub file: String,
-    pub lang: String,
-    pub kind: String,
-    pub text: String,
-    pub seconds: f64,
+pub(crate) struct ClipEntry {
+    pub(crate) file: String,
+    pub(crate) lang: String,
+    pub(crate) kind: String,
+    pub(crate) text: String,
+    pub(crate) seconds: f64,
 }
 
 /// A clip and its samples.
 #[derive(Debug, Clone)]
-pub struct Clip {
-    pub entry: ClipEntry,
-    pub samples: Vec<f32>,
+pub(crate) struct Clip {
+    pub(crate) entry: ClipEntry,
+    pub(crate) samples: Vec<f32>,
 }
 
 impl Clip {
-    pub fn lang(&self) -> Lang {
+    pub(crate) fn lang(&self) -> Lang {
         if self.entry.lang == "en" {
             Lang::En
         } else {
@@ -185,7 +186,7 @@ impl Clip {
 }
 
 /// The clips of `dir`, in the order of its `clips.jsonl`.
-pub fn clips(dir: &Path) -> Vec<Clip> {
+pub(crate) fn clips(dir: &Path) -> Vec<Clip> {
     std::fs::read_to_string(dir.join("clips.jsonl"))
         .expect("clips.jsonl")
         .lines()
@@ -200,7 +201,7 @@ pub fn clips(dir: &Path) -> Vec<Clip> {
 
 /// The fake model's answer: four sentences in the language the system
 /// prompt asks for, long enough to be stopped while it sounds.
-pub fn answer(request: &str) -> Vec<String> {
+pub(crate) fn answer(request: &str) -> Vec<String> {
     let sentences: &[&str] = if request.contains("Answer in English") {
         &[
             "It is a quarter past ten. ",
@@ -220,7 +221,7 @@ pub fn answer(request: &str) -> Vec<String> {
 }
 
 /// Seconds from `from` to `to`, negative when `to` came first.
-pub fn seconds(from: Instant, to: Instant) -> f64 {
+pub(crate) fn seconds(from: Instant, to: Instant) -> f64 {
     if to >= from {
         to.duration_since(from).as_secs_f64()
     } else {
