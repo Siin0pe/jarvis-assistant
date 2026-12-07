@@ -1,4 +1,4 @@
-//! Windows: llama-server runs without a console window, in a job object
+//! Windows: a child runs without a console window, in a job object
 //! that kills it, and every process it started, when the job closes.
 //!
 //! The job closes when the process handle is dropped, and also when Jarvis

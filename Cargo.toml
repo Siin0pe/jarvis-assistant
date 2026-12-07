@@ -6,6 +6,9 @@ members = [
     "crates/jarvis-voice",
     "crates/jarvis-storage",
     "crates/jarvis-model",
+    "crates/jarvis-process",
+    "crates/jarvis-plugins",
+    "plugins/echo",
     "crates/jarvis-models",
     "crates/jarvis-cli",
     "crates/jarvis-bench",
@@ -29,6 +32,8 @@ publish = false
 jarvis-protocol = { path = "crates/jarvis-protocol" }
 jarvis-core = { path = "crates/jarvis-core" }
 jarvis-model = { path = "crates/jarvis-model" }
+jarvis-process = { path = "crates/jarvis-process" }
+jarvis-plugins = { path = "crates/jarvis-plugins" }
 # Without its downloads: a member that needs them adds `features = ["download"]`.
 jarvis-models = { path = "crates/jarvis-models", default-features = false }
 jarvis-storage = { path = "crates/jarvis-storage" }
@@ -113,9 +118,13 @@ globset = "0.4"
 semver = "1"
 # Session and turn ids: UUID v7, time-ordered (JAR-2 design).
 uuid = { version = "1", features = ["v7"] }
+# The plugins' MCP servers and their client (ADR-0004, JAR-7): the official
+# Rust SDK. No feature here: each crate lists the ones it uses, and `chrono`,
+# a default one, stays out (RUSTSEC-2026-0543, rmcp's README).
+rmcp = { version = "3.12", default-features = false }
 # Child processes in a kill-on-close job object, without a console window
 # (JAR-58, ADR-0013); on Unix in their own process group, and on Linux
-# killed when Jarvis dies (JAR-49). Only what is used; `rmcp` depends on it too.
+# killed when Jarvis dies (JAR-49). Only what is used. Through `jarvis-process`.
 process-wrap = { version = "11", default-features = false, features = [
     "tokio1",
     "job-object",

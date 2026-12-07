@@ -35,6 +35,7 @@ pub mod feed;
 pub mod gpu;
 pub mod history;
 pub mod ids;
+pub mod mcp;
 pub mod memory;
 pub mod model;
 pub mod notice;
@@ -68,6 +69,7 @@ pub use history::{
 pub use ids::{
     MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, SessionId, ToolCallId, TurnId,
 };
+pub use mcp::{McpExit, McpLauncher, McpSession, NoticeSender};
 pub use memory::{MemoryItem, MemoryKind};
 pub use model::{ModelHealth, ModelProfile, ProfileKind, SavedProfiles};
 pub use notice::{
