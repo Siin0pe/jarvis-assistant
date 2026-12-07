@@ -1,9 +1,14 @@
 // How large the full screen writes an answer (JAR-185).
 import { describe, expect, it } from "vitest";
+import { addDelta, emptyAnswer } from "../../stores/answer";
 import { FULL_SIZE_CHARS, answerSize } from "./size";
 
-const words = (text: string) =>
-  text.split("\n").flatMap((line, l) => line.split(" ").map((w, i) => ({ text: w, line: l > 0 && i === 0 })));
+/** The words the store makes of `text`, as one delta. */
+function words(text: string) {
+  const answer = emptyAnswer();
+  addDelta(answer, text, 0);
+  return answer.words;
+}
 
 describe("answerSize", () => {
   it("keeps the mockup's size for what its two lines hold", () => {

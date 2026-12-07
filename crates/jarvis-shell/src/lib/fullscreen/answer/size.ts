@@ -4,7 +4,10 @@
 // scrolling. The size follows the words received: it changes once, when
 // they pass what two lines hold, the text easing to its new size.
 
-/** Characters the mockup's two lines at 25 px hold, Saira Light on 820 px. */
+/**
+ * Characters the mockup's two lines hold: `--text-answer` (25 px) in Saira
+ * Light on `.answer`'s 820 px. Change them, change this.
+ */
 export const FULL_SIZE_CHARS = 130;
 
 /** What a line break uses up: the rest of its line, counted as a whole one. */
@@ -16,10 +19,12 @@ export type AnswerSize = "full" | "compact";
 /** The size for an answer of `words`, a word with `line` opening a new line. */
 export function answerSize(words: readonly { text: string; line?: boolean }[]): AnswerSize {
   let chars = 0;
-  words.forEach((word, i) => {
+  for (const [i, word] of words.entries()) {
     // A space between two words, or a whole line before a line break.
     if (i > 0) chars += word.line ? LINE_CHARS : 1;
     chars += word.text.length;
-  });
-  return chars > FULL_SIZE_CHARS ? "compact" : "full";
+    // Decided: the rest of a long answer is not read.
+    if (chars > FULL_SIZE_CHARS) return "compact";
+  }
+  return "full";
 }
