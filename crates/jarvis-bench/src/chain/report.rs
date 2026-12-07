@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::listen::{ListenStats, WakeGate};
-use super::stop::StopTrial;
+use super::stop::{StopAt, StopTrial};
 use crate::load::Load;
 use crate::machine::Machine;
 use crate::metrics::latency::DelayStats;
@@ -187,13 +187,14 @@ pub struct StopReport {
 }
 
 impl StopReport {
-    /// Delays to silence of the stops that cut sound, in milliseconds.
+    /// Delays to silence of the stops that cut sound, in milliseconds: a
+    /// stop while the device starved cut none, and is left out.
     #[must_use]
     pub fn silence(&self) -> Option<DelayStats> {
         let sounding: Vec<f64> = self
             .trials
             .iter()
-            .filter(|t| t.sounding)
+            .filter(|t| t.at == StopAt::Sound)
             .map(|t| t.silence_ms)
             .collect();
         DelayStats::of(&sounding)
@@ -223,11 +224,13 @@ impl StopReport {
     /// The report for people.
     #[must_use]
     pub fn markdown(&self) -> String {
-        let sounding = self.trials.iter().filter(|t| t.sounding).count();
+        let count = |at: StopAt| self.trials.iter().filter(|t| t.at == at).count();
+        let sounding = self.trials.iter().filter(|t| t.at.in_sentence()).count();
+        let starved = count(StopAt::Starved);
         let over = self
             .trials
             .iter()
-            .filter(|t| t.sounding && t.silence_ms >= 100.0)
+            .filter(|t| t.at == StopAt::Sound && t.silence_ms >= 100.0)
             .count();
         let ended: Vec<f64> = self.trials.iter().map(|t| t.ended_ms).collect();
         let stats = |s: Option<DelayStats>| {
@@ -258,6 +261,7 @@ impl StopReport {
                 "| Stops / while sounding | {} / {sounding} |",
                 self.trials.len()
             ),
+            format!("| Stops while the device starved inside a sentence (no delay) | {starved} |"),
             format!(
                 "| `stop()` → last sample heard, median / p90 / max | {} |",
                 stats(self.silence())
