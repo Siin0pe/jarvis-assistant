@@ -14,7 +14,19 @@ pub(super) const READ_EVERY: Duration = Duration::from_millis(32);
 
 /// Audio the capture ring holds while the thread is busy (a transcription,
 /// JAR-96): past it, the newest audio is dropped and counted.
-pub(super) const CAPTURE_BUFFER: Duration = Duration::from_secs(1);
+///
+/// 4 s, proposed (JAR-164): the thread decodes Nemotron's 1.12 s chunks
+/// itself, and under load, with the voice speaking on the other cores, it
+/// fell behind by up to 4.6 s. With 1 s (JAR-110), the recette of the
+/// whole chain lost 27 to 47 s of microphone audio in 20 min of requests,
+/// up to 3.6 s at once; with 4 s, 1.7 s, 0.77 s at most
+/// (`docs/research/voice-chain-synthetic.md`). 256 KB of samples.
+pub(super) const CAPTURE_BUFFER: Duration = Duration::from_secs(4);
+
+/// Nemotron's chunk (`nemotron-3.5-asr-streaming-1120ms-int8`): the audio
+/// one decoding step of the listening thread reads.
+#[cfg(test)]
+const RECOGNIZER_CHUNK: Duration = Duration::from_millis(1_120);
 
 /// Audio kept before a detected start (ADR-0033).
 pub(super) const PRE_SPEECH: Duration = Duration::from_millis(1_200);
@@ -73,8 +85,16 @@ mod tests {
         let settings = detector_settings();
         assert_eq!(
             settings.history,
-            Duration::from_millis(1_200 + 20_000 + 500 + 1_000)
+            Duration::from_millis(1_200 + 20_000 + 500 + 4_000)
         );
+    }
+
+    /// Under load, a chunk took about a second of CPU to decode, and the
+    /// recette saw the thread fall up to 4.6 s behind: the ring holds
+    /// three chunks decoded late, where 1 s did not hold one (JAR-164).
+    #[test]
+    fn the_ring_holds_three_chunks_the_recognizer_decodes_late() {
+        assert!(CAPTURE_BUFFER >= 3 * RECOGNIZER_CHUNK);
     }
 
     #[test]

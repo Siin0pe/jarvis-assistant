@@ -89,14 +89,14 @@ Every run dropped microphone audio: run 1, 26.9 s over 49 drops in 20 min, up to
 - **The machine**: 4 cores; a headless Chromium (`--type=gpu-process`, running for 20 h) took a whole core during every measure, other workers compiled, and the container gives no voice priority (no `CAP_SYS_NICE`, no rtkit: `the system kept the voice thread's priority after=Nice(0)`). The product raises its voice threads (ADR-0035); here they ran at the load's priority.
 - **Proposal, for the human**: a capture ring that covers a chunk's decoding under load, not one second.
 
-  Tried, not committed: the same corpus with a 4 s ring (`CAPTURE_BUFFER`, 03:44 to 04:03, machine 37 % idle, load 3.5, as in run 2):
+  The same corpus with a 4 s ring, the value JAR-164 proposes (`CAPTURE_BUFFER`, 03:44 to 04:03, machine 37 % idle, load 3.5, as in run 2):
 
   | Ring | Microphone audio dropped | FR woke | FR WER | FR « stop » cut | EN woke | EN WER | EN « stop » cut |
   |---|--:|--:|--:|--:|--:|--:|--:|
   | 1 s, run 2 | 46.5 s, 96 drops, 3.64 s at most | 17 of 20 | 8.6 % | 2 of 17 | 18 of 20 | 11.6 % | 4 of 5 |
   | 4 s | 1.7 s, 4 drops, 0.77 s at most | 15 of 20 | 12.6 % | 5 of 15 | 17 of 20 | 2.3 % | 4 of 6 |
 
-  A longer ring removes most drops and the truncated English transcripts; the short French « stop » stays the weak case (below). The speech detector's history grows with the ring (22.7 s to 25.7 s). The ring's length is the human's to choose: 1 s is JAR-110's proposal in the numbers table.
+  A longer ring removes most drops and the truncated English transcripts; the short French « stop » stays the weak case (below). The speech detector's history grows with the ring (22.7 s to 25.7 s). JAR-164 proposes the 4 s ring in the numbers table, for the human to confirm.
 
 ### A short French « stop » over Jarvis gives no text (open)
 
