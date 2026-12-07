@@ -24,8 +24,8 @@ use jarvis_model::{
     LaunchSpec, Launcher, LlamaClient, LlamaServerConfig, LlamaServerManager, LocalModel,
 };
 use jarvis_protocol::{
-    Command, CommandOutcome, CoreSettings, ModelServer, PermissionSettings, ProfileStore,
-    SettingsStore, ValidationMode, VoiceLink,
+    Command, CommandOutcome, CoreSettings, CoreStatus, ModelServer, PermissionSettings,
+    ProfileStore, SettingsStore, ValidationMode, VoiceLink,
 };
 use jarvis_storage::{
     Config, ConfigPermissions, ConfigStore, DataDir, HistoryStore, load_permissions,
