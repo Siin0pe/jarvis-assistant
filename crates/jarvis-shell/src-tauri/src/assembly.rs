@@ -17,8 +17,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, bail};
 use jarvis_core::{
-    AgentLoop, Clock, EventBus, ListenTimeouts, NoPlugins, Orchestrator, OrchestratorConfig,
-    OrchestratorPorts, PermissionGate, ProfileManager, Profiles, SessionManager, StatusBoard,
+    AgentLoop, Clock, EventBus, NoPlugins, Orchestrator, OrchestratorConfig, OrchestratorPorts,
+    PermissionGate, ProfileManager, Profiles, SessionManager, StatusBoard,
 };
 use jarvis_model::{
     LaunchSpec, Launcher, LlamaClient, LlamaServerConfig, LlamaServerManager, LocalModel,
@@ -109,7 +109,12 @@ impl Jarvis {
         // ProfileManager.
         let config = Config::load(&config_file)
             .with_context(|| format!("configuration: cannot read {}", config_file.display()))?;
-        let theme = config.theme.clone();
+        let mut theme = config.theme.clone();
+        if let Some(plugin) = theme.plugin_id.take() {
+            // `theme.select` refuses a plugin's colors until the plugin host
+            // exists (JAR-7): a hand-written one is not shown either.
+            tracing::warn!(%plugin, "a plugin's theme is ignored: no plugin runs yet");
+        }
         let (settings, saved_profiles) = config.into_parts();
         // Created or migrated now; the conversations are recorded there and
         // read back after a restart (JAR-9).

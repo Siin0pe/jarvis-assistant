@@ -378,19 +378,15 @@ pub trait SettingsStore: Send + Sync {
     fn save_shortcut(&self, action: crate::ShortcutAction, keys: &str) -> Result<(), StoreError>;
 
     /// Records the settings a `settings.update` changed (JAR-149): each key
-    /// whose value differs between `recorded`, what the file holds, and
-    /// `settings`, and nothing else, keeping the rest of the file. Neither
-    /// `revision`, counted while Jarvis runs, nor `shortcuts`, recorded by
+    /// whose value differs from what the file holds, and nothing else,
+    /// keeping the rest of the file. Neither `revision`, counted while
+    /// Jarvis runs, nor `shortcuts`, recorded by
     /// [`save_shortcut`](Self::save_shortcut), is written.
     ///
     /// # Errors
     ///
     /// [`StoreError::Write`] when the file cannot be written.
-    fn save_settings(
-        &self,
-        recorded: &crate::CoreSettings,
-        settings: &crate::CoreSettings,
-    ) -> Result<(), StoreError>;
+    fn save_settings(&self, settings: &crate::CoreSettings) -> Result<(), StoreError>;
 
     /// Records the theme (`theme.select`, JAR-149), keeping the rest of the
     /// file.

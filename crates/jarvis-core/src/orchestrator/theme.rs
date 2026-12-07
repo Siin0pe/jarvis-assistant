@@ -1,8 +1,6 @@
 //! The HUD's theme (`theme.select`, JAR-149): applied by the HUD, kept by
 //! the bus for `status`, recorded in `config.toml` for the next start.
 
-use std::sync::Arc;
-
 use jarvis_protocol::{CommandError, Event, Lang, NoticeLevel, Theme};
 
 use super::Orchestrator;
@@ -29,22 +27,17 @@ impl Orchestrator {
     /// Records the theme in use, one record at a time, each of the theme in
     /// use when it starts: the file never ends on an older one.
     async fn record_theme(&self) {
-        let _one_at_a_time = self.theme_write.lock().await;
+        let _one_at_a_time = self.settings_write.lock().await;
         let theme = self.bus.theme();
-        let store = Arc::clone(&self.settings);
-        let saved = tokio::task::spawn_blocking(move || store.save_theme(&theme)).await;
-        let failure = match saved {
-            Ok(Ok(())) => return,
-            Ok(Err(err)) => err.to_string(),
-            Err(err) => err.to_string(),
-        };
-        tracing::error!(error = %failure, "cannot record the theme");
-        let language = self.shared.lock().config.settings.language;
-        self.bus.notify(
-            NoticeLevel::Warning,
-            theme_not_recorded(language),
-            Delivery::Shown,
-        );
+        if let Err(failure) = self.save(move |store| store.save_theme(&theme)).await {
+            tracing::error!(error = %failure, "cannot record the theme");
+            let language = self.shared.lock().config.settings.language;
+            self.bus.notify(
+                NoticeLevel::Warning,
+                theme_not_recorded(language),
+                Delivery::Shown,
+            );
+        }
     }
 }
 

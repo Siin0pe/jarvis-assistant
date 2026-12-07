@@ -29,14 +29,14 @@ pub struct Config {
     pub active_profile: Option<ModelProfileId>,
     /// Settings of Jarvis itself; a missing key takes its default, so a file
     /// saved by an older Jarvis stays readable.
-    #[serde(default, deserialize_with = "settings_with_defaults")]
+    #[serde(default, deserialize_with = "with_defaults")]
     pub settings: CoreSettings,
     /// Model profiles (EF-12).
     #[serde(default)]
     pub profiles: Vec<ModelProfile>,
     /// The HUD's theme (`theme.select`, JAR-149); the Jarvis colors, dark,
-    /// when missing.
-    #[serde(default)]
+    /// when missing, and a key the table lacks takes its default.
+    #[serde(default, deserialize_with = "with_defaults")]
     pub theme: Theme,
 }
 
@@ -72,16 +72,17 @@ impl Config {
     }
 }
 
-/// Parses the `settings` table over the default settings: a key the file
-/// lacks takes its default, a present value is kept, and an unknown key is
-/// still refused by [`CoreSettings`], which requires every field on the wire.
-fn settings_with_defaults<'de, D: Deserializer<'de>>(
+/// Parses a table of the file (`settings`, `theme`) over its defaults: a
+/// key the file lacks takes its default, a present value is kept, and an
+/// unknown key is still refused by the protocol type, which requires every
+/// field on the wire.
+fn with_defaults<'de, D: Deserializer<'de>, T: Default + Serialize + DeserializeOwned>(
     deserializer: D,
-) -> std::result::Result<CoreSettings, D::Error> {
+) -> std::result::Result<T, D::Error> {
     let saved = toml::Table::deserialize(deserializer)?;
-    let mut settings = toml::Table::try_from(CoreSettings::default()).map_err(D::Error::custom)?;
-    overlay(&mut settings, saved);
-    settings.try_into().map_err(D::Error::custom)
+    let mut table = toml::Table::try_from(T::default()).map_err(D::Error::custom)?;
+    overlay(&mut table, saved);
+    table.try_into().map_err(D::Error::custom)
 }
 
 /// Puts each key of `saved` over `defaults`, table by table: a nested

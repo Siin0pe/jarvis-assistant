@@ -15,13 +15,19 @@ mod support;
 #[path = "support/time.rs"]
 mod time;
 
+use std::sync::Arc;
+
+use async_trait::async_trait;
 use fakes::FakeTools;
+use jarvis_protocol::mock::MockVoiceLink;
 use jarvis_protocol::{
     Appearance, AudioDevice, Command, CommandError, CommandOutcome, CoreSettings, Event, Lang,
-    ListenState, NoticeLevel, PluginId, ShortcutAction, Theme,
+    ListenState, NoticeLevel, PluginId, ShortcutAction, Theme, TurnId, VoiceError, VoiceEvent,
+    VoiceLevels, VoiceLink, VoiceMode,
 };
-use support::{Setup, next, setup, wake};
+use support::{Setup, next, setup, setup_with, wake};
 use time::after;
+use tokio::sync::{Notify, mpsc, watch};
 
 fn setup_quiet() -> Setup {
     setup(Vec::new(), FakeTools::new(&[]), true)
@@ -241,6 +247,7 @@ async fn new_listening_timers_apply_from_the_next_wake() {
         ..s.orchestrator.settings()
     };
     assert_eq!(update(&s, settings).await, CommandOutcome::Accepted);
+    while s.events.try_recv().is_ok() {}
     wake(&s.orchestrator, &mut s.events).await;
     after(1_999).await;
     assert_eq!(s.orchestrator.listen_state(), ListenState::Active);
@@ -314,4 +321,96 @@ async fn a_plugins_theme_is_refused_while_no_plugin_runs() {
     );
     assert!(s.events.try_recv().is_err(), "nothing published");
     assert_eq!(s.settings.theme(), None, "nothing recorded");
+}
+
+/// The mock voice, whose microphone list waits until the test releases it:
+/// an update is held between its checks and its effects.
+#[derive(Default)]
+struct HeldDevices {
+    voice: MockVoiceLink,
+    asked: Notify,
+    release: Notify,
+}
+
+#[async_trait]
+impl VoiceLink for HeldDevices {
+    async fn speak(&self, text: String, turn_id: TurnId, lang: Lang) -> Result<(), VoiceError> {
+        self.voice.speak(text, turn_id, lang).await
+    }
+    async fn end_turn(&self, turn_id: TurnId) {
+        self.voice.end_turn(turn_id).await;
+    }
+    async fn stop(&self) {
+        self.voice.stop().await;
+    }
+    async fn set_mode(&self, mode: VoiceMode) -> Result<(), VoiceError> {
+        self.voice.set_mode(mode).await
+    }
+    async fn set_listen_state(&self, state: ListenState) {
+        self.voice.set_listen_state(state).await;
+    }
+    async fn push_to_talk(&self, pressed: bool) {
+        self.voice.push_to_talk(pressed).await;
+    }
+    async fn configure(&self, settings: &CoreSettings) -> Result<(), VoiceError> {
+        self.voice.configure(settings).await
+    }
+    async fn input_devices(&self) -> Vec<AudioDevice> {
+        self.asked.notify_one();
+        self.release.notified().await;
+        self.voice.input_devices().await
+    }
+    async fn report_levels(&self, enabled: bool) {
+        self.voice.report_levels(enabled).await;
+    }
+    fn levels(&self) -> watch::Receiver<VoiceLevels> {
+        self.voice.levels()
+    }
+    fn take_events(&self) -> Option<mpsc::UnboundedReceiver<VoiceEvent>> {
+        self.voice.take_events()
+    }
+}
+
+#[tokio::test]
+async fn a_change_during_the_checks_makes_the_update_a_conflict() {
+    let voice = Arc::new(HeldDevices::default());
+    let s = setup_with(Vec::new(), FakeTools::new(&[]), true, Arc::clone(&voice));
+    let settings = CoreSettings {
+        input_device: Some("default".into()),
+        thinking: true,
+        ..s.orchestrator.settings()
+    };
+    let update = tokio::spawn({
+        let orchestrator = Arc::clone(&s.orchestrator);
+        async move {
+            orchestrator
+                .try_handle(Command::SettingsUpdate {
+                    settings: Box::new(settings),
+                })
+                .await
+        }
+    });
+    // Held on the microphone check: the voice is cut meanwhile.
+    voice.asked.notified().await;
+    s.orchestrator.set_voice_output(false).await;
+    voice.release.notify_one();
+
+    assert_eq!(
+        update.await.unwrap().unwrap(),
+        CommandOutcome::Rejected {
+            error: CommandError::Conflict { current: 1 }
+        }
+    );
+    // The cut stands; the update checked against older settings applied
+    // nothing.
+    let in_use = s.orchestrator.settings();
+    assert!(!in_use.voice_output);
+    assert!(!in_use.thinking);
+}
+
+#[tokio::test]
+async fn the_same_voice_output_again_changes_no_revision() {
+    let s = setup_quiet();
+    s.orchestrator.set_voice_output(true).await;
+    assert_eq!(s.orchestrator.settings().revision, 0);
 }

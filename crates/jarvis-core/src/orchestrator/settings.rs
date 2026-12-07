@@ -4,10 +4,12 @@
 //! [`SettingsStore`](jarvis_protocol::SettingsStore) port so that the next
 //! start reads it back. `settings.changed` follows every change.
 
+use std::convert::Infallible;
 use std::sync::Arc;
 
 use jarvis_protocol::{
-    CommandError, CommandOutcome, CoreSettings, Event, Lang, NoticeLevel, ShortcutAction,
+    CommandError, CommandOutcome, CoreSettings, Event, Lang, NoticeLevel, SettingsStore,
+    ShortcutAction, StoreError,
 };
 
 use super::Orchestrator;
@@ -35,48 +37,82 @@ impl Orchestrator {
     /// through its port. They stand whatever happens to the file: a failed
     /// record is logged and shown as a notice.
     pub async fn update_settings(&self, settings: CoreSettings) -> CommandOutcome {
-        let _one_at_a_time = self.settings_change.lock().await;
         let current = self.settings();
         if let Err(error) = self.check_update(&current, &settings).await {
             return CommandOutcome::Rejected { error };
         }
-        let applied = {
-            let mut shared = self.shared.lock();
-            let in_use = &mut shared.config.settings;
-            // `voice.output` or a shortcut may have changed them meanwhile:
-            // they do not wait for an update.
+        // Another change may have come during the checks (a `voice.output`,
+        // a shortcut, another update): this one was checked against older
+        // settings. No lock waits for them, so a slow record never delays
+        // the next change (§6.1: a voice cut stops within 100 ms).
+        let applied = self.change_settings(|in_use| {
             if in_use.revision != current.revision {
-                return CommandOutcome::Rejected {
-                    error: CommandError::Conflict {
-                        current: in_use.revision,
-                    },
-                };
+                return Err(CommandError::Conflict {
+                    current: in_use.revision,
+                });
             }
             *in_use = CoreSettings {
-                revision: current.revision.wrapping_add(1),
+                revision: in_use.revision,
                 ..settings
             };
-            in_use.clone()
+            if in_use.voice_output != current.voice_output {
+                self.bus.publish(
+                    None,
+                    Event::VoiceOutput {
+                        enabled: in_use.voice_output,
+                    },
+                );
+            }
+            Ok(true)
+        });
+        let applied = match applied {
+            Ok(Some(applied)) => applied,
+            // Never: an update always reports a change.
+            Ok(None) => return CommandOutcome::Accepted,
+            Err(error) => return CommandOutcome::Rejected { error },
         };
         self.listen.set_timeouts(ListenTimeouts::from(&applied));
-        if applied.voice_output != current.voice_output {
-            self.bus.publish(
-                None,
-                Event::VoiceOutput {
-                    enabled: applied.voice_output,
-                },
-            );
-            if !applied.voice_output {
-                self.voice.stop().await;
+        if current.voice_output && !applied.voice_output {
+            self.voice.stop().await;
+        }
+        let configure = async {
+            // The settings in use now, not `applied`: a later change may
+            // have come meanwhile, and the voice must end on it.
+            if let Err(err) = self.voice.configure(&self.settings()).await {
+                tracing::warn!(error = %err, "the voice did not take the new settings");
+                self.bus.notify(
+                    NoticeLevel::Warning,
+                    voice_refused(applied.language),
+                    Delivery::Shown,
+                );
             }
-        }
-        if let Err(err) = self.voice.configure(&applied).await {
-            tracing::warn!(error = %err, "the voice did not take the new settings");
-        }
-        self.bus
-            .publish(None, Event::SettingsChanged { settings: applied });
-        self.record_settings().await;
+        };
+        tokio::join!(configure, self.record_settings());
         CommandOutcome::Accepted
+    }
+
+    /// Applies `change` to the settings in use, under their lock: when it
+    /// reports a change, the revision goes up by one and `settings.changed`
+    /// goes out under the same lock, so clients get the changes in revision
+    /// order. Returns the new settings, `None` when nothing changed.
+    fn change_settings<E>(
+        &self,
+        change: impl FnOnce(&mut CoreSettings) -> Result<bool, E>,
+    ) -> Result<Option<CoreSettings>, E> {
+        let mut shared = self.shared.lock();
+        let in_use = &mut shared.config.settings;
+        if !change(in_use)? {
+            return Ok(None);
+        }
+        in_use.revision = in_use.revision.wrapping_add(1);
+        let settings = in_use.clone();
+        self.bus.publish(
+            None,
+            Event::SettingsChanged {
+                settings: settings.clone(),
+            },
+        );
+        Ok(Some(settings))
     }
 
     /// The checks of [`update_settings`](Self::update_settings), against
@@ -121,14 +157,11 @@ impl Orchestrator {
     /// shell): the settings follow, so that `settings.get` reads them and a
     /// `settings.update` keeps them.
     pub fn shortcut_changed(&self, action: ShortcutAction, keys: String) {
-        let settings = {
-            let mut shared = self.shared.lock();
-            let in_use = &mut shared.config.settings;
+        let Ok(_) = self.change_settings(|in_use| {
+            let changed = in_use.shortcuts.keys(action) != keys;
             in_use.shortcuts.set(action, keys);
-            in_use.revision = in_use.revision.wrapping_add(1);
-            in_use.clone()
-        };
-        self.bus.publish(None, Event::SettingsChanged { settings });
+            Ok::<_, Infallible>(changed)
+        });
     }
 
     /// Turns the spoken answers on or off (`voice.output`, EF-14), and
@@ -142,18 +175,17 @@ impl Orchestrator {
     /// it (§6.1: speech stops within 100 ms). It stands whatever happens to
     /// the file: a failed record is logged and shown as a notice.
     pub async fn set_voice_output(&self, enabled: bool) {
-        let settings = {
-            let mut shared = self.shared.lock();
-            let in_use = &mut shared.config.settings;
+        let Ok(_) = self.change_settings(|in_use| {
+            self.bus.publish(None, Event::VoiceOutput { enabled });
+            // The same value again changes no setting: no new revision,
+            // which would refuse a settings screen's next save.
+            let changed = in_use.voice_output != enabled;
             in_use.voice_output = enabled;
-            in_use.revision = in_use.revision.wrapping_add(1);
-            in_use.clone()
-        };
-        self.bus.publish(None, Event::VoiceOutput { enabled });
+            Ok::<_, Infallible>(changed)
+        });
         if !enabled {
             self.voice.stop().await;
         }
-        self.bus.publish(None, Event::SettingsChanged { settings });
         self.record_voice_output().await;
     }
 
@@ -162,57 +194,56 @@ impl Orchestrator {
     /// the last record saves the last value, and the file never ends on an
     /// older one.
     async fn record_voice_output(&self) {
-        let mut recorded = self.settings_write.lock().await;
+        let _one_at_a_time = self.settings_write.lock().await;
         let (enabled, language) = {
             let shared = self.shared.lock();
             let in_use = &shared.config.settings;
             (in_use.voice_output, in_use.language)
         };
-        let store = Arc::clone(&self.settings);
-        let saved = tokio::task::spawn_blocking(move || store.save_voice_output(enabled)).await;
-        match saved {
-            Ok(Ok(())) => recorded.voice_output = enabled,
-            Ok(Err(err)) => self.not_recorded(&err.to_string(), language, enabled),
-            Err(err) => self.not_recorded(&err.to_string(), language, enabled),
+        if let Err(failure) = self
+            .save(move |store| store.save_voice_output(enabled))
+            .await
+        {
+            tracing::error!(enabled, error = %failure, "cannot record the voice output");
+            // Never said aloud once the voice is cut.
+            self.bus.notify(
+                NoticeLevel::Warning,
+                voice_not_recorded(language, enabled),
+                Delivery::as_answers(enabled),
+            );
         }
     }
 
-    /// Records the settings in use, as the keys that differ from what the
-    /// file holds; one record at a time, as
-    /// [`record_voice_output`](Self::record_voice_output). A failed record
-    /// is tried again by the next change: the copy of the file stays as it
-    /// was.
+    /// Records the settings in use: the store writes the keys that differ
+    /// from what the file holds, so a failed record is written by the next
+    /// change. One record at a time, as
+    /// [`record_voice_output`](Self::record_voice_output).
     async fn record_settings(&self) {
-        let mut recorded = self.settings_write.lock().await;
+        let _one_at_a_time = self.settings_write.lock().await;
         let settings = self.settings();
-        let store = Arc::clone(&self.settings);
-        let (before, after) = (recorded.clone(), settings.clone());
-        let saved = tokio::task::spawn_blocking(move || store.save_settings(&before, &after)).await;
-        let failure = match saved {
-            Ok(Ok(())) => {
-                *recorded = settings;
-                return;
-            }
-            Ok(Err(err)) => err.to_string(),
-            Err(err) => err.to_string(),
-        };
-        tracing::error!(error = %failure, "cannot record the settings");
-        self.bus.notify(
-            NoticeLevel::Warning,
-            settings_not_recorded(settings.language),
-            Delivery::Shown,
-        );
+        let language = settings.language;
+        if let Err(failure) = self.save(move |store| store.save_settings(&settings)).await {
+            tracing::error!(error = %failure, "cannot record the settings");
+            self.bus.notify(
+                NoticeLevel::Warning,
+                settings_not_recorded(language),
+                Delivery::Shown,
+            );
+        }
     }
 
-    /// Logs and shows a voice output that will not survive a restart; never
-    /// said aloud once the voice is cut.
-    fn not_recorded(&self, failure: &str, language: Lang, enabled: bool) {
-        tracing::error!(enabled, error = %failure, "cannot record the voice output");
-        self.bus.notify(
-            NoticeLevel::Warning,
-            voice_not_recorded(language, enabled),
-            Delivery::as_answers(enabled),
-        );
+    /// Runs `record` on the settings store off the async threads (blocking
+    /// file I/O); the failure, of the record or of its task, as text.
+    pub(super) async fn save(
+        &self,
+        record: impl FnOnce(&dyn SettingsStore) -> Result<(), StoreError> + Send + 'static,
+    ) -> Result<(), String> {
+        let store = Arc::clone(&self.settings);
+        match tokio::task::spawn_blocking(move || record(store.as_ref())).await {
+            Ok(Ok(())) => Ok(()),
+            Ok(Err(err)) => Err(err.to_string()),
+            Err(err) => Err(err.to_string()),
+        }
     }
 
     /// Whether the answers are spoken (EF-14).
@@ -234,6 +265,17 @@ fn voice_not_recorded(lang: Lang, enabled: bool) -> String {
         }
         (Lang::En, true) => "My voice is back on, but I could not save this choice.".to_owned(),
         (Lang::En, false) => "My voice is off, but I could not save this choice.".to_owned(),
+    }
+}
+
+/// The notice of voice settings the voice did not take (a voice it cannot
+/// load): the other settings apply.
+fn voice_refused(lang: Lang) -> String {
+    match lang {
+        Lang::Fr => {
+            "Les réglages sont appliqués, mais la voix n'a pas pu prendre les siens.".to_owned()
+        }
+        Lang::En => "The settings apply, but the voice could not take its own.".to_owned(),
     }
 }
 

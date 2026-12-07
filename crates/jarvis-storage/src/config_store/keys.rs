@@ -13,6 +13,23 @@ pub(super) fn write_keys<'a>(
     keys: impl IntoIterator<Item = &'a str>,
 ) {
     for key in keys {
+        // A table the file holds already (`[settings.voices]`) is edited
+        // key by key: its comments and its layout stay.
+        if let Some(toml::Value::Table(inner)) = next.get(key)
+            && let Some(existing) = table
+                .get_mut(key)
+                .and_then(toml_edit::Item::as_table_like_mut)
+        {
+            let mut inner_keys: Vec<String> = existing
+                .iter()
+                .map(|(inner_key, _)| inner_key.to_owned())
+                .chain(inner.keys().cloned())
+                .collect();
+            inner_keys.sort_unstable();
+            inner_keys.dedup();
+            write_keys(existing, inner, inner_keys.iter().map(String::as_str));
+            continue;
+        }
         match next.get(key) {
             Some(value) => match table.get_mut(key).and_then(|item| item.as_value_mut()) {
                 // Replaced in place: the comment before the key stays.
@@ -91,6 +108,21 @@ mod tests {
         assert_eq!(
             document.to_string(),
             "# head\n[t]\n# about a\na = 10\nb = 2\nd = { fr = \"x\" }\n"
+        );
+    }
+
+    #[test]
+    fn a_table_of_the_file_is_edited_key_by_key() {
+        let mut document: DocumentMut =
+            "[t]\na = 1\n\n[t.voices]\n# my French voice\nfr = \"a\"\nen = \"b\"\n"
+                .parse()
+                .unwrap();
+        let next = table("a = 1\nvoices = { fr = \"c\" }\n");
+        let section = document["t"].as_table_like_mut().unwrap();
+        write_keys(section, &next, ["voices"]);
+        assert_eq!(
+            document.to_string(),
+            "[t]\na = 1\n\n[t.voices]\n# my French voice\nfr = \"c\"\n"
         );
     }
 }

@@ -55,25 +55,25 @@ impl ConfigStore {
     /// Reads the file, applies `change` to its document and writes it back
     /// atomically, one record at a time. A file Jarvis could not start from
     /// is refused, never overwritten.
-    fn record(&self, change: impl FnOnce(&mut DocumentMut)) -> Result<(), StoreError> {
+    fn record(&self, change: impl FnOnce(&mut DocumentMut, &Config)) -> Result<(), StoreError> {
         let _one_at_a_time = self.write.lock();
         let storage_error = |err: StorageError| StoreError::Write(err.to_string());
         // Read once: the text checked is the text edited.
         let text = config::read_text(&self.path)
             .map_err(storage_error)?
             .unwrap_or_default();
-        config::parse_toml::<Config>(&self.path, &text).map_err(storage_error)?;
+        let config = config::parse_toml::<Config>(&self.path, &text).map_err(storage_error)?;
         let mut document: DocumentMut = text.parse().map_err(|err: toml_edit::TomlError| {
             StoreError::Write(format!("{}: {err}", self.path.display()))
         })?;
-        change(&mut document);
+        change(&mut document, &config);
         config::write_text(&self.path, &document.to_string()).map_err(storage_error)
     }
 }
 
 impl ProfileStore for ConfigStore {
     fn save_active(&self, profile: &ModelProfileId) -> Result<(), StoreError> {
-        self.record(|document| {
+        self.record(|document, _| {
             document.insert("activeProfile", toml_edit::value(profile.as_str()));
         })
     }
@@ -81,7 +81,7 @@ impl ProfileStore for ConfigStore {
 
 impl SettingsStore for ConfigStore {
     fn save_voice_output(&self, enabled: bool) -> Result<(), StoreError> {
-        self.record(|document| {
+        self.record(|document, _| {
             if let Some(settings) =
                 table_in(document.as_item_mut(), "settings").and_then(Item::as_table_like_mut)
             {
@@ -91,7 +91,7 @@ impl SettingsStore for ConfigStore {
     }
 
     fn save_shortcut(&self, action: ShortcutAction, keys: &str) -> Result<(), StoreError> {
-        self.record(|document| {
+        self.record(|document, _| {
             if let Some(shortcuts) = table_in(document.as_item_mut(), "settings")
                 .and_then(|settings| table_in(settings, "shortcuts"))
                 .and_then(Item::as_table_like_mut)
@@ -101,31 +101,34 @@ impl SettingsStore for ConfigStore {
         })
     }
 
-    fn save_settings(
-        &self,
-        recorded: &CoreSettings,
-        settings: &CoreSettings,
-    ) -> Result<(), StoreError> {
-        let (before, after) = (toml_table(recorded)?, toml_table(settings)?);
-        let changed: Vec<&str> = keys::changed_keys(&before, &after)
-            .into_iter()
-            .filter(|key| !SETTINGS_NOT_RECORDED.contains(key))
-            .collect();
-        if changed.is_empty() {
-            return Ok(());
-        }
-        self.record(|document| {
+    fn save_settings(&self, settings: &CoreSettings) -> Result<(), StoreError> {
+        let after = toml_table(settings)?;
+        let mut failed = None;
+        self.record(|document, file| {
+            // Compared with the settings the file holds now, its defaults
+            // filled: a key it leaves out is written only when it changes.
+            let before = match toml_table(&file.settings) {
+                Ok(before) => before,
+                Err(err) => {
+                    failed = Some(err);
+                    return;
+                }
+            };
+            let changed = keys::changed_keys(&before, &after)
+                .into_iter()
+                .filter(|key| !SETTINGS_NOT_RECORDED.contains(key));
             if let Some(table) =
                 table_in(document.as_item_mut(), "settings").and_then(Item::as_table_like_mut)
             {
                 keys::write_keys(table, &after, changed);
             }
-        })
+        })?;
+        failed.map_or(Ok(()), Err)
     }
 
     fn save_theme(&self, theme: &Theme) -> Result<(), StoreError> {
         let theme = toml_table(theme)?;
-        self.record(|document| {
+        self.record(|document, _| {
             if let Some(table) =
                 table_in(document.as_item_mut(), "theme").and_then(Item::as_table_like_mut)
             {

@@ -185,11 +185,7 @@ impl SettingsStore for MockSettingsStore {
         })
     }
 
-    fn save_settings(
-        &self,
-        _recorded: &CoreSettings,
-        settings: &CoreSettings,
-    ) -> Result<(), StoreError> {
+    fn save_settings(&self, settings: &CoreSettings) -> Result<(), StoreError> {
         self.record(|| {
             *self.voice_output.lock() = settings.voice_output;
             *self.settings.lock() = Some(settings.clone());

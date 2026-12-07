@@ -37,7 +37,7 @@ fn only_the_changed_keys_are_written_and_the_comments_stay() {
         ..recorded()
     };
 
-    store.save_settings(&recorded(), &settings).unwrap();
+    store.save_settings(&settings).unwrap();
     assert_eq!(
         read(&path),
         "# My Jarvis\n\n[settings]\n# Answers in English.\nlanguage = \"en\"\n\
@@ -62,7 +62,7 @@ fn a_value_set_then_cleared_leaves_the_file_as_it_was() {
         ..recorded()
     };
 
-    store.save_settings(&recorded(), &with).unwrap();
+    store.save_settings(&with).unwrap();
     let text = read(&path);
     assert!(text.contains("inputDevice = \"usb-mic\"\n"), "{text}");
     // A table of the settings is one inline key under `[settings]`.
@@ -74,7 +74,7 @@ fn a_value_set_then_cleared_leaves_the_file_as_it_was() {
 
     // `None` is no key: removed, it reads back as `None`. An empty table
     // stays a key (`voices = {}`).
-    store.save_settings(&with, &recorded()).unwrap();
+    store.save_settings(&recorded()).unwrap();
     assert_eq!(read(&path), format!("{WRITTEN}voices = {{}}\n"));
     assert_eq!(Config::load(&path).unwrap().settings, recorded());
 }
@@ -93,7 +93,7 @@ fn the_revision_and_the_shortcuts_are_never_written_here() {
     settings.revision = 7;
     settings.shortcuts.wake = "Control+KeyJ".into();
 
-    store.save_settings(&recorded(), &settings).unwrap();
+    store.save_settings(&settings).unwrap();
     assert_eq!(read(&path), before, "the keys shortcut.set gave are kept");
 }
 
@@ -131,6 +131,16 @@ fn a_file_without_a_theme_reads_as_the_dark_jarvis_one() {
     std::fs::write(&path, WRITTEN).unwrap();
     assert_eq!(Config::load(&path).unwrap().theme, Theme::default());
     assert_eq!(Theme::default().appearance, Appearance::Dark);
+
+    // A key the table lacks takes its default.
+    std::fs::write(&path, "[theme]\npluginId = \"jarvis.mail\"\n").unwrap();
+    assert_eq!(
+        Config::load(&path).unwrap().theme,
+        Theme {
+            plugin_id: Some(PluginId::new("jarvis.mail")),
+            appearance: Appearance::Dark,
+        }
+    );
 }
 
 #[test]
@@ -143,11 +153,7 @@ fn an_unreadable_file_is_kept_and_the_record_fails() {
         thinking: true,
         ..CoreSettings::default()
     };
-    assert!(
-        store
-            .save_settings(&CoreSettings::default(), &settings)
-            .is_err()
-    );
+    assert!(store.save_settings(&settings).is_err());
     assert!(store.save_theme(&Theme::default()).is_err());
     assert_eq!(read(&path), "settings = [");
 }

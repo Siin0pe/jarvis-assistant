@@ -217,12 +217,15 @@ mod tests {
         store: Arc<MockSettingsStore>,
         sent: Arc<Mutex<Vec<Command>>>,
         /// The keys told to the core's settings.
-        told: Arc<Mutex<Vec<(ShortcutAction, String)>>>,
+        told: Told,
         events: broadcast::Receiver<EventEnvelope>,
     }
 
+    /// The keys told to the core's settings, in order.
+    type Told = Arc<Mutex<Vec<(ShortcutAction, String)>>>;
+
     /// Records what the core's settings are told.
-    fn telling() -> (KeysChanged, Arc<Mutex<Vec<(ShortcutAction, String)>>>) {
+    fn telling() -> (KeysChanged, Told) {
         let told = Arc::new(Mutex::new(Vec::new()));
         let teller = Arc::clone(&told);
         (
