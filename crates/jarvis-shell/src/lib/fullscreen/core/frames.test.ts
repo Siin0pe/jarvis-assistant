@@ -11,6 +11,7 @@ function fakeHost({ hz = 60, lateMs = 0 }: { hz?: number; lateMs?: number } = {}
   let hidden = false;
   let listener: (() => void) | null = null;
   let lastRepaint = 0;
+  let stalledUntil = 0;
   const timers = new Map<number, { at: number; run: () => void }>();
   const frames = new Map<number, (at: number) => void>();
   const host: FrameHost = {
@@ -47,13 +48,17 @@ function fakeHost({ hz = 60, lateMs = 0 }: { hz?: number; lateMs?: number } = {}
         }
         // One repaint every 1/hz s, its frames given the repaint's time.
         const repaint = Math.floor(now / (1_000 / hz));
-        if (repaint !== lastRepaint) {
+        if (repaint !== lastRepaint && now >= stalledUntil) {
           lastRepaint = repaint;
           const due = [...frames.values()];
           frames.clear();
           for (const run of due) run(now);
         }
       }
+    },
+    /** Holds every repaint for `ms`, as a busy main thread does. */
+    stall(ms: number) {
+      stalledUntil = now + ms;
     },
     setHidden(value: boolean) {
       hidden = value;
@@ -154,5 +159,31 @@ describe("runFrames", () => {
     const g = gaps(fakeHost({ hz: 60, lateMs: 12 }), 100, 10_000);
     expect(Math.max(...g)).toBeLessThanOrEqual(101);
     expect(Math.min(...g)).toBeGreaterThanOrEqual(99);
+  });
+
+  it("after a stall, starts the cadence again rather than catch up under the interval (§6.5)", () => {
+    const f = fakeHost({ hz: 60 });
+    const at: number[] = [];
+    let stallMs = 0;
+    runFrames(
+      () => {
+        at.push(f.host.now());
+        // Right after this frame, the main thread holds every repaint.
+        if (stallMs > 0) f.stall(stallMs);
+        stallMs = 0;
+      },
+      FRAME_MS,
+      f.host,
+    );
+    f.advance(1_000);
+    // The next frame, due in 33 ms, comes late by up to one interval and more.
+    for (const late of [8, 20, 25, 30, 40]) {
+      stallMs = FRAME_MS + late;
+      f.advance(1_000);
+    }
+    // Never two frames on neighbouring repaints: at most half a repaint
+    // under the interval, as the repaint after a stall falls off the grid.
+    const g = at.slice(1).map((t, i) => t - at[i]);
+    expect(Math.min(...g)).toBeGreaterThanOrEqual(FRAME_MS - 1_000 / 60 / 2);
   });
 });

@@ -23,7 +23,7 @@ const MIN_REPAINT_MS = 1_000 / 240;
 const DEFAULT_REPAINT_MS = 1_000 / 60;
 
 /** Repaints the timer wakes the loop before a frame is due: room for a late timer. */
-const WAKE_REPAINTS = 3;
+const WAKE_REPAINTS = 2;
 
 /** The browser services the loop needs; tests give fakes. */
 export interface FrameHost {
@@ -77,6 +77,8 @@ export function runFrames(draw: () => boolean | void, intervalMs: number, host: 
     if (frame !== null) host.cancelFrame(frame);
     timer = frame = null;
     lastRepaint = null;
+    // A window shown again may be on another screen.
+    repaint = DEFAULT_REPAINT_MS;
   };
   /** Draws; `false` when `draw` asked to stop, and then nothing is left running. */
   const drawNow = () => {
@@ -92,8 +94,10 @@ export function runFrames(draw: () => boolean | void, intervalMs: number, host: 
     }
     lastRepaint = at;
     if (at >= due - repaint / 2) {
-      // On cadence; a frame missed altogether (a stall) starts it again.
-      due = at - due > interval ? at + interval : due + interval;
+      // On cadence; a frame drawn late (a stall) starts the cadence again
+      // from here, rather than catch up with a gap under the interval (§6.5).
+      const next = due + interval;
+      due = next - at < interval - repaint / 2 ? at + interval : next;
       if (!drawNow()) return;
     }
     schedule();
