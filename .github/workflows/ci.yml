@@ -171,6 +171,10 @@ jobs:
         if: steps.changes.outputs.frontend == 'true'
         run: npm run check
 
+      - name: Test the HUD's design tokens
+        if: steps.changes.outputs.frontend == 'true'
+        run: node --test crates/jarvis-shell/src/lib/design/contrast.test.mjs
+
       - name: Build the HUD
         if: steps.changes.outputs.frontend == 'true'
         run: npm run build
