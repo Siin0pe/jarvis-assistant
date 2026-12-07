@@ -165,11 +165,12 @@ impl PacedDevice {
             }
             true
         };
-        let mut emptied_at = 0;
-        until(&|| self.shared.buffer.lock().is_empty()) && {
-            emptied_at = self.shared.rendered.load(Ordering::Acquire);
-            until(&|| self.shared.rendered.load(Ordering::Acquire) > emptied_at)
+        let rendered = || self.shared.rendered.load(Ordering::Acquire);
+        if !until(&|| self.shared.buffer.lock().is_empty()) {
+            return false;
         }
+        let emptied_at = rendered();
+        until(&|| rendered() > emptied_at)
     }
 
     /// When the last non-zero sample ended, if any sounded yet.
