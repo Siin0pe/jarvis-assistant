@@ -6,8 +6,22 @@
   import { prefersReducedMotion } from "svelte/motion";
   import type { HudStore } from "../stores/hud.svelte";
   import { texts } from "../texts";
-  import { FRAME_MS, followsLevel, frameAt, LOOK, moves, PULSE_GROUP, SPECTRUM_LINES } from "./motion";
-  import { orbState } from "./state";
+  import {
+    advance,
+    fade,
+    FADE_MS,
+    FRAME_MS,
+    followsLevel,
+    frameAt,
+    LOOK,
+    moves,
+    PULSE_GROUP,
+    SPECTRUM_LINES,
+    startSpin,
+    stepMs,
+    type Spin,
+  } from "./motion";
+  import { orbState, type OrbState } from "./state";
 
   let {
     store,
@@ -28,30 +42,59 @@
 
   // The clock's time of the frame drawn; only the frame loop moves it.
   let now = $state(untrack(() => store.clock.now()));
+  // The angles drawn last: the frame loop turns them on from there, so a
+  // change of speed or a jump of the clock never makes the orb jump. None
+  // before the first frame, drawn from the time alone, as a capture.
+  let spin: Spin | undefined;
+  // The state the orb fades from, and how long it has faded (JAR-182).
+  let fadeFrom: OrbState | null = $state(null);
+  let fadedMs = $state(0);
+  let previous = untrack(() => shown);
+
+  // Before the new state is drawn, so its first frame is already faded.
+  $effect.pre(() => {
+    const next = shown;
+    if (next === previous) return;
+    fadeFrom = untrack(() => (still ? null : previous));
+    fadedMs = 0;
+    previous = next;
+  });
 
   $effect(() => {
-    // Nothing to draw anew: hidden, paused, or less motion.
-    if (!visible || !moves(shown, still)) return;
+    // Nothing to draw anew: hidden, or neither moving nor fading.
+    if (!visible || (!moves(shown, still) && fadeFrom === null)) return;
     let last = -Infinity;
     let id = requestAnimationFrame(function tick(at) {
       // A display at 60 Hz or more draws every other frame or fewer.
       if (at - last >= FRAME_MS - 2) {
         last = at;
-        now = store.clock.now();
+        const t = store.clock.now();
+        if (fadeFrom !== null && spin !== undefined) {
+          fadedMs += stepMs(spin.atMs, t);
+          if (fadedMs >= FADE_MS) fadeFrom = null;
+        }
+        spin = spin === undefined ? startSpin(t, shown) : advance(spin, t, shown);
+        now = t;
       }
       id = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(id);
   });
 
-  // Reads only the level the state follows, so another level's change
-  // draws nothing.
-  const level = $derived.by(() => {
-    const follows = followsLevel(shown);
+  /** The level `state` follows, 0 if none. */
+  const levelOf = (state: OrbState): number => {
+    const follows = followsLevel(state);
     return follows === null ? 0 : store.state.levels[follows];
-  });
+  };
 
-  const frame = $derived(frameAt(now, { state: shown, level, still }));
+  // Reads only the levels the states drawn follow, so another level's
+  // change draws nothing.
+  const frame = $derived.by(() => {
+    const to = frameAt(now, { state: shown, level: levelOf(shown), still }, spin);
+    if (fadeFrom === null) return to;
+    const from = frameAt(now, { state: fadeFrom, level: levelOf(fadeFrom), still }, spin);
+    return fade(from, to, fadedMs / FADE_MS);
+  });
 
   /** A point `r` from the centre, at `turn` of a full turn from the top. */
   const at = (turn: number, r: number) => ({
@@ -82,6 +125,7 @@
     viewBox="0 0 80 80"
     aria-hidden="true"
     data-state={shown}
+    style:color={look.color}
     style:transform="scale({frame.scale})"
   >
     <circle cx="40" cy="40" r="39" class="ground" />
@@ -95,7 +139,7 @@
       cy="40"
       r="28"
       fill="none"
-      stroke={look.color}
+      stroke="currentColor"
       stroke-width="2"
       stroke-dasharray="40 16 20 100"
       transform="rotate({frame.arcDeg} 40 40)"
@@ -106,13 +150,13 @@
         y1={r.a.y}
         x2={r.a.x + r.dx * frame.reach}
         y2={r.a.y + r.dy * frame.reach}
-        stroke={look.color}
-        stroke-opacity={look.spectrum * frame.pulse[i % PULSE_GROUP]}
+        stroke="currentColor"
+        stroke-opacity={frame.spectrum * frame.pulse[i % PULSE_GROUP]}
         stroke-width="1.5"
         stroke-linecap="round"
       />
     {/each}
-    <circle cx="40" cy="40" r="10" fill={look.color} fill-opacity={look.core} />
+    <circle cx="40" cy="40" r="10" fill="currentColor" fill-opacity={frame.core} />
   </svg>
   <span class="label" role="status" aria-live="polite">{texts.orb.states[shown]}</span>
 </span>
@@ -126,6 +170,13 @@
   svg {
     display: block;
     overflow: visible;
+    /* A new state's color fades in with its strengths (`FADE_MS`). */
+    transition: color var(--duration-fade) var(--ease-fade);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    svg {
+      transition: none;
+    }
   }
   .ground {
     fill: var(--color-bg);

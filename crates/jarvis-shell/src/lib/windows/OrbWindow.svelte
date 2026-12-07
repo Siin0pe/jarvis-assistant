@@ -7,6 +7,7 @@
   import Approval from "../approval/Approval.svelte";
   import type { Send } from "../bridge/send";
   import NoticeStack from "../notices/NoticeStack.svelte";
+  import Orb from "../orb/Orb.svelte";
   import { bubbleOf } from "../reduced/bubble";
   import StatusBubble from "../reduced/StatusBubble.svelte";
   import type { HudStore } from "../stores/hud.svelte";
@@ -18,6 +19,7 @@
     store = null,
     send,
     fit,
+    visible = true,
   }: {
     /** Brings the main window back. */
     onopen: () => void;
@@ -27,7 +29,12 @@
     send?: Send;
     /** Sizes the window to what it holds; none in a demo, which draws it. */
     fit?: WindowFit;
+    /** `false` while the window is hidden: the orb stops drawing (§6.5). */
+    visible?: boolean;
   } = $props();
+
+  // The orb inside the button's hairline border.
+  const ORB_SIZE = 78;
 
   const bubble = $derived(store === null ? null : bubbleOf(store.state));
   let content: HTMLElement | undefined = $state();
@@ -58,7 +65,12 @@
     <div class="row">
       <StatusBubble {bubble} />
       <button type="button" class="orb" aria-label={texts.nav.openFullscreen} onclick={onopen}>
-        <span class="core" aria-hidden="true"></span>
+        {#if store !== null}
+          <!-- The six states, drawn from the core's events (JAR-146, JAR-182). -->
+          <Orb {store} size={ORB_SIZE} {visible} />
+        {:else}
+          <span class="core" aria-hidden="true"></span>
+        {/if}
       </button>
     </div>
   </div>

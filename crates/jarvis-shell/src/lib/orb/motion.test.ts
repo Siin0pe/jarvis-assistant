@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { followsLevel, frameAt, moves, type OrbInput } from "./motion";
+import { advance, fade, followsLevel, FRAME_MS, frameAt, MAX_STEP_MS, moves, startSpin, type OrbInput } from "./motion";
 import { ORB_STATES, type OrbState } from "./state";
 
 const input = (state: OrbState, more: Partial<OrbInput> = {}): OrbInput => ({
@@ -69,5 +69,56 @@ describe("the orb's frame", () => {
     expect(frameAt(0, input("thinking", { still: true })).arcDeg).not.toBe(
       frameAt(0, input("rest", { still: true })).arcDeg,
     );
+  });
+});
+
+describe("the orb's angles from frame to frame (JAR-182)", () => {
+  it("start where a capture at the same instant draws them", () => {
+    const spin = startSpin(12_345, "thinking");
+    const frame = frameAt(12_345, input("thinking"));
+    expect(spin.ticksDeg).toBeCloseTo(frame.ticksDeg);
+    expect(spin.arcDeg).toBeCloseTo(frame.arcDeg);
+  });
+
+  it("turn on from where they were when the state changes speed", () => {
+    const resting = advance(startSpin(10_000, "rest"), 10_033, "rest");
+    const thinking = advance(resting, 10_066, "thinking");
+    // 33 ms at thinking's speed: 360° / 2.5 s, backwards.
+    expect(thinking.arcDeg - resting.arcDeg).toBeCloseTo(-4.752);
+  });
+
+  it("turn by one frame when the clock jumps, and never back", () => {
+    const spin = startSpin(1_000, "rest");
+    const jumped = advance(spin, 1_765_000_000_000, "rest");
+    expect(jumped.ticksDeg - spin.ticksDeg).toBeCloseTo((FRAME_MS * 360) / 40_000);
+    expect(advance(spin, 1_000 + MAX_STEP_MS, "rest").ticksDeg - spin.ticksDeg).toBeCloseTo(
+      (MAX_STEP_MS * 360) / 40_000,
+    );
+    expect(advance(spin, 500, "rest").ticksDeg).toBe(spin.ticksDeg);
+  });
+
+  it("stay where they were while paused, and the paused frame keeps them", () => {
+    const spin = advance(startSpin(0, "listening"), 5_000, "listening");
+    const paused = advance(spin, 5_100, "paused");
+    expect(paused.arcDeg).toBe(spin.arcDeg);
+    expect(frameAt(5_100, input("paused"), paused).ticksDeg).toBe(spin.ticksDeg);
+  });
+});
+
+describe("the fade from one state to the next (JAR-182)", () => {
+  const rest = frameAt(600, input("rest"));
+  const listening = frameAt(600, input("listening", { level: 100 }));
+
+  it("starts on the old state's look and ends on the new one's", () => {
+    expect(fade(rest, listening, 0).core).toBeCloseTo(rest.core);
+    expect(fade(rest, listening, 0).reach).toBeCloseTo(rest.reach);
+    expect(fade(rest, listening, 1)).toEqual(listening);
+    expect(fade(rest, listening, 7)).toEqual(listening);
+  });
+
+  it("passes through every value in between", () => {
+    const half = fade(rest, listening, 0.5);
+    expect(half.core).toBeCloseTo((rest.core + listening.core) / 2);
+    expect(half.spectrum).toBeCloseTo((rest.spectrum + listening.spectrum) / 2);
   });
 });
