@@ -1,0 +1,229 @@
+//! Jarvis assembled on the real voice models and a [`Room`], with a fake
+//! llama-server, and a recorder of the bus (JAR-139).
+//!
+//! Set before running: `JARVIS_TEST_MODELS`, a models folder as
+//! `jarvis-models fetch` fills it (Silero VAD v6, Nemotron, the voices of
+//! `models.lock`, the wake word's three models); `ORT_DYLIB_PATH`, ONNX
+//! Runtime 1.17 or later for the wake word; `JARVIS_TEST_VOICE_CLIPS`, the
+//! clips of `scripts/voice-chain/clips.py`.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use jarvis_protocol::{Event, EventEnvelope, Lang, ModelHealth, VoiceHealth};
+use jarvis_shell_lib::Jarvis;
+use jarvis_voice::SystemVoice;
+use parking_lot::Mutex;
+use serde::Deserialize;
+use tokio::sync::Notify;
+
+use crate::llama::{Answer, FakeLlama, Setup, setup};
+use crate::room::Room;
+
+/// A path from the environment variable `name`.
+pub fn path_from(name: &str) -> PathBuf {
+    std::env::var_os(name)
+        .map(PathBuf::from)
+        .unwrap_or_else(|| panic!("set {name}: see tests/support/chain.rs"))
+}
+
+/// Jarvis on the room, started: the model and the voice are ready.
+pub struct Chain {
+    pub jarvis: Jarvis,
+    pub room: Arc<Room>,
+    pub bus: Recorder,
+    /// From `start` to both ready.
+    pub start_seconds: f64,
+    _setup: Setup,
+}
+
+/// Assembles Jarvis on the real models of `JARVIS_TEST_MODELS`, the room's
+/// devices and a fake model answering `answer`, then starts it. Panics when
+/// the voice is not ready: the reason is the bug the recette looks for.
+pub async fn start(answer: Answer) -> Chain {
+    let setup = setup();
+    let room = Room::new();
+    let loudspeaker = Arc::clone(&room);
+    let voice = SystemVoice::new(path_from("JARVIS_TEST_MODELS")).with_devices(
+        room.microphone(),
+        Arc::new(move || Ok(loudspeaker.loudspeaker())),
+    );
+    let jarvis = Jarvis::assemble(
+        &setup.data,
+        &setup.program,
+        Arc::new(FakeLlama(answer)),
+        Arc::new(voice),
+    )
+    .expect("Jarvis assembles");
+    let bus = Recorder::start(&jarvis);
+    let started = Instant::now();
+    jarvis.start().await.expect("the fake model starts");
+    let health = bus
+        .wait(started, Duration::from_secs(120), |event| match event {
+            Event::VoiceHealth { health } => Some(health.clone()),
+            _ => None,
+        })
+        .await
+        .expect("no voice.health within 120 s");
+    assert_eq!(health.1, VoiceHealth::Ready, "the voice did not start");
+    bus.wait(started, Duration::from_secs(10), |event| {
+        matches!(
+            event,
+            Event::ModelHealth {
+                health: ModelHealth::Ready
+            }
+        )
+        .then_some(())
+    })
+    .await
+    .expect("the fake model is ready");
+    Chain {
+        start_seconds: started.elapsed().as_secs_f64(),
+        jarvis,
+        room,
+        bus,
+        _setup: setup,
+    }
+}
+
+/// Every event of the bus, with when it came.
+#[derive(Clone)]
+pub struct Recorder {
+    log: Arc<Mutex<Vec<(Instant, EventEnvelope)>>>,
+    changed: Arc<Notify>,
+}
+
+impl Recorder {
+    fn start(jarvis: &Jarvis) -> Self {
+        let recorder = Self {
+            log: Arc::default(),
+            changed: Arc::new(Notify::new()),
+        };
+        let mut events = jarvis.bus().subscribe();
+        let writer = recorder.clone();
+        tokio::spawn(async move {
+            loop {
+                match events.recv().await {
+                    Ok(envelope) => {
+                        writer.log.lock().push((Instant::now(), envelope));
+                        writer.changed.notify_waiters();
+                    }
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(missed)) => {
+                        panic!("the recorder missed {missed} events");
+                    }
+                    Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
+                }
+            }
+        });
+        recorder
+    }
+
+    /// The first event at or after `after` that `wanted` picks, and when it
+    /// came; `None` after `patience`.
+    pub async fn wait<T>(
+        &self,
+        after: Instant,
+        patience: Duration,
+        mut wanted: impl FnMut(&Event) -> Option<T>,
+    ) -> Option<(Instant, T)> {
+        let deadline = tokio::time::Instant::now() + patience;
+        loop {
+            let changed = self.changed.notified();
+            if let Some(found) = self
+                .log
+                .lock()
+                .iter()
+                .filter(|(at, _)| *at >= after)
+                .find_map(|(at, envelope)| wanted(&envelope.event).map(|found| (*at, found)))
+            {
+                return Some(found);
+            }
+            if tokio::time::timeout_at(deadline, changed).await.is_err() {
+                return None;
+            }
+        }
+    }
+
+    /// The events since `after`.
+    pub fn since(&self, after: Instant) -> Vec<(Instant, Event)> {
+        self.log
+            .lock()
+            .iter()
+            .filter(|(at, _)| *at >= after)
+            .map(|(at, envelope)| (*at, envelope.event.clone()))
+            .collect()
+    }
+}
+
+/// One clip of `clips.jsonl`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ClipEntry {
+    pub file: String,
+    pub lang: String,
+    pub kind: String,
+    pub text: String,
+    pub seconds: f64,
+}
+
+/// A clip and its samples.
+#[derive(Debug, Clone)]
+pub struct Clip {
+    pub entry: ClipEntry,
+    pub samples: Vec<f32>,
+}
+
+impl Clip {
+    pub fn lang(&self) -> Lang {
+        if self.entry.lang == "en" {
+            Lang::En
+        } else {
+            Lang::Fr
+        }
+    }
+}
+
+/// The clips of `dir`, in the order of its `clips.jsonl`.
+pub fn clips(dir: &Path) -> Vec<Clip> {
+    std::fs::read_to_string(dir.join("clips.jsonl"))
+        .expect("clips.jsonl")
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .map(|line| {
+            let entry: ClipEntry = serde_json::from_str(line).expect("a clip entry");
+            let samples = jarvis_bench::wav::read(&dir.join(&entry.file)).expect("a 16 kHz clip");
+            Clip { entry, samples }
+        })
+        .collect()
+}
+
+/// The fake model's answer: four sentences in the language the system
+/// prompt asks for, long enough to be stopped while it sounds.
+pub fn answer(request: &str) -> Vec<String> {
+    let sentences: &[&str] = if request.contains("Answer in English") {
+        &[
+            "It is a quarter past ten. ",
+            "The sun is shining over the city this morning. ",
+            "I can also give you tomorrow's weather if you like. ",
+            "Just tell me what you need.",
+        ]
+    } else {
+        &[
+            "Il est dix heures et quart. ",
+            "Le soleil brille sur la ville ce matin. ",
+            "Je peux aussi te donner la météo de demain si tu veux. ",
+            "Dis-moi simplement ce dont tu as besoin.",
+        ]
+    };
+    sentences.iter().map(|&s| s.to_owned()).collect()
+}
+
+/// Seconds from `from` to `to`, negative when `to` came first.
+pub fn seconds(from: Instant, to: Instant) -> f64 {
+    if to >= from {
+        to.duration_since(from).as_secs_f64()
+    } else {
+        -from.duration_since(to).as_secs_f64()
+    }
+}

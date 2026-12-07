@@ -42,6 +42,10 @@ tracing.workspace = true
 
 [dev-dependencies]
 jarvis-protocol = { workspace = true, features = ["mock"] }
+# The recette of the whole voice chain on files (JAR-139): WAV clips, and
+# the word error rate as the recognizer bench counts it.
+jarvis-bench.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["full"] }

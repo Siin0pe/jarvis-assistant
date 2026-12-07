@@ -106,8 +106,8 @@ pub use history::{AudioHistory, HistoryError};
 pub use levels::{InputMeter, LEVELS_INTERVAL, Levels};
 pub use priority::{Priority, PriorityError, Raised, SystemPriority, ThreadPriority, VOICE_NICE};
 pub use service::{
-    ListeningParts, LoadRecognizer, SpeechParts, SystemVoice, VoiceParts, VoiceServiceClient,
-    VoiceStartError, WakeWord,
+    ListeningParts, LoadRecognizer, OpenOutput, SpeechParts, SystemVoice, VoiceParts,
+    VoiceServiceClient, VoiceStartError, WakeWord,
 };
 pub use silero::{SileroVad, SileroVadSettings, VadError};
 pub use speech::{SpeechDetector, SpeechDetectorSettings, SpeechEvent};

@@ -52,7 +52,7 @@ use listening::{Listening, Start};
 pub use ports::{
     ListeningParts, LoadRecognizer, SpeechParts, VoiceParts, VoiceStartError, WakeWord,
 };
-pub use system::SystemVoice;
+pub use system::{OpenOutput, SystemVoice};
 
 /// The voice chain, as the core's `VoiceLink`.
 pub struct VoiceServiceClient {
