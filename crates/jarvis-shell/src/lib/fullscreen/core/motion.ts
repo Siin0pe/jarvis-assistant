@@ -23,7 +23,10 @@ const SPEED_EASE_MS = 400;
 const MAX_STEP_MS = 250;
 /** The voice level follows the core's `voice.level` with this lag. */
 const LEVEL_EASE_MS = 80;
-/** The heart beat while Jarvis speaks: 1.06 times its size at its peak, twice a second (`Orbe.dc.html` `.talk`). */
+/**
+ * The heart beat while Jarvis speaks: 1.06 times its size at its peak, once
+ * a second (`Orbe.dc.html` `.talk`: 0.5 s out, 0.5 s back, `alternate`).
+ */
 const BEAT_PERIOD_MS = 1_000;
 const BEAT_SCALE = 0.06;
 

@@ -30,11 +30,16 @@ const seconds = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 1, maxim
 
 /**
  * During a turn, the first word's latency once the core measured it; else
- * a sentence that says the state.
+ * a sentence that says the state. Jarvis speaking another turn's words
+ * (« répète », a spoken notice) shows no latency: the core measured none.
  */
 export function coreCenter(state: HudState, mode: CoreMode): CoreCenter {
-  const firstWordMs = state.turn?.firstWordMs ?? null;
-  if ((mode === "speaking" || mode === "thinking") && firstWordMs !== null) {
+  const turn = state.turn;
+  const firstWordMs = turn?.firstWordMs ?? null;
+  const ofTheTurn =
+    (mode === "thinking" && turn?.status === "running") ||
+    (mode === "speaking" && turn !== null && state.speechTurn === turn.id);
+  if (ofTheTurn && firstWordMs !== null) {
     return { kind: "latency", seconds: seconds.format(firstWordMs / 1_000) };
   }
   return { kind: "phrase", ...coreTexts[mode] };

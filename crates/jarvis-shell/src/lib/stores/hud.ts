@@ -106,6 +106,11 @@ export interface HudState {
   listen: Since<ListenState> | null;
   /** Whether Jarvis's voice plays. */
   speaking: Since<boolean>;
+  /**
+   * The turn whose words Jarvis says, from `speech.state`'s envelope: not
+   * always the turn shown (« répète », a spoken notice).
+   */
+  speechTurn: TurnId | null;
   /** Sound levels, 0 to 100. */
   levels: { input: number; output: number; atMs: number };
   /** The turn shown. */
@@ -144,6 +149,7 @@ export function initialState(): HudState {
     reloaded: null,
     listen: null,
     speaking: { value: false, sinceMs: 0 },
+    speechTurn: null,
     levels: { input: 0, output: 0, atMs: 0 },
     turn: null,
     notices: [],
@@ -182,6 +188,7 @@ export function apply(state: HudState, envelope: EventEnvelope): void {
       state.listen = { value: event.state, sinceMs: at };
       return;
     case "speech.state":
+      state.speechTurn = envelope.turnId;
       if (state.speaking.value !== event.speaking) {
         state.speaking = { value: event.speaking, sinceMs: at };
       }

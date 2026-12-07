@@ -52,6 +52,13 @@ describe("coreCenter", () => {
     expect(coreCenter(state, coreMode(state))).toMatchObject({ kind: "phrase", title: "Je t'écoute" });
   });
 
+  it("shows no latency while Jarvis says another turn's words", async () => {
+    const state = await stateAt("full_turn");
+    state.speaking = { value: true, sinceMs: 0 };
+    state.speechTurn = "repeat-1";
+    expect(coreCenter(state, coreMode(state))).toMatchObject({ kind: "phrase", title: "Jarvis parle" });
+  });
+
   it("asks for the answer while a card waits", async () => {
     const state = await stateAt("permission_ask", 1_000);
     expect(coreCenter(state, "waiting")).toMatchObject({ kind: "phrase", title: "Jarvis attend ta réponse" });

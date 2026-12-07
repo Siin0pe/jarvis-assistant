@@ -5,6 +5,7 @@
   // store's state (ADR-0005). `frames.ts` paces the frames, `motion.ts`
   // computes them, `paint.ts` draws them on one canvas.
   import { untrack } from "svelte";
+  import { prefersReducedMotion } from "svelte/motion";
   import type { HudStore } from "../../stores/hud.svelte";
   import { coreTexts } from "../../texts";
   import { runFrames } from "./frames";
@@ -17,7 +18,6 @@
   const mode = $derived(coreMode(store.state));
   const center = $derived(coreCenter(store.state, mode));
 
-  const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const scale = typeof devicePixelRatio === "number" ? devicePixelRatio : 1;
 
   let canvas: HTMLCanvasElement | undefined = $state();
@@ -45,11 +45,14 @@
   // Kept across the loop's restarts, so a change of state eases the rings.
   let motion: Motion | null = null;
 
-  // Restarted at each change of state, at that state's pace.
+  // Restarted at each change of state, at that state's pace, and when the
+  // theme or the reduced-motion preference changes.
   $effect(() => {
     const current = mode;
+    const reduced = prefersReducedMotion.current;
+    void store.state.theme;
     if (!canvas) return;
-    // Read once per state: the class on the section sets them.
+    // Read once per run: the class on the section and the theme set them.
     const colors = palette(canvas);
     if (reduced) {
       untrack(() => show(stillFrame(current), colors));

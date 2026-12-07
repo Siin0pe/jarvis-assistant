@@ -312,6 +312,7 @@ pub fn tool_turn() -> Vec<EventEnvelope> {
                 text: "seulement le bassin sportif.".into(),
             },
         )
+        // The turn started as the speech ended: 3,401 ms after both.
         .after(200, Event::TurnFirstWord { after_ms: 3_401 })
         .after(0, Event::SpeechState { speaking: true })
         .after(2_400, Event::SpeechState { speaking: false })

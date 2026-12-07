@@ -7,9 +7,11 @@ function fakeHost() {
   let ids = 0;
   let hidden = false;
   let listener: (() => void) | null = null;
+  let lastRepaint = 0;
   const timers = new Map<number, { at: number; run: () => void }>();
   const frames = new Map<number, () => void>();
   const host: FrameHost = {
+    now: () => now,
     setTimer: (run, ms) => {
       timers.set(++ids, { at: now + ms, run });
       return ids;
@@ -30,7 +32,7 @@ function fakeHost() {
   };
   return {
     host,
-    /** Moves time on by `ms`, running timers due and a repaint every 1/60 s. */
+    /** Moves time on by `ms`, 1 ms at a time, running timers due and a repaint every 1/60 s. */
     advance(ms: number) {
       const end = now + ms;
       for (; now < end; now += 1) {
@@ -40,7 +42,10 @@ function fakeHost() {
             t.run();
           }
         }
-        if (now % 16 === 0) {
+        // A 60 Hz screen: one repaint every 16.7 ms.
+        const repaint = Math.floor(now / (1_000 / 60));
+        if (repaint !== lastRepaint) {
+          lastRepaint = repaint;
           const due = [...frames.values()];
           frames.clear();
           for (const run of due) run();
@@ -63,7 +68,7 @@ describe("runFrames", () => {
     runFrames(() => drawn++, 0, f.host);
     f.advance(1_000);
     expect(drawn).toBeLessThanOrEqual(31);
-    expect(drawn).toBeGreaterThanOrEqual(20);
+    expect(drawn).toBeGreaterThanOrEqual(28);
     expect(FRAME_MS).toBeCloseTo(33.3, 1);
   });
 
@@ -73,7 +78,7 @@ describe("runFrames", () => {
     runFrames(() => drawn++, 100, f.host);
     f.advance(1_000);
     expect(drawn).toBeLessThanOrEqual(11);
-    expect(drawn).toBeGreaterThanOrEqual(8);
+    expect(drawn).toBeGreaterThanOrEqual(10);
   });
 
   it("draws nothing while the window is hidden, and starts again when shown", () => {
