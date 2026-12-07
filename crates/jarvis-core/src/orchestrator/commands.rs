@@ -2,8 +2,9 @@
 //! profiles, listening, the history and the settings (spec §6.7):
 //! `turn.submit`, `turn.interrupt`, `speech.stop`, `voice.output`,
 //! `profile.list`, `profile.select`, `listen.wake`, `listen.pause`,
-//! `listen.stop`, `history.list`, `history.get`, `settings.get`,
-//! `settings.update`, `audio.devices`, `theme.select`.
+//! `listen.stop`, `history.list`, `history.get`, `history.resume`,
+//! `history.delete`, `settings.get`, `settings.update`, `audio.devices`,
+//! `theme.select`.
 
 use jarvis_protocol::{Command, CommandError, CommandOutcome, ModelHealth, UserInput};
 
@@ -97,6 +98,8 @@ impl Orchestrator {
                 devices: self.voice.input_devices().await,
             },
             Command::ThemeSelect { theme } => accepted(self.select_theme(theme).await),
+            Command::HistoryResume { session_id } => self.history_resume(session_id).await,
+            Command::HistoryDelete { session_id } => self.history_delete(session_id).await,
             other => return Err(other),
         };
         Ok(outcome)

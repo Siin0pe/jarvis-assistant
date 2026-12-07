@@ -54,6 +54,15 @@ export class SessionReader {
     else this.session = session;
   }
 
+  /** Shows no conversation: the one shown was deleted, and none is left. */
+  clear(): void {
+    ++this.#opened;
+    this.selected = null;
+    this.session = null;
+    this.failure = null;
+    this.loading = false;
+  }
+
   /** Reads the profiles once; without them a model is named, not placed. */
   async loadProfiles(): Promise<void> {
     try {

@@ -17,12 +17,21 @@
     variant?: ButtonVariant;
     size?: ButtonSize;
     children: Snippet;
+    /** The element, for a caller that moves the focus to it. */
+    ref?: HTMLButtonElement;
   }
 
-  let { variant = "secondary", size = "regular", type = "button", children, ...rest }: Props = $props();
+  let {
+    variant = "secondary",
+    size = "regular",
+    type = "button",
+    children,
+    ref = $bindable(),
+    ...rest
+  }: Props = $props();
 </script>
 
-<button {type} class="button {variant} {size}" {...rest}>
+<button bind:this={ref} {type} class="button {variant} {size}" {...rest}>
   {@render children()}
 </button>
 

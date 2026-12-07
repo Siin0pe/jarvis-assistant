@@ -272,3 +272,35 @@ async fn the_engine_reads_the_past_turns_without_a_copy() {
     ));
     assert_eq!(contexts[2].history[1].input, ask("b"));
 }
+
+#[tokio::test]
+async fn a_resumed_conversation_is_read_by_the_engine_without_a_copy() {
+    let engine = Arc::new(RecordingEngine::default());
+    let (orchestrator, mut events, _history, _sessions) = with_engine(engine.clone());
+    let first = orchestrator.submit(ask("a")).await;
+    until_ended(&mut events, &first).await;
+    let past = orchestrator.session().id;
+    orchestrator.close_session().await;
+    let other = orchestrator.submit(ask("b")).await;
+    until_ended(&mut events, &other).await;
+
+    let resumed = handle(&orchestrator, Command::HistoryResume { session_id: past }).await;
+    assert_eq!(resumed, CommandOutcome::Accepted);
+    for text in ["c", "d"] {
+        let turn_id = orchestrator.submit(ask(text)).await;
+        until_ended(&mut events, &turn_id).await;
+    }
+    let contexts = engine.contexts.lock();
+    let lengths: Vec<_> = contexts.iter().map(|c| c.history.len()).collect();
+    assert_eq!(
+        lengths,
+        [0, 0, 1, 2],
+        "the resumed turns, then the new ones"
+    );
+    assert_eq!(contexts[2].history[0].input, ask("a"));
+    // The resumed turn handed to both turns is one allocation.
+    assert!(Arc::ptr_eq(
+        &contexts[2].history[0],
+        &contexts[3].history[0]
+    ));
+}

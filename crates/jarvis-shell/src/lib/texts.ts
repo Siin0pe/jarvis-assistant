@@ -349,8 +349,19 @@ export const texts = {
     resume: "Reprendre la conversation",
     export: "Exporter",
     delete: "Supprimer",
-    /** Why the three buttons above are off, until the core has them (JAR-157). */
-    actionsMissing: "Jarvis ne sait pas encore reprendre, exporter ni supprimer une conversation.",
+    /** Why « Exporter » is off: its format and place wait for the human's answer (JAR-157). */
+    exportMissing: "L'export n'est pas encore disponible : son format reste à décider.",
+    /** Asked before a conversation is deleted, with its number of exchanges. */
+    deleteConfirm: (turns: number) =>
+      `Supprimer cette conversation et ${turns === 1 ? "son échange" : `ses ${turns} échanges`} ? Ce n'est pas réversible.`,
+    deleteConfirmed: "Supprimer définitivement",
+    cancel: "Annuler",
+    /** Why an action on the conversation failed. */
+    actionFailed: {
+      unknown: "Cette conversation n'existe plus.",
+      unavailable: "L'historique ne peut pas être modifié pour l'instant.",
+      failed: "Jarvis n'a pas pu le faire. Réessaie dans un instant.",
+    } satisfies Record<"unknown" | "unavailable" | "failed", string>,
   },
   settings: {
     functions: "Fonctions",

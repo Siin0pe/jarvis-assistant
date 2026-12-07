@@ -232,6 +232,23 @@ pub enum Command {
         /// The session.
         session_id: SessionId,
     },
+    /// Continue a past conversation (EF-15): the running turn ends, the
+    /// conversation open is closed as `listen.stop` closes it, and
+    /// `session_id` becomes the open one; the next request's turn reads its
+    /// turns as history. The conversation already open is left as it is.
+    #[serde(rename = "history.resume")]
+    HistoryResume {
+        /// The session.
+        session_id: SessionId,
+    },
+    /// Delete a past conversation and its turns (EF-15). The open one is
+    /// closed first, as `listen.stop` closes it; the memory items it taught
+    /// stay, with no source.
+    #[serde(rename = "history.delete")]
+    HistoryDelete {
+        /// The session.
+        session_id: SessionId,
+    },
     /// Read the permission settings.
     #[serde(rename = "permission.settings")]
     PermissionSettings,
@@ -398,9 +415,10 @@ pub enum CommandError {
         /// The session.
         session_id: SessionId,
     },
-    /// The history cannot be read (`history.list`, `history.get`): the
-    /// database failed. The reason is in the log, not here.
-    #[error("the history cannot be read")]
+    /// The history cannot be read or changed (`history.list`,
+    /// `history.get`, `history.resume`, `history.delete`): the database
+    /// failed. The reason is in the log, not here.
+    #[error("the history cannot be read or changed")]
     HistoryUnavailable,
     /// An argument is out of range or the settings break a rule.
     #[error("invalid argument: {reason}")]

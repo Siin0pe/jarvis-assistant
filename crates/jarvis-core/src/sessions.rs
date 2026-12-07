@@ -26,6 +26,21 @@ pub(crate) struct OpenSession {
 }
 
 impl OpenSession {
+    /// The recorded conversation `session`, open again (`history.resume`):
+    /// its turns are moved behind pointers, never copied, and the next turn
+    /// reads them as history.
+    pub(crate) fn resumed(session: Session) -> Self {
+        Self {
+            head: SessionHead {
+                id: session.id,
+                profile: session.profile,
+                created_at_ms: session.created_at_ms,
+                updated_at_ms: session.updated_at_ms,
+            },
+            turns: session.turns.into_iter().map(Arc::new).collect(),
+        }
+    }
+
     /// A new conversation on `profile`, opened at `now_ms`.
     pub(crate) fn new(profile: ModelProfileId, now_ms: u64) -> Self {
         Self {
@@ -149,7 +164,8 @@ impl Snapshot {
     }
 }
 
-/// Records the conversations and reads the history back (EF-15).
+/// Records the conversations, reads the history back and deletes from it
+/// (EF-15).
 ///
 /// A turn is recorded when it ends, and again when its first word is heard
 /// after its end: one turn per write, never the whole session (JAR-9).
@@ -177,15 +193,25 @@ impl std::fmt::Debug for SessionManager {
 
 /// The writes waiting, and whether a task is writing them.
 struct Writes {
+    queue: Mutex<Queue>,
+    /// `true` while no writer runs (a failed write may still wait); changed
+    /// only under `queue`'s lock.
+    idle: watch::Sender<bool>,
+}
+
+/// What the writer has to do, and the sessions being deleted.
+#[derive(Default)]
+struct Queue {
     /// One entry per turn, its turn shared with the session. Not bounded,
     /// on purpose: it grows by one turn per request, at the pace of speech,
     /// and only while the store fails; a turn dropped to bound it would be
     /// lost from the history for good (AGENTS.md, « A background write that
     /// fails is kept for a retry »).
-    waiting: Mutex<VecDeque<(SessionHead, Arc<Turn>)>>,
-    /// `true` while no writer runs (a failed write may still wait); changed
-    /// only under `waiting`'s lock.
-    idle: watch::Sender<bool>,
+    waiting: VecDeque<(SessionHead, Arc<Turn>)>,
+    /// The sessions [`SessionManager::delete`] is deleting: a write of
+    /// theirs that fails meanwhile is dropped, not kept for a retry that
+    /// would record them again. One entry per delete under way.
+    deleting: Vec<SessionId>,
 }
 
 impl SessionManager {
@@ -194,7 +220,7 @@ impl SessionManager {
         Self {
             store,
             writes: Arc::new(Writes {
-                waiting: Mutex::default(),
+                queue: Mutex::default(),
                 idle: watch::Sender::new(true),
             }),
         }
@@ -204,18 +230,22 @@ impl SessionManager {
     /// turn still waiting is replaced, in its place. Must be called inside
     /// the tokio runtime.
     pub(crate) fn record(&self, session: SessionHead, turn: Arc<Turn>) {
-        let mut waiting = self.writes.waiting.lock();
-        match waiting.iter_mut().find(|(_, queued)| queued.id == turn.id) {
+        let mut queue = self.writes.queue.lock();
+        match queue
+            .waiting
+            .iter_mut()
+            .find(|(_, queued)| queued.id == turn.id)
+        {
             Some(queued) => *queued = (session, turn),
-            None => waiting.push_back((session, turn)),
+            None => queue.waiting.push_back((session, turn)),
         }
-        self.start_writer(&waiting);
+        self.start_writer(&queue);
     }
 
-    /// Starts the writer unless one runs or nothing waits; `waiting` is the
-    /// queue, locked.
-    fn start_writer(&self, waiting: &VecDeque<(SessionHead, Arc<Turn>)>) {
-        if *self.writes.idle.borrow() && !waiting.is_empty() {
+    /// Starts the writer unless one runs or nothing waits; `queue` is
+    /// locked.
+    fn start_writer(&self, queue: &Queue) {
+        if *self.writes.idle.borrow() && !queue.waiting.is_empty() {
             self.writes.idle.send_replace(false);
             tokio::spawn(write_all(Arc::clone(&self.store), Arc::clone(&self.writes)));
         }
@@ -226,7 +256,7 @@ impl SessionManager {
     /// the history's reads call it, and so does the end of Jarvis, so the
     /// last answer is not lost. Must be called inside the tokio runtime.
     pub async fn flush(&self) {
-        self.start_writer(&self.writes.waiting.lock());
+        self.start_writer(&self.writes.queue.lock());
         // Waits for idle, which may come later than the writes asked before
         // this call: never sooner.
         let mut idle = self.writes.idle.subscribe();
@@ -272,6 +302,35 @@ impl SessionManager {
         let store = Arc::clone(&self.store);
         read(move || store.load_session(&id)).await
     }
+
+    /// Deletes the recorded session `id` and its turns (`history.delete`);
+    /// `false` when it was never recorded. Its writes still waiting are
+    /// dropped, and the one being written, if any, ends first: no turn of
+    /// it is recorded again after the delete. The caller closes it first
+    /// when it is the open one: a turn recorded later would bring it back.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Write`] when the history cannot be changed.
+    pub async fn delete(&self, id: SessionId) -> Result<bool, StoreError> {
+        {
+            let mut queue = self.writes.queue.lock();
+            queue.waiting.retain(|(session, _)| session.id != id);
+            queue.deleting.push(id.clone());
+        }
+        // The write under way, of this session or another, ends first.
+        self.flush().await;
+        let store = Arc::clone(&self.store);
+        let target = id.clone();
+        let deleted = tokio::task::spawn_blocking(move || store.delete_session(&target))
+            .await
+            .unwrap_or_else(|err| Err(StoreError::Write(err.to_string())));
+        let mut queue = self.writes.queue.lock();
+        if let Some(at) = queue.deleting.iter().position(|deleting| *deleting == id) {
+            queue.deleting.swap_remove(at);
+        }
+        deleted
+    }
 }
 
 /// Writes the waiting turns in order until none is left, then marks the
@@ -279,8 +338,8 @@ impl SessionManager {
 async fn write_all(store: Arc<dyn SessionStore>, writes: Arc<Writes>) {
     loop {
         let (session, turn) = {
-            let mut waiting = writes.waiting.lock();
-            let Some(next) = waiting.pop_front() else {
+            let mut queue = writes.queue.lock();
+            let Some(next) = queue.waiting.pop_front() else {
                 // Under the lock that `record` takes: a turn recorded from
                 // now on starts a new writer.
                 writes.idle.send_replace(true);
@@ -305,10 +364,12 @@ async fn write_all(store: Arc<dyn SessionStore>, writes: Arc<Writes>) {
                     error = %err,
                     "cannot record the turn: tried again at the next record"
                 );
-                let mut waiting = writes.waiting.lock();
-                // A newer version recorded meanwhile replaces this one.
-                if !waiting.iter().any(|(_, queued)| queued.id == turn.id) {
-                    waiting.push_front((session, turn));
+                let mut queue = writes.queue.lock();
+                // A newer version recorded meanwhile replaces this one, and
+                // a session being deleted keeps none.
+                let newer = queue.waiting.iter().any(|(_, queued)| queued.id == turn.id);
+                if !newer && !queue.deleting.contains(&session.id) {
+                    queue.waiting.push_front((session, turn));
                 }
                 // Under the lock that `record` takes, as when none is left.
                 writes.idle.send_replace(true);

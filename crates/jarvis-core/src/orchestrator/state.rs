@@ -4,8 +4,8 @@
 //! that lock, so an older version can never be queued after a newer one.
 
 use jarvis_protocol::{
-    LatencyStats, ModelHealth, ModelProfile, ModelProfileId, TokenUsage, ToolCall, ToolResult,
-    Turn, TurnContext, TurnId, TurnStatus, UserInput,
+    LatencyStats, ModelHealth, ModelProfile, ModelProfileId, Session, TokenUsage, ToolCall,
+    ToolResult, Turn, TurnContext, TurnId, TurnStatus, UserInput,
 };
 use std::sync::Arc;
 
@@ -252,6 +252,15 @@ impl Shared {
         self.session = OpenSession::new(profile.name.clone(), self.clock.now_ms());
         self.heard = None;
         self.measures.context = None;
+    }
+
+    /// Closes the session and opens the recorded `session` again
+    /// (`history.resume`, EF-15): the next request continues it, its turns
+    /// read as history. A first word still due belongs to the closed
+    /// session and is dropped.
+    pub(super) fn resume(&mut self, session: Session) {
+        self.session = OpenSession::resumed(session);
+        self.heard = None;
     }
 
     /// Queues the turn `turn_id` and its session for the store: one

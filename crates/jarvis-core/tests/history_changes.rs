@@ -1,0 +1,311 @@
+//! The history changed (JAR-157, EF-15): `history.resume` continues a past
+//! conversation, the next turn reading its turns; `history.delete` removes
+//! one and its turns from the store, the open one closed first, and never
+//! lets a write still under way record it again.
+
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "test support code outside #[test] functions"
+)]
+
+#[path = "support/fakes.rs"]
+mod fakes;
+#[path = "support/sessions.rs"]
+mod sessions;
+#[path = "support/orchestrator.rs"]
+mod support;
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use fakes::{FakeTools, says};
+use jarvis_protocol::{
+    Command, CommandError, CommandOutcome, EngineEvent, Event, SessionId, TurnStatus,
+};
+use sessions::{handle, turn, with_engine};
+use support::{DrivenEngine, ask, done, setup, until, until_ended};
+
+fn unknown(session_id: &SessionId) -> CommandOutcome {
+    CommandOutcome::Rejected {
+        error: CommandError::UnknownSession {
+            session_id: session_id.clone(),
+        },
+    }
+}
+
+#[tokio::test]
+async fn a_resumed_conversation_is_continued_and_its_next_turn_reads_it() {
+    let mut s = setup(
+        vec![says(&["un"]), says(&["deux"]), says(&["trois"])],
+        FakeTools::new(&[]),
+        false,
+    );
+    turn(&mut s, "a").await;
+    let past = s.orchestrator.session().id;
+    handle(&s.orchestrator, Command::ListenStop).await;
+    turn(&mut s, "b").await;
+    let other = s.orchestrator.session().id;
+
+    assert_eq!(
+        handle(
+            &s.orchestrator,
+            Command::HistoryResume {
+                session_id: past.clone()
+            }
+        )
+        .await,
+        CommandOutcome::Accepted
+    );
+    turn(&mut s, "c").await;
+
+    let open = s.orchestrator.session();
+    assert_eq!(open.id, past);
+    assert_eq!(open.turns.len(), 2);
+    assert_eq!(open.turns[1].output, "trois");
+    // The model read the resumed conversation, not the one left.
+    let request = s.model.requests().pop().unwrap();
+    let texts: Vec<_> = request.messages.iter().map(fakes::text_of).collect();
+    assert!(texts.iter().any(|t| t == "un"), "{texts:?}");
+    assert!(!texts.iter().any(|t| t == "deux"), "{texts:?}");
+    // The new turn went into the recorded conversation, after its first.
+    s.sessions.flush().await;
+    let recorded = s.history.session(&past).unwrap();
+    let outputs: Vec<_> = recorded.turns.iter().map(|t| t.output.as_str()).collect();
+    assert_eq!(outputs, ["un", "trois"]);
+    assert_eq!(s.history.session(&other).unwrap().turns.len(), 1);
+}
+
+#[tokio::test]
+async fn resuming_the_open_conversation_changes_nothing() {
+    let mut s = setup(vec![says(&["un"])], FakeTools::new(&[]), false);
+    turn(&mut s, "a").await;
+    let open = s.orchestrator.session();
+    assert_eq!(
+        handle(
+            &s.orchestrator,
+            Command::HistoryResume {
+                session_id: open.id.clone()
+            }
+        )
+        .await,
+        CommandOutcome::Accepted
+    );
+    assert_eq!(s.orchestrator.session(), open);
+}
+
+#[tokio::test]
+async fn resuming_an_unknown_conversation_leaves_the_running_turn_alone() {
+    let engine = Arc::new(DrivenEngine::default());
+    let (orchestrator, mut events, _history, _sessions) = with_engine(engine.clone());
+    let turn_id = orchestrator.submit(ask("long")).await;
+    let missing = SessionId::new("missing");
+
+    assert_eq!(
+        handle(
+            &orchestrator,
+            Command::HistoryResume {
+                session_id: missing.clone()
+            }
+        )
+        .await,
+        unknown(&missing)
+    );
+    // Checked before any side effect: the turn still runs and ends done.
+    assert_eq!(orchestrator.active_turn(), Some(turn_id.clone()));
+    engine.send(EngineEvent::TextDelta("fin".into()));
+    engine.send(done(TurnStatus::Done));
+    let ended = until_ended(&mut events, &turn_id).await;
+    assert!(matches!(
+        ended.last().unwrap().event,
+        Event::TurnEnded {
+            status: TurnStatus::Done,
+            ..
+        }
+    ));
+}
+
+#[tokio::test]
+async fn resuming_interrupts_the_running_turn_first() {
+    let engine = Arc::new(DrivenEngine::default());
+    let (orchestrator, mut events, history, sessions) = with_engine(engine.clone());
+    let first = orchestrator.submit(ask("a")).await;
+    engine.send(done(TurnStatus::Done));
+    until_ended(&mut events, &first).await;
+    let past = orchestrator.session().id;
+    orchestrator.close_session().await;
+    let running = orchestrator.submit(ask("long")).await;
+    engine.send(EngineEvent::TextDelta("début".into()));
+    until(&mut events, |e| matches!(e.event, Event::TurnDelta { .. })).await;
+
+    assert_eq!(
+        handle(
+            &orchestrator,
+            Command::HistoryResume {
+                session_id: past.clone()
+            }
+        )
+        .await,
+        CommandOutcome::Accepted
+    );
+    let ended = until_ended(&mut events, &running).await;
+    assert!(matches!(
+        ended.last().unwrap().event,
+        Event::TurnEnded {
+            status: TurnStatus::Interrupted,
+            ..
+        }
+    ));
+    assert_eq!(orchestrator.session().id, past);
+    assert_eq!(orchestrator.active_turn(), None);
+    // The interrupted turn stays in the conversation it belonged to.
+    sessions.flush().await;
+    assert_eq!(history.sessions().len(), 2);
+}
+
+#[tokio::test]
+async fn a_deleted_conversation_leaves_the_store_with_its_turns() {
+    let mut s = setup(
+        vec![says(&["un"]), says(&["deux"])],
+        FakeTools::new(&[]),
+        false,
+    );
+    turn(&mut s, "a").await;
+    let gone = s.orchestrator.session().id;
+    handle(&s.orchestrator, Command::ListenStop).await;
+    turn(&mut s, "b").await;
+    let open = s.orchestrator.session();
+
+    assert_eq!(
+        handle(
+            &s.orchestrator,
+            Command::HistoryDelete {
+                session_id: gone.clone()
+            }
+        )
+        .await,
+        CommandOutcome::Accepted
+    );
+    assert_eq!(s.history.session(&gone), None);
+    assert_eq!(
+        handle(
+            &s.orchestrator,
+            Command::HistoryGet {
+                session_id: gone.clone()
+            }
+        )
+        .await,
+        unknown(&gone)
+    );
+    assert_eq!(
+        handle(
+            &s.orchestrator,
+            Command::HistoryDelete {
+                session_id: gone.clone()
+            }
+        )
+        .await,
+        unknown(&gone),
+        "already deleted"
+    );
+    // The conversation in progress is untouched.
+    assert_eq!(s.orchestrator.session(), open);
+}
+
+#[tokio::test]
+async fn deleting_the_open_conversation_closes_it_first() {
+    let mut s = setup(
+        vec![says(&["un"]), says(&["deux"])],
+        FakeTools::new(&[]),
+        false,
+    );
+    turn(&mut s, "a").await;
+    let open = s.orchestrator.session().id;
+
+    assert_eq!(
+        handle(
+            &s.orchestrator,
+            Command::HistoryDelete {
+                session_id: open.clone()
+            }
+        )
+        .await,
+        CommandOutcome::Accepted
+    );
+    assert_ne!(s.orchestrator.session().id, open);
+    turn(&mut s, "b").await;
+    s.sessions.flush().await;
+    assert_eq!(s.history.session(&open), None, "never recorded again");
+    let request = s.model.requests().pop().unwrap();
+    assert!(
+        !request.messages.iter().any(|m| fakes::text_of(m) == "un"),
+        "the next request starts a new conversation"
+    );
+}
+
+#[tokio::test]
+async fn an_empty_open_conversation_is_unknown_to_delete() {
+    let s = setup(Vec::new(), FakeTools::new(&[]), false);
+    let open = s.orchestrator.session().id;
+    assert_eq!(
+        handle(
+            &s.orchestrator,
+            Command::HistoryDelete {
+                session_id: open.clone()
+            }
+        )
+        .await,
+        unknown(&open)
+    );
+    assert_eq!(s.orchestrator.session().id, open);
+}
+
+#[tokio::test]
+async fn a_conversation_deleted_while_its_record_is_written_stays_deleted() {
+    let mut s = setup(vec![says(&["un"])], FakeTools::new(&[]), false);
+    let release = s.history.hold_next_save();
+    turn(&mut s, "a").await;
+    let gone = s.orchestrator.session().id;
+    handle(&s.orchestrator, Command::ListenStop).await;
+    let orchestrator = Arc::clone(&s.orchestrator);
+    let target = gone.clone();
+    let delete = tokio::spawn(async move {
+        handle(&orchestrator, Command::HistoryDelete { session_id: target }).await
+    });
+    // The delete is asked while the turn's record is held, as on a slow disk.
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    release.send(()).unwrap();
+
+    assert_eq!(delete.await.unwrap(), CommandOutcome::Accepted);
+    s.sessions.flush().await;
+    assert_eq!(s.history.session(&gone), None);
+}
+
+#[tokio::test]
+async fn a_history_that_cannot_be_changed_is_refused_without_its_reason() {
+    let mut s = setup(vec![says(&["un"])], FakeTools::new(&[]), false);
+    turn(&mut s, "a").await;
+    s.sessions.flush().await;
+    let past = s.orchestrator.session().id;
+    handle(&s.orchestrator, Command::ListenStop).await;
+    s.history.fail(true);
+    let unavailable = CommandOutcome::Rejected {
+        error: CommandError::HistoryUnavailable,
+    };
+    assert_eq!(
+        handle(
+            &s.orchestrator,
+            Command::HistoryDelete {
+                session_id: past.clone()
+            }
+        )
+        .await,
+        unavailable
+    );
+    let open = s.orchestrator.session().id;
+    assert_eq!(
+        handle(&s.orchestrator, Command::HistoryResume { session_id: past }).await,
+        unavailable
+    );
+    assert_eq!(s.orchestrator.session().id, open, "nothing was resumed");
+}

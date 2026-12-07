@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 // The history screen against the demo's recorded history: the days, the
 // first conversation open, the search and its scope, the empty and
-// unreadable states, and the buttons that wait for the core.
+// unreadable states, and what is done to a conversation: resumed, deleted
+// after a second press, its export off until its format is decided.
 import { flushSync } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
@@ -30,9 +31,10 @@ async function screen(name: string, wrap: (send: Send) => Send = (send) => send)
     sent.push(command);
     return answer(command);
   };
-  const root = render(History, { nav: historyNav(), send, clock });
+  const nav = historyNav();
+  const root = render(History, { nav, send, clock });
   await settle();
-  return { root, sent, nowMs: set.nowMs };
+  return { root, sent, nav, nowMs: set.nowMs };
 }
 
 async function settle() {
@@ -158,16 +160,93 @@ describe("History", () => {
     expect(sent.filter((c) => c.type === "history.list")).toHaveLength(count + 1);
   });
 
-  it("shows « Reprendre », « Exporter » and « Supprimer » off, with the reason", async () => {
+  /** The buttons under the open conversation, by their text. */
+  function button(root: HTMLElement, text: string): HTMLButtonElement {
+    const found = [...root.querySelectorAll<HTMLButtonElement>("footer button")].find(
+      (b) => b.textContent?.trim() === text,
+    );
+    if (found === undefined) throw new Error(`no button ${text}`);
+    return found;
+  }
+
+  /** The conversation open, by its id in the list. */
+  const openId = (root: HTMLElement) =>
+    find(root, "[data-history-list] button[aria-current]").closest("li")?.dataset.sessionId;
+
+  it("resumes the open conversation and shows the full screen", async () => {
+    const { root, sent, nav } = await screen("history");
+    const open = sent.find((c) => c.type === "history.get");
+    button(root, "Reprendre la conversation").click();
+    await settle();
+    expect(sent.at(-1)).toEqual({ type: "history.resume", sessionId: open?.type === "history.get" && open.sessionId });
+    expect(nav.screen).toEqual({ name: "fullscreen" });
+  });
+
+  it("stays on the history and says why when the core refuses to resume", async () => {
+    const { root, nav } = await screen("history", (send) => async (command) =>
+      command.type === "history.resume"
+        ? { status: "rejected", error: { code: "history_unavailable" } }
+        : await send(command),
+    );
+    button(root, "Reprendre la conversation").click();
+    await settle();
+    expect(nav.screen).toEqual({ name: "history" });
+    expect(find(root, "footer [role=alert]").textContent).toBe("L'historique ne peut pas être modifié pour l'instant.");
+  });
+
+  it("shows « Exporter » off, with the reason", async () => {
     const { root } = await screen("history");
-    const buttons = [...root.querySelectorAll<HTMLButtonElement>("footer button")];
-    expect(buttons.map((b) => [b.textContent?.trim(), b.disabled])).toEqual([
-      ["Reprendre la conversation", true],
-      ["Exporter", true],
-      ["Supprimer", true],
-    ]);
-    const reason = document.getElementById(buttons[0].getAttribute("aria-describedby") ?? "");
-    expect(reason?.textContent).toBe("Jarvis ne sait pas encore reprendre, exporter ni supprimer une conversation.");
+    const exporter = button(root, "Exporter");
+    expect(exporter.disabled).toBe(true);
+    const reason = document.getElementById(exporter.getAttribute("aria-describedby") ?? "");
+    expect(reason?.textContent).toBe("L'export n'est pas encore disponible : son format reste à décider.");
+    expect(button(root, "Reprendre la conversation").disabled).toBe(false);
+    expect(button(root, "Supprimer").disabled).toBe(false);
+  });
+
+  it("asks before deleting, and « Annuler » keeps the conversation", async () => {
+    const { root, sent } = await screen("history");
+    button(root, "Supprimer").click();
+    await settle();
+    expect(find(root, "footer [role=group] p").textContent).toBe(
+      "Supprimer cette conversation et son échange ? Ce n'est pas réversible.",
+    );
+    expect(document.activeElement?.textContent?.trim()).toBe("Annuler");
+    button(root, "Annuler").click();
+    await settle();
+    expect(sent.some((c) => c.type === "history.delete")).toBe(false);
+    expect(document.activeElement?.textContent?.trim()).toBe("Supprimer");
+  });
+
+  it("deletes once confirmed, and opens the next conversation", async () => {
+    const { root, sent } = await screen("history");
+    const rows = () => root.querySelectorAll("[data-history-list] li[data-session-id]").length;
+    const before = rows();
+    const deleted = openId(root);
+    button(root, "Supprimer").click();
+    await settle();
+    button(root, "Supprimer définitivement").click();
+    await settle();
+    expect(sent.filter((c) => c.type === "history.delete")).toEqual([{ type: "history.delete", sessionId: deleted }]);
+    expect(rows()).toBe(before - 1);
+    expect(root.querySelector(`[data-session-id="${deleted}"]`)).toBeNull();
+    expect(openId(root)).not.toBe(deleted);
+    expect(sent.at(-1)?.type).toBe("history.get");
+  });
+
+  it("keeps the conversation and says why when the core refuses to delete", async () => {
+    const { root } = await screen("history", (send) => async (command) =>
+      command.type === "history.delete"
+        ? { status: "rejected", error: { code: "unknown_session", sessionId: command.sessionId } }
+        : await send(command),
+    );
+    const kept = openId(root);
+    button(root, "Supprimer").click();
+    await settle();
+    button(root, "Supprimer définitivement").click();
+    await settle();
+    expect(openId(root)).toBe(kept);
+    expect(find(root, "footer [role=alert]").textContent).toBe("Cette conversation n'existe plus.");
   });
 
   it("never renders an answer as HTML", async () => {

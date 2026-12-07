@@ -1,6 +1,7 @@
 //! The session's commands (EF-15, EF-26, EF-27): ending the conversation
-//! (`listen.stop`, « au revoir »), and reading the history
-//! (`history.list`, `history.get`). A pause (`listen.pause`, « pause »)
+//! (`listen.stop`, « au revoir »), reading the history (`history.list`,
+//! `history.get`), continuing a past conversation (`history.resume`) and
+//! deleting one (`history.delete`). A pause (`listen.pause`, « pause »)
 //! keeps the session as it is: the wake that resumes it continues it, so it
 //! needs nothing here.
 
@@ -31,6 +32,56 @@ impl Orchestrator {
         }
         let profile = self.profiles.active();
         self.shared.lock().close(&profile);
+    }
+
+    /// Continues a past conversation (`history.resume`, EF-15). It is read
+    /// first, so an unknown one or a failed read leaves the conversation in
+    /// progress untouched; then the running turn ends, the open session
+    /// closes as `listen.stop` closes it, and the recorded one opens: the
+    /// next request's turn reads its turns as history, shared, not copied.
+    /// The open session asked again is left as it is.
+    pub(super) async fn history_resume(&self, session_id: SessionId) -> CommandOutcome {
+        if self.shared.lock().session.id() == &session_id {
+            return CommandOutcome::Accepted;
+        }
+        let session = match self.sessions.load(session_id.clone()).await {
+            Ok(Some(session)) => session,
+            Ok(None) => {
+                return CommandOutcome::Rejected {
+                    error: CommandError::UnknownSession { session_id },
+                };
+            }
+            Err(err) => return unavailable(&err),
+        };
+        // Held while the session changes, as `close_session` holds it.
+        let mut running = self.running.lock().await;
+        match running.take() {
+            Some(current) => self.stop(current).await,
+            None => self.voice.stop().await,
+        }
+        self.shared.lock().resume(session);
+        CommandOutcome::Accepted
+    }
+
+    /// Deletes a conversation and its turns (`history.delete`, EF-15). The
+    /// open one, once it has a turn, is closed first as `listen.stop`
+    /// closes it, so no later turn records it again; an empty open one was
+    /// never recorded and is unknown, as any session never recorded.
+    pub(super) async fn history_delete(&self, session_id: SessionId) -> CommandOutcome {
+        let open = {
+            let shared = self.shared.lock();
+            shared.session.id() == &session_id && !shared.session.is_empty()
+        };
+        if open {
+            self.close_session().await;
+        }
+        match self.sessions.delete(session_id.clone()).await {
+            Ok(true) => CommandOutcome::Accepted,
+            Ok(false) => CommandOutcome::Rejected {
+                error: CommandError::UnknownSession { session_id },
+            },
+            Err(err) => unavailable(&err),
+        }
     }
 
     /// One page of the history (`history.list`, EF-15).
@@ -71,9 +122,10 @@ impl Orchestrator {
     }
 }
 
-/// The history could not be read: logged, and refused without the reason.
+/// The history could not be read or changed: logged, and refused without
+/// the reason.
 fn unavailable(err: &StoreError) -> CommandOutcome {
-    tracing::error!(error = %err, "cannot read the history");
+    tracing::error!(error = %err, "cannot read or change the history");
     CommandOutcome::Rejected {
         error: CommandError::HistoryUnavailable,
     }

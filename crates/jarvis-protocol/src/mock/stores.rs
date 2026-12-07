@@ -288,6 +288,11 @@ impl SessionStore for MockSessionStore {
         Ok(self.session(id))
     }
 
+    fn delete_session(&self, id: &SessionId) -> Result<bool, StoreError> {
+        self.check(StoreError::Write)?;
+        Ok(self.sessions.lock().remove(id).is_some())
+    }
+
     /// Lists as `jarvis-storage` does: newest activity first, then by
     /// identifier, a page starting after its cursor's pair (keyset paging,
     /// whether that session still exists or not); the query searched in

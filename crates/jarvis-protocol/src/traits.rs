@@ -428,8 +428,9 @@ pub trait PluginStore: Send + Sync {
 }
 
 /// Where the core's `SessionManager` (JAR-9) keeps the conversations
-/// (`jarvis.db`, ADR-0012), and reads them back for `history.list` and
-/// `history.get` (EF-15). Implemented by `jarvis-storage`.
+/// (`jarvis.db`, ADR-0012), reads them back for `history.list`,
+/// `history.get` and `history.resume`, and deletes them for
+/// `history.delete` (EF-15). Implemented by `jarvis-storage`.
 ///
 /// Blocking SQLite I/O: an async caller runs it on a blocking thread.
 pub trait SessionStore: Send + Sync {
@@ -461,6 +462,14 @@ pub trait SessionStore: Send + Sync {
     /// [`StoreError::Read`] when the database cannot be read, or holds a
     /// value Jarvis cannot read.
     fn list_sessions(&self, query: &HistoryQuery<'_>) -> Result<HistoryPage, StoreError>;
+
+    /// Deletes the session `id` and its turns; the memory items it taught
+    /// lose their source and stay. `false` when it was never recorded.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Write`] when the database cannot be written.
+    fn delete_session(&self, id: &SessionId) -> Result<bool, StoreError>;
 }
 
 /// Errors of a [`ProfileStore`], a [`SettingsStore`], a [`PermissionStore`]

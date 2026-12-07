@@ -1,7 +1,8 @@
 //! [`HistoryStore`]: the conversations in `jarvis.db`, behind the
 //! protocol's [`SessionStore`] port, for the core's `SessionManager`
 //! (JAR-9): each turn recorded as it ends, and the history read back for
-//! `history.list` and `history.get` (EF-15).
+//! `history.list` and `history.get`, and deleted for `history.delete`
+//! (EF-15).
 
 use std::path::Path;
 
@@ -65,6 +66,13 @@ impl SessionStore for HistoryStore {
             .list_sessions(query)
             .map_err(|err| StoreError::Read(err.to_string()))
     }
+
+    fn delete_session(&self, id: &SessionId) -> std::result::Result<bool, StoreError> {
+        self.db
+            .lock()
+            .delete_session(id)
+            .map_err(|err| StoreError::Write(err.to_string()))
+    }
 }
 
 #[cfg(test)]
@@ -105,5 +113,9 @@ mod tests {
         assert_eq!(page.sessions[0].preview, "bonjour");
         assert_eq!(page.next, None);
         assert_eq!(store.load_session(&SessionId::new("none")).unwrap(), None);
+
+        assert!(store.delete_session(&head.id).unwrap());
+        assert_eq!(store.load_session(&head.id).unwrap(), None);
+        assert!(!store.delete_session(&head.id).unwrap());
     }
 }
