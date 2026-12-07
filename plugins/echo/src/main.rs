@@ -126,10 +126,10 @@ impl ServerHandler for Echo {
         match request.name.as_ref() {
             "echo.say" => Ok(answer(text(&request)?)),
             "echo.turn" => {
-                let turn = request
+                // rmcp moves the request's `_meta` into its context.
+                let turn = context
                     .meta
-                    .as_ref()
-                    .and_then(|meta| meta.0.0.get(MCP_META_TURN_ID))
+                    .get(MCP_META_TURN_ID)
                     .and_then(Value::as_str)
                     .unwrap_or("none")
                     .to_owned();
