@@ -1,6 +1,11 @@
 //! The plugin host's MCP client (`jarvis-plugins`) against this test plugin,
 //! started as a real child process (JAR-7).
 
+#![allow(
+    clippy::expect_used,
+    reason = "test support code outside #[test] functions"
+)]
+
 use std::time::Duration;
 
 use jarvis_plugins::StdioLauncher;
@@ -120,11 +125,8 @@ async fn lists_its_tools_and_answers_with_the_turn_id() {
 async fn a_cancelled_call_returns_at_once_and_tells_the_server() {
     let (session, mut notices) = start().await;
     let cancel = CancellationToken::new();
-    let waiting = session.call(
-        &TurnId::new("t-7"),
-        &call("echo.wait", json!({})),
-        cancel.clone(),
-    );
+    let (turn_id, wait) = (TurnId::new("t-7"), call("echo.wait", json!({})));
+    let waiting = session.call(&turn_id, &wait, cancel.clone());
     let canceller = async {
         tokio::time::sleep(Duration::from_millis(200)).await;
         cancel.cancel();

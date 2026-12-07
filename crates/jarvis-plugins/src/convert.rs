@@ -15,7 +15,7 @@ pub(crate) fn tool_spec(tool: Tool) -> ToolSpec {
         name: tool.name.into_owned(),
         description: tool
             .description
-            .map(|text| text.into_owned())
+            .map(std::borrow::Cow::into_owned)
             .unwrap_or_default(),
         input_schema: Value::Object((*tool.input_schema).clone()),
     }
@@ -61,6 +61,8 @@ pub(crate) fn tool_result(call_id: &ToolCallId, result: CallToolResult) -> ToolR
             ContentBlock::Audio(_) => unsupported("audio"),
             ContentBlock::Resource(_) => unsupported("an embedded resource"),
             ContentBlock::ResourceLink(_) => unsupported("a resource link"),
+            // A kind a later MCP revision adds (`ContentBlock` is non-exhaustive).
+            _ => unsupported("content of an unknown kind"),
         })
         .collect();
     ToolResult {

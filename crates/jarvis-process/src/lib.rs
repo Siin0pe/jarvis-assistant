@@ -130,7 +130,7 @@ impl fmt::Debug for ProcessExit {
 
 /// A running child process.
 pub struct Child {
-    child: Box<dyn ChildWrapper>,
+    process: Box<dyn ChildWrapper>,
     /// Reads the error output; its result is the last error line.
     stderr: Option<JoinHandle<Option<String>>>,
     /// Whether the rest of the group was killed after the leader was reaped:
@@ -183,7 +183,7 @@ impl Child {
             .take()
             .map(|stderr| tokio::spawn(drain(stderr)));
         Ok(Self {
-            child,
+            process: child,
             stderr,
             #[cfg(unix)]
             group_killed: false,
@@ -191,18 +191,19 @@ impl Child {
     }
 
     /// The process's id, until it is reaped.
+    #[must_use]
     pub fn id(&self) -> Option<u32> {
-        self.child.id()
+        self.process.id()
     }
 
     /// The standard input, once, with [`Pipes::Stdio`].
     pub fn take_stdin(&mut self) -> Option<ChildStdin> {
-        self.child.stdin().take()
+        self.process.stdin().take()
     }
 
     /// The standard output, once, with [`Pipes::Stdio`].
     pub fn take_stdout(&mut self) -> Option<ChildStdout> {
-        self.child.stdout().take()
+        self.process.stdout().take()
     }
 
     /// Waits until the process exits and says how it ended: its status for
@@ -243,9 +244,9 @@ impl Child {
     pub async fn kill(&mut self) -> io::Result<()> {
         // A group already ending is not an error: it is still waited for.
         #[cfg(unix)]
-        unix::kill_group(self.child.as_mut())?;
+        unix::kill_group(self.process.as_mut())?;
         #[cfg(not(unix))]
-        self.child.start_kill()?;
+        self.process.start_kill()?;
         self.reap().await.map(drop)
     }
 
@@ -255,11 +256,11 @@ impl Child {
     /// Cancel safe, as the child's wait: tokio's `Child::wait` is, and
     /// `process-wrap`'s job wait lets go of the job when dropped.
     async fn reap(&mut self) -> io::Result<ExitStatus> {
-        let status = self.child.wait().await;
+        let status = self.process.wait().await;
         #[cfg(unix)]
         if !self.group_killed {
             self.group_killed = true;
-            if let Err(err) = unix::kill_group_after_exit(self.child.as_mut()) {
+            if let Err(err) = unix::kill_group_after_exit(self.process.as_mut()) {
                 tracing::warn!(error = %err, "could not kill what the child started");
             }
         }
@@ -284,7 +285,7 @@ async fn drain(output: impl AsyncRead + Unpin) -> Option<String> {
 impl fmt::Debug for Child {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Child")
-            .field("pid", &self.child.id())
+            .field("pid", &self.process.id())
             .finish_non_exhaustive()
     }
 }
@@ -293,7 +294,7 @@ impl fmt::Debug for Child {
 impl Drop for Child {
     /// tokio's `kill_on_drop` only kills the process: kill its whole group.
     fn drop(&mut self) {
-        if let Err(err) = unix::kill_group(self.child.as_mut()) {
+        if let Err(err) = unix::kill_group(self.process.as_mut()) {
             tracing::debug!(error = %err, "child group already gone");
         }
     }
