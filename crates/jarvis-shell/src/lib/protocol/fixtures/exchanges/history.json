@@ -632,6 +632,15 @@
     },
     {
       "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-00"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
         "type": "history.get",
         "sessionId": "demo-session-00"
       },
@@ -724,6 +733,15 @@
     },
     {
       "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-01"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
         "type": "history.get",
         "sessionId": "demo-session-01"
       },
@@ -778,6 +796,15 @@
     },
     {
       "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-02"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
         "type": "history.get",
         "sessionId": "demo-session-02"
       },
@@ -807,6 +834,15 @@
           "createdAtMs": 1796574000000,
           "updatedAtMs": 1796574004000
         }
+      }
+    },
+    {
+      "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-03"
+      },
+      "outcome": {
+        "status": "accepted"
       }
     },
     {
@@ -844,6 +880,15 @@
     },
     {
       "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-04"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
         "type": "history.get",
         "sessionId": "demo-session-04"
       },
@@ -873,6 +918,15 @@
           "createdAtMs": 1796544900000,
           "updatedAtMs": 1796544904000
         }
+      }
+    },
+    {
+      "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-05"
+      },
+      "outcome": {
+        "status": "accepted"
       }
     },
     {
@@ -910,6 +964,15 @@
     },
     {
       "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-06"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
         "type": "history.get",
         "sessionId": "demo-session-06"
       },
@@ -939,6 +1002,15 @@
           "createdAtMs": 1796482920000,
           "updatedAtMs": 1796482924000
         }
+      }
+    },
+    {
+      "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-07"
+      },
+      "outcome": {
+        "status": "accepted"
       }
     },
     {
@@ -976,6 +1048,15 @@
     },
     {
       "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-08"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
         "type": "history.get",
         "sessionId": "demo-session-08"
       },
@@ -1009,6 +1090,15 @@
     },
     {
       "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-09"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
         "type": "history.get",
         "sessionId": "demo-session-09"
       },
@@ -1038,6 +1128,15 @@
           "createdAtMs": 1796392080000,
           "updatedAtMs": 1796392084000
         }
+      }
+    },
+    {
+      "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-10"
+      },
+      "outcome": {
+        "status": "accepted"
       }
     },
     {
@@ -1096,6 +1195,15 @@
     },
     {
       "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-11"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
         "type": "history.get",
         "sessionId": "demo-session-11"
       },
@@ -1125,6 +1233,15 @@
           "createdAtMs": 1796322420000,
           "updatedAtMs": 1796322424000
         }
+      }
+    },
+    {
+      "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-12"
+      },
+      "outcome": {
+        "status": "accepted"
       }
     },
     {
@@ -1162,6 +1279,15 @@
     },
     {
       "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-13"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
         "type": "history.get",
         "sessionId": "demo-session-13"
       },
@@ -1191,6 +1317,15 @@
           "createdAtMs": 1796238180000,
           "updatedAtMs": 1796238184000
         }
+      }
+    },
+    {
+      "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-14"
+      },
+      "outcome": {
+        "status": "accepted"
       }
     },
     {
@@ -1228,6 +1363,15 @@
     },
     {
       "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-15"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
         "type": "history.get",
         "sessionId": "demo-session-15"
       },
@@ -1257,6 +1401,15 @@
           "createdAtMs": 1796143860000,
           "updatedAtMs": 1796143864000
         }
+      }
+    },
+    {
+      "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-16"
+      },
+      "outcome": {
+        "status": "accepted"
       }
     },
     {
@@ -1294,6 +1447,15 @@
     },
     {
       "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-17"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
         "type": "history.get",
         "sessionId": "demo-session-17"
       },
@@ -1323,6 +1485,15 @@
           "createdAtMs": 1796058540000,
           "updatedAtMs": 1796058544000
         }
+      }
+    },
+    {
+      "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-18"
+      },
+      "outcome": {
+        "status": "accepted"
       }
     },
     {
@@ -1360,6 +1531,15 @@
     },
     {
       "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-19"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
         "type": "history.get",
         "sessionId": "demo-session-19"
       },
@@ -1389,6 +1569,15 @@
           "createdAtMs": 1795966200000,
           "updatedAtMs": 1795966204000
         }
+      }
+    },
+    {
+      "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-20"
+      },
+      "outcome": {
+        "status": "accepted"
       }
     },
     {
@@ -1426,6 +1615,15 @@
     },
     {
       "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-21"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
         "type": "history.get",
         "sessionId": "demo-session-21"
       },
@@ -1455,6 +1653,15 @@
           "createdAtMs": 1795889640000,
           "updatedAtMs": 1795889644000
         }
+      }
+    },
+    {
+      "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-22"
+      },
+      "outcome": {
+        "status": "accepted"
       }
     },
     {
@@ -1492,6 +1699,15 @@
     },
     {
       "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-23"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
         "type": "history.get",
         "sessionId": "demo-session-23"
       },
@@ -1521,6 +1737,15 @@
           "createdAtMs": 1795795380000,
           "updatedAtMs": 1795795384000
         }
+      }
+    },
+    {
+      "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-24"
+      },
+      "outcome": {
+        "status": "accepted"
       }
     },
     {
@@ -1558,6 +1783,15 @@
     },
     {
       "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-25"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
         "type": "history.get",
         "sessionId": "demo-session-25"
       },
@@ -1587,6 +1821,15 @@
           "createdAtMs": 1795722000000,
           "updatedAtMs": 1795722004000
         }
+      }
+    },
+    {
+      "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-26"
+      },
+      "outcome": {
+        "status": "accepted"
       }
     },
     {
@@ -1624,6 +1867,15 @@
     },
     {
       "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-27"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
         "type": "history.get",
         "sessionId": "demo-session-27"
       },
@@ -1653,6 +1905,15 @@
           "createdAtMs": 1795629300000,
           "updatedAtMs": 1795629304000
         }
+      }
+    },
+    {
+      "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-28"
+      },
+      "outcome": {
+        "status": "accepted"
       }
     },
     {
@@ -1690,6 +1951,15 @@
     },
     {
       "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-29"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
         "type": "history.get",
         "sessionId": "demo-session-29"
       },
@@ -1719,6 +1989,15 @@
           "createdAtMs": 1795552200000,
           "updatedAtMs": 1795552204000
         }
+      }
+    },
+    {
+      "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-30"
+      },
+      "outcome": {
+        "status": "accepted"
       }
     },
     {
@@ -1756,6 +2035,15 @@
     },
     {
       "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-31"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
         "type": "history.get",
         "sessionId": "demo-session-31"
       },
@@ -1785,6 +2073,15 @@
           "createdAtMs": 1795448640000,
           "updatedAtMs": 1795448644000
         }
+      }
+    },
+    {
+      "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-32"
+      },
+      "outcome": {
+        "status": "accepted"
       }
     },
     {
@@ -1822,6 +2119,15 @@
     },
     {
       "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-33"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
         "type": "history.get",
         "sessionId": "demo-session-33"
       },
@@ -1851,6 +2157,15 @@
           "createdAtMs": 1795370460000,
           "updatedAtMs": 1795370464000
         }
+      }
+    },
+    {
+      "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-34"
+      },
+      "outcome": {
+        "status": "accepted"
       }
     },
     {
@@ -1888,6 +2203,15 @@
     },
     {
       "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-35"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
         "type": "history.get",
         "sessionId": "demo-session-35"
       },
@@ -1917,6 +2241,15 @@
           "createdAtMs": 1795191960000,
           "updatedAtMs": 1795191964000
         }
+      }
+    },
+    {
+      "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-36"
+      },
+      "outcome": {
+        "status": "accepted"
       }
     },
     {
@@ -1954,6 +2287,15 @@
     },
     {
       "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-37"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
         "type": "history.get",
         "sessionId": "demo-session-37"
       },
@@ -1983,6 +2325,15 @@
           "createdAtMs": 1795011300000,
           "updatedAtMs": 1795011304000
         }
+      }
+    },
+    {
+      "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-38"
+      },
+      "outcome": {
+        "status": "accepted"
       }
     },
     {
@@ -2020,6 +2371,15 @@
     },
     {
       "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-39"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
         "type": "history.get",
         "sessionId": "demo-session-39"
       },
@@ -2049,6 +2409,15 @@
           "createdAtMs": 1794849600000,
           "updatedAtMs": 1794849604000
         }
+      }
+    },
+    {
+      "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-40"
+      },
+      "outcome": {
+        "status": "accepted"
       }
     },
     {
@@ -2086,6 +2455,15 @@
     },
     {
       "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-41"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
         "type": "history.get",
         "sessionId": "demo-session-41"
       },
@@ -2115,6 +2493,15 @@
           "createdAtMs": 1794582300000,
           "updatedAtMs": 1794582304000
         }
+      }
+    },
+    {
+      "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-42"
+      },
+      "outcome": {
+        "status": "accepted"
       }
     },
     {
@@ -2152,6 +2539,15 @@
     },
     {
       "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-43"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
         "type": "history.get",
         "sessionId": "demo-session-43"
       },
@@ -2185,6 +2581,15 @@
     },
     {
       "command": {
+        "type": "history.resume",
+        "sessionId": "demo-session-44"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
         "type": "history.get",
         "sessionId": "demo-session-44"
       },
@@ -2214,6 +2619,411 @@
           "createdAtMs": 1793365200000,
           "updatedAtMs": 1793365204000
         }
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-00"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-01"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-02"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-03"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-04"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-05"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-06"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-07"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-08"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-09"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-10"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-11"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-12"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-13"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-14"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-15"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-16"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-17"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-18"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-19"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-20"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-21"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-22"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-23"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-24"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-25"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-26"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-27"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-28"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-29"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-30"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-31"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-32"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-33"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-34"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-35"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-36"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-37"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-38"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-39"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-40"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-41"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-42"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-43"
+      },
+      "outcome": {
+        "status": "accepted"
+      }
+    },
+    {
+      "command": {
+        "type": "history.delete",
+        "sessionId": "demo-session-44"
+      },
+      "outcome": {
+        "status": "accepted"
       }
     }
   ]

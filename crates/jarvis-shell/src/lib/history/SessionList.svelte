@@ -85,7 +85,7 @@
       <h2>{group.label}</h2>
       <ul>
         {#each group.items as session (session.id)}
-          <li>
+          <li data-session-id={session.id}>
             <button
               type="button"
               class="side-entry conversation"

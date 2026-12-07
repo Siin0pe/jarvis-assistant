@@ -1,5 +1,5 @@
-//! Sessions and turns: saving and loading the history (EF-15). Listing it
-//! is `listing.rs`'s.
+//! Sessions and turns: saving, loading and deleting the history (EF-15).
+//! Listing it is `listing.rs`'s.
 
 use jarvis_protocol::{
     HISTORY_PREVIEW_CHARS, ModelProfileId, Session, SessionHead, SessionId, Turn,
@@ -144,6 +144,20 @@ impl Database {
             updated_at_ms: from_sql(updated)?,
         }))
     }
+
+    /// Deletes the session `id` and its turns (`ON DELETE CASCADE`); its
+    /// memory items stay, their source cleared (`ON DELETE SET NULL`).
+    /// `false` when it was never recorded.
+    ///
+    /// # Errors
+    ///
+    /// [`StorageError::Sqlite`](crate::StorageError::Sqlite).
+    pub fn delete_session(&self, id: &SessionId) -> Result<bool> {
+        Ok(self
+            .conn
+            .execute("DELETE FROM sessions WHERE id = ?1", [id.as_str()])?
+            > 0)
+    }
 }
 
 fn replace_turns(tx: &Transaction<'_>, session: &Session) -> Result<()> {
@@ -171,7 +185,7 @@ fn replace_turns(tx: &Transaction<'_>, session: &Session) -> Result<()> {
 mod tests {
     use super::*;
     use crate::database::fixtures::session;
-    use jarvis_protocol::{HistoryQuery, LatencyStats};
+    use jarvis_protocol::{HistoryQuery, LatencyStats, MemoryId, MemoryItem, MemoryKind};
 
     #[test]
     fn session_round_trips() {
@@ -284,5 +298,47 @@ mod tests {
         db.save_session(&later).unwrap();
         let loaded = db.load_session(&later.id).unwrap().unwrap();
         assert_eq!((loaded.created_at_ms, loaded.updated_at_ms), (1_000, 6_000));
+    }
+
+    #[test]
+    fn deleting_a_session_removes_its_turns_and_keeps_its_memory_unsourced() {
+        let mut db = Database::open_in_memory().unwrap();
+        let gone = session("s1", &["a", "b"], 1_000);
+        let kept = session("s2", &["c"], 2_000);
+        db.save_session(&gone).unwrap();
+        db.save_session(&kept).unwrap();
+        let taught = MemoryItem {
+            id: MemoryId::new("m1"),
+            kind: MemoryKind::Preference,
+            content: "café sans sucre".into(),
+            source_session: Some(gone.id.clone()),
+            created_at_ms: 1_500,
+        };
+        db.remember(&taught).unwrap();
+
+        assert!(db.delete_session(&gone.id).unwrap());
+
+        assert_eq!(db.load_session(&gone.id).unwrap(), None);
+        let turns: i64 = db
+            .conn
+            .query_row(
+                "SELECT COUNT(*) FROM turns WHERE session_id = ?1",
+                [gone.id.as_str()],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(turns, 0, "its turns went with it");
+        assert_eq!(db.load_session(&kept.id).unwrap(), Some(kept));
+        let memory = db.list_memory().unwrap();
+        assert_eq!(memory.len(), 1, "what it taught stays");
+        assert_eq!(memory[0].source_session, None);
+        let page = db.list_sessions(&HistoryQuery::default()).unwrap();
+        assert_eq!(page.sessions.len(), 1);
+    }
+
+    #[test]
+    fn deleting_an_unknown_session_says_so() {
+        let db = Database::open_in_memory().unwrap();
+        assert!(!db.delete_session(&SessionId::new("missing")).unwrap());
     }
 }

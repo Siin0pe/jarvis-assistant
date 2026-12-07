@@ -134,6 +134,14 @@ limit: PageSize, } | { "type": "history.get",
 /**
  * The session.
  */
+sessionId: SessionId, } | { "type": "history.resume", 
+/**
+ * The session.
+ */
+sessionId: SessionId, } | { "type": "history.delete", 
+/**
+ * The session.
+ */
 sessionId: SessionId, } | { "type": "permission.settings" } | { "type": "permission.update", 
 /**
  * The new settings, validated by the core.

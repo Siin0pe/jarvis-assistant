@@ -3,12 +3,16 @@
   // the history screen, answered by the exchanges `jarvis-protocol` recorded
   // (`exchanges.ts`), on the demo's day. On `history`, the demo clock plays
   // the GIF's script: the list scrolls down, loading the older pages, then
-  // « build » is typed in the search. Each instant is rebuilt from the
-  // start, so a capture at `t` always shows the same thing. Dev only.
+  // « build » is typed in the search. On `history_resume`, « Reprendre la
+  // conversation » is pressed and the full screen follows; on
+  // `history_delete`, « Supprimer » then « Supprimer définitivement » (JAR-157).
+  // Each instant is rebuilt from the start, so a capture at `t` always shows
+  // the same thing. Dev only.
   import { onMount } from "svelte";
   import type { Send } from "../bridge/send";
   import type { Clock } from "../clock";
   import { Navigator } from "../nav/navigator.svelte";
+  import Fullscreen from "../screens/Fullscreen.svelte";
   import History from "../screens/History.svelte";
   import { loadExchanges, replayed } from "./exchanges";
   import { parseDemoParams } from "./params";
@@ -20,6 +24,16 @@
 
   const params = parseDemoParams(location.search);
   const name = params?.name ?? "history";
+  /** The actions' demos act on the demo's history. */
+  const fixture = name === "history_resume" || name === "history_delete" ? "history" : name;
+  /** When each button of the actions' demos is pressed, in demo milliseconds. */
+  const presses: Record<string, [number, string][]> = {
+    history_resume: [[1200, "Reprendre la conversation"]],
+    history_delete: [
+      [800, "Supprimer"],
+      [2200, "Supprimer définitivement"],
+    ],
+  };
   const nav = new Navigator({ reduce: async () => {}, restore: async () => {} }, { name: "history" });
 
   /** Where the list is scrolled to, and what is typed, at `t`. */
@@ -43,8 +57,8 @@
 
   onMount(() => {
     void (async () => {
-      const set = await loadExchanges(name);
-      if (set === null) throw new Error(`no exchanges named ${name}`);
+      const set = await loadExchanges(fixture);
+      if (set === null) throw new Error(`no exchanges named ${fixture}`);
       ready = replayed(set);
       await settle();
       if (name === "history" && params?.atMs != null) {
@@ -63,6 +77,14 @@
           }
         }
       }
+      for (const [at, text] of presses[name] ?? []) {
+        if ((params?.atMs ?? 0) < at) break;
+        const button = [...(root?.querySelectorAll<HTMLButtonElement>("footer button") ?? [])].find(
+          (b) => b.textContent?.trim() === text,
+        );
+        button?.click();
+        await settle();
+      }
       scripting = false;
     })();
   });
@@ -70,7 +92,11 @@
 
 <div class="demo" bind:this={root} aria-busy={scripting}>
   {#if ready !== null}
-    <History {nav} send={ready.send} clock={ready.clock} />
+    {#if nav.screen.name === "fullscreen"}
+      <Fullscreen {nav} />
+    {:else}
+      <History {nav} send={ready.send} clock={ready.clock} />
+    {/if}
   {/if}
 </div>
 

@@ -113,6 +113,17 @@ export class HistoryList {
     this.next = page.next;
   }
 
+  /**
+   * Drops the session `id` the core deleted (`history.delete` accepted), and
+   * returns the one shown in its place: the next, else the one before it.
+   */
+  remove(id: SessionSummary["id"]): SessionSummary | null {
+    const at = this.sessions.findIndex((s) => s.id === id);
+    if (at < 0) return null;
+    this.sessions = this.sessions.filter((s) => s.id !== id);
+    return this.sessions[at] ?? this.sessions[at - 1] ?? null;
+  }
+
   async #ask(query: string | null, after: HistoryCursor | null) {
     try {
       return pageOf(await this.send({ type: "history.list", query, after, limit: HISTORY_PAGE_SIZE }));

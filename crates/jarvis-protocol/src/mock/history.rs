@@ -1,7 +1,8 @@
 //! A history to browse in the HUD's demo mode (JAR-156): past
 //! conversations recorded in a [`MockSessionStore`], and the answers the
-//! store gives to every `history.list` and `history.get` the history screen
-//! sends while it is scrolled and searched. `cargo test` writes each set as
+//! store gives to every `history.list`, `history.get`, `history.resume` and
+//! `history.delete` the history screen sends while it is scrolled, searched
+//! and acted on. `cargo test` writes each set as
 //! a JSON fixture under `fixtures/exchanges/`; the demo answers a command
 //! with the outcome recorded for that exact command, never with one written
 //! by hand.
@@ -128,8 +129,9 @@ pub fn demo_store() -> Result<MockSessionStore, StoreError> {
 }
 
 /// The answers `store` gives to every page of each search, from the first
-/// one to the last (no search, then each of `queries`), to `history.get` of
-/// each session listed, and to `profile.list`.
+/// one to the last (no search, then each of `queries`), to `history.get`,
+/// `history.resume` and `history.delete` of each session listed, and to
+/// `profile.list`. The deletes are made last, and empty `store`.
 ///
 /// # Errors
 ///
@@ -166,11 +168,36 @@ pub fn exchanges(store: &MockSessionStore, queries: &[&str]) -> Result<Vec<Excha
         }
     }
     for session in store.sessions() {
+        // Resumed as the core resumes a session its store holds.
+        exchanges.push(Exchange {
+            command: Command::HistoryResume {
+                session_id: session.id.clone(),
+            },
+            outcome: CommandOutcome::Accepted,
+        });
         exchanges.push(Exchange {
             command: Command::HistoryGet {
                 session_id: session.id.clone(),
             },
             outcome: CommandOutcome::Session { session },
+        });
+    }
+    // Last: each delete empties the store a little more.
+    for session in store.sessions() {
+        let outcome = if store.delete_session(&session.id)? {
+            CommandOutcome::Accepted
+        } else {
+            CommandOutcome::Rejected {
+                error: CommandError::UnknownSession {
+                    session_id: session.id.clone(),
+                },
+            }
+        };
+        exchanges.push(Exchange {
+            command: Command::HistoryDelete {
+                session_id: session.id,
+            },
+            outcome,
         });
     }
     Ok(exchanges)
@@ -250,6 +277,20 @@ mod tests {
             .filter(|e| matches!(e.command, Command::HistoryGet { .. }))
             .count();
         assert_eq!(gets, PASTS.len());
+        let acted = |deletes: bool| {
+            history
+                .exchanges
+                .iter()
+                .filter(|e| match e.command {
+                    Command::HistoryDelete { .. } => deletes,
+                    Command::HistoryResume { .. } => !deletes,
+                    _ => false,
+                })
+                .filter(|e| e.outcome == CommandOutcome::Accepted)
+                .count()
+        };
+        assert_eq!(acted(false), PASTS.len(), "each one resumed");
+        assert_eq!(acted(true), PASTS.len(), "each one deleted");
     }
 
     #[test]

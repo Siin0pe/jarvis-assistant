@@ -4,8 +4,8 @@
 //! that lock, so an older version can never be queued after a newer one.
 
 use jarvis_protocol::{
-    LatencyStats, ModelHealth, ModelProfile, ModelProfileId, TokenUsage, ToolCall, ToolResult,
-    Turn, TurnContext, TurnId, TurnStatus, UserInput,
+    LatencyStats, ModelHealth, ModelProfile, ModelProfileId, Session, TokenUsage, ToolCall,
+    ToolResult, Turn, TurnContext, TurnId, TurnStatus, UserInput,
 };
 use std::sync::Arc;
 
@@ -249,9 +249,34 @@ impl Shared {
     /// EF-27): the next request starts a new conversation. A first word
     /// still due belongs to the closed session and is dropped.
     pub(super) fn close(&mut self, profile: &ModelProfile) {
-        self.session = OpenSession::new(profile.name.clone(), self.clock.now_ms());
+        drop(self.take(profile));
+    }
+
+    /// Closes the session as [`close`](Self::close) does, and gives it
+    /// back: `history.delete` reopens it when the store cannot delete it.
+    pub(super) fn take(&mut self, profile: &ModelProfile) -> OpenSession {
+        self.heard = None;
+        // A new conversation holds nothing in the model's context yet.
+        self.measures.context = None;
+        std::mem::replace(
+            &mut self.session,
+            OpenSession::new(profile.name.clone(), self.clock.now_ms()),
+        )
+    }
+
+    /// Opens `session` again, as it was when [`take`](Self::take) closed it.
+    pub(super) fn reopen(&mut self, session: OpenSession) {
+        self.session = session;
         self.heard = None;
         self.measures.context = None;
+    }
+
+    /// Closes the session and opens the recorded `session` again
+    /// (`history.resume`, EF-15): the next request continues it, its turns
+    /// read as history. A first word still due belongs to the closed
+    /// session and is dropped.
+    pub(super) fn resume(&mut self, session: Session) {
+        self.reopen(OpenSession::resumed(session));
     }
 
     /// Queues the turn `turn_id` and its session for the store: one

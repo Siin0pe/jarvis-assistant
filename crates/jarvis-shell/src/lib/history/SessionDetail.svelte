@@ -2,21 +2,26 @@
   // A past conversation (mockup `Historique`): its first request as the
   // title, when and with which model, then each turn: the request in a
   // bubble, the actions done, the answer as text (never `{@html}`).
-  // « Reprendre », « Exporter » and « Supprimer » wait for the core's
-  // commands (JAR-157): shown off, with the reason.
+  // « Reprendre » continues it and « Supprimer » deletes it, after a
+  // second press (JAR-157); « Exporter » waits for the human's decision on
+  // its format, shown off with the reason.
+  import { tick } from "svelte";
   import type { Session } from "../protocol/Session";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
+  import type { SessionActions } from "./actions.svelte";
   import { whenLabel } from "./days";
   import type { SessionFailure, SessionReader } from "./session.svelte";
   import { actionsOf, endOf } from "./turns";
 
   let {
     reader,
+    actions,
     nowMs,
     listed,
   }: {
     reader: SessionReader;
+    actions: SessionActions;
     nowMs: number;
     /** Whether the list shows a conversation to choose; without one, the column stays empty. */
     listed: boolean;
@@ -32,6 +37,35 @@
     return reader.isLocal(session.profile) ? texts.history.localModel : texts.history.namedModel(session.profile);
   }
 
+  let cancelButton: HTMLButtonElement | undefined = $state();
+  let deleteButton: HTMLButtonElement | undefined = $state();
+
+  /** Asks again before deleting; the safe answer takes the focus. */
+  async function askDelete(session: Session): Promise<void> {
+    actions.askDelete(session.id);
+    await tick();
+    cancelButton?.focus();
+  }
+
+  let detail: HTMLDivElement | undefined = $state();
+
+  /**
+   * Deletes once confirmed. The focus goes back to « Supprimer » when the
+   * core refused, else to the column, which shows the next conversation.
+   */
+  async function confirmDelete(): Promise<void> {
+    const deleted = await actions.confirmDelete();
+    await tick();
+    (deleted ? detail : deleteButton)?.focus();
+  }
+
+  /** Keeps the conversation; the focus goes back to « Supprimer ». */
+  async function cancelDelete(): Promise<void> {
+    actions.cancelDelete();
+    await tick();
+    deleteButton?.focus();
+  }
+
   const failures: Record<SessionFailure, string> = {
     unknown: texts.history.sessionUnknown,
     unavailable: texts.history.unavailable,
@@ -39,7 +73,7 @@
   };
 </script>
 
-<div class="detail" aria-busy={reader.loading}>
+<div class="detail" aria-busy={reader.loading} tabindex="-1" bind:this={detail}>
   {#if reader.loading}
     <p class="note" role="status">{texts.history.sessionLoading}</p>
   {:else if reader.failure !== null}
@@ -81,20 +115,46 @@
   {/if}
 
   {#if reader.session !== null}
-  <footer>
-    <div class="buttons">
-      <Button variant="primary" disabled aria-describedby={missingId}>{texts.history.resume}</Button>
-      <Button disabled aria-describedby={missingId}>{texts.history.export}</Button>
-      <Button variant="danger" disabled aria-describedby={missingId}>{texts.history.delete}</Button>
-    </div>
-    <p id={missingId} class="missing">{texts.history.actionsMissing}</p>
-  </footer>
+    {@const session = reader.session}
+    <footer aria-busy={actions.busy}>
+      {#if actions.confirming === session.id}
+        <div class="confirm" role="group" aria-labelledby="{missingId}-confirm">
+          <p id="{missingId}-confirm">{texts.history.deleteConfirm(session.turns.length)}</p>
+          <div class="buttons">
+            <Button variant="danger" disabled={actions.busy} onclick={() => void confirmDelete()}>
+              {texts.history.deleteConfirmed}
+            </Button>
+            <Button bind:ref={cancelButton} disabled={actions.busy} onclick={() => void cancelDelete()}>
+              {texts.history.cancel}
+            </Button>
+          </div>
+        </div>
+      {:else}
+        <div class="buttons">
+          <Button variant="primary" disabled={actions.busy} onclick={() => void actions.resume(session.id)}>
+            {texts.history.resume}
+          </Button>
+          <Button disabled aria-describedby={missingId}>{texts.history.export}</Button>
+          <Button
+            variant="danger"
+            bind:ref={deleteButton}
+            disabled={actions.busy}
+            onclick={() => void askDelete(session)}>{texts.history.delete}</Button
+          >
+        </div>
+        <p id={missingId} class="missing">{texts.history.exportMissing}</p>
+      {/if}
+      {#if actions.failure !== null}
+        <p class="failure" role="alert">{texts.history.actionFailed[actions.failure]}</p>
+      {/if}
+    </footer>
   {/if}
 </div>
 
 <style>
   .detail {
     min-height: 100%;
+    outline: none;
     display: flex;
     flex-direction: column;
     gap: var(--space-24);
@@ -197,5 +257,22 @@
     margin: 0;
     font-size: var(--text-caption);
     color: var(--color-text-muted);
+  }
+
+  .confirm {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-10);
+  }
+
+  .confirm p {
+    margin: 0;
+    font-size: var(--text-body);
+  }
+
+  .failure {
+    margin: 0;
+    font-size: var(--text-small);
+    color: var(--color-danger);
   }
 </style>

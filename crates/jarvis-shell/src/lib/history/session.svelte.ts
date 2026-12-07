@@ -3,6 +3,7 @@
 // Opening another conversation drops the late answer of the previous one.
 
 import type { Send } from "../bridge/send";
+import type { CommandOutcome } from "../protocol/CommandOutcome";
 import type { ModelProfile } from "../protocol/ModelProfile";
 import type { Session } from "../protocol/Session";
 import type { SessionId } from "../protocol/SessionId";
@@ -15,6 +16,13 @@ export type SessionFailure =
   | "unavailable"
   /** Any other refusal, or no core to ask. */
   | "failed";
+
+/** Why the core refused a command about one conversation, or `"failed"` for any other refusal. */
+export function failureOf(outcome: CommandOutcome): SessionFailure {
+  if (outcome.status === "rejected" && outcome.error.code === "unknown_session") return "unknown";
+  if (outcome.status === "rejected" && outcome.error.code === "history_unavailable") return "unavailable";
+  return "failed";
+}
 
 /** The conversation open, and the profiles that tell where its model ran. */
 export class SessionReader {
@@ -40,10 +48,7 @@ export class SessionReader {
     let session: Session | SessionFailure;
     try {
       const outcome = await this.send({ type: "history.get", sessionId: id });
-      if (outcome.status === "session") session = outcome.session;
-      else if (outcome.status === "rejected" && outcome.error.code === "unknown_session") session = "unknown";
-      else if (outcome.status === "rejected" && outcome.error.code === "history_unavailable") session = "unavailable";
-      else session = "failed";
+      session = outcome.status === "session" ? outcome.session : failureOf(outcome);
     } catch (e: unknown) {
       console.error("history.get did not reach the core", e);
       session = "failed";
@@ -52,6 +57,15 @@ export class SessionReader {
     this.loading = false;
     if (typeof session === "string") this.failure = session;
     else this.session = session;
+  }
+
+  /** Shows no conversation: the one shown was deleted, and none is left. */
+  clear(): void {
+    ++this.#opened;
+    this.selected = null;
+    this.session = null;
+    this.failure = null;
+    this.loading = false;
   }
 
   /** Reads the profiles once; without them a model is named, not placed. */

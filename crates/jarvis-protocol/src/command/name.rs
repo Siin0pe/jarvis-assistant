@@ -41,6 +41,8 @@ impl Command {
             Self::VoiceOutput { .. } => "voice.output",
             Self::HistoryList { .. } => "history.list",
             Self::HistoryGet { .. } => "history.get",
+            Self::HistoryResume { .. } => "history.resume",
+            Self::HistoryDelete { .. } => "history.delete",
             Self::PermissionSettings => "permission.settings",
             Self::PermissionUpdate { .. } => "permission.update",
             Self::ShortcutList => "shortcut.list",

@@ -90,4 +90,7 @@ export const demoPages: Partial<Record<string, Component>> = {
   // The e-mail template and the Office cards (JAR-163).
   popup_email: MailDemo,
   popup_office: OfficeDemo,
+  // Resuming and deleting a conversation (JAR-157).
+  history_resume: HistoryDemo,
+  history_delete: HistoryDemo,
 };

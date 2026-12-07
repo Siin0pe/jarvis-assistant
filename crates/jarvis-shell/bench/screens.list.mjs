@@ -470,4 +470,30 @@ export default [
     animation: { fromMs: 2500, durationMs: 5000, fps: 15 },
     tickets: ["JAR-144"],
   },
+  {
+    // « Reprendre la conversation » pressed at 1.2 s: the full screen follows.
+    name: "history-resume",
+    title: "Historique : reprendre la conversation (?demo=history_resume)",
+    demo: "history_resume",
+    t: 2500,
+    animation: { fromMs: 0, durationMs: 2500, fps: 15 },
+    tickets: ["JAR-157"],
+  },
+  {
+    // « Supprimer » at 0.8 s asks again; confirmed at 2.2 s, the next one opens.
+    name: "history-delete-confirm",
+    title: "Historique : suppression à confirmer (?demo=history_delete)",
+    demo: "history_delete",
+    t: 1500,
+    mockup: { board: "04-premier-lancement-historique-mises-a-jour.png", x: 0, y: 776, width: 1223, height: 764 },
+    tickets: ["JAR-157"],
+  },
+  {
+    name: "history-delete",
+    title: "Historique : supprimer une conversation (?demo=history_delete)",
+    demo: "history_delete",
+    t: 3500,
+    animation: { fromMs: 0, durationMs: 3500, fps: 15 },
+    tickets: ["JAR-157"],
+  },
 ];
