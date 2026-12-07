@@ -3,12 +3,7 @@
 
 const FIGURE = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
-/** `ms` in seconds, one decimal: « 1,3 ». */
-function secondsFigure(ms: number): string {
-  return FIGURE.format(ms / 1_000);
-}
-
 /** `ms` in seconds with the unit: « 0,4 s ». */
 export function seconds(ms: number): string {
-  return `${secondsFigure(ms)} s`;
+  return `${FIGURE.format(ms / 1_000)} s`;
 }

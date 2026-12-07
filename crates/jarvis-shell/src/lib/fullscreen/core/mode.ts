@@ -37,8 +37,9 @@ export function coreMode(state: HudState): CoreMode {
 export function coreCenter(state: HudState, mode: CoreMode): CoreCenter {
   const phrase = coreTexts[mode];
   const turn = state.turn;
-  const ofTheTurn = mode === "thinking" || (mode === "speaking" && turn !== null && state.speechTurn === turn.id);
-  const step = ofTheTurn && turn !== null ? runningStep(turn) : null;
+  const ofTheTurn =
+    turn !== null && (mode === "thinking" || (mode === "speaking" && state.speechTurn === turn.id));
+  const step = ofTheTurn ? runningStep(turn) : null;
   return { title: phrase.title, caption: step ?? phrase.caption };
 }
 
