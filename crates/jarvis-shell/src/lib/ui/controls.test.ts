@@ -1,0 +1,151 @@
+// @vitest-environment happy-dom
+// The form controls: their names, their values, and the events they send.
+import { flushSync } from "svelte";
+import { describe, expect, it, vi } from "vitest";
+import Checkbox from "./Checkbox.svelte";
+import RadioCard from "./RadioCard.svelte";
+import Select from "./Select.svelte";
+import Slider from "./Slider.svelte";
+import Switch from "./Switch.svelte";
+import TextField from "./TextField.svelte";
+import SettingRowFixture from "./test/SettingRowFixture.svelte";
+import { find, render, text } from "./test/mount";
+
+describe("Switch", () => {
+  it("is a named checkbox with the switch role that toggles on a click", () => {
+    const onchange = vi.fn();
+    const input = find<HTMLInputElement>(render(Switch, { label: "Recherche web", onchange }), "input");
+    expect([input.type, input.getAttribute("role"), input.getAttribute("aria-label")]).toEqual(["checkbox", "switch", "Recherche web"]);
+    expect(input.checked).toBe(false);
+    input.click();
+    flushSync();
+    expect(input.checked).toBe(true);
+    expect(onchange).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not toggle while disabled", () => {
+    const input = find<HTMLInputElement>(render(Switch, { label: "Thème clair", disabled: true }), "input");
+    input.click();
+    expect(input.checked).toBe(false);
+  });
+});
+
+describe("Checkbox", () => {
+  it("is named by its text, and a click on the text toggles it", () => {
+    const root = render(Checkbox, { checked: true, children: text("Répondre à voix haute") });
+    const input = find<HTMLInputElement>(root, "input");
+    expect(input.labels?.[0]?.textContent?.trim()).toBe("Répondre à voix haute");
+    find(root, "label span").click();
+    flushSync();
+    expect(input.checked).toBe(false);
+  });
+});
+
+describe("Checkbox without text", () => {
+  it("is the bare box, named by its label", () => {
+    const root = render(Checkbox, { label: "Vérifier automatiquement", checked: true });
+    expect(root.querySelector("label")).toBeNull();
+    const input = find<HTMLInputElement>(root, "input");
+    expect([input.checked, input.getAttribute("aria-label")]).toEqual([true, "Vérifier automatiquement"]);
+  });
+});
+
+describe("RadioCard", () => {
+  it("reports when chosen, and is described by its help", () => {
+    const onchange = vi.fn();
+    const root = render(RadioCard, { name: "model", value: "light", title: "Léger", description: "Plus rapide.", onchange });
+    const input = find<HTMLInputElement>(root, "input");
+    expect(find(root, `#${input.getAttribute("aria-describedby")}`).textContent).toBe("Plus rapide.");
+    input.click();
+    flushSync();
+    expect(onchange).toHaveBeenCalledTimes(1);
+  });
+
+  it("is checked when the group holds its value", () => {
+    const chosen = find<HTMLInputElement>(render(RadioCard, { name: "m", value: "standard", group: "standard", title: "Standard" }), "input");
+    const other = find<HTMLInputElement>(render(RadioCard, { name: "n", value: "light", group: "standard", title: "Léger" }), "input");
+    expect([chosen.checked, other.checked]).toEqual([true, false]);
+  });
+});
+
+describe("Select", () => {
+  const options = [
+    { value: "deep", label: "Française, grave" },
+    { value: "clear", label: "Française, claire" },
+  ];
+
+  it("shows its value and reports a change", () => {
+    const onchange = vi.fn();
+    const select = find<HTMLSelectElement>(render(Select, { label: "Voix", options, value: "clear", onchange }), "select");
+    expect(select.value).toBe("clear");
+    expect(select.getAttribute("aria-label")).toBe("Voix");
+    select.value = "deep";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    flushSync();
+    expect(onchange).toHaveBeenCalledTimes(1);
+    expect(select.value).toBe("deep");
+  });
+
+  it("says when it is invalid", () => {
+    const select = find(render(Select, { label: "Voix", options, invalid: true }), "select");
+    expect(select.getAttribute("aria-invalid")).toBe("true");
+    const valid = find(render(Select, { label: "Voix", options }), "select");
+    expect(valid.hasAttribute("aria-invalid")).toBe(false);
+  });
+});
+
+describe("Slider", () => {
+  it("reports a change, and says its value in words when asked", () => {
+    const onchange = vi.fn();
+    const input = find<HTMLInputElement>(render(Slider, { label: "Sensibilité", value: 60, valueText: "Moyenne", onchange }), "input");
+    expect([input.value, input.getAttribute("aria-valuetext")]).toEqual(["60", "Moyenne"]);
+    input.value = "75";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    flushSync();
+    expect(onchange).toHaveBeenCalledTimes(1);
+    expect(input.value).toBe("75");
+  });
+});
+
+describe("TextField", () => {
+  it("is named by its label, even when the label is not shown", () => {
+    const input = find<HTMLInputElement>(render(TextField, { type: "search", label: "Chercher dans l'historique" }), "input");
+    expect(input.type).toBe("search");
+    expect(input.labels?.[0]?.textContent).toBe("Chercher dans l'historique");
+    expect(input.hasAttribute("aria-invalid")).toBe(false);
+  });
+
+  it("keeps the id and the description a setting row gives it, and adds its error", () => {
+    const help = document.createElement("p");
+    help.id = "row-help";
+    document.body.append(help);
+    const input = find<HTMLInputElement>(
+      render(TextField, { label: "Destinataire", id: "row", "aria-describedby": "row-help", error: "Adresse incomplète." }),
+      "input",
+    );
+    expect(input.id).toBe("row");
+    expect(input.getAttribute("aria-describedby")).toBe("row-help row-error");
+    expect(find(document, "#row-error").textContent).toBe("Adresse incomplète.");
+  });
+
+  it("ties its error message to the field", () => {
+    const input = find<HTMLInputElement>(render(TextField, { label: "Destinataire", error: "Adresse incomplète." }), "input");
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(find(document, `#${input.getAttribute("aria-describedby")}`).textContent).toBe("Adresse incomplète.");
+  });
+});
+
+describe("SettingRow", () => {
+  it("names its control by its label, and describes it by its help", () => {
+    const root = render(SettingRowFixture, { help: "Lit les réponses." });
+    const input = find<HTMLInputElement>(root, "input");
+    expect(input.labels?.[0]?.textContent).toBe("Répondre à voix haute");
+    expect(find(root, `#${input.getAttribute("aria-describedby")}`).textContent).toBe("Lit les réponses.");
+  });
+
+  it("describes nothing without help", () => {
+    const input = find(render(SettingRowFixture, {}), "input");
+    expect(input.hasAttribute("aria-describedby")).toBe(false);
+  });
+});

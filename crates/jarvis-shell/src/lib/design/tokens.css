@@ -39,6 +39,7 @@
   --color-danger: #ff8a7a;
 
   --color-danger-line: rgb(255 138 122 / 0.5);
+  --color-danger-fill: rgb(255 138 122 / 0.12);
 
   /* Shadows */
   --shadow-popup: 0 30px 80px rgb(0 0 0 / 0.16);
@@ -69,6 +70,7 @@
   --color-danger: #b3261e;
 
   --color-danger-line: rgb(179 38 30 / 0.5);
+  --color-danger-fill: rgb(179 38 30 / 0.08);
 
   --shadow-popup: 0 30px 80px rgb(11 31 41 / 0.12);
   --shadow-card: 0 24px 60px rgb(11 31 41 / 0.14);
@@ -87,6 +89,8 @@
   --color-line: rgb(var(--color-accent-rgb) / 0.3);
   --color-line-strong: rgb(var(--color-accent-rgb) / 0.35);
   --shadow-glow: 0 0 80px rgb(var(--color-accent-rgb) / 0.16);
+  /* A hovered outlined control: the accent, faint. */
+  --color-accent-fill: rgb(var(--color-accent-rgb) / 0.12);
   --focus-ring: 1px solid var(--color-accent);
 }
 
@@ -120,9 +124,29 @@
   --stroke-hairline: 1px;
   --stroke-ring: 3px;
   --focus-offset: 2px;
+  /* The full screen's and the cards' chamfered controls sit 3 px from their ring. */
+  --focus-offset-chamfer: 3px;
+  /* The 6 px chamfer of a button or a chip, for `clip-path`. */
+  --clip-chamfer-sm: polygon(
+    var(--chamfer-sm) 0,
+    100% 0,
+    100% calc(100% - var(--chamfer-sm)),
+    calc(100% - var(--chamfer-sm)) 100%,
+    0 100%,
+    0 var(--chamfer-sm)
+  );
+  /* A control that cannot be used yet. */
+  --opacity-disabled: 0.45;
   /* WCAG 2.5.5 target size, as the mockups' buttons. */
   --target-min: 44px;
   --field-min: 40px;
+  /* A button in a list row (« Oublier ») and a chip: under 44 px, over WCAG 2.5.8's 24 px. */
+  --target-compact: 36px;
+  /* Checkbox and radio boxes, and the switch: the mockups' sizes. */
+  --control-size: 20px;
+  --switch-width: 44px;
+  --switch-height: 26px;
+  --switch-inset: 3px;
 
   /* Motion */
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -136,6 +160,7 @@
   --duration-caret: 1s;
   --duration-boot: 1.2s;
   --duration-beat: 1.6s;
+  --duration-shine: 1.8s;
 
   /* Type */
   --font-sans: "Saira", system-ui, sans-serif;
