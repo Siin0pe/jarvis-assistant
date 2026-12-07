@@ -11,7 +11,8 @@ import type { Snapshot } from "./source";
 
 /**
  * Replaces in `state` what the snapshot carries: the listening state, the
- * model, the voice, the profile, the theme, the update, the notices, and
+ * model, the voice, the profile, the theme, the update, the notices,
+ * whether Jarvis speaks, and
  * the turn shown (the running one, else the last one of the open
  * conversation). The rest (levels, telemetry, plugins, settings,
  * shortcuts, view) stays as it was until its next event. The events that
@@ -31,6 +32,7 @@ export function reload(state: HudState, snapshot: Snapshot): void {
   state.voice = status.voice;
   state.update = status.update;
   state.notices = [...status.notices];
+  if (state.speaking.value !== status.speaking) state.speaking = { value: status.speaking, sinceMs: tsMs };
   state.turn = turnShown(session, status.activeTurn, status.pendingRequests, tsMs);
 }
 

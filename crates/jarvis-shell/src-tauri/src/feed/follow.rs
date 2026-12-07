@@ -20,8 +20,6 @@ pub(crate) enum End {
     Cancelled,
     /// The webview end of the channel is gone.
     SinkClosed,
-    /// The core could not tell its state.
-    SnapshotFailed,
     /// The bus is gone: Jarvis stops.
     BusClosed,
 }
@@ -62,22 +60,12 @@ impl Follower {
         }
     }
 
-    /// Sends the core's state. The bus's `seq` is read first: an event up
-    /// to it is in the state read after, and the HUD skips it when it
-    /// comes (its `seq` is not past the snapshot's).
+    /// Sends the core's state. An event up to its `seq` is in it, and the
+    /// HUD skips it when it comes (its `seq` is not past the snapshot's).
     async fn snapshot(&self, missed: u64, in_flight: &mut bool) -> Result<(), End> {
         self.ready(in_flight).await?;
-        let seq = self.bus.last_seq();
         let ts_ms = self.bus.now_ms();
-        let state = tokio::select! {
-            biased;
-            () = self.cancel.cancelled() => return Err(End::Cancelled),
-            state = self.snapshots.snapshot() => state,
-        };
-        let state = state.map_err(|err| {
-            tracing::error!(error = %format!("{err:#}"), "the HUD's feed cannot read the core's state");
-            End::SnapshotFailed
-        })?;
+        let state = self.snapshots.snapshot();
         if missed > 0 {
             tracing::warn!(
                 missed,
@@ -87,7 +75,7 @@ impl Follower {
         self.send(
             Feed::Snapshot {
                 missed,
-                seq,
+                seq: state.seq,
                 ts_ms,
                 status: Box::new(state.status),
                 session: state.session,

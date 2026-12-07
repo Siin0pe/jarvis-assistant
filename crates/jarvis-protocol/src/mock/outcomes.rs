@@ -32,6 +32,7 @@ pub fn at_rest() -> CoreStatus {
         voice: Some(VoiceHealth::Ready),
         update: None,
         notices: Vec::new(),
+        speaking: false,
     }
 }
 

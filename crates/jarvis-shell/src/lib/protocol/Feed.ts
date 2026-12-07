@@ -21,7 +21,8 @@ seq: number,
  */
 tsMs: number, 
 /**
- * The core's state (`status`).
+ * The core's state (`status`), boxed: the events' messages, the
+ * most frequent, stay small.
  */
 status: CoreStatus, 
 /**

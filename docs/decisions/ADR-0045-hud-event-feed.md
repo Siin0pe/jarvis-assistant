@@ -14,15 +14,16 @@ Tauri 2 offers two ways from Rust to the webview. Its guide says the event syste
 
 1. **A channel per window.** The HUD opens it with the Tauri command `subscribe`; the shell's `Feeds` (`src-tauri/src/feed.rs`) keeps one feed per window label, a task with a cancel guard: the task stops when its window is destroyed, when the page subscribes again (a reload replaces the feed), when the channel is gone, or when Jarvis exits.
 2. **One message in flight.** The HUD calls `feed_ack` once it applied a message; the next message waits for it. The events meanwhile stay in the bus's bounded buffer, so a HUD that stops reading costs at most what the bus keeps. Events are sent in batches of what is waiting, at most `EVENTS_KEPT`.
-3. **A snapshot first, and after every lag** (`Feed::Snapshot`): the answer to `status` and the open conversation (`history.get`, the running turn's text so far included), with the bus's `seq` read just before and the number of events lost. Events numbered up to that `seq` are already in the snapshot: the store skips them, as it skips repeats. On `Lagged(n)` the feed drops what it still holds, subscribes again and sends a new snapshot with `missed = n` (plus the events of a batch it dropped).
+3. **A snapshot first, and after every lag** (`Feed::Snapshot`): the open conversation and the bus's `seq` read together under the session's lock (`Orchestrator::session_at`), then `status`. The orchestrator appends a `turn.delta` to the session and publishes it under that same lock, so the conversation holds exactly the deltas numbered up to the `seq`: the store skips the events up to it, as it skips repeats, and no text shows twice or goes missing. `status` is read after: an event past the `seq` it already holds sets again what it carries. `status` now carries `speaking` too, which the bus keeps from `speech.state`. On `Lagged(n)` the feed drops what it still holds, subscribes again and sends a new snapshot with `missed = n` (plus the events of a batch it dropped). A snapshot never fails: both reads are in memory.
 4. **Three Tauri commands**, each declared in the app manifest and granted by name: `command`, `subscribe`, `feed_ack`. A command to the core stays a protocol `Command` through `command`; the feed's two commands carry a Tauri channel and a window's acknowledgment, which no protocol command can.
 
 ## Consequences
 
 - A HUD frozen for long, or hidden and throttled, loses nothing silently: it shows the core's state again, and `HudState.lostEvents` and `reloaded` say how much it missed.
 - What `status` does not carry (sound levels, telemetry, plugins, settings, shortcuts, the view asked) keeps its last value after a lag until its next event.
+- `PROTOCOL_VERSION` goes to 11 (`Feed`, `CoreStatus.speaking`).
 - A snapshot's turn times are the snapshot's own on the bus clock: the history times turns on the wall clock.
-- A text delta appended to the turn before the snapshot but published just after it can show twice: the orchestrator appends, then publishes, outside one lock. The window is between two lines of `orchestrator/turn.rs`; closing it would put the session's lock around the bus.
+- The bus's lock is taken under the session's while a delta is published; nothing takes them the other way round (the bus calls nobody under its lock).
 - Each batch costs one IPC call back (`feed_ack`); at the core's 30 events a second, that is at most 30 calls a second.
 
 ## Sources

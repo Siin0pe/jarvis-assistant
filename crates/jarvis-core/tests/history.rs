@@ -212,3 +212,42 @@ async fn a_session_closed_while_its_record_waits_is_in_the_history() {
     };
     assert_eq!(session.turns[0].output, "un");
 }
+
+/// The HUD's feed rebuilds a turn from `session_at`, then applies the
+/// deltas numbered after its `seq` (JAR-137): a delta in both would show
+/// twice, one in neither would be lost.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn session_at_holds_exactly_the_deltas_up_to_its_seq() {
+    let engine = Arc::new(DrivenEngine::default());
+    let (orchestrator, mut events, _history, _sessions) = with_engine(engine.clone());
+    orchestrator.submit(ask("longue réponse")).await;
+    let reader = {
+        let orchestrator = Arc::clone(&orchestrator);
+        tokio::spawn(async move {
+            let mut read = Vec::new();
+            for _ in 0..2_000 {
+                read.push(orchestrator.session_at());
+                tokio::task::yield_now().await;
+            }
+            read
+        })
+    };
+    for word in 0..500 {
+        engine.send(EngineEvent::TextDelta(format!("{word} ")));
+    }
+    engine.send(done(TurnStatus::Done));
+    let seen = until(&mut events, |e| matches!(e.event, Event::TurnEnded { .. })).await;
+
+    for (session, seq) in reader.await.unwrap() {
+        let published: String = seen
+            .iter()
+            .filter(|e| e.seq <= seq)
+            .filter_map(|e| match &e.event {
+                Event::TurnDelta { text } => Some(text.as_str()),
+                _ => None,
+            })
+            .collect();
+        let output = session.turns.last().map_or("", |turn| turn.output.as_str());
+        assert_eq!(output, published, "at seq {seq}");
+    }
+}

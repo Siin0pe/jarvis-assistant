@@ -70,27 +70,28 @@ impl Feeds {
         let events = self.bus.subscribe();
         let cancel = CancellationToken::new();
         let acks = Arc::new(Notify::new());
+        // Registered before the task starts: the page's acknowledgment of
+        // the first snapshot finds this feed, not the one it replaces.
+        let replaced = self.open.lock().insert(
+            window.to_owned(),
+            Subscription {
+                acks: Arc::clone(&acks),
+                _stop: cancel.clone().drop_guard(),
+            },
+        );
+        drop(replaced);
         let follower = Follower {
             bus: self.bus.clone(),
             snapshots: Arc::clone(&self.snapshots),
             sink,
-            acks: Arc::clone(&acks),
-            cancel: cancel.clone(),
+            acks,
+            cancel,
         };
-        let task = tokio::spawn(async move {
+        tokio::spawn(async move {
             let end = follower.run(events).await;
             tracing::debug!(?end, "a feed of the HUD ended");
             end
-        });
-        let replaced = self.open.lock().insert(
-            window.to_owned(),
-            Subscription {
-                acks,
-                _stop: cancel.drop_guard(),
-            },
-        );
-        drop(replaced);
-        task
+        })
     }
 
     /// The page of `window` applied the last message: the next can go.
@@ -118,7 +119,6 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::Duration;
 
-    use async_trait::async_trait;
     use jarvis_core::EVENTS_KEPT;
     use jarvis_protocol::mock::outcomes;
     use jarvis_protocol::{Event, Feed};
@@ -143,20 +143,20 @@ mod tests {
         }
     }
 
-    /// The core's state at rest, and how many times it was read.
-    #[derive(Default)]
+    /// The core's state at rest on `bus`, and how many times it was read.
     struct Core {
+        bus: EventBus,
         reads: AtomicUsize,
     }
 
-    #[async_trait]
     impl Snapshots for Core {
-        async fn snapshot(&self) -> anyhow::Result<CoreState> {
+        fn snapshot(&self) -> CoreState {
             self.reads.fetch_add(1, Ordering::SeqCst);
-            Ok(CoreState {
-                status: outcomes::at_rest(),
+            CoreState {
+                seq: self.bus.last_seq(),
                 session: None,
-            })
+                status: outcomes::at_rest(),
+            }
         }
     }
 
@@ -168,7 +168,10 @@ mod tests {
 
     fn setup() -> Setup {
         let bus = EventBus::new();
-        let core = Arc::new(Core::default());
+        let core = Arc::new(Core {
+            bus: bus.clone(),
+            reads: AtomicUsize::new(0),
+        });
         let feeds = Feeds::new(bus.clone(), core.clone());
         Setup { bus, core, feeds }
     }
@@ -273,6 +276,40 @@ mod tests {
         publish(&s.bus, 1);
         let seqs = events_until(&s.feeds, &mut receiver, published as u64 + 1).await;
         assert_eq!(seqs, [published as u64 + 1]);
+    }
+
+    /// A page that acknowledges each message as soon as it is sent.
+    struct QuickPage {
+        feeds: Arc<Feeds>,
+        received: mpsc::Sender<Feed>,
+    }
+
+    impl FeedSink for QuickPage {
+        fn send(&self, feed: Feed) -> Result<(), SinkClosed> {
+            self.received.try_send(feed).map_err(|_full| SinkClosed)?;
+            self.feeds.ack("main");
+            Ok(())
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn an_acknowledgment_of_the_first_snapshot_is_never_lost() {
+        let s = setup();
+        let feeds = Arc::new(s.feeds);
+        for _ in 0..50 {
+            let (sender, mut receiver) = mpsc::channel(16);
+            let page = Arc::new(QuickPage {
+                feeds: Arc::clone(&feeds),
+                received: sender,
+            });
+            let _task = feeds.subscribe("main", page);
+            assert!(matches!(next(&mut receiver).await, Feed::Snapshot { .. }));
+            publish(&s.bus, 1);
+            assert!(
+                matches!(next(&mut receiver).await, Feed::Events { .. }),
+                "the feed waits for an acknowledgment it was given"
+            );
+        }
     }
 
     #[tokio::test]

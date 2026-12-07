@@ -1,6 +1,7 @@
 //! Jarvis Tauri shell: it assembles Jarvis ([`Jarvis`], JAR-62) and runs
 //! the HUD. The HUD's commands reach the service that owns them through one
-//! Tauri command, `command` (JAR-138); the events follow with JAR-141.
+//! Tauri command, `command` (JAR-138); the core's events reach it through
+//! the feed it opens with `subscribe` ([`Feeds`], JAR-137).
 
 mod assembly;
 mod bridge;

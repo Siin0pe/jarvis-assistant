@@ -58,6 +58,7 @@ describe("the core's feed", () => {
     expect(store.state.turn).toMatchObject({ id: turnId, text: "À Lyon, il fait 12 degrés", status: "running" });
     expect(store.state.listen?.value).toBe("active");
     expect(store.state.reloaded).toBeNull();
+    expect(store.state.speaking.value).toBe(snapshot.status.speaking);
 
     shell.send({
       kind: "events",
@@ -94,6 +95,22 @@ describe("the core's feed", () => {
     shell.send(fixture("snapshot_mid_turn"));
     expect(store.state.seq).toBeNull();
     expect(shell.acks).toBe(0);
+  });
+
+  it("reports a message it could not apply, and still acknowledges it", async () => {
+    const shell = new FakeShell();
+    const errors: string[] = [];
+    const source = new TauriSource(new CoreClock(() => 0), (m) => errors.push(m), shell);
+    source.start(
+      () => {},
+      () => {
+        throw new Error("bad snapshot");
+      },
+    );
+    await Promise.resolve();
+    shell.send(fixture("snapshot_mid_turn"));
+    expect(errors).toEqual(["bad snapshot"]);
+    expect(shell.acks).toBe(1);
   });
 
   it("reports a feed that cannot open", async () => {

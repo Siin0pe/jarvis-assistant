@@ -29,6 +29,7 @@ pub fn snapshot_mid_turn() -> Feed {
             listen: ListenState::Active,
             session_id: Some(session_id.clone()),
             active_turn: Some(running.clone()),
+            speaking: true,
             ..core
         }),
         session: Some(Session {

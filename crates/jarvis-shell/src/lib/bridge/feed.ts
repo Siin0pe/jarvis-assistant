@@ -83,16 +83,24 @@ export class TauriSource implements EventSource {
     this.#transport
       .subscribe((feed) => {
         if (stopped) return;
-        if (feed.kind === "snapshot") {
-          this.#clock.align(feed.tsMs);
-          reload(feed);
-        } else {
-          for (const envelope of feed.events) {
-            this.#clock.align(envelope.tsMs);
-            sink(envelope);
+        try {
+          if (feed.kind === "snapshot") {
+            this.#clock.align(feed.tsMs);
+            reload(feed);
+          } else {
+            for (const envelope of feed.events) {
+              this.#clock.align(envelope.tsMs);
+              sink(envelope);
+            }
           }
+        } catch (e: unknown) {
+          // A message the store could not apply is reported, and the feed
+          // goes on: without the acknowledgment, the shell would wait for
+          // ever.
+          fail(e);
+        } finally {
+          this.#transport.ack().catch(fail);
         }
-        this.#transport.ack().catch(fail);
       })
       .catch(fail);
     return () => {

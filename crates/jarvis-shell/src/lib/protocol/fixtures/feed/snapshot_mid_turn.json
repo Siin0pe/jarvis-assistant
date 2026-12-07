@@ -19,7 +19,8 @@
       "state": "ready"
     },
     "update": null,
-    "notices": []
+    "notices": [],
+    "speaking": true
   },
   "session": {
     "id": "019af3c2-5d10-7c4e-9b1a-3f2e8d6c4b20",

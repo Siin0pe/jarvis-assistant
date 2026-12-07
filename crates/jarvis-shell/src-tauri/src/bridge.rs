@@ -16,7 +16,6 @@
 
 use std::sync::Arc;
 
-use anyhow::bail;
 use async_trait::async_trait;
 use jarvis_protocol::{Command, CommandError, CommandOutcome, Feed};
 use tauri::ipc::Channel;
@@ -114,33 +113,16 @@ impl FeedSink for Channel<Feed> {
     }
 }
 
-#[async_trait]
 impl Snapshots for Jarvis {
-    /// `status`, then the open conversation (`history.get`), as the HUD
-    /// would ask for them.
-    async fn snapshot(&self) -> anyhow::Result<CoreState> {
-        let Ok(CommandOutcome::Status { core: status }) = self.handle(Command::Status).await else {
-            bail!("the core did not answer `status`");
-        };
-        let Some(session_id) = status.session_id.clone() else {
-            return Ok(CoreState {
-                status,
-                session: None,
-            });
-        };
-        let session = match self.handle(Command::HistoryGet { session_id }).await {
-            Ok(CommandOutcome::Session { session }) => Some(session),
-            // Closed since `status`, before its first turn was written:
-            // the HUD shows no turn, as the core has none open.
-            Ok(CommandOutcome::Rejected {
-                error: CommandError::UnknownSession { .. },
-            }) => None,
-            Ok(CommandOutcome::Rejected { error }) => {
-                bail!("the open conversation cannot be read: {error}")
-            }
-            _ => bail!("the core did not answer `history.get`"),
-        };
-        Ok(CoreState { status, session })
+    /// The open conversation with the bus's `seq` in one read, then
+    /// `status`: an event after that `seq` sets again what it carries.
+    fn snapshot(&self) -> CoreState {
+        let (session, seq) = self.orchestrator().session_at();
+        CoreState {
+            seq,
+            session: (!session.turns.is_empty()).then_some(session),
+            status: self.status(),
+        }
     }
 }
 

@@ -64,4 +64,8 @@ update: UpdateState | null,
 /**
  * Notices shown and not yet dismissed.
  */
-notices: Array<Notice>, };
+notices: Array<Notice>, 
+/**
+ * Jarvis's voice plays (`speech.state`).
+ */
+speaking: boolean, };

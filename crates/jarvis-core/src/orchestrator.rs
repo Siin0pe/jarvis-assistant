@@ -199,6 +199,20 @@ impl Orchestrator {
         snapshot.into_session()
     }
 
+    /// The session so far and the bus's last `seq`, read together: the
+    /// text of its turns holds every `turn.delta` numbered up to that `seq`
+    /// and none after it, as a delta is appended and published under the
+    /// session's lock. The HUD's feed rebuilds a turn from it, then applies
+    /// the deltas after the `seq` without showing one twice (JAR-137).
+    pub fn session_at(&self) -> (Session, u64) {
+        let (snapshot, seq) = {
+            let shared = self.shared.lock();
+            (shared.session.snapshot(), self.bus.last_seq())
+        };
+        // The turns are copied after the lock, not under it.
+        (snapshot.into_session(), seq)
+    }
+
     /// Relays every state of `server` as `model.health` (ENF-05), the
     /// current one first, until the server is dropped. A request made while
     /// the model is not ready is refused (`turn.submit`).

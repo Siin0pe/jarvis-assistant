@@ -251,6 +251,12 @@ impl Jarvis {
         .await
     }
 
+    /// The core's state now, as `status` answers it.
+    #[must_use]
+    pub fn status(&self) -> CoreStatus {
+        self.status.status()
+    }
+
     /// The event bus: the HUD subscribes to it (JAR-17).
     #[must_use]
     pub fn bus(&self) -> &EventBus {

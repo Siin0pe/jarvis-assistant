@@ -19,6 +19,7 @@
       "state": "ready"
     },
     "update": null,
-    "notices": []
+    "notices": [],
+    "speaking": false
   }
 }

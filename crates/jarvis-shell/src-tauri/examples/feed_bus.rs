@@ -10,12 +10,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use async_trait::async_trait;
 use jarvis_core::{EVENTS_KEPT, EventBus};
 use jarvis_protocol::mock::{outcomes, scenarios};
-use jarvis_protocol::{
-    Event, Lang, ListenState, Session, SessionId, Turn, TurnId, TurnStatus, UserInput,
-};
+use jarvis_protocol::{Event, Lang, ListenState, Session, SessionId, Turn, TurnId, TurnStatus};
 use jarvis_shell_lib::{CoreState, Feeds, Snapshots, builder};
 use parking_lot::Mutex;
 
@@ -26,6 +23,8 @@ const BURST: usize = 3 * EVENTS_KEPT;
 /// What the test core published, for its snapshots.
 #[derive(Default)]
 struct TestCore {
+    /// The bus's `seq` once the last event applied was published.
+    seq: u64,
     listen: Option<ListenState>,
     turn: Option<Turn>,
 }
@@ -66,9 +65,8 @@ impl TestCore {
 
 struct Snapshot(Arc<Mutex<TestCore>>);
 
-#[async_trait]
 impl Snapshots for Snapshot {
-    async fn snapshot(&self) -> anyhow::Result<CoreState> {
+    fn snapshot(&self) -> CoreState {
         let core = self.0.lock();
         let mut status = outcomes::at_rest();
         status.listen = core.listen.unwrap_or(status.listen);
@@ -85,7 +83,11 @@ impl Snapshots for Snapshot {
             created_at_ms: 0,
             updated_at_ms: 0,
         });
-        Ok(CoreState { status, session })
+        CoreState {
+            seq: core.seq,
+            session,
+            status,
+        }
     }
 }
 

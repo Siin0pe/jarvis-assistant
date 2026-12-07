@@ -81,6 +81,7 @@ impl StatusBoard {
             voice: current.voice,
             update: current.update,
             notices: current.notices.into(),
+            speaking: current.speaking,
         }
     }
 }

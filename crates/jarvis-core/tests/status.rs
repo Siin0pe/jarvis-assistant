@@ -105,7 +105,9 @@ async fn status_reads_the_states_the_bus_carried() {
     assert_eq!(status.theme, Theme::default());
     assert_eq!(status.update, None);
     assert_eq!(status.notices, []);
+    assert!(!status.speaking);
 
+    bus.publish(None, Event::SpeechState { speaking: true });
     bus.publish(
         None,
         Event::ModelHealth {
@@ -141,6 +143,10 @@ async fn status_reads_the_states_the_bus_carried() {
     assert_eq!(status.update, Some(UpdateState::Checking));
     let texts: Vec<_> = status.notices.iter().map(|n| n.text.as_str()).collect();
     assert_eq!(texts, ["un"]);
+    assert!(
+        status.speaking,
+        "the voice plays until `speech.state` says it stopped"
+    );
 }
 
 #[tokio::test]
