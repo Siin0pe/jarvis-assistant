@@ -62,6 +62,13 @@ for (const [theme, selector] of Object.entries(THEMES)) {
     }
   });
 
+  test(`${theme}: a diff's removed and added lines read on their grounds`, () => {
+    for (const kind of ["removed", "added"]) {
+      const ratio = contrast(colors[`diff-${kind}-text`], colors[`diff-${kind}`]);
+      assert.ok(ratio >= MINIMUM, `${theme}: --color-diff-${kind}-text on --color-diff-${kind} is ${ratio.toFixed(2)}:1`);
+    }
+  });
+
   test(`${theme}: text on the accent reads`, () => {
     const ratio = contrast(colors["on-accent"], colors.accent);
     assert.ok(ratio >= MINIMUM, `${theme}: --color-on-accent on --color-accent is ${ratio.toFixed(2)}:1`);

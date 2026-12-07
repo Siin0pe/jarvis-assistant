@@ -26,6 +26,8 @@ import SettingsPrivacyDemo from "./SettingsPrivacyDemo.svelte";
 import SettingsRuleRemovalDemo from "./SettingsRuleRemovalDemo.svelte";
 import SettingsThemeDemo from "./SettingsThemeDemo.svelte";
 import { SETTINGS_SECTIONS } from "../nav/screen";
+import FileChangeDemo from "./FileChangeDemo.svelte";
+import ScreenLookDemo from "./ScreenLookDemo.svelte";
 import TokensPage from "./TokensPage.svelte";
 
 /** Demo pages, by `?demo=` name. */
@@ -80,4 +82,7 @@ export const demoPages: Partial<Record<string, Component>> = {
   history: HistoryDemo,
   history_empty: HistoryDemo,
   history_unavailable: HistoryDemo,
+  // « Regarder l'écran » and « Fichier modifié », with their content (JAR-162).
+  popup_screen: ScreenLookDemo,
+  popup_file: FileChangeDemo,
 };

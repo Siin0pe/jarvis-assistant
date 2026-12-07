@@ -41,6 +41,14 @@
   --color-danger-line: rgb(255 138 122 / 0.5);
   --color-danger-fill: rgb(255 138 122 / 0.12);
 
+  /* A diff (« fichier modifié »): a removed line and an added one, each text on its ground. */
+  --color-diff-removed: #3a1a14;
+  --color-diff-removed-text: #ffb3aa;
+  --color-diff-added: #0e3242;
+  --color-diff-added-text: #9fe6fa;
+  /* What lies outside a selection of the screen (`PopupEcran`). */
+  --color-dim: rgb(0 0 0 / 0.32);
+
   /* Shadows */
   --shadow-popup: 0 30px 80px rgb(0 0 0 / 0.16);
   --shadow-card: 0 24px 60px rgb(0 0 0 / 0.2);
@@ -71,6 +79,12 @@
 
   --color-danger-line: rgb(179 38 30 / 0.5);
   --color-danger-fill: rgb(179 38 30 / 0.08);
+
+  --color-diff-removed: #fbe3df;
+  --color-diff-removed-text: #8c1d13;
+  --color-diff-added: #dcf0f7;
+  --color-diff-added-text: #064a61;
+  --color-dim: rgb(11 31 41 / 0.24);
 
   --shadow-popup: 0 30px 80px rgb(11 31 41 / 0.12);
   --shadow-card: 0 24px 60px rgb(11 31 41 / 0.14);
@@ -165,6 +179,8 @@
   /* Type */
   --font-sans: "Saira", system-ui, sans-serif;
   --font-condensed: "Saira Condensed", "Saira", system-ui, sans-serif;
+  /* Code (a diff): the system's own, as the mockups; no font is shipped for it. */
+  --font-mono: ui-monospace, "SF Mono", Consolas, monospace;
   --weight-light: 300;
   --weight-regular: 400;
   --weight-medium: 500;

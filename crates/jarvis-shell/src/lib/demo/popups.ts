@@ -1,8 +1,11 @@
 // The popup frame's demo (JAR-160): one page per surface the next tickets
 // build, `?demo=popup_<surface>`, each with the mockup's heading and privacy
 // line. Their content comes with JAR-161 to JAR-163, and their data with the
-// core's popup surfaces (JAR-7's proposal). Dev only.
+// core's popup surfaces (JAR-169's proposal). The screen and the file
+// (JAR-162) have pages of their own, with their mockups' data. Dev only.
 
+import type { FileChange } from "../popups/file/change";
+import type { LookRect, ScreenAnswer } from "../popups/screen/look";
 import type { PopupPlacement } from "../popups/PopupFrame.svelte";
 import type { WebAnswer } from "../popups/web/sources";
 
@@ -19,22 +22,6 @@ export interface PopupSample {
 
 /** The surfaces of `Popup*.dc.html`, by `?demo=popup_<name>`. */
 export const popupSamples = {
-  // PopupEcran: the answer card about the area looked at.
-  screen: {
-    placement: "orb",
-    title: "Qu'est-ce qui cloche sur ce graphique ?",
-    privacy: "Image analysée sur cet ordinateur, non enregistrée.",
-    ticket: "JAR-162",
-  },
-  // PopupFichier: the change and its undo.
-  file: {
-    placement: "orb",
-    width: 520,
-    title: "Jarvis a modifié jest.config.js",
-    subtitle: "Dans ~/projets/api, il y a quelques secondes",
-    privacy: "Chaque modification reste annulable un moment, et une copie de l'ancienne version est gardée.",
-    ticket: "JAR-162",
-  },
   // PopupEmail: the template to complete.
   email: {
     placement: "center",
@@ -112,3 +99,54 @@ export function pointedAt(nowMs: number): number | null {
   for (const point of WEB_TIMELINE.points) if (nowMs >= point.atMs) cite = point.cite;
   return cite;
 }
+
+/**
+ * `PopupEcran`'s look (JAR-162): the chart window behind, the area drawn
+ * over it, and what Jarvis answered. The window and the whole screen are
+ * the other modes' areas, on the demo's 1440 × 900 page.
+ */
+export const screenSample = Object.freeze({
+  areas: Object.freeze({
+    zone: { x: 112, y: 130, width: 728, height: 340 },
+    window: { x: 80, y: 72, width: 800, height: 540 },
+    screen: { x: 0, y: 0, width: 1440, height: 900 },
+  } satisfies Record<string, LookRect>),
+  answer: {
+    question: "Qu'est-ce qui cloche sur ce graphique ?",
+    answer:
+      "La dernière barre chute nettement par rapport aux cinq précédentes et n'a pas de période indiquée. Vérifie que le mois est complet avant de comparer.",
+  } satisfies ScreenAnswer,
+});
+
+/**
+ * The screen demo's timeline, stopped at `&t=`: the area is shown at once,
+ * its toolbar comes in, « Regarder » is pressed, Jarvis looks (one sweep of
+ * the scan line, 2.4 s), then answers; the bench's GIF steps it.
+ */
+export const SCREEN_TIMELINE = Object.freeze({ lookAtMs: 800, answerAtMs: 3200 });
+
+/** How long the running demo takes to answer after « Regarder ». */
+export const SCREEN_LOOK_MS = SCREEN_TIMELINE.answerAtMs - SCREEN_TIMELINE.lookAtMs;
+
+/** `PopupFichier`'s change (JAR-162): lines 13 to 15 of jest.config.js, the timeout raised. */
+export const fileSample: FileChange = {
+  file: "jest.config.js",
+  folder: "~/projets/api",
+  changedAtMs: 0,
+  lines: [
+    { kind: "kept", oldNumber: 13, newNumber: 13, text: "  testEnvironment: 'node'," },
+    { kind: "removed", oldNumber: 14, text: "  testTimeout: 5000," },
+    { kind: "added", newNumber: 14, text: "  testTimeout: 20000," },
+    { kind: "kept", oldNumber: 15, newNumber: 15, text: "  setupFiles: ['./test/setup.js']," },
+  ],
+};
+
+/**
+ * The file demo's timeline, stopped at `&t=`: the popup opens (the mockup's
+ * 0.2 s), its lines flash in, « Annuler la modification » is pressed, the
+ * plugin restores the file, then the popup closes; the bench's GIF steps it.
+ */
+export const FILE_TIMELINE = Object.freeze({ openAtMs: 200, undoAtMs: 3000, undoneAtMs: 3600, closeAtMs: 5600 });
+
+/** How long the running demo's plugin takes to restore the file. */
+export const FILE_UNDO_MS = FILE_TIMELINE.undoneAtMs - FILE_TIMELINE.undoAtMs;
