@@ -76,6 +76,9 @@ pub struct CoreSettings {
     pub auto_update_check: bool,
     /// Fewer animations in the HUD (ENF-07); the system setting also counts.
     pub reduced_motion: bool,
+    /// The model's telemetry at the bottom of the full screen (EF-13):
+    /// graphics memory, speed and context; `true` by default.
+    pub show_telemetry: bool,
     /// The keys of the global shortcuts (JAR-109). Read at start; only
     /// `shortcut.set` changes them, once the system accepts the keys, so
     /// `settings.update` must leave them as they are.
@@ -99,6 +102,7 @@ impl Default for CoreSettings {
             quiet_hours: None,
             auto_update_check: true,
             reduced_motion: false,
+            show_telemetry: true,
             shortcuts: Shortcuts::default(),
         }
     }

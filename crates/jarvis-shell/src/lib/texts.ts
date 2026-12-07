@@ -8,6 +8,9 @@ import type { ShortcutAction } from "./protocol/ShortcutAction";
 /** The states a status badge names. */
 export type BadgeState = "active" | "ready" | "waiting" | "working";
 
+/** « Web, Écran et E-mails »: names joined as French joins them. */
+const namesList = new Intl.ListFormat("fr", { type: "conjunction" });
+
 export const texts = {
   badge: {
     active: "Actif",
@@ -22,6 +25,32 @@ export const texts = {
   brand: {
     name: "JARVIS",
     tagline: "Modèle local, rien ne quitte cet ordinateur",
+    /** The tagline while Jarvis does not know which plugins run. */
+    taglineUnknown: "Modèle local",
+    /** The tagline while plugins allowed to reach the Internet are on. */
+    taglineOnline: (names: string[]) =>
+      `Modèle local ; ${namesList.format(names)} ${
+        names.length > 1 ? "peuvent" : "peut"
+      } envoyer des données sur Internet`,
+  },
+  model: {
+    starting: "Le modèle démarre",
+    downloading: "Téléchargement du modèle",
+    stopped: "Modèle arrêté",
+    degraded: "Le modèle répond mal",
+    down: "Le modèle est en panne",
+  },
+  functions: {
+    /** The chips' landmark. */
+    label: "Fonctions",
+  },
+  telemetry: {
+    /** The footer's telemetry, read by a screen reader as one group. */
+    label: "Télémétrie du modèle",
+    memory: "Mémoire graphique",
+    speed: "Débit",
+    context: "Contexte",
+    units: { gigabytes: "Go", tokensPerSecond: "tokens/s" },
   },
   nav: {
     /** The full screen's button that hides it for the orb. */

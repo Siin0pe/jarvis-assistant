@@ -4,9 +4,13 @@
 //! under `fixtures/outcomes/`, named after the command's `type`.
 
 use crate::command::{Command, CommandOutcome, CoreStatus};
-use crate::ids::{ModelProfileId, PlanId, SessionId};
+use crate::ids::{ModelProfileId, PlanId, PluginId, SessionId};
 use crate::model::{ModelHealth, ModelProfile, ProfileKind};
 use crate::permission::UserDecision;
+use crate::plugin::{
+    FrontSurface, PLUGIN_API, PluginInfo, PluginManifest, PluginMeta, PluginPermission,
+    PluginState, Widget, WidgetSlot,
+};
 use crate::theme::Theme;
 use crate::voice::{ListenState, VoiceHealth, VoiceMode};
 
@@ -54,6 +58,55 @@ pub fn profile_list() -> CommandOutcome {
     }
 }
 
+/// A built-in plugin with one widget, running: what the full screen's
+/// function chips list (JAR-145).
+fn plugin(id: &str, name: &str, permissions: Vec<PluginPermission>) -> PluginInfo {
+    PluginInfo {
+        manifest: PluginManifest {
+            plugin: PluginMeta {
+                id: PluginId::new(id),
+                name: name.to_owned(),
+                version: "0.1.0".to_owned(),
+                api: PLUGIN_API.to_owned(),
+                default_enabled: true,
+                permissions,
+            },
+            engine: None,
+            front: Some(FrontSurface {
+                widgets: vec![Widget {
+                    id: "popup".to_owned(),
+                    entry: "widget.js".to_owned(),
+                    slot: WidgetSlot::PanelLeft,
+                    events: Vec::new(),
+                    commands: Vec::new(),
+                }],
+            }),
+            interface: None,
+            settings: Vec::new(),
+        },
+        state: PluginState::Running,
+    }
+}
+
+/// `plugin.list`: the four functions of the full screen's mockup, running.
+/// The web search and the mail reach the Internet, so the full screen says
+/// so.
+#[must_use]
+pub fn plugin_list() -> CommandOutcome {
+    CommandOutcome::Plugins {
+        plugins: vec![
+            plugin("jarvis.web", "Web", vec![PluginPermission::Network]),
+            plugin("jarvis.screen", "Écran", vec![PluginPermission::Screen]),
+            plugin("jarvis.files", "Fichiers", vec![PluginPermission::Files]),
+            plugin(
+                "jarvis.mail",
+                "E-mails",
+                vec![PluginPermission::Mail, PluginPermission::Network],
+            ),
+        ],
+    }
+}
+
 /// Every scripted answer, by the `type` of the command it answers.
 #[must_use]
 pub fn all() -> Vec<(&'static str, CommandOutcome)> {
@@ -70,6 +123,7 @@ pub fn all() -> Vec<(&'static str, CommandOutcome)> {
             .name(),
             CommandOutcome::Accepted,
         ),
+        (Command::PluginList.name(), plugin_list()),
     ]
 }
 

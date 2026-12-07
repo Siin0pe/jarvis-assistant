@@ -1,0 +1,42 @@
+// The model's state in the header (JAR-145): nothing while it is ready,
+// a line while it starts, downloads, stops or fails. The mockup has no
+// place for it: it sits under the tagline, where the eye reads « local ».
+
+import type { ModelHealth } from "../../protocol/ModelHealth";
+
+/** How the line looks: `working` beats, `danger` is red. */
+export type ModelTone = "working" | "muted" | "warning" | "danger";
+
+/** What the header says about the model, or `null` when it says nothing. */
+export interface ModelLine {
+  /** Which text of `texts.model` names the state. */
+  state: Exclude<ModelHealth["state"], "ready">;
+  tone: ModelTone;
+  /** Downloaded share, 0 to 100, when the size is known. */
+  percent: number | null;
+  /** What the core says is wrong, as it says it. */
+  reason: string | null;
+}
+
+/** How each state that is not `ready` looks. */
+const TONE: Record<ModelLine["state"], ModelTone> = {
+  starting: "working",
+  downloading: "working",
+  stopped: "muted",
+  degraded: "warning",
+  down: "danger",
+};
+
+/**
+ * The line for `health`. `null` when the model is ready, or before the core
+ * said anything (no state is not a failure).
+ */
+export function modelLine(health: ModelHealth | null): ModelLine | null {
+  if (health === null || health.state === "ready") return null;
+  const percent =
+    health.state === "downloading" && health.totalBytes !== null && health.totalBytes > 0
+      ? Math.min(100, Math.floor((health.doneBytes / health.totalBytes) * 100))
+      : null;
+  const reason = "reason" in health ? health.reason : null;
+  return { state: health.state, tone: TONE[health.state], percent, reason };
+}

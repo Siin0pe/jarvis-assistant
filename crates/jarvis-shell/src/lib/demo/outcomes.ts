@@ -15,11 +15,14 @@ function pathOf(command: Command): string {
   return `../protocol/fixtures/outcomes/${command.type}.json`;
 }
 
+/** Refuses `command` as the core refuses a command no service handles yet. */
+export const refuseAll: Send = async (command) => ({
+  status: "rejected",
+  error: { code: "unavailable", command: command.type },
+});
+
 /** Answers `command` from the fixtures, as the core would. */
 export const demoSend: Send = async (command) => {
   const load = loaders[pathOf(command)];
-  if (load === undefined) {
-    return { status: "rejected", error: { code: "unavailable", command: command.type } };
-  }
-  return await load();
+  return load === undefined ? await refuseAll(command) : await load();
 };

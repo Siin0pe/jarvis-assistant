@@ -84,6 +84,11 @@ autoUpdateCheck: boolean,
  */
 reducedMotion: boolean, 
 /**
+ * The model's telemetry at the bottom of the full screen (EF-13):
+ * graphics memory, speed and context; `true` by default.
+ */
+showTelemetry: boolean, 
+/**
  * The keys of the global shortcuts (JAR-109). Read at start; only
  * `shortcut.set` changes them, once the system accepts the keys, so
  * `settings.update` must leave them as they are.

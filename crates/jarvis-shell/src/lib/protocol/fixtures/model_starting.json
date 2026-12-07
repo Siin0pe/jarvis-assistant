@@ -1,0 +1,149 @@
+[
+  {
+    "seq": 1,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "model.health",
+      "health": {
+        "state": "starting"
+      }
+    }
+  },
+  {
+    "seq": 2,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "voice.health",
+      "health": {
+        "state": "ready"
+      }
+    }
+  },
+  {
+    "seq": 3,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "listen.state",
+      "state": "idle"
+    }
+  },
+  {
+    "seq": 4,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "telemetry.tick",
+      "vramUsedMib": null,
+      "vramTotalMib": 24576,
+      "gpuPercent": null,
+      "tokensPerSecond": null,
+      "lastFirstWordMs": null,
+      "contextUsedTokens": 0,
+      "contextMaxTokens": 32768
+    }
+  },
+  {
+    "seq": 5,
+    "tsMs": 11000,
+    "turnId": null,
+    "event": {
+      "type": "telemetry.tick",
+      "vramUsedMib": 2400,
+      "vramTotalMib": 24576,
+      "gpuPercent": null,
+      "tokensPerSecond": null,
+      "lastFirstWordMs": null,
+      "contextUsedTokens": 0,
+      "contextMaxTokens": 32768
+    }
+  },
+  {
+    "seq": 6,
+    "tsMs": 12000,
+    "turnId": null,
+    "event": {
+      "type": "telemetry.tick",
+      "vramUsedMib": 4800,
+      "vramTotalMib": 24576,
+      "gpuPercent": null,
+      "tokensPerSecond": null,
+      "lastFirstWordMs": null,
+      "contextUsedTokens": 0,
+      "contextMaxTokens": 32768
+    }
+  },
+  {
+    "seq": 7,
+    "tsMs": 13000,
+    "turnId": null,
+    "event": {
+      "type": "telemetry.tick",
+      "vramUsedMib": 7200,
+      "vramTotalMib": 24576,
+      "gpuPercent": null,
+      "tokensPerSecond": null,
+      "lastFirstWordMs": null,
+      "contextUsedTokens": 0,
+      "contextMaxTokens": 32768
+    }
+  },
+  {
+    "seq": 8,
+    "tsMs": 14000,
+    "turnId": null,
+    "event": {
+      "type": "telemetry.tick",
+      "vramUsedMib": 9600,
+      "vramTotalMib": 24576,
+      "gpuPercent": null,
+      "tokensPerSecond": null,
+      "lastFirstWordMs": null,
+      "contextUsedTokens": 0,
+      "contextMaxTokens": 32768
+    }
+  },
+  {
+    "seq": 9,
+    "tsMs": 15000,
+    "turnId": null,
+    "event": {
+      "type": "telemetry.tick",
+      "vramUsedMib": 12000,
+      "vramTotalMib": 24576,
+      "gpuPercent": null,
+      "tokensPerSecond": null,
+      "lastFirstWordMs": null,
+      "contextUsedTokens": 0,
+      "contextMaxTokens": 32768
+    }
+  },
+  {
+    "seq": 10,
+    "tsMs": 15400,
+    "turnId": null,
+    "event": {
+      "type": "model.health",
+      "health": {
+        "state": "ready"
+      }
+    }
+  },
+  {
+    "seq": 11,
+    "tsMs": 16000,
+    "turnId": null,
+    "event": {
+      "type": "telemetry.tick",
+      "vramUsedMib": 14541,
+      "vramTotalMib": 24576,
+      "gpuPercent": null,
+      "tokensPerSecond": null,
+      "lastFirstWordMs": null,
+      "contextUsedTokens": 0,
+      "contextMaxTokens": 32768
+    }
+  }
+]
