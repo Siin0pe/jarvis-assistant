@@ -30,6 +30,7 @@ cargo nextest run --workspace --all-features   # tests, as CI runs them; also re
 cargo test --doc --workspace --all-features     # doctests (nextest does not run them)
 cargo doc --workspace --no-deps --all-features
 npm run check                           # svelte-check on the HUD
+node --test crates/jarvis-shell/src/lib/design/contrast.test.mjs   # contrast of the HUD's two themes
 node .github/scripts/check-module-cycles.mjs   # no module cycle in any library or binary (needs cargo-modules, see docs/setup.md)
 node .github/scripts/check-file-length.mjs     # no Rust file past 500 lines
 node --test .github/scripts/                   # tests of the CI scripts

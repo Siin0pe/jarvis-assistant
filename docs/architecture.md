@@ -206,7 +206,7 @@ A plugin that crashes is restarted three times, then disabled with a notificatio
 
 Status: **empty window built** (JAR-1); **design tokens built** (JAR-132). Screens: project 03 · Interface HUD. Mockups: the "Jarvis — Maquettes" design document, its boards in [`docs/design/mockups/`](design/README.md).
 
-- Design tokens: the mockups' values, once, as CSS variables in `crates/jarvis-shell/src/lib/design/tokens.css` (colors, spacing, shapes, shadows, motion, type), text styles and the reduced-motion switch in `base.css`. Two themes on the same variables: dark (the mockups) and light (proposed, every text at 4.5:1 or more, checked by `contrast.test.mjs`), chosen by `data-theme` on an element. Saira and Saira Condensed (OFL) are bundled through Fontsource, never fetched, so the CSP stays `'self'`. `?demo=tokens` shows them in development.
+- Design tokens: the mockups' values, once, as CSS variables in `crates/jarvis-shell/src/lib/design/tokens.css` (colors, spacing, shapes, shadows, motion, type), text styles and the reduced-motion switch in `base.css`. Two themes on the same variables: dark (the mockups) and light (proposed, every text at 4.5:1 or more, checked by `contrast.test.mjs`), chosen by `data-theme` on an element. `prefers-reduced-motion` stops every CSS animation and transition; a Svelte transition takes its duration from `motionMs()` (`design/motion.ts`), which the CSS rule cannot reach. Saira and Saira Condensed (OFL) are bundled through Fontsource, never fetched, so the CSP stays `'self'`. `?demo=tokens` shows them in development.
 
 - Svelte 5 + Vite + TypeScript in the Tauri webview, display only ([ADR-0005](decisions/ADR-0005-hud-svelte-vite.md)).
 - One state store fed by core events; components read it and send commands.

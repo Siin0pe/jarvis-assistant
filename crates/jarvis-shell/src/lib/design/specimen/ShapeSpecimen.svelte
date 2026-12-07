@@ -2,22 +2,34 @@
   // Spacing, shapes, shadows and motion tokens, each shown in use.
   const spaces = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 44, 56, 64, 72];
   const shadows = ["popup", "card", "window", "glow"];
-  const motions: { name: string; value: string }[] = [
-    { name: "switch", value: "0,15 s" },
-    { name: "word", value: "0,25 s" },
-    { name: "fade", value: "0,6 s" },
-    { name: "enter", value: "0,7 s, cubic-bezier(.2,.7,.2,1)" },
-    { name: "draw", value: "0,8 s" },
-    { name: "caret", value: "1 s" },
-    { name: "boot", value: "1,2 s" },
-    { name: "beat", value: "1,6 s" },
+  const motions = [
+    "--duration-switch",
+    "--duration-word",
+    "--duration-fade",
+    "--duration-enter",
+    "--duration-draw",
+    "--duration-caret",
+    "--duration-boot",
+    "--duration-beat",
+    "--ease-out",
+    "--ease-fade",
+    "--ease-pulse",
   ];
+
+  // The values the page computes, so the table never goes stale.
+  let section: HTMLElement | undefined = $state();
+  let values: Record<string, string> = $state({});
+  $effect(() => {
+    if (!section) return;
+    const style = getComputedStyle(section);
+    values = Object.fromEntries(motions.map((name) => [name, style.getPropertyValue(name).trim()]));
+  });
 
   // Restarts the entry animation: a new key mounts the element again.
   let replay = $state(0);
 </script>
 
-<section aria-labelledby="shape-title">
+<section aria-labelledby="shape-title" bind:this={section}>
   <h2 id="shape-title" class="text-title">Espacements</h2>
   <ul class="spaces">
     {#each spaces as space (space)}
@@ -48,15 +60,15 @@
 
   <h2 class="text-title">Mouvement</h2>
   <dl class="motions">
-    {#each motions as motion (motion.name)}
-      <dt class="text-caption">--duration-{motion.name}</dt>
-      <dd class="text-small num">{motion.value}</dd>
+    {#each motions as name (name)}
+      <dt class="text-caption">{name}</dt>
+      <dd class="text-small num">{values[name] ?? ""}</dd>
     {/each}
   </dl>
   <div class="replay">
     <button type="button" class="ghost text-label" onclick={() => (replay += 1)}>Rejouer l'entrée</button>
     {#key replay}
-      <p class="enter text-answer">Entrée en 0,7 s</p>
+      <p class="enter text-answer">Entrée : --duration-enter, --ease-out</p>
     {/key}
   </div>
 </section>
@@ -144,7 +156,6 @@
     min-height: var(--target-min);
     padding: 0 var(--space-16);
     border-radius: var(--radius);
-    font-size: var(--text-body);
     cursor: pointer;
   }
 
@@ -170,6 +181,7 @@
 
   .danger {
     font-family: var(--font-condensed);
+    font-size: var(--text-body);
     letter-spacing: var(--tracking-button);
     color: var(--color-danger);
     background: transparent;

@@ -32,8 +32,16 @@ export function contrast(a, b) {
   return (light + 0.05) / (dark + 0.05);
 }
 
+/** The names of every `--color-*` declaration of the block, whatever its value. */
+export function themeColorNames(source, selector) {
+  const start = source.indexOf(`${selector} {`);
+  assert.notEqual(start, -1, `no block for ${selector}`);
+  const body = source.slice(start, source.indexOf("}", start));
+  return [...body.matchAll(/--color-([a-z-]+):/gi)].map(([, name]) => name);
+}
+
 const MINIMUM = 4.5;
-const SURFACES = ["bg", "surface", "surface-raised"];
+const SURFACES = ["bg", "surface", "surface-raised", "bg-glow-center", "bg-glow-mid"];
 const TEXTS = ["text", "text-soft", "text-muted", "accent", "warning", "success", "danger"];
 const THEMES = {
   dark: '[data-theme="dark"]',
@@ -60,12 +68,9 @@ for (const [theme, selector] of Object.entries(THEMES)) {
 }
 
 test("the light theme sets every color the dark one sets", () => {
-  const dark = Object.keys(themeColors(css, THEMES.dark));
-  const light = themeColors(css, THEMES.light);
-  assert.deepEqual(
-    dark.filter((name) => !(name in light)),
-    [],
-  );
+  const light = new Set(themeColorNames(css, THEMES.light));
+  const missing = themeColorNames(css, THEMES.dark).filter((name) => !light.has(name));
+  assert.deepEqual(missing, []);
 });
 
 test("the contrast formula matches WCAG's reference values", () => {

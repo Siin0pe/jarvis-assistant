@@ -7,7 +7,7 @@
  * Colors come in two themes: the dark one of the mockups (default), and a light
  * one proposed for the « Thème clair » setting (the mockups have none). Every
  * text color of both themes keeps a contrast of at least 4.5:1 (ENF-07) on every
- * surface; `contrast.test.mjs` checks it.
+ * surface, the full screen's glow included; `contrast.test.mjs` checks it.
  */
 
 :root,
