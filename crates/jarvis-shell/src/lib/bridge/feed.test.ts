@@ -89,6 +89,22 @@ describe("the core's feed", () => {
     expect(shell.acks).toBe(3);
   });
 
+  it("shows the first word of a turn the snapshot reads, from its latency", async () => {
+    const { shell, store } = await connected();
+    const snapshot = fixture("snapshot_mid_turn");
+    const ended = snapshot.session?.turns[0];
+    if (ended === undefined || snapshot.session === null) throw new Error("no ended turn in the fixture");
+    shell.send({
+      ...snapshot,
+      missed: 0,
+      status: { ...snapshot.status, activeTurn: null },
+      session: { ...snapshot.session, turns: [ended] },
+    });
+    expect(store.state.turn?.id).toBe(ended.id);
+    expect(store.state.turn?.firstWordMs).toBe(ended.latency?.firstWordMs);
+    expect(store.state.turn?.firstWordMs).not.toBeNull();
+  });
+
   it("applies and acknowledges nothing once stopped", async () => {
     const { shell, store, stop } = await connected();
     stop();
