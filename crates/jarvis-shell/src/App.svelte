@@ -9,6 +9,7 @@
   import Live from "./lib/bridge/Live.svelte";
   import { CoreClock, TauriSource } from "./lib/bridge/feed";
   import { send } from "./lib/bridge/send";
+  import type { ReplayProps } from "./lib/demo/start";
   import { HudStore } from "./lib/stores/hud.svelte";
   import MainWindow from "./lib/windows/MainWindow.svelte";
   import OrbWindow from "./lib/windows/OrbWindow.svelte";
@@ -18,7 +19,7 @@
 
   type View =
     | { kind: "page"; page: Component }
-    | { kind: "replay"; store: HudStore; Screen: Component<{ store: HudStore }> }
+    | { kind: "replay"; store: HudStore; props: ReplayProps; Screen: Component<{ store: HudStore } & ReplayProps> }
     | { kind: "error"; message: string };
 
   // `import.meta.env.DEV` is `false` in a production build: Vite drops the
@@ -63,7 +64,7 @@
       const started = await startDemo(params);
       if (started.kind === "replay") stop = started.stop;
       if (closed) return stop();
-      view = started.kind === "page" ? started : { kind: "replay", store: started.store, Screen };
+      view = started.kind === "page" ? started : { kind: "replay", store: started.store, props: started.props, Screen };
       // The capture bench (JAR-134) waits for this before it captures.
       await tick();
       document.documentElement.dataset.demo = "ready";
@@ -85,7 +86,7 @@
     {:else if view?.kind === "page"}
       <view.page />
     {:else if view?.kind === "replay"}
-      <view.Screen store={view.store} />
+      <view.Screen store={view.store} {...view.props} />
     {/if}
   </main>
 {:else if label === ORB_WINDOW}

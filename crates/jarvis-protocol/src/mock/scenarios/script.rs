@@ -1,8 +1,11 @@
 //! Builds the scripted streams: envelopes with increasing `seq` and `tsMs`.
 
+use serde_json::Value;
+
 use crate::event::{Event, EventEnvelope};
-use crate::ids::TurnId;
-use crate::tool::ToolContent;
+use crate::ids::{PluginId, ToolCallId, TurnId};
+use crate::permission::Decision;
+use crate::tool::{ToolCall, ToolContent, ToolResult};
 
 /// Builds envelopes with increasing `seq` and `tsMs`.
 pub(super) struct Script {
@@ -82,4 +85,41 @@ fn outside_turn(event: &Event) -> bool {
 
 pub(super) fn text(text: &str) -> Vec<ToolContent> {
     vec![ToolContent::Text { text: text.into() }]
+}
+
+/// One call of `plugin`'s `tool`: `decision` is `None` in a plan, `Allow`
+/// once it runs.
+pub(super) fn tool_call(
+    id: &str,
+    plugin: &str,
+    tool: &str,
+    arguments: Value,
+    summary: &str,
+) -> impl Fn(Option<Decision>) -> ToolCall {
+    let (id, plugin, tool, summary) = (
+        id.to_owned(),
+        plugin.to_owned(),
+        tool.to_owned(),
+        summary.to_owned(),
+    );
+    move |decision| ToolCall {
+        id: ToolCallId::new(id.clone()),
+        plugin_id: PluginId::new(plugin.clone()),
+        tool: tool.clone(),
+        arguments: arguments.clone(),
+        decision,
+        summary: Some(summary.clone()),
+    }
+}
+
+/// A call's result, in text: a failure when `is_error`.
+pub(super) fn tool_result(id: &str, content: &str, is_error: bool) -> Event {
+    Event::ToolResult {
+        result: ToolResult {
+            call_id: ToolCallId::new(id),
+            content: text(content),
+            is_error,
+            undo: None,
+        },
+    }
 }

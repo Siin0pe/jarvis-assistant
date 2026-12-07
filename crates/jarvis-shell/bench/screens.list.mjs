@@ -12,6 +12,8 @@
 
 /** The whole full screen board, for the screens that fill it (JAR-145). */
 const FULL_BOARD = Object.freeze({ board: "01-plein-ecran.png", x: 0, y: 0, width: 1223, height: 764 });
+/** The whole full screen board (`01-plein-ecran.png`). */
+const FULL_SCREEN = { board: "01-plein-ecran.png", x: 0, y: 0, width: 1223, height: 764 };
 
 /** @type {import("./list.mjs").Entry[]} */
 export default [
@@ -20,7 +22,7 @@ export default [
     title: "Jetons de design (?demo=tokens), face à la planche plein écran",
     demo: "tokens",
     t: 0,
-    mockup: { board: "01-plein-ecran.png", x: 0, y: 0, width: 1223, height: 764 },
+    mockup: FULL_SCREEN,
     tickets: ["JAR-132", "JAR-134"],
   },
   {
@@ -365,5 +367,57 @@ export default [
     demo: "history_unavailable",
     t: 0,
     tickets: ["JAR-156"],
+    // The board's state: a step waits for « oui », pages were read.
+    name: "fullscreen-panels",
+    title: "Plein écran : Sources et Activité reliés au noyau, une étape attend l'accord",
+    demo: "activity_turn",
+    flags: ["sources"],
+    t: 3000,
+    mockup: FULL_SCREEN,
+    tickets: ["JAR-144"],
+  },
+  {
+    name: "fullscreen-activity",
+    title: "Plein écran : Activité seule (aucune source)",
+    demo: "activity_turn",
+    t: 3000,
+    mockup: FULL_SCREEN,
+    tickets: ["JAR-144"],
+  },
+  {
+    name: "fullscreen-sources",
+    title: "Plein écran : Sources seules (aucune étape)",
+    demo: "rest",
+    flags: ["sources"],
+    t: 3000,
+    mockup: FULL_SCREEN,
+    tickets: ["JAR-144"],
+  },
+  {
+    name: "fullscreen-no-panel",
+    title: "Plein écran sans panneau",
+    demo: "rest",
+    t: 3000,
+    mockup: FULL_SCREEN,
+    tickets: ["JAR-144"],
+  },
+  {
+    // The entry, once: the core, then the links, then the panels.
+    name: "fullscreen-entry",
+    title: "Plein écran : entrée orchestrée",
+    demo: "activity_turn",
+    flags: ["sources"],
+    t: 2200,
+    animation: { fromMs: 0, durationMs: 2800, fps: 20 },
+    tickets: ["JAR-144"],
+  },
+  {
+    // A step waits for « oui » in amber, is allowed, runs, then ends.
+    name: "activity-approval",
+    title: "Activité : une étape attend l'accord, puis s'exécute",
+    demo: "activity_turn",
+    t: 3000,
+    animation: { fromMs: 2500, durationMs: 5000, fps: 15 },
+    tickets: ["JAR-144"],
   },
 ];

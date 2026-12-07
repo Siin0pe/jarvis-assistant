@@ -65,7 +65,7 @@ describe("runFrames", () => {
   it("never draws more than 30 frames a second", () => {
     const f = fakeHost();
     let drawn = 0;
-    runFrames(() => drawn++, 0, f.host);
+    runFrames(() => void drawn++, 0, f.host);
     f.advance(1_000);
     expect(drawn).toBeLessThanOrEqual(31);
     expect(drawn).toBeGreaterThanOrEqual(28);
@@ -75,7 +75,7 @@ describe("runFrames", () => {
   it("draws at the slower pace asked for", () => {
     const f = fakeHost();
     let drawn = 0;
-    runFrames(() => drawn++, 100, f.host);
+    runFrames(() => void drawn++, 100, f.host);
     f.advance(1_000);
     expect(drawn).toBeLessThanOrEqual(11);
     expect(drawn).toBeGreaterThanOrEqual(10);
@@ -84,7 +84,7 @@ describe("runFrames", () => {
   it("draws nothing while the window is hidden, and starts again when shown", () => {
     const f = fakeHost();
     let drawn = 0;
-    runFrames(() => drawn++, 100, f.host);
+    runFrames(() => void drawn++, 100, f.host);
     f.setHidden(true);
     expect(f.idle()).toBe(true);
     f.advance(1_000);
@@ -96,11 +96,31 @@ describe("runFrames", () => {
   it("stops for good, its listener removed", () => {
     const f = fakeHost();
     let drawn = 0;
-    const stop = runFrames(() => drawn++, 100, f.host);
+    const stop = runFrames(() => void drawn++, 100, f.host);
     stop();
     f.advance(1_000);
     expect(drawn).toBe(1);
     expect(f.idle()).toBe(true);
     expect(f.listening()).toBe(false);
+  });
+
+  it("stops for good when draw returns false, at once or later", () => {
+    const at = fakeHost();
+    let drawn = 0;
+    runFrames(() => (drawn++, false), 100, at.host);
+    at.advance(1_000);
+    expect(drawn).toBe(1);
+    expect(at.idle()).toBe(true);
+    expect(at.listening()).toBe(false);
+
+    const later = fakeHost();
+    drawn = 0;
+    runFrames(() => ++drawn < 3, 100, later.host);
+    later.advance(1_000);
+    later.setHidden(true);
+    later.setHidden(false);
+    expect(drawn).toBe(3);
+    expect(later.idle()).toBe(true);
+    expect(later.listening()).toBe(false);
   });
 });

@@ -50,6 +50,12 @@ export interface ToolStep {
   progress: ToolProgress | null;
   /** Its result, once it ended. */
   result: ToolResult | null;
+  /** `tsMs` of its `tool.call`. */
+  startedAtMs: number | null;
+  /** `tsMs` of its `tool.result`. */
+  endedAtMs: number | null;
+  /** The user refused it on its card (`permission.decision`). */
+  refused: boolean;
 }
 
 /** The turn shown: the running one, or the last one ended. */
@@ -330,6 +336,7 @@ function applyToTurn(turn: TurnView | null, turnId: TurnId | null, event: TurnEv
     case "tool.call": {
       const step = stepOf(turn, event.call.id, event.call.summary ?? event.call.tool);
       step.call = event.call;
+      step.startedAtMs = at;
       return;
     }
     case "tool.progress": {
@@ -340,7 +347,10 @@ function applyToTurn(turn: TurnView | null, turnId: TurnId | null, event: TurnEv
     }
     case "tool.result": {
       const step = turn.steps.find((s) => s.id === event.result.callId);
-      if (step) step.result = event.result;
+      if (step) {
+        step.result = event.result;
+        step.endedAtMs = at;
+      }
       return;
     }
     case "permission.request":
@@ -352,6 +362,14 @@ function applyToTurn(turn: TurnView | null, turnId: TurnId | null, event: TurnEv
       return;
     case "permission.decision":
       if (turn.permission?.plan.id === event.planId) {
+        // « non » refuses every call of the plan, as the core's gate does
+        // (`PermissionGate::verdicts`); otherwise only those refused one by
+        // one. Until JAR-172 says so in the `tool.result` itself.
+        for (const planned of turn.permission.plan.calls) {
+          const refused = event.decision === "deny" || event.rejected.includes(planned.call.id);
+          const step = turn.steps.find((s) => s.id === planned.call.id);
+          if (step && refused) step.refused = true;
+        }
         turn.permission = null;
         turn.decision = event.decision;
         turn.decidedAtMs = at;
@@ -382,7 +400,7 @@ const WORK: ReadonlySet<TurnEvent["type"]> = new Set([
 function stepOf(turn: TurnView, id: ToolCallId, summary: string): ToolStep {
   let step = turn.steps.find((s) => s.id === id);
   if (!step) {
-    step = { id, summary, call: null, progress: null, result: null };
+    step = { id, summary, call: null, progress: null, result: null, startedAtMs: null, endedAtMs: null, refused: false };
     turn.steps.push(step);
   }
   return step;

@@ -51,6 +51,17 @@
     background: var(--color-scrim);
   }
 
+  /* A panel's list (the full screen's Sources and Activity): no bullets,
+     12 px between items. */
+  .panel :global(.panel-list) {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-12);
+  }
+
   .title {
     margin: 0 0 var(--space-14);
     line-height: var(--leading-title);

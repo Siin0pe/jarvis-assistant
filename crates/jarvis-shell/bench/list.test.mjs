@@ -22,6 +22,7 @@ test("a name used twice is refused", () => {
 
 test("an unknown field is refused, so a typo is not ignored", () => {
   assert.throws(() => checkList([{ ...still, mockups: {} }]), /unknown field mockups/);
+  assert.throws(() => checkList([{ ...still, flags: ["a&b"] }]), /flags/);
 });
 
 test("an animation outside 2 to 6 s or 15 to 30 fps is refused", () => {
@@ -41,6 +42,7 @@ test("a mockup outside docs/design/mockups is refused", () => {
 test("the demo address carries the instant", () => {
   assert.equal(demoPath(still, 1234), "/?demo=listening&t=1234");
   assert.equal(demoPath({ ...still, query: { fixture: "answer_stream" } }, 5), "/?demo=listening&fixture=answer_stream&t=5");
+  assert.equal(demoPath({ ...still, flags: ["sources"] }, 0), "/?demo=listening&t=0&sources");
 });
 
 test("frames cover the duration at the asked rate, from the first instant", () => {

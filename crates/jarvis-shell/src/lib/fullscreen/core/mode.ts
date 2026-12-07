@@ -3,6 +3,7 @@
 // the core's own measure (`turn.first_word`), never computed here.
 import type { HudState } from "../../stores/hud";
 import { coreTexts } from "../../texts";
+import { secondsFigure } from "../seconds";
 
 /** The core's states, as the orb's. */
 export type CoreMode = "rest" | "paused" | "listening" | "thinking" | "speaking" | "waiting";
@@ -26,8 +27,6 @@ export function coreMode(state: HudState): CoreMode {
   return "rest";
 }
 
-const seconds = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-
 /**
  * During a turn, the first word's latency once the core measured it; else
  * a sentence that says the state. Jarvis speaking another turn's words
@@ -40,7 +39,7 @@ export function coreCenter(state: HudState, mode: CoreMode): CoreCenter {
     mode === "thinking" ||
     (mode === "speaking" && turn !== null && state.speechTurn === turn.id);
   if (ofTheTurn && firstWordMs !== null) {
-    return { kind: "latency", seconds: seconds.format(firstWordMs / 1_000) };
+    return { kind: "latency", seconds: secondsFigure(firstWordMs) };
   }
   return { kind: "phrase", ...coreTexts[mode] };
 }

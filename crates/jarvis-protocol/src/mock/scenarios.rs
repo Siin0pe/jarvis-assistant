@@ -4,6 +4,7 @@
 
 use crate::event::EventEnvelope;
 
+mod activity;
 mod answers;
 mod cards;
 mod edges;
@@ -18,6 +19,7 @@ mod theme;
 mod turns;
 mod voice_settings;
 
+pub use activity::activity_turn;
 pub use answers::{answer_stream, long_answer, typed_stop};
 pub use cards::{permission_command, permission_untrusted};
 pub use edges::{model_down, model_starting, web_search};
@@ -67,6 +69,7 @@ pub fn all() -> Vec<(&'static str, Vec<EventEnvelope>)> {
         ("voice_settings", voice_settings()),
         ("shortcuts_unavailable", shortcuts_unavailable()),
         ("theme_switch", theme_switch()),
+        ("activity_turn", activity_turn()),
     ]
 }
 

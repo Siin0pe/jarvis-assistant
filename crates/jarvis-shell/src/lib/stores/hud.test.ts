@@ -249,3 +249,37 @@ describe("what a turn did last", () => {
     expect(state.turn?.activity).toBe("none");
   });
 });
+
+describe("a card's answer", () => {
+  const call = (id: string) => ({ id, pluginId: "p", tool: "t", arguments: {}, decision: null, summary: id });
+  const plan = {
+    id: "plan-x",
+    announcement: "Je vais…",
+    untrustedSources: [],
+    calls: [
+      { call: call("read"), summary: "lire", readOnly: true, reason: null, needsValidation: false, value: null, folder: null, always: "never" as const },
+      { call: call("run"), summary: "lancer", readOnly: false, reason: null, needsValidation: true, value: null, folder: null, always: "never" as const },
+      { call: call("send"), summary: "envoyer", readOnly: false, reason: null, needsValidation: true, value: null, folder: null, always: "never" as const },
+    ],
+  };
+  const asked = () => {
+    const state = initialState();
+    apply(state, envelope(1, { type: "turn.started", input: { source: "text", text: "x" } }));
+    apply(state, envelope(2, { type: "tool.plan", plan }));
+    apply(state, envelope(3, { type: "permission.request", request: { plan, always: "never" } }));
+    return state;
+  };
+  const refused = (state: ReturnType<typeof asked>) => state.turn?.steps.filter((s) => s.refused).map((s) => s.id);
+
+  it("« non » refuses every call of the plan, as the core does", () => {
+    const state = asked();
+    apply(state, envelope(4, { type: "permission.decision", planId: "plan-x", decision: "deny", rejected: [] }));
+    expect(refused(state)).toEqual(["read", "run", "send"]);
+  });
+
+  it("« oui » refuses only the calls refused one by one", () => {
+    const state = asked();
+    apply(state, envelope(4, { type: "permission.decision", planId: "plan-x", decision: "allow_once", rejected: ["send"] }));
+    expect(refused(state)).toEqual(["send"]);
+  });
+});
