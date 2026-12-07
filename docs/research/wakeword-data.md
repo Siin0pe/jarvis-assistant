@@ -224,7 +224,21 @@ The model alone has not been measured on the held-out real speech: those feature
 
 **The app's chain on the held-out takes (JAR-130).** `jarvis-bench chain takes` streams each held-out take of `takes.jsonl` through Jarvis's `OpenWakeWord`, as `verifier.evaluate` does in Python, with or without `--wake-verifier`. On the takes cut here (above), with essai2's two models, it gives the Python figures exactly:
 
-BENCH_TABLE
+| Threshold | Recall, alone | Recall, with the verifier | Close words, alone | Close words, with the verifier | Room false wakes/h, alone | Room false wakes/h, with the verifier |
+|---|---|---|---|---|---|---|
+| 0.5 | 0.833 | 0.861 | 0.182 | 0.273 | 56.1 | 112.1 |
+| 0.9 | 0.639 | 0.861 | 0.091 | 0.182 | 18.7 | 37.4 |
+| 0.98 | 0.583 | 0.833 | 0.091 | 0 | 0 | 6.2 |
+| 0.99 | 0.444 | 0.833 | 0.091 | 0 | 0 | 0 |
+| 0.995 | 0.222 | 0.806 | 0.091 | 0 | 0 | 0 |
+| Setting 50 (0.98 alone, 0.995 verified) | 0.583 | 0.806 | 0.091 | 0 | 0 | 0 |
+
+36 « Jarvis » takes, 11 close words and mentions, 0.16 h of room; measured 2026-12-07 on the reference machine (a debug build, load average 20: the figures do not depend on time). The verifier at 0.995 gives essai2's tower figure, 0.806; the takes cut here are one take higher than the tower's at the lower thresholds (above). Commands:
+
+```sh
+ORT_DYLIB_PATH=<libonnxruntime.so> jarvis-bench chain takes --takes <data>/personal/takes.jsonl \
+  --wake-models <models> [--wake-verifier <folder holding jarvis-verifier.onnx>] --out <reports>
+```
 
 ## The synthetic set on the tower's GPU (JAR-124)
 
