@@ -18,6 +18,12 @@ describe("cubicBezier", () => {
 });
 
 describe("frameMotion", () => {
+  it("never shows a popup closed before it opened", () => {
+    for (const now of [2800, 2900, 3100]) {
+      expect(frameMotion({ openedAtMs: 2800, closedAtMs: 2700 }, now, false).present).toBe(false);
+    }
+  });
+
   const open = { openedAtMs: 1_000, closedAtMs: null };
   const closed = { openedAtMs: 1_000, closedAtMs: 5_000 };
 

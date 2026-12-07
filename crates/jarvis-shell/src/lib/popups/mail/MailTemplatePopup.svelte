@@ -49,11 +49,13 @@
   let copied: "done" | "failed" | null = $state(null);
 
   async function copyText() {
+    const asked = text;
     try {
-      await copy(text);
-      copied = "done";
+      await copy(asked);
+      // Done for the text on screen only: an edit during the copy says nothing.
+      if (asked === text) copied = "done";
     } catch {
-      copied = "failed";
+      if (asked === text) copied = "failed";
     }
   }
 

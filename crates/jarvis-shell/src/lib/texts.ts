@@ -235,7 +235,6 @@ export const texts = {
       preview: "Aperçu",
       to: "À",
       subject: "Objet",
-      fields: "À compléter",
       /** The right column's heading: how much the template still lacks. */
       missing: (count: number) =>
         count === 0

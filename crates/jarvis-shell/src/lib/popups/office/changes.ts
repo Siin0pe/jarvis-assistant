@@ -43,3 +43,8 @@ export interface SlideRendered {
  * in a card that enters at 0.3 s). Each row enters as the frame does.
  */
 export const CHANGE_ROWS = Object.freeze({ firstMs: 1150, everyMs: 450 });
+
+/** When row `index` starts to come in, after its card opened. */
+export function changeRowAtMs(index: number): number {
+  return CHANGE_ROWS.firstMs + index * CHANGE_ROWS.everyMs;
+}

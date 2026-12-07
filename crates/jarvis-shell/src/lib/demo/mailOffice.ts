@@ -87,11 +87,6 @@ export const MAIL_TIMELINE = Object.freeze({
   ],
 });
 
-/** When the typing ends: the demo rests after it. */
-export const MAIL_TYPED_AT_MS = Math.max(
-  ...MAIL_TIMELINE.typing.map((step) => step.fromMs + step.everyMs * (step.value.length - 1)),
-);
-
 /** What the demo has typed at `nowMs`, a character every `everyMs` from `fromMs`. */
 export function typedAt(nowMs: number): FieldValues {
   const values: Record<string, string> = {};

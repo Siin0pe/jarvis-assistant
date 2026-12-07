@@ -30,7 +30,14 @@ describe("ChangeList", () => {
 
   it("brings the rows in one after another, on the clock", () => {
     const second = CHANGE_ROWS.firstMs + CHANGE_ROWS.everyMs;
-    expect(opacities(list({ nowMs: CHANGE_ROWS.firstMs - 1 }))).toEqual([0, 0, 0]);
+    const before = list({ nowMs: CHANGE_ROWS.firstMs - 1 });
+    expect(opacities(before)).toEqual([0, 0, 0]);
+    // Not there yet for a screen reader either.
+    expect([...before.querySelectorAll<HTMLElement>("li")].map((li) => li.style.visibility)).toEqual([
+      "hidden",
+      "hidden",
+      "hidden",
+    ]);
     const midway = opacities(list({ nowMs: second + ENTER.durationMs / 2 }));
     expect(midway[0]).toBe(1);
     expect(midway[1]).toBeGreaterThan(0);

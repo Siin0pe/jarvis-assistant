@@ -51,7 +51,10 @@ describe("PopupFrame", () => {
   it("puts the eyebrow above the heading, and a side card at the top asked for", () => {
     const root = frame({ placement: "side", top: 470, corners: "two", eyebrow: "Documents Office" });
     const heading = find(root, "h2");
-    expect(heading.previousElementSibling?.textContent).toBe("Documents Office");
+    // Above the heading's line, which also holds `PopupWeb`'s badge (JAR-161).
+    const eyebrow = find(root, ".eyebrow");
+    expect(eyebrow.textContent).toBe("Documents Office");
+    expect(eyebrow.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const dialog = find<HTMLDialogElement>(root, "dialog");
     expect(dialog.style.getPropertyValue("--popup-top")).toBe("470px");
     expect(dialog.querySelectorAll(".corner")).toHaveLength(2);

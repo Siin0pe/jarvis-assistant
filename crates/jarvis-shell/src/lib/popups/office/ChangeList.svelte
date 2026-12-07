@@ -11,7 +11,7 @@
   import Button from "../../ui/Button.svelte";
   import { texts } from "../../texts";
   import { AT_REST, frameMotion } from "../motion";
-  import { CHANGE_ROWS, officeAppNames, type OfficeChanges } from "./changes";
+  import { changeRowAtMs, officeAppNames, type OfficeChanges } from "./changes";
 
   interface Props {
     changes: OfficeChanges;
@@ -31,7 +31,7 @@
   function row(index: number) {
     // Reduced motion lists them all as the card opens, as the mockup does.
     if (reducedMotion) return AT_REST;
-    const at = openedAtMs + CHANGE_ROWS.firstMs + index * CHANGE_ROWS.everyMs;
+    const at = openedAtMs + changeRowAtMs(index);
     return frameMotion({ openedAtMs: at, closedAtMs: null }, nowMs, reducedMotion);
   }
 </script>
@@ -41,6 +41,7 @@
     {@const motion = row(index)}
     <li
       style:opacity={motion.present ? motion.opacity : 0}
+      style:visibility={motion.present ? undefined : "hidden"}
       style:transform={motion.offsetPx === 0 ? undefined : `translateY(${motion.offsetPx}px)`}
     >
       <span class="number" aria-hidden="true">{index + 1}</span>

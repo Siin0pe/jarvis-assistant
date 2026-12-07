@@ -9,7 +9,7 @@
   import PopupFrame from "../popups/PopupFrame.svelte";
   import { ENTER, frameMotion, type PopupTimes } from "../popups/motion";
   import ChangeList from "../popups/office/ChangeList.svelte";
-  import { CHANGE_ROWS } from "../popups/office/changes";
+  import { changeRowAtMs } from "../popups/office/changes";
   import SlideCheck from "../popups/office/SlideCheck.svelte";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
@@ -24,14 +24,13 @@
   const t = texts.popups.office;
 
   /** The last row has entered, and the render's card too. */
-  const settledAfterMs = Math.max(
-    CHANGE_ROWS.firstMs + (officeChanges.changes.length - 1) * CHANGE_ROWS.everyMs,
-    OFFICE_TIMELINE.slideAfterMs,
-  ) + ENTER.durationMs;
+  const settledAfterMs =
+    Math.max(changeRowAtMs(officeChanges.changes.length - 1), OFFICE_TIMELINE.slideAfterMs) + ENTER.durationMs;
 
   const OPEN_AT_MS = OFFICE_TIMELINE.openAtMs;
   let times: PopupTimes = $state({ openedAtMs: OPEN_AT_MS, closedAtMs: null });
-  const slideTimes = $derived({ ...times, openedAtMs: times.openedAtMs + OFFICE_TIMELINE.slideAfterMs });
+  // The render's card has times of its own: it opens later, and closes with the first.
+  let slideTimes: PopupTimes = $state({ openedAtMs: OPEN_AT_MS + OFFICE_TIMELINE.slideAfterMs, closedAtMs: null });
   const moving = (now: number) =>
     frameMotion(times, now, prefersReducedMotion.current).moving ||
     frameMotion(slideTimes, now, prefersReducedMotion.current).moving ||
@@ -60,12 +59,14 @@
     if (times.closedAtMs !== null) return;
     const at = clock.now();
     times = { ...times, closedAtMs: at };
+    slideTimes = { ...slideTimes, closedAtMs: at };
     ticker.run(at);
   }
 
   function reopen() {
     const at = clock.now();
     times = { openedAtMs: at, closedAtMs: null };
+    slideTimes = { openedAtMs: at + OFFICE_TIMELINE.slideAfterMs, closedAtMs: null };
     ticker.run(at);
   }
 
