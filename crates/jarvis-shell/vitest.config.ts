@@ -1,11 +1,14 @@
-// Front tests (JAR-133): the store and the demo replay, run by `npm test`.
-// Apart from `vite.config.ts`, so `npm run dev` and `npm run build` never
-// load vitest.
+// Front tests (JAR-133, JAR-135): the store, the demo replay and the
+// components, run by `npm test`. Apart from `vite.config.ts`, so `npm run
+// dev` and `npm run build` never load vitest. Components mount in happy-dom
+// (a test file asks for it with `// @vitest-environment happy-dom`), with
+// Svelte's browser build: its default export for Node renders on a server.
 import { defineConfig, mergeConfig } from "vitest/config";
 import viteConfig from "./vite.config";
 
 export default defineConfig((env) =>
   mergeConfig(viteConfig(env), {
+    resolve: { conditions: ["browser"] },
     test: {
       include: ["src/**/*.test.ts"],
       environment: "node",

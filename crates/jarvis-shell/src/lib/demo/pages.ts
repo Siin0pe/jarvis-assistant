@@ -4,6 +4,7 @@
 
 import type { Component } from "svelte";
 
+import ComponentsPage from "./ComponentsPage.svelte";
 import DiagnosticDemo from "./DiagnosticDemo.svelte";
 import TokensPage from "./TokensPage.svelte";
 
@@ -13,4 +14,6 @@ export const demoPages: Partial<Record<string, Component>> = {
   diag: DiagnosticDemo,
   // The design tokens, in both themes (JAR-132).
   tokens: TokensPage,
+  // The base components, in each state (JAR-135).
+  components: ComponentsPage,
 };

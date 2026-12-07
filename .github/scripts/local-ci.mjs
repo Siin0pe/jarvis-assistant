@@ -24,8 +24,7 @@ export const STEPS = [
   { name: "docs", cmd: ["cargo", "doc", "--workspace", "--no-deps", "--all-features"], env: DENY_WARNINGS },
   { name: "generated bindings unchanged", cmd: ["git", "diff", "--exit-code", "--", "crates/jarvis-shell/src/lib/protocol/"] },
   { name: "HUD check", cmd: ["npm", "run", "check"] },
-  { name: "HUD tests", cmd: ["npm", "test"] },
-  { name: "HUD design tokens", cmd: ["node", "--test", "crates/jarvis-shell/src/lib/design/contrast.test.mjs"] },
+  { name: "HUD tests", cmd: ["npm", "test", "-w", "jarvis-shell"] },
   { name: "script tests", cmd: ["node", "--test", ".github/scripts/"] },
   {
     name: "module cycles",

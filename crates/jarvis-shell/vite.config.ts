@@ -1,6 +1,5 @@
 import { defineConfig } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
-// @ts-expect-error no @types/node in this package
 import process from "node:process";
 
 const host = process.env.TAURI_DEV_HOST;
