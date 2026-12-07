@@ -82,7 +82,7 @@ pub struct TakesReport {
     pub negatives: usize,
     /// Hours of room audio.
     pub room_hours: f64,
-    /// At [`THRESHOLDS`].
+    /// At the thresholds `train.py` reports.
     pub thresholds: Vec<TakesRow>,
     /// At the default setting (`WakeSensitivity::default`), for this stage.
     pub default_setting: TakesRow,
