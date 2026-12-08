@@ -13,104 +13,22 @@
 mod fakes;
 #[path = "support/permissions.rs"]
 mod gates;
+#[path = "support/settings_tool.rs"]
+mod rig;
 #[path = "support/orchestrator.rs"]
 mod support;
 
-use std::sync::Arc;
+use fakes::{MockChatModel, calls, says, text_of};
+use gates::{decide, next_card, settings};
+use jarvis_core::PermissionGate;
 
-use fakes::{Answer, FakeTools, MockChatModel, calls, returns, says, text_of};
-use gates::{DATA, Paths, Saved, decide, next_card, settings};
-use jarvis_core::{
-    AgentLoop, EventBus, Memory, Orchestrator, OrchestratorPorts, PermissionGate, SessionManager,
-    SettingsLink,
-};
-use jarvis_protocol::mock::{MockMemoryStore, MockSessionStore, MockSettingsStore, MockVoiceLink};
 use jarvis_protocol::{
-    AlwaysOffer, Appearance, ChatMessage, Command, CommandOutcome, Decision, Engine as _, Event,
-    EventEnvelope, ModelProfileId, Notice, PermissionReason, PermissionRule, PermissionSettings,
-    PluginEngineSpec, PluginId, TurnId, UserDecision, ValidationMode,
+    AlwaysOffer, Appearance, ChatMessage, Command, CommandOutcome, Decision, Event, EventEnvelope,
+    ModelProfileId, Notice, PermissionReason, PermissionRule, PermissionSettings, TurnId,
+    UserDecision, ValidationMode,
 };
-use support::{FakeProfiles, FixedClock, ask, eventually, until, until_ended};
-use tokio::sync::broadcast;
-
-struct Setup {
-    orchestrator: Arc<Orchestrator>,
-    gate: PermissionGate,
-    events: broadcast::Receiver<EventEnvelope>,
-    model: Arc<MockChatModel>,
-    profiles: Arc<FakeProfiles>,
-    store: Arc<MockSettingsStore>,
-    saved: Arc<Saved>,
-    bus: EventBus,
-    voice: Arc<MockVoiceLink>,
-}
-
-/// Jarvis as the shell assembles it: the loop's settings tools answered by
-/// the orchestrator, its cards the gate's. A plugin tool, `web.fetch`,
-/// returns `fetched`.
-async fn setup(answers: Vec<Answer>, permissions: PermissionSettings, fetched: &str) -> Setup {
-    let bus = EventBus::new();
-    let events = bus.subscribe();
-    let saved = Arc::new(Saved::default());
-    let gate = PermissionGate::new(
-        bus.clone(),
-        Arc::new(Paths),
-        saved.clone(),
-        DATA,
-        permissions,
-    )
-    .unwrap();
-    let model = fakes::model(answers);
-    let tools = FakeTools::new(&[("jarvis.web", "web.fetch", returns(fetched))]);
-    let link = SettingsLink::default();
-    let engine = AgentLoop::new(model.clone(), tools, Arc::new(gate.clone()))
-        .with_settings_tools(link.clone());
-    engine
-        .register(PluginEngineSpec {
-            plugin_id: PluginId::new("jarvis.web"),
-            servers: Vec::new(),
-            skills: Vec::new(),
-            tools: Vec::new(),
-        })
-        .await
-        .unwrap();
-    let profiles = Arc::new(FakeProfiles::new());
-    let store = Arc::new(MockSettingsStore::new(true));
-    let voice = Arc::new(MockVoiceLink::default());
-    let orchestrator = Arc::new(Orchestrator::new(
-        OrchestratorPorts {
-            engine: Arc::new(engine),
-            voice: voice.clone(),
-            profiles: profiles.clone(),
-            cards: Arc::new(gate.clone()),
-            settings: store.clone(),
-            sessions: Arc::new(SessionManager::new(Arc::new(MockSessionStore::new()))),
-            memory: Arc::new(Memory::new(Arc::new(MockMemoryStore::new()))),
-            clock: Arc::new(FixedClock),
-        },
-        bus.clone(),
-        support::config(true),
-    ));
-    orchestrator.answer_settings_tools(&link);
-    Setup {
-        orchestrator,
-        gate,
-        events,
-        model,
-        profiles,
-        store,
-        saved,
-        bus,
-        voice,
-    }
-}
-
-fn set(key: &str, value: &str) -> Answer {
-    calls(&[(
-        "settings.set",
-        &format!(r#"{{"key":"{key}","value":{value}}}"#),
-    )])
-}
+use rig::{Setup, set, setup};
+use support::{ask, eventually, until, until_ended};
 
 /// What the model read back for its calls, in order.
 fn results(model: &MockChatModel) -> Vec<String> {
