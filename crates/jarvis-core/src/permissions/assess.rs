@@ -22,7 +22,7 @@ mod summary;
 
 use folders::Place;
 pub(super) use folders::{FolderKey, Folders};
-pub(super) use policy::{core_policy, is_core, unknown_policy};
+pub(super) use policy::{core_policy, is_core};
 use shown::shown;
 use summary::fill;
 
@@ -142,6 +142,16 @@ pub(super) fn assess(
         folder: shown.folder,
         always: shown.always,
     })
+}
+
+/// A tool its plugin's manifest does not describe is refused with no
+/// question (ADR-0053): the gate knows neither what it does nor which of its
+/// arguments are paths, so a « oui » could open Jarvis's data folder.
+pub(super) fn undescribed(call: ToolCall) -> Assessed {
+    refused(
+        call,
+        "its plugin's manifest does not describe it".to_owned(),
+    )
 }
 
 fn refused(mut call: ToolCall, reason: String) -> Assessed {
@@ -304,9 +314,7 @@ mod tests {
     }
 
     #[test]
-    fn a_tool_no_manifest_describes_returns_text_from_outside() {
-        // What it returns is not known: taken as untrusted (ADR-0030).
-        assert!(unknown_policy("web.fetch").untrusted_output);
+    fn the_core_s_own_results_are_not_text_from_outside() {
         assert!(!core_policy("ui.show").untrusted_output);
     }
 
@@ -380,11 +388,12 @@ mod tests {
 
     #[test]
     fn each_mode_asks_for_what_the_spec_says() {
-        let read = ToolPolicy {
-            read_only: true,
-            ..unknown_policy("files.read")
+        // Neither confirms: one only reads, one changes something.
+        let read = core_policy("files.read");
+        let write = ToolPolicy {
+            read_only: false,
+            ..core_policy("files.write")
         };
-        let write = unknown_policy("files.write");
         let cases = [
             (ValidationMode::Off, [false, false, false]),
             (ValidationMode::Sensitive, [true, false, false]),

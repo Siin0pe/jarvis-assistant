@@ -117,6 +117,8 @@ pub(crate) async fn setup_with(answers: Vec<fakes::Answer>, settings: Permission
     let tools = FakeTools::new(&[
         ("jarvis.files", "files.delete", returns("deleted")),
         ("jarvis.files", "files.read", returns("text")),
+        // Announced by the server, left out of the manifest.
+        ("jarvis.files", "files.wipe", returns("wiped")),
     ]);
     let engine = Arc::new(AgentLoop::new(
         model.clone(),

@@ -126,9 +126,8 @@ pub struct EngineSurface {
 }
 
 /// What the core's `PermissionGate` knows about one tool (ADR-0007), to
-/// announce it, validate it and check its paths. A tool not listed here is
-/// treated as changing something, with no path argument and a generic
-/// summary: list the read-only tools so they run without announcement.
+/// announce it, validate it and check its paths. A tool not listed here
+/// never runs (ADR-0053): list every tool of the plugin.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]

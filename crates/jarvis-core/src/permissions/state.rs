@@ -25,18 +25,16 @@ pub(super) struct State {
 }
 
 impl State {
-    /// The policy of `call`'s tool: the core's own, the manifest's, or the
-    /// one of a tool no manifest describes.
-    pub(super) fn policy(&self, call: &ToolCall) -> Cow<'_, ToolPolicy> {
+    /// The policy of `call`'s tool: the core's own or the manifest's.
+    /// `None` when no manifest describes it: such a call never runs
+    /// (ADR-0053).
+    pub(super) fn policy(&self, call: &ToolCall) -> Option<Cow<'_, ToolPolicy>> {
         if assess::is_core(call) {
-            return Cow::Owned(assess::core_policy(&call.tool));
+            return Some(Cow::Owned(assess::core_policy(&call.tool)));
         }
         self.policies
             .get(&(call.plugin_id.clone(), call.tool.clone()))
-            .map_or_else(
-                || Cow::Owned(assess::unknown_policy(&call.tool)),
-                Cow::Borrowed,
-            )
+            .map(Cow::Borrowed)
     }
 }
 

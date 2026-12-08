@@ -1,5 +1,4 @@
-//! The policy of a call no manifest describes: the core's own tools, and a
-//! plugin tool its manifest leaves out.
+//! The policy of the core's own tools, which no manifest describes.
 
 use jarvis_protocol::{CORE_PLUGIN, ToolCall, ToolPolicy};
 
@@ -30,17 +29,6 @@ pub(in crate::permissions) fn core_policy(tool: &str) -> ToolPolicy {
         read_only: false,
         summary: Some("Changer le réglage {/key} : {/value}".to_owned()),
         always_allow_by: Some("/key".to_owned()),
-        ..reads(tool)
-    }
-}
-
-/// The policy of a plugin tool its manifest does not describe: it may change
-/// something, has no reason to confirm, and its result is taken for text
-/// from outside (ADR-0030): what it returns is not known.
-pub(in crate::permissions) fn unknown_policy(tool: &str) -> ToolPolicy {
-    ToolPolicy {
-        read_only: false,
-        untrusted_output: true,
         ..reads(tool)
     }
 }

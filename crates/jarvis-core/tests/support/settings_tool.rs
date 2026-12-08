@@ -13,6 +13,7 @@ use jarvis_core::{
     AgentLoop, EventBus, Memory, Orchestrator, OrchestratorPorts, PermissionGate, Profiles,
     SessionManager, SettingsLink,
 };
+use jarvis_protocol::ToolPolicy;
 use jarvis_protocol::mock::{MockMemoryStore, MockSessionStore, MockSettingsStore, MockVoiceLink};
 use jarvis_protocol::{Engine as _, EventEnvelope, PermissionSettings, PluginEngineSpec, PluginId};
 use tokio::sync::broadcast;
@@ -73,7 +74,16 @@ pub(crate) async fn setup_with_profiles<P: Profiles + 'static>(
             plugin_id: PluginId::new("jarvis.web"),
             servers: Vec::new(),
             skills: Vec::new(),
-            tools: Vec::new(),
+            tools: vec![ToolPolicy {
+                name: "web.fetch".to_owned(),
+                confirm: None,
+                confirm_when: None,
+                read_only: false,
+                summary: None,
+                paths: Vec::new(),
+                always_allow_by: None,
+                untrusted_output: true,
+            }],
         })
         .await
         .unwrap();

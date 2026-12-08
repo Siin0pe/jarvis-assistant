@@ -1,0 +1,75 @@
+//! A tool its plugin's manifest does not describe never runs (JAR-199): the
+//! gate knows neither what it does nor which of its arguments are paths.
+
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "test support code outside #[test] functions"
+)]
+
+#[path = "support/fakes.rs"]
+mod fakes;
+#[path = "support/permissions.rs"]
+mod support;
+
+use std::time::Duration;
+
+use fakes::{calls, context, run, says, text_of};
+use jarvis_protocol::{Decision, Event, PermissionRule, PermissionSettings, ValidationMode};
+use support::{ran, settings, setup_with};
+
+/// Runs a turn that calls `files.wipe`: nothing is asked, nothing runs, and
+/// the model is told why.
+async fn never_runs(settings: PermissionSettings) {
+    let mode = settings.validation;
+    let mut s = setup_with(
+        vec![
+            calls(&[("files.wipe", r#"{"path":"/data/jarvis/permissions.toml"}"#)]),
+            says(&["ok"]),
+        ],
+        settings,
+    )
+    .await;
+    tokio::time::timeout(
+        Duration::from_secs(5),
+        run(&s.engine, context("efface", vec![])),
+    )
+    .await
+    .unwrap_or_else(|_| panic!("{mode:?}: a card waits for an answer"));
+    while let Ok(envelope) = s.events.try_recv() {
+        assert!(
+            !matches!(envelope.event, Event::PermissionRequest { .. }),
+            "{mode:?}: asked"
+        );
+    }
+    assert_eq!(ran(&s.tools), Vec::<String>::new(), "{mode:?}");
+    let result = text_of(s.model.requests()[1].messages.last().unwrap());
+    assert!(result.contains("manifest"), "{mode:?}: {result}");
+}
+
+#[tokio::test]
+async fn an_undeclared_tool_never_runs_in_any_mode() {
+    for mode in [
+        ValidationMode::Off,
+        ValidationMode::Sensitive,
+        ValidationMode::Actions,
+        ValidationMode::All,
+    ] {
+        never_runs(settings(mode)).await;
+    }
+}
+
+#[tokio::test]
+async fn a_rule_that_allows_it_does_not_make_it_run() {
+    let allow = PermissionRule {
+        tool: "files.wipe".to_owned(),
+        argument: None,
+        pattern: None,
+        effect: Decision::Allow,
+    };
+    never_runs(PermissionSettings {
+        rules: vec![allow],
+        ..settings(ValidationMode::Off)
+    })
+    .await;
+}

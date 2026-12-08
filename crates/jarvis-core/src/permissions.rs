@@ -210,7 +210,9 @@ impl PermissionGate {
             calls
                 .into_iter()
                 .map(|call| {
-                    let policy = state.policy(&call);
+                    let Some(policy) = state.policy(&call) else {
+                        return assess::undescribed(call);
+                    };
                     assess::assess(
                         call,
                         &policy,
@@ -239,7 +241,7 @@ impl PermissionGate {
         self.change(|state| {
             let added: Vec<_> = calls
                 .iter()
-                .filter_map(|call| rules::always_allow(call, &state.policy(call)))
+                .filter_map(|call| rules::always_allow(call, state.policy(call).as_deref()?))
                 .filter(|rule| !state.settings.rules.contains(rule))
                 .collect();
             if added.is_empty() {
@@ -411,7 +413,12 @@ impl PlanGate for PermissionGate {
     }
 
     fn untrusted_output(&self, call: &ToolCall) -> bool {
-        self.inner.state.load().policy(call).untrusted_output
+        // A tool no manifest describes: what it returns is not known (ADR-0030).
+        self.inner
+            .state
+            .load()
+            .policy(call)
+            .is_none_or(|policy| policy.untrusted_output)
     }
 
     fn register(&self, plugin_id: &PluginId, tools: &[ToolPolicy]) {

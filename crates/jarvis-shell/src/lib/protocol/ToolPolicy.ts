@@ -3,9 +3,8 @@ import type { PermissionReason } from "./PermissionReason";
 
 /**
  * What the core's `PermissionGate` knows about one tool (ADR-0007), to
- * announce it, validate it and check its paths. A tool not listed here is
- * treated as changing something, with no path argument and a generic
- * summary: list the read-only tools so they run without announcement.
+ * announce it, validate it and check its paths. A tool not listed here
+ * never runs (ADR-0053): list every tool of the plugin.
  */
 export type ToolPolicy = { 
 /**
