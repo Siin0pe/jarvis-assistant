@@ -379,7 +379,8 @@ mod tests {
 
     /// sherpa-onnx takes paths as UTF-8: a file name that is not must be
     /// named as such, not as a missing model.
-    #[cfg(unix)]
+    // Linux only: macOS refuses to create a file with such a name.
+    #[cfg(target_os = "linux")]
     #[test]
     fn a_file_name_that_is_not_utf8_is_refused() {
         use std::os::unix::ffi::OsStringExt as _;
