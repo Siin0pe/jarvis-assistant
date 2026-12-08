@@ -25,7 +25,6 @@ mod error;
 mod name;
 mod status;
 
-pub use error::CommandError;
 pub use status::CoreStatus;
 
 pub use error::CommandError;
