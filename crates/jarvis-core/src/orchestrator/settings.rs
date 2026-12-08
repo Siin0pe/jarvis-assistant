@@ -11,12 +11,9 @@ use jarvis_protocol::{
     CommandError, CommandOutcome, CoreSettings, Event, Lang, NoticeLevel, SettingsStore,
     ShortcutAction, StoreError,
 };
-use parking_lot::Mutex;
-use tokio::task::JoinHandle;
 
 use super::Orchestrator;
-use super::state::Shared;
-use crate::events::{Delivery, EventBus};
+use crate::events::Delivery;
 use crate::listen::ListenTimeouts;
 
 impl Orchestrator {
@@ -184,7 +181,7 @@ impl Orchestrator {
     /// the file: a failed record is logged and shown as a notice.
     pub async fn set_voice_output(&self, enabled: bool) {
         self.apply_voice_output(enabled).await;
-        self.record_voice_output().await;
+        self.voice_record().await;
     }
 
     /// The part of [`set_voice_output`](Self::set_voice_output) that takes
@@ -204,38 +201,49 @@ impl Orchestrator {
         }
     }
 
-    /// Records the voice output in use ([`VoiceRecord::run`]) and waits.
-    async fn record_voice_output(&self) {
-        self.voice_record().run().await;
+    /// The record of the voice output in use, a future that owns what it
+    /// needs: awaited by `voice.output`, spawned for a spoken command. One
+    /// record at a time, each saving the value in use when it starts:
+    /// whatever order the changes came in, the last record saves the last
+    /// value, and the file never ends on an older one.
+    fn voice_record(&self) -> impl Future<Output = ()> + Send + 'static {
+        let one_at_a_time = Arc::clone(&self.settings_write);
+        let shared = Arc::clone(&self.shared);
+        let store = Arc::clone(&self.settings);
+        let bus = self.bus.clone();
+        async move {
+            let _one_at_a_time = one_at_a_time.lock().await;
+            let (enabled, language) = {
+                let shared = shared.lock();
+                let in_use = &shared.config.settings;
+                (in_use.voice_output, in_use.language)
+            };
+            if let Err(failure) = save(store, move |store| store.save_voice_output(enabled)).await {
+                tracing::error!(enabled, error = %failure, "cannot record the voice output");
+                // Never said aloud once the voice is cut.
+                bus.notify(
+                    NoticeLevel::Warning,
+                    voice_not_recorded(language, enabled),
+                    Delivery::as_answers(enabled),
+                );
+            }
+        }
     }
 
-    /// The same in a task of its own, for a spoken command: the voice's
-    /// events are handled one at a time, and « stop » must not wait for the
-    /// disk. The task follows the one before it, and
-    /// [`flush_settings`](Self::flush_settings) waits for the last.
+    /// Records the voice output in a task of its own, for a spoken command:
+    /// the voice's events are handled one at a time, and « stop » must not
+    /// wait for the disk. Tracked, so that
+    /// [`flush_settings`](Self::flush_settings) waits for it. One task per
+    /// command said, so their number follows the pace of speech.
     pub(super) fn record_voice_output_apart(&self) {
-        let record = self.voice_record();
-        let mut last = self.records.lock();
-        let before = last.take();
-        *last = Some(tokio::spawn(async move {
-            joined(before).await;
-            record.run().await;
-        }));
+        self.records.spawn(self.voice_record());
     }
 
     /// Waits for the records spoken commands started (the end of Jarvis).
     pub async fn flush_settings(&self) {
-        let last = self.records.lock().take();
-        joined(last).await;
-    }
-
-    fn voice_record(&self) -> VoiceRecord {
-        VoiceRecord {
-            one_at_a_time: Arc::clone(&self.settings_write),
-            shared: Arc::clone(&self.shared),
-            store: Arc::clone(&self.settings),
-            bus: self.bus.clone(),
-        }
+        self.records.close();
+        self.records.wait().await;
+        self.records.reopen();
     }
 
     /// Records the settings in use: the store writes the keys that differ
@@ -270,39 +278,6 @@ impl Orchestrator {
     }
 }
 
-/// What one record of the voice output needs, apart from the orchestrator,
-/// so it can run in a task.
-struct VoiceRecord {
-    one_at_a_time: Arc<tokio::sync::Mutex<()>>,
-    shared: Arc<Mutex<Shared>>,
-    store: Arc<dyn SettingsStore>,
-    bus: EventBus,
-}
-
-impl VoiceRecord {
-    /// One record at a time, each saving the value in use when it starts:
-    /// whatever order the changes came in, the last record saves the last
-    /// value, and the file never ends on an older one.
-    async fn run(self) {
-        let _one_at_a_time = self.one_at_a_time.lock().await;
-        let (enabled, language) = {
-            let shared = self.shared.lock();
-            let in_use = &shared.config.settings;
-            (in_use.voice_output, in_use.language)
-        };
-        if let Err(failure) = save(self.store, move |store| store.save_voice_output(enabled)).await
-        {
-            tracing::error!(enabled, error = %failure, "cannot record the voice output");
-            // Never said aloud once the voice is cut.
-            self.bus.notify(
-                NoticeLevel::Warning,
-                voice_not_recorded(language, enabled),
-                Delivery::as_answers(enabled),
-            );
-        }
-    }
-}
-
 /// Runs `record` on `store` off the async threads (blocking file I/O); the
 /// failure, of the record or of its task, as text.
 async fn save(
@@ -313,15 +288,6 @@ async fn save(
         Ok(Ok(())) => Ok(()),
         Ok(Err(err)) => Err(err.to_string()),
         Err(err) => Err(err.to_string()),
-    }
-}
-
-/// Waits for a record's task; a panic in it is logged.
-async fn joined(task: Option<JoinHandle<()>>) {
-    if let Some(task) = task
-        && let Err(err) = task.await
-    {
-        tracing::error!(error = %err, "a record of the settings panicked");
     }
 }
 
