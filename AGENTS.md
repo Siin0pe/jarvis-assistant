@@ -234,6 +234,7 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 - **A setting that keeps the microphone open or takes away a way to stop is asked on a card, and bounded, when the model changes it** ([ADR-0055](docs/decisions/ADR-0055-listening-settings-asked.md)): the model could set the listening delays to 49 days or move the stop shortcut with a notice only (JAR-200). A message that offers an undo offers only one that will be accepted (found in review).
 - **Fill a `tokio::sync::OnceCell` holding an `Option` with `new_with(Some(None))`**: `new_with` takes the cell's value as an `Option`, so `new_with(None)` left the cell empty, and the test of a machine without an NVIDIA card loaded the real NVML and failed on a machine that has one; CI, with no card, passed (JAR-221). Assert `initialized()` in such a test.
 - **Test an escaping function on what it must not match, with random values**: `globset::escape` leaves `\` alone, and outside Windows the glob reads it as an escape, so « toujours » on `a\b` allowed `ab` (JAR-209). A property test, « this value and no other », finds what a hand-picked case misses.
+- **A sentence Jarvis wrote himself never shares the Markdown state of the answer**: the plan's « Je vais … » shared the answer's `SpeechFilter`, so a code block the answer opened and never closed muted it, and with validation `off` the step could run unannounced (JAR-223); the announcement now has a filter of its own, which still strips the marks and addresses of the values it quotes.
 
 ## Numbers from the specification
 

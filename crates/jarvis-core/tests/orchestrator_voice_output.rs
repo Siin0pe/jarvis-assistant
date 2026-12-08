@@ -196,6 +196,34 @@ async fn a_plan_that_changes_something_is_said_with_the_turns_id() {
 }
 
 #[tokio::test]
+async fn a_plan_is_said_after_an_answer_left_a_code_block_open() {
+    let mut turn = PlanTurn::start(true).await;
+    let turn_id = turn.turn_id.clone();
+    // The answer opens a code block and never closes it (a lost tail): the
+    // filter that reads the answer stays inside the block for the rest of
+    // the turn.
+    feed(
+        &turn.engine,
+        &mut turn.events,
+        "Voici le code :\n```rust\nlet x = 1; ",
+    )
+    .await;
+    // The next step of the loop announces itself: « Je vais … » is Jarvis's
+    // own sentence, so the answer's open block must not mute it (JAR-223).
+    // The marks a quoted value carries are still not read.
+    turn.announce(plan("Je vais supprimer **a.txt**.", false))
+        .await;
+    // What came before the block was said too; the code never is.
+    assert_eq!(
+        turn.end().await,
+        [
+            (turn_id.clone(), "Voici le code :".to_owned(), Lang::Fr),
+            (turn_id, "Je vais supprimer a.txt.".to_owned(), Lang::Fr),
+        ]
+    );
+}
+
+#[tokio::test]
 async fn with_the_voice_off_a_plan_says_nothing() {
     let mut turn = PlanTurn::start(false).await;
     // The relay handled the plan (`announce` waits for `turn.working`): a
