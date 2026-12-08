@@ -87,6 +87,10 @@ function advancingCore(): { send: Send; sent: Command[] } {
       settings = { ...command.settings, revision: settings.revision + 1 };
       return { status: "accepted" };
     }
+    if (command.type === "voice.output") {
+      settings = { ...settings, voiceOutput: command.enabled, revision: settings.revision + 1 };
+      return { status: "accepted" };
+    }
     return { status: "accepted" };
   });
   return { send, sent };
@@ -197,7 +201,7 @@ describe("VoiceSection", () => {
     expect(control(root, OUTPUT).getAttribute("role")).toBe("switch");
     toggle(control(root, OUTPUT));
     await settle();
-    expect(sent.at(-1)).toEqual({ type: "voice.output", enabled: false });
+    expect(last(sent, "voice.output")).toEqual({ type: "voice.output", enabled: false });
     expect(control<HTMLInputElement>(root, OUTPUT).checked).toBe(true);
 
     publisher(store)({ type: "voice.output", enabled: false });
@@ -268,6 +272,21 @@ describe("VoiceSection", () => {
     expect(updates.map((u) => u.settings.revision)).toEqual([SETTINGS.revision, SETTINGS.revision + 1]);
     expect(updates.at(-1)?.settings).toMatchObject({ wakeWord: false, inputDevice: "mic-b" });
     expect(control<HTMLSelectElement>(root, MICROPHONE).value).toBe("mic-b");
+    expect(root.textContent).not.toContain("ont changé ailleurs");
+  });
+
+  it("sends a change at the revision the spoken answers' switch made, with no event", async () => {
+    const { send, sent } = advancingCore();
+    const { root } = await mounted(send);
+    toggle(control(root, OUTPUT));
+    await settle();
+    choose(control(root, MICROPHONE), "mic-b");
+    await settle();
+    expect(last(sent, "settings.update")?.settings).toMatchObject({
+      revision: SETTINGS.revision + 1,
+      voiceOutput: false,
+      inputDevice: "mic-b",
+    });
     expect(root.textContent).not.toContain("ont changé ailleurs");
   });
 

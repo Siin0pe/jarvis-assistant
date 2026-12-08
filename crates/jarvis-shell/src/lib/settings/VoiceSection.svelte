@@ -96,14 +96,18 @@
   async function load(): Promise<void> {
     loaded = { kind: "loading" };
     void loadVoices();
+    void loadDevices();
+    await loadSettings();
+  }
+
+  /** No microphone listed: the voice has not started, or cannot list them. */
+  async function loadDevices(): Promise<void> {
     try {
       const listed = await send({ type: "audio.devices" });
-      // No microphone listed: the voice has not started, or cannot list them.
       devices = listed.status === "audio_devices" ? listed.devices : [];
     } catch {
       devices = [];
     }
-    await loadSettings();
   }
 
   /** Reads the settings again; one already shown stays until the answer. */
@@ -147,6 +151,8 @@
     try {
       const outcome = await send({ type: "voice.output", enabled });
       if (outcome.status === "rejected") refusal = refusalText(outcome.error);
+      // `voice.output` raises the revision too (JAR-235).
+      else void loadSettings();
     } catch {
       refusal = texts.voice.refused.unreachable;
     }
