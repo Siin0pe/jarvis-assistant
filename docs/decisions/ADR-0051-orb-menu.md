@@ -1,4 +1,4 @@
-# ADR-0050: The orb's menu is HTML, in the orb window
+# ADR-0051: The orb's menu is HTML, in the orb window
 
 - Status: Proposed
 - Date: 2026-12-08
@@ -53,13 +53,14 @@ is drawn by the orb's page, which already has the one command that reaches the c
      returns, `run` stops the core and writes the last log lines. No Tauri app
      command is added; the orb's capability grants `core:app:allow-exit` for it.
 3. **The orb's window may send those commands and no more**: `hud_windows::may_send`
-   keeps a closed list (visibility, a notice, a card, the menu's `hud.show`,
-   `listen.pause`, `listen.wake`, `speech.stop`). Nothing that starts a turn, runs a
+   keeps a closed list (visibility, a notice, a card, `hud.show` of the full
+   screen or the settings with no page, `listen.pause`, `listen.wake`, `speech.stop`). Nothing that starts a turn, runs a
    tool or interrupts one is reachable from the reduced window.
 4. **The keyboard opens and works the menu**: a right click (`contextmenu`), the Menu
    key or Shift+F10 while the orb has the focus; ArrowUp, ArrowDown, Home and End
-   move the focus; Enter chooses; Escape or Tab closes; a press outside closes it;
-   the focus always comes back to the orb.
+   move the focus; Enter chooses; Escape or Tab closes; a press outside closes it,
+   and so does the window losing the focus (a press on the desktop never reaches the
+   page); the focus comes back to the orb. The webview's own context menu never shows.
 
 ## Consequences
 

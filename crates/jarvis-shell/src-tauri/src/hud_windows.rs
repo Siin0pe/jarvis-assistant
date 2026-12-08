@@ -20,7 +20,7 @@
 
 use std::sync::Arc;
 
-use jarvis_protocol::Command;
+use jarvis_protocol::{Command, HudScreen};
 use tauri::{AppHandle, Manager, Runtime, Window, WindowEvent};
 
 use crate::HudPresence;
@@ -245,8 +245,9 @@ pub(crate) fn on_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
 /// Whether the window `label` may send `command`: the orb reports its
 /// visibility, closes a notice shown by it (JAR-148), answers the approval
 /// card shown by it (JAR-147) and sends its menu's items (JAR-188): the
-/// screens through `hud.show`, listening through `listen.pause` and
-/// `listen.wake`, and the voice through `speech.stop`. The main window sends
+/// full screen and the settings through `hud.show` (those two, with no page),
+/// listening through `listen.pause` and `listen.wake`, and the voice through
+/// `speech.stop`. The main window sends
 /// any command. A notice's buttons run a plugin's tool (`tool.run`): they
 /// stay in the main window, as does anything that starts a turn.
 pub(crate) fn may_send(label: &str, command: &Command) -> bool {
@@ -256,7 +257,10 @@ pub(crate) fn may_send(label: &str, command: &Command) -> bool {
             Command::HudVisibility { .. }
                 | Command::NoticeDismiss { .. }
                 | Command::PermissionDecide { .. }
-                | Command::HudShow { .. }
+                | Command::HudShow {
+                    screen: HudScreen::Fullscreen | HudScreen::Settings,
+                    page: None,
+                }
                 | Command::ListenPause
                 | Command::ListenWake
                 | Command::SpeechStop
@@ -470,6 +474,18 @@ mod tests {
             }
         ));
         assert!(!may_send(ORB_WINDOW, &Command::Status));
+        // Nor a screen or a page its menu does not offer.
+        let show = |screen, page| Command::HudShow { screen, page };
+        for command in [
+            show(HudScreen::Orb, None),
+            show(HudScreen::History, None),
+            show(HudScreen::Settings, Some("privacy".to_owned())),
+            show(HudScreen::Fullscreen, Some("privacy".to_owned())),
+            Command::TurnSubmit { text: "x".into() },
+            Command::VoiceOutput { enabled: false },
+        ] {
+            assert!(!may_send(ORB_WINDOW, &command), "{command:?}");
+        }
         assert!(may_send(MAIN_WINDOW, &Command::Status));
     }
 }

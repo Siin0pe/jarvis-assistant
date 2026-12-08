@@ -1,6 +1,6 @@
 <script lang="ts">
   // The orb's right-click menu (JAR-188): an HTML menu in the orb's window,
-  // not a native `Menu::popup` (ADR-0050). It takes the focus when it opens,
+  // not a native `Menu::popup` (ADR-0051). It takes the focus when it opens,
   // the arrows, Home and End move between its items, Enter chooses, Escape
   // or Tab closes it and gives the focus back to the orb (`OrbWindow`).
   // Every item asks the core, or ends Jarvis as the tray icon does; this

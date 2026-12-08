@@ -135,12 +135,22 @@ describe("the orb's menu", () => {
     expect(document.activeElement).toBe(item(root, "Quitter Jarvis"));
     press("ArrowDown");
     expect(document.activeElement).toBe(item(root, "Ouvrir en plein écran"));
+    press("End");
     press("Home");
     expect(document.activeElement).toBe(item(root, "Ouvrir en plein écran"));
+    press("ArrowUp");
+    expect(document.activeElement).toBe(item(root, "Quitter Jarvis"));
 
     press("Escape");
     await closed(root);
     expect(orb(root).getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("closes on Tab too, the focus back on the orb", async () => {
+    const root = render(OrbWindow, { store: storeWith("idle"), send: fakeSend().send, onopen: () => {} });
+    rightClick(root);
+    expect(press("Tab").defaultPrevented).toBe(true);
+    await closed(root);
   });
 
   it("opens the full screen through hud.show, and closes", async () => {
@@ -215,5 +225,75 @@ describe("the orb's menu", () => {
     await closed(root);
     orb(root).click();
     expect(onopen).toHaveBeenCalledOnce();
+  });
+
+  it("closes when the window loses the focus, as for a press on the desktop", async () => {
+    const root = render(OrbWindow, { store: storeWith("idle"), send: fakeSend().send, onopen: () => {} });
+    rightClick(root);
+    window.dispatchEvent(new FocusEvent("blur"));
+    flushSync();
+    await closed(root);
+  });
+
+  it("stays open on a press on one of its items, so that the click chooses it", () => {
+    const root = render(OrbWindow, { store: storeWith("idle"), send: fakeSend().send, onopen: () => {} });
+    rightClick(root);
+    item(root, "Réglages").dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+    flushSync();
+    expect(root.querySelector('[role="menu"]')).not.toBeNull();
+  });
+
+  it("only closes on a click on the orb while open", async () => {
+    const onopen = vi.fn();
+    const root = render(OrbWindow, { store: storeWith("idle"), send: fakeSend().send, onopen });
+    rightClick(root);
+    orb(root).click();
+    flushSync();
+    await closed(root);
+    expect(onopen).not.toHaveBeenCalled();
+  });
+
+  it("never shows the webview's own menu over its menu", () => {
+    const root = render(OrbWindow, { store: storeWith("idle"), send: fakeSend().send, onopen: () => {} });
+    rightClick(root);
+    const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+    item(root, "Réglages").dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it("does what the item said when chosen, whatever the state becomes meanwhile", async () => {
+    const { send, sent } = fakeSend();
+    const store = storeWith("active");
+    const root = render(OrbWindow, { store, send, onopen: () => {} });
+    rightClick(root);
+    item(root, "Mettre l'écoute en pause").click();
+    setListen(store, "paused");
+    await vi.waitFor(() => expect(sent).toEqual([{ type: "listen.pause" }]));
+  });
+
+  it("says why an item did nothing, until the next press", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const lost = async () => {
+      throw new Error("gone");
+    };
+    const cases: [string, Send, string][] = [
+      [
+        "Réglages",
+        async () => ({ status: "rejected", error: { code: "unavailable", command: "hud.show" } }),
+        "Jarvis n'a pas pu le faire (unavailable).",
+      ],
+      ["Réglages", lost, "Jarvis ne répond pas : rien n'a changé."],
+      ["Quitter Jarvis", fakeSend().send, "Jarvis ne répond pas : rien n'a changé."],
+    ];
+    for (const [label, send, words] of cases) {
+      const root = render(OrbWindow, { store: storeWith("idle"), send, onopen: () => {}, quit: lost });
+      rightClick(root);
+      item(root, label).click();
+      await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toBe(words));
+      document.body.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+      flushSync();
+      expect(root.querySelector('[role="alert"]')).toBeNull();
+    }
+    vi.restoreAllMocks();
   });
 });

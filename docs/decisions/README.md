@@ -55,7 +55,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0048](ADR-0048-tray-icon-per-system.md) | Jarvis's icon in the notification area is built by the shell from Rust; its menu sends `hud.show` and `listen.pause` / `listen.wake`, « Quitter » ends the application; Linux's AppIndicator reports no click and shows no tooltip, and Windows lets only the user keep the icon in view | Proposed |
 | [0049](ADR-0049-hud-window-lifecycle.md) | Closing the main window hides Jarvis to the notification area, and ends it only without an icon there; minimizing is the system's; a window is seen while its page says so and the shell finds it on screen | Proposed |
 | [0049](ADR-0049-long-term-memory.md) | Long-term memory: a closed conversation's requests kept by the core's `Memory` through the `MemoryStore` port, recalled by words with SQLite FTS5 into the system prompt, a `memory` setting, `memory.list` by page | Proposed |
-| [0050](ADR-0050-orb-menu.md) | The orb's right-click menu is an HTML menu in the reduced window, not a native `Menu::popup`: the tray's actions as protocol commands, « Quitter » through Tauri's core `app.exit` with `core:app:allow-exit`, and the page's own keyboard (roles `menu`/`menuitem`, arrows, Enter, Escape, focus back on the orb) | Proposed |
+| [0051](ADR-0051-orb-menu.md) | The orb's right-click menu is an HTML menu in the reduced window, not a native `Menu::popup`: the tray's actions as protocol commands, « Quitter » through Tauri's core `app.exit` with `core:app:allow-exit`, and the page's own keyboard (roles `menu`/`menuitem`, arrows, Enter, Escape, focus back on the orb) | Proposed |
 
 ## Template
 

@@ -7,7 +7,7 @@
   //
   // A right click on the orb, the Menu key or Shift+F10 opens its menu
   // (JAR-188): an HTML menu in this window, for the tray icon's actions
-  // (ADR-0050). Every item asks the core through `send`, or ends Jarvis as
+  // (ADR-0051). Every item asks the core through `send`, or ends Jarvis as
   // the tray's « Quitter » does (`windows/quit.ts`); the menu decides
   // nothing (`reduced/orb_menu.ts`). The focus comes back to the orb when
   // the menu closes.
@@ -92,9 +92,11 @@
 
   /** Runs `item` once the menu is closed, whatever its answer. */
   async function chooseItem(item: OrbMenuItem): Promise<void> {
+    // Read now, with the words the user chose: the state may change while
+    // the menu closes.
+    const choice = choose(item, listen);
     await closeMenu();
     if (send === undefined) return;
-    const choice = choose(item, listen);
     if (choice.kind === "quit") {
       try {
         await quit();
@@ -136,8 +138,12 @@
     openMenu();
   }
 
-  /** A press outside the menu closes it, as a context menu does. */
+  /**
+   * A press outside the menu closes it, as a context menu does; any press
+   * takes away the last item's refusal.
+   */
   function onpointerdown(event: PointerEvent): void {
+    menuError = null;
     if (!menuOpen) return;
     const target = event.target as Node | null;
     if (target !== null && (menuRoot?.contains(target) === true || orbButton?.contains(target) === true)) {
@@ -147,10 +153,13 @@
   }
 </script>
 
-<svelte:window onpointerdown={onpointerdown} />
+<!-- A press on the desktop or another application never reaches this page:
+     the window losing the focus closes the menu too. -->
+<svelte:window {onpointerdown} onblur={() => void closeMenu()} />
 
 <div class="orb-window">
-  <div class="content" bind:this={content}>
+  <!-- Never the webview's own context menu, on the menu either. -->
+  <div class="content" role="presentation" bind:this={content} oncontextmenu={(event) => event.preventDefault()}>
     {#if store !== null && send !== undefined}
       <Approval {store} {send} />
     {/if}
