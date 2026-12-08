@@ -26,8 +26,8 @@ mod clock;
 mod direct_command;
 mod events;
 mod listen;
-mod model_install;
 mod memory;
+mod model_install;
 mod orchestrator;
 mod permissions;
 mod plugins;
@@ -48,8 +48,8 @@ pub use events::{Delivery, EVENTS_KEPT, EventBus};
 pub use jarvis_protocol::PROTOCOL_VERSION;
 pub use jarvis_protocol::WakeSource;
 pub use listen::{ListenController, ListenTimeouts};
-pub use model_install::{ModelInstaller, PROGRESS_TICK};
 pub use memory::Memory;
+pub use model_install::{ModelInstaller, PROGRESS_TICK};
 pub use orchestrator::{
     Cards, Orchestrator, OrchestratorConfig, OrchestratorPorts, Profiles, SpokenAnswer,
     TurnMeasures,

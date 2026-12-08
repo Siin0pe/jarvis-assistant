@@ -19,9 +19,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, bail};
 use jarvis_core::{
-    AgentLoop, Clock, EventBus, Memory, ModelInstaller, NoPlugins, Orchestrator, OrchestratorConfig,
-    OrchestratorPorts, PermissionGate, ProfileManager, Profiles, SessionManager, StatusBoard,
-    Telemetry,
+    AgentLoop, Clock, EventBus, Memory, ModelInstaller, NoPlugins, Orchestrator,
+    OrchestratorConfig, OrchestratorPorts, PermissionGate, ProfileManager, Profiles,
+    SessionManager, StatusBoard, Telemetry,
 };
 use jarvis_model::{
     LaunchSpec, Launcher, LlamaClient, LlamaServerConfig, LlamaServerManager, LocalModel,
