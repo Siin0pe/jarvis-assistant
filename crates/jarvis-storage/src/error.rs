@@ -1,7 +1,87 @@
 //! Errors of the storage layer.
 
+use std::fmt;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+
+/// What a `toml` error says went wrong, without a word of the file it read.
+///
+/// The message of [`StorageError::TomlRead`] names the kind of error, never
+/// its text: a `permissions.toml` line can hold a path or an address, and
+/// the message goes to the log (JAR-217). The whole error stays in the
+/// variant's `details`, for the message box the user reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TomlErrorKind {
+    /// The file is not valid TOML.
+    Syntax,
+    /// A key the type requires is missing.
+    MissingField,
+    /// The file holds a key the type does not know.
+    UnknownField,
+    /// A key's value does not have the type or the variant it needs.
+    InvalidValue,
+    /// A key appears twice.
+    DuplicateKey,
+}
+
+impl TomlErrorKind {
+    /// Reads `toml`'s message, which describes the kind of error; the
+    /// message is never kept, since it can quote the file's text.
+    fn of(message: &str) -> Self {
+        let starts = |prefix: &str| message.starts_with(prefix);
+        if starts("missing field") {
+            Self::MissingField
+        } else if starts("unknown field") {
+            Self::UnknownField
+        } else if starts("duplicate field") || starts("duplicate key") {
+            Self::DuplicateKey
+        } else if starts("invalid type")
+            || starts("invalid value:")
+            || starts("invalid length")
+            || starts("invalid string")
+            || starts("unknown variant")
+        {
+            Self::InvalidValue
+        } else {
+            Self::Syntax
+        }
+    }
+}
+
+impl fmt::Display for TomlErrorKind {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(match self {
+            Self::Syntax => "syntax error",
+            Self::MissingField => "missing field",
+            Self::UnknownField => "unknown field",
+            Self::InvalidValue => "invalid value",
+            Self::DuplicateKey => "duplicate key",
+        })
+    }
+}
+
+/// Where a TOML error starts, when `toml` gives a span for it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TomlPlace {
+    /// The line and column the error starts at, both 1-based.
+    At {
+        /// The line.
+        line: usize,
+        /// The column, counted in characters.
+        column: usize,
+    },
+    /// `toml` gives no span: a missing field, say.
+    Unknown,
+}
+
+impl fmt::Display for TomlPlace {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::At { line, column } => write!(formatter, " at line {line}, column {column}"),
+            Self::Unknown => Ok(()),
+        }
+    }
+}
 
 /// Why a storage operation failed.
 #[derive(Debug, thiserror::Error)]
@@ -19,13 +99,25 @@ pub enum StorageError {
         source: io::Error,
     },
     /// A TOML file does not match its type: syntax, missing or unknown field.
-    #[error("invalid {}: {source}", .path.display())]
+    ///
+    /// The message names the file, the kind of error and its line and column,
+    /// never the text of the line: a `permissions.toml` line can hold a path
+    /// or an address, and this message goes to the log (JAR-217). The whole
+    /// error, which quotes the line, stays in `details` for the message box
+    /// the user reads.
+    #[error("invalid {}: {kind}{place}", .path.display())]
     TomlRead {
         /// The file.
         path: PathBuf,
-        /// The underlying error.
-        #[source]
-        source: toml::de::Error,
+        /// What went wrong.
+        kind: TomlErrorKind,
+        /// Where it starts, when `toml` gives a span.
+        place: TomlPlace,
+        /// The whole error `toml` gave, whose `Display` quotes the faulty
+        /// line: never logged, shown to the user so they can fix their file.
+        /// Boxed, so a failed read does not make every `Result` of the crate
+        /// as large as this one error.
+        details: Box<toml::de::Error>,
     },
     /// A value could not be written as TOML.
     #[error("cannot write {} as TOML: {source}", .path.display())]
@@ -61,6 +153,45 @@ pub enum StorageError {
     /// Another logger already runs in this process.
     #[error("cannot install the logger: {0}")]
     Logger(#[from] tracing_subscriber::util::TryInitError),
+}
+
+impl StorageError {
+    /// The error of reading `path`, whose text is `text`, as `toml` gave it.
+    ///
+    /// The message names the file, the kind of error and its line and column,
+    /// never a word of the file (see [`Self::TomlRead`]).
+    pub(crate) fn toml_read(path: &Path, text: &str, details: toml::de::Error) -> Self {
+        let place = details.span().map_or(TomlPlace::Unknown, |span| {
+            let (line, column) = position(text, span.start);
+            TomlPlace::At { line, column }
+        });
+        Self::TomlRead {
+            path: path.to_path_buf(),
+            kind: TomlErrorKind::of(details.message()),
+            place,
+            details: Box::new(details),
+        }
+    }
+
+    /// The whole `toml` error, which quotes the faulty line: for the message
+    /// box the user reads, never for a log (JAR-217).
+    #[must_use]
+    pub fn toml_details(&self) -> Option<&toml::de::Error> {
+        match self {
+            Self::TomlRead { details, .. } => Some(details.as_ref()),
+            _ => None,
+        }
+    }
+}
+
+/// The 1-based line and character column of `offset` in `text`.
+fn position(text: &str, offset: usize) -> (usize, usize) {
+    let end = text.floor_char_boundary(offset.min(text.len()));
+    let before = &text[..end];
+    let line = before.bytes().filter(|&byte| byte == b'\n').count() + 1;
+    let line_start = before.rfind('\n').map_or(0, |index| index + 1);
+    let column = text[line_start..end].chars().count() + 1;
+    (line, column)
 }
 
 /// Result of a storage operation.

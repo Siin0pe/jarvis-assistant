@@ -16,7 +16,6 @@ function header(props: Partial<ComponentProps<typeof Header>> = {}): HTMLElement
   return render(Header, {
     lang: "fr",
     model: null,
-    reachingOut: [],
     wallClock: clock,
     onsettings: () => {},
     onhistory: () => {},
@@ -25,9 +24,20 @@ function header(props: Partial<ComponentProps<typeof Header>> = {}): HTMLElement
 }
 
 describe("Header", () => {
-  it("says nothing leaves the computer when no plugin may reach the Internet", () => {
+  it("shows no brand nor tagline, only the corner actions and the clock (JAR-221)", () => {
     const root = header();
-    expect(find(root, ".tagline").textContent).toBe("Modèle local, rien ne quitte cet ordinateur");
+    expect(root.querySelector(".tagline")).toBeNull();
+    expect(root.textContent).not.toContain("Modèle local");
+    // The brand is the hidden heading a screen reader lands on.
+    expect(find(root, "h1").classList).toContain("visually-hidden");
+    // The actions open the header, the clock closes it: apart, in two corners.
+    const [start, end] = [...find(root, "header").children];
+    expect(start.querySelectorAll("button")).toHaveLength(2);
+    // The corner holds the actions alone; the model's state sits under the
+    // clock (JAR-239).
+    expect(start.querySelector("[role=status]")).toBeNull();
+    expect(end.firstElementChild?.tagName).toBe("TIME");
+    expect(end.children[1]?.getAttribute("role")).toBe("status");
     // The live region is there, empty, so a later state is announced.
     expect(find(root, "[role=status]").textContent?.trim()).toBe("");
     expect(find(root, "time").getAttribute("datetime")).toBe("2026-12-01T09:42");
@@ -35,20 +45,12 @@ describe("Header", () => {
     expect(find(root, ".date").textContent).toBe("Mardi 1 décembre");
   });
 
-  it("names the plugins that may send data out", () => {
-    const root = header({ reachingOut: ["Web", "E-mails"] });
-    expect(find(root, ".tagline").textContent).toBe(
-      "Modèle local ; Web et E-mails peuvent envoyer des données sur Internet",
-    );
-  });
-
-  it("claims nothing about what leaves when the plugins are unknown", () => {
-    expect(find(header({ reachingOut: null }), ".tagline").textContent).toBe("Modèle local");
-  });
-
   it("shows the model starting, and a failure with its reason", () => {
     const starting = header({ model: { state: "starting" } });
     expect(find(starting, "[role=status]").textContent?.trim()).toBe("Le modèle démarre");
+    // Under the clock, never beside the corner actions (JAR-239).
+    expect(find(starting, "time + [role=status] .model")).toBeDefined();
+    expect(find(starting, "header").firstElementChild?.querySelector(".model")).toBeNull();
     const down = header({ model: { state: "down", reason: "llama-server exited" } });
     expect(find(down, "[role=status] .model").classList).toContain("danger");
     expect(find(down, ".reason").textContent).toBe("llama-server exited");
@@ -131,13 +133,101 @@ describe("Telemetry", () => {
       lang: "fr",
     });
     expect(find(root, "dl").classList).toContain("num");
-    expect([...root.querySelectorAll("dd.figure")].map((d) => d.textContent?.replace(/ /g, " "))).toEqual([
-      "—",
-      "—",
-      "—",
-      "—",
-      "—",
-      "0 / 32 768",
+    expect([...root.querySelectorAll("dd.figure")].map((d) => d.textContent)).toEqual(["—", "—", "—"]);
+    // CPU, GPU and speed only: no graphics memory, first token nor context (JAR-221).
+    expect([...root.querySelectorAll("dt")].map((d) => d.textContent)).toEqual(["CPU", "GPU", "Débit"]);
+  });
+});
+
+describe("Header's help (JAR-221)", () => {
+  const hints = [
+    { keys: ["Ctrl", "Maj", "Espace"], action: "M'appeler" },
+    { keys: ["A…Z"], action: "Écrire une demande" },
+    { keys: ["Échap"], action: "Passer en mode orbe" },
+  ];
+
+  it("keeps the keys behind a corner button, hidden until asked", () => {
+    const root = header({ hints });
+    const help = find<HTMLButtonElement>(root, 'button[aria-label="Aide"]');
+    const panel = find<HTMLElement>(root, `#${help.getAttribute("aria-controls")}`);
+    expect(help.getAttribute("aria-expanded")).toBe("false");
+    expect(panel.hidden).toBe(true);
+    help.click();
+    return Promise.resolve().then(() => {
+      expect(help.getAttribute("aria-expanded")).toBe("true");
+      expect(panel.hidden).toBe(false);
+    });
+  });
+
+  it("titles the panel « Raccourcis » and draws each hint as keys beside its action (JAR-228)", async () => {
+    const root = header({ hints });
+    const help = find<HTMLButtonElement>(root, 'button[aria-label="Aide"]');
+    help.click();
+    await Promise.resolve();
+    const panel = find<HTMLElement>(root, `#${help.getAttribute("aria-controls")}`);
+    const title = find<HTMLElement>(panel, `#${panel.getAttribute("aria-labelledby")}`);
+    expect(panel.getAttribute("role")).toBe("group");
+    expect(title.textContent).toBe("Raccourcis");
+    const terms = [...panel.querySelectorAll("dt")];
+    expect(terms.map((dt) => [...dt.querySelectorAll("kbd")].map((k) => k.textContent))).toEqual(
+      hints.map((h) => h.keys),
+    );
+    // A screen reader hears the keys once, joined, not each drawn key and its « + ».
+    expect(terms.map((dt) => dt.querySelector(".visually-hidden")?.textContent)).toEqual([
+      "Ctrl + Maj + Espace",
+      "A…Z",
+      "Échap",
     ]);
+    expect(terms.every((dt) => dt.querySelector(".keys")?.getAttribute("aria-hidden") === "true")).toBe(true);
+    expect([...panel.querySelectorAll("dd")].map((dd) => dd.textContent)).toEqual(hints.map((h) => h.action));
+  });
+
+  it("closes on a second click", async () => {
+    const root = header({ hints });
+    const help = find<HTMLButtonElement>(root, 'button[aria-label="Aide"]');
+    help.click();
+    await Promise.resolve();
+    help.click();
+    await Promise.resolve();
+    expect(help.getAttribute("aria-expanded")).toBe("false");
+    expect(find<HTMLElement>(root, `#${help.getAttribute("aria-controls")}`).hidden).toBe(true);
+  });
+
+  it("closes when the focus leaves the corner, not when it moves inside it", async () => {
+    const root = header({ hints });
+    const help = find<HTMLButtonElement>(root, 'button[aria-label="Aide"]');
+    const settings = find<HTMLButtonElement>(root, 'button[aria-label="Réglages"]');
+    help.click();
+    await Promise.resolve();
+    help.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: settings }));
+    await Promise.resolve();
+    expect(help.getAttribute("aria-expanded")).toBe("true");
+    help.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: document.body }));
+    await Promise.resolve();
+    expect(help.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("closes on Escape before the window reduces", async () => {
+    const root = header({ hints });
+    const help = find<HTMLButtonElement>(root, 'button[aria-label="Aide"]');
+    help.click();
+    await Promise.resolve();
+    const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    help.dispatchEvent(escape);
+    await Promise.resolve();
+    expect(escape.defaultPrevented).toBe(true);
+    expect(help.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("lets Escape through to the window while the help is closed", () => {
+    const root = header({ hints });
+    const help = find<HTMLButtonElement>(root, 'button[aria-label="Aide"]');
+    const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    help.dispatchEvent(escape);
+    expect(escape.defaultPrevented).toBe(false);
+  });
+
+  it("shows no help button without keys to list", () => {
+    expect(header().querySelector('button[aria-label="Aide"]')).toBeNull();
   });
 });

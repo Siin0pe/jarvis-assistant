@@ -2,19 +2,23 @@
   // The bottom of the full screen (JAR-143, mockup `01-plein-ecran.png`):
   // the request between quotes, then the answer written word by word, each
   // word fading in, a caret after it while the turn runs, and how it ended
-  // when it was stopped or failed. A long answer is written smaller
-  // (`size.ts`) and scrolls in place with no scroll bar, following the last
-  // word unless the user scrolled up. The model's text is shown as plain
-  // text, Markdown marks included: never `{@html}`.
+  // when it was stopped or failed. Each has its own box with a height of
+  // whole lines (`size.ts`), so a long request never runs into the answer
+  // and a long answer never falls under the footer (JAR-237): the request
+  // shows its first lines and scrolls; a long answer is written smaller and
+  // scrolls in place, following the last word unless the user scrolled up
+  // (`follow.ts`). The model's text is shown as plain text, Markdown marks
+  // included: never `{@html}`.
   import { untrack } from "svelte";
   import { prefersReducedMotion } from "svelte/motion";
   import type { Clock } from "../../clock";
   import type { UserInput } from "../../protocol/UserInput";
   import { isRunning, type TurnView } from "../../stores/hud";
   import { texts } from "../../texts";
+  import { Follow, atBottom } from "./follow";
   import { FrameTime } from "./frames.svelte";
   import { Reveal, WORD_FADE_MS, opacityAt, shownCount } from "./reveal";
-  import { answerSize } from "./size";
+  import { ANSWER_LINES, REQUEST_LINES, answerSize } from "./size";
 
   let { turn, clock }: { turn: TurnView | null; clock: Clock } = $props();
 
@@ -49,27 +53,61 @@
   });
 
   let box: HTMLElement | undefined = $state();
+  const follow = new Follow();
   let following = $state(true);
   let scrolled = $state(false);
 
   $effect(() => {
     void turn;
+    follow.reset();
     following = true;
   });
 
   // The last word, a new line, the caret or the ending can each push the
-  // text down.
+  // text down: the last line comes to the bottom, smoothly unless the user
+  // asks for less motion.
   $effect(() => {
     void [count, running, ending];
-    if (box === undefined || !following) return;
-    box.scrollTop = box.scrollHeight;
-    onscroll();
+    repin();
   });
+
+  // The text also changes height with no word added: its font loading, its
+  // change of size easing, a window resized. The browser says when.
+  let text: HTMLElement | undefined = $state();
+  $effect(() => {
+    if (text === undefined || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => repin());
+    observer.observe(text);
+    return () => observer.disconnect();
+  });
+
+  function repin(): void {
+    if (box === undefined) return;
+    follow.pin(box, still);
+    following = follow.following;
+  }
 
   function onscroll(): void {
     if (box === undefined) return;
-    following = box.scrollTop + box.clientHeight >= box.scrollHeight - 2;
+    follow.scrolled(box);
+    following = follow.following;
     scrolled = box.scrollTop > 0;
+  }
+
+  // The request: its first lines, then a fade where more is below.
+  let requestBox: HTMLElement | undefined = $state();
+  let requestScrolled = $state(false);
+  let requestBelow = $state(false);
+
+  $effect(() => {
+    void request;
+    onrequestscroll();
+  });
+
+  function onrequestscroll(): void {
+    if (requestBox === undefined) return;
+    requestScrolled = requestBox.scrollTop > 0;
+    requestBelow = !atBottom(requestBox);
   }
 
   /** What the user asked, as they said or typed it; a notice is Jarvis's own words. */
@@ -90,15 +128,28 @@
   >{" "}{/snippet}
 
 {#if turn !== null}
-  <div class="conversation">
+  <div class="conversation" style:--request-lines={REQUEST_LINES} style:--answer-lines={ANSWER_LINES}>
     {#if request !== null}
-      <p class="request">« {request} »</p>
+      <!-- Focusable once it scrolls, so a long request scrolls with the keyboard too. -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div
+        class="request scroll"
+        class:scrolled={requestScrolled}
+        class:below={requestBelow}
+        bind:this={requestBox}
+        onscroll={onrequestscroll}
+        role="region"
+        aria-label={texts.answer.request}
+        tabindex={requestBelow || requestScrolled ? 0 : -1}
+      >
+        <p>« {request} »</p>
+      </div>
     {/if}
     {#if count > 0 || running || ending !== null}
       <!-- Focusable so a long answer scrolls with the keyboard too. -->
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <div
-        class="answer"
+        class="answer scroll"
         class:scrolled
         class:below={!following}
         class:compact={size === "compact"}
@@ -108,7 +159,7 @@
         aria-label={texts.answer.region}
         tabindex={count > 0 ? 0 : -1}
       >
-        <p class="text-answer">
+        <p class="text-answer" bind:this={text}>
           {#each { length: settled }, i}{@render word(i)}{/each}{#each { length: count - settled }, j}{@render word(
               settled + j,
               opacityAt(schedule?.times[settled + j] ?? 0, frame.now),
@@ -129,6 +180,7 @@
     flex-direction: column;
     align-items: center;
     gap: var(--space-12);
+    width: 100%;
     text-align: center;
   }
 
@@ -136,57 +188,87 @@
     margin: 0;
   }
 
-  .request {
-    font-size: var(--text-section);
-    color: var(--color-text-muted);
-    overflow-wrap: anywhere;
-  }
-
-  /* The mockup's two lines of answer, then it scrolls: half a line more
-     shows, faded, that words went up. No scroll bar: the fade says there
-     is more, and the wheel and the keyboard still scroll. */
-  .answer {
-    --size: var(--text-answer);
-    --line: calc(var(--leading-answer) * var(--size));
-    /* `size.ts` counts what two lines of this width hold. */
-    max-width: 820px;
-    /* The mockup's box, whatever the size: it never grows over the footer. */
-    max-height: calc(2.5 * var(--leading-answer) * var(--text-answer));
+  /* The request and the answer each scroll in a box of whole lines, the
+     heights `stage.ts` keeps room for (JAR-237), so neither runs into the
+     other nor under the footer. No scroll bar: a short fade at the edge
+     says there is more, and the wheel and the keyboard still scroll. */
+  .scroll {
+    /* Never squeezed by the other box: each keeps its own height. */
+    flex-shrink: 0;
+    max-height: calc(var(--lines) * var(--line));
+    /* The fade at an edge with more text past it: a third of a line, so
+       the lines in the box stay readable. */
+    --fade-top: calc(var(--line) / 3);
+    --fade-bottom: calc(var(--line) / 3);
     overflow-y: auto;
     scrollbar-width: none;
     /* Words above the top, or below the bottom, are cut by a fade, not a
        hard edge: with no scroll bar, it says there is more. */
     --top: black;
     --bottom: black;
-    mask-image: linear-gradient(to bottom, var(--top), black var(--line), black calc(100% - var(--line)), var(--bottom));
+    mask-image: linear-gradient(
+      to bottom,
+      var(--top),
+      black var(--fade-top),
+      black calc(100% - var(--fade-bottom)),
+      var(--bottom)
+    );
   }
 
   /* WebKitGTK and older WebView2 read only the prefixed rule. */
-  .answer::-webkit-scrollbar {
+  .scroll::-webkit-scrollbar {
     display: none;
   }
 
-  /* A long answer: smaller, so about three lines fit in the same box. */
-  .answer.compact {
-    --size: var(--text-subtitle);
+  .scroll.scrolled {
+    --top: transparent;
   }
 
-  .answer:focus-visible {
+  .scroll.below {
+    --bottom: transparent;
+  }
+
+  .scroll:focus-visible {
     outline: var(--focus-ring);
     outline-offset: var(--space-4);
   }
 
-  .answer.scrolled {
-    --top: transparent;
+  .request {
+    --lines: var(--request-lines);
+    --line: calc(var(--leading-body) * var(--text-section));
+    /* Half its last line, so a request cut there reads as going on. */
+    --fade-bottom: calc(var(--line) / 2);
+    width: 100%;
+    font-size: var(--text-section);
+    line-height: var(--leading-body);
+    color: var(--color-text-muted);
+    overflow-wrap: anywhere;
   }
 
-  .answer.below {
-    --bottom: transparent;
+  .answer {
+    --size: var(--text-answer);
+    --line: calc(var(--leading-answer) * var(--size));
+    /* At the mockup's size, whatever the size: it never grows over the
+       footer (`stage.ts`'s `CHIPS_FROM_BOTTOM`); written smaller, more
+       lines show in the same box. */
+    --lines: var(--answer-lines);
+    max-height: calc(var(--lines) * var(--leading-answer) * var(--text-answer));
+    /* A whole line: the words that went up fade out, and a smaller line
+       cut at the box's top never shows half its letters sharp. */
+    --fade-top: var(--line);
+    /* `size.ts` counts what the box's lines of this width hold. */
+    max-width: 820px;
   }
+
+  /* A long answer: smaller, so more of it fits in the same box. */
+  .answer.compact {
+    --size: var(--text-subtitle);
+  }
+
 
   .text-answer {
     font-size: var(--size);
-    /* The one change of size, past two lines, eases rather than jumps. */
+    /* The one change of size, past the box's lines, eases rather than jumps. */
     transition: font-size var(--duration-word) var(--ease-fade);
     text-wrap: pretty;
     overflow-wrap: anywhere;

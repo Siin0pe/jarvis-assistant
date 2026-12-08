@@ -1,38 +1,42 @@
 <script lang="ts">
-  // The full screen's header (JAR-145, mockup `Main`): the brand and a
-  // tagline that stays true, the model's state while it is not ready, the
-  // clock in Jarvis's language, and the two corner actions beside it
-  // (JAR-194). The orb is reached by Escape and by the tray icon's « Mode
-  // orbe », so the header has no « Réduire » button.
+  // The full screen's header (JAR-145): the corner actions alone in the top
+  // left corner, and the clock in Jarvis's language in the top right one
+  // (JAR-194, JAR-221), the model's state under it, small, while it is not
+  // ready (JAR-239).
+  // No brand nor tagline on screen (decided by the user, 2026-12-08): the
+  // brand stays as the hidden heading a screen reader lands on. The orb is
+  // reached by Escape and by the tray icon's « Mode orbe », so the header
+  // has no « Réduire » button.
   import type { Clock } from "../../clock";
   import { focusOnMount } from "../../nav/focus";
   import type { Lang } from "../../protocol/Lang";
   import type { ModelHealth } from "../../protocol/ModelHealth";
   import { texts } from "../../texts";
   import { formatClock, untilNextMinute } from "./clock";
+  import type { KeyHint } from "../keys";
   import CornerActions from "./CornerActions.svelte";
   import { modelLine } from "./model";
 
   let {
     lang,
     model,
-    reachingOut,
     wallClock,
     onsettings,
     onhistory,
+    hints = [],
   }: {
     /** Jarvis's language, for the date. */
     lang: Lang;
     /** The model server's state; `null` before the core said one. */
     model: ModelHealth | null;
-    /** The plugins on that may reach the Internet, by name; `null` when unknown. */
-    reachingOut: string[] | null;
     /** The machine's time, for the clock (the demo stops it). */
     wallClock: Clock;
     /** Opens the settings from the header's corner. */
     onsettings: () => void;
     /** Opens the history from the header's corner. */
     onhistory: () => void;
+    /** The keys that work, listed by the corner's help (JAR-221). */
+    hints?: readonly KeyHint[];
   } = $props();
 
   let now = $state(0);
@@ -60,19 +64,18 @@
 
   const clock = $derived(formatClock(now, lang));
   const line = $derived(modelLine(model));
-  const tagline = $derived(
-    reachingOut === null
-      ? texts.brand.taglineUnknown
-      : reachingOut.length === 0
-        ? texts.brand.tagline
-        : texts.brand.taglineOnline(reachingOut),
-  );
 </script>
 
 <header>
-  <div>
-    <h1 class="text-brand" tabindex="-1" use:focusOnMount>{texts.brand.name}</h1>
-    <p class="tagline text-caption">{tagline}</p>
+  <div class="start">
+    <h1 class="visually-hidden" tabindex="-1" use:focusOnMount>{texts.brand.name}</h1>
+    <div class="actions"><CornerActions {onsettings} {onhistory} {hints} /></div>
+  </div>
+  <div class="end">
+    <time class="clock" datetime={clock.datetime}>
+      <span class="time num">{clock.time}</span>
+      <span class="date text-caption">{clock.date}</span>
+    </time>
     <!-- Always there, so a screen reader announces a change of state; the
          share of a download is shown, not announced at each percent. -->
     <div role="status">
@@ -85,13 +88,6 @@
         </p>
       {/if}
     </div>
-  </div>
-  <div class="end">
-    <CornerActions {onsettings} {onhistory} />
-    <time class="clock" datetime={clock.datetime}>
-      <span class="time num">{clock.time}</span>
-      <span class="date text-caption">{clock.date}</span>
-    </time>
   </div>
 </header>
 
@@ -111,19 +107,32 @@
     margin: 0;
   }
 
-  .tagline {
-    margin-top: var(--space-4);
+  /* The actions' 44 px targets reach past the header's edge, so their
+     20 px icons line up with it, 56 px in like the clock. */
+  .actions {
+    margin-left: calc(-1 * (var(--target-min) - 20px) / 2);
+    margin-top: calc(-1 * (var(--target-min) - 20px) / 2);
   }
 
+  .end {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+  }
+
+  /* Under the clock, small and to its right edge: the corner keeps only
+     its actions (JAR-239). */
   .model {
     display: flex;
     flex-wrap: wrap;
+    justify-content: flex-end;
     align-items: center;
-    gap: var(--space-6);
-    max-width: 420px;
-    margin-top: var(--space-10);
+    gap: var(--space-4) var(--space-6);
+    max-width: 280px;
+    margin-top: var(--space-6);
     font-size: var(--text-caption);
-    font-weight: var(--weight-medium);
+    font-weight: var(--weight-regular);
+    text-align: right;
   }
 
   .working {
@@ -161,12 +170,6 @@
     50% {
       opacity: 0.35;
     }
-  }
-
-  .end {
-    display: flex;
-    align-items: center;
-    gap: var(--space-28);
   }
 
   .clock {

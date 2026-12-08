@@ -4,11 +4,11 @@
 //! user closing one of the notices `status` lists.
 //!
 //! Each field is read from the part that owns it: the listening state, the
-//! conversation, the running turn, the profile and the voice output from
-//! the [`Orchestrator`], and the model's health it relays; the open cards
-//! from the gate ([`Cards`]); the states only events carry (the voice's
-//! health, the theme, the update, the open notices) from the [`EventBus`],
-//! which keeps them as it publishes them.
+//! conversation, the running turn, the profile, the settings and the voice
+//! output from the [`Orchestrator`], and the model's health it relays; the
+//! open cards from the gate ([`Cards`]); the states only events carry (the
+//! voice's health, the theme, the update, the open notices, the
+//! shortcuts) from the [`EventBus`], which keeps them as it publishes them.
 
 use std::sync::Arc;
 
@@ -83,6 +83,8 @@ impl StatusBoard {
             notices: current.notices.into(),
             speaking: current.speaking,
             models: current.models,
+            settings: self.orchestrator.settings(),
+            shortcuts: current.shortcuts,
         }
     }
 }

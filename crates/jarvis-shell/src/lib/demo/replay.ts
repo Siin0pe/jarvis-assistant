@@ -3,8 +3,10 @@
 // the same way at each run.
 
 import type { Clock } from "../clock";
+import type { CommandOutcome } from "../protocol/CommandOutcome";
+import type { CoreStatus } from "../protocol/CoreStatus";
 import type { EventEnvelope } from "../protocol/EventEnvelope";
-import type { EventSink, EventSource } from "../stores/source";
+import type { EventSink, EventSource, SnapshotSink } from "../stores/source";
 
 /** The machine time and timers the replay waits with; tests give fakes. */
 export interface Timers {
@@ -59,7 +61,24 @@ export class ReplayClock implements Clock {
   }
 }
 
-/** Sends a fixture's events when the replay clock reaches their `tsMs`. */
+/** The demo core's state, written by `cargo test` from `mock::outcomes::status`. */
+const outcomes = import.meta.glob<CommandOutcome>("../protocol/fixtures/outcomes/status.json", {
+  eager: true,
+  import: "default",
+});
+
+/** The core's state a replay opens with, as the real core's first snapshot. */
+function demoStatus(): CoreStatus {
+  const outcome = outcomes["../protocol/fixtures/outcomes/status.json"];
+  if (outcome?.status !== "status") throw new Error("no status outcome fixture");
+  return outcome.core;
+}
+
+/**
+ * Sends a fixture's events when the replay clock reaches their `tsMs`, after
+ * the snapshot a real core opens its feed with (settings and shortcuts
+ * included, JAR-233).
+ */
 export class ReplaySource implements EventSource {
   readonly #events: readonly EventEnvelope[];
   readonly #clock: ReplayClock;
@@ -71,7 +90,7 @@ export class ReplaySource implements EventSource {
     this.#timers = timers;
   }
 
-  start(sink: EventSink): () => void {
+  start(sink: EventSink, reload: SnapshotSink = () => {}): () => void {
     let next = 0;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const step = () => {
@@ -85,6 +104,14 @@ export class ReplaySource implements EventSource {
       const delay = this.#clock.delayUntil(this.#events[next].tsMs);
       if (delay !== null) timer = this.#timers.setTimeout(step, delay);
     };
+    reload({
+      kind: "snapshot",
+      missed: 0,
+      seq: 0,
+      tsMs: this.#events[0]?.tsMs ?? this.#clock.now(),
+      status: demoStatus(),
+      session: null,
+    });
     step();
     return () => {
       if (timer !== null) this.#timers.clearTimeout(timer);

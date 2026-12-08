@@ -270,7 +270,7 @@ jobs:
         if: steps.changes.outputs.supplyChain == 'true'
         run: node --test .github/scripts/sherpa-onnx.test.mjs
 
-      - name: Test the ONNX Runtime download (JAR-178)
+      - name: Test the ONNX Runtime download (JAR-178, JAR-219)
         if: steps.changes.outputs.supplyChain == 'true'
         run: node --test .github/scripts/onnxruntime.test.mjs
 

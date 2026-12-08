@@ -2,8 +2,9 @@
 //! on tokio's paused clock: a transcript counts without the wake word only
 //! inside a window (8 s after a wake, 20 s after Jarvis spoke) or when its
 //! speech started in one; « merci » closes the window; a minute without an
-//! exchange pauses the conversation (EF-28); a voice test from the settings
-//! is no answer and opens no window (JAR-171).
+//! exchange pauses the conversation (EF-28), whatever voice talks in the
+//! room without a request (JAR-236); a voice test from the settings is no
+//! answer and opens no window (JAR-171).
 
 #![allow(
     clippy::unwrap_used,
@@ -224,4 +225,28 @@ async fn the_oldest_of_many_voice_tests_queued_opens_no_follow_up_window() {
     s.voice.emit(said("Quelle heure est-il ?", Lang::Fr));
     turn_for(&mut s, "Quelle heure est-il ?").await;
     assert_eq!(s.model.requests().len(), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_voice_talking_in_the_room_does_not_hold_the_automatic_pause() {
+    // JAR-236: a television after one « Jarvis ». Its speech starts inside
+    // the window and after it, and its transcripts, out of the window, are
+    // never requests: the conversation still pauses a minute after the wake.
+    let (s, _listener) = woken().await;
+    for at in (0..59_500).step_by(700) {
+        s.voice.emit(VoiceEvent::SpeechStart);
+        if at > 8_000 {
+            s.voice.emit(said("Et voici la météo.", Lang::Fr));
+        }
+        after(700).await;
+    }
+    // 85 starts, 700 ms apart: the clock is at 59.5 s.
+    s.voice.emit(VoiceEvent::SpeechStart);
+    after(499).await;
+    assert_eq!(s.orchestrator.listen_state(), ListenState::Active);
+    after(2).await;
+    assert_eq!(s.orchestrator.listen_state(), ListenState::Paused);
+    assert_eq!(s.voice.listen_state(), ListenState::Paused);
+    assert_eq!(s.model.requests().len(), 0);
+    assert_eq!(s.orchestrator.session().turns.len(), 0);
 }

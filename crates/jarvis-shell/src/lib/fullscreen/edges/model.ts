@@ -1,6 +1,7 @@
 // The model's state in the header (JAR-145): nothing while it is ready,
 // a line while it starts, downloads, stops or fails. The mockup has no
-// place for it: it sits under the tagline, where the eye reads « local ».
+// place for it: it sits under the clock, small, and the top left corner
+// keeps only its actions (JAR-239).
 
 import type { ModelHealth } from "../../protocol/ModelHealth";
 
