@@ -126,6 +126,12 @@ impl SettingsStore for ConfigStore {
         failed.map_or(Ok(()), Err)
     }
 
+    fn save_autostart_asked(&self) -> Result<(), StoreError> {
+        self.record(|document, _| {
+            document.insert("autostartAsked", toml_edit::value(true));
+        })
+    }
+
     fn save_theme(&self, theme: &Theme) -> Result<(), StoreError> {
         let theme = toml_table(theme)?;
         self.record(|document, _| {
@@ -184,6 +190,7 @@ mod tests {
             },
             profiles: vec![profile("standard"), profile("light")],
             theme: Theme::default(),
+            autostart_asked: false,
         };
         config.save(path).unwrap();
         config
@@ -302,6 +309,21 @@ mod tests {
         let config = Config::load(&path).unwrap();
         assert!(!config.settings.voice_output);
         assert_eq!(config.settings.language, Lang::En);
+    }
+
+    #[test]
+    fn records_the_answer_about_the_start_with_the_computer() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("config.toml");
+        std::fs::write(&path, "# My Jarvis\n[settings]\nlanguage = \"en\"\n").unwrap();
+        assert!(!Config::load(&path).unwrap().autostart_asked);
+
+        ConfigStore::new(&path).save_autostart_asked().unwrap();
+        assert!(Config::load(&path).unwrap().autostart_asked);
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            "autostartAsked = true\n# My Jarvis\n[settings]\nlanguage = \"en\"\n"
+        );
     }
 
     #[test]

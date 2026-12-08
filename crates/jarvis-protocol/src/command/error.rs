@@ -110,6 +110,10 @@ pub enum CommandError {
     /// application (a Wayland session, no X server).
     #[error("no global shortcut in this session")]
     ShortcutsUnavailable,
+    /// `autostart.get` or `autostart.set`: the system's start entries
+    /// cannot be read or changed. The log says why.
+    #[error("the system's start entry cannot be read or changed")]
+    AutostartFailed,
     /// The voice cannot do it: not started, no voice for the language, or
     /// its models cannot be read (`voice.list`, `voice.test`).
     #[error("the voice cannot do it: {reason}")]

@@ -95,6 +95,7 @@ pub struct MockSettingsStore {
     voice_output: Mutex<bool>,
     settings: Mutex<Option<CoreSettings>>,
     theme: Mutex<Option<Theme>>,
+    autostart_asked: Mutex<bool>,
     shortcuts: Mutex<BTreeMap<ShortcutAction, String>>,
     saves: Mutex<u32>,
     fail_save: Mutex<bool>,
@@ -109,6 +110,7 @@ impl MockSettingsStore {
             voice_output: Mutex::new(voice_output),
             settings: Mutex::default(),
             theme: Mutex::default(),
+            autostart_asked: Mutex::default(),
             shortcuts: Mutex::default(),
             saves: Mutex::default(),
             fail_save: Mutex::default(),
@@ -146,6 +148,13 @@ impl MockSettingsStore {
     #[must_use]
     pub fn theme(&self) -> Option<Theme> {
         self.theme.lock().clone()
+    }
+
+    /// Whether the user's answer about the start with the computer was
+    /// recorded.
+    #[must_use]
+    pub fn autostart_asked(&self) -> bool {
+        *self.autostart_asked.lock()
     }
 
     /// How many records succeeded.
@@ -194,6 +203,10 @@ impl SettingsStore for MockSettingsStore {
 
     fn save_theme(&self, theme: &Theme) -> Result<(), StoreError> {
         self.record(|| *self.theme.lock() = Some(theme.clone()))
+    }
+
+    fn save_autostart_asked(&self) -> Result<(), StoreError> {
+        self.record(|| *self.autostart_asked.lock() = true)
     }
 }
 

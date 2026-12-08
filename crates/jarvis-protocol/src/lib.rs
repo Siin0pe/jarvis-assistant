@@ -28,6 +28,7 @@
 //! # Ok::<(), serde_json::Error>(())
 //! ```
 
+pub mod autostart;
 pub mod chat;
 pub mod command;
 pub mod cpu;
@@ -58,6 +59,7 @@ pub mod voice;
 #[cfg(any(test, feature = "mock"))]
 pub mod mock;
 
+pub use autostart::Autostart;
 pub use chat::{
     ChatError, ChatEvent, ChatFinish, ChatMessage, ChatRequest, FinishReason, RequestedToolCall,
 };

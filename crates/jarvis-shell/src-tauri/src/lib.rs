@@ -2,9 +2,11 @@
 //! the HUD. The HUD's commands reach the service that owns them through one
 //! Tauri command, `command` (JAR-138); the core's events reach it through
 //! the feed it opens with `subscribe` ([`Feeds`], JAR-137). It has two
-//! windows, the main one and the reduced orb (JAR-136).
+//! windows, the main one and the reduced orb (JAR-136). Started with the
+//! computer, it opens neither (JAR-189).
 
 mod assembly;
+mod autostart;
 mod bridge;
 mod cpu;
 mod feed;
@@ -20,11 +22,12 @@ mod tray;
 use std::sync::Arc;
 
 use anyhow::Context as _;
+use autostart::{AutostartService, LoginItem, SystemLoginItem, started_hidden};
 use jarvis_model::SystemLauncher;
 use jarvis_models::{Manifest, ModelsFolder};
 use jarvis_storage::{DataDir, LOG_FILES_KEPT, LogFiles};
 use jarvis_voice::SystemVoice;
-use tauri::Manager;
+use tauri::{Env, Manager};
 
 pub use assembly::{Jarvis, LLAMA_SERVER_ENV, llama_server_program};
 pub use feed::{CoreState, FeedSink, Feeds, SinkClosed, Snapshots};
@@ -68,7 +71,8 @@ pub fn builder(feeds: Feeds) -> tauri::Builder<tauri::Wry> {
 /// it, and returns its exit code once Jarvis is quit (its icon's menu, or the
 /// main window closed with no icon: closing it otherwise hides it), the model
 /// server stopped and the last log lines written. The model starts in the
-/// background: the window opens at once.
+/// background: the window opens at once, unless the program was given
+/// `--hidden`, as the system's start entry does (JAR-189).
 ///
 /// Once the logs are started, an error of the start is logged, and so is a
 /// panic of any thread. The caller shows the returned error to the user
@@ -107,13 +111,19 @@ pub fn run() -> anyhow::Result<i32> {
         .inspect_err(|err| tracing::error!(error = %format!("{err:#}"), "jarvis cannot start"))?,
     );
 
+    let hidden = started_hidden(std::env::args_os().skip(1));
+    let mut context = tauri::generate_context!();
+    if hidden {
+        tracing::info!("started with no window");
+        hud_windows::open_hidden(context.config_mut());
+    }
     let starting = Arc::clone(&jarvis);
     let app = builder(Feeds::new(jarvis.bus().clone(), Arc::clone(&jarvis) as _))
         .setup(move |app| {
             hud_windows::place_orb(app.handle());
             // `tauri.conf.json` fills the screen elsewhere (`hud_windows`).
             #[cfg(target_os = "macos")]
-            if let Some(main) = app.get_webview_window(hud_windows::MAIN_WINDOW) {
+            if !hidden && let Some(main) = app.get_webview_window(hud_windows::MAIN_WINDOW) {
                 hud_windows::try_fill_screen(&main);
             }
             let settings = starting.settings();
@@ -128,8 +138,15 @@ pub fn run() -> anyhow::Result<i32> {
             );
             // Jarvis's icon in the notification area (JAR-186): without
             // it, Jarvis still runs, its windows being the way back.
-            if let Err(err) = tray::install(app.handle(), &starting, settings.language) {
-                tracing::warn!(error = %err, "no icon in the notification area");
+            let way_back = match tray::install(app.handle(), &starting, settings.language) {
+                Ok(()) => hud_windows::WayBack::Tray,
+                Err(err) => {
+                    tracing::warn!(error = %err, "no icon in the notification area");
+                    hud_windows::WayBack::None
+                }
+            };
+            if hud_windows::must_show(hidden, way_back) {
+                show_main(app.handle());
             }
             // The HUD's commands reach the core and the shortcuts through
             // this state (JAR-138).
@@ -142,10 +159,19 @@ pub fn run() -> anyhow::Result<i32> {
             });
             // The window events read it too (`hud_windows`).
             app.manage(Arc::clone(&presence));
+            // A window made hidden is not seen, whatever its page says.
+            if hidden {
+                hud_windows::refresh(app.handle());
+            }
             app.manage(bridge::Bridge {
                 jarvis: Arc::clone(&starting),
                 shortcuts,
                 presence,
+                autostart: AutostartService::new(
+                    login_item(app.env()),
+                    starting.autostart_asked(),
+                    starting.settings_store(),
+                ),
             });
             tauri::async_runtime::spawn(async move {
                 if let Err(err) = starting.start().await {
@@ -154,7 +180,7 @@ pub fn run() -> anyhow::Result<i32> {
             });
             Ok(())
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .inspect_err(|err| tracing::error!(error = %err, "tauri failed to start"))?;
     // `run_return`, not `run`: `run` exits the process itself, before the
     // log writer could write its last lines.
@@ -169,6 +195,41 @@ pub fn run() -> anyhow::Result<i32> {
     tracing::info!(code, "jarvis stopped");
     drop(logs);
     Ok(code)
+}
+
+/// Brings the main window back; a refusal is logged.
+fn show_main(app: &tauri::AppHandle) {
+    let shown = app
+        .get_webview_window(hud_windows::MAIN_WINDOW)
+        .map(|main| hud_windows::bring_back(&main));
+    match shown {
+        Some(Ok(())) => {}
+        Some(Err(err)) => tracing::warn!(error = %err, "the main window could not be shown"),
+        None => tracing::warn!("the main window is missing"),
+    }
+}
+
+/// The system's entry that starts Jarvis with the computer; `None` in a
+/// development build, whose pages come from the dev server, or when the
+/// entry cannot be prepared.
+fn login_item(env: Env) -> Option<Box<dyn LoginItem>> {
+    if tauri::is_dev() {
+        return None;
+    }
+    #[cfg(target_os = "linux")]
+    let appimage = env.appimage;
+    #[cfg(not(target_os = "linux"))]
+    let appimage = {
+        drop(env);
+        None
+    };
+    match SystemLoginItem::open(appimage) {
+        Ok(item) => Some(Box::new(item)),
+        Err(err) => {
+            tracing::warn!(error = %format!("{err:#}"), "no start with the computer");
+            None
+        }
+    }
 }
 
 /// Keys the system accepted for a shortcut reach the core's settings

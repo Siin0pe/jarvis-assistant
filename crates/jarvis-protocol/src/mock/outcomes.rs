@@ -3,6 +3,7 @@
 //! instead of the core's answer. `cargo test` writes them as JSON fixtures
 //! under `fixtures/outcomes/`, named after the command's `type`.
 
+use crate::autostart::Autostart;
 use crate::command::{Command, CommandError, CommandOutcome, CoreStatus};
 use crate::ids::{ModelProfileId, NoticeId, PlanId, PluginId, SessionId};
 use crate::mock::models::models_installed;
@@ -190,6 +191,27 @@ pub fn audio_devices() -> CommandOutcome {
     }
 }
 
+/// `autostart.get` and `autostart.set { enabled: true }`: Jarvis starts
+/// with the computer (JAR-189).
+#[must_use]
+pub fn autostart_on() -> CommandOutcome {
+    autostart(true, false)
+}
+
+/// `autostart.get` at the first launch: not started with the computer, and
+/// the user never answered. Written as `autostart.ask.json`, for the demo of
+/// the question: no command has that name.
+#[must_use]
+pub fn autostart_ask() -> CommandOutcome {
+    autostart(false, true)
+}
+
+fn autostart(enabled: bool, ask: bool) -> CommandOutcome {
+    CommandOutcome::Autostart {
+        autostart: Autostart { enabled, ask },
+    }
+}
+
 /// `shortcut.list`: the default keys, each one active (JAR-152).
 #[must_use]
 pub fn shortcut_list() -> CommandOutcome {
@@ -360,6 +382,12 @@ pub fn all() -> Vec<(&'static str, CommandOutcome)> {
             CommandOutcome::Accepted,
         ),
         (Command::ShortcutList.name(), shortcut_list()),
+        (Command::AutostartGet.name(), autostart_on()),
+        (
+            Command::AutostartSet { enabled: true }.name(),
+            autostart_on(),
+        ),
+        ("autostart.ask", autostart_ask()),
         (Command::PermissionSettings.name(), permission_settings()),
         (
             Command::PermissionUpdate {

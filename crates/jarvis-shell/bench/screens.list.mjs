@@ -526,4 +526,25 @@ export default [
     animation: { fromMs: 0, durationMs: 3500, fps: 15 },
     tickets: ["JAR-157"],
   },
+  // The start with the computer (JAR-189), with no mockup of its own: the
+  // question of the first launch, answered « Oui » at 1.6 s, and the switch
+  // of « Fonctions », turned on at 1.6 s.
+  {
+    name: "autostart-question",
+    title: "Premier lancement : lancer au démarrage ? (?demo=autostart_question)",
+    demo: "autostart_question",
+    t: 800,
+    mockup: FULL_SCREEN,
+    animation: { fromMs: 0, durationMs: 2500, fps: 15 },
+    tickets: ["JAR-189"],
+  },
+  {
+    name: "autostart-setting",
+    title: "Réglages · Fonctions : « Lancer au démarrage » (?demo=autostart_setting)",
+    demo: "autostart_setting",
+    t: 2500,
+    mockup: { board: "03-reglages.png", x: 0, y: 0, width: 1223, height: 764 },
+    animation: { fromMs: 0, durationMs: 2500, fps: 15 },
+    tickets: ["JAR-189"],
+  },
 ];

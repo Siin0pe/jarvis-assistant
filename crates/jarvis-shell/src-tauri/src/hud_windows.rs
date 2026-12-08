@@ -17,6 +17,8 @@
 //! native full screen moves the window to a Space of its own, which hiding
 //! it would leave black). Tauri's `set_simple_fullscreen`, macOS's full
 //! screen without a Space, is `set_fullscreen` on Windows and Linux.
+//!
+//! Started by the computer, Jarvis opens no window (JAR-189, `hidden`).
 
 use std::sync::Arc;
 
@@ -26,7 +28,10 @@ use tauri::{AppHandle, Manager, Runtime, Window, WindowEvent};
 use crate::HudPresence;
 use crate::tray::Tray;
 
+mod hidden;
 mod placement;
+
+pub(crate) use hidden::{must_show, open_hidden};
 
 /// The main window's label.
 pub(crate) const MAIN_WINDOW: &str = "main";
@@ -483,6 +488,8 @@ mod tests {
             show(HudScreen::Fullscreen, Some("privacy".to_owned())),
             Command::TurnSubmit { text: "x".into() },
             Command::VoiceOutput { enabled: false },
+            Command::AutostartGet,
+            Command::AutostartSet { enabled: true },
         ] {
             assert!(!may_send(ORB_WINDOW, &command), "{command:?}");
         }

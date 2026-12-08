@@ -12,6 +12,7 @@ use crate::model::ModelProfile;
 use crate::permission::{PermissionSettings, UserDecision};
 use std::collections::BTreeMap;
 
+use crate::autostart::Autostart;
 use crate::event::HudView;
 use crate::history::{HistoryCursor, PageSize, SessionSummary};
 use crate::plugin::{PluginInfo, SettingValue};
@@ -321,6 +322,18 @@ pub enum Command {
     /// when nothing downloads.
     #[serde(rename = "models.pause")]
     ModelsPause,
+    /// Whether Jarvis starts with the computer, and whether to ask the user
+    /// (JAR-189).
+    #[serde(rename = "autostart.get")]
+    AutostartGet,
+    /// Start Jarvis with the computer, hidden in the notification area, or
+    /// stop doing so; either answer is remembered, so the user is not asked
+    /// again. Answered with the system's state once changed.
+    #[serde(rename = "autostart.set")]
+    AutostartSet {
+        /// `true` to start with the computer.
+        enabled: bool,
+    },
 }
 
 /// A screen of the HUD that `hud.show` opens.
@@ -445,6 +458,11 @@ pub enum CommandOutcome {
     Shortcuts {
         /// Each global shortcut, in [`ShortcutAction::ALL`] order.
         shortcuts: Vec<ShortcutStatus>,
+    },
+    /// Answer to `autostart.get` and `autostart.set`.
+    Autostart {
+        /// Jarvis's start with the computer.
+        autostart: Autostart,
     },
     /// Refused.
     Rejected {

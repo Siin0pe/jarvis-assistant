@@ -1,0 +1,7 @@
+{
+  "status": "autostart",
+  "autostart": {
+    "enabled": false,
+    "ask": true
+  }
+}

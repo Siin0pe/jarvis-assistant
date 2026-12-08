@@ -68,6 +68,9 @@ pub struct Jarvis {
     orchestrator: Arc<Orchestrator>,
     /// The settings of `config.toml`, as read at start.
     settings: CoreSettings,
+    /// Whether `config.toml` said, at start, that the user answered about
+    /// the start with the computer (JAR-189).
+    autostart_asked: bool,
     /// Every record in `config.toml`.
     store: Arc<ConfigStore>,
     bus: EventBus,
@@ -129,6 +132,7 @@ impl Jarvis {
             // exists (JAR-7): a hand-written one is not shown either.
             tracing::warn!(%plugin, "a plugin's theme is ignored: no plugin runs yet");
         }
+        let autostart_asked = config.autostart_asked;
         let (settings, saved_profiles) = config.into_parts();
         let (sessions, memory) = open_database(data)?;
         let time_zone = system_time_zone()?;
@@ -217,6 +221,7 @@ impl Jarvis {
         Ok(Self {
             orchestrator,
             settings,
+            autostart_asked,
             store,
             bus,
             profiles,
@@ -241,6 +246,12 @@ impl Jarvis {
     #[must_use]
     pub fn settings(&self) -> &CoreSettings {
         &self.settings
+    }
+
+    /// Whether the user had answered, at start, whether Jarvis starts with
+    /// the computer.
+    pub(crate) fn autostart_asked(&self) -> bool {
+        self.autostart_asked
     }
 
     /// Where a change of the settings is recorded: `config.toml`, one key

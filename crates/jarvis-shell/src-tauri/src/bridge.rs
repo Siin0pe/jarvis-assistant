@@ -4,7 +4,8 @@
 //! The HUD's commands (JAR-138): one Tauri command, `command`, takes a
 //! [`Command`] and gives the service that owns it, in this order:
 //! [`Jarvis`] (`status`, the orchestrator's, the permission gate's),
-//! then the [`ShortcutService`]. `hud.visibility` goes first through the
+//! then the [`ShortcutService`] and the start with the computer
+//! (`autostart`, JAR-189). `hud.visibility` goes first through the
 //! shell's [`HudPresence`], which records it under the label of the window
 //! that sent it (JAR-136); the core hears whether any window is seen from
 //! [`crate::presence::tell_core`] (JAR-140, JAR-187). The orb's window sends
@@ -27,6 +28,7 @@ use jarvis_protocol::{Command, CommandError, CommandOutcome, Feed};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, Runtime, Window};
 
+use crate::autostart::AutostartService;
 use crate::feed::{CoreState, FeedSink, Feeds, SinkClosed, Snapshots};
 use crate::hud_windows;
 use crate::presence::FromWindow;
@@ -53,6 +55,7 @@ pub(crate) struct Bridge {
     pub(crate) jarvis: Arc<Jarvis>,
     pub(crate) shortcuts: Arc<ShortcutService>,
     pub(crate) presence: Arc<HudPresence>,
+    pub(crate) autostart: Arc<AutostartService>,
 }
 
 /// Gives `command` to each of `services` in turn; one that none handles is
@@ -110,7 +113,12 @@ pub(crate) async fn command<R: Runtime>(
         }
     }
     route(
-        &[&presence, bridge.jarvis.as_ref(), &bridge.shortcuts],
+        &[
+            &presence,
+            bridge.jarvis.as_ref(),
+            &bridge.shortcuts,
+            &bridge.autostart,
+        ],
         command,
     )
     .await
