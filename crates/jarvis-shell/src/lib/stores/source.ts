@@ -16,8 +16,8 @@ export type SnapshotSink = (snapshot: Snapshot) => void;
 /** A stream of core events. */
 export interface EventSource {
   /**
-   * Starts sending events to `sink`, and snapshots of the core to `reload`
-   * (a replay sends none); the returned function stops it.
+   * Starts sending events to `sink`, and the core's snapshot to `reload`
+   * first (a replay sends the demo core's); the returned function stops it.
    */
   start(sink: EventSink, reload: SnapshotSink): () => void;
 }

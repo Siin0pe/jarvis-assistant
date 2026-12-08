@@ -19,8 +19,8 @@ use fakes::{Answer, FakeTools, says, text};
 use jarvis_core::{Delivery, EventBus, StatusBoard};
 use jarvis_protocol::{
     Appearance, Command, CommandOutcome, Event, ListenState, ModelHealth, ModelProfileId,
-    NoticeLevel, PermissionRequest, PlanId, PluginId, Theme, ToolPlan, UpdateState, VoiceHealth,
-    VoiceMode,
+    NoticeLevel, PermissionRequest, PlanId, PluginId, ShortcutAction, ShortcutState,
+    ShortcutStatus, Theme, ToolPlan, UpdateState, VoiceHealth, VoiceMode,
 };
 use support::{FakeCards, ask, next, setup, until_ended};
 
@@ -145,6 +145,44 @@ async fn status_reads_the_states_the_bus_carried() {
         status.speaking,
         "the voice plays until `speech.state` says it stopped"
     );
+}
+
+#[tokio::test]
+async fn status_carries_the_settings_and_the_shortcuts_for_a_fresh_client() {
+    let s = setup(Vec::new(), FakeTools::new(&[]), false);
+    let bus = EventBus::new();
+    let board = StatusBoard::new(
+        bus.clone(),
+        Arc::clone(&s.orchestrator),
+        Arc::new(FakeCards::default()),
+    );
+
+    // The settings in use, recorded or changed since the start: the HUD reads
+    // them instead of its own defaults (JAR-233).
+    assert_eq!(board.status().settings, s.orchestrator.settings());
+
+    // The shell publishes the shortcuts during its setup, before the page
+    // opens its feed: the bus keeps them for the first snapshot.
+    assert_eq!(board.status().shortcuts, []);
+    let shortcuts = vec![
+        ShortcutStatus {
+            action: ShortcutAction::Wake,
+            keys: "Control+Space".to_owned(),
+            state: ShortcutState::Active,
+        },
+        ShortcutStatus {
+            action: ShortcutAction::Stop,
+            keys: "Control+Shift+KeyS".to_owned(),
+            state: ShortcutState::Refused,
+        },
+    ];
+    bus.publish(
+        None,
+        Event::ShortcutsState {
+            shortcuts: shortcuts.clone(),
+        },
+    );
+    assert_eq!(board.status().shortcuts, shortcuts);
 }
 
 #[tokio::test]

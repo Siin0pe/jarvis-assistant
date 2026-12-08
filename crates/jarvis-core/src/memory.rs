@@ -11,7 +11,7 @@
 use std::collections::HashSet;
 use std::future::Future;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use jarvis_protocol::{
     CommandError, CommandOutcome, MEMORY_ITEM_MAX_BYTES, MemoryCursor, MemoryId, MemoryItem,
@@ -51,6 +51,17 @@ pub struct Memory {
     /// [`flush`](Self::flush) and the commands, which read what was kept
     /// before them.
     pending: Mutex<Vec<JoinHandle<()>>>,
+    /// The generation of the items kept: incremented by each
+    /// [`clear`](Self::clear) that succeeds. A write records the generation
+    /// it was asked under, and its write to the store is dropped when it
+    /// reaches it under a newer one, so a write a clear did not await cannot
+    /// bring an item back (JAR-222).
+    generation: AtomicU64,
+    /// Held around each change of the store, a write or a clear: the one
+    /// never interleaves with the other, so a write checks its generation
+    /// against the store it is about to change. A `tokio` lock, because it
+    /// is held across the blocking call it orders (JAR-222).
+    changing: AsyncMutex<()>,
     /// Held by one [`flush`](Self::flush) at a time: a caller that arrives
     /// while another awaits the same keeps waits for them too, instead of
     /// clearing or listing behind them (JAR-203).
@@ -74,6 +85,8 @@ impl Memory {
             enabled: AtomicBool::new(true),
             failed: Mutex::default(),
             pending: Mutex::default(),
+            generation: AtomicU64::new(0),
+            changing: AsyncMutex::new(()),
             flushing: AsyncMutex::new(()),
         }
     }
@@ -107,6 +120,9 @@ impl Memory {
         if items.is_empty() {
             return;
         }
+        // The generation this keep is asked under: a clear that runs after
+        // this point drops its write (JAR-222).
+        let generation = self.generation.load(Ordering::SeqCst);
         let memory = Arc::clone(self);
         // Spawn and record the keep under the lock `flush` takes, so a keep
         // that starts before a flush is in the list it awaits, never between
@@ -115,14 +131,25 @@ impl Memory {
         pending.retain(|task| !task.is_finished());
         let task = tokio::spawn(async move {
             before.await;
-            memory.keep(items).await;
+            memory.keep(items, generation).await;
         });
         pending.push(task);
     }
 
-    /// Writes `items`, after those whose write failed before. A failure is
-    /// logged and keeps them all for the next try.
-    async fn keep(&self, items: Vec<MemoryItem>) {
+    /// Writes `items`, after those whose write failed before, unless the
+    /// memory was cleared since they were asked (their `generation` is
+    /// older): they must not come back (JAR-222). A failure is logged and
+    /// keeps them all for the next try.
+    async fn keep(&self, items: Vec<MemoryItem>, generation: u64) {
+        // Serialized with a clear: the generation is checked against the
+        // store the write is about to change, never a store a clear is
+        // already erasing.
+        let _changing = self.changing.lock().await;
+        if self.generation.load(Ordering::SeqCst) != generation {
+            // A clear erased these requests: written now, they would come
+            // back after it (JAR-222).
+            return;
+        }
         let mut all = std::mem::take(&mut *self.failed.lock());
         all.extend(items);
         let store = Arc::clone(&self.store);
@@ -158,6 +185,13 @@ impl Memory {
     /// (JAR-203). Must be called inside the tokio runtime.
     pub async fn flush(&self) {
         let _flushing = self.flushing.lock().await;
+        self.drain().await;
+    }
+
+    /// Awaits the keeps recorded so far, and those recorded meanwhile, so
+    /// what a [`clear`](Self::clear) has taken at its start is never left to
+    /// write behind it.
+    async fn drain(&self) {
         loop {
             let pending = std::mem::take(&mut *self.pending.lock());
             if pending.is_empty() {
@@ -211,6 +245,16 @@ impl Memory {
             source_session: None,
             created_at_ms: now_ms,
         };
+        // The generation this preference is asked under: a clear that runs
+        // after this point drops the write (JAR-222). Serialized with the
+        // clear so the check and the write see the same store.
+        let generation = self.generation.load(Ordering::SeqCst);
+        let _changing = self.changing.lock().await;
+        if self.generation.load(Ordering::SeqCst) != generation {
+            // The user cleared the memory while this preference was on its
+            // way: it was asked before the clear, so it must not come back.
+            return Ok(true);
+        }
         let store = Arc::clone(&self.store);
         tokio::task::spawn_blocking(move || store.remember(std::slice::from_ref(&item)))
             .await
@@ -248,13 +292,24 @@ impl Memory {
     }
 
     /// Erases every item (`memory.clear`), those whose write failed and
-    /// waits included: nothing kept before the command comes back after it.
+    /// those still on their way included: nothing kept before the command
+    /// comes back after it. The serialization is held from the drain through
+    /// the erasure, and the generation it leaves drops every write that was
+    /// asked before it but reaches the store afterwards (JAR-203, JAR-222).
     pub async fn clear(&self) -> CommandOutcome {
-        self.flush().await;
-        self.failed.lock().clear();
+        let _flushing = self.flushing.lock().await;
+        self.drain().await;
+        let _changing = self.changing.lock().await;
         let store = Arc::clone(&self.store);
         match read(move || store.clear()).await {
-            Ok(()) => CommandOutcome::Accepted,
+            Ok(()) => {
+                // The store is erased: every write asked under an older
+                // generation is dropped rather than landing after it, and
+                // what failed before is erased with it (JAR-222).
+                self.generation.fetch_add(1, Ordering::SeqCst);
+                *self.failed.lock() = Vec::new();
+                CommandOutcome::Accepted
+            }
             Err(err) => unavailable(&err),
         }
     }
@@ -304,161 +359,4 @@ fn unavailable(err: &StoreError) -> CommandOutcome {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use jarvis_protocol::{Lang, TurnId};
-
-    fn turn(id: &str, input: UserInput, status: TurnStatus, ended_at_ms: u64) -> Arc<Turn> {
-        Arc::new(Turn {
-            id: TurnId::new(id),
-            session_id: SessionId::new("s1"),
-            input,
-            lang: Lang::Fr,
-            output: String::new(),
-            status,
-            tool_calls: Vec::new(),
-            tool_results: Vec::new(),
-            latency: None,
-            started_at_ms: 0,
-            ended_at_ms: Some(ended_at_ms),
-        })
-    }
-
-    fn text(text: &str) -> UserInput {
-        UserInput::Text { text: text.into() }
-    }
-
-    #[test]
-    fn keeps_each_request_answered_to_its_end_once() {
-        let long = "é".repeat(MEMORY_ITEM_MAX_BYTES / 2 + 1);
-        let fits = "é".repeat(MEMORY_ITEM_MAX_BYTES / 2);
-        let done = |id, input| turn(id, input, TurnStatus::Done, 10);
-        let turns = [
-            turn("t1", text("  mets   du jazz "), TurnStatus::Done, 1),
-            done("t2", text("mets du jazz")),
-            turn("t3", text("éteins tout"), TurnStatus::Interrupted, 3),
-            turn("t4", text("envoie le mail"), TurnStatus::Failed, 4),
-            done(
-                "t5",
-                UserInput::Notice {
-                    plugin_id: None,
-                    text: "rappel".into(),
-                },
-            ),
-            done("t6", text("   ")),
-            done("t7", text(&long)),
-            done("t8", text("oui")),
-            done("t9", text("Plus court.")),
-            turn("t10", text(&fits), TurnStatus::Done, 7),
-        ];
-        let items = requests(&SessionId::new("s1"), &turns);
-        let kept: Vec<(&str, u64)> = items
-            .iter()
-            .map(|item| (item.content.as_str(), item.created_at_ms))
-            .collect();
-        assert_eq!(kept, [("mets du jazz", 1), (fits.as_str(), 7)]);
-        assert!(items.iter().all(|item| item.kind == MemoryKind::Request
-            && item.source_session == Some(SessionId::new("s1"))));
-        assert_ne!(items[0].id, items[1].id);
-    }
-
-    /// A `clear` that arrives while a `list` waits for a keep must wait for
-    /// that keep: clearing the store before the write lands lets the
-    /// memories come back (JAR-203).
-    #[tokio::test]
-    async fn a_clear_waits_for_the_write_a_list_is_awaiting() {
-        use std::task::Poll;
-        use std::time::Duration;
-
-        use jarvis_protocol::mock::MockMemoryStore;
-        use tokio::sync::Notify;
-
-        let store = Arc::new(MockMemoryStore::new());
-        let memory = Arc::new(Memory::new(store.clone()));
-        // Hold the keep before its write, as a slow history does.
-        let release = Arc::new(Notify::new());
-        let held = Arc::clone(&release);
-        memory.keep_after(
-            async move { held.notified().await },
-            &SessionId::new("s1"),
-            &[turn("t1", text("mets du jazz"), TurnStatus::Done, 1)],
-        );
-
-        // The list takes the keep to be written and waits for it.
-        let mut list = std::pin::pin!(memory.list(None, PageSize::MAX));
-        let first = std::future::poll_fn(|cx| Poll::Ready(list.as_mut().poll(cx))).await;
-        assert!(first.is_pending());
-
-        // A clear, arriving now, must not answer while that write runs.
-        let mut clearing = {
-            let memory = Arc::clone(&memory);
-            tokio::spawn(async move { memory.clear().await })
-        };
-        assert!(
-            tokio::time::timeout(Duration::from_millis(100), &mut clearing)
-                .await
-                .is_err(),
-            "the clear answered before the write a list was awaiting"
-        );
-
-        release.notify_one();
-        list.await;
-        assert_eq!(clearing.await.unwrap(), CommandOutcome::Accepted);
-        assert_eq!(store.items(), []);
-    }
-
-    /// A preference the model remembered is kept under its own kind, dated
-    /// by the clock, and recalled by its words as a request is (JAR-177).
-    #[tokio::test]
-    async fn a_remembered_preference_is_kept_with_its_kind_and_recalled() {
-        use jarvis_protocol::mock::MockMemoryStore;
-
-        let store = Arc::new(MockMemoryStore::new());
-        let memory = Memory::new(store.clone());
-        assert_eq!(
-            memory
-                .remember_preference("je préfère les réponses courtes".to_owned(), 7)
-                .await,
-            Ok(true)
-        );
-        let kept = store.items();
-        assert_eq!(kept.len(), 1);
-        assert_eq!(kept[0].kind, MemoryKind::Preference);
-        assert_eq!(kept[0].content, "je préfère les réponses courtes");
-        assert_eq!(kept[0].created_at_ms, 7);
-        assert_eq!(
-            memory.recall("des réponses courtes").await,
-            kept,
-            "a preference is recalled like a request"
-        );
-    }
-
-    #[tokio::test]
-    async fn a_memory_that_is_off_keeps_no_preference() {
-        use jarvis_protocol::mock::MockMemoryStore;
-
-        let store = Arc::new(MockMemoryStore::new());
-        let memory = Memory::new(store.clone());
-        memory.set_enabled(false);
-        assert_eq!(
-            memory.remember_preference("sois bref".to_owned(), 7).await,
-            Ok(false)
-        );
-        assert_eq!(store.items(), []);
-    }
-
-    #[tokio::test]
-    async fn a_preference_the_store_refuses_is_an_error() {
-        use jarvis_protocol::mock::MockMemoryStore;
-
-        let store = Arc::new(MockMemoryStore::new());
-        store.fail(true);
-        let memory = Memory::new(store);
-        assert!(
-            memory
-                .remember_preference("sois bref".to_owned(), 7)
-                .await
-                .is_err()
-        );
-    }
-}
+mod tests;

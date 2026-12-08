@@ -197,7 +197,10 @@ pub struct PermissionRule {
     /// an `allow` on a tool that asks for confirmation ([`Self::check`]).
     pub argument: Option<String>,
     /// Glob matched against that argument, after path canonicalization.
-    /// Set exactly when `argument` is.
+    /// Set exactly when `argument` is. An `allow` rule matches a string
+    /// only. A `deny` rule also matches a list holding a string it names,
+    /// and any value it cannot read: a number, a boolean, `null`, an object,
+    /// or a list holding one or another list (ADR-0058).
     pub pattern: Option<String>,
     /// What to do when it matches: `allow` or `deny`, `ask` is refused
     /// ([`Self::check`]).

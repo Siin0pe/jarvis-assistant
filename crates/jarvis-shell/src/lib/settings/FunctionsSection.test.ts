@@ -14,7 +14,12 @@ import { find, render } from "../ui/test/mount";
 import FunctionsSection from "./FunctionsSection.svelte";
 import { ThemeChoice } from "./theme.svelte";
 
-const plugin = (id: string, name: string): PluginInfo => ({
+const plugin = (
+  id: string,
+  name: string,
+  permissions: PluginInfo["manifest"]["plugin"]["permissions"] = ["network"],
+  hosts: string[] = ["api.search.brave.com"],
+): PluginInfo => ({
   manifest: {
     plugin: {
       id,
@@ -23,8 +28,8 @@ const plugin = (id: string, name: string): PluginInfo => ({
       version: "0.1.0",
       api: "1",
       defaultEnabled: true,
-      permissions: ["network"],
-      hosts: ["api.search.brave.com"],
+      permissions,
+      hosts,
     },
     engine: null,
     front: null,
@@ -102,6 +107,17 @@ describe("FunctionsSection", () => {
     expect(switches(root)).toEqual({ "Recherche web": true, "Thème clair": false, "Lancer au démarrage": false });
     expect(root.textContent).toContain("Recherche web fait une chose.");
     expect(find(root, ".note.outside").textContent).toBe("Se connecte à api.search.brave.com");
+  });
+
+  it("shows a mail or agenda plugin as leaving the computer, in amber (spec §5, principle 5)", async () => {
+    const mail = plugin("jarvis.mail", "Mail", ["mail"], []);
+    const agenda = plugin("jarvis.agenda", "Agenda", ["agenda"], []);
+    const { root } = mount({ "plugin.list": { status: "plugins", plugins: [mail, agenda] } });
+    await settle();
+    const notes = [...root.querySelectorAll(".note")];
+    expect(notes.map((note) => note.textContent)).toEqual(["Se connecte à internet", "Se connecte à internet"]);
+    expect(notes.every((note) => note.classList.contains("outside"))).toBe(true);
+    expect(root.textContent).not.toContain("Reste sur cet ordinateur");
   });
 
   it("disables a plugin, keeps the core's answer, then follows plugin.state", async () => {

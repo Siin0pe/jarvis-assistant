@@ -3,16 +3,33 @@
 // which sit `CHIPS_FROM_BOTTOM` above the bottom whatever the height
 // (`Fullscreen.svelte`). On a higher window it moves down instead, so the
 // core sits in the middle of the room between the header and the chips
-// (JAR-221).
+// (JAR-221). The bottom keeps room for a long request and a long answer,
+// each in its own box, so the core moves up a little to leave it (JAR-237).
+import { ANSWER_LINES, REQUEST_LINES } from "./answer/size";
 import { LAYOUT } from "./links";
 
+/** The parts of the full screen's bottom, in px, from the chips down to the window's bottom. */
+export const BOTTOM = {
+  /** The function chips' height. */
+  chips: 36,
+  /** The gap between the chips, the request and the answer (`--space-12`). */
+  gap: 12,
+  /** The request's box: `REQUEST_LINES` lines of 17 px (`--text-section`) at a leading of 1.5. */
+  request: REQUEST_LINES * 17 * 1.5,
+  /** The answer's box: `ANSWER_LINES` lines of 25 px (`--text-answer`) at a leading of 1.4. */
+  answer: ANSWER_LINES * 25 * 1.4,
+  /** The footer's two lines of telemetry (60 px from the bottom), and 12 px above them. */
+  footer: 60 + 12,
+} as const;
+
 /**
- * The chips' top, from the window's bottom, in px: the chips (36), the
- * request (one line of 17 px), the answer's three lines of 25 px, the gaps
- * between them (12 each), and 12 px above the footer's two lines of
- * telemetry (60 px from the bottom). The answer's box is `Answer.svelte`'s.
+ * The chips' top, from the window's bottom, in px: the chips, the request's
+ * box and the answer's, each scrolling past its height (JAR-237), the gaps
+ * between them, and the footer. The boxes are `Answer.svelte`'s.
  */
-export const CHIPS_FROM_BOTTOM = 264;
+export const CHIPS_FROM_BOTTOM = Math.ceil(
+  BOTTOM.chips + BOTTOM.gap + BOTTOM.request + BOTTOM.gap + BOTTOM.answer + BOTTOM.footer,
+);
 /** The space kept between the core's bottom and the chips, in px. */
 const GAP = 8;
 

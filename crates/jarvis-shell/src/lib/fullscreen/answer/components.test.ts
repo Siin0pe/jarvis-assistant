@@ -140,6 +140,73 @@ describe("the answer", () => {
     expect(find(root, ".answer").classList.contains("compact")).toBe(true);
   });
 
+  it("follows the last line as words arrive, and stops following once the user scrolls up (JAR-237)", async () => {
+    const events = await loadFixture("long_request");
+    if (events === null) throw new Error("no fixture long_request");
+    const state = liveState();
+    const start = events.findIndex((e) => e.event.type === "turn.started");
+    for (const e of events.slice(0, start + 3)) apply(state, e);
+    // A stopped clock past every word: each is shown as it arrives.
+    const root = render(Answer, { turn: turnOf(state), clock: { now: () => 1e15 } });
+    const answer = find(root, ".answer");
+    // happy-dom lays nothing out: a box of 100 px over text 20 px per word.
+    const asked: ScrollToOptions[] = [];
+    Object.defineProperties(answer, {
+      scrollHeight: { get: () => 20 * turnOf(state).answer.words.length, configurable: true },
+      clientHeight: { value: 100, configurable: true },
+      scrollTo: {
+        value: (options: ScrollToOptions) => {
+          asked.push(options);
+          answer.scrollTop = options.top ?? 0;
+          answer.dispatchEvent(new Event("scroll"));
+        },
+        configurable: true,
+      },
+    });
+    // The next deltas, as the core sends them.
+    let next = start + 3;
+    const more = (n: number) => {
+      for (const e of events.slice(next, next + n)) {
+        expect(e.event.type).toBe("turn.delta");
+        apply(state, e);
+      }
+      next += n;
+      flushSync();
+    };
+    more(10);
+    const bottom = () => answer.scrollHeight - answer.clientHeight;
+    expect(asked.at(-1)).toEqual({ top: bottom(), behavior: "smooth" });
+    expect(answer.classList.contains("below")).toBe(false);
+
+    // The user reads back up: words keep coming, the box stays put.
+    answer.scrollTop = 20;
+    answer.dispatchEvent(new Event("scroll"));
+    flushSync();
+    const count = asked.length;
+    more(10);
+    expect(asked).toHaveLength(count);
+    expect(answer.scrollTop).toBe(20);
+    expect(answer.classList.contains("below")).toBe(true);
+
+    // Back at the bottom: it follows again.
+    answer.scrollTop = bottom();
+    answer.dispatchEvent(new Event("scroll"));
+    flushSync();
+    more(10);
+    expect(asked.at(-1)).toEqual({ top: bottom(), behavior: "smooth" });
+  });
+
+  it("gives a long request a box of its own, above the answer's (JAR-237)", async () => {
+    const { state, clock } = await replay("long_request", 4_000);
+    const root = render(Answer, { turn: turnOf(state), clock });
+    const request = find(root, ".request");
+    expect(request.getAttribute("role")).toBe("region");
+    expect(request.getAttribute("aria-label")).toBe("Ta demande");
+    expect(request.textContent).toMatch(/^« Bon alors écoute, .* cet après-midi \? »$/);
+    expect(request.nextElementSibling).toBe(find(root, ".answer"));
+    expect(request.contains(find(root, ".answer"))).toBe(false);
+  });
+
   it("shows Markdown as plain text, never as markup", () => {
     const turn = turnOf(stateWith("**gras** <b>x</b>"));
     const root = render(Answer, { turn, clock: { now: () => 1e9 } });

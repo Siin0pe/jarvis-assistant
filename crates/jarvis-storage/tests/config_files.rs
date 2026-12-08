@@ -4,7 +4,7 @@
 use std::fs;
 
 use jarvis_protocol::{Appearance, Theme};
-use jarvis_storage::{Config, StorageError};
+use jarvis_storage::{Config, StorageError, load_permissions};
 
 #[test]
 fn invalid_toml_names_the_file_it_could_not_read() {
@@ -16,6 +16,36 @@ fn invalid_toml_names_the_file_it_could_not_read() {
         panic!("expected a TOML read error");
     };
     assert_eq!(named, path);
+}
+
+#[test]
+fn a_toml_error_names_its_line_without_the_text_of_the_line() {
+    // The log writes the error's `Display`, and a `permissions.toml` line can
+    // hold a path or an address: the message gives the file, the kind of
+    // error and the line and column, never the text of the line (JAR-217).
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("permissions.toml");
+    let secret = "/home/alice/.ssh/id_rsa";
+    fs::write(
+        &path,
+        format!("revision = 1\nvalidation = {secret}\nrules = []\n"),
+    )
+    .unwrap();
+
+    let Err(error) = load_permissions(&path) else {
+        panic!("expected a TOML read error");
+    };
+    let shown = error.to_string();
+    assert!(!shown.contains(secret), "{shown}");
+    assert!(shown.contains("syntax error"), "{shown}");
+    assert!(shown.contains("line 2, column 14"), "{shown}");
+    let file = path.display().to_string();
+    assert!(shown.contains(file.as_str()), "{shown}");
+
+    // The whole error keeps the faulty line for the message box, which the
+    // user alone reads; the log gets the message above only.
+    let details = error.toml_details().expect("the toml error is kept");
+    assert!(details.to_string().contains(secret), "{details}");
 }
 
 #[test]

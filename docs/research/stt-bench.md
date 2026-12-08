@@ -159,7 +159,7 @@ JAR-98 transcribes a short word the stream gave no text for (« oui », « stop 
 
 No measure is at rest: other workers kept the load at 9 to 17 throughout, so every number is an estimate for this machine only (AGENTS.md, reference machine).
 
-**Chosen: chunked.** A chunk of the take costs what a chunk of the stream costs, so the listening thread never holds a block longer than the stream itself does, and it reads the microphone between them; a recovery takes about as long as inline. A second recognizer doubles the model in memory and competes for the same 4 cores: its recoveries took twice as long and the stream fell behind as much. Batching gave the same recovery time at ambient load and a shorter longest block under `stress-ng` in a single run; it needs the stream and the take decoded together inside `accept`, and stays a lead to measure again at rest.
+**Chosen: chunked.** A chunk of the take costs what a chunk of the stream costs, so the listening thread never holds a block longer than the stream itself does, and it reads the microphone between them; a recovery takes about as long as inline. A second recognizer doubles the model in memory and competes for the same 4 cores: its recoveries took twice as long and the stream fell behind as much. Batching gave the same recovery time at ambient load and a shorter longest block under `stress-ng` in a single run; it needs the stream and the take decoded together inside `accept`, and stays a lead to measure again at rest. Since JAR-165, while Jarvis speaks, the first 3 chunks of a take are decoded at once: the text of his echo would otherwise drop it.
 
 ## Left out
 
