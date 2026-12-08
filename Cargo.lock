@@ -2848,6 +2848,7 @@ dependencies = [
  "libc",
  "parking_lot",
  "process-wrap",
+ "tempfile",
  "tokio",
  "tracing",
 ]
