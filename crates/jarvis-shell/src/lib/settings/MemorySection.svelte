@@ -44,6 +44,8 @@
   let announced = $state("");
   let confirming = $state(false);
   let clearing = $state(false);
+  /** Bumped by a clear: a page asked before it would list erased items again. */
+  let erased = 0;
 
   // The core publishes `settings.changed`: once it did, the store holds the
   // newest state, newer than any answer to `settings.get`.
@@ -96,8 +98,10 @@
     if (after === null || moreBusy) return;
     moreBusy = true;
     moreFailed = false;
+    const asOf = erased;
     const outcome = await ask({ type: "memory.list", after, limit: MEMORY_PAGE_SIZE });
     moreBusy = false;
+    if (asOf !== erased) return;
     if (outcome.status !== "memory") {
       moreFailed = true;
       return;
@@ -147,12 +151,19 @@
     }
     if (outcome.status !== "accepted") {
       announced = outcome.status === "rejected" ? memoryRefusal(outcome.error) : texts.memory.refused.other(outcome.status);
+      // The core no longer has it: neither does the list.
+      if (outcome.status === "rejected" && outcome.error.code === "unknown_memory_item") drop(id);
       return;
     }
+    drop(id);
+    announced = texts.memory.forgotten;
+  }
+
+  function drop(id: MemoryId): void {
+    if (!items.some((item) => item.id === id)) return;
     items = items.filter((item) => item.id !== id);
     total = Math.max(0, total - 1);
-    announced = texts.memory.forgotten;
-    // An emptied page with more after it shows the next one, never « none ».
+    // An emptied page with more after it shows the next one.
     if (items.length === 0 && next !== null) void more();
   }
 
@@ -174,6 +185,7 @@
       return;
     }
     confirming = false;
+    erased += 1;
     items = [];
     total = 0;
     next = null;
@@ -212,7 +224,7 @@
   {:else if page === "failed"}
     <p class="note problem" role="alert">{texts.memory.loadFailed}</p>
     <Button size="compact" onclick={() => void load()}>{texts.memory.retry}</Button>
-  {:else if items.length === 0}
+  {:else if items.length === 0 && next === null}
     <p class="note" role="status">{texts.memory.empty}</p>
   {:else}
     <ul class="items">

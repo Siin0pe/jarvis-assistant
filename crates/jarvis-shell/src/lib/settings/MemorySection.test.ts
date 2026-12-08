@@ -170,6 +170,66 @@ describe("MemorySection", () => {
     expect(find(root, ".live").textContent).toContain("La mémoire ne peut pas être modifiée pour l'instant.");
   });
 
+  it("takes off a memory the core no longer has", async () => {
+    const { send } = core({
+      lists: [page([item("m1", "un", 28), item("m2", "deux", 26)], 2, null)],
+      forget: { status: "rejected", error: { code: "unknown_memory_item", id: "m1" } },
+    });
+    const root = await mounted(send);
+
+    find<HTMLButtonElement>(row(root, "un"), "button").click();
+    await settle();
+
+    expect(contents(root)).toEqual(["deux"]);
+    expect(find(root, ".count").textContent).toBe("1 souvenir affiché sur 1");
+    expect(find(root, ".live").textContent).toContain("Ce souvenir n'existe plus.");
+  });
+
+  it("never says the memory is empty while older items could not be loaded", async () => {
+    const { send } = core({
+      lists: [page([item("m1", "un", 28)], 2, CURSOR), { status: "rejected", error: { code: "memory_unavailable" } }],
+    });
+    const root = await mounted(send);
+
+    find<HTMLButtonElement>(row(root, "un"), "button").click();
+    await settle();
+
+    expect(root.textContent).not.toContain("Aucun souvenir pour l'instant.");
+    expect(root.textContent).toContain("Les souvenirs plus anciens n'ont pas pu être chargés.");
+    expect(button(root, "Afficher plus").disabled).toBe(false);
+  });
+
+  it("does not list erased items again when a page asked before the clear arrives after it", async () => {
+    const { send } = core({ lists: [page([item("m1", "un", 28)], 2, CURSOR)] });
+    let arrive: (outcome: CommandOutcome) => void = () => {};
+    const late: Send = (command) =>
+      command.type === "memory.list" && command.after !== null
+        ? new Promise((resolve) => (arrive = resolve))
+        : send(command);
+    const root = await mounted(late);
+
+    button(root, "Afficher plus").click();
+    button(root, "Tout effacer").click();
+    await settle();
+    button(root, "Effacer définitivement").click();
+    await settle();
+    arrive(page([item("m2", "deux", 26)], 2, null));
+    await settle();
+
+    expect(contents(root)).toEqual([]);
+    expect(root.textContent).toContain("Aucun souvenir pour l'instant.");
+  });
+
+  it("asks about a single memory in the singular", async () => {
+    const { send } = core({ lists: [page([item("m1", "un", 28)], 1, null)] });
+    const root = await mounted(send);
+
+    button(root, "Tout effacer").click();
+    await settle();
+
+    expect(root.textContent).toContain("Effacer ce souvenir ? Ce n'est pas réversible.");
+  });
+
   it("clears everything only once the confirmation is accepted", async () => {
     const { send, sent } = core({ lists: [page([item("m1", "un", 28), item("m2", "deux", 26)], 2, null)] });
     const root = await mounted(send);
@@ -200,7 +260,7 @@ describe("MemorySection", () => {
 
     expect(sent.some((c) => c.type === "memory.clear")).toBe(false);
     expect(contents(root)).toEqual(["un"]);
-    expect(root.textContent).not.toContain("Effacer les 1 souvenirs");
+    expect(root.textContent).not.toContain("Effacer ce souvenir");
   });
 
   it("says there is no memory yet, and offers nothing to erase", async () => {

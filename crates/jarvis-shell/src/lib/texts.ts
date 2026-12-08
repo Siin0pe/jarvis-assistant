@@ -628,7 +628,8 @@ export const texts = {
     forgotten: "Souvenir oublié.",
     cleared: "Tous les souvenirs sont effacés.",
     clearAll: "Tout effacer",
-    clearQuestion: (total: number) => `Effacer les ${total} souvenirs ? Ce n'est pas réversible.`,
+    clearQuestion: (total: number) =>
+      `${total > 1 ? `Effacer les ${total} souvenirs` : "Effacer ce souvenir"} ? Ce n'est pas réversible.`,
     clearConfirm: "Effacer définitivement",
     cancel: "Annuler",
     settingLoadFailed: "Les réglages n'ont pas pu être lus.",
