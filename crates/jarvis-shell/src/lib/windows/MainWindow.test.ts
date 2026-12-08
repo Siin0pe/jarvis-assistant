@@ -2,7 +2,7 @@
 // The main window outside the demo (JAR-180): the full screen shows the
 // central core fed by the core's store, never the bridge's diagnostic page.
 import { flushSync } from "svelte";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import App from "../../App.svelte";
 import type { Command } from "../protocol/Command";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
@@ -16,7 +16,6 @@ const refuse = async (command: Command): Promise<CommandOutcome> => ({
   status: "rejected",
   error: { code: "unavailable", command: command.type },
 });
-
 
 describe("MainWindow outside the demo", () => {
   it("shows the central core of the store it is given", () => {
@@ -40,6 +39,14 @@ describe("MainWindow outside the demo", () => {
     store.receive({ seq: 1, tsMs: 0, turnId: null, event: { type: "listen.state", state: "active" } });
     flushSync();
     expect(find(root, `section[aria-label="${coreTexts.label}"]`).textContent).toContain(coreTexts.listening.title);
+  });
+
+  // The header has no « Réduire » button (JAR-194): the key is the way.
+  it("shows the orb on Escape from the full screen", () => {
+    const reduce = vi.fn(async () => {});
+    render(MainWindow, { store: new HudStore({ now: () => 0 }), send: refuse, windows: { ...windows, reduce } });
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(reduce).toHaveBeenCalledOnce();
   });
 });
 

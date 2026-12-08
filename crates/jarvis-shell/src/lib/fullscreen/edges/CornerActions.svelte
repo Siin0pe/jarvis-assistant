@@ -55,7 +55,7 @@
   }
 
   .action:hover,
-  .action:focus {
+  .action:focus-visible {
     color: var(--color-accent);
   }
 
@@ -76,7 +76,8 @@
 
   .tooltip {
     position: absolute;
-    top: calc(100% + var(--space-2));
+    /* Against the button: the pointer can move onto it (WCAG 1.4.13). */
+    top: 100%;
     right: 0;
     z-index: 1;
     padding: var(--space-2) var(--space-8);
@@ -90,14 +91,13 @@
     white-space: nowrap;
     opacity: 0;
     visibility: hidden;
-    pointer-events: none;
     transition:
       opacity var(--duration-switch) var(--ease-fade),
       visibility var(--duration-switch);
   }
 
   .action:hover .tooltip,
-  .action:focus .tooltip {
+  .action:focus-visible .tooltip {
     opacity: 1;
     visibility: visible;
   }

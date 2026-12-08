@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // The full screen's corner actions (JAR-194): the settings and the history
-// open from the header, and no « Réduire » button is left (Escape, the tray
-// icon and the orb's menu are the ways to the orb).
+// open from the header, and no « Réduire » button is left (Escape, tested in
+// `MainWindow.test.ts`, and the tray icon are the ways to the orb).
 import { describe, expect, it, vi } from "vitest";
 import { Navigator } from "../nav/navigator.svelte";
 import { DEFAULT_SECTION } from "../nav/screen";
@@ -15,11 +15,11 @@ const noPlugins = async (): Promise<CommandOutcome> => ({
   error: { code: "unavailable", command: "plugin.list" },
 });
 
-function fullscreen(): { nav: Navigator; root: HTMLElement; reduce: () => void } {
+function fullscreen(): { nav: Navigator; root: HTMLElement } {
   const windows = { reduce: vi.fn(async () => {}), restore: vi.fn(async () => {}) };
   const nav = new Navigator(windows);
   const root = render(Fullscreen, { nav, send: noPlugins });
-  return { nav, root, reduce: windows.reduce };
+  return { nav, root };
 }
 
 describe("the full screen's corner actions", () => {
@@ -31,10 +31,7 @@ describe("the full screen's corner actions", () => {
     expect(nav.screen).toEqual({ name: "history" });
   });
 
-  it("keeps Escape to reach the orb, and leaves no « Réduire » button", async () => {
-    const { nav, root, reduce } = fullscreen();
-    expect(root.textContent).not.toContain("Réduire");
-    await nav.key("Escape");
-    expect(reduce).toHaveBeenCalledTimes(1);
+  it("leaves no « Réduire » button", () => {
+    expect(fullscreen().root.textContent).not.toContain("Réduire");
   });
 });

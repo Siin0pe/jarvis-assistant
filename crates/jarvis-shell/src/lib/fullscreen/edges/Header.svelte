@@ -2,8 +2,8 @@
   // The full screen's header (JAR-145, mockup `Main`): the brand and a
   // tagline that stays true, the model's state while it is not ready, the
   // clock in Jarvis's language, and the two corner actions beside it
-  // (JAR-194). The orb is reached by Escape, the tray and the orb's menu, so
-  // the header has no « Réduire » button.
+  // (JAR-194). The orb is reached by Escape and by the tray icon's « Mode
+  // orbe », so the header has no « Réduire » button.
   import type { Clock } from "../../clock";
   import { focusOnMount } from "../../nav/focus";
   import type { Lang } from "../../protocol/Lang";
