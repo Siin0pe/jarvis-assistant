@@ -21,6 +21,7 @@
     wallClock,
     onsettings,
     onhistory,
+    hints = [],
   }: {
     /** Jarvis's language, for the date. */
     lang: Lang;
@@ -32,6 +33,8 @@
     onsettings: () => void;
     /** Opens the history from the header's corner. */
     onhistory: () => void;
+    /** The keys that work, listed by the corner's help (JAR-221). */
+    hints?: readonly string[];
   } = $props();
 
   let now = $state(0);
@@ -64,7 +67,7 @@
 <header>
   <div class="start">
     <h1 class="visually-hidden" tabindex="-1" use:focusOnMount>{texts.brand.name}</h1>
-    <div class="actions"><CornerActions {onsettings} {onhistory} /></div>
+    <div class="actions"><CornerActions {onsettings} {onhistory} {hints} /></div>
     <!-- Always there, so a screen reader announces a change of state; the
          share of a download is shown, not announced at each percent. -->
     <div role="status">

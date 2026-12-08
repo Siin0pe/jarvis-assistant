@@ -70,6 +70,10 @@ export const texts = {
     back: "Revenir à Jarvis",
     settings: "Réglages",
     history: "Historique",
+    /** The full screen's help: the keys, behind a small corner button (JAR-221). */
+    help: "Aide",
+    /** The keyboard hint for Escape, in the help. */
+    keys: "Échap pour réduire",
     /** The reduced window's button, read by a screen reader. */
     openFullscreen: "Ouvrir le plein écran",
     /** Shown when the window could not be switched. */
@@ -122,10 +126,10 @@ export const texts = {
     refused: "Jarvis n'a pas pu prendre la demande.",
   },
   keys: {
-    /** Separates the hints of the footer. */
-    separator: " · ",
     /** Held in the window to speak (JAR-168, the mockup's hint). */
     ptt: "Maintiens Espace pour parler",
+    /** Typing opens the field (window key, always there). */
+    type: "Tape pour écrire",
     /** What each global shortcut does, after its keys. */
     actions: {
       wake: "pour m'appeler",

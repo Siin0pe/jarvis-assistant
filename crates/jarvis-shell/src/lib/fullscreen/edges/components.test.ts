@@ -131,3 +131,37 @@ describe("Telemetry", () => {
     expect([...root.querySelectorAll("dt")].map((d) => d.textContent)).toEqual(["CPU", "GPU", "Débit"]);
   });
 });
+
+describe("Header's help (JAR-221)", () => {
+  const hints = ["Ctrl+Espace pour m'appeler", "Tape pour écrire", "Échap pour réduire"];
+
+  it("keeps the keys behind a corner button, hidden until asked", () => {
+    const root = header({ hints });
+    const help = find<HTMLButtonElement>(root, 'button[aria-label="Aide"]');
+    const list = find<HTMLUListElement>(root, `#${help.getAttribute("aria-controls")}`);
+    expect(help.getAttribute("aria-expanded")).toBe("false");
+    expect(list.hidden).toBe(true);
+    help.click();
+    return Promise.resolve().then(() => {
+      expect(help.getAttribute("aria-expanded")).toBe("true");
+      expect(list.hidden).toBe(false);
+      expect([...list.querySelectorAll("li")].map((li) => li.textContent)).toEqual(hints);
+    });
+  });
+
+  it("closes on Escape before the window reduces", async () => {
+    const root = header({ hints });
+    const help = find<HTMLButtonElement>(root, 'button[aria-label="Aide"]');
+    help.click();
+    await Promise.resolve();
+    const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    help.dispatchEvent(escape);
+    await Promise.resolve();
+    expect(escape.defaultPrevented).toBe(true);
+    expect(help.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("shows no help button without keys to list", () => {
+    expect(header().querySelector('button[aria-label="Aide"]')).toBeNull();
+  });
+});

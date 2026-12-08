@@ -26,7 +26,6 @@
   import { DEFAULT_SECTION } from "../nav/screen";
   import type { PluginInfo } from "../protocol/PluginInfo";
   import type { HudStore } from "../stores/hud.svelte";
-  import { texts } from "../texts";
 
   let {
     nav,
@@ -142,6 +141,7 @@
     {wallClock}
     onsettings={() => nav.open({ name: "settings", section: DEFAULT_SECTION })}
     onhistory={() => nav.open({ name: "history" })}
+    {hints}
   />
 
   {#if children !== undefined}
@@ -185,7 +185,8 @@
     {:else}
       <span></span>
     {/if}
-    <span class="hints">{hints.join(texts.keys.separator)}</span>
+    <!-- The keys are in the header's help, not written here (JAR-221). -->
+    <span></span>
   </footer>
 </div>
 
@@ -264,9 +265,4 @@
     gap: var(--space-24);
   }
 
-  /* Wraps on a narrow window rather than leave it. */
-  .hints {
-    justify-self: end;
-    text-align: right;
-  }
 </style>
