@@ -1,11 +1,11 @@
 <script lang="ts">
   // The bottom of the full screen (JAR-143, mockup `01-plein-ecran.png`):
   // the request between quotes, then the answer written word by word, each
-  // word fading in, a caret after it while the turn runs, and how it
-  // ended when it was stopped or failed. A long answer
-  // scrolls inside its place and follows the last word, unless the user
-  // scrolled up to read. The model's text is shown as plain text, Markdown
-  // marks included: never `{@html}`.
+  // word fading in, a caret after it while the turn runs, and how it ended
+  // when it was stopped or failed. A long answer is written smaller
+  // (`size.ts`) and scrolls in place with no scroll bar, following the last
+  // word unless the user scrolled up. The model's text is shown as plain
+  // text, Markdown marks included: never `{@html}`.
   import { untrack } from "svelte";
   import { prefersReducedMotion } from "svelte/motion";
   import type { Clock } from "../../clock";
@@ -14,6 +14,7 @@
   import { texts } from "../../texts";
   import { FrameTime } from "./frames.svelte";
   import { Reveal, WORD_FADE_MS, opacityAt, shownCount } from "./reveal";
+  import { answerSize } from "./size";
 
   let { turn, clock }: { turn: TurnView | null; clock: Clock } = $props();
 
@@ -35,6 +36,7 @@
   // Words before this one have faded in: they are drawn once and left alone.
   const settled = $derived(schedule === null ? count : shownCount(schedule.times, frame.now - WORD_FADE_MS));
   const lastAt = $derived(schedule?.times.at(-1) ?? null);
+  const size = $derived(answerSize(words));
   const running = $derived(isRunning(turn));
   // Frames only while a word is due or fading: the caret blinks in CSS, so
   // a turn waiting on a card asks for no frame (ENF-02).
@@ -47,7 +49,7 @@
   });
 
   let box: HTMLElement | undefined = $state();
-  let following = true;
+  let following = $state(true);
   let scrolled = $state(false);
 
   $effect(() => {
@@ -98,6 +100,8 @@
       <div
         class="answer"
         class:scrolled
+        class:below={!following}
+        class:compact={size === "compact"}
         bind:this={box}
         {onscroll}
         role="region"
@@ -139,14 +143,32 @@
   }
 
   /* The mockup's two lines of answer, then it scrolls: half a line more
-     shows, faded, that words went up. */
+     shows, faded, that words went up. No scroll bar: the fade says there
+     is more, and the wheel and the keyboard still scroll. */
   .answer {
-    --line: calc(var(--leading-answer) * var(--text-answer));
+    --size: var(--text-answer);
+    --line: calc(var(--leading-answer) * var(--size));
+    /* `size.ts` counts what two lines of this width hold. */
     max-width: 820px;
-    max-height: calc(2.5 * var(--line));
+    /* The mockup's box, whatever the size: it never grows over the footer. */
+    max-height: calc(2.5 * var(--leading-answer) * var(--text-answer));
     overflow-y: auto;
-    scrollbar-width: thin;
-    scrollbar-color: var(--color-line) transparent;
+    scrollbar-width: none;
+    /* Words above the top, or below the bottom, are cut by a fade, not a
+       hard edge: with no scroll bar, it says there is more. */
+    --top: black;
+    --bottom: black;
+    mask-image: linear-gradient(to bottom, var(--top), black var(--line), black calc(100% - var(--line)), var(--bottom));
+  }
+
+  /* WebKitGTK and older WebView2 read only the prefixed rule. */
+  .answer::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* A long answer: smaller, so about three lines fit in the same box. */
+  .answer.compact {
+    --size: var(--text-subtitle);
   }
 
   .answer:focus-visible {
@@ -154,12 +176,18 @@
     outline-offset: var(--space-4);
   }
 
-  /* Words above the top are cut by a fade, not a hard edge. */
   .answer.scrolled {
-    mask-image: linear-gradient(to bottom, transparent, black var(--line));
+    --top: transparent;
+  }
+
+  .answer.below {
+    --bottom: transparent;
   }
 
   .text-answer {
+    font-size: var(--size);
+    /* The one change of size, past two lines, eases rather than jumps. */
+    transition: font-size var(--duration-word) var(--ease-fade);
     text-wrap: pretty;
     overflow-wrap: anywhere;
   }
