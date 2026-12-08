@@ -4,7 +4,7 @@
 
 use jarvis_protocol::{AlwaysOffer, PermissionReason, ToolCall, ToolPolicy};
 
-use super::super::rules::always_allow;
+use super::super::always::always_allow;
 
 /// What the card shows of a call, beyond its summary.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -25,7 +25,7 @@ pub(super) fn shown(
     needs_validation: bool,
     reason: Option<PermissionReason>,
 ) -> Shown {
-    // The same argument « always allow » keeps (`rules::always_allow`).
+    // The same argument « always allow » keeps (`always::always_allow`).
     let pointer = policy
         .always_allow_by
         .as_ref()
