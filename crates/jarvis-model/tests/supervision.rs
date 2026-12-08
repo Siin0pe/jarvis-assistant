@@ -13,99 +13,15 @@
 mod fake_server;
 #[path = "support/logs.rs"]
 mod logs;
+#[path = "support/setup.rs"]
+mod setup;
 
 use std::sync::Arc;
 use std::time::Duration;
 
-use fake_server::{Answer, ERROR_LINE, FakeLauncher};
-use jarvis_model::{LlamaServerConfig, LlamaServerManager, Timings};
-use jarvis_protocol::{
-    ModelError, ModelHealth, ModelProfile, ModelProfileId, ModelServer, ProfileKind,
-};
-use tokio::sync::watch;
-
-fn timings() -> Timings {
-    Timings {
-        start_timeout: Duration::from_secs(2),
-        start_poll: Duration::from_millis(20),
-        health_interval: Duration::from_millis(50),
-        max_health_failures: 3,
-        max_restarts: 3,
-        stable_after: Duration::from_secs(3600),
-    }
-}
-
-struct Setup {
-    manager: LlamaServerManager,
-    fake: FakeLauncher,
-    profile: ModelProfile,
-    _models: tempfile::TempDir,
-}
-
-fn setup(timings: Timings) -> Setup {
-    let models = tempfile::tempdir().unwrap();
-    std::fs::write(models.path().join("model.gguf"), b"").unwrap();
-    let fake = FakeLauncher::new();
-    let mut config = LlamaServerConfig::new("llama-server.exe", models.path());
-    config.timings = timings;
-    let manager = LlamaServerManager::with_launcher(config, Arc::new(fake.clone())).unwrap();
-    Setup {
-        manager,
-        fake,
-        profile: profile(free_port()),
-        _models: models,
-    }
-}
-
-fn profile(port: u16) -> ModelProfile {
-    ModelProfile {
-        name: ModelProfileId::new("local"),
-        kind: ProfileKind::Standard,
-        base_url: format!("http://127.0.0.1:{port}"),
-        model: "model.gguf".into(),
-        mmproj: None,
-        ctx_size: 32_768,
-        local: true,
-    }
-}
-
-fn free_port() -> u16 {
-    std::net::TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port()
-}
-
-/// Waits until the published state matches.
-async fn wait_for(
-    updates: &mut watch::Receiver<ModelHealth>,
-    matches: impl Fn(&ModelHealth) -> bool,
-) {
-    tokio::time::timeout(
-        Duration::from_secs(5),
-        updates.wait_for(|health| matches(health)),
-    )
-    .await
-    .expect("state never reached")
-    .unwrap();
-}
-
-/// Waits until the server was launched `launches` times and the last launch
-/// is ready. `starting` alone cannot be awaited: the channel keeps only the
-/// latest state, and a fast restart replaces it with `ready` before a test
-/// reads it.
-async fn wait_relaunched(s: &Setup, updates: &mut watch::Receiver<ModelHealth>, launches: usize) {
-    tokio::time::timeout(Duration::from_secs(5), async {
-        while s.fake.launches() < launches {
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
-    })
-    .await
-    .expect("never relaunched");
-    // Launch number `launches` published `starting` first: `ready` from now on is its own.
-    wait_for(updates, |h| *h == ModelHealth::Ready).await;
-}
+use fake_server::{Answer, ERROR_LINE};
+use jarvis_protocol::{ModelError, ModelHealth, ModelServer};
+use setup::{free_port, profile, setup, timings, wait_for, wait_relaunched};
 
 #[tokio::test]
 async fn start_waits_for_health_and_gives_a_keyed_endpoint() {
@@ -379,4 +295,117 @@ async fn stop_does_not_wait_for_a_frozen_server() {
         .expect("stop waited for the health check")
         .unwrap();
     assert_eq!(s.manager.health().await, ModelHealth::Stopped);
+}
+
+/// `stop` with no supervisor still tells every listener that the server is
+/// stopped: a client that missed the initial state asks again this way.
+#[tokio::test]
+async fn stop_before_any_start_publishes_stopped() {
+    let s = setup(timings());
+    let mut updates = s.manager.health_updates();
+    assert_eq!(*updates.borrow_and_update(), ModelHealth::Stopped);
+
+    s.manager.stop().await.unwrap();
+    assert!(
+        updates.has_changed().unwrap(),
+        "stopping a manager that never started published nothing"
+    );
+}
+
+/// A program that cannot be started at all (missing file, no rights) is a
+/// launch error that names the program, not a health-check timeout.
+#[tokio::test]
+async fn a_launcher_error_names_the_program() {
+    let s = setup(timings());
+    s.fake.state().fail_launch = true;
+
+    let error = s.manager.start(&s.profile).await.unwrap_err();
+    let ModelError::Start(reason) = error else {
+        panic!("not a start error: {error}");
+    };
+    assert!(reason.contains("cannot launch"), "{reason}");
+    assert!(reason.contains("llama-server.exe"), "{reason}");
+    assert!(matches!(s.manager.health().await, ModelHealth::Down { .. }));
+}
+
+/// A start cancelled before `/health` answers says so, rather than passing
+/// for a start failure or a timeout.
+#[tokio::test]
+async fn a_start_cancelled_before_ready_says_cancelled() {
+    let mut timings = timings();
+    timings.start_timeout = Duration::from_secs(30);
+    let s = setup(timings);
+    s.fake.state().answer = Answer::Loading;
+    let manager = Arc::new(s.manager);
+
+    let starting = {
+        let manager = Arc::clone(&manager);
+        let profile = s.profile.clone();
+        tokio::spawn(async move { manager.start(&profile).await })
+    };
+    let mut updates = manager.health_updates();
+    wait_for(&mut updates, |h| *h == ModelHealth::Starting).await;
+    while s.fake.launches() == 0 {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+
+    manager.stop().await.unwrap();
+    let error = starting.await.unwrap().unwrap_err();
+    assert!(
+        matches!(&error, ModelError::Start(reason) if reason == "cancelled"),
+        "{error}"
+    );
+}
+
+/// A kill that fails has nothing else to do than say so: the launch still
+/// fails with its own reason, and the failure is logged with the kill error.
+#[tokio::test]
+async fn a_kill_that_fails_is_logged_and_the_start_still_fails() {
+    let (captured, _guard) = logs::Captured::start();
+    let mut timings = timings();
+    timings.start_timeout = Duration::from_millis(200);
+    let s = setup(timings);
+    s.fake.state().answer = Answer::Loading;
+    s.fake.state().kill_fails = true;
+
+    let error = s.manager.start(&s.profile).await.unwrap_err();
+    assert!(matches!(error, ModelError::NotReady(_)), "{error}");
+    assert_eq!(s.fake.state().kills, 1);
+    let text = captured.text();
+    assert!(text.contains("cannot kill llama-server"), "{text}");
+}
+
+/// Replacing a start still loading cancels it: a cancelled launch is not a
+/// failure, so no `down` state reaches the HUD for it.
+#[tokio::test]
+async fn a_replaced_start_is_never_reported_down() {
+    let (captured, _guard) = logs::Captured::start();
+    let mut timings = timings();
+    timings.start_timeout = Duration::from_secs(30);
+    let s = setup(timings);
+    s.fake.state().answer = Answer::Loading;
+    let manager = Arc::new(s.manager);
+
+    let starting = {
+        let manager = Arc::clone(&manager);
+        let profile = s.profile.clone();
+        tokio::spawn(async move { manager.start(&profile).await })
+    };
+    let mut updates = manager.health_updates();
+    wait_for(&mut updates, |h| *h == ModelHealth::Starting).await;
+    while s.fake.launches() == 0 {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+
+    s.fake.state().answer = Answer::Ok;
+    manager.start(&s.profile).await.unwrap();
+    assert_eq!(manager.health().await, ModelHealth::Ready);
+    assert!(starting.await.unwrap().is_err());
+
+    let text = captured.text();
+    let down = captured
+        .lines()
+        .iter()
+        .any(|line| line["fields"]["state"] == "down");
+    assert!(!down, "a cancelled start was reported down: {text}");
 }

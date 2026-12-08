@@ -7,6 +7,10 @@
     clippy::expect_used,
     reason = "test support code outside #[test] functions"
 )]
+#![allow(
+    dead_code,
+    reason = "each test file uses a different part of the support"
+)]
 
 use std::io;
 use std::sync::Arc;
@@ -32,6 +36,9 @@ pub(crate) enum Answer {
     Broken,
     /// Accepts the connection and never answers, like a frozen server.
     Hang,
+    /// Accepts the connection and closes it without answering, as a process
+    /// that stopped listening would.
+    Refuse,
 }
 
 #[derive(Debug)]
@@ -42,6 +49,10 @@ pub(crate) struct FakeState {
     pub(crate) answer: Answer,
     /// Launches after this many exit at once.
     pub(crate) exit_after: Option<usize>,
+    /// Every launch fails with an I/O error, as a missing program would.
+    pub(crate) fail_launch: bool,
+    /// `kill` answers an I/O error.
+    pub(crate) kill_fails: bool,
     pub(crate) kills: u32,
     crash: Option<oneshot::Sender<()>>,
     /// 503 answers left before `answer`, for the running launch.
@@ -58,6 +69,8 @@ impl FakeLauncher {
             loading_polls: 2,
             answer: Answer::Ok,
             exit_after: None,
+            fail_launch: false,
+            kill_fails: false,
             kills: 0,
             crash: None,
             polls_left: 0,
@@ -82,14 +95,20 @@ impl FakeLauncher {
 #[async_trait]
 impl Launcher for FakeLauncher {
     async fn launch(&self, spec: &LaunchSpec) -> io::Result<Box<dyn ServerProcess>> {
-        let exits_at_once = {
+        let (exits_at_once, fails) = {
             let mut state = self.state();
             state.launches.push(spec.clone());
             state.polls_left = state.loading_polls;
-            state
-                .exit_after
-                .is_some_and(|after| state.launches.len() > after)
+            (
+                state
+                    .exit_after
+                    .is_some_and(|after| state.launches.len() > after),
+                state.fail_launch,
+            )
         };
+        if fails {
+            return Err(io::Error::other("no llama-server here"));
+        }
         if exits_at_once {
             return Ok(Box::new(FakeProcess {
                 crashed: None,
@@ -104,20 +123,25 @@ impl Launcher for FakeLauncher {
                 // The request only has to arrive: its content and length
                 // do not change the answer.
                 let _arrived = stream.read(&mut request).await;
-                let status = {
+                let (status, refuse) = {
                     let mut state = state.lock();
                     if state.polls_left > 0 {
                         state.polls_left -= 1;
-                        Some("503 Service Unavailable")
+                        (Some("503 Service Unavailable"), false)
                     } else {
                         match state.answer {
-                            Answer::Ok => Some("200 OK"),
-                            Answer::Loading => Some("503 Service Unavailable"),
-                            Answer::Broken => Some("500 Internal Server Error"),
-                            Answer::Hang => None,
+                            Answer::Ok => (Some("200 OK"), false),
+                            Answer::Loading => (Some("503 Service Unavailable"), false),
+                            Answer::Broken => (Some("500 Internal Server Error"), false),
+                            Answer::Hang => (None, false),
+                            Answer::Refuse => (None, true),
                         }
                     }
                 };
+                if refuse {
+                    drop(stream);
+                    continue;
+                }
                 let Some(status) = status else {
                     // Keeps the connection open without answering.
                     tokio::spawn(async move {
@@ -183,11 +207,18 @@ impl ServerProcess for FakeProcess {
     }
 
     async fn kill(&mut self) -> io::Result<()> {
-        if let Some((_, state)) = &self.server {
-            state.lock().kills += 1;
-        }
+        let fails = if let Some((_, state)) = &self.server {
+            let mut state = state.lock();
+            state.kills += 1;
+            state.kill_fails
+        } else {
+            false
+        };
         self.crashed = None;
         self.shut().await;
+        if fails {
+            return Err(io::Error::other("the process is gone"));
+        }
         Ok(())
     }
 }
