@@ -132,7 +132,15 @@ pub enum ToolContent {
 #[must_use]
 pub fn link_line(uri: &str, name: &str, title: Option<&str>) -> String {
     let one_line = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
-    format!("{} <{}>", one_line(title.unwrap_or(name)), one_line(uri))
+    format!(
+        "{} <{}>",
+        one_line(
+            title
+                .filter(|title| !title.trim().is_empty())
+                .unwrap_or(name)
+        ),
+        one_line(uri)
+    )
 }
 
 /// Key of the MCP `_meta` field carrying the turn id on every `tools/call`,
@@ -191,6 +199,11 @@ mod tests {
 
     #[test]
     fn a_link_is_one_line_for_the_model() {
+        // A blank title is no title.
+        assert_eq!(
+            link_line("https://a.example/x", "x", Some(" ")),
+            "x <https://a.example/x>"
+        );
         assert_eq!(
             link_line("https://a.example/x", "x", Some("A\n\nTitle")),
             "A Title <https://a.example/x>"

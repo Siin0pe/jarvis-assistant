@@ -1,7 +1,7 @@
 //! The context budget of a request (JAR-201): how many estimated tokens one
 //! request may carry, and how a conversation that outgrows it is cut.
 
-use jarvis_protocol::{ChatMessage, ToolContent, ToolSpec};
+use jarvis_protocol::{ChatMessage, ToolContent, ToolSpec, link_line};
 
 /// The profile's context size the budget is computed from (spec §6.3).
 pub(crate) const CONTEXT_TOKENS: usize = 32_768;
@@ -76,6 +76,10 @@ fn part_tokens(part: &ToolContent) -> usize {
     match part {
         ToolContent::Text { text } => estimated_tokens(text),
         ToolContent::Image { .. } => IMAGE_TOKENS,
+        // The line the model reads, not the fields it never gets.
+        ToolContent::ResourceLink {
+            uri, name, title, ..
+        } => estimated_tokens(&link_line(uri, name, title.as_deref())),
     }
 }
 
@@ -241,6 +245,21 @@ mod tests {
         assert_eq!(PromptBudget::of_ctx_size(32_768).tokens, 24_000);
         assert_eq!(PromptBudget::of_ctx_size(8_192).tokens, 6_000);
         assert_eq!(PromptBudget::of_ctx_size(0).tokens, 0);
+    }
+
+    #[test]
+    fn a_link_counts_as_the_line_the_model_reads() {
+        let link = ToolContent::ResourceLink {
+            uri: "https://a.example/page".to_owned(),
+            name: "page".to_owned(),
+            title: None,
+            description: Some("d".repeat(900)),
+            mime_type: None,
+        };
+        assert_eq!(
+            part_tokens(&link),
+            estimated_tokens("page <https://a.example/page>")
+        );
     }
 
     #[test]

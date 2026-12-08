@@ -30,6 +30,10 @@ describe("sourcesOf", () => {
     ]);
   });
 
+  it("takes a blank title for no title", () => {
+    expect(sourcesOf(turn([link("https://a.example", "  ")]))).toEqual([{ title: "name", site: "a.example" }]);
+  });
+
   it("lists an address once", () => {
     expect(sourcesOf(turn([link("https://a.example", "A")], [link("https://a.example/", "A again")]))).toEqual([
       { title: "A", site: "a.example" },

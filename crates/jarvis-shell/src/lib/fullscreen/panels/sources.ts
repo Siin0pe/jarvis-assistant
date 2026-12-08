@@ -27,7 +27,7 @@ export function sourcesOf(turn: TurnView | null): Source[] {
       if (part.type !== "resource_link") continue;
       const url = webAddress(part.uri);
       if (url !== null && !pages.has(url.href)) {
-        pages.set(url.href, { title: part.title ?? part.name, site: url.hostname.replace(/^www\./, "") });
+        pages.set(url.href, { title: part.title?.trim() || part.name, site: url.hostname.replace(/^www\./, "") });
       }
     }
   }
