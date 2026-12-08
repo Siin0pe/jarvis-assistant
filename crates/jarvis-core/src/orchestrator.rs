@@ -26,6 +26,7 @@ mod config;
 mod confirmation;
 mod direct;
 mod ports;
+mod profile_switch;
 mod running;
 mod sessions;
 mod settings;
@@ -78,6 +79,9 @@ pub struct Orchestrator {
     settings_write: Arc<tokio::sync::Mutex<()>>,
     /// The records spoken commands started, waited for at the end.
     records: TaskTracker,
+    /// The profile the model last asked to switch to once its answer ends,
+    /// and the one task that applies it (JAR-208).
+    pending_profile: Mutex<profile_switch::PendingSwitch>,
     /// The global shortcuts, which the shell owns, for `settings.set`.
     shortcut_keys: OnceLock<Weak<dyn ShortcutKeys>>,
     /// Held by `history.resume` and `history.delete` from their check to
@@ -131,6 +135,7 @@ impl Orchestrator {
             hush: Mutex::new(CancellationToken::new()),
             settings_write: Arc::default(),
             records: TaskTracker::new(),
+            pending_profile: Mutex::new(profile_switch::PendingSwitch::default()),
             shortcut_keys: OnceLock::new(),
             history_change: tokio::sync::Mutex::new(()),
         }

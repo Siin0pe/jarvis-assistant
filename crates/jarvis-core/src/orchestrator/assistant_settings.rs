@@ -16,6 +16,7 @@ use tokio::sync::broadcast::{self, error::RecvError};
 use tracing::Instrument;
 
 use super::Orchestrator;
+use super::profile_switch::Asked;
 use crate::events::Delivery;
 use crate::settings_tool::{
     Change, NewValue, SETTINGS, Setting, SettingsControl, SettingsLink, ShortcutKeys, Target,
@@ -71,24 +72,30 @@ impl Orchestrator {
         );
     }
 
+    /// Ends the pending profile change if no later request replaced revision
+    /// `seen`; `false` when one did, so the waiting task applies it.
+    fn finish_pending(&self, seen: u64) -> bool {
+        self.pending_profile.lock().finish(seen)
+    }
+
     /// Switches the profile once `turn_id` has answered: a switch restarts
     /// the model, which still has this answer to give. An answer that does
     /// not end normally (interrupted, failed) leaves the profile.
     ///
+    /// The target is read from the pending request, not from this call: the
+    /// last profile asked for in the answer wins, and one task waits for it
+    /// (JAR-208).
+    ///
     /// Not through `profile.select`, which first stops what runs and what is
     /// being said: here the answer is still sounding, and a request made
     /// meanwhile is let finish too.
-    fn switch_after(
-        self: Arc<Self>,
-        turn_id: TurnId,
-        profile: ModelProfileId,
-        setting: &'static Setting,
-    ) {
+    fn switch_after(self: Arc<Self>, turn_id: TurnId, setting: &'static Setting) {
         // Subscribed while the turn waits for this call: its end cannot be
         // missed.
         let mut events = self.bus.subscribe();
         let task = async move {
             if ended(&mut events, &turn_id).await != Some(TurnStatus::Done) {
+                self.pending_profile.lock().cancel();
                 tracing::info!("the answer did not end: the profile stays");
                 return;
             }
@@ -106,28 +113,52 @@ impl Orchestrator {
                     drop(running);
                     waited = next;
                     if ended(&mut events, &waited).await.is_none() {
+                        self.pending_profile.lock().cancel();
                         return;
                     }
                     continue;
                 }
+                // The last profile asked for, or none when a later request
+                // cancelled the change.
+                let (target, revision) = self.pending_profile.lock().target();
+                let Some(profile) = target else {
+                    if self.finish_pending(revision) {
+                        return;
+                    }
+                    continue;
+                };
                 // Switched meanwhile from the HUD: nothing to do, and no
                 // `profile.changed` would follow.
                 if self.profiles.active().name == profile {
-                    return;
+                    if self.finish_pending(revision) {
+                        return;
+                    }
+                    continue;
                 }
                 if let Err(error) = self.profiles.select(&profile).await {
                     tracing::warn!(%error, "the profile did not change");
                     let lang = self.settings().language;
                     self.bus
                         .notify(NoticeLevel::Warning, profile_refused(lang), Delivery::Shown);
-                    return;
+                    if self.finish_pending(revision) {
+                        return;
+                    }
+                    continue;
                 }
-                break;
-            }
-            // Said once the new model runs; a switch that fails is told by
-            // the profiles themselves.
-            if switched(&mut events, &profile).await {
+                // Said once the new model runs; a switch that fails is told by
+                // the profiles themselves.
+                if !switched(&mut events, &profile).await {
+                    if self.finish_pending(revision) {
+                        return;
+                    }
+                    continue;
+                }
+                // A later request replaced this one: apply it.
+                if !self.finish_pending(revision) {
+                    continue;
+                }
                 self.tell_changed(setting, &before, &json!(profile));
+                return;
             }
         };
         tokio::spawn(task.in_current_span());
@@ -216,7 +247,10 @@ impl SettingsControl for Orchestrator {
             after,
         } = change;
         let before = self.value_in(&self.settings_json(), setting);
-        if before == after {
+        // A profile change is compared with the request already pending, not
+        // the profile in use: its own arm answers, and asking for the one in
+        // use again cancels an earlier change (JAR-208).
+        if before == after && !matches!(&value, NewValue::Profile(_)) {
             return Ok(format!("{} is already {after}", setting.key));
         }
         match value {
@@ -244,10 +278,17 @@ impl SettingsControl for Orchestrator {
                 if !self.has_profile(&profile) {
                     return Err(format!("there is no model profile {}", profile.as_str()));
                 }
-                Arc::clone(&self).switch_after(turn_id, profile, setting);
-                return Ok(format!(
-                    "the model switches to {after} once this answer ends"
-                ));
+                let active = self.profiles.active().name;
+                let (asked, start) = self.pending_profile.lock().ask(&active, &profile);
+                if start {
+                    Arc::clone(&self).switch_after(turn_id, setting);
+                }
+                return Ok(match asked {
+                    Asked::Switching => {
+                        format!("the model switches to {after} once this answer ends")
+                    }
+                    Asked::Staying => format!("{} is already {after}", setting.key),
+                });
             }
             NewValue::Shortcut(action, keys) => {
                 let shortcuts = self
