@@ -7,8 +7,14 @@
   // icons are inline SVG, drawn in the accent colour dimmed at rest and lit on
   // hover or focus. They replace the framed text chips « Réglages » and
   // « Historique » the mockup put among the plugins.
+  // The help is a panel titled « Raccourcis » (JAR-228): each line draws its
+  // keys as keys and names the action beside them, in a chamfered frame
+  // lined with the accent, as the cards. It fades in and out, still under
+  // `prefers-reduced-motion`.
   // The gear is the `settings` path of Feather Icons (MIT, © Cole Bemis).
   import { texts } from "../../texts";
+  import Kbd from "../../ui/Kbd.svelte";
+  import type { KeyHint } from "../keys";
 
   let {
     onsettings,
@@ -18,7 +24,7 @@
     onsettings: () => void;
     onhistory: () => void;
     /** The keys that work, as the help lists them; no help without one. */
-    hints?: readonly string[];
+    hints?: readonly KeyHint[];
   } = $props();
 
   let helpOpen = $state(false);
@@ -74,9 +80,20 @@
       </svg>
       {#if !helpOpen}<span class="tooltip" aria-hidden="true">{texts.nav.help}</span>{/if}
     </button>
-    <ul class="help" id={helpId} hidden={!helpOpen}>
-      {#each hints as hint (hint)}<li>{hint}</li>{/each}
-    </ul>
+    <div class="help" id={helpId} role="group" aria-labelledby="{helpId}-title" hidden={!helpOpen}>
+      <p class="title" id="{helpId}-title">{texts.keys.title}</p>
+      <dl>
+        {#each hints as hint (hint.action)}
+          <dt>
+            <span class="visually-hidden">{hint.keys.join(" + ")}</span>
+            <span class="keys" aria-hidden="true">
+              {#each hint.keys as key, i (i)}{#if i > 0}<span class="plus">+</span>{/if}<Kbd>{key}</Kbd>{/each}
+            </span>
+          </dt>
+          <dd>{hint.action}</dd>
+        {/each}
+      </dl>
+    </div>
   {/if}
 </div>
 
@@ -106,7 +123,8 @@
   }
 
   .action:hover,
-  .action:focus-visible {
+  .action:focus-visible,
+  .action[aria-expanded="true"] {
     color: var(--color-accent);
   }
 
@@ -148,24 +166,115 @@
       visibility var(--duration-switch);
   }
 
+  /* The cards' frame (`ApprovalCard`): an accent hairline and the scrim, the
+     top left and bottom right corners cut. The shape is drawn on `::before`
+     and `::after`, so nothing focusable is clipped (WCAG 2.4.7). */
   .help {
+    --clip-help: polygon(
+      var(--chamfer-md) 0,
+      100% 0,
+      100% calc(100% - var(--chamfer-md)),
+      calc(100% - var(--chamfer-md)) 100%,
+      0 100%,
+      0 var(--chamfer-md)
+    );
     position: absolute;
     top: 100%;
     left: 0;
     z-index: 2;
-    margin: var(--space-4) 0 0;
-    padding: var(--space-10) var(--space-14);
-    list-style: none;
-    border: var(--stroke-hairline) solid var(--color-line);
-    background: var(--color-surface-raised);
+    isolation: isolate;
+    display: block;
+    margin-top: var(--space-6);
+    padding: var(--space-14) var(--space-18) var(--space-16);
     color: var(--color-text);
-    font-size: var(--text-caption);
-    line-height: 1.7;
+    font-family: var(--font-sans);
     white-space: nowrap;
+    filter: drop-shadow(var(--shadow-card));
+    opacity: 1;
+    transform: none;
+    /* A short fade and slide from the button; `display` follows, so the
+       panel also fades out before it leaves the layout. */
+    transition:
+      opacity var(--duration-word) var(--ease-out),
+      transform var(--duration-word) var(--ease-out),
+      display var(--duration-word) allow-discrete;
   }
 
   .help[hidden] {
     display: none;
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--space-6)));
+  }
+
+  @starting-style {
+    .help {
+      opacity: 0;
+      transform: translateY(calc(-1 * var(--space-6)));
+    }
+  }
+
+  .help::before,
+  .help::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    clip-path: var(--clip-help);
+  }
+
+  .help::before {
+    inset: 0;
+    background: var(--color-line-strong);
+  }
+
+  .help::after {
+    inset: var(--stroke-hairline);
+    background: var(--color-scrim);
+  }
+
+  .title {
+    margin: 0 0 var(--space-12);
+    padding-bottom: var(--space-8);
+    border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
+    color: var(--color-accent);
+    font-family: var(--font-condensed);
+    font-size: var(--text-small);
+    font-weight: var(--weight-medium);
+    letter-spacing: var(--tracking-condensed);
+  }
+
+  dl {
+    display: grid;
+    grid-template-columns: auto auto;
+    align-items: center;
+    gap: var(--space-10) var(--space-20);
+    margin: 0;
+  }
+
+  dt {
+    display: flex;
+  }
+
+  .keys {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-4);
+  }
+
+  .plus {
+    color: var(--color-text-muted);
+    font-size: var(--text-micro);
+  }
+
+  dd {
+    margin: 0;
+    color: var(--color-text-soft);
+    font-size: var(--text-caption);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .help {
+      transition: none;
+    }
   }
 
   .action:hover .tooltip,

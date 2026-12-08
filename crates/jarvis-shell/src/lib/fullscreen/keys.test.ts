@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { currentKeySystem, keyHints, keyLabel } from "./keys";
+import { currentKeySystem, keyHints, keyLabels } from "./keys";
 
-describe("the footer names only keys that work", () => {
-  it("writes keys as a French keyboard shows them", () => {
-    expect(keyLabel("Control+Space", "windows")).toBe("Ctrl+Espace");
-    expect(keyLabel("Control+Shift+KeyP", "windows")).toBe("Ctrl+Maj+P");
-    expect(keyLabel("Alt+Digit1", "windows")).toBe("Alt+1");
-    expect(keyLabel("F5", "windows")).toBe("F5");
+describe("the help names only keys that work", () => {
+  it("writes keys as a French keyboard shows them, one by one", () => {
+    expect(keyLabels("Control+Space", "windows")).toEqual(["Ctrl", "Espace"]);
+    expect(keyLabels("Control+Shift+KeyP", "windows")).toEqual(["Ctrl", "Maj", "P"]);
+    expect(keyLabels("Alt+Digit1", "windows")).toEqual(["Alt", "1"]);
+    expect(keyLabels("F5", "windows")).toEqual(["F5"]);
   });
 
   it("names the Super key as each system does", () => {
-    expect(keyLabel("Super+Space", "windows")).toBe("Win+Espace");
-    expect(keyLabel("Super+Space", "macos")).toBe("Cmd+Espace");
-    expect(keyLabel("Meta+KeyJ", "linux")).toBe("Super+J");
+    expect(keyLabels("Super+Space", "windows")).toEqual(["Win", "Espace"]);
+    expect(keyLabels("Super+Space", "macos")).toEqual(["Cmd", "Espace"]);
+    expect(keyLabels("Meta+KeyJ", "linux")).toEqual(["Super", "J"]);
     expect(currentKeySystem("Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)")).toBe("macos");
     expect(currentKeySystem("Mozilla/5.0 (Windows NT 10.0; Win64; x64)")).toBe("windows");
     expect(currentKeySystem("Mozilla/5.0 (X11; Linux x86_64)")).toBe("linux");
@@ -26,14 +26,14 @@ describe("the footer names only keys that work", () => {
         { action: "stop", keys: "Control+Shift+KeyS", state: "unavailable" },
       ], "windows"),
     ).toEqual([
-      "Ctrl+Espace pour m'appeler",
-      "Maintiens Espace pour parler",
-      "Tape pour écrire",
-      "Échap pour réduire",
+      { keys: ["Ctrl", "Espace"], action: "M'appeler" },
+      { keys: ["Espace"], action: "Parler, touche maintenue" },
+      { keys: ["A…Z"], action: "Écrire une demande" },
+      { keys: ["Échap"], action: "Passer en mode orbe" },
     ]);
   });
 
   it("offers push to talk, held with Space in the window", () => {
-    expect(keyHints(null, "linux")).toContain("Maintiens Espace pour parler");
+    expect(keyHints(null, "linux")).toContainEqual({ keys: ["Espace"], action: "Parler, touche maintenue" });
   });
 });
