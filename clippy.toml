@@ -4,7 +4,7 @@ allow-dbg-in-tests = true
 allow-print-in-tests = true
 # Proper names that `doc_markdown` must not ask to wrap in backticks.
 # `..` keeps clippy's default list (some clippy versions flag "SQLite").
-doc-valid-idents = ["SQLite", "OpenAI", "CommonMark", "KWallet", "XWayland", "AltGr", "GnuPG", "PipeWire", ".."]
+doc-valid-idents = ["SQLite", "OpenAI", "CommonMark", "KWallet", "XWayland", "AltGr", "GnuPG", "PipeWire", "AppIndicator", ".."]
 
 # AGENTS.md rules the compiler enforces. An exception carries
 # `#[allow(clippy::…, reason = "…")]` where it applies.

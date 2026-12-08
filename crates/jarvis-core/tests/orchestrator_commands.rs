@@ -1,6 +1,6 @@
 //! The orchestrator's commands (spec §6.7): `turn.submit`,
 //! `turn.interrupt`, `speech.stop`, `voice.output`, `profile.list`,
-//! `profile.select`; any other command is given back. The listening
+//! `profile.select`, `hud.show`; any other command is given back. The listening
 //! commands are tested in `orchestrator_listen.rs`.
 
 #![allow(
@@ -19,8 +19,8 @@ use std::time::Duration;
 use fakes::{Answer, FakeTools, profile, says, text};
 use jarvis_protocol::mock::MockModelServer;
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Event, ModelProfileId, ModelServer, NoticeLevel, TurnId,
-    TurnStatus,
+    Command, CommandError, CommandOutcome, Event, HudScreen, HudView, ModelProfileId, ModelServer,
+    NoticeLevel, TurnId, TurnStatus,
 };
 use support::{FakeProfiles, ask, next, setup, until_ended};
 
@@ -340,4 +340,49 @@ async fn another_services_command_is_given_back() {
         s.orchestrator.try_handle(Command::MemoryClear).await,
         Err(Command::MemoryClear)
     );
+}
+
+#[tokio::test]
+async fn hud_show_asks_the_hud_for_the_view_as_ui_show_does() {
+    let mut s = setup(vec![], FakeTools::new(&[]), false);
+    let outcome = s
+        .orchestrator
+        .try_handle(Command::HudShow {
+            screen: HudScreen::Settings,
+            page: Some("model".into()),
+        })
+        .await
+        .unwrap();
+    assert_eq!(outcome, CommandOutcome::Accepted);
+    let shown = next(&mut s.events).await;
+    assert_eq!(
+        shown.event,
+        Event::UiShow {
+            view: HudView::Settings {
+                page: Some("model".into())
+            }
+        }
+    );
+    // Not a turn's: the HUD follows it whatever the turn.
+    assert_eq!(shown.turn_id, None);
+}
+
+#[tokio::test]
+async fn hud_show_refuses_a_page_outside_the_settings_and_shows_nothing() {
+    let mut s = setup(vec![], FakeTools::new(&[]), false);
+    let outcome = s
+        .orchestrator
+        .try_handle(Command::HudShow {
+            screen: HudScreen::Orb,
+            page: Some("model".into()),
+        })
+        .await
+        .unwrap();
+    assert!(matches!(
+        outcome,
+        CommandOutcome::Rejected {
+            error: CommandError::InvalidArgument { .. }
+        }
+    ));
+    assert!(s.events.try_recv().is_err(), "no ui.show");
 }

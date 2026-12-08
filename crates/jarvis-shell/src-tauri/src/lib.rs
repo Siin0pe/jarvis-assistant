@@ -14,6 +14,7 @@ mod routing;
 mod shortcuts;
 mod start_failure;
 mod system_paths;
+mod tray;
 
 use std::sync::Arc;
 
@@ -118,11 +119,16 @@ pub fn run() -> anyhow::Result<i32> {
                 || shortcuts::PluginKeys::open(app.handle()),
                 &settings.shortcuts,
                 settings.language,
-                shortcuts::to_core(Arc::clone(starting.orchestrator())),
+                shortcuts::to_core(Arc::clone(starting.orchestrator()), "shortcut"),
                 starting.settings_store(),
                 settings_follow(Arc::clone(starting.orchestrator())),
                 starting.bus().clone(),
             );
+            // Jarvis's icon in the notification area (JAR-186): without
+            // it, Jarvis still runs, its windows being the way back.
+            if let Err(err) = tray::install(app.handle(), &starting, settings.language) {
+                tracing::warn!(error = %err, "no icon in the notification area");
+            }
             // The HUD's commands reach the core and the shortcuts through
             // this state (JAR-138).
             app.manage(bridge::Bridge {

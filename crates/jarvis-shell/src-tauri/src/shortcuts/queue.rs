@@ -1,5 +1,6 @@
 //! Handing the pressed shortcuts' commands to the core, in the order they
-//! were pressed.
+//! were pressed; the tray icon's menu hands its own the same way (JAR-186),
+//! in a queue of its own.
 
 use std::sync::Arc;
 
@@ -15,15 +16,15 @@ use super::ports::CommandSink;
 const PRESSES_KEPT: usize = 1024;
 
 /// A sink that hands each command to `orchestrator`, in order (see
-/// [`in_order`]).
-pub(crate) fn to_core(orchestrator: Arc<Orchestrator>) -> CommandSink {
-    in_order(PRESSES_KEPT, move |command| {
+/// [`in_order`]); `source` names where they come from in the logs.
+pub(crate) fn to_core(orchestrator: Arc<Orchestrator>, source: &'static str) -> CommandSink {
+    in_order(PRESSES_KEPT, source, move |command| {
         let orchestrator = Arc::clone(&orchestrator);
         async move {
             match orchestrator.try_handle(command).await {
                 Ok(CommandOutcome::Accepted) => {}
-                Ok(outcome) => tracing::warn!(?outcome, "shortcut command refused"),
-                Err(command) => tracing::warn!(?command, "no service handles this shortcut"),
+                Ok(outcome) => tracing::warn!(source, ?outcome, "command refused"),
+                Err(command) => tracing::warn!(source, ?command, "no service handles this command"),
             }
         }
     })
@@ -34,7 +35,7 @@ pub(crate) fn to_core(orchestrator: Arc<Orchestrator>) -> CommandSink {
 /// shortcuts' thread, which must not wait, and a task per press could let
 /// `listen.stop` overtake the `listen.wake` pressed just before it. At most
 /// `kept` commands wait: a press past that is dropped and logged.
-fn in_order<F, Fut>(kept: usize, handle: F) -> CommandSink
+fn in_order<F, Fut>(kept: usize, source: &'static str, handle: F) -> CommandSink
 where
     F: Fn(Command) -> Fut + Send + 'static,
     Fut: Future<Output = ()> + Send,
@@ -48,10 +49,10 @@ where
     Arc::new(move |command| match queue.try_send(command) {
         Ok(()) => {}
         Err(TrySendError::Full(command)) => {
-            tracing::warn!(?command, "shortcut press dropped: the core is behind");
+            tracing::warn!(source, ?command, "command dropped: the core is behind");
         }
         Err(TrySendError::Closed(command)) => {
-            tracing::debug!(?command, "shortcut command after the end of Jarvis");
+            tracing::debug!(source, ?command, "command after the end of Jarvis");
         }
     })
 }
@@ -69,7 +70,7 @@ mod tests {
         // The first command is the slowest to handle: run each in a task of
         // its own and the second would overtake it.
         let (done, mut handled) = mpsc::unbounded_channel();
-        let sink = in_order(PRESSES_KEPT, move |command| {
+        let sink = in_order(PRESSES_KEPT, "test", move |command| {
             let done = done.clone();
             async move {
                 if command == Command::ListenWake {
@@ -92,7 +93,7 @@ mod tests {
         let (done, mut handled) = mpsc::unbounded_channel();
         let release = Arc::new(tokio::sync::Notify::new());
         let held = Arc::clone(&release);
-        let sink = in_order(1, move |command| {
+        let sink = in_order(1, "test", move |command| {
             let (started, done, held) = (started.clone(), done.clone(), Arc::clone(&held));
             async move {
                 if command == Command::ListenWake {

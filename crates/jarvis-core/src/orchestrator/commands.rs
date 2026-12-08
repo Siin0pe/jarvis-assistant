@@ -4,9 +4,9 @@
 //! `profile.list`, `profile.select`, `listen.wake`, `listen.pause`,
 //! `listen.stop`, `history.list`, `history.get`, `history.resume`,
 //! `history.delete`, `settings.get`, `settings.update`, `audio.devices`,
-//! `theme.select`.
+//! `theme.select`, `hud.show`.
 
-use jarvis_protocol::{Command, CommandError, CommandOutcome, ModelHealth, UserInput};
+use jarvis_protocol::{Command, CommandError, CommandOutcome, Event, ModelHealth, UserInput};
 
 use super::Orchestrator;
 use jarvis_protocol::WakeSource;
@@ -100,6 +100,20 @@ impl Orchestrator {
             Command::ThemeSelect { theme } => accepted(self.select_theme(theme).await),
             Command::HistoryResume { session_id } => self.history_resume(session_id).await,
             Command::HistoryDelete { session_id } => self.history_delete(session_id).await,
+            // A view asked by the user outside the HUD (the tray icon's
+            // menu, JAR-186) reaches the HUD as the spoken « plein écran »
+            // does: one `ui.show`, which the HUD follows.
+            Command::HudShow { screen, page } => match screen.view(page) {
+                Some(view) => {
+                    self.bus.publish(None, Event::UiShow { view });
+                    CommandOutcome::Accepted
+                }
+                None => CommandOutcome::Rejected {
+                    error: CommandError::InvalidArgument {
+                        reason: "a page is for the settings only".into(),
+                    },
+                },
+            },
             other => return Err(other),
         };
         Ok(outcome)

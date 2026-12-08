@@ -88,6 +88,14 @@ describe("Navigator", () => {
     expect(windows.calls).toEqual([]);
   });
 
+  it("brings the first launch back when the core asks for the full screen", async () => {
+    const windows = new FakeSwitch();
+    const nav = new Navigator(windows, { name: "onboarding" });
+    await nav.follow(shown({ view: "fullscreen" }, 10));
+    expect(nav.screen).toEqual({ name: "onboarding" });
+    expect(windows.calls).toEqual(["restore"]);
+  });
+
   it("says why a switch failed, and clears it once one works", async () => {
     const windows = new FakeSwitch();
     const nav = new Navigator(windows);
