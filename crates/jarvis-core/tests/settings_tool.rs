@@ -30,7 +30,7 @@ use jarvis_protocol::{
     EventEnvelope, ModelProfileId, Notice, PermissionReason, PermissionRule, PermissionSettings,
     PluginEngineSpec, PluginId, TurnId, UserDecision, ValidationMode,
 };
-use support::{FakeProfiles, FixedClock, ask, eventually, until_ended};
+use support::{FakeProfiles, FixedClock, ask, eventually, until, until_ended};
 use tokio::sync::broadcast;
 
 struct Setup {
@@ -41,6 +41,8 @@ struct Setup {
     profiles: Arc<FakeProfiles>,
     store: Arc<MockSettingsStore>,
     saved: Arc<Saved>,
+    bus: EventBus,
+    voice: Arc<MockVoiceLink>,
 }
 
 /// Jarvis as the shell assembles it: the loop's settings tools answered by
@@ -74,10 +76,11 @@ async fn setup(answers: Vec<Answer>, permissions: PermissionSettings, fetched: &
         .unwrap();
     let profiles = Arc::new(FakeProfiles::new());
     let store = Arc::new(MockSettingsStore::new(true));
+    let voice = Arc::new(MockVoiceLink::default());
     let orchestrator = Arc::new(Orchestrator::new(
         OrchestratorPorts {
             engine: Arc::new(engine),
-            voice: Arc::new(MockVoiceLink::default()),
+            voice: voice.clone(),
             profiles: profiles.clone(),
             cards: Arc::new(gate.clone()),
             settings: store.clone(),
@@ -85,7 +88,7 @@ async fn setup(answers: Vec<Answer>, permissions: PermissionSettings, fetched: &
             memory: Arc::new(Memory::new(Arc::new(MockMemoryStore::new()))),
             clock: Arc::new(FixedClock),
         },
-        bus,
+        bus.clone(),
         support::config(true),
     ));
     orchestrator.answer_settings_tools(&link);
@@ -97,6 +100,8 @@ async fn setup(answers: Vec<Answer>, permissions: PermissionSettings, fetched: &
         profiles,
         store,
         saved,
+        bus,
+        voice,
     }
 }
 
@@ -341,7 +346,7 @@ async fn the_model_reads_the_settings_without_the_permissions() {
 }
 
 #[tokio::test]
-async fn the_profile_changes_once_the_answer_is_given() {
+async fn the_profile_changes_once_the_answer_is_given_without_cutting_it() {
     let mut s = setup(
         vec![set("profile", "\"light\""), says(&["Je passe au rapide."])],
         settings(ValidationMode::Sensitive),
@@ -360,4 +365,52 @@ async fn the_profile_changes_once_the_answer_is_given() {
     )));
     let profiles = s.profiles.clone();
     eventually(|| profiles.selected() == [ModelProfileId::new("light")]).await;
+    // Nor is the answer still being said.
+    assert_eq!(s.voice.stops(), 0);
+    // Nothing is said changed until the new model runs.
+    assert!(notices(&seen).is_empty(), "{seen:?}");
+    assert!(s.events.try_recv().is_err());
+    s.bus.publish(
+        None,
+        Event::ProfileChanged {
+            profile: ModelProfileId::new("light"),
+        },
+    );
+    let told = until(&mut s.events, |envelope| {
+        matches!(envelope.event, Event::Notice { .. })
+    })
+    .await;
+    assert!(
+        notices(&told)[0].text.contains("standard → light"),
+        "{told:?}"
+    );
+}
+
+#[tokio::test]
+async fn always_covers_one_setting_not_the_whole_tool() {
+    let mut s = setup(
+        vec![
+            set("theme", "\"light\""),
+            set("wakeWord", "false"),
+            says(&["Voilà."]),
+        ],
+        settings(ValidationMode::Actions),
+        "",
+    )
+    .await;
+    s.orchestrator
+        .submit(ask("Thème clair, sans mot-clé"))
+        .await;
+
+    let card = next_card(&mut s.events).await;
+    assert_eq!(card.calls[0].always, AlwaysOffer::Value);
+    decide(&s.gate, &card, UserDecision::AlwaysAllow, Vec::new()).await;
+    // Another setting is asked again.
+    let card = next_card(&mut s.events).await;
+    assert_eq!(card.calls[0].call.arguments["key"], "wakeWord");
+    decide(&s.gate, &card, UserDecision::Deny, Vec::new()).await;
+    let rules = permissions_of(&s.gate).await.rules;
+    assert_eq!(rules.len(), 1, "{rules:?}");
+    assert_eq!(rules[0].argument.as_deref(), Some("/key"));
+    assert_eq!(rules[0].pattern.as_deref(), Some("theme"));
 }

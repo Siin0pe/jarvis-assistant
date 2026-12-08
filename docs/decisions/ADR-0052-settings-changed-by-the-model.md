@@ -28,8 +28,11 @@ also reads text from outside (web pages, mails, files), which may ask it to wide
      gate refuses them with no card, so no « oui » can be obtained for them.
 4. **One path per setting**, the HUD's own, with its checks and its record.
 5. **The user's validation mode still holds**: `settings.set` is a step that changes something, so
-   `actions` and `all` ask for the direct settings too (ADR-0010). « Always » then covers one key.
-6. **The profile switches after the answer**: a switch restarts the model that is answering.
+   `actions` and `all` ask for the direct settings too (ADR-0010). « Always » then covers one key,
+   never the whole tool.
+6. **The profile switches after the answer**: a switch restarts the model that is answering. It
+   does not stop what is being said, waits for a request made meanwhile, and is announced once
+   the new model runs.
 7. **A change runs in a task of its own**: a turn cancelled meanwhile stops waiting for it and
    never leaves it half done.
 
@@ -39,5 +42,8 @@ also reads text from outside (web pages, mails, files), which may ask it to wide
   listening delays) when the validation mode asks nothing: the notice says so and how to undo it.
   Asking a card for every change that follows untrusted text is possible and not done (the ticket
   says « direct »); the human may choose it.
+- The shortcuts are direct, as the ticket says: the model can give one a combination other
+  applications use (`Control+KeyC`), which the shell accepts since it types no text. A card for
+  the shortcuts is the human's choice to make.
 - Plugins can be enabled or disabled by the model, behind a card, once the application runs a
   plugin host (JAR-7): until then they are in the « never » category.

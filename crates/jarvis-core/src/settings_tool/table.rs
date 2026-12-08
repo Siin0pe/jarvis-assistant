@@ -90,14 +90,14 @@ pub(crate) const SETTINGS: &[Setting] = &[
     direct(
         "voiceFr",
         Target::Core("/voices/fr"),
-        "a voice id",
+        "a voice id, or null for the default",
         "voix française",
         "French voice",
     ),
     direct(
         "voiceEn",
         Target::Core("/voices/en"),
-        "a voice id",
+        "a voice id, or null for the default",
         "voix anglaise",
         "English voice",
     ),

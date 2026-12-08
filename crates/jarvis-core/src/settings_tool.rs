@@ -108,7 +108,8 @@ fn check_core(pointer: &str, value: &Value) -> Result<(), serde_json::Error> {
 }
 
 /// `settings` with the field at `pointer` (`/language`, `/voices/fr`) set to
-/// `value`.
+/// `value`. A `null` voice removes the choice: the language's first voice
+/// speaks again.
 ///
 /// # Errors
 ///
@@ -122,7 +123,11 @@ pub(crate) fn with_core(
     match pointer.rsplit_once('/') {
         Some((parent, field)) => {
             if let Some(Value::Object(fields)) = json.pointer_mut(parent) {
-                fields.insert(field.to_owned(), value.clone());
+                if parent == "/voices" && value.is_null() {
+                    fields.remove(field);
+                } else {
+                    fields.insert(field.to_owned(), value.clone());
+                }
             }
         }
         None => return Ok(settings.clone()),
@@ -136,6 +141,11 @@ pub(crate) fn is_settings_tool(call: &ToolCall) -> bool {
         && (call.tool == SETTINGS_GET || call.tool == SETTINGS_SET)
 }
 
+/// Whether `call` is the core's `settings.set`.
+pub(crate) fn is_set(call: &ToolCall) -> bool {
+    call.plugin_id.as_str() == CORE_PLUGIN && call.tool == SETTINGS_SET
+}
+
 /// Whether the user must approve `call` on a card, this time: a
 /// `settings.set` of a setting about privacy or data sent online. `false`
 /// for any other call.
@@ -144,7 +154,7 @@ pub(crate) fn is_settings_tool(call: &ToolCall) -> bool {
 ///
 /// Why a `settings.set` is refused outright ([`change`]).
 pub(crate) fn needs_card(call: &ToolCall) -> Result<bool, String> {
-    if call.plugin_id.as_str() != CORE_PLUGIN || call.tool != SETTINGS_SET {
+    if !is_set(call) {
         return Ok(false);
     }
     change(&call.arguments).map(|change| change.setting.needs_card)

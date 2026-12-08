@@ -8,7 +8,8 @@ use std::sync::{Arc, Weak};
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    Command, CommandOutcome, Event, Lang, ModelProfileId, NoticeLevel, Theme, TurnId, TurnStatus,
+    CommandOutcome, Event, EventEnvelope, Lang, ModelProfileId, NoticeLevel, Theme, TurnId,
+    TurnStatus,
 };
 use serde_json::{Map, Value, json};
 use tokio::sync::broadcast::{self, error::RecvError};
@@ -65,6 +66,10 @@ impl Orchestrator {
     /// Switches the profile once `turn_id` has answered: a switch restarts
     /// the model, which still has this answer to give. An answer that does
     /// not end normally (interrupted, failed) leaves the profile.
+    ///
+    /// Not through `profile.select`, which first stops what runs and what is
+    /// being said: here the answer is still sounding, and a request made
+    /// meanwhile is let finish too.
     fn switch_after(
         self: Arc<Self>,
         turn_id: TurnId,
@@ -73,22 +78,43 @@ impl Orchestrator {
     ) {
         // Subscribed while the turn waits for this call: its end cannot be
         // missed.
-        let events = self.bus.subscribe();
+        let mut events = self.bus.subscribe();
         let task = async move {
-            if ended(events, &turn_id).await != Some(TurnStatus::Done) {
+            if ended(&mut events, &turn_id).await != Some(TurnStatus::Done) {
                 tracing::info!("the answer did not end: the profile stays");
                 return;
             }
             let before = self.value_of(setting);
-            let after = json!(profile);
-            match self.try_handle(Command::ProfileSelect { profile }).await {
-                Ok(CommandOutcome::Rejected { error }) => {
+            let mut waited = turn_id;
+            loop {
+                // Held until the switch is accepted, so no turn starts on a
+                // model about to stop.
+                let running = self.running.lock().await;
+                let next = running
+                    .as_ref()
+                    .filter(|next| next.is_live() && next.turn_id != waited)
+                    .map(|next| next.turn_id.clone());
+                if let Some(next) = next {
+                    drop(running);
+                    waited = next;
+                    if ended(&mut events, &waited).await.is_none() {
+                        return;
+                    }
+                    continue;
+                }
+                if let Err(error) = self.profiles.select(&profile).await {
                     tracing::warn!(%error, "the profile did not change");
                     let lang = self.settings().language;
                     self.bus
                         .notify(NoticeLevel::Warning, profile_refused(lang), Delivery::Shown);
+                    return;
                 }
-                _ => self.tell_changed(setting, &before, &after),
+                break;
+            }
+            // Said once the new model runs; a switch that fails is told by
+            // the profiles themselves.
+            if switched(&mut events, &profile).await {
+                self.tell_changed(setting, &before, &json!(profile));
             }
         };
         tokio::spawn(task.in_current_span());
@@ -97,7 +123,7 @@ impl Orchestrator {
 
 /// How `turn_id` ended; `None` when its end was not seen.
 async fn ended(
-    mut events: broadcast::Receiver<jarvis_protocol::EventEnvelope>,
+    events: &mut broadcast::Receiver<EventEnvelope>,
     turn_id: &TurnId,
 ) -> Option<TurnStatus> {
     loop {
@@ -109,6 +135,22 @@ async fn ended(
             }
             Ok(_) => {}
             Err(RecvError::Lagged(_) | RecvError::Closed) => return None,
+        }
+    }
+}
+
+/// Whether the switch to `profile` happened: `profile.changed`, or the
+/// profiles' error notice when it did not.
+async fn switched(
+    events: &mut broadcast::Receiver<EventEnvelope>,
+    profile: &ModelProfileId,
+) -> bool {
+    loop {
+        match events.recv().await.map(|envelope| envelope.event) {
+            Ok(Event::ProfileChanged { profile: now }) => return &now == profile,
+            Ok(Event::Notice { notice }) if notice.level == NoticeLevel::Error => return false,
+            Ok(_) | Err(RecvError::Lagged(_)) => {}
+            Err(RecvError::Closed) => return false,
         }
     }
 }
@@ -131,11 +173,12 @@ impl SettingsControl for Orchestrator {
             .into_iter()
             .map(|device| json!({ "id": device.id, "name": device.name }))
             .collect();
+        // Unreadable voices are said so, never shown as « no voice ».
         let voices = match self.voice.voices().await {
-            Ok(voices) => voices,
+            Ok(voices) => json!(voices),
             Err(error) => {
                 tracing::warn!(%error, "cannot list the voices");
-                Vec::new()
+                json!({ "error": "the voices cannot be read" })
             }
         };
         let profiles: Vec<ModelProfileId> = self

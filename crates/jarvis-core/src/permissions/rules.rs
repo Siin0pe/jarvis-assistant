@@ -7,6 +7,8 @@ use globset::{GlobBuilder, GlobMatcher};
 use jarvis_protocol::{Decision, PermissionReason, PermissionRule, ToolCall, ToolPolicy};
 use unicode_normalization::{UnicodeNormalization, is_nfc};
 
+use crate::settings_tool;
+
 /// The rules of the settings, each glob compiled once, when the settings
 /// change: matching a call compiles nothing.
 #[derive(Debug, Clone, Default)]
@@ -110,12 +112,14 @@ fn spelling<'a>(rule: &PermissionRule, text: &'a str) -> Cow<'a, str> {
 /// path argument, else its `confirmWhen` argument, when that value is a
 /// string (ADR-0007, ADR-0028). `None` when the tool names no such argument,
 /// and for a system command: the answer then counts once, never for the
-/// whole tool. For a tool asked only by the validation mode, the whole tool.
+/// whole tool. For a tool asked only by the validation mode, the whole tool,
+/// except `settings.set`, which keeps one setting (JAR-192): « toujours »
+/// for the theme must not allow the microphone or the shortcuts.
 pub(super) fn always_allow(call: &ToolCall, policy: &ToolPolicy) -> Option<PermissionRule> {
     if policy.confirm == Some(PermissionReason::SystemCommand) {
         return None;
     }
-    if policy.confirm.is_none() {
+    if policy.confirm.is_none() && !settings_tool::is_set(call) {
         return Some(PermissionRule {
             tool: call.tool.clone(),
             argument: None,

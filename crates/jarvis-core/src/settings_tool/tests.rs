@@ -83,6 +83,11 @@ fn a_value_is_read_by_the_settings_own_type() {
     );
     ok("inputDevice", Value::Null);
     ok("voiceFr", json!("estelle"));
+    // The undo of a first choice: back to no choice.
+    ok("voiceFr", Value::Null);
+    let chosen = with_core(&CoreSettings::default(), "/voices/fr", &json!("estelle")).unwrap();
+    let undone = with_core(&chosen, "/voices/fr", &Value::Null).unwrap();
+    assert_eq!(undone.voices, CoreSettings::default().voices);
     ok("quietHours", json!({ "startMin": 1320, "endMin": 420 }));
 
     for (key, value) in [
