@@ -20,6 +20,12 @@ pub(super) enum Confirmation {
     /// A typed « oui » or « non » while a turn runs with no card open
     /// (JAR-141): the turn goes on.
     NoCardOpen,
+    /// « nouvelle conversation »: a new session opened (JAR-191).
+    NewConversation,
+    /// « coupe ta voix »: the answers are only shown.
+    VoiceOff,
+    /// « reparle »: the answers are spoken again.
+    VoiceOn,
 }
 
 impl Confirmation {
@@ -44,6 +50,12 @@ impl Confirmation {
             (Self::NoCardOpen, Lang::En) => {
                 "No question is waiting for an answer: I'm carrying on."
             }
+            (Self::NewConversation, Lang::Fr) => "Nouvelle conversation.",
+            (Self::NewConversation, Lang::En) => "New conversation.",
+            (Self::VoiceOff, Lang::Fr) => "Ma voix est coupée : je réponds par écrit.",
+            (Self::VoiceOff, Lang::En) => "My voice is off: I'll answer in writing.",
+            (Self::VoiceOn, Lang::Fr) => "Ma voix est rallumée.",
+            (Self::VoiceOn, Lang::En) => "My voice is back on.",
         }
     }
 }

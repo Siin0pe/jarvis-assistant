@@ -5,7 +5,9 @@
 //! « stop » cuts the voice and the turn (EF-05); « pause » pauses listening
 //! (EF-26); « au revoir » ends the conversation (EF-27); « répète » says the
 //! last answer again; « plus court » starts a turn that asks the model for a
-//! shorter version of it; « oui » and « non » answer the card the running
+//! shorter version of it; « nouvelle conversation » closes the session and
+//! goes on listening; « coupe ta voix » and « reparle » are `voice.output`
+//! (JAR-191); « oui » and « non » answer the card the running
 //! turn waits on (ADR-0010), for the calls exactly as the card shows them;
 //! a « oui » to a card that names untrusted sources is asked on screen
 //! (ADR-0030).
@@ -106,8 +108,32 @@ impl Orchestrator {
             // The conversation stays open; the next request needs
             // « Jarvis » (JAR-107).
             DirectCommand::CloseFollowUp => self.listen.close_window(),
+            DirectCommand::NewConversation => {
+                self.close_session().await;
+                // Listening goes on (JAR-191): the confirmation is an
+                // answer, so the first request needs no « Jarvis ».
+                self.listen.open_follow_up();
+                self.confirm(Confirmation::NewConversation, lang);
+            }
+            DirectCommand::MuteVoice => self.switch_voice(false, lang).await,
+            DirectCommand::UnmuteVoice => self.switch_voice(true, lang).await,
         }
         Handled::Here
+    }
+
+    /// « coupe ta voix » and « reparle »: `voice.output`, confirmed once
+    /// the voice follows and before the disk records it. The running turn
+    /// goes on.
+    async fn switch_voice(&self, enabled: bool, lang: Lang) {
+        self.apply_voice_output(enabled).await;
+        self.listen.on_activity();
+        let confirmation = if enabled {
+            Confirmation::VoiceOn
+        } else {
+            Confirmation::VoiceOff
+        };
+        self.confirm(confirmation, lang);
+        self.record_voice_output().await;
     }
 
     /// A typed « oui » or « non » (`turn.submit`) while a turn runs: it

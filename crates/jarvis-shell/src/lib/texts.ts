@@ -486,7 +486,7 @@ export const texts = {
   voice: {
     title: "Voix",
     wakeWord: "Réveiller Jarvis en disant son nom",
-    voiceOutput: "Répondre à voix haute",
+    voiceOutput: "Réponses à voix haute",
     sensitivity: "Sensibilité du réveil",
     /**
      * The slider's value for a screen reader: the core's own setting, 0 to

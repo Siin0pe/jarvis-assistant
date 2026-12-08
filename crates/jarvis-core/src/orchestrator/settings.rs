@@ -180,6 +180,14 @@ impl Orchestrator {
     /// it (§6.1: speech stops within 100 ms). It stands whatever happens to
     /// the file: a failed record is logged and shown as a notice.
     pub async fn set_voice_output(&self, enabled: bool) {
+        self.apply_voice_output(enabled).await;
+        self.record_voice_output().await;
+    }
+
+    /// The part of [`set_voice_output`](Self::set_voice_output) that takes
+    /// effect at once, without the disk: the caller records after it
+    /// ([`record_voice_output`](Self::record_voice_output)).
+    pub(super) async fn apply_voice_output(&self, enabled: bool) {
         let Ok(_) = self.change_settings(|in_use| {
             self.bus.publish(None, Event::VoiceOutput { enabled });
             // The same value again changes no setting: no new revision,
@@ -191,14 +199,13 @@ impl Orchestrator {
         if !enabled {
             self.voice.stop().await;
         }
-        self.record_voice_output().await;
     }
 
     /// Records the voice output in use. One record at a time, each saving
     /// the value in use when it starts: whatever order the changes came in,
     /// the last record saves the last value, and the file never ends on an
     /// older one.
-    async fn record_voice_output(&self) {
+    pub(super) async fn record_voice_output(&self) {
         let _one_at_a_time = self.settings_write.lock().await;
         let (enabled, language) = {
             let shared = self.shared.lock();

@@ -238,6 +238,13 @@ impl ListenController {
         }
     }
 
+    /// Jarvis answered a command without a turn (« nouvelle conversation »,
+    /// JAR-191): in a conversation, a follow-up window opens, as after any
+    /// answer.
+    pub fn open_follow_up(&self) {
+        self.answered();
+    }
+
     /// Closes the listening window (« merci », « c'est bon »): the
     /// conversation stays open, and the next request needs « Jarvis ».
     pub fn close_window(&self) {
