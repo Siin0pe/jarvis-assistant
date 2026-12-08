@@ -29,14 +29,11 @@ use crate::HudPresence;
 use crate::tray::Tray;
 
 mod hidden;
+mod names;
 mod placement;
 
 pub(crate) use hidden::{must_show, open_hidden};
-
-/// The main window's label.
-pub(crate) const MAIN_WINDOW: &str = "main";
-/// The reduced window's label.
-pub(crate) const ORB_WINDOW: &str = "orb";
+pub(crate) use names::{MAIN_WINDOW, ORB_WINDOW, WayBack};
 
 /// Moves the orb's window to its place ([`placement::place`]).
 pub(crate) fn place_orb<R: Runtime>(app: &AppHandle<R>) {
@@ -176,15 +173,6 @@ pub(crate) enum Closing {
     Requested,
     /// It is gone.
     Destroyed,
-}
-
-/// How a hidden Jarvis is brought back.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum WayBack {
-    /// By its icon in the notification area.
-    Tray,
-    /// By nothing: the icon could not be installed.
-    None,
 }
 
 /// What `closing` the window `label` asks of the shell.

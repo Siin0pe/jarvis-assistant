@@ -1,4 +1,4 @@
-//! [`LoginItem`](super::LoginItem) over `auto-launch` (the crate under
+//! [`LoginItem`](super::ports::LoginItem) over `auto-launch` (the crate under
 //! `tauri-plugin-autostart`, which does not let the Windows entry be limited
 //! to the user, ADR-0050):
 //!
@@ -14,7 +14,7 @@ use std::path::PathBuf;
 use anyhow::Context as _;
 use auto_launch::{AutoLaunch, AutoLaunchBuilder, WindowsEnableMode};
 
-use super::{HIDDEN_ARG, LoginItem};
+use super::ports::{HIDDEN_ARG, LoginItem};
 
 /// The name of the entry.
 const APP_NAME: &str = "Jarvis";

@@ -4,7 +4,7 @@
 //! [`super::bring_back`] and the HUD's switch fill the screen when it comes
 //! back.
 
-use super::{MAIN_WINDOW, WayBack};
+use super::names::{MAIN_WINDOW, WayBack};
 
 /// Makes `config`'s main window start hidden, without the focus.
 pub(crate) fn open_hidden(config: &mut tauri::Config) {
@@ -26,7 +26,7 @@ pub(crate) fn must_show(hidden: bool, way_back: WayBack) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hud_windows::ORB_WINDOW;
+    use crate::hud_windows::names::ORB_WINDOW;
 
     fn config(text: &str) -> tauri::Config {
         serde_json::from_str(text).unwrap()
