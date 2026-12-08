@@ -69,5 +69,10 @@ tracing-subscriber = { workspace = true, features = ["env-filter"] }
 known-folders.workspace = true
 rfd = { version = "0.18", default-features = false }
 
+[target.'cfg(any(windows, target_os = "linux"))'.dependencies]
+# The graphics card's memory and load (JAR-166): NVML is loaded from the
+# driver at run time, so a machine without an NVIDIA card only gets `None`.
+nvml-wrapper.workspace = true
+
 [lints]
 workspace = true

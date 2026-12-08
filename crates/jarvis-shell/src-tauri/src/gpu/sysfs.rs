@@ -1,0 +1,159 @@
+//! AMD's counters on Linux (JAR-166): the graphics card's memory and load,
+//! read from `/sys/class/drm/card*/device/`.
+//!
+//! `mem_info_vram_used` and `mem_info_vram_total` hold bytes;
+//! `gpu_busy_percent` holds the load, 0 to 100. A file the driver does not
+//! give, or a value that is not a number, leaves that value `None`: the
+//! reading never makes up a zero.
+
+use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
+
+use jarvis_protocol::GpuSample;
+
+/// The card's used video memory.
+const VRAM_USED: &str = "mem_info_vram_used";
+/// The card's video memory.
+const VRAM_TOTAL: &str = "mem_info_vram_total";
+/// The card's load, 0 to 100.
+const BUSY_PERCENT: &str = "gpu_busy_percent";
+/// Bytes in a MiB.
+const BYTES_PER_MIB: u64 = 1024 * 1024;
+
+/// The values of the first card under `drm` that gives any, or all `None`.
+pub(crate) fn sample(drm: &Path) -> GpuSample {
+    for folder in cards(drm) {
+        let sample = card(&folder);
+        if sample != GpuSample::default() {
+            return sample;
+        }
+    }
+    GpuSample::default()
+}
+
+/// The card folders under `drm`, ignoring connectors such as `card0-DP-1`.
+fn cards(drm: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(drm) else {
+        return Vec::new();
+    };
+    let mut cards: Vec<PathBuf> = entries
+        .filter_map(Result::ok)
+        .filter(|entry| is_card(&entry.file_name()))
+        .map(|entry| entry.path())
+        .collect();
+    cards.sort();
+    cards
+}
+
+/// Whether `name` is `card` followed by a number.
+fn is_card(name: &OsStr) -> bool {
+    name.to_str()
+        .and_then(|name| name.strip_prefix("card"))
+        .is_some_and(|number| {
+            !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit())
+        })
+}
+
+/// One card's values, from its `device` folder.
+fn card(path: &Path) -> GpuSample {
+    let device = path.join("device");
+    GpuSample {
+        vram_used_mib: read_mib(&device.join(VRAM_USED)),
+        vram_total_mib: read_mib(&device.join(VRAM_TOTAL)),
+        gpu_percent: read_percent(&device.join(BUSY_PERCENT)),
+    }
+}
+
+/// A byte count as MiB; a value too large for the protocol's `u32` stays
+/// unknown.
+fn read_mib(path: &Path) -> Option<u32> {
+    u32::try_from(read_number(path)? / BYTES_PER_MIB).ok()
+}
+
+/// A load, 0 to 100. A number past 100 is garbage from the driver, not a
+/// load.
+fn read_percent(path: &Path) -> Option<f32> {
+    u8::try_from(read_number(path)?)
+        .ok()
+        .filter(|value| *value <= 100)
+        .map(f32::from)
+}
+
+/// The whole file as one number, or `None` when it is missing or not one.
+fn read_number(path: &Path) -> Option<u64> {
+    let text = std::fs::read_to_string(path).ok()?;
+    text.trim().parse().ok()
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, reason = "test setup outside #[test] functions")]
+
+    use std::fs;
+
+    use super::*;
+    use tempfile::tempdir;
+
+    /// Writes `name`'s content under `drm/card0/device/`.
+    fn write(drm: &Path, name: &str, value: &str) {
+        let device = drm.join("card0").join("device");
+        fs::create_dir_all(&device).unwrap();
+        fs::write(device.join(name), value).unwrap();
+    }
+
+    #[test]
+    fn a_cards_files_are_read_in_mib_and_percent() {
+        let drm = tempdir().unwrap();
+        write(drm.path(), VRAM_USED, "2147483648\n");
+        write(drm.path(), VRAM_TOTAL, "8589934592\n");
+        write(drm.path(), BUSY_PERCENT, "37\n");
+        assert_eq!(
+            sample(drm.path()),
+            GpuSample {
+                vram_used_mib: Some(2_048),
+                vram_total_mib: Some(8_192),
+                gpu_percent: Some(37.0),
+            }
+        );
+    }
+
+    #[test]
+    fn a_missing_file_leaves_its_value_unknown() {
+        let drm = tempdir().unwrap();
+        write(drm.path(), VRAM_USED, "1073741824\n");
+        write(drm.path(), VRAM_TOTAL, "4294967296\n");
+        assert_eq!(
+            sample(drm.path()),
+            GpuSample {
+                vram_used_mib: Some(1_024),
+                vram_total_mib: Some(4_096),
+                gpu_percent: None,
+            }
+        );
+    }
+
+    #[test]
+    fn a_garbage_value_leaves_its_value_unknown() {
+        let drm = tempdir().unwrap();
+        write(drm.path(), VRAM_USED, "not a number\n");
+        write(drm.path(), VRAM_TOTAL, "4294967296\n");
+        write(drm.path(), BUSY_PERCENT, "101\n");
+        assert_eq!(
+            sample(drm.path()),
+            GpuSample {
+                vram_used_mib: None,
+                vram_total_mib: Some(4_096),
+                gpu_percent: None,
+            }
+        );
+    }
+
+    #[test]
+    fn a_card_that_gives_nothing_reads_no_value() {
+        let drm = tempdir().unwrap();
+        fs::create_dir_all(drm.path().join("card0").join("device")).unwrap();
+        // A connector is not a card.
+        fs::create_dir_all(drm.path().join("card0-DP-1")).unwrap();
+        assert_eq!(sample(drm.path()), GpuSample::default());
+    }
+}
