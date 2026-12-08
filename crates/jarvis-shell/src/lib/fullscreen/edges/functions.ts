@@ -1,4 +1,4 @@
-// The full screen's function chips and what its tagline says (JAR-145).
+// The full screen's function chips (JAR-145).
 // The chips come from the plugins the core lists (`plugin.list`, JAR-7):
 // none is made up here. A core that lists no plugin gives no chip; the
 // settings and the history are icons in the header's corner (JAR-194).
@@ -53,21 +53,6 @@ export function activeFunction(turn: TurnView | null): PluginId | null {
 /** The ids `plugin.state` named that `plugin.list` did not give: a plugin started since. */
 export function unlisted(plugins: PluginInfo[], states: Record<PluginId, PluginState>): PluginId[] {
   return Object.keys(states).filter((id) => !plugins.some((p) => p.manifest.plugin.id === id));
-}
-
-/**
- * The names of the usable plugins allowed to reach the Internet: what may
- * leave the computer. The tagline names them, so « rien ne quitte cet
- * ordinateur » is said only when it is true. `null` when Jarvis cannot tell:
- * the list is unknown (`plugins` is `null`), or a plugin it does not list
- * runs. A security claim fails closed on what it did not see.
- */
-export function reachingOut(plugins: PluginInfo[] | null, states: Record<PluginId, PluginState>): string[] | null {
-  if (plugins === null) return null;
-  if (unlisted(plugins, states).some((id) => usable(states[id]))) return null;
-  return plugins
-    .filter((p) => usable(stateOf(p, states)) && p.manifest.plugin.permissions.includes("network"))
-    .map((p) => p.manifest.plugin.name);
 }
 
 /**

@@ -96,9 +96,12 @@ mod tests {
     async fn an_nvml_that_did_not_start_gives_no_value_every_time() {
         // What a machine without an NVIDIA card ends with: the load failed,
         // and no later reading asks the driver again.
+        // `new_with` takes the cell's value as an `Option`: `None` would leave
+        // the cell empty, and a machine with an NVIDIA card would load NVML.
         let probe = NvmlProbe {
-            nvml: OnceCell::new_with(None),
+            nvml: OnceCell::new_with(Some(None)),
         };
+        assert!(probe.nvml.initialized());
         assert_eq!(probe.sample().await, None);
         assert_eq!(probe.sample().await, None);
     }

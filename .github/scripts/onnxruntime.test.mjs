@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -149,6 +149,8 @@ test("extracts every file of the archive and checks it, once", async () => {
       assert.equal(await readFile(join(folder, file.name), "utf8"), CONTENTS[file.name], file.name);
     }
     assert.equal(server.hits(), 1);
+    // Neither the archive nor what it was extracted into stays.
+    assert.deepEqual((await readdir(folder)).sort(), release.files.map((file) => file.name).sort());
     // A cached folder is kept: nothing downloads again.
     await fetchFiles(folder, release);
     assert.equal(server.hits(), 1);

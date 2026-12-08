@@ -10,6 +10,15 @@ body,
   height: 100%;
 }
 
+/* A window of Jarvis never scrolls as a document: each screen scrolls in
+   its own frame. Something past a screen's 100 % (JAR-221: a hidden status
+   line after the full screen) would otherwise put a scroll bar on the
+   right. */
+html,
+body {
+  overflow: hidden;
+}
+
 body {
   font-family: var(--font-sans);
   font-size: var(--text-body);
@@ -104,8 +113,12 @@ a:hover {
 }
 
 /* Read by a screen reader, not shown. */
+/* Pinned to the top left: left at its place in the flow, a hidden line
+   after a screen of 100 % sat under it and stretched the page (JAR-221). */
 .visually-hidden {
   position: absolute;
+  top: 0;
+  left: 0;
   width: 1px;
   height: 1px;
   overflow: hidden;
