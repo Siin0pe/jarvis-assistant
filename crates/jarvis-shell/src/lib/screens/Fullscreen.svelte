@@ -226,7 +226,8 @@
   }
 
   /* The chips `CHIPS_FROM_BOTTOM` above the bottom whatever the window's
-     height, so the answer's three lines never reach the footer (JAR-221). */
+     height, so the request's box and the answer's, each of a fixed number
+     of lines, never reach the footer (JAR-221, JAR-237). */
   .bottom {
     position: absolute;
     left: max(var(--space-56), calc(50% - 420px));
