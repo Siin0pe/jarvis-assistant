@@ -60,7 +60,9 @@ pub trait Profiles: Send + Sync {
 
     /// Switches to `profile`. The orchestrator has checked the name, then
     /// interrupted the running turn. Returns once the switch is accepted:
-    /// `profile.changed` or a notice follows on the bus.
+    /// `profile.changed` or a notice follows on the bus. The active profile
+    /// starts its server again when it is `down`, and changes nothing
+    /// otherwise (JAR-202).
     ///
     /// # Errors
     ///
