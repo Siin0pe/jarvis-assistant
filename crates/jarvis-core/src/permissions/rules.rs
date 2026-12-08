@@ -5,6 +5,7 @@ use std::borrow::Cow;
 
 use globset::{GlobBuilder, GlobMatcher};
 use jarvis_protocol::{Decision, PermissionRule, ToolCall, ToolPolicy};
+use serde_json::Value;
 use unicode_normalization::{UnicodeNormalization, is_nfc};
 
 /// The rules of the settings, each glob compiled once, when the settings
@@ -85,7 +86,8 @@ fn matcher(rule: &PermissionRule) -> Result<Option<GlobMatcher>, String> {
 }
 
 /// Whether `rule` applies to `call`: same tool, and the argument it names,
-/// a string, matches its glob.
+/// if it names one, as [`applies_to`] reads it. An argument the call leaves
+/// out holds nothing a rule applies to.
 fn matches(rule: &PermissionRule, glob: Option<&GlobMatcher>, call: &ToolCall) -> bool {
     if rule.tool != call.tool {
         return false;
@@ -95,10 +97,28 @@ fn matches(rule: &PermissionRule, glob: Option<&GlobMatcher>, call: &ToolCall) -
         (Some(argument), Some(glob)) => call
             .arguments
             .pointer(argument)
-            .and_then(|value| value.as_str())
-            .is_some_and(|value| glob.is_match(spelling(rule, value).as_ref())),
+            .is_some_and(|value| applies_to(rule, glob, value)),
         // Never compiled: an incomplete rule is refused before.
         _ => false,
+    }
+}
+
+/// Whether `rule`, of glob `glob`, applies to the argument `value`. An
+/// `allow` rule applies to a string its glob matches, and to nothing else. A
+/// `deny` rule fails closed (JAR-215, ADR-0058): it also reads a list element
+/// by element, and applies unless everything it reads is a string its glob
+/// does not match.
+fn applies_to(rule: &PermissionRule, glob: &GlobMatcher, value: &Value) -> bool {
+    let named = |text: &str| glob.is_match(spelling(rule, text).as_ref());
+    if rule.effect != Decision::Deny {
+        return value.as_str().is_some_and(named);
+    }
+    // A number, a bool, `null`, an object or a list in a list: not a string,
+    // so never read as one the rule does not name.
+    let denied = |value: &Value| value.as_str().is_none_or(named);
+    match value {
+        Value::Array(items) => items.iter().any(denied),
+        value => denied(value),
     }
 }
 
@@ -279,18 +299,77 @@ pub(super) mod tests {
         assert!(Rules::default().push(incomplete).is_err());
     }
 
+    /// A rule on the recipients of a mail, denying or allowing one domain.
+    fn on_recipients(effect: Decision) -> [PermissionRule; 1] {
+        [rule("mail.send", Some("/to"), Some("*@x.fr"), effect)]
+    }
+
+    fn send(to: &Value) -> ToolCall {
+        call("mail.send", json!({ "to": to }))
+    }
+
     #[test]
-    fn a_pattern_rule_matches_only_a_string_argument() {
-        let rules = [rule(
-            "files.delete",
-            Some("/path"),
-            Some("/home/me/*"),
-            Decision::Allow,
-        )];
-        let number = call("files.delete", json!({ "path": 3 }));
-        let array = call("files.delete", json!({ "path": ["/home/me/a.txt"] }));
-        assert_eq!(effect(&rules, &number), None);
-        assert_eq!(effect(&rules, &array), None);
+    fn a_deny_rule_reads_each_element_of_a_list() {
+        let deny = on_recipients(Decision::Deny);
+        for to in [
+            json!(["a@x.fr"]),
+            json!(["b@y.fr", "a@x.fr"]),
+            json!(["a@x.fr", "b@y.fr"]),
+            // Compared as a single string is: whatever its case.
+            json!(["b@y.fr", "A@X.FR"]),
+        ] {
+            assert_eq!(effect(&deny, &send(&to)), Some(Decision::Deny), "{to}");
+        }
+        for to in [json!(["b@y.fr", "c@z.fr"]), json!([])] {
+            assert_eq!(effect(&deny, &send(&to)), None, "{to}");
+        }
+    }
+
+    #[test]
+    fn a_deny_rule_refuses_a_value_it_cannot_read() {
+        let deny = on_recipients(Decision::Deny);
+        for to in [
+            json!(3),
+            json!(true),
+            json!(null),
+            json!({ "address": "b@y.fr" }),
+            json!(["b@y.fr", 3]),
+            json!(["b@y.fr", false]),
+            json!([null]),
+            json!([{ "address": "b@y.fr" }]),
+            // A list in a list is not an element the rule reads.
+            json!([["b@y.fr"]]),
+        ] {
+            assert_eq!(effect(&deny, &send(&to)), Some(Decision::Deny), "{to}");
+        }
+        // Another tool is not the rule's, and an argument left out holds
+        // nothing to read.
+        let other = call("mail.draft", json!({ "to": 3 }));
+        assert_eq!(effect(&deny, &other), None);
+        let left_out = call("mail.send", json!({ "body": "Bonjour" }));
+        assert_eq!(effect(&deny, &left_out), None);
+    }
+
+    #[test]
+    fn an_allow_rule_matches_only_a_string_argument() {
+        let allow = on_recipients(Decision::Allow);
+        assert_eq!(
+            effect(&allow, &send(&json!("a@x.fr"))),
+            Some(Decision::Allow)
+        );
+        for to in [
+            json!(3),
+            json!(true),
+            json!(null),
+            json!({ "address": "a@x.fr" }),
+            json!([]),
+            json!(["a@x.fr"]),
+            json!(["a@x.fr", "b@y.fr"]),
+            json!(["b@y.fr", "a@x.fr"]),
+            json!(["a@x.fr", 3]),
+        ] {
+            assert_eq!(effect(&allow, &send(&to)), None, "{to}");
+        }
     }
 
     #[test]
