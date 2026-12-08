@@ -2,8 +2,6 @@
 //! loads it (JAR-178, JAR-218): a stand-in library, built here, that only
 //! reports its version, as Windows ML's 1.17 does.
 
-#![allow(clippy::unwrap_used, reason = "the helpers of an integration test")]
-
 use std::process::Command;
 
 use jarvis_voice::{OpenWakeWord, WakeError, WakeWordFiles, onnx_runtime_library};
@@ -37,11 +35,20 @@ pub extern "system" fn OrtGetApiBase() -> *const ApiBase {
 
 #[test]
 fn an_old_onnx_runtime_is_refused_when_the_wake_word_loads_it() {
-    // The variable would win over the folder given below.
-    assert!(
-        std::env::var_os("ORT_DYLIB_PATH").is_none(),
-        "unset ORT_DYLIB_PATH to run this test"
-    );
+    // A developer's `ORT_DYLIB_PATH` (docs/setup.md) would win over the folder
+    // given below: the test then runs again in a process without it.
+    if std::env::var_os("ORT_DYLIB_PATH").is_some() {
+        let again = Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "an_old_onnx_runtime_is_refused_when_the_wake_word_loads_it",
+            ])
+            .env_remove("ORT_DYLIB_PATH")
+            .status()
+            .unwrap();
+        assert!(again.success(), "{again}");
+        return;
+    }
     let folder = tempfile::tempdir().unwrap();
     let source = folder.path().join("old_runtime.rs");
     std::fs::write(&source, OLD_RUNTIME).unwrap();
