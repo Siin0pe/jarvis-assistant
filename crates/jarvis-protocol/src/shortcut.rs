@@ -115,3 +115,45 @@ pub struct ShortcutStatus {
     /// Whether it works.
     pub state: ShortcutState,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_shortcut_reads_and_sets_each_action() {
+        let defaults = Shortcuts::default();
+        let mut shortcuts = Shortcuts::default();
+        for action in ShortcutAction::ALL {
+            assert_eq!(shortcuts.keys(action), defaults.keys(action));
+        }
+        for (action, keys) in [
+            (ShortcutAction::Wake, "a"),
+            (ShortcutAction::Pause, "b"),
+            (ShortcutAction::Stop, "c"),
+        ] {
+            shortcuts.set(action, keys.to_owned());
+            assert_eq!(shortcuts.keys(action), keys);
+        }
+        assert_eq!(shortcuts.wake, "a");
+        assert_eq!(shortcuts.pause, "b");
+        assert_eq!(shortcuts.stop, "c");
+    }
+
+    #[test]
+    fn the_actions_keep_the_settings_order_and_names() {
+        assert_eq!(
+            ShortcutAction::ALL,
+            [
+                ShortcutAction::Wake,
+                ShortcutAction::Pause,
+                ShortcutAction::Stop
+            ]
+        );
+        let mut names = Vec::new();
+        for action in ShortcutAction::ALL {
+            names.push(action.as_str());
+        }
+        assert_eq!(names, ["wake", "pause", "stop"]);
+    }
+}

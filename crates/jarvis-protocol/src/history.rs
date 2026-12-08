@@ -176,4 +176,43 @@ mod tests {
             assert!(serde_json::from_str::<PageSize>(wrong).is_err(), "{wrong}");
         }
     }
+
+    #[test]
+    fn a_cursor_continues_after_its_session() {
+        let session = SessionSummary {
+            id: SessionId::new("s1"),
+            preview: "une demande".into(),
+            turn_count: 2,
+            created_at_ms: 10,
+            updated_at_ms: 20,
+        };
+        assert_eq!(
+            HistoryCursor::after(&session),
+            HistoryCursor {
+                updated_at_ms: 20,
+                session_id: SessionId::new("s1"),
+            }
+        );
+    }
+
+    #[test]
+    fn the_default_history_query_is_the_newest_page() {
+        let query = HistoryQuery::default();
+        assert_eq!(query.query, None);
+        assert_eq!(query.after, None);
+        assert_eq!(query.limit, PageSize::MAX);
+        assert_eq!(query.limit.get(), HISTORY_PAGE_MAX);
+    }
+
+    #[test]
+    fn a_page_size_out_of_range_says_its_range() {
+        assert_eq!(
+            PageSize::try_from(0).unwrap_err(),
+            "page size 0 is not 1 to 100"
+        );
+        assert_eq!(
+            PageSize::try_from(HISTORY_PAGE_MAX + 1).unwrap_err(),
+            "page size 101 is not 1 to 100"
+        );
+    }
 }

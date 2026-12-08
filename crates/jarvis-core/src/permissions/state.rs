@@ -25,18 +25,24 @@ pub(super) struct State {
 }
 
 impl State {
-    /// The policy of `call`'s tool: the core's own, the manifest's, or the
-    /// one of a tool no manifest describes.
-    pub(super) fn policy(&self, call: &ToolCall) -> Cow<'_, ToolPolicy> {
+    /// The policy of `call`'s tool: the core's own or the manifest's.
+    /// `None` when no manifest describes it: such a call never runs
+    /// (ADR-0053).
+    pub(super) fn policy(&self, call: &ToolCall) -> Option<Cow<'_, ToolPolicy>> {
         if assess::is_core(call) {
-            return Cow::Owned(assess::core_policy(&call.tool));
+            return Some(Cow::Owned(assess::core_policy(&call.tool)));
         }
         self.policies
             .get(&(call.plugin_id.clone(), call.tool.clone()))
-            .map_or_else(
-                || Cow::Owned(assess::unknown_policy(&call.tool)),
-                Cow::Borrowed,
-            )
+            .map(Cow::Borrowed)
+    }
+
+    /// Whether `call`'s result is text from outside (ADR-0030). With no
+    /// policy (a plugin disabled while its call ran), what it returns is not
+    /// known: it is.
+    pub(super) fn untrusted_output(&self, call: &ToolCall) -> bool {
+        self.policy(call)
+            .is_none_or(|policy| policy.untrusted_output)
     }
 }
 
@@ -158,5 +164,12 @@ mod tests {
         let expected = ["/b", "/a", "/b"].map(|folder| FolderKey::new(Path::new(folder)));
         assert_eq!(keys.protected, expected);
         assert_eq!(keys.forbidden, [] as [FolderKey; 0]);
+    }
+
+    #[test]
+    fn a_result_with_no_policy_is_taken_for_text_from_outside() {
+        let state = state();
+        assert!(state.untrusted_output(&call("jarvis.web", "web.fetch")));
+        assert!(!state.untrusted_output(&call(CORE_PLUGIN, "web.fetch")));
     }
 }

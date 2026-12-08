@@ -394,3 +394,44 @@ fn a_share_out_of_range_is_refused() {
         );
     }
 }
+
+#[test]
+fn the_default_settings_are_the_proposed_ones() {
+    let settings = EchoSettings::default();
+    assert!((settings.echo_share - 0.7).abs() < f32::EPSILON);
+    assert_eq!(settings.tail, Duration::from_secs(6));
+    assert_eq!(settings.kept_chars, 600);
+}
+
+#[test]
+fn a_share_of_one_is_allowed_and_needs_every_word() {
+    let now = Instant::now();
+    let filter = speaking(
+        EchoSettings {
+            echo_share: 1.0,
+            ..EchoSettings::default()
+        },
+        En,
+        "alpha bravo charlie",
+        now,
+    );
+    assert_eq!(filter.judge("alpha bravo charlie", En, now), Heard::Echo);
+    assert_eq!(filter.judge("alpha bravo delta", En, now), Heard::User);
+}
+
+#[test]
+fn an_earlier_turn_that_fills_the_kept_characters_exactly_is_kept() {
+    let now = Instant::now();
+    // « alpha » and « bravo » are 10 characters together.
+    let mut filter = speaking(
+        EchoSettings {
+            kept_chars: 10,
+            ..EchoSettings::default()
+        },
+        En,
+        "alpha bravo",
+        now,
+    );
+    filter.said(&turn("b"), "delta echo", En, now);
+    assert_eq!(filter.judge("alpha bravo", En, now), Heard::Echo);
+}

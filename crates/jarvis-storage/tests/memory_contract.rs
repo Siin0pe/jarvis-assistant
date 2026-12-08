@@ -1,0 +1,173 @@
+//! The long-term memory through the public API (JAR-212): the recall's
+//! bound, the atomic batch, the re-remembered item, and the port's errors.
+
+use jarvis_protocol::{
+    MemoryCursor, MemoryId, MemoryItem, MemoryKind, MemoryStore, ModelProfileId, PageSize, Session,
+    SessionId, StoreError,
+};
+use jarvis_storage::{Database, MemoryBank, StorageError};
+
+fn session(id: &str) -> Session {
+    Session {
+        id: SessionId::new(id),
+        turns: Vec::new(),
+        profile: ModelProfileId::new("local"),
+        created_at_ms: 1_000,
+        updated_at_ms: 1_000,
+    }
+}
+
+fn item(id: &str, kind: MemoryKind, content: &str, source: Option<&str>, at: u64) -> MemoryItem {
+    MemoryItem {
+        id: MemoryId::new(id),
+        kind,
+        content: content.into(),
+        source_session: source.map(SessionId::new),
+        created_at_ms: at,
+    }
+}
+
+#[expect(
+    clippy::unwrap_used,
+    reason = "test helper: the size is a constant within range"
+)]
+fn page(size: u32) -> PageSize {
+    PageSize::new(size).unwrap()
+}
+
+#[test]
+fn recall_with_zero_items_is_empty() {
+    let mut db = Database::open_in_memory().unwrap();
+    db.remember(&[item("m1", MemoryKind::Request, "joue du jazz", None, 1)])
+        .unwrap();
+    assert_eq!(db.recall("jazz", 0).unwrap(), []);
+}
+
+#[test]
+fn a_preference_is_listed_as_a_preference() {
+    let mut db = Database::open_in_memory().unwrap();
+    db.remember(&[item("m1", MemoryKind::Preference, "aime le café", None, 1)])
+        .unwrap();
+    let listed = db.list_memory(None, page(10)).unwrap().items;
+    assert_eq!(listed[0].kind, MemoryKind::Preference);
+}
+
+#[test]
+fn a_batch_with_an_impossible_date_is_not_kept_at_all() {
+    // One transaction: the good item must not survive the bad one.
+    let mut db = Database::open_in_memory().unwrap();
+    let batch = [
+        item("m1", MemoryKind::Request, "joue du jazz", None, 1),
+        item("m2", MemoryKind::Request, "aime le café", None, u64::MAX),
+    ];
+
+    assert!(matches!(
+        db.remember(&batch),
+        Err(StorageError::Timestamp(u64::MAX))
+    ));
+    assert_eq!(db.list_memory(None, page(10)).unwrap().total, 0);
+    assert_eq!(db.recall("jazz", 4).unwrap(), []);
+}
+
+#[test]
+fn a_renewed_item_takes_the_new_session_and_date() {
+    let mut db = Database::open_in_memory().unwrap();
+    db.save_session(&session("s1")).unwrap();
+    db.save_session(&session("s2")).unwrap();
+    db.remember(&[item(
+        "m1",
+        MemoryKind::Request,
+        "mets du jazz",
+        Some("s1"),
+        1,
+    )])
+    .unwrap();
+
+    db.remember(&[item(
+        "m2",
+        MemoryKind::Request,
+        "mets du jazz",
+        Some("s2"),
+        5,
+    )])
+    .unwrap();
+    let listed = db.list_memory(None, page(10)).unwrap().items;
+    assert_eq!(
+        listed,
+        [item(
+            "m1",
+            MemoryKind::Request,
+            "mets du jazz",
+            Some("s2"),
+            5
+        )],
+        "kept once, under its identifier, with the new date and session"
+    );
+}
+
+#[test]
+fn a_cursor_above_i64_is_refused_when_listing_the_memory() {
+    let mut db = Database::open_in_memory().unwrap();
+    db.remember(&[item("m1", MemoryKind::Request, "x", None, 1)])
+        .unwrap();
+    let cursor = MemoryCursor {
+        created_at_ms: u64::MAX,
+        id: MemoryId::new("m1"),
+    };
+
+    assert!(matches!(
+        db.list_memory(Some(&cursor), page(10)),
+        Err(StorageError::Timestamp(u64::MAX))
+    ));
+}
+
+#[test]
+fn the_memory_store_opens_the_database_file_it_is_given() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("jarvis.db");
+    let store = MemoryBank::open(&path).unwrap();
+
+    assert!(path.is_file(), "the database was not created at {path:?}");
+    assert_eq!(store.list(None, page(10)).unwrap().total, 0);
+}
+
+#[test]
+fn a_refused_remember_is_a_write_error_through_the_port() {
+    let store = MemoryBank::new(Database::open_in_memory().unwrap());
+    let impossible = item("m1", MemoryKind::Request, "x", None, u64::MAX);
+
+    let Err(StoreError::Write(_)) = store.remember(&[impossible]) else {
+        panic!("expected a write error");
+    };
+}
+
+#[test]
+fn a_memory_page_that_holds_every_item_has_no_next() {
+    let mut db = Database::open_in_memory().unwrap();
+    db.remember(&[
+        item("m1", MemoryKind::Request, "a", None, 1),
+        item("m2", MemoryKind::Request, "b", None, 2),
+    ])
+    .unwrap();
+
+    let listed = db.list_memory(None, page(2)).unwrap();
+    assert_eq!(listed.items.len(), 2);
+    assert_eq!(listed.total, 2);
+    assert_eq!(listed.next, None);
+}
+
+#[test]
+fn recall_of_equally_relevant_items_lists_the_newest_first() {
+    let mut db = Database::open_in_memory().unwrap();
+    // Same length, same word: FTS5's BM25 rates them alike, so the date
+    // decides.
+    db.remember(&[
+        item("old", MemoryKind::Request, "jazz aa", None, 1),
+        item("new", MemoryKind::Request, "jazz bb", None, 5),
+    ])
+    .unwrap();
+
+    let found = db.recall("jazz", 4).unwrap();
+    let ids: Vec<&str> = found.iter().map(|item| item.id.as_str()).collect();
+    assert_eq!(ids, ["new", "old"]);
+}

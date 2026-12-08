@@ -270,4 +270,130 @@ mod tests {
         );
         assert!(std::error::Error::source(&error).is_some());
     }
+
+    fn changed(change: impl Fn(&mut TransducerSettings)) -> TransducerSettings {
+        let mut settings = TransducerSettings::NEMOTRON;
+        change(&mut settings);
+        settings
+    }
+
+    fn refused(settings: &TransducerSettings) -> String {
+        match settings.check() {
+            Err(SttError::InvalidSettings { reason }) => reason.to_owned(),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_thread_count_of_zero_is_refused() {
+        let reason = refused(&changed(|s| s.threads = 0));
+        assert!(reason.contains("threads"), "{reason}");
+    }
+
+    #[test]
+    fn a_zero_end_silence_or_a_zero_silence_without_text_is_refused() {
+        let no_end = refused(&changed(|s| s.end_silence = Duration::ZERO));
+        assert!(no_end.contains("end_silence"), "{no_end}");
+        let no_silence = refused(&changed(|s| s.silence_without_text = Duration::ZERO));
+        assert!(no_silence.contains("silence_without_text"), "{no_silence}");
+    }
+
+    #[test]
+    fn a_max_utterance_not_longer_than_the_end_silence_is_refused() {
+        let end_silence = TransducerSettings::NEMOTRON.end_silence;
+        let reason = refused(&changed(|s| s.max_utterance = end_silence));
+        assert!(reason.contains("max_utterance"), "{reason}");
+    }
+
+    #[test]
+    fn a_replay_longer_than_five_seconds_is_refused() {
+        let longest = REPLAY_MAX + Duration::from_millis(1);
+        let with_text = refused(&changed(|s| s.replay_after_text = longest));
+        assert!(with_text.contains("replay"), "{with_text}");
+        let without_text = refused(&changed(|s| s.replay_without_text = longest));
+        assert!(without_text.contains("replay"), "{without_text}");
+    }
+
+    #[test]
+    fn a_replay_of_exactly_five_seconds_is_allowed() {
+        let settings = changed(|s| {
+            s.replay_after_text = REPLAY_MAX;
+            s.replay_without_text = REPLAY_MAX;
+        });
+        assert!(settings.check().is_ok());
+    }
+
+    #[test]
+    fn a_language_given_to_the_model_is_its_stream_option() {
+        let french = changed(|s| s.lang = Some(Lang::Fr));
+        assert_eq!(french.language_option(), "fr");
+        let english = changed(|s| s.lang = Some(Lang::En));
+        assert_eq!(english.language_option(), "en");
+    }
+
+    #[test]
+    fn a_missing_part_names_the_wildcard_the_folder_must_match() {
+        for missing in ["encoder.onnx", "decoder.onnx", "joiner.onnx"] {
+            let dir = tempfile::tempdir().unwrap();
+            for name in ["encoder.onnx", "decoder.onnx", "joiner.onnx", "tokens.txt"] {
+                if name != missing {
+                    std::fs::write(dir.path().join(name), b"").unwrap();
+                }
+            }
+            let part = missing.split('.').next().unwrap();
+            let error = TransducerFiles::in_dir(dir.path()).unwrap_err();
+            assert!(
+                matches!(&error, SttError::ModelNotFound { path }
+                    if *path == dir.path().join(format!("{part}*.onnx"))),
+                "{missing}: {error}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_onnx_extension_is_matched_in_any_case() {
+        let dir = tempfile::tempdir().unwrap();
+        for name in ["encoder.ONNX", "decoder.Onnx", "joiner.onnx", "tokens.txt"] {
+            std::fs::write(dir.path().join(name), b"").unwrap();
+        }
+        let files = TransducerFiles::in_dir(dir.path()).unwrap();
+        assert_eq!(files.encoder, dir.path().join("encoder.ONNX"));
+        assert_eq!(files.decoder, dir.path().join("decoder.Onnx"));
+    }
+
+    #[test]
+    fn several_files_of_the_int8_precision_are_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        for name in [
+            "encoder-a.int8.onnx",
+            "encoder-b.int8.onnx",
+            "decoder.onnx",
+            "joiner.onnx",
+            "tokens.txt",
+        ] {
+            std::fs::write(dir.path().join(name), b"").unwrap();
+        }
+        let error = TransducerFiles::in_dir(dir.path()).unwrap_err();
+        assert!(matches!(error, SttError::InvalidSettings { .. }), "{error}");
+    }
+
+    /// sherpa-onnx takes paths as UTF-8: a file name that is not must be
+    /// named as such, not as a missing model.
+    // Linux only: macOS refuses to create a file with such a name.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_file_name_that_is_not_utf8_is_refused() {
+        use std::os::unix::ffi::OsStringExt as _;
+
+        let dir = tempfile::tempdir().unwrap();
+        for name in ["encoder.onnx", "decoder.onnx", "joiner.onnx", "tokens.txt"] {
+            std::fs::write(dir.path().join(name), b"").unwrap();
+        }
+        let mut bytes = b"extra-".to_vec();
+        bytes.push(0xff);
+        bytes.extend_from_slice(b".onnx");
+        std::fs::write(dir.path().join(std::ffi::OsString::from_vec(bytes)), b"").unwrap();
+        let error = TransducerFiles::in_dir(dir.path()).unwrap_err();
+        assert!(matches!(error, SttError::PathNotUtf8 { .. }), "{error}");
+    }
 }

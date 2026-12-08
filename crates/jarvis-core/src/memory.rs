@@ -18,6 +18,7 @@ use jarvis_protocol::{
     MemoryKind, MemoryStore, PageSize, SessionId, StoreError, Turn, TurnStatus, UserInput,
 };
 use parking_lot::Mutex;
+use tokio::sync::Mutex as AsyncMutex;
 use tokio::task::JoinHandle;
 use uuid::Uuid;
 
@@ -50,6 +51,10 @@ pub struct Memory {
     /// [`flush`](Self::flush) and the commands, which read what was kept
     /// before them.
     pending: Mutex<Vec<JoinHandle<()>>>,
+    /// Held by one [`flush`](Self::flush) at a time: a caller that arrives
+    /// while another awaits the same keeps waits for them too, instead of
+    /// clearing or listing behind them (JAR-203).
+    flushing: AsyncMutex<()>,
 }
 
 impl std::fmt::Debug for Memory {
@@ -69,6 +74,7 @@ impl Memory {
             enabled: AtomicBool::new(true),
             failed: Mutex::default(),
             pending: Mutex::default(),
+            flushing: AsyncMutex::new(()),
         }
     }
 
@@ -102,12 +108,15 @@ impl Memory {
             return;
         }
         let memory = Arc::clone(self);
+        // Spawn and record the keep under the lock `flush` takes, so a keep
+        // that starts before a flush is in the list it awaits, never between
+        // its take and its record (JAR-203).
+        let mut pending = self.pending.lock();
+        pending.retain(|task| !task.is_finished());
         let task = tokio::spawn(async move {
             before.await;
             memory.keep(items).await;
         });
-        let mut pending = self.pending.lock();
-        pending.retain(|task| !task.is_finished());
         pending.push(task);
     }
 
@@ -143,12 +152,21 @@ impl Memory {
 
     /// Returns once every keep started before the call is done: the
     /// commands call it, and so does the end of Jarvis, so the last
-    /// conversation is kept. Must be called inside the tokio runtime.
+    /// conversation is kept. Callers that arrive together wait for the same
+    /// keeps: one flush at a time, and each drains the keeps recorded before
+    /// it, so no caller clears or lists behind a write another is awaiting
+    /// (JAR-203). Must be called inside the tokio runtime.
     pub async fn flush(&self) {
-        let pending = std::mem::take(&mut *self.pending.lock());
-        for task in pending {
-            if let Err(err) = task.await {
-                tracing::error!(error = %err, "a keep of the memory panicked");
+        let _flushing = self.flushing.lock().await;
+        loop {
+            let pending = std::mem::take(&mut *self.pending.lock());
+            if pending.is_empty() {
+                return;
+            }
+            for task in pending {
+                if let Err(err) = task.await {
+                    tracing::error!(error = %err, "a keep of the memory panicked");
+                }
             }
         }
     }
@@ -312,5 +330,50 @@ mod tests {
         assert!(items.iter().all(|item| item.kind == MemoryKind::Request
             && item.source_session == Some(SessionId::new("s1"))));
         assert_ne!(items[0].id, items[1].id);
+    }
+
+    /// A `clear` that arrives while a `list` waits for a keep must wait for
+    /// that keep: clearing the store before the write lands lets the
+    /// memories come back (JAR-203).
+    #[tokio::test]
+    async fn a_clear_waits_for_the_write_a_list_is_awaiting() {
+        use std::task::Poll;
+        use std::time::Duration;
+
+        use jarvis_protocol::mock::MockMemoryStore;
+        use tokio::sync::Notify;
+
+        let store = Arc::new(MockMemoryStore::new());
+        let memory = Arc::new(Memory::new(store.clone()));
+        // Hold the keep before its write, as a slow history does.
+        let release = Arc::new(Notify::new());
+        let held = Arc::clone(&release);
+        memory.keep_after(
+            async move { held.notified().await },
+            &SessionId::new("s1"),
+            &[turn("t1", text("mets du jazz"), TurnStatus::Done, 1)],
+        );
+
+        // The list takes the keep to be written and waits for it.
+        let mut list = std::pin::pin!(memory.list(None, PageSize::MAX));
+        let first = std::future::poll_fn(|cx| Poll::Ready(list.as_mut().poll(cx))).await;
+        assert!(first.is_pending());
+
+        // A clear, arriving now, must not answer while that write runs.
+        let mut clearing = {
+            let memory = Arc::clone(&memory);
+            tokio::spawn(async move { memory.clear().await })
+        };
+        assert!(
+            tokio::time::timeout(Duration::from_millis(100), &mut clearing)
+                .await
+                .is_err(),
+            "the clear answered before the write a list was awaiting"
+        );
+
+        release.notify_one();
+        list.await;
+        assert_eq!(clearing.await.unwrap(), CommandOutcome::Accepted);
+        assert_eq!(store.items(), []);
     }
 }

@@ -10,9 +10,10 @@
 use std::sync::Arc;
 
 use jarvis_core::{
-    AgentLoop, EventBus, Memory, Orchestrator, OrchestratorPorts, PermissionGate, SessionManager,
-    SettingsLink,
+    AgentLoop, EventBus, Memory, Orchestrator, OrchestratorPorts, PermissionGate, Profiles,
+    SessionManager, SettingsLink,
 };
+use jarvis_protocol::ToolPolicy;
 use jarvis_protocol::mock::{MockMemoryStore, MockSessionStore, MockSettingsStore, MockVoiceLink};
 use jarvis_protocol::{Engine as _, EventEnvelope, PermissionSettings, PluginEngineSpec, PluginId};
 use tokio::sync::broadcast;
@@ -21,12 +22,12 @@ use crate::fakes::{self, Answer, FakeTools, MockChatModel, calls, returns};
 use crate::gates::{DATA, Paths, Saved};
 use crate::support::{self, FakeProfiles, FixedClock};
 
-pub(crate) struct Setup {
+pub(crate) struct Setup<P = FakeProfiles> {
     pub(crate) orchestrator: Arc<Orchestrator>,
     pub(crate) gate: PermissionGate,
     pub(crate) events: broadcast::Receiver<EventEnvelope>,
     pub(crate) model: Arc<MockChatModel>,
-    pub(crate) profiles: Arc<FakeProfiles>,
+    pub(crate) profiles: Arc<P>,
     pub(crate) store: Arc<MockSettingsStore>,
     pub(crate) saved: Arc<Saved>,
     pub(crate) bus: EventBus,
@@ -41,6 +42,17 @@ pub(crate) async fn setup(
     permissions: PermissionSettings,
     fetched: &str,
 ) -> Setup {
+    setup_with_profiles(answers, permissions, fetched, Arc::new(FakeProfiles::new())).await
+}
+
+/// [`setup`] with its model profiles given by the test, for the ones that
+/// switch the way `ProfileManager` does.
+pub(crate) async fn setup_with_profiles<P: Profiles + 'static>(
+    answers: Vec<Answer>,
+    permissions: PermissionSettings,
+    fetched: &str,
+    profiles: Arc<P>,
+) -> Setup<P> {
     let bus = EventBus::new();
     let events = bus.subscribe();
     let saved = Arc::new(Saved::default());
@@ -62,11 +74,19 @@ pub(crate) async fn setup(
             plugin_id: PluginId::new("jarvis.web"),
             servers: Vec::new(),
             skills: Vec::new(),
-            tools: Vec::new(),
+            tools: vec![ToolPolicy {
+                name: "web.fetch".to_owned(),
+                confirm: None,
+                confirm_when: None,
+                read_only: false,
+                summary: None,
+                paths: Vec::new(),
+                always_allow_by: None,
+                untrusted_output: true,
+            }],
         })
         .await
         .unwrap();
-    let profiles = Arc::new(FakeProfiles::new());
     let store = Arc::new(MockSettingsStore::new(true));
     let voice = Arc::new(MockVoiceLink::default());
     let orchestrator = Arc::new(Orchestrator::new(

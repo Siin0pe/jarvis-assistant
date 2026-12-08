@@ -126,9 +126,8 @@ pub struct EngineSurface {
 }
 
 /// What the core's `PermissionGate` knows about one tool (ADR-0007), to
-/// announce it, validate it and check its paths. A tool not listed here is
-/// treated as changing something, with no path argument and a generic
-/// summary: list the read-only tools so they run without announcement.
+/// announce it, validate it and check its paths. A tool not listed here
+/// never runs (ADR-0053): list every tool of the plugin.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
@@ -336,4 +335,58 @@ pub struct PluginInfo {
     pub manifest: PluginManifest,
     /// Its state.
     pub state: PluginState,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_tool_policy_defaults_to_changing_something() {
+        let policy: ToolPolicy = toml::from_str("name = \"files.delete\"").unwrap();
+        assert_eq!(policy.name, "files.delete");
+        assert_eq!(policy.confirm, None);
+        assert_eq!(policy.confirm_when, None);
+        assert!(!policy.read_only);
+        assert_eq!(policy.summary, None);
+        assert_eq!(policy.paths, Vec::<String>::new());
+        assert_eq!(policy.always_allow_by, None);
+        assert!(!policy.untrusted_output);
+    }
+
+    #[test]
+    fn the_core_plugin_and_its_tools_are_named() {
+        assert_eq!(CORE_PLUGIN, "jarvis.core");
+        assert_eq!(
+            CORE_TOOLS,
+            ["ui.show", "load_skill", "settings.get", "settings.set"]
+        );
+    }
+
+    #[test]
+    fn a_plugin_state_says_how_it_stands() {
+        assert_eq!(
+            serde_json::to_value(PluginState::Restarting { attempt: 2 }).unwrap(),
+            serde_json::json!({ "status": "restarting", "attempt": 2 })
+        );
+        assert_eq!(
+            serde_json::to_value(PluginState::Failed {
+                reason: "boom".into()
+            })
+            .unwrap(),
+            serde_json::json!({ "status": "failed", "reason": "boom" })
+        );
+    }
+
+    #[test]
+    fn a_manifest_error_says_what_to_fix() {
+        assert_eq!(
+            ManifestError::UnsupportedApi { found: "2".into() }.to_string(),
+            "plugin API 2 is not supported (expected 1)"
+        );
+        assert_eq!(
+            ManifestError::BadId("websearch".into()).to_string(),
+            "plugin id websearch must start with `jarvis.`"
+        );
+    }
 }

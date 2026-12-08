@@ -344,4 +344,36 @@ mod tests {
         let db = Database::open_in_memory().unwrap();
         assert!(!db.delete_session(&SessionId::new("missing")).unwrap());
     }
+
+    #[test]
+    fn a_turn_whose_json_cannot_be_read_is_an_error() {
+        // A database changed outside Jarvis: the turn is refused, never
+        // silently dropped from the conversation.
+        let mut db = Database::open_in_memory().unwrap();
+        let saved = session("s1", &["a"], 1_000);
+        db.save_session(&saved).unwrap();
+        db.conn
+            .execute("UPDATE turns SET data = 'not json'", [])
+            .unwrap();
+
+        assert!(matches!(
+            db.load_session(&saved.id),
+            Err(crate::StorageError::Json(_))
+        ));
+    }
+
+    #[test]
+    fn a_negative_creation_time_in_the_database_is_an_error() {
+        let mut db = Database::open_in_memory().unwrap();
+        let saved = session("s1", &["a"], 1_000);
+        db.save_session(&saved).unwrap();
+        db.conn
+            .execute("UPDATE sessions SET created_at_ms = -1", [])
+            .unwrap();
+
+        assert!(matches!(
+            db.load_session(&saved.id),
+            Err(crate::StorageError::Sqlite(_))
+        ));
+    }
 }

@@ -141,3 +141,47 @@ pub enum CommandError {
         got: u32,
     },
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_refusal_has_a_code_and_its_fields() {
+        let error = CommandError::UnknownTurn {
+            turn_id: TurnId::new("t1"),
+        };
+        assert_eq!(
+            serde_json::to_value(&error).unwrap(),
+            serde_json::json!({ "code": "unknown_turn", "turnId": "t1" })
+        );
+        assert_eq!(
+            serde_json::to_value(CommandError::Conflict { current: 4 }).unwrap(),
+            serde_json::json!({ "code": "conflict", "current": 4 })
+        );
+    }
+
+    #[test]
+    fn a_refusal_says_what_to_fix() {
+        assert_eq!(
+            CommandError::VersionMismatch {
+                expected: 24,
+                got: 3
+            }
+            .to_string(),
+            "protocol version 3, expected 24"
+        );
+        assert_eq!(
+            CommandError::Conflict { current: 4 }.to_string(),
+            "settings changed meanwhile (revision 4)"
+        );
+        assert_eq!(
+            CommandError::ShortcutInUse {
+                keys: "Control+Space".into(),
+                action: ShortcutAction::Wake,
+            }
+            .to_string(),
+            "shortcut keys Control+Space already used by wake"
+        );
+    }
+}

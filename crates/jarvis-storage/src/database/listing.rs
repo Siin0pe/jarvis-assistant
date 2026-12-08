@@ -200,4 +200,57 @@ mod tests {
             db.list_sessions(&HistoryQuery::default()).unwrap();
         assert_eq!(page[0].preview.chars().count(), HISTORY_PREVIEW_CHARS);
     }
+
+    #[test]
+    fn an_underscore_in_the_query_is_literal() {
+        let mut db = Database::open_in_memory().unwrap();
+        db.save_session(&session("under", &["a_b"], 1_000)).unwrap();
+        db.save_session(&session("any", &["axb"], 2_000)).unwrap();
+
+        let HistoryPage { sessions: page, .. } = db
+            .list_sessions(&HistoryQuery {
+                query: Some("a_b"),
+                ..HistoryQuery::default()
+            })
+            .unwrap();
+        assert_eq!(
+            page.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(),
+            ["under"]
+        );
+    }
+
+    #[test]
+    fn a_backslash_in_the_query_is_literal() {
+        let mut db = Database::open_in_memory().unwrap();
+        db.save_session(&session("path", &["C:\\temp"], 1_000))
+            .unwrap();
+        db.save_session(&session("plain", &["C:temp"], 2_000))
+            .unwrap();
+
+        let HistoryPage { sessions: page, .. } = db
+            .list_sessions(&HistoryQuery {
+                query: Some("C:\\temp"),
+                ..HistoryQuery::default()
+            })
+            .unwrap();
+        assert_eq!(
+            page.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(),
+            ["path"]
+        );
+    }
+
+    #[test]
+    fn a_listed_session_with_a_negative_time_is_an_error() {
+        let mut db = Database::open_in_memory().unwrap();
+        let saved = session("s1", &["a"], 1_000);
+        db.save_session(&saved).unwrap();
+        db.conn
+            .execute("UPDATE sessions SET updated_at_ms = -1", [])
+            .unwrap();
+
+        assert!(matches!(
+            db.list_sessions(&HistoryQuery::default()),
+            Err(crate::StorageError::Sqlite(_))
+        ));
+    }
 }

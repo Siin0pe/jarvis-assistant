@@ -52,3 +52,26 @@ pub enum UpdateState {
         reason: String,
     },
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_update_state_says_its_phase() {
+        assert_eq!(
+            serde_json::to_value(UpdateState::Downloading {
+                version: "1.2.0".into(),
+                done_bytes: 1,
+                total_bytes: None,
+            })
+            .unwrap(),
+            serde_json::json!({
+                "phase": "downloading",
+                "version": "1.2.0",
+                "doneBytes": 1,
+                "totalBytes": null,
+            })
+        );
+    }
+}

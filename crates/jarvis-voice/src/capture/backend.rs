@@ -193,4 +193,23 @@ mod tests {
         });
         assert_eq!(state.stopped.get(), Some(&lost));
     }
+
+    #[test]
+    fn an_incomplete_frame_at_the_end_is_not_a_frame() {
+        let (mut sink, mut consumer, state) = sink(8, 2);
+        sink.push_interleaved(&[1.0_f32, 0.0, 0.5], |s| s);
+        assert_eq!(drain(&mut consumer), vec![0.5]);
+        assert_eq!(state.dropped.load(Ordering::Relaxed), 0);
+    }
+
+    #[test]
+    fn a_cloned_stop_reporter_reports_to_the_same_capture() {
+        let (sink, _consumer, state) = sink(4, 1);
+        let clone = sink.stop_reporter().clone();
+        let lost = CaptureError::DeviceLost {
+            reason: "unplugged".into(),
+        };
+        clone.stop(lost.clone());
+        assert_eq!(state.stopped.get(), Some(&lost));
+    }
 }

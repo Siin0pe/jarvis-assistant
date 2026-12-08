@@ -53,3 +53,22 @@ impl PermissionReason {
         matches!(self, Self::ProtectedFolder | Self::SensitiveSetting)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_protected_folder_or_a_sensitive_setting_counts_once() {
+        assert!(PermissionReason::ProtectedFolder.this_time_only());
+        assert!(PermissionReason::SensitiveSetting.this_time_only());
+        for reason in [
+            PermissionReason::DeleteFile,
+            PermissionReason::SystemCommand,
+            PermissionReason::SendMail,
+            PermissionReason::Invite,
+        ] {
+            assert!(!reason.this_time_only(), "{reason:?}");
+        }
+    }
+}

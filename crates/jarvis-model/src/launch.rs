@@ -265,6 +265,71 @@ mod tests {
     }
 
     #[test]
+    fn refuses_a_base_url_with_a_query_or_a_fragment() {
+        let dir = models();
+        for url in [
+            "http://127.0.0.1:8080?x=1",
+            "http://127.0.0.1:8080?",
+            "http://127.0.0.1:8080#x",
+            "http://127.0.0.1:8080#",
+        ] {
+            let mut profile = profile();
+            profile.base_url = url.into();
+            assert!(
+                matches!(spec(&profile, dir.path()), Err(ProfileError::BadBaseUrl(_))),
+                "{url:?} accepted"
+            );
+        }
+    }
+
+    #[test]
+    fn refuses_a_base_url_with_a_password() {
+        let dir = models();
+        let mut profile = profile();
+        // An empty user name: only the password check can refuse it.
+        profile.base_url = "http://:secret@127.0.0.1:8080".into();
+        assert!(
+            matches!(spec(&profile, dir.path()), Err(ProfileError::BadBaseUrl(_))),
+            "a base url with a password was accepted"
+        );
+    }
+
+    #[test]
+    fn refuses_a_model_name_that_is_a_folder() {
+        let dir = models();
+        std::fs::create_dir(dir.path().join("folder.gguf")).unwrap();
+        let mut profile = profile();
+        profile.model = "folder.gguf".into();
+        assert_eq!(
+            spec(&profile, dir.path()),
+            Err(ProfileError::MissingFile(dir.path().join("folder.gguf")))
+        );
+    }
+
+    #[test]
+    fn refuses_a_mmproj_name_that_leaves_the_models_folder() {
+        let dir = models();
+        let mut profile = profile();
+        profile.mmproj = Some("../mmproj.gguf".into());
+        assert_eq!(
+            spec(&profile, dir.path()),
+            Err(ProfileError::BadFileName("../mmproj.gguf".into()))
+        );
+    }
+
+    #[test]
+    fn checks_the_local_flag_before_the_context_size() {
+        let dir = models();
+        let mut profile = profile();
+        profile.local = false;
+        profile.ctx_size = 0;
+        assert!(
+            matches!(spec(&profile, dir.path()), Err(ProfileError::NotLocal(_))),
+            "a profile that is both remote and empty reported the second fault"
+        );
+    }
+
+    #[test]
     fn refuses_a_profile_that_is_not_local() {
         let dir = models();
         let mut profile = profile();

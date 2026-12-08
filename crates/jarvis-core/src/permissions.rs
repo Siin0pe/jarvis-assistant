@@ -210,7 +210,15 @@ impl PermissionGate {
             calls
                 .into_iter()
                 .map(|call| {
-                    let policy = state.policy(&call);
+                    let Some(policy) = state.policy(&call) else {
+                        // The plugin's author has no other sign of it.
+                        tracing::warn!(
+                            plugin = call.plugin_id.as_str(),
+                            tool = %call.tool,
+                            "a call to a tool with no policy is refused"
+                        );
+                        return assess::undescribed(call);
+                    };
                     assess::assess(
                         call,
                         &policy,
@@ -239,7 +247,7 @@ impl PermissionGate {
         self.change(|state| {
             let added: Vec<_> = calls
                 .iter()
-                .filter_map(|call| rules::always_allow(call, &state.policy(call)))
+                .filter_map(|call| rules::always_allow(call, state.policy(call).as_deref()?))
                 .filter(|rule| !state.settings.rules.contains(rule))
                 .collect();
             if added.is_empty() {
@@ -411,11 +419,14 @@ impl PlanGate for PermissionGate {
     }
 
     fn untrusted_output(&self, call: &ToolCall) -> bool {
-        self.inner.state.load().policy(call).untrusted_output
+        self.inner.state.load().untrusted_output(call)
     }
 
     fn register(&self, plugin_id: &PluginId, tools: &[ToolPolicy]) {
         let Ok(()) = self.change(|state| {
+            // Replaces the plugin's tools: one taken off its manifest keeps
+            // no policy (ADR-0053).
+            state.policies.retain(|(plugin, _), _| plugin != plugin_id);
             for tool in tools {
                 state
                     .policies

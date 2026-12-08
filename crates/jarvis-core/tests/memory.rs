@@ -234,6 +234,8 @@ async fn a_memory_that_fails_is_refused_without_its_reason() {
     let session = s.orchestrator.session_id().unwrap();
     handle(&s.orchestrator, Command::ListenStop).await;
     assert_eq!(s.orchestrator.session_id(), None);
+    // Written in the background: the close does not wait for the disk.
+    s.sessions.flush().await;
     assert!(s.history.session(&session).is_some());
 }
 

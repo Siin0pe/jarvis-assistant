@@ -67,3 +67,28 @@ string_id!(
     /// A notice shown to the user.
     NoticeId
 );
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_id_keeps_the_text_it_was_given() {
+        let id = SessionId::new("session-1");
+        assert_eq!(id.as_str(), "session-1");
+    }
+
+    #[test]
+    fn an_id_is_its_text_on_the_wire_and_when_displayed() {
+        let id = TurnId::new("turn-1");
+        assert_eq!(id.to_string(), "turn-1");
+        assert_eq!(
+            serde_json::to_value(&id).unwrap(),
+            serde_json::json!("turn-1")
+        );
+        assert_eq!(
+            serde_json::from_value::<TurnId>(serde_json::json!("turn-1")).unwrap(),
+            id
+        );
+    }
+}

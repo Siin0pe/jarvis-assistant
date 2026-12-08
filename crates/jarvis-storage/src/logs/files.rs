@@ -287,4 +287,15 @@ mod tests {
         let last: Vec<Value> = (30 - numbers.len()..30).map(Value::from).collect();
         assert_eq!(numbers, last);
     }
+
+    #[test]
+    fn a_zero_rotation_size_is_refused() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut files = LogFiles::new(temp.path(), 3).unwrap();
+        files.rotate_at_bytes = 0;
+        assert!(matches!(
+            open(&files),
+            Err(StorageError::LogFiles("the rotation size is zero"))
+        ));
+    }
 }

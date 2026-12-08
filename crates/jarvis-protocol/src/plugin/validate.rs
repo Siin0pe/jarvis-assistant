@@ -348,3 +348,87 @@ fn relative(path: &str) -> Result<(), ManifestError> {
         Err(ManifestError::BadPath(path.to_owned()))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const BASE: &str = "[plugin]\nid = \"jarvis.x\"\nname = \"X\"\ndescription = \"D\"\nversion = \"0.1.0\"\napi = \"1\"\n";
+
+    fn manifest(
+        engine: &str,
+        front: &str,
+        interface: &str,
+    ) -> Result<PluginManifest, ManifestError> {
+        PluginManifest::from_toml(&format!("{BASE}{engine}{front}{interface}"))
+    }
+
+    #[test]
+    fn two_tools_of_one_name_are_refused() {
+        let result = manifest(
+            "[engine]\nskills = \"skills/\"\ntools = [{ name = \"x.do\" }, { name = \"x.do\" }]\n",
+            "",
+            "",
+        );
+        assert!(matches!(
+            result,
+            Err(ManifestError::Duplicate { kind: "tool", name }) if name == "x.do"
+        ));
+    }
+
+    #[test]
+    fn two_widgets_of_one_name_are_refused() {
+        let result = manifest(
+            "",
+            "[front]\nwidgets = [{ id = \"w\", entry = \"a.js\", slot = \"panel.left\" }, { id = \"w\", entry = \"b.js\", slot = \"panel.right\" }]\n",
+            "",
+        );
+        assert!(matches!(
+            result,
+            Err(ManifestError::Duplicate { kind: "widget", name }) if name == "w"
+        ));
+    }
+
+    #[test]
+    fn two_shortcuts_of_one_name_are_refused() {
+        let result = manifest(
+            "",
+            "",
+            "[interface]\nshortcuts = [{ id = \"s\", label = \"L\", keys = \"Ctrl+Alt+S\", action = { prompt = \"x\" } }, { id = \"s\", label = \"M\", keys = \"Ctrl+Alt+T\", action = { prompt = \"y\" } }]\n",
+        );
+        assert!(matches!(
+            result,
+            Err(ManifestError::Duplicate { kind: "shortcut", name }) if name == "s"
+        ));
+    }
+
+    #[test]
+    fn a_radial_id_is_one_slug() {
+        let result = manifest(
+            "",
+            "",
+            "[interface]\nradial = [{ id = \"a.b\", label = \"L\", action = { prompt = \"x\" } }]\n",
+        );
+        assert!(matches!(
+            result,
+            Err(ManifestError::BadName {
+                field: "radial",
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn a_setting_key_is_one_slug() {
+        let result = PluginManifest::from_toml(&format!(
+            "{BASE}[engine]\nskills = \"skills/\"\n[[settings]]\nkey = \"a.b\"\nlabel = \"L\"\nkind = \"text\"\n"
+        ));
+        assert!(matches!(
+            result,
+            Err(ManifestError::BadName {
+                field: "setting",
+                ..
+            })
+        ));
+    }
+}

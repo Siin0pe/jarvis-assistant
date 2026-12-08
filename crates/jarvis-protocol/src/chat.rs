@@ -129,3 +129,32 @@ pub enum ChatError {
     #[error("unreadable answer from the model: {0}")]
     Protocol(String),
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_chat_error_says_what_went_wrong() {
+        assert_eq!(
+            ChatError::Connection("timeout".into()).to_string(),
+            "cannot reach the model: timeout"
+        );
+        assert_eq!(
+            ChatError::Unauthorized.to_string(),
+            "the model server refused the api key"
+        );
+        assert_eq!(
+            ChatError::Status {
+                status: 500,
+                message: "boom".into()
+            }
+            .to_string(),
+            "the model server answered 500: boom"
+        );
+        assert_eq!(
+            ChatError::Protocol("bad json".into()).to_string(),
+            "unreadable answer from the model: bad json"
+        );
+    }
+}

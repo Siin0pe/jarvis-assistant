@@ -100,3 +100,33 @@ pub enum ToolContent {
 /// Key of the MCP `_meta` field carrying the turn id on every `tools/call`,
 /// so a plugin's logs join the core's (ENF-10).
 pub const MCP_META_TURN_ID: &str = "jarvis/turnId";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tool_content_is_tagged_by_its_kind() {
+        assert_eq!(
+            serde_json::to_value(ToolContent::Text { text: "ok".into() }).unwrap(),
+            serde_json::json!({ "type": "text", "text": "ok" })
+        );
+        assert_eq!(
+            serde_json::to_value(ToolContent::Image {
+                mime_type: "image/png".into(),
+                data: "AAA".into(),
+            })
+            .unwrap(),
+            serde_json::json!({
+                "type": "image",
+                "mimeType": "image/png",
+                "data": "AAA",
+            })
+        );
+    }
+
+    #[test]
+    fn the_mcp_turn_id_meta_is_jarvis_turn_id() {
+        assert_eq!(MCP_META_TURN_ID, "jarvis/turnId");
+    }
+}

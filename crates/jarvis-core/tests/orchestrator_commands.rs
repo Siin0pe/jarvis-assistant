@@ -384,6 +384,10 @@ async fn an_unknown_profile_is_refused_without_cutting_the_turn() {
     s.orchestrator.interrupt(&turn_id).await.unwrap();
 }
 
+/// A command another service owns is given back untouched. It must be one
+/// the orchestrator never answers: `memory.clear` once sat here and moved
+/// into the orchestrator with JAR-10, which failed this test on branches
+/// that had not updated it (JAR-211c).
 #[tokio::test]
 async fn another_services_command_is_given_back() {
     let s = setup(Vec::new(), FakeTools::new(&[]), false);

@@ -63,3 +63,28 @@ impl LlamaServerConfig {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The values the specification and ADR-0013 decided; see AGENTS.md.
+    #[test]
+    fn the_default_timings_are_the_decided_ones() {
+        let timings = Timings::default();
+        assert_eq!(timings.start_timeout, Duration::from_secs(120));
+        assert_eq!(timings.start_poll, Duration::from_millis(500));
+        assert_eq!(timings.health_interval, Duration::from_secs(10));
+        assert_eq!(timings.max_health_failures, 3);
+        assert_eq!(timings.max_restarts, 3);
+        assert_eq!(timings.stable_after, Duration::from_mins(10));
+    }
+
+    #[test]
+    fn a_configuration_takes_the_default_timings() {
+        let config = LlamaServerConfig::new("llama-server.exe", "models");
+        assert_eq!(config.timings, Timings::default());
+        assert_eq!(config.binary, PathBuf::from("llama-server.exe"));
+        assert_eq!(config.models_dir, PathBuf::from("models"));
+    }
+}

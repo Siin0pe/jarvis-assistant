@@ -154,3 +154,49 @@ pub enum VoiceEvent {
         health: VoiceHealth,
     },
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_final_transcript_carries_its_language_and_end() {
+        let event = VoiceEvent::Final {
+            text: "bonjour".into(),
+            lang: Lang::En,
+            speech_end_ms: 1_796_302_800_000,
+        };
+        assert_eq!(
+            serde_json::to_value(&event).unwrap(),
+            serde_json::json!({
+                "type": "voice.final",
+                "text": "bonjour",
+                "lang": "en",
+                "speechEndMs": 1_796_302_800_000u64,
+            })
+        );
+    }
+
+    #[test]
+    fn a_failed_health_carries_its_reason() {
+        let health = VoiceHealth::Failed {
+            reason: "no microphone".into(),
+        };
+        assert_eq!(
+            serde_json::to_value(&health).unwrap(),
+            serde_json::json!({ "state": "failed", "reason": "no microphone" })
+        );
+    }
+
+    #[test]
+    fn sound_levels_are_two_percentages() {
+        let levels = VoiceLevels {
+            input: 12,
+            output: 90,
+        };
+        assert_eq!(
+            serde_json::to_value(levels).unwrap(),
+            serde_json::json!({ "input": 12, "output": 90 })
+        );
+    }
+}

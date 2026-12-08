@@ -376,6 +376,30 @@ mod tests {
     }
 
     #[test]
+    fn a_panic_without_a_text_is_logged_as_a_panic_without_a_message() {
+        // A panic payload is not always a `&str` (`panic_any(42)`); the line
+        // still names the panic rather than losing it.
+        std::panic::set_hook(Box::new(|_info| {}));
+        log_panics();
+
+        let temp = tempfile::tempdir().unwrap();
+        let files = LogFiles::new(temp.path(), LOG_FILES_KEPT).unwrap();
+        write_logs(&files, "", || {
+            let result = std::panic::catch_unwind(|| std::panic::panic_any(42_u32));
+            assert!(result.is_err());
+        });
+        drop(std::panic::take_hook());
+
+        let lines = lines(&files.current());
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        assert_eq!(
+            lines[0]["fields"]["panic"], "a panic without a message",
+            "{}",
+            lines[0]
+        );
+    }
+
+    #[test]
     fn refuses_what_it_cannot_honor() {
         assert!(matches!(
             filter("jarvis_core=loud"),
