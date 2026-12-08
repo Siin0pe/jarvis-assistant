@@ -323,17 +323,18 @@ impl Jarvis {
 
     /// At the end of Jarvis: stops the telemetry, closes the conversation (a running turn ends
     /// as interrupted, its partial answer kept), stops the model server,
-    /// then waits for the last turns to be recorded.
+    /// then waits for the last turns and settings to be recorded.
     pub async fn stop(&self) {
         // Nothing is measured for a HUD that is gone.
         self.telemetry.set_visible(false).await;
         self.orchestrator.close_session().await;
         // Independent: the last writes need no model.
-        let (server, (), ()) = tokio::join!(
+        let (server, (), (), ()) = tokio::join!(
             self.server.stop(),
             self.sessions.flush(),
             // After the history's writes, which it waits for itself.
-            self.memory.flush()
+            self.memory.flush(),
+            self.orchestrator.flush_settings()
         );
         if let Err(err) = server {
             tracing::warn!(error = %err, "model server did not stop cleanly");

@@ -105,7 +105,7 @@ async function mounted(send: Send): Promise<{ root: HTMLElement; store: HudStore
 }
 
 const WAKE = "Réveiller Jarvis en disant son nom";
-const OUTPUT = "Répondre à voix haute";
+const OUTPUT = "Réponses à voix haute";
 const SENSITIVITY = "Sensibilité du réveil";
 const MICROPHONE = "Micro";
 const VOICE = "Voix de Jarvis";
@@ -161,18 +161,33 @@ describe("VoiceSection", () => {
     expect(control(root, SENSITIVITY).getAttribute("aria-valuetext")).toBe("0 sur 100 : Jarvis ne se réveille plus à son nom");
   });
 
-  it("cuts the voice with voice.output and follows the core's event", async () => {
+  it("cuts the voice with voice.output, the switch moving with the core's event", async () => {
     const { send, sent } = core();
     const { root, store } = await mounted(send);
+    expect(control(root, OUTPUT).getAttribute("role")).toBe("switch");
     toggle(control(root, OUTPUT));
     await settle();
     expect(sent.at(-1)).toEqual({ type: "voice.output", enabled: false });
-    expect(control<HTMLInputElement>(root, OUTPUT).checked).toBe(false);
-
-    const publish = publisher(store);
-    publish({ type: "voice.output", enabled: false });
-    publish({ type: "voice.output", enabled: true });
     expect(control<HTMLInputElement>(root, OUTPUT).checked).toBe(true);
+
+    publisher(store)({ type: "voice.output", enabled: false });
+    expect(control<HTMLInputElement>(root, OUTPUT).checked).toBe(false);
+  });
+
+  it("follows a voice cut and restored by voice, even right after a click", async () => {
+    const { send } = core();
+    const { root, store } = await mounted(send);
+    toggle(control(root, OUTPUT));
+    await settle();
+    // The click's event and « reparle »'s reach the page in one batch.
+    store.receive({ seq: 1, tsMs: 1, turnId: null, event: { type: "voice.output", enabled: false } });
+    store.receive({ seq: 2, tsMs: 2, turnId: null, event: { type: "voice.output", enabled: true } });
+    flushSync();
+    expect(control<HTMLInputElement>(root, OUTPUT).checked).toBe(true);
+
+    store.receive({ seq: 3, tsMs: 3, turnId: null, event: { type: "voice.output", enabled: false } });
+    flushSync();
+    expect(control<HTMLInputElement>(root, OUTPUT).checked).toBe(false);
   });
 
   it("lists the microphones after the system's own, and sends the one chosen", async () => {

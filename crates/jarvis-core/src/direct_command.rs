@@ -27,6 +27,15 @@ pub enum DirectCommand {
     Yes,
     /// « non »: refuse the pending card.
     No,
+    /// « nouvelle conversation », « on recommence »: close the session, which
+    /// stays in the history, and go on listening (JAR-191).
+    NewConversation,
+    /// « coupe ta voix », « réponds par écrit »: answer in text only, as
+    /// `voice.output` off (EF-14).
+    MuteVoice,
+    /// « reparle », « remets ta voix »: speak the answers again, as
+    /// `voice.output` on.
+    UnmuteVoice,
 }
 
 /// Each command's phrases, French then English. Both languages are checked
@@ -74,6 +83,30 @@ const PHRASES: &[(DirectCommand, &[&str])] = &[
     (DirectCommand::Shorter, &["plus court", "shorter"]),
     (DirectCommand::Yes, &["oui", "yes"]),
     (DirectCommand::No, &["non", "no"]),
+    // Proposed by JAR-191, to be validated by the human.
+    (
+        DirectCommand::NewConversation,
+        &[
+            "nouvelle conversation",
+            "on recommence",
+            "new conversation",
+            "start over",
+        ],
+    ),
+    (
+        DirectCommand::MuteVoice,
+        &[
+            "réponds par écrit",
+            "coupe ta voix",
+            "tais-toi pour de bon",
+            "text only",
+            "mute your voice",
+        ],
+    ),
+    (
+        DirectCommand::UnmuteVoice,
+        &["reparle", "remets ta voix", "speak again", "voice on"],
+    ),
 ];
 
 /// The words of each phrase of [`PHRASES`] and its command, split once.
@@ -162,7 +195,10 @@ mod tests {
 
     use super::*;
 
-    use DirectCommand::{CloseFollowUp, EndSession, Interrupt, No, Pause, Repeat, Shorter, Yes};
+    use DirectCommand::{
+        CloseFollowUp, EndSession, Interrupt, MuteVoice, NewConversation, No, Pause, Repeat,
+        Shorter, UnmuteVoice, Yes,
+    };
 
     #[test]
     fn recognizes_each_family_as_a_transcript_writes_it() {
@@ -208,6 +244,19 @@ mod tests {
             ("Non.", No),
             ("No.", No),
             ("« Non »", No),
+            ("Nouvelle conversation.", NewConversation),
+            ("Jarvis, on recommence !", NewConversation),
+            ("New conversation.", NewConversation),
+            ("Start over.", NewConversation),
+            ("Réponds par écrit.", MuteVoice),
+            ("Coupe ta voix.", MuteVoice),
+            ("Tais-toi pour de bon.", MuteVoice),
+            ("Text only.", MuteVoice),
+            ("Mute your voice.", MuteVoice),
+            ("Reparle !", UnmuteVoice),
+            ("Remets ta voix.", UnmuteVoice),
+            ("Speak again.", UnmuteVoice),
+            ("Voice on.", UnmuteVoice),
         ] {
             assert_eq!(DirectCommand::recognize(text), Some(command), "{text}");
         }
@@ -250,6 +299,21 @@ mod tests {
             "Stop stop.",
             "Oui oui.",
             "Jarvis, stop, Jarvis, stop.",
+            "Nouvelle conversation avec Paul, note-le.",
+            "On recommence l'exercice ?",
+            // Held until the human says what it erases (JAR-191).
+            "Oublie ça.",
+            "Start a new conversation about cats.",
+            "How do I start over in this game?",
+            "Coupe ta voix et cherche-moi la météo.",
+            "Réponds par écrit à Marie.",
+            "Tais-toi pour de bon, s'il te plaît.",
+            "Text only my brother.",
+            "Mute your voice on the video.",
+            "Reparle-moi de la recette.",
+            "Remets ta voix à demain.",
+            "Speak again to the manager.",
+            "Voice on the radio.",
         ] {
             assert_eq!(DirectCommand::recognize(text), None, "{text}");
         }

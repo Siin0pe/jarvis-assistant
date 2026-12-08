@@ -12,6 +12,7 @@ use jarvis_protocol::{
 use parking_lot::Mutex;
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
+use tokio_util::task::TaskTracker;
 
 use crate::events::EventBus;
 use crate::listen::{ListenController, ListenTimeouts};
@@ -72,7 +73,9 @@ pub struct Orchestrator {
     hush: Mutex<CancellationToken>,
     /// Held while a setting or the theme is recorded: one record at a
     /// time, each of the value in use.
-    settings_write: tokio::sync::Mutex<()>,
+    settings_write: Arc<tokio::sync::Mutex<()>>,
+    /// The records spoken commands started, waited for at the end.
+    records: TaskTracker,
     /// Held by `history.resume` and `history.delete` from their check to
     /// their change: a session deleted while it is resumed would be opened
     /// again, and its next turn would record it back. Turns never take it.
@@ -122,7 +125,8 @@ impl Orchestrator {
             shared: Arc::new(Mutex::new(shared)),
             running: tokio::sync::Mutex::new(None),
             hush: Mutex::new(CancellationToken::new()),
-            settings_write: tokio::sync::Mutex::new(()),
+            settings_write: Arc::default(),
+            records: TaskTracker::new(),
             history_change: tokio::sync::Mutex::new(()),
         }
     }

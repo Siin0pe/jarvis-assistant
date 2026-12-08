@@ -224,9 +224,9 @@ impl ListenController {
         self.answered();
     }
 
-    /// An answer came, an exchange: in a conversation, the minute (EF-28)
+    /// An answer came (a turn's, or a command's confirmation), an exchange: in a conversation, the minute (EF-28)
     /// starts again and the follow-up window opens.
-    fn answered(&self) {
+    pub(crate) fn answered(&self) {
         if self.state() == ListenState::Active {
             let mut timers = self.timers.lock();
             self.arm_auto_pause(&mut timers);

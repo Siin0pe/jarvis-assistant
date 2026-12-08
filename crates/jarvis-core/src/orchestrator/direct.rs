@@ -5,7 +5,9 @@
 //! « stop » cuts the voice and the turn (EF-05); « pause » pauses listening
 //! (EF-26); « au revoir » ends the conversation (EF-27); « répète » says the
 //! last answer again; « plus court » starts a turn that asks the model for a
-//! shorter version of it; « oui » and « non » answer the card the running
+//! shorter version of it; « nouvelle conversation » closes the session and
+//! goes on listening; « coupe ta voix » and « reparle » are `voice.output`
+//! (JAR-191); « oui » and « non » answer the card the running
 //! turn waits on (ADR-0010), for the calls exactly as the card shows them;
 //! a « oui » to a card that names untrusted sources is asked on screen
 //! (ADR-0030).
@@ -106,8 +108,37 @@ impl Orchestrator {
             // The conversation stays open; the next request needs
             // « Jarvis » (JAR-107).
             DirectCommand::CloseFollowUp => self.listen.close_window(),
+            DirectCommand::NewConversation => {
+                self.close_session().await;
+                // Listening goes on (JAR-191): the confirmation is an
+                // answer, so the first request needs no « Jarvis ».
+                self.listen.answered();
+                self.confirm(Confirmation::NewConversation, lang);
+            }
+            DirectCommand::MuteVoice => self.switch_voice(false, lang).await,
+            DirectCommand::UnmuteVoice => self.switch_voice(true, lang).await,
         }
         Handled::Here
+    }
+
+    /// « coupe ta voix » and « reparle »: `voice.output`, confirmed once
+    /// the voice follows. The record runs apart: a slow disk never delays
+    /// the next thing said. A turn still running here goes on; one that was
+    /// being spoken was already cut by the barge-in (EF-05).
+    async fn switch_voice(&self, enabled: bool, lang: Lang) {
+        self.apply_voice_output(enabled).await;
+        // The confirmation is an answer: a follow-up window opens. Not over
+        // a running turn, whose own end opens it.
+        if self.running_turn().await.is_none() {
+            self.listen.answered();
+        }
+        let confirmation = if enabled {
+            Confirmation::VoiceOn
+        } else {
+            Confirmation::VoiceOff
+        };
+        self.confirm(confirmation, lang);
+        self.record_voice_output_apart();
     }
 
     /// A typed « oui » or « non » (`turn.submit`) while a turn runs: it

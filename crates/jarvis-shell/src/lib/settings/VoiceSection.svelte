@@ -1,9 +1,11 @@
 <script lang="ts">
   // The voice section (JAR-151, mockup `Reglages`, right column): waking on
-  // the name and its sensitivity (`settings.update`), the voice on or off
-  // (`voice.output`, EF-14), the microphone (`audio.devices`). The screen
-  // follows the core: a change shows at once, then the next
+  // the name and its sensitivity (`settings.update`), the spoken answers on
+  // or off (`voice.output`, EF-14), the microphone (`audio.devices`). The
+  // screen follows the core: a change shows at once, then the next
   // `settings.changed` decides; a refusal puts back what the core holds.
+  // The spoken answers' switch is also changed by voice (« coupe ta voix »,
+  // JAR-191): it moves only when the core's value does.
   // The voice of the settings' language is chosen among `voice.list`'s
   // (JAR-171), sent as `settings.update`'s `voices`, and « Tester la voix »
   // sends `voice.test`: the core says a sentence with it.
@@ -18,6 +20,7 @@
   import Select from "../ui/Select.svelte";
   import SettingRow from "../ui/SettingRow.svelte";
   import Slider from "../ui/Slider.svelte";
+  import Switch from "../ui/Switch.svelte";
   import {
     inputDevice,
     microphoneOptions,
@@ -43,8 +46,6 @@
   let tested: string | null = $state(null);
   /** A change sent and accepted, shown until the core reports a newer revision. */
   let asked = $state<{ change: VoiceChange; revision: number } | null>(null);
-  /** `voice.output` sent, shown until the core reports it. */
-  let askedOutput = $state<boolean | null>(null);
   let refusal: string | null = $state(null);
   /** Bumped to draw the controls again from the core's values after a refusal. */
   let resets = $state(0);
@@ -54,7 +55,9 @@
     if (core === null) return null;
     return asked !== null && core.revision <= asked.revision ? { ...core, ...asked.change } : core;
   });
-  const voiceOutput = $derived(askedOutput ?? hud.voiceOutput ?? shown?.voiceOutput ?? true);
+  const voiceOutput = $derived(hud.voiceOutput ?? shown?.voiceOutput ?? true);
+  /** The switch's drawn position: a move is put back and only asked for. */
+  let outputShown = $derived(voiceOutput);
   const microphones = $derived(microphoneOptions(devices, shown?.inputDevice ?? null));
   const listed = $derived(Array.isArray(voices) ? voices : null);
   const voice = $derived(shown === null ? null : voiceInUse(listed ?? [], shown));
@@ -66,10 +69,6 @@
         ? texts.voice.noVoice
         : undefined,
   );
-
-  $effect(() => {
-    if (askedOutput !== null && hud.voiceOutput === askedOutput) askedOutput = null;
-  });
 
   async function loadVoices(): Promise<void> {
     voices = "loading";
@@ -134,16 +133,16 @@
     refusal = null;
     try {
       const outcome = await send({ type: "voice.output", enabled });
-      if (outcome.status === "rejected") {
-        refusal = refusalText(outcome.error);
-        resets += 1;
-        return;
-      }
-      askedOutput = enabled;
+      if (outcome.status === "rejected") refusal = refusalText(outcome.error);
     } catch {
       refusal = texts.voice.refused.unreachable;
-      resets += 1;
     }
+  }
+
+  function moveOutput(): void {
+    const enabled = outputShown;
+    outputShown = voiceOutput;
+    void setVoiceOutput(enabled);
   }
 
   const checked = (event: Event) => (event.currentTarget as HTMLInputElement).checked;
@@ -170,7 +169,7 @@
         </SettingRow>
         <SettingRow label={texts.voice.voiceOutput}>
           {#snippet control(id)}
-            <Checkbox {id} checked={voiceOutput} onchange={(event) => void setVoiceOutput(checked(event))} />
+            <Switch {id} bind:checked={outputShown} onchange={moveOutput} />
           {/snippet}
         </SettingRow>
         <SettingRow label={texts.voice.sensitivity} help={shown.wakeWord ? undefined : texts.voice.sensitivityOff}>
