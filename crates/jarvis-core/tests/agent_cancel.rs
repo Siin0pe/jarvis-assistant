@@ -193,7 +193,15 @@ async fn a_turn_nobody_reads_waits_instead_of_piling_up_and_still_stops() {
     let engine = AgentLoop::new(model, FakeTools::new(&[]), FakeGate::allowing());
     let cancel = CancellationToken::new();
     let mut stream = engine.run_turn(context("x", vec![]), cancel.clone());
-    tokio::time::sleep(Duration::from_millis(200)).await;
+    // Waits for the channel to fill, not for a fixed time: a loaded runner
+    // had started the loop only 200 ms in.
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while pulled.load(Ordering::SeqCst) <= ENGINE_EVENTS_KEPT {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("the loop never filled the channel");
     let waiting = pulled.load(Ordering::SeqCst);
     assert!(
         waiting <= ENGINE_EVENTS_KEPT + 2,
