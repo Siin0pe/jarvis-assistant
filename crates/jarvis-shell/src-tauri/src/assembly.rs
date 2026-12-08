@@ -126,12 +126,7 @@ impl Jarvis {
         // ProfileManager.
         let config = Config::load(&config_file)
             .with_context(|| format!("configuration: cannot read {}", config_file.display()))?;
-        let mut theme = config.theme.clone();
-        if let Some(plugin) = theme.plugin_id.take() {
-            // `theme.select` refuses a plugin's colors until the plugin host
-            // exists (JAR-7): a hand-written one is not shown either.
-            tracing::warn!(%plugin, "a plugin's theme is ignored: no plugin runs yet");
-        }
+        let theme = shown_theme(&config);
         let autostart_asked = config.autostart_asked;
         let (settings, saved_profiles) = config.into_parts();
         let (sessions, memory) = open_database(data)?;
@@ -418,6 +413,17 @@ fn system_time_zone() -> anyhow::Result<String> {
     zone.iana_name()
         .map(str::to_owned)
         .context("system time zone: it has no IANA name")
+}
+
+/// The recorded theme without a plugin's colors: `theme.select` refuses them
+/// until the plugin host exists (JAR-7), so a hand-written one is not shown
+/// either.
+fn shown_theme(config: &Config) -> jarvis_protocol::Theme {
+    let mut theme = config.theme.clone();
+    if let Some(plugin) = theme.plugin_id.take() {
+        tracing::warn!(%plugin, "a plugin's theme is ignored: no plugin runs yet");
+    }
+    theme
 }
 
 #[cfg(test)]
