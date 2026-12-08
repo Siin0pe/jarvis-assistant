@@ -62,6 +62,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0054](ADR-0054-parents-of-guarded-folders.md) | For a tool that is not read-only, a folder that holds the data folder or a forbidden one is refused, and one that holds a protected folder is asked | Proposed |
 | [0055](ADR-0055-listening-settings-asked.md) | Listening delays, echo cancellation and the stop shortcut are asked on a card when the model changes them; the model's delays are capped | Accepted |
 | [0056](ADR-0056-rules-allow-or-deny.md) | A permission rule allows or denies: an `ask` rule, which changed nothing, is refused | Proposed |
+| [0057](ADR-0057-preferences-remembered-by-a-tool.md) | The model keeps a preference with a tool, asked after text from outside | Proposed |
 | [0058](ADR-0058-deny-rules-and-values-not-strings.md) | A `deny` rule on an argument fails closed: a list is read element by element, and a value it cannot read refuses the call; an `allow` rule matches a string only | Proposed |
 
 ## Template
