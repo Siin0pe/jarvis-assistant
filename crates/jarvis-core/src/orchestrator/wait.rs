@@ -67,11 +67,6 @@ impl WaitAnnouncer {
         }
     }
 
-    /// Whether the spoken announcement may still come.
-    pub(super) fn spoken_pending(&self) -> bool {
-        self.spoken_at.is_some()
-    }
-
     /// Answer text came at `now`: the orb leaves « je m'en occupe », the
     /// silent announcement is due again after [`SILENT_AFTER`], and the
     /// answer is never interrupted by the spoken one.
