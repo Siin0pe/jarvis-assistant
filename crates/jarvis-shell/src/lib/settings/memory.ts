@@ -1,0 +1,62 @@
+// What the memory section shows (JAR-153): the date of an item as the mockup
+// writes it (« Retenu le 28 novembre »), the count of the page against the
+// core's total (« 5 souvenirs affichés sur 38 »), and why a command was
+// refused. Pure: the section only renders these.
+
+import type { CommandError } from "../protocol/CommandError";
+import { LOCALE, texts } from "../texts";
+
+/**
+ * How many memory items one `memory.list` asks for: 30, the history's page
+ * (AGENTS.md's numbers table, proposed in JAR-156), within `HISTORY_PAGE_MAX`
+ * (100). **Proposed** (JAR-153), to be confirmed by the human: the same page
+ * for both lists of the HUD.
+ */
+export const MEMORY_PAGE_SIZE = 30;
+
+// Built once: a formatter costs far more to build than to use.
+const dateThisYear = new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "long" });
+const dateOtherYear = new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "long", year: "numeric" });
+
+/** The day of `ms` as French writes it: « 28 novembre », « 1er novembre 2025 ». */
+function dayText(ms: number, nowMs: number): string {
+  const sameYear = new Date(ms).getFullYear() === new Date(nowMs).getFullYear();
+  return (sameYear ? dateThisYear : dateOtherYear)
+    .formatToParts(ms)
+    .map((part) => (part.type === "day" ? texts.history.dayOfMonth(part.value) : part.value))
+    .join("");
+}
+
+/** When an item was remembered, seen at `nowMs`: « Retenu le 28 novembre ». */
+export function rememberedLabel(ms: number, nowMs: number): string {
+  return texts.memory.remembered(dayText(ms, nowMs));
+}
+
+/** « 5 souvenirs affichés sur 38 »: the items listed, against the core's total. */
+export function countLabel(shown: number, total: number): string {
+  return texts.memory.shown(shown, total);
+}
+
+/** Why `memory.forget` or `memory.clear` was refused, for the user. */
+export function memoryRefusal(error: CommandError): string {
+  switch (error.code) {
+    case "memory_unavailable":
+      return texts.memory.refused.unavailable;
+    case "unknown_memory_item":
+      return texts.memory.refused.gone;
+    default:
+      return texts.memory.refused.other(error.code);
+  }
+}
+
+/** Why `settings.update` was refused, for the user. */
+export function settingRefusal(error: CommandError): string {
+  switch (error.code) {
+    case "conflict":
+      return texts.memory.conflict;
+    case "invalid_argument":
+      return texts.memory.refused.invalid(error.reason);
+    default:
+      return texts.memory.refused.other(error.code);
+  }
+}

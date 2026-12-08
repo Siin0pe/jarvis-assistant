@@ -354,7 +354,7 @@ export default [
     demo: "settings_listening",
     t: 0,
     mockup: { board: "03-reglages.png", x: 0, y: 1552, width: 1223, height: 764 },
-    tickets: ["JAR-152"],
+    tickets: ["JAR-152", "JAR-153"],
   },
   {
     // The shell under Wayland: each shortcut `unavailable` (JAR-108).

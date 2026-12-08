@@ -11,9 +11,9 @@ describe("demoSend", () => {
   });
 
   it("refuses a command with no scripted answer, as the core does", async () => {
-    expect(await demoSend({ type: "memory.clear" })).toEqual({
+    expect(await demoSend({ type: "update.check" })).toEqual({
       status: "rejected",
-      error: { code: "unavailable", command: "memory.clear" },
+      error: { code: "unavailable", command: "update.check" },
     });
   });
 

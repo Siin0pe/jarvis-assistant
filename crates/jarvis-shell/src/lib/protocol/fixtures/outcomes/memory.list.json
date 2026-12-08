@@ -1,0 +1,53 @@
+[
+  {
+    "status": "memory",
+    "items": [
+      {
+        "id": "mem-partiel",
+        "kind": "request",
+        "content": "Tu prépares le partiel de droit des contrats du 15 janvier",
+        "sourceSession": null,
+        "createdAtMs": 1795867200000
+      },
+      {
+        "id": "mem-mails",
+        "kind": "request",
+        "content": "Tes mails pro se terminent par « Bien cordialement »",
+        "sourceSession": null,
+        "createdAtMs": 1795694400000
+      },
+      {
+        "id": "mem-fiches",
+        "kind": "request",
+        "content": "Tu préfères les fiches de révision sur une page, avec un exemple par notion",
+        "sourceSession": null,
+        "createdAtMs": 1795521600000
+      },
+      {
+        "id": "mem-rapports",
+        "kind": "request",
+        "content": "Tes rapports sont rangés dans D:\\Travail\\Rapports",
+        "sourceSession": null,
+        "createdAtMs": 1795176000000
+      },
+      {
+        "id": "mem-reunion",
+        "kind": "request",
+        "content": "Réunion d'équipe chaque lundi à 10 h",
+        "sourceSession": null,
+        "createdAtMs": 1795003200000
+      }
+    ],
+    "total": 38,
+    "next": {
+      "createdAtMs": 1795003200000,
+      "id": "mem-reunion"
+    }
+  },
+  {
+    "status": "memory",
+    "items": [],
+    "total": 38,
+    "next": null
+  }
+]
