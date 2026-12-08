@@ -286,14 +286,11 @@ impl Thread {
             Ok(false) => {}
             Ok(true) => {
                 wake.reset();
-                // At rest, the transcript tells a call first (JAR-95).
-                let judged = !self.gate.open()
-                    && self
-                        .hearing
-                        .as_mut()
-                        .is_some_and(|hearing| hearing.wake_heard(&self.detector));
-                if !judged {
-                    events::send(&self.events, VoiceEvent::Wake);
+                // At rest, the transcript tells a call first (JAR-95),
+                // whether or not its speech has ended (JAR-229).
+                match self.hearing.as_mut() {
+                    Some(hearing) if !self.gate.open() => hearing.wake_heard(),
+                    _ => events::send(&self.events, VoiceEvent::Wake),
                 }
             }
             Err(error) => {

@@ -68,9 +68,9 @@ pub(super) struct Hearing {
     judged_at: Option<u64>,
     /// A barge-in was sent for this utterance.
     barged: bool,
-    /// The wake word fired in the utterance under way, out of a
-    /// conversation: its transcript says whether « Jarvis » was called or
-    /// only spoken of (JAR-95) before `voice.wake` is sent.
+    /// The wake word fired out of a conversation, in speech under way or
+    /// just ended: its transcript says whether « Jarvis » was called or only
+    /// spoken of (JAR-95) before `voice.wake` is sent.
     wake_heard: bool,
     /// The start of the speech the detector hears, `None` in a silence.
     speech_start: Option<SpeechEvent>,
@@ -177,6 +177,7 @@ impl Hearing {
     ) {
         // Every speech start, heard or not: the gate may open, or Jarvis's
         // voice start, in the middle of it.
+        let under_way = self.speech_start;
         for event in read.speech {
             self.speech_start = match event {
                 SpeechEvent::Start { .. } => Some(*event),
@@ -191,7 +192,7 @@ impl Hearing {
         self.short_answers(read.requests);
         let history = detector.history();
         let end = history.received();
-        let replay: [SpeechEvent; 1];
+        let replay: Vec<SpeechEvent>;
         let block = if self.feeding {
             Block {
                 samples: read.samples,
@@ -201,7 +202,18 @@ impl Hearing {
             }
         } else {
             // Fed from a speech start, with the audio kept before it.
-            let (from, speech) = if let Some(at) = read
+            let (from, speech) = if self.wake_heard
+                && matches!(read.speech.first(), Some(SpeechEvent::End { .. }))
+                && let Some(start @ SpeechEvent::Start { from, .. }) = under_way
+            {
+                // The wake word fired in speech this block ends (its score
+                // passed on its last step): read from its start all the
+                // same, even if other speech follows in the block.
+                replay = std::iter::once(start)
+                    .chain(read.speech.iter().copied())
+                    .collect();
+                (from, &replay[..])
+            } else if let Some(at) = read
                 .speech
                 .iter()
                 .position(|event| matches!(event, SpeechEvent::Start { .. }))
@@ -214,9 +226,12 @@ impl Hearing {
                 // The gate opened in the middle of speech: « Jarvis, quelle
                 // heure est-il » said in one breath, the wake word heard
                 // before its end. Or Jarvis started speaking over the user.
-                replay = [start];
+                replay = vec![start];
                 (from, &replay[..])
             } else {
+                // Nothing to read: a wake word with no speech opens nothing
+                // (EF-25), and its mark never waits for a later utterance.
+                self.wake_heard = false;
                 return;
             };
             self.audio.clear();
@@ -236,7 +251,6 @@ impl Hearing {
                 read_at_ms: read.at_ms,
             }
         };
-        let samples = block.samples.len() as u64;
         match self.endpointer.accept(&block) {
             Ok(Some(event)) => {
                 self.judge_final(event, read.now, read.requests, out);
@@ -249,7 +263,12 @@ impl Hearing {
         if detector.is_speaking() {
             self.quiet = 0;
         } else {
-            self.quiet += samples;
+            // Counted from the speech's end when this block holds it: the
+            // utterance replayed with it is not silence.
+            self.quiet = match read.speech.last() {
+                Some(SpeechEvent::End { at }) => end.saturating_sub(*at),
+                _ => self.quiet + read.samples.len() as u64,
+            };
             // A short take decodes a chunk per block (JAR-126): it may end
             // long after the silence that would end any utterance.
             if self.quiet > self.quiet_limit && !self.endpointer.recovering() {
@@ -281,18 +300,16 @@ impl Hearing {
         }
     }
 
-    /// Stops feeding the recognizer and forgets the utterance under way:
-    /// the audio stopped, or nothing can come of it.
-    /// The wake word fired, out of a conversation: the speech it fired in
-    /// is transcribed, and its text read by [`Addressing::read`] when it
-    /// ends; only a call sends `voice.wake` (EF-25). `false` when no speech
-    /// is under way to read: the caller sends `voice.wake` at once.
-    pub(super) fn wake_heard<V: Vad>(&mut self, detector: &SpeechDetector<V>) -> bool {
-        // The start may be in the block just read, which `hear` reads next.
-        self.wake_heard = detector.is_speaking();
-        self.wake_heard
+    /// The wake word fired, out of a conversation, in the block `hear` reads
+    /// next: the speech it fired in, under way or ended by that block, is
+    /// transcribed, and its text read by [`Addressing::read`] when it ends;
+    /// only a call sends `voice.wake` (EF-25).
+    pub(super) const fn wake_heard(&mut self) {
+        self.wake_heard = true;
     }
 
+    /// Stops feeding the recognizer and forgets the utterance under way:
+    /// the audio stopped, or nothing can come of it.
     pub(super) fn drop_utterance(&mut self) {
         self.wake_heard = false;
         if std::mem::take(&mut self.feeding) {

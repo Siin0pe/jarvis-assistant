@@ -115,6 +115,31 @@ fn rig_of(inner: ScriptedStt) -> Rig {
 }
 
 impl Rig {
+    /// Reads one block of `parts` (milliseconds, loud or not), as after a
+    /// stall: the events it gave. The wake word fires in it when `wake`.
+    fn block(&mut self, parts: &[(usize, bool)], wake: bool) -> Vec<VoiceEvent> {
+        let samples: Vec<f32> = parts
+            .iter()
+            .flat_map(|&(ms, loud)| vec![if loud { 0.3 } else { 0.0 }; ms * 16])
+            .collect();
+        let mut found = Vec::new();
+        let mut out = Vec::new();
+        self.detector.push(&samples, &mut found);
+        if wake {
+            self.hearing.wake_heard();
+        }
+        self.now += Duration::from_millis(32);
+        let read = Read {
+            samples: &samples,
+            speech: &found,
+            at_ms: T0,
+            now: self.now,
+            requests: false,
+        };
+        self.hearing.hear(&read, &self.detector, &mut out);
+        out
+    }
+
     /// Reads `ms` of speech (`loud`) or silence in 32 ms blocks; returns the
     /// events they gave.
     fn read(&mut self, ms: u64, loud: bool, requests: bool) -> Vec<VoiceEvent> {
@@ -265,7 +290,7 @@ fn a_call_heard_by_the_wake_word_sends_the_wake_then_its_request() {
     let mut rig = rig("Jarvis, quelle heure est-il ?", Lang::Fr);
     assert_eq!(rig.read(2_000, false, false), []);
     assert_eq!(rig.read(320, true, false), []);
-    assert!(rig.hearing.wake_heard(&rig.detector));
+    rig.hearing.wake_heard();
     let mut events = rig.read(700, true, false);
     events.extend(rig.read(3_000, false, false));
     assert_eq!(texts(&events), ["Wake", "final: quelle heure est-il ?"]);
@@ -276,13 +301,49 @@ fn a_mention_heard_by_the_wake_word_opens_nothing() {
     let mut rig = rig("Jarvis a dit qu'il pleuvrait", Lang::Fr);
     assert_eq!(rig.read(2_000, false, false), []);
     assert_eq!(rig.read(320, true, false), []);
-    assert!(rig.hearing.wake_heard(&rig.detector));
+    rig.hearing.wake_heard();
     let mut events = rig.read(700, true, false);
     events.extend(rig.read(3_000, false, false));
     assert_eq!(events, []);
     // Fed to be read, then forgotten: at rest again.
-    assert!(rig.accepted.load(Ordering::SeqCst) > 0);
-    assert!(!rig.hearing.wake_heard(&rig.detector));
+    let fed = rig.accepted.load(Ordering::SeqCst);
+    assert!(fed > 0);
+    assert_eq!(rig.utterance(false), []);
+    assert_eq!(rig.accepted.load(Ordering::SeqCst), fed);
+}
+
+#[test]
+fn a_call_whose_whole_speech_comes_in_one_long_block_is_still_heard() {
+    // After a stall one block holds the whole utterance, longer than the
+    // silence after which the recognizer stops being fed (about 2.9 s): its
+    // speech is not counted as that silence.
+    let mut rig = rig("Jarvis, quelle heure est-il ?", Lang::Fr);
+    let mut events = rig.block(&[(2_000, false), (3_000, true), (512, false)], true);
+    events.extend(rig.read(3_000, false, false));
+    assert_eq!(texts(&events), ["Wake", "final: quelle heure est-il ?"]);
+}
+
+#[test]
+fn speech_ended_in_a_block_where_other_speech_starts_is_read_from_its_start() {
+    // The wake word fired in the first speech, which the block ends before
+    // another starts: both are one utterance, read from the first.
+    let mut rig = rig("Jarvis, quelle heure est-il ?", Lang::Fr);
+    assert_eq!(rig.read(2_000, false, false), []);
+    assert_eq!(rig.read(640, true, false), []);
+    let mut events = rig.block(&[(64, false), (64, true)], true);
+    events.extend(rig.read(3_000, false, false));
+    assert_eq!(texts(&events), ["Wake", "final: quelle heure est-il ?"]);
+    let fed = rig.accepted.load(Ordering::SeqCst);
+    // From the first start: 1.2 s before it, then everything since.
+    assert!(fed >= (1_200 + 640 + 128) * 16, "{fed}");
+}
+
+#[test]
+fn a_wake_word_with_no_speech_to_read_opens_nothing_later() {
+    let mut rig = rig("Jarvis, quelle heure est-il ?", Lang::Fr);
+    assert_eq!(rig.block(&[(2_000, false)], true), []);
+    assert_eq!(rig.utterance(false), []);
+    assert_eq!(rig.accepted.load(Ordering::SeqCst), 0);
 }
 
 #[test]
