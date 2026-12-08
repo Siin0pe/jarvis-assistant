@@ -30,6 +30,8 @@ use crate::tray::Tray;
 
 mod hidden;
 mod names;
+#[cfg(windows)]
+mod page;
 mod placement;
 
 pub(crate) use hidden::{must_show, open_hidden};
@@ -62,6 +64,10 @@ pub(crate) trait HudWindow {
     fn is_shown(&self) -> Result<bool, Self::Error>;
     /// Whether it is minimized.
     fn is_minimized(&self) -> Result<bool, Self::Error>;
+    /// Tells the window's page whether the window is seen, for a system
+    /// whose webview does not learn it (Windows, JAR-196); nothing to do
+    /// elsewhere.
+    fn set_page_visible(&self, visible: bool) -> Result<(), Self::Error>;
 }
 
 impl<R: Runtime> HudWindow for tauri::WebviewWindow<R> {
@@ -87,6 +93,22 @@ impl<R: Runtime> HudWindow for tauri::WebviewWindow<R> {
     fn is_minimized(&self) -> tauri::Result<bool> {
         tauri::WebviewWindow::is_minimized(self)
     }
+    #[cfg(windows)]
+    fn set_page_visible(&self, visible: bool) -> tauri::Result<()> {
+        page::set_visible(self, visible)
+    }
+    #[cfg(not(windows))]
+    fn set_page_visible(&self, _visible: bool) -> tauri::Result<()> {
+        Ok(())
+    }
+}
+
+/// Tells `window`'s page whether it is seen, logging a refusal: a page that
+/// keeps drawing a hidden window spends the CPU ENF-02 budgets.
+fn set_page<W: HudWindow>(label: &str, window: &W, visible: bool) {
+    if let Err(err) = window.set_page_visible(visible) {
+        tracing::debug!(error = %err, window = label, "the page's visibility could not be set");
+    }
 }
 
 /// Shows `main` full screen and focuses it, as the HUD's own switch does
@@ -102,8 +124,31 @@ pub(crate) fn bring_back<W: HudWindow>(main: &W) -> Result<(), W::Error> {
     main.show()?;
     // Showing a minimized window leaves it in the task bar.
     main.unminimize()?;
+    set_page(MAIN_WINDOW, main, true);
     try_fill_screen(main);
     main.focus()
+}
+
+/// Brings the main window back and hides the orb, which would stay on top of
+/// it: what closing the orb does, a second launch of Jarvis (JAR-196) and a
+/// start with no visible window. `None` for a window that is missing; a
+/// refusal is logged, and the orb stays while the main window is not back.
+pub(crate) fn restore<W: HudWindow>(main: Option<&W>, orb: Option<&W>) {
+    let Some(main) = main else {
+        tracing::warn!("the main window is missing");
+        return;
+    };
+    if let Err(err) = bring_back(main) {
+        tracing::warn!(error = %err, "the main window could not be shown or focused");
+        return;
+    }
+    if let Some(orb) = orb {
+        if let Err(err) = orb.hide() {
+            tracing::warn!(error = %err, "the orb could not be hidden");
+            return;
+        }
+        set_page(ORB_WINDOW, orb, false);
+    }
 }
 
 /// Makes `main` fill the screen, logging a refusal.
@@ -120,6 +165,7 @@ pub(crate) fn hide_to_tray<W: HudWindow>(main: &W, presence: Option<&HudPresence
         tracing::warn!(error = %err, "the main window could not be hidden");
         return;
     }
+    set_page(MAIN_WINDOW, main, false);
     if let Some(presence) = presence {
         presence.set_on_screen(MAIN_WINDOW, false);
     }
@@ -132,7 +178,14 @@ pub(crate) fn look<W: HudWindow>(label: &str, window: &W, presence: &HudPresence
         .is_shown()
         .and_then(|shown| Ok(shown && !window.is_minimized()?));
     match on_screen {
-        Ok(on_screen) => presence.set_on_screen(label, on_screen),
+        Ok(on_screen) => {
+            // A page draws by default: tell it only when its window's state
+            // changes, never at each resize.
+            if presence.on_screen(label) != on_screen {
+                set_page(label, window, on_screen);
+            }
+            presence.set_on_screen(label, on_screen);
+        }
         Err(err) => tracing::debug!(error = %err, window = label, "a window's state is unknown"),
     }
 }
@@ -216,22 +269,10 @@ pub(crate) fn on_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
                 hide_to_tray(&main, presence.as_ref().map(|state| state.as_ref()));
             }
         }
-        WindowAction::Restore => {
-            let shown = app
-                .get_webview_window(MAIN_WINDOW)
-                .map(|main| bring_back(&main));
-            match shown {
-                Some(Ok(())) => {
-                    if let Err(err) = window.hide() {
-                        tracing::warn!(error = %err, "the orb could not be hidden");
-                    }
-                }
-                Some(Err(err)) => {
-                    tracing::warn!(error = %err, "the main window could not be shown or focused");
-                }
-                None => tracing::warn!("the main window is missing"),
-            }
-        }
+        WindowAction::Restore => restore(
+            app.get_webview_window(MAIN_WINDOW).as_ref(),
+            app.get_webview_window(ORB_WINDOW).as_ref(),
+        ),
     }
 }
 
@@ -261,226 +302,4 @@ pub(crate) fn may_send(label: &str, command: &Command) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::cell::{Cell, RefCell};
-
-    use super::*;
-
-    /// A window that keeps its state and logs what is done to it, refusing
-    /// full screen when `refuses` says so.
-    #[derive(Default)]
-    struct FakeWindow {
-        log: RefCell<Vec<&'static str>>,
-        shown: Cell<bool>,
-        minimized: Cell<bool>,
-        refuses: bool,
-    }
-
-    impl FakeWindow {
-        fn shown() -> Self {
-            Self {
-                shown: Cell::new(true),
-                ..Self::default()
-            }
-        }
-
-        fn done(&self, what: &'static str) {
-            self.log.borrow_mut().push(what);
-        }
-    }
-
-    impl HudWindow for FakeWindow {
-        type Error = &'static str;
-        fn show(&self) -> Result<(), &'static str> {
-            self.shown.set(true);
-            self.done("show");
-            Ok(())
-        }
-        fn hide(&self) -> Result<(), &'static str> {
-            self.shown.set(false);
-            self.done("hide");
-            Ok(())
-        }
-        fn unminimize(&self) -> Result<(), &'static str> {
-            self.minimized.set(false);
-            self.done("unminimize");
-            Ok(())
-        }
-        fn fill_screen(&self) -> Result<(), &'static str> {
-            self.done("fill");
-            if self.refuses { Err("refused") } else { Ok(()) }
-        }
-        fn focus(&self) -> Result<(), &'static str> {
-            self.done("focus");
-            Ok(())
-        }
-        fn is_shown(&self) -> Result<bool, &'static str> {
-            Ok(self.shown.get())
-        }
-        fn is_minimized(&self) -> Result<bool, &'static str> {
-            Ok(self.minimized.get())
-        }
-    }
-
-    /// The HUD at start: the main window shown, the orb hidden, and both
-    /// pages saying they are visible, as a webview that is not told its
-    /// window is hidden does.
-    fn hud() -> (FakeWindow, FakeWindow, HudPresence) {
-        let (main, orb) = (FakeWindow::shown(), FakeWindow::default());
-        let presence = HudPresence::new();
-        presence.set(MAIN_WINDOW, true);
-        presence.set(ORB_WINDOW, true);
-        look_both(&main, &orb, &presence);
-        (main, orb, presence)
-    }
-
-    fn look_both(main: &FakeWindow, orb: &FakeWindow, presence: &HudPresence) {
-        look(MAIN_WINDOW, main, presence);
-        look(ORB_WINDOW, orb, presence);
-    }
-
-    #[test]
-    fn a_closed_main_window_is_hidden_shows_no_orb_and_counts_as_hidden() {
-        let (main, orb, presence) = hud();
-        assert!(presence.is_visible());
-        hide_to_tray(&main, Some(&presence));
-        assert_eq!(*main.log.borrow(), ["hide"]);
-        assert!(!orb.shown.get());
-        assert!(!presence.is_visible());
-    }
-
-    #[test]
-    fn a_minimized_main_window_stays_minimized_shows_no_orb_and_counts_as_hidden() {
-        let (main, orb, presence) = hud();
-        main.minimized.set(true);
-        look_both(&main, &orb, &presence);
-        assert!(main.log.borrow().is_empty() && orb.log.borrow().is_empty());
-        assert!(!presence.is_visible());
-        // Clicked in the task bar: seen again.
-        main.minimized.set(false);
-        look_both(&main, &orb, &presence);
-        assert!(presence.is_visible());
-    }
-
-    #[test]
-    fn the_orb_mode_keeps_the_hud_seen() {
-        let (main, orb, presence) = hud();
-        // « Réduire » or Escape (`switch.ts`): the orb, then the main hidden.
-        orb.shown.set(true);
-        main.shown.set(false);
-        look_both(&main, &orb, &presence);
-        assert!(presence.is_visible());
-        orb.shown.set(false);
-        look_both(&main, &orb, &presence);
-        assert!(!presence.is_visible());
-    }
-
-    #[test]
-    fn the_main_window_comes_back_from_the_task_bar_full_screen_and_focused() {
-        let main = FakeWindow::default();
-        main.minimized.set(true);
-        assert_eq!(bring_back(&main), Ok(()));
-        assert_eq!(*main.log.borrow(), ["show", "unminimize", "fill", "focus"]);
-        assert!(main.shown.get() && !main.minimized.get());
-    }
-
-    #[test]
-    fn a_refused_full_screen_still_brings_the_main_window_back() {
-        let main = FakeWindow {
-            refuses: true,
-            ..FakeWindow::default()
-        };
-        assert_eq!(bring_back(&main), Ok(()));
-        assert_eq!(*main.log.borrow(), ["show", "unminimize", "fill", "focus"]);
-    }
-
-    #[test]
-    fn closing_the_main_window_hides_it_while_the_notification_area_brings_it_back() {
-        let close = |way_back| action(MAIN_WINDOW, Closing::Requested, way_back);
-        assert_eq!(close(WayBack::Tray), WindowAction::Hide);
-        // No icon: the window closes, and its end ends Jarvis.
-        assert_eq!(close(WayBack::None), WindowAction::None);
-    }
-
-    #[test]
-    fn only_the_main_window_gone_ends_jarvis() {
-        for way_back in [WayBack::Tray, WayBack::None] {
-            let gone = |label| action(label, Closing::Destroyed, way_back);
-            assert_eq!(gone(MAIN_WINDOW), WindowAction::Exit);
-            assert_eq!(gone(ORB_WINDOW), WindowAction::None);
-        }
-    }
-
-    #[test]
-    fn closing_the_orb_brings_the_main_window_back() {
-        for way_back in [WayBack::Tray, WayBack::None] {
-            assert_eq!(
-                action(ORB_WINDOW, Closing::Requested, way_back),
-                WindowAction::Restore
-            );
-        }
-    }
-
-    #[test]
-    fn the_orb_reports_its_visibility_closes_notices_answers_cards_and_sends_its_menu() {
-        let visibility = Command::HudVisibility { visible: true };
-        assert!(may_send(ORB_WINDOW, &visibility));
-        let dismiss = Command::NoticeDismiss {
-            id: jarvis_protocol::NoticeId::new("notice-1"),
-        };
-        assert!(may_send(ORB_WINDOW, &dismiss));
-        let decide = Command::PermissionDecide {
-            plan_id: jarvis_protocol::PlanId::new("plan-1"),
-            decision: jarvis_protocol::UserDecision::AllowOnce,
-            rejected: Vec::new(),
-        };
-        assert!(may_send(ORB_WINDOW, &decide));
-        // The orb's menu (JAR-188): its screens, its listening items, the voice.
-        for command in [
-            Command::HudShow {
-                screen: jarvis_protocol::HudScreen::Fullscreen,
-                page: None,
-            },
-            Command::HudShow {
-                screen: jarvis_protocol::HudScreen::Settings,
-                page: None,
-            },
-            Command::ListenPause,
-            Command::ListenWake,
-            Command::SpeechStop,
-        ] {
-            assert!(may_send(ORB_WINDOW, &command), "{command:?}");
-        }
-        let run = Command::ToolRun {
-            plugin_id: jarvis_protocol::PluginId::new("jarvis.reminders"),
-            tool: "reminders.done".into(),
-            arguments: serde_json::json!({ "id": "rem-1" }),
-            label: "C'est fait".into(),
-        };
-        assert!(!may_send(ORB_WINDOW, &run));
-        // Nothing that starts or stops a conversation from the reduced window.
-        assert!(!may_send(ORB_WINDOW, &Command::ListenStop));
-        assert!(!may_send(
-            ORB_WINDOW,
-            &Command::TurnInterrupt {
-                turn_id: jarvis_protocol::TurnId::new("turn-1"),
-            }
-        ));
-        assert!(!may_send(ORB_WINDOW, &Command::Status));
-        // Nor a screen or a page its menu does not offer.
-        let show = |screen, page| Command::HudShow { screen, page };
-        for command in [
-            show(HudScreen::Orb, None),
-            show(HudScreen::History, None),
-            show(HudScreen::Settings, Some("privacy".to_owned())),
-            show(HudScreen::Fullscreen, Some("privacy".to_owned())),
-            Command::TurnSubmit { text: "x".into() },
-            Command::VoiceOutput { enabled: false },
-            Command::AutostartGet,
-            Command::AutostartSet { enabled: true },
-        ] {
-            assert!(!may_send(ORB_WINDOW, &command), "{command:?}");
-        }
-        assert!(may_send(MAIN_WINDOW, &Command::Status));
-    }
-}
+mod tests;

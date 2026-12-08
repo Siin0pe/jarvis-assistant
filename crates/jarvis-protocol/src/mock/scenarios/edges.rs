@@ -8,7 +8,7 @@ use crate::event::{Event, EventEnvelope};
 use crate::ids::{PluginId, ToolCallId};
 use crate::model::ModelHealth;
 use crate::permission::Decision;
-use crate::tool::{ToolCall, ToolResult};
+use crate::tool::{ToolCall, ToolOutcome, ToolResult};
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
 use crate::voice::{Lang, ListenState, VoiceHealth};
 
@@ -133,7 +133,7 @@ pub fn web_search() -> Vec<EventEnvelope> {
                 result: ToolResult {
                     call_id: ToolCallId::new("call-20"),
                     content: text("3 pages lues."),
-                    is_error: false,
+                    outcome: ToolOutcome::Done,
                     undo: None,
                 },
             },

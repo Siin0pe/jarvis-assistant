@@ -16,6 +16,7 @@ mod mcp;
 mod plugin_host;
 
 use jarvis_core::ToolExecutor;
+use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Event, NoticeLevel, PluginId, PluginNotice,
     PluginNoticeMessage, PluginPermission, PluginState, ToolCall, ToolCallId, TurnId,
@@ -110,7 +111,7 @@ async fn enable_and_disable_without_restart_and_record_the_choice() {
             tokio_util::sync::CancellationToken::new(),
         )
         .await;
-    assert!(!result.is_error);
+    assert_eq!(result.outcome, ToolOutcome::Done);
 
     let disabled = s
         .host
@@ -135,7 +136,7 @@ async fn enable_and_disable_without_restart_and_record_the_choice() {
             tokio_util::sync::CancellationToken::new(),
         )
         .await;
-    assert!(result.is_error);
+    assert_eq!(result.outcome, ToolOutcome::Failed);
     assert_eq!(
         *s.store.saved.lock(),
         [

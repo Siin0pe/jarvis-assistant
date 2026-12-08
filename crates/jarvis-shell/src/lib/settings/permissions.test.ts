@@ -15,6 +15,8 @@ const SETTINGS: PermissionSettings = {
 describe("permissions", () => {
   it("shows an escaped value as it was written", () => {
     expect(patternText("C:\\Docs\\a[*]b[?][[][]][{][}].txt")).toBe("C:\\Docs\\a*b?[]{}.txt");
+    // Linux and macOS, where `\` is part of a name (JAR-209).
+    expect(patternText("/home/me/a[\\]b[\\][*]")).toBe("/home/me/a\\b\\*");
     // A wildcard written by hand stays as written, escaped parts included:
     // it must not read like one exact file.
     expect(patternText("/home/*.txt")).toBe("/home/*.txt");

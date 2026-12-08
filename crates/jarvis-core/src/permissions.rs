@@ -5,6 +5,7 @@
 //! (`permission.request`), and waits for `permission.decide`. A refusal, or
 //! no answer before the turn ends, runs nothing.
 
+mod always;
 mod assess;
 mod card;
 mod ports;
@@ -247,7 +248,7 @@ impl PermissionGate {
         self.change(|state| {
             let added: Vec<_> = calls
                 .iter()
-                .filter_map(|call| rules::always_allow(call, state.policy(call).as_deref()?))
+                .filter_map(|call| always::always_allow(call, state.policy(call).as_deref()?))
                 .filter(|rule| !state.settings.rules.contains(rule))
                 .collect();
             if added.is_empty() {

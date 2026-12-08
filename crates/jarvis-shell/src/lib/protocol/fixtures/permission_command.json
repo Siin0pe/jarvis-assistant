@@ -156,7 +156,7 @@
             "text": "42 tests passés."
           }
         ],
-        "isError": false,
+        "outcome": "done",
         "undo": null
       }
     }

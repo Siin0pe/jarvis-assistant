@@ -17,7 +17,7 @@ use super::outcomes;
 use crate::command::{Command, CommandError, CommandOutcome};
 use crate::history::{HistoryCursor, HistoryQuery, PageSize, SessionHead};
 use crate::ids::{ModelProfileId, PluginId, SessionId, ToolCallId, TurnId};
-use crate::tool::{ToolCall, ToolContent, ToolResult};
+use crate::tool::{ToolCall, ToolContent, ToolOutcome, ToolResult};
 use crate::traits::{SessionStore, StoreError};
 use crate::turn::{Turn, UserInput};
 use crate::voice::Lang;
@@ -98,7 +98,7 @@ pub fn demo_store() -> Result<MockSessionStore, StoreError> {
             .map(|call| ToolResult {
                 call_id: call.id.clone(),
                 content: vec![ToolContent::Text { text: "ok".into() }],
-                is_error: false,
+                outcome: ToolOutcome::Done,
                 undo: None,
             })
             .collect();

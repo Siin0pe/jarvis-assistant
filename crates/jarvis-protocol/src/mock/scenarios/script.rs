@@ -5,7 +5,7 @@ use serde_json::Value;
 use crate::event::{Event, EventEnvelope};
 use crate::ids::{PluginId, ToolCallId, TurnId};
 use crate::permission::Decision;
-use crate::tool::{ToolCall, ToolContent, ToolResult};
+use crate::tool::{ToolCall, ToolContent, ToolOutcome, ToolResult};
 
 /// Builds envelopes with increasing `seq` and `tsMs`.
 pub(super) struct Script {
@@ -114,13 +114,13 @@ pub(super) fn tool_call(
     }
 }
 
-/// A call's result, in text: a failure when `is_error`.
-pub(super) fn tool_result(id: &str, content: &str, is_error: bool) -> Event {
+/// A call's result, in text.
+pub(super) fn tool_result(id: &str, content: &str, outcome: ToolOutcome) -> Event {
     Event::ToolResult {
         result: ToolResult {
             call_id: ToolCallId::new(id),
             content: text(content),
-            is_error,
+            outcome,
             undo: None,
         },
     }

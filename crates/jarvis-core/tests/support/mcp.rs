@@ -11,6 +11,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use async_trait::async_trait;
+use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{
     EngineError, McpLauncher, McpServerSpec, McpSession, NoticeSender, PluginId, PluginStore,
     ProcessExit, StoreError, ToolCall, ToolContent, ToolResult, ToolSpec, TurnId,
@@ -152,7 +153,7 @@ impl McpSession for FakeSession {
             content: vec![ToolContent::Text {
                 text: format!("ran {}", call.tool),
             }],
-            is_error: false,
+            outcome: ToolOutcome::Done,
             undo: None,
         }
     }

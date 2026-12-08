@@ -135,7 +135,7 @@
             "text": "3 pages lues."
           }
         ],
-        "isError": false,
+        "outcome": "done",
         "undo": null
       }
     }

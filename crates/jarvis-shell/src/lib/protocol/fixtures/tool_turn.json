@@ -145,7 +145,7 @@
             "text": "3 résultats, dont example.org/piscine."
           }
         ],
-        "isError": false,
+        "outcome": "done",
         "undo": null
       }
     }
@@ -194,7 +194,7 @@
             "text": "Dimanche : 9 h – 13 h, bassin sportif seul."
           }
         ],
-        "isError": false,
+        "outcome": "done",
         "undo": null
       }
     }

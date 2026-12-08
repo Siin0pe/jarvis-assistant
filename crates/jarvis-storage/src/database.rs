@@ -78,6 +78,22 @@ const MIGRATION_LIST: &[M<'static>] = &[
         INSERT INTO memory_search (id, content) VALUES (new.id, new.content);
     END;",
     ),
+    // JAR-172: a recorded turn is JSON, read back into `Turn`, which refuses
+    // an unknown field: each tool result's `isError` becomes its `outcome`.
+    // A refusal recorded before reads as a failure: the old shape did not
+    // say which it was.
+    M::up(
+        // `json()`: a subquery gives back text, which would be stored as one.
+        "UPDATE turns SET data = json_set(data, '$.toolResults', json((
+        SELECT json_group_array(json_set(
+            json_remove(result.value, '$.isError'),
+            '$.outcome',
+            CASE WHEN json_extract(result.value, '$.isError') THEN 'failed' ELSE 'done' END
+        ))
+        FROM json_each(turns.data, '$.toolResults') AS result
+    )))
+    WHERE json_array_length(data, '$.toolResults') > 0;",
+    ),
 ];
 
 const MIGRATIONS: Migrations<'static> = Migrations::from_slice(MIGRATION_LIST);
@@ -131,6 +147,41 @@ impl Database {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_turn_recorded_with_is_error_is_read_with_its_outcome() {
+        use jarvis_protocol::{ToolOutcome, Turn};
+
+        let mut conn = Connection::open_in_memory().unwrap();
+        // The schema before JAR-172.
+        MIGRATIONS.to_version(&mut conn, 3).unwrap();
+        let old = r#"{"id":"t1","sessionId":"s1","input":{"source":"text","text":"x"},
+            "lang":"fr","output":"y","status":"done","toolCalls":[],
+            "toolResults":[
+              {"callId":"a","content":[{"type":"text","text":"ok"}],"isError":false,"undo":null},
+              {"callId":"b","content":[],"isError":true,"undo":null}],
+            "latency":null,"startedAtMs":1,"endedAtMs":2}"#;
+        conn.execute_batch("INSERT INTO sessions VALUES ('s1', 'local', 'x', 1, 2);")
+            .unwrap();
+        conn.execute("INSERT INTO turns VALUES ('t1', 's1', 0, 1, ?1)", [old])
+            .unwrap();
+        MIGRATIONS.to_latest(&mut conn).unwrap();
+
+        let data: String = conn
+            .query_row("SELECT data FROM turns", [], |row| row.get(0))
+            .unwrap();
+        let turn: Turn = serde_json::from_str(&data).unwrap();
+        let outcomes: Vec<_> = turn
+            .tool_results
+            .iter()
+            .map(|result| (result.call_id.as_str(), result.outcome))
+            .collect();
+        assert_eq!(
+            outcomes,
+            [("a", ToolOutcome::Done), ("b", ToolOutcome::Failed)]
+        );
+        assert_eq!(turn.tool_results[0].content.len(), 1);
+    }
 
     #[test]
     fn migrations_are_valid() {
