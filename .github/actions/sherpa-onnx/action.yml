@@ -1,13 +1,14 @@
 name: Prepare sherpa-onnx
 description: >-
   Gives a Rust job the sherpa-onnx static libraries, the models of the voice
-  tests and, on Windows, the ONNX Runtime DLL the wake word loads, each
-  checked by SHA-256 (.github/scripts/sherpa-onnx.mjs,
-  .github/scripts/onnxruntime.mjs), and sets SHERPA_ONNX_LIB_DIR,
-  JARVIS_TEST_SILERO_VAD, JARVIS_TEST_SPEECH_WAV and JARVIS_TEST_VOICE_FR
-  (the French voice's folder) for the next steps. Every job that compiles
-  `jarvis-voice` runs it before its first cargo command; `jarvis-voice`'s
-  build script fails in CI without it (ADR-0025). Needs Node.js.
+  tests and, on Windows, the ONNX Runtime DLL the wake word loads with its
+  license and third-party notices, each checked by SHA-256
+  (.github/scripts/sherpa-onnx.mjs, .github/scripts/onnxruntime.mjs), and sets
+  SHERPA_ONNX_LIB_DIR, JARVIS_TEST_SILERO_VAD, JARVIS_TEST_SPEECH_WAV and
+  JARVIS_TEST_VOICE_FR (the French voice's folder) for the next steps. Every
+  job that compiles `jarvis-voice` runs it before its first cargo command;
+  `jarvis-voice`'s build script fails in CI without it (ADR-0025). Needs
+  Node.js.
 runs:
   using: composite
   steps:
@@ -28,16 +29,19 @@ runs:
       run: node .github/scripts/sherpa-onnx.mjs "${{ runner.temp }}/sherpa-onnx"
 
     # The wake word loads ONNX Runtime 1.31 by absolute path (JAR-178): the
-    # Windows bundle carries Microsoft's DLL, and `tauri-build` copies it
-    # from the checkout, so every Windows job that builds the shell needs it
-    # there. Kept with the same cache entry as the other native files.
-    - name: Download the ONNX Runtime DLL
+    # Windows bundle carries Microsoft's DLL with the license and third-party
+    # notices the MIT license requires (JAR-219), and `tauri-build` copies
+    # them from the checkout, so every Windows job that builds the shell needs
+    # them there. Kept with the same cache entry as the other native files.
+    - name: Download the ONNX Runtime DLL and its notices
       if: runner.os == 'Windows'
       shell: bash
       run: |
         node .github/scripts/onnxruntime.mjs "${{ runner.temp }}/sherpa-onnx"
         mkdir -p crates/jarvis-shell/src-tauri/resources
-        cp "${{ runner.temp }}/sherpa-onnx/onnxruntime.dll" crates/jarvis-shell/src-tauri/resources/onnxruntime.dll
+        for file in onnxruntime.dll onnxruntime-LICENSE onnxruntime-ThirdPartyNotices.txt; do
+          cp "${{ runner.temp }}/sherpa-onnx/$file" "crates/jarvis-shell/src-tauri/resources/$file"
+        done
 
     - name: Save the sherpa-onnx files
       if: steps.restore.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
