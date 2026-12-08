@@ -19,8 +19,10 @@ impl Rules {
     ///
     /// # Errors
     ///
-    /// Why, for the first pattern that is not a valid glob: it is refused,
-    /// not kept as a rule that silently matches nothing.
+    /// Why, for the first rule that could never match (its argument not a
+    /// JSON pointer, only one of argument and pattern, a blank pattern) or
+    /// whose pattern is not a valid glob: it is refused, not kept as a rule
+    /// that silently matches nothing (JAR-197).
     pub(super) fn compile(rules: &[PermissionRule]) -> Result<Self, String> {
         rules
             .iter()
@@ -33,7 +35,7 @@ impl Rules {
     ///
     /// # Errors
     ///
-    /// Why, when its pattern is not a valid glob.
+    /// Why, as for [`compile`](Self::compile).
     pub(super) fn push(&mut self, rule: PermissionRule) -> Result<(), String> {
         let glob = matcher(&rule)?;
         self.0.push((rule, glob));
@@ -57,13 +59,22 @@ impl Rules {
     }
 }
 
-/// The compiled glob of `rule`, `None` for a rule on a whole tool. `*`
+/// The compiled glob of `rule`, `None` for a rule on a whole tool, once the
+/// rule's shape is checked. Without its tool's policy, which may not be
+/// known yet: whether a whole tool may be allowed is checked at each call. `*`
 /// stays within one folder; `**` crosses folders. A `deny` rule ignores
 /// case, as Windows and macOS do, so `C:\SECRET` does not escape a rule on
 /// `C:\Secret`, and compares in NFC, as macOS takes an accent composed or
 /// not for one name (JAR-122); an `allow` rule keeps both, so a spelling it
 /// does not match is asked rather than allowed.
 fn matcher(rule: &PermissionRule) -> Result<Option<GlobMatcher>, String> {
+    // The rule is named by what it holds: a tool may have many.
+    rule.check(None).map_err(|err| {
+        format!(
+            "{err} (argument {:?}, pattern {:?})",
+            rule.argument, rule.pattern
+        )
+    })?;
     rule.pattern
         .as_deref()
         .map(|pattern| {
@@ -90,7 +101,7 @@ fn matches(rule: &PermissionRule, glob: Option<&GlobMatcher>, call: &ToolCall) -
             .pointer(argument)
             .and_then(|value| value.as_str())
             .is_some_and(|value| glob.is_match(spelling(rule, value).as_ref())),
-        // An incomplete rule (refused by `PermissionRule::check`) matches nothing.
+        // Never compiled: an incomplete rule is refused before.
         _ => false,
     }
 }
@@ -132,7 +143,12 @@ pub(super) fn always_allow(call: &ToolCall, policy: &ToolPolicy) -> Option<Permi
         .as_ref()
         .or(policy.paths.first())
         .or(policy.confirm_when.as_ref())?;
-    let value = call.arguments.pointer(argument)?.as_str()?;
+    // A blank value would make a rule refused at the next start.
+    let value = call
+        .arguments
+        .pointer(argument)?
+        .as_str()
+        .filter(|value| !value.trim().is_empty())?;
     Some(PermissionRule {
         tool: call.tool.clone(),
         argument: Some(argument.clone()),
@@ -287,7 +303,7 @@ mod tests {
     }
 
     #[test]
-    fn a_bad_pattern_is_refused_and_an_incomplete_rule_matches_nothing() {
+    fn a_bad_pattern_or_a_rule_that_never_matches_is_refused() {
         let bad = rule(
             "files.delete",
             Some("/path"),
@@ -296,9 +312,20 @@ mod tests {
         );
         let err = Rules::compile(&[bad]).unwrap_err();
         assert!(err.contains("files.delete"), "{err}");
-        let incomplete = [rule("files.delete", Some("/path"), None, Decision::Allow)];
-        let any = call("files.delete", json!({ "path": "/a" }));
-        assert_eq!(effect(&incomplete, &any), None);
+        // A rule that could never match is refused too, and never added.
+        let incomplete = rule("files.delete", Some("/path"), None, Decision::Deny);
+        assert!(Rules::compile(std::slice::from_ref(&incomplete)).is_err());
+        assert!(Rules::default().push(incomplete).is_err());
+    }
+
+    #[test]
+    fn a_blank_value_is_never_kept_for_always() {
+        // The rule would be refused at the next start: not offered at all.
+        let confirmed = policy(Some(PermissionReason::DeleteFile), &["/path"]);
+        for blank in ["", "  "] {
+            let delete = call("files.delete", json!({ "path": blank }));
+            assert_eq!(always_allow(&delete, &confirmed), None, "{blank:?}");
+        }
     }
 
     #[test]

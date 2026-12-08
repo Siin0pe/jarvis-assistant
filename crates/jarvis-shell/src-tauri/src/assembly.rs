@@ -401,7 +401,8 @@ fn permission_gate(data: &DataDir, bus: &EventBus) -> anyhow::Result<PermissionG
     )
     .with_context(|| {
         format!(
-            "permissions: a protected folder of {} cannot be resolved",
+            "permissions: {} cannot be used (a folder that cannot be resolved, or a rule \
+             that cannot match)",
             file.display()
         )
     })
