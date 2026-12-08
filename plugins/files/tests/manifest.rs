@@ -1,0 +1,39 @@
+//! The manifest is what the permission gate reads: a mistake here opens a
+//! guarded folder (ADR-0028, ADR-0054, JAR-213).
+
+use jarvis_protocol::{PermissionReason, PluginManifest};
+
+const MANIFEST: &str = include_str!("../jarvis-plugin.toml");
+
+#[test]
+fn every_path_is_declared_and_only_one_level_tools_are_read_only() {
+    let manifest = PluginManifest::from_toml(MANIFEST).expect("a valid manifest");
+    assert!(!manifest.plugin.default_enabled);
+    let engine = manifest.engine.expect("an engine surface");
+    let tools: Vec<(&str, bool, Vec<&str>)> = engine
+        .tools
+        .iter()
+        .map(|tool| {
+            let paths = tool.paths.iter().map(String::as_str).collect();
+            (tool.name.as_str(), tool.read_only, paths)
+        })
+        .collect();
+    assert_eq!(
+        tools,
+        [
+            ("files.list", true, vec!["/path"]),
+            // It goes down into folders: judged as a change (ADR-0054).
+            ("files.search", false, vec!["/path"]),
+            ("files.read", true, vec!["/path"]),
+            ("files.write", false, vec!["/path"]),
+            ("files.rename", false, vec!["/folder"]),
+            ("files.move", false, vec!["/from", "/to"]),
+            ("files.delete", false, vec!["/path"]),
+        ]
+    );
+    for tool in &engine.tools {
+        let asked = (tool.name == "files.delete").then_some(PermissionReason::DeleteFile);
+        assert_eq!(tool.confirm, asked, "{}", tool.name);
+        assert!(tool.untrusted_output, "{}", tool.name);
+    }
+}

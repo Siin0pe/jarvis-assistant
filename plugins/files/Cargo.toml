@@ -1,0 +1,33 @@
+[package]
+name = "jarvis-files"
+description = "Jarvis's files plugin: lists, searches, reads, writes, renames, moves and deletes files."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "jarvis-files"
+path = "src/main.rs"
+
+[dependencies]
+renamore = "0.3"
+rmcp = { workspace = true, features = ["server", "transport-io"] }
+serde.workspace = true
+serde_json.workspace = true
+similar = "3"
+tempfile.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["macros", "rt"] }
+tokio-util.workspace = true
+walkdir = "2"
+
+[dev-dependencies]
+jarvis-plugins.workspace = true
+jarvis-protocol.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+
+[lints]
+workspace = true

@@ -31,7 +31,7 @@ crates/
   jarvis-cli/         `jarvis` command-line client
   jarvis-bench/       voice benches: replays audio into an engine, speaks answers, runs the chain at rest, and measures them
   jarvis-shell/       Tauri 2 app and HUD (Svelte 5 + Vite)
-plugins/              built-in plugins; echo/ is the test plugin, never shipped, and screen/ looks at the screen
+plugins/              built-in plugins; echo/ is the test plugin, never shipped, files/ is jarvis.files and screen/ looks at the screen
 scripts/wakeword/     training data for the « Jarvis » wake word (Python, outside the app; no audio in the repository)
 models.lock           model manifest: address, size and SHA-256 of each model file
 docs/                 setup, architecture, decisions, research and the HUD mockups (docs/design/)

@@ -10,6 +10,7 @@ members = [
     "crates/jarvis-plugins",
     "plugins/echo",
     "plugins/screen",
+    "plugins/files",
     "crates/jarvis-models",
     "crates/jarvis-cli",
     "crates/jarvis-bench",
