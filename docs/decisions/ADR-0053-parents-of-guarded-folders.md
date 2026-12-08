@@ -1,0 +1,29 @@
+# ADR-0053: A change to a folder that holds a guarded one is judged like the guarded one
+
+- Status: Proposed
+- Date: 2026-12-08
+- Tickets: JAR-198
+- Completes: [ADR-0028](ADR-0028-protected-folders-asked.md)
+
+## Context
+
+Rule 1 asked only whether a path is a guarded folder or inside it. Deleting or moving a parent folder was therefore `Elsewhere`: removing the user's home took `.ssh` along, and removing `%LOCALAPPDATA%` took Jarvis's data folder, with no refusal and no question. No file tool is plugged in yet (JAR-23), so nothing could do it.
+
+## Decision
+
+For a tool whose policy is not `read_only`, each path argument is also checked for what it holds:
+
+1. A path that holds Jarvis's data folder or a folder the user forbids is **refused**.
+2. A path that holds a protected folder is **asked**, as a path inside it (ADR-0028 points 1 and 2): every time, in every mode, with no « always ».
+3. Refusals are checked first: a protected folder that holds a forbidden one is refused.
+
+The comparison is the one of ADR-0028 point 7: canonical paths, name by name, by the Unicode canonical caseless match.
+
+A read-only tool does not change: listing or searching the home folder is not asked. What it returns from inside a guarded folder is the tool's own check to make, path by path, when it walks a tree.
+
+## Consequences
+
+- The policy does not say what a tool does with each path, so every path of a tool that is not read-only is checked, a destination included: writing into a folder given as such (a parent of a guarded folder) is refused or asked, while the path of the file to create there is not. `jarvis.files` (JAR-23) passes the paths it changes, not their parent folder.
+- A drive or file system root holds the data folder: no such tool may take a root as a path.
+- A guarded folder that is itself a link is known by its target. Deleting a parent of the link removes the link, not the target, and is not seen.
+- The core cannot see inside a command line: `jarvis.system`'s commands stay asked each time (ADR-0028 point 6).

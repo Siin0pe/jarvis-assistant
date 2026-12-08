@@ -1,6 +1,8 @@
 //! Rule 1's folders (ADR-0028): whether a canonical path is in Jarvis's
 //! data folder or a folder the user forbids, refused, or in a protected
-//! folder, asked.
+//! folder, asked. A call that changes something is judged the same way on a
+//! folder that holds one of them, as deleting or moving it takes them along
+//! (ADR-0053).
 //!
 //! Names are compared by the Unicode canonical caseless match (Unicode
 //! §3.13): two names match when `NFD(casefold(NFD(name)))` is the same.
@@ -29,8 +31,13 @@ impl FolderKey {
     }
 
     /// Whether the path of `names` is this folder or inside it.
-    fn holds(&self, names: &[String]) -> bool {
+    fn contains(&self, names: &[String]) -> bool {
         names.starts_with(&self.0)
+    }
+
+    /// Whether this folder is the path of `names` or inside it.
+    fn is_under(&self, names: &[String]) -> bool {
+        self.0.starts_with(names)
     }
 }
 
@@ -52,23 +59,38 @@ pub(super) enum Place {
     Data,
     /// In a folder the user forbids: refused.
     Forbidden,
-    /// In a protected folder: asked.
+    /// A change to a folder that holds Jarvis's data folder: refused.
+    HoldsData,
+    /// A change to a folder that holds a forbidden one: refused.
+    HoldsForbidden,
+    /// In a protected folder, or a change to a folder that holds one: asked.
     Protected,
     /// Anywhere else.
     Elsewhere,
 }
 
 impl Folders<'_> {
-    /// Where `path` is. What is refused is checked first: the data folder,
-    /// then the forbidden folders, so a protected folder that holds one of
-    /// them does not turn its refusal into a question.
-    pub(super) fn place(&self, path: &Path) -> Place {
+    /// Where `path` is, for a call that `changes` something or only reads.
+    /// What is refused is checked first: the data folder, then the forbidden
+    /// folders, so a protected folder that holds one of them, or is held with
+    /// one of them, does not turn its refusal into a question.
+    pub(super) fn place(&self, path: &Path, changes: bool) -> Place {
         let names = names(path);
-        if self.data.holds(&names) {
+        let contains = |folder: &FolderKey| folder.contains(&names);
+        let takes = |folder: &FolderKey| changes && folder.is_under(&names);
+        if contains(self.data) {
             Place::Data
-        } else if self.forbidden.iter().any(|folder| folder.holds(&names)) {
+        } else if self.forbidden.iter().any(contains) {
             Place::Forbidden
-        } else if self.protected.iter().any(|folder| folder.holds(&names)) {
+        } else if takes(self.data) {
+            Place::HoldsData
+        } else if self.forbidden.iter().any(takes) {
+            Place::HoldsForbidden
+        } else if self
+            .protected
+            .iter()
+            .any(|folder| contains(folder) || takes(folder))
+        {
             Place::Protected
         } else {
             Place::Elsewhere
@@ -106,7 +128,17 @@ mod tests {
             forbidden: &keys(&["/real/secret/vault"]),
             protected: &keys(&["/real/secret", "/data"]),
         }
-        .place(Path::new(path))
+        .place(Path::new(path), false)
+    }
+
+    /// `place` for a call that changes something.
+    fn change(path: &str) -> Place {
+        Folders {
+            data: &FolderKey::new(Path::new("/home/me/app/jarvis")),
+            forbidden: &keys(&["/home/me/docs/vault"]),
+            protected: &keys(&["/home/me/.ssh", "/home/me/docs"]),
+        }
+        .place(Path::new(path), true)
     }
 
     #[test]
@@ -127,11 +159,11 @@ mod tests {
             protected: &keys(&["/home/me/Caf\u{e9}"]),
         };
         assert_eq!(
-            folders.place(Path::new("/home/me/CAFE\u{301}/notes.txt")),
+            folders.place(Path::new("/home/me/CAFE\u{301}/notes.txt"), false),
             Place::Protected
         );
         assert_eq!(
-            folders.place(Path::new("/home/me/Cafe/notes.txt")),
+            folders.place(Path::new("/home/me/Cafe/notes.txt"), false),
             Place::Elsewhere
         );
     }
@@ -170,5 +202,39 @@ mod tests {
     fn the_data_folder_wins_over_a_protected_folder_that_holds_it() {
         assert_eq!(place("/data/jarvis"), Place::Data);
         assert_eq!(place("/data/other.txt"), Place::Protected);
+    }
+
+    #[test]
+    fn a_change_to_a_folder_that_holds_a_guarded_one_is_seen() {
+        // The data folder first, whatever else the folder holds.
+        assert_eq!(change("/home/me"), Place::HoldsData);
+        assert_eq!(change("/HOME/Me/APP"), Place::HoldsData);
+        assert_eq!(change("/"), Place::HoldsData);
+        // `/home/me/docs` is protected, but takes the forbidden vault along.
+        assert_eq!(change("/home/me/Docs"), Place::HoldsForbidden);
+        assert_eq!(change("/home/me/docs/other"), Place::Protected);
+        assert_eq!(change("/home/me/.SSH"), Place::Protected);
+        // A sibling whose name only starts the same holds nothing.
+        assert_eq!(change("/home/me/ap"), Place::Elsewhere);
+        assert_eq!(change("/home/me/music"), Place::Elsewhere);
+    }
+
+    #[test]
+    fn a_change_to_a_folder_that_holds_only_a_protected_one_is_asked() {
+        let folders = Folders {
+            data: &FolderKey::new(Path::new("/data/jarvis")),
+            forbidden: &[],
+            protected: &keys(&["/home/me/Caf\u{e9}/keys"]),
+        };
+        let parent = Path::new("/home/me/CAFE\u{301}");
+        assert_eq!(folders.place(parent, true), Place::Protected);
+        assert_eq!(folders.place(parent, false), Place::Elsewhere);
+    }
+
+    #[test]
+    fn reading_a_folder_that_holds_a_guarded_one_stays_allowed() {
+        assert_eq!(place("/data"), Place::Protected);
+        assert_eq!(place("/real"), Place::Elsewhere);
+        assert_eq!(place("/"), Place::Elsewhere);
     }
 }

@@ -1,6 +1,6 @@
 //! One tool call, assessed alone (spec §6.6): its paths canonicalized and
 //! checked against Jarvis's data folder, refused, and the protected folders,
-//! asked (rule 1, ADR-0028), the rules applied, and whether the user
+//! asked (rule 1, ADR-0028, ADR-0053), the rules applied, and whether the user
 //! validates it, given the validation mode (rule 2, ADR-0010). Nothing here
 //! waits or publishes.
 
@@ -70,7 +70,7 @@ pub(super) fn assess(
                 return refused(call, reason);
             }
         };
-        match folders.place(Path::new(&canonical)) {
+        match folders.place(Path::new(&canonical), !policy.read_only) {
             // Jarvis's own settings: a « oui » obtained by a text the model
             // read would let it rewrite its own permissions.
             Place::Data => {
@@ -79,6 +79,13 @@ pub(super) fn assess(
             // The user's own choice, made in the settings: no question.
             Place::Forbidden => {
                 return refused(call, format!("{canonical} is in a folder the user forbids"));
+            }
+            // Deleting or moving the folder takes what it holds along.
+            Place::HoldsData => {
+                return refused(call, format!("{canonical} holds Jarvis's data folder"));
+            }
+            Place::HoldsForbidden => {
+                return refused(call, format!("{canonical} holds a folder the user forbids"));
             }
             Place::Protected => in_protected = true,
             Place::Elsewhere => {}
