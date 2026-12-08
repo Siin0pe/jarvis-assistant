@@ -2,15 +2,16 @@
   // The settings (JAR-136 frame, JAR-150 content): one entry per section, as
   // the mockup orders them. « Fonctions » holds the plugins and the light
   // theme (JAR-154), « Modèle et voix » the model choice and the voice
-  // (JAR-151), « Écoute et mémoire » the listening commands (JAR-152),
-  // « Autorisations » and « Confidentialité » come with JAR-155; the memory
-  // column and the other sections say which ticket brings them.
+  // (JAR-151), « Écoute et mémoire » the listening commands (JAR-152) and the
+  // memory (JAR-153), « Autorisations » and « Confidentialité » come with
+  // JAR-155; the other sections say which ticket brings them.
   import type { Send } from "../bridge/send";
   import type { Navigator } from "../nav/navigator.svelte";
   import { SETTINGS_SECTIONS, type SettingsSection } from "../nav/screen";
   import FunctionsSection from "../settings/FunctionsSection.svelte";
   import Missing from "../settings/Missing.svelte";
   import ListeningSection from "../settings/ListeningSection.svelte";
+  import MemorySection from "../settings/MemorySection.svelte";
   import ModelSection from "../settings/ModelSection.svelte";
   import PermissionsSection from "../settings/PermissionsSection.svelte";
   import PrivacySection from "../settings/PrivacySection.svelte";
@@ -55,10 +56,7 @@
   {:else if section === "listening"}
     <div class="columns even">
       <ListeningSection {hud} {send} />
-      <section aria-labelledby="memory-title">
-        <h2 id="memory-title" class="text-title">{texts.listening.memoryTitle}</h2>
-        <Missing text={texts.missing.memory} />
-      </section>
+      <MemorySection {hud} {send} />
     </div>
   {:else if section === "permissions"}
     <PermissionsSection {send} />
@@ -80,9 +78,5 @@
 
   .columns.even {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-
-  h2 {
-    margin: 0;
   }
 </style>

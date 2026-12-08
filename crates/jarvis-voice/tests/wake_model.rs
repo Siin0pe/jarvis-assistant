@@ -7,7 +7,7 @@
 //! trained on the human's machine. They run on the bench machine:
 //!
 //! ```text
-//! ORT_DYLIB_PATH=<libonnxruntime.so, 1.17 or later> \
+//! ORT_DYLIB_PATH=<libonnxruntime.so, 1.31 or later> \
 //! JARVIS_TEST_WAKE_MODELS=<models>  # holds jarvis-wakeword-features/ and jarvis-wakeword/
 //! JARVIS_TEST_WAKE_CLIPS=<folder>   # positive-jarvis.wav, negative-*.wav, 16 kHz mono
 //! JARVIS_TEST_SILERO_VAD=<silero_vad.onnx> \

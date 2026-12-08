@@ -39,6 +39,9 @@ pub struct SystemVoice {
     models_dir: PathBuf,
     /// Where the user's wake word verifier may be (JAR-130).
     wakeword_dir: Option<PathBuf>,
+    /// Where the app's resources are, when not the executable's folder: the
+    /// bundled ONNX Runtime is there (JAR-178).
+    runtime_dir: Option<PathBuf>,
     audio: Arc<dyn AudioBackend>,
     output: OpenOutput,
 }
@@ -48,6 +51,7 @@ impl std::fmt::Debug for SystemVoice {
         f.debug_struct("SystemVoice")
             .field("models_dir", &self.models_dir)
             .field("wakeword_dir", &self.wakeword_dir)
+            .field("runtime_dir", &self.runtime_dir)
             .finish_non_exhaustive()
     }
 }
@@ -60,6 +64,7 @@ impl SystemVoice {
         Self {
             models_dir: models_dir.into(),
             wakeword_dir: None,
+            runtime_dir: None,
             audio: Arc::new(SystemAudio),
             output: Arc::new(|| {
                 SystemOutput::open().map(|output| Box::new(output) as Box<dyn AudioOutput>)
@@ -75,6 +80,16 @@ impl SystemVoice {
     pub fn with_wakeword_dir(self, folder: impl Into<PathBuf>) -> Self {
         Self {
             wakeword_dir: Some(folder.into()),
+            ..self
+        }
+    }
+
+    /// Looks for the bundled ONNX Runtime in `folder`, the application's
+    /// resources directory, as well as beside the executable (JAR-178).
+    #[must_use]
+    pub fn with_runtime_dir(self, folder: impl Into<PathBuf>) -> Self {
+        Self {
+            runtime_dir: Some(folder.into()),
             ..self
         }
     }
@@ -146,10 +161,15 @@ impl VoiceParts for SystemVoice {
             })),
             // openWakeWord (JAR-94), with the verifier if there is one
             // (JAR-130): without its models, the shortcut still wakes Jarvis.
-            wake: OpenWakeWord::open(&self.wake_files())
-                .inspect_err(|error| tracing::warn!(%error, "no wake word"))
-                .ok()
-                .map(|model| Box::new(WakeListener::new(model, sensitivity)) as Box<dyn WakeWord>),
+            // The bundled ONNX Runtime may be in the resources folder
+            // (JAR-178); an old one is refused with its version named.
+            wake: OpenWakeWord::open_with_runtime_dir(
+                &self.wake_files(),
+                self.runtime_dir.as_deref(),
+            )
+            .inspect_err(|error| tracing::warn!(%error, "no wake word"))
+            .ok()
+            .map(|model| Box::new(WakeListener::new(model, sensitivity)) as Box<dyn WakeWord>),
         })
     }
 

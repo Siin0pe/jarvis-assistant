@@ -436,10 +436,9 @@ export const texts = {
   /** A settings section whose core does not exist yet: what is missing, and its ticket. */
   missingTitle: "Pas encore disponible",
   missing: {
-    memory: "Les souvenirs se lisent et s'oublient ici avec JAR-153.",
     updates: "Jarvis ne cherche pas encore de mise à jour : cet écran arrive avec JAR-159.",
   } satisfies Record<
-    Exclude<SettingsSection, "model" | "functions" | "listening" | "permissions" | "privacy"> | "memory",
+    Exclude<SettingsSection, "model" | "functions" | "listening" | "permissions" | "privacy">,
     string
   >,
   functions: {
@@ -560,7 +559,6 @@ export const texts = {
   listening: {
     title: "Écoute",
     lead: "Jarvis n'écoute que quand tu l'appelles. Les personnes qui parlent autour de toi sont ignorées.",
-    memoryTitle: "Mémoire",
     commands: {
       wake: { say: "« Jarvis »", help: "Ouvre une conversation, ou reprend celle en pause." },
       pause: { say: "« Jarvis, pause »", help: "Arrête d'écouter et garde la conversation en cours." },
@@ -603,6 +601,45 @@ export const texts = {
       other: (code: string) => `Le changement a été refusé (${code}).`,
       unreachable: "Jarvis ne répond pas : la pause automatique n'a pas changé.",
       loadFailed: "Les réglages n'ont pas pu être lus.",
+    },
+  },
+  memory: {
+    title: "Mémoire",
+    lead: "Ce que Jarvis retient d'une conversation à l'autre. Tout reste sur cet ordinateur.",
+    /** « Se souvenir de mes demandes » (`CoreSettings::memory`, EF-29). */
+    remember: "Se souvenir de mes demandes",
+    turnedOn: "Jarvis se souviendra de tes demandes.",
+    turnedOff: "Jarvis ne retiendra plus tes demandes ; les souvenirs déjà gardés restent ci-dessous.",
+    /** When an item was remembered: « Retenu le 28 novembre ». */
+    remembered: (day: string) => `Retenu le ${day}`,
+    forget: "Oublier",
+    /** Names the button for a screen reader, with the item's text. */
+    forgetThis: (content: string) => `Oublier le souvenir : ${content}`,
+    /** The items listed, against the total the core gives. */
+    shown: (shown: number, total: number) =>
+      `${shown} souvenir${shown > 1 ? "s" : ""} affiché${shown > 1 ? "s" : ""} sur ${total}`,
+    more: "Afficher plus",
+    loading: "Lecture des souvenirs…",
+    loadingMore: "Chargement des souvenirs plus anciens…",
+    loadFailed: "Les souvenirs n'ont pas pu être lus.",
+    moreFailed: "Les souvenirs plus anciens n'ont pas pu être chargés.",
+    retry: "Réessayer",
+    empty: "Aucun souvenir pour l'instant. Jarvis garde les demandes de tes conversations passées quand « Se souvenir de mes demandes » est activé.",
+    forgotten: "Souvenir oublié.",
+    cleared: "Tous les souvenirs sont effacés.",
+    clearAll: "Tout effacer",
+    clearQuestion: (total: number) =>
+      `${total > 1 ? `Effacer les ${total} souvenirs` : "Effacer ce souvenir"} ? Ce n'est pas réversible.`,
+    clearConfirm: "Effacer définitivement",
+    cancel: "Annuler",
+    settingLoadFailed: "Les réglages n'ont pas pu être lus.",
+    conflict: "Les réglages ont changé entre-temps : « Se souvenir de mes demandes » n'a pas changé.",
+    refused: {
+      unavailable: "La mémoire ne peut pas être modifiée pour l'instant.",
+      gone: "Ce souvenir n'existe plus.",
+      invalid: (reason: string) => `Le réglage a été refusé : ${reason}`,
+      other: (code: string) => `Jarvis n'a pas pu le faire (${code}).`,
+      unreachable: "Jarvis ne répond pas : rien n'a changé.",
     },
   },
   permissions: {

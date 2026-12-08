@@ -4,7 +4,7 @@
 //! Set before running: `JARVIS_TEST_MODELS`, a models folder as
 //! `jarvis-models fetch` fills it (Silero VAD v6, Nemotron, the voices of
 //! `models.lock`, the wake word's three models); `ORT_DYLIB_PATH`, ONNX
-//! Runtime 1.17 or later for the wake word; `JARVIS_TEST_VOICE_CLIPS`, the
+//! Runtime 1.31 or later for the wake word (JAR-178); `JARVIS_TEST_VOICE_CLIPS`, the
 //! clips of `scripts/voice-chain/clips.py`.
 
 use std::path::{Path, PathBuf};

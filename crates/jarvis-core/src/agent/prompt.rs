@@ -5,6 +5,10 @@ use jarvis_protocol::{ChatMessage, Lang, MemoryItem, ToolContent, Turn, TurnCont
 
 use super::skills::{LOAD_SKILL, SkillEntry};
 
+mod budget;
+
+pub(crate) use budget::{Conversation, PromptBudget, bound};
+
 /// Sent after the 12th tool step, with the tools removed, so the model says
 /// what it did and what is left instead of going on (spec §6.2).
 pub(crate) const WRAP_UP: &str = "You reached the limit of 12 tool steps for this request. \
@@ -93,7 +97,8 @@ pub(crate) fn system_prompt(
 
 /// The conversation: system prompt (with the recalled `memories`), the
 /// session's previous turns (request and answer, including the part kept
-/// from an interrupted turn), then the current request.
+/// from an interrupted turn), then the current request. [`bound`] cuts it to
+/// the profile's budget before each request.
 ///
 /// # Errors
 ///
@@ -102,13 +107,20 @@ pub(crate) fn conversation(
     context: &TurnContext,
     skills: &[SkillEntry],
     memories: &[MemoryItem],
-) -> Result<Vec<ChatMessage>, String> {
+) -> Result<Conversation, String> {
     let system = system_prompt(context, skills, memories)?;
-    let history = context.history.iter().flat_map(|turn| past_turn(turn));
-    Ok(std::iter::once(ChatMessage::System(system))
-        .chain(history)
-        .chain(std::iter::once(user(input_text(&context.turn.input))))
-        .collect())
+    let mut messages = vec![ChatMessage::System(system)];
+    let mut history_turns = Vec::with_capacity(context.history.len());
+    for past in &context.history {
+        let before = messages.len();
+        messages.extend(past_turn(past));
+        history_turns.push(messages.len() - before);
+    }
+    messages.push(user(input_text(&context.turn.input)));
+    Ok(Conversation {
+        messages,
+        history_turns,
+    })
 }
 
 /// A past turn as the model reads it: the request, then the answer kept so
@@ -166,6 +178,7 @@ fn local_datetime(now_ms: u64, zone: &str) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
+    use super::budget::estimated_tokens;
     use jarvis_protocol::{
         ModelProfile, ModelProfileId, ProfileKind, SessionId, TurnId, TurnStatus,
     };
@@ -176,14 +189,6 @@ mod tests {
 
     /// The spec's budget for the system prompt (§6.2).
     const MAX_TOKENS: usize = 2_000;
-
-    /// The token count the budget test uses, decided on 2026-12-05
-    /// (JAR-116): one token per 3 bytes of UTF-8, without loading a
-    /// tokenizer. A cautious estimate for prose, not a bound: digits, emoji
-    /// or non-Latin text can take more.
-    fn estimated_tokens(text: &str) -> usize {
-        text.len().div_ceil(3)
-    }
 
     /// A French turn in Paris; each test changes what it varies.
     fn context() -> TurnContext {

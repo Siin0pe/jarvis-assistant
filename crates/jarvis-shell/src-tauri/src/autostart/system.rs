@@ -32,9 +32,13 @@ impl SystemLoginItem {
     ///
     /// When the executable cannot be found, or its path is not Unicode.
     pub(crate) fn open(appimage: Option<OsString>) -> anyhow::Result<Self> {
-        let program = match appimage {
-            Some(appimage) => PathBuf::from(appimage),
-            None => std::env::current_exe().context("cannot locate the Jarvis executable")?,
+        let program = if let Some(appimage) = appimage {
+            PathBuf::from(appimage)
+        } else {
+            let running = std::env::current_exe().context("cannot locate the Jarvis executable")?;
+            // The start entry runs the default build, which picks the
+            // `x86-64-v3` one again at each start (JAR-179).
+            crate::launch::entry_program(&running)
         };
         let program = program
             .to_str()

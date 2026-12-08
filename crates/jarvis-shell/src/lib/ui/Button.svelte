@@ -1,6 +1,6 @@
 <script lang="ts" module>
   /** How strongly the button asks to be pressed. */
-  export type ButtonVariant = "primary" | "secondary" | "danger";
+  export type ButtonVariant = "primary" | "secondary" | "danger" | "warning";
   /** `regular` is the mockups' 44 px target; `compact` sits in a list row. */
   export type ButtonSize = "regular" | "compact";
 </script>
@@ -108,6 +108,19 @@
 
   .danger:hover::before {
     background: var(--color-danger-fill);
+  }
+
+  /* The mockup's amber action, « Tout effacer » (JAR-153). */
+  .warning {
+    color: var(--color-warning);
+  }
+
+  .warning::before {
+    border-color: var(--color-warning);
+  }
+
+  .warning:hover::before {
+    background: color-mix(in srgb, var(--color-warning) 12%, transparent);
   }
 
   .button:disabled {
