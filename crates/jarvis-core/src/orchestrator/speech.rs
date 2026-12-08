@@ -30,13 +30,26 @@ impl SpeechFilter {
         let mut text = plain_text(line);
         // Marks of emphasis that spans sentences stay unparsed in each one.
         text.retain(|c| !matches!(c, '*' | '`'));
-        // Decoration only: nothing to say.
-        if !text.chars().any(char::is_alphanumeric) {
-            return None;
-        }
-        // One space between words, where a removed part left two.
-        Some(text.split_whitespace().collect::<Vec<_>>().join(" "))
+        normalized(&text)
     }
+}
+
+/// The text to speak for a sentence of Jarvis's own, such as a plan's
+/// announcement: it carries no Markdown, so none is interpreted and no
+/// state is kept. The answer's [`SpeechFilter`] is left alone, so a code
+/// block the answer opened and never closed cannot mute it (JAR-223).
+pub(super) fn own_text(sentence: &str) -> Option<String> {
+    normalized(sentence.trim())
+}
+
+/// The words of a line, with one space between them; `None` when it has
+/// nothing a voice could read (decoration only).
+fn normalized(text: &str) -> Option<String> {
+    if !text.chars().any(char::is_alphanumeric) {
+        return None;
+    }
+    // One space between words, where a removed part left two.
+    Some(text.split_whitespace().collect::<Vec<_>>().join(" "))
 }
 
 /// The text of a line of Markdown: what a reader hears, without marks,
@@ -153,6 +166,21 @@ mod tests {
             spoken(&["Ouvre mon_fichier.txt, c'est tout.", r"Le prix est 3 \* 2."]),
             ["Ouvre mon_fichier.txt, c'est tout.", "Le prix est 3 2."]
         );
+    }
+
+    #[test]
+    fn own_text_is_read_as_written_without_markdown_state() {
+        assert_eq!(
+            own_text("  Je vais supprimer a.txt.  "),
+            Some("Je vais supprimer a.txt.".to_owned())
+        );
+        // None of it is Markdown: a fence in Jarvis's own words is just
+        // text, and it toggles nothing.
+        assert_eq!(
+            own_text("Je vais lire ``` et ~~~."),
+            Some("Je vais lire ``` et ~~~.".to_owned())
+        );
+        assert_eq!(own_text("  ~~~  "), None);
     }
 
     /// A word, with letters a voice reads.
