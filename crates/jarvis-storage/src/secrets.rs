@@ -257,4 +257,48 @@ mod tests {
         secrets.set("key", "s3cret").unwrap();
         assert!(!format!("{secrets:?}").contains("s3cret"));
     }
+
+    /// Makes the next call on `key` fail in the mock store.
+    fn refuse(secrets: &Secrets, key: &str) {
+        let entry = secrets.entry(key).unwrap();
+        let cred = entry
+            .as_any()
+            .downcast_ref::<keyring_core::mock::Cred>()
+            .unwrap();
+        cred.set_error(keyring_core::Error::Invalid(
+            "key".to_owned(),
+            "test".into(),
+        ));
+    }
+
+    #[test]
+    fn a_store_that_refuses_a_write_is_an_error() {
+        let secrets = secrets();
+        refuse(&secrets, "api_key");
+        assert!(matches!(
+            secrets.set("api_key", "s3cret"),
+            Err(crate::StorageError::Secret(_))
+        ));
+    }
+
+    #[test]
+    fn a_store_that_fails_a_read_is_an_error() {
+        let secrets = secrets();
+        refuse(&secrets, "api_key");
+        assert!(matches!(
+            secrets.get("api_key"),
+            Err(crate::StorageError::Secret(_))
+        ));
+    }
+
+    #[test]
+    fn a_store_that_refuses_a_delete_is_an_error() {
+        let secrets = secrets();
+        secrets.set("api_key", "s3cret").unwrap();
+        refuse(&secrets, "api_key");
+        assert!(matches!(
+            secrets.delete("api_key"),
+            Err(crate::StorageError::Secret(_))
+        ));
+    }
 }
