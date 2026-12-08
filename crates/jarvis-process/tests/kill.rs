@@ -12,6 +12,8 @@
 #[path = "support/child.rs"]
 mod child;
 
+use std::future::Future as _;
+use std::task::Poll;
 use std::time::Duration;
 
 use jarvis_process::{Child, Pipes};
@@ -123,18 +125,19 @@ async fn a_wait_that_reaps_the_leader_kills_what_it_left() {
 #[cfg(unix)]
 #[tokio::test]
 async fn a_start_whose_caller_stops_waiting_leaves_no_process() {
-    // A start the caller stops waiting for is killed, with what it started:
-    // here the child is still running when its task is dropped.
     let dir = tempfile::tempdir().unwrap();
-    let file = dir.path().join("pid");
-    let program = shell_with(&format!("sleep 30 & PID=$!; {WRITE_PID}; wait"), &[&file]);
-    let start = tokio::spawn(async move { Child::spawn(program, Pipes::Drained).await });
-    let sleep = read_pid(&file).await;
-    let _reaper = Reaper(sleep);
-    start.abort();
+    let marker = dir.path().join("ran-on");
+    // The leader writes the marker after a second, if nothing killed it.
+    let program = shell_with(r#"sleep 1; : > "$0""#, &[&marker]);
+    // Polled once, then dropped: on Linux, before the starter thread answers.
+    // A timeout would wait for the next timer tick, and the start could end.
+    let mut start = Box::pin(Child::spawn(program, Pipes::Drained));
+    let first = std::future::poll_fn(|cx| Poll::Ready(start.as_mut().poll(cx))).await;
+    drop(first);
     drop(start);
+    tokio::time::sleep(Duration::from_secs(3)).await;
     assert!(
-        until_gone(sleep).await,
+        !marker.exists(),
         "the process of an abandoned start outlived it"
     );
 }
