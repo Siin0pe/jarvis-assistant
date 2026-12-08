@@ -26,7 +26,7 @@ export const STEPS = [
   { name: "HUD check", cmd: ["npm", "run", "check"] },
   { name: "HUD tests", cmd: ["npm", "test", "-w", "jarvis-shell"] },
   { name: "HUD capture bench list", cmd: ["node", "--test", "crates/jarvis-shell/bench/list.test.mjs"] },
-  { name: "script tests", cmd: ["node", "--test", ".github/scripts/"] },
+  { name: "script tests", cmd: ["node", "--test", ".github/scripts/**/*.test.mjs"] },
   {
     name: "module cycles",
     cmd: ["node", ".github/scripts/check-module-cycles.mjs"],

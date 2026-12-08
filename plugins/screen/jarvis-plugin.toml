@@ -6,7 +6,9 @@ name = "Écran"
 description = "Regarde une zone de l'écran et donne l'image au modèle."
 version = "0.1.0"
 api = "1"
-defaultEnabled = true
+# Off until the user draws the zone: the model chooses it today, and a look
+# asks no card (JAR-25).
+defaultEnabled = false
 permissions = ["screen"]
 
 [engine]

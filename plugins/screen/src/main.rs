@@ -60,6 +60,8 @@ mod tests {
         let manifest = PluginManifest::from_toml(include_str!("../jarvis-plugin.toml"))
             .expect("the screen manifest is valid");
         assert_eq!(manifest.plugin.id.as_str(), "jarvis.screen");
+        // The user turns it on: the model picks the zone, with no card.
+        assert!(!manifest.plugin.default_enabled);
         let engine = manifest.engine.expect("an engine surface");
         let tool = engine
             .tools
