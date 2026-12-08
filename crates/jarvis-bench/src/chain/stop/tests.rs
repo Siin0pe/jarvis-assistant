@@ -95,17 +95,22 @@ impl AudioOutput for LateOutput {
 }
 
 #[test]
-fn a_playback_thread_late_after_tts_started_still_stops_in_sound() {
+fn a_playback_thread_late_after_tts_started_still_stops_in_the_sentence() {
     // The first sentence reaches the device 500 ms after `tts.started`,
     // past the stop's 200 ms: timed from `tts.started`, the stop fell
-    // before any sound (macOS CI). Timed from the device, it falls in.
+    // before any sound (macOS CI). Timed from the device, it falls in
+    // the sentence. A loaded runner can leave the playback thread asleep
+    // past the 20 ms buffer, so the device may be starved at the stop
+    // (macOS CI): inside the sentence, but with no sound to cut
+    // (`StopAt::Starved`). Both are past the first sound; only a stop
+    // timed from `tts.started` falls in a gap before it.
     let trial = one_stop(Duration::from_millis(200), |inner| {
         Box::new(LateOutput {
             inner,
             late: Some(Duration::from_millis(500)),
         })
     });
-    assert_eq!(trial.at, StopAt::Sound, "{trial:?}");
+    assert!(trial.at.in_sentence(), "{trial:?}");
     assert!(trial.silence_ms < 700.0, "{trial:?}");
 }
 
