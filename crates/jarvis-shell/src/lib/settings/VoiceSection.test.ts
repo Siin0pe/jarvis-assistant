@@ -67,6 +67,31 @@ function core(answer: CommandOutcome | Error = { status: "accepted" }): { send: 
   return { send, sent };
 }
 
+/**
+ * A core that reads `SETTINGS`, `DEVICES` and `VOICES`, applies an accepted
+ * `settings.update` and raises the settings' revision as the core does; a
+ * change sent at an older revision is refused as a conflict (JAR-235).
+ */
+function advancingCore(): { send: Send; sent: Command[] } {
+  const sent: Command[] = [];
+  let settings: CoreSettings = SETTINGS;
+  const send = vi.fn(async (command: Command): Promise<CommandOutcome> => {
+    sent.push(command);
+    if (command.type === "settings.get") return { status: "settings", settings };
+    if (command.type === "audio.devices") return DEVICES;
+    if (command.type === "voice.list") return VOICES;
+    if (command.type === "settings.update") {
+      if (command.settings.revision !== settings.revision) {
+        return { status: "rejected", error: { code: "conflict", current: settings.revision } };
+      }
+      settings = { ...command.settings, revision: settings.revision + 1 };
+      return { status: "accepted" };
+    }
+    return { status: "accepted" };
+  });
+  return { send, sent };
+}
+
 async function settle(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 0));
   flushSync();
@@ -95,6 +120,11 @@ function toggle(input: HTMLInputElement): void {
 function choose(element: HTMLInputElement | HTMLSelectElement, value: string): void {
   element.value = value;
   element.dispatchEvent(new window.Event("change", { bubbles: true }));
+}
+
+/** The last command of `type` sent. */
+function last<T extends Command["type"]>(sent: Command[], type: T): Extract<Command, { type: T }> | undefined {
+  return sent.filter((c): c is Extract<Command, { type: T }> => c.type === type).at(-1);
 }
 
 async function mounted(send: Send): Promise<{ root: HTMLElement; store: HudStore }> {
@@ -132,7 +162,7 @@ describe("VoiceSection", () => {
     const { root } = await mounted(send);
     toggle(control(root, WAKE));
     await settle();
-    expect(sent.at(-1)).toEqual({ type: "settings.update", settings: { ...SETTINGS, wakeWord: false } });
+    expect(last(sent, "settings.update")).toEqual({ type: "settings.update", settings: { ...SETTINGS, wakeWord: false } });
     expect(control<HTMLInputElement>(root, WAKE).checked).toBe(false);
     const slider = control<HTMLInputElement>(root, SENSITIVITY);
     expect(slider.disabled).toBe(true);
@@ -145,7 +175,7 @@ describe("VoiceSection", () => {
     const { root, store } = await mounted(send);
     choose(control(root, SENSITIVITY), "65");
     await settle();
-    expect(sent.at(-1)).toEqual({ type: "settings.update", settings: { ...SETTINGS, wakeThreshold: 65 } });
+    expect(last(sent, "settings.update")).toEqual({ type: "settings.update", settings: { ...SETTINGS, wakeThreshold: 65 } });
     expect(control<HTMLInputElement>(root, SENSITIVITY).value).toBe("65");
 
     // The core applied another value meanwhile: its revision wins.
@@ -201,11 +231,11 @@ describe("VoiceSection", () => {
     ]);
     choose(select, "mic-b");
     await settle();
-    expect(sent.at(-1)).toEqual({ type: "settings.update", settings: { ...SETTINGS, inputDevice: "mic-b" } });
+    expect(last(sent, "settings.update")).toEqual({ type: "settings.update", settings: { ...SETTINGS, inputDevice: "mic-b" } });
 
     choose(control(root, MICROPHONE), "");
     await settle();
-    expect(sent.at(-1)).toEqual({ type: "settings.update", settings: { ...SETTINGS, inputDevice: null } });
+    expect(last(sent, "settings.update")).toEqual({ type: "settings.update", settings: { ...SETTINGS, inputDevice: null } });
   });
 
   it("puts a refused change back and says why", async () => {
@@ -225,6 +255,20 @@ describe("VoiceSection", () => {
     expect(sent.filter((c) => c.type === "settings.get")).toHaveLength(2);
     expect(control<HTMLInputElement>(root, WAKE).checked).toBe(true);
     expect(root.textContent).toContain("Les réglages ont changé ailleurs");
+  });
+
+  it("sends a second change at the revision the first one made, with no event", async () => {
+    const { send, sent } = advancingCore();
+    const { root } = await mounted(send);
+    toggle(control(root, WAKE));
+    await settle();
+    choose(control(root, MICROPHONE), "mic-b");
+    await settle();
+    const updates = sent.filter((c): c is Extract<Command, { type: "settings.update" }> => c.type === "settings.update");
+    expect(updates.map((u) => u.settings.revision)).toEqual([SETTINGS.revision, SETTINGS.revision + 1]);
+    expect(updates.at(-1)?.settings).toMatchObject({ wakeWord: false, inputDevice: "mic-b" });
+    expect(control<HTMLSelectElement>(root, MICROPHONE).value).toBe("mic-b");
+    expect(root.textContent).not.toContain("ont changé ailleurs");
   });
 
   it("puts the voice back when the core cannot be reached", async () => {
@@ -253,7 +297,7 @@ describe("VoiceSection", () => {
     const { root } = await mounted(send);
     choose(control(root, VOICE), "fr-other");
     await settle();
-    expect(sent.at(-1)).toEqual({ type: "settings.update", settings: { ...SETTINGS, voices: { fr: "fr-other" } } });
+    expect(last(sent, "settings.update")).toEqual({ type: "settings.update", settings: { ...SETTINGS, voices: { fr: "fr-other" } } });
     expect(control<HTMLSelectElement>(root, VOICE).value).toBe("fr-other");
   });
 
