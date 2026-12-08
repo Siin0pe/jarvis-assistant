@@ -145,6 +145,8 @@ First word heard (ENF-01, JAR-112, built): measured on the injected `Clock` from
 
 Status: **built** in `jarvis-model` (JAR-5) for starting and supervising the server ([ADR-0013](decisions/ADR-0013-model-server-supervision.md)); profile switching is built in `jarvis-core` (`ProfileManager`, JAR-43, [ADR-0018](decisions/ADR-0018-profile-manager.md)), the active profile kept in `config.toml` through `ConfigStore`; the chat client is `LlamaClient` (JAR-44). Model choices from spec §6.3, to be confirmed by the S1 spike (JAR-41).
 
+The `down` state is announced and can be left while Jarvis runs (JAR-202, built). `relay_model_health` publishes `model.health` as before, and when the server passes to `down` it also publishes one notice, in the answers' language, said aloud like the other model notices: the local model is down, choose its profile again. Not during a profile switch, which goes back to the previous model and tells its own failures. The transition is read from the state relayed before, so an unchanged `down` says it once. There is no automatic start once `down` (ADR-0013): `profile.select` of the active profile starts the server again on that profile when its state is `down`, in the background and under the one-switch-at-a-time rule, and does nothing otherwise; a start that fails says so with a notice. The HUD's model screen cannot yet choose the profile already active: until it can, only another client of the core can restart the server.
+
 | Setting | Value |
 |---|---|
 | Server | llama-server, started and supervised by `LlamaServerManager` (`ModelServer` trait), listening on 127.0.0.1 only, `--jinja`, no web UI |

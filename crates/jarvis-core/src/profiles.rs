@@ -10,8 +10,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    CommandError, Event, Lang, ModelError, ModelProfile, ModelProfileId, ModelServer, NoticeLevel,
-    ProfileStore, SavedProfiles,
+    CommandError, Event, Lang, ModelError, ModelHealth, ModelProfile, ModelProfileId, ModelServer,
+    NoticeLevel, ProfileStore, SavedProfiles,
 };
 use parking_lot::Mutex;
 
@@ -35,7 +35,8 @@ pub enum ProfileError {
 /// A switch runs in the background: `select` returns once it is accepted,
 /// then `profile.changed` follows when the new model is ready, or a notice
 /// when it fails and the previous model runs again. One switch at a time;
-/// choosing the active profile does nothing.
+/// choosing the active profile starts its server again when it is `down`
+/// (JAR-202), and does nothing otherwise.
 #[derive(Debug, Clone)]
 pub struct ProfileManager {
     inner: Arc<Inner>,
@@ -117,10 +118,39 @@ impl ProfileManager {
         let profile = self.inner.state.lock().active.clone();
         self.inner.server.start(&profile).await
     }
+
+    /// Runs `work` as the one switch in progress; a second one is refused.
+    /// A guard waits for it: it always ends the switch, and a panic still
+    /// gets a notice instead of a silent stop.
+    fn spawn_switch<F>(&self, work: F) -> Result<(), CommandError>
+    where
+        F: std::future::Future<Output = ()> + Send + 'static,
+    {
+        if self.inner.switching.swap(true, Ordering::AcqRel) {
+            return Err(CommandError::InvalidArgument {
+                reason: "a model switch is already running".to_owned(),
+            });
+        }
+        let task = tokio::spawn(work);
+        let inner = Arc::clone(&self.inner);
+        tokio::spawn(async move {
+            let ended = task.await;
+            inner.switching.store(false, Ordering::Release);
+            if let Err(err) = ended {
+                tracing::error!(error = %err, "the model switch task failed");
+                inner.notify(NoticeLevel::Error, texts::broken(inner.language));
+            }
+        });
+        Ok(())
+    }
 }
 
 #[async_trait]
 impl Profiles for ProfileManager {
+    fn switching(&self) -> bool {
+        self.inner.switching.load(Ordering::Acquire)
+    }
+
     fn active(&self) -> ModelProfile {
         self.inner.state.lock().active.clone()
     }
@@ -143,31 +173,33 @@ impl Profiles for ProfileManager {
             (state.active.clone(), next)
         };
         if next.name == previous.name {
-            return Ok(());
-        }
-        if self.inner.switching.swap(true, Ordering::AcqRel) {
-            return Err(CommandError::InvalidArgument {
-                reason: "a model switch is already running".to_owned(),
-            });
-        }
-        let inner = Arc::clone(&self.inner);
-        let switch = tokio::spawn(async move { inner.switch(previous, next).await });
-        // A guard waits for the switch: it always ends the switch, and a
-        // panic still gets a notice instead of a silent stop.
-        let inner = Arc::clone(&self.inner);
-        tokio::spawn(async move {
-            let ended = switch.await;
-            inner.switching.store(false, Ordering::Release);
-            if let Err(err) = ended {
-                tracing::error!(error = %err, "the model switch task failed");
-                inner.notify(NoticeLevel::Error, texts::broken(inner.language));
+            // The active profile does nothing, unless its server gave up:
+            // then choosing it starts the server again (JAR-202).
+            if !matches!(self.inner.server.health().await, ModelHealth::Down { .. }) {
+                return Ok(());
             }
-        });
-        Ok(())
+            let inner = Arc::clone(&self.inner);
+            return self.spawn_switch(async move { inner.restart(next).await });
+        }
+        let inner = Arc::clone(&self.inner);
+        self.spawn_switch(async move { inner.switch(previous, next).await })
     }
 }
 
 impl Inner {
+    /// Starts the server again on the active profile after `down` (JAR-202):
+    /// the way back when there is no other profile to choose. A start that
+    /// fails says so with a notice.
+    async fn restart(&self, profile: ModelProfile) {
+        if let Err(err) = self.server.start(&profile).await {
+            tracing::warn!(profile = %profile.name, error = %err, "cannot restart the model server");
+            self.notify(
+                NoticeLevel::Error,
+                texts::restart_failed(self.language, &profile.name),
+            );
+        }
+    }
+
     /// Restarts the server on `next`; on failure, back on `previous`.
     async fn switch(&self, previous: ModelProfile, next: ModelProfile) {
         if let Err(err) = self.server.start(&next).await {
@@ -250,6 +282,13 @@ mod texts {
         match lang {
             Lang::Fr => "Le changement de modèle a échoué.".to_owned(),
             Lang::En => "The model switch failed.".to_owned(),
+        }
+    }
+
+    pub(super) fn restart_failed(lang: Lang, profile: &ModelProfileId) -> String {
+        match lang {
+            Lang::Fr => format!("Le modèle « {profile} » n'a pas pu redémarrer."),
+            Lang::En => format!("The model “{profile}” could not start again."),
         }
     }
 }

@@ -12,11 +12,18 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use jarvis_core::{EventBus, ProfileError, ProfileManager, Profiles};
-use jarvis_protocol::mock::{MockModelServer, MockProfileStore};
+use jarvis_core::{
+    Cards, Clock, EventBus, Memory, Orchestrator, OrchestratorConfig, OrchestratorPorts,
+    ProfileError, ProfileManager, Profiles, SessionManager, SpokenAnswer,
+};
+use jarvis_protocol::mock::{
+    MockEngine, MockMemoryStore, MockModelServer, MockProfileStore, MockSessionStore,
+    MockSettingsStore, MockVoiceLink,
+};
 use jarvis_protocol::{
-    CommandError, Event, EventEnvelope, Lang, ModelEndpoint, ModelError, ModelHealth, ModelProfile,
-    ModelProfileId, ModelServer, NoticeLevel, ProfileKind,
+    CommandError, CoreSettings, Event, EventEnvelope, Lang, ModelEndpoint, ModelError, ModelHealth,
+    ModelProfile, ModelProfileId, ModelServer, NoticeLevel, PermissionRequest, ProfileKind, TurnId,
+    UserDecision,
 };
 use tokio::sync::broadcast;
 use tokio::sync::watch;
@@ -45,6 +52,7 @@ struct Setup {
     manager: ProfileManager,
     server: Arc<MockModelServer>,
     store: Arc<MockProfileStore>,
+    bus: EventBus,
     events: broadcast::Receiver<EventEnvelope>,
 }
 
@@ -57,12 +65,19 @@ fn setup(active: Option<&str>) -> Setup {
     ));
     let bus = EventBus::new();
     let events = bus.subscribe();
-    let manager =
-        ProfileManager::new(server.clone(), store.clone(), store.saved(), bus, Lang::Fr).unwrap();
+    let manager = ProfileManager::new(
+        server.clone(),
+        store.clone(),
+        store.saved(),
+        bus.clone(),
+        Lang::Fr,
+    )
+    .unwrap();
     Setup {
         manager,
         server,
         store,
+        bus,
         events,
     }
 }
@@ -86,6 +101,74 @@ async fn next_event(
 
 fn changed_or_notice(event: &Event) -> bool {
     matches!(event, Event::ProfileChanged { .. } | Event::Notice { .. })
+}
+
+fn is_notice(event: &Event) -> bool {
+    matches!(event, Event::Notice { .. })
+}
+
+/// The next `model.health`, within 5 s.
+async fn next_health(events: &mut broadcast::Receiver<EventEnvelope>) -> ModelHealth {
+    let Event::ModelHealth { health } =
+        next_event(events, |event| matches!(event, Event::ModelHealth { .. })).await
+    else {
+        panic!("a model.health was expected");
+    };
+    health
+}
+
+/// A clock that never moves: no turn runs in these tests.
+#[derive(Debug)]
+struct ZeroClock;
+
+impl Clock for ZeroClock {
+    fn now_ms(&self) -> u64 {
+        0
+    }
+}
+
+/// No validation card is ever open: no turn runs in these tests.
+struct NoCards;
+
+impl Cards for NoCards {
+    fn decide_open(&self, _turn_id: &TurnId, _decision: UserDecision) -> SpokenAnswer {
+        SpokenAnswer::NoCard
+    }
+
+    fn pending(&self) -> Vec<PermissionRequest> {
+        Vec::new()
+    }
+}
+
+/// An orchestrator over `manager` that relays `server`'s health on `bus`
+/// (JAR-202): the model states and the notice a `down` one publishes.
+fn relay_over(
+    manager: &ProfileManager,
+    server: &dyn ModelServer,
+    bus: &EventBus,
+) -> Arc<Orchestrator> {
+    let orchestrator = Arc::new(Orchestrator::new(
+        OrchestratorPorts {
+            engine: Arc::new(MockEngine::new(Vec::new(), Duration::ZERO)),
+            voice: Arc::new(MockVoiceLink::default()),
+            profiles: Arc::new(manager.clone()) as Arc<dyn Profiles>,
+            cards: Arc::new(NoCards),
+            settings: Arc::new(MockSettingsStore::new(false)),
+            sessions: Arc::new(SessionManager::new(Arc::new(MockSessionStore::new()))),
+            memory: Arc::new(Memory::new(Arc::new(MockMemoryStore::new()))),
+            clock: Arc::new(ZeroClock),
+        },
+        bus.clone(),
+        OrchestratorConfig {
+            settings: CoreSettings::default(),
+            time_zone: "Europe/Paris".into(),
+            os: "freebsd".into(),
+        },
+    ));
+    // The relay runs as long as the server publishes; its task does not
+    // need the orchestrator to live.
+    drop(orchestrator.relay_model_health(server));
+    orchestrator
 }
 
 #[tokio::test]
@@ -196,6 +279,74 @@ async fn unknown_and_active_profiles_start_nothing() {
     s.manager.select(&id("standard")).await.unwrap();
     tokio::task::yield_now().await;
     assert_eq!(s.server.starts(), []);
+}
+
+#[tokio::test]
+async fn a_down_server_is_announced_once_and_the_active_profile_restarts_it() {
+    let mut s = setup(None);
+    let _orchestrator = relay_over(&s.manager, s.server.as_ref(), &s.bus);
+    // The relay tells the HUD the server's state.
+    assert_eq!(next_health(&mut s.events).await, ModelHealth::Stopped);
+
+    // The server gave up: one notice says so, aloud (JAR-202).
+    s.server.set_health(ModelHealth::Down {
+        reason: "gave up after 3 restarts".into(),
+    });
+    assert!(matches!(
+        next_health(&mut s.events).await,
+        ModelHealth::Down { .. }
+    ));
+    let Event::Notice { notice } = next_event(&mut s.events, is_notice).await else {
+        panic!("a notice was expected");
+    };
+    assert_eq!(notice.level, NoticeLevel::Error);
+    assert!(notice.spoken);
+    assert_eq!(notice.plugin_id, None);
+    assert_eq!(
+        notice.text,
+        "Le modèle local est arrêté. Choisissez de nouveau son profil pour le relancer."
+    );
+    // One notice for one transition: still `down`, with another reason, is
+    // relayed without a second one.
+    s.server.set_health(ModelHealth::Down {
+        reason: "still down".into(),
+    });
+    next_health(&mut s.events).await;
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    while let Ok(envelope) = s.events.try_recv() {
+        assert!(
+            !matches!(envelope.event, Event::Notice { .. }),
+            "a second notice"
+        );
+    }
+
+    // Choosing the active profile starts the server again.
+    s.manager.select(&id("standard")).await.unwrap();
+    assert_eq!(next_health(&mut s.events).await, ModelHealth::Ready);
+    assert_eq!(s.server.starts(), [id("standard")]);
+
+    // Ready now: the same choice does nothing.
+    s.manager.select(&id("standard")).await.unwrap();
+    tokio::task::yield_now().await;
+    assert_eq!(s.server.starts(), [id("standard")]);
+}
+
+#[tokio::test]
+async fn a_failed_restart_of_the_active_profile_says_so() {
+    let mut s = setup(None);
+    s.server.set_health(ModelHealth::Down {
+        reason: "gave up after 3 restarts".into(),
+    });
+    s.server.fail_start(Some("still broken".into()));
+    s.manager.select(&id("standard")).await.unwrap();
+
+    let Event::Notice { notice } = next_event(&mut s.events, is_notice).await else {
+        panic!("a notice was expected");
+    };
+    assert_eq!(notice.level, NoticeLevel::Error);
+    assert!(notice.spoken);
+    assert_eq!(notice.text, "Le modèle « standard » n'a pas pu redémarrer.");
+    assert_eq!(s.server.starts(), [id("standard")]);
 }
 
 #[tokio::test]
@@ -310,4 +461,30 @@ async fn one_switch_at_a_time() {
             profile: id("tiny")
         }
     );
+}
+
+#[tokio::test]
+async fn a_down_during_a_switch_is_left_to_the_switch_to_tell() {
+    let server = Arc::new(HeldServer::default());
+    let store = Arc::new(MockProfileStore::new(
+        vec![profile("standard"), profile("light")],
+        None,
+    ));
+    let bus = EventBus::new();
+    let mut events = bus.subscribe();
+    let saved = store.saved();
+    let manager = ProfileManager::new(server.clone(), store, saved, bus.clone(), Lang::En).unwrap();
+    let _orchestrator = relay_over(&manager, server.as_ref(), &bus);
+    next_health(&mut events).await;
+
+    manager.select(&id("light")).await.unwrap();
+    server.inner.set_health(ModelHealth::Down {
+        reason: "the new model did not load".into(),
+    });
+    next_health(&mut events).await;
+    // The relay's notice would follow its `model.health` at once.
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    while let Ok(envelope) = events.try_recv() {
+        assert!(!is_notice(&envelope.event), "{:?}", envelope.event);
+    }
 }

@@ -6,15 +6,15 @@ use std::sync::{Arc, OnceLock, Weak};
 use std::time::Instant;
 
 use jarvis_protocol::{
-    CommandError, Engine, Event, ListenState, ModelHealth, ModelProfileId, ModelServer, Session,
-    SessionId, SettingsStore, TURN_SPAN, TurnId, UserInput, VoiceLink,
+    CommandError, Engine, Event, Lang, ListenState, ModelHealth, ModelProfileId, ModelServer,
+    NoticeLevel, Session, SessionId, SettingsStore, TURN_SPAN, TurnId, UserInput, VoiceLink,
 };
 use parking_lot::Mutex;
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 
-use crate::events::EventBus;
+use crate::events::{Delivery, EventBus};
 use crate::listen::{ListenController, ListenTimeouts};
 use crate::memory::Memory;
 use crate::sessions::SessionManager;
@@ -242,15 +242,39 @@ impl Orchestrator {
     /// Relays every state of `server` as `model.health` (ENF-05), the
     /// current one first, until the server is dropped. A request made while
     /// the model is not ready is refused (`turn.submit`).
+    ///
+    /// A server that passes to [`ModelHealth::Down`] is announced once, by
+    /// a notice said aloud like the other model notices (ADR-0013, JAR-202):
+    /// it gave up, and a new `start` is the way back. Not during a profile
+    /// switch, which goes back to the previous model and says so itself.
     pub fn relay_model_health(&self, server: &dyn ModelServer) -> JoinHandle<()> {
         let mut updates = server.health_updates();
         let bus = self.bus.clone();
+        let profiles = Arc::clone(&self.profiles);
         let shared = Arc::clone(&self.shared);
         tokio::spawn(async move {
             loop {
                 let health = updates.borrow_and_update().clone();
-                shared.lock().model = Some(health.clone());
-                bus.publish(None, Event::ModelHealth { health });
+                let (was_down, lang) = {
+                    let mut shared = shared.lock();
+                    let previous = shared.model.replace(health.clone());
+                    let lang = shared.config.settings.language;
+                    (matches!(previous, Some(ModelHealth::Down { .. })), lang)
+                };
+                bus.publish(
+                    None,
+                    Event::ModelHealth {
+                        health: health.clone(),
+                    },
+                );
+                if !was_down && matches!(health, ModelHealth::Down { .. }) && !profiles.switching()
+                {
+                    bus.notify(
+                        NoticeLevel::Error,
+                        model_down_text(lang).to_owned(),
+                        Delivery::Spoken,
+                    );
+                }
                 if updates.changed().await.is_err() {
                     return;
                 }
@@ -383,5 +407,17 @@ impl Orchestrator {
             tracing::warn!(turn_id = %turn_id.as_str(), error = %err, "turn task failed");
         }
         self.voice.stop().await;
+    }
+}
+
+/// The notice that says the model server is down, in the answers' language
+/// (JAR-202).
+fn model_down_text(lang: Lang) -> &'static str {
+    match lang {
+        // Also a first start that fails: nothing about earlier attempts.
+        Lang::Fr => {
+            "Le modèle local est arrêté. Choisissez de nouveau son profil pour le relancer."
+        }
+        Lang::En => "The local model is down. Choose its profile again to restart it.",
     }
 }
