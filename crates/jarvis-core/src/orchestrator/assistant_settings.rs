@@ -203,6 +203,9 @@ impl SettingsControl for Orchestrator {
             if setting.needs_card {
                 entry["needsUserApproval"] = json!(true);
             }
+            if let Some(ceiling) = setting.ceiling_ms {
+                entry["atMost"] = json!(ceiling);
+            }
             settings.insert(setting.key.to_owned(), entry);
         }
         let (devices, listed) = tokio::join!(self.voice.input_devices(), self.voice.voices());

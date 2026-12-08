@@ -91,6 +91,7 @@ pub(crate) fn change(arguments: &Value) -> Result<Change, String> {
     let value = match setting.target {
         Target::Core(pointer) => {
             check_core(pointer, &value).map_err(wrong)?;
+            check_ceiling(setting, &value)?;
             NewValue::Core(pointer, value)
         }
         Target::VoiceOutput => NewValue::VoiceOutput(bool::deserialize(&value).map_err(wrong)?),
@@ -105,6 +106,25 @@ pub(crate) fn change(arguments: &Value) -> Result<Change, String> {
         value,
         after,
     })
+}
+
+/// Whether a delay is one the model may ask for: refused here, before any
+/// card (ADR-0055).
+fn check_ceiling(setting: &Setting, value: &Value) -> Result<(), String> {
+    let (Some(ceiling), Some(asked)) = (setting.ceiling_ms, value.as_u64()) else {
+        return Ok(());
+    };
+    let key = setting.key;
+    if asked == 0 {
+        return Err(format!("{key} cannot be 0"));
+    }
+    if asked > u64::from(ceiling) {
+        return Err(format!(
+            "{key} cannot be above {ceiling} for you: only the user sets a longer one, \
+             on the settings screen"
+        ));
+    }
+    Ok(())
 }
 
 /// Whether `value` has the type of the field of [`CoreSettings`] at
@@ -150,8 +170,8 @@ pub(crate) fn is_set(call: &ToolCall) -> bool {
 }
 
 /// Whether the user must approve `call` on a card, this time: a
-/// `settings.set` of a setting about privacy or data sent online. `false`
-/// for any other call.
+/// `settings.set` of a setting about privacy, data sent online, or listening
+/// and stopping (ADR-0055). `false` for any other call.
 ///
 /// # Errors
 ///

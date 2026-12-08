@@ -239,6 +239,7 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 | Silence after « Jarvis » alone, then back to rest | 8 s (`idleTimeoutMs`) | §6.1; decided 2026-12-05 (JAR-15) |
 | Listening after Jarvis spoke, without the wake word | 20 s (`followUpMs`) | decided 2026-12-05 (JAR-15) |
 | Conversation paused after silence | 1 min (`autoPauseMs`) | EF-28; decided 2026-12-05 (JAR-15) |
+| Longest listening delay the model may ask for | 80 s (`idleTimeoutMs`), 200 s (`followUpMs`), 600 s (`autoPauseMs`), each asked on a card; no ceiling on the settings screen | decided by the orchestrator on the user's delegation, 2026-12-08 (« décidé par l'orchestrateur sur délégation de l'utilisateur »), [ADR-0055](docs/decisions/ADR-0055-listening-settings-asked.md): ten times each default |
 | Agent loop | 12 steps max, 30 s per tool, one retry on a malformed call | §6.2 |
 | System prompt | ≤ 2,000 tokens | §6.2 |
 | Token count of the system prompt budget test | 1 token per 3 bytes of UTF-8, no tokenizer | decided 2026-12-05 (JAR-116) |
