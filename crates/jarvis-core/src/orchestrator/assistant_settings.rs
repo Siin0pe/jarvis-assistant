@@ -282,7 +282,13 @@ fn written(lang: Lang, value: &Value) -> String {
 
 /// The notice of a change the model made.
 fn changed(lang: Lang, setting: &Setting, before: &Value, after: &Value) -> String {
-    let (before, after) = (written(lang, before), written(lang, after));
+    // The theme's two values are read by the user, not only by the model.
+    let said = |value: &Value| match (setting.target, lang, value.as_str()) {
+        (Target::Appearance, Lang::Fr, Some("dark")) => "sombre".to_owned(),
+        (Target::Appearance, Lang::Fr, Some("light")) => "clair".to_owned(),
+        _ => written(lang, value),
+    };
+    let (before, after) = (said(before), said(after));
     match lang {
         Lang::Fr => format!(
             "Réglage changé : {name}, {before} → {after}. Pour revenir en arrière, demande-moi \

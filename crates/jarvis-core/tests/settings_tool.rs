@@ -169,8 +169,8 @@ async fn an_ordinary_setting_changes_at_once_with_a_notice_that_says_how_to_undo
     assert_eq!(s.store.settings().unwrap().auto_pause_ms, 300_000);
     let told: Vec<&str> = notices(&seen).iter().map(|n| n.text.as_str()).collect();
     assert_eq!(told.len(), 2, "{told:?}");
-    assert!(told[0].contains("thème, dark → light"), "{told:?}");
-    assert!(told[0].contains("remettre « dark »"), "{told:?}");
+    assert!(told[0].contains("thème, sombre → clair"), "{told:?}");
+    assert!(told[0].contains("remettre « sombre »"), "{told:?}");
     assert!(told[1].contains("60000 → 300000"), "{told:?}");
 }
 
