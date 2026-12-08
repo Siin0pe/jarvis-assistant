@@ -198,9 +198,16 @@ pub const CORE_PLUGIN: &str = "jarvis.core";
 /// Tools the core gives the model, under [`CORE_PLUGIN`]: `ui.show` opens a
 /// HUD view, `load_skill` returns a skill's Markdown (spec §6.2),
 /// `settings.get` and `settings.set` read and change Jarvis's own settings,
-/// never the permissions (JAR-192). Reminders are a plugin
+/// never the permissions (JAR-192), and `memory.remember` keeps a lasting
+/// preference the user states (JAR-177). Reminders are a plugin
 /// (`jarvis.reminders`), not the core (spec §5, principle 1).
-pub const CORE_TOOLS: &[&str] = &["ui.show", "load_skill", "settings.get", "settings.set"];
+pub const CORE_TOOLS: &[&str] = &[
+    "ui.show",
+    "load_skill",
+    "settings.get",
+    "settings.set",
+    "memory.remember",
+];
 
 /// Why a manifest is refused.
 #[derive(Debug, thiserror::Error)]
@@ -362,7 +369,13 @@ mod tests {
         assert_eq!(CORE_PLUGIN, "jarvis.core");
         assert_eq!(
             CORE_TOOLS,
-            ["ui.show", "load_skill", "settings.get", "settings.set"]
+            [
+                "ui.show",
+                "load_skill",
+                "settings.get",
+                "settings.set",
+                "memory.remember"
+            ]
         );
     }
 

@@ -19,7 +19,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, bail};
 use jarvis_core::{
-    AgentLoop, Clock, EventBus, Memory, ModelInstaller, NoPlugins, Orchestrator,
+    AgentLoop, Clock, EventBus, Memory, MemoryLink, ModelInstaller, NoPlugins, Orchestrator,
     OrchestratorConfig, OrchestratorPorts, PermissionGate, ProfileManager, Profiles,
     SessionManager, SettingsLink, StatusBoard, Telemetry,
 };
@@ -168,7 +168,7 @@ impl Jarvis {
         LaunchSpec::new(&active, program, &models_dir, String::new())
             .with_context(|| format!("model profile {}", active.name.as_str()))?;
 
-        let (engine, settings_tools) = agent_loop(&server, &permissions, &memory)?;
+        let (engine, settings_tools, memory_tools) = agent_loop(&server, &permissions, &memory)?;
         let voice = Arc::new(VoiceServiceClient::new(voice));
         tracing::info!("plugins off: no plugin host yet, only the core's tools run");
         let orchestrator = Arc::new(Orchestrator::new(
@@ -190,6 +190,7 @@ impl Jarvis {
             },
         ));
         orchestrator.answer_settings_tools(&settings_tools);
+        orchestrator.answer_memory_tool(&memory_tools);
         let status = StatusBoard::new(
             bus.clone(),
             Arc::clone(&orchestrator),
@@ -340,27 +341,29 @@ impl Jarvis {
     }
 }
 
-/// The agent loop on the local model, and the link that gives the model its
-/// `settings.get` and `settings.set` (JAR-192) once the orchestrator, made
-/// after the loop, answers them.
+/// The agent loop on the local model, and the links that give the model its
+/// `settings.get`, `settings.set` (JAR-192) and `memory.remember` (JAR-177)
+/// once the orchestrator, made after the loop, answers them.
 fn agent_loop(
     server: &Arc<LlamaServerManager>,
     permissions: &PermissionGate,
     memory: &Arc<Memory>,
-) -> anyhow::Result<(AgentLoop, SettingsLink)> {
+) -> anyhow::Result<(AgentLoop, SettingsLink, MemoryLink)> {
     let model = LocalModel::new(
         LlamaClient::new().context("model client")?,
         Arc::clone(server) as Arc<dyn ModelServer>,
     );
     let settings_tools = SettingsLink::default();
+    let memory_tools = MemoryLink::default();
     let engine = AgentLoop::new(
         Arc::new(model),
         Arc::new(NoPlugins),
         Arc::new(permissions.clone()),
     )
     .with_memory(Arc::clone(memory))
-    .with_settings_tools(settings_tools.clone());
-    Ok((engine, settings_tools))
+    .with_settings_tools(settings_tools.clone())
+    .with_memory_tool(memory_tools.clone());
+    Ok((engine, settings_tools, memory_tools))
 }
 
 /// The stores of `jarvis.db`, created or migrated now: the conversations,

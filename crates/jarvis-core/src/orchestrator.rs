@@ -20,6 +20,7 @@ use crate::memory::Memory;
 use crate::sessions::SessionManager;
 use crate::settings_tool::ShortcutKeys;
 
+mod assistant_memory;
 mod assistant_settings;
 mod commands;
 mod config;

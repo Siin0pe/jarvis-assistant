@@ -11,6 +11,7 @@ mod card;
 mod ports;
 mod rules;
 mod state;
+mod untrusted;
 
 use std::collections::HashMap;
 use std::convert::Infallible;
@@ -370,6 +371,9 @@ impl PlanGate for PermissionGate {
                 }),
             }
         }
+        // A step that follows text from outside asks a card (ADR-0030,
+        // JAR-177): the model may be carrying out that text.
+        untrusted::ask_remember_after_untrusted(&mut planned, untrusted_sources);
         let announced = planned
             .iter()
             .any(|call| !call.read_only || call.needs_validation);

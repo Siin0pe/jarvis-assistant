@@ -16,6 +16,7 @@ use tokio_util::sync::CancellationToken;
 use tracing::Instrument;
 
 use crate::memory::Memory;
+use crate::memory_tool::MemoryLink;
 use crate::settings_tool::SettingsLink;
 
 mod builtin_only;
@@ -68,6 +69,7 @@ impl AgentLoop {
                 skills: Arc::new(RwLock::new(skills::Skills::default())),
                 memory: None,
                 settings: SettingsLink::default(),
+                memory_tool: MemoryLink::default(),
             },
         }
     }
@@ -86,6 +88,14 @@ impl AgentLoop {
     #[must_use]
     pub fn with_memory(mut self, memory: Arc<Memory>) -> Self {
         self.parts.memory = Some(memory);
+        self
+    }
+
+    /// The same loop, giving the model `memory.remember` once `link` is
+    /// bound to what keeps the preference (JAR-177).
+    #[must_use]
+    pub fn with_memory_tool(mut self, link: MemoryLink) -> Self {
+        self.parts.memory_tool = link;
         self
     }
 }

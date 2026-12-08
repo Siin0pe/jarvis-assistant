@@ -10,8 +10,8 @@
 use std::sync::Arc;
 
 use jarvis_core::{
-    AgentLoop, EventBus, Memory, Orchestrator, OrchestratorPorts, PermissionGate, Profiles,
-    SessionManager, SettingsLink,
+    AgentLoop, EventBus, Memory, MemoryLink, Orchestrator, OrchestratorPorts, PermissionGate,
+    Profiles, SessionManager, SettingsLink,
 };
 use jarvis_protocol::ToolPolicy;
 use jarvis_protocol::mock::{MockMemoryStore, MockSessionStore, MockSettingsStore, MockVoiceLink};
@@ -32,6 +32,8 @@ pub(crate) struct Setup<P = FakeProfiles> {
     pub(crate) saved: Arc<Saved>,
     pub(crate) bus: EventBus,
     pub(crate) voice: Arc<MockVoiceLink>,
+    /// What the memory kept (`memory.remember`, JAR-177).
+    pub(crate) memory: Arc<MockMemoryStore>,
 }
 
 /// Jarvis as the shell assembles it: the loop's settings tools answered by
@@ -67,8 +69,13 @@ pub(crate) async fn setup_with_profiles<P: Profiles + 'static>(
     let model = fakes::model(answers);
     let tools = FakeTools::new(&[("jarvis.web", "web.fetch", returns(fetched))]);
     let link = SettingsLink::default();
+    let memory_link = MemoryLink::default();
+    let memory_store = Arc::new(MockMemoryStore::new());
+    let memory = Arc::new(Memory::new(memory_store.clone()));
     let engine = AgentLoop::new(model.clone(), tools, Arc::new(gate.clone()))
-        .with_settings_tools(link.clone());
+        .with_memory(Arc::clone(&memory))
+        .with_settings_tools(link.clone())
+        .with_memory_tool(memory_link.clone());
     engine
         .register(PluginEngineSpec {
             plugin_id: PluginId::new("jarvis.web"),
@@ -97,13 +104,14 @@ pub(crate) async fn setup_with_profiles<P: Profiles + 'static>(
             cards: Arc::new(gate.clone()),
             settings: store.clone(),
             sessions: Arc::new(SessionManager::new(Arc::new(MockSessionStore::new()))),
-            memory: Arc::new(Memory::new(Arc::new(MockMemoryStore::new()))),
+            memory: Arc::clone(&memory),
             clock: Arc::new(FixedClock),
         },
         bus.clone(),
         support::config(true),
     ));
     orchestrator.answer_settings_tools(&link);
+    orchestrator.answer_memory_tool(&memory_link);
     Setup {
         orchestrator,
         gate,
@@ -114,6 +122,7 @@ pub(crate) async fn setup_with_profiles<P: Profiles + 'static>(
         saved,
         bus,
         voice,
+        memory: memory_store,
     }
 }
 

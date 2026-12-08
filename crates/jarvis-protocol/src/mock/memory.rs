@@ -4,7 +4,7 @@ use parking_lot::Mutex;
 
 use crate::history::PageSize;
 use crate::ids::MemoryId;
-use crate::memory::{MemoryCursor, MemoryItem, MemoryPage, MemoryStore};
+use crate::memory::{MemoryCursor, MemoryItem, MemoryKind, MemoryPage, MemoryStore};
 use crate::traits::StoreError;
 
 /// A [`MemoryStore`] in memory: the items kept, and the queries recalled.
@@ -69,6 +69,9 @@ impl MemoryStore for MockMemoryStore {
                 Some(old) => {
                     old.created_at_ms = item.created_at_ms;
                     old.source_session.clone_from(&item.source_session);
+                    if item.kind == MemoryKind::Preference {
+                        old.kind = item.kind;
+                    }
                 }
                 None => kept.push(item.clone()),
             }

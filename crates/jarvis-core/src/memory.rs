@@ -188,6 +188,36 @@ impl Memory {
             })
     }
 
+    /// Keeps one preference the model remembered during a turn
+    /// (`memory.remember`, JAR-177): `false` when the memory is off, so the
+    /// caller says nothing was kept. A failed write is an error, never a
+    /// silent loss.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Write`] when the database cannot be written.
+    pub(crate) async fn remember_preference(
+        &self,
+        text: String,
+        now_ms: u64,
+    ) -> Result<bool, StoreError> {
+        if !self.is_enabled() {
+            return Ok(false);
+        }
+        let item = MemoryItem {
+            id: MemoryId::new(Uuid::now_v7().to_string()),
+            kind: MemoryKind::Preference,
+            content: text,
+            source_session: None,
+            created_at_ms: now_ms,
+        };
+        let store = Arc::clone(&self.store);
+        tokio::task::spawn_blocking(move || store.remember(std::slice::from_ref(&item)))
+            .await
+            .map_err(|err| StoreError::Write(err.to_string()))??;
+        Ok(true)
+    }
+
     /// One page of the items, newest first (`memory.list`), once the keeps
     /// started before are done.
     pub async fn list(&self, after: Option<MemoryCursor>, limit: PageSize) -> CommandOutcome {
@@ -375,5 +405,60 @@ mod tests {
         list.await;
         assert_eq!(clearing.await.unwrap(), CommandOutcome::Accepted);
         assert_eq!(store.items(), []);
+    }
+
+    /// A preference the model remembered is kept under its own kind, dated
+    /// by the clock, and recalled by its words as a request is (JAR-177).
+    #[tokio::test]
+    async fn a_remembered_preference_is_kept_with_its_kind_and_recalled() {
+        use jarvis_protocol::mock::MockMemoryStore;
+
+        let store = Arc::new(MockMemoryStore::new());
+        let memory = Memory::new(store.clone());
+        assert_eq!(
+            memory
+                .remember_preference("je préfère les réponses courtes".to_owned(), 7)
+                .await,
+            Ok(true)
+        );
+        let kept = store.items();
+        assert_eq!(kept.len(), 1);
+        assert_eq!(kept[0].kind, MemoryKind::Preference);
+        assert_eq!(kept[0].content, "je préfère les réponses courtes");
+        assert_eq!(kept[0].created_at_ms, 7);
+        assert_eq!(
+            memory.recall("des réponses courtes").await,
+            kept,
+            "a preference is recalled like a request"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_memory_that_is_off_keeps_no_preference() {
+        use jarvis_protocol::mock::MockMemoryStore;
+
+        let store = Arc::new(MockMemoryStore::new());
+        let memory = Memory::new(store.clone());
+        memory.set_enabled(false);
+        assert_eq!(
+            memory.remember_preference("sois bref".to_owned(), 7).await,
+            Ok(false)
+        );
+        assert_eq!(store.items(), []);
+    }
+
+    #[tokio::test]
+    async fn a_preference_the_store_refuses_is_an_error() {
+        use jarvis_protocol::mock::MockMemoryStore;
+
+        let store = Arc::new(MockMemoryStore::new());
+        store.fail(true);
+        let memory = Memory::new(store);
+        assert!(
+            memory
+                .remember_preference("sois bref".to_owned(), 7)
+                .await
+                .is_err()
+        );
     }
 }
