@@ -152,9 +152,21 @@ pub(super) fn always_allow(call: &ToolCall, policy: &ToolPolicy) -> Option<Permi
     Some(PermissionRule {
         tool: call.tool.clone(),
         argument: Some(argument.clone()),
-        pattern: Some(globset::escape(value)),
+        pattern: Some(literal(value)),
         effect: Decision::Allow,
     })
+}
+
+/// The glob that matches `value` and nothing else. `globset::escape` leaves
+/// `\` alone, which the glob reads as an escape wherever it is not a path
+/// separator (JAR-209): there it is doubled first. On Windows it stays the
+/// separator it is.
+fn literal(value: &str) -> String {
+    if std::path::is_separator('\\') {
+        globset::escape(value)
+    } else {
+        globset::escape(&value.replace('\\', r"\\"))
+    }
 }
 
 #[cfg(test)]
@@ -341,6 +353,57 @@ mod tests {
         );
         let other = call("files.delete", json!({ "path": "/home/me/d1x.txt" }));
         assert_eq!(effect(&[added], &other), None);
+    }
+
+    /// What « toujours » on the deletion of `value` then does with `other`.
+    fn allowed_after_always(value: &str, other: &str) -> Option<Decision> {
+        let confirmed = policy(Some(PermissionReason::DeleteFile), &["/path"]);
+        let delete = |path: &str| call("files.delete", json!({ "path": path }));
+        let added = always_allow(&delete(value), &confirmed).unwrap();
+        effect(&[added], &delete(other))
+    }
+
+    #[test]
+    fn always_allow_keeps_a_backslash_as_part_of_the_value() {
+        // JAR-209: outside Windows a bare `\` escapes what follows, so the
+        // rule matched `ab` and not the file approved.
+        for (value, other) in [
+            (r"/home/me/a\b", "/home/me/ab"),
+            (r"/home/me/a\*", "/home/me/ax"),
+            (r"/home/me/a\[b]", "/home/me/a[b]"),
+            (r"/home/me/end\", "/home/me/end"),
+            (r"/home/me/a\\b", r"/home/me/a\b"),
+        ] {
+            assert_eq!(
+                allowed_after_always(value, value),
+                Some(Decision::Allow),
+                "{value}"
+            );
+            assert_eq!(allowed_after_always(value, other), None, "{value} {other}");
+        }
+    }
+
+    /// `value` as the file system reads it: Windows takes `\` and `/` for one
+    /// separator, so a rule on one spelling covers the other there.
+    fn same_file(value: &str) -> String {
+        if std::path::is_separator('\\') {
+            value.replace('\\', "/")
+        } else {
+            value.to_owned()
+        }
+    }
+
+    proptest::proptest! {
+        #[test]
+        fn always_allow_matches_the_approved_value_and_no_other(
+            value in r"[ab/\\*?\[\]{},!.é -]{1,8}",
+            other in r"[ab/\\*?\[\]{},!.é -]{0,8}",
+        ) {
+            proptest::prop_assume!(!value.trim().is_empty());
+            proptest::prop_assert_eq!(allowed_after_always(&value, &value), Some(Decision::Allow));
+            let expected = (same_file(&value) == same_file(&other)).then_some(Decision::Allow);
+            proptest::prop_assert_eq!(allowed_after_always(&value, &other), expected);
+        }
     }
 
     #[test]
