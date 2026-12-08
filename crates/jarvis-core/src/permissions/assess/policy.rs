@@ -37,3 +37,47 @@ pub(in crate::permissions) fn core_policy(tool: &str) -> ToolPolicy {
 pub(in crate::permissions) fn is_core(call: &ToolCall) -> bool {
     call.plugin_id.as_str() == CORE_PLUGIN
 }
+
+#[cfg(test)]
+mod tests {
+    use jarvis_protocol::{PluginId, ToolCallId};
+    use serde_json::json;
+
+    use super::*;
+
+    fn call(plugin: &str, tool: &str) -> ToolCall {
+        ToolCall {
+            id: ToolCallId::new("c1"),
+            plugin_id: PluginId::new(plugin),
+            tool: tool.to_owned(),
+            arguments: json!({}),
+            decision: None,
+            summary: None,
+        }
+    }
+
+    #[test]
+    fn a_core_tool_only_reads_except_changing_a_setting() {
+        let show = core_policy("ui.show");
+        assert!(show.read_only);
+        assert_eq!(show.confirm, None);
+        assert_eq!(show.summary, None);
+        assert!(!show.untrusted_output);
+
+        let set = core_policy(SETTINGS_SET);
+        assert!(!set.read_only, "a change is a step like any other");
+        assert_eq!(set.always_allow_by.as_deref(), Some("/key"));
+        assert!(
+            set.summary
+                .as_deref()
+                .is_some_and(|summary| summary.contains("{/key}"))
+        );
+        assert!(!set.untrusted_output);
+    }
+
+    #[test]
+    fn only_the_core_plugin_is_the_cores() {
+        assert!(is_core(&call(CORE_PLUGIN, "ui.show")));
+        assert!(!is_core(&call("jarvis.mail", "ui.show")));
+    }
+}

@@ -228,3 +228,78 @@ pub(crate) const SETTINGS: &[Setting] = &[
         "update checks",
     ),
 ];
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+
+    use super::*;
+
+    #[test]
+    fn every_key_is_unique_and_readable_by_the_model() {
+        let mut seen = HashSet::new();
+        for setting in SETTINGS {
+            assert!(!setting.key.is_empty(), "{setting:?}");
+            assert!(
+                setting.key.chars().all(|c| c.is_ascii_alphanumeric()),
+                "{:?} is not a plain key",
+                setting.key
+            );
+            assert!(seen.insert(setting.key), "{} is listed twice", setting.key);
+        }
+    }
+
+    #[test]
+    fn every_setting_says_what_it_takes_in_both_languages() {
+        for setting in SETTINGS {
+            assert!(!setting.takes.is_empty(), "{} takes nothing", setting.key);
+            assert!(!setting.fr.is_empty(), "{} has no French name", setting.key);
+            assert!(
+                !setting.en.is_empty(),
+                "{} has no English name",
+                setting.key
+            );
+        }
+    }
+
+    #[test]
+    fn no_two_settings_apply_the_same_field() {
+        let mut core = HashSet::new();
+        let mut shortcuts = HashSet::new();
+        for setting in SETTINGS {
+            match setting.target {
+                Target::Core(pointer) => {
+                    assert!(
+                        pointer.starts_with('/'),
+                        "{} does not name a field of the settings: {pointer}",
+                        setting.key
+                    );
+                    assert!(core.insert(pointer), "{pointer} is applied twice");
+                }
+                Target::Shortcut(action) => {
+                    assert!(shortcuts.insert(action), "{action:?} is set twice");
+                }
+                Target::VoiceOutput | Target::Appearance | Target::Profile => {
+                    // One setting each, by construction.
+                }
+            }
+        }
+        assert_eq!(
+            shortcuts.len(),
+            3,
+            "wake, pause and stop each have a shortcut"
+        );
+    }
+
+    #[test]
+    fn the_voice_targets_name_the_two_languages() {
+        let pointers: Vec<&str> = SETTINGS
+            .iter()
+            .filter_map(|setting| match setting.target {
+                Target::Core(pointer) if pointer.starts_with("/voices/") => Some(pointer),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(pointers, ["/voices/fr", "/voices/en"]);
+    }
+}

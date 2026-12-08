@@ -130,6 +130,84 @@ async fn a_new_wake_opens_a_new_window() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_new_idle_timeout_applies_to_the_next_window() {
+    let mut s = setup();
+    s.listen.set_timeouts(ListenTimeouts {
+        idle: Duration::from_secs(1),
+        ..ListenTimeouts::default()
+    });
+    woken(&mut s).await;
+    after(999).await;
+    assert!(s.listen.hears_requests());
+    after(2).await;
+    assert!(!s.listen.hears_requests());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_window_already_running_keeps_its_end() {
+    let mut s = setup();
+    woken(&mut s).await;
+    // The settings change while the 8 s window runs: it keeps its end.
+    s.listen.set_timeouts(ListenTimeouts {
+        idle: Duration::from_secs(1),
+        ..ListenTimeouts::default()
+    });
+    after(2_000).await;
+    assert!(s.listen.hears_requests());
+    after(5_999).await;
+    assert!(s.listen.hears_requests(), "1 ms before its 8 s");
+    after(2).await;
+    assert!(!s.listen.hears_requests());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_new_follow_up_timeout_applies_to_the_next_answer() {
+    let mut s = setup();
+    s.listen.set_timeouts(ListenTimeouts {
+        follow_up: Duration::from_secs(2),
+        ..ListenTimeouts::default()
+    });
+    woken(&mut s).await;
+    after(10_000).await;
+    s.listen.on_answer_spoken();
+    after(1_999).await;
+    assert!(s.listen.hears_requests());
+    after(2).await;
+    assert!(!s.listen.hears_requests());
+}
+
+#[tokio::test(start_paused = true)]
+async fn pausing_twice_publishes_the_state_once() {
+    let mut s = setup();
+    woken(&mut s).await;
+    s.listen.pause().await;
+    paused(&mut s);
+    // Already paused: the voice is not told again, no state is published.
+    assert_eq!(s.listen.pause().await, ListenState::Paused);
+    assert!(s.events.try_recv().is_err());
+}
+
+#[tokio::test(start_paused = true)]
+async fn stopping_a_paused_conversation_closes_it() {
+    let mut s = setup();
+    woken(&mut s).await;
+    s.listen.pause().await;
+    paused(&mut s);
+
+    assert_eq!(s.listen.stop().await, ListenState::Idle);
+    assert_eq!(s.voice.listen_state(), ListenState::Idle);
+    assert_eq!(
+        s.events.try_recv().unwrap().event,
+        Event::ListenState {
+            state: ListenState::Idle
+        }
+    );
+    // No timer fires once the conversation is closed.
+    after(120_000).await;
+    assert!(s.events.try_recv().is_err());
+}
+
+#[tokio::test(start_paused = true)]
 async fn after_jarvis_spoke_it_listens_20_s_without_the_wake_word() {
     let mut s = setup();
     woken(&mut s).await;

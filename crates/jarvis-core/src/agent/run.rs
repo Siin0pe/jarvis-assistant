@@ -432,3 +432,6 @@ async fn race<T>(cancel: &CancellationToken, future: impl Future<Output = T>) ->
         value = future => Ok(value),
     }
 }
+
+#[cfg(test)]
+mod tests;

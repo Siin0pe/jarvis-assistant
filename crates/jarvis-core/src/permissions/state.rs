@@ -85,13 +85,24 @@ fn keys(resolver: &dyn PathResolver, folders: &[String]) -> std::io::Result<Vec<
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::{CORE_PLUGIN, ToolCallId, ValidationMode};
+    use jarvis_protocol::{CORE_PLUGIN, PluginId, ToolCallId, ValidationMode};
+    use serde_json::json;
 
     use super::*;
 
-    #[test]
-    fn a_result_with_no_policy_is_taken_for_text_from_outside() {
-        let state = State {
+    fn call(plugin: &str, tool: &str) -> ToolCall {
+        ToolCall {
+            id: ToolCallId::new("c1"),
+            plugin_id: PluginId::new(plugin),
+            tool: tool.to_owned(),
+            arguments: json!({}),
+            decision: None,
+            summary: None,
+        }
+    }
+
+    fn state() -> State {
+        State {
             settings: PermissionSettings {
                 revision: 0,
                 validation: ValidationMode::Sensitive,
@@ -105,16 +116,61 @@ mod tests {
                 forbidden: Vec::new(),
             },
             policies: HashMap::new(),
+        }
+    }
+
+    #[test]
+    fn a_core_tool_keeps_the_core_policy_even_if_a_plugin_names_it() {
+        let mut state = state();
+        // A plugin may not give `settings.set` a policy of its own.
+        state.policies.insert(
+            (PluginId::new(CORE_PLUGIN), "settings.set".to_owned()),
+            ToolPolicy {
+                untrusted_output: true,
+                always_allow_by: None,
+                ..assess::core_policy("settings.set")
+            },
+        );
+        let policy = state.policy(&call(CORE_PLUGIN, "settings.set")).unwrap();
+        assert!(
+            !policy.untrusted_output,
+            "the core's own policy, not the plugin's"
+        );
+        assert_eq!(policy.always_allow_by.as_deref(), Some("/key"));
+    }
+
+    #[test]
+    fn a_tool_of_another_plugin_with_no_manifest_has_no_policy() {
+        let state = state();
+        assert_eq!(state.policy(&call("jarvis.mail", "mail.send")), None);
+    }
+
+    #[test]
+    fn the_folder_keys_keep_the_lists_order_and_emptiness() {
+        #[derive(Debug)]
+        struct Same;
+        impl PathResolver for Same {
+            fn canonicalize(&self, path: &str) -> std::io::Result<String> {
+                Ok(path.to_owned())
+            }
+        }
+        let settings = PermissionSettings {
+            revision: 0,
+            validation: ValidationMode::Sensitive,
+            rules: Vec::new(),
+            protected_folders: vec!["/b".to_owned(), "/a".to_owned(), "/b".to_owned()],
+            forbidden_folders: Vec::new(),
         };
-        let call = |plugin: &str| ToolCall {
-            id: ToolCallId::new("c1"),
-            plugin_id: PluginId::new(plugin),
-            tool: "web.fetch".to_owned(),
-            arguments: serde_json::Value::Null,
-            decision: None,
-            summary: None,
-        };
-        assert!(state.untrusted_output(&call("jarvis.web")));
-        assert!(!state.untrusted_output(&call(CORE_PLUGIN)));
+        let keys = FolderKeys::of(&Same, &settings).unwrap();
+        let expected = ["/b", "/a", "/b"].map(|folder| FolderKey::new(Path::new(folder)));
+        assert_eq!(keys.protected, expected);
+        assert_eq!(keys.forbidden, [] as [FolderKey; 0]);
+    }
+
+    #[test]
+    fn a_result_with_no_policy_is_taken_for_text_from_outside() {
+        let state = state();
+        assert!(state.untrusted_output(&call("jarvis.web", "web.fetch")));
+        assert!(!state.untrusted_output(&call(CORE_PLUGIN, "web.fetch")));
     }
 }

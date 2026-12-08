@@ -20,8 +20,8 @@ use std::time::{Duration, Instant};
 use fakes::{FakeTools, calls, context, returns, run, says};
 use jarvis_core::{AgentLoop, EventBus, PathResolver, PermissionGate};
 use jarvis_protocol::{
-    Command, CommandOutcome, Engine, PermissionSettings, PermissionStore, PluginEngineSpec,
-    PluginId, StoreError, ValidationMode,
+    Command, CommandError, CommandOutcome, Engine, PermissionSettings, PermissionStore,
+    PluginEngineSpec, PluginId, StoreError, ValidationMode,
 };
 use support::{DATA, Paths, Saved, policies, ran, settings};
 
@@ -89,6 +89,58 @@ impl PathResolver for SlowPaths {
         }
         Paths.canonicalize(path)
     }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn two_updates_on_one_revision_leave_one_accepted_and_one_conflict() {
+    let gate = PermissionGate::new(
+        EventBus::new(),
+        Arc::new(Paths),
+        Arc::new(Saved::default()),
+        DATA,
+        settings(ValidationMode::Sensitive),
+    )
+    .unwrap();
+    let update = || {
+        let gate = gate.clone();
+        tokio::spawn(async move {
+            gate.try_handle(Command::PermissionUpdate {
+                settings: settings(ValidationMode::All),
+            })
+            .await
+            .unwrap()
+        })
+    };
+
+    let (first, second) = tokio::join!(update(), update());
+    let outcomes = [first.unwrap(), second.unwrap()];
+    assert_eq!(
+        outcomes
+            .iter()
+            .filter(|outcome| **outcome == CommandOutcome::Accepted)
+            .count(),
+        1,
+        "{outcomes:?}"
+    );
+    assert_eq!(
+        outcomes
+            .iter()
+            .filter(|outcome| matches!(
+                outcome,
+                CommandOutcome::Rejected {
+                    error: CommandError::Conflict { current: 1 }
+                }
+            ))
+            .count(),
+        1,
+        "{outcomes:?}"
+    );
+    let CommandOutcome::PermissionSettings { settings, .. } =
+        gate.try_handle(Command::PermissionSettings).await.unwrap()
+    else {
+        panic!("no settings");
+    };
+    assert_eq!(settings.revision, 1, "the revision moved once");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

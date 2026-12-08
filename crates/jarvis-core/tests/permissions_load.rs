@@ -13,9 +13,10 @@ mod fakes;
 #[path = "support/permissions.rs"]
 mod support;
 
+use std::io;
 use std::sync::Arc;
 
-use jarvis_core::{EventBus, PermissionGate};
+use jarvis_core::{EventBus, PathResolver, PermissionGate};
 use jarvis_protocol::{Decision, PermissionRule, PermissionSettings, ValidationMode};
 use support::{DATA, Paths, Saved, settings};
 
@@ -79,4 +80,44 @@ fn a_rule_that_can_match_still_loads() {
     load(Some("/path"), Some("/home/me/**")).unwrap();
     // A whole tool, forbidden.
     load(None, None).unwrap();
+}
+
+/// Resolves every path but `/nope`, which is gone.
+#[derive(Debug)]
+struct GoneOnePath;
+
+impl PathResolver for GoneOnePath {
+    fn canonicalize(&self, path: &str) -> io::Result<String> {
+        if path == "/nope" {
+            return Err(io::Error::new(io::ErrorKind::NotFound, "gone"));
+        }
+        Ok(path.to_owned())
+    }
+}
+
+#[test]
+fn a_gate_refuses_to_start_when_a_folder_cannot_be_resolved() {
+    let gate = |data_dir: &str, settings: PermissionSettings| {
+        PermissionGate::new(
+            EventBus::new(),
+            Arc::new(GoneOnePath),
+            Arc::new(Saved::default()),
+            data_dir,
+            settings,
+        )
+    };
+
+    // The data folder first, then a protected one: the cause is kept, never
+    // turned into "no protected folder".
+    let data = gate("/nope", settings(ValidationMode::Sensitive)).unwrap_err();
+    assert_eq!(data.kind(), io::ErrorKind::NotFound);
+    let protected = gate(
+        "/data",
+        PermissionSettings {
+            protected_folders: vec!["/nope".to_owned()],
+            ..settings(ValidationMode::Sensitive)
+        },
+    )
+    .unwrap_err();
+    assert_eq!(protected.kind(), io::ErrorKind::NotFound);
 }

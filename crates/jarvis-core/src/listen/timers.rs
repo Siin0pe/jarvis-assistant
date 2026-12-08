@@ -52,3 +52,51 @@ pub(super) enum Deadline {
     /// The conversation without an exchange (EF-28).
     AutoPause,
 }
+
+#[cfg(test)]
+mod tests {
+    use tokio_util::sync::CancellationToken;
+
+    use super::*;
+
+    #[test]
+    fn each_deadline_has_its_own_slot() {
+        let mut timers = Timers::default();
+        *timers.slot(Deadline::Window) = Some(CancellationToken::new().drop_guard());
+        assert!(timers.window.is_some());
+        assert!(timers.auto_pause.is_none());
+
+        *timers.slot(Deadline::AutoPause) = Some(CancellationToken::new().drop_guard());
+        assert!(timers.auto_pause.is_some());
+        assert!(timers.window.is_some(), "one does not replace the other");
+    }
+
+    #[test]
+    fn a_turn_or_a_speech_holds_the_automatic_pause_off() {
+        let mut timers = Timers::default();
+        assert!(!timers.busy());
+        timers.turn_running = true;
+        assert!(timers.busy());
+        timers.turn_running = false;
+        timers.speaking = true;
+        assert!(timers.busy());
+        timers.turn_running = true;
+        assert!(timers.busy());
+    }
+
+    #[test]
+    fn clearing_drops_the_timers_but_keeps_what_runs() {
+        let mut timers = Timers {
+            window: Some(CancellationToken::new().drop_guard()),
+            auto_pause: Some(CancellationToken::new().drop_guard()),
+            utterance_in_window: true,
+            turn_running: true,
+            speaking: true,
+        };
+        timers.clear();
+        assert!(timers.window.is_none());
+        assert!(timers.auto_pause.is_none());
+        assert!(!timers.utterance_in_window);
+        assert!(timers.turn_running && timers.speaking, "still known");
+    }
+}

@@ -134,12 +134,70 @@ pub(crate) fn load_skill_schema() -> Value {
 
 #[cfg(test)]
 mod tests {
+    use jarvis_protocol::{ToolCallId, ToolContent};
+    use serde_json::json;
+
     use super::*;
 
     fn doc(name: &str, text: &str) -> SkillDoc {
         SkillDoc {
             name: name.to_owned(),
             text: text.to_owned(),
+        }
+    }
+
+    fn call(arguments: Value) -> ToolCall {
+        ToolCall {
+            id: ToolCallId::new("t1.1"),
+            plugin_id: PluginId::new("jarvis.office"),
+            tool: LOAD_SKILL.to_owned(),
+            arguments,
+            decision: None,
+            summary: None,
+        }
+    }
+
+    #[test]
+    fn load_returns_the_skill_the_call_names() {
+        let skills = RwLock::new(Skills::default());
+        let plugin = PluginId::new("jarvis.office");
+        skills.write().set(
+            &plugin,
+            from_docs(vec![doc("mails", "# Écrire un mail\n\nTon poli.")]).unwrap(),
+        );
+        let read = load(&skills, &call(json!({ "name": "mails" })));
+        assert!(!read.is_error);
+        assert_eq!(
+            read.content,
+            [ToolContent::Text {
+                text: "# Écrire un mail\n\nTon poli.".to_owned()
+            }]
+        );
+    }
+
+    #[test]
+    fn load_refuses_an_unknown_skill_by_name() {
+        let skills = RwLock::new(Skills::default());
+        let read = load(&skills, &call(json!({ "name": "mails" })));
+        assert!(read.is_error);
+        assert_eq!(
+            read.content,
+            [ToolContent::Text {
+                text: "no skill called \"mails\"".to_owned()
+            }]
+        );
+    }
+
+    #[test]
+    fn load_refuses_arguments_that_are_not_a_name() {
+        let skills = RwLock::new(Skills::default());
+        for arguments in [json!({}), json!({ "name": "mails", "x": 1 })] {
+            let read = load(&skills, &call(arguments));
+            assert!(read.is_error);
+            let ToolContent::Text { text } = &read.content[0] else {
+                panic!("text expected");
+            };
+            assert!(text.starts_with("bad arguments: "), "{text}");
         }
     }
 
@@ -165,6 +223,21 @@ mod tests {
 
         skills.remove(&plugin);
         assert_eq!(skills.list(), []);
+    }
+
+    #[test]
+    fn lists_every_plugins_skills_by_plugin_then_name() {
+        let mut skills = Skills::default();
+        let second = PluginId::new("b.plugin");
+        let first = PluginId::new("a.plugin");
+        skills.set(
+            &second,
+            from_docs(vec![doc("z", "Z"), doc("a", "A")]).unwrap(),
+        );
+        skills.set(&first, from_docs(vec![doc("m", "M")]).unwrap());
+        let listed = skills.list();
+        let names: Vec<&str> = listed.iter().map(|entry| entry.name.as_str()).collect();
+        assert_eq!(names, ["m", "a", "z"]);
     }
 
     #[test]

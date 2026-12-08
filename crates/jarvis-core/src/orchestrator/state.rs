@@ -335,3 +335,101 @@ impl Shared {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    use jarvis_protocol::mock::MockSessionStore;
+    use jarvis_protocol::{
+        CoreSettings, Lang, ModelProfile, ModelProfileId, ProfileKind, UserInput,
+    };
+
+    use super::*;
+
+    #[test]
+    fn only_the_last_voice_tests_are_remembered() {
+        let mut samples = Samples::default();
+        for at in 0..=Samples::KEPT {
+            samples.add(TurnId::new(at.to_string()));
+        }
+        assert!(!samples.contains(&TurnId::new("0")), "the oldest went");
+        assert!(samples.contains(&TurnId::new("1")));
+        assert!(samples.remove(&TurnId::new("1")));
+        assert!(!samples.remove(&TurnId::new("1")), "removed once");
+        assert!(!samples.remove(&TurnId::new("never")));
+    }
+
+    #[derive(Debug)]
+    struct TestClock(AtomicU64);
+
+    impl Clock for TestClock {
+        fn now_ms(&self) -> u64 {
+            self.0.load(Ordering::SeqCst)
+        }
+    }
+
+    fn profile(name: &str) -> ModelProfile {
+        ModelProfile {
+            name: ModelProfileId::new(name),
+            kind: ProfileKind::Standard,
+            base_url: "http://127.0.0.1:8080".to_owned(),
+            model: "model.gguf".to_owned(),
+            mmproj: None,
+            ctx_size: 32_768,
+            local: true,
+        }
+    }
+
+    fn shared() -> Shared {
+        Shared::new(
+            OrchestratorConfig {
+                settings: CoreSettings::default(),
+                time_zone: "Europe/Paris".to_owned(),
+                os: "freebsd".to_owned(),
+            },
+            &profile("standard"),
+            Arc::new(TestClock(AtomicU64::new(1_000))),
+            Arc::new(SessionManager::new(Arc::new(MockSessionStore::new()))),
+        )
+    }
+
+    #[test]
+    fn the_first_word_is_taken_once_per_turn_and_only_for_that_turn() {
+        let mut shared = shared();
+        let context = shared.begin(
+            UserInput::Text {
+                text: "Bonjour".to_owned(),
+            },
+            profile("standard"),
+            None,
+        );
+        let turn = context.turn.id.clone();
+        assert_eq!(shared.first_word(&turn), Some(0));
+        assert_eq!(shared.first_word(&turn), None, "already taken");
+        assert_eq!(shared.first_word_ms(&turn), Some(0));
+        assert_eq!(shared.first_word(&TurnId::new("another")), None);
+    }
+
+    #[test]
+    fn a_spoken_turn_keeps_its_language_and_a_typed_one_the_settings() {
+        let mut shared = shared();
+        let spoken = shared.begin(
+            UserInput::Voice {
+                text: "Bonjour".to_owned(),
+                lang: Lang::En,
+            },
+            profile("standard"),
+            None,
+        );
+        assert_eq!(spoken.turn.lang, Lang::En);
+        let typed = shared.begin(
+            UserInput::Text {
+                text: "Bonjour".to_owned(),
+            },
+            profile("standard"),
+            None,
+        );
+        assert_eq!(typed.turn.lang, CoreSettings::default().language);
+    }
+}

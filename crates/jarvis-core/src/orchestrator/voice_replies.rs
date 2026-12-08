@@ -48,3 +48,54 @@ pub(super) fn sample(lang: Lang) -> &'static str {
         Lang::En => "Hello, I'm Jarvis. This is my voice.",
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_refusal_explains_itself_in_the_users_language() {
+        for (refusal, french, english) in [
+            (
+                Refusal::StillAnswering,
+                "Je n'ai pas fini de répondre.",
+                "I'm not done answering yet.",
+            ),
+            (
+                Refusal::CannotSpeak,
+                "Cette voix ne peut pas parler pour l'instant.",
+                "This voice cannot speak right now.",
+            ),
+            (
+                Refusal::Unreadable,
+                "Les voix installées ne peuvent pas être lues.",
+                "The installed voices cannot be read.",
+            ),
+        ] {
+            assert_eq!(refusal.text(Lang::Fr), french, "{refusal:?}");
+            assert_eq!(refusal.text(Lang::En), english, "{refusal:?}");
+        }
+    }
+
+    #[test]
+    fn a_refusal_carries_its_text_in_the_right_error() {
+        assert!(matches!(
+            Refusal::StillAnswering.error(Lang::Fr),
+            CommandError::InvalidArgument { reason } if reason == "Je n'ai pas fini de répondre."
+        ));
+        assert!(matches!(
+            Refusal::CannotSpeak.error(Lang::En),
+            CommandError::VoiceUnavailable { reason } if reason == "This voice cannot speak right now."
+        ));
+        assert!(matches!(
+            Refusal::Unreadable.error(Lang::Fr),
+            CommandError::VoiceUnavailable { reason } if reason.contains("ne peuvent pas être lues")
+        ));
+    }
+
+    #[test]
+    fn the_test_says_one_sentence_in_the_voice_language() {
+        assert_eq!(sample(Lang::Fr), "Bonjour, je suis Jarvis. Voici ma voix.");
+        assert_eq!(sample(Lang::En), "Hello, I'm Jarvis. This is my voice.");
+    }
+}
