@@ -22,7 +22,7 @@ than needed. It proposes `tauri-plugin-autostart`.
 2. **Two protocol commands, handled by the shell** (`autostart.rs`), as the shortcuts are:
    `autostart.get` and `autostart.set { enabled }`, both answered with
    `{ enabled, ask }`. `enabled` is read from the system at each answer. The orb may send neither.
-   `PROTOCOL_VERSION` goes to 22.
+   `PROTOCOL_VERSION` goes to 23.
 3. **`config.toml` keeps one thing, `autostartAsked`**: the user answered. A « no » is recorded
    even when the system then fails; a « yes » only once the system took it. `ask` is true while
    there is no answer and no entry.
