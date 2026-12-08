@@ -1,7 +1,8 @@
 <script lang="ts">
   // « Fonctions » (JAR-154, mockup `Plugins`): one switch per built-in plugin
   // of `plugin.list`, sending `plugin.enable` or `plugin.disable`, then the
-  // light theme's switch (`theme.select`). Everything shown of a plugin comes
+  // light theme's switch (`theme.select`) and the start with the computer
+  // (JAR-189). Everything shown of a plugin comes
   // from its manifest and its state; before the plugin host (JAR-7) the core
   // lists none, and the section says so. The theme sits here as in the
   // mockup: no other section is about how Jarvis looks.
@@ -13,6 +14,7 @@
   import type { HudState } from "../stores/hud";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
+  import AutostartRow from "./AutostartRow.svelte";
   import FunctionRow from "./FunctionRow.svelte";
   import { isOn, pluginRefusal, pluginRow, stateLine } from "./functions";
   import Missing from "./Missing.svelte";
@@ -121,6 +123,7 @@
     disabled={theme.current === null || theme.busy}
     onchange={(on) => void theme.select(on ? "light" : "dark")}
   />
+  <AutostartRow {send} />
 </div>
 
 <style>

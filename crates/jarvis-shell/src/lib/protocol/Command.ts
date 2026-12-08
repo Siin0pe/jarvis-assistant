@@ -178,4 +178,8 @@ action: ShortcutAction,
 /**
  * Its new keys, as in [`Shortcuts`](crate::Shortcuts).
  */
-keys: string, } | { "type": "models.download" } | { "type": "models.pause" };
+keys: string, } | { "type": "models.download" } | { "type": "models.pause" } | { "type": "autostart.get" } | { "type": "autostart.set", 
+/**
+ * `true` to start with the computer.
+ */
+enabled: boolean, };

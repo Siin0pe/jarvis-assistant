@@ -13,16 +13,20 @@ use tokio::sync::{mpsc, watch};
 use tokio_util::sync::CancellationToken;
 
 use crate::chat::{ChatError, ChatEvent, ChatRequest};
-use crate::history::{HistoryPage, HistoryQuery, SessionHead};
-use crate::ids::SessionId;
-use crate::ids::{ModelProfileId, PluginId, ToolCallId, TurnId};
+use crate::ids::{PluginId, ToolCallId, TurnId};
 use crate::model::{ModelHealth, ModelProfile};
 use crate::notice::{PluginNotice, PluginNoticeClear};
 use crate::plugin::ToolPolicy;
 use crate::settings::{AudioDevice, CoreSettings};
 use crate::tool::{ToolCall, ToolResult};
-use crate::turn::{Session, Turn, TurnStatus};
+use crate::turn::{Turn, TurnStatus};
 use crate::voice::{Lang, ListenState, VoiceEvent, VoiceInfo, VoiceLevels, VoiceMode};
+
+mod stores;
+
+pub use stores::{
+    PermissionStore, PluginStore, ProfileStore, SessionStore, SettingsStore, StoreError,
+};
 
 /// Everything the engine needs to run one turn.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -348,152 +352,4 @@ pub trait ModelServer: Send + Sync {
     /// Where to send chat requests, while the server is ready or degraded;
     /// `None` otherwise. The key changes at every launch.
     async fn endpoint(&self) -> Option<ModelEndpoint>;
-}
-
-/// Where the core's `ProfileManager` (JAR-43) records each profile switch
-/// (`activeProfile` in `config.toml`, §6.6). Implemented by
-/// `jarvis-storage`. The profiles themselves are read once at start, with
-/// the rest of `config.toml`, and given to the `ProfileManager` as
-/// [`SavedProfiles`](crate::SavedProfiles) (ADR-0022).
-///
-/// Small, blocking file I/O: an async caller runs it on a blocking thread.
-pub trait ProfileStore: Send + Sync {
-    /// Records `profile` as the active one, keeping the rest of the file.
-    ///
-    /// # Errors
-    ///
-    /// [`StoreError::Write`] when the file cannot be written.
-    fn save_active(&self, profile: &ModelProfileId) -> Result<(), StoreError>;
-}
-
-/// Where a change of the settings made by a command is recorded
-/// (`voice.output`, `settings.update` and `theme.select` by the core's
-/// orchestrator, the shortcuts' keys by the shell, in `config.toml`, §6.6),
-/// so the next start
-/// reads it back. Implemented by `jarvis-storage`. The settings themselves
-/// are read once at start, with the rest of `config.toml` (ADR-0022).
-///
-/// Small, blocking file I/O: an async caller runs it on a blocking thread.
-pub trait SettingsStore: Send + Sync {
-    /// Records whether the answers are spoken (`voice.output`, EF-14),
-    /// keeping the rest of the file.
-    ///
-    /// # Errors
-    ///
-    /// [`StoreError::Write`] when the file cannot be written.
-    fn save_voice_output(&self, enabled: bool) -> Result<(), StoreError>;
-
-    /// Records the keys of the global shortcut `action` (`shortcut.set`,
-    /// JAR-109), keeping the rest of the file.
-    ///
-    /// # Errors
-    ///
-    /// [`StoreError::Write`] when the file cannot be written.
-    fn save_shortcut(&self, action: crate::ShortcutAction, keys: &str) -> Result<(), StoreError>;
-
-    /// Records the settings a `settings.update` changed (JAR-149): each key
-    /// whose value differs from what the file holds, and nothing else,
-    /// keeping the rest of the file. Neither `revision`, counted while
-    /// Jarvis runs, nor `shortcuts`, recorded by
-    /// [`save_shortcut`](Self::save_shortcut), is written.
-    ///
-    /// # Errors
-    ///
-    /// [`StoreError::Write`] when the file cannot be written.
-    fn save_settings(&self, settings: &crate::CoreSettings) -> Result<(), StoreError>;
-
-    /// Records the theme (`theme.select`, JAR-149), keeping the rest of the
-    /// file.
-    ///
-    /// # Errors
-    ///
-    /// [`StoreError::Write`] when the file cannot be written.
-    fn save_theme(&self, theme: &crate::Theme) -> Result<(), StoreError>;
-}
-
-/// Where the core's `PermissionGate` (JAR-8) records the permission
-/// settings (`permissions.toml`, §6.6) when they change: an "always allow"
-/// answer or `permission.update`. Implemented by `jarvis-storage`; the
-/// settings themselves are read once at start and given to the gate.
-///
-/// Small, blocking file I/O: an async caller runs it on a blocking thread.
-pub trait PermissionStore: Send + Sync {
-    /// Writes `settings`, replacing the file atomically.
-    ///
-    /// # Errors
-    ///
-    /// [`StoreError::Write`] when the file cannot be written.
-    fn save(&self, settings: &crate::PermissionSettings) -> Result<(), StoreError>;
-}
-
-/// Where the core's `PluginHost` (JAR-7) records which plugins the user
-/// turned on or off (`plugin.enable`, `plugin.disable`), so the next start
-/// keeps the choice. To be implemented by `jarvis-storage` in
-/// `config.toml` (JAR-175).
-///
-/// Small, blocking file I/O: an async caller runs it on a blocking thread.
-pub trait PluginStore: Send + Sync {
-    /// Records whether `plugin_id` is on, keeping the rest of the file.
-    ///
-    /// # Errors
-    ///
-    /// [`StoreError::Write`] when the file cannot be written.
-    fn save_enabled(&self, plugin_id: &PluginId, enabled: bool) -> Result<(), StoreError>;
-}
-
-/// Where the core's `SessionManager` (JAR-9) keeps the conversations
-/// (`jarvis.db`, ADR-0012), reads them back for `history.list`,
-/// `history.get` and `history.resume`, and deletes them for
-/// `history.delete` (EF-15). Implemented by `jarvis-storage`.
-///
-/// Blocking SQLite I/O: an async caller runs it on a blocking thread.
-pub trait SessionStore: Send + Sync {
-    /// Records `turn` of `session`: creates the session or updates its
-    /// profile and last activity, then writes that one turn, replacing it
-    /// when it was recorded before (a first word heard after its end). The
-    /// other turns are not written again. A new turn goes after those of
-    /// the session already recorded: turns are recorded in their order.
-    ///
-    /// # Errors
-    ///
-    /// [`StoreError::Write`] when the database cannot be written.
-    fn save_turn(&self, session: &SessionHead, turn: &Turn) -> Result<(), StoreError>;
-
-    /// The session `id` with its turns, oldest first; `None` when it was
-    /// never recorded.
-    ///
-    /// # Errors
-    ///
-    /// [`StoreError::Read`] when the database cannot be read, or holds a
-    /// value Jarvis cannot read.
-    fn load_session(&self, id: &SessionId) -> Result<Option<Session>, StoreError>;
-
-    /// One page of the recorded sessions matching `query`, most recent
-    /// activity first.
-    ///
-    /// # Errors
-    ///
-    /// [`StoreError::Read`] when the database cannot be read, or holds a
-    /// value Jarvis cannot read.
-    fn list_sessions(&self, query: &HistoryQuery<'_>) -> Result<HistoryPage, StoreError>;
-
-    /// Deletes the session `id` and its turns; the memory items it taught
-    /// lose their source and stay. `false` when it was never recorded.
-    ///
-    /// # Errors
-    ///
-    /// [`StoreError::Write`] when the database cannot be written.
-    fn delete_session(&self, id: &SessionId) -> Result<bool, StoreError>;
-}
-
-/// Errors of a [`ProfileStore`], a [`SettingsStore`], a [`PermissionStore`]
-/// or a [`SessionStore`].
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub enum StoreError {
-    /// The change cannot be recorded.
-    #[error("cannot record the change: {0}")]
-    Write(String),
-    /// What was recorded cannot be read.
-    #[error("cannot read what was recorded: {0}")]
-    Read(String),
 }

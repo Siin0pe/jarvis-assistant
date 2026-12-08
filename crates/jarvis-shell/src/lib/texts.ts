@@ -157,6 +157,25 @@ export const texts = {
       Space: "Espace",
     } as Record<string, string>,
   },
+  autostart: {
+    title: "Lancer au démarrage",
+    help: "Jarvis démarre avec l'ordinateur et attend dans la zone de notification, sans ouvrir de fenêtre.",
+    /** The first launch's question. */
+    question: "Lancer Jarvis au démarrage ?",
+    questionHelp:
+      "Il attendra dans la zone de notification, sans ouvrir de fenêtre. Tu pourras changer d'avis dans Réglages, Fonctions.",
+    yes: "Oui, au démarrage",
+    no: "Non merci",
+    accepted: "Jarvis se lancera au démarrage de l'ordinateur.",
+    declined: "Jarvis ne se lancera pas au démarrage.",
+    /** A development build, or no core. */
+    unavailable: "Cette version de Jarvis ne peut pas se lancer au démarrage.",
+    loadFailed: "Le démarrage automatique n'a pas pu être lu.",
+    changeFailed: "Le système a refusé le changement.",
+    /** The system answers with the position it had. */
+    kept: "Le système a gardé l'ancien réglage.",
+    unreachable: "Jarvis ne répond pas : rien n'a changé.",
+  },
   screens: {
     onboarding: "Bienvenue",
     /** A screen whose content comes with a later ticket. */

@@ -5,6 +5,7 @@
 import type { Component } from "svelte";
 
 import ApprovalDemo from "./ApprovalDemo.svelte";
+import AutostartDemo from "./AutostartDemo.svelte";
 import ComponentsPage from "./ComponentsPage.svelte";
 import DiagnosticDemo from "./DiagnosticDemo.svelte";
 import FullscreenDemo from "./FullscreenDemo.svelte";
@@ -94,4 +95,8 @@ export const demoPages: Partial<Record<string, Component>> = {
   // Resuming and deleting a conversation (JAR-157).
   history_resume: HistoryDemo,
   history_delete: HistoryDemo,
+  // The start with the computer: the first launch's question, and its switch
+  // in « Fonctions » (JAR-189).
+  autostart_question: AutostartDemo,
+  autostart_setting: AutostartDemo,
 };

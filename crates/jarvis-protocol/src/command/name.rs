@@ -52,6 +52,8 @@ impl Command {
             Self::ShortcutSet { .. } => "shortcut.set",
             Self::ModelsDownload => "models.download",
             Self::ModelsPause => "models.pause",
+            Self::AutostartGet => "autostart.get",
+            Self::AutostartSet { .. } => "autostart.set",
         }
     }
 }

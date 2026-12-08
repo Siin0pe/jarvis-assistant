@@ -63,7 +63,7 @@ keys: string,
 /**
  * The shortcut that has them.
  */
-action: ShortcutAction, } | { "code": "shortcuts_unavailable" } | { "code": "voice_unavailable", 
+action: ShortcutAction, } | { "code": "shortcuts_unavailable" } | { "code": "autostart_failed" } | { "code": "voice_unavailable", 
 /**
  * Why, for the user.
  */

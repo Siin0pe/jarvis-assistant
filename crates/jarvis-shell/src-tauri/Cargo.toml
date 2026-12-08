@@ -44,6 +44,10 @@ tauri-plugin-global-shortcut = "2.4.1"
 # system's browser, never in the webview; `capabilities/default.json` lets
 # it open http(s) addresses only, with the default program.
 tauri-plugin-opener = "2.7.3"
+# Jarvis's start with the computer (JAR-189, ADR-0050): the crate under
+# `tauri-plugin-autostart`, used directly because the plugin cannot keep the
+# Windows entry to the current user. 0.6.1 or later quotes the program's path.
+auto-launch = "0.6.1"
 parking_lot.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync"] }
 # The HUD's event feeds are cancelled by their owner (JAR-137).

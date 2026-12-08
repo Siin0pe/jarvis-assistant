@@ -28,6 +28,7 @@
 //! # Ok::<(), serde_json::Error>(())
 //! ```
 
+pub mod autostart;
 pub mod chat;
 pub mod command;
 pub mod cpu;
@@ -58,6 +59,7 @@ pub mod voice;
 #[cfg(any(test, feature = "mock"))]
 pub mod mock;
 
+pub use autostart::Autostart;
 pub use chat::{
     ChatError, ChatEvent, ChatFinish, ChatMessage, ChatRequest, FinishReason, RequestedToolCall,
 };
@@ -118,4 +120,4 @@ pub use voice::{
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 22;
+pub const PROTOCOL_VERSION: u32 = 23;

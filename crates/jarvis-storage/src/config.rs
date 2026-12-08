@@ -38,6 +38,11 @@ pub struct Config {
     /// when missing, and a key the table lacks takes its default.
     #[serde(default, deserialize_with = "with_defaults")]
     pub theme: Theme,
+    /// The user answered whether Jarvis starts with the computer
+    /// (`autostart.set`, JAR-189): they are not asked again. Not whether it
+    /// does, which the system alone says.
+    #[serde(default)]
+    pub autostart_asked: bool,
 }
 
 impl Config {
@@ -232,6 +237,7 @@ mod tests {
             settings: settings.clone(),
             profiles: vec![profile()],
             theme: Theme::default(),
+            autostart_asked: false,
         };
         assert_eq!(
             config.into_parts(),
@@ -265,6 +271,7 @@ mod tests {
                 plugin_id: None,
                 appearance: Appearance::Light,
             },
+            autostart_asked: true,
         };
         config.save(&path).unwrap();
         assert_eq!(Config::load(&path).unwrap(), config);

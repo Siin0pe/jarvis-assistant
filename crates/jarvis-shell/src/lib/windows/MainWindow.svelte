@@ -1,7 +1,8 @@
 <script lang="ts">
   // The main window (JAR-136): one of four screens, moved by the user and
   // by the core's `ui.show`; Escape reduces the full screen. Its colors are
-  // the theme the core says is in use (JAR-154).
+  // the theme the core says is in use (JAR-154). The full screen asks, at the
+  // first launch, whether Jarvis starts with the computer (JAR-189).
   import { type Snippet, untrack } from "svelte";
   import { send as coreSend, type Send } from "../bridge/send";
   import { systemClock, type Clock } from "../clock";
@@ -13,6 +14,7 @@
   import History from "../screens/History.svelte";
   import Onboarding from "../screens/Onboarding.svelte";
   import Settings from "../screens/Settings.svelte";
+  import AutostartQuestion from "../settings/AutostartQuestion.svelte";
   import { ThemeChoice } from "../settings/theme.svelte";
   import { texts } from "../texts";
   import type { WindowSwitch } from "./switch";
@@ -78,6 +80,8 @@
 
 {#if nav.screen.name === "fullscreen"}
   <Fullscreen {nav} {store} {send} {children} />
+  <!-- Read again at each return: the settings' switch is an answer too. -->
+  <AutostartQuestion {send} />
 {:else if nav.screen.name === "settings"}
   <Settings {nav} section={nav.screen.section} hud={state} {send} {theme} />
 {:else if nav.screen.name === "history"}
