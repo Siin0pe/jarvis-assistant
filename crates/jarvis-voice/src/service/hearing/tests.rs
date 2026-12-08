@@ -13,7 +13,7 @@ use crate::speech::{SpeechDetector, SpeechDetectorSettings};
 use crate::stt::{
     EndpointSettings, ScriptedStt, ScriptedUtterance, ShortStep, SttEngine, SttError, Transcript,
 };
-use crate::vad::{FRAME_SAMPLES, Frame, Vad};
+use crate::vad::{Frame, Vad};
 
 /// Speech is any frame louder than 0.05 on average.
 struct Loud;
@@ -115,10 +115,15 @@ fn rig_of(inner: ScriptedStt) -> Rig {
 }
 
 impl Rig {
-    /// Reads one block of `parts` (milliseconds, loud or not), as after a
-    /// stall: the events it gave. The wake word fires in it at the position
-    /// `wake` gives from the block's first sample, in milliseconds.
-    fn block(&mut self, parts: &[(usize, bool)], wake: Option<u64>) -> Vec<VoiceEvent> {
+    /// Reads one block of `parts` (milliseconds, loud or not); returns the
+    /// events it gave. The wake word fires in it at the position `wake`
+    /// gives from the block's first sample, in milliseconds.
+    fn block(
+        &mut self,
+        parts: &[(usize, bool)],
+        wake: Option<u64>,
+        requests: bool,
+    ) -> Vec<VoiceEvent> {
         let samples: Vec<f32> = parts
             .iter()
             .flat_map(|&(ms, loud)| vec![if loud { 0.3 } else { 0.0 }; ms * 16])
@@ -136,7 +141,7 @@ impl Rig {
             speech: &found,
             at_ms: T0,
             now: self.now,
-            requests: false,
+            requests,
         };
         self.hearing.hear(&read, &self.detector, &mut out);
         out
@@ -145,24 +150,9 @@ impl Rig {
     /// Reads `ms` of speech (`loud`) or silence in 32 ms blocks; returns the
     /// events they gave.
     fn read(&mut self, ms: u64, loud: bool, requests: bool) -> Vec<VoiceEvent> {
-        let level = if loud { 0.3 } else { 0.0 };
-        let samples = vec![level; FRAME_SAMPLES];
-        let mut found = Vec::new();
-        let mut out = Vec::new();
-        for _ in 0..ms / 32 {
-            found.clear();
-            self.detector.push(&samples, &mut found);
-            self.now += Duration::from_millis(32);
-            let read = Read {
-                samples: &samples,
-                speech: &found,
-                at_ms: T0,
-                now: self.now,
-                requests,
-            };
-            self.hearing.hear(&read, &self.detector, &mut out);
-        }
-        out
+        (0..ms / 32)
+            .flat_map(|_| self.block(&[(32, loud)], None, requests))
+            .collect()
     }
 
     /// 2 s of silence, 1 s of speech, 3 s of silence: every event.
@@ -320,7 +310,11 @@ fn a_call_whose_whole_speech_comes_in_one_long_block_is_still_heard() {
     // silence after which the recognizer stops being fed (about 2.9 s): its
     // speech is not counted as that silence.
     let mut rig = rig("Jarvis, quelle heure est-il ?", Lang::Fr);
-    let mut events = rig.block(&[(2_000, false), (3_000, true), (512, false)], Some(4_000));
+    let mut events = rig.block(
+        &[(2_000, false), (3_000, true), (512, false)],
+        Some(4_000),
+        false,
+    );
     events.extend(rig.read(3_000, false, false));
     assert_eq!(texts(&events), ["Wake", "final: quelle heure est-il ?"]);
 }
@@ -332,7 +326,7 @@ fn speech_ended_in_a_block_where_other_speech_starts_is_read_from_its_start() {
     let mut rig = rig("Jarvis, quelle heure est-il ?", Lang::Fr);
     assert_eq!(rig.read(2_000, false, false), []);
     assert_eq!(rig.read(640, true, false), []);
-    let mut events = rig.block(&[(64, false), (64, true)], Some(0));
+    let mut events = rig.block(&[(64, false), (64, true)], Some(0), false);
     events.extend(rig.read(3_000, false, false));
     assert_eq!(texts(&events), ["Wake", "final: quelle heure est-il ?"]);
     let fed = rig.accepted.load(Ordering::SeqCst);
@@ -347,7 +341,7 @@ fn a_call_that_follows_other_speech_in_one_block_is_read_from_its_own_start() {
     let mut rig = rig("Jarvis, quelle heure est-il ?", Lang::Fr);
     assert_eq!(rig.read(2_000, false, false), []);
     assert_eq!(rig.read(3_008, true, false), []);
-    let mut events = rig.block(&[(2_016, false), (640, true)], Some(2_400));
+    let mut events = rig.block(&[(2_016, false), (640, true)], Some(2_400), false);
     events.extend(rig.read(3_000, false, false));
     assert_eq!(texts(&events), ["Wake", "final: quelle heure est-il ?"]);
     // 1.2 s before its start, its 0.64 s and the 3 s of silence after, never
@@ -359,7 +353,7 @@ fn a_call_that_follows_other_speech_in_one_block_is_read_from_its_own_start() {
 #[test]
 fn a_wake_word_with_no_speech_to_read_opens_nothing_later() {
     let mut rig = rig("Jarvis, quelle heure est-il ?", Lang::Fr);
-    assert_eq!(rig.block(&[(2_000, false)], Some(1_000)), []);
+    assert_eq!(rig.block(&[(2_000, false)], Some(1_000), false), []);
     assert_eq!(rig.utterance(false), []);
     assert_eq!(rig.accepted.load(Ordering::SeqCst), 0);
 }

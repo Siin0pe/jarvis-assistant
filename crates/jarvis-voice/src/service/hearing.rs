@@ -207,14 +207,14 @@ impl Hearing {
             else {
                 // Nothing to read: a wake word with no speech opens nothing
                 // (EF-25).
-                self.woke_at = None;
+                self.drop_utterance();
                 return;
             };
             replay = events;
             self.audio.clear();
             if let Err(error) = history.read(from.max(history.oldest())..end, &mut self.audio) {
                 tracing::warn!(%error, "utterance no longer in the history");
-                self.woke_at = None;
+                self.drop_utterance();
                 return;
             }
             self.endpointer.reset();
