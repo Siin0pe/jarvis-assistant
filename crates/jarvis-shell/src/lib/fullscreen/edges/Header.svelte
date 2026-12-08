@@ -1,7 +1,8 @@
 <script lang="ts">
-  // The full screen's header (JAR-145): the two corner actions in the top
-  // left corner, the model's state under them while it is not ready, and
-  // the clock in Jarvis's language in the top right one (JAR-194, JAR-221).
+  // The full screen's header (JAR-145): the corner actions alone in the top
+  // left corner, and the clock in Jarvis's language in the top right one
+  // (JAR-194, JAR-221), the model's state under it, small, while it is not
+  // ready (JAR-239).
   // No brand nor tagline on screen (decided by the user, 2026-12-08): the
   // brand stays as the hidden heading a screen reader lands on. The orb is
   // reached by Escape and by the tray icon's « Mode orbe », so the header
@@ -68,6 +69,12 @@
   <div class="start">
     <h1 class="visually-hidden" tabindex="-1" use:focusOnMount>{texts.brand.name}</h1>
     <div class="actions"><CornerActions {onsettings} {onhistory} {hints} /></div>
+  </div>
+  <div class="end">
+    <time class="clock" datetime={clock.datetime}>
+      <span class="time num">{clock.time}</span>
+      <span class="date text-caption">{clock.date}</span>
+    </time>
     <!-- Always there, so a screen reader announces a change of state; the
          share of a download is shown, not announced at each percent. -->
     <div role="status">
@@ -81,10 +88,6 @@
       {/if}
     </div>
   </div>
-  <time class="clock" datetime={clock.datetime}>
-    <span class="time num">{clock.time}</span>
-    <span class="date text-caption">{clock.date}</span>
-  </time>
 </header>
 
 <style>
@@ -110,15 +113,25 @@
     margin-top: calc(-1 * (var(--target-min) - 20px) / 2);
   }
 
+  .end {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+  }
+
+  /* Under the clock, small and to its right edge: the corner keeps only
+     its actions (JAR-239). */
   .model {
     display: flex;
     flex-wrap: wrap;
+    justify-content: flex-end;
     align-items: center;
-    gap: var(--space-6);
-    max-width: 420px;
-    margin-top: var(--space-10);
+    gap: var(--space-4) var(--space-6);
+    max-width: 280px;
+    margin-top: var(--space-6);
     font-size: var(--text-caption);
-    font-weight: var(--weight-medium);
+    font-weight: var(--weight-regular);
+    text-align: right;
   }
 
   .working {

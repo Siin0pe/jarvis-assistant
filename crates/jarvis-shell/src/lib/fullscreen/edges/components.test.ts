@@ -33,7 +33,11 @@ describe("Header", () => {
     // The actions open the header, the clock closes it: apart, in two corners.
     const [start, end] = [...find(root, "header").children];
     expect(start.querySelectorAll("button")).toHaveLength(2);
-    expect(end.tagName).toBe("TIME");
+    // The corner holds the actions alone; the model's state sits under the
+    // clock (JAR-239).
+    expect(start.querySelector("[role=status]")).toBeNull();
+    expect(end.firstElementChild?.tagName).toBe("TIME");
+    expect(end.children[1]?.getAttribute("role")).toBe("status");
     // The live region is there, empty, so a later state is announced.
     expect(find(root, "[role=status]").textContent?.trim()).toBe("");
     expect(find(root, "time").getAttribute("datetime")).toBe("2026-12-01T09:42");
@@ -44,6 +48,9 @@ describe("Header", () => {
   it("shows the model starting, and a failure with its reason", () => {
     const starting = header({ model: { state: "starting" } });
     expect(find(starting, "[role=status]").textContent?.trim()).toBe("Le modèle démarre");
+    // Under the clock, never beside the corner actions (JAR-239).
+    expect(find(starting, "time + [role=status] .model")).toBeDefined();
+    expect(find(starting, "header").firstElementChild?.querySelector(".model")).toBeNull();
     const down = header({ model: { state: "down", reason: "llama-server exited" } });
     expect(find(down, "[role=status] .model").classList).toContain("danger");
     expect(find(down, ".reason").textContent).toBe("llama-server exited");
