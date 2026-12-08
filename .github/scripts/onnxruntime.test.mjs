@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -165,6 +166,39 @@ test("refuses a file whose digest is not the archive's", async () => {
     const release = testRelease(server, body);
     release.files[1] = { ...release.files[1], sha256: "0".repeat(64) };
     await assert.rejects(fetchFiles(folder, release), /SHA-256 .*, expected 0{64}/);
+    assert.equal(existsSync(join(folder, release.files[1].name)), false);
+  } finally {
+    await server.close();
+    await rm(folder, { recursive: true, force: true });
+  }
+});
+
+test("refuses an archive whose digest is not the release's", async () => {
+  const body = archive(RELEASE.files.map((file) => [file.entry, CONTENTS[file.name]]));
+  const server = await serve(body);
+  const folder = await mkdtemp(join(tmpdir(), "jarvis-ort-"));
+  try {
+    const release = { ...testRelease(server, body), sha256: "0".repeat(64) };
+    await assert.rejects(fetchFiles(folder, release), /SHA-256 .*, expected 0{64}/);
+    for (const file of release.files) {
+      assert.equal(existsSync(join(folder, file.name)), false, file.name);
+    }
+  } finally {
+    await server.close();
+    await rm(folder, { recursive: true, force: true });
+  }
+});
+
+test("replaces a cached file whose digest is wrong", async () => {
+  const body = archive(RELEASE.files.map((file) => [file.entry, CONTENTS[file.name]]));
+  const server = await serve(body);
+  const folder = await mkdtemp(join(tmpdir(), "jarvis-ort-"));
+  try {
+    const release = testRelease(server, body);
+    const cached = join(folder, release.files[0].name);
+    await writeFile(cached, "someone else's");
+    await fetchFiles(folder, release);
+    assert.equal(await readFile(cached, "utf8"), CONTENTS[release.files[0].name]);
   } finally {
     await server.close();
     await rm(folder, { recursive: true, force: true });
