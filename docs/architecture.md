@@ -250,7 +250,7 @@ Status: **built** in `jarvis-core` (`PermissionGate`, JAR-8, [ADR-0024](decision
 
 Two rules: a path in a protected folder is asked every time (in Jarvis's data folder, refused); a file deletion, a system command, sending a mail or inviting others asks for confirmation. Everything else runs without confirmation.
 
-Before a step that changes something, Jarvis says what it will do (« Je vais… »); validation then follows the user's `ValidationMode` (`off`, `sensitive` by default, `actions`, `all`), see [ADR-0010](decisions/ADR-0010-announce-steps-and-validation-levels.md). "Always allow" on a tool that asks for confirmation covers one precise value of one argument, never the whole tool (`PermissionRule::check`): the argument its manifest names (`alwaysAllowBy`, a mail's recipient), else its path; never for a system command or a call in a protected folder.
+Before a step that changes something, Jarvis says what it will do (« Je vais… »); validation then follows the user's `ValidationMode` (`off`, `sensitive` by default, `actions`, `all`), see [ADR-0010](decisions/ADR-0010-announce-steps-and-validation-levels.md). "Always allow" on a tool that asks for confirmation covers one precise value of one argument, never the whole tool (`PermissionRule::check`): the argument its manifest names (`alwaysAllowBy`, a mail's recipient), else its path; never for a system command or a call in a protected folder. A tool its plugin's manifest does not describe never runs: the gate refuses it with no question, in every mode and whatever a rule says ([ADR-0053](decisions/ADR-0053-undescribed-tools-refused.md), JAR-199).
 
 ## Notices
 

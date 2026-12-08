@@ -224,6 +224,7 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 - **Check what « always » adds for a new tool that has no reason to confirm**: `always_allow` keeps a rule for the whole tool then, whatever `alwaysAllowBy` says, so one « toujours » on a theme change would have allowed every `settings.set` (found in review, JAR-192). And call a command's own method only after reading what else it does: `profile.select` stops the voice and the running turn, which cut Jarvis's own answer when the model asked for the switch.
 - **Validate a hand-written file where it is read, not only where the program writes it**: `PermissionRule::check` ran on `permission.update` alone, so a `deny` rule mistyped in `permissions.toml` loaded, matched nothing and forbade nothing (JAR-197). Put the check in the one function every path goes through (here, where a rule is compiled), and make sure nothing the program adds itself can fail it.
 - **Release a lock before waiting for what it only had to start**: a rewrite of the wait after `profiles.select` moved it inside the loop that held `running`, so no request or interruption was served while the new model loaded; every test passed, as none asked anything meanwhile (found in review, JAR-208).
+- **Never make up a permissive default for something a security check knows nothing about**: a tool left out of its manifest got a policy with no reason to confirm and no path argument, so it ran with no card and its paths went unchecked (JAR-199). Missing information refuses.
 
 ## Numbers from the specification
 

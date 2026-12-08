@@ -221,7 +221,7 @@ pub enum RuleError {
 
 impl PermissionRule {
     /// Checks the rule against the policy of its tool, `None` when the
-    /// manifest does not list the tool.
+    /// manifest does not list the tool (such a tool never runs, ADR-0053).
     ///
     /// # Errors
     ///
