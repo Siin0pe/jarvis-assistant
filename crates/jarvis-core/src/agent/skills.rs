@@ -134,7 +134,7 @@ pub(crate) fn load_skill_schema() -> Value {
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::{ToolCallId, ToolContent};
+    use jarvis_protocol::{ToolCallId, ToolContent, ToolOutcome};
     use serde_json::json;
 
     use super::*;
@@ -166,7 +166,7 @@ mod tests {
             from_docs(vec![doc("mails", "# Écrire un mail\n\nTon poli.")]).unwrap(),
         );
         let read = load(&skills, &call(json!({ "name": "mails" })));
-        assert!(!read.is_error);
+        assert_eq!(read.outcome, ToolOutcome::Done);
         assert_eq!(
             read.content,
             [ToolContent::Text {
@@ -179,7 +179,7 @@ mod tests {
     fn load_refuses_an_unknown_skill_by_name() {
         let skills = RwLock::new(Skills::default());
         let read = load(&skills, &call(json!({ "name": "mails" })));
-        assert!(read.is_error);
+        assert_eq!(read.outcome, ToolOutcome::Failed);
         assert_eq!(
             read.content,
             [ToolContent::Text {
@@ -193,7 +193,7 @@ mod tests {
         let skills = RwLock::new(Skills::default());
         for arguments in [json!({}), json!({ "name": "mails", "x": 1 })] {
             let read = load(&skills, &call(arguments));
-            assert!(read.is_error);
+            assert_eq!(read.outcome, ToolOutcome::Failed);
             let ToolContent::Text { text } = &read.content[0] else {
                 panic!("text expected");
             };
