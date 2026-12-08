@@ -1,17 +1,17 @@
 //! The profile change the model asked for while its answer runs (JAR-208):
-//! one target, the last asked, applied once by one waiting task.
+//! one target, the last asked, applied by one waiting task.
 
-use jarvis_protocol::ModelProfileId;
+use jarvis_protocol::{ModelProfileId, TurnId};
 
-/// The profile change the model asked for while its answer runs (JAR-208):
-/// one target, the last asked, applied by one waiting task. Asking for the
-/// profile in use again cancels it.
+/// The pending change. Asking for the profile in use again cancels it.
 #[derive(Debug, Default)]
 pub(super) struct PendingSwitch {
     /// The profile asked for, or `None` when the change was cancelled.
     target: Option<ModelProfileId>,
-    /// Bumped at each request that changes the target, so the one waiting
-    /// task knows a later request replaced the one it read.
+    /// The turn that made the last request.
+    asked_in: Option<TurnId>,
+    /// Bumped at each request, so the waiting task knows a later one replaced
+    /// the one it read.
     revision: u64,
     /// Whether a task waits for the answer, or runs the switch.
     waiting: bool,
@@ -22,21 +22,22 @@ pub(super) struct PendingSwitch {
 pub(super) enum Asked {
     /// A switch to the profile asked for will happen once the answer ends.
     Switching,
-    /// The profile in use was asked for: the pending change is cancelled.
+    /// The profile in use was asked for: no change is pending any more.
     Staying,
 }
 
 impl PendingSwitch {
-    /// Records the request of `profile` while `active` is in use, and says
-    /// what to answer and whether a task must start waiting.
+    /// Records the request of `profile`, made in `turn` while `active` is in
+    /// use; says what to answer and whether a task must start waiting.
     pub(super) fn ask(
         &mut self,
+        turn: &TurnId,
         active: &ModelProfileId,
         profile: &ModelProfileId,
     ) -> (Asked, bool) {
         self.revision = self.revision.wrapping_add(1);
+        self.asked_in = Some(turn.clone());
         if profile == active {
-            // Asking for the profile in use again cancels the change.
             self.target = None;
             return (Asked::Staying, false);
         }
@@ -54,18 +55,27 @@ impl PendingSwitch {
     /// Ends the change if no later request replaced revision `seen`; `false`
     /// when one did, so the waiting task applies it.
     pub(super) fn finish(&mut self, seen: u64) -> bool {
-        if self.revision != seen {
-            return false;
+        let latest = self.revision == seen;
+        if latest {
+            self.cancel();
         }
-        self.target = None;
-        self.waiting = false;
-        true
+        latest
     }
 
-    /// Gives the change up: the answer did not end, so the profile stays.
+    /// Gives the change up if the last request was made in `turn`, whose
+    /// answer did not end; `false` when it was made in another.
+    pub(super) fn abandon(&mut self, turn: &TurnId) -> bool {
+        let asked_there = self.asked_in.as_ref() == Some(turn);
+        if asked_there {
+            self.cancel();
+        }
+        asked_there
+    }
+
+    /// Forgets the change: no task waits any more.
     pub(super) fn cancel(&mut self) {
-        self.revision = self.revision.wrapping_add(1);
         self.target = None;
+        self.asked_in = None;
         self.waiting = false;
     }
 }

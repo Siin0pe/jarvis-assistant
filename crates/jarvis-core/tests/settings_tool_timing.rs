@@ -243,6 +243,75 @@ async fn asking_twice_for_one_profile_switches_once_without_a_warning() {
     assert!(!warned(&seen), "a false failure warning was said");
 }
 
+/// A model takes time to load: the user can still ask and interrupt
+/// meanwhile (found in review, JAR-208).
+#[tokio::test]
+async fn a_switch_under_way_blocks_no_request() {
+    let s = setup_with_profiles(
+        vec![
+            set("profile", "\"light\""),
+            says(&["Je passe au rapide."]),
+            still_answering(),
+        ],
+        settings(ValidationMode::Sensitive),
+        "",
+        // Never publishes `profile.changed`: the switch stays under way.
+        Arc::new(SwitchingProfiles::new()),
+    )
+    .await;
+    s.orchestrator.submit(ask("Passe au rapide")).await;
+    let profiles = s.profiles.clone();
+    eventually(|| !profiles.selected().is_empty()).await;
+
+    tokio::time::timeout(Duration::from_secs(2), async {
+        let next = s.orchestrator.submit(ask("Et l'heure ?")).await;
+        s.orchestrator.interrupt(&next).await.unwrap();
+    })
+    .await
+    .expect("the switch holds the requests");
+}
+
+/// A request made while the change still waits follows the same rule: an
+/// interrupted answer leaves the profile (JAR-208).
+#[tokio::test]
+async fn an_interrupted_later_request_leaves_the_profile() {
+    let mut s = setup(
+        vec![
+            set("profile", "\"light\""),
+            still_answering(),
+            set("profile", "\"light\""),
+            still_answering(),
+        ],
+        settings(ValidationMode::Sensitive),
+        "",
+    )
+    .await;
+    let first = s.orchestrator.submit(ask("Passe au rapide")).await;
+    until(&mut s.events, |envelope| {
+        matches!(envelope.event, Event::TurnDelta { .. })
+    })
+    .await;
+    // As in `the_switch_waits_for_a_request_made_meanwhile`.
+    s.bus.publish(
+        Some(first),
+        Event::TurnEnded {
+            status: TurnStatus::Done,
+            latency: LatencyStats::default(),
+            error: None,
+        },
+    );
+    let next = s.orchestrator.submit(ask("Au rapide, j'ai dit")).await;
+    until(&mut s.events, |envelope| {
+        envelope.turn_id.as_ref() == Some(&next)
+            && matches!(envelope.event, Event::TurnDelta { .. })
+    })
+    .await;
+    s.orchestrator.interrupt(&next).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(100)).await;
+
+    assert_eq!(s.profiles.selected(), Vec::<ModelProfileId>::new());
+}
+
 /// Shortcuts the system takes its time to register.
 #[derive(Default)]
 struct SlowKeys {
