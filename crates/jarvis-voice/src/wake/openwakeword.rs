@@ -104,13 +104,27 @@ impl OpenWakeWord {
     /// # Errors
     ///
     /// [`WakeError::ModelNotFound`] for a missing file (the verifier
-    /// excepted), [`WakeError::Runtime`] when ONNX Runtime cannot be loaded,
-    /// [`WakeError::Model`] when it refuses a model, the verifier included:
-    /// a verifier Jarvis cannot read is an error, never a classifier left
-    /// alone without a word.
+    /// excepted), [`WakeError::Runtime`] when ONNX Runtime cannot be loaded
+    /// or is older than 1.31 (JAR-178), [`WakeError::Model`] when it refuses
+    /// a model, the verifier included: a verifier Jarvis cannot read is an
+    /// error, never a classifier left alone without a word.
     ///
     /// [`onnx_runtime_library`]: crate::onnx_runtime_library
     pub fn open(files: &WakeWordFiles) -> Result<Self, WakeError> {
+        Self::open_with_runtime_dir(files, None)
+    }
+
+    /// The same, with the bundled ONNX Runtime also looked for in
+    /// `runtime_dir` (JAR-178): the folder the application puts its
+    /// resources in, when it is not the executable's.
+    ///
+    /// # Errors
+    ///
+    /// The same as [`open`](Self::open).
+    pub fn open_with_runtime_dir(
+        files: &WakeWordFiles,
+        runtime_dir: Option<&Path>,
+    ) -> Result<Self, WakeError> {
         for path in [&files.melspectrogram, &files.embedding, &files.classifier] {
             if !path.is_file() {
                 return Err(WakeError::ModelNotFound { path: path.clone() });
@@ -118,16 +132,16 @@ impl OpenWakeWord {
         }
         let verifier = match &files.verifier {
             Some(path) => match path.try_exists() {
-                Ok(true) => Some(session(path, "verifier")?),
+                Ok(true) => Some(session(path, "verifier", runtime_dir)?),
                 Ok(false) => None,
                 Err(error) => return Err(model_error("verifier", error)),
             },
             None => None,
         };
         let models = Models {
-            melspectrogram: session(&files.melspectrogram, "melspectrogram")?,
-            embedding: session(&files.embedding, "embedding")?,
-            classifier: session(&files.classifier, "classifier")?,
+            melspectrogram: session(&files.melspectrogram, "melspectrogram", runtime_dir)?,
+            embedding: session(&files.embedding, "embedding", runtime_dir)?,
+            classifier: session(&files.classifier, "classifier", runtime_dir)?,
             verifier,
             mel: MelFrames::default(),
             embeddings: Embeddings::default(),
@@ -253,8 +267,12 @@ fn bad_output(model: &'static str, values: usize, expected: usize) -> WakeError 
 
 /// A session reading `path` with one thread: the wake word runs beside the
 /// speech detector at rest, and one thread keeps its cost lowest (ENF-02).
-fn session(path: &Path, model: &'static str) -> Result<Session, WakeError> {
-    let environment = super::runtime::environment()?;
+fn session(
+    path: &Path,
+    model: &'static str,
+    runtime_dir: Option<&Path>,
+) -> Result<Session, WakeError> {
+    let environment = super::runtime::environment(runtime_dir)?;
     Session::builder(&environment)
         .map_err(|error| model_error(model, error))?
         .with_optimization_level(GraphOptimizationLevel::Level3)

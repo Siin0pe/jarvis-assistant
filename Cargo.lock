@@ -2944,6 +2944,7 @@ dependencies = [
  "jarvis-models",
  "jarvis-protocol",
  "libc",
+ "libloading 0.9.1",
  "num2words",
  "ort",
  "parking_lot",
