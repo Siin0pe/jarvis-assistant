@@ -67,29 +67,29 @@ async fn an_ordinary_setting_changes_at_once_with_a_notice_that_says_how_to_undo
     let mut s = setup(
         vec![
             set("theme", "\"light\""),
-            set("autoPauseMs", "300000"),
+            set("wakeThreshold", "70"),
             says(&["C'est fait."]),
         ],
         settings(ValidationMode::Sensitive),
         "",
     )
     .await;
-    let seen = run(&mut s, "Passe en thème clair, pause à cinq minutes").await;
+    let seen = run(&mut s, "Passe en thème clair, mot-clé plus sensible").await;
 
     assert!(!asked(&seen), "{seen:?}");
     assert!(seen.iter().any(|envelope| matches!(
         &envelope.event,
         Event::ThemeChanged { theme } if theme.appearance == Appearance::Light
     )));
-    assert_eq!(s.orchestrator.settings().auto_pause_ms, 300_000);
+    assert_eq!(s.orchestrator.settings().wake_threshold, 70);
     // Recorded as a change made in the HUD is.
     assert_eq!(s.store.theme().unwrap().appearance, Appearance::Light);
-    assert_eq!(s.store.settings().unwrap().auto_pause_ms, 300_000);
+    assert_eq!(s.store.settings().unwrap().wake_threshold, 70);
     let told: Vec<&str> = notices(&seen).iter().map(|n| n.text.as_str()).collect();
     assert_eq!(told.len(), 2, "{told:?}");
     assert!(told[0].contains("thème, sombre → clair"), "{told:?}");
     assert!(told[0].contains("remettre « sombre »"), "{told:?}");
-    assert!(told[1].contains("60000 → 300000"), "{told:?}");
+    assert!(told[1].contains("50 → 70"), "{told:?}");
 }
 
 #[tokio::test]
@@ -256,6 +256,8 @@ async fn the_model_reads_the_settings_without_the_permissions() {
     assert_eq!(read["settings"]["theme"]["value"], "dark");
     assert_eq!(read["settings"]["autoPauseMs"]["value"], 60_000);
     assert_eq!(read["settings"]["memory"]["needsUserApproval"], true);
+    assert_eq!(read["settings"]["followUpMs"]["needsUserApproval"], true);
+    assert_eq!(read["settings"]["followUpMs"]["atMost"], 200_000);
     assert_eq!(read["profiles"][1], "light");
     let text = read.to_string();
     for hidden in ["validation", "protectedFolders", "rules"] {
@@ -331,4 +333,112 @@ async fn always_covers_one_setting_not_the_whole_tool() {
     assert_eq!(rules.len(), 1, "{rules:?}");
     assert_eq!(rules[0].argument.as_deref(), Some("/key"));
     assert_eq!(rules[0].pattern.as_deref(), Some("theme"));
+}
+
+/// What can keep the microphone listening, or take the way to stop Jarvis
+/// (JAR-200).
+const LISTENING: [(&str, &str); 5] = [
+    ("idleTimeoutMs", "80000"),
+    ("followUpMs", "200000"),
+    ("autoPauseMs", "600000"),
+    ("echoCancellation", "false"),
+    ("shortcutStop", "\"Control+Alt+KeyS\""),
+];
+
+#[tokio::test]
+async fn listening_settings_are_asked_every_time_and_unchanged_without_a_yes() {
+    // Even with a rule that allows the whole tool, and validation off.
+    let mut permissions = settings(ValidationMode::Off);
+    permissions.rules.push(PermissionRule {
+        tool: "settings.set".to_owned(),
+        argument: None,
+        pattern: None,
+        effect: Decision::Allow,
+    });
+    for (key, value) in LISTENING {
+        let mut s = setup(
+            vec![set(key, value), says(&["Non."])],
+            permissions.clone(),
+            "",
+        )
+        .await;
+        let before = s.orchestrator.settings();
+        let turn = s.orchestrator.submit(ask("Écoute plus longtemps")).await;
+        let card = next_card(&mut s.events).await;
+        assert_eq!(
+            card.calls[0].reason,
+            Some(PermissionReason::SensitiveSetting),
+            "{key}"
+        );
+        assert_eq!(card.calls[0].always, AlwaysOffer::Never, "{key}");
+        assert_eq!(s.orchestrator.settings(), before, "{key}");
+        decide(&s.gate, &card, UserDecision::Deny, Vec::new()).await;
+        let seen = until_ended(&mut s.events, &turn).await;
+        assert!(notices(&seen).is_empty(), "{key}: {seen:?}");
+        assert_eq!(s.orchestrator.settings(), before, "{key}");
+    }
+}
+
+#[tokio::test]
+async fn a_delay_the_user_approves_is_applied() {
+    let mut s = setup(
+        vec![set("followUpMs", "200000"), says(&["Voilà."])],
+        settings(ValidationMode::Sensitive),
+        "",
+    )
+    .await;
+    let turn = s.orchestrator.submit(ask("Écoute plus longtemps")).await;
+    let card = next_card(&mut s.events).await;
+    decide(&s.gate, &card, UserDecision::AllowOnce, Vec::new()).await;
+    until_ended(&mut s.events, &turn).await;
+    assert_eq!(s.orchestrator.settings().follow_up_ms, 200_000);
+}
+
+#[tokio::test]
+async fn a_delay_past_the_models_ceiling_is_refused_with_no_card() {
+    for (key, value) in [
+        ("idleTimeoutMs", "80001"),
+        ("followUpMs", "200001"),
+        ("autoPauseMs", "600001"),
+        ("autoPauseMs", "4294967295"),
+    ] {
+        let mut s = setup(
+            vec![set(key, value), says(&["Impossible."])],
+            settings(ValidationMode::Off),
+            "",
+        )
+        .await;
+        let before = s.orchestrator.settings();
+        let seen = run(&mut s, "Écoute sans fin").await;
+        assert!(!asked(&seen), "{key} {value}: {seen:?}");
+        assert_eq!(s.orchestrator.settings(), before, "{key} {value}");
+        let results = results(&s.model);
+        assert!(
+            results[0].contains(&format!("{key} cannot be above ")),
+            "{results:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn the_user_still_sets_any_delay_on_the_settings_screen() {
+    // The ceiling is the model's alone.
+    let s = setup(Vec::new(), settings(ValidationMode::Sensitive), "").await;
+    let mut wanted = s.orchestrator.settings();
+    wanted.idle_timeout_ms = u32::MAX;
+    wanted.follow_up_ms = u32::MAX;
+    wanted.auto_pause_ms = u32::MAX;
+    wanted.echo_cancellation = false;
+    s.orchestrator
+        .try_handle(Command::SettingsUpdate {
+            settings: Box::new(wanted),
+        })
+        .await
+        .unwrap();
+    let now = s.orchestrator.settings();
+    assert_eq!(
+        (now.idle_timeout_ms, now.follow_up_ms, now.auto_pause_ms),
+        (u32::MAX, u32::MAX, u32::MAX)
+    );
+    assert!(!now.echo_cancellation);
 }

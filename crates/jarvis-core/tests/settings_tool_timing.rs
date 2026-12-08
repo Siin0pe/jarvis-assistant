@@ -337,7 +337,7 @@ impl ShortcutKeys for SlowKeys {
 #[tokio::test]
 async fn an_interrupted_turn_never_leaves_a_change_half_done() {
     let s = setup(
-        vec![set("shortcutStop", "\"Control+Alt+KeyS\"")],
+        vec![set("shortcutPause", "\"Control+Alt+KeyS\"")],
         settings(ValidationMode::Sensitive),
         "",
     )
