@@ -97,10 +97,13 @@ pub fn builder(feeds: Feeds) -> tauri::Builder<tauri::Wry> {
 /// `run_return`, and panics when it cannot (`Failed to setup app`). The
 /// panic is logged, then unwinds out of this function.
 pub fn run() -> anyhow::Result<i32> {
-    launch::relaunch_if_faster();
+    let handover_failure = launch::relaunch_if_faster();
     let data = DataDir::resolve()?;
     let files = LogFiles::new(data.logs_dir(), LOG_FILES_KEPT)?;
     let logs = jarvis_storage::logs::init(&files)?;
+    if let Some(failure) = handover_failure {
+        tracing::warn!(%failure, "this build goes on, the voice in f32");
+    }
     jarvis_storage::logs::log_panics();
     tracing::info!(version = env!("CARGO_PKG_VERSION"), "jarvis started");
 

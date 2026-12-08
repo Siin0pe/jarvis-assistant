@@ -8,7 +8,7 @@
 //! die on the i5-3470 reference machine, whose first int8 sentence runs an
 //! instruction it has no right to.
 //!
-//! The shipped application is built twice (JAR-179): the default `x86-64`
+//! The application is meant to ship twice (JAR-179): the default `x86-64`
 //! build, and an `x86-64-v3` build whose int8 kernels are compiled in. The
 //! app picks the second at launch when the processor runs it faster, and the
 //! rule here is the one it uses, kept pure so a test injects the features
@@ -23,6 +23,10 @@ pub struct CpuFeatures {
     pub avx2: bool,
     /// FMA3, which `xn`'s vector products use.
     pub fma: bool,
+    /// BMI1, BMI2, F16C, LZCNT and MOVBE, all of them: the compiler uses
+    /// them anywhere in an `x86-64-v3` build, and a virtual machine may hide
+    /// one while it shows AVX2.
+    pub rest_of_v3: bool,
 }
 
 impl CpuFeatures {
@@ -36,6 +40,11 @@ impl CpuFeatures {
             Self {
                 avx2: std::arch::is_x86_feature_detected!("avx2"),
                 fma: std::arch::is_x86_feature_detected!("fma"),
+                rest_of_v3: std::arch::is_x86_feature_detected!("bmi1")
+                    && std::arch::is_x86_feature_detected!("bmi2")
+                    && std::arch::is_x86_feature_detected!("f16c")
+                    && std::arch::is_x86_feature_detected!("lzcnt")
+                    && std::arch::is_x86_feature_detected!("movbe"),
             }
         }
         #[cfg(not(target_arch = "x86_64"))]
@@ -43,15 +52,17 @@ impl CpuFeatures {
             Self {
                 avx2: false,
                 fma: false,
+                rest_of_v3: false,
             }
         }
     }
 
-    /// Whether the `x86-64-v3` build runs faster here: its int8 kernels need
-    /// AVX2 and FMA, and both are present.
+    /// Whether the `x86-64-v3` build runs here, and faster: its int8 kernels
+    /// need AVX2 and FMA, and the rest of its instructions must be there too,
+    /// or it dies of an illegal instruction.
     #[must_use]
     pub const fn runs_avx2_build(self) -> bool {
-        self.avx2 && self.fma
+        self.avx2 && self.fma && self.rest_of_v3
     }
 }
 
@@ -72,7 +83,11 @@ mod tests {
     /// Features given by hand, never read here: the rule must not depend on
     /// the machine running the tests (AGENTS.md).
     fn cpu(avx2: bool, fma: bool) -> CpuFeatures {
-        CpuFeatures { avx2, fma }
+        CpuFeatures {
+            avx2,
+            fma,
+            rest_of_v3: true,
+        }
     }
 
     #[test]
@@ -93,5 +108,11 @@ mod tests {
         assert!(!cpu(true, false).runs_avx2_build());
         assert!(!cpu(false, true).runs_avx2_build());
         assert!(!cpu(false, false).runs_avx2_build());
+        // AVX2 and FMA shown, another instruction of the build hidden.
+        let hidden = CpuFeatures {
+            rest_of_v3: false,
+            ..cpu(true, true)
+        };
+        assert!(!hidden.runs_avx2_build());
     }
 }

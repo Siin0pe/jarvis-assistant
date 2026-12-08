@@ -84,64 +84,60 @@ pub(crate) fn entry_program(running: &Path) -> PathBuf {
 /// one and the processor runs it faster (JAR-179).
 ///
 /// Called before anything else starts: on Unix the process image is replaced,
-/// so the application runs once and no log line is lost; on Windows the child
-/// runs to its end, and this process leaves with its exit code. A missing
-/// sibling, or one that cannot start, keeps this build, which speaks in f32.
-pub(crate) fn relaunch_if_faster() {
+/// so the application runs once; on Windows the child runs to its end, and
+/// this process leaves with its exit code. A missing sibling keeps this build,
+/// which speaks in f32.
+///
+/// Returns why this build goes on when the choice failed, for the caller to
+/// log: no logger runs yet.
+#[must_use]
+pub(crate) fn relaunch_if_faster() -> Option<String> {
     if build_to_run(cfg!(target_feature = "avx2"), CpuFeatures::detect()) != Build::Avx2 {
-        return;
+        return None;
     }
     let current = match std::env::current_exe() {
         Ok(current) => current,
-        Err(error) => {
-            tracing::warn!(error = %error, "the running program's path was not read");
-            return;
-        }
+        Err(error) => return Some(format!("the running program's path was not read: {error}")),
     };
-    let Some(avx2) = avx2_sibling(&current) else {
-        return;
-    };
-    if avx2.is_file() {
-        hand_over(&avx2);
-    }
+    let avx2 = avx2_sibling(&current)?;
+    avx2.is_file().then(|| hand_over(&avx2))
 }
 
-/// Replaces this process with `program`, or returns when it cannot start so
+/// Replaces this process with `program`, or returns why it cannot start so
 /// that this build goes on.
 #[cfg(unix)]
-fn hand_over(program: &Path) {
+fn hand_over(program: &Path) -> String {
     use std::os::unix::process::CommandExt as _;
 
     let error = std::process::Command::new(program)
         .args(std::env::args_os().skip(1))
         .exec();
     // `exec` only returns on failure.
-    tracing::warn!(error = %error, path = %program.display(), "the x86-64-v3 build did not start");
+    not_started(program, &error)
 }
 
 /// Runs `program` with this process's arguments, waits for it, and leaves
-/// with its exit code; returns when it cannot start so that this build goes
-/// on.
+/// with its exit code (1 when it cannot be read); returns why when it cannot
+/// start so that this build goes on.
 #[cfg(windows)]
-fn hand_over(program: &Path) {
+fn hand_over(program: &Path) -> String {
     match std::process::Command::new(program)
         .args(std::env::args_os().skip(1))
         .spawn()
     {
         Ok(mut child) => {
-            let code = match child.wait() {
-                Ok(status) => status.code().unwrap_or(1),
-                Err(error) => {
-                    tracing::warn!(error = %error, "the x86-64-v3 build's exit was not read");
-                    1
-                }
-            };
-            std::process::exit(code);
+            let code = child.wait().ok().and_then(|status| status.code());
+            std::process::exit(code.unwrap_or(1));
         }
-        Err(error) => {
-            tracing::warn!(error = %error, path = %program.display(), "the x86-64-v3 build did not start");
-        }
+        Err(error) => not_started(program, &error),
     }
+}
+
+fn not_started(program: &Path, error: &std::io::Error) -> String {
+    format!(
+        "the x86-64-v3 build {} did not start: {error}",
+        program.display()
+    )
 }
 
 #[cfg(test)]
@@ -151,7 +147,11 @@ mod tests {
     /// Features given by hand, never read here: the choice must not depend on
     /// the machine running the tests (AGENTS.md).
     fn cpu(avx2: bool, fma: bool) -> CpuFeatures {
-        CpuFeatures { avx2, fma }
+        CpuFeatures {
+            avx2,
+            fma,
+            rest_of_v3: true,
+        }
     }
 
     #[test]
