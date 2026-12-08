@@ -157,15 +157,18 @@ pub(super) fn always_allow(call: &ToolCall, policy: &ToolPolicy) -> Option<Permi
     })
 }
 
-/// The glob that matches `value` and nothing else. `globset::escape` leaves
-/// `\` alone, which the glob reads as an escape wherever it is not a path
-/// separator (JAR-209): there it is doubled first. On Windows it stays the
-/// separator it is.
+/// The glob that matches `value` and nothing else (on Windows, where `\` and
+/// `/` are one separator, either spelling of it). `globset::escape` leaves
+/// `\` alone, which the glob reads as an escape wherever it is not a
+/// separator (JAR-209): there it goes in a class of its own, as `escape`
+/// writes the other glob characters, so the settings screen reads it back.
 fn literal(value: &str) -> String {
+    let escaped = globset::escape(value);
     if std::path::is_separator('\\') {
-        globset::escape(value)
+        escaped
     } else {
-        globset::escape(&value.replace('\\', r"\\"))
+        // `escape` adds no `\`: every one left is the value's.
+        escaped.replace('\\', r"[\]")
     }
 }
 
@@ -401,8 +404,19 @@ mod tests {
         ) {
             proptest::prop_assume!(!value.trim().is_empty());
             proptest::prop_assert_eq!(allowed_after_always(&value, &value), Some(Decision::Allow));
-            let expected = (same_file(&value) == same_file(&other)).then_some(Decision::Allow);
-            proptest::prop_assert_eq!(allowed_after_always(&value, &other), expected);
+            // A value drawn apart is rarely close: also try each one
+            // character short of the approved value, or one longer.
+            let mut others = vec![other];
+            for (at, c) in value.char_indices() {
+                let (head, tail) = (&value[..at], &value[at + c.len_utf8()..]);
+                others.push(format!("{head}{tail}"));
+                others.push(format!("{head}{c}{c}{tail}"));
+                others.push(format!(r"{head}\{c}{tail}"));
+            }
+            for other in others {
+                let expected = (same_file(&value) == same_file(&other)).then_some(Decision::Allow);
+                proptest::prop_assert_eq!(allowed_after_always(&value, &other), expected, "{:?}", other);
+            }
         }
     }
 
