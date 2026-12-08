@@ -52,7 +52,7 @@ async fn an_interrupted_answer_leaves_the_profile() {
     s.orchestrator.interrupt(&turn).await.unwrap();
     tokio::time::sleep(Duration::from_millis(50)).await;
 
-    assert!(s.profiles.selected().is_empty());
+    assert_eq!(s.profiles.selected(), Vec::<ModelProfileId>::new());
 }
 
 #[tokio::test]
@@ -84,7 +84,11 @@ async fn the_switch_waits_for_a_request_made_meanwhile() {
     );
     let next = s.orchestrator.submit(ask("Et l'heure ?")).await;
     tokio::time::sleep(Duration::from_millis(50)).await;
-    assert!(s.profiles.selected().is_empty(), "the request is cut");
+    assert_eq!(
+        s.profiles.selected(),
+        Vec::<ModelProfileId>::new(),
+        "the request is cut"
+    );
 
     s.orchestrator.interrupt(&next).await.unwrap();
     let profiles = s.profiles.clone();
