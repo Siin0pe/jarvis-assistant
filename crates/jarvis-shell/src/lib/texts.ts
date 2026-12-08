@@ -398,6 +398,23 @@ export const texts = {
     statesTitle: "Le noyau réduit, selon ce que fait Jarvis",
     /** Said by a screen reader at each wake (`listen.woke`, JAR-183). */
     woke: "Jarvis t’a entendu",
+    /** The orb's right-click menu (JAR-188), the tray icon's actions too. */
+    menu: {
+      /** The menu's name, read by a screen reader. */
+      label: "Menu de Jarvis",
+      open: "Ouvrir en plein écran",
+      /** The listening item, as the tray icon's: pause, resume, or start. */
+      pause: "Mettre l'écoute en pause",
+      resume: "Reprendre l'écoute",
+      listen: "Écouter",
+      stop: "Arrêter la voix",
+      settings: "Réglages",
+      quit: "Quitter Jarvis",
+      /** The core refused an item, with its code. */
+      refused: (code: string) => `Jarvis n'a pas pu le faire (${code}).`,
+      /** The item never reached the core. */
+      unsent: "Jarvis ne répond pas : rien n'a changé.",
+    },
   },
   /** A settings section whose core does not exist yet: what is missing, and its ticket. */
   missingTitle: "Pas encore disponible",
