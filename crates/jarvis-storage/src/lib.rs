@@ -42,7 +42,7 @@ pub mod skills;
 pub use config::{Config, load_permissions};
 pub use config_store::ConfigStore;
 pub use database::Database;
-pub use error::{Result, StorageError};
+pub use error::{Result, StorageError, TomlErrorKind, TomlPlace};
 pub use history_store::HistoryStore;
 pub use logs::{LOG_FILES_KEPT, LogFiles, LogGuard};
 pub use memory_store::MemoryBank;

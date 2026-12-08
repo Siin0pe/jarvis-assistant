@@ -9,6 +9,8 @@ use crate::model::ModelHealth;
 use crate::model_install::ModelInstall;
 use crate::notice::Notice;
 use crate::permission::PermissionRequest;
+use crate::settings::CoreSettings;
+use crate::shortcut::ShortcutStatus;
 use crate::theme::Theme;
 use crate::update::UpdateState;
 use crate::voice::{ListenState, VoiceHealth, VoiceMode};
@@ -49,4 +51,11 @@ pub struct CoreStatus {
     /// The installation of the models (`models.state`, JAR-37); `None`
     /// until it has read what is installed.
     pub models: Option<ModelInstall>,
+    /// The settings in use, so a HUD that starts reads the recorded
+    /// language, telemetry and keys at once instead of its own defaults
+    /// (JAR-233).
+    pub settings: CoreSettings,
+    /// Each global shortcut and whether it works (`shortcuts.state`), kept
+    /// by the bus; empty until the shell published one (JAR-233).
+    pub shortcuts: Vec<ShortcutStatus>,
 }
