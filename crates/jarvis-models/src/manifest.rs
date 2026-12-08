@@ -6,6 +6,8 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use jarvis_protocol::ModelPart;
+
 use crate::digest::Sha256Digest;
 use crate::error::{ModelsError, Result, io_error};
 use crate::voice::Voice;
@@ -53,6 +55,13 @@ pub struct Model {
     /// none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub voice: Option<Voice>,
+    /// What this model is for in Jarvis, when the application installs it
+    /// itself, at first start or when its SHA-256 changes (`app`, JAR-37):
+    /// `listening`, `voice` (with a `[models.voice]` table), `language` or
+    /// `vision`. A model only the benches or a choice in the settings use
+    /// has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app: Option<ModelPart>,
 }
 
 /// One file to download.
@@ -131,6 +140,14 @@ impl Manifest {
             .ok_or_else(|| ModelsError::UnknownModel(id.to_owned()))
     }
 
+    /// The models the application installs itself (an `app` part, JAR-37),
+    /// in the manifest's order.
+    pub fn needed(&self) -> impl Iterator<Item = (&Model, ModelPart)> {
+        self.models
+            .iter()
+            .filter_map(|model| model.app.map(|part| (model, part)))
+    }
+
     /// The models that are voices (a `[models.voice]` table, JAR-99), with
     /// their voice, in the manifest's order.
     pub fn voices(&self) -> impl Iterator<Item = (&Model, &Voice)> {
@@ -177,6 +194,12 @@ impl Model {
             // be lost when it is unpacked.
             return Err(invalid(format!(
                 "model {id}: an archive must be the model's only file"
+            )));
+        }
+        // A voice the application installs is one Jarvis can speak with.
+        if (self.app == Some(ModelPart::Voice)) != (self.app.is_some() && self.voice.is_some()) {
+            return Err(invalid(format!(
+                "model {id}: the part voice goes with a [models.voice] table, and only it"
             )));
         }
         let mut names = HashSet::new();

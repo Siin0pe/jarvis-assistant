@@ -22,6 +22,19 @@ describe("replaying a fixture gives the state it is named after", () => {
     expect((await stateAt("paused")).listen?.value).toBe("paused");
   });
 
+  it("first_start: the models download, pause, fail once, then are all ready", async () => {
+    const paused = await stateAt("first_start", 4_000);
+    expect(paused.models?.phase).toBe("paused");
+    expect(paused.models?.items[1]?.status).toEqual({ state: "waiting" });
+    expect(paused.models?.items[1]?.doneBytes).toBe(85_000_000);
+    const failed = await stateAt("first_start", 9_000);
+    expect(failed.models?.phase).toBe("failed");
+    expect(failed.models?.items[1]?.status.state).toBe("failed");
+    const ready = await stateAt("first_start");
+    expect(ready.models?.phase).toBe("ready");
+    expect(ready.models?.doneBytes).toBe(ready.models?.totalBytes);
+  });
+
   it("listening: the microphone level moves", async () => {
     const state = await stateAt("listening", 1_000);
     expect(state.listen?.value).toBe("active");

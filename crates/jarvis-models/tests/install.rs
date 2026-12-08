@@ -1,6 +1,7 @@
 //! Contract tests of the installer's folders against a local HTTP server:
 //! a model installed then found, refused corrupted files, a second run
-//! refused, what a killed run left.
+//! refused, what a killed run left, the record of a checked file and a
+//! download stopped then resumed (JAR-37).
 
 #![allow(
     clippy::unwrap_used,
@@ -15,9 +16,12 @@ mod models;
 
 use std::fs;
 
-use file_server::FileServer;
-use jarvis_models::{Installer, ModelsError, Outcome};
+use file_server::{Behaviour, FileServer};
+use jarvis_models::{Installer, ModelsError, Outcome, installed};
+use jarvis_protocol::InstallProgress;
 use models::{content, digest, file, model, partial_files};
+use parking_lot::Mutex;
+use tokio_util::sync::CancellationToken;
 
 #[tokio::test]
 async fn a_file_is_installed_then_found_present() {
@@ -126,4 +130,141 @@ async fn a_second_run_on_the_same_folder_is_refused() {
     let err = Installer::open(dest.path()).unwrap_err();
 
     assert!(matches!(err, ModelsError::Busy(path) if path == dest.path()));
+}
+
+#[tokio::test]
+async fn a_checked_file_is_recorded_and_then_found_installed_without_hashing() {
+    let server = FileServer::start().await;
+    let bytes = content(6_000);
+    let model = model(
+        "vad",
+        vec![file(
+            "vad.onnx",
+            server.put("vad.onnx", bytes.clone()),
+            &bytes,
+        )],
+    );
+    let dest = tempfile::tempdir().unwrap();
+    assert!(!installed(dest.path(), &model).unwrap());
+    let installer = Installer::open(dest.path()).unwrap();
+    installer.install(&model).await.unwrap();
+
+    assert!(installed(dest.path(), &model).unwrap());
+    // The record is trusted: a damage of the same size is not seen…
+    let target = dest.path().join("vad/vad.onnx");
+    let mut damaged = bytes.clone();
+    damaged[0] ^= 0xff;
+    fs::write(&target, &damaged).unwrap();
+    assert!(installed(dest.path(), &model).unwrap());
+    // …but another size is, and so is a missing record.
+    fs::write(&target, &damaged[..10]).unwrap();
+    assert!(!installed(dest.path(), &model).unwrap());
+    fs::write(&target, &bytes).unwrap();
+    fs::remove_file(dest.path().join("vad/.vad.onnx.sha256")).unwrap();
+    assert!(!installed(dest.path(), &model).unwrap());
+}
+
+#[tokio::test]
+async fn a_file_installed_before_its_record_is_hashed_once_and_not_downloaded() {
+    let server = FileServer::start().await;
+    let bytes = content(6_000);
+    let model = model(
+        "vad",
+        vec![file(
+            "vad.onnx",
+            server.put("vad.onnx", bytes.clone()),
+            &bytes,
+        )],
+    );
+    let dest = tempfile::tempdir().unwrap();
+    fs::create_dir_all(dest.path().join("vad")).unwrap();
+    fs::write(dest.path().join("vad/vad.onnx"), &bytes).unwrap();
+    // A record's temporary file left by a crash.
+    fs::write(dest.path().join("vad/.record-AbC123"), "").unwrap();
+    assert!(!installed(dest.path(), &model).unwrap());
+
+    let installer = Installer::open(dest.path()).unwrap();
+    assert_eq!(
+        installer.install(&model).await.unwrap(),
+        Outcome::AlreadyPresent
+    );
+
+    assert!(installed(dest.path(), &model).unwrap());
+    assert_eq!(server.ranges(), Vec::<Option<String>>::new());
+    assert!(
+        !dest.path().join("vad/.record-AbC123").exists(),
+        "a temporary record was left"
+    );
+}
+
+#[tokio::test]
+async fn a_stopped_download_keeps_its_bytes_and_the_next_install_resumes_them() {
+    let server = FileServer::start().await;
+    let bytes = content(20_000);
+    let model = model(
+        "stt",
+        vec![file(
+            "stt.onnx",
+            server.put("stt.onnx", bytes.clone()),
+            &bytes,
+        )],
+    );
+    // The server sends 8,000 bytes, then nothing: only the cancel ends it.
+    server.set(Behaviour {
+        cut_after: Some(8_000),
+        stall: true,
+        ..Behaviour::default()
+    });
+    let dest = tempfile::tempdir().unwrap();
+    let installer = Installer::open(dest.path()).unwrap();
+    let cancel = CancellationToken::new();
+    let reports = Mutex::new(Vec::new());
+    let stop = cancel.clone();
+    let progress = |now: InstallProgress| {
+        reports.lock().push(now.on_disk);
+        if now.on_disk == 8_000 {
+            stop.cancel();
+        }
+    };
+
+    let outcome = installer
+        .install_watched(&model, &progress, &cancel)
+        .await
+        .unwrap();
+
+    assert_eq!(outcome, Outcome::Stopped);
+    assert_eq!(reports.lock().first(), Some(&0));
+    assert_eq!(reports.lock().last(), Some(&8_000));
+    assert!(!installed(dest.path(), &model).unwrap());
+    assert_eq!(partial_files(dest.path()), ["stt.onnx.part"]);
+
+    server.set(Behaviour::default());
+    let resumed = Mutex::new(Vec::new());
+    let outcome = installer
+        .install_watched(
+            &model,
+            &|now: InstallProgress| resumed.lock().push(now),
+            &CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(outcome, Outcome::Installed);
+    let first = resumed.lock().first().copied().unwrap();
+    assert_eq!(
+        (first.on_disk, first.received),
+        (8_000, 0),
+        "the bytes kept, none received yet"
+    );
+    let last = resumed.lock().last().copied().unwrap();
+    assert_eq!(
+        (last.on_disk, last.received),
+        (20_000, 12_000),
+        "the bytes kept were not received again"
+    );
+    assert_eq!(
+        server.ranges(),
+        [None, Some("bytes=8000-".to_owned())],
+        "asked for the rest only"
+    );
+    assert!(installed(dest.path(), &model).unwrap());
 }

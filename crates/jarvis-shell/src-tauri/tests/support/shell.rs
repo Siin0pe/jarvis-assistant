@@ -14,6 +14,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
+use jarvis_protocol::mock::MockModelStore;
 use jarvis_protocol::{Event, EventEnvelope, Lang, ModelHealth};
 use jarvis_shell_lib::Jarvis;
 use jarvis_storage::DataDir;
@@ -89,6 +90,7 @@ pub(crate) fn assemble_with(setup: &Setup, llama: FakeLlama) -> anyhow::Result<J
         &setup.program,
         Arc::new(llama),
         Arc::new(NoVoiceModels),
+        Arc::new(MockModelStore::installed()),
     )
 }
 

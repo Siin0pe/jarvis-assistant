@@ -2,6 +2,7 @@
 //! left, and checks its size and SHA-256.
 
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use futures::StreamExt;
 use http_content_range::{ContentRange, ContentRangeBytes, ContentRangeUnbound};
@@ -10,6 +11,7 @@ use reqwest::header::{CONTENT_RANGE, HeaderMap, RANGE};
 use sha2::{Digest, Sha256};
 use tokio::fs::{File, OpenOptions};
 use tokio::io::{AsyncSeekExt, AsyncWriteExt, BufWriter};
+use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 
 use crate::digest::{Sha256Digest, hash_prefix};
@@ -18,6 +20,29 @@ use crate::manifest::ModelFile;
 
 /// Bytes gathered before a write: the body arrives in chunks of a few KiB.
 const WRITE_BUFFER: usize = 1 << 20;
+
+/// Who follows a download: told the bytes of the file on disk, counting
+/// the bytes received, and able to stop it.
+#[derive(Clone, Copy)]
+pub(crate) struct Watch<'a> {
+    /// Called with the bytes of the partial file: once opened (the bytes an
+    /// earlier run kept), then after each chunk received.
+    pub(crate) progress: &'a (dyn Fn(u64) + Send + Sync),
+    /// Bytes received from the network, added to before `progress` is
+    /// told: a restart from the first byte does not take them back.
+    pub(crate) received: &'a AtomicU64,
+    /// Stops the download at once: the bytes received are kept.
+    pub(crate) cancel: &'a CancellationToken,
+}
+
+/// How a download ended without error.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Fetched {
+    /// The file is complete and checked.
+    Done,
+    /// Stopped by the watch's cancel token; the bytes received are kept.
+    Stopped,
+}
 
 /// Downloads `file` into `part`, then checks it.
 ///
@@ -40,28 +65,43 @@ const WRITE_BUFFER: usize = 1 << 20;
 ///
 /// A resume that fails (the server refuses the range, or the resumed file
 /// has another SHA-256) is tried once more from the first byte.
-pub(crate) async fn fetch(client: &reqwest::Client, file: &ModelFile, part: &Path) -> Result<()> {
+///
+/// When `watch`'s token fires, the download stops at its next wait and
+/// returns [`Fetched::Stopped`], the bytes received flushed to `part`.
+pub(crate) async fn fetch(
+    client: &reqwest::Client,
+    file: &ModelFile,
+    part: &Path,
+    watch: Watch<'_>,
+) -> Result<Fetched> {
     let resuming = tokio::fs::metadata(part)
         .await
         .is_ok_and(|meta| meta.len() > 0);
-    match attempt(client, file, part).await {
-        Ok(Attempt::Done) => Ok(()),
+    match attempt(client, file, part, watch).await {
+        Ok(Attempt::Done) => Ok(Fetched::Done),
+        Ok(Attempt::Stopped) => Ok(Fetched::Stopped),
         // The bytes kept could not be resumed, or were not the start of
         // this file (an older version, a power loss): one more try from the
         // first byte, the partial file being deleted.
-        Ok(Attempt::Restart) => restart(client, file, part).await,
+        Ok(Attempt::Restart) => restart(client, file, part, watch).await,
         Err(ModelsError::ChecksumMismatch { .. }) if resuming => {
             warn!(file = %file.name, "the resumed file is not the manifest's, starting over");
-            restart(client, file, part).await
+            restart(client, file, part, watch).await
         }
         Err(err) => Err(err),
     }
 }
 
 /// Downloads `file` from its first byte, `part` having been deleted.
-async fn restart(client: &reqwest::Client, file: &ModelFile, part: &Path) -> Result<()> {
-    match attempt(client, file, part).await? {
-        Attempt::Done => Ok(()),
+async fn restart(
+    client: &reqwest::Client,
+    file: &ModelFile,
+    part: &Path,
+    watch: Watch<'_>,
+) -> Result<Fetched> {
+    match attempt(client, file, part, watch).await? {
+        Attempt::Done => Ok(Fetched::Done),
+        Attempt::Stopped => Ok(Fetched::Stopped),
         // Without a partial file no range is asked for, so no restart.
         Attempt::Restart => Err(ModelsError::SizeMismatch {
             name: file.name.clone(),
@@ -77,16 +117,29 @@ enum Attempt {
     /// The server refused to resume (`416`, or a `206` that starts
     /// elsewhere): the partial file was deleted.
     Restart,
+    /// The watch's token fired: the bytes received are kept.
+    Stopped,
 }
 
-async fn attempt(client: &reqwest::Client, file: &ModelFile, part: &Path) -> Result<Attempt> {
+async fn attempt(
+    client: &reqwest::Client,
+    file: &ModelFile,
+    part: &Path,
+    watch: Watch<'_>,
+) -> Result<Attempt> {
     let mut partial = PartialFile::open(part, file.size).await?;
+    (watch.progress)(partial.len);
     if partial.len < file.size {
         let mut request = client.get(&file.url);
         if partial.len > 0 {
             request = request.header(RANGE, format!("bytes={}-", partial.len));
         }
-        let response = request.send().await.map_err(|source| ModelsError::Http {
+        let sent = tokio::select! {
+            biased;
+            () = watch.cancel.cancelled() => return Ok(Attempt::Stopped),
+            sent = request.send() => sent,
+        };
+        let response = sent.map_err(|source| ModelsError::Http {
             url: file.url.clone(),
             source,
         })?;
@@ -106,6 +159,7 @@ async fn attempt(client: &reqwest::Client, file: &ModelFile, part: &Path) -> Res
                     debug!(file = %file.name, "the server ignored the range, starting over");
                 }
                 partial.truncate().await?;
+                (watch.progress)(0);
             }
             status => {
                 return Err(ModelsError::HttpStatus {
@@ -114,12 +168,16 @@ async fn attempt(client: &reqwest::Client, file: &ModelFile, part: &Path) -> Res
                 });
             }
         }
-        if let Err(err) = partial.receive(response, file).await {
-            // Too long: not the file of the manifest.
-            if matches!(err, ModelsError::SizeMismatch { .. }) {
-                partial.delete().await?;
+        match partial.receive(response, file, watch).await {
+            Ok(Fetched::Done) => {}
+            Ok(Fetched::Stopped) => return Ok(Attempt::Stopped),
+            Err(err) => {
+                // Too long: not the file of the manifest.
+                if matches!(err, ModelsError::SizeMismatch { .. }) {
+                    partial.delete().await?;
+                }
+                return Err(err);
             }
-            return Err(err);
         }
     }
     partial.finish(file).await?;
@@ -178,9 +236,14 @@ impl<'a> PartialFile<'a> {
 
     /// Writes the body after the bytes already there. Stops with
     /// [`ModelsError::SizeMismatch`] as soon as the file gets longer than
-    /// `file`'s size; on a broken connection, keeps what was received, so
-    /// the next run resumes from there.
-    async fn receive(&mut self, response: reqwest::Response, file: &ModelFile) -> Result<()> {
+    /// `file`'s size; on a broken connection or a cancel, keeps what was
+    /// received, so the next run resumes from there.
+    async fn receive(
+        &mut self,
+        response: reqwest::Response,
+        file: &ModelFile,
+        watch: Watch<'_>,
+    ) -> Result<Fetched> {
         let path = self.path;
         self.out
             .seek(std::io::SeekFrom::Start(self.len))
@@ -188,7 +251,16 @@ impl<'a> PartialFile<'a> {
             .map_err(io_error(path))?;
         let mut body = response.bytes_stream();
         let mut out = BufWriter::with_capacity(WRITE_BUFFER, &mut self.out);
-        while let Some(chunk) = body.next().await {
+        loop {
+            let next = tokio::select! {
+                biased;
+                () = watch.cancel.cancelled() => {
+                    out.flush().await.map_err(io_error(path))?;
+                    return Ok(Fetched::Stopped);
+                }
+                next = body.next() => next,
+            };
+            let Some(chunk) = next else { break };
             let chunk = match chunk {
                 Ok(chunk) => chunk,
                 Err(source) => {
@@ -210,8 +282,13 @@ impl<'a> PartialFile<'a> {
             out.write_all(&chunk).await.map_err(io_error(path))?;
             self.hasher.update(&chunk);
             self.len = len;
+            watch
+                .received
+                .fetch_add(chunk.len() as u64, Ordering::Relaxed);
+            (watch.progress)(len);
         }
-        out.flush().await.map_err(io_error(path))
+        out.flush().await.map_err(io_error(path))?;
+        Ok(Fetched::Done)
     }
 
     /// Checks the size and the SHA-256, then flushes the file to the disk

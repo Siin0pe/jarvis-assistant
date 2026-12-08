@@ -273,6 +273,18 @@ pub enum Command {
         /// Its new keys, as in [`Shortcuts`](crate::Shortcuts).
         keys: String,
     },
+    /// Download the models Jarvis still needs (`models.lock`, JAR-37):
+    /// starts the installation, resumes it after `models.pause`, or tries
+    /// the failed models again, from the bytes kept. Accepted and ignored
+    /// while it runs or once every model is installed; `models.state`
+    /// follows each change.
+    #[serde(rename = "models.download")]
+    ModelsDownload,
+    /// Pause the models' download: it stops at once, keeps the bytes
+    /// received, and `models.state` says `paused`. Accepted and ignored
+    /// when nothing downloads.
+    #[serde(rename = "models.pause")]
+    ModelsPause,
 }
 
 /// The core's answer to a command.
@@ -294,8 +306,9 @@ pub enum CommandOutcome {
     },
     /// Answer to `status`.
     Status {
-        /// The state.
-        core: CoreStatus,
+        /// The state. Boxed: the largest answer by far, it would make every
+        /// `CommandOutcome` as big.
+        core: Box<CoreStatus>,
     },
     /// Answer to `profile.list`.
     Profiles {

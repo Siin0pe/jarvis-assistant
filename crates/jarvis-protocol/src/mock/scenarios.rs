@@ -9,6 +9,7 @@ mod answers;
 mod cards;
 mod edges;
 mod idle;
+mod models;
 mod navigation;
 mod profiles;
 mod reduced;
@@ -24,6 +25,7 @@ pub use answers::{answer_stream, long_answer, typed_stop};
 pub use cards::{permission_command, permission_untrusted};
 pub use edges::{model_down, model_starting, web_search};
 pub use idle::{idle_events, reminder_notice};
+pub use models::first_start;
 pub use navigation::navigation;
 pub use profiles::profile_switch;
 pub use reduced::{bubble_states, notice_stack};
@@ -70,6 +72,7 @@ pub fn all() -> Vec<(&'static str, Vec<EventEnvelope>)> {
         ("shortcuts_unavailable", shortcuts_unavailable()),
         ("theme_switch", theme_switch()),
         ("activity_turn", activity_turn()),
+        ("first_start", first_start()),
     ]
 }
 
@@ -112,6 +115,7 @@ mod tests {
                         | Event::ProfileChanged { .. }
                         | Event::VoiceOutput { .. }
                         | Event::ShortcutsState { .. }
+                        | Event::ModelsState { .. }
                 ) {
                     assert_eq!(envelope.turn_id, None, "{name}: seq {}", envelope.seq);
                 }

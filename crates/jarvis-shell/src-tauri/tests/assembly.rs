@@ -18,6 +18,7 @@ use std::fs;
 use std::sync::Arc;
 use std::time::Duration;
 
+use jarvis_protocol::mock::MockModelStore;
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Event, EventEnvelope, Lang, ModelHealth, TurnStatus,
     VoiceHealth,
@@ -60,6 +61,7 @@ fn assemble(setup: &Setup) -> anyhow::Result<Jarvis> {
         &setup.program,
         Arc::new(FakeLlama(answer)),
         Arc::new(NoVoiceModels),
+        Arc::new(MockModelStore::installed()),
     )
 }
 

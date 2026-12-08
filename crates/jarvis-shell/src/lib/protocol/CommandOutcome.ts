@@ -24,7 +24,8 @@ export type CommandOutcome = { "status": "accepted" } | { "status": "turn_starte
  */
 turnId: TurnId, } | { "status": "status", 
 /**
- * The state.
+ * The state. Boxed: the largest answer by far, it would make every
+ * `CommandOutcome` as big.
  */
 core: CoreStatus, } | { "status": "profiles", 
 /**

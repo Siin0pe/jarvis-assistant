@@ -129,6 +129,8 @@ async fn fetch(
         match installer.install(model).await {
             Ok(Outcome::AlreadyPresent) => writeln!(out, "present    {}", model.id)?,
             Ok(Outcome::Installed) => writeln!(out, "installed  {}", model.id)?,
+            // No cancel token here: an install always runs to its end.
+            Ok(Outcome::Stopped) => writeln!(out, "stopped    {}", model.id)?,
             Err(err) => {
                 failed += 1;
                 writeln!(out, "FAILED     {}: {err}", model.id)?;

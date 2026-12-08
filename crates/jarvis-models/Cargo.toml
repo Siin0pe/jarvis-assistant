@@ -24,6 +24,7 @@ default = ["download"]
 # without an HTTP client.
 download = [
     "dep:anyhow",
+    "dep:async-trait",
     "dep:bzip2",
     "dep:futures",
     "dep:http-content-range",
@@ -34,6 +35,7 @@ download = [
     "dep:tar",
     "dep:tempfile",
     "dep:tokio",
+    "dep:tokio-util",
     "dep:tracing",
     "dep:tracing-subscriber",
 ]
@@ -43,6 +45,8 @@ download = [
 jarvis-protocol.workspace = true
 jarvis-storage = { workspace = true, optional = true }
 anyhow = { workspace = true, optional = true }
+# `ModelStore`, the core's port to the models folder (JAR-37).
+async-trait = { workspace = true, optional = true }
 # bzip2 1.0.8 compiled from its C source (`static`): the default pure Rust
 # backend, `libbz2-rs-sys`, is under the bzip2-1.0.6 license, which
 # `deny.toml` does not allow.
@@ -66,6 +70,8 @@ tempfile = { workspace = true, optional = true }
 thiserror.workspace = true
 tokio = { workspace = true, features = ["fs", "io-util", "macros", "rt-multi-thread", "time"], optional = true }
 toml.workspace = true
+# The cancel token of a download the user pauses (JAR-37).
+tokio-util = { workspace = true, optional = true }
 tracing = { workspace = true, optional = true }
 tracing-subscriber = { workspace = true, features = ["env-filter"], optional = true }
 # The host kind of an address, to allow `http` on the loopback interface only.

@@ -20,6 +20,75 @@
     },
     "update": null,
     "notices": [],
-    "speaking": false
+    "speaking": false,
+    "models": {
+      "phase": "ready",
+      "items": [
+        {
+          "modelId": "silero-vad-v6",
+          "part": "listening",
+          "lang": null,
+          "status": {
+            "state": "ready"
+          },
+          "doneBytes": 2204103,
+          "totalBytes": 2204103
+        },
+        {
+          "modelId": "nemotron-3.5-asr-streaming-1120ms-int8",
+          "part": "listening",
+          "lang": null,
+          "status": {
+            "state": "ready"
+          },
+          "doneBytes": 475276334,
+          "totalBytes": 475276334
+        },
+        {
+          "modelId": "pocket-tts-fr-estelle",
+          "part": "voice",
+          "lang": "fr",
+          "status": {
+            "state": "ready"
+          },
+          "doneBytes": 226846855,
+          "totalBytes": 226846855
+        },
+        {
+          "modelId": "pocket-tts-en-azelma",
+          "part": "voice",
+          "lang": "en",
+          "status": {
+            "state": "ready"
+          },
+          "doneBytes": 226452256,
+          "totalBytes": 226452256
+        },
+        {
+          "modelId": "jarvis-wakeword-features",
+          "part": "listening",
+          "lang": null,
+          "status": {
+            "state": "ready"
+          },
+          "doneBytes": 2434196,
+          "totalBytes": 2434196
+        },
+        {
+          "modelId": "jarvis-wakeword",
+          "part": "listening",
+          "lang": null,
+          "status": {
+            "state": "ready"
+          },
+          "doneBytes": 205385,
+          "totalBytes": 205385
+        }
+      ],
+      "doneBytes": 933419129,
+      "totalBytes": 933419129,
+      "remainingMs": null,
+      "error": null
+    }
   }
 }

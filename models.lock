@@ -8,6 +8,12 @@
 # Digests come from the publisher where it gives one (Hugging Face LFS
 # object id, GitHub release asset digest), otherwise from a download.
 # Addresses on Hugging Face are pinned to a commit.
+#
+# `app` names what a model is for when the application installs it itself
+# at first start, and again only when its SHA-256 changes (JAR-37):
+# `listening`, `voice`, `language` or `vision`. A model with no `app` is
+# for the benches, or a choice in the settings. The language model and its
+# vision projector wait for the S1 spike (JAR-41).
 
 version = 1
 
@@ -30,6 +36,7 @@ id = "silero-vad-v6"
 description = "Silero VAD v6.3, voice activity detection, chosen over v5 by the bench of JAR-84 (ADR-0033)"
 license = "MIT"
 homepage = "https://github.com/snakers4/silero-vad"
+app = "listening"
 
 [[models.files]]
 name = "silero_vad.onnx"
@@ -69,6 +76,7 @@ id = "nemotron-3.5-asr-streaming-1120ms-int8"
 description = "Nemotron 3.5 ASR Streaming 0.6B int8, 1.12 s chunks (sherpa-onnx)"
 license = "OpenMDW-1.1"
 homepage = "https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b"
+app = "listening"
 
 [[models.files]]
 name = "sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-1120ms-int8-2026-06-11.tar.bz2"
@@ -226,6 +234,7 @@ id = "pocket-tts-fr-estelle"
 description = "Kyutai Pocket TTS french (6 layers, 110M parameters) with the predefined voice estelle, int8 where AVX2, f32 otherwise; no phonemizer (ADR-0042)"
 license = "CC-BY-4.0 (weights, Kyutai); voice state from Kyutai's own recording developpeuse-3.wav, CC0 (kyutai/tts-voices README)"
 homepage = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning"
+app = "voice"
 
 [[models.files]]
 name = "model.safetensors"
@@ -255,6 +264,7 @@ id = "pocket-tts-en-azelma"
 description = "Kyutai Pocket TTS english (2026-10, 6 layers) with the predefined voice azelma, int8 where AVX2, f32 otherwise; no phonemizer (ADR-0042)"
 license = "CC-BY-4.0 (weights, Kyutai); voice state from VCTK speaker p303, CC BY 4.0 (CSTR, University of Edinburgh)"
 homepage = "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning"
+app = "voice"
 
 [[models.files]]
 name = "model.safetensors"
@@ -349,6 +359,7 @@ id = "jarvis-wakeword-features"
 description = "openWakeWord's melspectrogram and embedding models, rebuilt from Google's speech_embedding v1 weights and torchaudio; equal to v0.5.1's (ADR-0037)"
 license = "Apache-2.0 (Google speech_embedding weights; openWakeWord architecture); BSD-3-Clause (torch Hann window); BSD-2-Clause (torchaudio mel filterbank)"
 homepage = "https://www.kaggle.com/models/google/speech-embedding"
+app = "listening"
 
 [[models.files]]
 name = "melspectrogram.onnx"
@@ -367,6 +378,7 @@ id = "jarvis-wakeword"
 description = "The « Jarvis » wake word classifier, trained by scripts/wakeword on the tower (JAR-90, essai2: two runs averaged by weight interpolation, 30,000 steps). Known defects: tuned on one voice, the human's: with the human's verifier at 0.995, recall is 0.13 on held-out synthetic voices; the model alone is unmeasured on other voices. The app runs it without that verifier, which is personal and not published: there it is much weaker (measures in docs/research/wakeword-data.md). Built with tower changes to scripts/wakeword not yet in git"
 license = "MIT (weights trained by Jarvis). Training data: the human's own recordings; MLS French, LibriSpeech, FLEURS and Pocket TTS weights CC BY 4.0; MUSAN music and noise public domain or CC BY; Coqui VITS CSS10 BSD-3-Clause and Apache-2.0; Supertonic 3 OpenRAIL-M; VITS LJSpeech weights with no stated license (ADR-0032)"
 homepage = "https://github.com/Siin0pe/jarvis-assistant/tree/main/scripts/wakeword"
+app = "listening"
 
 [[models.files]]
 name = "jarvis.onnx"

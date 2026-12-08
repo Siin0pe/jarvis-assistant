@@ -3,26 +3,27 @@
 use std::fs::{self, File, TryLockError};
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
+use jarvis_protocol::InstallProgress;
+use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 
 use crate::digest::{Sha256Digest, hash_prefix};
-use crate::download;
+use crate::download::{self, Fetched, Watch};
 use crate::error::{ModelsError, Result, io_error};
 use crate::manifest::{Model, ModelFile, Unpack};
-use crate::unpack;
+
+mod folders;
+mod record;
+
+use folders::{ARCHIVE_MARKER, remove_leftovers, replace_with_archive};
 
 /// The lock file of a destination folder, held while a run installs.
 const LOCK_FILE: &str = ".lock";
 /// The folder of partial downloads, kept between runs to resume them.
 const PARTIAL_DIR: &str = ".partial";
-/// In an unpacked model's folder, the SHA-256 of the archive it came from.
-const ARCHIVE_MARKER: &str = ".archive.sha256";
-/// Prefix of the temporary folder an archive is unpacked into.
-const STAGING_PREFIX: &str = ".unpack-";
-/// Prefix of the temporary folder an old version is moved into.
-const OLD_PREFIX: &str = ".old-";
 
 /// How long a download waits before it fails (decided 2026-12-05,
 /// JAR-82). There is no limit on the whole download: a large model may
@@ -53,6 +54,40 @@ pub enum Outcome {
     AlreadyPresent,
     /// At least one file was downloaded.
     Installed,
+    /// Stopped by the cancel token of [`Installer::install_watched`]; the
+    /// bytes received are kept, and the next install resumes them.
+    Stopped,
+}
+
+/// Whether `model` is installed in `dest`, from what proves it without
+/// hashing a file again: an unpacked archive's `.archive.sha256`, and for
+/// each plain file its size and the record of the SHA-256 it was checked
+/// with (`.<name>.sha256`, written by [`Installer::install`]). A file
+/// installed before these records existed reads as not installed; an
+/// install then hashes it once and records it, without downloading it.
+///
+/// Blocking file I/O: an async caller runs it on a blocking thread. Takes
+/// no lock: an install running meanwhile shows as not installed yet.
+///
+/// # Errors
+///
+/// [`ModelsError::Io`] when a file or a record exists but cannot be read.
+pub fn installed(dest: &Path, model: &Model) -> Result<bool> {
+    let dir = model.dir_in(dest);
+    if let [
+        file @ ModelFile {
+            unpack: Some(_), ..
+        },
+    ] = model.files.as_slice()
+    {
+        return record::names(&dir.join(ARCHIVE_MARKER), &file.sha256);
+    }
+    for file in &model.files {
+        if !record::holds(&dir, file)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// Downloads models into a destination folder, `<dest>/<id>/` per model.
@@ -155,46 +190,96 @@ impl Installer {
     /// [`ModelsError::ChecksumMismatch`]), of the archive
     /// ([`ModelsError::Archive`]) and of the disk ([`ModelsError::Io`]).
     pub async fn install(&self, model: &Model) -> Result<Outcome> {
-        match model.files.as_slice() {
-            [
-                file @ ModelFile {
-                    unpack: Some(unpack),
-                    ..
-                },
-            ] => self.install_archive(model, file, *unpack).await,
-            files => {
-                let mut outcome = Outcome::AlreadyPresent;
-                for file in files {
-                    if self.install_file(model, file).await? == Outcome::Installed {
-                        outcome = Outcome::Installed;
-                    }
-                }
-                Ok(outcome)
-            }
-        }
+        self.install_watched(model, &|_| {}, &CancellationToken::new())
+            .await
     }
 
-    async fn install_file(&self, model: &Model, file: &ModelFile) -> Result<Outcome> {
+    /// As [`Installer::install`], telling `progress` the bytes of the model
+    /// on disk (its files one after the other: once at the start of each,
+    /// then as they arrive) and the bytes received from the network by this
+    /// call, and stopping when `cancel` fires: the download stops at once
+    /// and the call returns [`Outcome::Stopped`], the bytes received kept.
+    /// An archive already downloaded is unpacked first.
+    ///
+    /// Each file checked is recorded (`.<name>.sha256`), for [`installed`].
+    ///
+    /// # Errors
+    ///
+    /// As [`Installer::install`].
+    pub async fn install_watched(
+        &self,
+        model: &Model,
+        progress: &(dyn Fn(InstallProgress) + Send + Sync),
+        cancel: &CancellationToken,
+    ) -> Result<Outcome> {
+        // A record's temporary file left by a crash.
+        let dir = self.model_dir(model);
+        blocking(&self.model_dir(model), move || record::clean(&dir)).await?;
+        let received = AtomicU64::new(0);
+        let mut before = 0;
+        let mut outcome = Outcome::AlreadyPresent;
+        for file in &model.files {
+            let report = |on_disk: u64| {
+                progress(InstallProgress {
+                    on_disk: before + on_disk,
+                    received: received.load(Ordering::Relaxed),
+                });
+            };
+            let watch = Watch {
+                progress: &report,
+                received: &received,
+                cancel,
+            };
+            let done = match file.unpack {
+                // The manifest allows an archive only as the model's one file.
+                Some(unpack) => self.install_archive(model, file, unpack, watch).await?,
+                None => self.install_file(model, file, watch).await?,
+            };
+            match done {
+                Outcome::Stopped => return Ok(Outcome::Stopped),
+                Outcome::Installed => outcome = Outcome::Installed,
+                Outcome::AlreadyPresent => {}
+            }
+            before += file.size;
+        }
+        Ok(outcome)
+    }
+
+    async fn install_file(
+        &self,
+        model: &Model,
+        file: &ModelFile,
+        watch: Watch<'_>,
+    ) -> Result<Outcome> {
         let dir = self.model_dir(model);
         let target = dir.join(&file.name);
-        let (path, expected) = (target.clone(), file.clone());
-        let present = tokio::task::spawn_blocking(move || matches(&path, &expected))
-            .await
-            .map_err(|err| ModelsError::Io {
-                path: target.clone(),
-                source: io::Error::other(err),
-            })??;
+        let (folder, expected) = (dir.clone(), file.clone());
+        let present = blocking(&target, move || {
+            let present = matches(&folder.join(&expected.name), &expected)?;
+            if present {
+                record::write(&folder, &expected)?;
+            } else {
+                record::remove(&folder, &expected)?;
+            }
+            Ok(present)
+        })
+        .await?;
         if present {
             debug!(model = %model.id, file = %file.name, "already present");
+            (watch.progress)(file.size);
             return Ok(Outcome::AlreadyPresent);
         }
-        let part = self.fetch(model, file).await?;
+        let Some(part) = self.fetch(model, file, watch).await? else {
+            return Ok(Outcome::Stopped);
+        };
         tokio::fs::create_dir_all(&dir)
             .await
             .map_err(io_error(&dir))?;
         tokio::fs::rename(&part, &target)
             .await
             .map_err(io_error(&target))?;
+        let (folder, checked) = (dir.clone(), file.clone());
+        blocking(&target, move || record::write(&folder, &checked)).await?;
         self.clean_partial(model).await;
         info!(model = %model.id, file = %file.name, "installed");
         Ok(Outcome::Installed)
@@ -205,12 +290,14 @@ impl Installer {
         model: &Model,
         file: &ModelFile,
         unpack: Unpack,
+        watch: Watch<'_>,
     ) -> Result<Outcome> {
         let dir = self.model_dir(model);
         let marker = dir.join(ARCHIVE_MARKER);
         match tokio::fs::read_to_string(&marker).await {
             Ok(text) if text.trim() == file.sha256.to_string() => {
                 debug!(model = %model.id, "already present");
+                (watch.progress)(file.size);
                 return Ok(Outcome::AlreadyPresent);
             }
             Ok(_) => warn!(model = %model.id, "another version is installed, replacing it"),
@@ -222,7 +309,9 @@ impl Installer {
                 });
             }
         }
-        let part = self.fetch(model, file).await?;
+        let Some(part) = self.fetch(model, file, watch).await? else {
+            return Ok(Outcome::Stopped);
+        };
 
         let (dest, name, sha256) = (self.dest.clone(), file.name.clone(), file.sha256);
         let archive = part.clone();
@@ -249,16 +338,27 @@ impl Installer {
         self.dest.join(PARTIAL_DIR).join(&model.id)
     }
 
-    /// Downloads `file` into its partial file and returns its path.
-    async fn fetch(&self, model: &Model, file: &ModelFile) -> Result<PathBuf> {
+    /// Downloads `file` into its partial file and returns its path, or
+    /// `None` when `watch`'s token stopped it.
+    async fn fetch(
+        &self,
+        model: &Model,
+        file: &ModelFile,
+        watch: Watch<'_>,
+    ) -> Result<Option<PathBuf>> {
         let partial = self.partial_dir(model);
         tokio::fs::create_dir_all(&partial)
             .await
             .map_err(io_error(&partial))?;
         let part = partial.join(format!("{}.part", file.name));
         info!(model = %model.id, file = %file.name, bytes = file.size, "downloading");
-        download::fetch(&self.client, file, &part).await?;
-        Ok(part)
+        match download::fetch(&self.client, file, &part, watch).await? {
+            Fetched::Done => Ok(Some(part)),
+            Fetched::Stopped => {
+                info!(model = %model.id, file = %file.name, "download stopped");
+                Ok(None)
+            }
+        }
     }
 
     /// Removes the model's partial folder once empty; one left behind only
@@ -269,6 +369,19 @@ impl Installer {
             debug!(model = %model.id, error = %err, "partial folder kept");
         }
     }
+}
+
+/// Runs blocking file I/O about `path` on a blocking thread.
+async fn blocking<T: Send + 'static>(
+    path: &Path,
+    work: impl FnOnce() -> Result<T> + Send + 'static,
+) -> Result<T> {
+    tokio::task::spawn_blocking(work)
+        .await
+        .map_err(|err| ModelsError::Io {
+            path: path.to_owned(),
+            source: io::Error::other(err),
+        })?
 }
 
 /// Follows at most 10 redirects (reqwest's default), never to an address
@@ -306,80 +419,4 @@ fn matches(path: &Path, file: &ModelFile) -> Result<bool> {
         warn!(file = %file.name, "the installed file is corrupted, replacing it");
     }
     Ok(actual == file.sha256)
-}
-
-/// Unpacks `archive` into a temporary folder, then swaps it with `dir`:
-/// the old folder is moved aside, the new one renamed in, and only then is
-/// the old one deleted. If the rename fails, the old folder is put back,
-/// and the temporary folders are deleted when dropped.
-fn replace_with_archive(
-    dest: &Path,
-    dir: &Path,
-    name: &str,
-    archive: &Path,
-    unpack: Unpack,
-    sha256: Sha256Digest,
-) -> Result<()> {
-    let staging = temp_dir(dest, STAGING_PREFIX)?;
-    match unpack {
-        Unpack::TarBz2 => unpack::tar_bz2(name, archive, staging.path())?,
-    }
-    // Written last: a folder without it is never taken as installed.
-    write_synced(&staging.path().join(ARCHIVE_MARKER), &sha256.to_string())?;
-
-    let old = temp_dir(dest, OLD_PREFIX)?;
-    let aside = old.path().join("model");
-    let moved_aside = match fs::rename(dir, &aside) {
-        Ok(()) => true,
-        Err(err) if err.kind() == io::ErrorKind::NotFound => false,
-        Err(source) => {
-            return Err(ModelsError::Io {
-                path: dir.to_owned(),
-                source,
-            });
-        }
-    };
-    if let Err(source) = fs::rename(staging.path(), dir) {
-        if moved_aside && let Err(err) = fs::rename(&aside, dir) {
-            warn!(error = %err, "the old model folder could not be put back");
-        }
-        return Err(ModelsError::Io {
-            path: dir.to_owned(),
-            source,
-        });
-    }
-    // `staging` is now `dir`: dropping it finds nothing to delete. `old`
-    // deletes the old version.
-    Ok(())
-}
-
-fn temp_dir(dest: &Path, prefix: &str) -> Result<tempfile::TempDir> {
-    tempfile::Builder::new()
-        .prefix(prefix)
-        .tempdir_in(dest)
-        .map_err(io_error(dest))
-}
-
-/// Deletes the temporary folders a run killed mid-install left in `dest`.
-fn remove_leftovers(dest: &Path) -> Result<()> {
-    for entry in fs::read_dir(dest).map_err(io_error(dest))? {
-        let entry = entry.map_err(io_error(dest))?;
-        let name = entry.file_name();
-        let name = name.to_string_lossy();
-        if name.starts_with(STAGING_PREFIX) || name.starts_with(OLD_PREFIX) {
-            let path = entry.path();
-            if let Err(err) = fs::remove_dir_all(&path) {
-                warn!(path = %path.display(), error = %err, "a leftover folder could not be deleted");
-            }
-        }
-    }
-    Ok(())
-}
-
-/// Writes `text` to a new file and flushes it to the disk.
-fn write_synced(path: &Path, text: &str) -> Result<()> {
-    use std::io::Write as _;
-    let mut out = File::create(path).map_err(io_error(path))?;
-    out.write_all(text.as_bytes()).map_err(io_error(path))?;
-    out.sync_all().map_err(io_error(path))
 }

@@ -78,7 +78,7 @@ async fn status_answers_the_status_command_only() {
     assert_eq!(
         outcome,
         CommandOutcome::Status {
-            core: board.status()
+            core: Box::new(board.status())
         }
     );
     assert_eq!(
