@@ -16,6 +16,7 @@ use tokio::sync::broadcast::{self, error::RecvError};
 use tracing::Instrument;
 
 use super::Orchestrator;
+use super::profile_switch::Asked;
 use crate::events::Delivery;
 use crate::settings_tool::{
     Change, NewValue, SETTINGS, Setting, SettingsControl, SettingsLink, ShortcutKeys, Target,
@@ -75,26 +76,35 @@ impl Orchestrator {
     /// the model, which still has this answer to give. An answer that does
     /// not end normally (interrupted, failed) leaves the profile.
     ///
+    /// The target is read from the pending request, not from this call: the
+    /// last profile asked for wins, and one task waits for it (JAR-208).
+    ///
     /// Not through `profile.select`, which first stops what runs and what is
     /// being said: here the answer is still sounding, and a request made
     /// meanwhile is let finish too.
-    fn switch_after(
-        self: Arc<Self>,
-        turn_id: TurnId,
-        profile: ModelProfileId,
-        setting: &'static Setting,
-    ) {
+    fn switch_after(self: Arc<Self>, turn_id: TurnId, setting: &'static Setting) {
         // Subscribed while the turn waits for this call: its end cannot be
         // missed.
         let mut events = self.bus.subscribe();
         let task = async move {
-            if ended(&mut events, &turn_id).await != Some(TurnStatus::Done) {
-                tracing::info!("the answer did not end: the profile stays");
-                return;
-            }
-            let before = json!(self.profiles.active().name);
             let mut waited = turn_id;
+            let mut status = ended(&mut events, &waited).await;
             loop {
+                match status {
+                    Some(TurnStatus::Done) => {}
+                    // The answer that asked did not end: the profile stays.
+                    // A later answer's request is still waited for.
+                    Some(_) => {
+                        if self.pending_profile.lock().abandon(&waited) {
+                            tracing::info!("the answer did not end: the profile stays");
+                            return;
+                        }
+                    }
+                    None => {
+                        self.pending_profile.lock().cancel();
+                        return;
+                    }
+                }
                 // Held until the switch is accepted, so no turn starts on a
                 // model about to stop.
                 let running = self.running.lock().await;
@@ -105,29 +115,43 @@ impl Orchestrator {
                 if let Some(next) = next {
                     drop(running);
                     waited = next;
-                    if ended(&mut events, &waited).await.is_none() {
-                        return;
-                    }
+                    status = ended(&mut events, &waited).await;
                     continue;
                 }
-                // Switched meanwhile from the HUD: nothing to do, and no
+                // Judged once: an earlier turn's end says nothing more.
+                status = Some(TurnStatus::Done);
+                let (target, revision) = self.pending_profile.lock().target();
+                // None when cancelled, or already switched from the HUD: no
                 // `profile.changed` would follow.
-                if self.profiles.active().name == profile {
+                let before = self.profiles.active().name;
+                if let Some(profile) = target.filter(|target| *target != before) {
+                    let accepted = self.profiles.select(&profile).await;
+                    // Not held while the new model loads: the user can still
+                    // ask and interrupt.
+                    drop(running);
+                    match accepted {
+                        // Said once the new model runs; a switch that fails is
+                        // told by the profiles themselves.
+                        Ok(()) => {
+                            if switched(&mut events, &profile).await {
+                                self.tell_changed(setting, &json!(before), &json!(profile));
+                            }
+                        }
+                        Err(error) => {
+                            tracing::warn!(%error, "the profile did not change");
+                            let lang = self.settings().language;
+                            self.bus.notify(
+                                NoticeLevel::Warning,
+                                profile_refused(lang),
+                                Delivery::Shown,
+                            );
+                        }
+                    }
+                }
+                // A later request replaced this one: apply it too.
+                if self.pending_profile.lock().finish(revision) {
                     return;
                 }
-                if let Err(error) = self.profiles.select(&profile).await {
-                    tracing::warn!(%error, "the profile did not change");
-                    let lang = self.settings().language;
-                    self.bus
-                        .notify(NoticeLevel::Warning, profile_refused(lang), Delivery::Shown);
-                    return;
-                }
-                break;
-            }
-            // Said once the new model runs; a switch that fails is told by
-            // the profiles themselves.
-            if switched(&mut events, &profile).await {
-                self.tell_changed(setting, &before, &json!(profile));
             }
         };
         tokio::spawn(task.in_current_span());
@@ -216,7 +240,9 @@ impl SettingsControl for Orchestrator {
             after,
         } = change;
         let before = self.value_in(&self.settings_json(), setting);
-        if before == after {
+        // Not for the profile, which changes after the answer: asking for the
+        // one in use cancels a pending change (JAR-208).
+        if before == after && !matches!(&value, NewValue::Profile(_)) {
             return Ok(format!("{} is already {after}", setting.key));
         }
         match value {
@@ -244,10 +270,17 @@ impl SettingsControl for Orchestrator {
                 if !self.has_profile(&profile) {
                     return Err(format!("there is no model profile {}", profile.as_str()));
                 }
-                Arc::clone(&self).switch_after(turn_id, profile, setting);
-                return Ok(format!(
-                    "the model switches to {after} once this answer ends"
-                ));
+                let active = self.profiles.active().name;
+                let (asked, start) = self.pending_profile.lock().ask(&turn_id, &active, &profile);
+                if start {
+                    Arc::clone(&self).switch_after(turn_id, setting);
+                }
+                return Ok(match asked {
+                    Asked::Switching => {
+                        format!("the model switches to {after} once this answer ends")
+                    }
+                    Asked::Staying => format!("{} is already {after}", setting.key),
+                });
             }
             NewValue::Shortcut(action, keys) => {
                 let shortcuts = self

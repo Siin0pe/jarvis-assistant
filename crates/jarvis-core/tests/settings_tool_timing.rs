@@ -17,18 +17,20 @@ mod rig;
 mod support;
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use fakes::Answer;
+use fakes::{Answer, calls, says};
 use gates::settings;
-use jarvis_core::ShortcutKeys;
+use jarvis_core::{Profiles, ShortcutKeys};
 use jarvis_protocol::{
-    CommandError, Event, LatencyStats, ModelProfileId, ShortcutAction, TurnStatus, ValidationMode,
+    CommandError, Event, EventEnvelope, LatencyStats, ModelProfile, ModelProfileId, NoticeLevel,
+    ShortcutAction, TurnStatus, ValidationMode,
 };
-use rig::{set, setup};
-use support::{ask, eventually, until};
+use parking_lot::Mutex;
+use rig::{set, setup, setup_with_profiles};
+use support::{ask, eventually, until, until_ended};
 use tokio::sync::Notify;
 
 /// The profile's answer, left open after the call: the turn still runs.
@@ -93,6 +95,221 @@ async fn the_switch_waits_for_a_request_made_meanwhile() {
     s.orchestrator.interrupt(&next).await.unwrap();
     let profiles = s.profiles.clone();
     eventually(|| profiles.selected() == [ModelProfileId::new("light")]).await;
+}
+
+/// Profiles that switch the way `ProfileManager` does: `select` answers at
+/// once while the switch runs on, and a second switch meanwhile is refused.
+#[derive(Debug)]
+struct SwitchingProfiles {
+    active: Mutex<ModelProfile>,
+    selected: Mutex<Vec<ModelProfileId>>,
+    attempts: AtomicUsize,
+    switching: AtomicBool,
+}
+
+impl SwitchingProfiles {
+    /// The profiles of the tests, `standard` active.
+    fn new() -> Self {
+        Self {
+            active: Mutex::new(fakes::profile()),
+            selected: Mutex::new(Vec::new()),
+            attempts: AtomicUsize::new(0),
+            switching: AtomicBool::new(false),
+        }
+    }
+
+    /// The profiles whose switch was accepted.
+    fn selected(&self) -> Vec<ModelProfileId> {
+        self.selected.lock().clone()
+    }
+
+    /// How many switches were asked for, refused ones included.
+    fn attempts(&self) -> usize {
+        self.attempts.load(Ordering::SeqCst)
+    }
+}
+
+#[async_trait]
+impl Profiles for SwitchingProfiles {
+    fn active(&self) -> ModelProfile {
+        self.active.lock().clone()
+    }
+
+    fn all(&self) -> Vec<ModelProfile> {
+        vec![fakes::profile(), support::FakeProfiles::light()]
+    }
+
+    async fn select(&self, profile: &ModelProfileId) -> Result<(), CommandError> {
+        self.attempts.fetch_add(1, Ordering::SeqCst);
+        if self.switching.swap(true, Ordering::AcqRel) {
+            return Err(CommandError::InvalidArgument {
+                reason: "a model switch is already running".to_owned(),
+            });
+        }
+        self.selected.lock().push(profile.clone());
+        // The switch runs on: the profile in use changes later, so a second
+        // `select` coming now is refused, as `ProfileManager` refuses it.
+        Ok(())
+    }
+}
+
+/// Drains what the bus published so far.
+fn drain(events: &mut tokio::sync::broadcast::Receiver<EventEnvelope>) -> Vec<EventEnvelope> {
+    let mut seen = Vec::new();
+    while let Ok(envelope) = events.try_recv() {
+        seen.push(envelope);
+    }
+    seen
+}
+
+/// Whether a false failure warning was said.
+fn warned(events: &[EventEnvelope]) -> bool {
+    events.iter().any(|envelope| {
+        matches!(
+            &envelope.event,
+            Event::Notice { notice } if notice.level == NoticeLevel::Warning
+        )
+    })
+}
+
+/// The last profile asked for in one answer wins: `light` then `standard`,
+/// the profile in use, leaves it in use and asks for no switch (JAR-208).
+#[tokio::test]
+async fn the_last_profile_asked_in_one_answer_wins() {
+    let mut s = setup_with_profiles(
+        vec![
+            calls(&[
+                ("settings.set", r#"{"key":"profile","value":"light"}"#),
+                ("settings.set", r#"{"key":"profile","value":"standard"}"#),
+            ]),
+            says(&["Je reste sur standard."]),
+        ],
+        settings(ValidationMode::Sensitive),
+        "",
+        Arc::new(SwitchingProfiles::new()),
+    )
+    .await;
+    let turn = s
+        .orchestrator
+        .submit(ask("Passe au rapide, puis reviens"))
+        .await;
+    let mut seen = until_ended(&mut s.events, &turn).await;
+    // Let the waiting task see the answer end before judging it.
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    seen.extend(drain(&mut s.events));
+
+    assert_eq!(
+        s.profiles.selected(),
+        Vec::<ModelProfileId>::new(),
+        "the profile in use was asked for again"
+    );
+    assert!(!warned(&seen), "a false failure warning was said");
+}
+
+/// Twice the same profile in one answer asks for one switch, not two: the
+/// second used to be refused with a warning (JAR-208).
+#[tokio::test]
+async fn asking_twice_for_one_profile_switches_once_without_a_warning() {
+    let mut s = setup_with_profiles(
+        vec![
+            calls(&[
+                ("settings.set", r#"{"key":"profile","value":"light"}"#),
+                ("settings.set", r#"{"key":"profile","value":"light"}"#),
+            ]),
+            says(&["Je passe au rapide."]),
+        ],
+        settings(ValidationMode::Sensitive),
+        "",
+        Arc::new(SwitchingProfiles::new()),
+    )
+    .await;
+    let turn = s
+        .orchestrator
+        .submit(ask("Passe au rapide et reste-y"))
+        .await;
+    let mut seen = until_ended(&mut s.events, &turn).await;
+    let profiles = s.profiles.clone();
+    eventually(|| !profiles.selected().is_empty()).await;
+    // Let a second request, if the fix lost it, reach `select` too.
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    seen.extend(drain(&mut s.events));
+
+    assert_eq!(
+        s.profiles.selected(),
+        [ModelProfileId::new("light")],
+        "the last profile asked for"
+    );
+    assert_eq!(s.profiles.attempts(), 1, "a second switch was asked for");
+    assert!(!warned(&seen), "a false failure warning was said");
+}
+
+/// A model takes time to load: the user can still ask and interrupt
+/// meanwhile (found in review, JAR-208).
+#[tokio::test]
+async fn a_switch_under_way_blocks_no_request() {
+    let s = setup_with_profiles(
+        vec![
+            set("profile", "\"light\""),
+            says(&["Je passe au rapide."]),
+            still_answering(),
+        ],
+        settings(ValidationMode::Sensitive),
+        "",
+        // Never publishes `profile.changed`: the switch stays under way.
+        Arc::new(SwitchingProfiles::new()),
+    )
+    .await;
+    s.orchestrator.submit(ask("Passe au rapide")).await;
+    let profiles = s.profiles.clone();
+    eventually(|| !profiles.selected().is_empty()).await;
+
+    tokio::time::timeout(Duration::from_secs(2), async {
+        let next = s.orchestrator.submit(ask("Et l'heure ?")).await;
+        s.orchestrator.interrupt(&next).await.unwrap();
+    })
+    .await
+    .expect("the switch holds the requests");
+}
+
+/// A request made while the change still waits follows the same rule: an
+/// interrupted answer leaves the profile (JAR-208).
+#[tokio::test]
+async fn an_interrupted_later_request_leaves_the_profile() {
+    let mut s = setup(
+        vec![
+            set("profile", "\"light\""),
+            still_answering(),
+            set("profile", "\"light\""),
+            still_answering(),
+        ],
+        settings(ValidationMode::Sensitive),
+        "",
+    )
+    .await;
+    let first = s.orchestrator.submit(ask("Passe au rapide")).await;
+    until(&mut s.events, |envelope| {
+        matches!(envelope.event, Event::TurnDelta { .. })
+    })
+    .await;
+    // As in `the_switch_waits_for_a_request_made_meanwhile`.
+    s.bus.publish(
+        Some(first),
+        Event::TurnEnded {
+            status: TurnStatus::Done,
+            latency: LatencyStats::default(),
+            error: None,
+        },
+    );
+    let next = s.orchestrator.submit(ask("Au rapide, j'ai dit")).await;
+    until(&mut s.events, |envelope| {
+        envelope.turn_id.as_ref() == Some(&next)
+            && matches!(envelope.event, Event::TurnDelta { .. })
+    })
+    .await;
+    s.orchestrator.interrupt(&next).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(100)).await;
+
+    assert_eq!(s.profiles.selected(), Vec::<ModelProfileId>::new());
 }
 
 /// Shortcuts the system takes its time to register.
