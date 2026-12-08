@@ -1,10 +1,15 @@
 //! The HUD's two windows (JAR-136), declared in `tauri.conf.json`: `main`
 //! for the full screen, settings, history and first launch, and `orb`, the
 //! reduced window. The HUD switches between them itself; the shell places
-//! the orb at the bottom right of the primary screen, ends Jarvis when the
-//! main window is closed (the hidden orb would otherwise keep it running
-//! with no way back), and turns a close of the orb (Alt+F4 once focused)
-//! into a way back to the main window, full screen (JAR-181).
+//! the orb at the bottom right of the primary screen, and turns a close of
+//! the orb (Alt+F4 once focused) into a way back to the main window, full
+//! screen (JAR-181).
+//!
+//! Closing the main window hides it (JAR-187, ADR-0049): Jarvis goes on
+//! listening, and its icon in the notification area brings it back. Without
+//! that icon, closing it ends Jarvis, which would otherwise run with no way
+//! back. Minimizing is the system's, and shows no orb. Either way the shell
+//! tells [`HudPresence`] which windows are on screen.
 //!
 //! The main window fills the screen: `fullscreen: true` in
 //! `tauri.conf.json` on Windows and Linux, and the shell's [`try_fill_screen`]
@@ -13,87 +18,60 @@
 //! it would leave black). Tauri's `set_simple_fullscreen`, macOS's full
 //! screen without a Space, is `set_fullscreen` on Windows and Linux.
 
+use std::sync::Arc;
+
 use jarvis_protocol::Command;
-use tauri::{
-    AppHandle, Manager, PhysicalPosition, PhysicalRect, PhysicalSize, Runtime, Window, WindowEvent,
-};
+use tauri::{AppHandle, Manager, Runtime, Window, WindowEvent};
+
+use crate::HudPresence;
+use crate::tray::Tray;
+
+mod placement;
 
 /// The main window's label.
 pub(crate) const MAIN_WINDOW: &str = "main";
 /// The reduced window's label.
 pub(crate) const ORB_WINDOW: &str = "orb";
-/// Space between the orb's window and the edges of the work area, in
-/// logical pixels: the mockup's 40 px to the orb, less the window's own
-/// margin around it (96 px for an 80 px orb).
-const ORB_MARGIN: f64 = 32.0;
 
-/// Where a window of `size` sits `margin` away from the bottom right corner
-/// of `area`, the screen without its task bar or dock.
-pub(crate) fn bottom_right(
-    area: PhysicalRect<i32, u32>,
-    size: PhysicalSize<u32>,
-    margin: u32,
-) -> PhysicalPosition<i32> {
-    let edge = |start: i32, length: u32, inner: u32| {
-        let room = i64::from(length) - i64::from(inner) - i64::from(margin);
-        let at = i64::from(start) + room.max(0);
-        // A work area lies within `i32` coordinates; clamp rather than wrap.
-        i32::try_from(at).unwrap_or(if at < 0 { i32::MIN } else { i32::MAX })
-    };
-    PhysicalPosition::new(
-        edge(area.position.x, area.size.width, size.width),
-        edge(area.position.y, area.size.height, size.height),
-    )
-}
-
-/// Moves the orb's window to the bottom right of the primary screen. A
-/// failure is logged: the orb then opens where the system puts it.
-/// Wayland lets no application place its windows (ADR-0044).
+/// Moves the orb's window to its place ([`placement::place`]).
 pub(crate) fn place_orb<R: Runtime>(app: &AppHandle<R>) {
-    let Some(orb) = app.get_webview_window(ORB_WINDOW) else {
+    if let Some(orb) = app.get_webview_window(ORB_WINDOW) {
+        placement::place(&orb);
+    } else {
         tracing::warn!("the orb window is missing");
-        return;
-    };
-    let placed = (|| -> tauri::Result<bool> {
-        let Some(monitor) = orb.primary_monitor()? else {
-            return Ok(false);
-        };
-        let margin = ORB_MARGIN * monitor.scale_factor();
-        // Rounded and non-negative: a margin of a few dozen pixels.
-        #[expect(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            reason = "a margin of a few dozen pixels, rounded and positive"
-        )]
-        let margin = margin.round().max(0.0) as u32;
-        let size = orb.outer_size()?;
-        orb.set_position(bottom_right(*monitor.work_area(), size, margin))?;
-        Ok(true)
-    })();
-    match placed {
-        Ok(true) => {}
-        Ok(false) => tracing::warn!("no primary screen to place the orb on"),
-        Err(err) => tracing::warn!(error = %err, "the orb could not be placed"),
     }
 }
 
-/// What bringing the main window back needs of it: Tauri's window in the
-/// app, a fake in tests.
-pub(crate) trait MainWindow {
+/// What the shell needs of a window: Tauri's in the app, a fake in tests.
+pub(crate) trait HudWindow {
     /// The window's error.
     type Error: std::fmt::Display;
     /// Shows the window.
     fn show(&self) -> Result<(), Self::Error>;
+    /// Hides it, out of the task bar too.
+    fn hide(&self) -> Result<(), Self::Error>;
+    /// Takes it back from the task bar; nothing when it is not minimized.
+    fn unminimize(&self) -> Result<(), Self::Error>;
     /// Makes it fill the screen; nothing when it already does.
     fn fill_screen(&self) -> Result<(), Self::Error>;
     /// Gives it the keyboard focus.
     fn focus(&self) -> Result<(), Self::Error>;
+    /// Whether it is shown, minimized or not.
+    fn is_shown(&self) -> Result<bool, Self::Error>;
+    /// Whether it is minimized.
+    fn is_minimized(&self) -> Result<bool, Self::Error>;
 }
 
-impl<R: Runtime> MainWindow for tauri::WebviewWindow<R> {
+impl<R: Runtime> HudWindow for tauri::WebviewWindow<R> {
     type Error = tauri::Error;
     fn show(&self) -> tauri::Result<()> {
         tauri::WebviewWindow::show(self)
+    }
+    fn hide(&self) -> tauri::Result<()> {
+        tauri::WebviewWindow::hide(self)
+    }
+    fn unminimize(&self) -> tauri::Result<()> {
+        tauri::WebviewWindow::unminimize(self)
     }
     fn fill_screen(&self) -> tauri::Result<()> {
         self.set_simple_fullscreen(true)
@@ -101,27 +79,73 @@ impl<R: Runtime> MainWindow for tauri::WebviewWindow<R> {
     fn focus(&self) -> tauri::Result<()> {
         self.set_focus()
     }
+    fn is_shown(&self) -> tauri::Result<bool> {
+        self.is_visible()
+    }
+    fn is_minimized(&self) -> tauri::Result<bool> {
+        tauri::WebviewWindow::is_minimized(self)
+    }
 }
 
 /// Shows `main` full screen and focuses it, as the HUD's own switch does
-/// (`switch.ts`). Full screen is asked every time: a system may drop it
-/// while the window is hidden, and tao 0.38's Linux getter only remembers
-/// the last request, so asking it first proves nothing. A refusal is logged
-/// and the window still comes back.
+/// (`switch.ts`), from the task bar too. Full screen is asked every time: a
+/// system may drop it while the window is hidden, and tao 0.38's Linux getter
+/// only remembers the last request, so asking it first proves nothing. A
+/// refusal is logged and the window still comes back.
 ///
 /// # Errors
 ///
-/// When the window cannot be shown or focused.
-pub(crate) fn bring_back<W: MainWindow>(main: &W) -> Result<(), W::Error> {
+/// When the window cannot be shown, unminimized or focused.
+pub(crate) fn bring_back<W: HudWindow>(main: &W) -> Result<(), W::Error> {
     main.show()?;
+    // Showing a minimized window leaves it in the task bar.
+    main.unminimize()?;
     try_fill_screen(main);
     main.focus()
 }
 
 /// Makes `main` fill the screen, logging a refusal.
-pub(crate) fn try_fill_screen<W: MainWindow>(main: &W) {
+pub(crate) fn try_fill_screen<W: HudWindow>(main: &W) {
     if let Err(err) = main.fill_screen() {
         tracing::warn!(error = %err, "the main window could not fill the screen");
+    }
+}
+
+/// Hides `main`, closed by the user, and counts it hidden at once: GTK hides
+/// it after this returns, so asking the window now would still say shown.
+pub(crate) fn hide_to_tray<W: HudWindow>(main: &W, presence: Option<&HudPresence>) {
+    if let Err(err) = main.hide() {
+        tracing::warn!(error = %err, "the main window could not be hidden");
+        return;
+    }
+    if let Some(presence) = presence {
+        presence.set_on_screen(MAIN_WINDOW, false);
+    }
+}
+
+/// Tells `presence` whether `window`, labelled `label`, is on screen: shown
+/// and not minimized. A window that cannot say keeps what was known of it.
+pub(crate) fn look<W: HudWindow>(label: &str, window: &W, presence: &HudPresence) {
+    let on_screen = window
+        .is_shown()
+        .and_then(|shown| Ok(shown && !window.is_minimized()?));
+    match on_screen {
+        Ok(on_screen) => presence.set_on_screen(label, on_screen),
+        Err(err) => tracing::debug!(error = %err, window = label, "a window's state is unknown"),
+    }
+}
+
+/// Looks at both windows: one's event may be the only sign of what happened
+/// to the other, since no event says a window was shown or hidden.
+pub(crate) fn refresh<R: Runtime>(app: &AppHandle<R>) {
+    // Managed in `setup`, before any page can report or be closed.
+    let Some(presence) = app.try_state::<Arc<HudPresence>>() else {
+        return;
+    };
+    for label in [MAIN_WINDOW, ORB_WINDOW] {
+        if let Some(window) = app.get_webview_window(label) {
+            look(label, &window, &presence);
+        }
     }
 }
 
@@ -132,6 +156,9 @@ pub(crate) enum WindowAction {
     None,
     /// End Jarvis: the main window is gone.
     Exit,
+    /// Keep the main window and hide it: the notification area brings it
+    /// back.
+    Hide,
     /// Keep the orb's window, show the main one and hide the orb: closing
     /// the orb would leave Jarvis running with no window.
     Restore,
@@ -146,33 +173,58 @@ pub(crate) enum Closing {
     Destroyed,
 }
 
+/// How a hidden Jarvis is brought back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum WayBack {
+    /// By its icon in the notification area.
+    Tray,
+    /// By nothing: the icon could not be installed.
+    None,
+}
+
 /// What `closing` the window `label` asks of the shell.
-pub(crate) fn action(label: &str, closing: Closing) -> WindowAction {
-    match (label, closing) {
-        (MAIN_WINDOW, Closing::Destroyed) => WindowAction::Exit,
-        (ORB_WINDOW, Closing::Requested) => WindowAction::Restore,
+pub(crate) fn action(label: &str, closing: Closing, way_back: WayBack) -> WindowAction {
+    match (label, closing, way_back) {
+        (MAIN_WINDOW, Closing::Requested, WayBack::Tray) => WindowAction::Hide,
+        (MAIN_WINDOW, Closing::Destroyed, _) => WindowAction::Exit,
+        (ORB_WINDOW, Closing::Requested, _) => WindowAction::Restore,
         _ => WindowAction::None,
     }
 }
 
-/// Applies [`action`] to an event of `window`.
+/// Applies [`action`] to an event of `window`, and looks at the windows
+/// again after one that comes with a minimize, a restore, a show or a hide.
 pub(crate) fn on_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
+    let app = window.app_handle();
     let closing = match event {
-        WindowEvent::CloseRequested { api, .. } => {
-            if action(window.label(), Closing::Requested) == WindowAction::Restore {
-                api.prevent_close();
-            }
-            Closing::Requested
-        }
+        WindowEvent::CloseRequested { .. } => Closing::Requested,
         WindowEvent::Destroyed => Closing::Destroyed,
+        // Windows reports a minimize as a size of zero, and moves the focus.
+        WindowEvent::Resized(_) | WindowEvent::Focused(_) => return refresh(app),
         _ => return,
     };
-    match action(window.label(), closing) {
+    let way_back = if app.try_state::<Tray<R>>().is_some() {
+        WayBack::Tray
+    } else {
+        WayBack::None
+    };
+    let action = action(window.label(), closing, way_back);
+    if let WindowEvent::CloseRequested { api, .. } = event
+        && matches!(action, WindowAction::Hide | WindowAction::Restore)
+    {
+        api.prevent_close();
+    }
+    match action {
         WindowAction::None => {}
-        WindowAction::Exit => window.app_handle().exit(0),
+        WindowAction::Exit => app.exit(0),
+        WindowAction::Hide => {
+            let presence = app.try_state::<Arc<HudPresence>>();
+            if let Some(main) = app.get_webview_window(MAIN_WINDOW) {
+                hide_to_tray(&main, presence.as_ref().map(|state| state.as_ref()));
+            }
+        }
         WindowAction::Restore => {
-            let shown = window
-                .app_handle()
+            let shown = app
                 .get_webview_window(MAIN_WINDOW)
                 .map(|main| bring_back(&main));
             match shown {
@@ -207,93 +259,163 @@ pub(crate) fn may_send(label: &str, command: &Command) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::{Cell, RefCell};
+
     use super::*;
 
-    fn area(x: i32, y: i32, width: u32, height: u32) -> PhysicalRect<i32, u32> {
-        PhysicalRect {
-            position: PhysicalPosition::new(x, y),
-            size: PhysicalSize::new(width, height),
-        }
-    }
-
-    #[test]
-    fn the_orb_sits_at_the_bottom_right_of_the_work_area() {
-        // A 1920 × 1080 screen with a 40 px task bar at the bottom.
-        let at = bottom_right(area(0, 0, 1920, 1040), PhysicalSize::new(96, 96), 32);
-        assert_eq!(at, PhysicalPosition::new(1920 - 96 - 32, 1040 - 96 - 32));
-    }
-
-    #[test]
-    fn the_work_area_can_start_away_from_zero() {
-        // A dock on the left, or a primary screen right of another one.
-        let at = bottom_right(area(-1280, 25, 1280, 775), PhysicalSize::new(192, 192), 64);
-        assert_eq!(
-            at,
-            PhysicalPosition::new(-1280 + 1280 - 192 - 64, 25 + 775 - 192 - 64)
-        );
-    }
-
-    #[test]
-    fn a_window_larger_than_the_area_starts_at_its_corner() {
-        let at = bottom_right(area(10, 20, 50, 50), PhysicalSize::new(96, 96), 32);
-        assert_eq!(at, PhysicalPosition::new(10, 20));
-    }
-
-    /// A main window that logs what is done to it, refusing full screen
-    /// when `refuses` says so.
+    /// A window that keeps its state and logs what is done to it, refusing
+    /// full screen when `refuses` says so.
     #[derive(Default)]
-    struct FakeMain {
-        log: std::cell::RefCell<Vec<&'static str>>,
+    struct FakeWindow {
+        log: RefCell<Vec<&'static str>>,
+        shown: Cell<bool>,
+        minimized: Cell<bool>,
         refuses: bool,
     }
 
-    impl MainWindow for FakeMain {
-        type Error = &'static str;
-        fn show(&self) -> Result<(), &'static str> {
-            self.log.borrow_mut().push("show");
-            Ok(())
+    impl FakeWindow {
+        fn shown() -> Self {
+            Self {
+                shown: Cell::new(true),
+                ..Self::default()
+            }
         }
-        fn fill_screen(&self) -> Result<(), &'static str> {
-            self.log.borrow_mut().push("fill");
-            if self.refuses { Err("refused") } else { Ok(()) }
-        }
-        fn focus(&self) -> Result<(), &'static str> {
-            self.log.borrow_mut().push("focus");
-            Ok(())
+
+        fn done(&self, what: &'static str) {
+            self.log.borrow_mut().push(what);
         }
     }
 
+    impl HudWindow for FakeWindow {
+        type Error = &'static str;
+        fn show(&self) -> Result<(), &'static str> {
+            self.shown.set(true);
+            self.done("show");
+            Ok(())
+        }
+        fn hide(&self) -> Result<(), &'static str> {
+            self.shown.set(false);
+            self.done("hide");
+            Ok(())
+        }
+        fn unminimize(&self) -> Result<(), &'static str> {
+            self.minimized.set(false);
+            self.done("unminimize");
+            Ok(())
+        }
+        fn fill_screen(&self) -> Result<(), &'static str> {
+            self.done("fill");
+            if self.refuses { Err("refused") } else { Ok(()) }
+        }
+        fn focus(&self) -> Result<(), &'static str> {
+            self.done("focus");
+            Ok(())
+        }
+        fn is_shown(&self) -> Result<bool, &'static str> {
+            Ok(self.shown.get())
+        }
+        fn is_minimized(&self) -> Result<bool, &'static str> {
+            Ok(self.minimized.get())
+        }
+    }
+
+    /// The HUD at start: the main window shown, the orb hidden, and both
+    /// pages saying they are visible, as a webview that is not told its
+    /// window is hidden does.
+    fn hud() -> (FakeWindow, FakeWindow, HudPresence) {
+        let (main, orb) = (FakeWindow::shown(), FakeWindow::default());
+        let presence = HudPresence::new();
+        presence.set(MAIN_WINDOW, true);
+        presence.set(ORB_WINDOW, true);
+        look_both(&main, &orb, &presence);
+        (main, orb, presence)
+    }
+
+    fn look_both(main: &FakeWindow, orb: &FakeWindow, presence: &HudPresence) {
+        look(MAIN_WINDOW, main, presence);
+        look(ORB_WINDOW, orb, presence);
+    }
+
     #[test]
-    fn the_main_window_comes_back_full_screen_then_focused() {
-        let main = FakeMain::default();
+    fn a_closed_main_window_is_hidden_shows_no_orb_and_counts_as_hidden() {
+        let (main, orb, presence) = hud();
+        assert!(presence.is_visible());
+        hide_to_tray(&main, Some(&presence));
+        assert_eq!(*main.log.borrow(), ["hide"]);
+        assert!(!orb.shown.get());
+        assert!(!presence.is_visible());
+    }
+
+    #[test]
+    fn a_minimized_main_window_stays_minimized_shows_no_orb_and_counts_as_hidden() {
+        let (main, orb, presence) = hud();
+        main.minimized.set(true);
+        look_both(&main, &orb, &presence);
+        assert!(main.log.borrow().is_empty() && orb.log.borrow().is_empty());
+        assert!(!presence.is_visible());
+        // Clicked in the task bar: seen again.
+        main.minimized.set(false);
+        look_both(&main, &orb, &presence);
+        assert!(presence.is_visible());
+    }
+
+    #[test]
+    fn the_orb_mode_keeps_the_hud_seen() {
+        let (main, orb, presence) = hud();
+        // « Réduire » or Escape (`switch.ts`): the orb, then the main hidden.
+        orb.shown.set(true);
+        main.shown.set(false);
+        look_both(&main, &orb, &presence);
+        assert!(presence.is_visible());
+        orb.shown.set(false);
+        look_both(&main, &orb, &presence);
+        assert!(!presence.is_visible());
+    }
+
+    #[test]
+    fn the_main_window_comes_back_from_the_task_bar_full_screen_and_focused() {
+        let main = FakeWindow::default();
+        main.minimized.set(true);
         assert_eq!(bring_back(&main), Ok(()));
-        assert_eq!(*main.log.borrow(), ["show", "fill", "focus"]);
+        assert_eq!(*main.log.borrow(), ["show", "unminimize", "fill", "focus"]);
+        assert!(main.shown.get() && !main.minimized.get());
     }
 
     #[test]
     fn a_refused_full_screen_still_brings_the_main_window_back() {
-        let main = FakeMain {
+        let main = FakeWindow {
             refuses: true,
-            ..FakeMain::default()
+            ..FakeWindow::default()
         };
         assert_eq!(bring_back(&main), Ok(()));
-        assert_eq!(*main.log.borrow(), ["show", "fill", "focus"]);
+        assert_eq!(*main.log.borrow(), ["show", "unminimize", "fill", "focus"]);
     }
 
     #[test]
-    fn only_the_main_window_closed_ends_jarvis() {
-        assert_eq!(action(MAIN_WINDOW, Closing::Destroyed), WindowAction::Exit);
-        assert_eq!(action(ORB_WINDOW, Closing::Destroyed), WindowAction::None);
+    fn closing_the_main_window_hides_it_while_the_notification_area_brings_it_back() {
+        let close = |way_back| action(MAIN_WINDOW, Closing::Requested, way_back);
+        assert_eq!(close(WayBack::Tray), WindowAction::Hide);
+        // No icon: the window closes, and its end ends Jarvis.
+        assert_eq!(close(WayBack::None), WindowAction::None);
+    }
+
+    #[test]
+    fn only_the_main_window_gone_ends_jarvis() {
+        for way_back in [WayBack::Tray, WayBack::None] {
+            let gone = |label| action(label, Closing::Destroyed, way_back);
+            assert_eq!(gone(MAIN_WINDOW), WindowAction::Exit);
+            assert_eq!(gone(ORB_WINDOW), WindowAction::None);
+        }
     }
 
     #[test]
     fn closing_the_orb_brings_the_main_window_back() {
-        assert_eq!(
-            action(ORB_WINDOW, Closing::Requested),
-            WindowAction::Restore
-        );
-        // The main window closes as any window does.
-        assert_eq!(action(MAIN_WINDOW, Closing::Requested), WindowAction::None);
+        for way_back in [WayBack::Tray, WayBack::None] {
+            assert_eq!(
+                action(ORB_WINDOW, Closing::Requested, way_back),
+                WindowAction::Restore
+            );
+        }
     }
 
     #[test]

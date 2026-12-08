@@ -27,7 +27,8 @@
   const demo = import.meta.env.DEV && new URLSearchParams(location.search).has("demo");
   const bridgePage = import.meta.env.DEV && new URLSearchParams(location.search).has("bridge");
   const label = currentWindowLabel();
-  const windows = tauriWindowSwitch();
+  // Once the windows have moved, the shell looks at them again (JAR-187).
+  const windows = tauriWindowSwitch(() => visibility.report());
   const fit = label === ORB_WINDOW ? tauriWindowFit() : undefined;
 
   let view: View | null = $state(null);

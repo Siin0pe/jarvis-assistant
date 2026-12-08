@@ -64,7 +64,8 @@ pub fn builder(feeds: Feeds) -> tauri::Builder<tauri::Wry> {
 }
 
 /// Starts the logs, assembles Jarvis, then runs the Tauri application with
-/// it, and returns its exit code once the window is closed, the model
+/// it, and returns its exit code once Jarvis is quit (its icon's menu, or the
+/// main window closed with no icon: closing it otherwise hides it), the model
 /// server stopped and the last log lines written. The model starts in the
 /// background: the window opens at once.
 ///
@@ -131,10 +132,19 @@ pub fn run() -> anyhow::Result<i32> {
             }
             // The HUD's commands reach the core and the shortcuts through
             // this state (JAR-138).
+            let presence = Arc::new(HudPresence::new());
+            // The telemetry and the sound levels follow what is seen of the
+            // windows (§ 6.7); the task ends with `presence`.
+            let (seen, core) = (presence.subscribe(), Arc::clone(&starting));
+            tauri::async_runtime::spawn(async move {
+                presence::tell_core(seen, core.as_ref()).await;
+            });
+            // The window events read it too (`hud_windows`).
+            app.manage(Arc::clone(&presence));
             app.manage(bridge::Bridge {
                 jarvis: Arc::clone(&starting),
                 shortcuts,
-                presence: Arc::new(HudPresence::new()),
+                presence,
             });
             tauri::async_runtime::spawn(async move {
                 if let Err(err) = starting.start().await {

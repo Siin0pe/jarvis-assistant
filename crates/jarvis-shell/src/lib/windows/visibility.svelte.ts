@@ -34,10 +34,15 @@ export class Visibility {
    * too; `data-hidden` on the root element pauses the CSS animations.
    */
   start(): () => void {
-    const read = () => this.#set(this.page.visibilityState === "visible");
+    const read = () => this.report();
     read();
     this.page.addEventListener("visibilitychange", read);
     return () => this.page.removeEventListener("visibilitychange", read);
+  }
+
+  /** Reads the page's visibility and says it to the core, changed or not. */
+  report(): void {
+    this.#set(this.page.visibilityState === "visible");
   }
 
   #set(visible: boolean): void {

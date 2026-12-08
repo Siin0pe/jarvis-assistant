@@ -3,12 +3,11 @@
 //!
 //! The HUD's commands (JAR-138): one Tauri command, `command`, takes a
 //! [`Command`] and gives the service that owns it, in this order:
-//! [`Jarvis`] (`status`, the orchestrator's, the permission gate's, then
-//! `hud.visibility`),
+//! [`Jarvis`] (`status`, the orchestrator's, the permission gate's),
 //! then the [`ShortcutService`]. `hud.visibility` goes first through the
 //! shell's [`HudPresence`], which records it under the label of the window
-//! that sent it (JAR-136), then on to the core, which hears whether any
-//! window is seen (JAR-140); it is the only command the orb's window may
+//! that sent it (JAR-136); the core hears whether any window is seen from
+//! [`crate::presence::tell_core`] (JAR-140, JAR-187). It is the only command the orb's window may
 //! send, any other from it is refused as `unavailable`. A command that no
 //! service handles yet is
 //! refused with [`CommandError::Unavailable`], never answered with a
@@ -101,6 +100,14 @@ pub(crate) async fn command<R: Runtime>(
         label: window.label(),
         presence: &bridge.presence,
     };
+    // A page reports when its window changed: look at the windows too, on
+    // the main thread, where they answer without this task waiting.
+    if matches!(command, Command::HudVisibility { .. }) {
+        let windows = app.clone();
+        if let Err(err) = app.run_on_main_thread(move || hud_windows::refresh(&windows)) {
+            tracing::debug!(error = %err, "the windows cannot be looked at: the application ends");
+        }
+    }
     route(
         &[&presence, bridge.jarvis.as_ref(), &bridge.shortcuts],
         command,

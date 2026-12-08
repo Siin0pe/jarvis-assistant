@@ -15,6 +15,7 @@ function fakeWindows(
   const handle = (label: string): WindowHandle => ({
     show: async () => void log.push(`${label}.show`),
     hide: async () => void log.push(`${label}.hide`),
+    unminimize: async () => void log.push(`${label}.unminimize`),
     setFocus: async () => void log.push(`${label}.focus`),
     setSimpleFullscreen: async (on) => {
       log.push(`${label}.fullscreen(${on})`);
@@ -34,19 +35,30 @@ describe("windowSwitch", () => {
     expect(log).toEqual(["orb.show", "main.hide"]);
   });
 
-  it("shows and focuses the main window before hiding the orb", async () => {
+  it("brings the main window back, from the task bar too, before hiding the orb", async () => {
     const { windows, log } = fakeWindows([MAIN_WINDOW, ORB_WINDOW]);
     await windowSwitch(windows).restore();
-    expect(log).toEqual(["main.show", "main.fullscreen(true)", "main.focus", "orb.hide"]);
+    expect(log).toEqual(["main.show", "main.unminimize", "main.fullscreen(true)", "main.focus", "orb.hide"]);
   });
 
   it("still comes back, focused, when full screen is refused", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { windows, log } = fakeWindows([MAIN_WINDOW, ORB_WINDOW], { refuseFullscreen: true });
     await windowSwitch(windows).restore();
-    expect(log).toEqual(["main.show", "main.fullscreen(true)", "main.focus", "orb.hide"]);
+    expect(log).toEqual(["main.show", "main.unminimize", "main.fullscreen(true)", "main.focus", "orb.hide"]);
     expect(warn).toHaveBeenCalledOnce();
     warn.mockRestore();
+  });
+
+  it("says when the windows have moved, so the shell looks at them again", async () => {
+    // No event says a window was shown or hidden (JAR-187).
+    const { windows, log } = fakeWindows([MAIN_WINDOW, ORB_WINDOW]);
+    const moved = windowSwitch(windows, () => void log.push("moved"));
+    await moved.reduce();
+    await moved.restore();
+    expect(log.filter((entry) => entry === "moved")).toHaveLength(2);
+    expect(log.indexOf("moved")).toBeGreaterThan(log.indexOf("main.hide"));
+    expect(log.at(-1)).toBe("moved");
   });
 
   it("hides nothing when the other window is missing", async () => {
@@ -78,6 +90,8 @@ describe("the main window's full screen (JAR-181)", () => {
   it("lets both windows ask for it, as the switch does", () => {
     for (const granted of [capabilities.permissions, orbCapabilities.permissions]) {
       expect(granted).toContain("core:window:allow-set-simple-fullscreen");
+      // Showing a minimized window leaves it in the task bar (JAR-187).
+      expect(granted).toContain("core:window:allow-unminimize");
     }
   });
 });
