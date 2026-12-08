@@ -1,13 +1,11 @@
-//! The rules of `permissions.toml` (spec §6.6): matching a call, and the
-//! precise rule an « always allow » answer adds (ADR-0007, ADR-0010).
+//! The rules of `permissions.toml` (spec §6.6): matching a call (ADR-0007,
+//! ADR-0010). What « always allow » adds is in `always`.
 
 use std::borrow::Cow;
 
 use globset::{GlobBuilder, GlobMatcher};
-use jarvis_protocol::{Decision, PermissionReason, PermissionRule, ToolCall, ToolPolicy};
+use jarvis_protocol::{Decision, PermissionRule, ToolCall, ToolPolicy};
 use unicode_normalization::{UnicodeNormalization, is_nfc};
-
-use crate::settings_tool;
 
 /// The rules of the settings, each glob compiled once, when the settings
 /// change: matching a call compiles nothing.
@@ -116,55 +114,14 @@ fn spelling<'a>(rule: &PermissionRule, text: &'a str) -> Cow<'a, str> {
     }
 }
 
-/// The rule « always allow » adds for `call` (its arguments canonical).
-///
-/// For a tool that asks for confirmation, one precise value: the argument
-/// its manifest names (`alwaysAllowBy`, a mail's recipient), else its first
-/// path argument, else its `confirmWhen` argument, when that value is a
-/// string (ADR-0007, ADR-0028). `None` when the tool names no such argument,
-/// and for a system command: the answer then counts once, never for the
-/// whole tool. For a tool asked only by the validation mode, the whole tool,
-/// except `settings.set`, which keeps one setting (JAR-192): « toujours »
-/// for the theme must not allow the microphone or the shortcuts.
-pub(super) fn always_allow(call: &ToolCall, policy: &ToolPolicy) -> Option<PermissionRule> {
-    if policy.confirm == Some(PermissionReason::SystemCommand) {
-        return None;
-    }
-    if policy.confirm.is_none() && !settings_tool::is_set(call) {
-        return Some(PermissionRule {
-            tool: call.tool.clone(),
-            argument: None,
-            pattern: None,
-            effect: Decision::Allow,
-        });
-    }
-    let argument = policy
-        .always_allow_by
-        .as_ref()
-        .or(policy.paths.first())
-        .or(policy.confirm_when.as_ref())?;
-    // A blank value would make a rule refused at the next start.
-    let value = call
-        .arguments
-        .pointer(argument)?
-        .as_str()
-        .filter(|value| !value.trim().is_empty())?;
-    Some(PermissionRule {
-        tool: call.tool.clone(),
-        argument: Some(argument.clone()),
-        pattern: Some(globset::escape(value)),
-        effect: Decision::Allow,
-    })
-}
-
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use jarvis_protocol::{PermissionReason, PluginId, ToolCallId};
     use serde_json::{Value, json};
 
     use super::*;
 
-    fn call(tool: &str, arguments: Value) -> ToolCall {
+    pub(in crate::permissions) fn call(tool: &str, arguments: Value) -> ToolCall {
         ToolCall {
             id: ToolCallId::new("c1"),
             plugin_id: PluginId::new("jarvis.files"),
@@ -189,7 +146,10 @@ mod tests {
         }
     }
 
-    fn policy(confirm: Option<PermissionReason>, paths: &[&str]) -> ToolPolicy {
+    pub(in crate::permissions) fn policy(
+        confirm: Option<PermissionReason>,
+        paths: &[&str],
+    ) -> ToolPolicy {
         ToolPolicy {
             name: "files.delete".to_owned(),
             confirm,
@@ -202,7 +162,10 @@ mod tests {
         }
     }
 
-    fn effect(rules: &[PermissionRule], call: &ToolCall) -> Option<Decision> {
+    pub(in crate::permissions) fn effect(
+        rules: &[PermissionRule],
+        call: &ToolCall,
+    ) -> Option<Decision> {
         let policy = policy(None, &["/path"]);
         Rules::compile(rules).unwrap().effect(call, &policy)
     }
@@ -319,67 +282,6 @@ mod tests {
     }
 
     #[test]
-    fn a_blank_value_is_never_kept_for_always() {
-        // The rule would be refused at the next start: not offered at all.
-        let confirmed = policy(Some(PermissionReason::DeleteFile), &["/path"]);
-        for blank in ["", "  "] {
-            let delete = call("files.delete", json!({ "path": blank }));
-            assert_eq!(always_allow(&delete, &confirmed), None, "{blank:?}");
-        }
-    }
-
-    #[test]
-    fn always_allow_names_one_precise_value() {
-        let delete = call("files.delete", json!({ "path": "/home/me/d[1]*.txt" }));
-        let confirmed = policy(Some(PermissionReason::DeleteFile), &["/path"]);
-        let added = always_allow(&delete, &confirmed).unwrap();
-        assert_eq!(added.argument.as_deref(), Some("/path"));
-        // The value is escaped: it matches that file and no other.
-        assert_eq!(
-            effect(std::slice::from_ref(&added), &delete),
-            Some(Decision::Allow)
-        );
-        let other = call("files.delete", json!({ "path": "/home/me/d1x.txt" }));
-        assert_eq!(effect(&[added], &other), None);
-    }
-
-    #[test]
-    fn a_confirmed_tool_without_a_key_argument_is_never_allowed_whole() {
-        let command = call("system.run", json!({ "command": "shutdown" }));
-        let confirmed = policy(Some(PermissionReason::SystemCommand), &[]);
-        assert_eq!(always_allow(&command, &confirmed), None);
-        // A tool asked only by the validation mode: the whole tool.
-        let whole = always_allow(&command, &policy(None, &[])).unwrap();
-        assert_eq!((whole.argument, whole.pattern), (None, None));
-    }
-
-    #[test]
-    fn always_allow_keeps_a_mails_recipient() {
-        let mail = call(
-            "mail.send",
-            json!({ "to": "paul@example.org", "body": "Bonjour" }),
-        );
-        let send = ToolPolicy {
-            always_allow_by: Some("/to".to_owned()),
-            ..policy(Some(PermissionReason::SendMail), &[])
-        };
-        let added = always_allow(&mail, &send).unwrap();
-        assert_eq!(added.argument.as_deref(), Some("/to"));
-        assert_eq!(added.pattern.as_deref(), Some("paul@example.org"));
-    }
-
-    #[test]
-    fn a_system_command_is_never_allowed_for_good() {
-        // Even when its manifest names an argument to keep.
-        let command = call("system.run", json!({ "command": "shutdown" }));
-        let run = ToolPolicy {
-            always_allow_by: Some("/command".to_owned()),
-            ..policy(Some(PermissionReason::SystemCommand), &["/command"])
-        };
-        assert_eq!(always_allow(&command, &run), None);
-    }
-
-    #[test]
     fn a_pattern_rule_matches_only_a_string_argument() {
         let rules = [rule(
             "files.delete",
@@ -406,45 +308,5 @@ mod tests {
             json!({ "paths": ["/home/me/a.txt", "/other"] }),
         );
         assert_eq!(effect(&rules, &inside), Some(Decision::Allow));
-    }
-
-    #[test]
-    fn always_allow_falls_back_on_what_makes_the_tool_ask() {
-        let invite = call(
-            "agenda.create",
-            json!({ "title": "réunion", "with": "paul@example.org" }),
-        );
-        let create = ToolPolicy {
-            confirm: Some(PermissionReason::Invite),
-            confirm_when: Some("/with".to_owned()),
-            ..policy(Some(PermissionReason::Invite), &[])
-        };
-        let added = always_allow(&invite, &create).unwrap();
-        assert_eq!(added.argument.as_deref(), Some("/with"));
-        assert_eq!(added.pattern.as_deref(), Some("paul@example.org"));
-    }
-
-    #[test]
-    fn a_confirmed_tool_with_no_value_to_keep_is_kept_once() {
-        let invite = call("agenda.create", json!({ "title": "réunion" }));
-        let create = ToolPolicy {
-            confirm: Some(PermissionReason::Invite),
-            confirm_when: Some("/with".to_owned()),
-            ..policy(Some(PermissionReason::Invite), &[])
-        };
-        assert_eq!(always_allow(&invite, &create), None);
-    }
-
-    #[test]
-    fn always_allow_keeps_one_setting_never_the_whole_settings_tool() {
-        let mut change = call("settings.set", json!({ "key": "theme", "value": "light" }));
-        change.plugin_id = PluginId::new(jarvis_protocol::CORE_PLUGIN);
-        let added = always_allow(
-            &change,
-            &crate::permissions::assess::core_policy("settings.set"),
-        )
-        .unwrap();
-        assert_eq!(added.argument.as_deref(), Some("/key"));
-        assert_eq!(added.pattern.as_deref(), Some("theme"));
     }
 }
