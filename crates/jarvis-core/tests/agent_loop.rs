@@ -16,7 +16,7 @@ use fakes::{
     Answer, Behavior, FakeGate, FakeTools, agent, calls, context, returns, run, says, status,
     text_of, tool_names, turn,
 };
-use jarvis_protocol::{ChatError, ChatMessage};
+use jarvis_protocol::{ChatError, ChatEvent, ChatMessage, FinishReason};
 use jarvis_protocol::{EngineEvent, ToolContent, TurnStatus, UserInput};
 
 #[tokio::test]
@@ -108,6 +108,7 @@ async fn reviews_a_plan_once_then_runs_it_in_order() {
             EngineEvent::TextDelta(_) => "text",
             EngineEvent::Done { .. } => "done",
             EngineEvent::ToolProgress { .. } => "progress",
+            EngineEvent::Speed(_) => "speed",
         })
         .collect();
     assert_eq!(kinds, ["use", "result", "use", "result", "text", "done"]);
@@ -128,6 +129,26 @@ async fn reviews_a_plan_once_then_runs_it_in_order() {
     assert_eq!(
         tool_names(&model.requests()[0]),
         ["files.search", "files.delete", "ui.show"]
+    );
+}
+
+#[tokio::test]
+async fn the_speed_of_the_answer_being_written_reaches_the_orchestrator() {
+    let mut answer = fakes::text(&["Neuf"]);
+    answer.push(ChatEvent::Speed(27.0));
+    answer.push(fakes::finished(FinishReason::Stop, Vec::new()));
+    let model = fakes::model(vec![Answer::Events(answer)]);
+    let events = run(
+        &agent(&model, &FakeTools::new(&[]), &FakeGate::allowing()),
+        context("l'heure ?", vec![]),
+    )
+    .await;
+    assert_eq!(
+        events[..2],
+        [
+            EngineEvent::TextDelta("Neuf".into()),
+            EngineEvent::Speed(27.0)
+        ]
     );
 }
 

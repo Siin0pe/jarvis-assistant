@@ -67,6 +67,9 @@ pub use crate::chat::TokenUsage;
 pub enum EngineEvent {
     /// New answer text (`text_delta`).
     TextDelta(String),
+    /// The generation speed of the answer being written, in tokens per
+    /// second, for the telemetry only: it neither shows nor speaks anything.
+    Speed(f32),
     /// A tool call starts, allowed by the gate (`tool_use`).
     ToolUse(ToolCall),
     /// A running tool reports progress (MCP progress notification).

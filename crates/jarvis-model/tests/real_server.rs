@@ -96,7 +96,7 @@ async fn starts_a_real_llama_server_behind_its_key() {
     while let Some(event) = stream.next().await.unwrap() {
         match event {
             ChatEvent::Text(text) => answer.push_str(&text),
-            ChatEvent::Reasoning(_) => {}
+            ChatEvent::Reasoning(_) | ChatEvent::Speed(_) => {}
             ChatEvent::Finished(finish) => {
                 println!("answer: {answer:?}, finish: {finish:?}");
                 finished = true;

@@ -35,6 +35,7 @@ use jarvis_storage::{
 };
 use jarvis_voice::{VoiceParts, VoiceServiceClient};
 
+use crate::cpu::SystemCpu;
 use crate::gpu;
 use crate::routing::try_route;
 use crate::system_paths::{SystemPaths, default_protected_folders};
@@ -210,6 +211,7 @@ impl Jarvis {
             Arc::clone(&orchestrator),
             Arc::clone(&voice) as Arc<dyn VoiceLink>,
             gpu::system(),
+            Arc::new(SystemCpu::default()),
         );
         let models = ModelInstaller::new(bus.clone(), models);
         Ok(Self {

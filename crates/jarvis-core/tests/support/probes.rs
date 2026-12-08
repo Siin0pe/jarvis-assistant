@@ -1,0 +1,103 @@
+//! The probes and the voice doubles of the telemetry's tests.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU16, Ordering};
+use std::time::Duration;
+
+use async_trait::async_trait;
+use jarvis_protocol::mock::MockVoiceLink;
+use jarvis_protocol::{
+    AudioDevice, CoreSettings, CpuProbe, GpuProbe, GpuSample, Lang, ListenState, TurnId,
+    VoiceError, VoiceEvent, VoiceLevels, VoiceLink, VoiceMode,
+};
+use tokio::sync::{mpsc, watch};
+
+/// A card that reads the same values every time.
+pub(crate) struct FixedGpu;
+
+#[async_trait]
+impl GpuProbe for FixedGpu {
+    async fn sample(&self) -> GpuSample {
+        GpuSample {
+            vram_used_mib: Some(5_120),
+            vram_total_mib: Some(8_188),
+            gpu_percent: Some(37.5),
+        }
+    }
+}
+
+/// A machine whose card nobody reads: every value unknown.
+pub(crate) struct NoGpu;
+
+#[async_trait]
+impl GpuProbe for NoGpu {
+    async fn sample(&self) -> GpuSample {
+        GpuSample::default()
+    }
+}
+
+/// The mock voice, whose `report_levels` holds the call 100 ms once it has
+/// told the voice: a caller can be dropped while it waits there.
+pub(crate) struct HeldVoice(pub(crate) Arc<MockVoiceLink>);
+
+#[async_trait]
+impl VoiceLink for HeldVoice {
+    async fn speak(&self, text: String, turn_id: TurnId, lang: Lang) -> Result<(), VoiceError> {
+        self.0.speak(text, turn_id, lang).await
+    }
+    async fn end_turn(&self, turn_id: TurnId) {
+        self.0.end_turn(turn_id).await;
+    }
+    async fn stop(&self) {
+        self.0.stop().await;
+    }
+    async fn set_mode(&self, mode: VoiceMode) -> Result<(), VoiceError> {
+        self.0.set_mode(mode).await
+    }
+    async fn set_listen_state(&self, state: ListenState) {
+        self.0.set_listen_state(state).await;
+    }
+    async fn push_to_talk(&self, pressed: bool) {
+        self.0.push_to_talk(pressed).await;
+    }
+    async fn configure(&self, settings: &CoreSettings) -> Result<(), VoiceError> {
+        self.0.configure(settings).await
+    }
+    async fn input_devices(&self) -> Vec<AudioDevice> {
+        self.0.input_devices().await
+    }
+    async fn voices(&self) -> Result<Vec<jarvis_protocol::VoiceInfo>, VoiceError> {
+        self.0.voices().await
+    }
+    async fn report_levels(&self, enabled: bool) {
+        self.0.report_levels(enabled).await;
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    fn levels(&self) -> watch::Receiver<VoiceLevels> {
+        self.0.levels()
+    }
+    fn take_events(&self) -> Option<mpsc::UnboundedReceiver<VoiceEvent>> {
+        self.0.take_events()
+    }
+}
+
+/// A processor whose load reads 10, then 11, 12… at each call.
+#[derive(Default)]
+pub(crate) struct CountingCpu(AtomicU16);
+
+#[async_trait]
+impl CpuProbe for CountingCpu {
+    async fn sample(&self) -> Option<f32> {
+        Some(f32::from(10 + self.0.fetch_add(1, Ordering::Relaxed)))
+    }
+}
+
+/// A system that gives no load.
+pub(crate) struct NoCpu;
+
+#[async_trait]
+impl CpuProbe for NoCpu {
+    async fn sample(&self) -> Option<f32> {
+        None
+    }
+}

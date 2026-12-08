@@ -5,7 +5,9 @@
   // - `?demo=edges`: the web search of the mockup, four plugins;
   // - `?demo=edges_bare`: the same with no plugin host (only « Réglages »);
   // - `?demo=edges_starting`: the model loading, then ready;
-  // - `?demo=edges_down`: the model server given up.
+  // - `?demo=edges_down`: the model server given up;
+  // - `?demo=edges_indicators`: a minute of telemetry, then a written answer
+  //   during which the indicators move (JAR-195).
   // The header's clock reads the mockup's Tuesday, 1 December 2026, 09:42,
   // moved by the demo clock. Dev only.
   import { onDestroy } from "svelte";
@@ -32,6 +34,7 @@
     edges_bare: { fixture: "web_search", plugins: false },
     edges_starting: { fixture: "model_starting", plugins: true },
     edges_down: { fixture: "model_down", plugins: true },
+    edges_indicators: { fixture: "indicators", plugins: true },
   };
 
   const shown = CASES[new URLSearchParams(location.search).get("demo") ?? ""] ?? CASES.edges;

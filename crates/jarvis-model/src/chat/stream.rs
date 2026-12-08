@@ -28,6 +28,8 @@ pub struct ChatStream {
     reason: Option<FinishReason>,
     usage: Option<Usage>,
     timings: Option<Timings>,
+    /// The last live speed given, in whole tokens per second.
+    shown_speed: Option<f32>,
     finished: bool,
 }
 
@@ -63,6 +65,7 @@ impl ChatStream {
             reason: None,
             usage: None,
             timings: None,
+            shown_speed: None,
             finished: false,
         }
     }
@@ -117,6 +120,11 @@ impl ChatStream {
             serde_json::from_str(payload).map_err(|err| ChatError::Protocol(err.to_string()))?;
         self.usage = chunk.usage.or(self.usage);
         self.timings = chunk.timings.or(self.timings);
+        // The usage chunk carries no choice: its speed goes with `Finished`.
+        let live = chunk
+            .timings
+            .filter(|_| !chunk.choices.is_empty())
+            .and_then(Timings::speed);
         for choice in chunk.choices {
             let delta = choice.delta;
             if let Some(text) = delta.reasoning_content.filter(|text| !text.is_empty()) {
@@ -131,6 +139,14 @@ impl ChatStream {
             if let Some(reason) = choice.finish_reason {
                 self.reason = Some(finish_reason(&reason));
             }
+        }
+        // Only when the whole number the HUD shows changes: an event per
+        // token would take half the room of the turn's bounded queue.
+        if let Some(speed) = live
+            && self.shown_speed != Some(speed.round())
+        {
+            self.shown_speed = Some(speed.round());
+            self.ready.push_back(ChatEvent::Speed(speed));
         }
         Ok(())
     }
@@ -178,13 +194,7 @@ impl ChatStream {
         let usage = self.usage.map(|usage| TokenUsage {
             prompt_tokens: usage.prompt_tokens,
             completion_tokens: usage.completion_tokens,
-            tokens_per_second: self.timings.and_then(|timings| {
-                #[expect(
-                    clippy::cast_possible_truncation,
-                    reason = "a speed shown in the HUD needs no f64 precision"
-                )]
-                timings.predicted_per_second.map(|speed| speed as f32)
-            }),
+            tokens_per_second: self.timings.and_then(Timings::speed),
         });
         self.ready.push_back(ChatEvent::Finished(ChatFinish {
             reason,

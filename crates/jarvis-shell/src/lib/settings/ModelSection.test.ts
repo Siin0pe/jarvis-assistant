@@ -169,7 +169,7 @@ describe("ModelSection", () => {
     const root = render(ModelSection, { hud: store.state, send: core({ status: "accepted" }).send });
     await settle();
     expect(root.textContent).not.toContain("Mémoire graphique");
-    const tick = { gpuPercent: null, tokensPerSecond: null, lastFirstWordMs: null, contextUsedTokens: 0, contextMaxTokens: 32768 };
+    const tick = { gpuPercent: null, tokensPerSecond: null, lastFirstWordMs: null, cpuPercent: null, lastFirstTokenMs: null, contextUsedTokens: 0, contextMaxTokens: 32768 };
     publish({ type: "telemetry.tick", vramUsedMib: null, vramTotalMib: 24576, ...tick });
     expect(root.textContent).not.toContain("Mémoire graphique");
     publish({ type: "telemetry.tick", vramUsedMib: 14540, vramTotalMib: 24576, ...tick });

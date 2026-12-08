@@ -89,6 +89,10 @@ pub enum ChatEvent {
     Text(String),
     /// Thinking text, when thinking is on.
     Reasoning(String),
+    /// The generation speed so far, in tokens per second, when the server
+    /// times the answer while it writes it; given when its whole number
+    /// changes. Never zero.
+    Speed(f32),
     /// The end of the answer: always the last event.
     Finished(ChatFinish),
 }

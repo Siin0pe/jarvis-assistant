@@ -37,9 +37,13 @@ pub(super) struct Shared {
 /// value as last measured, `None` until it is.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct TurnMeasures {
-    /// Generation speed of the last answer the model timed: llama-server's
-    /// `timings.predicted_per_second`, through the engine's `Done { usage }`.
+    /// Generation speed: llama-server's `timings.predicted_per_second`, live
+    /// from the engine's `Speed`, then the last timed answer's from its
+    /// `Done { usage }`.
     pub tokens_per_second: Option<f32>,
+    /// First token of the last answer that wrote one, from its turn's start,
+    /// set as soon as it comes.
+    pub first_token_ms: Option<u32>,
     /// First word heard of the last turn spoken (`tts.started`, ENF-01),
     /// the value `turn.ended` carries or, when the voice speaks after the
     /// turn ended, the one recorded in the turn then.
@@ -58,6 +62,7 @@ pub struct TurnMeasures {
 #[derive(Debug, Default)]
 struct Measures {
     tokens_per_second: Option<f32>,
+    first_token_ms: Option<u32>,
     first_word_ms: Option<u32>,
     /// The open session's, with the profile whose model counted them;
     /// reset with the session.
@@ -226,6 +231,17 @@ impl Shared {
             .and_then(|heard| heard.after_ms)
     }
 
+    /// The speed of the answer being written.
+    pub(super) fn timed(&mut self, tokens_per_second: f32) {
+        self.measures.tokens_per_second = Some(tokens_per_second);
+    }
+
+    /// The first token of the answer being written, `after_ms` into its
+    /// turn.
+    pub(super) fn first_token(&mut self, after_ms: u32) {
+        self.measures.first_token_ms = Some(after_ms);
+    }
+
     /// The engine's token counts at the end of `turn_id`: the speed of its
     /// answer when the model timed it, and the context the session holds in
     /// the model of the profile the turn ran on.
@@ -249,6 +265,7 @@ impl Shared {
     pub(super) fn measures(&self, profile: &ModelProfile) -> TurnMeasures {
         TurnMeasures {
             tokens_per_second: self.measures.tokens_per_second,
+            first_token_ms: self.measures.first_token_ms,
             first_word_ms: self.measures.first_word_ms,
             context_used_tokens: self
                 .measures

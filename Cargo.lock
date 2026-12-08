@@ -2870,6 +2870,7 @@ dependencies = [
  "serde",
  "serde_json",
  "soft-canonicalize",
+ "sysinfo",
  "tauri",
  "tauri-build",
  "tauri-plugin-global-shortcut",

@@ -13,6 +13,10 @@ fake_llama.rs):
 - "Raconte ..." gets a long answer, one word every 120 ms, to interrupt;
 - anything else gets a short answer, word by word.
 
+A written answer is timed as llama-server times it: `timings` on every chunk
+when the request asks `timings_per_token`, then the usage chunk, with the
+speed the words really came at (0 for the first one, as llama-server).
+
 FAKE_LLAMA_LOAD_SECONDS=N (or --load-seconds N) makes /health answer 503
 for N seconds, as llama-server does while it loads its model: a request
 typed meanwhile is refused.
@@ -39,8 +43,10 @@ PACE_S = 0.12
 READY_AT = 0.0
 
 
-def chunk(delta, finish=None):
+def chunk(delta, finish=None, timings=None):
     payload = {"choices": [{"index": 0, "delta": delta, "finish_reason": finish}]}
+    if timings is not None:
+        payload["timings"] = timings
     return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n".encode()
 
 
@@ -73,6 +79,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("connection", "close")
         self.end_headers()
         try:
+            self.per_token = request.get("timings_per_token", False)
             self.stream(messages)
         except (BrokenPipeError, ConnectionResetError):
             # The app interrupted the turn and closed the connection.
@@ -103,11 +110,25 @@ class Handler(BaseHTTPRequestHandler):
         self.say(words(STORY if "Raconte" in content else ANSWER))
 
     def say(self, pieces):
-        for piece in pieces:
-            self.wfile.write(chunk({"content": piece}))
+        started = None
+        timings = {"predicted_per_second": 0.0}
+        for count, piece in enumerate(pieces):
+            now = time.monotonic()
+            if started is None:
+                started = now
+            else:
+                timings = {"predicted_per_second": count / (now - started)}
+            self.wfile.write(chunk({"content": piece}, timings=timings if self.per_token else None))
             self.wfile.flush()
             time.sleep(PACE_S)
-        self.wfile.write(chunk({}, "stop") + b"data: [DONE]\n\n")
+        usage = {
+            "choices": [],
+            "usage": {"prompt_tokens": 120, "completion_tokens": len(pieces)},
+            "timings": timings,
+        }
+        self.wfile.write(
+            chunk({}, "stop") + f"data: {json.dumps(usage)}\n\n".encode() + b"data: [DONE]\n\n"
+        )
 
 
 def main():

@@ -66,6 +66,7 @@ export const demoPages: Partial<Record<string, Component>> = {
   edges_bare: EdgesDemo,
   edges_starting: EdgesDemo,
   edges_down: EdgesDemo,
+  edges_indicators: EdgesDemo,
   // The status bubble and the notices, by the orb and full screen (JAR-148).
   reduced_bubble: ReducedDemo,
   reduced_notices: ReducedDemo,

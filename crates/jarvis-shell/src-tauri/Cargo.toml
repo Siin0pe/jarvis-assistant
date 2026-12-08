@@ -48,6 +48,7 @@ parking_lot.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync"] }
 # The HUD's event feeds are cancelled by their owner (JAR-137).
 tokio-util.workspace = true
+sysinfo = { workspace = true, features = ["system"] }
 tracing.workspace = true
 
 [dev-dependencies]

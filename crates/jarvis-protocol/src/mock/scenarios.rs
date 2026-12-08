@@ -23,7 +23,7 @@ mod voice_settings;
 pub use activity::activity_turn;
 pub use answers::{answer_stream, long_answer, typed_stop};
 pub use cards::{permission_command, permission_untrusted};
-pub use edges::{model_down, model_starting, web_search};
+pub use edges::{indicators, model_down, model_starting, web_search};
 pub use idle::{idle_events, reminder_notice};
 pub use models::first_start;
 pub use navigation::navigation;
@@ -65,6 +65,7 @@ pub fn all() -> Vec<(&'static str, Vec<EventEnvelope>)> {
         ("model_starting", model_starting()),
         ("model_down", model_down()),
         ("web_search", web_search()),
+        ("indicators", indicators()),
         ("bubble_states", bubble_states()),
         ("notice_stack", notice_stack()),
         ("profile_switch", profile_switch()),

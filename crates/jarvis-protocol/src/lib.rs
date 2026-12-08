@@ -30,6 +30,7 @@
 
 pub mod chat;
 pub mod command;
+pub mod cpu;
 pub mod event;
 pub mod feed;
 pub mod gpu;
@@ -61,6 +62,7 @@ pub use chat::{
     ChatError, ChatEvent, ChatFinish, ChatMessage, ChatRequest, FinishReason, RequestedToolCall,
 };
 pub use command::{Command, CommandError, CommandOutcome, CoreStatus, HudScreen};
+pub use cpu::CpuProbe;
 pub use event::{EVENT_TYPES, Event, EventEnvelope, HudView};
 pub use feed::Feed;
 pub use gpu::{GpuProbe, GpuSample};
@@ -116,4 +118,4 @@ pub use voice::{
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 21;
+pub const PROTOCOL_VERSION: u32 = 22;
