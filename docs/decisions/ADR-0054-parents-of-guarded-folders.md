@@ -1,4 +1,4 @@
-# ADR-0053: A change to a folder that holds a guarded one is judged like the guarded one
+# ADR-0054: A change to a folder that holds a guarded one is judged like the guarded one
 
 - Status: Proposed
 - Date: 2026-12-08

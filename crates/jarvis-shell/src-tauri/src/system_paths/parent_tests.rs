@@ -1,5 +1,5 @@
 //! The gate with the real resolver, on the parents of the guarded folders
-//! (JAR-198, ADR-0053): deleting or moving one takes the folder along.
+//! (JAR-198, ADR-0054): deleting or moving one takes the folder along.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

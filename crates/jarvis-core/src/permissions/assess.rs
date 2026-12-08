@@ -1,6 +1,6 @@
 //! One tool call, assessed alone (spec §6.6): its paths canonicalized and
 //! checked against Jarvis's data folder, refused, and the protected folders,
-//! asked (rule 1, ADR-0028, ADR-0053), the rules applied, and whether the user
+//! asked (rule 1, ADR-0028, ADR-0054), the rules applied, and whether the user
 //! validates it, given the validation mode (rule 2, ADR-0010). Nothing here
 //! waits or publishes.
 

@@ -34,7 +34,7 @@ pub enum PermissionReason {
     /// Inviting other people.
     Invite,
     /// A path in a protected folder (JAR-122, ADR-0028), or a change to a
-    /// folder that holds one (ADR-0053): asked in every
+    /// folder that holds one (ADR-0054): asked in every
     /// [`ValidationMode`](crate::permission::ValidationMode), whatever the
     /// rules allow, and for this access only. The card offers no « always »:
     /// lasting access is given by taking the folder off the list, in the

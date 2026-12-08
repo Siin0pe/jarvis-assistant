@@ -2,7 +2,7 @@
 //! data folder or a folder the user forbids, refused, or in a protected
 //! folder, asked. A call that changes something is judged the same way on a
 //! folder that holds one of them, as deleting or moving it takes them along
-//! (ADR-0053).
+//! (ADR-0054).
 //!
 //! Names are compared by the Unicode canonical caseless match (Unicode
 //! §3.13): two names match when `NFD(casefold(NFD(name)))` is the same.
