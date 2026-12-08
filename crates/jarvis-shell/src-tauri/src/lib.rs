@@ -97,12 +97,23 @@ pub fn run() -> anyhow::Result<i32> {
     jarvis_storage::logs::log_panics();
     tracing::info!(version = env!("CARGO_PKG_VERSION"), "jarvis started");
 
+    // The resources folder holds the ONNX Runtime the wake word loads when
+    // Tauri puts it elsewhere than beside the executable (JAR-178): next to
+    // the executable on Windows, `../Resources` in a macOS bundle.
+    let mut context = tauri::generate_context!();
+    let runtime_dir =
+        tauri::utils::platform::resource_dir(context.package_info(), &tauri::Env::default()).ok();
+    let mut voice = SystemVoice::new(data.models_dir()).with_wakeword_dir(data.wakeword_dir());
+    if let Some(runtime_dir) = runtime_dir {
+        voice = voice.with_runtime_dir(runtime_dir);
+    }
+
     let jarvis = Arc::new(
         Jarvis::assemble(
             &data,
             &llama_server_program()?,
             Arc::new(SystemLauncher),
-            Arc::new(SystemVoice::new(data.models_dir()).with_wakeword_dir(data.wakeword_dir())),
+            Arc::new(voice),
             Arc::new(ModelsFolder::new(
                 Manifest::bundled().context("models.lock")?,
                 data.models_dir(),
@@ -112,7 +123,6 @@ pub fn run() -> anyhow::Result<i32> {
     );
 
     let hidden = started_hidden(std::env::args_os().skip(1));
-    let mut context = tauri::generate_context!();
     if hidden {
         tracing::info!("started with no window");
         hud_windows::open_hidden(context.config_mut());
