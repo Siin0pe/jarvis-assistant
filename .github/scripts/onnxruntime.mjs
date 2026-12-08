@@ -83,23 +83,26 @@ function extract(archive, folder) {
   }
 }
 
-/** The DLL in `folder`, downloaded and checked when it is not there. */
-async function fetchDll(folder) {
+/**
+ * The DLL of `release` in `folder`, downloaded and checked when it is not
+ * there.
+ */
+export async function fetchDll(folder, release = RELEASE) {
   const target = join(folder, "onnxruntime.dll");
-  if (existsSync(target) && (await sha256File(target)) === RELEASE.dllSha256) {
+  if (existsSync(target) && (await sha256File(target)) === release.dllSha256) {
     return target;
   }
-  const archive = join(folder, `${RELEASE.name}.zip`);
-  await download(RELEASE.url, archive, RELEASE.sha256);
-  const extracted = join(folder, `${RELEASE.name}-extract`);
+  const archive = join(folder, `${release.name}.zip`);
+  await download(release.url, archive, release.sha256);
+  const extracted = join(folder, `${release.name}-extract`);
   await rm(extracted, { recursive: true, force: true });
   await mkdir(extracted, { recursive: true });
   try {
     extract(archive, extracted);
-    const dll = join(extracted, ...RELEASE.dll.split("/"));
+    const dll = join(extracted, ...release.dll.split("/"));
     const digest = await sha256File(dll);
-    if (digest !== RELEASE.dllSha256) {
-      throw new Error(`${dll}: SHA-256 ${digest}, expected ${RELEASE.dllSha256}`);
+    if (digest !== release.dllSha256) {
+      throw new Error(`${dll}: SHA-256 ${digest}, expected ${release.dllSha256}`);
     }
     await rm(target, { force: true });
     await rename(dll, target);
