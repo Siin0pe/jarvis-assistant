@@ -44,6 +44,8 @@ pub(crate) struct FakeParts {
     pub(crate) loading: Arc<AtomicBool>,
     /// The recognizer's model is missing: its load fails.
     pub(crate) no_recognizer: bool,
+    /// Which speech event the wake word fires on.
+    pub(crate) wake: FakeWake,
 }
 
 impl FakeParts {
@@ -58,6 +60,7 @@ impl FakeParts {
             load_held: Arc::default(),
             loading: Arc::default(),
             no_recognizer: false,
+            wake: FakeWake::AtStart,
         }
     }
 }
@@ -114,7 +117,7 @@ impl VoiceParts for FakeParts {
                 }
                 Ok(Box::new(recognizer) as Box<dyn SttEngine>)
             })),
-            wake: Some(Box::new(FakeWake)),
+            wake: Some(Box::new(self.wake)),
         })
     }
 }
@@ -199,14 +202,21 @@ impl SttEngine for FakeRecognizer {
     fn cancel_short(&mut self) {}
 }
 
-/// Hears the wake word in any speech start.
-pub(crate) struct FakeWake;
+/// Hears the wake word in any speech: as it starts, or only in the block
+/// that ends it, as a score that passes on the last 80 ms of a word does
+/// (JAR-229).
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum FakeWake {
+    AtStart,
+    AtEnd,
+}
 
 impl WakeWord for FakeWake {
     fn hear(&mut self, speech: &[SpeechEvent], _history: &AudioHistory) -> Result<bool, WakeError> {
-        Ok(speech
-            .iter()
-            .any(|event| matches!(event, SpeechEvent::Start { .. })))
+        Ok(speech.iter().any(|event| match self {
+            Self::AtStart => matches!(event, SpeechEvent::Start { .. }),
+            Self::AtEnd => matches!(event, SpeechEvent::End { .. }),
+        }))
     }
 
     fn reset(&mut self) {}
