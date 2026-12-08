@@ -809,6 +809,7 @@ export const panelTexts = {
   sources: {
     title: "Recherche web",
     caption: (n: number) => (n === 1 ? "1 page lue pour cette réponse" : `${n} pages lues pour cette réponse`),
+    more: (n: number) => (n === 1 ? "1 autre page" : `${n} autres pages`),
   },
 } as const;
 /** « deux » to « dix », as the mockups write a count; digits past ten. */

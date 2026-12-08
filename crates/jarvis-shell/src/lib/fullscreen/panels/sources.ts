@@ -11,21 +11,44 @@ export interface Source {
   site: string;
 }
 
+/** The rows the panel holds above the answer; the pages after are counted. */
+const SOURCES_SHOWN = 6;
+
 /**
- * The web pages of `turn`'s results, in order, each address once. A link that
- * is not `http(s)` is not a page: a file the tool read stays out.
+ * The web pages of the results `turn` got, in order, each page once. A result
+ * that failed or was refused read nothing, and a link that is not `http(s)`
+ * is not a page: a file the tool read stays out.
  */
 export function sourcesOf(turn: TurnView | null): Source[] {
   const pages = new Map<string, Source>();
   for (const step of turn?.steps ?? []) {
-    for (const part of step.result?.content ?? []) {
+    if (step.result?.outcome !== "done") continue;
+    for (const part of step.result.content) {
       if (part.type !== "resource_link") continue;
-      const url = URL.parse(part.uri);
-      if (url === null || (url.protocol !== "http:" && url.protocol !== "https:")) continue;
-      if (!pages.has(url.href)) {
+      const url = webAddress(part.uri);
+      if (url !== null && !pages.has(url.href)) {
         pages.set(url.href, { title: part.title ?? part.name, site: url.hostname.replace(/^www\./, "") });
       }
     }
   }
   return [...pages.values()];
+}
+
+/** The pages the panel lists, and how many more were read. */
+export function listedSources(sources: Source[]): { rows: Source[]; more: number } {
+  return { rows: sources.slice(0, SOURCES_SHOWN), more: Math.max(0, sources.length - SOURCES_SHOWN) };
+}
+
+/** `uri` as the page it names, without its section, else `null`. */
+function webAddress(uri: string): URL | null {
+  // Not `URL.parse`, which an older system webview does not have.
+  let url: URL;
+  try {
+    url = new URL(uri);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+  url.hash = "";
+  return url;
 }

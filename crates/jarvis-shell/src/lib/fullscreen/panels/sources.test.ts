@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ToolContent } from "../../protocol/ToolContent";
 import type { TurnView } from "../../stores/hud";
-import { sourcesOf } from "./sources";
+import { listedSources, sourcesOf } from "./sources";
 
 const link = (uri: string, title: string | null = null): ToolContent => ({
   type: "resource_link",
@@ -40,7 +40,28 @@ describe("sourcesOf", () => {
     expect(sourcesOf(turn([link("file:///etc/hosts"), link("javascript:alert(1)"), link("not an address")]))).toEqual([]);
   });
 
+  it("lists the sections of a page as that page", () => {
+    expect(sourcesOf(turn([link("https://a.example/d#one", "A"), link("https://a.example/d#two", "B")]))).toEqual([
+      { title: "A", site: "a.example" },
+    ]);
+  });
+
+  it.each(["failed", "refused"])("reads no page from a %s result", (outcome) => {
+    const broken = turn([link("https://a.example/404")]);
+    Object.assign(broken.steps[0].result!, { outcome });
+    expect(sourcesOf(broken)).toEqual([]);
+  });
+
   it("has nothing without a turn", () => {
     expect(sourcesOf(null)).toEqual([]);
+  });
+});
+
+describe("listedSources", () => {
+  const pages = (n: number) => Array.from({ length: n }, (_, i) => ({ title: `p${i}`, site: "a.example" }));
+
+  it("shows six pages and counts the others", () => {
+    expect(listedSources(pages(6))).toEqual({ rows: pages(6), more: 0 });
+    expect(listedSources(pages(9))).toEqual({ rows: pages(6), more: 3 });
   });
 });

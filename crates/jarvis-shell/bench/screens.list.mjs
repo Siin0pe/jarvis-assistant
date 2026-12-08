@@ -447,6 +447,8 @@ export default [
     demo: "history_unavailable",
     t: 0,
     tickets: ["JAR-156"],
+  },
+  {
     // The board's state: a step waits for « oui », pages were read.
     name: "fullscreen-panels",
     title: "Plein écran : Sources et Activité reliés au noyau, une étape attend l'accord",
