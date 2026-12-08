@@ -79,7 +79,8 @@
     position: absolute;
     /* Against the button: the pointer can move onto it (WCAG 1.4.13). */
     top: 100%;
-    right: 0;
+    /* In the top left corner (JAR-221): it opens toward the screen. */
+    left: 0;
     z-index: 1;
     padding: var(--space-2) var(--space-8);
     border: var(--stroke-hairline) solid var(--color-line);

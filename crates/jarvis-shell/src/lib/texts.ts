@@ -21,8 +21,6 @@ const numberWords = ["zéro", "une", "deux", "trois", "quatre", "cinq", "six", "
 /** The states a status badge names. */
 export type BadgeState = "active" | "ready" | "waiting" | "working" | "error";
 
-/** « Web, Écran et E-mails »: names joined as French joins them. */
-const namesList = new Intl.ListFormat("fr", { type: "conjunction" });
 /** How an action of a past turn ended (`history/turns.ts`). */
 export type ActionOutcome = "done" | "agreed" | "refused" | "notDone" | "pending";
 
@@ -46,14 +44,6 @@ export const texts = {
   },
   brand: {
     name: "JARVIS",
-    tagline: "Modèle local, rien ne quitte cet ordinateur",
-    /** The tagline while Jarvis does not know which plugins run. */
-    taglineUnknown: "Modèle local",
-    /** The tagline while plugins allowed to reach the Internet are on. */
-    taglineOnline: (names: string[]) =>
-      `Modèle local ; ${namesList.format(names)} ${
-        names.length > 1 ? "peuvent" : "peut"
-      } envoyer des données sur Internet`,
   },
   /** The model's state in the full screen's header (JAR-145). */
   modelState: {
@@ -68,10 +58,7 @@ export const texts = {
     label: "Télémétrie",
     cpu: "CPU",
     gpu: "GPU",
-    memory: "Mémoire graphique",
     speed: "Débit",
-    firstToken: "Premier token",
-    context: "Contexte",
     units: { gigabytes: "Go", tokensPerSecond: "tk/s", percent: "%" },
   },
   bridge: {
@@ -83,8 +70,6 @@ export const texts = {
     back: "Revenir à Jarvis",
     settings: "Réglages",
     history: "Historique",
-    /** The full screen's keyboard hint for Escape (mockup's footer). */
-    keys: "Échap pour réduire",
     /** The reduced window's button, read by a screen reader. */
     openFullscreen: "Ouvrir le plein écran",
     /** Shown when the window could not be switched. */
@@ -141,8 +126,6 @@ export const texts = {
     separator: " · ",
     /** Held in the window to speak (JAR-168, the mockup's hint). */
     ptt: "Maintiens Espace pour parler",
-    /** Typing opens the field (window key, always there). */
-    type: "Tape pour écrire",
     /** What each global shortcut does, after its keys. */
     actions: {
       wake: "pour m'appeler",

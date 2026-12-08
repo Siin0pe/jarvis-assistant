@@ -18,19 +18,16 @@ describe("the footer names only keys that work", () => {
     expect(currentKeySystem("Mozilla/5.0 (X11; Linux x86_64)")).toBe("linux");
   });
 
-  it("names the active global shortcuts, then the window's keys", () => {
+  it("names the active global shortcuts and push to talk, not typing nor Escape (JAR-221)", () => {
     expect(
       keyHints([
         { action: "wake", keys: "Control+Space", state: "active" },
         { action: "pause", keys: "Control+Shift+KeyP", state: "refused" },
         { action: "stop", keys: "Control+Shift+KeyS", state: "unavailable" },
       ], "windows"),
-    ).toEqual([
-      "Ctrl+Espace pour m'appeler",
-      "Maintiens Espace pour parler",
-      "Tape pour écrire",
-      "Échap pour réduire",
-    ]);
+    ).toEqual(["Ctrl+Espace pour m'appeler", "Maintiens Espace pour parler"]);
+    // Typing and Escape work without being written (JAR-221).
+    expect(keyHints(null, "windows")).toEqual(["Maintiens Espace pour parler"]);
   });
 
   it("offers push to talk, held with Space in the window", () => {

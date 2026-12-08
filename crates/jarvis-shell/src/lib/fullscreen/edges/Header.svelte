@@ -1,9 +1,11 @@
 <script lang="ts">
-  // The full screen's header (JAR-145, mockup `Main`): the brand and a
-  // tagline that stays true, the model's state while it is not ready, the
-  // clock in Jarvis's language, and the two corner actions beside it
-  // (JAR-194). The orb is reached by Escape and by the tray icon's « Mode
-  // orbe », so the header has no « Réduire » button.
+  // The full screen's header (JAR-145): the two corner actions in the top
+  // left corner, the model's state under them while it is not ready, and
+  // the clock in Jarvis's language in the top right one (JAR-194, JAR-221).
+  // No brand nor tagline on screen (decided by the user, 2026-12-08): the
+  // brand stays as the hidden heading a screen reader lands on. The orb is
+  // reached by Escape and by the tray icon's « Mode orbe », so the header
+  // has no « Réduire » button.
   import type { Clock } from "../../clock";
   import { focusOnMount } from "../../nav/focus";
   import type { Lang } from "../../protocol/Lang";
@@ -16,7 +18,6 @@
   let {
     lang,
     model,
-    reachingOut,
     wallClock,
     onsettings,
     onhistory,
@@ -25,8 +26,6 @@
     lang: Lang;
     /** The model server's state; `null` before the core said one. */
     model: ModelHealth | null;
-    /** The plugins on that may reach the Internet, by name; `null` when unknown. */
-    reachingOut: string[] | null;
     /** The machine's time, for the clock (the demo stops it). */
     wallClock: Clock;
     /** Opens the settings from the header's corner. */
@@ -60,19 +59,12 @@
 
   const clock = $derived(formatClock(now, lang));
   const line = $derived(modelLine(model));
-  const tagline = $derived(
-    reachingOut === null
-      ? texts.brand.taglineUnknown
-      : reachingOut.length === 0
-        ? texts.brand.tagline
-        : texts.brand.taglineOnline(reachingOut),
-  );
 </script>
 
 <header>
-  <div>
-    <h1 class="text-brand" tabindex="-1" use:focusOnMount>{texts.brand.name}</h1>
-    <p class="tagline text-caption">{tagline}</p>
+  <div class="start">
+    <h1 class="visually-hidden" tabindex="-1" use:focusOnMount>{texts.brand.name}</h1>
+    <div class="actions"><CornerActions {onsettings} {onhistory} /></div>
     <!-- Always there, so a screen reader announces a change of state; the
          share of a download is shown, not announced at each percent. -->
     <div role="status">
@@ -86,13 +78,10 @@
       {/if}
     </div>
   </div>
-  <div class="end">
-    <CornerActions {onsettings} {onhistory} />
-    <time class="clock" datetime={clock.datetime}>
-      <span class="time num">{clock.time}</span>
-      <span class="date text-caption">{clock.date}</span>
-    </time>
-  </div>
+  <time class="clock" datetime={clock.datetime}>
+    <span class="time num">{clock.time}</span>
+    <span class="date text-caption">{clock.date}</span>
+  </time>
 </header>
 
 <style>
@@ -111,8 +100,11 @@
     margin: 0;
   }
 
-  .tagline {
-    margin-top: var(--space-4);
+  /* The actions' 44 px targets reach past the header's edge, so their
+     20 px icons line up with it, 56 px in like the clock. */
+  .actions {
+    margin-left: calc(-1 * (var(--target-min) - 20px) / 2);
+    margin-top: calc(-1 * (var(--target-min) - 20px) / 2);
   }
 
   .model {
@@ -161,12 +153,6 @@
     50% {
       opacity: 0.35;
     }
-  }
-
-  .end {
-    display: flex;
-    align-items: center;
-    gap: var(--space-28);
   }
 
   .clock {

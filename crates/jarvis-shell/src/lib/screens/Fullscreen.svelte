@@ -19,7 +19,7 @@
   import Header from "../fullscreen/edges/Header.svelte";
   import Telemetry from "../fullscreen/edges/Telemetry.svelte";
   import { machineClock } from "../fullscreen/edges/clock";
-  import { activeFunction, functionChips, loadPlugins, reachingOut, unlisted } from "../fullscreen/edges/functions";
+  import { activeFunction, functionChips, loadPlugins, unlisted } from "../fullscreen/edges/functions";
   import NoticeStack from "../notices/NoticeStack.svelte";
   import { currentKeySystem, keyHints, startsPushToTalk } from "../fullscreen/keys";
   import type { Navigator } from "../nav/navigator.svelte";
@@ -114,7 +114,6 @@
   const plugins = $derived(listed ?? []);
   const states = $derived(hud?.plugins ?? {});
   const chips = $derived(functionChips(plugins, states));
-  const online = $derived(reachingOut(listed, states));
   // A plugin started since the list was read: read it again, once per change.
   const missing = $derived(listed !== null && unlisted(listed, states).length > 0);
   $effect(() => {
@@ -140,7 +139,6 @@
   <Header
     {lang}
     model={hud?.model ?? null}
-    reachingOut={online}
     {wallClock}
     onsettings={() => nav.open({ name: "settings", section: DEFAULT_SECTION })}
     onhistory={() => nav.open({ name: "history" })}

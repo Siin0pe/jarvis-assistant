@@ -1,8 +1,8 @@
-// The full screen's keyboard hints (JAR-143): only keys that work. The
-// window's own keys (push to talk held with Space, typing, Escape) always
-// do; a global shortcut is named only while `shortcuts.state` says it is
-// active. Push to talk is held in the window, never a global shortcut
-// (JAR-168).
+// The full screen's keyboard hints (JAR-143): only keys that work. A
+// global shortcut is named only while `shortcuts.state` says it is active;
+// push to talk is held in the window, never a global shortcut (JAR-168).
+// The window's other keys (typing, Escape) are not written (decided by the
+// user, 2026-12-08, JAR-221): they work without being told.
 
 import type { ShortcutStatus } from "../protocol/ShortcutStatus";
 import { texts } from "../texts";
@@ -52,10 +52,10 @@ export function startsPushToTalk(event: Pick<KeyboardEvent, "key" | "ctrlKey" | 
   return !(event.target instanceof Element && event.target.closest("button, a[href], summary, [role='button'], [tabindex='0']"));
 }
 
-/** The hints of the footer, in order: the active global shortcuts, then the window's keys. */
+/** The hints of the footer: the active global shortcuts, then push to talk. */
 export function keyHints(shortcuts: readonly ShortcutStatus[] | null, system: KeySystem): string[] {
   const global = (shortcuts ?? [])
     .filter((s) => s.state === "active")
     .map((s) => `${keyLabel(s.keys, system)} ${texts.keys.actions[s.action]}`);
-  return [...global, texts.keys.ptt, texts.keys.type, texts.nav.keys];
+  return [...global, texts.keys.ptt];
 }

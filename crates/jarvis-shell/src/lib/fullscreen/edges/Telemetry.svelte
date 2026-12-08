@@ -1,8 +1,9 @@
 <script lang="ts">
   // The footer's telemetry (JAR-145, JAR-195, EF-13): the processor, the
-  // graphics card and the speed with the curve of their last minute, then the
-  // graphics memory, the first token and the context, from `telemetry.tick`,
-  // in tabular figures. A value the core does not know reads « — ».
+  // graphics card and the speed with the curve of their last minute, from
+  // `telemetry.tick`, in tabular figures. Only these three: the graphics
+  // memory, the first token and the context left the footer (decided by the
+  // user, 2026-12-08, JAR-221). A value the core does not know reads « — ».
   import type { Lang } from "../../protocol/Lang";
   import type { Reading, Telemetry } from "../../stores/hud";
   import { texts } from "../../texts";
@@ -29,9 +30,6 @@
       <dd><Sparkline path={curves[name]} /></dd>
     </div>
   {/each}
-  <div class="more"><dt>{texts.telemetry.memory}</dt><dd class="figure">{shown.memory}</dd></div>
-  <div class="more"><dt>{texts.telemetry.firstToken}</dt><dd class="figure">{shown.firstToken}</dd></div>
-  <div class="more"><dt>{texts.telemetry.context}</dt><dd class="figure">{shown.context}</dd></div>
 </dl>
 
 <style>
@@ -49,19 +47,6 @@
     align-items: center;
     gap: 0.3em;
     white-space: nowrap;
-  }
-
-  /* The curves on the first line, the other figures under them: a
-     full-width empty line sorted between the two. */
-  .telemetry::after {
-    content: "";
-    order: 1;
-    flex-basis: 100%;
-    margin-top: calc(-1 * var(--space-4));
-  }
-
-  .more {
-    order: 2;
   }
 
   dd {
