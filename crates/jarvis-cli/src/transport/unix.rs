@@ -19,7 +19,7 @@ const DATA_DIR_ENV: &str = "JARVIS_DATA_DIR";
 const APP_FOLDER: &str = "Jarvis";
 
 pub(super) async fn connect() -> Result<Box<dyn Transport>> {
-    let path = endpoint();
+    let path = endpoint()?;
     let stream = UnixStream::connect(&path).await.with_context(|| {
         format!(
             "Jarvis is not running: cannot connect to {}",
@@ -31,15 +31,16 @@ pub(super) async fn connect() -> Result<Box<dyn Transport>> {
 
 /// The endpoint's path: [`PIPE_ENV`] when set and not empty, else the
 /// socket of the data folder.
-fn endpoint() -> PathBuf {
+fn endpoint() -> Result<PathBuf> {
     if let Some(pipe) = std::env::var_os(PIPE_ENV).filter(|path| !path.is_empty()) {
-        return PathBuf::from(pipe);
+        return Ok(PathBuf::from(pipe));
     }
     let data = match std::env::var_os(DATA_DIR_ENV).filter(|dir| !dir.is_empty()) {
         Some(dir) => PathBuf::from(dir),
+        // No shared folder as a fallback: another user could listen there.
         None => dirs::data_local_dir()
-            .unwrap_or_else(std::env::temp_dir)
+            .context("no local data folder: set JARVIS_PIPE")?
             .join(APP_FOLDER),
     };
-    data.join(SOCKET_FILE)
+    Ok(data.join(SOCKET_FILE))
 }

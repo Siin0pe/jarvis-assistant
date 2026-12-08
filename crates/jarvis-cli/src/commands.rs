@@ -28,7 +28,7 @@ where
     S: AsyncRead + AsyncWrite + Unpin + Send,
 {
     match session.request(Command::Status).await? {
-        CommandOutcome::Status { core } => Ok(render(&core)),
+        CommandOutcome::Status { core } => Ok(printable(&render(&core))),
         CommandOutcome::Rejected { error } => Err(error.into()),
         CommandOutcome::Accepted
         | CommandOutcome::TurnStarted { .. }
@@ -108,7 +108,7 @@ where
         }
         match envelope.event {
             Event::TurnDelta { text } => {
-                out.write_all(text.as_bytes())
+                out.write_all(printable(&text).as_bytes())
                     .context("the answer cannot be written")?;
                 out.flush().context("the answer cannot be written")?;
             }
@@ -185,6 +185,15 @@ where
 
 /// The state in the CLI's lines: one `key: value` per line, the same keys
 /// whatever the state.
+/// `text` without the control characters a terminal obeys: the answer is the
+/// model's, which may repeat what it read outside, an escape sequence that
+/// rewrites the screen or the clipboard included. Lines and tabs stay.
+fn printable(text: &str) -> String {
+    text.chars()
+        .filter(|c| !c.is_control() || matches!(c, '\n' | '\t'))
+        .collect()
+}
+
 fn render(core: &CoreStatus) -> String {
     format!(
         "listening: {}\nmodel: {}\nprofile: {}\nvoice: {}\nvoice output: {}\nspeaking: {}\nsession: {}\nturn: {}\ncards: {}\nnotices: {}\n",
@@ -239,4 +248,17 @@ fn yes_no(value: bool) -> &'static str {
 
 fn or_none<T: std::fmt::Display>(value: Option<&T>) -> String {
     value.map_or_else(|| "none".to_owned(), ToString::to_string)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nothing_a_terminal_obeys_is_printed() {
+        assert_eq!(
+            printable("a\u{1b}]52;c;x\u{7}\r\n\tb\u{9b}"),
+            "a]52;c;x\n\tb"
+        );
+    }
 }
