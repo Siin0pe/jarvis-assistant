@@ -133,6 +133,9 @@ mod system {
 }
 
 #[cfg(test)]
+mod parent_tests;
+
+#[cfg(test)]
 mod tests {
     use std::path::PathBuf;
 
@@ -230,7 +233,7 @@ mod tests {
 
     /// Records nothing: the gate below changes no setting.
     #[derive(Debug)]
-    struct NoStore;
+    pub(super) struct NoStore;
 
     impl jarvis_protocol::PermissionStore for NoStore {
         fn save(

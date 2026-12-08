@@ -1,0 +1,192 @@
+//! The gate with the real resolver, on the parents of the guarded folders
+//! (JAR-198, ADR-0054): deleting or moving one takes the folder along.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use jarvis_core::{EventBus, PermissionGate, PlanGate, Reviewed, Verdict};
+use jarvis_protocol::{
+    AlwaysOffer, Command, Event, PermissionReason, PermissionSettings, PluginId, ToolCall,
+    ToolCallId, ToolPlan, ToolPolicy, TurnId, UserDecision, ValidationMode,
+};
+use tokio_util::sync::CancellationToken;
+
+use super::SystemPaths;
+use super::tests::NoStore;
+
+/// `app/data` is Jarvis's, `work/vault` forbidden, `home/.ssh` protected.
+struct Machine {
+    _temp: tempfile::TempDir,
+    dir: PathBuf,
+    bus: EventBus,
+    gate: PermissionGate,
+}
+
+fn text(path: &Path) -> String {
+    path.to_str().unwrap().to_owned()
+}
+
+fn policy(name: &str, read_only: bool) -> ToolPolicy {
+    ToolPolicy {
+        name: name.to_owned(),
+        confirm: None,
+        confirm_when: None,
+        read_only,
+        summary: None,
+        paths: vec!["/path".to_owned()],
+        always_allow_by: None,
+        untrusted_output: false,
+    }
+}
+
+/// A gate that asks nothing it may skip: validation `off`.
+fn machine() -> Machine {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = soft_canonicalize::soft_canonicalize(temp.path()).unwrap();
+    for folder in ["app/data", "work/vault", "home/.ssh", "music"] {
+        std::fs::create_dir_all(dir.join(folder)).unwrap();
+    }
+    let bus = EventBus::new();
+    let gate = PermissionGate::new(
+        bus.clone(),
+        Arc::new(SystemPaths),
+        Arc::new(NoStore),
+        &text(&dir.join("app").join("data")),
+        PermissionSettings {
+            revision: 0,
+            validation: ValidationMode::Off,
+            rules: Vec::new(),
+            protected_folders: vec![text(&dir.join("home").join(".ssh"))],
+            forbidden_folders: vec![text(&dir.join("work").join("vault"))],
+        },
+    )
+    .unwrap();
+    gate.register(
+        &PluginId::new("jarvis.files"),
+        &[policy("files.delete", false), policy("files.list", true)],
+    );
+    Machine {
+        _temp: temp,
+        dir,
+        bus,
+        gate,
+    }
+}
+
+impl Machine {
+    /// Reviews `tool` on `path`, denying a card if one is shown.
+    async fn review(&self, tool: &str, path: &Path) -> (Option<ToolPlan>, Reviewed) {
+        let call = ToolCall {
+            id: ToolCallId::new("call"),
+            plugin_id: PluginId::new("jarvis.files"),
+            tool: tool.to_owned(),
+            arguments: serde_json::json!({ "path": text(path) }),
+            decision: None,
+            summary: None,
+        };
+        let mut events = self.bus.subscribe();
+        let gate = self.gate.clone();
+        let mut review = tokio::spawn(async move {
+            gate.review(
+                &TurnId::new("turn"),
+                vec![call],
+                &[],
+                &CancellationToken::new(),
+            )
+            .await
+        });
+        let mut card = None;
+        let mut reviewed = loop {
+            tokio::select! {
+                reviewed = &mut review => break reviewed.unwrap(),
+                event = events.recv() => {
+                    if let Event::PermissionRequest { request } = event.unwrap().event {
+                        self.gate
+                            .try_handle(Command::PermissionDecide {
+                                plan_id: request.plan.id.clone(),
+                                decision: UserDecision::Deny,
+                                rejected: Vec::new(),
+                            })
+                            .await
+                            .unwrap();
+                        card = Some(request.plan);
+                    }
+                }
+            }
+        };
+        (card, reviewed.remove(0))
+    }
+
+    /// The parent folder spelled as it is, in another case (which Windows
+    /// and macOS take for the same), through `..`, and through a link.
+    fn spellings(&self, parent: &str) -> Vec<PathBuf> {
+        // Only Unix adds a link below.
+        #[cfg_attr(not(unix), expect(unused_mut, reason = "no link to add"))]
+        let mut spellings = vec![
+            self.dir.join(parent),
+            self.dir.join(parent.to_uppercase()),
+            self.dir.join("music").join("..").join(parent),
+        ];
+        #[cfg(unix)]
+        {
+            let link = self.dir.join(format!("link-to-{parent}"));
+            std::os::unix::fs::symlink(self.dir.join(parent), &link).unwrap();
+            spellings.push(link);
+        }
+        spellings
+    }
+}
+
+fn refusal(reviewed: &Reviewed) -> &str {
+    match &reviewed.verdict {
+        Verdict::Refuse { reason } => reason,
+        verdict @ Verdict::Allow => panic!("allowed: {verdict:?}"),
+    }
+}
+
+#[tokio::test]
+async fn deleting_a_parent_of_the_data_or_a_forbidden_folder_is_refused() {
+    let machine = machine();
+    for (parent, why) in [
+        ("app", "holds Jarvis's data folder"),
+        ("work", "holds a folder the user forbids"),
+    ] {
+        for path in machine.spellings(parent) {
+            let (card, reviewed) = machine.review("files.delete", &path).await;
+            assert!(card.is_none(), "{path:?} {card:?}");
+            assert!(refusal(&reviewed).contains(why), "{path:?} {reviewed:?}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn deleting_a_parent_of_a_protected_folder_is_asked_with_no_always() {
+    let machine = machine();
+    for path in machine.spellings("home") {
+        let (card, reviewed) = machine.review("files.delete", &path).await;
+        let call = &card.expect("a card").calls[0];
+        assert_eq!(
+            call.reason,
+            Some(PermissionReason::ProtectedFolder),
+            "{path:?}"
+        );
+        assert_eq!(call.always, AlwaysOffer::Never, "{path:?}");
+        refusal(&reviewed);
+    }
+}
+
+#[tokio::test]
+async fn listing_a_parent_and_deleting_an_unrelated_folder_run() {
+    let machine = machine();
+    let unrelated = ("files.delete", "music");
+    for (tool, folder) in [
+        ("files.list", "app"),
+        ("files.list", "work"),
+        ("files.list", "home"),
+        unrelated,
+    ] {
+        let (card, reviewed) = machine.review(tool, &machine.dir.join(folder)).await;
+        assert!(card.is_none(), "{folder} {card:?}");
+        assert_eq!(reviewed.verdict, Verdict::Allow, "{folder}");
+    }
+}

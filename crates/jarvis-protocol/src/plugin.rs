@@ -140,8 +140,9 @@ pub struct ToolPolicy {
     /// example `/attendees` for an event that invites people; needs
     /// `confirm`.
     pub confirm_when: Option<String>,
-    /// `true` when the tool only reads: no announcement, and no validation
-    /// in the `actions` mode.
+    /// `true` when the tool only reads: no announcement, no validation in
+    /// the `actions` mode, and a folder that holds a guarded one is not
+    /// judged as the guarded one (ADR-0054).
     #[serde(default)]
     pub read_only: bool,
     /// Template of the sentence shown on the plan and the card, with
@@ -150,7 +151,9 @@ pub struct ToolPolicy {
     pub summary: Option<String>,
     /// JSON pointers of the arguments that are paths, for example `/path`.
     /// The gate canonicalizes them, checks the protected folders (rule 1) and
-    /// sends the canonical values to the tool.
+    /// sends the canonical values to the tool. For a tool that is not
+    /// `read_only`, a path that holds a guarded folder is judged too
+    /// (ADR-0054): give the paths the tool changes, not their parent.
     #[serde(default)]
     pub paths: Vec<String>,
     /// The argument « always allow » keeps for a tool that confirms, as a
