@@ -45,7 +45,13 @@ impl PermissionStore for ConfigPermissions {
         // Read once: the text checked is the text edited.
         let text = config::read_text(&self.path).map_err(storage_error)?;
         if let Some(text) = &text {
-            config::parse_permissions(&self.path, text).map_err(storage_error)?;
+            let read = config::parse_permissions(&self.path, text).map_err(storage_error)?;
+            // A rule typed by hand that the start would refuse is kept for
+            // the user to fix, not silently written over (JAR-197).
+            for rule in &read.rules {
+                rule.check(None)
+                    .map_err(|err| StoreError::Write(format!("{}: {err}", self.path.display())))?;
+            }
         }
         let mut document: DocumentMut = text.unwrap_or_default().parse().map_err(toml_error)?;
         let fresh: DocumentMut = toml::to_string(settings)
@@ -158,6 +164,21 @@ mod tests {
             std::fs::read_to_string(&path).unwrap(),
             "revision = \"one\"\n"
         );
+    }
+
+    #[test]
+    fn a_rule_typed_by_hand_that_cannot_match_is_kept_not_written_over() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("permissions.toml");
+        let store = ConfigPermissions::new(&path);
+        store.save(&settings(1)).unwrap();
+        let typed = std::fs::read_to_string(&path)
+            .unwrap()
+            .replace("\"/path\"", "\"path\"");
+        std::fs::write(&path, &typed).unwrap();
+        let err = store.save(&settings(2)).unwrap_err();
+        assert!(err.to_string().contains("files.delete"), "{err}");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), typed);
     }
 
     #[test]

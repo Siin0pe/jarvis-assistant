@@ -45,7 +45,12 @@ fn refused(argument: Option<&str>, pattern: Option<&str>) {
         .map(|_| ())
         .expect_err("a rule that never matches was loaded");
     assert_eq!(err.kind(), std::io::ErrorKind::InvalidData);
-    assert!(err.to_string().contains("files.delete"), "{err}");
+    let said = err.to_string();
+    assert!(said.contains("files.delete"), "{err}");
+    assert!(
+        said.contains(&format!("pattern {:?}", pattern.map(str::to_owned))),
+        "{err}"
+    );
 }
 
 #[test]

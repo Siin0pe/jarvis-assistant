@@ -68,7 +68,13 @@ impl Rules {
 /// not for one name (JAR-122); an `allow` rule keeps both, so a spelling it
 /// does not match is asked rather than allowed.
 fn matcher(rule: &PermissionRule) -> Result<Option<GlobMatcher>, String> {
-    rule.check(None).map_err(|err| err.to_string())?;
+    // The rule is named by what it holds: a tool may have many.
+    rule.check(None).map_err(|err| {
+        format!(
+            "{err} (argument {:?}, pattern {:?})",
+            rule.argument, rule.pattern
+        )
+    })?;
     rule.pattern
         .as_deref()
         .map(|pattern| {
