@@ -1,0 +1,162 @@
+//! Tests of [`ListenController`](super::ListenController)'s states.
+
+#![allow(clippy::unwrap_used, reason = "tests")]
+
+use jarvis_protocol::mock::MockVoiceLink;
+use jarvis_protocol::{VoiceError, VoiceInfo};
+
+use super::*;
+
+use ListenState::{Active, Idle, Paused};
+
+type Events = tokio::sync::broadcast::Receiver<jarvis_protocol::EventEnvelope>;
+
+fn controller() -> (Arc<ListenController>, Arc<MockVoiceLink>, Events) {
+    let voice = Arc::new(MockVoiceLink::default());
+    let bus = EventBus::new();
+    let events = bus.subscribe();
+    let listen = ListenController::new(voice.clone(), bus, ListenTimeouts::default());
+    (listen, voice, events)
+}
+
+#[tokio::test]
+async fn a_new_state_is_published_and_sent_to_the_voice() {
+    let (listen, voice, mut events) = controller();
+    assert_eq!(listen.state(), Idle);
+    for (state, request) in [
+        (Active, Request::Wake),
+        (Paused, Request::Pause),
+        (Idle, Request::Stop),
+    ] {
+        assert_eq!(listen.apply(request).await, state);
+        assert_eq!(listen.state(), state);
+        assert_eq!(voice.listen_state(), state);
+        assert_eq!(
+            events.try_recv().unwrap().event,
+            Event::ListenState { state }
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_request_that_changes_nothing_publishes_nothing() {
+    let (listen, voice, mut events) = controller();
+    assert_eq!(listen.pause().await, Idle);
+    assert_eq!(listen.stop().await, Idle);
+    assert!(events.try_recv().is_err());
+
+    listen.wake(WakeSource::Shortcut).await;
+    let published: Vec<Event> = std::iter::from_fn(|| events.try_recv().ok())
+        .map(|envelope| envelope.event)
+        .collect();
+    assert_eq!(
+        published,
+        [
+            Event::ListenState { state: Active },
+            Event::ListenWoke {
+                source: WakeSource::Shortcut
+            }
+        ]
+    );
+    // Told by someone else, as a test may: a second wake does not tell
+    // the voice again, nor publish a state.
+    voice.set_listen_state(Idle).await;
+    assert_eq!(listen.wake(WakeSource::WakeWord).await, Active);
+    assert_eq!(
+        events.try_recv().unwrap().event,
+        Event::ListenWoke {
+            source: WakeSource::WakeWord
+        }
+    );
+    assert!(events.try_recv().is_err());
+    assert_eq!(voice.listen_state(), Idle);
+}
+
+/// JAR-183: the HUD shows every wake, a wake in a conversation already
+/// listening included, though it changes no state.
+#[tokio::test]
+async fn every_wake_is_published_even_when_already_listening() {
+    let (listen, _voice, mut events) = controller();
+    listen.wake(WakeSource::WakeWord).await;
+    listen.wake(WakeSource::WakeWord).await;
+    let woke = std::iter::from_fn(|| events.try_recv().ok())
+        .filter(|envelope| matches!(envelope.event, Event::ListenWoke { .. }))
+        .inspect(|envelope| assert_eq!(envelope.turn_id, None))
+        .count();
+    assert_eq!(woke, 2);
+}
+
+#[tokio::test]
+async fn only_an_active_conversation_hears_requests() {
+    let (listen, _voice, _events) = controller();
+    assert!(!listen.hears_requests());
+    listen.wake(WakeSource::WakeWord).await;
+    assert!(listen.hears_requests());
+    listen.pause().await;
+    assert!(!listen.hears_requests());
+}
+
+/// A voice that never answers `set_listen_state`.
+struct DeafVoice;
+
+#[async_trait::async_trait]
+impl VoiceLink for DeafVoice {
+    async fn speak(
+        &self,
+        _text: String,
+        _turn_id: jarvis_protocol::TurnId,
+        _lang: jarvis_protocol::Lang,
+    ) -> Result<(), jarvis_protocol::VoiceError> {
+        Ok(())
+    }
+    async fn end_turn(&self, _turn_id: jarvis_protocol::TurnId) {}
+    async fn stop(&self) {}
+    async fn set_mode(
+        &self,
+        _mode: jarvis_protocol::VoiceMode,
+    ) -> Result<(), jarvis_protocol::VoiceError> {
+        Ok(())
+    }
+    async fn set_listen_state(&self, _state: ListenState) {
+        std::future::pending::<()>().await;
+    }
+    async fn push_to_talk(&self, _pressed: bool) {}
+    async fn configure(
+        &self,
+        _settings: &jarvis_protocol::CoreSettings,
+    ) -> Result<(), jarvis_protocol::VoiceError> {
+        Ok(())
+    }
+    async fn input_devices(&self) -> Vec<jarvis_protocol::AudioDevice> {
+        Vec::new()
+    }
+    async fn voices(&self) -> Result<Vec<VoiceInfo>, VoiceError> {
+        Ok(Vec::new())
+    }
+    async fn report_levels(&self, _enabled: bool) {}
+    fn levels(&self) -> tokio::sync::watch::Receiver<jarvis_protocol::VoiceLevels> {
+        tokio::sync::watch::Sender::new(jarvis_protocol::VoiceLevels::default()).subscribe()
+    }
+    fn take_events(
+        &self,
+    ) -> Option<tokio::sync::mpsc::UnboundedReceiver<jarvis_protocol::VoiceEvent>> {
+        None
+    }
+}
+
+#[tokio::test]
+async fn a_call_dropped_while_the_voice_is_told_records_nothing() {
+    let bus = EventBus::new();
+    let mut events = bus.subscribe();
+    let listen = ListenController::new(Arc::new(DeafVoice), bus, ListenTimeouts::default());
+    // Dropped while the voice is told, as a cancelled caller does: the
+    // state stays as it was, so the same request made again sends it.
+    let dropped = tokio::time::timeout(
+        std::time::Duration::from_millis(10),
+        listen.wake(WakeSource::Shortcut),
+    )
+    .await;
+    assert!(dropped.is_err());
+    assert_eq!(listen.state(), Idle);
+    assert!(events.try_recv().is_err());
+}

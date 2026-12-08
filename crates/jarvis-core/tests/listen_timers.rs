@@ -311,25 +311,62 @@ async fn an_answer_spoken_1_ms_before_the_pause_restarts_the_minute() {
     paused(&mut s);
 }
 
+/// Speech starts every 700 ms for `ms`, none of them a request: a
+/// television in the room, or another voice (JAR-236).
+async fn talking_in_the_room(s: &Setup, ms: u64) {
+    for _ in 0..ms / 700 {
+        s.listen.on_speech_start();
+        after(700).await;
+    }
+    after(ms % 700).await;
+}
+
 #[tokio::test(start_paused = true)]
-async fn speech_in_a_window_1_ms_before_the_pause_keeps_the_conversation() {
-    // A pause due inside the window, so that only the speech can delay it.
+async fn speech_that_never_becomes_a_request_does_not_hold_the_pause() {
+    // JAR-236: a voice talking without end, inside the window and after
+    // it, kept the conversation from ever pausing.
+    let mut s = setup();
+    woken(&mut s).await;
+    talking_in_the_room(&s, 59_999).await;
+    assert_eq!(s.listen.state(), ListenState::Active);
+    assert!(s.events.try_recv().is_err());
+    s.listen.on_speech_start();
+    after(2).await;
+    paused(&mut s);
+}
+
+#[tokio::test(start_paused = true)]
+async fn speech_in_the_follow_up_window_holds_neither_the_window_nor_a_short_pause() {
+    // 10 s, the shortest choice of the settings, inside the 20 s window.
     let mut s = setup_with(ListenTimeouts {
-        auto_pause: Duration::from_secs(5),
+        auto_pause: Duration::from_secs(10),
         ..ListenTimeouts::default()
     });
     woken(&mut s).await;
-    after(4_999).await;
+    s.listen.on_answer_spoken();
+    talking_in_the_room(&s, 9_999).await;
+    assert!(s.listen.hears_requests());
+    assert_eq!(s.listen.state(), ListenState::Active);
     s.listen.on_speech_start();
     after(2).await;
+    paused(&mut s);
+    // The utterance under way is not heard once paused.
+    assert!(!s.listen.hears_final());
+}
+
+#[tokio::test(start_paused = true)]
+async fn speech_does_not_hold_the_follow_up_window() {
+    let mut s = setup();
+    woken(&mut s).await;
+    s.listen.on_answer_spoken();
+    talking_in_the_room(&s, 19_999).await;
+    assert!(s.listen.hears_requests());
+    after(2).await;
+    assert!(!s.listen.hears_requests());
+    // Then the pause comes a minute after the answer, speech or not.
+    talking_in_the_room(&s, 39_998).await;
     assert_eq!(s.listen.state(), ListenState::Active);
-    // Its transcript, however late, is a request.
-    after(4_000).await;
-    assert!(s.listen.hears_final());
-    assert_eq!(s.listen.state(), ListenState::Active);
-    assert!(s.events.try_recv().is_err());
-    // Then the pause counts from the speech start.
-    after(1_000).await;
+    after(2).await;
     paused(&mut s);
 }
 
