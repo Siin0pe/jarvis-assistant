@@ -71,10 +71,9 @@ impl Orchestrator {
             Ok(None) => return CommandOutcome::Accepted,
             Err(error) => return CommandOutcome::Rejected { error },
         };
-        self.listen.set_timeouts(ListenTimeouts::from(&applied));
-        // The settings in use now: a later change may have come meanwhile.
-        self.memory.set_enabled(self.settings().memory);
-        if current.voice_output && !applied.voice_output {
+        // A later change may have turned the voice back on since this one:
+        // the value in force decides, never the one this change carried.
+        if current.voice_output && !self.voice_output() {
             self.voice.stop().await;
         }
         let configure = async {
@@ -94,9 +93,11 @@ impl Orchestrator {
     }
 
     /// Applies `change` to the settings in use, under their lock: when it
-    /// reports a change, the revision goes up by one and `settings.changed`
-    /// goes out under the same lock, so clients get the changes in revision
-    /// order. Returns the new settings, `None` when nothing changed.
+    /// reports a change, the revision goes up by one, the listening delays
+    /// and the memory switch follow the settings now in force, and
+    /// `settings.changed` goes out under the same lock, so clients get the
+    /// changes in revision order. Returns the new settings, `None` when
+    /// nothing changed.
     fn change_settings<E>(
         &self,
         change: impl FnOnce(&mut CoreSettings) -> Result<bool, E>,
@@ -107,6 +108,11 @@ impl Orchestrator {
             return Ok(None);
         }
         in_use.revision = in_use.revision.wrapping_add(1);
+        // What the settings now in force imply, under the same lock as the
+        // change: a later change applies its own effects after this one, so
+        // an older change never overwrites them (JAR-242).
+        self.listen.set_timeouts(ListenTimeouts::from(&*in_use));
+        self.memory.set_enabled(in_use.memory);
         let settings = in_use.clone();
         self.bus.publish(
             None,
@@ -196,7 +202,9 @@ impl Orchestrator {
             in_use.voice_output = enabled;
             Ok::<_, Infallible>(changed)
         });
-        if !enabled {
+        // A later change may have turned the voice back on since this one:
+        // the value in force decides, never the one this change asked for.
+        if !enabled && !self.voice_output() {
             self.voice.stop().await;
         }
     }
@@ -326,5 +334,141 @@ fn settings_not_recorded(lang: Lang) -> String {
         Lang::En => "The settings apply, but I could not save them: they will be lost at the \
                      next start."
             .to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use async_trait::async_trait;
+    use jarvis_protocol::mock::{
+        MockEngine, MockMemoryStore, MockSessionStore, MockSettingsStore, MockVoiceLink,
+    };
+    use jarvis_protocol::{
+        ListenState, ModelProfile, ModelProfileId, PermissionRequest, ProfileKind, TurnId,
+        UserDecision,
+    };
+
+    use super::*;
+    use crate::WakeSource;
+    use crate::clock::Clock;
+    use crate::events::EventBus;
+    use crate::memory::Memory;
+    use crate::orchestrator::{
+        Cards, OrchestratorConfig, OrchestratorPorts, Profiles, SpokenAnswer,
+    };
+    use crate::sessions::SessionManager;
+
+    /// The active profile of these tests.
+    fn profile() -> ModelProfile {
+        ModelProfile {
+            name: ModelProfileId::new("standard"),
+            kind: ProfileKind::Standard,
+            base_url: "http://127.0.0.1:8080".to_owned(),
+            model: "model.gguf".to_owned(),
+            mmproj: None,
+            ctx_size: 32_768,
+            local: true,
+        }
+    }
+
+    /// One active profile, which never switches.
+    struct OneProfile;
+
+    #[async_trait]
+    impl Profiles for OneProfile {
+        fn active(&self) -> ModelProfile {
+            profile()
+        }
+
+        fn all(&self) -> Vec<ModelProfile> {
+            vec![profile()]
+        }
+
+        async fn select(&self, _profile: &ModelProfileId) -> Result<(), CommandError> {
+            Ok(())
+        }
+    }
+
+    /// No validation card.
+    struct NoCards;
+
+    impl Cards for NoCards {
+        fn decide_open(&self, _turn_id: &TurnId, _decision: UserDecision) -> SpokenAnswer {
+            SpokenAnswer::NoCard
+        }
+
+        fn pending(&self) -> Vec<PermissionRequest> {
+            Vec::new()
+        }
+    }
+
+    /// A clock stopped at one instant.
+    struct FixedClock;
+
+    impl Clock for FixedClock {
+        fn now_ms(&self) -> u64 {
+            1_796_373_000_000
+        }
+    }
+
+    /// An orchestrator over the protocol's mocks.
+    fn orchestrator() -> Arc<Orchestrator> {
+        Arc::new(Orchestrator::new(
+            OrchestratorPorts {
+                engine: Arc::new(MockEngine::answering("ok", Duration::ZERO)),
+                voice: Arc::new(MockVoiceLink::default()),
+                profiles: Arc::new(OneProfile),
+                cards: Arc::new(NoCards),
+                settings: Arc::new(MockSettingsStore::new(true)),
+                sessions: Arc::new(SessionManager::new(Arc::new(MockSessionStore::new()))),
+                memory: Arc::new(Memory::new(Arc::new(MockMemoryStore::new()))),
+                clock: Arc::new(FixedClock),
+            },
+            EventBus::new(),
+            OrchestratorConfig {
+                settings: CoreSettings::default(),
+                time_zone: "Europe/Paris".to_owned(),
+                os: "freebsd".to_owned(),
+            },
+        ))
+    }
+
+    /// `ms` later on tokio's paused clock, its tasks run.
+    async fn after(ms: u64) {
+        tokio::time::advance(Duration::from_millis(ms)).await;
+        for _ in 0..20 {
+            tokio::task::yield_now().await;
+        }
+    }
+
+    /// JAR-242: the listening delays follow the settings in force, applied
+    /// under the settings' lock with the change itself. Installed after the
+    /// lock was released, they could overwrite those of a change applied
+    /// meanwhile, and a longer automatic pause would stay in force than the
+    /// one shown (ADR-0055).
+    #[tokio::test(start_paused = true)]
+    async fn a_settings_change_installs_the_listening_timeouts_in_force() {
+        let orchestrator = orchestrator();
+        let applied = orchestrator
+            .change_settings(|in_use| {
+                in_use.idle_timeout_ms = 1_000;
+                Ok::<_, CommandError>(true)
+            })
+            .unwrap();
+        assert!(applied.is_some());
+
+        assert_eq!(
+            orchestrator.listen.wake(WakeSource::Shortcut).await,
+            ListenState::Active
+        );
+        after(999).await;
+        assert!(orchestrator.listen.hears_requests());
+        after(2).await;
+        assert!(
+            !orchestrator.listen.hears_requests(),
+            "the window kept the 8 s default: the change's delays were not installed"
+        );
     }
 }

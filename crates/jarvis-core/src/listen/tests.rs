@@ -1,4 +1,5 @@
-//! Tests of [`ListenController`](super::ListenController)'s states.
+//! The listening controller's states and timers (JAR-107, JAR-183): a child
+//! module of `listen`, so its tests reach the private timers.
 
 #![allow(clippy::unwrap_used, reason = "tests")]
 
@@ -159,4 +160,24 @@ async fn a_call_dropped_while_the_voice_is_told_records_nothing() {
     assert!(dropped.is_err());
     assert_eq!(listen.state(), Idle);
     assert!(events.try_recv().is_err());
+}
+
+/// JAR-242: the timer of a window replaced by a new wake is cancelled under
+/// the timers' lock. Its expiry, due at the same instant as the new
+/// window, must not close the window the wake just opened: that would leave
+/// no request heard without the wake word until the next wake.
+#[tokio::test]
+async fn an_expiry_of_a_replaced_window_leaves_the_new_one_open() {
+    let (listen, _voice, _events) = controller();
+    listen.wake(WakeSource::WakeWord).await;
+    assert!(listen.hears_requests());
+
+    // The token of the window the wake above replaced.
+    let replaced = CancellationToken::new();
+    replaced.cancel();
+    listen.expire(Deadline::Window, &replaced).await;
+    assert!(
+        listen.hears_requests(),
+        "the replaced window's expiry closed the new one"
+    );
 }

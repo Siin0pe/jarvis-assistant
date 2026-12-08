@@ -264,3 +264,44 @@ async fn requests_that_could_not_be_kept_are_kept_at_the_next_close() {
         .collect();
     assert_eq!(contents, ["Mets du jazz", "Mets la radio"]);
 }
+
+/// JAR-242: « Tout effacer » also drops the requests a failed write holds
+/// for a retry. Left in the buffer, they come back with the next close,
+/// after the user erased them (JAR-203's promise, by another path).
+#[tokio::test]
+async fn clearing_the_memory_drops_the_requests_a_failed_write_was_holding() {
+    let mut s = setup(
+        vec![says(&["Voilà."]), says(&["Voilà."])],
+        FakeTools::new(&[]),
+        false,
+    );
+    turn(&mut s, "Mets du jazz").await;
+    s.memory.fail(true);
+    handle(&s.orchestrator, Command::ListenStop).await;
+    s.memory_service.flush().await;
+    assert_eq!(
+        s.memory.items(),
+        [],
+        "the write failed and waits for the next close"
+    );
+
+    // The disk is back, and the user erases everything.
+    s.memory.fail(false);
+    assert_eq!(
+        handle(&s.orchestrator, Command::MemoryClear).await,
+        CommandOutcome::Accepted
+    );
+
+    // The next close retries what failed: the erased request must not come
+    // back.
+    turn(&mut s, "Mets la radio").await;
+    handle(&s.orchestrator, Command::ListenStop).await;
+    s.memory_service.flush().await;
+    let contents: Vec<String> = s
+        .memory
+        .items()
+        .into_iter()
+        .map(|item| item.content)
+        .collect();
+    assert_eq!(contents, ["Mets la radio"]);
+}
