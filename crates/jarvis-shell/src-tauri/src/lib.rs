@@ -3,7 +3,8 @@
 //! Tauri command, `command` (JAR-138); the core's events reach it through
 //! the feed it opens with `subscribe` ([`Feeds`], JAR-137). It has two
 //! windows, the main one and the reduced orb (JAR-136). Started with the
-//! computer, it opens neither (JAR-189).
+//! computer, it opens neither (JAR-189). A second launch brings the first
+//! one's window back and exits (JAR-196).
 
 mod assembly;
 mod autostart;
@@ -41,6 +42,12 @@ pub use start_failure::show_start_failure;
 #[must_use]
 pub fn builder(feeds: Feeds) -> tauri::Builder<tauri::Wry> {
     tauri::Builder::default()
+        // First among the plugins: a second launch must be detected before
+        // anything else starts, and it only brings this instance's window
+        // back before it exits (JAR-196).
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            show_main(app);
+        }))
         .manage(feeds)
         .invoke_handler(tauri::generate_handler![
             bridge::command,
@@ -161,10 +168,10 @@ pub fn run() -> anyhow::Result<i32> {
             });
             // The window events read it too (`hud_windows`).
             app.manage(Arc::clone(&presence));
-            // A window made hidden is not seen, whatever its page says.
-            if hidden {
-                hud_windows::refresh(app.handle());
-            }
+            // A window made hidden is not seen, whatever its page says, and
+            // a hidden window's page stops drawing (the orb starts hidden,
+            // JAR-196).
+            hud_windows::refresh(app.handle());
             app.manage(bridge::Bridge {
                 jarvis: Arc::clone(&starting),
                 shortcuts,
@@ -199,16 +206,11 @@ pub fn run() -> anyhow::Result<i32> {
     Ok(code)
 }
 
-/// Brings the main window back; a refusal is logged.
+/// Brings the main window back: what a second launch of Jarvis does before
+/// it exits (JAR-196), and what a start with no visible window does.
 fn show_main(app: &tauri::AppHandle) {
-    let shown = app
-        .get_webview_window(hud_windows::MAIN_WINDOW)
-        .map(|main| hud_windows::bring_back(&main));
-    match shown {
-        Some(Ok(())) => {}
-        Some(Err(err)) => tracing::warn!(error = %err, "the main window could not be shown"),
-        None => tracing::warn!("the main window is missing"),
-    }
+    let main = app.get_webview_window(hud_windows::MAIN_WINDOW);
+    hud_windows::on_second_launch(main.as_ref());
 }
 
 /// The system's entry that starts Jarvis with the computer; `None` in a

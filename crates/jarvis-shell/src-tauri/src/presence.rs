@@ -69,6 +69,17 @@ impl HudPresence {
         self.update(label, |seen| seen.on_screen = on_screen);
     }
 
+    /// Whether the shell last found the window `label` on screen; one it has
+    /// not looked at yet counts as on screen, as its default is. Only the
+    /// shell's window events write this, on the main thread.
+    #[must_use]
+    pub fn on_screen(&self, label: &str) -> bool {
+        self.windows
+            .lock()
+            .get(label)
+            .is_none_or(|seen| seen.on_screen)
+    }
+
     fn update(&self, label: &str, change: impl FnOnce(&mut Seen)) {
         // Published under the lock: the pages report from the bridge's
         // threads and the shell from the main one, and an older value sent

@@ -1,0 +1,289 @@
+use std::cell::{Cell, RefCell};
+
+use super::*;
+
+/// A window that keeps its state and logs what is done to it, refusing
+/// full screen when `refuses` says so.
+#[derive(Default)]
+struct FakeWindow {
+    log: RefCell<Vec<&'static str>>,
+    shown: Cell<bool>,
+    minimized: Cell<bool>,
+    refuses: bool,
+    /// The last value given to its page, `None` until it gets one.
+    page: Cell<Option<bool>>,
+    /// How many times its page was told.
+    tells: Cell<usize>,
+}
+
+impl FakeWindow {
+    fn shown() -> Self {
+        Self {
+            shown: Cell::new(true),
+            ..Self::default()
+        }
+    }
+
+    fn done(&self, what: &'static str) {
+        self.log.borrow_mut().push(what);
+    }
+}
+
+impl HudWindow for FakeWindow {
+    type Error = &'static str;
+    fn show(&self) -> Result<(), &'static str> {
+        self.shown.set(true);
+        self.done("show");
+        Ok(())
+    }
+    fn hide(&self) -> Result<(), &'static str> {
+        self.shown.set(false);
+        self.done("hide");
+        Ok(())
+    }
+    fn unminimize(&self) -> Result<(), &'static str> {
+        self.minimized.set(false);
+        self.done("unminimize");
+        Ok(())
+    }
+    fn fill_screen(&self) -> Result<(), &'static str> {
+        self.done("fill");
+        if self.refuses { Err("refused") } else { Ok(()) }
+    }
+    fn focus(&self) -> Result<(), &'static str> {
+        self.done("focus");
+        Ok(())
+    }
+    fn is_shown(&self) -> Result<bool, &'static str> {
+        Ok(self.shown.get())
+    }
+    fn is_minimized(&self) -> Result<bool, &'static str> {
+        Ok(self.minimized.get())
+    }
+    fn set_page_visible(&self, visible: bool) -> Result<(), &'static str> {
+        self.page.set(Some(visible));
+        self.tells.set(self.tells.get() + 1);
+        Ok(())
+    }
+}
+
+/// The HUD at start: the main window shown, the orb hidden, and both
+/// pages saying they are visible, as a webview that is not told its
+/// window is hidden does.
+fn hud() -> (FakeWindow, FakeWindow, HudPresence) {
+    let (main, orb) = (FakeWindow::shown(), FakeWindow::default());
+    let presence = HudPresence::new();
+    presence.set(MAIN_WINDOW, true);
+    presence.set(ORB_WINDOW, true);
+    look_both(&main, &orb, &presence);
+    (main, orb, presence)
+}
+
+fn look_both(main: &FakeWindow, orb: &FakeWindow, presence: &HudPresence) {
+    look(MAIN_WINDOW, main, presence);
+    look(ORB_WINDOW, orb, presence);
+}
+
+#[test]
+fn a_closed_main_window_is_hidden_shows_no_orb_and_counts_as_hidden() {
+    let (main, orb, presence) = hud();
+    assert!(presence.is_visible());
+    hide_to_tray(&main, Some(&presence));
+    assert_eq!(*main.log.borrow(), ["hide"]);
+    assert!(!orb.shown.get());
+    assert!(!presence.is_visible());
+}
+
+#[test]
+fn a_minimized_main_window_stays_minimized_shows_no_orb_and_counts_as_hidden() {
+    let (main, orb, presence) = hud();
+    main.minimized.set(true);
+    look_both(&main, &orb, &presence);
+    assert!(main.log.borrow().is_empty() && orb.log.borrow().is_empty());
+    assert!(!presence.is_visible());
+    // Clicked in the task bar: seen again.
+    main.minimized.set(false);
+    look_both(&main, &orb, &presence);
+    assert!(presence.is_visible());
+}
+
+#[test]
+fn the_orb_mode_keeps_the_hud_seen() {
+    let (main, orb, presence) = hud();
+    // « Réduire » or Escape (`switch.ts`): the orb, then the main hidden.
+    orb.shown.set(true);
+    main.shown.set(false);
+    look_both(&main, &orb, &presence);
+    assert!(presence.is_visible());
+    orb.shown.set(false);
+    look_both(&main, &orb, &presence);
+    assert!(!presence.is_visible());
+}
+
+#[test]
+fn the_main_window_comes_back_from_the_task_bar_full_screen_and_focused() {
+    let main = FakeWindow::default();
+    main.minimized.set(true);
+    assert_eq!(bring_back(&main), Ok(()));
+    assert_eq!(*main.log.borrow(), ["show", "unminimize", "fill", "focus"]);
+    assert!(main.shown.get() && !main.minimized.get());
+}
+
+#[test]
+fn a_refused_full_screen_still_brings_the_main_window_back() {
+    let main = FakeWindow {
+        refuses: true,
+        ..FakeWindow::default()
+    };
+    assert_eq!(bring_back(&main), Ok(()));
+    assert_eq!(*main.log.borrow(), ["show", "unminimize", "fill", "focus"]);
+}
+
+#[test]
+fn closing_the_main_window_hides_it_while_the_notification_area_brings_it_back() {
+    let close = |way_back| action(MAIN_WINDOW, Closing::Requested, way_back);
+    assert_eq!(close(WayBack::Tray), WindowAction::Hide);
+    // No icon: the window closes, and its end ends Jarvis.
+    assert_eq!(close(WayBack::None), WindowAction::None);
+}
+
+#[test]
+fn only_the_main_window_gone_ends_jarvis() {
+    for way_back in [WayBack::Tray, WayBack::None] {
+        let gone = |label| action(label, Closing::Destroyed, way_back);
+        assert_eq!(gone(MAIN_WINDOW), WindowAction::Exit);
+        assert_eq!(gone(ORB_WINDOW), WindowAction::None);
+    }
+}
+
+#[test]
+fn closing_the_orb_brings_the_main_window_back() {
+    for way_back in [WayBack::Tray, WayBack::None] {
+        assert_eq!(
+            action(ORB_WINDOW, Closing::Requested, way_back),
+            WindowAction::Restore
+        );
+    }
+}
+
+#[test]
+fn the_orb_reports_its_visibility_closes_notices_answers_cards_and_sends_its_menu() {
+    let visibility = Command::HudVisibility { visible: true };
+    assert!(may_send(ORB_WINDOW, &visibility));
+    let dismiss = Command::NoticeDismiss {
+        id: jarvis_protocol::NoticeId::new("notice-1"),
+    };
+    assert!(may_send(ORB_WINDOW, &dismiss));
+    let decide = Command::PermissionDecide {
+        plan_id: jarvis_protocol::PlanId::new("plan-1"),
+        decision: jarvis_protocol::UserDecision::AllowOnce,
+        rejected: Vec::new(),
+    };
+    assert!(may_send(ORB_WINDOW, &decide));
+    // The orb's menu (JAR-188): its screens, its listening items, the voice.
+    for command in [
+        Command::HudShow {
+            screen: jarvis_protocol::HudScreen::Fullscreen,
+            page: None,
+        },
+        Command::HudShow {
+            screen: jarvis_protocol::HudScreen::Settings,
+            page: None,
+        },
+        Command::ListenPause,
+        Command::ListenWake,
+        Command::SpeechStop,
+    ] {
+        assert!(may_send(ORB_WINDOW, &command), "{command:?}");
+    }
+    let run = Command::ToolRun {
+        plugin_id: jarvis_protocol::PluginId::new("jarvis.reminders"),
+        tool: "reminders.done".into(),
+        arguments: serde_json::json!({ "id": "rem-1" }),
+        label: "C'est fait".into(),
+    };
+    assert!(!may_send(ORB_WINDOW, &run));
+    // Nothing that starts or stops a conversation from the reduced window.
+    assert!(!may_send(ORB_WINDOW, &Command::ListenStop));
+    assert!(!may_send(
+        ORB_WINDOW,
+        &Command::TurnInterrupt {
+            turn_id: jarvis_protocol::TurnId::new("turn-1"),
+        }
+    ));
+    assert!(!may_send(ORB_WINDOW, &Command::Status));
+    // Nor a screen or a page its menu does not offer.
+    let show = |screen, page| Command::HudShow { screen, page };
+    for command in [
+        show(HudScreen::Orb, None),
+        show(HudScreen::History, None),
+        show(HudScreen::Settings, Some("privacy".to_owned())),
+        show(HudScreen::Fullscreen, Some("privacy".to_owned())),
+        Command::TurnSubmit { text: "x".into() },
+        Command::VoiceOutput { enabled: false },
+        Command::AutostartGet,
+        Command::AutostartSet { enabled: true },
+    ] {
+        assert!(!may_send(ORB_WINDOW, &command), "{command:?}");
+    }
+    assert!(may_send(MAIN_WINDOW, &Command::Status));
+}
+
+#[test]
+fn a_minimized_window_s_page_stops_drawing_and_draws_again_once_shown() {
+    let (main, orb, presence) = hud();
+    // The shell looked at both: the shown main window draws by default, the
+    // hidden orb's page was stopped.
+    assert_ne!(main.page.get(), Some(false));
+    assert_eq!(orb.page.get(), Some(false));
+    main.minimized.set(true);
+    look_both(&main, &orb, &presence);
+    assert_eq!(main.page.get(), Some(false));
+    main.minimized.set(false);
+    look_both(&main, &orb, &presence);
+    assert_eq!(main.page.get(), Some(true));
+}
+
+#[test]
+fn a_page_is_told_only_when_its_window_s_state_changes() {
+    let (main, orb, presence) = hud();
+    // The main window starts on screen, as its page does: nothing to say.
+    assert_eq!(main.tells.get(), 0);
+    // The orb starts hidden: told once, and not again by later looks.
+    assert_eq!(orb.tells.get(), 1);
+    look_both(&main, &orb, &presence);
+    look_both(&main, &orb, &presence);
+    assert_eq!(orb.tells.get(), 1);
+    main.minimized.set(true);
+    look_both(&main, &orb, &presence);
+    assert_eq!(main.tells.get(), 1);
+}
+
+#[test]
+fn a_hidden_main_window_s_page_stops_drawing_at_once() {
+    let (main, _orb, presence) = hud();
+    hide_to_tray(&main, Some(&presence));
+    // GTK hides the window after `hide` returns, so its page is told now.
+    assert_eq!(main.page.get(), Some(false));
+}
+
+#[test]
+fn a_window_brought_back_draws_again() {
+    let main = FakeWindow::default();
+    assert_eq!(bring_back(&main), Ok(()));
+    assert_eq!(main.page.get(), Some(true));
+}
+
+#[test]
+fn a_second_launch_brings_the_first_window_back() {
+    let main = FakeWindow::default();
+    main.minimized.set(true);
+    on_second_launch(Some(&main));
+    assert_eq!(*main.log.borrow(), ["show", "unminimize", "fill", "focus"]);
+    assert_eq!(main.page.get(), Some(true));
+}
+
+#[test]
+fn a_second_launch_with_no_main_window_does_nothing() {
+    on_second_launch::<FakeWindow>(None);
+}

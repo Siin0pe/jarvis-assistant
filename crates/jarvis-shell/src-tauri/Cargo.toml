@@ -40,6 +40,9 @@ tauri = { workspace = true, features = ["tray-icon"] }
 # `@tauri-apps/plugin-global-shortcut` in the HUD (ADR-0011 aligns them
 # only when both are present).
 tauri-plugin-global-shortcut = "2.4.1"
+# A second launch brings the first Jarvis's window back and exits, instead
+# of starting another model server, microphone and data folder (JAR-196).
+tauri-plugin-single-instance = "2.5.5"
 # The links of a popup (a web search's sources, JAR-161) open in the
 # system's browser, never in the webview; `capabilities/default.json` lets
 # it open http(s) addresses only, with the default program.
