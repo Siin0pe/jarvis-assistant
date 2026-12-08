@@ -15,8 +15,28 @@ mod fakes;
 mod support;
 
 use fakes::{Answer, FakeTools, says, text};
-use jarvis_protocol::{Command, CommandOutcome, Event, Lang, ListenState, TurnStatus, VoiceEvent};
+use jarvis_protocol::{
+    Command, CommandOutcome, Event, Lang, ListenState, TurnStatus, VoiceEvent, VoiceMode,
+    WakeSource,
+};
 use support::{Setup, ask, next, said, setup, spoken_turn, until_ended, wake};
+
+/// The events a push-to-talk press publishes: `listen.state` ACTIVE, then
+/// the wake that acknowledges the key (JAR-183).
+async fn woke_by_the_key(s: &mut Setup) {
+    assert_eq!(
+        next(&mut s.events).await.event,
+        Event::ListenState {
+            state: ListenState::Active
+        }
+    );
+    assert_eq!(
+        next(&mut s.events).await.event,
+        Event::ListenWoke {
+            source: WakeSource::Shortcut
+        }
+    );
+}
 
 /// The next event but notices is `listen.state` with `state`, and the voice
 /// was told. The phrase confirming a pause or a goodbye is
@@ -201,4 +221,68 @@ async fn in_a_pause_a_transcript_never_cuts_the_answer_a_barge_in_does() {
             ..
         }
     ));
+}
+
+/// JAR-168: holding Space opens listening without the wake word, and
+/// releasing it makes the end of the speech the end of the request.
+#[tokio::test]
+async fn push_to_talk_opens_a_turn_without_the_wake_word() {
+    let mut s = setup(vec![says(&["Il est 9 h 30."])], FakeTools::new(&[]), true);
+    let _listener = s.orchestrator.listen().unwrap();
+    assert_eq!(s.orchestrator.listen_state(), ListenState::Idle);
+
+    // The key goes down: the microphone is in `Ptt` mode, and the
+    // conversation opens as a shortcut does, without « Jarvis ».
+    assert_eq!(
+        s.orchestrator
+            .try_handle(Command::VoicePtt { pressed: true })
+            .await,
+        Ok(CommandOutcome::Accepted)
+    );
+    assert_eq!(s.voice.mode(), VoiceMode::Ptt);
+    assert!(s.voice.ptt_pressed());
+    assert_eq!(s.orchestrator.listen_state(), ListenState::Active);
+    woke_by_the_key(&mut s).await;
+
+    // The user speaks and lets the key go: the voice ends the utterance
+    // where the audio stops, and sends its final.
+    s.voice.emit(VoiceEvent::SpeechStart);
+    assert_eq!(
+        s.orchestrator
+            .try_handle(Command::VoicePtt { pressed: false })
+            .await,
+        Ok(CommandOutcome::Accepted)
+    );
+    assert!(!s.voice.ptt_pressed());
+    assert_eq!(s.voice.mode(), VoiceMode::Listen);
+
+    spoken_turn(&mut s, "Quelle heure est-il ?", Lang::Fr).await;
+    assert_eq!(s.model.requests().len(), 1);
+    // No `voice.wake` was emitted: the request was heard because of the
+    // key, not the wake word.
+    assert_eq!(s.orchestrator.session().turns.len(), 1);
+}
+
+/// JAR-168: a key pressed and released with nothing said opens no turn.
+#[tokio::test]
+async fn a_released_key_without_speech_opens_nothing() {
+    let mut s = setup(vec![says(&["Inutile."])], FakeTools::new(&[]), true);
+    let _listener = s.orchestrator.listen().unwrap();
+
+    for pressed in [true, false] {
+        assert_eq!(
+            s.orchestrator
+                .try_handle(Command::VoicePtt { pressed })
+                .await,
+            Ok(CommandOutcome::Accepted)
+        );
+    }
+    woke_by_the_key(&mut s).await;
+
+    // No final came: nothing was said, so no turn starts and the model is
+    // never asked.
+    tokio::task::yield_now().await;
+    assert_eq!(s.model.requests().len(), 0);
+    assert_eq!(s.orchestrator.session().turns.len(), 0);
+    assert!(!s.voice.ptt_pressed());
 }

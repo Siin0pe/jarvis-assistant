@@ -21,7 +21,7 @@
   import { machineClock } from "../fullscreen/edges/clock";
   import { activeFunction, functionChips, loadPlugins, reachingOut, unlisted } from "../fullscreen/edges/functions";
   import NoticeStack from "../notices/NoticeStack.svelte";
-  import { currentKeySystem, keyHints } from "../fullscreen/keys";
+  import { currentKeySystem, keyHints, takesKeys } from "../fullscreen/keys";
   import type { Navigator } from "../nav/navigator.svelte";
   import { DEFAULT_SECTION } from "../nav/screen";
   import type { PluginInfo } from "../protocol/PluginInfo";
@@ -56,6 +56,37 @@
   const turn = $derived(store?.state.turn ?? null);
   const system = currentKeySystem();
   const hints = $derived(keyHints(store?.state.shortcuts ?? null, system));
+
+  /** Whether Space is held for push to talk: one press per hold (JAR-168). */
+  let talking = false;
+
+  /** Space starts a request: once, and never in a control that takes it. */
+  function onpttkeydown(event: KeyboardEvent): void {
+    if (event.key !== " " || event.repeat || event.defaultPrevented || talking || takesKeys(event.target)) {
+      return;
+    }
+    talking = true;
+    tellPushToTalk(true);
+  }
+
+  /** Space ends the request where the audio stops. */
+  function onpttkeyup(event: KeyboardEvent): void {
+    if (event.key === " ") release();
+  }
+
+  /** A window that loses the focus sends no key release. */
+  function release(): void {
+    if (!talking) return;
+    talking = false;
+    tellPushToTalk(false);
+  }
+
+  /** The key state to the core; the HUD has no place to show its refusal. */
+  function tellPushToTalk(pressed: boolean): void {
+    void (send ?? coreSend)({ type: "voice.ptt", pressed }).catch((error: unknown) => {
+      console.error("push to talk did not reach the core", error);
+    });
+  }
 
   /** The chips say they load (`aria-busy`) until the first answer of `plugin.list`. */
   let loading = $state(true);
@@ -92,6 +123,8 @@
   const scale = $derived(stageScale(height));
   const showTelemetry = $derived(hud !== null && hud.settings?.showTelemetry !== false);
 </script>
+
+<svelte:window onkeydown={onpttkeydown} onkeyup={onpttkeyup} onblur={release} />
 
 <div class="fullscreen" bind:clientHeight={height}>
   {#if store !== null}

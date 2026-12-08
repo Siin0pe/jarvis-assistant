@@ -138,6 +138,8 @@ export const texts = {
   keys: {
     /** Separates the hints of the footer. */
     separator: " · ",
+    /** Held in the window to speak (JAR-168, the mockup's hint). */
+    ptt: "Maintiens Espace pour parler",
     /** Typing opens the field (window key, always there). */
     type: "Tape pour écrire",
     /** What each global shortcut does, after its keys. */

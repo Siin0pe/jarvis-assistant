@@ -1,8 +1,9 @@
-//! The voice's events (spec §6.1, §6.2): the wake word wakes Jarvis, a
-//! spoken request starts a turn or runs a direct command (`direct.rs`), a
-//! barge-in ends the turn, and the speech state and
-//! the first word heard (ENF-01, published as `turn.first_word`) come from
-//! `tts.started` / `tts.ended`.
+//! The voice's events and direct commands (spec §6.1, §6.2): the wake word
+//! wakes Jarvis, the push-to-talk key opens the conversation without it
+//! (`voice.ptt`, JAR-168), a spoken request starts a turn or runs a direct
+//! command (`direct.rs`), a barge-in ends the turn, and the speech state
+//! and the first word heard (ENF-01, published as `turn.first_word`) come
+//! from `tts.started` / `tts.ended`.
 //!
 //! Out of a conversation that listens, only the wake word counts (EF-25): a
 //! transcript is then another voice in the room, dropped. In a conversation,
@@ -12,7 +13,7 @@
 
 use std::sync::{Arc, Weak};
 
-use jarvis_protocol::{Event, VoiceEvent};
+use jarvis_protocol::{CommandError, CommandOutcome, Event, VoiceEvent, VoiceMode};
 use tokio::task::JoinHandle;
 
 use super::Orchestrator;
@@ -88,5 +89,46 @@ impl Orchestrator {
             }
             VoiceEvent::SpeechStart => self.listen.on_speech_start(),
         }
+    }
+
+    /// The push-to-talk key (`voice.ptt`, JAR-168): the microphone runs in
+    /// `Ptt` mode while it is held, so the voice hears a request without
+    /// the wake word and ends the utterance where the audio stops when it
+    /// is released (`voice.final`). The press opens the listening window
+    /// that hears that final; the release puts the microphone back in
+    /// `Listen`, the mode Jarvis runs in otherwise.
+    ///
+    /// The key's two commands are applied one at a time: a quick tap sends
+    /// the release while the press is still telling the voice, and the
+    /// other order would leave the key held.
+    pub(super) async fn push_to_talk(&self, pressed: bool) -> CommandOutcome {
+        let _key = self.ptt.lock().await;
+        if pressed {
+            if let Err(error) = self.set_voice_mode(VoiceMode::Ptt).await {
+                return CommandOutcome::Rejected { error };
+            }
+            // The window is what lets the transcript through: the voice
+            // finishes the utterance on the release and sends it after.
+            self.listen.wake(WakeSource::Shortcut).await;
+            self.voice.push_to_talk(true).await;
+        } else {
+            // First, so the voice ends the utterance at once; then the
+            // microphone listens for « Jarvis » again.
+            self.voice.push_to_talk(false).await;
+            if let Err(error) = self.set_voice_mode(VoiceMode::Listen).await {
+                return CommandOutcome::Rejected { error };
+            }
+        }
+        CommandOutcome::Accepted
+    }
+
+    /// Puts the microphone in `mode`, for `voice.ptt`.
+    async fn set_voice_mode(&self, mode: VoiceMode) -> Result<(), CommandError> {
+        self.voice
+            .set_mode(mode)
+            .await
+            .map_err(|error| CommandError::VoiceUnavailable {
+                reason: error.to_string(),
+            })
     }
 }

@@ -3,6 +3,7 @@
 
 import type { CommandOutcome } from "../../protocol/CommandOutcome";
 import { texts } from "../../texts";
+import { takesKeys } from "../keys";
 
 /** The parts of a key press the entry reads. */
 type KeyPress = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "isComposing" | "target"> & {
@@ -21,11 +22,6 @@ export function isTyping(event: KeyPress): boolean {
   if (!altGr && (event.ctrlKey || event.altKey)) return false;
   if (event.metaKey) return false;
   return !takesKeys(event.target);
-}
-
-function takesKeys(target: EventTarget | null): boolean {
-  if (!(target instanceof Element)) return false;
-  return target.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])") !== null;
 }
 
 /** What to tell the user when the core refused a command; `null` when it took it. */
