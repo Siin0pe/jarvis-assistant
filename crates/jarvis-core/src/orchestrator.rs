@@ -329,7 +329,8 @@ impl Orchestrator {
         let hush = CancellationToken::new();
         *self.hush.lock() = hush.clone();
         let started = tokio::time::Instant::now();
-        // Before the engine starts: a plan it announces at once is seen.
+        // Before the engine starts: the relay says each plan the gate
+        // announces (a step's « Je vais … »), whatever the turn's length.
         let seen = self.bus.subscribe();
         // Every log line of the turn carries its id (ENF-10): the engine
         // starts its work inside the span, the relay runs in it. At the
@@ -351,7 +352,7 @@ impl Orchestrator {
             hush,
             started,
         };
-        let task = relay.spawn(stream, Some(seen), span);
+        let task = relay.spawn(stream, seen, span);
         *running = Some(Running {
             turn_id: turn_id.clone(),
             cancel: cancel.drop_guard(),

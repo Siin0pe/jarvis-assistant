@@ -1,14 +1,14 @@
 //! One running turn: relays the engine's events to the bus, keeps the turn
-//! up to date in the session, and sends the answer to the voice sentence by
-//! sentence (spec §6.2, steps 3 to 7), and announces a wait that lasts
-//! (JAR-115). Every turn ends with `turn.ended`, even when its task panics.
+//! up to date in the session, sends the answer to the voice sentence by
+//! sentence (spec §6.2, steps 3 to 7), says a plan's announcement before its
+//! step runs (JAR-205), and announces a wait that lasts (JAR-115). Every
+//! turn ends with `turn.ended`, even when its task panics.
 
 use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Instant;
 
 use futures::StreamExt;
-use futures::future::OptionFuture;
 use futures::stream::BoxStream;
 use jarvis_protocol::{
     EngineEvent, Event, EventEnvelope, Lang, LatencyStats, NoticeId, NoticeLevel, TokenUsage,
@@ -57,10 +57,10 @@ pub(super) struct Relay {
 }
 
 /// The bus, subscribed before the engine started: the relay learns there of
-/// a plan announced by the permission gate, which never goes through the
-/// engine's stream. Dropped once the spoken announcement is off: each
-/// envelope received is a copy.
-pub(super) type Seen = Option<broadcast::Receiver<EventEnvelope>>;
+/// each plan announced by the permission gate, which never goes through the
+/// engine's stream. Followed for the whole turn, since a step can be
+/// announced at any point; each envelope received is a copy.
+pub(super) type Seen = broadcast::Receiver<EventEnvelope>;
 
 /// What woke the relay up.
 enum Wake {
@@ -154,7 +154,7 @@ impl Relay {
                     continue;
                 }
                 Wake::Seen(envelope) => {
-                    self.on_seen(&mut wait, envelope);
+                    self.on_seen(&mut wait, &mut speech, envelope).await;
                     continue;
                 }
             };
@@ -244,16 +244,10 @@ impl Relay {
         {
             timer.as_mut().reset(at);
         }
-        if !wait.spoken_pending() {
-            *seen = None;
-        }
-        // Without a subscription, `OptionFuture` gives `None` at once and
-        // the branch is skipped.
-        let next_seen = OptionFuture::from(seen.as_mut().map(broadcast::Receiver::recv));
         tokio::select! {
             biased;
             event = stream.next() => Wake::Engine(event),
-            Some(envelope) = next_seen => Wake::Seen(envelope),
+            envelope = seen.recv() => Wake::Seen(envelope),
             () = timer, if due.is_some() => Wake::Due,
         }
     }
@@ -291,19 +285,27 @@ impl Relay {
         }
     }
 
-    /// Follows the bus for a plan of this turn: the spoken announcement is
-    /// off, the turn is working. Behind by more than the bus keeps, the
-    /// relay cannot know what was said: the spoken announcement is off too
-    /// (fails closed), as when the bus closed (it cannot: the relay's log
-    /// holds a sender).
-    fn on_seen(&self, wait: &mut WaitAnnouncer, seen: Result<EventEnvelope, RecvError>) {
+    /// Follows the bus for a plan of this turn: its announcement is said
+    /// under the turn's id, so a « stop » cuts it like the rest, the spoken
+    /// wait announcement is off, and the turn is working. A plan with no
+    /// announcement (a step that only reads) says nothing. Behind by more
+    /// than the bus keeps, the relay cannot know what was said: the spoken
+    /// wait announcement is off too (fails closed), as when the bus closed
+    /// (it cannot: the relay's log holds a sender).
+    async fn on_seen(
+        &self,
+        wait: &mut WaitAnnouncer,
+        speech: &mut TurnSpeech,
+        seen: Result<EventEnvelope, RecvError>,
+    ) {
         match seen {
             Ok(envelope) => {
-                if matches!(envelope.event, Event::ToolPlan { .. })
+                if let Event::ToolPlan { plan } = &envelope.event
                     && envelope.turn_id.as_ref() == Some(&self.log.turn_id)
                 {
                     wait.hush();
                     self.show_working(wait);
+                    self.speak(speech, &plan.announcement).await;
                 }
             }
             Err(RecvError::Lagged(_) | RecvError::Closed) => wait.hush(),
