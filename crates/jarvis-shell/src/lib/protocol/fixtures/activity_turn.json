@@ -88,6 +88,30 @@
           {
             "type": "text",
             "text": "Build 412 : 2 tests en échec."
+          },
+          {
+            "type": "resource_link",
+            "uri": "https://github.com/jarvis/ci",
+            "name": "Statut de la CI du projet",
+            "title": "Statut de la CI du projet",
+            "description": null,
+            "mimeType": null
+          },
+          {
+            "type": "resource_link",
+            "uri": "https://jestjs.io/docs/troubleshooting",
+            "name": "Délais de connexion dans Jest",
+            "title": "Délais de connexion dans Jest",
+            "description": null,
+            "mimeType": null
+          },
+          {
+            "type": "resource_link",
+            "uri": "https://www.postgresql.org/docs/current/runtime-config-connection.html",
+            "name": "Pool de connexions PostgreSQL",
+            "title": "Pool de connexions PostgreSQL",
+            "description": null,
+            "mimeType": null
           }
         ],
         "outcome": "done",

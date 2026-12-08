@@ -26,6 +26,7 @@ argument: string | null,
  */
 pattern: string | null, 
 /**
- * What to do when it matches.
+ * What to do when it matches: `allow` or `deny`, `ask` is refused
+ * ([`Self::check`]).
  */
 effect: Decision, };

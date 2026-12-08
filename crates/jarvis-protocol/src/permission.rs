@@ -199,7 +199,8 @@ pub struct PermissionRule {
     /// Glob matched against that argument, after path canonicalization.
     /// Set exactly when `argument` is.
     pub pattern: Option<String>,
-    /// What to do when it matches.
+    /// What to do when it matches: `allow` or `deny`, `ask` is refused
+    /// ([`Self::check`]).
     pub effect: Decision,
 }
 
@@ -217,6 +218,13 @@ pub enum RuleError {
     /// files.delete): it would allow every call (ADR-0007).
     #[error("{0} asks for confirmation: allow one precise value, not the whole tool")]
     WholeConfirmedTool(String),
+    /// `tool` is blank or has spaces around it: no call has that name.
+    #[error("rule for {0:?}: the tool must be a tool's name")]
+    NoTool(String),
+    /// An `ask` rule: it would ask nothing the validation mode does not
+    /// already ask (ADR-0056).
+    #[error("rule for {0}: a rule allows or denies, it cannot ask")]
+    Ask(String),
 }
 
 impl PermissionRule {
@@ -225,12 +233,20 @@ impl PermissionRule {
     ///
     /// # Errors
     ///
+    /// - [`RuleError::NoTool`] when `tool` is blank or padded with spaces;
+    /// - [`RuleError::Ask`] for an `ask` rule;
     /// - [`RuleError::BadPointer`] when `argument` is not a JSON pointer;
     /// - [`RuleError::Incomplete`] when only one of `argument` and `pattern`
     ///   is set, or the pattern is blank;
     /// - [`RuleError::WholeConfirmedTool`] for an "always allow" on a whole
     ///   tool that asks for confirmation (ADR-0007).
     pub fn check(&self, policy: Option<&ToolPolicy>) -> Result<(), RuleError> {
+        if self.tool.is_empty() || self.tool.trim() != self.tool {
+            return Err(RuleError::NoTool(self.tool.clone()));
+        }
+        if self.effect == Decision::Ask {
+            return Err(RuleError::Ask(self.tool.clone()));
+        }
         match (&self.argument, &self.pattern) {
             (Some(argument), Some(pattern)) => {
                 if !argument.starts_with('/') {

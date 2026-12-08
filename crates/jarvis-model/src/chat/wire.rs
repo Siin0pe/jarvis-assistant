@@ -7,7 +7,9 @@
 //! `id`, `created`…). The model's own output (text, tool arguments) stays in
 //! strings, checked later by the agent loop (ADR-0007).
 
-use jarvis_protocol::{ChatMessage, ChatRequest, RequestedToolCall, ToolContent, ToolSpec};
+use jarvis_protocol::{
+    ChatMessage, ChatRequest, RequestedToolCall, ToolContent, ToolSpec, link_line,
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -58,6 +60,9 @@ fn content_part(part: &ToolContent) -> Value {
             "type": "image_url",
             "image_url": { "url": format!("data:{mime_type};base64,{data}") },
         }),
+        ToolContent::ResourceLink {
+            uri, name, title, ..
+        } => json!({ "type": "text", "text": link_line(uri, name, title.as_deref()) }),
     }
 }
 
@@ -158,6 +163,21 @@ pub(super) struct ErrorDetail {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_link_is_sent_as_text() {
+        let part = jarvis_protocol::ToolContent::ResourceLink {
+            uri: "https://a.example".to_owned(),
+            name: "a".to_owned(),
+            title: None,
+            description: None,
+            mime_type: None,
+        };
+        assert_eq!(
+            super::content_part(&part),
+            serde_json::json!({ "type": "text", "text": "a <https://a.example>" })
+        );
+    }
+
     use super::*;
 
     fn request(tools: Vec<ToolSpec>) -> ChatRequest {

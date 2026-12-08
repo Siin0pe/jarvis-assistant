@@ -1,4 +1,4 @@
-// Reads the demo's address: `?demo=<name>&t=<ms>&speed=<x>&state&sources`,
+// Reads the demo's address: `?demo=<name>&t=<ms>&speed=<x>&state`,
 // and for a page that replays a stream itself, `&stream=<fixture>&size=<px>`.
 
 /** What `?demo=` asks for. */
@@ -15,11 +15,6 @@ export interface DemoParams {
   stream: string | null;
   /** For a page: the size it draws at, in CSS pixels. */
   size: number | null;
-  /**
-   * `&sources`: the Sources panel shows the demo's pages, which no core
-   * event carries yet (JAR-170).
-   */
-  sources: boolean;
 }
 
 /**
@@ -42,7 +37,6 @@ export function parseDemoParams(search: string): DemoParams | null {
     asText: params.has("state"),
     stream: stream === null ? null : fixtureName(stream),
     size: size === null ? null : number("size", size, (v) => v > 0),
-    sources: params.has("sources"),
   };
 }
 

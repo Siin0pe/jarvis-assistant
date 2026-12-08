@@ -104,7 +104,9 @@ pub use process::ProcessExit;
 pub use settings::{AudioDevice, CoreSettings, QuietHours, SettingsError};
 pub use shortcut::{ShortcutAction, ShortcutState, ShortcutStatus, Shortcuts};
 pub use theme::{Appearance, Theme};
-pub use tool::{MCP_META_TURN_ID, ToolCall, ToolContent, ToolOutcome, ToolResult, ToolSpec, Undo};
+pub use tool::{
+    MCP_META_TURN_ID, ToolCall, ToolContent, ToolOutcome, ToolResult, ToolSpec, Undo, link_line,
+};
 pub use traits::{
     AnswerStream, ChatModel, Engine, EngineError, EngineEvent, McpServerSpec, ModelEndpoint,
     ModelError, ModelServer, PermissionStore, PluginEngineSpec, PluginNoticeMessage, PluginStore,
@@ -120,4 +122,4 @@ pub use voice::{
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 25;
+pub const PROTOCOL_VERSION: u32 = 26;

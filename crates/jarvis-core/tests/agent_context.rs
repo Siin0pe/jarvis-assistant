@@ -32,6 +32,7 @@ fn message_tokens(message: &ChatMessage) -> usize {
             .map(|part| match part {
                 ToolContent::Text { text } => estimated(text),
                 ToolContent::Image { .. } => 2_048,
+                ToolContent::ResourceLink { uri, name, .. } => estimated(uri) + estimated(name),
             })
             .sum(),
         ChatMessage::Assistant { text, tool_calls } => {

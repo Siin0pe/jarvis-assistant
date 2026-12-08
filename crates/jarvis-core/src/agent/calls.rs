@@ -1,12 +1,13 @@
 //! Between the model and the protocol: the model's tool calls become checked
 //! protocol calls, and tool results become the text the model reads.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 
-use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{
     PluginId, RequestedToolCall, ToolCall, ToolCallId, ToolContent, ToolResult, TurnId,
 };
+use jarvis_protocol::{ToolOutcome, link_line};
 use serde_json::Value;
 
 /// Reads the model's tool calls during one turn, giving each a unique id.
@@ -94,12 +95,15 @@ pub(crate) fn refused_result(call_id: &ToolCallId, reason: &str) -> ToolResult {
 /// The text the model reads for a result. Images go separately, after the
 /// tool messages: chat tool messages carry text only.
 pub(crate) fn result_text(result: &ToolResult) -> String {
-    let text: Vec<&str> = result
+    let text: Vec<Cow<'_, str>> = result
         .content
         .iter()
         .filter_map(|part| match part {
-            ToolContent::Text { text } => Some(text.as_str()),
+            ToolContent::Text { text } => Some(Cow::Borrowed(text.as_str())),
             ToolContent::Image { .. } => None,
+            ToolContent::ResourceLink {
+                uri, name, title, ..
+            } => Some(Cow::Owned(link_line(uri, name, title.as_deref()))),
         })
         .collect();
     let has_image = result
@@ -122,6 +126,19 @@ mod tests {
     use proptest::prelude::*;
 
     use super::*;
+
+    #[test]
+    fn the_model_reads_a_link_as_its_title_and_address() {
+        let mut result = text_result(&ToolCallId::new("c1"), "lu".to_owned());
+        result.content.push(ToolContent::ResourceLink {
+            uri: "https://jestjs.io/docs".to_owned(),
+            name: "docs".to_owned(),
+            title: Some("Délais".to_owned()),
+            description: Some("not sent".to_owned()),
+            mime_type: None,
+        });
+        assert_eq!(result_text(&result), "lu\nDélais <https://jestjs.io/docs>");
+    }
 
     fn requested(name: &str, arguments: &str) -> RequestedToolCall {
         RequestedToolCall {

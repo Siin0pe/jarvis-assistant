@@ -49,7 +49,7 @@ pub(crate) fn call_params(
 }
 
 /// The result the model reads. Content the protocol has no place for
-/// (audio, resources) is named, not dropped silently. Structured content
+/// (audio, embedded resources) is named, not dropped silently. Structured content
 /// alone is given as its JSON: MCP asks a server to repeat it as text, and
 /// one that did not would otherwise answer nothing.
 pub(crate) fn tool_result(call_id: &ToolCallId, result: CallToolResult) -> ToolResult {
@@ -64,7 +64,15 @@ pub(crate) fn tool_result(call_id: &ToolCallId, result: CallToolResult) -> ToolR
             },
             ContentBlock::Audio(_) => unsupported("audio"),
             ContentBlock::Resource(_) => unsupported("an embedded resource"),
-            ContentBlock::ResourceLink(_) => unsupported("a resource link"),
+            // Kept for the HUD's sources (JAR-170); the size, icons and
+            // metadata are not.
+            ContentBlock::ResourceLink(link) => ToolContent::ResourceLink {
+                uri: link.uri,
+                name: link.name,
+                title: link.title,
+                description: link.description,
+                mime_type: link.mime_type,
+            },
             // A kind a later MCP revision adds (`ContentBlock` is non-exhaustive).
             _ => unsupported("content of an unknown kind"),
         })
@@ -168,6 +176,30 @@ mod tests {
         );
         assert!(
             matches!(&converted.content[2], ToolContent::Text { text } if text.contains("audio"))
+        );
+    }
+
+    #[test]
+    fn a_resource_link_is_kept() {
+        let result: CallToolResult = serde_json::from_value(json!({
+            "content": [{
+                "type": "resource_link",
+                "uri": "https://jestjs.io/docs",
+                "name": "docs",
+                "title": "Délais",
+                "size": 12,
+            }]
+        }))
+        .unwrap();
+        assert_eq!(
+            tool_result(&ToolCallId::new("c1"), result).content,
+            [ToolContent::ResourceLink {
+                uri: "https://jestjs.io/docs".to_owned(),
+                name: "docs".to_owned(),
+                title: Some("Délais".to_owned()),
+                description: None,
+                mime_type: None,
+            }]
         );
     }
 
