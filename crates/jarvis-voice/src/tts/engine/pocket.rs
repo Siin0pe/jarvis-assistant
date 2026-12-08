@@ -58,26 +58,30 @@ impl Precision {
     /// int8 where the build and the processor run xn's kernels (x86-64:
     /// AVX2 and FMA; aarch64: NEON, always there), f32 otherwise (ADR-0042).
     pub(crate) fn for_this_machine() -> Self {
-        #[cfg(target_arch = "x86_64")]
-        {
-            if crate::kernels::int8_kernels_usable(
-                cfg!(target_feature = "avx2"),
-                crate::kernels::CpuFeatures::detect(),
-            ) {
-                Self::Int8
-            } else {
-                Self::F32
-            }
-        }
-        #[cfg(target_arch = "aarch64")]
-        {
+        if int8_kernels_here() {
             Self::Int8
-        }
-        #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
-        {
+        } else {
             Self::F32
         }
     }
+}
+
+#[cfg(target_arch = "x86_64")]
+fn int8_kernels_here() -> bool {
+    crate::kernels::int8_kernels_usable(
+        cfg!(target_feature = "avx2"),
+        crate::kernels::CpuFeatures::detect(),
+    )
+}
+
+#[cfg(target_arch = "aarch64")]
+fn int8_kernels_here() -> bool {
+    true
+}
+
+#[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
+fn int8_kernels_here() -> bool {
+    false
 }
 
 pub(super) struct PocketLoader {
