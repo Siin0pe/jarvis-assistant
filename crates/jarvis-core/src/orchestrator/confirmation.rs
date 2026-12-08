@@ -59,3 +59,54 @@ impl Confirmation {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_confirmation_is_written_in_the_users_language() {
+        for (confirmation, french, english) in [
+            (Confirmation::Paused, "Je me mets en pause.", "Pausing."),
+            (Confirmation::Goodbye, "Au revoir.", "Goodbye."),
+            (
+                Confirmation::NothingSaid,
+                "Je n'ai encore rien répondu.",
+                "I haven't answered anything yet.",
+            ),
+            (
+                Confirmation::StillAnswering,
+                "Je n'ai pas fini de répondre.",
+                "I'm not done answering yet.",
+            ),
+            (
+                Confirmation::OnScreen,
+                "Cette étape suit un contenu venu de l'extérieur : confirme-la à l'écran.",
+                "This step follows content from outside: please confirm it on screen.",
+            ),
+            (
+                Confirmation::NoCardOpen,
+                "Aucune question n'attend de réponse : je continue.",
+                "No question is waiting for an answer: I'm carrying on.",
+            ),
+            (
+                Confirmation::NewConversation,
+                "Nouvelle conversation.",
+                "New conversation.",
+            ),
+            (
+                Confirmation::VoiceOff,
+                "Ma voix est coupée : je réponds par écrit.",
+                "My voice is off: I'll answer in writing.",
+            ),
+            (
+                Confirmation::VoiceOn,
+                "Ma voix est rallumée.",
+                "My voice is back on.",
+            ),
+        ] {
+            assert_eq!(confirmation.text(Lang::Fr), french, "{confirmation:?}");
+            assert_eq!(confirmation.text(Lang::En), english, "{confirmation:?}");
+        }
+    }
+}

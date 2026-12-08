@@ -162,4 +162,31 @@ mod tests {
         assert_eq!(shown.value, None);
         assert_eq!(shown.always, AlwaysOffer::Never);
     }
+
+    #[test]
+    fn a_second_path_shows_the_folder_the_call_acts_in() {
+        let mv = call(
+            "files.move",
+            json!({ "from": "/home/me/a.txt", "to": "/home/me/done/a.txt" }),
+        );
+        let policy = policy(None, &["/from", "/to"], Some("/from"));
+        let shown = shown(&mv, &policy, true, None);
+        assert_eq!(shown.value.as_deref(), Some("/home/me/a.txt"));
+        assert_eq!(shown.folder.as_deref(), Some("/home/me/done/a.txt"));
+        // A tool asked only by the mode is kept whole, not by one path.
+        assert_eq!(shown.always, AlwaysOffer::Tool);
+    }
+
+    #[test]
+    fn a_confirmed_tool_shows_the_value_that_makes_it_ask() {
+        let invite = call("agenda.create", json!({ "with": "paul@example.org" }));
+        let policy = ToolPolicy {
+            confirm_when: Some("/with".to_owned()),
+            ..policy(Some(PermissionReason::Invite), &[], None)
+        };
+        let shown = shown(&invite, &policy, true, Some(PermissionReason::Invite));
+        assert_eq!(shown.value.as_deref(), Some("paul@example.org"));
+        assert_eq!(shown.folder, None);
+        assert_eq!(shown.always, AlwaysOffer::Value);
+    }
 }

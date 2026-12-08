@@ -72,6 +72,17 @@ mod tests {
     }
 
     #[test]
+    fn once_given_up_every_later_crash_gives_up_too() {
+        let now = Instant::now();
+        let mut restarts = Restarts::default();
+        for attempt in 1..=RESTARTS {
+            assert_eq!(restarts.crashed(now), AfterCrash::Restart(attempt));
+        }
+        assert_eq!(restarts.crashed(now), AfterCrash::GiveUp);
+        assert_eq!(restarts.crashed(now), AfterCrash::GiveUp);
+    }
+
+    #[test]
     fn running_calm_long_forgets_the_crashes() {
         let now = Instant::now();
         let mut restarts = Restarts::default();

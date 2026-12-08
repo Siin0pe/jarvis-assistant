@@ -48,3 +48,20 @@ fn theme_not_recorded(lang: Lang) -> String {
         Lang::En => "The theme applies, but I could not save it.".to_owned(),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_theme_that_cannot_be_saved_says_so_in_the_users_language() {
+        assert_eq!(
+            theme_not_recorded(Lang::Fr),
+            "Le thème est appliqué, mais je n'ai pas pu l'enregistrer."
+        );
+        assert_eq!(
+            theme_not_recorded(Lang::En),
+            "The theme applies, but I could not save it."
+        );
+    }
+}

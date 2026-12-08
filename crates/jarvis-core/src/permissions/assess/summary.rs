@@ -42,4 +42,19 @@ mod tests {
         assert_eq!(fill("{/absent}!", &arguments), "!");
         assert_eq!(fill("no brace {", &arguments), "no brace {");
     }
+
+    #[test]
+    fn writes_a_boolean_object_or_null_as_json() {
+        let arguments = json!({ "b": true, "o": { "a": 1 }, "z": null });
+        assert_eq!(fill("{/b} {/o} {/z}", &arguments), "true {\"a\":1} null");
+    }
+
+    #[test]
+    fn fills_each_placeholder_in_its_place() {
+        let arguments = json!({ "x": "un" });
+        assert_eq!(fill("{/x} puis {/x}", &arguments), "un puis un");
+        assert_eq!(fill("", &arguments), "");
+        // A brace never closed stays as it was written.
+        assert_eq!(fill("début {/x", &arguments), "début {/x");
+    }
 }

@@ -148,6 +148,27 @@ async fn status_reads_the_states_the_bus_carried() {
 }
 
 #[tokio::test]
+async fn status_reads_the_theme_recorded_before_any_event_and_a_voice_that_is_off() {
+    let s = setup(Vec::new(), FakeTools::new(&[]), false);
+    let board = StatusBoard::new(
+        EventBus::with_theme(mail_theme()),
+        Arc::clone(&s.orchestrator),
+        Arc::new(FakeCards::default()),
+    );
+
+    let status = board.status();
+    assert!(!status.voice_output, "the setting says the voice is off");
+    assert_eq!(
+        status.theme,
+        mail_theme(),
+        "the theme recorded for a restart"
+    );
+    // The model's health belongs to the orchestrator, never to a state the
+    // bus carries.
+    assert_eq!(status.model, ModelHealth::Stopped);
+}
+
+#[tokio::test]
 async fn notice_dismiss_closes_the_notice_for_every_client() {
     let s = setup(vec![says(&["ok"])], FakeTools::new(&[]), false);
     let bus = EventBus::new();

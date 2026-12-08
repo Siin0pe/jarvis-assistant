@@ -231,4 +231,43 @@ mod tests {
         relay.apply(PluginId::new("jarvis.mail"), notice(&"é".repeat(300), None));
         assert!(matches!(next(&mut events), Event::Notice { .. }));
     }
+
+    #[test]
+    fn three_buttons_fit_and_two_untagged_notices_both_show() {
+        let bus = EventBus::new();
+        let mut events = bus.subscribe();
+        let relay = relay(&bus);
+        let button = NoticeAction {
+            label: "Ok".to_owned(),
+            tool: "mail.read".to_owned(),
+            arguments: json!({}),
+        };
+        let furnished = PluginNoticeMessage::Show(PluginNotice {
+            level: NoticeLevel::Info,
+            text: "x".to_owned(),
+            spoken: false,
+            actions: vec![button; ACTIONS],
+            tag: None,
+        });
+        relay.apply(PluginId::new("jarvis.mail"), furnished);
+        let Event::Notice { notice: first } = next(&mut events) else {
+            panic!("no notice");
+        };
+        relay.apply(PluginId::new("jarvis.mail"), notice("second", None));
+        let Event::Notice { notice: second } = next(&mut events) else {
+            panic!("no second notice");
+        };
+        // Untagged: neither replaces the other.
+        assert_ne!(first.id, second.id);
+        assert_eq!(events.try_recv().unwrap_err(), TryRecvError::Empty);
+    }
+
+    #[tokio::test]
+    async fn the_relay_ends_when_no_plugin_can_send_any_more() {
+        let bus = EventBus::new();
+        let (send, received) = mpsc::channel(1);
+        let task = tokio::spawn(relay(&bus).run(received));
+        drop(send);
+        task.await.unwrap();
+    }
 }

@@ -58,7 +58,7 @@ impl Current {
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::NoticeLevel;
+    use jarvis_protocol::{InstallPhase, ModelInstall, NoticeLevel, VoiceHealth};
 
     use super::*;
 
@@ -96,5 +96,57 @@ mod tests {
             id: NoticeId::new("a"),
         });
         assert_eq!(current.notices, []);
+    }
+
+    #[test]
+    fn applies_every_state_event_it_carries() {
+        let mut current = Current::default();
+        current.apply(&Event::VoiceHealth {
+            health: VoiceHealth::NoDevice,
+        });
+        assert_eq!(current.voice, Some(VoiceHealth::NoDevice));
+
+        let theme = Theme {
+            plugin_id: None,
+            appearance: jarvis_protocol::Appearance::Light,
+        };
+        current.apply(&Event::ThemeChanged {
+            theme: theme.clone(),
+        });
+        assert_eq!(current.theme, theme);
+        assert_eq!(
+            Current::default().theme,
+            Theme::default(),
+            "dark until a change"
+        );
+
+        current.apply(&Event::UpdateState {
+            state: jarvis_protocol::UpdateState::Checking,
+        });
+        assert_eq!(current.update, Some(jarvis_protocol::UpdateState::Checking));
+
+        current.apply(&Event::SpeechState { speaking: true });
+        assert!(current.speaking);
+        current.apply(&Event::SpeechState { speaking: false });
+        assert!(!current.speaking);
+
+        let install = ModelInstall::new(InstallPhase::Ready, Vec::new());
+        current.apply(&Event::ModelsState {
+            install: install.clone(),
+        });
+        assert_eq!(current.models, Some(install));
+    }
+
+    #[test]
+    fn another_event_changes_nothing() {
+        let mut current = Current::default();
+        let before = current.clone();
+        current.apply(&Event::TurnDelta {
+            text: "Bonjour".to_owned(),
+        });
+        current.apply(&Event::VoiceOutput { enabled: false });
+        assert_eq!(current, before);
+        assert_eq!(current.notices.len(), 0);
+        assert!(current.voice.is_none() && current.update.is_none() && current.models.is_none());
     }
 }

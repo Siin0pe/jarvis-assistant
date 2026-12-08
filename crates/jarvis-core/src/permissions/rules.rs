@@ -378,4 +378,73 @@ mod tests {
         };
         assert_eq!(always_allow(&command, &run), None);
     }
+
+    #[test]
+    fn a_pattern_rule_matches_only_a_string_argument() {
+        let rules = [rule(
+            "files.delete",
+            Some("/path"),
+            Some("/home/me/*"),
+            Decision::Allow,
+        )];
+        let number = call("files.delete", json!({ "path": 3 }));
+        let array = call("files.delete", json!({ "path": ["/home/me/a.txt"] }));
+        assert_eq!(effect(&rules, &number), None);
+        assert_eq!(effect(&rules, &array), None);
+    }
+
+    #[test]
+    fn a_rule_reads_an_argument_inside_an_array() {
+        let rules = [rule(
+            "files.delete",
+            Some("/paths/0"),
+            Some("/home/me/*"),
+            Decision::Allow,
+        )];
+        let inside = call(
+            "files.delete",
+            json!({ "paths": ["/home/me/a.txt", "/other"] }),
+        );
+        assert_eq!(effect(&rules, &inside), Some(Decision::Allow));
+    }
+
+    #[test]
+    fn always_allow_falls_back_on_what_makes_the_tool_ask() {
+        let invite = call(
+            "agenda.create",
+            json!({ "title": "réunion", "with": "paul@example.org" }),
+        );
+        let create = ToolPolicy {
+            confirm: Some(PermissionReason::Invite),
+            confirm_when: Some("/with".to_owned()),
+            ..policy(Some(PermissionReason::Invite), &[])
+        };
+        let added = always_allow(&invite, &create).unwrap();
+        assert_eq!(added.argument.as_deref(), Some("/with"));
+        assert_eq!(added.pattern.as_deref(), Some("paul@example.org"));
+    }
+
+    #[test]
+    fn a_confirmed_tool_with_no_value_to_keep_is_kept_once() {
+        let invite = call("agenda.create", json!({ "title": "réunion" }));
+        let create = ToolPolicy {
+            confirm: Some(PermissionReason::Invite),
+            confirm_when: Some("/with".to_owned()),
+            ..policy(Some(PermissionReason::Invite), &[])
+        };
+        assert_eq!(always_allow(&invite, &create), None);
+    }
+
+    #[test]
+    fn always_allow_keeps_one_setting_never_the_whole_settings_tool() {
+        let mut change = call("settings.set", json!({ "key": "theme", "value": "light" }));
+        change.plugin_id = PluginId::new(jarvis_protocol::CORE_PLUGIN);
+        let added = always_allow(
+            &change,
+            &crate::permissions::assess::core_policy("settings.set"),
+        )
+        .unwrap();
+        assert_eq!(added.argument.as_deref(), Some("/key"));
+        assert_eq!(added.pattern.as_deref(), Some("theme"));
+    }
 }

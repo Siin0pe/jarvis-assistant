@@ -253,3 +253,45 @@ mod texts {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn id(name: &str) -> ModelProfileId {
+        ModelProfileId::new(name)
+    }
+
+    #[test]
+    fn each_notice_is_written_in_the_answers_language() {
+        for (lang, stayed, neither, not_recorded, broken) in [
+            (
+                Lang::Fr,
+                "Le modèle « light » n'a pas pu démarrer, je reste sur le modèle « standard ».",
+                "Le modèle « light » n'a pas pu démarrer, et le modèle « standard » non plus.",
+                "Je suis passé au modèle « light », mais je n'ai pas pu enregistrer ce choix.",
+                "Le changement de modèle a échoué.",
+            ),
+            (
+                Lang::En,
+                "The model “light” could not start, I am staying on “standard”.",
+                "Neither the model “light” nor “standard” could start.",
+                "I switched to the model “light”, but could not save this choice.",
+                "The model switch failed.",
+            ),
+        ] {
+            assert_eq!(
+                texts::stayed(lang, &id("light"), &id("standard")),
+                stayed,
+                "{lang:?}"
+            );
+            assert_eq!(
+                texts::neither(lang, &id("light"), &id("standard")),
+                neither,
+                "{lang:?}"
+            );
+            assert_eq!(texts::not_recorded(lang, &id("light")), not_recorded);
+            assert_eq!(texts::broken(lang), broken, "{lang:?}");
+        }
+    }
+}

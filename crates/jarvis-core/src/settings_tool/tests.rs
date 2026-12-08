@@ -1,4 +1,7 @@
-use jarvis_protocol::{PluginId, ToolCallId};
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use async_trait::async_trait;
+use jarvis_protocol::{PluginId, ToolCallId, TurnId};
 use serde_json::{Value, json};
 
 use super::*;
@@ -12,6 +15,40 @@ fn set(arguments: Value) -> ToolCall {
         decision: None,
         summary: None,
     }
+}
+
+fn get(arguments: Value) -> ToolCall {
+    ToolCall {
+        tool: SETTINGS_GET.to_owned(),
+        ..set(arguments)
+    }
+}
+
+#[derive(Default)]
+struct FakeControl {
+    reads: AtomicUsize,
+    applies: AtomicUsize,
+}
+
+#[async_trait]
+impl SettingsControl for FakeControl {
+    async fn read(&self) -> String {
+        self.reads.fetch_add(1, Ordering::SeqCst);
+        "ok".to_owned()
+    }
+
+    async fn apply(self: Arc<Self>, _turn_id: TurnId, _change: Change) -> Result<String, String> {
+        self.applies.fetch_add(1, Ordering::SeqCst);
+        Ok("done".to_owned())
+    }
+}
+
+fn bound() -> (SettingsLink, Arc<FakeControl>) {
+    let link = SettingsLink::default();
+    let control = Arc::new(FakeControl::default());
+    let as_dyn: Arc<dyn SettingsControl> = control.clone();
+    link.bind(Arc::downgrade(&as_dyn));
+    (link, control)
 }
 
 /// A new field of `CoreSettings` is not the model's to change until someone
@@ -127,4 +164,102 @@ fn a_plugins_tool_of_the_same_name_is_not_the_cores() {
     other.plugin_id = PluginId::new("jarvis.files");
     assert!(!is_settings_tool(&other));
     assert_eq!(needs_card(&other), Ok(false));
+}
+
+fn with_tool(mut call: ToolCall, tool: &str) -> ToolCall {
+    call.tool = tool.to_owned();
+    call
+}
+
+#[test]
+fn only_the_cores_two_tools_are_the_settings_tools() {
+    assert!(is_settings_tool(&get(json!({}))));
+    assert!(is_settings_tool(&set(
+        json!({ "key": "theme", "value": "light" })
+    )));
+    assert!(!is_settings_tool(&with_tool(set(json!({})), "ui.show")));
+}
+
+#[test]
+fn with_core_leaves_a_pointer_it_cannot_place_unchanged() {
+    let settings = CoreSettings::default();
+    // No slash: not a field of the document.
+    assert_eq!(
+        with_core(&settings, "language", &json!("en")).unwrap(),
+        settings
+    );
+    // A field below a scalar: nothing to insert into.
+    assert_eq!(
+        with_core(&settings, "/language/name", &json!("en")).unwrap(),
+        settings
+    );
+    // A value of the wrong type is refused, never defaulted.
+    assert!(with_core(&settings, "/thinking", &json!("yes")).is_err());
+}
+
+#[tokio::test]
+async fn a_link_binds_once_and_runs_through_the_first_answerer() {
+    let link = SettingsLink::default();
+    assert!(!link.is_bound());
+    let first = Arc::new(FakeControl::default());
+    let second = Arc::new(FakeControl::default());
+    let first_dyn: Arc<dyn SettingsControl> = first.clone();
+    link.bind(Arc::downgrade(&first_dyn));
+    let second_dyn: Arc<dyn SettingsControl> = second.clone();
+    link.bind(Arc::downgrade(&second_dyn));
+    assert!(link.is_bound());
+
+    let turn = TurnId::new("t1");
+    assert_eq!(
+        run(&link, &turn, &get(json!({}))).await,
+        Ok("ok".to_owned())
+    );
+    assert_eq!(first.reads.load(Ordering::SeqCst), 1);
+    assert_eq!(
+        second.reads.load(Ordering::SeqCst),
+        0,
+        "the first binding stays"
+    );
+}
+
+#[tokio::test]
+async fn run_refuses_when_nothing_answers_the_settings_tools() {
+    let link = SettingsLink::default();
+    assert_eq!(
+        run(&link, &TurnId::new("t1"), &get(json!({}))).await,
+        Err("the settings cannot be reached".to_owned())
+    );
+}
+
+#[tokio::test]
+async fn run_reads_no_argument_and_checks_a_change_before_applying_it() {
+    let (link, control) = bound();
+    let turn = TurnId::new("t1");
+    let err = run(&link, &turn, &get(json!({ "view": "orb" })))
+        .await
+        .unwrap_err();
+    assert!(err.starts_with("settings.get takes no argument: "), "{err}");
+
+    let err = run(
+        &link,
+        &turn,
+        &set(json!({ "key": "validation", "value": "off" })),
+    )
+    .await
+    .unwrap_err();
+    assert!(err.contains("only by the user"), "{err}");
+    assert_eq!(control.applies.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn run_applies_a_change_through_the_answerer() {
+    let (link, control) = bound();
+    let outcome = run(
+        &link,
+        &TurnId::new("t1"),
+        &set(json!({ "key": "theme", "value": "light" })),
+    )
+    .await;
+    assert_eq!(outcome, Ok("done".to_owned()));
+    assert_eq!(control.applies.load(Ordering::SeqCst), 1);
 }

@@ -19,8 +19,8 @@ use std::time::Duration;
 use fakes::{Answer, FakeTools, profile, says, text};
 use jarvis_protocol::mock::MockModelServer;
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Event, HudScreen, HudView, ModelProfileId, ModelServer,
-    NoticeLevel, TurnId, TurnStatus,
+    Command, CommandError, CommandOutcome, Event, HudScreen, HudView, ModelHealth, ModelProfileId,
+    ModelServer, NoticeLevel, TurnId, TurnStatus,
 };
 use support::{FakeProfiles, ask, next, setup, until_ended};
 
@@ -65,6 +65,57 @@ async fn turn_submit_is_refused_while_the_model_is_not_ready() {
         .await
         .unwrap();
     assert!(matches!(outcome, CommandOutcome::TurnStarted { .. }));
+}
+
+#[tokio::test]
+async fn turn_submit_is_refused_for_every_model_that_cannot_answer() {
+    let mut s = setup(vec![says(&["ok"])], FakeTools::new(&[]), false);
+    let server = MockModelServer::default();
+    let _relay = s.orchestrator.relay_model_health(&server);
+    next(&mut s.events).await; // model.health: stopped
+
+    for health in [
+        ModelHealth::Starting,
+        ModelHealth::Downloading {
+            file: "model.gguf".into(),
+            done_bytes: 1,
+            total_bytes: Some(2),
+        },
+        ModelHealth::Down {
+            reason: "crashed".into(),
+        },
+        ModelHealth::Stopped,
+    ] {
+        server.set_health(health.clone());
+        assert_eq!(
+            next(&mut s.events).await.event,
+            Event::ModelHealth { health }
+        );
+        assert_eq!(
+            s.orchestrator
+                .try_handle(Command::TurnSubmit { text: "x".into() })
+                .await
+                .unwrap(),
+            CommandOutcome::Rejected {
+                error: CommandError::ModelUnavailable
+            }
+        );
+    }
+
+    // A degraded model still answers.
+    server.set_health(ModelHealth::Degraded {
+        reason: "slow".into(),
+    });
+    next(&mut s.events).await;
+    let outcome = s
+        .orchestrator
+        .try_handle(Command::TurnSubmit { text: "x".into() })
+        .await
+        .unwrap();
+    let CommandOutcome::TurnStarted { turn_id } = outcome else {
+        panic!("{outcome:?}");
+    };
+    until_ended(&mut s.events, &turn_id).await;
 }
 
 #[tokio::test]

@@ -285,6 +285,45 @@ mod tests {
     }
 
     #[test]
+    fn lists_the_skills_by_name_with_their_one_line_summary() {
+        let skills = [
+            SkillEntry {
+                name: "mails".to_owned(),
+                summary: "Écrire un mail à un contact.".to_owned(),
+            },
+            SkillEntry {
+                name: "notes".to_owned(),
+                summary: "Prendre des notes.".to_owned(),
+            },
+        ];
+        let prompt = system_prompt(&context(), &skills, &[]).unwrap();
+        assert!(
+            prompt.contains(
+                "Skills: call load_skill with a skill's name to read it before following it.\n"
+            ),
+            "{prompt}"
+        );
+        assert!(
+            prompt.contains("- mails: Écrire un mail à un contact.\n- notes: Prendre des notes.\n"),
+            "{prompt}"
+        );
+    }
+
+    #[test]
+    fn the_applications_context_follows_the_prompt() {
+        let mut context = context();
+        context.extra_context = vec![
+            "Le presse-papiers contient une adresse.".to_owned(),
+            "L'agenda est vide.".to_owned(),
+        ];
+        let prompt = system_prompt(&context, &[], &[]).unwrap();
+        assert!(
+            prompt.ends_with("Le presse-papiers contient une adresse.\nL'agenda est vide.\n"),
+            "{prompt}"
+        );
+    }
+
+    #[test]
     fn lists_the_recalled_requests_as_context_only() {
         let item = |content: &str| MemoryItem {
             id: jarvis_protocol::MemoryId::new(content),
@@ -343,5 +382,92 @@ mod tests {
             err.starts_with("unknown time zone \"Mars/Olympus\""),
             "{err}"
         );
+    }
+
+    fn past(input: UserInput, output: &str) -> Vec<ChatMessage> {
+        past_turn(&Turn {
+            input,
+            output: output.to_owned(),
+            ..context().turn
+        })
+    }
+
+    #[test]
+    fn a_past_notice_is_an_answer_alone() {
+        let messages = past(
+            UserInput::Notice {
+                plugin_id: None,
+                text: "rappel".to_owned(),
+            },
+            "ignored",
+        );
+        assert_eq!(
+            messages,
+            [assistant("rappel")],
+            "a notice was said by Jarvis itself"
+        );
+    }
+
+    #[test]
+    fn a_past_turn_without_an_answer_is_only_its_request() {
+        assert_eq!(
+            past(
+                UserInput::Text {
+                    text: "Bonjour".to_owned()
+                },
+                ""
+            ),
+            [user("Bonjour")]
+        );
+    }
+
+    #[test]
+    fn a_past_turn_with_an_answer_reads_both() {
+        let messages = past(
+            UserInput::Voice {
+                text: "Quelle heure ?".to_owned(),
+                lang: Lang::Fr,
+            },
+            "Neuf heures.",
+        );
+        assert_eq!(
+            messages,
+            [user("Quelle heure ?"), assistant("Neuf heures.")]
+        );
+    }
+
+    #[test]
+    fn input_text_reads_every_kind_of_request() {
+        for (input, text) in [
+            (
+                UserInput::Text {
+                    text: "a".to_owned(),
+                },
+                "a",
+            ),
+            (
+                UserInput::Voice {
+                    text: "b".to_owned(),
+                    lang: Lang::Fr,
+                },
+                "b",
+            ),
+            (
+                UserInput::Action {
+                    text: "c".to_owned(),
+                    plugin_id: jarvis_protocol::PluginId::new("jarvis.mail"),
+                },
+                "c",
+            ),
+            (
+                UserInput::Notice {
+                    plugin_id: None,
+                    text: "d".to_owned(),
+                },
+                "d",
+            ),
+        ] {
+            assert_eq!(input_text(&input), text);
+        }
     }
 }

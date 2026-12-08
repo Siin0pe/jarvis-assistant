@@ -161,6 +161,12 @@ mod tests {
     }
 
     #[test]
+    fn a_folder_itself_is_inside_but_its_parent_is_not() {
+        assert_eq!(place("/real/secret"), Place::Protected);
+        assert_eq!(place("/real"), Place::Elsewhere);
+    }
+
+    #[test]
     fn a_forbidden_folder_wins_over_a_protected_folder_that_holds_it() {
         assert_eq!(place("/real/secret/Vault/key"), Place::Forbidden);
         assert_eq!(place("/real/secret/other"), Place::Protected);
