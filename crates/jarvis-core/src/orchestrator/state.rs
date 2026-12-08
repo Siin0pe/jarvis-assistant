@@ -282,6 +282,11 @@ impl Shared {
         self.session.turn(turn_id).is_some()
     }
 
+    /// Now, in milliseconds since the Unix epoch: the injected clock's.
+    pub(super) fn now_ms(&self) -> u64 {
+        self.clock.now_ms()
+    }
+
     /// Ends the turn with its status and latency, and records it. A turn
     /// that is not this session's or has ended already is a bug (a session
     /// closes only once its turn ended): logged, and not recorded.

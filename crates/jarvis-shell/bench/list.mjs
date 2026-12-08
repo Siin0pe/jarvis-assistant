@@ -40,7 +40,7 @@ export const GIF_START_WIDTH = 720;
  * @property {number} t Demo time of the still capture, in ms (`&t=`).
  * @property {Record<string, string>} [query] More demo parameters, such as a demo page's `fixture`.
  * @property {string[]} [flags] Demo switches added to the address, such as
- *   `sources` (`&sources`).
+ *   `state` (`&state`).
  * @property {{ width: number, height: number }} [viewport] Window size.
  * @property {Crop} [mockup] The mockup region this capture is compared with.
  * @property {Animation} [animation] Frames to assemble into a GIF.
@@ -80,7 +80,7 @@ export function checkList(list) {
     }
     if (entry.flags !== undefined) {
       if (!Array.isArray(entry.flags) || !entry.flags.every((/** @type {unknown} */ f) => typeof f === "string" && /^[a-z]+$/.test(f))) {
-        fail("flags must be lowercase words such as sources");
+        fail("flags must be lowercase words such as state");
       }
     }
     if (entry.viewport !== undefined) {

@@ -20,6 +20,7 @@ use crate::memory::Memory;
 use crate::sessions::SessionManager;
 use crate::settings_tool::ShortcutKeys;
 
+mod assistant_memory;
 mod assistant_settings;
 mod commands;
 mod config;
@@ -77,6 +78,10 @@ pub struct Orchestrator {
     /// Held while a setting or the theme is recorded: one record at a
     /// time, each of the value in use.
     settings_write: Arc<tokio::sync::Mutex<()>>,
+    /// Held by `voice.ptt` from a press or a release to its last voice
+    /// call: a quick tap must not let the release overtake the press,
+    /// which would leave the key held and the microphone in `Ptt`.
+    ptt: tokio::sync::Mutex<()>,
     /// The records spoken commands started, waited for at the end.
     records: TaskTracker,
     /// The profile the model last asked to switch to once its answer ends,
@@ -134,6 +139,7 @@ impl Orchestrator {
             running: tokio::sync::Mutex::new(None),
             hush: Mutex::new(CancellationToken::new()),
             settings_write: Arc::default(),
+            ptt: tokio::sync::Mutex::new(()),
             records: TaskTracker::new(),
             pending_profile: Mutex::new(profile_switch::PendingSwitch::default()),
             shortcut_keys: OnceLock::new(),

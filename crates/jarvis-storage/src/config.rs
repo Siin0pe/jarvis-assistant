@@ -128,10 +128,9 @@ pub(crate) fn parse_permissions(path: &Path, text: &str) -> Result<PermissionSet
     table
         .entry("forbiddenFolders")
         .or_insert_with(|| toml::Value::Array(Vec::new()));
-    table.try_into().map_err(|source| StorageError::TomlRead {
-        path: path.to_path_buf(),
-        source,
-    })
+    table
+        .try_into()
+        .map_err(|source| StorageError::toml_read(path, text, source))
 }
 
 fn read_toml<T: DeserializeOwned>(path: &Path) -> Result<Option<T>> {
@@ -142,10 +141,7 @@ fn read_toml<T: DeserializeOwned>(path: &Path) -> Result<Option<T>> {
 
 /// Parses `text`, the content of `path`.
 pub(crate) fn parse_toml<T: DeserializeOwned>(path: &Path, text: &str) -> Result<T> {
-    toml::from_str(text).map_err(|source| StorageError::TomlRead {
-        path: path.to_path_buf(),
-        source,
-    })
+    toml::from_str(text).map_err(|source| StorageError::toml_read(path, text, source))
 }
 
 /// The text of `path`; `None` when the file does not exist.

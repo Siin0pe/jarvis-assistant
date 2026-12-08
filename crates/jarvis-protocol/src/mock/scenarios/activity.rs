@@ -10,8 +10,8 @@ use crate::ids::{PlanId, ToolCallId};
 use crate::permission::{
     AlwaysOffer, Decision, PermissionReason, PermissionRequest, PlannedCall, ToolPlan, UserDecision,
 };
-use crate::tool::ToolCall;
 use crate::tool::ToolOutcome::{Done, Failed};
+use crate::tool::{ToolCall, ToolContent};
 use crate::turn::{LatencyStats, TurnStatus};
 
 use super::script::{tool_call, tool_result};
@@ -68,10 +68,7 @@ pub fn activity_turn() -> Vec<EventEnvelope> {
         },
     )
     .after(1, Event::TurnWorking)
-    .after(
-        400,
-        tool_result("call-a1", "Build 412 : 2 tests en échec.", Done),
-    )
+    .after(400, sourced_result())
     .after(
         5,
         Event::ToolCall {
@@ -118,6 +115,34 @@ pub fn activity_turn() -> Vec<EventEnvelope> {
     .after(3_000, Event::SpeechState { speaking: false })
     .after(10, ended())
     .done()
+}
+
+/// The build's result, with the pages read for it, the mockup's three.
+fn sourced_result() -> Event {
+    let pages = [
+        ("https://github.com/jarvis/ci", "Statut de la CI du projet"),
+        (
+            "https://jestjs.io/docs/troubleshooting",
+            "Délais de connexion dans Jest",
+        ),
+        (
+            "https://www.postgresql.org/docs/current/runtime-config-connection.html",
+            "Pool de connexions PostgreSQL",
+        ),
+    ];
+    let mut event = tool_result("call-a1", "Build 412 : 2 tests en échec.", Done);
+    if let Event::ToolResult { result } = &mut event {
+        result
+            .content
+            .extend(pages.map(|(uri, title)| ToolContent::ResourceLink {
+                uri: uri.into(),
+                name: title.into(),
+                title: Some(title.into()),
+                description: None,
+                mime_type: None,
+            }));
+    }
+    event
 }
 
 /// The card of `npm test`: a system command, asked every time.

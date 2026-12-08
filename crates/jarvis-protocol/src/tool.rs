@@ -110,6 +110,37 @@ pub enum ToolContent {
         /// Base64 data.
         data: String,
     },
+    /// A page or a file the tool read, MCP's `resource_link` (JAR-170): the
+    /// HUD lists the web pages as the answer's sources, the model reads the
+    /// title and the address as one line ([`link_line`]).
+    ResourceLink {
+        /// Where it is, for example `https://jestjs.io/docs/timeouts`.
+        uri: String,
+        /// Its name.
+        name: String,
+        /// Its title for a reader, preferred to `name`.
+        title: Option<String>,
+        /// What it is.
+        description: Option<String>,
+        /// MIME type, when known.
+        mime_type: Option<String>,
+    },
+}
+
+/// A [`ToolContent::ResourceLink`] as the model reads it: its title, else
+/// its name, and its address, on one line whatever the server wrote.
+#[must_use]
+pub fn link_line(uri: &str, name: &str, title: Option<&str>) -> String {
+    let one_line = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+    format!(
+        "{} <{}>",
+        one_line(
+            title
+                .filter(|title| !title.trim().is_empty())
+                .unwrap_or(name)
+        ),
+        one_line(uri)
+    )
 }
 
 /// Key of the MCP `_meta` field carrying the turn id on every `tools/call`,
@@ -137,6 +168,49 @@ mod tests {
                 "mimeType": "image/png",
                 "data": "AAA",
             })
+        );
+    }
+
+    #[test]
+    fn a_resource_link_is_written_as_mcp_writes_it() {
+        let link: ToolContent = serde_json::from_value(serde_json::json!({
+            "type": "resource_link",
+            "uri": "https://jestjs.io/docs",
+            "name": "docs",
+            "title": "Délais de connexion dans Jest",
+        }))
+        .unwrap();
+        assert_eq!(
+            serde_json::to_value(&link).unwrap(),
+            serde_json::json!({
+                "type": "resource_link",
+                "uri": "https://jestjs.io/docs",
+                "name": "docs",
+                "title": "Délais de connexion dans Jest",
+                "description": null,
+                "mimeType": null,
+            })
+        );
+        let unknown = serde_json::json!({
+            "type": "resource_link", "uri": "u", "name": "n", "size": 1,
+        });
+        assert!(serde_json::from_value::<ToolContent>(unknown).is_err());
+    }
+
+    #[test]
+    fn a_link_is_one_line_for_the_model() {
+        // A blank title is no title.
+        assert_eq!(
+            link_line("https://a.example/x", "x", Some(" ")),
+            "x <https://a.example/x>"
+        );
+        assert_eq!(
+            link_line("https://a.example/x", "x", Some("A\n\nTitle")),
+            "A Title <https://a.example/x>"
+        );
+        assert_eq!(
+            link_line("https://a.example/x", "x", None),
+            "x <https://a.example/x>"
         );
     }
 

@@ -3,6 +3,7 @@
 
 use jarvis_protocol::{Decision, PermissionReason, PermissionRule, ToolCall, ToolPolicy};
 
+use crate::memory_tool;
 use crate::settings_tool;
 
 /// The rule « always allow » adds for `call` (its arguments canonical).
@@ -14,9 +15,14 @@ use crate::settings_tool;
 /// and for a system command: the answer then counts once, never for the
 /// whole tool. For a tool asked only by the validation mode, the whole tool,
 /// except `settings.set`, which keeps one setting (JAR-192): « toujours »
-/// for the theme must not allow the microphone or the shortcuts.
+/// for the theme must not allow the microphone or the shortcuts. Nothing for
+/// `memory.remember` (JAR-177): each preference is the user's words, and a
+/// card asked after text from outside (ADR-0030) is asked again next time.
 pub(super) fn always_allow(call: &ToolCall, policy: &ToolPolicy) -> Option<PermissionRule> {
     if policy.confirm == Some(PermissionReason::SystemCommand) {
+        return None;
+    }
+    if memory_tool::is_remember(call) {
         return None;
     }
     if policy.confirm.is_none() && !settings_tool::is_set(call) {
@@ -68,6 +74,14 @@ mod tests {
 
     use super::*;
     use crate::permissions::rules::tests::{call, effect, policy};
+
+    #[test]
+    fn a_remembered_preference_is_never_allowed_for_good() {
+        let mut remember = call("memory.remember", json!({ "text": "sois bref" }));
+        remember.plugin_id = PluginId::new(jarvis_protocol::CORE_PLUGIN);
+        let policy = crate::permissions::assess::core_policy("memory.remember");
+        assert_eq!(always_allow(&remember, &policy), None);
+    }
 
     #[test]
     fn a_blank_value_is_never_kept_for_always() {

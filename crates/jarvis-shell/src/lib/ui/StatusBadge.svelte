@@ -27,6 +27,10 @@
     font-weight: var(--weight-regular);
   }
 
+  .error {
+    color: var(--color-danger);
+  }
+
   .working {
     display: inline-flex;
     align-items: center;

@@ -89,6 +89,47 @@
       "totalBytes": 933419129,
       "remainingMs": null,
       "error": null
-    }
+    },
+    "settings": {
+      "revision": 4,
+      "language": "fr",
+      "idleTimeoutMs": 8000,
+      "autoPauseMs": 60000,
+      "followUpMs": 20000,
+      "wakeWord": true,
+      "wakeThreshold": 50,
+      "inputDevice": null,
+      "voices": {},
+      "voiceOutput": true,
+      "echoCancellation": true,
+      "thinking": false,
+      "memory": true,
+      "quietHours": null,
+      "autoUpdateCheck": true,
+      "reducedMotion": false,
+      "showTelemetry": true,
+      "shortcuts": {
+        "wake": "Control+Space",
+        "pause": "Control+Shift+KeyP",
+        "stop": "Control+Shift+KeyS"
+      }
+    },
+    "shortcuts": [
+      {
+        "action": "wake",
+        "keys": "Control+Space",
+        "state": "active"
+      },
+      {
+        "action": "pause",
+        "keys": "Control+Shift+KeyP",
+        "state": "active"
+      },
+      {
+        "action": "stop",
+        "keys": "Control+Shift+KeyS",
+        "state": "active"
+      }
+    ]
   }
 }

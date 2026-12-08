@@ -19,10 +19,8 @@ import type { LookMode } from "./popups/screen/look";
 const numberWords = ["zéro", "une", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix"];
 
 /** The states a status badge names. */
-export type BadgeState = "active" | "ready" | "waiting" | "working";
+export type BadgeState = "active" | "ready" | "waiting" | "working" | "error";
 
-/** « Web, Écran et E-mails »: names joined as French joins them. */
-const namesList = new Intl.ListFormat("fr", { type: "conjunction" });
 /** How an action of a past turn ended (`history/turns.ts`). */
 export type ActionOutcome = "done" | "agreed" | "refused" | "notDone" | "pending";
 
@@ -38,6 +36,7 @@ export const texts = {
     ready: "Prêt",
     waiting: "En attente",
     working: "En cours",
+    error: "Erreur",
   } satisfies Record<BadgeState, string>,
   progress: {
     /** Read by a screen reader when the progress has no known end. */
@@ -45,14 +44,6 @@ export const texts = {
   },
   brand: {
     name: "JARVIS",
-    tagline: "Modèle local, rien ne quitte cet ordinateur",
-    /** The tagline while Jarvis does not know which plugins run. */
-    taglineUnknown: "Modèle local",
-    /** The tagline while plugins allowed to reach the Internet are on. */
-    taglineOnline: (names: string[]) =>
-      `Modèle local ; ${namesList.format(names)} ${
-        names.length > 1 ? "peuvent" : "peut"
-      } envoyer des données sur Internet`,
   },
   /** The model's state in the full screen's header (JAR-145). */
   modelState: {
@@ -67,10 +58,7 @@ export const texts = {
     label: "Télémétrie",
     cpu: "CPU",
     gpu: "GPU",
-    memory: "Mémoire graphique",
     speed: "Débit",
-    firstToken: "Premier token",
-    context: "Contexte",
     units: { gigabytes: "Go", tokensPerSecond: "tk/s", percent: "%" },
   },
   bridge: {
@@ -82,7 +70,9 @@ export const texts = {
     back: "Revenir à Jarvis",
     settings: "Réglages",
     history: "Historique",
-    /** The full screen's keyboard hint for Escape (mockup's footer). */
+    /** The full screen's help: the keys, behind a small corner button (JAR-221). */
+    help: "Aide",
+    /** The keyboard hint for Escape, in the help. */
     keys: "Échap pour réduire",
     /** The reduced window's button, read by a screen reader. */
     openFullscreen: "Ouvrir le plein écran",
@@ -136,8 +126,8 @@ export const texts = {
     refused: "Jarvis n'a pas pu prendre la demande.",
   },
   keys: {
-    /** Separates the hints of the footer. */
-    separator: " · ",
+    /** Held in the window to speak (JAR-168, the mockup's hint). */
+    ptt: "Maintiens Espace pour parler",
     /** Typing opens the field (window key, always there). */
     type: "Tape pour écrire",
     /** What each global shortcut does, after its keys. */
@@ -175,9 +165,63 @@ export const texts = {
     unreachable: "Jarvis ne répond pas : rien n'a changé.",
   },
   screens: {
-    onboarding: "Bienvenue",
     /** A screen whose content comes with a later ticket. */
     notYet: "Cet écran n'est pas encore disponible.",
+  },
+  onboarding: {
+    /** The first launch's heading and lead (mockup 04, top board). */
+    title: "Jarvis s'installe",
+    lead: "Il télécharge une seule fois ce qu'il faut pour comprendre, réfléchir et parler sur cet ordinateur. Ensuite, il fonctionne sans connexion.",
+    /** The progress bar's accessible name. */
+    download: "Téléchargement des modèles",
+    /** « 8,1 Go sur 13,4 Go »; each size already carries its unit. */
+    size: (done: string, total: string) => `${done} sur ${total}`,
+    /**
+     * The core's time left, in words: « environ 3 minutes ». Rounded to the
+     * minute past one, so a short wait reads as one; the core omits it until
+     * its speed is measured.
+     */
+    remaining: (ms: number) => {
+      if (ms < 60_000) {
+        const seconds = Math.max(1, Math.round(ms / 1_000));
+        return `environ ${seconds} seconde${seconds > 1 ? "s" : ""}`;
+      }
+      if (ms < 3_600_000) {
+        const minutes = Math.max(1, Math.round(ms / 60_000));
+        return `environ ${minutes} minute${minutes > 1 ? "s" : ""}`;
+      }
+      const hours = Math.floor(ms / 3_600_000);
+      const minutes = Math.round((ms % 3_600_000) / 60_000);
+      return minutes === 0 ? `environ ${hours} h` : `environ ${hours} h ${minutes}`;
+    },
+    /** Before the core has listed what is installed. */
+    checking: "Lecture des modèles…",
+    /** The whole run ended. */
+    done: "Terminé",
+    paused: "Téléchargement en pause",
+    resume: "Reprendre",
+    retry: "Réessayer",
+    /** The state line when a run ended with a failed model. */
+    stopped: "Le téléchargement s'est arrêté.",
+    /** The first launch's way out, once every model is ready. */
+    continue: "Continuer",
+    light: "Installer plutôt le modèle léger",
+    /** A command the core never received (the bridge is down). */
+    unreachable: "Jarvis ne répond pas : rien n'a changé.",
+    /** The models folder could not be read (a `failed` installation). */
+    installFailed: (reason: string) => `L'installation n'a pas pu être lue : ${reason}`,
+    /** One model's download failed. */
+    itemFailed: (reason: string) => `Échec du téléchargement : ${reason}`,
+    /** A resume or retry the core refused. */
+    retryRefused: (code: string) => `La reprise a été refusée (${code}).`,
+    parts: {
+      language: "Modèle de langage",
+      vision: "Partie vision du modèle (même Qwen3 8)",
+      listening: "Écoute et reconnaissance vocale",
+      voice: "Voix",
+      voiceFr: "Voix française",
+      voiceEn: "Voix anglaise",
+    },
   },
   popups: {
     /** The frame's close button, read by a screen reader (the glyph is ×). */
@@ -809,6 +853,7 @@ export const panelTexts = {
   sources: {
     title: "Recherche web",
     caption: (n: number) => (n === 1 ? "1 page lue pour cette réponse" : `${n} pages lues pour cette réponse`),
+    more: (n: number) => (n === 1 ? "1 autre page" : `${n} autres pages`),
   },
 } as const;
 /** « deux » to « dix », as the mockups write a count; digits past ten. */

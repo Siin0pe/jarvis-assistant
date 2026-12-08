@@ -5,7 +5,9 @@
 
 use std::collections::VecDeque;
 
-use jarvis_protocol::{Event, ModelInstall, Notice, NoticeId, Theme, UpdateState, VoiceHealth};
+use jarvis_protocol::{
+    Event, ModelInstall, Notice, NoticeId, ShortcutStatus, Theme, UpdateState, VoiceHealth,
+};
 
 /// Open notices kept: [`EVENTS_KEPT`](super::EVENTS_KEPT), the oldest
 /// dropped past it, so that notices nobody closes never grow the memory.
@@ -28,6 +30,8 @@ pub(crate) struct Current {
     /// `models.state`; `None` until the installation has read what is
     /// installed (JAR-37).
     pub(crate) models: Option<ModelInstall>,
+    /// `shortcuts.state`; empty until the shell registered them (JAR-233).
+    pub(crate) shortcuts: Vec<ShortcutStatus>,
 }
 
 impl Current {
@@ -46,6 +50,7 @@ impl Current {
             Event::NoticeClosed { id } => self.notices.retain(|notice| &notice.id != id),
             Event::SpeechState { speaking } => self.speaking = *speaking,
             Event::ModelsState { install } => self.models = Some(install.clone()),
+            Event::ShortcutsState { shortcuts } => self.shortcuts.clone_from(shortcuts),
             _ => {}
         }
     }
@@ -58,7 +63,9 @@ impl Current {
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::{InstallPhase, ModelInstall, NoticeLevel, VoiceHealth};
+    use jarvis_protocol::{
+        InstallPhase, ModelInstall, NoticeLevel, ShortcutAction, ShortcutState, VoiceHealth,
+    };
 
     use super::*;
 
@@ -135,6 +142,21 @@ mod tests {
             install: install.clone(),
         });
         assert_eq!(current.models, Some(install));
+
+        let shortcuts = vec![ShortcutStatus {
+            action: ShortcutAction::Wake,
+            keys: "Control+Space".to_owned(),
+            state: ShortcutState::Active,
+        }];
+        current.apply(&Event::ShortcutsState {
+            shortcuts: shortcuts.clone(),
+        });
+        assert_eq!(current.shortcuts, shortcuts);
+        assert_eq!(
+            Current::default().shortcuts,
+            [],
+            "empty until the shell registered them"
+        );
     }
 
     #[test]

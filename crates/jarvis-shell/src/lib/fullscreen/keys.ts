@@ -1,8 +1,8 @@
-// The full screen's keyboard hints (JAR-143): only keys that work. The
-// window's own keys (typing, Escape) always do; a global shortcut is named
-// only while `shortcuts.state` says it is active. Push to talk
-// (`voice.ptt`) is not handled by the core yet, so « Maintiens Espace pour
-// parler » of the mockup is not shown (JAR-168).
+// The full screen's keyboard hints (JAR-143): only keys that work. A
+// global shortcut is named only while `shortcuts.state` says it is active;
+// push to talk is held in the window, never a global shortcut (JAR-168).
+// They are listed in the help behind the header's « ? », never on the
+// screen itself (decided by the user, 2026-12-08, JAR-221).
 
 import type { ShortcutStatus } from "../protocol/ShortcutStatus";
 import { texts } from "../texts";
@@ -31,10 +31,31 @@ export function keyLabel(keys: string, system: KeySystem): string {
     .join("+");
 }
 
-/** The hints of the footer, in order: the active global shortcuts, then the window's keys. */
+/**
+ * Whether a key press is for a control that takes every key: a text field,
+ * a list, or editable content. The keyboard entry leaves its characters to
+ * them (JAR-143), push to talk its Space (JAR-168).
+ */
+export function takesKeys(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  return target.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])") !== null;
+}
+
+/**
+ * Whether a Space press is push to talk (JAR-168): alone (Ctrl+Space is the
+ * global shortcut that wakes Jarvis), and not on a control Space operates, a
+ * field, a button or what the keyboard scrolls.
+ */
+export function startsPushToTalk(event: Pick<KeyboardEvent, "key" | "ctrlKey" | "altKey" | "metaKey" | "target">): boolean {
+  if (event.key !== " " || event.ctrlKey || event.altKey || event.metaKey) return false;
+  if (takesKeys(event.target)) return false;
+  return !(event.target instanceof Element && event.target.closest("button, a[href], summary, [role='button'], [tabindex='0']"));
+}
+
+/** The hints of the help, in order: the active global shortcuts, then the window's keys. */
 export function keyHints(shortcuts: readonly ShortcutStatus[] | null, system: KeySystem): string[] {
   const global = (shortcuts ?? [])
     .filter((s) => s.state === "active")
     .map((s) => `${keyLabel(s.keys, system)} ${texts.keys.actions[s.action]}`);
-  return [...global, texts.keys.type, texts.nav.keys];
+  return [...global, texts.keys.ptt, texts.keys.type, texts.nav.keys];
 }

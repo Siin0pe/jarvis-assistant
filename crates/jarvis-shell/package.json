@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
-    "test": "vitest run && node --test src/lib/design/contrast.test.mjs",
+    "test": "vitest run && node --test src/lib/design/contrast.test.mjs src/lib/design/base.test.mjs",
     "tauri": "tauri",
     "screens": "node bench/screens.mjs",
     "screens:publish": "node bench/publish.mjs",

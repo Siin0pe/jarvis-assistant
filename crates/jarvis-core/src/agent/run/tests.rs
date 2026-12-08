@@ -19,34 +19,54 @@ fn names(specs: &[ToolSpec]) -> Vec<&str> {
 
 #[test]
 fn ui_show_is_always_offered_and_belongs_to_the_core() {
-    let (owners, specs) = tool_specs(Vec::new(), false, false);
+    let (owners, specs) = tool_specs(Vec::new(), false, false, false);
     assert_eq!(names(&specs), [UI_SHOW]);
     assert_eq!(owners.get(UI_SHOW), Some(&PluginId::new(CORE_PLUGIN)));
 }
 
 #[test]
 fn the_settings_tools_are_offered_only_when_something_answers_them() {
-    let (_, specs) = tool_specs(Vec::new(), false, true);
+    let (_, specs) = tool_specs(Vec::new(), false, true, false);
     let offered = names(&specs);
     for name in ["settings.get", "settings.set"] {
         assert!(offered.contains(&name), "{offered:?}");
     }
-    let (_, without) = tool_specs(Vec::new(), false, false);
+    let (_, without) = tool_specs(Vec::new(), false, false, false);
     assert!(!names(&without).contains(&"settings.get"), "{without:?}");
 }
 
 #[test]
+fn the_memory_tool_is_offered_only_when_something_answers_it() {
+    let (owners, specs) = tool_specs(Vec::new(), false, false, true);
+    assert!(names(&specs).contains(&crate::memory_tool::MEMORY_REMEMBER));
+    assert_eq!(
+        owners.get(crate::memory_tool::MEMORY_REMEMBER),
+        Some(&PluginId::new(CORE_PLUGIN))
+    );
+    let (_, without) = tool_specs(Vec::new(), false, false, false);
+    assert!(
+        !names(&without).contains(&crate::memory_tool::MEMORY_REMEMBER),
+        "{without:?}"
+    );
+}
+
+#[test]
 fn load_skill_is_offered_only_when_there_are_skills() {
-    let (owners, specs) = tool_specs(Vec::new(), true, false);
+    let (owners, specs) = tool_specs(Vec::new(), true, false, false);
     assert!(names(&specs).contains(&LOAD_SKILL));
     assert_eq!(owners.get(LOAD_SKILL), Some(&PluginId::new(CORE_PLUGIN)));
-    let (_, without) = tool_specs(Vec::new(), false, false);
+    let (_, without) = tool_specs(Vec::new(), false, false, false);
     assert!(!names(&without).contains(&LOAD_SKILL));
 }
 
 #[test]
 fn a_plugin_tool_keeps_its_owner() {
-    let (owners, specs) = tool_specs(vec![tool("files.read", "jarvis.files")], false, false);
+    let (owners, specs) = tool_specs(
+        vec![tool("files.read", "jarvis.files")],
+        false,
+        false,
+        false,
+    );
     assert_eq!(
         owners.get("files.read"),
         Some(&PluginId::new("jarvis.files"))
@@ -61,7 +81,7 @@ fn a_plugin_tool_cannot_take_a_core_name_or_repeat_another() {
         tool("files.read", "jarvis.files"),
         tool("files.read", "jarvis.other"),
     ];
-    let (owners, specs) = tool_specs(registered, false, false);
+    let (owners, specs) = tool_specs(registered, false, false, false);
     // `ui.show` is the core's alone: the plugin's is dropped, not doubled.
     assert_eq!(owners.get(UI_SHOW), Some(&PluginId::new(CORE_PLUGIN)));
     assert_eq!(

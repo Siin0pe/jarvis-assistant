@@ -1,5 +1,5 @@
 // The full screen's edges (JAR-145): the clock, the telemetry, the model's
-// line, the chips and the tagline's rule.
+// line and the chips.
 import { describe, expect, it } from "vitest";
 import type { PluginInfo } from "../../protocol/PluginInfo";
 import type { PluginPermission } from "../../protocol/PluginPermission";
@@ -7,12 +7,11 @@ import type { ToolCall } from "../../protocol/ToolCall";
 import { emptyAnswer } from "../../stores/answer";
 import type { Telemetry, TurnView } from "../../stores/hud";
 import { formatClock, untilNextMinute } from "./clock";
-import { activeFunction, functionChips, loadPlugins, reachingOut, unlisted } from "./functions";
+import { activeFunction, functionChips, loadPlugins, unlisted } from "./functions";
 import { modelLine } from "./model";
 import { UNKNOWN, formatTelemetry, sparkPath } from "./telemetry";
 
 /** French groups thousands with a narrow no-break space. */
-const strip = (text: string) => text.replace(/[  ]/g, " ");
 
 describe("formatClock", () => {
   it("writes the mockup's time and date in French, the day capitalized", () => {
@@ -49,25 +48,21 @@ function tick(fields: Partial<Telemetry> = {}): Telemetry {
 describe("formatTelemetry", () => {
   it("writes the mockup's figures, in GB and grouped tokens", () => {
     const shown = formatTelemetry(tick(), "fr");
-    expect(strip(shown.memory)).toBe("14,2 / 24 Go");
     expect(shown.speed).toBe("38 tk/s");
     expect(shown.cpu).toBe("12 %");
     expect(shown.gpu).toBe(UNKNOWN);
-    expect(shown.firstToken).toBe("0,4 s");
-    expect(strip(shown.context)).toBe("19 000 / 32 768");
   });
 
   it("shows an unknown value as a dash, never as 0", () => {
-    const shown = formatTelemetry(tick({ vramUsedMib: null, tokensPerSecond: null }), "fr");
-    expect(shown.memory).toBe(`${UNKNOWN} / 24 Go`);
+    const shown = formatTelemetry(tick({ tokensPerSecond: null }), "fr");
     expect(shown.speed).toBe(UNKNOWN);
-    const none = formatTelemetry(tick({ vramUsedMib: null, vramTotalMib: null }), "fr");
-    expect(none.memory).toBe(UNKNOWN);
+    expect(shown.gpu).toBe(UNKNOWN);
   });
 
   it("knows nothing before the first tick", () => {
     const nothing = formatTelemetry(null, "fr");
-    expect(Object.values(nothing)).toEqual(Array(6).fill(UNKNOWN));
+    // The three figures of the footer, and only them (JAR-221).
+    expect(nothing).toEqual({ cpu: UNKNOWN, gpu: UNKNOWN, speed: UNKNOWN });
   });
 
   it("keeps a real 0 as 0", () => {
@@ -157,19 +152,6 @@ describe("functionChips", () => {
     ]);
     expect(functionChips([WEB], { "jarvis.web": { status: "failed", reason: "x" } })).toEqual([]);
     expect(functionChips([WEB], { "jarvis.web": { status: "restarting", attempt: 1 } })).toHaveLength(1);
-  });
-});
-
-describe("reachingOut", () => {
-  it("names the plugins on that may reach the Internet", () => {
-    expect(reachingOut([WEB, FILES], {})).toEqual(["Web"]);
-    expect(reachingOut([WEB, FILES], { "jarvis.web": { status: "disabled" } })).toEqual([]);
-  });
-
-  it("cannot tell when the list is unknown, or a plugin it does not list runs", () => {
-    expect(reachingOut(null, {})).toBeNull();
-    expect(reachingOut([FILES], { "jarvis.web": { status: "running" } })).toBeNull();
-    expect(reachingOut([FILES], { "jarvis.web": { status: "disabled" } })).toEqual([]);
   });
 });
 
