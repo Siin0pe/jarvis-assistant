@@ -260,12 +260,7 @@ enum ErrorOutput {
 }
 
 /// The most bytes of a line of the error output that are kept: past it, only
-/// the line's end is kept, so a child that never writes a newline cannot
-/// grow Jarvis's memory. 64 KiB is a pipe's default capacity on Linux
-/// ([pipe(7)][pipe]), the most a child may write before a reader lets it
-/// through.
-///
-/// [pipe]: https://man7.org/linux/man-pages/man7/pipe.7.html
+/// the line's end is kept. Far longer than a message for the user.
 const MAX_LINE_BYTES: usize = 64 * 1024;
 
 /// The most bytes read from the error output at once.
@@ -317,6 +312,10 @@ async fn drain(mut output: impl AsyncRead + Unpin) -> Option<String> {
 /// Ends `line` at a newline: it becomes the last line kept when it holds
 /// anything but whitespace, and the reader moves on to the next one.
 fn end_line(line: &mut VecDeque<u8>, has_content: &mut bool, last: &mut Option<VecDeque<u8>>) {
+    // Windows ends a line with `\r\n`.
+    if line.back() == Some(&b'\r') {
+        line.pop_back();
+    }
     if *has_content {
         *last = Some(std::mem::take(line));
     } else {
@@ -366,6 +365,14 @@ mod tests {
         output.extend_from_slice(b"last \xFF line\n");
         let last = drain(output.as_slice()).await;
         assert_eq!(last.as_deref(), Some("last \u{FFFD} line"));
+    }
+
+    /// The `\r` of a Windows line end is not part of the line, and the blank
+    /// lines after it do not replace it.
+    #[tokio::test]
+    async fn a_windows_line_end_is_not_part_of_the_line() {
+        let last = drain(b"first\r\nboom\r\n \r\n\r\n".as_slice()).await;
+        assert_eq!(last.as_deref(), Some("boom"));
     }
 
     /// A line with no newline cannot grow the memory kept for it: past the
