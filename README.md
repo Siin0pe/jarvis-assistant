@@ -28,7 +28,7 @@ crates/
   jarvis-models/      model manifest (models.lock) and checked model downloads
   jarvis-process/     child processes that die with Jarvis, with their whole tree
   jarvis-plugins/     starts a plugin's MCP server and talks to it (rmcp)
-  jarvis-cli/         `jarvis` command-line client
+  jarvis-cli/         `jarvis` command-line client (status, ask, pause, stop)
   jarvis-bench/       voice benches: replays audio into an engine, speaks answers, runs the chain at rest, and measures them
   jarvis-shell/       Tauri 2 app and HUD (Svelte 5 + Vite)
 plugins/              built-in plugins; echo/ is the test plugin, never shipped
