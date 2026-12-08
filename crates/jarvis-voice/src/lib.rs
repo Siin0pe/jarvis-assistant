@@ -81,6 +81,7 @@ mod answer;
 mod capture;
 mod echo;
 mod history;
+mod kernels;
 mod levels;
 mod priority;
 mod resample;
@@ -103,6 +104,7 @@ pub use capture::{
 };
 pub use echo::{EchoError, EchoFilter, EchoSettings, Heard, SHORT_PHRASE_WORDS};
 pub use history::{AudioHistory, HistoryError};
+pub use kernels::{CpuFeatures, int8_kernels_usable};
 pub use levels::{InputMeter, LEVELS_INTERVAL, Levels};
 pub use priority::{Priority, PriorityError, Raised, SystemPriority, ThreadPriority, VOICE_NICE};
 pub use service::{
