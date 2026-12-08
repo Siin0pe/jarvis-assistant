@@ -7,11 +7,12 @@
   import { untrack } from "svelte";
   import { prefersReducedMotion } from "svelte/motion";
   import type { HudStore } from "../../stores/hud.svelte";
-  import { coreTexts } from "../../texts";
+  import { coreTexts, texts } from "../../texts";
   import { runFrames } from "./frames";
   import { coreCenter, coreMode } from "./mode";
   import { MODE_MOTION, advance, frameOf, sameFrame, startMotion, stillFrame, type Frame, type Motion } from "./motion";
   import { SIZE, paint, type Palette } from "./paint";
+  import { rippleLeftMs, sameRipple, wakeRipple, wokeAt, type Ripple } from "../../wake";
 
   let { store }: { store: HudStore } = $props();
 
@@ -23,6 +24,8 @@
   let canvas: HTMLCanvasElement | undefined = $state();
   /** The centre's size: it beats while Jarvis speaks. */
   let beat = $state(1);
+  /** A wake's ring is drawn (JAR-183): a screen reader says it. */
+  let heard = $state(false);
 
   /** The state's colours, as the stylesheet sets them for its class. */
   function palette(el: HTMLElement): Palette {
@@ -31,15 +34,23 @@
     return { accent: read("--color-accent"), core: read("--core-color"), bar: read("--bar-color"), mark: read("--core-mark") };
   }
 
-  let shown: { frame: Frame; colors: Palette } | null = null;
-  function show(frame: Frame, colors: Palette): void {
+  let shown: { frame: Frame; colors: Palette; ripple: Ripple | null } | null = null;
+  function show(frame: Frame, colors: Palette, ripple: Ripple | null): void {
     const g = canvas?.getContext("2d");
     if (!g) return;
     // A frame like the last one (a stopped clock, a still state) costs nothing.
-    if (shown !== null && shown.colors === colors && sameFrame(shown.frame, frame)) return;
-    shown = { frame, colors };
-    paint(g, frame, colors, scale);
+    if (
+      shown !== null &&
+      shown.colors === colors &&
+      sameFrame(shown.frame, frame) &&
+      sameRipple(shown.ripple, ripple)
+    ) {
+      return;
+    }
+    shown = { frame, colors, ripple };
+    paint(g, frame, colors, scale, ripple);
     if (frame.scale !== beat) beat = frame.scale;
+    heard = ripple !== null;
   }
 
   // Kept across the loop's restarts, so a change of state eases the rings.
@@ -55,8 +66,14 @@
     // Read once per run: the class on the section and the theme set them.
     const colors = palette(canvas);
     if (reduced) {
-      untrack(() => show(stillFrame(current), colors));
-      return;
+      // No loop: a wake's ring stands still, then one frame removes it.
+      const woke = wokeAt(store.state);
+      const now = untrack(() => store.clock.now());
+      untrack(() => show(stillFrame(current), colors, wakeRipple(now, woke, true)));
+      const left = rippleLeftMs(now, woke);
+      if (left === null) return;
+      const id = setTimeout(() => show(stillFrame(current), colors, null), left);
+      return () => clearTimeout(id);
     }
     // `draw` reads the store: untracked, or every level would restart the loop.
     const draw = () =>
@@ -64,7 +81,7 @@
         const now = store.clock.now();
         const level = follows === null ? 0 : store.state.levels[follows];
         motion = motion === null ? startMotion(current, now, level) : advance(motion, current, level, now);
-        show(frameOf(motion, current), colors);
+        show(frameOf(motion, current), colors, wakeRipple(now, wokeAt(store.state), false));
       });
     const { level: follows, frameMs } = MODE_MOTION[current];
     if (frameMs === null) {
@@ -78,6 +95,7 @@
 
 <section class="core mode-{mode}" aria-label={coreTexts.label}>
   <canvas bind:this={canvas} width={SIZE * scale} height={SIZE * scale} aria-hidden="true"></canvas>
+  <span class="visually-hidden" role="status">{heard ? texts.orb.woke : ""}</span>
   <div class="center" style:transform={beat === 1 ? null : `scale(${beat})`}>
     <p class="text">
       <!-- The state is read out; the step under way is not, the Activity

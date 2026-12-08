@@ -24,6 +24,7 @@ use jarvis_protocol::{
     Command, CommandError, CommandOutcome, CoreSettings, Engine, EngineError, EngineEvent, Event,
     EventEnvelope, Lang, ListenState, ModelProfile, ModelProfileId, PluginEngineSpec, PluginId,
     PluginNoticeMessage, TurnContext, TurnId, TurnStatus, UserInput, VoiceEvent, VoiceLink,
+    WakeSource,
 };
 use tokio::sync::{broadcast, mpsc};
 use tokio_util::sync::CancellationToken;
@@ -321,8 +322,8 @@ pub(crate) fn said(text: &str, lang: Lang) -> VoiceEvent {
 }
 
 /// Wakes Jarvis with the shortcut (`listen.wake`), as the wake word does,
-/// and reads the `listen.state` it publishes: a spoken request counts only
-/// once Jarvis listens (EF-25).
+/// and reads the `listen.state` and `listen.woke` it publishes: a spoken
+/// request counts only once Jarvis listens (EF-25).
 pub(crate) async fn wake(
     orchestrator: &Orchestrator,
     events: &mut broadcast::Receiver<EventEnvelope>,
@@ -331,13 +332,25 @@ pub(crate) async fn wake(
         orchestrator.try_handle(Command::ListenWake).await,
         Ok(CommandOutcome::Accepted)
     );
+    woke(events, WakeSource::Shortcut).await;
+    assert_eq!(orchestrator.listen_state(), ListenState::Active);
+}
+
+/// Reads the events of a wake that opened or resumed the conversation:
+/// `listen.state` ACTIVE, then `listen.woke` from `source` (JAR-183).
+pub(crate) async fn woke(
+    events: &mut broadcast::Receiver<EventEnvelope>,
+    source: WakeSource,
+) -> Vec<EventEnvelope> {
+    let seen = vec![next(events).await, next(events).await];
     assert_eq!(
-        next(events).await.event,
+        seen[0].event,
         Event::ListenState {
             state: ListenState::Active
         }
     );
-    assert_eq!(orchestrator.listen_state(), ListenState::Active);
+    assert_eq!(seen[1].event, Event::ListenWoke { source });
+    seen
 }
 
 /// Says `text` in `lang` and waits for the turn it starts to end.

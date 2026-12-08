@@ -28,6 +28,7 @@ import type { UpdateState } from "../protocol/UpdateState";
 import type { UserDecision } from "../protocol/UserDecision";
 import type { UserInput } from "../protocol/UserInput";
 import type { VoiceHealth } from "../protocol/VoiceHealth";
+import type { WakeSource } from "../protocol/WakeSource";
 import { addDelta, emptyAnswer, type Answer } from "./answer";
 
 /** The fields of one event type, without its tag. */
@@ -125,6 +126,12 @@ export interface HudState {
   reloaded: { missed: number; atMs: number } | null;
   /** Listening state. */
   listen: Since<ListenState> | null;
+  /**
+   * The last wake (`listen.woke`): the wake word or the shortcut. Sent at
+   * every wake, also in a conversation already listening, so the orb and
+   * the core show at once that Jarvis heard its name (JAR-183).
+   */
+  woke: Since<WakeSource> | null;
   /** Whether Jarvis's voice plays. */
   speaking: Since<boolean>;
   /**
@@ -176,6 +183,7 @@ export function initialState(): HudState {
     lostEvents: 0,
     reloaded: null,
     listen: null,
+    woke: null,
     speaking: { value: false, sinceMs: 0 },
     speechTurn: null,
     levels: { input: 0, output: 0, atMs: 0 },
@@ -215,6 +223,9 @@ export function apply(state: HudState, envelope: EventEnvelope): void {
       return;
     case "listen.state":
       state.listen = { value: event.state, sinceMs: at };
+      return;
+    case "listen.woke":
+      state.woke = { value: event.source, sinceMs: at };
       return;
     case "speech.state":
       state.speechTurn = envelope.turnId;

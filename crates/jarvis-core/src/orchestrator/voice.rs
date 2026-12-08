@@ -16,7 +16,7 @@ use jarvis_protocol::{Event, VoiceEvent};
 use tokio::task::JoinHandle;
 
 use super::Orchestrator;
-use crate::listen::WakeSource;
+use jarvis_protocol::WakeSource;
 
 impl Orchestrator {
     /// Starts listening to the voice's events. `None` when they were taken

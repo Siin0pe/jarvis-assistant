@@ -40,7 +40,7 @@ use std::time::{Duration, Instant};
 use chain::{Chain, Clip, answer, clips, path_from, seconds, start};
 use jarvis_bench::metrics::normalize::normalize;
 use jarvis_bench::metrics::wer::word_errors;
-use jarvis_protocol::{Command, Event, Lang, ListenState, UserInput};
+use jarvis_protocol::{Command, Event, Lang, ListenState, UserInput, WakeSource};
 use room::Heard;
 use serde_json::{Value, json};
 
@@ -175,10 +175,12 @@ async fn background_speech_without_the_wake_word_counts_false_wakes() {
     let wakes: Vec<f64> = events
         .iter()
         .filter(|(_, event)| {
+            // Every wake, also one in a conversation already listening,
+            // which changes no state (JAR-183).
             matches!(
                 event,
-                Event::ListenState {
-                    state: ListenState::Active
+                Event::ListenWoke {
+                    source: WakeSource::WakeWord
                 }
             )
         })

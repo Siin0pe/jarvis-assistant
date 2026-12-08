@@ -12,7 +12,7 @@ use jarvis_protocol::{
 };
 use jarvis_protocol::{
     Appearance, CoreSettings, HudView, Lang, Notice, NoticeId, NoticeLevel, ShortcutAction,
-    ShortcutState, ShortcutStatus, Shortcuts, Theme, Undo, UpdateState, VoiceHealth,
+    ShortcutState, ShortcutStatus, Shortcuts, Theme, Undo, UpdateState, VoiceHealth, WakeSource,
 };
 use serde_json::json;
 
@@ -118,6 +118,12 @@ fn events_use_spec_names() {
                 state: ListenState::Paused,
             },
             "listen.state",
+        ),
+        (
+            Event::ListenWoke {
+                source: WakeSource::WakeWord,
+            },
+            "listen.woke",
         ),
         (
             Event::TelemetryTick {

@@ -44,7 +44,7 @@ fn setup_with(timeouts: ListenTimeouts) -> Setup {
     }
 }
 
-/// Wakes Jarvis and reads the `listen.state` it publishes.
+/// Wakes Jarvis and reads the `listen.state` and `listen.woke` it publishes.
 async fn woken(s: &mut Setup) {
     assert_eq!(
         s.listen.wake(WakeSource::WakeWord).await,
@@ -54,6 +54,12 @@ async fn woken(s: &mut Setup) {
         s.events.try_recv().unwrap().event,
         Event::ListenState {
             state: ListenState::Active
+        }
+    );
+    assert_eq!(
+        s.events.try_recv().unwrap().event,
+        Event::ListenWoke {
+            source: WakeSource::WakeWord
         }
     );
 }
@@ -104,10 +110,17 @@ async fn a_new_wake_opens_a_new_window() {
     let mut s = setup();
     woken(&mut s).await;
     after(6_000).await;
-    // Already active: nothing published, but the 8 s start again.
+    // Already active: no state published, only the wake, and the 8 s
+    // start again.
     assert_eq!(
         s.listen.wake(WakeSource::Shortcut).await,
         ListenState::Active
+    );
+    assert_eq!(
+        s.events.try_recv().unwrap().event,
+        Event::ListenWoke {
+            source: WakeSource::Shortcut
+        }
     );
     assert!(s.events.try_recv().is_err());
     after(7_999).await;
@@ -262,7 +275,14 @@ async fn the_shortcut_opens_only_the_window() {
         s.listen.wake(WakeSource::Shortcut).await,
         ListenState::Active
     );
-    s.events.try_recv().unwrap();
+    assert!(matches!(
+        s.events.try_recv().unwrap().event,
+        Event::ListenState { .. }
+    ));
+    assert!(matches!(
+        s.events.try_recv().unwrap().event,
+        Event::ListenWoke { .. }
+    ));
     after(8_001).await;
     assert!(!s.listen.hears_final());
 }

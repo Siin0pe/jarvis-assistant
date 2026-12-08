@@ -27,6 +27,14 @@ async fn now(s: &mut Setup, state: ListenState) {
         event = next(&mut s.events).await.event;
     }
     assert_eq!(event, Event::ListenState { state });
+    if state == ListenState::Active {
+        // Every state is ACTIVE here after a wake: `listen.woke` follows it
+        // (JAR-183).
+        assert!(matches!(
+            next(&mut s.events).await.event,
+            Event::ListenWoke { .. }
+        ));
+    }
     assert_eq!(s.voice.listen_state(), state);
     assert_eq!(s.orchestrator.listen_state(), state);
 }

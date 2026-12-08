@@ -393,6 +393,8 @@ export const texts = {
     } satisfies Record<OrbState, string>,
     /** The mockup frame's title. */
     statesTitle: "Le noyau réduit, selon ce que fait Jarvis",
+    /** Said by a screen reader at each wake (`listen.woke`, JAR-183). */
+    woke: "Jarvis t’a entendu",
   },
   /** A settings section whose core does not exist yet: what is missing, and its ticket. */
   missingTitle: "Pas encore disponible",
