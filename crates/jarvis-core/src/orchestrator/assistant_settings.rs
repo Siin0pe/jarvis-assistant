@@ -353,3 +353,81 @@ fn profile_refused(lang: Lang) -> String {
         Lang::En => "I could not switch the model profile.".to_owned(),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The English notice of `key` changing from `before` to `after`.
+    fn notice(key: &str, before: &Value, after: &Value) -> String {
+        let setting = SETTINGS
+            .iter()
+            .find(|setting| setting.key == key)
+            .unwrap_or_else(|| panic!("{key} is not a setting"));
+        changed(Lang::En, setting, before, after)
+    }
+
+    #[test]
+    fn the_english_notice_offers_each_listening_settings_undo_exactly() {
+        for (key, before, after, expected) in [
+            (
+                "idleTimeoutMs",
+                json!(8_000),
+                json!(4_000),
+                "Setting changed: wait after \"Jarvis\" (ms), 8000 → 4000. To undo it, ask me to put \"8000\" back, or use the settings screen.",
+            ),
+            (
+                "followUpMs",
+                json!(20_000),
+                json!(30_000),
+                "Setting changed: listening after an answer (ms), 20000 → 30000. To undo it, ask me to put \"20000\" back, or use the settings screen.",
+            ),
+            (
+                "autoPauseMs",
+                json!(60_000),
+                json!(120_000),
+                "Setting changed: automatic pause (ms), 60000 → 120000. To undo it, ask me to put \"60000\" back, or use the settings screen.",
+            ),
+            (
+                "echoCancellation",
+                json!(true),
+                json!(false),
+                "Setting changed: echo cancellation, on → off. To undo it, ask me to put \"on\" back, or use the settings screen.",
+            ),
+            (
+                "shortcutStop",
+                json!("Control+Shift+KeyS"),
+                json!("Control+Alt+KeyS"),
+                "Setting changed: stop shortcut, Control+Shift+KeyS → Control+Alt+KeyS. To undo it, ask me to put \"Control+Shift+KeyS\" back, or use the settings screen.",
+            ),
+        ] {
+            assert_eq!(notice(key, &before, &after), expected, "{key}");
+        }
+    }
+
+    #[test]
+    fn the_english_notice_offers_no_undo_past_the_ceiling_exactly() {
+        for (key, before, after, expected) in [
+            (
+                "idleTimeoutMs",
+                json!(90_000),
+                json!(80_000),
+                "Setting changed: wait after \"Jarvis\" (ms), 90000 → 80000. To undo it, use the settings screen.",
+            ),
+            (
+                "followUpMs",
+                json!(300_000),
+                json!(200_000),
+                "Setting changed: listening after an answer (ms), 300000 → 200000. To undo it, use the settings screen.",
+            ),
+            (
+                "autoPauseMs",
+                json!(3_600_000),
+                json!(300_000),
+                "Setting changed: automatic pause (ms), 3600000 → 300000. To undo it, use the settings screen.",
+            ),
+        ] {
+            assert_eq!(notice(key, &before, &after), expected, "{key}");
+        }
+    }
+}
