@@ -9,7 +9,7 @@
 use jarvis_protocol::{Command, CommandError, CommandOutcome, ModelHealth, UserInput};
 
 use super::Orchestrator;
-use crate::listen::WakeSource;
+use jarvis_protocol::WakeSource;
 
 impl Orchestrator {
     /// Handles `command` if it is one of the orchestrator's; otherwise

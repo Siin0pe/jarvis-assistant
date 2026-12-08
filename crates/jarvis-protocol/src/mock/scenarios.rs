@@ -112,6 +112,7 @@ mod tests {
                     Event::ModelHealth { .. }
                         | Event::VoiceHealth { .. }
                         | Event::ListenState { .. }
+                        | Event::ListenWoke { .. }
                         | Event::ProfileChanged { .. }
                         | Event::VoiceOutput { .. }
                         | Event::ShortcutsState { .. }

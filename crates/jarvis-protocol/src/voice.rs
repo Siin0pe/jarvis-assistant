@@ -19,6 +19,17 @@ pub enum ListenState {
     Paused,
 }
 
+/// What woke Jarvis up (EF-01), told by `listen.woke`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum WakeSource {
+    /// The wake word « Jarvis » (`voice.wake`).
+    WakeWord,
+    /// The activation shortcut, or `listen.wake` from the HUD or a widget.
+    Shortcut,
+}
+
 /// How the microphone is used (`voice.set_mode`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]

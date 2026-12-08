@@ -18,9 +18,9 @@ use std::time::{Duration, Instant};
 
 use fakes::{Answer, FakeTools, says, text};
 use jarvis_protocol::{
-    Event, EventEnvelope, Lang, ListenState, TurnId, TurnStatus, UserInput, VoiceEvent,
+    Event, EventEnvelope, Lang, ListenState, TurnId, TurnStatus, UserInput, VoiceEvent, WakeSource,
 };
-use support::{Setup, next, said, setup, until, until_ended};
+use support::{Setup, next, said, setup, until, until_ended, woke};
 
 /// §6.2: a barge-in ends the turn within this.
 const INTERRUPTION: Duration = Duration::from_millis(200);
@@ -80,14 +80,9 @@ async fn wake_ask_hear_follow_up_and_cut() {
     );
     let _listener = s.orchestrator.listen().unwrap();
 
-    // « Jarvis »: the conversation opens.
+    // « Jarvis »: the conversation opens, and the HUD is told of the wake.
     s.voice.emit(VoiceEvent::Wake);
-    assert_eq!(
-        next(&mut s.events).await.event,
-        Event::ListenState {
-            state: ListenState::Active
-        }
-    );
+    woke(&mut s.events, WakeSource::WakeWord).await;
 
     // A request, answered: its last sentence still sounds once the turn
     // has ended.

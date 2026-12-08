@@ -296,3 +296,15 @@ describe("a card's answer", () => {
     expect(refused(state)).toEqual(["send"]);
   });
 });
+
+describe("listen.woke", () => {
+  it("records each wake and its time, also when the state did not change", () => {
+    const state = initialState();
+    apply(state, envelope(1, { type: "listen.state", state: "active" }, null));
+    apply(state, envelope(2, { type: "listen.woke", source: "wake_word" }, null));
+    expect(state.woke).toEqual({ value: "wake_word", sinceMs: 1_002 });
+    apply(state, envelope(3, { type: "listen.woke", source: "shortcut" }, null));
+    expect(state.woke).toEqual({ value: "shortcut", sinceMs: 1_003 });
+    expect(state.listen).toEqual({ value: "active", sinceMs: 1_001 });
+  });
+});

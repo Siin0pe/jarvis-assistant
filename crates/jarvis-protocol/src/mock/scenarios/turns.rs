@@ -10,7 +10,7 @@ use crate::permission::{
 };
 use crate::tool::{ToolCall, ToolResult};
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
-use crate::voice::{Lang, ListenState};
+use crate::voice::{Lang, ListenState, WakeSource};
 
 use super::script::{Script, text};
 
@@ -33,6 +33,13 @@ pub fn full_turn() -> Vec<EventEnvelope> {
             0,
             Event::ListenState {
                 state: ListenState::Active,
+            },
+        )
+        // « Jarvis »: the core tells the wake after the state it caused.
+        .after(
+            0,
+            Event::ListenWoke {
+                source: WakeSource::WakeWord,
             },
         )
         .after(

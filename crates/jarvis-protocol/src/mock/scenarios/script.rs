@@ -71,6 +71,7 @@ fn outside_turn(event: &Event) -> bool {
         Event::ModelHealth { .. }
             | Event::VoiceHealth { .. }
             | Event::ListenState { .. }
+            | Event::ListenWoke { .. }
             | Event::ProfileChanged { .. }
             | Event::VoiceOutput { .. }
             | Event::ShortcutsState { .. }

@@ -51,4 +51,15 @@ describe("paint", () => {
     expect(alphas.slice(6, 6 + BAR_PHASES)).toEqual(frame.opacity);
     expect(calls.filter((c) => c.startsWith("moveTo"))).toHaveLength(1 + 180 + BAR_COUNT);
   });
+
+  it("draws a wake's ring last, from the centre's edge outwards, at its opacity (JAR-183)", () => {
+    const frame = frameOf(startMotion("listening", 0), "listening");
+    const at = (spread: number, opacity: number) => {
+      const { g, calls, alphas } = recorder();
+      paint(g, frame, colors, 1, { spread, opacity });
+      return { last: calls.filter((c) => c.startsWith("arc")).at(-1), alpha: alphas.at(-1), strokes: alphas.length };
+    };
+    expect(at(0, 1)).toEqual({ last: `arc(0,0,130,0,${2 * Math.PI})`, alpha: 1, strokes: 1 + 2 + 3 + BAR_PHASES + 2 });
+    expect(at(1, 0.25)).toMatchObject({ last: `arc(0,0,${SIZE / 2 - 2},0,${2 * Math.PI})`, alpha: 0.25 });
+  });
 });

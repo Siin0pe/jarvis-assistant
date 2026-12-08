@@ -23,6 +23,7 @@ import type { UpdateState } from "./UpdateState";
 import type { UserDecision } from "./UserDecision";
 import type { UserInput } from "./UserInput";
 import type { VoiceHealth } from "./VoiceHealth";
+import type { WakeSource } from "./WakeSource";
 
 /**
  * Events published by the core to the HUD, the CLI and the plugins.
@@ -103,7 +104,11 @@ speaking: boolean, } | { "type": "listen.state",
 /**
  * The new state.
  */
-state: ListenState, } | { "type": "telemetry.tick", 
+state: ListenState, } | { "type": "listen.woke", 
+/**
+ * What woke it.
+ */
+source: WakeSource, } | { "type": "telemetry.tick", 
 /**
  * VRAM used, in MiB.
  */

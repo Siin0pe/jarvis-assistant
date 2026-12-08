@@ -1,0 +1,136 @@
+[
+  {
+    "seq": 1,
+    "tsMs": 600,
+    "turnId": null,
+    "event": {
+      "type": "listen.state",
+      "state": "active"
+    }
+  },
+  {
+    "seq": 2,
+    "tsMs": 1200,
+    "turnId": null,
+    "event": {
+      "type": "listen.woke",
+      "source": "wake_word"
+    }
+  },
+  {
+    "seq": 3,
+    "tsMs": 1800,
+    "turnId": "turn-1",
+    "event": {
+      "type": "turn.started",
+      "input": {
+        "source": "voice",
+        "text": "Quelle heure est-il ?",
+        "lang": "fr"
+      }
+    }
+  },
+  {
+    "seq": 4,
+    "tsMs": 2400,
+    "turnId": "turn-1",
+    "event": {
+      "type": "turn.working"
+    }
+  },
+  {
+    "seq": 5,
+    "tsMs": 3000,
+    "turnId": "turn-1",
+    "event": {
+      "type": "tool.call",
+      "call": {
+        "id": "turn-1.1",
+        "pluginId": "jarvis.files",
+        "tool": "files.search",
+        "arguments": {},
+        "decision": null,
+        "summary": null
+      }
+    }
+  },
+  {
+    "seq": 6,
+    "tsMs": 3600,
+    "turnId": "turn-1",
+    "event": {
+      "type": "tool.result",
+      "result": {
+        "callId": "turn-1.1",
+        "content": [
+          {
+            "type": "text",
+            "text": "9 h 30"
+          }
+        ],
+        "isError": false,
+        "undo": null
+      }
+    }
+  },
+  {
+    "seq": 7,
+    "tsMs": 4200,
+    "turnId": "turn-1",
+    "event": {
+      "type": "turn.delta",
+      "text": "Il est 9 h 30."
+    }
+  },
+  {
+    "seq": 8,
+    "tsMs": 4800,
+    "turnId": "turn-1",
+    "event": {
+      "type": "turn.ended",
+      "status": "done",
+      "latency": {
+        "firstTokenMs": 400,
+        "firstWordMs": null,
+        "totalMs": 1800
+      },
+      "error": null
+    }
+  },
+  {
+    "seq": 9,
+    "tsMs": 5400,
+    "turnId": "turn-1",
+    "event": {
+      "type": "turn.first_word",
+      "afterMs": 0
+    }
+  },
+  {
+    "seq": 10,
+    "tsMs": 6000,
+    "turnId": "turn-1",
+    "event": {
+      "type": "speech.state",
+      "speaking": true
+    }
+  },
+  {
+    "seq": 11,
+    "tsMs": 6600,
+    "turnId": "turn-1",
+    "event": {
+      "type": "speech.state",
+      "speaking": false
+    }
+  },
+  {
+    "seq": 12,
+    "tsMs": 7200,
+    "turnId": null,
+    "event": {
+      "type": "listen.state",
+      "state": "paused"
+    }
+  }
+]

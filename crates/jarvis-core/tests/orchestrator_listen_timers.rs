@@ -19,12 +19,18 @@ mod time;
 
 use fakes::{FakeTools, says};
 use jarvis_protocol::{Event, Lang, ListenState, TurnId, UserInput, VoiceEvent};
-use support::{Setup, next, said, setup, until_ended, wake};
+use support::{Setup, next, said, setup, until, until_ended, wake};
 use time::after;
 
-/// The next event starts a turn for `text`, which then ends.
+/// The next turn starts for `text`, then ends.
 async fn turn_for(s: &mut Setup, text: &str) -> TurnId {
-    let started = next(&mut s.events).await;
+    // After a wake, its `listen.state` and `listen.woke` come first.
+    let started = until(&mut s.events, |envelope| {
+        matches!(envelope.event, Event::TurnStarted { .. })
+    })
+    .await
+    .pop()
+    .unwrap();
     assert_eq!(
         started.event,
         Event::TurnStarted {

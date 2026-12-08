@@ -23,6 +23,7 @@
     type Spin,
   } from "./motion";
   import { orbState } from "./state";
+  import { rippleLeftMs, wakeRipple, wokeAt } from "../wake";
 
   let {
     store,
@@ -52,6 +53,18 @@
   let previous = untrack(() => shown);
   let drawn: OrbFrame | undefined;
 
+  // A wake (JAR-183) is drawn at once, even on a still orb, and drawn
+  // again when its ring ends; a moving orb's loop draws it meanwhile.
+  $effect(() => {
+    const woke = wokeAt(store.state);
+    if (!visible || woke === null) return;
+    now = untrack(() => store.clock.now());
+    const left = rippleLeftMs(now, woke);
+    if (left === null) return;
+    const id = setTimeout(() => (now = store.clock.now()), left);
+    return () => clearTimeout(id);
+  });
+
   // Before the new state is drawn, so its first frame is already faded. A
   // hidden or still orb, or one never drawn moving, changes at once.
   $effect.pre(() => {
@@ -67,13 +80,13 @@
   // frames the loop sleeps on a timer (`runFrames`, ENF-02).
   const fading = $derived(fadeFrom !== null);
   $effect(() => {
-    if (!visible || (!moves(shown, still) && !fading)) return;
+    if (!visible || (!moves(shown, still) && !fading && (still || !ringing))) return;
     return runFrames(() => {
       const t = store.clock.now();
       spin = spin === undefined ? startSpin(t, shown) : advance(spin, t, shown);
       if (fadeFrom !== null && spin.ms - fadeFrom.ms >= FADE_MS) fadeFrom = null;
       now = t;
-    }, frameMs(shown, fading));
+    }, frameMs(shown, fading || (ringing && !still)));
   });
 
   // Reads only the level the state follows, so another level's change
@@ -87,6 +100,11 @@
     const to = frameAt(now, { state: shown, level, still }, spin);
     return fadeFrom === null || spin === undefined ? to : fade(fadeFrom.frame, to, (spin.ms - fadeFrom.ms) / FADE_MS);
   });
+
+  // Each wake sends a ring out of the heart (JAR-183).
+  const ripple = $derived(wakeRipple(now, wokeAt(store.state), still));
+  // Changes twice per wake, so the frame loop restarts only then.
+  const ringing = $derived(ripple !== null);
 
   $effect(() => {
     drawn = frame;
@@ -153,8 +171,20 @@
       />
     {/each}
     <circle cx="40" cy="40" r="10" fill="currentColor" fill-opacity={frame.core} />
+    {#if ripple !== null}
+      <circle
+        cx="40"
+        cy="40"
+        r={10 + 29 * ripple.spread}
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-opacity={ripple.opacity}
+        data-ripple=""
+      />
+    {/if}
   </svg>
-  <span class="label" role="status" aria-live="polite">{texts.orb.states[shown]}</span>
+  <span class="label" role="status" aria-live="polite">{ringing ? texts.orb.woke : texts.orb.states[shown]}</span>
 </span>
 
 <style>

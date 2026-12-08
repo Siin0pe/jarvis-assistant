@@ -15,7 +15,7 @@ use crate::theme::Theme;
 use crate::tool::{ToolCall, ToolResult};
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
 use crate::update::UpdateState;
-use crate::voice::{ListenState, VoiceHealth};
+use crate::voice::{ListenState, VoiceHealth, WakeSource};
 
 /// The `type` of every [`Event`], for checks such as the widgets' event lists.
 pub const EVENT_TYPES: &[&str] = &[
@@ -32,6 +32,7 @@ pub const EVENT_TYPES: &[&str] = &[
     "turn.first_word",
     "speech.state",
     "listen.state",
+    "listen.woke",
     "telemetry.tick",
     "plugin.state",
     "model.health",
@@ -173,6 +174,16 @@ pub enum Event {
     ListenState {
         /// The new state.
         state: ListenState,
+    },
+    /// Jarvis was woken up: by the wake word or the shortcut, whether or not
+    /// the listening state changed (a wake in a conversation already
+    /// listening opens a new listening window and changes no state). Sent at
+    /// each wake, after the `listen.state` it caused, so the HUD shows at
+    /// once that Jarvis heard its name (JAR-183).
+    #[serde(rename = "listen.woke")]
+    ListenWoke {
+        /// What woke it.
+        source: WakeSource,
     },
     /// Telemetry for the HUD (EF-13), every second while the HUD is visible
     /// (`hud.visibility`).

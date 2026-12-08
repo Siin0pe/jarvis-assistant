@@ -9,7 +9,7 @@
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 
-use jarvis_protocol::{Event, ListenState, VoiceLink};
+use jarvis_protocol::{Event, ListenState, VoiceLink, WakeSource};
 use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
 
@@ -17,38 +17,11 @@ use crate::events::EventBus;
 
 mod timeouts;
 mod timers;
+mod transition;
 
 pub use timeouts::ListenTimeouts;
 use timers::{Deadline, Timers};
-
-/// What woke Jarvis up (EF-01).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum WakeSource {
-    /// The wake word « Jarvis » (`voice.wake`).
-    WakeWord,
-    /// The activation shortcut, or `listen.wake` from the HUD or a widget.
-    Shortcut,
-}
-
-/// A request to change the listening state.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Request {
-    Wake,
-    Pause,
-    Stop,
-}
-
-/// The state after `request` in `state`: the whole state machine.
-///
-/// A wake opens or resumes a conversation; a pause keeps it, and with no
-/// conversation (`Idle`) there is nothing to pause; a stop ends it.
-fn next(state: ListenState, request: Request) -> ListenState {
-    match (state, request) {
-        (_, Request::Wake) => ListenState::Active,
-        (ListenState::Idle, Request::Pause) | (_, Request::Stop) => ListenState::Idle,
-        (ListenState::Active | ListenState::Paused, Request::Pause) => ListenState::Paused,
-    }
-}
+use transition::{Request, next};
 
 /// Conducts the listening states (EF-25 to EF-28), from the wake word, the
 /// shortcuts, the HUD's commands and the voice's direct commands, and their
@@ -56,7 +29,8 @@ fn next(state: ListenState, request: Request) -> ListenState {
 ///
 /// Each new state is published as `listen.state` and sent to the voice
 /// chain. A request that leaves the state as it is (a wake while active, a
-/// pause at rest) publishes and sends nothing.
+/// pause at rest) publishes no state and sends nothing; a wake is still
+/// published, as `listen.woke` (JAR-183).
 ///
 /// Out of a conversation (`Idle`) and in a pause, only the wake word and the
 /// shortcut count (EF-25). In a conversation (`Active`), Jarvis hears a
@@ -151,9 +125,19 @@ impl ListenController {
     /// active. The utterance that carried the wake word is heard however
     /// late its transcript comes: its speech started before the wake word
     /// was recognized. Returns the new state.
+    ///
+    /// Each wake is published as `listen.woke`, after the `listen.state` it
+    /// caused if any: a wake in a conversation already listening changes no
+    /// state, and the HUD must still show at once that Jarvis heard its name
+    /// (JAR-183).
     pub async fn wake(&self, source: WakeSource) -> ListenState {
         tracing::debug!(?source, "wake");
-        let state = self.apply(Request::Wake).await;
+        let state = {
+            let _order = self.order.lock().await;
+            let state = self.apply_in_order(Request::Wake).await;
+            self.bus.publish(None, Event::ListenWoke { source });
+            state
+        };
         if source == WakeSource::WakeWord {
             // Unlike the shortcut's, set once the state is applied.
             self.timers.lock().utterance_in_window = state == ListenState::Active;
@@ -359,23 +343,6 @@ mod tests {
 
     use ListenState::{Active, Idle, Paused};
 
-    #[test]
-    fn every_transition() {
-        for (state, request, after) in [
-            (Idle, Request::Wake, Active),
-            (Idle, Request::Pause, Idle),
-            (Idle, Request::Stop, Idle),
-            (Active, Request::Wake, Active),
-            (Active, Request::Pause, Paused),
-            (Active, Request::Stop, Idle),
-            (Paused, Request::Wake, Active),
-            (Paused, Request::Pause, Paused),
-            (Paused, Request::Stop, Idle),
-        ] {
-            assert_eq!(next(state, request), after, "{state:?} + {request:?}");
-        }
-    }
-
     type Events = tokio::sync::broadcast::Receiver<jarvis_protocol::EventEnvelope>;
 
     fn controller() -> (Arc<ListenController>, Arc<MockVoiceLink>, Events) {
@@ -413,13 +380,44 @@ mod tests {
         assert!(events.try_recv().is_err());
 
         listen.wake(WakeSource::Shortcut).await;
-        events.try_recv().unwrap();
+        let published: Vec<Event> = std::iter::from_fn(|| events.try_recv().ok())
+            .map(|envelope| envelope.event)
+            .collect();
+        assert_eq!(
+            published,
+            [
+                Event::ListenState { state: Active },
+                Event::ListenWoke {
+                    source: WakeSource::Shortcut
+                }
+            ]
+        );
         // Told by someone else, as a test may: a second wake does not tell
-        // the voice again.
+        // the voice again, nor publish a state.
         voice.set_listen_state(Idle).await;
         assert_eq!(listen.wake(WakeSource::WakeWord).await, Active);
+        assert_eq!(
+            events.try_recv().unwrap().event,
+            Event::ListenWoke {
+                source: WakeSource::WakeWord
+            }
+        );
         assert!(events.try_recv().is_err());
         assert_eq!(voice.listen_state(), Idle);
+    }
+
+    /// JAR-183: the HUD shows every wake, a wake in a conversation already
+    /// listening included, though it changes no state.
+    #[tokio::test]
+    async fn every_wake_is_published_even_when_already_listening() {
+        let (listen, _voice, mut events) = controller();
+        listen.wake(WakeSource::WakeWord).await;
+        listen.wake(WakeSource::WakeWord).await;
+        let woke = std::iter::from_fn(|| events.try_recv().ok())
+            .filter(|envelope| matches!(envelope.event, Event::ListenWoke { .. }))
+            .inspect(|envelope| assert_eq!(envelope.turn_id, None))
+            .count();
+        assert_eq!(woke, 2);
     }
 
     #[tokio::test]

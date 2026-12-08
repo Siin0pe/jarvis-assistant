@@ -3,6 +3,7 @@
 // circle. One canvas costs a machine without a GPU far less than five SVG
 // layers composited at every frame (ENF-02, measured in JAR-142). Geometry
 // from `Main.dc.html`, on its 560 px square.
+import type { Ripple } from "../../wake";
 import { BAR_COUNT, BAR_PHASES, type Frame } from "./motion";
 
 /** The core's side, in CSS px. */
@@ -61,8 +62,15 @@ const ARCS = [230, 112, 60, 112, 300, 156, 40, 360];
 const MARK = [26, 1344];
 const MARK_OFFSET = -640;
 
-/** Draws `frame` on `g`, a canvas of {@link SIZE} CSS px at `scale` device px each. */
-export function paint(g: Paint, frame: Frame, colors: Palette, scale: number): void {
+/** The wake's ring (JAR-183): from the centre's edge to the core's. */
+const RIPPLE_FROM = 130;
+const RIPPLE_TO = SIZE / 2 - 2;
+
+/**
+ * Draws `frame` on `g`, a canvas of {@link SIZE} CSS px at `scale` device px
+ * each, and the wake's `ripple` over it.
+ */
+export function paint(g: Paint, frame: Frame, colors: Palette, scale: number, ripple: Ripple | null = null): void {
   g.setTransform(scale, 0, 0, scale, 0, 0);
   g.clearRect(0, 0, SIZE, SIZE);
 
@@ -132,6 +140,13 @@ export function paint(g: Paint, frame: Frame, colors: Palette, scale: number): v
   }
   circle(g, 150, colors.accent, 0.3, 1);
   g.restore();
+
+  if (ripple !== null) {
+    g.save();
+    g.translate(C, C);
+    circle(g, RIPPLE_FROM + (RIPPLE_TO - RIPPLE_FROM) * ripple.spread, colors.core, ripple.opacity, 2);
+    g.restore();
+  }
 }
 
 /** Moves the origin to the centre, turned by `degrees` clockwise. */
