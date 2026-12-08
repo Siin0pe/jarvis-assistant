@@ -27,6 +27,14 @@ const NO: [&str; 6] = ["non", "nan", "no", "nope", "nah", "nono"];
 /// Spellings of « stop »: the imperative of « stopper » too.
 const STOP: [&str; 3] = ["stop", "stoppe", "stopp"];
 
+/// French ways of saying it that count in a text read whole, never in the
+/// one word the echo filter reads: Jarvis says « arrêt » too (JAR-165).
+const STOP_FR: [&str; 4] = ["arrête", "arrêtez", "arrêtes", "arrêt"];
+
+/// What the recognizer writes for a clipped « stop » (« Top arrêt »): a stop
+/// only beside a real one, since « top » alone means « great » (JAR-165).
+const CLIPPED_STOP: &str = "top";
+
 /// A short answer said alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ShortAnswer {
@@ -60,14 +68,23 @@ impl ShortAnswer {
     /// The answer of a text already cut into words by [`normalize_words`].
     fn of_words(words: &[String]) -> Option<Self> {
         let mut answer = None;
+        let mut clipped = false;
         for word in words {
-            let this = Self::of_word(word)?;
+            if word == CLIPPED_STOP {
+                clipped = true;
+                continue;
+            }
+            let this = if STOP_FR.contains(&word.as_str()) {
+                Self::Stop
+            } else {
+                Self::of_word(word)?
+            };
             if answer.is_some_and(|first| first != this) {
                 return None;
             }
             answer = Some(this);
         }
-        answer
+        answer.filter(|&answer| !clipped || answer == Self::Stop)
     }
 
     /// The answer one word, cut as [`normalize_words`] cuts, says.
@@ -122,6 +139,48 @@ mod tests {
             ("STOPPE", ShortAnswer::Stop),
         ] {
             assert_eq!(ShortAnswer::read(text, Lang::Fr), Some(answer), "{text}");
+        }
+    }
+
+    /// JAR-165: « Stop, arrête. » over Jarvis is what the recognizer writes
+    /// « Arrête, arrête » or « Top arrêt ».
+    #[test]
+    fn a_take_that_says_to_stop_in_french_is_a_stop() {
+        for text in [
+            "Arrête !",
+            "Arrêtez.",
+            "Arrête, arrête",
+            "Stop, arrête.",
+            "Top arrêt",
+            "Top, arrête, top arrêt",
+        ] {
+            assert_eq!(
+                ShortAnswer::read(text, Lang::Fr),
+                Some(ShortAnswer::Stop),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn top_alone_or_a_longer_phrase_is_no_stop() {
+        for text in [
+            "Top !",
+            "Top top",
+            "Arrête la musique.",
+            "Top oui",
+            "Non, arrête",
+        ] {
+            assert_eq!(ShortAnswer::read(text, Lang::Fr), None, "{text}");
+        }
+    }
+
+    /// The echo filter reads one word of what it heard, and Jarvis says
+    /// « arrêt » too: those forms count in a take only.
+    #[test]
+    fn the_french_forms_are_not_words_of_the_echo_filter() {
+        for word in ["arrête", "arrete", "arrêt", "arret", "top"] {
+            assert_eq!(ShortAnswer::of_word(word), None, "{word}");
         }
     }
 

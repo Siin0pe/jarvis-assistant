@@ -320,9 +320,16 @@ impl<E: SttEngine> Endpointer<E> {
                 let Some(answers) = &mut self.answers else {
                     return Ok(None);
                 };
-                // Its first chunk in this block, as the stream's would be.
+                // One chunk in this block, as the stream's would be, or
+                // more while Jarvis speaks.
+                let pieces = answers.pieces_at_start();
                 answers.start(&mut self.engine, speech, self.language.fallback());
-                self.step_recovery(block).unwrap_or(Ok(None))
+                for _ in 0..pieces {
+                    if let Some(given) = self.step_recovery(block) {
+                        return given;
+                    }
+                }
+                Ok(None)
             }
         }
     }
