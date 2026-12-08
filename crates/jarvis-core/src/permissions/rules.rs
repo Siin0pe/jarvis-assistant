@@ -67,13 +67,9 @@ impl Rules {
 /// not for one name (JAR-122); an `allow` rule keeps both, so a spelling it
 /// does not match is asked rather than allowed.
 fn matcher(rule: &PermissionRule) -> Result<Option<GlobMatcher>, String> {
-    // The rule is named by what it holds: a tool may have many.
-    rule.check(None).map_err(|err| {
-        format!(
-            "{err} (argument {:?}, pattern {:?})",
-            rule.argument, rule.pattern
-        )
-    })?;
+    // These messages are logged and shown at start: the tool alone names the
+    // rule, never its argument or pattern, a path or an address.
+    rule.check(None).map_err(|err| err.to_string())?;
     rule.pattern
         .as_deref()
         .map(|pattern| {
@@ -82,7 +78,8 @@ fn matcher(rule: &PermissionRule) -> Result<Option<GlobMatcher>, String> {
                 .case_insensitive(rule.effect == Decision::Deny)
                 .build()
                 .map(|glob| glob.compile_matcher())
-                .map_err(|err| format!("rule for {}: {err}", rule.tool))
+                // `globset`'s error quotes the pattern.
+                .map_err(|_quotes_it| format!("rule for {}: invalid glob", rule.tool))
         })
         .transpose()
 }

@@ -51,7 +51,8 @@ fn load_rule(rule: PermissionRule) -> std::io::Result<PermissionGate> {
     )
 }
 
-/// The gate does not start, and says which rule it cannot take.
+/// The gate does not start, and names the tool of the rule it cannot take,
+/// never what the user wrote in it: this message is logged and shown.
 #[track_caller]
 fn refused(argument: Option<&str>, pattern: Option<&str>) {
     let err = load(argument, pattern)
@@ -60,10 +61,35 @@ fn refused(argument: Option<&str>, pattern: Option<&str>) {
     assert_eq!(err.kind(), std::io::ErrorKind::InvalidData);
     let said = err.to_string();
     assert!(said.contains("files.delete"), "{err}");
-    assert!(
-        said.contains(&format!("pattern {:?}", pattern.map(str::to_owned))),
-        "{err}"
-    );
+    for written in [argument, pattern].into_iter().flatten() {
+        assert!(
+            written.trim().is_empty() || !said.contains(written),
+            "{err}"
+        );
+    }
+}
+
+#[test]
+fn a_refusal_never_quotes_the_pattern() {
+    let secret = "/home/me/secret-plans";
+    for (effect, pattern) in [
+        // Refused for its effect, a valid glob.
+        (Decision::Ask, secret.to_owned()),
+        // Refused by the glob compiler, whose error quotes the glob.
+        (Decision::Deny, format!("{secret}/[")),
+        (Decision::Allow, format!("{secret}/{{a")),
+    ] {
+        let err = load_rule(PermissionRule {
+            argument: Some("/path".to_owned()),
+            pattern: Some(pattern),
+            ..rule("files.delete", effect)
+        })
+        .map(|_| ())
+        .expect_err("a rule that cannot be taken was loaded");
+        let said = err.to_string();
+        assert!(said.contains("files.delete"), "{err}");
+        assert!(!said.contains("secret"), "{err}");
+    }
 }
 
 #[test]
