@@ -136,15 +136,16 @@ async fn turn(
         tools: specs,
         thinking: context.thinking,
     };
+    // The tools go with every step's request.
+    let with_tools = budget.less_tools(&request.tools);
     let mut retried = false;
     let mut reader = CallReader::new(&owners, &context.turn.id);
     // The tools whose results, text from outside, the model has read in
     // this turn (ADR-0030).
     let mut untrusted_sources = Vec::new();
     for _ in 0..MAX_STEPS {
-        // The turn grows with its tool results: drop the oldest history, then
-        // cut a result too long to fit (JAR-201).
-        prompt::bound(&mut request.messages, &mut history_turns, budget);
+        // The turn grows with its tool results (JAR-201).
+        prompt::bound(&mut request.messages, &mut history_turns, with_tools);
         let (text, finish) = answer(parts, &request, cancel, events).await?;
         *usage = finish.usage.or(*usage);
         let requested = finish.tool_calls;
@@ -207,6 +208,7 @@ async fn turn(
         .push(ChatMessage::User(vec![ToolContent::Text {
             text: prompt::WRAP_UP.to_owned(),
         }]));
+    // No tool is sent with this one.
     prompt::bound(&mut request.messages, &mut history_turns, budget);
     let (_, finish) = answer(parts, &request, cancel, events).await?;
     *usage = finish.usage.or(*usage);

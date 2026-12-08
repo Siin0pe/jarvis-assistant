@@ -1,7 +1,7 @@
 //! The context budget of a request (JAR-201): how many estimated tokens one
 //! request may carry, and how a conversation that outgrows it is cut.
 
-use jarvis_protocol::{ChatMessage, ToolContent};
+use jarvis_protocol::{ChatMessage, ToolContent, ToolSpec};
 
 /// The profile's context size the budget is computed from (spec §6.3).
 pub(crate) const CONTEXT_TOKENS: usize = 32_768;
@@ -27,9 +27,20 @@ impl PromptBudget {
         }
     }
 
-    /// The budget, in estimated tokens.
-    pub(crate) fn tokens(self) -> usize {
-        self.tokens
+    /// What is left for the messages once the tools' definitions, sent with
+    /// every request, are counted.
+    pub(crate) fn less_tools(self, tools: &[ToolSpec]) -> Self {
+        let taken: usize = tools
+            .iter()
+            .map(|tool| {
+                estimated_tokens(&tool.name)
+                    + estimated_tokens(&tool.description)
+                    + estimated_tokens(&tool.input_schema.to_string())
+            })
+            .sum();
+        Self {
+            tokens: self.tokens.saturating_sub(taken),
+        }
     }
 }
 
@@ -37,12 +48,17 @@ impl PromptBudget {
 /// estimate the system prompt's budget test uses (decided 2026-12-05,
 /// JAR-116). A cautious estimate for prose, not a bound: digits, emoji or
 /// non-Latin text can take more.
-pub(crate) fn estimated_tokens(text: &str) -> usize {
+pub(super) fn estimated_tokens(text: &str) -> usize {
     text.len().div_ceil(3)
 }
 
+/// The tokens an image is estimated to take (proposed): a 1920×1080 screen
+/// capture at one token per 32×32 pixels. The server reads the picture, not
+/// its base64 text, which would count a capture for the whole context.
+const IMAGE_TOKENS: usize = 2_048;
+
 /// The estimated tokens of one message.
-pub(super) fn message_tokens(message: &ChatMessage) -> usize {
+fn message_tokens(message: &ChatMessage) -> usize {
     match message {
         ChatMessage::System(text) | ChatMessage::Tool { text, .. } => estimated_tokens(text),
         ChatMessage::User(parts) => parts.iter().map(part_tokens).sum(),
@@ -59,7 +75,7 @@ pub(super) fn message_tokens(message: &ChatMessage) -> usize {
 fn part_tokens(part: &ToolContent) -> usize {
     match part {
         ToolContent::Text { text } => estimated_tokens(text),
-        ToolContent::Image { data, .. } => estimated_tokens(data),
+        ToolContent::Image { .. } => IMAGE_TOKENS,
     }
 }
 
@@ -70,101 +86,198 @@ const TRUNCATED: &str = "\n[The result was truncated: it was too long to fit the
 /// when the turn grows past the budget.
 #[derive(Debug)]
 pub(crate) struct Conversation {
-    /// The system prompt, the newest history turns that fit, then the
-    /// current request.
+    /// The system prompt, the history turns as built, then the current
+    /// request: [`bound`] keeps the newest that fit.
     pub(crate) messages: Vec<ChatMessage>,
     /// The number of messages of each history turn kept, oldest first:
     /// [`bound`] drops them whole.
     pub(crate) history_turns: Vec<usize>,
 }
 
-/// Keeps a request within `budget`: drops the oldest history turns, then
-/// shortens its longest tool result, telling the model it was cut. The
-/// system prompt and the current request are never removed, whatever their
-/// size.
+/// Keeps a request within `budget`: cuts each tool result to half of it at
+/// most (proposed), so one result never pushes the whole conversation out,
+/// then drops the oldest history turns, whole, then shortens the longest tool
+/// results. A result cut tells the model so. The system prompt and the current request are never removed, whatever
+/// their size.
 pub(crate) fn bound(
     messages: &mut Vec<ChatMessage>,
     history_turns: &mut Vec<usize>,
     budget: PromptBudget,
 ) {
-    let budget = budget.tokens();
-    while !history_turns.is_empty() && total_tokens(messages) > budget {
-        let kept = history_turns.remove(0);
-        messages.drain(1..1 + kept);
-    }
-    while total_tokens(messages) > budget {
-        let Some(index) = longest_tool(messages) else {
-            break;
-        };
-        let excess = total_tokens(messages) - budget;
-        let ChatMessage::Tool { text, .. } = &mut messages[index] else {
-            break;
-        };
-        if !truncate(text, excess) {
-            break;
+    let most = budget.tokens / 2;
+    for message in messages.iter_mut() {
+        if let ChatMessage::Tool { text, .. } = message {
+            let tokens = estimated_tokens(text);
+            if tokens > most && text.len() > TRUNCATED.len() {
+                truncate(text, tokens - most);
+            }
         }
     }
-}
-
-fn total_tokens(messages: &[ChatMessage]) -> usize {
-    messages.iter().map(message_tokens).sum()
-}
-
-/// The index of the tool result with the most estimated tokens.
-fn longest_tool(messages: &[ChatMessage]) -> Option<usize> {
-    messages
-        .iter()
-        .enumerate()
-        .filter(|(_, message)| matches!(message, ChatMessage::Tool { .. }))
-        .max_by_key(|(_, message)| message_tokens(message))
-        .map(|(index, _)| index)
-}
-
-/// Cuts about `excess` tokens' worth of `text` (3 bytes each), keeping whole
-/// characters, and adds the truncation note. Returns `false` when nothing is
-/// left to cut.
-fn truncate(text: &mut String, excess: usize) -> bool {
-    let body = match text.strip_suffix(TRUNCATED) {
-        Some(body) => body,
-        None => text.as_str(),
-    };
-    if body.is_empty() {
-        return false;
+    let mut total: usize = messages.iter().map(message_tokens).sum();
+    // The history follows the system prompt, oldest first.
+    let (mut turns, mut end) = (0, 1);
+    for &length in history_turns.iter() {
+        if total <= budget.tokens {
+            break;
+        }
+        let dropped: usize = messages[end..end + length].iter().map(message_tokens).sum();
+        total -= dropped;
+        end += length;
+        turns += 1;
     }
-    // At least the marker's own length, so the text never grows.
-    let cut = excess.saturating_mul(3).max(TRUNCATED.len() + 3);
-    let keep = body.len().saturating_sub(cut);
-    let keep = body.floor_char_boundary(keep);
-    if keep == body.len() {
-        return false;
+    messages.drain(1..end);
+    history_turns.drain(..turns);
+
+    while total > budget.tokens {
+        // The longest result still longer than the note that would replace it.
+        let Some(text) = messages
+            .iter_mut()
+            .filter_map(|message| match message {
+                ChatMessage::Tool { text, .. } if text.len() > TRUNCATED.len() => Some(text),
+                _ => None,
+            })
+            .max_by_key(|text| text.len())
+        else {
+            break;
+        };
+        let before = estimated_tokens(text);
+        truncate(text, total - budget.tokens);
+        total -= before - estimated_tokens(text);
     }
-    let mut shortened = String::with_capacity(keep + TRUNCATED.len());
-    shortened.push_str(&body[..keep]);
-    shortened.push_str(TRUNCATED);
-    *text = shortened;
-    true
+}
+
+/// Cuts at least `excess` tokens' worth of `text` (3 bytes each), or all of
+/// it, keeping whole characters, and ends it with the truncation note. A
+/// `text` longer than the note always gets shorter.
+fn truncate(text: &mut String, excess: usize) {
+    let body = text.strip_suffix(TRUNCATED).unwrap_or(text).len();
+    // The note's own length on top, so what is added is cut too.
+    let cut = excess.saturating_mul(3).saturating_add(TRUNCATED.len() + 3);
+    text.truncate(text.floor_char_boundary(body.saturating_sub(cut)));
+    text.push_str(TRUNCATED);
 }
 
 #[cfg(test)]
 mod tests {
+    use jarvis_protocol::RequestedToolCall;
+    use serde_json::json;
+
     use super::*;
+
+    fn text(text: &str) -> ToolContent {
+        ToolContent::Text {
+            text: text.to_owned(),
+        }
+    }
+
+    /// A system prompt, one past turn of two messages, then a request that
+    /// read a result.
+    fn turn_with(result: &str, after: Vec<ToolContent>) -> Vec<ChatMessage> {
+        let mut messages = vec![
+            ChatMessage::System("s".to_owned()),
+            ChatMessage::User(vec![text("past request")]),
+            ChatMessage::Assistant {
+                text: "past answer".to_owned(),
+                tool_calls: Vec::new(),
+            },
+            ChatMessage::User(vec![text("now")]),
+            ChatMessage::Assistant {
+                text: String::new(),
+                tool_calls: vec![RequestedToolCall {
+                    id: "m0".into(),
+                    name: "screen.look".into(),
+                    arguments: "{}".into(),
+                }],
+            },
+            ChatMessage::Tool {
+                call_id: "m0".into(),
+                text: result.to_owned(),
+            },
+        ];
+        if !after.is_empty() {
+            messages.push(ChatMessage::User(after));
+        }
+        messages
+    }
 
     #[test]
     fn the_context_budget_is_the_share_the_spec_keeps() {
         // §6.3: 24,000 of 32,768 tokens, scaled to the profile's size.
-        assert_eq!(PromptBudget::of_ctx_size(32_768).tokens(), 24_000);
-        assert_eq!(PromptBudget::of_ctx_size(8_192).tokens(), 6_000);
-        assert_eq!(PromptBudget::of_ctx_size(0).tokens(), 0);
+        assert_eq!(PromptBudget::of_ctx_size(32_768).tokens, 24_000);
+        assert_eq!(PromptBudget::of_ctx_size(8_192).tokens, 6_000);
+        assert_eq!(PromptBudget::of_ctx_size(0).tokens, 0);
     }
 
     #[test]
-    fn a_long_tool_result_is_cut_and_says_so() {
-        let mut text = "a".repeat(3_000);
-        assert!(truncate(&mut text, 500));
-        assert!(text.ends_with(TRUNCATED), "{text}");
-        assert!(text.len() < 3_000);
-        // Once only the marker remains, there is nothing left to cut.
-        let mut marker = TRUNCATED.to_owned();
-        assert!(!truncate(&mut marker, 10));
+    fn the_tools_definitions_take_their_part() {
+        let tool = ToolSpec {
+            name: "abc".to_owned(),
+            description: "d".repeat(300),
+            input_schema: json!({}),
+        };
+        let left = PromptBudget::of_ctx_size(8_192).less_tools(&[tool]);
+        // 1 for the name, 100 for the description, 1 for the schema.
+        assert_eq!(left.tokens, 6_000 - 102);
+    }
+
+    #[test]
+    fn a_screen_capture_does_not_push_the_history_out() {
+        // A megabyte of base64 is not a third of a million tokens.
+        let image = ToolContent::Image {
+            mime_type: "image/png".to_owned(),
+            data: "A".repeat(1_000_000),
+        };
+        let mut messages = turn_with("a capture", vec![image]);
+        let sent = messages.clone();
+        let mut history = vec![2];
+        bound(
+            &mut messages,
+            &mut history,
+            PromptBudget::of_ctx_size(8_192),
+        );
+        assert_eq!(messages, sent);
+        assert_eq!(history, [2]);
+    }
+
+    #[test]
+    fn the_oldest_history_goes_before_a_result_under_half() {
+        // A result under half the budget and a past turn that together pass
+        // it: the turn goes whole, and the result stays as it is.
+        let result = "a".repeat(8_970);
+        let mut messages = turn_with(&result, Vec::new());
+        messages[1] = ChatMessage::User(vec![text(&"b".repeat(9_300))]);
+        let mut history = vec![2];
+        let budget = PromptBudget::of_ctx_size(8_192);
+        bound(&mut messages, &mut history, budget);
+        assert_eq!(history, Vec::<usize>::new());
+        assert_eq!(messages.len(), 4, "{messages:?}");
+        let Some(ChatMessage::Tool { text, .. }) = messages.last() else {
+            panic!("no result");
+        };
+        assert_eq!(text, &result);
+    }
+
+    #[test]
+    fn one_huge_result_leaves_room_for_the_conversation() {
+        let mut messages = turn_with(&"a".repeat(100_000), Vec::new());
+        let mut history = vec![2];
+        bound(
+            &mut messages,
+            &mut history,
+            PromptBudget::of_ctx_size(8_192),
+        );
+        assert_eq!(history, [2]);
+        assert_eq!(messages.len(), 6, "{messages:?}");
+        assert!(matches!(&messages[5], ChatMessage::Tool { text, .. }
+            if estimated_tokens(text) <= 3_000 && text.ends_with(TRUNCATED)));
+    }
+
+    #[test]
+    fn a_short_result_is_never_made_longer() {
+        // Nothing can fit: the system prompt and the request still go.
+        let mut messages = turn_with("ok", Vec::new());
+        bound(&mut messages, &mut vec![2], PromptBudget::of_ctx_size(0));
+        assert_eq!(messages.len(), 4);
+        assert!(matches!(&messages[3], ChatMessage::Tool { text, .. } if text == "ok"));
     }
 }

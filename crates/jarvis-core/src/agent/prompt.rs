@@ -7,8 +7,7 @@ use super::skills::{LOAD_SKILL, SkillEntry};
 
 mod budget;
 
-use budget::message_tokens;
-pub(crate) use budget::{Conversation, PromptBudget, bound, estimated_tokens};
+pub(crate) use budget::{Conversation, PromptBudget, bound};
 
 /// Sent after the 12th tool step, with the tools removed, so the model says
 /// what it did and what is left instead of going on (spec §6.2).
@@ -97,10 +96,9 @@ pub(crate) fn system_prompt(
 }
 
 /// The conversation: system prompt (with the recalled `memories`), the
-/// newest of the session's previous turns (request and answer, including the
-/// part kept from an interrupted turn) that fit the profile's budget, then
-/// the current request. The system prompt and the current request are always
-/// sent.
+/// session's previous turns (request and answer, including the part kept
+/// from an interrupted turn), then the current request. [`bound`] cuts it to
+/// the profile's budget before each request.
 ///
 /// # Errors
 ///
@@ -111,28 +109,14 @@ pub(crate) fn conversation(
     memories: &[MemoryItem],
 ) -> Result<Conversation, String> {
     let system = system_prompt(context, skills, memories)?;
-    let request = user(input_text(&context.turn.input));
-    let budget = PromptBudget::of_ctx_size(context.profile.ctx_size).tokens();
-    // The system prompt and the current request always go, so the history
-    // gets what they leave.
-    let mut used = estimated_tokens(&system) + message_tokens(&request);
-    let mut chosen = Vec::new();
-    // Newest first: the first turn that does not fit leaves out every older
-    // one, so the most recent turns stay.
-    for past in context.history.iter().rev() {
-        let messages = past_turn(past);
-        let tokens: usize = messages.iter().map(message_tokens).sum();
-        if used.saturating_add(tokens) > budget {
-            break;
-        }
-        used += tokens;
-        chosen.push(messages);
+    let mut messages = vec![ChatMessage::System(system)];
+    let mut history_turns = Vec::with_capacity(context.history.len());
+    for past in &context.history {
+        let before = messages.len();
+        messages.extend(past_turn(past));
+        history_turns.push(messages.len() - before);
     }
-    let history_turns = chosen.iter().rev().map(Vec::len).collect();
-    let messages = std::iter::once(ChatMessage::System(system))
-        .chain(chosen.into_iter().rev().flatten())
-        .chain(std::iter::once(request))
-        .collect();
+    messages.push(user(input_text(&context.turn.input)));
     Ok(Conversation {
         messages,
         history_turns,
@@ -194,6 +178,7 @@ fn local_datetime(now_ms: u64, zone: &str) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
+    use super::budget::estimated_tokens;
     use jarvis_protocol::{
         ModelProfile, ModelProfileId, ProfileKind, SessionId, TurnId, TurnStatus,
     };

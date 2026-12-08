@@ -2,6 +2,11 @@
 //! (JAR-201): the oldest history turns are dropped, and a tool result too
 //! long to fit is truncated, telling the model so.
 
+#![expect(
+    clippy::expect_used,
+    reason = "the shared test doubles outside #[test] functions expect their fixtures"
+)]
+
 #[path = "support/fakes.rs"]
 mod fakes;
 
@@ -26,7 +31,7 @@ fn message_tokens(message: &ChatMessage) -> usize {
             .iter()
             .map(|part| match part {
                 ToolContent::Text { text } => estimated(text),
-                ToolContent::Image { data, .. } => estimated(data),
+                ToolContent::Image { .. } => 2_048,
             })
             .sum(),
         ChatMessage::Assistant { text, tool_calls } => {
@@ -120,9 +125,41 @@ async fn a_long_history_then_a_huge_tool_result_stay_within_the_budget() {
         panic!("no tool result in the second request");
     };
     assert!(result.len() < huge.len(), "{} bytes kept", result.len());
+    // The result takes half the budget at most: the latest turn stays.
+    assert!(estimated(result) <= BUDGET_TOKENS / 2);
+    assert!(
+        second
+            .messages
+            .iter()
+            .any(|message| text_of(message).starts_with("tour-3 "))
+    );
     assert!(
         result.contains("truncated"),
         "{}",
         &result[result.len() - 120..]
     );
+}
+
+#[tokio::test]
+async fn the_request_after_the_last_step_is_bounded_too() {
+    // Twelve steps, each reading a result larger than the budget, then the
+    // wrap-up request with the tools removed (§6.2).
+    let mut answers: Vec<_> = (0..12)
+        .map(|_| calls(&[("files.read", r#"{"path":"gros.txt"}"#)]))
+        .collect();
+    answers.push(says(&["Voilà ce que j'ai fait."]));
+    let model = fakes::model(answers);
+    let tools = FakeTools::new(&[("jarvis.files", "files.read", returns(&"x".repeat(240_000)))]);
+    let gate = FakeGate::allowing();
+    run(&agent(&model, &tools, &gate), context("lis tout", vec![])).await;
+
+    let requests = model.requests();
+    assert_eq!(requests.len(), 13);
+    for request in &requests {
+        assert!(
+            tokens(request) <= BUDGET_TOKENS,
+            "{} tokens",
+            tokens(request)
+        );
+    }
 }
