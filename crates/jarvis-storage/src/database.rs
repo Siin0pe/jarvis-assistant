@@ -157,4 +157,26 @@ mod tests {
             .unwrap();
         assert_eq!(ms, 5000);
     }
+
+    #[test]
+    fn foreign_keys_are_enforced() {
+        // A turn of a session that does not exist is refused by SQLite, so
+        // the history never holds an orphan turn.
+        let db = Database::open_in_memory().unwrap();
+        let refused = db.conn.execute(
+            "INSERT INTO turns (id, session_id, position, started_at_ms, data)
+             VALUES ('t1', 'no-such-session', 0, 0, '{}')",
+            [],
+        );
+        assert!(refused.is_err(), "{refused:?}");
+    }
+
+    #[test]
+    fn opening_a_folder_as_a_database_is_an_error() {
+        let temp = tempfile::tempdir().unwrap();
+        assert!(matches!(
+            Database::open(temp.path()),
+            Err(crate::StorageError::Sqlite(_))
+        ));
+    }
 }
