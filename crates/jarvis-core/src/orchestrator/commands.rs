@@ -1,11 +1,11 @@
 //! The HUD's, the CLI's and the shortcuts' commands about turns, speech,
 //! profiles, listening, the history and the settings (spec §6.7):
 //! `turn.submit`, `turn.interrupt`, `speech.stop`, `voice.output`,
-//! `profile.list`, `profile.select`, `listen.wake`, `listen.pause`,
-//! `listen.stop`, `history.list`, `history.get`, `history.resume`,
-//! `history.delete`, `memory.list`, `memory.forget`, `memory.clear`,
-//! `settings.get`, `settings.update`, `audio.devices`, `voice.list`,
-//! `voice.test`, `theme.select`, `hud.show`.
+//! `voice.ptt`, `profile.list`, `profile.select`, `listen.wake`,
+//! `listen.pause`, `listen.stop`, `history.list`, `history.get`,
+//! `history.resume`, `history.delete`, `memory.list`, `memory.forget`,
+//! `memory.clear`, `settings.get`, `settings.update`, `audio.devices`,
+//! `voice.list`, `voice.test`, `theme.select`, `hud.show`.
 
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Event, ModelHealth, ModelProfileId, UserInput,
@@ -48,6 +48,10 @@ impl Orchestrator {
                 self.set_voice_output(enabled).await;
                 CommandOutcome::Accepted
             }
+            // The push-to-talk key (JAR-168): held, it opens the
+            // conversation without the wake word; released, the voice ends
+            // the utterance where the audio stops.
+            Command::VoicePtt { pressed } => self.push_to_talk(pressed).await,
             Command::ProfileList => CommandOutcome::Profiles {
                 profiles: self.profiles.all(),
                 active: self.profiles.active().name,

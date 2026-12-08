@@ -25,10 +25,15 @@ describe("the footer names only keys that work", () => {
         { action: "pause", keys: "Control+Shift+KeyP", state: "refused" },
         { action: "stop", keys: "Control+Shift+KeyS", state: "unavailable" },
       ], "windows"),
-    ).toEqual(["Ctrl+Espace pour m'appeler", "Tape pour écrire", "Échap pour réduire"]);
+    ).toEqual([
+      "Ctrl+Espace pour m'appeler",
+      "Maintiens Espace pour parler",
+      "Tape pour écrire",
+      "Échap pour réduire",
+    ]);
   });
 
-  it("never offers push to talk, which the core does not handle", () => {
-    expect(keyHints(null, "linux").join(" ")).not.toMatch(/Espace|parler/);
+  it("offers push to talk, held with Space in the window", () => {
+    expect(keyHints(null, "linux")).toContain("Maintiens Espace pour parler");
   });
 });

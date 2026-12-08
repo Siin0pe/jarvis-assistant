@@ -68,8 +68,8 @@ impl StatusBoard {
         let current = self.bus.current();
         CoreStatus {
             listen: self.orchestrator.listen_state(),
-            // The only mode the voice chain runs until `voice.set_mode` is
-            // built: wake word and voice activity.
+            // The mode the voice chain runs in between push-to-talk
+            // presses (`voice.ptt`): wake word and voice activity.
             voice_mode: VoiceMode::Listen,
             voice_output: self.orchestrator.voice_output(),
             session_id: self.orchestrator.session_id(),
