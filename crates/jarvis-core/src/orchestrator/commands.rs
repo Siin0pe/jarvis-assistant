@@ -7,7 +7,9 @@
 //! `settings.get`, `settings.update`, `audio.devices`, `voice.list`,
 //! `voice.test`, `theme.select`, `hud.show`.
 
-use jarvis_protocol::{Command, CommandError, CommandOutcome, Event, ModelHealth, UserInput};
+use jarvis_protocol::{
+    Command, CommandError, CommandOutcome, Event, ModelHealth, ModelProfileId, UserInput,
+};
 
 use super::Orchestrator;
 use jarvis_protocol::WakeSource;
@@ -54,12 +56,7 @@ impl Orchestrator {
                 // Checked first: a mistyped name never cuts the answer in
                 // progress. A real switch ends the running turn, as any new
                 // request does.
-                if self
-                    .profiles
-                    .all()
-                    .iter()
-                    .any(|known| known.name == profile)
-                {
+                if self.has_profile(&profile) {
                     self.interrupt_current().await;
                     accepted(self.profiles.select(&profile).await)
                 } else {
@@ -125,6 +122,11 @@ impl Orchestrator {
             other => return Err(other),
         };
         Ok(outcome)
+    }
+
+    /// Whether `config.toml` has the profile `name`.
+    pub(super) fn has_profile(&self, name: &ModelProfileId) -> bool {
+        self.profiles.all().iter().any(|known| &known.name == name)
     }
 
     /// Refuses a request while the model cannot answer it: it would only

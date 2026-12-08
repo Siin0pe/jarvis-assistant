@@ -16,7 +16,8 @@
 
 use std::sync::Arc;
 
-use jarvis_core::{Delivery, EventBus};
+use async_trait::async_trait;
+use jarvis_core::{Delivery, EventBus, ShortcutKeys};
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Event, Lang, NoticeLevel, SettingsStore, ShortcutAction,
     ShortcutStatus, Shortcuts,
@@ -198,6 +199,22 @@ impl ShortcutService {
                 notice::not_recorded(self.lang, keys),
                 Delivery::Shown,
             );
+        }
+    }
+}
+
+/// The model's `settings.set` changes the keys as `shortcut.set` does
+/// (JAR-192).
+#[async_trait]
+impl ShortcutKeys for ShortcutService {
+    async fn set_keys(
+        self: Arc<Self>,
+        action: ShortcutAction,
+        keys: String,
+    ) -> Result<(), CommandError> {
+        match self.set(action, keys).await {
+            CommandOutcome::Rejected { error } => Err(error),
+            _ => Ok(()),
         }
     }
 }

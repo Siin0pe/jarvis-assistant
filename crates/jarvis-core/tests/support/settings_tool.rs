@@ -1,0 +1,105 @@
+//! The doubles of the settings tools' test files: Jarvis as the shell
+//! assembles it.
+
+#![allow(
+    dead_code,
+    clippy::unwrap_used,
+    reason = "test support code, each file using a part of it"
+)]
+
+use std::sync::Arc;
+
+use jarvis_core::{
+    AgentLoop, EventBus, Memory, Orchestrator, OrchestratorPorts, PermissionGate, SessionManager,
+    SettingsLink,
+};
+use jarvis_protocol::mock::{MockMemoryStore, MockSessionStore, MockSettingsStore, MockVoiceLink};
+use jarvis_protocol::{Engine as _, EventEnvelope, PermissionSettings, PluginEngineSpec, PluginId};
+use tokio::sync::broadcast;
+
+use crate::fakes::{self, Answer, FakeTools, MockChatModel, calls, returns};
+use crate::gates::{DATA, Paths, Saved};
+use crate::support::{self, FakeProfiles, FixedClock};
+
+pub(crate) struct Setup {
+    pub(crate) orchestrator: Arc<Orchestrator>,
+    pub(crate) gate: PermissionGate,
+    pub(crate) events: broadcast::Receiver<EventEnvelope>,
+    pub(crate) model: Arc<MockChatModel>,
+    pub(crate) profiles: Arc<FakeProfiles>,
+    pub(crate) store: Arc<MockSettingsStore>,
+    pub(crate) saved: Arc<Saved>,
+    pub(crate) bus: EventBus,
+    pub(crate) voice: Arc<MockVoiceLink>,
+}
+
+/// Jarvis as the shell assembles it: the loop's settings tools answered by
+/// the orchestrator, its cards the gate's. A plugin tool, `web.fetch`,
+/// returns `fetched`.
+pub(crate) async fn setup(
+    answers: Vec<Answer>,
+    permissions: PermissionSettings,
+    fetched: &str,
+) -> Setup {
+    let bus = EventBus::new();
+    let events = bus.subscribe();
+    let saved = Arc::new(Saved::default());
+    let gate = PermissionGate::new(
+        bus.clone(),
+        Arc::new(Paths),
+        saved.clone(),
+        DATA,
+        permissions,
+    )
+    .unwrap();
+    let model = fakes::model(answers);
+    let tools = FakeTools::new(&[("jarvis.web", "web.fetch", returns(fetched))]);
+    let link = SettingsLink::default();
+    let engine = AgentLoop::new(model.clone(), tools, Arc::new(gate.clone()))
+        .with_settings_tools(link.clone());
+    engine
+        .register(PluginEngineSpec {
+            plugin_id: PluginId::new("jarvis.web"),
+            servers: Vec::new(),
+            skills: Vec::new(),
+            tools: Vec::new(),
+        })
+        .await
+        .unwrap();
+    let profiles = Arc::new(FakeProfiles::new());
+    let store = Arc::new(MockSettingsStore::new(true));
+    let voice = Arc::new(MockVoiceLink::default());
+    let orchestrator = Arc::new(Orchestrator::new(
+        OrchestratorPorts {
+            engine: Arc::new(engine),
+            voice: voice.clone(),
+            profiles: profiles.clone(),
+            cards: Arc::new(gate.clone()),
+            settings: store.clone(),
+            sessions: Arc::new(SessionManager::new(Arc::new(MockSessionStore::new()))),
+            memory: Arc::new(Memory::new(Arc::new(MockMemoryStore::new()))),
+            clock: Arc::new(FixedClock),
+        },
+        bus.clone(),
+        support::config(true),
+    ));
+    orchestrator.answer_settings_tools(&link);
+    Setup {
+        orchestrator,
+        gate,
+        events,
+        model,
+        profiles,
+        store,
+        saved,
+        bus,
+        voice,
+    }
+}
+
+pub(crate) fn set(key: &str, value: &str) -> Answer {
+    calls(&[(
+        "settings.set",
+        &format!(r#"{{"key":"{key}","value":{value}}}"#),
+    )])
+}

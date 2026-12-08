@@ -57,6 +57,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0049](ADR-0049-long-term-memory.md) | Long-term memory: a closed conversation's requests kept by the core's `Memory` through the `MemoryStore` port, recalled by words with SQLite FTS5 into the system prompt, a `memory` setting, `memory.list` by page | Proposed |
 | [0050](ADR-0050-start-with-the-computer.md) | Jarvis starts with the computer only on the user's yes, for that user only (`auto-launch` directly), read from the system each time; the entry passes `--hidden`, which opens no window while the notification area can bring it back | Proposed |
 | [0051](ADR-0051-orb-menu.md) | The orb's right-click menu is an HTML menu in the reduced window, not a native `Menu::popup`: the tray's actions as protocol commands, « Quitter » through Tauri's core `app.exit` with `core:app:allow-exit`, and the page's own keyboard (roles `menu`/`menuitem`, arrows, Enter, Escape, focus back on the orb) | Proposed |
+| [0052](ADR-0052-settings-changed-by-the-model.md) | The model changes Jarvis's settings, never the permissions | Proposed |
 
 ## Template
 

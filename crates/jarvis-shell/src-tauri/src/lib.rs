@@ -136,6 +136,8 @@ pub fn run() -> anyhow::Result<i32> {
                 settings_follow(Arc::clone(starting.orchestrator())),
                 starting.bus().clone(),
             );
+            // The model's `settings.set` changes the keys too (JAR-192).
+            starting.orchestrator().bind_shortcuts(&shortcuts);
             // Jarvis's icon in the notification area (JAR-186): without
             // it, Jarvis still runs, its windows being the way back.
             let way_back = match tray::install(app.handle(), &starting, settings.language) {
