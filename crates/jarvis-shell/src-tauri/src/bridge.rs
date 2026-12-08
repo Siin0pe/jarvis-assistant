@@ -7,9 +7,10 @@
 //! then the [`ShortcutService`]. `hud.visibility` goes first through the
 //! shell's [`HudPresence`], which records it under the label of the window
 //! that sent it (JAR-136); the core hears whether any window is seen from
-//! [`crate::presence::tell_core`] (JAR-140, JAR-187). It is the only command the orb's window may
-//! send, any other from it is refused as `unavailable`. A command that no
-//! service handles yet is
+//! [`crate::presence::tell_core`] (JAR-140, JAR-187). The orb's window sends
+//! only what `hud_windows::may_send` allows (its visibility, a notice, a
+//! card, its menu's items); any other from it is refused as `unavailable`. A
+//! command that no service handles yet is
 //! refused with [`CommandError::Unavailable`], never answered with a
 //! pretended success.
 //!

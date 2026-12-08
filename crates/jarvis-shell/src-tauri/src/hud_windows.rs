@@ -243,10 +243,12 @@ pub(crate) fn on_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
 }
 
 /// Whether the window `label` may send `command`: the orb reports its
-/// visibility, closes a notice shown by it (JAR-148) and answers the
-/// approval card shown by it (JAR-147); the main window sends any command. A
-/// notice's buttons run a plugin's tool (`tool.run`): they stay in the main
-/// window.
+/// visibility, closes a notice shown by it (JAR-148), answers the approval
+/// card shown by it (JAR-147) and sends its menu's items (JAR-188): the
+/// screens through `hud.show`, listening through `listen.pause` and
+/// `listen.wake`, and the voice through `speech.stop`. The main window sends
+/// any command. A notice's buttons run a plugin's tool (`tool.run`): they
+/// stay in the main window, as does anything that starts a turn.
 pub(crate) fn may_send(label: &str, command: &Command) -> bool {
     label != ORB_WINDOW
         || matches!(
@@ -254,6 +256,10 @@ pub(crate) fn may_send(label: &str, command: &Command) -> bool {
             Command::HudVisibility { .. }
                 | Command::NoticeDismiss { .. }
                 | Command::PermissionDecide { .. }
+                | Command::HudShow { .. }
+                | Command::ListenPause
+                | Command::ListenWake
+                | Command::SpeechStop
         )
 }
 
@@ -419,7 +425,7 @@ mod tests {
     }
 
     #[test]
-    fn the_orb_only_reports_its_visibility_closes_notices_and_answers_cards() {
+    fn the_orb_reports_its_visibility_closes_notices_answers_cards_and_sends_its_menu() {
         let visibility = Command::HudVisibility { visible: true };
         assert!(may_send(ORB_WINDOW, &visibility));
         let dismiss = Command::NoticeDismiss {
@@ -432,6 +438,22 @@ mod tests {
             rejected: Vec::new(),
         };
         assert!(may_send(ORB_WINDOW, &decide));
+        // The orb's menu (JAR-188): its screens, its listening items, the voice.
+        for command in [
+            Command::HudShow {
+                screen: jarvis_protocol::HudScreen::Fullscreen,
+                page: None,
+            },
+            Command::HudShow {
+                screen: jarvis_protocol::HudScreen::Settings,
+                page: None,
+            },
+            Command::ListenPause,
+            Command::ListenWake,
+            Command::SpeechStop,
+        ] {
+            assert!(may_send(ORB_WINDOW, &command), "{command:?}");
+        }
         let run = Command::ToolRun {
             plugin_id: jarvis_protocol::PluginId::new("jarvis.reminders"),
             tool: "reminders.done".into(),
@@ -439,8 +461,15 @@ mod tests {
             label: "C'est fait".into(),
         };
         assert!(!may_send(ORB_WINDOW, &run));
+        // Nothing that starts or stops a conversation from the reduced window.
+        assert!(!may_send(ORB_WINDOW, &Command::ListenStop));
+        assert!(!may_send(
+            ORB_WINDOW,
+            &Command::TurnInterrupt {
+                turn_id: jarvis_protocol::TurnId::new("turn-1"),
+            }
+        ));
         assert!(!may_send(ORB_WINDOW, &Command::Status));
-        assert!(!may_send(ORB_WINDOW, &Command::SpeechStop));
         assert!(may_send(MAIN_WINDOW, &Command::Status));
     }
 }
