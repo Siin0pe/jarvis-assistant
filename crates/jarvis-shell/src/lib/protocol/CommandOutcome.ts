@@ -15,6 +15,7 @@ import type { SessionSummary } from "./SessionSummary";
 import type { SettingValue } from "./SettingValue";
 import type { ShortcutStatus } from "./ShortcutStatus";
 import type { TurnId } from "./TurnId";
+import type { VoiceInfo } from "./VoiceInfo";
 
 /**
  * The core's answer to a command.
@@ -73,7 +74,12 @@ settings: CoreSettings, } | { "status": "audio_devices",
 /**
  * The microphones.
  */
-devices: Array<AudioDevice>, } | { "status": "plugin_settings", 
+devices: Array<AudioDevice>, } | { "status": "voices", 
+/**
+ * The voices, in the manifest's order: a language's first voice is
+ * its default one.
+ */
+voices: Array<VoiceInfo>, } | { "status": "plugin_settings", 
 /**
  * Values set or defaulted, by key; secrets never appear here.
  */

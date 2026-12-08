@@ -34,6 +34,8 @@ impl Command {
             Self::SettingsGet => "settings.get",
             Self::SettingsUpdate { .. } => "settings.update",
             Self::AudioDevices => "audio.devices",
+            Self::VoiceList => "voice.list",
+            Self::VoiceTest { .. } => "voice.test",
             Self::UpdateCheck => "update.check",
             Self::UpdateInstall => "update.install",
             Self::HudVisibility { .. } => "hud.visibility",

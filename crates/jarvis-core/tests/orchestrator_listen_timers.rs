@@ -2,7 +2,8 @@
 //! on tokio's paused clock: a transcript counts without the wake word only
 //! inside a window (8 s after a wake, 20 s after Jarvis spoke) or when its
 //! speech started in one; « merci » closes the window; a minute without an
-//! exchange pauses the conversation (EF-28).
+//! exchange pauses the conversation (EF-28); a voice test from the settings
+//! is no answer and opens no window (JAR-171).
 
 #![allow(
     clippy::unwrap_used,
@@ -18,7 +19,9 @@ mod support;
 mod time;
 
 use fakes::{FakeTools, says};
-use jarvis_protocol::{Event, Lang, ListenState, TurnId, UserInput, VoiceEvent};
+use jarvis_protocol::{
+    Command, CommandOutcome, Event, Lang, ListenState, TurnId, UserInput, VoiceEvent,
+};
 use support::{Setup, next, said, setup, until, until_ended, wake};
 use time::after;
 
@@ -153,4 +156,33 @@ async fn an_answer_only_shown_opens_the_follow_up_window() {
     after(19_999).await;
     s.voice.emit(said("Continue.", Lang::Fr));
     turn_for(&mut s, "Continue.").await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_voice_test_opens_no_follow_up_window() {
+    let (mut s, _listener) = woken().await;
+    after(8_001).await;
+    let tested = s
+        .orchestrator
+        .try_handle(Command::VoiceTest { lang: Lang::Fr })
+        .await;
+    assert_eq!(tested, Ok(CommandOutcome::Accepted));
+    let (test_id, _, _) = s.voice.spoken().pop().unwrap();
+    s.voice.emit(VoiceEvent::TtsStarted {
+        turn_id: test_id.clone(),
+    });
+    s.voice.emit(VoiceEvent::TtsEnded { turn_id: test_id });
+    for speaking in [true, false] {
+        assert_eq!(
+            next(&mut s.events).await.event,
+            Event::SpeechState { speaking }
+        );
+    }
+    // Said right after the test, without the wake word: not a request.
+    s.voice.emit(VoiceEvent::SpeechStart);
+    s.voice.emit(said("Elle est jolie.", Lang::Fr));
+    s.voice.emit(VoiceEvent::Wake);
+    s.voice.emit(said("Quelle heure est-il ?", Lang::Fr));
+    turn_for(&mut s, "Quelle heure est-il ?").await;
+    assert_eq!(s.model.requests().len(), 1);
 }

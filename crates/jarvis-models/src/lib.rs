@@ -45,7 +45,9 @@ mod download;
 pub mod error;
 #[cfg(feature = "download")]
 pub mod install;
+mod installed;
 pub mod manifest;
+mod record;
 #[cfg(feature = "download")]
 pub mod store;
 #[cfg(feature = "download")]
@@ -55,7 +57,8 @@ pub mod voice;
 pub use digest::{BadDigest, Sha256Digest};
 pub use error::{ModelsError, Result};
 #[cfg(feature = "download")]
-pub use install::{Installer, Outcome, Timeouts, installed};
+pub use install::{Installer, Outcome, Timeouts};
+pub use installed::installed;
 pub use manifest::{BUNDLED_MANIFEST, MANIFEST_VERSION, Manifest, Model, ModelFile, Unpack};
 #[cfg(feature = "download")]
 pub use store::ModelsFolder;

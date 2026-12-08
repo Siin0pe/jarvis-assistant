@@ -360,6 +360,9 @@ impl VoiceLink for HeldDevices {
         self.release.notified().await;
         self.voice.input_devices().await
     }
+    async fn voices(&self) -> Result<Vec<jarvis_protocol::VoiceInfo>, VoiceError> {
+        self.voice.voices().await
+    }
     async fn report_levels(&self, enabled: bool) {
         self.voice.report_levels(enabled).await;
     }

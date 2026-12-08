@@ -55,6 +55,16 @@ impl Orchestrator {
                 self.on_said(text, lang, speech_end_ms).await;
             }
             VoiceEvent::BargeIn => self.interrupt_current().await,
+            // A voice test (JAR-171) is no answer: neither its start nor its
+            // end touch the listening timers.
+            VoiceEvent::TtsStarted { turn_id } if self.shared.lock().samples.contains(&turn_id) => {
+                self.bus
+                    .publish(None, Event::SpeechState { speaking: true });
+            }
+            VoiceEvent::TtsEnded { turn_id } if self.shared.lock().samples.remove(&turn_id) => {
+                self.bus
+                    .publish(None, Event::SpeechState { speaking: false });
+            }
             VoiceEvent::TtsStarted { turn_id } => {
                 let first_word = self.shared.lock().first_word(&turn_id);
                 if let Some(after_ms) = first_word {

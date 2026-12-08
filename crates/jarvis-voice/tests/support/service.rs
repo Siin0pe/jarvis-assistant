@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
-use jarvis_protocol::{AudioDevice, Lang, VoiceEvent, VoiceHealth};
+use jarvis_protocol::{AudioDevice, Lang, VoiceEvent, VoiceHealth, VoiceInfo};
 use jarvis_voice::{
     AudioBackend, AudioHistory, AudioOutput, CaptureError, FRAME_SAMPLES, Frame, InputDevice,
     ListeningParts, OutputError, SampleSink, SharedSensitivity, ShortStep, Speech, SpeechEvent,
@@ -74,6 +74,10 @@ impl VoiceParts for FakeParts {
                 switch: None,
             }),
         }
+    }
+
+    fn voices(&self) -> Result<Vec<VoiceInfo>, VoiceStartError> {
+        Ok(voices())
     }
 
     fn listening(
@@ -244,6 +248,16 @@ pub(crate) fn utterance(speech_ms: usize, silence_ms: usize) -> Vec<f32> {
 pub(crate) struct FakeAudio {
     pub(crate) plugged: AtomicBool,
     pub(crate) sink: Arc<Mutex<Option<SampleSink>>>,
+}
+
+/// The voices the fake parts list, one not installed (JAR-171).
+pub(crate) fn voices() -> Vec<VoiceInfo> {
+    vec![VoiceInfo {
+        id: "fake-fr".to_owned(),
+        lang: Lang::Fr,
+        name: "Fausse".to_owned(),
+        installed: false,
+    }]
 }
 
 pub(crate) fn microphone() -> AudioDevice {

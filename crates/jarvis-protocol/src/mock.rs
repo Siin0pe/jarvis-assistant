@@ -20,7 +20,7 @@ use crate::traits::{
     ModelServer, PluginEngineSpec, PluginNoticeMessage, TurnContext, VoiceError, VoiceLink,
 };
 use crate::turn::TurnStatus;
-use crate::voice::{Lang, ListenState, VoiceEvent, VoiceLevels, VoiceMode};
+use crate::voice::{Lang, ListenState, VoiceEvent, VoiceInfo, VoiceLevels, VoiceMode};
 
 pub mod feed;
 pub mod history;
@@ -300,6 +300,11 @@ impl VoiceLink for MockVoiceLink {
             name: "Microphone".into(),
             is_default: true,
         }]
+    }
+
+    /// The demo's voices, [`outcomes::voices`].
+    async fn voices(&self) -> Result<Vec<VoiceInfo>, VoiceError> {
+        Ok(outcomes::voices())
     }
 
     async fn report_levels(&self, enabled: bool) {

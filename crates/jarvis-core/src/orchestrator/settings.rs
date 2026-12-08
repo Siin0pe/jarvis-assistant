@@ -152,6 +152,9 @@ impl Orchestrator {
                 reason: format!("no microphone {device}"),
             });
         }
+        if settings.voices != current.voices {
+            self.check_voices(&current.voices, &settings.voices).await?;
+        }
         Ok(())
     }
 

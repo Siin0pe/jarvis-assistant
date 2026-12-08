@@ -3,6 +3,8 @@
   export interface SelectOption<V extends string> {
     value: V;
     label: string;
+    /** Shown but not choosable, as a voice still to download. */
+    disabled?: boolean;
   }
 </script>
 
@@ -31,7 +33,7 @@
   {...rest}
 >
   {#each options as option (option.value)}
-    <option value={option.value}>{option.label}</option>
+    <option value={option.value} disabled={option.disabled}>{option.label}</option>
   {/each}
 </select>
 

@@ -161,6 +161,8 @@ fn commands_use_spec_names() {
             "settings.update",
         ),
         (Command::AudioDevices, "audio.devices"),
+        (Command::VoiceList, "voice.list"),
+        (Command::VoiceTest { lang: Lang::En }, "voice.test"),
         (Command::UpdateCheck, "update.check"),
         (Command::UpdateInstall, "update.install"),
         (Command::HudVisibility { visible: false }, "hud.visibility"),
@@ -179,6 +181,52 @@ fn commands_use_spec_names() {
         // The name an error gives is the one on the wire.
         assert_eq!(command.name(), name);
     }
+}
+
+#[test]
+fn the_voices_and_their_test_keep_the_huds_shapes() {
+    // JAR-171: the settings' voice list and « Tester la voix ».
+    let test: Command =
+        serde_json::from_value(json!({ "type": "voice.test", "lang": "en" })).unwrap();
+    assert_eq!(test, Command::VoiceTest { lang: Lang::En });
+    assert!(
+        serde_json::from_value::<Command>(json!({ "type": "voice.test", "lang": "de" })).is_err()
+    );
+    assert!(
+        serde_json::from_value::<Command>(
+            json!({ "type": "voice.test", "lang": "fr", "voice": "x" })
+        )
+        .is_err()
+    );
+    assert_eq!(
+        serde_json::to_value(CommandOutcome::Voices {
+            voices: vec![jarvis_protocol::VoiceInfo {
+                id: "pocket-tts-fr-estelle".to_owned(),
+                lang: Lang::Fr,
+                name: "Estelle".to_owned(),
+                installed: true,
+            }]
+        })
+        .unwrap()["voices"][0],
+        json!({
+            "id": "pocket-tts-fr-estelle",
+            "lang": "fr",
+            "name": "Estelle",
+            "installed": true,
+        })
+    );
+    assert_eq!(
+        serde_json::to_value(CommandOutcome::Rejected {
+            error: CommandError::VoiceUnavailable {
+                reason: "no voice for en".to_owned()
+            }
+        })
+        .unwrap(),
+        json!({
+            "status": "rejected",
+            "error": { "code": "voice_unavailable", "reason": "no voice for en" },
+        })
+    );
 }
 
 #[test]

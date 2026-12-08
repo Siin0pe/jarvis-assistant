@@ -4,18 +4,32 @@
   // (`voice.output`, EF-14), the microphone (`audio.devices`). The screen
   // follows the core: a change shows at once, then the next
   // `settings.changed` decides; a refusal puts back what the core holds.
-  // The voices and their test wait for the core (JAR-171): shown disabled.
+  // The voice of the settings' language is chosen among `voice.list`'s
+  // (JAR-171), sent as `settings.update`'s `voices`, and « Tester la voix »
+  // sends `voice.test`: the core says a sentence with it.
   import type { Send } from "../bridge/send";
   import type { AudioDevice } from "../protocol/AudioDevice";
   import type { CoreSettings } from "../protocol/CoreSettings";
   import type { HudState } from "../stores/hud";
+  import type { VoiceInfo } from "../protocol/VoiceInfo";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import Checkbox from "../ui/Checkbox.svelte";
   import Select from "../ui/Select.svelte";
   import SettingRow from "../ui/SettingRow.svelte";
   import Slider from "../ui/Slider.svelte";
-  import { inputDevice, microphoneOptions, newest, refusalText, SYSTEM_MICROPHONE, type VoiceChange } from "./voice";
+  import {
+    inputDevice,
+    microphoneOptions,
+    newest,
+    refusalText,
+    SYSTEM_MICROPHONE,
+    testRefusalText,
+    voiceInUse,
+    voiceOptions,
+    withVoice,
+    type VoiceChange,
+  } from "./voice";
 
   let { hud, send }: { hud: HudState; send: Send } = $props();
 
@@ -23,6 +37,10 @@
 
   let loaded = $state<Loaded>({ kind: "loading" });
   let devices = $state<AudioDevice[]>([]);
+  /** `voice.list`'s answer, once it came. */
+  let voices = $state<VoiceInfo[] | "loading" | "failed">("loading");
+  /** What the last « Tester la voix » gave, for the live region. */
+  let tested: string | null = $state(null);
   /** A change sent and accepted, shown until the core reports a newer revision. */
   let asked = $state<{ change: VoiceChange; revision: number } | null>(null);
   /** `voice.output` sent, shown until the core reports it. */
@@ -38,13 +56,45 @@
   });
   const voiceOutput = $derived(askedOutput ?? hud.voiceOutput ?? shown?.voiceOutput ?? true);
   const microphones = $derived(microphoneOptions(devices, shown?.inputDevice ?? null));
+  const listed = $derived(Array.isArray(voices) ? voices : null);
+  const voice = $derived(shown === null ? null : voiceInUse(listed ?? [], shown));
+  const voiceChoices = $derived(shown === null ? [] : voiceOptions(listed, shown.language, voice));
+  const voiceHelp = $derived(
+    voices === "failed"
+      ? texts.voice.voicesFailed
+      : listed !== null && voiceChoices.length === 0
+        ? texts.voice.noVoice
+        : undefined,
+  );
 
   $effect(() => {
     if (askedOutput !== null && hud.voiceOutput === askedOutput) askedOutput = null;
   });
 
+  async function loadVoices(): Promise<void> {
+    voices = "loading";
+    try {
+      const answer = await send({ type: "voice.list" });
+      voices = answer.status === "voices" ? answer.voices : "failed";
+    } catch {
+      voices = "failed";
+    }
+  }
+
+  async function testVoice(): Promise<void> {
+    if (shown === null) return;
+    tested = null;
+    try {
+      const outcome = await send({ type: "voice.test", lang: shown.language });
+      tested = outcome.status === "rejected" ? testRefusalText(outcome.error) : texts.voice.testing;
+    } catch {
+      tested = texts.voice.testUnreachable;
+    }
+  }
+
   async function load(): Promise<void> {
     loaded = { kind: "loading" };
+    void loadVoices();
     try {
       const [read, listed] = await Promise.all([send({ type: "settings.get" }), send({ type: "audio.devices" })]);
       if (read.status !== "settings") {
@@ -135,9 +185,16 @@
             />
           {/snippet}
         </SettingRow>
-        <SettingRow label={texts.voice.voice}>
-          {#snippet control(id)}
-            <Select {id} options={[{ value: "", label: texts.voice.voiceInUse }]} value="" disabled aria-describedby="voice-missing" />
+        <SettingRow label={texts.voice.voice} help={voiceHelp}>
+          {#snippet control(id, helpId)}
+            <Select
+              {id}
+              options={voiceChoices}
+              value={voice ?? ""}
+              disabled={listed === null || voiceChoices.length === 0}
+              aria-describedby={helpId}
+              onchange={(event) => void change({ voices: withVoice(shown, valueOf(event)) })}
+            />
           {/snippet}
         </SettingRow>
         <SettingRow label={texts.voice.microphone} help={devices.length === 0 ? texts.voice.noMicrophone : undefined}>
@@ -154,14 +211,16 @@
       </div>
     {/key}
     <div class="test">
-      <Button disabled aria-describedby="voice-missing">{texts.voice.test}</Button>
-      <p id="voice-missing" class="note">{texts.voice.voiceMissing}</p>
+      <Button disabled={voice === null} onclick={() => void testVoice()}>{texts.voice.test}</Button>
     </div>
   {/if}
 
   <div class="live" role="status">
     {#if refusal !== null}
       <p class="note problem">{refusal}</p>
+    {/if}
+    {#if tested !== null}
+      <p class="note">{tested}</p>
     {/if}
   </div>
 </section>

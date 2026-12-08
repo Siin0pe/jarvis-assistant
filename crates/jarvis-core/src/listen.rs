@@ -338,6 +338,7 @@ mod tests {
     #![allow(clippy::unwrap_used, reason = "tests")]
 
     use jarvis_protocol::mock::MockVoiceLink;
+    use jarvis_protocol::{VoiceError, VoiceInfo};
 
     use super::*;
 
@@ -463,6 +464,9 @@ mod tests {
         }
         async fn input_devices(&self) -> Vec<jarvis_protocol::AudioDevice> {
             Vec::new()
+        }
+        async fn voices(&self) -> Result<Vec<VoiceInfo>, VoiceError> {
+            Ok(Vec::new())
         }
         async fn report_levels(&self, _enabled: bool) {}
         fn levels(&self) -> tokio::sync::watch::Receiver<jarvis_protocol::VoiceLevels> {

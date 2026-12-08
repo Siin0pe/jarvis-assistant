@@ -11,7 +11,7 @@ use jarvis_protocol::{
 };
 use parking_lot::Mutex;
 use tokio::task::JoinHandle;
-use tokio_util::sync::{CancellationToken, DropGuard};
+use tokio_util::sync::CancellationToken;
 
 use crate::events::EventBus;
 use crate::listen::{ListenController, ListenTimeouts};
@@ -23,6 +23,7 @@ mod config;
 mod confirmation;
 mod direct;
 mod ports;
+mod running;
 mod sessions;
 mod settings;
 mod speech;
@@ -30,10 +31,13 @@ mod state;
 mod theme;
 mod turn;
 mod voice;
+mod voice_replies;
+mod voices;
 mod wait;
 
 pub use config::OrchestratorConfig;
 pub use ports::{Cards, OrchestratorPorts, Profiles, SpokenAnswer};
+use running::Running;
 use state::Shared;
 pub use state::TurnMeasures;
 
@@ -81,16 +85,6 @@ impl std::fmt::Debug for Orchestrator {
             .field("bus", &self.bus)
             .finish_non_exhaustive()
     }
-}
-
-/// The running turn. Dropped without [`Orchestrator::stop`] (the
-/// orchestrator dropped, a panic), its guard still cancels the turn, which
-/// then ends with `Done { Interrupted }`.
-#[derive(Debug)]
-struct Running {
-    turn_id: TurnId,
-    cancel: DropGuard,
-    task: JoinHandle<()>,
 }
 
 impl Orchestrator {
@@ -335,7 +329,7 @@ impl Orchestrator {
             .lock()
             .await
             .as_ref()
-            .filter(|current| !current.task.is_finished())
+            .filter(|current| current.is_live())
             .map(|current| current.turn_id.clone())
     }
 

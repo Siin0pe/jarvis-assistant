@@ -30,6 +30,8 @@ use fakes::{FakeParts, Start, failed, microphone, next, say, utterance};
 async fn a_voice_that_fails_to_start_says_so_and_refuses_to_speak() {
     let voice = VoiceServiceClient::new(Arc::new(FakeParts::new(Start::Fails, Start::Works)));
     let mut events = voice.take_events().unwrap();
+    // The voices are listed from the parts, with no voice loaded (JAR-171).
+    assert_eq!(voice.voices().await.unwrap(), fakes::voices());
 
     let health = voice.start(&CoreSettings::default()).await;
 
@@ -47,6 +49,7 @@ async fn a_voice_that_fails_to_start_says_so_and_refuses_to_speak() {
     voice.stop().await;
     assert!(voice.set_mode(VoiceMode::Muted).await.is_ok());
     assert_eq!(voice.input_devices().await, vec![microphone()]);
+    assert_eq!(voice.voices().await.unwrap(), fakes::voices());
 }
 
 #[tokio::test]

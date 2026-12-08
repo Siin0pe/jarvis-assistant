@@ -2,6 +2,7 @@
 import type { CoreSettings } from "./CoreSettings";
 import type { HistoryCursor } from "./HistoryCursor";
 import type { HudScreen } from "./HudScreen";
+import type { Lang } from "./Lang";
 import type { MemoryCursor } from "./MemoryCursor";
 import type { MemoryId } from "./MemoryId";
 import type { ModelProfileId } from "./ModelProfileId";
@@ -118,7 +119,11 @@ id: NoticeId, } | { "type": "settings.get" } | { "type": "settings.update",
  * The new settings, with the revision they were read at. Boxed:
  * the largest command by far, it would make every `Command` as big.
  */
-settings: CoreSettings, } | { "type": "audio.devices" } | { "type": "update.check" } | { "type": "update.install" } | { "type": "hud.visibility", 
+settings: CoreSettings, } | { "type": "audio.devices" } | { "type": "voice.list" } | { "type": "voice.test", 
+/**
+ * The language whose voice is tested.
+ */
+lang: Lang, } | { "type": "update.check" } | { "type": "update.install" } | { "type": "hud.visibility", 
 /**
  * `true` when visible.
  */

@@ -53,6 +53,10 @@ impl VoiceParts for NoVoiceModels {
     ) -> Result<ListeningParts, VoiceStartError> {
         Err(VoiceStartError::Manifest("the fake detector".to_owned()))
     }
+
+    fn voices(&self) -> Result<Vec<jarvis_protocol::VoiceInfo>, VoiceStartError> {
+        Ok(Vec::new())
+    }
 }
 
 fn assemble(setup: &Setup) -> anyhow::Result<Jarvis> {

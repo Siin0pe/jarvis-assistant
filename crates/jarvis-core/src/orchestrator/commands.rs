@@ -4,8 +4,8 @@
 //! `profile.list`, `profile.select`, `listen.wake`, `listen.pause`,
 //! `listen.stop`, `history.list`, `history.get`, `history.resume`,
 //! `history.delete`, `memory.list`, `memory.forget`, `memory.clear`,
-//! `settings.get`, `settings.update`, `audio.devices`, `theme.select`,
-//! `hud.show`.
+//! `settings.get`, `settings.update`, `audio.devices`, `voice.list`,
+//! `voice.test`, `theme.select`, `hud.show`.
 
 use jarvis_protocol::{Command, CommandError, CommandOutcome, Event, ModelHealth, UserInput};
 
@@ -103,6 +103,8 @@ impl Orchestrator {
             Command::AudioDevices => CommandOutcome::AudioDevices {
                 devices: self.voice.input_devices().await,
             },
+            Command::VoiceList => self.list_voices().await,
+            Command::VoiceTest { lang } => self.test_voice(lang).await,
             Command::ThemeSelect { theme } => accepted(self.select_theme(theme).await),
             Command::HistoryResume { session_id } => self.history_resume(session_id).await,
             Command::HistoryDelete { session_id } => self.history_delete(session_id).await,

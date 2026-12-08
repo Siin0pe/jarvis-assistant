@@ -9,6 +9,7 @@
 //! # …
 //!
 //! [models.voice]
+//! name = "Coqui CSS10"
 //! lang = "fr"
 //! engine = "vits"
 //! speaker = 0
@@ -18,9 +19,12 @@ use jarvis_protocol::Lang;
 use serde::{Deserialize, Serialize};
 
 /// How a model speaks: the language it reads and the engine that runs it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Voice {
+    /// The name the settings show, as « Estelle » (`voice.list`, JAR-171):
+    /// written in the manifest, never made from the model's id.
+    pub name: String,
     /// The language the voice reads. A voice reads one language.
     pub lang: Lang,
     /// The engine that runs the model.
@@ -53,10 +57,12 @@ mod tests {
     #[test]
     fn a_voice_is_read_with_its_language() {
         let voice: Voice =
-            toml::from_str("lang = \"en\"\nengine = \"vits\"\nspeaker = 3\n").unwrap();
+            toml::from_str("name = \"Ann\"\nlang = \"en\"\nengine = \"vits\"\nspeaker = 3\n")
+                .unwrap();
         assert_eq!(
             voice,
             Voice {
+                name: "Ann".to_owned(),
                 lang: Lang::En,
                 engine: VoiceEngine::Vits,
                 speaker: 3
@@ -67,19 +73,21 @@ mod tests {
     #[test]
     fn a_pocket_voice_is_read() {
         let voice: Voice =
-            toml::from_str("lang = \"fr\"\nengine = \"pocket\"\nspeaker = 0\n").unwrap();
+            toml::from_str("name = \"E\"\nlang = \"fr\"\nengine = \"pocket\"\nspeaker = 0\n")
+                .unwrap();
         assert_eq!(voice.engine, VoiceEngine::Pocket);
     }
 
     #[test]
     fn a_voice_jarvis_cannot_read_is_refused() {
         for voice in [
-            // Unknown language, engine or field; a missing speaker.
-            "lang = \"de\"\nengine = \"vits\"\nspeaker = 0",
-            "lang = \"fr\"\nengine = \"piper\"\nspeaker = 0",
-            "lang = \"fr\"\nengine = \"vits\"\nspeaker = 0\ndefault = true",
-            "lang = \"fr\"\nengine = \"vits\"",
-            "lang = \"fr\"\nengine = \"vits\"\nspeaker = -1",
+            // Unknown language, engine or field; a missing speaker or name.
+            "name = \"A\"\nlang = \"de\"\nengine = \"vits\"\nspeaker = 0",
+            "name = \"A\"\nlang = \"fr\"\nengine = \"piper\"\nspeaker = 0",
+            "name = \"A\"\nlang = \"fr\"\nengine = \"vits\"\nspeaker = 0\ndefault = true",
+            "name = \"A\"\nlang = \"fr\"\nengine = \"vits\"",
+            "name = \"A\"\nlang = \"fr\"\nengine = \"vits\"\nspeaker = -1",
+            "lang = \"fr\"\nengine = \"vits\"\nspeaker = 0",
         ] {
             assert!(toml::from_str::<Voice>(voice).is_err(), "{voice}");
         }

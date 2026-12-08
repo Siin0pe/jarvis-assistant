@@ -22,7 +22,7 @@ use crate::plugin::ToolPolicy;
 use crate::settings::{AudioDevice, CoreSettings};
 use crate::tool::{ToolCall, ToolResult};
 use crate::turn::{Session, Turn, TurnStatus};
-use crate::voice::{Lang, ListenState, VoiceEvent, VoiceLevels, VoiceMode};
+use crate::voice::{Lang, ListenState, VoiceEvent, VoiceInfo, VoiceLevels, VoiceMode};
 
 /// Everything the engine needs to run one turn.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -215,6 +215,9 @@ pub enum VoiceError {
     /// Speech synthesis failed.
     #[error("speech synthesis: {0}")]
     Synthesis(String),
+    /// The voice models cannot be read: the manifest, or a model's folder.
+    #[error("voice models: {0}")]
+    Models(String),
 }
 
 /// The voice chain, as the core sees it (spec §6.1). The core's
@@ -242,6 +245,14 @@ pub trait VoiceLink: Send + Sync {
     async fn configure(&self, settings: &CoreSettings) -> Result<(), VoiceError>;
     /// The microphones (`audio.devices`).
     async fn input_devices(&self) -> Vec<AudioDevice>;
+    /// The voices of speech synthesis `models.lock` lists, in its order,
+    /// each with whether its model is downloaded (`voice.list`).
+    ///
+    /// # Errors
+    ///
+    /// A [`VoiceError`] when the manifest or a model's folder cannot be
+    /// read: never a voice shown as missing when it may be there.
+    async fn voices(&self) -> Result<Vec<VoiceInfo>, VoiceError>;
     /// Starts or stops measuring sound levels (HUD visible or not).
     async fn report_levels(&self, enabled: bool);
     /// The latest sound levels, updated at most 30 times a second while
