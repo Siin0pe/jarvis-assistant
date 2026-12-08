@@ -11,7 +11,7 @@ use jarvis_protocol::{GpuProbe, GpuSample};
 use super::nvml::NvmlProbe;
 
 /// Windows' probe: NVML for an NVIDIA card, nothing for another vendor yet.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(crate) struct Probe {
     nvml: NvmlProbe,
 }
@@ -19,7 +19,9 @@ pub(crate) struct Probe {
 impl Probe {
     /// The probe of the machine's card.
     pub(crate) fn new() -> Self {
-        Self::default()
+        Self {
+            nvml: NvmlProbe::new(),
+        }
     }
 }
 
