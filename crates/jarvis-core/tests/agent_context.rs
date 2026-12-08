@@ -11,7 +11,7 @@
 mod fakes;
 
 use fakes::{
-    FakeGate, FakeTools, agent, calls, context, returns, run, says, status, text_of, turn,
+    Behavior, FakeGate, FakeTools, agent, calls, context, returns, run, says, status, text_of, turn,
 };
 use jarvis_protocol::{ChatMessage, ChatRequest, ToolContent, TurnStatus, UserInput};
 
@@ -162,4 +162,108 @@ async fn the_request_after_the_last_step_is_bounded_too() {
             tokens(request)
         );
     }
+}
+
+/// What the core counts for the tools' definitions sent with a request.
+fn tool_tokens(request: &ChatRequest) -> usize {
+    request
+        .tools
+        .iter()
+        .map(|tool| {
+            estimated(&tool.name)
+                + estimated(&tool.description)
+                + estimated(&tool.input_schema.to_string())
+        })
+        .sum()
+}
+
+#[tokio::test]
+async fn a_small_profile_bounds_every_request_tools_included() {
+    let history = vec![turn(
+        "t0",
+        UserInput::Text {
+            text: "a".repeat(9_000),
+        },
+        &"b".repeat(9_000),
+    )];
+    let read = || calls(&[("files.read", r#"{"path":"gros.txt"}"#)]);
+    let model = fakes::model(vec![read(), read(), read(), says(&["Lu."])]);
+    let tools = FakeTools::new(&[("jarvis.files", "files.read", returns(&"x".repeat(60_000)))]);
+    let gate = FakeGate::allowing();
+    let mut context = context("lis", history);
+    context.profile.ctx_size = 8_192;
+    let events = run(&agent(&model, &tools, &gate), context).await;
+
+    assert_eq!(status(&events).0, TurnStatus::Done);
+    let requests = model.requests();
+    assert_eq!(requests.len(), 4);
+    for request in &requests {
+        assert!(tool_tokens(request) > 0);
+        let sent = tokens(request) + tool_tokens(request);
+        // 8,192 × 24,000 / 32,768.
+        assert!(sent <= 6_000, "{sent} tokens");
+    }
+}
+
+#[tokio::test]
+async fn images_count_so_the_history_and_then_the_older_ones_go() {
+    // About 15,000 tokens of history: with 2,048 per capture, the budget of
+    // 24,000 holds it beside one capture, not beside five.
+    let history = vec![turn(
+        "t0",
+        UserInput::Text {
+            text: format!("ancien {}", "a".repeat(22_500)),
+        },
+        &"b".repeat(22_500),
+    )];
+    let capture = Behavior::Returns(vec![ToolContent::Image {
+        mime_type: "image/png".to_owned(),
+        data: "iVBORw0KGgo=".to_owned(),
+    }]);
+    let look = || calls(&[("screen.look", "{}")]);
+    let mut answers: Vec<_> = (0..11).map(|_| look()).collect();
+    answers.push(says(&["Vu."]));
+    let model = fakes::model(answers);
+    let tools = FakeTools::new(&[("jarvis.screen", "screen.look", capture)]);
+    let gate = FakeGate::allowing();
+    let events = run(&agent(&model, &tools, &gate), context("regarde", history)).await;
+
+    assert_eq!(status(&events).0, TurnStatus::Done);
+    let requests = model.requests();
+    assert_eq!(requests.len(), 12);
+    let images = |request: &ChatRequest| {
+        request
+            .messages
+            .iter()
+            .filter_map(|message| match message {
+                ChatMessage::User(parts) => Some(parts),
+                _ => None,
+            })
+            .flatten()
+            .filter(|part| matches!(part, ToolContent::Image { .. }))
+            .count()
+    };
+    let has_history = |request: &ChatRequest| {
+        request
+            .messages
+            .iter()
+            .any(|message| text_of(message).starts_with("ancien "))
+    };
+    // Half the budget holds five captures: the newest stay.
+    assert_eq!(images(&requests[5]), 5);
+    assert_eq!(images(&requests[11]), 5);
+    // Counted at nothing, the captures would never push the history out.
+    assert!(has_history(&requests[1]));
+    assert!(!has_history(&requests[11]));
+    assert!(
+        requests
+            .iter()
+            .all(|request| tokens(request) <= BUDGET_TOKENS)
+    );
+    assert!(
+        requests[11]
+            .messages
+            .iter()
+            .any(|message| text_of(message).contains("older image was removed"))
+    );
 }

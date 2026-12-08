@@ -79,6 +79,34 @@ fn part_tokens(part: &ToolContent) -> usize {
     }
 }
 
+/// Replaces a screen capture of the turn taken out of the request.
+const IMAGE_REMOVED: &str = "[An older image was removed to fit the context.]";
+
+/// Keeps the newest images the turn's tools returned, as many as half the
+/// budget holds and one at least (proposed), and replaces the older ones by a
+/// note: they would otherwise push the whole history and every result out.
+/// `turn` is the messages that follow the current request.
+fn drop_old_images(turn: &mut [ChatMessage], budget: PromptBudget) {
+    let mut left = (budget.tokens / 2 / IMAGE_TOKENS).max(1);
+    for message in turn.iter_mut().rev() {
+        let ChatMessage::User(parts) = message else {
+            continue;
+        };
+        for part in parts.iter_mut().rev() {
+            if !matches!(part, ToolContent::Image { .. }) {
+                continue;
+            }
+            if left > 0 {
+                left -= 1;
+            } else {
+                *part = ToolContent::Text {
+                    text: IMAGE_REMOVED.to_owned(),
+                };
+            }
+        }
+    }
+}
+
 /// Tells the model that a tool result was cut to fit the context.
 const TRUNCATED: &str = "\n[The result was truncated: it was too long to fit the context.]";
 
@@ -94,16 +122,23 @@ pub(crate) struct Conversation {
     pub(crate) history_turns: Vec<usize>,
 }
 
-/// Keeps a request within `budget`: cuts each tool result to half of it at
-/// most (proposed), so one result never pushes the whole conversation out,
-/// then drops the oldest history turns, whole, then shortens the longest tool
-/// results. A result cut tells the model so. The system prompt and the current request are never removed, whatever
-/// their size.
+/// Brings a request towards `budget`: removes the turn's older images, cuts
+/// each tool result to half of it at most (proposed), so one result never
+/// pushes the whole conversation out, then drops the oldest history turns,
+/// whole, then shortens the longest tool results. An image removed or a result
+/// cut tells the model so. The system prompt, the current request and the
+/// arguments of the turn's calls are never cut, so a request made of them
+/// alone may still pass the budget.
 pub(crate) fn bound(
     messages: &mut Vec<ChatMessage>,
     history_turns: &mut Vec<usize>,
     budget: PromptBudget,
 ) {
+    // The system prompt, the history, then the current request.
+    let request = 1 + history_turns.iter().sum::<usize>();
+    if let Some(turn) = messages.get_mut(request + 1..) {
+        drop_old_images(turn, budget);
+    }
     let most = budget.tokens / 2;
     for message in messages.iter_mut() {
         if let ChatMessage::Tool { text, .. } = message {
