@@ -31,6 +31,32 @@ export default [
     demo: "diag",
     t: 0,
   },
+  // The first launch (JAR-158): the mockup's instant, the failed model with
+  // its retry, then the end where « Continuer » is enabled; the GIF runs the
+  // stream from « Lecture des modèles… » to that end.
+  {
+    name: "onboarding",
+    title: "Premier lancement : les modèles se téléchargent (?demo=onboarding), face à la planche du haut",
+    demo: "onboarding",
+    t: 1600,
+    mockup: { board: "04-premier-lancement-historique-mises-a-jour.png", x: 0, y: 0, width: 1223, height: 764 },
+    animation: { fromMs: 0, durationMs: 6000, fps: 15 },
+    tickets: ["JAR-158"],
+  },
+  {
+    name: "onboarding-error",
+    title: "Premier lancement : un modèle a échoué, « Réessayer » proposé (?demo=onboarding)",
+    demo: "onboarding",
+    t: 3000,
+    tickets: ["JAR-158"],
+  },
+  {
+    name: "onboarding-ready",
+    title: "Premier lancement : tout est prêt, « Continuer » actif (?demo=onboarding)",
+    demo: "onboarding",
+    t: 5000,
+    tickets: ["JAR-158"],
+  },
   {
     // A trial GIF until the screens exist: the store's state while a whole
     // turn is replayed (the answer arrives word by word).

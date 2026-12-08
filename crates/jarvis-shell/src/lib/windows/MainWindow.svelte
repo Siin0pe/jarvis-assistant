@@ -7,7 +7,7 @@
   import { send as coreSend, type Send } from "../bridge/send";
   import { systemClock, type Clock } from "../clock";
   import { Navigator } from "../nav/navigator.svelte";
-  import type { Screen } from "../nav/screen";
+  import { FULLSCREEN, type Screen } from "../nav/screen";
   import { initialState, type HudState } from "../stores/hud";
   import type { HudStore } from "../stores/hud.svelte";
   import Fullscreen from "../screens/Fullscreen.svelte";
@@ -70,6 +70,21 @@
     untrack(() => void nav.follow(shown));
   });
 
+  // The first launch (JAR-158): once the core lists a model that is not
+  // ready, or says the models folder cannot be read, the window shows the
+  // install screen, and only once, so « Continuer » and the user's moves
+  // keep the screen they chose. A start whose models are all installed
+  // never leaves the full screen.
+  let firstLaunchOpened = false;
+  $effect(() => {
+    const install = state.models;
+    if (firstLaunchOpened || install === null) return;
+    const missing = install.phase === "failed" || install.items.some((item) => item.status.state !== "ready");
+    if (!missing) return;
+    firstLaunchOpened = true;
+    nav.open({ name: "onboarding" });
+  });
+
   function onkeydown(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.repeat) return;
     void nav.key(event.key);
@@ -87,7 +102,7 @@
 {:else if nav.screen.name === "history"}
   <History {nav} {send} {clock} />
 {:else}
-  <Onboarding />
+  <Onboarding install={state.models} {send} oncontinue={() => nav.open(FULLSCREEN)} />
 {/if}
 
 {#if nav.failure !== null}
