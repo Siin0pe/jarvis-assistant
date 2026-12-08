@@ -76,7 +76,9 @@ impl AutostartService {
             // A yes the system did not take is asked again at the next start.
             Some(true) => {
                 item.set(true)?;
-                self.remember(&mut asked);
+                if item.is_enabled()? {
+                    self.remember(&mut asked);
+                }
             }
         }
         Self::state(item, *asked)
@@ -161,6 +163,9 @@ mod tests {
     struct FakeItem {
         enabled: Mutex<bool>,
         broken: Mutex<bool>,
+        /// Takes a change and keeps its state, as an entry turned off
+        /// elsewhere does.
+        deaf: Mutex<bool>,
     }
 
     impl FakeItem {
@@ -178,6 +183,9 @@ mod tests {
 
         fn set(&self, enabled: bool) -> anyhow::Result<()> {
             self.check()?;
+            if *self.deaf.lock() {
+                return Ok(());
+            }
             *self.enabled.lock() = enabled;
             Ok(())
         }
@@ -303,6 +311,15 @@ mod tests {
         let no = Command::AutostartSet { enabled: false };
         assert_eq!(send(&s.service, no).await, failed);
         assert!(s.store.autostart_asked());
+    }
+
+    #[tokio::test]
+    async fn a_yes_that_leaves_the_entry_off_is_asked_again() {
+        let s = setup(false);
+        *s.item.deaf.lock() = true;
+        let yes = Command::AutostartSet { enabled: true };
+        assert_eq!(send(&s.service, yes).await, state(false, true));
+        assert!(!s.store.autostart_asked());
     }
 
     #[tokio::test]

@@ -16,6 +16,7 @@
   let problem: string | null = $state(null);
   /** The answer's outcome, read by a screen reader once the card is gone. */
   let announced = $state("");
+  let outcomeLine: HTMLParagraphElement;
 
   async function load(): Promise<void> {
     const answer = await askAutostart(send, { type: "autostart.get" });
@@ -34,6 +35,8 @@
     else if (enabled && !(outcome.kind === "ready" && outcome.autostart.enabled)) problem = texts.autostart.changeFailed;
     else {
       ask = false;
+      // The pressed button goes with the card: the focus stays in its place.
+      outcomeLine.focus();
       announced = enabled ? texts.autostart.accepted : texts.autostart.declined;
     }
   }
@@ -41,7 +44,7 @@
   void load();
 </script>
 
-<p class="visually-hidden" role="status">{announced}</p>
+<p class="visually-hidden" role="status" tabindex="-1" bind:this={outcomeLine}>{announced}</p>
 
 {#if ask}
   <div class="question">

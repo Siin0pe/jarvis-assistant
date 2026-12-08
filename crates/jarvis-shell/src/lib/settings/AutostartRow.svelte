@@ -32,6 +32,9 @@
       if (enabled !== on) problem = texts.autostart.kept;
     } else {
       problem = answer.kind === "unreachable" ? texts.autostart.unreachable : texts.autostart.changeFailed;
+      // A change may have partly applied: the switch follows the system.
+      const now = await askAutostart(send, { type: "autostart.get" });
+      if (now.kind === "ready") enabled = now.autostart.enabled;
     }
     busy = false;
   }
@@ -45,6 +48,6 @@
   status={problem ?? note}
   problem={problem !== null}
   checked={enabled ?? false}
-  disabled={enabled === null || busy}
+  disabled={enabled === null}
   onchange={(on) => void set(on)}
 />

@@ -3,8 +3,10 @@
 //! to the user, ADR-0050):
 //!
 //! - Windows: `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, value
-//!   `Jarvis`, never the machine's key; an entry turned off in Task Manager
-//!   reads as off.
+//!   `Jarvis`; added there only, never for the whole machine. The crate also
+//!   reads a `Jarvis` value of the machine's key, and removing the entry
+//!   deletes that value too when Jarvis has the right to. An entry turned
+//!   off in Task Manager reads as off.
 //! - Linux: `~/.config/autostart/Jarvis.desktop` (XDG Autostart).
 //! - macOS: the launch agent `~/Library/LaunchAgents/Jarvis.plist`.
 

@@ -41,6 +41,20 @@ const button = (root: HTMLElement, text: string) =>
   [...root.querySelectorAll("button")].find((b) => b.textContent?.trim() === text);
 
 describe("AutostartRow", () => {
+  it("reads the system again after a failed change", async () => {
+    const { send } = core({
+      "autostart.get": [state(false), state(true)],
+      "autostart.set": [rejected("autostart_failed")],
+    });
+    const root = render(AutostartRow, { send });
+    await settle();
+    toggle(root).click();
+    await settle();
+    expect(toggle(root).checked).toBe(true);
+    expect(root.textContent).toContain(texts.autostart.changeFailed);
+    expect(toggle(root).disabled).toBe(false);
+  });
+
   it("shows what the system says, and asks for a change", async () => {
     const { send, sent } = core({ "autostart.get": [state(true)], "autostart.set": [state(false)] });
     const root = render(AutostartRow, { send });
@@ -99,6 +113,7 @@ describe("AutostartQuestion", () => {
     expect(sent.at(-1)).toEqual({ type: "autostart.set", enabled });
     expect(root.textContent).not.toContain(texts.autostart.question);
     expect(root.querySelector('[role="status"]')?.textContent).toBe(announced);
+    expect(document.activeElement).toBe(root.querySelector('[role="status"]'));
   });
 
   it("is not asked when the core does not ask", async () => {

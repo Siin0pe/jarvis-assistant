@@ -327,8 +327,9 @@ pub enum Command {
     #[serde(rename = "autostart.get")]
     AutostartGet,
     /// Start Jarvis with the computer, hidden in the notification area, or
-    /// stop doing so; either answer is remembered, so the user is not asked
-    /// again. Answered with the system's state once changed.
+    /// stop doing so. A « no » is always remembered, a « yes » once the
+    /// system took it, so the user is not asked again. Answered with the
+    /// system's state once changed.
     #[serde(rename = "autostart.set")]
     AutostartSet {
         /// `true` to start with the computer.

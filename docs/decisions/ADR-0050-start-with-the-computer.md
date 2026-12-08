@@ -45,6 +45,10 @@ than needed. It proposes `tauri-plugin-autostart`.
 
 ## Consequences
 
+- On Windows only the addition is limited to the user: `auto-launch` also reads a `Jarvis` value
+  of the machine's key, and removing the entry deletes it too when Jarvis has the right to.
+- A hidden start probably does not tell the page it is hidden on Windows (the limit ADR-0049
+  notes for a closed window), so its animations may keep drawing: to be measured there.
 - The entry names the executable that was running when the user said yes. A Jarvis moved
   elsewhere still reads as enabled: turning the switch off and on writes the new path.
 - On Linux, `auto-launch` writes under `~/.config` whatever `XDG_CONFIG_HOME` says, and an entry
