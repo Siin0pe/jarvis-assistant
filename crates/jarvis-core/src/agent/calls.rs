@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 
+use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{
     PluginId, RequestedToolCall, ToolCall, ToolCallId, ToolContent, ToolResult, TurnId,
 };
@@ -69,16 +70,24 @@ pub(crate) fn text_result(call_id: &ToolCallId, text: String) -> ToolResult {
     ToolResult {
         call_id: call_id.clone(),
         content: vec![ToolContent::Text { text }],
-        is_error: false,
+        outcome: ToolOutcome::Done,
         undo: None,
     }
 }
 
-/// A failed result: refused, timed out, bad arguments.
+/// A failed result: timed out, bad arguments, no such tool.
 pub(crate) fn error_result(call_id: &ToolCallId, message: &str) -> ToolResult {
     ToolResult {
-        is_error: true,
+        outcome: ToolOutcome::Failed,
         ..text_result(call_id, message.to_owned())
+    }
+}
+
+/// The result of a call that never ran, refused for `reason` (JAR-172).
+pub(crate) fn refused_result(call_id: &ToolCallId, reason: &str) -> ToolResult {
+    ToolResult {
+        outcome: ToolOutcome::Refused,
+        ..text_result(call_id, format!("refused: {reason}"))
     }
 }
 
@@ -98,7 +107,8 @@ pub(crate) fn result_text(result: &ToolResult) -> String {
         .iter()
         .any(|part| matches!(part, ToolContent::Image { .. }));
     let mut out = text.join("\n");
-    if result.is_error {
+    // A refusal is an error to the model too: it did not happen.
+    if result.outcome != ToolOutcome::Done {
         out = format!("Error: {out}");
     }
     if has_image {
@@ -173,7 +183,7 @@ mod tests {
                     data: "x".into(),
                 },
             ],
-            is_error: false,
+            outcome: ToolOutcome::Done,
             undo: None,
         };
         assert_eq!(result_text(&with_image), "capture\n(image attached below)");

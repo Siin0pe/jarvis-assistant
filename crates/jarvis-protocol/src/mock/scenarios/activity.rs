@@ -11,6 +11,7 @@ use crate::permission::{
     AlwaysOffer, Decision, PermissionReason, PermissionRequest, PlannedCall, ToolPlan, UserDecision,
 };
 use crate::tool::ToolCall;
+use crate::tool::ToolOutcome::{Done, Failed};
 use crate::turn::{LatencyStats, TurnStatus};
 
 use super::script::{tool_call, tool_result};
@@ -69,7 +70,7 @@ pub fn activity_turn() -> Vec<EventEnvelope> {
     .after(1, Event::TurnWorking)
     .after(
         400,
-        tool_result("call-a1", "Build 412 : 2 tests en échec.", false),
+        tool_result("call-a1", "Build 412 : 2 tests en échec.", Done),
     )
     .after(
         5,
@@ -79,7 +80,7 @@ pub fn activity_turn() -> Vec<EventEnvelope> {
     )
     .after(
         150,
-        tool_result("call-a2", "logs/ci.log est introuvable.", true),
+        tool_result("call-a2", "logs/ci.log est introuvable.", Failed),
     )
     .after(
         5,
@@ -89,7 +90,7 @@ pub fn activity_turn() -> Vec<EventEnvelope> {
     )
     .after(
         100,
-        tool_result("call-a3", "2 échecs : délai de connexion dépassé.", false),
+        tool_result("call-a3", "2 échecs : délai de connexion dépassé.", Done),
     )
     .after(600, Event::ToolPlan { plan })
     .after(5, Event::PermissionRequest { request })
@@ -105,7 +106,7 @@ pub fn activity_turn() -> Vec<EventEnvelope> {
     .after(800, progress())
     .after(
         1_500,
-        tool_result("call-a4", "38 réussis, 2 en échec.", false),
+        tool_result("call-a4", "38 réussis, 2 en échec.", Done),
     )
     .after(
         500,

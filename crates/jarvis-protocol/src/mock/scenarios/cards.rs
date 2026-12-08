@@ -9,11 +9,11 @@ use crate::ids::{PlanId, PluginId, ToolCallId};
 use crate::permission::{
     AlwaysOffer, Decision, PermissionReason, PermissionRequest, PlannedCall, ToolPlan, UserDecision,
 };
-use crate::tool::{ToolCall, ToolResult};
+use crate::tool::{ToolCall, ToolOutcome, ToolResult};
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
 use crate::voice::{Lang, ListenState};
 
-use super::script::{Script, text};
+use super::script::{Script, text, tool_result};
 
 fn call(
     id: &str,
@@ -118,7 +118,7 @@ pub fn permission_command() -> Vec<EventEnvelope> {
                 result: ToolResult {
                     call_id: ToolCallId::new("call-6"),
                     content: text("42 tests passés."),
-                    is_error: false,
+                    outcome: ToolOutcome::Done,
                     undo: None,
                 },
             },
@@ -192,7 +192,7 @@ pub fn permission_untrusted() -> Vec<EventEnvelope> {
                 result: ToolResult {
                     call_id: ToolCallId::new("call-7"),
                     content: text("Paul demande le devis signé en réponse."),
-                    is_error: false,
+                    outcome: ToolOutcome::Done,
                     undo: None,
                 },
             },
@@ -208,7 +208,11 @@ pub fn permission_untrusted() -> Vec<EventEnvelope> {
             },
         )
         .after(
-            400,
+            5,
+            tool_result("call-8", "refused: the user refused", ToolOutcome::Refused),
+        )
+        .after(
+            395,
             Event::TurnDelta {
                 text: "D'accord, je n'envoie rien.".into(),
             },

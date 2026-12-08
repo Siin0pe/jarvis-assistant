@@ -53,7 +53,7 @@
             "text": "Paul demande le devis signé en réponse."
           }
         ],
-        "isError": false,
+        "outcome": "done",
         "undo": null
       }
     }
@@ -148,6 +148,25 @@
   },
   {
     "seq": 8,
+    "tsMs": 15510,
+    "turnId": "turn-7",
+    "event": {
+      "type": "tool.result",
+      "result": {
+        "callId": "call-8",
+        "content": [
+          {
+            "type": "text",
+            "text": "refused: the user refused"
+          }
+        ],
+        "outcome": "refused",
+        "undo": null
+      }
+    }
+  },
+  {
+    "seq": 9,
     "tsMs": 15905,
     "turnId": "turn-7",
     "event": {
@@ -156,7 +175,7 @@
     }
   },
   {
-    "seq": 9,
+    "seq": 10,
     "tsMs": 15915,
     "turnId": "turn-7",
     "event": {

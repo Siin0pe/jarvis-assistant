@@ -16,6 +16,7 @@ use fakes::{
     Answer, Behavior, FakeGate, FakeTools, agent, calls, context, returns, run, says, status,
     text_of, tool_names, turn,
 };
+use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{ChatError, ChatEvent, ChatMessage, FinishReason};
 use jarvis_protocol::{EngineEvent, Lang, RequestedToolCall, ToolContent, TurnStatus, UserInput};
 
@@ -172,7 +173,9 @@ async fn a_refused_call_does_not_run_and_the_model_is_told() {
     let refused = events
         .iter()
         .find_map(|event| match event {
-            EngineEvent::ToolResult(result) if result.is_error => Some(result.clone()),
+            EngineEvent::ToolResult(result) if result.outcome == ToolOutcome::Refused => {
+                Some(result.clone())
+            }
             _ => None,
         })
         .unwrap();
@@ -198,8 +201,16 @@ async fn a_call_the_gate_did_not_review_never_runs() {
         forget: Some("files.delete".into()),
         ..FakeGate::default()
     });
-    run(&agent(&model, &tools, &gate), context("x", vec![])).await;
+    let events = run(&agent(&model, &tools, &gate), context("x", vec![])).await;
     assert_eq!(tools.called(), ["files.search"]);
+    let outcomes: Vec<ToolOutcome> = events
+        .iter()
+        .filter_map(|event| match event {
+            EngineEvent::ToolResult(result) => Some(result.outcome),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(outcomes, [ToolOutcome::Done, ToolOutcome::Refused]);
 }
 
 #[tokio::test]

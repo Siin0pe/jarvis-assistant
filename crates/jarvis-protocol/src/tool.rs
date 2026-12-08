@@ -52,12 +52,26 @@ pub struct ToolResult {
     pub call_id: ToolCallId,
     /// Content of the result, or a description of the error (MCP content).
     pub content: Vec<ToolContent>,
-    /// `true` when the tool failed, was refused or ran over 30 s.
-    pub is_error: bool,
+    /// How the call ended. The core alone says `refused`: a plugin's
+    /// result is `done` or `failed`.
+    pub outcome: ToolOutcome,
     /// How to undo what the tool did, when it can be undone (writes backed
     /// up, ADR-0007): the HUD shows an "Annuler" button that sends
     /// `tool.run`, and "annule" said aloud makes the model call it.
     pub undo: Option<Undo>,
+}
+
+/// How a tool call ended (JAR-172).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum ToolOutcome {
+    /// The tool did it.
+    Done,
+    /// The tool ran and failed, ran over 30 s, or could not be run.
+    Failed,
+    /// The call never ran: the user or a permission rule refused it.
+    Refused,
 }
 
 /// A call that undoes another, to a tool of the same plugin.

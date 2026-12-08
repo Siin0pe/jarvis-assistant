@@ -694,7 +694,7 @@
                       "text": "ok"
                     }
                   ],
-                  "isError": false,
+                  "outcome": "done",
                   "undo": null
                 },
                 {
@@ -705,7 +705,7 @@
                       "text": "ok"
                     }
                   ],
-                  "isError": false,
+                  "outcome": "done",
                   "undo": null
                 },
                 {
@@ -716,7 +716,7 @@
                       "text": "ok"
                     }
                   ],
-                  "isError": false,
+                  "outcome": "done",
                   "undo": null
                 }
               ],
@@ -779,7 +779,7 @@
                       "text": "ok"
                     }
                   ],
-                  "isError": false,
+                  "outcome": "done",
                   "undo": null
                 }
               ],
@@ -1178,7 +1178,7 @@
                       "text": "ok"
                     }
                   ],
-                  "isError": false,
+                  "outcome": "done",
                   "undo": null
                 }
               ],

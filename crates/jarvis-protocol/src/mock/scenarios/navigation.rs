@@ -5,7 +5,7 @@ use crate::event::{Event, EventEnvelope, HudView};
 use crate::ids::{PluginId, ToolCallId};
 use crate::permission::Decision;
 use crate::plugin::CORE_PLUGIN;
-use crate::tool::{ToolCall, ToolResult};
+use crate::tool::{ToolCall, ToolOutcome, ToolResult};
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
 use crate::voice::Lang;
 
@@ -77,7 +77,7 @@ fn request(script: Script, n: usize, said: &str, view: HudView, answer: &str) ->
                 result: ToolResult {
                     call_id,
                     content: text("shown"),
-                    is_error: false,
+                    outcome: ToolOutcome::Done,
                     undo: None,
                 },
             },

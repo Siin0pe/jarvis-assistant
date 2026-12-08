@@ -8,7 +8,7 @@ use crate::model::ModelHealth;
 use crate::permission::{
     AlwaysOffer, Decision, PermissionReason, PermissionRequest, PlannedCall, ToolPlan, UserDecision,
 };
-use crate::tool::{ToolCall, ToolResult};
+use crate::tool::{ToolCall, ToolOutcome, ToolResult};
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
 use crate::voice::{Lang, ListenState, WakeSource};
 
@@ -135,7 +135,7 @@ pub fn permission_ask() -> Vec<EventEnvelope> {
                 result: ToolResult {
                     call_id: ToolCallId::new("call-1"),
                     content: text("Supprimé, récupérable dans la corbeille."),
-                    is_error: false,
+                    outcome: ToolOutcome::Done,
                     undo: Some(crate::tool::Undo {
                         tool: "files.restore".into(),
                         arguments: json!({ "path": "C:\\Users\\me\\Documents\\brouillon.docx" }),

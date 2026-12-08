@@ -9,7 +9,7 @@ use crate::event::{Event, EventEnvelope};
 use crate::ids::{PlanId, ToolCallId};
 use crate::model::ModelHealth;
 use crate::permission::{AlwaysOffer, Decision, PlannedCall, ToolPlan};
-use crate::tool::ToolCall;
+use crate::tool::{ToolCall, ToolOutcome};
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
 use crate::voice::{Lang, ListenState, VoiceHealth};
 
@@ -251,7 +251,7 @@ pub fn tool_turn() -> Vec<EventEnvelope> {
         announcement: "Je cherche les horaires de la piscine.".into(),
         untrusted_sources: Vec::new(),
     };
-    let result = |id: &str, content: &str| tool_result(id, content, false);
+    let result = |id: &str, content: &str| tool_result(id, content, ToolOutcome::Done);
     spoken_request("turn-10", "La piscine est ouverte dimanche ?")
         .after(700, Event::ToolPlan { plan })
         .after(

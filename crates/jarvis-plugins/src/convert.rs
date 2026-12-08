@@ -1,6 +1,7 @@
 //! From `rmcp`'s types to the protocol's, and back: the only module that
 //! names both.
 
+use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{
     MCP_META_TURN_ID, ToolCall, ToolCallId, ToolContent, ToolResult, ToolSpec, TurnId,
 };
@@ -78,7 +79,12 @@ pub(crate) fn tool_result(call_id: &ToolCallId, result: CallToolResult) -> ToolR
     ToolResult {
         call_id: call_id.clone(),
         content,
-        is_error: result.is_error.unwrap_or(false),
+        // A plugin never says « refused »: that is the core's word.
+        outcome: if result.is_error.unwrap_or(false) {
+            ToolOutcome::Failed
+        } else {
+            ToolOutcome::Done
+        },
         undo: None,
     }
 }
@@ -88,7 +94,7 @@ pub(crate) fn error_result(call_id: &ToolCallId, text: impl Into<String>) -> Too
     ToolResult {
         call_id: call_id.clone(),
         content: vec![ToolContent::Text { text: text.into() }],
-        is_error: true,
+        outcome: ToolOutcome::Failed,
         undo: None,
     }
 }
@@ -145,7 +151,7 @@ mod tests {
         }))
         .unwrap();
         let converted = tool_result(&ToolCallId::new("c1"), result);
-        assert!(converted.is_error);
+        assert_eq!(converted.outcome, ToolOutcome::Failed);
         assert_eq!(converted.content.len(), 3);
         assert_eq!(
             converted.content[0],

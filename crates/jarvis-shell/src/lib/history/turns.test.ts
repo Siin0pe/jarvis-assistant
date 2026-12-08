@@ -27,14 +27,14 @@ const call = (id: string, decision: "allow" | "ask" | "deny", summary: string | 
   summary,
 });
 
-const result = (callId: string, isError = false) => ({ callId, content: [], isError, undo: null });
+const result = (callId: string, outcome: "done" | "failed" | "refused" = "done") => ({ callId, content: [], outcome, undo: null });
 
 describe("actionsOf", () => {
   it("names each call by its summary and says how it ended", () => {
     const actions = actionsOf(
       turn({
-        toolCalls: [call("a", "allow"), call("b", "ask"), call("c", "deny"), call("d", "allow"), call("e", "ask")],
-        toolResults: [result("b"), result("a"), result("c", true), result("d", true)],
+        toolCalls: [call("a", "allow"), call("b", "ask"), call("c", "deny"), call("d", "allow"), call("e", "ask"), call("f", "ask")],
+        toolResults: [result("b"), result("a"), result("c", "refused"), result("d", "failed"), result("f", "refused")],
       }),
     );
     expect(actions.map((a) => [a.text, a.outcome])).toEqual([
@@ -43,6 +43,8 @@ describe("actionsOf", () => {
       ["Faire c", "refused"],
       ["Faire d", "notDone"],
       ["Faire e", "pending"],
+      // Refused on its card: its decision stays `ask`, its result says it.
+      ["Faire f", "refused"],
     ]);
   });
 
