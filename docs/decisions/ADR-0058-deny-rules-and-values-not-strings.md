@@ -33,7 +33,10 @@ Decided by the orchestrator on 2026-12-08: fail closed.
 
 - A tool that sends `null` for an optional argument a `deny` rule names is refused: it must leave the
   argument out.
+- The same holds for an argument of mixed type: a `deny` on `settings.set`'s `/value` with `light`
+  also refuses `false` there, whatever setting is changed. Over-refusing is the intended side.
 - An argument the call leaves out matches no rule, as before. So does a pointer that cannot be
-  followed: a `deny` on `/message/to` says nothing of `message` sent as a list or a string. A rule
-  must name the argument as the tool takes it.
+  followed: a `deny` on `/message/to` says nothing of `message` sent as a list or a string, and a
+  `deny` cannot name one field of every object of a list (`/attendees/email`). A rule must name the
+  argument as the tool takes it.
 - The refusal reason stays « a permission rule refuses it »: no value is logged or quoted.

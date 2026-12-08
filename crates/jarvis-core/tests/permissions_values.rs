@@ -3,10 +3,9 @@
 //! cannot read, runs nothing in any mode; a list it does not name follows
 //! the validation mode.
 
-#![allow(
-    clippy::unwrap_used,
+#![expect(
     clippy::expect_used,
-    reason = "test support code outside #[test] functions"
+    reason = "the shared fakes expect outside #[test] functions"
 )]
 
 #[path = "support/fakes.rs"]
@@ -41,14 +40,9 @@ async fn deleting(to: &str, validation: ValidationMode) -> Setup {
 
 #[tokio::test]
 async fn a_denied_element_or_an_unreadable_value_runs_nothing() {
-    for to in [
-        r#"["b@y.fr","a@x.fr"]"#,
-        "3",
-        "true",
-        "null",
-        r#"{"address":"b@y.fr"}"#,
-        r#"["b@y.fr",3]"#,
-    ] {
+    // One denied list and one unreadable value show the wiring: the values
+    // themselves are the unit tests of `permissions/rules.rs`.
+    for to in [r#"["b@y.fr","a@x.fr"]"#, "3"] {
         // `off`: only the rule stands in the way.
         let s = deleting(to, ValidationMode::Off).await;
         run(&s.engine, context("supprime a.txt", vec![])).await;
