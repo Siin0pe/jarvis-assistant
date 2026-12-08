@@ -86,3 +86,33 @@ pub enum ModelHealth {
         reason: String,
     },
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_model_health_says_where_it_stands() {
+        assert_eq!(
+            serde_json::to_value(ModelHealth::Downloading {
+                file: "m.gguf".into(),
+                done_bytes: 3,
+                total_bytes: Some(9),
+            })
+            .unwrap(),
+            serde_json::json!({
+                "state": "downloading",
+                "file": "m.gguf",
+                "doneBytes": 3,
+                "totalBytes": 9,
+            })
+        );
+        assert_eq!(
+            serde_json::to_value(ModelHealth::Down {
+                reason: "crash".into()
+            })
+            .unwrap(),
+            serde_json::json!({ "state": "down", "reason": "crash" })
+        );
+    }
+}

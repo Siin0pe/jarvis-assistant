@@ -32,3 +32,28 @@ pub struct Theme {
     /// Dark or light.
     pub appearance: Appearance,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_default_theme_is_dark_and_jarvis() {
+        assert_eq!(
+            Theme::default(),
+            Theme {
+                plugin_id: None,
+                appearance: Appearance::Dark,
+            }
+        );
+        assert_eq!(Appearance::default(), Appearance::Dark);
+    }
+
+    #[test]
+    fn an_appearance_is_lowercase_on_the_wire() {
+        assert_eq!(
+            serde_json::to_value(Appearance::Light).unwrap(),
+            serde_json::json!("light")
+        );
+    }
+}

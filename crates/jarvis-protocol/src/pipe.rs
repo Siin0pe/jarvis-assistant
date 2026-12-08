@@ -83,3 +83,27 @@ pub fn check_version(peer: Hello) -> Result<(), CommandError> {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_hello_announces_this_builds_version() {
+        assert_eq!(Hello::default().protocol_version, PROTOCOL_VERSION);
+    }
+
+    #[test]
+    fn a_version_mismatch_names_both_versions() {
+        let refused = check_version(Hello {
+            protocol_version: PROTOCOL_VERSION + 1,
+        });
+        assert_eq!(
+            refused,
+            Err(CommandError::VersionMismatch {
+                expected: PROTOCOL_VERSION,
+                got: PROTOCOL_VERSION + 1,
+            })
+        );
+    }
+}

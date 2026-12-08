@@ -276,4 +276,54 @@ mod tests {
             assert_eq!(turn, running());
         }
     }
+
+    #[test]
+    fn every_input_gives_its_text() {
+        let cases = [
+            (
+                UserInput::Text {
+                    text: "typed".into(),
+                },
+                "typed",
+            ),
+            (
+                UserInput::Voice {
+                    text: "spoken".into(),
+                    lang: Lang::En,
+                },
+                "spoken",
+            ),
+            (
+                UserInput::Action {
+                    plugin_id: PluginId::new("jarvis.mail"),
+                    text: "Envoyer".into(),
+                },
+                "Envoyer",
+            ),
+            (
+                UserInput::Notice {
+                    plugin_id: None,
+                    text: "Rappel".into(),
+                },
+                "Rappel",
+            ),
+        ];
+        for (input, text) in cases {
+            assert_eq!(input.text(), text);
+        }
+    }
+
+    #[test]
+    fn only_done_interrupted_or_failed_is_final() {
+        for status in [
+            TurnStatus::Done,
+            TurnStatus::Interrupted,
+            TurnStatus::Failed,
+        ] {
+            assert!(status.is_final(), "{status:?}");
+        }
+        for status in [TurnStatus::Running, TurnStatus::WaitingPermission] {
+            assert!(!status.is_final(), "{status:?}");
+        }
+    }
 }

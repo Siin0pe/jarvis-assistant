@@ -343,3 +343,31 @@ pub enum HudView {
         widget_id: String,
     },
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_hud_view_opens_a_plugin_widget_or_a_settings_page() {
+        let widget = HudView::Widget {
+            plugin_id: PluginId::new("jarvis.mail"),
+            widget_id: "inbox".into(),
+        };
+        assert_eq!(
+            serde_json::to_value(&widget).unwrap(),
+            serde_json::json!({
+                "view": "widget",
+                "pluginId": "jarvis.mail",
+                "widgetId": "inbox",
+            })
+        );
+        let settings = HudView::Settings {
+            page: Some("model".into()),
+        };
+        assert_eq!(
+            serde_json::to_value(&settings).unwrap(),
+            serde_json::json!({ "view": "settings", "page": "model" })
+        );
+    }
+}

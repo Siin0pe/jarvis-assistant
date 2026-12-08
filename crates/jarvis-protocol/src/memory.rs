@@ -136,3 +136,26 @@ pub trait MemoryStore: Send + Sync {
     /// [`StoreError::Write`] when the database cannot be written.
     fn clear(&self) -> Result<(), StoreError>;
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_memory_cursor_continues_after_its_item() {
+        let item = MemoryItem {
+            id: MemoryId::new("m1"),
+            kind: MemoryKind::Request,
+            content: "mets la musique".into(),
+            source_session: None,
+            created_at_ms: 7,
+        };
+        assert_eq!(
+            MemoryCursor::after(&item),
+            MemoryCursor {
+                created_at_ms: 7,
+                id: MemoryId::new("m1"),
+            }
+        );
+    }
+}
