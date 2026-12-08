@@ -34,6 +34,8 @@
   const size = $derived(progressText(install));
   const left = $derived(remainingText(install));
   const ready = $derived(canContinue(install));
+  /** The models could not be listed: nothing is being read any more. */
+  const unread = $derived(install?.phase === "failed" && size === null);
 
   /** What the screen is asking the core; one command at a time. */
   let pending = $state<"light" | "models" | null>(null);
@@ -75,15 +77,17 @@
     <h1 id="onboarding-title" class="text-display" tabindex="-1" use:focusOnMount>{texts.onboarding.title}</h1>
     <p class="lead">{texts.onboarding.lead}</p>
 
-    <div class="progress">
-      <p class="figures">
-        <span class="num">{size ?? texts.onboarding.checking}</span>
-        {#if left !== null}<span class="left num">{left}</span>{/if}
-      </p>
-      <div class="bar">
-        <ProgressBar label={texts.onboarding.download} value={share} valueText={size ?? undefined} />
+    {#if !unread}
+      <div class="progress">
+        <p class="figures">
+          <span class="num">{size ?? texts.onboarding.checking}</span>
+          {#if left !== null}<span class="left num">{left}</span>{/if}
+        </p>
+        <div class="bar">
+          <ProgressBar label={texts.onboarding.download} value={share} valueText={size ?? undefined} />
+        </div>
       </div>
-    </div>
+    {/if}
 
     {#if install?.error != null}
       <p class="problem" role="alert">{texts.onboarding.installFailed(install.error)}</p>

@@ -94,6 +94,14 @@ describe("the first launch's screen", () => {
     expect(button(root, "Continuer").disabled).toBe(true);
   });
 
+  it("stops saying it reads the models once they could not be read", () => {
+    const root = render(Onboarding, { install: { ...install("failed", []), error: "permission denied" } });
+    expect(root.textContent).not.toContain("Lecture des modèles…");
+    expect(root.querySelector('[role="progressbar"]')).toBeNull();
+    expect(find(root, '[role="alert"]').textContent).toContain("permission denied");
+    expect(button(root, "Réessayer").disabled).toBe(false);
+  });
+
   it("shows a failed download and retries it", async () => {
     const { sent, send } = sink();
     const root = render(Onboarding, { install: failed(), send });

@@ -54,7 +54,7 @@ describe("installRows", () => {
     expect(installRows(install("checking", []))).toEqual([]);
   });
 
-  it("makes a part waiting while one of its models downloads", () => {
+  it("makes a part working while one of its models downloads", () => {
     const rows = installRows(
       install("running", [
         ready("listening", 10),
