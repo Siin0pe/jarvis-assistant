@@ -148,10 +148,9 @@ pub(super) fn assess(
 /// question (ADR-0053): the gate knows neither what it does nor which of its
 /// arguments are paths, so a « oui » could open Jarvis's data folder.
 pub(super) fn undescribed(call: ToolCall) -> Assessed {
-    refused(
-        call,
-        "its plugin's manifest does not describe it".to_owned(),
-    )
+    // Also a plugin disabled during the turn: its policies are gone.
+    let reason = "its plugin is not enabled, or its manifest does not describe it";
+    refused(call, reason.to_owned())
 }
 
 fn refused(mut call: ToolCall, reason: String) -> Assessed {

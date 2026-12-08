@@ -36,6 +36,14 @@ impl State {
             .get(&(call.plugin_id.clone(), call.tool.clone()))
             .map(Cow::Borrowed)
     }
+
+    /// Whether `call`'s result is text from outside (ADR-0030). With no
+    /// policy (a plugin disabled while its call ran), what it returns is not
+    /// known: it is.
+    pub(super) fn untrusted_output(&self, call: &ToolCall) -> bool {
+        self.policy(call)
+            .is_none_or(|policy| policy.untrusted_output)
+    }
 }
 
 /// The folder lists of the settings, canonical and folded: built when the
@@ -73,4 +81,40 @@ fn keys(resolver: &dyn PathResolver, folders: &[String]) -> std::io::Result<Vec<
                 .map(|canonical| FolderKey::new(Path::new(&canonical)))
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use jarvis_protocol::{CORE_PLUGIN, ToolCallId, ValidationMode};
+
+    use super::*;
+
+    #[test]
+    fn a_result_with_no_policy_is_taken_for_text_from_outside() {
+        let state = State {
+            settings: PermissionSettings {
+                revision: 0,
+                validation: ValidationMode::Sensitive,
+                rules: Vec::new(),
+                protected_folders: Vec::new(),
+                forbidden_folders: Vec::new(),
+            },
+            rules: Rules::default(),
+            folders: FolderKeys {
+                protected: Vec::new(),
+                forbidden: Vec::new(),
+            },
+            policies: HashMap::new(),
+        };
+        let call = |plugin: &str| ToolCall {
+            id: ToolCallId::new("c1"),
+            plugin_id: PluginId::new(plugin),
+            tool: "web.fetch".to_owned(),
+            arguments: serde_json::Value::Null,
+            decision: None,
+            summary: None,
+        };
+        assert!(state.untrusted_output(&call("jarvis.web")));
+        assert!(!state.untrusted_output(&call(CORE_PLUGIN)));
+    }
 }
