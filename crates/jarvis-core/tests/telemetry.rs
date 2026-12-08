@@ -10,91 +10,23 @@
 
 #[path = "support/fakes.rs"]
 mod fakes;
+#[path = "support/probes.rs"]
+mod probes;
 #[path = "support/orchestrator.rs"]
 mod support;
 
 use std::sync::Arc;
 use std::time::Duration;
 
-use async_trait::async_trait;
 use jarvis_core::{EventBus, Orchestrator, SessionManager, TELEMETRY_TICK, Telemetry};
 use jarvis_protocol::mock::{MockSessionStore, MockVoiceLink};
 use jarvis_protocol::{
-    AudioDevice, Command, CommandOutcome, CoreSettings, EngineEvent, Event, EventEnvelope,
-    GpuProbe, GpuSample, Lang, ListenState, ModelProfileId, TokenUsage, TurnId, TurnStatus,
-    VoiceError, VoiceEvent, VoiceLevels, VoiceLink, VoiceMode,
+    Command, CommandOutcome, EngineEvent, Event, EventEnvelope, GpuProbe, ModelProfileId,
+    TokenUsage, TurnStatus, VoiceEvent, VoiceLevels,
 };
+use probes::{CountingCpu, FixedGpu, HeldVoice, NoCpu, NoGpu};
 use support::{DrivenEngine, FakeCards, ManualClock, ask, eventually, until_ended};
-use tokio::sync::{broadcast, mpsc, watch};
-
-/// A card that reads the same values every time.
-struct FixedGpu;
-
-#[async_trait]
-impl GpuProbe for FixedGpu {
-    async fn sample(&self) -> GpuSample {
-        GpuSample {
-            vram_used_mib: Some(5_120),
-            vram_total_mib: Some(8_188),
-            gpu_percent: Some(37.5),
-        }
-    }
-}
-
-/// A machine whose card nobody reads: every value unknown.
-struct NoGpu;
-
-#[async_trait]
-impl GpuProbe for NoGpu {
-    async fn sample(&self) -> GpuSample {
-        GpuSample::default()
-    }
-}
-
-/// The mock voice, whose `report_levels` holds the call 100 ms once it has
-/// told the voice: a caller can be dropped while it waits there.
-struct HeldVoice(Arc<MockVoiceLink>);
-
-#[async_trait]
-impl VoiceLink for HeldVoice {
-    async fn speak(&self, text: String, turn_id: TurnId, lang: Lang) -> Result<(), VoiceError> {
-        self.0.speak(text, turn_id, lang).await
-    }
-    async fn end_turn(&self, turn_id: TurnId) {
-        self.0.end_turn(turn_id).await;
-    }
-    async fn stop(&self) {
-        self.0.stop().await;
-    }
-    async fn set_mode(&self, mode: VoiceMode) -> Result<(), VoiceError> {
-        self.0.set_mode(mode).await
-    }
-    async fn set_listen_state(&self, state: ListenState) {
-        self.0.set_listen_state(state).await;
-    }
-    async fn push_to_talk(&self, pressed: bool) {
-        self.0.push_to_talk(pressed).await;
-    }
-    async fn configure(&self, settings: &CoreSettings) -> Result<(), VoiceError> {
-        self.0.configure(settings).await
-    }
-    async fn input_devices(&self) -> Vec<AudioDevice> {
-        self.0.input_devices().await
-    }
-    async fn voices(&self) -> Result<Vec<jarvis_protocol::VoiceInfo>, VoiceError> {
-        self.0.voices().await
-    }
-    async fn report_levels(&self, enabled: bool) {
-        self.0.report_levels(enabled).await;
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
-    fn levels(&self) -> watch::Receiver<VoiceLevels> {
-        self.0.levels()
-    }
-    fn take_events(&self) -> Option<mpsc::UnboundedReceiver<VoiceEvent>> {
-        self.0.take_events()
-    }
-}
+use tokio::sync::broadcast;
 
 struct Feed {
     bus: EventBus,
@@ -104,6 +36,17 @@ struct Feed {
     voice: Arc<MockVoiceLink>,
     clock: Arc<ManualClock>,
     events: broadcast::Receiver<EventEnvelope>,
+}
+
+/// The CPU loads of the ticks published.
+fn loads(events: &[Event]) -> Vec<Option<f32>> {
+    events
+        .iter()
+        .filter_map(|event| match event {
+            Event::TelemetryTick { cpu_percent, .. } => Some(*cpu_percent),
+            _ => None,
+        })
+        .collect()
 }
 
 fn feed(gpu: Arc<dyn GpuProbe>) -> Feed {
@@ -121,7 +64,13 @@ fn feed(gpu: Arc<dyn GpuProbe>) -> Feed {
         Arc::new(FakeCards::default()),
         clock.clone(),
     );
-    let telemetry = Telemetry::new(bus.clone(), Arc::clone(&orchestrator), voice.clone(), gpu);
+    let telemetry = Telemetry::new(
+        bus.clone(),
+        Arc::clone(&orchestrator),
+        voice.clone(),
+        gpu,
+        Arc::new(CountingCpu::default()),
+    );
     Feed {
         bus,
         telemetry,
@@ -265,12 +214,67 @@ async fn a_tick_reads_each_value_where_it_is_measured() {
             vram_used_mib: Some(5_120),
             vram_total_mib: Some(8_188),
             gpu_percent: Some(37.5),
+            cpu_percent: None,
             tokens_per_second: Some(18.5),
+            last_first_token_ms: Some(0),
             last_first_word_ms: Some(700),
             context_used_tokens: 1_234,
             context_max_tokens: 32_768,
         }]
     );
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_first_load_after_each_show_is_dropped() {
+    let mut f = feed(Arc::new(NoGpu));
+    f.telemetry.try_handle(shown()).await.unwrap();
+    run_for(Duration::from_millis(2_500)).await;
+    // The first reading (10) covers the time before the HUD was shown.
+    assert_eq!(
+        loads(&published(&mut f.events)),
+        [None, Some(11.0), Some(12.0)]
+    );
+
+    f.telemetry.try_handle(hidden()).await.unwrap();
+    run_for(Duration::from_secs(60)).await;
+    f.telemetry.try_handle(shown()).await.unwrap();
+    run_for(Duration::from_millis(1_500)).await;
+    // Hidden, nothing was read (ENF-02); shown again, 13 is dropped too.
+    assert_eq!(loads(&published(&mut f.events)), [None, Some(14.0)]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_speed_follows_the_answer_being_written() {
+    let mut f = feed(Arc::new(NoGpu));
+    answered(&mut f, 900, Some(21.0)).await;
+    let turn = f.orchestrator.submit(ask("et après-demain ?")).await;
+    f.engine.send(EngineEvent::Speed(33.5));
+    eventually(|| f.orchestrator.measures().tokens_per_second == Some(33.5)).await;
+    f.telemetry.try_handle(shown()).await.unwrap();
+    run_for(Duration::from_millis(10)).await;
+    let seen = published(&mut f.events);
+    assert!(
+        matches!(
+            ticks(&seen)[..],
+            [Event::TelemetryTick {
+                tokens_per_second: Some(33.5),
+                ..
+            }]
+        ),
+        "{seen:?}"
+    );
+    // At rest, the answer's own speed.
+    f.engine.send(EngineEvent::Done {
+        status: TurnStatus::Done,
+        error: None,
+        usage: Some(TokenUsage {
+            prompt_tokens: 950,
+            completion_tokens: 20,
+            tokens_per_second: Some(30.0),
+        }),
+    });
+    until_ended(&mut f.events, &turn).await;
+    assert_eq!(f.orchestrator.measures().tokens_per_second, Some(30.0));
 }
 
 #[tokio::test(start_paused = true)]
@@ -284,7 +288,9 @@ async fn an_unknown_value_stays_unknown() {
             vram_used_mib: None,
             vram_total_mib: None,
             gpu_percent: None,
+            cpu_percent: None,
             tokens_per_second: None,
+            last_first_token_ms: None,
             last_first_word_ms: None,
             context_used_tokens: 0,
             context_max_tokens: 32_768,
@@ -381,6 +387,7 @@ async fn a_show_dropped_while_the_voice_is_told_is_set_right_by_the_hide() {
         Arc::clone(&f.orchestrator),
         Arc::new(HeldVoice(f.voice.clone())),
         Arc::new(NoGpu),
+        Arc::new(NoCpu),
     );
     let shown = tokio::time::timeout(Duration::from_millis(10), telemetry.set_visible(true)).await;
     assert!(shown.is_err(), "dropped while the voice holds the call");

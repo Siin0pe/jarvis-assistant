@@ -217,6 +217,9 @@ async fn answer(
                 text.push_str(&delta);
                 emit(events, cancel, EngineEvent::TextDelta(delta)).await?;
             }
+            Ok(Some(ChatEvent::Speed(speed))) => {
+                emit(events, cancel, EngineEvent::Speed(speed)).await?;
+            }
             // Thinking is not shown nor spoken.
             Ok(Some(ChatEvent::Reasoning(_))) => {}
             Ok(Some(ChatEvent::Finished(finish))) => return Ok((text, finish)),

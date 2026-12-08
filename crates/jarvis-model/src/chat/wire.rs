@@ -18,6 +18,9 @@ pub(super) fn request_body(request: &ChatRequest) -> Value {
         "messages": request.messages.iter().map(message).collect::<Vec<_>>(),
         "stream": true,
         "stream_options": { "include_usage": true },
+        // llama-server's own field: its `timings` on every chunk, not only
+        // the last one, for the speed shown while it writes.
+        "timings_per_token": true,
         "chat_template_kwargs": { "enable_thinking": request.thinking },
     });
     if !request.tools.is_empty() {
@@ -125,6 +128,21 @@ pub(super) struct Usage {
 #[derive(Debug, Clone, Copy, Deserialize)]
 pub(super) struct Timings {
     pub(super) predicted_per_second: Option<f64>,
+}
+
+impl Timings {
+    /// The generation speed, when the server measured one: it sends 0 for
+    /// the first token, which it gets with the prompt (`n_gen_tps` in
+    /// llama.cpp's `tools/server/server-common.h`), and 0 is not a speed.
+    pub(super) fn speed(self) -> Option<f32> {
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a speed shown in the HUD needs no f64 precision"
+        )]
+        self.predicted_per_second
+            .map(|speed| speed as f32)
+            .filter(|speed| speed.is_finite() && *speed > 0.0)
+    }
 }
 
 /// The OpenAI error body: `{"error": {"code", "message", "type"}}`.

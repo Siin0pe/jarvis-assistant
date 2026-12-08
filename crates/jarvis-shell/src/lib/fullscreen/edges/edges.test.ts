@@ -9,7 +9,7 @@ import type { Telemetry, TurnView } from "../../stores/hud";
 import { formatClock, untilNextMinute } from "./clock";
 import { activeFunction, functionChips, loadPlugins, reachingOut, unlisted } from "./functions";
 import { modelLine } from "./model";
-import { UNKNOWN, formatTelemetry } from "./telemetry";
+import { UNKNOWN, formatTelemetry, sparkPath } from "./telemetry";
 
 /** French groups thousands with a narrow no-break space. */
 const strip = (text: string) => text.replace(/[  ]/g, " ");
@@ -36,8 +36,10 @@ function tick(fields: Partial<Telemetry> = {}): Telemetry {
     vramUsedMib: 14_541,
     vramTotalMib: 24_576,
     gpuPercent: null,
+    cpuPercent: 11.6,
     tokensPerSecond: 38,
     lastFirstWordMs: null,
+    lastFirstTokenMs: 420,
     contextUsedTokens: 19_000,
     contextMaxTokens: 32_768,
     ...fields,
@@ -48,7 +50,10 @@ describe("formatTelemetry", () => {
   it("writes the mockup's figures, in GB and grouped tokens", () => {
     const shown = formatTelemetry(tick(), "fr");
     expect(strip(shown.memory)).toBe("14,2 / 24 Go");
-    expect(shown.speed).toBe("38 tokens/s");
+    expect(shown.speed).toBe("38 tk/s");
+    expect(shown.cpu).toBe("12 %");
+    expect(shown.gpu).toBe(UNKNOWN);
+    expect(shown.firstToken).toBe("0,4 s");
     expect(strip(shown.context)).toBe("19 000 / 32 768");
   });
 
@@ -61,11 +66,38 @@ describe("formatTelemetry", () => {
   });
 
   it("knows nothing before the first tick", () => {
-    expect(formatTelemetry(null, "fr")).toEqual({ memory: UNKNOWN, speed: UNKNOWN, context: UNKNOWN });
+    const nothing = formatTelemetry(null, "fr");
+    expect(Object.values(nothing)).toEqual(Array(6).fill(UNKNOWN));
   });
 
   it("keeps a real 0 as 0", () => {
-    expect(formatTelemetry(tick({ tokensPerSecond: 0, contextUsedTokens: 0 }), "fr").speed).toBe("0 tokens/s");
+    expect(formatTelemetry(tick({ tokensPerSecond: 0, contextUsedTokens: 0 }), "fr").speed).toBe("0 tk/s");
+  });
+});
+
+describe("sparkPath", () => {
+  const reading = (atMs: number, cpuPercent: number | null) => ({
+    atMs,
+    cpuPercent,
+    gpuPercent: null,
+    tokensPerSecond: null,
+  });
+  const cpu = (r: { cpuPercent: number | null }) => r.cpuPercent;
+
+  it("puts the newest reading at the right, 100 % at the top", () => {
+    const history = [reading(0, 0), reading(1_000, 100)];
+    expect(sparkPath(history, cpu, 100)).toBe("M47.2 13.5h0L48.0 0.5");
+  });
+
+  it("breaks the line on an unknown value and on a missing tick", () => {
+    const history = [reading(0, 50), reading(1_000, null), reading(2_000, 50), reading(30_000, 50)];
+    expect(sparkPath(history, cpu, 100).match(/M/g)).toHaveLength(3);
+    expect(sparkPath(history, cpu, 100)).not.toContain("L");
+  });
+
+  it("draws nothing for values never read", () => {
+    expect(sparkPath([reading(0, null)], cpu, 100)).toBe("");
+    expect(sparkPath([], cpu, 100)).toBe("");
   });
 });
 

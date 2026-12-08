@@ -6,6 +6,7 @@
 
 mod assembly;
 mod bridge;
+mod cpu;
 mod feed;
 mod gpu;
 mod hud_windows;

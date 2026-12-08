@@ -39,7 +39,9 @@
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
       "gpuPercent": null,
+      "cpuPercent": null,
       "tokensPerSecond": 38.0,
+      "lastFirstTokenMs": null,
       "lastFirstWordMs": null,
       "contextUsedTokens": 18200,
       "contextMaxTokens": 32768
@@ -94,7 +96,9 @@
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
       "gpuPercent": null,
+      "cpuPercent": null,
       "tokensPerSecond": 38.0,
+      "lastFirstTokenMs": null,
       "lastFirstWordMs": null,
       "contextUsedTokens": 19000,
       "contextMaxTokens": 32768
@@ -109,7 +113,9 @@
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
       "gpuPercent": null,
+      "cpuPercent": null,
       "tokensPerSecond": 38.0,
+      "lastFirstTokenMs": null,
       "lastFirstWordMs": null,
       "contextUsedTokens": 19000,
       "contextMaxTokens": 32768
@@ -152,7 +158,9 @@
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
       "gpuPercent": null,
+      "cpuPercent": null,
       "tokensPerSecond": 38.0,
+      "lastFirstTokenMs": null,
       "lastFirstWordMs": null,
       "contextUsedTokens": 19400,
       "contextMaxTokens": 32768
@@ -182,7 +190,9 @@
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
       "gpuPercent": null,
+      "cpuPercent": null,
       "tokensPerSecond": 38.0,
+      "lastFirstTokenMs": null,
       "lastFirstWordMs": null,
       "contextUsedTokens": 19400,
       "contextMaxTokens": 32768

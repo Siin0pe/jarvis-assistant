@@ -122,9 +122,20 @@ vramTotalMib: number | null,
  */
 gpuPercent: number | null, 
 /**
- * Generation speed of the last answer.
+ * CPU load of the whole machine since the previous tick, 0 to 100.
+ * `None` on the first tick after the HUD is shown.
+ */
+cpuPercent: number | null, 
+/**
+ * Generation speed in tokens per second: of the answer being
+ * written, else of the last answer.
  */
 tokensPerSecond: number | null, 
+/**
+ * First token of the last turn's answer, in milliseconds from the
+ * turn's start.
+ */
+lastFirstTokenMs: number | null, 
 /**
  * First word heard on the last turn, in milliseconds.
  */

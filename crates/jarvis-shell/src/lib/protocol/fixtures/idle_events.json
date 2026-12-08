@@ -17,7 +17,9 @@
       "vramUsedMib": 15200,
       "vramTotalMib": 24576,
       "gpuPercent": 1.5,
+      "cpuPercent": 2.0,
       "tokensPerSecond": 32.0,
+      "lastFirstTokenMs": 420,
       "lastFirstWordMs": 780,
       "contextUsedTokens": 6144,
       "contextMaxTokens": 32768

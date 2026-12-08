@@ -248,6 +248,26 @@ export default [
     tickets: ["JAR-145"],
   },
   {
+    // A written answer after a minute of ticks: the curves of the CPU, the
+    // GPU and the speed, the figures live.
+    name: "edges-indicators",
+    title: "Plein écran : CPU, GPU et débit pendant une réponse (?demo=edges_indicators)",
+    demo: "edges_indicators",
+    t: 59_000,
+    mockup: FULL_BOARD,
+    animation: { fromMs: 55_000, durationMs: 6000, fps: 15 },
+    tickets: ["JAR-195"],
+  },
+  {
+    // A window smaller than the mockup's: the indicators stay clear of the answer.
+    name: "edges-indicators-small",
+    title: "Plein écran 1280 × 800 : les indicateurs sous la réponse (?demo=edges_indicators)",
+    demo: "edges_indicators",
+    t: 59_000,
+    viewport: { width: 1280, height: 800 },
+    tickets: ["JAR-195"],
+  },
+  {
     name: "reduced-bubble",
     title: "Bulle de statut « Je t'écoute » à côté de l'orbe (?demo=reduced_bubble)",
     demo: "reduced_bubble",

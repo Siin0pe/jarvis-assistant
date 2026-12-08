@@ -20,6 +20,8 @@ const tick = (vramUsedMib: number | null, vramTotalMib: number | null) => ({
   gpuPercent: null,
   tokensPerSecond: null,
   lastFirstWordMs: null,
+  cpuPercent: null,
+  lastFirstTokenMs: null,
   contextUsedTokens: 0,
   contextMaxTokens: 32768,
 });

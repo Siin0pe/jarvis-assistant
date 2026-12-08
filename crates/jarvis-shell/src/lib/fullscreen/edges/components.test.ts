@@ -96,15 +96,21 @@ describe("Telemetry", () => {
         vramUsedMib: null,
         vramTotalMib: null,
         gpuPercent: null,
+        cpuPercent: null,
         tokensPerSecond: null,
         lastFirstWordMs: null,
+        lastFirstTokenMs: null,
         contextUsedTokens: 0,
         contextMaxTokens: 32_768,
       },
+      history: [],
       lang: "fr",
     });
     expect(find(root, "dl").classList).toContain("num");
-    expect([...root.querySelectorAll("dd")].map((d) => d.textContent?.replace(/ /g, " "))).toEqual([
+    expect([...root.querySelectorAll("dd.figure")].map((d) => d.textContent?.replace(/ /g, " "))).toEqual([
+      "—",
+      "—",
+      "—",
       "—",
       "—",
       "0 / 32 768",

@@ -39,7 +39,9 @@
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
       "gpuPercent": null,
+      "cpuPercent": null,
       "tokensPerSecond": 38.0,
+      "lastFirstTokenMs": null,
       "lastFirstWordMs": null,
       "contextUsedTokens": 19000,
       "contextMaxTokens": 32768
@@ -66,7 +68,9 @@
       "vramUsedMib": null,
       "vramTotalMib": 24576,
       "gpuPercent": null,
+      "cpuPercent": null,
       "tokensPerSecond": null,
+      "lastFirstTokenMs": null,
       "lastFirstWordMs": null,
       "contextUsedTokens": 19000,
       "contextMaxTokens": 32768

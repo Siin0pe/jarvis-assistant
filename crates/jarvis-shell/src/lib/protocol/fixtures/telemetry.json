@@ -39,7 +39,9 @@
       "vramUsedMib": 15200,
       "vramTotalMib": 24576,
       "gpuPercent": 1.0,
+      "cpuPercent": 3.0,
       "tokensPerSecond": 31.5,
+      "lastFirstTokenMs": 420,
       "lastFirstWordMs": 780,
       "contextUsedTokens": 6144,
       "contextMaxTokens": 32768
@@ -54,7 +56,9 @@
       "vramUsedMib": 15200,
       "vramTotalMib": 24576,
       "gpuPercent": 1.5,
+      "cpuPercent": 3.0,
       "tokensPerSecond": 31.5,
+      "lastFirstTokenMs": 420,
       "lastFirstWordMs": 780,
       "contextUsedTokens": 6400,
       "contextMaxTokens": 32768
@@ -69,7 +73,9 @@
       "vramUsedMib": 17400,
       "vramTotalMib": 24576,
       "gpuPercent": 64.0,
+      "cpuPercent": 46.0,
       "tokensPerSecond": 31.5,
+      "lastFirstTokenMs": 420,
       "lastFirstWordMs": 780,
       "contextUsedTokens": 6656,
       "contextMaxTokens": 32768
@@ -84,7 +90,9 @@
       "vramUsedMib": 17400,
       "vramTotalMib": 24576,
       "gpuPercent": 92.5,
+      "cpuPercent": 46.0,
       "tokensPerSecond": 31.5,
+      "lastFirstTokenMs": 420,
       "lastFirstWordMs": 780,
       "contextUsedTokens": 6912,
       "contextMaxTokens": 32768
@@ -99,7 +107,9 @@
       "vramUsedMib": 17400,
       "vramTotalMib": 24576,
       "gpuPercent": 88.0,
+      "cpuPercent": 46.0,
       "tokensPerSecond": 31.5,
+      "lastFirstTokenMs": 420,
       "lastFirstWordMs": 780,
       "contextUsedTokens": 7168,
       "contextMaxTokens": 32768
@@ -114,7 +124,9 @@
       "vramUsedMib": 17400,
       "vramTotalMib": 24576,
       "gpuPercent": 40.0,
+      "cpuPercent": 46.0,
       "tokensPerSecond": 31.5,
+      "lastFirstTokenMs": 420,
       "lastFirstWordMs": 780,
       "contextUsedTokens": 7424,
       "contextMaxTokens": 32768
@@ -129,7 +141,9 @@
       "vramUsedMib": 15200,
       "vramTotalMib": 24576,
       "gpuPercent": 2.0,
+      "cpuPercent": 3.0,
       "tokensPerSecond": 31.5,
+      "lastFirstTokenMs": 420,
       "lastFirstWordMs": 780,
       "contextUsedTokens": 7680,
       "contextMaxTokens": 32768
@@ -144,7 +158,9 @@
       "vramUsedMib": 15200,
       "vramTotalMib": 24576,
       "gpuPercent": 1.0,
+      "cpuPercent": 3.0,
       "tokensPerSecond": 31.5,
+      "lastFirstTokenMs": 420,
       "lastFirstWordMs": 780,
       "contextUsedTokens": 7936,
       "contextMaxTokens": 32768

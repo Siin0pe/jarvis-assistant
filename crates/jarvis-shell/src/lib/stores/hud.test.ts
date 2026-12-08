@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Event } from "../protocol/Event";
 import type { EventEnvelope } from "../protocol/EventEnvelope";
-import { apply, initialState } from "./hud";
+import { apply, HISTORY_MS, initialState } from "./hud";
 import { stateAt } from "./replayed";
 
 function envelope(seq: number, event: Event, turnId: string | null = "turn-1"): EventEnvelope {
@@ -306,5 +306,18 @@ describe("listen.woke", () => {
     apply(state, envelope(3, { type: "listen.woke", source: "shortcut" }, null));
     expect(state.woke).toEqual({ value: "shortcut", sinceMs: 1_003 });
     expect(state.listen).toEqual({ value: "active", sinceMs: 1_001 });
+  });
+});
+
+describe("the telemetry's history", () => {
+  it("keeps the last minute of ticks, for the curves", async () => {
+    // 55 ticks at rest, one a second: all inside the minute.
+    expect((await stateAt("indicators", 54_000)).history).toHaveLength(55);
+    const end = await stateAt("indicators");
+    const [oldest, newest] = [end.history[0], end.history.at(-1)!];
+    expect(newest.atMs - oldest.atMs).toBeLessThan(HISTORY_MS);
+    // The first ticks went out of the minute.
+    expect(oldest.atMs).toBeGreaterThan(10_000);
+    expect(newest.tokensPerSecond).toBe(end.telemetry?.tokensPerSecond);
   });
 });

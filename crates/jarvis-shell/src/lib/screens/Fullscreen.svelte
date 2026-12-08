@@ -140,7 +140,7 @@
 
   <footer class="text-caption">
     {#if showTelemetry}
-      <Telemetry tick={hud?.telemetry ?? null} {lang} />
+      <Telemetry tick={hud?.telemetry ?? null} history={hud?.history ?? []} {lang} />
     {:else}
       <span></span>
     {/if}

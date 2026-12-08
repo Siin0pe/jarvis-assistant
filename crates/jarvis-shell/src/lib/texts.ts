@@ -64,11 +64,14 @@ export const texts = {
   },
   telemetry: {
     /** The footer's telemetry, read by a screen reader as one group. */
-    label: "Télémétrie du modèle",
+    label: "Télémétrie",
+    cpu: "CPU",
+    gpu: "GPU",
     memory: "Mémoire graphique",
     speed: "Débit",
+    firstToken: "Premier token",
     context: "Contexte",
-    units: { gigabytes: "Go", tokensPerSecond: "tokens/s" },
+    units: { gigabytes: "Go", tokensPerSecond: "tk/s", percent: "%", seconds: "s" },
   },
   bridge: {
     /** Shown when the core's event feed does not open, before its reason. */

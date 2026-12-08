@@ -5,14 +5,15 @@
 //!
 //! Each value of a tick is read where it is kept, and a value nobody
 //! measured is `None`, never zero:
-//! - the speed of the last answer, from the engine's `Done { usage }`
-//!   (llama-server's `timings.predicted_per_second`), and the first word of
-//!   the last turn, from `tts.started`, as `turn.ended` carries it: both kept
-//!   by the [`Orchestrator`] ([`TurnMeasures`](crate::TurnMeasures));
+//! - the generation speed, live from the engine's `Speed` and then from its
+//!   `Done { usage }` (llama-server's `timings.predicted_per_second`), the
+//!   first token of the last answer, and the first word of the last turn,
+//!   from `tts.started`, as `turn.ended` carries it: all kept by the
+//!   [`Orchestrator`] ([`TurnMeasures`](crate::TurnMeasures));
 //! - the context used, from the open session's last model request, and its
 //!   size, from the active profile;
-//! - the graphics card, from the system ([`GpuProbe`], an adapter of the
-//!   application).
+//! - the graphics card and the processor, from the system ([`GpuProbe`] and
+//!   [`CpuProbe`], adapters of the application).
 //!
 //! The levels come from the voice's `watch` channel, which keeps the latest
 //! value only: a HUD slower than the voice skips levels, nothing queues.
@@ -20,7 +21,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use jarvis_protocol::{Command, CommandOutcome, Event, GpuProbe, GpuSample, VoiceLink};
+use jarvis_protocol::{Command, CommandOutcome, CpuProbe, Event, GpuProbe, GpuSample, VoiceLink};
 use tokio::task::JoinHandle;
 use tokio::time::MissedTickBehavior;
 use tokio_util::sync::{CancellationToken, DropGuard};
@@ -47,6 +48,7 @@ struct Sources {
     orchestrator: Arc<Orchestrator>,
     voice: Arc<dyn VoiceLink>,
     gpu: Arc<dyn GpuProbe>,
+    cpu: Arc<dyn CpuProbe>,
 }
 
 /// The tasks that run while the HUD is visible. Dropped (the telemetry
@@ -67,7 +69,7 @@ impl std::fmt::Debug for Telemetry {
 
 impl Telemetry {
     /// The telemetry of `orchestrator`'s turns, with `voice`'s levels and
-    /// `gpu`'s measures, published on `bus`. The HUD counts as hidden until
+    /// `gpu`'s and `cpu`'s measures, published on `bus`. The HUD counts as hidden until
     /// it says otherwise.
     #[must_use]
     pub fn new(
@@ -75,6 +77,7 @@ impl Telemetry {
         orchestrator: Arc<Orchestrator>,
         voice: Arc<dyn VoiceLink>,
         gpu: Arc<dyn GpuProbe>,
+        cpu: Arc<dyn CpuProbe>,
     ) -> Self {
         Self {
             sources: Arc::new(Sources {
@@ -82,6 +85,7 @@ impl Telemetry {
                 orchestrator,
                 voice,
                 gpu,
+                cpu,
             }),
             feed: tokio::sync::Mutex::new(None),
         }
@@ -160,26 +164,33 @@ impl Sources {
     async fn ticks(self: Arc<Self>, stop: CancellationToken) {
         let mut interval = tokio::time::interval(TELEMETRY_TICK);
         interval.set_missed_tick_behavior(MissedTickBehavior::Skip);
+        // The first load of a feed covers the time since the last one, hours
+        // maybe: dropped (see `CpuProbe::sample`).
+        let mut primed = false;
         loop {
             tokio::select! {
                 () = stop.cancelled() => return,
                 _ = interval.tick() => {}
             }
-            let gpu = tokio::select! {
+            let (gpu, cpu) = tokio::select! {
                 () = stop.cancelled() => return,
-                gpu = self.gpu.sample() => gpu,
+                read = async { tokio::join!(self.gpu.sample(), self.cpu.sample()) } => read,
             };
-            self.bus.publish(None, self.tick(gpu));
+            self.bus
+                .publish(None, self.tick(gpu, cpu.filter(|_| primed)));
+            primed = true;
         }
     }
 
-    fn tick(&self, gpu: GpuSample) -> Event {
+    fn tick(&self, gpu: GpuSample, cpu_percent: Option<f32>) -> Event {
         let measures = self.orchestrator.measures();
         Event::TelemetryTick {
             vram_used_mib: gpu.vram_used_mib,
             vram_total_mib: gpu.vram_total_mib,
             gpu_percent: gpu.gpu_percent,
+            cpu_percent,
             tokens_per_second: measures.tokens_per_second,
+            last_first_token_ms: measures.first_token_ms,
             last_first_word_ms: measures.first_word_ms,
             context_used_tokens: measures.context_used_tokens,
             context_max_tokens: measures.context_max_tokens,

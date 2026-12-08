@@ -37,6 +37,12 @@ type Payload<T extends Event["type"]> = Omit<Extract<Event, { type: T }>, "type"
 /** The last `telemetry.tick`. */
 export type Telemetry = Payload<"telemetry.tick">;
 
+/** The span the indicators' curves draw (JAR-195), in milliseconds. */
+export const HISTORY_MS = 60_000;
+
+/** What the curves draw of one tick, at its `tsMs`. */
+export type Reading = { atMs: number } & Pick<Telemetry, "cpuPercent" | "gpuPercent" | "tokensPerSecond">;
+
 /** The last `tool.progress` of a call. */
 export type ToolProgress = Omit<Payload<"tool.progress">, "callId">;
 
@@ -147,6 +153,12 @@ export interface HudState {
   notices: Notice[];
   /** The last telemetry tick. */
   telemetry: Telemetry | null;
+  /**
+   * The ticks of the last `HISTORY_MS`, oldest first, for the indicators'
+   * curves: at most one a second, so 60. No tick comes while the HUD is
+   * hidden, which leaves a hole in the curves.
+   */
+  history: Reading[];
   /** Model server state. */
   model: ModelHealth | null;
   /** Voice chain state. */
@@ -190,6 +202,7 @@ export function initialState(): HudState {
     turn: null,
     notices: [],
     telemetry: null,
+    history: [],
     model: null,
     voice: null,
     plugins: {},
@@ -243,6 +256,11 @@ export function apply(state: HudState, envelope: EventEnvelope): void {
     case "telemetry.tick": {
       const { type: _type, ...telemetry } = event;
       state.telemetry = telemetry;
+      const { cpuPercent, gpuPercent, tokensPerSecond } = event;
+      state.history = [
+        ...state.history.filter((reading) => at - reading.atMs < HISTORY_MS),
+        { atMs: at, cpuPercent, gpuPercent, tokensPerSecond },
+      ];
       return;
     }
     case "notice":

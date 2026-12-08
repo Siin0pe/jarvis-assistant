@@ -117,6 +117,11 @@ impl ChatStream {
             serde_json::from_str(payload).map_err(|err| ChatError::Protocol(err.to_string()))?;
         self.usage = chunk.usage.or(self.usage);
         self.timings = chunk.timings.or(self.timings);
+        // The usage chunk carries no choice: its speed goes with `Finished`.
+        let live = chunk
+            .timings
+            .filter(|_| !chunk.choices.is_empty())
+            .and_then(Timings::speed);
         for choice in chunk.choices {
             let delta = choice.delta;
             if let Some(text) = delta.reasoning_content.filter(|text| !text.is_empty()) {
@@ -132,6 +137,7 @@ impl ChatStream {
                 self.reason = Some(finish_reason(&reason));
             }
         }
+        self.ready.extend(live.map(ChatEvent::Speed));
         Ok(())
     }
 
@@ -178,13 +184,7 @@ impl ChatStream {
         let usage = self.usage.map(|usage| TokenUsage {
             prompt_tokens: usage.prompt_tokens,
             completion_tokens: usage.completion_tokens,
-            tokens_per_second: self.timings.and_then(|timings| {
-                #[expect(
-                    clippy::cast_possible_truncation,
-                    reason = "a speed shown in the HUD needs no f64 precision"
-                )]
-                timings.predicted_per_second.map(|speed| speed as f32)
-            }),
+            tokens_per_second: self.timings.and_then(Timings::speed),
         });
         self.ready.push_back(ChatEvent::Finished(ChatFinish {
             reason,

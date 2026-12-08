@@ -189,6 +189,7 @@ async fn sends_the_key_the_conversation_the_tools_and_thinking_off() {
     );
     assert_eq!(body["stream"], true);
     assert_eq!(body["stream_options"]["include_usage"], true);
+    assert_eq!(body["timings_per_token"], true);
     assert_eq!(body["chat_template_kwargs"]["enable_thinking"], false);
     assert_eq!(body["parallel_tool_calls"], true);
     assert_eq!(body["tools"][0]["type"], "function");
@@ -260,6 +261,40 @@ async fn streams_text_and_thinking_then_usage_and_speed() {
     let usage = finish.usage.unwrap();
     assert_eq!((usage.prompt_tokens, usage.completion_tokens), (120, 9));
     assert_eq!(usage.tokens_per_second, Some(42.5));
+}
+
+#[tokio::test]
+async fn a_chunk_timed_while_writing_gives_the_live_speed() {
+    let timed = |text: &str, speed: f64| {
+        let mut chunk = delta(json!({ "content": text }));
+        chunk["timings"] = json!({ "predicted_per_second": speed });
+        chunk
+    };
+    let chunks = [
+        // llama-server's first token: it has no speed yet.
+        timed("Il", 0.0),
+        timed(" pleut", 31.5),
+        finish("stop"),
+        json!({
+            "choices": [],
+            "usage": { "prompt_tokens": 12, "completion_tokens": 2, "total_tokens": 14 },
+            "timings": { "predicted_per_second": 30.0 }
+        }),
+    ];
+    let (endpoint, _) = serve("200 OK", sse(&chunks, true), 64).await;
+    let events = collect(&endpoint, &request()).await.unwrap();
+
+    assert_eq!(
+        events[..3],
+        [
+            ChatEvent::Text("Il".into()),
+            ChatEvent::Text(" pleut".into()),
+            ChatEvent::Speed(31.5),
+        ]
+    );
+    assert_eq!(events.len(), 4, "the final speed is in `Finished` only");
+    let usage = finished(&events).usage.unwrap();
+    assert_eq!(usage.tokens_per_second, Some(30.0));
 }
 
 #[tokio::test]

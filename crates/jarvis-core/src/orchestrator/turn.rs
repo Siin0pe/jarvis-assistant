@@ -162,20 +162,13 @@ impl Relay {
                 EngineEvent::TextDelta(text) => {
                     wait.text(tokio::time::Instant::now());
                     self.close(&mut notice);
-                    first_token_ms.get_or_insert_with(|| log.elapsed_ms());
                     let ready = sentences.feed(&text);
-                    {
-                        // Appended and published under one lock: a reader
-                        // of the session and the bus's `seq` together
-                        // (`Orchestrator::session_at`) sees both or neither.
-                        let mut shared = log.shared.lock();
-                        shared.append(&log.turn_id, &text);
-                        log.publish(Event::TurnDelta { text });
-                    }
+                    log.delta(text, &mut first_token_ms);
                     for sentence in ready {
                         self.speak(&mut speech, &sentence).await;
                     }
                 }
+                EngineEvent::Speed(speed) => log.shared.lock().timed(speed),
                 EngineEvent::ToolUse(call) => {
                     self.show_working(&mut wait);
                     let view = ui_show::is_ui_show(&call).then(|| ui_show::view(&call));
@@ -386,6 +379,22 @@ impl TurnLog {
             error,
         });
         self.listen.on_turn_ended();
+    }
+
+    /// Adds `text` to the turn's answer and publishes it; the first one
+    /// sets the turn's first token.
+    fn delta(&self, text: String, first_token_ms: &mut Option<u32>) {
+        // Appended and published under one lock: a reader of the session and
+        // the bus's `seq` together (`Orchestrator::session_at`) sees both or
+        // neither.
+        let mut shared = self.shared.lock();
+        first_token_ms.get_or_insert_with(|| {
+            let elapsed = self.elapsed_ms();
+            shared.first_token(elapsed);
+            elapsed
+        });
+        shared.append(&self.turn_id, &text);
+        self.publish(Event::TurnDelta { text });
     }
 
     fn publish(&self, event: Event) {

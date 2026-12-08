@@ -1,5 +1,6 @@
 //! The full screen's edges (JAR-145): the model's state in the header, the
-//! function in use among the chips, and the telemetry in the footer.
+//! function in use among the chips, and the telemetry in the footer, with the
+//! minute of readings its curves draw (JAR-195).
 
 use serde_json::json;
 
@@ -22,7 +23,9 @@ fn tick(vram_used_mib: Option<u32>, tokens_per_second: Option<f32>, context: u32
         vram_used_mib,
         vram_total_mib: Some(24_576),
         gpu_percent: None,
+        cpu_percent: None,
         tokens_per_second,
+        last_first_token_ms: None,
         last_first_word_ms: None,
         context_used_tokens: context,
         context_max_tokens: CONTEXT_MAX,
@@ -156,4 +159,73 @@ pub fn web_search() -> Vec<EventEnvelope> {
         )
         .after(0, tick(Some(14_541), Some(38.0), 19_400))
         .done()
+}
+
+/// One reading of the indicators on a busy card: the loads, the speed and
+/// the context.
+fn reading(cpu: f32, gpu: f32, speed: f32, first_token_ms: u32, context: u32) -> Event {
+    Event::TelemetryTick {
+        vram_used_mib: Some(if gpu > 10.0 { 17_400 } else { 14_541 }),
+        vram_total_mib: Some(24_576),
+        gpu_percent: Some(gpu),
+        cpu_percent: Some(cpu),
+        tokens_per_second: Some(speed),
+        last_first_word_ms: None,
+        last_first_token_ms: Some(first_token_ms),
+        context_used_tokens: context,
+        context_max_tokens: CONTEXT_MAX,
+    }
+}
+
+/// The indicators over time (JAR-195): a tick each second, 55 s at rest,
+/// then a written answer during which the loads rise and the speed moves
+/// live, then at rest again with the answer's speed.
+#[must_use]
+pub fn indicators() -> Vec<EventEnvelope> {
+    let mut script = with_model(ModelHealth::Ready);
+    for second in 0..55_u8 {
+        let wobble = f32::from(second % 5);
+        script = script.after(
+            if second == 0 { 0 } else { 1_000 },
+            reading(4.0 + wobble, 1.0 + wobble / 2.0, 36.0, 480, 18_200),
+        );
+    }
+    script = script.turn("turn-21").after(
+        500,
+        Event::TurnStarted {
+            input: UserInput::Text {
+                text: "Résume les erreurs du dernier build.".into(),
+            },
+        },
+    );
+    // Each second of the answer: CPU, GPU, tokens/s, and the words written.
+    let answer = [
+        (48.0, 72.0, 31.0, "Deux tests d'intégration "),
+        (61.0, 93.0, 36.5, "échouent, tous deux "),
+        (55.0, 95.0, 39.0, "sur le délai de connexion "),
+        (52.0, 91.0, 40.5, "à la base. "),
+        (57.0, 94.0, 38.0, "Je relance avec "),
+        (50.0, 92.0, 38.5, "20 secondes de délai."),
+    ];
+    for ((cpu, gpu, speed, words), second) in answer.into_iter().zip(0_u32..) {
+        script = script
+            .after(500, reading(cpu, gpu, speed, 410, 18_300 + 120 * second))
+            .after(500, Event::TurnDelta { text: words.into() });
+    }
+    script = script.after(
+        300,
+        Event::TurnEnded {
+            status: TurnStatus::Done,
+            latency: LatencyStats {
+                first_token_ms: Some(410),
+                first_word_ms: None,
+                total_ms: 6_300,
+            },
+            error: None,
+        },
+    );
+    for (cpu, gpu) in [(14.0, 22.0), (6.0, 3.0), (4.0, 1.0)] {
+        script = script.after(1_000, reading(cpu, gpu, 38.5, 410, 19_000));
+    }
+    script.done()
 }

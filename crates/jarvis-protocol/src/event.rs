@@ -195,8 +195,15 @@ pub enum Event {
         vram_total_mib: Option<u32>,
         /// GPU load, 0 to 100.
         gpu_percent: Option<f32>,
-        /// Generation speed of the last answer.
+        /// CPU load of the whole machine since the previous tick, 0 to 100.
+        /// `None` on the first tick after the HUD is shown.
+        cpu_percent: Option<f32>,
+        /// Generation speed in tokens per second: of the answer being
+        /// written, else of the last answer.
         tokens_per_second: Option<f32>,
+        /// First token of the last turn's answer, in milliseconds from the
+        /// turn's start.
+        last_first_token_ms: Option<u32>,
         /// First word heard on the last turn, in milliseconds.
         last_first_word_ms: Option<u32>,
         /// Context used by the current session, in tokens.
