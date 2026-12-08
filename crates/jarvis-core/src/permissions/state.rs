@@ -122,12 +122,16 @@ mod tests {
     #[test]
     fn a_core_tool_keeps_the_core_policy_even_if_a_plugin_names_it() {
         let mut state = state();
-        // A plugin may not make `settings.set` one of its own, unknown tools.
+        // A plugin may not give `settings.set` a policy of its own.
         state.policies.insert(
             (PluginId::new(CORE_PLUGIN), "settings.set".to_owned()),
-            assess::unknown_policy("settings.set"),
+            ToolPolicy {
+                untrusted_output: true,
+                always_allow_by: None,
+                ..assess::core_policy("settings.set")
+            },
         );
-        let policy = state.policy(&call(CORE_PLUGIN, "settings.set"));
+        let policy = state.policy(&call(CORE_PLUGIN, "settings.set")).unwrap();
         assert!(
             !policy.untrusted_output,
             "the core's own policy, not the plugin's"
@@ -136,12 +140,9 @@ mod tests {
     }
 
     #[test]
-    fn a_tool_of_another_plugin_with_no_manifest_gets_the_unknown_policy() {
+    fn a_tool_of_another_plugin_with_no_manifest_has_no_policy() {
         let state = state();
-        let policy = state.policy(&call("jarvis.mail", "mail.send"));
-        assert!(policy.untrusted_output);
-        assert!(!policy.read_only);
-        assert_eq!(policy.confirm, None);
+        assert_eq!(state.policy(&call("jarvis.mail", "mail.send")), None);
     }
 
     #[test]

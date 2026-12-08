@@ -76,15 +76,6 @@ mod tests {
     }
 
     #[test]
-    fn a_tool_no_manifest_describes_may_change_and_returns_text_from_outside() {
-        let unknown = unknown_policy("mail.read");
-        assert!(!unknown.read_only);
-        assert!(unknown.untrusted_output, "what it returns is not known");
-        assert_eq!(unknown.confirm, None);
-        assert!(unknown.paths.is_empty() && unknown.always_allow_by.is_none());
-    }
-
-    #[test]
     fn only_the_core_plugin_is_the_cores() {
         assert!(is_core(&call(CORE_PLUGIN, "ui.show")));
         assert!(!is_core(&call("jarvis.mail", "ui.show")));
