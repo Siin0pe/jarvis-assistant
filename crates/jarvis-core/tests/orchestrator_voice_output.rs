@@ -213,9 +213,13 @@ async fn a_plan_is_said_after_an_answer_left_a_code_block_open() {
     // The marks a quoted value carries are still not read.
     turn.announce(plan("Je vais supprimer **a.txt**.", false))
         .await;
+    // What came before the block was said too; the code never is.
     assert_eq!(
         turn.end().await,
-        [(turn_id, "Je vais supprimer a.txt.".to_owned(), Lang::Fr,)]
+        [
+            (turn_id.clone(), "Voici le code :".to_owned(), Lang::Fr),
+            (turn_id, "Je vais supprimer a.txt.".to_owned(), Lang::Fr),
+        ]
     );
 }
 
