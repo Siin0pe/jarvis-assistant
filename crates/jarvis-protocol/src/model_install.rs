@@ -215,3 +215,47 @@ pub trait ModelStore: Send + Sync {
         cancel: CancellationToken,
     ) -> Result<InstallOutcome, ModelStoreError>;
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn item(done_bytes: u64, total_bytes: u64) -> ModelItem {
+        ModelItem {
+            model_id: "model".into(),
+            part: ModelPart::Listening,
+            lang: None,
+            status: ModelItemStatus::Downloading,
+            done_bytes,
+            total_bytes,
+        }
+    }
+
+    #[test]
+    fn an_install_sums_its_items() {
+        let install = ModelInstall::new(InstallPhase::Running, vec![item(10, 40), item(5, 60)]);
+        assert_eq!(install.phase, InstallPhase::Running);
+        assert_eq!(install.done_bytes, 15);
+        assert_eq!(install.total_bytes, 100);
+        assert_eq!(install.remaining_ms, None);
+        assert_eq!(install.error, None);
+    }
+
+    #[test]
+    fn recount_follows_the_items_after_a_change() {
+        let mut install = ModelInstall::new(InstallPhase::Running, vec![item(1, 2)]);
+        install.items[0].done_bytes = 2;
+        install.items.push(item(3, 4));
+        install.recount();
+        assert_eq!(install.done_bytes, 5);
+        assert_eq!(install.total_bytes, 6);
+    }
+
+    #[test]
+    fn a_store_error_shows_its_reason() {
+        let error = ModelStoreError {
+            reason: "HTTP status 404".into(),
+        };
+        assert_eq!(error.to_string(), "HTTP status 404");
+    }
+}

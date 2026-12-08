@@ -93,3 +93,36 @@ pub const PLUGIN_NOTICE_CLEAR_METHOD: &str = "notifications/jarvis/notice_clear"
 
 /// MCP notification a plugin sends to the core to show a [`PluginNotice`].
 pub const PLUGIN_NOTICE_METHOD: &str = "notifications/jarvis/notice";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_notice_clear_carries_its_tag() {
+        let clear = PluginNoticeClear {
+            tag: "mail-42".into(),
+        };
+        assert_eq!(
+            serde_json::to_value(&clear).unwrap(),
+            serde_json::json!({ "tag": "mail-42" })
+        );
+    }
+
+    #[test]
+    fn the_plugin_notice_methods_are_the_mcp_names() {
+        assert_eq!(PLUGIN_NOTICE_METHOD, "notifications/jarvis/notice");
+        assert_eq!(
+            PLUGIN_NOTICE_CLEAR_METHOD,
+            "notifications/jarvis/notice_clear"
+        );
+    }
+
+    #[test]
+    fn a_notice_level_is_lowercase_on_the_wire() {
+        assert_eq!(
+            serde_json::to_value(NoticeLevel::Warning).unwrap(),
+            serde_json::json!("warning")
+        );
+    }
+}

@@ -75,3 +75,43 @@ impl SettingValue {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn decl(kind: SettingKind, options: &[&str]) -> SettingDecl {
+        SettingDecl {
+            key: "k".into(),
+            label: "Label".into(),
+            kind,
+            options: options.iter().copied().map(str::to_owned).collect(),
+            default: None,
+            required: false,
+        }
+    }
+
+    #[test]
+    fn a_value_must_have_the_kind_its_setting_declares() {
+        assert!(SettingValue::Bool(true).fits(&decl(SettingKind::Bool, &[])));
+        assert!(SettingValue::Number(3).fits(&decl(SettingKind::Number, &[])));
+        for kind in [SettingKind::Text, SettingKind::Secret, SettingKind::Path] {
+            assert!(
+                SettingValue::Text("x".into()).fits(&decl(kind, &[])),
+                "{kind:?}"
+            );
+        }
+        assert!(!SettingValue::Bool(true).fits(&decl(SettingKind::Text, &[])));
+        assert!(!SettingValue::Number(3).fits(&decl(SettingKind::Bool, &[])));
+        assert!(!SettingValue::Text("x".into()).fits(&decl(SettingKind::Bool, &[])));
+        assert!(!SettingValue::Text("x".into()).fits(&decl(SettingKind::Choice, &["y"])));
+        assert!(!SettingValue::Bool(true).fits(&decl(SettingKind::Choice, &["y"])));
+    }
+
+    #[test]
+    fn a_choice_takes_only_its_declared_options() {
+        let choice = decl(SettingKind::Choice, &["fr", "be"]);
+        assert!(SettingValue::Text("fr".into()).fits(&choice));
+        assert!(!SettingValue::Text("de".into()).fits(&choice));
+    }
+}

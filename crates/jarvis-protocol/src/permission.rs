@@ -350,4 +350,44 @@ mod tests {
         let after_a_mail = PermissionRequest::new(plan(vec!["mail.read".into()]));
         assert_eq!(after_a_mail.always, AlwaysOffer::Never);
     }
+
+    #[test]
+    fn a_rule_needs_a_pattern_that_is_not_blank() {
+        let blank_pattern = PermissionRule {
+            tool: "files.delete".into(),
+            argument: Some("/path".into()),
+            pattern: Some("  ".into()),
+            effect: Decision::Allow,
+        };
+        assert_eq!(
+            blank_pattern.check(None),
+            Err(RuleError::Incomplete("files.delete".into()))
+        );
+        let blank_argument = PermissionRule {
+            tool: "files.delete".into(),
+            argument: Some(String::new()),
+            pattern: Some("x".into()),
+            effect: Decision::Allow,
+        };
+        assert!(matches!(
+            blank_argument.check(None),
+            Err(RuleError::BadPointer(_))
+        ));
+    }
+
+    #[test]
+    fn a_refused_rule_says_what_to_fix() {
+        assert_eq!(
+            RuleError::Incomplete("files.delete".into()).to_string(),
+            "rule for files.delete: argument and pattern go together"
+        );
+        assert_eq!(
+            RuleError::BadPointer("files.delete".into()).to_string(),
+            "rule for files.delete: the argument must be a JSON pointer"
+        );
+        assert_eq!(
+            RuleError::WholeConfirmedTool("mail.send".into()).to_string(),
+            "mail.send asks for confirmation: allow one precise value, not the whole tool"
+        );
+    }
 }

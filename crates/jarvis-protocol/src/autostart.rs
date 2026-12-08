@@ -16,3 +16,20 @@ pub struct Autostart {
     /// start with the computer. `autostart.set`, either way, is the answer.
     pub ask: bool,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_autostart_answer_carries_whether_to_ask() {
+        assert_eq!(
+            serde_json::to_value(Autostart {
+                enabled: true,
+                ask: false,
+            })
+            .unwrap(),
+            serde_json::json!({ "enabled": true, "ask": false })
+        );
+    }
+}

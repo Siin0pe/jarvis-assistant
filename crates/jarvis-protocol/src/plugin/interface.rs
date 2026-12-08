@@ -178,3 +178,29 @@ pub enum RadialAction {
     /// Opens this widget of the plugin.
     Widget(String),
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_widget_slot_is_its_dotted_name() {
+        let cases = [
+            (WidgetSlot::PanelLeft, "panel.left"),
+            (WidgetSlot::PanelRight, "panel.right"),
+            (WidgetSlot::DockBottom, "dock.bottom"),
+            (WidgetSlot::OverlayToast, "overlay.toast"),
+        ];
+        for (slot, name) in cases {
+            assert_eq!(serde_json::to_value(slot).unwrap(), serde_json::json!(name));
+        }
+    }
+
+    #[test]
+    fn an_unknown_event_has_no_scope() {
+        assert_eq!(event_scope("nonsense.event"), None);
+        assert_eq!(event_scope("ui.show"), None);
+        assert_eq!(event_scope("turn.delta"), Some(EventScope::Conversation));
+        assert_eq!(event_scope("listen.state"), Some(EventScope::Public));
+    }
+}
