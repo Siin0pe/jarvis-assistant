@@ -25,7 +25,7 @@ use jarvis_protocol::{
     TokenUsage, TurnStatus, VoiceEvent, VoiceLevels,
 };
 use probes::{CountingCpu, FixedGpu, HeldVoice, NoCpu, NoGpu};
-use support::{DrivenEngine, FakeCards, ManualClock, ask, eventually, until_ended};
+use support::{DrivenEngine, FakeCards, ManualClock, ask, eventually, until, until_ended};
 use tokio::sync::broadcast;
 
 struct Feed {
@@ -206,8 +206,16 @@ async fn a_tick_reads_each_value_where_it_is_measured() {
     until_ended(&mut f.events, &turn).await;
 
     f.telemetry.try_handle(shown()).await.unwrap();
-    run_for(Duration::from_millis(10)).await;
-    let seen = published(&mut f.events);
+    // Waits for the tick itself, never a fixed delay: if the feed's first
+    // tick is scheduled later, the test waits for the effect instead of
+    // failing on a delay (JAR-211c).
+    let seen: Vec<Event> = until(&mut f.events, |envelope| {
+        matches!(envelope.event, Event::TelemetryTick { .. })
+    })
+    .await
+    .into_iter()
+    .map(|envelope| envelope.event)
+    .collect();
     // Read on the real clock (`Instant`): its value is checked by
     // `the_first_token_is_known_while_the_answer_is_written`.
     let first_token = f.orchestrator.measures().first_token_ms;
