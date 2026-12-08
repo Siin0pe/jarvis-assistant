@@ -1,7 +1,8 @@
-//! Whether the user can see the HUD (JAR-136). Each window says whether it
-//! is seen with `hud.visibility`; the HUD is visible while one of them is.
-//! The core's telemetry ticks and sound levels (§ 6.7, JAR-140) follow
-//! it: the bridge passes on whether any window is seen.
+//! Whether the user can see the HUD (JAR-136). A window is seen while its
+//! page says so (`hud.visibility`) and the shell finds it on screen: neither
+//! hidden nor minimized (JAR-187), which a page may not know (ADR-0049).
+//! The HUD is visible while one window is seen. The core's telemetry ticks
+//! and sound levels (§ 6.7, JAR-140) follow it ([`tell_core`]).
 
 use std::collections::BTreeMap;
 
@@ -15,10 +16,29 @@ use crate::routing::Handler;
 /// The HUD's windows that are seen, and whether any is.
 #[derive(Debug)]
 pub struct HudPresence {
-    /// Each window's last report, by label. The two windows of
+    /// What is known of each window, by label. The two windows of
     /// `tauri.conf.json` at most, so a map never grows past them.
-    windows: Mutex<BTreeMap<String, bool>>,
+    windows: Mutex<BTreeMap<String, Seen>>,
     visible: watch::Sender<bool>,
+}
+
+/// What is known of one window.
+#[derive(Debug, Clone, Copy)]
+struct Seen {
+    /// Its page's last `hud.visibility`; `false` until it sends one.
+    page: bool,
+    /// Whether the shell last found it neither hidden nor minimized; `true`
+    /// until it looks, the page alone deciding meanwhile.
+    on_screen: bool,
+}
+
+impl Default for Seen {
+    fn default() -> Self {
+        Self {
+            page: false,
+            on_screen: true,
+        }
+    }
 }
 
 impl Default for HudPresence {
@@ -37,19 +57,31 @@ impl HudPresence {
         }
     }
 
-    /// Records that the window `label` is seen or not.
+    /// Records what the page of the window `label` says of itself.
     pub fn set(&self, label: &str, visible: bool) {
-        let any = {
-            let mut windows = self.windows.lock();
-            windows.insert(label.to_owned(), visible);
-            windows.values().any(|seen| *seen)
-        };
-        // Under no lock: `send_if_modified` takes the channel's own.
+        self.update(label, |seen| seen.page = visible);
+    }
+
+    /// Records whether the shell finds the window `label` on screen: a
+    /// hidden or minimized one is not seen, whatever its page says (§ 6.7,
+    /// ENF-02).
+    pub fn set_on_screen(&self, label: &str, on_screen: bool) {
+        self.update(label, |seen| seen.on_screen = on_screen);
+    }
+
+    fn update(&self, label: &str, change: impl FnOnce(&mut Seen)) {
+        // Published under the lock: the pages report from the bridge's
+        // threads and the shell from the main one, and an older value sent
+        // after a newer one would stay.
+        let mut windows = self.windows.lock();
+        change(windows.entry(label.to_owned()).or_default());
+        let any = windows.values().any(|seen| seen.page && seen.on_screen);
         let changed = self.visible.send_if_modified(|current| {
             let changed = *current != any;
             *current = any;
             changed
         });
+        drop(windows);
         if changed {
             tracing::debug!(visible = any, "hud visibility changed");
         }
@@ -67,26 +99,11 @@ impl HudPresence {
     pub fn subscribe(&self) -> watch::Receiver<bool> {
         self.visible.subscribe()
     }
-
-    /// Handles `hud.visibility` sent by the window `label`, and gives any
-    /// other command back.
-    ///
-    /// # Errors
-    ///
-    /// The command itself, when it is not `hud.visibility`.
-    pub fn try_handle(&self, label: &str, command: Command) -> Result<CommandOutcome, Command> {
-        match command {
-            Command::HudVisibility { visible } => {
-                self.set(label, visible);
-                Ok(CommandOutcome::Accepted)
-            }
-            other => Err(other),
-        }
-    }
 }
 
 /// [`HudPresence`] as one window's service: it handles that window's
-/// `hud.visibility` in the bridge's route.
+/// `hud.visibility` in the bridge's route. The core hears of it through
+/// [`tell_core`].
 pub(crate) struct FromWindow<'a> {
     /// The sending window's label.
     pub(crate) label: &'a str,
@@ -96,14 +113,34 @@ pub(crate) struct FromWindow<'a> {
 
 #[async_trait]
 impl Handler for FromWindow<'_> {
-    /// Records the window's `hud.visibility`, then gives the core whether
-    /// any window is seen, for its telemetry and sound levels (JAR-140).
     async fn try_handle(&self, command: Command) -> Result<CommandOutcome, Command> {
-        match self.presence.try_handle(self.label, command) {
-            Ok(_) => Err(Command::HudVisibility {
-                visible: self.presence.is_visible(),
-            }),
-            Err(command) => Err(command),
+        match command {
+            Command::HudVisibility { visible } => {
+                self.presence.set(self.label, visible);
+                Ok(CommandOutcome::Accepted)
+            }
+            other => Err(other),
+        }
+    }
+}
+
+/// Gives `core` whether the HUD is seen, now and at each change of `seen`,
+/// until the [`HudPresence`] is gone: the one place that tells it, so a
+/// change the shell finds (a window closed or minimized) and a page's report
+/// reach it in order. A `watch` channel keeps the latest value only, which
+/// is all the telemetry needs.
+pub(crate) async fn tell_core(mut seen: watch::Receiver<bool>, core: &dyn Handler) {
+    loop {
+        let visible = *seen.borrow_and_update();
+        if core
+            .try_handle(Command::HudVisibility { visible })
+            .await
+            .is_err()
+        {
+            tracing::warn!("the core does not take hud.visibility");
+        }
+        if seen.changed().await.is_err() {
+            return;
         }
     }
 }
@@ -145,36 +182,78 @@ mod tests {
     }
 
     #[test]
-    fn it_handles_hud_visibility_only() {
+    fn a_window_off_screen_is_not_seen_whatever_its_page_says() {
         let presence = HudPresence::new();
-        assert_eq!(
-            presence.try_handle("orb", Command::HudVisibility { visible: true }),
-            Ok(CommandOutcome::Accepted)
-        );
+        presence.set("main", true);
+        presence.set_on_screen("main", false);
+        assert!(!presence.is_visible());
+        // A late report from the hidden page changes nothing.
+        presence.set("main", true);
+        assert!(!presence.is_visible());
+        presence.set_on_screen("main", true);
         assert!(presence.is_visible());
-        assert_eq!(
-            presence.try_handle("orb", Command::Status),
-            Err(Command::Status)
-        );
+    }
+
+    #[test]
+    fn a_window_on_screen_whose_page_says_nothing_is_not_seen() {
+        let presence = HudPresence::new();
+        presence.set_on_screen("orb", true);
+        assert!(!presence.is_visible());
+    }
+
+    /// A core that sends each `hud.visibility` it takes.
+    struct FakeCore(tokio::sync::mpsc::Sender<bool>);
+
+    #[async_trait]
+    impl Handler for FakeCore {
+        async fn try_handle(&self, command: Command) -> Result<CommandOutcome, Command> {
+            let Command::HudVisibility { visible } = command else {
+                return Err(command);
+            };
+            self.0.send(visible).await.unwrap();
+            Ok(CommandOutcome::Accepted)
+        }
     }
 
     #[tokio::test]
-    async fn a_window_report_goes_on_to_the_core_as_whether_any_window_is_seen() {
+    async fn the_core_hears_each_change_the_shell_finds_too() {
         let presence = HudPresence::new();
-        let from = |label| FromWindow {
-            label,
+        let (told, mut heard) = tokio::sync::mpsc::channel(8);
+        let core = FakeCore(told);
+        let seen = presence.subscribe();
+        // Bounded: a change that never reaches the core fails, not hangs.
+        let mut next = async || {
+            tokio::time::timeout(std::time::Duration::from_secs(5), heard.recv())
+                .await
+                .expect("the core heard nothing")
+        };
+        let script = async {
+            assert_eq!(next().await, Some(false));
+            presence.set("main", true);
+            assert_eq!(next().await, Some(true));
+            // Closed to the notification area: no page report needed.
+            presence.set_on_screen("main", false);
+            assert_eq!(next().await, Some(false));
+        };
+        tokio::select! {
+            () = tell_core(seen, &core) => panic!("the follower ended"),
+            () = script => {}
+        }
+    }
+
+    #[tokio::test]
+    async fn a_window_report_is_the_shell_s_to_handle() {
+        let presence = HudPresence::new();
+        let from = FromWindow {
+            label: "orb",
             presence: &presence,
         };
-        let shown = from("orb")
+        let shown = from
             .try_handle(Command::HudVisibility { visible: true })
             .await;
-        assert_eq!(shown, Err(Command::HudVisibility { visible: true }));
-        // The main window hidden while the orb is seen: the HUD still is.
-        let hidden = from("main")
-            .try_handle(Command::HudVisibility { visible: false })
-            .await;
-        assert_eq!(hidden, Err(Command::HudVisibility { visible: true }));
-        let other = from("main").try_handle(Command::Status).await;
+        assert_eq!(shown, Ok(CommandOutcome::Accepted));
+        assert!(presence.is_visible());
+        let other = from.try_handle(Command::Status).await;
         assert_eq!(other, Err(Command::Status));
     }
 }

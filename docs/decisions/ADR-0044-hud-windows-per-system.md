@@ -1,6 +1,7 @@
 # ADR-0044: The HUD's two windows, and what each system lets them do
 
-- Status: Proposed
+- Status: Proposed; decision 4, and decision 5's « the pages alone say what is seen », superseded
+  by [ADR-0049](ADR-0049-hud-window-lifecycle.md)
 - Date: 2026-12-07
 - Ticket: JAR-136 (parent JAR-131); full screen: JAR-181
 - Supplements: [ADR-0014](ADR-0014-windows-linux-macos.md)'s state of the port, with the HUD's windows

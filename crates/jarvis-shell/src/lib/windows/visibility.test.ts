@@ -50,6 +50,18 @@ describe("Visibility", () => {
     expect(sent).toHaveLength(3);
   });
 
+  it("says it again when asked, once the windows have moved", () => {
+    const page = new FakePage();
+    const { sent, send } = recorder();
+    const visibility = new Visibility(page, send);
+    visibility.start();
+    visibility.report();
+    expect(sent).toEqual([
+      { type: "hud.visibility", visible: true },
+      { type: "hud.visibility", visible: true },
+    ]);
+  });
+
   it("marks a hidden page so its animations pause", () => {
     const page = new FakePage();
     page.visibilityState = "hidden";

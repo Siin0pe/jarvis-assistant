@@ -1,8 +1,9 @@
 // Switching between the main window and the reduced one (JAR-136): the
 // orb's window shows before the main one hides, so the HUD never vanishes
 // in between. The main window comes back full screen (JAR-181), as it
-// opens. Through Tauri's window API, with exactly the permissions of
-// `capabilities/` (`get-all-windows`, `show`, `hide`, `set-focus`,
+// opens, from the task bar if it was minimized (JAR-187). Through Tauri's
+// window API, with exactly the permissions of `capabilities/`
+// (`get-all-windows`, `show`, `hide`, `unminimize`, `set-focus`,
 // `set-simple-fullscreen`).
 
 import { getCurrentWindow, Window } from "@tauri-apps/api/window";
@@ -17,8 +18,8 @@ export interface WindowSwitch {
   /** Shows the orb's window, then hides the main one. */
   reduce(): Promise<void>;
   /**
-   * Shows the main window full screen and gives it the focus, then hides
-   * the orb's.
+   * Shows the main window full screen, out of the task bar, and gives it
+   * the focus, then hides the orb's.
    */
   restore(): Promise<void>;
 }
@@ -27,6 +28,8 @@ export interface WindowSwitch {
 export interface WindowHandle {
   show(): Promise<void>;
   hide(): Promise<void>;
+  /** Takes it back from the task bar; nothing when it is not minimized. */
+  unminimize(): Promise<void>;
   setFocus(): Promise<void>;
   /**
    * Full screen without a Space of its own on macOS, the full screen
@@ -41,35 +44,43 @@ export interface Windows {
   byLabel(label: string): Promise<WindowHandle | null>;
 }
 
-/** A switch over `windows`. */
-export function windowSwitch(windows: Windows): WindowSwitch {
+/**
+ * A switch over `windows`. `moved` is called once a switch is over, failed or
+ * not: no event tells the shell a window was shown or hidden, so the page
+ * reports again and the shell looks at both (JAR-187).
+ */
+export function windowSwitch(windows: Windows, moved: () => void = () => {}): WindowSwitch {
   const get = async (label: string): Promise<WindowHandle> => {
     const window = await windows.byLabel(label);
     if (window === null) throw new Error(`no window labelled ${label}`);
     return window;
   };
+  const reduce = async () => {
+    const [orb, main] = await Promise.all([get(ORB_WINDOW), get(MAIN_WINDOW)]);
+    await orb.show();
+    await main.hide();
+  };
+  const restore = async () => {
+    const [main, orb] = await Promise.all([get(MAIN_WINDOW), get(ORB_WINDOW)]);
+    await main.show();
+    // Showing a minimized window leaves it in the task bar.
+    await main.unminimize();
+    // Asked every time, a refusal logged: see `hud_windows::bring_back`.
+    await main.setSimpleFullscreen(true).catch((e: unknown) => {
+      console.warn("the main window could not fill the screen", e);
+    });
+    await main.setFocus();
+    await orb.hide();
+  };
   return {
-    async reduce() {
-      const [orb, main] = await Promise.all([get(ORB_WINDOW), get(MAIN_WINDOW)]);
-      await orb.show();
-      await main.hide();
-    },
-    async restore() {
-      const [main, orb] = await Promise.all([get(MAIN_WINDOW), get(ORB_WINDOW)]);
-      await main.show();
-      // Asked every time, a refusal logged: see `hud_windows::bring_back`.
-      await main.setSimpleFullscreen(true).catch((e: unknown) => {
-        console.warn("the main window could not fill the screen", e);
-      });
-      await main.setFocus();
-      await orb.hide();
-    },
+    reduce: () => reduce().finally(moved),
+    restore: () => restore().finally(moved),
   };
 }
 
 /** The switch of the app, over Tauri's windows. */
-export function tauriWindowSwitch(): WindowSwitch {
-  return windowSwitch({ byLabel: (label) => Window.getByLabel(label) });
+export function tauriWindowSwitch(moved: () => void): WindowSwitch {
+  return windowSwitch({ byLabel: (label) => Window.getByLabel(label) }, moved);
 }
 
 /** The label of the window this page runs in, `null` outside Tauri. */
