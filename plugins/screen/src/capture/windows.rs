@@ -93,7 +93,7 @@ impl GraphicsCaptureApiHandler for OneFrame {
 
     fn on_frame_arrived(
         &mut self,
-        frame: &mut CapturedFrame,
+        frame: &mut CapturedFrame<'_>,
         control: InternalCaptureControl,
     ) -> Result<(), Self::Error> {
         let result = read_frame(frame);
@@ -104,9 +104,9 @@ impl GraphicsCaptureApiHandler for OneFrame {
 }
 
 /// Reads a captured frame as RGBA pixels.
-fn read_frame(frame: &mut CapturedFrame) -> Result<Frame, CaptureError> {
+fn read_frame(frame: &mut CapturedFrame<'_>) -> Result<Frame, CaptureError> {
     let (width, height) = (frame.width(), frame.height());
-    let mut buffer = frame
+    let buffer = frame
         .buffer()
         .map_err(|err| CaptureError::Capture(err.to_string()))?;
     let mut pixels = Vec::new();
