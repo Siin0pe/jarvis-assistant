@@ -275,15 +275,19 @@ fn a_window_brought_back_draws_again() {
 }
 
 #[test]
-fn a_second_launch_brings_the_first_window_back() {
-    let main = FakeWindow::default();
+fn a_second_launch_brings_the_first_window_back_and_hides_the_orb() {
+    let (main, orb) = (FakeWindow::default(), FakeWindow::shown());
     main.minimized.set(true);
-    on_second_launch(Some(&main));
+    restore(Some(&main), Some(&orb));
     assert_eq!(*main.log.borrow(), ["show", "unminimize", "fill", "focus"]);
     assert_eq!(main.page.get(), Some(true));
+    assert_eq!(*orb.log.borrow(), ["hide"]);
+    assert_eq!(orb.page.get(), Some(false));
 }
 
 #[test]
-fn a_second_launch_with_no_main_window_does_nothing() {
-    on_second_launch::<FakeWindow>(None);
+fn the_orb_stays_when_there_is_no_main_window_to_bring_back() {
+    let orb = FakeWindow::shown();
+    restore(None, Some(&orb));
+    assert!(orb.shown.get() && orb.log.borrow().is_empty());
 }

@@ -129,16 +129,25 @@ pub(crate) fn bring_back<W: HudWindow>(main: &W) -> Result<(), W::Error> {
     main.focus()
 }
 
-/// A second launch of Jarvis, as the single-instance plugin reports it
-/// (JAR-196): it brings the first instance's window back, which the second
-/// then leaves. `main` is the main window, `None` when it is missing.
-pub(crate) fn on_second_launch<W: HudWindow>(main: Option<&W>) {
+/// Brings the main window back and hides the orb, which would stay on top of
+/// it: what closing the orb does, a second launch of Jarvis (JAR-196) and a
+/// start with no visible window. `None` for a window that is missing; a
+/// refusal is logged, and the orb stays while the main window is not back.
+pub(crate) fn restore<W: HudWindow>(main: Option<&W>, orb: Option<&W>) {
     let Some(main) = main else {
         tracing::warn!("the main window is missing");
         return;
     };
     if let Err(err) = bring_back(main) {
-        tracing::warn!(error = %err, "the main window could not be shown");
+        tracing::warn!(error = %err, "the main window could not be shown or focused");
+        return;
+    }
+    if let Some(orb) = orb {
+        if let Err(err) = orb.hide() {
+            tracing::warn!(error = %err, "the orb could not be hidden");
+            return;
+        }
+        set_page(ORB_WINDOW, orb, false);
     }
 }
 
@@ -260,25 +269,10 @@ pub(crate) fn on_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
                 hide_to_tray(&main, presence.as_ref().map(|state| state.as_ref()));
             }
         }
-        WindowAction::Restore => {
-            let shown = app
-                .get_webview_window(MAIN_WINDOW)
-                .map(|main| bring_back(&main));
-            match shown {
-                Some(Ok(())) => {
-                    if let Err(err) = window.hide() {
-                        tracing::warn!(error = %err, "the orb could not be hidden");
-                    }
-                    if let Some(orb) = app.get_webview_window(window.label()) {
-                        set_page(ORB_WINDOW, &orb, false);
-                    }
-                }
-                Some(Err(err)) => {
-                    tracing::warn!(error = %err, "the main window could not be shown or focused");
-                }
-                None => tracing::warn!("the main window is missing"),
-            }
-        }
+        WindowAction::Restore => restore(
+            app.get_webview_window(MAIN_WINDOW).as_ref(),
+            app.get_webview_window(ORB_WINDOW).as_ref(),
+        ),
     }
 }
 

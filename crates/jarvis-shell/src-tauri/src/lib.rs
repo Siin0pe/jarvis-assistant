@@ -44,8 +44,8 @@ pub use start_failure::show_start_failure;
 pub fn builder(feeds: Feeds) -> tauri::Builder<tauri::Wry> {
     tauri::Builder::default()
         // First among the plugins: a second launch must be detected before
-        // anything else starts, and it only brings this instance's window
-        // back before it exits (JAR-196).
+        // the application sets anything up; it only brings this instance's
+        // window back, then exits (JAR-196).
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             show_main(app);
         }))
@@ -232,8 +232,10 @@ pub fn run() -> anyhow::Result<i32> {
 /// Brings the main window back: what a second launch of Jarvis does before
 /// it exits (JAR-196), and what a start with no visible window does.
 fn show_main(app: &tauri::AppHandle) {
-    let main = app.get_webview_window(hud_windows::MAIN_WINDOW);
-    hud_windows::on_second_launch(main.as_ref());
+    hud_windows::restore(
+        app.get_webview_window(hud_windows::MAIN_WINDOW).as_ref(),
+        app.get_webview_window(hud_windows::ORB_WINDOW).as_ref(),
+    );
 }
 
 /// The system's entry that starts Jarvis with the computer; `None` in a
