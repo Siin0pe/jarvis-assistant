@@ -37,6 +37,7 @@ impl Command {
             Self::UpdateCheck => "update.check",
             Self::UpdateInstall => "update.install",
             Self::HudVisibility { .. } => "hud.visibility",
+            Self::HudShow { .. } => "hud.show",
             Self::SpeechStop => "speech.stop",
             Self::VoiceOutput { .. } => "voice.output",
             Self::HistoryList { .. } => "history.list",

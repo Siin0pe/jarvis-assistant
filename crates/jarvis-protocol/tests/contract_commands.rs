@@ -7,8 +7,8 @@ use jarvis_protocol::{
     VoiceMode,
 };
 use jarvis_protocol::{
-    HistoryCursor, Lang, Notice, NoticeAction, NoticeId, NoticeLevel, PageSize, PermissionRule,
-    RuleError, ShortcutAction, Theme, ToolPolicy,
+    HistoryCursor, HudScreen, HudView, Lang, Notice, NoticeAction, NoticeId, NoticeLevel, PageSize,
+    PermissionRule, RuleError, ShortcutAction, Theme, ToolPolicy,
 };
 use serde_json::json;
 
@@ -160,6 +160,13 @@ fn commands_use_spec_names() {
         (Command::HudVisibility { visible: false }, "hud.visibility"),
         (Command::ModelsDownload, "models.download"),
         (Command::ModelsPause, "models.pause"),
+        (
+            Command::HudShow {
+                screen: HudScreen::Fullscreen,
+                page: None,
+            },
+            "hud.show",
+        ),
     ];
     for (command, name) in cases {
         assert_eq!(type_of(&command), name);
@@ -413,4 +420,42 @@ fn shortcut_set_carries_the_action_and_the_keys() {
     ] {
         assert!(serde_json::from_value::<Command>(bad).is_err());
     }
+}
+
+#[test]
+fn hud_show_carries_a_screen_and_a_page_only() {
+    let command: Command = serde_json::from_value(json!({
+        "type": "hud.show",
+        "screen": "settings",
+        "page": "listening"
+    }))
+    .unwrap();
+    assert_eq!(
+        command,
+        Command::HudShow {
+            screen: HudScreen::Settings,
+            page: Some("listening".into())
+        }
+    );
+    // An unknown field is refused, with a screen that takes no page too.
+    for extra in [json!({ "x": 1 }), json!({ "pluginId": "p" })] {
+        let mut wire = json!({ "type": "hud.show", "screen": "orb", "page": null });
+        wire.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        assert!(serde_json::from_value::<Command>(wire).is_err());
+    }
+    // A widget is not a screen.
+    let widget = json!({ "type": "hud.show", "screen": "widget", "page": null });
+    assert!(serde_json::from_value::<Command>(widget).is_err());
+}
+
+#[test]
+fn a_page_is_for_the_settings_only() {
+    assert_eq!(
+        HudScreen::Settings.view(None),
+        Some(HudView::Settings { page: None })
+    );
+    assert_eq!(HudScreen::Orb.view(None), Some(HudView::Orb));
+    assert_eq!(HudScreen::History.view(Some("model".into())), None);
 }

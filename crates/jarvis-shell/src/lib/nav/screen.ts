@@ -45,10 +45,14 @@ export function section(page: string | null): SettingsSection {
 
 /**
  * The move a `ui.show` of the core asks for on `screen`. The first launch
- * is not left for it: it ends on its own (JAR-158).
+ * is not left for it: it ends on its own (JAR-158). The full screen asked
+ * then (« Ouvrir Jarvis » in the tray, JAR-186) still brings the main
+ * window back, on the first launch.
  */
 export function fromView(screen: Screen, view: HudView): Move {
-  if (screen.name === "onboarding") return { kind: "stay" };
+  if (screen.name === "onboarding") {
+    return view.view === "fullscreen" ? { kind: "show", screen } : { kind: "stay" };
+  }
   switch (view.view) {
     case "orb":
       return { kind: "reduce" };

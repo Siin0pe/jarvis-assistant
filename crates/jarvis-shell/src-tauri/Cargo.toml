@@ -34,7 +34,8 @@ dirs.workspace = true
 soft-canonicalize = { workspace = true, features = ["dunce"] }
 # The system's IANA time zone, for the system prompt.
 jiff.workspace = true
-tauri.workspace = true
+# The icon in the notification area and its menu (JAR-186).
+tauri = { workspace = true, features = ["tray-icon"] }
 # The global shortcuts (JAR-108), registered from Rust only: no
 # `@tauri-apps/plugin-global-shortcut` in the HUD (ADR-0011 aligns them
 # only when both are present).

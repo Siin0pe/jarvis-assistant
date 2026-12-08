@@ -3,7 +3,7 @@
 //! orchestrator publishes `ui.show` when it relays the allowed call. Both
 //! read the tool's contract here, so neither depends on the other.
 
-use jarvis_protocol::{CORE_PLUGIN, HudView, ToolCall, ToolSpec};
+use jarvis_protocol::{CORE_PLUGIN, HudScreen, HudView, ToolCall, ToolSpec};
 use serde::Deserialize;
 use serde::de::Error as _;
 use serde_json::json;
@@ -16,18 +16,10 @@ pub(crate) const UI_SHOW: &str = "ui.show";
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Args {
-    view: View,
+    /// The screens the model may open: those the user opens with
+    /// `hud.show`.
+    view: HudScreen,
     page: Option<String>,
-}
-
-/// The views the model may open.
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum View {
-    Orb,
-    Fullscreen,
-    Settings,
-    History,
 }
 
 /// The tool as the model sees it.
@@ -62,13 +54,8 @@ pub(crate) fn is_ui_show(call: &ToolCall) -> bool {
 /// settings.
 pub(crate) fn view(call: &ToolCall) -> Result<HudView, serde_json::Error> {
     let Args { view, page } = Args::deserialize(&call.arguments)?;
-    match (view, page) {
-        (View::Settings, page) => Ok(HudView::Settings { page }),
-        (_, Some(_)) => Err(serde_json::Error::custom("only the settings have pages")),
-        (View::Orb, None) => Ok(HudView::Orb),
-        (View::Fullscreen, None) => Ok(HudView::Fullscreen),
-        (View::History, None) => Ok(HudView::History),
-    }
+    view.view(page)
+        .ok_or_else(|| serde_json::Error::custom("only the settings have pages"))
 }
 
 #[cfg(test)]
