@@ -138,13 +138,11 @@ async fn turn(
     let mut untrusted_sources = Vec::new();
     for _ in 0..MAX_STEPS {
         let (text, finish) = answer(parts, &request, cancel, events).await?;
-        let cut = finish.reason == FinishReason::Length;
         *usage = finish.usage.or(*usage);
         // The answer was cut mid-sentence: its text stays, but its tool
         // calls may hold arguments cut with it, so none runs (JAR-204).
-        if cut {
-            say_cut(context.turn.lang, cancel, events).await?;
-            return Ok(());
+        if finish.reason == FinishReason::Length {
+            return say_cut(context.turn.lang, cancel, events).await;
         }
         let requested = finish.tool_calls;
         if requested.is_empty() {
@@ -207,9 +205,8 @@ async fn turn(
             text: prompt::WRAP_UP.to_owned(),
         }]));
     let (_, finish) = answer(parts, &request, cancel, events).await?;
-    let cut = finish.reason == FinishReason::Length;
     *usage = finish.usage.or(*usage);
-    if cut {
+    if finish.reason == FinishReason::Length {
         say_cut(context.turn.lang, cancel, events).await?;
     }
     Ok(())

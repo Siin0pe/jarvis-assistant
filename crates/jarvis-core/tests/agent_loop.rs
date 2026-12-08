@@ -265,6 +265,17 @@ async fn after_12_steps_the_model_wraps_up_without_tools() {
     assert!(text_of(last.messages.last().unwrap()).contains("limit of 12 tool steps"));
 }
 
+/// The text of the answer, as it is shown and spoken.
+fn said(events: &[EngineEvent]) -> String {
+    events
+        .iter()
+        .filter_map(|event| match event {
+            EngineEvent::TextDelta(text) => Some(text.as_str()),
+            _ => None,
+        })
+        .collect()
+}
+
 #[tokio::test]
 async fn an_answer_cut_by_the_length_limit_is_said_incomplete() {
     let mut answer = fakes::text(&["Le rendez-vous est à"]);
@@ -277,13 +288,7 @@ async fn an_answer_cut_by_the_length_limit_is_said_incomplete() {
     .await;
 
     // The text received stays, then the turn says it was cut.
-    let said: String = events
-        .iter()
-        .filter_map(|event| match event {
-            EngineEvent::TextDelta(text) => Some(text.as_str()),
-            _ => None,
-        })
-        .collect();
+    let said = said(&events);
     assert!(said.contains("Le rendez-vous est à"), "{said}");
     assert!(said.contains("\nLa réponse est incomplète"), "{said}");
     assert_eq!(status(&events).0, TurnStatus::Done);
@@ -302,13 +307,7 @@ async fn an_answer_cut_by_the_length_limit_is_said_in_the_turns_language() {
     )
     .await;
 
-    let said: String = events
-        .iter()
-        .filter_map(|event| match event {
-            EngineEvent::TextDelta(text) => Some(text.as_str()),
-            _ => None,
-        })
-        .collect();
+    let said = said(&events);
     assert!(said.contains("\nThe answer is incomplete"), "{said}");
     assert!(!said.contains("incomplète"), "{said}");
 }
@@ -349,13 +348,7 @@ async fn a_wrap_up_answer_cut_by_the_length_limit_is_said_incomplete() {
     )
     .await;
 
-    let said: String = events
-        .iter()
-        .filter_map(|event| match event {
-            EngineEvent::TextDelta(text) => Some(text.as_str()),
-            _ => None,
-        })
-        .collect();
+    let said = said(&events);
     assert!(said.contains("\nLa réponse est incomplète"), "{said}");
     assert_eq!(tools.called().len(), 12);
     assert_eq!(status(&events).0, TurnStatus::Done);
