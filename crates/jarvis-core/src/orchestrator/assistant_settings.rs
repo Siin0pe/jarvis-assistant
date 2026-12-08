@@ -20,7 +20,7 @@ use super::profile_switch::Asked;
 use crate::events::Delivery;
 use crate::settings_tool::{
     Change, NewValue, SETTINGS, Setting, SettingsControl, SettingsLink, ShortcutKeys, Target,
-    with_core,
+    check_ceiling, with_core,
 };
 
 impl Orchestrator {
@@ -316,7 +316,8 @@ fn written(lang: Lang, value: &Value) -> String {
     }
 }
 
-/// The notice of a change the model made.
+/// The notice of a change the model made. It offers to ask for the old value
+/// back only when the model may ask for it (ADR-0055).
 fn changed(lang: Lang, setting: &Setting, before: &Value, after: &Value) -> String {
     // The theme's two values are read by the user, not only by the model.
     let said = |value: &Value| match (setting.target, lang, value.as_str()) {
@@ -324,16 +325,23 @@ fn changed(lang: Lang, setting: &Setting, before: &Value, after: &Value) -> Stri
         (Target::Appearance, Lang::Fr, Some("light")) => "clair".to_owned(),
         _ => written(lang, value),
     };
+    let may_ask = check_ceiling(setting, before).is_ok();
     let (before, after) = (said(before), said(after));
+    let undo = match (lang, may_ask) {
+        (Lang::Fr, true) => {
+            format!("demande-moi de remettre « {before} », ou passe par les Réglages")
+        }
+        (Lang::Fr, false) => "passe par les Réglages".to_owned(),
+        (Lang::En, true) => format!("ask me to put \"{before}\" back, or use the settings screen"),
+        (Lang::En, false) => "use the settings screen".to_owned(),
+    };
     match lang {
         Lang::Fr => format!(
-            "Réglage changé : {name}, {before} → {after}. Pour revenir en arrière, demande-moi \
-             de remettre « {before} », ou passe par les Réglages.",
+            "Réglage changé : {name}, {before} → {after}. Pour revenir en arrière, {undo}.",
             name = setting.fr
         ),
         Lang::En => format!(
-            "Setting changed: {name}, {before} → {after}. To undo it, ask me to put \
-             \"{before}\" back, or use the settings screen.",
+            "Setting changed: {name}, {before} → {after}. To undo it, {undo}.",
             name = setting.en
         ),
     }

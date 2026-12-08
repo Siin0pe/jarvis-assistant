@@ -110,7 +110,7 @@ pub(crate) fn change(arguments: &Value) -> Result<Change, String> {
 
 /// Whether a delay is one the model may ask for: refused here, before any
 /// card (ADR-0055).
-fn check_ceiling(setting: &Setting, value: &Value) -> Result<(), String> {
+pub(crate) fn check_ceiling(setting: &Setting, value: &Value) -> Result<(), String> {
     let (Some(ceiling), Some(asked)) = (setting.ceiling_ms, value.as_u64()) else {
         return Ok(());
     };

@@ -32,7 +32,7 @@ fn every_setting_of_jarvis_has_a_category() {
 }
 
 #[test]
-fn the_privacy_and_online_settings_need_a_card_and_no_other_does() {
+fn the_sensitive_settings_need_a_card_and_no_other_does() {
     let asked: Vec<&str> = SETTINGS
         .iter()
         .filter(|setting| setting.needs_card)

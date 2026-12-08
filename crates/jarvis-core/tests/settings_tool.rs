@@ -1,7 +1,8 @@
 //! The model's `settings.get` and `settings.set` (JAR-192), over the real
 //! agent loop, permission gate and orchestrator: a direct change, a card
-//! each time for privacy and online data, and the permissions never, even
-//! when a tool's result asks for it.
+//! each time for privacy, online data, listening and stopping, a ceiling on
+//! the delays the model asks for, and the permissions never, even when a
+//! tool's result asks for it.
 
 #![allow(
     clippy::unwrap_used,
@@ -392,6 +393,34 @@ async fn a_delay_the_user_approves_is_applied() {
     decide(&s.gate, &card, UserDecision::AllowOnce, Vec::new()).await;
     until_ended(&mut s.events, &turn).await;
     assert_eq!(s.orchestrator.settings().follow_up_ms, 200_000);
+}
+
+#[tokio::test]
+async fn the_notice_offers_no_undo_the_ceiling_would_refuse() {
+    let mut s = setup(
+        vec![set("autoPauseMs", "300000"), says(&["Voilà."])],
+        settings(ValidationMode::Sensitive),
+        "",
+    )
+    .await;
+    // Set on the settings screen, past what the model may ask for.
+    let mut wanted = s.orchestrator.settings();
+    wanted.auto_pause_ms = 3_600_000;
+    s.orchestrator
+        .try_handle(Command::SettingsUpdate {
+            settings: Box::new(wanted),
+        })
+        .await
+        .unwrap();
+    let turn = s.orchestrator.submit(ask("Mets en pause plus tôt")).await;
+    let card = next_card(&mut s.events).await;
+    decide(&s.gate, &card, UserDecision::AllowOnce, Vec::new()).await;
+    let seen = until_ended(&mut s.events, &turn).await;
+    let told: Vec<&str> = notices(&seen).iter().map(|n| n.text.as_str()).collect();
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert!(told[0].contains("3600000 → 300000"), "{told:?}");
+    assert!(told[0].contains("passe par les Réglages"), "{told:?}");
+    assert!(!told[0].contains("remettre"), "{told:?}");
 }
 
 #[tokio::test]
