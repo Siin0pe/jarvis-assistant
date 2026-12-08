@@ -5,6 +5,7 @@
   // icons are inline SVG, drawn in the accent colour dimmed at rest and lit on
   // hover or focus. They replace the framed text chips « Réglages » and
   // « Historique » the mockup put among the plugins.
+  // The gear is the `settings` path of Feather Icons (MIT, © Cole Bemis).
   import { texts } from "../../texts";
 
   let { onsettings, onhistory }: { onsettings: () => void; onhistory: () => void } = $props();
@@ -22,8 +23,8 @@
   </button>
   <button type="button" class="action" aria-label={texts.nav.history} onclick={onhistory}>
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path d="M21 12a9 9 0 1 1-3.2-6.88L21 8"></path>
-      <path d="M21 3v5h-5"></path>
+      <path d="M3 12a9 9 0 1 0 3.2-6.88L3 8"></path>
+      <path d="M3 3v5h5"></path>
       <path d="M12 7v5l3 1.8"></path>
     </svg>
     <span class="tooltip" aria-hidden="true">{texts.nav.history}</span>
