@@ -155,3 +155,54 @@ pub(super) struct ErrorBody {
 pub(super) struct ErrorDetail {
     pub(super) message: String,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn request(tools: Vec<ToolSpec>) -> ChatRequest {
+        ChatRequest {
+            model: "local".into(),
+            messages: vec![ChatMessage::System("Tu es Jarvis.".into())],
+            tools,
+            thinking: false,
+        }
+    }
+
+    #[test]
+    fn a_request_without_tools_sends_neither_tools_nor_parallel_calls() {
+        let body = request_body(&request(Vec::new()));
+        assert!(body.get("tools").is_none());
+        assert!(body.get("parallel_tool_calls").is_none());
+    }
+
+    #[test]
+    fn an_assistant_message_without_calls_has_no_tool_calls() {
+        let mut request = request(Vec::new());
+        request.messages.push(ChatMessage::Assistant {
+            text: "Bonjour".into(),
+            tool_calls: Vec::new(),
+        });
+        let body = request_body(&request);
+        assert_eq!(
+            body["messages"][1],
+            json!({ "role": "assistant", "content": "Bonjour" })
+        );
+    }
+
+    #[test]
+    fn a_speed_is_kept_only_when_it_is_finite_and_above_zero() {
+        let speed = |value: f64| {
+            Timings {
+                predicted_per_second: Some(value),
+            }
+            .speed()
+        };
+        assert_eq!(speed(42.5), Some(42.5));
+        assert_eq!(speed(0.0), None, "llama-server's first token has no speed");
+        assert_eq!(speed(-3.0), None);
+        assert_eq!(speed(f64::NAN), None);
+        assert_eq!(speed(f64::INFINITY), None);
+        assert_eq!(speed(f64::NEG_INFINITY), None);
+    }
+}
