@@ -7,7 +7,7 @@
   // Behind them, the central core and its panels (JAR-142, JAR-144), fed by
   // the same store in the app as in the demo (JAR-180). The core's notices
   // (JAR-148) pile up at the top right, with their buttons.
-  import { type Snippet, untrack } from "svelte";
+  import { onDestroy, type Snippet, untrack } from "svelte";
   import Approval from "../approval/Approval.svelte";
   import { send as coreSend, type Send } from "../bridge/send";
   import type { Clock } from "../clock";
@@ -21,7 +21,7 @@
   import { machineClock } from "../fullscreen/edges/clock";
   import { activeFunction, functionChips, loadPlugins, reachingOut, unlisted } from "../fullscreen/edges/functions";
   import NoticeStack from "../notices/NoticeStack.svelte";
-  import { currentKeySystem, keyHints, takesKeys } from "../fullscreen/keys";
+  import { currentKeySystem, keyHints, startsPushToTalk } from "../fullscreen/keys";
   import type { Navigator } from "../nav/navigator.svelte";
   import { DEFAULT_SECTION } from "../nav/screen";
   import type { PluginInfo } from "../protocol/PluginInfo";
@@ -60,11 +60,9 @@
   /** Whether Space is held for push to talk: one press per hold (JAR-168). */
   let talking = false;
 
-  /** Space starts a request: once, and never in a control that takes it. */
+  /** Space starts a request: once, and never on a control it operates. */
   function onpttkeydown(event: KeyboardEvent): void {
-    if (event.key !== " " || event.repeat || event.defaultPrevented || talking || takesKeys(event.target)) {
-      return;
-    }
+    if (event.repeat || event.defaultPrevented || talking || !startsPushToTalk(event)) return;
     talking = true;
     tellPushToTalk(true);
   }
@@ -74,7 +72,7 @@
     if (event.key === " ") release();
   }
 
-  /** A window that loses the focus sends no key release. */
+  /** A window that loses the focus, or a screen left, sees no key release. */
   function release(): void {
     if (!talking) return;
     talking = false;
@@ -87,6 +85,10 @@
       console.error("push to talk did not reach the core", error);
     });
   }
+
+  // Another screen may come while the key is held (`ui.show`, Escape): its
+  // release would never be seen, the microphone left in push to talk.
+  onDestroy(release);
 
   /** The chips say they load (`aria-busy`) until the first answer of `plugin.list`. */
   let loading = $state(true);

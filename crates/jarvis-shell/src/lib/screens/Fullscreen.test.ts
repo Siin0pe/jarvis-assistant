@@ -2,6 +2,7 @@
 // The full screen's corner actions (JAR-194): the settings and the history
 // open from the header, and no « Réduire » button is left (Escape, tested in
 // `MainWindow.test.ts`, and the tray icon are the ways to the orb).
+import { flushSync, mount, unmount } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
 import { Navigator } from "../nav/navigator.svelte";
@@ -71,6 +72,45 @@ describe("push to talk with Space (JAR-168)", () => {
     press("keydown", {}, field);
     press("keyup", {}, field);
     expect(sent).toEqual([]);
+  });
+
+  it("leaves Space to a focused button, and Ctrl+Space to the global shortcut", () => {
+    const { root, sent } = fullscreen();
+    const control = find<HTMLButtonElement>(root, "button");
+    control.focus();
+    press("keydown", {}, control);
+    press("keyup", {}, control);
+    press("keydown", { ctrlKey: true });
+    press("keyup", { ctrlKey: true });
+    expect(sent).toEqual([]);
+  });
+
+  it("releases the key when the window loses the focus", () => {
+    const { sent } = fullscreen();
+    press("keydown");
+    window.dispatchEvent(new Event("blur"));
+    press("keyup");
+    expect(sent).toEqual([
+      { type: "voice.ptt", pressed: true },
+      { type: "voice.ptt", pressed: false },
+    ]);
+  });
+
+  it("releases the key when the screen is left while it is held", async () => {
+    const sent: Command[] = [];
+    const send: Send = async (command) => {
+      sent.push(command);
+      return noPlugins();
+    };
+    const windows = { reduce: vi.fn(async () => {}), restore: vi.fn(async () => {}) };
+    const screen = mount(Fullscreen, { target: document.body, props: { nav: new Navigator(windows), send } });
+    flushSync();
+    press("keydown");
+    await unmount(screen);
+    expect(sent.filter((c) => c.type === "voice.ptt")).toEqual([
+      { type: "voice.ptt", pressed: true },
+      { type: "voice.ptt", pressed: false },
+    ]);
   });
 
   it("names the key in the footer", () => {
