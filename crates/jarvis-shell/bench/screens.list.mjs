@@ -268,6 +268,16 @@ export default [
     tickets: ["JAR-195"],
   },
   {
+    // The longest answer box against the two lines of telemetry (JAR-195).
+    name: "edges-long-answer",
+    title: "Plein écran 1280 × 800 : une réponse longue au-dessus de la télémétrie (?demo=fullscreen)",
+    demo: "fullscreen",
+    t: 12_000,
+    query: { fixture: "long_answer" },
+    viewport: { width: 1280, height: 800 },
+    tickets: ["JAR-195"],
+  },
+  {
     name: "reduced-bubble",
     title: "Bulle de statut « Je t'écoute » à côté de l'orbe (?demo=reduced_bubble)",
     demo: "reduced_bubble",
