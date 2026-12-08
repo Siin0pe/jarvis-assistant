@@ -19,6 +19,45 @@ body {
   overflow: hidden;
 }
 
+/*
+ * Scroll bars in the theme, not the system's (JAR-227): a thin thumb in the
+ * dimmed accent on a transparent track, lit while hovered or dragged.
+ * WebView2 (Chromium) and WebKit draw them from the prefixed pseudo-elements,
+ * which alone can light the thumb itself; Chromium 121 and later ignore those
+ * as soon as `scrollbar-width` or `scrollbar-color` applies, so the standard
+ * properties go only to an engine without the pseudo-elements (Firefox).
+ */
+::-webkit-scrollbar {
+  width: var(--space-6);
+  height: var(--space-6);
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-line-strong);
+  border-radius: var(--radius);
+}
+
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+  background: var(--color-accent);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) transparent;
+  }
+
+  *:hover {
+    scrollbar-color: var(--color-accent) transparent;
+  }
+}
+
 body {
   font-family: var(--font-sans);
   font-size: var(--text-body);
