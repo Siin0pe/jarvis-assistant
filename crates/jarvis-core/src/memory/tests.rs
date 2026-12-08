@@ -1,0 +1,303 @@
+//! Unit tests of the memory service: what a close keeps, a preference the
+//! model remembers, and the order between a write and `memory.clear`
+//! (JAR-203, JAR-222).
+
+use std::sync::Arc;
+
+use jarvis_protocol::mock::MockMemoryStore;
+use jarvis_protocol::{Lang, MemoryId, MemoryPage, TurnId};
+use parking_lot::Condvar;
+use tokio::sync::Notify;
+
+use super::*;
+
+fn turn(id: &str, input: UserInput, status: TurnStatus, ended_at_ms: u64) -> Arc<Turn> {
+    Arc::new(Turn {
+        id: TurnId::new(id),
+        session_id: SessionId::new("s1"),
+        input,
+        lang: Lang::Fr,
+        output: String::new(),
+        status,
+        tool_calls: Vec::new(),
+        tool_results: Vec::new(),
+        latency: None,
+        started_at_ms: 0,
+        ended_at_ms: Some(ended_at_ms),
+    })
+}
+
+fn text(text: &str) -> UserInput {
+    UserInput::Text { text: text.into() }
+}
+
+#[test]
+fn keeps_each_request_answered_to_its_end_once() {
+    let long = "é".repeat(MEMORY_ITEM_MAX_BYTES / 2 + 1);
+    let fits = "é".repeat(MEMORY_ITEM_MAX_BYTES / 2);
+    let done = |id, input| turn(id, input, TurnStatus::Done, 10);
+    let turns = [
+        turn("t1", text("  mets   du jazz "), TurnStatus::Done, 1),
+        done("t2", text("mets du jazz")),
+        turn("t3", text("éteins tout"), TurnStatus::Interrupted, 3),
+        turn("t4", text("envoie le mail"), TurnStatus::Failed, 4),
+        done(
+            "t5",
+            UserInput::Notice {
+                plugin_id: None,
+                text: "rappel".into(),
+            },
+        ),
+        done("t6", text("   ")),
+        done("t7", text(&long)),
+        done("t8", text("oui")),
+        done("t9", text("Plus court.")),
+        turn("t10", text(&fits), TurnStatus::Done, 7),
+    ];
+    let items = requests(&SessionId::new("s1"), &turns);
+    let kept: Vec<(&str, u64)> = items
+        .iter()
+        .map(|item| (item.content.as_str(), item.created_at_ms))
+        .collect();
+    assert_eq!(kept, [("mets du jazz", 1), (fits.as_str(), 7)]);
+    assert!(items.iter().all(|item| item.kind == MemoryKind::Request
+        && item.source_session == Some(SessionId::new("s1"))));
+    assert_ne!(items[0].id, items[1].id);
+}
+
+/// A `clear` that arrives while a `list` waits for a keep must wait for
+/// that keep: clearing the store before the write lands lets the
+/// memories come back (JAR-203).
+#[tokio::test]
+async fn a_clear_waits_for_the_write_a_list_is_awaiting() {
+    use std::task::Poll;
+    use std::time::Duration;
+
+    use jarvis_protocol::mock::MockMemoryStore;
+    use tokio::sync::Notify;
+
+    let store = Arc::new(MockMemoryStore::new());
+    let memory = Arc::new(Memory::new(store.clone()));
+    // Hold the keep before its write, as a slow history does.
+    let release = Arc::new(Notify::new());
+    let held = Arc::clone(&release);
+    memory.keep_after(
+        async move { held.notified().await },
+        &SessionId::new("s1"),
+        &[turn("t1", text("mets du jazz"), TurnStatus::Done, 1)],
+    );
+
+    // The list takes the keep to be written and waits for it.
+    let mut list = std::pin::pin!(memory.list(None, PageSize::MAX));
+    let first = std::future::poll_fn(|cx| Poll::Ready(list.as_mut().poll(cx))).await;
+    assert!(first.is_pending());
+
+    // A clear, arriving now, must not answer while that write runs.
+    let mut clearing = {
+        let memory = Arc::clone(&memory);
+        tokio::spawn(async move { memory.clear().await })
+    };
+    assert!(
+        tokio::time::timeout(Duration::from_millis(100), &mut clearing)
+            .await
+            .is_err(),
+        "the clear answered before the write a list was awaiting"
+    );
+
+    release.notify_one();
+    list.await;
+    assert_eq!(clearing.await.unwrap(), CommandOutcome::Accepted);
+    assert_eq!(store.items(), []);
+}
+
+/// A preference the model remembered is kept under its own kind, dated
+/// by the clock, and recalled by its words as a request is (JAR-177).
+#[tokio::test]
+async fn a_remembered_preference_is_kept_with_its_kind_and_recalled() {
+    use jarvis_protocol::mock::MockMemoryStore;
+
+    let store = Arc::new(MockMemoryStore::new());
+    let memory = Memory::new(store.clone());
+    assert_eq!(
+        memory
+            .remember_preference("je préfère les réponses courtes".to_owned(), 7)
+            .await,
+        Ok(true)
+    );
+    let kept = store.items();
+    assert_eq!(kept.len(), 1);
+    assert_eq!(kept[0].kind, MemoryKind::Preference);
+    assert_eq!(kept[0].content, "je préfère les réponses courtes");
+    assert_eq!(kept[0].created_at_ms, 7);
+    assert_eq!(
+        memory.recall("des réponses courtes").await,
+        kept,
+        "a preference is recalled like a request"
+    );
+}
+
+#[tokio::test]
+async fn a_memory_that_is_off_keeps_no_preference() {
+    use jarvis_protocol::mock::MockMemoryStore;
+
+    let store = Arc::new(MockMemoryStore::new());
+    let memory = Memory::new(store.clone());
+    memory.set_enabled(false);
+    assert_eq!(
+        memory.remember_preference("sois bref".to_owned(), 7).await,
+        Ok(false)
+    );
+    assert_eq!(store.items(), []);
+}
+
+#[tokio::test]
+async fn a_preference_the_store_refuses_is_an_error() {
+    use jarvis_protocol::mock::MockMemoryStore;
+
+    let store = Arc::new(MockMemoryStore::new());
+    store.fail(true);
+    let memory = Memory::new(store);
+    assert!(
+        memory
+            .remember_preference("sois bref".to_owned(), 7)
+            .await
+            .is_err()
+    );
+}
+
+/// A blocking gate for a store call that a test holds on a blocking thread.
+#[derive(Default)]
+struct Gate {
+    open: Mutex<bool>,
+    changed: Condvar,
+}
+
+impl Gate {
+    fn wait(&self) {
+        let mut open = self.open.lock();
+        while !*open {
+            self.changed.wait(&mut open);
+        }
+    }
+
+    fn open(&self) {
+        *self.open.lock() = true;
+        self.changed.notify_all();
+    }
+}
+
+/// A store that can hold one call, so a test can order a write against the
+/// `memory.clear` it races with (JAR-222).
+#[derive(Default)]
+struct HeldStore {
+    inner: MockMemoryStore,
+    hold_remember: AtomicBool,
+    remember_entered: Notify,
+    remember_gate: Gate,
+    hold_clear: AtomicBool,
+    clear_entered: Notify,
+    clear_gate: Gate,
+}
+
+impl MemoryStore for HeldStore {
+    fn remember(&self, items: &[MemoryItem]) -> Result<(), StoreError> {
+        if self.hold_remember.load(Ordering::SeqCst) {
+            self.remember_entered.notify_one();
+            self.remember_gate.wait();
+        }
+        self.inner.remember(items)
+    }
+
+    fn recall(&self, query: &str, k: usize) -> Result<Vec<MemoryItem>, StoreError> {
+        self.inner.recall(query, k)
+    }
+
+    fn list(
+        &self,
+        after: Option<&MemoryCursor>,
+        limit: PageSize,
+    ) -> Result<MemoryPage, StoreError> {
+        self.inner.list(after, limit)
+    }
+
+    fn forget(&self, id: &MemoryId) -> Result<bool, StoreError> {
+        self.inner.forget(id)
+    }
+
+    fn clear(&self) -> Result<(), StoreError> {
+        if self.hold_clear.load(Ordering::SeqCst) {
+            self.inner.clear()?;
+            self.clear_entered.notify_one();
+            self.clear_gate.wait();
+            return Ok(());
+        }
+        self.inner.clear()
+    }
+}
+
+/// A preference the model asked to keep before the user cleared the memory
+/// must not come back once the clear returns: its write may reach the store
+/// after the erasure (JAR-222).
+#[tokio::test]
+async fn a_preference_requested_before_a_clear_does_not_come_back() {
+    use std::task::Poll;
+
+    let store = Arc::new(HeldStore::default());
+    // The clear erases the store, then holds inside it, as a slow disk does.
+    store.hold_clear.store(true, Ordering::SeqCst);
+    let memory = Arc::new(Memory::new(store.clone()));
+
+    let clearing = {
+        let memory = Arc::clone(&memory);
+        tokio::spawn(async move { memory.clear().await })
+    };
+    store.clear_entered.notified().await;
+
+    // The model's preference is asked while the clear is erasing it.
+    let mut remembering = std::pin::pin!(memory.remember_preference("sois bref".to_owned(), 7));
+    // Poll once: the write registers under the generation this clear will
+    // invalidate, before the sealed store lets it go on.
+    let first = std::future::poll_fn(|cx| Poll::Ready(remembering.as_mut().poll(cx))).await;
+    assert!(first.is_pending());
+
+    store.clear_gate.open();
+    assert_eq!(clearing.await.unwrap(), CommandOutcome::Accepted);
+    assert_eq!(remembering.await, Ok(true));
+    assert_eq!(
+        store.inner.items(),
+        [],
+        "a preference cleared by the clear came back"
+    );
+}
+
+/// A keep that registers while a clear runs (a conversation closing on « au
+/// revoir », `listen.stop`, the end of Jarvis) must not bring its requests
+/// back once the clear returns (JAR-222).
+#[tokio::test]
+async fn a_keep_registered_during_a_clear_does_not_come_back() {
+    let store = Arc::new(HeldStore::default());
+    store.hold_clear.store(true, Ordering::SeqCst);
+    let memory = Arc::new(Memory::new(store.clone()));
+
+    let clearing = {
+        let memory = Arc::clone(&memory);
+        tokio::spawn(async move { memory.clear().await })
+    };
+    store.clear_entered.notified().await;
+
+    // The conversation closes now: its keep registers while the clear runs.
+    memory.keep_after(
+        async {},
+        &SessionId::new("s1"),
+        &[turn("t1", text("mets du jazz"), TurnStatus::Done, 1)],
+    );
+
+    store.clear_gate.open();
+    assert_eq!(clearing.await.unwrap(), CommandOutcome::Accepted);
+    memory.flush().await;
+    assert_eq!(
+        store.inner.items(),
+        [],
+        "a keep cleared by the clear came back"
+    );
+}

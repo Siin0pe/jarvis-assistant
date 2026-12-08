@@ -72,8 +72,6 @@ export const texts = {
     history: "Historique",
     /** The full screen's help: the keys, behind a small corner button (JAR-221). */
     help: "Aide",
-    /** The keyboard hint for Escape, in the help. */
-    keys: "Échap pour réduire",
     /** The reduced window's button, read by a screen reader. */
     openFullscreen: "Ouvrir le plein écran",
     /** Shown when the window could not be switched. */
@@ -105,6 +103,8 @@ export const texts = {
   answer: {
     /** The answer's scrolling region, read by a screen reader. */
     region: "Réponse de Jarvis",
+    /** The request's scrolling region, read by a screen reader. */
+    request: "Ta demande",
     /** A turn stopped before its end (`turn.ended` interrupted). */
     interrupted: "Réponse arrêtée.",
     /** A turn that failed without saying why. */
@@ -126,15 +126,19 @@ export const texts = {
     refused: "Jarvis n'a pas pu prendre la demande.",
   },
   keys: {
-    /** Held in the window to speak (JAR-168, the mockup's hint). */
-    ptt: "Maintiens Espace pour parler",
-    /** Typing opens the field (window key, always there). */
-    type: "Tape pour écrire",
-    /** What each global shortcut does, after its keys. */
+    /** The full screen's help panel, above its keys (JAR-228). */
+    title: "Raccourcis",
+    /** Held in the window to speak (JAR-168). */
+    ptt: { keys: ["Espace"], action: "Parler, touche maintenue" },
+    /** Typing a letter opens the field (window key, always there). */
+    type: { keys: ["A…Z"], action: "Écrire une demande" },
+    /** Escape reduces the window to the orb (the tray's « Mode orbe »). */
+    reduce: { keys: ["Échap"], action: "Passer en mode orbe" },
+    /** What each global shortcut does, beside its keys. */
     actions: {
-      wake: "pour m'appeler",
-      pause: "pour me mettre en pause",
-      stop: "pour m'arrêter",
+      wake: "M'appeler",
+      pause: "Me mettre en pause",
+      stop: "M'arrêter",
     } satisfies Record<ShortcutAction, string>,
     /** The Super key (Tauri's `Super`, `Meta`, `Command`), as each system names it. */
     superKey: { windows: "Win", macos: "Cmd", linux: "Super" },

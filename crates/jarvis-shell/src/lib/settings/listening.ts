@@ -176,11 +176,11 @@ export function settingsRefusal(error: CommandError): string {
 }
 
 /**
- * The choices of the automatic pause, in ms: 1 min is the default (EF-28).
- * The mockup's « Jamais » is left out: the core refuses 0 (`NoDelay`) and
- * EF-28 asks for the pause.
+ * The choices of the automatic pause, in ms: 1 min is the default (EF-28);
+ * 10 s and 15 s were asked by the human (JAR-236). The mockup's « Jamais »
+ * is left out: the core refuses 0 (`NoDelay`) and EF-28 asks for the pause.
  */
-export const AUTO_PAUSE_CHOICES_MS: readonly number[] = [30_000, 60_000, 120_000, 300_000, 600_000];
+export const AUTO_PAUSE_CHOICES_MS: readonly number[] = [10_000, 15_000, 30_000, 60_000, 120_000, 300_000, 600_000];
 
 /** A delay in words: « 30 secondes », « 1 minute », « 1 min 30 s ». */
 export function delayText(ms: number): string {

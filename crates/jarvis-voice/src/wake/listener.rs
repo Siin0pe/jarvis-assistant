@@ -46,7 +46,8 @@ pub struct WakeListener<M> {
     heard_until: u64,
     /// Where the model's current stream began, to place its scores.
     stream_from: u64,
-    /// Whether the wake word fired in this utterance.
+    /// Whether the wake word fired in this utterance, or the rest of it must
+    /// not be scored (the wake word was off when it began).
     fired: bool,
     audio: Vec<f32>,
     scores: Vec<f32>,
@@ -143,13 +144,24 @@ impl<M: WakeModel> WakeListener<M> {
             self.heard_until = range.end;
             return Ok(None);
         }
+        let sensitivity = self.sensitivity.get();
+        let stage = self.model.stage();
+        if sensitivity.margin(stage).is_none() {
+            // Nothing can wake Jarvis: `wake_word` is off. The model hears
+            // nothing, so the user's voice stays out of the classifier and the
+            // verifier while it is off, and the listening thread keeps its
+            // cores (ENF-02). The rest of this utterance is skipped, so a
+            // sensitivity turned back on applies to the next utterance, which
+            // the model hears whole.
+            self.fired = true;
+            self.heard_until = range.end;
+            return Ok(None);
+        }
         self.audio.clear();
         history.read(range.clone(), &mut self.audio)?;
         self.heard_until = range.end;
         self.scores.clear();
         self.model.score(&self.audio, &mut self.scores)?;
-        let sensitivity = self.sensitivity.get();
-        let stage = self.model.stage();
         // The scores are those of the last steps completed in this stream.
         let completed = (self.heard_until - self.stream_from) / STEP;
         let first_step = completed.saturating_sub(self.scores.len() as u64);
@@ -400,5 +412,58 @@ mod tests {
         let (mut verified, _) = listener(50);
         verified.model.verified = true;
         assert_eq!(verified.hear(&[start], &history).unwrap(), None);
+    }
+
+    #[test]
+    fn with_nothing_able_to_wake_jarvis_no_model_runs() {
+        // `wake_word` off: the sensitivity is 0, so nothing can wake Jarvis.
+        // No model may hear the utterance either: the user's voice stays out
+        // of the classifier and the verifier, and the listening thread keeps
+        // its cores (ENF-02).
+        let (mut listener, _) = listener(0);
+        let mut history = history_of(&[1.0; 2_560]);
+        let start = SpeechEvent::Start {
+            from: 0,
+            detected_at: 2_560,
+        };
+        assert_eq!(listener.hear(&[start], &history).unwrap(), None);
+        history.push(&[1.0; 1_280]);
+        assert_eq!(listener.hear(&[], &history).unwrap(), None);
+        assert_eq!(listener.model.heard, 0, "nothing can wake: no model runs");
+    }
+
+    #[test]
+    fn a_wake_word_turned_on_again_is_scored_from_the_next_utterance() {
+        let (mut listener, sensitivity) = listener(0);
+        let mut history = history_of(&[0.0; 1_280]);
+        let start = SpeechEvent::Start {
+            from: 0,
+            detected_at: 1_280,
+        };
+        assert_eq!(listener.hear(&[start], &history).unwrap(), None);
+        assert_eq!(listener.model.heard, 0);
+
+        // Turned back on in the middle of the utterance: its rest is not
+        // scored, since the model missed its beginning.
+        sensitivity.set(WakeSensitivity::new(50));
+        history.push(&[1.0; 1_280]);
+        assert_eq!(listener.hear(&[], &history).unwrap(), None);
+        assert_eq!(
+            listener.model.heard, 0,
+            "the rest of the utterance is skipped"
+        );
+
+        // The next utterance is heard whole, and fires.
+        history.push(&[0.0; 1_280]);
+        let end = SpeechEvent::End { at: 3_840 };
+        listener.hear(&[end], &history).unwrap();
+        history.push(&[1.0; 1_280]);
+        let start = SpeechEvent::Start {
+            from: 3_840,
+            detected_at: 5_120,
+        };
+        let found = listener.hear(&[start], &history).unwrap();
+        assert_eq!(found.map(|w| w.at), Some(5_120));
+        assert!(listener.model.heard > 0, "the next utterance is scored");
     }
 }

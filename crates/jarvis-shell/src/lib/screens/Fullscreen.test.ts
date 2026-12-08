@@ -174,7 +174,7 @@ describe("push to talk with Space (JAR-168)", () => {
     ]);
   });
 
-  it("names the key in the footer", () => {
-    expect(fullscreen().root.textContent).toContain("Maintiens Espace pour parler");
+  it("names the key in the help", () => {
+    expect(fullscreen().root.textContent).toContain("Parler, touche maintenue");
   });
 });

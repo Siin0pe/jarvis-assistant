@@ -125,6 +125,16 @@ pub(crate) struct Setup {
     pub(crate) program: PathBuf,
 }
 
+/// `JARVIS_TEST_VOICE_FR_ID`, a French voice of `models.lock` for the run to
+/// speak with: on a machine where the default voice is far slower than real
+/// time, its synthesis starves the listening the recette measures (JAR-165).
+fn voice_setting() -> String {
+    std::env::var("JARVIS_TEST_VOICE_FR_ID").map_or_else(
+        |_unset| String::new(),
+        |id| format!("[settings.voices]\nfr = {id:?}\n"),
+    )
+}
+
 pub(crate) fn setup() -> Setup {
     let temp = tempfile::tempdir().unwrap();
     let data = DataDir::new(temp.path().join("data"));
@@ -139,7 +149,8 @@ pub(crate) fn setup() -> Setup {
         format!(
             "[[profiles]]\nname = \"standard\"\nkind = \"standard\"\n\
              baseUrl = \"http://127.0.0.1:{port}\"\nmodel = \"model.gguf\"\n\
-             ctxSize = 4096\nlocal = true\n"
+             ctxSize = 4096\nlocal = true\n{}",
+            voice_setting()
         ),
     )
     .unwrap();

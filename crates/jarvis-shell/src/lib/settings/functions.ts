@@ -7,6 +7,7 @@ import type { PluginInfo } from "../protocol/PluginInfo";
 import type { PluginMeta } from "../protocol/PluginMeta";
 import type { PluginState } from "../protocol/PluginState";
 import { texts } from "../texts";
+import { ONLINE, goesOnline } from "./rights";
 
 /** Where a plugin's work goes, as its manifest declares it (EF-11). */
 export interface Reach {
@@ -17,13 +18,14 @@ export interface Reach {
 }
 
 /**
- * « Se connecte à api.search.brave.com » for a plugin with the `network`
- * right, its hosts named when the manifest lists them; otherwise « Reste
- * sur cet ordinateur », with what it reaches there.
+ * « Se connecte à api.search.brave.com » for a plugin with a right that
+ * reaches the internet (`network`, `mail` or `agenda`, spec §5 principle 5),
+ * its hosts named when the manifest lists them; otherwise « Reste sur cet
+ * ordinateur », with what it reaches there.
  */
 export function reach(meta: PluginMeta): Reach {
-  const local = meta.permissions.filter((p) => p !== "network").map((p) => texts.functions.rights[p]);
-  if (meta.permissions.includes("network")) {
+  const local = meta.permissions.filter((p) => !ONLINE.includes(p)).map((p) => texts.functions.rights[p]);
+  if (goesOnline(meta.permissions)) {
     const hosts = meta.hosts.length > 0 ? meta.hosts.join(", ") : texts.functions.anyHost;
     return { text: texts.functions.connects(hosts, local), outside: true };
   }

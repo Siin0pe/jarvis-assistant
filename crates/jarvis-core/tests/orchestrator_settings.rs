@@ -243,13 +243,14 @@ async fn new_listening_timers_apply_from_the_next_wake() {
     let mut s = setup_quiet();
     let _listener = s.orchestrator.listen().unwrap();
     let settings = CoreSettings {
-        auto_pause_ms: 2_000,
+        // The shortest choice of the settings screen (JAR-236).
+        auto_pause_ms: 10_000,
         ..s.orchestrator.settings()
     };
     assert_eq!(update(&s, settings).await, CommandOutcome::Accepted);
     while s.events.try_recv().is_ok() {}
     wake(&s.orchestrator, &mut s.events).await;
-    after(1_999).await;
+    after(9_999).await;
     assert_eq!(s.orchestrator.listen_state(), ListenState::Active);
     after(2).await;
     assert_eq!(s.orchestrator.listen_state(), ListenState::Paused);
