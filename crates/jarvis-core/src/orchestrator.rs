@@ -240,10 +240,12 @@ impl Orchestrator {
     ///
     /// A server that passes to [`ModelHealth::Down`] is announced once, by
     /// a notice said aloud like the other model notices (ADR-0013, JAR-202):
-    /// it gave up after its restarts, and a new `start` is the way back.
+    /// it gave up, and a new `start` is the way back. Not during a profile
+    /// switch, which goes back to the previous model and says so itself.
     pub fn relay_model_health(&self, server: &dyn ModelServer) -> JoinHandle<()> {
         let mut updates = server.health_updates();
         let bus = self.bus.clone();
+        let profiles = Arc::clone(&self.profiles);
         let shared = Arc::clone(&self.shared);
         tokio::spawn(async move {
             loop {
@@ -260,7 +262,8 @@ impl Orchestrator {
                         health: health.clone(),
                     },
                 );
-                if !was_down && matches!(health, ModelHealth::Down { .. }) {
+                if !was_down && matches!(health, ModelHealth::Down { .. }) && !profiles.switching()
+                {
                     bus.notify(
                         NoticeLevel::Error,
                         model_down_text(lang).to_owned(),
@@ -406,7 +409,10 @@ impl Orchestrator {
 /// (JAR-202).
 fn model_down_text(lang: Lang) -> &'static str {
     match lang {
-        Lang::Fr => "Le modèle local s'est arrêté après plusieurs tentatives.",
-        Lang::En => "The local model stopped after several attempts.",
+        // Also a first start that fails: nothing about earlier attempts.
+        Lang::Fr => {
+            "Le modèle local est arrêté. Choisissez de nouveau son profil pour le relancer."
+        }
+        Lang::En => "The local model is down. Choose its profile again to restart it.",
     }
 }

@@ -144,7 +144,7 @@ impl Cards for NoCards {
 /// (JAR-202): the model states and the notice a `down` one publishes.
 fn relay_over(
     manager: &ProfileManager,
-    server: &Arc<MockModelServer>,
+    server: &dyn ModelServer,
     bus: &EventBus,
 ) -> Arc<Orchestrator> {
     let orchestrator = Arc::new(Orchestrator::new(
@@ -167,7 +167,7 @@ fn relay_over(
     ));
     // The relay runs as long as the server publishes; its task does not
     // need the orchestrator to live.
-    drop(orchestrator.relay_model_health(server.as_ref()));
+    drop(orchestrator.relay_model_health(server));
     orchestrator
 }
 
@@ -284,7 +284,7 @@ async fn unknown_and_active_profiles_start_nothing() {
 #[tokio::test]
 async fn a_down_server_is_announced_once_and_the_active_profile_restarts_it() {
     let mut s = setup(None);
-    let _orchestrator = relay_over(&s.manager, &s.server, &s.bus);
+    let _orchestrator = relay_over(&s.manager, s.server.as_ref(), &s.bus);
     // The relay tells the HUD the server's state.
     assert_eq!(next_health(&mut s.events).await, ModelHealth::Stopped);
 
@@ -304,9 +304,14 @@ async fn a_down_server_is_announced_once_and_the_active_profile_restarts_it() {
     assert_eq!(notice.plugin_id, None);
     assert_eq!(
         notice.text,
-        "Le modèle local s'est arrêté après plusieurs tentatives."
+        "Le modèle local est arrêté. Choisissez de nouveau son profil pour le relancer."
     );
-    // One notice for one transition, not one per event that follows.
+    // One notice for one transition: still `down`, with another reason, is
+    // relayed without a second one.
+    s.server.set_health(ModelHealth::Down {
+        reason: "still down".into(),
+    });
+    next_health(&mut s.events).await;
     tokio::time::sleep(Duration::from_millis(50)).await;
     while let Ok(envelope) = s.events.try_recv() {
         assert!(
@@ -456,4 +461,30 @@ async fn one_switch_at_a_time() {
             profile: id("tiny")
         }
     );
+}
+
+#[tokio::test]
+async fn a_down_during_a_switch_is_left_to_the_switch_to_tell() {
+    let server = Arc::new(HeldServer::default());
+    let store = Arc::new(MockProfileStore::new(
+        vec![profile("standard"), profile("light")],
+        None,
+    ));
+    let bus = EventBus::new();
+    let mut events = bus.subscribe();
+    let saved = store.saved();
+    let manager = ProfileManager::new(server.clone(), store, saved, bus.clone(), Lang::En).unwrap();
+    let _orchestrator = relay_over(&manager, server.as_ref(), &bus);
+    next_health(&mut events).await;
+
+    manager.select(&id("light")).await.unwrap();
+    server.inner.set_health(ModelHealth::Down {
+        reason: "the new model did not load".into(),
+    });
+    next_health(&mut events).await;
+    // The relay's notice would follow its `model.health` at once.
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    while let Ok(envelope) = events.try_recv() {
+        assert!(!is_notice(&envelope.event), "{:?}", envelope.event);
+    }
 }

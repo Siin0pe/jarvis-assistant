@@ -69,6 +69,12 @@ pub trait Profiles: Send + Sync {
     /// [`CommandError::UnknownProfile`] when no profile has that name, and
     /// [`CommandError::InvalidArgument`] while another switch runs.
     async fn select(&self, profile: &ModelProfileId) -> Result<(), CommandError>;
+
+    /// Whether a switch is under way: it says itself how it ends, so a
+    /// `down` it goes through is not announced (JAR-202).
+    fn switching(&self) -> bool {
+        false
+    }
 }
 
 /// The validation cards (ADR-0010), owned by the

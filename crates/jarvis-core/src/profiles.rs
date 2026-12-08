@@ -147,6 +147,10 @@ impl ProfileManager {
 
 #[async_trait]
 impl Profiles for ProfileManager {
+    fn switching(&self) -> bool {
+        self.inner.switching.load(Ordering::Acquire)
+    }
+
     fn active(&self) -> ModelProfile {
         self.inner.state.lock().active.clone()
     }
