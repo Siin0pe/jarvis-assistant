@@ -42,7 +42,7 @@ test("a mockup outside docs/design/mockups is refused", () => {
 test("the demo address carries the instant", () => {
   assert.equal(demoPath(still, 1234), "/?demo=listening&t=1234");
   assert.equal(demoPath({ ...still, query: { fixture: "answer_stream" } }, 5), "/?demo=listening&fixture=answer_stream&t=5");
-  assert.equal(demoPath({ ...still, flags: ["sources"] }, 0), "/?demo=listening&t=0&sources");
+  assert.equal(demoPath({ ...still, flags: ["state"] }, 0), "/?demo=listening&t=0&state");
 });
 
 test("frames cover the duration at the asked rate, from the first instant", () => {

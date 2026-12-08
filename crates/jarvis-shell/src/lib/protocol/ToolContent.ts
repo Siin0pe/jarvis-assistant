@@ -15,4 +15,24 @@ mimeType: string,
 /**
  * Base64 data.
  */
-data: string, };
+data: string, } | { "type": "resource_link", 
+/**
+ * Where it is, for example `https://jestjs.io/docs/timeouts`.
+ */
+uri: string, 
+/**
+ * Its name.
+ */
+name: string, 
+/**
+ * Its title for a reader, preferred to `name`.
+ */
+title: string | null, 
+/**
+ * What it is.
+ */
+description: string | null, 
+/**
+ * MIME type, when known.
+ */
+mimeType: string | null, };

@@ -14,20 +14,17 @@
   import ActivityPanel from "./panels/ActivityPanel.svelte";
   import { activityRows } from "./panels/activity";
   import SourcesPanel from "./panels/SourcesPanel.svelte";
-  import type { Source } from "./panels/sources";
+  import { sourcesOf } from "./panels/sources";
   import { LAYOUT, linkPoints, type Link } from "./links";
 
   let {
     store,
     openedAtMs,
-    sources = [],
     framed = false,
   }: {
     store: HudStore;
     /** When the screen opened, on the store's clock; now when not given. */
     openedAtMs?: number;
-    /** The pages read for the answer: none until the core says (JAR-170). */
-    sources?: Source[];
     /**
      * Inside the main window's frame (JAR-180): no backdrop of its own, the
      * frame has one, and no entry, so the core shows at once whatever the
@@ -62,6 +59,7 @@
 
   const left = $derived(linkPoints("left", width));
   const right = $derived(linkPoints("right", width));
+  const sources = $derived(sourcesOf(store.state.turn));
   const showSources = $derived(sources.length > 0);
   const showActivity = $derived(activity.rows.length > 0);
 

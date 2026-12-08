@@ -336,7 +336,7 @@ pub(crate) fn text_of(message: &ChatMessage) -> String {
             .iter()
             .filter_map(|part| match part {
                 ToolContent::Text { text } => Some(text.clone()),
-                ToolContent::Image { .. } => None,
+                ToolContent::Image { .. } | ToolContent::ResourceLink { .. } => None,
             })
             .collect(),
     }
