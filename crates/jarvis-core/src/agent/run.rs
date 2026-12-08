@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use jarvis_protocol::{
     CORE_PLUGIN, CORE_TOOLS, ChatEvent, ChatFinish, ChatMessage, ChatModel, ChatRequest,
-    EngineEvent, PluginId, TokenUsage, ToolCall, ToolContent, ToolResult, ToolSpec, TurnContext,
-    TurnId, TurnStatus,
+    EngineEvent, FinishReason, Lang, PluginId, TokenUsage, ToolCall, ToolContent, ToolResult,
+    ToolSpec, TurnContext, TurnId, TurnStatus,
 };
 use parking_lot::RwLock;
 use tokio::sync::mpsc;
@@ -138,7 +138,14 @@ async fn turn(
     let mut untrusted_sources = Vec::new();
     for _ in 0..MAX_STEPS {
         let (text, finish) = answer(parts, &request, cancel, events).await?;
+        let cut = finish.reason == FinishReason::Length;
         *usage = finish.usage.or(*usage);
+        // The answer was cut mid-sentence: its text stays, but its tool
+        // calls may hold arguments cut with it, so none runs (JAR-204).
+        if cut {
+            say_cut(context.turn.lang, cancel, events).await?;
+            return Ok(());
+        }
         let requested = finish.tool_calls;
         if requested.is_empty() {
             return Ok(());
@@ -200,8 +207,29 @@ async fn turn(
             text: prompt::WRAP_UP.to_owned(),
         }]));
     let (_, finish) = answer(parts, &request, cancel, events).await?;
+    let cut = finish.reason == FinishReason::Length;
     *usage = finish.usage.or(*usage);
+    if cut {
+        say_cut(context.turn.lang, cancel, events).await?;
+    }
     Ok(())
+}
+
+/// Says the model's answer was cut by its length limit (JAR-204), in the
+/// turn's language: the text received stays, and none of the cut answer's
+/// tool calls runs.
+async fn say_cut(
+    lang: Lang,
+    cancel: &CancellationToken,
+    events: &mpsc::Sender<EngineEvent>,
+) -> Result<(), Stop> {
+    // The line break ends the cut sentence before the notice in the
+    // splitter, so the two are spoken apart.
+    let text = match lang {
+        Lang::Fr => "\nLa réponse est incomplète : j'ai atteint la limite de longueur.",
+        Lang::En => "\nThe answer is incomplete: I reached the length limit.",
+    };
+    emit(events, cancel, EngineEvent::TextDelta(text.to_owned())).await
 }
 
 /// Asks the model and streams its text; returns the text and the finish.
