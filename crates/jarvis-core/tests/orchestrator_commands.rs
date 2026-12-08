@@ -87,10 +87,14 @@ async fn turn_submit_is_refused_for_every_model_that_cannot_answer() {
         ModelHealth::Stopped,
     ] {
         server.set_health(health.clone());
-        assert_eq!(
-            next(&mut s.events).await.event,
-            Event::ModelHealth { health }
-        );
+        // A server that goes down also publishes a notice (JAR-202): skip it.
+        let event = loop {
+            let event = next(&mut s.events).await.event;
+            if !matches!(event, Event::Notice { .. }) {
+                break event;
+            }
+        };
+        assert_eq!(event, Event::ModelHealth { health });
         assert_eq!(
             s.orchestrator
                 .try_handle(Command::TurnSubmit { text: "x".into() })
