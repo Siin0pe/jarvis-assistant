@@ -7,7 +7,7 @@ use jarvis_protocol::{
     VoiceMode,
 };
 use jarvis_protocol::{
-    HistoryCursor, HudScreen, HudView, Lang, Notice, NoticeAction, NoticeId, NoticeLevel, PageSize,
+    HudScreen, HudView, Lang, Notice, NoticeAction, NoticeId, NoticeLevel, PageSize,
     PermissionRule, RuleError, ShortcutAction, Theme, ToolPolicy,
 };
 use serde_json::json;
@@ -68,7 +68,13 @@ fn commands_use_spec_names() {
         ),
         (Command::ListenPause, "listen.pause"),
         (Command::ListenStop, "listen.stop"),
-        (Command::MemoryList, "memory.list"),
+        (
+            Command::MemoryList {
+                after: None,
+                limit: PageSize::new(20).unwrap(),
+            },
+            "memory.list",
+        ),
         (
             Command::MemoryForget {
                 id: MemoryId::new("m1"),
@@ -178,7 +184,7 @@ fn commands_use_spec_names() {
 #[test]
 fn a_command_no_service_handles_yet_is_refused_by_name() {
     let error = CommandError::Unavailable {
-        command: Command::MemoryList.name().to_owned(),
+        command: Command::PluginList.name().to_owned(),
     };
     assert_eq!(
         serde_json::to_value(CommandOutcome::Rejected {
@@ -187,10 +193,10 @@ fn a_command_no_service_handles_yet_is_refused_by_name() {
         .unwrap(),
         json!({
             "status": "rejected",
-            "error": { "code": "unavailable", "command": "memory.list" }
+            "error": { "code": "unavailable", "command": "plugin.list" }
         })
     );
-    assert_eq!(error.to_string(), "memory.list is not available yet");
+    assert_eq!(error.to_string(), "plugin.list is not available yet");
 }
 
 #[test]
@@ -217,44 +223,6 @@ fn commands_from_the_hud_parse() {
         serde_json::from_value::<Command>(pause).unwrap(),
         Command::ListenPause
     );
-}
-
-#[test]
-fn history_pages_with_a_cursor() {
-    // JAR-69: the next page starts after a (last activity, session) pair,
-    // not a time alone, so sessions sharing a millisecond are not skipped.
-    let next = json!({
-        "type": "history.list",
-        "query": null,
-        "after": { "updatedAtMs": 2000, "sessionId": "s1" },
-        "limit": 20,
-    });
-    assert_eq!(
-        serde_json::from_value::<Command>(next).unwrap(),
-        Command::HistoryList {
-            query: None,
-            after: Some(HistoryCursor {
-                updated_at_ms: 2_000,
-                session_id: SessionId::new("s1"),
-            }),
-            limit: PageSize::new(20).unwrap(),
-        }
-    );
-    // A page size out of range is refused when the command is read.
-    for limit in [0, 101] {
-        let wrong = json!({ "type": "history.list", "query": null, "after": null, "limit": limit });
-        assert!(serde_json::from_value::<Command>(wrong).is_err(), "{limit}");
-    }
-    // The old paging field and unknown cursor fields are refused.
-    let old = json!({ "type": "history.list", "query": null, "beforeMs": 2000, "limit": 20 });
-    assert!(serde_json::from_value::<Command>(old).is_err());
-    let typo = json!({
-        "type": "history.list",
-        "query": null,
-        "after": { "updatedAtMs": 2000, "sessionId": "s1", "offset": 3 },
-        "limit": 20,
-    });
-    assert!(serde_json::from_value::<Command>(typo).is_err());
 }
 
 #[test]

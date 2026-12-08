@@ -185,7 +185,7 @@ fn replace_turns(tx: &Transaction<'_>, session: &Session) -> Result<()> {
 mod tests {
     use super::*;
     use crate::database::fixtures::session;
-    use jarvis_protocol::{HistoryQuery, LatencyStats, MemoryId, MemoryItem, MemoryKind};
+    use jarvis_protocol::{HistoryQuery, LatencyStats, MemoryId, MemoryItem, MemoryKind, PageSize};
 
     #[test]
     fn session_round_trips() {
@@ -314,7 +314,7 @@ mod tests {
             source_session: Some(gone.id.clone()),
             created_at_ms: 1_500,
         };
-        db.remember(&taught).unwrap();
+        db.remember(std::slice::from_ref(&taught)).unwrap();
 
         assert!(db.delete_session(&gone.id).unwrap());
 
@@ -329,7 +329,10 @@ mod tests {
             .unwrap();
         assert_eq!(turns, 0, "its turns went with it");
         assert_eq!(db.load_session(&kept.id).unwrap(), Some(kept));
-        let memory = db.list_memory().unwrap();
+        let memory = db
+            .list_memory(None, PageSize::new(10).unwrap())
+            .unwrap()
+            .items;
         assert_eq!(memory.len(), 1, "what it taught stays");
         assert_eq!(memory[0].source_session, None);
         let page = db.list_sessions(&HistoryQuery::default()).unwrap();

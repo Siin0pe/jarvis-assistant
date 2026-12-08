@@ -1,9 +1,24 @@
-//! Long-term local memory (EF-29).
+//! Long-term local memory (EF-29): the items Jarvis keeps from one
+//! conversation to the next, how `memory.list` pages them, and the
+//! [`MemoryStore`] port that keeps them.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::history::PageSize;
 use crate::ids::{MemoryId, SessionId};
+use crate::traits::StoreError;
+
+/// Longest memory item, in bytes of UTF-8: a longer request is not kept.
+/// Counted in bytes, not characters, so the recalled items' share of the
+/// system prompt is bounded whatever the script (§6.2's 2,000 tokens).
+///
+/// **Proposed** (JAR-10), to be confirmed by the human: the call rule's
+/// longest request when « Jarvis » opens the sentence (400 characters,
+/// Kobi's `QUESTION_CARACTERES_APPEL`, JAR-95), about 380 characters of
+/// French; a longer typed text (a pasted document) is not a request to
+/// recall.
+pub const MEMORY_ITEM_MAX_BYTES: usize = 400;
 
 /// What a memory item records.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
@@ -27,8 +42,97 @@ pub struct MemoryItem {
     pub kind: MemoryKind,
     /// The content, in plain text.
     pub content: String,
-    /// The session it was extracted from.
+    /// The session it was extracted from; `None` once that session is gone
+    /// from the history.
     pub source_session: Option<SessionId>,
-    /// Creation, in milliseconds since the Unix epoch.
+    /// When it was last remembered, in milliseconds since the Unix epoch
+    /// (« Retenu le … »).
     pub created_at_ms: u64,
+}
+
+/// Where the next page of `memory.list` starts: the last item of the
+/// previous page.
+///
+/// Items are listed newest first, then by identifier: the pair is unique,
+/// so two items remembered at the same millisecond on each side of a page
+/// boundary are both listed, once each.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct MemoryCursor {
+    /// That item's [`MemoryItem::created_at_ms`].
+    pub created_at_ms: u64,
+    /// That item.
+    pub id: MemoryId,
+}
+
+impl MemoryCursor {
+    /// The cursor that continues after `item`.
+    #[must_use]
+    pub fn after(item: &MemoryItem) -> Self {
+        Self {
+            created_at_ms: item.created_at_ms,
+            id: item.id.clone(),
+        }
+    }
+}
+
+/// One page of the memory, newest first (`memory.list`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MemoryPage {
+    /// The items of this page.
+    pub items: Vec<MemoryItem>,
+    /// How many items the memory holds in all (« 5 souvenirs affichés sur
+    /// 38 »).
+    pub total: u32,
+    /// Where the next page starts; `None` on the last page.
+    pub next: Option<MemoryCursor>,
+}
+
+/// Keeps the memory items (EF-29): the core's `Memory` remembers a closed
+/// session's requests through it, recalls the most relevant ones for a
+/// turn, and lists and erases them for the settings. Implemented by
+/// `jarvis-storage`.
+///
+/// Blocking SQLite I/O: an async caller runs it on a blocking thread.
+pub trait MemoryStore: Send + Sync {
+    /// Keeps `items`. An item whose content equals one already kept is not
+    /// added twice: the kept one takes the new item's date and session.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Write`] when the database cannot be written.
+    fn remember(&self, items: &[MemoryItem]) -> Result<(), StoreError>;
+
+    /// At most `k` items sharing words with `query`, the most relevant
+    /// first; none when no word matches.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Read`] when the database cannot be read, or holds a
+    /// value Jarvis cannot read.
+    fn recall(&self, query: &str, k: usize) -> Result<Vec<MemoryItem>, StoreError>;
+
+    /// One page of the items, newest first, starting after `after`.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Read`] when the database cannot be read, or holds a
+    /// value Jarvis cannot read.
+    fn list(&self, after: Option<&MemoryCursor>, limit: PageSize)
+    -> Result<MemoryPage, StoreError>;
+
+    /// Erases the item `id`; `false` when there is none.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Write`] when the database cannot be written.
+    fn forget(&self, id: &MemoryId) -> Result<bool, StoreError>;
+
+    /// Erases every item.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Write`] when the database cannot be written.
+    fn clear(&self) -> Result<(), StoreError>;
 }

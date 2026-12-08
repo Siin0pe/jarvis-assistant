@@ -20,10 +20,12 @@ kind: MemoryKind,
  */
 content: string, 
 /**
- * The session it was extracted from.
+ * The session it was extracted from; `None` once that session is gone
+ * from the history.
  */
 sourceSession: SessionId | null, 
 /**
- * Creation, in milliseconds since the Unix epoch.
+ * When it was last remembered, in milliseconds since the Unix epoch
+ * (« Retenu le … »).
  */
 createdAtMs: number, };

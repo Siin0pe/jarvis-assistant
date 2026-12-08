@@ -24,11 +24,13 @@ use crate::voice::{Lang, ListenState, VoiceEvent, VoiceLevels, VoiceMode};
 
 pub mod feed;
 pub mod history;
+mod memory;
 pub mod models;
 pub mod outcomes;
 pub mod scenarios;
 mod stores;
 
+pub use memory::MockMemoryStore;
 pub use models::MockModelStore;
 pub use stores::{MockProfileStore, MockSessionStore, MockSettingsStore};
 

@@ -1,4 +1,5 @@
-//! Why a command was refused.
+//! Why the core refuses a command: [`CommandError`], the `error` of a
+//! `rejected` answer.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -63,6 +64,11 @@ pub enum CommandError {
     /// failed. The reason is in the log, not here.
     #[error("the history cannot be read or changed")]
     HistoryUnavailable,
+    /// The memory cannot be read or changed (`memory.list`,
+    /// `memory.forget`, `memory.clear`): the database failed. The reason is
+    /// in the log, not here.
+    #[error("the memory cannot be read or changed")]
+    MemoryUnavailable,
     /// An argument is out of range or the settings break a rule.
     #[error("invalid argument: {reason}")]
     InvalidArgument {
@@ -108,11 +114,11 @@ pub enum CommandError {
     #[error("the model is not ready")]
     ModelUnavailable,
     /// No service of the core handles this command yet: its feature is
-    /// still to build (memory JAR-10, plugins JAR-7, settings, updates
+    /// still to build (plugins JAR-7, settings, updates
     /// JAR-36). Never a pretended success.
     #[error("{command} is not available yet")]
     Unavailable {
-        /// The command's `type`, as `memory.list`.
+        /// The command's `type`, as `plugin.list`.
         command: String,
     },
     /// The client speaks another protocol version.

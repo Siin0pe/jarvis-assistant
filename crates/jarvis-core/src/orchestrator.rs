@@ -15,6 +15,7 @@ use tokio_util::sync::{CancellationToken, DropGuard};
 
 use crate::events::EventBus;
 use crate::listen::{ListenController, ListenTimeouts};
+use crate::memory::Memory;
 use crate::sessions::SessionManager;
 
 mod commands;
@@ -57,6 +58,7 @@ pub struct Orchestrator {
     cards: Arc<dyn Cards>,
     settings: Arc<dyn SettingsStore>,
     sessions: Arc<SessionManager>,
+    memory: Arc<Memory>,
     bus: EventBus,
     shared: Arc<Mutex<Shared>>,
     running: tokio::sync::Mutex<Option<Running>>,
@@ -103,8 +105,10 @@ impl Orchestrator {
             cards,
             settings,
             sessions,
+            memory,
             clock,
         } = ports;
+        memory.set_enabled(config.settings.memory);
         let listen = ListenController::new(
             Arc::clone(&voice),
             bus.clone(),
@@ -119,6 +123,7 @@ impl Orchestrator {
             cards,
             settings,
             sessions,
+            memory,
             bus,
             shared: Arc::new(Mutex::new(shared)),
             running: tokio::sync::Mutex::new(None),

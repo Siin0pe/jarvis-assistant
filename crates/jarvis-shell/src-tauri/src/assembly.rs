@@ -19,9 +19,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, bail};
 use jarvis_core::{
-    AgentLoop, Clock, EventBus, ModelInstaller, NoPlugins, Orchestrator, OrchestratorConfig,
-    OrchestratorPorts, PermissionGate, ProfileManager, Profiles, SessionManager, StatusBoard,
-    Telemetry,
+    AgentLoop, Clock, EventBus, Memory, ModelInstaller, NoPlugins, Orchestrator,
+    OrchestratorConfig, OrchestratorPorts, PermissionGate, ProfileManager, Profiles,
+    SessionManager, StatusBoard, Telemetry,
 };
 use jarvis_model::{
     LaunchSpec, Launcher, LlamaClient, LlamaServerConfig, LlamaServerManager, LocalModel,
@@ -31,7 +31,7 @@ use jarvis_protocol::{
     ProfileStore, SettingsStore, ValidationMode, VoiceLink,
 };
 use jarvis_storage::{
-    Config, ConfigPermissions, ConfigStore, DataDir, HistoryStore, load_permissions,
+    Config, ConfigPermissions, ConfigStore, DataDir, HistoryStore, MemoryBank, load_permissions,
 };
 use jarvis_voice::{VoiceParts, VoiceServiceClient};
 
@@ -75,6 +75,8 @@ pub struct Jarvis {
     permissions: PermissionGate,
     /// The conversations, recorded in `jarvis.db`.
     sessions: Arc<SessionManager>,
+    /// The long-term memory, flushed at the end (JAR-10).
+    memory: Arc<Memory>,
     voice: Arc<VoiceServiceClient>,
     /// Answers `status`.
     status: StatusBoard,
@@ -127,13 +129,7 @@ impl Jarvis {
             tracing::warn!(%plugin, "a plugin's theme is ignored: no plugin runs yet");
         }
         let (settings, saved_profiles) = config.into_parts();
-        // Created or migrated now; the conversations are recorded there and
-        // read back after a restart (JAR-9).
-        let database_file = data.database_file();
-        let history = HistoryStore::open(&database_file).with_context(|| {
-            format!("history database: cannot open {}", database_file.display())
-        })?;
-        let sessions = Arc::new(SessionManager::new(Arc::new(history)));
+        let (sessions, memory) = open_database(data)?;
         let time_zone = system_time_zone()?;
 
         if !program.is_file() {
@@ -180,7 +176,8 @@ impl Jarvis {
             Arc::new(model),
             Arc::new(NoPlugins),
             Arc::new(permissions.clone()),
-        );
+        )
+        .with_memory(Arc::clone(&memory));
         let voice = Arc::new(VoiceServiceClient::new(voice));
         tracing::info!("plugins off: no plugin host yet, only the core's tools run");
         let orchestrator = Arc::new(Orchestrator::new(
@@ -191,6 +188,7 @@ impl Jarvis {
                 cards: Arc::new(permissions.clone()),
                 settings: Arc::clone(&store) as Arc<dyn SettingsStore>,
                 sessions: Arc::clone(&sessions),
+                memory: Arc::clone(&memory),
                 clock: Arc::new(SystemClock),
             },
             bus.clone(),
@@ -223,6 +221,7 @@ impl Jarvis {
             server,
             permissions,
             sessions,
+            memory,
             voice,
             status,
             telemetry,
@@ -328,11 +327,31 @@ impl Jarvis {
         self.telemetry.set_visible(false).await;
         self.orchestrator.close_session().await;
         // Independent: the last writes need no model.
-        let (server, ()) = tokio::join!(self.server.stop(), self.sessions.flush());
+        let (server, (), ()) = tokio::join!(
+            self.server.stop(),
+            self.sessions.flush(),
+            // After the history's writes, which it waits for itself.
+            self.memory.flush()
+        );
         if let Err(err) = server {
             tracing::warn!(error = %err, "model server did not stop cleanly");
         }
     }
+}
+
+/// The stores of `jarvis.db`, created or migrated now: the conversations,
+/// read back after a restart (JAR-9), and the long-term memory, on its own
+/// connection, kept at each close and recalled at each turn (JAR-10).
+fn open_database(data: &DataDir) -> anyhow::Result<(Arc<SessionManager>, Arc<Memory>)> {
+    let database_file = data.database_file();
+    let history = HistoryStore::open(&database_file)
+        .with_context(|| format!("history database: cannot open {}", database_file.display()))?;
+    let memory_bank = MemoryBank::open(&database_file)
+        .with_context(|| format!("memory database: cannot open {}", database_file.display()))?;
+    Ok((
+        Arc::new(SessionManager::new(Arc::new(history))),
+        Arc::new(Memory::new(Arc::new(memory_bank))),
+    ))
 }
 
 /// The permission gate, on `permissions.toml` or, before it exists, the

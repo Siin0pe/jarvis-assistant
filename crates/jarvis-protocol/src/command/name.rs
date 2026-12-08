@@ -21,7 +21,7 @@ impl Command {
             Self::ListenWake => "listen.wake",
             Self::ListenPause => "listen.pause",
             Self::ListenStop => "listen.stop",
-            Self::MemoryList => "memory.list",
+            Self::MemoryList { .. } => "memory.list",
             Self::MemoryForget { .. } => "memory.forget",
             Self::MemoryClear => "memory.clear",
             Self::VoiceSetMode { .. } => "voice.set_mode",

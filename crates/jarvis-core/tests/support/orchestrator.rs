@@ -16,10 +16,10 @@ use std::time::Duration;
 use async_trait::async_trait;
 use futures::stream::{self, BoxStream, StreamExt};
 use jarvis_core::{
-    AgentLoop, Clock, EventBus, Orchestrator, OrchestratorConfig, OrchestratorPorts, Profiles,
-    SessionManager,
+    AgentLoop, Clock, EventBus, Memory, Orchestrator, OrchestratorConfig, OrchestratorPorts,
+    Profiles, SessionManager,
 };
-use jarvis_protocol::mock::{MockSessionStore, MockSettingsStore, MockVoiceLink};
+use jarvis_protocol::mock::{MockMemoryStore, MockSessionStore, MockSettingsStore, MockVoiceLink};
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, CoreSettings, Engine, EngineError, EngineEvent, Event,
     EventEnvelope, Lang, ListenState, ModelProfile, ModelProfileId, PluginEngineSpec, PluginId,
@@ -46,6 +46,10 @@ pub(crate) struct Setup<V = MockVoiceLink> {
     pub(crate) settings: Arc<MockSettingsStore>,
     pub(crate) history: Arc<MockSessionStore>,
     pub(crate) sessions: Arc<SessionManager>,
+    /// What the memory kept, and the queries it recalled.
+    pub(crate) memory: Arc<MockMemoryStore>,
+    /// The memory service, to wait for its keeps.
+    pub(crate) memory_service: Arc<Memory>,
 }
 
 /// The time of the tests' clock: 2026-12-04, 09:30 in Paris.
@@ -115,7 +119,10 @@ pub(crate) fn setup_with<V: VoiceLink + 'static>(
     voice: Arc<V>,
 ) -> Setup<V> {
     let model = fakes::model(answers);
-    let engine = AgentLoop::new(model.clone(), tools.clone(), FakeGate::allowing());
+    let memory_store = Arc::new(MockMemoryStore::new());
+    let memory = Arc::new(Memory::new(memory_store.clone()));
+    let engine = AgentLoop::new(model.clone(), tools.clone(), FakeGate::allowing())
+        .with_memory(Arc::clone(&memory));
     let profiles = Arc::new(FakeProfiles::new());
     let settings = Arc::new(MockSettingsStore::new(voice_output));
     let history = Arc::new(MockSessionStore::new());
@@ -130,6 +137,7 @@ pub(crate) fn setup_with<V: VoiceLink + 'static>(
             cards: Arc::new(FakeCards::default()),
             settings: settings.clone(),
             sessions: sessions.clone(),
+            memory: Arc::clone(&memory),
             clock: Arc::new(FixedClock),
         },
         bus,
@@ -145,6 +153,8 @@ pub(crate) fn setup_with<V: VoiceLink + 'static>(
         settings,
         history,
         sessions,
+        memory: memory_store,
+        memory_service: memory,
     }
 }
 
@@ -236,6 +246,7 @@ pub(crate) fn setup_engine_clocked(
             cards,
             settings: Arc::new(MockSettingsStore::new(voice_output)),
             sessions,
+            memory: Arc::new(Memory::new(Arc::new(MockMemoryStore::new()))),
             clock,
         },
         bus,

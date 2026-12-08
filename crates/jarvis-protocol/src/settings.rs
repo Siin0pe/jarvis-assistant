@@ -74,6 +74,11 @@ pub struct CoreSettings {
     pub echo_cancellation: bool,
     /// Thinking mode of the model (§6.2): slower, better on hard requests.
     pub thinking: bool,
+    /// Jarvis remembers the requests of a closed conversation and recalls
+    /// the relevant ones in the next (EF-29, « Se souvenir de mes
+    /// demandes »), `true` by default. Off, nothing new is kept and nothing
+    /// is recalled; what was kept stays listed until it is erased.
+    pub memory: bool,
     /// When nothing is said aloud.
     pub quiet_hours: Option<QuietHours>,
     /// Check for updates every 6 hours (§6.8).
@@ -104,6 +109,7 @@ impl Default for CoreSettings {
             voice_output: true,
             echo_cancellation: true,
             thinking: false,
+            memory: true,
             quiet_hours: None,
             auto_update_check: true,
             reduced_motion: false,

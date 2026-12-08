@@ -15,9 +15,10 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use super::calls::{CallReader, error_result, result_text, text_result};
-use super::ports::{PlanGate, Reviewed, ToolExecutor, Verdict};
+use super::ports::{PlanGate, RegisteredTool, Reviewed, ToolExecutor, Verdict};
 use super::prompt;
 use super::skills::{self, LOAD_SKILL, Skills, load_skill_schema};
+use crate::memory::Memory;
 use crate::ui_show::{self, UI_SHOW};
 
 /// Tool steps per turn before the model must wrap up (spec §6.2).
@@ -33,6 +34,9 @@ pub(crate) struct Parts {
     pub(crate) tools: Arc<dyn ToolExecutor>,
     pub(crate) gate: Arc<dyn PlanGate>,
     pub(crate) skills: Arc<RwLock<Skills>>,
+    /// Recalls what earlier conversations asked (EF-29); `None` without a
+    /// memory.
+    pub(crate) memory: Option<Arc<Memory>>,
 }
 
 /// Why a turn stopped before its answer.
@@ -103,35 +107,23 @@ async fn turn(
     usage: &mut Option<TokenUsage>,
 ) -> Result<(), Stop> {
     let skills = parts.skills.read().list();
-    let registered = race(cancel, parts.tools.tools()).await?;
-
-    let mut owners: HashMap<String, PluginId> = HashMap::new();
-    let mut specs: Vec<ToolSpec> = Vec::new();
-    for tool in registered {
-        // A core tool's name stays the core's.
-        if CORE_TOOLS.contains(&tool.spec.name.as_str()) || owners.contains_key(&tool.spec.name) {
-            tracing::warn!(tool = %tool.spec.name, plugin = %tool.plugin_id.as_str(), "tool name already taken");
-            continue;
+    // Independent: the memory is recalled while the tools are listed.
+    let recall = async {
+        match &parts.memory {
+            Some(memory) => memory.recall(prompt::input_text(&context.turn.input)).await,
+            None => Vec::new(),
         }
-        owners.insert(tool.spec.name.clone(), tool.plugin_id);
-        specs.push(tool.spec);
-    }
-    owners.insert(UI_SHOW.to_owned(), PluginId::new(CORE_PLUGIN));
-    specs.push(ui_show::spec());
-    if !skills.is_empty() {
-        owners.insert(LOAD_SKILL.to_owned(), PluginId::new(CORE_PLUGIN));
-        specs.push(ToolSpec {
-            name: LOAD_SKILL.to_owned(),
-            description: "Read a skill: instructions for a kind of task.".to_owned(),
-            input_schema: load_skill_schema(),
-        });
-    }
+    };
+    let (registered, memories) =
+        race(cancel, async { tokio::join!(parts.tools.tools(), recall) }).await?;
+
+    let (owners, specs) = tool_specs(registered, !skills.is_empty());
 
     // One request for the whole turn: each step adds to its conversation,
     // nothing is copied (the model reads it by reference).
     let mut request = ChatRequest {
         model: context.profile.name.as_str().to_owned(),
-        messages: prompt::conversation(context, &skills).map_err(Stop::Failed)?,
+        messages: prompt::conversation(context, &skills, &memories).map_err(Stop::Failed)?,
         tools: specs,
         thinking: context.thinking,
     };
@@ -342,6 +334,38 @@ async fn execute(
 }
 
 /// Waits for `future` unless the turn is cancelled first.
+/// The tools the model is offered for a turn, and the owner of each name:
+/// the plugins' tools first (a name already taken, a core tool's included,
+/// is refused and logged), then `ui.show`, then `load_skill` when there are
+/// skills to load.
+fn tool_specs(
+    registered: Vec<RegisteredTool>,
+    with_skills: bool,
+) -> (HashMap<String, PluginId>, Vec<ToolSpec>) {
+    let mut owners: HashMap<String, PluginId> = HashMap::new();
+    let mut specs: Vec<ToolSpec> = Vec::new();
+    for tool in registered {
+        // A core tool's name stays the core's.
+        if CORE_TOOLS.contains(&tool.spec.name.as_str()) || owners.contains_key(&tool.spec.name) {
+            tracing::warn!(tool = %tool.spec.name, plugin = %tool.plugin_id.as_str(), "tool name already taken");
+            continue;
+        }
+        owners.insert(tool.spec.name.clone(), tool.plugin_id);
+        specs.push(tool.spec);
+    }
+    owners.insert(UI_SHOW.to_owned(), PluginId::new(CORE_PLUGIN));
+    specs.push(ui_show::spec());
+    if with_skills {
+        owners.insert(LOAD_SKILL.to_owned(), PluginId::new(CORE_PLUGIN));
+        specs.push(ToolSpec {
+            name: LOAD_SKILL.to_owned(),
+            description: "Read a skill: instructions for a kind of task.".to_owned(),
+            input_schema: load_skill_schema(),
+        });
+    }
+    (owners, specs)
+}
+
 async fn race<T>(cancel: &CancellationToken, future: impl Future<Output = T>) -> Result<T, Stop> {
     tokio::select! {
         biased;

@@ -3,8 +3,9 @@
 //! `turn.submit`, `turn.interrupt`, `speech.stop`, `voice.output`,
 //! `profile.list`, `profile.select`, `listen.wake`, `listen.pause`,
 //! `listen.stop`, `history.list`, `history.get`, `history.resume`,
-//! `history.delete`, `settings.get`, `settings.update`, `audio.devices`,
-//! `theme.select`, `hud.show`.
+//! `history.delete`, `memory.list`, `memory.forget`, `memory.clear`,
+//! `settings.get`, `settings.update`, `audio.devices`, `theme.select`,
+//! `hud.show`.
 
 use jarvis_protocol::{Command, CommandError, CommandOutcome, Event, ModelHealth, UserInput};
 
@@ -88,6 +89,11 @@ impl Orchestrator {
                 limit,
             } => self.history_list(query, after, limit).await,
             Command::HistoryGet { session_id } => self.history_get(session_id).await,
+            // The memory (EF-29, JAR-10): listed and erased whether it is on
+            // or off.
+            Command::MemoryList { after, limit } => self.memory.list(after, limit).await,
+            Command::MemoryForget { id } => self.memory.forget(id).await,
+            Command::MemoryClear => self.memory.clear().await,
             Command::SettingsGet => CommandOutcome::Settings {
                 settings: self.settings(),
             },

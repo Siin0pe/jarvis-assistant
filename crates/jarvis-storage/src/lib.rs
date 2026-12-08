@@ -4,9 +4,10 @@
 //! plugins' skills read from disk.
 //!
 //! Everything is local, under `Jarvis` in the system's local data folder by default
-//! ([`DataDir`]). The core (`SessionManager`, `MemoryStore`) builds on
-//! these types through the protocol's ports ([`HistoryStore`] is its
-//! `SessionStore`); it holds no SQL itself.
+//! ([`DataDir`]). The core (`SessionManager`, `Memory`) builds on these
+//! types through the protocol's ports ([`HistoryStore`] is its
+//! `SessionStore`, [`MemoryBank`] its `MemoryStore`); it holds no SQL
+//! itself.
 //!
 //! # Example
 //!
@@ -14,15 +15,15 @@
 //! use jarvis_protocol::{MemoryId, MemoryItem, MemoryKind};
 //! use jarvis_storage::Database;
 //!
-//! let db = Database::open_in_memory()?;
-//! db.remember(&MemoryItem {
+//! let mut db = Database::open_in_memory()?;
+//! db.remember(&[MemoryItem {
 //!     id: MemoryId::new("m1"),
 //!     kind: MemoryKind::Preference,
 //!     content: "prefers short answers".into(),
 //!     source_session: None,
 //!     created_at_ms: 0,
-//! })?;
-//! assert_eq!(db.list_memory()?.len(), 1);
+//! }])?;
+//! assert_eq!(db.recall("short", 4)?.len(), 1);
 //! # Ok::<(), jarvis_storage::StorageError>(())
 //! ```
 
@@ -32,6 +33,7 @@ pub mod database;
 pub mod error;
 pub mod history_store;
 pub mod logs;
+pub mod memory_store;
 pub mod paths;
 pub mod permissions;
 pub mod secrets;
@@ -43,6 +45,7 @@ pub use database::Database;
 pub use error::{Result, StorageError};
 pub use history_store::HistoryStore;
 pub use logs::{LOG_FILES_KEPT, LogFiles, LogGuard};
+pub use memory_store::MemoryBank;
 pub use paths::{DATA_DIR_ENV, DataDir};
 pub use permissions::ConfigPermissions;
 pub use secrets::{SERVICE, Secrets};
