@@ -283,13 +283,13 @@ impl Thread {
             return;
         }
         match wake.hear(found, self.detector.history()) {
-            Ok(false) => {}
-            Ok(true) => {
+            Ok(None) => {}
+            Ok(Some(woke_at)) => {
                 wake.reset();
                 // At rest, the transcript tells a call first (JAR-95),
                 // whether or not its speech has ended (JAR-229).
                 match self.hearing.as_mut() {
-                    Some(hearing) if !self.gate.open() => hearing.wake_heard(),
+                    Some(hearing) if !self.gate.open() => hearing.wake_heard(woke_at),
                     _ => events::send(&self.events, VoiceEvent::Wake),
                 }
             }

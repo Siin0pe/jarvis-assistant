@@ -212,10 +212,15 @@ pub(crate) enum FakeWake {
 }
 
 impl WakeWord for FakeWake {
-    fn hear(&mut self, speech: &[SpeechEvent], _history: &AudioHistory) -> Result<bool, WakeError> {
-        Ok(speech.iter().any(|event| match self {
-            Self::AtStart => matches!(event, SpeechEvent::Start { .. }),
-            Self::AtEnd => matches!(event, SpeechEvent::End { .. }),
+    fn hear(
+        &mut self,
+        speech: &[SpeechEvent],
+        _history: &AudioHistory,
+    ) -> Result<Option<u64>, WakeError> {
+        Ok(speech.iter().find_map(|event| match (*self, *event) {
+            (Self::AtStart, SpeechEvent::Start { detected_at, .. }) => Some(detected_at),
+            (Self::AtEnd, SpeechEvent::End { at }) => Some(at),
+            _ => None,
         }))
     }
 
