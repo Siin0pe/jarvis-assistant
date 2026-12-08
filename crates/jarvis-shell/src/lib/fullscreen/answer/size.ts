@@ -1,17 +1,15 @@
 // How large the full screen writes an answer (JAR-185). The mockup writes
-// it at 25 px on two lines of 820 px; a longer answer is written smaller,
-// about three lines in the same box, so more of it reads without
-// scrolling and the box never grows over the footer. The size follows the words received: it changes once, when
-// they pass what two lines hold, the text easing to its new size.
+// it at 25 px on lines of 820 px, and the box holds three of them
+// (JAR-221); a longer answer is written smaller, so more of it reads
+// without scrolling and the box never grows over the footer. The size
+// follows the words received: it changes once, when they pass what three
+// lines hold, the text easing to its new size.
 
-/**
- * Characters the mockup's two lines hold: `--text-answer` (25 px) in Saira
- * Light on `.answer`'s 820 px. Change them, change this.
- */
-export const FULL_SIZE_CHARS = 130;
+/** Characters one line holds: `--text-answer` (25 px) in Saira Light on `.answer`'s 820 px. */
+const LINE_CHARS = 65;
 
-/** What a line break uses up: the rest of its line, counted as a whole one. */
-const LINE_CHARS = FULL_SIZE_CHARS / 2;
+/** Characters the box's three lines hold at the mockup's size. Change them, change this. */
+export const FULL_SIZE_CHARS = 3 * LINE_CHARS;
 
 /** The answer's size: the mockup's, or smaller for a long answer. */
 export type AnswerSize = "full" | "compact";

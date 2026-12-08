@@ -14,19 +14,18 @@
   import Answer from "../fullscreen/answer/Answer.svelte";
   import Composer from "../fullscreen/answer/Composer.svelte";
   import Stage from "../fullscreen/FullScreen.svelte";
-  import { stageScale } from "../fullscreen/stage";
+  import { CHIPS_FROM_BOTTOM, stageOffset, stageScale } from "../fullscreen/stage";
   import FunctionChips from "../fullscreen/edges/FunctionChips.svelte";
   import Header from "../fullscreen/edges/Header.svelte";
   import Telemetry from "../fullscreen/edges/Telemetry.svelte";
   import { machineClock } from "../fullscreen/edges/clock";
-  import { activeFunction, functionChips, loadPlugins, reachingOut, unlisted } from "../fullscreen/edges/functions";
+  import { activeFunction, functionChips, loadPlugins, unlisted } from "../fullscreen/edges/functions";
   import NoticeStack from "../notices/NoticeStack.svelte";
   import { currentKeySystem, keyHints, startsPushToTalk } from "../fullscreen/keys";
   import type { Navigator } from "../nav/navigator.svelte";
   import { DEFAULT_SECTION } from "../nav/screen";
   import type { PluginInfo } from "../protocol/PluginInfo";
   import type { HudStore } from "../stores/hud.svelte";
-  import { texts } from "../texts";
 
   let {
     nav,
@@ -114,7 +113,6 @@
   const plugins = $derived(listed ?? []);
   const states = $derived(hud?.plugins ?? {});
   const chips = $derived(functionChips(plugins, states));
-  const online = $derived(reachingOut(listed, states));
   // A plugin started since the list was read: read it again, once per change.
   const missing = $derived(listed !== null && unlisted(listed, states).length > 0);
   $effect(() => {
@@ -123,24 +121,27 @@
   const active = $derived(activeFunction(hud?.turn ?? null));
   let height = $state(900);
   const scale = $derived(stageScale(height));
+  const offset = $derived(stageOffset(height));
+  // A window either shrinks the core or moves it down, never both.
+  const place = $derived(offset > 0 ? `translateY(${offset}px)` : scale === 1 ? null : `scale(${scale})`);
   const showTelemetry = $derived(hud !== null && hud.settings?.showTelemetry !== false);
 </script>
 
 <svelte:window onkeydown={onpttkeydown} onkeyup={onpttkeyup} onblur={release} />
 
-<div class="fullscreen" bind:clientHeight={height}>
+<div class="fullscreen" bind:clientHeight={height} style:--chips-from-bottom="{CHIPS_FROM_BOTTOM}px">
   {#if store !== null}
     <!-- First, so the edges below paint over it. -->
-    <div class="stage" style:transform={scale === 1 ? null : `scale(${scale})`}><Stage {store} framed /></div>
+    <div class="stage" style:transform={place}><Stage {store} framed /></div>
   {/if}
 
   <Header
     {lang}
     model={hud?.model ?? null}
-    reachingOut={online}
     {wallClock}
     onsettings={() => nav.open({ name: "settings", section: DEFAULT_SECTION })}
     onhistory={() => nav.open({ name: "history" })}
+    {hints}
   />
 
   {#if children !== undefined}
@@ -184,7 +185,8 @@
     {:else}
       <span></span>
     {/if}
-    <span class="hints">{hints.join(texts.keys.separator)}</span>
+    <!-- The keys are in the header's help, not written here (JAR-221). -->
+    <span></span>
   </footer>
 </div>
 
@@ -201,8 +203,9 @@
     );
   }
 
-  /* Shrunk from the top centre on a window lower than the mockup's, so
-     the core ends above the chips (`stage.ts`). */
+  /* Shrunk from the top centre on a window lower than the core needs, so
+     it ends above the chips; moved down on a higher one, so it sits midway
+     between the header and the chips (`stage.ts`). */
   .stage {
     position: absolute;
     inset: 0;
@@ -214,17 +217,17 @@
     left: var(--space-56);
     right: var(--space-56);
     top: 140px;
-    bottom: 232px;
+    bottom: var(--chips-from-bottom);
     overflow: auto;
   }
 
-  /* The mockup's column: the chips 232 px above the bottom (668 px of 900),
-     whatever the window's height, so the answer never reaches the footer. */
+  /* The chips `CHIPS_FROM_BOTTOM` above the bottom whatever the window's
+     height, so the answer's three lines never reach the footer (JAR-221). */
   .bottom {
     position: absolute;
     left: max(var(--space-56), calc(50% - 420px));
     right: max(var(--space-56), calc(50% - 420px));
-    top: calc(100% - 232px);
+    top: calc(100% - var(--chips-from-bottom));
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -262,9 +265,4 @@
     gap: var(--space-24);
   }
 
-  /* Wraps on a narrow window rather than leave it. */
-  .hints {
-    justify-self: end;
-    text-align: right;
-  }
 </style>
