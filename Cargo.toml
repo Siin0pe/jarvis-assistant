@@ -9,6 +9,7 @@ members = [
     "crates/jarvis-process",
     "crates/jarvis-plugins",
     "plugins/echo",
+    "plugins/screen",
     "crates/jarvis-models",
     "crates/jarvis-cli",
     "crates/jarvis-bench",
@@ -143,6 +144,13 @@ sysinfo = { version = "0.38", default-features = false }
 # NVIDIA's NVML, loaded from the driver at run time, so a machine without
 # an NVIDIA card only gets `None`.
 nvml-wrapper = "0.13"
+
+# Screen capture (JAR-25): Windows Graphics Capture on Windows, through
+# a maintained crate (MIT). Linux and macOS capture is a follow-up.
+windows-capture = "2.0.1"
+# PNG encoding of a capture, and the base64 MCP carries it in.
+png = "0.18"
+base64 = "0.22"
 
 # Voice (JAR-81): speech detection, recognition and synthesis on ONNX
 # Runtime. Linked statically (ADR-0024); CI gives the verified libraries in
