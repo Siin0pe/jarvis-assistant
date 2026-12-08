@@ -3,7 +3,9 @@
   // the name and its sensitivity (`settings.update`), the spoken answers on
   // or off (`voice.output`, EF-14), the microphone (`audio.devices`). The
   // screen follows the core: a change shows at once, then the next
-  // `settings.changed` decides; a refusal puts back what the core holds.
+  // `settings.changed` decides; a refusal puts back what the core holds, and
+  // an accepted change reads the settings again so the next one is sent at
+  // the revision the core now holds (JAR-235).
   // The spoken answers' switch is also changed by voice (« coupe ta voix »,
   // JAR-191): it moves only when the core's value does.
   // The voice of the settings' language is chosen among `voice.list`'s
@@ -94,17 +96,29 @@
   async function load(): Promise<void> {
     loaded = { kind: "loading" };
     void loadVoices();
+    void loadDevices();
+    await loadSettings();
+  }
+
+  /** No microphone listed: the voice has not started, or cannot list them. */
+  async function loadDevices(): Promise<void> {
     try {
-      const [read, listed] = await Promise.all([send({ type: "settings.get" }), send({ type: "audio.devices" })]);
-      if (read.status !== "settings") {
-        loaded = { kind: "failed" };
-        return;
-      }
-      loaded = { kind: "ready", settings: read.settings };
-      // No microphone listed: the voice has not started, or cannot list them.
+      const listed = await send({ type: "audio.devices" });
       devices = listed.status === "audio_devices" ? listed.devices : [];
     } catch {
-      loaded = { kind: "failed" };
+      devices = [];
+    }
+  }
+
+  /** Reads the settings again; one already shown stays until the answer. */
+  async function loadSettings(): Promise<void> {
+    if (loaded.kind !== "ready") loaded = { kind: "loading" };
+    try {
+      const read = await send({ type: "settings.get" });
+      if (read.status === "settings") loaded = { kind: "ready", settings: read.settings };
+      else if (loaded.kind !== "ready") loaded = { kind: "failed" };
+    } catch {
+      if (loaded.kind !== "ready") loaded = { kind: "failed" };
     }
   }
 
@@ -116,12 +130,15 @@
     try {
       const outcome = await send({ type: "settings.update", settings: { ...base, ...change } });
       text = outcome.status === "rejected" ? refusalText(outcome.error) : null;
-      if (outcome.status === "rejected" && outcome.error.code === "conflict") void load();
+      if (outcome.status === "rejected" && outcome.error.code === "conflict") void loadSettings();
     } catch {
       text = texts.voice.refused.unreachable;
     }
     if (text === null) {
       asked = { change: { ...asked?.change, ...change }, revision: base.revision };
+      // The core's revision went up: read it again, so the next change is sent
+      // at that revision even without its event.
+      void loadSettings();
       return;
     }
     asked = null;
@@ -134,6 +151,8 @@
     try {
       const outcome = await send({ type: "voice.output", enabled });
       if (outcome.status === "rejected") refusal = refusalText(outcome.error);
+      // `voice.output` raises the revision too (JAR-235).
+      else void loadSettings();
     } catch {
       refusal = texts.voice.refused.unreachable;
     }

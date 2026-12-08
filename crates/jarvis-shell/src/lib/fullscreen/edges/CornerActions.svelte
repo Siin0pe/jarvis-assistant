@@ -1,6 +1,8 @@
 <script lang="ts">
-  // The full screen's two discreet actions (JAR-194): the settings and the
-  // history, in the header's right corner beside the clock. Real buttons,
+  // The full screen's discreet actions (JAR-194): the settings, the history
+  // and the help, in the header's top left corner (JAR-221). The help lists
+  // the keys that work, which the screen no longer writes: shown on a click,
+  // closed by a second click, Escape, or the focus leaving the corner. Real buttons,
   // named for a screen reader by their `aria-label` and their tooltip; the
   // icons are inline SVG, drawn in the accent colour dimmed at rest and lit on
   // hover or focus. They replace the framed text chips « Réglages » and
@@ -8,10 +10,36 @@
   // The gear is the `settings` path of Feather Icons (MIT, © Cole Bemis).
   import { texts } from "../../texts";
 
-  let { onsettings, onhistory }: { onsettings: () => void; onhistory: () => void } = $props();
+  let {
+    onsettings,
+    onhistory,
+    hints = [],
+  }: {
+    onsettings: () => void;
+    onhistory: () => void;
+    /** The keys that work, as the help lists them; no help without one. */
+    hints?: readonly string[];
+  } = $props();
+
+  let helpOpen = $state(false);
+  const helpId = $props.id();
+
+  function onkeydown(event: KeyboardEvent): void {
+    // Escape closes the help first; the window's Escape (reduce) waits.
+    if (event.key === "Escape" && helpOpen) {
+      event.preventDefault();
+      event.stopPropagation();
+      helpOpen = false;
+    }
+  }
+
+  function onfocusout(event: FocusEvent): void {
+    const to = event.relatedTarget;
+    if (!(to instanceof Node && (event.currentTarget as Node).contains(to))) helpOpen = false;
+  }
 </script>
 
-<div class="corner">
+<div class="corner" {onfocusout}>
   <button type="button" class="action" aria-label={texts.nav.settings} onclick={onsettings}>
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
       <circle cx="12" cy="12" r="3.1"></circle>
@@ -29,10 +57,32 @@
     </svg>
     <span class="tooltip" aria-hidden="true">{texts.nav.history}</span>
   </button>
+  {#if hints.length > 0}
+    <button
+      type="button"
+      class="action"
+      aria-label={texts.nav.help}
+      aria-expanded={helpOpen}
+      aria-controls={helpId}
+      {onkeydown}
+      onclick={() => (helpOpen = !helpOpen)}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="9"></circle>
+        <path d="M9.6 9.3a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2.2-2.4 3.7"></path>
+        <path d="M12 17.2h.01"></path>
+      </svg>
+      {#if !helpOpen}<span class="tooltip" aria-hidden="true">{texts.nav.help}</span>{/if}
+    </button>
+    <ul class="help" id={helpId} hidden={!helpOpen}>
+      {#each hints as hint (hint)}<li>{hint}</li>{/each}
+    </ul>
+  {/if}
 </div>
 
 <style>
   .corner {
+    position: relative;
     display: flex;
     align-items: center;
     gap: var(--space-4);
@@ -79,7 +129,8 @@
     position: absolute;
     /* Against the button: the pointer can move onto it (WCAG 1.4.13). */
     top: 100%;
-    right: 0;
+    /* In the top left corner (JAR-221): it opens toward the screen. */
+    left: 0;
     z-index: 1;
     padding: var(--space-2) var(--space-8);
     border: var(--stroke-hairline) solid var(--color-line);
@@ -95,6 +146,26 @@
     transition:
       opacity var(--duration-switch) var(--ease-fade),
       visibility var(--duration-switch);
+  }
+
+  .help {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 2;
+    margin: var(--space-4) 0 0;
+    padding: var(--space-10) var(--space-14);
+    list-style: none;
+    border: var(--stroke-hairline) solid var(--color-line);
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+    font-size: var(--text-caption);
+    line-height: 1.7;
+    white-space: nowrap;
+  }
+
+  .help[hidden] {
+    display: none;
   }
 
   .action:hover .tooltip,

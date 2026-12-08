@@ -12,13 +12,13 @@ import type { Snapshot } from "./source";
 
 /**
  * Replaces in `state` what the snapshot carries: the listening state, the
- * model, the voice, the profile, the theme, the update, the notices,
- * whether Jarvis speaks, and
- * the turn shown (the running one, else the last one of the open
- * conversation). The rest (levels, telemetry, plugins, settings,
- * shortcuts, view) stays as it was until its next event. The events that
- * follow go on from the snapshot's `seq`: the ones it already holds are
- * skipped, and the events lost before it are counted in `lostEvents`.
+ * model, the voice, the profile, the theme, the update, the settings, the
+ * shortcuts, the notices, whether Jarvis speaks, and the turn shown (the
+ * running one, else the last one of the open conversation). The rest
+ * (levels, telemetry, plugins, view) stays as it was until its next event.
+ * The events that follow go on from the snapshot's `seq`: the ones it
+ * already holds are skipped, and the events lost before it are counted in
+ * `lostEvents`.
  */
 export function reload(state: HudState, snapshot: Snapshot): void {
   const { status, session, tsMs } = snapshot;
@@ -33,6 +33,8 @@ export function reload(state: HudState, snapshot: Snapshot): void {
   state.voice = status.voice;
   state.update = status.update;
   state.models = status.models;
+  state.settings = status.settings;
+  state.shortcuts = status.shortcuts;
   state.notices = [...status.notices];
   if (state.speaking.value !== status.speaking) state.speaking = { value: status.speaking, sinceMs: tsMs };
   state.turn = turnShown(session, status.activeTurn, status.pendingRequests, tsMs);

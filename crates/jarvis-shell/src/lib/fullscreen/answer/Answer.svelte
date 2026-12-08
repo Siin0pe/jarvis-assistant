@@ -142,23 +142,28 @@
     overflow-wrap: anywhere;
   }
 
-  /* The mockup's two lines of answer, then it scrolls: half a line more
-     shows, faded, that words went up. No scroll bar: the fade says there
-     is more, and the wheel and the keyboard still scroll. */
+  /* Three whole lines of answer, then it scrolls (JAR-221): the mockup's
+     two and a half lines cut the first and the last line in half. No scroll
+     bar: a short fade at the edge says there is more, and the wheel and the
+     keyboard still scroll. */
   .answer {
     --size: var(--text-answer);
     --line: calc(var(--leading-answer) * var(--size));
-    /* `size.ts` counts what two lines of this width hold. */
+    /* `size.ts` counts what three lines of this width hold. */
     max-width: 820px;
-    /* The mockup's box, whatever the size: it never grows over the footer. */
-    max-height: calc(2.5 * var(--leading-answer) * var(--text-answer));
+    /* Three lines at the mockup's size, whatever the size: it never grows
+       over the footer (`stage.ts`'s `CHIPS_FROM_BOTTOM`). */
+    max-height: calc(3 * var(--leading-answer) * var(--text-answer));
+    /* The fade at an edge with more text past it: a third of a line, so
+       the lines in the box stay readable. */
+    --fade: calc(var(--line) / 3);
     overflow-y: auto;
     scrollbar-width: none;
     /* Words above the top, or below the bottom, are cut by a fade, not a
        hard edge: with no scroll bar, it says there is more. */
     --top: black;
     --bottom: black;
-    mask-image: linear-gradient(to bottom, var(--top), black var(--line), black calc(100% - var(--line)), var(--bottom));
+    mask-image: linear-gradient(to bottom, var(--top), black var(--fade), black calc(100% - var(--fade)), var(--bottom));
   }
 
   /* WebKitGTK and older WebView2 read only the prefixed rule. */
@@ -166,7 +171,7 @@
     display: none;
   }
 
-  /* A long answer: smaller, so about three lines fit in the same box. */
+  /* A long answer: smaller, so more of it fits in the same box. */
   .answer.compact {
     --size: var(--text-subtitle);
   }
@@ -186,7 +191,7 @@
 
   .text-answer {
     font-size: var(--size);
-    /* The one change of size, past two lines, eases rather than jumps. */
+    /* The one change of size, past three lines, eases rather than jumps. */
     transition: font-size var(--duration-word) var(--ease-fade);
     text-wrap: pretty;
     overflow-wrap: anywhere;
