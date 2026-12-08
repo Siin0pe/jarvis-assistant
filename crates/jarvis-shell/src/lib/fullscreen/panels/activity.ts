@@ -45,8 +45,7 @@ function row(turn: TurnView, step: ToolStep): ActivityRow {
 
 /** How `step` of `turn` stands, by what the core said. */
 export function stepState(turn: TurnView, step: ToolStep): StepState {
-  if (step.refused) return "refused";
-  if (step.result !== null) return step.result.isError ? "failed" : "done";
+  if (step.result !== null) return step.result.outcome;
   if (step.call !== null) return turn.status === "running" ? "running" : "stopped";
   const asked = turn.permission?.plan.calls.find((planned) => planned.call.id === step.id);
   if (asked?.needsValidation) return "waiting";

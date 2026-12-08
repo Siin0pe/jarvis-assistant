@@ -20,6 +20,7 @@ use async_trait::async_trait;
 use fakes::{Answer, Behavior, FakeGate, FakeTools, calls, context, says, status, text};
 use futures::StreamExt;
 use jarvis_core::{AgentLoop, ENGINE_EVENTS_KEPT};
+use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{
     AnswerStream, ChatError, ChatEvent, ChatModel, ChatRequest, Engine, EngineEvent, ToolContent,
     TurnStatus,
@@ -117,7 +118,7 @@ async fn a_tool_that_never_answers_stops_after_30_s() {
             _ => None,
         })
         .unwrap();
-    assert!(timed_out.is_error);
+    assert_eq!(timed_out.outcome, ToolOutcome::Failed);
     assert!(
         matches!(&timed_out.content[0], ToolContent::Text { text } if text.contains("within 30 s"))
     );

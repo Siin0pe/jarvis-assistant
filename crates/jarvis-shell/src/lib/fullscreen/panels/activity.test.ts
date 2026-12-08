@@ -38,10 +38,10 @@ describe("the Activity panel's rows", () => {
     expect(done?.progress).toBeNull();
   });
 
-  it("show a step refused on the card as refused", async () => {
+  it("show a step whose result says refused as refused", async () => {
     const state = await stateAt("activity_turn", 3_000);
     const turn = state.turn as TurnView;
-    turn.steps.at(-1)!.refused = true;
+    turn.steps.at(-1)!.result = { callId: turn.steps.at(-1)!.id, content: [], outcome: "refused", undo: null };
     expect(activityRows(turn).rows.at(-1)?.state).toBe("refused");
   });
 

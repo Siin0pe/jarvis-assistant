@@ -58,7 +58,7 @@ impl ToolExecutor for NoPlugins {
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::{McpServerSpec, ToolCallId};
+    use jarvis_protocol::{McpServerSpec, ToolCallId, ToolOutcome};
     use serde_json::json;
 
     use super::*;
@@ -85,7 +85,7 @@ mod tests {
                 CancellationToken::new(),
             )
             .await;
-        assert!(result.is_error);
+        assert_eq!(result.outcome, ToolOutcome::Failed);
         let spec = PluginEngineSpec {
             plugin_id: PluginId::new("jarvis.files"),
             servers: vec![McpServerSpec {

@@ -97,6 +97,5 @@ function stepsOf(turn: Turn): ToolStep[] {
     // times, and a call shows as its result says.
     startedAtMs: null,
     endedAtMs: null,
-    refused: false,
   }));
 }

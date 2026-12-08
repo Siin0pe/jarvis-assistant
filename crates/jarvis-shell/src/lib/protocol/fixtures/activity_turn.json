@@ -90,7 +90,7 @@
             "text": "Build 412 : 2 tests en échec."
           }
         ],
-        "isError": false,
+        "outcome": "done",
         "undo": null
       }
     }
@@ -127,7 +127,7 @@
             "text": "logs/ci.log est introuvable."
           }
         ],
-        "isError": true,
+        "outcome": "failed",
         "undo": null
       }
     }
@@ -164,7 +164,7 @@
             "text": "2 échecs : délai de connexion dépassé."
           }
         ],
-        "isError": false,
+        "outcome": "done",
         "undo": null
       }
     }
@@ -322,7 +322,7 @@
             "text": "38 réussis, 2 en échec."
           }
         ],
-        "isError": false,
+        "outcome": "done",
         "undo": null
       }
     }

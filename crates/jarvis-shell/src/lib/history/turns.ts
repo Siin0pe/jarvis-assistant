@@ -20,11 +20,9 @@ export function actionsOf(turn: Turn): Action[] {
   return turn.toolCalls.map((call) => {
     const result = turn.toolResults.find((r) => r.callId === call.id);
     let outcome: ActionOutcome;
-    if (call.decision === "deny") outcome = "refused";
+    if (call.decision === "deny" || result?.outcome === "refused") outcome = "refused";
     else if (result === undefined) outcome = "pending";
-    // An error result is a failure or a refusal on the card: the decision
-    // stays `ask` either way, so both read « non effectué ».
-    else if (result.isError) outcome = "notDone";
+    else if (result.outcome === "failed") outcome = "notDone";
     else outcome = call.decision === "ask" ? "agreed" : "done";
     return { id: call.id, text: call.summary ?? texts.history.tool(call.tool), outcome };
   });

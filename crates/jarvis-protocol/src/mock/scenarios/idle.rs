@@ -7,7 +7,7 @@ use crate::ids::NoticeId;
 use crate::ids::{ModelProfileId, PlanId, PluginId, ToolCallId};
 use crate::notice::{Notice, NoticeAction, NoticeLevel};
 use crate::permission::{AlwaysOffer, Decision, PlannedCall, ToolPlan};
-use crate::tool::{ToolCall, ToolResult};
+use crate::tool::{ToolCall, ToolOutcome, ToolResult};
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
 use crate::voice::{Lang, ListenState};
 
@@ -183,7 +183,7 @@ pub fn reminder_notice() -> Vec<EventEnvelope> {
                 result: ToolResult {
                     call_id: ToolCallId::new("call-3"),
                     content: text("Rappel reporté à 15 h 10."),
-                    is_error: false,
+                    outcome: ToolOutcome::Done,
                     undo: None,
                 },
             },

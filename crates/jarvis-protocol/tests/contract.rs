@@ -2,6 +2,7 @@
 //! the pipe frames, the version check and the validation settings. Commands
 //! are in `contract_commands.rs`, settings in `contract_settings.rs`.
 
+use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{
     AlwaysOffer, Command, CommandOutcome, EVENT_TYPES, Event, EventEnvelope, Hello, InstallPhase,
     LatencyStats, ListenState, ModelHealth, ModelInstall, ModelProfile, ModelProfileId,
@@ -81,7 +82,7 @@ fn events_use_spec_names() {
                 result: ToolResult {
                     call_id: ToolCallId::new("c1"),
                     content: vec![ToolContent::Text { text: "ok".into() }],
-                    is_error: false,
+                    outcome: ToolOutcome::Done,
                     undo: Some(Undo {
                         tool: "files.restore".into(),
                         arguments: json!({ "path": "a.txt" }),

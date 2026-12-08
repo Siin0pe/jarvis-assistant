@@ -57,7 +57,7 @@
             "text": "shown"
           }
         ],
-        "isError": false,
+        "outcome": "done",
         "undo": null
       }
     }
@@ -142,7 +142,7 @@
             "text": "shown"
           }
         ],
-        "isError": false,
+        "outcome": "done",
         "undo": null
       }
     }
@@ -227,7 +227,7 @@
             "text": "shown"
           }
         ],
-        "isError": false,
+        "outcome": "done",
         "undo": null
       }
     }
@@ -312,7 +312,7 @@
             "text": "shown"
           }
         ],
-        "isError": false,
+        "outcome": "done",
         "undo": null
       }
     }

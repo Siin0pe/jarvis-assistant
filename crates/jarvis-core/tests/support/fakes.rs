@@ -14,6 +14,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use futures::StreamExt;
 use jarvis_core::{AgentLoop, PlanGate, RegisteredTool, Reviewed, ToolExecutor, Verdict};
+use jarvis_protocol::ToolOutcome;
 pub(crate) use jarvis_protocol::mock::{MockAnswer as Answer, MockChatModel};
 use jarvis_protocol::{
     ChatEvent, ChatFinish, ChatMessage, Engine, EngineError, EngineEvent, FinishReason, Lang,
@@ -160,7 +161,7 @@ impl ToolExecutor for FakeTools {
             Behavior::Returns(content) => ToolResult {
                 call_id: call.id.clone(),
                 content,
-                is_error: false,
+                outcome: ToolOutcome::Done,
                 undo: None,
             },
             Behavior::Hangs => std::future::pending().await,

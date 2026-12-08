@@ -68,7 +68,7 @@
             "text": "9 h 30"
           }
         ],
-        "isError": false,
+        "outcome": "done",
         "undo": null
       }
     }

@@ -71,7 +71,7 @@ describe("replaying a fixture gives the state it is named after", () => {
     expect(state.turn?.permission).toBeNull();
     expect(state.turn?.decision).toBe("allow_once");
     expect(state.turn?.decidedAtMs).toBe(13_755);
-    expect(state.turn?.steps.map((s) => s.result?.isError)).toEqual([false]);
+    expect(state.turn?.steps.map((s) => s.result?.outcome)).toEqual(["done"]);
     expect(state.turn?.status).toBe("done");
   });
 
@@ -282,18 +282,15 @@ describe("a card's answer", () => {
     apply(state, envelope(3, { type: "permission.request", request: { plan, always: "never" } }));
     return state;
   };
-  const refused = (state: ReturnType<typeof asked>) => state.turn?.steps.filter((s) => s.refused).map((s) => s.id);
+  const refused = (callId: string) => ({ type: "tool.result" as const, result: { callId, content: [], outcome: "refused" as const, undo: null } });
+  const outcomes = (state: ReturnType<typeof asked>) => state.turn?.steps.map((s) => s.result?.outcome ?? null);
 
-  it("« non » refuses every call of the plan, as the core does", () => {
+  it("a step is refused only when its tool.result says so, never by guessing", () => {
     const state = asked();
     apply(state, envelope(4, { type: "permission.decision", planId: "plan-x", decision: "deny", rejected: [] }));
-    expect(refused(state)).toEqual(["read", "run", "send"]);
-  });
-
-  it("« oui » refuses only the calls refused one by one", () => {
-    const state = asked();
-    apply(state, envelope(4, { type: "permission.decision", planId: "plan-x", decision: "allow_once", rejected: ["send"] }));
-    expect(refused(state)).toEqual(["send"]);
+    expect(outcomes(state)).toEqual([null, null, null]);
+    apply(state, envelope(5, refused("send")));
+    expect(outcomes(state)).toEqual([null, null, "refused"]);
   });
 });
 

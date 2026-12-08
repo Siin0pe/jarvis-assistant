@@ -176,7 +176,7 @@
             "text": "Rappel reporté à 15 h 10."
           }
         ],
-        "isError": false,
+        "outcome": "done",
         "undo": null
       }
     }

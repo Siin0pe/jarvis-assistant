@@ -14,7 +14,7 @@ use parking_lot::RwLock;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
-use super::calls::{CallReader, error_result, result_text, text_result};
+use super::calls::{CallReader, error_result, refused_result, result_text, text_result};
 use super::ports::{PlanGate, RegisteredTool, Reviewed, ToolExecutor, Verdict};
 use super::prompt;
 use super::skills::{self, LOAD_SKILL, Skills, load_skill_schema};
@@ -313,9 +313,9 @@ async fn run_plan(
             Some(Reviewed {
                 verdict: Verdict::Refuse { reason },
                 ..
-            }) => error_result(&call.id, &format!("refused: {reason}")),
+            }) => refused_result(&call.id, reason),
             // Never run a call the gate did not see.
-            None => error_result(&call.id, "refused: the call was not reviewed"),
+            None => refused_result(&call.id, "the call was not reviewed"),
         };
         let text = result_text(&result);
         images.extend(
