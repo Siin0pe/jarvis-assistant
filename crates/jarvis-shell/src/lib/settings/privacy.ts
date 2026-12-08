@@ -4,8 +4,8 @@
 
 import type { CommandOutcome } from "../protocol/CommandOutcome";
 import type { PluginInfo } from "../protocol/PluginInfo";
-import type { PluginPermission } from "../protocol/PluginPermission";
 import { texts } from "../texts";
+import { goesOnline } from "./rights";
 
 /** The line of « Ce qui sort » on the model. */
 export interface ModelLine {
@@ -26,13 +26,6 @@ export function modelLine(outcome: CommandOutcome): ModelLine {
     : { text: texts.privacy.modelRemote(address), remote: true };
 }
 
-/**
- * The rights that reach the internet: `network`, and mail and the agenda,
- * which spec §5 (principle 5) counts as going online whatever their
- * manifest's other rights.
- */
-const ONLINE: readonly PluginPermission[] = ["network", "mail", "agenda"];
-
 /** One plugin and whether it reaches the internet. */
 export interface PluginLine {
   /** The plugin's id, unique where its name may not be. */
@@ -51,7 +44,7 @@ export interface PluginLine {
 export function pluginLines(outcome: CommandOutcome): PluginLine[] | null {
   if (outcome.status !== "plugins") return null;
   return outcome.plugins.map((info: PluginInfo) => {
-    const network = info.manifest.plugin.permissions.some((right) => ONLINE.includes(right));
+    const network = goesOnline(info.manifest.plugin.permissions);
     return {
       id: info.manifest.plugin.id,
       name: info.manifest.plugin.name,

@@ -11,7 +11,8 @@
 //! decides the end of each utterance and gives its `voice.final` (JAR-97). A short
 //! word said alone that the stream gave no text for is transcribed on its
 //! own ([`ShortTake`], JAR-98), a chunk per block of the stream, so the
-//! listening thread never waits for it ([`ShortStep`], JAR-126).
+//! listening thread never waits for it ([`ShortStep`], JAR-126), but for its
+//! first 3 chunks while Jarvis speaks (JAR-165).
 
 mod endpoint;
 mod language;
