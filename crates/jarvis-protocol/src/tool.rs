@@ -70,7 +70,8 @@ pub enum ToolOutcome {
     Done,
     /// The tool ran and failed, ran over 30 s, or could not be run.
     Failed,
-    /// The call never ran: the user or a permission rule refused it.
+    /// The call never ran: the permission gate refused it, for the user's
+    /// answer, a rule, a guarded folder, or a call it could not check.
     Refused,
 }
 

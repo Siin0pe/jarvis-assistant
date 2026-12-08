@@ -9,6 +9,7 @@
 use std::time::Duration;
 
 use jarvis_plugins::StdioLauncher;
+use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{
     EngineError, McpLauncher, McpServerSpec, McpSession, PluginId, PluginNoticeMessage, ToolCall,
     ToolCallId, ToolContent, ToolResult, TurnId,
@@ -109,7 +110,7 @@ async fn lists_its_tools_and_answers_with_the_turn_id() {
     assert_eq!(session.tools()[0].input_schema["required"], json!(["text"]));
 
     let said = run(session.as_ref(), "echo.say", json!({ "text": "salut" })).await;
-    assert!(!said.is_error);
+    assert_eq!(said.outcome, ToolOutcome::Done);
     assert_eq!(said.call_id.as_str(), "call-echo.say");
     assert_eq!(text(&said), "salut");
 
@@ -117,7 +118,7 @@ async fn lists_its_tools_and_answers_with_the_turn_id() {
     assert_eq!(text(&turn), "t-7");
 
     let refused = run(session.as_ref(), "echo.say", json!(["not", "an", "object"])).await;
-    assert!(refused.is_error);
+    assert_eq!(refused.outcome, ToolOutcome::Failed);
     session.stop().await;
 }
 
@@ -134,7 +135,7 @@ async fn a_cancelled_call_returns_at_once_and_tells_the_server() {
     let (result, ()) = timeout(WAIT, async { tokio::join!(waiting, canceller) })
         .await
         .expect("the cancelled call did not return");
-    assert!(result.is_error);
+    assert_eq!(result.outcome, ToolOutcome::Failed);
     assert_eq!(text(&result), "the call was cancelled");
     // The server saw `notifications/cancelled`: its handler's token fired.
     let told = next_notice(&mut notices).await;
@@ -167,7 +168,7 @@ async fn a_notice_reaches_the_core() {
 async fn a_crash_is_reported_with_its_last_error_line() {
     let (session, _notices) = start().await;
     let crashed = run(session.as_ref(), "echo.crash", json!({})).await;
-    assert!(crashed.is_error, "{crashed:?}");
+    assert_eq!(crashed.outcome, ToolOutcome::Failed, "{crashed:?}");
     let exit = timeout(WAIT, session.stopped())
         .await
         .expect("no exit seen");
@@ -182,7 +183,7 @@ async fn a_crash_is_reported_with_its_last_error_line() {
         exit
     );
     let after = run(session.as_ref(), "echo.say", json!({ "text": "encore" })).await;
-    assert!(after.is_error);
+    assert_eq!(after.outcome, ToolOutcome::Failed);
 }
 
 #[tokio::test]
@@ -203,7 +204,7 @@ async fn stop_ends_the_server() {
     );
     assert_eq!(exit.last_error_line, None);
     let after = run(session.as_ref(), "echo.say", json!({ "text": "encore" })).await;
-    assert!(after.is_error);
+    assert_eq!(after.outcome, ToolOutcome::Failed);
     // A second stop does nothing.
     timeout(WAIT, session.stop())
         .await
