@@ -101,7 +101,7 @@ They run one at a time, with 90 s each: the model takes 17.5 s to load on the re
 
 The wake word runs openWakeWord's models through ONNX Runtime loaded at run time (`ort`, [ADR-0040](decisions/ADR-0040-ort-release-candidate-for-the-wake-word.md)). The app bundles ONNX Runtime 1.31.0, Microsoft's release, and loads it by an absolute path, beside the executable or in the application's resources folder. The version read from the library must be 1.31 or later: an older one is refused with both versions in the error, and a bare `onnxruntime.dll` is never used, because Windows would take `C:\Windows\System32\onnxruntime.dll`, Windows ML's 1.17, which fails the models (JAR-178).
 
-On Windows, fetch the DLL into the source tree before `npm run tauri build` or `npm run tauri dev`; `tauri-build` copies it next to the binary, and the NSIS bundle ships it next to the executable:
+On Windows, fetch the DLL into the source tree once, before any command that compiles the shell (`cargo build`, `clippy` or `test` of the workspace, `npm run tauri build` or `dev`): the shell's build script fails when the bundle's resource is missing. `tauri-build` copies it next to the binary, and the NSIS bundle ships it next to the executable:
 
 ```powershell
 node .github/scripts/onnxruntime.mjs crates/jarvis-shell/src-tauri/resources
