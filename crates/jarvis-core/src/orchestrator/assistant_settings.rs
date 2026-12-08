@@ -1,0 +1,257 @@
+//! The orchestrator answers the model's `settings.get` and `settings.set`
+//! (JAR-192). A change goes the way the HUD's does (`settings.update`,
+//! `voice.output`, `theme.select`, `profile.select`, `shortcut.set`), with
+//! its checks and its record; a notice then says what changed and how to
+//! undo it.
+
+use std::sync::{Arc, Weak};
+
+use async_trait::async_trait;
+use jarvis_protocol::{
+    Command, CommandOutcome, Event, Lang, ModelProfileId, NoticeLevel, Theme, TurnId, TurnStatus,
+};
+use serde_json::{Map, Value, json};
+use tokio::sync::broadcast::{self, error::RecvError};
+use tracing::Instrument;
+
+use super::Orchestrator;
+use crate::events::Delivery;
+use crate::settings_tool::{
+    Change, NewValue, SETTINGS, Setting, SettingsControl, SettingsLink, ShortcutKeys, Target,
+    with_core,
+};
+
+impl Orchestrator {
+    /// Answers the settings' tools of the loop that holds `link`.
+    pub fn answer_settings_tools(self: &Arc<Self>, link: &SettingsLink) {
+        let weak: Weak<Self> = Arc::downgrade(self);
+        link.bind(weak);
+    }
+
+    /// Changes the shortcuts' keys through `keys`, for `settings.set`.
+    pub fn bind_shortcuts<K: ShortcutKeys + 'static>(&self, keys: &Arc<K>) {
+        let weak: Weak<K> = Arc::downgrade(keys);
+        if self.shortcut_keys.set(weak).is_err() {
+            tracing::warn!("the shortcuts are already bound");
+        }
+    }
+
+    /// The value of `setting` in use, as the tools write it.
+    fn value_of(&self, setting: &Setting) -> Value {
+        let settings = self.settings();
+        match setting.target {
+            Target::Core(pointer) => serde_json::to_value(&settings)
+                .ok()
+                .and_then(|json| json.pointer(pointer).cloned())
+                // A language with no voice chosen has no entry.
+                .unwrap_or(Value::Null),
+            Target::VoiceOutput => json!(settings.voice_output),
+            Target::Appearance => json!(self.bus.theme().appearance),
+            Target::Profile => json!(self.profiles.active().name),
+            Target::Shortcut(action) => json!(settings.shortcuts.keys(action)),
+        }
+    }
+
+    /// Says what changed, and how to undo it.
+    fn tell_changed(&self, setting: &Setting, before: &Value, after: &Value) {
+        let lang = self.settings().language;
+        self.bus.notify(
+            NoticeLevel::Info,
+            changed(lang, setting, before, after),
+            Delivery::Shown,
+        );
+    }
+
+    /// Switches the profile once `turn_id` has answered: a switch restarts
+    /// the model, which still has this answer to give. An answer that does
+    /// not end normally (interrupted, failed) leaves the profile.
+    fn switch_after(
+        self: Arc<Self>,
+        turn_id: TurnId,
+        profile: ModelProfileId,
+        setting: &'static Setting,
+    ) {
+        // Subscribed while the turn waits for this call: its end cannot be
+        // missed.
+        let events = self.bus.subscribe();
+        let task = async move {
+            if ended(events, &turn_id).await != Some(TurnStatus::Done) {
+                tracing::info!("the answer did not end: the profile stays");
+                return;
+            }
+            let before = self.value_of(setting);
+            let after = json!(profile);
+            match self.try_handle(Command::ProfileSelect { profile }).await {
+                Ok(CommandOutcome::Rejected { error }) => {
+                    tracing::warn!(%error, "the profile did not change");
+                    let lang = self.settings().language;
+                    self.bus
+                        .notify(NoticeLevel::Warning, profile_refused(lang), Delivery::Shown);
+                }
+                _ => self.tell_changed(setting, &before, &after),
+            }
+        };
+        tokio::spawn(task.in_current_span());
+    }
+}
+
+/// How `turn_id` ended; `None` when its end was not seen.
+async fn ended(
+    mut events: broadcast::Receiver<jarvis_protocol::EventEnvelope>,
+    turn_id: &TurnId,
+) -> Option<TurnStatus> {
+    loop {
+        match events.recv().await {
+            Ok(envelope) if envelope.turn_id.as_ref() == Some(turn_id) => {
+                if let Event::TurnEnded { status, .. } = envelope.event {
+                    return Some(status);
+                }
+            }
+            Ok(_) => {}
+            Err(RecvError::Lagged(_) | RecvError::Closed) => return None,
+        }
+    }
+}
+
+#[async_trait]
+impl SettingsControl for Orchestrator {
+    async fn read(&self) -> String {
+        let mut settings = Map::new();
+        for setting in SETTINGS {
+            let mut entry = json!({ "value": self.value_of(setting), "takes": setting.takes });
+            if setting.needs_card {
+                entry["needsUserApproval"] = json!(true);
+            }
+            settings.insert(setting.key.to_owned(), entry);
+        }
+        let microphones: Vec<Value> = self
+            .voice
+            .input_devices()
+            .await
+            .into_iter()
+            .map(|device| json!({ "id": device.id, "name": device.name }))
+            .collect();
+        let voices = match self.voice.voices().await {
+            Ok(voices) => voices,
+            Err(error) => {
+                tracing::warn!(%error, "cannot list the voices");
+                Vec::new()
+            }
+        };
+        let profiles: Vec<ModelProfileId> = self
+            .profiles
+            .all()
+            .into_iter()
+            .map(|profile| profile.name)
+            .collect();
+        json!({
+            "settings": settings,
+            "microphones": microphones,
+            "voices": voices,
+            "profiles": profiles,
+        })
+        .to_string()
+    }
+
+    async fn apply(self: Arc<Self>, turn_id: TurnId, change: Change) -> Result<String, String> {
+        let Change { setting, value } = change;
+        let before = self.value_of(setting);
+        let after = match &value {
+            NewValue::Core(_, value) => value.clone(),
+            NewValue::VoiceOutput(enabled) => json!(enabled),
+            NewValue::Appearance(appearance) => json!(appearance),
+            NewValue::Profile(profile) => json!(profile),
+            NewValue::Shortcut(_, keys) => json!(keys),
+        };
+        if before == after {
+            return Ok(format!("{} is already {after}", setting.key));
+        }
+        match value {
+            NewValue::Core(pointer, value) => {
+                let settings = with_core(&self.settings(), pointer, &value)
+                    .map_err(|err| format!("{} takes {}: {err}", setting.key, setting.takes))?;
+                if let CommandOutcome::Rejected { error } = self.update_settings(settings).await {
+                    return Err(format!("{} is refused: {error}", setting.key));
+                }
+            }
+            NewValue::VoiceOutput(enabled) => {
+                self.apply_voice_output(enabled).await;
+                self.record_voice_output_apart();
+            }
+            NewValue::Appearance(appearance) => {
+                let theme = Theme {
+                    appearance,
+                    ..self.bus.theme()
+                };
+                self.select_theme(theme)
+                    .await
+                    .map_err(|error| format!("the theme is refused: {error}"))?;
+            }
+            NewValue::Profile(profile) => {
+                if !self
+                    .profiles
+                    .all()
+                    .iter()
+                    .any(|known| known.name == profile)
+                {
+                    return Err(format!("there is no model profile {}", profile.as_str()));
+                }
+                Arc::clone(&self).switch_after(turn_id, profile, setting);
+                return Ok(format!(
+                    "the model switches to {after} once this answer ends"
+                ));
+            }
+            NewValue::Shortcut(action, keys) => {
+                let shortcuts = self
+                    .shortcut_keys
+                    .get()
+                    .and_then(Weak::upgrade)
+                    .ok_or("the shortcuts cannot be changed here")?;
+                shortcuts
+                    .set_keys(action, keys)
+                    .await
+                    .map_err(|error| format!("{} is refused: {error}", setting.key))?;
+            }
+        }
+        self.tell_changed(setting, &before, &after);
+        Ok(format!("{} was {before}, now {after}", setting.key))
+    }
+}
+
+/// A value as a notice writes it.
+fn written(lang: Lang, value: &Value) -> String {
+    match (value, lang) {
+        (Value::Bool(true), Lang::Fr) => "activé".to_owned(),
+        (Value::Bool(false), Lang::Fr) => "désactivé".to_owned(),
+        (Value::Bool(true), Lang::En) => "on".to_owned(),
+        (Value::Bool(false), Lang::En) => "off".to_owned(),
+        (Value::Null, Lang::Fr) => "par défaut".to_owned(),
+        (Value::Null, Lang::En) => "default".to_owned(),
+        (Value::String(text), _) => text.clone(),
+        (other, _) => other.to_string(),
+    }
+}
+
+/// The notice of a change the model made.
+fn changed(lang: Lang, setting: &Setting, before: &Value, after: &Value) -> String {
+    let (before, after) = (written(lang, before), written(lang, after));
+    match lang {
+        Lang::Fr => format!(
+            "Réglage changé : {name}, {before} → {after}. Pour revenir en arrière, demande-moi \
+             de remettre « {before} », ou passe par les Réglages.",
+            name = setting.fr
+        ),
+        Lang::En => format!(
+            "Setting changed: {name}, {before} → {after}. To undo it, ask me to put \
+             \"{before}\" back, or use the settings screen.",
+            name = setting.en
+        ),
+    }
+}
+
+fn profile_refused(lang: Lang) -> String {
+    match lang {
+        Lang::Fr => "Je n'ai pas pu changer de profil du modèle.".to_owned(),
+        Lang::En => "I could not switch the model profile.".to_owned(),
+    }
+}

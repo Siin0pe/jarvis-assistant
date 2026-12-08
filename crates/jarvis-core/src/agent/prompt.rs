@@ -258,7 +258,13 @@ mod tests {
         for lang in [Lang::Fr, Lang::En] {
             context.turn.lang = lang;
             let prompt = system_prompt(&context, &skills, &memories).unwrap();
-            let tokens = estimated_tokens(&prompt);
+            // The model's template writes the tools in the system prompt too:
+            // the settings' tools count in its budget (JAR-192).
+            let tools: usize = crate::settings_tool::specs()
+                .iter()
+                .map(|spec| estimated_tokens(&serde_json::to_string(spec).unwrap()))
+                .sum();
+            let tokens = estimated_tokens(&prompt) + tools;
             assert!(tokens <= MAX_TOKENS, "about {tokens} tokens:\n{prompt}");
         }
     }

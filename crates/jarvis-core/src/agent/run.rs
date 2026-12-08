@@ -19,6 +19,7 @@ use super::ports::{PlanGate, RegisteredTool, Reviewed, ToolExecutor, Verdict};
 use super::prompt;
 use super::skills::{self, LOAD_SKILL, Skills, load_skill_schema};
 use crate::memory::Memory;
+use crate::settings_tool::{self, SettingsLink};
 use crate::ui_show::{self, UI_SHOW};
 
 /// Tool steps per turn before the model must wrap up (spec §6.2).
@@ -37,6 +38,9 @@ pub(crate) struct Parts {
     /// Recalls what earlier conversations asked (EF-29); `None` without a
     /// memory.
     pub(crate) memory: Option<Arc<Memory>>,
+    /// What answers `settings.get` and `settings.set` (JAR-192); the tools
+    /// are not offered until it is bound.
+    pub(crate) settings: SettingsLink,
 }
 
 /// Why a turn stopped before its answer.
@@ -117,7 +121,7 @@ async fn turn(
     let (registered, memories) =
         race(cancel, async { tokio::join!(parts.tools.tools(), recall) }).await?;
 
-    let (owners, specs) = tool_specs(registered, !skills.is_empty());
+    let (owners, specs) = tool_specs(registered, !skills.is_empty(), parts.settings.is_bound());
 
     // One request for the whole turn: each step adds to its conversation,
     // nothing is copied (the model reads it by reference).
@@ -303,7 +307,7 @@ async fn run_plan(
     Ok(())
 }
 
-/// Runs one allowed call: `load_skill` here, the others through the
+/// Runs one allowed call: the core's own tools here, the others through the
 /// executor, within 30 s.
 async fn execute(
     parts: &Parts,
@@ -325,10 +329,19 @@ async fn execute(
             });
         }
     }
+    let run = async {
+        if settings_tool::is_settings_tool(call) {
+            return match settings_tool::run(&parts.settings, turn_id, call).await {
+                Ok(text) => text_result(&call.id, text),
+                Err(reason) => error_result(&call.id, &reason),
+            };
+        }
+        parts.tools.call(turn_id, call, cancel.clone()).await
+    };
     tokio::select! {
         biased;
         () = cancel.cancelled() => Err(Stop::Interrupted),
-        result = parts.tools.call(turn_id, call, cancel.clone()) => Ok(result),
+        result = run => Ok(result),
         () = tokio::time::sleep(TOOL_TIMEOUT) => Ok(error_result(
             &call.id,
             &format!("the tool did not answer within {} s", TOOL_TIMEOUT.as_secs()),
@@ -339,11 +352,12 @@ async fn execute(
 /// Waits for `future` unless the turn is cancelled first.
 /// The tools the model is offered for a turn, and the owner of each name:
 /// the plugins' tools first (a name already taken, a core tool's included,
-/// is refused and logged), then `ui.show`, then `load_skill` when there are
-/// skills to load.
+/// is refused and logged), then `ui.show`, then the settings' tools when
+/// something answers them, then `load_skill` when there are skills to load.
 fn tool_specs(
     registered: Vec<RegisteredTool>,
     with_skills: bool,
+    with_settings: bool,
 ) -> (HashMap<String, PluginId>, Vec<ToolSpec>) {
     let mut owners: HashMap<String, PluginId> = HashMap::new();
     let mut specs: Vec<ToolSpec> = Vec::new();
@@ -358,6 +372,12 @@ fn tool_specs(
     }
     owners.insert(UI_SHOW.to_owned(), PluginId::new(CORE_PLUGIN));
     specs.push(ui_show::spec());
+    if with_settings {
+        for spec in settings_tool::specs() {
+            owners.insert(spec.name.clone(), PluginId::new(CORE_PLUGIN));
+            specs.push(spec);
+        }
+    }
     if with_skills {
         owners.insert(LOAD_SKILL.to_owned(), PluginId::new(CORE_PLUGIN));
         specs.push(ToolSpec {

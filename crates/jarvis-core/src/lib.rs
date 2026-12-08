@@ -34,6 +34,7 @@ mod plugins;
 mod profiles;
 mod sentence;
 mod sessions;
+mod settings_tool;
 mod status;
 mod telemetry;
 mod ui_show;
@@ -61,5 +62,6 @@ pub use plugins::{
 pub use profiles::{ProfileError, ProfileManager};
 pub use sentence::SentenceSplitter;
 pub use sessions::SessionManager;
+pub use settings_tool::{SettingsLink, ShortcutKeys};
 pub use status::StatusBoard;
 pub use telemetry::{TELEMETRY_TICK, Telemetry};

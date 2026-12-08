@@ -294,12 +294,13 @@ impl PermissionGate {
         };
         if answer.is_some_and(|answer| answer.decision == UserDecision::AlwaysAllow) {
             // A call in a protected folder runs this time only: lasting
-            // access is taken off the list in the settings (ADR-0028).
+            // access is taken off the list in the settings (ADR-0028). A
+            // sensitive setting is asked each time too (JAR-192).
             let allowed: Vec<&ToolCall> = calls
                 .iter()
                 .filter(|call| {
                     call.needs_validation
-                        && call.reason != Some(PermissionReason::ProtectedFolder)
+                        && !call.reason.is_some_and(PermissionReason::this_time_only)
                         && !refused(&call.call)
                 })
                 .map(|call| &call.call)

@@ -7,19 +7,22 @@
 use std::path::Path;
 
 use jarvis_protocol::{
-    CORE_PLUGIN, Decision, PermissionReason, PlannedCall, ToolCall, ToolPolicy, ValidationMode,
+    Decision, PermissionReason, PlannedCall, ToolCall, ToolPolicy, ValidationMode,
 };
 use serde_json::Value;
 
 use super::ports::PathResolver;
 use super::rules::Rules;
+use crate::settings_tool;
 
 mod folders;
+mod policy;
 mod shown;
 mod summary;
 
 use folders::Place;
 pub(super) use folders::{FolderKey, Folders};
+pub(super) use policy::{core_policy, is_core, unknown_policy};
 use shown::shown;
 use summary::fill;
 
@@ -36,31 +39,6 @@ pub(super) enum Assessed {
         /// Why, for the model.
         reason: String,
     },
-}
-
-/// The policy of the core's own tools: they only read or show.
-pub(super) fn core_policy(tool: &str) -> ToolPolicy {
-    ToolPolicy {
-        name: tool.to_owned(),
-        confirm: None,
-        confirm_when: None,
-        read_only: true,
-        summary: None,
-        paths: Vec::new(),
-        always_allow_by: None,
-        untrusted_output: false,
-    }
-}
-
-/// The policy of a plugin tool its manifest does not describe: it may change
-/// something, has no reason to confirm, and its result is taken for text
-/// from outside (ADR-0030): what it returns is not known.
-pub(super) fn unknown_policy(tool: &str) -> ToolPolicy {
-    ToolPolicy {
-        read_only: false,
-        untrusted_output: true,
-        ..core_policy(tool)
-    }
 }
 
 /// Assesses `call` under `policy`, the validation `mode`, the `rules` and
@@ -113,17 +91,29 @@ pub(super) fn assess(
         }
     }
 
+    // A setting the model may not change, or a value that is not one, is
+    // refused with no question: no « oui » can widen what the model may do
+    // (JAR-192).
+    let sensitive = match settings_tool::needs_card(&call) {
+        Ok(sensitive) => sensitive,
+        Err(reason) => return refused(call, reason),
+    };
+
     let effect = rules.effect(&call, policy);
     if effect == Some(Decision::Deny) {
         return refused(call, "a permission rule refuses it".to_owned());
     }
-    // A protected folder is asked in every mode, whatever a rule allows.
+    // A protected folder or a sensitive setting is asked in every mode,
+    // whatever a rule allows.
     let reason = if in_protected {
         Some(PermissionReason::ProtectedFolder)
+    } else if sensitive {
+        Some(PermissionReason::SensitiveSetting)
     } else {
         confirm_reason(&call, policy)
     };
     let needs_validation = in_protected
+        || sensitive
         || effect != Some(Decision::Allow)
             && match mode {
                 ValidationMode::Off => false,
@@ -174,11 +164,6 @@ fn confirm_reason(call: &ToolCall, policy: &ToolPolicy) -> Option<PermissionReas
         Some(_) => true,
     };
     present.then_some(reason)
-}
-
-/// Whether `call` is one of the core's own tools.
-pub(super) fn is_core(call: &ToolCall) -> bool {
-    call.plugin_id.as_str() == CORE_PLUGIN
 }
 
 #[cfg(test)]

@@ -16,6 +16,7 @@ use tokio_util::sync::CancellationToken;
 use tracing::Instrument;
 
 use crate::memory::Memory;
+use crate::settings_tool::SettingsLink;
 
 mod builtin_only;
 mod calls;
@@ -64,8 +65,17 @@ impl AgentLoop {
                 gate,
                 skills: Arc::new(RwLock::new(skills::Skills::default())),
                 memory: None,
+                settings: SettingsLink::default(),
             },
         }
+    }
+
+    /// The same loop, giving the model `settings.get` and `settings.set`
+    /// once `link` is bound to what answers them (JAR-192).
+    #[must_use]
+    pub fn with_settings_tools(mut self, link: SettingsLink) -> Self {
+        self.parts.settings = link;
+        self
     }
 
     /// The same loop, recalling from `memory` the earlier requests relevant

@@ -2,7 +2,7 @@
 //! engine, relays its events to the [`EventBus`], sends the answer to the
 //! voice, and interrupts a turn on barge-in, « stop » or a new request.
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock, Weak};
 use std::time::Instant;
 
 use jarvis_protocol::{
@@ -18,7 +18,9 @@ use crate::events::EventBus;
 use crate::listen::{ListenController, ListenTimeouts};
 use crate::memory::Memory;
 use crate::sessions::SessionManager;
+use crate::settings_tool::ShortcutKeys;
 
+mod assistant_settings;
 mod commands;
 mod config;
 mod confirmation;
@@ -76,6 +78,8 @@ pub struct Orchestrator {
     settings_write: Arc<tokio::sync::Mutex<()>>,
     /// The records spoken commands started, waited for at the end.
     records: TaskTracker,
+    /// The global shortcuts, which the shell owns, for `settings.set`.
+    shortcut_keys: OnceLock<Weak<dyn ShortcutKeys>>,
     /// Held by `history.resume` and `history.delete` from their check to
     /// their change: a session deleted while it is resumed would be opened
     /// again, and its next turn would record it back. Turns never take it.
@@ -127,6 +131,7 @@ impl Orchestrator {
             hush: Mutex::new(CancellationToken::new()),
             settings_write: Arc::default(),
             records: TaskTracker::new(),
+            shortcut_keys: OnceLock::new(),
             history_change: tokio::sync::Mutex::new(()),
         }
     }
