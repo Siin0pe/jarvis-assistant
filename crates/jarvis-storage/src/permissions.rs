@@ -49,8 +49,14 @@ impl PermissionStore for ConfigPermissions {
             // A rule typed by hand that the start would refuse is kept for
             // the user to fix, not silently written over (JAR-197).
             for rule in &read.rules {
-                rule.check(None)
-                    .map_err(|err| StoreError::Write(format!("{}: {err}", self.path.display())))?;
+                let refused =
+                    |why: String| StoreError::Write(format!("{}: {why}", self.path.display()));
+                rule.check(None).map_err(|err| refused(err.to_string()))?;
+                // The gate refuses an invalid glob at start too.
+                if let Some(pattern) = &rule.pattern {
+                    globset::Glob::new(pattern)
+                        .map_err(|err| refused(format!("rule for {}: {err}", rule.tool)))?;
+                }
             }
         }
         let mut document: DocumentMut = text.unwrap_or_default().parse().map_err(toml_error)?;
@@ -168,17 +174,27 @@ mod tests {
 
     #[test]
     fn a_rule_typed_by_hand_that_cannot_match_is_kept_not_written_over() {
-        let temp = tempfile::tempdir().unwrap();
-        let path = temp.path().join("permissions.toml");
-        let store = ConfigPermissions::new(&path);
-        store.save(&settings(1)).unwrap();
-        let typed = std::fs::read_to_string(&path)
-            .unwrap()
-            .replace("\"/path\"", "\"path\"");
-        std::fs::write(&path, &typed).unwrap();
-        let err = store.save(&settings(2)).unwrap_err();
-        assert!(err.to_string().contains("files.delete"), "{err}");
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), typed);
+        // The second rule of the file: each one is checked.
+        for (from, to) in [("\"/to\"", "\"to\""), ("*@exemple.fr", "[unclosed")] {
+            let temp = tempfile::tempdir().unwrap();
+            let path = temp.path().join("permissions.toml");
+            let store = ConfigPermissions::new(&path);
+            let mut two = settings(1);
+            two.rules.push(PermissionRule {
+                tool: "mail.send".to_owned(),
+                argument: Some("/to".to_owned()),
+                pattern: Some("*@exemple.fr".to_owned()),
+                effect: Decision::Deny,
+            });
+            store.save(&two).unwrap();
+            let saved = std::fs::read_to_string(&path).unwrap();
+            let typed = saved.replace(from, to);
+            assert_ne!(typed, saved);
+            std::fs::write(&path, &typed).unwrap();
+            let err = store.save(&settings(2)).unwrap_err();
+            assert!(err.to_string().contains("mail.send"), "{err}");
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), typed);
+        }
     }
 
     #[test]

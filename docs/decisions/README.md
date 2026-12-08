@@ -61,6 +61,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0053](ADR-0053-undescribed-tools-refused.md) | A plugin tool no manifest describes never runs: refused with no question, in every mode and whatever a rule says | Proposed |
 | [0054](ADR-0054-parents-of-guarded-folders.md) | For a tool that is not read-only, a folder that holds the data folder or a forbidden one is refused, and one that holds a protected folder is asked | Proposed |
 | [0055](ADR-0055-listening-settings-asked.md) | Listening delays, echo cancellation and the stop shortcut are asked on a card when the model changes them; the model's delays are capped | Accepted |
+| [0056](ADR-0056-rules-allow-or-deny.md) | A permission rule allows or denies: an `ask` rule, which changed nothing, is refused | Proposed |
 
 ## Template
 

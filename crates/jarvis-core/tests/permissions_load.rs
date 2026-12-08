@@ -20,13 +20,25 @@ use jarvis_core::{EventBus, PathResolver, PermissionGate};
 use jarvis_protocol::{Decision, PermissionRule, PermissionSettings, ValidationMode};
 use support::{DATA, Paths, Saved, settings};
 
+/// A rule on the whole `tool`.
+fn rule(tool: &str, effect: Decision) -> PermissionRule {
+    PermissionRule {
+        tool: tool.to_owned(),
+        argument: None,
+        pattern: None,
+        effect,
+    }
+}
+
 fn load(argument: Option<&str>, pattern: Option<&str>) -> std::io::Result<PermissionGate> {
-    let rule = PermissionRule {
-        tool: "files.delete".to_owned(),
+    load_rule(PermissionRule {
         argument: argument.map(str::to_owned),
         pattern: pattern.map(str::to_owned),
-        effect: Decision::Deny,
-    };
+        ..rule("files.delete", Decision::Deny)
+    })
+}
+
+fn load_rule(rule: PermissionRule) -> std::io::Result<PermissionGate> {
     PermissionGate::new(
         EventBus::new(),
         Arc::new(Paths),
@@ -73,6 +85,25 @@ fn an_argument_without_a_pattern_is_refused() {
 fn a_blank_pattern_is_refused() {
     refused(Some("/path"), Some(""));
     refused(Some("/path"), Some("  "));
+}
+
+#[test]
+fn a_rule_naming_no_tool_is_refused() {
+    for tool in ["", "  ", " files.delete", "files.delete "] {
+        let err = load_rule(rule(tool, Decision::Deny))
+            .map(|_| ())
+            .expect_err("a rule no call matches was loaded");
+        assert!(err.to_string().contains("tool's name"), "{tool:?}: {err}");
+    }
+}
+
+#[test]
+fn an_ask_rule_is_refused() {
+    // It would ask nothing the validation mode does not already ask.
+    let err = load_rule(rule("files.delete", Decision::Ask))
+        .map(|_| ())
+        .expect_err("a rule that changes nothing was loaded");
+    assert!(err.to_string().contains("cannot ask"), "{err}");
 }
 
 #[test]

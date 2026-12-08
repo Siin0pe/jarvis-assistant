@@ -11,6 +11,8 @@ publish.workspace = true
 [dependencies]
 jarvis-protocol.workspace = true
 dirs.workspace = true
+# A rule typed by hand with an invalid glob is not written over.
+globset.workspace = true
 keyring-core.workspace = true
 parking_lot.workspace = true
 rolling-file.workspace = true

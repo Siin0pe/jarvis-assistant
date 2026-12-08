@@ -2914,6 +2914,7 @@ dependencies = [
  "apple-native-keyring-store",
  "dbus-secret-service-keyring-store",
  "dirs 7.0.0",
+ "globset",
  "jarvis-protocol",
  "keyring-core",
  "parking_lot",
