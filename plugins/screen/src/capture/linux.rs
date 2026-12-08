@@ -1,4 +1,4 @@
-//! Linux screen capture, a follow-up (JAR-25): the X11 grab and the PipeWire
+//! Linux screen capture, a follow-up (JAR-25): the X11 grab and the `PipeWire`
 //! portal are not implemented yet, and the tool says so instead of guessing.
 
 use super::ports::Capturer;

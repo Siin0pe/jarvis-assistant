@@ -1,4 +1,4 @@
-//! macOS screen capture, a follow-up (JAR-25): ScreenCaptureKit and its
+//! macOS screen capture, a follow-up (JAR-25): `ScreenCaptureKit` and its
 //! permission are not implemented yet, and the tool says so instead of
 //! guessing.
 
