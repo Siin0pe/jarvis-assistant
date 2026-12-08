@@ -95,7 +95,7 @@ impl AudioOutput for LateOutput {
 }
 
 #[test]
-fn a_playback_thread_late_after_tts_started_still_stops_in_sound() {
+fn a_playback_thread_late_after_tts_started_still_stops_in_the_sentence() {
     // The first sentence reaches the device 500 ms after `tts.started`,
     // past the stop's 200 ms: timed from `tts.started`, the stop fell
     // before any sound (macOS CI). Timed from the device, it falls in
