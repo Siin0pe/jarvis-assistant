@@ -27,13 +27,10 @@ const NO: [&str; 6] = ["non", "nan", "no", "nope", "nah", "nono"];
 /// Spellings of « stop »: the imperative of « stopper » too.
 const STOP: [&str; 3] = ["stop", "stoppe", "stopp"];
 
-/// French ways of saying it that count in a text read whole, never in the
-/// one word the echo filter reads: Jarvis says « arrêt » too (JAR-165).
-const STOP_FR: [&str; 4] = ["arrête", "arrêtez", "arrêtes", "arrêt"];
-
-/// What the recognizer writes for a clipped « stop » (« Top arrêt »): a stop
-/// only beside a real one, since « top » alone means « great » (JAR-165).
-const CLIPPED_STOP: &str = "top";
+/// The French way of saying it that counts in a text read whole, never in
+/// the one word the echo filter reads (JAR-165). The imperative only: Jarvis
+/// says « arrêt » too.
+const STOP_FR: &str = "arrête";
 
 /// A short answer said alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -68,13 +65,8 @@ impl ShortAnswer {
     /// The answer of a text already cut into words by [`normalize_words`].
     fn of_words(words: &[String]) -> Option<Self> {
         let mut answer = None;
-        let mut clipped = false;
         for word in words {
-            if word == CLIPPED_STOP {
-                clipped = true;
-                continue;
-            }
-            let this = if STOP_FR.contains(&word.as_str()) {
+            let this = if word == STOP_FR {
                 Self::Stop
             } else {
                 Self::of_word(word)?
@@ -84,7 +76,7 @@ impl ShortAnswer {
             }
             answer = Some(this);
         }
-        answer.filter(|&answer| !clipped || answer == Self::Stop)
+        answer
     }
 
     /// The answer one word, cut as [`normalize_words`] cuts, says.
@@ -110,6 +102,19 @@ impl ShortAnswer {
             (Self::No, Lang::Fr) => "non",
             (Self::No, Lang::En) => "no",
             (Self::Stop, _) => "stop",
+        }
+    }
+
+    /// The word `voice.final` carries for this answer, read from `text`:
+    /// [`word`](Self::word), but a stop said only as « arrête » stays that
+    /// word. The echo filter takes « stop » for the user's whatever Jarvis
+    /// says; « arrête » it drops when Jarvis has just said it (JAR-165).
+    #[must_use]
+    pub(crate) fn word_heard(self, text: &str, lang: Lang) -> &'static str {
+        if self == Self::Stop && normalize_words(text, lang).iter().all(|w| w == STOP_FR) {
+            STOP_FR
+        } else {
+            self.word(lang)
         }
     }
 
@@ -142,44 +147,36 @@ mod tests {
         }
     }
 
-    /// JAR-165: « Stop, arrête. » over Jarvis is what the recognizer writes
-    /// « Arrête, arrête » or « Top arrêt ».
+    /// JAR-165: the recognizer writes « Arrête, arrête » for a « Stop,
+    /// arrête. » said over Jarvis.
     #[test]
-    fn a_take_that_says_to_stop_in_french_is_a_stop() {
-        for text in [
-            "Arrête !",
-            "Arrêtez.",
-            "Arrête, arrête",
-            "Stop, arrête.",
-            "Top arrêt",
-            "Top, arrête, top arrêt",
-        ] {
+    fn a_take_that_says_arrete_is_a_stop() {
+        for text in ["Arrête !", "Arrête, arrête", "Stop, arrête."] {
             assert_eq!(
                 ShortAnswer::read(text, Lang::Fr),
                 Some(ShortAnswer::Stop),
                 "{text}"
             );
         }
-    }
-
-    #[test]
-    fn top_alone_or_a_longer_phrase_is_no_stop() {
-        for text in [
-            "Top !",
-            "Top top",
-            "Arrête la musique.",
-            "Top oui",
-            "Non, arrête",
-        ] {
+        for text in ["Arrêt.", "Arrête la musique.", "Non, arrête", "Top !"] {
             assert_eq!(ShortAnswer::read(text, Lang::Fr), None, "{text}");
         }
     }
 
-    /// The echo filter reads one word of what it heard, and Jarvis says
-    /// « arrêt » too: those forms count in a take only.
     #[test]
-    fn the_french_forms_are_not_words_of_the_echo_filter() {
-        for word in ["arrête", "arrete", "arrêt", "arret", "top"] {
+    fn a_stop_said_only_as_arrete_stays_that_word() {
+        let word = |text| ShortAnswer::Stop.word_heard(text, Lang::Fr);
+        assert_eq!(word("Arrête, arrête"), "arrête");
+        assert_eq!(word("Stop, arrête."), "stop");
+        assert_eq!(word("Stoppe !"), "stop");
+        assert_eq!(ShortAnswer::Yes.word_heard("Ouais", Lang::Fr), "oui");
+    }
+
+    /// The echo filter reads one word of what it heard: « arrête » is not an
+    /// answer there, so it is echo when Jarvis said it.
+    #[test]
+    fn arrete_is_not_a_word_of_the_echo_filter() {
+        for word in ["arrête", "arrete"] {
             assert_eq!(ShortAnswer::of_word(word), None, "{word}");
         }
     }

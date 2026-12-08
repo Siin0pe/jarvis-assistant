@@ -101,8 +101,10 @@ impl ShortTake {
 /// a short word's first try is 3 chunks of the model. His echo gives the
 /// stream text a moment later, which ends the utterance and drops a take
 /// still under way, and at a piece per block the « stop » came after the end
-/// of the answer (JAR-165). No more at once: the microphone's ring holds
-/// 4 s meanwhile.
+/// of the answer (JAR-165). The microphone's ring holds 4 s meanwhile: a
+/// take longer than a short word, or a loaded machine, can pass that and
+/// lose audio. A « oui » or « non » decoded while the voice ends is read as
+/// said over it, and does not count.
 const SPEAKING_PIECES: usize = 3;
 
 /// The short answer `transcript` says, if that answer counts while the
@@ -129,6 +131,8 @@ pub(super) struct ShortRecovery {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Recovered {
     pub(super) answer: ShortAnswer,
+    /// The word its `voice.final` carries ([`ShortAnswer::word_heard`]).
+    pub(super) word: &'static str,
     pub(super) speech_end: u64,
 }
 
@@ -220,9 +224,15 @@ impl ShortRecovery {
             }
         };
         self.speech_end = None;
-        Ok(heard
-            .and_then(|heard| short_answer(&heard, lang, self.voice))
-            .map(|answer| Recovered { answer, speech_end }))
+        Ok(heard.and_then(|heard| {
+            let answer = short_answer(&heard, lang, self.voice)?;
+            let word = answer.word_heard(&heard.text, heard.lang.unwrap_or(lang));
+            Some(Recovered {
+                answer,
+                word,
+                speech_end,
+            })
+        }))
     }
 }
 
@@ -409,6 +419,7 @@ mod tests {
             recovery.step(&mut stt, Lang::Fr).unwrap(),
             Some(Recovered {
                 answer: ShortAnswer::Stop,
+                word: "stop",
                 speech_end: position(700),
             })
         );
@@ -448,6 +459,7 @@ mod tests {
             recovery.step(&mut stt, Lang::Fr).unwrap(),
             Some(Recovered {
                 answer: ShortAnswer::Yes,
+                word: "oui",
                 speech_end: position(700),
             })
         );

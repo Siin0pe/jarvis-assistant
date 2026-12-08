@@ -15,6 +15,9 @@
 //! cargo nextest run -p jarvis-shell --test voice_chain --run-ignored only <test>
 //! ```
 //!
+//! `JARVIS_TEST_VOICE_FR_ID` (optional) picks a French voice of
+//! `models.lock`, on a machine too slow for the default one (JAR-165).
+//!
 //! The delays are measured on the room's clocks: the end of a clip is its
 //! last sample captured, a first sound and a cut are the loudspeaker's
 //! periods. Nothing is judged against the spec's numbers: the reference

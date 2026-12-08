@@ -90,6 +90,15 @@ fn a_longer_take_goes_on_a_piece_per_block_after_three() {
     assert_eq!(endpointer.engine().short_steps(), 6);
 }
 
+/// So the echo filter can drop it when Jarvis has just said it.
+#[test]
+fn a_recovered_arrete_stays_arrete_in_its_final() {
+    let mut endpointer = endpointer(silent_engine(&["Arrête, arrête"]), Lang::Fr);
+    endpointer.recover_short_answers(Some(JarvisVoice::Speaking));
+    let finals = run_word(&mut endpointer, 3_000, OUI, &oui_events());
+    assert_eq!(finals, [(2_350, fin("arrête", Lang::Fr, 1_300))]);
+}
+
 #[test]
 fn short_answers_are_not_recovered_unless_asked() {
     let mut endpointer = endpointer(silent_engine(&["oui"]), Lang::Fr);
