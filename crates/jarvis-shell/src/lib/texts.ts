@@ -71,7 +71,7 @@ export const texts = {
     speed: "Débit",
     firstToken: "Premier token",
     context: "Contexte",
-    units: { gigabytes: "Go", tokensPerSecond: "tk/s", percent: "%", seconds: "s" },
+    units: { gigabytes: "Go", tokensPerSecond: "tk/s", percent: "%" },
   },
   bridge: {
     /** Shown when the core's event feed does not open, before its reason. */

@@ -201,8 +201,8 @@ pub enum Event {
         /// Generation speed in tokens per second: of the answer being
         /// written, else of the last answer.
         tokens_per_second: Option<f32>,
-        /// First token of the last turn's answer, in milliseconds from the
-        /// turn's start.
+        /// First token of the last answer that wrote one, in milliseconds
+        /// from its turn's start.
         last_first_token_ms: Option<u32>,
         /// First word heard on the last turn, in milliseconds.
         last_first_word_ms: Option<u32>,

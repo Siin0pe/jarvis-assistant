@@ -274,6 +274,9 @@ async fn a_chunk_timed_while_writing_gives_the_live_speed() {
         // llama-server's first token: it has no speed yet.
         timed("Il", 0.0),
         timed(" pleut", 31.5),
+        // The same whole number: nothing new to show.
+        timed(" fort", 31.8),
+        timed(" ici", 33.0),
         finish("stop"),
         json!({
             "choices": [],
@@ -285,14 +288,17 @@ async fn a_chunk_timed_while_writing_gives_the_live_speed() {
     let events = collect(&endpoint, &request()).await.unwrap();
 
     assert_eq!(
-        events[..3],
+        events[..6],
         [
             ChatEvent::Text("Il".into()),
             ChatEvent::Text(" pleut".into()),
             ChatEvent::Speed(31.5),
+            ChatEvent::Text(" fort".into()),
+            ChatEvent::Text(" ici".into()),
+            ChatEvent::Speed(33.0),
         ]
     );
-    assert_eq!(events.len(), 4, "the final speed is in `Finished` only");
+    assert_eq!(events.len(), 7, "the final speed is in `Finished` only");
     let usage = finished(&events).usage.unwrap();
     assert_eq!(usage.tokens_per_second, Some(30.0));
 }

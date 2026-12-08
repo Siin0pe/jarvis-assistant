@@ -208,6 +208,10 @@ async fn a_tick_reads_each_value_where_it_is_measured() {
     f.telemetry.try_handle(shown()).await.unwrap();
     run_for(Duration::from_millis(10)).await;
     let seen = published(&mut f.events);
+    // Read on the real clock (`Instant`): its value is checked by
+    // `the_first_token_is_known_while_the_answer_is_written`.
+    let first_token = f.orchestrator.measures().first_token_ms;
+    assert!(first_token.is_some());
     assert_eq!(
         ticks(&seen),
         [&Event::TelemetryTick {
@@ -216,7 +220,7 @@ async fn a_tick_reads_each_value_where_it_is_measured() {
             gpu_percent: Some(37.5),
             cpu_percent: None,
             tokens_per_second: Some(18.5),
-            last_first_token_ms: Some(0),
+            last_first_token_ms: first_token,
             last_first_word_ms: Some(700),
             context_used_tokens: 1_234,
             context_max_tokens: 32_768,
@@ -275,6 +279,24 @@ async fn the_speed_follows_the_answer_being_written() {
     });
     until_ended(&mut f.events, &turn).await;
     assert_eq!(f.orchestrator.measures().tokens_per_second, Some(30.0));
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_first_token_is_known_while_the_answer_is_written() {
+    let f = feed(Arc::new(NoGpu));
+    f.orchestrator.submit(ask("et demain ?")).await;
+    // `first_token_ms` runs on `Instant`, which no paused clock moves.
+    std::thread::sleep(Duration::from_millis(30));
+    f.engine.send(EngineEvent::TextDelta("Demain".into()));
+    eventually(|| f.orchestrator.measures().first_token_ms.is_some()).await;
+    let first = f.orchestrator.measures().first_token_ms.unwrap();
+    assert!((30..10_000).contains(&first), "{first} ms");
+    // Later text does not move it.
+    std::thread::sleep(Duration::from_millis(30));
+    f.engine.send(EngineEvent::TextDelta(" aussi.".into()));
+    f.engine.send(EngineEvent::Speed(12.0));
+    eventually(|| f.orchestrator.measures().tokens_per_second.is_some()).await;
+    assert_eq!(f.orchestrator.measures().first_token_ms, Some(first));
 }
 
 #[tokio::test(start_paused = true)]

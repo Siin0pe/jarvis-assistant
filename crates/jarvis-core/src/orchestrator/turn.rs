@@ -388,11 +388,11 @@ impl TurnLog {
         // the bus's `seq` together (`Orchestrator::session_at`) sees both or
         // neither.
         let mut shared = self.shared.lock();
-        first_token_ms.get_or_insert_with(|| {
+        if first_token_ms.is_none() {
             let elapsed = self.elapsed_ms();
+            *first_token_ms = Some(elapsed);
             shared.first_token(elapsed);
-            elapsed
-        });
+        }
         shared.append(&self.turn_id, &text);
         self.publish(Event::TurnDelta { text });
     }

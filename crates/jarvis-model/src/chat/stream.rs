@@ -28,6 +28,8 @@ pub struct ChatStream {
     reason: Option<FinishReason>,
     usage: Option<Usage>,
     timings: Option<Timings>,
+    /// The last live speed given, in whole tokens per second.
+    shown_speed: Option<f32>,
     finished: bool,
 }
 
@@ -63,6 +65,7 @@ impl ChatStream {
             reason: None,
             usage: None,
             timings: None,
+            shown_speed: None,
             finished: false,
         }
     }
@@ -137,7 +140,14 @@ impl ChatStream {
                 self.reason = Some(finish_reason(&reason));
             }
         }
-        self.ready.extend(live.map(ChatEvent::Speed));
+        // Only when the whole number the HUD shows changes: an event per
+        // token would take half the room of the turn's bounded queue.
+        if let Some(speed) = live
+            && self.shown_speed != Some(speed.round())
+        {
+            self.shown_speed = Some(speed.round());
+            self.ready.push_back(ChatEvent::Speed(speed));
+        }
         Ok(())
     }
 

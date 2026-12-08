@@ -29,10 +29,9 @@
       <dd><Sparkline path={curves[name]} /></dd>
     </div>
   {/each}
-  <span class="break" aria-hidden="true"></span>
-  <div><dt>{texts.telemetry.memory}</dt><dd class="figure">{shown.memory}</dd></div>
-  <div><dt>{texts.telemetry.firstToken}</dt><dd class="figure">{shown.firstToken}</dd></div>
-  <div><dt>{texts.telemetry.context}</dt><dd class="figure">{shown.context}</dd></div>
+  <div class="more"><dt>{texts.telemetry.memory}</dt><dd class="figure">{shown.memory}</dd></div>
+  <div class="more"><dt>{texts.telemetry.firstToken}</dt><dd class="figure">{shown.firstToken}</dd></div>
+  <div class="more"><dt>{texts.telemetry.context}</dt><dd class="figure">{shown.context}</dd></div>
 </dl>
 
 <style>
@@ -52,11 +51,17 @@
     white-space: nowrap;
   }
 
-  /* The curves on the first line, the other figures under them. */
-  .break {
+  /* The curves on the first line, the other figures under them: a
+     full-width empty line sorted between the two. */
+  .telemetry::after {
+    content: "";
+    order: 1;
     flex-basis: 100%;
-    height: 0;
     margin-top: calc(-1 * var(--space-4));
+  }
+
+  .more {
+    order: 2;
   }
 
   dd {

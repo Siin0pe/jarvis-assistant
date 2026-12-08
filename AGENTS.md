@@ -243,6 +243,7 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 | HUD animation | ≤ 30 fps, frozen when hidden | §6.5 |
 | Telemetry tick | every 1 s, only while the HUD is visible | §6.7 |
 | Indicators' curves (CPU, GPU, tokens per second) | the ticks of the last 60 s | JAR-195 |
+| A hole in an indicator's curve | two ticks more than 2 s apart are not joined (`HOLE_MS`) | JAR-195, **proposed**: twice the tick, so one late tick still joins; to be confirmed by the human |
 | Log rotation | 10 MB, JSON Lines, 5 files kept (the one being written included) | §6.6; files kept decided by the user, 2026-12-04 |
 | Test time limit (nextest) | 30 s per test, then killed; 150 s for the ignored real llama-server test (ADR-0013's 120 s start + 30 s); 90 s for the ignored real recognition tests, JAR-96 (the model's load, 17.5 s under load, plus the decoding of up to four replayed files) | decided by the user, 2026-12-04; exceptions JAR-72 and JAR-96 (decided 2026-12-06) |
 | Secret Service connection (Linux) | 5 s, then an error | decided by the user, 2026-12-04 (JAR-63) |

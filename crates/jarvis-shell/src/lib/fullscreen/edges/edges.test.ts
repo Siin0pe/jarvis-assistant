@@ -86,7 +86,7 @@ describe("sparkPath", () => {
 
   it("puts the newest reading at the right, 100 % at the top", () => {
     const history = [reading(0, 0), reading(1_000, 100)];
-    expect(sparkPath(history, cpu, 100)).toBe("M47.2 13.5h0L48.0 0.5");
+    expect(sparkPath(history, cpu, 100)).toBe("M46.7 13.5h0L47.5 0.5");
   });
 
   it("breaks the line on an unknown value and on a missing tick", () => {

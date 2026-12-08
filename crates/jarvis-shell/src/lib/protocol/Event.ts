@@ -132,8 +132,8 @@ cpuPercent: number | null,
  */
 tokensPerSecond: number | null, 
 /**
- * First token of the last turn's answer, in milliseconds from the
- * turn's start.
+ * First token of the last answer that wrote one, in milliseconds
+ * from its turn's start.
  */
 lastFirstTokenMs: number | null, 
 /**

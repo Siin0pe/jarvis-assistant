@@ -6,6 +6,7 @@
 import type { Lang } from "../../protocol/Lang";
 import { HISTORY_MS, type Reading, type Telemetry } from "../../stores/hud";
 import { texts } from "../../texts";
+import { seconds } from "../seconds";
 
 /** Shown for a value the core did not give. */
 export const UNKNOWN = "—";
@@ -58,11 +59,10 @@ export function formatTelemetry(tick: Telemetry | null, lang: Lang): TelemetryTe
   const used = gib(tick.vramUsedMib);
   const total = gib(tick.vramTotalMib);
   const percent = (value: number | null) => withUnit(known(value, whole), units.percent);
-  const firstToken = tick.lastFirstTokenMs === null ? null : tick.lastFirstTokenMs / 1000;
   return {
     cpu: percent(tick.cpuPercent),
     gpu: percent(tick.gpuPercent),
-    firstToken: withUnit(known(firstToken, decimal), units.seconds),
+    firstToken: tick.lastFirstTokenMs === null ? UNKNOWN : seconds(tick.lastFirstTokenMs),
     memory: used === UNKNOWN && total === UNKNOWN ? UNKNOWN : `${used} / ${total} ${units.gigabytes}`,
     speed: withUnit(known(tick.tokensPerSecond, whole), units.tokensPerSecond),
     context: `${known(tick.contextUsedTokens, whole)} / ${known(tick.contextMaxTokens, whole)}`,
@@ -91,8 +91,8 @@ export function sparkPath(history: readonly Reading[], value: (reading: Reading)
       previous = null;
       continue;
     }
-    const x = SPARK.width * (1 - (now - reading.atMs) / HISTORY_MS);
     // Half a pixel in from each edge, so the stroke is not cut there.
+    const x = 0.5 + (SPARK.width - 1) * (1 - (now - reading.atMs) / HISTORY_MS);
     const y = SPARK.height - 0.5 - (SPARK.height - 1) * Math.min(Math.max(read / top, 0), 1);
     const point = `${x.toFixed(1)} ${y.toFixed(1)}`;
     const joined = previous !== null && reading.atMs - previous <= HOLE_MS;

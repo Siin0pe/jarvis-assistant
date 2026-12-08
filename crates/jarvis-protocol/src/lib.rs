@@ -30,7 +30,7 @@
 
 pub mod chat;
 pub mod command;
-mod cpu;
+pub mod cpu;
 pub mod event;
 pub mod feed;
 pub mod gpu;
