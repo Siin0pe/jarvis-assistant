@@ -36,7 +36,7 @@ export class Navigator {
     this.screen = screen;
   }
 
-  /** Hides the main window for the orb (« Réduire », Escape). */
+  /** Hides the main window for the orb (Escape, the tray and the orb's menu). */
   reduce(): Promise<void> {
     return this.#switch(() => this.windows.reduce());
   }

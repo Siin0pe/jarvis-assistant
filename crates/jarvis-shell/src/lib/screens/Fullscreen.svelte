@@ -1,12 +1,12 @@
 <script lang="ts">
-  // The full screen (JAR-136): the header with the clock and the model's
-  // state, the function chips, and the telemetry with the keyboard hints
-  // (JAR-145). At the bottom, the request and the answer word by word, the
-  // keyboard entry and « Arrêter » (JAR-143). The approval card (JAR-147)
-  // waits at the bottom right, as near the orb. Behind them, the central core
-  // and its panels (JAR-142, JAR-144), fed by the same store in the app as in
-  // the demo (JAR-180). The core's notices (JAR-148) pile up at the top
-  // right, with their buttons.
+  // The full screen (JAR-136): the header with the clock, the model's state
+  // and the corner actions, the function chips, and the telemetry with the
+  // keyboard hints (JAR-145, JAR-194). At the bottom, the request and the
+  // answer word by word, the keyboard entry and « Arrêter » (JAR-143). The
+  // approval card (JAR-147) waits at the bottom right, as near the orb.
+  // Behind them, the central core and its panels (JAR-142, JAR-144), fed by
+  // the same store in the app as in the demo (JAR-180). The core's notices
+  // (JAR-148) pile up at the top right, with their buttons.
   import { type Snippet, untrack } from "svelte";
   import Approval from "../approval/Approval.svelte";
   import { send as coreSend, type Send } from "../bridge/send";
@@ -104,7 +104,8 @@
     model={hud?.model ?? null}
     reachingOut={online}
     {wallClock}
-    onreduce={() => nav.reduce()}
+    onsettings={() => nav.open({ name: "settings", section: DEFAULT_SECTION })}
+    onhistory={() => nav.open({ name: "history" })}
   />
 
   {#if children !== undefined}
@@ -117,8 +118,6 @@
         {chips}
         {active}
         onfunction={() => nav.open({ name: "settings", section: "functions" })}
-        onsettings={() => nav.open({ name: "settings", section: DEFAULT_SECTION })}
-        onhistory={() => nav.open({ name: "history" })}
       />
     </div>
     {#if store !== null}

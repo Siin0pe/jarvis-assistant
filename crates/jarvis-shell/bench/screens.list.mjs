@@ -224,7 +224,7 @@ export default [
   },
   {
     name: "edges-bare",
-    title: "Plein écran sans plugins : « Réglages » seul (?demo=edges_bare)",
+    title: "Plein écran sans plugins : aucune puce, les deux icônes du coin (?demo=edges_bare)",
     demo: "edges_bare",
     t: 1500,
     mockup: FULL_BOARD,

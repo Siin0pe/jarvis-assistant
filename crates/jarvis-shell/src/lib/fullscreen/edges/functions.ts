@@ -1,7 +1,7 @@
 // The full screen's function chips and what its tagline says (JAR-145).
 // The chips come from the plugins the core lists (`plugin.list`, JAR-7):
-// none is made up here. Until the core lists plugins, the screen shows
-// « Réglages » alone.
+// none is made up here. A core that lists no plugin gives no chip; the
+// settings and the history are icons in the header's corner (JAR-194).
 
 import type { Send } from "../../bridge/send";
 import type { PluginId } from "../../protocol/PluginId";
@@ -74,7 +74,7 @@ export function reachingOut(plugins: PluginInfo[] | null, states: Record<PluginI
  * Asks the core for its plugins. A core with no plugin host yet refuses
  * with `unavailable`: no plugin runs, so none. Any other refusal, or a core
  * out of reach, gives `null`, unknown: the screen then shows no function
- * but « Réglages », and claims nothing about what leaves the computer.
+ * chip, and claims nothing about what leaves the computer.
  */
 export async function loadPlugins(send: Send): Promise<PluginInfo[] | null> {
   try {
