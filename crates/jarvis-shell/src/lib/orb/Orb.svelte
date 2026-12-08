@@ -11,7 +11,6 @@
     advance,
     fade,
     FADE_MS,
-    frameMs,
     followsLevel,
     frameAt,
     LOOK,
@@ -76,8 +75,8 @@
     );
   });
 
-  // Nothing to draw anew: hidden, or neither moving nor fading. Between
-  // frames the loop sleeps on a timer (`runFrames`, ENF-02).
+  // Nothing to draw anew: hidden, or neither moving nor fading. Otherwise
+  // 30 frames a second on the repaints (`runFrames`), at rest too (JAR-226).
   const fading = $derived(fadeFrom !== null);
   $effect(() => {
     if (!visible || (!moves(shown, still) && !fading && (still || !ringing))) return;
@@ -86,7 +85,7 @@
       spin = spin === undefined ? startSpin(t, shown) : advance(spin, t, shown);
       if (fadeFrom !== null && spin.ms - fadeFrom.ms >= FADE_MS) fadeFrom = null;
       now = t;
-    }, frameMs(shown, fading || (ringing && !still)));
+    });
   });
 
   // Reads only the level the state follows, so another level's change

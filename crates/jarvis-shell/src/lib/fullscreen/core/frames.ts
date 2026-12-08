@@ -1,15 +1,16 @@
-// The loop that draws the central core and the orb: one frame every
-// `intervalMs`, never faster than 30 a second (§6.5), none while the window
-// is hidden. Each frame reads the store's clock, never a frame timestamp,
-// so a demo stopped at `&t=` draws the same frame.
+// The loop that draws the central core and the orb: 30 frames a second, the
+// most §6.5 allows, in every state that moves (JAR-226: 10 a second at rest
+// looked choppy), none while the window is hidden. Each frame reads the
+// store's clock, never a frame timestamp, so a demo stopped at `&t=` draws
+// the same frame.
 //
 // Frames are drawn on the screen's repaints (`requestAnimationFrame`), on
 // an even cadence (JAR-193): the next frame is due one interval after the
 // previous one was *due*, not after it was drawn, and it is drawn on the
 // first repaint within half a repaint of that time, so frames never fall
-// two then three repaints apart (stutter). Between two frames far apart (10 a second at rest) the loop sleeps on a timer,
-// and wakes a few repaints early: on a machine without a GPU each wake
-// costs (ENF-02).
+// two then three repaints apart (stutter). Between two frames far apart (a
+// slower `intervalMs`) the loop sleeps on a timer, and wakes a few repaints
+// early: on a machine without a GPU each wake costs (ENF-02).
 
 /** At most 30 frames a second (§6.5). */
 export const FRAME_MS = 1_000 / 30;
@@ -56,11 +57,16 @@ const browserHost: FrameHost = {
 };
 
 /**
- * Calls `draw` at once, then every `intervalMs` (at least {@link FRAME_MS})
- * on the screen's repaints while the window is shown, until the returned
- * function is called or `draw` returns `false` (an animation that has ended).
+ * Calls `draw` at once, then every `intervalMs` (at least {@link FRAME_MS},
+ * the default) on the screen's repaints while the window is shown, until the
+ * returned function is called or `draw` returns `false` (an animation that
+ * has ended).
  */
-export function runFrames(draw: () => boolean | void, intervalMs: number, host: FrameHost = browserHost): () => void {
+export function runFrames(
+  draw: () => boolean | void,
+  intervalMs: number = FRAME_MS,
+  host: FrameHost = browserHost,
+): () => void {
   const interval = Math.max(FRAME_MS, intervalMs);
   let timer: number | null = null;
   let frame: number | null = null;

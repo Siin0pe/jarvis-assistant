@@ -86,6 +86,18 @@ describe("runFrames", () => {
     expect(FRAME_MS).toBeCloseTo(33.3, 1);
   });
 
+  it("draws 30 frames a second by default, on every other repaint of a 60 Hz screen (JAR-226)", () => {
+    const f = fakeHost({ hz: 60, lateMs: 5 });
+    const at: number[] = [];
+    runFrames(() => void at.push(f.host.now()), undefined, f.host);
+    f.advance(10_000);
+    const g = diffs(at.slice(1));
+    expect(at.length).toBeGreaterThanOrEqual(299);
+    expect(at.length).toBeLessThanOrEqual(301);
+    expect(Math.min(...g)).toBeGreaterThanOrEqual(33);
+    expect(Math.max(...g)).toBeLessThanOrEqual(34);
+  });
+
   it("draws at the slower pace asked for", () => {
     const f = fakeHost();
     let drawn = 0;
