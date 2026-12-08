@@ -210,7 +210,9 @@ async fn a_plan_is_said_after_an_answer_left_a_code_block_open() {
     .await;
     // The next step of the loop announces itself: « Je vais … » is Jarvis's
     // own sentence, so the answer's open block must not mute it (JAR-223).
-    turn.announce(plan("Je vais supprimer a.txt.", false)).await;
+    // The marks a quoted value carries are still not read.
+    turn.announce(plan("Je vais supprimer **a.txt**.", false))
+        .await;
     assert_eq!(
         turn.end().await,
         [(turn_id, "Je vais supprimer a.txt.".to_owned(), Lang::Fr,)]

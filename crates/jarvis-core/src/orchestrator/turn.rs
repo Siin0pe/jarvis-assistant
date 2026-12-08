@@ -21,7 +21,7 @@ use tokio::time::Sleep;
 use tokio_util::sync::CancellationToken;
 use tracing::Instrument;
 
-use super::speech::{self, SpeechFilter};
+use super::speech::SpeechFilter;
 use super::state::Shared;
 use super::wait::{self, Due, WaitAnnouncer};
 use crate::clock;
@@ -324,15 +324,15 @@ impl Relay {
         self.say(speech, text).await;
     }
 
-    /// Speaks a sentence of Jarvis's own (a plan's announcement), which
-    /// carries no Markdown: it never goes through the answer's
-    /// [`SpeechFilter`], so a code block the answer opened and never closed
-    /// cannot mute it (JAR-223).
+    /// Speaks a sentence of Jarvis's own (a plan's announcement) through a
+    /// filter of its own: the values it quotes are still read without their
+    /// marks and addresses, and a code block the answer opened and never
+    /// closed cannot mute it (JAR-223).
     async fn speak_own(&self, speech: &mut TurnSpeech, sentence: &str) {
         if !self.can_speak(speech) {
             return;
         }
-        let Some(text) = speech::own_text(sentence) else {
+        let Some(text) = SpeechFilter::default().speakable(sentence) else {
             return;
         };
         self.say(speech, text).await;
