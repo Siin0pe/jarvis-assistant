@@ -3,10 +3,10 @@
 // `&t=` draws the same frame at every run (JAR-133), and a GIF is built one
 // frame at a time. Values from the mockup `Orbe.dc.html` (JAR-146).
 
+import { FRAME_MS } from "../fullscreen/core/frames";
 import type { OrbState } from "./state";
 
-/** At most 30 frames a second (§6.5). */
-export const FRAME_MS = 1_000 / 30;
+export { FRAME_MS };
 
 /**
  * The time between two frames of `state`: at rest everything moves slowly
