@@ -35,6 +35,8 @@ pub(crate) struct Change {
     pub(crate) setting: &'static Setting,
     /// What it becomes.
     pub(crate) value: NewValue,
+    /// The same, as the tools write it.
+    pub(crate) after: Value,
 }
 
 /// The new value, by the path that applies it (the one the HUD uses).
@@ -85,6 +87,7 @@ pub(crate) fn change(arguments: &Value) -> Result<Change, String> {
         ));
     };
     let wrong = |err: serde_json::Error| format!("{key} takes {}: {err}", setting.takes);
+    let after = value.clone();
     let value = match setting.target {
         Target::Core(pointer) => {
             check_core(pointer, &value).map_err(wrong)?;
@@ -97,7 +100,11 @@ pub(crate) fn change(arguments: &Value) -> Result<Change, String> {
             NewValue::Shortcut(action, String::deserialize(&value).map_err(wrong)?)
         }
     };
-    Ok(Change { setting, value })
+    Ok(Change {
+        setting,
+        value,
+        after,
+    })
 }
 
 /// Whether `value` has the type of the field of [`CoreSettings`] at
@@ -120,25 +127,21 @@ pub(crate) fn with_core(
     value: &Value,
 ) -> Result<CoreSettings, serde_json::Error> {
     let mut json = serde_json::to_value(settings)?;
-    match pointer.rsplit_once('/') {
-        Some((parent, field)) => {
-            if let Some(Value::Object(fields)) = json.pointer_mut(parent) {
-                if parent == "/voices" && value.is_null() {
-                    fields.remove(field);
-                } else {
-                    fields.insert(field.to_owned(), value.clone());
-                }
-            }
+    if let Some((parent, field)) = pointer.rsplit_once('/')
+        && let Some(Value::Object(fields)) = json.pointer_mut(parent)
+    {
+        if parent == "/voices" && value.is_null() {
+            fields.remove(field);
+        } else {
+            fields.insert(field.to_owned(), value.clone());
         }
-        None => return Ok(settings.clone()),
     }
     CoreSettings::deserialize(json)
 }
 
 /// Whether `call` is `settings.get` or `settings.set`.
 pub(crate) fn is_settings_tool(call: &ToolCall) -> bool {
-    call.plugin_id.as_str() == CORE_PLUGIN
-        && (call.tool == SETTINGS_GET || call.tool == SETTINGS_SET)
+    is_set(call) || (call.plugin_id.as_str() == CORE_PLUGIN && call.tool == SETTINGS_GET)
 }
 
 /// Whether `call` is the core's `settings.set`.

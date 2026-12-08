@@ -37,20 +37,28 @@ impl Orchestrator {
         }
     }
 
-    /// The value of `setting` in use, as the tools write it.
-    fn value_of(&self, setting: &Setting) -> Value {
-        let settings = self.settings();
+    /// The value of `setting` in use, as the tools write it, read in
+    /// `settings`, the settings in use as JSON.
+    fn value_in(&self, settings: &Value, setting: &Setting) -> Value {
+        let read = |pointer: &str| {
+            // A language with no voice chosen has no entry.
+            settings.pointer(pointer).cloned().unwrap_or(Value::Null)
+        };
         match setting.target {
-            Target::Core(pointer) => serde_json::to_value(&settings)
-                .ok()
-                .and_then(|json| json.pointer(pointer).cloned())
-                // A language with no voice chosen has no entry.
-                .unwrap_or(Value::Null),
-            Target::VoiceOutput => json!(settings.voice_output),
+            Target::Core(pointer) => read(pointer),
+            Target::VoiceOutput => read("/voiceOutput"),
             Target::Appearance => json!(self.bus.theme().appearance),
             Target::Profile => json!(self.profiles.active().name),
-            Target::Shortcut(action) => json!(settings.shortcuts.keys(action)),
+            Target::Shortcut(action) => read(&format!("/shortcuts/{}", action.as_str())),
         }
+    }
+
+    /// The settings in use as JSON, to read values from.
+    fn settings_json(&self) -> Value {
+        serde_json::to_value(self.settings()).unwrap_or_else(|err| {
+            tracing::error!(error = %err, "the settings cannot be written as JSON");
+            Value::Null
+        })
     }
 
     /// Says what changed, and how to undo it.
@@ -84,7 +92,7 @@ impl Orchestrator {
                 tracing::info!("the answer did not end: the profile stays");
                 return;
             }
-            let before = self.value_of(setting);
+            let before = json!(self.profiles.active().name);
             let mut waited = turn_id;
             loop {
                 // Held until the switch is accepted, so no turn starts on a
@@ -101,6 +109,11 @@ impl Orchestrator {
                         return;
                     }
                     continue;
+                }
+                // Switched meanwhile from the HUD: nothing to do, and no
+                // `profile.changed` would follow.
+                if self.profiles.active().name == profile {
+                    return;
                 }
                 if let Err(error) = self.profiles.select(&profile).await {
                     tracing::warn!(%error, "the profile did not change");
@@ -158,23 +171,23 @@ async fn switched(
 #[async_trait]
 impl SettingsControl for Orchestrator {
     async fn read(&self) -> String {
+        let in_use = self.settings_json();
         let mut settings = Map::new();
         for setting in SETTINGS {
-            let mut entry = json!({ "value": self.value_of(setting), "takes": setting.takes });
+            let value = self.value_in(&in_use, setting);
+            let mut entry = json!({ "value": value, "takes": setting.takes });
             if setting.needs_card {
                 entry["needsUserApproval"] = json!(true);
             }
             settings.insert(setting.key.to_owned(), entry);
         }
-        let microphones: Vec<Value> = self
-            .voice
-            .input_devices()
-            .await
+        let (devices, listed) = tokio::join!(self.voice.input_devices(), self.voice.voices());
+        let microphones: Vec<Value> = devices
             .into_iter()
             .map(|device| json!({ "id": device.id, "name": device.name }))
             .collect();
         // Unreadable voices are said so, never shown as « no voice ».
-        let voices = match self.voice.voices().await {
+        let voices = match listed {
             Ok(voices) => json!(voices),
             Err(error) => {
                 tracing::warn!(%error, "cannot list the voices");
@@ -197,15 +210,12 @@ impl SettingsControl for Orchestrator {
     }
 
     async fn apply(self: Arc<Self>, turn_id: TurnId, change: Change) -> Result<String, String> {
-        let Change { setting, value } = change;
-        let before = self.value_of(setting);
-        let after = match &value {
-            NewValue::Core(_, value) => value.clone(),
-            NewValue::VoiceOutput(enabled) => json!(enabled),
-            NewValue::Appearance(appearance) => json!(appearance),
-            NewValue::Profile(profile) => json!(profile),
-            NewValue::Shortcut(_, keys) => json!(keys),
-        };
+        let Change {
+            setting,
+            value,
+            after,
+        } = change;
+        let before = self.value_in(&self.settings_json(), setting);
         if before == after {
             return Ok(format!("{} is already {after}", setting.key));
         }
@@ -231,12 +241,7 @@ impl SettingsControl for Orchestrator {
                     .map_err(|error| format!("the theme is refused: {error}"))?;
             }
             NewValue::Profile(profile) => {
-                if !self
-                    .profiles
-                    .all()
-                    .iter()
-                    .any(|known| known.name == profile)
-                {
+                if !self.has_profile(&profile) {
                     return Err(format!("there is no model profile {}", profile.as_str()));
                 }
                 Arc::clone(&self).switch_after(turn_id, profile, setting);

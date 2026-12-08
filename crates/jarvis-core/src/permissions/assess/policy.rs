@@ -5,20 +5,32 @@ use jarvis_protocol::{CORE_PLUGIN, ToolCall, ToolPolicy};
 
 use crate::settings_tool::SETTINGS_SET;
 
-/// The policy of the core's own tools: they only read or show, except
-/// `settings.set` (JAR-192), a step like any other, whose « always » covers
-/// one setting only (ADR-0010).
-pub(in crate::permissions) fn core_policy(tool: &str) -> ToolPolicy {
-    let changes = tool == SETTINGS_SET;
+/// A tool that only reads or shows, with nothing to confirm.
+fn reads(tool: &str) -> ToolPolicy {
     ToolPolicy {
         name: tool.to_owned(),
         confirm: None,
         confirm_when: None,
-        read_only: !changes,
-        summary: changes.then(|| "Changer le réglage {/key} : {/value}".to_owned()),
+        read_only: true,
+        summary: None,
         paths: Vec::new(),
-        always_allow_by: changes.then(|| "/key".to_owned()),
+        always_allow_by: None,
         untrusted_output: false,
+    }
+}
+
+/// The policy of the core's own tools: they only read or show, except
+/// `settings.set` (JAR-192), a step like any other, whose « always » covers
+/// one setting only (ADR-0010).
+pub(in crate::permissions) fn core_policy(tool: &str) -> ToolPolicy {
+    if tool != SETTINGS_SET {
+        return reads(tool);
+    }
+    ToolPolicy {
+        read_only: false,
+        summary: Some("Changer le réglage {/key} : {/value}".to_owned()),
+        always_allow_by: Some("/key".to_owned()),
+        ..reads(tool)
     }
 }
 
@@ -29,7 +41,7 @@ pub(in crate::permissions) fn unknown_policy(tool: &str) -> ToolPolicy {
     ToolPolicy {
         read_only: false,
         untrusted_output: true,
-        ..core_policy(tool)
+        ..reads(tool)
     }
 }
 
