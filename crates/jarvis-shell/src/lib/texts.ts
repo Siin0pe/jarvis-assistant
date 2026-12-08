@@ -105,6 +105,8 @@ export const texts = {
   answer: {
     /** The answer's scrolling region, read by a screen reader. */
     region: "Réponse de Jarvis",
+    /** The request's scrolling region, read by a screen reader. */
+    request: "Ta demande",
     /** A turn stopped before its end (`turn.ended` interrupted). */
     interrupted: "Réponse arrêtée.",
     /** A turn that failed without saying why. */
