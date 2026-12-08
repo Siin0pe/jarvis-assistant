@@ -120,6 +120,8 @@ impl Machine {
     /// The parent folder spelled as it is, in another case (which Windows
     /// and macOS take for the same), through `..`, and through a link.
     fn spellings(&self, parent: &str) -> Vec<PathBuf> {
+        // Only Unix adds a link below.
+        #[cfg_attr(not(unix), allow(unused_mut, reason = "no link to add"))]
         let mut spellings = vec![
             self.dir.join(parent),
             self.dir.join(parent.to_uppercase()),

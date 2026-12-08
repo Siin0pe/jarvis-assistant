@@ -22,8 +22,9 @@ confirm: PermissionReason | null,
  */
 confirmWhen: string | null, 
 /**
- * `true` when the tool only reads: no announcement, and no validation
- * in the `actions` mode.
+ * `true` when the tool only reads: no announcement, no validation in
+ * the `actions` mode, and a folder that holds a guarded one is not
+ * judged as the guarded one (ADR-0054).
  */
 readOnly: boolean, 
 /**
@@ -35,7 +36,9 @@ summary: string | null,
 /**
  * JSON pointers of the arguments that are paths, for example `/path`.
  * The gate canonicalizes them, checks the protected folders (rule 1) and
- * sends the canonical values to the tool.
+ * sends the canonical values to the tool. For a tool that is not
+ * `read_only`, a path that holds a guarded folder is judged too
+ * (ADR-0054): give the paths the tool changes, not their parent.
  */
 paths: Array<string>, 
 /**

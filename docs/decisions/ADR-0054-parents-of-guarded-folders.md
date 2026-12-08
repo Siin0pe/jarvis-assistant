@@ -24,6 +24,7 @@ A read-only tool does not change: listing or searching the home folder is not as
 ## Consequences
 
 - The policy does not say what a tool does with each path, so every path of a tool that is not read-only is checked, a destination included: writing into a folder given as such (a parent of a guarded folder) is refused or asked, while the path of the file to create there is not. `jarvis.files` (JAR-23) passes the paths it changes, not their parent folder.
-- A drive or file system root holds the data folder: no such tool may take a root as a path.
+- The root of the drive or file system that holds a guarded folder holds it: such a tool cannot take it as a path. A drive with no guarded folder is not affected.
+- A working folder is a path like any other: `system.run` with `cwd` set to the user's home is refused, whatever the command, as the policy cannot tell a folder a tool works in from one it changes. The tool is given a folder that holds nothing guarded.
 - A guarded folder that is itself a link is known by its target. Deleting a parent of the link removes the link, not the target, and is not seen.
 - The core cannot see inside a command line: `jarvis.system`'s commands stay asked each time (ADR-0028 point 6).
