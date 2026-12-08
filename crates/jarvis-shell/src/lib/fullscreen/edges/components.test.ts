@@ -140,20 +140,71 @@ describe("Telemetry", () => {
 });
 
 describe("Header's help (JAR-221)", () => {
-  const hints = ["Ctrl+Espace pour m'appeler", "Tape pour écrire", "Échap pour réduire"];
+  const hints = [
+    { keys: ["Ctrl", "Maj", "Espace"], action: "M'appeler" },
+    { keys: ["A…Z"], action: "Écrire une demande" },
+    { keys: ["Échap"], action: "Passer en mode orbe" },
+  ];
 
   it("keeps the keys behind a corner button, hidden until asked", () => {
     const root = header({ hints });
     const help = find<HTMLButtonElement>(root, 'button[aria-label="Aide"]');
-    const list = find<HTMLUListElement>(root, `#${help.getAttribute("aria-controls")}`);
+    const panel = find<HTMLElement>(root, `#${help.getAttribute("aria-controls")}`);
     expect(help.getAttribute("aria-expanded")).toBe("false");
-    expect(list.hidden).toBe(true);
+    expect(panel.hidden).toBe(true);
     help.click();
     return Promise.resolve().then(() => {
       expect(help.getAttribute("aria-expanded")).toBe("true");
-      expect(list.hidden).toBe(false);
-      expect([...list.querySelectorAll("li")].map((li) => li.textContent)).toEqual(hints);
+      expect(panel.hidden).toBe(false);
     });
+  });
+
+  it("titles the panel « Raccourcis » and draws each hint as keys beside its action (JAR-228)", async () => {
+    const root = header({ hints });
+    const help = find<HTMLButtonElement>(root, 'button[aria-label="Aide"]');
+    help.click();
+    await Promise.resolve();
+    const panel = find<HTMLElement>(root, `#${help.getAttribute("aria-controls")}`);
+    const title = find<HTMLElement>(panel, `#${panel.getAttribute("aria-labelledby")}`);
+    expect(panel.getAttribute("role")).toBe("group");
+    expect(title.textContent).toBe("Raccourcis");
+    const terms = [...panel.querySelectorAll("dt")];
+    expect(terms.map((dt) => [...dt.querySelectorAll("kbd")].map((k) => k.textContent))).toEqual(
+      hints.map((h) => h.keys),
+    );
+    // A screen reader hears the keys once, joined, not each drawn key and its « + ».
+    expect(terms.map((dt) => dt.querySelector(".visually-hidden")?.textContent)).toEqual([
+      "Ctrl + Maj + Espace",
+      "A…Z",
+      "Échap",
+    ]);
+    expect(terms.every((dt) => dt.querySelector(".keys")?.getAttribute("aria-hidden") === "true")).toBe(true);
+    expect([...panel.querySelectorAll("dd")].map((dd) => dd.textContent)).toEqual(hints.map((h) => h.action));
+  });
+
+  it("closes on a second click", async () => {
+    const root = header({ hints });
+    const help = find<HTMLButtonElement>(root, 'button[aria-label="Aide"]');
+    help.click();
+    await Promise.resolve();
+    help.click();
+    await Promise.resolve();
+    expect(help.getAttribute("aria-expanded")).toBe("false");
+    expect(find<HTMLElement>(root, `#${help.getAttribute("aria-controls")}`).hidden).toBe(true);
+  });
+
+  it("closes when the focus leaves the corner, not when it moves inside it", async () => {
+    const root = header({ hints });
+    const help = find<HTMLButtonElement>(root, 'button[aria-label="Aide"]');
+    const settings = find<HTMLButtonElement>(root, 'button[aria-label="Réglages"]');
+    help.click();
+    await Promise.resolve();
+    help.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: settings }));
+    await Promise.resolve();
+    expect(help.getAttribute("aria-expanded")).toBe("true");
+    help.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: document.body }));
+    await Promise.resolve();
+    expect(help.getAttribute("aria-expanded")).toBe("false");
   });
 
   it("closes on Escape before the window reduces", async () => {
@@ -166,6 +217,14 @@ describe("Header's help (JAR-221)", () => {
     await Promise.resolve();
     expect(escape.defaultPrevented).toBe(true);
     expect(help.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("lets Escape through to the window while the help is closed", () => {
+    const root = header({ hints });
+    const help = find<HTMLButtonElement>(root, 'button[aria-label="Aide"]');
+    const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    help.dispatchEvent(escape);
+    expect(escape.defaultPrevented).toBe(false);
   });
 
   it("shows no help button without keys to list", () => {

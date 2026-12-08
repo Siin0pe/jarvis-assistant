@@ -13,6 +13,7 @@
   import type { ModelHealth } from "../../protocol/ModelHealth";
   import { texts } from "../../texts";
   import { formatClock, untilNextMinute } from "./clock";
+  import type { KeyHint } from "../keys";
   import CornerActions from "./CornerActions.svelte";
   import { modelLine } from "./model";
 
@@ -35,7 +36,7 @@
     /** Opens the history from the header's corner. */
     onhistory: () => void;
     /** The keys that work, listed by the corner's help (JAR-221). */
-    hints?: readonly string[];
+    hints?: readonly KeyHint[];
   } = $props();
 
   let now = $state(0);
