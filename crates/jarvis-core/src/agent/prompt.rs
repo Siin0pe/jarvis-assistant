@@ -55,6 +55,8 @@ pub(crate) fn system_prompt(
          use the tools, then answer.\n\
          Use the tools when they help. When several tool calls form one plan, ask for them \
          in the same answer: the user sees and validates the plan at once.\n\
+         When the user states a lasting preference (how they want to be called, how long the \
+         answers should be), call memory.remember to keep it; never a one-off request.\n\
          It is now {now} in the user's time zone, {zone}.\n",
         now = local_datetime(context.now_ms, &context.time_zone)?,
         zone = context.time_zone,
@@ -264,9 +266,12 @@ mod tests {
             context.turn.lang = lang;
             let prompt = system_prompt(&context, &skills, &memories).unwrap();
             // The model's template writes the tools in the system prompt too:
-            // the settings' tools count in its budget (JAR-192).
+            // the settings' and the memory's tools count in its budget
+            // (JAR-192, JAR-177).
+            let memory = crate::memory_tool::spec();
             let tools: usize = crate::settings_tool::specs()
                 .iter()
+                .chain(std::iter::once(&memory))
                 .map(|spec| estimated_tokens(&serde_json::to_string(spec).unwrap()))
                 .sum();
             let tokens = estimated_tokens(&prompt) + tools;
@@ -287,6 +292,19 @@ mod tests {
         let english = system_prompt(&context, &[], &[]).unwrap();
         assert!(english.contains("Answer in English.\n"), "{english}");
         assert!(!english.contains("\"tu\""), "{english}");
+    }
+
+    #[test]
+    fn tells_the_model_to_keep_a_lasting_preference() {
+        let prompt = system_prompt(&context(), &[], &[]).unwrap();
+        assert!(
+            prompt.contains(
+                "When the user states a lasting preference (how they want to be called, how \
+                 long the answers should be), call memory.remember to keep it; never a one-off \
+                 request."
+            ),
+            "{prompt}"
+        );
     }
 
     #[test]

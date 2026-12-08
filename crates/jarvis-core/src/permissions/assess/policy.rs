@@ -2,6 +2,7 @@
 
 use jarvis_protocol::{CORE_PLUGIN, ToolCall, ToolPolicy};
 
+use crate::memory_tool::MEMORY_REMEMBER;
 use crate::settings_tool::SETTINGS_SET;
 
 /// A tool that only reads or shows, with nothing to confirm.
@@ -19,9 +20,18 @@ fn reads(tool: &str) -> ToolPolicy {
 }
 
 /// The policy of the core's own tools: they only read or show, except
-/// `settings.set` (JAR-192), a step like any other, whose « always » covers
-/// one setting only (ADR-0010).
+/// `settings.set` (JAR-192) and `memory.remember` (JAR-177), steps like any
+/// other. « Always » covers one setting only (ADR-0010), and nothing for a
+/// preference: each one is the user's words.
 pub(in crate::permissions) fn core_policy(tool: &str) -> ToolPolicy {
+    if tool == MEMORY_REMEMBER {
+        return ToolPolicy {
+            read_only: false,
+            summary: Some("me souvenir de « {/text} »".to_owned()),
+            always_allow_by: Some("/text".to_owned()),
+            ..reads(tool)
+        };
+    }
     if tool != SETTINGS_SET {
         return reads(tool);
     }
@@ -79,5 +89,21 @@ mod tests {
     fn only_the_core_plugin_is_the_cores() {
         assert!(is_core(&call(CORE_PLUGIN, "ui.show")));
         assert!(!is_core(&call("jarvis.mail", "ui.show")));
+    }
+
+    #[test]
+    fn a_remembered_preference_is_a_step_with_no_always() {
+        let remember = core_policy(MEMORY_REMEMBER);
+        assert!(!remember.read_only, "it writes the memory");
+        assert_eq!(remember.confirm, None);
+        assert_eq!(remember.always_allow_by.as_deref(), Some("/text"));
+        assert!(
+            remember
+                .summary
+                .as_deref()
+                .is_some_and(|summary| summary.contains("{/text}")),
+            "{remember:?}"
+        );
+        assert!(!remember.untrusted_output, "the core's own tool");
     }
 }

@@ -13,6 +13,7 @@ use serde_json::Value;
 
 use super::ports::PathResolver;
 use super::rules::Rules;
+use crate::memory_tool;
 use crate::settings_tool;
 
 mod folders;
@@ -105,6 +106,11 @@ pub(super) fn assess(
         Ok(sensitive) => sensitive,
         Err(reason) => return refused(call, reason),
     };
+    // A preference the model may not remember (blank, too long, an unknown
+    // field) is refused with no question, like a setting it may not change.
+    if let Err(reason) = memory_tool::check(&call) {
+        return refused(call, reason);
+    }
 
     let effect = rules.effect(&call, policy);
     if effect == Some(Decision::Deny) {

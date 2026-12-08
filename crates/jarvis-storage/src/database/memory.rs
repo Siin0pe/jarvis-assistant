@@ -30,10 +30,17 @@ impl Database {
             let renewed = tx
                 .prepare_cached(
                     "UPDATE memory_items
-                     SET created_at_ms = ?2, source_session = (SELECT id FROM sessions WHERE id = ?3)
+                     SET created_at_ms = ?2, source_session = (SELECT id FROM sessions WHERE id = ?3),
+                         kind = CASE WHEN ?4 THEN ?5 ELSE kind END
                      WHERE content = ?1",
                 )?
-                .execute(params![item.content, at, session])?;
+                .execute(params![
+                    item.content,
+                    at,
+                    session,
+                    item.kind == MemoryKind::Preference,
+                    kind_to_sql(item.kind)
+                ])?;
             if renewed == 0 {
                 tx.prepare_cached(
                     "INSERT INTO memory_items (id, kind, content, source_session, created_at_ms)
@@ -221,6 +228,27 @@ mod tests {
 
     fn page(size: u32) -> PageSize {
         PageSize::new(size).unwrap()
+    }
+
+    #[test]
+    fn a_request_remembered_as_a_preference_takes_its_kind_and_keeps_it() {
+        let mut db = with_session();
+        db.remember(&[item("m1", "appelle-moi Armand", 1)]).unwrap();
+        let preference = MemoryItem {
+            kind: MemoryKind::Preference,
+            ..item("m2", "appelle-moi Armand", 2)
+        };
+        db.remember(std::slice::from_ref(&preference)).unwrap();
+        // The same words said again, then kept at a close.
+        db.remember(&[item("m3", "appelle-moi Armand", 3)]).unwrap();
+        let all = db.list_memory(None, page(10)).unwrap();
+        assert_eq!(
+            all.items,
+            [MemoryItem {
+                kind: MemoryKind::Preference,
+                ..item("m1", "appelle-moi Armand", 3)
+            }]
+        );
     }
 
     #[test]

@@ -19,6 +19,7 @@ use super::ports::{PlanGate, RegisteredTool, Reviewed, ToolExecutor, Verdict};
 use super::prompt;
 use super::skills::{self, LOAD_SKILL, Skills, load_skill_schema};
 use crate::memory::Memory;
+use crate::memory_tool::{self, MemoryLink};
 use crate::settings_tool::{self, SettingsLink};
 use crate::ui_show::{self, UI_SHOW};
 
@@ -41,6 +42,9 @@ pub(crate) struct Parts {
     /// What answers `settings.get` and `settings.set` (JAR-192); the tools
     /// are not offered until it is bound.
     pub(crate) settings: SettingsLink,
+    /// What answers `memory.remember` (JAR-177); the tool is not offered
+    /// until it is bound.
+    pub(crate) memory_tool: MemoryLink,
 }
 
 /// Why a turn stopped before its answer.
@@ -121,7 +125,7 @@ async fn turn(
     let (registered, memories) =
         race(cancel, async { tokio::join!(parts.tools.tools(), recall) }).await?;
 
-    let (owners, specs) = tool_specs(registered, !skills.is_empty(), parts.settings.is_bound());
+    let (owners, specs) = offered_tools(parts, registered, !skills.is_empty());
 
     // One request for the whole turn: each step adds to its conversation,
     // nothing is copied (the model reads it by reference).
@@ -372,6 +376,12 @@ async fn execute(
                 Err(reason) => error_result(&call.id, &reason),
             };
         }
+        if memory_tool::is_remember(call) {
+            return match memory_tool::run(&parts.memory_tool, call).await {
+                Ok(text) => text_result(&call.id, text),
+                Err(reason) => error_result(&call.id, &reason),
+            };
+        }
         parts.tools.call(turn_id, call, cancel.clone()).await
     };
     tokio::select! {
@@ -385,15 +395,30 @@ async fn execute(
     }
 }
 
-/// Waits for `future` unless the turn is cancelled first.
+/// The tools the model is offered for `parts`, and the owner of each name.
+fn offered_tools(
+    parts: &Parts,
+    registered: Vec<RegisteredTool>,
+    with_skills: bool,
+) -> (HashMap<String, PluginId>, Vec<ToolSpec>) {
+    tool_specs(
+        registered,
+        with_skills,
+        parts.settings.is_bound(),
+        parts.memory_tool.is_bound(),
+    )
+}
+
 /// The tools the model is offered for a turn, and the owner of each name:
 /// the plugins' tools first (a name already taken, a core tool's included,
 /// is refused and logged), then `ui.show`, then the settings' tools when
-/// something answers them, then `load_skill` when there are skills to load.
+/// something answers them, then `memory.remember` when something answers it,
+/// then `load_skill` when there are skills to load.
 fn tool_specs(
     registered: Vec<RegisteredTool>,
     with_skills: bool,
     with_settings: bool,
+    with_memory: bool,
 ) -> (HashMap<String, PluginId>, Vec<ToolSpec>) {
     let mut owners: HashMap<String, PluginId> = HashMap::new();
     let mut specs: Vec<ToolSpec> = Vec::new();
@@ -414,6 +439,11 @@ fn tool_specs(
             specs.push(spec);
         }
     }
+    if with_memory {
+        let spec = memory_tool::spec();
+        owners.insert(spec.name.clone(), PluginId::new(CORE_PLUGIN));
+        specs.push(spec);
+    }
     if with_skills {
         owners.insert(LOAD_SKILL.to_owned(), PluginId::new(CORE_PLUGIN));
         specs.push(ToolSpec {
@@ -425,6 +455,7 @@ fn tool_specs(
     (owners, specs)
 }
 
+/// Waits for `future` unless the turn is cancelled first.
 async fn race<T>(cancel: &CancellationToken, future: impl Future<Output = T>) -> Result<T, Stop> {
     tokio::select! {
         biased;
