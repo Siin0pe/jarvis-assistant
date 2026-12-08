@@ -5,19 +5,19 @@
 
 use crate::autostart::Autostart;
 use crate::command::{Command, CommandError, CommandOutcome, CoreStatus};
-use crate::ids::{ModelProfileId, NoticeId, PlanId, PluginId, SessionId};
+use crate::history::PageSize;
+use crate::ids::{MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, SessionId};
 use crate::mock::models::models_installed;
 use crate::model::{ModelHealth, ModelProfile, ProfileKind};
 use crate::permission::UserDecision;
 use crate::permission::{Decision, PermissionRule, PermissionSettings, ValidationMode};
-use crate::plugin::{
-    EngineSurface, FrontSurface, McpServerDecl, PLUGIN_API, PluginInfo, PluginManifest, PluginMeta,
-    PluginPermission, PluginState, Widget, WidgetSlot,
-};
 use crate::settings::{AudioDevice, CoreSettings};
 use crate::shortcut::{ShortcutAction, ShortcutState, ShortcutStatus, Shortcuts};
 use crate::theme::{Appearance, Theme};
 use crate::voice::{Lang, ListenState, VoiceHealth, VoiceInfo, VoiceMode};
+
+mod memory;
+mod plugins;
 
 /// `status` of a core at rest, the model and the voice ready, after a
 /// first conversation.
@@ -68,92 +68,6 @@ pub fn profile_list() -> CommandOutcome {
             profile("light", ProfileKind::Light, "Qwen3.8-8B-Q4_K_M.gguf"),
         ],
         active: ModelProfileId::new("standard"),
-    }
-}
-
-/// One built-in plugin of `plugin.list`, running, with one MCP server and
-/// one widget: the settings' « Fonctions » list it (JAR-154), the full
-/// screen's function chips show it (JAR-145).
-fn plugin(
-    name: &str,
-    title: &str,
-    description: &str,
-    permissions: Vec<PluginPermission>,
-    hosts: &[&str],
-) -> PluginInfo {
-    PluginInfo {
-        manifest: PluginManifest {
-            plugin: PluginMeta {
-                id: PluginId::new(format!("jarvis.{name}")),
-                name: title.to_owned(),
-                description: description.to_owned(),
-                version: "0.1.0".to_owned(),
-                api: PLUGIN_API.to_owned(),
-                default_enabled: true,
-                permissions,
-                hosts: hosts.iter().map(|&h| h.to_owned()).collect(),
-            },
-            engine: Some(EngineSurface {
-                mcp: vec![McpServerDecl {
-                    name: name.to_owned(),
-                    bin: format!("jarvis-{name}"),
-                }],
-                skills: Some("skills/".to_owned()),
-                hooks: Vec::new(),
-                tools: Vec::new(),
-            }),
-            front: Some(FrontSurface {
-                widgets: vec![Widget {
-                    id: "popup".to_owned(),
-                    entry: "widget.js".to_owned(),
-                    slot: WidgetSlot::PanelLeft,
-                    events: Vec::new(),
-                    commands: Vec::new(),
-                }],
-            }),
-            interface: None,
-            settings: Vec::new(),
-        },
-        state: PluginState::Running,
-    }
-}
-
-/// `plugin.list`: the first built-in plugins of spec §6.4, as the settings'
-/// « Fonctions » mockup shows them, all running (JAR-154).
-#[must_use]
-pub fn plugin_list() -> CommandOutcome {
-    use PluginPermission::{Files, Mail, Network, Office, Screen, SystemCommands};
-    CommandOutcome::Plugins {
-        plugins: vec![
-            plugin(
-                "websearch",
-                "Recherche web",
-                "Cherche sur le web et lit les pages utiles quand tu poses une question d'actualité.",
-                vec![Network],
-                &["api.search.brave.com"],
-            ),
-            plugin(
-                "files",
-                "Fichiers et écran",
-                "Lit et modifie tes fichiers, lance des commandes, regarde une zone de l'écran. Seules les suppressions et les commandes te demandent ton accord.",
-                vec![Files, Screen, SystemCommands],
-                &[],
-            ),
-            plugin(
-                "office",
-                "Documents Office",
-                "Rédige et retouche tes documents Word, PowerPoint et Excel en gardant leur mise en forme. Dans Word, tout passe en suivi des modifications.",
-                vec![Office],
-                &[],
-            ),
-            plugin(
-                "mailtemplates",
-                "Modèles d'e-mails",
-                "Prépare un e-mail à partir de tes modèles et l'ouvre dans ta messagerie. N'envoie jamais rien seul.",
-                vec![Files, Mail],
-                &[],
-            ),
-        ],
     }
 }
 
@@ -299,8 +213,9 @@ pub fn permission_update() -> CommandOutcome {
     CommandOutcome::Accepted
 }
 
-/// `plugin.enable`, `plugin.disable` and `theme.select`: accepted; the
-/// change itself is reported by events (`plugin.state`, `theme.changed`).
+/// `plugin.enable`, `plugin.disable`, `theme.select`, `memory.forget` and
+/// `memory.clear`: accepted; the change itself is reported by events
+/// (`plugin.state`, `theme.changed`) or by the list the settings read again.
 #[must_use]
 pub fn accepted() -> CommandOutcome {
     CommandOutcome::Accepted
@@ -335,7 +250,7 @@ pub fn voice_list() -> CommandOutcome {
 /// a scripted stream does not send on a click.
 #[must_use]
 pub fn all() -> Vec<(&'static str, CommandOutcome)> {
-    vec![
+    let mut answers = vec![
         (Command::Status.name(), status()),
         (Command::ProfileList.name(), profile_list()),
         // The card's answer (JAR-147): taken; `permission.decision` follows.
@@ -355,7 +270,7 @@ pub fn all() -> Vec<(&'static str, CommandOutcome)> {
             .name(),
             CommandOutcome::Accepted,
         ),
-        (Command::PluginList.name(), plugin_list()),
+        (Command::PluginList.name(), plugins::plugin_list()),
         (
             Command::ProfileSelect {
                 profile: ModelProfileId::new("light"),
@@ -426,6 +341,23 @@ pub fn all() -> Vec<(&'static str, CommandOutcome)> {
             .name(),
             accepted(),
         ),
+    ];
+    answers.extend(memory_answers());
+    answers
+}
+
+/// The memory's scripted answers (JAR-153): both erasures taken; the list
+/// is a sequence, its first page then an empty last one.
+fn memory_answers() -> Vec<(&'static str, CommandOutcome)> {
+    vec![
+        (
+            Command::MemoryForget {
+                id: MemoryId::new("mem-partiel"),
+            }
+            .name(),
+            accepted(),
+        ),
+        (Command::MemoryClear.name(), accepted()),
     ]
 }
 
@@ -434,32 +366,28 @@ pub fn all() -> Vec<(&'static str, CommandOutcome)> {
 /// a JSON array.
 #[must_use]
 pub fn sequences() -> Vec<(&'static str, Vec<CommandOutcome>)> {
-    vec![(
-        Command::ShortcutSet {
-            action: ShortcutAction::Pause,
-            keys: String::new(),
-        }
-        .name(),
-        shortcut_set(),
-    )]
+    vec![
+        (
+            Command::ShortcutSet {
+                action: ShortcutAction::Pause,
+                keys: String::new(),
+            }
+            .name(),
+            shortcut_set(),
+        ),
+        (
+            Command::MemoryList {
+                after: None,
+                limit: PageSize::MAX,
+            }
+            .name(),
+            memory::memory_list_sequence(),
+        ),
+    ]
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::command::CommandOutcome;
-
-    /// The demo's plugins are manifests the core would load.
-    #[test]
-    fn listed_plugins_are_valid_manifests() {
-        let CommandOutcome::Plugins { plugins } = super::plugin_list() else {
-            panic!("plugin.list answers plugins");
-        };
-        assert_eq!(plugins.len(), 4);
-        for plugin in plugins {
-            plugin.manifest.validate().unwrap();
-        }
-    }
-
     /// Writes the answers as JSON fixtures for the HUD, next to the event
     /// streams (`TS_RS_EXPORT_DIR/fixtures/outcomes`).
     #[test]
