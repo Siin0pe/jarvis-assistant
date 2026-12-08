@@ -1,0 +1,128 @@
+//! The context the agent loop sends stays within the model profile's budget
+//! (JAR-201): the oldest history turns are dropped, and a tool result too
+//! long to fit is truncated, telling the model so.
+
+#[path = "support/fakes.rs"]
+mod fakes;
+
+use fakes::{
+    FakeGate, FakeTools, agent, calls, context, returns, run, says, status, text_of, turn,
+};
+use jarvis_protocol::{ChatMessage, ChatRequest, ToolContent, TurnStatus, UserInput};
+
+/// The budget of the standard profile (32,768 tokens, §6.3): 24,000 tokens.
+const BUDGET_TOKENS: usize = 24_000;
+
+/// One token per 3 bytes of UTF-8, the estimate the core uses (JAR-116).
+fn estimated(text: &str) -> usize {
+    text.len().div_ceil(3)
+}
+
+/// What the core counts for one message: its text, images and tool calls.
+fn message_tokens(message: &ChatMessage) -> usize {
+    match message {
+        ChatMessage::System(text) | ChatMessage::Tool { text, .. } => estimated(text),
+        ChatMessage::User(parts) => parts
+            .iter()
+            .map(|part| match part {
+                ToolContent::Text { text } => estimated(text),
+                ToolContent::Image { data, .. } => estimated(data),
+            })
+            .sum(),
+        ChatMessage::Assistant { text, tool_calls } => {
+            estimated(text)
+                + tool_calls
+                    .iter()
+                    .map(|call| estimated(&call.name) + estimated(&call.arguments))
+                    .sum::<usize>()
+        }
+    }
+}
+
+/// The estimated tokens of a request.
+fn tokens(request: &ChatRequest) -> usize {
+    request.messages.iter().map(message_tokens).sum()
+}
+
+#[tokio::test]
+async fn a_long_history_then_a_huge_tool_result_stay_within_the_budget() {
+    // Four turns of about 8,000 tokens each: twice the standard budget.
+    let history: Vec<_> = (0..4)
+        .map(|n| {
+            turn(
+                &format!("t{n}"),
+                UserInput::Text {
+                    text: format!("tour-{n} {}", "a".repeat(12_000)),
+                },
+                &format!("réponse-{n} {}", "b".repeat(12_000)),
+            )
+        })
+        .collect();
+
+    // A tool result far larger than the whole budget.
+    let huge = format!("début {}", "x".repeat(240_000));
+    let model = fakes::model(vec![
+        calls(&[("files.read", r#"{"path":"gros.txt"}"#)]),
+        says(&["J'ai lu le début."]),
+    ]);
+    let tools = FakeTools::new(&[("jarvis.files", "files.read", returns(&huge))]);
+    let gate = FakeGate::allowing();
+    let events = run(
+        &agent(&model, &tools, &gate),
+        context("la demande en cours", history),
+    )
+    .await;
+
+    assert_eq!(status(&events).0, TurnStatus::Done);
+    let requests = model.requests();
+    assert_eq!(requests.len(), 2);
+
+    // Before the tool: the newest turns are kept, the oldest dropped, and the
+    // system prompt and the current request go whatever the history's size.
+    let first = &requests[0];
+    assert!(tokens(first) <= BUDGET_TOKENS, "{} tokens", tokens(first));
+    assert!(matches!(
+        first.messages.first(),
+        Some(ChatMessage::System(_))
+    ));
+    let Some(last) = first.messages.last() else {
+        panic!("the request is empty");
+    };
+    assert_eq!(text_of(last), "la demande en cours");
+    let history_texts: Vec<String> = first.messages[1..first.messages.len() - 1]
+        .iter()
+        .map(text_of)
+        .collect();
+    let kept = |prefix: &str| history_texts.iter().any(|text| text.starts_with(prefix));
+    assert!(kept("tour-2 "), "{history_texts:?}");
+    assert!(kept("tour-3 "), "{history_texts:?}");
+    assert!(!kept("tour-0 "), "{history_texts:?}");
+    assert!(!kept("tour-1 "), "{history_texts:?}");
+
+    // After the tool: still within the budget, the current request present,
+    // and the huge result cut with a note instead of dropped.
+    let second = &requests[1];
+    assert!(tokens(second) <= BUDGET_TOKENS, "{} tokens", tokens(second));
+    assert!(matches!(
+        second.messages.first(),
+        Some(ChatMessage::System(_))
+    ));
+    assert!(
+        second
+            .messages
+            .iter()
+            .any(|message| text_of(message) == "la demande en cours")
+    );
+    let Some(result) = second.messages.iter().find_map(|message| match message {
+        ChatMessage::Tool { text, .. } => Some(text),
+        _ => None,
+    }) else {
+        panic!("no tool result in the second request");
+    };
+    assert!(result.len() < huge.len(), "{} bytes kept", result.len());
+    assert!(
+        result.contains("truncated"),
+        "{}",
+        &result[result.len() - 120..]
+    );
+}

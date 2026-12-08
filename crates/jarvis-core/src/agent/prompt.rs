@@ -5,6 +5,11 @@ use jarvis_protocol::{ChatMessage, Lang, MemoryItem, ToolContent, Turn, TurnCont
 
 use super::skills::{LOAD_SKILL, SkillEntry};
 
+mod budget;
+
+use budget::message_tokens;
+pub(crate) use budget::{Conversation, PromptBudget, bound, estimated_tokens};
+
 /// Sent after the 12th tool step, with the tools removed, so the model says
 /// what it did and what is left instead of going on (spec §6.2).
 pub(crate) const WRAP_UP: &str = "You reached the limit of 12 tool steps for this request. \
@@ -92,8 +97,10 @@ pub(crate) fn system_prompt(
 }
 
 /// The conversation: system prompt (with the recalled `memories`), the
-/// session's previous turns (request and answer, including the part kept
-/// from an interrupted turn), then the current request.
+/// newest of the session's previous turns (request and answer, including the
+/// part kept from an interrupted turn) that fit the profile's budget, then
+/// the current request. The system prompt and the current request are always
+/// sent.
 ///
 /// # Errors
 ///
@@ -102,13 +109,34 @@ pub(crate) fn conversation(
     context: &TurnContext,
     skills: &[SkillEntry],
     memories: &[MemoryItem],
-) -> Result<Vec<ChatMessage>, String> {
+) -> Result<Conversation, String> {
     let system = system_prompt(context, skills, memories)?;
-    let history = context.history.iter().flat_map(|turn| past_turn(turn));
-    Ok(std::iter::once(ChatMessage::System(system))
-        .chain(history)
-        .chain(std::iter::once(user(input_text(&context.turn.input))))
-        .collect())
+    let request = user(input_text(&context.turn.input));
+    let budget = PromptBudget::of_ctx_size(context.profile.ctx_size).tokens();
+    // The system prompt and the current request always go, so the history
+    // gets what they leave.
+    let mut used = estimated_tokens(&system) + message_tokens(&request);
+    let mut chosen = Vec::new();
+    // Newest first: the first turn that does not fit leaves out every older
+    // one, so the most recent turns stay.
+    for past in context.history.iter().rev() {
+        let messages = past_turn(past);
+        let tokens: usize = messages.iter().map(message_tokens).sum();
+        if used.saturating_add(tokens) > budget {
+            break;
+        }
+        used += tokens;
+        chosen.push(messages);
+    }
+    let history_turns = chosen.iter().rev().map(Vec::len).collect();
+    let messages = std::iter::once(ChatMessage::System(system))
+        .chain(chosen.into_iter().rev().flatten())
+        .chain(std::iter::once(request))
+        .collect();
+    Ok(Conversation {
+        messages,
+        history_turns,
+    })
 }
 
 /// A past turn as the model reads it: the request, then the answer kept so
@@ -176,14 +204,6 @@ mod tests {
 
     /// The spec's budget for the system prompt (§6.2).
     const MAX_TOKENS: usize = 2_000;
-
-    /// The token count the budget test uses, decided on 2026-12-05
-    /// (JAR-116): one token per 3 bytes of UTF-8, without loading a
-    /// tokenizer. A cautious estimate for prose, not a bound: digits, emoji
-    /// or non-Latin text can take more.
-    fn estimated_tokens(text: &str) -> usize {
-        text.len().div_ceil(3)
-    }
 
     /// A French turn in Paris; each test changes what it varies.
     fn context() -> TurnContext {

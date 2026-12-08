@@ -125,9 +125,14 @@ async fn turn(
 
     // One request for the whole turn: each step adds to its conversation,
     // nothing is copied (the model reads it by reference).
+    let budget = prompt::PromptBudget::of_ctx_size(context.profile.ctx_size);
+    let prompt::Conversation {
+        messages,
+        mut history_turns,
+    } = prompt::conversation(context, &skills, &memories).map_err(Stop::Failed)?;
     let mut request = ChatRequest {
         model: context.profile.name.as_str().to_owned(),
-        messages: prompt::conversation(context, &skills, &memories).map_err(Stop::Failed)?,
+        messages,
         tools: specs,
         thinking: context.thinking,
     };
@@ -137,6 +142,9 @@ async fn turn(
     // this turn (ADR-0030).
     let mut untrusted_sources = Vec::new();
     for _ in 0..MAX_STEPS {
+        // The turn grows with its tool results: drop the oldest history, then
+        // cut a result too long to fit (JAR-201).
+        prompt::bound(&mut request.messages, &mut history_turns, budget);
         let (text, finish) = answer(parts, &request, cancel, events).await?;
         *usage = finish.usage.or(*usage);
         let requested = finish.tool_calls;
@@ -199,6 +207,7 @@ async fn turn(
         .push(ChatMessage::User(vec![ToolContent::Text {
             text: prompt::WRAP_UP.to_owned(),
         }]));
+    prompt::bound(&mut request.messages, &mut history_turns, budget);
     let (_, finish) = answer(parts, &request, cancel, events).await?;
     *usage = finish.usage.or(*usage);
     Ok(())
