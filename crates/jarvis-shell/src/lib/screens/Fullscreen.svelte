@@ -219,7 +219,9 @@
     position: absolute;
     left: var(--space-56);
     right: var(--space-56);
-    bottom: var(--space-24);
+    /* Low enough that the two lines of telemetry (JAR-195) stay under the
+       longest answer's box. */
+    bottom: var(--space-12);
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
