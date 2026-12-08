@@ -25,6 +25,8 @@ thiserror.workspace = true
 toml.workspace = true
 # Records one key of `config.toml`, keeping its comments and its layout.
 toml_edit.workspace = true
+# Reads a `deny` glob as the gate does.
+unicode-normalization.workspace = true
 tracing.workspace = true
 tracing-appender.workspace = true
 # `json`: one JSON object per line; `env-filter`: the level from `RUST_LOG`.

@@ -85,7 +85,8 @@ impl PermissionGate {
     /// # Errors
     ///
     /// When a protected folder or the data folder cannot be resolved, or a
-    /// rule could never match or is not a valid glob (`InvalidData`): Jarvis
+    /// rule is refused (it could never match, names no tool, asks, or is not a
+    /// valid glob; `InvalidData`): Jarvis
     /// cannot read its settings.
     pub fn new(
         bus: EventBus,

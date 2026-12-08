@@ -18,7 +18,8 @@ impl Rules {
     /// # Errors
     ///
     /// Why, for the first rule that could never match (its argument not a
-    /// JSON pointer, only one of argument and pattern, a blank pattern) or
+    /// JSON pointer, only one of argument and pattern, a blank pattern), that
+    /// names no tool or asks, or
     /// whose pattern is not a valid glob: it is refused, not kept as a rule
     /// that silently matches nothing (JAR-197).
     pub(super) fn compile(rules: &[PermissionRule]) -> Result<Self, String> {

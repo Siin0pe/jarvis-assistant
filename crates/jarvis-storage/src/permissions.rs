@@ -5,9 +5,10 @@
 
 use std::path::PathBuf;
 
-use jarvis_protocol::{PermissionSettings, PermissionStore, StoreError};
+use jarvis_protocol::{Decision, PermissionSettings, PermissionStore, StoreError};
 use parking_lot::Mutex;
 use toml_edit::DocumentMut;
+use unicode_normalization::UnicodeNormalization;
 
 use crate::StorageError;
 use crate::config;
@@ -52,10 +53,18 @@ impl PermissionStore for ConfigPermissions {
                 let refused =
                     |why: String| StoreError::Write(format!("{}: {why}", self.path.display()));
                 rule.check(None).map_err(|err| refused(err.to_string()))?;
-                // The gate refuses an invalid glob at start too.
+                // The gate refuses an invalid glob at start too, a `deny` one
+                // read in NFC, so it is read the same way here.
                 if let Some(pattern) = &rule.pattern {
-                    globset::Glob::new(pattern)
-                        .map_err(|err| refused(format!("rule for {}: {err}", rule.tool)))?;
+                    let pattern: String = match rule.effect {
+                        Decision::Deny => pattern.nfc().collect(),
+                        Decision::Allow | Decision::Ask => pattern.clone(),
+                    };
+                    // The error quotes the pattern, a path or an address,
+                    // and this message is logged: the tool alone is named.
+                    if globset::Glob::new(&pattern).is_err() {
+                        return Err(refused(format!("rule for {}: invalid glob", rule.tool)));
+                    }
                 }
             }
         }
@@ -174,27 +183,48 @@ mod tests {
 
     #[test]
     fn a_rule_typed_by_hand_that_cannot_match_is_kept_not_written_over() {
-        // The second rule of the file: each one is checked.
-        for (from, to) in [("\"/to\"", "\"to\""), ("*@exemple.fr", "[unclosed")] {
+        // The first rule of the file or the second: each one is checked.
+        for (from, to, tool) in [
+            ("\"/path\"", "\"path\"", "files.delete"),
+            ("\"/to\"", "\"to\"", "mail.send"),
+            ("*@exemple.fr", "[unclosed", "mail.send"),
+        ] {
             let temp = tempfile::tempdir().unwrap();
             let path = temp.path().join("permissions.toml");
             let store = ConfigPermissions::new(&path);
-            let mut two = settings(1);
-            two.rules.push(PermissionRule {
-                tool: "mail.send".to_owned(),
-                argument: Some("/to".to_owned()),
-                pattern: Some("*@exemple.fr".to_owned()),
-                effect: Decision::Deny,
-            });
-            store.save(&two).unwrap();
+            store.save(&two_rules("*@exemple.fr")).unwrap();
             let saved = std::fs::read_to_string(&path).unwrap();
             let typed = saved.replace(from, to);
             assert_ne!(typed, saved);
             std::fs::write(&path, &typed).unwrap();
-            let err = store.save(&settings(2)).unwrap_err();
-            assert!(err.to_string().contains("mail.send"), "{err}");
+            let err = store.save(&settings(2)).unwrap_err().to_string();
+            assert!(err.contains(tool), "{err}");
+            // Logged: never what the user wrote in the pattern.
+            assert!(!err.contains("[unclosed"), "{err}");
             assert_eq!(std::fs::read_to_string(&path).unwrap(), typed);
         }
+    }
+
+    /// `settings(1)` with a second rule, a `deny` on a mail's recipient.
+    fn two_rules(recipient: &str) -> PermissionSettings {
+        let mut two = settings(1);
+        two.rules.push(PermissionRule {
+            tool: "mail.send".to_owned(),
+            argument: Some("/to".to_owned()),
+            pattern: Some(recipient.to_owned()),
+            effect: Decision::Deny,
+        });
+        two
+    }
+
+    #[test]
+    fn a_deny_glob_the_gate_reads_in_nfc_does_not_stop_a_save() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = ConfigPermissions::new(temp.path().join("permissions.toml"));
+        // `[f-é]` typed decomposed: a valid range once composed.
+        let settings = two_rules("[f-e\u{301}]*");
+        store.save(&settings).unwrap();
+        store.save(&settings).unwrap();
     }
 
     #[test]
