@@ -33,33 +33,32 @@ pub enum Precision {
 }
 
 impl Precision {
-    /// ADR-0042: int8 only where it is faster, on a CPU with AVX2 and a
-    /// build whose int8 kernels use it. xn picks those kernels when it is
-    /// compiled, so a build without AVX2 has slow ones even on a CPU with
-    /// it. On aarch64, NEON is always there.
+    /// ADR-0042: int8 only where it is faster, on a processor with AVX2 and
+    /// FMA and a build whose int8 kernels use them (JAR-179). xn picks those
+    /// kernels when it is compiled, so a build without AVX2 has slow ones
+    /// even on a processor with it. On aarch64, NEON is always there.
     #[must_use]
     pub fn for_this_machine() -> Self {
-        if int8_kernels_here() {
+        #[cfg(target_arch = "x86_64")]
+        {
+            if jarvis_voice::int8_kernels_usable(
+                cfg!(target_feature = "avx2"),
+                jarvis_voice::CpuFeatures::detect(),
+            ) {
+                Self::Int8
+            } else {
+                Self::F32
+            }
+        }
+        #[cfg(target_arch = "aarch64")]
+        {
             Self::Int8
-        } else {
+        }
+        #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
+        {
             Self::F32
         }
     }
-}
-
-#[cfg(target_arch = "x86_64")]
-fn int8_kernels_here() -> bool {
-    cfg!(target_feature = "avx2") && std::arch::is_x86_feature_detected!("avx2")
-}
-
-#[cfg(target_arch = "aarch64")]
-fn int8_kernels_here() -> bool {
-    true
-}
-
-#[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
-fn int8_kernels_here() -> bool {
-    false
 }
 
 /// How to run the voices.
@@ -307,15 +306,13 @@ mod tests {
     }
 
     #[test]
-    fn int8_needs_avx2_in_the_build_and_the_cpu() {
-        let expected = if cfg!(target_arch = "aarch64") {
+    fn int8_needs_avx2_and_fma_in_the_build_and_the_processor() {
+        let expected = if cfg!(target_arch = "aarch64")
+            || jarvis_voice::int8_kernels_usable(
+                cfg!(target_feature = "avx2"),
+                jarvis_voice::CpuFeatures::detect(),
+            ) {
             Precision::Int8
-        } else if cfg!(all(target_arch = "x86_64", target_feature = "avx2")) {
-            if int8_kernels_here() {
-                Precision::Int8
-            } else {
-                Precision::F32
-            }
         } else {
             Precision::F32
         };

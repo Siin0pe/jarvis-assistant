@@ -7,9 +7,11 @@
 //! recording is read at each sentence. The speech comes out frame by frame
 //! (80 ms at 24 kHz), each frame a part the speaker plays at once.
 //!
-//! Precision: int8 only where the build and the processor have AVX2, f32
-//! otherwise (ADR-0042). xn chooses its int8 kernels when it is compiled, so
-//! a build without AVX2 has slow ones on any processor.
+//! Precision: int8 only where the build and the processor have AVX2 and
+//! FMA, f32 otherwise (ADR-0042). xn chooses its int8 kernels when it is
+//! compiled, so a build without AVX2 has slow ones on any processor; the
+//! application picks the `x86-64-v3` build at launch on such a processor
+//! ([`CpuFeatures`](crate::kernels::CpuFeatures), JAR-179).
 //!
 //! Threads: xn's own, one per processor. Its `set_num_threads` sets the
 //! process's environment (`RAYON_NUM_THREADS`), which is not sound once
@@ -53,30 +55,29 @@ pub(crate) enum Precision {
 }
 
 impl Precision {
-    /// int8 where the build and the processor have AVX2 (NEON on aarch64),
-    /// f32 otherwise (ADR-0042).
+    /// int8 where the build and the processor run xn's kernels (x86-64:
+    /// AVX2 and FMA; aarch64: NEON, always there), f32 otherwise (ADR-0042).
     pub(crate) fn for_this_machine() -> Self {
-        if int8_kernels_here() {
+        #[cfg(target_arch = "x86_64")]
+        {
+            if crate::kernels::int8_kernels_usable(
+                cfg!(target_feature = "avx2"),
+                crate::kernels::CpuFeatures::detect(),
+            ) {
+                Self::Int8
+            } else {
+                Self::F32
+            }
+        }
+        #[cfg(target_arch = "aarch64")]
+        {
             Self::Int8
-        } else {
+        }
+        #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
+        {
             Self::F32
         }
     }
-}
-
-#[cfg(target_arch = "x86_64")]
-fn int8_kernels_here() -> bool {
-    cfg!(target_feature = "avx2") && std::arch::is_x86_feature_detected!("avx2")
-}
-
-#[cfg(target_arch = "aarch64")]
-fn int8_kernels_here() -> bool {
-    true
-}
-
-#[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
-fn int8_kernels_here() -> bool {
-    false
 }
 
 pub(super) struct PocketLoader {
@@ -280,6 +281,8 @@ impl<Q: CpuBackend> VoiceModel for PocketVoice<Q> {
 
 #[cfg(test)]
 mod tests {
+    use crate::kernels::{CpuFeatures, int8_kernels_usable};
+
     use super::*;
 
     fn voice(dir: &Path) -> CatalogVoice {
@@ -357,15 +360,20 @@ mod tests {
     }
 
     #[test]
-    fn int8_needs_avx2_in_the_build_and_the_processor() {
-        let expected = if cfg!(target_arch = "aarch64") || int8_kernels_here() {
+    fn int8_needs_avx2_and_fma_in_the_build_and_the_processor() {
+        let expected = if cfg!(target_arch = "aarch64")
+            || int8_kernels_usable(cfg!(target_feature = "avx2"), CpuFeatures::detect())
+        {
             Precision::Int8
         } else {
             Precision::F32
         };
         assert_eq!(Precision::for_this_machine(), expected);
-        if cfg!(all(target_arch = "x86_64", not(target_feature = "avx2"))) {
-            assert_eq!(Precision::for_this_machine(), Precision::F32);
-        }
+        // The regression of JAR-179: a default x86-64 build speaks in f32
+        // even on a processor with AVX2, because its int8 kernels are
+        // scalar. The `x86-64-v3` build, picked at launch, is the one that
+        // says int8 there.
+        #[cfg(all(target_arch = "x86_64", not(target_feature = "avx2")))]
+        assert_eq!(Precision::for_this_machine(), Precision::F32);
     }
 }

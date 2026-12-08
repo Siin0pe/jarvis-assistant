@@ -12,6 +12,7 @@ mod cpu;
 mod feed;
 mod gpu;
 mod hud_windows;
+mod launch;
 mod presence;
 mod routing;
 mod shortcuts;
@@ -74,6 +75,11 @@ pub fn builder(feeds: Feeds) -> tauri::Builder<tauri::Wry> {
 /// background: the window opens at once, unless the program was given
 /// `--hidden`, as the system's start entry does (JAR-189).
 ///
+/// Before anything else, this process hands over to the `x86-64-v3` build
+/// when it sits beside this one and the processor runs its Pocket TTS int8
+/// kernels faster (`launch`, JAR-179): no thread runs yet, so the handover
+/// costs nothing and a machine with AVX but no AVX2 keeps this build.
+///
 /// Once the logs are started, an error of the start is logged, and so is a
 /// panic of any thread. The caller shows the returned error to the user
 /// with [`show_start_failure`].
@@ -91,6 +97,7 @@ pub fn builder(feeds: Feeds) -> tauri::Builder<tauri::Wry> {
 /// `run_return`, and panics when it cannot (`Failed to setup app`). The
 /// panic is logged, then unwinds out of this function.
 pub fn run() -> anyhow::Result<i32> {
+    launch::relaunch_if_faster();
     let data = DataDir::resolve()?;
     let files = LogFiles::new(data.logs_dir(), LOG_FILES_KEPT)?;
     let logs = jarvis_storage::logs::init(&files)?;
