@@ -69,13 +69,24 @@ fn every_setting_of_jarvis_has_a_category() {
 }
 
 #[test]
-fn the_privacy_and_online_settings_need_a_card_and_no_other_does() {
+fn the_sensitive_settings_need_a_card_and_no_other_does() {
     let asked: Vec<&str> = SETTINGS
         .iter()
         .filter(|setting| setting.needs_card)
         .map(|setting| setting.key)
         .collect();
-    assert_eq!(asked, ["memory", "autoUpdateCheck"]);
+    assert_eq!(
+        asked,
+        [
+            "echoCancellation",
+            "idleTimeoutMs",
+            "followUpMs",
+            "autoPauseMs",
+            "shortcutStop",
+            "memory",
+            "autoUpdateCheck"
+        ]
+    );
     assert_eq!(
         needs_card(&set(json!({ "key": "memory", "value": true }))),
         Ok(true)
@@ -84,6 +95,24 @@ fn the_privacy_and_online_settings_need_a_card_and_no_other_does() {
         needs_card(&set(json!({ "key": "theme", "value": "light" }))),
         Ok(false)
     );
+}
+
+#[test]
+fn the_models_ceiling_is_ten_times_each_default_delay() {
+    let defaults = serde_json::to_value(CoreSettings::default()).unwrap();
+    for key in ["idleTimeoutMs", "followUpMs", "autoPauseMs"] {
+        let ceiling = defaults[key].as_u64().unwrap() * 10;
+        let set_to = |value: u64| change(&json!({ "key": key, "value": value }));
+        assert!(set_to(1).is_ok(), "{key}");
+        assert!(set_to(ceiling).is_ok(), "{key}");
+        let reason = set_to(ceiling + 1).unwrap_err();
+        assert!(
+            reason.contains(&format!("cannot be above {ceiling}")),
+            "{reason}"
+        );
+        let reason = set_to(0).unwrap_err();
+        assert!(reason.contains(&format!("{key} cannot be 0")), "{reason}");
+    }
 }
 
 #[test]

@@ -227,6 +227,7 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 - **Release a lock before waiting for what it only had to start**: a rewrite of the wait after `profiles.select` moved it inside the loop that held `running`, so no request or interruption was served while the new model loaded; every test passed, as none asked anything meanwhile (found in review, JAR-208).
 - **Never make up a permissive default for something a security check knows nothing about**: a tool left out of its manifest got a policy with no reason to confirm and no path argument, so it ran with no card and its paths went unchecked (JAR-199). Missing information refuses.
 - **A compile-time feature is not the machine's**: ADR-0042 chose Pocket TTS's int8 weights from `cfg!(target_feature = "avx2")`, so every default `x86-64` build spoke in f32 even on an AVX2 machine, at 0.9 to 1.05 times real time instead of 0.27 (JAR-179). The choice now reads the processor at run time too, requires FMA as xn's kernels do, and the default `x86-64` build hands over at launch to an `x86-64-v3` one beside it on a processor that has every instruction of that level, not AVX2 and FMA alone; a test injects the features rather than reading the machine. Never build for the native CPU of a machine with AVX but no AVX2: the i5-3470 dies of `Illegal instruction` in int8.
+- **A setting that keeps the microphone open or takes away a way to stop is asked on a card, and bounded, when the model changes it** ([ADR-0055](docs/decisions/ADR-0055-listening-settings-asked.md)): the model could set the listening delays to 49 days or move the stop shortcut with a notice only (JAR-200). A message that offers an undo offers only one that will be accepted (found in review).
 
 ## Numbers from the specification
 
@@ -239,6 +240,7 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 | Silence after « Jarvis » alone, then back to rest | 8 s (`idleTimeoutMs`) | §6.1; decided 2026-12-05 (JAR-15) |
 | Listening after Jarvis spoke, without the wake word | 20 s (`followUpMs`) | decided 2026-12-05 (JAR-15) |
 | Conversation paused after silence | 1 min (`autoPauseMs`) | EF-28; decided 2026-12-05 (JAR-15) |
+| Longest listening delay the model may ask for | 80 s (`idleTimeoutMs`), 200 s (`followUpMs`), 600 s (`autoPauseMs`), each asked on a card; no ceiling on the settings screen | decided by the orchestrator on the user's delegation, 2026-12-08 (« décidé par l'orchestrateur sur délégation de l'utilisateur »), [ADR-0055](docs/decisions/ADR-0055-listening-settings-asked.md): ten times each default |
 | Agent loop | 12 steps max, 30 s per tool, one retry on a malformed call | §6.2 |
 | System prompt | ≤ 2,000 tokens | §6.2 |
 | Token count of the system prompt budget test | 1 token per 3 bytes of UTF-8, no tokenizer | decided 2026-12-05 (JAR-116) |

@@ -40,8 +40,9 @@ pub enum PermissionReason {
     /// lasting access is given by taking the folder off the list, in the
     /// settings.
     ProtectedFolder,
-    /// A setting about privacy or data sent online, changed by the model
-    /// with `settings.set` (JAR-192): asked in every
+    /// A setting about privacy, data sent online, or listening and stopping
+    /// (ADR-0055), changed by the model with `settings.set` (JAR-192): asked
+    /// in every
     /// [`ValidationMode`](crate::permission::ValidationMode), each time.
     SensitiveSetting,
 }

@@ -57,9 +57,10 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0049](ADR-0049-long-term-memory.md) | Long-term memory: a closed conversation's requests kept by the core's `Memory` through the `MemoryStore` port, recalled by words with SQLite FTS5 into the system prompt, a `memory` setting, `memory.list` by page | Proposed |
 | [0050](ADR-0050-start-with-the-computer.md) | Jarvis starts with the computer only on the user's yes, for that user only (`auto-launch` directly), read from the system each time; the entry passes `--hidden`, which opens no window while the notification area can bring it back | Proposed |
 | [0051](ADR-0051-orb-menu.md) | The orb's right-click menu is an HTML menu in the reduced window, not a native `Menu::popup`: the tray's actions as protocol commands, « Quitter » through Tauri's core `app.exit` with `core:app:allow-exit`, and the page's own keyboard (roles `menu`/`menuitem`, arrows, Enter, Escape, focus back on the orb) | Proposed |
-| [0052](ADR-0052-settings-changed-by-the-model.md) | The model changes Jarvis's settings, never the permissions | Proposed |
+| [0052](ADR-0052-settings-changed-by-the-model.md) | The model changes Jarvis's settings, never the permissions | Proposed, listening settings and stop shortcut superseded by 0055 |
 | [0053](ADR-0053-undescribed-tools-refused.md) | A plugin tool no manifest describes never runs: refused with no question, in every mode and whatever a rule says | Proposed |
 | [0054](ADR-0054-parents-of-guarded-folders.md) | For a tool that is not read-only, a folder that holds the data folder or a forbidden one is refused, and one that holds a protected folder is asked | Proposed |
+| [0055](ADR-0055-listening-settings-asked.md) | Listening delays, echo cancellation and the stop shortcut are asked on a card when the model changes them; the model's delays are capped | Accepted |
 
 ## Template
 
