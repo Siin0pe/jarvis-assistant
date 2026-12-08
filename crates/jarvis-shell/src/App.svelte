@@ -1,12 +1,10 @@
 <script lang="ts">
   // HUD root. In the app, the window's label picks its root: the main
-  // window's screens or the reduced window's orb (JAR-136). The main
-  // window's store is fed by the core through the shell's feed (JAR-137),
-  // which brings the core's `ui.show`; in dev, `?demo=` (JAR-133) replaces
+  // window's screens or the reduced window's orb (JAR-136). Each window's
+  // store is fed by the core through its own feed from the shell (JAR-137,
+  // JAR-182), which brings the core's `ui.show`; in dev, `?demo=` (JAR-133) replaces
   // both windows.
   // A replay shows the full screen; `&state` shows the store as text.
-  // The bridge's diagnostic page (`Live`, JAR-137) is a dev tool: `?bridge`
-  // shows it in a dev build, never in the shipped app (JAR-180).
   import { tick, type Component } from "svelte";
   import { CoreClock, TauriSource } from "./lib/bridge/feed";
   import { send } from "./lib/bridge/send";
@@ -49,16 +47,22 @@
     void import("./lib/bridge/Live.svelte").then((page) => (Bridge = page.default));
   });
 
+  // Each window tells the core whether it is seen (§ 6.7); outside Tauri
+  // (`npm run dev` without a demo) there is no core to tell. A hidden window
+  // stops drawing its orb (§ 6.5).
+  const visibility = new Visibility(document, label === null ? null : send);
+
   $effect(() => {
     if (demo) return;
-    // Each window tells the core whether it is seen (§ 6.7); outside Tauri
-    // (`npm run dev` without a demo) there is no core to tell.
-    return new Visibility(document, label === null ? null : send).start();
+    return visibility.start();
   });
 
   $effect(() => {
-    if (demo || label === ORB_WINDOW) return;
-    // The main window follows the core's events, through the shell.
+    if (demo) return;
+    // Each window follows the core's events, through the shell: the shell
+    // keeps one feed per window (`feed.rs`). The store exists from the
+    // start, so the orb moves from the window's first frame, at rest until
+    // the core's snapshot says otherwise (JAR-182).
     const clock = new CoreClock();
     const store = new HudStore(clock);
     live = store;
@@ -109,6 +113,7 @@
   <OrbWindow
     {fit}
     store={live}
+    visible={visibility.visible}
     {send}
     onopen={() =>
       windows.restore().catch((e: unknown) => console.error("the main window could not be shown", e))}

@@ -8,6 +8,16 @@ import type { OrbState } from "./state";
 /** At most 30 frames a second (§6.5). */
 export const FRAME_MS = 1_000 / 30;
 
+/**
+ * The time between two frames of `state`: at rest everything moves slowly
+ * and 10 frames a second look the same as 30, at a third of the cost
+ * (ENF-02; the central core does the same at rest, JAR-142). A fade runs
+ * at 30.
+ */
+export function frameMs(state: OrbState, fading: boolean): number {
+  return state === "rest" && !fading ? 100 : FRAME_MS;
+}
+
 /** One full turn of the outer ticks, in every state but pause (`.m1`). */
 const TICKS_TURN_MS = 40_000;
 
@@ -61,6 +71,10 @@ export interface OrbFrame {
   reach: number;
   /** Scale of the whole orb. */
   scale: number;
+  /** Strength of the spectrum's lines, 0 to 1 (the state's `spectrum`). */
+  spectrum: number;
+  /** Strength of the heart, 0 to 1 (the state's `core`). */
+  core: number;
 }
 
 /** The spectrum's line count. */
@@ -90,7 +104,16 @@ export function followsLevel(state: OrbState): "input" | "output" | null {
 
 /** A frame that does not move: pause, and every state with less motion. */
 function stillFrame(state: OrbState): OrbFrame {
-  return { ticksDeg: 0, arcDeg: stillArcDeg(state), pulse: STILL_PULSE, reach: 1, scale: 1 };
+  const { spectrum, core } = LOOK[state];
+  return {
+    ticksDeg: 0,
+    arcDeg: stillArcDeg(state),
+    pulse: STILL_PULSE,
+    reach: 1,
+    scale: 1,
+    spectrum,
+    core,
+  };
 }
 
 const STILL_PULSE: readonly number[] = new Array<number>(PULSE_GROUP).fill(1);
@@ -100,17 +123,102 @@ export function moves(state: OrbState, still: boolean): boolean {
   return !still && state !== "paused";
 }
 
-/** The frame at `nowMs`, on the HUD's clock. */
-export function frameAt(nowMs: number, { state, level, still }: OrbInput): OrbFrame {
-  // Written out rather than `!moves(…)`, so `state` narrows past pause.
-  if (still || state === "paused") return stillFrame(state);
+/**
+ * The frame at `nowMs`, on the HUD's clock. Its angles and the time its
+ * pulses and beat read are those of `spin` when given (see `advance`), else
+ * the time's own, as a capture at `&t=`.
+ */
+export function frameAt(nowMs: number, { state, level, still }: OrbInput, spin?: Spin): OrbFrame {
+  if (still) return stillFrame(state);
+  const { ticksDeg, arcDeg, ms } = spin ?? startSpin(nowMs, state);
+  // A paused orb stops where it was: its angles stay, nothing else moves.
+  if (state === "paused") return { ...stillFrame(state), ticksDeg, arcDeg };
   const period = pulseMs(state);
+  const { spectrum, core } = LOOK[state];
   return {
-    ticksDeg: turn(nowMs, TICKS_TURN_MS),
-    arcDeg: -turn(nowMs, ARC_TURN_MS[state]),
-    pulse: Array.from({ length: PULSE_GROUP }, (_, i) => pulse(nowMs - i * PULSE_STAGGER_MS, period)),
+    ticksDeg,
+    arcDeg,
+    pulse: Array.from({ length: PULSE_GROUP }, (_, i) => pulse(ms - i * PULSE_STAGGER_MS, period)),
     reach: followsLevel(state) === null ? 1 : levelReach(level),
-    scale: state === "speaking" ? 1 + BEAT_SCALE * ease(bounce(nowMs, BEAT_HALF_MS)) : 1,
+    scale: state === "speaking" ? 1 + BEAT_SCALE * ease(bounce(ms, BEAT_HALF_MS)) : 1,
+    spectrum,
+    core,
+  };
+}
+
+/**
+ * The orb's angles and time, carried from one frame to the next: each state
+ * turns at its own speed, so angles computed from the time alone would jump
+ * at each change of state, and the pulses at the first message of the core,
+ * which sets the clock from the machine's time to the core's (`CoreClock`,
+ * JAR-182).
+ */
+export interface Spin {
+  /** The clock's time of these angles. */
+  atMs: number;
+  /** The time the pulses and the beat read: the clock's, less its jumps. */
+  ms: number;
+  /** Rotation of the outer ticks, in degrees. */
+  ticksDeg: number;
+  /** Rotation of the arc, in degrees. */
+  arcDeg: number;
+}
+
+/**
+ * The longest time between two frames: past it, the clock jumped (the
+ * core's first message) or the window was hidden, and the orb moves by one
+ * frame only, from where it was drawn last.
+ */
+export const MAX_STEP_MS = 250;
+
+/** The time the orb moves by from `fromMs` to `toMs`: never back, one frame past `MAX_STEP_MS`. */
+function stepMs(fromMs: number, toMs: number): number {
+  const step = toMs - fromMs;
+  return step < 0 ? 0 : step > MAX_STEP_MS ? FRAME_MS : step;
+}
+
+/** The angles and time of `state` at `nowMs` from the time alone: the first frame, as a capture at `&t=`. */
+export function startSpin(nowMs: number, state: OrbState): Spin {
+  return {
+    atMs: nowMs,
+    ms: nowMs,
+    ticksDeg: state !== "paused" ? turn(nowMs, TICKS_TURN_MS) : 0,
+    arcDeg: state !== "paused" ? -turn(nowMs, ARC_TURN_MS[state]) : 0,
+  };
+}
+
+/**
+ * `spin` turned on to `nowMs` at the speed of `state`: from where it was,
+ * so a new speed never makes it jump (see `stepMs`).
+ */
+export function advance(spin: Spin, nowMs: number, state: OrbState): Spin {
+  const step = stepMs(spin.atMs, nowMs);
+  if (state === "paused") return { ...spin, atMs: nowMs, ms: spin.ms + step };
+  return {
+    atMs: nowMs,
+    ms: spin.ms + step,
+    ticksDeg: (spin.ticksDeg + (step * 360) / TICKS_TURN_MS) % 360,
+    arcDeg: (spin.arcDeg - (step * 360) / ARC_TURN_MS[state]) % 360,
+  };
+}
+
+/** How long the orb takes to go from one state's look to the next (`--duration-fade`). */
+export const FADE_MS = 600;
+
+/**
+ * `from` faded into `to` by `k`, 0 to 1: lengths, strengths and scale are
+ * mixed, eased; the angles are `to`'s, which a `Spin` keeps continuous.
+ */
+export function fade(from: OrbFrame, to: OrbFrame, k: number): OrbFrame {
+  const t = ease(Math.min(1, Math.max(0, k)));
+  const mix = (a: number, b: number) => a + (b - a) * t;
+  return {
+    ...to,
+    pulse: to.pulse.map((p, i) => mix(from.pulse[i] ?? p, p)),
+    reach: mix(from.reach, to.reach),
+    scale: mix(from.scale, to.scale),
+    spectrum: mix(from.spectrum, to.spectrum),
+    core: mix(from.core, to.core),
   };
 }
 
