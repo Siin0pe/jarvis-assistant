@@ -228,6 +228,16 @@ fn the_language_is_found_in_the_text_when_the_model_gives_none() {
 }
 
 #[test]
+fn a_language_change_reaches_the_next_transcript_that_tells_none() {
+    // « 42 » tells no language: the user's setting is the fallback.
+    let stt = engine(vec![utterance("42", None, 500)], 300, 10_000);
+    let mut endpointer = endpointer(stt, Lang::Fr);
+    endpointer.set_language(Lang::En);
+    let finals = run(&mut endpointer, 0, 5_000, &[start(400), end(2_000)]);
+    assert_eq!(finals, [(2_550, fin("42", Lang::En, 1_500))]);
+}
+
+#[test]
 fn an_utterance_too_long_is_sent_as_it_is_at_20_s() {
     // A word every second from the first sample, for 30 s, without a pause.
     let text: Vec<String> = (1..=30).map(|n| format!("mot{n}")).collect();

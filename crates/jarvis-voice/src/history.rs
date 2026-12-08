@@ -298,4 +298,49 @@ mod tests {
         b.push(&[0.0]);
         assert_ne!(a, b);
     }
+
+    #[test]
+    fn a_failed_read_appends_nothing() {
+        let mut history = AudioHistory::new(4).expect("a capacity");
+        history.push(&ramp(0..6));
+        let mut out = vec![9.0];
+        for range in [1..5, 3..7] {
+            assert!(history.read(range, &mut out).is_err());
+        }
+        #[expect(clippy::reversed_empty_ranges, reason = "the case under test")]
+        let reversed = 5..4;
+        assert!(history.read(reversed, &mut out).is_err());
+        assert_eq!(out, [9.0]);
+    }
+
+    #[test]
+    fn histories_that_keep_different_counts_differ() {
+        let mut small = AudioHistory::new(4).expect("a capacity");
+        let mut large = AudioHistory::new(6).expect("a capacity");
+        small.push(&ramp(0..4));
+        large.push(&ramp(0..4));
+        assert_ne!(small, large, "the same samples, not the same ring");
+    }
+
+    #[test]
+    fn a_range_that_starts_at_the_oldest_sample_is_read() {
+        let mut history = AudioHistory::new(4).expect("a capacity");
+        history.push(&ramp(0..6));
+        assert_eq!(history.oldest(), 2);
+        assert_eq!(read(&history, 2..6), Ok(ramp(2..6)));
+    }
+
+    #[test]
+    fn the_accessors_are_the_ring_s_own() {
+        let mut history = AudioHistory::new(4).expect("a capacity");
+        assert_eq!(
+            (history.capacity(), history.received(), history.oldest()),
+            (4, 0, 0)
+        );
+        history.push(&ramp(0..6));
+        assert_eq!(
+            (history.capacity(), history.received(), history.oldest()),
+            (4, 6, 2)
+        );
+    }
 }

@@ -176,4 +176,10 @@ mod tests {
         assert!(ShortAnswer::Yes.counts(Finished));
         assert!(ShortAnswer::No.counts(Finished));
     }
+
+    #[test]
+    fn stop_is_the_same_word_in_both_languages() {
+        assert_eq!(ShortAnswer::Stop.word(Lang::Fr), "stop");
+        assert_eq!(ShortAnswer::Stop.word(Lang::En), "stop");
+    }
 }

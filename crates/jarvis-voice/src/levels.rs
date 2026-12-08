@@ -246,4 +246,29 @@ mod tests {
         );
         assert!(!levels.is_reported());
     }
+
+    #[test]
+    fn new_levels_are_silent_and_not_reported() {
+        let levels = Levels::default();
+        assert!(!levels.is_reported());
+        assert_eq!(*levels.subscribe().borrow(), VoiceLevels::default());
+        assert_eq!(levels.input_meter().count, 0);
+    }
+
+    #[test]
+    fn stopping_a_meter_that_is_already_silent_publishes_nothing() {
+        let levels = Levels::new();
+        let rx = levels.subscribe();
+        levels.set_reported(false);
+        assert!(!rx.has_changed().unwrap(), "no level changed");
+    }
+
+    #[test]
+    fn starting_to_report_publishes_nothing_by_itself() {
+        let levels = Levels::new();
+        let rx = levels.subscribe();
+        levels.set_reported(true);
+        assert!(levels.is_reported());
+        assert!(!rx.has_changed().unwrap(), "no level was measured yet");
+    }
 }

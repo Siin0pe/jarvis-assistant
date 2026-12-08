@@ -297,4 +297,20 @@ mod tests {
             .0;
         assert_eq!(peak, 10_000);
     }
+
+    #[test]
+    fn a_passthrough_needs_no_block() {
+        assert_eq!(Resampler::new(16_000).unwrap().block_frames(), 0);
+        assert!(Resampler::new(48_000).unwrap().block_frames() > 0);
+    }
+
+    #[test]
+    fn an_empty_clip_leaves_nothing_of_the_last_one() {
+        let mut resampler = Resampler::new(16_000).unwrap();
+        let mut out = Vec::new();
+        resampler.resample_clip(&[0.5, 0.5], &mut out).unwrap();
+        assert_eq!(out, [0.5, 0.5]);
+        resampler.resample_clip(&[], &mut out).unwrap();
+        assert!(out.is_empty(), "{out:?}");
+    }
 }

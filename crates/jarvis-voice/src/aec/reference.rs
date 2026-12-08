@@ -255,4 +255,17 @@ mod tests {
             Err(ReferenceError::InvalidSettings { .. })
         ));
     }
+
+    #[test]
+    fn a_clear_leaves_nothing_of_the_speech_pushed_before_it() {
+        let (mut writer, mut reader) = pair(8);
+        writer.push(&[1.0, 2.0]);
+        writer.clear();
+        assert_eq!(reader.pending(), 0);
+        // What comes after the clear is read from its first sample.
+        writer.push(&[3.0]);
+        let mut block = [0.0; 2];
+        assert_eq!(reader.take(&mut block), 1);
+        assert_eq!(block, [3.0, 0.0]);
+    }
 }

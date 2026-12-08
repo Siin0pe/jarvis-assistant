@@ -277,4 +277,38 @@ mod tests {
         assert!(spelled.starts_with("eighteen quintillion"), "{spelled}");
         assert!(spelled.ends_with("six hundred fifteen"), "{spelled}");
     }
+
+    #[test]
+    fn a_group_of_two_digits_is_not_thousands() {
+        // « 10 00 » with a narrow no-break space is two numbers, not a
+        // thousand: « dix » and « zéro ».
+        assert_eq!(norm("10\u{202f}00", Lang::Fr), "dix zéro");
+    }
+
+    #[test]
+    fn a_french_thousands_group_needs_a_first_group_of_three_digits() {
+        // « 1234.567 » is a whole number, then another one.
+        assert_eq!(
+            norm("1234.567", Lang::Fr),
+            "mille deux cent trente quatre cinq cent soixante sept"
+        );
+    }
+
+    #[test]
+    fn several_thousands_groups_are_one_number() {
+        assert_eq!(
+            norm("1.234.567", Lang::Fr),
+            "un million deux cent trente quatre mille cinq cent soixante sept"
+        );
+    }
+
+    #[test]
+    fn a_leading_zero_of_a_decimal_is_spelled() {
+        assert_eq!(norm("3,005", Lang::Fr), "trois virgule zéro zéro cinq");
+    }
+
+    #[test]
+    fn letters_and_digits_inside_one_token_are_split() {
+        assert_eq!(norm("COVID19", Lang::Fr), "covid dix neuf");
+    }
 }

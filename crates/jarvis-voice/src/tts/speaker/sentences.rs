@@ -144,6 +144,24 @@ mod tests {
     }
 
     #[test]
+    fn a_sentence_of_exactly_the_threshold_goes_at_once() {
+        // « Oui voilà. » is 10 characters, the threshold.
+        let mut short = ShortSentences::new(10);
+        let ready = short.push(sentence("Oui voilà.", "a", Lang::Fr));
+        assert_eq!(texts(&ready), ["Oui voilà."]);
+        assert_eq!(end_text(&mut short, "a"), None);
+    }
+
+    #[test]
+    fn a_blank_sentence_leaves_the_one_held_for_the_next() {
+        let mut short = ShortSentences::new(10);
+        assert_eq!(texts(&short.push(sentence("Oui.", "a", Lang::Fr))), NOTHING);
+        assert_eq!(texts(&short.push(sentence("  ", "a", Lang::Fr))), NOTHING);
+        let ready = short.push(sentence("Bien.", "a", Lang::Fr));
+        assert_eq!(texts(&ready), ["Oui. Bien."]);
+    }
+
+    #[test]
     fn counts_characters_not_bytes() {
         // 9 characters, 13 bytes.
         let mut short = ShortSentences::new(10);

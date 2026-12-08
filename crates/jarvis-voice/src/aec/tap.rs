@@ -173,4 +173,21 @@ mod tests {
         assert_eq!(reader.pending(), 0);
         assert_eq!(tap.output.played, 1, "the output still decides");
     }
+
+    #[test]
+    fn a_part_of_a_sentence_is_copied_like_a_sentence() {
+        let (mut tap, mut reader) = tap(false);
+        tap.play_part(&speech(16_000, 0.1), &CancellationToken::new())
+            .unwrap();
+        assert_eq!(reader.pending(), 1_600);
+        assert_eq!(tap.output.played, 1);
+    }
+
+    #[test]
+    fn a_part_cut_by_a_stop_leaves_the_reference() {
+        let (mut tap, mut reader) = tap(true);
+        tap.play_part(&speech(16_000, 0.1), &CancellationToken::new())
+            .unwrap();
+        assert_eq!(reader.pending(), 0);
+    }
 }
