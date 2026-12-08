@@ -35,7 +35,7 @@ use jarvis_storage::{
 };
 use jarvis_voice::{VoiceParts, VoiceServiceClient};
 
-use crate::gpu::UnreadGpu;
+use crate::gpu;
 use crate::routing::try_route;
 use crate::system_paths::{SystemPaths, default_protected_folders};
 
@@ -205,13 +205,13 @@ impl Jarvis {
             Arc::clone(&orchestrator),
             Arc::new(permissions.clone()),
         );
-        // No system reading of the graphics card yet: its values stay
-        // unknown (JAR-166).
+        // The system's graphics card (JAR-166): NVML on Windows and Linux,
+        // the kernel's counters on Linux for AMD, nothing on macOS yet.
         let telemetry = Telemetry::new(
             bus.clone(),
             Arc::clone(&orchestrator),
             Arc::clone(&voice) as Arc<dyn VoiceLink>,
-            Arc::new(UnreadGpu::default()),
+            gpu::system(),
         );
         let models = ModelInstaller::new(bus.clone(), models);
         Ok(Self {
