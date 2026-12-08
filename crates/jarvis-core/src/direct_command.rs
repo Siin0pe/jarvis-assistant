@@ -89,7 +89,6 @@ const PHRASES: &[(DirectCommand, &[&str])] = &[
         &[
             "nouvelle conversation",
             "on recommence",
-            "oublie ça",
             "new conversation",
             "start over",
         ],
@@ -247,7 +246,6 @@ mod tests {
             ("« Non »", No),
             ("Nouvelle conversation.", NewConversation),
             ("Jarvis, on recommence !", NewConversation),
-            ("Oublie ça.", NewConversation),
             ("New conversation.", NewConversation),
             ("Start over.", NewConversation),
             ("Réponds par écrit.", MuteVoice),
@@ -303,7 +301,8 @@ mod tests {
             "Jarvis, stop, Jarvis, stop.",
             "Nouvelle conversation avec Paul, note-le.",
             "On recommence l'exercice ?",
-            "Oublie ça et cherche la météo.",
+            // Held until the human says what it erases (JAR-191).
+            "Oublie ça.",
             "Start a new conversation about cats.",
             "How do I start over in this game?",
             "Coupe ta voix et cherche-moi la météo.",

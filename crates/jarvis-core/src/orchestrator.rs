@@ -72,7 +72,10 @@ pub struct Orchestrator {
     hush: Mutex<CancellationToken>,
     /// Held while a setting or the theme is recorded: one record at a
     /// time, each of the value in use.
-    settings_write: tokio::sync::Mutex<()>,
+    settings_write: Arc<tokio::sync::Mutex<()>>,
+    /// The last record a spoken command started, which follows the ones
+    /// before it.
+    records: Mutex<Option<JoinHandle<()>>>,
     /// Held by `history.resume` and `history.delete` from their check to
     /// their change: a session deleted while it is resumed would be opened
     /// again, and its next turn would record it back. Turns never take it.
@@ -122,7 +125,8 @@ impl Orchestrator {
             shared: Arc::new(Mutex::new(shared)),
             running: tokio::sync::Mutex::new(None),
             hush: Mutex::new(CancellationToken::new()),
-            settings_write: tokio::sync::Mutex::new(()),
+            settings_write: Arc::default(),
+            records: Mutex::new(None),
             history_change: tokio::sync::Mutex::new(()),
         }
     }

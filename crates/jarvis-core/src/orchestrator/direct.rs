@@ -112,7 +112,7 @@ impl Orchestrator {
                 self.close_session().await;
                 // Listening goes on (JAR-191): the confirmation is an
                 // answer, so the first request needs no « Jarvis ».
-                self.listen.open_follow_up();
+                self.listen.answered();
                 self.confirm(Confirmation::NewConversation, lang);
             }
             DirectCommand::MuteVoice => self.switch_voice(false, lang).await,
@@ -122,18 +122,23 @@ impl Orchestrator {
     }
 
     /// « coupe ta voix » and « reparle »: `voice.output`, confirmed once
-    /// the voice follows and before the disk records it. The running turn
-    /// goes on.
+    /// the voice follows. The record runs apart: a slow disk never delays
+    /// the next thing said. A turn still running here goes on; one that was
+    /// being spoken was already cut by the barge-in (EF-05).
     async fn switch_voice(&self, enabled: bool, lang: Lang) {
         self.apply_voice_output(enabled).await;
-        self.listen.on_activity();
+        // The confirmation is an answer: a follow-up window opens. Not over
+        // a running turn, whose own end opens it.
+        if self.running_turn().await.is_none() {
+            self.listen.answered();
+        }
         let confirmation = if enabled {
             Confirmation::VoiceOn
         } else {
             Confirmation::VoiceOff
         };
         self.confirm(confirmation, lang);
-        self.record_voice_output().await;
+        self.record_voice_output_apart();
     }
 
     /// A typed « oui » or « non » (`turn.submit`) while a turn runs: it
