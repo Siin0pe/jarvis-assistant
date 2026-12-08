@@ -417,4 +417,21 @@ mod tests {
         assert_eq!(start.voice_event(), Some(VoiceEvent::SpeechStart));
         assert_eq!(SpeechEvent::End { at: FRAME }.voice_event(), None);
     }
+
+    #[test]
+    fn resetting_a_silent_detector_forgets_the_audio_and_returns_nothing() {
+        let mut detector =
+            SpeechDetector::new(Scripted::default(), &settings(1_000, 0)).expect("settings");
+        run(&mut detector, &ramp(0..FRAME));
+        assert!(!detector.is_speaking());
+        assert_eq!(detector.reset(), None);
+        let history = detector.history();
+        assert_eq!((history.oldest(), history.received()), (FRAME, FRAME));
+    }
+
+    #[test]
+    fn a_history_of_one_millisecond_is_sixteen_samples() {
+        let detector = SpeechDetector::new(Scripted::default(), &settings(1, 0)).expect("settings");
+        assert_eq!(detector.history().capacity(), 16);
+    }
 }

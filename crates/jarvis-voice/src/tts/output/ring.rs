@@ -200,4 +200,13 @@ mod tests {
         let played = feed.play(&vec![0.1; 16_000], &CancellationToken::new());
         assert_eq!(played, Err(OutputError::Device("unplugged".to_owned())));
     }
+
+    #[test]
+    fn a_stream_with_no_channel_writes_one_sample_per_frame() {
+        let (mut feed, mut tap, _) = channel(16_000);
+        feed.play(&[0.5, -0.5], &CancellationToken::new()).unwrap();
+        let mut data = vec![9.0; 3];
+        tap.fill(&mut data, 0, |s| s);
+        assert_eq!(data, vec![0.5, -0.5, 0.0]);
+    }
 }

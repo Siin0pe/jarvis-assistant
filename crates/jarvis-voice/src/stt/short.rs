@@ -414,4 +414,42 @@ mod tests {
         // The engine dropped it too: a step gives nothing.
         assert_eq!(stt.step_short().unwrap(), crate::stt::ShortStep::Done(None));
     }
+
+    #[test]
+    fn a_take_is_read_with_the_voice_it_started_with() {
+        // Started while Jarvis spoke, which would refuse « oui »; the voice
+        // finished before the take was read, which counts.
+        let mut stt = engine(&["Oui."]).holding_short(1);
+        let mut recovery = ShortRecovery::new(JarvisVoice::Speaking);
+        let audio = take(300);
+        recovery.push(&audio, audio.len() as u64);
+        recovery.start(&mut stt, 0..position(700), Lang::Fr);
+        recovery.set_voice(JarvisVoice::Finished);
+        assert_eq!(recovery.step(&mut stt, Lang::Fr).unwrap(), None);
+        assert_eq!(
+            recovery.step(&mut stt, Lang::Fr).unwrap(),
+            Some(Recovered {
+                answer: ShortAnswer::Yes,
+                speech_end: position(700),
+            })
+        );
+    }
+
+    #[test]
+    fn clearing_the_take_drops_the_audio_kept() {
+        let mut short = ShortTake::default();
+        short.push(&take(300), position(700));
+        assert!(short.word(0..position(700)).is_some());
+        short.clear();
+        assert!(short.word(0..position(700)).is_none());
+    }
+
+    #[test]
+    fn a_speech_range_past_the_kept_audio_stops_at_the_take_s_end() {
+        let mut short = ShortTake::default();
+        short.push(&take(300), position(700));
+        // The detector's end reaches far past what the take kept.
+        let word = short.word(0..position(3_000)).expect("the loud part");
+        assert_eq!(word.len(), 500 * MS);
+    }
 }

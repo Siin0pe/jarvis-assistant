@@ -50,3 +50,40 @@ impl<V: Vad + ?Sized> Vad for Box<V> {
 pub(crate) fn samples_in(duration: Duration, rate: u32) -> Option<usize> {
     usize::try_from(duration.as_micros() * u128::from(rate) / 1_000_000).ok()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_frame_is_32_ms_at_16_khz() {
+        assert_eq!(FRAME_SAMPLES, 512);
+        assert_eq!(
+            FRAME_SAMPLES as u64 * 1_000 / u64::from(SAMPLE_RATE),
+            32,
+            "one frame is 32 ms"
+        );
+        assert_eq!(std::mem::size_of::<Frame>(), FRAME_SAMPLES * 4);
+    }
+
+    #[test]
+    fn samples_in_rounds_down_to_whole_samples() {
+        // 1 µs is 0.016 sample at 16 kHz; 32 ms is 512.
+        assert_eq!(samples_in(Duration::from_micros(1), SAMPLE_RATE), Some(0));
+        assert_eq!(
+            samples_in(Duration::from_millis(32), SAMPLE_RATE),
+            Some(FRAME_SAMPLES)
+        );
+        assert_eq!(
+            samples_in(Duration::from_micros(1_562), SAMPLE_RATE),
+            Some(24),
+            "24.992 samples round down"
+        );
+        assert_eq!(samples_in(Duration::ZERO, SAMPLE_RATE), Some(0));
+    }
+
+    #[test]
+    fn samples_in_is_none_past_what_a_usize_counts() {
+        assert_eq!(samples_in(Duration::MAX, SAMPLE_RATE), None);
+    }
+}
