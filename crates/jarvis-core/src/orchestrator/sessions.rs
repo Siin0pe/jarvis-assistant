@@ -107,8 +107,11 @@ impl Orchestrator {
     /// the manager has written its turns. A deleted session gives none.
     fn remember(&self, closed: &OpenSession) {
         let sessions = Arc::clone(&self.sessions);
-        self.memory
-            .keep_after(async move { sessions.flush().await }, closed.id(), &closed.history());
+        self.memory.keep_after(
+            async move { sessions.flush().await },
+            closed.id(),
+            &closed.history(),
+        );
     }
 
     /// One page of the history (`history.list`, EF-15).
