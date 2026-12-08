@@ -1,14 +1,16 @@
 <script lang="ts">
   // The full screen's header (JAR-145, mockup `Main`): the brand and a
   // tagline that stays true, the model's state while it is not ready, the
-  // clock in Jarvis's language, and « Réduire ».
+  // clock in Jarvis's language, and the two corner actions beside it
+  // (JAR-194). The orb is reached by Escape and by the tray icon's « Mode
+  // orbe », so the header has no « Réduire » button.
   import type { Clock } from "../../clock";
   import { focusOnMount } from "../../nav/focus";
   import type { Lang } from "../../protocol/Lang";
   import type { ModelHealth } from "../../protocol/ModelHealth";
   import { texts } from "../../texts";
-  import Button from "../../ui/Button.svelte";
   import { formatClock, untilNextMinute } from "./clock";
+  import CornerActions from "./CornerActions.svelte";
   import { modelLine } from "./model";
 
   let {
@@ -16,7 +18,8 @@
     model,
     reachingOut,
     wallClock,
-    onreduce,
+    onsettings,
+    onhistory,
   }: {
     /** Jarvis's language, for the date. */
     lang: Lang;
@@ -26,7 +29,10 @@
     reachingOut: string[] | null;
     /** The machine's time, for the clock (the demo stops it). */
     wallClock: Clock;
-    onreduce: () => void;
+    /** Opens the settings from the header's corner. */
+    onsettings: () => void;
+    /** Opens the history from the header's corner. */
+    onhistory: () => void;
   } = $props();
 
   let now = $state(0);
@@ -81,11 +87,11 @@
     </div>
   </div>
   <div class="end">
+    <CornerActions {onsettings} {onhistory} />
     <time class="clock" datetime={clock.datetime}>
       <span class="time num">{clock.time}</span>
       <span class="date text-caption">{clock.date}</span>
     </time>
-    <Button onclick={onreduce}>{texts.nav.reduce}</Button>
   </div>
 </header>
 

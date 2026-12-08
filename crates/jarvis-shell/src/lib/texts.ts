@@ -78,8 +78,6 @@ export const texts = {
     feedFailed: "Le flux d'événements du cœur ne s'ouvre pas :",
   },
   nav: {
-    /** The full screen's button that hides it for the orb. */
-    reduce: "Réduire",
     /** The way back to the full screen, from every other screen. */
     back: "Revenir à Jarvis",
     settings: "Réglages",

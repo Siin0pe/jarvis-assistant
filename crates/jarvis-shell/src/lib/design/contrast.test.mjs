@@ -1,5 +1,6 @@
-// Checks the text colors of both themes of tokens.css against WCAG 2.2's
-// contrast minimum (1.4.3, 4.5:1 for normal text; ENF-07), on every surface.
+// Checks the text colors and the full screen's corner icons (JAR-194) of both
+// themes of tokens.css against WCAG 2.2's contrast minimum (1.4.3, 4.5:1 for
+// normal text; 1.4.11, 3:1 for an icon at rest; ENF-07), on every surface.
 // Run: node --test crates/jarvis-shell/src/lib/design/contrast.test.mjs
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -41,13 +42,30 @@ function contrast(a, b) {
   return (light + 0.05) / (dark + 0.05);
 }
 
+/** The channels of a `#rrggbb` color. */
+function channels(hex) {
+  return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+}
+
+/** `foreground` at `alpha` over `background`: what `rgb(r g b / alpha)` renders. */
+function blend(foreground, background, alpha) {
+  const [fg, bg] = [channels(foreground), channels(background)];
+  return `#${fg
+    .map((channel, i) => Math.round(channel * alpha + bg[i] * (1 - alpha)).toString(16).padStart(2, "0"))
+    .join("")}`;
+}
+
 const MINIMUM = 4.5;
+const ICON_MINIMUM = 3;
 const SURFACES = ["bg", "surface", "surface-raised", "bg-glow-center", "bg-glow-mid"];
 const TEXTS = ["text", "text-soft", "text-muted", "accent", "warning", "success", "danger"];
 const THEMES = {
   dark: '[data-theme="dark"]',
   light: '[data-theme="light"]',
 };
+
+/** The accent's opacity for the full screen's corner actions at rest (JAR-194). */
+const iconRest = /--icon-rest-alpha:\s*([0-9.]+)\s*;/.exec(css);
 
 for (const [theme, selector] of Object.entries(THEMES)) {
   const colors = themeColors(selector);
@@ -59,6 +77,20 @@ for (const [theme, selector] of Object.entries(THEMES)) {
         const ratio = contrast(colors[text], colors[surface]);
         assert.ok(ratio >= MINIMUM, `${theme}: --color-${text} on --color-${surface} is ${ratio.toFixed(2)}:1`);
       }
+    }
+  });
+
+  test(`${theme}: a corner action reads at rest, and lit on hover or focus`, () => {
+    assert.ok(iconRest, "tokens.css lacks --icon-rest-alpha");
+    const alpha = Number(iconRest[1]);
+    for (const surface of SURFACES) {
+      const rest = contrast(blend(colors.accent, colors[surface], alpha), colors[surface]);
+      assert.ok(
+        rest >= ICON_MINIMUM,
+        `${theme}: the corner icon on --color-${surface} is ${rest.toFixed(2)}:1 at rest`,
+      );
+      const lit = contrast(colors.accent, colors[surface]);
+      assert.ok(lit >= MINIMUM, `${theme}: the corner icon on --color-${surface} is ${lit.toFixed(2)}:1 lit`);
     }
   });
 

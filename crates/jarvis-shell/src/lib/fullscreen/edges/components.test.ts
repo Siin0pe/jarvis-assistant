@@ -13,7 +13,15 @@ const clock = { now: () => AT };
 
 /** The header at rest, with `props` changed. */
 function header(props: Partial<ComponentProps<typeof Header>> = {}): HTMLElement {
-  return render(Header, { lang: "fr", model: null, reachingOut: [], wallClock: clock, onreduce: () => {}, ...props });
+  return render(Header, {
+    lang: "fr",
+    model: null,
+    reachingOut: [],
+    wallClock: clock,
+    onsettings: () => {},
+    onhistory: () => {},
+    ...props,
+  });
 }
 
 describe("Header", () => {
@@ -46,16 +54,40 @@ describe("Header", () => {
     expect(find(down, ".reason").textContent).toBe("llama-server exited");
   });
 
-  it("reduces on « Réduire »", () => {
-    const onreduce = vi.fn();
-    const root = header({ onreduce });
-    find(root, "button").click();
-    expect(onreduce).toHaveBeenCalledTimes(1);
+  it("has no « Réduire » button, and keeps both corner actions in its place", () => {
+    const root = header();
+    const buttons = [...root.querySelectorAll("button")];
+    expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual(["Réglages", "Historique"]);
+    expect(root.textContent).not.toContain("Réduire");
+  });
+
+  it("opens the settings and the history from its corner", () => {
+    const onsettings = vi.fn();
+    const onhistory = vi.fn();
+    const root = header({ onsettings, onhistory });
+    find<HTMLButtonElement>(root, 'button[aria-label="Réglages"]').click();
+    find<HTMLButtonElement>(root, 'button[aria-label="Historique"]').click();
+    expect(onsettings).toHaveBeenCalledTimes(1);
+    expect(onhistory).toHaveBeenCalledTimes(1);
+  });
+
+  it("names each corner action in a tooltip and lets the keyboard reach it", () => {
+    const root = header();
+    const settings = find<HTMLButtonElement>(root, 'button[aria-label="Réglages"]');
+    const history = find<HTMLButtonElement>(root, 'button[aria-label="Historique"]');
+    expect([settings, history].map((b) => b.querySelector(".tooltip")?.textContent)).toEqual([
+      "Réglages",
+      "Historique",
+    ]);
+    settings.focus();
+    expect(document.activeElement).toBe(settings);
+    history.focus();
+    expect(document.activeElement).toBe(history);
   });
 });
 
 describe("FunctionChips", () => {
-  it("fills the chip in use, and keeps « Réglages » and « Historique » after the plugins", () => {
+  it("fills the chip in use, and lists only the plugins", () => {
     const onfunction = vi.fn();
     const root = render(FunctionChips, {
       chips: [
@@ -64,28 +96,20 @@ describe("FunctionChips", () => {
       ],
       active: "jarvis.web",
       onfunction,
-      onsettings: () => {},
-      onhistory: () => {},
     });
     const buttons = [...root.querySelectorAll("button")];
-    expect(buttons.map((b) => b.textContent?.trim())).toEqual(["Web", "Fichiers", "Réglages", "Historique"]);
-    expect(buttons.map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false", "false", "false"]);
+    expect(buttons.map((b) => b.textContent?.trim())).toEqual(["Web", "Fichiers"]);
+    expect(buttons.map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
     buttons[1].click();
     expect(onfunction).toHaveBeenCalledWith("jarvis.files");
   });
 
-  it("shows « Réglages » alone with no plugin", () => {
-    const onsettings = vi.fn();
-    const root = render(FunctionChips, {
-      chips: [],
-      active: null,
-      onfunction: () => {},
-      onsettings,
-      onhistory: () => {},
-    });
-    expect(find(root, "nav").getAttribute("aria-label")).toBe("Fonctions");
-    find(root, "button").click();
-    expect(onsettings).toHaveBeenCalledTimes(1);
+  it("shows no chip and no navigation area with no plugin", () => {
+    const root = render(FunctionChips, { chips: [], active: null, onfunction: () => {} });
+    expect(root.querySelector("nav")).toBeNull();
+    expect(root.querySelectorAll("button")).toHaveLength(0);
+    expect(root.textContent).not.toContain("Réglages");
+    expect(root.textContent).not.toContain("Historique");
   });
 });
 

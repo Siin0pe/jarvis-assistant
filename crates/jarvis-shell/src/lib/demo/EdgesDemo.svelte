@@ -3,7 +3,8 @@
   // `plugin.list` outcome (JAR-145). One page under four names, so the
   // capture bench reaches each case by name alone:
   // - `?demo=edges`: the web search of the mockup, four plugins;
-  // - `?demo=edges_bare`: the same with no plugin host (only « Réglages »);
+  // - `?demo=edges_bare`: the same with no plugin host (no chip; the header's
+  //   corner actions stay);
   // - `?demo=edges_starting`: the model loading, then ready;
   // - `?demo=edges_down`: the model server given up;
   // - `?demo=edges_indicators`: a minute of telemetry, then a written answer

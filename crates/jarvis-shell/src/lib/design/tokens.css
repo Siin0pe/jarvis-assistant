@@ -151,6 +151,9 @@
   );
   /* A control that cannot be used yet. */
   --opacity-disabled: 0.45;
+  /* The full screen's corner actions: the accent at this opacity at rest,
+     full on hover or focus (JAR-194; `contrast.test.mjs` checks both themes). */
+  --icon-rest-alpha: 0.7;
   /* WCAG 2.5.5 target size, as the mockups' buttons. */
   --target-min: 44px;
   --field-min: 40px;
