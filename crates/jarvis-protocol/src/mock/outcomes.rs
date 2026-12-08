@@ -46,7 +46,30 @@ pub fn at_rest() -> CoreStatus {
         notices: Vec::new(),
         speaking: false,
         models: Some(models_installed()),
+        settings: demo_settings(),
+        shortcuts: demo_shortcuts(),
     }
+}
+
+/// The settings the demo reads, at revision 4 (JAR-151).
+fn demo_settings() -> CoreSettings {
+    CoreSettings {
+        revision: 4,
+        ..CoreSettings::default()
+    }
+}
+
+/// The shortcuts of the specification, each one active (JAR-152).
+fn demo_shortcuts() -> Vec<ShortcutStatus> {
+    let keys = Shortcuts::default();
+    ShortcutAction::ALL
+        .into_iter()
+        .map(|action| ShortcutStatus {
+            action,
+            keys: keys.keys(action).to_owned(),
+            state: ShortcutState::Active,
+        })
+        .collect()
 }
 
 /// `profile.list`: the standard profile of `docs/setup.md`'s example,
@@ -82,10 +105,7 @@ pub fn profile_select() -> CommandOutcome {
 #[must_use]
 pub fn settings_get() -> CommandOutcome {
     CommandOutcome::Settings {
-        settings: CoreSettings {
-            revision: 4,
-            ..CoreSettings::default()
-        },
+        settings: demo_settings(),
     }
 }
 
@@ -129,16 +149,8 @@ fn autostart(enabled: bool, ask: bool) -> CommandOutcome {
 /// `shortcut.list`: the default keys, each one active (JAR-152).
 #[must_use]
 pub fn shortcut_list() -> CommandOutcome {
-    let keys = Shortcuts::default();
     CommandOutcome::Shortcuts {
-        shortcuts: ShortcutAction::ALL
-            .into_iter()
-            .map(|action| ShortcutStatus {
-                action,
-                keys: keys.keys(action).to_owned(),
-                state: ShortcutState::Active,
-            })
-            .collect(),
+        shortcuts: demo_shortcuts(),
     }
 }
 

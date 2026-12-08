@@ -109,6 +109,8 @@
   });
 
   const hud = $derived(store?.state ?? null);
+  // A fresh store reads the recorded settings in its first snapshot (JAR-233):
+  // before it comes, nothing is shown from a setting we do not know.
   const lang = $derived(hud?.settings?.language ?? "fr");
   const plugins = $derived(listed ?? []);
   const states = $derived(hud?.plugins ?? {});
@@ -124,7 +126,9 @@
   const offset = $derived(stageOffset(height));
   // A window either shrinks the core or moves it down, never both.
   const place = $derived(offset > 0 ? `translateY(${offset}px)` : scale === 1 ? null : `scale(${scale})`);
-  const showTelemetry = $derived(hud !== null && hud.settings?.showTelemetry !== false);
+  // Shown only when the core says so: a setting we do not know yet is not
+  // « not false » (JAR-233: `showTelemetry = false` was read as true).
+  const showTelemetry = $derived(hud?.settings?.showTelemetry === true);
 </script>
 
 <svelte:window onkeydown={onpttkeydown} onkeyup={onpttkeyup} onblur={release} />
