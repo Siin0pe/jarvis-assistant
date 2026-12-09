@@ -99,7 +99,7 @@ impl Dispatch {
         // `id` is a valid out parameter.
         let resolved = unsafe {
             self.inner
-                .GetIDsOfNames(&GUID::zeroed(), pointers.as_ptr(), 1, 0, &mut id)
+                .GetIDsOfNames(&GUID::zeroed(), pointers.as_ptr(), 1, 0, &raw mut id)
         };
         resolved
             .map_err(|error| OfficeError::Word(format!("Word does not know {name}: {error}")))?;
@@ -151,7 +151,7 @@ impl Dispatch {
                 &GUID::zeroed(),
                 0,
                 flags,
-                &params,
+                &raw const params,
                 Some(result.as_mut_ptr()),
                 None,
                 None,
@@ -171,7 +171,7 @@ impl Drop for Value {
         // A drop cannot report an error, and `VariantClear` only refuses an
         // unknown type: the outcome is deliberately dropped.
         // SAFETY: `self.0` is a VARIANT this value owns, cleared once here.
-        drop(unsafe { VariantClear(&mut self.0) });
+        drop(unsafe { VariantClear(&raw mut self.0) });
     }
 }
 

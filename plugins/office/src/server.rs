@@ -136,7 +136,7 @@ impl OfficeServer {
         request: CallToolRequestParams,
         cancel: CancellationToken,
     ) -> Result<CallToolResponse, ErrorData> {
-        let work = match request.name.as_ref() {
+        let job = match request.name.as_ref() {
             "office.list_open" => {
                 args::parse::<EmptyArgs>(request.arguments.unwrap_or_default())?;
                 Work::ListOpen
@@ -158,7 +158,7 @@ impl OfficeServer {
         // stops between two changes.
         let word = Arc::clone(&self.word);
         let token = cancel.clone();
-        let task = tokio::task::spawn_blocking(move || run(word.as_ref(), work, &token));
+        let task = tokio::task::spawn_blocking(move || run(word.as_ref(), job, &token));
         let result = tokio::select! {
             () = cancel.cancelled() => return Err(cancelled()),
             result = task => result.map_err(|error| {
@@ -174,11 +174,11 @@ impl OfficeServer {
 }
 
 /// Runs one parsed request on the blocking thread.
-fn run(word: &dyn Word, work: Work, cancel: &CancellationToken) -> Result<String, OfficeError> {
+fn run(word: &dyn Word, job: Work, cancel: &CancellationToken) -> Result<String, OfficeError> {
     if cancel.is_cancelled() {
         return Err(OfficeError::Cancelled);
     }
-    match work {
+    match job {
         Work::ListOpen => list(word),
         Work::Read(args) => read(word, &args.document),
         Work::Edit(args) => edit(word, args, cancel),

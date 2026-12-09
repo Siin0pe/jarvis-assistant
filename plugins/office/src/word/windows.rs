@@ -111,7 +111,7 @@ fn active_word() -> Result<Dispatch, OfficeError> {
     })?;
     let mut unknown: Option<IUnknown> = None;
     // SAFETY: `clsid` is valid and `unknown` is a valid out parameter.
-    unsafe { GetActiveObject(&clsid, None, &mut unknown) }.map_err(|error| {
+    unsafe { GetActiveObject(&raw const clsid, None, &raw mut unknown) }.map_err(|error| {
         if error.code().0 == MK_E_UNAVAILABLE {
             OfficeError::WordNotRunning
         } else {
