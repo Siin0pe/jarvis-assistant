@@ -6,9 +6,10 @@ use std::collections::HashSet;
 
 use thiserror::Error;
 
-use super::{
+use super::surface::{PopupSurface, PopupSurfaceKind};
+use super::surfaces::{
     AnswerPart, DiffLine, FileChangePopup, MailTemplatePart, MailTemplatePopup, OfficeChangesPopup,
-    PopupAction, PopupSurface, PopupSurfaceKind, ScreenLookPopup, SlideRender, SourcesPopup,
+    PopupAction, ScreenLookPopup, SlideRender, SourcesPopup,
 };
 
 /// The longest text of one field, in characters.
