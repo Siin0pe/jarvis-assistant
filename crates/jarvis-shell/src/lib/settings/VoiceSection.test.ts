@@ -370,6 +370,32 @@ describe("VoiceSection", () => {
       command.type === "settings.get" ? { status: "settings", settings: SETTINGS } : { status: "audio_devices", devices: [] };
     const { root } = await mounted(send);
     expect(root.textContent).toContain("Aucun micro trouvé");
+    expect(root.textContent).not.toContain("n'ont pas pu être lus");
+    expect(control<HTMLSelectElement>(root, MICROPHONE).disabled).toBe(false);
+  });
+
+  it("says the microphones cannot be read, never absent nor none found, and reads them again on demand", async () => {
+    let fail = true;
+    const send: Send = async (command) => {
+      if (command.type === "settings.get") return { status: "settings", settings: { ...SETTINGS, inputDevice: "mic-b" } };
+      if (command.type === "audio.devices") {
+        if (fail) throw new Error("the voice has not started");
+        return DEVICES;
+      }
+      return VOICES;
+    };
+    const { root } = await mounted(send);
+    const select = control<HTMLSelectElement>(root, MICROPHONE);
+    expect(root.textContent).toContain("Les micros n'ont pas pu être lus.");
+    expect(root.textContent).not.toContain("Aucun micro trouvé");
+    expect([...select.options].map((o) => o.text)).not.toContain("mic-b (absent)");
+    expect(select.disabled).toBe(true);
+
+    fail = false;
+    [...root.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Réessayer")?.click();
+    await settle();
+    expect(control<HTMLSelectElement>(root, MICROPHONE).disabled).toBe(false);
+    expect([...control<HTMLSelectElement>(root, MICROPHONE).options].map((o) => o.text)).toContain("Casque USB");
   });
 
   it("says when the settings cannot be read, and reads them again on demand", async () => {

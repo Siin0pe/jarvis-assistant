@@ -130,6 +130,29 @@ describe("the core's feed", () => {
     expect(shell.acks).toBe(1);
   });
 
+  it("applies the rest of a batch when one event fails, and reports it once", async () => {
+    const shell = new FakeShell();
+    const errors: string[] = [];
+    const applied: string[] = [];
+    const source = new TauriSource(new CoreClock(() => 0), (m) => errors.push(m), shell);
+    source.start(
+      (e) => {
+        if (e.event.type !== "turn.delta") throw new Error("not a delta");
+        if (e.event.text === "a") throw new Error("bad event");
+        applied.push(e.event.text);
+      },
+      () => {},
+    );
+    await Promise.resolve();
+    shell.send({
+      kind: "events",
+      events: [envelope(1, { type: "turn.delta", text: "a" }), envelope(2, { type: "turn.delta", text: "b" })],
+    });
+    expect(applied).toEqual(["b"]);
+    expect(errors).toEqual(["bad event"]);
+    expect(shell.acks).toBe(1);
+  });
+
   it("reports a feed that cannot open", async () => {
     const errors: string[] = [];
     const clock = new CoreClock(() => 0);

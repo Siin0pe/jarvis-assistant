@@ -8,7 +8,9 @@
   // The screen follows the core: it counts the items it listed against the
   // total the core gives, and a refusal leaves the screen as the core has it.
   // Nothing is decided here.
+  import { untrack } from "svelte";
   import type { Send } from "../bridge/send";
+  import type { Clock } from "../clock";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
   import type { CoreSettings } from "../protocol/CoreSettings";
   import type { MemoryCursor } from "../protocol/MemoryCursor";
@@ -22,7 +24,7 @@
   import { newest } from "./listening";
   import { countLabel, MEMORY_PAGE_SIZE, memoryRefusal, rememberedLabel, settingRefusal } from "./memory";
 
-  let { hud, send }: { hud: HudState; send: Send } = $props();
+  let { hud, send, clock }: { hud: HudState; send: Send; clock: Clock } = $props();
 
   type Loaded = { kind: "loading" } | { kind: "failed" } | { kind: "ready"; settings: CoreSettings };
   type Page = "loading" | "ready" | "failed";
@@ -54,8 +56,8 @@
     if (core === null) return null;
     return asked !== null && core.revision <= asked.revision ? { ...core, memory: asked.memory } : core;
   });
-  /** Read once: the dates are named against the day the screen opened. */
-  const nowMs = Date.now();
+  /** Read once: the dates are named against the day the screen opened (JAR-247). */
+  const nowMs = untrack(() => clock.now());
 
   /** An answer, or a refusal when the core could not be reached. */
   async function ask(command: Parameters<Send>[0]): Promise<CommandOutcome> {

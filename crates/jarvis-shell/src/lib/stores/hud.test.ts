@@ -292,6 +292,19 @@ describe("a card's answer", () => {
     apply(state, envelope(5, refused("send")));
     expect(outcomes(state)).toEqual([null, null, "refused"]);
   });
+
+  it("closes a card when its turn ends while the card waits", () => {
+    const state = asked();
+    expect(state.turn?.permission?.plan.id).toBe("plan-x");
+    apply(state, envelope(4, {
+      type: "turn.ended",
+      status: "interrupted",
+      latency: { firstTokenMs: null, firstWordMs: null, totalMs: 0 },
+      error: null,
+    }));
+    expect(state.turn?.status).toBe("interrupted");
+    expect(state.turn?.permission).toBeNull();
+  });
 });
 
 describe("listen.woke", () => {

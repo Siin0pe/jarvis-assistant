@@ -79,6 +79,28 @@ describe("the approval card", () => {
     expect(root.querySelector("[role=dialog]")).toBeNull();
   });
 
+  it("closes a card when its turn ends while it waits", () => {
+    const store = new HudStore({ now: () => 0 });
+    const root = render(Approval, { store, send: sender().send });
+    const plan = { id: "plan-end", calls: [], announcement: "", untrustedSources: [] };
+    const receive = (seq: number, event: EventEnvelope["event"]) =>
+      store.receive({ seq, tsMs: seq, turnId: "turn-1", event });
+    receive(1, { type: "turn.started", input: { source: "text", text: "x" } });
+    receive(2, { type: "tool.plan", plan });
+    receive(3, { type: "permission.request", request: { plan, always: "never" } });
+    flushSync();
+    expect(find(root, "[role=dialog]")).not.toBeNull();
+
+    receive(4, {
+      type: "turn.ended",
+      status: "interrupted",
+      latency: { firstTokenMs: null, firstWordMs: null, totalMs: 0 },
+      error: null,
+    });
+    flushSync();
+    expect(root.querySelector("[role=dialog]")).toBeNull();
+  });
+
   it("offers « always » for a precise value, never for a system command nor after text from outside", async () => {
     const command = await replayed("permission_command", 3_000);
     expect(buttons(render(Approval, { store: command.store, send: sender().send }))).toEqual(["Lancer", "Non"]);

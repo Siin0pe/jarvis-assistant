@@ -190,6 +190,28 @@ describe("ListeningSection", () => {
     expect(card(root, "« Jarvis, stop »").querySelector(".problem")).toBeNull();
   });
 
+  it("lets the core's shortcuts replace the keys it accepted", async () => {
+    const store = new HudStore({ now: () => 0 });
+    const root = await mounted(core().send, store);
+    const pause = card(root, "« Jarvis, pause »");
+    button(pause).click();
+    flushSync();
+    await press(pause, "KeyJ", { ctrlKey: true, shiftKey: true });
+    expect(keysOf(pause)).toEqual(["Ctrl", "Maj", "J"]);
+
+    // The system finally refused the keys accepted: the card shows the core.
+    publisher(store)({
+      type: "shortcuts.state",
+      shortcuts: [
+        { action: "wake", keys: "Control+Space", state: "active" },
+        { action: "pause", keys: "Control+Shift+KeyP", state: "refused" },
+        { action: "stop", keys: "Control+Shift+KeyS", state: "active" },
+      ],
+    });
+    expect(keysOf(pause)).toEqual(["Ctrl", "Maj", "P"]);
+    expect(pause.textContent).toContain("Une autre application ou le système a déjà ces touches");
+  });
+
   it("sends the automatic pause chosen with the settings read, and shows it", async () => {
     const { send, sent } = core([{ status: "accepted" }]);
     const root = await mounted(send);

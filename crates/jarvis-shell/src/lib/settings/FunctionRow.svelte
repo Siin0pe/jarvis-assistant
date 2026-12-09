@@ -14,6 +14,7 @@
     problem = false,
     checked,
     disabled = false,
+    showSwitch = true,
     onchange,
   }: {
     title: string;
@@ -29,6 +30,11 @@
     /** The switch's position, as the core says it. */
     checked: boolean;
     disabled?: boolean;
+    /**
+     * Whether the switch is drawn: a row whose state cannot be read shows
+     * none, so no screen reader announces a position nobody knows (JAR-247).
+     */
+    showSwitch?: boolean;
     /** The user moved the switch to `on`. */
     onchange: (on: boolean) => void;
   } = $props();
@@ -43,24 +49,30 @@
 
 <div class="row">
   <div class="text">
-    <label for={id}>{title}</label>
+    {#if showSwitch}
+      <label for={id}>{title}</label>
+    {:else}
+      <span class="label">{title}</span>
+    {/if}
     <p id="{id}-description" class="description">{description}</p>
     {#if note !== null}
       <p class="note" class:outside>{note}</p>
     {/if}
     <p class="status" class:problem role="status">{status ?? ""}</p>
   </div>
-  <Switch
-    {id}
-    bind:checked={shown}
-    {disabled}
-    aria-describedby="{id}-description"
-    onchange={() => {
-      const on = shown;
-      shown = checked;
-      onchange(on);
-    }}
-  />
+  {#if showSwitch}
+    <Switch
+      {id}
+      bind:checked={shown}
+      {disabled}
+      aria-describedby="{id}-description"
+      onchange={() => {
+        const on = shown;
+        shown = checked;
+        onchange(on);
+      }}
+    />
+  {/if}
 </div>
 
 <style>
@@ -82,6 +94,11 @@
     font-size: var(--text-heading);
     font-weight: var(--weight-semibold);
     cursor: pointer;
+  }
+
+  .label {
+    font-size: var(--text-heading);
+    font-weight: var(--weight-semibold);
   }
 
   p {

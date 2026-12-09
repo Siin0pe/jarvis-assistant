@@ -29,10 +29,16 @@ export function newest(a: CoreSettings | null, b: CoreSettings | null): CoreSett
  * The microphone list: the system's default first, then each microphone of
  * `audio.devices` by its name. A microphone the settings name but the core
  * no longer lists stays in the list, marked absent, so the list never shows
- * another choice than the one in use.
+ * another choice than the one in use. Until the list comes (`null`), or when
+ * it failed, only the chosen microphone is shown, as is: the core may well
+ * have it (JAR-247).
  */
-export function microphoneOptions(devices: readonly AudioDevice[], chosen: string | null): SelectOption<string>[] {
+export function microphoneOptions(devices: readonly AudioDevice[] | null, chosen: string | null): SelectOption<string>[] {
   const options: SelectOption<string>[] = [{ value: SYSTEM_MICROPHONE, label: texts.voice.systemMicrophone }];
+  if (devices === null) {
+    if (chosen !== null) options.push({ value: chosen, label: chosen });
+    return options;
+  }
   for (const device of devices) {
     options.push({ value: device.id, label: device.isDefault ? texts.voice.defaultDevice(device.name) : device.name });
   }
