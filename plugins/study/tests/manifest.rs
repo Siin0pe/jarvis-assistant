@@ -5,13 +5,17 @@ use jarvis_protocol::{PermissionReason, PluginId, PluginManifest};
 
 const MANIFEST: &str = include_str!("../jarvis-plugin.toml");
 
+/// A tool as the gate reads it: name, read-only, confirmation, paths,
+/// untrusted output.
+type Tool<'a> = (&'a str, bool, Option<PermissionReason>, Vec<&'a str>, bool);
+
 #[test]
 fn every_path_is_declared_and_the_writer_asks() {
     let manifest = PluginManifest::from_toml(MANIFEST).expect("a valid manifest");
     assert_eq!(manifest.plugin.id, PluginId::new("jarvis.study"));
     assert!(!manifest.plugin.default_enabled);
     let engine = manifest.engine.expect("an engine surface");
-    let tools: Vec<(&str, bool, Option<PermissionReason>, Vec<&str>, bool)> = engine
+    let tools: Vec<Tool<'_>> = engine
         .tools
         .iter()
         .map(|tool| {

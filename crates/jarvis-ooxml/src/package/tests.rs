@@ -1,7 +1,6 @@
 //! The package on small archives the tests build.
 
 use std::fs;
-use std::io::Write as _;
 
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipWriter};
