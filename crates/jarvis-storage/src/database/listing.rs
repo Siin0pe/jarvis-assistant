@@ -5,6 +5,7 @@ use jarvis_protocol::{HistoryCursor, HistoryPage, HistoryQuery, SessionId, Sessi
 use rusqlite::params;
 
 use super::Database;
+use super::preview;
 use super::sql::{from_sql, to_sql};
 use crate::error::Result;
 
@@ -28,7 +29,10 @@ impl Database {
             ),
             None => (None, None),
         };
-        let pattern = filter.query.map(|q| format!("%{}%", escape_like(q)));
+        // Both sides are folded by Rust: `LIKE` alone folds ASCII's case.
+        let pattern = filter
+            .query
+            .map(|q| format!("%{}%", escape_like(&preview::folded(q))));
         let mut statement = self.conn.prepare(
             "SELECT s.id, s.preview, s.created_at_ms, s.updated_at_ms,
                     (SELECT COUNT(*) FROM turns t WHERE t.session_id = s.id)
@@ -36,7 +40,7 @@ impl Database {
              WHERE (?1 IS NULL
                     OR s.updated_at_ms < ?1
                     OR (s.updated_at_ms = ?1 AND s.id > ?2))
-               AND (?3 IS NULL OR s.preview LIKE ?3 ESCAPE '\\')
+               AND (?3 IS NULL OR s.preview_folded LIKE ?3 ESCAPE '\\')
              ORDER BY s.updated_at_ms DESC, s.id
              LIMIT ?4",
         )?;
@@ -168,6 +172,30 @@ mod tests {
             }
         }
         assert_eq!(listed, ["a", "b", "c", "old"]);
+    }
+
+    #[test]
+    fn search_ignores_the_case_of_letters_beyond_ascii() {
+        let mut db = Database::open_in_memory().unwrap();
+        db.save_session(&session("weather", &["météo à Lyon"], 1_000))
+            .unwrap();
+        db.save_session(&session("letter", &["Écrire une lettre"], 2_000))
+            .unwrap();
+        let search = |query| {
+            db.list_sessions(&HistoryQuery {
+                query: Some(query),
+                ..HistoryQuery::default()
+            })
+            .unwrap()
+            .sessions
+            .into_iter()
+            .map(|session| session.id.as_str().to_owned())
+            .collect::<Vec<_>>()
+        };
+        assert_eq!(search("MÉTÉO"), ["weather"]);
+        assert_eq!(search("Écrire"), ["letter"]);
+        // The same letters typed decomposed, as macOS may give them.
+        assert_eq!(search("e\u{301}crire"), ["letter"]);
     }
 
     #[test]
