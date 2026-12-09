@@ -31,7 +31,7 @@ use crate::events::EventBus;
 use crate::telemetry::TELEMETRY_TICK;
 
 /// Time between two checks (§6.8): 6 hours, a check also running at start.
-pub const CHECK_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
+pub const CHECK_EVERY: Duration = Duration::from_hours(6);
 
 /// Time between two progress reports of a download, as the models' (1 s).
 pub const PROGRESS_TICK: Duration = TELEMETRY_TICK;
