@@ -7,20 +7,19 @@
 //! it on a stop, so this module depends on the bus and the voice port only.
 
 use std::sync::{Arc, Weak};
-use std::time::Duration;
 
 use jarvis_protocol::{Event, ListenState, VoiceLink, WakeSource};
 use parking_lot::Mutex;
-use tokio_util::sync::CancellationToken;
 
 use crate::events::EventBus;
 
+mod schedule;
 mod timeouts;
 mod timers;
 mod transition;
 
+use schedule::{Deadline, Timers};
 pub use timeouts::ListenTimeouts;
-use timers::{Deadline, Timers};
 use transition::{Request, next};
 
 /// Conducts the listening states (EF-25 to EF-28), from the wake word, the
@@ -69,7 +68,10 @@ pub struct ListenController {
     /// Held from reading the state to recording the new one: two requests
     /// at once reach the voice in order, each from the state the other left.
     /// Telling the voice is a short call (it sets a flag of the listening
-    /// thread).
+    /// thread). The automatic pause takes it too, from checking its timer to
+    /// applying the pause, and so does every rearm an exchange causes
+    /// (JAR-224): an exchange and the pause are applied one at a time, never
+    /// with a window armed between the pause's check and its `timers.clear`.
     order: tokio::sync::Mutex<()>,
     /// The listening window and the automatic pause. Never held with
     /// `state`, nor across a wait.
@@ -190,7 +192,8 @@ impl ListenController {
     /// An exchange that is not a turn happened now (a card answered by
     /// voice, an answer said again): in a conversation, the minute (EF-28)
     /// starts again.
-    pub fn on_activity(&self) {
+    pub async fn on_activity(&self) {
+        let _order = self.order.lock().await;
         if self.state() == ListenState::Active {
             let mut timers = self.timers.lock();
             self.arm_auto_pause(&mut timers);
@@ -199,7 +202,8 @@ impl ListenController {
 
     /// A turn started (a request, an exchange): the automatic pause waits
     /// for its end, however long its tools take.
-    pub fn on_turn_started(&self) {
+    pub async fn on_turn_started(&self) {
+        let _order = self.order.lock().await;
         let mut timers = self.timers.lock();
         timers.turn_running = true;
         timers.auto_pause = None;
@@ -209,14 +213,16 @@ impl ListenController {
     /// follow-up window of [`ListenTimeouts::follow_up`] opens, so an
     /// answer only shown (the voice off) gets one too. A spoken answer
     /// opens it again from the end of its speech.
-    pub fn on_turn_ended(&self) {
+    pub async fn on_turn_ended(&self) {
+        let _order = self.order.lock().await;
         self.timers.lock().turn_running = false;
-        self.answered();
+        self.answered_in_order();
     }
 
     /// Jarvis started speaking (`tts.started`): the automatic pause waits
     /// for the end of the speech.
-    pub fn on_tts_started(&self) {
+    pub async fn on_tts_started(&self) {
+        let _order = self.order.lock().await;
         let mut timers = self.timers.lock();
         timers.speaking = true;
         timers.auto_pause = None;
@@ -225,14 +231,21 @@ impl ListenController {
     /// Jarvis finished speaking (`tts.ended`: an answer, a reminder): an
     /// exchange, and in a conversation a follow-up window of
     /// [`ListenTimeouts::follow_up`] opens.
-    pub fn on_answer_spoken(&self) {
+    pub async fn on_answer_spoken(&self) {
+        let _order = self.order.lock().await;
         self.timers.lock().speaking = false;
-        self.answered();
+        self.answered_in_order();
     }
 
     /// An answer came (a turn's, or a command's confirmation), an exchange: in a conversation, the minute (EF-28)
     /// starts again and the follow-up window opens.
-    pub(crate) fn answered(&self) {
+    pub(crate) async fn answered(&self) {
+        let _order = self.order.lock().await;
+        self.answered_in_order();
+    }
+
+    /// [`answered`](Self::answered), with `order` held by the caller.
+    fn answered_in_order(&self) {
         if self.state() == ListenState::Active {
             let mut timers = self.timers.lock();
             self.arm_auto_pause(&mut timers);
@@ -279,63 +292,6 @@ impl ListenController {
             self.arm_auto_pause(&mut timers);
         }
         after
-    }
-
-    /// Arms the automatic pause, unless a turn or Jarvis's speech holds it
-    /// off: their end arms it.
-    fn arm_auto_pause(&self, timers: &mut Timers) {
-        if timers.busy() {
-            timers.auto_pause = None;
-        } else {
-            self.arm(timers, Deadline::AutoPause, self.timeouts.lock().auto_pause);
-        }
-    }
-
-    /// Arms `deadline` to fire `after` from now, replacing (and so
-    /// cancelling) the one in place.
-    fn arm(&self, timers: &mut Timers, deadline: Deadline, after: Duration) {
-        let cancel = CancellationToken::new();
-        let token = cancel.clone();
-        let me = Weak::clone(&self.me);
-        let at = tokio::time::Instant::now() + after;
-        tokio::spawn(async move {
-            // Only the sleep is cancelled: once due, the expiry runs to its
-            // end, even when it clears its own timer.
-            let due = token
-                .clone()
-                .run_until_cancelled_owned(tokio::time::sleep_until(at))
-                .await;
-            if let (Some(()), Some(me)) = (due, me.upgrade()) {
-                me.expire(deadline, &token).await;
-            }
-        });
-        *timers.slot(deadline) = Some(cancel.drop_guard());
-    }
-
-    /// `deadline` came for the timer of `token`: acts if it is still the
-    /// one in place. A timer replaced or cleared had its token cancelled,
-    /// under the same lock as this check.
-    async fn expire(&self, deadline: Deadline, token: &CancellationToken) {
-        match deadline {
-            Deadline::Window => {
-                let mut timers = self.timers.lock();
-                if !token.is_cancelled() {
-                    timers.window = None;
-                    tracing::debug!("listening window closed");
-                }
-            }
-            Deadline::AutoPause => {
-                // The check and the pause in one hold of `order`: no wake
-                // or stop comes between them.
-                let _order = self.order.lock().await;
-                // Read under `timers`, where a timer is replaced.
-                if token.is_cancelled() {
-                    return;
-                }
-                tracing::debug!("no exchange, automatic pause");
-                self.apply_in_order(Request::Pause).await;
-            }
-        }
     }
 }
 

@@ -169,7 +169,7 @@ async fn a_new_follow_up_timeout_applies_to_the_next_answer() {
     });
     woken(&mut s).await;
     after(10_000).await;
-    s.listen.on_answer_spoken();
+    s.listen.on_answer_spoken().await;
     after(1_999).await;
     assert!(s.listen.hears_requests());
     after(2).await;
@@ -213,7 +213,7 @@ async fn after_jarvis_spoke_it_listens_20_s_without_the_wake_word() {
     woken(&mut s).await;
     after(10_000).await;
     assert!(!s.listen.hears_requests());
-    s.listen.on_answer_spoken();
+    s.listen.on_answer_spoken().await;
     after(19_999).await;
     assert!(s.listen.hears_requests());
     s.listen.on_speech_start();
@@ -226,7 +226,7 @@ async fn after_jarvis_spoke_it_listens_20_s_without_the_wake_word() {
 #[tokio::test(start_paused = true)]
 async fn out_of_a_conversation_nothing_opens_a_window() {
     let s = setup();
-    s.listen.on_answer_spoken();
+    s.listen.on_answer_spoken().await;
     s.listen.on_speech_start();
     assert!(!s.listen.hears_requests());
     assert!(!s.listen.hears_final());
@@ -238,7 +238,7 @@ async fn out_of_a_conversation_nothing_opens_a_window() {
 async fn thanks_closes_the_window_and_keeps_the_conversation() {
     let mut s = setup();
     woken(&mut s).await;
-    s.listen.on_answer_spoken();
+    s.listen.on_answer_spoken().await;
     s.listen.close_window();
     assert!(!s.listen.hears_requests());
     assert!(!s.listen.hears_final());
@@ -277,7 +277,7 @@ async fn an_exchange_1_ms_before_the_pause_restarts_the_minute() {
     let mut s = setup();
     woken(&mut s).await;
     after(59_999).await;
-    s.listen.on_activity();
+    s.listen.on_activity().await;
     after(59_999).await;
     assert_eq!(s.listen.state(), ListenState::Active);
     assert!(s.events.try_recv().is_err());
@@ -290,8 +290,8 @@ async fn a_turn_ended_1_ms_before_the_pause_restarts_the_minute() {
     let mut s = setup();
     woken(&mut s).await;
     after(59_999).await;
-    s.listen.on_turn_started();
-    s.listen.on_turn_ended();
+    s.listen.on_turn_started().await;
+    s.listen.on_turn_ended().await;
     after(59_999).await;
     assert_eq!(s.listen.state(), ListenState::Active);
     assert!(s.events.try_recv().is_err());
@@ -304,7 +304,7 @@ async fn an_answer_spoken_1_ms_before_the_pause_restarts_the_minute() {
     let mut s = setup();
     woken(&mut s).await;
     after(59_999).await;
-    s.listen.on_answer_spoken();
+    s.listen.on_answer_spoken().await;
     after(59_999).await;
     assert_eq!(s.listen.state(), ListenState::Active);
     after(2).await;
@@ -343,7 +343,7 @@ async fn speech_in_the_follow_up_window_holds_neither_the_window_nor_a_short_pau
         ..ListenTimeouts::default()
     });
     woken(&mut s).await;
-    s.listen.on_answer_spoken();
+    s.listen.on_answer_spoken().await;
     talking_in_the_room(&s, 9_999).await;
     assert!(s.listen.hears_requests());
     assert_eq!(s.listen.state(), ListenState::Active);
@@ -358,7 +358,7 @@ async fn speech_in_the_follow_up_window_holds_neither_the_window_nor_a_short_pau
 async fn speech_does_not_hold_the_follow_up_window() {
     let mut s = setup();
     woken(&mut s).await;
-    s.listen.on_answer_spoken();
+    s.listen.on_answer_spoken().await;
     talking_in_the_room(&s, 19_999).await;
     assert!(s.listen.hears_requests());
     after(2).await;
@@ -406,12 +406,12 @@ async fn the_shortcut_opens_only_the_window() {
 async fn no_pause_while_a_turn_runs_and_the_minute_counts_from_its_end() {
     let mut s = setup();
     woken(&mut s).await;
-    s.listen.on_turn_started();
+    s.listen.on_turn_started().await;
     // Tools may take minutes (12 steps, 30 s each).
     after(300_000).await;
     assert_eq!(s.listen.state(), ListenState::Active);
     assert!(s.events.try_recv().is_err());
-    s.listen.on_turn_ended();
+    s.listen.on_turn_ended().await;
     // The answer, only shown, opens the follow-up window.
     after(19_999).await;
     assert!(s.listen.hears_requests());
@@ -425,14 +425,14 @@ async fn no_pause_while_a_turn_runs_and_the_minute_counts_from_its_end() {
 async fn no_pause_while_jarvis_speaks() {
     let mut s = setup();
     woken(&mut s).await;
-    s.listen.on_turn_started();
-    s.listen.on_tts_started();
-    s.listen.on_turn_ended();
+    s.listen.on_turn_started().await;
+    s.listen.on_tts_started().await;
+    s.listen.on_turn_ended().await;
     // A long answer read after the turn ended.
     after(90_000).await;
     assert_eq!(s.listen.state(), ListenState::Active);
     assert!(s.events.try_recv().is_err());
-    s.listen.on_answer_spoken();
+    s.listen.on_answer_spoken().await;
     after(59_999).await;
     assert_eq!(s.listen.state(), ListenState::Active);
     after(2).await;
@@ -442,7 +442,7 @@ async fn no_pause_while_jarvis_speaks() {
 #[tokio::test(start_paused = true)]
 async fn a_wake_during_a_turn_does_not_arm_the_pause() {
     let mut s = setup();
-    s.listen.on_turn_started();
+    s.listen.on_turn_started().await;
     woken(&mut s).await;
     after(120_000).await;
     assert_eq!(s.listen.state(), ListenState::Active);

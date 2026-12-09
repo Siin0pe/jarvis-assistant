@@ -323,7 +323,7 @@ impl Orchestrator {
         let lang = context.turn.lang;
         // A request is an exchange: the automatic pause waits for the
         // turn's end.
-        self.listen.on_turn_started();
+        self.listen.on_turn_started().await;
         self.bus.publish(
             Some(turn_id.clone()),
             Event::TurnStarted {

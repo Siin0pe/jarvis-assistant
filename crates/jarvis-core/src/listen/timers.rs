@@ -1,102 +1,79 @@
-//! The listening timers' state: the window without the wake word and the
-//! automatic pause (JAR-107), armed by the controller.
+//! The controller's listening timers: arming them, replacing them and acting
+//! when one falls due (JAR-107, JAR-224). The state they hold is the
+//! `schedule` module's.
 
-use tokio_util::sync::DropGuard;
+use std::sync::Weak;
+use std::time::Duration;
 
-/// The armed timers. `Active` only: leaving it clears them.
-#[derive(Debug, Default)]
-pub(super) struct Timers {
-    /// Open while armed: Jarvis hears a request without the wake word.
-    /// Dropping a guard cancels its timer's task.
-    pub(super) window: Option<DropGuard>,
-    /// Pauses the conversation when it fires (EF-28).
-    pub(super) auto_pause: Option<DropGuard>,
-    /// The utterance under way started inside a window: its transcript is
-    /// heard even if the window closed while it was said. Utterances come
-    /// one at a time, so the next start replaces it.
-    pub(super) utterance_in_window: bool,
-    /// A turn runs: the automatic pause waits for its end.
-    pub(super) turn_running: bool,
-    /// Jarvis speaks (`tts.started` without its `tts.ended` yet): the
-    /// automatic pause waits for the end of the speech.
-    pub(super) speaking: bool,
-}
+use tokio_util::sync::CancellationToken;
 
-impl Timers {
-    pub(super) fn slot(&mut self, deadline: Deadline) -> &mut Option<DropGuard> {
-        match deadline {
-            Deadline::Window => &mut self.window,
-            Deadline::AutoPause => &mut self.auto_pause,
+use super::ListenController;
+use super::schedule::{Deadline, Timers};
+use super::transition::Request;
+
+impl ListenController {
+    /// Arms the automatic pause, unless a turn or Jarvis's speech holds it
+    /// off: their end arms it.
+    pub(super) fn arm_auto_pause(&self, timers: &mut Timers) {
+        if timers.busy() {
+            timers.auto_pause = None;
+        } else {
+            self.arm(timers, Deadline::AutoPause, self.timeouts.lock().auto_pause);
         }
     }
 
-    /// Whether a turn or Jarvis's speech holds the automatic pause off.
-    pub(super) fn busy(&self) -> bool {
-        self.turn_running || self.speaking
+    /// Arms `deadline` to fire `after` from now, replacing (and so
+    /// cancelling) the one in place.
+    pub(super) fn arm(&self, timers: &mut Timers, deadline: Deadline, after: Duration) {
+        let cancel = CancellationToken::new();
+        let token = cancel.clone();
+        let me = Weak::clone(&self.me);
+        let at = tokio::time::Instant::now() + after;
+        tokio::spawn(async move {
+            // Only the sleep is cancelled: once due, the expiry runs to its
+            // end, even when it clears its own timer.
+            let due = token
+                .clone()
+                .run_until_cancelled_owned(tokio::time::sleep_until(at))
+                .await;
+            if let (Some(()), Some(me)) = (due, me.upgrade()) {
+                me.expire(deadline, &token).await;
+            }
+        });
+        *timers.slot(deadline) = Some(cancel.drop_guard());
     }
 
-    /// Clears the window and the automatic pause; what runs (a turn, the
-    /// speech) stays known.
-    pub(super) fn clear(&mut self) {
-        self.window = None;
-        self.auto_pause = None;
-        self.utterance_in_window = false;
-    }
-}
-
-/// What a timer ends.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Deadline {
-    /// The listening window without the wake word.
-    Window,
-    /// The conversation without an exchange (EF-28).
-    AutoPause,
-}
-
-#[cfg(test)]
-mod tests {
-    use tokio_util::sync::CancellationToken;
-
-    use super::*;
-
-    #[test]
-    fn each_deadline_has_its_own_slot() {
-        let mut timers = Timers::default();
-        *timers.slot(Deadline::Window) = Some(CancellationToken::new().drop_guard());
-        assert!(timers.window.is_some());
-        assert!(timers.auto_pause.is_none());
-
-        *timers.slot(Deadline::AutoPause) = Some(CancellationToken::new().drop_guard());
-        assert!(timers.auto_pause.is_some());
-        assert!(timers.window.is_some(), "one does not replace the other");
-    }
-
-    #[test]
-    fn a_turn_or_a_speech_holds_the_automatic_pause_off() {
-        let mut timers = Timers::default();
-        assert!(!timers.busy());
-        timers.turn_running = true;
-        assert!(timers.busy());
-        timers.turn_running = false;
-        timers.speaking = true;
-        assert!(timers.busy());
-        timers.turn_running = true;
-        assert!(timers.busy());
-    }
-
-    #[test]
-    fn clearing_drops_the_timers_but_keeps_what_runs() {
-        let mut timers = Timers {
-            window: Some(CancellationToken::new().drop_guard()),
-            auto_pause: Some(CancellationToken::new().drop_guard()),
-            utterance_in_window: true,
-            turn_running: true,
-            speaking: true,
-        };
-        timers.clear();
-        assert!(timers.window.is_none());
-        assert!(timers.auto_pause.is_none());
-        assert!(!timers.utterance_in_window);
-        assert!(timers.turn_running && timers.speaking, "still known");
+    /// `deadline` came for the timer of `token`: acts if it is still the
+    /// one in place. A timer replaced or cleared had its token cancelled,
+    /// under the same lock as this check.
+    async fn expire(&self, deadline: Deadline, token: &CancellationToken) {
+        match deadline {
+            Deadline::Window => {
+                let mut timers = self.timers.lock();
+                if !token.is_cancelled() {
+                    timers.window = None;
+                    tracing::debug!("listening window closed");
+                }
+            }
+            Deadline::AutoPause => {
+                // The check and the pause in one hold of `order`: no wake,
+                // stop or rearm comes between them. An exchange that takes
+                // it first cancels this timer, so the pause sees it and
+                // stops; one that comes later waits for the pause to be
+                // applied and finds the conversation paused (JAR-224).
+                let _order = self.order.lock().await;
+                // Read under `timers`, where a timer is replaced and its
+                // token cancelled.
+                let cancelled = {
+                    let _timers = self.timers.lock();
+                    token.is_cancelled()
+                };
+                if cancelled {
+                    return;
+                }
+                tracing::debug!("no exchange, automatic pause");
+                self.apply_in_order(Request::Pause).await;
+            }
+        }
     }
 }

@@ -112,7 +112,7 @@ impl Orchestrator {
                 self.close_session().await;
                 // Listening goes on (JAR-191): the confirmation is an
                 // answer, so the first request needs no « Jarvis ».
-                self.listen.answered();
+                self.listen.answered().await;
                 self.confirm(Confirmation::NewConversation, lang);
             }
             DirectCommand::MuteVoice => self.switch_voice(false, lang).await,
@@ -130,7 +130,7 @@ impl Orchestrator {
         // The confirmation is an answer: a follow-up window opens. Not over
         // a running turn, whose own end opens it.
         if self.running_turn().await.is_none() {
-            self.listen.answered();
+            self.listen.answered().await;
         }
         let confirmation = if enabled {
             Confirmation::VoiceOn
@@ -169,7 +169,7 @@ impl Orchestrator {
         let turn_id = self.running_turn().await?;
         let answer = self.cards.decide_open(&turn_id, decision);
         if answer == SpokenAnswer::Decided {
-            self.listen.on_activity();
+            self.listen.on_activity().await;
         }
         Some(answer)
     }
@@ -186,7 +186,7 @@ impl Orchestrator {
             self.confirm(Confirmation::NothingSaid, lang);
             return;
         };
-        self.listen.on_activity();
+        self.listen.on_activity().await;
         if !self.voice_output() {
             self.bus
                 .notify(NoticeLevel::Info, turn.output.clone(), Delivery::Shown);
