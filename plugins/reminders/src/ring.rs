@@ -27,6 +27,12 @@ use crate::store::{Due, FILE_NAME, Store};
 /// minutes »); proposed.
 pub(crate) const SNOOZE_MINUTES: u32 = 10;
 
+/// The longest the scheduler sleeps before it reads the clock again. The
+/// sleep is on the monotonic clock, which stops while the computer is
+/// suspended and ignores a change of the system's time: without this bound a
+/// reminder due during a suspend would ring when the full wait had passed.
+const MAX_SLEEP: Duration = Duration::from_secs(60);
+
 /// The clock the scheduler reads.
 pub(crate) trait Clock: Send + Sync {
     /// Now, in milliseconds since the Unix epoch.
@@ -195,7 +201,8 @@ pub(crate) async fn schedule(
             Ok(next) => next,
             Err(_broken) => return,
         };
-        let wait = next.map(|next| Duration::from_millis(next.saturating_sub(now).max(1)));
+        let wait =
+            next.map(|next| Duration::from_millis(next.saturating_sub(now).max(1)).min(MAX_SLEEP));
         tokio::select! {
             () = stop.cancelled() => return,
             () = reminders.wake.notified() => {}
