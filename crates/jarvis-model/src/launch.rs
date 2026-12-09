@@ -96,16 +96,16 @@ impl LaunchSpec {
         let port = local_port(&profile.base_url)?;
         // The installer writes a model to `<models>/<id>/` (ADR-0047); a
         // profile with no id reads `<models>/`, where a file is put by hand.
-        let model_dir = folder(models_dir, profile.model_id.as_deref())?;
-        let mmproj_dir = match profile.mmproj_id.as_deref() {
+        let language_folder = folder(models_dir, profile.model_id.as_deref())?;
+        let vision_folder = match profile.mmproj_id.as_deref() {
             Some(id) => folder(models_dir, Some(id))?,
-            None => model_dir.clone(),
+            None => language_folder.clone(),
         };
-        let model = model_file(&model_dir, &profile.model)?;
+        let model = model_file(&language_folder, &profile.model)?;
         let mmproj = profile
             .mmproj
             .as_deref()
-            .map(|name| model_file(&mmproj_dir, name))
+            .map(|name| model_file(&vision_folder, name))
             .transpose()?;
 
         let mut args: Vec<OsString> = vec![
