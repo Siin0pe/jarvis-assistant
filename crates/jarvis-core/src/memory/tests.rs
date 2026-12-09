@@ -93,7 +93,7 @@ async fn a_clear_waits_for_the_write_a_list_is_awaiting() {
     assert!(first.is_pending());
 
     // A clear, arriving now, must not answer while that write runs.
-    let clearing = {
+    let mut clearing = {
         let memory = Arc::clone(&memory);
         tokio::spawn(async move { memory.clear().await })
     };
