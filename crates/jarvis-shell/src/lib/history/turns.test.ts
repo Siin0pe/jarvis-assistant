@@ -43,8 +43,8 @@ describe("actionsOf", () => {
       ["Faire c", "refused"],
       ["Faire d", "notDone"],
       ["Faire e", "pending"],
-      // The result says it, whatever the call's decision (JAR-216: the core
-      // does not record a refused call yet).
+      // The result says it, whatever the call's decision: the core keeps a
+      // refused call in its turn (JAR-216).
       ["Faire f", "refused"],
     ]);
   });
