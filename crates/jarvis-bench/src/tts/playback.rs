@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 use std::sync::mpsc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use jarvis_protocol::{Lang, TurnId};
 use jarvis_voice::{AudioOutput, OutputError, Speech, TtsEngine, TtsError};
@@ -60,13 +60,16 @@ pub(crate) struct Timed {
     pub(crate) inner: Box<dyn TtsEngine>,
     pub(crate) log: SharedLog,
     pub(crate) heard: mpsc::Sender<Heard>,
+    /// The clock its synthesis time is measured on: the system's in the
+    /// bench, a stepped one in a test (JAR-129).
+    pub(crate) clock: Arc<dyn Clock>,
 }
 
 impl TtsEngine for Timed {
     fn synthesize(&mut self, text: &str, lang: Lang) -> Result<Speech, TtsError> {
-        let started = Instant::now();
+        let started = self.clock.now();
         let speech = self.inner.synthesize(text, lang);
-        let synthesis_seconds = started.elapsed().as_secs_f64();
+        let synthesis_seconds = self.clock.now().saturating_sub(started).as_secs_f64();
         let news = match &speech {
             Ok(speech) => {
                 self.log.lock().syntheses.push(SentenceTiming {

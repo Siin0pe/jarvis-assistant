@@ -209,7 +209,8 @@ pub(crate) fn tts(args: &TtsArgs) -> anyhow::Result<()> {
 }
 
 /// Warms `engine` up in `langs`, then speaks `answers`: their measures and
-/// the warm-up's time, in seconds.
+/// the warm-up's time, in seconds. The system's clock: the bench measures a
+/// real voice (JAR-129).
 fn speak(
     mut engine: Box<dyn TtsEngine>,
     langs: &[Lang],
@@ -217,13 +218,16 @@ fn speak(
     settings: &SpeakerSettings,
     keep_speech_of: usize,
 ) -> anyhow::Result<(Vec<measure::Spoken>, f64)> {
-    let warm_up = measure::warm_up(engine.as_mut(), langs)?;
+    let clock: std::sync::Arc<dyn jarvis_voice::clock::Clock> =
+        std::sync::Arc::new(jarvis_voice::clock::SystemClock::start());
+    let warm_up = measure::warm_up(engine.as_mut(), langs, clock.as_ref())?;
     let spoken = measure::speak_all(
         engine,
         answers,
         settings,
         Duration::from_secs(120),
         keep_speech_of,
+        clock,
     )?;
     Ok((spoken, warm_up.as_secs_f64()))
 }

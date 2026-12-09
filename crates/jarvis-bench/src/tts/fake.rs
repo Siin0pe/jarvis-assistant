@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use jarvis_protocol::Lang;
-use jarvis_voice::clock::Clock;
+use jarvis_voice::clock::{Clock, SystemClock};
 use jarvis_voice::{Speech, TtsEngine, TtsError};
 
 /// Sample rate of the fake voice's speech, in hertz: Pocket TTS's.
@@ -22,9 +22,9 @@ pub struct FakeVoice {
     fixed_audio: Duration,
     level: f32,
     failing_on: Option<String>,
-    /// The clock its cost is simulated on: `None` sleeps for real, as the
-    /// benches do; a test gives a manual one (JAR-129).
-    clock: Option<Arc<dyn Clock>>,
+    /// The clock its cost is simulated on: the system's in the bench, a
+    /// stepped one in a test (JAR-129).
+    clock: Arc<dyn Clock>,
 }
 
 impl FakeVoice {
@@ -40,15 +40,15 @@ impl FakeVoice {
             fixed_audio: Duration::ZERO,
             level: 0.0,
             failing_on: None,
-            clock: None,
+            clock: Arc::new(SystemClock::start()),
         }
     }
 
-    /// Simulates its cost on `clock` instead of sleeping for real: a test
-    /// then measures it exactly, whatever the machine's load (JAR-129).
+    /// Simulates its cost on `clock` instead of the system's: a test then
+    /// measures it exactly, whatever the machine's load (JAR-129).
     #[must_use]
     pub fn with_clock(mut self, clock: Arc<dyn Clock>) -> Self {
-        self.clock = Some(clock);
+        self.clock = clock;
         self
     }
 
@@ -82,10 +82,7 @@ impl TtsEngine for FakeVoice {
         }
         let chars = u32::try_from(text.chars().count()).unwrap_or(u32::MAX);
         let cost = self.fixed_cost + self.cost_per_char * chars;
-        match &self.clock {
-            Some(clock) => clock.sleep(cost),
-            None => std::thread::sleep(cost),
-        }
+        self.clock.sleep(cost);
         let audio = self.fixed_audio + self.audio_per_char * chars;
         #[expect(
             clippy::cast_possible_truncation,

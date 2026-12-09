@@ -2,10 +2,17 @@
 //! loaded runner leaves them.
 
 use jarvis_protocol::Lang;
+use jarvis_voice::clock::SystemClock;
 
 use super::super::device::DeviceOutput;
 use super::*;
 use crate::tts::fake::{FAKE_SAMPLE_RATE, FakeVoice};
+
+/// The system's clock: these tests check a real stop budget and a real
+/// pace, which a stepped clock cannot make reliable (ADR-0068).
+fn clock() -> Arc<dyn Clock> {
+    Arc::new(SystemClock::start())
+}
 
 /// 0.1 s of sound per character, after `cost`.
 fn tone(cost: Duration) -> Box<dyn TtsEngine> {
@@ -41,11 +48,13 @@ fn one_stop(at: Duration, wrap: impl FnOnce(DeviceOutput) -> Box<dyn AudioOutput
     let mut plan = plan(1);
     plan.earliest = at;
     plan.latest = at;
-    let device = PacedDevice::start(FAKE_SAMPLE_RATE, plan.device_buffer).unwrap();
+    let clock = clock();
+    let device =
+        PacedDevice::start(FAKE_SAMPLE_RATE, plan.device_buffer, Arc::clone(&clock)).unwrap();
     let output = wrap(device.output());
     let answers = [answer(&["Vingt caractères ici."])];
     let engine = tone(Duration::from_millis(5));
-    run_stops(engine, &device, output, &answers, &settings(), &plan)
+    run_stops(engine, &device, output, &answers, &settings(), &plan, clock)
         .unwrap()
         .trials[0]
 }
@@ -55,9 +64,16 @@ fn a_stop_silences_the_device_within_its_buffer() {
     // Each sentence lasts 2 s: every stop falls in a sentence.
     let answers = [answer(&["Vingt caractères ici.", "Et vingt de plus, là."])];
     let engine = tone(Duration::from_millis(5));
-    let trials = measure_stops(engine, FAKE_SAMPLE_RATE, &answers, &settings(), &plan(3))
-        .unwrap()
-        .trials;
+    let trials = measure_stops(
+        engine,
+        FAKE_SAMPLE_RATE,
+        &answers,
+        &settings(),
+        &plan(3),
+        clock(),
+    )
+    .unwrap()
+    .trials;
     assert_eq!(trials.len(), 3);
     for trial in &trials {
         assert!(trial.at.in_sentence(), "{trial:?}");
@@ -224,9 +240,16 @@ fn a_stop_in_a_gap_is_not_counted_as_sounding() {
     let mut plan = plan(1);
     plan.earliest = Duration::from_millis(800);
     plan.latest = plan.earliest;
-    let trial = measure_stops(engine, FAKE_SAMPLE_RATE, &answers, &settings(), &plan)
-        .unwrap()
-        .trials[0];
+    let trial = measure_stops(
+        engine,
+        FAKE_SAMPLE_RATE,
+        &answers,
+        &settings(),
+        &plan,
+        clock(),
+    )
+    .unwrap()
+    .trials[0];
     assert_eq!(trial.at, StopAt::Gap, "{trial:?}");
     assert!(trial.silence_ms.abs() < f64::EPSILON);
 }

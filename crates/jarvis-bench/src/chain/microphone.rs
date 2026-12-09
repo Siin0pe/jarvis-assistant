@@ -5,11 +5,12 @@
 //! resampling) runs as Jarvis runs it, fed by this thread.
 
 use std::sync::Arc;
-use std::sync::mpsc::{self, RecvTimeoutError, Sender};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use jarvis_protocol::AudioDevice;
+use jarvis_voice::clock::Clock;
 use jarvis_voice::{AudioBackend, CaptureError, InputDevice, SampleSink, StreamFormat};
 
 /// One audio callback per this much audio: WASAPI's default device period
@@ -24,17 +25,24 @@ pub struct PacedMicrophone {
     format: StreamFormat,
     /// Interleaved frames, shared by every capture started.
     samples: Arc<[f32]>,
+    /// The time the stream advances on: the system's (JAR-129).
+    clock: Arc<dyn Clock>,
 }
 
 impl PacedMicrophone {
     /// A microphone of `format` that plays the interleaved `samples` in a
-    /// loop.
+    /// loop, its stream paced on `clock`: the system's in the bench
+    /// (JAR-129).
     ///
     /// # Errors
     ///
     /// [`CaptureError::InvalidSettings`] when `samples` is empty or does not
     /// hold whole frames, or the format holds a 10 ms callback of no frame.
-    pub fn new(samples: Vec<f32>, format: StreamFormat) -> Result<Self, CaptureError> {
+    pub fn new(
+        samples: Vec<f32>,
+        format: StreamFormat,
+        clock: Arc<dyn Clock>,
+    ) -> Result<Self, CaptureError> {
         let channels = usize::from(format.channels);
         if samples.is_empty() || channels == 0 || !samples.len().is_multiple_of(channels) {
             return Err(CaptureError::InvalidSettings {
@@ -57,6 +65,7 @@ impl PacedMicrophone {
             },
             format,
             samples: samples.into(),
+            clock,
         })
     }
 }
@@ -84,40 +93,49 @@ impl InputDevice for PacedMicrophone {
     }
 
     fn start(self: Box<Self>, sink: SampleSink) -> Result<Box<dyn Send>, CaptureError> {
-        let (stop, stopped) = mpsc::channel::<()>();
+        let PacedMicrophone {
+            format,
+            samples,
+            clock,
+            ..
+        } = *self;
+        let closed = Arc::new(AtomicBool::new(false));
+        let worker_closed = Arc::clone(&closed);
+        let worker_clock = Arc::clone(&clock);
         let thread = std::thread::Builder::new()
             .name("bench-microphone".to_owned())
             .spawn(move || {
+                let _worker = worker_clock.register_worker();
                 let mut sink = sink;
-                let channels = usize::from(self.format.channels);
-                let rate = self.format.sample_rate;
+                let channels = usize::from(format.channels);
+                let rate = format.sample_rate;
                 let mut position = 0;
                 let mut buffer = Vec::with_capacity((frames_in_callback(0, rate) + 1) * channels);
-                let mut next = Instant::now();
+                // Absolute deadlines: a late wake-up does not slow the
+                // stream down, as a sound card's clock would not.
+                let mut next = worker_clock.now();
                 for callback_index in 0_u64.. {
+                    if worker_closed.load(Ordering::Acquire) {
+                        return;
+                    }
                     let callback = frames_in_callback(callback_index, rate) * channels;
                     buffer.clear();
                     while buffer.len() < callback {
-                        let take = (callback - buffer.len()).min(self.samples.len() - position);
-                        buffer.extend_from_slice(&self.samples[position..position + take]);
-                        position = (position + take) % self.samples.len();
+                        let take = (callback - buffer.len()).min(samples.len() - position);
+                        buffer.extend_from_slice(&samples[position..position + take]);
+                        position = (position + take) % samples.len();
                     }
                     sink.push_interleaved(&buffer, |sample| sample);
-                    // Absolute deadlines: a late wake-up does not slow the
-                    // stream down, as a sound card's clock would not.
                     next += CALLBACK_PERIOD;
-                    match stopped.recv_timeout(next.saturating_duration_since(Instant::now())) {
-                        Err(RecvTimeoutError::Timeout) => {}
-                        // Stopped, or the stream dropped.
-                        Ok(()) | Err(RecvTimeoutError::Disconnected) => return,
-                    }
+                    worker_clock.sleep(next.saturating_sub(worker_clock.now()));
                 }
             })
             .map_err(|error| CaptureError::Backend {
                 reason: format!("cannot start the microphone thread: {error}"),
             })?;
         Ok(Box::new(Stream {
-            stop: Some(stop),
+            closed,
+            clock,
             thread: Some(thread),
         }))
     }
@@ -134,14 +152,19 @@ pub(crate) fn frames_in_callback(index: u64, sample_rate: u32) -> usize {
 
 /// The running stream: dropping it stops the thread, at once.
 struct Stream {
-    stop: Option<Sender<()>>,
+    /// Set by a drop: the thread returns at its next look.
+    closed: Arc<AtomicBool>,
+    /// The clock whose sleeper a drop wakes, so the stop is not a period
+    /// late (JAR-129).
+    clock: Arc<dyn Clock>,
     thread: Option<JoinHandle<()>>,
 }
 
 impl Drop for Stream {
     fn drop(&mut self) {
-        // Closing the channel wakes the thread out of its wait.
-        self.stop = None;
+        self.closed.store(true, Ordering::Release);
+        // Wakes the callback's sleep, which then sees `closed`.
+        self.clock.wake();
         if let Some(thread) = self.thread.take()
             && thread.join().is_err()
         {
@@ -152,6 +175,10 @@ impl Drop for Stream {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Instant;
+
+    use jarvis_voice::clock::SystemClock;
+
     use super::*;
     use jarvis_voice::{AudioCapture, CaptureSettings};
 
@@ -162,11 +189,17 @@ mod tests {
         }
     }
 
+    /// The system's clock: this test checks the microphone's real pace
+    /// (ADR-0068).
+    fn clock() -> Arc<dyn Clock> {
+        Arc::new(SystemClock::start())
+    }
+
     #[test]
     fn plays_the_recording_at_its_rate_in_a_loop() {
         // 0.1 s of a ramp at 16 kHz: the capture keeps the rate.
         let ramp: Vec<f32> = (0..1_600_u16).map(|i| f32::from(i) / 1_600.0).collect();
-        let microphone = PacedMicrophone::new(ramp.clone(), mono(16_000)).unwrap();
+        let microphone = PacedMicrophone::new(ramp.clone(), mono(16_000), clock()).unwrap();
         let settings = CaptureSettings {
             device: None,
             buffer: Duration::from_secs(2),
@@ -201,8 +234,8 @@ mod tests {
             sample_rate: 48_000,
             channels: 2,
         };
-        assert!(PacedMicrophone::new(vec![0.0; 3], stereo).is_err());
-        assert!(PacedMicrophone::new(Vec::new(), mono(16_000)).is_err());
-        assert!(PacedMicrophone::new(vec![0.0; 10], mono(50)).is_err());
+        assert!(PacedMicrophone::new(vec![0.0; 3], stereo, clock()).is_err());
+        assert!(PacedMicrophone::new(Vec::new(), mono(16_000), clock()).is_err());
+        assert!(PacedMicrophone::new(vec![0.0; 10], mono(50), clock()).is_err());
     }
 }

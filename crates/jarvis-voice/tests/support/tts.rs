@@ -207,6 +207,7 @@ pub(crate) fn speaker_with(
             before: before_play,
         }),
         &SpeakerSettings { min_sentence_chars },
+        std::sync::Arc::new(jarvis_voice::clock::SystemClock::start()),
         move |event| events.push(Entry::Event(event)),
     )
     .expect("the speaker starts");

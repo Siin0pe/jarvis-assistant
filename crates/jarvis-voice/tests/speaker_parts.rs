@@ -167,6 +167,7 @@ fn setup() -> Setup {
             sentence: Arc::clone(&sentence),
         }),
         &SpeakerSettings::default(),
+        Arc::new(jarvis_voice::clock::SystemClock::start()),
         move |event| events.push(Entry::Event(event)),
     )
     .expect("the speaker starts");
