@@ -1,0 +1,25 @@
+# Jarvis's reminders plugin (JAR-38, spec §5 principle 1): reminders are a
+# plugin, not the core. It creates, lists, changes and answers reminders in
+# the user's local time zone, rings them as spoken notices with « C'est fait »
+# and « Plus tard », and rings the missed ones together at the start. Its data
+# is its own folder; it needs no path argument and asks for no confirmation.
+# The HUD's list widget is a follow-up: this manifest has no `[front]` yet.
+[plugin]
+id = "jarvis.reminders"
+name = "Rappels"
+description = "Crée, liste, modifie et reporte des rappels, à la voix ou au texte, et les fait sonner à l'heure locale."
+version = "0.1.0"
+api = "1"
+defaultEnabled = true
+permissions = ["notify"]
+
+[engine]
+mcp = [{ name = "reminders", bin = "jarvis-reminders" }]
+tools = [
+  { name = "reminders.create", label = { en = "Create a reminder", fr = "Créer un rappel" }, summary = "Créer un rappel « {/text} »" },
+  { name = "reminders.list", label = { en = "List the reminders", fr = "Lister les rappels" }, readOnly = true, summary = "Lister les rappels" },
+  { name = "reminders.update", label = { en = "Change a reminder", fr = "Modifier un rappel" }, summary = "Modifier un rappel" },
+  { name = "reminders.done", label = { en = "Mark a reminder as done", fr = "Marquer un rappel comme fait" }, summary = "Marquer un rappel comme fait" },
+  { name = "reminders.snooze", label = { en = "Postpone a reminder", fr = "Reporter un rappel" }, summary = "Reporter un rappel" },
+  { name = "reminders.cancel", label = { en = "Cancel a reminder", fr = "Annuler un rappel" }, summary = "Annuler un rappel" },
+]

@@ -1,0 +1,293 @@
+//! The MCP side: the tools, their arguments from the model, and the task
+//! that rings the reminders with no call at all.
+
+use std::future::Future;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use rmcp::ServerHandler;
+use rmcp::model::{
+    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ErrorData,
+    ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig,
+};
+use rmcp::service::{NotificationContext, RequestContext, RoleServer};
+use serde_json::{Map, Value};
+use tokio::sync::mpsc;
+use tokio_util::sync::CancellationToken;
+use uuid::Uuid;
+
+use crate::error::RemindersError;
+use crate::model::system_zone;
+use crate::names::{CANCEL, CREATE, DONE, LIST, SNOOZE, UPDATE};
+use crate::ring::{self, Reminders, SNOOZE_MINUTES};
+use crate::store::{Change, NewReminder};
+
+mod args;
+mod tools;
+
+use args::{CreateArgs, IdArgs, ListArgs, SnoozeArgs, UpdateArgs};
+
+/// Notices waiting for the client: enough for several reminders ringing
+/// together. The scheduler waits when it is full, so none is dropped.
+const NOTICES_KEPT: usize = 8;
+
+/// Cancels the server's tasks when the last clone of it goes.
+struct Stop(CancellationToken);
+
+impl Drop for Stop {
+    fn drop(&mut self) {
+        self.0.cancel();
+    }
+}
+
+/// The reminders plugin's MCP server.
+#[derive(Clone)]
+pub struct RemindersServer {
+    reminders: Arc<Reminders>,
+    stop: Arc<Stop>,
+    started: Arc<AtomicBool>,
+}
+
+impl std::fmt::Debug for RemindersServer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RemindersServer").finish_non_exhaustive()
+    }
+}
+
+impl RemindersServer {
+    /// The server over the reminders of `folder`.
+    ///
+    /// # Errors
+    ///
+    /// [`RemindersError`] when the file cannot be read or is not one this
+    /// build can use.
+    pub fn open(folder: impl Into<PathBuf>) -> Result<Self, RemindersError> {
+        Ok(Self {
+            reminders: Arc::new(ring::open(folder.into())?),
+            stop: Arc::new(Stop(CancellationToken::new())),
+            started: Arc::new(AtomicBool::new(false)),
+        })
+    }
+
+    /// Creates a reminder.
+    async fn create(
+        &self,
+        arguments: Map<String, Value>,
+        cancel: &CancellationToken,
+    ) -> Result<CallToolResponse, ErrorData> {
+        let arguments: CreateArgs = args::parse(arguments)?;
+        if cancel.is_cancelled() {
+            return Err(cancelled());
+        }
+        let zone = match arguments.time_zone {
+            Some(zone) => zone,
+            None => system_zone().map_err(|error| invalid(&error))?,
+        };
+        let new = NewReminder {
+            text: arguments.text,
+            at: crate::model::parse_at(&arguments.at).map_err(|error| invalid(&error))?,
+            time_zone: zone,
+            repeat: arguments.repeat,
+            days: arguments.days,
+        };
+        let now = self.reminders.clock.now_ms();
+        let id = Uuid::now_v7().to_string();
+        let done = {
+            let mut state = self.reminders.state.lock().await;
+            state.create(new, now, id)
+        };
+        self.after(done, None).await
+    }
+
+    /// Lists the reminders.
+    async fn list(
+        &self,
+        arguments: Map<String, Value>,
+        cancel: &CancellationToken,
+    ) -> Result<CallToolResponse, ErrorData> {
+        let _: ListArgs = args::parse(arguments)?;
+        if cancel.is_cancelled() {
+            return Err(cancelled());
+        }
+        let state = self.reminders.state.lock().await;
+        match state.list() {
+            Ok(text) => Ok(answer(text)),
+            Err(error) => Ok(failure(&error)),
+        }
+    }
+
+    /// Changes a reminder.
+    async fn update(
+        &self,
+        arguments: Map<String, Value>,
+        cancel: &CancellationToken,
+    ) -> Result<CallToolResponse, ErrorData> {
+        let arguments: UpdateArgs = args::parse(arguments)?;
+        if cancel.is_cancelled() {
+            return Err(cancelled());
+        }
+        let change = Change {
+            text: arguments.text,
+            at: match arguments.at {
+                Some(at) => Some(crate::model::parse_at(&at).map_err(|error| invalid(&error))?),
+                None => None,
+            },
+            time_zone: arguments.time_zone,
+            repeat: arguments.repeat,
+            days: arguments.days,
+        };
+        let done = {
+            let mut state = self.reminders.state.lock().await;
+            state.update(&arguments.id, change)
+        };
+        self.after(done, None).await
+    }
+
+    /// Marks a reminder as done.
+    async fn done(
+        &self,
+        arguments: Map<String, Value>,
+        cancel: &CancellationToken,
+    ) -> Result<CallToolResponse, ErrorData> {
+        let arguments: IdArgs = args::parse(arguments)?;
+        if cancel.is_cancelled() {
+            return Err(cancelled());
+        }
+        let now = self.reminders.clock.now_ms();
+        let done = {
+            let mut state = self.reminders.state.lock().await;
+            state.done(&arguments.id, now)
+        };
+        self.after(done, Some(arguments.id)).await
+    }
+
+    /// Postpones a reminder.
+    async fn snooze(
+        &self,
+        arguments: Map<String, Value>,
+        cancel: &CancellationToken,
+    ) -> Result<CallToolResponse, ErrorData> {
+        let arguments: SnoozeArgs = args::parse(arguments)?;
+        if cancel.is_cancelled() {
+            return Err(cancelled());
+        }
+        let now = self.reminders.clock.now_ms();
+        let minutes = arguments.minutes.unwrap_or(SNOOZE_MINUTES);
+        let done = {
+            let mut state = self.reminders.state.lock().await;
+            state.snooze(&arguments.id, minutes, now)
+        };
+        self.after(done, Some(arguments.id)).await
+    }
+
+    /// Deletes a reminder.
+    async fn cancel(
+        &self,
+        arguments: Map<String, Value>,
+        cancel: &CancellationToken,
+    ) -> Result<CallToolResponse, ErrorData> {
+        let arguments: IdArgs = args::parse(arguments)?;
+        if cancel.is_cancelled() {
+            return Err(cancelled());
+        }
+        let done = {
+            let mut state = self.reminders.state.lock().await;
+            state.cancel(&arguments.id)
+        };
+        self.after(done, Some(arguments.id)).await
+    }
+
+    /// Saves a change, tells the scheduler, and closes the notice of a
+    /// reminder the user answered.
+    async fn after(
+        &self,
+        done: Result<String, RemindersError>,
+        answered: Option<String>,
+    ) -> Result<CallToolResponse, ErrorData> {
+        let text = match done {
+            Ok(text) => text,
+            Err(error) => return Ok(failure(&error)),
+        };
+        let saved = self.reminders.save().await;
+        self.reminders.reschedule();
+        if let Some(id) = answered {
+            self.reminders.clear(ring::tag(&id)).await;
+        }
+        match saved {
+            Ok(()) => Ok(answer(text)),
+            Err(error) => Ok(failure(&error)),
+        }
+    }
+}
+
+impl ServerHandler for RemindersServer {
+    fn get_info(&self) -> ServerConfig {
+        ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
+    }
+
+    fn list_tools(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        _context: RequestContext<RoleServer>,
+    ) -> impl Future<Output = Result<ListToolsResult, ErrorData>> + Send + '_ {
+        std::future::ready(Ok(ListToolsResult::with_all_items(tools::list())))
+    }
+
+    async fn call_tool(
+        &self,
+        request: CallToolRequestParams,
+        context: RequestContext<RoleServer>,
+    ) -> Result<CallToolResponse, ErrorData> {
+        let arguments = request.arguments.unwrap_or_default();
+        let cancel = context.ct.clone();
+        match request.name.as_ref() {
+            CREATE => self.create(arguments, &cancel).await,
+            LIST => self.list(arguments, &cancel).await,
+            UPDATE => self.update(arguments, &cancel).await,
+            DONE => self.done(arguments, &cancel).await,
+            SNOOZE => self.snooze(arguments, &cancel).await,
+            CANCEL => self.cancel(arguments, &cancel).await,
+            other => Err(ErrorData::invalid_params(
+                format!("unknown tool {other}"),
+                None,
+            )),
+        }
+    }
+
+    /// Starts the tasks that ring reminders, once the client's peer exists:
+    /// its notices have no call to answer when they come due.
+    async fn on_initialized(&self, context: NotificationContext<RoleServer>) {
+        if self.started.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let (sender, receiver) = mpsc::channel(NOTICES_KEPT);
+        *self.reminders.notices.lock() = Some(sender.clone());
+        let stop = self.stop.0.clone();
+        tokio::spawn(ring::forward(receiver, context.peer.clone(), stop.clone()));
+        tokio::spawn(ring::schedule(Arc::clone(&self.reminders), sender, stop));
+    }
+}
+
+/// The tool result of a success.
+fn answer(text: String) -> CallToolResponse {
+    CallToolResult::success(vec![ContentBlock::text(text)]).into()
+}
+
+/// The tool result of a refusal or a failure, which the model reads.
+fn failure(error: &RemindersError) -> CallToolResponse {
+    CallToolResult::error(vec![ContentBlock::text(error.to_string())]).into()
+}
+
+/// A cancelled call's error.
+fn cancelled() -> ErrorData {
+    ErrorData::internal_error("cancelled", None)
+}
+
+/// An argument error, as `invalid_params`.
+fn invalid(error: &RemindersError) -> ErrorData {
+    ErrorData::invalid_params(error.to_string(), None)
+}
+
+#[cfg(test)]
+mod tests;

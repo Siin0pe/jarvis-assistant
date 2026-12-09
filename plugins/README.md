@@ -10,6 +10,10 @@ They are loaded by the core's `PluginHost` (JAR-7). Each plugin lives in its own
 - `files/`: `jarvis.files` lists, searches, reads, writes, renames, moves and
   deletes files (JAR-23, [ADR-0063](../docs/decisions/ADR-0063-files-plugin.md)).
 - `websearch/`: `jarvis.websearch`, the Web search and page reader (JAR-24).
+- `reminders/`: `jarvis.reminders` creates, lists, changes and answers
+  reminders in the user's local time zone, rings them as spoken notices with
+  « C'est fait » and « Plus tard », and rings the missed ones at start
+  (JAR-38). Its data is its own folder; its HUD list widget is a follow-up.
 - `office/`: `jarvis.office` reads and edits open Word documents (with Track
   Changes forced on for every edit), reads and edits PowerPoint slides, and
   reads and writes Excel cells, through COM (JAR-26, JAR-27): Windows only,
