@@ -2,7 +2,6 @@
 // computed from the clock the store reads (`HudStore.clock`), so a demo
 // stopped at `&t=` draws the same frame at every run. Values from the
 // mockups (`Main.dc.html`, `Orbe.dc.html`).
-import { FRAME_MS } from "./frames";
 import type { CoreMode } from "./mode";
 
 /** Degrees per millisecond of a ring turning once in `seconds`. */
@@ -45,25 +44,24 @@ interface ModeMotion {
   /** The centre beats. */
   beat: boolean;
   /**
-   * Time between two frames, in ms; `null` when nothing moves. At rest
-   * everything moves slowly and 10 frames a second look the same as 30,
-   * for a third of the work (ENF-02).
+   * Whether anything moves: then frames are drawn 30 a second (§6.5), at rest
+   * too, where 10 a second made the slow rings step (JAR-226).
    */
-  frameMs: number | null;
+  moves: boolean;
 }
 
 /** Motion of each state, from the orb's six states (`Orbe.dc.html`). */
 export const MODE_MOTION: Record<CoreMode, ModeMotion> = {
   // `.slow`: the arcs at 30 s where the orb turns them in 12 s, the spectrum
-  // at 4 s; the sweep once a minute, so 10 frames a second stay smooth.
-  rest: { r1: 1, r2: 0.4, sweep: 0.1, pulseMs: 4_000, opacity: [0.1, 0.35], level: null, beat: false, frameMs: 100 },
+  // at 4 s; the sweep once a minute.
+  rest: { r1: 1, r2: 0.4, sweep: 0.1, pulseMs: 4_000, opacity: [0.1, 0.35], level: null, beat: false, moves: true },
   // `.paused`: nothing moves.
-  paused: { r1: 0, r2: 0, sweep: 0, pulseMs: null, opacity: [0.15, 0.15], level: null, beat: false, frameMs: null },
-  listening: { r1: 1, r2: 1, sweep: 1, pulseMs: 1_400, opacity: [0.25, 1], level: "input", beat: false, frameMs: FRAME_MS },
+  paused: { r1: 0, r2: 0, sweep: 0, pulseMs: null, opacity: [0.15, 0.15], level: null, beat: false, moves: false },
+  listening: { r1: 1, r2: 1, sweep: 1, pulseMs: 1_400, opacity: [0.25, 1], level: "input", beat: false, moves: true },
   // `.fast`: the arcs in 2.5 s where the orb turns them in 12 s.
-  thinking: { r1: 1, r2: 4.8, sweep: 2, pulseMs: 1_400, opacity: [0.15, 0.5], level: null, beat: false, frameMs: FRAME_MS },
-  speaking: { r1: 1, r2: 1, sweep: 1, pulseMs: 1_400, opacity: [0.25, 1], level: "output", beat: true, frameMs: FRAME_MS },
-  waiting: { r1: 1, r2: 1, sweep: 1, pulseMs: 1_400, opacity: [0.25, 1], level: null, beat: false, frameMs: FRAME_MS },
+  thinking: { r1: 1, r2: 4.8, sweep: 2, pulseMs: 1_400, opacity: [0.15, 0.5], level: null, beat: false, moves: true },
+  speaking: { r1: 1, r2: 1, sweep: 1, pulseMs: 1_400, opacity: [0.25, 1], level: "output", beat: true, moves: true },
+  waiting: { r1: 1, r2: 1, sweep: 1, pulseMs: 1_400, opacity: [0.25, 1], level: null, beat: false, moves: true },
 };
 
 /** The spectrum: 72 bars around the centre, their lengths repeating (`Main.dc.html`). */

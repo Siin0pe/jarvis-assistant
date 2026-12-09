@@ -33,6 +33,19 @@ describe("reach", () => {
     expect(reach(meta(["office"]))).toEqual({ text: "Reste sur cet ordinateur : Word, PowerPoint et Excel", outside: false });
     expect(reach(meta([]))).toEqual({ text: "Reste sur cet ordinateur", outside: false });
   });
+
+  it("says a plugin with the mail or agenda right goes through internet (spec §5, principle 5)", () => {
+    expect(reach(meta(["mail"]))).toEqual({ text: "Se connecte à internet", outside: true });
+    expect(reach(meta(["agenda"]))).toEqual({ text: "Se connecte à internet", outside: true });
+  });
+
+  it("keeps the other rights on this computer beside a right that goes online", () => {
+    expect(reach(meta(["agenda", "files"]))).toEqual({
+      text: "Se connecte à internet, et accède à tes fichiers, hors dossiers protégés",
+      outside: true,
+    });
+    expect(reach(meta(["network", "mail"]))).toEqual({ text: "Se connecte à internet", outside: true });
+  });
 });
 
 describe("plugin state", () => {

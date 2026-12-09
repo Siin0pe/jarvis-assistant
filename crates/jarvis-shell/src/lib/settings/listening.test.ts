@@ -102,6 +102,7 @@ describe("refusals and states", () => {
 
 describe("automatic pause", () => {
   it("writes a delay in words", () => {
+    expect(delayText(10_000)).toBe("10 secondes");
     expect(delayText(30_000)).toBe("30 secondes");
     expect(delayText(60_000)).toBe("1 minute");
     expect(delayText(300_000)).toBe("5 minutes");
@@ -112,6 +113,8 @@ describe("automatic pause", () => {
 
   it("offers the short list, 1 minute among them", () => {
     expect(autoPauseOptions(60_000).map((o) => o.label)).toEqual([
+      "10 secondes",
+      "15 secondes",
       "30 secondes",
       "1 minute",
       "2 minutes",
@@ -121,6 +124,6 @@ describe("automatic pause", () => {
   });
 
   it("keeps a value set by hand in its place, never another one", () => {
-    expect(autoPauseOptions(90_000).map((o) => o.value)).toEqual(["30000", "60000", "90000", "120000", "300000", "600000"]);
+    expect(autoPauseOptions(90_000).map((o) => o.value)).toEqual(["10000", "15000", "30000", "60000", "90000", "120000", "300000", "600000"]);
   });
 });

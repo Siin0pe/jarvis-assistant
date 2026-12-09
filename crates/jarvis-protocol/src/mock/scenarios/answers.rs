@@ -143,6 +143,49 @@ pub fn long_answer() -> Vec<EventEnvelope> {
         .done()
 }
 
+/// A long spoken request and a long answer still being written: the
+/// human's case of JAR-237, where the request ran into the answer and the
+/// answer's last lines fell below the window.
+#[must_use]
+pub fn long_request() -> Vec<EventEnvelope> {
+    let request = "Bon alors écoute, j'ai relancé le build trois fois ce matin et à chaque fois \
+        les tests d'intégration tombent au même endroit, sur la connexion à la base je crois, \
+        mais je ne suis pas sûr que ce soit la même erreur à chaque fois, est-ce que tu peux \
+        regarder les journaux des trois exécutions, me dire ce qui change entre elles, et me \
+        proposer quelque chose pour que ça passe avant la réunion de cet après-midi ?";
+    let answer = "J'ai lu les journaux des trois exécutions. Les deux premières échouent sur \
+        test_db_connect, avec un délai dépassé après 5 secondes : la base n'était pas encore \
+        prête. La troisième échoue plus loin, sur test_db_pool, à la deuxième connexion du pool, \
+        avec la même erreur de délai. Dans les trois cas, la base démarre en 7 à 8 secondes sur \
+        le runner, alors que les tests n'attendent que 5 secondes et ne réessaient jamais. Rien \
+        d'autre ne change entre les exécutions : même commit, même image, mêmes variables. Je te \
+        propose deux choses. D'abord, passer le délai de connexion des tests à 20 secondes, ce \
+        qui couvre le démarrage le plus lent mesuré avec une bonne marge. Ensuite, attendre que \
+        la base réponde avant de lancer la suite, avec une vérification de santé toutes les \
+        secondes. Avec ces deux changements, la suite devrait passer avant ta réunion. Je peux \
+        préparer la modification et relancer le build tout de suite si tu veux.";
+    let script = Script::new(Some("turn-9"))
+        .after(0, shortcuts())
+        .after(
+            0,
+            Event::ListenState {
+                state: ListenState::Active,
+            },
+        )
+        .after(
+            400,
+            Event::TurnStarted {
+                input: UserInput::Voice {
+                    text: request.into(),
+                    lang: Lang::Fr,
+                },
+            },
+        );
+    stream(script, 900, answer)
+        .after(600, ended(TurnStatus::Done, 900, Some(1_300), 14_000))
+        .done()
+}
+
 /// A typed request whose answer the user stops with « Arrêter ».
 #[must_use]
 pub fn typed_stop() -> Vec<EventEnvelope> {

@@ -180,6 +180,11 @@ impl Relay {
                         log.publish(Event::UiShow { view });
                     }
                 }
+                EngineEvent::ToolRefused(call) => {
+                    // Kept in the turn so the history and a snapshot show it
+                    // refused (JAR-216); it never started, so no `tool.call`.
+                    log.shared.lock().record_call(&log.turn_id, call);
+                }
                 EngineEvent::ToolProgress {
                     call_id,
                     message,
@@ -305,27 +310,52 @@ impl Relay {
                 {
                     wait.hush();
                     self.show_working(wait);
-                    self.speak(speech, &plan.announcement).await;
+                    self.speak_own(speech, &plan.announcement).await;
                 }
             }
             Err(RecvError::Lagged(_) | RecvError::Closed) => wait.hush(),
         }
     }
 
-    /// Speaks a sentence, without its Markdown, when the voice is on and
-    /// the turn goes on. Once cancelled, the sentences still in hand (several
-    /// can come from one delta) are dropped: speech stays stopped. A voice
-    /// failure is logged once: the rest of the turn goes on in text.
+    /// Speaks a sentence of the model's answer, without its Markdown, when
+    /// the voice is on and the turn goes on.
     async fn speak(&self, speech: &mut TurnSpeech, sentence: &str) {
-        if self.cancel.is_cancelled()
-            || speech.voice_failed
-            || !self.log.shared.lock().config.settings.voice_output
-        {
+        if !self.can_speak(speech) {
             return;
         }
         let Some(text) = speech.filter.speakable(sentence) else {
             return;
         };
+        self.say(speech, text).await;
+    }
+
+    /// Speaks a sentence of Jarvis's own (a plan's announcement) through a
+    /// filter of its own: the values it quotes are still read without their
+    /// marks and addresses, and a code block the answer opened and never
+    /// closed cannot mute it (JAR-223).
+    async fn speak_own(&self, speech: &mut TurnSpeech, sentence: &str) {
+        if !self.can_speak(speech) {
+            return;
+        }
+        let Some(text) = SpeechFilter::default().speakable(sentence) else {
+            return;
+        };
+        self.say(speech, text).await;
+    }
+
+    /// Whether a sentence of this turn may be spoken: the turn goes on, the
+    /// voice is on, and it has not refused a sentence already. Once
+    /// cancelled, the sentences still in hand (several can come from one
+    /// delta) are dropped: speech stays stopped.
+    fn can_speak(&self, speech: &TurnSpeech) -> bool {
+        !self.cancel.is_cancelled()
+            && !speech.voice_failed
+            && self.log.shared.lock().config.settings.voice_output
+    }
+
+    /// Hands one sentence to the voice. A voice failure is logged once: the
+    /// rest of the turn goes on in text.
+    async fn say(&self, speech: &mut TurnSpeech, text: String) {
         let turn_id = &self.log.turn_id;
         match self.voice.speak(text, turn_id.clone(), self.lang).await {
             Ok(()) => speech.spoke = true,

@@ -83,13 +83,13 @@
         motion = motion === null ? startMotion(current, now, level) : advance(motion, current, level, now);
         show(frameOf(motion, current), colors, wakeRipple(now, wokeAt(store.state), false));
       });
-    const { level: follows, frameMs } = MODE_MOTION[current];
-    if (frameMs === null) {
+    const { level: follows, moves } = MODE_MOTION[current];
+    if (!moves) {
       // Still: one frame, then nothing until the state changes.
       draw();
       return;
     }
-    return runFrames(draw, frameMs);
+    return runFrames(draw);
   });
 </script>
 

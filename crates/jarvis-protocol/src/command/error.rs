@@ -142,9 +142,100 @@ pub enum CommandError {
     },
 }
 
+impl CommandError {
+    /// The error's `code` on the wire, as `shortcut_invalid`: names it in a
+    /// log line without the values it carries, which may hold what the user
+    /// or the model wrote.
+    #[must_use]
+    pub const fn code(&self) -> &'static str {
+        match self {
+            Self::UnknownTurn { .. } => "unknown_turn",
+            Self::UnknownPlan { .. } => "unknown_plan",
+            Self::UnknownToolCall { .. } => "unknown_tool_call",
+            Self::UnknownProfile { .. } => "unknown_profile",
+            Self::UnknownPlugin { .. } => "unknown_plugin",
+            Self::UnknownMemoryItem { .. } => "unknown_memory_item",
+            Self::UnknownSession { .. } => "unknown_session",
+            Self::HistoryUnavailable => "history_unavailable",
+            Self::MemoryUnavailable => "memory_unavailable",
+            Self::InvalidArgument { .. } => "invalid_argument",
+            Self::Conflict { .. } => "conflict",
+            Self::ShortcutInvalid { .. } => "shortcut_invalid",
+            Self::ShortcutRefused { .. } => "shortcut_refused",
+            Self::ShortcutInUse { .. } => "shortcut_in_use",
+            Self::ShortcutsUnavailable => "shortcuts_unavailable",
+            Self::AutostartFailed => "autostart_failed",
+            Self::VoiceUnavailable { .. } => "voice_unavailable",
+            Self::ModelUnavailable => "model_unavailable",
+            Self::Unavailable { .. } => "unavailable",
+            Self::VersionMismatch { .. } => "version_mismatch",
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_errors_code_is_its_name_on_the_wire() {
+        let samples = [
+            CommandError::UnknownTurn {
+                turn_id: TurnId::new("t1"),
+            },
+            CommandError::UnknownPlan {
+                plan_id: PlanId::new("p1"),
+            },
+            CommandError::UnknownToolCall {
+                call_id: ToolCallId::new("c1"),
+            },
+            CommandError::UnknownProfile {
+                profile: ModelProfileId::new("local"),
+            },
+            CommandError::UnknownPlugin {
+                plugin_id: PluginId::new("jarvis.files"),
+            },
+            CommandError::UnknownMemoryItem {
+                id: MemoryId::new("m1"),
+            },
+            CommandError::UnknownSession {
+                session_id: SessionId::new("s1"),
+            },
+            CommandError::HistoryUnavailable,
+            CommandError::MemoryUnavailable,
+            CommandError::InvalidArgument {
+                reason: String::new(),
+            },
+            CommandError::Conflict { current: 4 },
+            CommandError::ShortcutInvalid {
+                keys: String::new(),
+            },
+            CommandError::ShortcutRefused {
+                keys: String::new(),
+            },
+            CommandError::ShortcutInUse {
+                keys: String::new(),
+                action: ShortcutAction::Wake,
+            },
+            CommandError::ShortcutsUnavailable,
+            CommandError::AutostartFailed,
+            CommandError::VoiceUnavailable {
+                reason: String::new(),
+            },
+            CommandError::ModelUnavailable,
+            CommandError::Unavailable {
+                command: String::new(),
+            },
+            CommandError::VersionMismatch {
+                expected: 24,
+                got: 3,
+            },
+        ];
+        for error in samples {
+            let wire = serde_json::to_value(&error).unwrap();
+            assert_eq!(Some(error.code()), wire["code"].as_str(), "{error:?}");
+        }
+    }
 
     #[test]
     fn a_refusal_has_a_code_and_its_fields() {

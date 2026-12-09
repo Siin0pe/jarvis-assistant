@@ -102,12 +102,18 @@ pub type LoadRecognizer = Box<dyn FnOnce() -> Result<Box<dyn SttEngine>, SttErro
 pub trait WakeWord: Send {
     /// Reads the speech the detector found since the last call: its
     /// `speech` events of the latest block, and the audio in `history`.
-    /// `true` once the wake word was heard.
+    /// Once the wake word was heard, where: a position in samples as
+    /// `history` counts them, in the speech it was heard in, which may have
+    /// ended in this very block (JAR-229).
     ///
     /// # Errors
     ///
     /// A [`WakeError`] when the model fails.
-    fn hear(&mut self, speech: &[SpeechEvent], history: &AudioHistory) -> Result<bool, WakeError>;
+    fn hear(
+        &mut self,
+        speech: &[SpeechEvent],
+        history: &AudioHistory,
+    ) -> Result<Option<u64>, WakeError>;
 
     /// Forgets the speech under way: the listening thread stops feeding it
     /// (Jarvis woke, the microphone stopped).
@@ -115,8 +121,12 @@ pub trait WakeWord: Send {
 }
 
 impl<M: WakeModel> WakeWord for WakeListener<M> {
-    fn hear(&mut self, speech: &[SpeechEvent], history: &AudioHistory) -> Result<bool, WakeError> {
-        Ok(WakeListener::hear(self, speech, history)?.is_some())
+    fn hear(
+        &mut self,
+        speech: &[SpeechEvent],
+        history: &AudioHistory,
+    ) -> Result<Option<u64>, WakeError> {
+        Ok(WakeListener::hear(self, speech, history)?.map(|woke| woke.at))
     }
 
     fn reset(&mut self) {

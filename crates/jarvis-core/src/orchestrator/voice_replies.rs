@@ -1,11 +1,28 @@
 //! What the settings' voice commands say back (JAR-171): why one is
-//! refused, in the user's language, and the sentence a voice test says.
-//! A leaf, so the orchestrator's methods that use it import no command
-//! module.
+//! refused, in the user's language, the sentence a voice test says, and the
+//! id it speaks under. A leaf, so the orchestrator's methods that use it
+//! import no command module.
 
-use jarvis_protocol::{CommandError, Lang};
+use jarvis_protocol::{CommandError, Lang, TurnId};
+use uuid::Uuid;
 
 use super::confirmation::Confirmation;
+
+/// The start of the id a voice test's speech is spoken under. No turn's id
+/// has it, so a test's `tts.started` and `tts.ended` are told from an
+/// answer's whenever they come, however many tests are queued (JAR-225).
+const TEST_SPEECH_PREFIX: &str = "voice-test:";
+
+/// The id one test's speech is spoken under: its own, never a turn's
+/// (JAR-114, JAR-171).
+pub(super) fn test_speech_id() -> TurnId {
+    TurnId::new(format!("{TEST_SPEECH_PREFIX}{}", Uuid::now_v7()))
+}
+
+/// Whether `id` is a voice test's speech, not a turn's.
+pub(super) fn is_test_speech(id: &TurnId) -> bool {
+    id.as_str().starts_with(TEST_SPEECH_PREFIX)
+}
 
 /// Why a voice command is refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -97,5 +114,16 @@ mod tests {
     fn the_test_says_one_sentence_in_the_voice_language() {
         assert_eq!(sample(Lang::Fr), "Bonjour, je suis Jarvis. Voici ma voix.");
         assert_eq!(sample(Lang::En), "Hello, I'm Jarvis. This is my voice.");
+    }
+
+    #[test]
+    fn a_voice_tests_speech_is_told_from_a_turns_by_its_id() {
+        let first = test_speech_id();
+        let second = test_speech_id();
+        assert!(is_test_speech(&first));
+        assert!(is_test_speech(&second));
+        assert_ne!(first, second, "each test speaks under an id of its own");
+        assert!(!is_test_speech(&TurnId::new("turn-1")));
+        assert!(!is_test_speech(&TurnId::new(Uuid::now_v7().to_string())));
     }
 }

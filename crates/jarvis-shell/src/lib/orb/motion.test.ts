@@ -5,7 +5,6 @@ import {
   followsLevel,
   FRAME_MS,
   frameAt,
-  frameMs,
   MAX_STEP_MS,
   moves,
   startSpin,
@@ -49,12 +48,6 @@ describe("the orb's frame", () => {
     expect(frameAt(0, input("listening", { level: 100 })).reach).toBeCloseTo(1);
     expect(frameAt(0, input("speaking", { level: 60 })).reach).toBeCloseTo(0.7);
     expect(frameAt(0, input("thinking", { level: 100 })).reach).toBe(1);
-  });
-
-  it("draws 10 frames a second at rest, 30 in every other state and while fading", () => {
-    expect(1_000 / frameMs("rest", false)).toBeCloseTo(10);
-    expect(1_000 / frameMs("rest", true)).toBeCloseTo(30);
-    expect(1_000 / frameMs("listening", false)).toBeCloseTo(30);
   });
 
   it("only a paused orb, or less motion, stands still: the frame loop stops", () => {

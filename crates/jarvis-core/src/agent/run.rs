@@ -315,11 +315,21 @@ async fn run_plan(
                 result
             }
             Some(Reviewed {
+                call: refused,
                 verdict: Verdict::Refuse { reason },
-                ..
-            }) => refused_result(&call.id, reason),
-            // Never run a call the gate did not see.
-            None => refused_result(&call.id, "the call was not reviewed"),
+            }) => {
+                // Kept in the turn, so the history and a snapshot show it
+                // refused; it never started, so no `tool_use` goes out. The
+                // reviewed call carries the summary the gate filled.
+                emit(events, cancel, EngineEvent::ToolRefused(refused.clone())).await?;
+                refused_result(&call.id, reason)
+            }
+            // Never run a call the gate did not see, and let the turn show
+            // why (JAR-216).
+            None => {
+                emit(events, cancel, EngineEvent::ToolRefused(call.clone())).await?;
+                refused_result(&call.id, "the call was not reviewed")
+            }
         };
         let text = result_text(&result);
         images.extend(

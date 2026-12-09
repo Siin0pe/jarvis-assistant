@@ -97,6 +97,16 @@ impl ShortTake {
     }
 }
 
+/// Pieces of a take decoded in the block that starts it while Jarvis speaks:
+/// a short word's first try is 3 chunks of the model. His echo gives the
+/// stream text a moment later, which ends the utterance and drops a take
+/// still under way, and at a piece per block the « stop » came after the end
+/// of the answer (JAR-165). The microphone's ring holds 4 s meanwhile: a
+/// take longer than a short word, or a loaded machine, can pass that and
+/// lose audio. A « oui » or « non » decoded while the voice ends is read as
+/// said over it, and does not count.
+const SPEAKING_PIECES: usize = 3;
+
 /// The short answer `transcript` says, if that answer counts while the
 /// voice is as `voice` says. `lang` is the user's language: the text is
 /// read in it when the model names none.
@@ -107,7 +117,8 @@ fn short_answer(transcript: &Transcript, lang: Lang, voice: JarvisVoice) -> Opti
 
 /// Short answers recovered while the voice is as it says: the last audio,
 /// and the take being transcribed, a chunk per block of the stream, so the
-/// listening thread never waits for it (JAR-126).
+/// listening thread never waits for it (JAR-126), but for the first ones
+/// while Jarvis speaks ([`SPEAKING_PIECES`]).
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct ShortRecovery {
     voice: JarvisVoice,
@@ -120,6 +131,8 @@ pub(super) struct ShortRecovery {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Recovered {
     pub(super) answer: ShortAnswer,
+    /// The word its `voice.final` carries ([`ShortAnswer::word_heard`]).
+    pub(super) word: &'static str,
     pub(super) speech_end: u64,
 }
 
@@ -136,6 +149,15 @@ impl ShortRecovery {
     /// while the take was transcribed.
     pub(super) const fn set_voice(&mut self, voice: JarvisVoice) {
         self.voice = voice;
+    }
+
+    /// Pieces to decode in the block that starts a take: one as the
+    /// stream's own (JAR-126), or [`SPEAKING_PIECES`] while Jarvis speaks.
+    pub(super) const fn pieces_at_start(&self) -> usize {
+        match self.voice {
+            JarvisVoice::Speaking => SPEAKING_PIECES,
+            JarvisVoice::Finished => 1,
+        }
     }
 
     /// Keeps `samples`, given to the stream too: see [`ShortTake::push`].
@@ -202,9 +224,15 @@ impl ShortRecovery {
             }
         };
         self.speech_end = None;
-        Ok(heard
-            .and_then(|heard| short_answer(&heard, lang, self.voice))
-            .map(|answer| Recovered { answer, speech_end }))
+        Ok(heard.and_then(|heard| {
+            let answer = short_answer(&heard, lang, self.voice)?;
+            let word = answer.word_heard(&heard.text, heard.lang.unwrap_or(lang));
+            Some(Recovered {
+                answer,
+                word,
+                speech_end,
+            })
+        }))
     }
 }
 
@@ -391,6 +419,7 @@ mod tests {
             recovery.step(&mut stt, Lang::Fr).unwrap(),
             Some(Recovered {
                 answer: ShortAnswer::Stop,
+                word: "stop",
                 speech_end: position(700),
             })
         );
@@ -430,6 +459,7 @@ mod tests {
             recovery.step(&mut stt, Lang::Fr).unwrap(),
             Some(Recovered {
                 answer: ShortAnswer::Yes,
+                word: "oui",
                 speech_end: position(700),
             })
         );

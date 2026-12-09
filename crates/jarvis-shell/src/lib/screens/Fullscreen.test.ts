@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
 // The full screen's corner actions (JAR-194): the settings and the history
 // open from the header, and no « Réduire » button is left (Escape, tested in
-// `MainWindow.test.ts`, and the tray icon are the ways to the orb).
+// `MainWindow.test.ts`, and the tray icon are the ways to the orb). A fresh
+// store reads the recorded settings and the registered shortcuts from its
+// first snapshot (JAR-233).
 import { flushSync, mount, unmount } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
@@ -9,6 +11,9 @@ import { Navigator } from "../nav/navigator.svelte";
 import { DEFAULT_SECTION } from "../nav/screen";
 import type { Command } from "../protocol/Command";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
+import type { Feed } from "../protocol/Feed";
+import { HudStore } from "../stores/hud.svelte";
+import type { Snapshot } from "../stores/source";
 import { find, render } from "../ui/test/mount";
 import Fullscreen from "./Fullscreen.svelte";
 
@@ -17,6 +22,40 @@ const noPlugins = async (): Promise<CommandOutcome> => ({
   status: "rejected",
   error: { code: "unavailable", command: "plugin.list" },
 });
+
+/** The feed fixture `cargo test` writes from `jarvis-protocol` (`mock::feed`). */
+const feeds = import.meta.glob<Feed>("../protocol/fixtures/feed/*.json", { import: "default", eager: true });
+
+function navigator(): Navigator {
+  return new Navigator({ reduce: vi.fn(async () => {}), restore: vi.fn(async () => {}) });
+}
+
+/**
+ * The snapshot a fresh HUD opens with: the settings recorded as the user left
+ * them (no telemetry, English) and the shortcuts the shell registered.
+ */
+function startSnapshot(): Snapshot {
+  const feed = feeds["../protocol/fixtures/feed/snapshot_mid_turn.json"];
+  if (feed?.kind !== "snapshot") throw new Error("no snapshot fixture");
+  return {
+    ...feed,
+    missed: 0,
+    seq: 0,
+    tsMs: 0,
+    session: null,
+    status: {
+      ...feed.status,
+      activeTurn: null,
+      sessionId: null,
+      settings: { ...feed.status.settings, showTelemetry: false, language: "en" },
+      shortcuts: [
+        { action: "wake", keys: "Control+Space", state: "active" },
+        { action: "pause", keys: "Control+Shift+KeyP", state: "active" },
+        { action: "stop", keys: "Control+Shift+KeyS", state: "active" },
+      ],
+    },
+  };
+}
 
 function fullscreen(): { nav: Navigator; root: HTMLElement; sent: Command[] } {
   const windows = { reduce: vi.fn(async () => {}), restore: vi.fn(async () => {}) };
@@ -48,6 +87,28 @@ describe("the full screen's corner actions", () => {
 
   it("leaves no « Réduire » button", () => {
     expect(fullscreen().root.textContent).not.toContain("Réduire");
+  });
+});
+
+describe("a fresh start (JAR-233)", () => {
+  it("reads the recorded settings and shortcuts from the first snapshot", () => {
+    const store = new HudStore({ now: () => 0 });
+    store.reload(startSnapshot());
+    const root = render(Fullscreen, {
+      nav: navigator(),
+      store,
+      send: async () => noPlugins(),
+      wallClock: { now: () => new Date(2026, 11, 1, 9, 42).getTime() },
+    });
+
+    // `showTelemetry` is false in `config.toml`: the footer must not show it.
+    expect(root.querySelector('dl[aria-label="Télémétrie"]')).toBeNull();
+    // The language is English, not the HUD's French default.
+    expect(find(root, "time .date").textContent).toContain("December");
+    // The help names the shortcuts the shell registered, not an empty list.
+    find(root, 'button[aria-label="Aide"]').click();
+    flushSync();
+    expect(root.textContent).toContain("Ctrl+Espace M'appeler");
   });
 });
 
@@ -113,7 +174,7 @@ describe("push to talk with Space (JAR-168)", () => {
     ]);
   });
 
-  it("names the key in the footer", () => {
-    expect(fullscreen().root.textContent).toContain("Maintiens Espace pour parler");
+  it("names the key in the help", () => {
+    expect(fullscreen().root.textContent).toContain("Parler, touche maintenue");
   });
 });

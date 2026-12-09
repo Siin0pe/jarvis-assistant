@@ -15,7 +15,8 @@
 //! transcribed again on its own ([`ShortTake`](super::ShortTake)) when an utterance with text
 //! would end: « oui », « non » or « stop » said alone gives its
 //! `voice.final` (JAR-98). The take is decoded a chunk per block while the
-//! stream goes on, so the listening thread never waits for it (JAR-126).
+//! stream goes on, so the listening thread never waits for it (JAR-126), but
+//! for its first 3 chunks while Jarvis speaks (JAR-165).
 //!
 //! [ADR-0034]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0034-voice-models.md
 
@@ -320,9 +321,16 @@ impl<E: SttEngine> Endpointer<E> {
                 let Some(answers) = &mut self.answers else {
                     return Ok(None);
                 };
-                // Its first chunk in this block, as the stream's would be.
+                // One chunk in this block, as the stream's would be, or
+                // more while Jarvis speaks.
+                let pieces = answers.pieces_at_start();
                 answers.start(&mut self.engine, speech, self.language.fallback());
-                self.step_recovery(block).unwrap_or(Ok(None))
+                for _ in 0..pieces {
+                    if let Some(given) = self.step_recovery(block) {
+                        return given;
+                    }
+                }
+                Ok(None)
             }
         }
     }
@@ -339,10 +347,12 @@ impl<E: SttEngine> Endpointer<E> {
     fn step_recovery(&mut self, block: &Block<'_>) -> Option<Result<Option<VoiceEvent>, SttError>> {
         let answers = self.answers.as_mut()?;
         let lang = self.language.fallback();
-        let (answer, end) = match answers.step(&mut self.engine, lang) {
+        let (word, end) = match answers.step(&mut self.engine, lang) {
             Ok(None) => return None,
             Ok(Some(_)) if self.utterance.has_text() => return None,
-            Ok(Some(Recovered { answer, speech_end })) => (answer, speech_end),
+            Ok(Some(Recovered {
+                word, speech_end, ..
+            })) => (word, speech_end),
             Err(error) => {
                 // As for any error of the engine: the stream holds the
                 // same word, never let it come later.
@@ -356,7 +366,7 @@ impl<E: SttEngine> Endpointer<E> {
         self.engine.reset();
         self.reopen(block.end);
         Some(Ok(Some(VoiceEvent::Final {
-            text: answer.word(lang).to_owned(),
+            text: word.to_owned(),
             lang,
             speech_end_ms: ms_at(end, block),
         })))

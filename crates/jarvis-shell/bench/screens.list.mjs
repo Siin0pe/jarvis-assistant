@@ -218,6 +218,26 @@ export default [
     tickets: ["JAR-143"],
   },
   {
+    // A spoken request of four lines and an answer still written (JAR-237):
+    // each in its own box, the answer on its last line.
+    name: "fullscreen-long-request",
+    title: "Plein écran : une longue demande et une longue réponse, chacune dans sa zone (?demo=fullscreen&fixture=long_request)",
+    demo: "fullscreen",
+    query: { fixture: "long_request" },
+    t: 9000,
+    viewport: { width: 1920, height: 1080 },
+    tickets: ["JAR-237"],
+  },
+  {
+    name: "fullscreen-long-request-1280",
+    title: "Plein écran 1280 × 800 : une longue demande et une longue réponse (?demo=fullscreen&fixture=long_request)",
+    demo: "fullscreen",
+    query: { fixture: "long_request" },
+    t: 9000,
+    viewport: { width: 1280, height: 800 },
+    tickets: ["JAR-237"],
+  },
+  {
     // Typed from 0.72 s, sent at 3 s, stopped by « Arrêter » at 4.71 s.
     name: "fullscreen-typed-stop",
     title: "Plein écran : saisie au clavier, puis « Arrêter » (?demo=fullscreen&fixture=typed_stop)",

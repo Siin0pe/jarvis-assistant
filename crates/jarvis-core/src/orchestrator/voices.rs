@@ -12,12 +12,11 @@
 
 use std::collections::BTreeMap;
 
-use jarvis_protocol::{CommandError, CommandOutcome, Lang, TurnId};
-use uuid::Uuid;
+use jarvis_protocol::{CommandError, CommandOutcome, Lang};
 
 use super::Orchestrator;
 use super::running::Running;
-use super::voice_replies::{Refusal, sample};
+use super::voice_replies::{Refusal, sample, test_speech_id};
 
 impl Orchestrator {
     /// `voice.list`: the voices, or why the voice chain cannot read them.
@@ -43,16 +42,15 @@ impl Orchestrator {
         if running.as_ref().is_some_and(Running::is_live) {
             return self.refuse(Refusal::StillAnswering);
         }
-        let speech_id = TurnId::new(Uuid::now_v7().to_string());
-        // Known before the voice can report it.
-        self.shared.lock().samples.add(speech_id.clone());
+        // Its own id, marked as a test's: the core tells its speech from an
+        // answer's by that id alone, however many tests are queued (JAR-225).
+        let speech_id = test_speech_id();
         let spoken = self
             .voice
             .speak(sample(lang).to_owned(), speech_id.clone(), lang)
             .await;
         drop(running);
         if let Err(error) = spoken {
-            let _forgotten: bool = self.shared.lock().samples.remove(&speech_id);
             tracing::warn!(%error, ?lang, "the voice test cannot be said");
             return self.refuse(Refusal::CannotSpeak);
         }
