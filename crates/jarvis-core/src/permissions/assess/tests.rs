@@ -439,3 +439,25 @@ fn the_card_of_a_deleted_parent_names_the_protected_folder_that_goes_with_it() {
     ));
     assert_eq!(inside.summary, "Supprimer /home/me/.ssh/key");
 }
+
+#[test]
+fn a_protected_folder_held_by_two_paths_is_named_once() {
+    let off = settings(ValidationMode::Off, &[]);
+    let protected = [PathBuf::from("/home/me/.ssh")];
+    let policy = ToolPolicy {
+        name: "files.move".to_owned(),
+        summary: Some("Déplacer {/from} vers {/to}".to_owned()),
+        paths: vec!["/from".to_owned(), "/to".to_owned()],
+        ..delete_policy()
+    };
+    let call = ToolCall {
+        tool: "files.move".to_owned(),
+        arguments: json!({ "from": "/home", "to": "/home/me" }),
+        ..delete("/unused")
+    };
+    let planned = planned(assess_in(call, &policy, &off, &protected, &Paths));
+    assert_eq!(
+        planned.summary,
+        "Déplacer /home vers /home/me (contient le dossier protégé /home/me/.ssh)"
+    );
+}
