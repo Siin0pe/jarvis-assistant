@@ -166,7 +166,10 @@ async fn privacy_and_online_settings_are_asked_every_time_in_every_mode() {
         Some(PermissionReason::SensitiveSetting)
     );
     assert_eq!(card.calls[0].always, AlwaysOffer::Never);
-    assert!(card.calls[0].summary.contains("memory : false"), "{card:?}");
+    assert_eq!(
+        card.calls[0].summary,
+        "Changer un réglage, mémoire de mes demandes : désactivé (avant : activé)"
+    );
     // Nothing before the answer.
     assert!(s.orchestrator.settings().memory);
     // « Toujours », sent anyway, counts for this call only.
@@ -418,7 +421,7 @@ async fn the_notice_offers_no_undo_the_ceiling_would_refuse() {
     let seen = until_ended(&mut s.events, &turn).await;
     let told: Vec<&str> = notices(&seen).iter().map(|n| n.text.as_str()).collect();
     assert_eq!(told.len(), 1, "{told:?}");
-    assert!(told[0].contains("3600000 → 300000"), "{told:?}");
+    assert!(told[0].contains("3600 s → 300 s"), "{told:?}");
     assert!(told[0].contains("passe par les Réglages"), "{told:?}");
     assert!(!told[0].contains("remettre"), "{told:?}");
 }

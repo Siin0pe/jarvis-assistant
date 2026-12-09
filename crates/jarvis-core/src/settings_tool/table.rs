@@ -20,9 +20,9 @@ pub(crate) struct Setting {
     pub(crate) ceiling_ms: Option<u32>,
     /// What a value is, for the model.
     pub(crate) takes: &'static str,
-    /// Its name in a French notice.
+    /// Its name for a French reader, on the card and in a notice.
     pub(crate) fr: &'static str,
-    /// Its name in an English notice.
+    /// Its name for an English reader.
     pub(crate) en: &'static str,
 }
 
@@ -174,22 +174,22 @@ pub(crate) const SETTINGS: &[Setting] = &[
         "idleTimeoutMs",
         Target::Core("/idleTimeoutMs"),
         80_000,
-        "attente après « Jarvis » (ms)",
-        "wait after \"Jarvis\" (ms)",
+        "attente après « Jarvis »",
+        "wait after \"Jarvis\"",
     ),
     delay(
         "followUpMs",
         Target::Core("/followUpMs"),
         200_000,
-        "écoute après une réponse (ms)",
-        "listening after an answer (ms)",
+        "écoute après une réponse",
+        "listening after an answer",
     ),
     delay(
         "autoPauseMs",
         Target::Core("/autoPauseMs"),
         600_000,
-        "pause automatique (ms)",
-        "automatic pause (ms)",
+        "pause automatique",
+        "automatic pause",
     ),
     direct(
         "quietHours",

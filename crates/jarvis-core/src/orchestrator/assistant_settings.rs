@@ -20,7 +20,7 @@ use super::profile_switch::Asked;
 use crate::events::Delivery;
 use crate::settings_tool::{
     Change, NewValue, SETTINGS, Setting, SettingsControl, SettingsLink, ShortcutKeys, Target,
-    check_ceiling, with_core,
+    check_ceiling, with_core, wording,
 };
 
 impl Orchestrator {
@@ -236,13 +236,17 @@ impl SettingsControl for Orchestrator {
         .to_string()
     }
 
+    fn current(&self, setting: &Setting) -> Value {
+        self.value_in(&self.settings_json(), setting)
+    }
+
     async fn apply(self: Arc<Self>, turn_id: TurnId, change: Change) -> Result<String, String> {
         let Change {
             setting,
             value,
             after,
         } = change;
-        let before = self.value_in(&self.settings_json(), setting);
+        let before = self.current(setting);
         // Not for the profile, which changes after the answer: asking for the
         // one in use cancels a pending change (JAR-208).
         if before == after && !matches!(&value, NewValue::Profile(_)) {
@@ -302,31 +306,14 @@ impl SettingsControl for Orchestrator {
     }
 }
 
-/// A value as a notice writes it.
-fn written(lang: Lang, value: &Value) -> String {
-    match (value, lang) {
-        (Value::Bool(true), Lang::Fr) => "activé".to_owned(),
-        (Value::Bool(false), Lang::Fr) => "désactivé".to_owned(),
-        (Value::Bool(true), Lang::En) => "on".to_owned(),
-        (Value::Bool(false), Lang::En) => "off".to_owned(),
-        (Value::Null, Lang::Fr) => "par défaut".to_owned(),
-        (Value::Null, Lang::En) => "default".to_owned(),
-        (Value::String(text), _) => text.clone(),
-        (other, _) => other.to_string(),
-    }
-}
-
 /// The notice of a change the model made. It offers to ask for the old value
 /// back only when the model may ask for it (ADR-0055).
 fn changed(lang: Lang, setting: &Setting, before: &Value, after: &Value) -> String {
-    // The theme's two values are read by the user, not only by the model.
-    let said = |value: &Value| match (setting.target, lang, value.as_str()) {
-        (Target::Appearance, Lang::Fr, Some("dark")) => "sombre".to_owned(),
-        (Target::Appearance, Lang::Fr, Some("light")) => "clair".to_owned(),
-        _ => written(lang, value),
-    };
     let may_ask = check_ceiling(setting, before).is_ok();
-    let (before, after) = (said(before), said(after));
+    let (before, after) = (
+        wording::value(lang, setting, before),
+        wording::value(lang, setting, after),
+    );
     let undo = match (lang, may_ask) {
         (Lang::Fr, true) => {
             format!("demande-moi de remettre « {before} », ou passe par les Réglages")
@@ -335,15 +322,12 @@ fn changed(lang: Lang, setting: &Setting, before: &Value, after: &Value) -> Stri
         (Lang::En, true) => format!("ask me to put \"{before}\" back, or use the settings screen"),
         (Lang::En, false) => "use the settings screen".to_owned(),
     };
+    let name = wording::name(lang, setting);
     match lang {
-        Lang::Fr => format!(
-            "Réglage changé : {name}, {before} → {after}. Pour revenir en arrière, {undo}.",
-            name = setting.fr
-        ),
-        Lang::En => format!(
-            "Setting changed: {name}, {before} → {after}. To undo it, {undo}.",
-            name = setting.en
-        ),
+        Lang::Fr => {
+            format!("Réglage changé : {name}, {before} → {after}. Pour revenir en arrière, {undo}.")
+        }
+        Lang::En => format!("Setting changed: {name}, {before} → {after}. To undo it, {undo}."),
     }
 }
 
@@ -374,19 +358,19 @@ mod tests {
                 "idleTimeoutMs",
                 json!(8_000),
                 json!(4_000),
-                "Setting changed: wait after \"Jarvis\" (ms), 8000 → 4000. To undo it, ask me to put \"8000\" back, or use the settings screen.",
+                "Setting changed: wait after \"Jarvis\", 8 s → 4 s. To undo it, ask me to put \"8 s\" back, or use the settings screen.",
             ),
             (
                 "followUpMs",
                 json!(20_000),
                 json!(30_000),
-                "Setting changed: listening after an answer (ms), 20000 → 30000. To undo it, ask me to put \"20000\" back, or use the settings screen.",
+                "Setting changed: listening after an answer, 20 s → 30 s. To undo it, ask me to put \"20 s\" back, or use the settings screen.",
             ),
             (
                 "autoPauseMs",
                 json!(60_000),
                 json!(120_000),
-                "Setting changed: automatic pause (ms), 60000 → 120000. To undo it, ask me to put \"60000\" back, or use the settings screen.",
+                "Setting changed: automatic pause, 60 s → 120 s. To undo it, ask me to put \"60 s\" back, or use the settings screen.",
             ),
             (
                 "echoCancellation",
@@ -412,19 +396,19 @@ mod tests {
                 "idleTimeoutMs",
                 json!(90_000),
                 json!(80_000),
-                "Setting changed: wait after \"Jarvis\" (ms), 90000 → 80000. To undo it, use the settings screen.",
+                "Setting changed: wait after \"Jarvis\", 90 s → 80 s. To undo it, use the settings screen.",
             ),
             (
                 "followUpMs",
                 json!(300_000),
                 json!(200_000),
-                "Setting changed: listening after an answer (ms), 300000 → 200000. To undo it, use the settings screen.",
+                "Setting changed: listening after an answer, 300 s → 200 s. To undo it, use the settings screen.",
             ),
             (
                 "autoPauseMs",
                 json!(3_600_000),
                 json!(300_000),
-                "Setting changed: automatic pause (ms), 3600000 → 300000. To undo it, use the settings screen.",
+                "Setting changed: automatic pause, 3600 s → 300 s. To undo it, use the settings screen.",
             ),
         ] {
             assert_eq!(notice(key, &before, &after), expected, "{key}");

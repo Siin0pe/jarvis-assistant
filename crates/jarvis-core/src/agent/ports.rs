@@ -4,11 +4,14 @@
 //! model crate. Each is a trait, so the loop is tested with doubles and the
 //! real parts plug in without changing it.
 
+use std::collections::HashMap;
+
 use async_trait::async_trait;
 use jarvis_protocol::{
-    EngineError, PluginEngineSpec, PluginId, PluginNoticeMessage, ToolCall, ToolPolicy, ToolResult,
-    ToolSpec, TurnId,
+    EngineError, Lang, PluginEngineSpec, PluginId, PluginNoticeMessage, ToolCall, ToolCallId,
+    ToolPolicy, ToolResult, ToolSpec, TurnId,
 };
+use serde_json::Value;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
@@ -74,6 +77,20 @@ pub struct Reviewed {
     pub verdict: Verdict,
 }
 
+/// What the loop knows about a plan besides its calls.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PlanFacts<'a> {
+    /// The turn's language: the plan is worded in it.
+    pub lang: Lang,
+    /// The tools whose results, text from outside, the model read earlier in
+    /// this turn: the plan carries them, so the card warns that the step may
+    /// come from that text (ADR-0030).
+    pub untrusted_sources: &'a [String],
+    /// For each `settings.set` of the plan, the value in use of its setting,
+    /// which the card shows next to the new one (JAR-214).
+    pub settings_now: &'a HashMap<ToolCallId, Value>,
+}
+
 /// The permission gate (JAR-8, ADR-0007, ADR-0010).
 #[async_trait]
 pub trait PlanGate: Send + Sync {
@@ -82,15 +99,12 @@ pub trait PlanGate: Send + Sync {
     /// wants it (`permission.request`) and waits for the answer. Returns one
     /// [`Reviewed`] per call; the loop matches them by call id and refuses a
     /// call left out. Every tool call goes through here: none runs without it
-    /// (spec §6.2). `untrusted_sources` names the tools whose results, text
-    /// from outside, the model read earlier in this turn: the plan carries
-    /// them, so the card warns that the step may come from that text
-    /// (ADR-0030).
+    /// (spec §6.2). `facts` says what the plan shows besides the calls.
     async fn review(
         &self,
         turn_id: &TurnId,
         calls: Vec<ToolCall>,
-        untrusted_sources: &[String],
+        facts: &PlanFacts<'_>,
         cancel: &CancellationToken,
     ) -> Vec<Reviewed>;
 

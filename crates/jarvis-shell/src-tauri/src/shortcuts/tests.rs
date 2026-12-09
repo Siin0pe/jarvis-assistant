@@ -1,3 +1,5 @@
+//! The tests of the shortcut service.
+
 use std::io;
 use std::sync::{Arc, LazyLock};
 
@@ -283,7 +285,8 @@ fn the_state_is_read_while_the_system_registers() {
     let started = start_with(FakeKeys::new(), &Shortcuts::default());
     let (has_started, release) = started.keys.hold_next_register();
     let service = Arc::clone(&started.service);
-    let change = std::thread::spawn(move || service.set_now(ShortcutAction::Wake, "Alt+KeyJ"));
+    let change =
+        std::thread::spawn(move || service.set_now(Asker::User, ShortcutAction::Wake, "Alt+KeyJ"));
     has_started
         .recv_timeout(std::time::Duration::from_secs(5))
         .expect("the registration never started");
@@ -310,7 +313,9 @@ fn a_refused_shortcut_keeps_the_models_keys_out_of_the_log() {
     const MARKER: &str = "MARKER-untrusted-keys-3f7c";
     let started = start_with(FakeKeys::new(), &Shortcuts::default());
     let (captured, _guard) = Captured::start();
-    let outcome = started.service.set_now(ShortcutAction::Wake, MARKER);
+    let outcome = started
+        .service
+        .set_now(Asker::Model, ShortcutAction::Wake, MARKER);
     assert_eq!(
         outcome,
         CommandOutcome::Rejected {
@@ -326,6 +331,83 @@ fn a_refused_shortcut_keeps_the_models_keys_out_of_the_log() {
         .unwrap_or_else(|| panic!("the refusal was not logged: {log}"));
     assert!(!refusal.contains(MARKER), "{refusal}");
     assert!(refusal.contains("shortcut_invalid"), "{refusal}");
+}
+
+/// The stop keys refused at start (another application holds them) are
+/// still the stop shortcut's: given away, the next start would give them
+/// to the earlier shortcut and lose the stop (JAR-214).
+#[tokio::test]
+async fn the_model_cannot_take_the_stop_keys_even_when_they_are_off() {
+    let started = start_with(
+        FakeKeys::refusing("Control+Shift+KeyS"),
+        &Shortcuts::default(),
+    );
+    assert_eq!(started.service.list()[2].state, ShortcutState::Refused);
+    // The other application lets them go.
+    started.keys.refuse_nothing();
+    for action in [ShortcutAction::Wake, ShortcutAction::Pause] {
+        for keys in ["Control+Shift+KeyS", " ctrl+shift+s "] {
+            let refused = Arc::clone(&started.service)
+                .set_keys(action, keys.into())
+                .await;
+            assert_eq!(
+                refused,
+                Err(CommandError::ShortcutInUse {
+                    keys: keys.trim().into(),
+                    action: ShortcutAction::Stop,
+                }),
+                "{action:?} {keys}"
+            );
+        }
+    }
+    assert!(!started.keys.holds("Control+Shift+KeyS"));
+    assert_eq!(started.store.saves(), 0);
+    assert!(started.told.lock().is_empty());
+    // Other keys, and the stop shortcut's own, are still the model's to
+    // ask for.
+    for (action, keys) in [
+        (ShortcutAction::Wake, "Alt+KeyJ"),
+        (ShortcutAction::Stop, "Control+Shift+KeyS"),
+    ] {
+        let accepted = Arc::clone(&started.service)
+            .set_keys(action, keys.into())
+            .await;
+        assert_eq!(accepted, Ok(()), "{action:?}");
+    }
+}
+
+/// The other way round: the stop moved onto keys an earlier shortcut is set
+/// to, but does not hold, would be lost at the next start too.
+#[tokio::test]
+async fn the_model_cannot_move_the_stop_onto_keys_another_is_set_to() {
+    let started = start_with(FakeKeys::refusing("Control+Space"), &Shortcuts::default());
+    started.keys.refuse_nothing();
+    let refused = Arc::clone(&started.service)
+        .set_keys(ShortcutAction::Stop, "Control+Space".into())
+        .await;
+    assert_eq!(
+        refused,
+        Err(CommandError::ShortcutInUse {
+            keys: "Control+Space".into(),
+            action: ShortcutAction::Wake,
+        })
+    );
+    assert!(!started.keys.holds("Control+Space"));
+}
+
+/// The user decides on the settings screen: only the model is refused.
+#[tokio::test]
+async fn the_user_may_move_the_stop_keys_that_are_off() {
+    let started = start_with(
+        FakeKeys::refusing("Control+Shift+KeyS"),
+        &Shortcuts::default(),
+    );
+    started.keys.refuse_nothing();
+    let outcome = started
+        .service
+        .set(ShortcutAction::Wake, "Control+Shift+KeyS".into())
+        .await;
+    assert_eq!(outcome, CommandOutcome::Accepted);
 }
 
 #[tokio::test]

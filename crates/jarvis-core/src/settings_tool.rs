@@ -8,18 +8,20 @@
 //! forbidden folders, validation level) are not in it. A change is a
 //! [`Change`], a type that cannot hold one of them (ADR-0007, ADR-0030).
 
+use std::collections::HashMap;
 use std::sync::{Arc, OnceLock, Weak};
 
 use async_trait::async_trait;
 use jarvis_protocol::{
     Appearance, CORE_PLUGIN, CommandError, CoreSettings, ModelProfileId, ShortcutAction, ToolCall,
-    ToolSpec, TurnId,
+    ToolCallId, ToolSpec, TurnId,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tracing::Instrument;
 
 mod table;
+pub(crate) mod wording;
 
 pub(crate) use table::{SETTINGS, Setting, Target};
 
@@ -218,6 +220,9 @@ pub(crate) trait SettingsControl: Send + Sync {
     /// The settings in use and what each allows, as the model reads them.
     async fn read(&self) -> String;
 
+    /// The value of `setting` in use, as the tools write it.
+    fn current(&self, setting: &Setting) -> Value;
+
     /// Applies `change`, asked during `turn_id`; says what happened, or why
     /// not. Takes an `Arc`: it runs to its end in a task of its own.
     async fn apply(self: Arc<Self>, turn_id: TurnId, change: Change) -> Result<String, String>;
@@ -244,10 +249,35 @@ impl SettingsLink {
         }
     }
 
+    /// What answers the tools, while it is alive.
+    fn control(&self) -> Option<Arc<dyn SettingsControl>> {
+        self.0.get().and_then(Weak::upgrade)
+    }
+
     /// Whether something answers the tools.
     pub(crate) fn is_bound(&self) -> bool {
         self.0.get().is_some()
     }
+}
+
+/// The value in use of what each `settings.set` of `calls` would change,
+/// for the card (JAR-214). A call that changes nothing the model may change,
+/// and a link nothing answers, give none.
+pub(crate) fn current_values(
+    link: &SettingsLink,
+    calls: &[ToolCall],
+) -> HashMap<ToolCallId, Value> {
+    let Some(control) = link.control() else {
+        return HashMap::new();
+    };
+    calls
+        .iter()
+        .filter(|call| is_set(call))
+        .filter_map(|call| {
+            let setting = change(&call.arguments).ok()?.setting;
+            Some((call.id.clone(), control.current(setting)))
+        })
+        .collect()
 }
 
 /// Runs an allowed `settings.get` or `settings.set` through `link`.
@@ -263,11 +293,7 @@ pub(crate) async fn run(
     turn_id: &TurnId,
     call: &ToolCall,
 ) -> Result<String, String> {
-    let control = link
-        .0
-        .get()
-        .and_then(Weak::upgrade)
-        .ok_or("the settings cannot be reached")?;
+    let control = link.control().ok_or("the settings cannot be reached")?;
     if call.tool == SETTINGS_GET {
         GetArgs::deserialize(&call.arguments)
             .map_err(|err| format!("settings.get takes no argument: {err}"))?;
@@ -286,7 +312,9 @@ pub(crate) async fn run(
 /// keys as `shortcut.set` does.
 #[async_trait]
 pub trait ShortcutKeys: Send + Sync {
-    /// Gives `action` the keys `keys`, once the system accepts them.
+    /// Gives `action` the keys `keys`, once the system accepts them. The
+    /// model asks: the stop shortcut's keys, registered or not, are never
+    /// given to another shortcut (JAR-214).
     ///
     /// # Errors
     ///

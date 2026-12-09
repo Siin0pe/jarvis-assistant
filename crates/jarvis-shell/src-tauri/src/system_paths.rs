@@ -250,10 +250,12 @@ mod tests {
     /// `.ssh` (JAR-8, JAR-122); refused on the card, it does not run.
     #[tokio::test]
     async fn a_file_to_create_in_a_protected_folder_is_asked_whatever_the_case() {
-        use jarvis_core::{EventBus, PermissionGate, PlanGate, Verdict};
+        use std::collections::HashMap;
+
+        use jarvis_core::{EventBus, PermissionGate, PlanFacts, PlanGate, Verdict};
         use jarvis_protocol::{
-            Command, Event, PermissionReason, PermissionSettings, PluginId, ToolCall, ToolCallId,
-            ToolPolicy, TurnId, UserDecision, ValidationMode,
+            Command, Event, Lang, PermissionReason, PermissionSettings, PluginId, ToolCall,
+            ToolCallId, ToolPolicy, TurnId, UserDecision, ValidationMode,
         };
 
         let temp = tempfile::tempdir().unwrap();
@@ -309,7 +311,11 @@ mod tests {
                     gate.review(
                         &TurnId::new("turn"),
                         vec![call],
-                        &[],
+                        &PlanFacts {
+                            lang: Lang::Fr,
+                            untrusted_sources: &[],
+                            settings_now: &HashMap::new(),
+                        },
                         &tokio_util::sync::CancellationToken::new(),
                     )
                     .await
