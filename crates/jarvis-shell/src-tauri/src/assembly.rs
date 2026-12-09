@@ -232,8 +232,9 @@ impl Jarvis {
         );
         let telemetry = telemetry(&bus, &orchestrator, &voice);
         let models = ModelInstaller::new(bus.clone(), models);
-        let updates = update_manager(data, &bus, updater, &orchestrator, &sessions, &memory);
         Ok(Self {
+            // Before the fields it borrows are moved.
+            updates: update_manager(data, &bus, updater, &orchestrator, &sessions, &memory),
             orchestrator,
             settings,
             autostart_asked,
@@ -248,7 +249,6 @@ impl Jarvis {
             status,
             telemetry,
             models,
-            updates,
             plugins,
         })
     }

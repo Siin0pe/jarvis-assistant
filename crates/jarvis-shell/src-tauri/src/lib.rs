@@ -183,11 +183,7 @@ pub fn run() -> anyhow::Result<i32> {
     let starting = Arc::clone(&jarvis);
     let app = builder(Feeds::new(jarvis.bus().clone(), Arc::clone(&jarvis) as _))
         .setup(move |app| {
-            // With the update key a release injects; without it, no plugin
-            // and `update.state` says `unavailable` (JAR-36, ADR-0066).
-            if let Err(err) = updater.bind(app.handle()) {
-                tracing::warn!(error = %err, "the updater could not start");
-            }
+            bind_updater(&updater, app.handle());
             hud_windows::place_orb(app.handle());
             // `tauri.conf.json` fills the screen elsewhere (`hud_windows`).
             #[cfg(target_os = "macos")]
@@ -265,6 +261,15 @@ pub fn run() -> anyhow::Result<i32> {
     tracing::info!(code, "jarvis stopped");
     drop(logs);
     Ok(code)
+}
+
+/// Gives the updater the application. With the update key a release injects
+/// the plugin is registered; without it there is none and `update.state` says
+/// `unavailable` (JAR-36, ADR-0066).
+fn bind_updater(updater: &updates::TauriUpdater, app: &tauri::AppHandle) {
+    if let Err(err) = updater.bind(app) {
+        tracing::warn!(error = %err, "the updater could not start");
+    }
 }
 
 /// Brings the main window back: what a second launch of Jarvis does before

@@ -276,7 +276,7 @@ async fn the_check_runs_at_start_then_every_six_hours() {
             checked_at_ms: Some(1_000)
         })
     );
-    tokio::time::advance(CHECK_EVERY - Duration::from_secs(1)).await;
+    tokio::time::advance(CHECK_EVERY.saturating_sub(Duration::from_secs(1))).await;
     settle().await;
     assert_eq!(rig.updater.checks(), 1, "not before six hours");
     tokio::time::advance(Duration::from_secs(2)).await;
@@ -360,7 +360,7 @@ async fn an_endpoint_that_fails_is_failed_not_unavailable() {
 
 #[tokio::test(start_paused = true)]
 async fn the_install_waits_for_the_turn_to_end_and_flushes_first() {
-    let mut rig = rig(vec![Found::Version("0.1.1")]);
+    let rig = rig(vec![Found::Version("0.1.1")]);
     rig.manager.start();
     settle().await;
     rig.turns.busy.store(true, Ordering::SeqCst);
@@ -383,7 +383,6 @@ async fn the_install_waits_for_the_turn_to_end_and_flushes_first() {
     );
     settle().await;
     assert_eq!(*rig.log.lock(), ["flush", "install(true)"]);
-    let _ = rig.states();
 }
 
 #[tokio::test(start_paused = true)]
