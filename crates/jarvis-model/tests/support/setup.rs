@@ -60,6 +60,8 @@ pub(crate) fn profile(port: u16) -> ModelProfile {
         base_url: format!("http://127.0.0.1:{port}"),
         model: "model.gguf".into(),
         mmproj: None,
+        model_id: None,
+        mmproj_id: None,
         ctx_size: 32_768,
         local: true,
     }

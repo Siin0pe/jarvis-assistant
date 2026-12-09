@@ -3,6 +3,7 @@
 use std::fs::{self, File, TryLockError};
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
@@ -14,6 +15,7 @@ use crate::digest::{Sha256Digest, hash_prefix};
 use crate::download::{self, Fetched, Watch};
 use crate::error::{ModelsError, Result, io_error};
 use crate::manifest::{Model, ModelFile, Unpack};
+use crate::space::{FreeSpace, RESERVE, system_free_space};
 
 mod folders;
 
@@ -64,11 +66,20 @@ pub enum Outcome {
 ///
 /// It holds the folder's lock for its whole life, so two runs never write
 /// the same file: a second one fails with [`ModelsError::Busy`].
-#[derive(Debug)]
 pub struct Installer {
     client: reqwest::Client,
     dest: PathBuf,
+    /// Where the free space of the disk is read, before a download.
+    free_space: FreeSpace,
     _lock: File,
+}
+
+impl std::fmt::Debug for Installer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Installer")
+            .field("dest", &self.dest)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Installer {
@@ -124,8 +135,16 @@ impl Installer {
         Ok(Self {
             client,
             dest,
+            free_space: Arc::new(system_free_space),
             _lock: lock,
         })
+    }
+
+    /// Reads the disk's free space through `free_space` instead of the
+    /// system, for a test that needs a full disk (JAR-253).
+    #[must_use]
+    pub fn with_free_space(self, free_space: FreeSpace) -> Self {
+        Self { free_space, ..self }
     }
 
     /// The destination folder.
@@ -185,6 +204,7 @@ impl Installer {
         // A record's temporary file left by a crash.
         let dir = self.model_dir(model);
         blocking(&self.model_dir(model), move || record::clean(&dir)).await?;
+        self.check_space(model).await?;
         let received = AtomicU64::new(0);
         let mut before = 0;
         let mut outcome = Outcome::AlreadyPresent;
@@ -213,6 +233,40 @@ impl Installer {
             before += file.size;
         }
         Ok(outcome)
+    }
+
+    /// Refuses `model` when the disk has no room for what it still needs
+    /// (JAR-253): before any byte is fetched, not after gigabytes. When the
+    /// system cannot tell the free space, the install goes on.
+    async fn check_space(&self, model: &Model) -> Result<()> {
+        let (dest, model, free_space) = (
+            self.dest.clone(),
+            model.clone(),
+            Arc::clone(&self.free_space),
+        );
+        let dir = self.model_dir(&model);
+        let partial = self.partial_dir(&model);
+        let reading = dest.clone();
+        blocking(&reading, move || {
+            let missing = missing_bytes(&model, &dir, &partial);
+            if missing == 0 {
+                return Ok(());
+            }
+            let needed = missing.saturating_add(RESERVE);
+            match free_space(&dest) {
+                Some(available) if available < needed => Err(ModelsError::NotEnoughSpace {
+                    folder: dest,
+                    needed,
+                    available,
+                }),
+                Some(_) => Ok(()),
+                None => {
+                    warn!(folder = %dest.display(), "the free disk space is unknown, downloading anyway");
+                    Ok(())
+                }
+            }
+        })
+        .await
     }
 
     async fn install_file(
@@ -339,6 +393,34 @@ impl Installer {
             debug!(model = %model.id, error = %err, "partial folder kept");
         }
     }
+}
+
+/// The bytes `model` still has to write: its files that are not in place,
+/// less what a download already kept in the partial folder. A file already
+/// in place is counted as present (its hash is checked later, which needs
+/// no space); an archive counts twice, once downloaded and once unpacked.
+fn missing_bytes(model: &Model, dir: &Path, partial: &Path) -> u64 {
+    let len = |path: PathBuf| fs::metadata(path).map_or(0, |meta| meta.len());
+    model
+        .files
+        .iter()
+        .map(|file| {
+            let in_place = match file.unpack {
+                Some(_) => fs::read_to_string(dir.join(crate::installed::ARCHIVE_MARKER))
+                    .is_ok_and(|text| text.trim() == file.sha256.to_string()),
+                None => len(dir.join(&file.name)) == file.size,
+            };
+            if in_place {
+                return 0;
+            }
+            let kept = len(partial.join(format!("{}.part", file.name))).min(file.size);
+            let download = file.size - kept;
+            match file.unpack {
+                Some(_) => download.saturating_add(file.size),
+                None => download,
+            }
+        })
+        .fold(0, u64::saturating_add)
 }
 
 /// Runs blocking file I/O about `path` on a blocking thread.

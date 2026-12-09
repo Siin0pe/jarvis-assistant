@@ -39,6 +39,7 @@
 //! # Ok::<(), jarvis_models::ModelsError>(())
 //! ```
 
+pub mod catalogue;
 pub mod digest;
 #[cfg(feature = "download")]
 mod download;
@@ -48,6 +49,8 @@ pub mod install;
 mod installed;
 pub mod manifest;
 mod record;
+#[cfg(feature = "download")]
+pub mod space;
 #[cfg(feature = "download")]
 pub mod store;
 #[cfg(feature = "download")]
@@ -60,6 +63,8 @@ pub use error::{ModelsError, Result};
 pub use install::{Installer, Outcome, Timeouts};
 pub use installed::installed;
 pub use manifest::{BUNDLED_MANIFEST, MANIFEST_VERSION, Manifest, Model, ModelFile, Unpack};
+#[cfg(feature = "download")]
+pub use space::{FreeSpace, RESERVE, system_free_space};
 #[cfg(feature = "download")]
 pub use store::ModelsFolder;
 pub use voice::{Voice, VoiceEngine};

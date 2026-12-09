@@ -26,6 +26,8 @@ fn profile() -> ModelProfile {
         base_url: "http://127.0.0.1:8080".into(),
         model: "Qwen3.8-27B-Q3_K_M.gguf".into(),
         mmproj: Some("mmproj-Qwen3.8-27B.gguf".into()),
+        model_id: None,
+        mmproj_id: None,
         ctx_size: 32_768,
         local: true,
     }

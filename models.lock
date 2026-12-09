@@ -12,8 +12,8 @@
 # `app` names what a model is for when the application installs it itself
 # at first start, and again only when its SHA-256 changes (JAR-37):
 # `listening`, `voice`, `language` or `vision`. A model with no `app` is
-# for the benches, or a choice in the settings. The language model and its
-# vision projector wait for the S1 spike (JAR-41).
+# for the benches, or a choice in the settings. A language model and its
+# vision projector are installed for the selected profile only (JAR-253).
 
 version = 1
 
@@ -389,3 +389,137 @@ name = "jarvis.onnx"
 url = "https://github.com/Siin0pe/jarvis-assistant/releases/download/models-wakeword-v1/jarvis.onnx"
 size = 205385
 sha256 = "2a75a827e5a1854a90db61dd23a102de4eff79734ea0a336c84cb24b61c2c686"
+
+# Language models and their vision projectors, one per GPU memory tier
+# (JAR-253, from the catalogue research of 2026-12-09). Sizes and digests
+# were read again from the Hugging Face tree API (`lfs.oid`) at the commit
+# in each address. Every pick is to be confirmed by the S1 spike (JAR-41).
+
+[[models]]
+id = "qwen3.5-4b-q4-k-m"
+description = "Qwen3.5-4B, Q4_K_M, the language model of 4 GB cards (JAR-253, to confirm by S1, JAR-41)"
+license = "Apache-2.0"
+homepage = "https://huggingface.co/Qwen/Qwen3.5-4B"
+app = "language"
+
+[[models.files]]
+name = "Qwen3.5-4B-Q4_K_M.gguf"
+url = "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf"
+size = 2740937888
+sha256 = "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4"
+
+[[models]]
+id = "qwen3.5-4b-mmproj"
+description = "Qwen3.5-4B vision projector, F16 (JAR-253)"
+license = "Apache-2.0"
+homepage = "https://huggingface.co/Qwen/Qwen3.5-4B"
+app = "vision"
+
+[[models.files]]
+name = "mmproj-F16.gguf"
+url = "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/mmproj-F16.gguf"
+size = 672423616
+sha256 = "cd88edcf8d031894960bb0c9c5b9b7e1fea6ebee02b9f7ce925a00d12891f864"
+
+[[models]]
+id = "qwen3.5-9b-q4-k-m"
+description = "Qwen3.5-9B, Q4_K_M, the language model of 8 GB cards (JAR-253, to confirm by S1, JAR-41)"
+license = "Apache-2.0"
+homepage = "https://huggingface.co/Qwen/Qwen3.5-9B"
+app = "language"
+
+[[models.files]]
+name = "Qwen3.5-9B-Q4_K_M.gguf"
+url = "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/3885219b6810b007914f3a7950a8d1b469d598a5/Qwen3.5-9B-Q4_K_M.gguf"
+size = 5680522464
+sha256 = "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8"
+
+[[models]]
+id = "qwen3.5-9b-q8-0"
+description = "Qwen3.5-9B, Q8_0, the language model of 12 GB cards (JAR-253, to confirm by S1, JAR-41)"
+license = "Apache-2.0"
+homepage = "https://huggingface.co/Qwen/Qwen3.5-9B"
+app = "language"
+
+[[models.files]]
+name = "Qwen3.5-9B-Q8_0.gguf"
+url = "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/3885219b6810b007914f3a7950a8d1b469d598a5/Qwen3.5-9B-Q8_0.gguf"
+size = 9527502048
+sha256 = "809626574d0cb43d4becfa56169980da2bb448f2299270f7be443cb89d0a6ae4"
+
+[[models]]
+id = "qwen3.5-9b-mmproj"
+description = "Qwen3.5-9B vision projector, F16, for the 8 and 12 GB profiles (JAR-253)"
+license = "Apache-2.0"
+homepage = "https://huggingface.co/Qwen/Qwen3.5-9B"
+app = "vision"
+
+[[models.files]]
+name = "mmproj-F16.gguf"
+url = "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/3885219b6810b007914f3a7950a8d1b469d598a5/mmproj-F16.gguf"
+size = 918166080
+sha256 = "f70dc3509053962b0d0d3ee8a7eacebf5d60aa560cad78254ae8698516ae029f"
+
+[[models]]
+id = "qwen3.8-27b-ud-q3-k-xl"
+description = "Qwen3.8-27B, UD-Q3_K_XL, the language model of 16 GB cards (JAR-253, to confirm by S1, JAR-41)"
+license = "Apache-2.0"
+homepage = "https://huggingface.co/Qwen/Qwen3.8-27B"
+app = "language"
+
+[[models.files]]
+name = "Qwen3.8-27B-UD-Q3_K_XL.gguf"
+url = "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/Qwen3.8-27B-UD-Q3_K_XL.gguf"
+size = 13146393504
+sha256 = "7b20f0679da6f5c6ec7971e241630f44fe1e123e5c99bfea90c433268b355723"
+
+[[models]]
+id = "qwen3.8-27b-mmproj"
+description = "Qwen3.8-27B vision projector, F16 (JAR-253)"
+license = "Apache-2.0"
+homepage = "https://huggingface.co/Qwen/Qwen3.8-27B"
+app = "vision"
+
+[[models.files]]
+name = "mmproj-F16.gguf"
+url = "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/mmproj-F16.gguf"
+size = 927607488
+sha256 = "cbb841a9ee0636b2ec172f5bb8df2ea8dfeb01e90fe7c6126581d662a0b4e43e"
+
+[[models]]
+id = "qwen4-35b-a3b-q4-k-m"
+description = "Qwen4-35B-A3B, Q4_K_M in 3 files, the language model of 32 GB cards (JAR-253, to confirm by S1, JAR-41)"
+license = "Apache-2.0"
+homepage = "https://huggingface.co/Qwen/Qwen4-35B-A3B"
+app = "language"
+
+[[models.files]]
+name = "Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf"
+url = "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/a13293c9b6e09d4a3d767b3f5cad8e0b8491eb11/Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf"
+size = 10948032
+sha256 = "3541f3a49fa532033534566924d059f408365636fb0bb7e43743e3a1868e972c"
+
+[[models.files]]
+name = "Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf"
+url = "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/a13293c9b6e09d4a3d767b3f5cad8e0b8491eb11/Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf"
+size = 27989660224
+sha256 = "5adee87dac6970b651dae0221d822f8ffbe99f3dbd49b9f654c750ae091a0634"
+
+[[models.files]]
+name = "Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf"
+url = "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/a13293c9b6e09d4a3d767b3f5cad8e0b8491eb11/Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf"
+size = 4897230240
+sha256 = "70d8ede707bb6c36bdd91c3d728b76378e61a991177cdcc7b65bee70dde5f5e7"
+
+[[models]]
+id = "qwen4-35b-a3b-mmproj"
+description = "Qwen4-35B-A3B vision projector, Q8_0 (JAR-253)"
+license = "Apache-2.0"
+homepage = "https://huggingface.co/Qwen/Qwen4-35B-A3B"
+app = "vision"
+
+[[models.files]]
+name = "mmproj-Qwen4-35B-A3B-Q8_0.gguf"
+url = "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/a13293c9b6e09d4a3d767b3f5cad8e0b8491eb11/mmproj-Qwen4-35B-A3B-Q8_0.gguf"
+size = 614194208
+sha256 = "a9a7a9f782a7865bf7df063814d0c7914d4c726979c397f9bcad7bd8a79cc491"

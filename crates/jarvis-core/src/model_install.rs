@@ -9,12 +9,16 @@
 //!
 //! A failed model is not tried again by itself (JAR-82): the others go on,
 //! and the run ends `failed` until the user asks again.
+//!
+//! When the language model, or its vision projector, goes from downloading
+//! to ready, the installer tells a [`ModelReady`] hook, which starts the
+//! model server again on the profile that names it (JAR-253, ADR-0071).
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use jarvis_protocol::{
     Command, CommandOutcome, Event, InstallOutcome, InstallPhase, InstallProgress, ModelInstall,
-    ModelItem, ModelItemStatus, ModelStore, NeededModel,
+    ModelItem, ModelItemStatus, ModelPart, ModelStore, NeededModel,
 };
 use parking_lot::Mutex;
 use tokio::task::JoinHandle;
@@ -30,6 +34,18 @@ use crate::telemetry::TELEMETRY_TICK;
 /// at once. Proposed (JAR-37).
 pub const PROGRESS_TICK: std::time::Duration = TELEMETRY_TICK;
 
+/// What the installer tells when a language model or a vision projector it
+/// installed is ready (JAR-253): the profile that names it starts its
+/// server again. The core's `ProfileManager` is the one; a test gives a
+/// fake.
+pub trait ModelReady: Send + Sync {
+    /// The model `model_id`, of `part` (language or vision), went from
+    /// downloading to ready; `ready` holds the ids of every language and
+    /// vision model that is ready now, that one included. Called outside
+    /// the installer's lock, inside the async runtime.
+    fn ready(&self, model_id: &str, part: ModelPart, ready: &[String]);
+}
+
 /// Installs the models Jarvis needs and reports it on the bus.
 pub struct ModelInstaller {
     shared: Arc<Shared>,
@@ -44,6 +60,9 @@ pub struct ModelInstaller {
 struct Shared {
     bus: EventBus,
     store: Arc<dyn ModelStore>,
+    /// Told when a language model or a vision projector became ready; set
+    /// once, at assembly.
+    ready: OnceLock<Arc<dyn ModelReady>>,
     /// The installation as last published, with the token of the run that
     /// may change it. Each change is published under this lock, so the
     /// events leave in the order of the changes.
@@ -81,12 +100,22 @@ impl ModelInstaller {
             shared: Arc::new(Shared {
                 bus,
                 store,
+                ready: OnceLock::new(),
                 state: Mutex::new(State {
                     install: ModelInstall::new(InstallPhase::Checking, Vec::new()),
                     running: None,
                 }),
             }),
             run: tokio::sync::Mutex::new(None),
+        }
+    }
+
+    /// Tells `hook` each time a language model or a vision projector goes
+    /// from downloading to ready (JAR-253). One hook: a second call is
+    /// ignored.
+    pub fn on_ready(&self, hook: Arc<dyn ModelReady>) {
+        if self.shared.ready.set(hook).is_err() {
+            tracing::warn!("the installer already has a hook for ready models");
         }
     }
 
@@ -351,17 +380,38 @@ impl Shared {
         }
     }
 
-    /// Reports item `n` installed, whatever run is under way.
+    /// Reports item `n` installed, whatever run is under way, and tells the
+    /// hook when it is the language model or its vision projector.
     fn mark_ready(&self, n: usize) {
-        let mut state = self.state.lock();
-        self.apply(&mut state.install, |install| {
-            install.remaining_ms = None;
-            if let Some(item) = install.items.get_mut(n) {
-                item.status = ModelItemStatus::Ready;
-                item.done_bytes = item.total_bytes;
-            }
-        });
+        let told = {
+            let mut state = self.state.lock();
+            self.apply(&mut state.install, |install| {
+                install.remaining_ms = None;
+                if let Some(item) = install.items.get_mut(n) {
+                    item.status = ModelItemStatus::Ready;
+                    item.done_bytes = item.total_bytes;
+                }
+            });
+            language_ready(&state.install, n)
+        };
+        if let (Some(hook), Some((model_id, part, ready))) = (self.ready.get(), told) {
+            hook.ready(&model_id, part, &ready);
+        }
     }
+}
+
+/// Item `n`'s id and part, and the ids of every language and vision model
+/// that is ready, when `n` is one of those; else `None`.
+fn language_ready(install: &ModelInstall, n: usize) -> Option<(String, ModelPart, Vec<String>)> {
+    let of_language = |part: ModelPart| matches!(part, ModelPart::Language | ModelPart::Vision);
+    let item = install.items.get(n).filter(|item| of_language(item.part))?;
+    let ready = install
+        .items
+        .iter()
+        .filter(|item| of_language(item.part) && item.status == ModelItemStatus::Ready)
+        .map(|item| item.model_id.clone())
+        .collect();
+    Some((item.model_id.clone(), item.part, ready))
 }
 
 /// What the store last reported of the model being installed; `None`
