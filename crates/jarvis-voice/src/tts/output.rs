@@ -13,12 +13,15 @@
 mod resample;
 mod ring;
 
+use std::sync::Arc;
+
 use cpal::traits::{DeviceTrait as _, HostTrait as _, StreamTrait as _};
 use cpal::{FromSample, I24, SampleFormat, SizedSample, U24};
 use tokio_util::sync::CancellationToken;
 
 use super::ports::{AudioOutput, OutputError, Speech};
 use crate::capture::is_glitch;
+use crate::clock::Clock;
 use resample::SentenceResampler;
 use ring::{Failures, Feed, Tap};
 
@@ -27,6 +30,8 @@ use ring::{Failures, Feed, Tap};
 /// sentence after the device went away.
 pub struct SystemOutput {
     stream: Option<Running>,
+    /// The time the wait for room in the ring is measured on (JAR-129).
+    clock: Arc<dyn Clock>,
 }
 
 impl std::fmt::Debug for SystemOutput {
@@ -46,15 +51,16 @@ struct Running {
 }
 
 impl SystemOutput {
-    /// Opens the system's default output.
+    /// Opens the system's default output, its waits measured on `clock`.
     ///
     /// # Errors
     ///
     /// [`OutputError::Device`] when there is no output or the system
     /// refuses it.
-    pub fn open() -> Result<Self, OutputError> {
+    pub fn open(clock: Arc<dyn Clock>) -> Result<Self, OutputError> {
         Ok(Self {
-            stream: Some(Running::open()?),
+            stream: Some(Running::open(Arc::clone(&clock))?),
+            clock,
         })
     }
 }
@@ -93,7 +99,7 @@ impl SystemOutput {
             Some(running) if !running.feed.failed() => self.stream.insert(running),
             // A dead stream is dropped first, which frees the device.
             _ => {
-                let running = self.stream.insert(Running::open()?);
+                let running = self.stream.insert(Running::open(Arc::clone(&self.clock))?);
                 tracing::info!("audio output opened again");
                 running
             }
@@ -102,7 +108,7 @@ impl SystemOutput {
 }
 
 impl Running {
-    fn open() -> Result<Self, OutputError> {
+    fn open(clock: Arc<dyn Clock>) -> Result<Self, OutputError> {
         let host = cpal::default_host();
         let device_out = host
             .default_output_device()
@@ -112,7 +118,7 @@ impl Running {
             .map_err(|e| device(&format!("reading the output format: {e}")))?;
         let sample_rate = config.sample_rate();
         let channels = usize::from(config.channels().max(1));
-        let (feed, tap, failures) = ring::channel(sample_rate);
+        let (feed, tap, failures) = ring::channel(sample_rate, clock);
         let out = Output {
             device: &device_out,
             config: &config,

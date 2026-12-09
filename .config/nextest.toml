@@ -73,5 +73,21 @@ test-group = "speech-recognition-model"
 filter = 'package(jarvis-shell) & test(=cpu::tests::a_busy_processor_reads_its_share_of_the_load)'
 threads-required = "num-test-threads"
 
+# The voice's and the bench's real-time tests (JAR-129, ADR-0068): they check
+# a real budget or a real sound device's pace, which a stepped clock cannot
+# make reliable, so they stay on real threads. The 100 ms stop of §6.1 is
+# `speaker`, `speaker_stop` and `speaker_parts`; the bench's paced device,
+# listening loop and speech measure are the rest. They are marked as one
+# group so a job that does not block the merge can run them alone; how that
+# job is run is still open (ADR-0068, "Not decided here").
+[[profile.default.overrides]]
+filter = 'binary_id(jarvis-voice::speaker) | binary_id(jarvis-voice::speaker_stop) | binary_id(jarvis-voice::speaker_parts)'
+test-group = "real-time"
+
+[[profile.default.overrides]]
+filter = 'package(jarvis-bench) & (test(/^chain::device::tests::(plays_in_real_time|a_stop_leaves|a_sentence_in_parts)/) | test(/^chain::stop::tests::/) | test(/^chain::listen::tests::/) | test(/^tts::measure::tests::/) | test(=chain::microphone::tests::plays_the_recording_at_its_rate_in_a_loop))'
+test-group = "real-time"
+
 [test-groups]
 speech-recognition-model = { max-threads = 1 }
+real-time = { max-threads = 1 }

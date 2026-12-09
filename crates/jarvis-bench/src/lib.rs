@@ -1,8 +1,6 @@
 //! Jarvis voice benches (JAR-83): replay WAV files into an engine at the
 //! pace of a microphone, and measure it.
 //!
-//! - [`clock`]: the time a bench reads, the system's or one a test steps
-//!   by hand, real threads included (JAR-129).
 //! - [`corpus`]: 16 kHz mono recordings and their reference transcript.
 //! - [`replay`]: the [`Recognizer`] port an engine implements, and the
 //!   [`Replayer`] that gives it a recording frame by frame, in real time or
@@ -64,7 +62,6 @@
 //! ```
 
 pub mod chain;
-pub mod clock;
 pub mod corpus;
 pub mod echo;
 pub mod engines;

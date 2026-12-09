@@ -44,10 +44,11 @@ use parking_lot::Mutex;
 use tokio::sync::{mpsc, watch};
 
 use crate::aec::{EchoReference, EchoTap};
+use crate::clock::{Clock, SystemClock};
 use crate::levels::Levels;
 use crate::tts::{Speaker, SpeakerSettings, VoiceSwitch};
 use crate::wake::{SharedSensitivity, WakeSensitivity};
-use control::{Command, Wanted};
+use control::{Command, CommandSender, Wanted};
 use listening::{Listening, Start};
 pub use ports::{
     ListeningParts, LoadRecognizer, SpeechParts, VoiceParts, VoiceStartError, WakeWord,
@@ -84,7 +85,7 @@ struct State {
     /// The listening thread's commands, from the moment its queue exists:
     /// what comes while it loads its recognizer waits there, in order, and
     /// the thread applies it before it opens the microphone (JAR-139).
-    commands: Option<std::sync::mpsc::Sender<Command>>,
+    commands: Option<CommandSender>,
     mode: VoiceMode,
     listen: ListenState,
     /// The microphone, the voices and the echo canceller last asked for:
@@ -186,7 +187,7 @@ impl State {
     /// Sends `command` to the listening thread, once its queue exists.
     fn send(&self, command: Command) {
         if let Some(commands) = &self.commands {
-            control::send(commands, command);
+            commands.send(command);
         }
     }
 
@@ -207,21 +208,21 @@ const REFERENCE_BUFFER: std::time::Duration = std::time::Duration::from_secs(30)
 
 /// Sends the listening thread what the core asked before its queue
 /// existed, under the lock its commands take: none is lost.
-fn catch_up(state: &State, wanted: &Wanted, commands: &std::sync::mpsc::Sender<Command>) {
+fn catch_up(state: &State, wanted: &Wanted, commands: &CommandSender) {
     if state.mode != wanted.mode {
-        control::send(commands, Command::Mode(state.mode));
+        commands.send(Command::Mode(state.mode));
     }
     if state.listen != wanted.listen {
-        control::send(commands, Command::Listen(state.listen));
+        commands.send(Command::Listen(state.listen));
     }
     if state.device != wanted.device {
-        control::send(commands, Command::Device(state.device.clone()));
+        commands.send(Command::Device(state.device.clone()));
     }
     if state.echo_cancellation != wanted.echo_cancellation {
-        control::send(commands, Command::EchoCancellation(state.echo_cancellation));
+        commands.send(Command::EchoCancellation(state.echo_cancellation));
     }
     if state.lang != wanted.lang {
-        control::send(commands, Command::Language(state.lang));
+        commands.send(Command::Language(state.lang));
     }
 }
 
@@ -244,7 +245,9 @@ fn open(
         };
         (wanted, state.voices.clone())
     };
-    let commands = control::commands();
+    // One clock for the listening thread and its command wake (JAR-129).
+    let clock: Arc<dyn Clock> = Arc::new(SystemClock::start());
+    let commands = control::commands(Arc::clone(&clock));
     let speech = parts.speech(&voices).and_then(|speech| {
         let (reference, reader) = EchoReference::new(REFERENCE_BUFFER)
             .map_err(|error| VoiceStartError::Thread(error.to_string()))?;
@@ -259,10 +262,10 @@ fn open(
                 // echo filter and the barge-in follow it.
                 match &event {
                     VoiceEvent::TtsStarted { turn_id } => {
-                        control::send(&to_listening, Command::Sounds(turn_id.clone()));
+                        to_listening.send(Command::Sounds(turn_id.clone()));
                     }
                     VoiceEvent::TtsEnded { turn_id } => {
-                        control::send(&to_listening, Command::Silent(turn_id.clone()));
+                        to_listening.send(Command::Silent(turn_id.clone()));
                     }
                     _ => {}
                 }
@@ -302,6 +305,7 @@ fn open(
                 speech_ready: speech_health.is_none(),
                 reference,
                 commands: commands.1,
+                clock,
             },
             levels,
             events,

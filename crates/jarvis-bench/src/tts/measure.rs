@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 use super::answers::Answer;
 pub use super::playback::SentenceTiming;
 use super::playback::{Heard, Log, RealTime, SharedLog, Timed};
-use crate::clock::{Clock, SystemClock};
+use jarvis_voice::clock::{Clock, SystemClock};
 
 /// What a listener heard of one answer.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

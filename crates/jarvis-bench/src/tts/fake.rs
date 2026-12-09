@@ -2,9 +2,11 @@
 //! silent or at a constant level: it takes the speech benches through every
 //! step without a model.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use jarvis_protocol::Lang;
+use jarvis_voice::clock::Clock;
 use jarvis_voice::{Speech, TtsEngine, TtsError};
 
 /// Sample rate of the fake voice's speech, in hertz: Pocket TTS's.
@@ -12,7 +14,7 @@ pub const FAKE_SAMPLE_RATE: u32 = 24_000;
 
 /// A [`TtsEngine`] that sleeps for its cost and returns silence, or a
 /// constant level.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
 pub struct FakeVoice {
     fixed_cost: Duration,
     cost_per_char: Duration,
@@ -20,6 +22,9 @@ pub struct FakeVoice {
     fixed_audio: Duration,
     level: f32,
     failing_on: Option<String>,
+    /// The clock its cost is simulated on: `None` sleeps for real, as the
+    /// benches do; a test gives a manual one (JAR-129).
+    clock: Option<Arc<dyn Clock>>,
 }
 
 impl FakeVoice {
@@ -35,7 +40,16 @@ impl FakeVoice {
             fixed_audio: Duration::ZERO,
             level: 0.0,
             failing_on: None,
+            clock: None,
         }
+    }
+
+    /// Simulates its cost on `clock` instead of sleeping for real: a test
+    /// then measures it exactly, whatever the machine's load (JAR-129).
+    #[must_use]
+    pub fn with_clock(mut self, clock: Arc<dyn Clock>) -> Self {
+        self.clock = Some(clock);
+        self
     }
 
     /// Adds `audio` of speech to every sentence, whatever its length.
@@ -67,7 +81,11 @@ impl TtsEngine for FakeVoice {
             return Err(TtsError::Synthesis("the fake voice fails here".to_owned()));
         }
         let chars = u32::try_from(text.chars().count()).unwrap_or(u32::MAX);
-        std::thread::sleep(self.fixed_cost + self.cost_per_char * chars);
+        let cost = self.fixed_cost + self.cost_per_char * chars;
+        match &self.clock {
+            Some(clock) => clock.sleep(cost),
+            None => std::thread::sleep(cost),
+        }
         let audio = self.fixed_audio + self.audio_per_char * chars;
         #[expect(
             clippy::cast_possible_truncation,
@@ -84,21 +102,24 @@ impl TtsEngine for FakeVoice {
 
 #[cfg(test)]
 mod tests {
-    use std::time::Instant;
-
     use super::*;
+    use crate::replay::ManualClock;
 
     #[test]
     fn costs_and_speaks_what_it_is_told() {
+        // The cost on a manual clock: exact, whatever the machine's load
+        // (JAR-129).
+        let clock = Arc::new(ManualClock::new());
         let mut voice = FakeVoice::new(
             Duration::from_millis(20),
             Duration::from_millis(1),
             Duration::from_millis(10),
         )
-        .with_fixed_audio(Duration::from_millis(100));
-        let started = Instant::now();
+        .with_fixed_audio(Duration::from_millis(100))
+        .with_clock(Arc::clone(&clock) as Arc<dyn Clock>);
         let speech = voice.synthesize("Oui.", Lang::Fr).unwrap();
-        assert!(started.elapsed() >= Duration::from_millis(24));
+        // 20 ms + 4 × 1 ms.
+        assert_eq!(clock.now(), Duration::from_millis(24));
         // 100 ms + 4 × 10 ms at 24 kHz.
         assert_eq!(speech.samples.len(), 3_360);
         assert_eq!(speech.sample_rate, FAKE_SAMPLE_RATE);
