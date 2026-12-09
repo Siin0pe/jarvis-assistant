@@ -4,8 +4,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use jarvis_ooxml::Package;
-use quick_xml::Reader;
-use quick_xml::events::{BytesStart, Event};
+use jarvis_ooxml::xml::{self, Element, Node};
 use tokio_util::sync::CancellationToken;
 
 use crate::course::limit::take;
@@ -61,67 +60,67 @@ pub(crate) fn read(
     Ok((pages, total, truncated))
 }
 
-/// The presentation's slide ids, in the order `p:presentation.xml` lists them.
+/// The relationship ids of the slides, in the presentation's order.
 fn slide_order(bytes: &[u8], path: &Path) -> Result<Vec<String>, StudyError> {
-    let mut reader = Reader::from_reader(bytes);
+    let document = parse(bytes, path)?;
     let mut order = Vec::new();
-    loop {
-        match reader.read_event().map_err(|error| source(path, &error))? {
-            Event::Start(start) | Event::Empty(start) => {
-                if local_name(start.name().as_ref()) == b"sldId" {
-                    order.push(attribute(&start, b"r:id", path)?);
-                }
-            }
-            Event::Eof => break,
-            _ => {}
-        }
+    for slide in elements_named(&document, "sldId") {
+        order.push(attribute(slide, "r:id", path)?);
     }
     Ok(order)
 }
 
-/// The presentation's relationships, by id.
+/// The target of each relationship, by its id.
 fn parse_relationships(bytes: &[u8], path: &Path) -> Result<HashMap<String, String>, StudyError> {
-    let mut reader = Reader::from_reader(bytes);
+    let document = parse(bytes, path)?;
     let mut links = HashMap::new();
-    loop {
-        match reader.read_event().map_err(|error| source(path, &error))? {
-            Event::Start(start) | Event::Empty(start) => {
-                if local_name(start.name().as_ref()) == b"Relationship" {
-                    let id = attribute(&start, b"Id", path)?;
-                    let target = attribute(&start, b"Target", path)?;
-                    links.insert(id, target);
-                }
-            }
-            Event::Eof => break,
-            _ => {}
-        }
+    for link in elements_named(&document, "Relationship") {
+        links.insert(
+            attribute(link, "Id", path)?,
+            attribute(link, "Target", path)?,
+        );
     }
     Ok(links)
 }
 
-/// One attribute of a start tag, read as UTF-8.
-fn attribute(start: &BytesStart<'_>, name: &[u8], path: &Path) -> Result<String, StudyError> {
-    for attribute in start.attributes() {
-        let attribute = attribute.map_err(|error| source(path, &error))?;
-        if attribute.key.as_ref() == name {
-            return Ok(String::from_utf8_lossy(attribute.value.as_ref()).into_owned());
-        }
-    }
-    Err(StudyError::Source {
-        path: display(path),
-        reason: format!(
-            "a slide entry has no {} attribute",
-            String::from_utf8_lossy(name)
-        ),
-    })
+/// An XML part as the shared tree reads it.
+fn parse(bytes: &[u8], path: &Path) -> Result<xml::Document, StudyError> {
+    xml::parse(bytes).map_err(|error| source(path, &error))
 }
 
-/// The element's name without its namespace prefix.
-fn local_name(name: &[u8]) -> &[u8] {
-    match name.iter().rposition(|&byte| byte == b':') {
-        Some(index) => &name[index + 1..],
-        None => name,
+/// Every element whose name, without its prefix, is `local`, in order.
+fn elements_named<'a>(document: &'a xml::Document, local: &str) -> Vec<&'a Element> {
+    fn walk<'a>(element: &'a Element, local: &str, found: &mut Vec<&'a Element>) {
+        if local_name(&element.name) == local {
+            found.push(element);
+        }
+        for child in &element.children {
+            if let Node::Element(child) = child {
+                walk(child, local, found);
+            }
+        }
     }
+    let mut found = Vec::new();
+    if let Some(root) = document.root() {
+        walk(root, local, &mut found);
+    }
+    found
+}
+
+/// An attribute that a slide entry must carry.
+fn attribute(element: &Element, name: &str, path: &Path) -> Result<String, StudyError> {
+    element
+        .attr(name)
+        .map(str::to_owned)
+        .ok_or_else(|| StudyError::Source {
+            path: display(path),
+            reason: format!("a slide entry has no {name} attribute"),
+        })
+}
+
+/// A name without its namespace prefix.
+fn local_name(name: &str) -> &str {
+    name.rsplit_once(':').map_or(name, |(_, local)| local)
 }
 
 /// The package part a relationship's target names, from the `ppt/` folder.
@@ -134,44 +133,34 @@ fn slide_part(target: &str) -> String {
     }
 }
 
-/// The visible text of one slide: `a:t` text, a line break per `a:p`.
+/// The text of a slide: its runs, `<a:br>` as a line break, `<a:tab>` as a
+/// tab, and a line break after each paragraph.
 fn slide_text(bytes: &[u8], path: &Path) -> Result<String, StudyError> {
-    let mut reader = Reader::from_reader(bytes);
+    let document = parse(bytes, path)?;
     let mut text = String::new();
-    let mut in_text = false;
-    loop {
-        match reader.read_event().map_err(|error| source(path, &error))? {
-            Event::Start(start) => match local_name(start.name().as_ref()) {
-                b"t" => in_text = true,
-                b"br" => text.push('\n'),
-                b"tab" => text.push('\t'),
-                _ => {}
-            },
-            Event::Empty(start) => match local_name(start.name().as_ref()) {
-                b"br" => text.push('\n'),
-                b"tab" => text.push('\t'),
-                b"p" => text.push('\n'),
-                _ => {}
-            },
-            Event::Text(data) if in_text => text.push_str(&data.xml10_content()),
-            Event::GeneralRef(reference) if in_text => {
-                if let Ok(Some(character)) = reference.resolve_char_ref() {
-                    text.push(character);
-                } else if let Some(value) = quick_xml::escape::resolve_predefined_entity(&reference)
-                {
-                    text.push_str(value);
-                }
-            }
-            Event::End(end) => match local_name(end.name().as_ref()) {
-                b"t" => in_text = false,
-                b"p" => text.push('\n'),
-                _ => {}
-            },
-            Event::Eof => break,
-            _ => {}
-        }
+    if let Some(root) = document.root() {
+        collect(root, &mut text);
     }
     Ok(text)
+}
+
+/// Appends what `element` says to `text`.
+fn collect(element: &Element, text: &mut String) {
+    match local_name(&element.name) {
+        "t" => text.push_str(&element.text()),
+        "br" => text.push('\n'),
+        "tab" => text.push('\t'),
+        name => {
+            for child in &element.children {
+                if let Node::Element(child) = child {
+                    collect(child, text);
+                }
+            }
+            if name == "p" {
+                text.push('\n');
+            }
+        }
+    }
 }
 
 fn source(path: &Path, error: &impl std::fmt::Display) -> StudyError {

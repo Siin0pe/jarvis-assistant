@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use jarvis_ooxml::Package;
 use lopdf::content::{Content, Operation};
-use lopdf::{Document, Object, Stream};
+use lopdf::{Document, Object, Stream, dictionary};
 
 const CONTENT_TYPES: &str = concat!(
     r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
@@ -111,13 +111,13 @@ pub(crate) fn write_pptx(dir: &Path) -> PathBuf {
 pub(crate) fn write_pdf(dir: &Path) -> PathBuf {
     let mut document = Document::with_version("1.5");
     let pages_id = document.new_object_id();
-    let font_id = document.add_object(lopdf::dictionary! {
+    let font_id = document.add_object(dictionary! {
         "Type" => "Font",
         "Subtype" => "Type1",
         "BaseFont" => "Helvetica",
     });
-    let resources_id = document.add_object(lopdf::dictionary! {
-        "Font" => lopdf::dictionary! { "F1" => font_id },
+    let resources_id = document.add_object(dictionary! {
+        "Font" => dictionary! { "F1" => font_id },
     });
     let mut kids = Vec::new();
     for text in ["First page", "Second page"] {
@@ -131,17 +131,17 @@ pub(crate) fn write_pdf(dir: &Path) -> PathBuf {
             ],
         };
         let content_id = document.add_object(Stream::new(
-            lopdf::dictionary! {},
+            dictionary! {},
             content.encode().expect("the content encodes"),
         ));
-        let page_id = document.add_object(lopdf::dictionary! {
+        let page_id = document.add_object(dictionary! {
             "Type" => "Page",
             "Parent" => pages_id,
             "Contents" => content_id,
         });
         kids.push(page_id.into());
     }
-    let pages = lopdf::dictionary! {
+    let pages = dictionary! {
         "Type" => "Pages",
         "Kids" => kids,
         "Count" => 2,
@@ -149,7 +149,7 @@ pub(crate) fn write_pdf(dir: &Path) -> PathBuf {
         "MediaBox" => vec![0.into(), 0.into(), 595.into(), 842.into()],
     };
     document.objects.insert(pages_id, Object::Dictionary(pages));
-    let catalog_id = document.add_object(lopdf::dictionary! {
+    let catalog_id = document.add_object(dictionary! {
         "Type" => "Catalog",
         "Pages" => pages_id,
     });
