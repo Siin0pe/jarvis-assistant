@@ -32,12 +32,12 @@ fn the_manifest_asks_for_a_replacement_and_keeps_the_selection_untrusted() {
     assert!(read.read_only);
     assert!(read.untrusted_output);
     assert_eq!(read.confirm, None);
-    assert!(read.paths.is_empty());
+    assert!(read.paths.is_empty(), "{:?}", read.paths);
     let replace = tool("writing.replace_selection");
     assert!(!replace.read_only);
     assert!(!replace.untrusted_output);
     assert_eq!(replace.confirm, Some(PermissionReason::EditDocument));
-    assert!(replace.paths.is_empty());
+    assert!(replace.paths.is_empty(), "{:?}", replace.paths);
     // The card shows the old text and the new text, so the user approves the
     // replacement itself.
     let summary = replace.summary.as_deref().expect("a summary");
