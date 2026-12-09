@@ -7,7 +7,7 @@ use super::ports::Selection;
 use crate::error::WritingError;
 
 /// The implementation of [`Selection`] on Linux and macOS.
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct SystemSelection;
 
 impl SystemSelection {
