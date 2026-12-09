@@ -180,6 +180,11 @@ impl Relay {
                         log.publish(Event::UiShow { view });
                     }
                 }
+                EngineEvent::ToolRefused(call) => {
+                    // Kept in the turn so the history and a snapshot show it
+                    // refused (JAR-216); it never started, so no `tool.call`.
+                    log.shared.lock().record_call(&log.turn_id, call);
+                }
                 EngineEvent::ToolProgress {
                     call_id,
                     message,

@@ -66,7 +66,10 @@ pub use crate::chat::TokenUsage;
 /// Plans and cards do not go through this stream: the engine hands the
 /// tool calls of one model response to the `PermissionGate` together, and
 /// the gate publishes `tool.plan` and `permission.request` and waits for the
-/// answer itself. Only the calls it allows are run and streamed.
+/// answer itself. Only the calls it allows are run and streamed as
+/// [`EngineEvent::ToolUse`]; a refused one is reported by
+/// [`EngineEvent::ToolRefused`], so the turn keeps it without showing it as
+/// started, and gets a refused [`EngineEvent::ToolResult`].
 #[derive(Debug, Clone, PartialEq)]
 pub enum EngineEvent {
     /// New answer text (`text_delta`).
@@ -76,6 +79,10 @@ pub enum EngineEvent {
     Speed(f32),
     /// A tool call starts, allowed by the gate (`tool_use`).
     ToolUse(ToolCall),
+    /// A tool call the gate refused (JAR-216): it never runs, so no
+    /// `tool.call` goes out, but the turn keeps it, and the history and a
+    /// snapshot show it as refused by its result.
+    ToolRefused(ToolCall),
     /// A running tool reports progress (MCP progress notification).
     ToolProgress {
         /// The running call.
