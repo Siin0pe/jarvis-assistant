@@ -354,6 +354,10 @@ fn key_event(key: VIRTUAL_KEY, released: bool) -> INPUT {
 }
 
 /// A Windows refusal, as text.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the function is passed to `map_err`, which hands the error over by value"
+)]
 fn clipboard(error: windows::core::Error) -> WritingError {
     WritingError::Clipboard(error.to_string())
 }
