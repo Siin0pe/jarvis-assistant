@@ -2,6 +2,11 @@
 //! before it publishes a popup a plugin asked for.
 
 #![cfg(feature = "mock")]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "test support code outside #[test] functions"
+)]
 
 use jarvis_protocol::mock::scenarios;
 use jarvis_protocol::{
