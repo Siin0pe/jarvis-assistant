@@ -4,9 +4,7 @@
   // step may come from (ADR-0030), and the answers the core takes
   // (ADR-0010, ADR-0028). It shows what it is given and calls `onanswer`;
   // `Approval.svelte` opens it, closes it and sends the answer.
-  import { onDestroy } from "svelte";
   import Button from "../ui/Button.svelte";
-  import { focusOnMount } from "../nav/focus";
   import type { PermissionRequest } from "../protocol/PermissionRequest";
   import type { UserDecision } from "../protocol/UserDecision";
   import { texts } from "../texts";
@@ -39,12 +37,23 @@
   const hint = $derived(voiceHint(request, listening));
   const sources = $derived(request.plan.untrustedSources);
 
-  // The focus goes back where the user left it when the card leaves
-  // (a non-modal dialog, ENF-07); the card takes it on arrival.
-  const before = document.activeElement;
-  onDestroy(() => {
-    if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
-  });
+  /**
+   * The card takes the focus on arrival (a non-modal dialog, ENF-07) and
+   * gives it back where it was when it leaves. A focus the user moved
+   * elsewhere stays: only one still inside the card, or lost to the page,
+   * goes back (the rule of `PopupFrame`, JAR-246).
+   */
+  function present(node: HTMLElement) {
+    const before = document.activeElement;
+    node.focus({ preventScroll: true });
+    return {
+      destroy() {
+        const active = document.activeElement;
+        const ours = active === null || active === document.body || node.contains(active);
+        if (ours && before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
+      },
+    };
+  }
 
   function onkeydown(event: KeyboardEvent): void {
     if (event.defaultPrevented) return;
@@ -68,7 +77,7 @@
   tabindex="-1"
   style:opacity={shown}
   style:transform={shown < 1 ? `translateY(${(1 - shown) * 14}px)` : undefined}
-  use:focusOnMount
+  use:present
   {onkeydown}
 >
   <p class="kicker" id="{id}-title">{texts.approval.waiting}</p>
@@ -93,11 +102,15 @@
   </div>
 
   <div class="answers">
-    <Button variant="primary" disabled={busy} onclick={() => onanswer("allow_once")}>{texts.approval.run}</Button>
-    <Button disabled={busy} onclick={() => onanswer("deny")}>{texts.approval.no}</Button>
+    <!-- `aria-disabled`, not `disabled`: the button pressed keeps the focus,
+         so a second answer or Escape still reaches the card (JAR-246). -->
+    <Button variant="primary" aria-disabled={busy} onclick={() => { if (!busy) onanswer("allow_once"); }}>
+      {texts.approval.run}
+    </Button>
+    <Button aria-disabled={busy} onclick={() => { if (!busy) onanswer("deny"); }}>{texts.approval.no}</Button>
   </div>
   {#if request.always !== "never"}
-    <Button size="compact" disabled={busy} onclick={() => onanswer("always_allow")}>
+    <Button size="compact" aria-disabled={busy} onclick={() => { if (!busy) onanswer("always_allow"); }}>
       {request.always === "value" ? texts.approval.alwaysValue : texts.approval.alwaysTool}
     </Button>
   {/if}
