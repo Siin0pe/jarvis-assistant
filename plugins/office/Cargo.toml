@@ -1,0 +1,40 @@
+[package]
+name = "jarvis-office"
+description = "Jarvis's office plugin: reads and edits open Word documents through COM, with Track Changes."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "jarvis-office"
+path = "src/main.rs"
+
+[dependencies]
+rmcp = { workspace = true, features = ["server", "transport-io"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["macros", "rt"] }
+tokio-util.workspace = true
+
+# Word is driven through its COM automation interface (JAR-26, spec §6.4.1).
+# Only the COM, Ole and Variant modules are needed: an `IDispatch` is called
+# late-bound, so no generated Word bindings exist.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_System_Com",
+    "Win32_System_Ole",
+    "Win32_System_Variant",
+] }
+
+[dev-dependencies]
+jarvis-protocol.workspace = true
+parking_lot.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "time"] }
+
+[lints]
+workspace = true

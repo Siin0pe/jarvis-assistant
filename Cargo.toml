@@ -12,6 +12,7 @@ members = [
     "plugins/screen",
     "plugins/files",
     "plugins/websearch",
+    "plugins/office",
     "crates/jarvis-models",
     "crates/jarvis-cli",
     "crates/jarvis-bench",
