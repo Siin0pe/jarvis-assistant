@@ -25,10 +25,20 @@
     emphasis?: number | null;
     /** The core's `reducedMotion` setting; the system's preference also counts (ENF-07). */
     reducedMotion?: boolean;
+    /** The sentence about what left the computer, from the popup's `PrivacyNote`. */
+    privacy?: string;
     onclose: () => void;
   }
 
-  let { data, motion, elapsedMs, emphasis = null, reducedMotion = false, onclose }: Props = $props();
+  let {
+    data,
+    motion,
+    elapsedMs,
+    emphasis = null,
+    reducedMotion = false,
+    privacy = texts.popups.web.privacy,
+    onclose,
+  }: Props = $props();
   const id = $props.id();
   const still = $derived(stillMotion(reducedMotion));
 
@@ -65,7 +75,7 @@
 <PopupFrame
   placement="center"
   title={texts.popups.web.found(data.sources.length)}
-  privacy={texts.popups.web.privacy}
+  {privacy}
   {motion}
   {onclose}
   {badge}

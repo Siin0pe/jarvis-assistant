@@ -14,6 +14,7 @@ import type { Decision } from "./protocol/Decision";
 import type { ValidationMode } from "./protocol/ValidationMode";
 import type { DiffLineKind } from "./popups/file/change";
 import type { LookMode } from "./popups/screen/look";
+import type { PrivacyNote } from "./protocol/PrivacyNote";
 
 /** Small counts said in words (« Il manque deux informations »), from 0. */
 const numberWords = ["zéro", "une", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix"];
@@ -29,6 +30,19 @@ export type TurnEnd = "interrupted" | "failed" | "running";
 
 /** The locale dates and times are written in (`Intl`). */
 export const LOCALE = "fr-FR";
+
+/**
+ * What left the computer, one sentence per closed `PrivacyNote` of the
+ * protocol (JAR-169, ADR-0067). A plugin picks the note; the HUD owns the
+ * words, so no plugin can say « nothing left » itself.
+ */
+const PRIVACY = {
+  analyzed_locally_not_saved: "Image analysée sur cet ordinateur, non enregistrée.",
+  only_query_sent:
+    "Seule la recherche est sortie de cet ordinateur, vers le service de recherche. La réponse a été écrite en local.",
+  nothing_sent: "Rien n'est sorti de cet ordinateur.",
+  kept_undoable: "La modification reste annulable un moment, et une copie de l'ancienne version est gardée.",
+} satisfies Record<PrivacyNote, string>;
 
 export const texts = {
   badge: {
@@ -231,6 +245,10 @@ export const texts = {
   popups: {
     /** The frame's close button, read by a screen reader (the glyph is ×). */
     close: "Fermer",
+    /** The privacy line, by the note the plugin picked. */
+    privacy: PRIVACY,
+    /** Shown on a popup whose command the core refused, with its code. */
+    refused: (code: string) => `Jarvis n'a pas pu le faire (${code}).`,
     web: {
       /** The heading: « Jarvis a trouvé quatre sources ». */
       found: (count: number) =>
@@ -249,11 +267,12 @@ export const texts = {
       /** The answer cites a source the list does not have. */
       unknownCite: (number: number) => `Source ${number} introuvable`,
       /** JAR-169's `only_query_sent`. */
-      privacy:
-        "Seule la recherche est sortie de cet ordinateur, vers le service de recherche. La réponse a été écrite en local.",
+      privacy: PRIVACY.only_query_sent,
     },
     /** « Regarder l'écran » (`PopupEcran`, JAR-162). */
     screen: {
+      /** The card's heading before the plugin sends the question. */
+      title: "Regard sur l'écran",
       /** The toolbar, read by a screen reader. */
       toolbar: "Zone à regarder",
       modes: {
@@ -266,7 +285,7 @@ export const texts = {
       looking: "Jarvis regarde…",
       /** The selection, read by a screen reader while Jarvis looks. */
       lookingArea: "Jarvis regarde la zone choisie.",
-      privacy: "Image analysée sur cet ordinateur, non enregistrée.",
+      privacy: PRIVACY.analyzed_locally_not_saved,
       save: "Enregistrer l'image",
       lookElsewhere: "Regarder ailleurs",
     },
@@ -295,7 +314,7 @@ export const texts = {
       undoing: "Annulation…",
       undone: (file: string) => `Modification annulée : ${file} a retrouvé sa version d'avant.`,
       open: "Ouvrir le fichier",
-      privacy: "La modification reste annulable un moment, et une copie de l'ancienne version est gardée.",
+      privacy: PRIVACY.kept_undoable,
     },
     /** The e-mail template surface (JAR-163). */
     mail: {
@@ -330,6 +349,8 @@ export const texts = {
       list: "Modifications",
       acceptAll: "Accepter tout",
       showIn: (app: string) => `Voir dans ${app}`,
+      /** A button whose surface does not name its application. */
+      open: "Ouvrir dans Office",
       cancel: "Annuler",
       /** Said under the buttons when the core cannot act on the document yet. */
       actionsUnavailable: "Ces actions ne sont pas encore reliées au document.",

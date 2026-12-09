@@ -8,6 +8,7 @@
   import { systemClock, type Clock } from "../clock";
   import { Navigator } from "../nav/navigator.svelte";
   import { FULLSCREEN, type Screen } from "../nav/screen";
+  import Popups from "../popups/Popups.svelte";
   import { initialState, type HudState } from "../stores/hud";
   import type { HudStore } from "../stores/hud.svelte";
   import Fullscreen from "../screens/Fullscreen.svelte";
@@ -104,6 +105,14 @@
 {:else}
   <Onboarding install={state.models} {send} oncontinue={() => nav.open(FULLSCREEN)} />
 {/if}
+
+<!-- A plugin's popup sits over whatever screen is shown (JAR-22). -->
+<Popups
+  popups={state.popups}
+  {clock}
+  {send}
+  reducedMotion={state.settings?.reducedMotion ?? false}
+/>
 
 {#if nav.failure !== null}
   <p class="failure" role="alert">{texts.nav.switchFailed} {nav.failure}</p>

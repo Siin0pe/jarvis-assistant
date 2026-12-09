@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Event } from "../protocol/Event";
 import type { EventEnvelope } from "../protocol/EventEnvelope";
-import { apply, HISTORY_MS, initialState } from "./hud";
+import type { PopupSurface } from "../protocol/PopupSurface";
+import type { PrivacyNote } from "../protocol/PrivacyNote";
+import { apply, HISTORY_MS, initialState, POPUPS_KEPT } from "./hud";
 import { stateAt } from "./replayed";
 
 function envelope(seq: number, event: Event, turnId: string | null = "turn-1"): EventEnvelope {
@@ -316,6 +318,59 @@ describe("listen.woke", () => {
     apply(state, envelope(3, { type: "listen.woke", source: "shortcut" }, null));
     expect(state.woke).toEqual({ value: "shortcut", sinceMs: 1_003 });
     expect(state.listen).toEqual({ value: "active", sinceMs: 1_001 });
+  });
+});
+
+describe("the popups a plugin shows", () => {
+  const surface: PopupSurface = {
+    kind: "sources",
+    question: "q",
+    query: "q",
+    answer: [],
+    sources: [],
+  };
+
+  function shown(seq: number, id: string, privacy: PrivacyNote = "only_query_sent"): EventEnvelope {
+    return envelope(
+      seq,
+      {
+        type: "popup.shown",
+        popupId: id,
+        pluginId: "jarvis.websearch",
+        surface,
+        privacy,
+      },
+      null,
+    );
+  }
+
+  it("keeps a popup from its shown event until the core closes it", () => {
+    const state = initialState();
+    apply(state, shown(1, "popup-1"));
+    expect(state.popups).toHaveLength(1);
+    expect(state.popups[0]?.id).toBe("popup-1");
+    expect(state.popups[0]?.surface.kind).toBe("sources");
+    expect(state.popups[0]?.privacy).toBe("only_query_sent");
+    expect(state.popups[0]?.shownAtMs).toBe(1_001);
+    expect(state.popups[0]?.closedAtMs).toBeNull();
+
+    apply(state, envelope(2, { type: "popup.closed", popupId: "popup-1" }, null));
+    expect(state.popups[0]?.closedAtMs).toBe(1_002);
+  });
+
+  it("ignores the close of a popup it does not hold", () => {
+    const state = initialState();
+    apply(state, shown(1, "popup-1"));
+    apply(state, envelope(2, { type: "popup.closed", popupId: "popup-2" }, null));
+    expect(state.popups[0]?.closedAtMs).toBeNull();
+  });
+
+  it("keeps the oldest popups from growing without end", () => {
+    const state = initialState();
+    for (let n = 1; n <= POPUPS_KEPT + 1; n++) apply(state, shown(n, `popup-${n}`));
+    expect(state.popups).toHaveLength(POPUPS_KEPT);
+    expect(state.popups[0]?.id).toBe("popup-2");
+    expect(state.popups.at(-1)?.id).toBe(`popup-${POPUPS_KEPT + 1}`);
   });
 });
 

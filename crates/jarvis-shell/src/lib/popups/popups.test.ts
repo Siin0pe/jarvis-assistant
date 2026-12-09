@@ -1,0 +1,168 @@
+// @vitest-environment happy-dom
+// The plugin popups (JAR-22, ADR-0067): each surface of the protocol drawn
+// from the stream the core publishes, its privacy sentence from the HUD's
+// text module, its buttons sent as `tool.run`, and its close as
+// `popup.close`. The fixtures are the ones `jarvis-protocol` writes.
+import { describe, expect, it } from "vitest";
+import type { Clock } from "../clock";
+import { loadFixture } from "../demo/fixtures";
+import type { Command } from "../protocol/Command";
+import type { CommandOutcome } from "../protocol/CommandOutcome";
+import type { HudState } from "../stores/hud";
+import { apply, initialState } from "../stores/hud";
+import { find, render } from "../ui/test/mount";
+import Popups from "./Popups.svelte";
+
+/** A clock stopped after the fixtures' events (their first one is at 10.3 s). */
+class FixedClock implements Clock {
+  constructor(public at = 20_000) {}
+  now(): number {
+    return this.at;
+  }
+}
+
+function fakeSend() {
+  const sent: Command[] = [];
+  const send = async (command: Command): Promise<CommandOutcome> => {
+    sent.push(command);
+    return { status: "accepted" };
+  };
+  return { send, sent };
+}
+
+/** The state after the fixture's `popup.shown`, before its close. */
+async function shown(name: string): Promise<HudState> {
+  const events = await loadFixture(name);
+  if (events === null) throw new Error(`no fixture ${name}`);
+  const state = initialState();
+  const [first] = events;
+  if (first === undefined) throw new Error(`empty fixture ${name}`);
+  apply(state, first);
+  return state;
+}
+
+function popup(state: HudState, props: { clock?: Clock; send?: ReturnType<typeof fakeSend>["send"] } = {}) {
+  const fake = fakeSend();
+  return {
+    sent: fake.sent,
+    root: render(Popups, {
+      popups: state.popups,
+      clock: props.clock ?? new FixedClock(),
+      send: props.send ?? fake.send,
+      reducedMotion: false,
+    }),
+  };
+}
+
+function button(root: HTMLElement, label: string): HTMLButtonElement {
+  const found = [...root.querySelectorAll("button")].find((b) => b.textContent?.trim() === label);
+  if (!found) throw new Error(`no button ${label}`);
+  return found;
+}
+
+describe("Popups", () => {
+  it("draws a web search: its answer, its sources, and only the query sent", async () => {
+    const root = popup(await shown("popup_sources")).root;
+    expect(find(root, "h2").textContent).toBe("Jarvis a trouvé quatre sources");
+    expect(root.textContent).toContain("L'API de Brave a une offre gratuite");
+    expect(root.textContent).toContain("Brave Search API, offres et quotas");
+    expect(find(root, ".privacy").textContent).toContain("Seule la recherche est sortie de cet ordinateur");
+  });
+
+  it("draws a look at the screen: the area, the question and the answer", async () => {
+    const root = popup(await shown("popup_screen_look")).root;
+    const area = find(root, ".selection").getAttribute("style") ?? "";
+    expect(area).toContain("left: 112px");
+    expect(area).toContain("width: 728px");
+    expect(find(root, "h2").textContent).toBe("Qu'est-ce qui cloche sur ce graphique ?");
+    expect(find(root, ".answer").textContent).toContain("La dernière barre chute nettement");
+    expect(find(root, ".privacy").textContent).toBe("Image analysée sur cet ordinateur, non enregistrée.");
+  });
+
+  it("draws a changed file and runs its undo and open actions as tools", async () => {
+    const { root, sent } = popup(await shown("popup_file_change"));
+    expect(find(root, "h2").textContent).toBe("Jarvis a modifié jest.config.js");
+    expect(root.querySelectorAll(".line")).toHaveLength(4);
+    button(root, "Annuler la modification").click();
+    button(root, "Ouvrir le fichier").click();
+    expect(sent).toEqual([
+      {
+        type: "tool.run",
+        pluginId: "jarvis.files",
+        tool: "files.undo",
+        arguments: { path: "/home/camille/projets/api/jest.config.js" },
+        label: "Annuler la modification",
+      },
+      {
+        type: "tool.run",
+        pluginId: "jarvis.files",
+        tool: "files.open",
+        arguments: { path: "/home/camille/projets/api/jest.config.js" },
+        label: "Ouvrir le fichier",
+      },
+    ]);
+  });
+
+  it("draws an e-mail template, its fields, and opens it as the plugin's tool", async () => {
+    const { root, sent } = popup(await shown("popup_mail_template"));
+    expect(root.textContent).toContain("Retard de livraison");
+    expect(root.textContent).toContain("Commande n° à compléter : nouvelle date de livraison");
+    expect(root.textContent).toContain("Numéro de commande");
+    expect(find(root, ".privacy").textContent).toBe("Rien n'est sorti de cet ordinateur.");
+    button(root, "Ouvrir dans la messagerie").click();
+    expect(sent).toEqual([
+      {
+        type: "tool.run",
+        pluginId: "jarvis.mail",
+        tool: "mail.open_draft",
+        arguments: { template: "delay" },
+        label: "Ouvrir dans la messagerie",
+      },
+    ]);
+  });
+
+  it("draws the Office changes, the slide's render and its check, and opens the document", async () => {
+    const { root, sent } = popup(await shown("popup_office_changes"));
+    expect(root.textContent).toContain("2 modifications dans Revue T4.pptx");
+    expect(root.textContent).toContain("Diapositive 4 ajoutée");
+    const image = find<HTMLImageElement>(root, "img");
+    expect(image.getAttribute("alt")).toContain("Diapositive avec un titre");
+    expect(image.getAttribute("src")).toMatch(/^data:image\/png;base64,/);
+    expect(root.textContent).toContain("aucun texte qui déborde");
+    button(root, "Voir dans PowerPoint").click();
+    expect(sent).toEqual([
+      {
+        type: "tool.run",
+        pluginId: "jarvis.office",
+        tool: "pptx.open",
+        arguments: { document: "Revue T4.pptx" },
+        label: "Voir dans PowerPoint",
+      },
+    ]);
+  });
+
+  it("asks the core to close the popup on its button, once", async () => {
+    const { root, sent } = popup(await shown("popup_file_change"));
+    find(root, "button.close").click();
+    find(root, "button.close").click();
+    expect(sent).toEqual([{ type: "popup.close", popupId: "popup-file" }]);
+  });
+
+  it("closes on Escape too", async () => {
+    const { root, sent } = popup(await shown("popup_file_change"));
+    const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    find(root, "h2").dispatchEvent(escape);
+    expect(escape.defaultPrevented).toBe(true);
+    expect(sent).toEqual([{ type: "popup.close", popupId: "popup-file" }]);
+  });
+
+  it("shows nothing once the core closed the popup", async () => {
+    const state = await shown("popup_file_change");
+    const events = await loadFixture("popup_file_change");
+    const closed = events?.[1];
+    if (closed === undefined) throw new Error("no close in the fixture");
+    apply(state, closed);
+    const root = popup(state).root;
+    expect(root.querySelector("dialog")).toBeNull();
+  });
+});
