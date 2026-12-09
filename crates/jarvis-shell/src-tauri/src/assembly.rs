@@ -47,6 +47,7 @@ use updates::update_manager;
 
 mod engine;
 mod plugins;
+mod sidecar;
 mod updates;
 
 /// Environment variable naming the llama-server program, for a development
@@ -61,10 +62,8 @@ pub const LLAMA_SERVER_ENV: &str = "JARVIS_LLAMA_SERVER";
 ///
 /// When the Jarvis executable cannot be located.
 pub fn llama_server_program() -> anyhow::Result<PathBuf> {
-    if let Some(path) = std::env::var_os(LLAMA_SERVER_ENV).filter(|path| !path.is_empty()) {
-        return Ok(PathBuf::from(path));
-    }
-    Ok(exe_dir()?.join(format!("llama-server{}", std::env::consts::EXE_SUFFIX)))
+    let from_env = std::env::var_os(LLAMA_SERVER_ENV);
+    Ok(sidecar::llama_server_in(from_env.as_deref(), &exe_dir()?))
 }
 
 /// The folder of the executable, where Tauri puts the sidecars.
@@ -160,7 +159,7 @@ impl Jarvis {
 
         if !program.is_file() {
             bail!(
-                "model server: llama-server not found at {} (set {LLAMA_SERVER_ENV} to its path)",
+                "model server: llama-server not found at {} (reinstall Jarvis, or set {LLAMA_SERVER_ENV} to its path)",
                 program.display()
             );
         }

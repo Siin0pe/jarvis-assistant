@@ -1,0 +1,57 @@
+Jarvis ships llama-server and the libraries it runs with (JAR-252, ADR-0069).
+They are third-party software, used only by Jarvis's own model server, never
+offered apart from it.
+
+------------------------------------------------------------------------
+llama.cpp (llama-server, libllama, ggml, mtmd), build b13098
+https://github.com/ggml-org/llama.cpp
+------------------------------------------------------------------------
+
+MIT License
+
+Copyright (c) 2023-2026 The ggml authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+------------------------------------------------------------------------
+LLVM OpenMP runtime (libomp.dll)
+------------------------------------------------------------------------
+
+Its license is in llama-server-LICENSE-LLVM-OpenMP, beside this file.
+
+------------------------------------------------------------------------
+NVIDIA CUDA runtime and cuBLAS
+(cudart64_12.dll, cublas64_12.dll, cublasLt64_12.dll), CUDA Toolkit 12.4
+------------------------------------------------------------------------
+
+These files are NVIDIA Corporation's software, redistributed under the
+License Agreement for NVIDIA Software Development Kits and its CUDA Toolkit
+Supplement (https://docs.nvidia.com/cuda/eula/index.html): section 1.1.1
+grants the right to distribute the portions of the SDK that the Agreement
+identifies as distributable, and Attachment A (section 2.6 of the Supplement)
+lists the CUDA Runtime (cudart.dll) and the CUDA BLAS library (cublas.dll,
+cublasLt.dll), whose file names may carry a version number.
+
+They are distributed, as section 1.1.2 requires, inside an application that
+has material additional functionality beyond them, and only Jarvis's own
+llama-server loads them. Their use is governed by that Agreement, at the
+address above. They run only on a computer with an NVIDIA graphics card and a
+driver of version 551.61 or later.
+
+NVIDIA, CUDA and cuBLAS are trademarks of NVIDIA Corporation.

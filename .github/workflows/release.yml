@@ -146,6 +146,17 @@ jobs:
             writeFileSync(process.env.GITHUB_ENV, `UPDATER_CONFIG=${path}\n`, { flag: "a" });
           '
 
+      # The model server the installer ships (JAR-252, ADR-0069): the CUDA
+      # build of llama.cpp at a pinned tag and the NVIDIA runtime files it
+      # loads, each archive checked by SHA-256. They become a Tauri sidecar and
+      # resources of the Windows installer through the same `--config` file as
+      # the updater: `tauri.conf.json` names none, so the CI builds of a pull
+      # request, which have no such file, still build. The Linux AppImage ships
+      # no model server yet (ADR-0069).
+      - name: Prepare llama-server
+        if: runner.os == 'Windows'
+        run: node .github/scripts/llama-server.mjs "${{ runner.temp }}/llama-server" crates/jarvis-shell/src-tauri "$UPDATER_CONFIG"
+
       - name: Build and publish the draft Release
         uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
         env:
