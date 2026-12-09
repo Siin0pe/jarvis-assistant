@@ -174,11 +174,7 @@ pub fn run() -> anyhow::Result<i32> {
         .inspect_err(|err| tracing::error!(error = %format!("{err:#}"), "jarvis cannot start"))?,
     );
 
-    let hidden = started_hidden(std::env::args_os().skip(1));
-    if hidden {
-        tracing::info!("started with no window");
-        hud_windows::open_hidden(context.config_mut());
-    }
+    let hidden = hide_windows_if_asked(&mut context);
     let starting = Arc::clone(&jarvis);
     let app = builder(Feeds::new(jarvis.bus().clone(), Arc::clone(&jarvis) as _))
         .setup(move |app| {
@@ -260,6 +256,17 @@ pub fn run() -> anyhow::Result<i32> {
     tracing::info!(code, "jarvis stopped");
     drop(logs);
     Ok(code)
+}
+
+/// Whether Jarvis was started with no window (`--hidden`), the windows of
+/// `context` made hidden then.
+fn hide_windows_if_asked(context: &mut tauri::Context) -> bool {
+    let hidden = started_hidden(std::env::args_os().skip(1));
+    if hidden {
+        tracing::info!("started with no window");
+        hud_windows::open_hidden(context.config_mut());
+    }
+    hidden
 }
 
 /// Gives the updater the application, which exists only once Tauri is built.
