@@ -53,6 +53,15 @@ describe("the answer", () => {
     expect(root.querySelector(".caret")).not.toBeNull();
   });
 
+  it("shows every word at once when the core asks for less motion (JAR-246)", async () => {
+    const { state, clock } = await replay("answer_stream", 1_300 + 2 * 90 + 50);
+    const root = render(Answer, { turn: turnOf(state), clock, reducedMotion: true });
+    const words = [...root.querySelectorAll<HTMLElement>(".word")];
+    expect(words.map((w) => w.textContent)).toEqual(turnOf(state).answer.words.map((w) => w.text));
+    // No word is left fading in.
+    expect(words.every((w) => w.style.opacity === "")).toBe(true);
+  });
+
   it("keeps writing the words still due after the turn ended", async () => {
     // `typed_stop` ends 4.71 s in, while words are still paced 90 ms apart.
     const events = await loadFixture("typed_stop");

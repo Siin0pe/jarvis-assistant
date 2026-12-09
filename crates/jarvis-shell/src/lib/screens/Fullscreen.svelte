@@ -26,6 +26,7 @@
   import { DEFAULT_SECTION } from "../nav/screen";
   import type { PluginInfo } from "../protocol/PluginInfo";
   import type { HudStore } from "../stores/hud.svelte";
+  import { stillMotion } from "../still";
 
   let {
     nav,
@@ -53,6 +54,8 @@
   } = $props();
 
   const turn = $derived(store?.state.turn ?? null);
+  // The system's preference or the core's setting, whichever asks (ENF-07).
+  const reducedMotion = $derived(stillMotion(store?.state.settings?.reducedMotion));
   const system = currentKeySystem();
   const hints = $derived(keyHints(store?.state.shortcuts ?? null, system));
 
@@ -161,7 +164,7 @@
       />
     </div>
     {#if store !== null}
-      <Answer {turn} clock={store.clock} />
+      <Answer {turn} clock={store.clock} {reducedMotion} />
     {/if}
   </div>
 

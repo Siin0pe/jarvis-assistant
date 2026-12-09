@@ -26,7 +26,7 @@ const data: WebAnswer = {
   ],
 };
 
-function popup(props: { emphasis?: number | null; elapsedMs?: number } = {}) {
+function popup(props: { emphasis?: number | null; elapsedMs?: number; reducedMotion?: boolean } = {}) {
   return render(WebSearchPopup, { data, motion: AT_REST, elapsedMs: 60_000, onclose: () => {}, ...props });
 }
 
@@ -145,6 +145,12 @@ describe("WebSearchPopup", () => {
     // In place: no style left on the rows.
     const settled = [...popup({ elapsedMs: 2500 }).querySelectorAll("li")];
     expect(settled.map((li) => li.getAttribute("style") ?? "")).toEqual(["", "", ""]);
+  });
+
+  it("brings every source in at once when the core asks for less motion (JAR-246)", () => {
+    const rows = [...popup({ elapsedMs: 600, reducedMotion: true }).querySelectorAll("li")];
+    expect(rows.map((li) => li.getAttribute("style") ?? "")).toEqual(["", "", ""]);
+    expect(rows.map((li) => li.inert)).toEqual([false, false, false]);
   });
 });
 

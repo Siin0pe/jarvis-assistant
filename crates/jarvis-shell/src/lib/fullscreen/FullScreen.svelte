@@ -6,8 +6,8 @@
   // only the core's rings move. The header and the answer come with JAR-143
   // and JAR-145.
   import { untrack } from "svelte";
-  import { prefersReducedMotion } from "svelte/motion";
   import type { HudStore } from "../stores/hud.svelte";
+  import { stillMotion } from "../still";
   import CentralCore from "./core/CentralCore.svelte";
   import { FRAME_MS, runFrames } from "./core/frames";
   import { ENTERED, ENTRY_MS, entryAt, type EntryFrame } from "./entry";
@@ -42,7 +42,9 @@
   let entry: EntryFrame = $state(ENTERED);
 
   $effect(() => {
-    if (framed || prefersReducedMotion.current) {
+    // A framed screen does not play it; less motion (the system's or the
+    // core's setting) shows the end at once (ENF-07).
+    if (framed || stillMotion(store.state.settings?.reducedMotion)) {
       entry = ENTERED;
       return;
     }

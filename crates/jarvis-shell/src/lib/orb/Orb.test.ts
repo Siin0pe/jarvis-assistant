@@ -11,6 +11,7 @@ import { CoreClock, type FeedTransport, TauriSource } from "../bridge/feed";
 import type { Event } from "../protocol/Event";
 import type { Feed } from "../protocol/Feed";
 import { HudStore } from "../stores/hud.svelte";
+import { settings } from "../stores/test/settings";
 import { find, render } from "../ui/test/mount";
 import OrbWindow from "../windows/OrbWindow.svelte";
 import { FRAME_MS } from "./motion";
@@ -143,6 +144,16 @@ describe("the orb on the app's store", () => {
   it("stops drawing while its window is hidden", async () => {
     const { store } = await live();
     render(Orb, { store, visible: false });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("stands still when the core asks for less motion, not only the system (JAR-246)", async () => {
+    const { store } = await live();
+    store.state.settings = settings({ reducedMotion: true });
+    render(Orb, { store });
+    // No loop at all: the orb is drawn from the still frame.
+    expect(vi.getTimerCount()).toBe(0);
+    frame(REST_STEP_MS);
     expect(vi.getTimerCount()).toBe(0);
   });
 

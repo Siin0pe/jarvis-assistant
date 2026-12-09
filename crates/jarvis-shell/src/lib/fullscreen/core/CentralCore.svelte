@@ -5,8 +5,8 @@
   // store's state (ADR-0005). `frames.ts` paces the frames, `motion.ts`
   // computes them, `paint.ts` draws them on one canvas.
   import { untrack } from "svelte";
-  import { prefersReducedMotion } from "svelte/motion";
   import type { HudStore } from "../../stores/hud.svelte";
+  import { stillMotion } from "../../still";
   import { coreTexts, texts } from "../../texts";
   import { runFrames } from "./frames";
   import { coreCenter, coreMode } from "./mode";
@@ -18,6 +18,8 @@
 
   const mode = $derived(coreMode(store.state));
   const center = $derived(coreCenter(store.state, mode));
+  // The system's preference or the core's setting, whichever asks (ENF-07).
+  const still = $derived(stillMotion(store.state.settings?.reducedMotion));
 
   const scale = typeof devicePixelRatio === "number" ? devicePixelRatio : 1;
 
@@ -60,7 +62,7 @@
   // theme or the reduced-motion preference changes.
   $effect(() => {
     const current = mode;
-    const reduced = prefersReducedMotion.current;
+    const reduced = still;
     void store.state.theme;
     if (!canvas) return;
     // Read once per run: the class on the section and the theme set them.
@@ -103,7 +105,7 @@
       <span class="title" aria-live="polite">{center.title}</span>
       <span class="caption">{center.caption}</span>
     </p>
-    {#if prefersReducedMotion.current}
+    {#if still}
       <!-- Frozen on purpose (ENF-07): say why, or the user thinks it hangs (JAR-180). -->
       <p class="still">{coreTexts.stillMotion}</p>
     {/if}

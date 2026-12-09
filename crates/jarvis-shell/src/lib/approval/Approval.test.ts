@@ -9,6 +9,7 @@ import { loadFixture } from "../demo/fixtures";
 import type { Command } from "../protocol/Command";
 import type { EventEnvelope } from "../protocol/EventEnvelope";
 import { HudStore } from "../stores/hud.svelte";
+import { settings } from "../stores/test/settings";
 import { find, render } from "../ui/test/mount";
 import Approval from "./Approval.svelte";
 
@@ -48,6 +49,15 @@ describe("the approval card", () => {
     expect(find(root, "h2").textContent).toBe("Lancer npm test dans projets\\api ?");
     expect(find(root, ".value").textContent).toBe("npm test -- --timeout=20000");
     expect(find(root, ".folder").textContent).toContain("C:\\Users\\me\\projets\\api");
+  });
+
+  it("opens at once when the core asks for less motion (JAR-246)", async () => {
+    const { store, advance } = await replayed("permission_command", 1_000);
+    store.state.settings = settings({ reducedMotion: true });
+    const root = render(Approval, { store, send: sender().send });
+    // 45 ms after the card was asked, its entry would only have begun.
+    advance(1_950);
+    expect(Number(find(root, "[role=dialog]").style.opacity)).toBe(1);
   });
 
   it("stays open after a click, and closes on the core's decision only", async () => {

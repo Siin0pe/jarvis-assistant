@@ -9,6 +9,7 @@
   import type { PermissionRequest } from "../protocol/PermissionRequest";
   import type { UserDecision } from "../protocol/UserDecision";
   import type { HudStore } from "../stores/hud.svelte";
+  import { stillMotion } from "../still";
   import { texts } from "../texts";
   import ApprovalCard from "./ApprovalCard.svelte";
   import { ENTER_MS, LEAVE_MS, progress } from "./card";
@@ -20,7 +21,8 @@
   const ticker = new Ticker(untrack(() => store.clock));
   onDestroy(() => ticker.stop());
 
-  const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Follows the system preference as it changes, and the core's setting (ENF-07).
+  const reduced = $derived(stillMotion(store.state.settings?.reducedMotion));
 
   const turn = $derived(store.state.turn);
   const open = $derived(turn?.permission ?? null);
