@@ -132,6 +132,10 @@ impl Jarvis {
     ///
     /// When a required service is missing or cannot be read; the message
     /// names it (see the module documentation).
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the one place where the core's parts are wired together"
+    )]
     pub fn assemble(
         data: &DataDir,
         program: &Path,
