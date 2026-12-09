@@ -1,15 +1,22 @@
 //! A step that follows text from outside (ADR-0030): the model may have been
-//! steered by that text. `memory.remember` then asks a card, never runs
-//! direct (JAR-177), and the answer counts once: the plan already names the
+//! steered by that text. `memory.remember` (JAR-177) and `plugins.enable`
+//! (JAR-176) then ask a card, never run direct, and the answer counts once: the plan already names the
 //! sources, and a lasting rule would keep what that text may have chosen.
 
-use jarvis_protocol::{AlwaysOffer, Decision, PlannedCall};
+use jarvis_protocol::{AlwaysOffer, Decision, PlannedCall, ToolCall};
 
 use crate::memory_tool;
+use crate::plugins_tool;
 
-/// Makes each `memory.remember` of `calls` wait for a card, when the turn
-/// read text from outside (`untrusted_sources`).
-pub(super) fn ask_remember_after_untrusted(
+/// Whether `call` is a core step whose answer counts once: it asks a card
+/// after text from outside, and « always » is never offered for it.
+pub(super) fn asked_once(call: &ToolCall) -> bool {
+    memory_tool::is_remember(call) || plugins_tool::is_enable(call)
+}
+
+/// Makes each `memory.remember` and `plugins.enable` of `calls` wait for a
+/// card, when the turn read text from outside (`untrusted_sources`).
+pub(super) fn ask_core_steps_after_untrusted(
     calls: &mut [PlannedCall],
     untrusted_sources: &[String],
 ) {
@@ -17,7 +24,7 @@ pub(super) fn ask_remember_after_untrusted(
         return;
     }
     for call in calls {
-        if memory_tool::is_remember(&call.call) {
+        if asked_once(&call.call) {
             call.needs_validation = true;
             call.always = AlwaysOffer::Never;
             call.call.decision = Some(Decision::Ask);
@@ -27,7 +34,7 @@ pub(super) fn ask_remember_after_untrusted(
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::{CORE_PLUGIN, PluginId, ToolCall, ToolCallId};
+    use jarvis_protocol::{CORE_PLUGIN, PluginId, ToolCallId};
     use serde_json::json;
 
     use super::*;
@@ -57,7 +64,7 @@ mod tests {
     #[test]
     fn a_preference_after_clean_text_runs_as_it_is() {
         let mut calls = [planned("memory.remember", CORE_PLUGIN)];
-        ask_remember_after_untrusted(&mut calls, &[]);
+        ask_core_steps_after_untrusted(&mut calls, &[]);
         assert!(!calls[0].needs_validation);
         assert_eq!(calls[0].call.decision, Some(Decision::Allow));
         let policy = core_policy("memory.remember");
@@ -67,11 +74,19 @@ mod tests {
     #[test]
     fn a_preference_after_text_from_outside_is_asked_once() {
         let mut calls = [planned("memory.remember", CORE_PLUGIN)];
-        ask_remember_after_untrusted(&mut calls, &["web.fetch".to_owned()]);
+        ask_core_steps_after_untrusted(&mut calls, &["web.fetch".to_owned()]);
         assert!(calls[0].needs_validation);
         assert_eq!(calls[0].call.decision, Some(Decision::Ask));
         assert_eq!(calls[0].always, AlwaysOffer::Never);
         assert_eq!(calls[0].value.as_deref(), Some("sois bref"));
+    }
+
+    #[test]
+    fn a_plugin_turned_on_after_text_from_outside_is_asked() {
+        let mut calls = [planned("plugins.enable", CORE_PLUGIN)];
+        ask_core_steps_after_untrusted(&mut calls, &["web.fetch".to_owned()]);
+        assert!(calls[0].needs_validation);
+        assert_eq!(calls[0].always, AlwaysOffer::Never);
     }
 
     #[test]
@@ -80,7 +95,7 @@ mod tests {
             planned("settings.set", CORE_PLUGIN),
             planned("memory.remember", "jarvis.other"),
         ];
-        ask_remember_after_untrusted(&mut calls, &["web.fetch".to_owned()]);
+        ask_core_steps_after_untrusted(&mut calls, &["web.fetch".to_owned()]);
         for call in &calls {
             assert!(!call.needs_validation, "{call:?}");
             assert_eq!(call.call.decision, Some(Decision::Allow));

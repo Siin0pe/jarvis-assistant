@@ -20,13 +20,11 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, bail};
 use jarvis_core::{
-    AgentLoop, Clock, EventBus, Memory, MemoryLink, ModelInstaller, Orchestrator,
-    OrchestratorConfig, OrchestratorPorts, PermissionGate, PluginHost, ProfileManager, Profiles,
-    SessionManager, SettingsLink, StatusBoard, Telemetry, ToolRegistry,
+    Clock, EventBus, Memory, ModelInstaller, Orchestrator, OrchestratorConfig, OrchestratorPorts,
+    PermissionGate, PluginHost, ProfileManager, Profiles, SessionManager, StatusBoard, Telemetry,
+    ToolRegistry,
 };
-use jarvis_model::{
-    LaunchSpec, Launcher, LlamaClient, LlamaServerConfig, LlamaServerManager, LocalModel,
-};
+use jarvis_model::{LaunchSpec, Launcher, LlamaServerConfig, LlamaServerManager};
 use jarvis_protocol::{
     Command, CommandOutcome, CoreSettings, CoreStatus, Engine, ModelServer, ModelStore,
     PermissionSettings, PluginStore, ProfileStore, SettingsStore, ValidationMode, VoiceLink,
@@ -41,8 +39,10 @@ use crate::cpu::SystemCpu;
 use crate::gpu;
 use crate::routing::try_route;
 use crate::system_paths::{SystemPaths, default_protected_folders};
+use engine::agent_loop;
 use plugins::plugin_host;
 
+mod engine;
 mod plugins;
 
 /// Environment variable naming the llama-server program, for a development
@@ -183,8 +183,7 @@ impl Jarvis {
             .with_context(|| format!("model profile {}", active.name.as_str()))?;
 
         let registry = Arc::new(ToolRegistry::new(Arc::clone(&plugins.launcher)));
-        let (engine, settings_tools, memory_tools) =
-            agent_loop(&server, &registry, &permissions, &memory)?;
+        let (engine, links) = agent_loop(&server, &registry, &permissions, &memory)?;
         let engine: Arc<dyn Engine> = Arc::new(engine);
         let voice = Arc::new(VoiceServiceClient::new(voice));
         let orchestrator = Arc::new(Orchestrator::new(
@@ -205,8 +204,8 @@ impl Jarvis {
                 os: std::env::consts::OS.to_owned(),
             },
         ));
-        orchestrator.answer_settings_tools(&settings_tools);
-        orchestrator.answer_memory_tool(&memory_tools);
+        orchestrator.answer_settings_tools(&links.settings);
+        orchestrator.answer_memory_tool(&links.memory);
         let plugins = plugin_host(
             plugins,
             &plugin_choices,
@@ -217,6 +216,7 @@ impl Jarvis {
             &orchestrator,
             settings.language,
         );
+        orchestrator.answer_plugins(&plugins, &links.plugins);
         let status = StatusBoard::new(
             bus.clone(),
             Arc::clone(&orchestrator),
@@ -364,32 +364,6 @@ impl Jarvis {
             tracing::warn!(error = %err, "model server did not stop cleanly");
         }
     }
-}
-
-/// The agent loop on the local model, and the links that give the model its
-/// `settings.get`, `settings.set` (JAR-192) and `memory.remember` (JAR-177)
-/// once the orchestrator, made after the loop, answers them.
-fn agent_loop(
-    server: &Arc<LlamaServerManager>,
-    registry: &Arc<ToolRegistry>,
-    permissions: &PermissionGate,
-    memory: &Arc<Memory>,
-) -> anyhow::Result<(AgentLoop, SettingsLink, MemoryLink)> {
-    let model = LocalModel::new(
-        LlamaClient::new().context("model client")?,
-        Arc::clone(server) as Arc<dyn ModelServer>,
-    );
-    let settings_tools = SettingsLink::default();
-    let memory_tools = MemoryLink::default();
-    let engine = AgentLoop::new(
-        Arc::new(model),
-        Arc::clone(registry) as _,
-        Arc::new(permissions.clone()),
-    )
-    .with_memory(Arc::clone(memory))
-    .with_settings_tools(settings_tools.clone())
-    .with_memory_tool(memory_tools.clone());
-    Ok((engine, settings_tools, memory_tools))
 }
 
 /// The telemetry of a visible HUD, on the system's graphics card (JAR-166):

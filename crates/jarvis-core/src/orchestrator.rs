@@ -17,10 +17,12 @@ use tokio_util::task::TaskTracker;
 use crate::events::{Delivery, EventBus};
 use crate::listen::{ListenController, ListenTimeouts};
 use crate::memory::Memory;
+use crate::plugins_tool::PluginLink;
 use crate::sessions::SessionManager;
 use crate::settings_tool::ShortcutKeys;
 
 mod assistant_memory;
+mod assistant_plugins;
 mod assistant_settings;
 mod commands;
 mod config;
@@ -68,6 +70,8 @@ pub struct Orchestrator {
     settings: Arc<dyn SettingsStore>,
     sessions: Arc<SessionManager>,
     memory: Arc<Memory>,
+    /// The plugin host, once `answer_plugins` gave it.
+    plugins: PluginLink,
     bus: EventBus,
     shared: Arc<Mutex<Shared>>,
     running: tokio::sync::Mutex<Option<Running>>,
@@ -134,6 +138,7 @@ impl Orchestrator {
             settings,
             sessions,
             memory,
+            plugins: PluginLink::default(),
             bus,
             shared: Arc::new(Mutex::new(shared)),
             running: tokio::sync::Mutex::new(None),

@@ -3,7 +3,7 @@
 
 use jarvis_protocol::{Decision, PermissionReason, PermissionRule, ToolCall, ToolPolicy};
 
-use crate::memory_tool;
+use super::untrusted;
 use crate::settings_tool;
 
 /// The rule « always allow » adds for `call` (its arguments canonical).
@@ -18,11 +18,13 @@ use crate::settings_tool;
 /// for the theme must not allow the microphone or the shortcuts. Nothing for
 /// `memory.remember` (JAR-177): each preference is the user's words, and a
 /// card asked after text from outside (ADR-0030) is asked again next time.
+/// Nothing for `plugins.enable` either (JAR-176): « toujours » would let the
+/// model turn any plugin on.
 pub(super) fn always_allow(call: &ToolCall, policy: &ToolPolicy) -> Option<PermissionRule> {
     if policy.confirm == Some(PermissionReason::SystemCommand) {
         return None;
     }
-    if memory_tool::is_remember(call) {
+    if untrusted::asked_once(call) {
         return None;
     }
     if policy.confirm.is_none() && !settings_tool::is_set(call) {

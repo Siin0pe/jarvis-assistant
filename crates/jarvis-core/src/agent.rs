@@ -17,6 +17,7 @@ use tracing::Instrument;
 
 use crate::memory::Memory;
 use crate::memory_tool::MemoryLink;
+use crate::plugins_tool::PluginLink;
 use crate::settings_tool::SettingsLink;
 
 mod calls;
@@ -68,6 +69,7 @@ impl AgentLoop {
                 memory: None,
                 settings: SettingsLink::default(),
                 memory_tool: MemoryLink::default(),
+                plugins_tool: PluginLink::default(),
             },
         }
     }
@@ -94,6 +96,14 @@ impl AgentLoop {
     #[must_use]
     pub fn with_memory_tool(mut self, link: MemoryLink) -> Self {
         self.parts.memory_tool = link;
+        self
+    }
+
+    /// The same loop, giving the model `plugins.enable` once `link` is bound
+    /// to a host that has plugins (JAR-176).
+    #[must_use]
+    pub fn with_plugins_tool(mut self, link: PluginLink) -> Self {
+        self.parts.plugins_tool = link;
         self
     }
 }

@@ -266,12 +266,13 @@ mod tests {
             context.turn.lang = lang;
             let prompt = system_prompt(&context, &skills, &memories).unwrap();
             // The model's template writes the tools in the system prompt too:
-            // the settings' and the memory's tools count in its budget
-            // (JAR-192, JAR-177).
+            // the settings', memory's and plugins' tools count in its budget
+            // (JAR-192, JAR-177, JAR-176).
             let memory = crate::memory_tool::spec();
+            let plugins = crate::plugins_tool::spec();
             let tools: usize = crate::settings_tool::specs()
                 .iter()
-                .chain(std::iter::once(&memory))
+                .chain([&memory, &plugins])
                 .map(|spec| estimated_tokens(&serde_json::to_string(spec).unwrap()))
                 .sum();
             let tokens = estimated_tokens(&prompt) + tools;

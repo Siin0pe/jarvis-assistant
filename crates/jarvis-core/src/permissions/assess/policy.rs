@@ -3,6 +3,7 @@
 use jarvis_protocol::{CORE_PLUGIN, ToolCall, ToolPolicy};
 
 use crate::memory_tool::MEMORY_REMEMBER;
+use crate::plugins_tool::PLUGINS_ENABLE;
 use crate::settings_tool::SETTINGS_SET;
 
 /// A tool that only reads or shows, with nothing to confirm.
@@ -20,8 +21,8 @@ fn reads(tool: &str) -> ToolPolicy {
 }
 
 /// The policy of the core's own tools: they only read or show, except
-/// `settings.set` (JAR-192) and `memory.remember` (JAR-177), steps like any
-/// other. « Always » covers one setting only (ADR-0010), and nothing for a
+/// `settings.set` (JAR-192), `memory.remember` (JAR-177) and `plugins.enable`
+/// (JAR-176), steps like any other. « Always » covers one setting only (ADR-0010), and nothing for a
 /// preference: each one is the user's words.
 pub(in crate::permissions) fn core_policy(tool: &str) -> ToolPolicy {
     if tool == MEMORY_REMEMBER {
@@ -29,6 +30,13 @@ pub(in crate::permissions) fn core_policy(tool: &str) -> ToolPolicy {
             read_only: false,
             summary: Some("me souvenir de « {/text} »".to_owned()),
             always_allow_by: Some("/text".to_owned()),
+            ..reads(tool)
+        };
+    }
+    if tool == PLUGINS_ENABLE {
+        return ToolPolicy {
+            read_only: false,
+            summary: Some("Réactiver le plugin {/plugin}".to_owned()),
             ..reads(tool)
         };
     }

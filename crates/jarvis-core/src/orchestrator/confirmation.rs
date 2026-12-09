@@ -26,6 +26,8 @@ pub(super) enum Confirmation {
     VoiceOff,
     /// « reparle »: the answers are spoken again.
     VoiceOn,
+    /// « oui, relance-le »: the plugin is starting again (JAR-176).
+    Relaunching,
 }
 
 impl Confirmation {
@@ -56,6 +58,8 @@ impl Confirmation {
             (Self::VoiceOff, Lang::En) => "My voice is off: I'll answer in writing.",
             (Self::VoiceOn, Lang::Fr) => "Ma voix est rallumée.",
             (Self::VoiceOn, Lang::En) => "My voice is back on.",
+            (Self::Relaunching, Lang::Fr) => "Je le relance.",
+            (Self::Relaunching, Lang::En) => "Restarting it.",
         }
     }
 }
@@ -103,6 +107,11 @@ mod tests {
                 Confirmation::VoiceOn,
                 "Ma voix est rallumée.",
                 "My voice is back on.",
+            ),
+            (
+                Confirmation::Relaunching,
+                "Je le relance.",
+                "Restarting it.",
             ),
         ] {
             assert_eq!(confirmation.text(Lang::Fr), french, "{confirmation:?}");

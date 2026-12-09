@@ -25,14 +25,18 @@ use tokio_util::sync::CancellationToken;
 use crate::events::{Delivery, EventBus};
 
 mod notices;
+mod offer;
 mod registry;
+mod relaunch;
 mod restarts;
+mod texts;
 
 pub use registry::{PLUGIN_NOTICES_KEPT, ToolRegistry};
 
 use notices::NoticeRelay;
 pub use notices::VoiceOutput;
-use restarts::{AfterCrash, Restarts};
+use offer::Offer;
+use restarts::{AfterCrash, CALM, Restarts};
 
 /// The longest a plugin's start may take, its servers' initialization and
 /// tool lists included; past it, the start counts as a crash. Proposed in
@@ -56,6 +60,8 @@ struct Entry {
     plugin: Arc<BuiltinPlugin>,
     state: PluginState,
     restarts: Restarts,
+    /// When the user turned it on again after it was given up.
+    relaunched: Option<tokio::time::Instant>,
     /// Its running task, which starts and watches it, while it is enabled.
     run: Option<(CancellationToken, JoinHandle<()>)>,
 }
@@ -69,6 +75,8 @@ struct Inner {
     /// Language of the notices: the answers' language (EF-03).
     language: Lang,
     voice_output: VoiceOutput,
+    /// The plugin whose notice asks whether to restart it.
+    offer: Offer,
     plugins: Mutex<BTreeMap<PluginId, Entry>>,
     /// The notice relay's task, from [`PluginHost::start`] to
     /// [`PluginHost::shutdown`].
@@ -109,6 +117,7 @@ impl PluginHost {
                     plugin: Arc::new(plugin),
                     state: PluginState::Disabled,
                     restarts: Restarts::default(),
+                    relaunched: None,
                     run: None,
                 };
                 (entry.plugin.manifest.plugin.id.clone(), entry)
@@ -122,6 +131,7 @@ impl PluginHost {
                 store,
                 language,
                 voice_output,
+                offer: Offer::default(),
                 plugins: Mutex::new(plugins),
                 relay: Mutex::new(None),
                 changes: tokio::sync::Mutex::new(()),
@@ -195,6 +205,9 @@ impl PluginHost {
                 return Ok(());
             }
             entry.restarts = Restarts::default();
+            entry.relaunched =
+                matches!(entry.state, PluginState::Failed { .. }).then(tokio::time::Instant::now);
+            self.inner.offer.withdraw(&self.inner.bus, plugin_id);
             launch(&self.inner, plugin_id, entry);
         }
         self.record(plugin_id, true).await;
@@ -214,6 +227,7 @@ impl PluginHost {
             let entry = plugins
                 .get_mut(plugin_id)
                 .ok_or_else(|| unknown(plugin_id))?;
+            self.inner.offer.withdraw(&self.inner.bus, plugin_id);
             take_run(entry)
         };
         stop(&self.inner, plugin_id, run).await;
@@ -449,46 +463,33 @@ fn with_restarts<R>(
 }
 
 /// Leaves the plugin stopped after its restarts, and tells the user: said
-/// aloud when the answers are (JAR-7). Nothing when the user disabled it
-/// meanwhile: a plugin just turned off is not reported as broken.
+/// aloud during a conversation when the answers are, else only shown
+/// (JAR-176). The notice asks whether to restart it, unless the user just
+/// did and it failed again within [`CALM`]. Nothing when the user disabled
+/// it meanwhile: a plugin just turned off is not reported as broken.
 fn give_up(inner: &Inner, plugin_id: &PluginId, cancel: &CancellationToken, reason: String) {
-    let name = {
-        let mut plugins = inner.plugins.lock();
-        let Some(entry) = plugins.get_mut(plugin_id) else {
-            return;
-        };
-        // `disable` and `shutdown` cancel the task under this lock.
-        if cancel.is_cancelled() {
-            return;
-        }
-        tracing::warn!(plugin_id = %plugin_id, "plugin given up after its restarts");
-        // Its task ends here: the plugin no longer runs. `enable` starts it
-        // again.
-        entry.run = None;
-        publish_state(&inner.bus, plugin_id, entry, PluginState::Failed { reason });
-        entry.plugin.manifest.plugin.name.clone()
+    // Read before the host's lock: they take locks of their own.
+    let delivery = inner.offer.delivery(|| (inner.voice_output)());
+    let mut plugins = inner.plugins.lock();
+    let Some(entry) = plugins.get_mut(plugin_id) else {
+        return;
     };
-    inner.bus.notify(
-        NoticeLevel::Error,
-        texts::given_up(inner.language, &name),
-        Delivery::as_answers((inner.voice_output)()),
-    );
-}
-
-mod texts {
-    use jarvis_protocol::Lang;
-
-    pub(super) fn given_up(lang: Lang, name: &str) -> String {
-        match lang {
-            Lang::Fr => format!("Le plugin {name} ne répond plus, je l'ai désactivé."),
-            Lang::En => format!("The {name} plugin stopped answering, I turned it off."),
-        }
+    // `disable` and `shutdown` cancel the task under this lock.
+    if cancel.is_cancelled() {
+        return;
     }
-
-    pub(super) fn not_recorded(lang: Lang, name: &str) -> String {
-        match lang {
-            Lang::Fr => format!("Je n'ai pas pu enregistrer ce choix pour le plugin {name}."),
-            Lang::En => format!("I could not save this choice for the {name} plugin."),
-        }
-    }
+    tracing::warn!(plugin_id = %plugin_id, "plugin given up after its restarts");
+    // Its task ends here: the plugin no longer runs. `enable` starts it
+    // again.
+    entry.run = None;
+    let again = entry
+        .relaunched
+        .take()
+        .is_some_and(|at| at.elapsed() < CALM);
+    publish_state(&inner.bus, plugin_id, entry, PluginState::Failed { reason });
+    // Still under the lock: an `enable` that follows finds the question.
+    let asked = (plugin_id, entry.plugin.manifest.plugin.name.as_str());
+    inner
+        .offer
+        .announce(&inner.bus, inner.language, delivery, asked, again);
 }

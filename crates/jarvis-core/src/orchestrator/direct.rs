@@ -7,7 +7,8 @@
 //! last answer again; « plus court » starts a turn that asks the model for a
 //! shorter version of it; « nouvelle conversation » closes the session and
 //! goes on listening; « coupe ta voix » and « reparle » are `voice.output`
-//! (JAR-191); « oui » and « non » answer the card the running
+//! (JAR-191); « oui, relance-le » turns on again the plugin given up after
+//! its crashes (JAR-176); « oui » and « non » answer the card the running
 //! turn waits on (ADR-0010), for the calls exactly as the card shows them;
 //! a « oui » to a card that names untrusted sources is asked on screen
 //! (ADR-0030).
@@ -117,8 +118,24 @@ impl Orchestrator {
             }
             DirectCommand::MuteVoice => self.switch_voice(false, lang).await,
             DirectCommand::UnmuteVoice => self.switch_voice(true, lang).await,
+            DirectCommand::Relaunch => {
+                // No plugin waits: the words are for the model.
+                if !self.relaunch(lang).await {
+                    return Handled::ByTheModel(None);
+                }
+            }
         }
         Handled::Here
+    }
+
+    /// « oui, relance-le », said or typed: whether a plugin waited for it.
+    async fn relaunch(&self, lang: Lang) -> bool {
+        let relaunched = self.relaunch_apart();
+        if relaunched {
+            self.listen.on_activity().await;
+            self.confirm(Confirmation::Relaunching, lang);
+        }
+        relaunched
     }
 
     /// « coupe ta voix » and « reparle »: `voice.output`, confirmed once
@@ -147,9 +164,19 @@ impl Orchestrator {
     /// « oui » to a card that names untrusted sources (ADR-0030: the card's
     /// buttons show them), it is refused with the reason, in the user's
     /// language, and the turn goes on: a new turn would cut it. `None` for
-    /// any other text, or when no turn runs: the text is then a request.
+    /// any other text, or when no turn runs: the text is then a request. A
+    /// typed « oui, relance-le » answers a plugin's notice (JAR-176).
     pub(super) async fn typed_answer(&self, text: &str) -> Option<CommandOutcome> {
-        let decision = card_decision(DirectCommand::recognize(text)?)?;
+        let command = DirectCommand::recognize(text)?;
+        // The notice may only be shown: its answer may be typed.
+        if command == DirectCommand::Relaunch {
+            let lang = self.shared.lock().config.settings.language;
+            return self
+                .relaunch(lang)
+                .await
+                .then_some(CommandOutcome::Accepted);
+        }
+        let decision = card_decision(command)?;
         let refused = match self.decide_card(decision).await? {
             SpokenAnswer::Decided => return Some(CommandOutcome::Accepted),
             SpokenAnswer::OnScreenOnly => Confirmation::OnScreen,

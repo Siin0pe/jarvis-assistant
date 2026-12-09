@@ -36,6 +36,9 @@ pub enum DirectCommand {
     /// « reparle », « remets ta voix »: speak the answers again, as
     /// `voice.output` on.
     UnmuteVoice,
+    /// « oui, relance-le »: turn on again the plugin whose notice asks for
+    /// it (JAR-176).
+    Relaunch,
 }
 
 /// Each command's phrases, French then English. Both languages are checked
@@ -106,6 +109,15 @@ const PHRASES: &[(DirectCommand, &[&str])] = &[
     (
         DirectCommand::UnmuteVoice,
         &["reparle", "remets ta voix", "speak again", "voice on"],
+    ),
+    (
+        DirectCommand::Relaunch,
+        &[
+            "oui relance-le",
+            "relance-le",
+            "yes restart it",
+            "restart it",
+        ],
     ),
 ];
 
