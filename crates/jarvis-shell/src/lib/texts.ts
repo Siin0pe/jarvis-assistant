@@ -167,6 +167,7 @@ export const texts = {
     /** The system answers with the position it had. */
     kept: "Le système a gardé l'ancien réglage.",
     unreachable: "Jarvis ne répond pas : rien n'a changé.",
+    retry: "Réessayer",
   },
   screens: {
     /** A screen whose content comes with a later ticket. */
