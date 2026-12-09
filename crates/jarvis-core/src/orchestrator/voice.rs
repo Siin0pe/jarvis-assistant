@@ -74,7 +74,7 @@ impl Orchestrator {
                     self.bus
                         .publish(Some(turn_id.clone()), Event::TurnFirstWord { after_ms });
                 }
-                self.listen.on_tts_started();
+                self.listen.on_tts_started().await;
                 self.bus
                     .publish(Some(turn_id), Event::SpeechState { speaking: true });
             }
@@ -82,7 +82,7 @@ impl Orchestrator {
                 // An answer is an exchange: the automatic pause counts from
                 // its end, and Jarvis listens without the wake word for a
                 // while.
-                self.listen.on_answer_spoken();
+                self.listen.on_answer_spoken().await;
                 self.bus
                     .publish(Some(turn_id), Event::SpeechState { speaking: false });
             }

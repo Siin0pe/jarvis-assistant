@@ -112,7 +112,8 @@ impl Relay {
                             None,
                             Some("the turn stopped on an internal error".to_owned()),
                             None,
-                        );
+                        )
+                        .await;
                     }
                     // Only `abort` cancels a task, and nothing aborts it.
                     Err(err) => tracing::error!(error = %err, "the turn's task was cancelled"),
@@ -216,7 +217,7 @@ impl Relay {
                     }
                     self.end_speech(&speech).await;
                     self.close(&mut notice);
-                    log.end(status, first_token_ms, error, usage);
+                    log.end(status, first_token_ms, error, usage).await;
                     return;
                 }
             }
@@ -229,7 +230,8 @@ impl Relay {
             first_token_ms,
             Some("the engine stopped without ending the turn".to_owned()),
             None,
-        );
+        )
+        .await;
     }
 
     /// Waits for the engine's next event, a plan on the bus or the next
@@ -382,7 +384,7 @@ impl Relay {
 impl TurnLog {
     /// Closes the turn in the session, records it and the engine's token
     /// counts (`usage`, for the telemetry), and publishes `turn.ended`.
-    fn end(
+    async fn end(
         &self,
         status: TurnStatus,
         first_token_ms: Option<u32>,
@@ -410,7 +412,7 @@ impl TurnLog {
             latency,
             error,
         });
-        self.listen.on_turn_ended();
+        self.listen.on_turn_ended().await;
     }
 
     /// Adds `text` to the turn's answer and publishes it; the first one

@@ -7,6 +7,7 @@ use jarvis_protocol::mock::MockVoiceLink;
 use jarvis_protocol::{VoiceError, VoiceInfo};
 
 use super::*;
+use tokio_util::sync::CancellationToken;
 
 use ListenState::{Active, Idle, Paused};
 
