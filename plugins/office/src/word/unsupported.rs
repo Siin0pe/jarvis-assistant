@@ -2,7 +2,8 @@
 
 use tokio_util::sync::CancellationToken;
 
-use super::ports::{OpenDocument, Selector, Word};
+use super::ports::Word;
+use crate::document::{OpenDocument, Selector};
 use crate::edit::EditPlan;
 use crate::error::OfficeError;
 

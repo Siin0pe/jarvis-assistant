@@ -44,14 +44,14 @@ pub(crate) trait Document {
     ///
     /// # Errors
     ///
-    /// `OfficeError::Word` when Word refuses the read.
+    /// `OfficeError::App` when Word refuses the read.
     fn track_changes(&self) -> Result<bool, OfficeError>;
 
     /// Turns change tracking on or off.
     ///
     /// # Errors
     ///
-    /// `OfficeError::Word` when Word refuses the change.
+    /// `OfficeError::App` when Word refuses the change.
     fn set_track_changes(&self, on: bool) -> Result<(), OfficeError>;
 
     /// Replaces every occurrence of `find`, with Track Changes on.
@@ -59,14 +59,14 @@ pub(crate) trait Document {
     /// # Errors
     ///
     /// `OfficeError::NotFound` when nothing matches, and
-    /// `OfficeError::Word` when Word refuses the change.
+    /// `OfficeError::App` when Word refuses the change.
     fn replace(&self, find: &str, replace: &str) -> Result<(), OfficeError>;
 
     /// Inserts `text` at the end of the document, with Track Changes on.
     ///
     /// # Errors
     ///
-    /// `OfficeError::Word` when Word refuses the insertion.
+    /// `OfficeError::App` when Word refuses the insertion.
     fn insert(&self, text: &str) -> Result<(), OfficeError>;
 
     /// Formats every occurrence of `find`, with Track Changes on.
@@ -74,7 +74,7 @@ pub(crate) trait Document {
     /// # Errors
     ///
     /// `OfficeError::NotFound` when nothing matches, and
-    /// `OfficeError::Word` when Word refuses the change.
+    /// `OfficeError::App` when Word refuses the change.
     fn format(&self, find: &str, format: &Format) -> Result<usize, OfficeError>;
 }
 

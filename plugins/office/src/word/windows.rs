@@ -7,25 +7,19 @@
 //! apartment is initialized and released on that same thread (JAR-26,
 //! research `plugins.md`: a dedicated `STA` thread, here one per call).
 
-#![expect(
-    unsafe_code,
-    reason = "Word is driven through COM, an unsafe system API"
-)]
-
-mod com;
-
 use tokio_util::sync::CancellationToken;
-use windows::Win32::System::Com::{
-    CLSIDFromProgID, COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize, IDispatch,
-};
-use windows::Win32::System::Ole::GetActiveObject;
-use windows::core::{HSTRING, IUnknown, Interface};
 
-use self::com::{Dispatch, Value};
-use super::ports::{OpenDocument, Selector, Word};
+use super::ports::Word;
+use crate::com::{Dispatch, Value, with_app};
+use crate::document::{Kind, OpenDocument, Selector};
 use crate::edit::{Document, EditPlan, apply_plan};
 use crate::error::OfficeError;
 use crate::format::Format;
+use crate::paths::matches;
+
+/// Word's automation name, and how a refusal names it.
+const PROGID: &str = "Word.Application";
+const APP: &str = "Word";
 
 /// `wdReplaceAll` in Word's object model.
 const WD_REPLACE_ALL: i32 = 2;
@@ -41,23 +35,22 @@ const WD_COLLAPSE_END: i32 = 0;
 /// keeps returning the same match would otherwise loop forever.
 const FORMAT_LIMIT: usize = 1_000;
 
-/// `MK_E_UNAVAILABLE`: no running Word in the Running Object Table.
-const MK_E_UNAVAILABLE: i32 = i32::from_ne_bytes(0x8004_01E3_u32.to_ne_bytes());
-
 /// The implementation of [`Word`] over `COM`.
 #[derive(Debug)]
 pub(crate) struct SystemWord;
 
 impl Word for SystemWord {
     fn list_open(&self) -> Result<Vec<OpenDocument>, OfficeError> {
-        with_app(|application| {
+        with_app(PROGID, APP, |application| {
             let documents = application.get("Documents")?.object()?;
             open_documents(&documents)
         })
     }
 
     fn read(&self, selector: &Selector) -> Result<String, OfficeError> {
-        with_app(|application| find_document(application, selector)?.text())
+        with_app(PROGID, APP, |application| {
+            find_document(application, selector)?.text()
+        })
     }
 
     fn edit(
@@ -66,63 +59,11 @@ impl Word for SystemWord {
         plan: &EditPlan,
         cancel: &CancellationToken,
     ) -> Result<Vec<String>, OfficeError> {
-        with_app(|application| {
+        with_app(PROGID, APP, |application| {
             let document = find_document(application, selector)?;
             apply_plan(&document, plan, cancel)
         })
     }
-}
-
-/// Runs `work` in a `COM` apartment of its own: Word's objects never leave the
-/// thread that reached them.
-fn with_app<T>(work: impl FnOnce(&Dispatch) -> Result<T, OfficeError>) -> Result<T, OfficeError> {
-    let _apartment = Apartment::init()?;
-    let application = active_word()?;
-    work(&application)
-}
-
-/// A `COM` apartment, released when the call ends, errors and panics included.
-struct Apartment;
-
-impl Apartment {
-    fn init() -> Result<Self, OfficeError> {
-        // SAFETY: no reserved value, and the apartment is released by `Drop`.
-        let initialized = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
-        initialized
-            .ok()
-            .map_err(|error| OfficeError::Word(format!("COM could not start: {error}")))?;
-        Ok(Self)
-    }
-}
-
-impl Drop for Apartment {
-    fn drop(&mut self) {
-        // SAFETY: this thread initialized COM once, and this balances it.
-        unsafe { CoUninitialize() };
-    }
-}
-
-/// The running Word, through its automation interface.
-fn active_word() -> Result<Dispatch, OfficeError> {
-    let progid = HSTRING::from("Word.Application");
-    // SAFETY: `progid` is a wide string that lives for the call.
-    let clsid = unsafe { CLSIDFromProgID(&progid) }.map_err(|error| {
-        OfficeError::Word(format!("Word.Application is not registered: {error}"))
-    })?;
-    let mut unknown: Option<IUnknown> = None;
-    // SAFETY: `clsid` is valid and `unknown` is a valid out parameter.
-    unsafe { GetActiveObject(&raw const clsid, None, &raw mut unknown) }.map_err(|error| {
-        if error.code().0 == MK_E_UNAVAILABLE {
-            OfficeError::WordNotRunning
-        } else {
-            OfficeError::Word(format!("Word cannot be reached: {error}"))
-        }
-    })?;
-    let unknown = unknown.ok_or(OfficeError::WordNotRunning)?;
-    let dispatch: IDispatch = unknown.cast().map_err(|error| {
-        OfficeError::Word(format!("Word's automation interface is missing: {error}"))
-    })?;
-    Ok(Dispatch::from_dispatch(dispatch))
 }
 
 /// The open documents, in Word's order.
@@ -131,9 +72,10 @@ fn open_documents(collection: &Dispatch) -> Result<Vec<OpenDocument>, OfficeErro
     let mut open = Vec::new();
     for index in 1..=count {
         let document = collection
-            .call("Item", vec![Value::integer(index)])?
+            .get_with("Item", vec![Value::integer(index)])?
             .object()?;
         open.push(OpenDocument {
+            kind: Kind::Word,
             name: document.get("Name")?.text()?,
             path: document.get("FullName")?.text()?,
         });
@@ -147,7 +89,7 @@ fn find_document(application: &Dispatch, selector: &Selector) -> Result<WordDocu
     let count = collection.get("Count")?.count()?;
     for index in 1..=count {
         let document = collection
-            .call("Item", vec![Value::integer(index)])?
+            .get_with("Item", vec![Value::integer(index)])?
             .object()?;
         if is_document(selector, &document)? {
             return Ok(WordDocument { document });
@@ -158,49 +100,11 @@ fn find_document(application: &Dispatch, selector: &Selector) -> Result<WordDocu
 
 /// Whether `document` is the one `selector` names.
 fn is_document(selector: &Selector, document: &Dispatch) -> Result<bool, OfficeError> {
-    match selector {
-        Selector::Name(name) => {
-            let shown = document.get("Name")?.text()?;
-            Ok(shown.to_lowercase() == name.to_lowercase())
-        }
-        Selector::Path(path) => {
-            let full = document.get("FullName")?.text()?;
-            if full.is_empty() {
-                return Ok(false);
-            }
-            // A document never saved is named `Document1`, a path that
-            // does not exist: it is not the one asked for, and not an error
-            // that would hide the documents after it.
-            let Ok(opened) = canonical(&full) else {
-                return Ok(false);
-            };
-            Ok(same_path(&canonical(path)?, &opened))
-        }
-    }
-}
-
-/// The canonical form of a path the model gave, or of a document's own path.
-fn canonical(path: &str) -> Result<String, OfficeError> {
-    std::fs::canonicalize(path)
-        .map(|path| path.to_string_lossy().into_owned())
-        .map_err(|source| OfficeError::Path {
-            path: path.to_owned(),
-            source,
-        })
-}
-
-/// Two paths for the same file. Windows ignores case and both separators,
-/// and `canonicalize` may keep the `\\?\` prefix on one side only.
-fn same_path(left: &str, right: &str) -> bool {
-    normalize(left) == normalize(right)
-}
-
-/// A path as Windows compares it.
-fn normalize(path: &str) -> String {
-    path.strip_prefix(r"\\?\")
-        .unwrap_or(path)
-        .replace('/', "\\")
-        .to_lowercase()
+    matches(
+        selector,
+        &document.get("Name")?.text()?,
+        &document.get("FullName")?.text()?,
+    )
 }
 
 /// One open document, as the tools see it.
@@ -213,7 +117,7 @@ impl WordDocument {
     ///
     /// # Errors
     ///
-    /// `OfficeError::Word` when Word refuses the read.
+    /// `OfficeError::App` when Word refuses the read.
     fn text(&self) -> Result<String, OfficeError> {
         let content = self.document.get("Content")?.object()?;
         content.get("Text")?.text()

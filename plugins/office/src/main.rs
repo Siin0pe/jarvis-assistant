@@ -1,35 +1,49 @@
-//! `jarvis-office`, Jarvis's Office plugin (JAR-26): an `MCP` server on stdio
-//! that reads and edits the Word documents the user has open, through `COM`,
-//! with Track Changes forced on for every edit and restored afterwards
-//! (spec §6.4.1, EF-18).
+//! `jarvis-office`, Jarvis's Office plugin (JAR-26, JAR-27): an `MCP` server
+//! on stdio that reads and edits the Word, `PowerPoint` and Excel documents
+//! the user has open, through `COM`. Word edits force Track Changes on and
+//! restore the document's setting afterwards; every edit keeps the existing
+//! formatting (spec §6.4.1, EF-18).
 //!
-//! Its tools are `office.list_open`, `docx.read` and `docx.edit` (replace,
-//! insert or format). A document is named by the window name
-//! `office.list_open` gives or by its full path, which the plugin
-//! canonicalizes before matching. Arguments are parsed with
-//! `deny_unknown_fields`, and every change is planned before Word is
-//! touched. `COM` lives in `word::windows`, behind the `word::ports::Word`
-//! trait; Linux and macOS answer « unavailable on this system ».
+//! Its tools are `office.list_open`, `docx.read` and `docx.edit`,
+//! `pptx.read` and `pptx.edit`, `xlsx.read` and `xlsx.write`. A document is
+//! named by the window name `office.list_open` gives or by its full path,
+//! which the plugin canonicalizes before matching. Arguments are parsed with
+//! `deny_unknown_fields`, and every change is planned before an application
+//! is touched. `COM` lives in `com`, behind the traits of `word::ports`,
+//! `powerpoint::ports` and `excel::ports`; Linux and macOS answer
+//! « unavailable on this system ».
 //!
-//! `PowerPoint`, Excel, closed files (`OOXML` without Office) and the HUD surface
-//! are follow-ups (JAR-27, JAR-28).
+//! Closed files (`OOXML` without Office) and the HUD surface are follow-ups
+//! (JAR-28).
 
-// What edits a document is called by the Windows implementation alone: the
-// other systems answer « unavailable » before any of it.
+// What drives an application is used by the Windows implementations alone:
+// the other systems answer « unavailable » before any of it.
 #![cfg_attr(
     all(not(windows), not(test)),
-    expect(dead_code, reason = "only the Windows implementation edits a document")
+    expect(
+        dead_code,
+        reason = "only the Windows implementations and the tests drive an application"
+    )
 )]
 
 mod args;
+#[cfg(windows)]
+mod com;
+mod document;
 mod edit;
 mod error;
+mod excel;
 mod format;
+#[cfg(windows)]
+mod paths;
+mod powerpoint;
 mod server;
 mod word;
 
 use std::process::ExitCode;
 
+use excel::SystemExcel;
+use powerpoint::SystemPowerPoint;
 use rmcp::ServiceExt;
 use server::OfficeServer;
 use word::SystemWord;
@@ -41,7 +55,7 @@ use word::SystemWord;
 )]
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> ExitCode {
-    let running = match OfficeServer::new(SystemWord)
+    let running = match OfficeServer::new(SystemWord, SystemPowerPoint, SystemExcel)
         .serve(rmcp::transport::stdio())
         .await
     {
@@ -69,7 +83,7 @@ mod tests {
         let manifest = PluginManifest::from_toml(include_str!("../jarvis-plugin.toml"))
             .expect("the office manifest is valid");
         assert_eq!(manifest.plugin.id.as_str(), "jarvis.office");
-        // The user turns it on: it drives Word and changes the document.
+        // The user turns it on: it drives Office and changes the documents.
         assert!(!manifest.plugin.default_enabled);
         assert!(
             manifest
@@ -85,13 +99,19 @@ mod tests {
                 .find(|tool| tool.name == name)
                 .expect("the tool is declared")
         };
-        assert!(tool("office.list_open").read_only);
-        assert!(tool("docx.read").read_only);
-        assert!(tool("docx.read").untrusted_output);
-        assert!(!tool("docx.edit").read_only);
-        assert_eq!(
-            tool("docx.edit").confirm,
-            Some(PermissionReason::EditDocument)
-        );
+        for name in ["office.list_open", "docx.read", "pptx.read", "xlsx.read"] {
+            assert!(tool(name).read_only, "{name}");
+        }
+        for name in ["docx.read", "pptx.read", "xlsx.read"] {
+            assert!(tool(name).untrusted_output, "{name}");
+        }
+        for name in ["docx.edit", "pptx.edit", "xlsx.write"] {
+            assert!(!tool(name).read_only, "{name}");
+            assert_eq!(
+                tool(name).confirm,
+                Some(PermissionReason::EditDocument),
+                "{name}"
+            );
+        }
     }
 }
