@@ -273,6 +273,7 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 | Plugin restarts forgotten | after 10 min running without a crash | JAR-7, **proposed**: the model server's rule (ADR-0013); to be confirmed by the human |
 | Plugin start | 30 s at most for its servers to start and list their tools, else counted as a crash | JAR-7, **proposed**: the 30 s a tool gets (§6.2); to be confirmed by the human |
 | Plugin notices waiting for the core | 64, then a new notice is dropped and logged | JAR-7, **proposed**: the protocol mock's capacity, ADR-0029's rule; to be confirmed by the human (`PLUGIN_NOTICES_KEPT`) |
+| `jarvis.files` limits | a file read, written or compared up to 256 KiB; 1,000 entries listed; 100 search results; 100,000 entries visited | JAR-23, **proposed** ([ADR-0063](docs/decisions/ADR-0063-files-plugin.md)): round bounds, not measured; to be confirmed by the human |
 | HUD animation | ≤ 30 fps, frozen when hidden | §6.5 |
 | Telemetry tick | every 1 s, only while the HUD is visible | §6.7 |
 | Indicators' curves (CPU, GPU, tokens per second) | the ticks of the last 60 s | JAR-195 |

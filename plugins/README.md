@@ -7,3 +7,5 @@ They are loaded by the core's `PluginHost` (JAR-7). Each plugin lives in its own
 - `screen/`: `jarvis.screen` looks at a zone of the screen and gives the image
   to the model's vision projector (JAR-25). Windows Graphics Capture on
   Windows; Linux and macOS capture are follow-ups.
+- `files/`: `jarvis.files` lists, searches, reads, writes, renames, moves and
+  deletes files (JAR-23, [ADR-0063](../docs/decisions/ADR-0063-files-plugin.md)).

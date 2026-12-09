@@ -1,0 +1,26 @@
+# Jarvis's files plugin (JAR-23, ADR-0063). Every argument that is a path is
+# listed in `paths`: that is what the permission gate checks (ADR-0028).
+# `files.search` is the only tool that goes down into folders, so it is not
+# declared read-only: a folder that holds a guarded one is then judged as the
+# guarded one (ADR-0054, JAR-213).
+[plugin]
+id = "jarvis.files"
+name = "Fichiers"
+description = "Liste, cherche, lit, écrit, renomme, déplace et supprime des fichiers de cet ordinateur."
+version = "0.1.0"
+api = "1"
+# Off until the core guards the installation folder (ADR-0063).
+defaultEnabled = false
+permissions = ["files"]
+
+[engine]
+mcp = [{ name = "files", bin = "jarvis-files" }]
+tools = [
+  { name = "files.list", readOnly = true, untrustedOutput = true, paths = ["/path"], summary = "Lister {/path}" },
+  { name = "files.search", untrustedOutput = true, paths = ["/path"], summary = "Chercher « {/query} » dans {/path}" },
+  { name = "files.read", readOnly = true, untrustedOutput = true, paths = ["/path"], summary = "Lire {/path}" },
+  { name = "files.write", untrustedOutput = true, paths = ["/path"], summary = "Écrire {/path}" },
+  { name = "files.rename", untrustedOutput = true, paths = ["/folder"], summary = "Renommer des fichiers dans {/folder}" },
+  { name = "files.move", untrustedOutput = true, paths = ["/from", "/to"], summary = "Déplacer {/from} vers {/to}" },
+  { name = "files.delete", confirm = "delete_file", untrustedOutput = true, paths = ["/path"], summary = "Supprimer {/path}" },
+]
