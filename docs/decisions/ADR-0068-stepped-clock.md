@@ -1,6 +1,6 @@
 # ADR-0068: A `Clock` port for the voice and its benches, stepped by the test
 
-- Status: Proposed
+- Status: Accepted (2026-12-09, accepted by the human)
 - Date: 2026-12-09
 - Ticket: JAR-129
 - Research: [docs/research/clock.md](../research/clock.md)

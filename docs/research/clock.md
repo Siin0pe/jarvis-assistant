@@ -2,7 +2,7 @@
 
 JAR-129, checked on 2026-12-09. Stage 1: what exists, what a manual clock
 must do here, and the prototype that proves it. The decision is
-[ADR-0068](../decisions/ADR-0068-stepped-clock.md), Proposed.
+[ADR-0068](../decisions/ADR-0068-stepped-clock.md), accepted by the human on 2026-12-09.
 
 ## What the tests need
 

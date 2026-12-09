@@ -73,7 +73,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0067](ADR-0067-plugin-popups.md) | Plugin popups: a closed list of typed surfaces, a closed privacy note, buttons that are tools | Proposed |
 | [0065](ADR-0065-office-files-by-path.md) | A `.docx` that is not open is reached by its own tools, on a `path` the gate canonicalizes and checks; the COM tools never open a file | Proposed |
 | [0066](ADR-0066-update-manager.md) | Updates from GitHub Releases through an `Updater` port, a core `UpdateManager` and a Tauri adapter; no `jarvis-update` crate; never installed during a turn | Proposed |
-| [0068](ADR-0068-stepped-clock.md) | A `Clock` port for the voice and its benches, stepped by the test; real-time tests kept apart | Proposed |
+| [0068](ADR-0068-stepped-clock.md) | A `Clock` port for the voice and its benches, stepped by the test; real-time tests kept apart | Accepted |
 
 ## Template
 
