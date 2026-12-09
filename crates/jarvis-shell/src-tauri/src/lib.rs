@@ -10,6 +10,7 @@ mod assembly;
 mod autostart;
 mod bridge;
 mod builtin_plugins;
+mod clock;
 mod cpu;
 mod feed;
 mod gpu;

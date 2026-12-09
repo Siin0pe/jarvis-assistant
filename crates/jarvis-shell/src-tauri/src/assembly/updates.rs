@@ -6,7 +6,7 @@ use jarvis_core::{EventBus, Memory, Orchestrator, SessionManager, UpdateManager,
 use jarvis_protocol::{UpdateNotes, Updater};
 use jarvis_storage::DataDir;
 
-use super::SystemClock;
+use crate::clock::SystemClock;
 use crate::updates::UpdateNotesFile;
 
 /// The updates of Jarvis: checked every 6 hours while `autoUpdateCheck` is

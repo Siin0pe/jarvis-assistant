@@ -17,11 +17,10 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, bail};
 use jarvis_core::{
-    Clock, EventBus, Memory, ModelInstaller, Orchestrator, OrchestratorConfig, OrchestratorPorts,
+    EventBus, Memory, ModelInstaller, Orchestrator, OrchestratorConfig, OrchestratorPorts,
     PermissionGate, PluginHost, ProfileManager, Profiles, SessionManager, StatusBoard, Telemetry,
     ToolRegistry, UpdateManager,
 };
@@ -37,6 +36,7 @@ use jarvis_storage::{
 use jarvis_voice::{VoiceParts, VoiceServiceClient};
 
 use crate::builtin_plugins::PluginSources;
+use crate::clock::SystemClock;
 use crate::cpu::SystemCpu;
 use crate::gpu;
 use crate::routing::try_route;
@@ -443,21 +443,6 @@ fn permission_gate(data: &DataDir, bus: &EventBus) -> anyhow::Result<PermissionG
     })
 }
 
-/// The system's wall clock, for the core (JAR-61).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
-struct SystemClock;
-
-impl Clock for SystemClock {
-    /// A clock set before 1970 reads as the epoch.
-    fn now_ms(&self) -> u64 {
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |since| {
-                u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
-            })
-    }
-}
-
 /// The system's IANA time zone, for the date and time of the system prompt.
 fn system_time_zone() -> anyhow::Result<String> {
     let zone = jiff::tz::TimeZone::try_system().context("system time zone: cannot read it")?;
@@ -475,15 +460,4 @@ fn shown_theme(config: &Config) -> jarvis_protocol::Theme {
         tracing::warn!(%plugin, "a plugin's theme is ignored: not applied yet");
     }
     theme
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_system_clock_reads_the_wall_clock() {
-        // 2026-01-01 in milliseconds: the clock of any machine running this.
-        assert!(SystemClock.now_ms() > 1_767_225_600_000);
-    }
 }
