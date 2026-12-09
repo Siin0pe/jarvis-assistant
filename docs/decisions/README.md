@@ -75,6 +75,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0066](ADR-0066-update-manager.md) | Updates from GitHub Releases through an `Updater` port, a core `UpdateManager` and a Tauri adapter; no `jarvis-update` crate; never installed during a turn | Proposed |
 | [0068](ADR-0068-stepped-clock.md) | A `Clock` port for the voice and its benches, stepped by the test; real-time tests kept apart | Accepted |
 | [0069](ADR-0069-macos-out-of-ci.md) | macOS no longer built nor tested in CI, no macOS release; Jarvis stays multi-OS by design, Windows the reference, Linux checked | Accepted |
+| [0070](ADR-0070-llama-server-cuda-sidecar.md) | The release ships the CUDA build of llama-server (llama.cpp b13098, CUDA 13.5, native Blackwell code) and NVIDIA's runtime files as a Tauri sidecar and resources, added by the release's `--config`; a missing or old driver is said in the `down` reason | Proposed |
 
 ## Template
 

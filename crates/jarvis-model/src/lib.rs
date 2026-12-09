@@ -24,6 +24,7 @@
 //! ```
 
 mod chat;
+mod driver;
 mod health;
 mod launch;
 mod manager;

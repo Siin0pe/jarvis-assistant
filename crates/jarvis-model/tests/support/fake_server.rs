@@ -49,6 +49,9 @@ pub(crate) struct FakeState {
     pub(crate) answer: Answer,
     /// Launches after this many exit at once.
     pub(crate) exit_after: Option<usize>,
+    /// How a process that exits says it did: its status and its last error
+    /// line.
+    pub(crate) exit: (String, Option<String>),
     /// Every launch fails with an I/O error, as a missing program would.
     pub(crate) fail_launch: bool,
     /// `kill` answers an I/O error.
@@ -72,6 +75,7 @@ impl FakeLauncher {
             loading_polls: 2,
             answer: Answer::Ok,
             exit_after: None,
+            exit: ("exit code: 3".to_owned(), Some(ERROR_LINE.to_owned())),
             fail_launch: false,
             kill_fails: false,
             kill_gate: None,
@@ -107,7 +111,7 @@ impl FakeLauncher {
 #[async_trait]
 impl Launcher for FakeLauncher {
     async fn launch(&self, spec: &LaunchSpec) -> io::Result<Box<dyn ServerProcess>> {
-        let (exits_at_once, fails) = {
+        let (exits_at_once, fails, exit) = {
             let mut state = self.state();
             state.launches.push(spec.clone());
             state.polls_left = state.loading_polls;
@@ -116,6 +120,7 @@ impl Launcher for FakeLauncher {
                     .exit_after
                     .is_some_and(|after| state.launches.len() > after),
                 state.fail_launch,
+                state.exit.clone(),
             )
         };
         if fails {
@@ -125,6 +130,7 @@ impl Launcher for FakeLauncher {
             return Ok(Box::new(FakeProcess {
                 crashed: None,
                 server: None,
+                exit,
             }));
         }
         let listener = TcpListener::bind(("127.0.0.1", spec.port)).await?;
@@ -174,6 +180,7 @@ impl Launcher for FakeLauncher {
         Ok(Box::new(FakeProcess {
             crashed: Some(crashed),
             server: Some((server, Arc::clone(&self.0))),
+            exit,
         }))
     }
 }
@@ -184,6 +191,8 @@ struct FakeProcess {
     crashed: Option<oneshot::Receiver<()>>,
     /// `None` once the fake server is shut.
     server: Option<(JoinHandle<()>, Arc<Mutex<FakeState>>)>,
+    /// What `wait` says of the exit.
+    exit: (String, Option<String>),
 }
 
 impl FakeProcess {
@@ -213,8 +222,8 @@ impl ServerProcess for FakeProcess {
         }
         self.shut().await;
         ProcessExit {
-            status: "exit code: 3".to_owned(),
-            last_error_line: Some(ERROR_LINE.to_owned()),
+            status: self.exit.0.clone(),
+            last_error_line: self.exit.1.clone(),
         }
     }
 

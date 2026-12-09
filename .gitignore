@@ -6,6 +6,9 @@ crates/jarvis-shell/src-tauri/gen/schemas
 # The ONNX Runtime DLL the Windows bundle ships, fetched by
 # .github/scripts/onnxruntime.mjs (JAR-178); never committed.
 crates/jarvis-shell/src-tauri/resources/
+# The llama-server sidecar the release stages, fetched by
+# .github/scripts/llama-server.mjs (JAR-252); never committed.
+crates/jarvis-shell/src-tauri/binaries/
 
 # Node
 node_modules/
