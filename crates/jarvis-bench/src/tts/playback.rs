@@ -12,6 +12,8 @@ use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
+use crate::clock::Clock;
+
 /// One synthesis, as the queue asked for it: two short sentences joined
 /// count as one.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -30,8 +32,8 @@ pub struct SentenceTiming {
 pub(crate) struct Log {
     pub(crate) syntheses: Vec<SentenceTiming>,
     /// When each sentence's first sample went to the output, and when its
-    /// last did.
-    pub(crate) plays: Vec<(Instant, Instant)>,
+    /// last did, on the clock the bench gave the output.
+    pub(crate) plays: Vec<(Duration, Duration)>,
     /// The speech heard, kept only when [`Log::keep_speech`] is set.
     pub(crate) heard: Vec<Speech>,
     /// Whether the output keeps a copy of what it plays.
@@ -85,24 +87,36 @@ impl TtsEngine for Timed {
     }
 }
 
-/// A loudspeaker without a device: takes as long as the speech lasts.
+/// A loudspeaker without a device: takes as long as the speech lasts, on
+/// the clock it is given.
 pub(crate) struct RealTime {
-    pub(crate) log: SharedLog,
+    log: SharedLog,
+    clock: Arc<dyn Clock>,
+}
+
+impl RealTime {
+    /// An output that paces and timestamps its playbacks on `clock`: the
+    /// system's clock in the bench, a stepped one in the test that makes a
+    /// playback exact.
+    pub(crate) fn with_clock(log: SharedLog, clock: Arc<dyn Clock>) -> Self {
+        Self { log, clock }
+    }
 }
 
 impl AudioOutput for RealTime {
     fn play(&mut self, speech: &Speech, stop: &CancellationToken) -> Result<(), OutputError> {
-        let started = Instant::now();
-        let deadline = started + Duration::from_secs_f64(seconds_of(speech));
+        let started = self.clock.now();
+        let deadline = started.saturating_add(Duration::from_secs_f64(seconds_of(speech)));
         // Checks `stop` every 10 ms of audio, as the port asks.
         loop {
-            let now = Instant::now();
+            let now = self.clock.now();
             if now >= deadline || stop.is_cancelled() {
                 break;
             }
-            std::thread::sleep((deadline - now).min(Duration::from_millis(10)));
+            self.clock
+                .sleep_until((now + Duration::from_millis(10)).min(deadline));
         }
-        let ended = Instant::now();
+        let ended = self.clock.now();
         // The copy, if any, is made outside the lock.
         let copy = self.log.lock().keep_speech.then(|| speech.clone());
         let mut log = self.log.lock();
@@ -122,4 +136,67 @@ pub(crate) fn seconds_of(speech: &Speech) -> f64 {
         return 0.0;
     }
     speech.samples.len() as f64 / f64::from(speech.sample_rate)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::clock::SteppedClock;
+
+    /// `seconds` of a constant level at 16 kHz.
+    fn tone(seconds: f64) -> Speech {
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "a few seconds of samples"
+        )]
+        let len = (seconds * 16_000.0) as usize;
+        Speech {
+            samples: vec![0.25; len],
+            sample_rate: 16_000,
+        }
+    }
+
+    #[test]
+    fn a_playback_lasts_exactly_its_audio_on_a_stepped_clock() {
+        const STEP: Duration = Duration::from_millis(10);
+
+        let clock = Arc::new(SteppedClock::new());
+        let log = SharedLog::default();
+        let output_clock: Arc<dyn Clock> = clock.clone();
+        let mut output = RealTime::with_clock(Arc::clone(&log), output_clock);
+        let stop = CancellationToken::new();
+        let ended = Arc::new(Mutex::new(None));
+        let (started, from_worker) = mpsc::channel();
+        let worker_clock = Arc::clone(&clock);
+        let worker_ended = Arc::clone(&ended);
+        let playback = std::thread::spawn(move || {
+            // The guard registers the thread; the test steps it until the
+            // playback ends.
+            let _worker = worker_clock.worker();
+            started
+                .send(())
+                .expect("the test still drives the stepped clock");
+            output.play(&tone(0.5), &stop).expect("the output plays");
+            *worker_ended.lock() = Some(worker_clock.now());
+        });
+        // The worker is registered and about to play: no time has passed.
+        from_worker.recv().expect("the playback thread started");
+        clock.advance(Duration::ZERO);
+        let mut elapsed = Duration::ZERO;
+        while ended.lock().is_none() {
+            assert!(
+                elapsed < Duration::from_secs(5),
+                "the playback did not end after {elapsed:?} of stepped time"
+            );
+            clock.advance(STEP);
+            elapsed += STEP;
+        }
+        playback.join().expect("the playback thread");
+        // Not about 0.5 s of wall time: exactly half a second of the
+        // clock, whatever the machine's load.
+        assert_eq!(*ended.lock(), Some(Duration::from_millis(500)));
+        let plays = log.lock().plays.clone();
+        assert_eq!(plays, vec![(Duration::ZERO, Duration::from_millis(500))]);
+    }
 }
