@@ -405,6 +405,7 @@ mod tests {
     }
 
     /// A clock stopped at one instant.
+    #[derive(Debug)]
     struct FixedClock;
 
     impl Clock for FixedClock {

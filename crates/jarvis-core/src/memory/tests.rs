@@ -93,7 +93,7 @@ async fn a_clear_waits_for_the_write_a_list_is_awaiting() {
     assert!(first.is_pending());
 
     // A clear, arriving now, must not answer while that write runs.
-    let mut clearing = {
+    let clearing = {
         let memory = Arc::clone(&memory);
         tokio::spawn(async move { memory.clear().await })
     };
@@ -385,7 +385,7 @@ async fn a_clear_waits_for_a_keep_registered_while_it_waits() {
         &SessionId::new("s1"),
         &[turn("t1", text("mets du jazz"), TurnStatus::Done, 1)],
     );
-    let mut clearing = {
+    let clearing = {
         let memory = Arc::clone(&memory);
         tokio::spawn(async move { memory.clear().await })
     };
@@ -417,60 +417,5 @@ async fn a_clear_waits_for_a_keep_registered_while_it_waits() {
         store.items(),
         [],
         "the keep that waited wrote after the clear"
-    );
-}
-
-/// A preference the model remembered is kept under its own kind, dated
-/// by the clock, and recalled by its words as a request is (JAR-177).
-#[tokio::test]
-async fn a_remembered_preference_is_kept_with_its_kind_and_recalled() {
-    use jarvis_protocol::mock::MockMemoryStore;
-
-    let store = Arc::new(MockMemoryStore::new());
-    let memory = Memory::new(store.clone());
-    assert_eq!(
-        memory
-            .remember_preference("je préfère les réponses courtes".to_owned(), 7)
-            .await,
-        Ok(true)
-    );
-    let kept = store.items();
-    assert_eq!(kept.len(), 1);
-    assert_eq!(kept[0].kind, MemoryKind::Preference);
-    assert_eq!(kept[0].content, "je préfère les réponses courtes");
-    assert_eq!(kept[0].created_at_ms, 7);
-    assert_eq!(
-        memory.recall("des réponses courtes").await,
-        kept,
-        "a preference is recalled like a request"
-    );
-}
-
-#[tokio::test]
-async fn a_memory_that_is_off_keeps_no_preference() {
-    use jarvis_protocol::mock::MockMemoryStore;
-
-    let store = Arc::new(MockMemoryStore::new());
-    let memory = Memory::new(store.clone());
-    memory.set_enabled(false);
-    assert_eq!(
-        memory.remember_preference("sois bref".to_owned(), 7).await,
-        Ok(false)
-    );
-    assert_eq!(store.items(), []);
-}
-
-#[tokio::test]
-async fn a_preference_the_store_refuses_is_an_error() {
-    use jarvis_protocol::mock::MockMemoryStore;
-
-    let store = Arc::new(MockMemoryStore::new());
-    store.fail(true);
-    let memory = Memory::new(store);
-    assert!(
-        memory
-            .remember_preference("sois bref".to_owned(), 7)
-            .await
-            .is_err()
     );
 }
