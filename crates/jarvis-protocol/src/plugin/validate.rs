@@ -92,6 +92,11 @@ impl PluginManifest {
                 {
                     return Err(ManifestError::BadPointer(pointer.clone()));
                 }
+                if let Some(pointer) = &tool.always_allow_by
+                    && !pointer.starts_with('/')
+                {
+                    return Err(ManifestError::BadPointer(pointer.clone()));
+                }
                 if tool.read_only && tool.confirm.is_some() {
                     return Err(ManifestError::ReadOnlyConfirm(tool.name.clone()));
                 }
