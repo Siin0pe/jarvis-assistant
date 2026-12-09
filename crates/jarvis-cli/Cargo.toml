@@ -15,9 +15,26 @@ path = "src/main.rs"
 [dependencies]
 jarvis-protocol.workspace = true
 anyhow.workspace = true
-tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+clap = { version = "4", features = ["derive"] }
+# The data folder of `JARVIS_DATA_DIR` on Linux and macOS, for the socket.
+dirs.workspace = true
+futures.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = [
+    "io-util",
+    "macros",
+    "net",
+    "rt-multi-thread",
+] }
+# One pipe frame per line, with a bound on the line kept.
+tokio-util = { workspace = true, features = ["codec"] }
 tracing.workspace = true
 tracing-subscriber = { workspace = true, features = ["env-filter"] }
+
+[dev-dependencies]
+# `mock::outcomes`, the core's state and answers in the tests.
+jarvis-protocol = { workspace = true, features = ["mock"] }
+tokio = { workspace = true, features = ["io-util", "macros", "rt-multi-thread", "time"] }
 
 [lints]
 workspace = true

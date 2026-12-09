@@ -2730,8 +2730,13 @@ name = "jarvis-cli"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "clap",
+ "dirs 7.0.0",
+ "futures",
  "jarvis-protocol",
+ "serde_json",
  "tokio",
+ "tokio-util",
  "tracing",
  "tracing-subscriber",
 ]
