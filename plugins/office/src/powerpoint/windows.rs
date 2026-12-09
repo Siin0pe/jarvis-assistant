@@ -19,6 +19,10 @@ use crate::paths::matches;
 const PROGID: &str = "PowerPoint.Application";
 const APP: &str = "PowerPoint";
 
+/// At most how many replacements one shape takes, so a replacement that keeps
+/// producing its own match cannot loop for ever.
+const REPLACE_LIMIT: usize = 1000;
+
 /// The implementation of [`PowerPoint`] over `COM`.
 #[derive(Debug)]
 pub(crate) struct SystemPowerPoint;
@@ -182,16 +186,9 @@ fn replace_on_slide(
         if !shape.get("HasTextFrame")?.truth()? {
             continue;
         }
-        let range = text_range(&shape)?;
-        // `Find` returns the match it found, whose length is 0 when there is
-        // none; `Replace` would then change nothing but report a change.
-        let found = range.call("Find", vec![Value::string(find)])?;
-        let length = found.object()?.get("Length")?.count()?;
-        if length == 0 {
-            continue;
+        if replace_in_shape(&text_range(&shape)?, find, replace, cancel)? {
+            changed += 1;
         }
-        range.call("Replace", vec![Value::string(find), Value::string(replace)])?;
-        changed += 1;
     }
     if changed == 0 {
         return Err(OfficeError::NotFound(find.to_owned()));
@@ -199,6 +196,39 @@ fn replace_on_slide(
     Ok(format!(
         "Replaced every occurrence of {find:?} on slide {slide_number}."
     ))
+}
+
+/// Replaces every occurrence in one text range. `Replace` changes the first
+/// match after a position and answers `Nothing` when there is none, so each
+/// round starts where the last replacement ended: a replacement that holds
+/// the text it replaces is not found again.
+fn replace_in_shape(
+    range: &Dispatch,
+    find: &str,
+    replace: &str,
+    cancel: &CancellationToken,
+) -> Result<bool, OfficeError> {
+    let mut after = 0;
+    let mut replaced = 0_usize;
+    while replaced < REPLACE_LIMIT {
+        if cancel.is_cancelled() {
+            return Err(OfficeError::Cancelled);
+        }
+        let done = range.call(
+            "Replace",
+            vec![
+                Value::string(find),
+                Value::string(replace),
+                Value::integer(after),
+            ],
+        )?;
+        let Some(done) = done.optional_object()? else {
+            break;
+        };
+        after = done.get("Start")?.count()? + done.get("Length")?.count()? - 1;
+        replaced += 1;
+    }
+    Ok(replaced > 0)
 }
 
 /// Appends text to one shape of one slide.

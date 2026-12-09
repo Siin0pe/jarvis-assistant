@@ -15,8 +15,8 @@ use windows::Win32::System::Com::{
 };
 use windows::Win32::System::Ole::{DISPID_PROPERTYPUT, GetActiveObject};
 use windows::Win32::System::Variant::{
-    VARENUM, VARIANT, VARIANT_0_0, VT_BOOL, VT_BSTR, VT_DISPATCH, VT_I2, VT_I4, VT_I8, VT_R8,
-    VariantClear,
+    VARENUM, VARIANT, VARIANT_0_0, VT_BOOL, VT_BSTR, VT_DISPATCH, VT_EMPTY, VT_I2, VT_I4, VT_I8,
+    VT_NULL, VT_R8, VariantClear,
 };
 use windows::core::{BSTR, GUID, HSTRING, IUnknown, Interface, PCWSTR};
 
@@ -403,18 +403,28 @@ impl Value {
     ///
     /// `OfficeError::App` when the value is not an object.
     pub(crate) fn object(&self) -> Result<Dispatch, OfficeError> {
-        if self.variant_type() != VT_DISPATCH {
-            return Err(self.wrong_type());
+        self.optional_object()?.ok_or_else(|| self.wrong_type())
+    }
+
+    /// The object this value holds, or `None` for `Nothing`: what an
+    /// application answers when a search finds nothing.
+    ///
+    /// # Errors
+    ///
+    /// `OfficeError::App` when the value is neither an object nor empty.
+    pub(crate) fn optional_object(&self) -> Result<Option<Dispatch>, OfficeError> {
+        match self.variant_type() {
+            VT_EMPTY | VT_NULL => Ok(None),
+            VT_DISPATCH => {
+                // SAFETY: the tag says the union holds an interface pointer.
+                let pointed = unsafe { &*self.inner.Anonymous.Anonymous.Anonymous.pdispVal };
+                Ok(pointed.as_ref().map(|dispatch| Dispatch {
+                    app: self.app,
+                    inner: dispatch.clone(),
+                }))
+            }
+            _ => Err(self.wrong_type()),
         }
-        // SAFETY: the tag says the union holds an interface pointer.
-        let pointed = unsafe { &*self.inner.Anonymous.Anonymous.Anonymous.pdispVal };
-        pointed
-            .as_ref()
-            .map(|dispatch| Dispatch {
-                app: self.app,
-                inner: dispatch.clone(),
-            })
-            .ok_or_else(|| self.wrong_type())
     }
 
     fn wrong_type(&self) -> OfficeError {

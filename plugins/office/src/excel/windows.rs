@@ -20,6 +20,9 @@ use crate::paths::matches;
 const PROGID: &str = "Excel.Application";
 const APP: &str = "Excel";
 
+/// At most how many cells one read visits, each one being a `COM` call.
+const MAX_CELLS: i64 = 5_000;
+
 /// The implementation of [`Excel`] over `COM`.
 #[derive(Debug)]
 pub(crate) struct SystemExcel;
@@ -193,6 +196,11 @@ fn read_range(worksheet: &Dispatch, range: &str) -> Result<Vec<Cell>, OfficeErro
     let first_column = selected.get("Column")?.count()?;
     let rows = selected.get("Rows")?.object()?.get("Count")?.count()?;
     let columns = selected.get("Columns")?.object()?.get("Count")?.count()?;
+    if i64::from(rows) * i64::from(columns) > MAX_CELLS {
+        return Err(OfficeError::Invalid(format!(
+            "the range holds more than {MAX_CELLS} cells: read a smaller one"
+        )));
+    }
     let collection = selected.get("Cells")?.object()?;
     let mut read = Vec::new();
     for row_offset in 0..rows {

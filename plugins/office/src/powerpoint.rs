@@ -8,7 +8,10 @@ mod unsupported;
 #[cfg(windows)]
 mod windows;
 
-pub(crate) use ports::{PowerPoint, PresentationEdit, Shape, Slide};
+pub(crate) use ports::{PowerPoint, PresentationEdit, Slide};
+// Only the tests name a shape outside the system module.
+#[cfg(test)]
+pub(crate) use ports::Shape;
 
 #[cfg(not(windows))]
 pub(crate) use unsupported::SystemPowerPoint;
