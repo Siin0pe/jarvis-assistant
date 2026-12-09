@@ -218,6 +218,93 @@ fn a_deny_rule_refuses_a_value_it_cannot_read() {
     assert_eq!(effect(&deny, &left_out), None);
 }
 
+/// A rule on one field below an argument, as `/message/to`.
+fn below(pointer: &str, effect: Decision) -> [PermissionRule; 1] {
+    [rule("mail.send", Some(pointer), Some("*@x.fr"), effect)]
+}
+
+#[test]
+fn a_deny_rule_reads_a_field_of_every_element_of_a_list() {
+    let deny = below("/attendees/email", Decision::Deny);
+    let invite = |attendees: Value| call("mail.send", json!({ "attendees": attendees }));
+    for attendees in [
+        json!([{ "email": "a@x.fr" }]),
+        json!([{ "email": "b@y.fr" }, { "email": "A@X.FR" }]),
+        json!([{ "name": "B" }, { "email": ["b@y.fr", "a@x.fr"] }]),
+        // One it cannot follow: not an object, or a list in a list.
+        json!([{ "email": "b@y.fr" }, "a@x.fr"]),
+        json!([null]),
+        json!([[{ "email": "b@y.fr" }]]),
+    ] {
+        let got = effect(&deny, &invite(attendees.clone()));
+        assert_eq!(got, Some(Decision::Deny), "{attendees}");
+    }
+    for attendees in [
+        json!([]),
+        json!([{ "email": "b@y.fr" }, { "name": "C" }]),
+        // A single object where a list may be: read as it is.
+        json!({ "email": "b@y.fr" }),
+    ] {
+        assert_eq!(
+            effect(&deny, &invite(attendees.clone())),
+            None,
+            "{attendees}"
+        );
+    }
+}
+
+#[test]
+fn a_deny_rule_refuses_a_pointer_it_cannot_follow() {
+    let deny = below("/message/to", Decision::Deny);
+    let send = |arguments: Value| call("mail.send", arguments);
+    for arguments in [
+        json!({ "message": "a@x.fr" }),
+        json!({ "message": 3 }),
+        json!({ "message": false }),
+        json!({ "message": null }),
+        json!({ "message": [{ "to": "a@x.fr" }] }),
+        json!({ "message": ["b@y.fr"] }),
+        // The arguments themselves are not an object.
+        json!("a@x.fr"),
+    ] {
+        let got = effect(&deny, &send(arguments.clone()));
+        assert_eq!(got, Some(Decision::Deny), "{arguments}");
+    }
+    // Left out, at any depth: nothing to read.
+    for arguments in [
+        json!({}),
+        json!({ "message": {} }),
+        json!({ "message": { "body": "Bonjour" } }),
+        json!({ "message": { "to": "b@y.fr" } }),
+    ] {
+        assert_eq!(effect(&deny, &send(arguments.clone())), None, "{arguments}");
+    }
+}
+
+#[test]
+fn a_deny_rule_follows_an_index_and_an_escaped_name() {
+    let second = below("/to/1", Decision::Deny);
+    let to = |value: Value| send(&value);
+    assert_eq!(
+        effect(&second, &to(json!(["b@y.fr", "a@x.fr"]))),
+        Some(Decision::Deny)
+    );
+    // Another element, or none at that index, is not the rule's.
+    assert_eq!(effect(&second, &to(json!(["a@x.fr", "b@y.fr"]))), None);
+    assert_eq!(effect(&second, &to(json!(["a@x.fr"]))), None);
+    // `~1` is `/` and `~0` is `~` (RFC 6901).
+    let escaped = below("/a~1b~0c/to", Decision::Deny);
+    let named = call("mail.send", json!({ "a/b~c": { "to": "a@x.fr" } }));
+    assert_eq!(effect(&escaped, &named), Some(Decision::Deny));
+}
+
+#[test]
+fn an_allow_rule_follows_no_list_by_name() {
+    let allow = below("/attendees/email", Decision::Allow);
+    let invite = call("mail.send", json!({ "attendees": [{ "email": "a@x.fr" }] }));
+    assert_eq!(effect(&allow, &invite), None);
+}
+
 #[test]
 fn an_allow_rule_matches_only_a_string_argument() {
     let allow = on_recipients(Decision::Allow);
