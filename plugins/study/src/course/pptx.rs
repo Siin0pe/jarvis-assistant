@@ -43,7 +43,7 @@ pub(crate) fn read(
         })?;
         let bytes = package.read_part(&slide_part(target))?;
         let text = slide_text(&bytes, path)?;
-        let (text, cut) = take(text, max_text.saturating_sub(used));
+        let (text, cut) = take(&text, max_text.saturating_sub(used));
         used = used.saturating_add(text.len());
         pages.push(Page {
             number: u32::try_from(index.saturating_add(1)).unwrap_or(u32::MAX),

@@ -93,7 +93,7 @@ async fn read(args: ReadArgs, cancel: CancellationToken) -> Result<CallToolRespo
         ))])
         .into()),
         Err(StudyError::Cancelled) => Err(cancelled()),
-        Err(error) => Ok(tool_error(error)),
+        Err(error) => Ok(tool_error(&error)),
     }
 }
 
@@ -112,7 +112,7 @@ async fn write(args: WriteArgs, cancel: CancellationToken) -> Result<CallToolRes
         ))])
         .into()),
         Err(StudyError::Cancelled) => Err(cancelled()),
-        Err(error) => Ok(tool_error(error)),
+        Err(error) => Ok(tool_error(&error)),
     }
 }
 
@@ -241,7 +241,7 @@ fn course_text(source: &str, course: &Course) -> String {
 }
 
 /// What a failure the model can read gives.
-fn tool_error(error: StudyError) -> CallToolResponse {
+fn tool_error(error: &StudyError) -> CallToolResponse {
     CallToolResult::error(vec![ContentBlock::text(error.to_string())]).into()
 }
 
@@ -251,6 +251,10 @@ fn cancelled() -> ErrorData {
 }
 
 /// What a blocking task that panicked answers.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "passed as a `map_err` function"
+)]
 fn task_failed(error: tokio::task::JoinError) -> ErrorData {
     ErrorData::internal_error(format!("the study task failed: {error}"), None)
 }

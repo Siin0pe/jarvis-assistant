@@ -33,7 +33,7 @@ pub(crate) fn read(
         let text = document
             .page_text(index)
             .map_err(|error| source(path, &error))?;
-        let (text, cut) = take(text, max_text.saturating_sub(used));
+        let (text, cut) = take(&text, max_text.saturating_sub(used));
         used = used.saturating_add(text.len());
         pages.push(Page {
             number: u32::try_from(index.saturating_add(1)).unwrap_or(u32::MAX),

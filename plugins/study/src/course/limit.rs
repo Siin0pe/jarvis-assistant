@@ -2,10 +2,10 @@
 
 /// `text` without trailing whitespace, cut at a character boundary to at most
 /// `max_bytes`; the flag says whether it was cut.
-pub(crate) fn take(text: String, max_bytes: usize) -> (String, bool) {
-    let text = text.trim_end().to_owned();
+pub(crate) fn take(text: &str, max_bytes: usize) -> (String, bool) {
+    let text = text.trim_end();
     if text.len() <= max_bytes {
-        return (text, false);
+        return (text.to_owned(), false);
     }
     let mut end = max_bytes;
     while end > 0 && !text.is_char_boundary(end) {
