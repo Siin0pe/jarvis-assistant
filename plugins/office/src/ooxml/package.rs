@@ -8,10 +8,11 @@
 //! part is never read past [`MAX_PART_BYTES`] decompressed: a small archive
 //! can inflate to gigabytes.
 
-use std::fs::File;
+use std::fs::{File, Permissions};
 use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
 
+use tempfile::NamedTempFile;
 use zip::result::ZipError;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
@@ -171,6 +172,17 @@ impl Package {
         // The source archive still holds the file open; Windows refuses to
         // replace an open file, so it goes before the rename.
         drop(archive);
+        self.commit(temporary, permissions, folder)
+    }
+
+    /// Puts the new archive in the place of the file: its permission bits, a
+    /// sync, a rename, then a sync of the folder.
+    fn commit(
+        &self,
+        temporary: NamedTempFile,
+        permissions: Permissions,
+        folder: &Path,
+    ) -> Result<(), OfficeError> {
         temporary
             .as_file()
             .set_permissions(permissions)
