@@ -382,7 +382,8 @@ mod tests {
         }));
         stop.store(true, Ordering::Release);
         worker.join().expect("the worker ends");
-        let text = panic_message(outcome.expect_err("the step fails").as_ref());
+        let payload = outcome.expect_err("the step fails");
+        let text = panic_message(payload.as_ref());
         assert!(text.contains("did not sleep again or finish"), "{text}");
     }
 

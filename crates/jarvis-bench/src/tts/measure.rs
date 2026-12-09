@@ -219,12 +219,12 @@ fn measure(
     log: Log,
 ) -> Result<Spoken, MeasureError> {
     let first_sound_seconds = log.plays.first().map_or(0.0, |(first, _)| {
-        first.saturating_duration_since(started).as_secs_f64()
+        first.saturating_sub(started).as_secs_f64()
     });
     let gaps_seconds = log
         .plays
         .windows(2)
-        .map(|pair| pair[1].0.saturating_duration_since(pair[0].1).as_secs_f64())
+        .map(|pair| pair[1].0.saturating_sub(pair[0].1).as_secs_f64())
         .collect();
     let speech = joined(index, log.heard)?;
     Ok(Spoken {
