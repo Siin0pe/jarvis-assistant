@@ -1,6 +1,6 @@
 # Plugins
 
-Built-in Jarvis plugins (`jarvis.files`, `jarvis.websearch`, `jarvis.office`, `jarvis.mail`, `jarvis.screen`…).
+Built-in Jarvis plugins (`jarvis.files`, `jarvis.websearch`, `jarvis.office`, `jarvis.writing`, `jarvis.mail`, `jarvis.screen`…).
 They are loaded by the core's `PluginHost` (JAR-7). Each plugin lives in its own folder.
 
 - `echo/`: the test plugin, never shipped (JAR-7, JAR-173).
@@ -21,6 +21,11 @@ They are loaded by the core's `PluginHost` (JAR-7). Each plugin lives in its own
   open is read and edited as OOXML on every system, as tracked changes, by
   `docx.read_file` and `docx.edit_file` (JAR-28,
   [ADR-0065](../docs/decisions/ADR-0065-office-files-by-path.md)).
+- `writing/`: `jarvis.writing` reads the text selected in the application that
+  has the focus and puts a rewritten version in its place (JAR-32). Windows
+  reads the selection through UI Automation and falls back on the clipboard,
+  which it saves and puts back afterwards; Linux and macOS answer
+  « unavailable on this system ».
 
 ## How Jarvis finds a plugin
 

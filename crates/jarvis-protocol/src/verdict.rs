@@ -33,9 +33,11 @@ pub enum PermissionReason {
     SendMail,
     /// Inviting other people.
     Invite,
-    /// A change to a Word, `PowerPoint` or Excel document (EF-18). Asked in
-    /// the default `sensitive` validation level, so a model never rewrites a
-    /// document without the user's « oui » (JAR-26, JAR-27).
+    /// A change to a Word, `PowerPoint` or Excel document (EF-18), or to the
+    /// text the user selected in any application (EF-22). Asked in the
+    /// default `sensitive` validation level, so a model never rewrites a
+    /// document or a selection without the user's « oui » (JAR-26, JAR-27,
+    /// JAR-32).
     EditDocument,
     /// A path in a protected folder (JAR-122, ADR-0028), or a change to a
     /// folder that holds one (ADR-0054): asked in every

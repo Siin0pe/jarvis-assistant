@@ -1,0 +1,29 @@
+# Jarvis's writing plugin (JAR-32, spec §6.4.4, EF-22): reads the text the
+# user selected in the application that has the focus, and puts a rewritten
+# version in its place. The model does the correction, rewriting or change of
+# tone; the plugin only reaches the selection.
+#
+# `writing.get_selection` is the only reader: its text comes from outside, so
+# a step the model asks for after reading it is flagged on the card
+# (ADR-0030). A replacement is a change to the user's text, asked in the
+# default `sensitive` level with the old and the new text on the card
+# (`edit_document`), and the plugin refuses it when the selection changed in
+# the meantime. Off by default: it reads the clipboard and types into whatever
+# application has the focus.
+[plugin]
+id = "jarvis.writing"
+name = "Rédaction"
+description = "Corrige, reformule, raccourcit ou change le ton du texte sélectionné, dans n'importe quelle application."
+version = "0.1.0"
+api = "1"
+defaultEnabled = false
+permissions = ["clipboard"]
+
+[engine]
+mcp = [{ name = "writing", bin = "jarvis-writing" }]
+tools = [
+  { name = "writing.get_selection", label = { en = "Read the selected text", fr = "Lire le texte sélectionné" }, readOnly = true, untrustedOutput = true, summary = "Lire le texte sélectionné" },
+  # The summary shows both texts: the old one the model read and the new one
+  # it wrote, which the user approves.
+  { name = "writing.replace_selection", label = { en = "Replace the selected text", fr = "Remplacer le texte sélectionné" }, confirm = "edit_document", summary = "Remplacer « {/original} » par « {/text} »" },
+]
