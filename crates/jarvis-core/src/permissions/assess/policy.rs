@@ -13,6 +13,7 @@ fn reads(tool: &str) -> ToolPolicy {
         confirm: None,
         confirm_when: None,
         read_only: true,
+        shallow: false,
         summary: None,
         paths: Vec::new(),
         always_allow_by: None,

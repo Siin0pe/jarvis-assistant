@@ -58,6 +58,7 @@ fn delete_policy() -> ToolPolicy {
         confirm: Some(PermissionReason::DeleteFile),
         confirm_when: None,
         read_only: false,
+        shallow: false,
         summary: Some("Supprimer {/path}".to_owned()),
         paths: vec!["/path".to_owned()],
         always_allow_by: None,
@@ -299,6 +300,7 @@ fn confirm_when_asks_only_when_its_argument_is_given() {
         confirm: Some(PermissionReason::Invite),
         confirm_when: Some("/attendees".to_owned()),
         read_only: false,
+        shallow: false,
         summary: Some("Créer {/title}".to_owned()),
         paths: Vec::new(),
         always_allow_by: None,
@@ -322,4 +324,140 @@ fn confirm_when_asks_only_when_its_argument_is_given() {
     assert!(!alone.needs_validation);
     assert!(with_paul.needs_validation);
     assert_eq!(with_paul.summary, "Créer Point");
+}
+
+/// A tool that only reads the path it is given.
+fn reads_policy(shallow: bool) -> ToolPolicy {
+    ToolPolicy {
+        name: "files.list".to_owned(),
+        read_only: true,
+        shallow,
+        summary: Some("Lire {/path}".to_owned()),
+        confirm: None,
+        ..delete_policy()
+    }
+}
+
+fn read(path: &str) -> ToolCall {
+    ToolCall {
+        tool: "files.list".to_owned(),
+        ..delete(path)
+    }
+}
+
+#[test]
+fn a_read_that_may_walk_a_parent_of_the_data_or_a_forbidden_folder_is_refused() {
+    // Not `shallow`: the gate cannot know the tool stays at one level, so
+    // it fails closed, as for a change (ADR-0054).
+    let off = settings(ValidationMode::Off, &[]);
+    for (path, why) in [
+        ("/data", "holds Jarvis's data folder"),
+        ("/real/secret", "holds a folder the user forbids"),
+    ] {
+        let assessed = assess_in(read(path), &reads_policy(false), &off, &[], &Paths);
+        match assessed {
+            Assessed::Refused { reason, .. } => assert!(reason.contains(why), "{path}: {reason}"),
+            Assessed::Planned(planned) => panic!("{path} planned: {planned:?}"),
+        }
+    }
+}
+
+#[test]
+fn a_read_that_may_walk_a_parent_of_a_protected_folder_is_asked_in_every_mode() {
+    let protected = [PathBuf::from("/home/me/.ssh")];
+    for mode in [ValidationMode::Off, ValidationMode::All] {
+        assert_asked(assess_in(
+            read("/home/me"),
+            &reads_policy(false),
+            &settings(mode, &[]),
+            &protected,
+            &Paths,
+        ));
+    }
+}
+
+#[test]
+fn a_shallow_read_of_a_parent_folder_is_not_judged() {
+    let off = settings(ValidationMode::Off, &[]);
+    let protected = [PathBuf::from("/home/me/.ssh")];
+    for path in ["/data", "/real/secret", "/home/me"] {
+        let assessed = assess_in(read(path), &reads_policy(true), &off, &protected, &Paths);
+        let planned = planned(assessed);
+        assert!(!planned.needs_validation, "{path}: {planned:?}");
+        assert_eq!(
+            planned.call.summary.as_deref(),
+            Some(&*format!("Lire {path}"))
+        );
+    }
+}
+
+#[test]
+fn the_card_of_a_deleted_parent_names_the_protected_folder_that_goes_with_it() {
+    let off = settings(ValidationMode::Off, &[]);
+    let one = [PathBuf::from("/home/me/.ssh")];
+    let planned = planned(assess_in(
+        delete("/home/me"),
+        &delete_policy(),
+        &off,
+        &one,
+        &Paths,
+    ));
+    assert_eq!(
+        planned.summary,
+        "Supprimer /home/me (contient le dossier protégé /home/me/.ssh)"
+    );
+    assert_eq!(
+        planned.call.summary.as_deref(),
+        Some(planned.summary.as_str())
+    );
+    assert_eq!(planned.reason, Some(PermissionReason::ProtectedFolder));
+
+    let two = [
+        PathBuf::from("/home/me/.ssh"),
+        PathBuf::from("/home/me/docs"),
+        PathBuf::from("/elsewhere"),
+    ];
+    let planned = self::planned(assess_in(
+        delete("/home/me"),
+        &delete_policy(),
+        &off,
+        &two,
+        &Paths,
+    ));
+    assert_eq!(
+        planned.summary,
+        "Supprimer /home/me (contient les dossiers protégés /home/me/.ssh, /home/me/docs)"
+    );
+    // A path inside a protected folder is asked without the sentence: it
+    // holds none.
+    let inside = self::planned(assess_in(
+        delete("/home/me/.ssh/key"),
+        &delete_policy(),
+        &off,
+        &two,
+        &Paths,
+    ));
+    assert_eq!(inside.summary, "Supprimer /home/me/.ssh/key");
+}
+
+#[test]
+fn a_protected_folder_held_by_two_paths_is_named_once() {
+    let off = settings(ValidationMode::Off, &[]);
+    let protected = [PathBuf::from("/home/me/.ssh")];
+    let policy = ToolPolicy {
+        name: "files.move".to_owned(),
+        summary: Some("Déplacer {/from} vers {/to}".to_owned()),
+        paths: vec!["/from".to_owned(), "/to".to_owned()],
+        ..delete_policy()
+    };
+    let call = ToolCall {
+        tool: "files.move".to_owned(),
+        arguments: json!({ "from": "/home", "to": "/home/me" }),
+        ..delete("/unused")
+    };
+    let planned = planned(assess_in(call, &policy, &off, &protected, &Paths));
+    assert_eq!(
+        planned.summary,
+        "Déplacer /home vers /home/me (contient le dossier protégé /home/me/.ssh)"
+    );
 }

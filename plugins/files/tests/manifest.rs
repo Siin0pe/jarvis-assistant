@@ -31,6 +31,11 @@ fn every_path_is_declared_and_only_one_level_tools_are_read_only() {
             ("files.delete", false, vec!["/path"]),
         ]
     );
+    // Only the listing stays at one folder's level; the gate judges any other
+    // read as one that may walk the tree (ADR-0054).
+    for tool in &engine.tools {
+        assert_eq!(tool.shallow, tool.name == "files.list", "{}", tool.name);
+    }
     for tool in &engine.tools {
         let asked = (tool.name == "files.delete").then_some(PermissionReason::DeleteFile);
         assert_eq!(tool.confirm, asked, "{}", tool.name);

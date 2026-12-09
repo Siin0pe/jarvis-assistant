@@ -86,6 +86,7 @@ pub(crate) async fn setup_with_profiles<P: Profiles + 'static>(
                 confirm: None,
                 confirm_when: None,
                 read_only: false,
+                shallow: false,
                 summary: None,
                 paths: Vec::new(),
                 always_allow_by: None,

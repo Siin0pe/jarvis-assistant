@@ -40,6 +40,7 @@ pub(in crate::permissions) fn policy(
         confirm,
         confirm_when: None,
         read_only: false,
+        shallow: false,
         summary: None,
         paths: paths.iter().map(|path| (*path).to_owned()).collect(),
         always_allow_by: None,

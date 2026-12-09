@@ -2,7 +2,7 @@
 
 - Status: Proposed
 - Date: 2026-12-08
-- Tickets: JAR-198
+- Tickets: JAR-198, JAR-213
 - Completes: [ADR-0028](ADR-0028-protected-folders-asked.md)
 
 ## Context
@@ -11,7 +11,7 @@ Rule 1 asked only whether a path is a guarded folder or inside it. Deleting or m
 
 ## Decision
 
-For a tool whose policy is not `read_only`, each path argument is also checked for what it holds:
+For a tool whose policy is not `read_only`, or is `read_only` without being `shallow` (JAR-213), each path argument is also checked for what it holds:
 
 1. A path that holds Jarvis's data folder or a folder the user forbids is **refused**.
 2. A path that holds a protected folder is **asked**, as a path inside it (ADR-0028 points 1 and 2): every time, in every mode, with no « always ».
@@ -19,7 +19,9 @@ For a tool whose policy is not `read_only`, each path argument is also checked f
 
 The comparison is the one of ADR-0028 point 7: canonical paths, name by name, by the Unicode canonical caseless match.
 
-A read-only tool does not change: listing or searching the home folder is not asked. What it returns from inside a guarded folder is the tool's own check to make, path by path, when it walks a tree.
+A tool that says it is `shallow` (JAR-213) does not change: it is `read_only` and reads only the folder it is given and what is directly in it, so listing the home folder is not asked. A read-only tool that does not say so is assumed to walk the tree below its paths, and a walk of a parent folder could return what is inside the data folder, a forbidden folder or a protected one: the gate fails closed and judges it as a change. Nothing is given to the plugin to check path by path.
+
+The card says what goes with a parent folder: when a path holds protected folders, the call's sentence ends with « (contient le dossier protégé X) », or « les dossiers protégés X, Y » (JAR-213). The question is asked as for a path inside one: every time, in every mode, with no « always ».
 
 ## Consequences
 
