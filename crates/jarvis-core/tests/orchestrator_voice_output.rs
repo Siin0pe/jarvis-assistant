@@ -101,6 +101,7 @@ fn call(id: &str, tool: &str) -> ToolCall {
         arguments: json!({ "path": "a.txt" }),
         decision: None,
         summary: None,
+        label: None,
     }
 }
 

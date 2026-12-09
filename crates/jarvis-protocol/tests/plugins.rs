@@ -31,7 +31,11 @@ fn every_plugin_manifest_in_the_repository_parses() {
     );
     for path in manifests {
         let text = fs::read_to_string(&path).expect("a readable manifest");
-        PluginManifest::from_toml(&text)
+        let manifest = PluginManifest::from_toml(&text)
             .unwrap_or_else(|err| panic!("{} is not a valid manifest: {err}", path.display()));
+        // The activity names what this repository ships in words (JAR-238).
+        for tool in manifest.engine.iter().flat_map(|engine| &engine.tools) {
+            assert!(tool.label.is_some(), "{} has no label", tool.name);
+        }
     }
 }

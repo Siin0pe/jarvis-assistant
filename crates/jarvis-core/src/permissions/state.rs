@@ -98,6 +98,7 @@ mod tests {
             arguments: json!({}),
             decision: None,
             summary: None,
+            label: None,
         }
     }
 

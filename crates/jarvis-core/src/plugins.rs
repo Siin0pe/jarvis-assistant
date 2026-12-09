@@ -397,6 +397,11 @@ async fn run(inner: Arc<Inner>, plugin: Arc<BuiltinPlugin>, cancel: Cancellation
         set_state(&inner, &id, PluginState::Running);
         return;
     };
+    // Said once per start of the host's watch: the activity shows the
+    // technical name of these (JAR-238).
+    for tool in spec.tools.iter().filter(|tool| tool.label.is_none()) {
+        tracing::warn!(plugin_id = %id, tool = %tool.name, "the tool declares no label");
+    }
     loop {
         let started = tokio::select! {
             () = cancel.cancelled() => return,

@@ -1,6 +1,6 @@
 //! The policy of the core's own tools, which no manifest describes.
 
-use jarvis_protocol::{CORE_PLUGIN, ToolCall, ToolPolicy};
+use jarvis_protocol::{CORE_PLUGIN, ToolCall, ToolLabel, ToolPolicy};
 
 use crate::memory_tool::MEMORY_REMEMBER;
 use crate::plugins_tool::PLUGINS_ENABLE;
@@ -17,7 +17,26 @@ fn reads(tool: &str) -> ToolPolicy {
         paths: Vec::new(),
         always_allow_by: None,
         untrusted_output: false,
+        label: core_label(tool),
     }
+}
+
+/// The label of one of the core's tools, which no manifest declares; a test
+/// holds one for each of `CORE_TOOLS` (JAR-238).
+fn core_label(tool: &str) -> Option<ToolLabel> {
+    let (en, fr) = match tool {
+        "ui.show" => ("Show a view", "Afficher une vue"),
+        "load_skill" => ("Read a skill", "Lire une compétence"),
+        "settings.get" => ("Read the settings", "Lire les réglages"),
+        SETTINGS_SET => ("Change a setting", "Changer un réglage"),
+        MEMORY_REMEMBER => ("Remember a preference", "Retenir une préférence"),
+        PLUGINS_ENABLE => ("Restart a plugin", "Réactiver un plugin"),
+        _ => return None,
+    };
+    Some(ToolLabel {
+        en: en.to_owned(),
+        fr: fr.to_owned(),
+    })
 }
 
 /// The policy of the core's own tools: they only read or show, except
@@ -71,6 +90,16 @@ mod tests {
             arguments: json!({}),
             decision: None,
             summary: None,
+            label: None,
+        }
+    }
+
+    #[test]
+    fn every_core_tool_has_a_label_in_both_languages() {
+        for tool in jarvis_protocol::CORE_TOOLS {
+            let label = core_policy(tool).label.expect(tool);
+            assert!(!label.en.is_empty() && !label.fr.is_empty(), "{tool}");
+            assert_ne!(label.en, label.fr, "{tool}");
         }
     }
 

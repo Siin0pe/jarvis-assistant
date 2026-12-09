@@ -3,7 +3,9 @@
 // what the core said (ADR-0005).
 import type { HudState, TurnView } from "../../stores/hud";
 import { coreTexts } from "../../texts";
+import type { Lang } from "../../protocol/Lang";
 import { stepState } from "../panels/activity";
+import { toolLabel } from "../../tool-label";
 
 /** The core's states, as the orb's. */
 export type CoreMode = "rest" | "paused" | "listening" | "thinking" | "speaking" | "waiting";
@@ -39,21 +41,24 @@ export function coreCenter(state: HudState, mode: CoreMode): CoreCenter {
   const turn = state.turn;
   const ofTheTurn =
     turn !== null && (mode === "thinking" || (mode === "speaking" && state.speechTurn === turn.id));
-  const step = ofTheTurn ? runningStep(turn) : null;
+  const step = ofTheTurn ? runningStep(turn, state.settings?.language) : null;
   return { title: phrase.title, caption: step ?? phrase.caption };
 }
 
 /**
  * The label of `turn`'s latest step that runs, as a sentence, or `null`.
- * Every step is read, not only the panel's last rows; a call the core gave
- * no summary (its label is the tool's id) names nothing.
+ * Every step is read, not only the panel's last rows; the tool's label names
+ * it (JAR-238), and a call with neither label nor summary (the step reads as
+ * the tool's id) names nothing.
  */
-function runningStep(turn: TurnView): string | null {
+function runningStep(turn: TurnView, language: Lang | null | undefined): string | null {
   for (let i = turn.steps.length - 1; i >= 0; i--) {
     const step = turn.steps[i];
-    if (stepState(turn, step) !== "running" || step.summary === step.call?.tool) continue;
+    if (stepState(turn, step) !== "running") continue;
+    const label = toolLabel(step.label, language);
+    if (label === null && step.summary === step.call?.tool) continue;
     // A sentence of its own at the centre: its first letter up, by code point.
-    const [first = "", ...rest] = step.summary;
+    const [first = "", ...rest] = label ?? step.summary;
     return first.toLocaleUpperCase("fr") + rest.join("");
   }
   return null;

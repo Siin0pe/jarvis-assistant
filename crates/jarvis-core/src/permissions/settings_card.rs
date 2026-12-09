@@ -96,6 +96,7 @@ mod tests {
                 arguments: json!({}),
                 decision: None,
                 summary: None,
+                label: None,
             },
             summary: summary.to_owned(),
             read_only: false,

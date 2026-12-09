@@ -22,6 +22,7 @@ fn delete_call(decision: Option<Decision>) -> ToolCall {
         arguments: json!({ "path": "C:\\Users\\me\\Documents\\brouillon.docx" }),
         decision,
         summary: Some("Supprimer Documents\\brouillon.docx".into()),
+        label: None,
     }
 }
 
@@ -176,6 +177,7 @@ pub fn interrupted_turn() -> Vec<EventEnvelope> {
         arguments: json!({ "path": "C:\\Users\\me\\Documents\\rapport.pdf" }),
         decision: Some(Decision::Allow),
         summary: Some("Lire rapport.pdf".into()),
+        label: None,
     };
     let progress = |page: u32| Event::ToolProgress {
         call_id: ToolCallId::new("call-2"),

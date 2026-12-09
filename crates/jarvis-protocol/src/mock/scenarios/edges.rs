@@ -99,6 +99,7 @@ pub fn web_search() -> Vec<EventEnvelope> {
         arguments: json!({ "query": "résultats du dernier build" }),
         decision,
         summary: Some("Chercher « résultats du dernier build »".into()),
+        label: None,
     };
     with_model(ModelHealth::Ready)
         .after(0, tick(Some(14_541), Some(38.0), 18_200))

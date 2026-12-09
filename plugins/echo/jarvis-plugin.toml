@@ -12,9 +12,9 @@ permissions = ["notify"]
 [engine]
 mcp = [{ name = "echo", bin = "jarvis-echo" }]
 tools = [
-  { name = "echo.say", readOnly = true, summary = "Répéter « {/text} »" },
-  { name = "echo.turn", readOnly = true },
-  { name = "echo.wait", readOnly = true },
-  { name = "echo.notify", readOnly = true },
-  { name = "echo.crash", readOnly = true },
+  { name = "echo.say", label = { en = "Repeat a text", fr = "Répéter un texte" }, readOnly = true, summary = "Répéter « {/text} »" },
+  { name = "echo.turn", label = { en = "Name the turn", fr = "Nommer le tour" }, readOnly = true },
+  { name = "echo.wait", label = { en = "Wait", fr = "Attendre" }, readOnly = true },
+  { name = "echo.notify", label = { en = "Send a notice", fr = "Envoyer un avis" }, readOnly = true },
+  { name = "echo.crash", label = { en = "Crash on purpose", fr = "Planter exprès" }, readOnly = true },
 ]

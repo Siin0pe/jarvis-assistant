@@ -2,6 +2,7 @@
 import type { Decision } from "./Decision";
 import type { PluginId } from "./PluginId";
 import type { ToolCallId } from "./ToolCallId";
+import type { ToolLabel } from "./ToolLabel";
 import type { JsonValue } from "./serde_json/JsonValue";
 
 /**
@@ -35,4 +36,9 @@ decision: Decision | null,
  * The tool's `summary` filled with the arguments ("Chercher « météo
  * Lyon »"), so the HUD never shows raw JSON; `None` without a template.
  */
-summary: string | null, };
+summary: string | null, 
+/**
+ * The tool's label, set by the gate from the tool's declaration, never
+ * by the model; absent for a tool that declares none (JAR-238).
+ */
+label?: ToolLabel, };

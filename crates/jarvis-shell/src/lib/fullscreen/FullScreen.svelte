@@ -33,7 +33,7 @@
     framed?: boolean;
   } = $props();
 
-  const activity = $derived(activityRows(store.state.turn));
+  const activity = $derived(activityRows(store.state.turn, store.state.settings?.language));
 
   let width = $state(1440);
 

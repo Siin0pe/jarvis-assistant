@@ -16,11 +16,11 @@ permissions = ["files"]
 [engine]
 mcp = [{ name = "files", bin = "jarvis-files" }]
 tools = [
-  { name = "files.list", readOnly = true, untrustedOutput = true, paths = ["/path"], summary = "Lister {/path}" },
-  { name = "files.search", untrustedOutput = true, paths = ["/path"], summary = "Chercher « {/query} » dans {/path}" },
-  { name = "files.read", readOnly = true, untrustedOutput = true, paths = ["/path"], summary = "Lire {/path}" },
-  { name = "files.write", untrustedOutput = true, paths = ["/path"], summary = "Écrire {/path}" },
-  { name = "files.rename", untrustedOutput = true, paths = ["/folder"], summary = "Renommer des fichiers dans {/folder}" },
-  { name = "files.move", untrustedOutput = true, paths = ["/from", "/to"], summary = "Déplacer {/from} vers {/to}" },
-  { name = "files.delete", confirm = "delete_file", untrustedOutput = true, paths = ["/path"], summary = "Supprimer {/path}" },
+  { name = "files.list", label = { en = "List a folder", fr = "Lister un dossier" }, readOnly = true, untrustedOutput = true, paths = ["/path"], summary = "Lister {/path}" },
+  { name = "files.search", label = { en = "Search files", fr = "Chercher des fichiers" }, untrustedOutput = true, paths = ["/path"], summary = "Chercher « {/query} » dans {/path}" },
+  { name = "files.read", label = { en = "Read a file", fr = "Lire un fichier" }, readOnly = true, untrustedOutput = true, paths = ["/path"], summary = "Lire {/path}" },
+  { name = "files.write", label = { en = "Write a file", fr = "Écrire un fichier" }, untrustedOutput = true, paths = ["/path"], summary = "Écrire {/path}" },
+  { name = "files.rename", label = { en = "Rename files", fr = "Renommer des fichiers" }, untrustedOutput = true, paths = ["/folder"], summary = "Renommer des fichiers dans {/folder}" },
+  { name = "files.move", label = { en = "Move a file", fr = "Déplacer un fichier" }, untrustedOutput = true, paths = ["/from", "/to"], summary = "Déplacer {/from} vers {/to}" },
+  { name = "files.delete", label = { en = "Delete a file", fr = "Supprimer un fichier" }, confirm = "delete_file", untrustedOutput = true, paths = ["/path"], summary = "Supprimer {/path}" },
 ]
