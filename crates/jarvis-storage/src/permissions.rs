@@ -105,7 +105,7 @@ fn merge_item(slot: &mut Item, next: &Item) {
 fn merge_rules(old: &mut ArrayOfTables, next: &ArrayOfTables) {
     let mut unused: Vec<Option<Table>> = old.iter().cloned().map(Some).collect();
     let mut merged = ArrayOfTables::new();
-    for next_table in next.iter() {
+    for next_table in next {
         // A rule whose fields did not change first, so an edited rule does
         // not take the table (and the comment) of another one for the same
         // tool; then one for the same tool, whose fields change.
@@ -158,7 +158,7 @@ fn write_rule_fields(table: &mut Table, next: &Table) {
     for key in stale {
         table.remove(&key);
     }
-    for (key, item) in next.iter() {
+    for (key, item) in next {
         match item {
             Item::Value(value) => edit::set_value(table, key, value.clone()),
             other => {
@@ -175,7 +175,7 @@ fn merge_list(old: &mut Array, next: &Array) {
     let mut unused: Vec<Option<Value>> = old.iter().cloned().map(Some).collect();
     let mut merged = old.clone();
     merged.clear();
-    for next_value in next.iter() {
+    for next_value in next {
         let found = unused.iter().position(|candidate| {
             candidate
                 .as_ref()
