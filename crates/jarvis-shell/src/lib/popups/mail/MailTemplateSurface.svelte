@@ -5,7 +5,7 @@
   // HUD sends nothing itself, and « Copier le texte » is the only local
   // action.
   import type { Send } from "../../bridge/send";
-  import type { MailTemplatePopup } from "../../protocol/MailTemplatePopup";
+  import type { MailTemplatePopup as MailTemplateData } from "../../protocol/MailTemplatePopup";
   import type { PluginId } from "../../protocol/PluginId";
   import PopupActions from "../PopupActions.svelte";
   import PopupFrame from "../PopupFrame.svelte";
@@ -15,7 +15,7 @@
   import type { FieldValues } from "./template";
 
   interface Props {
-    popup: MailTemplatePopup;
+    popup: MailTemplateData;
     pluginId: PluginId;
     send: Send;
     motion: FrameMotion;
