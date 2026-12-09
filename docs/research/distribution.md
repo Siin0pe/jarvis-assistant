@@ -18,4 +18,14 @@ Sources: [Tauri updater](https://v2.tauri.app/plugin/updater/), [tauri-action](h
 - ⚠️ "Since 2024, an EV Certificate no longer gives your app an immediate reputation with Microsoft SmartScreen."
 - 🧪 Lead: unsigned early builds, then Azure Artifact Signing. Check its price and eligibility for an individual.
 - 🧪 Beta channel through a second manifest (`latest-beta.json`): spec open point.
+### Decided on 2026-12-09 (JAR-35, JAR-251)
+
+- ✅ Releases are GitHub Releases with a static `latest.json` (the updater reads `releases/latest/download/latest.json`): no server to run, and the repository is public. A Release is a draft until the human publishes it; only a published Release that is not a pre-release is « latest ».
+- ✅ `release.yml` starts on a `v*` tag only, runs in the `release` environment (the human approves each run) and holds the signing key there alone. It refuses a tag that is not on `main` or that is not the app version.
+- ✅ One source for the version: `[workspace.package]` in `Cargo.toml`. `tauri.conf.json` has no `version`, so Tauri and `tauri-action` read the workspace's, and `check-release-version.mjs` compares it with the tag (and, in the CI of every change, refuses a second `version`).
+- ✅ The updater is switched on at build time only: `--config` adds `bundle.createUpdaterArtifacts` and `plugins.updater.pubkey` (the repository variable `TAURI_UPDATER_PUBKEY`), so `tauri.conf.json` holds neither (JAR-36 adds the plugin).
+- ✅ Windows (NSIS) and Linux (AppImage); no macOS release for now.
+- ✅ No Authenticode signature for now: SmartScreen warns on each version until one is added (SignPath Foundation, free for open source, or a Certum open source certificate at 69 €; JAR-251, step 6). The update signature (minisign) is separate and mandatory.
+- ✅ The beta channel (L2) will be a second manifest, `latest-beta.json`, on a fixed `beta` Release; nothing to build now.
+
 - 🧪 `models.lock` and background model downloads from Hugging Face with resume (JAR-37).

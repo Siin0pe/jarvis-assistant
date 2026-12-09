@@ -290,6 +290,14 @@ jobs:
         if: steps.changes.outputs.supplyChain == 'true'
         run: node .github/scripts/check-tauri-versions.mjs
 
+      - name: Test the release version checker
+        if: steps.changes.outputs.supplyChain == 'true'
+        run: node --test .github/scripts/check-release-version.test.mjs
+
+      - name: Check the app version (JAR-35)
+        if: steps.changes.outputs.supplyChain == 'true'
+        run: node .github/scripts/check-release-version.mjs
+
       - name: Test the pre-release checker
         if: steps.changes.outputs.supplyChain == 'true'
         run: node --test .github/scripts/check-prereleases.test.mjs

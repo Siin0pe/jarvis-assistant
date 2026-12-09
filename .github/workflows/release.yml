@@ -1,0 +1,164 @@
+name: Release
+
+# A tag `vX.Y.Z` on a commit of `main` builds the installers, signs the update
+# artifacts and prepares a draft GitHub Release (JAR-35). Nothing else starts
+# it, and the CI of a pull request never sees the signing key: the key lives
+# only in the `release` environment, whose required reviewer approves each run
+# (JAR-251). The Release stays a draft until the human reads its notes and
+# publishes it; `releases/latest/download/latest.json`, which the updater
+# reads, only sees published Releases that are not marked pre-release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: Check the tag
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Install Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+
+      # A release is built from `main`: a tag on another branch is a mistake.
+      - name: Check that the tag is on main
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::The tag ${GITHUB_REF_NAME} is not on main: merge the commit, then tag it."
+            exit 1
+          fi
+
+      # The version has one source, `[workspace.package]` in Cargo.toml.
+      - name: Check that the tag is the app version
+        run: node .github/scripts/check-release-version.mjs "$GITHUB_REF_NAME"
+
+      - name: Check the updater public key
+        env:
+          PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+        run: |
+          if [ -z "$PUBKEY" ]; then
+            echo "::error::The repository variable TAURI_UPDATER_PUBKEY is missing: the public key of the update signature, from \`tauri signer generate\` (JAR-251, step 5)."
+            exit 1
+          fi
+
+  release:
+    name: Release (${{ matrix.name }})
+    needs: check
+    # The environment makes the human approve the run and holds the secrets.
+    environment: release
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      # One system at a time: the second finds the draft Release the first
+      # created and adds its files and its part of `latest.json`, instead of
+      # both creating one.
+      max-parallel: 1
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            bundle: nsis
+          - name: Linux
+            # The oldest runner, so that the AppImage runs on older systems.
+            os: ubuntu-22.04
+            bundle: appimage
+    steps:
+      - name: Check the signing key
+        env:
+          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          for name in KEY PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The secret TAURI_SIGNING_PRIVATE_KEY and its _PASSWORD must be set in the release environment (JAR-251, step 4); ${name} is empty."
+              exit 1
+            fi
+          done
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Install Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install Rust stable
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc --version
+
+      - name: Install Tauri Linux dependencies
+        if: runner.os == 'Linux'
+        uses: ./.github/actions/tauri-linux-deps
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      # The application links jarvis-voice, whose build script needs the
+      # checked sherpa-onnx libraries (ADR-0025), and on Windows the ONNX
+      # Runtime DLL its bundle carries (JAR-178, JAR-219).
+      - name: Prepare sherpa-onnx
+        uses: ./.github/actions/sherpa-onnx
+
+      # The updater is turned on at build time only, so a build from a branch
+      # never asks for the key: `tauri.conf.json` has neither `pubkey` nor
+      # `createUpdaterArtifacts` (JAR-36). A file, not inline JSON, because
+      # the key's lines and quotes would have to survive two shells.
+      - name: Write the updater configuration
+        env:
+          PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+          BUNDLE: ${{ matrix.bundle }}
+        run: |
+          node -e '
+            const { writeFileSync } = require("node:fs");
+            const path = `${process.env.RUNNER_TEMP}/updater.conf.json`.replaceAll("\\", "/");
+            writeFileSync(path, JSON.stringify({
+              bundle: { targets: [process.env.BUNDLE], createUpdaterArtifacts: true },
+              plugins: { updater: { pubkey: process.env.PUBKEY } },
+            }));
+            writeFileSync(process.env.GITHUB_ENV, `UPDATER_CONFIG=${path}\n`, { flag: "a" });
+          '
+
+      - name: Build and publish the draft Release
+        uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tauriScript: npm run tauri
+          args: --config ${{ env.UPDATER_CONFIG }}
+          tagName: ${{ github.ref_name }}
+          releaseName: Jarvis ${{ github.ref_name }}
+          generateReleaseNotes: true
+          releaseDraft: true
+          prerelease: false
+          uploadUpdaterJson: true
+          updaterJsonPreferNsis: true
