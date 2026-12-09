@@ -23,11 +23,21 @@ confirm: PermissionReason | null,
  */
 confirmWhen: string | null, 
 /**
- * `true` when the tool only reads: no announcement, no validation in
- * the `actions` mode, and a folder that holds a guarded one is not
- * judged as the guarded one (ADR-0054).
+ * `true` when the tool only reads: no announcement and no validation
+ * in the `actions` mode. Unless it is also `shallow`, a folder that
+ * holds a guarded one is judged as a change would be (ADR-0054).
  */
 readOnly: boolean, 
+/**
+ * `true` when a `read_only` tool reads only the path it is given and
+ * what is directly in it, never what is below: a listing of one folder.
+ * Only then is a parent of a guarded folder not judged. Without it, the
+ * gate assumes the tool walks the tree below its paths and could return
+ * what is inside the data folder, a folder the user forbids or a
+ * protected folder, so it is refused or asked as a change would be
+ * (ADR-0054). Ignored for a tool that is not `read_only`.
+ */
+shallow: boolean, 
 /**
  * Template of the sentence shown on the plan and the card, with
  * arguments as JSON pointers in braces, for example
@@ -44,8 +54,9 @@ label?: ToolLabel,
  * JSON pointers of the arguments that are paths, for example `/path`.
  * The gate canonicalizes them, checks the protected folders (rule 1) and
  * sends the canonical values to the tool. For a tool that is not
- * `read_only`, a path that holds a guarded folder is judged too
- * (ADR-0054): give the paths the tool changes, not their parent.
+ * `read_only` and `shallow`, a path that holds a guarded folder is
+ * judged too (ADR-0054): give the paths the tool changes or walks, not
+ * their parent.
  */
 paths: Array<string>, 
 /**

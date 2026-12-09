@@ -33,6 +33,7 @@ fn policy(name: &str, read_only: bool) -> ToolPolicy {
         confirm: None,
         confirm_when: None,
         read_only,
+        shallow: false,
         summary: None,
         paths: vec!["/path".to_owned()],
         always_allow_by: None,
@@ -65,7 +66,15 @@ fn machine() -> Machine {
     .unwrap();
     gate.register(
         &PluginId::new("jarvis.files"),
-        &[policy("files.delete", false), policy("files.list", true)],
+        &[
+            policy("files.delete", false),
+            ToolPolicy {
+                shallow: true,
+                ..policy("files.list", true)
+            },
+            // A read that may walk the tree below its folder.
+            policy("files.tree", true),
+        ],
     );
     Machine {
         _temp: temp,
@@ -196,4 +205,51 @@ async fn listing_a_parent_and_deleting_an_unrelated_folder_run() {
         assert!(card.is_none(), "{folder} {card:?}");
         assert_eq!(reviewed.verdict, Verdict::Allow, "{folder}");
     }
+}
+
+#[tokio::test]
+async fn a_read_that_may_walk_a_parent_is_refused_or_asked_like_a_deletion() {
+    let machine = machine();
+    for (parent, why) in [
+        ("app", "holds Jarvis's data folder"),
+        ("work", "holds a folder the user forbids"),
+    ] {
+        for path in machine.spellings(parent) {
+            let (card, reviewed) = machine.review("files.tree", &path).await;
+            assert!(card.is_none(), "{path:?} {card:?}");
+            assert!(refusal(&reviewed).contains(why), "{path:?} {reviewed:?}");
+        }
+    }
+    for path in machine.spellings("home") {
+        let (card, reviewed) = machine.review("files.tree", &path).await;
+        let call = &card.expect("a card").calls[0];
+        assert_eq!(
+            call.reason,
+            Some(PermissionReason::ProtectedFolder),
+            "{path:?}"
+        );
+        assert_eq!(call.always, AlwaysOffer::Never, "{path:?}");
+        refusal(&reviewed);
+    }
+    let (card, reviewed) = machine
+        .review("files.tree", &machine.dir.join("music"))
+        .await;
+    assert!(card.is_none(), "{card:?}");
+    assert_eq!(reviewed.verdict, Verdict::Allow);
+}
+
+#[tokio::test]
+async fn the_card_of_a_deleted_parent_says_which_protected_folder_goes_with_it() {
+    let machine = machine();
+    let (card, _) = machine
+        .review("files.delete", &machine.dir.join("home"))
+        .await;
+    let call = &card.expect("a card").calls[0];
+    let ssh = text(&machine.dir.join("home").join(".ssh"));
+    assert!(
+        call.summary
+            .ends_with(&format!("(contient le dossier protégé {ssh})")),
+        "{}",
+        call.summary
+    );
 }

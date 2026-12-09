@@ -59,6 +59,12 @@ pub(super) fn assess(
     // Rule 1, on the canonical paths, which are also what the tool gets.
     let mut canonical_paths = Vec::with_capacity(policy.paths.len());
     let mut in_protected = false;
+    // The protected folders a path takes along or could return, for the card.
+    let mut held: Vec<String> = Vec::new();
+    // A tool that reads is judged as a change on a parent folder unless it
+    // says it stays at the folder's own level: one that walks the tree
+    // could return what a guarded folder holds (ADR-0054).
+    let changes = !(policy.read_only && policy.shallow);
     for pointer in &policy.paths {
         // A path the gate did not see is never allowed: a tool could fall
         // back on a folder of its own choice, protected or not.
@@ -75,7 +81,7 @@ pub(super) fn assess(
                 return refused(call, reason);
             }
         };
-        match folders.place(Path::new(&canonical), !policy.read_only) {
+        match folders.place(Path::new(&canonical), changes) {
             // Jarvis's own settings: a « oui » obtained by a text the model
             // read would let it rewrite its own permissions.
             Place::Data => {
@@ -93,6 +99,14 @@ pub(super) fn assess(
                 return refused(call, format!("{canonical} holds a folder the user forbids"));
             }
             Place::Protected => in_protected = true,
+            Place::HoldsProtected => {
+                in_protected = true;
+                for folder in folders.held_protected(Path::new(&canonical)) {
+                    if !held.iter().any(|known| known == folder) {
+                        held.push(folder.to_owned());
+                    }
+                }
+            }
             Place::Elsewhere => {}
         }
         canonical_paths.push((pointer, canonical));
@@ -142,6 +156,7 @@ pub(super) fn assess(
         || call.tool.clone(),
         |template| fill(template, &call.arguments),
     );
+    let summary = with_held(summary, &held);
     call.summary = Some(summary.clone());
     call.decision = Some(if needs_validation {
         Decision::Ask
@@ -159,6 +174,19 @@ pub(super) fn assess(
         folder: shown.folder,
         always: shown.always,
     })
+}
+
+/// `summary`, then the protected folders the call takes along or could
+/// return, so the user sees what goes with a parent folder (ADR-0054).
+fn with_held(summary: String, held: &[String]) -> String {
+    match held {
+        [] => summary,
+        [one] => format!("{summary} (contient le dossier protégé {one})"),
+        several => format!(
+            "{summary} (contient les dossiers protégés {})",
+            several.join(", ")
+        ),
+    }
 }
 
 /// A tool its plugin's manifest does not describe is refused with no

@@ -22,22 +22,30 @@ use unicode_normalization::UnicodeNormalization;
 /// match compares. Built once, when the settings change: a call only folds
 /// its own path, once.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(in crate::permissions) struct FolderKey(Vec<String>);
+pub(in crate::permissions) struct FolderKey {
+    /// Its names, folded.
+    names: Vec<String>,
+    /// The folder as the card says it.
+    shown: String,
+}
 
 impl FolderKey {
     /// The key of `folder`, canonical.
     pub(in crate::permissions) fn new(folder: &Path) -> Self {
-        Self(names(folder))
+        Self {
+            names: names(folder),
+            shown: folder.display().to_string(),
+        }
     }
 
     /// Whether the path of `names` is this folder or inside it.
     fn contains(&self, names: &[String]) -> bool {
-        names.starts_with(&self.0)
+        names.starts_with(&self.names)
     }
 
     /// Whether this folder is the path of `names` or inside it.
     fn is_under(&self, names: &[String]) -> bool {
-        self.0.starts_with(names)
+        self.names.starts_with(names)
     }
 }
 
@@ -63,8 +71,11 @@ pub(super) enum Place {
     HoldsData,
     /// A change to a folder that holds a forbidden one: refused.
     HoldsForbidden,
-    /// In a protected folder, or a change to a folder that holds one: asked.
+    /// In a protected folder: asked.
     Protected,
+    /// A change to, or a walk through, a folder that holds a protected one:
+    /// asked, and the card names it ([`Folders::held_protected`]).
+    HoldsProtected,
     /// Anywhere else.
     Elsewhere,
 }
@@ -86,15 +97,26 @@ impl Folders<'_> {
             Place::HoldsData
         } else if self.forbidden.iter().any(takes) {
             Place::HoldsForbidden
-        } else if self
-            .protected
-            .iter()
-            .any(|folder| contains(folder) || takes(folder))
-        {
+        } else if self.protected.iter().any(contains) {
             Place::Protected
+        } else if self.protected.iter().any(takes) {
+            Place::HoldsProtected
         } else {
             Place::Elsewhere
         }
+    }
+}
+
+impl Folders<'_> {
+    /// The protected folders `path` holds, as the card says them: what a
+    /// change to `path` takes along, or a walk through it could return.
+    pub(super) fn held_protected(&self, path: &Path) -> Vec<&str> {
+        let names = names(path);
+        self.protected
+            .iter()
+            .filter(|folder| folder.is_under(&names))
+            .map(|folder| folder.shown.as_str())
+            .collect()
     }
 }
 
@@ -233,8 +255,9 @@ mod tests {
             protected: &keys(&["/home/me/Caf\u{e9}/keys"]),
         };
         let parent = Path::new("/home/me/CAFE\u{301}");
-        assert_eq!(folders.place(parent, true), Place::Protected);
+        assert_eq!(folders.place(parent, true), Place::HoldsProtected);
         assert_eq!(folders.place(parent, false), Place::Elsewhere);
+        assert_eq!(folders.held_protected(parent), ["/home/me/Caf\u{e9}/keys"]);
     }
 
     #[test]

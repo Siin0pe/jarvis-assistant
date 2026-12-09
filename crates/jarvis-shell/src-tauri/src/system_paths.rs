@@ -285,6 +285,7 @@ mod tests {
                 confirm: None,
                 confirm_when: None,
                 read_only: false,
+                shallow: false,
                 summary: None,
                 paths: vec!["/path".to_owned()],
                 always_allow_by: None,
