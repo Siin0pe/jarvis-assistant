@@ -53,7 +53,6 @@
       exchange={surface.exchange}
       {motion}
       {nowMs}
-      shownAtMs={view.shownAtMs}
       {reducedMotion}
       {privacy}
       onclose={close}

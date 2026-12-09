@@ -28,7 +28,8 @@
   const FRAME_MS = 1000 / 30 - 1;
 
   const still = $derived(stillMotion(reducedMotion));
-  let now = $state(clock.now());
+  // The clock is read once here, and again by the effect below at every change.
+  let now = $state(untrack(() => clock.now()));
 
   const views = $derived(
     popups.map((view) => ({

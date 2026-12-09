@@ -17,14 +17,12 @@
     motion: FrameMotion;
     /** The HUD's clock, in ms. */
     nowMs: number;
-    /** When the popup was shown, on the same clock. */
-    shownAtMs: number;
     reducedMotion: boolean;
     privacy: string;
     onclose: () => void;
   }
 
-  let { mode, area, exchange, motion, nowMs, shownAtMs, reducedMotion, privacy, onclose }: Props = $props();
+  let { mode, area, exchange, motion, nowMs, reducedMotion, privacy, onclose }: Props = $props();
 </script>
 
 <div class="overlay">
