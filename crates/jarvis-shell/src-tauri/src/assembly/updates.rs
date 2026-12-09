@@ -11,7 +11,8 @@ use crate::updates::UpdateNotesFile;
 
 /// The updates of Jarvis: checked every 6 hours while `autoUpdateCheck` is
 /// on, and installed between two turns, after the sessions, the memory and
-/// the settings are written (JAR-36).
+/// the settings are written (JAR-36). Built before `Jarvis` takes the services
+/// it borrows.
 pub(super) fn update_manager(
     data: &DataDir,
     bus: &EventBus,
