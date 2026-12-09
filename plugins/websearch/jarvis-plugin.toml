@@ -1,0 +1,18 @@
+# Jarvis's web search plugin (JAR-24): search DuckDuckGo and read a page,
+# with no server to host and no API key. Every address it reads is a page the
+# tool's caller asked for; the settings show it as reaching any host.
+[plugin]
+id = "jarvis.websearch"
+name = "Recherche Web"
+description = "Cherche sur le Web et lit une page pour en citer les sources. Le seul plugin qui se connecte à Internet, et seulement quand on le lui demande."
+version = "0.1.0"
+api = "1"
+defaultEnabled = true
+permissions = ["network"]
+
+[engine]
+mcp = [{ name = "websearch", bin = "jarvis-websearch" }]
+tools = [
+  { name = "websearch.search", readOnly = true, untrustedOutput = true, summary = "Chercher « {/query} » sur le Web" },
+  { name = "websearch.read", readOnly = true, untrustedOutput = true, summary = "Lire {/url}" },
+]

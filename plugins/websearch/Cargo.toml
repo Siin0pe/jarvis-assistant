@@ -1,0 +1,46 @@
+[package]
+name = "jarvis-websearch"
+description = "Jarvis's web search plugin: searches DuckDuckGo and reads a page without an API key, returning the pages it read as sources."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "jarvis-websearch"
+path = "src/main.rs"
+
+[dependencies]
+dom_smoothie = "0.20"
+encoding_rs.workspace = true
+reqwest = { workspace = true, features = [
+    "brotli",
+    "deflate",
+    "form",
+    "gzip",
+    "native-tls",
+] }
+rmcp = { workspace = true, features = ["server", "transport-io"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "rt", "time"] }
+url.workspace = true
+
+[dev-dependencies]
+jarvis-plugins.workspace = true
+jarvis-protocol.workspace = true
+parking_lot.workspace = true
+tokio = { workspace = true, features = [
+    "io-util",
+    "macros",
+    "net",
+    "rt-multi-thread",
+    "time",
+] }
+tokio-util.workspace = true
+
+[lints]
+workspace = true
