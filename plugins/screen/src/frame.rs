@@ -12,6 +12,10 @@ pub(crate) enum CaptureError {
     /// The system's capture failed.
     #[error("the screen could not be captured: {0}")]
     Capture(String),
+    /// The call was cancelled while the capture waited for a frame.
+    #[cfg(windows)]
+    #[error("the capture was cancelled")]
+    Cancelled,
     /// The frame could not be turned into a PNG image.
     #[error("the image could not be encoded: {0}")]
     Encode(String),

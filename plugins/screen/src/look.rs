@@ -7,6 +7,7 @@ use base64::Engine as _;
 use rmcp::model::{CallToolResult, ContentBlock, JsonObject};
 use serde::Deserialize;
 use serde_json::{Map, Value};
+use tokio_util::sync::CancellationToken;
 
 use crate::capture::Capturer;
 use crate::png;
@@ -14,6 +15,9 @@ use crate::zone::{Zone, ZoneError};
 
 /// The MIME type of the image the tool returns.
 const MIME_PNG: &str = "image/png";
+
+/// What a cancelled call tells the model, if it reads the result at all.
+pub(crate) const CANCELLED: &str = "the call was cancelled";
 
 /// The tool's arguments: a zone, or none of it for the whole screen.
 #[derive(Debug, Default, Deserialize)]
@@ -100,20 +104,29 @@ pub(crate) fn schema() -> Arc<JsonObject> {
 /// Looks at a zone of the primary screen and returns it as a PNG image.
 ///
 /// A bad argument, a zone outside the screen and a failed capture are tool
-/// errors: the model reads the reason and can ask again.
+/// errors: the model reads the reason and can ask again. A cancelled call
+/// (`cancel` fired) captures nothing, and stops before encoding a frame it
+/// would have to drop.
 #[must_use]
 pub(crate) fn look(
     capturer: &dyn Capturer,
     arguments: Option<&Map<String, Value>>,
+    cancel: &CancellationToken,
 ) -> CallToolResult {
+    if cancel.is_cancelled() {
+        return cancelled();
+    }
     let zone = match parse_zone(arguments) {
         Ok(zone) => zone,
         Err(err) => return tool_error(err.to_string()),
     };
-    let frame = match capturer.capture() {
+    let frame = match capturer.capture(cancel) {
         Ok(frame) => frame,
         Err(err) => return tool_error(err.to_string()),
     };
+    if cancel.is_cancelled() {
+        return cancelled();
+    }
     let rect = match zone.rect(frame.width(), frame.height()) {
         Ok(rect) => rect,
         Err(err) => return tool_error(err.to_string()),
@@ -122,6 +135,9 @@ pub(crate) fn look(
         Ok(frame) => frame,
         Err(err) => return tool_error(err.to_string()),
     };
+    if cancel.is_cancelled() {
+        return cancelled();
+    }
     let pixels = match png::encode(cropped) {
         Ok(pixels) => pixels,
         Err(err) => return tool_error(err.to_string()),
@@ -166,6 +182,11 @@ fn tool_error(reason: String) -> CallToolResult {
     CallToolResult::error(vec![ContentBlock::text(reason)])
 }
 
+/// A look whose call was cancelled.
+fn cancelled() -> CallToolResult {
+    tool_error(CANCELLED.to_owned())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -199,14 +220,14 @@ mod tests {
     }
 
     impl Capturer for FakeCapturer {
-        fn capture(&self) -> Result<Frame, CaptureError> {
+        fn capture(&self, _cancel: &CancellationToken) -> Result<Frame, CaptureError> {
             self.result.clone()
         }
     }
 
     fn look_at(value: &serde_json::Value, capturer: &FakeCapturer) -> CallToolResult {
         let arguments = value.as_object().expect("an object");
-        look(capturer, Some(arguments))
+        look(capturer, Some(arguments), &CancellationToken::new())
     }
 
     fn image_block(result: &CallToolResult) -> &rmcp::model::ImageContent {
@@ -287,5 +308,17 @@ mod tests {
             text_of(&result).contains("the screen is locked"),
             "{result:?}"
         );
+    }
+
+    #[test]
+    fn a_cancelled_look_takes_no_capture() {
+        let capturer = FakeCapturer {
+            result: Err(CaptureError::Capture("the capture must not run".to_owned())),
+        };
+        let cancel = CancellationToken::new();
+        cancel.cancel();
+        let result = look(&capturer, None, &cancel);
+        assert_eq!(result.is_error, Some(true));
+        assert!(text_of(&result).contains(CANCELLED), "{result:?}");
     }
 }
