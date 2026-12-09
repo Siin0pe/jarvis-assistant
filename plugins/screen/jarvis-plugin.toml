@@ -1,0 +1,18 @@
+# Jarvis's screen plugin (JAR-25): looks at a zone of the screen and gives the
+# image to the model's vision projector (EF-09).
+[plugin]
+id = "jarvis.screen"
+name = "Écran"
+description = "Regarde une zone de l'écran et donne l'image au modèle."
+version = "0.1.0"
+api = "1"
+# Off until the user draws the zone: the model chooses it today, and a look
+# asks no card (JAR-25).
+defaultEnabled = false
+permissions = ["screen"]
+
+[engine]
+mcp = [{ name = "screen", bin = "jarvis-screen" }]
+tools = [
+  { name = "screen.look", readOnly = true, summary = "Regarder l'écran", untrustedOutput = true },
+]
