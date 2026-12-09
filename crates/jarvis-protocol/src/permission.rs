@@ -200,7 +200,9 @@ pub struct PermissionRule {
     /// Set exactly when `argument` is. An `allow` rule matches a string
     /// only. A `deny` rule also matches a list holding a string it names,
     /// and any value it cannot read: a number, a boolean, `null`, an object,
-    /// or a list holding one or another list (ADR-0058).
+    /// or a list holding one or another list. On the way to the argument it
+    /// follows a list by index or through each element, and matches what it
+    /// cannot follow: a value that is no object (ADR-0058).
     pub pattern: Option<String>,
     /// What to do when it matches: `allow` or `deny`, `ask` is refused
     /// ([`Self::check`]).
