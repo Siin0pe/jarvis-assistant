@@ -3,4 +3,4 @@
 /**
  * Why a call needs confirmation.
  */
-export type PermissionReason = "delete_file" | "system_command" | "send_mail" | "invite" | "protected_folder" | "sensitive_setting";
+export type PermissionReason = "delete_file" | "system_command" | "send_mail" | "invite" | "edit_document" | "protected_folder" | "sensitive_setting";

@@ -1,0 +1,23 @@
+# Jarvis's Office plugin (JAR-26, spec §6.4.1, EF-18): reads and edits the
+# Word documents the user has open, through COM, with Track Changes on for
+# every edit and the user's setting restored afterwards. PowerPoint, Excel,
+# closed files and the HUD surface are follow-ups (JAR-27, JAR-28).
+[plugin]
+id = "jarvis.office"
+name = "Bureautique"
+description = "Lit et modifie les documents Word ouverts, en suivi des modifications."
+version = "0.1.0"
+api = "1"
+# The user turns it on: it drives Word, and a document is changed in place.
+defaultEnabled = false
+permissions = ["office"]
+
+[engine]
+mcp = [{ name = "office", bin = "jarvis-office" }]
+tools = [
+  { name = "office.list_open", readOnly = true, untrustedOutput = true, summary = "Lister les documents Word ouverts" },
+  { name = "docx.read", readOnly = true, untrustedOutput = true, summary = "Lire {/document}" },
+  # A write comes with a card in the default `sensitive` level too: a model
+  # must not rewrite a document without the user's « oui » (JAR-26).
+  { name = "docx.edit", confirm = "edit_document", summary = "Modifier {/document}" },
+]

@@ -22,7 +22,8 @@ pub enum ValidationMode {
     /// Never ask. The HUD shows a warning before switching to it.
     Off,
     /// Ask only for the sensitive tools of the spec: deletion, system
-    /// command, mail, invitation (`ToolPolicy::confirm`). Default.
+    /// command, mail, invitation, a document edit (`ToolPolicy::confirm`).
+    /// Default.
     #[default]
     Sensitive,
     /// Also ask before any tool that changes something (not `readOnly` in the manifest).

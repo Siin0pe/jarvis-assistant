@@ -10,6 +10,9 @@ They are loaded by the core's `PluginHost` (JAR-7). Each plugin lives in its own
 - `files/`: `jarvis.files` lists, searches, reads, writes, renames, moves and
   deletes files (JAR-23, [ADR-0063](../docs/decisions/ADR-0063-files-plugin.md)).
 - `websearch/`: `jarvis.websearch`, the Web search and page reader (JAR-24).
+- `office/`: `jarvis.office` reads and edits open Word documents through COM,
+  with Track Changes forced on for every edit (JAR-26). Windows only; Linux
+  and macOS answer « unavailable on this system ».
 
 ## How Jarvis finds a plugin
 
