@@ -2,6 +2,8 @@
 //! validates: the example a contributor copies is a valid manifest too
 //! (JAR-249).
 
+#![expect(clippy::expect_used, reason = "test support outside #[test] functions")]
+
 use std::fs;
 use std::path::{Path, PathBuf};
 
