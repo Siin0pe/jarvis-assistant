@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use jarvis_core::{EventBus, ProfileManager, Profiles};
 use jarvis_protocol::mock::{MockModelServer, MockProfileStore};
-use jarvis_protocol::{Lang, ModelProfile, ModelProfileId, ProfileKind};
+use jarvis_protocol::{Lang, ModelHealth, ModelProfile, ModelProfileId, ProfileKind};
 
 fn profile(name: &str) -> ModelProfile {
     ModelProfile {
@@ -120,4 +120,24 @@ async fn a_profile_whose_model_is_installed_still_switches_by_starting_its_serve
     .expect("the switch did not end");
 
     assert_eq!(s.server.starts(), [ModelProfileId::new("4gb")]);
+}
+
+#[tokio::test]
+async fn choosing_the_default_profile_records_it_and_still_restarts_a_server_that_is_down() {
+    let s = setup(None, Arc::new(AtomicBool::new(true)));
+    s.server.set_health(ModelHealth::Down {
+        reason: "gave up".into(),
+    });
+
+    s.manager.select(&ModelProfileId::new("8gb")).await.unwrap();
+    tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        while s.server.starts().is_empty() {
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("the server was not restarted");
+
+    assert_eq!(s.store.active(), Some(ModelProfileId::new("8gb")));
+    assert_eq!(s.server.starts(), [ModelProfileId::new("8gb")]);
 }

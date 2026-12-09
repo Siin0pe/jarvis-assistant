@@ -239,7 +239,7 @@ impl Profiles for ProfileManager {
             // The default profile, chosen without a change, is still written
             // once: the first-launch journey needs the choice recorded.
             if !self.chosen() {
-                return self.inner.adopt(next).await;
+                self.inner.adopt(next.clone()).await?;
             }
             // The active profile does nothing, unless its server gave up:
             // then choosing it starts the server again (JAR-202).
