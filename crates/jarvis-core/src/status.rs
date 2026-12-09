@@ -92,6 +92,7 @@ impl StatusBoard {
             theme: current.theme,
             voice: current.voice,
             update: current.update,
+            onboarding: current.onboarding,
             version: self.version.clone(),
             notices: current.notices.into(),
             speaking: current.speaking,

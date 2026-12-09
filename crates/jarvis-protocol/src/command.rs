@@ -15,6 +15,7 @@ use std::collections::BTreeMap;
 use crate::autostart::Autostart;
 use crate::event::HudView;
 use crate::history::{HistoryCursor, PageSize, SessionSummary};
+use crate::onboarding::{OnboardingState, OnboardingStep};
 use crate::plugin::{PluginInfo, SettingValue};
 use crate::settings::{AudioDevice, CoreSettings};
 use crate::shortcut::{ShortcutAction, ShortcutStatus};
@@ -325,8 +326,7 @@ pub enum Command {
     #[serde(rename = "models.download")]
     ModelsDownload,
     /// Pause the models' download: it stops at once, keeps the bytes
-    /// received, and `models.state` says `paused`. Accepted and ignored
-    /// when nothing downloads.
+    /// received (`models.state` says `paused`); ignored when idle.
     #[serde(rename = "models.pause")]
     ModelsPause,
     /// Whether Jarvis starts with the computer, and whether to ask the user
@@ -342,6 +342,21 @@ pub enum Command {
         /// `true` to start with the computer.
         enabled: bool,
     },
+    /// Where the first-launch journey stands (JAR-261, ADR-0072).
+    #[serde(rename = "onboarding.get")]
+    OnboardingGet,
+    /// Moves the journey: back at any time, forward one step when accepted.
+    #[serde(rename = "onboarding.go")]
+    OnboardingGo {
+        /// The step to go to.
+        step: OnboardingStep,
+    },
+    /// Ends the journey: from its last step, or from any step when relaunched.
+    #[serde(rename = "onboarding.finish")]
+    OnboardingFinish,
+    /// Opens the journey again at its first step, writing nothing.
+    #[serde(rename = "onboarding.restart")]
+    OnboardingRestart,
 }
 
 /// A screen of the HUD that `hud.show` opens.
@@ -471,6 +486,11 @@ pub enum CommandOutcome {
     Autostart {
         /// Jarvis's start with the computer.
         autostart: Autostart,
+    },
+    /// Answer to the `onboarding.*` commands: the journey once changed.
+    Onboarding {
+        /// Where the journey stands.
+        onboarding: OnboardingState,
     },
     /// Refused.
     Rejected {

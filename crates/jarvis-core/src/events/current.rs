@@ -6,7 +6,8 @@
 use std::collections::VecDeque;
 
 use jarvis_protocol::{
-    Event, ModelInstall, Notice, NoticeId, PopupId, ShortcutStatus, Theme, UpdateState, VoiceHealth,
+    Event, ModelInstall, Notice, NoticeId, OnboardingState, PopupId, ShortcutStatus, Theme,
+    UpdateState, VoiceHealth,
 };
 
 /// Open notices kept: [`EVENTS_KEPT`](super::EVENTS_KEPT), the oldest
@@ -28,6 +29,9 @@ pub(crate) struct Current {
     pub(crate) theme: Theme,
     /// `update.state`; `None` until an update service reports (JAR-36).
     pub(crate) update: Option<UpdateState>,
+    /// `onboarding.state`; `None` until the core has read where the journey
+    /// was left (JAR-261).
+    pub(crate) onboarding: Option<OnboardingState>,
     /// `notice` not yet `notice.closed`, oldest first.
     pub(crate) notices: VecDeque<Notice>,
     /// `speech.state`: Jarvis's voice plays.
@@ -48,6 +52,7 @@ impl Current {
             Event::VoiceHealth { health } => self.voice = Some(health.clone()),
             Event::ThemeChanged { theme } => self.theme.clone_from(theme),
             Event::UpdateState { state } => self.update = Some(state.clone()),
+            Event::OnboardingState { state } => self.onboarding = Some(state.clone()),
             Event::Notice { notice } => {
                 if self.notices.len() == NOTICES_KEPT {
                     self.notices.pop_front();

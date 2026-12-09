@@ -7,6 +7,7 @@ import type { MemoryCursor } from "./MemoryCursor";
 import type { MemoryId } from "./MemoryId";
 import type { ModelProfileId } from "./ModelProfileId";
 import type { NoticeId } from "./NoticeId";
+import type { OnboardingStep } from "./OnboardingStep";
 import type { PageSize } from "./PageSize";
 import type { PermissionSettings } from "./PermissionSettings";
 import type { PlanId } from "./PlanId";
@@ -187,4 +188,8 @@ keys: string, } | { "type": "models.download" } | { "type": "models.pause" } | {
 /**
  * `true` to start with the computer.
  */
-enabled: boolean, };
+enabled: boolean, } | { "type": "onboarding.get" } | { "type": "onboarding.go", 
+/**
+ * The step to go to.
+ */
+step: OnboardingStep, } | { "type": "onboarding.finish" } | { "type": "onboarding.restart" };

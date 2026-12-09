@@ -11,8 +11,8 @@
 use std::path::PathBuf;
 
 use jarvis_protocol::{
-    CoreSettings, ModelProfileId, PluginId, PluginStore, ProfileStore, SettingsStore,
-    ShortcutAction, StoreError, Theme,
+    CoreSettings, ModelProfileId, OnboardingProgress, PluginId, PluginStore, ProfileStore,
+    SettingsStore, ShortcutAction, StoreError, Theme,
 };
 use parking_lot::Mutex;
 use serde::Serialize;
@@ -153,6 +153,16 @@ impl SettingsStore for ConfigStore {
         })
     }
 
+    fn save_onboarding(&self, progress: OnboardingProgress) -> Result<(), StoreError> {
+        self.record(|document, _| {
+            edit::set_value(
+                document.as_table_mut(),
+                "onboarding",
+                toml_edit::Value::from(progress.id()),
+            );
+        })
+    }
+
     fn save_theme(&self, theme: &Theme) -> Result<(), StoreError> {
         let theme = toml_table(theme)?;
         self.record(|document, _| {
@@ -187,3 +197,6 @@ fn table_in<'a>(parent: &'a mut Item, key: &str) -> Option<&'a mut Item> {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod onboarding_tests;

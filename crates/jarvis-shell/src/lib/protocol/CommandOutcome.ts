@@ -9,6 +9,7 @@ import type { MemoryCursor } from "./MemoryCursor";
 import type { MemoryItem } from "./MemoryItem";
 import type { ModelProfile } from "./ModelProfile";
 import type { ModelProfileId } from "./ModelProfileId";
+import type { OnboardingState } from "./OnboardingState";
 import type { PermissionSettings } from "./PermissionSettings";
 import type { PluginInfo } from "./PluginInfo";
 import type { Session } from "./Session";
@@ -105,7 +106,11 @@ shortcuts: Array<ShortcutStatus>, } | { "status": "autostart",
 /**
  * Jarvis's start with the computer.
  */
-autostart: Autostart, } | { "status": "rejected", 
+autostart: Autostart, } | { "status": "onboarding", 
+/**
+ * Where the journey stands.
+ */
+onboarding: OnboardingState, } | { "status": "rejected", 
 /**
  * Why.
  */

@@ -42,6 +42,7 @@ pub mod memory;
 pub mod model;
 pub mod model_install;
 pub mod notice;
+pub mod onboarding;
 pub mod permission;
 pub mod pipe;
 pub mod plugin;
@@ -61,6 +62,7 @@ pub mod voice;
 pub mod mock;
 
 pub use autostart::Autostart;
+pub use onboarding::{OnboardingProgress, OnboardingState, OnboardingStep};
 pub use chat::{
     ChatError, ChatEvent, ChatFinish, ChatMessage, ChatRequest, FinishReason, RequestedToolCall,
 };

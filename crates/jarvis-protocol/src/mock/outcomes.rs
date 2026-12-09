@@ -9,6 +9,7 @@ use crate::history::PageSize;
 use crate::ids::{MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, PopupId, SessionId};
 use crate::mock::models::models_installed;
 use crate::model::{ModelHealth, ModelProfile, ProfileKind};
+use crate::onboarding::{OnboardingState, OnboardingStep};
 use crate::permission::UserDecision;
 use crate::permission::{Decision, PermissionRule, PermissionSettings, ValidationMode};
 use crate::settings::{AudioDevice, CoreSettings};
@@ -43,6 +44,7 @@ pub fn at_rest() -> CoreStatus {
         theme: Theme::default(),
         voice: Some(VoiceHealth::Ready),
         update: None,
+        onboarding: None,
         version: "0.1.0".to_owned(),
         notices: Vec::new(),
         speaking: false,
@@ -141,6 +143,20 @@ pub fn autostart_on() -> CommandOutcome {
 #[must_use]
 pub fn autostart_ask() -> CommandOutcome {
     autostart(false, true)
+}
+
+/// `onboarding.get`, `.go`, `.finish` and `.restart`: the journey open on
+/// the model step, as the first launch shows it (JAR-261).
+#[must_use]
+pub fn onboarding() -> CommandOutcome {
+    CommandOutcome::Onboarding {
+        onboarding: OnboardingState {
+            steps: OnboardingStep::ALL.to_vec(),
+            step: OnboardingStep::Model,
+            open: true,
+            relaunched: false,
+        },
+    }
 }
 
 fn autostart(enabled: bool, ask: bool) -> CommandOutcome {
@@ -311,6 +327,16 @@ pub fn all() -> Vec<(&'static str, CommandOutcome)> {
             autostart_on(),
         ),
         ("autostart.ask", autostart_ask()),
+        (Command::OnboardingGet.name(), onboarding()),
+        (
+            Command::OnboardingGo {
+                step: OnboardingStep::Voice,
+            }
+            .name(),
+            onboarding(),
+        ),
+        (Command::OnboardingFinish.name(), onboarding()),
+        (Command::OnboardingRestart.name(), onboarding()),
         (Command::PermissionSettings.name(), permission_settings()),
         (
             Command::PermissionUpdate {

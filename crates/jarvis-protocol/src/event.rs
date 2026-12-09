@@ -44,6 +44,7 @@ pub const EVENT_TYPES: &[&str] = &[
     "notice.closed",
     "settings.changed",
     "update.state",
+    "onboarding.state",
     "voice.health",
     "voice.level",
     "ui.show",
@@ -265,6 +266,13 @@ pub enum Event {
     UpdateState {
         /// Where it stands.
         state: UpdateState,
+    },
+    /// The first-launch journey moved: published at each change and when a
+    /// HUD connects (JAR-261, ADR-0072).
+    #[serde(rename = "onboarding.state")]
+    OnboardingState {
+        /// Where the journey stands.
+        state: crate::OnboardingState,
     },
     /// The voice chain changed state.
     #[serde(rename = "voice.health")]

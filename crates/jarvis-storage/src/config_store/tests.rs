@@ -27,6 +27,7 @@ fn saved_config(path: &std::path::Path) -> Config {
         profiles: vec![profile("standard"), profile("light")],
         theme: Theme::default(),
         autostart_asked: false,
+        onboarding: None,
         plugins: std::collections::BTreeMap::new(),
     };
     config.save(path).unwrap();

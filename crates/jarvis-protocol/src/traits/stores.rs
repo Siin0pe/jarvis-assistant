@@ -74,6 +74,14 @@ pub trait SettingsStore: Send + Sync {
     ///
     /// [`StoreError::Write`] when the file cannot be written.
     fn save_autostart_asked(&self) -> Result<(), StoreError>;
+
+    /// Records where the first-launch journey stands, under the one key
+    /// `onboarding` (JAR-261, ADR-0072), keeping the rest of the file.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Write`] when the file cannot be written.
+    fn save_onboarding(&self, progress: crate::OnboardingProgress) -> Result<(), StoreError>;
 }
 
 /// Where the core's `PermissionGate` (JAR-8) records the permission

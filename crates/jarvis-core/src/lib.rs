@@ -29,6 +29,7 @@ mod listen;
 mod memory;
 mod memory_tool;
 mod model_install;
+mod onboarding;
 mod orchestrator;
 mod permissions;
 mod plugins;
@@ -56,6 +57,9 @@ pub use listen::{ListenController, ListenTimeouts};
 pub use memory::Memory;
 pub use memory_tool::MemoryLink;
 pub use model_install::{ModelInstaller, ModelReady, PROGRESS_TICK};
+pub use onboarding::{
+    JourneyHost, JourneySelection, Onboarding, OnboardingHost, policy as onboarding_policy,
+};
 pub use orchestrator::{
     Cards, Orchestrator, OrchestratorConfig, OrchestratorPorts, Profiles, SpokenAnswer,
     TurnMeasures,
@@ -65,8 +69,8 @@ pub use plugins::{
     BuiltinPlugin, PLUGIN_NOTICES_KEPT, PLUGIN_START_LIMIT, PluginHost, ToolRegistry, VoiceOutput,
 };
 pub use plugins_tool::PluginLink;
-pub use profiles::{ProfileError, ProfileManager};
-pub use selected_models::SelectedModels;
+pub use profiles::{AwaitingInstall, ProfileError, ProfileManager};
+pub use selected_models::{LanguageSelection, SelectedModels};
 pub use sentence::SentenceSplitter;
 pub use sessions::SessionManager;
 pub use settings_tool::{SettingsLink, ShortcutKeys};

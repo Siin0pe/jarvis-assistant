@@ -20,11 +20,11 @@ use std::sync::Arc;
 
 use anyhow::{Context, bail};
 use jarvis_core::{
-    EventBus, Memory, ModelInstaller, ModelReady, Orchestrator, OrchestratorConfig,
-    OrchestratorPorts, PermissionGate, PluginHost, ProfileManager, Profiles, SelectedModels,
-    SessionManager, StatusBoard, Telemetry, ToolRegistry, UpdateManager,
+    EventBus, JourneyHost, Memory, ModelInstaller, Onboarding, Orchestrator, OrchestratorConfig,
+    OrchestratorPorts, PermissionGate, PluginHost, ProfileManager, Profiles, SessionManager,
+    StatusBoard, Telemetry, ToolRegistry, UpdateManager,
 };
-use jarvis_model::{LaunchSpec, Launcher, LlamaServerConfig, LlamaServerManager, ProfileError};
+use jarvis_model::{Launcher, LlamaServerConfig, LlamaServerManager};
 use jarvis_protocol::{
     Command, CommandOutcome, CoreSettings, CoreStatus, Engine, ModelServer, ModelStore,
     PermissionSettings, PluginStore, ProfileStore, SettingsStore, Updater, ValidationMode,
@@ -46,6 +46,7 @@ use plugins::plugin_host;
 use updates::update_manager;
 
 mod engine;
+mod journey;
 mod plugins;
 mod sidecar;
 mod updates;
@@ -99,7 +100,11 @@ pub struct Jarvis {
     /// The telemetry and sound levels of a visible HUD (`hud.visibility`).
     telemetry: Telemetry,
     /// The models' installation (`models.download`, `models.pause`).
-    models: ModelInstaller,
+    models: Arc<ModelInstaller>,
+    /// The first-launch journey (`onboarding.*`, JAR-261).
+    onboarding: Arc<Onboarding>,
+    /// What links the journey to the profiles and the installer.
+    journey_host: Arc<JourneyHost>,
     /// The updates of Jarvis (`update.check`, `update.install`).
     updates: UpdateManager,
     /// The build's plugins (`plugin.list`, `enable`, `disable`).
@@ -153,6 +158,7 @@ impl Jarvis {
         let theme = shown_theme(&config);
         let autostart_asked = config.autostart_asked;
         let plugin_choices = config.plugins.clone();
+        let onboarding_progress = config.onboarding;
         let (settings, saved_profiles) = config.into_parts();
         // A first start has no profile: the catalogue, one per card size.
         let saved_profiles = jarvis_models::catalogue::or_catalogue(
@@ -194,22 +200,7 @@ impl Jarvis {
         );
         // The profile's files, checked now rather than when the model starts
         // in the background. The key is drawn at each launch: none here.
-        let active = profiles.active();
-        match LaunchSpec::new(&active, program, &models_dir, String::new()) {
-            Ok(_) => {}
-            // A profile that names a `models.lock` id has its model installed
-            // by the first start: the file is not there yet, and the server
-            // starts once the installer says it is (JAR-253, ADR-0071).
-            Err(ProfileError::MissingFile(file))
-                if active.model_id.is_some() || active.mmproj_id.is_some() =>
-            {
-                tracing::info!(file = %file.display(), "the model is not installed yet");
-            }
-            Err(error) => {
-                return Err(error)
-                    .with_context(|| format!("model profile {}", active.name.as_str()));
-            }
-        }
+        journey::check_active_profile(&profiles, program, &models_dir)?;
 
         let registry = Arc::new(ToolRegistry::new(Arc::clone(&plugins.launcher)));
         let (engine, links) = agent_loop(&server, &registry, &permissions, &memory)?;
@@ -254,11 +245,15 @@ impl Jarvis {
             version,
         );
         let telemetry = telemetry(&bus, &orchestrator, &voice);
-        // Only the model of the active profile is downloaded.
-        let models = Arc::new(SelectedModels::new(models, &active));
-        let models = ModelInstaller::new(bus.clone(), models);
-        // The language model installed: its profile starts the server.
-        models.on_ready(Arc::clone(&profiles) as Arc<dyn ModelReady>);
+        let journey = journey::Journey::assemble(
+            &bus,
+            &store,
+            onboarding_progress,
+            &profiles,
+            models,
+            program,
+            &models_dir,
+        );
         Ok(Self {
             updates: update_manager(data, &bus, updater, &orchestrator, &sessions, &memory),
             orchestrator,
@@ -274,7 +269,9 @@ impl Jarvis {
             voice,
             status,
             telemetry,
-            models,
+            models: journey.installer,
+            onboarding: journey.onboarding,
+            journey_host: journey.host,
             plugins,
         })
     }
@@ -337,7 +334,8 @@ impl Jarvis {
                 self.orchestrator.as_ref(),
                 &self.permissions,
                 &self.telemetry,
-                &self.models,
+                self.models.as_ref(),
+                self.onboarding.as_ref(),
                 &self.updates,
                 &self.plugins,
             ],
@@ -378,6 +376,10 @@ impl Jarvis {
         // Returns at once: each plugin starts on its own task.
         self.plugins.start();
         self.models.start().await;
+        // The installer follows the profile once the journey lets the
+        // language model download.
+        self.journey_host
+            .follow_profile(&self.bus, Arc::clone(&self.onboarding));
         // Checks now and every 6 hours, on its own task (JAR-36).
         self.updates.start();
         let (_voice, model) = tokio::join!(self.voice.start(&self.settings), self.profiles.start());
