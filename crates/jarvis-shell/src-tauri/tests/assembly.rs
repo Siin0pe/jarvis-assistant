@@ -271,11 +271,13 @@ fn a_missing_llama_server_is_named() {
 }
 
 #[test]
-fn a_config_without_a_profile_is_named() {
+fn a_config_without_a_profile_gets_the_catalogue_with_the_default_size_active() {
+    // A first start (JAR-253, ADR-0069): the model of the 8 GB profile is
+    // not installed yet, which does not stop the assembly.
     let setup = setup();
     fs::write(setup.data.config_file(), "").unwrap();
-    let error = start_error(&setup);
-    assert!(error.starts_with("model profile:"), "{error}");
+    let jarvis = assemble(&setup).unwrap();
+    assert_eq!(jarvis.status().profile.as_str(), "8gb");
 }
 
 #[test]

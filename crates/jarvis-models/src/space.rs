@@ -74,8 +74,8 @@ fn normal(path: &str, windows: bool) -> String {
     let mut path = path.to_owned();
     if windows {
         path = path.replace('\\', "/").to_lowercase();
-        if let Some(rest) = path.strip_prefix("//?/") {
-            path = rest.to_owned();
+        if let Some(rest) = path.strip_prefix("//?/").map(str::to_owned) {
+            path = rest;
         }
     }
     while path.len() > 1 && path.ends_with('/') {

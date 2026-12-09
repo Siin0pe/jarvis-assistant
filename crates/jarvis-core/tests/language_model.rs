@@ -109,12 +109,13 @@ async fn installed(installer: &ModelInstaller) {
 /// The profiles the server started, once `count` starts were seen, or
 /// whatever there is after a wait that no start comes in.
 async fn starts(server: &MockModelServer, count: usize) -> Vec<String> {
-    let _ = tokio::time::timeout(Duration::from_secs(2), async {
+    tokio::time::timeout(Duration::from_secs(2), async {
         while server.starts().len() < count {
             tokio::time::sleep(Duration::from_millis(5)).await;
         }
     })
-    .await;
+    .await
+    .ok();
     // Let a start that should not be there show.
     tokio::time::sleep(Duration::from_millis(100)).await;
     server
