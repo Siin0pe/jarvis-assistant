@@ -172,11 +172,11 @@
           {#each { length: settled }, i}{@render word(i)}{/each}{#each { length: count - settled }, j}{@render word(
               settled + j,
               opacityAt(schedule?.times[settled + j] ?? 0, frame.now),
-            )}{/each}{#if running}<span class="caret" aria-hidden="true">▍</span>{/if}{#if ending !== null}<span
+            )}{/each}{#if running}<span class="caret" aria-hidden="true">▍</span>{/if}<span
               class="ending"
-              class:failed={ending.failed}
-              role="status">{ending.text}</span
-            >{/if}
+              class:failed={ending?.failed ?? false}
+              role="status">{ending?.text ?? ""}</span
+            >
         </p>
       </div>
     {/if}

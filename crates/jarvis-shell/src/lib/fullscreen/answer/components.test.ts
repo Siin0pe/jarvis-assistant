@@ -95,6 +95,21 @@ describe("the answer", () => {
     expect(root.querySelector(".caret")).toBeNull();
   });
 
+  it("keeps a status region mounted, empty, and fills it when the turn ends (JAR-246)", async () => {
+    const events = await loadFixture("typed_stop");
+    if (events === null) throw new Error("no fixture typed_stop");
+    const state = liveState();
+    const start = events.findIndex((e) => e.event.type === "turn.started");
+    const end = events.findIndex((e) => e.event.type === "turn.ended");
+    for (const e of events.slice(0, start + 1)) apply(state, e);
+    const root = render(Answer, { turn: turnOf(state), clock: { now: () => events[end].tsMs } });
+    // Present and silent while the turn runs, so its text is announced when it comes.
+    expect(find(root, "[role=status]").textContent).toBe("");
+    apply(state, events[end]);
+    flushSync();
+    expect(find(root, "[role=status]").textContent).toBe("Réponse arrêtée.");
+  });
+
   it("says why the turn failed", async () => {
     const { state, clock } = await replay("failed_turn", 1_500);
     const status = find(render(Answer, { turn: turnOf(state), clock }), "[role=status]");
