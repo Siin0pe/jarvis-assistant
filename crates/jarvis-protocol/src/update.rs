@@ -25,11 +25,34 @@ pub enum UpdateChannel {
 /// The channel this build follows unless the user changes it: the release
 /// workflow compiles `JARVIS_UPDATE_CHANNEL` in, `beta` for a
 /// `vX.Y.Z-beta.N` tag and `live` otherwise (JAR-254).
-pub(crate) const COMPILED_CHANNEL: UpdateChannel = match option_env!("JARVIS_UPDATE_CHANNEL") {
-    Some("beta") => UpdateChannel::Beta,
-    Some("live") | None => UpdateChannel::Live,
-    Some(_) => panic!("JARVIS_UPDATE_CHANNEL is `live`, `beta`, or unset"),
-};
+pub(crate) const COMPILED_CHANNEL: UpdateChannel =
+    channel_named(option_env!("JARVIS_UPDATE_CHANNEL"));
+
+/// The channel `name` stands for, `live` when there is none. A `const fn`
+/// because `str` cannot be matched or compared with `==` in a constant yet
+/// (rust-lang/rust#143874): the bytes are compared by hand.
+const fn channel_named(name: Option<&str>) -> UpdateChannel {
+    const fn same(a: &str, b: &str) -> bool {
+        let (a, b) = (a.as_bytes(), b.as_bytes());
+        if a.len() != b.len() {
+            return false;
+        }
+        let mut i = 0;
+        while i < a.len() {
+            if a[i] != b[i] {
+                return false;
+            }
+            i += 1;
+        }
+        true
+    }
+    match name {
+        None => UpdateChannel::Live,
+        Some(name) if same(name, "live") => UpdateChannel::Live,
+        Some(name) if same(name, "beta") => UpdateChannel::Beta,
+        Some(_) => panic!("JARVIS_UPDATE_CHANNEL is `live`, `beta`, or unset"),
+    }
+}
 
 impl Default for UpdateChannel {
     fn default() -> Self {
@@ -194,6 +217,19 @@ pub trait UpdateNotes: Send + Sync {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_compiled_channel_is_read_from_its_name() {
+        assert_eq!(channel_named(None), UpdateChannel::Live);
+        assert_eq!(channel_named(Some("live")), UpdateChannel::Live);
+        assert_eq!(channel_named(Some("beta")), UpdateChannel::Beta);
+    }
+
+    #[test]
+    #[should_panic(expected = "JARVIS_UPDATE_CHANNEL")]
+    fn an_unknown_channel_name_stops_the_build() {
+        let _: UpdateChannel = channel_named(Some("Beta"));
+    }
 
     #[test]
     fn a_channel_is_live_or_beta_on_the_wire() {
