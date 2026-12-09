@@ -12,13 +12,13 @@ pub(crate) trait Capturer: fmt::Debug + Send + Sync {
     /// Captures the whole primary screen.
     ///
     /// `cancel` is the call's token: a capture that waits for a frame stops
-    /// and returns [`CaptureError::Cancelled`] once it fires, so a « stop »
+    /// and returns `CaptureError::Cancelled` once it fires, so a « stop »
     /// does not leave a blocked capture running for its whole limit.
     ///
     /// # Errors
     ///
     /// [`CaptureError`] when the system cannot take the screenshot or the
-    /// frame cannot be read, and [`CaptureError::Cancelled`] when the call
+    /// frame cannot be read, and `CaptureError::Cancelled` when the call
     /// was cancelled.
     fn capture(&self, cancel: &CancellationToken) -> Result<Frame, CaptureError>;
 }
