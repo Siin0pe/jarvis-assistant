@@ -65,6 +65,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0057](ADR-0057-preferences-remembered-by-a-tool.md) | The model keeps a preference with a tool, asked after text from outside | Proposed |
 | [0058](ADR-0058-deny-rules-and-values-not-strings.md) | A `deny` rule on an argument fails closed: a list is read element by element, and a value it cannot read refuses the call; an `allow` rule matches a string only | Proposed |
 | [0059](ADR-0059-stop-keys-and-readable-setting-card.md) | The model never takes the stop shortcut's keys, even while they are off; the settings card reads in words, with units, in the turn's language | Accepted |
+| [0060](ADR-0060-where-the-builds-plugins-are-read.md) | The build's plugins: folders in the application's resources, servers' programs beside the executable, the user's choice in `config.toml` | Proposed |
 | [0063](ADR-0063-files-plugin.md) | What `jarvis.files` may do: no recursion in a read-only tool, nothing overwritten but by a write, off by default | Proposed |
 
 ## Template

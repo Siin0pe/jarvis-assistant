@@ -3,6 +3,7 @@
 [plugin]
 id = "jarvis.echo"
 name = "Écho (test)"
+description = "Plugin d'essai de Jarvis : répète ce qu'on lui donne. Jamais livré."
 version = "0.1.0"
 api = "1"
 defaultEnabled = false

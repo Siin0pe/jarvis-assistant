@@ -9,6 +9,7 @@
 mod assembly;
 mod autostart;
 mod bridge;
+mod builtin_plugins;
 mod cpu;
 mod feed;
 mod gpu;
@@ -21,17 +22,20 @@ mod start_failure;
 mod system_paths;
 mod tray;
 
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::Context as _;
 use autostart::{AutostartService, LoginItem, SystemLoginItem, started_hidden};
 use jarvis_model::SystemLauncher;
 use jarvis_models::{Manifest, ModelsFolder};
+use jarvis_plugins::StdioLauncher;
 use jarvis_storage::{DataDir, LOG_FILES_KEPT, LogFiles};
 use jarvis_voice::SystemVoice;
 use tauri::{Env, Manager};
 
 pub use assembly::{Jarvis, LLAMA_SERVER_ENV, llama_server_program};
+pub use builtin_plugins::PluginSources;
 pub use feed::{CoreState, FeedSink, Feeds, SinkClosed, Snapshots};
 pub use presence::HudPresence;
 pub use shortcuts::ShortcutService;
@@ -75,15 +79,36 @@ pub fn builder(feeds: Feeds) -> tauri::Builder<tauri::Wry> {
         })
 }
 
-/// The voice over the system's devices and the data folder's models. Tauri's
-/// resources folder may hold the ONNX Runtime the wake word loads (JAR-178):
-/// beside the executable on Windows, `../Resources` in a macOS bundle.
-fn system_voice(data: &DataDir, package: &tauri::PackageInfo) -> SystemVoice {
+/// Tauri's resources folder: beside the executable on Windows,
+/// `../Resources` in a macOS bundle.
+fn resources_dir(package: &tauri::PackageInfo) -> Option<PathBuf> {
+    tauri::utils::platform::resource_dir(package, &Env::default())
+        .inspect_err(|err| tracing::warn!(error = %err, "no resources folder"))
+        .ok()
+}
+
+/// The voice over the system's devices and the data folder's models. The
+/// resources folder may hold the ONNX Runtime the wake word loads (JAR-178).
+fn system_voice(data: &DataDir, resources: Option<&Path>) -> SystemVoice {
     let voice = SystemVoice::new(data.models_dir()).with_wakeword_dir(data.wakeword_dir());
-    match tauri::utils::platform::resource_dir(package, &Env::default()) {
-        Ok(resources) => voice.with_runtime_dir(resources),
-        Err(_) => voice,
+    match resources {
+        Some(resources) => voice.with_runtime_dir(resources.to_path_buf()),
+        None => voice,
     }
+}
+
+/// The build's plugins: their folders in the resources, their servers'
+/// programs beside the executable (ADR-0060).
+fn system_plugins(resources: Option<PathBuf>) -> anyhow::Result<PluginSources> {
+    Ok(PluginSources {
+        manifests: builtin_plugins::manifests_folder(
+            tauri::is_dev(),
+            std::env::var_os(builtin_plugins::PLUGINS_DIR_ENV),
+            resources,
+        ),
+        programs: assembly::exe_dir()?,
+        launcher: Arc::new(StdioLauncher),
+    })
 }
 
 /// Starts the logs, assembles Jarvis, then runs the Tauri application with
@@ -126,7 +151,9 @@ pub fn run() -> anyhow::Result<i32> {
     tracing::info!(version = env!("CARGO_PKG_VERSION"), "jarvis started");
 
     let mut context = tauri::generate_context!();
-    let voice = system_voice(&data, context.package_info());
+    let resources = resources_dir(context.package_info());
+    let voice = system_voice(&data, resources.as_deref());
+    let plugins = system_plugins(resources)?;
 
     let jarvis = Arc::new(
         Jarvis::assemble(
@@ -138,6 +165,7 @@ pub fn run() -> anyhow::Result<i32> {
                 Manifest::bundled().context("models.lock")?,
                 data.models_dir(),
             )),
+            &plugins,
         )
         .inspect_err(|err| tracing::error!(error = %format!("{err:#}"), "jarvis cannot start"))?,
     );

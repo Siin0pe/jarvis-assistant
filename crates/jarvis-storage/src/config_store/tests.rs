@@ -1,0 +1,348 @@
+//! The tests of the configuration store.
+
+use super::*;
+use jarvis_protocol::{CoreSettings, Lang, ModelProfile, ProfileKind, Shortcuts};
+
+fn profile(name: &str) -> ModelProfile {
+    ModelProfile {
+        name: ModelProfileId::new(name),
+        kind: ProfileKind::Standard,
+        base_url: "http://127.0.0.1:8080".into(),
+        model: "model.gguf".into(),
+        mmproj: None,
+        ctx_size: 32_768,
+        local: true,
+    }
+}
+
+fn saved_config(path: &std::path::Path) -> Config {
+    let config = Config {
+        active_profile: None,
+        settings: CoreSettings {
+            language: Lang::En,
+            ..CoreSettings::default()
+        },
+        profiles: vec![profile("standard"), profile("light")],
+        theme: Theme::default(),
+        autostart_asked: false,
+        plugins: std::collections::BTreeMap::new(),
+    };
+    config.save(path).unwrap();
+    config
+}
+
+#[test]
+fn records_a_plugin_choice_and_keeps_the_rest() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("config.toml");
+    std::fs::write(&path, "# mine\n[plugins]\n\"jarvis.mail\" = false # why\n").unwrap();
+    let store = ConfigStore::new(&path);
+
+    store
+        .save_enabled(&PluginId::new("jarvis.echo"), true)
+        .unwrap();
+    store
+        .save_enabled(&PluginId::new("jarvis.mail"), true)
+        .unwrap();
+
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains("# mine"), "{text}");
+    assert!(!text.contains("settings"), "{text}");
+    assert_eq!(
+        Config::load(&path).unwrap().plugins,
+        [
+            (PluginId::new("jarvis.echo"), true),
+            (PluginId::new("jarvis.mail"), true),
+        ]
+        .into()
+    );
+}
+
+#[test]
+fn records_the_active_one_and_keeps_the_rest() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("config.toml");
+    let before = saved_config(&path);
+    let store = ConfigStore::new(&path);
+
+    store.save_active(&ModelProfileId::new("light")).unwrap();
+    let after = Config::load(&path).unwrap();
+    assert_eq!(after.active_profile, Some(ModelProfileId::new("light")));
+    // Everything else in the file is kept.
+    assert_eq!(after.settings, before.settings);
+    assert_eq!(after.profiles, before.profiles);
+}
+
+#[test]
+fn an_unreadable_file_is_an_error_and_is_kept() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("config.toml");
+    std::fs::write(&path, "activeProfile = [").unwrap();
+    let store = ConfigStore::new(&path);
+    assert!(matches!(
+        store.save_active(&ModelProfileId::new("light")),
+        Err(StoreError::Write(_))
+    ));
+    assert!(matches!(
+        store.save_voice_output(false),
+        Err(StoreError::Write(_))
+    ));
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "activeProfile = [");
+}
+
+#[test]
+fn records_made_at_once_all_succeed() {
+    // Without the lock, Windows refuses some of the renames.
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("config.toml");
+    saved_config(&path);
+    let store = ConfigStore::new(&path);
+    std::thread::scope(|scope| {
+        for name in ["standard", "light"].iter().cycle().take(16) {
+            let store = &store;
+            scope.spawn(move || {
+                for _ in 0..10 {
+                    store.save_active(&ModelProfileId::new(*name)).unwrap();
+                }
+            });
+        }
+    });
+    assert!(Config::load(&path).unwrap().active_profile.is_some());
+}
+
+#[test]
+fn records_the_voice_output_and_keeps_the_rest() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("config.toml");
+    let before = saved_config(&path);
+    let store = ConfigStore::new(&path);
+
+    store.save_voice_output(false).unwrap();
+    let after = Config::load(&path).unwrap();
+    assert!(!after.settings.voice_output);
+    assert_eq!(
+        after.settings,
+        CoreSettings {
+            voice_output: false,
+            ..before.settings
+        }
+    );
+    assert_eq!(after.profiles, before.profiles);
+
+    store.save_voice_output(true).unwrap();
+    assert!(Config::load(&path).unwrap().settings.voice_output);
+}
+
+#[test]
+fn a_record_keeps_the_comments_and_the_keys_left_out() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("config.toml");
+    let written = "# My Jarvis\n\n[settings]\n# Answers in English.\nlanguage = \"en\"\n";
+    std::fs::write(&path, written).unwrap();
+    let store = ConfigStore::new(&path);
+
+    store.save_voice_output(false).unwrap();
+    store.save_active(&ModelProfileId::new("light")).unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert_eq!(
+        text,
+        "activeProfile = \"light\"\n# My Jarvis\n\n[settings]\n# Answers in English.\n\
+         language = \"en\"\nvoiceOutput = false\n"
+    );
+    // A default the file left out stays out: a later version's default
+    // still reaches it.
+    assert!(!text.contains("followUpMs"), "{text}");
+}
+
+#[test]
+fn a_record_keeps_the_comment_above_the_active_profile() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("config.toml");
+    std::fs::write(
+        &path,
+        "# the profile I use\nactiveProfile = \"standard\"\n\n[settings]\nlanguage = \"en\"\n",
+    )
+    .unwrap();
+
+    ConfigStore::new(&path)
+        .save_active(&ModelProfileId::new("light"))
+        .unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(
+        text.starts_with("# the profile I use\nactiveProfile = \"light\"\n"),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_record_keeps_the_comment_above_the_voice_output() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("config.toml");
+    std::fs::write(
+        &path,
+        "[settings]\n# he asked me to stay quiet at night\nvoiceOutput = true\n",
+    )
+    .unwrap();
+
+    ConfigStore::new(&path).save_voice_output(false).unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(
+        text.contains("# he asked me to stay quiet at night\nvoiceOutput = false\n"),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_shortcut_record_keeps_the_comment_above_it() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("config.toml");
+    std::fs::write(
+        &path,
+        "[settings]\n\n[settings.shortcuts]\n# my own keys\npause = \"Alt+Shift+KeyP\"\n",
+    )
+    .unwrap();
+
+    ConfigStore::new(&path)
+        .save_shortcut(ShortcutAction::Pause, "Control+KeyP")
+        .unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(
+        text.contains("# my own keys\npause = \"Control+KeyP\"\n"),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_record_keeps_the_comment_above_the_autostart_answer() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("config.toml");
+    std::fs::write(
+        &path,
+        "# I answered when it first started\nautostartAsked = false\n[settings]\nlanguage = \"en\"\n",
+    )
+    .unwrap();
+
+    ConfigStore::new(&path).save_autostart_asked().unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(
+        text.starts_with("# I answered when it first started\nautostartAsked = true\n"),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_record_in_a_missing_file_creates_it() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("config.toml");
+    ConfigStore::new(&path).save_voice_output(false).unwrap();
+    assert!(!Config::load(&path).unwrap().settings.voice_output);
+}
+
+#[test]
+fn a_record_in_an_inline_settings_table_stays_inline() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("config.toml");
+    std::fs::write(&path, "settings = { language = \"en\" }\n").unwrap();
+    ConfigStore::new(&path).save_voice_output(false).unwrap();
+    let config = Config::load(&path).unwrap();
+    assert!(!config.settings.voice_output);
+    assert_eq!(config.settings.language, Lang::En);
+}
+
+#[test]
+fn records_the_answer_about_the_start_with_the_computer() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("config.toml");
+    std::fs::write(&path, "# My Jarvis\n[settings]\nlanguage = \"en\"\n").unwrap();
+    assert!(!Config::load(&path).unwrap().autostart_asked);
+
+    ConfigStore::new(&path).save_autostart_asked().unwrap();
+    assert!(Config::load(&path).unwrap().autostart_asked);
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        "autostartAsked = true\n# My Jarvis\n[settings]\nlanguage = \"en\"\n"
+    );
+}
+
+#[test]
+fn records_one_shortcut_and_keeps_the_rest() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("config.toml");
+    let written = "# My Jarvis\n[settings]\nlanguage = \"en\"\n";
+    std::fs::write(&path, written).unwrap();
+    let store = ConfigStore::new(&path);
+
+    store
+        .save_shortcut(ShortcutAction::Pause, "Alt+Shift+KeyP")
+        .unwrap();
+    store
+        .save_shortcut(ShortcutAction::Wake, "Alt+Space")
+        .unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert_eq!(
+        text,
+        "# My Jarvis\n[settings]\nlanguage = \"en\"\n\n[settings.shortcuts]\n\
+         pause = \"Alt+Shift+KeyP\"\nwake = \"Alt+Space\"\n"
+    );
+    // The shortcut left out keeps following the default.
+    let settings = Config::load(&path).unwrap().settings;
+    assert_eq!(
+        settings.shortcuts,
+        Shortcuts {
+            wake: "Alt+Space".into(),
+            pause: "Alt+Shift+KeyP".into(),
+            ..Shortcuts::default()
+        }
+    );
+    assert_eq!(settings.language, Lang::En);
+}
+
+#[test]
+fn a_shortcut_recorded_in_a_missing_or_inline_file() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("config.toml");
+    let store = ConfigStore::new(&path);
+    store
+        .save_shortcut(ShortcutAction::Stop, "Alt+KeyS")
+        .unwrap();
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        "[settings.shortcuts]\nstop = \"Alt+KeyS\"\n"
+    );
+
+    std::fs::write(&path, "settings = { language = \"en\" }\n").unwrap();
+    store
+        .save_shortcut(ShortcutAction::Stop, "Alt+KeyS")
+        .unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.starts_with("settings = {"), "{text}");
+    let settings = Config::load(&path).unwrap().settings;
+    assert_eq!(settings.shortcuts.stop, "Alt+KeyS");
+    assert_eq!(settings.language, Lang::En);
+}
+
+#[test]
+fn a_profile_and_a_setting_recorded_at_once_are_both_kept() {
+    // One lock for both ports: a profile switch and `voice.output` at
+    // the same time each read, change and write the whole file.
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("config.toml");
+    saved_config(&path);
+    let store = ConfigStore::new(&path);
+    std::thread::scope(|scope| {
+        let store = &store;
+        scope.spawn(move || {
+            for _ in 0..50 {
+                store.save_active(&ModelProfileId::new("light")).unwrap();
+            }
+        });
+        scope.spawn(move || {
+            for _ in 0..50 {
+                store.save_voice_output(false).unwrap();
+            }
+        });
+    });
+    let after = Config::load(&path).unwrap();
+    assert_eq!(after.active_profile, Some(ModelProfileId::new("light")));
+    assert!(!after.settings.voice_output);
+}

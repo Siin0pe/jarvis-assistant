@@ -23,7 +23,7 @@ use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Event, EventEnvelope, Lang, ModelHealth, TurnStatus,
     VoiceHealth,
 };
-use jarvis_shell_lib::Jarvis;
+use jarvis_shell_lib::{Jarvis, PluginSources};
 use jarvis_voice::{ListeningParts, SharedSensitivity, SpeechParts, VoiceParts, VoiceStartError};
 use llama::{FakeLlama, Setup, setup};
 use tokio::sync::broadcast::Receiver;
@@ -66,6 +66,7 @@ fn assemble(setup: &Setup) -> anyhow::Result<Jarvis> {
         Arc::new(FakeLlama(answer)),
         Arc::new(NoVoiceModels),
         Arc::new(MockModelStore::installed()),
+        &PluginSources::none(),
     )
 }
 
@@ -241,9 +242,18 @@ async fn each_command_of_the_core_reaches_the_service_that_owns_it() {
         matches!(outcome, Ok(CommandOutcome::PermissionSettings { .. })),
         "{outcome:?}"
     );
-    for command in [Command::ShortcutList, Command::PluginList] {
-        assert_eq!(jarvis.handle(command.clone()).await, Err(command));
-    }
+    let outcome = jarvis.handle(Command::PluginList).await;
+    assert_eq!(
+        outcome,
+        Ok(CommandOutcome::Plugins {
+            plugins: Vec::new()
+        })
+    );
+    // The shell's own, which the core gives back.
+    assert_eq!(
+        jarvis.handle(Command::ShortcutList).await,
+        Err(Command::ShortcutList)
+    );
     jarvis.stop().await;
 }
 

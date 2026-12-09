@@ -4,7 +4,9 @@
 //! services with it, `bridge` the core and the shell's own.
 
 use async_trait::async_trait;
-use jarvis_core::{ModelInstaller, Orchestrator, PermissionGate, StatusBoard, Telemetry};
+use jarvis_core::{
+    ModelInstaller, Orchestrator, PermissionGate, PluginHost, StatusBoard, Telemetry,
+};
 use jarvis_protocol::{Command, CommandOutcome};
 
 /// A service that handles some commands and gives the others back.
@@ -48,6 +50,13 @@ impl Handler for Telemetry {
 
 #[async_trait]
 impl Handler for ModelInstaller {
+    async fn try_handle(&self, command: Command) -> Result<CommandOutcome, Command> {
+        Self::try_handle(self, command).await
+    }
+}
+
+#[async_trait]
+impl Handler for PluginHost {
     async fn try_handle(&self, command: Command) -> Result<CommandOutcome, Command> {
         Self::try_handle(self, command).await
     }

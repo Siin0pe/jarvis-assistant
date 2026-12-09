@@ -4,6 +4,8 @@ use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use jarvis_protocol::{ManifestError, PluginId};
+
 /// What a `toml` error says went wrong, without a word of the file it read.
 ///
 /// The message of [`StorageError::TomlRead`] names the kind of error, never
@@ -119,6 +121,21 @@ pub enum StorageError {
         /// as large as this one error.
         details: Box<toml::de::Error>,
     },
+    /// A plugin manifest the protocol refuses.
+    #[error("invalid {}: {source}", .path.display())]
+    Manifest {
+        /// The file.
+        path: PathBuf,
+        /// The underlying error. Boxed: it is far larger than the others.
+        #[source]
+        source: Box<ManifestError>,
+    },
+    /// A plugin's file or folder that resolves outside the plugin's folder.
+    #[error("{} leads outside its plugin's folder", .0.display())]
+    OutsidePlugin(PathBuf),
+    /// Two plugin folders declare one id.
+    #[error("more than one plugin declares the id {0}")]
+    SharedPluginId(PluginId),
     /// A value could not be written as TOML.
     #[error("cannot write {} as TOML: {source}", .path.display())]
     TomlWrite {
@@ -156,6 +173,14 @@ pub enum StorageError {
 }
 
 impl StorageError {
+    /// [`StorageError::Io`] on `path`.
+    pub(crate) fn io(path: &Path, source: io::Error) -> Self {
+        Self::Io {
+            path: path.to_path_buf(),
+            source,
+        }
+    }
+
     /// The error of reading `path`, whose text is `text`, as `toml` gave it.
     ///
     /// The message names the file, the kind of error and its line and column,
