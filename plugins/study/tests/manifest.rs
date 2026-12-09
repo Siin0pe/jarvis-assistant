@@ -1,5 +1,6 @@
-//! The manifest is what the permission gate reads: the reader is read-only,
-//! the writer asks on a card, and every path is declared.
+//! The manifest is what the permission gate reads: the readers are read-only,
+//! the writers ask on a card, every path is declared, and the quiz tools keep
+//! their state in memory.
 
 use jarvis_protocol::{PermissionReason, PluginId, PluginManifest};
 
@@ -10,7 +11,7 @@ const MANIFEST: &str = include_str!("../jarvis-plugin.toml");
 type Tool<'a> = (&'a str, bool, Option<PermissionReason>, Vec<&'a str>, bool);
 
 #[test]
-fn every_path_is_declared_and_the_writer_asks() {
+fn every_path_is_declared_and_every_writer_asks() {
     let manifest = PluginManifest::from_toml(MANIFEST).expect("a valid manifest");
     assert_eq!(manifest.plugin.id, PluginId::new("jarvis.study"));
     assert!(!manifest.plugin.default_enabled);
@@ -40,6 +41,35 @@ fn every_path_is_declared_and_the_writer_asks() {
                 vec!["/path"],
                 false
             ),
+            (
+                "study.write_exercises",
+                false,
+                Some(PermissionReason::EditDocument),
+                vec!["/path"],
+                false
+            ),
+            ("study.quiz_start", false, None, vec![], false),
+            ("study.quiz_answer", false, None, vec![], false),
+            ("study.quiz_score", true, None, vec![], false),
         ]
     );
+}
+
+#[test]
+fn the_exercises_take_one_path_and_the_quiz_none() {
+    let manifest = PluginManifest::from_toml(MANIFEST).expect("a valid manifest");
+    let engine = manifest.engine.expect("an engine surface");
+    let tool = |name: &str| {
+        engine
+            .tools
+            .iter()
+            .find(|tool| tool.name == name)
+            .expect("the tool is declared")
+    };
+    // The correction's path is derived from the exercises' (JAR-34), so
+    // « always allow » keeps that one value and no other file.
+    assert_eq!(tool("study.write_exercises").paths, vec!["/path"]);
+    for name in ["study.quiz_start", "study.quiz_answer", "study.quiz_score"] {
+        assert!(tool(name).paths.is_empty(), "{name}");
+    }
 }

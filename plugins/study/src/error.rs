@@ -33,9 +33,21 @@ pub enum StudyError {
         /// What the file's format or a page lacks.
         reason: String,
     },
-    /// The arguments do not name a usable sheet.
+    /// The arguments do not name a usable sheet, exercises or quiz.
     #[error("{0}")]
     Invalid(String),
+    /// The exercises were written but their correction was not, so the two
+    /// documents do not match.
+    #[error(
+        "the exercises were written to {exercises:?}, but their correction could not be written: {source}"
+    )]
+    Partial {
+        /// The exercises file that was written.
+        exercises: String,
+        /// Why the correction could not be written.
+        #[source]
+        source: Box<StudyError>,
+    },
     /// The call was cancelled before it changed anything.
     #[error("the call was cancelled")]
     Cancelled,
