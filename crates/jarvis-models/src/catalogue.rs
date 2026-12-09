@@ -189,7 +189,7 @@ mod tests {
     #[test]
     fn a_tier_missing_from_the_manifest_is_left_out() {
         let manifest = Manifest::from_toml("version = 1").unwrap();
-        assert!(size_profiles(&manifest).is_empty());
+        assert_eq!(size_profiles(&manifest), Vec::new());
     }
 
     #[test]
