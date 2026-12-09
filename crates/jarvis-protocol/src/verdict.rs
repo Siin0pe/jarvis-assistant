@@ -35,7 +35,7 @@ pub enum PermissionReason {
     Invite,
     /// A change to a Word, `PowerPoint` or Excel document (EF-18). Asked in
     /// the default `sensitive` validation level, so a model never rewrites a
-    /// document without the user's « oui » (JAR-26).
+    /// document without the user's « oui » (JAR-26, JAR-27).
     EditDocument,
     /// A path in a protected folder (JAR-122, ADR-0028), or a change to a
     /// folder that holds one (ADR-0054): asked in every

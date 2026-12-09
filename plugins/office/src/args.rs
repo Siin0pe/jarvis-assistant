@@ -1,5 +1,5 @@
 //! The tools' arguments from the model, parsed into types with
-//! `deny_unknown_fields` before anything touches Word (ADR-0007).
+//! `deny_unknown_fields` before anything touches an application (ADR-0007).
 
 use rmcp::model::ErrorData;
 use serde::Deserialize;
@@ -8,7 +8,9 @@ use serde_json::{Map, Value};
 
 use crate::edit::{Edit, EditPlan};
 use crate::error::OfficeError;
+use crate::excel::{CellContent, CellValue, CellWrite, check_cell, check_range};
 use crate::format::Format;
+use crate::powerpoint::PresentationEdit;
 
 /// What `docx.read` takes.
 #[derive(Debug, Deserialize)]
@@ -86,6 +88,195 @@ impl EditArgs {
     }
 }
 
+/// What `pptx.read` takes: a presentation, and maybe one slide.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct PptxReadArgs {
+    /// The presentation's window name, or its full path.
+    pub(crate) document: String,
+    /// One slide's number, 1-based; every slide when left out.
+    slide: Option<i32>,
+}
+
+impl PptxReadArgs {
+    /// The slide these arguments ask for.
+    ///
+    /// # Errors
+    ///
+    /// [`OfficeError::Invalid`] when the number is not 1 or more.
+    pub(crate) fn slide(&self) -> Result<Option<i32>, OfficeError> {
+        match self.slide {
+            Some(number) if number < 1 => {
+                Err(OfficeError::Invalid("slide must be 1 or more".to_owned()))
+            }
+            Some(number) => Ok(Some(number)),
+            None => Ok(None),
+        }
+    }
+}
+
+/// What `pptx.edit` takes: one of `replace` or `insert` on one slide.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct PptxEditArgs {
+    /// The presentation's window name, or its full path.
+    pub(crate) document: String,
+    /// The change to make.
+    action: PptxAction,
+    /// The slide's number, 1-based.
+    slide: i32,
+    /// The text to find, for `replace`.
+    find: Option<String>,
+    /// The text that replaces every occurrence, for `replace`.
+    replace: Option<String>,
+    /// The text to append, for `insert`.
+    text: Option<String>,
+    /// The shape's index on the slide, 1-based, for `insert`.
+    shape: Option<i32>,
+}
+
+/// The two changes `pptx.edit` offers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum PptxAction {
+    /// Find and replace every occurrence on the slide.
+    Replace,
+    /// Append text to one shape.
+    Insert,
+}
+
+impl PptxEditArgs {
+    /// The change these arguments ask for.
+    ///
+    /// # Errors
+    ///
+    /// [`OfficeError::Invalid`] when the slide or shape is not 1 or more, or
+    /// the action's own argument is missing or empty.
+    pub(crate) fn plan(self) -> Result<PresentationEdit, OfficeError> {
+        if self.slide < 1 {
+            return Err(OfficeError::Invalid("slide must be 1 or more".to_owned()));
+        }
+        match self.action {
+            PptxAction::Replace => Ok(PresentationEdit::Replace {
+                slide: self.slide,
+                find: required(self.find, "find")?,
+                replace: self.replace.ok_or_else(|| {
+                    OfficeError::Invalid("replace is required for a replacement".to_owned())
+                })?,
+            }),
+            PptxAction::Insert => {
+                let shape = self.shape.ok_or_else(|| {
+                    OfficeError::Invalid("shape is required for an insertion".to_owned())
+                })?;
+                if shape < 1 {
+                    return Err(OfficeError::Invalid("shape must be 1 or more".to_owned()));
+                }
+                Ok(PresentationEdit::Insert {
+                    slide: self.slide,
+                    shape,
+                    text: required(self.text, "text")?,
+                })
+            }
+        }
+    }
+}
+
+/// What `xlsx.read` takes: a workbook, maybe one sheet, maybe one range.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct XlsxReadArgs {
+    /// The workbook's window name, or its full path.
+    pub(crate) document: String,
+    /// One sheet's name; every sheet when left out.
+    sheet: Option<String>,
+    /// An `A1` range to read, which needs a sheet.
+    range: Option<String>,
+}
+
+impl XlsxReadArgs {
+    /// The sheet and range these arguments ask for.
+    ///
+    /// # Errors
+    ///
+    /// [`OfficeError::Invalid`] when the sheet is blank, the range is not an
+    /// `A1` reference, or a range is given without a sheet.
+    pub(crate) fn check(self) -> Result<(Option<String>, Option<String>), OfficeError> {
+        let sheet = match self.sheet {
+            Some(sheet) if sheet.trim().is_empty() => {
+                return Err(OfficeError::Invalid("sheet is empty".to_owned()));
+            }
+            sheet => sheet,
+        };
+        let range = match self.range {
+            Some(range) => {
+                if sheet.is_none() {
+                    return Err(OfficeError::Invalid("a range needs a sheet".to_owned()));
+                }
+                check_range(&range)?;
+                Some(range)
+            }
+            None => None,
+        };
+        Ok((sheet, range))
+    }
+}
+
+/// What `xlsx.write` takes: one cell's value or formula.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct XlsxWriteArgs {
+    /// The workbook's window name, or its full path.
+    pub(crate) document: String,
+    /// The sheet's name.
+    sheet: String,
+    /// The cell's `A1` address.
+    cell: String,
+    /// The value to write, as text or as a number when it reads as one.
+    value: Option<String>,
+    /// The formula to write, starting with `=`.
+    formula: Option<String>,
+}
+
+impl XlsxWriteArgs {
+    /// The cell write these arguments ask for.
+    ///
+    /// # Errors
+    ///
+    /// [`OfficeError::Invalid`] when the sheet is blank, the cell is not an
+    /// `A1` reference, exactly one of `value` and `formula` is not given, or
+    /// the formula does not start with `=`.
+    pub(crate) fn plan(self) -> Result<CellWrite, OfficeError> {
+        if self.sheet.trim().is_empty() {
+            return Err(OfficeError::Invalid("sheet is empty".to_owned()));
+        }
+        check_cell(&self.cell)?;
+        let content = match (self.value, self.formula) {
+            (Some(_), Some(_)) => {
+                return Err(OfficeError::Invalid(
+                    "give either value or formula, not both".to_owned(),
+                ));
+            }
+            (None, None) => {
+                return Err(OfficeError::Invalid("give a value or a formula".to_owned()));
+            }
+            (Some(value), None) => CellContent::Value(CellValue::parse(value)),
+            (None, Some(formula)) => {
+                if !formula.starts_with('=') || formula.len() == 1 {
+                    return Err(OfficeError::Invalid(
+                        "a formula starts with '=' and has a body".to_owned(),
+                    ));
+                }
+                CellContent::Formula(formula)
+            }
+        };
+        Ok(CellWrite {
+            sheet: self.sheet,
+            cell: self.cell,
+            content,
+        })
+    }
+}
+
 /// A required text that is not empty.
 fn required(value: Option<String>, name: &str) -> Result<String, OfficeError> {
     value
@@ -105,126 +296,4 @@ pub(crate) fn parse<T: DeserializeOwned>(arguments: Map<String, Value>) -> Resul
 }
 
 #[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-
-    fn args(value: Value) -> Map<String, Value> {
-        serde_json::from_value(value).expect("an object")
-    }
-
-    #[test]
-    fn an_unknown_field_is_refused() {
-        let result = parse::<DocumentArgs>(args(json!({ "document": "a.docx", "range": 1 })));
-        assert!(result.is_err());
-        let result = parse::<EmptyArgs>(args(json!({ "document": "a.docx" })));
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn a_read_needs_a_document() {
-        assert!(parse::<DocumentArgs>(args(json!({}))).is_err());
-    }
-
-    #[test]
-    fn an_unknown_action_is_refused() {
-        let result = parse::<EditArgs>(args(json!({
-            "document": "a.docx",
-            "action": "delete",
-            "find": "x"
-        })));
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn a_replacement_needs_both_texts_but_may_replace_with_nothing() {
-        let missing_find = parse::<EditArgs>(args(json!({
-            "document": "a.docx",
-            "action": "replace",
-            "replace": "new"
-        })))
-        .expect("the shape is right")
-        .plan();
-        assert!(missing_find.is_err());
-
-        let missing_replace = parse::<EditArgs>(args(json!({
-            "document": "a.docx",
-            "action": "replace",
-            "find": "old"
-        })))
-        .expect("the shape is right")
-        .plan();
-        assert!(missing_replace.is_err());
-
-        let deleted = parse::<EditArgs>(args(json!({
-            "document": "a.docx",
-            "action": "replace",
-            "find": "old",
-            "replace": ""
-        })))
-        .expect("the shape is right")
-        .plan()
-        .expect("an empty replacement deletes the text");
-        assert_eq!(
-            deleted.edits,
-            [Edit::Replace {
-                find: "old".to_owned(),
-                replace: String::new(),
-            }]
-        );
-    }
-
-    #[test]
-    fn an_insert_needs_text() {
-        let result = parse::<EditArgs>(args(json!({
-            "document": "a.docx",
-            "action": "insert"
-        })))
-        .expect("the shape is right")
-        .plan();
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn a_format_needs_a_text_and_something_to_change() {
-        let no_format = parse::<EditArgs>(args(json!({
-            "document": "a.docx",
-            "action": "format",
-            "find": "old"
-        })))
-        .expect("the shape is right")
-        .plan();
-        assert!(no_format.is_err());
-
-        let empty_format = parse::<EditArgs>(args(json!({
-            "document": "a.docx",
-            "action": "format",
-            "find": "old",
-            "format": {}
-        })))
-        .expect("the shape is right")
-        .plan();
-        assert!(empty_format.is_err());
-
-        let bold = parse::<EditArgs>(args(json!({
-            "document": "a.docx",
-            "action": "format",
-            "find": "old",
-            "format": { "bold": true }
-        })))
-        .expect("the shape is right")
-        .plan()
-        .expect("a known field is enough");
-        assert_eq!(
-            bold.edits,
-            [Edit::Format {
-                find: "old".to_owned(),
-                format: Format {
-                    bold: Some(true),
-                    ..Format::default()
-                },
-            }]
-        );
-    }
-}
+mod tests;

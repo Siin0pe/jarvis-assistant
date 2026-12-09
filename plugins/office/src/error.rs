@@ -1,21 +1,27 @@
-//! Why a Word operation was not done.
+//! Why an Office operation was not done.
 
 /// A refused or failed operation, as the model reads it.
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum OfficeError {
-    /// No `COM` Word on this system, or no Office at all. Defined where a
-    /// system can refuse Word, never on Windows, which drives it through `COM`.
+    /// No `COM` Office on this system, or no Office at all. Defined where a
+    /// system can refuse an application, never on Windows, which drives it
+    /// through `COM`.
     #[cfg(not(windows))]
     #[error("unavailable on this system: {0}")]
     Unavailable(&'static str),
-    /// Word is not running: the plugin only drives open documents.
-    #[cfg(windows)]
-    #[error("Word is not running")]
-    WordNotRunning,
+    /// The application is not running: the plugin only drives open documents.
+    #[error("{0} is not running")]
+    NotRunning(&'static str),
     /// No open document matches the name or the path the model gave.
     #[cfg(windows)]
-    #[error("no open Word document matches {0}")]
+    #[error("no open Office document matches {0}")]
     NoDocument(String),
+    /// No slide has the number the model gave.
+    #[error("no slide {0} in the presentation")]
+    NoSlide(i32),
+    /// No sheet has the name the model gave.
+    #[error("no sheet is named {0:?}")]
+    NoSheet(String),
     /// A path that cannot be resolved.
     #[cfg(windows)]
     #[error("{path:?} is not a usable path: {source}")]
@@ -38,10 +44,15 @@ pub(crate) enum OfficeError {
     /// The call was cancelled before it started, or between two changes.
     #[error("the call was cancelled")]
     Cancelled,
-    /// Word's own refusal, already read as text.
+    /// An Office application's own refusal, already read as text.
     #[cfg(windows)]
-    #[error("{0}")]
-    Word(String),
+    #[error("{app}: {message}")]
+    App {
+        /// The application that refused, for example `Word`.
+        app: &'static str,
+        /// What it refused, already read as text.
+        message: String,
+    },
     /// Track Changes could not be put back to its previous value.
     #[error("Track Changes could not be restored to {previous}: {source}")]
     Restore {
