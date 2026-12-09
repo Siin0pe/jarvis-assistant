@@ -301,3 +301,121 @@ async fn a_keep_registered_during_a_clear_does_not_come_back() {
         "a keep cleared by the clear came back"
     );
 }
+
+/// Waits until `store` holds `count` items, for 5 s at most.
+async fn wait_for_items(store: &jarvis_protocol::mock::MockMemoryStore, count: usize) {
+    tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        while store.items().len() < count {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the keep never wrote");
+}
+
+/// JAR-242: `flush` takes the keeps recorded, waits for them, then looks
+/// again. A keep registered by a conversation closing while `list` waits
+/// must be awaited too, or the page misses it.
+#[tokio::test]
+async fn a_list_waits_for_a_keep_registered_while_it_waits() {
+    use std::task::Poll;
+    use std::time::Duration;
+
+    use jarvis_protocol::mock::MockMemoryStore;
+    use tokio::sync::Notify;
+
+    let store = Arc::new(MockMemoryStore::new());
+    let memory = Arc::new(Memory::new(store.clone()));
+    let first = Arc::new(Notify::new());
+    let held = Arc::clone(&first);
+    memory.keep_after(
+        async move { held.notified().await },
+        &SessionId::new("s1"),
+        &[turn("t1", text("mets du jazz"), TurnStatus::Done, 1)],
+    );
+    let mut list = std::pin::pin!(memory.list(None, PageSize::MAX));
+    let before = std::future::poll_fn(|cx| Poll::Ready(list.as_mut().poll(cx))).await;
+    assert!(before.is_pending(), "the list waits for the first keep");
+
+    // A conversation closes while the list waits: its keep is registered
+    // after the flush took the first one.
+    let second = Arc::new(Notify::new());
+    let held = Arc::clone(&second);
+    memory.keep_after(
+        async move { held.notified().await },
+        &SessionId::new("s2"),
+        &[turn("t2", text("mets la radio"), TurnStatus::Done, 2)],
+    );
+    first.notify_one();
+    wait_for_items(&store, 1).await;
+
+    // The first write landed; a single round would let the list answer now.
+    assert!(
+        tokio::time::timeout(Duration::from_millis(100), list.as_mut())
+            .await
+            .is_err(),
+        "the list answered before the keep registered while it waited"
+    );
+
+    second.notify_one();
+    let CommandOutcome::Memory { items, .. } = list.await else {
+        panic!("no memory page");
+    };
+    let contents: Vec<&str> = items.iter().map(|item| item.content.as_str()).collect();
+    assert_eq!(contents, ["mets la radio", "mets du jazz"]);
+}
+
+/// JAR-242: `clear` waits for a keep registered while it waits, then wipes
+/// what it wrote. One round would answer `accepted` first, and the write
+/// would land after the clear.
+#[tokio::test]
+async fn a_clear_waits_for_a_keep_registered_while_it_waits() {
+    use std::task::Poll;
+    use std::time::Duration;
+
+    use jarvis_protocol::mock::MockMemoryStore;
+    use tokio::sync::Notify;
+
+    let store = Arc::new(MockMemoryStore::new());
+    let memory = Arc::new(Memory::new(store.clone()));
+    let first = Arc::new(Notify::new());
+    let held = Arc::clone(&first);
+    memory.keep_after(
+        async move { held.notified().await },
+        &SessionId::new("s1"),
+        &[turn("t1", text("mets du jazz"), TurnStatus::Done, 1)],
+    );
+    let clearing = {
+        let memory = Arc::clone(&memory);
+        tokio::spawn(async move { memory.clear().await })
+    };
+    tokio::pin!(clearing);
+    let before = std::future::poll_fn(|cx| Poll::Ready(clearing.as_mut().poll(cx))).await;
+    assert!(before.is_pending(), "the clear waits for the first keep");
+
+    let second = Arc::new(Notify::new());
+    let held = Arc::clone(&second);
+    memory.keep_after(
+        async move { held.notified().await },
+        &SessionId::new("s2"),
+        &[turn("t2", text("mets la radio"), TurnStatus::Done, 2)],
+    );
+    first.notify_one();
+    wait_for_items(&store, 1).await;
+
+    // The first write landed; a single round would answer now.
+    assert!(
+        tokio::time::timeout(Duration::from_millis(100), &mut clearing)
+            .await
+            .is_err(),
+        "the clear answered before the keep registered while it waited"
+    );
+
+    second.notify_one();
+    assert_eq!(clearing.await.unwrap(), CommandOutcome::Accepted);
+    assert_eq!(
+        store.items(),
+        [],
+        "the keep that waited wrote after the clear"
+    );
+}

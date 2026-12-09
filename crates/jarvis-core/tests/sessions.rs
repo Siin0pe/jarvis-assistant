@@ -22,6 +22,8 @@ use std::time::Duration;
 use async_trait::async_trait;
 use fakes::{FakeTools, says};
 use futures::stream::{self, BoxStream, StreamExt};
+use jarvis_core::{EventBus, SessionManager};
+use jarvis_protocol::mock::{MockSessionStore, MockVoiceLink};
 use jarvis_protocol::{
     Command, CommandOutcome, Engine, EngineError, EngineEvent, Event, ListenState,
     PluginEngineSpec, PluginId, PluginNoticeMessage, Session, Turn, TurnContext, TurnId,
@@ -29,7 +31,7 @@ use jarvis_protocol::{
 };
 use parking_lot::Mutex;
 use sessions::{handle, spoken, turn, with_engine};
-use support::{DrivenEngine, ask, done, setup, until, until_ended};
+use support::{DrivenEngine, FakeCards, ManualClock, NOW_MS, ask, done, setup, until, until_ended};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
@@ -303,4 +305,43 @@ async fn a_resumed_conversation_is_read_by_the_engine_without_a_copy() {
         &contexts[2].history[0],
         &contexts[3].history[0]
     ));
+}
+
+/// JAR-242: `push` dates the session at the start of a turn; its end dates
+/// it again. Without that, a long turn leaves the conversation dated from
+/// its start, and `history.list` orders overlapping conversations wrongly.
+#[tokio::test]
+async fn the_end_of_a_turn_dates_the_session() {
+    let engine = Arc::new(DrivenEngine::default());
+    let bus = EventBus::new();
+    let mut events = bus.subscribe();
+    let clock = Arc::new(ManualClock::new());
+    let orchestrator = support::setup_engine_clocked(
+        engine.clone(),
+        Arc::new(MockVoiceLink::default()),
+        bus,
+        false,
+        Arc::new(SessionManager::new(Arc::new(MockSessionStore::new()))),
+        Arc::new(FakeCards::default()),
+        clock.clone(),
+    );
+    let turn_id = orchestrator.submit(ask("a")).await;
+    assert_eq!(
+        orchestrator.session().updated_at_ms,
+        NOW_MS,
+        "dated at the turn's start"
+    );
+
+    // The turn takes 30 s.
+    clock.advance(30_000);
+    engine.send(done(TurnStatus::Done));
+    until_ended(&mut events, &turn_id).await;
+
+    let session = orchestrator.session();
+    assert_eq!(session.created_at_ms, NOW_MS);
+    assert_eq!(
+        session.updated_at_ms,
+        NOW_MS + 30_000,
+        "the end of the turn dates the session again"
+    );
 }
