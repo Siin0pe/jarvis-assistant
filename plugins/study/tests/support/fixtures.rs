@@ -116,9 +116,6 @@ pub(crate) fn write_pdf(dir: &Path) -> PathBuf {
         "Subtype" => "Type1",
         "BaseFont" => "Helvetica",
     });
-    let resources_id = document.add_object(dictionary! {
-        "Font" => dictionary! { "F1" => font_id },
-    });
     let mut kids = Vec::new();
     for text in ["First page", "Second page"] {
         let content = Content {
@@ -145,7 +142,9 @@ pub(crate) fn write_pdf(dir: &Path) -> PathBuf {
         "Type" => "Pages",
         "Kids" => kids,
         "Count" => 2,
-        "Resources" => resources_id,
+        // Direct, not a reference: the PDF reader does not follow an indirect
+        // `/Resources` (many real files have one).
+        "Resources" => dictionary! { "Font" => dictionary! { "F1" => font_id } },
         "MediaBox" => vec![0.into(), 0.into(), 595.into(), 842.into()],
     };
     document.objects.insert(pages_id, Object::Dictionary(pages));
