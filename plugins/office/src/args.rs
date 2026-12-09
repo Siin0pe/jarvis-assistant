@@ -63,29 +63,78 @@ impl EditArgs {
     /// [`OfficeError::Invalid`] when the action's own argument is missing,
     /// blank where it must not be, or not a usable format.
     pub(crate) fn plan(self) -> Result<EditPlan, OfficeError> {
-        let edit = match self.action {
-            Action::Replace => Edit::Replace {
-                find: required(self.find, "find")?,
-                replace: self.replace.ok_or_else(|| {
-                    OfficeError::Invalid("replace is required for a replacement".to_owned())
-                })?,
-            },
-            Action::Insert => Edit::Insert {
-                text: required(self.text, "text")?,
-            },
-            Action::Format => {
-                let format = self.format.ok_or_else(|| {
-                    OfficeError::Invalid("format is required for a format change".to_owned())
-                })?;
-                format.check()?;
-                Edit::Format {
-                    find: required(self.find, "find")?,
-                    format,
-                }
-            }
-        };
-        Ok(EditPlan { edits: vec![edit] })
+        word_plan(self.action, self.find, self.replace, self.text, self.format)
     }
+}
+
+/// What `docx.read_file` takes: the path of a `.docx` file, which the gate
+/// canonicalizes and checks against the protected folders (JAR-28).
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct FileReadArgs {
+    /// The file's full path.
+    pub(crate) path: String,
+}
+
+/// What `docx.edit_file` takes: `docx.edit`'s change, on a file's path.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct FileEditArgs {
+    /// The file's full path.
+    pub(crate) path: String,
+    /// The change to make.
+    action: Action,
+    /// The text to find, for `replace` and `format`.
+    find: Option<String>,
+    /// The text that replaces every occurrence, for `replace`.
+    replace: Option<String>,
+    /// The text to insert at the end, for `insert`.
+    text: Option<String>,
+    /// The formatting to apply, for `format`.
+    format: Option<Format>,
+}
+
+impl FileEditArgs {
+    /// The plan these arguments ask for.
+    ///
+    /// # Errors
+    ///
+    /// As [`EditArgs::plan`].
+    pub(crate) fn plan(self) -> Result<EditPlan, OfficeError> {
+        word_plan(self.action, self.find, self.replace, self.text, self.format)
+    }
+}
+
+/// The one-change plan a Word edit asks for, whatever names the document.
+fn word_plan(
+    action: Action,
+    find: Option<String>,
+    replace: Option<String>,
+    text: Option<String>,
+    format: Option<Format>,
+) -> Result<EditPlan, OfficeError> {
+    let edit = match action {
+        Action::Replace => Edit::Replace {
+            find: required(find, "find")?,
+            replace: replace.ok_or_else(|| {
+                OfficeError::Invalid("replace is required for a replacement".to_owned())
+            })?,
+        },
+        Action::Insert => Edit::Insert {
+            text: required(text, "text")?,
+        },
+        Action::Format => {
+            let format = format.ok_or_else(|| {
+                OfficeError::Invalid("format is required for a format change".to_owned())
+            })?;
+            format.check()?;
+            Edit::Format {
+                find: required(find, "find")?,
+                format,
+            }
+        }
+    };
+    Ok(EditPlan { edits: vec![edit] })
 }
 
 /// What `pptx.read` takes: a presentation, and maybe one slide.

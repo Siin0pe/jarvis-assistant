@@ -13,8 +13,12 @@
 //! `powerpoint::ports` and `excel::ports`; Linux and macOS answer
 //! « unavailable on this system ».
 //!
-//! Closed files (`OOXML` without Office) and the HUD surface are follow-ups
-//! (JAR-28).
+//! A `.docx` file that is not open is read and edited by `docx.read_file`
+//! and `docx.edit_file` (JAR-28), as `OOXML` in `ooxml`, on every system and
+//! with no Office. They take a `path`, declared in the manifest so that the
+//! permission gate canonicalizes it and applies the protected folders
+//! (ADR-0065); `docx.read` and `docx.edit` take a window name and are never
+//! given a path to open. The HUD surface is a follow-up.
 
 // What drives an application is used by the Windows implementations alone:
 // the other systems answer « unavailable » before any of it.
@@ -34,6 +38,7 @@ mod edit;
 mod error;
 mod excel;
 mod format;
+mod ooxml;
 #[cfg(windows)]
 mod paths;
 mod powerpoint;
@@ -99,13 +104,36 @@ mod tests {
                 .find(|tool| tool.name == name)
                 .expect("the tool is declared")
         };
-        for name in ["office.list_open", "docx.read", "pptx.read", "xlsx.read"] {
+        for name in [
+            "office.list_open",
+            "docx.read",
+            "docx.read_file",
+            "pptx.read",
+            "xlsx.read",
+        ] {
             assert!(tool(name).read_only, "{name}");
         }
-        for name in ["docx.read", "pptx.read", "xlsx.read"] {
+        for name in ["docx.read", "docx.read_file", "pptx.read", "xlsx.read"] {
             assert!(tool(name).untrusted_output, "{name}");
         }
-        for name in ["docx.edit", "pptx.edit", "xlsx.write"] {
+        // The tools that open a file name it by `path`, declared so that the
+        // gate canonicalizes it and applies the protected folders; the others
+        // take a window name, which no gate could canonicalize (ADR-0065).
+        for name in ["docx.read_file", "docx.edit_file"] {
+            assert_eq!(tool(name).paths, ["/path"], "{name}");
+        }
+        for name in [
+            "office.list_open",
+            "docx.read",
+            "docx.edit",
+            "pptx.read",
+            "pptx.edit",
+            "xlsx.read",
+            "xlsx.write",
+        ] {
+            assert!(tool(name).paths.is_empty(), "{name}");
+        }
+        for name in ["docx.edit", "docx.edit_file", "pptx.edit", "xlsx.write"] {
             assert!(!tool(name).read_only, "{name}");
             assert_eq!(
                 tool(name).confirm,

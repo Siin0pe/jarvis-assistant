@@ -12,8 +12,11 @@ They are loaded by the core's `PluginHost` (JAR-7). Each plugin lives in its own
 - `websearch/`: `jarvis.websearch`, the Web search and page reader (JAR-24).
 - `office/`: `jarvis.office` reads and edits open Word documents (with Track
   Changes forced on for every edit), reads and edits PowerPoint slides, and
-  reads and writes Excel cells, through COM (JAR-26, JAR-27). Windows only;
-  Linux and macOS answer « unavailable on this system ».
+  reads and writes Excel cells, through COM (JAR-26, JAR-27): Windows only,
+  Linux and macOS answer « unavailable on this system ». A `.docx` that is not
+  open is read and edited as OOXML on every system, as tracked changes, by
+  `docx.read_file` and `docx.edit_file` (JAR-28,
+  [ADR-0065](../docs/decisions/ADR-0065-office-files-by-path.md)).
 
 ## How Jarvis finds a plugin
 

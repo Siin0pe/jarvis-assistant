@@ -1,4 +1,5 @@
 mod fakes;
+mod files;
 mod powerpoint;
 
 use serde_json::{Value, json};
@@ -344,7 +345,7 @@ async fn the_tools_say_office_is_unavailable_here() {
 }
 
 #[test]
-fn the_tools_are_the_seven_the_manifest_declares() {
+fn the_tools_are_the_nine_the_manifest_declares() {
     let tools = super::tools::tools();
     let names: Vec<&str> = tools.iter().map(|tool| tool.name.as_ref()).collect();
     assert_eq!(
@@ -353,24 +354,33 @@ fn the_tools_are_the_seven_the_manifest_declares() {
             "office.list_open",
             "docx.read",
             "docx.edit",
+            "docx.read_file",
+            "docx.edit_file",
             "pptx.read",
             "pptx.edit",
             "xlsx.read",
             "xlsx.write",
         ]
     );
-    assert_eq!(tools[4].input_schema["additionalProperties"], json!(false));
-    assert_eq!(
-        tools[4].input_schema["properties"]["shape"]["minimum"],
-        json!(1)
-    );
-    assert_eq!(
-        tools[6].input_schema["required"],
-        json!(["document", "sheet", "cell"])
-    );
     assert_eq!(tools[6].input_schema["additionalProperties"], json!(false));
     assert_eq!(
-        tools[3].input_schema["properties"]["slide"]["minimum"],
+        tools[6].input_schema["properties"]["shape"]["minimum"],
         json!(1)
     );
+    assert_eq!(
+        tools[8].input_schema["required"],
+        json!(["document", "sheet", "cell"])
+    );
+    assert_eq!(tools[8].input_schema["additionalProperties"], json!(false));
+    assert_eq!(
+        tools[5].input_schema["properties"]["slide"]["minimum"],
+        json!(1)
+    );
+    // A file is named by its `path`, never by a window name: the manifest
+    // declares `/path`, so the gate canonicalizes and checks it.
+    for tool in [&tools[3], &tools[4]] {
+        assert_eq!(tool.input_schema["required"][0], json!("path"));
+        assert_eq!(tool.input_schema["additionalProperties"], json!(false));
+        assert!(tool.input_schema["properties"].get("document").is_none());
+    }
 }

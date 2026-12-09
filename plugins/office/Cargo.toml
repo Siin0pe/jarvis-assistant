@@ -1,6 +1,6 @@
 [package]
 name = "jarvis-office"
-description = "Jarvis's office plugin: reads and edits open Word, PowerPoint and Excel documents through COM."
+description = "Jarvis's office plugin: reads and edits open Word, PowerPoint and Excel documents through COM, and closed .docx files as OOXML."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,12 +13,19 @@ name = "jarvis-office"
 path = "src/main.rs"
 
 [dependencies]
+jiff.workspace = true
+quick-xml = "0.42"
 rmcp = { workspace = true, features = ["server", "transport-io"] }
 serde.workspace = true
 serde_json.workspace = true
+tempfile.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }
 tokio-util.workspace = true
+# The .docx container: a ZIP of XML parts. Only the compression Office writes
+# (`deflate` via the pure-Rust zlib-rs backend) is built; the crate's defaults
+# would add AES, bzip2, LZMA, Zstandard and xz for nothing.
+zip = { version = "9.9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 # Word is driven through its COM automation interface (JAR-26, spec §6.4.1).
 # Only the COM, Ole and Variant modules are needed: an `IDispatch` is called
