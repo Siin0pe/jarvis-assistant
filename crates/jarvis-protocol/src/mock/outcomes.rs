@@ -276,20 +276,6 @@ pub fn all() -> Vec<(&'static str, CommandOutcome)> {
             .name(),
             CommandOutcome::Accepted,
         ),
-        (
-            Command::NoticeDismiss {
-                id: NoticeId::new("notice-r1"),
-            }
-            .name(),
-            CommandOutcome::Accepted,
-        ),
-        (
-            Command::PopupClose {
-                popup_id: PopupId::new("popup-file"),
-            }
-            .name(),
-            CommandOutcome::Accepted,
-        ),
         (Command::PluginList.name(), plugins::plugin_list()),
         (
             Command::ProfileSelect {
@@ -306,8 +292,6 @@ pub fn all() -> Vec<(&'static str, CommandOutcome)> {
             .name(),
             CommandOutcome::Accepted,
         ),
-        (Command::UpdateCheck.name(), CommandOutcome::Accepted),
-        (Command::UpdateInstall.name(), CommandOutcome::Accepted),
         (Command::AudioDevices.name(), audio_devices()),
         (Command::VoiceList.name(), voice_list()),
         (
@@ -365,7 +349,32 @@ pub fn all() -> Vec<(&'static str, CommandOutcome)> {
         ),
     ];
     answers.extend(memory_answers());
+    answers.extend(taken());
     answers
+}
+
+/// The commands the core takes with nothing to say back: a notice or a
+/// popup closed (the core's `notice.closed` and `popup.closed` follow, which a
+/// scripted stream does not send on a click), an update check or install.
+fn taken() -> Vec<(&'static str, CommandOutcome)> {
+    vec![
+        (
+            Command::NoticeDismiss {
+                id: NoticeId::new("notice-r1"),
+            }
+            .name(),
+            CommandOutcome::Accepted,
+        ),
+        (
+            Command::PopupClose {
+                popup_id: PopupId::new("popup-file"),
+            }
+            .name(),
+            CommandOutcome::Accepted,
+        ),
+        (Command::UpdateCheck.name(), CommandOutcome::Accepted),
+        (Command::UpdateInstall.name(), CommandOutcome::Accepted),
+    ]
 }
 
 /// The memory's scripted answers (JAR-153): both erasures taken; the list
