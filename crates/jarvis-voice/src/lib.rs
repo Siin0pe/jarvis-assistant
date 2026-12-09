@@ -51,7 +51,7 @@
 //! ```
 //! use std::time::Duration;
 //!
-//! use jarvis_voice::{AudioCapture, CaptureSettings, Levels, SystemAudio, SystemClock};
+//! use jarvis_voice::{AudioCapture, CaptureSettings, Clock as _, Levels, SystemAudio, SystemClock};
 //!
 //! let levels = Levels::new();
 //! let mut meter = levels.input_meter();
