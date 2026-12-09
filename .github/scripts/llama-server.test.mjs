@@ -110,22 +110,25 @@ function fakeArchives() {
   return RELEASE.archives.map((archive) => zipOf(archive.entries.map((name) => [name, `content of ${name}`])));
 }
 
-test("the llama.cpp release is one pinned tag, CUDA 12.4, checked by SHA-256", () => {
+test("the llama.cpp release is one pinned tag, CUDA 13.5, checked by SHA-256", () => {
   assert.equal(RELEASE.tag, "b13098");
-  assert.equal(RELEASE.cuda, "12.4");
+  assert.equal(RELEASE.cuda, "13.5");
+  // Blackwell (sm_120, the RTX 5080) has native code only in CUDA 12.8 and
+  // later: llama.cpp's release builds list `120a-real` from that version.
+  assert.ok(Number(RELEASE.cuda) >= 12.8, "the build must hold sm_120 code");
   assert.equal(RELEASE.archives.length, 2);
   for (const archive of RELEASE.archives) {
     assert.match(archive.sha256, /^[0-9a-f]{64}$/);
     assert.ok(archive.url.startsWith(`https://github.com/ggml-org/llama.cpp/releases/download/${RELEASE.tag}/`));
     assert.ok(archive.url.endsWith(archive.name));
-    assert.ok(archive.name.includes("win-cuda-12.4-x64"), archive.name);
+    assert.ok(archive.name.includes("win-cuda-13.5-x64"), archive.name);
   }
   const [llama, cudart] = RELEASE.archives;
   assert.ok(llama.entries.includes("llama-server.exe"));
   assert.ok(llama.entries.includes("ggml-cuda.dll"));
   assert.ok(llama.entries.includes("llama-server-impl.dll"));
   // The three redistributable files of NVIDIA's Attachment A, and no other.
-  assert.deepEqual([...cudart.entries].sort(), ["cublas64_12.dll", "cublasLt64_12.dll", "cudart64_12.dll"]);
+  assert.deepEqual([...cudart.entries].sort(), ["cublas64_13.dll", "cublasLt64_13.dll", "cudart64_13.dll"]);
   // Nothing else of the archive is shipped: no other tool of llama.cpp.
   for (const name of llama.entries) {
     assert.ok(name === "llama-server.exe" || !name.endsWith(".exe"), name);
@@ -138,8 +141,8 @@ test("the repository holds the notice the installer ships", async () => {
   assert.ok(notice.includes("MIT License"));
   assert.ok(notice.includes("Copyright (c) 2023-2026 The ggml authors"));
   assert.ok(notice.includes("Attachment A"));
-  assert.ok(notice.includes("cublasLt64_12.dll"));
-  assert.ok(notice.includes("551.61"));
+  assert.ok(notice.includes("cublasLt64_13.dll"));
+  assert.ok(notice.includes("580"));
 });
 
 test("tauri.conf.json names no sidecar: only the release adds it", async () => {
@@ -225,7 +228,7 @@ test("the launcher becomes the sidecar and the rest the bundle's resources", asy
       assert.ok(existsSync(join(tauri, source)), source);
     }
     const destinations = Object.values(bundle.resources);
-    for (const dll of ["ggml-cuda.dll", "llama-server-impl.dll", "cudart64_12.dll", "cublas64_12.dll", "cublasLt64_12.dll"]) {
+    for (const dll of ["ggml-cuda.dll", "llama-server-impl.dll", "cudart64_13.dll", "cublas64_13.dll", "cublasLt64_13.dll"]) {
       assert.ok(destinations.includes(dll), dll);
     }
     assert.ok(destinations.includes(RELEASE.licenseName));

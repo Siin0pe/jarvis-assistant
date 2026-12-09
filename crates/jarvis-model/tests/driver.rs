@@ -1,5 +1,5 @@
 //! A llama-server that cannot use the NVIDIA card it ships for says so in the
-//! `down` reason shown in the HUD, never in silence (JAR-252, ADR-0069). The
+//! `down` reason shown in the HUD, never in silence (JAR-252, ADR-0070). The
 //! fake process exits the way the real one does on a machine with no NVIDIA
 //! driver.
 
@@ -46,7 +46,7 @@ async fn a_missing_cuda_library_or_driver_is_said_in_words() {
     ] {
         let reason = down_reason(status, line).await;
         assert!(reason.contains("NVIDIA graphics driver"), "{reason}");
-        assert!(reason.contains("551.61"), "{reason}");
+        assert!(reason.contains("580"), "{reason}");
         // The status stays after the sentence, for whoever reads the logs.
         assert!(reason.contains(status), "{reason}");
     }

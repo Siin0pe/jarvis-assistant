@@ -1,5 +1,5 @@
 // Downloads the CUDA build of llama-server and the CUDA runtime it needs, and
-// stages them for the Windows installer (JAR-252, ADR-0069).
+// stages them for the Windows installer (JAR-252, ADR-0070).
 //
 // Usage: node .github/scripts/llama-server.mjs <download-folder> <src-tauri-folder> [config-file]
 //
@@ -25,20 +25,26 @@ import { pathToFileURL } from "node:url";
 export const TRIPLE = "x86_64-pc-windows-msvc";
 
 /**
- * llama.cpp build b13098 (2026-12-09), CUDA 12.4, and the cudart bundle its
- * releases publish for it. CUDA 12.4 needs the Windows NVIDIA driver 551.61 or
- * later (NVIDIA's CUDA 12.4.0 release notes, table 3); `jarvis-model` says so
+ * llama.cpp build b13098 (2026-12-09), CUDA 13.5, and the cudart bundle its
+ * releases publish for it. CUDA 13.5 rather than 12.4 for Blackwell (the RTX
+ * 5080 of the first beta, sm_120): the release workflow's default architecture
+ * list holds `120a-real` only from CUDA 12.8 on, and the 12.4 build stops at
+ * `90-virtual`, a PTX the driver would have to compile for the card at its
+ * first start (`ggml/src/ggml-cuda/CMakeLists.txt` at b13098; ADR-0070). A
+ * CUDA 13.x application runs on a Windows NVIDIA driver 580 or later (NVIDIA's
+ * CUDA Toolkit release notes, table 2: CUDA 13.0 is the R580 branch, and
+ * "existing CUDA 13.x applications run on drivers >=580"); `jarvis-model` says so
  * when llama-server cannot start for lack of it. The cudart archive has no
  * version in its name: the digest is what pins it.
  */
 export const RELEASE = {
   tag: "b13098",
-  cuda: "12.4",
+  cuda: "13.5",
   archives: [
     {
-      name: "llama-b13098-bin-win-cuda-12.4-x64.zip",
-      url: "https://github.com/ggml-org/llama.cpp/releases/download/b13098/llama-b13098-bin-win-cuda-12.4-x64.zip",
-      sha256: "40c89baee4527e60255b8d58d7ebe471c86ddbfac220e85d9ce7815ec3762c48",
+      name: "llama-b13098-bin-win-cuda-13.5-x64.zip",
+      url: "https://github.com/ggml-org/llama.cpp/releases/download/b13098/llama-b13098-bin-win-cuda-13.5-x64.zip",
+      sha256: "520e94044caa2fcd6c90c962c9bd0053dd2d32b617115e20254cedb43d184105",
       // What the application needs of the archive: the server's launcher and
       // its library, the ggml backends (CUDA, and the CPU ones it falls back
       // on), and the OpenMP runtime and its license. Not the other tools.
@@ -71,12 +77,12 @@ export const RELEASE = {
       ],
     },
     {
-      name: "cudart-llama-bin-win-cuda-12.4-x64.zip",
-      url: "https://github.com/ggml-org/llama.cpp/releases/download/b13098/cudart-llama-bin-win-cuda-12.4-x64.zip",
-      sha256: "8c79a9b226de4b3cacfd1f83d24f962d0773be79f1e7b75c6af4ded7e32ae1d6",
+      name: "cudart-llama-bin-win-cuda-13.5-x64.zip",
+      url: "https://github.com/ggml-org/llama.cpp/releases/download/b13098/cudart-llama-bin-win-cuda-13.5-x64.zip",
+      sha256: "c2bf4cc202bfbaaa7a0b75f5082457c3811326947bb216059b72839d844e9cba",
       // The three files of NVIDIA CUDA Toolkit EULA, Attachment A, that
       // llama-server loads: the CUDA runtime and cuBLAS.
-      entries: ["cudart64_12.dll", "cublas64_12.dll", "cublasLt64_12.dll"],
+      entries: ["cudart64_13.dll", "cublas64_13.dll", "cublasLt64_13.dll"],
     },
   ],
   /** The OpenMP license, which keeps the name the bundle gives it. */

@@ -1,5 +1,5 @@
 //! Why a llama-server that exits while it loads often cannot use the
-//! graphics card it ships for (JAR-252, ADR-0069).
+//! graphics card it ships for (JAR-252, ADR-0070).
 //!
 //! The release carries the CUDA build of llama-server and the CUDA runtime
 //! DLLs it needs, so only the NVIDIA driver is the machine's. On a computer
@@ -10,8 +10,8 @@
 //! never fails in silence.
 
 /// The first Windows driver of the CUDA toolkit the release's build is made
-/// with (CUDA 12.4, ADR-0069).
-const MIN_DRIVER: &str = "551.61";
+/// with (CUDA 13.5, ADR-0070).
+const MIN_DRIVER: &str = "580";
 
 /// Windows status codes of a process the loader could not start:
 /// `STATUS_DLL_NOT_FOUND`, `STATUS_INVALID_IMAGE_FORMAT` and

@@ -1,4 +1,4 @@
-Jarvis ships llama-server and the libraries it runs with (JAR-252, ADR-0069).
+Jarvis ships llama-server and the libraries it runs with (JAR-252, ADR-0070).
 They are third-party software, used only by Jarvis's own model server, never
 offered apart from it.
 
@@ -37,7 +37,7 @@ Its license is in llama-server-LICENSE-LLVM-OpenMP, beside this file.
 
 ------------------------------------------------------------------------
 NVIDIA CUDA runtime and cuBLAS
-(cudart64_12.dll, cublas64_12.dll, cublasLt64_12.dll), CUDA Toolkit 12.4
+(cudart64_13.dll, cublas64_13.dll, cublasLt64_13.dll), CUDA Toolkit 13.5
 ------------------------------------------------------------------------
 
 These files are NVIDIA Corporation's software, redistributed under the
@@ -52,6 +52,6 @@ They are distributed, as section 1.1.2 requires, inside an application that
 has material additional functionality beyond them, and only Jarvis's own
 llama-server loads them. Their use is governed by that Agreement, at the
 address above. They run only on a computer with an NVIDIA graphics card and a
-driver of version 551.61 or later.
+driver of version 580 or later.
 
 NVIDIA, CUDA and cuBLAS are trademarks of NVIDIA Corporation.

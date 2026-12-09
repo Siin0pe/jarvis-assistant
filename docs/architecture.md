@@ -159,7 +159,7 @@ The `down` state is announced and can be left while Jarvis runs (JAR-202, built)
 | Setting | Value |
 |---|---|
 | Server | llama-server, started and supervised by `LlamaServerManager` (`ModelServer` trait), listening on 127.0.0.1 only, `--jinja`, no web UI |
-| Binary | Given to the manager by the shell: `llama-server` next to the Jarvis executable, where Tauri puts a sidecar (shipped by JAR-252: the CUDA build, [ADR-0069](decisions/ADR-0069-llama-server-cuda-sidecar.md)), or `JARVIS_LLAMA_SERVER` in a development build (JAR-62) |
+| Binary | Given to the manager by the shell: `llama-server` next to the Jarvis executable, where Tauri puts a sidecar (shipped by JAR-252: the CUDA build, [ADR-0070](decisions/ADR-0070-llama-server-cuda-sidecar.md)), or `JARVIS_LLAMA_SERVER` in a development build (JAR-62) |
 | Model | Qwen3.8-27B GGUF, Q3_K_M (Q4_K_M to compare); files named in the profile, inside `<data>/models/` |
 | Vision | The model's `mmproj` projector, used for screen captures (no separate OCR) |
 | Context | 32,768 tokens |
