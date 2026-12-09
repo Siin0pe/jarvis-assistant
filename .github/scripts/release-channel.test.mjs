@@ -46,3 +46,14 @@ test("a tag must be an app version with its v, and nothing else", () => {
     assert.throws(() => channelForTag(tag), /expected vX\.Y\.Z or vX\.Y\.Z-beta\.N/, tag);
   }
 });
+
+test("a beta number may have several digits", () => {
+  for (const number of ["10", "12", "99", "100"]) {
+    assert.equal(channelForTag(`v1.0.0-beta.${number}`).channel, "beta", number);
+    assert.equal(isAppVersion(`1.0.0-beta.${number}`), true, number);
+  }
+  // Digits only: a stray letter is not a number.
+  for (const version of ["1.0.0-beta.1d", "1.0.0-beta.1a", "1.0.0-beta.01"]) {
+    assert.equal(isAppVersion(version), false, version);
+  }
+});

@@ -8,8 +8,9 @@ import { pathToFileURL } from "node:url";
 
 /** An app version: `X.Y.Z`, or `X.Y.Z-beta.N` for the beta channel. */
 const SEMVER = String.raw`(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)`;
-const VERSION = new RegExp(`^${SEMVER}(?:-beta\\.(?:0|[1-9]\d*))?$`);
-const TAG = new RegExp(`^v${SEMVER}(?:-beta\\.(?:0|[1-9]\d*))?$`);
+const BETA = String.raw`(?:-beta\.(?:0|[1-9]\d*))?`;
+const VERSION = new RegExp(`^${SEMVER}${BETA}$`);
+const TAG = new RegExp(`^v${SEMVER}${BETA}$`);
 
 /** Whether `version` is an app version, stable or beta. */
 export function isAppVersion(version) {
