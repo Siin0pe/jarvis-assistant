@@ -26,15 +26,9 @@ outputs:
   rustLinux:
     description: True when the Rust (Linux) job must run its business steps.
     value: ${{ steps.detect.outputs.rustLinux }}
-  rustMacos:
-    description: True when the Rust (macOS) job must run its business steps.
-    value: ${{ steps.detect.outputs.rustMacos }}
   tauriBuildLinux:
     description: True when the Tauri build (Linux) job must run its business steps.
     value: ${{ steps.detect.outputs.tauriBuildLinux }}
-  tauriBuildMacos:
-    description: True when the Tauri build (macOS) job must run its business steps.
-    value: ${{ steps.detect.outputs.tauriBuildMacos }}
   coverage:
     description: True when the Coverage job must run its business steps.
     value: ${{ steps.detect.outputs.coverage }}

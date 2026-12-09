@@ -9,15 +9,15 @@ import {
 } from "./classify.mjs";
 
 // Expected flags, written in full so that a test never recomputes them.
-const NONE = { all: false, rust: false, frontend: false, msrv: false, supplyChain: false, tauriBuild: false, rustLinux: false, rustMacos: false, tauriBuildLinux: false, tauriBuildMacos: false, coverage: false };
-const EVERY = { all: true, rust: true, frontend: true, msrv: true, supplyChain: true, tauriBuild: true, rustLinux: true, rustMacos: true, tauriBuildLinux: true, tauriBuildMacos: true, coverage: true };
-const RUST_MS_TAURI = { all: false, rust: true, frontend: false, msrv: true, supplyChain: false, tauriBuild: true, rustLinux: true, rustMacos: true, tauriBuildLinux: true, tauriBuildMacos: true, coverage: true };
-const RUST_FRONTEND_MS_TAURI = { all: false, rust: true, frontend: true, msrv: true, supplyChain: false, tauriBuild: true, rustLinux: true, rustMacos: true, tauriBuildLinux: true, tauriBuildMacos: true, coverage: true };
-const CARGO = { all: false, rust: true, frontend: false, msrv: true, supplyChain: true, tauriBuild: true, rustLinux: true, rustMacos: true, tauriBuildLinux: true, tauriBuildMacos: true, coverage: true };
-const NODE = { all: false, rust: false, frontend: true, msrv: false, supplyChain: true, tauriBuild: true, rustLinux: false, rustMacos: false, tauriBuildLinux: true, tauriBuildMacos: true, coverage: false };
-const SUPPLY_CHAIN = { all: false, rust: false, frontend: false, msrv: false, supplyChain: true, tauriBuild: false, rustLinux: false, rustMacos: false, tauriBuildLinux: false, tauriBuildMacos: false, coverage: false };
-const CLIPPY = { all: false, rust: true, frontend: false, msrv: false, supplyChain: false, tauriBuild: false, rustLinux: true, rustMacos: true, tauriBuildLinux: false, tauriBuildMacos: false, coverage: false };
-const NEXTEST = { all: false, rust: true, frontend: false, msrv: false, supplyChain: false, tauriBuild: false, rustLinux: true, rustMacos: true, tauriBuildLinux: false, tauriBuildMacos: false, coverage: true };
+const NONE = { all: false, rust: false, frontend: false, msrv: false, supplyChain: false, tauriBuild: false, rustLinux: false, tauriBuildLinux: false, coverage: false };
+const EVERY = { all: true, rust: true, frontend: true, msrv: true, supplyChain: true, tauriBuild: true, rustLinux: true, tauriBuildLinux: true, coverage: true };
+const RUST_MS_TAURI = { all: false, rust: true, frontend: false, msrv: true, supplyChain: false, tauriBuild: true, rustLinux: true, tauriBuildLinux: true, coverage: true };
+const RUST_FRONTEND_MS_TAURI = { all: false, rust: true, frontend: true, msrv: true, supplyChain: false, tauriBuild: true, rustLinux: true, tauriBuildLinux: true, coverage: true };
+const CARGO = { all: false, rust: true, frontend: false, msrv: true, supplyChain: true, tauriBuild: true, rustLinux: true, tauriBuildLinux: true, coverage: true };
+const NODE = { all: false, rust: false, frontend: true, msrv: false, supplyChain: true, tauriBuild: true, rustLinux: false, tauriBuildLinux: true, coverage: false };
+const SUPPLY_CHAIN = { all: false, rust: false, frontend: false, msrv: false, supplyChain: true, tauriBuild: false, rustLinux: false, tauriBuildLinux: false, coverage: false };
+const CLIPPY = { all: false, rust: true, frontend: false, msrv: false, supplyChain: false, tauriBuild: false, rustLinux: true, tauriBuildLinux: false, coverage: false };
+const NEXTEST = { all: false, rust: true, frontend: false, msrv: false, supplyChain: false, tauriBuild: false, rustLinux: true, tauriBuildLinux: false, coverage: true };
 
 test("requests no job for a documentation-only change", () => {
   const docsPaths = [

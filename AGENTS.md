@@ -2,7 +2,7 @@
 
 Instructions for AI coding agents working on this repository. Humans: start with [README.md](README.md).
 
-Jarvis is a local, voice-driven desktop assistant for Windows, Linux and macOS: a Rust core, an agent loop talking to a local llama-server, an offline voice chain, a Tauri 2 + Svelte 5 HUD, and built-in plugins that are MCP servers.
+Jarvis is a local, voice-driven desktop assistant, multi-OS by design: Windows (the reference) and Linux, checked by CI, and macOS kept portable but no longer checked ([ADR-0069](docs/decisions/ADR-0069-macos-out-of-ci.md)). It holds a Rust core, an agent loop talking to a local llama-server, an offline voice chain, a Tauri 2 + Svelte 5 HUD, and built-in plugins that are MCP servers.
 
 ## Before you write code
 
@@ -332,7 +332,7 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 - Every serialized field of `jarvis-protocol` is `camelCase`: `#[serde(rename_all = "camelCase")]` on structs, `rename_all_fields = "camelCase"` on enums. `crates/jarvis-protocol/build.rs` fails the build otherwise, with no exception (the plugin manifest included).
 - Input from the model and from the webview is untrusted: parse it into typed structs with `#[serde(deny_unknown_fields)]`, canonicalize paths before checking them, and execute exactly the value that was approved ([ADR-0007](docs/decisions/ADR-0007-permission-gate-and-tool-inputs.md)).
 - Never render model or tool data with Svelte's `{@html}`.
-- OS-specific code sits behind a trait, in a `#[cfg(windows)]` / `#[cfg(target_os = "linux")]` / `#[cfg(target_os = "macos")]` submodule per system; business code never names a system. Windows is the reference platform; Linux and macOS build and pass the Rust checks, with the gaps listed in [ADR-0014](docs/decisions/ADR-0014-windows-linux-macos.md). Keep all three compiling.
+- OS-specific code sits behind a trait, in a `#[cfg(windows)]` / `#[cfg(target_os = "linux")]` / `#[cfg(target_os = "macos")]` submodule per system; business code never names a system. Windows is the reference platform. Windows and Linux are checked by CI, with Linux's gaps listed in [ADR-0014](docs/decisions/ADR-0014-windows-linux-macos.md); macOS is no longer checked ([ADR-0069](docs/decisions/ADR-0069-macos-out-of-ci.md)), so its code may stop compiling unseen, but no change may make it impossible to port: no system named in business code, a trait per system need, its macOS module kept. The lessons below that cite macOS CI date from when it ran, and hold for whoever ports it again.
 - No `unwrap()` / `expect()` outside tests; every `#[allow]` has a `reason = "..."` (clippy `allow_attributes_without_reason`), never a comment; every public item is documented.
 - Errors: `thiserror` in libraries, `anyhow` in binaries; logging with `tracing`.
 - Dependencies: stable releases only ([ADR-0008](docs/decisions/ADR-0008-dependency-version-policy.md)). Tauri: the `tauri` crate, `@tauri-apps/api` and `@tauri-apps/cli` share the same major.minor; an `@tauri-apps/plugin-*` package matches its `tauri-plugin-*` crate exactly; `tauri-build` is left to Cargo ([ADR-0011](docs/decisions/ADR-0011-tauri-version-alignment.md)). CI checks it.
