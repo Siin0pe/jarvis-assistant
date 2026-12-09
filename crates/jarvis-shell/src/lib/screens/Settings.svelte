@@ -6,6 +6,7 @@
   // memory (JAR-153), « Autorisations » and « Confidentialité » come with
   // JAR-155; the other sections say which ticket brings them.
   import type { Send } from "../bridge/send";
+  import type { Clock } from "../clock";
   import type { Navigator } from "../nav/navigator.svelte";
   import { SETTINGS_SECTIONS, type SettingsSection } from "../nav/screen";
   import FunctionsSection from "../settings/FunctionsSection.svelte";
@@ -27,7 +28,8 @@
     hud,
     send,
     theme,
-  }: { nav: Navigator; section: SettingsSection; hud: HudState; send: Send; theme: ThemeChoice } = $props();
+    clock,
+  }: { nav: Navigator; section: SettingsSection; hud: HudState; send: Send; theme: ThemeChoice; clock: Clock } = $props();
 
   /** Sections whose columns carry their own titles: the frame's is only read by a screen reader. */
   const OWN_TITLES = new Set<SettingsSection>(["model", "listening", "permissions", "privacy"]);
@@ -56,7 +58,7 @@
   {:else if section === "listening"}
     <div class="columns even">
       <ListeningSection {hud} {send} />
-      <MemorySection {hud} {send} />
+      <MemorySection {hud} {send} {clock} />
     </div>
   {:else if section === "permissions"}
     <PermissionsSection {send} />
