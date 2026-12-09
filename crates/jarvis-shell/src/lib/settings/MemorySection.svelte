@@ -8,6 +8,7 @@
   // The screen follows the core: it counts the items it listed against the
   // total the core gives, and a refusal leaves the screen as the core has it.
   // Nothing is decided here.
+  import { untrack } from "svelte";
   import type { Send } from "../bridge/send";
   import type { Clock } from "../clock";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
@@ -56,7 +57,7 @@
     return asked !== null && core.revision <= asked.revision ? { ...core, memory: asked.memory } : core;
   });
   /** Read once: the dates are named against the day the screen opened (JAR-247). */
-  const nowMs = clock.now();
+  const nowMs = untrack(() => clock.now());
 
   /** An answer, or a refusal when the core could not be reached. */
   async function ask(command: Parameters<Send>[0]): Promise<CommandOutcome> {
