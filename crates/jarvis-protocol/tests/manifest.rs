@@ -16,6 +16,7 @@ fn manifest_parts_are_exported_at_the_root() {
     let _: Option<&InterfaceSurface> = manifest.interface.as_ref();
     let _: Option<&FrontSurface> = manifest.front.as_ref();
     let _: Option<&[McpServerDecl]> = None;
+    let _: Option<&[HookTopic]> = None;
     let _: Option<&[Widget]> = None;
 }
 
@@ -34,7 +35,7 @@ hosts = ["api.search.brave.com"]
 [engine]
 mcp = [{ name = "search", bin = "jarvis-websearch" }]
 skills = "skills/"
-hooks = ["turn.after"]
+hooks = []
 tools = [
   { name = "search.save", confirm = "delete_file", confirmWhen = "/overwrite", paths = ["/path"], summary = "Enregistrer dans {/path}" },
   { name = "search.query", readOnly = true, summary = "Chercher « {/query} »" },
@@ -87,7 +88,7 @@ fn spec_example_parses() {
     assert_eq!(manifest.plugin.hosts, ["api.search.brave.com"]);
     let engine = manifest.engine.unwrap();
     assert_eq!(engine.mcp[0].bin, "jarvis-websearch");
-    assert_eq!(engine.hooks, [HookTopic::TurnAfter]);
+    assert_eq!(engine.hooks, []);
     assert_eq!(engine.tools[0].confirm, Some(PermissionReason::DeleteFile));
     assert!(!engine.tools[0].read_only);
     assert!(engine.tools[1].read_only);
@@ -140,7 +141,7 @@ fn unknown_values_are_refused() {
         Err(ManifestError::Parse(_))
     ));
     assert!(matches!(
-        with("turn.after", "turn.during"),
+        with("hooks = []", "hooks = [\"turn.during\"]"),
         Err(ManifestError::Parse(_))
     ));
     assert!(matches!(

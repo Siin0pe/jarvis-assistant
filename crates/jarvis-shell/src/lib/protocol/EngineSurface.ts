@@ -16,9 +16,8 @@ mcp: Array<McpServerDecl>,
  */
 skills: string | null, 
 /**
- * Turn events the plugin subscribes to. Their payload is defined with
- * the plugin host (JAR-7); `turn.before` context reaches the engine
- * through `TurnContext::extra_context`.
+ * Turn events the plugin subscribes to. None is called yet, so a
+ * manifest that names one is refused (ADR-0062).
  */
 hooks: Array<HookTopic>, 
 /**
