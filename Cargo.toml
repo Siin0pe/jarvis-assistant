@@ -14,6 +14,7 @@ members = [
     "plugins/websearch",
     "plugins/office",
     "plugins/reminders",
+    "plugins/writing",
     "crates/jarvis-models",
     "crates/jarvis-cli",
     "crates/jarvis-bench",

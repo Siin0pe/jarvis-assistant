@@ -3180,6 +3180,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "jarvis-writing"
+version = "0.1.0"
+dependencies = [
+ "jarvis-protocol",
+ "parking_lot",
+ "rmcp",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "windows",
+]
+
+[[package]]
 name = "javascriptcore-rs"
 version = "2.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
