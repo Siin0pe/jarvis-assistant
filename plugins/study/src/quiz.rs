@@ -339,16 +339,16 @@ mod tests {
             .expect("the quiz starts");
         store.answer("chapter-3", false).expect("the answer counts");
         store.answer("chapter-3", true).expect("the answer counts");
-        let score = store.score("chapter-3").expect("the score reads");
+        let report = store.score("chapter-3").expect("the report reads");
         assert!(
-            score.contains("2 of 2 questions answered, 1 correct"),
-            "{score}"
+            report.contains("2 of 2 questions answered, 1 correct"),
+            "{report}"
         );
         assert!(
-            score.contains("Question 1 (\"Question 1?\"): the expected answer is \"Answer 1\""),
-            "{score}"
+            report.contains("Question 1 (\"Question 1?\"): the expected answer is \"Answer 1\""),
+            "{report}"
         );
-        assert!(!score.contains("Question 2 (\"Question 2?\")"), "{score}");
+        assert!(!report.contains("Question 2 (\"Question 2?\")"), "{report}");
     }
 
     #[test]
