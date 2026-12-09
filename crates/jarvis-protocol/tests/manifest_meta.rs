@@ -48,6 +48,13 @@ fn hosts_are_lowercase_dns_names() {
         "-api.brave.com",
         "api-.brave.com",
         "api brave.com",
+        // IP literals (JAR-248).
+        "127.0.0.1",
+        "1.2.3.4",
+        "0.0.0.0",
+        "127.1",
+        "0x7f000001",
+        "::1",
         long_label.as_str(),
         long_name.as_str(),
     ] {

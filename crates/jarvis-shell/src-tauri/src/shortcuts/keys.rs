@@ -47,7 +47,7 @@ fn types_a_character(key: Code) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::{ShortcutAction, Shortcuts};
+    use jarvis_protocol::{PluginManifest, ShortcutAction, Shortcuts};
 
     use super::*;
 
@@ -84,6 +84,35 @@ mod tests {
             parse("Super+F5"),
             Some(Keys::new(Some(Modifiers::SUPER), Code::F5))
         );
+    }
+
+    /// The manifest validates a plugin's keys on its own (`jarvis-protocol`
+    /// cannot depend on the shell): over everything its grammar writes, it
+    /// accepts exactly what the shell reads (JAR-248).
+    #[test]
+    fn the_manifest_accepts_exactly_the_keys_the_shell_reads() {
+        let keys: Vec<String> = ('A'..='Z')
+            .chain('0'..='9')
+            .map(String::from)
+            .chain((1..=24).map(|n| format!("F{n}")))
+            .chain(["Space".to_owned(), "F01".to_owned(), "F25".to_owned()])
+            .collect();
+        let modifiers: [&str; 5] = ["Ctrl", "Alt", "Shift", "Super", "Win"];
+        for chosen in 0..1_u32 << modifiers.len() {
+            let prefix: String = modifiers
+                .iter()
+                .enumerate()
+                .filter(|(bit, _)| chosen & (1 << bit) != 0)
+                .map(|(_, modifier)| [*modifier, "+"].concat())
+                .collect();
+            for key in &keys {
+                let text = format!("{prefix}{key}");
+                let manifest = PluginManifest::from_toml(&format!(
+                    "[plugin]\nid = \"jarvis.x\"\nname = \"X\"\ndescription = \"D\"\nversion = \"0.1.0\"\napi = \"1\"\n[interface]\nshortcuts = [{{ id = \"s\", label = \"L\", keys = \"{text}\", action = {{ prompt = \"p\" }} }}]\n"
+                ));
+                assert_eq!(manifest.is_ok(), parse(&text).is_some(), "{text}");
+            }
+        }
     }
 
     #[test]

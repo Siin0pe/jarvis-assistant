@@ -1,0 +1,63 @@
+//! The names and pointers of `jarvis-plugin.toml` that must not be taken as
+//! written (JAR-248).
+
+use jarvis_protocol::{ManifestError, PluginManifest};
+
+/// A valid manifest with one server, one tool and one widget, `from` replaced
+/// by `to`.
+fn with(from: &str, to: &str) -> Result<PluginManifest, ManifestError> {
+    let text = r#"
+[plugin]
+id = "jarvis.x"
+name = "X"
+description = "D"
+version = "0.1.0"
+api = "1"
+
+[engine]
+mcp = [{ name = "server", bin = "jarvis-x" }]
+tools = [{ name = "x.send", confirm = "send_mail", alwaysAllowBy = "/to" }]
+
+[front]
+widgets = [{ id = "panel", entry = "ui/panel.js", slot = "panel.right" }]
+"#;
+    assert!(text.contains(from), "{from}");
+    PluginManifest::from_toml(&text.replace(from, to))
+}
+
+#[test]
+fn always_allow_by_is_a_json_pointer() {
+    assert!(with("\"/to\"", "\"/message/to\"").is_ok());
+    for bad in ["to", ""] {
+        let result = with("\"/to\"", &format!("\"{bad}\""));
+        assert!(
+            matches!(&result, Err(ManifestError::BadPointer(pointer)) if pointer == bad),
+            "{bad:?} gave {result:?}"
+        );
+    }
+}
+
+#[test]
+fn a_blank_plugin_name_is_refused() {
+    for blank in ["", "  "] {
+        let result = with("name = \"X\"", &format!("name = \"{blank}\""));
+        assert!(
+            matches!(&result, Err(ManifestError::EmptyLabel(id)) if id == "jarvis.x"),
+            "{blank:?} gave {result:?}"
+        );
+    }
+}
+
+#[test]
+fn a_server_or_widget_name_is_one_slug() {
+    for (field, from) in [("mcp", "name = \"server\""), ("widget", "id = \"panel\"")] {
+        let key = from.split(' ').next().unwrap_or_default();
+        for bad in ["", " ", "a.b"] {
+            let result = with(from, &format!("{key} = \"{bad}\""));
+            assert!(
+                matches!(&result, Err(ManifestError::BadName { field: found, .. }) if *found == field),
+                "{field} {bad:?} gave {result:?}"
+            );
+        }
+    }
+}

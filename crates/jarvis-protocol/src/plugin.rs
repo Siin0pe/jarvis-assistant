@@ -303,7 +303,7 @@ pub enum ManifestError {
     /// A setting whose options or default do not match its kind.
     #[error("setting {0}: options or default do not match its kind")]
     BadSetting(String),
-    /// Keys that are not modifiers then one key, such as `Ctrl+Alt+R`.
+    /// Keys that are not modifiers then one key, such as `Ctrl+Shift+R`.
     #[error("shortcut {0} is not modifiers then one key")]
     BadShortcut(String),
 }

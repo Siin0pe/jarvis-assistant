@@ -14,9 +14,10 @@ id: string,
  */
 label: string, 
 /**
- * Default keys: modifiers among `Ctrl`, `Alt`, `Shift`, `Win`, then one
- * key (`A`–`Z`, `0`–`9`, `F1`–`F24`, `Space`), joined by `+`, for
- * example `Ctrl+Alt+R`.
+ * Default keys: modifiers among `Ctrl`, `Alt`, `Shift`, `Super`, then
+ * one key (`A`–`Z`, `0`–`9`, `F1`–`F24`, `Space`), joined by `+`, for
+ * example `Ctrl+Shift+R`. One of `Ctrl`, `Alt` or `Super` is required,
+ * and `Ctrl+Alt` on a letter or a digit is refused (AltGr).
  */
 keys: string, 
 /**

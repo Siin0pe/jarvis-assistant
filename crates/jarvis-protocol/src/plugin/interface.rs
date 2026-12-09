@@ -130,9 +130,10 @@ pub struct Shortcut {
     pub id: String,
     /// What it does, shown in the settings.
     pub label: String,
-    /// Default keys: modifiers among `Ctrl`, `Alt`, `Shift`, `Win`, then one
-    /// key (`A`–`Z`, `0`–`9`, `F1`–`F24`, `Space`), joined by `+`, for
-    /// example `Ctrl+Alt+R`.
+    /// Default keys: modifiers among `Ctrl`, `Alt`, `Shift`, `Super`, then
+    /// one key (`A`–`Z`, `0`–`9`, `F1`–`F24`, `Space`), joined by `+`, for
+    /// example `Ctrl+Shift+R`. One of `Ctrl`, `Alt` or `Super` is required,
+    /// and `Ctrl+Alt` on a letter or a digit is refused (AltGr).
     pub keys: String,
     /// What it does, as a radial entry.
     pub action: RadialAction,
