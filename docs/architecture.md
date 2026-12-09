@@ -311,7 +311,7 @@ The spec's Markdown copy of each conversation is not kept: SQLite is the single 
 
 ## Updates
 
-Status: the models' installation **built** (JAR-37); the application's own updates **planned** (JAR-35, JAR-36). Spec §6.8.
+Status: the models' installation **built** (JAR-37); the release workflow **built** (JAR-35: a `v*` tag builds a draft GitHub Release with the signed update artifacts, see `docs/setup.md`), the application's own updates **planned** (JAR-36). Spec §6.8.
 
 - `tauri-plugin-updater`, checking `latest.json` from the GitHub release marked "Latest".
 - A `vX.Y.Z` tag on `main` makes GitHub Actions build, sign and publish the installer.

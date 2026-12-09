@@ -254,6 +254,21 @@ The dependency policy is in `deny.toml`. Tauri version alignment is defined by [
 
 Dependency updates are proposed by Renovate ([ADR-0019](decisions/ADR-0019-renovate-dependency-updates.md)), configured in `.github/renovate.json`: one pull request per update for Cargo, npm and the GitHub Actions (SHA and version comment updated together), one `tauri` pull request for the Tauri crates and npm packages, and a weekly lockfile maintenance pull request. npm ranges are raised with each update (`^2` becomes `^2.13.0`), and TypeScript stays below 7 (ADR-0008). Renovate proposes stable releases only and merges nothing: review and merge its pull requests like any other once the required checks pass. Its "Dependency Dashboard" issue lists the pending updates. Renovate runs through the Mend Renovate GitHub App, which a repository owner installs once (`https://github.com/apps/renovate`, only this repository). To check a configuration change locally: `npx --package renovate -- renovate-config-validator --strict` (it finds `.github/renovate.json`).
 
+## Cutting a release
+
+A release is a tag `vX.Y.Z` on a commit of `main` (JAR-35; [the research](research/distribution.md)). `.github/workflows/release.yml` builds the Windows installer (NSIS) and the Linux AppImage, signs the update artifacts and prepares a **draft** GitHub Release with `latest.json`; nothing else starts it.
+
+Once, by the repository owner (JAR-251): generate the update key with `npx tauri signer generate -w ~/.tauri/jarvis.key` and keep an offline copy of the key and its password (without them no installed copy can be updated); create the `release` environment (Settings, Environments) with the owner as required reviewer and deployments limited to `v*` tags; add its secrets `TAURI_SIGNING_PRIVATE_KEY` (the file's content) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`; add the repository variable `TAURI_UPDATER_PUBKEY` (the content of `jarvis.key.pub`, not a secret). The workflow stops at once, saying what is missing, if one of them is not set.
+
+For each release:
+
+1. Set `version` in `[workspace.package]` of `Cargo.toml` (the app's only version; `tauri.conf.json` has none), merge it, and wait for the CI.
+2. Tag that commit and push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`. The tag must be the version exactly, with no suffix; `node .github/scripts/check-release-version.mjs vX.Y.Z` checks it locally.
+3. Approve the run in the `release` environment. It builds Windows, then Linux.
+4. Open the draft Release, read the generated notes and the list of files (`*-setup.exe`, `.AppImage`, their `.sig` and `latest.json`), then publish it. Until then installed copies see no update. A mistake cannot be rolled back: publish a following version that fixes it.
+
+The Windows installer is not Authenticode-signed yet, so SmartScreen warns on each version. Tests of the version check: `node --test .github/scripts/check-release-version.test.mjs`.
+
 ## Code conventions
 
 - Dependencies and lints are declared once in the root `Cargo.toml`. Each crate inherits them with `workspace = true`.
