@@ -6,6 +6,37 @@ use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 use ts_rs::TS;
 
+/// Which releases a build follows (JAR-254). The build's channel is compiled
+/// in from the release tag (`JARVIS_UPDATE_CHANNEL`), and the user may change
+/// it in the settings. A beta build also receives the stable releases.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum UpdateChannel {
+    /// Stable releases only: the `latest.json` of the release GitHub marks
+    /// latest.
+    Live,
+    /// Beta releases first, then stable ones: `latest-beta.json`, then
+    /// `latest.json`, so a beta build follows the betas and receives the
+    /// stable releases too.
+    Beta,
+}
+
+/// The channel this build follows unless the user changes it: the release
+/// workflow compiles `JARVIS_UPDATE_CHANNEL` in, `beta` for a
+/// `vX.Y.Z-beta.N` tag and `live` otherwise (JAR-254).
+pub(crate) const COMPILED_CHANNEL: UpdateChannel = match option_env!("JARVIS_UPDATE_CHANNEL") {
+    Some("beta") => UpdateChannel::Beta,
+    Some("live") | None => UpdateChannel::Live,
+    Some(_) => panic!("JARVIS_UPDATE_CHANNEL is `live`, `beta`, or unset"),
+};
+
+impl Default for UpdateChannel {
+    fn default() -> Self {
+        COMPILED_CHANNEL
+    }
+}
+
 /// Where the update of Jarvis stands (§6.8). Downloaded in the background,
 /// installed at restart, never during a turn.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -104,14 +135,15 @@ pub trait Updater: Send + Sync {
     /// The version that is running, `x.y.z`.
     fn current_version(&self) -> String;
 
-    /// Asks the release endpoint whether a version newer than the running
-    /// one is published; `None` when there is none.
+    /// Asks the endpoints of `channel` whether a version newer than the
+    /// running one is published; `None` when there is none. A beta build
+    /// checks the beta releases first, then the stable ones.
     ///
     /// # Errors
     ///
     /// [`UpdaterError::Unavailable`] when this build cannot update itself,
-    /// [`UpdaterError::Failed`] when the endpoint cannot be read.
-    async fn check(&self) -> Result<Option<AvailableUpdate>, UpdaterError>;
+    /// [`UpdaterError::Failed`] when no endpoint can be read.
+    async fn check(&self, channel: UpdateChannel) -> Result<Option<AvailableUpdate>, UpdaterError>;
 
     /// Downloads the version [`check`](Self::check) found and verifies its
     /// signature; an invalid signature is an error and nothing is kept.
@@ -162,6 +194,18 @@ pub trait UpdateNotes: Send + Sync {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_channel_is_live_or_beta_on_the_wire() {
+        assert_eq!(
+            serde_json::to_value(UpdateChannel::Live).unwrap(),
+            serde_json::json!("live")
+        );
+        assert_eq!(
+            serde_json::to_value(UpdateChannel::Beta).unwrap(),
+            serde_json::json!("beta")
+        );
+    }
 
     #[test]
     fn an_unavailable_build_says_why() {

@@ -110,6 +110,7 @@
       "memory": true,
       "quietHours": null,
       "autoUpdateCheck": true,
+      "updateChannel": "live",
       "reducedMotion": false,
       "showTelemetry": true,
       "shortcuts": {

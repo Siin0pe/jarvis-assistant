@@ -2,6 +2,7 @@
 import type { Lang } from "./Lang";
 import type { QuietHours } from "./QuietHours";
 import type { Shortcuts } from "./Shortcuts";
+import type { UpdateChannel } from "./UpdateChannel";
 
 /**
  * Settings of Jarvis itself, in `config.toml` (`settings.get`,
@@ -92,6 +93,13 @@ quietHours: QuietHours | null,
  * Check for updates every 6 hours (§6.8).
  */
 autoUpdateCheck: boolean, 
+/**
+ * Which releases Jarvis follows (JAR-254): the stable ones only, or the
+ * beta's first and then the stable ones. Compiled in from the release
+ * tag; a `config.toml` that leaves it out takes the build's channel, and
+ * a value the user changes is kept.
+ */
+updateChannel: UpdateChannel, 
 /**
  * Fewer animations in the HUD (ENF-07); the system setting also counts.
  */

@@ -41,6 +41,8 @@ pub(crate) fn value(lang: Lang, setting: &Setting, value: &Value) -> String {
         (_, Some("light"), Target::Appearance) => words("clair", "light"),
         (_, Some("fr"), Target::Core("/language")) => words("français", "French"),
         (_, Some("en"), Target::Core("/language")) => words("anglais", "English"),
+        (_, Some("beta"), Target::Core("/updateChannel")) => words("bêta", "beta"),
+        (_, Some("live"), Target::Core("/updateChannel")) => words("stable", "stable"),
         (_, _, Target::Core("/quietHours")) => {
             quiet_hours(lang, value).unwrap_or_else(|| value.to_string())
         }
@@ -132,6 +134,8 @@ mod tests {
             ("theme", json!("dark"), "sombre", "dark"),
             ("language", json!("en"), "anglais", "English"),
             ("language", json!("fr"), "français", "French"),
+            ("updateChannel", json!("beta"), "bêta", "beta"),
+            ("updateChannel", json!("live"), "stable", "stable"),
             ("voiceFr", Value::Null, "par défaut", "default"),
             ("voiceFr", json!("estelle"), "estelle", "estelle"),
             ("quietHours", Value::Null, "aucune", "none"),

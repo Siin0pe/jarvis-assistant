@@ -73,6 +73,6 @@ pub use settings_tool::{SettingsLink, ShortcutKeys};
 pub use status::StatusBoard;
 pub use telemetry::{TELEMETRY_TICK, Telemetry};
 pub use update::{
-    AutoCheck, BeforeExit, CHECK_EVERY, PROGRESS_TICK as UPDATE_PROGRESS_TICK, Turns,
+    AutoCheck, BeforeExit, CHECK_EVERY, Channel, PROGRESS_TICK as UPDATE_PROGRESS_TICK, Turns,
     UpdateManager, UpdatePorts,
 };

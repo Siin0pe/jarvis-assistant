@@ -21,6 +21,7 @@ export function settings(overrides: Partial<CoreSettings> = {}): CoreSettings {
     memory: true,
     quietHours: null,
     autoUpdateCheck: true,
+    updateChannel: "live",
     reducedMotion: false,
     showTelemetry: true,
     shortcuts: { wake: "Control+Space", pause: "Control+Shift+KeyP", stop: "Control+Shift+KeyS" },

@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::shortcut::Shortcuts;
+use crate::update::UpdateChannel;
 use crate::voice::Lang;
 
 /// Hours during which nothing is said aloud: notices are only shown. Minutes since midnight, local time; `start > end` spans midnight.
@@ -83,6 +84,11 @@ pub struct CoreSettings {
     pub quiet_hours: Option<QuietHours>,
     /// Check for updates every 6 hours (§6.8).
     pub auto_update_check: bool,
+    /// Which releases Jarvis follows (JAR-254): the stable ones only, or the
+    /// beta's first and then the stable ones. Compiled in from the release
+    /// tag; a `config.toml` that leaves it out takes the build's channel, and
+    /// a value the user changes is kept.
+    pub update_channel: UpdateChannel,
     /// Fewer animations in the HUD (ENF-07); the system setting also counts.
     pub reduced_motion: bool,
     /// The model's telemetry at the bottom of the full screen (EF-13):
@@ -112,6 +118,7 @@ impl Default for CoreSettings {
             memory: true,
             quiet_hours: None,
             auto_update_check: true,
+            update_channel: UpdateChannel::default(),
             reduced_motion: false,
             show_telemetry: true,
             shortcuts: Shortcuts::default(),

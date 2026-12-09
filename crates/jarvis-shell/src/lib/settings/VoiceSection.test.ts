@@ -29,6 +29,7 @@ const SETTINGS: CoreSettings = {
   thinking: false,
   quietHours: null,
   autoUpdateCheck: true,
+  updateChannel: "live",
   reducedMotion: false,
   showTelemetry: true,
   memory: true,

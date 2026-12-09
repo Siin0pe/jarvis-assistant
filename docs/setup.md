@@ -256,18 +256,21 @@ Dependency updates are proposed by Renovate ([ADR-0019](decisions/ADR-0019-renov
 
 ## Cutting a release
 
-A release is a tag `vX.Y.Z` on a commit of `main` (JAR-35; [the research](research/distribution.md)). `.github/workflows/release.yml` builds the Windows installer (NSIS) and the Linux AppImage, signs the update artifacts and prepares a **draft** GitHub Release with `latest.json`; nothing else starts it.
+A release is a tag on a commit of `main`, on one of two channels (JAR-35, JAR-254; [the research](research/distribution.md)). `.github/workflows/release.yml` builds the Windows installer (NSIS) and the Linux AppImage, signs the update artifacts and names the update file of its channel; nothing else starts it.
+
+- `vX.Y.Z` is the live channel. It prepares a **draft** GitHub Release with `latest.json`, which a live build reads from `releases/latest/download/latest.json`; the Release stays a draft until the human reads its notes and publishes it.
+- `vX.Y.Z-beta.N` is the beta channel. Its Release publishes at once as a **prerelease**, and after both systems have built, its `latest.json` is copied to a fixed `beta` Release as `latest-beta.json`. A beta build reads that file first, then `latest.json`, so it receives the beta's and the live releases.
 
 Once, by the repository owner (JAR-251): generate the update key with `npx tauri signer generate -w ~/.tauri/jarvis.key` and keep an offline copy of the key and its password (without them no installed copy can be updated); create the `release` environment (Settings, Environments) with the owner as required reviewer and deployments limited to `v*` tags; add its secrets `TAURI_SIGNING_PRIVATE_KEY` (the file's content) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`; add the repository variable `TAURI_UPDATER_PUBKEY` (the content of `jarvis.key.pub`, not a secret). The workflow stops at once, saying what is missing, if one of them is not set.
 
 For each release:
 
-1. Set `version` in `[workspace.package]` of `Cargo.toml` (the app's only version; `tauri.conf.json` has none), merge it, and wait for the CI.
-2. Tag that commit and push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`. The tag must be the version exactly, with no suffix; `node .github/scripts/check-release-version.mjs vX.Y.Z` checks it locally.
+1. Set `version` in `[workspace.package]` of `Cargo.toml` (the app's only version; `tauri.conf.json` has none): `0.1.0` for the live channel, `0.1.0-beta.1` for a beta. Merge it, and wait for the CI.
+2. Tag that commit and push the tag: `git tag v0.1.0` (live) or `git tag v0.1.0-beta.1` (beta), then `git push origin <tag>`. The tag must be the version exactly; `node .github/scripts/check-release-version.mjs <tag>` checks it locally.
 3. Approve the run in the `release` environment. It builds Windows, then Linux.
-4. Open the draft Release, read the generated notes and the list of files (`*-setup.exe`, `.AppImage`, their `.sig` and `latest.json`), then publish it. Until then installed copies see no update. A mistake cannot be rolled back: publish a following version that fixes it.
+4. Live: open the draft Release, read the generated notes and the list of files (`*-setup.exe`, `.AppImage`, their `.sig` and `latest.json`), then publish it. Until then installed copies see no update. Beta: the Release is already published as a prerelease and the beta channel already points at it; read its generated notes for the next one. A mistake cannot be rolled back: publish a following version that fixes it.
 
-The Windows installer is not Authenticode-signed yet, so SmartScreen warns on each version. Tests of the version check: `node --test .github/scripts/check-release-version.test.mjs`.
+The Windows installer is not Authenticode-signed yet, so SmartScreen warns on each version. Tests of the version and channel checks: `node --test .github/scripts/check-release-version.test.mjs` and `node --test .github/scripts/release-channel.test.mjs`.
 
 ## Code conventions
 

@@ -12,17 +12,36 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 
 use async_trait::async_trait;
-use jarvis_protocol::{AvailableUpdate, DownloadOutcome, UpdateNotes, Updater, UpdaterError};
+use jarvis_protocol::{
+    AvailableUpdate, DownloadOutcome, UpdateChannel, UpdateNotes, Updater, UpdaterError,
+};
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 use tauri_plugin_updater::{Update, UpdaterExt as _};
 use tokio_util::sync::CancellationToken;
 
-/// Where the releases publish what is installed next: the file
-/// `tauri-action` joins to each published Release.
-pub(crate) const ENDPOINT: &str =
+/// Where the stable releases publish what is installed next: the file
+/// `tauri-action` joins to the Release GitHub marks latest.
+pub(crate) const LIVE_ENDPOINT: &str =
     "https://github.com/Siin0pe/jarvis-assistant/releases/latest/download/latest.json";
+
+/// Where the beta releases publish it: a fixed `beta` Release the workflow
+/// updates, because `releases/latest` only sees Releases that are not
+/// pre-releases (JAR-254).
+pub(crate) const BETA_ENDPOINT: &str =
+    "https://github.com/Siin0pe/jarvis-assistant/releases/download/beta/latest-beta.json";
+
+/// The endpoints `channel` follows, in the order they are asked (JAR-254): a
+/// beta build takes a beta release first, then a stable one.
+pub(crate) fn endpoints(channel: UpdateChannel) -> &'static [&'static str] {
+    const LIVE: &[&str] = &[LIVE_ENDPOINT];
+    const BETA: &[&str] = &[BETA_ENDPOINT, LIVE_ENDPOINT];
+    match channel {
+        UpdateChannel::Live => LIVE,
+        UpdateChannel::Beta => BETA,
+    }
+}
 
 /// Why a build with no key cannot update itself.
 const NO_KEY: &str = "this build has no update key: only the builds of a release update themselves";
@@ -114,27 +133,49 @@ impl Updater for TauriUpdater {
         )
     }
 
-    async fn check(&self) -> Result<Option<AvailableUpdate>, UpdaterError> {
+    async fn check(&self, channel: UpdateChannel) -> Result<Option<AvailableUpdate>, UpdaterError> {
         let app = self.app()?;
-        let endpoint = ENDPOINT
-            .parse()
-            .map_err(|error| UpdaterError::Failed(format!("{error}")))?;
-        let updater = app
-            .updater_builder()
-            .endpoints(vec![endpoint])
-            .and_then(tauri_plugin_updater::UpdaterBuilder::build)
-            .map_err(|error| failed(&error))?;
-        let update = updater.check().await.map_err(|error| failed(&error))?;
-        let mut found = self.found.lock();
+        // Each endpoint gets its own updater: the plugin stops at the first
+        // manifest it parses, even when that version is not newer than the
+        // running one, so one list would hide a stable release behind an
+        // older beta (JAR-254).
+        let mut found: Option<Update> = None;
+        let mut answered = false;
+        let mut last_error = None;
+        for endpoint in endpoints(channel) {
+            let endpoint = endpoint
+                .parse()
+                .map_err(|error| UpdaterError::Failed(format!("{error}")))?;
+            let updater = app
+                .updater_builder()
+                .endpoints(vec![endpoint])
+                .and_then(tauri_plugin_updater::UpdaterBuilder::build)
+                .map_err(|error| failed(&error))?;
+            match updater.check().await {
+                Ok(Some(update)) => {
+                    found = Some(update);
+                    break;
+                }
+                Ok(None) => answered = true,
+                Err(error) => last_error = Some(error),
+            }
+        }
+        let mut state = self.found.lock();
         // A newer check replaces what an older one downloaded.
-        *found = Found {
-            update: update.clone(),
+        *state = Found {
+            update: found.clone(),
             bytes: None,
         };
-        Ok(update.map(|update| AvailableUpdate {
-            version: update.version,
-            notes: update.body.unwrap_or_default(),
-        }))
+        if let Some(update) = found {
+            return Ok(Some(AvailableUpdate {
+                version: update.version,
+                notes: update.body.unwrap_or_default(),
+            }));
+        }
+        if answered {
+            return Ok(None);
+        }
+        last_error.map_or(Ok(None), |error| Err(failed(&error)))
     }
 
     async fn download(
@@ -200,7 +241,10 @@ impl Updater for NoUpdater {
         env!("CARGO_PKG_VERSION").to_owned()
     }
 
-    async fn check(&self) -> Result<Option<AvailableUpdate>, UpdaterError> {
+    async fn check(
+        &self,
+        _channel: UpdateChannel,
+    ) -> Result<Option<AvailableUpdate>, UpdaterError> {
         Err(UpdaterError::Unavailable(NO_KEY.to_owned()))
     }
 

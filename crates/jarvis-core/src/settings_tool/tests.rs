@@ -89,7 +89,8 @@ fn the_sensitive_settings_need_a_card_and_no_other_does() {
             "autoPauseMs",
             "shortcutStop",
             "memory",
-            "autoUpdateCheck"
+            "autoUpdateCheck",
+            "updateChannel"
         ]
     );
     assert_eq!(
@@ -160,6 +161,7 @@ fn a_value_is_read_by_the_settings_own_type() {
     let undone = with_core(&chosen, "/voices/fr", &Value::Null).unwrap();
     assert_eq!(undone.voices, CoreSettings::default().voices);
     ok("quietHours", json!({ "startMin": 1320, "endMin": 420 }));
+    ok("updateChannel", json!("beta"));
 
     for (key, value) in [
         ("wakeWord", json!("false")),
@@ -167,6 +169,7 @@ fn a_value_is_read_by_the_settings_own_type() {
         ("autoPauseMs", json!(-1)),
         ("language", json!("de")),
         ("theme", json!("blue")),
+        ("updateChannel", json!("nightly")),
         ("voiceOutput", Value::Null),
         ("voiceFr", json!(3)),
         (
