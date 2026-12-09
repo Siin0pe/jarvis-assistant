@@ -46,7 +46,7 @@ impl ListenController {
     /// `deadline` came for the timer of `token`: acts if it is still the
     /// one in place. A timer replaced or cleared had its token cancelled,
     /// under the same lock as this check.
-    async fn expire(&self, deadline: Deadline, token: &CancellationToken) {
+    pub(super) async fn expire(&self, deadline: Deadline, token: &CancellationToken) {
         match deadline {
             Deadline::Window => {
                 let mut timers = self.timers.lock();
