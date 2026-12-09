@@ -1,0 +1,21 @@
+[package]
+name = "jarvis-ooxml"
+description = "OOXML packages and Word documents for Jarvis's plugins: the ZIP container, an XML tree, page-aware .docx reading and a new sheet."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+quick-xml = "0.42"
+tempfile.workspace = true
+thiserror.workspace = true
+# The OOXML container: a ZIP of XML parts. Only the compression Office writes
+# (`deflate` via the pure-Rust zlib-rs backend) is built; the crate's defaults
+# would add AES, bzip2, LZMA, Zstandard and xz for nothing.
+zip = { version = "9.9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[lints]
+workspace = true

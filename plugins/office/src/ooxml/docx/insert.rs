@@ -3,7 +3,7 @@
 use super::mark::Mark;
 use super::run::{push_text, run_view, without_change};
 use crate::error::OfficeError;
-use crate::ooxml::xml::{Document as XmlDocument, Element, Node};
+use jarvis_ooxml::xml::{Document as XmlDocument, Element, Node};
 
 /// Adds a paragraph of inserted text at the end of the body, before the
 /// section properties.

@@ -2,7 +2,7 @@
 
 use quick_xml::escape::escape;
 
-use crate::ooxml::xml::Element;
+use jarvis_ooxml::xml::Element;
 
 /// The author Word shows for every change the plugin makes.
 pub(crate) const AUTHOR: &str = "Jarvis";

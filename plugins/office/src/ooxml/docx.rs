@@ -1,7 +1,7 @@
 //! A `.docx` file edited as `OOXML`, without Office.
 //!
 //! The main part, `word/document.xml`, is read into the tree of
-//! [`super::xml`], the plan changes it, and it is written back into the
+//! `jarvis-ooxml`, the plan changes it, and it is written back into the
 //! package. Every change is a tracked change by `Jarvis`: text is deleted in
 //! `w:del` / `w:delText` and added in `w:ins`, and formatting is changed
 //! through `w:rPrChange`, so the user can accept or reject each one in Word.
@@ -16,19 +16,18 @@ mod run;
 mod tests;
 
 use std::cell::RefCell;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use tokio_util::sync::CancellationToken;
 
 use self::mark::Mark;
-use super::package::Package;
-use super::xml::{self, Document as XmlDocument, Element, Node};
 use crate::edit::{Document, EditPlan, apply_plan};
 use crate::error::OfficeError;
 use crate::format::Format;
+use jarvis_ooxml::package::Package;
+use jarvis_ooxml::xml::{Document as XmlDocument, Element, Node};
 
-/// The part that holds a Word document's text.
-const WORD_PART: &str = "word/document.xml";
+pub(crate) use jarvis_ooxml::docx::WORD_PART;
 
 /// The whole text of a closed Word document.
 ///
@@ -40,9 +39,7 @@ const WORD_PART: &str = "word/document.xml";
 /// [`OfficeError::Document`] when it is not a Word package or its XML cannot
 /// be read.
 pub(crate) fn read(path: &str) -> Result<String, OfficeError> {
-    let path = document_path(path)?;
-    let document = load(&path)?;
-    Ok(text_of(&document))
+    Ok(jarvis_ooxml::docx::read(path)?)
 }
 
 /// Applies `plan` to a closed Word document, as tracked changes.
@@ -68,8 +65,8 @@ fn edit_at(
     cancel: &CancellationToken,
     date: &str,
 ) -> Result<Vec<String>, OfficeError> {
-    let path = document_path(path)?;
-    let document = load(&path)?;
+    let path = jarvis_ooxml::docx::document_path(path)?;
+    let document = jarvis_ooxml::docx::load(&path)?;
     let next_id = max_id(document.root().ok_or_else(no_body)?).saturating_add(1);
     let server = DocxDocument {
         state: RefCell::new(State {
@@ -88,46 +85,6 @@ fn edit_at(
     })?;
     Package::new(path).replace_part(WORD_PART, &bytes)?;
     Ok(report)
-}
-
-/// The file's canonical path, checked to be a `.docx` file.
-fn document_path(path: &str) -> Result<PathBuf, OfficeError> {
-    let canonical = std::fs::canonicalize(path).map_err(|source| OfficeError::Path {
-        path: path.to_owned(),
-        source,
-    })?;
-    let metadata = std::fs::metadata(&canonical).map_err(|source| OfficeError::Io {
-        path: display(&canonical),
-        source,
-    })?;
-    if !metadata.is_file() {
-        return Err(OfficeError::Invalid(format!("{path:?} is not a file")));
-    }
-    let extension = canonical.extension().and_then(std::ffi::OsStr::to_str);
-    if !extension.is_some_and(|extension| extension.eq_ignore_ascii_case("docx")) {
-        return Err(OfficeError::Invalid(format!(
-            "{path:?} is not a .docx file"
-        )));
-    }
-    Ok(canonical)
-}
-
-/// Reads and parses the main part of a Word package.
-fn load(path: &Path) -> Result<XmlDocument, OfficeError> {
-    let package = Package::new(path.to_path_buf());
-    let bytes = package.read_part(WORD_PART)?;
-    let document = xml::parse(&bytes).map_err(|error| OfficeError::Document {
-        path: display(path),
-        reason: error.to_string(),
-    })?;
-    let root = document.root().ok_or_else(no_body)?;
-    if root.name != "w:document" || root.child("w:body").is_none() {
-        return Err(OfficeError::Document {
-            path: display(path),
-            reason: "word/document.xml is not a Word document body".to_owned(),
-        });
-    }
-    Ok(document)
 }
 
 /// A closed document being changed, behind the trait the plan is written for.
@@ -175,38 +132,6 @@ impl Document for DocxDocument {
             Err(OfficeError::NotFound(find.to_owned()))
         } else {
             Ok(changed)
-        }
-    }
-}
-
-/// The whole visible text: deleted text and field codes left out, a line break
-/// after each paragraph.
-fn text_of(document: &XmlDocument) -> String {
-    let mut text = String::new();
-    if let Some(root) = document.root() {
-        collect_text(root, &mut text);
-    }
-    let end = text.trim_end_matches('\n').len();
-    text.truncate(end);
-    text
-}
-
-fn collect_text(element: &Element, text: &mut String) {
-    for child in &element.children {
-        let Node::Element(child) = child else {
-            continue;
-        };
-        match child.name.as_str() {
-            "w:del" | "w:instrText" => {}
-            "w:t" => text.push_str(&child.text()),
-            "w:tab" => text.push('\t'),
-            "w:br" | "w:cr" => text.push('\n'),
-            "w:noBreakHyphen" => text.push('-'),
-            "w:p" => {
-                collect_text(child, text);
-                text.push('\n');
-            }
-            _ => collect_text(child, text),
         }
     }
 }

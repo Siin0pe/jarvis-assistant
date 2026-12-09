@@ -6,7 +6,7 @@ use super::mark::Mark;
 use super::run::{occurrences_of, push_deleted, push_inserted, push_run, run_view, without_change};
 use crate::error::OfficeError;
 use crate::format::Format;
-use crate::ooxml::xml::{Element, Node};
+use jarvis_ooxml::xml::{Element, Node};
 
 /// Replaces every occurrence of `find` in every paragraph, returning how many
 /// occurrences were changed.

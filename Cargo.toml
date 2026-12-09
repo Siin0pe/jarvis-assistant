@@ -8,12 +8,14 @@ members = [
     "crates/jarvis-model",
     "crates/jarvis-process",
     "crates/jarvis-plugins",
+    "crates/jarvis-ooxml",
     "plugins/echo",
     "plugins/screen",
     "plugins/files",
     "plugins/websearch",
     "plugins/office",
     "plugins/reminders",
+    "plugins/study",
     "plugins/writing",
     "crates/jarvis-models",
     "crates/jarvis-cli",
@@ -40,6 +42,7 @@ jarvis-core = { path = "crates/jarvis-core" }
 jarvis-model = { path = "crates/jarvis-model" }
 jarvis-process = { path = "crates/jarvis-process" }
 jarvis-plugins = { path = "crates/jarvis-plugins" }
+jarvis-ooxml = { path = "crates/jarvis-ooxml" }
 jarvis-echo = { path = "plugins/echo" }
 # Without its downloads: a member that needs them adds `features = ["download"]`.
 jarvis-models = { path = "crates/jarvis-models", default-features = false }
