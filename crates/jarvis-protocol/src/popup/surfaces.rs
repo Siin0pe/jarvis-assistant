@@ -181,7 +181,7 @@ pub enum PopupActionRole {
     OpenFile,
     /// « Ouvrir dans la messagerie ».
     OpenInMail,
-    /// « Voir dans Word », Excel or PowerPoint.
+    /// « Voir dans Word », Excel or `PowerPoint`.
     OpenInOffice,
 }
 
@@ -264,7 +264,7 @@ pub enum OfficeApp {
     Word,
     /// Excel.
     Excel,
-    /// PowerPoint.
+    /// `PowerPoint`.
     Powerpoint,
 }
 

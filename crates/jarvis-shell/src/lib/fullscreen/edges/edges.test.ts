@@ -126,6 +126,7 @@ function plugin(id: string, name: string, permissions: PluginPermission[], widge
           events: [],
           commands: [],
         })),
+        popups: [],
       },
       interface: null,
       settings: [],

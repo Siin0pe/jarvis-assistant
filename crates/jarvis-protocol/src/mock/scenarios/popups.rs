@@ -257,7 +257,7 @@ pub fn popup_mail_template() -> Vec<EventEnvelope> {
     )
 }
 
-/// `OfficeChanges`: a slide added to a PowerPoint presentation, with its
+/// `OfficeChanges`: a slide added to a `PowerPoint` presentation, with its
 /// render and its check.
 #[must_use]
 pub fn popup_office_changes() -> Vec<EventEnvelope> {
