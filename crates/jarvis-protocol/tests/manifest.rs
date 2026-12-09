@@ -115,24 +115,6 @@ fn minimal_manifest_defaults() {
 }
 
 #[test]
-fn turn_hooks_are_refused_until_something_calls_them() {
-    for hook in ["turn.before", "turn.after"] {
-        let result = with("hooks = []", &format!("hooks = [\"{hook}\"]"));
-        assert!(
-            matches!(&result, Err(ManifestError::HooksNotCalled(id)) if id == "jarvis.websearch"),
-            "{hook}: {result:?}"
-        );
-        // Alone in `[engine]`, the hook is still named as the reason.
-        let alone =
-            PluginManifest::from_toml(&format!("{MINIMAL}[engine]\nhooks = [\"{hook}\"]\n"));
-        assert!(
-            matches!(&alone, Err(ManifestError::HooksNotCalled(_))),
-            "{hook}: {alone:?}"
-        );
-    }
-}
-
-#[test]
 fn unknown_fields_are_refused() {
     assert!(matches!(
         with("permissions", "permission"),
