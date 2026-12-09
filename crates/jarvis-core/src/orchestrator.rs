@@ -24,6 +24,7 @@ use crate::settings_tool::ShortcutKeys;
 mod assistant_memory;
 mod assistant_plugins;
 mod assistant_settings;
+mod between;
 mod commands;
 mod config;
 mod confirmation;

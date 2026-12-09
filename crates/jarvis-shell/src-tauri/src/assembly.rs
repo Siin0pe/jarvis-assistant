@@ -7,7 +7,8 @@
 //! program, a model profile with its files, and the system time zone.
 //! Installed in the background: the models of `models.lock` the
 //! application needs ([`ModelInstaller`], JAR-37), whose progress shows as
-//! `models.state`. Optional: the voice ([`VoiceServiceClient`], JAR-110),
+//! `models.state`, and the updates of Jarvis ([`UpdateManager`], JAR-36),
+//! shown as `update.state`. Optional: the voice ([`VoiceServiceClient`], JAR-110),
 //! started in the background, whose failure shows as `voice.health` and leaves typed
 //! requests working; the build's plugins ([`PluginHost`], JAR-175), a
 //! broken one refused with a notice; and, off until a feature needs them,
@@ -22,12 +23,13 @@ use anyhow::{Context, bail};
 use jarvis_core::{
     Clock, EventBus, Memory, ModelInstaller, Orchestrator, OrchestratorConfig, OrchestratorPorts,
     PermissionGate, PluginHost, ProfileManager, Profiles, SessionManager, StatusBoard, Telemetry,
-    ToolRegistry,
+    ToolRegistry, UpdateManager,
 };
 use jarvis_model::{LaunchSpec, Launcher, LlamaServerConfig, LlamaServerManager};
 use jarvis_protocol::{
     Command, CommandOutcome, CoreSettings, CoreStatus, Engine, ModelServer, ModelStore,
-    PermissionSettings, PluginStore, ProfileStore, SettingsStore, ValidationMode, VoiceLink,
+    PermissionSettings, PluginStore, ProfileStore, SettingsStore, Updater, ValidationMode,
+    VoiceLink,
 };
 use jarvis_storage::{
     Config, ConfigPermissions, ConfigStore, DataDir, HistoryStore, MemoryBank, load_permissions,
@@ -41,9 +43,11 @@ use crate::routing::try_route;
 use crate::system_paths::{SystemPaths, default_protected_folders};
 use engine::agent_loop;
 use plugins::plugin_host;
+use updates::update_manager;
 
 mod engine;
 mod plugins;
+mod updates;
 
 /// Environment variable naming the llama-server program, for a development
 /// build: a release ships it next to Jarvis, as a Tauri sidecar (spec §6.8).
@@ -97,6 +101,8 @@ pub struct Jarvis {
     telemetry: Telemetry,
     /// The models' installation (`models.download`, `models.pause`).
     models: ModelInstaller,
+    /// The updates of Jarvis (`update.check`, `update.install`).
+    updates: UpdateManager,
     /// The build's plugins (`plugin.list`, `enable`, `disable`).
     plugins: PluginHost,
 }
@@ -115,7 +121,8 @@ impl Jarvis {
     /// `voice` ([`SystemVoice`](jarvis_voice::SystemVoice) on
     /// `<data>/models/`); the models it needs are installed through
     /// `models` ([`ModelsFolder`](jarvis_models::ModelsFolder) on
-    /// `<data>/models/`), and the plugins read from `plugins`. Nothing runs
+    /// `<data>/models/`), the plugins read from `plugins`, and the updates
+    /// asked of `updater`. Nothing runs
     /// yet: [`start`] starts the installation, the plugins, the voice and the
     /// model.
     ///
@@ -132,6 +139,7 @@ impl Jarvis {
         voice: Arc<dyn VoiceParts>,
         models: Arc<dyn ModelStore>,
         plugins: &PluginSources,
+        updater: Arc<dyn Updater>,
     ) -> anyhow::Result<Self> {
         data.create().context("data folder: cannot create it")?;
         let config_file = data.config_file();
@@ -224,6 +232,7 @@ impl Jarvis {
         );
         let telemetry = telemetry(&bus, &orchestrator, &voice);
         let models = ModelInstaller::new(bus.clone(), models);
+        let updates = update_manager(data, &bus, updater, &orchestrator, &sessions, &memory);
         Ok(Self {
             orchestrator,
             settings,
@@ -239,6 +248,7 @@ impl Jarvis {
             status,
             telemetry,
             models,
+            updates,
             plugins,
         })
     }
@@ -286,7 +296,8 @@ impl Jarvis {
     /// `status` and `notice.dismiss`, then the orchestrator's commands (the
     /// settings, the microphones and the theme among them, JAR-149), then
     /// the permission gate's (`permission.*`), then `hud.visibility`, then
-    /// `models.download` and `models.pause`, then `plugin.list`, `enable` and
+    /// `models.download` and `models.pause`, then `update.check` and
+    /// `update.install`, then `plugin.list`, `enable` and
     /// `disable`; otherwise gives it back, for the shell's own services (the
     /// shortcuts, JAR-138).
     ///
@@ -301,6 +312,7 @@ impl Jarvis {
                 &self.permissions,
                 &self.telemetry,
                 &self.models,
+                &self.updates,
                 &self.plugins,
             ],
             command,
@@ -340,6 +352,8 @@ impl Jarvis {
         // Returns at once: each plugin starts on its own task.
         self.plugins.start();
         self.models.start().await;
+        // Checks now and every 6 hours, on its own task (JAR-36).
+        self.updates.start();
         let (_voice, model) = tokio::join!(self.voice.start(&self.settings), self.profiles.start());
         model.context("model server")
     }
@@ -363,6 +377,8 @@ impl Jarvis {
         if let Err(err) = server {
             tracing::warn!(error = %err, "model server did not stop cleanly");
         }
+        // Last: on Windows the installer takes over and ends Jarvis.
+        self.updates.install_on_exit().await;
     }
 }
 

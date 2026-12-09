@@ -21,6 +21,7 @@ mod shortcuts;
 mod start_failure;
 mod system_paths;
 mod tray;
+mod updates;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -40,6 +41,7 @@ pub use feed::{CoreState, FeedSink, Feeds, SinkClosed, Snapshots};
 pub use presence::HudPresence;
 pub use shortcuts::ShortcutService;
 pub use start_failure::show_start_failure;
+pub use updates::{NoUpdater, TauriUpdater};
 
 /// The Tauri application with the HUD's Tauri commands and its event
 /// feeds, `feeds`, before any setup: [`run`] adds Jarvis's, and a
@@ -155,6 +157,8 @@ pub fn run() -> anyhow::Result<i32> {
     let voice = system_voice(&data, resources.as_deref());
     let plugins = system_plugins(resources)?;
 
+    // Bound to the application once Tauri is built (`setup`).
+    let updater = Arc::new(updates::TauriUpdater::new());
     let jarvis = Arc::new(
         Jarvis::assemble(
             &data,
@@ -166,6 +170,7 @@ pub fn run() -> anyhow::Result<i32> {
                 data.models_dir(),
             )),
             &plugins,
+            Arc::clone(&updater) as _,
         )
         .inspect_err(|err| tracing::error!(error = %format!("{err:#}"), "jarvis cannot start"))?,
     );
@@ -178,6 +183,11 @@ pub fn run() -> anyhow::Result<i32> {
     let starting = Arc::clone(&jarvis);
     let app = builder(Feeds::new(jarvis.bus().clone(), Arc::clone(&jarvis) as _))
         .setup(move |app| {
+            // With the update key a release injects; without it, no plugin
+            // and `update.state` says `unavailable` (JAR-36, ADR-0066).
+            if let Err(err) = updater.bind(app.handle()) {
+                tracing::warn!(error = %err, "the updater could not start");
+            }
             hud_windows::place_orb(app.handle());
             // `tauri.conf.json` fills the screen elsewhere (`hud_windows`).
             #[cfg(target_os = "macos")]

@@ -23,7 +23,7 @@ use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Event, EventEnvelope, Lang, ModelHealth, TurnStatus,
     VoiceHealth,
 };
-use jarvis_shell_lib::{Jarvis, PluginSources};
+use jarvis_shell_lib::{Jarvis, NoUpdater, PluginSources};
 use jarvis_voice::{ListeningParts, SharedSensitivity, SpeechParts, VoiceParts, VoiceStartError};
 use llama::{FakeLlama, Setup, setup};
 use tokio::sync::broadcast::Receiver;
@@ -67,6 +67,7 @@ fn assemble(setup: &Setup) -> anyhow::Result<Jarvis> {
         Arc::new(NoVoiceModels),
         Arc::new(MockModelStore::installed()),
         &PluginSources::none(),
+        Arc::new(NoUpdater),
     )
 }
 

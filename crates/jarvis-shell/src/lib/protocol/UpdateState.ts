@@ -40,4 +40,8 @@ notes: string, } | { "phase": "failed",
 /**
  * What went wrong.
  */
+reason: string, } | { "phase": "unavailable", 
+/**
+ * Why, in a sentence.
+ */
 reason: string, };

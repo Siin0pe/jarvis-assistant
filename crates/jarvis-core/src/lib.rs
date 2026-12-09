@@ -40,6 +40,7 @@ mod settings_tool;
 mod status;
 mod telemetry;
 mod ui_show;
+mod update;
 
 pub use agent::{
     AgentLoop, ENGINE_EVENTS_KEPT, PlanFacts, PlanGate, RegisteredTool, Reviewed, ToolExecutor,
@@ -69,3 +70,7 @@ pub use sessions::SessionManager;
 pub use settings_tool::{SettingsLink, ShortcutKeys};
 pub use status::StatusBoard;
 pub use telemetry::{TELEMETRY_TICK, Telemetry};
+pub use update::{
+    AutoCheck, BeforeExit, CHECK_EVERY, PROGRESS_TICK as UPDATE_PROGRESS_TICK, Turns,
+    UpdateManager, UpdatePorts,
+};

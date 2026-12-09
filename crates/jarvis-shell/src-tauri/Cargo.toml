@@ -53,7 +53,13 @@ tauri-plugin-opener = "2.7.3"
 # `tauri-plugin-autostart`, used directly because the plugin cannot keep the
 # Windows entry to the current user. 0.6.1 or later quotes the program's path.
 auto-launch = "0.6.1"
+# The update of Jarvis (JAR-36, ADR-0066): reads `latest.json` from the
+# GitHub Releases and installs the signed package. Registered only when the
+# build has an update key, which the release workflow injects (JAR-35).
+tauri-plugin-updater = "2.14.1"
 parking_lot.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync"] }
 # The HUD's event feeds are cancelled by their owner (JAR-137).
 tokio-util.workspace = true
@@ -67,8 +73,6 @@ jarvis-protocol = { workspace = true, features = ["mock"] }
 # The recette of the whole voice chain on files (JAR-139): WAV clips, and
 # the word error rate as the recognizer bench counts it.
 jarvis-bench.workspace = true
-serde.workspace = true
-serde_json.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["full"] }
 # The chain's logs in the recette, filtered by `RUST_LOG` (JAR-139).

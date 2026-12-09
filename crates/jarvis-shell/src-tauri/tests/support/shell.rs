@@ -16,7 +16,7 @@ use std::time::Duration;
 
 use jarvis_protocol::mock::MockModelStore;
 use jarvis_protocol::{Event, EventEnvelope, Lang, ModelHealth};
-use jarvis_shell_lib::{Jarvis, PluginSources};
+use jarvis_shell_lib::{Jarvis, NoUpdater, PluginSources};
 use jarvis_storage::DataDir;
 use jarvis_voice::{ListeningParts, SharedSensitivity, SpeechParts, VoiceParts, VoiceStartError};
 use tokio::sync::broadcast::Receiver;
@@ -105,6 +105,7 @@ pub(crate) fn assemble_plugins(
         Arc::new(NoVoiceModels),
         Arc::new(MockModelStore::installed()),
         plugins,
+        Arc::new(NoUpdater),
     )
 }
 
