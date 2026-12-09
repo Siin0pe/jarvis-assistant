@@ -157,8 +157,7 @@ pub fn run() -> anyhow::Result<i32> {
     let voice = system_voice(&data, resources.as_deref());
     let plugins = system_plugins(resources)?;
 
-    // Bound to the application once Tauri is built (`setup`).
-    let updater = Arc::new(updates::TauriUpdater::new());
+    let updater = Arc::new(TauriUpdater::new());
     let jarvis = Arc::new(
         Jarvis::assemble(
             &data,
@@ -263,10 +262,11 @@ pub fn run() -> anyhow::Result<i32> {
     Ok(code)
 }
 
-/// Gives the updater the application. With the update key a release injects
+/// Gives the updater the application, which exists only once Tauri is built.
+/// With the update key a release injects
 /// the plugin is registered; without it there is none and `update.state` says
 /// `unavailable` (JAR-36, ADR-0066).
-fn bind_updater(updater: &updates::TauriUpdater, app: &tauri::AppHandle) {
+fn bind_updater(updater: &TauriUpdater, app: &tauri::AppHandle) {
     if let Err(err) = updater.bind(app) {
         tracing::warn!(error = %err, "the updater could not start");
     }
