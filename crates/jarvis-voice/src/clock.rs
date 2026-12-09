@@ -117,7 +117,9 @@ impl Clock for SystemClock {
                 return;
             }
             let seen = *generation;
-            self.waker.changed.wait_for(&mut generation, deadline - now);
+            self.waker
+                .changed
+                .wait_for(&mut generation, deadline.saturating_sub(now));
             if *generation != seen {
                 return;
             }
@@ -303,14 +305,14 @@ impl Clock for SteppedClock {
         self.changed.notify_all();
         loop {
             let outcome = self.changed.wait_for(&mut inner, self.hang_timeout);
-            let woken = match inner.workers.get(&thread).map(|worker| &worker.state) {
-                // The step that woke us moved the clock to our deadline, or
-                // `wake` cut the sleep short to re-check a condition.
-                Some(State::Running) => true,
-                // The guard was dropped: the thread is done with the clock.
-                Some(State::Done) => true,
-                _ => false,
-            };
+            // `Running`: the step that woke us moved the clock to our
+            // deadline, or `wake` cut the sleep short to re-check a
+            // condition. `Done`: the guard was dropped, the thread is done
+            // with the clock.
+            let woken = matches!(
+                inner.workers.get(&thread).map(|worker| &worker.state),
+                Some(State::Running | State::Done)
+            );
             if woken {
                 return;
             }
