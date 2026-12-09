@@ -2,7 +2,7 @@
 //! `w:t`, `w:br` or `w:tab` children.
 
 use super::mark::Mark;
-use crate::ooxml::xml::{Element, Node};
+use jarvis_ooxml::xml::{Element, Node};
 
 /// The runs the plugin reads and rebuilds: an optional `w:rPr` and text only.
 pub(super) struct Run {

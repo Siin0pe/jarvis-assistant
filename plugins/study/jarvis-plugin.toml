@@ -1,0 +1,21 @@
+# Jarvis's study plugin (JAR-33, EF-23, spec §6.4.5): reads course PDF, Word
+# and PowerPoint files page by page and writes the revision sheet the model
+# composed, as a Word `.docx`. It reads the course files it is given and writes
+# one new file, asked on a card; `paths` declares every path argument, so the
+# permission gate canonicalizes it and applies the protected folders.
+[plugin]
+id = "jarvis.study"
+name = "Révisions"
+description = "Lit des cours PDF, Word et PowerPoint avec leurs pages sources et écrit une fiche de révision Word."
+version = "0.1.0"
+api = "1"
+# The user turns it on: it reads course files and writes a sheet.
+defaultEnabled = false
+permissions = ["files"]
+
+[engine]
+mcp = [{ name = "study", bin = "jarvis-study" }]
+tools = [
+  { name = "study.read_course", label = { en = "Read a course", fr = "Lire un cours" }, readOnly = true, untrustedOutput = true, paths = ["/path"], summary = "Lire le cours {/path}" },
+  { name = "study.write_sheet", label = { en = "Write a revision sheet", fr = "Écrire une fiche de révision" }, confirm = "edit_document", paths = ["/path"], summary = "Écrire la fiche {/path}" },
+]

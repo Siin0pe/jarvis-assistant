@@ -77,3 +77,14 @@ pub(crate) enum OfficeError {
         source: Box<OfficeError>,
     },
 }
+
+impl From<jarvis_ooxml::Error> for OfficeError {
+    fn from(error: jarvis_ooxml::Error) -> Self {
+        match error {
+            jarvis_ooxml::Error::Path { path, source } => Self::Path { path, source },
+            jarvis_ooxml::Error::Io { path, source } => Self::Io { path, source },
+            jarvis_ooxml::Error::Document { path, reason } => Self::Document { path, reason },
+            jarvis_ooxml::Error::Invalid(message) => Self::Invalid(message),
+        }
+    }
+}

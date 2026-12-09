@@ -49,4 +49,8 @@ The spec's default is the Outlook calendar through COM, else CalDAV or `.ics` fi
 
 ## JAR-33 and JAR-34 · jarvis.study
 
-- 🧪 PDF text extraction crate, and page images for diagrams sent to the vision model: not researched yet.
+- ✅ [`sillstone-pdf`](https://docs.rs/sillstone-pdf) 0.4.1: page by page (`Document::open`, `pages`, `page_text`), Apache-2.0, MSRV 1.85, and no registry dependency but its own `sillstone-digest` and `sillstone-inflate` (Apache-2.0). It refuses an encrypted PDF and a page whose font or filter it cannot decode instead of guessing.
+- ❌ `pdf-extract` 0.12.1 would extract more layouts, but its `postscript` 0.14 says `Apache-2.0/MIT` and its `euclid` 0.20 `MIT / Apache-2.0`, neither a valid SPDX expression: `cargo deny` refuses them, and no exception may be added without the human's agreement.
+- ❌ `pdf_oxide` 0.3.78 is large and requires `chrono`, whose advisory the repository avoids.
+- 🧪 Page images for diagrams sent to the vision model: not built; `study.read_course` returns text only.
+- Word `.docx` and PowerPoint `.pptx` are read as OOXML through `jarvis-ooxml` (the office plugin's package and XML tree, moved to a crate in JAR-33).

@@ -28,10 +28,11 @@ crates/
   jarvis-models/      model manifest (models.lock) and checked model downloads
   jarvis-process/     child processes that die with Jarvis, with their whole tree
   jarvis-plugins/     starts a plugin's MCP server and talks to it (rmcp)
+  jarvis-ooxml/       OOXML packages and Word documents: the ZIP container, an XML tree, page-aware .docx reading and a new sheet
   jarvis-cli/         `jarvis` command-line client (status, ask, pause, stop)
   jarvis-bench/       voice benches: replays audio into an engine, speaks answers, runs the chain at rest, and measures them
   jarvis-shell/       Tauri 2 app and HUD (Svelte 5 + Vite)
-plugins/              built-in plugins; echo/ is the test plugin, never shipped, files/ is jarvis.files, office/ drives Word, PowerPoint and Excel through COM and edits closed .docx files, reminders/ is jarvis.reminders, screen/ looks at the screen, websearch/ searches the Web and reads pages, writing/ rewrites the selected text in any application
+plugins/              built-in plugins; echo/ is the test plugin, never shipped, files/ is jarvis.files, office/ drives Word, PowerPoint and Excel through COM and edits closed .docx files, reminders/ is jarvis.reminders, screen/ looks at the screen, study/ writes revision sheets from course files, websearch/ searches the Web and reads pages, writing/ rewrites the selected text in any application
 scripts/wakeword/     training data for the « Jarvis » wake word (Python, outside the app; no audio in the repository)
 models.lock           model manifest: address, size and SHA-256 of each model file
 docs/                 setup, architecture, decisions, research and the HUD mockups (docs/design/)

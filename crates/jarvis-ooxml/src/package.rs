@@ -8,7 +8,7 @@
 //! part is never read past [`MAX_PART_BYTES`] decompressed: a small archive
 //! can inflate to gigabytes.
 
-use std::fs::{File, Permissions};
+use std::fs::File;
 use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
 
@@ -17,22 +17,22 @@ use zip::result::ZipError;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
-use crate::error::OfficeError;
+use crate::error::Error;
 
 /// The most a part may hold once decompressed. A Word body of hundreds of
 /// pages is a few megabytes of XML.
-pub(crate) const MAX_PART_BYTES: u64 = 64 * 1024 * 1024;
+pub const MAX_PART_BYTES: u64 = 64 * 1024 * 1024;
 
 /// One document package on disk.
 #[derive(Debug, Clone)]
-pub(crate) struct Package {
+pub struct Package {
     path: PathBuf,
 }
 
 impl Package {
     /// The package at `path`, which the caller has already canonicalized.
     #[must_use]
-    pub(crate) fn new(path: PathBuf) -> Self {
+    pub fn new(path: PathBuf) -> Self {
         Self { path }
     }
 
@@ -40,11 +40,11 @@ impl Package {
     ///
     /// # Errors
     ///
-    /// [`OfficeError::Io`] when the file cannot be read, and
-    /// [`OfficeError::Document`] when it is not a `ZIP` archive or has no such
+    /// [`Error::Io`] when the file cannot be read, and
+    /// [`Error::Document`] when it is not a `ZIP` archive or has no such
     /// part.
-    pub(crate) fn read_part(&self, part: &str) -> Result<Vec<u8>, OfficeError> {
-        let file = File::open(&self.path).map_err(|source| OfficeError::Io {
+    pub fn read_part(&self, part: &str) -> Result<Vec<u8>, Error> {
+        let file = File::open(&self.path).map_err(|source| Error::Io {
             path: display(&self.path),
             source,
         })?;
@@ -53,7 +53,7 @@ impl Package {
         let mut entry = archive
             .by_name(part)
             .map_err(|source| not_a_package(&self.path, part, source))?;
-        let too_big = || OfficeError::Document {
+        let too_big = || Error::Document {
             path: display(&self.path),
             reason: format!("{part} holds more than {} MiB", MAX_PART_BYTES >> 20),
         };
@@ -66,7 +66,7 @@ impl Package {
             .by_ref()
             .take(MAX_PART_BYTES + 1)
             .read_to_end(&mut bytes)
-            .map_err(|source| OfficeError::Io {
+            .map_err(|source| Error::Io {
                 path: display(&self.path),
                 source,
             })?;
@@ -81,21 +81,21 @@ impl Package {
     ///
     /// # Errors
     ///
-    /// [`OfficeError::Io`] when the file cannot be read or replaced, and
-    /// [`OfficeError::Document`] when it is not a `ZIP` archive, has no such
+    /// [`Error::Io`] when the file cannot be read or replaced, and
+    /// [`Error::Document`] when it is not a `ZIP` archive, has no such
     /// part, or cannot be written back.
-    pub(crate) fn replace_part(&self, part: &str, bytes: &[u8]) -> Result<(), OfficeError> {
-        let folder = self.path.parent().ok_or_else(|| OfficeError::Document {
+    pub fn replace_part(&self, part: &str, bytes: &[u8]) -> Result<(), Error> {
+        let folder = self.path.parent().ok_or_else(|| Error::Document {
             path: display(&self.path),
             reason: "the file has no folder to write in".to_owned(),
         })?;
-        let file = File::open(&self.path).map_err(|source| OfficeError::Io {
+        let file = File::open(&self.path).map_err(|source| Error::Io {
             path: display(&self.path),
             source,
         })?;
         let permissions = file
             .metadata()
-            .map_err(|source| OfficeError::Io {
+            .map_err(|source| Error::Io {
                 path: display(&self.path),
                 source,
             })?
@@ -103,7 +103,7 @@ impl Package {
         // A rename replaces a read-only file on Unix: the user's mark is
         // read as a refusal.
         if permissions.readonly() {
-            return Err(OfficeError::Document {
+            return Err(Error::Document {
                 path: display(&self.path),
                 reason: "the file is read-only".to_owned(),
             });
@@ -111,9 +111,9 @@ impl Package {
         let mut archive =
             ZipArchive::new(file).map_err(|source| not_a_package(&self.path, part, source))?;
         let mut temporary = tempfile::Builder::new()
-            .prefix(".jarvis-office-")
+            .prefix(".jarvis-ooxml-")
             .tempfile_in(folder)
-            .map_err(|source| OfficeError::Io {
+            .map_err(|source| Error::Io {
                 path: display(&self.path),
                 source,
             })?;
@@ -130,7 +130,7 @@ impl Package {
                     .into_owned();
                 if name == part {
                     if entry.is_dir() {
-                        return Err(OfficeError::Document {
+                        return Err(Error::Document {
                             path: display(&self.path),
                             reason: format!("{part} is a folder, not a part"),
                         });
@@ -149,7 +149,7 @@ impl Package {
                             SimpleFileOptions::default().compression_method(method),
                         )
                         .map_err(|source| not_a_package(&self.path, part, source))?;
-                    writer.write_all(bytes).map_err(|source| OfficeError::Io {
+                    writer.write_all(bytes).map_err(|source| Error::Io {
                         path: display(&self.path),
                         source,
                     })?;
@@ -160,7 +160,7 @@ impl Package {
                 }
             }
             if !found {
-                return Err(OfficeError::Document {
+                return Err(Error::Document {
                     path: display(&self.path),
                     reason: format!("the package has no {part}"),
                 });
@@ -172,37 +172,103 @@ impl Package {
         // The source archive still holds the file open; Windows refuses to
         // replace an open file, so it goes before the rename.
         drop(archive);
-        self.commit(temporary, permissions, folder)
-    }
-
-    /// Puts the new archive in the place of the file: its permission bits, a
-    /// sync, a rename, then a sync of the folder.
-    fn commit(
-        &self,
-        temporary: NamedTempFile,
-        permissions: Permissions,
-        folder: &Path,
-    ) -> Result<(), OfficeError> {
         temporary
             .as_file()
             .set_permissions(permissions)
-            .map_err(|source| OfficeError::Io {
+            .map_err(|source| Error::Io {
                 path: display(&self.path),
                 source,
             })?;
-        temporary
-            .as_file()
-            .sync_all()
-            .map_err(|source| OfficeError::Io {
+        self.commit(temporary, folder)
+    }
+
+    /// Writes a new package at this path with `parts`, replacing the file if
+    /// it exists. Every part is deflated, as Office writes them; an existing
+    /// file keeps its permission bits.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Io`] when the file cannot be written, and
+    /// [`Error::Document`] when the path is a folder, the file is read-only,
+    /// or the archive cannot be written.
+    pub fn write(&self, parts: &[(&str, &[u8])]) -> Result<(), Error> {
+        let folder = self.path.parent().ok_or_else(|| Error::Document {
+            path: display(&self.path),
+            reason: "the file has no folder to write in".to_owned(),
+        })?;
+        let permissions = match std::fs::metadata(&self.path) {
+            Ok(metadata) => {
+                if metadata.is_dir() {
+                    return Err(Error::Document {
+                        path: display(&self.path),
+                        reason: "the path is a folder".to_owned(),
+                    });
+                }
+                if metadata.permissions().readonly() {
+                    return Err(Error::Document {
+                        path: display(&self.path),
+                        reason: "the file is read-only".to_owned(),
+                    });
+                }
+                Some(metadata.permissions())
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+            Err(source) => {
+                return Err(Error::Io {
+                    path: display(&self.path),
+                    source,
+                });
+            }
+        };
+        let mut temporary = tempfile::Builder::new()
+            .prefix(".jarvis-ooxml-")
+            .tempfile_in(folder)
+            .map_err(|source| Error::Io {
                 path: display(&self.path),
                 source,
             })?;
-        temporary
-            .persist(&self.path)
-            .map_err(|error| OfficeError::Io {
-                path: display(&self.path),
-                source: error.error,
-            })?;
+        {
+            let mut writer = ZipWriter::new(temporary.as_file_mut());
+            for &(name, bytes) in parts {
+                writer
+                    .start_file(
+                        name,
+                        SimpleFileOptions::default()
+                            .compression_method(CompressionMethod::Deflated),
+                    )
+                    .map_err(|source| not_a_package(&self.path, name, source))?;
+                writer.write_all(bytes).map_err(|source| Error::Io {
+                    path: display(&self.path),
+                    source,
+                })?;
+            }
+            writer
+                .finish()
+                .map_err(|source| not_a_package(&self.path, "the package", source))?;
+        }
+        if let Some(permissions) = permissions {
+            temporary
+                .as_file()
+                .set_permissions(permissions)
+                .map_err(|source| Error::Io {
+                    path: display(&self.path),
+                    source,
+                })?;
+        }
+        self.commit(temporary, folder)
+    }
+
+    /// Puts the new archive in the place of the file: a sync, a rename, then a
+    /// sync of the folder.
+    fn commit(&self, temporary: NamedTempFile, folder: &Path) -> Result<(), Error> {
+        temporary.as_file().sync_all().map_err(|source| Error::Io {
+            path: display(&self.path),
+            source,
+        })?;
+        temporary.persist(&self.path).map_err(|error| Error::Io {
+            path: display(&self.path),
+            source: error.error,
+        })?;
         // The rename itself reaches the disk once its folder is synced. The
         // file is replaced already: a folder that cannot be synced (Windows
         // has no such call) is no reason to report a failure.
@@ -220,12 +286,12 @@ fn display(path: &Path) -> String {
 }
 
 /// A `ZIP` reader's refusal, read as the package's fault, not the caller's.
-fn not_a_package(path: &Path, part: &str, source: ZipError) -> OfficeError {
+fn not_a_package(path: &Path, part: &str, source: ZipError) -> Error {
     let reason = match source {
         ZipError::FileNotFound => format!("the package has no {part}"),
         other => format!("the package could not be read: {other}"),
     };
-    OfficeError::Document {
+    Error::Document {
         path: display(path),
         reason,
     }

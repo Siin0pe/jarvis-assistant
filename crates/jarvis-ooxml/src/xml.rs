@@ -14,7 +14,7 @@ use quick_xml::events::{
 
 /// Why an XML part could not be read or written.
 #[derive(Debug, thiserror::Error)]
-pub(crate) enum XmlError {
+pub enum XmlError {
     /// The part is not UTF-8, as `OOXML` requires.
     #[error("the XML is not UTF-8")]
     Utf8,
@@ -37,7 +37,7 @@ pub(crate) enum XmlError {
 
 /// One node of an XML part.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) enum Node {
+pub enum Node {
     /// An element and its children.
     Element(Element),
     /// Character data, with its entities already resolved.
@@ -56,19 +56,19 @@ pub(crate) enum Node {
 
 /// An element: its qualified name, its attributes in order, and its children.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Element {
+pub struct Element {
     /// The qualified name, for example `w:p`.
-    pub(crate) name: String,
+    pub name: String,
     /// Its attributes, names and raw (still escaped) values, in order.
-    pub(crate) attrs: Vec<(String, String)>,
+    pub attrs: Vec<(String, String)>,
     /// Its children, in document order.
-    pub(crate) children: Vec<Node>,
+    pub children: Vec<Node>,
 }
 
 impl Element {
     /// An element with no attribute and no child.
     #[must_use]
-    pub(crate) fn new(name: &str) -> Self {
+    pub fn new(name: &str) -> Self {
         Self {
             name: name.to_owned(),
             attrs: Vec::new(),
@@ -78,7 +78,7 @@ impl Element {
 
     /// One attribute's raw value.
     #[must_use]
-    pub(crate) fn attr(&self, name: &str) -> Option<&str> {
+    pub fn attr(&self, name: &str) -> Option<&str> {
         self.attrs
             .iter()
             .find(|(key, _)| key.as_str() == name)
@@ -87,7 +87,7 @@ impl Element {
 
     /// Sets an attribute, replacing it in place or appending it. The value is
     /// written as given: escape what comes from the model or the document.
-    pub(crate) fn set_attr(&mut self, name: &str, value: &str) {
+    pub fn set_attr(&mut self, name: &str, value: &str) {
         if let Some((_key, slot)) = self.attrs.iter_mut().find(|(key, _)| key.as_str() == name) {
             value.clone_into(slot);
         } else {
@@ -97,7 +97,7 @@ impl Element {
 
     /// The first direct child with this name.
     #[must_use]
-    pub(crate) fn child(&self, name: &str) -> Option<&Self> {
+    pub fn child(&self, name: &str) -> Option<&Self> {
         self.children.iter().find_map(|child| match child {
             Node::Element(element) if element.name == name => Some(element),
             _ => None,
@@ -105,7 +105,7 @@ impl Element {
     }
 
     /// The first direct child with this name, to change it.
-    pub(crate) fn child_mut(&mut self, name: &str) -> Option<&mut Self> {
+    pub fn child_mut(&mut self, name: &str) -> Option<&mut Self> {
         self.children.iter_mut().find_map(|child| match child {
             Node::Element(element) if element.name == name => Some(element),
             _ => None,
@@ -114,7 +114,7 @@ impl Element {
 
     /// The character data held directly by this element.
     #[must_use]
-    pub(crate) fn text(&self) -> String {
+    pub fn text(&self) -> String {
         let mut text = String::new();
         for child in &self.children {
             match child {
@@ -126,22 +126,22 @@ impl Element {
     }
 
     /// Adds an element child.
-    pub(crate) fn push(&mut self, element: Self) {
+    pub fn push(&mut self, element: Self) {
         self.children.push(Node::Element(element));
     }
 }
 
 /// An XML part: its declaration, its root and whatever sits around them.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Document {
+pub struct Document {
     /// The top-level nodes, in document order.
-    pub(crate) nodes: Vec<Node>,
+    pub nodes: Vec<Node>,
 }
 
 impl Document {
     /// The root element, where the document's content lives.
     #[must_use]
-    pub(crate) fn root(&self) -> Option<&Element> {
+    pub fn root(&self) -> Option<&Element> {
         self.nodes.iter().find_map(|node| match node {
             Node::Element(element) => Some(element),
             _ => None,
@@ -149,7 +149,7 @@ impl Document {
     }
 
     /// The root element, to change it.
-    pub(crate) fn root_mut(&mut self) -> Option<&mut Element> {
+    pub fn root_mut(&mut self) -> Option<&mut Element> {
         self.nodes.iter_mut().find_map(|node| match node {
             Node::Element(element) => Some(element),
             _ => None,
@@ -161,7 +161,7 @@ impl Document {
     /// # Errors
     ///
     /// [`XmlError::Write`] when the writer refuses the tree.
-    pub(crate) fn to_bytes(&self) -> Result<Vec<u8>, XmlError> {
+    pub fn to_bytes(&self) -> Result<Vec<u8>, XmlError> {
         let mut writer = Writer::new(Vec::new());
         for node in &self.nodes {
             write_node(&mut writer, node)?;
@@ -178,7 +178,7 @@ impl Document {
 /// parser refuses it, [`XmlError::Entity`] for an undefined entity, and
 /// [`XmlError::NoRoot`] / [`XmlError::Unbalanced`] when the document is not
 /// one element tree.
-pub(crate) fn parse(bytes: &[u8]) -> Result<Document, XmlError> {
+pub fn parse(bytes: &[u8]) -> Result<Document, XmlError> {
     let text = std::str::from_utf8(bytes).map_err(|_invalid_utf8| XmlError::Utf8)?;
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let mut reader = Reader::from_str(text);

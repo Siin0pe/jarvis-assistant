@@ -6,7 +6,7 @@ use quick_xml::escape::escape;
 use super::mark::Mark;
 use crate::error::OfficeError;
 use crate::format::Format;
-use crate::ooxml::xml::{Element, Node};
+use jarvis_ooxml::xml::{Element, Node};
 
 /// The order of the children of `w:rPr` in the schema, so a property the
 /// plugin adds sits where Word expects it.

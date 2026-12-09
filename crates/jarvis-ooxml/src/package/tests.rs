@@ -1,14 +1,28 @@
 //! The package on small archives the tests build.
 
 use std::fs;
+use std::io::Write as _;
 
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipWriter};
 
 use super::*;
-use crate::ooxml::fixture;
+use crate::fixture;
 
 const PART: &str = "word/document.xml";
+
+#[test]
+fn a_new_package_is_written_and_read_back() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = dir.path().join("new.docx");
+    Package::new(path.clone())
+        .write(&[
+            ("[Content_Types].xml", b"<Types/>".as_slice()),
+            (PART, b"<w:document/>".as_slice()),
+        ])
+        .expect("the package is written");
+    assert_eq!(fixture::part(&path, PART), b"<w:document/>");
+}
 
 #[test]
 fn a_part_is_replaced_and_the_others_are_kept_verbatim() {
@@ -35,7 +49,7 @@ fn a_package_without_the_part_is_left_as_it_was() {
     let error = Package::new(path.clone())
         .replace_part("word/other.xml", b"<x/>")
         .expect_err("no such part");
-    assert!(matches!(error, OfficeError::Document { .. }), "{error:?}");
+    assert!(matches!(error, Error::Document { .. }), "{error:?}");
     assert_eq!(fs::read(&path).expect("the file reads"), before);
     assert_eq!(
         fs::read_dir(dir.path()).expect("the folder reads").count(),
@@ -62,7 +76,7 @@ fn a_part_that_inflates_past_the_limit_is_refused() {
         .read_part(PART)
         .expect_err("past the limit");
     assert!(
-        matches!(&error, OfficeError::Document { reason, .. } if reason.contains("more than")),
+        matches!(&error, Error::Document { reason, .. } if reason.contains("more than")),
         "{error:?}"
     );
 }
@@ -83,7 +97,7 @@ fn a_read_only_file_is_not_replaced() {
         .replace_part(PART, b"<changed/>")
         .expect_err("a read-only file");
     assert!(
-        matches!(&error, OfficeError::Document { reason, .. } if reason.contains("read-only")),
+        matches!(&error, Error::Document { reason, .. } if reason.contains("read-only")),
         "{error:?}"
     );
     assert_eq!(fs::read(&path).expect("the file reads"), before);
