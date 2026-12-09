@@ -1,9 +1,8 @@
 # A manual clock for the voice and its benches
 
 JAR-129, checked on 2026-12-09. Stage 1: what exists, what a manual clock
-must do here, and the prototype that proves it. The decision is an ADR
-proposal (number 0068, Proposed), drafted with this change; it does not
-live in `docs/decisions/` yet.
+must do here, and the prototype that proves it. The decision is
+[ADR-0068](../decisions/ADR-0068-stepped-clock.md), Proposed.
 
 ## What the tests need
 
@@ -89,13 +88,13 @@ One wait does not fit a clock as it stands: `listening.rs` blocks in
 clock can only wake on time, so stage 2 replaces it with `try_recv` then a
 clock sleep, and gives the clock a way to re-check a condition when a
 command arrives (a `wake` that shortens the current sleep without moving
-time). The ADR proposal records this as an open point.
+time). The ADR records this as an open point.
 
 Tests that check real-time behaviour stay real and move to a separate
 job: the 100 ms stop budget (`speaker_stop.rs`, `speaker.rs`), the paced
 device's real rendering, and the real-model benches. They are run on the
 reference machine or in a job that does not block the merge, as the ADR
-proposal describes.
+describes.
 
 ## References
 
