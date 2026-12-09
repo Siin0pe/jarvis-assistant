@@ -1,6 +1,8 @@
 //! The `jarvis` CLI against a fake core in this process: one [`PipeFrame`]
 //! per line over a duplex stream, exactly as the shell serves it.
 
+#![expect(clippy::expect_used, reason = "test support outside #[test] functions")]
+
 use std::time::Duration;
 
 use jarvis_cli::{Session, commands};
