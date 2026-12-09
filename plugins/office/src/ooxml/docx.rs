@@ -61,7 +61,7 @@ pub(crate) fn edit(
     edit_at(path, plan, cancel, &jiff::Timestamp::now().to_string())
 }
 
-/// [`edit`] with the date every revision carries, for a test to know.
+/// [`edit()`] with the date every revision carries, for a test to know.
 fn edit_at(
     path: &str,
     plan: &EditPlan,
