@@ -8,6 +8,7 @@
 
 use std::mem::ManuallyDrop;
 
+use windows::Win32::Foundation::VARIANT_BOOL;
 use windows::Win32::System::Com::{
     DISPATCH_FLAGS, DISPATCH_METHOD, DISPATCH_PROPERTYGET, DISPATCH_PROPERTYPUT, DISPPARAMS,
     IDispatch,
@@ -185,8 +186,8 @@ impl Value {
             vt: VT_BSTR,
             ..VARIANT_0_0::default()
         };
-        // SAFETY: the union is written with the type its tag names.
-        unsafe { inner.Anonymous.bstrVal = ManuallyDrop::new(BSTR::from(text)) };
+        // The union is written with the type its tag names.
+        inner.Anonymous.bstrVal = ManuallyDrop::new(BSTR::from(text));
         Self::wrap(inner)
     }
 
@@ -196,8 +197,8 @@ impl Value {
             vt: VT_BOOL,
             ..VARIANT_0_0::default()
         };
-        // SAFETY: the union is written with the type its tag names.
-        unsafe { inner.Anonymous.boolVal = VARIANT_BOOL::from(on) };
+        // The union is written with the type its tag names.
+        inner.Anonymous.boolVal = VARIANT_BOOL::from(on);
         Self::wrap(inner)
     }
 
@@ -207,8 +208,8 @@ impl Value {
             vt: VT_I4,
             ..VARIANT_0_0::default()
         };
-        // SAFETY: the union is written with the type its tag names.
-        unsafe { inner.Anonymous.lVal = value };
+        // The union is written with the type its tag names.
+        inner.Anonymous.lVal = value;
         Self::wrap(inner)
     }
 
@@ -218,16 +219,16 @@ impl Value {
             vt: VT_R8,
             ..VARIANT_0_0::default()
         };
-        // SAFETY: the union is written with the type its tag names.
-        unsafe { inner.Anonymous.dblVal = value };
+        // The union is written with the type its tag names.
+        inner.Anonymous.dblVal = value;
         Self::wrap(inner)
     }
 
     /// Wraps a filled variant in the owned value.
     fn wrap(inner: VARIANT_0_0) -> Self {
         let mut variant = VARIANT::default();
-        // SAFETY: `inner` is a complete variant, moved into the union.
-        unsafe { variant.Anonymous.Anonymous = ManuallyDrop::new(inner) };
+        // `inner` is a complete variant, moved into the union.
+        variant.Anonymous.Anonymous = ManuallyDrop::new(inner);
         Self(variant)
     }
 
@@ -263,6 +264,7 @@ impl Value {
         match self.variant_type() {
             // SAFETY: the tag says the union holds the value read.
             VT_BOOL => Ok(unsafe { self.0.Anonymous.Anonymous.Anonymous.boolVal }.as_bool()),
+            // SAFETY: the tag says the union holds a long.
             VT_I4 => Ok(unsafe { self.0.Anonymous.Anonymous.Anonymous.lVal } != 0),
             _ => Err(self.wrong_type()),
         }
@@ -277,9 +279,11 @@ impl Value {
         match self.variant_type() {
             // SAFETY: the tag says the union holds the value read.
             VT_I4 => Ok(unsafe { self.0.Anonymous.Anonymous.Anonymous.lVal }),
+            // SAFETY: the tag says the union holds a short.
             VT_I2 => Ok(i32::from(unsafe {
                 self.0.Anonymous.Anonymous.Anonymous.iVal
             })),
+            // SAFETY: the tag says the union holds a 64-bit integer.
             VT_I8 => i32::try_from(unsafe { self.0.Anonymous.Anonymous.Anonymous.llVal }).map_err(
                 |_out_of_range| {
                     OfficeError::Word("Word returned a number that is too large".to_owned())

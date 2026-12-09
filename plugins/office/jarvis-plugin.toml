@@ -15,9 +15,9 @@ permissions = ["office"]
 [engine]
 mcp = [{ name = "office", bin = "jarvis-office" }]
 tools = [
-  { name = "office.list_open", readOnly = true, untrustedOutput = true, summary = "Lister les documents Word ouverts" },
-  { name = "docx.read", readOnly = true, untrustedOutput = true, summary = "Lire {/document}" },
+  { name = "office.list_open", label = { en = "List the open Word documents", fr = "Lister les documents Word ouverts" }, readOnly = true, untrustedOutput = true, summary = "Lister les documents Word ouverts" },
+  { name = "docx.read", label = { en = "Read a Word document", fr = "Lire un document Word" }, readOnly = true, untrustedOutput = true, summary = "Lire {/document}" },
   # A write comes with a card in the default `sensitive` level too: a model
   # must not rewrite a document without the user's « oui » (JAR-26).
-  { name = "docx.edit", confirm = "edit_document", summary = "Modifier {/document}" },
+  { name = "docx.edit", label = { en = "Edit a Word document", fr = "Modifier un document Word" }, confirm = "edit_document", summary = "Modifier {/document}" },
 ]

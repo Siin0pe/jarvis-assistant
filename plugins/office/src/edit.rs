@@ -235,7 +235,8 @@ mod tests {
         )
         .expect("the plan applies");
         assert_eq!(report.len(), 2);
-        let calls: Vec<&str> = document.calls.borrow().iter().map(String::as_str).collect();
+        let log = document.calls.borrow();
+        let calls: Vec<&str> = log.iter().map(String::as_str).collect();
         assert_eq!(
             calls,
             [

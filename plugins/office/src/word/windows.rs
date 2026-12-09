@@ -33,6 +33,10 @@ const WD_REPLACE_ALL: i32 = 2;
 /// `wdFindStop` in Word's object model.
 const WD_FIND_STOP: i32 = 0;
 
+/// `wdCollapseEnd`: a found range collapsed to its end, where the next search
+/// starts.
+const WD_COLLAPSE_END: i32 = 0;
+
 /// At most how many occurrences one format change touches: a `Find` that
 /// keeps returning the same match would otherwise loop forever.
 const FORMAT_LIMIT: usize = 1_000;
@@ -164,7 +168,13 @@ fn is_document(selector: &Selector, document: &Dispatch) -> Result<bool, OfficeE
             if full.is_empty() {
                 return Ok(false);
             }
-            Ok(same_path(&canonical(path)?, &canonical(&full)?))
+            // A document never saved is named `Document1`, a path that
+            // does not exist: it is not the one asked for, and not an error
+            // that would hide the documents after it.
+            let Ok(opened) = canonical(&full) else {
+                return Ok(false);
+            };
+            Ok(same_path(&canonical(path)?, &opened))
         }
     }
 }
@@ -263,6 +273,9 @@ impl Document for WordDocument {
         {
             let font = content.get("Font")?.object()?;
             apply_format(&font, format)?;
+            // `Find` redefines the range to the match it found: left as it
+            // is, the next search stays inside it and finds it again.
+            content.call("Collapse", vec![Value::integer(WD_COLLAPSE_END)])?;
             count += 1;
             if count >= FORMAT_LIMIT {
                 break;

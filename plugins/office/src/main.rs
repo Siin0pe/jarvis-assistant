@@ -14,6 +14,13 @@
 //! `PowerPoint`, Excel, closed files (`OOXML` without Office) and the HUD surface
 //! are follow-ups (JAR-27, JAR-28).
 
+// What edits a document is called by the Windows implementation alone: the
+// other systems answer « unavailable » before any of it.
+#![cfg_attr(
+    all(not(windows), not(test)),
+    expect(dead_code, reason = "only the Windows implementation edits a document")
+)]
+
 mod args;
 mod edit;
 mod error;
