@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { findCycles, isAllowed, moduleTargets, parseUses, unusedAllowed } from "./check-module-cycles.mjs";
+import { findCycles, graphGap, isAllowed, moduleTargets, parseUses, unusedAllowed, versionGap } from "./check-module-cycles.mjs";
 
 const DOT = `
 digraph {
@@ -86,4 +86,28 @@ test("checks the library and every binary, not tests or build scripts", () => {
     { name: "jarvis-bench (bin jarvis-bench)", pkg: "jarvis-bench", select: ["--bin", "jarvis-bench"], root: "jarvis_bench" },
     { name: "jarvis-shell (lib)", pkg: "jarvis-shell", select: ["--lib"], root: "jarvis_shell_lib" },
   ]);
+});
+
+test("a graph with several modules and no uses edge is refused, never read as no cycle", () => {
+  const empty = `
+digraph {
+    "app" [label="crate|app"];
+    "app::a" [label="mod|a"];
+    "app::b" [label="mod|b"];
+}
+`;
+  assert.deepEqual(parseUses(empty), []);
+  assert.match(graphGap(empty, "app"), /no "uses" edge/);
+  assert.equal(graphGap(DOT, "app"), null);
+});
+
+test("text that is not a DOT digraph is refused", () => {
+  assert.match(graphGap("", "app"), /digraph/);
+  assert.match(graphGap("error: cargo modules failed\n", "app"), /digraph/);
+});
+
+test("only the pinned cargo-modules version is trusted", () => {
+  assert.equal(versionGap("cargo-modules 0.28.0"), null);
+  assert.match(versionGap("cargo-modules 0.29.0"), /0\.28\.0/);
+  assert.match(versionGap(""), /0\.28\.0/);
 });

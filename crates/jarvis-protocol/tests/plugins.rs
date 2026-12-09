@@ -1,0 +1,37 @@
+//! Every `plugins/*/jarvis-plugin.toml` of this repository parses and
+//! validates: the example a contributor copies is a valid manifest too
+//! (JAR-249).
+
+#![expect(clippy::expect_used, reason = "test support outside #[test] functions")]
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use jarvis_protocol::PluginManifest;
+
+/// Every plugin manifest of the repository, sorted by path.
+fn manifests() -> Vec<PathBuf> {
+    let plugins = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins");
+    let mut found: Vec<PathBuf> = fs::read_dir(&plugins)
+        .expect("the plugins folder is readable")
+        .map(|entry| entry.expect("a readable plugin folder").path())
+        .map(|folder| folder.join("jarvis-plugin.toml"))
+        .filter(|manifest| manifest.is_file())
+        .collect();
+    found.sort();
+    found
+}
+
+#[test]
+fn every_plugin_manifest_in_the_repository_parses() {
+    let manifests = manifests();
+    assert!(
+        manifests.len() >= 2,
+        "expected the repository's plugins, found {manifests:?}"
+    );
+    for path in manifests {
+        let text = fs::read_to_string(&path).expect("a readable manifest");
+        PluginManifest::from_toml(&text)
+            .unwrap_or_else(|err| panic!("{} is not a valid manifest: {err}", path.display()));
+    }
+}

@@ -3,8 +3,9 @@
 //! zone out of it.
 
 use std::sync::mpsc::{RecvTimeoutError, SyncSender, sync_channel};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
+use tokio_util::sync::CancellationToken;
 use windows_capture::capture::{CaptureControl, Context, GraphicsCaptureApiHandler};
 use windows_capture::frame::Frame as CapturedFrame;
 use windows_capture::graphics_capture_api::InternalCaptureControl;
@@ -21,12 +22,20 @@ use crate::frame::{CaptureError, Frame};
 /// given up.
 const CAPTURE_LIMIT: Duration = Duration::from_secs(30);
 
+/// How often the wait looks at the call's cancel token. Short enough that a
+/// « stop » frees the capture thread and its frame well within the 200 ms a
+/// turn interruption gets (§6.2).
+const CANCEL_POLL: Duration = Duration::from_millis(100);
+
 /// Windows' capturer.
 #[derive(Debug)]
 pub(crate) struct SystemCapturer;
 
 impl Capturer for SystemCapturer {
-    fn capture(&self) -> Result<Frame, CaptureError> {
+    fn capture(&self, cancel: &CancellationToken) -> Result<Frame, CaptureError> {
+        if cancel.is_cancelled() {
+            return Err(CaptureError::Cancelled);
+        }
         let monitor = Monitor::primary().map_err(|err| CaptureError::Capture(err.to_string()))?;
         let (sender, receiver) = sync_channel(1);
         let settings = Settings::new(
@@ -41,28 +50,41 @@ impl Capturer for SystemCapturer {
         );
         let control = OneFrame::start_free_threaded(settings)
             .map_err(|err| CaptureError::Capture(err.to_string()))?;
-        match receiver.recv_timeout(CAPTURE_LIMIT) {
-            Ok(Ok(frame)) => {
-                join(control)?;
-                Ok(frame)
-            }
-            Ok(Err(err)) => {
-                join(control)?;
-                Err(err)
-            }
-            Err(RecvTimeoutError::Timeout) => {
-                control
-                    .stop()
-                    .map_err(|err| CaptureError::Capture(err.to_string()))?;
-                Err(CaptureError::Capture(
-                    "no frame arrived within 30 s".to_owned(),
-                ))
-            }
-            Err(RecvTimeoutError::Disconnected) => {
-                join(control)?;
-                Err(CaptureError::Capture(
-                    "the capture stopped before a frame arrived".to_owned(),
-                ))
+        let deadline = Instant::now() + CAPTURE_LIMIT;
+        loop {
+            let waited = deadline
+                .saturating_duration_since(Instant::now())
+                .min(CANCEL_POLL);
+            match receiver.recv_timeout(waited) {
+                Ok(Ok(frame)) => {
+                    join(control)?;
+                    return Ok(frame);
+                }
+                Ok(Err(err)) => {
+                    join(control)?;
+                    return Err(err);
+                }
+                Err(RecvTimeoutError::Timeout) if cancel.is_cancelled() => {
+                    control
+                        .stop()
+                        .map_err(|err| CaptureError::Capture(err.to_string()))?;
+                    return Err(CaptureError::Cancelled);
+                }
+                Err(RecvTimeoutError::Timeout) if Instant::now() >= deadline => {
+                    control
+                        .stop()
+                        .map_err(|err| CaptureError::Capture(err.to_string()))?;
+                    return Err(CaptureError::Capture(
+                        "no frame arrived within 30 s".to_owned(),
+                    ));
+                }
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => {
+                    join(control)?;
+                    return Err(CaptureError::Capture(
+                        "the capture stopped before a frame arrived".to_owned(),
+                    ));
+                }
             }
         }
     }

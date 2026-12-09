@@ -278,6 +278,10 @@ jobs:
         if: steps.changes.outputs.supplyChain == 'true'
         run: node --test .github/scripts/check-module-cycles.test.mjs
 
+      - name: Test the generated bindings checker
+        if: steps.changes.outputs.supplyChain == 'true'
+        run: node --test .github/scripts/check-generated-bindings.test.mjs
+
       - name: Test the file length checker
         if: steps.changes.outputs.supplyChain == 'true'
         run: node --test .github/scripts/check-file-length.test.mjs
