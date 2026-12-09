@@ -36,3 +36,28 @@ fn always_allow_by_is_a_json_pointer() {
         );
     }
 }
+
+#[test]
+fn a_blank_plugin_name_is_refused() {
+    for blank in ["", "  "] {
+        let result = with("name = \"X\"", &format!("name = \"{blank}\""));
+        assert!(
+            matches!(&result, Err(ManifestError::EmptyLabel(id)) if id == "jarvis.x"),
+            "{blank:?} gave {result:?}"
+        );
+    }
+}
+
+#[test]
+fn a_server_or_widget_name_is_one_slug() {
+    for (field, from) in [("mcp", "name = \"server\""), ("widget", "id = \"panel\"")] {
+        let key = from.split(' ').next().unwrap_or_default();
+        for bad in ["", " ", "a.b"] {
+            let result = with(from, &format!("{key} = \"{bad}\""));
+            assert!(
+                matches!(&result, Err(ManifestError::BadName { field: found, .. }) if *found == field),
+                "{field} {bad:?} gave {result:?}"
+            );
+        }
+    }
+}

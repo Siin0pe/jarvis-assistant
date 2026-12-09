@@ -48,6 +48,10 @@ impl PluginManifest {
         if !is_slug(name) || meta.id.as_str() == CORE_PLUGIN {
             return Err(bad_id());
         }
+        // The only label of the plugin's switch and chip (ENF-07).
+        if meta.name.trim().is_empty() {
+            return Err(ManifestError::EmptyLabel(meta.id.to_string()));
+        }
         // Shown under the name in the settings (EF-11): never a blank line.
         if meta.description.trim().is_empty() {
             return Err(ManifestError::NoDescription(meta.id.to_string()));
@@ -80,6 +84,7 @@ impl PluginManifest {
             unique("mcp", engine.mcp.iter().map(|m| m.name.as_str()))?;
             unique("tool", engine.tools.iter().map(|t| t.name.as_str()))?;
             for server in &engine.mcp {
+                name_check("mcp", &server.name, Dots::Refused)?;
                 name_check("bin", &server.bin, Dots::Refused)?;
             }
             for tool in &engine.tools {
@@ -113,6 +118,7 @@ impl PluginManifest {
         if let Some(front) = &self.front {
             unique("widget", front.widgets.iter().map(|w| w.id.as_str()))?;
             for widget in &front.widgets {
+                name_check("widget", &widget.id, Dots::Refused)?;
                 relative(&widget.entry)?;
                 for event in &widget.events {
                     // `ui.show` has no scope: it is for the HUD only.
