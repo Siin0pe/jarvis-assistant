@@ -13,6 +13,7 @@ import type { ModelHealth } from "../protocol/ModelHealth";
 import type { ModelInstall } from "../protocol/ModelInstall";
 import type { ModelProfileId } from "../protocol/ModelProfileId";
 import type { Notice } from "../protocol/Notice";
+import type { OnboardingState } from "../protocol/OnboardingState";
 import type { PermissionRequest } from "../protocol/PermissionRequest";
 import type { PluginId } from "../protocol/PluginId";
 import type { PluginState } from "../protocol/PluginState";
@@ -215,6 +216,11 @@ export interface HudState {
   shortcuts: ShortcutStatus[] | null;
   /** The models' installation, for the first start screen (JAR-37). */
   models: ModelInstall | null;
+  /**
+   * The first-launch journey (`onboarding.state`, JAR-263); `null` until the
+   * core says where it stands.
+   */
+  onboarding: OnboardingState | null;
 }
 
 /** Whether `turn` is still going: answering, or waiting for the user's card. */
@@ -250,6 +256,7 @@ export function initialState(): HudState {
     view: null,
     shortcuts: null,
     models: null,
+    onboarding: null,
   };
 }
 
@@ -327,7 +334,8 @@ export function apply(state: HudState, envelope: EventEnvelope): void {
     case "update.state":
       state.update = event.state;
       return;
-    case "onboarding.state": // The journey's screens come with its tickets.
+    case "onboarding.state":
+      state.onboarding = event.state;
       return;
     case "voice.output":
       state.voiceOutput = event.enabled;

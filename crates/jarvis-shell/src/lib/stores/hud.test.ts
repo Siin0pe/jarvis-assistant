@@ -1,14 +1,30 @@
 import { describe, expect, it } from "vitest";
 import type { Event } from "../protocol/Event";
 import type { EventEnvelope } from "../protocol/EventEnvelope";
+import type { Feed } from "../protocol/Feed";
+import type { OnboardingState } from "../protocol/OnboardingState";
+import type { OnboardingStep } from "../protocol/OnboardingStep";
 import type { PopupSurface } from "../protocol/PopupSurface";
 import type { PrivacyNote } from "../protocol/PrivacyNote";
 import { apply, HISTORY_MS, initialState, POPUPS_KEPT } from "./hud";
 import { stateAt } from "./replayed";
+import { reload } from "./snapshot";
 
 function envelope(seq: number, event: Event, turnId: string | null = "turn-1"): EventEnvelope {
   return { seq, tsMs: 1_000 + seq, turnId, event };
 }
+
+const STEPS: OnboardingStep[] = [
+  "welcome",
+  "machine",
+  "model",
+  "voice",
+  "microphone",
+  "download",
+  "ready",
+];
+
+const JOURNEY: OnboardingState = { steps: STEPS, step: "voice", open: true, relaunched: false };
 
 describe("replaying a fixture gives the state it is named after", () => {
   it("rest: ready, waiting for « Jarvis »", async () => {
@@ -198,6 +214,13 @@ describe("apply", () => {
     expect(state.turn?.status).toBe("waiting_permission");
   });
 
+  it("keeps where the first-launch journey stands", () => {
+    const state = initialState();
+    expect(state.onboarding).toBeNull();
+    apply(state, envelope(1, { type: "onboarding.state", state: JOURNEY }, null));
+    expect(state.onboarding).toEqual(JOURNEY);
+  });
+
   it("shows a notice sent again once, at its new place", () => {
     const state = initialState();
     const notice = (id: string, text: string): Event => ({
@@ -371,6 +394,19 @@ describe("the popups a plugin shows", () => {
     expect(state.popups).toHaveLength(POPUPS_KEPT);
     expect(state.popups[0]?.id).toBe("popup-2");
     expect(state.popups.at(-1)?.id).toBe(`popup-${POPUPS_KEPT + 1}`);
+  });
+});
+
+describe("the snapshot a HUD starts from", () => {
+  it("carries the first-launch journey, so the window opens on it", () => {
+    const feeds = import.meta.glob<Feed>("../protocol/fixtures/feed/*.json", { import: "default", eager: true });
+    const feed = feeds["../protocol/fixtures/feed/snapshot_mid_turn.json"];
+    if (feed?.kind !== "snapshot") throw new Error("no snapshot fixture");
+    const state = initialState();
+
+    reload(state, { ...feed, status: { ...feed.status, onboarding: JOURNEY } });
+
+    expect(state.onboarding).toEqual(JOURNEY);
   });
 });
 

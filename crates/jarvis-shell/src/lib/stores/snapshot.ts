@@ -13,9 +13,9 @@ import type { Snapshot } from "./source";
 /**
  * Replaces in `state` what the snapshot carries: the listening state, the
  * model, the voice, the profile, the theme, the update, the settings, the
- * version that runs, the shortcuts, the notices, whether Jarvis speaks, and
- * the turn shown (the running one, else the last one of the open
- * conversation). The rest
+ * version that runs, the shortcuts, the notices, whether Jarvis speaks, the
+ * first-launch journey, and the turn shown (the running one, else the last
+ * one of the open conversation). The rest
  * (levels, telemetry, plugins, view) stays as it was until its next event.
  * The events that follow go on from the snapshot's `seq`: the ones it
  * already holds are skipped, and the events lost before it are counted in
@@ -37,6 +37,7 @@ export function reload(state: HudState, snapshot: Snapshot): void {
   state.settings = status.settings;
   state.version = status.version;
   state.shortcuts = status.shortcuts;
+  state.onboarding = status.onboarding;
   state.notices = [...status.notices];
   if (state.speaking.value !== status.speaking) state.speaking = { value: status.speaking, sinceMs: tsMs };
   state.turn = turnShown(session, status.activeTurn, status.pendingRequests, tsMs);

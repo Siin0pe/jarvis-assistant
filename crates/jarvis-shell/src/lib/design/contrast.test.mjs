@@ -107,6 +107,15 @@ for (const [theme, selector] of Object.entries(THEMES)) {
   });
 }
 
+test("the onboarding journey draws both themes from the tokens, never a colour of its own", () => {
+  // Every text color it names is one of `TEXTS`, checked on every surface
+  // above in both themes; a literal here would escape that check.
+  const source = readFileSync(new URL("../screens/Journey.svelte", import.meta.url), "utf8");
+  const style = /<style>([\s\S]*?)<\/style>/.exec(source)?.[1] ?? "";
+  assert.ok(style.includes("var(--color-"), "the journey's style names no color token");
+  assert.doesNotMatch(style, /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|color-mix\(/i);
+});
+
 test("the light theme sets every color the dark one sets", () => {
   const light = new Set(themeColorNames(THEMES.light));
   const missing = themeColorNames(THEMES.dark).filter((name) => !light.has(name));

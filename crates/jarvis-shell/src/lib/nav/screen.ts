@@ -44,10 +44,10 @@ export function section(page: string | null): SettingsSection {
 }
 
 /**
- * The move a `ui.show` of the core asks for on `screen`. The first launch
- * is not left for it: it ends on its own (JAR-158). The full screen asked
- * then (« Ouvrir Jarvis » in the tray, JAR-186) still brings the main
- * window back, on the first launch.
+ * The move a `ui.show` of the core asks for on `screen`. The journey is not
+ * left for it: the core ends it through `onboarding.state` (ADR-0072). The
+ * full screen asked then (« Ouvrir Jarvis » in the tray, JAR-186) still
+ * brings the main window back, on the journey.
  */
 export function fromView(screen: Screen, view: HudView): Move {
   if (screen.name === "onboarding") {
@@ -70,19 +70,19 @@ export function fromView(screen: Screen, view: HudView): Move {
 }
 
 /**
- * The move a key asks for on `screen`. Escape reduces the full screen (the
- * mockup's « Échap pour réduire ») and goes back to it from settings and
- * history; the first launch has no way out but its own end.
+ * The move a key asks for on `screen`. Escape reduces the full screen and the
+ * journey to the orb (the mockup's « Échap pour réduire »), and goes back to
+ * the full screen from settings and history. A reduced journey stays open at
+ * the step it shows: bringing the window back returns to it (JAR-263).
  */
 export function fromKey(screen: Screen, key: string): Move {
   if (key !== "Escape") return { kind: "stay" };
   switch (screen.name) {
     case "fullscreen":
+    case "onboarding":
       return { kind: "reduce" };
     case "settings":
     case "history":
       return { kind: "show", screen: FULLSCREEN };
-    case "onboarding":
-      return { kind: "stay" };
   }
 }

@@ -1,0 +1,237 @@
+// @vitest-environment happy-dom
+// The first-launch journey's frame (JAR-263, ADR-0072): the rail the core
+// sends, Previous and Next, the title each step lands on and the announcement
+// of the move, and the line of the language model's download.
+import { flushSync, mount, unmount } from "svelte";
+import { describe, expect, it } from "vitest";
+import type { Send } from "../bridge/send";
+import type { Command } from "../protocol/Command";
+import type { CommandError } from "../protocol/CommandError";
+import type { CommandOutcome } from "../protocol/CommandOutcome";
+import type { InstallPhase } from "../protocol/InstallPhase";
+import type { ModelInstall } from "../protocol/ModelInstall";
+import type { ModelItem } from "../protocol/ModelItem";
+import type { ModelItemStatus } from "../protocol/ModelItemStatus";
+import type { ModelPart } from "../protocol/ModelPart";
+import type { OnboardingState } from "../protocol/OnboardingState";
+import type { OnboardingStep } from "../protocol/OnboardingStep";
+import { find, render } from "../ui/test/mount";
+import Journey from "./Journey.svelte";
+import JourneyFixture from "./test/JourneyFixture.svelte";
+
+const STEPS: OnboardingStep[] = [
+  "welcome",
+  "machine",
+  "model",
+  "voice",
+  "microphone",
+  "download",
+  "ready",
+];
+
+function journey(step: OnboardingStep, open = true): OnboardingState {
+  return { steps: STEPS, step, open, relaunched: false };
+}
+
+function item(
+  part: ModelPart,
+  status: ModelItemStatus,
+  doneBytes = 0,
+  totalBytes = 100,
+): ModelItem {
+  return { modelId: `${part}-model`, part, lang: null, status, doneBytes, totalBytes };
+}
+
+function install(phase: InstallPhase, items: ModelItem[]): ModelInstall {
+  return {
+    phase,
+    items,
+    doneBytes: items.reduce((sum, one) => sum + one.doneBytes, 0),
+    totalBytes: items.reduce((sum, one) => sum + one.totalBytes, 0),
+    remainingMs: null,
+    error: null,
+  };
+}
+
+/** The language model downloading 7,4 Go of 12,7 Go with its vision part. */
+function downloading(): ModelInstall {
+  return install("running", [
+    item("language", { state: "downloading" }, 7_400_000_000, 11_600_000_000),
+    item("vision", { state: "waiting" }, 0, 1_100_000_000),
+    item("listening", { state: "ready" }, 10, 10),
+    item("voice", { state: "ready" }, 20, 20),
+  ]);
+}
+
+function sink(answer: CommandOutcome = { status: "accepted" }): { sent: Command[]; send: Send } {
+  const sent: Command[] = [];
+  const send: Send = async (command) => {
+    sent.push(command);
+    return answer;
+  };
+  return { sent, send };
+}
+
+function refusal(step: OnboardingStep): CommandOutcome {
+  const error: CommandError = { code: "onboarding_refused", step, reason: "the core's reason" };
+  return { status: "rejected", error };
+}
+
+function button(root: HTMLElement, label: string): HTMLButtonElement {
+  const found = [...root.querySelectorAll("button")].find((one) => one.textContent?.trim() === label);
+  if (!found) throw new Error(`nothing says ${label}`);
+  return found;
+}
+
+async function settled(): Promise<void> {
+  await new Promise((done) => setTimeout(done, 0));
+  flushSync();
+}
+
+describe("the journey's frame", () => {
+  it("draws the rail from the list the core sends, with the current step", () => {
+    const root = render(Journey, { journey: journey("voice") });
+
+    const labels = [...root.querySelectorAll("nav .step")].map((one) => one.textContent?.trim());
+    expect(labels).toEqual([
+      "Bienvenue",
+      "La machine",
+      "Le modèle",
+      "Langue et voix",
+      "Le micro",
+      "Le téléchargement",
+      "Prêt",
+    ]);
+    expect(find(root, '[aria-current="step"]').textContent).toContain("Langue et voix");
+    expect(find(root, "h1").textContent).toBe("Langue et voix");
+    expect(root.textContent).toContain("Choisissez la langue de Jarvis");
+  });
+
+  it("places the focus on the title, and moves it to each new step's title", () => {
+    const target = document.createElement("div");
+    document.body.append(target);
+    const fixture = mount(JourneyFixture, { target, props: { journey: journey("welcome") } });
+    flushSync();
+
+    expect(find(target, "h1").textContent).toBe("Bienvenue");
+    expect(document.activeElement).toBe(find(target, "h1"));
+    expect(find(target, '[role="status"]').textContent).toBe("Étape 1 sur 7 : Bienvenue");
+
+    const shown = fixture as unknown as { show: (next: OnboardingState) => void };
+    shown.show(journey("machine"));
+    flushSync();
+
+    expect(find(target, "h1").textContent).toBe("La machine");
+    expect(document.activeElement).toBe(find(target, "h1"));
+    expect(find(target, '[role="status"]').textContent).toBe("Étape 2 sur 7 : La machine");
+    void unmount(fixture);
+  });
+
+  it("asks the core to go forward or back, one step at a time", async () => {
+    const { sent, send } = sink();
+    const root = render(Journey, { journey: journey("model"), send });
+
+    button(root, "Suivant").click();
+    await settled();
+    button(root, "Précédent").click();
+    await settled();
+
+    expect(sent).toEqual([
+      { type: "onboarding.go", step: "voice" },
+      { type: "onboarding.go", step: "machine" },
+    ]);
+  });
+
+  it("returns to any step already done from the rail", async () => {
+    const { sent, send } = sink();
+    const root = render(Journey, { journey: journey("voice"), send });
+
+    const railButtons = [...root.querySelectorAll("nav button")].map((one) => one.textContent?.trim());
+    expect(railButtons).toEqual(["Bienvenue", "La machine", "Le modèle"]);
+    expect(root.querySelector("nav button")?.textContent).not.toContain("Le micro");
+
+    button(root, "Le modèle").click();
+    await settled();
+    expect(sent).toEqual([{ type: "onboarding.go", step: "model" }]);
+  });
+
+  it("says why the core refused a step", async () => {
+    const { send } = sink(refusal("voice"));
+    const root = render(Journey, { journey: journey("model"), send });
+
+    button(root, "Suivant").click();
+    await settled();
+
+    expect(find(root, '[role="alert"]').textContent).toBe(
+      "Impossible d'aller à « Langue et voix » pour le moment.",
+    );
+  });
+
+  it("waits for the models before leaving the download step", () => {
+    const running = render(Journey, { journey: journey("download"), install: downloading() });
+    expect(button(running, "Suivant").disabled).toBe(true);
+
+    const ready = render(Journey, {
+      journey: journey("download"),
+      install: install("ready", [item("language", { state: "ready" })]),
+    });
+    expect(button(ready, "Suivant").disabled).toBe(false);
+  });
+
+  it("has nothing after the last step, nor before the first", () => {
+    const first = render(Journey, { journey: journey("welcome") });
+    expect(button(first, "Précédent").disabled).toBe(true);
+    const last = render(Journey, { journey: journey("ready") });
+    expect(button(last, "Suivant").disabled).toBe(true);
+  });
+
+  it("marks a move in flight, and sends no second one", async () => {
+    const sent: Command[] = [];
+    let release: (outcome: CommandOutcome) => void = () => {};
+    const send: Send = (command) => {
+      sent.push(command);
+      return new Promise((resolve) => (release = resolve));
+    };
+    const root = render(Journey, { journey: journey("welcome"), send });
+
+    button(root, "Suivant").click();
+    flushSync();
+    expect(button(root, "Suivant").getAttribute("aria-disabled")).toBe("true");
+    button(root, "Suivant").click();
+    expect(sent).toHaveLength(1);
+
+    release({ status: "accepted" });
+    await settled();
+    expect(button(root, "Suivant").getAttribute("aria-disabled")).toBe("false");
+  });
+
+  it("carries the language model's line on the steps after the choice, and follows models.state", () => {
+    const voice = render(Journey, { journey: journey("voice"), install: downloading() });
+    const bar = find(voice, '[role="progressbar"]');
+    expect(bar.getAttribute("aria-valuetext")).toBe("7,4 Go sur 12,7 Go");
+    expect(bar.getAttribute("aria-valuenow")).toBe("58");
+    expect(voice.textContent).toContain("Modèle de langage");
+
+    const microphone = render(Journey, { journey: journey("microphone"), install: downloading() });
+    expect(microphone.querySelector('[role="progressbar"]')).not.toBeNull();
+
+    // Before the choice, and on the download step's own screen, no line.
+    expect(render(Journey, { journey: journey("welcome"), install: downloading() }).querySelector('[role="progressbar"]')).toBeNull();
+    expect(render(Journey, { journey: journey("download"), install: downloading() }).querySelector('[role="progressbar"]')).toBeNull();
+
+    const ready = render(Journey, {
+      journey: journey("voice"),
+      install: install("ready", [item("language", { state: "ready" })]),
+    });
+    expect(ready.querySelector('[role="progressbar"]')).toBeNull();
+    expect(ready.textContent).toContain("Prêt");
+  });
+
+  it("keeps the progress bar still when the core asks for less motion", () => {
+    const still = render(Journey, { journey: journey("voice"), install: downloading(), reducedMotion: true });
+    expect(find(still, ".fill").classList.contains("still")).toBe(true);
+
+    const moving = render(Journey, { journey: journey("voice"), install: downloading(), reducedMotion: false });
+    expect(find(moving, ".fill").classList.contains("still")).toBe(false);
+  });
+});

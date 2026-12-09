@@ -11,6 +11,7 @@ import DiagnosticDemo from "./DiagnosticDemo.svelte";
 import FullscreenDemo from "./FullscreenDemo.svelte";
 import EdgesDemo from "./EdgesDemo.svelte";
 import HistoryDemo from "./HistoryDemo.svelte";
+import JourneyDemo from "./JourneyDemo.svelte";
 import NavigationDemo from "./NavigationDemo.svelte";
 import MailDemo from "./MailDemo.svelte";
 import OfficeDemo from "./OfficeDemo.svelte";
@@ -101,6 +102,8 @@ export const demoPages: Partial<Record<string, Component>> = {
   history_delete: HistoryDemo,
   // The first launch's model download, on the demo's install stream (JAR-158).
   onboarding: OnboardingDemo,
+  // The first-launch journey's frame, a step at a time (JAR-263).
+  journey: JourneyDemo,
   // The start with the computer: the first launch's question, and its switch
   // in « Fonctions » (JAR-189).
   autostart_question: AutostartDemo,

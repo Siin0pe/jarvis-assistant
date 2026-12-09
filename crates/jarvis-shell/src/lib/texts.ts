@@ -6,6 +6,7 @@ import type { SettingsSection } from "./nav/screen";
 import type { OrbState } from "./orb/state";
 import type { ShortcutAction } from "./protocol/ShortcutAction";
 import type { NoticeLevel } from "./protocol/NoticeLevel";
+import type { OnboardingStep } from "./protocol/OnboardingStep";
 import type { BubbleKey } from "./reduced/bubble";
 import type { PluginPermission } from "./protocol/PluginPermission";
 import type { ProfileKind } from "./protocol/ProfileKind";
@@ -15,6 +16,9 @@ import type { ValidationMode } from "./protocol/ValidationMode";
 import type { DiffLineKind } from "./popups/file/change";
 import type { LookMode } from "./popups/screen/look";
 import type { PrivacyNote } from "./protocol/PrivacyNote";
+
+/** A command the core never received (the bridge is down). */
+const UNREACHABLE = "Jarvis ne répond pas : rien n'a changé.";
 
 /** Small counts said in words (« Il manque deux informations »), from 0. */
 const numberWords = ["zéro", "une", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix"];
@@ -226,7 +230,7 @@ export const texts = {
     continue: "Continuer",
     light: "Installer plutôt le modèle léger",
     /** A command the core never received (the bridge is down). */
-    unreachable: "Jarvis ne répond pas : rien n'a changé.",
+    unreachable: UNREACHABLE,
     /** The models folder could not be read (a `failed` installation). */
     installFailed: (reason: string) => `L'installation n'a pas pu être lue : ${reason}`,
     /** One model's download failed. */
@@ -240,6 +244,60 @@ export const texts = {
       voice: "Voix",
       voiceFr: "Voix française",
       voiceEn: "Voix anglaise",
+    },
+  },
+  /**
+   * The first-launch journey's frame (JAR-263, ADR-0072): the seven steps'
+   * names, one plain sentence each, and the way through. The core sends the
+   * list and the current step; these are the words it is shown with.
+   */
+  journey: {
+    /** The rail's accessible name. */
+    rail: "Étapes de l'accueil",
+    steps: {
+      welcome: "Bienvenue",
+      machine: "La machine",
+      model: "Le modèle",
+      voice: "Langue et voix",
+      microphone: "Le micro",
+      download: "Le téléchargement",
+      ready: "Prêt",
+    } satisfies Record<OnboardingStep, string>,
+    /** What each step settles, in the second person. */
+    leads: {
+      welcome: "Nous allons préparer Jarvis ensemble, en quelques étapes. Rien n'est choisi à votre place.",
+      machine: "Jarvis regarde la carte graphique de votre ordinateur et sa mémoire vidéo, pour proposer un modèle qui tourne bien.",
+      model: "Choisissez le modèle de langage qui répondra, selon ce que votre machine peut faire.",
+      voice: "Choisissez la langue de Jarvis et écoutez sa voix avant de continuer.",
+      microphone: "Choisissez votre micro et dites « Jarvis » une fois. Vous pouvez passer cette étape.",
+      download: "Jarvis installe le modèle choisi. Vous pouvez fermer Jarvis : il reprendra où il s'est arrêté.",
+      ready: "Tout est en place. Dites « Jarvis » pour lui parler, ou écrivez-lui.",
+    } satisfies Record<OnboardingStep, string>,
+    /** What a screen reader hears when the step changes. */
+    announce: (position: number, total: number, title: string) => `Étape ${position} sur ${total} : ${title}`,
+    previous: "Précédent",
+    next: "Suivant",
+    /**
+     * A move the core refused. Its reason is the core's English; the HUD says
+     * what the user can act on, and names the step asked for.
+     */
+    refused: (step: string) => `Impossible d'aller à « ${step} » pour le moment.`,
+    /** A command the core never received (the bridge is down). */
+    unreachable: UNREACHABLE,
+    /** The discreet line the frame carries during the steps after the choice. */
+    download: {
+      /** The progress bar's accessible name. */
+      label: "Téléchargement du modèle de langage",
+      /** The line's visible name. */
+      name: "Modèle de langage",
+      /** The figure's words, by the state of the download. */
+      ready: "Prêt",
+      paused: "En pause",
+      failed: "Interrompu",
+      waiting: "En attente",
+      running: "En cours",
+      /** « 7,4 Go sur 11,6 Go »; each size already carries its unit. */
+      size: (done: string, total: string) => `${done} sur ${total}`,
     },
   },
   popups: {

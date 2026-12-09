@@ -24,12 +24,12 @@ describe("fromView", () => {
     expect(section("Model")).toBe(DEFAULT_SECTION);
   });
 
-  it("keeps the first launch open", () => {
+  it("keeps the journey open", () => {
     expect(fromView({ name: "onboarding" }, { view: "orb" })).toEqual({ kind: "stay" });
     expect(fromView({ name: "onboarding" }, { view: "history" })).toEqual({ kind: "stay" });
   });
 
-  it("brings the first launch back for the full screen, without leaving it", () => {
+  it("brings the journey back for the full screen, without leaving it", () => {
     expect(fromView({ name: "onboarding" }, { view: "fullscreen" })).toEqual({
       kind: "show",
       screen: { name: "onboarding" },
@@ -53,8 +53,8 @@ describe("fromKey", () => {
     expect(fromKey({ name: "history" }, "Escape")).toEqual({ kind: "show", screen: FULLSCREEN });
   });
 
-  it("keeps the first launch open", () => {
-    expect(fromKey({ name: "onboarding" }, "Escape")).toEqual({ kind: "stay" });
+  it("reduces the journey on Escape, without ending it", () => {
+    expect(fromKey({ name: "onboarding" }, "Escape")).toEqual({ kind: "reduce" });
   });
 
   it("ignores other keys", () => {

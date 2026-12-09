@@ -6,10 +6,9 @@ import { describe, expect, it, vi } from "vitest";
 import App from "../../App.svelte";
 import type { Command } from "../protocol/Command";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
-import type { InstallPhase } from "../protocol/InstallPhase";
-import type { ModelInstall } from "../protocol/ModelInstall";
-import type { ModelItem } from "../protocol/ModelItem";
-import type { ModelItemStatus } from "../protocol/ModelItemStatus";
+import type { Feed } from "../protocol/Feed";
+import type { OnboardingState } from "../protocol/OnboardingState";
+import type { OnboardingStep } from "../protocol/OnboardingStep";
 import { HudStore } from "../stores/hud.svelte";
 import { coreTexts } from "../texts";
 import { find, render } from "../ui/test/mount";
@@ -21,20 +20,18 @@ const refuse = async (command: Command): Promise<CommandOutcome> => ({
   error: { code: "unavailable", command: command.type },
 });
 
-/** An installation of two models, in `phase`. */
-function models(phase: InstallPhase, status: ModelItemStatus): ModelInstall {
-  const items: ModelItem[] = [
-    { modelId: "language", part: "language", lang: null, status, doneBytes: 0, totalBytes: 100 },
-    { modelId: "listening", part: "listening", lang: null, status, doneBytes: 0, totalBytes: 100 },
-  ];
-  return {
-    phase,
-    items,
-    doneBytes: items.reduce((sum, item) => sum + item.doneBytes, 0),
-    totalBytes: items.reduce((sum, item) => sum + item.totalBytes, 0),
-    remainingMs: null,
-    error: null,
-  };
+const STEPS: OnboardingStep[] = [
+  "welcome",
+  "machine",
+  "model",
+  "voice",
+  "microphone",
+  "download",
+  "ready",
+];
+
+function journey(step: OnboardingStep, open: boolean): OnboardingState {
+  return { steps: STEPS, step, open, relaunched: false };
 }
 
 describe("MainWindow outside the demo", () => {
@@ -69,57 +66,69 @@ describe("MainWindow outside the demo", () => {
     expect(reduce).toHaveBeenCalledOnce();
   });
 
-  // The first launch (JAR-158): a model has to be downloaded, so the window
-  // opens the install screen; once every model is ready, « Continuer » goes
-  // to the full screen.
-  it("opens the first launch while a model is missing, and closes it on « Continuer »", () => {
+  // The journey (JAR-263, ADR-0072): the core says whether it is open, and
+  // the window follows. `models.state` no longer opens anything by itself.
+  it("opens the journey when the core says it is open", () => {
     const store = new HudStore({ now: () => 0 });
     const root = render(MainWindow, { store, send: refuse, windows });
     store.receive({
       seq: 1,
       tsMs: 0,
       turnId: null,
-      event: { type: "models.state", install: models("running", { state: "waiting" }) },
+      event: { type: "onboarding.state", state: journey("model", true) },
     });
     flushSync();
-    expect(root.textContent).toContain("Jarvis s'installe");
+    expect(find(root, "h1").textContent).toBe("Le modèle");
+    expect(root.querySelector('nav[aria-label="Étapes de l\'accueil"]')).not.toBeNull();
+  });
+
+  it("opens the journey from the core's first snapshot", () => {
+    const feeds = import.meta.glob<Feed>("../protocol/fixtures/feed/*.json", { import: "default", eager: true });
+    const feed = feeds["../protocol/fixtures/feed/snapshot_mid_turn.json"];
+    if (feed?.kind !== "snapshot") throw new Error("no snapshot fixture");
+    const store = new HudStore({ now: () => 0 });
+    store.reload({ ...feed, status: { ...feed.status, onboarding: journey("voice", true) } });
+
+    const root = render(MainWindow, { store, send: refuse, windows });
+    flushSync();
+
+    expect(find(root, "h1").textContent).toBe("Langue et voix");
+  });
+
+  it("never opens it when the core says the journey is closed", () => {
+    const store = new HudStore({ now: () => 0 });
+    const root = render(MainWindow, { store, send: refuse, windows });
+    store.receive({
+      seq: 1,
+      tsMs: 0,
+      turnId: null,
+      event: { type: "onboarding.state", state: journey("ready", false) },
+    });
+    flushSync();
+    expect(root.querySelector('nav[aria-label="Étapes de l\'accueil"]')).toBeNull();
+    expect(root.querySelector(`section[aria-label="${coreTexts.label}"]`)).not.toBeNull();
+  });
+
+  it("leaves the journey as soon as the core ends it", () => {
+    const store = new HudStore({ now: () => 0 });
+    const root = render(MainWindow, { store, send: refuse, windows });
+    store.receive({
+      seq: 1,
+      tsMs: 0,
+      turnId: null,
+      event: { type: "onboarding.state", state: journey("welcome", true) },
+    });
+    flushSync();
+    expect(find(root, "h1").textContent).toBe("Bienvenue");
 
     store.receive({
       seq: 2,
       tsMs: 0,
       turnId: null,
-      event: { type: "models.state", install: models("ready", { state: "ready" }) },
+      event: { type: "onboarding.state", state: journey("ready", false) },
     });
     flushSync();
-    const next = [...root.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Continuer");
-    expect(next?.disabled).toBe(false);
-    next?.click();
-    flushSync();
     expect(root.querySelector(`section[aria-label="${coreTexts.label}"]`)).not.toBeNull();
-  });
-
-  it("stays on the full screen when every model is already installed", () => {
-    const store = new HudStore({ now: () => 0 });
-    const root = render(MainWindow, { store, send: refuse, windows });
-    store.receive({
-      seq: 1,
-      tsMs: 0,
-      turnId: null,
-      event: { type: "models.state", install: models("ready", { state: "ready" }) },
-    });
-    flushSync();
-    expect(root.textContent).not.toContain("Jarvis s'installe");
-    expect(root.querySelector(`section[aria-label="${coreTexts.label}"]`)).not.toBeNull();
-  });
-
-  it("opens the first launch when the models folder cannot be read", () => {
-    const store = new HudStore({ now: () => 0 });
-    const root = render(MainWindow, { store, send: refuse, windows });
-    const unreadable: ModelInstall = { ...models("failed", { state: "ready" }), items: [], error: "the models folder cannot be read" };
-    store.receive({ seq: 1, tsMs: 0, turnId: null, event: { type: "models.state", install: unreadable } });
-    flushSync();
-    expect(root.textContent).toContain("Jarvis s'installe");
-    expect(root.textContent).toContain("L'installation n'a pas pu être lue");
   });
 });
 

@@ -2,7 +2,9 @@
   // The main window (JAR-136): one of four screens, moved by the user and
   // by the core's `ui.show`; Escape reduces the full screen. Its colors are
   // the theme the core says is in use (JAR-154). The full screen asks, at the
-  // first launch, whether Jarvis starts with the computer (JAR-189).
+  // first launch, whether Jarvis starts with the computer (JAR-189). The
+  // journey opens when the core's `onboarding.state` says so, and only then
+  // (JAR-263, ADR-0072).
   import { type Snippet, untrack } from "svelte";
   import { send as coreSend, type Send } from "../bridge/send";
   import { systemClock, type Clock } from "../clock";
@@ -13,7 +15,7 @@
   import type { HudStore } from "../stores/hud.svelte";
   import Fullscreen from "../screens/Fullscreen.svelte";
   import History from "../screens/History.svelte";
-  import Onboarding from "../screens/Onboarding.svelte";
+  import Journey from "../screens/Journey.svelte";
   import Settings from "../screens/Settings.svelte";
   import AutostartQuestion from "../settings/AutostartQuestion.svelte";
   import { ThemeChoice } from "../settings/theme.svelte";
@@ -71,19 +73,15 @@
     untrack(() => void nav.follow(shown));
   });
 
-  // The first launch (JAR-158): once the core lists a model that is not
-  // ready, or says the models folder cannot be read, the window shows the
-  // install screen, and only once, so « Continuer » and the user's moves
-  // keep the screen they chose. A start whose models are all installed
-  // never leaves the full screen.
-  let firstLaunchOpened = false;
+  // The journey (JAR-263): the core decides whether it is open and on which
+  // step; the window follows `onboarding.state` and nothing else. A journey
+  // the core ended leaves the screen for the full screen. A HUD that heard no
+  // state never opens it, whatever `models.state` says.
   $effect(() => {
-    const install = state.models;
-    if (firstLaunchOpened || install === null) return;
-    const missing = install.phase === "failed" || install.items.some((item) => item.status.state !== "ready");
-    if (!missing) return;
-    firstLaunchOpened = true;
-    nav.open({ name: "onboarding" });
+    const journey = state.onboarding;
+    if (journey === null) return;
+    if (journey.open && nav.screen.name !== "onboarding") nav.open({ name: "onboarding" });
+    if (!journey.open && nav.screen.name === "onboarding") nav.open(FULLSCREEN);
   });
 
   function onkeydown(event: KeyboardEvent): void {
@@ -102,8 +100,15 @@
   <Settings {nav} section={nav.screen.section} hud={state} {send} {theme} {clock} />
 {:else if nav.screen.name === "history"}
   <History {nav} {send} {clock} />
+{:else if state.onboarding !== null}
+  <Journey
+    journey={state.onboarding}
+    install={state.models}
+    {send}
+    reducedMotion={state.settings?.reducedMotion ?? false}
+  />
 {:else}
-  <Onboarding install={state.models} {send} oncontinue={() => nav.open(FULLSCREEN)} />
+  <Fullscreen {nav} {store} {send} {children} />
 {/if}
 
 <!-- A plugin's popup sits over whatever screen is shown (JAR-22). -->

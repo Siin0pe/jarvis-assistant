@@ -1,0 +1,330 @@
+<script lang="ts">
+  // The first-launch journey's frame (JAR-263, ADR-0072): the rail of the
+  // steps the core sends, the current step's title and what it settles,
+  // « Précédent » and « Suivant », and the discreet line of the language
+  // model's download during the steps that follow the choice. It decides
+  // nothing: it sends `onboarding.go` and draws the `onboarding.state` that
+  // follows (ADR-0005). The steps' own controls come with JAR-264 to JAR-269.
+  import { send as coreSend, type Send } from "../bridge/send";
+  import type { ModelInstall } from "../protocol/ModelInstall";
+  import type { OnboardingState } from "../protocol/OnboardingState";
+  import type { OnboardingStep } from "../protocol/OnboardingStep";
+  import { stillMotion } from "../still";
+  import { texts } from "../texts";
+  import Button from "../ui/Button.svelte";
+  import { downloadFigure, languageDownload, mayGoNext, nextStep, previousStep, stepPosition } from "./journey";
+
+  let {
+    journey,
+    install = null,
+    send = coreSend,
+    reducedMotion = false,
+  }: {
+    /** Where the journey stands, as the core last published it. */
+    journey: OnboardingState;
+    /** The models' installation (`models.state`), for the download line. */
+    install?: ModelInstall | null;
+    /** Sends the frame's `onboarding.go`. */
+    send?: Send;
+    /** The core's `reducedMotion` setting; the system's is read too. */
+    reducedMotion?: boolean;
+  } = $props();
+
+  const at = $derived(stepPosition(journey));
+  const before = $derived(previousStep(journey));
+  const after = $derived(nextStep(journey));
+  const canNext = $derived(mayGoNext(journey, install));
+  const download = $derived(languageDownload(install));
+  /** The frame carries the line during the steps after the model is chosen. */
+  const showsDownload = $derived(journey.step === "voice" || journey.step === "microphone");
+  const still = $derived(stillMotion(reducedMotion));
+  const title = $derived(texts.journey.steps[journey.step]);
+  const announcement = $derived(texts.journey.announce(at + 1, journey.steps.length, title));
+
+  /** The title of the current step, focused at each arrival. */
+  let heading = $state<HTMLHeadingElement | null>(null);
+  /** The step whose title already took the focus. */
+  let focused: OnboardingStep | null = null;
+  /** The move asked for and not answered yet; one at a time. */
+  let pending = $state<OnboardingStep | null>(null);
+  /** Why the last move did not work, for the user. */
+  let problem = $state<string | null>(null);
+
+  $effect(() => {
+    const step = journey.step;
+    if (step === focused || heading === null) return;
+    focused = step;
+    heading.focus({ preventScroll: true });
+  });
+
+  async function go(step: OnboardingStep): Promise<void> {
+    if (pending !== null) return;
+    pending = step;
+    problem = null;
+    try {
+      const outcome = await send({ type: "onboarding.go", step });
+      if (outcome.status === "rejected") {
+        problem =
+          outcome.error.code === "onboarding_refused"
+            ? texts.journey.refused(texts.journey.steps[step])
+            : texts.journey.unreachable;
+      }
+    } catch {
+      problem = texts.journey.unreachable;
+    } finally {
+      pending = null;
+    }
+  }
+
+  function previous(): void {
+    if (before !== null) void go(before);
+  }
+
+  function next(): void {
+    if (after !== null && canNext) void go(after);
+  }
+</script>
+
+<main class="journey">
+  <aside class="rail">
+    <nav aria-label={texts.journey.rail}>
+      <ol class="steps">
+        {#each journey.steps as step, index (step)}
+          <li>
+            {#if index < at}
+              <button
+                type="button"
+                class="step done"
+                aria-disabled={pending !== null}
+                onclick={() => void go(step)}
+              >
+                <span class="mark" aria-hidden="true"></span>{texts.journey.steps[step]}
+              </button>
+            {:else}
+              <span
+                class="step"
+                class:current={index === at}
+                aria-current={index === at ? "step" : undefined}
+              >
+                <span class="mark" aria-hidden="true"></span>{texts.journey.steps[step]}
+              </span>
+            {/if}
+          </li>
+        {/each}
+      </ol>
+    </nav>
+
+    {#if showsDownload && download !== null}
+      <div class="download">
+        <p class="download-name">{texts.journey.download.name}</p>
+        {#if download.state !== "ready" && download.share !== null}
+          <div
+            class="track"
+            role="progressbar"
+            aria-label={texts.journey.download.label}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(download.share * 100)}
+            aria-valuetext={downloadFigure(download)}
+          >
+            <div class="fill" class:still style:width={`${download.share * 100}%`}></div>
+          </div>
+        {/if}
+        <p class="figure num">{downloadFigure(download)}</p>
+      </div>
+    {/if}
+  </aside>
+
+  <section class="content" aria-labelledby="journey-title">
+    <h1 id="journey-title" class="text-title" tabindex="-1" bind:this={heading}>{title}</h1>
+    <p class="lead">{texts.journey.leads[journey.step]}</p>
+  </section>
+
+  <footer class="foot">
+    <p class="visually-hidden" role="status">{announcement}</p>
+    {#if problem !== null}
+      <p class="problem" role="alert">{problem}</p>
+    {/if}
+    <div class="actions">
+      <Button onclick={previous} disabled={before === null} aria-disabled={pending !== null}>
+        {texts.journey.previous}
+      </Button>
+      <Button
+        variant="primary"
+        onclick={next}
+        disabled={!canNext}
+        aria-disabled={pending !== null}
+      >
+        {texts.journey.next}
+      </Button>
+    </div>
+  </footer>
+</main>
+
+<style>
+  /* One content plane: the window itself, split by a rail and a rule, with
+     no card and no decoration. Four text sizes: the title, the lead, the
+     steps and buttons, the download's caption. */
+  .journey {
+    height: 100%;
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    box-sizing: border-box;
+    background: var(--color-bg);
+  }
+
+  .rail {
+    grid-row: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-40);
+    padding: var(--space-64) var(--space-40);
+    box-sizing: border-box;
+    border-right: var(--stroke-hairline) solid var(--color-line-faint);
+  }
+
+  .steps {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .step {
+    display: flex;
+    align-items: center;
+    gap: var(--space-12);
+    width: 100%;
+    min-height: var(--target-min);
+    padding: 0;
+    font: inherit;
+    font-size: var(--text-body);
+    line-height: var(--leading-list);
+    color: var(--color-text-muted);
+    text-align: left;
+    background: none;
+    border: 0;
+  }
+
+  .step.current {
+    color: var(--color-text);
+    font-weight: var(--weight-medium);
+  }
+
+  .step.done {
+    color: var(--color-text-soft);
+    cursor: pointer;
+  }
+
+  .step.done:hover {
+    color: var(--color-text);
+  }
+
+  .step.done[aria-disabled="true"] {
+    color: var(--color-text-muted);
+    cursor: not-allowed;
+  }
+
+  .mark {
+    flex: none;
+    width: 7px;
+    height: 7px;
+    box-sizing: border-box;
+    border: var(--stroke-hairline) solid var(--color-line-strong);
+    border-radius: 50%;
+  }
+
+  .step.current .mark {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+  }
+
+  .step.done .mark {
+    border-color: var(--color-accent);
+  }
+
+  .download {
+    margin-top: auto;
+    padding-top: var(--space-24);
+    border-top: var(--stroke-hairline) solid var(--color-line-faint);
+  }
+
+  .download-name {
+    margin: 0;
+    font-size: var(--text-caption);
+    line-height: var(--leading-list);
+    color: var(--color-text-muted);
+  }
+
+  .figure {
+    margin: var(--space-6) 0 0;
+    font-size: var(--text-caption);
+    line-height: var(--leading-list);
+    color: var(--color-text-soft);
+  }
+
+  .track {
+    height: 2px;
+    margin-top: var(--space-10);
+    overflow: hidden;
+    background: var(--color-line-faint);
+  }
+
+  .fill {
+    height: 100%;
+    background: var(--color-accent);
+    transition: width var(--duration-fade) var(--ease-out);
+  }
+
+  /* The core asked for less motion (JAR-246); the system's own preference is
+     base.css's. The bar then steps to its value. */
+  .fill.still {
+    transition: none;
+  }
+
+  .content {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    max-width: 760px;
+    padding: var(--space-72);
+    box-sizing: border-box;
+  }
+
+  h1 {
+    margin: 0;
+  }
+
+  .lead {
+    max-width: 560px;
+    margin: var(--space-16) 0 0;
+    font-size: var(--text-lead);
+    line-height: var(--leading-body);
+    color: var(--color-text-soft);
+  }
+
+  .foot {
+    display: flex;
+    align-items: center;
+    gap: var(--space-16);
+    min-height: calc(var(--target-min) + 2 * var(--space-20));
+    padding: var(--space-20) var(--space-72);
+    box-sizing: border-box;
+    border-top: var(--stroke-hairline) solid var(--color-line-faint);
+  }
+
+  .problem {
+    margin: 0 auto 0 0;
+    font-size: var(--text-small);
+    color: var(--color-danger);
+  }
+
+  .actions {
+    display: flex;
+    gap: var(--space-12);
+    margin-left: auto;
+  }
+</style>

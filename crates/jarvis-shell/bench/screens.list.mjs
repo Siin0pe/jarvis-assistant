@@ -15,6 +15,17 @@ const FULL_BOARD = Object.freeze({ board: "01-plein-ecran.png", x: 0, y: 0, widt
 /** The whole full screen board (`01-plein-ecran.png`). */
 const FULL_SCREEN = { board: "01-plein-ecran.png", x: 0, y: 0, width: 1223, height: 764 };
 
+/** The journey's seven steps, as `OnboardingStep` ids and the rail's words. */
+const JOURNEY_STEPS = Object.freeze([
+  ["welcome", "Bienvenue"],
+  ["machine", "La machine"],
+  ["model", "Le modèle"],
+  ["voice", "Langue et voix"],
+  ["microphone", "Le micro"],
+  ["download", "Le téléchargement"],
+  ["ready", "Prêt"],
+]);
+
 /** @type {import("./list.mjs").Entry[]} */
 export default [
   {
@@ -57,6 +68,27 @@ export default [
     t: 5000,
     tickets: ["JAR-158"],
   },
+  // The first-launch journey's frame (JAR-263): its seven steps, still empty
+  // of controls, in both themes. The line of the language model's download
+  // is carried on « Langue et voix » and « Le micro », from `models.state`.
+  ...JOURNEY_STEPS.flatMap(([step, label]) => [
+    {
+      name: `journey-${step}`,
+      title: `Accueil · ${label} (?demo=journey&step=${step})`,
+      demo: "journey",
+      query: { step },
+      t: 1600,
+      tickets: ["JAR-263"],
+    },
+    {
+      name: `journey-light-${step}`,
+      title: `Accueil · ${label}, en thème clair (?demo=journey&step=${step}&theme=light)`,
+      demo: "journey",
+      query: { step, theme: "light" },
+      t: 1600,
+      tickets: ["JAR-263"],
+    },
+  ]),
   {
     // A trial GIF until the screens exist: the store's state while a whole
     // turn is replayed (the answer arrives word by word).
