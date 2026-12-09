@@ -53,6 +53,15 @@ describe("the answer", () => {
     expect(root.querySelector(".caret")).not.toBeNull();
   });
 
+  it("shows every word at once when the core asks for less motion (JAR-246)", async () => {
+    const { state, clock } = await replay("answer_stream", 1_300 + 2 * 90 + 50);
+    const root = render(Answer, { turn: turnOf(state), clock, reducedMotion: true });
+    const words = [...root.querySelectorAll<HTMLElement>(".word")];
+    expect(words.map((w) => w.textContent)).toEqual(turnOf(state).answer.words.map((w) => w.text));
+    // No word is left fading in.
+    expect(words.every((w) => w.style.opacity === "")).toBe(true);
+  });
+
   it("keeps writing the words still due after the turn ended", async () => {
     // `typed_stop` ends 4.71 s in, while words are still paced 90 ms apart.
     const events = await loadFixture("typed_stop");
@@ -84,6 +93,21 @@ describe("the answer", () => {
     expect(answerText(root)).toMatch(/^La réunion de lundi .* les tests$/);
     expect(find(root, "[role=status]").textContent).toBe("Réponse arrêtée.");
     expect(root.querySelector(".caret")).toBeNull();
+  });
+
+  it("keeps a status region mounted, empty, and fills it when the turn ends (JAR-246)", async () => {
+    const events = await loadFixture("typed_stop");
+    if (events === null) throw new Error("no fixture typed_stop");
+    const state = liveState();
+    const start = events.findIndex((e) => e.event.type === "turn.started");
+    const end = events.findIndex((e) => e.event.type === "turn.ended");
+    for (const e of events.slice(0, start + 1)) apply(state, e);
+    const root = render(Answer, { turn: turnOf(state), clock: { now: () => events[end].tsMs } });
+    // Present and silent while the turn runs, so its text is announced when it comes.
+    expect(find(root, "[role=status]").textContent).toBe("");
+    apply(state, events[end]);
+    flushSync();
+    expect(find(root, "[role=status]").textContent).toBe("Réponse arrêtée.");
   });
 
   it("says why the turn failed", async () => {

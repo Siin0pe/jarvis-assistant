@@ -831,8 +831,8 @@ export const coreTexts = {
   waiting: { title: "Jarvis attend ta réponse", caption: "Dis « oui » ou « non »" },
   /** The core's name for assistive technologies. */
   label: "État de Jarvis",
-  /** Under the core when the system asks for less motion (ENF-07, JAR-180). */
-  stillMotion: "Animations figées : le système demande moins de mouvement",
+  /** Under the core when less motion is asked, by the system or the setting (ENF-07, JAR-180, JAR-246). */
+  stillMotion: "Animations figées : moins de mouvement demandé",
 } as const;
 
 /** The full screen's panels (JAR-144). */

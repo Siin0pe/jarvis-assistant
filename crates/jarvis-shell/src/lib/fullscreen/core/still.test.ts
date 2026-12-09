@@ -17,6 +17,7 @@ const motion = vi.hoisted(() => {
 });
 
 import { HudStore } from "../../stores/hud.svelte";
+import { settings } from "../../stores/test/settings";
 import { coreTexts } from "../../texts";
 import { render } from "../../ui/test/mount";
 import CentralCore from "./CentralCore.svelte";
@@ -32,5 +33,13 @@ describe("CentralCore with less motion", () => {
     motion.reduced = false;
     const root = render(CentralCore, { store: new HudStore({ now: () => 0 }) });
     expect(root.textContent).not.toContain(coreTexts.stillMotion);
+  });
+
+  it("says it is still when the core's setting asks for less motion (JAR-246)", () => {
+    motion.reduced = false;
+    const store = new HudStore({ now: () => 0 });
+    store.state.settings = settings({ reducedMotion: true });
+    const root = render(CentralCore, { store });
+    expect(root.textContent).toContain(coreTexts.stillMotion);
   });
 });

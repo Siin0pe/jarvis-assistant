@@ -10,21 +10,30 @@
   // (`follow.ts`). The model's text is shown as plain text, Markdown marks
   // included: never `{@html}`.
   import { untrack } from "svelte";
-  import { prefersReducedMotion } from "svelte/motion";
   import type { Clock } from "../../clock";
   import type { UserInput } from "../../protocol/UserInput";
   import { isRunning, type TurnView } from "../../stores/hud";
+  import { stillMotion } from "../../still";
   import { texts } from "../../texts";
   import { Follow, atBottom } from "./follow";
   import { FrameTime } from "./frames.svelte";
   import { Reveal, WORD_FADE_MS, opacityAt, shownCount } from "./reveal";
   import { ANSWER_LINES, REQUEST_LINES, answerSize } from "./size";
 
-  let { turn, clock }: { turn: TurnView | null; clock: Clock } = $props();
+  let {
+    turn,
+    clock,
+    reducedMotion = false,
+  }: {
+    turn: TurnView | null;
+    clock: Clock;
+    /** The core's `reducedMotion` setting; the system's preference also counts (ENF-07). */
+    reducedMotion?: boolean;
+  } = $props();
 
   // The clock of a window does not change: read once.
   const frame = new FrameTime(untrack(() => clock));
-  const still = $derived(prefersReducedMotion.current);
+  const still = $derived(stillMotion(reducedMotion));
 
   // A new schedule for each turn: the store makes a new object per turn.
   const reveal = $derived.by(() => {
@@ -163,11 +172,11 @@
           {#each { length: settled }, i}{@render word(i)}{/each}{#each { length: count - settled }, j}{@render word(
               settled + j,
               opacityAt(schedule?.times[settled + j] ?? 0, frame.now),
-            )}{/each}{#if running}<span class="caret" aria-hidden="true">▍</span>{/if}{#if ending !== null}<span
+            )}{/each}{#if running}<span class="caret" aria-hidden="true">▍</span>{/if}<span
               class="ending"
-              class:failed={ending.failed}
-              role="status">{ending.text}</span
-            >{/if}
+              class:failed={ending?.failed ?? false}
+              role="status">{ending?.text ?? ""}</span
+            >
         </p>
       </div>
     {/if}

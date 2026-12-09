@@ -9,6 +9,7 @@ import { loadFixture } from "../demo/fixtures";
 import type { Command } from "../protocol/Command";
 import type { EventEnvelope } from "../protocol/EventEnvelope";
 import { HudStore } from "../stores/hud.svelte";
+import { settings } from "../stores/test/settings";
 import { find, render } from "../ui/test/mount";
 import Approval from "./Approval.svelte";
 
@@ -50,6 +51,15 @@ describe("the approval card", () => {
     expect(find(root, ".folder").textContent).toContain("C:\\Users\\me\\projets\\api");
   });
 
+  it("opens at once when the core asks for less motion (JAR-246)", async () => {
+    const { store, advance } = await replayed("permission_command", 1_000);
+    store.state.settings = settings({ reducedMotion: true });
+    const root = render(Approval, { store, send: sender().send });
+    // 45 ms after the card was asked, its entry would only have begun.
+    advance(1_950);
+    expect(Number(find(root, "[role=dialog]").style.opacity)).toBe(1);
+  });
+
   it("stays open after a click, and closes on the core's decision only", async () => {
     const { store, advance } = await replayed("permission_command", 3_000);
     const { send, sent } = sender();
@@ -57,8 +67,9 @@ describe("the approval card", () => {
     find(root, "button").click();
     await vi.waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toEqual({ type: "permission.decide", planId: "plan-6", decision: "allow_once", rejected: [] });
-    // Taken: the card waits for the decision, its buttons idle.
-    await vi.waitFor(() => expect(find<HTMLButtonElement>(root, "button").disabled).toBe(true));
+    // Taken: the card waits for the decision, its buttons idle but keep the focus.
+    await vi.waitFor(() => expect(find<HTMLButtonElement>(root, "button").getAttribute("aria-disabled")).toBe("true"));
+    expect(find<HTMLButtonElement>(root, "button").disabled).toBe(false);
     expect(root.querySelector("[role=dialog]")).not.toBeNull();
 
     // The stream's `permission.decision` comes 3.2 s after the card.
@@ -108,7 +119,7 @@ describe("the approval card", () => {
     // The full screen does not take the same Escape to reduce itself.
     expect(escape.defaultPrevented).toBe(true);
     // Nor once the answer is on its way, and nothing more is sent.
-    await vi.waitFor(() => expect(find<HTMLButtonElement>(dialog, "button").disabled).toBe(true));
+    await vi.waitFor(() => expect(find<HTMLButtonElement>(dialog, "button").getAttribute("aria-disabled")).toBe("true"));
     const again = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
     dialog.dispatchEvent(again);
     expect(again.defaultPrevented).toBe(true);
@@ -128,12 +139,25 @@ describe("the approval card", () => {
     expect(document.activeElement).toBe(elsewhere);
   });
 
+  it("leaves the focus where the user moved it while the card was open (JAR-246)", async () => {
+    const { store, advance } = await replayed("permission_command", 1_000);
+    const root = render(Approval, { store, send: sender().send });
+    advance(3_000);
+    // The user went to the keyboard entry while the card waited.
+    const elsewhere = document.createElement("button");
+    document.body.append(elsewhere);
+    elsewhere.focus();
+    advance(6_000);
+    expect(root.querySelector("[role=dialog]")).toBeNull();
+    expect(document.activeElement).toBe(elsewhere);
+  });
+
   it("shows why the core did not take the answer, and lets the user answer again", async () => {
     const { store } = await replayed("permission_command", 3_000);
     const send: Send = async () => ({ status: "rejected", error: { code: "unknown_plan", planId: "plan-6" } });
     const root = render(Approval, { store, send });
     find(root, "button").click();
     await vi.waitFor(() => expect(find(root, "[role=alert]").textContent).toContain("unknown_plan"));
-    expect(find<HTMLButtonElement>(root, "button").disabled).toBe(false);
+    expect(find<HTMLButtonElement>(root, "button").getAttribute("aria-disabled")).not.toBe("true");
   });
 });

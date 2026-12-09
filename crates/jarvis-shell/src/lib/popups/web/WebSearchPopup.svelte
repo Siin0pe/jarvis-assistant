@@ -5,7 +5,7 @@
   // forward while the pointer or the focus is on one of them; a citation
   // pressed moves the focus to its source. The data is typed text only
   // (`sources.ts`); nothing here renders HTML.
-  import { prefersReducedMotion } from "svelte/motion";
+  import { stillMotion } from "../../still";
   import { texts } from "../../texts";
   import MiniCore from "../MiniCore.svelte";
   import PopupFrame from "../PopupFrame.svelte";
@@ -23,11 +23,14 @@
     elapsedMs: number;
     /** A source the owner puts forward whatever the pointer does (the demo's timeline). */
     emphasis?: number | null;
+    /** The core's `reducedMotion` setting; the system's preference also counts (ENF-07). */
+    reducedMotion?: boolean;
     onclose: () => void;
   }
 
-  let { data, motion, elapsedMs, emphasis = null, onclose }: Props = $props();
+  let { data, motion, elapsedMs, emphasis = null, reducedMotion = false, onclose }: Props = $props();
   const id = $props.id();
+  const still = $derived(stillMotion(reducedMotion));
 
   let hovered: number | null = $state(null);
   let focused: number | null = $state(null);
@@ -54,7 +57,7 @@
     sources={data.sources}
     {idOf}
     {emphasized}
-    rowMotion={(index) => rowMotion(index, elapsedMs, prefersReducedMotion.current)}
+    rowMotion={(index) => rowMotion(index, elapsedMs, still)}
     {report}
   />
 {/snippet}

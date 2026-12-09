@@ -3,8 +3,8 @@
   // frames a second at most, frozen while hidden, still with less motion.
   // Not a control itself: the reduced window wraps it in its button (JAR-136).
   import { untrack } from "svelte";
-  import { prefersReducedMotion } from "svelte/motion";
   import type { HudStore } from "../stores/hud.svelte";
+  import { stillMotion } from "../still";
   import { texts } from "../texts";
   import { runFrames } from "../fullscreen/core/frames";
   import {
@@ -38,7 +38,8 @@
   } = $props();
 
   const shown = $derived(orbState(store.state));
-  const still = $derived(prefersReducedMotion.current);
+  // The system's preference or the core's setting, whichever asks (ENF-07).
+  const still = $derived(stillMotion(store.state.settings?.reducedMotion));
 
   // The clock's time of the frame drawn; only the frame loop moves it.
   let now = $state(untrack(() => store.clock.now()));
