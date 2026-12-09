@@ -94,32 +94,67 @@ fn matches(rule: &PermissionRule, glob: Option<&GlobMatcher>, call: &ToolCall) -
     }
     match (&rule.argument, glob) {
         (None, None) => true,
-        (Some(argument), Some(glob)) => call
-            .arguments
-            .pointer(argument)
-            .is_some_and(|value| applies_to(rule, glob, value)),
+        (Some(argument), Some(glob)) => applies_to(rule, glob, argument, &call.arguments),
         // Never compiled: an incomplete rule is refused before.
         _ => false,
     }
 }
 
-/// Whether `rule`, of glob `glob`, applies to the argument `value`. An
-/// `allow` rule applies to a string its glob matches, and to nothing else. A
-/// `deny` rule fails closed (JAR-215, ADR-0058): it also reads a list element
-/// by element, and applies unless everything it reads is a string its glob
-/// does not match.
-fn applies_to(rule: &PermissionRule, glob: &GlobMatcher, value: &Value) -> bool {
+/// Whether `rule`, of glob `glob`, applies to what `pointer` names in
+/// `arguments`. An `allow` rule applies to a string its glob matches, found
+/// as RFC 6901 finds it, and to nothing else. A `deny` rule fails closed, as
+/// [`denies`] reads it.
+fn applies_to(rule: &PermissionRule, glob: &GlobMatcher, pointer: &str, arguments: &Value) -> bool {
     let named = |text: &str| glob.is_match(spelling(rule, text).as_ref());
-    if rule.effect != Decision::Deny {
-        return value.as_str().is_some_and(named);
+    if rule.effect == Decision::Deny {
+        denies(arguments, pointer, &named)
+    } else {
+        arguments
+            .pointer(pointer)
+            .and_then(Value::as_str)
+            .is_some_and(named)
     }
-    // A number, a bool, `null`, an object or a list in a list: not a string,
-    // so never read as one the rule does not name.
-    let denied = |value: &Value| value.as_str().is_none_or(named);
+}
+
+/// Whether a `deny` rule applies to what is left of its `pointer` in `value`
+/// (ADR-0058). At the argument it names, it reads a list element by element,
+/// and applies unless everything it reads is a string it does not name
+/// (JAR-215). On the way there, it follows a list by index, or by name
+/// through each of its elements, and applies to what it cannot follow: a
+/// value that is no object, or a list in a list (JAR-241). An argument left
+/// out holds nothing to read.
+fn denies(value: &Value, pointer: &str, named: &impl Fn(&str) -> bool) -> bool {
+    let Some(rest) = pointer.strip_prefix('/') else {
+        // A number, a bool, `null`, an object or a list in a list: not a
+        // string, so never read as one the rule does not name.
+        let denied = |value: &Value| value.as_str().is_none_or(named);
+        return match value {
+            Value::Array(items) => items.iter().any(denied),
+            value => denied(value),
+        };
+    };
+    let (token, rest) = rest.split_at(rest.find('/').unwrap_or(rest.len()));
+    let key = token.replace("~1", "/").replace("~0", "~");
     match value {
-        Value::Array(items) => items.iter().any(denied),
-        value => denied(value),
+        Value::Object(fields) => fields
+            .get(&key)
+            .is_some_and(|field| denies(field, rest, named)),
+        Value::Array(items) => match index(&key) {
+            Some(at) => items.get(at).is_some_and(|item| denies(item, rest, named)),
+            None => items
+                .iter()
+                .any(|item| item.is_array() || denies(item, pointer, named)),
+        },
+        _ => true,
     }
+}
+
+/// The list index `token` writes (RFC 6901): digits without a leading zero.
+fn index(token: &str) -> Option<usize> {
+    let digits = token.bytes().all(|b| b.is_ascii_digit());
+    (digits && (token == "0" || !token.starts_with('0')))
+        .then(|| token.parse().ok())
+        .flatten()
 }
 
 /// `text` as `rule` compares it: in NFC for a `deny` rule, as it is for an
