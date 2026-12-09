@@ -37,6 +37,10 @@ impl SettingsControl for FakeControl {
         "ok".to_owned()
     }
 
+    fn current(&self, _setting: &Setting) -> Value {
+        json!("now")
+    }
+
     async fn apply(self: Arc<Self>, _turn_id: TurnId, _change: Change) -> Result<String, String> {
         self.applies.fetch_add(1, Ordering::SeqCst);
         Ok("done".to_owned())

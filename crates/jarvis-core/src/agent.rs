@@ -29,7 +29,7 @@ pub(crate) use calls::error_result;
 mod skills;
 
 pub use builtin_only::NoPlugins;
-pub use ports::{PlanGate, RegisteredTool, Reviewed, ToolExecutor, Verdict};
+pub use ports::{PlanFacts, PlanGate, RegisteredTool, Reviewed, ToolExecutor, Verdict};
 
 /// Runs turns: asks the model, has every tool call reviewed by the gate,
 /// runs the allowed ones, and gives the results back to the model until it

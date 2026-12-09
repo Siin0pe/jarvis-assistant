@@ -41,8 +41,8 @@ mod telemetry;
 mod ui_show;
 
 pub use agent::{
-    AgentLoop, ENGINE_EVENTS_KEPT, NoPlugins, PlanGate, RegisteredTool, Reviewed, ToolExecutor,
-    Verdict,
+    AgentLoop, ENGINE_EVENTS_KEPT, NoPlugins, PlanFacts, PlanGate, RegisteredTool, Reviewed,
+    ToolExecutor, Verdict,
 };
 pub use clock::Clock;
 pub use direct_command::DirectCommand;

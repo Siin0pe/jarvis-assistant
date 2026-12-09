@@ -41,6 +41,15 @@ pub(crate) use plugin::PluginKeys;
 pub(crate) use ports::{CommandSink, GlobalKeys, KeysChanged};
 pub(crate) use queue::to_core;
 
+/// Who asks for new keys.
+#[derive(Debug, Clone, Copy)]
+enum Asker {
+    /// The user, on the settings screen (`shortcut.set`).
+    User,
+    /// The model (`settings.set`).
+    Model,
+}
+
 /// The global shortcuts while Jarvis runs: registered at start from the
 /// settings, and given new keys by `shortcut.set`. The application keeps it
 /// in Tauri's state, for the HUD's commands (JAR-17).
@@ -147,9 +156,20 @@ impl ShortcutService {
     /// Runs on a blocking thread: the plugin waits for the main thread, and
     /// the record writes a file.
     pub async fn set(self: &Arc<Self>, action: ShortcutAction, keys: String) -> CommandOutcome {
+        self.set_as(Asker::User, action, keys).await
+    }
+
+    async fn set_as(
+        self: &Arc<Self>,
+        asker: Asker,
+        action: ShortcutAction,
+        keys: String,
+    ) -> CommandOutcome {
         let service = Arc::clone(self);
         let refused = keys.clone();
-        match tauri::async_runtime::spawn_blocking(move || service.set_now(action, &keys)).await {
+        match tauri::async_runtime::spawn_blocking(move || service.set_now(asker, action, &keys))
+            .await
+        {
             Ok(outcome) => outcome,
             Err(err) => {
                 tracing::error!(error = %err, "shortcut change failed");
@@ -160,11 +180,18 @@ impl ShortcutService {
         }
     }
 
-    fn set_now(&self, action: ShortcutAction, keys: &str) -> CommandOutcome {
+    fn set_now(&self, asker: Asker, action: ShortcutAction, keys: &str) -> CommandOutcome {
         let _one_at_a_time = self.changing.lock();
         // Checked, then asked of the system out of the lock: the plugin
         // waits for the main thread, which may need `list` meanwhile.
-        let planned = self.bindings.lock().plan(action, keys);
+        let planned = {
+            let bindings = self.bindings.lock();
+            match asker {
+                Asker::User => Ok(()),
+                Asker::Model => bindings.spare_stop(action, keys),
+            }
+            .and_then(|()| bindings.plan(action, keys))
+        };
         let change = match planned.and_then(|change| change.run().map(|()| change)) {
             Ok(change) => change,
             Err(error) => {
@@ -210,7 +237,8 @@ impl ShortcutService {
 }
 
 /// The model's `settings.set` changes the keys as `shortcut.set` does
-/// (JAR-192).
+/// (JAR-192), but never gives another shortcut the stop shortcut's keys,
+/// even while they are off (JAR-214).
 #[async_trait]
 impl ShortcutKeys for ShortcutService {
     async fn set_keys(
@@ -218,7 +246,7 @@ impl ShortcutKeys for ShortcutService {
         action: ShortcutAction,
         keys: String,
     ) -> Result<(), CommandError> {
-        match self.set(action, keys).await {
+        match self.set_as(Asker::Model, action, keys).await {
             CommandOutcome::Rejected { error } => Err(error),
             _ => Ok(()),
         }

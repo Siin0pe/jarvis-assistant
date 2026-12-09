@@ -15,7 +15,7 @@ use super::ports::{CommandSink, GlobalKeys, OnPress};
 /// and presses a shortcut on demand.
 #[derive(Default)]
 pub(super) struct FakeKeys {
-    refused: Vec<Keys>,
+    refused: Mutex<Vec<Keys>>,
     registered: Mutex<Vec<(Keys, Arc<OnPress>)>>,
     /// The next registration says it started, then waits to be released.
     held: Mutex<Option<(mpsc::Sender<()>, mpsc::Receiver<()>)>>,
@@ -29,9 +29,14 @@ impl FakeKeys {
     /// The system refuses `text`.
     pub(super) fn refusing(text: &str) -> Arc<Self> {
         Arc::new(Self {
-            refused: vec![keys::parse(text).unwrap()],
+            refused: Mutex::new(vec![keys::parse(text).unwrap()]),
             ..Self::default()
         })
+    }
+
+    /// The other applications let their keys go.
+    pub(super) fn refuse_nothing(&self) {
+        self.refused.lock().clear();
     }
 
     /// The fake, as the bindings take the system's shortcuts.
@@ -89,7 +94,7 @@ impl GlobalKeys for FakeKeys {
                 Ok(()) | Err(mpsc::RecvError) => {}
             }
         }
-        if self.refused.contains(&keys) {
+        if self.refused.lock().contains(&keys) {
             bail!("{keys} is held by another application");
         }
         let mut registered = self.registered.lock();

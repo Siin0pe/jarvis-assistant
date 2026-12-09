@@ -10,6 +10,7 @@ mod assess;
 mod card;
 mod ports;
 mod rules;
+mod settings_card;
 mod state;
 mod untrusted;
 
@@ -29,13 +30,14 @@ use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use crate::agent::{PlanGate, Reviewed, Verdict};
+use crate::agent::{PlanFacts, PlanGate, Reviewed, Verdict};
 use crate::events::{Delivery, EventBus};
 use crate::orchestrator::{Cards, SpokenAnswer};
 use assess::Assessed;
 use card::{Answer, OpenCards};
 pub use ports::PathResolver;
 use rules::Rules;
+use settings_card::announcement;
 use state::{FolderKeys, State};
 
 /// Why calls of a refused card do not run, as the model reads it.
@@ -357,7 +359,7 @@ impl PlanGate for PermissionGate {
         &self,
         turn_id: &TurnId,
         calls: Vec<ToolCall>,
-        untrusted_sources: &[String],
+        facts: &PlanFacts<'_>,
         cancel: &CancellationToken,
     ) -> Vec<Reviewed> {
         let mut reviewed = Vec::with_capacity(calls.len());
@@ -373,7 +375,8 @@ impl PlanGate for PermissionGate {
         }
         // A step that follows text from outside asks a card (ADR-0030,
         // JAR-177): the model may be carrying out that text.
-        untrusted::ask_remember_after_untrusted(&mut planned, untrusted_sources);
+        untrusted::ask_remember_after_untrusted(&mut planned, facts.untrusted_sources);
+        settings_card::word(&mut planned, facts);
         let announced = planned
             .iter()
             .any(|call| !call.read_only || call.needs_validation);
@@ -392,9 +395,9 @@ impl PlanGate for PermissionGate {
 
         let plan = ToolPlan {
             id: PlanId::new(Uuid::now_v7().to_string()),
-            announcement: announcement(planned.iter().map(|call| call.summary.as_str())),
+            announcement: announcement(facts, &planned),
             calls: planned,
-            untrusted_sources: untrusted_sources.to_vec(),
+            untrusted_sources: facts.untrusted_sources.to_vec(),
         };
         let bus = &self.inner.bus;
         bus.publish(
@@ -447,41 +450,5 @@ impl PlanGate for PermissionGate {
             state.policies.retain(|(plugin, _), _| plugin != plugin_id);
             Ok::<_, Infallible>(())
         });
-    }
-}
-
-/// « Je vais … » from the summaries: « Je vais supprimer a.txt et envoyer
-/// le mail. »
-fn announcement<'a>(summaries: impl Iterator<Item = &'a str>) -> String {
-    let steps: Vec<String> = summaries.map(lowercase_first).collect();
-    let joined = match steps.split_last() {
-        Some((last, [])) => last.clone(),
-        Some((last, rest)) => format!("{} et {last}", rest.join(", ")),
-        None => String::new(),
-    };
-    format!("Je vais {joined}.")
-}
-
-fn lowercase_first(text: &str) -> String {
-    let mut chars = text.chars();
-    chars.next().map_or_else(String::new, |first| {
-        first.to_lowercase().chain(chars).collect()
-    })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn announces_the_steps_in_one_sentence() {
-        assert_eq!(
-            announcement(["Supprimer a.txt"].into_iter()),
-            "Je vais supprimer a.txt."
-        );
-        assert_eq!(
-            announcement(["Supprimer a.txt", "Écrire b.txt", "Envoyer le mail"].into_iter()),
-            "Je vais supprimer a.txt, écrire b.txt et envoyer le mail."
-        );
     }
 }

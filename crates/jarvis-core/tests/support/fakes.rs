@@ -13,7 +13,9 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use futures::StreamExt;
-use jarvis_core::{AgentLoop, PlanGate, RegisteredTool, Reviewed, ToolExecutor, Verdict};
+use jarvis_core::{
+    AgentLoop, PlanFacts, PlanGate, RegisteredTool, Reviewed, ToolExecutor, Verdict,
+};
 use jarvis_protocol::ToolOutcome;
 pub(crate) use jarvis_protocol::mock::{MockAnswer as Answer, MockChatModel};
 use jarvis_protocol::{
@@ -215,7 +217,7 @@ impl PlanGate for FakeGate {
         &self,
         _turn_id: &TurnId,
         calls: Vec<ToolCall>,
-        _untrusted_sources: &[String],
+        _facts: &PlanFacts<'_>,
         _cancel: &CancellationToken,
     ) -> Vec<Reviewed> {
         self.plans.lock().push(calls.clone());

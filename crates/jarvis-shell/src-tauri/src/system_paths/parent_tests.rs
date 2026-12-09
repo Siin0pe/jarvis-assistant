@@ -1,12 +1,13 @@
 //! The gate with the real resolver, on the parents of the guarded folders
 //! (JAR-198, ADR-0054): deleting or moving one takes the folder along.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use jarvis_core::{EventBus, PermissionGate, PlanGate, Reviewed, Verdict};
+use jarvis_core::{EventBus, PermissionGate, PlanFacts, PlanGate, Reviewed, Verdict};
 use jarvis_protocol::{
-    AlwaysOffer, Command, Event, PermissionReason, PermissionSettings, PluginId, ToolCall,
+    AlwaysOffer, Command, Event, Lang, PermissionReason, PermissionSettings, PluginId, ToolCall,
     ToolCallId, ToolPlan, ToolPolicy, TurnId, UserDecision, ValidationMode,
 };
 use tokio_util::sync::CancellationToken;
@@ -90,7 +91,11 @@ impl Machine {
             gate.review(
                 &TurnId::new("turn"),
                 vec![call],
-                &[],
+                &PlanFacts {
+                    lang: Lang::Fr,
+                    untrusted_sources: &[],
+                    settings_now: &HashMap::new(),
+                },
                 &CancellationToken::new(),
             )
             .await

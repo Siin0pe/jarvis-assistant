@@ -37,7 +37,7 @@ pub(in crate::permissions) fn core_policy(tool: &str) -> ToolPolicy {
     }
     ToolPolicy {
         read_only: false,
-        summary: Some("Changer le réglage {/key} : {/value}".to_owned()),
+        // No template: `settings_card` words each change (JAR-214).
         always_allow_by: Some("/key".to_owned()),
         ..reads(tool)
     }
@@ -77,11 +77,6 @@ mod tests {
         let set = core_policy(SETTINGS_SET);
         assert!(!set.read_only, "a change is a step like any other");
         assert_eq!(set.always_allow_by.as_deref(), Some("/key"));
-        assert!(
-            set.summary
-                .as_deref()
-                .is_some_and(|summary| summary.contains("{/key}"))
-        );
         assert!(!set.untrusted_output);
     }
 

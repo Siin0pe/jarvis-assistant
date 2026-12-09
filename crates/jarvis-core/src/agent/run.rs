@@ -8,14 +8,14 @@ use std::time::Duration;
 use jarvis_protocol::{
     CORE_PLUGIN, CORE_TOOLS, ChatEvent, ChatFinish, ChatMessage, ChatModel, ChatRequest,
     EngineEvent, FinishReason, Lang, PluginId, TokenUsage, ToolCall, ToolContent, ToolResult,
-    ToolSpec, TurnContext, TurnId, TurnStatus,
+    ToolSpec, Turn, TurnContext, TurnId, TurnStatus,
 };
 use parking_lot::RwLock;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use super::calls::{CallReader, error_result, refused_result, result_text, text_result};
-use super::ports::{PlanGate, RegisteredTool, Reviewed, ToolExecutor, Verdict};
+use super::ports::{PlanFacts, PlanGate, RegisteredTool, Reviewed, ToolExecutor, Verdict};
 use super::prompt;
 use super::skills::{self, LOAD_SKILL, Skills, load_skill_schema};
 use crate::memory::Memory;
@@ -176,7 +176,7 @@ async fn turn(
                 .collect();
             run_plan(
                 parts,
-                &context.turn.id,
+                &context.turn,
                 calls,
                 cancel,
                 events,
@@ -283,19 +283,22 @@ async fn answer(
 /// the next steps' plans carry.
 async fn run_plan(
     parts: &Parts,
-    turn_id: &TurnId,
+    turn: &Turn,
     calls: Vec<(String, ToolCall)>,
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
     messages: &mut Vec<ChatMessage>,
     untrusted_sources: &mut Vec<String>,
 ) -> Result<(), Stop> {
-    let plan = calls.iter().map(|(_, call)| call.clone()).collect();
-    let reviewed = race(
-        cancel,
-        parts.gate.review(turn_id, plan, untrusted_sources, cancel),
-    )
-    .await?;
+    let turn_id = &turn.id;
+    let plan: Vec<ToolCall> = calls.iter().map(|(_, call)| call.clone()).collect();
+    let settings_now = settings_tool::current_values(&parts.settings, &plan);
+    let facts = PlanFacts {
+        lang: turn.lang,
+        untrusted_sources,
+        settings_now: &settings_now,
+    };
+    let reviewed = race(cancel, parts.gate.review(turn_id, plan, &facts, cancel)).await?;
 
     let mut images = Vec::new();
     for (model_id, call) in calls {
