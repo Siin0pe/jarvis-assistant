@@ -65,7 +65,7 @@ async fn a_model_that_does_not_fit_is_refused_before_any_download() {
     assert!(text.contains(&dest.path().display().to_string()), "{text}");
     assert!(server.ranges().is_empty(), "a byte was asked for");
     assert!(!dest.path().join("lm").exists());
-    assert!(partial_files(dest.path()).is_empty());
+    assert_eq!(partial_files(dest.path()), Vec::<String>::new());
 }
 
 #[tokio::test]
