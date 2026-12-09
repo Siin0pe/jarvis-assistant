@@ -43,6 +43,7 @@ pub fn at_rest() -> CoreStatus {
         theme: Theme::default(),
         voice: Some(VoiceHealth::Ready),
         update: None,
+        version: "0.1.0".to_owned(),
         notices: Vec::new(),
         speaking: false,
         models: Some(models_installed()),
@@ -305,6 +306,8 @@ pub fn all() -> Vec<(&'static str, CommandOutcome)> {
             .name(),
             CommandOutcome::Accepted,
         ),
+        (Command::UpdateCheck.name(), CommandOutcome::Accepted),
+        (Command::UpdateInstall.name(), CommandOutcome::Accepted),
         (Command::AudioDevices.name(), audio_devices()),
         (Command::VoiceList.name(), voice_list()),
         (

@@ -257,11 +257,12 @@ impl Shared {
             Ok(Fetched::Stopped) => UpdateState::UpToDate {
                 checked_at_ms: None,
             },
-            Ok(Fetched::Ready(update)) => {
+            Ok(Fetched::Ready(update, size_bytes)) => {
                 inner.ready = true;
                 UpdateState::Ready {
                     version: update.version,
                     notes: update.notes,
+                    size_bytes,
                 }
             }
             Err(UpdaterError::Unavailable(reason)) => {
@@ -289,7 +290,11 @@ impl Shared {
             total_bytes: None,
         });
         let last = Mutex::new(Instant::now());
+        let size = Mutex::new(None);
         let progress = |done_bytes: u64, total_bytes: Option<u64>| {
+            if total_bytes.is_some() {
+                *size.lock() = total_bytes;
+            }
             let mut last = last.lock();
             if last.elapsed() >= PROGRESS_TICK || Some(done_bytes) == total_bytes {
                 *last = Instant::now();
@@ -306,7 +311,7 @@ impl Shared {
                 if let Err(reason) = self.ports.notes.keep(&update.version, &update.notes) {
                     tracing::warn!(%reason, "the release notes could not be kept");
                 }
-                Ok(Fetched::Ready(update))
+                Ok(Fetched::Ready(update, *size.lock()))
             }
         }
     }
@@ -375,5 +380,5 @@ impl Shared {
 enum Fetched {
     UpToDate,
     Stopped,
-    Ready(AvailableUpdate),
+    Ready(AvailableUpdate, Option<u64>),
 }

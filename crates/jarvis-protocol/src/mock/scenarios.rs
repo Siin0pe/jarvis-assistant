@@ -19,6 +19,7 @@ mod shortcuts;
 mod states;
 mod theme;
 mod turns;
+mod updates;
 mod voice_settings;
 
 pub use activity::activity_turn;
@@ -39,6 +40,7 @@ pub use states::{
 };
 pub use theme::theme_switch;
 pub use turns::{failed_turn, full_turn, interrupted_turn, permission_ask};
+pub use updates::updates;
 pub use voice_settings::voice_settings;
 
 /// Every scenario, by fixture name.
@@ -84,6 +86,7 @@ pub fn all() -> Vec<(&'static str, Vec<EventEnvelope>)> {
         ("popup_file_change", popup_file_change()),
         ("popup_mail_template", popup_mail_template()),
         ("popup_office_changes", popup_office_changes()),
+        ("updates", updates()),
     ]
 }
 
@@ -130,6 +133,7 @@ mod tests {
                         | Event::ModelsState { .. }
                         | Event::PopupShown { .. }
                         | Event::PopupClosed { .. }
+                        | Event::UpdateState { .. }
                 ) {
                     assert_eq!(envelope.turn_id, None, "{name}: seq {}", envelope.seq);
                 }

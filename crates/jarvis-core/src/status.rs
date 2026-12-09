@@ -22,6 +22,7 @@ pub struct StatusBoard {
     bus: EventBus,
     orchestrator: Arc<Orchestrator>,
     cards: Arc<dyn Cards>,
+    version: String,
 }
 
 impl std::fmt::Debug for StatusBoard {
@@ -33,13 +34,20 @@ impl std::fmt::Debug for StatusBoard {
 }
 
 impl StatusBoard {
-    /// A board reading `orchestrator`, `cards` and the state `bus` keeps.
+    /// A board reading `orchestrator`, `cards` and the state `bus` keeps,
+    /// and saying `version`, the version of Jarvis that runs (JAR-159).
     #[must_use]
-    pub fn new(bus: EventBus, orchestrator: Arc<Orchestrator>, cards: Arc<dyn Cards>) -> Self {
+    pub fn new(
+        bus: EventBus,
+        orchestrator: Arc<Orchestrator>,
+        cards: Arc<dyn Cards>,
+        version: String,
+    ) -> Self {
         Self {
             bus,
             orchestrator,
             cards,
+            version,
         }
     }
 
@@ -84,6 +92,7 @@ impl StatusBoard {
             theme: current.theme,
             voice: current.voice,
             update: current.update,
+            version: self.version.clone(),
             notices: current.notices.into(),
             speaking: current.speaking,
             models: current.models,

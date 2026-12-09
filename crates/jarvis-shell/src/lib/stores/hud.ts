@@ -172,6 +172,8 @@ export interface HudState {
   theme: Theme | null;
   /** Settings last published. */
   settings: CoreSettings | null;
+  /** Version of Jarvis that runs, from the first snapshot (`CoreStatus.version`). */
+  version: string | null;
   /** Update state. */
   update: UpdateState | null;
   /** `false` when answers are text only. */
@@ -210,6 +212,7 @@ export function initialState(): HudState {
     profile: null,
     theme: null,
     settings: null,
+    version: null,
     update: null,
     voiceOutput: null,
     view: null,

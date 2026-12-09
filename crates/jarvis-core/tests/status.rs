@@ -29,10 +29,16 @@ use support::{FakeCards, ask, next, setup, until_ended};
 async fn status_reads_the_orchestrator_and_the_cards() {
     let mut s = setup(vec![Answer::Hang(text(&["Je"]))], FakeTools::new(&[]), true);
     let cards = Arc::new(FakeCards::default());
-    let board = StatusBoard::new(EventBus::new(), Arc::clone(&s.orchestrator), cards.clone());
+    let board = StatusBoard::new(
+        EventBus::new(),
+        Arc::clone(&s.orchestrator),
+        cards.clone(),
+        "0.1.0".to_owned(),
+    );
 
     // Before any request: no conversation shown, nothing running.
     let status = board.status();
+    assert_eq!(status.version, "0.1.0", "the version of Jarvis that runs");
     assert_eq!(status.listen, ListenState::Idle);
     assert_eq!(status.voice_mode, VoiceMode::Listen);
     assert!(status.voice_output);
@@ -74,6 +80,7 @@ async fn status_answers_the_status_command_only() {
         EventBus::new(),
         Arc::clone(&s.orchestrator),
         Arc::new(FakeCards::default()),
+        "0.1.0".to_owned(),
     );
     let outcome = board.try_handle(Command::Status).unwrap();
     assert_eq!(
@@ -96,6 +103,7 @@ async fn status_reads_the_states_the_bus_carried() {
         bus.clone(),
         Arc::clone(&s.orchestrator),
         Arc::new(FakeCards::default()),
+        "0.1.0".to_owned(),
     );
 
     // Before any event: nothing reported yet, no update check pretended.
@@ -156,6 +164,7 @@ async fn status_carries_the_settings_and_the_shortcuts_for_a_fresh_client() {
         bus.clone(),
         Arc::clone(&s.orchestrator),
         Arc::new(FakeCards::default()),
+        "0.1.0".to_owned(),
     );
 
     // The settings in use, recorded or changed since the start: the HUD reads
@@ -193,6 +202,7 @@ async fn status_reads_the_theme_recorded_before_any_event_and_a_voice_that_is_of
         EventBus::with_theme(mail_theme()),
         Arc::clone(&s.orchestrator),
         Arc::new(FakeCards::default()),
+        "0.1.0".to_owned(),
     );
 
     let status = board.status();
@@ -215,6 +225,7 @@ async fn notice_dismiss_closes_the_notice_for_every_client() {
         bus.clone(),
         Arc::clone(&s.orchestrator),
         Arc::new(FakeCards::default()),
+        "0.1.0".to_owned(),
     );
     let id = bus.notify_turn(None, NoticeLevel::Warning, "un".into(), Delivery::Shown);
     let mut events = bus.subscribe();

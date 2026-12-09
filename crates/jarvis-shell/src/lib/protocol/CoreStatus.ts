@@ -65,6 +65,11 @@ voice: VoiceHealth | null,
  */
 update: UpdateState | null, 
 /**
+ * The version of Jarvis that runs, `x.y.z` (JAR-159): the updater's
+ * `current_version`, so the HUD shows it without asking Tauri.
+ */
+version: string, 
+/**
  * Notices shown and not yet dismissed.
  */
 notices: Array<Notice>, 

@@ -225,10 +225,12 @@ impl Jarvis {
             settings.language,
         );
         orchestrator.answer_plugins(&plugins, &links.plugins);
+        let version = updater.current_version();
         let status = StatusBoard::new(
             bus.clone(),
             Arc::clone(&orchestrator),
             Arc::new(permissions.clone()),
+            version,
         );
         let telemetry = telemetry(&bus, &orchestrator, &voice);
         let models = ModelInstaller::new(bus.clone(), models);

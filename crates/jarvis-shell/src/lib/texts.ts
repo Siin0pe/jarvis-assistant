@@ -441,6 +441,45 @@ export const texts = {
     updates: "Mises à jour",
     privacy: "Confidentialité",
   } satisfies Record<SettingsSection, string>,
+  /** « Mises à jour » (JAR-159): the version that runs, what the core reports of the update, and the one option. */
+  updates: {
+    title: "Mises à jour",
+    currentVersion: (version: string) => `Tu utilises la version ${version}.`,
+    versionUnknown: "La version qui tourne n'est pas encore connue.",
+    unknown: "L'état des mises à jour n'est pas encore connu.",
+    check: "Vérifier les mises à jour",
+    checking: "Recherche de mises à jour…",
+    checkingHelp: "Jarvis interroge les publications GitHub du projet.",
+    downloading: (version: string) => `Téléchargement de la version ${version}…`,
+    downloadedOf: (done: string, total: string) => `${done} sur ${total}`,
+    downloaded: (done: string) => `${done} téléchargés`,
+    upToDate: "Jarvis est à jour.",
+    checkedAt: (date: string) => `Dernière vérification : ${date}.`,
+    readyTitle: (version: string) => `Version ${version} prête`,
+    readyLine: (size: string | null) =>
+      size === null ? "Téléchargée, signature vérifiée." : `Téléchargée, signature vérifiée. ${size}.`,
+    install: "Redémarrer et installer",
+    installing: "Installation…",
+    installedTitle: (version: string) => `Version ${version} installée`,
+    installedLine: "Elle tourne depuis ce démarrage.",
+    failedTitle: "La mise à jour a échoué",
+    unavailableTitle: "Cette version de Jarvis ne peut pas se mettre à jour",
+    retry: "Réessayer",
+    noNotes: "Aucune note de version.",
+    releases: "Les mises à jour viennent des publications GitHub du projet.",
+    allReleases: "Voir toutes les versions",
+    loadingSettings: "Lecture des options…",
+    settingsFailed: "Les options n'ont pas pu être lues.",
+    autoCheck: "Vérifier automatiquement",
+    autoCheckHelp: "Toutes les 6 heures, et à chaque démarrage.",
+    refused: {
+      conflict: "Les réglages ont changé entre-temps : réessaie.",
+      invalid: (reason: string) => `Jarvis refuse ce réglage : ${reason}.`,
+      unavailable: "Le service de mise à jour de cette version ne répond pas.",
+      other: (code: string) => `Jarvis n'a pas pu le faire (${code}).`,
+      unreachable: "Jarvis ne répond pas : rien n'a changé.",
+    },
+  },
   orb: {
     /** What the orb shows, read aloud by a screen reader (the mockup's captions). */
     states: {
@@ -484,12 +523,6 @@ export const texts = {
   },
   /** A settings section whose core does not exist yet: what is missing, and its ticket. */
   missingTitle: "Pas encore disponible",
-  missing: {
-    updates: "Jarvis ne cherche pas encore de mise à jour : cet écran arrive avec JAR-159.",
-  } satisfies Record<
-    Exclude<SettingsSection, "model" | "functions" | "listening" | "permissions" | "privacy">,
-    string
-  >,
   functions: {
     /** The full screen's chips' landmark. */
     label: "Fonctions",

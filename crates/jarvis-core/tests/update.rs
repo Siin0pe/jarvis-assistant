@@ -235,6 +235,7 @@ fn ready(version: &str) -> UpdateState {
     UpdateState::Ready {
         version: version.to_owned(),
         notes: "Nouveautés".to_owned(),
+        size_bytes: Some(10),
     }
 }
 
