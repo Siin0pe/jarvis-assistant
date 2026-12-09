@@ -1,15 +1,19 @@
-# Jarvis's study plugin (JAR-33, EF-23, spec §6.4.5): reads course PDF, Word
-# and PowerPoint files page by page and writes the revision sheet the model
-# composed, as a Word `.docx`. It reads the course files it is given and writes
-# one new file, asked on a card; `paths` declares every path argument, so the
-# permission gate canonicalizes it and applies the protected folders.
+# Jarvis's study plugin (JAR-33, JAR-34, EF-23, EF-24, spec §6.4.5): reads
+# course PDF, Word and PowerPoint files page by page, writes the revision
+# sheet and the exercises with their separate correction the model composed,
+# and runs an oral quiz. It reads the course files it is given and writes new
+# files, asked on a card; `paths` declares every path argument, so the
+# permission gate canonicalizes it and applies the protected folders. The
+# quiz keeps its questions and score in memory only and writes nothing: none
+# of its tools has a confirmation reason, so the default validation level
+# asks no card.
 [plugin]
 id = "jarvis.study"
 name = "Révisions"
-description = "Lit des cours PDF, Word et PowerPoint avec leurs pages sources et écrit une fiche de révision Word."
+description = "Lit des cours PDF, Word et PowerPoint avec leurs pages sources, écrit une fiche, des exercices avec corrigé séparé, et fait réviser par un quiz oral."
 version = "0.1.0"
 api = "1"
-# The user turns it on: it reads course files and writes a sheet.
+# The user turns it on: it reads course files and writes documents.
 defaultEnabled = false
 permissions = ["files"]
 
@@ -18,4 +22,8 @@ mcp = [{ name = "study", bin = "jarvis-study" }]
 tools = [
   { name = "study.read_course", label = { en = "Read a course", fr = "Lire un cours" }, readOnly = true, untrustedOutput = true, paths = ["/path"], summary = "Lire le cours {/path}" },
   { name = "study.write_sheet", label = { en = "Write a revision sheet", fr = "Écrire une fiche de révision" }, confirm = "edit_document", paths = ["/path"], summary = "Écrire la fiche {/path}" },
+  { name = "study.write_exercises", label = { en = "Write exercises", fr = "Écrire des exercices" }, confirm = "edit_document", paths = ["/path"], summary = "Écrire les exercices {/path} et leur corrigé" },
+  { name = "study.quiz_start", label = { en = "Start a quiz", fr = "Démarrer un quiz" }, summary = "Démarrer le quiz {/quizId}" },
+  { name = "study.quiz_answer", label = { en = "Count a quiz answer", fr = "Compter une réponse au quiz" }, summary = "Compter la réponse au quiz {/quizId}" },
+  { name = "study.quiz_score", label = { en = "Read the quiz score", fr = "Lire le score du quiz" }, readOnly = true, summary = "Lire le score du quiz {/quizId}" },
 ]

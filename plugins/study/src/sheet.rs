@@ -10,9 +10,9 @@ use crate::error::StudyError;
 /// profile's context.
 pub const MAX_SHEET_BYTES: usize = 32 * 1024;
 
-/// The longest title a sheet takes: 200 characters, proposed (JAR-33), the
-/// call rule's longest request when « Jarvis » does not open the sentence
-/// (JAR-95).
+/// The longest title a sheet or an exercises document takes: 200 characters,
+/// proposed (JAR-33), the call rule's longest request when « Jarvis » does not
+/// open the sentence (JAR-95).
 pub const MAX_TITLE_CHARS: usize = 200;
 
 /// Writes the sheet at `path`: `title` and the blocks of `content`, one per
@@ -31,33 +31,54 @@ pub(crate) fn write(
     cancel: &CancellationToken,
 ) -> Result<(), StudyError> {
     let title = title.trim();
-    if title.is_empty() {
-        return Err(StudyError::Invalid("the sheet's title is empty".to_owned()));
-    }
-    if title.chars().count() > MAX_TITLE_CHARS {
-        return Err(StudyError::Invalid(format!(
-            "the sheet's title is longer than {MAX_TITLE_CHARS} characters"
-        )));
-    }
-    if content.trim().is_empty() {
-        return Err(StudyError::Invalid("the sheet is empty".to_owned()));
-    }
-    if content.len() > MAX_SHEET_BYTES {
-        return Err(StudyError::Invalid(format!(
-            "the sheet is longer than {} KiB",
-            MAX_SHEET_BYTES >> 10
-        )));
-    }
-    let blocks = blocks(title, content);
+    check_title(title, "sheet")?;
+    check_content(content, "sheet", MAX_SHEET_BYTES)?;
     if cancel.is_cancelled() {
         return Err(StudyError::Cancelled);
     }
-    docx::write(path, &blocks)?;
+    docx::write(path, &blocks(title, content))?;
     Ok(())
 }
 
-/// The sheet's blocks: the title first, then one per line of `content`.
-fn blocks(title: &str, content: &str) -> Vec<Block> {
+/// Checks a title the model composed for `what`.
+///
+/// # Errors
+///
+/// [`StudyError::Invalid`] when the title is empty or longer than
+/// [`MAX_TITLE_CHARS`] characters.
+pub(crate) fn check_title(title: &str, what: &str) -> Result<(), StudyError> {
+    if title.trim().is_empty() {
+        return Err(StudyError::Invalid(format!("the {what}'s title is empty")));
+    }
+    if title.chars().count() > MAX_TITLE_CHARS {
+        return Err(StudyError::Invalid(format!(
+            "the {what}'s title is longer than {MAX_TITLE_CHARS} characters"
+        )));
+    }
+    Ok(())
+}
+
+/// Checks a content the model composed for `what`, up to `max_bytes` of UTF-8.
+///
+/// # Errors
+///
+/// [`StudyError::Invalid`] when the content is empty or longer than
+/// `max_bytes`.
+pub(crate) fn check_content(content: &str, what: &str, max_bytes: usize) -> Result<(), StudyError> {
+    if content.trim().is_empty() {
+        return Err(StudyError::Invalid(format!("the {what} is empty")));
+    }
+    if content.len() > max_bytes {
+        return Err(StudyError::Invalid(format!(
+            "the {what} is longer than {} KiB",
+            max_bytes >> 10
+        )));
+    }
+    Ok(())
+}
+
+/// The document's blocks: the title first, then one per line of `content`.
+pub(crate) fn blocks(title: &str, content: &str) -> Vec<Block> {
     let mut blocks = vec![Block::Title(title.to_owned())];
     for line in content.lines() {
         let line = line.trim_end_matches('\r');

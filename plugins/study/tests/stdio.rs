@@ -1,73 +1,14 @@
 //! The study server as the core starts it: a real child process over stdio.
 
-#![expect(clippy::expect_used, reason = "test helpers outside #[test] functions")]
-
 #[path = "support/fixtures.rs"]
 mod fixtures;
+#[path = "support/session.rs"]
+mod session;
 
-use std::time::Duration;
+use jarvis_protocol::ToolOutcome;
+use serde_json::json;
 
-use jarvis_plugins::StdioLauncher;
-use jarvis_protocol::{
-    McpLauncher, McpServerSpec, McpSession, PluginId, ToolCall, ToolCallId, ToolContent,
-    ToolOutcome, ToolResult, TurnId,
-};
-use serde_json::{Value, json};
-use tokio::sync::mpsc;
-use tokio::time::timeout;
-use tokio_util::sync::CancellationToken;
-
-/// Long enough for a loaded runner, far below the test's 30 s limit.
-const WAIT: Duration = Duration::from_secs(10);
-
-async fn start() -> Box<dyn McpSession> {
-    let (sender, _notices) = mpsc::channel(8);
-    let server = McpServerSpec {
-        name: "study".to_owned(),
-        command: env!("CARGO_BIN_EXE_jarvis-study").to_owned(),
-        args: Vec::new(),
-        env: Vec::new(),
-    };
-    timeout(
-        WAIT,
-        StdioLauncher.start(&PluginId::new("jarvis.study"), &server, sender),
-    )
-    .await
-    .expect("the start took too long")
-    .expect("the study server starts")
-}
-
-fn call(tool: &str, arguments: Value) -> ToolCall {
-    ToolCall {
-        id: ToolCallId::new(format!("call-{tool}")),
-        plugin_id: PluginId::new("jarvis.study"),
-        tool: tool.to_owned(),
-        arguments,
-        decision: None,
-        summary: None,
-        label: None,
-    }
-}
-
-async fn run(session: &dyn McpSession, tool: &str, arguments: Value) -> ToolResult {
-    timeout(
-        WAIT,
-        session.call(
-            &TurnId::new("t-33"),
-            &call(tool, arguments),
-            CancellationToken::new(),
-        ),
-    )
-    .await
-    .expect("the call took too long")
-}
-
-fn text(result: &ToolResult) -> &str {
-    match result.content.first() {
-        Some(ToolContent::Text { text }) => text,
-        other => panic!("no text in {other:?}"),
-    }
-}
+use session::{run, start, text};
 
 #[tokio::test]
 async fn a_docx_course_reads_page_by_page_and_the_sheet_is_written() {
@@ -81,7 +22,17 @@ async fn a_docx_course_reads_page_by_page_and_the_sheet_is_written() {
         .iter()
         .map(|tool| tool.name.as_str())
         .collect();
-    assert_eq!(names, ["study.read_course", "study.write_sheet"]);
+    assert_eq!(
+        names,
+        [
+            "study.read_course",
+            "study.write_sheet",
+            "study.write_exercises",
+            "study.quiz_start",
+            "study.quiz_answer",
+            "study.quiz_score",
+        ]
+    );
 
     let read = run(
         session.as_ref(),

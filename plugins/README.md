@@ -22,9 +22,12 @@ They are loaded by the core's `PluginHost` (JAR-7). Each plugin lives in its own
   `docx.read_file` and `docx.edit_file` (JAR-28,
   [ADR-0065](../docs/decisions/ADR-0065-office-files-by-path.md)).
 - `study/`: `jarvis.study` reads a course PDF, Word or PowerPoint file page by
-  page and writes the revision sheet the model composed as a Word `.docx`
-  (JAR-33, EF-23). The `.docx` is written through `jarvis-ooxml`, the OOXML
-  code the office plugin uses; the sheet asks on a card.
+  page, writes the revision sheet and the exercises with their separate
+  correction the model composed as Word `.docx` files, and runs an oral quiz
+  whose questions, current one and score it keeps in memory (JAR-33, JAR-34,
+  EF-23, EF-24). The documents are written through `jarvis-ooxml`, the OOXML
+  code the office plugin uses; a write asks on a card, and the quiz has no
+  confirmation reason.
 - `writing/`: `jarvis.writing` reads the text selected in the application that
   has the focus and puts a rewritten version in its place (JAR-32). Windows
   reads the selection through UI Automation and falls back on the clipboard,

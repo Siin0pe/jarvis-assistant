@@ -54,3 +54,5 @@ The spec's default is the Outlook calendar through COM, else CalDAV or `.ics` fi
 - ❌ `pdf_oxide` 0.3.78 is large and requires `chrono`, whose advisory the repository avoids.
 - 🧪 Page images for diagrams sent to the vision model: not built; `study.read_course` returns text only.
 - Word `.docx` and PowerPoint `.pptx` are read as OOXML through `jarvis-ooxml` (the office plugin's package and XML tree, moved to a crate in JAR-33).
+- ✅ JAR-34's oral quiz keeps its state in the plugin: at most 16 quizzes (`MAX_QUIZZES`), each at most 10 questions (`MAX_QUESTIONS`, the spec's quiz), a question, its expected answer and its explanation at most 1,000 characters; a new quiz past the bound evicts the least recently used one. No storage crate and no new dependency (`parking_lot` was already a workspace dependency).
+- ✅ `study.write_exercises` writes the exercises and their correction as two `.docx` through `jarvis-ooxml`; the correction's path is derived from the exercises' (`<name>-corrige.docx`), so the card approves one file and « toujours » keeps one value (ADR-0010).

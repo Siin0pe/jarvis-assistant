@@ -3196,6 +3196,7 @@ dependencies = [
  "jarvis-plugins",
  "jarvis-protocol",
  "lopdf",
+ "parking_lot",
  "rmcp",
  "serde",
  "serde_json",

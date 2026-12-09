@@ -16,7 +16,7 @@ fn fail(message: &str) -> ExitCode {
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> ExitCode {
-    let running = match StudyServer.serve(rmcp::transport::stdio()).await {
+    let running = match StudyServer::default().serve(rmcp::transport::stdio()).await {
         Ok(running) => running,
         Err(error) => return fail(&format!("could not start: {error}")),
     };
