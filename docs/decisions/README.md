@@ -69,6 +69,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0061](ADR-0061-plugins-restarted-by-voice.md) | A plugin given up is turned on again by voice: « oui, relance-le » or `plugins.enable`, never asked twice in a row | Proposed |
 | [0062](ADR-0062-turn-hooks-refused.md) | A manifest that names a turn hook is refused until something calls it | Proposed |
 | [0063](ADR-0063-files-plugin.md) | What `jarvis.files` may do: no recursion in a read-only tool, nothing overwritten but by a write, off by default | Proposed |
+| [0064](ADR-0064-tool-labels.md) | A tool has a label in each language, optional in the manifest; the HUD picks the settings' language | Proposed |
 
 ## Template
 

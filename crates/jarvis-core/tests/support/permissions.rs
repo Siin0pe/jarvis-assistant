@@ -76,6 +76,7 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
             paths: vec!["/path".to_owned()],
             always_allow_by: None,
             untrusted_output: false,
+            label: None,
         },
         ToolPolicy {
             name: "files.read".to_owned(),
@@ -87,6 +88,7 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
             always_allow_by: None,
             // A file holds text the user may not have written.
             untrusted_output: true,
+            label: None,
         },
     ]
 }

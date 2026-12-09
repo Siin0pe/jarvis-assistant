@@ -37,6 +37,7 @@ async fn a_file_written_through_the_server_is_read_back() {
         arguments,
         decision: None,
         summary: None,
+        label: None,
     };
     let turn = TurnId::new("t-23");
     let write = call("files.write", json!({ "path": path, "content": "hello" }));

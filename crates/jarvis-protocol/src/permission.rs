@@ -317,6 +317,7 @@ mod tests {
                 arguments: json!({}),
                 decision: None,
                 summary: None,
+                label: None,
             },
             summary: "supprimer a.txt".into(),
             read_only: false,

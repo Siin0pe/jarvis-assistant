@@ -133,6 +133,7 @@ fn tool_call() -> ToolCall {
         arguments: json!({ "query": "météo" }),
         decision: None,
         summary: None,
+        label: None,
     }
 }
 

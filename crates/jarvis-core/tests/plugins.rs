@@ -102,6 +102,7 @@ async fn enable_and_disable_without_restart_and_record_the_choice() {
         arguments: json!({}),
         decision: None,
         summary: None,
+        label: None,
     };
     let result = s
         .registry

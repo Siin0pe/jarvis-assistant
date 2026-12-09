@@ -52,6 +52,7 @@ impl<'a> CallReader<'a> {
                     arguments,
                     decision: None,
                     summary: None,
+                    label: None,
                 })
             }
             Ok(_) => Err(format!(

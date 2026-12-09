@@ -105,7 +105,8 @@ pub use settings::{AudioDevice, CoreSettings, QuietHours, SettingsError};
 pub use shortcut::{ShortcutAction, ShortcutState, ShortcutStatus, Shortcuts};
 pub use theme::{Appearance, Theme};
 pub use tool::{
-    MCP_META_TURN_ID, ToolCall, ToolContent, ToolOutcome, ToolResult, ToolSpec, Undo, link_line,
+    MCP_META_TURN_ID, ToolCall, ToolContent, ToolLabel, ToolOutcome, ToolResult, ToolSpec, Undo,
+    link_line,
 };
 pub use traits::{
     AnswerStream, ChatModel, Engine, EngineError, EngineEvent, McpServerSpec, ModelEndpoint,

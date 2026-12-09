@@ -86,6 +86,7 @@ pub fn reminder_notice() -> Vec<EventEnvelope> {
         arguments: json!({ "id": "rem-1", "minutes": 10 }),
         decision: Some(Decision::Allow),
         summary: Some("Reporter « appeler Paul » de 10 minutes".into()),
+        label: None,
     };
     let plan = ToolPlan {
         id: PlanId::new("plan-3"),

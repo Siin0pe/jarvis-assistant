@@ -67,6 +67,7 @@ fn request(script: Script, n: usize, said: &str, view: HudView, answer: &str) ->
                     arguments,
                     decision: Some(Decision::Allow),
                     summary: None,
+                    label: None,
                 },
             },
         )

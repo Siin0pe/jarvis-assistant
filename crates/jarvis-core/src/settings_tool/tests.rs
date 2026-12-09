@@ -14,6 +14,7 @@ fn set(arguments: Value) -> ToolCall {
         arguments,
         decision: None,
         summary: None,
+        label: None,
     }
 }
 

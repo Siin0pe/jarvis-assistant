@@ -1,8 +1,11 @@
 // The Activity panel's rows (JAR-144): one per step of the turn shown,
-// named as the core named it (`tool.plan`, `tool.call`), with how it stands.
+// named by the tool's label in the settings' language (JAR-238), else as the
+// core named the step (`tool.plan`, `tool.call`), with how it stands.
 // Display only: each state is read from what the core said (ADR-0005).
 
+import type { Lang } from "../../protocol/Lang";
 import type { TurnView, ToolStep } from "../../stores/hud";
+import { toolLabel } from "../../tool-label";
 
 /**
  * How a step stands, as the panel shows it: `stopped` ran when its turn
@@ -27,20 +30,24 @@ export interface ActivityRow {
 export const ROWS_SHOWN = 6;
 
 /** The rows of `turn`, the latest {@link ROWS_SHOWN}, and how many came before. */
-export function activityRows(turn: TurnView | null): { rows: ActivityRow[]; earlier: number } {
+export function activityRows(
+  turn: TurnView | null,
+  language?: Lang | null,
+): { rows: ActivityRow[]; earlier: number } {
   if (turn === null) return { rows: [], earlier: 0 };
   const earlier = Math.max(0, turn.steps.length - ROWS_SHOWN);
-  return { rows: turn.steps.slice(earlier).map((step) => row(turn, step)), earlier };
+  return { rows: turn.steps.slice(earlier).map((step) => row(turn, step, language)), earlier };
 }
 
-function row(turn: TurnView, step: ToolStep): ActivityRow {
+function row(turn: TurnView, step: ToolStep, language: Lang | null | undefined): ActivityRow {
   const durationMs =
     step.startedAtMs !== null && step.endedAtMs !== null ? Math.max(0, step.endedAtMs - step.startedAtMs) : null;
   const progress =
     step.result === null && step.progress?.progress != null && step.progress.total != null
       ? { done: step.progress.progress, total: step.progress.total }
       : null;
-  return { id: step.id, label: step.summary, state: stepState(turn, step), durationMs, progress };
+  const label = toolLabel(step.label, language) ?? step.summary;
+  return { id: step.id, label, state: stepState(turn, step), durationMs, progress };
 }
 
 /** How `step` of `turn` stands, by what the core said. */

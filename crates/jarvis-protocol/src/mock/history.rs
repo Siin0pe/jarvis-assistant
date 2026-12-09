@@ -91,6 +91,7 @@ pub fn demo_store() -> Result<MockSessionStore, StoreError> {
                 arguments: json!({}),
                 decision: Some(*decision),
                 summary: Some((*summary).into()),
+                label: None,
             })
             .collect();
         let results = calls

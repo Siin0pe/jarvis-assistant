@@ -38,6 +38,30 @@ fn always_allow_by_is_a_json_pointer() {
 }
 
 #[test]
+fn a_tool_label_names_both_languages_or_nothing() {
+    let labelled = |label: &str| {
+        with(
+            "name = \"x.send\",",
+            &format!("name = \"x.send\", {label},"),
+        )
+    };
+    let manifest = labelled("label = { en = \"Send\", fr = \"Envoyer\" }");
+    assert!(manifest.is_ok(), "{manifest:?}");
+    for blank in ["en = \" \", fr = \"Envoyer\"", "en = \"Send\", fr = \"\""] {
+        let result = labelled(&format!("label = {{ {blank} }}"));
+        assert!(
+            matches!(&result, Err(ManifestError::EmptyLabel(tool)) if tool == "x.send"),
+            "{blank:?} gave {result:?}"
+        );
+    }
+    // One language alone is not a label.
+    assert!(matches!(
+        labelled("label = { en = \"Send\" }"),
+        Err(ManifestError::Parse(_))
+    ));
+}
+
+#[test]
 fn a_blank_plugin_name_is_refused() {
     for blank in ["", "  "] {
         let result = with("name = \"X\"", &format!("name = \"{blank}\""));

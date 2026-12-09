@@ -48,6 +48,7 @@ mod tests {
             arguments: json!({ "text": "sois bref" }),
             decision: Some(Decision::Allow),
             summary: None,
+            label: None,
         };
         PlannedCall {
             call,

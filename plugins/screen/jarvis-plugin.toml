@@ -14,5 +14,5 @@ permissions = ["screen"]
 [engine]
 mcp = [{ name = "screen", bin = "jarvis-screen" }]
 tools = [
-  { name = "screen.look", readOnly = true, summary = "Regarder l'écran", untrustedOutput = true },
+  { name = "screen.look", label = { en = "Look at the screen", fr = "Regarder l'écran" }, readOnly = true, summary = "Regarder l'écran", untrustedOutput = true },
 ]

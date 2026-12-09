@@ -163,6 +163,7 @@ mod tests {
             arguments,
             decision: None,
             summary: None,
+            label: None,
         }
     }
 

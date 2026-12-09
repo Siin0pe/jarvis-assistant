@@ -37,6 +37,7 @@ fn policy(name: &str, read_only: bool) -> ToolPolicy {
         paths: vec!["/path".to_owned()],
         always_allow_by: None,
         untrusted_output: false,
+        label: None,
     }
 }
 
@@ -84,6 +85,7 @@ impl Machine {
             arguments: serde_json::json!({ "path": text(path) }),
             decision: None,
             summary: None,
+            label: None,
         };
         let mut events = self.bus.subscribe();
         let gate = self.gate.clone();

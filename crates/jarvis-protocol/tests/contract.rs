@@ -30,6 +30,7 @@ fn call() -> ToolCall {
         arguments: json!({ "path": "a.txt" }),
         decision: None,
         summary: Some("Supprimer a.txt".into()),
+        label: None,
     }
 }
 
