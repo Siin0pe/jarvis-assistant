@@ -10,6 +10,7 @@ mod assembly;
 mod autostart;
 mod bridge;
 mod builtin_plugins;
+mod clock;
 mod cpu;
 mod feed;
 mod gpu;
@@ -21,6 +22,7 @@ mod shortcuts;
 mod start_failure;
 mod system_paths;
 mod tray;
+mod updates;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -40,6 +42,7 @@ pub use feed::{CoreState, FeedSink, Feeds, SinkClosed, Snapshots};
 pub use presence::HudPresence;
 pub use shortcuts::ShortcutService;
 pub use start_failure::show_start_failure;
+pub use updates::{NoUpdater, TauriUpdater};
 
 /// The Tauri application with the HUD's Tauri commands and its event
 /// feeds, `feeds`, before any setup: [`run`] adds Jarvis's, and a
@@ -155,6 +158,7 @@ pub fn run() -> anyhow::Result<i32> {
     let voice = system_voice(&data, resources.as_deref());
     let plugins = system_plugins(resources)?;
 
+    let updater = Arc::new(TauriUpdater::new());
     let jarvis = Arc::new(
         Jarvis::assemble(
             &data,
@@ -166,18 +170,16 @@ pub fn run() -> anyhow::Result<i32> {
                 data.models_dir(),
             )),
             &plugins,
+            Arc::clone(&updater) as _,
         )
         .inspect_err(|err| tracing::error!(error = %format!("{err:#}"), "jarvis cannot start"))?,
     );
 
-    let hidden = started_hidden(std::env::args_os().skip(1));
-    if hidden {
-        tracing::info!("started with no window");
-        hud_windows::open_hidden(context.config_mut());
-    }
+    let hidden = hide_windows_if_asked(&mut context);
     let starting = Arc::clone(&jarvis);
     let app = builder(Feeds::new(jarvis.bus().clone(), Arc::clone(&jarvis) as _))
         .setup(move |app| {
+            bind_updater(&updater, app.handle());
             hud_windows::place_orb(app.handle());
             // `tauri.conf.json` fills the screen elsewhere (`hud_windows`).
             #[cfg(target_os = "macos")]
@@ -255,6 +257,27 @@ pub fn run() -> anyhow::Result<i32> {
     tracing::info!(code, "jarvis stopped");
     drop(logs);
     Ok(code)
+}
+
+/// Whether Jarvis was started with no window (`--hidden`), the windows of
+/// `context` made hidden then.
+fn hide_windows_if_asked(context: &mut tauri::Context) -> bool {
+    let hidden = started_hidden(std::env::args_os().skip(1));
+    if hidden {
+        tracing::info!("started with no window");
+        hud_windows::open_hidden(context.config_mut());
+    }
+    hidden
+}
+
+/// Gives the updater the application, which exists only once Tauri is built.
+/// With the update key a release injects
+/// the plugin is registered; without it there is none and `update.state` says
+/// `unavailable` (JAR-36, ADR-0066).
+fn bind_updater(updater: &TauriUpdater, app: &tauri::AppHandle) {
+    if let Err(err) = updater.bind(app) {
+        tracing::warn!(error = %err, "the updater could not start");
+    }
 }
 
 /// Brings the main window back: what a second launch of Jarvis does before

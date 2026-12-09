@@ -30,6 +30,10 @@ exceptions = [
     { crate = "rustls-webpki", allow = ["ISC"] },
     { crate = "untrusted", allow = ["ISC"] },
     { crate = "webpki-roots", allow = ["CDLA-Permissive-2.0"] },
+    # The system's certificate store of `reqwest` 0.13, which the updater
+    # reads the release endpoint with (JAR-36): the same license as
+    # `webpki-roots`.
+    { crate = "webpki-root-certs", allow = ["CDLA-Permissive-2.0"] },
     { crate = "libbz2-rs-sys", allow = ["bzip2-1.0.6"] },
     { crate = "zstd-sys", allow = ["BSD-2-Clause"] },
     # `ort` (the wake word, ADR-0040) loads ONNX Runtime at run time with

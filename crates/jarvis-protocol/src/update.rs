@@ -1,6 +1,9 @@
-//! Progress of the update of Jarvis (spec §6.8, EF-17).
+//! The update of Jarvis (spec §6.8, EF-17): what the HUD shows of it
+//! ([`UpdateState`]) and the port the core drives it through ([`Updater`]).
 
+use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
+use tokio_util::sync::CancellationToken;
 use ts_rs::TS;
 
 /// Where the update of Jarvis stands (§6.8). Downloaded in the background,
@@ -51,11 +54,123 @@ pub enum UpdateState {
         /// What went wrong.
         reason: String,
     },
+    /// This build cannot update itself, and says why: a build with no update
+    /// key (a development build, a branch's build), or a system the updater
+    /// does not support. Not a failure: nothing is retried.
+    Unavailable {
+        /// Why, in a sentence.
+        reason: String,
+    },
+}
+
+/// A version the updater found, newer than the running one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AvailableUpdate {
+    /// The new version, `x.y.z`.
+    pub version: String,
+    /// Release notes, Markdown; empty when the release has none.
+    pub notes: String,
+}
+
+/// Why the updater did not do what it was asked.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum UpdaterError {
+    /// This build has no updater: no key, or an unsupported system. Said
+    /// once, as `unavailable`, never retried.
+    #[error("{0}")]
+    Unavailable(String),
+    /// The network, the endpoint, the signature or the installer failed. The
+    /// reason is shown as it is, and the next check starts again.
+    #[error("{0}")]
+    Failed(String),
+}
+
+/// How a download ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DownloadOutcome {
+    /// Downloaded, and its signature verified: ready to install.
+    Done,
+    /// Stopped by the cancellation; nothing is kept.
+    Stopped,
+}
+
+/// The update mechanism of the build, behind the core (JAR-36, ADR-0066):
+/// implemented by the shell around `tauri-plugin-updater`, faked in tests.
+/// It holds what [`check`](Self::check) found until it is installed.
+#[async_trait]
+pub trait Updater: Send + Sync {
+    /// The version that is running, `x.y.z`.
+    fn current_version(&self) -> String;
+
+    /// Asks the release endpoint whether a version newer than the running
+    /// one is published; `None` when there is none.
+    ///
+    /// # Errors
+    ///
+    /// [`UpdaterError::Unavailable`] when this build cannot update itself,
+    /// [`UpdaterError::Failed`] when the endpoint cannot be read.
+    async fn check(&self) -> Result<Option<AvailableUpdate>, UpdaterError>;
+
+    /// Downloads the version [`check`](Self::check) found and verifies its
+    /// signature; an invalid signature is an error and nothing is kept.
+    /// Calls `progress` with the bytes received and the size, when known.
+    /// When `cancel` fires, the download stops at once.
+    ///
+    /// # Errors
+    ///
+    /// [`UpdaterError::Failed`] when the download or the signature fails, or
+    /// when no version was found first.
+    async fn download(
+        &self,
+        progress: &(dyn Fn(u64, Option<u64>) + Send + Sync),
+        cancel: CancellationToken,
+    ) -> Result<DownloadOutcome, UpdaterError>;
+
+    /// Installs the version downloaded, and starts Jarvis again on it when
+    /// `restart` is set (the user asked; otherwise Jarvis is quitting and
+    /// the new version runs at the next launch). Called between two turns
+    /// only. On Windows the installer closes the application itself, so the
+    /// call may not return.
+    ///
+    /// # Errors
+    ///
+    /// [`UpdaterError::Failed`] when nothing was downloaded, or the
+    /// installer cannot start.
+    async fn install(&self, restart: bool) -> Result<(), UpdaterError>;
+}
+
+/// What the previous run left for the first start of a new version: the
+/// release notes of the version it downloaded, kept on disk until that
+/// version runs (JAR-36).
+pub trait UpdateNotes: Send + Sync {
+    /// Keeps the notes of `version`, which is about to be installed.
+    ///
+    /// # Errors
+    ///
+    /// The reason it could not be written; the update goes on without the
+    /// notes.
+    fn keep(&self, version: &str, notes: &str) -> Result<(), String>;
+
+    /// The notes kept for `running`, the version that runs now, and forgets
+    /// them; `None` when no update led to this start, or the notes are for
+    /// another version.
+    fn take(&self, running: &str) -> Option<String>;
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_unavailable_build_says_why() {
+        assert_eq!(
+            serde_json::to_value(UpdateState::Unavailable {
+                reason: "no key".into()
+            })
+            .unwrap(),
+            serde_json::json!({ "phase": "unavailable", "reason": "no key" })
+        );
+    }
 
     #[test]
     fn an_update_state_says_its_phase() {
