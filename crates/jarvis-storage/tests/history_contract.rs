@@ -107,6 +107,25 @@ fn saving_a_turn_updates_the_profile_and_activity_but_not_the_preview() {
 }
 
 #[test]
+fn saving_a_session_again_updates_the_preview_it_is_listed_with() {
+    // `save_session` replaces what was stored, its first turn included: the
+    // preview `history.list` shows is the new first request (JAR-245).
+    let mut db = Database::open_in_memory().unwrap();
+    db.save_session(&session("s1", &["bonjour"], 1_000))
+        .unwrap();
+    let mut replaced = session("s1", &["bonsoir"], 1_000);
+    replaced.updated_at_ms = 2_000;
+    db.save_session(&replaced).unwrap();
+
+    let store = HistoryStore::new(db);
+    let listed = store.list_sessions(&HistoryQuery::default()).unwrap();
+    assert_eq!(listed.sessions.len(), 1);
+    assert_eq!(listed.sessions[0].preview, "bonsoir");
+    assert_eq!(listed.sessions[0].updated_at_ms, 2_000);
+    assert_eq!(listed.sessions[0].turn_count, 1);
+}
+
+#[test]
 fn a_session_saved_without_turns_has_an_empty_preview() {
     let mut db = Database::open_in_memory().unwrap();
     let empty = session("s1", &[], 1_000);
