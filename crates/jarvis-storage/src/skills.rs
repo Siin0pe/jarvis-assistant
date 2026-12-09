@@ -3,6 +3,7 @@
 //! engine as [`SkillDoc`]s: the core reads no file (ADR-0023).
 
 use std::fs;
+use std::io;
 use std::path::Path;
 
 use jarvis_protocol::SkillDoc;
@@ -16,8 +17,8 @@ use crate::error::{Result, StorageError};
 /// # Errors
 ///
 /// [`StorageError::Io`] when the folder or one of its skills cannot be
-/// read: the plugin is refused whole rather than run without one of its
-/// skills (`AGENTS.md`).
+/// read, or when a skill's file name is not valid UTF-8: the plugin is
+/// refused whole rather than run without one of its skills (`AGENTS.md`).
 pub fn read(dir: &Path) -> Result<Vec<SkillDoc>> {
     let io = |path: &Path| {
         let path = path.to_path_buf();
@@ -29,8 +30,16 @@ pub fn read(dir: &Path) -> Result<Vec<SkillDoc>> {
         if path.extension().is_none_or(|ext| ext != "md") {
             continue;
         }
+        // A name Jarvis cannot read is an error, never a skill left out: the
+        // plugin would run with only part of its skills (JAR-245).
         let Some(name) = path.file_stem().and_then(|stem| stem.to_str()) else {
-            continue;
+            return Err(StorageError::Io {
+                path,
+                source: io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "the name of a skill is not valid UTF-8",
+                ),
+            });
         };
         let name = name.to_owned();
         let text = fs::read_to_string(&path).map_err(io(&path))?;
