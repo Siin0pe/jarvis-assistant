@@ -4,13 +4,14 @@
 
 use super::ports::Capturer;
 use crate::frame::{CaptureError, Frame};
+use tokio_util::sync::CancellationToken;
 
 /// macOS's capturer, which refuses every call until the port exists.
 #[derive(Debug)]
 pub(crate) struct SystemCapturer;
 
 impl Capturer for SystemCapturer {
-    fn capture(&self) -> Result<Frame, CaptureError> {
+    fn capture(&self, _cancel: &CancellationToken) -> Result<Frame, CaptureError> {
         Err(CaptureError::Unavailable("macOS"))
     }
 }

@@ -16,6 +16,11 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const USES = /^\s*"([^"]+)"\s*->\s*"([^"]+)"\s*\[label="uses"/;
+const NODE = /^\s*"([^"]+)"\s*\[/;
+const DIGRAPH = /^\s*digraph\s*\{/m;
+
+/** The cargo-modules release CI installs, whose DOT this script reads. */
+export const MODULES_VERSION = "0.28.0";
 
 /**
  * Cycles accepted, each with its reason, as an `#[expect(…, reason)]` is:
@@ -51,6 +56,45 @@ export function parseUses(dot) {
     }
   }
   return edges;
+}
+
+/** The modules a cargo-modules DOT graph declares, its crate root included. */
+export function moduleNodes(dot) {
+  const modules = [];
+  for (const line of dot.split("\n")) {
+    const match = NODE.exec(line);
+    if (match) {
+      modules.push(match[1]);
+    }
+  }
+  return modules;
+}
+
+/**
+ * What is wrong with `output`, the `cargo modules --version` line: `null`
+ * when it is the pinned release, else a message. Another release may write
+ * DOT this script cannot read, which would pass every target silently.
+ */
+export function versionGap(output) {
+  if (output.includes(MODULES_VERSION)) return null;
+  return `cargo-modules ${MODULES_VERSION} is required (install: cargo install cargo-modules@${MODULES_VERSION} --locked), found ${output.trim() || "no version"}`;
+}
+
+/**
+ * What is wrong with a target's `dot` graph: `null` when it was read, else a
+ * message. A graph without a `digraph`, or with several modules and no
+ * « uses » edge at all, is not « no cycle »: it is a graph this script could
+ * not read, and the check fails closed.
+ */
+export function graphGap(dot, root) {
+  if (!DIGRAPH.test(dot)) {
+    return "cargo modules returned no DOT digraph: check its version and options";
+  }
+  const modules = moduleNodes(dot).filter((module) => module !== root);
+  if (modules.length > 1 && parseUses(dot).length === 0) {
+    return `${modules.length} modules but no "uses" edge at all: the DOT format changed (expected cargo-modules ${MODULES_VERSION})`;
+  }
+  return null;
 }
 
 /**
@@ -166,9 +210,22 @@ function moduleGraph({ pkg, select }) {
 
 function main() {
   let failed = false;
+  const version = execFileSync("cargo", ["modules", "--version"], { encoding: "utf8" });
+  const wrongVersion = versionGap(version);
+  if (wrongVersion !== null) {
+    console.error(wrongVersion);
+    process.exit(1);
+  }
   const found = [];
   for (const target of workspaceTargets()) {
-    const cycles = findCycles(parseUses(moduleGraph(target)), target.root);
+    const dot = moduleGraph(target);
+    const gap = graphGap(dot, target.root);
+    if (gap !== null) {
+      failed = true;
+      console.error(`${target.name}: ${gap}`);
+      continue;
+    }
+    const cycles = findCycles(parseUses(dot), target.root);
     found.push(...cycles);
     const refused = cycles.filter((cycle) => !isAllowed(cycle));
     for (const cycle of cycles.filter((cycle) => isAllowed(cycle))) {

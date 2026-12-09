@@ -66,5 +66,12 @@ filter = 'binary_id(jarvis-voice::pocket_model)'
 slow-timeout = { period = "30s", terminate-after = 3 }
 test-group = "speech-recognition-model"
 
+# The processor probe's test (JAR-243) spins one thread and reads the whole
+# machine's load: beside other tests it read 100 % on a 3-core macOS runner.
+# It runs with no other test.
+[[profile.default.overrides]]
+filter = 'package(jarvis-shell) & test(=cpu::tests::a_busy_processor_reads_its_share_of_the_load)'
+threads-required = "num-test-threads"
+
 [test-groups]
 speech-recognition-model = { max-threads = 1 }
