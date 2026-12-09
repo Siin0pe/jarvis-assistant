@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { texts } from "../../texts";
 import { find, render } from "../../ui/test/mount";
 import { AT_REST } from "../motion";
+import cases from "./link-cases.json";
 import { citedSource, linkOf, type WebAnswer } from "./sources";
 import WebSearchPopup from "./WebSearchPopup.svelte";
 
@@ -154,19 +155,14 @@ describe("WebSearchPopup", () => {
   });
 });
 
+// Every way to write this machine's own addresses; `capabilities/default.json` is the shell's second line.
 describe("linkOf", () => {
-  it("never links this machine's own addresses", () => {
-    for (const url of ["http://localhost:1420/", "https://tauri.localhost/x", "http://127.0.0.1:8080/", "http://[::1]/"]) {
-      expect(linkOf(url)).toBeNull();
-    }
+  it("never links this machine's own addresses, nor anything but http and https", () => {
+    for (const url of cases.refused) expect(linkOf(url), url).toBeNull();
   });
 
-  it("keeps http and https addresses only", () => {
-    expect(linkOf("https://brave.com/a?b=1")).toBe("https://brave.com/a?b=1");
-    expect(linkOf("HTTP://Example.org")).toBe("http://example.org/");
-    for (const url of ["javascript:alert(1)", "file:///etc/passwd", "data:text/html,x", "mailto:a@b.c", "brave.com", ""]) {
-      expect(linkOf(url)).toBeNull();
-    }
+  it("keeps the other web addresses, normalized", () => {
+    for (const [url, href] of cases.allowed) expect(linkOf(url)).toBe(href);
   });
 });
 
