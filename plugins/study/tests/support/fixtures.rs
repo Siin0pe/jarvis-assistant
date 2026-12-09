@@ -134,12 +134,12 @@ pub(crate) fn write_pdf(dir: &Path) -> PathBuf {
             dictionary! {},
             content.encode().expect("the content encodes"),
         ));
-        let page_id = document.add_object(dictionary! {
+        let leaf_id = document.add_object(dictionary! {
             "Type" => "Page",
             "Parent" => pages_id,
             "Contents" => content_id,
         });
-        kids.push(page_id.into());
+        kids.push(leaf_id.into());
     }
     let pages = dictionary! {
         "Type" => "Pages",
