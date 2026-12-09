@@ -47,16 +47,30 @@ mod tests {
     use super::*;
 
     #[tokio::test]
-    async fn a_busy_processor_reads_a_load() {
+    async fn a_busy_processor_reads_its_share_of_the_load() {
+        let cpus = std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get);
         let cpu = SystemCpu::default();
-        // The first reading only gives `sysinfo` its starting point.
-        let _first = cpu.sample().await;
+        // The first reading only gives `sysinfo` its starting point: a
+        // second one that ignored it would read its value, not the spin.
+        assert!(cpu.sample().await.is_some(), "a processor to read");
         let end = std::time::Instant::now() + std::time::Duration::from_millis(500);
         while std::time::Instant::now() < end {
             std::hint::spin_loop();
         }
         let load = cpu.sample().await.expect("a processor to read");
-        // One thread spun the whole time: a share of the machine, not none.
-        assert!(load > 0.0 && load <= 100.0, "load: {load}");
+        // One thread spun the whole time: about one processor's share,
+        // `100 / cpus`, not none and not a constant such as the whole
+        // machine. The bounds leave room for the other tests of a loaded
+        // runner; a machine with a single processor can only read its whole.
+        let share = 100.0 / f32::from(u16::try_from(cpus).expect("fewer than 65,536 processors"));
+        let (least, most) = if cpus > 1 {
+            (share * 0.1, 100.0 - share * 0.1)
+        } else {
+            (50.0, 100.0)
+        };
+        assert!(
+            (least..=most).contains(&load),
+            "load: {load}, one of {cpus} processors (a share is {share})"
+        );
     }
 }

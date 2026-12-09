@@ -12,8 +12,10 @@ struct FakeWindow {
     refuses: bool,
     /// The last value given to its page, `None` until it gets one.
     page: Cell<Option<bool>>,
-    /// How many times its page was told.
+    /// How many times its page was told, refused tells included.
     tells: Cell<usize>,
+    /// How many of those tells its page refuses before accepting one.
+    page_refusals: Cell<usize>,
 }
 
 impl FakeWindow {
@@ -60,9 +62,13 @@ impl HudWindow for FakeWindow {
     fn is_minimized(&self) -> Result<bool, &'static str> {
         Ok(self.minimized.get())
     }
-    fn set_page_visible(&self, visible: bool) -> Result<(), &'static str> {
-        self.page.set(Some(visible));
+    fn set_page_visible(&self, visible: bool) -> Result<(), String> {
         self.tells.set(self.tells.get() + 1);
+        if self.page_refusals.get() > 0 {
+            self.page_refusals.set(self.page_refusals.get() - 1);
+            return Err("refused".to_owned());
+        }
+        self.page.set(Some(visible));
         Ok(())
     }
 }
@@ -257,6 +263,32 @@ fn a_page_is_told_only_when_its_window_s_state_changes() {
     main.minimized.set(true);
     look_both(&main, &orb, &presence);
     assert_eq!(main.tells.get(), 1);
+}
+
+#[test]
+fn a_page_that_refused_its_state_is_told_again_at_the_next_look() {
+    let orb = FakeWindow {
+        page_refusals: Cell::new(1),
+        ..FakeWindow::default()
+    };
+    let presence = HudPresence::new();
+    // What its page says of itself; the hidden window is not on screen.
+    presence.set(ORB_WINDOW, true);
+
+    // The hidden orb's page refuses its first tell (the startup case of
+    // `tauri.conf.json`'s `visible: false`, JAR-243).
+    look(ORB_WINDOW, &orb, &presence);
+    assert_eq!(orb.tells.get(), 1);
+    assert_eq!(orb.page.get(), None);
+    // The next look asks again, and the state is recorded only once the page
+    // was told.
+    look(ORB_WINDOW, &orb, &presence);
+    assert_eq!(orb.tells.get(), 2);
+    assert_eq!(orb.page.get(), Some(false));
+    assert!(!presence.on_screen(ORB_WINDOW));
+    // Told again now: nothing more to say.
+    look(ORB_WINDOW, &orb, &presence);
+    assert_eq!(orb.tells.get(), 2);
 }
 
 #[test]
