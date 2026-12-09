@@ -3,6 +3,7 @@
 [plugin]
 id = "jarvis.echo"
 name = "Écho (test)"
+description = "Répète le texte qu'on lui donne : le plugin de test du dépôt."
 version = "0.1.0"
 api = "1"
 defaultEnabled = false
