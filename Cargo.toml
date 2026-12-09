@@ -11,6 +11,7 @@ members = [
     "plugins/echo",
     "plugins/screen",
     "plugins/files",
+    "plugins/websearch",
     "crates/jarvis-models",
     "crates/jarvis-cli",
     "crates/jarvis-bench",
@@ -118,6 +119,12 @@ unicode-normalization = "0.1"
 globset = "0.4"
 # Plugin versions, parsed as SemVer 2.0.0 (JAR-59).
 semver = "1"
+# Page addresses of the web search plugin (JAR-24), parsed and its query
+# strings encoded the way the WHATWG URL standard writes them.
+url = "2"
+# The character set a web page declares, to decode it (JAR-24). Already
+# compiled for `reqwest`'s `charset` feature.
+encoding_rs = "0.8"
 # Session and turn ids: UUID v7, time-ordered (JAR-2 design).
 uuid = { version = "1", features = ["v7"] }
 # The plugins' MCP servers and their client (ADR-0004, JAR-7): the official
