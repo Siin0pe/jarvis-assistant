@@ -593,6 +593,8 @@ export const texts = {
     /** A microphone the settings name but the system no longer lists. */
     absentDevice: (id: string) => `${id} (absent)`,
     noMicrophone: "Aucun micro trouvé : Jarvis suit celui du système dès qu'il en voit un.",
+    /** `audio.devices` was refused or did not answer: the list is unknown (JAR-247). */
+    devicesFailed: "Les micros n'ont pas pu être lus.",
     test: "Tester la voix",
     loading: "Lecture des réglages…",
     loadFailed: "Les réglages n'ont pas pu être lus.",

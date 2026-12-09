@@ -41,7 +41,8 @@
   type Loaded = { kind: "loading" } | { kind: "failed" } | { kind: "ready"; settings: CoreSettings };
 
   let loaded = $state<Loaded>({ kind: "loading" });
-  let devices = $state<AudioDevice[]>([]);
+  /** `audio.devices`'s answer, or why it could not be read (JAR-247). */
+  let devices = $state<AudioDevice[] | "loading" | "failed">("loading");
   /** `voice.list`'s answer, once it came. */
   let voices = $state<VoiceInfo[] | "loading" | "failed">("loading");
   /** What the last « Tester la voix » gave, for the live region. */
@@ -60,7 +61,15 @@
   const voiceOutput = $derived(hud.voiceOutput ?? shown?.voiceOutput ?? true);
   /** The switch's drawn position: a move is put back and only asked for. */
   let outputShown = $derived(voiceOutput);
-  const microphones = $derived(microphoneOptions(devices, shown?.inputDevice ?? null));
+  const listedDevices = $derived(Array.isArray(devices) ? devices : null);
+  const microphones = $derived(microphoneOptions(listedDevices, shown?.inputDevice ?? null));
+  const microphoneHelp = $derived(
+    devices === "failed"
+      ? texts.voice.devicesFailed
+      : listedDevices !== null && listedDevices.length === 0
+        ? texts.voice.noMicrophone
+        : undefined,
+  );
   const listed = $derived(Array.isArray(voices) ? voices : null);
   const voice = $derived(shown === null ? null : voiceInUse(listed ?? [], shown));
   const voiceChoices = $derived(shown === null ? [] : voiceOptions(listed, shown.language, voice));
@@ -100,13 +109,14 @@
     await loadSettings();
   }
 
-  /** No microphone listed: the voice has not started, or cannot list them. */
+  /** The microphones, or why they could not be read (JAR-247). */
   async function loadDevices(): Promise<void> {
+    devices = "loading";
     try {
-      const listed = await send({ type: "audio.devices" });
-      devices = listed.status === "audio_devices" ? listed.devices : [];
+      const read = await send({ type: "audio.devices" });
+      devices = read.status === "audio_devices" ? read.devices : "failed";
     } catch {
-      devices = [];
+      devices = "failed";
     }
   }
 
@@ -215,15 +225,21 @@
             />
           {/snippet}
         </SettingRow>
-        <SettingRow label={texts.voice.microphone} help={devices.length === 0 ? texts.voice.noMicrophone : undefined}>
+        <SettingRow label={texts.voice.microphone} help={microphoneHelp}>
           {#snippet control(id, helpId)}
-            <Select
-              {id}
-              options={microphones}
-              value={shown.inputDevice ?? SYSTEM_MICROPHONE}
-              aria-describedby={helpId}
-              onchange={(event) => void change({ inputDevice: inputDevice(valueOf(event)) })}
-            />
+            <div class="devices">
+              <Select
+                {id}
+                options={microphones}
+                value={shown.inputDevice ?? SYSTEM_MICROPHONE}
+                disabled={listedDevices === null}
+                aria-describedby={helpId}
+                onchange={(event) => void change({ inputDevice: inputDevice(valueOf(event)) })}
+              />
+              {#if devices === "failed"}
+                <Button size="compact" onclick={() => void loadDevices()}>{texts.voice.retry}</Button>
+              {/if}
+            </div>
           {/snippet}
         </SettingRow>
       </div>
@@ -250,6 +266,12 @@
 
   .test {
     margin-top: var(--space-20);
+  }
+
+  .devices {
+    display: flex;
+    align-items: center;
+    gap: var(--space-10);
   }
 
   .note {
