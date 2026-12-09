@@ -87,15 +87,26 @@ describe("AutostartRow", () => {
     expect(root.textContent).toContain(texts.autostart.changeFailed);
   });
 
-  it.each([
-    ["a development build", undefined, texts.autostart.unavailable],
-    ["an unreadable system", [rejected("autostart_failed")], texts.autostart.loadFailed],
-  ])("is disabled for %s, never shown as off by choice", async (_name, get, line) => {
-    const { send } = core({ "autostart.get": get });
+  it("shows no switch when the start entry cannot be read, and reads it again on demand", async () => {
+    const { send, sent } = core({ "autostart.get": [rejected("autostart_failed"), state(true)] });
     const root = render(AutostartRow, { send });
     await settle();
-    expect(toggle(root).disabled).toBe(true);
-    expect(root.textContent).toContain(line);
+    expect(root.querySelector('input[role="switch"]')).toBeNull();
+    expect(root.textContent).toContain(texts.autostart.loadFailed);
+
+    button(root, texts.autostart.retry)?.click();
+    await settle();
+    expect(sent.filter((c) => c.type === "autostart.get")).toHaveLength(2);
+    expect(toggle(root).checked).toBe(true);
+  });
+
+  it("shows no switch for a development build, never one announced off", async () => {
+    const { send } = core({ "autostart.get": undefined });
+    const root = render(AutostartRow, { send });
+    await settle();
+    expect(root.querySelector('input[role="switch"]')).toBeNull();
+    expect(root.textContent).toContain(texts.autostart.unavailable);
+    expect(button(root, texts.autostart.retry)).toBeUndefined();
   });
 });
 

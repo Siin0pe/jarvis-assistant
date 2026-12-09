@@ -8,7 +8,9 @@ use super::interface::{
     EventScope, InterfaceSurface, RadialAction, THEME_TOKENS, WIDGET_COMMANDS, event_scope,
 };
 use super::settings::SettingKind;
-use super::{CORE_PLUGIN, ManifestError, PLUGIN_API, PluginManifest, PluginPermission};
+use super::{
+    CORE_PLUGIN, EngineSurface, ManifestError, PLUGIN_API, PluginManifest, PluginPermission,
+};
 use crate::event::EVENT_TYPES;
 
 impl PluginManifest {
@@ -48,6 +50,10 @@ impl PluginManifest {
         if !is_slug(name) || meta.id.as_str() == CORE_PLUGIN {
             return Err(bad_id());
         }
+        // The only label of the plugin's switch and chip (ENF-07).
+        if meta.name.trim().is_empty() {
+            return Err(ManifestError::EmptyLabel(meta.id.to_string()));
+        }
         // Shown under the name in the settings (EF-11): never a blank line.
         if meta.description.trim().is_empty() {
             return Err(ManifestError::NoDescription(meta.id.to_string()));
@@ -77,37 +83,12 @@ impl PluginManifest {
             return Err(ManifestError::NoSurface(meta.id.to_string()));
         }
         if let Some(engine) = &self.engine {
-            unique("mcp", engine.mcp.iter().map(|m| m.name.as_str()))?;
-            unique("tool", engine.tools.iter().map(|t| t.name.as_str()))?;
-            for server in &engine.mcp {
-                name_check("bin", &server.bin, Dots::Refused)?;
-            }
-            for tool in &engine.tools {
-                name_check("tool", &tool.name, Dots::Allowed)?;
-                if let Some(bad) = tool.paths.iter().find(|p| !p.starts_with('/')) {
-                    return Err(ManifestError::BadPointer(bad.clone()));
-                }
-                if let Some(pointer) = &tool.confirm_when
-                    && (tool.confirm.is_none() || !pointer.starts_with('/'))
-                {
-                    return Err(ManifestError::BadPointer(pointer.clone()));
-                }
-                if tool.read_only && tool.confirm.is_some() {
-                    return Err(ManifestError::ReadOnlyConfirm(tool.name.clone()));
-                }
-                if let Some(summary) = &tool.summary
-                    && !is_template(summary)
-                {
-                    return Err(ManifestError::BadSummary(summary.clone()));
-                }
-            }
-            if let Some(skills) = &engine.skills {
-                relative(skills)?;
-            }
+            validate_engine(engine)?;
         }
         if let Some(front) = &self.front {
             unique("widget", front.widgets.iter().map(|w| w.id.as_str()))?;
             for widget in &front.widgets {
+                name_check("widget", &widget.id, Dots::Refused)?;
                 relative(&widget.entry)?;
                 for event in &widget.events {
                     // `ui.show` has no scope: it is for the HUD only.
@@ -226,6 +207,44 @@ impl PluginManifest {
     }
 }
 
+/// The servers, the tools' policies and the skills folder.
+fn validate_engine(engine: &EngineSurface) -> Result<(), ManifestError> {
+    unique("mcp", engine.mcp.iter().map(|m| m.name.as_str()))?;
+    unique("tool", engine.tools.iter().map(|t| t.name.as_str()))?;
+    for server in &engine.mcp {
+        name_check("mcp", &server.name, Dots::Refused)?;
+        name_check("bin", &server.bin, Dots::Refused)?;
+    }
+    for tool in &engine.tools {
+        name_check("tool", &tool.name, Dots::Allowed)?;
+        if let Some(bad) = tool.paths.iter().find(|p| !p.starts_with('/')) {
+            return Err(ManifestError::BadPointer(bad.clone()));
+        }
+        if let Some(pointer) = &tool.confirm_when
+            && (tool.confirm.is_none() || !pointer.starts_with('/'))
+        {
+            return Err(ManifestError::BadPointer(pointer.clone()));
+        }
+        if let Some(pointer) = &tool.always_allow_by
+            && !pointer.starts_with('/')
+        {
+            return Err(ManifestError::BadPointer(pointer.clone()));
+        }
+        if tool.read_only && tool.confirm.is_some() {
+            return Err(ManifestError::ReadOnlyConfirm(tool.name.clone()));
+        }
+        if let Some(summary) = &tool.summary
+            && !is_template(summary)
+        {
+            return Err(ManifestError::BadSummary(summary.clone()));
+        }
+    }
+    if let Some(skills) = &engine.skills {
+        relative(skills)?;
+    }
+    Ok(())
+}
+
 /// Text with `{/pointer}` placeholders: braces balanced, never nested,
 /// each holding a JSON pointer.
 fn is_template(s: &str) -> bool {
@@ -247,6 +266,8 @@ fn is_template(s: &str) -> bool {
     true
 }
 
+/// The keys the shell can register, and only those (`shortcuts/keys.rs`,
+/// `global-hotkey`'s spellings): a test of the shell compares the two.
 fn is_shortcut(keys: &str) -> bool {
     let parts: Vec<&str> = keys.split('+').collect();
     let Some((key, modifiers)) = parts.split_last() else {
@@ -254,23 +275,27 @@ fn is_shortcut(keys: &str) -> bool {
     };
     let mut seen = Vec::new();
     for modifier in modifiers {
-        if !["Ctrl", "Alt", "Shift", "Win"].contains(modifier) || seen.contains(modifier) {
+        if !["Ctrl", "Alt", "Shift", "Super"].contains(modifier) || seen.contains(modifier) {
             return false;
         }
         seen.push(modifier);
     }
+    // `F1` to `F24`, written without a leading zero.
     let function = key
         .strip_prefix('F')
+        .filter(|n| !n.starts_with('0'))
         .and_then(|n| n.parse::<u8>().ok())
         .is_some_and(|n| (1..=24).contains(&n));
-    let single = key.len() == 1
+    let character = key.len() == 1
         && key
             .chars()
             .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit());
-    // A bare letter would catch normal typing: at least one modifier, and
-    // not Shift alone.
-    let modified = !modifiers.is_empty() && modifiers != ["Shift"];
-    (single || function || *key == "Space") && (modified || function)
+    let has = |modifier: &'static str| seen.contains(&modifier);
+    // A key alone, or with Shift alone, would be taken from what is typed.
+    let modified = has("Ctrl") || has("Alt") || has("Super");
+    // Windows reads Ctrl+Alt on a character key as AltGr.
+    let alt_gr = character && has("Ctrl") && has("Alt") && !has("Super");
+    (character || function || *key == "Space") && modified && !alt_gr
 }
 
 fn is_hex_color(s: &str) -> bool {
@@ -286,8 +311,16 @@ fn is_slug(s: &str) -> bool {
 /// A host name as RFC 1123 (§2.1) writes it, in lowercase: dot-separated
 /// labels of letters, digits and inner hyphens, 63 bytes each, 253 in all.
 /// No scheme, port, path or IP literal: the settings show it as written.
+/// A name whose last label is a number is read as an IPv4 address (WHATWG
+/// URL, « ends in a number »: `127.1`, `0x7f000001`); IPv6 has colons.
 fn is_host(s: &str) -> bool {
-    s.len() <= 253
+    let last = s.rsplit('.').next().unwrap_or(s);
+    let number = match last.strip_prefix("0x") {
+        Some(hex) => hex.bytes().all(|b| b.is_ascii_hexdigit()),
+        None => !last.is_empty() && last.bytes().all(|b| b.is_ascii_digit()),
+    };
+    !number
+        && s.len() <= 253
         && s.split('.').all(|label| {
             (1..=63).contains(&label.len())
                 && !label.starts_with('-')
@@ -394,7 +427,7 @@ mod tests {
         let result = manifest(
             "",
             "",
-            "[interface]\nshortcuts = [{ id = \"s\", label = \"L\", keys = \"Ctrl+Alt+S\", action = { prompt = \"x\" } }, { id = \"s\", label = \"M\", keys = \"Ctrl+Alt+T\", action = { prompt = \"y\" } }]\n",
+            "[interface]\nshortcuts = [{ id = \"s\", label = \"L\", keys = \"Ctrl+Shift+S\", action = { prompt = \"x\" } }, { id = \"s\", label = \"M\", keys = \"Ctrl+Shift+T\", action = { prompt = \"y\" } }]\n",
         );
         assert!(matches!(
             result,

@@ -9,9 +9,10 @@
 //! application needs ([`ModelInstaller`], JAR-37), whose progress shows as
 //! `models.state`. Optional: the voice ([`VoiceServiceClient`], JAR-110),
 //! started in the background, whose failure shows as `voice.health` and leaves typed
-//! requests working; and, off until their ticket, the plugins (JAR-7) and
-//! the secrets (opened by the feature that needs them). None of them is
-//! replaced by a fake: each stand-in says what is missing.
+//! requests working; the build's plugins ([`PluginHost`], JAR-175), a
+//! broken one refused with a notice; and, off until a feature needs them,
+//! the secrets. None of them is replaced by a fake: each stand-in says what
+//! is missing.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -19,26 +20,30 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, bail};
 use jarvis_core::{
-    AgentLoop, Clock, EventBus, Memory, MemoryLink, ModelInstaller, NoPlugins, Orchestrator,
-    OrchestratorConfig, OrchestratorPorts, PermissionGate, ProfileManager, Profiles,
-    SessionManager, SettingsLink, StatusBoard, Telemetry,
+    AgentLoop, Clock, EventBus, Memory, MemoryLink, ModelInstaller, Orchestrator,
+    OrchestratorConfig, OrchestratorPorts, PermissionGate, PluginHost, ProfileManager, Profiles,
+    SessionManager, SettingsLink, StatusBoard, Telemetry, ToolRegistry,
 };
 use jarvis_model::{
     LaunchSpec, Launcher, LlamaClient, LlamaServerConfig, LlamaServerManager, LocalModel,
 };
 use jarvis_protocol::{
-    Command, CommandOutcome, CoreSettings, CoreStatus, ModelServer, ModelStore, PermissionSettings,
-    ProfileStore, SettingsStore, ValidationMode, VoiceLink,
+    Command, CommandOutcome, CoreSettings, CoreStatus, Engine, ModelServer, ModelStore,
+    PermissionSettings, PluginStore, ProfileStore, SettingsStore, ValidationMode, VoiceLink,
 };
 use jarvis_storage::{
     Config, ConfigPermissions, ConfigStore, DataDir, HistoryStore, MemoryBank, load_permissions,
 };
 use jarvis_voice::{VoiceParts, VoiceServiceClient};
 
+use crate::builtin_plugins::PluginSources;
 use crate::cpu::SystemCpu;
 use crate::gpu;
 use crate::routing::try_route;
 use crate::system_paths::{SystemPaths, default_protected_folders};
+use plugins::plugin_host;
+
+mod plugins;
 
 /// Environment variable naming the llama-server program, for a development
 /// build: a release ships it next to Jarvis, as a Tauri sidecar (spec §6.8).
@@ -55,11 +60,15 @@ pub fn llama_server_program() -> anyhow::Result<PathBuf> {
     if let Some(path) = std::env::var_os(LLAMA_SERVER_ENV).filter(|path| !path.is_empty()) {
         return Ok(PathBuf::from(path));
     }
+    Ok(exe_dir()?.join(format!("llama-server{}", std::env::consts::EXE_SUFFIX)))
+}
+
+/// The folder of the executable, where Tauri puts the sidecars.
+pub(crate) fn exe_dir() -> anyhow::Result<PathBuf> {
     let exe = std::env::current_exe().context("cannot locate the Jarvis executable")?;
-    let dir = exe
-        .parent()
-        .context("the Jarvis executable has no parent folder")?;
-    Ok(dir.join(format!("llama-server{}", std::env::consts::EXE_SUFFIX)))
+    exe.parent()
+        .map(Path::to_path_buf)
+        .context("the Jarvis executable has no parent folder")
 }
 
 /// Jarvis assembled: the orchestrator that runs the turns, the bus of its
@@ -88,6 +97,8 @@ pub struct Jarvis {
     telemetry: Telemetry,
     /// The models' installation (`models.download`, `models.pause`).
     models: ModelInstaller,
+    /// The build's plugins (`plugin.list`, `enable`, `disable`).
+    plugins: PluginHost,
 }
 
 impl std::fmt::Debug for Jarvis {
@@ -104,8 +115,9 @@ impl Jarvis {
     /// `voice` ([`SystemVoice`](jarvis_voice::SystemVoice) on
     /// `<data>/models/`); the models it needs are installed through
     /// `models` ([`ModelsFolder`](jarvis_models::ModelsFolder) on
-    /// `<data>/models/`). Nothing runs yet: [`start`] starts the
-    /// installation, the voice and the model.
+    /// `<data>/models/`), and the plugins read from `plugins`. Nothing runs
+    /// yet: [`start`] starts the installation, the plugins, the voice and the
+    /// model.
     ///
     /// [`start`]: Self::start
     ///
@@ -119,6 +131,7 @@ impl Jarvis {
         launcher: Arc<dyn Launcher>,
         voice: Arc<dyn VoiceParts>,
         models: Arc<dyn ModelStore>,
+        plugins: &PluginSources,
     ) -> anyhow::Result<Self> {
         data.create().context("data folder: cannot create it")?;
         let config_file = data.config_file();
@@ -128,6 +141,7 @@ impl Jarvis {
             .with_context(|| format!("configuration: cannot read {}", config_file.display()))?;
         let theme = shown_theme(&config);
         let autostart_asked = config.autostart_asked;
+        let plugin_choices = config.plugins.clone();
         let (settings, saved_profiles) = config.into_parts();
         let (sessions, memory) = open_database(data)?;
         let time_zone = system_time_zone()?;
@@ -168,12 +182,14 @@ impl Jarvis {
         LaunchSpec::new(&active, program, &models_dir, String::new())
             .with_context(|| format!("model profile {}", active.name.as_str()))?;
 
-        let (engine, settings_tools, memory_tools) = agent_loop(&server, &permissions, &memory)?;
+        let registry = Arc::new(ToolRegistry::new(Arc::clone(&plugins.launcher)));
+        let (engine, settings_tools, memory_tools) =
+            agent_loop(&server, &registry, &permissions, &memory)?;
+        let engine: Arc<dyn Engine> = Arc::new(engine);
         let voice = Arc::new(VoiceServiceClient::new(voice));
-        tracing::info!("plugins off: no plugin host yet, only the core's tools run");
         let orchestrator = Arc::new(Orchestrator::new(
             OrchestratorPorts {
-                engine: Arc::new(engine),
+                engine: Arc::clone(&engine),
                 voice: Arc::clone(&voice) as Arc<dyn VoiceLink>,
                 profiles: Arc::clone(&profiles) as Arc<dyn Profiles>,
                 cards: Arc::new(permissions.clone()),
@@ -191,20 +207,22 @@ impl Jarvis {
         ));
         orchestrator.answer_settings_tools(&settings_tools);
         orchestrator.answer_memory_tool(&memory_tools);
+        let plugins = plugin_host(
+            plugins,
+            &plugin_choices,
+            engine,
+            registry,
+            &bus,
+            Arc::clone(&store) as Arc<dyn PluginStore>,
+            &orchestrator,
+            settings.language,
+        );
         let status = StatusBoard::new(
             bus.clone(),
             Arc::clone(&orchestrator),
             Arc::new(permissions.clone()),
         );
-        // The system's graphics card (JAR-166): NVML on Windows and Linux,
-        // the kernel's counters on Linux for AMD, nothing on macOS yet.
-        let telemetry = Telemetry::new(
-            bus.clone(),
-            Arc::clone(&orchestrator),
-            Arc::clone(&voice) as Arc<dyn VoiceLink>,
-            gpu::system(),
-            Arc::new(SystemCpu::default()),
-        );
+        let telemetry = telemetry(&bus, &orchestrator, &voice);
         let models = ModelInstaller::new(bus.clone(), models);
         Ok(Self {
             orchestrator,
@@ -221,6 +239,7 @@ impl Jarvis {
             status,
             telemetry,
             models,
+            plugins,
         })
     }
 
@@ -267,7 +286,8 @@ impl Jarvis {
     /// `status` and `notice.dismiss`, then the orchestrator's commands (the
     /// settings, the microphones and the theme among them, JAR-149), then
     /// the permission gate's (`permission.*`), then `hud.visibility`, then
-    /// `models.download` and `models.pause`; otherwise gives it back, for the shell's own services (the
+    /// `models.download` and `models.pause`, then `plugin.list`, `enable` and
+    /// `disable`; otherwise gives it back, for the shell's own services (the
     /// shortcuts, JAR-138).
     ///
     /// # Errors
@@ -281,6 +301,7 @@ impl Jarvis {
                 &self.permissions,
                 &self.telemetry,
                 &self.models,
+                &self.plugins,
             ],
             command,
         )
@@ -299,7 +320,8 @@ impl Jarvis {
         &self.bus
     }
 
-    /// Starts the models' installation in the background (`models.state`),
+    /// Starts the enabled plugins and the models' installation in the
+    /// background (`plugin.state`, `models.state`),
     /// relays the model's health and the voice's events to the
     /// orchestrator, then starts the voice and the model on the active
     /// profile, side by side; returns once both are ready, or failed. The
@@ -315,21 +337,24 @@ impl Jarvis {
         // The relays run as long as the server and the voice publish.
         drop(self.orchestrator.relay_model_health(self.server.as_ref()));
         drop(self.orchestrator.listen());
+        // Returns at once: each plugin starts on its own task.
+        self.plugins.start();
         self.models.start().await;
         let (_voice, model) = tokio::join!(self.voice.start(&self.settings), self.profiles.start());
         model.context("model server")
     }
 
     /// At the end of Jarvis: stops the telemetry, closes the conversation (a running turn ends
-    /// as interrupted, its partial answer kept), stops the model server,
+    /// as interrupted, its partial answer kept), stops the plugins and the model server,
     /// then waits for the last turns and settings to be recorded.
     pub async fn stop(&self) {
         // Nothing is measured for a HUD that is gone.
         self.telemetry.set_visible(false).await;
         self.orchestrator.close_session().await;
         // Independent: the last writes need no model.
-        let (server, (), (), ()) = tokio::join!(
+        let (server, (), (), (), ()) = tokio::join!(
             self.server.stop(),
+            self.plugins.shutdown(),
             self.sessions.flush(),
             // After the history's writes, which it waits for itself.
             self.memory.flush(),
@@ -346,6 +371,7 @@ impl Jarvis {
 /// once the orchestrator, made after the loop, answers them.
 fn agent_loop(
     server: &Arc<LlamaServerManager>,
+    registry: &Arc<ToolRegistry>,
     permissions: &PermissionGate,
     memory: &Arc<Memory>,
 ) -> anyhow::Result<(AgentLoop, SettingsLink, MemoryLink)> {
@@ -357,13 +383,30 @@ fn agent_loop(
     let memory_tools = MemoryLink::default();
     let engine = AgentLoop::new(
         Arc::new(model),
-        Arc::new(NoPlugins),
+        Arc::clone(registry) as _,
         Arc::new(permissions.clone()),
     )
     .with_memory(Arc::clone(memory))
     .with_settings_tools(settings_tools.clone())
     .with_memory_tool(memory_tools.clone());
     Ok((engine, settings_tools, memory_tools))
+}
+
+/// The telemetry of a visible HUD, on the system's graphics card (JAR-166):
+/// NVML on Windows and Linux, the kernel's counters on Linux for AMD,
+/// nothing on macOS yet.
+fn telemetry(
+    bus: &EventBus,
+    orchestrator: &Arc<Orchestrator>,
+    voice: &Arc<VoiceServiceClient>,
+) -> Telemetry {
+    Telemetry::new(
+        bus.clone(),
+        Arc::clone(orchestrator),
+        Arc::clone(voice) as Arc<dyn VoiceLink>,
+        gpu::system(),
+        Arc::new(SystemCpu::default()),
+    )
 }
 
 /// The stores of `jarvis.db`, created or migrated now: the conversations,
@@ -435,12 +478,12 @@ fn system_time_zone() -> anyhow::Result<String> {
 }
 
 /// The recorded theme without a plugin's colors: `theme.select` refuses them
-/// until the plugin host exists (JAR-7), so a hand-written one is not shown
+/// until plugins' themes are applied, so a hand-written one is not shown
 /// either.
 fn shown_theme(config: &Config) -> jarvis_protocol::Theme {
     let mut theme = config.theme.clone();
     if let Some(plugin) = theme.plugin_id.take() {
-        tracing::warn!(%plugin, "a plugin's theme is ignored: no plugin runs yet");
+        tracing::warn!(%plugin, "a plugin's theme is ignored: not applied yet");
     }
     theme
 }

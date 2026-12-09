@@ -12,6 +12,7 @@
   // refuses them. Dev only (JAR-150).
   import { onDestroy } from "svelte";
   import type { Send } from "../bridge/send";
+  import type { Clock } from "../clock";
   import type { SettingsSection } from "../nav/screen";
   import type { Command } from "../protocol/Command";
   import { HudStore } from "../stores/hud.svelte";
@@ -35,6 +36,12 @@
   let store: HudStore | null = $state(null);
   let stop = () => {};
 
+  // The mockup's Tuesday, 1 December 2026, 09:42: the memory's dates depend
+  // on the day the screen opened, never on the machine running the capture
+  // (JAR-247).
+  const MOCKUP_TIME = new Date(2026, 11, 1, 9, 42).getTime();
+  const clock: Clock = { now: () => MOCKUP_TIME };
+
   // The orb is not part of this demo: the settings never reduce.
   const windows: WindowSwitch = { reduce: async () => {}, restore: async () => {} };
 
@@ -51,5 +58,5 @@
 </script>
 
 {#if store !== null}
-  <MainWindow hud={store.state} {send} {windows} screen={{ name: "settings", section }} />
+  <MainWindow hud={store.state} {send} {windows} {clock} screen={{ name: "settings", section }} />
 {/if}

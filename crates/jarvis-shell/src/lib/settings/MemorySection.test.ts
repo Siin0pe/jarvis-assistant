@@ -85,8 +85,12 @@ async function settle(): Promise<void> {
   flushSync();
 }
 
-async function mounted(send: Send, store = new HudStore({ now: () => 0 })): Promise<HTMLElement> {
-  const root = render(MemorySection, { hud: store.state, send });
+async function mounted(
+  send: Send,
+  store = new HudStore({ now: () => 0 }),
+  now = new Date(2026, 11, 1, 9, 42).getTime(),
+): Promise<HTMLElement> {
+  const root = render(MemorySection, { hud: store.state, send, clock: { now: () => now } });
   await settle();
   return root;
 }
@@ -121,6 +125,13 @@ describe("MemorySection", () => {
     expect(row(root, "partiel").textContent).toContain("Retenu le 28 novembre");
     expect(find(root, ".count").textContent).toBe("2 souvenirs affichés sur 2");
     expect(memoryListCalls(sent)[0]).toEqual({ type: "memory.list", after: null, limit: MEMORY_PAGE_SIZE });
+  });
+
+  it("names a memory's date against the HUD's clock, with its year when it is another", async () => {
+    const { send } = core({ lists: [page([item("m1", "un", 28)], 1, null)] });
+    const root = await mounted(send, new HudStore({ now: () => 0 }), new Date(2027, 0, 15, 12).getTime());
+
+    expect(row(root, "un").textContent).toContain("Retenu le 28 novembre 2026");
   });
 
   it("shows the items loaded against the core's total, never the total as a count of pages", async () => {

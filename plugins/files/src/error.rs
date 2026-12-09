@@ -1,0 +1,62 @@
+//! Why a file operation was not done.
+
+use std::io;
+use std::path::PathBuf;
+
+/// A refused or failed operation, as the model reads it.
+#[derive(Debug, thiserror::Error)]
+pub enum FilesError {
+    /// Not an absolute path free of `..`.
+    #[error("{0:?} is not an absolute path without '..'")]
+    NotAbsolute(String),
+    /// A canonical path is never a link: it appeared after the check.
+    #[error("{0:?} is a symbolic link")]
+    Link(PathBuf),
+    /// A folder, a device or a pipe where a file is needed.
+    #[error("{0:?} is not a regular file")]
+    NotAFile(PathBuf),
+    /// Over [`READ_MAX_BYTES`](crate::READ_MAX_BYTES).
+    #[error("{0:?} is too large")]
+    TooLarge(PathBuf),
+    /// Bytes that are not UTF-8 text.
+    #[error("{0:?} is not UTF-8 text")]
+    NotText(PathBuf),
+    /// The file is marked read-only.
+    #[error("{0:?} is read-only")]
+    ReadOnly(PathBuf),
+    /// Nothing is ever overwritten by a rename or a move.
+    #[error("{0:?} already exists")]
+    Exists(PathBuf),
+    /// A rename takes a bare name, never a path.
+    #[error("{0:?} is not a file name")]
+    NotAName(String),
+    /// Two renames of one call name the same file.
+    #[error("{0:?} is named twice")]
+    Twice(String),
+    /// Nothing to search for or to rename.
+    #[error("{0} is empty")]
+    Empty(&'static str),
+    /// The system refused.
+    #[error("{path:?}: {source}")]
+    Io {
+        /// The path the system was asked about.
+        path: PathBuf,
+        /// The system's reason.
+        source: io::Error,
+    },
+    /// A batch stopped part way.
+    #[error("{done} renamed, then {source}")]
+    Partly {
+        /// How many renames were done.
+        done: usize,
+        /// Why the next one was not.
+        source: Box<FilesError>,
+    },
+}
+
+impl FilesError {
+    pub(crate) fn io(path: impl Into<PathBuf>) -> impl FnOnce(io::Error) -> Self {
+        let path = path.into();
+        move |source| Self::Io { path, source }
+    }
+}

@@ -7,3 +7,17 @@ They are loaded by the core's `PluginHost` (JAR-7). Each plugin lives in its own
 - `screen/`: `jarvis.screen` looks at a zone of the screen and gives the image
   to the model's vision projector (JAR-25). Windows Graphics Capture on
   Windows; Linux and macOS capture are follow-ups.
+- `files/`: `jarvis.files` lists, searches, reads, writes, renames, moves and
+  deletes files (JAR-23, [ADR-0063](../docs/decisions/ADR-0063-files-plugin.md)).
+- `websearch/`: `jarvis.websearch`, the Web search and page reader (JAR-24).
+
+## How Jarvis finds a plugin
+
+[ADR-0060](../docs/decisions/ADR-0060-where-the-builds-plugins-are-read.md): a release reads `plugins/<folder>/` (the manifest and the skills) from the application's resources, and runs each server's program from the folder of Jarvis's executable. A plugin ships by adding both to the bundle (`bundle.resources`, `bundle.externalBin` in `tauri.conf.json`); none ships yet.
+
+In a development build, try the test plugin with:
+
+```sh
+cargo build -p jarvis-echo
+JARVIS_PLUGINS_DIR="$PWD/plugins" npm run tauri dev
+```

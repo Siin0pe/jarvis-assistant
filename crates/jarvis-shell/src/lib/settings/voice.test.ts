@@ -36,6 +36,14 @@ describe("microphoneOptions", () => {
     expect(microphoneOptions(devices, "b")).toHaveLength(3);
   });
 
+  it("shows the chosen microphone as is while the list is unknown, never absent", () => {
+    expect(microphoneOptions(null, "b")).toEqual([
+      { value: SYSTEM_MICROPHONE, label: "Micro du système" },
+      { value: "b", label: "b" },
+    ]);
+    expect(microphoneOptions(null, null)).toEqual([{ value: SYSTEM_MICROPHONE, label: "Micro du système" }]);
+  });
+
   it("maps the system's choice to no device", () => {
     expect(inputDevice(SYSTEM_MICROPHONE)).toBeNull();
     expect(inputDevice("b")).toBe("b");

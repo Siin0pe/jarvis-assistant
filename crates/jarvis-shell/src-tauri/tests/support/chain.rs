@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 
 use jarvis_protocol::mock::MockModelStore;
 use jarvis_protocol::{Event, EventEnvelope, Lang, ModelHealth, VoiceHealth};
-use jarvis_shell_lib::Jarvis;
+use jarvis_shell_lib::{Jarvis, PluginSources};
 use jarvis_voice::SystemVoice;
 use parking_lot::Mutex;
 use serde::Deserialize;
@@ -70,6 +70,8 @@ pub(crate) async fn start(answer: Answer) -> Chain {
         Arc::new(FakeLlama(answer)),
         Arc::new(voice),
         Arc::new(MockModelStore::installed()),
+        // No plugin: the recette measures the voice.
+        &PluginSources::none(),
     )
     .expect("Jarvis assembles");
     let bus = Recorder::start(&jarvis);

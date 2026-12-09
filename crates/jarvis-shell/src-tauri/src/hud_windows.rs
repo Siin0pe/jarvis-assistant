@@ -66,8 +66,9 @@ pub(crate) trait HudWindow {
     fn is_minimized(&self) -> Result<bool, Self::Error>;
     /// Tells the window's page whether the window is seen, for a system
     /// whose webview does not learn it (Windows, JAR-196); nothing to do
-    /// elsewhere.
-    fn set_page_visible(&self, visible: bool) -> Result<(), Self::Error>;
+    /// elsewhere. An error means the page still draws as it did: its
+    /// window's state is told again at the next look (JAR-243).
+    fn set_page_visible(&self, visible: bool) -> Result<(), String>;
 }
 
 impl<R: Runtime> HudWindow for tauri::WebviewWindow<R> {
@@ -94,20 +95,27 @@ impl<R: Runtime> HudWindow for tauri::WebviewWindow<R> {
         tauri::WebviewWindow::is_minimized(self)
     }
     #[cfg(windows)]
-    fn set_page_visible(&self, visible: bool) -> tauri::Result<()> {
+    fn set_page_visible(&self, visible: bool) -> Result<(), String> {
         page::set_visible(self, visible)
     }
     #[cfg(not(windows))]
-    fn set_page_visible(&self, _visible: bool) -> tauri::Result<()> {
+    fn set_page_visible(&self, _visible: bool) -> Result<(), String> {
         Ok(())
     }
 }
 
-/// Tells `window`'s page whether it is seen, logging a refusal: a page that
-/// keeps drawing a hidden window spends the CPU ENF-02 budgets.
-fn set_page<W: HudWindow>(label: &str, window: &W, visible: bool) {
-    if let Err(err) = window.set_page_visible(visible) {
-        tracing::debug!(error = %err, window = label, "the page's visibility could not be set");
+/// Tells `window`'s page whether it is seen: a page that keeps drawing a
+/// hidden window spends the CPU ENF-02 budgets. `false` when the page could
+/// not be told (the refusal is logged where it happens), so its window's
+/// state is told again at the next look instead of being recorded as done
+/// (JAR-243).
+fn set_page<W: HudWindow>(label: &str, window: &W, visible: bool) -> bool {
+    match window.set_page_visible(visible) {
+        Ok(()) => true,
+        Err(_refused) => {
+            tracing::debug!(window = label, "the page is told again at the next look");
+            false
+        }
     }
 }
 
@@ -158,15 +166,17 @@ pub(crate) fn try_fill_screen<W: HudWindow>(main: &W) {
     }
 }
 
-/// Hides `main`, closed by the user, and counts it hidden at once: GTK hides
-/// it after this returns, so asking the window now would still say shown.
+/// Hides `main`, closed by the user, and counts it hidden once its page was
+/// told: GTK hides it after this returns, so asking the window now would
+/// still say shown.
 pub(crate) fn hide_to_tray<W: HudWindow>(main: &W, presence: Option<&HudPresence>) {
     if let Err(err) = main.hide() {
         tracing::warn!(error = %err, "the main window could not be hidden");
         return;
     }
-    set_page(MAIN_WINDOW, main, false);
-    if let Some(presence) = presence {
+    if set_page(MAIN_WINDOW, main, false)
+        && let Some(presence) = presence
+    {
         presence.set_on_screen(MAIN_WINDOW, false);
     }
 }
@@ -180,11 +190,11 @@ pub(crate) fn look<W: HudWindow>(label: &str, window: &W, presence: &HudPresence
     match on_screen {
         Ok(on_screen) => {
             // A page draws by default: tell it only when its window's state
-            // changes, never at each resize.
-            if presence.on_screen(label) != on_screen {
-                set_page(label, window, on_screen);
+            // changes, never at each resize, and record the state only once
+            // it was told: a refused tell is asked again at the next look.
+            if presence.on_screen(label) != on_screen && set_page(label, window, on_screen) {
+                presence.set_on_screen(label, on_screen);
             }
-            presence.set_on_screen(label, on_screen);
         }
         Err(err) => tracing::debug!(error = %err, window = label, "a window's state is unknown"),
     }

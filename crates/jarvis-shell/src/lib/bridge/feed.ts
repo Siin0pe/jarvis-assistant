@@ -88,10 +88,19 @@ export class TauriSource implements EventSource {
             this.#clock.align(feed.tsMs);
             reload(feed);
           } else {
+            // One event the store could not apply does not drop the rest of
+            // its batch (JAR-247): each is applied, and the first failure is
+            // reported once the batch went through.
+            let failure: unknown = null;
             for (const envelope of feed.events) {
               this.#clock.align(envelope.tsMs);
-              sink(envelope);
+              try {
+                sink(envelope);
+              } catch (e: unknown) {
+                failure ??= e;
+              }
             }
+            if (failure !== null) fail(failure);
           }
         } catch (e: unknown) {
           // A message the store could not apply is reported, and the feed

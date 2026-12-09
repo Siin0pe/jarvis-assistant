@@ -19,7 +19,6 @@ use crate::memory::Memory;
 use crate::memory_tool::MemoryLink;
 use crate::settings_tool::SettingsLink;
 
-mod builtin_only;
 mod calls;
 mod ports;
 mod prompt;
@@ -28,7 +27,6 @@ mod run;
 pub(crate) use calls::error_result;
 mod skills;
 
-pub use builtin_only::NoPlugins;
 pub use ports::{PlanFacts, PlanGate, RegisteredTool, Reviewed, ToolExecutor, Verdict};
 
 /// Runs turns: asks the model, has every tool call reviewed by the gate,

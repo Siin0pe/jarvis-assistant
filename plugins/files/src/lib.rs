@@ -1,0 +1,21 @@
+//! `jarvis.files` (JAR-23, ADR-0063): the files plugin's MCP server.
+//!
+//! The permission gate checks and canonicalizes every path before a call
+//! reaches this server (ADR-0007, ADR-0028). The server still refuses what a
+//! canonical path never is: a relative path, a `..`, a symbolic link.
+//!
+//! ```
+//! assert_eq!(jarvis_files::READ_MAX_BYTES, 256 * 1024);
+//! ```
+
+mod change;
+mod error;
+mod look;
+mod path;
+mod server;
+
+pub use change::{Rename, delete, move_to, rename, write};
+pub use error::FilesError;
+pub use look::{LIST_MAX, SEARCH_MAX_RESULTS, SEARCH_MAX_VISITED, list, read, search};
+pub use path::READ_MAX_BYTES;
+pub use server::FilesServer;

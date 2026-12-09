@@ -73,14 +73,28 @@ pub(super) async fn launch_until_ready(
 ) -> Result<Running, LaunchFailure> {
     let api_key = new_api_key()
         .map_err(|err| LaunchFailure::Start(format!("cannot create the api key: {err}")))?;
-    let spec = LaunchSpec::new(
-        profile,
-        &inner.config.binary,
-        &inner.config.models_dir,
-        api_key,
-    )
-    .map_err(|err| LaunchFailure::Start(err.to_string()))?;
-    ensure_port_free(spec.port)?;
+    // The model files' stats and the port's bind are blocking: on a slow
+    // network share they would freeze a worker of the runtime, at each launch
+    // and each restart. They run on the blocking pool, and `stop` cuts the
+    // wait (JAR-120, JAR-243).
+    let checking = tokio::task::spawn_blocking({
+        let profile = profile.clone();
+        let program = inner.config.binary.clone();
+        let models_dir = inner.config.models_dir.clone();
+        move || {
+            let spec = LaunchSpec::new(&profile, &program, &models_dir, api_key)
+                .map_err(|err| LaunchFailure::Start(err.to_string()))?;
+            ensure_port_free(spec.port)?;
+            Ok::<LaunchSpec, LaunchFailure>(spec)
+        }
+    });
+    let spec = tokio::select! {
+        biased;
+        () = cancel.cancelled() => return Err(LaunchFailure::Cancelled),
+        checked = checking => checked.map_err(|err| {
+            LaunchFailure::Start(format!("cannot check the launch: {err}"))
+        })??,
+    };
 
     let mut process = inner.launcher.launch(&spec).await.map_err(|err| {
         LaunchFailure::Start(format!("cannot launch {}: {err}", spec.program.display()))

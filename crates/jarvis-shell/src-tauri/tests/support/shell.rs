@@ -16,7 +16,7 @@ use std::time::Duration;
 
 use jarvis_protocol::mock::MockModelStore;
 use jarvis_protocol::{Event, EventEnvelope, Lang, ModelHealth};
-use jarvis_shell_lib::Jarvis;
+use jarvis_shell_lib::{Jarvis, PluginSources};
 use jarvis_storage::DataDir;
 use jarvis_voice::{ListeningParts, SharedSensitivity, SpeechParts, VoiceParts, VoiceStartError};
 use tokio::sync::broadcast::Receiver;
@@ -87,14 +87,24 @@ pub(crate) fn assemble(setup: &Setup) -> anyhow::Result<Jarvis> {
     assemble_with(setup, FakeLlama::default())
 }
 
-/// Jarvis over `llama`, with no voice.
+/// Jarvis over `llama`, with no voice and no plugin.
 pub(crate) fn assemble_with(setup: &Setup, llama: FakeLlama) -> anyhow::Result<Jarvis> {
+    assemble_plugins(setup, llama, &PluginSources::none())
+}
+
+/// Jarvis over `llama` and `plugins`, with no voice.
+pub(crate) fn assemble_plugins(
+    setup: &Setup,
+    llama: FakeLlama,
+    plugins: &PluginSources,
+) -> anyhow::Result<Jarvis> {
     Jarvis::assemble(
         &setup.data,
         &setup.program,
         Arc::new(llama),
         Arc::new(NoVoiceModels),
         Arc::new(MockModelStore::installed()),
+        plugins,
     )
 }
 

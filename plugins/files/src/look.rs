@@ -1,0 +1,142 @@
+//! What reads: list one folder, search names under one, read a file.
+
+use std::fs;
+
+use tokio_util::sync::CancellationToken;
+use walkdir::WalkDir;
+
+use crate::error::FilesError;
+use crate::path::{absolute, found, text};
+
+/// Entries listed at most, proposed (ADR-0063).
+pub const LIST_MAX: usize = 1_000;
+/// Search results at most, proposed (ADR-0063).
+pub const SEARCH_MAX_RESULTS: usize = 100;
+/// Entries one search visits at most, proposed (ADR-0063).
+pub const SEARCH_MAX_VISITED: usize = 100_000;
+
+/// The entries of one folder, never deeper: a folder ends with `/`.
+///
+/// # Errors
+///
+/// The path is refused, or the folder cannot be read.
+pub fn list(path: &str) -> Result<String, FilesError> {
+    let folder = absolute(path)?;
+    found(folder)?;
+    let mut entries = fs::read_dir(folder).map_err(FilesError::io(folder))?;
+    let mut names = Vec::new();
+    for entry in entries.by_ref().take(LIST_MAX) {
+        let entry = entry.map_err(FilesError::io(folder))?;
+        let kind = entry.file_type().map_err(FilesError::io(entry.path()))?;
+        let mark = if kind.is_dir() { "/" } else { "" };
+        names.push(format!("{}{mark}", entry.file_name().to_string_lossy()));
+    }
+    names.sort();
+    if entries.next().is_some() {
+        names.push(format!("[only {LIST_MAX} entries are listed]"));
+    }
+    if names.is_empty() {
+        return Ok("The folder is empty.".to_owned());
+    }
+    Ok(names.join("\n"))
+}
+
+/// The paths under a folder whose name holds `query`, case ignored. No link
+/// is followed, so the search stays under the folder the gate judged.
+///
+/// # Errors
+///
+/// The path is refused, the query is empty, or the folder cannot be read.
+pub fn search(path: &str, query: &str, cancel: &CancellationToken) -> Result<String, FilesError> {
+    let folder = absolute(path)?;
+    if query.is_empty() {
+        return Err(FilesError::Empty("the query"));
+    }
+    found(folder)?;
+    // The folder itself unreadable is an error, not an empty result.
+    fs::read_dir(folder).map_err(FilesError::io(folder))?;
+    let query = query.to_lowercase();
+    let mut hits = Vec::new();
+    let mut unread = 0_usize;
+    let mut stopped = false;
+    let walk = WalkDir::new(folder)
+        .min_depth(1)
+        .follow_links(false)
+        .follow_root_links(false);
+    for (visited, entry) in walk.into_iter().enumerate() {
+        if cancel.is_cancelled()
+            || visited >= SEARCH_MAX_VISITED
+            || hits.len() >= SEARCH_MAX_RESULTS
+        {
+            stopped = true;
+            break;
+        }
+        let Ok(entry) = entry else {
+            unread += 1;
+            continue;
+        };
+        let name = entry.file_name().to_string_lossy().to_lowercase();
+        if name.contains(&query) {
+            hits.push(entry.path().to_string_lossy().into_owned());
+        }
+    }
+    if hits.is_empty() {
+        hits.push("Nothing found.".to_owned());
+    }
+    if stopped {
+        hits.push("[the search stopped before the end]".to_owned());
+    }
+    if unread > 0 {
+        hits.push(format!("[{unread} entries could not be read]"));
+    }
+    Ok(hits.join("\n"))
+}
+
+/// The text of a file.
+///
+/// # Errors
+///
+/// The path is refused, or it is not a small UTF-8 file.
+pub fn read(path: &str) -> Result<String, FilesError> {
+    text(absolute(path)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_list_does_not_go_down() {
+        let dir = tempfile::tempdir().expect("a folder");
+        fs::create_dir(dir.path().join("sub")).expect("created");
+        fs::write(dir.path().join("sub").join("inner"), "").expect("written");
+        let listed = list(&dir.path().to_string_lossy()).expect("listed");
+        assert_eq!(listed, "sub/");
+    }
+
+    #[test]
+    fn a_search_finds_a_name_deeper_whatever_its_case() {
+        let dir = tempfile::tempdir().expect("a folder");
+        fs::create_dir(dir.path().join("sub")).expect("created");
+        fs::write(dir.path().join("sub").join("Report.txt"), "").expect("written");
+        let root = dir.path().to_string_lossy();
+        let found = search(&root, "report", &CancellationToken::new()).expect("searched");
+        assert!(found.ends_with("Report.txt"), "{found}");
+        let cancelled = CancellationToken::new();
+        cancelled.cancel();
+        let stopped = search(&root, "report", &cancelled).expect("searched");
+        assert!(!stopped.contains("Report.txt"), "{stopped}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_search_follows_no_link_out_of_its_folder() {
+        let outside = tempfile::tempdir().expect("a folder");
+        fs::write(outside.path().join("secret-key"), "").expect("written");
+        let dir = tempfile::tempdir().expect("a folder");
+        std::os::unix::fs::symlink(outside.path(), dir.path().join("door")).expect("linked");
+        let root = dir.path().to_string_lossy();
+        let found = search(&root, "secret", &CancellationToken::new()).expect("searched");
+        assert_eq!(found, "Nothing found.");
+    }
+}

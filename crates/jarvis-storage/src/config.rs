@@ -4,6 +4,7 @@
 //! is refused. Writes go through a temporary file and a rename, so a crash
 //! never leaves a half-written file.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, Write};
 use std::path::Path;
@@ -11,7 +12,7 @@ use std::path::Path;
 use tempfile::NamedTempFile;
 
 use jarvis_protocol::{
-    CoreSettings, ModelProfile, ModelProfileId, PermissionSettings, SavedProfiles, Theme,
+    CoreSettings, ModelProfile, ModelProfileId, PermissionSettings, PluginId, SavedProfiles, Theme,
 };
 use serde::de::DeserializeOwned;
 use serde::de::Error as _;
@@ -45,6 +46,11 @@ pub struct Config {
     /// does, which the system alone says.
     #[serde(default)]
     pub autostart_asked: bool,
+    /// The plugins the user turned on or off (`plugin.enable`,
+    /// `plugin.disable`, EF-10), by id; one left out takes its manifest's
+    /// `defaultEnabled`.
+    #[serde(default)]
+    pub plugins: BTreeMap<PluginId, bool>,
 }
 
 impl Config {
@@ -151,13 +157,13 @@ pub(crate) fn read_text(path: &Path) -> Result<Option<String>> {
     match fs::read_to_string(path) {
         Ok(text) => Ok(Some(text)),
         Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(source) => Err(io_error(path, source)),
+        Err(source) => Err(StorageError::io(path, source)),
     }
 }
 
 /// Replaces `path` with `text`, atomically (see [`write_atomic`]).
 pub(crate) fn write_text(path: &Path, text: &str) -> Result<()> {
-    write_atomic(path, text.as_bytes()).map_err(|source| io_error(path, source))
+    write_atomic(path, text.as_bytes()).map_err(|source| StorageError::io(path, source))
 }
 
 fn write_toml<T: Serialize>(path: &Path, value: &T) -> Result<()> {
@@ -191,13 +197,6 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     file.as_file().sync_all()?;
     file.persist(path).map_err(|err| err.error)?;
     Ok(())
-}
-
-fn io_error(path: &Path, source: io::Error) -> StorageError {
-    StorageError::Io {
-        path: path.to_path_buf(),
-        source,
-    }
 }
 
 #[cfg(test)]
@@ -236,6 +235,7 @@ mod tests {
             profiles: vec![profile()],
             theme: Theme::default(),
             autostart_asked: false,
+            plugins: std::collections::BTreeMap::new(),
         };
         assert_eq!(
             config.into_parts(),
@@ -270,6 +270,7 @@ mod tests {
                 appearance: Appearance::Light,
             },
             autostart_asked: true,
+            plugins: std::collections::BTreeMap::new(),
         };
         config.save(&path).unwrap();
         assert_eq!(Config::load(&path).unwrap(), config);
