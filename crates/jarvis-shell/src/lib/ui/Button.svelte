@@ -123,13 +123,15 @@
     background: color-mix(in srgb, var(--color-warning) 12%, transparent);
   }
 
-  .button:disabled {
+  .button:disabled,
+  .button[aria-disabled="true"] {
     color: var(--color-text-muted);
     cursor: not-allowed;
   }
 
   /* The onboarding's « Continuer » before the download ends. */
-  .button:disabled::before {
+  .button:disabled::before,
+  .button[aria-disabled="true"]::before {
     border-color: transparent;
     background: var(--color-line);
   }
