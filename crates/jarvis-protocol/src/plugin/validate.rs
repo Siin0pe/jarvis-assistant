@@ -303,8 +303,16 @@ fn is_slug(s: &str) -> bool {
 /// A host name as RFC 1123 (§2.1) writes it, in lowercase: dot-separated
 /// labels of letters, digits and inner hyphens, 63 bytes each, 253 in all.
 /// No scheme, port, path or IP literal: the settings show it as written.
+/// A name whose last label is a number is read as an IPv4 address (WHATWG
+/// URL, « ends in a number »: `127.1`, `0x7f000001`); IPv6 has colons.
 fn is_host(s: &str) -> bool {
-    s.len() <= 253
+    let last = s.rsplit('.').next().unwrap_or(s);
+    let number = match last.strip_prefix("0x") {
+        Some(hex) => hex.bytes().all(|b| b.is_ascii_hexdigit()),
+        None => !last.is_empty() && last.bytes().all(|b| b.is_ascii_digit()),
+    };
+    !number
+        && s.len() <= 253
         && s.split('.').all(|label| {
             (1..=63).contains(&label.len())
                 && !label.starts_with('-')
