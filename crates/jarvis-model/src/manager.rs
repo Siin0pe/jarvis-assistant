@@ -79,8 +79,14 @@ impl ModelServer for LlamaServerManager {
             // Held only to swap the supervisor, never while loading, so that
             // `stop` or another `start` can cancel a slow start.
             let mut supervisor = self.supervisor.lock().await;
-            if let Some(previous) = supervisor.take() {
-                previous.stop().await?;
+            if let Some(previous) = supervisor.take()
+                && let Err(error) = previous.stop().await
+            {
+                // The old process may still run: never claim it stopped.
+                self.inner.publish(ModelHealth::Down {
+                    reason: error.to_string(),
+                });
+                return Err(error);
             }
             self.inner.publish(ModelHealth::Starting);
             let cancel = CancellationToken::new();
@@ -106,7 +112,14 @@ impl ModelServer for LlamaServerManager {
             Some(previous) => previous.stop().await,
             None => Ok(()),
         };
-        self.inner.publish(ModelHealth::Stopped);
+        match &result {
+            Ok(()) => self.inner.publish(ModelHealth::Stopped),
+            // The process may still hold its port and its memory: say so
+            // instead of telling the HUD and the caller that it stopped.
+            Err(error) => self.inner.publish(ModelHealth::Down {
+                reason: error.to_string(),
+            }),
+        }
         result
     }
 
@@ -128,15 +141,17 @@ impl ModelServer for LlamaServerManager {
 #[derive(Debug)]
 struct Supervisor {
     cancel: DropGuard,
-    task: JoinHandle<()>,
+    task: JoinHandle<Result<(), ModelError>>,
 }
 
 impl Supervisor {
-    /// Stops the task, which kills the process, and waits for it.
+    /// Stops the task, which kills the process, and waits for it. A kill that
+    /// failed reaches the caller: the process may still be running.
     async fn stop(self) -> Result<(), ModelError> {
         self.cancel.disarm().cancel();
-        self.task
-            .await
-            .map_err(|err| ModelError::Stop(format!("supervision task failed: {err}")))
+        match self.task.await {
+            Ok(result) => result,
+            Err(err) => Err(ModelError::Stop(format!("supervision task failed: {err}"))),
+        }
     }
 }

@@ -8,18 +8,20 @@ use tokio::sync::oneshot;
 use tokio::time::{Instant, MissedTickBehavior};
 use tokio_util::sync::CancellationToken;
 
-use super::startup::{LaunchFailure, Running, down_reason, kill, launch_until_ready};
+use super::startup::{LaunchFailure, Running, down_reason, launch_until_ready, try_kill};
 use super::state::Inner;
 use crate::health;
 
 /// Runs until cancelled or until the restarts are used up (`down`). The
-/// first launch's outcome goes to `started`, the caller of `start`.
+/// first launch's outcome goes to `started`, the caller of `start`. A process
+/// that cannot be killed ends the task with [`ModelError::Stop`], so `stop`
+/// reports it rather than claiming the server stopped.
 pub(super) async fn run(
     inner: Arc<Inner>,
     profile: ModelProfile,
     cancel: CancellationToken,
     started: oneshot::Sender<Result<(), ModelError>>,
-) {
+) -> Result<(), ModelError> {
     let mut running = match launch_until_ready(&inner, &profile, &cancel).await {
         Ok(running) => running,
         Err(failure) => {
@@ -31,7 +33,7 @@ pub(super) async fn run(
             if started.send(Err(failure.into())).is_err() {
                 tracing::debug!("the start failed after its caller stopped waiting");
             }
-            return;
+            return Ok(());
         }
     };
     inner.ready(running.endpoint.clone());
@@ -42,8 +44,8 @@ pub(super) async fn run(
     let max_restarts = inner.config.timings.max_restarts;
     let mut restarts = 0_u32;
     loop {
-        let Some(mut failure) = monitor(&inner, &mut running, &cancel, &mut restarts).await else {
-            return;
+        let Some(mut failure) = monitor(&inner, &mut running, &cancel, &mut restarts).await? else {
+            return Ok(());
         };
         // Only the reason: llama-server's error line never goes to a log.
         tracing::warn!(reason = %failure.reason, "llama-server failed");
@@ -52,7 +54,7 @@ pub(super) async fn run(
                 inner.publish(ModelHealth::Down {
                     reason: format!("{}; gave up after {restarts} restarts", failure.down_reason),
                 });
-                return;
+                return Ok(());
             }
             restarts += 1;
             tracing::info!(attempt = restarts, "restarting llama-server");
@@ -63,7 +65,7 @@ pub(super) async fn run(
                     inner.ready(running.endpoint.clone());
                     break;
                 }
-                Err(LaunchFailure::Cancelled) => return,
+                Err(LaunchFailure::Cancelled) => return Ok(()),
                 Err(relaunch) => {
                     tracing::warn!(reason = %relaunch, "llama-server restart failed");
                     failure = Failure {
@@ -96,13 +98,14 @@ impl Failure {
 }
 
 /// Watches a ready server. Returns why it must be restarted, or `None` once
-/// cancelled, after killing it.
+/// cancelled, after killing it. A kill that fails is returned as
+/// [`ModelError::Stop`]: the process may still run.
 async fn monitor(
     inner: &Inner,
     running: &mut Running,
     cancel: &CancellationToken,
     restarts: &mut u32,
-) -> Option<Failure> {
+) -> Result<Option<Failure>, ModelError> {
     let timings = inner.config.timings;
     let ready_since = Instant::now();
     let mut failures = 0_u32;
@@ -115,15 +118,15 @@ async fn monitor(
         tokio::select! {
             biased;
             () = cancel.cancelled() => {
-                kill(&mut *running.process).await;
-                return None;
+                try_kill(&mut *running.process).await?;
+                return Ok(None);
             }
             exit = running.process.wait() => {
                 let reason = format!("llama-server exited: {}", exit.status);
-                return Some(Failure {
+                return Ok(Some(Failure {
                     down_reason: down_reason(&reason, exit.last_error_line.as_deref()),
                     reason,
-                });
+                }));
             }
             _ = checks.tick() => {
                 if ready_since.elapsed() >= timings.stable_after {
@@ -133,8 +136,8 @@ async fn monitor(
                 let checked = tokio::select! {
                     biased;
                     () = cancel.cancelled() => {
-                        kill(&mut *running.process).await;
-                        return None;
+                        try_kill(&mut *running.process).await?;
+                        return Ok(None);
                     }
                     checked = health::probe(
                         &inner.client,
@@ -153,10 +156,10 @@ async fn monitor(
                         failures += 1;
                         inner.publish(ModelHealth::Degraded { reason: reason.clone() });
                         if failures >= timings.max_health_failures {
-                            kill(&mut *running.process).await;
-                            return Some(Failure::new(format!(
+                            try_kill(&mut *running.process).await?;
+                            return Ok(Some(Failure::new(format!(
                                 "llama-server stopped answering ({failures} failed checks): {reason}"
-                            )));
+                            ))));
                         }
                     }
                 }

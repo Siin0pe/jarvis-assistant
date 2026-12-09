@@ -347,8 +347,19 @@ impl fmt::Debug for ModelEndpoint {
 pub trait ModelServer: Send + Sync {
     /// Starts the server for `profile`, or restarts it on another profile.
     /// Returns once `/health` answers.
+    ///
+    /// # Errors
+    ///
+    /// [`ModelError::Start`] or [`ModelError::NotReady`] when it does not come
+    /// up, and [`ModelError::Stop`] when the server it replaces cannot be
+    /// killed.
     async fn start(&self, profile: &ModelProfile) -> Result<(), ModelError>;
     /// Stops the server.
+    ///
+    /// # Errors
+    ///
+    /// [`ModelError::Stop`] when the process cannot be killed: it may still
+    /// hold its port and its memory, and the health says `down`.
     async fn stop(&self) -> Result<(), ModelError>;
     /// Current state.
     async fn health(&self) -> ModelHealth;
