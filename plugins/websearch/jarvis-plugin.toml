@@ -13,6 +13,6 @@ permissions = ["network"]
 [engine]
 mcp = [{ name = "websearch", bin = "jarvis-websearch" }]
 tools = [
-  { name = "websearch.search", readOnly = true, untrustedOutput = true, summary = "Chercher « {/query} » sur le Web" },
-  { name = "websearch.read", readOnly = true, untrustedOutput = true, summary = "Lire {/url}" },
+  { name = "websearch.search", label = { en = "Search the web", fr = "Chercher sur le web" }, readOnly = true, untrustedOutput = true, summary = "Chercher « {/query} » sur le Web" },
+  { name = "websearch.read", label = { en = "Read a web page", fr = "Lire une page web" }, readOnly = true, untrustedOutput = true, summary = "Lire {/url}" },
 ]

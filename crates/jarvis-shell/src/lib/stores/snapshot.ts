@@ -92,6 +92,7 @@ function stepsOf(turn: Turn): ToolStep[] {
   return turn.toolCalls.map((call) => ({
     id: call.id,
     summary: call.summary ?? call.tool,
+    label: call.label,
     call,
     progress: null,
     result: turn.toolResults.find((r) => r.callId === call.id) ?? null,

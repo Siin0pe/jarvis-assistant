@@ -23,6 +23,17 @@ describe("the Activity panel's rows", () => {
     ]);
   });
 
+  it("name a step by its tool's label in the settings' language, English by default", async () => {
+    const turn = (await stateAt("activity_turn", 1_300)).turn as TurnView;
+    turn.steps[0].label = { en: "Read the build", fr: "Lire le build" };
+    const first = (language?: "fr" | "en" | null) => activityRows(turn, language).rows[0].label;
+    expect(first("fr")).toBe("Lire le build");
+    expect(first("en")).toBe("Read the build");
+    expect(first(null)).toBe("Read the build");
+    // A tool with no label keeps the core's words for the step.
+    expect(activityRows(turn, "en").rows[1].label).toBe("Lecture de logs/ci.log");
+  });
+
   it("show the step its card asks about as waiting for the user", async () => {
     const waiting = await rowsAt(3_000);
     expect(brief(waiting).at(-1)).toEqual(["Lancer npm test", "waiting", null]);

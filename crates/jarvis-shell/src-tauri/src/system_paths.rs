@@ -289,6 +289,7 @@ mod tests {
                 paths: vec!["/path".to_owned()],
                 always_allow_by: None,
                 untrusted_output: false,
+                label: None,
             }],
         );
         let write = |path: PathBuf| ToolCall {
@@ -298,6 +299,7 @@ mod tests {
             arguments: serde_json::json!({ "path": path.to_str().unwrap() }),
             decision: None,
             summary: None,
+            label: None,
         };
         let attack = dir.join(".SSH").join("authorized_keys");
         for exists in [false, true] {

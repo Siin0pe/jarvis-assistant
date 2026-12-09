@@ -20,6 +20,7 @@ import type { ShortcutStatus } from "../protocol/ShortcutStatus";
 import type { Theme } from "../protocol/Theme";
 import type { ToolCall } from "../protocol/ToolCall";
 import type { ToolCallId } from "../protocol/ToolCallId";
+import type { ToolLabel } from "../protocol/ToolLabel";
 import type { ToolPlan } from "../protocol/ToolPlan";
 import type { ToolResult } from "../protocol/ToolResult";
 import type { TurnId } from "../protocol/TurnId";
@@ -52,6 +53,8 @@ export interface ToolStep {
   id: ToolCallId;
   /** What it does, in the user's words. */
   summary: string;
+  /** The tool's label, in each language, when it declares one (JAR-238). */
+  label?: ToolLabel;
   /** The call once it runs; `null` while it is only planned. */
   call: ToolCall | null;
   /** Its last progress report. */
@@ -365,11 +368,14 @@ function applyToTurn(turn: TurnView | null, turnId: TurnId | null, event: TurnEv
       return;
     case "tool.plan":
       turn.plan = event.plan;
-      for (const planned of event.plan.calls) stepOf(turn, planned.call.id, planned.summary);
+      for (const planned of event.plan.calls) {
+        stepOf(turn, planned.call.id, planned.summary).label = planned.call.label;
+      }
       return;
     case "tool.call": {
       const step = stepOf(turn, event.call.id, event.call.summary ?? event.call.tool);
       step.call = event.call;
+      step.label = event.call.label;
       step.startedAtMs = at;
       return;
     }

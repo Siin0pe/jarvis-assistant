@@ -20,6 +20,19 @@ pub struct ToolSpec {
     pub input_schema: Value,
 }
 
+/// A tool's short name for the user, in each of Jarvis's languages
+/// ("Search the web", "Chercher sur le web"): what the activity shows
+/// (JAR-238). The HUD picks the settings' language, English by default.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct ToolLabel {
+    /// In English.
+    pub en: String,
+    /// In French.
+    pub fr: String,
+}
+
 /// A tool call requested by the model.
 ///
 /// `arguments` stays untyped here; a tool parses them into its own struct
@@ -41,6 +54,11 @@ pub struct ToolCall {
     /// The tool's `summary` filled with the arguments ("Chercher « météo
     /// Lyon »"), so the HUD never shows raw JSON; `None` without a template.
     pub summary: Option<String>,
+    /// The tool's label, set by the gate from the tool's declaration, never
+    /// by the model; absent for a tool that declares none (JAR-238).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub label: Option<ToolLabel>,
 }
 
 /// The result of a tool call, as sent back to the model.

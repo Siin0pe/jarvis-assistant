@@ -29,6 +29,7 @@ fn call(
         arguments,
         decision: None,
         summary: Some(summary.into()),
+        label: None,
     }
 }
 

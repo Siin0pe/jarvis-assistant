@@ -111,6 +111,7 @@ pub(super) fn tool_call(
         arguments: arguments.clone(),
         decision,
         summary: Some(summary.clone()),
+        label: None,
     }
 }
 

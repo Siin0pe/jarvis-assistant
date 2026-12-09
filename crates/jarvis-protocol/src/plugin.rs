@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::ids::PluginId;
+use crate::tool::ToolLabel;
 use crate::verdict::PermissionReason;
 
 mod interface;
@@ -148,6 +149,12 @@ pub struct ToolPolicy {
     /// arguments as JSON pointers in braces, for example
     /// `"Supprimer {/path}"`.
     pub summary: Option<String>,
+    /// The tool's short name in each language, for the activity, for
+    /// example `{ en = "Search the web", fr = "Chercher sur le web" }`.
+    /// Without it the activity shows the summary, else the tool's name.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub label: Option<ToolLabel>,
     /// JSON pointers of the arguments that are paths, for example `/path`.
     /// The gate canonicalizes them, checks the protected folders (rule 1) and
     /// sends the canonical values to the tool. For a tool that is not

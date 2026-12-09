@@ -242,6 +242,12 @@ fn validate_engine(engine: &EngineSurface) -> Result<(), ManifestError> {
         {
             return Err(ManifestError::BadPointer(pointer.clone()));
         }
+        // A label shown blank would be an activity row with no words.
+        if let Some(label) = &tool.label
+            && (label.en.trim().is_empty() || label.fr.trim().is_empty())
+        {
+            return Err(ManifestError::EmptyLabel(tool.name.clone()));
+        }
         if tool.read_only && tool.confirm.is_some() {
             return Err(ManifestError::ReadOnlyConfirm(tool.name.clone()));
         }
