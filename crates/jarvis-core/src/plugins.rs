@@ -13,7 +13,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures::future;
-
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Engine, Event, Lang, NoticeLevel, PluginEngineSpec,
     PluginId, PluginInfo, PluginManifest, PluginPermission, PluginState, PluginStore,
@@ -26,6 +25,7 @@ use crate::events::{Delivery, EventBus};
 
 mod notices;
 mod offer;
+mod popups;
 mod registry;
 mod relaunch;
 mod restarts;

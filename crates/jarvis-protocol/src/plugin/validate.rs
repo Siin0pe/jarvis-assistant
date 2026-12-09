@@ -76,7 +76,10 @@ impl PluginManifest {
             .engine
             .as_ref()
             .filter(|e| !e.mcp.is_empty() || e.skills.is_some());
-        let front = self.front.as_ref().filter(|f| !f.widgets.is_empty());
+        let front = self
+            .front
+            .as_ref()
+            .filter(|f| !f.widgets.is_empty() || !f.popups.is_empty());
         let interface = self
             .interface
             .as_ref()
@@ -89,6 +92,10 @@ impl PluginManifest {
             validate_engine(engine)?;
         }
         if let Some(front) = &self.front {
+            unique("popup", front.popups.iter().map(|p| p.id.as_str()))?;
+            for popup in &front.popups {
+                name_check("popup", &popup.id, Dots::Refused)?;
+            }
             unique("widget", front.widgets.iter().map(|w| w.id.as_str()))?;
             for widget in &front.widgets {
                 name_check("widget", &widget.id, Dots::Refused)?;

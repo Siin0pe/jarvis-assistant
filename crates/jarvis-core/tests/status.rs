@@ -18,9 +18,10 @@ use std::sync::Arc;
 use fakes::{Answer, FakeTools, says, text};
 use jarvis_core::{Delivery, EventBus, StatusBoard};
 use jarvis_protocol::{
-    Appearance, Command, CommandOutcome, Event, ListenState, ModelHealth, ModelProfileId,
-    NoticeLevel, PermissionRequest, PlanId, PluginId, ShortcutAction, ShortcutState,
-    ShortcutStatus, Theme, ToolPlan, UpdateState, VoiceHealth, VoiceMode,
+    Appearance, Command, CommandOutcome, Event, ListenState, LookMode, LookRect, ModelHealth,
+    ModelProfileId, NoticeLevel, PermissionRequest, PlanId, PluginId, PopupId, PopupSurface,
+    PrivacyNote, ScreenLookPopup, ShortcutAction, ShortcutState, ShortcutStatus, Theme, ToolPlan,
+    UpdateState, VoiceHealth, VoiceMode,
 };
 use support::{FakeCards, ask, next, setup, until_ended};
 
@@ -227,6 +228,56 @@ async fn notice_dismiss_closes_the_notice_for_every_client() {
     assert_eq!(events.try_recv().unwrap().event, Event::NoticeClosed { id });
     // Closed already, or by another client: accepted, nothing published.
     assert_eq!(board.try_handle(dismiss), Ok(CommandOutcome::Accepted));
+    assert!(events.try_recv().is_err());
+}
+
+#[tokio::test]
+async fn popup_close_closes_the_popup_for_every_client() {
+    let s = setup(vec![says(&["ok"])], FakeTools::new(&[]), false);
+    let bus = EventBus::new();
+    let board = StatusBoard::new(
+        bus.clone(),
+        Arc::clone(&s.orchestrator),
+        Arc::new(FakeCards::default()),
+    );
+    let mut events = bus.subscribe();
+    let id = PopupId::new("p1");
+    bus.publish(
+        None,
+        Event::PopupShown {
+            popup_id: id.clone(),
+            plugin_id: PluginId::new("jarvis.screen"),
+            surface: PopupSurface::ScreenLook(ScreenLookPopup {
+                mode: LookMode::Screen,
+                area: LookRect {
+                    x: 0,
+                    y: 0,
+                    width: 1,
+                    height: 1,
+                },
+                exchange: None,
+            }),
+            privacy: PrivacyNote::NothingSent,
+        },
+    );
+    assert!(matches!(
+        events.try_recv().unwrap().event,
+        Event::PopupShown { .. }
+    ));
+
+    let close = Command::PopupClose {
+        popup_id: id.clone(),
+    };
+    assert_eq!(
+        board.try_handle(close.clone()),
+        Ok(CommandOutcome::Accepted)
+    );
+    assert_eq!(
+        events.try_recv().unwrap().event,
+        Event::PopupClosed { popup_id: id }
+    );
+    // Closed already, or by another client: accepted, nothing published.
+    assert_eq!(board.try_handle(close), Ok(CommandOutcome::Accepted));
     assert!(events.try_recv().is_err());
 }
 

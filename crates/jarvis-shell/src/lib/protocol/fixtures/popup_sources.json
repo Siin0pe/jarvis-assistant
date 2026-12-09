@@ -1,0 +1,91 @@
+[
+  {
+    "seq": 1,
+    "tsMs": 10300,
+    "turnId": null,
+    "event": {
+      "type": "popup.shown",
+      "popupId": "popup-sources",
+      "pluginId": "jarvis.websearch",
+      "surface": {
+        "kind": "sources",
+        "question": "Quels serveurs MCP de recherche web gratuits peut-on brancher ?",
+        "query": "serveur MCP recherche web gratuit",
+        "answer": [
+          [
+            {
+              "kind": "text",
+              "text": "Deux options tiennent la route sans frais. L'API de Brave a une offre gratuite avec un quota mensuel"
+            },
+            {
+              "kind": "cite",
+              "cite": 1
+            },
+            {
+              "kind": "text",
+              "text": ". SearXNG s'héberge soi-même et ne dépend d'aucun compte"
+            },
+            {
+              "kind": "cite",
+              "cite": 2
+            },
+            {
+              "kind": "text",
+              "text": "."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Les deux existent déjà comme serveurs MCP dans la liste de référence"
+            },
+            {
+              "kind": "cite",
+              "cite": 3
+            },
+            {
+              "kind": "text",
+              "text": "."
+            }
+          ]
+        ],
+        "sources": [
+          {
+            "title": "Brave Search API, offres et quotas",
+            "domain": "brave.com",
+            "url": "https://brave.com/search/api/",
+            "opened": true
+          },
+          {
+            "title": "SearXNG, installation",
+            "domain": "docs.searxng.org",
+            "url": "https://docs.searxng.org/admin/installation.html",
+            "opened": true
+          },
+          {
+            "title": "Serveurs MCP de référence",
+            "domain": "github.com",
+            "url": "https://github.com/modelcontextprotocol/servers",
+            "opened": true
+          },
+          {
+            "title": "Comparatif de moteurs pour agents",
+            "domain": "example.org",
+            "url": "https://example.org/comparatif",
+            "opened": false
+          }
+        ]
+      },
+      "privacy": "only_query_sent"
+    }
+  },
+  {
+    "seq": 2,
+    "tsMs": 15300,
+    "turnId": null,
+    "event": {
+      "type": "popup.closed",
+      "popupId": "popup-sources"
+    }
+  }
+]

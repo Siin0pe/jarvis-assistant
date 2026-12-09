@@ -31,6 +31,7 @@ impl Command {
             Self::PluginConfigure { .. } => "plugin.configure",
             Self::ThemeSelect { .. } => "theme.select",
             Self::NoticeDismiss { .. } => "notice.dismiss",
+            Self::PopupClose { .. } => "popup.close",
             Self::SettingsGet => "settings.get",
             Self::SettingsUpdate { .. } => "settings.update",
             Self::AudioDevices => "audio.devices",

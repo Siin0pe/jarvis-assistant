@@ -1,0 +1,100 @@
+[
+  {
+    "seq": 1,
+    "tsMs": 10300,
+    "turnId": null,
+    "event": {
+      "type": "popup.shown",
+      "popupId": "popup-mail",
+      "pluginId": "jarvis.mail",
+      "surface": {
+        "kind": "mail_template",
+        "name": "Retard de livraison",
+        "to": "j.durand@exemple.fr",
+        "subject": [
+          {
+            "kind": "text",
+            "text": "Commande "
+          },
+          {
+            "kind": "field",
+            "field": "order"
+          },
+          {
+            "kind": "text",
+            "text": " : nouvelle date de livraison"
+          }
+        ],
+        "body": [
+          [
+            {
+              "kind": "text",
+              "text": "Bonjour Monsieur Durand,"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Votre commande "
+            },
+            {
+              "kind": "field",
+              "field": "order"
+            },
+            {
+              "kind": "text",
+              "text": " prend du retard. La livraison est désormais prévue le "
+            },
+            {
+              "kind": "field",
+              "field": "date"
+            },
+            {
+              "kind": "text",
+              "text": "."
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "text": "Bien cordialement,\nCamille"
+            }
+          ]
+        ],
+        "fields": [
+          {
+            "id": "order",
+            "label": "Numéro de commande",
+            "hole": "n° à compléter",
+            "example": "Par exemple 4821"
+          },
+          {
+            "id": "date",
+            "label": "Nouvelle date",
+            "hole": "date à compléter",
+            "example": "Par exemple 12 décembre"
+          }
+        ],
+        "actions": [
+          {
+            "role": "open_in_mail",
+            "tool": "mail.open_draft",
+            "arguments": {
+              "template": "delay"
+            }
+          }
+        ]
+      },
+      "privacy": "nothing_sent"
+    }
+  },
+  {
+    "seq": 2,
+    "tsMs": 15300,
+    "turnId": null,
+    "event": {
+      "type": "popup.closed",
+      "popupId": "popup-mail"
+    }
+  }
+]

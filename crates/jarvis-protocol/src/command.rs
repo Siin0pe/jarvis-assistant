@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::ids::{
-    MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, SessionId, ToolCallId, TurnId,
+    MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, PopupId, SessionId, ToolCallId, TurnId,
 };
 use crate::memory::{MemoryCursor, MemoryItem};
 use crate::model::ModelProfile;
@@ -187,6 +187,13 @@ pub enum Command {
     NoticeDismiss {
         /// The notice.
         id: NoticeId,
+    },
+    /// The user closed a popup (JAR-169); `popup.closed` follows. A popup
+    /// already closed changes nothing.
+    #[serde(rename = "popup.close")]
+    PopupClose {
+        /// The popup.
+        popup_id: PopupId,
     },
     /// Read the core settings.
     #[serde(rename = "settings.get")]

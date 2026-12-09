@@ -1,0 +1,69 @@
+[
+  {
+    "seq": 1,
+    "tsMs": 10300,
+    "turnId": null,
+    "event": {
+      "type": "popup.shown",
+      "popupId": "popup-file",
+      "pluginId": "jarvis.files",
+      "surface": {
+        "kind": "file_change",
+        "file": "jest.config.js",
+        "folder": "~/projets/api",
+        "changedAtMs": 1796803200000,
+        "status": "applied",
+        "lines": [
+          {
+            "kind": "kept",
+            "oldNumber": 13,
+            "newNumber": 13,
+            "text": "  testEnvironment: 'node',"
+          },
+          {
+            "kind": "removed",
+            "oldNumber": 14,
+            "text": "  testTimeout: 5000,"
+          },
+          {
+            "kind": "added",
+            "newNumber": 14,
+            "text": "  testTimeout: 20000,"
+          },
+          {
+            "kind": "kept",
+            "oldNumber": 15,
+            "newNumber": 15,
+            "text": "  setupFiles: ['./test/setup.js'],"
+          }
+        ],
+        "actions": [
+          {
+            "role": "undo",
+            "tool": "files.undo",
+            "arguments": {
+              "path": "/home/camille/projets/api/jest.config.js"
+            }
+          },
+          {
+            "role": "open_file",
+            "tool": "files.open",
+            "arguments": {
+              "path": "/home/camille/projets/api/jest.config.js"
+            }
+          }
+        ]
+      },
+      "privacy": "kept_undoable"
+    }
+  },
+  {
+    "seq": 2,
+    "tsMs": 15300,
+    "turnId": null,
+    "event": {
+      "type": "popup.closed",
+      "popupId": "popup-file"
+    }
+  }
+]

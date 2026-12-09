@@ -5,11 +5,11 @@
 use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{
     AlwaysOffer, Command, CommandOutcome, EVENT_TYPES, Event, EventEnvelope, Hello, InstallPhase,
-    LatencyStats, ListenState, ModelHealth, ModelInstall, ModelProfile, ModelProfileId,
-    PROTOCOL_VERSION, PermissionReason, PermissionRequest, PermissionSettings, PipeFrame, PlanId,
-    PlannedCall, PluginId, PluginState, ProfileKind, ToolCall, ToolCallId, ToolContent, ToolPlan,
-    ToolResult, TurnId, TurnStatus, UserDecision, UserInput, ValidationMode, VoiceEvent,
-    check_version,
+    LatencyStats, ListenState, LookMode, LookRect, ModelHealth, ModelInstall, ModelProfile,
+    ModelProfileId, PROTOCOL_VERSION, PermissionReason, PermissionRequest, PermissionSettings,
+    PipeFrame, PlanId, PlannedCall, PluginId, PluginState, PopupId, PopupSurface, PrivacyNote,
+    ProfileKind, ScreenLookPopup, ToolCall, ToolCallId, ToolContent, ToolPlan, ToolResult, TurnId,
+    TurnStatus, UserDecision, UserInput, ValidationMode, VoiceEvent, check_version,
 };
 use jarvis_protocol::{
     Appearance, CoreSettings, HudView, Lang, Notice, NoticeId, NoticeLevel, ShortcutAction,
@@ -199,6 +199,30 @@ fn events_use_spec_names() {
                 id: NoticeId::new("n1"),
             },
             "notice.closed",
+        ),
+        (
+            Event::PopupShown {
+                popup_id: PopupId::new("p1"),
+                plugin_id: PluginId::new("jarvis.screen"),
+                surface: PopupSurface::ScreenLook(ScreenLookPopup {
+                    mode: LookMode::Screen,
+                    area: LookRect {
+                        x: 0,
+                        y: 0,
+                        width: 1440,
+                        height: 900,
+                    },
+                    exchange: None,
+                }),
+                privacy: PrivacyNote::AnalyzedLocallyNotSaved,
+            },
+            "popup.shown",
+        ),
+        (
+            Event::PopupClosed {
+                popup_id: PopupId::new("p1"),
+            },
+            "popup.closed",
         ),
         (
             Event::SettingsChanged {

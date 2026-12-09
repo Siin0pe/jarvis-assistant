@@ -6,6 +6,8 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::popup::PopupDecl;
+
 /// `[front]` section.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -14,6 +16,10 @@ pub struct FrontSurface {
     /// Widgets mounted by the `WidgetHost`.
     #[serde(default)]
     pub widgets: Vec<Widget>,
+    /// Popups the plugin may show beside the orb (`[[front.popups]]`,
+    /// JAR-169): a plugin only shows the surfaces it declares.
+    #[serde(default)]
+    pub popups: Vec<PopupDecl>,
 }
 
 /// A Web Component shown in the HUD.
@@ -68,6 +74,8 @@ pub fn event_scope(event_type: &str) -> Option<EventScope> {
     Some(match event_type {
         "turn.started" | "turn.delta" | "notice" | "notice.closed" => EventScope::Conversation,
         "tool.plan"
+        | "popup.shown"
+        | "popup.closed"
         | "tool.call"
         | "tool.progress"
         | "tool.result"

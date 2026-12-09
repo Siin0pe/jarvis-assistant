@@ -47,6 +47,7 @@ fn plugin(
                     events: Vec::new(),
                     commands: Vec::new(),
                 }],
+                popups: Vec::new(),
             }),
             interface: None,
             settings: Vec::new(),

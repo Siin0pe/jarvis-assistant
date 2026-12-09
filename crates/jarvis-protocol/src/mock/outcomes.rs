@@ -6,7 +6,7 @@
 use crate::autostart::Autostart;
 use crate::command::{Command, CommandError, CommandOutcome, CoreStatus};
 use crate::history::PageSize;
-use crate::ids::{MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, SessionId};
+use crate::ids::{MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, PopupId, SessionId};
 use crate::mock::models::models_installed;
 use crate::model::{ModelHealth, ModelProfile, ProfileKind};
 use crate::permission::UserDecision;
@@ -278,6 +278,13 @@ pub fn all() -> Vec<(&'static str, CommandOutcome)> {
         (
             Command::NoticeDismiss {
                 id: NoticeId::new("notice-r1"),
+            }
+            .name(),
+            CommandOutcome::Accepted,
+        ),
+        (
+            Command::PopupClose {
+                popup_id: PopupId::new("popup-file"),
             }
             .name(),
             CommandOutcome::Accepted,

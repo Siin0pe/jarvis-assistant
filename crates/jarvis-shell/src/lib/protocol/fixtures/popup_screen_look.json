@@ -1,0 +1,36 @@
+[
+  {
+    "seq": 1,
+    "tsMs": 10300,
+    "turnId": null,
+    "event": {
+      "type": "popup.shown",
+      "popupId": "popup-screen",
+      "pluginId": "jarvis.screen",
+      "surface": {
+        "kind": "screen_look",
+        "mode": "zone",
+        "area": {
+          "x": 112,
+          "y": 130,
+          "width": 728,
+          "height": 340
+        },
+        "exchange": {
+          "question": "Qu'est-ce qui cloche sur ce graphique ?",
+          "answer": "La dernière barre chute nettement par rapport aux cinq précédentes et n'a pas de période indiquée. Vérifie que le mois est complet avant de comparer."
+        }
+      },
+      "privacy": "analyzed_locally_not_saved"
+    }
+  },
+  {
+    "seq": 2,
+    "tsMs": 15300,
+    "turnId": null,
+    "event": {
+      "type": "popup.closed",
+      "popupId": "popup-screen"
+    }
+  }
+]
