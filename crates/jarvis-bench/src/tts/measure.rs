@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 use super::answers::Answer;
 pub use super::playback::SentenceTiming;
 use super::playback::{Heard, Log, RealTime, SharedLog, Timed};
+use crate::clock::{Clock, SystemClock};
 
 /// What a listener heard of one answer.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -128,6 +129,9 @@ pub fn speak_all(
     keep_speech_of: usize,
 ) -> Result<Vec<Spoken>, MeasureError> {
     let log = SharedLog::default();
+    // One clock for the output and the measure, so a playback's timestamps
+    // and the answer's start are differences on the same origin.
+    let clock: Arc<dyn Clock> = Arc::new(SystemClock::start());
     let (heard, news) = mpsc::channel();
     let ended = heard.clone();
     let speaker = Speaker::start(
@@ -136,9 +140,7 @@ pub fn speak_all(
             log: Arc::clone(&log),
             heard,
         }),
-        Box::new(RealTime {
-            log: Arc::clone(&log),
-        }),
+        Box::new(RealTime::with_clock(Arc::clone(&log), Arc::clone(&clock))),
         settings,
         move |event| {
             if let VoiceEvent::TtsEnded { turn_id } = event
@@ -152,7 +154,7 @@ pub fn speak_all(
     for (index, answer) in answers.iter().enumerate() {
         let turn_id = TurnId::new(format!("answer-{index}"));
         log.lock().keep_speech = index < keep_speech_of;
-        let started = Instant::now();
+        let started = clock.now();
         for sentence in &answer.sentences {
             speaker.speak(sentence.clone(), turn_id.clone(), answer.lang)?;
         }
@@ -213,17 +215,16 @@ fn joined(answer: usize, heard: Vec<Speech>) -> Result<Option<Speech>, MeasureEr
 fn measure(
     index: usize,
     answer: &Answer,
-    started: Instant,
+    started: Duration,
     log: Log,
 ) -> Result<Spoken, MeasureError> {
-    let first_sound_seconds = log
-        .plays
-        .first()
-        .map_or(0.0, |(first, _)| (*first - started).as_secs_f64());
+    let first_sound_seconds = log.plays.first().map_or(0.0, |(first, _)| {
+        first.saturating_sub(started).as_secs_f64()
+    });
     let gaps_seconds = log
         .plays
         .windows(2)
-        .map(|pair| pair[1].0.saturating_duration_since(pair[0].1).as_secs_f64())
+        .map(|pair| pair[1].0.saturating_sub(pair[0].1).as_secs_f64())
         .collect();
     let speech = joined(index, log.heard)?;
     Ok(Spoken {

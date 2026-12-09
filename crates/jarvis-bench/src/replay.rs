@@ -1,13 +1,15 @@
 //! Replays a recording into a speech recognizer, frame by frame, at the pace
 //! of a microphone or faster.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 
 use crate::metrics::normalize::Lang;
 use crate::wav::{self, SAMPLE_RATE};
+
+pub use crate::clock::{Clock, SystemClock};
 
 /// A speech recognizer under test.
 ///
@@ -113,44 +115,6 @@ impl Replay {
     /// Final hypotheses, in the order they came out.
     pub fn finals(&self) -> impl Iterator<Item = &Emission> {
         self.emissions.iter().filter(|e| e.hypothesis.is_final)
-    }
-}
-
-/// Time as a replay sees it.
-pub trait Clock: Send + Sync {
-    /// Time since the clock started.
-    fn now(&self) -> Duration;
-
-    /// Returns once `deadline`, counted from the clock's start, has passed.
-    fn sleep_until(&self, deadline: Duration);
-}
-
-/// The system's monotonic clock.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct SystemClock {
-    started: Instant,
-}
-
-impl SystemClock {
-    /// A clock that starts now.
-    #[must_use]
-    pub fn start() -> Self {
-        Self {
-            started: Instant::now(),
-        }
-    }
-}
-
-impl Clock for SystemClock {
-    fn now(&self) -> Duration {
-        self.started.elapsed()
-    }
-
-    fn sleep_until(&self, deadline: Duration) {
-        let now = self.now();
-        if deadline > now {
-            std::thread::sleep(deadline.saturating_sub(now));
-        }
     }
 }
 
