@@ -1,0 +1,306 @@
+//! The reminders file: a round trip, a crash-safe write, and what a file this
+//! build cannot use refuses.
+
+use std::fs;
+
+use jiff::civil::DateTime;
+use serde_json::json;
+
+use super::*;
+use crate::model::{MAX_TEXT_CHARS, parse_at};
+
+/// The first occurrence of a reminder in `Europe/Paris`.
+fn at(text: &str) -> DateTime {
+    parse_at(text).expect("a date")
+}
+
+/// `text` in `Europe/Paris`, in milliseconds since the Unix epoch.
+fn instant(text: &str) -> u64 {
+    let zone = jiff::tz::TimeZone::get("Europe/Paris").expect("a zone");
+    u64::try_from(
+        at(text)
+            .to_zoned_datetime(zone)
+            .expect("a zoned date")
+            .timestamp()
+            .as_millisecond(),
+    )
+    .expect("after the epoch")
+}
+
+/// A one-time reminder.
+fn new(text: &str, first: &str) -> NewReminder {
+    NewReminder {
+        text: text.into(),
+        at: at(first),
+        time_zone: "Europe/Paris".into(),
+        repeat: Repeat::Once,
+        days: Vec::new(),
+    }
+}
+
+#[test]
+fn an_empty_folder_has_no_reminder() {
+    let folder = tempfile::tempdir().expect("a folder");
+    assert_eq!(
+        Store::load(folder.path()).expect("loaded"),
+        Store::default()
+    );
+}
+
+#[test]
+fn a_reminder_written_is_read_back() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let mut store = Store::default();
+    store
+        .create(
+            new("appeler Paul", "2026-12-10T09:00:00"),
+            0,
+            "rem-1".into(),
+        )
+        .expect("created");
+    store.save(folder.path()).expect("saved");
+    let loaded = Store::load(folder.path()).expect("loaded");
+    assert_eq!(loaded, store);
+    // The write leaves the file alone in its folder, no temporary file.
+    let names: Vec<String> = fs::read_dir(folder.path())
+        .expect("listed")
+        .map(|entry| {
+            entry
+                .expect("an entry")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    assert_eq!(names, [FILE_NAME]);
+}
+
+#[test]
+fn a_file_of_another_version_is_refused() {
+    let folder = tempfile::tempdir().expect("a folder");
+    fs::write(
+        folder.path().join(FILE_NAME),
+        json!({ "version": 2, "reminders": [] }).to_string(),
+    )
+    .expect("written");
+    assert!(matches!(
+        Store::load(folder.path()),
+        Err(RemindersError::Version { found: 2, .. })
+    ));
+}
+
+#[test]
+fn an_unreadable_file_is_refused_without_quoting_it() {
+    let folder = tempfile::tempdir().expect("a folder");
+    fs::write(
+        folder.path().join(FILE_NAME),
+        r#"{"version": 1, "reminders": [ {"id": "x", "secret": "contrat" } ]}"#,
+    )
+    .expect("written");
+    let error = Store::load(folder.path()).expect_err("refused");
+    assert!(matches!(error, RemindersError::Unreadable { .. }));
+    assert!(!error.to_string().contains("contrat"), "{error}");
+}
+
+#[test]
+fn a_reminder_the_build_cannot_use_is_refused() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let reminder = json!({
+        "id": "rem-1",
+        "text": "x",
+        "at": "demain",
+        "timeZone": "Europe/Paris",
+        "repeat": "once",
+        "days": [],
+        "createdAtMs": 0
+    });
+    fs::write(
+        folder.path().join(FILE_NAME),
+        json!({ "version": 1, "reminders": [reminder] }).to_string(),
+    )
+    .expect("written");
+    assert!(matches!(
+        Store::load(folder.path()),
+        Err(RemindersError::Stored { .. })
+    ));
+}
+
+#[test]
+fn one_id_held_twice_is_refused() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let reminder = json!({
+        "id": "rem-1",
+        "text": "x",
+        "at": "2026-12-10T09:00:00",
+        "timeZone": "Europe/Paris",
+        "repeat": "once",
+        "days": [],
+        "createdAtMs": 0
+    });
+    fs::write(
+        folder.path().join(FILE_NAME),
+        json!({ "version": 1, "reminders": [reminder.clone(), reminder] }).to_string(),
+    )
+    .expect("written");
+    assert!(matches!(
+        Store::load(folder.path()),
+        Err(RemindersError::Stored { .. })
+    ));
+}
+
+#[test]
+fn a_text_over_the_notice_limit_is_refused() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let mut store = Store::default();
+    let error = store
+        .create(
+            new(&"a".repeat(MAX_TEXT_CHARS + 1), "2026-12-10T09:00:00"),
+            0,
+            "rem-1".into(),
+        )
+        .expect_err("refused");
+    assert!(matches!(error, RemindersError::BadText { .. }));
+    assert_eq!(store.reminders, Vec::new());
+    store.save(folder.path()).expect("an empty file");
+}
+
+#[test]
+fn a_due_reminder_rings_once_and_keeps_its_next_occurrence() {
+    let mut store = Store::default();
+    let mut repeating = new("sortir le linge", "2026-12-10T09:00:00");
+    repeating.repeat = Repeat::Daily;
+    store.create(repeating, 0, "rem-1".into()).expect("created");
+    let now = instant("2026-12-10T12:00:00");
+    let due = store.due(now).expect("due");
+    assert_eq!(due.len(), 1);
+    assert_eq!(due[0].id, "rem-1");
+    store.mark_rung(&due[0], now).expect("rung");
+    assert_eq!(store.due(now).expect("due"), Vec::new());
+    let next = store.reminders[0]
+        .next_after(store.reminders[0].last_rung_ms)
+        .expect("after")
+        .expect("a daily reminder");
+    assert_eq!(store.reminders[0].last_rung_ms, Some(now));
+    assert!(next > now);
+}
+
+#[test]
+fn a_repeating_reminder_missed_for_days_rings_once() {
+    let mut store = Store::default();
+    let mut repeating = new("sortir le linge", "2026-12-01T09:00:00");
+    repeating.repeat = Repeat::Daily;
+    store.create(repeating, 0, "rem-1".into()).expect("created");
+    let now = instant("2026-12-10T12:00:00");
+    let due = store.due(now).expect("due");
+    assert_eq!(due.len(), 1);
+    store.mark_rung(&due[0], now).expect("rung");
+    assert_eq!(store.due(now).expect("due"), Vec::new());
+    let next = store.next_due().expect("a next occurrence");
+    assert_eq!(next, Some(instant("2026-12-11T09:00:00")));
+}
+
+#[test]
+fn a_snooze_comes_before_the_schedule_and_a_done_closes_it() {
+    let mut store = Store::default();
+    store
+        .create(
+            new("appeler Paul", "2026-12-10T09:00:00"),
+            0,
+            "rem-1".into(),
+        )
+        .expect("created");
+    let now = instant("2026-12-10T09:01:00");
+    store.snooze("rem-1", 10, now).expect("snoozed");
+    let until = now + 10 * 60_000;
+    assert_eq!(store.reminders[0].snoozed_until_ms, Some(until));
+    // The schedule's occurrence is replaced by the snooze, which is not due
+    // yet.
+    assert_eq!(store.due(now).expect("due"), Vec::new());
+    let due = store.due(until).expect("due");
+    assert_eq!(due.len(), 1);
+    assert_eq!(due[0].occurrence_ms, until);
+    store.done("rem-1", until).expect("done");
+    assert_eq!(store.reminders, Vec::new());
+}
+
+#[test]
+fn a_mark_after_a_change_leaves_the_change_alone() {
+    let mut store = Store::default();
+    store
+        .create(
+            new("appeler Paul", "2026-12-10T09:00:00"),
+            0,
+            "rem-1".into(),
+        )
+        .expect("created");
+    let due = store.due(u64::MAX).expect("due");
+    store.snooze("rem-1", 10, 1_000).expect("snoozed");
+    store.mark_rung(&due[0], 1_000).expect("marked");
+    assert_eq!(store.reminders[0].last_rung_ms, None);
+    assert_eq!(store.reminders[0].snoozed_until_ms, Some(601_000));
+}
+
+#[test]
+fn an_update_of_the_schedule_starts_the_reminder_anew() {
+    let mut store = Store::default();
+    let mut repeating = new("sortir le linge", "2026-12-10T09:00:00");
+    repeating.repeat = Repeat::Daily;
+    store.create(repeating, 0, "rem-1".into()).expect("created");
+    let due = store.due(9_000_000_000_000).expect("due");
+    store.mark_rung(&due[0], 9_000_000_000_000).expect("rung");
+    store
+        .update(
+            "rem-1",
+            Change {
+                text: Some("sortir le linge, puis le plier".into()),
+                ..Change::default()
+            },
+        )
+        .expect("changed");
+    assert!(store.reminders[0].last_rung_ms.is_some());
+    store
+        .update(
+            "rem-1",
+            Change {
+                at: Some(at("2026-12-11T09:00:00")),
+                ..Change::default()
+            },
+        )
+        .expect("rescheduled");
+    assert_eq!(store.reminders[0].last_rung_ms, None);
+    assert_eq!(store.reminders[0].snoozed_until_ms, None);
+}
+
+#[test]
+fn an_unknown_id_is_named() {
+    let mut store = Store::default();
+    assert!(matches!(
+        store.cancel("rem-9"),
+        Err(RemindersError::Unknown(id)) if id == "rem-9"
+    ));
+    assert!(matches!(
+        store.done("rem-9", 0),
+        Err(RemindersError::Unknown(_))
+    ));
+    assert!(matches!(
+        store.snooze("rem-9", 10, 0),
+        Err(RemindersError::Unknown(_))
+    ));
+}
+
+#[test]
+fn a_list_says_when_each_rings() {
+    let mut store = Store::default();
+    store
+        .create(
+            new("appeler Paul", "2026-12-10T09:00:00"),
+            0,
+            "rem-1".into(),
+        )
+        .expect("created");
+    let listed = store.list().expect("listed");
+    assert!(listed.contains("rem-1"), "{listed}");
+    assert!(listed.contains("appeler Paul"), "{listed}");
+    assert!(listed.contains("2026-12-10 09:00 (UTC+01:00)"), "{listed}");
+    assert_eq!(Store::default().list().expect("empty"), "No reminder.");
+}

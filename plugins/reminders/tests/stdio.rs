@@ -1,0 +1,233 @@
+//! The reminders server as the core starts it: a real child process over
+//! stdio, its tools, its file, and the notices it sends on its own.
+
+use std::time::Duration;
+
+use jarvis_plugins::StdioLauncher;
+use jarvis_protocol::{
+    McpLauncher, McpServerSpec, PluginId, PluginNoticeMessage, ToolCall, ToolCallId, ToolContent,
+    TurnId,
+};
+use serde_json::{Value, json};
+use tokio::sync::mpsc;
+use tokio::time::timeout;
+use tokio_util::sync::CancellationToken;
+
+/// Long enough for a loaded runner, far below the test's 30 s limit.
+const WAIT: Duration = Duration::from_secs(10);
+
+/// The plugin's id.
+const PLUGIN: &str = "jarvis.reminders";
+
+fn call(tool: &str, arguments: Value) -> ToolCall {
+    ToolCall {
+        id: ToolCallId::new(format!("call-{tool}")),
+        plugin_id: PluginId::new(PLUGIN),
+        tool: tool.to_owned(),
+        arguments,
+        decision: None,
+        summary: None,
+        label: None,
+    }
+}
+
+#[tokio::test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one journey through every tool reads better in one piece"
+)]
+async fn a_reminder_is_created_listed_answered_and_saved_locally() {
+    let data = tempfile::tempdir().expect("a data folder");
+    let (sender, mut notices) = mpsc::channel(8);
+    let server = McpServerSpec {
+        name: "reminders".to_owned(),
+        command: env!("CARGO_BIN_EXE_jarvis-reminders").to_owned(),
+        args: Vec::new(),
+        env: vec![(
+            "JARVIS_DATA_DIR".to_owned(),
+            data.path().to_string_lossy().into_owned(),
+        )],
+    };
+    let session = timeout(
+        WAIT,
+        StdioLauncher.start(&PluginId::new(PLUGIN), &server, sender),
+    )
+    .await
+    .expect("the start took too long")
+    .expect("the reminders server starts");
+    let turn = TurnId::new("t-38");
+    let call_tool = |tool: &str, arguments: Value| {
+        let request = call(tool, arguments);
+        let session = &session;
+        let turn = &turn;
+        async move {
+            let result = timeout(WAIT, session.call(turn, &request, CancellationToken::new()))
+                .await
+                .expect("the call took too long");
+            let Some(ToolContent::Text { text }) = result.content.first() else {
+                panic!("no text in {result:?}");
+            };
+            text.clone()
+        }
+    };
+
+    // A date in the past is due at once: it rings as a spoken notice.
+    let created = call_tool(
+        "reminders.create",
+        json!({
+            "text": "appeler Paul",
+            "at": "2020-01-01T09:00:00",
+            "timeZone": "Europe/Paris"
+        }),
+    )
+    .await;
+    assert!(created.contains("appeler Paul"), "{created}");
+    let (_, shown) = timeout(WAIT, notices.recv())
+        .await
+        .expect("a notice arrived")
+        .expect("a notice");
+    let PluginNoticeMessage::Show(notice) = shown else {
+        panic!("no notice: {shown:?}");
+    };
+    assert_eq!(notice.text, "Rappel : appeler Paul.");
+    assert!(notice.spoken);
+    assert!(
+        notice
+            .tag
+            .as_deref()
+            .is_some_and(|tag| tag.starts_with("reminder-")),
+        "{:?}",
+        notice.tag
+    );
+    assert_eq!(notice.actions.len(), 2);
+
+    let listed = call_tool("reminders.list", json!({})).await;
+    assert!(listed.contains("appeler Paul"), "{listed}");
+    let id = id_of(&listed);
+
+    // The file holds it, in the plugin's own folder.
+    let file = data
+        .path()
+        .join("plugins")
+        .join(PLUGIN)
+        .join("reminders.json");
+    let stored = std::fs::read_to_string(&file).expect("the reminders file");
+    assert!(stored.contains("appeler Paul"), "{stored}");
+
+    // « C'est fait » closes the notice and the reminder.
+    let done = call_tool("reminders.done", json!({ "id": id })).await;
+    assert!(done.contains("done"), "{done}");
+    let (_, closed) = timeout(WAIT, notices.recv())
+        .await
+        .expect("a clear arrived")
+        .expect("a clear");
+    assert!(
+        matches!(&closed, PluginNoticeMessage::Clear(clear) if clear.tag == format!("reminder-{id}")),
+        "{closed:?}"
+    );
+    let listed = call_tool("reminders.list", json!({})).await;
+    assert_eq!(listed, "No reminder.");
+
+    // A second one is postponed, then cancelled.
+    let second = call_tool(
+        "reminders.create",
+        json!({
+            "text": "sortir le linge",
+            "at": "2020-01-01T10:00:00",
+            "timeZone": "Europe/Paris",
+            "repeat": "daily"
+        }),
+    )
+    .await;
+    assert!(second.contains("sortir le linge"), "{second}");
+    let (_, shown) = timeout(WAIT, notices.recv())
+        .await
+        .expect("a notice arrived")
+        .expect("a notice");
+    let PluginNoticeMessage::Show(notice) = shown else {
+        panic!("no notice: {shown:?}");
+    };
+    assert_eq!(notice.text, "Rappel : sortir le linge.");
+    let listed = call_tool("reminders.list", json!({})).await;
+    let id = id_of(&listed);
+    let snoozed = call_tool("reminders.snooze", json!({ "id": id, "minutes": 10 })).await;
+    assert!(snoozed.contains("will ring again"), "{snoozed}");
+    let (_, closed) = timeout(WAIT, notices.recv())
+        .await
+        .expect("a clear arrived")
+        .expect("a clear");
+    assert!(
+        matches!(closed, PluginNoticeMessage::Clear(_)),
+        "{closed:?}"
+    );
+    let cancelled = call_tool("reminders.cancel", json!({ "id": id })).await;
+    assert!(cancelled.contains("cancelled"), "{cancelled}");
+    let listed = call_tool("reminders.list", json!({})).await;
+    assert_eq!(listed, "No reminder.");
+    session.stop().await;
+}
+
+#[tokio::test]
+async fn a_reminder_missed_before_the_start_rings_at_once() {
+    let data = tempfile::tempdir().expect("a data folder");
+    let folder = data.path().join("plugins").join(PLUGIN);
+    std::fs::create_dir_all(&folder).expect("the plugin's folder");
+    std::fs::write(
+        folder.join("reminders.json"),
+        json!({
+            "version": 1,
+            "reminders": [{
+                "id": "rem-1",
+                "text": "appeler Paul",
+                "at": "2020-01-01T09:00:00",
+                "timeZone": "Europe/Paris",
+                "repeat": "once",
+                "days": [],
+                "createdAtMs": 0
+            }]
+        })
+        .to_string(),
+    )
+    .expect("the reminders file");
+    let (sender, mut notices) = mpsc::channel(8);
+    let server = McpServerSpec {
+        name: "reminders".to_owned(),
+        command: env!("CARGO_BIN_EXE_jarvis-reminders").to_owned(),
+        args: Vec::new(),
+        env: vec![(
+            "JARVIS_DATA_DIR".to_owned(),
+            data.path().to_string_lossy().into_owned(),
+        )],
+    };
+    let session = timeout(
+        WAIT,
+        StdioLauncher.start(&PluginId::new(PLUGIN), &server, sender),
+    )
+    .await
+    .expect("the start took too long")
+    .expect("the reminders server starts");
+    let (_, shown) = timeout(WAIT, notices.recv())
+        .await
+        .expect("a notice arrived")
+        .expect("a notice");
+    let PluginNoticeMessage::Show(notice) = shown else {
+        panic!("no notice: {shown:?}");
+    };
+    assert_eq!(notice.text, "Rappel : appeler Paul.");
+    assert_eq!(notice.tag.as_deref(), Some("reminder-rem-1"));
+    session.stop().await;
+}
+
+/// The id of the only reminder a list holds, from its line
+/// `- <id>: « … » …`.
+fn id_of(listed: &str) -> String {
+    let Some((id, _rest)) = listed
+        .lines()
+        .next()
+        .and_then(|line| line.strip_prefix("- "))
+        .and_then(|line| line.split_once(':'))
+    else {
+        panic!("no reminder line in {listed:?}");
+    };
+    id.to_owned()
+}
