@@ -12,11 +12,13 @@ use rmcp::service::{RequestContext, RoleServer};
 use tokio_util::sync::CancellationToken;
 
 use crate::args::{
-    self, DocumentArgs, EditArgs, PptxEditArgs, PptxReadArgs, XlsxReadArgs, XlsxWriteArgs,
+    self, DocumentArgs, EditArgs, FileEditArgs, FileReadArgs, PptxEditArgs, PptxReadArgs,
+    XlsxReadArgs, XlsxWriteArgs,
 };
 use crate::document::{OpenDocument, Selector};
 use crate::error::OfficeError;
 use crate::excel::{Excel, Sheet};
+use crate::ooxml::docx;
 use crate::powerpoint::{PowerPoint, Slide};
 use crate::word::Word;
 
@@ -44,6 +46,10 @@ enum Work {
     Read(DocumentArgs),
     /// Apply one edit to one Word document.
     Edit(EditArgs),
+    /// Read one closed `.docx` file.
+    FileRead(FileReadArgs),
+    /// Apply one edit to one closed `.docx` file.
+    FileEdit(FileEditArgs),
     /// Read one `PowerPoint` presentation.
     PptxRead(PptxReadArgs),
     /// Apply one edit to one `PowerPoint` presentation.
@@ -82,6 +88,8 @@ impl OfficeServer {
             }
             "docx.read" => Work::Read(args::parse(request.arguments.unwrap_or_default())?),
             "docx.edit" => Work::Edit(args::parse(request.arguments.unwrap_or_default())?),
+            "docx.read_file" => Work::FileRead(args::parse(request.arguments.unwrap_or_default())?),
+            "docx.edit_file" => Work::FileEdit(args::parse(request.arguments.unwrap_or_default())?),
             "pptx.read" => Work::PptxRead(args::parse(request.arguments.unwrap_or_default())?),
             "pptx.edit" => Work::PptxEdit(args::parse(request.arguments.unwrap_or_default())?),
             "xlsx.read" => Work::XlsxRead(args::parse(request.arguments.unwrap_or_default())?),
@@ -129,6 +137,8 @@ fn run(
         Work::ListOpen => list(office),
         Work::Read(args) => read(office.word.as_ref(), &args.document),
         Work::Edit(args) => edit(office.word.as_ref(), args, cancel),
+        Work::FileRead(args) => file_read(&args.path),
+        Work::FileEdit(args) => file_edit(args, cancel),
         Work::PptxRead(args) => pptx_read(office.powerpoint.as_ref(), &args),
         Work::PptxEdit(args) => pptx_edit(office.powerpoint.as_ref(), args, cancel),
         Work::XlsxRead(args) => xlsx_read(office.excel.as_ref(), args),
@@ -194,6 +204,27 @@ fn edit(
     let selector = Selector::parse(&args.document);
     let plan = args.plan()?;
     let report = word.edit(&selector, &plan, cancel)?;
+    if report.is_empty() {
+        return Err(OfficeError::NothingToDo);
+    }
+    Ok(report.join("\n"))
+}
+
+/// Reads one closed `.docx` file.
+fn file_read(path: &str) -> Result<String, OfficeError> {
+    let text = docx::read(path)?;
+    if text.is_empty() {
+        Ok("The document is empty.".to_owned())
+    } else {
+        Ok(text)
+    }
+}
+
+/// Applies one edit plan to one closed `.docx` file, as tracked changes.
+fn file_edit(args: FileEditArgs, cancel: &CancellationToken) -> Result<String, OfficeError> {
+    let path = args.path.clone();
+    let plan = args.plan()?;
+    let report = docx::edit(&path, &plan, cancel)?;
     if report.is_empty() {
         return Err(OfficeError::NothingToDo);
     }

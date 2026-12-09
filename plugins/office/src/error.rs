@@ -23,7 +23,6 @@ pub(crate) enum OfficeError {
     #[error("no sheet is named {0:?}")]
     NoSheet(String),
     /// A path that cannot be resolved.
-    #[cfg(windows)]
     #[error("{path:?} is not a usable path: {source}")]
     Path {
         /// The path the model gave.
@@ -32,9 +31,25 @@ pub(crate) enum OfficeError {
         source: std::io::Error,
     },
     /// A text the edit asks for is not in the document.
-    #[cfg(windows)]
     #[error("{0:?} was not found in the document")]
     NotFound(String),
+    /// The file is not a package the plugin can read, or its XML is not one it
+    /// can read, change and write back.
+    #[error("{path:?} is not a readable Office file: {reason}")]
+    Document {
+        /// The file the model named.
+        path: String,
+        /// What the package or its XML lacks.
+        reason: String,
+    },
+    /// The file could not be read, written or renamed into place.
+    #[error("{path:?} could not be changed: {source}")]
+    Io {
+        /// The file the model named.
+        path: String,
+        /// The system's reason.
+        source: std::io::Error,
+    },
     /// The tool's arguments do not name a change, or name an impossible one.
     #[error("{0}")]
     Invalid(String),

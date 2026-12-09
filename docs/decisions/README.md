@@ -70,6 +70,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0062](ADR-0062-turn-hooks-refused.md) | A manifest that names a turn hook is refused until something calls it | Proposed |
 | [0063](ADR-0063-files-plugin.md) | What `jarvis.files` may do: no recursion in a read-only tool, nothing overwritten but by a write, off by default | Proposed |
 | [0064](ADR-0064-tool-labels.md) | A tool has a label in each language, optional in the manifest; the HUD picks the settings' language | Proposed |
+| [0065](ADR-0065-office-files-by-path.md) | A `.docx` that is not open is reached by its own tools, on a `path` the gate canonicalizes and checks; the COM tools never open a file | Proposed |
 
 ## Template
 

@@ -2936,14 +2936,18 @@ name = "jarvis-office"
 version = "0.1.0"
 dependencies = [
  "jarvis-protocol",
+ "jiff 1.1.0",
  "parking_lot",
+ "quick-xml",
  "rmcp",
  "serde",
  "serde_json",
+ "tempfile",
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",
  "windows",
+ "zip",
 ]
 
 [[package]]

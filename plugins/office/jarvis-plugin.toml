@@ -1,12 +1,13 @@
-# Jarvis's Office plugin (JAR-26, JAR-27, spec §6.4.1, EF-18): reads and edits
-# the Word, PowerPoint and Excel documents the user has open, through COM.
-# Word edits run with Track Changes on and the user's setting restored
-# afterwards; every edit keeps the existing formatting. Closed files and the
-# HUD surface are follow-ups (JAR-28).
+# Jarvis's Office plugin (JAR-26, JAR-27, JAR-28, spec §6.4.1, EF-18): reads
+# and edits the Word, PowerPoint and Excel documents the user has open, through
+# COM, and the .docx files that are not open, as OOXML. Word edits run with
+# Track Changes on and the user's setting restored afterwards, and a file is
+# changed with tracked changes; every edit keeps the existing formatting. The
+# HUD surface is a follow-up.
 [plugin]
 id = "jarvis.office"
 name = "Bureautique"
-description = "Lit et modifie les documents Word, PowerPoint et Excel ouverts ; Word en suivi des modifications."
+description = "Lit et modifie les documents Word, PowerPoint et Excel ouverts, et les fichiers Word fermés ; Word en suivi des modifications."
 version = "0.1.0"
 api = "1"
 # The user turns it on: it drives Office, and a document is changed in place.
@@ -21,6 +22,10 @@ tools = [
   # A write comes with a card in the default `sensitive` level too: a model
   # must not rewrite a document without the user's « oui » (JAR-26, JAR-27).
   { name = "docx.edit", label = { en = "Edit a Word document", fr = "Modifier un document Word" }, confirm = "edit_document", summary = "Modifier {/document}" },
+  # A file that is not open: its `path` is declared, so the gate canonicalizes
+  # it and applies the protected folders before the plugin sees it (ADR-0065).
+  { name = "docx.read_file", label = { en = "Read a Word file", fr = "Lire un fichier Word" }, readOnly = true, untrustedOutput = true, paths = ["/path"], summary = "Lire {/path}" },
+  { name = "docx.edit_file", label = { en = "Edit a Word file", fr = "Modifier un fichier Word" }, confirm = "edit_document", paths = ["/path"], summary = "Modifier {/path}" },
   { name = "pptx.read", label = { en = "Read a PowerPoint presentation", fr = "Lire une présentation PowerPoint" }, readOnly = true, untrustedOutput = true, summary = "Lire {/document}" },
   { name = "pptx.edit", label = { en = "Edit a PowerPoint slide", fr = "Modifier une diapositive PowerPoint" }, confirm = "edit_document", summary = "Modifier {/document}" },
   { name = "xlsx.read", label = { en = "Read an Excel workbook", fr = "Lire un classeur Excel" }, readOnly = true, untrustedOutput = true, summary = "Lire {/document}" },
