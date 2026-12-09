@@ -1,6 +1,6 @@
 # ADR-0072: The first-launch journey: seven steps, one `config.toml` key, four commands, the core decides
 
-- Status: Proposed
+- Status: Accepted (accepted by the human, 2026-12-09)
 - Date: 2026-12-09
 - Tickets: JAR-260 (this ADR), JAR-255 (the journey); builds on JAR-261 to JAR-270
 
@@ -48,7 +48,7 @@ The order is the core's: `OnboardingStep` is a closed enum of `jarvis-protocol` 
 | whether the journey is open, which step is current, which moves are allowed | the rail, the step's content, Previous and Next, disabled when the core would refuse |
 | what the card is, its memory, the driver, the tier proposed | what the core found, in the HUD's text module, in the second person |
 | whether a choice is valid, and the write of the key | the controls, and the refusal the core answers with |
-| when a model download starts (point 5) | the progress `models.state` carries |
+| when a model download starts (point 5) | the progress `models.state` carries, in step 6 and as the frame's discreet line during steps 4 and 5 |
 
 The HUD keeps only what is view: the focus on the title of each new step (announced to screen readers), which list is open, the selection not yet sent. It never moves to another step by itself: it sends `onboarding.go` and draws the `onboarding.state` that follows. The JAR-158 rule « open when `models.state` lists a model not ready » goes: the journey opens when the state says `open`, and only then.
 
@@ -71,7 +71,7 @@ onboarding = "microphone"   # the step the user is on; "done" once finished
 - Each `onboarding.go` is written before it is answered: what the file says is the last step the user reached, to the closing of the window or a crash included.
 - **Window closed, Jarvis still running** (the tray keeps it): nothing changes, the downloads go on, the journey is open at the same step when the window comes back.
 - **Jarvis quit**: the next launch reads the key, publishes `onboarding.state` with that step and `open: true`, and the HUD opens on it. The choices made are preselected from their own keys. A step that was reached and not left is simply shown again.
-- **Downloads.** The listening models and the voices are small and steps 4 and 5 need them (a test listen, a « Jarvis » to hear): the installer starts them at the launch. The language model and its vision projector are tens of gigabytes: **they start when *The model* is left**, never before, so the user chooses first and the download then runs while they do steps 4 and 5. Quitting stops the download and the next launch resumes it from the bytes kept ([ADR-0047](ADR-0047-models-installed-by-the-application.md)). This changes what JAR-253 does at a first start (it downloads the active profile at once, `8gb` by default): JAR-261 makes the installer wait for the model step while `onboarding` is not `"done"`.
+- **Downloads.** The listening models and the voices are small and steps 4 and 5 need them (a test listen, a « Jarvis » to hear): the installer starts them at the launch. The language model and its vision projector are tens of gigabytes: **they start in the background as soon as *The model* is left**, never before, so the user chooses first. The download stays visible during steps 4 and 5 as **a discreet line of progress carried by the frame** (the rail or the footer, not by the steps), read from `models.state`; it is not a screen of its own and takes no focus. Step 6 then shows what is left to download. Quitting stops the download and the next launch resumes it from the bytes kept ([ADR-0047](ADR-0047-models-installed-by-the-application.md)). This changes what [ADR-0071](ADR-0071-language-model-installed-at-first-start.md) does at a first start (it downloads the active profile at once, `8gb` by default): JAR-261 makes the installer wait for the model step while `onboarding` is not `"done"`.
 - **After `"done"`** the journey never opens by itself, whatever `models.state` says. A model that goes missing later (a digest changed, a file deleted) shows as the installer already shows it outside the journey; how is JAR-263's to settle with the screen of JAR-158, which becomes the content of step 6.
 - A profile changed again from step 3 once the download runs follows the active profile: the installer takes the new profile's models, as JAR-253's `SelectedModels` already follows the profile it is given.
 
@@ -106,13 +106,12 @@ The model choice's own screen and the user's own GGUF (JAR-265), the texts, the 
 - One key, one writer, no copy of the choices: an old `config.toml` stays readable and a later version's defaults still reach it.
 - The language model's download moves to the end of step 3 on a first run. A user who never leaves step 3 downloads nothing big, which is the point.
 - The wake word may be passed, so a Jarvis can finish the journey without ever having heard « Jarvis » work. *Ready* says so rather than hide it; JAR-270 tests it on a clean machine.
-- A user who finished before the journey existed (an install of an earlier version) has no key, so the journey opens once for them.
 
-## Points for the human
+## Decided by the human, 2026-12-09
 
-1. **A missing key on an existing install.** The journey opens once for everyone whose `config.toml` has no `onboarding` key, including a developer machine. The alternative is to infer « done » from an `activeProfile` already written; it is cheap and would work on a fresh machine (the catalogue of JAR-253 is not written to the file), but it guesses what the user did. The ADR takes the explicit road. Say if the other is wanted.
-2. **The microphone step may be passed** (point 2). Say if the wake word test must not be.
-3. **The language model starts after step 3** (point 5), the small models at the launch.
+1. **No migration case.** Nobody has Jarvis yet, so there is no install to carry over: a missing `onboarding` key means the journey was never started, and nothing infers « done » from other keys.
+2. **The microphone and wake word step may be passed** (point 2), by « Passer ».
+3. **The language model's download starts in the background right after step 3**, stays visible during steps 4 and 5 as a discreet line of progress carried by the frame and read from `models.state`, and step 6 shows what is left (point 5).
 
 ## Sources
 
