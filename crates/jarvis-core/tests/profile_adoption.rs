@@ -70,8 +70,9 @@ async fn a_profile_whose_model_is_not_installed_is_adopted_and_written_without_a
     assert_eq!(s.store.active(), Some(ModelProfileId::new("4gb")));
     assert!(s.manager.chosen());
     assert_eq!(s.manager.active().name.as_str(), "4gb");
-    assert!(
-        s.server.starts().is_empty(),
+    assert_eq!(
+        s.server.starts(),
+        Vec::<ModelProfileId>::new(),
         "a server started with no file"
     );
 }
@@ -84,7 +85,7 @@ async fn the_default_profile_chosen_without_a_change_is_written_once() {
 
     assert_eq!(s.store.active(), Some(ModelProfileId::new("8gb")));
     assert!(s.manager.chosen());
-    assert!(s.server.starts().is_empty());
+    assert_eq!(s.server.starts(), Vec::<ModelProfileId>::new());
 }
 
 #[tokio::test]
