@@ -115,9 +115,8 @@ pub struct EngineSurface {
     pub mcp: Vec<McpServerDecl>,
     /// Folder of Markdown skills, relative to the plugin.
     pub skills: Option<String>,
-    /// Turn events the plugin subscribes to. Their payload is defined with
-    /// the plugin host (JAR-7); `turn.before` context reaches the engine
-    /// through `TurnContext::extra_context`.
+    /// Turn events the plugin subscribes to. None is called yet, so a
+    /// manifest that names one is refused (ADR-0062).
     #[serde(default)]
     pub hooks: Vec<HookTopic>,
     /// What the `PermissionGate` must know about the tools.
@@ -180,7 +179,8 @@ pub struct McpServerDecl {
     pub bin: String,
 }
 
-/// Turn events open to plugins.
+/// Turn events open to plugins: planned, a manifest that names one is refused
+/// for now (ADR-0062).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub enum HookTopic {
@@ -244,6 +244,9 @@ pub enum ManifestError {
         /// The value.
         value: String,
     },
+    /// Turn hooks, which Jarvis does not call yet (ADR-0062).
+    #[error("plugin {0} subscribes to turn hooks, which Jarvis does not call yet")]
+    HooksNotCalled(String),
     /// The plugin contributes nothing: no section, or only empty ones.
     #[error("plugin {0} contributes nothing")]
     NoSurface(String),

@@ -32,7 +32,7 @@ impl PluginManifest {
     ///
     /// The first rule the manifest breaks, as a [`ManifestError`]: API
     /// line, id, version, names, paths, events, widget commands, theme,
-    /// radial entries, settings or tool policies.
+    /// radial entries, settings, tool policies, or a turn hook (ADR-0062).
     pub fn validate(&self) -> Result<(), ManifestError> {
         let meta = &self.plugin;
         if meta.api != PLUGIN_API {
@@ -69,6 +69,9 @@ impl PluginManifest {
         if semver::Version::parse(&meta.version).is_err() {
             return Err(ManifestError::BadVersion(meta.version.clone()));
         }
+        // Before the surfaces, so a hook alone is not told it contributes
+        // nothing.
+        self.refuse_hooks()?;
         let engine = self
             .engine
             .as_ref()
@@ -117,6 +120,15 @@ impl PluginManifest {
             self.validate_interface(interface)?;
         }
         self.validate_settings()
+    }
+
+    /// Nothing calls the turn hooks yet: a plugin must not believe it is
+    /// told about the turns (JAR-207, ADR-0062).
+    fn refuse_hooks(&self) -> Result<(), ManifestError> {
+        if self.engine.as_ref().is_some_and(|e| !e.hooks.is_empty()) {
+            return Err(ManifestError::HooksNotCalled(self.plugin.id.to_string()));
+        }
+        Ok(())
     }
 
     fn validate_interface(&self, interface: &InterfaceSurface) -> Result<(), ManifestError> {

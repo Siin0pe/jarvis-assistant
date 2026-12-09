@@ -40,9 +40,9 @@ pub struct TurnContext {
     pub turn: Turn,
     /// The active model profile (`baseUrl`, model, context size), EF-12.
     pub profile: ModelProfile,
-    /// Context added to the system prompt by plugins subscribed to
-    /// `turn.before`, and by the core for this turn only (« plus court »
-    /// asks to shorten the last answer, JAR-114), read-only.
+    /// Context added to the system prompt by the core for this turn only
+    /// (« plus court » asks to shorten the last answer, JAR-114), read-only.
+    /// Plugins' `turn.before` context is planned (ADR-0062).
     pub extra_context: Vec<String>,
     /// Now, in milliseconds since the Unix epoch, and the IANA time zone:
     /// the model turns "demain à 9 h" into a date with them.
