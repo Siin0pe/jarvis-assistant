@@ -227,7 +227,7 @@ fn speak(
         settings,
         Duration::from_secs(120),
         keep_speech_of,
-        clock,
+        &clock,
     )?;
     Ok((spoken, warm_up.as_secs_f64()))
 }

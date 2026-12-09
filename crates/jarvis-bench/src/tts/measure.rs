@@ -137,7 +137,7 @@ pub fn speak_all(
     settings: &SpeakerSettings,
     timeout: Duration,
     keep_speech_of: usize,
-    clock: Arc<dyn Clock>,
+    clock: &Arc<dyn Clock>,
 ) -> Result<Vec<Spoken>, MeasureError> {
     let log = SharedLog::default();
     let (heard, news) = mpsc::channel();
@@ -147,11 +147,11 @@ pub fn speak_all(
             inner: engine,
             log: Arc::clone(&log),
             heard,
-            clock: Arc::clone(&clock),
+            clock: Arc::clone(clock),
         }),
-        Box::new(RealTime::with_clock(Arc::clone(&log), Arc::clone(&clock))),
+        Box::new(RealTime::with_clock(Arc::clone(&log), Arc::clone(clock))),
         settings,
-        Arc::clone(&clock),
+        Arc::clone(clock),
         move |event| {
             if let VoiceEvent::TtsEnded { turn_id } = event
                 && ended.send(Heard::Ended(turn_id)).is_err()
@@ -192,15 +192,15 @@ fn wait_for_end(
         match news.try_recv() {
             Ok(Heard::Ended(ended)) if &ended == turn_id => return Ok(()),
             // An earlier turn's end, already waited for: cannot happen, as
-            // each answer is waited for, but it is no reason to fail.
-            Ok(Heard::Ended(_)) => {}
+            // each answer is waited for, but it is no reason to fail; nor is
+            // an empty queue, which the loop polls again.
+            Ok(Heard::Ended(_)) | Err(mpsc::TryRecvError::Empty) => {}
             Ok(Heard::Failed(error)) => return Err(MeasureError::Synthesis { answer, error }),
             Ok(Heard::Silent) => return Err(MeasureError::Silent { answer }),
             // The queue's playback thread ended: no event will come.
             Err(mpsc::TryRecvError::Disconnected) => {
                 return Err(MeasureError::Speaker(SpeakerError::Stopped));
             }
-            Err(mpsc::TryRecvError::Empty) => {}
         }
         if clock.now() >= deadline {
             return Err(MeasureError::Timeout { answer, timeout });

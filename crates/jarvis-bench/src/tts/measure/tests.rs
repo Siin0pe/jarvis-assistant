@@ -89,7 +89,7 @@ fn speak_on(
     let work_clock: Arc<dyn Clock> = Arc::clone(clock) as Arc<dyn Clock>;
     on_stepped(clock, 3, move || {
         let engine: Box<dyn TtsEngine> = Box::new(voice().with_clock(Arc::clone(&work_clock)));
-        speak_all(engine, &answers, &settings, PATIENCE, ALL, work_clock)
+        speak_all(engine, &answers, &settings, PATIENCE, ALL, &work_clock)
     })
 }
 
@@ -237,7 +237,7 @@ fn keeps_the_speech_of_the_first_answers_only() {
     let answers = vec![answer(Lang::Fr, &["Oui."]), answer(Lang::En, &["Yes."])];
     let spoken = on_stepped(&clock, 3, move || {
         let engine: Box<dyn TtsEngine> = Box::new(voice().with_clock(Arc::clone(&work_clock)));
-        speak_all(engine, &answers, &settings(0), PATIENCE, 1, work_clock)
+        speak_all(engine, &answers, &settings(0), PATIENCE, 1, &work_clock)
     })
     .unwrap();
     assert!(spoken[0].speech.is_some());

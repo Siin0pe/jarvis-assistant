@@ -330,7 +330,7 @@ fn stop_command(args: &StopArgs) -> anyhow::Result<()> {
             &answers,
             &settings,
             &plan,
-            clock,
+            &clock,
         )?)
     })?;
     let report = StopReport {

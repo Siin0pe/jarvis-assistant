@@ -54,9 +54,17 @@ fn one_stop(at: Duration, wrap: impl FnOnce(DeviceOutput) -> Box<dyn AudioOutput
     let output = wrap(device.output());
     let answers = [answer(&["Vingt caractères ici."])];
     let engine = tone(Duration::from_millis(5));
-    run_stops(engine, &device, output, &answers, &settings(), &plan, clock)
-        .unwrap()
-        .trials[0]
+    run_stops(
+        engine,
+        &device,
+        output,
+        &answers,
+        &settings(),
+        &plan,
+        &clock,
+    )
+    .unwrap()
+    .trials[0]
 }
 
 #[test]
@@ -70,7 +78,7 @@ fn a_stop_silences_the_device_within_its_buffer() {
         &answers,
         &settings(),
         &plan(3),
-        clock(),
+        &clock(),
     )
     .unwrap()
     .trials;
@@ -246,7 +254,7 @@ fn a_stop_in_a_gap_is_not_counted_as_sounding() {
         &answers,
         &settings(),
         &plan,
-        clock(),
+        &clock(),
     )
     .unwrap()
     .trials[0];

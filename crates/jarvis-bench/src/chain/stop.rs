@@ -124,9 +124,9 @@ pub fn measure_stops(
     answers: &[Answer],
     settings: &SpeakerSettings,
     plan: &StopPlan,
-    clock: Arc<dyn Clock>,
+    clock: &Arc<dyn Clock>,
 ) -> Result<StopRun, StopError> {
-    let device = PacedDevice::start(sample_rate, plan.device_buffer, Arc::clone(&clock))?;
+    let device = PacedDevice::start(sample_rate, plan.device_buffer, Arc::clone(clock))?;
     let output = Box::new(device.output());
     run_stops(engine, &device, output, answers, settings, plan, clock)
 }
@@ -140,7 +140,7 @@ fn run_stops(
     answers: &[Answer],
     settings: &SpeakerSettings,
     plan: &StopPlan,
-    clock: Arc<dyn Clock>,
+    clock: &Arc<dyn Clock>,
 ) -> Result<StopRun, StopError> {
     if answers.is_empty() {
         return Err(StopError::NoAnswer);
@@ -148,8 +148,8 @@ fn run_stops(
     // Unbounded: the queue sends two events per answer, at the pace of
     // speech, and its playback thread must never wait for the bench.
     let (events, heard) = mpsc::channel();
-    let events_clock = Arc::clone(&clock);
-    let speaker = Speaker::start(engine, output, settings, Arc::clone(&clock), move |event| {
+    let events_clock = Arc::clone(clock);
+    let speaker = Speaker::start(engine, output, settings, Arc::clone(clock), move |event| {
         if events.send((event, events_clock.now())).is_err() {
             tracing::debug!("the bench stopped listening");
         }
@@ -207,7 +207,7 @@ fn run_stops(
         };
         let silence = last_sound.map_or(Duration::ZERO, |end| end.saturating_sub(stopped_at));
         trials.push(StopTrial {
-            after_first_sound_seconds: (stopped_at - first_sound).as_secs_f64(),
+            after_first_sound_seconds: stopped_at.saturating_sub(first_sound).as_secs_f64(),
             at,
             silence_ms: silence.as_secs_f64() * 1_000.0,
             ended_ms: ended_at.saturating_sub(stopped_at).as_secs_f64() * 1_000.0,
@@ -282,12 +282,12 @@ fn wait_for(
     loop {
         match heard.try_recv() {
             Ok((event, at)) if matches(&event) => return Ok(at),
-            Ok(_) => {}
+            // Another event, or none yet.
+            Ok(_) | Err(TryRecvError::Empty) => {}
             // The queue's playback thread ended: no event will come.
             Err(TryRecvError::Disconnected) => {
                 return Err(StopError::Speaker(SpeakerError::Stopped));
             }
-            Err(TryRecvError::Empty) => {}
         }
         if clock.now() >= deadline {
             return Err(StopError::Timeout {
