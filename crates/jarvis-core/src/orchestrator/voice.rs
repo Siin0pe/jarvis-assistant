@@ -17,6 +17,7 @@ use jarvis_protocol::{CommandError, CommandOutcome, Event, VoiceEvent, VoiceMode
 use tokio::task::JoinHandle;
 
 use super::Orchestrator;
+use super::voice_replies::is_test_speech;
 use jarvis_protocol::WakeSource;
 
 impl Orchestrator {
@@ -57,12 +58,13 @@ impl Orchestrator {
             }
             VoiceEvent::BargeIn => self.interrupt_current().await,
             // A voice test (JAR-171) is no answer: neither its start nor its
-            // end touch the listening timers.
-            VoiceEvent::TtsStarted { turn_id } if self.shared.lock().samples.contains(&turn_id) => {
+            // end touch the listening timers. Its id says so, so no list has
+            // to remember it (JAR-225).
+            VoiceEvent::TtsStarted { turn_id } if is_test_speech(&turn_id) => {
                 self.bus
                     .publish(None, Event::SpeechState { speaking: true });
             }
-            VoiceEvent::TtsEnded { turn_id } if self.shared.lock().samples.remove(&turn_id) => {
+            VoiceEvent::TtsEnded { turn_id } if is_test_speech(&turn_id) => {
                 self.bus
                     .publish(None, Event::SpeechState { speaking: false });
             }

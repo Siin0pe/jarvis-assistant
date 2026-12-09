@@ -188,6 +188,45 @@ async fn a_voice_test_opens_no_follow_up_window() {
     assert_eq!(s.model.requests().len(), 1);
 }
 
+/// JAR-225: a test asked before the first one ended waits in the voice's
+/// queue. However many are asked, the end of the oldest is still a test's:
+/// it opens no follow-up window.
+#[tokio::test(start_paused = true)]
+async fn the_oldest_of_many_voice_tests_queued_opens_no_follow_up_window() {
+    let (mut s, _listener) = woken().await;
+    after(8_001).await;
+    // Nine tests in a row: more than the orchestrator remembered at once
+    // before JAR-225, which forgot the oldest one's id.
+    let mut oldest = None;
+    for _ in 0..9 {
+        let tested = s
+            .orchestrator
+            .try_handle(Command::VoiceTest { lang: Lang::Fr })
+            .await;
+        assert_eq!(tested, Ok(CommandOutcome::Accepted));
+        let (test_id, _, _) = s.voice.spoken().pop().unwrap();
+        oldest.get_or_insert(test_id);
+    }
+    let oldest = oldest.unwrap();
+    s.voice.emit(VoiceEvent::TtsStarted {
+        turn_id: oldest.clone(),
+    });
+    s.voice.emit(VoiceEvent::TtsEnded { turn_id: oldest });
+    for speaking in [true, false] {
+        assert_eq!(
+            next(&mut s.events).await.event,
+            Event::SpeechState { speaking }
+        );
+    }
+    // Said right after it, without the wake word: not a request.
+    s.voice.emit(VoiceEvent::SpeechStart);
+    s.voice.emit(said("Elle est jolie.", Lang::Fr));
+    s.voice.emit(VoiceEvent::Wake);
+    s.voice.emit(said("Quelle heure est-il ?", Lang::Fr));
+    turn_for(&mut s, "Quelle heure est-il ?").await;
+    assert_eq!(s.model.requests().len(), 1);
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_voice_talking_in_the_room_does_not_hold_the_automatic_pause() {
     // JAR-236: a television after one « Jarvis ». Its speech starts inside
