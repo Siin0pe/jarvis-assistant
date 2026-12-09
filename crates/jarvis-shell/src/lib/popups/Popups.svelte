@@ -115,5 +115,5 @@
 </script>
 
 {#if shown !== null}
-  <PopupCard view={shown.view} {now} reducedMotion={still} {send} onclose={close} />
+  <PopupCard view={shown.view} nowMs={now} reducedMotion={still} {send} onclose={close} />
 {/if}
