@@ -1,13 +1,14 @@
-//! Writes chosen keys of a value into a table of `config.toml`, leaving the
-//! others, their comments and their layout as they were. A leaf: it knows
-//! `toml` and `toml_edit`, nothing of Jarvis.
+//! Edits a TOML document in place: a key, the fields of a table, or the
+//! elements of an array, each keeps the comments and the layout the user
+//! wrote around it (ADR-0026, JAR-245). A leaf: it knows `toml` and
+//! `toml_edit`, nothing of Jarvis.
 
-use toml_edit::{Array, InlineTable, TableLike, Value};
+use toml_edit::{Array, InlineTable, Item, TableLike, Value};
 
 /// Writes each of `keys` into `table` as `next` holds it: inserted or
 /// replaced when `next` has it, removed when it does not (an `Option` set
 /// to `None` is left out by the serializer, and reads back as `None`).
-pub(super) fn write_keys<'a>(
+pub(crate) fn write_keys<'a>(
     table: &mut dyn TableLike,
     next: &toml::Table,
     keys: impl IntoIterator<Item = &'a str>,
@@ -31,17 +32,7 @@ pub(super) fn write_keys<'a>(
             continue;
         }
         match next.get(key) {
-            Some(value) => match table.get_mut(key).and_then(|item| item.as_value_mut()) {
-                // Replaced in place: the comment before the key stays.
-                Some(old) => {
-                    let decor = old.decor().clone();
-                    *old = edit_value(value);
-                    *old.decor_mut() = decor;
-                }
-                None => {
-                    table.insert(key, toml_edit::Item::Value(edit_value(value)));
-                }
-            },
+            Some(value) => set_value(table, key, edit_value(value)),
             None => {
                 table.remove(key);
             }
@@ -49,8 +40,28 @@ pub(super) fn write_keys<'a>(
     }
 }
 
+/// Writes `value` under `key`, replacing it in place when the key already
+/// holds a value: the comment above the key, and the whitespace around the
+/// value, stay.
+pub(crate) fn set_value(table: &mut dyn TableLike, key: &str, value: Value) {
+    match table.get_mut(key).and_then(Item::as_value_mut) {
+        Some(old) => replace_value(old, &value),
+        None => {
+            table.insert(key, Item::Value(value));
+        }
+    }
+}
+
+/// Replaces `old` with `next`, keeping `old`'s decor: the comment written
+/// above the value and the whitespace around it.
+pub(crate) fn replace_value(old: &mut Value, next: &Value) {
+    let decor = old.decor().clone();
+    *old = next.clone();
+    *old.decor_mut() = decor;
+}
+
 /// The keys whose value differs between `before` and `after`, in either.
-pub(super) fn changed_keys<'a>(before: &'a toml::Table, after: &'a toml::Table) -> Vec<&'a str> {
+pub(crate) fn changed_keys<'a>(before: &'a toml::Table, after: &'a toml::Table) -> Vec<&'a str> {
     let mut keys: Vec<&str> = before
         .keys()
         .chain(after.keys())
@@ -124,5 +135,12 @@ mod tests {
             document.to_string(),
             "[t]\na = 1\n\n[t.voices]\n# my French voice\nfr = \"c\"\n"
         );
+    }
+
+    #[test]
+    fn a_value_set_in_place_keeps_the_comment_above_it() {
+        let mut document: DocumentMut = "# a\na = 1 # mine\nb = 2\n".parse().unwrap();
+        set_value(document.as_table_mut(), "a", Value::from(3));
+        assert_eq!(document.to_string(), "# a\na = 3 # mine\nb = 2\n");
     }
 }

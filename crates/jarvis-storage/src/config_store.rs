@@ -16,9 +16,7 @@ use serde::Serialize;
 use toml_edit::{DocumentMut, InlineTable, Item, Table};
 
 use crate::StorageError;
-use crate::config::{self, Config};
-
-mod keys;
+use crate::config::{self, Config, edit};
 
 /// The settings `save_settings` never writes: `revision` is counted while
 /// Jarvis runs, the shortcuts' keys are recorded one by one by
@@ -74,7 +72,11 @@ impl ConfigStore {
 impl ProfileStore for ConfigStore {
     fn save_active(&self, profile: &ModelProfileId) -> Result<(), StoreError> {
         self.record(|document, _| {
-            document.insert("activeProfile", toml_edit::value(profile.as_str()));
+            edit::set_value(
+                document.as_table_mut(),
+                "activeProfile",
+                toml_edit::Value::from(profile.as_str()),
+            );
         })
     }
 }
@@ -85,7 +87,7 @@ impl SettingsStore for ConfigStore {
             if let Some(settings) =
                 table_in(document.as_item_mut(), "settings").and_then(Item::as_table_like_mut)
             {
-                settings.insert("voiceOutput", toml_edit::value(enabled));
+                edit::set_value(settings, "voiceOutput", toml_edit::Value::from(enabled));
             }
         })
     }
@@ -96,7 +98,7 @@ impl SettingsStore for ConfigStore {
                 .and_then(|settings| table_in(settings, "shortcuts"))
                 .and_then(Item::as_table_like_mut)
             {
-                shortcuts.insert(action.as_str(), toml_edit::value(keys));
+                edit::set_value(shortcuts, action.as_str(), toml_edit::Value::from(keys));
             }
         })
     }
@@ -114,13 +116,13 @@ impl SettingsStore for ConfigStore {
                     return;
                 }
             };
-            let changed = keys::changed_keys(&before, &after)
+            let changed = edit::changed_keys(&before, &after)
                 .into_iter()
                 .filter(|key| !SETTINGS_NOT_RECORDED.contains(key));
             if let Some(table) =
                 table_in(document.as_item_mut(), "settings").and_then(Item::as_table_like_mut)
             {
-                keys::write_keys(table, &after, changed);
+                edit::write_keys(table, &after, changed);
             }
         })?;
         failed.map_or(Ok(()), Err)
@@ -128,7 +130,11 @@ impl SettingsStore for ConfigStore {
 
     fn save_autostart_asked(&self) -> Result<(), StoreError> {
         self.record(|document, _| {
-            document.insert("autostartAsked", toml_edit::value(true));
+            edit::set_value(
+                document.as_table_mut(),
+                "autostartAsked",
+                toml_edit::Value::from(true),
+            );
         })
     }
 
@@ -138,7 +144,7 @@ impl SettingsStore for ConfigStore {
             if let Some(table) =
                 table_in(document.as_item_mut(), "theme").and_then(Item::as_table_like_mut)
             {
-                keys::write_keys(table, &theme, THEME_KEYS);
+                edit::write_keys(table, &theme, THEME_KEYS);
             }
         })
     }
@@ -290,6 +296,82 @@ mod tests {
         // A default the file left out stays out: a later version's default
         // still reaches it.
         assert!(!text.contains("followUpMs"), "{text}");
+    }
+
+    #[test]
+    fn a_record_keeps_the_comment_above_the_active_profile() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("config.toml");
+        std::fs::write(
+            &path,
+            "# the profile I use\nactiveProfile = \"standard\"\n\n[settings]\nlanguage = \"en\"\n",
+        )
+        .unwrap();
+
+        ConfigStore::new(&path)
+            .save_active(&ModelProfileId::new("light"))
+            .unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(
+            text.starts_with("# the profile I use\nactiveProfile = \"light\"\n"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn a_record_keeps_the_comment_above_the_voice_output() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("config.toml");
+        std::fs::write(
+            &path,
+            "[settings]\n# he asked me to stay quiet at night\nvoiceOutput = true\n",
+        )
+        .unwrap();
+
+        ConfigStore::new(&path).save_voice_output(false).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(
+            text.contains("# he asked me to stay quiet at night\nvoiceOutput = false\n"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn a_shortcut_record_keeps_the_comment_above_it() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("config.toml");
+        std::fs::write(
+            &path,
+            "[settings]\n\n[settings.shortcuts]\n# my own keys\npause = \"Alt+Shift+KeyP\"\n",
+        )
+        .unwrap();
+
+        ConfigStore::new(&path)
+            .save_shortcut(ShortcutAction::Pause, "Control+KeyP")
+            .unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(
+            text.contains("# my own keys\npause = \"Control+KeyP\"\n"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn a_record_keeps_the_comment_above_the_autostart_answer() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("config.toml");
+        std::fs::write(
+            &path,
+            "# I answered when it first started\nautostartAsked = false\n[settings]\nlanguage = \"en\"\n",
+        )
+        .unwrap();
+
+        ConfigStore::new(&path).save_autostart_asked().unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(
+            text.starts_with("# I answered when it first started\nautostartAsked = true\n"),
+            "{text}"
+        );
     }
 
     #[test]
