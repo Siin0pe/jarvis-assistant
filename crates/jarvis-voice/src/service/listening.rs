@@ -20,7 +20,7 @@
 //! it above other programs as it does (ADR-0035).
 
 use std::sync::Arc;
-use std::sync::mpsc::{Receiver, RecvTimeoutError};
+use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use jarvis_protocol::{Lang, VoiceEvent, VoiceHealth, VoiceMode};
@@ -33,6 +33,7 @@ use super::hearing::{Hearing, Read};
 use super::ports::{ListeningParts, LoadRecognizer, VoiceStartError, WakeWord};
 use crate::aec::{CancellerSettings, EchoCanceller, ReferenceReader};
 use crate::capture::{AudioBackend, AudioCapture, CaptureError};
+use crate::clock::Clock;
 use crate::echo::{EchoFilter, EchoSettings};
 use crate::levels::{InputMeter, Levels};
 use crate::speech::{SpeechDetector, SpeechEvent};
@@ -65,6 +66,9 @@ pub(super) struct Start {
     pub(super) reference: Option<ReferenceReader>,
     /// The thread's command queue, filled by the client.
     pub(super) commands: Receiver<Command>,
+    /// The time the thread waits between frames on; its command sender wakes
+    /// the sleeper so a command is applied at once (JAR-129).
+    pub(super) clock: Arc<dyn Clock>,
 }
 
 impl Listening {
@@ -85,6 +89,7 @@ impl Listening {
             speech_ready,
             reference,
             commands,
+            clock,
         } = start;
         let detector = SpeechDetector::new(parts.vad, &detector_settings())
             .map_err(|error| VoiceStartError::Thread(error.to_string()))?;
@@ -128,6 +133,7 @@ impl Listening {
                     unheard: None,
                     started: false,
                     events,
+                    clock,
                 };
                 // Without a recognizer, requests are typed: the HUD says why.
                 match recognizer.map(|load| hearing(load, lang)) {
@@ -200,6 +206,9 @@ struct Thread {
     /// The start is over: a command may open the microphone.
     started: bool,
     events: UnboundedSender<VoiceEvent>,
+    /// The time between frames, and the sleep a command cuts short
+    /// (JAR-129).
+    clock: Arc<dyn Clock>,
 }
 
 impl Thread {
@@ -220,26 +229,41 @@ impl Thread {
         let mut heard = Vec::new();
         loop {
             // Without a microphone only a command can change anything: the
-            // thread sleeps until one comes, rather than wake every frame.
+            // thread waits for one, rather than wake every frame.
             let command = if self.capture.is_some() {
-                commands.recv_timeout(READ_EVERY)
+                match commands.try_recv() {
+                    Ok(command) => Some(command),
+                    Err(TryRecvError::Empty) => {
+                        // The sender wakes this sleep, so a command is
+                        // applied at once, not at the end of the frame.
+                        self.clock.sleep(READ_EVERY);
+                        match commands.try_recv() {
+                            Ok(command) => Some(command),
+                            Err(TryRecvError::Empty) => None,
+                            Err(TryRecvError::Disconnected) => return,
+                        }
+                    }
+                    Err(TryRecvError::Disconnected) => return,
+                }
             } else {
-                commands
-                    .recv()
-                    .map_err(|_disconnected| RecvTimeoutError::Disconnected)
+                match commands.recv() {
+                    Ok(command) => Some(command),
+                    Err(_disconnected) => return,
+                }
             };
-            match command {
-                Ok(command) => self.apply(command),
-                Err(RecvTimeoutError::Timeout) => {}
-                Err(RecvTimeoutError::Disconnected) => return,
+            if let Some(command) = command {
+                self.apply(command);
             }
             let Some(capture) = self.capture.as_mut() else {
                 continue;
             };
             raw.clear();
             let read = capture.read(&mut raw);
+            // The echo filter compares its own readings; the levels are
+            // measured on the clock a test can step (JAR-129).
             let now = Instant::now();
-            self.meter.feed(&raw, now);
+            let clock_now = self.clock.now();
+            self.meter.feed(&raw, clock_now);
             let samples = match self.canceller.as_mut() {
                 Some(canceller) => {
                     clean.clear();

@@ -49,20 +49,21 @@
 //! the HUD is visible:
 //!
 //! ```
-//! use std::time::{Duration, Instant};
+//! use std::time::Duration;
 //!
-//! use jarvis_voice::{AudioCapture, CaptureSettings, Levels, SystemAudio};
+//! use jarvis_voice::{AudioCapture, CaptureSettings, Levels, SystemAudio, SystemClock};
 //!
 //! let levels = Levels::new();
 //! let mut meter = levels.input_meter();
 //! levels.set_reported(true); // `report_levels(true)`: the HUD is visible
+//! let clock = SystemClock::start();
 //!
 //! let settings = CaptureSettings { device: None, buffer: Duration::from_secs(1) };
 //! match AudioCapture::start(&SystemAudio, &settings) {
 //!     Ok(mut capture) => {
 //!         let mut samples = Vec::new();
 //!         match capture.read(&mut samples) {
-//!             Ok(_) => meter.feed(&samples, Instant::now()),
+//!             Ok(_) => meter.feed(&samples, clock.now()),
 //!             // Unplugged: `voice.health` says so, typed requests still work.
 //!             Err(error) => println!("{:?}", error.health()),
 //!         }
@@ -79,6 +80,7 @@
 mod aec;
 mod answer;
 mod capture;
+pub mod clock;
 mod echo;
 mod history;
 mod kernels;
@@ -102,6 +104,7 @@ pub use capture::{
     AudioBackend, AudioCapture, CaptureError, CaptureSettings, InputDevice, ReadReport, SampleSink,
     StopReporter, StreamFormat, SystemAudio,
 };
+pub use clock::{Clock, SteppedClock, SystemClock, WorkerGuard};
 pub use echo::{EchoError, EchoFilter, EchoSettings, Heard, SHORT_PHRASE_WORDS};
 pub use history::{AudioHistory, HistoryError};
 pub use kernels::{CpuFeatures, int8_kernels_usable};

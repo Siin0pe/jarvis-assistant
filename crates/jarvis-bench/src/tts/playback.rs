@@ -12,7 +12,7 @@ use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
-use crate::clock::Clock;
+use jarvis_voice::clock::Clock;
 
 /// One synthesis, as the queue asked for it: two short sentences joined
 /// count as one.
@@ -141,7 +141,7 @@ pub(crate) fn seconds_of(speech: &Speech) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::clock::SteppedClock;
+    use jarvis_voice::clock::SteppedClock;
 
     /// `seconds` of a constant level at 16 kHz.
     fn tone(seconds: f64) -> Speech {

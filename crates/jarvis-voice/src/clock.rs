@@ -1,9 +1,9 @@
-//! The time a bench reads: the system's, or one a test steps by hand.
+//! The time the voice reads: the system's, or one a test steps by hand.
 //!
-//! The voice and the benches run on real threads, and a real-time test's
-//! result depends on the machine's load (JAR-129). [`Clock`] is the port
-//! they read time through: [`SystemClock`] in the application and in the
-//! benches, [`SteppedClock`] in a test that wants an exact result.
+//! The voice and its benches run on real threads, and a real-time test's
+//! result depends on the machine's load (JAR-129, ADR-0068). [`Clock`] is
+//! the port they read time through: [`SystemClock`] in the application and
+//! in the benches, [`SteppedClock`] in a test that wants an exact result.
 //!
 //! A manual clock cannot choose which thread runs first, so
 //! [`SteppedClock`] steps the threads: every thread that sleeps on it holds
@@ -18,7 +18,7 @@
 //! use std::sync::mpsc;
 //! use std::time::Duration;
 //!
-//! use jarvis_bench::clock::{Clock, SteppedClock};
+//! use jarvis_voice::clock::{Clock, SteppedClock};
 //!
 //! let clock = Arc::new(SteppedClock::new());
 //! let worker_clock = Arc::clone(&clock);
@@ -38,16 +38,17 @@
 
 use std::collections::HashMap;
 use std::marker::PhantomData;
+use std::sync::Arc;
 use std::thread::ThreadId;
 use std::time::{Duration, Instant};
 
 use parking_lot::{Condvar, Mutex};
 
-/// Time as a bench sees it.
+/// Time as the voice sees it.
 ///
 /// A clock never goes backwards. Its origin is its own: only differences
 /// between two readings are meaningful, as with [`Instant`].
-pub trait Clock: Send + Sync {
+pub trait Clock: Send + Sync + std::fmt::Debug {
     /// Time since the clock started.
     fn now(&self) -> Duration;
 
@@ -63,12 +64,33 @@ pub trait Clock: Send + Sync {
     fn sleep(&self, duration: Duration) {
         self.sleep_until(self.now().saturating_add(duration));
     }
+
+    /// Wakes the threads sleeping on this clock, without moving time: each
+    /// re-checks the condition it waits for (JAR-129, the listening loop's
+    /// command).
+    ///
+    /// The default does nothing: a clock whose sleeps cannot be cut short
+    /// need not implement it, and a caller must not rely on `wake` to end a
+    /// sleep on such a clock.
+    fn wake(&self) {}
 }
 
 /// The system's monotonic clock.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+///
+/// A sleep can be cut short by [`Clock::wake`], so a thread told of a
+/// command while it waits for the next frame applies it at once.
+#[derive(Debug, Clone)]
 pub struct SystemClock {
     started: Instant,
+    waker: Arc<Waker>,
+}
+
+/// What [`SystemClock::wake`] and its sleepers share.
+#[derive(Debug, Default)]
+struct Waker {
+    /// Bumped by every wake: a sleeper that sees it change returns.
+    generation: Mutex<u64>,
+    changed: Condvar,
 }
 
 impl SystemClock {
@@ -77,6 +99,7 @@ impl SystemClock {
     pub fn start() -> Self {
         Self {
             started: Instant::now(),
+            waker: Arc::new(Waker::default()),
         }
     }
 }
@@ -87,10 +110,25 @@ impl Clock for SystemClock {
     }
 
     fn sleep_until(&self, deadline: Duration) {
-        let now = self.now();
-        if deadline > now {
-            std::thread::sleep(deadline.saturating_sub(now));
+        let mut generation = self.waker.generation.lock();
+        loop {
+            let now = self.now();
+            if now >= deadline {
+                return;
+            }
+            let seen = *generation;
+            self.waker.changed.wait_for(&mut generation, deadline - now);
+            if *generation != seen {
+                return;
+            }
         }
+    }
+
+    fn wake(&self) {
+        let mut generation = self.waker.generation.lock();
+        *generation = generation.wrapping_add(1);
+        drop(generation);
+        self.waker.changed.notify_all();
     }
 }
 
@@ -266,8 +304,9 @@ impl Clock for SteppedClock {
         loop {
             let outcome = self.changed.wait_for(&mut inner, self.hang_timeout);
             let woken = match inner.workers.get(&thread).map(|worker| &worker.state) {
-                // The step that woke us moved the clock to our deadline.
-                Some(State::Running) => inner.now >= deadline,
+                // The step that woke us moved the clock to our deadline, or
+                // `wake` cut the sleep short to re-check a condition.
+                Some(State::Running) => true,
                 // The guard was dropped: the thread is done with the clock.
                 Some(State::Done) => true,
                 _ => false,
@@ -284,6 +323,17 @@ impl Clock for SteppedClock {
                 self.hang_timeout
             );
         }
+    }
+
+    fn wake(&self) {
+        let mut inner = self.inner.lock();
+        for worker in inner.workers.values_mut() {
+            if matches!(worker.state, State::Asleep(_)) {
+                worker.state = State::Running;
+            }
+        }
+        drop(inner);
+        self.changed.notify_all();
     }
 }
 
@@ -342,73 +392,4 @@ impl Drop for WorkerGuard<'_> {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::sync::Arc;
-    use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::mpsc;
-
-    use super::*;
-
-    /// The message of a panic caught by [`std::panic::catch_unwind`].
-    fn panic_message(payload: &(dyn std::any::Any + Send)) -> &str {
-        payload
-            .downcast_ref::<&str>()
-            .copied()
-            .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
-            .unwrap_or_default()
-    }
-
-    #[test]
-    fn a_worker_that_never_settles_fails_the_step_with_a_clear_message() {
-        // A short timeout keeps the failure test fast; the default is what
-        // a hanging test meets.
-        let clock = Arc::new(SteppedClock::with_hang_timeout(Duration::from_millis(100)));
-        let stop = Arc::new(AtomicBool::new(false));
-        let (ready, registered) = mpsc::channel();
-        let worker_clock = Arc::clone(&clock);
-        let worker_stop = Arc::clone(&stop);
-        let worker = std::thread::spawn(move || {
-            let _worker = worker_clock.worker();
-            ready.send(()).expect("the test drives the clock");
-            // Woken by the step, it never sleeps again: the step must not
-            // wait for it forever.
-            while !worker_stop.load(Ordering::Acquire) {
-                std::thread::yield_now();
-            }
-        });
-        registered.recv().expect("the worker registered");
-        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            clock.advance(Duration::from_millis(10));
-        }));
-        stop.store(true, Ordering::Release);
-        worker.join().expect("the worker ends");
-        let payload = outcome.expect_err("the step fails");
-        let text = panic_message(payload.as_ref());
-        assert!(text.contains("did not sleep again or finish"), "{text}");
-    }
-
-    #[test]
-    fn a_worker_wakes_exactly_at_its_deadline() {
-        let clock = Arc::new(SteppedClock::new());
-        let (ready, registered) = mpsc::channel();
-        let worker_clock = Arc::clone(&clock);
-        let worker = std::thread::spawn(move || {
-            let _worker = worker_clock.worker();
-            ready.send(()).expect("the test drives the clock");
-            worker_clock.sleep_until(Duration::from_millis(30));
-            worker_clock.now()
-        });
-        registered.recv().expect("the worker registered");
-        clock.advance(Duration::ZERO);
-        clock.advance(Duration::from_millis(10));
-        assert_eq!(clock.now(), Duration::from_millis(10));
-        clock.advance(Duration::from_millis(10));
-        assert_eq!(clock.now(), Duration::from_millis(20));
-        clock.advance(Duration::from_millis(10));
-        assert_eq!(
-            worker.join().expect("the worker ends"),
-            Duration::from_millis(30)
-        );
-        assert_eq!(clock.now(), Duration::from_millis(30));
-    }
-}
+mod tests;

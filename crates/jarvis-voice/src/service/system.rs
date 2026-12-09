@@ -13,6 +13,7 @@ use jarvis_protocol::{Lang, VoiceInfo};
 use super::config::vad_settings;
 use super::ports::{ListeningParts, SpeechParts, VoiceParts, VoiceStartError, WakeWord};
 use crate::capture::{AudioBackend, SystemAudio};
+use crate::clock::{Clock, SystemClock};
 use crate::priority::SystemPriority;
 use crate::silero::SileroVad;
 use crate::stt::{StreamingTransducer, SttEngine};
@@ -61,13 +62,15 @@ impl SystemVoice {
     /// the system's microphones and default loudspeaker.
     #[must_use]
     pub fn new(models_dir: impl Into<PathBuf>) -> Self {
+        let output_clock: Arc<dyn Clock> = Arc::new(SystemClock::start());
         Self {
             models_dir: models_dir.into(),
             wakeword_dir: None,
             runtime_dir: None,
             audio: Arc::new(SystemAudio),
-            output: Arc::new(|| {
-                SystemOutput::open().map(|output| Box::new(output) as Box<dyn AudioOutput>)
+            output: Arc::new(move || {
+                SystemOutput::open(Arc::clone(&output_clock))
+                    .map(|output| Box::new(output) as Box<dyn AudioOutput>)
             }),
         }
     }

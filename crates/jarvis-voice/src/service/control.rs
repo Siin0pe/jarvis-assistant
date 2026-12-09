@@ -2,9 +2,12 @@
 //! what was asked before it started, and the gate that says whether what
 //! the microphone hears is a request.
 
+use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
 
 use jarvis_protocol::{Lang, ListenState, TurnId, VoiceMode};
+
+use crate::clock::Clock;
 
 /// A change for the listening thread.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -62,14 +65,27 @@ pub(super) struct Wanted {
 /// speaker a few per sentence, the thread reads them every frame, and
 /// dropping one would leave a muted microphone open or Jarvis's echo taken
 /// for the user.
-pub(super) fn commands() -> (Sender<Command>, Receiver<Command>) {
-    mpsc::channel()
+pub(super) fn commands(clock: Arc<dyn Clock>) -> (CommandSender, Receiver<Command>) {
+    let (commands, receiver) = mpsc::channel();
+    (CommandSender { commands, clock }, receiver)
 }
 
-/// Sends `command` to the listening thread, as long as it runs.
-pub(super) fn send(commands: &Sender<Command>, command: Command) {
-    if commands.send(command).is_err() {
-        tracing::debug!("command sent to a listening thread that has ended");
+/// The sending end of the listening thread's queue, and the clock whose
+/// sleeper it wakes so the command is applied before the next frame
+/// (JAR-129).
+#[derive(Clone)]
+pub(super) struct CommandSender {
+    commands: Sender<Command>,
+    clock: Arc<dyn Clock>,
+}
+
+impl CommandSender {
+    /// Sends `command` to the listening thread, as long as it runs.
+    pub(super) fn send(&self, command: Command) {
+        if self.commands.send(command).is_err() {
+            tracing::debug!("command sent to a listening thread that has ended");
+        }
+        self.clock.wake();
     }
 }
 
@@ -102,7 +118,42 @@ impl Gate {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::mpsc;
+    use std::time::{Duration, Instant};
+
     use super::*;
+    use crate::clock::SteppedClock;
+
+    /// A command ends the listening thread's sleep without moving the
+    /// clock, so it is applied before the next frame (JAR-129).
+    #[test]
+    fn a_command_wakes_the_listening_sleep_without_moving_the_clock() {
+        let clock = Arc::new(SteppedClock::new());
+        let (commands, receiver) = commands(Arc::clone(&clock) as Arc<dyn Clock>);
+        let (ready, registered) = mpsc::channel();
+        let worker_clock = Arc::clone(&clock);
+        let started = Instant::now();
+        let worker = std::thread::spawn(move || {
+            let _worker = worker_clock.worker();
+            ready.send(()).expect("the test sends a command");
+            worker_clock.sleep(Duration::from_secs(5));
+        });
+        registered.recv().expect("the worker registered");
+        // Let it enter the sleep the command then cuts short.
+        clock.advance(Duration::ZERO);
+        commands.send(Command::Mode(VoiceMode::Muted));
+        worker.join().expect("the worker ends");
+        assert!(
+            started.elapsed() < Duration::from_secs(3),
+            "the sleep went on without the command: {:?}",
+            started.elapsed()
+        );
+        assert_eq!(clock.now(), Duration::ZERO);
+        assert_eq!(
+            receiver.recv().expect("the command came"),
+            Command::Mode(VoiceMode::Muted)
+        );
+    }
 
     fn gate(mode: VoiceMode, listen: ListenState, pressed: bool) -> Gate {
         Gate {

@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use jarvis_protocol::VoiceLevels;
 use tokio::sync::watch;
@@ -93,14 +93,16 @@ pub struct InputMeter {
     levels: Levels,
     sum_of_squares: f64,
     count: usize,
-    last_sent: Option<Instant>,
+    /// When the last level was published, on the clock the caller reads
+    /// (JAR-129): the system's in the application, a stepped one in a test.
+    last_sent: Option<Duration>,
 }
 
 impl InputMeter {
     /// Adds the samples read at `now`. Does nothing while levels are not
     /// reported; otherwise publishes their mean level once
     /// [`LEVELS_INTERVAL`] has passed since the last one.
-    pub fn feed(&mut self, samples: &[f32], now: Instant) {
+    pub fn feed(&mut self, samples: &[f32], now: Duration) {
         if !self.levels.is_reported() {
             self.reset(None);
             return;
@@ -112,7 +114,7 @@ impl InputMeter {
         self.count += samples.len();
         let due = self
             .last_sent
-            .is_none_or(|last| now.saturating_duration_since(last) >= LEVELS_INTERVAL);
+            .is_none_or(|last| now.saturating_sub(last) >= LEVELS_INTERVAL);
         if !due || self.count == 0 {
             return;
         }
@@ -137,7 +139,7 @@ impl InputMeter {
     }
 
     /// Starts a new measure, the last level sent at `last_sent`.
-    fn reset(&mut self, last_sent: Option<Instant>) {
+    fn reset(&mut self, last_sent: Option<Duration>) {
         self.sum_of_squares = 0.0;
         self.count = 0;
         self.last_sent = last_sent;
@@ -174,7 +176,7 @@ mod tests {
         rx: &mut watch::Receiver<VoiceLevels>,
         amplitude: impl Fn(u32) -> f32,
     ) -> usize {
-        let start = Instant::now();
+        let start = Duration::ZERO;
         let mut published = 0;
         for i in 0..100 {
             meter.feed(&[amplitude(i); 160], start + BLOCK * i);

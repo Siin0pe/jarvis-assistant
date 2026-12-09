@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::metrics::normalize::Lang;
 use crate::wav::{self, SAMPLE_RATE};
 
-pub use crate::clock::{Clock, SystemClock};
+pub use jarvis_voice::clock::{Clock, SystemClock};
 
 /// A speech recognizer under test.
 ///

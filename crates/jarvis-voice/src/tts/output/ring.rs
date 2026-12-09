@@ -8,6 +8,7 @@ use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 
 use super::super::ports::OutputError;
+use crate::clock::Clock;
 use crate::vad::samples_in;
 
 /// Audio the ring holds, ahead of the device: §6.1's 100 ms budget for
@@ -36,6 +37,8 @@ struct Shared {
 pub(super) struct Feed {
     producer: rtrb::Producer<f32>,
     shared: Arc<Shared>,
+    /// The time the wait for room is measured on (JAR-129).
+    clock: Arc<dyn Clock>,
 }
 
 /// The callback's end of the ring.
@@ -48,8 +51,8 @@ pub(super) struct Tap {
 #[derive(Clone)]
 pub(super) struct Failures(Arc<Shared>);
 
-/// A ring of [`RING`] of mono audio at `sample_rate`.
-pub(super) fn channel(sample_rate: u32) -> (Feed, Tap, Failures) {
+/// A ring of [`RING`] of mono audio at `sample_rate`, its waits on `clock`.
+pub(super) fn channel(sample_rate: u32, clock: Arc<dyn Clock>) -> (Feed, Tap, Failures) {
     let capacity = samples_in(RING, sample_rate).unwrap_or(usize::MAX).max(1);
     let (producer, consumer) = rtrb::RingBuffer::new(capacity);
     let shared = Arc::new(Shared::default());
@@ -57,6 +60,7 @@ pub(super) fn channel(sample_rate: u32) -> (Feed, Tap, Failures) {
         Feed {
             producer,
             shared: Arc::clone(&shared),
+            clock,
         },
         Tap {
             consumer,
@@ -108,7 +112,7 @@ impl Feed {
             if rest.is_empty() {
                 return Ok(());
             }
-            std::thread::sleep(WAIT);
+            self.clock.sleep(WAIT);
         }
     }
 }
@@ -149,13 +153,19 @@ impl Tap {
 
 #[cfg(test)]
 mod tests {
-    use std::time::Instant;
+    use std::sync::mpsc;
 
     use super::*;
+    use crate::clock::{SteppedClock, SystemClock};
+
+    /// A ring on the system's clock: short audio fits, nothing waits.
+    fn system_ring() -> (Feed, Tap, Failures) {
+        channel(16_000, Arc::new(SystemClock::start()))
+    }
 
     #[test]
     fn the_callback_copies_each_sample_to_every_channel_then_silence() {
-        let (mut feed, mut tap, _) = channel(16_000);
+        let (mut feed, mut tap, _) = system_ring();
         feed.play(&[0.5, -0.5], &CancellationToken::new()).unwrap();
         let mut data = vec![9.0; 6];
         tap.fill(&mut data, 2, |s| s);
@@ -164,7 +174,7 @@ mod tests {
 
     #[test]
     fn a_stop_drops_the_audio_still_in_the_ring() {
-        let (mut feed, mut tap, _) = channel(16_000);
+        let (mut feed, mut tap, _) = system_ring();
         feed.play(&[0.5; 100], &CancellationToken::new()).unwrap();
         let stop = CancellationToken::new();
         stop.cancel();
@@ -176,25 +186,33 @@ mod tests {
 
     #[test]
     fn a_sentence_longer_than_the_ring_waits_for_room_and_a_stop_ends_the_wait() {
-        let (mut feed, _tap, _) = channel(16_000);
+        let clock = Arc::new(SteppedClock::new());
+        let (mut feed, _tap, _) = channel(16_000, Arc::clone(&clock) as Arc<dyn Clock>);
+        let shared = Arc::clone(&feed.shared);
         let stop = CancellationToken::new();
         let cancel = stop.clone();
-        let started = Instant::now();
-        let stopper = std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(50));
-            cancel.cancel();
+        let (ready, registered) = mpsc::channel();
+        let worker_clock = Arc::clone(&clock);
+        let player = std::thread::spawn(move || {
+            let _worker = worker_clock.worker();
+            ready.send(()).expect("the test drives the clock");
+            // 1 s of audio, 100 ms of ring, nobody reading: only the stop
+            // ends it.
+            feed.play(&vec![0.1; 16_000], &stop).unwrap();
         });
-        // 1 s of audio, 100 ms of ring, nobody reading: only the stop ends it.
-        feed.play(&vec![0.1; 16_000], &stop).unwrap();
-        stopper.join().unwrap();
-        let waited = started.elapsed();
-        assert!(waited >= Duration::from_millis(50), "{waited:?}");
-        assert!(feed.shared.flush.load(Ordering::Acquire));
+        registered.recv().expect("the playback thread started");
+        // It fills the ring at once, then waits for room every 5 ms.
+        clock.advance(Duration::from_millis(50));
+        assert_eq!(clock.now(), Duration::from_millis(50));
+        cancel.cancel();
+        clock.wake();
+        player.join().expect("the playback thread ends");
+        assert!(shared.flush.load(Ordering::Acquire));
     }
 
     #[test]
     fn a_failed_stream_is_an_error_for_the_sentence() {
-        let (mut feed, _tap, failures) = channel(16_000);
+        let (mut feed, _tap, failures) = system_ring();
         failures.fail("unplugged".to_owned());
         assert!(feed.failed());
         let played = feed.play(&vec![0.1; 16_000], &CancellationToken::new());
@@ -203,7 +221,7 @@ mod tests {
 
     #[test]
     fn a_stream_with_no_channel_writes_one_sample_per_frame() {
-        let (mut feed, mut tap, _) = channel(16_000);
+        let (mut feed, mut tap, _) = system_ring();
         feed.play(&[0.5, -0.5], &CancellationToken::new()).unwrap();
         let mut data = vec![9.0; 3];
         tap.fill(&mut data, 0, |s| s);
