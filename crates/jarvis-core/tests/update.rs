@@ -20,7 +20,7 @@ use futures::future::BoxFuture;
 use jarvis_core::{CHECK_EVERY, Clock, EventBus, Turns, UpdateManager, UpdatePorts};
 use jarvis_protocol::{
     AvailableUpdate, Command, DownloadOutcome, Event, EventEnvelope, LatencyStats, TurnId,
-    TurnStatus, UpdateNotes, UpdateState, Updater, UpdaterError,
+    TurnStatus, UpdateChannel, UpdateNotes, UpdateState, Updater, UpdaterError,
 };
 use parking_lot::Mutex;
 use tokio::sync::broadcast;
@@ -40,6 +40,8 @@ struct FakeUpdater {
     script: Mutex<VecDeque<Found>>,
     last: Mutex<Found>,
     checks: AtomicUsize,
+    /// The channel of the latest check.
+    channel: Mutex<Option<UpdateChannel>>,
     /// What the calls did, in order: `flush`, `install(restart)`.
     log: Arc<Mutex<Vec<String>>>,
 }
@@ -50,12 +52,17 @@ impl FakeUpdater {
             last: Mutex::new(script.last().cloned().unwrap_or(Found::Nothing)),
             script: Mutex::new(script.into()),
             checks: AtomicUsize::new(0),
+            channel: Mutex::new(None),
             log,
         })
     }
 
     fn checks(&self) -> usize {
         self.checks.load(Ordering::SeqCst)
+    }
+
+    fn channel(&self) -> Option<UpdateChannel> {
+        *self.channel.lock()
     }
 
     fn next(&self) -> Found {
@@ -76,8 +83,9 @@ impl Updater for FakeUpdater {
         "0.1.0".to_owned()
     }
 
-    async fn check(&self) -> Result<Option<AvailableUpdate>, UpdaterError> {
+    async fn check(&self, channel: UpdateChannel) -> Result<Option<AvailableUpdate>, UpdaterError> {
         self.checks.fetch_add(1, Ordering::SeqCst);
+        *self.channel.lock() = Some(channel);
         match self.next() {
             Found::Nothing => Ok(None),
             Found::Version(version) => Ok(Some(AvailableUpdate {
@@ -171,6 +179,7 @@ struct Rig {
     events: broadcast::Receiver<EventEnvelope>,
     log: Arc<Mutex<Vec<String>>>,
     auto: Arc<AtomicBool>,
+    channel: Arc<Mutex<UpdateChannel>>,
 }
 
 fn rig(script: Vec<Found>) -> Rig {
@@ -183,8 +192,10 @@ fn rig(script: Vec<Found>) -> Rig {
         busy: AtomicBool::new(false),
     });
     let auto = Arc::new(AtomicBool::new(true));
+    let channel = Arc::new(Mutex::new(UpdateChannel::Live));
     let flush_log = Arc::clone(&log);
     let auto_read = Arc::clone(&auto);
+    let channel_read = Arc::clone(&channel);
     let manager = UpdateManager::new(
         bus.clone(),
         UpdatePorts {
@@ -193,6 +204,7 @@ fn rig(script: Vec<Found>) -> Rig {
             turns: Arc::clone(&turns) as Arc<dyn Turns>,
             clock: Arc::new(FixedClock),
             auto_check: Arc::new(move || auto_read.load(Ordering::SeqCst)),
+            channel: Arc::new(move || *channel_read.lock()),
             before_exit: Arc::new(move || {
                 let log = Arc::clone(&flush_log);
                 Box::pin(async move { log.lock().push("flush".to_owned()) })
@@ -208,6 +220,7 @@ fn rig(script: Vec<Found>) -> Rig {
         events,
         log,
         auto,
+        channel,
     }
 }
 
@@ -237,6 +250,15 @@ fn ready(version: &str) -> UpdateState {
         notes: "Nouveautés".to_owned(),
         size_bytes: Some(10),
     }
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_check_follows_the_channel_in_the_settings() {
+    let rig = rig(vec![Found::Nothing]);
+    *rig.channel.lock() = UpdateChannel::Beta;
+    rig.manager.start();
+    settle().await;
+    assert_eq!(rig.updater.channel(), Some(UpdateChannel::Beta));
 }
 
 #[tokio::test(start_paused = true)]

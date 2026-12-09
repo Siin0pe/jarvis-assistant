@@ -302,6 +302,10 @@ jobs:
         if: steps.changes.outputs.supplyChain == 'true'
         run: node .github/scripts/check-release-version.mjs
 
+      - name: Test the release channel
+        if: steps.changes.outputs.supplyChain == 'true'
+        run: node --test .github/scripts/release-channel.test.mjs
+
       - name: Test the pre-release checker
         if: steps.changes.outputs.supplyChain == 'true'
         run: node --test .github/scripts/check-prereleases.test.mjs

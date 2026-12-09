@@ -17,8 +17,8 @@ use std::time::Duration;
 use async_trait::async_trait;
 use futures::future::BoxFuture;
 use jarvis_protocol::{
-    AvailableUpdate, Command, CommandOutcome, DownloadOutcome, Event, UpdateNotes, UpdateState,
-    Updater, UpdaterError,
+    AvailableUpdate, Command, CommandOutcome, DownloadOutcome, Event, UpdateChannel, UpdateNotes,
+    UpdateState, Updater, UpdaterError,
 };
 use parking_lot::Mutex;
 use tokio::sync::broadcast::error::RecvError;
@@ -48,6 +48,10 @@ pub trait Turns: Send + Sync {
 /// Reads whether the automatic check is on (`autoUpdateCheck`), each time.
 pub type AutoCheck = Arc<dyn Fn() -> bool + Send + Sync>;
 
+/// Reads the channel in use (`updateChannel`), each time, so a change in the
+/// settings applies to the next check.
+pub type Channel = Arc<dyn Fn() -> UpdateChannel + Send + Sync>;
+
 /// What is done before Jarvis is replaced: the sessions, the memory and the
 /// settings still being written are written.
 pub type BeforeExit = Arc<dyn Fn() -> BoxFuture<'static, ()> + Send + Sync>;
@@ -64,6 +68,8 @@ pub struct UpdatePorts {
     pub clock: Arc<dyn Clock>,
     /// Whether the automatic check is on.
     pub auto_check: AutoCheck,
+    /// Which releases are followed.
+    pub channel: Channel,
     /// Done before an install the user asked for.
     pub before_exit: BeforeExit,
 }
@@ -281,7 +287,7 @@ impl Shared {
     /// most once per [`PROGRESS_TICK`].
     async fn fetch(&self) -> Result<Fetched, UpdaterError> {
         let updater = &self.ports.updater;
-        let Some(update) = updater.check().await? else {
+        let Some(update) = updater.check((self.ports.channel)()).await? else {
             return Ok(Fetched::UpToDate);
         };
         self.set(UpdateState::Downloading {

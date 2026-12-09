@@ -1,8 +1,9 @@
 //! The notes a version leaves for its first start, and the update key.
 
+use jarvis_protocol::UpdateChannel;
 use jarvis_protocol::UpdateNotes as _;
 
-use super::{UpdateNotesFile, has_update_key};
+use super::{BETA_ENDPOINT, LIVE_ENDPOINT, UpdateNotesFile, endpoints, has_update_key};
 
 fn config(plugins: &serde_json::Value) -> tauri::Config {
     serde_json::from_value(serde_json::json!({
@@ -10,6 +11,26 @@ fn config(plugins: &serde_json::Value) -> tauri::Config {
         "plugins": plugins,
     }))
     .expect("a configuration")
+}
+
+#[test]
+fn a_beta_build_follows_the_betas_then_the_stable_releases() {
+    // JAR-254: a live build reads only `latest.json`; a beta build reads
+    // `latest-beta.json` first, then the stable file, so the stable releases
+    // reach it too.
+    assert_eq!(endpoints(UpdateChannel::Live), [LIVE_ENDPOINT].as_slice());
+    assert_eq!(
+        endpoints(UpdateChannel::Beta),
+        [BETA_ENDPOINT, LIVE_ENDPOINT].as_slice()
+    );
+    assert_eq!(
+        LIVE_ENDPOINT,
+        "https://github.com/Siin0pe/jarvis-assistant/releases/latest/download/latest.json"
+    );
+    assert_eq!(
+        BETA_ENDPOINT,
+        "https://github.com/Siin0pe/jarvis-assistant/releases/download/beta/latest-beta.json"
+    );
 }
 
 #[test]

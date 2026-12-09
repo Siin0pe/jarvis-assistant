@@ -2,12 +2,13 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const STABLE_VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
-const RELEASE_TAG = /^v(.+)$/;
+import { channelForTag, isAppVersion } from "./release-channel.mjs";
 
 /**
  * The version of `[workspace.package]`, the one source of the app's version:
  * every crate inherits it and Tauri reads it when `tauri.conf.json` has none.
+ * It is stable (`X.Y.Z`) on the live channel, or `X.Y.Z-beta.N` on the beta
+ * one (JAR-254).
  */
 export function workspaceVersion(cargoToml) {
   const section = cargoToml.match(/^\[workspace\.package\]\s*$([\s\S]*?)(?=^\[|(?![\s\S]))/m);
@@ -15,8 +16,10 @@ export function workspaceVersion(cargoToml) {
   if (version === undefined) {
     throw new Error("Cargo.toml: no version in [workspace.package]");
   }
-  if (!STABLE_VERSION.test(version)) {
-    throw new Error(`Cargo.toml: expected a stable x.y.z version, got ${JSON.stringify(version)}`);
+  if (!isAppVersion(version)) {
+    throw new Error(
+      `Cargo.toml: expected an X.Y.Z or X.Y.Z-beta.N version, got ${JSON.stringify(version)}`,
+    );
   }
   return version;
 }
@@ -38,10 +41,8 @@ export function checkRelease({ tag, cargoToml, tauriConfig }) {
   if (tag === undefined) {
     return version;
   }
-  const tagged = RELEASE_TAG.exec(tag)?.[1];
-  if (tagged === undefined || !STABLE_VERSION.test(tagged)) {
-    throw new Error(`tag ${JSON.stringify(tag)}: expected vX.Y.Z, a stable version`);
-  }
+  // A tag the beta channel cannot carry is refused here too (JAR-254).
+  const tagged = channelForTag(tag).version;
   if (tagged !== version) {
     throw new Error(
       `tag ${tag} does not match the app version ${version} of Cargo.toml: bump [workspace.package] version, merge it, then tag that commit`,

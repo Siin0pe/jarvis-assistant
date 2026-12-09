@@ -28,6 +28,23 @@ test("refuses another pre-release", () => {
   assert.deepEqual(refusedPrereleases(packages), ["tokio 2.0.0-beta.1"]);
 });
 
+test("the workspace's own beta version is not a dependency pre-release", () => {
+  // JAR-254: an app version of `X.Y.Z-beta.N` is our version, not a crate we
+  // depend on; `cargo metadata` lists it among the packages.
+  const own = { id: "path+file:///repo#jarvis-core@0.1.0-beta.1", name: "jarvis-core", version: "0.1.0-beta.1" };
+  const packages = [...PACKAGES, own];
+  assert.deepEqual(
+    refusedPrereleases(packages, [own.id]),
+    [],
+    "the workspace's own package is left out",
+  );
+  assert.deepEqual(
+    refusedPrereleases(packages),
+    ["jarvis-core 0.1.0-beta.1"],
+    "a dependency at that version would still be refused",
+  );
+});
+
 test("refuses the exception at another release candidate", () => {
   const packages = [{ name: "ort", version: "2.0.0-rc.16" }, ...PACKAGES.slice(1)];
   assert.deepEqual(refusedPrereleases(packages), ["ort 2.0.0-rc.16"]);

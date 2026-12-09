@@ -5,7 +5,9 @@
 // pre-release (a `-` before any `+` build metadata, SemVer 2.0.0 §9), on
 // the exception at another version, and on an exception no longer locked
 // (the crate left, or moved to a stable release): ADR-0040 then ends, and
-// its entry here goes.
+// its entry here goes. The workspace's own packages are not dependencies:
+// their version is the app's, `X.Y.Z-beta.N` on the beta channel (JAR-254),
+// and this check leaves them alone.
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -24,9 +26,15 @@ export function isPrerelease(version) {
   return version.split("+")[0].includes("-");
 }
 
-/** The pre-releases ADR-0040 does not allow among `packages`, `cargo metadata`'s. */
-export function refusedPrereleases(packages) {
+/**
+ * The pre-releases ADR-0040 does not allow among `packages`, `cargo metadata`'s,
+ * leaving out the workspace's own packages (their version is the app's, and a
+ * beta tag makes it a pre-release; JAR-254).
+ */
+export function refusedPrereleases(packages, workspaceMembers = []) {
+  const own = new Set(workspaceMembers);
   return packages
+    .filter(({ id }) => !own.has(id))
     .filter(({ version }) => isPrerelease(version))
     .filter(({ name, version }) => ALLOWED.get(name) !== version)
     .map(({ name, version }) => `${name} ${version}`);
@@ -52,7 +60,7 @@ function main() {
       `pre-release exceptions no longer locked, remove them (and record the end of ADR-0040):\n- ${unused.join("\n- ")}`,
     );
   }
-  const refused = refusedPrereleases(metadata.packages);
+  const refused = refusedPrereleases(metadata.packages, metadata.workspace_members);
   if (refused.length > 0) {
     throw new Error(
       `pre-releases outside the exceptions of ADR-0040 and ADR-0042 (ADR-0008: stable releases only):\n- ${refused.join("\n- ")}`,

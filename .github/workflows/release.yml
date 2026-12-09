@@ -1,12 +1,16 @@
 name: Release
 
-# A tag `vX.Y.Z` on a commit of `main` builds the installers, signs the update
-# artifacts and prepares a draft GitHub Release (JAR-35). Nothing else starts
-# it, and the CI of a pull request never sees the signing key: the key lives
-# only in the `release` environment, whose required reviewer approves each run
-# (JAR-251). The Release stays a draft until the human reads its notes and
-# publishes it; `releases/latest/download/latest.json`, which the updater
-# reads, only sees published Releases that are not marked pre-release.
+# A tag on a commit of `main` builds the installers and signs the update
+# artifacts (JAR-35), on one of two channels (JAR-254). `vX.Y.Z` is the live
+# channel: it prepares a draft Release that stays a draft until the human
+# reads its notes, and `releases/latest/download/latest.json`, which the
+# updater reads, only sees published Releases that are not pre-release.
+# `vX.Y.Z-beta.N` is the beta channel: its Release publishes at once as a
+# prerelease, and `latest-beta.json` is copied to a fixed `beta` Release. A
+# beta build reads that file first, then the live one. Nothing else starts
+# this workflow, and the CI of a pull request never sees the signing key: the
+# key lives only in the `release` environment, whose required reviewer
+# approves each run (JAR-251).
 on:
   push:
     tags: ["v*"]
@@ -27,6 +31,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    outputs:
+      channel: ${{ steps.channel.outputs.channel }}
+      prerelease: ${{ steps.channel.outputs.prerelease }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -51,6 +58,12 @@ jobs:
       - name: Check that the tag is the app version
         run: node .github/scripts/check-release-version.mjs "$GITHUB_REF_NAME"
 
+      # JAR-254: `vX.Y.Z-beta.N` publishes on the beta channel as a
+      # prerelease, `vX.Y.Z` on the live channel.
+      - name: Decide the update channel
+        id: channel
+        run: node .github/scripts/release-channel.mjs "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+
       - name: Check the updater public key
         env:
           PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
@@ -70,9 +83,10 @@ jobs:
       contents: write
     strategy:
       fail-fast: false
-      # One system at a time: the second finds the draft Release the first
-      # created and adds its files and its part of `latest.json`, instead of
-      # both creating one.
+      # One system at a time: the second finds the Release the first created
+      # (a draft on the live channel, published as a prerelease on the beta
+      # one) and adds its files and its part of `latest.json`, instead of both
+      # creating one.
       max-parallel: 1
       matrix:
         include:
@@ -157,19 +171,57 @@ jobs:
         if: runner.os == 'Windows'
         run: node .github/scripts/llama-server.mjs "${{ runner.temp }}/llama-server" crates/jarvis-shell/src-tauri "$UPDATER_CONFIG"
 
-      - name: Build and publish the draft Release
+      - name: Build and publish the Release
         uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # Compiled into the build (`jarvis-protocol`), and the default of the
+          # `updateChannel` setting (JAR-254).
+          JARVIS_UPDATE_CHANNEL: ${{ needs.check.outputs.channel }}
         with:
           tauriScript: npm run tauri
           args: --config ${{ env.UPDATER_CONFIG }}
           tagName: ${{ github.ref_name }}
           releaseName: Jarvis ${{ github.ref_name }}
           generateReleaseNotes: true
-          releaseDraft: true
-          prerelease: false
+          # A live release stays a draft until the human reads it; a beta
+          # release publishes at once as a prerelease, which `releases/latest`
+          # ignores, so the fixed `beta` Release can point at downloadable
+          # assets (JAR-254).
+          releaseDraft: ${{ needs.check.outputs.channel != 'beta' }}
+          prerelease: ${{ needs.check.outputs.prerelease }}
           uploadUpdaterJson: true
           updaterJsonPreferNsis: true
+
+  beta:
+    name: Point the beta channel at this prerelease
+    needs: [check, release]
+    if: needs.check.outputs.channel == 'beta'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # `tauri-action` always names the updater file `latest.json`; the beta
+      # endpoint reads `latest-beta.json` from a fixed `beta` Release, because
+      # `releases/latest` only sees Releases that are not pre-releases
+      # (JAR-254). This runs once both systems have added their part, so the
+      # file it copies lists every platform.
+      - name: Publish latest-beta.json on the beta release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          folder="$RUNNER_TEMP/beta"
+          mkdir -p "$folder"
+          gh release download "$GITHUB_REF_NAME" --pattern latest.json --dir "$folder"
+          mv "$folder/latest.json" "$folder/latest-beta.json"
+          if ! gh release view beta > /dev/null 2>&1; then
+            gh release create beta \
+              --target "$GITHUB_SHA" \
+              --prerelease \
+              --title "Jarvis beta channel" \
+              --notes "The update file of the beta channel. Jarvis reads it; it is not a version to install by hand."
+          fi
+          gh release upload beta "$folder/latest-beta.json" --clobber

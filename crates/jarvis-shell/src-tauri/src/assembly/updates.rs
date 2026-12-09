@@ -26,7 +26,8 @@ pub(super) fn update_manager(
         Arc::clone(sessions),
         Arc::clone(memory),
     );
-    let settings_orchestrator = Arc::clone(orchestrator);
+    let (settings_orchestrator, channel_orchestrator) =
+        (Arc::clone(orchestrator), Arc::clone(orchestrator));
     UpdateManager::new(
         bus.clone(),
         UpdatePorts {
@@ -36,6 +37,7 @@ pub(super) fn update_manager(
             turns: Arc::clone(orchestrator) as _,
             clock: Arc::new(SystemClock),
             auto_check: Arc::new(move || settings_orchestrator.settings().auto_update_check),
+            channel: Arc::new(move || channel_orchestrator.settings().update_channel),
             before_exit: Arc::new(move || {
                 let (orchestrator, sessions, memory) = (
                     Arc::clone(&flush_orchestrator),

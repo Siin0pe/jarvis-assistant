@@ -6,6 +6,7 @@ use std::path::Path;
 
 use jarvis_protocol::{
     Appearance, CoreSettings, Lang, PluginId, QuietHours, SettingsStore, ShortcutAction, Theme,
+    UpdateChannel,
 };
 use jarvis_storage::{Config, ConfigStore};
 
@@ -144,6 +145,25 @@ fn a_file_without_a_theme_reads_as_the_dark_jarvis_one() {
             plugin_id: Some(PluginId::new("jarvis.mail")),
             appearance: Appearance::Dark,
         }
+    );
+}
+
+#[test]
+fn a_config_saved_before_the_update_channel_takes_the_builds_channel() {
+    // JAR-254: a file without `updateChannel` follows the channel the build
+    // was compiled with; one that names a channel keeps it.
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("config.toml");
+    std::fs::write(&path, "[settings]\nlanguage = \"en\"\n").unwrap();
+    assert_eq!(
+        Config::load(&path).unwrap().settings.update_channel,
+        UpdateChannel::default()
+    );
+
+    std::fs::write(&path, "[settings]\nupdateChannel = \"beta\"\n").unwrap();
+    assert_eq!(
+        Config::load(&path).unwrap().settings.update_channel,
+        UpdateChannel::Beta
     );
 }
 

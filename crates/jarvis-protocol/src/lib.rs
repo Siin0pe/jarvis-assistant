@@ -123,7 +123,8 @@ pub use traits::{
 };
 pub use turn::{LatencyStats, Session, TURN_SPAN, Turn, TurnError, TurnStatus, UserInput};
 pub use update::{
-    AvailableUpdate, DownloadOutcome, UpdateNotes, UpdateState, Updater, UpdaterError,
+    AvailableUpdate, DownloadOutcome, UpdateChannel, UpdateNotes, UpdateState, Updater,
+    UpdaterError,
 };
 pub use voice::{
     Lang, ListenState, VoiceEvent, VoiceHealth, VoiceInfo, VoiceLevels, VoiceMode, WakeSource,
@@ -132,4 +133,4 @@ pub use voice::{
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 32;
+pub const PROTOCOL_VERSION: u32 = 33;

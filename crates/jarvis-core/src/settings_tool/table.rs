@@ -247,6 +247,13 @@ pub(crate) const SETTINGS: &[Setting] = &[
         "recherche des mises à jour",
         "update checks",
     ),
+    asked(
+        "updateChannel",
+        Target::Core("/updateChannel"),
+        "\"live\" or \"beta\"",
+        "canal de mise à jour",
+        "update channel",
+    ),
 ];
 
 #[cfg(test)]

@@ -56,6 +56,8 @@ struct Findings {
 fn main() -> Result<(), Box<dyn Error>> {
     println!("cargo::rerun-if-changed=src");
     println!("cargo::rerun-if-changed=build.rs");
+    // The release workflow compiles the update channel in (JAR-254).
+    println!("cargo::rerun-if-env-changed=JARVIS_UPDATE_CHANNEL");
     let mut findings = Findings::default();
     visit(Path::new("src"), &mut findings)?;
     for (field, _reason) in DEFAULTS_ALLOWED {
