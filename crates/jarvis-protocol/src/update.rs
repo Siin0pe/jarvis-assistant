@@ -40,6 +40,8 @@ pub enum UpdateState {
         version: String,
         /// Release notes, Markdown.
         notes: String,
+        /// Size of the package, when the download reported it (JAR-159).
+        size_bytes: Option<u64>,
     },
     /// Just installed: sent once, at the first start of the new version,
     /// so the HUD shows the notes.
@@ -186,6 +188,24 @@ mod tests {
                 "version": "1.2.0",
                 "doneBytes": 1,
                 "totalBytes": null,
+            })
+        );
+    }
+
+    #[test]
+    fn a_ready_state_carries_the_size_of_its_package() {
+        assert_eq!(
+            serde_json::to_value(UpdateState::Ready {
+                version: "1.2.0".into(),
+                notes: "Notes".into(),
+                size_bytes: Some(84_000_000),
+            })
+            .unwrap(),
+            serde_json::json!({
+                "phase": "ready",
+                "version": "1.2.0",
+                "notes": "Notes",
+                "sizeBytes": 84_000_000,
             })
         );
     }

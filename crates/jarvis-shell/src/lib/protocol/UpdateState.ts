@@ -28,7 +28,11 @@ version: string,
 /**
  * Release notes, Markdown.
  */
-notes: string, } | { "phase": "installed", 
+notes: string, 
+/**
+ * Size of the package, when the download reported it (JAR-159).
+ */
+sizeBytes: number | null, } | { "phase": "installed", 
 /**
  * The installed version.
  */

@@ -403,6 +403,24 @@ export default [
     tickets: ["JAR-152", "JAR-153"],
   },
   {
+    // The update of 0.2.0: `update.state` checks, carries the bytes, then
+    // makes it ready with its size and notes (JAR-159).
+    name: "settings-updates",
+    title: "Réglages · Mises à jour, 0.2.0 téléchargée et prête (?demo=settings_updates), face à la planche Mises à jour",
+    demo: "settings_updates",
+    t: 5000,
+    mockup: { board: "04-premier-lancement-historique-mises-a-jour.png", x: 0, y: 1552, width: 1223, height: 764 },
+    tickets: ["JAR-159"],
+  },
+  {
+    name: "settings-updates-check",
+    title: "Réglages · Mises à jour, de la recherche à « Redémarrer et installer » (?demo=settings_updates)",
+    demo: "settings_updates",
+    t: 0,
+    animation: { fromMs: 0, durationMs: 5000, fps: 15 },
+    tickets: ["JAR-159"],
+  },
+  {
     // The shell under Wayland: each shortcut `unavailable` (JAR-108).
     name: "settings-listening-wayland",
     title: "Réglages · Écoute, raccourcis indisponibles sous Wayland (?demo=settings_listening_wayland)",

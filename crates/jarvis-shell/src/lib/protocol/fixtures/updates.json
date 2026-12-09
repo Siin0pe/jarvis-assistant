@@ -1,0 +1,55 @@
+[
+  {
+    "seq": 1,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "update.state",
+      "state": {
+        "phase": "checking"
+      }
+    }
+  },
+  {
+    "seq": 2,
+    "tsMs": 11500,
+    "turnId": null,
+    "event": {
+      "type": "update.state",
+      "state": {
+        "phase": "downloading",
+        "version": "0.2.0",
+        "doneBytes": 20000000,
+        "totalBytes": 84000000
+      }
+    }
+  },
+  {
+    "seq": 3,
+    "tsMs": 13000,
+    "turnId": null,
+    "event": {
+      "type": "update.state",
+      "state": {
+        "phase": "downloading",
+        "version": "0.2.0",
+        "doneBytes": 84000000,
+        "totalBytes": 84000000
+      }
+    }
+  },
+  {
+    "seq": 4,
+    "tsMs": 14000,
+    "turnId": null,
+    "event": {
+      "type": "update.state",
+      "state": {
+        "phase": "ready",
+        "version": "0.2.0",
+        "notes": "- Les modèles d'e-mails acceptent les pièces jointes\n- L'orbe se cache quand une vidéo passe en plein écran\n- Réponse vocale plus rapide sur les phrases courtes\n\nLe modèle de langage ne change pas : rien d'autre à télécharger.",
+        "sizeBytes": 84000000
+      }
+    }
+  }
+]

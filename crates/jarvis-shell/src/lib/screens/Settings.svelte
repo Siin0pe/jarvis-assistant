@@ -4,18 +4,18 @@
   // theme (JAR-154), « Modèle et voix » the model choice and the voice
   // (JAR-151), « Écoute et mémoire » the listening commands (JAR-152) and the
   // memory (JAR-153), « Autorisations » and « Confidentialité » come with
-  // JAR-155; the other sections say which ticket brings them.
+  // JAR-155, and « Mises à jour » with JAR-159.
   import type { Send } from "../bridge/send";
   import type { Clock } from "../clock";
   import type { Navigator } from "../nav/navigator.svelte";
   import { SETTINGS_SECTIONS, type SettingsSection } from "../nav/screen";
   import FunctionsSection from "../settings/FunctionsSection.svelte";
-  import Missing from "../settings/Missing.svelte";
   import ListeningSection from "../settings/ListeningSection.svelte";
   import MemorySection from "../settings/MemorySection.svelte";
   import ModelSection from "../settings/ModelSection.svelte";
   import PermissionsSection from "../settings/PermissionsSection.svelte";
   import PrivacySection from "../settings/PrivacySection.svelte";
+  import UpdatesSection from "../settings/UpdatesSection.svelte";
   import type { ThemeChoice } from "../settings/theme.svelte";
   import VoiceSection from "../settings/VoiceSection.svelte";
   import type { HudState } from "../stores/hud";
@@ -32,7 +32,7 @@
   }: { nav: Navigator; section: SettingsSection; hud: HudState; send: Send; theme: ThemeChoice; clock: Clock } = $props();
 
   /** Sections whose columns carry their own titles: the frame's is only read by a screen reader. */
-  const OWN_TITLES = new Set<SettingsSection>(["model", "listening", "permissions", "privacy"]);
+  const OWN_TITLES = new Set<SettingsSection>(["model", "listening", "permissions", "privacy", "updates"]);
 </script>
 
 <Frame {nav} label={texts.nav.settings} title={texts.settings[section]} titleHidden={OWN_TITLES.has(section)}>
@@ -64,8 +64,8 @@
     <PermissionsSection {send} />
   {:else if section === "privacy"}
     <PrivacySection {send} {nav} />
-  {:else}
-    <Missing text={texts.missing[section]} />
+  {:else if section === "updates"}
+    <UpdatesSection {hud} {send} />
   {/if}
 </Frame>
 

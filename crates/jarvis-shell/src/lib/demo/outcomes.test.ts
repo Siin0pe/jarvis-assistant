@@ -11,9 +11,9 @@ describe("demoSend", () => {
   });
 
   it("refuses a command with no scripted answer, as the core does", async () => {
-    expect(await demoSend({ type: "update.check" })).toEqual({
+    expect(await demoSend({ type: "models.pause" })).toEqual({
       status: "rejected",
-      error: { code: "unavailable", command: "update.check" },
+      error: { code: "unavailable", command: "models.pause" },
     });
   });
 

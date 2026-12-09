@@ -29,6 +29,7 @@ import SettingsPermissionsDemo from "./SettingsPermissionsDemo.svelte";
 import SettingsPrivacyDemo from "./SettingsPrivacyDemo.svelte";
 import SettingsRuleRemovalDemo from "./SettingsRuleRemovalDemo.svelte";
 import SettingsThemeDemo from "./SettingsThemeDemo.svelte";
+import SettingsUpdatesDemo from "./SettingsUpdatesDemo.svelte";
 import { SETTINGS_SECTIONS } from "../nav/screen";
 import FileChangeDemo from "./FileChangeDemo.svelte";
 import ScreenLookDemo from "./ScreenLookDemo.svelte";
@@ -56,6 +57,8 @@ export const demoPages: Partial<Record<string, Component>> = {
   settings_permissions: SettingsPermissionsDemo,
   settings_rule_removal: SettingsRuleRemovalDemo,
   settings_privacy: SettingsPrivacyDemo,
+  // The update found, downloaded and ready (JAR-159).
+  settings_updates: SettingsUpdatesDemo,
   // The light theme turned on and off, on each section (JAR-154).
   settings_theme: SettingsThemeDemo,
   ...Object.fromEntries(SETTINGS_SECTIONS.map((section) => [`settings_theme_${section}`, SettingsThemeDemo])),

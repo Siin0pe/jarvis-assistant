@@ -132,6 +132,10 @@ impl Jarvis {
     ///
     /// When a required service is missing or cannot be read; the message
     /// names it (see the module documentation).
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the one place where the core's parts are wired together"
+    )]
     pub fn assemble(
         data: &DataDir,
         program: &Path,
@@ -225,10 +229,12 @@ impl Jarvis {
             settings.language,
         );
         orchestrator.answer_plugins(&plugins, &links.plugins);
+        let version = updater.current_version();
         let status = StatusBoard::new(
             bus.clone(),
             Arc::clone(&orchestrator),
             Arc::new(permissions.clone()),
+            version,
         );
         let telemetry = telemetry(&bus, &orchestrator, &voice);
         let models = ModelInstaller::new(bus.clone(), models);

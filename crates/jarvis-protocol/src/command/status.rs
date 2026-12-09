@@ -44,6 +44,9 @@ pub struct CoreStatus {
     /// Where the update stands; `None` until an update service reports
     /// (JAR-36): no check has run.
     pub update: Option<UpdateState>,
+    /// The version of Jarvis that runs, `x.y.z` (JAR-159): the updater's
+    /// `current_version`, so the HUD shows it without asking Tauri.
+    pub version: String,
     /// Notices shown and not yet dismissed.
     pub notices: Vec<Notice>,
     /// Jarvis's voice plays (`speech.state`).
