@@ -30,6 +30,6 @@ A popup shows what a plugin did, often with text taken from the web, a file or a
 
 ## Consequences
 
-- `PROTOCOL_VERSION` is 29 here; whichever of JAR-36 and JAR-169 merges second takes the next number.
+- `PROTOCOL_VERSION` is 30: JAR-36 (the `unavailable` update phase) took 29 first.
 - A plugin cannot show a popup of a shape the protocol does not know, nor say what left the computer in its own words.
 - A new surface is a change of the protocol, the HUD and the fixtures together.
