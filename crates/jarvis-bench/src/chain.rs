@@ -27,10 +27,12 @@ pub mod stop;
 pub mod takes;
 
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::Context as _;
 use jarvis_protocol::Lang;
+use jarvis_voice::clock::{Clock, SystemClock};
 use jarvis_voice::{
     AudioCapture, CaptureSettings, SileroVad, SileroVadSettings, SpeakerSettings, SpeechDetector,
     SpeechDetectorSettings, StreamFormat, TtsEngine,
@@ -199,7 +201,14 @@ fn idle(args: &IdleArgs) -> anyhow::Result<()> {
         sample_rate: args.mic_rate,
         channels: 1,
     };
-    let microphone = PacedMicrophone::new(to_rate(&recording, args.mic_rate), format)?;
+    // One system clock for the microphone's pace and the measure: the
+    // bench measures a real machine (JAR-129).
+    let clock: Arc<dyn Clock> = Arc::new(SystemClock::start());
+    let microphone = PacedMicrophone::new(
+        to_rate(&recording, args.mic_rate),
+        format,
+        Arc::clone(&clock),
+    )?;
     std::fs::create_dir_all(&args.out)
         .with_context(|| format!("reports folder {}", args.out.display()))?;
 
@@ -251,6 +260,7 @@ fn idle(args: &IdleArgs) -> anyhow::Result<()> {
             args.gate,
             Duration::from_secs(args.seconds),
             Duration::from_millis(args.read_ms),
+            clock.as_ref(),
         )?)
     })?;
     let report = IdleReport {
@@ -313,12 +323,14 @@ fn stop_command(args: &StopArgs) -> anyhow::Result<()> {
         min_sentence_chars: 0,
     };
     let (load, machine, date, resources, run) = measure(&args.load, || {
+        let clock: Arc<dyn Clock> = Arc::new(SystemClock::start());
         Ok(stop::measure_stops(
             voice,
             sample_rate,
             &answers,
             &settings,
             &plan,
+            &clock,
         )?)
     })?;
     let report = StopReport {

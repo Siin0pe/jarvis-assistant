@@ -116,3 +116,43 @@ fn a_system_clock_sleeps_at_least_its_duration_and_a_wake_cuts_it_short() {
         started.elapsed()
     );
 }
+
+/// A test that steps several threads waits for them to register before it
+/// moves time (`SteppedClock::wait_for_workers`, JAR-129).
+#[test]
+fn a_step_waits_for_the_workers_a_test_expects() {
+    let clock = Arc::new(SteppedClock::new());
+    let (ready, registered) = mpsc::channel();
+    let (release, released) = mpsc::channel::<()>();
+    let worker_clock = Arc::clone(&clock);
+    let worker = std::thread::spawn(move || {
+        let _worker = worker_clock.worker();
+        ready.send(()).expect("the test drives the clock");
+        // Blocked on a channel, not on the clock: the driver must not wait
+        // for this after the registration.
+        let _released = released.recv();
+    });
+    registered.recv().expect("the worker registered");
+    clock.wait_for_workers(1);
+    release.send(()).expect("the worker is still there");
+    worker.join().expect("the worker ends");
+}
+
+/// A thread behind `Arc<dyn Clock>` can register too: the speaker and the
+/// bench's devices hold the port, not the concrete clock (JAR-129).
+#[test]
+fn a_clock_behind_its_port_registers_a_worker() {
+    let clock = Arc::new(SteppedClock::new());
+    let port: Arc<dyn Clock> = Arc::clone(&clock) as Arc<dyn Clock>;
+    let (ready, registered) = mpsc::channel();
+    let (release, released) = mpsc::channel::<()>();
+    let worker = std::thread::spawn(move || {
+        let _worker = port.register_worker().expect("a stepped clock registers");
+        ready.send(()).expect("the test drives the clock");
+        let _released = released.recv();
+    });
+    registered.recv().expect("the worker registered");
+    clock.wait_for_workers(1);
+    release.send(()).expect("the worker is still there");
+    worker.join().expect("the worker ends");
+}

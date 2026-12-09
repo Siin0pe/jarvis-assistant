@@ -24,8 +24,9 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::thread::JoinHandle;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
+use jarvis_voice::clock::Clock;
 use jarvis_voice::{AudioOutput, OutputError, Speech};
 use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
@@ -38,8 +39,12 @@ struct Shared {
     /// Samples written and not rendered yet; at most `capacity`.
     buffer: Mutex<VecDeque<f32>>,
     capacity: usize,
-    /// When the render thread started: the origin of `last_sound_ns`.
-    origin: Instant,
+    /// The time the render thread, the output and the measures read: the
+    /// system's in the bench, a stepped one in a test (JAR-129).
+    clock: Arc<dyn Clock>,
+    /// When the render thread started, on the clock: the origin of
+    /// `last_sound_ns`.
+    origin: Duration,
     /// End of the last non-zero sample rendered, in nanoseconds after
     /// `origin`; 0 before any.
     last_sound_ns: AtomicU64,
@@ -86,7 +91,11 @@ impl PacedDevice {
     ///
     /// [`DeviceError::Settings`] when the period or the buffer holds no
     /// sample, [`DeviceError::Spawn`] when the thread cannot start.
-    pub fn start(sample_rate: u32, buffer: Duration) -> Result<Self, DeviceError> {
+    pub fn start(
+        sample_rate: u32,
+        buffer: Duration,
+        clock: Arc<dyn Clock>,
+    ) -> Result<Self, DeviceError> {
         let period = frames_in_callback(0, sample_rate);
         let capacity = samples_in(buffer, sample_rate);
         if period == 0 || capacity == 0 {
@@ -94,10 +103,12 @@ impl PacedDevice {
                 "a period of {period} and a buffer of {capacity} samples at {sample_rate} Hz"
             )));
         }
+        let origin = clock.now();
         let shared = Arc::new(Shared {
             buffer: Mutex::new(VecDeque::with_capacity(capacity)),
             capacity,
-            origin: Instant::now(),
+            clock,
+            origin,
             last_sound_ns: AtomicU64::new(0),
             underruns: AtomicU64::new(0),
             fed: AtomicBool::new(false),
@@ -149,19 +160,21 @@ impl PacedDevice {
 
     /// Waits until the device has played everything written into it:
     /// its buffer is empty and a period was rendered since, so
-    /// [`last_sound`](Self::last_sound) is final. Polled once a period,
-    /// as often as the buffer changes once nothing writes. Call it once nothing writes any more.
+    /// [`last_sound`](Self::last_sound) is final. Polled once a period on
+    /// the clock it was started with, as often as the buffer changes once
+    /// nothing writes. Call it once nothing writes any more.
     ///
     /// Returns false when `timeout` passed first.
     #[must_use]
     pub fn wait_played(&self, timeout: Duration) -> bool {
-        let deadline = Instant::now() + timeout;
+        let clock = &self.shared.clock;
+        let deadline = clock.now().saturating_add(timeout);
         let until = |done: &dyn Fn() -> bool| {
             while !done() {
-                if Instant::now() >= deadline {
+                if clock.now() >= deadline {
                     return false;
                 }
-                std::thread::sleep(CALLBACK_PERIOD);
+                clock.sleep(CALLBACK_PERIOD);
             }
             true
         };
@@ -173,12 +186,13 @@ impl PacedDevice {
         until(&|| rendered() > emptied_at)
     }
 
-    /// When the last non-zero sample ended, if any sounded yet.
+    /// When the last non-zero sample ended, on the clock the device was
+    /// started with, if any sounded yet.
     #[must_use]
-    pub fn last_sound(&self) -> Option<Instant> {
+    pub fn last_sound(&self) -> Option<Duration> {
         match self.shared.last_sound_ns.load(Ordering::Acquire) {
             0 => None,
-            ns => Some(self.shared.origin + Duration::from_nanos(ns)),
+            ns => Some(self.shared.origin.saturating_add(Duration::from_nanos(ns))),
         }
     }
 }
@@ -199,7 +213,8 @@ impl Drop for PacedDevice {
 /// underruns: the thread never renders two periods at once, so the buffer
 /// never drains faster than the device's clock.
 fn render_loop(shared: &Shared, sample_rate: u32) {
-    let start = Instant::now();
+    let _worker = shared.clock.register_worker();
+    let start = shared.clock.now();
     let scheduled = |index: u64| start + CALLBACK_PERIOD * u32::try_from(index).unwrap_or(u32::MAX);
     let mut index = 0_u64;
     while !shared.closed.load(Ordering::Acquire) {
@@ -208,10 +223,9 @@ fn render_loop(shared: &Shared, sample_rate: u32) {
             0 => {}
             ns => std::thread::sleep(Duration::from_nanos(ns)),
         }
-        let now = Instant::now();
+        let now = shared.clock.now();
         // Late by whole periods: those were played as silence.
-        let behind = now.saturating_duration_since(scheduled(index)).as_micros()
-            / CALLBACK_PERIOD.as_micros();
+        let behind = now.saturating_sub(scheduled(index)).as_micros() / CALLBACK_PERIOD.as_micros();
         if behind > 0 {
             let behind = u64::try_from(behind).unwrap_or(u64::MAX);
             shared.underruns.fetch_add(behind, Ordering::Relaxed);
@@ -234,14 +248,16 @@ fn render_loop(shared: &Shared, sample_rate: u32) {
         };
         if let Some(end) = last {
             let sound_end = plays_from + duration_of(end, sample_rate);
-            let ns = u64::try_from(sound_end.duration_since(shared.origin).as_nanos())
+            let ns = u64::try_from(sound_end.saturating_sub(shared.origin).as_nanos())
                 .unwrap_or(u64::MAX)
                 .max(1);
             shared.last_sound_ns.store(ns, Ordering::Release);
         }
         shared.rendered.fetch_add(1, Ordering::Release);
         index += 1;
-        std::thread::sleep(scheduled(index).saturating_duration_since(Instant::now()));
+        shared
+            .clock
+            .sleep(scheduled(index).saturating_sub(shared.clock.now()));
     }
 }
 
@@ -284,7 +300,7 @@ impl AudioOutput for DeviceOutput {
             }
             rest = &rest[take..];
             if !rest.is_empty() {
-                std::thread::sleep(wait);
+                self.shared.clock.sleep(wait);
             }
         }
         Ok(())
@@ -317,7 +333,15 @@ fn duration_of(samples: usize, rate: u32) -> Duration {
 
 #[cfg(test)]
 mod tests {
+    use jarvis_voice::clock::SystemClock;
+
     use super::*;
+
+    /// A device on the system's clock: these tests check its real rendering,
+    /// which a stepped clock cannot make reliable (ADR-0068).
+    fn device(buffer: Duration) -> PacedDevice {
+        PacedDevice::start(16_000, buffer, Arc::new(SystemClock::start())).unwrap()
+    }
 
     fn tone(seconds: f64, rate: u32) -> Speech {
         #[expect(
@@ -334,18 +358,19 @@ mod tests {
 
     #[test]
     fn plays_in_real_time_and_notes_the_end_of_the_sound() {
-        let device = PacedDevice::start(16_000, Duration::from_millis(20)).unwrap();
+        let device = device(Duration::from_millis(20));
+        let clock = Arc::clone(&device.shared.clock);
         let mut output = device.output();
-        let started = Instant::now();
+        let started = clock.now();
         output
             .play(&tone(0.3, 16_000), &CancellationToken::new())
             .unwrap();
         // `play` returns once the last sample is in the buffer: the buffer
         // still sounds.
-        let returned = started.elapsed();
+        let returned = clock.now().saturating_sub(started);
         assert!(returned >= Duration::from_millis(250), "{returned:?}");
         std::thread::sleep(Duration::from_millis(600));
-        let end = device.last_sound().unwrap().duration_since(started);
+        let end = device.last_sound().unwrap().saturating_sub(started);
         // Lower bounds only, and an upper one of the right order of size:
         // a loaded macOS runner wakes the render thread late, so the device
         // plays slower than real time, and the sound ended 130 ms after
@@ -362,20 +387,21 @@ mod tests {
 
     #[test]
     fn a_stop_leaves_only_the_buffer_to_play() {
-        let device = PacedDevice::start(16_000, Duration::from_millis(20)).unwrap();
+        let device = device(Duration::from_millis(20));
+        let clock = Arc::clone(&device.shared.clock);
         let mut output = device.output();
         let stop = CancellationToken::new();
         let cancel = stop.clone();
         let stopper = std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(200));
-            let at = Instant::now();
+            let at = clock.now();
             cancel.cancel();
             at
         });
         output.play(&tone(2.0, 16_000), &stop).unwrap();
         let stopped_at = stopper.join().unwrap();
         std::thread::sleep(Duration::from_millis(100));
-        let silence = device.last_sound().unwrap().duration_since(stopped_at);
+        let silence = device.last_sound().unwrap().saturating_sub(stopped_at);
         // Without the stop, sound would go on for 1.8 s; with it, the 20 ms
         // buffer, a 5 ms look and a 10 ms period at most, plus scheduling:
         // about 35 ms. The limit sits far from both, for a loaded runner.
@@ -384,7 +410,7 @@ mod tests {
 
     #[test]
     fn a_sentence_in_parts_is_fed_until_it_ends() {
-        let device = PacedDevice::start(16_000, Duration::from_millis(20)).unwrap();
+        let device = device(Duration::from_millis(20));
         let mut output = device.output();
         let stop = CancellationToken::new();
         assert!(!device.is_fed());
@@ -405,7 +431,7 @@ mod tests {
 
     #[test]
     fn a_speech_at_another_rate_is_refused() {
-        let device = PacedDevice::start(16_000, Duration::from_millis(20)).unwrap();
+        let device = device(Duration::from_millis(20));
         let error = device
             .output()
             .play(&tone(0.1, 22_050), &CancellationToken::new())

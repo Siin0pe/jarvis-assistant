@@ -56,6 +56,7 @@ fn the_synthesis_and_playback_threads_are_raised() {
         Box::new(Engine(sender.clone())),
         Box::new(Output(sender)),
         &SpeakerSettings::default(),
+        std::sync::Arc::new(jarvis_voice::clock::SystemClock::start()),
         |_| {},
     )
     .unwrap();

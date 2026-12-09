@@ -77,15 +77,22 @@ threads-required = "num-test-threads"
 # a real budget or a real sound device's pace, which a stepped clock cannot
 # make reliable, so they stay on real threads. The 100 ms stop of §6.1 is
 # `speaker`, `speaker_stop` and `speaker_parts`; the bench's paced device,
-# listening loop and speech measure are the rest. They are marked as one
-# group so a job that does not block the merge can run them alone; how that
-# job is run is still open (ADR-0068, "Not decided here").
+# listening loop, speech and stop measures, load and resource monitor are the
+# rest. The speech measure stays on real time: the voice's threads block on
+# channels as well as on the clock, and a stepped clock waits for any thread
+# it woke to sleep again, so it cannot drive them yet. They are marked as one
+# group so a job that does not block the merge can run them
+# alone; how that job is run is still open (ADR-0068, "Not decided here").
 [[profile.default.overrides]]
 filter = 'binary_id(jarvis-voice::speaker) | binary_id(jarvis-voice::speaker_stop) | binary_id(jarvis-voice::speaker_parts)'
 test-group = "real-time"
 
 [[profile.default.overrides]]
-filter = 'package(jarvis-bench) & (test(/^chain::device::tests::(plays_in_real_time|a_stop_leaves|a_sentence_in_parts)/) | test(/^chain::stop::tests::/) | test(/^chain::listen::tests::/) | test(/^tts::measure::tests::/) | test(=chain::microphone::tests::plays_the_recording_at_its_rate_in_a_loop))'
+filter = 'package(jarvis-bench) & (test(/^chain::device::tests::(plays_in_real_time|a_stop_leaves|a_sentence_in_parts)/) | test(/^chain::stop::tests::/) | test(/^chain::listen::tests::/) | test(/^tts::measure::tests::/) | test(/^load::tests::/) | test(/^metrics::resources::tests::/) | test(=chain::microphone::tests::plays_the_recording_at_its_rate_in_a_loop))'
+test-group = "real-time"
+
+[[profile.default.overrides]]
+filter = 'binary_id(jarvis-bench::fake_engine) & test(=a_real_time_replay_writes_a_complete_report)'
 test-group = "real-time"
 
 [test-groups]

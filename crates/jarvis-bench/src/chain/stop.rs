@@ -9,10 +9,12 @@
 //! `tts.stop()` on `voice.speech_start` while Jarvis speaks), so one measure
 //! covers both.
 
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
-use std::time::{Duration, Instant};
+use std::sync::Arc;
+use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::time::Duration;
 
 use jarvis_protocol::{TurnId, VoiceEvent};
+use jarvis_voice::clock::Clock;
 use jarvis_voice::{AudioOutput, Speaker, SpeakerError, SpeakerSettings, TtsEngine};
 use serde::{Deserialize, Serialize};
 
@@ -122,10 +124,11 @@ pub fn measure_stops(
     answers: &[Answer],
     settings: &SpeakerSettings,
     plan: &StopPlan,
+    clock: &Arc<dyn Clock>,
 ) -> Result<StopRun, StopError> {
-    let device = PacedDevice::start(sample_rate, plan.device_buffer)?;
+    let device = PacedDevice::start(sample_rate, plan.device_buffer, Arc::clone(clock))?;
     let output = Box::new(device.output());
-    run_stops(engine, &device, output, answers, settings, plan)
+    run_stops(engine, &device, output, answers, settings, plan, clock)
 }
 
 /// [`measure_stops`] on `device`, played through `output`: a test puts a
@@ -137,6 +140,7 @@ fn run_stops(
     answers: &[Answer],
     settings: &SpeakerSettings,
     plan: &StopPlan,
+    clock: &Arc<dyn Clock>,
 ) -> Result<StopRun, StopError> {
     if answers.is_empty() {
         return Err(StopError::NoAnswer);
@@ -144,8 +148,9 @@ fn run_stops(
     // Unbounded: the queue sends two events per answer, at the pace of
     // speech, and its playback thread must never wait for the bench.
     let (events, heard) = mpsc::channel();
-    let speaker = Speaker::start(engine, output, settings, move |event| {
-        if events.send((event, Instant::now())).is_err() {
+    let events_clock = Arc::clone(clock);
+    let speaker = Speaker::start(engine, output, settings, Arc::clone(clock), move |event| {
+        if events.send((event, events_clock.now())).is_err() {
             tracing::debug!("the bench stopped listening");
         }
     })?;
@@ -156,18 +161,33 @@ fn run_stops(
         for sentence in &answer.sentences {
             speaker.speak(sentence.clone(), turn_id.clone(), answer.lang)?;
         }
-        wait_for(&heard, &turn_id, Awaited::Started, trial, plan.timeout)?;
+        wait_for(
+            &heard,
+            &turn_id,
+            Awaited::Started,
+            trial,
+            plan.timeout,
+            clock.as_ref(),
+        )?;
         // `tts.started` goes out just before the playback thread writes the
         // audio: on a loaded machine that thread can wait longer than the
         // stop's delay, and the stop then fell before any sound (macOS CI,
         // 0.35 s). The first sound is the device's.
-        let first_sound = wait_for_sound(device, sounded_before, trial, plan.timeout)?;
+        let first_sound =
+            wait_for_sound(device, sounded_before, trial, plan.timeout, clock.as_ref())?;
         let after = stop_after(trial, plan.earliest, plan.latest);
-        std::thread::sleep((first_sound + after).saturating_duration_since(Instant::now()));
+        clock.sleep((first_sound + after).saturating_sub(clock.now()));
         let fed = device.is_fed();
-        let stopped_at = Instant::now();
+        let stopped_at = clock.now();
         speaker.stop();
-        let ended_at = wait_for(&heard, &turn_id, Awaited::Ended, trial, plan.timeout)?;
+        let ended_at = wait_for(
+            &heard,
+            &turn_id,
+            Awaited::Ended,
+            trial,
+            plan.timeout,
+            clock.as_ref(),
+        )?;
         // What is left in the device's buffer plays out: wait until the
         // device has played it, never for a fixed time, which a render
         // thread left asleep on a loaded machine outlasts.
@@ -185,14 +205,12 @@ fn run_stops(
             (false, true) => StopAt::Starved,
             (false, false) => StopAt::Gap,
         };
-        let silence = last_sound.map_or(Duration::ZERO, |end| {
-            end.saturating_duration_since(stopped_at)
-        });
+        let silence = last_sound.map_or(Duration::ZERO, |end| end.saturating_sub(stopped_at));
         trials.push(StopTrial {
-            after_first_sound_seconds: (stopped_at - first_sound).as_secs_f64(),
+            after_first_sound_seconds: stopped_at.saturating_sub(first_sound).as_secs_f64(),
             at,
             silence_ms: silence.as_secs_f64() * 1_000.0,
-            ended_ms: ended_at.saturating_duration_since(stopped_at).as_secs_f64() * 1_000.0,
+            ended_ms: ended_at.saturating_sub(stopped_at).as_secs_f64() * 1_000.0,
         });
     }
     speaker.shutdown();
@@ -213,27 +231,28 @@ fn stop_after(trial: usize, earliest: Duration, latest: Duration) -> Duration {
 }
 
 /// When `device` first sounded after `before`, its last sound before this
-/// turn. Polled every millisecond: the device has no notification, and a
-/// bench can spend a thread on it.
+/// turn. Polled every millisecond on `clock`: the device has no
+/// notification, and a bench can spend a thread on it.
 fn wait_for_sound(
     device: &PacedDevice,
-    before: Option<Instant>,
+    before: Option<Duration>,
     trial: usize,
     timeout: Duration,
-) -> Result<Instant, StopError> {
-    let deadline = Instant::now() + timeout;
+    clock: &dyn Clock,
+) -> Result<Duration, StopError> {
+    let deadline = clock.now().saturating_add(timeout);
     loop {
         if device.last_sound() > before {
-            return Ok(Instant::now());
+            return Ok(clock.now());
         }
-        if Instant::now() >= deadline {
+        if clock.now() >= deadline {
             return Err(StopError::Timeout {
                 trial,
                 event: "device sound",
                 timeout,
             });
         }
-        std::thread::sleep(Duration::from_millis(1));
+        clock.sleep(Duration::from_millis(1));
     }
 }
 
@@ -244,39 +263,43 @@ enum Awaited {
     Ended,
 }
 
-/// When `turn_id`'s `awaited` event came; other events are skipped.
+/// When `turn_id`'s `awaited` event came, on `clock`; other events are
+/// skipped. Polled every millisecond, so a stepped clock can move it.
 fn wait_for(
-    heard: &Receiver<(VoiceEvent, Instant)>,
+    heard: &Receiver<(VoiceEvent, Duration)>,
     turn_id: &TurnId,
     awaited: Awaited,
     trial: usize,
     timeout: Duration,
-) -> Result<Instant, StopError> {
-    let deadline = Instant::now() + timeout;
+    clock: &dyn Clock,
+) -> Result<Duration, StopError> {
+    let deadline = clock.now().saturating_add(timeout);
     let matches = |event: &VoiceEvent| match (awaited, event) {
         (Awaited::Started, VoiceEvent::TtsStarted { turn_id: t })
         | (Awaited::Ended, VoiceEvent::TtsEnded { turn_id: t }) => t == turn_id,
         _ => false,
     };
     loop {
-        match heard.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+        match heard.try_recv() {
             Ok((event, at)) if matches(&event) => return Ok(at),
-            Ok(_) => {}
+            // Another event, or none yet.
+            Ok(_) | Err(TryRecvError::Empty) => {}
             // The queue's playback thread ended: no event will come.
-            Err(RecvTimeoutError::Disconnected) => {
+            Err(TryRecvError::Disconnected) => {
                 return Err(StopError::Speaker(SpeakerError::Stopped));
             }
-            Err(RecvTimeoutError::Timeout) => {
-                return Err(StopError::Timeout {
-                    trial,
-                    event: match awaited {
-                        Awaited::Started => "tts.started",
-                        Awaited::Ended => "tts.ended",
-                    },
-                    timeout,
-                });
-            }
         }
+        if clock.now() >= deadline {
+            return Err(StopError::Timeout {
+                trial,
+                event: match awaited {
+                    Awaited::Started => "tts.started",
+                    Awaited::Ended => "tts.ended",
+                },
+                timeout,
+            });
+        }
+        clock.sleep(Duration::from_millis(1));
     }
 }
 

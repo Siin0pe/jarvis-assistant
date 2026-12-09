@@ -26,6 +26,7 @@
 //! the system lets Jarvis without administrator rights.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender, SyncSender, TrySendError};
 use std::thread::JoinHandle;
 
@@ -34,6 +35,7 @@ use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
 
 use super::ports::{AudioOutput, Speech, TtsEngine};
+use crate::clock::Clock;
 use crate::priority::{SystemPriority, raise_voice_thread};
 
 mod sentences;
@@ -118,14 +120,18 @@ impl Speaker {
         engine: Box<dyn TtsEngine>,
         output: Box<dyn AudioOutput>,
         settings: &SpeakerSettings,
+        clock: Arc<dyn Clock>,
         events: impl FnMut(VoiceEvent) + Send + 'static,
     ) -> Result<Self, SpeakerError> {
         let (commands, from_core) = mpsc::channel();
         let (to_playback, from_synthesis) = mpsc::sync_channel(1);
         let wake = to_playback.clone();
+        let playback_clock = Arc::clone(&clock);
         let playback = std::thread::Builder::new()
             .name("jarvis-tts-playback".to_owned())
             .spawn(move || {
+                // Registered before it may sleep on the clock (JAR-129).
+                let _worker = playback_clock.register_worker();
                 raise_voice_thread(&SystemPriority);
                 play(output, &from_synthesis, events);
             })
@@ -136,6 +142,7 @@ impl Speaker {
         let synthesis = std::thread::Builder::new()
             .name("jarvis-tts-synthesis".to_owned())
             .spawn(move || {
+                let _worker = clock.register_worker();
                 raise_voice_thread(&SystemPriority);
                 synthesize(engine, &from_core, &to_playback, short);
             })
@@ -430,8 +437,14 @@ mod tests {
         let settings = SpeakerSettings {
             min_sentence_chars: 0,
         };
-        let speaker =
-            Speaker::start(Box::new(Silent), Box::new(Silent), &settings, |_| {}).unwrap();
+        let speaker = Speaker::start(
+            Box::new(Silent),
+            Box::new(Silent),
+            &settings,
+            Arc::new(crate::clock::SystemClock::start()),
+            |_| {},
+        )
+        .unwrap();
         for turn in ["a", "b"] {
             speaker
                 .speak("Une phrase.".to_owned(), TurnId::new(turn), Lang::Fr)

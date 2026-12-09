@@ -257,6 +257,7 @@ fn open(
             speech.engine,
             Box::new(EchoTap::new(speech.output, reference)),
             &SpeakerSettings::default(),
+            Arc::clone(&clock),
             move |event| {
                 // The listening thread hears the voice start and stop: its
                 // echo filter and the barge-in follow it.

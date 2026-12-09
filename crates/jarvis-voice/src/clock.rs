@@ -73,7 +73,23 @@ pub trait Clock: Send + Sync + std::fmt::Debug {
     /// need not implement it, and a caller must not rely on `wake` to end a
     /// sleep on such a clock.
     fn wake(&self) {}
+
+    /// Registers the calling thread as one of this clock's workers, for a
+    /// thread built around a `dyn Clock`: a [`SteppedClock`] then knows the
+    /// thread to wake and to wait for, and its guard must live as long as
+    /// the thread.
+    ///
+    /// The default returns `None`: a clock that never steps its sleepers
+    /// needs no registration (JAR-129, ADR-0068).
+    fn register_worker(&self) -> Option<Box<dyn Worker + '_>> {
+        None
+    }
 }
+
+/// A thread registered with a clock that steps its sleepers: its guard was
+/// taken through [`Clock::register_worker`] and lives as long as the
+/// thread (JAR-129, ADR-0068).
+pub trait Worker {}
 
 /// The system's monotonic clock.
 ///
@@ -200,7 +216,7 @@ impl SteppedClock {
         inner.next_id += 1;
         inner.workers.insert(
             thread,
-            Worker {
+            Registered {
                 id,
                 state: State::Running,
             },
@@ -275,6 +291,41 @@ impl SteppedClock {
             self.changed.notify_all();
         }
     }
+
+    /// Waits until `count` threads have registered as workers of this clock,
+    /// with [`Clock::register_worker`], before a test moves time.
+    ///
+    /// A test that drives several threads waits for them here: time must not
+    /// pass before the threads an operation starts have registered, or a
+    /// deadline they set late would count from a modified clock.
+    ///
+    /// # Panics
+    ///
+    /// When fewer than `count` workers register within the hang timeout.
+    pub fn wait_for_workers(&self, count: usize) {
+        let mut inner = self.inner.lock();
+        loop {
+            let registered = inner
+                .workers
+                .values()
+                .filter(|worker| !matches!(worker.state, State::Done))
+                .count();
+            if registered >= count {
+                return;
+            }
+            if self
+                .changed
+                .wait_for(&mut inner, self.hang_timeout)
+                .timed_out()
+            {
+                panic!(
+                    "only {registered} of {count} worker(s) registered with the stepped clock \
+                     within {:?}",
+                    self.hang_timeout
+                );
+            }
+        }
+    }
 }
 
 impl Default for SteppedClock {
@@ -337,6 +388,10 @@ impl Clock for SteppedClock {
         drop(inner);
         self.changed.notify_all();
     }
+
+    fn register_worker(&self) -> Option<Box<dyn Worker + '_>> {
+        Some(Box::new(self.worker()))
+    }
 }
 
 /// State shared by the clock, its sleepers and the test's thread.
@@ -347,12 +402,12 @@ struct Inner {
     /// Registration order, which breaks ties between equal deadlines.
     next_id: u64,
     /// Every worker of the clock, by thread.
-    workers: HashMap<ThreadId, Worker>,
+    workers: HashMap<ThreadId, Registered>,
 }
 
 /// A worker of a [`SteppedClock`].
 #[derive(Debug)]
-struct Worker {
+struct Registered {
     /// Position in the registration order.
     id: u64,
     /// What it is doing, as the driver sees it.
@@ -381,6 +436,8 @@ pub struct WorkerGuard<'a> {
     thread: ThreadId,
     _thread_bound: PhantomData<*const ()>,
 }
+
+impl Worker for WorkerGuard<'_> {}
 
 impl Drop for WorkerGuard<'_> {
     fn drop(&mut self) {

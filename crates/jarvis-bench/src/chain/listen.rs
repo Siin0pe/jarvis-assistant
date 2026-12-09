@@ -2,8 +2,9 @@
 //! Jarvis runs them while nobody talks to it (ENF-02). Each stage's time is
 //! measured, so the report can say which one costs what.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
+use jarvis_voice::clock::Clock;
 use jarvis_voice::{AudioCapture, AudioHistory, CaptureError, SpeechDetector, SpeechEvent, Vad};
 use serde::{Deserialize, Serialize};
 
@@ -88,6 +89,7 @@ pub fn listen<V: Vad>(
     gate: WakeGate,
     duration: Duration,
     period: Duration,
+    clock: &dyn Clock,
 ) -> Result<ListenStats, CaptureError> {
     let mut stats = ListenStats::default();
     let mut samples = Vec::new();
@@ -96,25 +98,25 @@ pub fn listen<V: Vad>(
     // Position in the detector's history up to which the wake word heard
     // the audio: a start close to the previous end keeps audio it heard.
     let mut heard_until = 0;
-    let started = Instant::now();
+    let started = clock.now();
     let mut next = started;
-    while started.elapsed() < duration {
+    while clock.now().saturating_sub(started) < duration {
         next += period;
-        std::thread::sleep(next.saturating_duration_since(Instant::now()));
+        clock.sleep(next.saturating_sub(clock.now()));
 
         samples.clear();
-        let before = Instant::now();
+        let before = clock.now();
         let read = capture.read(&mut samples)?;
-        let detecting = Instant::now();
-        stats.capture_seconds += (detecting - before).as_secs_f64();
+        let detecting = clock.now();
+        stats.capture_seconds += detecting.saturating_sub(before).as_secs_f64();
         stats.samples += read.samples as u64;
         stats.dropped += read.dropped;
 
         events.clear();
         let was_speaking = detector.is_speaking();
         detector.push(&samples, &mut events);
-        let waking = Instant::now();
-        stats.detector_seconds += (waking - detecting).as_secs_f64();
+        let waking = clock.now();
+        stats.detector_seconds += waking.saturating_sub(detecting).as_secs_f64();
         let mut start = None;
         for event in &events {
             if let SpeechEvent::Start { from, .. } = *event {
@@ -126,7 +128,7 @@ pub fn listen<V: Vad>(
             && let Some(heard) = wake.hear(&events, detector.history())
         {
             stats.wake_words += heard as u64;
-            stats.wake_seconds += waking.elapsed().as_secs_f64();
+            stats.wake_seconds += clock.now().saturating_sub(waking).as_secs_f64();
             continue;
         }
         let heard: Option<&[f32]> = match (gate, start) {
@@ -149,20 +151,22 @@ pub fn listen<V: Vad>(
         };
         if let Some(heard) = heard {
             stats.wake_words += wake.push(heard) as u64;
-            stats.wake_seconds += waking.elapsed().as_secs_f64();
+            stats.wake_seconds += clock.now().saturating_sub(waking).as_secs_f64();
             if gate == WakeGate::Speech {
                 heard_until = detector.history().received();
             }
         }
     }
-    stats.seconds = started.elapsed().as_secs_f64();
+    stats.seconds = clock.now().saturating_sub(started).as_secs_f64();
     Ok(stats)
 }
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
     use std::time::Duration;
 
+    use jarvis_voice::clock::SystemClock;
     use jarvis_voice::{
         AudioCapture, CaptureSettings, Frame, SpeechDetectorSettings, StreamFormat,
     };
@@ -210,7 +214,10 @@ mod tests {
             sample_rate: 48_000,
             channels: 1,
         };
-        let microphone = PacedMicrophone::new(recording, format).unwrap();
+        // One system clock for the microphone's pace and the measures: this
+        // test checks the real stages' costs (ADR-0068).
+        let clock: Arc<dyn Clock> = Arc::new(SystemClock::start());
+        let microphone = PacedMicrophone::new(recording, format, Arc::clone(&clock)).unwrap();
         let mut capture = AudioCapture::start(
             &microphone,
             &CaptureSettings {
@@ -235,6 +242,7 @@ mod tests {
             gate,
             Duration::from_millis(600),
             Duration::from_millis(32),
+            clock.as_ref(),
         )
         .unwrap();
         (stats, wake)
