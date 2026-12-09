@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capabilities of the main window: the HUD sends its commands through the app's command `command` (JAR-138), and receives the core's events through the feed it opens with `subscribe` and acknowledges with `feed_ack` (JAR-137); « Réduire » finds the orb's window, shows it and hides this one, and a `ui.show` of the core while reduced shows and focuses this one (JAR-136), full screen (JAR-181), from the task bar if it was minimized (JAR-187). A popup's link (a web search's source, JAR-161) opens in the system's browser, http and https only, never this machine's own addresses (the HUD's, the dev server's, a local service's), with the default program.",
+  "description": "Capabilities of the main window: the HUD sends its commands through the app's command `command` (JAR-138), and receives the core's events through the feed it opens with `subscribe` and acknowledges with `feed_ack` (JAR-137); « Réduire » finds the orb's window, shows it and hides this one, and a `ui.show` of the core while reduced shows and focuses this one (JAR-136), full screen (JAR-181), from the task bar if it was minimized (JAR-187). A popup's link (a web search's source, JAR-161) opens in the system's browser, http and https only, never this machine's own addresses (the HUD's, the dev server's, a local service's) nor the unspecified, private and link-local ones; `linkOf` (`popups/web/sources.ts`) judges every other spelling (JAR-230), with the default program.",
   "windows": ["main"],
   "permissions": [
     "allow-command",
@@ -23,6 +23,16 @@
         { "url": "https://127.*" },
         { "url": "http://[[]::1]*" },
         { "url": "https://[[]::1]*" },
+        { "url": "http://0.*" },
+        { "url": "https://0.*" },
+        { "url": "http://10.*" },
+        { "url": "https://10.*" },
+        { "url": "http://169.254.*" },
+        { "url": "https://169.254.*" },
+        { "url": "http://192.168.*" },
+        { "url": "https://192.168.*" },
+        { "url": "http://[[]::*" },
+        { "url": "https://[[]::*" },
         { "url": "http://tauri.localhost*" },
         { "url": "https://tauri.localhost*" }
       ]
