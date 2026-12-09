@@ -124,16 +124,14 @@ where
         if let Some(envelope) = self.pending.pop_front() {
             return Ok(Some(envelope));
         }
-        loop {
-            match self.next_frame().await? {
-                None => return Ok(None),
-                Some(PipeFrame::Event { envelope }) => return Ok(Some(envelope)),
-                Some(PipeFrame::Reply { id, .. }) => {
-                    bail!("the core answered request {id}, which the CLI did not send")
-                }
-                Some(PipeFrame::Hello { .. }) => bail!("the core sent its hello again"),
-                Some(PipeFrame::Request { .. }) => bail!("the core sent a request"),
+        match self.next_frame().await? {
+            None => Ok(None),
+            Some(PipeFrame::Event { envelope }) => Ok(Some(envelope)),
+            Some(PipeFrame::Reply { id, .. }) => {
+                bail!("the core answered request {id}, which the CLI did not send")
             }
+            Some(PipeFrame::Hello { .. }) => bail!("the core sent its hello again"),
+            Some(PipeFrame::Request { .. }) => bail!("the core sent a request"),
         }
     }
 }
@@ -181,7 +179,7 @@ where
             .await?;
         match connection.next_frame().await? {
             Some(PipeFrame::Hello { protocol_version }) => {
-                check_version(Hello { protocol_version })?
+                check_version(Hello { protocol_version })?;
             }
             Some(PipeFrame::Reply {
                 id: 0,
