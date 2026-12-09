@@ -8,16 +8,6 @@ import type { OrbState } from "./state";
 
 export { FRAME_MS };
 
-/**
- * The time between two frames of `state`: at rest everything moves slowly
- * and 10 frames a second look the same as 30, at a third of the cost
- * (ENF-02; the central core does the same at rest, JAR-142). A fade runs
- * at 30.
- */
-export function frameMs(state: OrbState, fading: boolean): number {
-  return state === "rest" && !fading ? 100 : FRAME_MS;
-}
-
 /** One full turn of the outer ticks, in every state but pause (`.m1`). */
 const TICKS_TURN_MS = 40_000;
 
