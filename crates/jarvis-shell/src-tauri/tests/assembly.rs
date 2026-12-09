@@ -272,7 +272,7 @@ fn a_missing_llama_server_is_named() {
 
 #[test]
 fn a_config_without_a_profile_gets_the_catalogue_with_the_default_size_active() {
-    // A first start (JAR-253, ADR-0069): the model of the 8 GB profile is
+    // A first start (JAR-253, ADR-0071): the model of the 8 GB profile is
     // not installed yet, which does not stop the assembly.
     let setup = setup();
     fs::write(setup.data.config_file(), "").unwrap();
