@@ -13,8 +13,8 @@ impl Orchestrator {
     ///
     /// # Errors
     ///
-    /// [`CommandError::UnknownPlugin`] for a plugin's colors: no plugin
-    /// runs yet (the plugin host is JAR-7), so none has a theme to give.
+    /// [`CommandError::UnknownPlugin`] for a plugin's colors: plugins'
+    /// themes are not applied yet, so none has one to give.
     pub async fn select_theme(&self, theme: Theme) -> Result<(), CommandError> {
         if let Some(plugin_id) = theme.plugin_id {
             return Err(CommandError::UnknownPlugin { plugin_id });

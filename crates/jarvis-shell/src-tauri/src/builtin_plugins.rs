@@ -1,0 +1,299 @@
+//! The build's plugins, ready for the core's `PluginHost` (JAR-175,
+//! ADR-0060): their manifests and skills read by `jarvis-storage`, each MCP
+//! server's program found beside Jarvis, and the user's choice applied.
+//!
+//! A server is a program of the build: the manifest names it, never a path,
+//! and it must be a file that resolves inside the programs' folder itself. A
+//! plugin whose program is missing or leads elsewhere is refused whole.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use jarvis_core::BuiltinPlugin;
+use jarvis_plugins::StdioLauncher;
+use jarvis_protocol::{McpLauncher, McpServerSpec, PluginEngineSpec, PluginId};
+use jarvis_storage::{PluginFolder, plugins};
+use soft_canonicalize::soft_canonicalize;
+
+/// Environment variable naming the plugins' folder, for a development build
+/// only: a release reads the folder shipped with it (ADR-0060).
+pub(crate) const PLUGINS_DIR_ENV: &str = "JARVIS_PLUGINS_DIR";
+
+/// Where Jarvis's plugins are, and how their servers start.
+#[derive(Clone)]
+pub struct PluginSources {
+    /// The folder of the plugins' folders (manifests and skills); `None`
+    /// when this build has none to read.
+    pub manifests: Option<PathBuf>,
+    /// The folder of the servers' programs: the one Jarvis's executable is
+    /// in, where Tauri puts a sidecar (spec §6.8).
+    pub programs: PathBuf,
+    /// Starts a server.
+    pub launcher: Arc<dyn McpLauncher>,
+}
+
+impl PluginSources {
+    /// No plugin: no folder to read.
+    #[must_use]
+    pub fn none() -> Self {
+        Self {
+            manifests: None,
+            programs: PathBuf::new(),
+            launcher: Arc::new(StdioLauncher),
+        }
+    }
+}
+
+impl std::fmt::Debug for PluginSources {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PluginSources")
+            .field("manifests", &self.manifests)
+            .field("programs", &self.programs)
+            .finish_non_exhaustive()
+    }
+}
+
+/// The plugins' folder: `dev_override` in a development build when it is
+/// set, else `plugins/` of the application's resources. A release never
+/// reads the variable: whatever starts Jarvis sets it, and a manifest says
+/// what the permission gate lets a tool do.
+pub(crate) fn manifests_folder(
+    development: bool,
+    dev_override: Option<std::ffi::OsString>,
+    resources: Option<PathBuf>,
+) -> Option<PathBuf> {
+    match dev_override.filter(|path| development && !path.is_empty()) {
+        Some(path) => Some(PathBuf::from(path)),
+        None => resources.map(|resources| resources.join("plugins")),
+    }
+}
+
+/// What [`load`] found.
+#[derive(Debug, Default)]
+pub(crate) struct Loaded {
+    /// The plugins for the host.
+    pub(crate) plugins: Vec<BuiltinPlugin>,
+    /// The folders refused, by name: the user is told.
+    pub(crate) refused: Vec<String>,
+}
+
+/// Reads the plugins of `sources`, each on or off as `choices` records it,
+/// else as its manifest's `defaultEnabled` says. A refused plugin is logged
+/// and named in [`Loaded::refused`]; the others are loaded. Blocking file
+/// I/O.
+///
+/// # Errors
+///
+/// When the plugins' folder exists but cannot be listed.
+pub(crate) fn load(
+    sources: &PluginSources,
+    choices: &BTreeMap<PluginId, bool>,
+) -> jarvis_storage::Result<Loaded> {
+    let Some(manifests) = &sources.manifests else {
+        return Ok(Loaded::default());
+    };
+    let found = plugins::read(manifests)?;
+    let mut loaded = Loaded::default();
+    for refused in found.refused {
+        tracing::warn!(folder = %refused.folder, error = %refused.error, "plugin refused");
+        loaded.refused.push(refused.folder);
+    }
+    for plugin in found.plugins {
+        let folder = plugin.folder.clone();
+        match builtin(plugin, &sources.programs, choices) {
+            Ok(plugin) => loaded.plugins.push(plugin),
+            Err(program) => {
+                tracing::warn!(%folder, %program, "plugin refused: its program is not beside Jarvis");
+                loaded.refused.push(folder);
+            }
+        }
+    }
+    Ok(loaded)
+}
+
+/// The host's view of `plugin`.
+///
+/// # Errors
+///
+/// The name of a server's program that cannot be used.
+fn builtin(
+    plugin: PluginFolder,
+    programs: &Path,
+    choices: &BTreeMap<PluginId, bool>,
+) -> Result<BuiltinPlugin, String> {
+    let PluginFolder {
+        manifest, skills, ..
+    } = plugin;
+    let id = manifest.plugin.id.clone();
+    let enabled = choices
+        .get(&id)
+        .copied()
+        .unwrap_or(manifest.plugin.default_enabled);
+    let engine = match &manifest.engine {
+        None => None,
+        Some(surface) => {
+            let servers = surface
+                .mcp
+                .iter()
+                .map(|server| {
+                    Ok(McpServerSpec {
+                        name: server.name.clone(),
+                        command: program(programs, &server.bin)
+                            .ok_or_else(|| server.bin.clone())?,
+                        args: Vec::new(),
+                        env: Vec::new(),
+                    })
+                })
+                .collect::<Result<_, String>>()?;
+            Some(PluginEngineSpec {
+                plugin_id: id,
+                servers,
+                skills,
+                tools: surface.tools.clone(),
+            })
+        }
+    };
+    Ok(BuiltinPlugin {
+        manifest,
+        engine,
+        enabled,
+    })
+}
+
+/// The resolved path of the program `bin` of `folder`, `None` unless it is a
+/// file of that very folder: not missing, not a link elsewhere. The manifest
+/// already refused a name with a separator or a dot.
+fn program(folder: &Path, bin: &str) -> Option<String> {
+    let folder = soft_canonicalize(folder).ok()?;
+    let name = format!("{bin}{}", std::env::consts::EXE_SUFFIX);
+    let path = soft_canonicalize(folder.join(name)).ok()?;
+    if path.parent() != Some(folder.as_path()) || !path.is_file() {
+        return None;
+    }
+    path.into_os_string().into_string().ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use super::*;
+
+    /// A plugins' folder with one plugin per `(id, bin, defaultEnabled)`, and
+    /// a programs' folder holding `jarvis-here`.
+    fn sources(plugins: &[(&str, &str, bool)]) -> (tempfile::TempDir, PluginSources) {
+        let temp = tempfile::tempdir().unwrap();
+        let manifests = temp.path().join("plugins");
+        let programs = temp.path().join("bin");
+        fs::create_dir_all(&programs).unwrap();
+        let here = format!("jarvis-here{}", std::env::consts::EXE_SUFFIX);
+        fs::write(programs.join(here), "").unwrap();
+        for (id, bin, on) in plugins {
+            let dir = manifests.join(id);
+            fs::create_dir_all(&dir).unwrap();
+            fs::write(
+                dir.join("jarvis-plugin.toml"),
+                format!(
+                    "[plugin]\nid = \"{id}\"\nname = \"N\"\ndescription = \"D\"\n\
+                     version = \"0.1.0\"\napi = \"1\"\ndefaultEnabled = {on}\n\
+                     [engine]\nmcp = [{{ name = \"main\", bin = \"{bin}\" }}]\n\
+                     tools = [{{ name = \"x.read\", readOnly = true }}]\n"
+                ),
+            )
+            .unwrap();
+        }
+        let sources = PluginSources {
+            manifests: Some(manifests),
+            programs,
+            launcher: Arc::new(StdioLauncher),
+        };
+        (temp, sources)
+    }
+
+    fn enabled(loaded: &Loaded) -> Vec<(&str, bool)> {
+        loaded
+            .plugins
+            .iter()
+            .map(|p| (p.manifest.plugin.id.as_str(), p.enabled))
+            .collect()
+    }
+
+    #[test]
+    fn the_users_choice_wins_over_the_manifest() {
+        let (_temp, sources) = sources(&[
+            ("jarvis.a", "jarvis-here", true),
+            ("jarvis.b", "jarvis-here", false),
+            ("jarvis.c", "jarvis-here", true),
+        ]);
+        let choices = [
+            (PluginId::new("jarvis.a"), false),
+            (PluginId::new("jarvis.b"), true),
+        ]
+        .into();
+
+        let loaded = load(&sources, &choices).unwrap();
+
+        assert_eq!(
+            enabled(&loaded),
+            [("jarvis.a", false), ("jarvis.b", true), ("jarvis.c", true)]
+        );
+    }
+
+    #[test]
+    fn a_server_runs_the_program_beside_jarvis_with_its_policies() {
+        let (_temp, sources) = sources(&[("jarvis.a", "jarvis-here", true)]);
+
+        let loaded = load(&sources, &BTreeMap::new()).unwrap();
+
+        let engine = loaded.plugins[0].engine.as_ref().unwrap();
+        let command = Path::new(&engine.servers[0].command);
+        assert!(command.is_absolute(), "{}", command.display());
+        assert_eq!(command.file_stem().unwrap(), "jarvis-here");
+        assert_eq!(engine.tools[0].name, "x.read");
+        assert!(engine.tools[0].read_only);
+    }
+
+    #[test]
+    fn a_plugin_without_its_program_is_refused() {
+        let (_temp, sources) = sources(&[
+            ("jarvis.a", "jarvis-here", true),
+            ("jarvis.gone", "jarvis-gone", true),
+        ]);
+
+        let loaded = load(&sources, &BTreeMap::new()).unwrap();
+
+        assert_eq!(enabled(&loaded), [("jarvis.a", true)]);
+        assert_eq!(loaded.refused, ["jarvis.gone"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_program_that_is_a_link_elsewhere_is_refused() {
+        let (temp, sources) = sources(&[("jarvis.a", "jarvis-link", true)]);
+        let elsewhere = temp.path().join("elsewhere");
+        fs::write(&elsewhere, "").unwrap();
+        std::os::unix::fs::symlink(&elsewhere, sources.programs.join("jarvis-link")).unwrap();
+
+        let loaded = load(&sources, &BTreeMap::new()).unwrap();
+
+        assert_eq!(loaded.refused, ["jarvis.a"]);
+    }
+
+    #[test]
+    fn only_a_development_build_reads_the_override() {
+        let resources = Some(PathBuf::from("res"));
+        let shipped = Some(Path::new("res").join("plugins"));
+        let dev = Some(std::ffi::OsString::from("mine"));
+        assert_eq!(
+            manifests_folder(true, dev.clone(), resources.clone()),
+            Some(PathBuf::from("mine"))
+        );
+        assert_eq!(manifests_folder(false, dev, resources.clone()), shipped);
+        assert_eq!(
+            manifests_folder(true, Some(std::ffi::OsString::new()), resources),
+            shipped
+        );
+        assert_eq!(manifests_folder(true, None, None), None);
+    }
+}

@@ -23,6 +23,8 @@ jarvis-model.workspace = true
 # The models of `models.lock` the application installs (JAR-37), with
 # their download.
 jarvis-models = { workspace = true, features = ["download"] }
+# Starts the plugins' MCP servers (JAR-175).
+jarvis-plugins.workspace = true
 jarvis-protocol.workspace = true
 jarvis-storage.workspace = true
 # The voice chain behind `VoiceLink` (JAR-110).
@@ -59,6 +61,8 @@ sysinfo = { workspace = true, features = ["system"] }
 tracing.workspace = true
 
 [dev-dependencies]
+# The test plugin, built as the example `echo_plugin` (JAR-175).
+jarvis-echo.workspace = true
 jarvis-protocol = { workspace = true, features = ["mock"] }
 # The recette of the whole voice chain on files (JAR-139): WAV clips, and
 # the word error rate as the recognizer bench counts it.

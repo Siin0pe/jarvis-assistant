@@ -6,6 +6,7 @@
 //!   [`REFUSED`] when the user refused the call.
 //! - « Montre … » gets one call of the core's `ui.show`, so a validation
 //!   card opens when every call is asked (`validation = "all"`).
+//! - « Perroquet … » gets one call of the test plugin's `echo.say`.
 //! - « Raconte … » gets [`SLOW_WORDS`], one word every [`SLOW_PACE`], for an
 //!   interruption mid-answer.
 //! - Anything else gets [`ANSWER`], in two chunks.
@@ -72,7 +73,8 @@ impl Launcher for FakeLlama {
 /// What the fake streams for one request.
 enum Reply {
     Chunks(&'static [&'static str]),
-    Call,
+    /// One tool call: the tool and its arguments.
+    Call(&'static str, &'static str),
     Slow,
 }
 
@@ -95,7 +97,9 @@ impl Reply {
             .map(|message| message["content"].to_string())
             .unwrap_or_default();
         if last_user.contains("Montre") {
-            Self::Call
+            Self::Call("ui.show", r#"{"view":"fullscreen"}"#)
+        } else if last_user.contains("Perroquet") {
+            Self::Call("echo.say", r#"{"text":"coco"}"#)
         } else if last_user.contains("Raconte") {
             Self::Slow
         } else {
@@ -166,12 +170,12 @@ async fn answer(stream: TcpStream, loading: bool) {
             out.extend(chunks.iter().map(|chunk| text(chunk)));
             out.push_str(&finish("stop"));
         }
-        Reply::Call => {
+        Reply::Call(name, arguments) => {
             let call = serde_json::json!({ "tool_calls": [{
                 "index": 0,
                 "id": "call_0",
                 "type": "function",
-                "function": { "name": "ui.show", "arguments": "{\"view\":\"fullscreen\"}" },
+                "function": { "name": name, "arguments": arguments },
             }]});
             out.push_str(&data(&call, None));
             out.push_str(&finish("tool_calls"));
