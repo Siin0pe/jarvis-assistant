@@ -1,6 +1,8 @@
 //! The oral quiz: the questions the model composed, the current one and the
 //! score, kept in memory under a quiz id, with a bounded number of quizzes.
 
+use std::fmt::Write as _;
+
 use serde::Deserialize;
 
 use crate::error::StudyError;
@@ -26,6 +28,10 @@ const MAX_EXPECTED_CHARS: usize = 1_000;
 const MAX_EXPLANATION_CHARS: usize = 1_000;
 
 /// One question of a quiz, as the model composed it.
+#[expect(
+    clippy::struct_field_names,
+    reason = "`question` and `answer` are the names the model writes in the tool's arguments"
+)]
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct Question {
@@ -135,17 +141,17 @@ impl QuizStore {
             text.push(' ');
             text.push_str(explanation);
         }
-        text.push_str(&format!(" Score: {score} of {answered}."));
+        write!(text, " Score: {score} of {answered}.").ok();
         if let Some(next) = quiz.questions.get(quiz.next) {
-            text.push_str(&format!(
+            write!(
+                text,
                 " Question {} of {total}: {}",
                 quiz.next + 1,
                 next.question
-            ));
+            )
+            .ok();
         } else {
-            text.push_str(&format!(
-                " The quiz is finished: {score} of {total} correct."
-            ));
+            write!(text, " The quiz is finished: {score} of {total} correct.").ok();
         }
         self.touch(index);
         Ok(text)
@@ -169,11 +175,13 @@ impl QuizStore {
             quiz.correct
         );
         if let Some(question) = quiz.questions.get(answered) {
-            text.push_str(&format!(
+            write!(
+                text,
                 " Current question {} of {total}: {}",
                 answered + 1,
                 question.question
-            ));
+            )
+            .ok();
         } else {
             text.push_str(" The quiz is finished.");
         }
@@ -181,12 +189,14 @@ impl QuizStore {
             text.push_str(" To revise:");
             for &missed in &quiz.missed {
                 let question = &quiz.questions[missed];
-                text.push_str(&format!(
+                write!(
+                    text,
                     " Question {} ({:?}): the expected answer is {:?}.",
                     missed + 1,
                     question.question,
                     question.answer
-                ));
+                )
+                .ok();
             }
         }
         self.touch(index);

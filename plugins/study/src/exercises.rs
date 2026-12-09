@@ -91,7 +91,9 @@ fn correction_path(path: &str) -> Result<String, StudyError> {
     correction
         .into_os_string()
         .into_string()
-        .map_err(|not_utf8| StudyError::Invalid(format!("{not_utf8:?} is not a UTF-8 path")))
+        .map_err(|not_utf8| {
+            StudyError::Invalid(format!("{} is not a UTF-8 path", not_utf8.display()))
+        })
 }
 
 #[cfg(test)]
