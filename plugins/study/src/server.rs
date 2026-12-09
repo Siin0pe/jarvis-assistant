@@ -210,7 +210,7 @@ async fn write_exercises(
         ))])
         .into()),
         Err(StudyError::Cancelled) => Err(cancelled()),
-        Err(error) => Ok(tool_error(error)),
+        Err(error) => Ok(tool_error(&error)),
     }
 }
 
@@ -463,7 +463,7 @@ fn course_text(source: &str, course: &Course) -> String {
 fn quiz_response(result: Result<String, StudyError>) -> CallToolResponse {
     match result {
         Ok(text) => CallToolResult::success(vec![ContentBlock::text(text)]).into(),
-        Err(error) => tool_error(error),
+        Err(error) => tool_error(&error),
     }
 }
 
