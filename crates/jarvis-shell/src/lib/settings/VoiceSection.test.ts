@@ -391,6 +391,7 @@ describe("VoiceSection", () => {
     expect([...select.options].map((o) => o.text)).not.toContain("mic-b (absent)");
     expect(select.disabled).toBe(true);
 
+    fail = false;
     [...root.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Réessayer")?.click();
     await settle();
     expect(control<HTMLSelectElement>(root, MICROPHONE).disabled).toBe(false);

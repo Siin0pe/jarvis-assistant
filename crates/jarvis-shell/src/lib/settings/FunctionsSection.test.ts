@@ -104,7 +104,8 @@ describe("FunctionsSection", () => {
   it("shows each plugin from its manifest, with its reach in amber", async () => {
     const { root } = mount({ "plugin.list": LIST });
     await settle();
-    expect(switches(root)).toEqual({ "Recherche web": true, "Thème clair": false, "Lancer au démarrage": false });
+    // This core has no `autostart.get`: no switch is drawn for it (JAR-247).
+    expect(switches(root)).toEqual({ "Recherche web": true, "Thème clair": false });
     expect(root.textContent).toContain("Recherche web fait une chose.");
     expect(find(root, ".note.outside").textContent).toBe("Se connecte à api.search.brave.com");
   });
@@ -150,7 +151,7 @@ describe("FunctionsSection", () => {
     const { root } = mount({});
     await settle();
     expect(root.textContent).toContain("arrivent avec le plugin hôte, JAR-7");
-    expect(Object.keys(switches(root))).toEqual(["Thème clair", "Lancer au démarrage"]);
+    expect(Object.keys(switches(root))).toEqual(["Thème clair"]);
   });
 
   it("asks the core for the light theme and keeps the plugin colors in use", async () => {
