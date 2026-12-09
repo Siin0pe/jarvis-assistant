@@ -274,4 +274,41 @@ mod tests {
             })
         );
     }
+
+    #[test]
+    fn a_zone_that_ends_exactly_on_the_right_and_top_edges_is_inside() {
+        // The right edge belongs to the screen: `right > width` refuses a
+        // zone that ends there, `right >= width` would refuse this one.
+        assert_eq!(
+            Zone::Rect {
+                x: 90,
+                y: 0,
+                width: 10,
+                height: 1,
+            }
+            .rect(100, 80),
+            Ok(Rect {
+                x: 90,
+                y: 0,
+                width: 10,
+                height: 1,
+            })
+        );
+        // A full-width zone on the last row touches both remaining edges.
+        assert_eq!(
+            Zone::Rect {
+                x: 0,
+                y: 79,
+                width: 100,
+                height: 1,
+            }
+            .rect(100, 80),
+            Ok(Rect {
+                x: 0,
+                y: 79,
+                width: 100,
+                height: 1,
+            })
+        );
+    }
 }
