@@ -30,7 +30,18 @@ use state::Inner;
 #[derive(Debug)]
 pub struct LlamaServerManager {
     inner: Arc<Inner>,
-    supervisor: tokio::sync::Mutex<Option<Supervisor>>,
+    supervisor: tokio::sync::Mutex<Slot>,
+}
+
+/// What the manager holds of the running server. The lock is never held while
+/// a process is killed or the model loads.
+#[derive(Debug, Default)]
+struct Slot {
+    supervisor: Option<Supervisor>,
+    /// Bumped by every install and every `stop`, so a `start` that released
+    /// the lock to stop the previous server can tell that a `stop` or another
+    /// `start` took its place meanwhile.
+    generation: u64,
 }
 
 impl LlamaServerManager {
@@ -66,7 +77,7 @@ impl LlamaServerManager {
                 health: watch::Sender::new(ModelHealth::Stopped),
                 endpoint: Mutex::new(None),
             }),
-            supervisor: tokio::sync::Mutex::new(None),
+            supervisor: tokio::sync::Mutex::new(Slot::default()),
         })
     }
 }
@@ -75,13 +86,28 @@ impl LlamaServerManager {
 impl ModelServer for LlamaServerManager {
     async fn start(&self, profile: &ModelProfile) -> Result<(), ModelError> {
         let (started, outcome) = oneshot::channel();
+        let (previous, generation) = {
+            // Held only to take the previous supervisor. Its stop runs
+            // outside the lock, so that `stop` or another `start` can win
+            // meanwhile instead of waiting for the kill.
+            let mut slot = self.supervisor.lock().await;
+            (slot.supervisor.take(), slot.generation)
+        };
+        if let Some(previous) = previous
+            && let Err(error) = previous.stop().await
         {
-            // Held only to swap the supervisor, never while loading, so that
-            // `stop` or another `start` can cancel a slow start.
-            let mut supervisor = self.supervisor.lock().await;
-            if let Some(previous) = supervisor.take() {
-                previous.stop().await?;
+            // The old process may still run: never claim it stopped.
+            self.inner.publish(ModelHealth::Down {
+                reason: error.to_string(),
+            });
+            return Err(error);
+        }
+        {
+            let mut slot = self.supervisor.lock().await;
+            if slot.generation != generation {
+                return Err(ModelError::Start("cancelled".to_owned()));
             }
+            slot.generation += 1;
             self.inner.publish(ModelHealth::Starting);
             let cancel = CancellationToken::new();
             let task = tokio::spawn(supervise::run(
@@ -90,7 +116,7 @@ impl ModelServer for LlamaServerManager {
                 cancel.clone(),
                 started,
             ));
-            *supervisor = Some(Supervisor {
+            slot.supervisor = Some(Supervisor {
                 cancel: cancel.drop_guard(),
                 task,
             });
@@ -101,12 +127,24 @@ impl ModelServer for LlamaServerManager {
     }
 
     async fn stop(&self) -> Result<(), ModelError> {
-        let previous = self.supervisor.lock().await.take();
+        let previous = {
+            // Never held while the process is killed: a kill can block.
+            let mut slot = self.supervisor.lock().await;
+            slot.generation += 1;
+            slot.supervisor.take()
+        };
         let result = match previous {
             Some(previous) => previous.stop().await,
             None => Ok(()),
         };
-        self.inner.publish(ModelHealth::Stopped);
+        match &result {
+            Ok(()) => self.inner.publish(ModelHealth::Stopped),
+            // The process may still hold its port and its memory: say so
+            // instead of telling the HUD and the caller that it stopped.
+            Err(error) => self.inner.publish(ModelHealth::Down {
+                reason: error.to_string(),
+            }),
+        }
         result
     }
 
@@ -128,15 +166,17 @@ impl ModelServer for LlamaServerManager {
 #[derive(Debug)]
 struct Supervisor {
     cancel: DropGuard,
-    task: JoinHandle<()>,
+    task: JoinHandle<Result<(), ModelError>>,
 }
 
 impl Supervisor {
-    /// Stops the task, which kills the process, and waits for it.
+    /// Stops the task, which kills the process, and waits for it. A kill that
+    /// failed reaches the caller: the process may still be running.
     async fn stop(self) -> Result<(), ModelError> {
         self.cancel.disarm().cancel();
-        self.task
-            .await
-            .map_err(|err| ModelError::Stop(format!("supervision task failed: {err}")))
+        match self.task.await {
+            Ok(result) => result,
+            Err(err) => Err(ModelError::Stop(format!("supervision task failed: {err}"))),
+        }
     }
 }

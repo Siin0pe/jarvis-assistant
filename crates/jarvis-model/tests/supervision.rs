@@ -375,6 +375,75 @@ async fn a_kill_that_fails_is_logged_and_the_start_still_fails() {
     assert!(text.contains("cannot kill llama-server"), "{text}");
 }
 
+/// A `stop` whose kill fails says so and never claims the server stopped:
+/// the process may still hold its port and its memory.
+#[tokio::test]
+async fn stop_reports_a_server_that_cannot_be_killed() {
+    let s = setup(timings());
+    s.manager.start(&s.profile).await.unwrap();
+    s.fake.state().kill_fails = true;
+
+    let error = s.manager.stop().await.unwrap_err();
+    assert!(
+        matches!(&error, ModelError::Stop(reason) if reason.contains("cannot kill")),
+        "{error}"
+    );
+    assert_eq!(s.fake.state().kills, 1);
+    let health = s.manager.health().await;
+    assert!(matches!(health, ModelHealth::Down { .. }), "{health:?}");
+    assert_eq!(s.manager.endpoint().await, None);
+}
+
+/// A profile switch whose previous server cannot be killed reports it, and
+/// does not start the new one on a port the old one may still hold.
+#[tokio::test]
+async fn a_profile_switch_reports_a_server_that_cannot_be_killed() {
+    let s = setup(timings());
+    s.manager.start(&s.profile).await.unwrap();
+    s.fake.state().kill_fails = true;
+    let other = profile(free_port());
+
+    let error = s.manager.start(&other).await.unwrap_err();
+    assert!(matches!(error, ModelError::Stop(_)), "{error}");
+    assert_eq!(s.fake.launches(), 1);
+    assert!(matches!(s.manager.health().await, ModelHealth::Down { .. }));
+}
+
+/// Stopping the manager while a profile switch waits for the previous
+/// server's kill must not wait for that kill: a process that never dies
+/// could otherwise keep Jarvis from closing.
+#[tokio::test]
+async fn stop_does_not_wait_for_the_kill_of_a_switch() {
+    let s = setup(timings());
+    s.manager.start(&s.profile).await.unwrap();
+    let manager = Arc::new(s.manager);
+    let release = s.fake.hold_next_kill();
+    let other = profile(free_port());
+    let switching = {
+        let manager = Arc::clone(&manager);
+        tokio::spawn(async move { manager.start(&other).await })
+    };
+    // The switch is inside the previous server's kill once it counts one.
+    tokio::time::timeout(Duration::from_secs(2), async {
+        while s.fake.state().kills == 0 {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("the switch never killed the previous server");
+
+    tokio::time::timeout(Duration::from_millis(300), manager.stop())
+        .await
+        .expect("stop waited for the kill of a profile switch")
+        .unwrap();
+    assert_eq!(manager.health().await, ModelHealth::Stopped);
+
+    release.send(()).unwrap();
+    let error = switching.await.unwrap().unwrap_err();
+    assert!(matches!(error, ModelError::Start(_)), "{error}");
+    assert_eq!(s.fake.launches(), 1);
+}
+
 /// Replacing a start still loading cancels it: a cancelled launch is not a
 /// failure, so no `down` state reaches the HUD for it.
 #[tokio::test]

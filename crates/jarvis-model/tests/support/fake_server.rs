@@ -53,6 +53,9 @@ pub(crate) struct FakeState {
     pub(crate) fail_launch: bool,
     /// `kill` answers an I/O error.
     pub(crate) kill_fails: bool,
+    /// A gate a test can set to keep the next `kill` in flight until it
+    /// opens.
+    kill_gate: Option<oneshot::Receiver<()>>,
     pub(crate) kills: u32,
     crash: Option<oneshot::Sender<()>>,
     /// 503 answers left before `answer`, for the running launch.
@@ -71,6 +74,7 @@ impl FakeLauncher {
             exit_after: None,
             fail_launch: false,
             kill_fails: false,
+            kill_gate: None,
             kills: 0,
             crash: None,
             polls_left: 0,
@@ -83,6 +87,14 @@ impl FakeLauncher {
 
     pub(crate) fn launches(&self) -> usize {
         self.state().launches.len()
+    }
+
+    /// Keeps the next `kill` from returning until the returned sender is used
+    /// or dropped, so a test can see a kill that does not come back at once.
+    pub(crate) fn hold_next_kill(&self) -> oneshot::Sender<()> {
+        let (release, gate) = oneshot::channel();
+        self.state().kill_gate = Some(gate);
+        release
     }
 
     /// Makes the current process exit.
@@ -207,13 +219,17 @@ impl ServerProcess for FakeProcess {
     }
 
     async fn kill(&mut self) -> io::Result<()> {
-        let fails = if let Some((_, state)) = &self.server {
+        let (fails, gate) = if let Some((_, state)) = &self.server {
             let mut state = state.lock();
             state.kills += 1;
-            state.kill_fails
+            (state.kill_fails, state.kill_gate.take())
         } else {
-            false
+            (false, None)
         };
+        if let Some(gate) = gate {
+            // The test opens it, or drops its sender.
+            gate.await.ok();
+        }
         self.crashed = None;
         self.shut().await;
         if fails {

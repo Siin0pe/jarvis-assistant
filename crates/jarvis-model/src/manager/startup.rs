@@ -132,9 +132,18 @@ pub(super) async fn launch_until_ready(
 
 /// Kills `process`; a failure is only logged, there is nothing else to do.
 pub(super) async fn kill(process: &mut dyn ServerProcess) {
-    if let Err(err) = process.kill().await {
+    if let Err(err) = try_kill(process).await {
         tracing::warn!(error = %err, "cannot kill llama-server");
     }
+}
+
+/// Kills `process`, returning its failure so a caller that owes the user an
+/// answer can report it instead of claiming the server stopped.
+pub(super) async fn try_kill(process: &mut dyn ServerProcess) -> Result<(), ModelError> {
+    process
+        .kill()
+        .await
+        .map_err(|err| ModelError::Stop(format!("cannot kill llama-server: {err}")))
 }
 
 /// Refuses a port already taken: another server there could answer
