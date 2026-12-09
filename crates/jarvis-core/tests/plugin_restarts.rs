@@ -61,7 +61,7 @@ async fn a_crash_is_restarted_three_times_then_given_up_with_a_notice() {
     assert!(notice.spoken);
     assert_eq!(
         notice.text,
-        "Le plugin mail ne répond plus, je l'ai désactivé."
+        "Le plugin mail ne répond plus, je l'ai désactivé. Tu veux que je le relance ?"
     );
     assert_eq!(tool_names(&s.registry).await, Vec::<String>::new());
     assert_eq!(s.launcher.starts(), 4);

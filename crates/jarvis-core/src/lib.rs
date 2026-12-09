@@ -32,6 +32,7 @@ mod model_install;
 mod orchestrator;
 mod permissions;
 mod plugins;
+mod plugins_tool;
 mod profiles;
 mod sentence;
 mod sessions;
@@ -61,6 +62,7 @@ pub use permissions::{PathResolver, PermissionGate};
 pub use plugins::{
     BuiltinPlugin, PLUGIN_NOTICES_KEPT, PLUGIN_START_LIMIT, PluginHost, ToolRegistry, VoiceOutput,
 };
+pub use plugins_tool::PluginLink;
 pub use profiles::{ProfileError, ProfileManager};
 pub use sentence::SentenceSplitter;
 pub use sessions::SessionManager;

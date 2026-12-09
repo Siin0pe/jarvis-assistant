@@ -63,6 +63,8 @@ pub(crate) fn plugin(
 
 pub(crate) struct Setup {
     pub(crate) host: PluginHost,
+    /// The bus the host publishes on.
+    pub(crate) bus: EventBus,
     pub(crate) launcher: Arc<FakeLauncher>,
     pub(crate) registry: Arc<ToolRegistry>,
     pub(crate) store: Arc<FakePluginStore>,
@@ -93,7 +95,7 @@ pub(crate) fn setup(
     let host = PluginHost::new(
         engine,
         registry.clone(),
-        bus,
+        bus.clone(),
         store.clone(),
         Lang::Fr,
         voice_output,
@@ -101,6 +103,7 @@ pub(crate) fn setup(
     );
     Setup {
         host,
+        bus,
         launcher,
         registry,
         store,

@@ -20,6 +20,7 @@ use super::prompt;
 use super::skills::{self, LOAD_SKILL, Skills, load_skill_schema};
 use crate::memory::Memory;
 use crate::memory_tool::{self, MemoryLink};
+use crate::plugins_tool::{self, PluginLink};
 use crate::settings_tool::{self, SettingsLink};
 use crate::ui_show::{self, UI_SHOW};
 
@@ -45,6 +46,7 @@ pub(crate) struct Parts {
     /// What answers `memory.remember` (JAR-177); the tool is not offered
     /// until it is bound.
     pub(crate) memory_tool: MemoryLink,
+    pub(crate) plugins_tool: PluginLink,
 }
 
 /// Why a turn stopped before its answer.
@@ -395,6 +397,12 @@ async fn execute(
                 Err(reason) => error_result(&call.id, &reason),
             };
         }
+        if plugins_tool::is_enable(call) {
+            return match plugins_tool::run(&parts.plugins_tool, call).await {
+                Ok(text) => text_result(&call.id, text),
+                Err(reason) => error_result(&call.id, &reason),
+            };
+        }
         parts.tools.call(turn_id, call, cancel.clone()).await
     };
     tokio::select! {
@@ -408,30 +416,40 @@ async fn execute(
     }
 }
 
+/// A set of the core's tools offered only when something answers them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CoreTool {
+    Settings,
+    Memory,
+    Plugins,
+    Skills,
+}
+
 /// The tools the model is offered for `parts`, and the owner of each name.
 fn offered_tools(
     parts: &Parts,
     registered: Vec<RegisteredTool>,
     with_skills: bool,
 ) -> (HashMap<String, PluginId>, Vec<ToolSpec>) {
-    tool_specs(
-        registered,
-        with_skills,
-        parts.settings.is_bound(),
-        parts.memory_tool.is_bound(),
-    )
+    let offered: Vec<CoreTool> = [
+        (CoreTool::Settings, parts.settings.is_bound()),
+        (CoreTool::Memory, parts.memory_tool.is_bound()),
+        (CoreTool::Plugins, parts.plugins_tool.offers_tool()),
+        (CoreTool::Skills, with_skills),
+    ]
+    .into_iter()
+    .filter_map(|(tool, on)| on.then_some(tool))
+    .collect();
+    tool_specs(registered, &offered)
 }
 
 /// The tools the model is offered for a turn, and the owner of each name:
 /// the plugins' tools first (a name already taken, a core tool's included,
-/// is refused and logged), then `ui.show`, then the settings' tools when
-/// something answers them, then `memory.remember` when something answers it,
-/// then `load_skill` when there are skills to load.
+/// is refused and logged), then `ui.show`, then those of `offered`: the
+/// settings' tools, `memory.remember`, `plugins.enable`, `load_skill`.
 fn tool_specs(
     registered: Vec<RegisteredTool>,
-    with_skills: bool,
-    with_settings: bool,
-    with_memory: bool,
+    offered: &[CoreTool],
 ) -> (HashMap<String, PluginId>, Vec<ToolSpec>) {
     let mut owners: HashMap<String, PluginId> = HashMap::new();
     let mut specs: Vec<ToolSpec> = Vec::new();
@@ -444,26 +462,22 @@ fn tool_specs(
         owners.insert(tool.spec.name.clone(), tool.plugin_id);
         specs.push(tool.spec);
     }
-    owners.insert(UI_SHOW.to_owned(), PluginId::new(CORE_PLUGIN));
-    specs.push(ui_show::spec());
-    if with_settings {
-        for spec in settings_tool::specs() {
-            owners.insert(spec.name.clone(), PluginId::new(CORE_PLUGIN));
-            specs.push(spec);
+    let mut core = vec![ui_show::spec()];
+    for tool in offered {
+        match tool {
+            CoreTool::Settings => core.extend(settings_tool::specs()),
+            CoreTool::Memory => core.push(memory_tool::spec()),
+            CoreTool::Plugins => core.push(plugins_tool::spec()),
+            CoreTool::Skills => core.push(ToolSpec {
+                name: LOAD_SKILL.to_owned(),
+                description: "Read a skill: instructions for a kind of task.".to_owned(),
+                input_schema: load_skill_schema(),
+            }),
         }
     }
-    if with_memory {
-        let spec = memory_tool::spec();
+    for spec in core {
         owners.insert(spec.name.clone(), PluginId::new(CORE_PLUGIN));
         specs.push(spec);
-    }
-    if with_skills {
-        owners.insert(LOAD_SKILL.to_owned(), PluginId::new(CORE_PLUGIN));
-        specs.push(ToolSpec {
-            name: LOAD_SKILL.to_owned(),
-            description: "Read a skill: instructions for a kind of task.".to_owned(),
-            input_schema: load_skill_schema(),
-        });
     }
     (owners, specs)
 }

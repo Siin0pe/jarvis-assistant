@@ -374,8 +374,8 @@ impl PlanGate for PermissionGate {
             }
         }
         // A step that follows text from outside asks a card (ADR-0030,
-        // JAR-177): the model may be carrying out that text.
-        untrusted::ask_remember_after_untrusted(&mut planned, facts.untrusted_sources);
+        // JAR-177, JAR-176): the model may be carrying out that text.
+        untrusted::ask_core_steps_after_untrusted(&mut planned, facts.untrusted_sources);
         settings_card::word(&mut planned, facts);
         let announced = planned
             .iter()
