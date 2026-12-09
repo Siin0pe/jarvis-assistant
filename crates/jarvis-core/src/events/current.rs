@@ -6,12 +6,17 @@
 use std::collections::VecDeque;
 
 use jarvis_protocol::{
-    Event, ModelInstall, Notice, NoticeId, ShortcutStatus, Theme, UpdateState, VoiceHealth,
+    Event, ModelInstall, Notice, NoticeId, PopupId, ShortcutStatus, Theme, UpdateState, VoiceHealth,
 };
 
 /// Open notices kept: [`EVENTS_KEPT`](super::EVENTS_KEPT), the oldest
 /// dropped past it, so that notices nobody closes never grow the memory.
 const NOTICES_KEPT: usize = super::EVENTS_KEPT;
+
+/// Popups kept open in the state, as for the notices: past it the oldest is
+/// forgotten (its `popup.close` then changes nothing), so that popups nobody
+/// closes never grow the memory.
+const POPUPS_KEPT: usize = 64;
 
 /// The last value of each state only events carry. The model's health is
 /// not here: the orchestrator keeps it, to refuse a request it cannot run.
@@ -32,6 +37,8 @@ pub(crate) struct Current {
     pub(crate) models: Option<ModelInstall>,
     /// `shortcuts.state`; empty until the shell registered them (JAR-233).
     pub(crate) shortcuts: Vec<ShortcutStatus>,
+    /// `popup.shown` not yet `popup.closed`, oldest first (JAR-169).
+    popups: VecDeque<PopupId>,
 }
 
 impl Current {
@@ -51,8 +58,20 @@ impl Current {
             Event::SpeechState { speaking } => self.speaking = *speaking,
             Event::ModelsState { install } => self.models = Some(install.clone()),
             Event::ShortcutsState { shortcuts } => self.shortcuts.clone_from(shortcuts),
+            Event::PopupShown { popup_id, .. } => {
+                if self.popups.len() == POPUPS_KEPT {
+                    self.popups.pop_front();
+                }
+                self.popups.push_back(popup_id.clone());
+            }
+            Event::PopupClosed { popup_id } => self.popups.retain(|open| open != popup_id),
             _ => {}
         }
+    }
+
+    /// Whether the popup `id` is open.
+    pub(crate) fn has_popup(&self, id: &PopupId) -> bool {
+        self.popups.contains(id)
     }
 
     /// Whether the notice `id` is open.

@@ -12,6 +12,7 @@ use uuid::Uuid;
 use crate::clock;
 
 mod current;
+mod popups;
 
 pub(crate) use current::Current;
 

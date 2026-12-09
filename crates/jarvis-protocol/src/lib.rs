@@ -45,6 +45,7 @@ pub mod notice;
 pub mod permission;
 pub mod pipe;
 pub mod plugin;
+pub mod popup;
 pub mod process;
 pub mod settings;
 pub mod shortcut;
@@ -73,7 +74,7 @@ pub use history::{
     SessionHead, SessionSummary,
 };
 pub use ids::{
-    MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, SessionId, ToolCallId, TurnId,
+    MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, PopupId, SessionId, ToolCallId, TurnId,
 };
 pub use mcp::{McpLauncher, McpSession, NoticeSender};
 pub use memory::{
@@ -100,6 +101,12 @@ pub use plugin::{
     SettingValue, Shortcut, THEME_TOKENS, ToolPolicy, WIDGET_COMMANDS, Widget, WidgetSlot,
     event_scope,
 };
+pub use popup::{
+    AnswerPart, ChangeStatus, DiffLine, FileChangePopup, LookMode, LookRect, MailField,
+    MailTemplatePart, MailTemplatePopup, OfficeApp, OfficeChangesPopup, PopupAction,
+    PopupActionRole, PopupDecl, PopupError, PopupSurface, PopupSurfaceKind, PrivacyNote,
+    ScreenExchange, ScreenLookPopup, SlideRender, SourcesPopup, WebSource,
+};
 pub use process::ProcessExit;
 pub use settings::{AudioDevice, CoreSettings, QuietHours, SettingsError};
 pub use shortcut::{ShortcutAction, ShortcutState, ShortcutStatus, Shortcuts};
@@ -125,4 +132,4 @@ pub use voice::{
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 29;
+pub const PROTOCOL_VERSION: u32 = 30;

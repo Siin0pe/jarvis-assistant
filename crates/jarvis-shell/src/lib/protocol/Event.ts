@@ -12,6 +12,9 @@ import type { PermissionRequest } from "./PermissionRequest";
 import type { PlanId } from "./PlanId";
 import type { PluginId } from "./PluginId";
 import type { PluginState } from "./PluginState";
+import type { PopupId } from "./PopupId";
+import type { PopupSurface } from "./PopupSurface";
+import type { PrivacyNote } from "./PrivacyNote";
 import type { ShortcutStatus } from "./ShortcutStatus";
 import type { Theme } from "./Theme";
 import type { ToolCall } from "./ToolCall";
@@ -212,4 +215,24 @@ shortcuts: Array<ShortcutStatus>, } | { "type": "models.state",
 /**
  * The installation, whole.
  */
-install: ModelInstall, };
+install: ModelInstall, } | { "type": "popup.shown", 
+/**
+ * The popup, to close it.
+ */
+popupId: PopupId, 
+/**
+ * The plugin that shows it.
+ */
+pluginId: PluginId, 
+/**
+ * What to draw.
+ */
+surface: PopupSurface, 
+/**
+ * What the HUD says about what left the computer.
+ */
+privacy: PrivacyNote, } | { "type": "popup.closed", 
+/**
+ * The popup.
+ */
+popupId: PopupId, };

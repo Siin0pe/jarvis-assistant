@@ -3,12 +3,13 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::ids::{ModelProfileId, NoticeId, PlanId, PluginId, ToolCallId, TurnId};
+use crate::ids::{ModelProfileId, NoticeId, PlanId, PluginId, PopupId, ToolCallId, TurnId};
 use crate::model::ModelHealth;
 use crate::model_install::ModelInstall;
 use crate::notice::Notice;
 use crate::permission::{PermissionRequest, ToolPlan, UserDecision};
 use crate::plugin::PluginState;
+use crate::popup::{PopupSurface, PrivacyNote};
 use crate::settings::CoreSettings;
 use crate::shortcut::ShortcutStatus;
 use crate::theme::Theme;
@@ -48,6 +49,8 @@ pub const EVENT_TYPES: &[&str] = &[
     "ui.show",
     "shortcuts.state",
     "models.state",
+    "popup.shown",
+    "popup.closed",
 ];
 
 /// An event with what every component needs to join logs (ENF-10).
@@ -308,6 +311,26 @@ pub enum Event {
     ModelsState {
         /// The installation, whole.
         install: ModelInstall,
+    },
+    /// A plugin shows a popup (JAR-169, ADR-0067): a surface it declares in
+    /// `[[front.popups]]`, its data checked by the core. It stays open until
+    /// `popup.closed`.
+    #[serde(rename = "popup.shown")]
+    PopupShown {
+        /// The popup, to close it.
+        popup_id: PopupId,
+        /// The plugin that shows it.
+        plugin_id: PluginId,
+        /// What to draw.
+        surface: PopupSurface,
+        /// What the HUD says about what left the computer.
+        privacy: PrivacyNote,
+    },
+    /// A popup is closed, by the user (`popup.close`) or by the core.
+    #[serde(rename = "popup.closed")]
+    PopupClosed {
+        /// The popup.
+        popup_id: PopupId,
     },
 }
 

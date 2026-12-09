@@ -3,8 +3,8 @@
 
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Decision, MemoryId, ModelProfileId, PermissionSettings,
-    PipeFrame, PlanId, PluginId, SessionId, TurnId, UserDecision, UserInput, ValidationMode,
-    VoiceMode,
+    PipeFrame, PlanId, PluginId, PopupId, SessionId, TurnId, UserDecision, UserInput,
+    ValidationMode, VoiceMode,
 };
 use jarvis_protocol::{
     HudScreen, HudView, Lang, Notice, NoticeAction, NoticeId, NoticeLevel, PageSize,
@@ -144,6 +144,12 @@ fn commands_use_spec_names() {
                 id: NoticeId::new("n1"),
             },
             "notice.dismiss",
+        ),
+        (
+            Command::PopupClose {
+                popup_id: PopupId::new("p1"),
+            },
+            "popup.close",
         ),
         (Command::SettingsGet, "settings.get"),
         (Command::ShortcutList, "shortcut.list"),

@@ -11,6 +11,7 @@ mod edges;
 mod idle;
 mod models;
 mod navigation;
+mod popups;
 mod profiles;
 mod reduced;
 mod script;
@@ -27,6 +28,9 @@ pub use edges::{indicators, model_down, model_starting, web_search};
 pub use idle::{idle_events, reminder_notice};
 pub use models::first_start;
 pub use navigation::navigation;
+pub use popups::{
+    popup_file_change, popup_mail_template, popup_office_changes, popup_screen_look, popup_sources,
+};
 pub use profiles::profile_switch;
 pub use reduced::{bubble_states, notice_stack};
 pub use shortcuts::shortcuts_unavailable;
@@ -75,6 +79,11 @@ pub fn all() -> Vec<(&'static str, Vec<EventEnvelope>)> {
         ("theme_switch", theme_switch()),
         ("activity_turn", activity_turn()),
         ("first_start", first_start()),
+        ("popup_sources", popup_sources()),
+        ("popup_screen_look", popup_screen_look()),
+        ("popup_file_change", popup_file_change()),
+        ("popup_mail_template", popup_mail_template()),
+        ("popup_office_changes", popup_office_changes()),
     ]
 }
 
@@ -119,6 +128,8 @@ mod tests {
                         | Event::VoiceOutput { .. }
                         | Event::ShortcutsState { .. }
                         | Event::ModelsState { .. }
+                        | Event::PopupShown { .. }
+                        | Event::PopupClosed { .. }
                 ) {
                     assert_eq!(envelope.turn_id, None, "{name}: seq {}", envelope.seq);
                 }

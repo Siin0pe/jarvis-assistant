@@ -304,6 +304,10 @@ export function apply(state: HudState, envelope: EventEnvelope): void {
     case "models.state":
       state.models = event.install;
       return;
+    case "popup.shown":
+    case "popup.closed":
+      // The popup frame still reads its demo pages (JAR-169, ADR-0067).
+      return;
     default:
       applyToTurn(state.turn, envelope.turnId, event, at);
   }

@@ -1,0 +1,46 @@
+[
+  {
+    "seq": 1,
+    "tsMs": 10300,
+    "turnId": null,
+    "event": {
+      "type": "popup.shown",
+      "popupId": "popup-office",
+      "pluginId": "jarvis.office",
+      "surface": {
+        "kind": "office_changes",
+        "app": "powerpoint",
+        "document": "Revue T4.pptx",
+        "changes": [
+          "Diapositive 4 ajoutée : « Résultats du trimestre »",
+          "Graphique en quatre barres, tiré de Suivi commandes.xlsx"
+        ],
+        "slide": {
+          "slide": 4,
+          "image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+          "alt": "Diapositive avec un titre, trois lignes de texte et un graphique en quatre barres.",
+          "verdict": "Mise en page « Titre et contenu » du modèle, aucun texte qui déborde."
+        },
+        "actions": [
+          {
+            "role": "open_in_office",
+            "tool": "pptx.open",
+            "arguments": {
+              "document": "Revue T4.pptx"
+            }
+          }
+        ]
+      },
+      "privacy": "kept_undoable"
+    }
+  },
+  {
+    "seq": 2,
+    "tsMs": 15300,
+    "turnId": null,
+    "event": {
+      "type": "popup.closed",
+      "popupId": "popup-office"
+    }
+  }
+]
