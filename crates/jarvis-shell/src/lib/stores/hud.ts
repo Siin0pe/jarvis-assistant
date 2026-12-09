@@ -16,6 +16,9 @@ import type { Notice } from "../protocol/Notice";
 import type { PermissionRequest } from "../protocol/PermissionRequest";
 import type { PluginId } from "../protocol/PluginId";
 import type { PluginState } from "../protocol/PluginState";
+import type { PopupId } from "../protocol/PopupId";
+import type { PopupSurface } from "../protocol/PopupSurface";
+import type { PrivacyNote } from "../protocol/PrivacyNote";
 import type { ShortcutStatus } from "../protocol/ShortcutStatus";
 import type { Theme } from "../protocol/Theme";
 import type { ToolCall } from "../protocol/ToolCall";
@@ -115,6 +118,32 @@ export interface TurnView {
   decidedAtMs: number | null;
 }
 
+/**
+ * A popup a plugin showed (JAR-22, ADR-0067): its typed surface, the
+ * privacy note the HUD words, and when the core opened and closed it.
+ */
+export interface PopupView {
+  /** The core's id, what `popup.close` names. */
+  id: PopupId;
+  /** The plugin that showed it, whose tools its buttons run. */
+  pluginId: PluginId;
+  /** What to draw, already typed and checked by the core. */
+  surface: PopupSurface;
+  /** What the HUD says left the computer, from the closed list. */
+  privacy: PrivacyNote;
+  /** `tsMs` of its `popup.shown`, for its entry. */
+  shownAtMs: number;
+  /** `tsMs` of its `popup.closed`; `null` while it is open. */
+  closedAtMs: number | null;
+}
+
+/**
+ * The popups the HUD keeps. The core opens at most 64 (ADR-0067), so the
+ * HUD holds no more than that: a closed popup stays until its leave has
+ * been drawn, and the oldest goes when a new one would pass the bound.
+ */
+export const POPUPS_KEPT = 64;
+
 /** A boolean state and when it last changed, for animations. */
 export interface Since<T> {
   /** The value. */
@@ -152,6 +181,8 @@ export interface HudState {
   turn: TurnView | null;
   /** Notices open, oldest first. */
   notices: Notice[];
+  /** The popups a plugin showed, oldest first, closed ones until their leave ends. */
+  popups: PopupView[];
   /** The last telemetry tick. */
   telemetry: Telemetry | null;
   /**
@@ -204,6 +235,7 @@ export function initialState(): HudState {
     levels: { input: 0, output: 0, atMs: 0 },
     turn: null,
     notices: [],
+    popups: [],
     telemetry: null,
     history: [],
     model: null,
@@ -308,9 +340,29 @@ export function apply(state: HudState, envelope: EventEnvelope): void {
       state.models = event.install;
       return;
     case "popup.shown":
-    case "popup.closed":
-      // The popup frame still reads its demo pages (JAR-169, ADR-0067).
+      state.popups.push({
+        id: event.popupId,
+        pluginId: event.pluginId,
+        surface: event.surface,
+        privacy: event.privacy,
+        shownAtMs: at,
+        closedAtMs: null,
+      });
+      if (state.popups.length > POPUPS_KEPT) {
+        state.popups = state.popups.slice(state.popups.length - POPUPS_KEPT);
+      }
       return;
+    case "popup.closed": {
+      // The close is idempotent: a popup already closed keeps its first time.
+      for (let i = state.popups.length - 1; i >= 0; i--) {
+        const popup = state.popups[i];
+        if (popup?.id === event.popupId && popup.closedAtMs === null) {
+          popup.closedAtMs = at;
+          return;
+        }
+      }
+      return;
+    }
     default:
       applyToTurn(state.turn, envelope.turnId, event, at);
   }

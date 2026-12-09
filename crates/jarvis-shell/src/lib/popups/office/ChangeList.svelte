@@ -6,8 +6,10 @@
   // itself stays in Word.
   //
   // The actions are the plugin's (JAR-26): without them the buttons are off
-  // and a line says so. Each row's entry is a pure function of the HUD's
-  // clock, so the capture bench steps it.
+  // and a line says so. A plugin's popup gives its own `actions` snippet
+  // instead (JAR-22), the tools the surface declares. Each row's entry is a
+  // pure function of the HUD's clock, so the capture bench steps it.
+  import type { Snippet } from "svelte";
   import Button from "../../ui/Button.svelte";
   import { texts } from "../../texts";
   import { AT_REST, frameMotion } from "../motion";
@@ -22,9 +24,11 @@
     onaccept?: () => void;
     onshow?: () => void;
     oncancel?: () => void;
+    /** The buttons a plugin's popup offers, instead of the three demo actions. */
+    actions?: Snippet;
   }
 
-  let { changes, openedAtMs, nowMs, reducedMotion, onaccept, onshow, oncancel }: Props = $props();
+  let { changes, openedAtMs, nowMs, reducedMotion, onaccept, onshow, oncancel, actions }: Props = $props();
   const t = texts.popups.office;
   const wired = $derived(onaccept !== undefined && onshow !== undefined && oncancel !== undefined);
 
@@ -50,11 +54,15 @@
   {/each}
 </ol>
 <div class="actions">
-  <Button variant="primary" disabled={!wired} onclick={() => onaccept?.()}>{t.acceptAll}</Button>
-  <Button disabled={!wired} onclick={() => onshow?.()}>{t.showIn(officeAppNames[changes.app])}</Button>
-  <Button variant="danger" disabled={!wired} onclick={() => oncancel?.()}>{t.cancel}</Button>
+  {#if actions !== undefined}
+    {@render actions()}
+  {:else}
+    <Button variant="primary" disabled={!wired} onclick={() => onaccept?.()}>{t.acceptAll}</Button>
+    <Button disabled={!wired} onclick={() => onshow?.()}>{t.showIn(officeAppNames[changes.app])}</Button>
+    <Button variant="danger" disabled={!wired} onclick={() => oncancel?.()}>{t.cancel}</Button>
+  {/if}
 </div>
-{#if !wired}
+{#if actions === undefined && !wired}
   <p class="note">{t.actionsUnavailable}</p>
 {/if}
 

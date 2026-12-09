@@ -8,7 +8,10 @@
   // It holds no state but the copy's outcome: the owner keeps the template
   // shown and the values, so the demo can type them on its clock. Jarvis
   // sends nothing: opening the message is the plugin's (`onopen`, JAR-30),
-  // and without it the button is off and says so.
+  // and without it the button is off and says so. A popup shown by a plugin
+  // gives its own `actions` snippet instead (`tool.run`, JAR-22), and hides
+  // the list of templates: it shows the one the plugin sent.
+  import type { Snippet } from "svelte";
   import Button from "../../ui/Button.svelte";
   import TextField from "../../ui/TextField.svelte";
   import { texts } from "../../texts";
@@ -25,6 +28,10 @@
     oncreate?: () => void;
     /** « Ouvrir dans la messagerie »; absent, the button is off and says why. */
     onopen?: (text: string) => void;
+    /** The buttons a plugin's popup offers, instead of `onopen`. */
+    actions?: Snippet;
+    /** Whether the list of templates is shown; a plugin's popup has one template. */
+    list?: boolean;
     /** Puts the text on the clipboard (the system's by default). */
     copy?: (text: string) => Promise<void>;
   }
@@ -37,6 +44,8 @@
     onfill,
     oncreate,
     onopen,
+    actions,
+    list = true,
     copy = (text) => navigator.clipboard.writeText(text),
   }: Props = $props();
   const id = $props.id();
@@ -76,24 +85,26 @@
   {/each}
 {/snippet}
 
-<div class="mail">
-  <nav aria-label={t.list}>
-    <ul>
-      {#each templates as each (each.id)}
-        <li>
-          <button
-            type="button"
-            class="template"
-            aria-current={each.id === template?.id ? "true" : undefined}
-            onclick={() => onselect(each.id)}>{each.name}</button
-          >
-        </li>
-      {/each}
-    </ul>
-    <button type="button" class="template create" disabled={oncreate === undefined} onclick={() => oncreate?.()}
-      >{t.newTemplate}</button
-    >
-  </nav>
+<div class="mail" class:no-list={!list}>
+  {#if list}
+    <nav aria-label={t.list}>
+      <ul>
+        {#each templates as each (each.id)}
+          <li>
+            <button
+              type="button"
+              class="template"
+              aria-current={each.id === template?.id ? "true" : undefined}
+              onclick={() => onselect(each.id)}>{each.name}</button
+            >
+          </li>
+        {/each}
+      </ul>
+      <button type="button" class="template create" disabled={oncreate === undefined} onclick={() => oncreate?.()}
+        >{t.newTemplate}</button
+      >
+    </nav>
+  {/if}
 
   {#if template}
     <article aria-label={t.preview}>
@@ -121,11 +132,15 @@
       {/each}
       <p class="note">{t.dictate} {t.nothingSent}</p>
       <div class="actions">
-        <Button variant="primary" disabled={onopen === undefined} onclick={() => onopen?.(text)}>{t.open}</Button>
-        <Button onclick={copyText}>{t.copy}</Button>
-        {#if onopen === undefined}
-          <p class="note">{t.openUnavailable}</p>
+        {#if actions !== undefined}
+          {@render actions()}
+        {:else}
+          <Button variant="primary" disabled={onopen === undefined} onclick={() => onopen?.(text)}>{t.open}</Button>
+          {#if onopen === undefined}
+            <p class="note">{t.openUnavailable}</p>
+          {/if}
         {/if}
+        <Button onclick={copyText}>{t.copy}</Button>
         <p class="note" role="status">
           {#if copied === "done"}{t.copied}{:else if copied === "failed"}{t.copyFailed}{/if}
         </p>
@@ -141,6 +156,11 @@
     grid-template-columns: 244px minmax(0, 1fr) 300px;
     height: 100%;
     min-height: 0;
+  }
+
+  /* A plugin's popup has no template list: the message and its fields. */
+  .mail.no-list {
+    grid-template-columns: minmax(0, 1fr) 300px;
   }
 
   nav {

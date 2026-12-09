@@ -1,0 +1,120 @@
+<script lang="ts">
+  // The popups a plugin showed (JAR-22, ADR-0067), read from the core's
+  // `popup.shown` and `popup.closed`: the newest open one is drawn in its
+  // place, and the one before it once its leave has ended. The frame's
+  // motion is a pure function of the HUD's clock, drawn at most 30 frames a
+  // second (§ 6.5) and not at all at rest or with reduced motion (ENF-07).
+  import { onDestroy, untrack } from "svelte";
+  import type { Send } from "../bridge/send";
+  import type { Clock } from "../clock";
+  import type { PopupView } from "../stores/hud";
+  import { stillMotion } from "../still";
+  import PopupCard from "./PopupCard.svelte";
+  import { frameMotion } from "./motion";
+
+  interface Props {
+    /** The popups the store keeps, oldest first. */
+    popups: readonly PopupView[];
+    /** The HUD's clock, in ms. */
+    clock: Clock;
+    send: Send;
+    /** The core's `reducedMotion` setting; the system's preference also counts. */
+    reducedMotion: boolean;
+  }
+
+  let { popups, clock, send, reducedMotion }: Props = $props();
+
+  /** At most 30 frames a second (§ 6.5); 1 ms early still counts as on time. */
+  const FRAME_MS = 1000 / 30 - 1;
+
+  const still = $derived(stillMotion(reducedMotion));
+  // The clock is read once here, and again by the effect below at every change.
+  let now = $state(untrack(() => clock.now()));
+
+  const views = $derived(
+    popups.map((view) => ({
+      view,
+      motion: frameMotion({ openedAtMs: view.shownAtMs, closedAtMs: view.closedAtMs }, now, still),
+    })),
+  );
+  /** The newest popup still on screen: a closed one keeps its place while it leaves. */
+  const shown = $derived(views.filter((entry) => entry.motion.present).at(-1) ?? null);
+  const moving = $derived(views.some((entry) => entry.motion.moving));
+  /** The next popup due, when the clock is behind its `popup.shown`. */
+  const nextOpeningMs = $derived(
+    views.reduce(
+      (next, entry) =>
+        entry.view.closedAtMs === null && entry.view.shownAtMs > now
+          ? Math.min(next, entry.view.shownAtMs)
+          : next,
+      Number.POSITIVE_INFINITY,
+    ),
+  );
+
+  let frameId: number | null = null;
+  let wait: ReturnType<typeof setTimeout> | null = null;
+  const asked = new Set<string>();
+
+  /** Draws frames while something moves, waiting for the next popup if the clock is early. */
+  function animate(): void {
+    if (still || frameId !== null || wait !== null) return;
+    if (nextOpeningMs !== Number.POSITIVE_INFINITY) {
+      wait = setTimeout(
+        () => {
+          wait = null;
+          now = clock.now();
+          animate();
+        },
+        Math.max(0, nextOpeningMs - now),
+      );
+      return;
+    }
+    if (!moving) return;
+    let last = -Infinity;
+    const step = (time: number) => {
+      frameId = null;
+      if (time - last >= FRAME_MS) {
+        last = time;
+        now = clock.now();
+      }
+      if (moving) frameId = requestAnimationFrame(step);
+    };
+    frameId = requestAnimationFrame(step);
+  }
+
+  // A popup shown, closed or replaced, or the setting changed, draws one
+  // frame at once and starts the loop again if something still moves.
+  $effect(() => {
+    for (const popup of popups) {
+      void popup.shownAtMs;
+      void popup.closedAtMs;
+    }
+    void still;
+    now = clock.now();
+    // `animate` reads `now` (through the next opening): untracked, so
+    // setting the time here does not run the effect again.
+    if (!still) untrack(animate);
+  });
+
+  /** Asks the core to close the popup; it leaves when `popup.closed` comes. */
+  function close(id: string): void {
+    if (asked.has(id)) return;
+    asked.add(id);
+    void send({ type: "popup.close", popupId: id }).then(
+      (outcome) => {
+        // The core refused it: a second press may ask again.
+        if (outcome.status === "rejected") asked.delete(id);
+      },
+      () => asked.delete(id),
+    );
+  }
+
+  onDestroy(() => {
+    if (frameId !== null) cancelAnimationFrame(frameId);
+    if (wait !== null) clearTimeout(wait);
+  });
+</script>
+
+{#if shown !== null}
+  <PopupCard view={shown.view} nowMs={now} reducedMotion={still} {send} onclose={close} />
+{/if}
