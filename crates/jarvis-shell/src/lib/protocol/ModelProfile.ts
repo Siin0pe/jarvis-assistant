@@ -28,6 +28,18 @@ model: string,
  */
 mmproj: string | null, 
 /**
+ * The `models.lock` id the application installed `model` as: the file
+ * is read from `<data>/models/<id>/`. `None` reads it from
+ * `<data>/models/`, where a hand-placed file is (JAR-253, ADR-0071).
+ */
+modelId?: string, 
+/**
+ * The `models.lock` id of the vision projector, read from
+ * `<data>/models/<id>/`. `None` reads it from `model_id`'s folder, or
+ * from `<data>/models/` when that is `None` too.
+ */
+mmprojId?: string, 
+/**
  * Context size, in tokens (32 768 for the standard profile).
  */
 ctxSize: number, 

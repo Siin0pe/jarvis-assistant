@@ -6,8 +6,9 @@
 //! jarvis-models fetch [--manifest <file>] [--dest <folder>] [<id>…]
 //! ```
 //!
-//! `fetch` installs every model, or the ones named, into `--dest`, by
-//! default `<data>/models/` (`JARVIS_DATA_DIR` moves the data folder). It
+//! `fetch` installs every model but the language models and their vision
+//! projectors (tens of gigabytes: name the ones wanted), or the ones named,
+//! into `--dest`, by default `<data>/models/` (`JARVIS_DATA_DIR` moves the data folder). It
 //! goes on after a model fails and exits with an error if any did. Without
 //! `--manifest`, it reads the manifest built into the binary.
 
@@ -17,6 +18,7 @@ use std::process::ExitCode;
 
 use anyhow::{Context as _, bail};
 use jarvis_models::{Installer, Manifest, Model, Outcome};
+use jarvis_protocol::ModelPart;
 use jarvis_storage::DataDir;
 use lexopt::prelude::*;
 
@@ -107,7 +109,11 @@ async fn fetch(
     ids: &[String],
 ) -> anyhow::Result<ExitCode> {
     let models: Vec<&Model> = if ids.is_empty() {
-        manifest.models.iter().collect()
+        manifest
+            .models
+            .iter()
+            .filter(|model| !matches!(model.app, Some(ModelPart::Language | ModelPart::Vision)))
+            .collect()
     } else {
         ids.iter()
             .map(|id| manifest.model(id))

@@ -54,6 +54,8 @@ async fn starts_a_real_llama_server_behind_its_key() {
         base_url: format!("http://127.0.0.1:{}", free_port()),
         model: file,
         mmproj: None,
+        model_id: None,
+        mmproj_id: None,
         ctx_size: 32_768,
         local: true,
     };

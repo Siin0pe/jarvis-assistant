@@ -386,6 +386,8 @@ fn model_profile_is_camel_case() {
         base_url: "http://127.0.0.1:8080".into(),
         model: "model.gguf".into(),
         mmproj: None,
+        model_id: None,
+        mmproj_id: None,
         ctx_size: 32_768,
         local: true,
     };

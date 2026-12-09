@@ -331,6 +331,8 @@ mod tests {
             base_url: "http://127.0.0.1:8080".to_owned(),
             model: "model.gguf".to_owned(),
             mmproj: None,
+            model_id: None,
+            mmproj_id: None,
             ctx_size: 32_768,
             local: true,
         }

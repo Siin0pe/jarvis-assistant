@@ -220,7 +220,7 @@ The models (ONNX for the voice, and later GGUF) are never committed to git: `mod
 
 ```sh
 cargo run -p jarvis-models -- list                      # the models of the manifest
-cargo run -p jarvis-models -- fetch                     # all of them, into <data>/models/
+cargo run -p jarvis-models -- fetch                     # all but the language models, into <data>/models/
 cargo run -p jarvis-models -- fetch silero-vad-v5 ten-vad --dest /path/to/models
 ```
 

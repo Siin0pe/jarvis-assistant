@@ -28,6 +28,9 @@ pub enum ProfileError {
     /// A model file is not a plain file name inside the models folder.
     #[error("model file name {0:?} must be a plain file name")]
     BadFileName(String),
+    /// A `models.lock` id is not a plain folder name.
+    #[error("model id {0:?} must be a plain folder name")]
+    BadModelId(String),
     /// A model file is not in the models folder.
     #[error("model file {} is missing", .0.display())]
     MissingFile(PathBuf),
@@ -91,11 +94,18 @@ impl LaunchSpec {
             return Err(ProfileError::ZeroContext);
         }
         let port = local_port(&profile.base_url)?;
-        let model = model_file(models_dir, &profile.model)?;
+        // The installer writes a model to `<models>/<id>/` (ADR-0047); a
+        // profile with no id reads `<models>/`, where a file is put by hand.
+        let model_dir = folder(models_dir, profile.model_id.as_deref())?;
+        let mmproj_dir = match profile.mmproj_id.as_deref() {
+            Some(id) => folder(models_dir, Some(id))?,
+            None => model_dir.clone(),
+        };
+        let model = model_file(&model_dir, &profile.model)?;
         let mmproj = profile
             .mmproj
             .as_deref()
-            .map(|name| model_file(models_dir, name))
+            .map(|name| model_file(&mmproj_dir, name))
             .transpose()?;
 
         let mut args: Vec<OsString> = vec![
@@ -162,14 +172,29 @@ fn local_port(base_url: &str) -> Result<u16, ProfileError> {
     }
 }
 
-/// `models_dir/name`, once `name` is a plain file name and the file exists.
-fn model_file(models_dir: &Path, name: &str) -> Result<PathBuf, ProfileError> {
-    let plain = !name.is_empty()
+/// Whether `name` is one name, not a path: no separator, no drive, not `.`
+/// or `..`.
+fn is_plain(name: &str) -> bool {
+    !name.is_empty()
         && !name.contains(['/', '\\', ':'])
         && name != "."
         && name != ".."
-        && Path::new(name).file_name().is_some_and(|file| file == name);
-    if !plain {
+        && Path::new(name).file_name().is_some_and(|file| file == name)
+}
+
+/// The folder of the model `id` in `models_dir`: `models_dir/id`, or
+/// `models_dir` itself when there is no id.
+fn folder(models_dir: &Path, id: Option<&str>) -> Result<PathBuf, ProfileError> {
+    match id {
+        None => Ok(models_dir.to_owned()),
+        Some(id) if is_plain(id) => Ok(models_dir.join(id)),
+        Some(id) => Err(ProfileError::BadModelId(id.to_owned())),
+    }
+}
+
+/// `models_dir/name`, once `name` is a plain file name and the file exists.
+fn model_file(models_dir: &Path, name: &str) -> Result<PathBuf, ProfileError> {
+    if !is_plain(name) {
         return Err(ProfileError::BadFileName(name.to_owned()));
     }
     let path = models_dir.join(name);
@@ -192,6 +217,8 @@ mod tests {
             base_url: "http://127.0.0.1:8080".into(),
             model: "model.gguf".into(),
             mmproj: Some("mmproj.gguf".into()),
+            model_id: None,
+            mmproj_id: None,
             ctx_size: 32_768,
             local: true,
         }
@@ -254,6 +281,84 @@ mod tests {
         let spec = spec(&profile(), dir.path()).unwrap();
         assert!(!args(&spec).iter().any(|arg| arg.contains("k3y")));
         assert!(!format!("{spec:?}").contains("k3y"));
+    }
+
+    /// Where the installer wrote the model: `<models>/<id>/` (JAR-253).
+    fn installed(dir: &Path, id: &str, files: &[&str]) {
+        std::fs::create_dir_all(dir.join(id)).unwrap();
+        for file in files {
+            std::fs::write(dir.join(id).join(file), b"").unwrap();
+        }
+    }
+
+    #[test]
+    fn reads_the_files_of_a_profile_from_its_models_lock_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        installed(dir.path(), "qwen-4b", &["model.gguf", "mmproj.gguf"]);
+        let mut profile = profile();
+        profile.model_id = Some("qwen-4b".into());
+        let args = args(&spec(&profile, dir.path()).unwrap());
+        let folder = dir.path().join("qwen-4b");
+        assert!(has_pair(
+            &args,
+            "--model",
+            &folder.join("model.gguf").to_string_lossy()
+        ));
+        // The projector is in the model's folder when it has no id of its own.
+        assert!(has_pair(
+            &args,
+            "--mmproj",
+            &folder.join("mmproj.gguf").to_string_lossy()
+        ));
+    }
+
+    #[test]
+    fn reads_the_projector_from_its_own_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        installed(dir.path(), "qwen-4b", &["model.gguf"]);
+        installed(dir.path(), "qwen-4b-vision", &["mmproj.gguf"]);
+        let mut profile = profile();
+        profile.model_id = Some("qwen-4b".into());
+        profile.mmproj_id = Some("qwen-4b-vision".into());
+        let args = args(&spec(&profile, dir.path()).unwrap());
+        let projector = dir.path().join("qwen-4b-vision").join("mmproj.gguf");
+        assert!(has_pair(&args, "--mmproj", &projector.to_string_lossy()));
+    }
+
+    #[test]
+    fn a_profile_with_an_id_does_not_read_the_models_folder_itself() {
+        // The files are there by their bare name (the old place), not in the
+        // id's folder: the model is not installed yet, and the launch says so.
+        let dir = models();
+        let mut profile = profile();
+        profile.model_id = Some("qwen-4b".into());
+        assert_eq!(
+            spec(&profile, dir.path()),
+            Err(ProfileError::MissingFile(
+                dir.path().join("qwen-4b").join("model.gguf")
+            ))
+        );
+    }
+
+    #[test]
+    fn refuses_an_id_that_leaves_the_models_folder() {
+        let dir = models();
+        for id in ["", ".", "..", "../x", "a/b", "a\\b", "c:", "/etc"] {
+            let mut profile = profile();
+            profile.model_id = Some(id.into());
+            assert_eq!(
+                spec(&profile, dir.path()),
+                Err(ProfileError::BadModelId(id.into())),
+                "{id:?}"
+            );
+            let mut profile = self::profile();
+            profile.mmproj_id = Some(id.into());
+            assert_eq!(
+                spec(&profile, dir.path()),
+                Err(ProfileError::BadModelId(id.into())),
+                "{id:?} as a projector"
+            );
+        }
     }
 
     #[test]

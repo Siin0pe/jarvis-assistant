@@ -13,13 +13,24 @@ use crate::error::ModelsError;
 use crate::install::{Installer, Outcome, Timeouts};
 use crate::installed::installed;
 use crate::manifest::Manifest;
+use crate::space::FreeSpace;
 
 /// The models folder, for the models of `manifest` the application needs.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct ModelsFolder {
     manifest: Arc<Manifest>,
     dest: PathBuf,
     timeouts: Timeouts,
+    /// The system's when `None` (JAR-253).
+    free_space: Option<FreeSpace>,
+}
+
+impl std::fmt::Debug for ModelsFolder {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ModelsFolder")
+            .field("dest", &self.dest)
+            .finish_non_exhaustive()
+    }
 }
 
 impl ModelsFolder {
@@ -32,6 +43,7 @@ impl ModelsFolder {
             manifest: Arc::new(manifest),
             dest: dest.into(),
             timeouts: Timeouts::default(),
+            free_space: None,
         }
     }
 
@@ -39,6 +51,16 @@ impl ModelsFolder {
     #[must_use]
     pub fn with_timeouts(self, timeouts: Timeouts) -> Self {
         Self { timeouts, ..self }
+    }
+
+    /// The same, the disk's free space read through `free_space` instead of
+    /// the system (a test with a full disk, JAR-253).
+    #[must_use]
+    pub fn with_free_space(self, free_space: FreeSpace) -> Self {
+        Self {
+            free_space: Some(free_space),
+            ..self
+        }
     }
 }
 
@@ -89,14 +111,21 @@ impl ModelStore for ModelsFolder {
                 return Err(store_error(&ModelsError::UnknownModel(model_id.to_owned())));
             }
         };
-        let (dest, timeouts) = (self.dest.clone(), self.timeouts);
+        let (dest, timeouts, free_space) =
+            (self.dest.clone(), self.timeouts, self.free_space.clone());
         // Opened for this model only: the folder's lock is held while it
         // downloads, never while Jarvis waits, so the `jarvis-models` tool
         // can run between two installs.
-        let installer = tokio::task::spawn_blocking(move || Installer::open_with(dest, timeouts))
-            .await
-            .map_err(|err| join_error(&err))?
-            .map_err(|err| store_error(&err))?;
+        let installer = tokio::task::spawn_blocking(move || {
+            let installer = Installer::open_with(dest, timeouts)?;
+            Ok(match free_space {
+                Some(free_space) => installer.with_free_space(free_space),
+                None => installer,
+            })
+        })
+        .await
+        .map_err(|err| join_error(&err))?
+        .map_err(|err: ModelsError| store_error(&err))?;
         match installer.install_watched(model, progress, &cancel).await {
             Ok(Outcome::Stopped) => Ok(InstallOutcome::Stopped),
             Ok(Outcome::Installed | Outcome::AlreadyPresent) => Ok(InstallOutcome::Installed),

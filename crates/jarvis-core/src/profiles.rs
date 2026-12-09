@@ -10,12 +10,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    CommandError, Event, Lang, ModelError, ModelHealth, ModelProfile, ModelProfileId, ModelServer,
-    NoticeLevel, ProfileStore, SavedProfiles,
+    CommandError, Event, Lang, ModelError, ModelHealth, ModelPart, ModelProfile, ModelProfileId,
+    ModelServer, NoticeLevel, ProfileStore, SavedProfiles,
 };
 use parking_lot::Mutex;
 
 use crate::events::{Delivery, EventBus};
+use crate::model_install::ModelReady;
 use crate::orchestrator::Profiles;
 
 /// Why the profiles cannot be used at start.
@@ -142,6 +143,38 @@ impl ProfileManager {
             }
         });
         Ok(())
+    }
+}
+
+/// The active profile starts its server again when the language model it
+/// names has just been installed (JAR-253, ADR-0071): the server could not
+/// start before (its file was not there), or runs on the file that the
+/// install replaced.
+impl ModelReady for ProfileManager {
+    fn ready(&self, model_id: &str, _part: ModelPart, ready: &[String]) {
+        let profile = self.inner.state.lock().active.clone();
+        let named = [profile.model_id.as_deref(), profile.mmproj_id.as_deref()];
+        if !named.contains(&Some(model_id)) {
+            return;
+        }
+        // A model and its projector installed apart: the start waits for
+        // the second, which it would fail on.
+        if !named
+            .into_iter()
+            .flatten()
+            .all(|id| ready.iter().any(|known| known == id))
+        {
+            return;
+        }
+        let inner = Arc::clone(&self.inner);
+        let restarting = profile.clone();
+        if self
+            .spawn_switch(async move { inner.restart(restarting).await })
+            .is_err()
+        {
+            // A switch is under way: it starts a server itself.
+            tracing::debug!(profile = %profile.name, model = model_id, "no restart: a switch is running");
+        }
     }
 }
 

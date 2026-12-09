@@ -32,6 +32,18 @@ pub struct ModelProfile {
     pub model: String,
     /// Vision projector file, when the model has one (EF-09).
     pub mmproj: Option<String>,
+    /// The `models.lock` id the application installed `model` as: the file
+    /// is read from `<data>/models/<id>/`. `None` reads it from
+    /// `<data>/models/`, where a hand-placed file is (JAR-253, ADR-0071).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub model_id: Option<String>,
+    /// The `models.lock` id of the vision projector, read from
+    /// `<data>/models/<id>/`. `None` reads it from `model_id`'s folder, or
+    /// from `<data>/models/` when that is `None` too.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub mmproj_id: Option<String>,
     /// Context size, in tokens (32 768 for the standard profile).
     pub ctx_size: u32,
     /// Always `true` in lot 1: no online model.

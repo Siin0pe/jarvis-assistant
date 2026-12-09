@@ -32,6 +32,22 @@ pub enum ModelsError {
     /// Another download holds the lock of the destination folder.
     #[error("another download is running in {}", .0.display())]
     Busy(PathBuf),
+    /// The disk has no room for what a model still needs, plus
+    /// `RESERVE`: nothing was downloaded.
+    #[error(
+        "not enough free disk space in {}: {} needed, {} free",
+        .folder.display(),
+        size(*.needed),
+        size(*.available)
+    )]
+    NotEnoughSpace {
+        /// The folder the model goes to.
+        folder: PathBuf,
+        /// Bytes still to write, with the reserve.
+        needed: u64,
+        /// Bytes available on the disk.
+        available: u64,
+    },
     /// The request failed: connection, TLS, or the body was cut.
     #[cfg(feature = "download")]
     #[error("download of {url} failed: {source}")]
@@ -80,6 +96,21 @@ pub enum ModelsError {
         /// What is wrong.
         reason: String,
     },
+}
+
+/// A size for a person: gigabytes with one decimal, megabytes above 1 MiB,
+/// else bytes.
+fn size(bytes: u64) -> String {
+    const MIB: u64 = 1024 * 1024;
+    const GIB: u64 = 1024 * MIB;
+    if bytes >= GIB {
+        let tenths = u128::from(bytes) * 10 / u128::from(GIB);
+        format!("{}.{} GB", tenths / 10, tenths % 10)
+    } else if bytes >= MIB {
+        format!("{} MB", bytes / MIB)
+    } else {
+        format!("{bytes} bytes")
+    }
 }
 
 /// Result of the operations of this crate.

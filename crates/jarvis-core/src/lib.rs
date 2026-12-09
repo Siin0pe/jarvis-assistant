@@ -34,6 +34,7 @@ mod permissions;
 mod plugins;
 mod plugins_tool;
 mod profiles;
+mod selected_models;
 mod sentence;
 mod sessions;
 mod settings_tool;
@@ -54,7 +55,7 @@ pub use jarvis_protocol::WakeSource;
 pub use listen::{ListenController, ListenTimeouts};
 pub use memory::Memory;
 pub use memory_tool::MemoryLink;
-pub use model_install::{ModelInstaller, PROGRESS_TICK};
+pub use model_install::{ModelInstaller, ModelReady, PROGRESS_TICK};
 pub use orchestrator::{
     Cards, Orchestrator, OrchestratorConfig, OrchestratorPorts, Profiles, SpokenAnswer,
     TurnMeasures,
@@ -65,6 +66,7 @@ pub use plugins::{
 };
 pub use plugins_tool::PluginLink;
 pub use profiles::{ProfileError, ProfileManager};
+pub use selected_models::SelectedModels;
 pub use sentence::SentenceSplitter;
 pub use sessions::SessionManager;
 pub use settings_tool::{SettingsLink, ShortcutKeys};
