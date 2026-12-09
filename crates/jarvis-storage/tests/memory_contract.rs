@@ -106,6 +106,36 @@ fn a_renewed_item_takes_the_new_session_and_date() {
 }
 
 #[test]
+fn a_renewed_item_of_a_session_no_longer_kept_loses_its_source() {
+    // The documented branch of `remember`: a session that is not in the
+    // history is left out of the item, the renewal's path included (JAR-245).
+    let mut db = Database::open_in_memory().unwrap();
+    db.save_session(&session("s1")).unwrap();
+    db.remember(&[item(
+        "m1",
+        MemoryKind::Request,
+        "mets du jazz",
+        Some("s1"),
+        1,
+    )])
+    .unwrap();
+    db.delete_session(&SessionId::new("s1")).unwrap();
+
+    db.remember(&[item(
+        "m2",
+        MemoryKind::Request,
+        "mets du jazz",
+        Some("s1"),
+        5,
+    )])
+    .unwrap();
+    assert_eq!(
+        db.list_memory(None, page(10)).unwrap().items,
+        [item("m1", MemoryKind::Request, "mets du jazz", None, 5)]
+    );
+}
+
+#[test]
 fn a_cursor_above_i64_is_refused_when_listing_the_memory() {
     let mut db = Database::open_in_memory().unwrap();
     db.remember(&[item("m1", MemoryKind::Request, "x", None, 1)])

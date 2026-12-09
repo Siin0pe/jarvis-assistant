@@ -7,6 +7,7 @@ use jarvis_protocol::{
 use rusqlite::{OptionalExtension, Transaction, params};
 
 use super::Database;
+use super::preview;
 use super::sql::{from_sql, to_sql};
 use crate::error::Result;
 
@@ -31,16 +32,18 @@ impl Database {
             })
             .unwrap_or_default();
         tx.execute(
-            "INSERT INTO sessions (id, profile, preview, created_at_ms, updated_at_ms)
-             VALUES (?1, ?2, ?3, ?4, ?5)
+            "INSERT INTO sessions (id, profile, preview, preview_folded, created_at_ms, updated_at_ms)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
              ON CONFLICT (id) DO UPDATE SET
                 profile = excluded.profile,
                 preview = excluded.preview,
+                preview_folded = excluded.preview_folded,
                 updated_at_ms = excluded.updated_at_ms",
             params![
                 session.id.as_str(),
                 session.profile.as_str(),
                 preview,
+                preview::folded(&preview),
                 to_sql(session.created_at_ms)?,
                 to_sql(session.updated_at_ms)?,
             ],
@@ -71,8 +74,8 @@ impl Database {
             .take(HISTORY_PREVIEW_CHARS)
             .collect();
         tx.execute(
-            "INSERT INTO sessions (id, profile, preview, created_at_ms, updated_at_ms)
-             VALUES (?1, ?2, ?3, ?4, ?5)
+            "INSERT INTO sessions (id, profile, preview, preview_folded, created_at_ms, updated_at_ms)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
              ON CONFLICT (id) DO UPDATE SET
                 profile = excluded.profile,
                 updated_at_ms = excluded.updated_at_ms",
@@ -80,6 +83,7 @@ impl Database {
                 session.id.as_str(),
                 session.profile.as_str(),
                 preview,
+                preview::folded(&preview),
                 to_sql(session.created_at_ms)?,
                 to_sql(session.updated_at_ms)?,
             ],

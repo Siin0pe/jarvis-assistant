@@ -41,6 +41,24 @@ fn a_skill_that_is_not_utf8_is_an_error() {
     );
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn a_skill_whose_file_name_is_not_utf8_is_an_error() {
+    use std::os::unix::ffi::OsStrExt;
+
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("mails.md"), "write a mail").unwrap();
+    // Latin-1 bytes: a name `OsStr::to_str` cannot read.
+    let name = std::ffi::OsStr::from_bytes(b"caf\xe9.md");
+    fs::write(dir.path().join(name), "préparer un café").unwrap();
+
+    let err = read(dir.path()).unwrap_err();
+    assert!(
+        matches!(&err, StorageError::Io { path, .. } if path.file_name() == Some(name)),
+        "{err}"
+    );
+}
+
 #[test]
 fn a_skill_keeps_its_unicode_name() {
     let dir = tempfile::tempdir().unwrap();

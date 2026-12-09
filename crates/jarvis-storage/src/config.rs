@@ -19,6 +19,8 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::error::{Result, StorageError};
 
+pub(crate) mod edit;
+
 /// Content of `config.toml`. Every key is `camelCase`, as in the protocol
 /// types the file is parsed into ([`CoreSettings`], [`ModelProfile`]).
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]

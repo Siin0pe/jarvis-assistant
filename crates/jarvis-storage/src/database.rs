@@ -12,12 +12,14 @@ mod fixtures;
 mod history;
 mod listing;
 mod memory;
+mod preview;
 mod sql;
 
 use std::path::Path;
+use std::sync::LazyLock;
 
-use rusqlite::Connection;
-use rusqlite_migration::{M, Migrations};
+use rusqlite::{Connection, Transaction};
+use rusqlite_migration::{HookResult, M, Migrations};
 
 use crate::error::Result;
 
@@ -96,7 +98,37 @@ const MIGRATION_LIST: &[M<'static>] = &[
     ),
 ];
 
-const MIGRATIONS: Migrations<'static> = Migrations::from_slice(MIGRATION_LIST);
+/// The migrations, built once: the last one adds the folded preview with a
+/// hook that fills the sessions already stored.
+static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
+    let mut migrations = MIGRATION_LIST.to_vec();
+    // JAR-245: `history.list` searches the preview folded by Rust, since
+    // SQLite's `LIKE` folds ASCII alone. The column is written with the
+    // preview from then on; the hook fills the sessions stored before.
+    migrations.push(M::up_with_hook(
+        "ALTER TABLE sessions ADD COLUMN preview_folded TEXT NOT NULL DEFAULT '';",
+        fill_folded_previews,
+    ));
+    Migrations::new(migrations)
+});
+
+/// The JAR-245 migration's hook: the preview of every session stored before
+/// the folded column takes the form `history.list` searches it in.
+fn fill_folded_previews(tx: &Transaction<'_>) -> HookResult {
+    let rows = {
+        let mut statement = tx.prepare("SELECT id, preview FROM sessions")?;
+        statement
+            .query_map([], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?
+    };
+    let mut update = tx.prepare("UPDATE sessions SET preview_folded = ?2 WHERE id = ?1")?;
+    for (id, preview) in rows {
+        update.execute(rusqlite::params![id, preview::folded(&preview)])?;
+    }
+    Ok(())
+}
 
 /// An open `jarvis.db`.
 ///
@@ -161,8 +193,11 @@ mod tests {
               {"callId":"a","content":[{"type":"text","text":"ok"}],"isError":false,"undo":null},
               {"callId":"b","content":[],"isError":true,"undo":null}],
             "latency":null,"startedAtMs":1,"endedAtMs":2}"#;
-        conn.execute_batch("INSERT INTO sessions VALUES ('s1', 'local', 'x', 1, 2);")
-            .unwrap();
+        conn.execute_batch(
+            "INSERT INTO sessions (id, profile, preview, created_at_ms, updated_at_ms)
+             VALUES ('s1', 'local', 'x', 1, 2);",
+        )
+        .unwrap();
         conn.execute("INSERT INTO turns VALUES ('t1', 's1', 0, 1, ?1)", [old])
             .unwrap();
         MIGRATIONS.to_latest(&mut conn).unwrap();
@@ -181,6 +216,29 @@ mod tests {
             [("a", ToolOutcome::Done), ("b", ToolOutcome::Failed)]
         );
         assert_eq!(turn.tool_results[0].content.len(), 1);
+    }
+
+    #[test]
+    fn a_preview_stored_before_the_folding_migration_is_folded_by_it() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        // The schema before JAR-245.
+        MIGRATIONS.to_version(&mut conn, 4).unwrap();
+        conn.execute(
+            "INSERT INTO sessions (id, profile, preview, created_at_ms, updated_at_ms)
+             VALUES ('s1', 'local', 'MÉTÉO à Lyon', 1, 2)",
+            [],
+        )
+        .unwrap();
+        MIGRATIONS.to_latest(&mut conn).unwrap();
+
+        let folded: String = conn
+            .query_row(
+                "SELECT preview_folded FROM sessions WHERE id = 's1'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(folded, "météo à lyon");
     }
 
     #[test]
