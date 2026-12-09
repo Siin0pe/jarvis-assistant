@@ -250,6 +250,7 @@ async fn popup_close_closes_the_popup_for_every_client() {
         bus.clone(),
         Arc::clone(&s.orchestrator),
         Arc::new(FakeCards::default()),
+        "0.1.0".to_owned(),
     );
     let mut events = bus.subscribe();
     let id = PopupId::new("p1");
