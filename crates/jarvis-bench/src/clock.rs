@@ -275,14 +275,14 @@ impl Clock for SteppedClock {
             if woken {
                 return;
             }
-            if outcome.timed_out() {
-                panic!(
-                    "a worker slept at {deadline:?} on the stepped clock, now at {:?}, but the \
-                     test did not advance it within {:?}: advance it in steps until the thread \
-                     wakes",
-                    inner.now, self.hang_timeout
-                );
-            }
+            assert!(
+                !outcome.timed_out(),
+                "a worker slept at {deadline:?} on the stepped clock, now at {:?}, but the \
+                 test did not advance it within {:?}: advance it in steps until the thread \
+                 wakes",
+                inner.now,
+                self.hang_timeout
+            );
         }
     }
 }
