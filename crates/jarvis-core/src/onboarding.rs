@@ -89,7 +89,7 @@ impl Onboarding {
     /// Where the journey stands now.
     #[must_use]
     pub fn state(&self) -> OnboardingState {
-        Self::state_of(&self.journey.lock())
+        Self::state_of(*self.journey.lock())
     }
 
     /// Whether the language model and its projector are wanted now: the
@@ -193,7 +193,7 @@ impl Onboarding {
         {
             let mut journey = self.journey.lock();
             if journey.open {
-                return Self::state_of(&journey);
+                return Self::state_of(*journey);
             }
             // Held in memory: the file still says `"done"`, so closing Jarvis
             // now does not take the user through it again.
@@ -216,12 +216,12 @@ impl Onboarding {
         let written = tokio::task::spawn_blocking(move || store.save_onboarding(progress)).await;
         match written {
             Ok(Ok(())) => Ok(()),
-            Ok(Err(error)) => Err(self.not_saved(step, &error.to_string())),
-            Err(error) => Err(self.not_saved(step, &error.to_string())),
+            Ok(Err(error)) => Err(Self::not_saved(step, &error.to_string())),
+            Err(error) => Err(Self::not_saved(step, &error.to_string())),
         }
     }
 
-    fn not_saved(&self, step: OnboardingStep, error: &str) -> CommandError {
+    fn not_saved(step: OnboardingStep, error: &str) -> CommandError {
         tracing::error!(%error, "cannot record the first-launch journey");
         CommandError::OnboardingRefused {
             step,
@@ -233,10 +233,11 @@ impl Onboarding {
     /// just become wanted.
     fn after_change(&self, wanted_before: bool) {
         self.publish();
-        if !wanted_before && self.language_model_wanted() {
-            if let Some(host) = self.host.get() {
-                host.language_model_wanted();
-            }
+        if !wanted_before
+            && self.language_model_wanted()
+            && let Some(host) = self.host.get()
+        {
+            host.language_model_wanted();
         }
     }
 
@@ -266,7 +267,7 @@ impl Onboarding {
         }
     }
 
-    fn state_of(journey: &Journey) -> OnboardingState {
+    fn state_of(journey: Journey) -> OnboardingState {
         OnboardingState {
             steps: OnboardingStep::ALL.to_vec(),
             step: journey.step,

@@ -62,7 +62,6 @@ pub mod voice;
 pub mod mock;
 
 pub use autostart::Autostart;
-pub use onboarding::{OnboardingProgress, OnboardingState, OnboardingStep};
 pub use chat::{
     ChatError, ChatEvent, ChatFinish, ChatMessage, ChatRequest, FinishReason, RequestedToolCall,
 };
@@ -91,6 +90,7 @@ pub use notice::{
     Notice, NoticeAction, NoticeLevel, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD,
     PluginNotice, PluginNoticeClear,
 };
+pub use onboarding::{OnboardingProgress, OnboardingState, OnboardingStep};
 pub use permission::{
     AlwaysOffer, Decision, PermissionReason, PermissionRequest, PermissionRule, PermissionSettings,
     PlannedCall, RuleError, ToolPlan, UserDecision, ValidationMode,

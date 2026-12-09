@@ -327,6 +327,9 @@ export function apply(state: HudState, envelope: EventEnvelope): void {
     case "update.state":
       state.update = event.state;
       return;
+    case "onboarding.state":
+      // The journey's screens come with the HUD's onboarding tickets.
+      return;
     case "voice.output":
       state.voiceOutput = event.enabled;
       return;
