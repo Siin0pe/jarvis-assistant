@@ -8,7 +8,9 @@ use super::interface::{
     EventScope, InterfaceSurface, RadialAction, THEME_TOKENS, WIDGET_COMMANDS, event_scope,
 };
 use super::settings::SettingKind;
-use super::{CORE_PLUGIN, ManifestError, PLUGIN_API, PluginManifest, PluginPermission};
+use super::{
+    CORE_PLUGIN, EngineSurface, ManifestError, PLUGIN_API, PluginManifest, PluginPermission,
+};
 use crate::event::EVENT_TYPES;
 
 impl PluginManifest {
@@ -81,39 +83,7 @@ impl PluginManifest {
             return Err(ManifestError::NoSurface(meta.id.to_string()));
         }
         if let Some(engine) = &self.engine {
-            unique("mcp", engine.mcp.iter().map(|m| m.name.as_str()))?;
-            unique("tool", engine.tools.iter().map(|t| t.name.as_str()))?;
-            for server in &engine.mcp {
-                name_check("mcp", &server.name, Dots::Refused)?;
-                name_check("bin", &server.bin, Dots::Refused)?;
-            }
-            for tool in &engine.tools {
-                name_check("tool", &tool.name, Dots::Allowed)?;
-                if let Some(bad) = tool.paths.iter().find(|p| !p.starts_with('/')) {
-                    return Err(ManifestError::BadPointer(bad.clone()));
-                }
-                if let Some(pointer) = &tool.confirm_when
-                    && (tool.confirm.is_none() || !pointer.starts_with('/'))
-                {
-                    return Err(ManifestError::BadPointer(pointer.clone()));
-                }
-                if let Some(pointer) = &tool.always_allow_by
-                    && !pointer.starts_with('/')
-                {
-                    return Err(ManifestError::BadPointer(pointer.clone()));
-                }
-                if tool.read_only && tool.confirm.is_some() {
-                    return Err(ManifestError::ReadOnlyConfirm(tool.name.clone()));
-                }
-                if let Some(summary) = &tool.summary
-                    && !is_template(summary)
-                {
-                    return Err(ManifestError::BadSummary(summary.clone()));
-                }
-            }
-            if let Some(skills) = &engine.skills {
-                relative(skills)?;
-            }
+            validate_engine(engine)?;
         }
         if let Some(front) = &self.front {
             unique("widget", front.widgets.iter().map(|w| w.id.as_str()))?;
@@ -235,6 +205,44 @@ impl PluginManifest {
         }
         Ok(())
     }
+}
+
+/// The servers, the tools' policies and the skills folder.
+fn validate_engine(engine: &EngineSurface) -> Result<(), ManifestError> {
+    unique("mcp", engine.mcp.iter().map(|m| m.name.as_str()))?;
+    unique("tool", engine.tools.iter().map(|t| t.name.as_str()))?;
+    for server in &engine.mcp {
+        name_check("mcp", &server.name, Dots::Refused)?;
+        name_check("bin", &server.bin, Dots::Refused)?;
+    }
+    for tool in &engine.tools {
+        name_check("tool", &tool.name, Dots::Allowed)?;
+        if let Some(bad) = tool.paths.iter().find(|p| !p.starts_with('/')) {
+            return Err(ManifestError::BadPointer(bad.clone()));
+        }
+        if let Some(pointer) = &tool.confirm_when
+            && (tool.confirm.is_none() || !pointer.starts_with('/'))
+        {
+            return Err(ManifestError::BadPointer(pointer.clone()));
+        }
+        if let Some(pointer) = &tool.always_allow_by
+            && !pointer.starts_with('/')
+        {
+            return Err(ManifestError::BadPointer(pointer.clone()));
+        }
+        if tool.read_only && tool.confirm.is_some() {
+            return Err(ManifestError::ReadOnlyConfirm(tool.name.clone()));
+        }
+        if let Some(summary) = &tool.summary
+            && !is_template(summary)
+        {
+            return Err(ManifestError::BadSummary(summary.clone()));
+        }
+    }
+    if let Some(skills) = &engine.skills {
+        relative(skills)?;
+    }
+    Ok(())
 }
 
 /// Text with `{/pointer}` placeholders: braces balanced, never nested,
