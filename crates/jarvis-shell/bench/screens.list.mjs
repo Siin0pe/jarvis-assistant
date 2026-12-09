@@ -57,6 +57,50 @@ export default [
     t: 5000,
     tickets: ["JAR-158"],
   },
+  // The first launch's mockups (JAR-255), before any product code: every
+  // step of the ticket and each error case, in both themes, for review.
+  // Their text and example values sit in `src/lib/demo/onboarding/data.ts`.
+  ...[
+    ["bienvenue", "Étape 1 · Bienvenue"],
+    ["machine", "Étape 2 · La machine"],
+    ["modele", "Étape 3 · Le modèle de langage"],
+    ["langue_voix", "Étape 4 · Langue et voix"],
+    ["micro", "Étape 5 · Micro et mot-clé"],
+    ["telechargement", "Étape 6 · Téléchargement"],
+    ["pret", "Étape 7 · Prêt"],
+    ["erreur_gpu", "Erreur · pas de carte graphique"],
+    ["erreur_vram", "Erreur · trop peu de mémoire vidéo"],
+    ["erreur_micro", "Erreur · pas de micro"],
+    ["erreur_telechargement", "Erreur · téléchargement en échec"],
+  ].flatMap(([step, title]) =>
+    ["dark", "light"].map((theme) => ({
+      name: `onboarding-${step.replaceAll("_", "-")}-${theme}`,
+      title: `Onboarding · ${title} (maquette, thème ${theme === "dark" ? "sombre" : "clair"})`,
+      demo: "onboarding_mockup",
+      query: { step, theme },
+      t: 0,
+      tickets: ["JAR-255"],
+    })),
+  ),
+  // The download's paused state, which the page opens with `&paused`.
+  {
+    name: "onboarding-telechargement-pause",
+    title: "Onboarding · Étape 6 · Téléchargement en pause (maquette, thème sombre)",
+    demo: "onboarding_mockup",
+    query: { step: "telechargement", theme: "dark" },
+    flags: ["paused"],
+    t: 0,
+    tickets: ["JAR-255"],
+  },
+  {
+    name: "onboarding-telechargement-pause-light",
+    title: "Onboarding · Étape 6 · Téléchargement en pause (maquette, thème clair)",
+    demo: "onboarding_mockup",
+    query: { step: "telechargement", theme: "light" },
+    flags: ["paused"],
+    t: 0,
+    tickets: ["JAR-255"],
+  },
   {
     // A trial GIF until the screens exist: the store's state while a whole
     // turn is replayed (the answer arrives word by word).

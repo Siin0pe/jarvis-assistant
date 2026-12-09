@@ -15,6 +15,7 @@ import NavigationDemo from "./NavigationDemo.svelte";
 import MailDemo from "./MailDemo.svelte";
 import OfficeDemo from "./OfficeDemo.svelte";
 import OnboardingDemo from "./OnboardingDemo.svelte";
+import OnboardingMockup from "./OnboardingMockup.svelte";
 import PopupsDemo from "./PopupsDemo.svelte";
 import { popupSamples } from "./popups";
 import OrbDemo from "./orb/OrbDemo.svelte";
@@ -101,6 +102,9 @@ export const demoPages: Partial<Record<string, Component>> = {
   history_delete: HistoryDemo,
   // The first launch's model download, on the demo's install stream (JAR-158).
   onboarding: OnboardingDemo,
+  // The first launch's mockups, a step and a theme at a time (JAR-255), with
+  // `&step=` and `&theme=`; no product code behind them.
+  onboarding_mockup: OnboardingMockup,
   // The start with the computer: the first launch's question, and its switch
   // in « Fonctions » (JAR-189).
   autostart_question: AutostartDemo,

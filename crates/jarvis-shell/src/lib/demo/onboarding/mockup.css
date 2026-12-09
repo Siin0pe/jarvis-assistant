@@ -1,0 +1,332 @@
+/*
+ * The classes the three mockup bodies share (JAR-255). Dev only: the file is
+ * imported by the onboarding mockup page, which no production build loads.
+ * Every name starts with `ob-`, so none can meet a product class.
+ */
+
+.ob-label {
+  font-family: var(--font-condensed);
+  font-size: var(--text-small);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-condensed);
+}
+
+.ob-note {
+  margin: var(--space-12) 0 0;
+  font-size: var(--text-small);
+  line-height: var(--leading-list);
+  color: var(--color-text-muted);
+}
+
+.ob-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-12);
+  margin-top: var(--space-10);
+}
+
+/* The three models for a bigger card: one row, so the step fits one screen. */
+.ob-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.ob-top-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-12) var(--space-20);
+  margin-top: var(--space-18);
+}
+
+.ob-top-row .ob-note {
+  max-width: 520px;
+  margin: 0;
+}
+
+.ob-top-row .ob-file {
+  flex: 0 0 auto;
+  margin-top: 0;
+}
+
+.ob-points {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: var(--space-24);
+  padding: 0;
+  list-style: none;
+}
+
+.ob-points li {
+  padding: var(--space-16);
+  background: var(--color-surface-raised);
+  border: var(--stroke-hairline) solid var(--color-line-faint);
+  border-radius: var(--radius);
+}
+
+.ob-points h2 {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+}
+
+.ob-points p {
+  margin: var(--space-6) 0 0;
+  font-size: var(--text-small);
+  line-height: var(--leading-list);
+  color: var(--color-text-muted);
+}
+
+.ob-found {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-12);
+  margin-top: var(--space-24);
+}
+
+.ob-found > div {
+  flex: 1 1 240px;
+  padding: var(--space-16) var(--space-18);
+  background: var(--color-surface-raised);
+  border: var(--stroke-hairline) solid var(--color-line-faint);
+  border-radius: var(--radius);
+}
+
+.ob-strong {
+  margin: var(--space-6) 0 0;
+  font-size: var(--text-title);
+  font-weight: var(--weight-semibold);
+}
+
+.ob-alert {
+  margin-top: var(--space-24);
+  padding: var(--space-16) var(--space-18);
+  border: var(--stroke-hairline) solid var(--color-danger-line);
+  border-radius: var(--radius);
+  background: var(--color-danger-fill);
+}
+
+.ob-alert-title {
+  margin: 0 0 var(--space-6);
+  font-weight: var(--weight-semibold);
+  color: var(--color-danger);
+}
+
+.ob-alert p:last-child {
+  margin: 0;
+  font-size: var(--text-small);
+}
+
+.ob-list {
+  margin: var(--space-16) 0 0;
+  padding-left: var(--space-20);
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
+
+.ob-list li + li {
+  margin-top: var(--space-6);
+}
+
+.ob-fieldset {
+  margin: var(--space-16) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.ob-fieldset legend {
+  padding: 0;
+}
+
+.ob-recommended {
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+  color: var(--color-accent);
+  white-space: nowrap;
+}
+
+/* « Choisir un fichier GGUF… », drawn as the HUD's outlined button. */
+.ob-file {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  box-sizing: border-box;
+  margin-top: var(--space-20);
+  padding: 0 var(--space-16);
+  border: var(--stroke-hairline) solid var(--color-line-strong);
+  clip-path: var(--clip-chamfer-sm);
+  font-family: var(--font-condensed);
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-button);
+  cursor: pointer;
+}
+
+.ob-file:hover {
+  background: var(--color-accent-fill);
+}
+
+.ob-file:focus-within {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset-chamfer);
+}
+
+.ob-file input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.ob-voice,
+.ob-wake {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-16);
+  margin-top: var(--space-20);
+  padding: var(--space-16) var(--space-18);
+  background: var(--color-surface-raised);
+  border: var(--stroke-hairline) solid var(--color-line-faint);
+  border-radius: var(--radius);
+}
+
+.ob-voice p,
+.ob-wake p {
+  margin: 0;
+}
+
+.ob-voice-name,
+.ob-wake-title {
+  margin-top: var(--space-4) !important;
+  font-size: var(--text-lead);
+  font-weight: var(--weight-semibold);
+}
+
+.ob-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-12);
+  margin-top: var(--space-20);
+}
+
+.ob-meter-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-16);
+  margin-top: var(--space-20);
+}
+
+.ob-meter {
+  display: flex;
+  gap: var(--space-4);
+  margin-top: var(--space-8);
+  padding: var(--space-6);
+  background: var(--color-surface-raised);
+  border: var(--stroke-hairline) solid var(--color-line-faint);
+  border-radius: var(--radius);
+}
+
+.ob-meter span {
+  flex: 1;
+  height: var(--space-14);
+  background: var(--color-line-faint);
+}
+
+.ob-meter .ob-on {
+  background: var(--color-success);
+}
+
+.ob-heard {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  font-size: var(--text-small);
+  font-weight: var(--weight-medium);
+  color: var(--color-success);
+}
+
+.ob-figures {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-16);
+  margin: var(--space-24) 0 0;
+  font-size: var(--text-body);
+}
+
+.ob-rows {
+  margin: var(--space-16) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ob-rows li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-16);
+  padding: var(--space-10) 0;
+  border-top: var(--stroke-hairline) solid var(--color-line-faint);
+  font-size: var(--text-body);
+}
+
+.ob-rows li:last-child {
+  border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
+}
+
+.ob-row-state {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-10);
+}
+
+.ob-download-action {
+  margin-top: var(--space-16);
+}
+
+.ob-shortcuts {
+  margin: var(--space-24) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ob-shortcuts li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-16);
+  padding: var(--space-10) 0;
+  border-top: var(--stroke-hairline) solid var(--color-line-faint);
+}
+
+.ob-shortcuts li:last-child {
+  border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
+}
+
+.ob-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.ob-try {
+  margin-top: var(--space-20);
+  padding: var(--space-16) var(--space-18);
+  background: var(--color-surface-raised);
+  border: var(--stroke-hairline) solid var(--color-line);
+  border-radius: var(--radius);
+}
+
+.ob-try p {
+  margin: 0;
+}
+
+.ob-try-question {
+  margin-top: var(--space-6) !important;
+  font-size: var(--text-lead);
+  color: var(--color-text);
+}
