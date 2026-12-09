@@ -129,7 +129,7 @@ fn run(
         Work::ListOpen => list(office),
         Work::Read(args) => read(office.word.as_ref(), &args.document),
         Work::Edit(args) => edit(office.word.as_ref(), args, cancel),
-        Work::PptxRead(args) => pptx_read(office.powerpoint.as_ref(), args),
+        Work::PptxRead(args) => pptx_read(office.powerpoint.as_ref(), &args),
         Work::PptxEdit(args) => pptx_edit(office.powerpoint.as_ref(), args, cancel),
         Work::XlsxRead(args) => xlsx_read(office.excel.as_ref(), args),
         Work::XlsxWrite(args) => xlsx_write(office.excel.as_ref(), args, cancel),
@@ -201,7 +201,7 @@ fn edit(
 }
 
 /// Reads one `PowerPoint` presentation.
-fn pptx_read(powerpoint: &dyn PowerPoint, args: PptxReadArgs) -> Result<String, OfficeError> {
+fn pptx_read(powerpoint: &dyn PowerPoint, args: &PptxReadArgs) -> Result<String, OfficeError> {
     let selector = Selector::parse(&args.document);
     let slide = args.slide()?;
     let deck = powerpoint.read(&selector, slide)?;
