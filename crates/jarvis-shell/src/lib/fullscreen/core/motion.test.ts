@@ -98,12 +98,11 @@ describe("motion", () => {
 });
 
 describe("pace", () => {
-  it("draws 30 frames a second when the core moves fast, 10 at rest, none when paused", async () => {
+  it("moves in every state but pause, at rest too (JAR-226)", async () => {
     const { MODE_MOTION } = await import("./motion");
-    const { FRAME_MS } = await import("./frames");
-    expect(MODE_MOTION.listening.frameMs).toBe(FRAME_MS);
-    expect(MODE_MOTION.rest.frameMs).toBe(100);
-    expect(MODE_MOTION.paused.frameMs).toBeNull();
+    expect(MODE_MOTION.listening.moves).toBe(true);
+    expect(MODE_MOTION.rest.moves).toBe(true);
+    expect(MODE_MOTION.paused.moves).toBe(false);
   });
 
   it("moves a long gap as one late frame, not as a jump", () => {

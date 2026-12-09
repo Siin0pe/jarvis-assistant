@@ -68,10 +68,11 @@ pub(super) struct Hearing {
     judged_at: Option<u64>,
     /// A barge-in was sent for this utterance.
     barged: bool,
-    /// The wake word fired in the utterance under way, out of a
-    /// conversation: its transcript says whether « Jarvis » was called or
-    /// only spoken of (JAR-95) before `voice.wake` is sent.
-    wake_heard: bool,
+    /// The wake word fired out of a conversation, in speech under way or
+    /// just ended: its transcript says whether « Jarvis » was called or only
+    /// spoken of (JAR-95) before `voice.wake` is sent. Where it fired, in
+    /// samples as the detector's history counts them.
+    woke_at: Option<u64>,
     /// The start of the speech the detector hears, `None` in a silence.
     speech_start: Option<SpeechEvent>,
     /// What the endpointer was last told for the short answers (JAR-98):
@@ -126,7 +127,7 @@ impl Hearing {
             judged_at: None,
             barged: false,
             speech_start: None,
-            wake_heard: false,
+            woke_at: None,
             short_answers: None,
             audio: Vec::new(),
         })
@@ -177,13 +178,14 @@ impl Hearing {
     ) {
         // Every speech start, heard or not: the gate may open, or Jarvis's
         // voice start, in the middle of it.
+        let under_way = self.speech_start;
         for event in read.speech {
             self.speech_start = match event {
                 SpeechEvent::Start { .. } => Some(*event),
                 SpeechEvent::End { .. } => None,
             };
         }
-        if !read.requests && self.sounding.is_none() && !self.wake_heard {
+        if !read.requests && self.sounding.is_none() && self.woke_at.is_none() {
             // Neither a request nor a barge-in can come of it.
             self.drop_utterance();
             return;
@@ -191,7 +193,7 @@ impl Hearing {
         self.short_answers(read.requests);
         let history = detector.history();
         let end = history.received();
-        let replay: [SpeechEvent; 1];
+        let replay;
         let block = if self.feeding {
             Block {
                 samples: read.samples,
@@ -201,27 +203,18 @@ impl Hearing {
             }
         } else {
             // Fed from a speech start, with the audio kept before it.
-            let (from, speech) = if let Some(at) = read
-                .speech
-                .iter()
-                .position(|event| matches!(event, SpeechEvent::Start { .. }))
-                && let SpeechEvent::Start { from, .. } = read.speech[at]
-            {
-                (from, &read.speech[at..])
-            } else if detector.is_speaking()
-                && let Some(start @ SpeechEvent::Start { from, .. }) = self.speech_start
-            {
-                // The gate opened in the middle of speech: « Jarvis, quelle
-                // heure est-il » said in one breath, the wake word heard
-                // before its end. Or Jarvis started speaking over the user.
-                replay = [start];
-                (from, &replay[..])
-            } else {
+            let Some((from, events)) = self.replay(read.speech, under_way, detector.is_speaking())
+            else {
+                // Nothing to read: a wake word with no speech opens nothing
+                // (EF-25).
+                self.drop_utterance();
                 return;
             };
+            replay = events;
             self.audio.clear();
             if let Err(error) = history.read(from.max(history.oldest())..end, &mut self.audio) {
                 tracing::warn!(%error, "utterance no longer in the history");
+                self.drop_utterance();
                 return;
             }
             self.endpointer.reset();
@@ -231,12 +224,11 @@ impl Hearing {
             self.barged = false;
             Block {
                 samples: &self.audio,
-                speech,
+                speech: &replay,
                 end,
                 read_at_ms: read.at_ms,
             }
         };
-        let samples = block.samples.len() as u64;
         match self.endpointer.accept(&block) {
             Ok(Some(event)) => {
                 self.judge_final(event, read.now, read.requests, out);
@@ -249,12 +241,52 @@ impl Hearing {
         if detector.is_speaking() {
             self.quiet = 0;
         } else {
-            self.quiet += samples;
+            // Counted from the speech's end when this block holds it: the
+            // utterance replayed with it is not silence.
+            self.quiet = match read.speech.last() {
+                Some(SpeechEvent::End { at }) => end.saturating_sub(*at),
+                _ => self.quiet + read.samples.len() as u64,
+            };
             // A short take decodes a chunk per block (JAR-126): it may end
             // long after the silence that would end any utterance.
             if self.quiet > self.quiet_limit && !self.endpointer.recovering() {
                 self.drop_utterance();
             }
+        }
+    }
+
+    /// Where the recognizer is first fed from, and the speech events to give
+    /// it with that audio: `block` is what the detector found in the block
+    /// just read, `under_way` the speech going on when it began. `None` when
+    /// there is nothing to read.
+    fn replay(
+        &self,
+        block: &[SpeechEvent],
+        under_way: Option<SpeechEvent>,
+        speaking: bool,
+    ) -> Option<(u64, Vec<SpeechEvent>)> {
+        let first_start = || {
+            let at = block
+                .iter()
+                .position(|event| matches!(event, SpeechEvent::Start { .. }))?;
+            Some(block[at..].to_vec())
+        };
+        // The gate opened in the middle of speech: « Jarvis, quelle heure
+        // est-il » said in one breath, the wake word heard before its end.
+        // Or Jarvis started speaking over the user.
+        let going_on = || {
+            self.speech_start
+                .filter(|_| speaking)
+                .map(|start| vec![start])
+        };
+        let events = self
+            .woke_at
+            .and_then(|at| speech_at(at, under_way, block))
+            .or_else(first_start)
+            .or_else(going_on)?;
+        match events.first() {
+            Some(&SpeechEvent::Start { from, .. }) => Some((from, events)),
+            _ => None,
         }
     }
 
@@ -281,20 +313,18 @@ impl Hearing {
         }
     }
 
-    /// Stops feeding the recognizer and forgets the utterance under way:
-    /// the audio stopped, or nothing can come of it.
-    /// The wake word fired, out of a conversation: the speech it fired in
-    /// is transcribed, and its text read by [`Addressing::read`] when it
-    /// ends; only a call sends `voice.wake` (EF-25). `false` when no speech
-    /// is under way to read: the caller sends `voice.wake` at once.
-    pub(super) fn wake_heard<V: Vad>(&mut self, detector: &SpeechDetector<V>) -> bool {
-        // The start may be in the block just read, which `hear` reads next.
-        self.wake_heard = detector.is_speaking();
-        self.wake_heard
+    /// The wake word fired at `at`, out of a conversation, in the block `hear`
+    /// reads next: the speech it fired in, under way or ended by that block, is
+    /// transcribed, and its text read by [`Addressing::read`] when it ends;
+    /// only a call sends `voice.wake` (EF-25).
+    pub(super) const fn wake_heard(&mut self, at: u64) {
+        self.woke_at = Some(at);
     }
 
+    /// Stops feeding the recognizer and forgets the utterance under way:
+    /// the audio stopped, or nothing can come of it.
     pub(super) fn drop_utterance(&mut self) {
-        self.wake_heard = false;
+        self.woke_at = None;
         if std::mem::take(&mut self.feeding) {
             self.endpointer.reset();
         }
@@ -353,7 +383,7 @@ impl Hearing {
         else {
             return;
         };
-        if std::mem::take(&mut self.wake_heard) && !requests {
+        if self.woke_at.take().is_some() && !requests {
             if self.filter.judge(text, *lang, now) == Heard::Echo {
                 tracing::debug!("the wake word fired on Jarvis's own voice");
             } else {
@@ -405,6 +435,27 @@ impl Hearing {
         tracing::debug!("the user speaks over Jarvis");
         out.push(VoiceEvent::BargeIn);
     }
+}
+
+/// The speech the wake word fired in at `at`, from its start to the end of a
+/// block: `under_way` is the speech going on when the block began, `block`
+/// the starts and ends found in it. Speech that ended before `at` is left
+/// out, and any that follows is kept, as the endpointer joins it. `None` when
+/// the block holds no start to read from: the speech under way goes on.
+fn speech_at(
+    at: u64,
+    under_way: Option<SpeechEvent>,
+    block: &[SpeechEvent],
+) -> Option<Vec<SpeechEvent>> {
+    // A block that begins by ending speech: that speech was under way.
+    let began = under_way.filter(|_| matches!(block.first(), Some(SpeechEvent::End { .. })));
+    let mut events: Vec<SpeechEvent> = began.into_iter().chain(block.iter().copied()).collect();
+    let ended_before = events
+        .iter()
+        .rposition(|event| matches!(event, SpeechEvent::End { at: end } if *end < at))
+        .map_or(0, |index| index + 1);
+    events.drain(..ended_before);
+    matches!(events.first(), Some(SpeechEvent::Start { .. })).then_some(events)
 }
 
 #[cfg(test)]

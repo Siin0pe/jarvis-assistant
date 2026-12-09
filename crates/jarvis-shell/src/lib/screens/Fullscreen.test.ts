@@ -108,7 +108,7 @@ describe("a fresh start (JAR-233)", () => {
     // The help names the shortcuts the shell registered, not an empty list.
     find(root, 'button[aria-label="Aide"]').click();
     flushSync();
-    expect(root.textContent).toContain("Ctrl+Espace pour m'appeler");
+    expect(root.textContent).toContain("Ctrl+Espace M'appeler");
   });
 });
 

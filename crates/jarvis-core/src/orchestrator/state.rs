@@ -26,9 +26,6 @@ pub(super) struct Shared {
     heard: Option<FirstWord>,
     /// The last measures of the turns, for the telemetry (`telemetry.tick`).
     measures: Measures,
-    /// The ids of the voice tests not yet ended (`voice.test`, JAR-171):
-    /// their speech is no exchange, so the listening timers ignore it.
-    pub(super) samples: Samples,
     clock: Arc<dyn Clock>,
     sessions: Arc<SessionManager>,
 }
@@ -69,39 +66,6 @@ struct Measures {
     context: Option<(ModelProfileId, u32)>,
 }
 
-/// The voice tests whose speech has not ended, at most [`Samples::KEPT`]:
-/// a test the voice dropped (a stop before it played) sends no `tts.ended`,
-/// so the oldest id goes when the list is full.
-#[derive(Debug, Default)]
-pub(super) struct Samples(std::collections::VecDeque<TurnId>);
-
-impl Samples {
-    /// Tests remembered at once: more than a user clicks in a row.
-    const KEPT: usize = 8;
-
-    /// A test is spoken under `id`.
-    pub(super) fn add(&mut self, id: TurnId) {
-        if self.0.len() == Self::KEPT {
-            self.0.pop_front();
-        }
-        self.0.push_back(id);
-    }
-
-    /// Whether `id` is a test's.
-    pub(super) fn contains(&self, id: &TurnId) -> bool {
-        self.0.contains(id)
-    }
-
-    /// The test `id` ended: forgotten. Whether it was a test's.
-    pub(super) fn remove(&mut self, id: &TurnId) -> bool {
-        let Some(at) = self.0.iter().position(|known| known == id) else {
-            return false;
-        };
-        self.0.remove(at);
-        true
-    }
-}
-
 /// The first word heard of the current turn (ENF-01).
 #[derive(Debug)]
 struct FirstWord {
@@ -126,7 +90,6 @@ impl Shared {
             model: None,
             heard: None,
             measures: Measures::default(),
-            samples: Samples::default(),
             clock,
             sessions,
         }
@@ -351,19 +314,6 @@ mod tests {
     };
 
     use super::*;
-
-    #[test]
-    fn only_the_last_voice_tests_are_remembered() {
-        let mut samples = Samples::default();
-        for at in 0..=Samples::KEPT {
-            samples.add(TurnId::new(at.to_string()));
-        }
-        assert!(!samples.contains(&TurnId::new("0")), "the oldest went");
-        assert!(samples.contains(&TurnId::new("1")));
-        assert!(samples.remove(&TurnId::new("1")));
-        assert!(!samples.remove(&TurnId::new("1")), "removed once");
-        assert!(!samples.remove(&TurnId::new("never")));
-    }
 
     #[derive(Debug)]
     struct TestClock(AtomicU64);

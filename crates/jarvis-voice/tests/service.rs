@@ -24,7 +24,7 @@ use jarvis_voice::VoiceServiceClient;
 #[path = "support/service.rs"]
 mod fakes;
 
-use fakes::{FakeParts, Start, failed, microphone, next, say, utterance};
+use fakes::{FakeParts, FakeWake, Start, failed, microphone, next, say, utterance};
 
 #[tokio::test]
 async fn a_voice_that_fails_to_start_says_so_and_refuses_to_speak() {
@@ -282,10 +282,11 @@ async fn nothing_is_heard_while_no_conversation_is_active() {
 }
 
 /// At rest, the wake word fires on an utterance that the recognizer says
-/// is `heard`: the events that follow.
-async fn wake_at_rest(heard: &'static str) -> Vec<VoiceEvent> {
+/// is `heard`, firing as `wake` says: the events that follow.
+async fn wake_at_rest(wake: FakeWake, heard: &'static str) -> Vec<VoiceEvent> {
     let mut parts = FakeParts::new(Start::Works, Start::Works);
     parts.heard = heard;
+    parts.wake = wake;
     let sink = Arc::clone(&parts.microphone.sink);
     let voice = VoiceServiceClient::new(Arc::new(parts));
     let mut events = voice.take_events().unwrap();
@@ -303,17 +304,28 @@ async fn wake_at_rest(heard: &'static str) -> Vec<VoiceEvent> {
 
 #[tokio::test]
 async fn a_call_at_rest_wakes_jarvis_with_its_request() {
-    let seen = wake_at_rest("Jarvis, quelle heure est-il ?").await;
-    assert!(
-        matches!(&seen[..], [VoiceEvent::Wake, VoiceEvent::Final { text, .. }] if text.contains("heure")),
-        "{seen:?}"
-    );
+    for wake in [FakeWake::AtStart, FakeWake::AtEnd] {
+        let seen = wake_at_rest(wake, "Jarvis, quelle heure est-il ?").await;
+        assert!(
+            matches!(&seen[..], [VoiceEvent::Wake, VoiceEvent::Final { text, .. }] if text.contains("heure")),
+            "{wake:?}: {seen:?}"
+        );
+    }
 }
 
 #[tokio::test]
 async fn jarvis_spoken_of_at_rest_opens_nothing() {
     // EF-25: the wake word fired, but « Jarvis » was not called.
-    assert_eq!(wake_at_rest("Jarvis a dit qu'il pleuvrait").await, []);
+    let seen = wake_at_rest(FakeWake::AtStart, "Jarvis a dit qu'il pleuvrait").await;
+    assert_eq!(seen, []);
+}
+
+#[tokio::test]
+async fn a_mention_ending_in_the_block_the_wake_word_fires_in_opens_nothing() {
+    // JAR-229: the detector no longer speaks once that block is read, and
+    // the mention opened a turn without being read.
+    let seen = wake_at_rest(FakeWake::AtEnd, "Jarvis a dit qu'il pleuvrait").await;
+    assert_eq!(seen, []);
 }
 
 /// Jarvis says a sentence of 5 s, then `audio` is said over him; returns
