@@ -111,7 +111,7 @@ mod tests {
     use super::*;
 
     fn args(value: Value) -> Map<String, Value> {
-        value.as_object().cloned().expect("an object")
+        serde_json::from_value(value).expect("an object")
     }
 
     #[test]
