@@ -26,6 +26,14 @@ pub struct SystemSelection {
     lock: Mutex<()>,
 }
 
+impl SystemSelection {
+    /// The backend of this system.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+
 impl Selection for SystemSelection {
     fn read(&self, cancel: &CancellationToken) -> Result<String, WritingError> {
         let _locked = self.lock.lock();

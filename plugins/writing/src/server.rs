@@ -65,7 +65,7 @@ impl WritingServer {
     /// Builds the server over the system's backend.
     #[must_use]
     pub fn system() -> Self {
-        Self::new(SystemSelection::default())
+        Self::new(SystemSelection::new())
     }
 
     /// Runs `request`, stopping the work as soon as `cancel` fires: no side

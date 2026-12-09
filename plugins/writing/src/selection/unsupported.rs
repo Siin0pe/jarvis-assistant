@@ -7,8 +7,16 @@ use super::ports::Selection;
 use crate::error::WritingError;
 
 /// The implementation of [`Selection`] on Linux and macOS.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct SystemSelection;
+
+impl SystemSelection {
+    /// The backend of this system.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self
+    }
+}
 
 impl Selection for SystemSelection {
     fn read(&self, _cancel: &CancellationToken) -> Result<String, WritingError> {
