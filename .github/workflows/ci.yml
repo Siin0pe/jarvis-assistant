@@ -370,8 +370,9 @@ jobs:
         if: steps.changes.outputs.tauriBuild == 'true'
         run: npm run tauri build
 
-  # The Linux and macOS jobs are required checks on `main` like the Windows
-  # jobs (ADR-0014, promoted by JAR-50 once green on every run).
+  # The Linux jobs are required checks on `main` like the Windows
+  # jobs (ADR-0014, promoted by JAR-50 once green on every run). macOS is no
+  # longer built nor tested (ADR-0069, JAR-256).
   rust-linux:
     name: Rust (Linux)
     runs-on: ubuntu-latest
@@ -449,79 +450,6 @@ jobs:
         env:
           RUSTDOCFLAGS: "-D warnings"
 
-  rust-macos:
-    name: Rust (macOS)
-    runs-on: macos-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-          fetch-depth: 2
-
-      - name: Install Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version-file: .node-version
-
-      - name: Detect the jobs to run
-        id: changes
-        uses: ./.github/actions/detect
-
-      - name: Install Rust stable
-        if: steps.changes.outputs.rustMacos == 'true'
-        run: |
-          rustup toolchain install stable --profile minimal --component clippy
-          rustup default stable
-          rustc --version
-
-      - name: Cache Rust dependencies
-        if: steps.changes.outputs.rustMacos == 'true'
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-
-      - name: Prepare sherpa-onnx
-        if: steps.changes.outputs.rustMacos == 'true'
-        uses: ./.github/actions/sherpa-onnx
-
-      - name: Run Clippy
-        if: steps.changes.outputs.rustMacos == 'true'
-        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
-
-      - name: Install cargo-nextest
-        if: steps.changes.outputs.rustMacos == 'true'
-        uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2
-        with:
-          tool: cargo-nextest@0.9.152
-
-      - name: Run Rust tests
-        if: steps.changes.outputs.rustMacos == 'true'
-        # Limits and retries: .config/nextest.toml (JAR-56).
-        run: cargo nextest run --workspace --all-features --locked
-
-      - name: Run the voice model tests
-        if: steps.changes.outputs.rustMacos == 'true'
-        # Ignored by default, they load the models of "Prepare sherpa-onnx".
-        # `--workspace` with a filter reuses the build of the previous step.
-        # The speech recognition model tests (`stt_model`, JAR-96, and
-        # `short_words_model`, JAR-98) and the Pocket TTS voices
-        # (`pocket_model`, JAR-128) run on the bench machine only: Nemotron
-        # is 653 MB unpacked per system, the two Pocket models 450 MB, and
-        # the cache holds 8.4 GB of GitHub's 10 GB.
-        run: cargo nextest run --workspace --all-features --locked --run-ignored only -E 'package(jarvis-voice) and not binary(stt_model) and not binary(wake_model) and not binary(short_words_model) and not binary(pocket_model)'
-
-      - name: Run Rust doctests
-        if: steps.changes.outputs.rustMacos == 'true'
-        # nextest does not run doctests.
-        run: cargo test --doc --workspace --all-features --locked
-
-      - name: Build Rust documentation
-        if: steps.changes.outputs.rustMacos == 'true'
-        run: cargo doc --workspace --no-deps --all-features --locked
-        env:
-          RUSTDOCFLAGS: "-D warnings"
-
   tauri-build-linux:
     name: Tauri build (Linux)
     runs-on: ubuntu-latest
@@ -584,64 +512,6 @@ jobs:
           path: target/release/bundle/deb/*.deb
           if-no-files-found: error
 
-  tauri-build-macos:
-    name: Tauri build (macOS)
-    runs-on: macos-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-          fetch-depth: 2
-
-      - name: Install Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: package-lock.json
-
-      - name: Detect the jobs to run
-        id: changes
-        uses: ./.github/actions/detect
-
-      - name: Install Rust stable
-        if: steps.changes.outputs.tauriBuildMacos == 'true'
-        run: |
-          rustup toolchain install stable --profile minimal
-          rustup default stable
-          rustc --version
-
-      - name: Cache Rust dependencies
-        if: steps.changes.outputs.tauriBuildMacos == 'true'
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-
-      - name: Install npm dependencies
-        if: steps.changes.outputs.tauriBuildMacos == 'true'
-        run: npm ci
-
-      # The application links jarvis-voice (JAR-110), whose build script
-      # needs the sherpa-onnx libraries in CI (ADR-0025).
-      - name: Prepare sherpa-onnx
-        if: steps.changes.outputs.tauriBuildMacos == 'true'
-        uses: ./.github/actions/sherpa-onnx
-
-      - name: Build Tauri
-        if: steps.changes.outputs.tauriBuildMacos == 'true'
-        # The configured bundle target is NSIS (Windows only); the macOS
-        # development package is the dmg bundle (tauri CLI --bundles option).
-        run: npm run tauri build -- --bundles dmg
-
-      - name: Upload the development package
-        if: steps.changes.outputs.tauriBuildMacos == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: jarvis-dev-macos
-          path: target/release/bundle/dmg/*.dmg
-          if-no-files-found: error
-
   # Code coverage is informative only (JAR-57): no threshold, never a required
   # check. It shows which lines no test runs, to guide reviews; whether the
   # tests check the right values is the job of mutation testing. It runs on
@@ -649,8 +519,8 @@ jobs:
   # fastest: the few Windows-only modules (`#[cfg(windows)]`) are not measured.
   # It has no Rust cache (JAR-50): its instrumented build shares nothing with
   # the other jobs and its cache took over 600 MB per change of a Cargo
-  # manifest. Without it the job took 179 s, still within the Windows and
-  # macOS Tauri builds of the same run (246 s and 238 s), so no run is longer.
+  # manifest. Without it the job took 179 s, still within the Windows Tauri
+  # build of the same run (246 s), so no run is longer.
   coverage:
     name: Coverage
     runs-on: ubuntu-latest

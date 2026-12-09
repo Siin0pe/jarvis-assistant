@@ -215,7 +215,7 @@ fn migrations_are_valid() {
 
 ## OS-specific code
 
-*Sketch.* Behind a trait describing what the caller needs, with one submodule per system, all three kept compiling ([ADR-0014](decisions/ADR-0014-windows-linux-macos.md)):
+*Sketch.* Behind a trait describing what the caller needs, with one submodule per system; Windows and Linux are checked by CI, macOS is kept portable but no longer checked ([ADR-0014](decisions/ADR-0014-windows-linux-macos.md), [ADR-0069](decisions/ADR-0069-macos-out-of-ci.md)):
 
 ```rust
 // crates/jarvis-core/src/ipc.rs

@@ -10,20 +10,19 @@ export const JOB_KEYS = [
   "msrv",
   "supplyChain",
   "tauriBuild",
-  // Linux and macOS jobs, required checks like the Windows ones (ADR-0014, JAR-50).
+  // Linux jobs, required checks like the Windows ones (ADR-0014, JAR-50);
+  // macOS is no longer built nor tested (ADR-0069, JAR-256).
   "rustLinux",
-  "rustMacos",
   "tauriBuildLinux",
-  "tauriBuildMacos",
   // Code coverage is informative and never blocks a merge (JAR-57).
   "coverage",
 ];
 
-// The Linux and macOS jobs check the same inputs as their Windows
+// The Linux jobs check the same inputs as their Windows
 // counterparts: a rule requests the Windows job, and its mirrors follow.
 const MIRRORS = {
-  rust: ["rustLinux", "rustMacos"],
-  tauriBuild: ["tauriBuildLinux", "tauriBuildMacos"],
+  rust: ["rustLinux"],
+  tauriBuild: ["tauriBuildLinux"],
 };
 
 // A Rust source change compiles in the Rust job, in the MSRV job and in the
