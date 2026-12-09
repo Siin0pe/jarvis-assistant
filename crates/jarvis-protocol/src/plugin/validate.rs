@@ -247,6 +247,8 @@ fn is_template(s: &str) -> bool {
     true
 }
 
+/// The keys the shell can register, and only those (`shortcuts/keys.rs`,
+/// `global-hotkey`'s spellings): a test of the shell compares the two.
 fn is_shortcut(keys: &str) -> bool {
     let parts: Vec<&str> = keys.split('+').collect();
     let Some((key, modifiers)) = parts.split_last() else {
@@ -254,23 +256,27 @@ fn is_shortcut(keys: &str) -> bool {
     };
     let mut seen = Vec::new();
     for modifier in modifiers {
-        if !["Ctrl", "Alt", "Shift", "Win"].contains(modifier) || seen.contains(modifier) {
+        if !["Ctrl", "Alt", "Shift", "Super"].contains(modifier) || seen.contains(modifier) {
             return false;
         }
         seen.push(modifier);
     }
+    // `F1` to `F24`, written without a leading zero.
     let function = key
         .strip_prefix('F')
+        .filter(|n| !n.starts_with('0'))
         .and_then(|n| n.parse::<u8>().ok())
         .is_some_and(|n| (1..=24).contains(&n));
-    let single = key.len() == 1
+    let character = key.len() == 1
         && key
             .chars()
             .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit());
-    // A bare letter would catch normal typing: at least one modifier, and
-    // not Shift alone.
-    let modified = !modifiers.is_empty() && modifiers != ["Shift"];
-    (single || function || *key == "Space") && (modified || function)
+    let has = |modifier: &'static str| seen.contains(&modifier);
+    // A key alone, or with Shift alone, would be taken from what is typed.
+    let modified = has("Ctrl") || has("Alt") || has("Super");
+    // Windows reads Ctrl+Alt on a character key as AltGr.
+    let alt_gr = character && has("Ctrl") && has("Alt") && !has("Super");
+    (character || function || *key == "Space") && modified && !alt_gr
 }
 
 fn is_hex_color(s: &str) -> bool {
@@ -394,7 +400,7 @@ mod tests {
         let result = manifest(
             "",
             "",
-            "[interface]\nshortcuts = [{ id = \"s\", label = \"L\", keys = \"Ctrl+Alt+S\", action = { prompt = \"x\" } }, { id = \"s\", label = \"M\", keys = \"Ctrl+Alt+T\", action = { prompt = \"y\" } }]\n",
+            "[interface]\nshortcuts = [{ id = \"s\", label = \"L\", keys = \"Ctrl+Shift+S\", action = { prompt = \"x\" } }, { id = \"s\", label = \"M\", keys = \"Ctrl+Shift+T\", action = { prompt = \"y\" } }]\n",
         );
         assert!(matches!(
             result,

@@ -50,7 +50,7 @@ radial = [
   { id = "last", label = "Dernière recherche", action = { tool = "search.query" } },
   { id = "panel", label = "Résultats", action = { widget = "results" } },
 ]
-shortcuts = [{ id = "search-selection", label = "Chercher la sélection", keys = "Ctrl+Alt+S", action = { tool = "search.query" } }]
+shortcuts = [{ id = "search-selection", label = "Chercher la sélection", keys = "Ctrl+Shift+S", action = { tool = "search.query" } }]
 
 [[settings]]
 key = "region"
@@ -413,18 +413,31 @@ fn shortcuts_need_a_modifier_and_one_key() {
         "Ctrl+Alt+Enter",
         "Meta+S",
         "Ctrl+F25",
+        // Refused by the shell (JAR-248).
+        "F9",
+        "Shift+F9",
+        "Win+Space",
+        "Ctrl+F01",
+        "Ctrl+Alt+S",
+        "Ctrl+Alt+Shift+1",
     ] {
         assert!(
             matches!(
-                with("keys = \"Ctrl+Alt+S\"", &format!("keys = \"{bad}\"")),
+                with("keys = \"Ctrl+Shift+S\"", &format!("keys = \"{bad}\"")),
                 Err(ManifestError::BadShortcut(_))
             ),
             "{bad}"
         );
     }
-    for good in ["F9", "Win+Space", "Ctrl+Shift+1"] {
+    for good in [
+        "Alt+F9",
+        "Super+Space",
+        "Ctrl+Shift+1",
+        "Ctrl+Alt+F24",
+        "Ctrl+Alt+Super+S",
+    ] {
         assert!(
-            with("keys = \"Ctrl+Alt+S\"", &format!("keys = \"{good}\"")).is_ok(),
+            with("keys = \"Ctrl+Shift+S\"", &format!("keys = \"{good}\"")).is_ok(),
             "{good}"
         );
     }
