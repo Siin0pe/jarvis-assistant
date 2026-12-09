@@ -7,6 +7,7 @@ use std::fs;
 use jarvis_protocol::{OnboardingProgress, OnboardingStep, SettingsStore};
 
 use super::*;
+use crate::StorageError;
 
 fn write(text: &str) -> (tempfile::TempDir, std::path::PathBuf) {
     let temp = tempfile::tempdir().unwrap();
@@ -95,9 +96,16 @@ fn a_value_that_is_not_a_step_nor_done_is_an_error_that_names_the_key() {
     ] {
         let (_temp, path) = write(&format!("onboarding = {bad}\n"));
 
-        let error = Config::load(&path).unwrap_err().to_string();
-
-        assert!(error.contains("onboarding"), "{bad}: {error}");
+        // The log's message never quotes the file (JAR-217); the details the
+        // user reads do, and name the key.
+        let error = Config::load(&path).unwrap_err();
+        let StorageError::TomlRead { details, .. } = error else {
+            panic!("{bad}: {error:?}");
+        };
+        assert!(
+            details.to_string().contains("onboarding"),
+            "{bad}: {details}"
+        );
     }
 }
 

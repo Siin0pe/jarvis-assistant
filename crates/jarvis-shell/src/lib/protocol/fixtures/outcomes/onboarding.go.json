@@ -1,0 +1,17 @@
+{
+  "status": "onboarding",
+  "onboarding": {
+    "steps": [
+      "welcome",
+      "machine",
+      "model",
+      "voice",
+      "microphone",
+      "download",
+      "ready"
+    ],
+    "step": "model",
+    "open": true,
+    "relaunched": false
+  }
+}
