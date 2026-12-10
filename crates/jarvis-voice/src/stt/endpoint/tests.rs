@@ -332,6 +332,13 @@ fn settings_out_of_range_are_refused() {
             max_utterance: Duration::from_millis(800),
             ..settings()
         },
+        // A sum of durations that overflows: an error, never a panic.
+        EndpointSettings {
+            end_silence: Duration::from_secs(u64::MAX / 2),
+            max_utterance: Duration::MAX,
+            detector_start: Duration::from_secs(u64::MAX / 2 + 1),
+            ..settings()
+        },
     ];
     for case in cases {
         let error = Endpointer::new(engine(Vec::new(), 300, 800), &case, Lang::Fr).unwrap_err();

@@ -71,6 +71,7 @@ pub(super) fn library_path(
             "the executable's folder is unknown; set ORT_DYLIB_PATH".to_owned(),
         ));
     };
+    let first = exe_dir.join(onnx_runtime_library());
     let mut searched = Vec::new();
     for dir in std::iter::once(exe_dir).chain(resource_dir) {
         let candidate = dir.join(onnx_runtime_library());
@@ -87,10 +88,7 @@ pub(super) fn library_path(
         .collect::<Vec<_>>()
         .join(", ");
     Err((
-        searched
-            .first()
-            .cloned()
-            .unwrap_or_else(|| PathBuf::from(onnx_runtime_library())),
+        first,
         format!("not found; looked for {looked_in}; set ORT_DYLIB_PATH to the library's path"),
     ))
 }

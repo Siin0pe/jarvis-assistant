@@ -25,7 +25,7 @@ use std::time::Duration;
 use jarvis_protocol::{Lang, VoiceEvent};
 use tracing::debug;
 
-use self::utterance::{Limits, Utterance};
+use self::state::{Limits, Utterance};
 use super::language::LanguageGuess;
 use super::model::TransducerSettings;
 use super::ports::{SttEngine, SttError};
@@ -101,7 +101,7 @@ impl EndpointSettings {
                 })
         };
         Ok(Limits {
-            end_wait: samples(self.end_silence + self.detector_start)?,
+            end_wait: samples(self.end_silence.saturating_add(self.detector_start))?,
             silence_without_text: samples(self.silence_without_text)?,
             max_utterance: samples(self.max_utterance)?,
             detector_silence: samples(self.detector_silence)?,
@@ -484,6 +484,6 @@ fn ms_at(position: u64, block: &Block<'_>) -> u64 {
 
 #[cfg(test)]
 mod short_tests;
+mod state;
 #[cfg(test)]
 mod tests;
-mod utterance;
