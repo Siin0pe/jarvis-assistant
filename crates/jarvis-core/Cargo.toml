@@ -16,6 +16,7 @@ arc-swap.workspace = true
 globset.workspace = true
 scopeguard.workspace = true
 caseless.workspace = true
+soft-canonicalize = { workspace = true, features = ["dunce"] }
 unicode-normalization.workspace = true
 jiff.workspace = true
 parking_lot.workspace = true

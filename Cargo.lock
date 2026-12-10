@@ -2920,6 +2920,7 @@ dependencies = [
  "scopeguard",
  "serde",
  "serde_json",
+ "soft-canonicalize",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",

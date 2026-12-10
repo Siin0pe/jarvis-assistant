@@ -243,8 +243,9 @@ impl Profiles for ProfileManager {
             })??;
         // Recorded before the answer, so a restart reads it back; a failed
         // record adds nothing.
+        // The canonical path the check resolved, never the one typed.
         let store = Arc::clone(&self.inner.store);
-        let written = path.to_owned();
+        let written = profile.model_path.clone().unwrap_or_default();
         let recorded = tokio::task::spawn_blocking(move || store.save_custom_model(&written)).await;
         if !matches!(recorded, Ok(Ok(()))) {
             tracing::error!("cannot record the model the user brought");

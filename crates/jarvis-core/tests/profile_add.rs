@@ -68,6 +68,12 @@ fn text(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
 
+/// The path as the core records it: canonical, so a temporary folder that is
+/// itself a link (macOS's `/var`) reads the same.
+fn canonical(path: &Path) -> String {
+    text(&soft_canonicalize::soft_canonicalize(path).unwrap())
+}
+
 #[tokio::test]
 async fn a_brought_gguf_becomes_the_custom_profile_read_where_it_is() {
     let s = manager();
@@ -77,7 +83,10 @@ async fn a_brought_gguf_becomes_the_custom_profile_read_where_it_is() {
 
     assert_eq!(profile.name.as_str(), CUSTOM_PROFILE);
     assert_eq!(profile.model, "mon-modele.gguf");
-    assert_eq!(profile.model_path.as_deref(), Some(text(&path).as_str()));
+    assert_eq!(
+        profile.model_path.as_deref(),
+        Some(canonical(&path).as_str())
+    );
     assert!(profile.model_id.is_none());
     // The file is where the user left it, not copied.
     assert!(path.is_file());
@@ -91,7 +100,7 @@ async fn a_brought_gguf_becomes_the_custom_profile_read_where_it_is() {
     assert_eq!(names, ["8gb", CUSTOM_PROFILE]);
     assert_eq!(
         s.store.custom_model().as_deref(),
-        Some(text(&path).as_str())
+        Some(canonical(&path).as_str())
     );
 
     // `profile.select` chooses it, as any other profile.
@@ -152,8 +161,8 @@ async fn a_path_that_is_not_absolute_or_not_a_file_is_refused() {
 #[tokio::test]
 async fn bringing_another_file_replaces_the_custom_profile() {
     let s = manager();
-    let first = file(s.dir.path(), "premier.gguf", b"GGUF\x01");
-    let second = file(s.dir.path(), "second.gguf", b"GGUF\x02");
+    let first = file(s.dir.path(), "premier.gguf", b"GGUF\x02\x00\x00\x00");
+    let second = file(s.dir.path(), "second.gguf", b"GGUF\x03\x00\x00\x00");
 
     s.manager.add(&text(&first)).await.unwrap();
     s.manager.add(&text(&second)).await.unwrap();
@@ -168,6 +177,70 @@ async fn bringing_another_file_replaces_the_custom_profile() {
     assert_eq!(custom[0].model, "second.gguf");
     assert_eq!(
         s.store.custom_model().as_deref(),
-        Some(text(&second).as_str())
+        Some(canonical(&second).as_str())
     );
+}
+
+#[tokio::test]
+async fn the_header_decides_not_the_name_or_the_first_letters() {
+    let s = manager();
+    for (name, bytes) in [
+        ("empty.gguf", &b""[..]),
+        ("magic-only.gguf", b"GGUF"),
+        ("truncated.gguf", b"GGUF\x03\x00"),
+        ("version-0.gguf", b"GGUF\x00\x00\x00\x00"),
+        ("version-1.gguf", b"GGUF\x01\x00\x00\x00"),
+        ("version-4.gguf", b"GGUF\x04\x00\x00\x00"),
+        ("lowercase.gguf", b"gguf\x03\x00\x00\x00"),
+        ("big-endian.gguf", b"GGUF\x00\x00\x00\x03"),
+    ] {
+        let path = file(s.dir.path(), name, bytes);
+        let error = s.manager.add(&text(&path)).await.unwrap_err();
+        assert_eq!(
+            error,
+            CommandError::NotAGguf { path: text(&path) },
+            "{name}"
+        );
+    }
+    // A real header under another name is a GGUF all the same.
+    let odd = file(s.dir.path(), "model.bin", b"GGUF\x03\x00\x00\x00rest");
+    assert!(s.manager.add(&text(&odd)).await.is_ok());
+    assert_eq!(
+        s.store.custom_model().as_deref(),
+        Some(canonical(&odd).as_str())
+    );
+}
+
+#[tokio::test]
+async fn the_recorded_path_is_canonical_through_dots_and_links() {
+    let s = manager();
+    let real = file(s.dir.path(), "real.gguf", b"GGUF\x03\x00\x00\x00");
+    let folder = s.dir.path().join("sub");
+    fs::create_dir(&folder).unwrap();
+    let dotted = folder.join("..").join("real.gguf");
+
+    let profile = s.manager.add(&text(&dotted)).await.unwrap();
+
+    assert_eq!(
+        profile.model_path.as_deref(),
+        Some(canonical(&real).as_str())
+    );
+    assert_eq!(profile.model, "real.gguf");
+    assert_eq!(
+        s.store.custom_model().as_deref(),
+        Some(canonical(&real).as_str())
+    );
+
+    #[cfg(unix)]
+    {
+        let link = s.dir.path().join("link.gguf");
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        let profile = s.manager.add(&text(&link)).await.unwrap();
+        // The link's target is what the server will read, never the link.
+        assert_eq!(
+            profile.model_path.as_deref(),
+            Some(canonical(&real).as_str())
+        );
+        assert_eq!(profile.model, "real.gguf");
+    }
 }
