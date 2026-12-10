@@ -142,3 +142,20 @@ test("a violation outside every entry is reported with what to do", () => {
   assert.match(found[0], /^crates\/x\/src\/business\.rs:1: system cfg `windows`/);
   assert.match(found[0], /AGENTS\.md/);
 });
+
+test("target_family and a macos folder are system names too", () => {
+  assert.deepEqual(expressions('#[cfg(target_family = "windows")]\nfn a() {}'), [
+    'target_family = "windows"',
+  ]);
+  assert.deepEqual(scanFile("crates/x/src/priority/macos/qos.rs", "#[cfg(unix)]\nfn a() {}").violations, []);
+  assert.deepEqual(scanFile("crates/x/src/macos.rs", "#[cfg(unix)]\nfn a() {}").violations, []);
+});
+
+test("a system name read from the whole predicate, not only its first word", () => {
+  assert.deepEqual(expressions("#[cfg(all(not(debug_assertions), windows))]\nfn a() {}"), [
+    "all(not(debug_assertions), windows)",
+  ]);
+  assert.deepEqual(expressions("#[cfg_attr(all(not(windows), unix), derive(Clone))]\nstruct S;"), [
+    "all(not(windows), unix), derive(Clone)",
+  ]);
+});
