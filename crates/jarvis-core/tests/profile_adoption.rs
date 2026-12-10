@@ -3,9 +3,8 @@
 //! server that has no file to load, and the default profile chosen without
 //! a change is written once. With the protocol's mock server and store.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
-    clippy::expect_used,
     reason = "test support code outside #[test] functions"
 )]
 

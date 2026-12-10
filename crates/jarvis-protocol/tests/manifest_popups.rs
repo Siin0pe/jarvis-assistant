@@ -1,12 +1,6 @@
 //! `[[front.popups]]` in `jarvis-plugin.toml` (JAR-169): a plugin declares the
 //! surfaces it may show, from the protocol's closed list.
 
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    reason = "test support code outside #[test] functions"
-)]
-
 use jarvis_protocol::{
     EVENT_TYPES, EventScope, ManifestError, PluginManifest, PopupSurfaceKind, event_scope,
 };

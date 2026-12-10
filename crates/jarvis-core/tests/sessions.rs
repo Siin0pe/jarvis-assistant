@@ -3,7 +3,7 @@
 //! conversation and a stop closes it; the engine given the past turns
 //! without copying them. The history read back: `history.rs`.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

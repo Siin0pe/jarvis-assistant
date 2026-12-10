@@ -2,7 +2,7 @@
 //! `history.get` of the open or a recorded session, an unreadable history
 //! refused, and a failed record written before the history is read.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

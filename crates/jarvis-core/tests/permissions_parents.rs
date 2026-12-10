@@ -4,8 +4,7 @@
 //! Jarvis's data folder is refused with no question. The unit tests of
 //! `Folders::place` pass the flag directly; these go through the gate.
 
-#![allow(
-    clippy::unwrap_used,
+#![expect(
     clippy::expect_used,
     reason = "test support code outside #[test] functions"
 )]

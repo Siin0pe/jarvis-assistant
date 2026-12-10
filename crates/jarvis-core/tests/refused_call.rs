@@ -3,7 +3,7 @@
 //! user answered « non » to must be there, marked refused by its result,
 //! though it never started.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

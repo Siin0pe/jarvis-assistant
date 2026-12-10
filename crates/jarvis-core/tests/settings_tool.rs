@@ -4,7 +4,7 @@
 //! the delays the model asks for, and the permissions never, even when a
 //! tool's result asks for it.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

@@ -4,7 +4,7 @@
 //! turn runs, which goes on. `settings.update` takes only a voice the
 //! voice chain lists, installed, for its language.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

@@ -2,8 +2,7 @@
 //! (JAR-197): written by hand in `permissions.toml`, a `deny` rule kept as
 //! it is would forbid nothing, and the user would not know.
 
-#![allow(
-    clippy::unwrap_used,
+#![expect(
     clippy::expect_used,
     reason = "test support code outside #[test] functions"
 )]

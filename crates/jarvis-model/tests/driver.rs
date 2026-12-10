@@ -3,9 +3,8 @@
 //! fake process exits the way the real one does on a machine with no NVIDIA
 //! driver.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
-    clippy::expect_used,
     reason = "test support code outside #[test] functions"
 )]
 

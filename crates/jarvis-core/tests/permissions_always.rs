@@ -2,8 +2,7 @@
 //! text from outside the card offers none, and « always » sent anyway
 //! counts once, as the published decision says.
 
-#![allow(
-    clippy::unwrap_used,
+#![expect(
     clippy::expect_used,
     reason = "test support code outside #[test] functions"
 )]

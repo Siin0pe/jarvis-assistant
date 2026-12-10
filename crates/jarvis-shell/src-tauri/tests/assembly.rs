@@ -4,7 +4,7 @@
 //! required service stops the start with a message that names it; a voice
 //! that fails to start shows in `voice.health` and typing still works.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test code: a failed unwrap is a failed test"

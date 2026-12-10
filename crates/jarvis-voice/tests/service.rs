@@ -5,7 +5,7 @@
 //! recognizer and the core; a voice over Jarvis cuts him, his own echo does
 //! not; the wake word wakes him at rest.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

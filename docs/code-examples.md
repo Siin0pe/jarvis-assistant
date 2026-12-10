@@ -82,14 +82,15 @@ pub fn check_version(peer: Hello) -> Result<(), CommandError> { /* … */ }
 
 ## Silencing a lint
 
-Only with a reason, as an attribute, never a comment (clippy `allow_attributes_without_reason`):
+Only with `#[expect]` and a reason, as an attribute, never a comment and never `#[allow]` (clippy `allow_attributes` and `allow_attributes_without_reason`): an expectation that no longer suppresses anything fails the build (`unfulfilled_lint_expectations`).
 
 ```rust
 // Wrong
 #[allow(clippy::too_many_lines)] // one case per event
+#[allow(clippy::too_many_lines, reason = "one case per event")]
 
 // Right
-#[allow(clippy::too_many_lines, reason = "one case per event")]
+#[expect(clippy::too_many_lines, reason = "one case per event")]
 ```
 
 ## A type that crosses the HUD boundary
@@ -197,13 +198,20 @@ fn from_sql(ms: i64) -> rusqlite::Result<u64> {
 From `crates/jarvis-storage/src/database.rs` ([ADR-0012](decisions/ADR-0012-local-storage.md)):
 
 ```rust
-// The list is its own constant: `Migrations::from_slice(&[M::up(...)])`
+// The plain migrations are a constant list; `Migrations::from_slice(&[M::up(...)])`
 // written inline does not compile as a `const` (E0493).
 const MIGRATION_LIST: &[M<'static>] = &[
     M::up("CREATE TABLE sessions (...) STRICT;"),
     // A released migration is never edited: a change appends a new `M::up`.
 ];
-const MIGRATIONS: Migrations<'static> = Migrations::from_slice(MIGRATION_LIST);
+
+// A migration that runs code (a hook) cannot be in the `const`: the whole
+// list is built once, in a `LazyLock`.
+static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
+    let mut migrations = MIGRATION_LIST.to_vec();
+    migrations.push(M::up_with_hook("ALTER TABLE sessions ADD COLUMN ...;", fill_column));
+    Migrations::new(migrations)
+});
 
 #[test]
 fn migrations_are_valid() {

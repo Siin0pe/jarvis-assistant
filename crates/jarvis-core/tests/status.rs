@@ -2,7 +2,7 @@
 //! that owns it, the states only events carry kept by the bus as it
 //! publishes them, and a notice closed for every client.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

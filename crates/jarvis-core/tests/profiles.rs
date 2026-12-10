@@ -2,7 +2,7 @@
 //! store: start on the saved profile, switch, fall back on failure, keep
 //! the choice across restarts.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

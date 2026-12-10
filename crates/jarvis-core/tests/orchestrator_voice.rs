@@ -3,7 +3,7 @@
 //! (ENF-01) come from `tts.started` / `tts.ended`, and nothing is spoken
 //! once a turn is interrupted.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

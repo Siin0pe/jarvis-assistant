@@ -3,8 +3,7 @@
 //! gate, and a plugin refused whole when one of its skills says nothing.
 //! No file is read: the application reads the `skills/` folder.
 
-#![allow(
-    clippy::unwrap_used,
+#![expect(
     clippy::expect_used,
     reason = "test support code outside #[test] functions"
 )]

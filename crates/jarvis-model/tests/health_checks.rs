@@ -2,9 +2,8 @@
 //! a refused connection, a frozen check, and the names the states get in the
 //! logs.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
-    clippy::expect_used,
     reason = "test support code outside #[test] functions"
 )]
 

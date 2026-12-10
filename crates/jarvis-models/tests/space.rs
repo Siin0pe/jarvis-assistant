@@ -3,12 +3,6 @@
 //! fetched, what an earlier run kept is not asked for again, and a disk
 //! whose space is unknown does not stop an install.
 
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    reason = "tests panic on unexpected errors"
-)]
-
 #[path = "support/file_server.rs"]
 mod file_server;
 #[path = "support/models.rs"]

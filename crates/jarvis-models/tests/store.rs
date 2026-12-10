@@ -4,11 +4,7 @@
 //! lists them as the language and the vision part, and a full disk is
 //! refused with the reason `models.state` shows.
 
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    reason = "tests panic on unexpected errors"
-)]
+#![expect(clippy::unwrap_used, reason = "tests panic on unexpected errors")]
 
 use std::sync::Arc;
 

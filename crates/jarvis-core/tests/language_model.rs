@@ -5,7 +5,7 @@
 //! nothing. With fakes: a store that installs at once, the protocol's mock
 //! server.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

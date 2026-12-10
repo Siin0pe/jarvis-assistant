@@ -3,7 +3,7 @@
 //! exactly as the card showed them; a « oui » to a card that names
 //! untrusted sources is taken on screen only (ADR-0030).
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

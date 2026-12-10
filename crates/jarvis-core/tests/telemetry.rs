@@ -2,7 +2,7 @@
 //! tick every second and the levels only while the HUD is visible, each
 //! value read where it is measured, on tokio's paused clock.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

@@ -3,7 +3,7 @@
 //! word, and a barge-in that ends the turn within 200 ms (§6.2). Every
 //! event of a turn carries its id (ENF-10).
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

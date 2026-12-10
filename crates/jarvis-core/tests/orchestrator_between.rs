@@ -2,7 +2,7 @@
 //! runs its work only when no turn runs, and holds every new turn back until
 //! the work ends.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

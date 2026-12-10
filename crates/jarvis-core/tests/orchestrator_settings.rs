@@ -2,7 +2,7 @@
 //! `settings.update`, `audio.devices` and `theme.select`, and the settings
 //! following `voice.output` and `shortcut.set`.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

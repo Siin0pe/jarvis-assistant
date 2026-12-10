@@ -3,7 +3,7 @@
 //! journey that is over and never comes back, a relaunch, and a store that
 //! fails. With a fake host and the protocol's in-memory settings store.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

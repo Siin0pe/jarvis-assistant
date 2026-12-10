@@ -4,9 +4,8 @@
 //! tested with speech or an exchange 1 ms before its deadline, never at the
 //! very instant (two timers due at once wake in no set order).
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
-    clippy::expect_used,
     reason = "test support code outside #[test] functions"
 )]
 

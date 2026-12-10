@@ -9,7 +9,7 @@
 //! as the fixture `core_journey.json`, its numbers and times made
 //! reproducible: the HUD's fixtures come from Rust, never written by hand.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

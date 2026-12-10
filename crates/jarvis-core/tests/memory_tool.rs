@@ -3,7 +3,7 @@
 //! told in a notice, an over-long text refused, a preference after text from
 //! outside asked on a card, and the preference recalled by the next turn.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

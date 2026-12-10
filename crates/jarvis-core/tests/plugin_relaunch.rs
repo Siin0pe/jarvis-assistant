@@ -2,7 +2,7 @@
 //! answers its notice, `plugins.enable` serves « réactive le plugin Mail »,
 //! and a plugin that fails again right away is not asked about twice.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

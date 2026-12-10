@@ -11,9 +11,8 @@
 //!   interruption mid-answer.
 //! - Anything else gets [`ANSWER`], in two chunks.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
-    clippy::expect_used,
     reason = "test support code: a failed unwrap is a failed test"
 )]
 

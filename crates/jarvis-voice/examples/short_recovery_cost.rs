@@ -32,7 +32,7 @@
 
 // A bench run by hand on the bench machine, as a test is: it panics on a
 // missing model or file rather than handling it.
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::print_stdout,
     clippy::cast_possible_truncation,

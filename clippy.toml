@@ -7,7 +7,7 @@ allow-print-in-tests = true
 doc-valid-idents = ["SQLite", "OpenAI", "CommonMark", "KWallet", "XWayland", "AltGr", "GnuPG", "PipeWire", "AppIndicator", "LangChain", "PowerPoint", ".."]
 
 # AGENTS.md rules the compiler enforces. An exception carries
-# `#[allow(clippy::…, reason = "…")]` where it applies.
+# `#[expect(clippy::…, reason = "…")]` where it applies.
 disallowed-types = [
     { path = "std::sync::Mutex", reason = "parking_lot::Mutex: no poisoning on panic (AGENTS.md, ADR-0018); tokio::sync::Mutex across an await" },
     { path = "std::sync::RwLock", reason = "parking_lot::RwLock: no poisoning on panic (AGENTS.md, ADR-0018)" },

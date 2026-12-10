@@ -2,11 +2,7 @@
 //! unpacked without their top folder, replaced by a new version, refused
 //! with an unsafe entry.
 
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    reason = "tests panic on unexpected errors"
-)]
+#![expect(clippy::unwrap_used, reason = "tests panic on unexpected errors")]
 
 #[path = "support/file_server.rs"]
 mod file_server;

@@ -1,7 +1,7 @@
 //! A manager over the fake launcher, with short timings, and the waits its
 //! tests use. Shared by the supervision test files through `#[path]`.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

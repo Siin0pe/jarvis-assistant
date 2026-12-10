@@ -1,7 +1,7 @@
 //! The plugin host's MCP client (`jarvis-plugins`) against this test plugin,
 //! started as a real child process (JAR-7).
 
-#![allow(
+#![expect(
     clippy::expect_used,
     reason = "test support code outside #[test] functions"
 )]
