@@ -5,8 +5,8 @@
 //! [`ModelServer`]. It gets the profiles read at start and records each
 //! switch through [`ProfileStore`].
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, OnceLock};
 
 use async_trait::async_trait;
 use jarvis_protocol::{
@@ -51,7 +51,16 @@ struct Inner {
     language: Lang,
     state: Mutex<State>,
     switching: AtomicBool,
+    /// The active profile was chosen by the user, or read from
+    /// `config.toml`: its name is written there (JAR-261).
+    chosen: AtomicBool,
+    /// Whether a profile's model files are not installed yet, set at
+    /// assembly (JAR-261): such a profile is adopted, not started.
+    awaiting_install: OnceLock<AwaitingInstall>,
 }
+
+/// Tells whether the model of a profile is not installed yet.
+pub type AwaitingInstall = Arc<dyn Fn(&ModelProfile) -> bool + Send + Sync>;
 
 impl std::fmt::Debug for Inner {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -85,6 +94,7 @@ impl ProfileManager {
         bus: EventBus,
         language: Lang,
     ) -> Result<Self, ProfileError> {
+        let chosen = saved.active.is_some();
         let active = match &saved.active {
             Some(name) => saved
                 .profiles
@@ -105,6 +115,8 @@ impl ProfileManager {
                     active,
                 }),
                 switching: AtomicBool::new(false),
+                chosen: AtomicBool::new(chosen),
+                awaiting_install: OnceLock::new(),
             }),
         })
     }
@@ -118,6 +130,24 @@ impl ProfileManager {
     pub async fn start(&self) -> Result<(), ModelError> {
         let profile = self.inner.state.lock().active.clone();
         self.inner.server.start(&profile).await
+    }
+
+    /// Whether the active profile is written in `config.toml`: read from
+    /// it at start, or chosen since by `profile.select`. The first-launch
+    /// journey does not leave its model step before (JAR-261, ADR-0072).
+    #[must_use]
+    pub fn chosen(&self) -> bool {
+        self.inner.chosen.load(Ordering::Acquire)
+    }
+
+    /// Tells the manager how to know that a profile's model is not
+    /// installed yet. Such a profile is adopted by `profile.select` without
+    /// starting a server that has no file to load: the installer starts it
+    /// when the model is ready ([`ModelReady`]). Set once, at assembly.
+    pub fn awaiting_install(&self, check: AwaitingInstall) {
+        if self.inner.awaiting_install.set(check).is_err() {
+            tracing::warn!("the profiles already know how to tell an install is awaited");
+        }
     }
 
     /// Runs `work` as the one switch in progress; a second one is refused.
@@ -206,6 +236,11 @@ impl Profiles for ProfileManager {
             (state.active.clone(), next)
         };
         if next.name == previous.name {
+            // The default profile, chosen without a change, is still written
+            // once: the first-launch journey needs the choice recorded.
+            if !self.chosen() {
+                self.inner.adopt(next.clone()).await?;
+            }
             // The active profile does nothing, unless its server gave up:
             // then choosing it starts the server again (JAR-202).
             if !matches!(self.inner.server.health().await, ModelHealth::Down { .. }) {
@@ -214,12 +249,43 @@ impl Profiles for ProfileManager {
             let inner = Arc::clone(&self.inner);
             return self.spawn_switch(async move { inner.restart(next).await });
         }
+        if self.inner.awaits_install(&next) {
+            return self.inner.adopt(next).await;
+        }
         let inner = Arc::clone(&self.inner);
         self.spawn_switch(async move { inner.switch(previous, next).await })
     }
 }
 
 impl Inner {
+    /// Whether `profile`'s model is not installed yet.
+    fn awaits_install(&self, profile: &ModelProfile) -> bool {
+        self.awaiting_install
+            .get()
+            .is_some_and(|awaiting| awaiting(profile))
+    }
+
+    /// Makes `profile` the active one and writes it, without starting a
+    /// server: its model is not installed yet, or it already runs. Recorded
+    /// before the answer, so a caller that goes on reads it written.
+    async fn adopt(&self, profile: ModelProfile) -> Result<(), CommandError> {
+        let store = Arc::clone(&self.store);
+        let name = profile.name.clone();
+        let written = tokio::task::spawn_blocking(move || store.save_active(&name)).await;
+        if !matches!(written, Ok(Ok(()))) {
+            tracing::error!(profile = %profile.name, "cannot record the active profile");
+            return Err(CommandError::InvalidArgument {
+                reason: format!("the choice of {} could not be saved", profile.name),
+            });
+        }
+        self.chosen.store(true, Ordering::Release);
+        let name = profile.name.clone();
+        self.state.lock().active = profile;
+        self.bus
+            .publish(None, Event::ProfileChanged { profile: name });
+        Ok(())
+    }
+
     /// Starts the server again on the active profile after `down` (JAR-202):
     /// the way back when there is no other profile to choose. A start that
     /// fails says so with a notice.
@@ -258,6 +324,9 @@ impl Inner {
             Ok(Err(err)) => Some(err.to_string()),
             Err(err) => Some(err.to_string()),
         };
+        if failure.is_none() {
+            self.chosen.store(true, Ordering::Release);
+        }
         if let Some(err) = failure {
             tracing::error!(profile = %next.name, error = %err, "cannot record the active profile");
             self.notify(

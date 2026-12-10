@@ -12,8 +12,9 @@ use jarvis_protocol::{
     TurnStatus, UserDecision, UserInput, ValidationMode, VoiceEvent, check_version,
 };
 use jarvis_protocol::{
-    Appearance, CoreSettings, HudView, Lang, Notice, NoticeId, NoticeLevel, ShortcutAction,
-    ShortcutState, ShortcutStatus, Theme, Undo, UpdateState, VoiceHealth, WakeSource,
+    Appearance, CoreSettings, HudView, Lang, Notice, NoticeId, NoticeLevel, OnboardingState,
+    OnboardingStep, ShortcutAction, ShortcutState, ShortcutStatus, Theme, Undo, UpdateState,
+    VoiceHealth, WakeSource,
 };
 use serde_json::json;
 
@@ -235,6 +236,17 @@ fn events_use_spec_names() {
                 state: UpdateState::Checking,
             },
             "update.state",
+        ),
+        (
+            Event::OnboardingState {
+                state: OnboardingState {
+                    steps: OnboardingStep::ALL.to_vec(),
+                    step: OnboardingStep::Welcome,
+                    open: true,
+                    relaunched: false,
+                },
+            },
+            "onboarding.state",
         ),
         (
             Event::VoiceHealth {

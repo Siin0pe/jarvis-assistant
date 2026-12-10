@@ -96,6 +96,7 @@ pub struct MockSettingsStore {
     settings: Mutex<Option<CoreSettings>>,
     theme: Mutex<Option<Theme>>,
     autostart_asked: Mutex<bool>,
+    onboarding: Mutex<Option<crate::OnboardingProgress>>,
     shortcuts: Mutex<BTreeMap<ShortcutAction, String>>,
     saves: Mutex<u32>,
     fail_save: Mutex<bool>,
@@ -111,6 +112,7 @@ impl MockSettingsStore {
             settings: Mutex::default(),
             theme: Mutex::default(),
             autostart_asked: Mutex::default(),
+            onboarding: Mutex::default(),
             shortcuts: Mutex::default(),
             saves: Mutex::default(),
             fail_save: Mutex::default(),
@@ -155,6 +157,12 @@ impl MockSettingsStore {
     #[must_use]
     pub fn autostart_asked(&self) -> bool {
         *self.autostart_asked.lock()
+    }
+
+    /// The journey's progress as recorded, `None` when none was.
+    #[must_use]
+    pub fn onboarding(&self) -> Option<crate::OnboardingProgress> {
+        *self.onboarding.lock()
     }
 
     /// How many records succeeded.
@@ -207,6 +215,10 @@ impl SettingsStore for MockSettingsStore {
 
     fn save_autostart_asked(&self) -> Result<(), StoreError> {
         self.record(|| *self.autostart_asked.lock() = true)
+    }
+
+    fn save_onboarding(&self, progress: crate::OnboardingProgress) -> Result<(), StoreError> {
+        self.record(|| *self.onboarding.lock() = Some(progress))
     }
 }
 

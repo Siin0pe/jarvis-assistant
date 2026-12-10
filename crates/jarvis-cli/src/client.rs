@@ -233,6 +233,7 @@ where
                 | CommandOutcome::Settings { .. }
                 | CommandOutcome::AudioDevices { .. }
                 | CommandOutcome::Voices { .. }
+                | CommandOutcome::Onboarding { .. }
                 | CommandOutcome::PluginSettings { .. }
                 | CommandOutcome::PermissionSettings { .. }
                 | CommandOutcome::Shortcuts { .. }

@@ -55,6 +55,10 @@ impl Command {
             Self::ModelsPause => "models.pause",
             Self::AutostartGet => "autostart.get",
             Self::AutostartSet { .. } => "autostart.set",
+            Self::OnboardingGet => "onboarding.get",
+            Self::OnboardingGo { .. } => "onboarding.go",
+            Self::OnboardingFinish => "onboarding.finish",
+            Self::OnboardingRestart => "onboarding.restart",
         }
     }
 }

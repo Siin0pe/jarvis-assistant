@@ -1,0 +1,284 @@
+//! The first-launch journey (JAR-255, JAR-261, [ADR-0072]): which step the
+//! user is on, which moves are allowed, and what `config.toml` keeps of it,
+//! one key, `onboarding`. The core decides, the HUD draws what
+//! `onboarding.state` says (ADR-0005).
+//!
+//! The rules the human decided are in [`policy`], one function each.
+//!
+//! [ADR-0072]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0072-onboarding-journey.md
+
+use std::sync::{Arc, OnceLock};
+
+use jarvis_protocol::{
+    Command, CommandError, CommandOutcome, Event, OnboardingProgress, OnboardingState,
+    OnboardingStep, SettingsStore,
+};
+use parking_lot::Mutex;
+
+use crate::events::EventBus;
+
+mod host;
+pub mod policy;
+
+pub use host::{JourneyHost, JourneySelection, LanguageGate, OnboardingHost};
+use policy::Facts;
+
+/// The journey's state in memory, and what the file says.
+#[derive(Debug, Clone, Copy)]
+struct Journey {
+    /// What `config.toml` holds under `onboarding`.
+    stored: Option<OnboardingProgress>,
+    step: OnboardingStep,
+    open: bool,
+    relaunched: bool,
+}
+
+/// The first-launch journey.
+pub struct Onboarding {
+    bus: EventBus,
+    store: Arc<dyn SettingsStore>,
+    host: OnceLock<Arc<dyn OnboardingHost>>,
+    journey: Mutex<Journey>,
+    /// One command at a time: a move is validated, written, then applied.
+    turn: tokio::sync::Mutex<()>,
+}
+
+impl LanguageGate for Onboarding {
+    fn language_model_wanted(&self) -> bool {
+        Self::language_model_wanted(self)
+    }
+}
+
+impl std::fmt::Debug for Onboarding {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Onboarding")
+            .field("journey", &*self.journey.lock())
+            .finish_non_exhaustive()
+    }
+}
+
+impl Onboarding {
+    /// The journey as `config.toml` left it (`stored`, read at start), recording
+    /// each step reached through `store`. Publishes `onboarding.state` at once,
+    /// so `status` and a HUD that connects read it.
+    #[must_use]
+    pub fn new(
+        bus: EventBus,
+        store: Arc<dyn SettingsStore>,
+        stored: Option<OnboardingProgress>,
+    ) -> Self {
+        let (step, open) = policy::initial(stored);
+        let onboarding = Self {
+            bus,
+            store,
+            host: OnceLock::new(),
+            journey: Mutex::new(Journey {
+                stored,
+                step,
+                open,
+                relaunched: false,
+            }),
+            turn: tokio::sync::Mutex::new(()),
+        };
+        onboarding.publish();
+        onboarding
+    }
+
+    /// Gives the journey the machine it judges steps by: set once, at
+    /// assembly.
+    pub fn set_host(&self, host: Arc<dyn OnboardingHost>) {
+        if self.host.set(host).is_err() {
+            tracing::warn!("the journey already has its host");
+        }
+    }
+
+    /// Where the journey stands now.
+    #[must_use]
+    pub fn state(&self) -> OnboardingState {
+        Self::state_of(*self.journey.lock())
+    }
+
+    /// Whether the language model and its projector are wanted now: the
+    /// journey has reached the step that starts them, or is over
+    /// ([`policy::language_model_wanted`]).
+    #[must_use]
+    pub fn language_model_wanted(&self) -> bool {
+        policy::language_model_wanted(self.journey.lock().stored)
+    }
+
+    /// Handles `onboarding.get`, `.go`, `.finish` and `.restart`; gives any
+    /// other command back.
+    ///
+    /// # Errors
+    ///
+    /// The command itself, when it is not the journey's.
+    pub async fn try_handle(&self, command: Command) -> Result<CommandOutcome, Command> {
+        let result = match command {
+            Command::OnboardingGet => Ok(self.state()),
+            Command::OnboardingGo { step } => self.go(step).await,
+            Command::OnboardingFinish => self.finish().await,
+            Command::OnboardingRestart => Ok(self.restart().await),
+            other => return Err(other),
+        };
+        Ok(match result {
+            Ok(onboarding) => CommandOutcome::Onboarding { onboarding },
+            Err(error) => CommandOutcome::Rejected { error },
+        })
+    }
+
+    async fn go(&self, target: OnboardingStep) -> Result<OnboardingState, CommandError> {
+        let _turn = self.turn.lock().await;
+        let facts = self.facts();
+        let now = *self.journey.lock();
+        let refuse = |reason: &str| CommandError::OnboardingRefused {
+            step: target,
+            reason: reason.to_owned(),
+        };
+        if !now.open {
+            return Err(refuse("the journey is not open"));
+        }
+        if target.index() > now.step.index() {
+            if target.index() > now.step.index() + 1 {
+                return Err(refuse("steps cannot be skipped: go to the next one"));
+            }
+            policy::may_leave(now.step, facts).map_err(refuse)?;
+        }
+        // The furthest step reached is the one written: going back does not
+        // forget where the user got to. A relaunch writes nothing.
+        let reached = (!now.relaunched && Self::is_further(now.stored, target))
+            .then_some(OnboardingProgress::Step(target));
+        if let Some(progress) = reached {
+            self.record(progress, target).await?;
+        }
+        let wanted_before = policy::language_model_wanted(now.stored);
+        {
+            let mut journey = self.journey.lock();
+            journey.step = target;
+            if reached.is_some() {
+                journey.stored = reached;
+            }
+        }
+        self.after_change(wanted_before);
+        Ok(self.state())
+    }
+
+    async fn finish(&self) -> Result<OnboardingState, CommandError> {
+        let _turn = self.turn.lock().await;
+        let facts = self.facts();
+        let now = *self.journey.lock();
+        let refuse = |reason: &str| CommandError::OnboardingRefused {
+            step: now.step,
+            reason: reason.to_owned(),
+        };
+        if !now.open {
+            return Err(refuse("the journey is not open"));
+        }
+        if now.relaunched {
+            // Jarvis is already configured: nothing is written.
+            let mut journey = self.journey.lock();
+            journey.open = false;
+            journey.relaunched = false;
+            drop(journey);
+            self.publish();
+            return Ok(self.state());
+        }
+        policy::may_finish(now.step, facts).map_err(refuse)?;
+        self.record(OnboardingProgress::Done, now.step).await?;
+        let wanted_before = policy::language_model_wanted(now.stored);
+        {
+            let mut journey = self.journey.lock();
+            journey.stored = Some(OnboardingProgress::Done);
+            journey.open = false;
+        }
+        self.after_change(wanted_before);
+        Ok(self.state())
+    }
+
+    async fn restart(&self) -> OnboardingState {
+        let _turn = self.turn.lock().await;
+        {
+            let mut journey = self.journey.lock();
+            if journey.open {
+                return Self::state_of(*journey);
+            }
+            // Held in memory: the file still says `"done"`, so closing Jarvis
+            // now does not take the user through it again.
+            journey.open = true;
+            journey.relaunched = true;
+            journey.step = OnboardingStep::Welcome;
+        }
+        self.publish();
+        self.state()
+    }
+
+    /// Writes `progress` before the move is applied; a write that fails
+    /// refuses the move and changes nothing.
+    async fn record(
+        &self,
+        progress: OnboardingProgress,
+        step: OnboardingStep,
+    ) -> Result<(), CommandError> {
+        let store = Arc::clone(&self.store);
+        let written = tokio::task::spawn_blocking(move || store.save_onboarding(progress)).await;
+        match written {
+            Ok(Ok(())) => Ok(()),
+            Ok(Err(error)) => Err(Self::not_saved(step, &error.to_string())),
+            Err(error) => Err(Self::not_saved(step, &error.to_string())),
+        }
+    }
+
+    fn not_saved(step: OnboardingStep, error: &str) -> CommandError {
+        tracing::error!(%error, "cannot record the first-launch journey");
+        CommandError::OnboardingRefused {
+            step,
+            reason: "where the journey stands could not be saved".to_owned(),
+        }
+    }
+
+    /// Publishes the state, and tells the host when the language model has
+    /// just become wanted.
+    fn after_change(&self, wanted_before: bool) {
+        self.publish();
+        if !wanted_before
+            && self.language_model_wanted()
+            && let Some(host) = self.host.get()
+        {
+            host.language_model_wanted();
+        }
+    }
+
+    fn publish(&self) {
+        self.bus.publish(
+            None,
+            Event::OnboardingState {
+                state: self.state(),
+            },
+        );
+    }
+
+    fn facts(&self) -> Facts {
+        let host = self.host.get();
+        Facts {
+            profile_chosen: host.is_some_and(|host| host.profile_chosen()),
+            models_ready: host.is_some_and(|host| host.models_ready()),
+        }
+    }
+
+    /// Whether `target` is further than what `stored` says.
+    fn is_further(stored: Option<OnboardingProgress>, target: OnboardingStep) -> bool {
+        match stored {
+            None => target.index() > OnboardingStep::Welcome.index(),
+            Some(OnboardingProgress::Step(step)) => target.index() > step.index(),
+            Some(OnboardingProgress::Done) => false,
+        }
+    }
+
+    fn state_of(journey: Journey) -> OnboardingState {
+        OnboardingState {
+            steps: OnboardingStep::ALL.to_vec(),
+            step: journey.step,
+            open: journey.open,
+            relaunched: journey.relaunched,
+        }
+    }
+}

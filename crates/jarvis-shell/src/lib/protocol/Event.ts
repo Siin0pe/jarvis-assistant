@@ -8,6 +8,7 @@ import type { ModelInstall } from "./ModelInstall";
 import type { ModelProfileId } from "./ModelProfileId";
 import type { Notice } from "./Notice";
 import type { NoticeId } from "./NoticeId";
+import type { OnboardingState } from "./OnboardingState";
 import type { PermissionRequest } from "./PermissionRequest";
 import type { PlanId } from "./PlanId";
 import type { PluginId } from "./PluginId";
@@ -186,7 +187,11 @@ settings: CoreSettings, } | { "type": "update.state",
 /**
  * Where it stands.
  */
-state: UpdateState, } | { "type": "voice.health", 
+state: UpdateState, } | { "type": "onboarding.state", 
+/**
+ * Where the journey stands.
+ */
+state: OnboardingState, } | { "type": "voice.health", 
 /**
  * The new state.
  */

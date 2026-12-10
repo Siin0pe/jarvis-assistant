@@ -1,0 +1,336 @@
+//! The first-launch journey at the level of its commands (JAR-261,
+//! ADR-0072): a first launch, a launch after a close in the middle, a
+//! journey that is over and never comes back, a relaunch, and a store that
+//! fails. With a fake host and the protocol's in-memory settings store.
+
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "test support code outside #[test] functions"
+)]
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+
+use jarvis_core::{EventBus, Onboarding, OnboardingHost};
+use jarvis_protocol::mock::MockSettingsStore;
+use jarvis_protocol::{
+    Command, CommandError, CommandOutcome, Event, OnboardingProgress, OnboardingState,
+    OnboardingStep as Step,
+};
+use tokio::sync::broadcast;
+
+/// A machine whose answers the test sets.
+#[derive(Default)]
+struct FakeHost {
+    profile_chosen: AtomicBool,
+    models_ready: AtomicBool,
+    downloads: AtomicU32,
+}
+
+impl OnboardingHost for FakeHost {
+    fn profile_chosen(&self) -> bool {
+        self.profile_chosen.load(Ordering::SeqCst)
+    }
+
+    fn models_ready(&self) -> bool {
+        self.models_ready.load(Ordering::SeqCst)
+    }
+
+    fn language_model_wanted(&self) {
+        self.downloads.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
+struct Setup {
+    journey: Onboarding,
+    store: Arc<MockSettingsStore>,
+    host: Arc<FakeHost>,
+    events: broadcast::Receiver<jarvis_protocol::EventEnvelope>,
+}
+
+/// A journey that finds `stored` in `config.toml`.
+fn setup(stored: Option<OnboardingProgress>) -> Setup {
+    let bus = EventBus::new();
+    let events = bus.subscribe();
+    let store = Arc::new(MockSettingsStore::new(true));
+    let journey = Onboarding::new(bus, store.clone(), stored);
+    let host = Arc::new(FakeHost::default());
+    journey.set_host(host.clone());
+    Setup {
+        journey,
+        store,
+        host,
+        events,
+    }
+}
+
+async fn run(journey: &Onboarding, command: Command) -> Result<OnboardingState, CommandError> {
+    match journey.try_handle(command).await.expect("its command") {
+        CommandOutcome::Onboarding { onboarding } => Ok(onboarding),
+        CommandOutcome::Rejected { error } => Err(error),
+        other => panic!("{other:?}"),
+    }
+}
+
+async fn go(journey: &Onboarding, step: Step) -> Result<OnboardingState, CommandError> {
+    run(journey, Command::OnboardingGo { step }).await
+}
+
+/// Walks the journey up to `step`, the model chosen.
+async fn walk_to(s: &Setup, step: Step) {
+    s.host.profile_chosen.store(true, Ordering::SeqCst);
+    for next in Step::ALL.into_iter().skip(1) {
+        go(&s.journey, next).await.unwrap();
+        if next == step {
+            return;
+        }
+    }
+}
+
+fn reason(error: &CommandError) -> (Step, &str) {
+    match error {
+        CommandError::OnboardingRefused { step, reason } => (*step, reason),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn a_first_launch_opens_on_the_welcome_step_and_writes_nothing() {
+    let s = setup(None);
+
+    let state = run(&s.journey, Command::OnboardingGet).await.unwrap();
+
+    assert_eq!(state.step, Step::Welcome);
+    assert!(state.open && !state.relaunched);
+    assert_eq!(state.steps, Step::ALL.to_vec());
+    assert_eq!(s.store.onboarding(), None);
+    assert_eq!(s.store.saves(), 0);
+}
+
+#[tokio::test]
+async fn the_state_is_published_at_the_start_and_at_each_move() {
+    let mut s = setup(None);
+    let first = s.events.recv().await.unwrap().event;
+    assert!(
+        matches!(&first, Event::OnboardingState { state } if state.step == Step::Welcome && state.open),
+        "{first:?}"
+    );
+
+    go(&s.journey, Step::Machine).await.unwrap();
+
+    let moved = s.events.recv().await.unwrap().event;
+    assert!(
+        matches!(&moved, Event::OnboardingState { state } if state.step == Step::Machine),
+        "{moved:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_move_is_recorded_before_it_is_answered() {
+    let s = setup(None);
+
+    go(&s.journey, Step::Machine).await.unwrap();
+
+    assert_eq!(
+        s.store.onboarding(),
+        Some(OnboardingProgress::Step(Step::Machine))
+    );
+}
+
+#[tokio::test]
+async fn the_steps_go_forward_one_at_a_time_and_back_at_any_time() {
+    let s = setup(None);
+    s.host.profile_chosen.store(true, Ordering::SeqCst);
+
+    let jump = go(&s.journey, Step::Model).await.unwrap_err();
+    assert_eq!(reason(&jump).0, Step::Model);
+    assert!(reason(&jump).1.contains("skipped"), "{jump:?}");
+    assert_eq!(s.store.saves(), 0, "a refused move wrote");
+
+    go(&s.journey, Step::Machine).await.unwrap();
+    go(&s.journey, Step::Model).await.unwrap();
+    // Back to any earlier step, even the first.
+    assert_eq!(
+        go(&s.journey, Step::Welcome).await.unwrap().step,
+        Step::Welcome
+    );
+    assert_eq!(
+        go(&s.journey, Step::Machine).await.unwrap().step,
+        Step::Machine
+    );
+}
+
+#[tokio::test]
+async fn going_back_does_not_forget_the_furthest_step_reached() {
+    let s = setup(None);
+    walk_to(&s, Step::Voice).await;
+
+    go(&s.journey, Step::Machine).await.unwrap();
+
+    assert_eq!(
+        s.store.onboarding(),
+        Some(OnboardingProgress::Step(Step::Voice))
+    );
+}
+
+#[tokio::test]
+async fn the_model_step_is_not_left_until_a_profile_is_written() {
+    let s = setup(None);
+    go(&s.journey, Step::Machine).await.unwrap();
+    go(&s.journey, Step::Model).await.unwrap();
+
+    let refused = go(&s.journey, Step::Voice).await.unwrap_err();
+
+    assert_eq!(reason(&refused).0, Step::Voice);
+    assert!(reason(&refused).1.contains("profile"), "{refused:?}");
+    assert_eq!(s.journey.state().step, Step::Model);
+
+    s.host.profile_chosen.store(true, Ordering::SeqCst);
+    assert_eq!(go(&s.journey, Step::Voice).await.unwrap().step, Step::Voice);
+}
+
+#[tokio::test]
+async fn the_language_model_download_starts_once_the_model_step_is_left() {
+    let s = setup(None);
+    s.host.profile_chosen.store(true, Ordering::SeqCst);
+    assert!(!s.journey.language_model_wanted());
+    go(&s.journey, Step::Machine).await.unwrap();
+    go(&s.journey, Step::Model).await.unwrap();
+    assert_eq!(s.host.downloads.load(Ordering::SeqCst), 0);
+    assert!(!s.journey.language_model_wanted());
+
+    go(&s.journey, Step::Voice).await.unwrap();
+
+    assert!(s.journey.language_model_wanted());
+    assert_eq!(s.host.downloads.load(Ordering::SeqCst), 1);
+    // Not again at the next steps, nor after a step back and forth.
+    go(&s.journey, Step::Microphone).await.unwrap();
+    go(&s.journey, Step::Model).await.unwrap();
+    go(&s.journey, Step::Voice).await.unwrap();
+    assert_eq!(s.host.downloads.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn the_microphone_step_may_be_passed_and_the_download_step_may_not() {
+    let s = setup(None);
+    walk_to(&s, Step::Microphone).await;
+
+    go(&s.journey, Step::Download).await.unwrap();
+
+    let refused = go(&s.journey, Step::Ready).await.unwrap_err();
+    assert_eq!(reason(&refused).0, Step::Ready);
+    s.host.models_ready.store(true, Ordering::SeqCst);
+    assert_eq!(go(&s.journey, Step::Ready).await.unwrap().step, Step::Ready);
+}
+
+#[tokio::test]
+async fn the_journey_ends_from_its_last_step_with_the_models_ready_and_writes_done() {
+    let s = setup(None);
+    walk_to(&s, Step::Download).await;
+    s.host.models_ready.store(true, Ordering::SeqCst);
+
+    // Not from a step that is not the last.
+    let early = run(&s.journey, Command::OnboardingFinish)
+        .await
+        .unwrap_err();
+    assert_eq!(reason(&early).0, Step::Download);
+    go(&s.journey, Step::Ready).await.unwrap();
+    s.host.models_ready.store(false, Ordering::SeqCst);
+    // Nor before the models are ready.
+    assert!(run(&s.journey, Command::OnboardingFinish).await.is_err());
+    assert_eq!(
+        s.store.onboarding(),
+        Some(OnboardingProgress::Step(Step::Ready))
+    );
+
+    s.host.models_ready.store(true, Ordering::SeqCst);
+    let done = run(&s.journey, Command::OnboardingFinish).await.unwrap();
+
+    assert!(!done.open);
+    assert_eq!(s.store.onboarding(), Some(OnboardingProgress::Done));
+}
+
+#[tokio::test]
+async fn a_journey_left_in_the_middle_opens_again_where_it_stopped() {
+    let s = setup(None);
+    walk_to(&s, Step::Microphone).await;
+    let written = s.store.onboarding();
+    assert_eq!(written, Some(OnboardingProgress::Step(Step::Microphone)));
+
+    // Jarvis quit, started again: the key is what the next launch reads.
+    let next = setup(written);
+
+    let state = next.journey.state();
+    assert_eq!((state.step, state.open), (Step::Microphone, true));
+    assert!(next.journey.language_model_wanted(), "the download resumes");
+    assert_eq!(next.store.onboarding(), None, "reading wrote nothing");
+}
+
+#[tokio::test]
+async fn a_journey_that_is_over_never_opens_by_itself_nor_accepts_a_move() {
+    let s = setup(Some(OnboardingProgress::Done));
+
+    let state = run(&s.journey, Command::OnboardingGet).await.unwrap();
+
+    assert!(!state.open);
+    assert!(s.journey.language_model_wanted());
+    for command in [
+        Command::OnboardingGo {
+            step: Step::Machine,
+        },
+        Command::OnboardingFinish,
+    ] {
+        let refused = run(&s.journey, command).await.unwrap_err();
+        assert!(reason(&refused).1.contains("not open"), "{refused:?}");
+    }
+    assert_eq!(s.store.saves(), 0);
+}
+
+#[tokio::test]
+async fn a_relaunch_opens_at_the_start_writes_nothing_and_ends_from_any_step() {
+    let s = setup(Some(OnboardingProgress::Done));
+
+    let opened = run(&s.journey, Command::OnboardingRestart).await.unwrap();
+    assert_eq!(
+        (opened.step, opened.open, opened.relaunched),
+        (Step::Welcome, true, true)
+    );
+    go(&s.journey, Step::Machine).await.unwrap();
+    go(&s.journey, Step::Welcome).await.unwrap();
+    // Asked again while open: accepted, ignored.
+    let again = run(&s.journey, Command::OnboardingRestart).await.unwrap();
+    assert_eq!((again.step, again.relaunched), (Step::Welcome, true));
+
+    let ended = run(&s.journey, Command::OnboardingFinish).await.unwrap();
+
+    assert!(!ended.open && !ended.relaunched);
+    assert_eq!(s.store.saves(), 0, "a relaunch is held in memory");
+    assert_eq!(s.store.onboarding(), None);
+    // Closing Jarvis in the middle of a relaunch forgets it: the file still
+    // says done, and the next launch does not take the user through it.
+    assert!(!setup(Some(OnboardingProgress::Done)).journey.state().open);
+}
+
+#[tokio::test]
+async fn a_store_that_fails_refuses_the_move_and_changes_nothing() {
+    let s = setup(None);
+    s.store.fail_save(true);
+
+    let refused = go(&s.journey, Step::Machine).await.unwrap_err();
+
+    assert_eq!(reason(&refused).0, Step::Machine);
+    assert!(reason(&refused).1.contains("saved"), "{refused:?}");
+    assert_eq!(s.journey.state().step, Step::Welcome);
+    s.store.fail_save(false);
+    assert_eq!(
+        go(&s.journey, Step::Machine).await.unwrap().step,
+        Step::Machine
+    );
+}
+
+#[tokio::test]
+async fn a_command_that_is_not_the_journeys_is_given_back() {
+    let s = setup(None);
+    assert!(s.journey.try_handle(Command::Status).await.is_err());
+}

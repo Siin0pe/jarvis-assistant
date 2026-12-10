@@ -44,6 +44,9 @@ pub struct CoreStatus {
     /// Where the update stands; `None` until an update service reports
     /// (JAR-36): no check has run.
     pub update: Option<UpdateState>,
+    /// Where the first-launch journey stands (`onboarding.state`, JAR-261);
+    /// `None` until the core has read where it was left.
+    pub onboarding: Option<crate::OnboardingState>,
     /// The version of Jarvis that runs, `x.y.z` (JAR-159): the updater's
     /// `current_version`, so the HUD shows it without asking Tauri.
     pub version: String,

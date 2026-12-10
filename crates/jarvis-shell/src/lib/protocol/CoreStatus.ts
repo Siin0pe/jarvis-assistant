@@ -5,6 +5,7 @@ import type { ModelHealth } from "./ModelHealth";
 import type { ModelInstall } from "./ModelInstall";
 import type { ModelProfileId } from "./ModelProfileId";
 import type { Notice } from "./Notice";
+import type { OnboardingState } from "./OnboardingState";
 import type { PermissionRequest } from "./PermissionRequest";
 import type { SessionId } from "./SessionId";
 import type { ShortcutStatus } from "./ShortcutStatus";
@@ -64,6 +65,11 @@ voice: VoiceHealth | null,
  * (JAR-36): no check has run.
  */
 update: UpdateState | null, 
+/**
+ * Where the first-launch journey stands (`onboarding.state`, JAR-261);
+ * `None` until the core has read where it was left.
+ */
+onboarding: OnboardingState | null, 
 /**
  * The version of Jarvis that runs, `x.y.z` (JAR-159): the updater's
  * `current_version`, so the HUD shows it without asking Tauri.

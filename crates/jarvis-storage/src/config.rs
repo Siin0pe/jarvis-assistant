@@ -12,7 +12,8 @@ use std::path::Path;
 use tempfile::NamedTempFile;
 
 use jarvis_protocol::{
-    CoreSettings, ModelProfile, ModelProfileId, PermissionSettings, PluginId, SavedProfiles, Theme,
+    CoreSettings, ModelProfile, ModelProfileId, OnboardingProgress, PermissionSettings, PluginId,
+    SavedProfiles, Theme,
 };
 use serde::de::DeserializeOwned;
 use serde::de::Error as _;
@@ -46,6 +47,9 @@ pub struct Config {
     /// does, which the system alone says.
     #[serde(default)]
     pub autostart_asked: bool,
+    /// Where the first-launch journey stands (JAR-261, ADR-0072).
+    #[serde(default)]
+    pub onboarding: Option<OnboardingProgress>,
     /// The plugins the user turned on or off (`plugin.enable`,
     /// `plugin.disable`, EF-10), by id; one left out takes its manifest's
     /// `defaultEnabled`.
@@ -237,6 +241,7 @@ mod tests {
             profiles: vec![profile()],
             theme: Theme::default(),
             autostart_asked: false,
+            onboarding: None,
             plugins: std::collections::BTreeMap::new(),
         };
         assert_eq!(
@@ -272,6 +277,7 @@ mod tests {
                 appearance: Appearance::Light,
             },
             autostart_asked: true,
+            onboarding: None,
             plugins: std::collections::BTreeMap::new(),
         };
         config.save(&path).unwrap();

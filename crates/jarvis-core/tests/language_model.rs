@@ -231,7 +231,7 @@ async fn only_the_models_of_the_selected_profile_are_listed() {
     ]));
     let chosen = profile("8gb", Some("fake-language-8gb"), Some("fake-vision-8gb"));
 
-    let listed = SelectedModels::new(store.clone(), &chosen)
+    let listed = SelectedModels::new(store.clone(), Arc::new(chosen))
         .needed()
         .await
         .unwrap();
@@ -255,11 +255,72 @@ async fn a_profile_with_no_id_lists_no_language_model() {
         needed("fake-voice", ModelPart::Voice, false),
     ]));
 
-    let listed = SelectedModels::new(store, &profile("by-hand", None, None))
+    let listed = SelectedModels::new(store, Arc::new(profile("by-hand", None, None)))
         .needed()
         .await
         .unwrap();
 
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0].model_id, "fake-voice");
+}
+
+/// A selection the test turns on, as the journey does by leaving its model
+/// step (JAR-261).
+struct Switch(std::sync::atomic::AtomicBool, ModelProfile);
+
+impl jarvis_core::LanguageSelection for Switch {
+    fn wanted(&self) -> std::collections::HashSet<String> {
+        if self.0.load(std::sync::atomic::Ordering::SeqCst) {
+            jarvis_core::LanguageSelection::wanted(&self.1)
+        } else {
+            std::collections::HashSet::new()
+        }
+    }
+}
+
+#[tokio::test]
+async fn the_language_model_waits_for_the_selection_then_installs_and_starts_the_server() {
+    let chosen = profile("standard", Some("fake-language"), None);
+    let switch = Arc::new(Switch(
+        std::sync::atomic::AtomicBool::new(false),
+        chosen.clone(),
+    ));
+    let server = Arc::new(MockModelServer::default());
+    let store = Arc::new(MockProfileStore::new(vec![chosen], None));
+    let manager = Arc::new(
+        ProfileManager::new(
+            server.clone(),
+            store.clone(),
+            store.saved(),
+            EventBus::new(),
+            Lang::Fr,
+        )
+        .unwrap(),
+    );
+    let all = Arc::new(InstantStore(vec![
+        needed("fake-voice", ModelPart::Voice, false),
+        needed("fake-language", ModelPart::Language, false),
+    ]));
+    let installer = ModelInstaller::new(
+        EventBus::new(),
+        Arc::new(SelectedModels::new(all, switch.clone())),
+    );
+    installer.on_ready(manager as Arc<dyn ModelReady>);
+
+    // Not wanted yet: only the voice installs, the run ends ready.
+    installed(&installer).await;
+    assert_eq!(installer.state().items.len(), 1);
+    assert_eq!(starts(&server, 1).await, Vec::<String>::new());
+
+    // The journey leaves its model step: the installer reads again.
+    switch.0.store(true, std::sync::atomic::Ordering::SeqCst);
+    installer.recheck().await;
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while installer.state().items.len() < 2 || installer.state().phase != InstallPhase::Ready {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("the language model was not installed");
+    assert_eq!(starts(&server, 1).await, ["standard"]);
 }

@@ -19,6 +19,7 @@
       "state": "ready"
     },
     "update": null,
+    "onboarding": null,
     "version": "0.1.0",
     "notices": [],
     "speaking": false,

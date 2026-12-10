@@ -18,7 +18,7 @@ use std::sync::{Arc, OnceLock};
 
 use jarvis_protocol::{
     Command, CommandOutcome, Event, InstallOutcome, InstallPhase, InstallProgress, ModelInstall,
-    ModelItem, ModelItemStatus, ModelPart, ModelStore, NeededModel,
+    ModelItem, ModelItemStatus, ModelStore, NeededModel,
 };
 use parking_lot::Mutex;
 use tokio::task::JoinHandle;
@@ -28,23 +28,16 @@ use tokio_util::sync::{CancellationToken, DropGuard};
 use crate::events::EventBus;
 use crate::telemetry::TELEMETRY_TICK;
 
+mod ready;
+
+pub use ready::ModelReady;
+use ready::language_ready;
+
 /// Time between two progress reports of a download: the telemetry's tick
 /// (spec §6.7, 1 s), so a lagging HUD finds at most one report a second in
 /// the bus's 1,024 events. A model that starts, ends or fails is reported
 /// at once. Proposed (JAR-37).
 pub const PROGRESS_TICK: std::time::Duration = TELEMETRY_TICK;
-
-/// What the installer tells when a language model or a vision projector it
-/// installed is ready (JAR-253): the profile that names it starts its
-/// server again. The core's `ProfileManager` is the one; a test gives a
-/// fake.
-pub trait ModelReady: Send + Sync {
-    /// The model `model_id`, of `part` (language or vision), went from
-    /// downloading to ready; `ready` holds the ids of every language and
-    /// vision model that is ready now, that one included. Called outside
-    /// the installer's lock, inside the async runtime.
-    fn ready(&self, model_id: &str, part: ModelPart, ready: &[String]);
-}
 
 /// Installs the models Jarvis needs and reports it on the bus.
 pub struct ModelInstaller {
@@ -123,6 +116,27 @@ impl ModelInstaller {
     /// (`running`), or reports every model `ready`. Returns once the run is
     /// started, not ended.
     pub async fn start(&self) {
+        self.download().await;
+    }
+
+    /// Reads what is installed again, then downloads what is missing: the
+    /// models wanted changed (the journey's model step was left, or the
+    /// profile changed, JAR-261). Waits for a run under way to end first.
+    pub async fn recheck(&self) {
+        {
+            let mut run = self.run.lock().await;
+            if let Some(last) = run.take() {
+                finish(last.task).await;
+            }
+        }
+        {
+            let mut state = self.shared.state.lock();
+            if state.running.is_some() {
+                return;
+            }
+            state.install.items.clear();
+            state.install.phase = InstallPhase::Checking;
+        }
         self.download().await;
     }
 
@@ -398,20 +412,6 @@ impl Shared {
             hook.ready(&model_id, part, &ready);
         }
     }
-}
-
-/// Item `n`'s id and part, and the ids of every language and vision model
-/// that is ready, when `n` is one of those; else `None`.
-fn language_ready(install: &ModelInstall, n: usize) -> Option<(String, ModelPart, Vec<String>)> {
-    let of_language = |part: ModelPart| matches!(part, ModelPart::Language | ModelPart::Vision);
-    let item = install.items.get(n).filter(|item| of_language(item.part))?;
-    let ready = install
-        .items
-        .iter()
-        .filter(|item| of_language(item.part) && item.status == ModelItemStatus::Ready)
-        .map(|item| item.model_id.clone())
-        .collect();
-    Some((item.model_id.clone(), item.part, ready))
 }
 
 /// What the store last reported of the model being installed; `None`

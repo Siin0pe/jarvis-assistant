@@ -114,6 +114,15 @@ pub enum CommandError {
     /// cannot be read or changed. The log says why.
     #[error("the system's start entry cannot be read or changed")]
     AutostartFailed,
+    /// `onboarding.go` or `onboarding.finish`: the journey cannot do it
+    /// now. Nothing changed.
+    #[error("the first-launch journey refuses {step}: {reason}")]
+    OnboardingRefused {
+        /// The step asked for, or the one being left for `onboarding.finish`.
+        step: crate::OnboardingStep,
+        /// Why, for the user.
+        reason: String,
+    },
     /// The voice cannot do it: not started, no voice for the language, or
     /// its models cannot be read (`voice.list`, `voice.test`).
     #[error("the voice cannot do it: {reason}")]
@@ -165,6 +174,7 @@ impl CommandError {
             Self::ShortcutInUse { .. } => "shortcut_in_use",
             Self::ShortcutsUnavailable => "shortcuts_unavailable",
             Self::AutostartFailed => "autostart_failed",
+            Self::OnboardingRefused { .. } => "onboarding_refused",
             Self::VoiceUnavailable { .. } => "voice_unavailable",
             Self::ModelUnavailable => "model_unavailable",
             Self::Unavailable { .. } => "unavailable",
@@ -219,6 +229,10 @@ mod tests {
             },
             CommandError::ShortcutsUnavailable,
             CommandError::AutostartFailed,
+            CommandError::OnboardingRefused {
+                step: crate::OnboardingStep::Model,
+                reason: String::new(),
+            },
             CommandError::VoiceUnavailable {
                 reason: String::new(),
             },

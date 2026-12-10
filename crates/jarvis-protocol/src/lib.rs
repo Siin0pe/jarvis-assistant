@@ -42,6 +42,7 @@ pub mod memory;
 pub mod model;
 pub mod model_install;
 pub mod notice;
+pub mod onboarding;
 pub mod permission;
 pub mod pipe;
 pub mod plugin;
@@ -89,6 +90,7 @@ pub use notice::{
     Notice, NoticeAction, NoticeLevel, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD,
     PluginNotice, PluginNoticeClear,
 };
+pub use onboarding::{OnboardingProgress, OnboardingState, OnboardingStep};
 pub use permission::{
     AlwaysOffer, Decision, PermissionReason, PermissionRequest, PermissionRule, PermissionSettings,
     PlannedCall, RuleError, ToolPlan, UserDecision, ValidationMode,
@@ -133,4 +135,4 @@ pub use voice::{
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 33;
+pub const PROTOCOL_VERSION: u32 = 34;

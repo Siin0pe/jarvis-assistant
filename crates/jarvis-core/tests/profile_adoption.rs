@@ -1,0 +1,143 @@
+//! A profile chosen before its model is installed (JAR-261, ADR-0072): the
+//! first-launch journey records the choice at once, without starting a
+//! server that has no file to load, and the default profile chosen without
+//! a change is written once. With the protocol's mock server and store.
+
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "test support code outside #[test] functions"
+)]
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use jarvis_core::{EventBus, ProfileManager, Profiles};
+use jarvis_protocol::mock::{MockModelServer, MockProfileStore};
+use jarvis_protocol::{Lang, ModelHealth, ModelProfile, ModelProfileId, ProfileKind};
+
+fn profile(name: &str) -> ModelProfile {
+    ModelProfile {
+        name: ModelProfileId::new(name),
+        kind: ProfileKind::Light,
+        base_url: "http://127.0.0.1:8080".into(),
+        model: format!("{name}.gguf"),
+        mmproj: None,
+        model_id: Some(format!("fake-{name}")),
+        mmproj_id: None,
+        ctx_size: 32_768,
+        local: true,
+    }
+}
+
+struct Setup {
+    manager: ProfileManager,
+    server: Arc<MockModelServer>,
+    store: Arc<MockProfileStore>,
+}
+
+/// `4gb` and `8gb`, none chosen in the file, the installed state read from
+/// `installed`.
+fn setup(active: Option<&str>, installed: Arc<AtomicBool>) -> Setup {
+    let server = Arc::new(MockModelServer::default());
+    let store = Arc::new(MockProfileStore::new(
+        vec![profile("8gb"), profile("4gb")],
+        active.map(ModelProfileId::new),
+    ));
+    let manager = ProfileManager::new(
+        server.clone(),
+        store.clone(),
+        store.saved(),
+        EventBus::new(),
+        Lang::En,
+    )
+    .unwrap();
+    manager.awaiting_install(Arc::new(move |_| !installed.load(Ordering::SeqCst)));
+    Setup {
+        manager,
+        server,
+        store,
+    }
+}
+
+#[tokio::test]
+async fn a_profile_whose_model_is_not_installed_is_adopted_and_written_without_a_start() {
+    let s = setup(None, Arc::new(AtomicBool::new(false)));
+    assert!(!s.manager.chosen());
+
+    s.manager.select(&ModelProfileId::new("4gb")).await.unwrap();
+
+    assert_eq!(s.store.active(), Some(ModelProfileId::new("4gb")));
+    assert!(s.manager.chosen());
+    assert_eq!(s.manager.active().name.as_str(), "4gb");
+    assert_eq!(
+        s.server.starts(),
+        Vec::<ModelProfileId>::new(),
+        "a server started with no file"
+    );
+}
+
+#[tokio::test]
+async fn the_default_profile_chosen_without_a_change_is_written_once() {
+    let s = setup(None, Arc::new(AtomicBool::new(false)));
+
+    s.manager.select(&ModelProfileId::new("8gb")).await.unwrap();
+
+    assert_eq!(s.store.active(), Some(ModelProfileId::new("8gb")));
+    assert!(s.manager.chosen());
+    assert_eq!(s.server.starts(), Vec::<ModelProfileId>::new());
+}
+
+#[tokio::test]
+async fn a_profile_read_from_the_file_is_already_chosen() {
+    let s = setup(Some("4gb"), Arc::new(AtomicBool::new(false)));
+    assert!(s.manager.chosen());
+}
+
+#[tokio::test]
+async fn a_failed_record_refuses_the_choice_and_leaves_it_unchosen() {
+    let s = setup(None, Arc::new(AtomicBool::new(false)));
+    s.store.fail_save(true);
+
+    let refused = s.manager.select(&ModelProfileId::new("4gb")).await;
+
+    assert!(refused.is_err());
+    assert!(!s.manager.chosen());
+    assert_eq!(s.manager.active().name.as_str(), "8gb");
+}
+
+#[tokio::test]
+async fn a_profile_whose_model_is_installed_still_switches_by_starting_its_server() {
+    let s = setup(Some("8gb"), Arc::new(AtomicBool::new(true)));
+
+    s.manager.select(&ModelProfileId::new("4gb")).await.unwrap();
+    tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        while s.store.active() != Some(ModelProfileId::new("4gb")) {
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("the switch did not end");
+
+    assert_eq!(s.server.starts(), [ModelProfileId::new("4gb")]);
+}
+
+#[tokio::test]
+async fn choosing_the_default_profile_records_it_and_still_restarts_a_server_that_is_down() {
+    let s = setup(None, Arc::new(AtomicBool::new(true)));
+    s.server.set_health(ModelHealth::Down {
+        reason: "gave up".into(),
+    });
+
+    s.manager.select(&ModelProfileId::new("8gb")).await.unwrap();
+    tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        while s.server.starts().is_empty() {
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("the server was not restarted");
+
+    assert_eq!(s.store.active(), Some(ModelProfileId::new("8gb")));
+    assert_eq!(s.server.starts(), [ModelProfileId::new("8gb")]);
+}
