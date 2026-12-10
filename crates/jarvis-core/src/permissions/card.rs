@@ -25,6 +25,8 @@ struct Card {
     /// The card names untrusted sources (ADR-0030): a spoken « oui »,
     /// given without seeing them, does not answer it.
     untrusted: bool,
+    /// The calls of the plan that wait for this answer: the ones a
+    /// `permission.decide` may reject.
     calls: Vec<ToolCallId>,
     /// The card as announced, for a client that reloads (`status`).
     request: PermissionRequest,
@@ -42,7 +44,10 @@ impl Card {
 /// The user's answer to a card.
 #[derive(Debug)]
 pub(super) struct Answer {
+    /// « Oui », « non » or « toujours »: « toujours » only when the card
+    /// offered it.
     pub(super) decision: UserDecision,
+    /// The calls the user took off the card: refused, the others as decided.
     pub(super) rejected: Vec<ToolCallId>,
 }
 

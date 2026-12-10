@@ -4,7 +4,7 @@
 
 use jarvis_protocol::{AlwaysOffer, PermissionReason, ToolCall, ToolPolicy};
 
-use super::super::always::always_allow;
+use crate::permissions::always::always_allow;
 
 /// What the card shows of a call, beyond its summary.
 #[derive(Debug, Clone, PartialEq, Eq)]

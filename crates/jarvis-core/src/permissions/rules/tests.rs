@@ -164,8 +164,12 @@ fn a_bad_pattern_or_a_rule_that_never_matches_is_refused() {
     assert!(err.contains("files.delete"), "{err}");
     // A rule that could never match is refused too, and never added.
     let incomplete = rule("files.delete", Some("/path"), None, Decision::Deny);
-    assert!(Rules::compile(std::slice::from_ref(&incomplete)).is_err());
-    assert!(Rules::default().push(incomplete).is_err());
+    let said = "rule for files.delete: argument and pattern go together";
+    assert_eq!(
+        Rules::compile(std::slice::from_ref(&incomplete)).unwrap_err(),
+        said
+    );
+    assert_eq!(Rules::default().push(incomplete).unwrap_err(), said);
 }
 
 /// A rule on the recipients of a mail, denying or allowing one domain.

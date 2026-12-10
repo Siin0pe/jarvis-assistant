@@ -185,13 +185,20 @@ fn a_value_is_read_by_the_settings_own_type() {
 
 #[test]
 fn only_a_key_and_a_value_are_read() {
-    for arguments in [
-        json!({ "key": "theme" }),
-        json!({ "value": "light" }),
-        json!({ "key": "theme", "value": "light", "validation": "off" }),
-        json!("theme"),
+    for (arguments, why) in [
+        (json!({ "key": "theme" }), "missing field `value`"),
+        (json!({ "value": "light" }), "missing field `key`"),
+        (
+            json!({ "key": "theme", "value": "light", "validation": "off" }),
+            "unknown field `validation`",
+        ),
+        (json!("theme"), "invalid type: string \"theme\""),
     ] {
-        assert!(change(&arguments).is_err(), "{arguments}");
+        let reason = change(&arguments).unwrap_err();
+        assert!(
+            reason.starts_with("settings.set takes a key and a value: ") && reason.contains(why),
+            "{arguments}: {reason}"
+        );
     }
 }
 
@@ -231,7 +238,11 @@ fn with_core_leaves_a_pointer_it_cannot_place_unchanged() {
         settings
     );
     // A value of the wrong type is refused, never defaulted.
-    assert!(with_core(&settings, "/thinking", &json!("yes")).is_err());
+    let wrong = with_core(&settings, "/thinking", &json!("yes")).unwrap_err();
+    assert!(
+        wrong.to_string().contains("invalid type: string \"yes\""),
+        "{wrong}"
+    );
 }
 
 #[tokio::test]
