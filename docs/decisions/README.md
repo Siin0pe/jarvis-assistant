@@ -78,6 +78,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0070](ADR-0070-llama-server-cuda-sidecar.md) | The release ships the CUDA build of llama-server (llama.cpp b13098, CUDA 13.5, native Blackwell code) and NVIDIA's runtime files as a Tauri sidecar and resources, added by the release's `--config`; a missing or old driver is said in the `down` reason | Proposed |
 | [0071](ADR-0071-language-model-installed-at-first-start.md) | The language model is installed at first start: one profile per card size naming `models.lock` ids, only the selected one downloaded, the server started when it is ready, the free disk checked | Proposed |
 | [0072](ADR-0072-onboarding-journey.md) | The first-launch journey: seven steps the core orders, one `onboarding` key in `config.toml`, `onboarding.get/go/finish/restart` and `onboarding.state`, the choices through the existing commands, the language model downloaded after step 3 | Accepted |
+| [0073](ADR-0073-actor-model-for-orchestrator-and-listening.md) | An actor model for the orchestrator and the listening controller: keep the locks, fix the wait behind `running` (a recommendation, JAR-294) | Proposed |
 
 ## Template
 
