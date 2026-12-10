@@ -79,7 +79,7 @@ export default [
       demo: "journey",
       query: { step },
       t: step === "ready" ? 5000 : 1600,
-      tickets: ["JAR-263"],
+      tickets: step === "microphone" ? ["JAR-263", "JAR-267"] : ["JAR-263"],
     },
     {
       name: `journey-light-${step}`,
@@ -87,7 +87,35 @@ export default [
       demo: "journey",
       query: { step, theme: "light" },
       t: step === "ready" ? 5000 : 1600,
-      tickets: ["JAR-263"],
+      tickets: step === "microphone" ? ["JAR-263", "JAR-267"] : ["JAR-263"],
+    },
+  ]),
+  // The microphone step's own states (JAR-267), in both themes: the system
+  // default with its level (« journey-microphone » above), a USB headset the
+  // core recorded, one « Jarvis » heard, the 8 s wait elapsed, and a machine
+  // with no microphone.
+  ...[
+    ["chosen", "le casque USB choisi"],
+    ["heard", "« Jarvis » entendu"],
+    ["timeout", "le délai écoulé, réessayer ou passer"],
+    ["empty", "aucun micro"],
+    ["failed", "les micros illisibles"],
+  ].flatMap(([mic, label]) => [
+    {
+      name: `journey-microphone-${mic}`,
+      title: `Accueil · Le micro : ${label} (?demo=journey&step=microphone&mic=${mic})`,
+      demo: "journey",
+      query: { step: "microphone", mic },
+      t: 1600,
+      tickets: ["JAR-267"],
+    },
+    {
+      name: `journey-light-microphone-${mic}`,
+      title: `Accueil · Le micro, en thème clair : ${label} (?demo=journey&step=microphone&mic=${mic}&theme=light)`,
+      demo: "journey",
+      query: { step: "microphone", mic, theme: "light" },
+      t: 1600,
+      tickets: ["JAR-267"],
     },
   ]),
   {

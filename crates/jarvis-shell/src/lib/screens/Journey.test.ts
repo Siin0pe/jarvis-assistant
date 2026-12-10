@@ -15,6 +15,9 @@ import type { ModelItemStatus } from "../protocol/ModelItemStatus";
 import type { ModelPart } from "../protocol/ModelPart";
 import type { OnboardingState } from "../protocol/OnboardingState";
 import type { OnboardingStep } from "../protocol/OnboardingStep";
+import type { WakeSource } from "../protocol/WakeSource";
+import type { Since } from "../stores/hud";
+import { settings } from "../stores/test/settings";
 import { texts } from "../texts";
 import { find, render } from "../ui/test/mount";
 import Journey from "./Journey.svelte";
@@ -76,6 +79,21 @@ function sink(answer: CommandOutcome = { status: "accepted" }): { sent: Command[
 function refusal(step: OnboardingStep): CommandOutcome {
   const error: CommandError = { code: "onboarding_refused", step, reason: "the core's reason" };
   return { status: "rejected", error };
+}
+
+/** The microphone step's two commands, answered as the core would. */
+function microphoneSink(): { sent: Command[]; send: Send } {
+  const sent: Command[] = [];
+  const current = settings({ revision: 4 });
+  const send: Send = async (command) => {
+    sent.push(command);
+    if (command.type === "audio.devices") {
+      return { status: "audio_devices", devices: [{ id: "mic-a", name: "Micro interne", isDefault: true }] };
+    }
+    if (command.type === "settings.get") return { status: "settings", settings: current };
+    return { status: "accepted" };
+  };
+  return { sent, send };
 }
 
 function button(root: HTMLElement, label: string): HTMLButtonElement {
@@ -308,6 +326,35 @@ describe("the journey's frame", () => {
     release({ status: "accepted" });
     await settled();
     expect(button(root, "Suivant").getAttribute("aria-disabled")).toBe("false");
+  });
+
+  it("draws the microphone step inside the frame, and passes it until Jarvis hears its name", async () => {
+    const { sent, send } = microphoneSink();
+    const target = document.createElement("div");
+    document.body.append(target);
+    const fixture = mount(JourneyFixture, {
+      target,
+      props: { journey: journey("microphone"), send, level: 40 },
+    });
+    flushSync();
+    await settled();
+
+    expect(find(target, "h1").textContent).toBe("Le micro");
+    expect(find(target, "#journey-microphone")).not.toBeNull();
+    expect(find(target, '[role="meter"]').getAttribute("aria-valuenow")).toBe("40");
+    expect(button(target, texts.journey.pass)).not.toBeNull();
+    expect(target.textContent).toContain(texts.journey.microphone.waiting);
+
+    const shown = fixture as unknown as { wake: (next: Since<WakeSource>) => void };
+    shown.wake({ value: "wake_word", sinceMs: 5 });
+    flushSync();
+    expect(button(target, texts.journey.next)).not.toBeNull();
+    expect(target.textContent).toContain(texts.journey.microphone.heard);
+
+    button(target, texts.journey.next).click();
+    await settled();
+    expect(sent).toContainEqual({ type: "onboarding.go", step: "download" });
+    void unmount(fixture);
   });
 
   it("carries the language model's line on the steps after the choice, and follows models.state", () => {

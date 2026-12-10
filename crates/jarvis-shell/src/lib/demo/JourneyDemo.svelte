@@ -1,14 +1,22 @@
 <script lang="ts">
-  // `?demo=journey&step=<id>&theme=<dark|light>&t=<ms>` (JAR-263): the
-  // journey's frame on a demo core that goes back any number of steps or one
-  // forward, so the capture bench takes each step in both themes. Dev only.
+  // `?demo=journey&step=<id>&theme=<dark|light>&mic=<state>&t=<ms>` (JAR-263,
+  // JAR-267): the journey's frame on a demo core that goes back any number of
+  // steps or one forward, so the capture bench takes each step in both themes.
+  // `mic` plays the microphone step's states: `empty` (no microphone),
+  // `failed` (the list cannot be read), `chosen` (a USB headset chosen),
+  // `heard` (one « Jarvis » was heard) and `timeout` (the 8 s wait elapsed).
+  // Dev only.
+  import { onMount } from "svelte";
   import type { Send } from "../bridge/send";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
   import type { ModelInstall } from "../protocol/ModelInstall";
   import type { OnboardingState } from "../protocol/OnboardingState";
   import type { OnboardingStep } from "../protocol/OnboardingStep";
+  import type { WakeSource } from "../protocol/WakeSource";
   import Journey from "../screens/Journey.svelte";
+  import type { Since } from "../stores/hud";
   import { installAt, ONBOARDING_STILL_MS } from "./install";
+  import { demoSend } from "./outcomes";
   import { parseDemoParams } from "./params";
 
   // The demo plays the core: the order is the one `OnboardingStep` declares
@@ -25,12 +33,33 @@
   const query = new URLSearchParams(location.search);
   const asked = query.get("step");
   const step = STEPS.find((one) => one === asked) ?? STEPS[0];
+  /** The microphone step's state, as `&mic=<state>`. */
+  const mic = query.get("mic");
   // The app sets this from `theme.changed`; the demo page has no core to ask.
   document.documentElement.dataset.theme = query.get("theme") === "light" ? "light" : "dark";
 
   const params = parseDemoParams(location.search);
-  const install: ModelInstall = installAt(params?.atMs ?? ONBOARDING_STILL_MS);
+  const atMs = params?.atMs ?? ONBOARDING_STILL_MS;
+  const install: ModelInstall = installAt(atMs);
   let journey = $state<OnboardingState>({ steps: STEPS, step, open: true, relaunched: false, machine: null });
+
+  /** The microphone the demo core keeps; the settings carry it. */
+  let chosen = mic === "chosen" ? "alsa:usb-headset" : null;
+  /** The last wake, as `listen.woke` would carry it. */
+  let woke = $state<Since<WakeSource> | null>(null);
+
+  // A wake after the step opened is what « entendu » means: the demo page
+  // reports one once the step is mounted, never before (as the core does).
+  onMount(() => {
+    if (mic === "heard") woke = { value: "wake_word", sinceMs: 400 };
+  });
+
+  /** The level the step draws at `ms` of the demo clock, 0 to 100. */
+  function levelAt(ms: number): number {
+    return Math.round(48 + 22 * Math.sin(ms / 520));
+  }
+
+  const level = mic === "empty" ? 0 : levelAt(atMs);
 
   const moved = (next: OnboardingState): CommandOutcome => ({ status: "onboarding", onboarding: next });
 
@@ -66,10 +95,26 @@
         return moved(journey);
       case "onboarding.restart":
         return moved(journey);
+      // The microphone step's two commands: the list, as the system gives it
+      // (or empty, or unreadable), and the settings, where the choice lives.
+      case "audio.devices":
+        if (mic === "empty") return { status: "audio_devices", devices: [] };
+        if (mic === "failed") {
+          return { status: "rejected", error: { code: "unavailable", command: "audio.devices" } };
+        }
+        return demoSend(command);
+      case "settings.get": {
+        const answer = await demoSend(command);
+        if (answer.status !== "settings") return answer;
+        return { status: "settings", settings: { ...answer.settings, inputDevice: chosen } };
+      }
+      case "settings.update":
+        chosen = command.settings.inputDevice;
+        return { status: "accepted" };
       default:
-        return { status: "rejected", error: { code: "unavailable", command: command.type } };
+        return demoSend(command);
     }
   };
 </script>
 
-<Journey journey={journey} {install} {profile} {send} />
+<Journey journey={journey} {install} {profile} {level} {woke} {send} waitMs={mic === "timeout" ? 0 : undefined} />

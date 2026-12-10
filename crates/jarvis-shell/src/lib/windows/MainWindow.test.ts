@@ -10,6 +10,7 @@ import type { Feed } from "../protocol/Feed";
 import type { OnboardingState } from "../protocol/OnboardingState";
 import type { OnboardingStep } from "../protocol/OnboardingStep";
 import { HudStore } from "../stores/hud.svelte";
+import { settings } from "../stores/test/settings";
 import { coreTexts } from "../texts";
 import { find, render } from "../ui/test/mount";
 import MainWindow from "./MainWindow.svelte";
@@ -93,6 +94,38 @@ describe("MainWindow outside the demo", () => {
     flushSync();
 
     expect(find(root, "h1").textContent).toBe("Langue et voix");
+  });
+
+  // The microphone step (JAR-267), mounted in the real window: its list, the
+  // level the store relays and the wake the store reports.
+  it("mounts the microphone step with the core's level and one « Jarvis » heard", async () => {
+    const store = new HudStore({ now: () => 0 });
+    const send = async (command: Command): Promise<CommandOutcome> => {
+      if (command.type === "audio.devices") {
+        return { status: "audio_devices", devices: [{ id: "mic-a", name: "Micro interne", isDefault: true }] };
+      }
+      if (command.type === "settings.get") return { status: "settings", settings: settings({ revision: 4 }) };
+      return { status: "accepted" };
+    };
+    const root = render(MainWindow, { store, send, windows });
+    store.receive({
+      seq: 1,
+      tsMs: 0,
+      turnId: null,
+      event: { type: "onboarding.state", state: journey("microphone", true) },
+    });
+    flushSync();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    flushSync();
+    expect(find(root, "#journey-microphone")).not.toBeNull();
+
+    store.receive({ seq: 2, tsMs: 1, turnId: null, event: { type: "voice.level", input: 37, output: 0 } });
+    flushSync();
+    expect(find(root, '[role="meter"]').getAttribute("aria-valuenow")).toBe("37");
+
+    store.receive({ seq: 3, tsMs: 2, turnId: null, event: { type: "listen.woke", source: "wake_word" } });
+    flushSync();
+    expect(root.textContent).toContain("Jarvis t'a entendu.");
   });
 
   it("never opens it when the core says the journey is closed", () => {
