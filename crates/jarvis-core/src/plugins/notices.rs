@@ -99,11 +99,11 @@ fn tagged(plugin_id: &PluginId, tag: &str) -> NoticeId {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use jarvis_protocol::{NoticeAction, NoticeLevel, PluginNoticeClear};
     use serde_json::json;
     use tokio::sync::broadcast::error::TryRecvError;
-
-    use std::sync::Arc;
 
     use super::*;
 

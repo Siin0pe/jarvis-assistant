@@ -4,12 +4,12 @@
 //! the [`EventBus`] (JAR-47), the agent loop, [`AgentLoop`] (JAR-46), the
 //! sentence splitter for the voice (JAR-45) and the direct commands of an
 //! utterance, [`DirectCommand`] (JAR-113), the model profiles (JAR-43),
-//! the permission gate (JAR-8) and the [`SessionManager`], which records the
-//! conversations and reads the history back (JAR-9), and the
+//! the permission gate (JAR-8), the [`SessionManager`], which records the
+//! conversations and reads the history back (JAR-9), and the [`Memory`],
+//! which keeps their requests and recalls them (JAR-10), the
 //! [`ListenController`], which conducts the listening states and their
-//! timers (JAR-106, JAR-107), and the [`Telemetry`] a visible HUD gets
+//! timers (JAR-106, JAR-107), the [`Telemetry`] a visible HUD gets
 //! (JAR-140), and the [`PluginHost`] with its [`ToolRegistry`] (JAR-7).
-//! Will host memory (JAR-10).
 //!
 //! # Example
 //!

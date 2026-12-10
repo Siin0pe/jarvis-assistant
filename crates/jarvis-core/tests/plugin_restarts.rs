@@ -213,6 +213,34 @@ async fn a_plugin_task_that_panics_is_given_up() {
 }
 
 #[tokio::test]
+async fn one_plugin_stuck_at_its_start_does_not_hold_up_the_others() {
+    let launcher = FakeLauncher::with(&[("mail", &["mail.read"]), ("files", &["files.list"])]);
+    launcher.hang.lock().push("mail".to_owned());
+    let mut s = setup(
+        launcher,
+        vec![
+            plugin("jarvis.mail", "mail", true, Vec::new()),
+            plugin("jarvis.files", "files", true, Vec::new()),
+        ],
+        FakePluginStore::default(),
+    );
+
+    s.host.start();
+
+    // `mail` never answers its start, which the 30 s limit owns; `files`
+    // runs on its own task all the same.
+    assert_eq!(
+        state_of(&mut s.events, "jarvis.files").await,
+        PluginState::Starting
+    );
+    assert_eq!(
+        state_of(&mut s.events, "jarvis.files").await,
+        PluginState::Running
+    );
+    assert_eq!(tool_names(&s.registry).await, ["files.list"]);
+}
+
+#[tokio::test]
 async fn shutdown_stops_every_plugin() {
     let launcher = FakeLauncher::with(&[("mail", &["mail.read"]), ("files", &["files.list"])]);
     let mut s = setup(
