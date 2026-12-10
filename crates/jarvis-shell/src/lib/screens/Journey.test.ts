@@ -16,6 +16,7 @@ import type { ModelItemStatus } from "../protocol/ModelItemStatus";
 import type { ModelPart } from "../protocol/ModelPart";
 import type { OnboardingState } from "../protocol/OnboardingState";
 import type { OnboardingStep } from "../protocol/OnboardingStep";
+import type { ShortcutStatus } from "../protocol/ShortcutStatus";
 import type { WakeSource } from "../protocol/WakeSource";
 import type { Since } from "../stores/hud";
 import { settings } from "../stores/test/settings";
@@ -660,6 +661,75 @@ describe("the journey's frame", () => {
     });
     expect(ready.querySelector('[role="progressbar"]')).toBeNull();
     expect(ready.textContent).toContain("Prêt");
+  });
+
+  it("shows the user's own shortcuts on the ready step, never a key written here", () => {
+    // Keys nobody but this user has: the step reads what the core reports.
+    const shortcuts: ShortcutStatus[] = [
+      { action: "wake", keys: "Control+Alt+KeyJ", state: "active" },
+      { action: "pause", keys: "Control+Alt+KeyP", state: "active" },
+      { action: "stop", keys: "Control+Alt+KeyS", state: "active" },
+    ];
+    const root = render(Journey, {
+      journey: journey("ready"),
+      install: install("ready", [item("language", { state: "ready" })]),
+      shortcuts,
+    });
+
+    const rows = [...root.querySelectorAll(".shortcuts .row")].map((one) => one.textContent?.replace(/\s+/g, " ").trim());
+    expect(rows).toEqual(["M'appeler Ctrl+Alt+J", "Me mettre en pause Ctrl+Alt+P", "M'arrêter Ctrl+Alt+S"]);
+    expect(root.textContent).not.toContain("Espace");
+  });
+
+  it("says on the ready step what an unavailable shortcut does, from the core", () => {
+    const root = render(Journey, {
+      journey: journey("ready"),
+      install: install("ready", [item("language", { state: "ready" })]),
+      shortcuts: [{ action: "wake", keys: "Control+Space", state: "unavailable" }],
+    });
+
+    expect(root.textContent).toContain(texts.listening.state.unavailable);
+  });
+
+  it("offers an example sentence to say on the ready step", () => {
+    const root = render(Journey, {
+      journey: journey("ready"),
+      install: install("ready", [item("language", { state: "ready" })]),
+      shortcuts: [],
+    });
+
+    expect(root.textContent).toContain(texts.journey.ready.exampleLabel);
+    expect(root.textContent).toContain(texts.journey.ready.example);
+  });
+
+  it("says the wake word was not tried once the microphone step was passed", () => {
+    const target = document.createElement("div");
+    document.body.append(target);
+    const fixture = mount(JourneyFixture, { target, props: { journey: journey("microphone") } });
+    flushSync();
+
+    const shown = fixture as unknown as { show: (next: OnboardingState) => void };
+    shown.show(journey("ready"));
+    flushSync();
+
+    expect(target.textContent).toContain(texts.journey.ready.notTested);
+    void unmount(fixture);
+  });
+
+  it("keeps that line out once Jarvis heard its name", () => {
+    const target = document.createElement("div");
+    document.body.append(target);
+    const fixture = mount(JourneyFixture, { target, props: { journey: journey("microphone") } });
+    flushSync();
+
+    const shown = fixture as unknown as { show: (next: OnboardingState) => void; wake: (next: Since<WakeSource>) => void };
+    shown.wake({ value: "wake_word", sinceMs: 5 });
+    flushSync();
+    shown.show(journey("ready"));
+    flushSync();
+
+    expect(target.textContent).not.toContain(texts.journey.ready.notTested);
+    void unmount(fixture);
   });
 
   it("keeps the progress bar still when the core asks for less motion", () => {

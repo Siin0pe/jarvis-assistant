@@ -71,9 +71,10 @@ export default [
   // The first-launch journey's frame (JAR-263): its seven steps, still empty
   // of controls, in both themes. The line of the language model's download
   // is carried on « Langue et voix » and « Le micro », from `models.state`;
-  // « Prêt » is taken at the end of the demo stream, its models installed.
+  // « Prêt » is taken at the end of the demo stream, its models installed,
+  // with the user's shortcuts (JAR-269).
   ...JOURNEY_STEPS.flatMap(([step, label]) => {
-    // The steps that carry their own content since JAR-264, JAR-265, JAR-266, JAR-267 and JAR-268.
+    // The steps that carry their own content since JAR-264 to JAR-269.
     const tickets =
       step === "welcome" || step === "machine"
         ? ["JAR-263", "JAR-264"]
@@ -85,7 +86,9 @@ export default [
               ? ["JAR-263", "JAR-267"]
               : step === "download"
                 ? ["JAR-263", "JAR-268"]
-                : ["JAR-263"];
+                : step === "ready"
+                  ? ["JAR-263", "JAR-269"]
+                  : ["JAR-263"];
     return [
       {
         name: `journey-${step}`,
@@ -129,6 +132,19 @@ export default [
       tickets: ["JAR-264"],
     },
   ]),
+  // « Prêt » when the microphone step was passed without one « Jarvis »
+  // (JAR-269): the step says the wake word was not tried.
+  ...[
+    ["", "le mot-clé non essayé"],
+    ["&theme=light", "le mot-clé non essayé, en thème clair"],
+  ].map(([theme, label]) => ({
+    name: `journey-ready-passed${theme === "" ? "" : "-light"}`,
+    title: `Accueil · Prêt : ${label} (?demo=journey&wake=passed${theme})`,
+    demo: "journey",
+    query: { wake: "passed", ...(theme === "" ? {} : { theme: "light" }) },
+    t: 5000,
+    tickets: ["JAR-269"],
+  })),
   // The microphone step's own states (JAR-267), in both themes: the system
   // default with its level (« journey-microphone » above), a USB headset the
   // core recorded, one « Jarvis » heard, the 8 s wait elapsed, and a machine
@@ -638,11 +654,27 @@ export default [
   },
   {
     name: "settings-functions",
-    title: "Réglages · Fonctions, les plugins de plugin.list (?demo=settings_theme), face à la planche Réglages",
+    title: "Réglages · Fonctions, les plugins de plugin.list et « Relancer l'accueil » (?demo=settings_theme), face à la planche Réglages",
     demo: "settings_theme",
     t: 0,
     mockup: { board: "03-reglages.png", x: 0, y: 0, width: 1223, height: 764 },
-    tickets: ["JAR-154"],
+    tickets: ["JAR-154", "JAR-269"],
+  },
+  {
+    // « Relancer l'accueil » sits below the plugin rows: the demo scrolls to
+    // it, as the bench captures no scrolling (JAR-269).
+    name: "settings-restart",
+    title: "Réglages · Fonctions : « Relancer l'accueil » (?demo=settings_restart)",
+    demo: "settings_restart",
+    t: 500,
+    tickets: ["JAR-269"],
+  },
+  {
+    name: "settings-light-restart",
+    title: "Réglages · Fonctions en thème clair : « Relancer l'accueil » (?demo=settings_restart)",
+    demo: "settings_restart",
+    t: 2000,
+    tickets: ["JAR-269"],
   },
   {
     // `theme.changed` turns the light theme on at 1 s and off at 4 s: the
@@ -654,12 +686,12 @@ export default [
     animation: { fromMs: 500, durationMs: 4000, fps: 15 },
     tickets: ["JAR-154"],
   },
-  ...["model", "listening", "permissions", "updates", "privacy"].map((section) => ({
+  ...["functions", "model", "listening", "permissions", "updates", "privacy"].map((section) => ({
     name: `settings-light-${section}`,
     title: `Réglages en thème clair · ${section} (?demo=settings_theme_${section})`,
     demo: `settings_theme_${section}`,
     t: 2000,
-    tickets: ["JAR-154"],
+    tickets: section === "functions" ? ["JAR-154", "JAR-269"] : ["JAR-154"],
   })),
   {
     // The demo's day is 7 December 2026 in Paris (`mock::history`): the

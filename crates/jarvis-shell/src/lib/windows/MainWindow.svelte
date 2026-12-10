@@ -108,6 +108,7 @@
     level={state.levels.input}
     woke={state.woke}
     settings={state.settings}
+    shortcuts={state.shortcuts}
     {send}
     reducedMotion={state.settings?.reducedMotion ?? false}
   />

@@ -1,8 +1,9 @@
-// The first-launch journey's texts (JAR-263, JAR-264; ADR-0072): the seven
-// steps' names, one plain sentence each, the welcome step's two sober
+// The first-launch journey's texts (JAR-263, JAR-264, JAR-269; ADR-0072): the
+// seven steps' names, one plain sentence each, the welcome step's two sober
 // sentences and what stays on this computer, the machine step's facts and
-// advice, and the frame's way through. The core sends the list and the
-// current step; these are the words it is shown with.
+// advice, the ready step's shortcuts and example, and the frame's way
+// through. The core sends the list and the current step; these are the words
+// it is shown with.
 
 import type { Lang } from "../protocol/Lang";
 import type { ModelStrength } from "../protocol/ModelStrength";
@@ -199,5 +200,23 @@ export const onboardingTexts = {
     /** The settings, where the chosen microphone is kept, could not be read. */
     settingsFailed: "Le micro choisi n'a pas pu être lu.",
     loading: "Lecture du micro…",
+  },
+  /** The last step: the user's own shortcuts, an example, the end (JAR-269). */
+  ready: {
+    /** Above the shortcuts, each with the keys the core reports. */
+    shortcuts: "Tes raccourcis",
+    /** While the first snapshot's shortcuts have not arrived. */
+    loading: "Lecture de tes raccourcis…",
+    /** The core knows no working shortcut: the voice and typing remain. */
+    none: "Aucun raccourci global n'est actif. Tu peux appeler Jarvis en lui parlant ou en lui écrivant.",
+    /** Above the sentence to try, said by the user. */
+    exampleLabel: "Essaie, par exemple",
+    /** The sentence the user says or types. */
+    example: "Jarvis, quelle heure est-il ?",
+    /**
+     * The microphone step was passed without one « Jarvis » (ADR-0072
+     * point 2): the step says so instead of hiding it.
+     */
+    notTested: "Le mot-clé n'a pas été essayé. Tu peux appeler Jarvis par un raccourci ou en lui écrivant.",
   },
 } as const;

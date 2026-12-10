@@ -1,11 +1,11 @@
 <script lang="ts">
   // « Fonctions » (JAR-154, mockup `Plugins`): one switch per built-in plugin
   // of `plugin.list`, sending `plugin.enable` or `plugin.disable`, then the
-  // light theme's switch (`theme.select`) and the start with the computer
-  // (JAR-189). Everything shown of a plugin comes
-  // from its manifest and its state; before the plugin host (JAR-7) the core
-  // lists none, and the section says so. The theme sits here as in the
-  // mockup: no other section is about how Jarvis looks.
+  // light theme's switch (`theme.select`), the start with the computer
+  // (JAR-189) and « Relancer l'accueil » (JAR-269). Everything shown of a
+  // plugin comes from its manifest and its state; before the plugin host
+  // (JAR-7) the core lists none, and the section says so. The theme sits
+  // here as in the mockup: no other section is about how Jarvis looks.
   import type { Send } from "../bridge/send";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
   import type { PluginId } from "../protocol/PluginId";
@@ -18,6 +18,7 @@
   import FunctionRow from "./FunctionRow.svelte";
   import { isOn, pluginRefusal, pluginRow, stateLine } from "./functions";
   import Missing from "./Missing.svelte";
+  import RestartJourneyRow from "./RestartJourneyRow.svelte";
   import type { ThemeChoice } from "./theme.svelte";
 
   let { hud, send, theme }: { hud: HudState; send: Send; theme: ThemeChoice } = $props();
@@ -124,6 +125,7 @@
     onchange={(on) => void theme.select(on ? "light" : "dark")}
   />
   <AutostartRow {send} />
+  <RestartJourneyRow {send} />
 </div>
 
 <style>

@@ -304,6 +304,37 @@ describe("MainWindow outside the demo", () => {
     expect(values).toEqual(["NVIDIA GeForce RTX 5080", "16 Go", "580.65.06"]);
   });
 
+  // The ready step (JAR-269), mounted in the real window: the shortcuts of
+  // the user's own settings, as the core reports them, never the HUD's.
+  it("mounts the ready step with the shortcuts the core reports", () => {
+    const store = new HudStore({ now: () => 0 });
+    const root = render(MainWindow, { store, send: refuse, windows });
+    store.receive({
+      seq: 1,
+      tsMs: 0,
+      turnId: null,
+      event: { type: "onboarding.state", state: journey("ready", true) },
+    });
+    store.receive({
+      seq: 2,
+      tsMs: 1,
+      turnId: null,
+      event: {
+        type: "shortcuts.state",
+        shortcuts: [
+          { action: "wake", keys: "Control+Alt+KeyJ", state: "active" },
+          { action: "pause", keys: "Control+Alt+KeyP", state: "active" },
+          { action: "stop", keys: "Control+Alt+KeyS", state: "active" },
+        ],
+      },
+    });
+    flushSync();
+
+    const rows = [...root.querySelectorAll(".shortcuts .row")].map((one) => one.textContent?.replace(/\s+/g, " ").trim());
+    expect(rows).toEqual(["M'appeler Ctrl+Alt+J", "Me mettre en pause Ctrl+Alt+P", "M'arrêter Ctrl+Alt+S"]);
+    expect(root.textContent).toContain("Jarvis, quelle heure est-il ?");
+  });
+
   it("never opens it when the core says the journey is closed", () => {
     const store = new HudStore({ now: () => 0 });
     const root = render(MainWindow, { store, send: refuse, windows });

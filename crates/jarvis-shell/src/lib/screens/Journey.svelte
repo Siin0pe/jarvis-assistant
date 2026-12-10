@@ -7,11 +7,14 @@
   // model the step holds when the model step is left (the card's proposal
   // until a choice is recorded, ADR-0072 point 2) and, from the last step,
   // `onboarding.finish`, then draws the `onboarding.state` that follows
-  // (ADR-0005). The steps' own controls come with their tickets: the
-  // model step's with JAR-265 (`steps/ModelStep.svelte`), « Langue et voix »
-  // with JAR-266 (`steps/VoiceStep.svelte`), the microphone step's with
-  // JAR-267 (`steps/MicrophoneStep.svelte`), the download's with JAR-268
-  // (`steps/DownloadStep.svelte`), the others' with JAR-264 and JAR-269.
+  // (ADR-0005). The steps' own controls came with their tickets: the
+  // welcome and machine steps with JAR-264 (`journey/Welcome.svelte`,
+  // `journey/Machine.svelte`), the model step with JAR-265
+  // (`steps/ModelStep.svelte`), « Langue et voix » with JAR-266
+  // (`steps/VoiceStep.svelte`), the microphone step with JAR-267
+  // (`steps/MicrophoneStep.svelte`), the download with JAR-268
+  // (`steps/DownloadStep.svelte`) and the ready step with JAR-269
+  // (`steps/ReadyStep.svelte`).
   import { send as coreSend, type Send } from "../bridge/send";
   import type { Command } from "../protocol/Command";
   import type { CoreSettings } from "../protocol/CoreSettings";
@@ -19,6 +22,7 @@
   import type { ModelProfileId } from "../protocol/ModelProfileId";
   import type { OnboardingState } from "../protocol/OnboardingState";
   import type { OnboardingStep } from "../protocol/OnboardingStep";
+  import type { ShortcutStatus } from "../protocol/ShortcutStatus";
   import type { WakeSource } from "../protocol/WakeSource";
   import type { Since } from "../stores/hud";
   import { stillMotion } from "../still";
@@ -32,6 +36,7 @@
   import { type PickFile } from "./pick";
   import MicrophoneStep from "./steps/MicrophoneStep.svelte";
   import ModelStep from "./steps/ModelStep.svelte";
+  import ReadyStep from "./steps/ReadyStep.svelte";
   import VoiceStep from "./steps/VoiceStep.svelte";
 
   let {
@@ -40,6 +45,7 @@
     profile = null,
     level = 0,
     woke = null,
+    shortcuts = null,
     waitMs,
     settings = null,
     send = coreSend,
@@ -60,6 +66,11 @@
     level?: number;
     /** The last wake (`listen.woke`), for the microphone step. */
     woke?: Since<WakeSource> | null;
+    /**
+     * Each global shortcut and its keys (`shortcuts.state`), for the ready
+     * step (JAR-269): the user's own, never written in the HUD.
+     */
+    shortcuts?: ShortcutStatus[] | null;
     /** How long the microphone step waits for « Jarvis »; 8 s by default. */
     waitMs?: number;
     /** The settings as the core last published them, for the steps that edit them. */
@@ -96,11 +107,20 @@
   let modelChoice = $state<ModelProfileId | null>(null);
   /** The microphone step heard one « Jarvis » (JAR-267). */
   let heard = $state(false);
+  /** The microphone step was opened in this mount (JAR-269). */
+  let visitedMicrophone = $state(false);
+  /**
+   * The microphone step was opened and left without one « Jarvis »: the
+   * ready step says the wake word was not tried (ADR-0072 point 2). A
+   * journey reopened at a later step claims nothing.
+   */
+  const wakeSkipped = $derived(visitedMicrophone && !heard);
   /** The microphone step may be passed until it heard a « Jarvis » (JAR-267). */
   const nextLabel = $derived(journey.step === "microphone" && !heard ? texts.journey.pass : texts.journey.next);
 
   $effect(() => {
     const step = journey.step;
+    if (step === "microphone") visitedMicrophone = true;
     if (step === focused || heading === null) return;
     focused = step;
     heading.focus({ preventScroll: true });
@@ -247,6 +267,8 @@
       <MicrophoneStep {send} {level} {woke} {reducedMotion} {waitMs} bind:heard />
     {:else if journey.step === "download"}
       <DownloadStep {install} {send} {reducedMotion} />
+    {:else if journey.step === "ready"}
+      <ReadyStep {shortcuts} {wakeSkipped} />
     {/if}
   </section>
 
