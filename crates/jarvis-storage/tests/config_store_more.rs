@@ -4,31 +4,16 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::Path;
 
 use jarvis_protocol::{
     Appearance, CoreSettings, Lang, PluginId, SettingsStore, ShortcutAction, Theme,
 };
 use jarvis_storage::{Config, ConfigStore};
 
-const WRITTEN: &str = "# My Jarvis\n\n[settings]\n# Answers in English.\nlanguage = \"en\"\n\
-                       # Quick to give up.\nidleTimeoutMs = 5000\n";
+#[path = "support/config.rs"]
+mod support;
 
-fn recorded() -> CoreSettings {
-    CoreSettings {
-        language: Lang::En,
-        idle_timeout_ms: 5_000,
-        ..CoreSettings::default()
-    }
-}
-
-#[expect(
-    clippy::unwrap_used,
-    reason = "test helper: a file the test wrote must read back"
-)]
-fn read(path: &Path) -> String {
-    fs::read_to_string(path).unwrap()
-}
+use support::{WRITTEN, read, recorded};
 
 #[test]
 fn a_setting_recorded_in_a_missing_file_creates_the_settings_table() {

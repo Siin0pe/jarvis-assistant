@@ -474,32 +474,7 @@ export const RESPONSIBILITIES = [
  * once that use is gone, so the entry goes with the refactor (ADR-0041).
  * Listed on JAR-272 and in the pull request that adds this check.
  */
-export const PENDING = [
-  {
-    pkg: "jarvis-storage",
-    crate: "rusqlite",
-    module: "jarvis_storage::error",
-    reason: "JAR-282 (Refactor · jarvis-storage): `StorageError::Sqlite` wraps the adapter's error",
-  },
-  {
-    pkg: "jarvis-storage",
-    crate: "rusqlite_migration",
-    module: "jarvis_storage::error",
-    reason: "JAR-282 (Refactor · jarvis-storage): `StorageError::Migration` wraps the adapter's error",
-  },
-  {
-    pkg: "jarvis-storage",
-    crate: "keyring_core",
-    module: "jarvis_storage::error",
-    reason: "JAR-282 (Refactor · jarvis-storage): `StorageError::Secret` wraps the store's error",
-  },
-  {
-    pkg: "jarvis-storage",
-    crate: "tracing_subscriber",
-    module: "jarvis_storage::error",
-    reason: "JAR-282 (Refactor · jarvis-storage): `StorageError::Logger` wraps the subscriber's error",
-  },
-];
+export const PENDING = [];
 
 /** Whether `module` is `owner` or a module under it. */
 function within(module, owner) {

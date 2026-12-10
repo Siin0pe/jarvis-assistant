@@ -17,6 +17,12 @@
 mod files;
 mod filter;
 
+pub(crate) mod error;
+pub use self::error::LoggerError;
+
+#[cfg(test)]
+mod test_support;
+
 use tracing_appender::non_blocking::{NonBlockingBuilder, WorkerGuard};
 use tracing_subscriber::Layer;
 use tracing_subscriber::filter::FilterExt;
@@ -24,7 +30,21 @@ use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::{EnvFilter, Registry};
 
-use crate::error::Result;
+use crate::error::{Result, StorageError};
+
+/// `?` on the subscriber's install: the outside error enters the crate's here,
+/// in the module that owns the subscriber, so `error` names no outside crate
+/// (AGENTS.md, « Edges hold the outside »).
+trait Subscriber<T> {
+    /// The result with the crate's error.
+    fn logger(self) -> Result<T>;
+}
+
+impl<T> Subscriber<T> for std::result::Result<T, tracing_subscriber::util::TryInitError> {
+    fn logger(self) -> Result<T> {
+        self.map_err(|err| StorageError::from(LoggerError::from(err)))
+    }
+}
 use files::open;
 use filter::{filter_from_env, quiet_mcp, turn_span};
 
@@ -48,13 +68,13 @@ pub struct LogGuard {
 ///
 /// # Errors
 ///
-/// [`StorageError::LogLevel`](crate::StorageError::LogLevel) when [`LEVEL_ENV`] cannot be read,
-/// [`StorageError::Io`](crate::StorageError::Io) when the folder or the file cannot be created or
-/// opened, [`StorageError::Logger`](crate::StorageError::Logger) when a logger is already installed.
+/// [`StorageError::LogLevel`] when [`LEVEL_ENV`] cannot be read,
+/// [`StorageError::Io`] when the folder or the file cannot be created or
+/// opened, [`StorageError::Logger`] when a logger is already installed.
 pub fn init(files: &LogFiles) -> Result<LogGuard> {
     let filter = filter_from_env()?;
     let (subscriber, guard) = subscriber(files, filter)?;
-    subscriber.try_init()?;
+    subscriber.try_init().logger()?;
     Ok(guard)
 }
 
@@ -106,7 +126,6 @@ fn subscriber(
 #[cfg(test)]
 mod tests {
     use std::fs;
-    use std::path::Path;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -116,21 +135,13 @@ mod tests {
     use super::filter::filter;
     use super::*;
     use crate::error::StorageError;
+    use crate::logs::test_support::lines;
 
     /// Runs `log` under the logger of `files`, then waits for its lines.
     fn write_logs(files: &LogFiles, directives: &str, log: impl FnOnce()) {
         let (subscriber, guard) = subscriber(files, filter(directives).unwrap()).unwrap();
         tracing::subscriber::with_default(subscriber, log);
         drop(guard);
-    }
-
-    /// The lines of a file, each parsed as JSON.
-    fn lines(path: &Path) -> Vec<Value> {
-        fs::read_to_string(path)
-            .unwrap()
-            .lines()
-            .map(|line| serde_json::from_str(line).unwrap_or_else(|err| panic!("{err}: {line:?}")))
-            .collect()
     }
 
     #[test]

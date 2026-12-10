@@ -1,6 +1,9 @@
 //! Tests of the configuration file: defaults, round trips and the keys
 //! saved before a later version added more.
 
+use std::fs;
+use std::io;
+
 use super::*;
 use jarvis_protocol::{Appearance, Lang, ProfileKind, Shortcuts};
 
@@ -271,27 +274,4 @@ fn unknown_key_is_refused() {
         Config::load(&path),
         Err(StorageError::TomlRead { .. })
     ));
-}
-
-#[test]
-fn a_permissions_file_without_forbidden_folders_reads_as_empty() {
-    let temp = tempfile::tempdir().unwrap();
-    let path = temp.path().join("permissions.toml");
-    fs::write(
-        &path,
-        "revision = 1\nvalidation = \"sensitive\"\nrules = []\nprotectedFolders = []\n",
-    )
-    .unwrap();
-    let settings = load_permissions(&path).unwrap().unwrap();
-    assert_eq!(settings.forbidden_folders, Vec::<String>::new());
-    // Another missing key is still an error.
-    fs::write(&path, "revision = 1\nrules = []\nprotectedFolders = []\n").unwrap();
-    assert!(load_permissions(&path).is_err());
-}
-
-#[test]
-fn a_missing_permissions_file_is_none() {
-    let temp = tempfile::tempdir().unwrap();
-    let path = temp.path().join("permissions.toml");
-    assert_eq!(load_permissions(&path).unwrap(), None);
 }

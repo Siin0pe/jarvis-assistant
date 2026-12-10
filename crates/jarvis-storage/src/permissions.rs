@@ -1,17 +1,18 @@
-//! [`ConfigPermissions`]: records the permission settings in
+//! [`ConfigPermissions`]: reads and records the permission settings in
 //! `permissions.toml`, behind the protocol's [`PermissionStore`] port, for
 //! the core's `PermissionGate` (JAR-8). The settings are read at start with
-//! [`load_permissions`](crate::load_permissions).
+//! [`load_permissions`].
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use jarvis_protocol::{Decision, PermissionSettings, PermissionStore, StoreError};
 use parking_lot::Mutex;
 use toml_edit::{Array, ArrayOfTables, DocumentMut, Item, Table, Value};
 use unicode_normalization::UnicodeNormalization;
 
-use crate::StorageError;
-use crate::config::{self, edit};
+use crate::config::edit;
+use crate::error::{Result, StorageError};
+use crate::toml_file;
 
 /// The `permissions.toml` of the data folder.
 ///
@@ -35,18 +36,45 @@ impl ConfigPermissions {
     }
 }
 
+/// Reads `permissions.toml`; `None` when the file does not exist yet, so the
+/// permission gate applies its defaults (JAR-8).
+///
+/// # Errors
+///
+/// [`StorageError::Io`] when the file cannot be read, and
+/// [`StorageError::TomlRead`] when it does not match [`PermissionSettings`].
+pub fn load_permissions(path: &Path) -> Result<Option<PermissionSettings>> {
+    toml_file::read_text(path)?
+        .map(|text| parse_permissions(path, &text))
+        .transpose()
+}
+
+/// Parses `text`, the content of `permissions.toml` at `path`. A file saved
+/// before JAR-122 has no `forbiddenFolders`: it reads as empty. Any other
+/// missing key, or an unknown one, is still an error (`PermissionSettings`
+/// requires every field on the wire).
+fn parse_permissions(path: &Path, text: &str) -> Result<PermissionSettings> {
+    let mut table: toml::Table = toml_file::parse(path, text)?;
+    table
+        .entry("forbiddenFolders")
+        .or_insert_with(|| toml::Value::Array(Vec::new()));
+    table
+        .try_into()
+        .map_err(|source| StorageError::toml_read(path, text, source))
+}
+
 impl PermissionStore for ConfigPermissions {
     /// A file Jarvis could not start from is refused, never overwritten.
-    fn save(&self, settings: &PermissionSettings) -> Result<(), StoreError> {
+    fn save(&self, settings: &PermissionSettings) -> std::result::Result<(), StoreError> {
         let _one_at_a_time = self.write.lock();
         let storage_error = |err: StorageError| StoreError::Write(err.to_string());
         let toml_error = |err: toml_edit::TomlError| {
             StoreError::Write(format!("{}: {err}", self.path.display()))
         };
         // Read once: the text checked is the text edited.
-        let text = config::read_text(&self.path).map_err(storage_error)?;
+        let text = toml_file::read_text(&self.path).map_err(storage_error)?;
         if let Some(text) = &text {
-            let read = config::parse_permissions(&self.path, text).map_err(storage_error)?;
+            let read = parse_permissions(&self.path, text).map_err(storage_error)?;
             // A rule typed by hand that the start would refuse is kept for
             // the user to fix, not silently written over (JAR-197).
             for rule in &read.rules {
@@ -83,7 +111,7 @@ impl PermissionStore for ConfigPermissions {
                 .or_insert_with(|| item.clone());
             merge_item(slot, item);
         }
-        config::write_text(&self.path, &document.to_string()).map_err(storage_error)
+        toml_file::write_text(&self.path, &document.to_string()).map_err(storage_error)
     }
 }
 
@@ -190,226 +218,4 @@ fn merge_list(old: &mut Array, next: &Array) {
 }
 
 #[cfg(test)]
-mod tests {
-    use jarvis_protocol::{Decision, PermissionRule, ValidationMode};
-
-    use super::*;
-    use crate::config::load_permissions;
-
-    fn settings(revision: u32) -> PermissionSettings {
-        PermissionSettings {
-            revision,
-            validation: ValidationMode::Sensitive,
-            rules: vec![PermissionRule {
-                tool: "files.delete".to_owned(),
-                argument: Some("/path".to_owned()),
-                pattern: Some("C:\\Users\\me\\Drafts\\*".to_owned()),
-                effect: Decision::Allow,
-            }],
-            protected_folders: vec!["C:\\Windows".to_owned()],
-            forbidden_folders: Vec::new(),
-        }
-    }
-
-    #[test]
-    fn saves_the_settings() {
-        let temp = tempfile::tempdir().unwrap();
-        let path = temp.path().join("permissions.toml");
-        let store = ConfigPermissions::new(&path);
-        store.save(&settings(3)).unwrap();
-        assert_eq!(load_permissions(&path).unwrap(), Some(settings(3)));
-    }
-
-    #[test]
-    fn saves_made_at_once_all_succeed() {
-        // Without the lock, Windows refuses some of the renames.
-        let temp = tempfile::tempdir().unwrap();
-        let path = temp.path().join("permissions.toml");
-        let store = ConfigPermissions::new(&path);
-        std::thread::scope(|scope| {
-            for revision in 0..16 {
-                let store = &store;
-                scope.spawn(move || store.save(&settings(revision)).unwrap());
-            }
-        });
-        assert!(load_permissions(&path).unwrap().is_some());
-    }
-
-    #[test]
-    fn a_record_keeps_the_comments_of_the_file() {
-        let temp = tempfile::tempdir().unwrap();
-        let path = temp.path().join("permissions.toml");
-        let store = ConfigPermissions::new(&path);
-        store.save(&settings(1)).unwrap();
-        let commented = format!(
-            "# My rules: ask before anything.\n{}",
-            std::fs::read_to_string(&path).unwrap()
-        );
-        std::fs::write(&path, commented).unwrap();
-        store.save(&settings(2)).unwrap();
-        let text = std::fs::read_to_string(&path).unwrap();
-        assert!(
-            text.starts_with("# My rules: ask before anything.\n"),
-            "{text}"
-        );
-        assert_eq!(load_permissions(&path).unwrap(), Some(settings(2)));
-    }
-
-    #[test]
-    fn a_record_keeps_a_comment_inside_a_rule() {
-        let temp = tempfile::tempdir().unwrap();
-        let path = temp.path().join("permissions.toml");
-        let store = ConfigPermissions::new(&path);
-        store.save(&settings(1)).unwrap();
-        let saved = std::fs::read_to_string(&path).unwrap();
-        let typed = saved.replacen("pattern = ", "# never touch my drafts\npattern = ", 1);
-        assert_ne!(typed, saved);
-        std::fs::write(&path, &typed).unwrap();
-
-        store.save(&settings(2)).unwrap();
-        let text = std::fs::read_to_string(&path).unwrap();
-        assert!(
-            text.contains("# never touch my drafts\npattern = "),
-            "{text}"
-        );
-        assert_eq!(load_permissions(&path).unwrap(), Some(settings(2)));
-    }
-
-    #[test]
-    fn a_rule_added_keeps_the_comments_of_the_ones_before_it() {
-        // « Always allow » appends a rule and saves the whole list.
-        let temp = tempfile::tempdir().unwrap();
-        let path = temp.path().join("permissions.toml");
-        let store = ConfigPermissions::new(&path);
-        store.save(&settings(1)).unwrap();
-        let saved = std::fs::read_to_string(&path).unwrap();
-        std::fs::write(
-            &path,
-            saved.replacen("pattern = ", "# never touch my drafts\npattern = ", 1),
-        )
-        .unwrap();
-        let mut grown = settings(2);
-        grown.rules.push(PermissionRule {
-            tool: "mail.send".to_owned(),
-            argument: Some("/to".to_owned()),
-            pattern: Some("*@exemple.fr".to_owned()),
-            effect: Decision::Deny,
-        });
-
-        store.save(&grown).unwrap();
-        let text = std::fs::read_to_string(&path).unwrap();
-        assert!(
-            text.contains("# never touch my drafts\npattern = "),
-            "{text}"
-        );
-        assert!(text.contains("tool = \"mail.send\""), "{text}");
-        assert_eq!(load_permissions(&path).unwrap(), Some(grown));
-    }
-
-    #[test]
-    fn a_record_keeps_a_comment_inside_a_folder_list() {
-        let temp = tempfile::tempdir().unwrap();
-        let path = temp.path().join("permissions.toml");
-        let store = ConfigPermissions::new(&path);
-        store.save(&settings(1)).unwrap();
-        let saved = std::fs::read_to_string(&path).unwrap();
-        let line = "protectedFolders = ['C:\\Windows']";
-        assert!(saved.contains(line), "{saved}");
-        let typed = saved.replace(
-            line,
-            "protectedFolders = [\n  # system folders\n  'C:\\Windows',\n]",
-        );
-        std::fs::write(&path, &typed).unwrap();
-
-        store.save(&settings(2)).unwrap();
-        let text = std::fs::read_to_string(&path).unwrap();
-        assert!(text.contains("# system folders\n"), "{text}");
-        assert_eq!(load_permissions(&path).unwrap(), Some(settings(2)));
-    }
-
-    #[test]
-    fn a_file_saved_before_forbidden_folders_is_recorded_over() {
-        let temp = tempfile::tempdir().unwrap();
-        let path = temp.path().join("permissions.toml");
-        std::fs::write(
-            &path,
-            "revision = 0\nvalidation = \"sensitive\"\nrules = []\nprotectedFolders = []\n",
-        )
-        .unwrap();
-        ConfigPermissions::new(&path).save(&settings(1)).unwrap();
-        assert_eq!(load_permissions(&path).unwrap(), Some(settings(1)));
-    }
-
-    #[test]
-    fn an_unreadable_file_is_an_error_and_is_kept() {
-        let temp = tempfile::tempdir().unwrap();
-        let path = temp.path().join("permissions.toml");
-        std::fs::write(&path, "revision = \"one\"\n").unwrap();
-        let err = ConfigPermissions::new(&path)
-            .save(&settings(0))
-            .unwrap_err();
-        assert!(matches!(err, StoreError::Write(_)), "{err}");
-        assert_eq!(
-            std::fs::read_to_string(&path).unwrap(),
-            "revision = \"one\"\n"
-        );
-    }
-
-    #[test]
-    fn a_rule_typed_by_hand_that_cannot_match_is_kept_not_written_over() {
-        // The first rule of the file or the second: each one is checked.
-        for (from, to, tool) in [
-            ("\"/path\"", "\"path\"", "files.delete"),
-            ("\"/to\"", "\"to\"", "mail.send"),
-            ("*@exemple.fr", "[unclosed", "mail.send"),
-        ] {
-            let temp = tempfile::tempdir().unwrap();
-            let path = temp.path().join("permissions.toml");
-            let store = ConfigPermissions::new(&path);
-            store.save(&two_rules("*@exemple.fr")).unwrap();
-            let saved = std::fs::read_to_string(&path).unwrap();
-            let typed = saved.replace(from, to);
-            assert_ne!(typed, saved);
-            std::fs::write(&path, &typed).unwrap();
-            let err = store.save(&settings(2)).unwrap_err().to_string();
-            assert!(err.contains(tool), "{err}");
-            // Logged: never what the user wrote in the pattern.
-            assert!(!err.contains("[unclosed"), "{err}");
-            assert_eq!(std::fs::read_to_string(&path).unwrap(), typed);
-        }
-    }
-
-    /// `settings(1)` with a second rule, a `deny` on a mail's recipient.
-    fn two_rules(recipient: &str) -> PermissionSettings {
-        let mut two = settings(1);
-        two.rules.push(PermissionRule {
-            tool: "mail.send".to_owned(),
-            argument: Some("/to".to_owned()),
-            pattern: Some(recipient.to_owned()),
-            effect: Decision::Deny,
-        });
-        two
-    }
-
-    #[test]
-    fn a_deny_glob_the_gate_reads_in_nfc_does_not_stop_a_save() {
-        let temp = tempfile::tempdir().unwrap();
-        let store = ConfigPermissions::new(temp.path().join("permissions.toml"));
-        // `[f-é]` typed decomposed: a valid range once composed.
-        let settings = two_rules("[f-e\u{301}]*");
-        store.save(&settings).unwrap();
-        store.save(&settings).unwrap();
-    }
-
-    #[test]
-    fn an_unwritable_file_is_an_error() {
-        let temp = tempfile::tempdir().unwrap();
-        // A folder where the file should be.
-        let path = temp.path().join("permissions.toml");
-        std::fs::create_dir(&path).unwrap();
-        let err = ConfigPermissions::new(&path)
-            .save(&settings(0))
-            .unwrap_err();
-        assert!(matches!(err, StoreError::Write(_)), "{err}");
-    }
-}
+mod tests;

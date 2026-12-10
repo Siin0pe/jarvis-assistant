@@ -4,9 +4,9 @@
 use jarvis_protocol::{HistoryCursor, HistoryPage, HistoryQuery, SessionId, SessionSummary};
 use rusqlite::params;
 
-use super::Database;
 use super::preview;
 use super::sql::{from_sql, to_sql};
+use super::{Database, Db};
 use crate::error::Result;
 
 impl Database {
@@ -33,8 +33,10 @@ impl Database {
         let pattern = filter
             .query
             .map(|q| format!("%{}%", escape_like(&preview::folded(q))));
-        let mut statement = self.conn.prepare(
-            "SELECT s.id, s.preview, s.created_at_ms, s.updated_at_ms,
+        let mut statement = self
+            .conn
+            .prepare(
+                "SELECT s.id, s.preview, s.created_at_ms, s.updated_at_ms,
                     (SELECT COUNT(*) FROM turns t WHERE t.session_id = s.id)
              FROM sessions s
              WHERE (?1 IS NULL
@@ -43,7 +45,8 @@ impl Database {
                AND (?3 IS NULL OR s.preview_folded LIKE ?3 ESCAPE '\\')
              ORDER BY s.updated_at_ms DESC, s.id
              LIMIT ?4",
-        )?;
+            )
+            .db()?;
         let mut sessions = statement
             .query_map(
                 params![after_ms, after_id, pattern, i64::from(limit) + 1],
@@ -58,8 +61,10 @@ impl Database {
                         updated_at_ms: from_sql(row.get(3)?)?,
                     })
                 },
-            )?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
+            )
+            .db()?
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .db()?;
         let more = sessions.len() > limit as usize;
         sessions.truncate(limit as usize);
         let next = sessions.last().filter(|_| more).map(HistoryCursor::after);

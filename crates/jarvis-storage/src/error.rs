@@ -6,6 +6,10 @@ use std::path::{Path, PathBuf};
 
 use jarvis_protocol::{ManifestError, PluginId};
 
+use crate::database::error::{MigrationError, SqliteError};
+use crate::logs::error::LoggerError;
+use crate::secrets::error::SecretError;
+
 /// What a `toml` error says went wrong, without a word of the file it read.
 ///
 /// The message of [`StorageError::TomlRead`] names the kind of error, never
@@ -147,10 +151,10 @@ pub enum StorageError {
     },
     /// The SQLite database failed.
     #[error("database error: {0}")]
-    Sqlite(#[from] rusqlite::Error),
+    Sqlite(#[from] SqliteError),
     /// The database schema could not be brought up to date.
     #[error("database migration failed: {0}")]
-    Migration(#[from] rusqlite_migration::Error),
+    Migration(#[from] MigrationError),
     /// A turn stored as JSON could not be read or written.
     #[error("invalid stored turn: {0}")]
     Json(#[from] serde_json::Error),
@@ -159,7 +163,7 @@ pub enum StorageError {
     Timestamp(u64),
     /// The system credential store failed or could not be reached.
     #[error("credential store error: {0}")]
-    Secret(#[from] keyring_core::Error),
+    Secret(#[from] SecretError),
     /// The log files asked for cannot be written: fewer than two files
     /// kept, or a rotation size of zero.
     #[error("invalid log files: {0}")]
@@ -169,7 +173,7 @@ pub enum StorageError {
     LogLevel(String),
     /// Another logger already runs in this process.
     #[error("cannot install the logger: {0}")]
-    Logger(#[from] tracing_subscriber::util::TryInitError),
+    Logger(#[from] LoggerError),
 }
 
 impl StorageError {
@@ -221,3 +225,43 @@ fn position(text: &str, offset: usize) -> (usize, usize) {
 
 /// Result of a storage operation.
 pub type Result<T> = std::result::Result<T, StorageError>;
+
+#[cfg(test)]
+mod tests {
+    use super::TomlErrorKind;
+
+    #[test]
+    fn reads_each_kind_of_toml_error() {
+        // The prefixes `toml` and `serde` give their messages, one per kind.
+        for (message, kind) in [
+            ("missing field `validation`", TomlErrorKind::MissingField),
+            (
+                "unknown field `extra`, expected one of `revision`, `validation`",
+                TomlErrorKind::UnknownField,
+            ),
+            ("duplicate field `a`", TomlErrorKind::DuplicateKey),
+            (
+                "duplicate key `a` in table `s`",
+                TomlErrorKind::DuplicateKey,
+            ),
+            (
+                "invalid type: string \"one\", expected u32",
+                TomlErrorKind::InvalidValue,
+            ),
+            (
+                "invalid value: integer `-1`, expected u32",
+                TomlErrorKind::InvalidValue,
+            ),
+            (
+                "unknown variant `sometimes`, expected `off` or `sensitive`",
+                TomlErrorKind::InvalidValue,
+            ),
+            (
+                "TOML parse error at line 1, column 3",
+                TomlErrorKind::Syntax,
+            ),
+        ] {
+            assert_eq!(TomlErrorKind::of(message), kind, "{message}");
+        }
+    }
+}

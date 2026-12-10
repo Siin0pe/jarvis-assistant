@@ -298,7 +298,7 @@ The model reads and changes the settings too (JAR-192, built, [ADR-0052](decisio
 
 ## Storage
 
-Status: **built** in `jarvis-storage` (JAR-4) for the folder, the TOML files, the database and the secrets, and for the logs (JAR-60); models are written by `jarvis-models` (JAR-82), and by the application itself at start (JAR-37, [ADR-0047](decisions/ADR-0047-models-installed-by-the-application.md)). See [ADR-0012](decisions/ADR-0012-local-storage.md).
+Status: **built** in `jarvis-storage` (JAR-4) for the folder, the TOML files, the database and the secrets, and for the logs (JAR-60); models are written by `jarvis-models` (JAR-82), and by the application itself at start (JAR-37, [ADR-0047](decisions/ADR-0047-models-installed-by-the-application.md)). See [ADR-0012](decisions/ADR-0012-local-storage.md). Each adapter keeps the crate it reaches outside in one module — `rusqlite` and `rusqlite_migration` under `database/`, `keyring_core` in `secrets`, `tracing_subscriber` in `logs` — and wraps that crate's error in a leaf of the module, so the crate's shared `StorageError` names no outside crate; the TOML file read and its atomic write live once, in `toml_file` (JAR-282).
 
 All local, under `Jarvis` in the system's local data folder by default (`%LOCALAPPDATA%` on Windows, `$XDG_DATA_HOME` or `~/.local/share` on Linux, `~/Library/Application Support` on macOS), moved with the `JARVIS_DATA_DIR` environment variable (spec §6.6: configurable data folder).
 

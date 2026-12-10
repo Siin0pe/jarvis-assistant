@@ -6,9 +6,9 @@ use jarvis_protocol::{
 };
 use rusqlite::{OptionalExtension, Transaction, params};
 
-use super::Database;
 use super::preview;
 use super::sql::{from_sql, to_sql};
+use super::{Database, Db};
 use crate::error::Result;
 
 impl Database {
@@ -19,7 +19,7 @@ impl Database {
     /// [`StorageError::Sqlite`](crate::StorageError::Sqlite), [`StorageError::Json`](crate::StorageError::Json) or
     /// [`StorageError::Timestamp`](crate::StorageError::Timestamp).
     pub fn save_session(&mut self, session: &Session) -> Result<()> {
-        let tx = self.conn.transaction()?;
+        let tx = self.conn.transaction().db()?;
         let preview: String = session
             .turns
             .first()
@@ -47,9 +47,9 @@ impl Database {
                 to_sql(session.created_at_ms)?,
                 to_sql(session.updated_at_ms)?,
             ],
-        )?;
+        ).db()?;
         replace_turns(&tx, session)?;
-        tx.commit()?;
+        tx.commit().db()?;
         Ok(())
     }
 
@@ -66,7 +66,7 @@ impl Database {
     /// [`StorageError::Sqlite`](crate::StorageError::Sqlite), [`StorageError::Json`](crate::StorageError::Json) or
     /// [`StorageError::Timestamp`](crate::StorageError::Timestamp).
     pub fn save_turn(&mut self, session: &SessionHead, turn: &Turn) -> Result<()> {
-        let tx = self.conn.transaction()?;
+        let tx = self.conn.transaction().db()?;
         let preview: String = turn
             .input
             .text()
@@ -87,7 +87,7 @@ impl Database {
                 to_sql(session.created_at_ms)?,
                 to_sql(session.updated_at_ms)?,
             ],
-        )?;
+        ).db()?;
         // A turn recorded before keeps its position; a new one goes last.
         // Its session cannot change: a turn belongs to one session.
         tx.execute(
@@ -105,8 +105,9 @@ impl Database {
                 to_sql(turn.started_at_ms)?,
                 serde_json::to_string(turn)?,
             ],
-        )?;
-        tx.commit()?;
+        )
+        .db()?;
+        tx.commit().db()?;
         Ok(())
     }
 
@@ -129,23 +130,26 @@ impl Database {
                     ))
                 },
             )
-            .optional()?
+            .optional()
+            .db()?
         else {
             return Ok(None);
         };
         let mut statement = self
             .conn
-            .prepare("SELECT data FROM turns WHERE session_id = ?1 ORDER BY position")?;
+            .prepare("SELECT data FROM turns WHERE session_id = ?1 ORDER BY position")
+            .db()?;
         let turns = statement
-            .query_map([id.as_str()], |row| row.get::<_, String>(0))?
-            .map(|data| Ok(serde_json::from_str::<Turn>(&data?)?))
+            .query_map([id.as_str()], |row| row.get::<_, String>(0))
+            .db()?
+            .map(|data| Ok(serde_json::from_str::<Turn>(&data.db()?)?))
             .collect::<Result<Vec<_>>>()?;
         Ok(Some(Session {
             id: id.clone(),
             turns,
             profile: ModelProfileId::new(profile),
-            created_at_ms: from_sql(created)?,
-            updated_at_ms: from_sql(updated)?,
+            created_at_ms: from_sql(created).db()?,
+            updated_at_ms: from_sql(updated).db()?,
         }))
     }
 
@@ -159,7 +163,8 @@ impl Database {
     pub fn delete_session(&self, id: &SessionId) -> Result<bool> {
         Ok(self
             .conn
-            .execute("DELETE FROM sessions WHERE id = ?1", [id.as_str()])?
+            .execute("DELETE FROM sessions WHERE id = ?1", [id.as_str()])
+            .db()?
             > 0)
     }
 }
@@ -168,19 +173,24 @@ fn replace_turns(tx: &Transaction<'_>, session: &Session) -> Result<()> {
     tx.execute(
         "DELETE FROM turns WHERE session_id = ?1",
         [session.id.as_str()],
-    )?;
-    let mut insert = tx.prepare(
-        "INSERT INTO turns (id, session_id, position, started_at_ms, data)
+    )
+    .db()?;
+    let mut insert = tx
+        .prepare(
+            "INSERT INTO turns (id, session_id, position, started_at_ms, data)
          VALUES (?1, ?2, ?3, ?4, ?5)",
-    )?;
+        )
+        .db()?;
     for (position, turn) in (0_i64..).zip(&session.turns) {
-        insert.execute(params![
-            turn.id.as_str(),
-            session.id.as_str(),
-            position,
-            to_sql(turn.started_at_ms)?,
-            serde_json::to_string(turn)?,
-        ])?;
+        insert
+            .execute(params![
+                turn.id.as_str(),
+                session.id.as_str(),
+                position,
+                to_sql(turn.started_at_ms)?,
+                serde_json::to_string(turn)?,
+            ])
+            .db()?;
     }
     Ok(())
 }

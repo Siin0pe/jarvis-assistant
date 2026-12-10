@@ -2,7 +2,6 @@
 //! the keys that changed, and nothing else of the file.
 
 use std::collections::BTreeMap;
-use std::path::Path;
 
 use jarvis_protocol::{
     Appearance, CoreSettings, Lang, PluginId, QuietHours, SettingsStore, ShortcutAction, Theme,
@@ -10,25 +9,10 @@ use jarvis_protocol::{
 };
 use jarvis_storage::{Config, ConfigStore};
 
-const WRITTEN: &str = "# My Jarvis\n\n[settings]\n# Answers in English.\nlanguage = \"en\"\n\
-                       # Quick to give up.\nidleTimeoutMs = 5000\n";
+#[path = "support/config.rs"]
+mod support;
 
-#[expect(
-    clippy::unwrap_used,
-    reason = "test helper: a file the test wrote must read back"
-)]
-fn read(path: &Path) -> String {
-    std::fs::read_to_string(path).unwrap()
-}
-
-/// The settings as the file above reads.
-fn recorded() -> CoreSettings {
-    CoreSettings {
-        language: Lang::En,
-        idle_timeout_ms: 5_000,
-        ..CoreSettings::default()
-    }
-}
+use support::{WRITTEN, read, recorded};
 
 #[test]
 fn only_the_changed_keys_are_written_and_the_comments_stay() {
