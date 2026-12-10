@@ -143,7 +143,7 @@ describe("the journey's frame", () => {
       "Jarvis écoute ta voix, comprend ta demande et répond, à l'écrit comme à l'oral, avec un modèle qui tourne sur cet ordinateur. Il peut aussi agir sur ton ordinateur, avec ton accord.",
     );
     expect(root.textContent).toContain(
-      "Tout ce que tu dis, tes conversations et ce que Jarvis retient restent ici. Seules la recherche web, la mise à jour, le mail et l'agenda passent par internet, quand tu les utilises.",
+      "Tout ce que tu dis, tes conversations et ce que Jarvis retient restent ici. Seules la recherche web, la mise à jour, le mail et l'agenda passent par internet.",
     );
     expect(root.textContent).not.toMatch(/\b(vous|votre|vos)\b/i);
   });
@@ -188,11 +188,14 @@ describe("the journey's frame", () => {
     );
   });
 
-  it("says which driver version an older driver needs", () => {
-    const root = render(Journey, { journey: machineStep(machine({ driverTooOld: true })) });
+  it("says the driver version the core reports as the minimum", () => {
+    const root = render(
+      Journey,
+      { journey: machineStep(machine({ driverTooOld: true, driverMinimum: 600 })) },
+    );
 
     expect(find(root, ".advice").textContent).toBe(
-      "Ton pilote NVIDIA est trop ancien : la version 580 ou plus récente est nécessaire. Mets-le à jour, puis relance Jarvis.",
+      "Ton pilote NVIDIA est trop ancien : la version 600 ou plus récente est nécessaire. Mets-le à jour, puis relance Jarvis.",
     );
   });
 

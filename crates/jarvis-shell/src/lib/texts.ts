@@ -1,12 +1,13 @@
-// Every text the HUD shows, in one module: French for now, as the mockups;
-// English comes later by swapping this module (HUD rules, § 2).
+// Every text the HUD shows, in French for now, as the mockups; English comes
+// later by swapping these modules (HUD rules, § 2). The first-launch
+// journey's words and the privacy page sit in their own modules under
+// `texts/` (JAR-264).
 
 import type { SessionFailure } from "./history/session.svelte";
 import type { SettingsSection } from "./nav/screen";
 import type { OrbState } from "./orb/state";
 import type { ShortcutAction } from "./protocol/ShortcutAction";
 import type { NoticeLevel } from "./protocol/NoticeLevel";
-import type { OnboardingStep } from "./protocol/OnboardingStep";
 import type { BubbleKey } from "./reduced/bubble";
 import type { PluginPermission } from "./protocol/PluginPermission";
 import type { ProfileKind } from "./protocol/ProfileKind";
@@ -15,10 +16,9 @@ import type { Decision } from "./protocol/Decision";
 import type { ValidationMode } from "./protocol/ValidationMode";
 import type { DiffLineKind } from "./popups/file/change";
 import type { LookMode } from "./popups/screen/look";
-import type { PrivacyNote } from "./protocol/PrivacyNote";
-
-/** A command the core never received (the bridge is down). */
-const UNREACHABLE = "Jarvis ne répond pas : rien n'a changé.";
+import { onboardingTexts } from "./texts/onboarding";
+import { PRIVACY, privacyTexts } from "./texts/privacy";
+import { UNREACHABLE } from "./texts/shared";
 
 /** Small counts said in words (« Il manque deux informations »), from 0. */
 const numberWords = ["zéro", "une", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix"];
@@ -34,19 +34,6 @@ export type TurnEnd = "interrupted" | "failed" | "running";
 
 /** The locale dates and times are written in (`Intl`). */
 export const LOCALE = "fr-FR";
-
-/**
- * What left the computer, one sentence per closed `PrivacyNote` of the
- * protocol (JAR-169, ADR-0067). A plugin picks the note; the HUD owns the
- * words, so no plugin can say « nothing left » itself.
- */
-const PRIVACY = {
-  analyzed_locally_not_saved: "Image analysée sur cet ordinateur, non enregistrée.",
-  only_query_sent:
-    "Seule la recherche est sortie de cet ordinateur, vers le service de recherche. La réponse a été écrite en local.",
-  nothing_sent: "Rien n'est sorti de cet ordinateur.",
-  kept_undoable: "La modification reste annulable un moment, et une copie de l'ancienne version est gardée.",
-} satisfies Record<PrivacyNote, string>;
 
 export const texts = {
   badge: {
@@ -250,116 +237,8 @@ export const texts = {
       voiceEn: "Voix anglaise",
     },
   },
-  /**
-   * The first-launch journey's frame (JAR-263, ADR-0072): the seven steps'
-   * names, one plain sentence each, and the way through. The core sends the
-   * list and the current step; these are the words it is shown with.
-   */
-  journey: {
-    /** The rail's accessible name. */
-    rail: "Étapes de l'accueil",
-    steps: {
-      welcome: "Bienvenue",
-      machine: "La machine",
-      model: "Le modèle",
-      voice: "Langue et voix",
-      microphone: "Le micro",
-      download: "Le téléchargement",
-      ready: "Prêt",
-    } satisfies Record<OnboardingStep, string>,
-    /** What each step settles, in the second person, as the rest of the HUD. */
-    leads: {
-      welcome: "Nous allons préparer Jarvis ensemble, en quelques étapes. Rien n'est choisi à ta place.",
-      machine: "Jarvis regarde la carte graphique de ton ordinateur et sa mémoire vidéo, pour proposer un modèle qui tourne bien.",
-      model: "Choisis le modèle de langage qui répondra, selon ce que ta machine peut faire.",
-      voice: "Choisis la langue de Jarvis et écoute sa voix avant de continuer.",
-      microphone: "Choisis ton micro et dis « Jarvis » une fois. Tu peux passer cette étape.",
-      download: "Jarvis installe le modèle choisi. Tu peux fermer Jarvis : il reprendra où il s'est arrêté.",
-      ready: "Tout est en place. Dis « Jarvis » pour lui parler, ou écris-lui.",
-    } satisfies Record<OnboardingStep, string>,
-    /** The welcome step: what Jarvis does, and what stays on this computer (JAR-264). */
-    welcome: {
-      what: "Jarvis écoute ta voix, comprend ta demande et répond, à l'écrit comme à l'oral, avec un modèle qui tourne sur cet ordinateur. Il peut aussi agir sur ton ordinateur, avec ton accord.",
-      privacy:
-        "Tout ce que tu dis, tes conversations et ce que Jarvis retient restent ici. Seules la recherche web, la mise à jour, le mail et l'agenda passent par internet, quand tu les utilises.",
-    },
-    /** The machine step, drawn from `OnboardingState.machine`, never guessed (JAR-264). */
-    machine: {
-      reading: "Lecture de ta machine…",
-      /** A value the driver did not give: shown, never replaced by a zero. */
-      unknown: "Non communiqué",
-      facts: {
-        card: "Carte graphique",
-        memory: "Mémoire vidéo",
-        driver: "Pilote",
-      },
-      advice: {
-        noCard:
-          "Aucune carte NVIDIA détectée : Jarvis tournera sur le processeur, plus lentement. Pour en profiter pleinement, installe une carte NVIDIA, puis relance Jarvis.",
-        belowSmallest:
-          "La mémoire vidéo de ta carte est sous le plus petit modèle : il tournera en partie sur le processeur, plus lentement. Tu peux continuer ainsi, ou utiliser une carte avec plus de mémoire.",
-        driverTooOld: (minimum: number) =>
-          `Ton pilote NVIDIA est trop ancien : la version ${minimum} ou plus récente est nécessaire. Mets-le à jour, puis relance Jarvis.`,
-      },
-    },
-    /** What a screen reader hears when the step changes. */
-    announce: (position: number, total: number, title: string) => `Étape ${position} sur ${total} : ${title}`,
-    previous: "Précédent",
-    next: "Suivant",
-    /**
-     * The microphone step may be passed (ADR-0072 point 2): its primary
-     * button says so until Jarvis heard its name (JAR-267).
-     */
-    pass: "Passer",
-    /** The last step ends the journey (`onboarding.finish`). */
-    finish: "Terminer",
-    /**
-     * A move the core refused. Its reason is the core's English; the HUD says
-     * what the user can act on, and names the step asked for.
-     */
-    refused: (step: string) => `Impossible d'aller à « ${step} » pour le moment.`,
-    /** A command the core never received (the bridge is down). */
-    unreachable: UNREACHABLE,
-    /** The preselected profile could not be written when the model step was left. */
-    profileRefused: "Jarvis n'a pas pu enregistrer le modèle présélectionné.",
-    /** The discreet line the frame carries during the steps after the choice. */
-    download: {
-      /** The progress bar's accessible name. */
-      label: "Téléchargement du modèle de langage",
-      /** The line's visible name. */
-      name: "Modèle de langage",
-      /** The figure's words, by the state of the download. */
-      ready: "Prêt",
-      paused: "En pause",
-      failed: "Interrompu",
-      waiting: "En attente",
-      running: "En cours",
-      /** « 7,4 Go sur 11,6 Go »; each size already carries its unit. */
-      size: (done: string, total: string) => `${done} sur ${total}`,
-    },
-    /** The microphone and wake-word step (JAR-267). */
-    microphone: {
-      /** The microphone list's label. */
-      choose: "Ton micro",
-      /** The level meter's visible and accessible name. */
-      level: "Niveau du micro",
-      /** The step waits for one « Jarvis ». */
-      waiting: "Dis « Jarvis » une fois, pour vérifier que le réveil marche.",
-      /** The wake word was heard. */
-      heard: "Jarvis t'a entendu.",
-      /** Nothing was heard within the step's wait (JAR-267's 8 s). */
-      timeout:
-        "Toujours rien entendu. Vérifie que le micro choisi est le bon, puis réessaie. Tu peux aussi passer cette étape.",
-      retry: "Réessayer",
-      /** `audio.devices` listed nothing. */
-      noMicrophone: "Aucun micro trouvé. Branche un micro, puis réessaie.",
-      /** `audio.devices` was refused or did not answer. */
-      devicesFailed: "Les micros n'ont pas pu être lus.",
-      /** The settings, where the chosen microphone is kept, could not be read. */
-      settingsFailed: "Le micro choisi n'a pas pu être lu.",
-      loading: "Lecture du micro…",
-    },
-  },
+  /** The first-launch journey's frame and its steps (JAR-263, JAR-264). */
+  journey: onboardingTexts,
   popups: {
     /** The frame's close button, read by a screen reader (the glyph is ×). */
     close: "Fermer",
@@ -922,43 +801,7 @@ export const texts = {
       unreachable: "Jarvis ne répond pas : rien n'a changé.",
     },
   },
-  privacy: {
-    outTitle: "Ce qui sort de cet ordinateur",
-    outLead: "Seules la recherche web, la mise à jour, le mail et l'agenda passent par internet.",
-    /** The lead when the active profile's model is not on this computer. */
-    outLeadRemote: "Tes demandes partent au modèle ci-dessous ; à part lui, seules la recherche web, la mise à jour, le mail et l'agenda passent par internet.",
-    modelLocal: (address: string) => `Le modèle tourne ici (${address}) : tes demandes ne partent pas en ligne.`,
-    modelRemote: (address: string) => `Le modèle de ce profil est hors de cet ordinateur, à l'adresse ${address} : tes demandes y partent.`,
-    modelUnknown: "Le profil du modèle n'a pas pu être lu.",
-    voice: "L'écoute, la reconnaissance et la voix tournent ici.",
-    pluginsMissing: "Le détail fonction par fonction arrive avec la liste des fonctions (JAR-154).",
-    pluginNetwork: "Passe par internet, sur demande",
-    pluginLocal: "Reste sur cet ordinateur",
-    whereTitle: "Où sont tes données",
-    whereLead: "Tout est dans un dossier, sur cet ordinateur :",
-    whereUnknown: "Le dossier de données n'a pas pu être lu.",
-    files: [
-      ["config.toml", "réglages et profils du modèle"],
-      ["permissions.toml", "autorisations"],
-      ["jarvis.db", "conversations et souvenirs"],
-      ["plugins", "données de chaque fonction"],
-      ["models", "modèles"],
-      ["wakeword", "ton modèle de réveil, appris sur ta voix"],
-      ["logs", "journaux"],
-    ] as const,
-    secrets: "Mots de passe et jetons : dans le coffre de ton système, jamais en clair ni dans un fichier.",
-    logsTitle: "Journaux",
-    logsRotation: "Ce que Jarvis fait, pour comprendre une panne, dans logs : un nouveau fichier tous les 10 Mo, les 5 derniers gardés.",
-    logsContent: "Jamais de mot de passe, de jeton, ni le contenu de tes demandes, de tes fichiers ou de tes mails.",
-    eraseTitle: "Effacer",
-    eraseLead: "Ce que Jarvis garde s'efface là où il le montre.",
-    memories: "Souvenirs",
-    memoriesHelp: "Oublier un souvenir, ou tous : dans Écoute et mémoire.",
-    memoriesOpen: "Ouvrir Écoute et mémoire",
-    conversations: "Conversations",
-    conversationsHelp: "Supprimer une conversation : dans l'Historique.",
-    conversationsOpen: "Ouvrir l'historique",
-  },
+  privacy: privacyTexts,
 } as const;
 
 /** The first journey: write, read the answer, interrupt, answer the card (JAR-141). */

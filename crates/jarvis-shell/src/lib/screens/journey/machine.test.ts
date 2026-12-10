@@ -81,11 +81,11 @@ describe("the machine the core found", () => {
     ]);
   });
 
-  it("says which driver version the card needs", () => {
-    const view = machineView(machine({ driverTooOld: true }));
+  it("says the driver version the core reports as the minimum", () => {
+    const view = machineView(machine({ driverTooOld: true, driverMinimum: 600 }));
 
     expect(view?.advice).toEqual([
-      "Ton pilote NVIDIA est trop ancien : la version 580 ou plus récente est nécessaire. Mets-le à jour, puis relance Jarvis.",
+      "Ton pilote NVIDIA est trop ancien : la version 600 ou plus récente est nécessaire. Mets-le à jour, puis relance Jarvis.",
     ]);
   });
 

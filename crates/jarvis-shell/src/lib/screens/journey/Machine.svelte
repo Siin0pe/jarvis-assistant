@@ -14,7 +14,7 @@
 </script>
 
 {#if view === null}
-  <p class="reading" role="status">{texts.journey.machine.reading}</p>
+  <p class="reading">{texts.journey.machine.reading}</p>
 {:else}
   {#if view.facts.length > 0}
     <dl class="facts">
@@ -67,7 +67,7 @@
   .advice {
     max-width: 560px;
     margin: var(--space-20) 0 0;
-    font-size: var(--text-small);
+    font-size: var(--text-body);
     line-height: var(--leading-body);
     color: var(--color-warning);
   }
