@@ -7,7 +7,7 @@ import type { ModelItem } from "../protocol/ModelItem";
 import type { ModelItemStatus } from "../protocol/ModelItemStatus";
 import type { Lang } from "../protocol/Lang";
 import type { ModelPart } from "../protocol/ModelPart";
-import { canContinue, installRows, progressText, progressValue, remainingText, volumeText } from "./onboarding";
+import { canContinue, installRows, progressText, progressValue, remainingText, rowSize, volumeText } from "./onboarding";
 
 function item(part: ModelPart, status: ModelItemStatus, done = 0, total = 100, lang: Lang | null = null): ModelItem {
   return { modelId: `${part}-${lang ?? "model"}`, part, lang, status, doneBytes: done, totalBytes: total };
@@ -73,7 +73,26 @@ describe("installRows", () => {
         item("listening", { state: "failed", reason }, 5, 20),
       ]),
     );
-    expect(rows).toEqual([{ key: "listening", label: "Écoute et reconnaissance vocale", state: "error", reason }]);
+    expect(rows).toEqual([
+      {
+        key: "listening",
+        label: "Écoute et reconnaissance vocale",
+        state: "error",
+        reason,
+        doneBytes: 15,
+        totalBytes: 30,
+      },
+    ]);
+  });
+
+  it("carries the bytes of each part, for the download step (JAR-268)", () => {
+    const rows = installRows(mockup);
+    expect(rows.map((row) => [row.doneBytes, row.totalBytes])).toEqual([
+      [7_400_000_000, 11_600_000_000],
+      [0, 1_100_000_000],
+      [475_276_334, 475_276_334],
+      [226_846_855, 226_846_855],
+    ]);
   });
 
   it("keeps the English voice apart from the French one", () => {
@@ -88,6 +107,13 @@ describe("the whole's progress", () => {
     expect(volumeText(8_100_000_000)).toBe("8,1 Go");
     expect(progressText(mockup)).toBe("8,1 Go sur 13,4 Go");
     expect(progressValue(mockup)).toBeCloseTo(8_102_123_189 / 13_402_123_189);
+  });
+
+  it("writes a part's bytes, and its size alone once it is installed", () => {
+    const rows = installRows(mockup);
+    expect(rowSize(rows[0])).toBe("7,4 Go sur 11,6 Go");
+    expect(rowSize(rows[1])).toBe("0 Go sur 1,1 Go");
+    expect(rowSize(rows[2])).toBe("0,5 Go");
   });
 
   it("says nothing while the total is unknown", () => {

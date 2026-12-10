@@ -222,8 +222,12 @@ export const texts = {
     /** The whole run ended. */
     done: "Terminé",
     paused: "Téléchargement en pause",
+    /** Stops the download at the byte reached (`models.pause`). */
+    pause: "Mettre en pause",
     resume: "Reprendre",
     retry: "Réessayer",
+    /** A failed row's retry, read by a screen reader: the visible word stays « Réessayer ». */
+    retryOf: (label: string) => `Réessayer le téléchargement de ${label}`,
     /** The state line when a run ended with a failed model. */
     stopped: "Le téléchargement s'est arrêté.",
     /** The first launch's way out, once every model is ready. */
@@ -235,8 +239,8 @@ export const texts = {
     installFailed: (reason: string) => `L'installation n'a pas pu être lue : ${reason}`,
     /** One model's download failed. */
     itemFailed: (reason: string) => `Échec du téléchargement : ${reason}`,
-    /** A resume or retry the core refused. */
-    retryRefused: (code: string) => `La reprise a été refusée (${code}).`,
+    /** A pause, a resume or a retry the core refused. */
+    commandRefused: (code: string) => `Jarvis n'a pas pu changer le téléchargement (${code}).`,
     parts: {
       language: "Modèle de langage",
       vision: "Partie vision du modèle (même Qwen3 8)",

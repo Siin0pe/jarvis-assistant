@@ -9,9 +9,11 @@
     value?: number;
     label: string;
     valueText?: string;
+    /** The core or the system asked for less motion (JAR-246): no sweep, no fill transition. */
+    still?: boolean;
   }
 
-  let { value, label, valueText }: Props = $props();
+  let { value, label, valueText, still = false }: Props = $props();
 
   // A share outside 0..1 (a size that grew) is shown at the nearest end; one
   // that is not a number (0 of an unknown 0) is an unknown end.
@@ -21,6 +23,7 @@
 
 <div
   class="track"
+  class:still
   role="progressbar"
   aria-label={label}
   aria-valuemin={0}
@@ -61,6 +64,17 @@
     width: 30%;
     background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-text) 70%, transparent), transparent);
     animation: shine var(--duration-shine) var(--ease-pulse) infinite;
+  }
+
+  /* The core's `reducedMotion` setting (JAR-246): the bar steps to its value,
+     and an unknown end stops sweeping. */
+  .still .fill,
+  .still .shine {
+    animation: none;
+  }
+
+  .still .fill {
+    transition: none;
   }
 
   @keyframes shine {
