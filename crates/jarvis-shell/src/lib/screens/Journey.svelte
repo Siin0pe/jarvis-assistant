@@ -8,12 +8,13 @@
   // until a choice is recorded, ADR-0072 point 2) and, from the last step,
   // `onboarding.finish`, then draws the `onboarding.state` that follows
   // (ADR-0005). The steps' own controls come with their tickets: the
-  // model step's with JAR-265 (`steps/ModelStep.svelte`), the microphone
-  // step's with JAR-267, the download's with JAR-268
-  // (`steps/DownloadStep.svelte`), the others' with JAR-264, JAR-266 and
-  // JAR-269.
+  // model step's with JAR-265 (`steps/ModelStep.svelte`), « Langue et voix »
+  // with JAR-266 (`steps/VoiceStep.svelte`), the microphone step's with
+  // JAR-267 (`steps/MicrophoneStep.svelte`), the download's with JAR-268
+  // (`steps/DownloadStep.svelte`), the others' with JAR-264 and JAR-269.
   import { send as coreSend, type Send } from "../bridge/send";
   import type { Command } from "../protocol/Command";
+  import type { CoreSettings } from "../protocol/CoreSettings";
   import type { ModelInstall } from "../protocol/ModelInstall";
   import type { ModelProfileId } from "../protocol/ModelProfileId";
   import type { OnboardingState } from "../protocol/OnboardingState";
@@ -31,6 +32,7 @@
   import { type PickFile } from "./pick";
   import MicrophoneStep from "./steps/MicrophoneStep.svelte";
   import ModelStep from "./steps/ModelStep.svelte";
+  import VoiceStep from "./steps/VoiceStep.svelte";
 
   let {
     journey,
@@ -39,6 +41,7 @@
     level = 0,
     woke = null,
     waitMs,
+    settings = null,
     send = coreSend,
     pick = undefined,
     reducedMotion = false,
@@ -59,6 +62,8 @@
     woke?: Since<WakeSource> | null;
     /** How long the microphone step waits for « Jarvis »; 8 s by default. */
     waitMs?: number;
+    /** The settings as the core last published them, for the steps that edit them. */
+    settings?: CoreSettings | null;
     /** Sends the frame's commands. */
     send?: Send;
     /** The model step's file picker; the demo and the tests give a fake. */
@@ -236,6 +241,8 @@
         {send}
         {pick}
       />
+    {:else if journey.step === "voice"}
+      <VoiceStep {settings} {install} {send} />
     {:else if journey.step === "microphone"}
       <MicrophoneStep {send} {level} {woke} {reducedMotion} {waitMs} bind:heard />
     {:else if journey.step === "download"}

@@ -107,6 +107,7 @@
     profile={state.profile}
     level={state.levels.input}
     woke={state.woke}
+    settings={state.settings}
     {send}
     reducedMotion={state.settings?.reducedMotion ?? false}
   />

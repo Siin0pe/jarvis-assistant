@@ -11,11 +11,17 @@
   // « Le modèle » (JAR-265) reads `&card=4|16` (the card the core found),
   // `&chosen=1` (a profile recorded by the user), `&custom=1` (a GGUF file
   // brought at an earlier launch) and `&gguf=bad` (the picker gives a file
-  // the core refuses, as a first file would be). Dev only.
+  // the core refuses, as a first file would be).
+  //
+  // « Langue et voix » (JAR-266) reads the language of `&lang=en` and the
+  // voices of `models.lock`: `&voice=missing` makes every voice of the
+  // language still to download, `&voice=absent` keeps a voice the settings
+  // name but the list no longer has. Dev only.
   import { onMount } from "svelte";
   import type { Send } from "../bridge/send";
   import type { CatalogueModel } from "../protocol/CatalogueModel";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
+  import type { CoreSettings } from "../protocol/CoreSettings";
   import type { MachineState } from "../protocol/MachineState";
   import type { ModelInstall } from "../protocol/ModelInstall";
   import type { NvidiaCard } from "../protocol/NvidiaCard";
@@ -24,6 +30,7 @@
   import type { OnboardingStep } from "../protocol/OnboardingStep";
   import type { WakeSource } from "../protocol/WakeSource";
   import type { PickFile } from "../screens/pick";
+  import type { VoiceInfo } from "../protocol/VoiceInfo";
   import Journey from "../screens/Journey.svelte";
   import type { Since } from "../stores/hud";
   import { installAt, ONBOARDING_STILL_MS } from "./install";
@@ -152,6 +159,51 @@
 
   const level = mic === "empty" ? 0 : levelAt(atMs);
 
+  // The core's settings, as `settings.get` gives them (`jarvis-protocol`'s
+  // mock): the language follows the address, `voice=absent` names a voice the
+  // list lacks.
+  const missing = query.get("voice") === "missing";
+  const absent = query.get("voice") === "absent";
+  let settings = $state<CoreSettings>({
+    revision: 4,
+    language: query.get("lang") === "en" ? "en" : "fr",
+    idleTimeoutMs: 8_000,
+    autoPauseMs: 60_000,
+    followUpMs: 20_000,
+    wakeWord: true,
+    wakeThreshold: 50,
+    inputDevice: null,
+    voices: absent ? { fr: "voix-disparue" } : {},
+    voiceOutput: true,
+    echoCancellation: true,
+    thinking: false,
+    memory: true,
+    quietHours: null,
+    autoUpdateCheck: true,
+    updateChannel: "live",
+    reducedMotion: false,
+    showTelemetry: true,
+    shortcuts: {
+      wake: "Control+Space",
+      pause: "Control+Shift+KeyP",
+      stop: "Control+Shift+KeyS",
+    },
+  });
+
+  // The voices of `models.lock`, as `voice.list` gives them: the default ones
+  // downloaded, Coqui's not; `voice=missing` leaves the language's voices to
+  // download, as a first start that is still installing them.
+  const voices: VoiceInfo[] = [
+    {
+      id: "pocket-tts-fr-estelle",
+      lang: "fr",
+      name: "Estelle",
+      installed: !missing,
+    },
+    { id: "pocket-tts-en-azelma", lang: "en", name: "Azelma", installed: true },
+    { id: "vits-coqui-fr-css10", lang: "fr", name: "Coqui CSS10", installed: false },
+  ];
+
   const moved = (next: OnboardingState): CommandOutcome => ({ status: "onboarding", onboarding: next });
 
   /** The catalogue's profiles, as `profile.list` gives them. */
@@ -215,13 +267,15 @@
           return { status: "rejected", error: { code: "unavailable", command: "audio.devices" } };
         }
         return demoSend(command);
-      case "settings.get": {
-        const answer = await demoSend(command);
-        if (answer.status !== "settings") return answer;
-        return { status: "settings", settings: { ...answer.settings, inputDevice: chosenDevice } };
-      }
+      case "settings.get":
+        return { status: "settings", settings: { ...settings, inputDevice: chosenDevice } };
       case "settings.update":
+        settings = { ...command.settings, revision: settings.revision + 1 };
         chosenDevice = command.settings.inputDevice;
+        return { status: "accepted" };
+      case "voice.list":
+        return { status: "voices", voices };
+      case "voice.test":
         return { status: "accepted" };
       default:
         return demoSend(command);
@@ -245,6 +299,7 @@
   profile={active}
   {level}
   {woke}
+  {settings}
   {send}
   {pick}
   waitMs={mic === "timeout" ? 0 : undefined}

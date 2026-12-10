@@ -4,6 +4,7 @@
 // advice, and the frame's way through. The core sends the list and the
 // current step; these are the words it is shown with.
 
+import type { Lang } from "../protocol/Lang";
 import type { ModelStrength } from "../protocol/ModelStrength";
 import type { OnboardingStep } from "../protocol/OnboardingStep";
 import { privacyTexts } from "./privacy";
@@ -125,6 +126,42 @@ export const onboardingTexts = {
     checking: "Vérification du fichier…",
     /** A `profile.select` the core refused (a switch is already running). */
     refused: "Jarvis n'a pas pu choisir ce modèle pour le moment.",
+  },
+  /**
+   * The « Langue et voix » step (JAR-266): the language of the voice and of
+   * the answers, the voice of that language among `models.lock`'s, and the
+   * test listen.
+   */
+  voiceStep: {
+    /** The two groups' names. */
+    language: "Langue",
+    voice: "Voix",
+    /** The languages of the journey, in their own names. */
+    languages: { fr: "Français", en: "Anglais" } satisfies Record<Lang, string>,
+    /** A voice whose model is not downloaded, on its row. */
+    toDownload: "À télécharger",
+    /** A voice the settings name but the core no longer lists, on its row. */
+    absent: "Absente",
+    /** The test listen's button. */
+    test: "Écouter un essai",
+    /** What the test listen says once the core took it. */
+    testing: "Jarvis dit une phrase avec cette voix.",
+    /**
+     * The chosen voice is not downloaded: the button says it and sends
+     * nothing, so the core is never asked for a voice it cannot speak.
+     */
+    notDownloaded: (name: string) =>
+      `La voix ${name} n'est pas encore téléchargée : l'écoute d'essai arrivera après son téléchargement.`,
+    /** The settings name a voice the core no longer lists. */
+    absentVoice: (name: string) =>
+      `La voix ${name} n'est plus disponible : choisis-en une autre.`,
+    /** `voice.list` has no voice for this language: nothing to test. */
+    noVoice: "Aucune voix pour cette langue : l'écoute d'essai n'est pas possible.",
+    /** `voice.list` while it is read. */
+    loading: "Lecture des voix…",
+    /** `voice.list` could not be read (its reason is in the log). */
+    failed: "Les voix n'ont pas pu être lues.",
+    retry: "Réessayer",
   },
   /** The discreet line the frame carries during the steps after the choice. */
   download: {

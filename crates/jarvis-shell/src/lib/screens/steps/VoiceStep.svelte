@@ -1,0 +1,390 @@
+<script lang="ts">
+  // The « Langue et voix » step (JAR-266, ADR-0072): the language of the voice
+  // and of the answers (`settings.update`'s `language`), the voice of that
+  // language among `models.lock`'s (`settings.update`'s `voices`), and
+  // « Écouter un essai » (`voice.test`). The choices are buttons, native and
+  // pressed with Enter, Space or a click: an arrow key never sends a change.
+  // A voice whose model is not downloaded is shown and cannot be chosen; the
+  // test button says so instead of asking the core for a voice it cannot
+  // speak. The step decides no rule: it sends the existing commands and draws
+  // what the core answers (ADR-0005).
+  import { untrack } from "svelte";
+  import { send as coreSend, type Send } from "../bridge/send";
+  import type { CoreSettings } from "../protocol/CoreSettings";
+  import type { Lang } from "../protocol/Lang";
+  import type { VoiceInfo } from "../protocol/VoiceInfo";
+  import { newest, refusalText, testRefusalText } from "../settings/voice";
+  import { texts } from "../texts";
+  import Button from "../ui/Button.svelte";
+  import {
+    chosenVoice,
+    LANGUAGES,
+    mayChoose,
+    settingsForLanguage,
+    settingsForVoice,
+    voiceChoices,
+  } from "./journey-voice";
+
+  let {
+    settings,
+    send = coreSend,
+  }: {
+    /** The settings as the core last published them; `null` until the HUD has them. */
+    settings: CoreSettings | null;
+    /** Sends the step's commands. */
+    send?: Send;
+  } = $props();
+
+  /** The settings this step shows: the core's, and a change it accepted. */
+  let shown = $state<CoreSettings | null>(untrack(() => settings));
+  /** `voice.list`'s answer, once it came. */
+  let voices = $state<VoiceInfo[] | "loading" | "failed">("loading");
+  /** A `settings.update` is in flight: one change at a time. */
+  let putting = $state(false);
+  /** Why the last change did not work, for the user. */
+  let problem = $state<string | null>(null);
+  /** What the last test listen said, for the live region. */
+  let tested = $state<string | null>(null);
+
+  // The `settings.changed` that follows an accepted change may come after the
+  // answer; the newer of the two is shown (as the settings screen does).
+  const current = $derived(newest(shown, settings));
+  const listed = $derived(Array.isArray(voices) ? voices : null);
+  const rows = $derived(current === null || listed === null ? [] : voiceChoices(listed, current));
+  const chosen = $derived(current === null || listed === null ? null : chosenVoice(listed, current));
+  const hint = $derived(
+    chosen !== null
+      ? chosen.absent
+        ? texts.journey.voiceStep.absentVoice(chosen.name)
+        : chosen.installed
+          ? null
+          : texts.journey.voiceStep.notDownloaded(chosen.name)
+      : listed !== null && rows.length === 0
+        ? texts.journey.voiceStep.noVoice
+        : null,
+  );
+  const canTest = $derived(current !== null && listed !== null && rows.length > 0);
+
+  async function loadVoices(): Promise<void> {
+    voices = "loading";
+    try {
+      const answer = await send({ type: "voice.list" });
+      voices = answer.status === "voices" ? answer.voices : "failed";
+    } catch {
+      voices = "failed";
+    }
+  }
+
+  /** Reads the settings again, so the next change goes at the core's revision. */
+  async function reread(): Promise<void> {
+    try {
+      const read = await send({ type: "settings.get" });
+      if (read.status === "settings") shown = read.settings;
+    } catch {
+      // The change was accepted; its `settings.changed` carries the new revision.
+    }
+  }
+
+  /** Sends `next`, shows it at once when the core takes it, and says why not otherwise. */
+  async function apply(next: CoreSettings): Promise<void> {
+    if (current === null || putting) return;
+    putting = true;
+    problem = null;
+    tested = null;
+    const asked = { ...next, revision: current.revision };
+    try {
+      const outcome = await send({ type: "settings.update", settings: asked });
+      if (outcome.status === "rejected") {
+        problem = refusalText(outcome.error);
+        if (outcome.error.code === "conflict") await reread();
+        return;
+      }
+      shown = asked;
+      await reread();
+    } catch {
+      problem = texts.voice.refused.unreachable;
+    } finally {
+      putting = false;
+    }
+  }
+
+  async function chooseLanguage(lang: Lang): Promise<void> {
+    if (current === null || current.language === lang) return;
+    await apply(settingsForLanguage(current, lang));
+  }
+
+  async function chooseVoice(id: string): Promise<void> {
+    if (current === null || chosen?.id === id) return;
+    const row = rows.find((one) => one.id === id);
+    if (row === undefined || !mayChoose(row)) return;
+    await apply(settingsForVoice(current, id));
+  }
+
+  /**
+   * Says a sentence with the voice chosen for the language (`voice.test`).
+   * A voice whose model is not downloaded, or that the core no longer lists,
+   * is never asked of the core: the button says why and nothing is sent.
+   */
+  async function listen(): Promise<void> {
+    if (current === null || putting) return;
+    tested = null;
+    if (chosen === null) {
+      tested = texts.journey.voiceStep.noVoice;
+      return;
+    }
+    if (chosen.absent) {
+      tested = texts.journey.voiceStep.absentVoice(chosen.name);
+      return;
+    }
+    if (!chosen.installed) {
+      tested = texts.journey.voiceStep.notDownloaded(chosen.name);
+      return;
+    }
+    try {
+      const outcome = await send({ type: "voice.test", lang: current.language });
+      tested =
+        outcome.status === "rejected"
+          ? testRefusalText(outcome.error)
+          : texts.journey.voiceStep.testing;
+    } catch {
+      tested = texts.voice.testUnreachable;
+    }
+  }
+
+  // The core publishes the settings with the journey's state; a HUD without
+  // them shows the step waiting rather than asking a core that said nothing.
+  // The voices are read once, when the settings first come.
+  let listedVoices = false;
+  $effect(() => {
+    if (settings === null || listedVoices) return;
+    listedVoices = true;
+    void loadVoices();
+  });
+</script>
+
+{#if current === null}
+  <p class="note" role="status">{texts.voice.loading}</p>
+{:else}
+  <div class="step">
+    <fieldset class="group">
+      <legend>{texts.journey.voiceStep.language}</legend>
+      <div class="languages">
+        {#each LANGUAGES as language (language)}
+          <button
+            type="button"
+            class="language"
+            aria-pressed={current.language === language}
+            disabled={putting}
+            onclick={() => void chooseLanguage(language)}
+          >
+            {texts.journey.voiceStep.languages[language]}
+          </button>
+        {/each}
+      </div>
+    </fieldset>
+
+    <fieldset class="group">
+      <legend>{texts.journey.voiceStep.voice}</legend>
+      {#if voices === "loading"}
+        <p class="note" role="status">{texts.journey.voiceStep.loading}</p>
+      {:else if voices === "failed"}
+        <p class="note" role="status">{texts.journey.voiceStep.failed}</p>
+        <Button size="compact" onclick={() => void loadVoices()}>
+          {texts.journey.voiceStep.retry}
+        </Button>
+      {:else if rows.length === 0}
+        <p class="note">{texts.journey.voiceStep.noVoice}</p>
+      {:else}
+        <div class="voices">
+          {#each rows as voice (voice.id)}
+            <button
+              type="button"
+              class="voice"
+              aria-pressed={chosen?.id === voice.id}
+              disabled={putting || !mayChoose(voice)}
+              onclick={() => void chooseVoice(voice.id)}
+            >
+              <span class="mark" aria-hidden="true"></span>
+              <span class="name">{voice.name}</span>
+              {#if voice.absent}
+                <span class="state">{texts.journey.voiceStep.absent}</span>
+              {:else if !voice.installed}
+                <span class="state">{texts.journey.voiceStep.toDownload}</span>
+              {/if}
+            </button>
+          {/each}
+        </div>
+      {/if}
+    </fieldset>
+
+    <div class="listen">
+      <Button disabled={putting || !canTest} onclick={() => void listen()}>
+        {texts.journey.voiceStep.test}
+      </Button>
+      {#if hint !== null}
+        <p class="hint">{hint}</p>
+      {/if}
+    </div>
+  </div>
+{/if}
+
+<div class="live" role="status">
+  {#if tested !== null}
+    <p class="note">{tested}</p>
+  {/if}
+</div>
+{#if problem !== null}
+  <p class="problem" role="alert">{problem}</p>
+{/if}
+
+<style>
+  /* The groups sit under the frame's title and lead, on the same plane: a
+     legend and a list of rows, no card. Four text sizes in all: the frame's
+     title and lead, the names and legends, the rows' state, its hint. */
+  .step {
+    max-width: 560px;
+    margin-top: var(--space-32);
+  }
+
+  .group {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .group + .group {
+    margin-top: var(--space-28);
+  }
+
+  legend {
+    padding: 0;
+    margin-bottom: var(--space-10);
+    font-size: var(--text-body);
+    font-weight: var(--weight-semibold);
+    color: var(--color-text);
+  }
+
+  .languages {
+    display: flex;
+    gap: var(--space-8);
+  }
+
+  .language {
+    min-height: var(--target-min);
+    padding: 0 var(--space-20);
+    border: var(--stroke-hairline) solid var(--color-line-faint);
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--color-text-soft);
+    font: inherit;
+    font-size: var(--text-body);
+    cursor: pointer;
+  }
+
+  .language:hover:not(:disabled) {
+    border-color: var(--color-line-strong);
+    color: var(--color-text);
+  }
+
+  .language[aria-pressed="true"] {
+    border-color: var(--color-accent);
+    color: var(--color-text);
+  }
+
+  .language:disabled,
+  .voice:disabled {
+    cursor: not-allowed;
+  }
+
+  .voices {
+    border-top: var(--stroke-hairline) solid var(--color-line-faint);
+  }
+
+  .voice {
+    display: flex;
+    align-items: center;
+    gap: var(--space-12);
+    width: 100%;
+    min-height: var(--target-min);
+    padding: 0;
+    border: 0;
+    border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
+    background: none;
+    color: var(--color-text-soft);
+    font: inherit;
+    font-size: var(--text-body);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .voice:hover:not(:disabled) {
+    color: var(--color-text);
+  }
+
+  .voice[aria-pressed="true"] {
+    color: var(--color-text);
+  }
+
+  .voice:disabled {
+    color: var(--color-text-muted);
+  }
+
+  /* The chosen voice, in the rail's language: a filled accent dot. */
+  .mark {
+    flex: none;
+    width: 7px;
+    height: 7px;
+    box-sizing: border-box;
+    border: var(--stroke-hairline) solid var(--color-line-strong);
+    border-radius: 50%;
+  }
+
+  .voice[aria-pressed="true"] .mark {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+  }
+
+  .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .state {
+    margin-left: auto;
+    font-size: var(--text-small);
+    color: var(--color-text-muted);
+  }
+
+  .listen {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-16);
+    margin-top: var(--space-32);
+  }
+
+  .hint,
+  .note {
+    margin: var(--space-12) 0 0;
+    font-size: var(--text-small);
+    line-height: var(--leading-list);
+    color: var(--color-text-muted);
+  }
+
+  .listen .hint {
+    flex: 1 1 260px;
+    margin: 0;
+  }
+
+  .live {
+    max-width: 560px;
+  }
+
+  .problem {
+    max-width: 560px;
+    margin: var(--space-12) 0 0;
+    font-size: var(--text-small);
+    color: var(--color-danger);
+  }
+</style>

@@ -73,17 +73,19 @@ export default [
   // is carried on « Langue et voix » and « Le micro », from `models.state`;
   // « Prêt » is taken at the end of the demo stream, its models installed.
   ...JOURNEY_STEPS.flatMap(([step, label]) => {
-    // The steps that carry their own content since JAR-264, JAR-265, JAR-267 and JAR-268.
+    // The steps that carry their own content since JAR-264, JAR-265, JAR-266, JAR-267 and JAR-268.
     const tickets =
       step === "welcome" || step === "machine"
         ? ["JAR-263", "JAR-264"]
-        : step === "microphone"
-          ? ["JAR-263", "JAR-267"]
-          : step === "download"
-            ? ["JAR-263", "JAR-268"]
-            : step === "model"
-              ? ["JAR-263", "JAR-265"]
-              : ["JAR-263"];
+        : step === "model"
+          ? ["JAR-263", "JAR-265"]
+          : step === "voice"
+            ? ["JAR-263", "JAR-266"]
+            : step === "microphone"
+              ? ["JAR-263", "JAR-267"]
+              : step === "download"
+                ? ["JAR-263", "JAR-268"]
+                : ["JAR-263"];
     return [
       {
         name: `journey-${step}`,
@@ -207,6 +209,33 @@ export default [
         query: { ...more, theme: "light" },
         t: 1600,
         tickets: ["JAR-265"],
+      },
+    ];
+  }),
+  // « Langue et voix » (JAR-266): the English choice, a voice still to
+  // download and one the list no longer has.
+  ...[
+    { suffix: "voice-en", more: { lang: "en" }, what: "l'anglais choisi" },
+    { suffix: "voice-missing", more: { voice: "missing" }, what: "une voix encore à télécharger" },
+    { suffix: "voice-absent", more: { voice: "absent" }, what: "une voix que la liste n'a plus" },
+  ].flatMap(({ suffix, more, what }) => {
+    const address = new URLSearchParams({ step: "voice", ...more }).toString();
+    return [
+      {
+        name: `journey-${suffix}`,
+        title: `Accueil · Langue et voix, ${what} (?demo=journey&${address})`,
+        demo: "journey",
+        query: { step: "voice", ...more },
+        t: 1600,
+        tickets: ["JAR-266"],
+      },
+      {
+        name: `journey-light-${suffix}`,
+        title: `Accueil · Langue et voix, ${what}, en thème clair (?demo=journey&${address}&theme=light)`,
+        demo: "journey",
+        query: { step: "voice", ...more, theme: "light" },
+        t: 1600,
+        tickets: ["JAR-266"],
       },
     ];
   }),
