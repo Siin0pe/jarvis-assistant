@@ -4,6 +4,7 @@
     "windows": [
       {
         "label": "main",
+        "visible": false,
         "title": "Jarvis",
         "width": 1280,
         "height": 800,

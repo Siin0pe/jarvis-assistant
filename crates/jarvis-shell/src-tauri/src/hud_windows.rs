@@ -33,9 +33,11 @@ mod names;
 #[cfg(windows)]
 mod page;
 mod placement;
+mod reveal;
 
-pub(crate) use hidden::{must_show, open_hidden};
+pub(crate) use hidden::{at_start, open_hidden};
 pub(crate) use names::{MAIN_WINDOW, ORB_WINDOW, WayBack};
+pub(crate) use reveal::Reveal;
 
 /// Moves the orb's window to its place ([`placement::place`]).
 pub(crate) fn place_orb<R: Runtime>(app: &AppHandle<R>) {

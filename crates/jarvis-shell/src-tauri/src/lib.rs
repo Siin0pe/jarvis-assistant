@@ -57,6 +57,17 @@ pub fn builder(feeds: Feeds) -> tauri::Builder<tauri::Wry> {
             show_main(app);
         }))
         .manage(feeds)
+        // The main window is created hidden and appears once its page has
+        // loaded, never as WebView2's white background (JAR-308).
+        .manage(hud_windows::Reveal::default())
+        .on_page_load(|webview, payload| {
+            if webview.label() == hud_windows::MAIN_WINDOW
+                && payload.event() == tauri::webview::PageLoadEvent::Finished
+                && webview.state::<hud_windows::Reveal>().loaded()
+            {
+                show_main(webview.app_handle());
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             bridge::command,
             bridge::subscribe,
@@ -210,7 +221,10 @@ pub fn run() -> anyhow::Result<i32> {
                     hud_windows::WayBack::None
                 }
             };
-            if hud_windows::must_show(hidden, way_back) {
+            if app
+                .state::<hud_windows::Reveal>()
+                .decided(hud_windows::at_start(hidden, way_back))
+            {
                 show_main(app.handle());
             }
             // The HUD's commands reach the core and the shortcuts through
