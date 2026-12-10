@@ -81,7 +81,10 @@ pub use mcp::{McpLauncher, McpSession, NoticeSender};
 pub use memory::{
     MEMORY_ITEM_MAX_BYTES, MemoryCursor, MemoryItem, MemoryKind, MemoryPage, MemoryStore,
 };
-pub use model::{CatalogueTier, ModelHealth, ModelProfile, ProfileKind, SavedProfiles};
+pub use model::{
+    CUSTOM_PROFILE, CatalogueModel, CatalogueTier, ModelHealth, ModelProfile, ModelStrength,
+    ProfileKind, SavedProfiles,
+};
 pub use model_install::{
     InstallOutcome, InstallPhase, InstallProgress, ModelInstall, ModelItem, ModelItemStatus,
     ModelPart, ModelStore, ModelStoreError, NeededModel,
@@ -138,4 +141,4 @@ pub use voice::{
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 35;
+pub const PROTOCOL_VERSION: u32 = 36;

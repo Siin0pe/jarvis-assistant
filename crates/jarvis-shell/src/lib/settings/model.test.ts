@@ -38,6 +38,17 @@ describe("profileCard", () => {
   it("names a profile whose name is not its kind's", () => {
     expect(profileCard(profile({ name: "nuit", kind: "light", model: "small.gguf" })).title).toBe("Léger (nuit)");
   });
+
+  it("shows a GGUF file the user brought by its name and where it is", () => {
+    const card = profileCard(
+      profile({ name: "custom", model: "mon-modele.gguf", modelPath: "/home/me/Modeles/mon-modele.gguf" }),
+    );
+    expect(card).toEqual({
+      value: "custom",
+      title: "mon-modele",
+      description: "Modèle apporté : /home/me/Modeles/mon-modele.gguf",
+    });
+  });
 });
 
 describe("vramLine", () => {

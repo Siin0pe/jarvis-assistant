@@ -1,20 +1,29 @@
 <script lang="ts">
   // `?demo=journey&step=<id>&theme=<dark|light>&mic=<state>&t=<ms>` (JAR-263,
-  // JAR-267): the journey's frame on a demo core that goes back any number of
-  // steps or one forward, so the capture bench takes each step in both themes.
+  // JAR-265, JAR-267): the journey's frame on a demo core that goes back any
+  // number of steps or one forward, so the capture bench takes each step in
+  // both themes.
+  //
   // `mic` plays the microphone step's states: `empty` (no microphone),
   // `failed` (the list cannot be read), `chosen` (a USB headset chosen),
   // `heard` (one « Jarvis » was heard) and `timeout` (the 8 s wait elapsed).
-  // Dev only.
+  //
+  // « Le modèle » (JAR-265) reads `&card=4|16` (the card the core found),
+  // `&chosen=1` (a profile recorded by the user), `&custom=1` (a GGUF file
+  // brought at an earlier launch) and `&gguf=bad` (the picker gives a file
+  // the core refuses, as a first file would be). Dev only.
   import { onMount } from "svelte";
   import type { Send } from "../bridge/send";
+  import type { CatalogueModel } from "../protocol/CatalogueModel";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
   import type { MachineState } from "../protocol/MachineState";
   import type { ModelInstall } from "../protocol/ModelInstall";
   import type { NvidiaCard } from "../protocol/NvidiaCard";
+  import type { ModelProfile } from "../protocol/ModelProfile";
   import type { OnboardingState } from "../protocol/OnboardingState";
   import type { OnboardingStep } from "../protocol/OnboardingStep";
   import type { WakeSource } from "../protocol/WakeSource";
+  import type { PickFile } from "../screens/pick";
   import Journey from "../screens/Journey.svelte";
   import type { Since } from "../stores/hud";
   import { installAt, ONBOARDING_STILL_MS } from "./install";
@@ -90,24 +99,51 @@
   const params = parseDemoParams(location.search);
   const atMs = params?.atMs ?? ONBOARDING_STILL_MS;
   const install: ModelInstall = installAt(atMs);
+
+  // The card and the model step's catalogue, as `models.lock` and the
+  // research note give them; the sizes and the memory are the real ones.
+  // The card is the machine step's (`&machine=`); `&card=4` is its short
+  // form for a 4 GB card. The catalogue's `fits` follows the proposed tier.
+  const machine = machineFrom(query.get("machine") ?? (query.get("card") === "4" ? "small" : null));
+  const cardGib = Number.parseInt(machine.proposedProfile ?? "4", 10);
+  const catalogue: CatalogueModel[] = [
+    { profile: "4gb", name: "Qwen3.5-4B", downloadBytes: 3_413_361_504, vramMib: 4_301, cardGib: 4, strength: "toolUse", fits: cardGib >= 4 },
+    { profile: "8gb", name: "Qwen3.5-9B", downloadBytes: 6_598_688_544, vramMib: 6_861, cardGib: 8, strength: "balanced", fits: cardGib >= 8 },
+    { profile: "12gb", name: "Qwen3.5-9B", downloadBytes: 10_445_668_128, vramMib: 10_035, cardGib: 12, strength: "precision", fits: cardGib >= 12 },
+    { profile: "16gb", name: "Qwen3.8-27B", downloadBytes: 14_074_000_992, vramMib: 14_848, cardGib: 16, strength: "largeDense", fits: cardGib >= 16 },
+    { profile: "32gb", name: "Qwen4-35B-A3B", downloadBytes: 33_512_032_704, vramMib: 21_709, cardGib: 32, strength: "mostCapable", fits: false },
+  ];
+
+  const broughtPath = "/home/armand/Modeles/mon-modele.gguf";
+  const customProfile: ModelProfile = {
+    name: "custom",
+    kind: "standard",
+    baseUrl: "http://127.0.0.1:8080",
+    model: "mon-modele.gguf",
+    mmproj: null,
+    modelPath: broughtPath,
+    ctxSize: 32_768,
+    local: true,
+  };
+  const custom = query.get("custom") === "1";
+  const profileChosen = query.get("chosen") === "1" || custom;
+  const active = custom ? "custom" : "8gb";
+  const profiles = custom ? [...catalogueProfiles(), customProfile] : catalogueProfiles();
+
   let journey = $state<OnboardingState>({
     steps: STEPS,
     step,
     open: true,
     relaunched: false,
-    machine: machineFrom(query.get("machine")),
+    machine,
+    models: catalogue,
+    profileChosen,
   });
 
   /** The microphone the demo core keeps; the settings carry it. */
-  let chosen = mic === "chosen" ? "alsa:usb-headset" : null;
+  let chosenDevice = mic === "chosen" ? "alsa:usb-headset" : null;
   /** The last wake, as `listen.woke` would carry it. */
   let woke = $state<Since<WakeSource> | null>(null);
-
-  // A wake after the step opened is what « entendu » means: the demo page
-  // reports one once the step is mounted, never before (as the core does).
-  onMount(() => {
-    if (mic === "heard") woke = { value: "wake_word", sinceMs: 400 };
-  });
 
   /** The level the step draws at `ms` of the demo clock, 0 to 100. */
   function levelAt(ms: number): number {
@@ -118,16 +154,37 @@
 
   const moved = (next: OnboardingState): CommandOutcome => ({ status: "onboarding", onboarding: next });
 
-  // The profile the demo core keeps active, written when the model step is
-  // left unchanged (ADR-0072 point 2).
-  const profile = "8gb";
+  /** The catalogue's profiles, as `profile.list` gives them. */
+  function catalogueProfiles(): ModelProfile[] {
+    return catalogue.map((model) => ({
+      name: model.profile,
+      kind: model.cardGib >= 16 ? "standard" : "light",
+      baseUrl: "http://127.0.0.1:8080",
+      model: `${model.name}.gguf`,
+      mmproj: null,
+      modelId: model.profile,
+      ctxSize: 32_768,
+      local: true,
+    }));
+  }
+
+  const bad = query.get("gguf") === "bad";
+  const pick: PickFile = async () =>
+    bad ? "/home/armand/Modeles/notes.txt" : broughtPath;
 
   const send: Send = async (command) => {
     switch (command.type) {
       case "onboarding.get":
         return moved(journey);
+      case "profile.list":
+        return { status: "profiles", profiles, active };
       case "profile.select":
         return { status: "accepted" };
+      case "profile.add":
+        if (bad) {
+          return { status: "rejected", error: { code: "not_a_gguf", path: command.path } };
+        }
+        return { status: "profiles", profiles: [...catalogueProfiles(), customProfile], active };
       case "onboarding.go": {
         const from = STEPS.indexOf(journey.step);
         const to = STEPS.indexOf(command.step);
@@ -161,15 +218,34 @@
       case "settings.get": {
         const answer = await demoSend(command);
         if (answer.status !== "settings") return answer;
-        return { status: "settings", settings: { ...answer.settings, inputDevice: chosen } };
+        return { status: "settings", settings: { ...answer.settings, inputDevice: chosenDevice } };
       }
       case "settings.update":
-        chosen = command.settings.inputDevice;
+        chosenDevice = command.settings.inputDevice;
         return { status: "accepted" };
       default:
         return demoSend(command);
     }
   };
+
+  // The microphone step reports a wake once it is mounted, never before (as
+  // the core does); the bad GGUF's state is a click away, for the bench.
+  onMount(() => {
+    if (mic === "heard") woke = { value: "wake_word", sinceMs: 400 };
+    if (bad) {
+      const button = document.querySelector<HTMLButtonElement>("[data-model-bring='true']");
+      button?.click();
+    }
+  });
 </script>
 
-<Journey journey={journey} {install} {profile} {level} {woke} {send} waitMs={mic === "timeout" ? 0 : undefined} />
+<Journey
+  journey={journey}
+  {install}
+  profile={active}
+  {level}
+  {woke}
+  {send}
+  {pick}
+  waitMs={mic === "timeout" ? 0 : undefined}
+/>

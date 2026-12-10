@@ -13,6 +13,7 @@ fn profile() -> ModelProfile {
         mmproj: Some("mmproj.gguf".into()),
         model_id: None,
         mmproj_id: None,
+        model_path: None,
         ctx_size: 32_768,
         local: true,
     }
@@ -315,6 +316,51 @@ fn refuses_a_zero_context() {
     let mut profile = profile();
     profile.ctx_size = 0;
     assert_eq!(spec(&profile, dir.path()), Err(ProfileError::ZeroContext));
+}
+
+#[test]
+fn a_brought_gguf_is_read_where_it_is_never_copied() {
+    // JAR-265: the file keeps its place on the user's disk, outside the
+    // models folder; the profile's `model` name does not matter then.
+    let dir = tempfile::tempdir().unwrap();
+    let mine = tempfile::tempdir().unwrap();
+    let file = mine.path().join("mon-modele.gguf");
+    std::fs::write(&file, b"GGUF").unwrap();
+    let mut profile = profile();
+    profile.model = "mon-modele.gguf".into();
+    profile.model_path = Some(file.to_string_lossy().into_owned());
+
+    let spec = spec(&profile, dir.path()).unwrap();
+
+    assert!(has_pair(&args(&spec), "--model", &file.to_string_lossy()));
+    assert!(!args(&spec).contains(&"--mmproj".to_owned()));
+    // Nothing was copied into the models folder.
+    assert!(!dir.path().join("mon-modele.gguf").exists());
+}
+
+#[test]
+fn a_brought_gguf_that_is_not_absolute_is_refused() {
+    let dir = models();
+    let mut profile = profile();
+    profile.model_path = Some("models/mine.gguf".into());
+
+    assert_eq!(
+        spec(&profile, dir.path()),
+        Err(ProfileError::BadModelPath("models/mine.gguf".into()))
+    );
+}
+
+#[test]
+fn a_brought_gguf_that_is_gone_is_missing() {
+    let dir = models();
+    let gone = dir.path().join("gone.gguf");
+    let mut profile = profile();
+    profile.model_path = Some(gone.to_string_lossy().into_owned());
+
+    assert_eq!(
+        spec(&profile, dir.path()),
+        Err(ProfileError::MissingFile(gone))
+    );
 }
 
 #[test]

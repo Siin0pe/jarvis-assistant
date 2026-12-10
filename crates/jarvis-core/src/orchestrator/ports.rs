@@ -58,6 +58,19 @@ pub trait Profiles: Send + Sync {
     /// Every profile of `config.toml`.
     fn all(&self) -> Vec<ModelProfile>;
 
+    /// Registers the GGUF file at `path` as the profile
+    /// [`CUSTOM_PROFILE`](jarvis_protocol::CUSTOM_PROFILE) (`profile.add`,
+    /// JAR-265): checked to be a GGUF model, recorded under `customModel`,
+    /// and added to the list. The file stays where it is; `select` then
+    /// chooses it.
+    ///
+    /// # Errors
+    ///
+    /// [`CommandError::NotAGguf`] when the first bytes are not `GGUF`, and
+    /// [`CommandError::InvalidArgument`] when the path is not an absolute
+    /// readable file or the record failed.
+    async fn add(&self, path: &str) -> Result<ModelProfile, CommandError>;
+
     /// Switches to `profile`. The orchestrator has checked the name, then
     /// interrupted the running turn. Returns once the switch is accepted:
     /// `profile.changed` or a notice follows on the bus. The active profile

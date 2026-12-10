@@ -1,0 +1,105 @@
+//! The journey's demo state (JAR-261 to JAR-265): the model step on the
+//! card of the first beta, with the catalogue the model step lists.
+
+use crate::command::CommandOutcome;
+use crate::ids::ModelProfileId;
+use crate::model::{CatalogueModel, ModelStrength};
+use crate::onboarding::{
+    MINIMUM_DRIVER_MAJOR, MachineState, NvidiaCard, OnboardingState, OnboardingStep,
+};
+
+/// `onboarding.get`, `.go`, `.finish` and `.restart`: the journey open on
+/// the model step, as the first launch shows it (JAR-261), the machine read
+/// (JAR-262) on the card of the first beta.
+#[must_use]
+pub fn onboarding() -> CommandOutcome {
+    CommandOutcome::Onboarding {
+        onboarding: OnboardingState {
+            steps: OnboardingStep::ALL.to_vec(),
+            step: OnboardingStep::Model,
+            open: true,
+            relaunched: false,
+            machine: Some(MachineState {
+                card: Some(NvidiaCard {
+                    name: Some("NVIDIA GeForce RTX 5080".to_owned()),
+                    vram_total_mib: Some(16_303),
+                    vram_free_mib: Some(14_100),
+                    driver_version: Some("580.65.06".to_owned()),
+                }),
+                driver_minimum: MINIMUM_DRIVER_MAJOR,
+                driver_too_old: false,
+                proposed_profile: Some(ModelProfileId::new("16gb")),
+                below_smallest_tier: false,
+            }),
+            models: vec![
+                demo_model(
+                    "4gb",
+                    "Qwen3.5-4B",
+                    3_413_361_504,
+                    4_301,
+                    4,
+                    ModelStrength::ToolUse,
+                    true,
+                ),
+                demo_model(
+                    "8gb",
+                    "Qwen3.5-9B",
+                    6_598_688_544,
+                    6_861,
+                    8,
+                    ModelStrength::Balanced,
+                    true,
+                ),
+                demo_model(
+                    "12gb",
+                    "Qwen3.5-9B",
+                    10_445_668_128,
+                    10_035,
+                    12,
+                    ModelStrength::Precision,
+                    true,
+                ),
+                demo_model(
+                    "16gb",
+                    "Qwen3.8-27B",
+                    14_074_000_992,
+                    14_848,
+                    16,
+                    ModelStrength::LargeDense,
+                    true,
+                ),
+                demo_model(
+                    "32gb",
+                    "Qwen4-35B-A3B",
+                    33_512_032_704,
+                    21_709,
+                    32,
+                    ModelStrength::MostCapable,
+                    false,
+                ),
+            ],
+            profile_chosen: false,
+        },
+    }
+}
+
+/// One model of the demo's catalogue (JAR-265).
+fn demo_model(
+    profile: &str,
+    name: &str,
+    download_bytes: u64,
+    vram_mib: u32,
+    card_gib: u32,
+    strength: ModelStrength,
+    fits: bool,
+) -> CatalogueModel {
+    CatalogueModel {
+        profile: ModelProfileId::new(profile),
+        name: name.to_owned(),
+        download_bytes,
+        vram_mib,
+        card_gib,
+        strength,
+        fits,
+    }
+}

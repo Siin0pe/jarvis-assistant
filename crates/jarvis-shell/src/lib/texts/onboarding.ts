@@ -4,6 +4,7 @@
 // advice, and the frame's way through. The core sends the list and the
 // current step; these are the words it is shown with.
 
+import type { ModelStrength } from "../protocol/ModelStrength";
 import type { OnboardingStep } from "../protocol/OnboardingStep";
 import { privacyTexts } from "./privacy";
 import { UNREACHABLE } from "./shared";
@@ -79,6 +80,52 @@ export const onboardingTexts = {
   unreachable: UNREACHABLE,
   /** The preselected profile could not be written when the model step was left. */
   profileRefused: "Jarvis n'a pas pu enregistrer le modèle présélectionné.",
+  /**
+   * « Le modèle » (JAR-265): the catalogue as a list, the model the card
+   * proposes, and the user's own GGUF file. The core decides what fits;
+   * the step only shows it and reports the choice.
+   */
+  modelStep: {
+    /** The list's accessible name. */
+    list: "Modèles de langage",
+    /** The download size, on a row. */
+    download: (size: string) => `Téléchargement ${size}`,
+    /** The video memory the model uses, on a row. */
+    vram: (size: string) => `${size} de mémoire vidéo`,
+    /** The proposed model's sober mark. */
+    proposed: "Proposé pour ta carte",
+    /** Why a model larger than the card cannot be chosen. */
+    tooBig: (gib: number) => `Il demande une carte de ${gib} Go.`,
+    /** What each model does best, in the research note's words. */
+    strengths: {
+      toolUse: "Le meilleur des petits modèles pour les outils.",
+      balanced: "Un bon équilibre entre rapidité et qualité, avec la vision.",
+      precision: "Le même modèle en précision supérieure, avec la vision.",
+      largeDense: "Le plus grand modèle dense qui tient sur une carte de 16 Go.",
+      mostCapable: "Le plus capable de la liste, avec la vision.",
+    } satisfies Record<ModelStrength, string>,
+    /** « Apporter mon modèle » : a GGUF file of the user's own. */
+    bring: "Apporter mon modèle",
+    /** The file picker's title. */
+    pickTitle: "Choisis un modèle GGUF",
+    /** The file picker's filter. */
+    pickFilter: "Modèle GGUF",
+    /** The brought model's name before the user picks a file. */
+    custom: "Ton modèle",
+    /** A brought model sits on the disk, nothing to download. */
+    customOnDisk: "Sur ton disque, rien à télécharger.",
+    /** The core refused the file: its header is not a GGUF one. */
+    notGguf: (file: string) => `${file} n'est pas un fichier GGUF : choisis-en un autre.`,
+    /** The file cannot be read, or its path is not one Jarvis accepts. */
+    unreadable: "Jarvis n'a pas pu lire ce fichier : choisis-en un autre.",
+    /** `profile.list` could not be read (its reason is in the log). */
+    failed: "Les modèles n'ont pas pu être lus.",
+    retry: "Réessayer",
+    /** `profile.add` while the core checks the file. */
+    checking: "Vérification du fichier…",
+    /** A `profile.select` the core refused (a switch is already running). */
+    refused: "Jarvis n'a pas pu choisir ce modèle pour le moment.",
+  },
   /** The discreet line the frame carries during the steps after the choice. */
   download: {
     /** The progress bar's accessible name. */

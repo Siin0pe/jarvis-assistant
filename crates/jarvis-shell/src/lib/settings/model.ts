@@ -25,6 +25,14 @@ function modelName(file: string): string {
  * when it is not the kind's, then the model it runs and the kind's help.
  */
 export function profileCard(profile: ModelProfile): ProfileCard {
+  // A GGUF file the user brought (JAR-265): its own name, not a kind.
+  if (profile.modelPath !== undefined) {
+    return {
+      value: profile.name,
+      title: modelName(profile.model),
+      description: texts.model.custom(profile.modelPath),
+    };
+  }
   const kind = texts.model.kinds[profile.kind];
   return {
     value: profile.name,

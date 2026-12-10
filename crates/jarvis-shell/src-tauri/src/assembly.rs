@@ -162,17 +162,20 @@ impl Jarvis {
         let autostart_asked = config.autostart_asked;
         let plugin_choices = config.plugins.clone();
         let onboarding_progress = config.onboarding;
+        let custom_model = config.custom_model.clone();
         let (settings, saved_profiles) = config.into_parts();
         // A choice written in the file; a first start seeds the catalogue
         // without writing one, so the journey still records the user's
         // (JAR-261, ADR-0072).
         let profile_chosen = saved_profiles.active.is_some();
-        // A first start has no profile: the catalogue, one per card size.
+        // A first start has no profile: the catalogue, one per card size,
+        // and the GGUF file the user brought beside it (JAR-265).
         let manifest = jarvis_models::Manifest::bundled().context("models.lock")?;
-        let saved_profiles = jarvis_models::catalogue::or_catalogue(saved_profiles, &manifest);
-        // The tiers the journey proposes from, never a list of its own
-        // (JAR-262).
-        let tiers = jarvis_models::catalogue::tiers(&manifest);
+        let saved_profiles = jarvis_models::catalogue::or_catalogue(
+            saved_profiles,
+            &manifest,
+            custom_model.as_deref(),
+        );
         let (sessions, memory) = open_database(data)?;
         let time_zone = system_time_zone()?;
 
@@ -266,7 +269,7 @@ impl Jarvis {
             models,
             program,
             &models_dir,
-            tiers,
+            &manifest,
         );
         Ok(Self {
             updates: update_manager(data, &bus, updater, &orchestrator, &sessions, &memory),

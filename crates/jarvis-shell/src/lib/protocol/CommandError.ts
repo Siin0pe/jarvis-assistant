@@ -72,7 +72,11 @@ step: OnboardingStep,
 /**
  * Why, for the user.
  */
-reason: string, } | { "code": "voice_unavailable", 
+reason: string, } | { "code": "not_a_gguf", 
+/**
+ * The file the user chose.
+ */
+path: string, } | { "code": "voice_unavailable", 
 /**
  * Why, for the user.
  */

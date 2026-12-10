@@ -10,8 +10,8 @@
 use std::sync::{Arc, OnceLock};
 
 use jarvis_protocol::{
-    CatalogueTier, Command, CommandError, CommandOutcome, Event, GpuProbe, MachineState,
-    OnboardingProgress, OnboardingState, OnboardingStep, SettingsStore,
+    CatalogueModel, CatalogueTier, Command, CommandError, CommandOutcome, Event, GpuProbe,
+    MachineState, OnboardingProgress, OnboardingState, OnboardingStep, SettingsStore,
 };
 use parking_lot::Mutex;
 
@@ -41,6 +41,9 @@ pub struct Onboarding {
     store: Arc<dyn SettingsStore>,
     /// The catalogue's tiers, from `models.lock` at assembly (JAR-262).
     tiers: Vec<CatalogueTier>,
+    /// The language models the model step offers, from the catalogue
+    /// (JAR-265); `fits` is judged from `machine` when the state is built.
+    models: Vec<CatalogueModel>,
     host: OnceLock<Arc<dyn OnboardingHost>>,
     journey: Mutex<Journey>,
     /// One command at a time: a move is validated, written, then applied.
@@ -63,21 +66,24 @@ impl std::fmt::Debug for Onboarding {
 
 impl Onboarding {
     /// The journey as `config.toml` left it (`stored`, read at start), recording
-    /// each step reached through `store`, and proposing among the
-    /// catalogue's `tiers` (JAR-262). Publishes `onboarding.state` at once,
-    /// so `status` and a HUD that connects read it.
+    /// each step reached through `store`, proposing among the
+    /// catalogue's `tiers` (JAR-262) and offering its `models` (JAR-265).
+    /// Publishes `onboarding.state` at once, so `status` and a HUD that
+    /// connects read it.
     #[must_use]
     pub fn new(
         bus: EventBus,
         store: Arc<dyn SettingsStore>,
         stored: Option<OnboardingProgress>,
         tiers: Vec<CatalogueTier>,
+        models: Vec<CatalogueModel>,
     ) -> Self {
         let (step, open) = policy::initial(stored);
         let onboarding = Self {
             bus,
             store,
             tiers,
+            models,
             host: OnceLock::new(),
             journey: Mutex::new(Journey {
                 stored,
@@ -113,7 +119,7 @@ impl Onboarding {
     /// Where the journey stands now.
     #[must_use]
     pub fn state(&self) -> OnboardingState {
-        Self::state_of(self.journey.lock().clone())
+        self.state_of(self.journey.lock().clone())
     }
 
     /// Whether the language model and its projector are wanted now: the
@@ -217,7 +223,7 @@ impl Onboarding {
         {
             let mut journey = self.journey.lock();
             if journey.open {
-                return Self::state_of(journey.clone());
+                return self.state_of(journey.clone());
             }
             // Held in memory: the file still says `"done"`, so closing Jarvis
             // now does not take the user through it again.
@@ -291,13 +297,24 @@ impl Onboarding {
         }
     }
 
-    fn state_of(journey: Journey) -> OnboardingState {
+    fn state_of(&self, journey: Journey) -> OnboardingState {
+        let models = self
+            .models
+            .iter()
+            .cloned()
+            .map(|mut model| {
+                model.fits = policy::fits(&model, journey.machine.as_ref());
+                model
+            })
+            .collect();
         OnboardingState {
             steps: OnboardingStep::ALL.to_vec(),
             step: journey.step,
             open: journey.open,
             relaunched: journey.relaunched,
             machine: journey.machine,
+            models,
+            profile_chosen: self.host.get().is_some_and(|host| host.profile_chosen()),
         }
     }
 }

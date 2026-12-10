@@ -24,6 +24,54 @@
       "driverTooOld": false,
       "proposedProfile": "16gb",
       "belowSmallestTier": false
-    }
+    },
+    "models": [
+      {
+        "profile": "4gb",
+        "name": "Qwen3.5-4B",
+        "downloadBytes": 3413361504,
+        "vramMib": 4301,
+        "cardGib": 4,
+        "strength": "toolUse",
+        "fits": true
+      },
+      {
+        "profile": "8gb",
+        "name": "Qwen3.5-9B",
+        "downloadBytes": 6598688544,
+        "vramMib": 6861,
+        "cardGib": 8,
+        "strength": "balanced",
+        "fits": true
+      },
+      {
+        "profile": "12gb",
+        "name": "Qwen3.5-9B",
+        "downloadBytes": 10445668128,
+        "vramMib": 10035,
+        "cardGib": 12,
+        "strength": "precision",
+        "fits": true
+      },
+      {
+        "profile": "16gb",
+        "name": "Qwen3.8-27B",
+        "downloadBytes": 14074000992,
+        "vramMib": 14848,
+        "cardGib": 16,
+        "strength": "largeDense",
+        "fits": true
+      },
+      {
+        "profile": "32gb",
+        "name": "Qwen4-35B-A3B",
+        "downloadBytes": 33512032704,
+        "vramMib": 21709,
+        "cardGib": 32,
+        "strength": "mostCapable",
+        "fits": false
+      }
+    ],
+    "profileChosen": false
   }
 }

@@ -72,6 +72,9 @@ pub fn builder(feeds: Feeds) -> tauri::Builder<tauri::Wry> {
                 .open_js_links_on_click(false)
                 .build(),
         )
+        // The system's file picker (JAR-265): the HUD asks it for the GGUF
+        // file the user brings, then sends that path to the core.
+        .plugin(tauri_plugin_dialog::init())
         .on_window_event(|window, event| {
             if matches!(event, tauri::WindowEvent::Destroyed)
                 && let Some(feeds) = window.try_state::<Feeds>()

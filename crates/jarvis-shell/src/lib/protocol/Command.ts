@@ -51,7 +51,11 @@ rejected: Array<ToolCallId>, } | { "type": "profile.list" } | { "type": "profile
 /**
  * The profile to use.
  */
-profile: ModelProfileId, } | { "type": "plugin.list" } | { "type": "plugin.enable", 
+profile: ModelProfileId, } | { "type": "profile.add", 
+/**
+ * The file, as the file picker gave it: an absolute path.
+ */
+path: string, } | { "type": "plugin.list" } | { "type": "plugin.enable", 
 /**
  * The plugin.
  */

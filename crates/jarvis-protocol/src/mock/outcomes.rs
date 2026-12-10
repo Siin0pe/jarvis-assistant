@@ -9,9 +9,7 @@ use crate::history::PageSize;
 use crate::ids::{MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, PopupId, SessionId};
 use crate::mock::models::models_installed;
 use crate::model::{ModelHealth, ModelProfile, ProfileKind};
-use crate::onboarding::{
-    MINIMUM_DRIVER_MAJOR, MachineState, NvidiaCard, OnboardingState, OnboardingStep,
-};
+use crate::onboarding::OnboardingStep;
 use crate::permission::UserDecision;
 use crate::permission::{Decision, PermissionRule, PermissionSettings, ValidationMode};
 use crate::settings::{AudioDevice, CoreSettings};
@@ -20,7 +18,10 @@ use crate::theme::{Appearance, Theme};
 use crate::voice::{Lang, ListenState, VoiceHealth, VoiceInfo, VoiceMode};
 
 mod memory;
+mod onboarding;
 mod plugins;
+
+pub use onboarding::onboarding;
 
 /// `status` of a core at rest, the model and the voice ready, after a
 /// first conversation.
@@ -89,6 +90,7 @@ pub fn profile_list() -> CommandOutcome {
         mmproj: None,
         model_id: None,
         mmproj_id: None,
+        model_path: None,
         ctx_size: 32_768,
         local: true,
     };
@@ -145,33 +147,6 @@ pub fn autostart_on() -> CommandOutcome {
 #[must_use]
 pub fn autostart_ask() -> CommandOutcome {
     autostart(false, true)
-}
-
-/// `onboarding.get`, `.go`, `.finish` and `.restart`: the journey open on
-/// the model step, as the first launch shows it (JAR-261), the machine read
-/// (JAR-262) on the card of the first beta.
-#[must_use]
-pub fn onboarding() -> CommandOutcome {
-    CommandOutcome::Onboarding {
-        onboarding: OnboardingState {
-            steps: OnboardingStep::ALL.to_vec(),
-            step: OnboardingStep::Model,
-            open: true,
-            relaunched: false,
-            machine: Some(MachineState {
-                card: Some(NvidiaCard {
-                    name: Some("NVIDIA GeForce RTX 5080".to_owned()),
-                    vram_total_mib: Some(16_303),
-                    vram_free_mib: Some(14_100),
-                    driver_version: Some("580.65.06".to_owned()),
-                }),
-                driver_minimum: MINIMUM_DRIVER_MAJOR,
-                driver_too_old: false,
-                proposed_profile: Some(ModelProfileId::new("16gb")),
-                below_smallest_tier: false,
-            }),
-        },
-    }
 }
 
 fn autostart(enabled: bool, ask: bool) -> CommandOutcome {

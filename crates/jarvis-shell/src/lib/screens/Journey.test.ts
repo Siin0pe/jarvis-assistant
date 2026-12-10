@@ -35,7 +35,56 @@ const STEPS: OnboardingStep[] = [
 ];
 
 function journey(step: OnboardingStep, open = true, relaunched = false): OnboardingState {
-  return { steps: STEPS, step, open, relaunched, machine: null };
+  return { steps: STEPS, step, open, relaunched, machine: null, models: [], profileChosen: false };
+}
+
+/** The journey on a 16 GiB card, its catalogue proposed `16gb`. */
+function onCard(step: OnboardingStep, profileChosen = false): OnboardingState {
+  return {
+    ...journey(step),
+    profileChosen,
+    machine: {
+      card: {
+        name: "NVIDIA GeForce RTX 5080",
+        vramTotalMib: 16_303,
+        vramFreeMib: 14_100,
+        driverVersion: "580.65.06",
+      },
+      driverMinimum: 580,
+      driverTooOld: false,
+      proposedProfile: "16gb",
+      belowSmallestTier: false,
+    },
+    models: [
+      {
+        profile: "4gb",
+        name: "Qwen3.5-4B",
+        downloadBytes: 3_413_361_504,
+        vramMib: 4_301,
+        cardGib: 4,
+        strength: "toolUse",
+        fits: true,
+      },
+      {
+        profile: "16gb",
+        name: "Qwen3.8-27B",
+        downloadBytes: 14_074_000_992,
+        vramMib: 14_848,
+        cardGib: 16,
+        strength: "largeDense",
+        fits: true,
+      },
+      {
+        profile: "32gb",
+        name: "Qwen4-35B-A3B",
+        downloadBytes: 33_512_032_704,
+        vramMib: 21_709,
+        cardGib: 32,
+        strength: "mostCapable",
+        fits: false,
+      },
+    ],
+  };
 }
 
 function item(
@@ -72,6 +121,11 @@ function sink(answer: CommandOutcome = { status: "accepted" }): { sent: Command[
   const sent: Command[] = [];
   const send: Send = async (command) => {
     sent.push(command);
+    // The model step reads the profiles when it mounts; the catalogue is in
+    // the journey's state, so an empty list is enough here.
+    if (command.type === "profile.list") {
+      return { status: "profiles", profiles: [], active: "8gb" };
+    }
     return answer;
   };
   return { sent, send };
@@ -133,6 +187,31 @@ describe("the journey's frame", () => {
     for (const [step, lead] of Object.entries(texts.journey.leads)) {
       expect(lead, step).not.toMatch(/\b(vous|votre|vos)\b/i);
       expect(lead, step).not.toMatch(/\b(choisissez|dites|écoutez|écrivez)\b/i);
+    }
+    // « Le modèle »'s own words (JAR-265), the hints included.
+    const step = texts.journey.modelStep;
+    const words = [
+      step.list,
+      step.download("6,6 Go"),
+      step.vram("6,7 Go"),
+      step.proposed,
+      step.tooBig(32),
+      ...Object.values(step.strengths),
+      step.bring,
+      step.pickTitle,
+      step.pickFilter,
+      step.custom,
+      step.customOnDisk,
+      step.notGguf("notes.txt"),
+      step.unreadable,
+      step.failed,
+      step.retry,
+      step.checking,
+      step.refused,
+    ];
+    for (const text of words) {
+      expect(text).not.toMatch(/\b(vous|votre|vos)\b/i);
+      expect(text).not.toMatch(/\b(choisissez|dites|écoutez|écrivez)\b/i);
     }
   });
 
@@ -246,7 +325,7 @@ describe("the journey's frame", () => {
 
   it("asks the core to go forward or back, one step at a time", async () => {
     const { sent, send } = sink();
-    const root = render(Journey, { journey: journey("model"), send });
+    const root = render(Journey, { journey: journey("model"), send, pick: async () => null });
 
     button(root, "Suivant").click();
     await settled();
@@ -254,12 +333,52 @@ describe("the journey's frame", () => {
     await settled();
 
     expect(sent).toEqual([
+      { type: "profile.list" },
       { type: "onboarding.go", step: "voice" },
       { type: "onboarding.go", step: "machine" },
     ]);
   });
 
-  it("writes the preselected profile when the model step is left unchanged", async () => {
+  it("writes the profile the card proposes when the model step is left unchanged", async () => {
+    const { sent, send } = sink();
+    const root = render(Journey, { journey: onCard("model"), profile: "8gb", send });
+
+    button(root, "Suivant").click();
+    await settled();
+
+    expect(sent).toEqual([
+      { type: "profile.list" },
+      { type: "profile.select", profile: "16gb" },
+      { type: "onboarding.go", step: "voice" },
+    ]);
+  });
+
+  it("writes the model the user picked, not the proposed one", async () => {
+    const { sent, send } = sink();
+    const root = render(Journey, { journey: onCard("model"), profile: "8gb", send });
+    await settled();
+
+    find<HTMLInputElement>(root, 'input[value="4gb"]').click();
+    flushSync();
+    button(root, "Suivant").click();
+    await settled();
+
+    expect(sent).toContainEqual({ type: "profile.select", profile: "4gb" });
+    expect(sent).not.toContainEqual({ type: "profile.select", profile: "16gb" });
+  });
+
+  it("mounts the model step inside the frame, on the core's catalogue", async () => {
+    const { send } = sink();
+    const root = render(Journey, { journey: onCard("model"), send });
+    await settled();
+
+    expect(find(root, "h1").textContent).toBe("Le modèle");
+    expect(root.textContent).toContain("Qwen3.8-27B");
+    expect(root.textContent).toContain(texts.journey.modelStep.proposed);
+    expect(root.textContent).toContain(texts.journey.modelStep.tooBig(32));
+  });
+
+  it("writes the active profile when the card was not read", async () => {
     const { sent, send } = sink();
     const root = render(Journey, { journey: journey("model"), profile: "8gb", send });
 
@@ -267,6 +386,7 @@ describe("the journey's frame", () => {
     await settled();
 
     expect(sent).toEqual([
+      { type: "profile.list" },
       { type: "profile.select", profile: "8gb" },
       { type: "onboarding.go", step: "voice" },
     ]);
@@ -276,6 +396,9 @@ describe("the journey's frame", () => {
     const sent: Command[] = [];
     const send: Send = async (command) => {
       sent.push(command);
+      if (command.type === "profile.list") {
+        return { status: "profiles", profiles: [], active: "8gb" };
+      }
       if (command.type === "profile.select") {
         return { status: "rejected", error: { code: "invalid_argument", reason: "read only" } };
       }
@@ -286,7 +409,10 @@ describe("the journey's frame", () => {
     button(root, "Suivant").click();
     await settled();
 
-    expect(sent).toEqual([{ type: "profile.select", profile: "8gb" }]);
+    expect(sent).toEqual([
+      { type: "profile.list" },
+      { type: "profile.select", profile: "8gb" },
+    ]);
     expect(find(root, '[role="alert"]').textContent).toBe(texts.journey.profileRefused);
   });
 
@@ -309,13 +435,14 @@ describe("the journey's frame", () => {
     // each control is a focusable `<button type="button">`, and the press it
     // receives sends its move. The title is where Tab starts, not a stop.
     const { sent, send } = sink();
-    const root = render(Journey, { journey: journey("model"), send });
+    const root = render(Journey, { journey: journey("model"), send, pick: async () => null });
     expect(find(root, "h1").tabIndex).toBe(-1);
 
     const controls = [...root.querySelectorAll("button")] as HTMLButtonElement[];
     expect(controls.map((one) => one.textContent?.trim())).toEqual([
       "Bienvenue",
       "La machine",
+      "Apporter mon modèle",
       "Précédent",
       "Suivant",
     ]);
@@ -330,6 +457,7 @@ describe("the journey's frame", () => {
     }
 
     expect(sent).toEqual([
+      { type: "profile.list" },
       { type: "onboarding.go", step: "welcome" },
       { type: "onboarding.go", step: "machine" },
       { type: "onboarding.go", step: "machine" },

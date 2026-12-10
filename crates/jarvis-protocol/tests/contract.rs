@@ -245,6 +245,8 @@ fn events_use_spec_names() {
                     open: true,
                     relaunched: false,
                     machine: None,
+                    models: Vec::new(),
+                    profile_chosen: false,
                 },
             },
             "onboarding.state",
@@ -401,6 +403,7 @@ fn model_profile_is_camel_case() {
         mmproj: None,
         model_id: None,
         mmproj_id: None,
+        model_path: None,
         ctx_size: 32_768,
         local: true,
     };

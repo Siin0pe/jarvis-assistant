@@ -24,7 +24,7 @@ const STEPS: OnboardingStep[] = [
   "ready",
 ];
 
-const JOURNEY: OnboardingState = { steps: STEPS, step: "voice", open: true, relaunched: false, machine: null };
+const JOURNEY: OnboardingState = { steps: STEPS, step: "voice", open: true, relaunched: false, machine: null, models: [], profileChosen: false };
 
 describe("replaying a fixture gives the state it is named after", () => {
   it("rest: ready, waiting for « Jarvis »", async () => {

@@ -12,13 +12,35 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
+use async_trait::async_trait;
 use jarvis_core::{EventBus, Onboarding, OnboardingHost};
 use jarvis_protocol::mock::MockSettingsStore;
 use jarvis_protocol::{
-    CatalogueTier, Command, CommandError, CommandOutcome, Event, ModelProfileId,
-    OnboardingProgress, OnboardingState, OnboardingStep as Step,
+    CatalogueModel, CatalogueTier, Command, CommandError, CommandOutcome, Event, GpuProbe,
+    GpuSample, ModelProfileId, ModelStrength, NvidiaCard, OnboardingProgress, OnboardingState,
+    OnboardingStep as Step,
 };
 use tokio::sync::broadcast;
+
+/// The card the core reads once, at start.
+struct FakeGpu(Option<NvidiaCard>);
+
+impl FakeGpu {
+    fn with(card: NvidiaCard) -> Self {
+        Self(Some(card))
+    }
+}
+
+#[async_trait]
+impl GpuProbe for FakeGpu {
+    async fn sample(&self) -> GpuSample {
+        GpuSample::default()
+    }
+
+    async fn card(&self) -> Option<NvidiaCard> {
+        self.0.clone()
+    }
+}
 
 /// A machine whose answers the test sets.
 #[derive(Default)]
@@ -69,7 +91,26 @@ fn setup(stored: Option<OnboardingProgress>) -> Setup {
         size_gib,
     })
     .collect();
-    let journey = Onboarding::new(bus, store.clone(), stored, tiers);
+    let models = [
+        ("4gb", "Qwen3.5-4B", ModelStrength::ToolUse),
+        ("8gb", "Qwen3.5-9B", ModelStrength::Balanced),
+        ("12gb", "Qwen3.5-9B", ModelStrength::Precision),
+        ("16gb", "Qwen3.8-27B", ModelStrength::LargeDense),
+        ("32gb", "Qwen4-35B-A3B", ModelStrength::MostCapable),
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(index, (name, model, strength))| CatalogueModel {
+        profile: ModelProfileId::new(name),
+        name: model.to_owned(),
+        download_bytes: 1_000 * (u64::try_from(index).unwrap() + 1),
+        vram_mib: 1_000,
+        card_gib: 4 * (u32::try_from(index).unwrap() + 1),
+        strength,
+        fits: true,
+    })
+    .collect();
+    let journey = Onboarding::new(bus, store.clone(), stored, tiers, models);
     let host = Arc::new(FakeHost::default());
     journey.set_host(host.clone());
     Setup {
@@ -119,8 +160,47 @@ async fn a_first_launch_opens_on_the_welcome_step_and_writes_nothing() {
     assert_eq!(state.step, Step::Welcome);
     assert!(state.open && !state.relaunched);
     assert_eq!(state.steps, Step::ALL.to_vec());
+    // The model step's catalogue, and no choice of the user's yet.
+    assert_eq!(state.models.len(), 5);
+    assert_eq!(state.models[0].name, "Qwen3.5-4B");
+    assert!(state.models.iter().all(|model| model.fits));
+    assert!(!state.profile_chosen);
     assert_eq!(s.store.onboarding(), None);
     assert_eq!(s.store.saves(), 0);
+}
+
+#[tokio::test]
+async fn the_state_says_which_models_fit_the_card_and_whether_a_profile_was_chosen() {
+    let s = setup(None);
+    let card = jarvis_protocol::NvidiaCard {
+        name: Some("NVIDIA GeForce RTX 5080".to_owned()),
+        vram_total_mib: Some(16_303),
+        vram_free_mib: Some(14_100),
+        driver_version: Some("580.65.06".to_owned()),
+    };
+    s.journey.detect_machine(&FakeGpu::with(card)).await;
+
+    let state = run(&s.journey, Command::OnboardingGet).await.unwrap();
+    let fits: Vec<_> = state
+        .models
+        .iter()
+        .map(|model| (model.profile.as_str().to_owned(), model.fits))
+        .collect();
+    assert_eq!(
+        fits,
+        [
+            ("4gb".to_owned(), true),
+            ("8gb".to_owned(), true),
+            ("12gb".to_owned(), true),
+            ("16gb".to_owned(), true),
+            ("32gb".to_owned(), false),
+        ]
+    );
+    assert!(!state.profile_chosen);
+
+    // A choice recorded by `profile.select` reaches the journey's state.
+    s.host.profile_chosen.store(true, Ordering::SeqCst);
+    assert!(s.journey.state().profile_chosen);
 }
 
 #[tokio::test]

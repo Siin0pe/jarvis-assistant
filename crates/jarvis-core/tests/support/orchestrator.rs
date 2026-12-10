@@ -483,6 +483,10 @@ impl Profiles for FakeProfiles {
         vec![fakes::profile(), Self::light()]
     }
 
+    async fn add(&self, path: &str) -> Result<ModelProfile, CommandError> {
+        Ok(ModelProfile::custom(path))
+    }
+
     async fn select(&self, profile: &ModelProfileId) -> Result<(), CommandError> {
         self.selected.lock().push(profile.clone());
         let found = self.all().into_iter().find(|known| &known.name == profile);

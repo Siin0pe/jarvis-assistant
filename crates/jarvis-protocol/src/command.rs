@@ -13,7 +13,6 @@ use crate::permission::{PermissionSettings, UserDecision};
 use std::collections::BTreeMap;
 
 use crate::autostart::Autostart;
-use crate::event::HudView;
 use crate::history::{HistoryCursor, PageSize, SessionSummary};
 use crate::onboarding::{OnboardingState, OnboardingStep};
 use crate::plugin::{PluginInfo, SettingValue};
@@ -28,6 +27,9 @@ mod name;
 mod status;
 
 pub use status::CoreStatus;
+
+mod screen;
+pub use screen::HudScreen;
 
 pub use error::CommandError;
 
@@ -90,6 +92,16 @@ pub enum Command {
     ProfileSelect {
         /// The profile to use.
         profile: ModelProfileId,
+    },
+    /// Use a GGUF file the user chose on their disk as the language model
+    /// (JAR-265): the core checks it is a GGUF model, keeps it where it is
+    /// and records a profile for it, answered as `profile.list` would be.
+    /// `profile.select` then chooses it; the journey never writes a choice
+    /// here.
+    #[serde(rename = "profile.add")]
+    ProfileAdd {
+        /// The file, as the file picker gave it: an absolute path.
+        path: String,
     },
     /// List the built-in plugins with their surfaces, rights and state (EF-11).
     #[serde(rename = "plugin.list")]
@@ -239,9 +251,9 @@ pub enum Command {
     },
     /// Open a screen of the HUD, as « Jarvis, plein écran » does: the core
     /// publishes it as `ui.show`, which the HUD follows (JAR-186, the tray
-    /// icon's menu). Flat fields, not a [`HudView`]: an internally tagged
-    /// enum's unit variant takes any field, and a plugin's widget is not
-    /// the user's to open from here.
+    /// icon's menu). Flat fields, not a [`HudView`](crate::HudView): an
+    /// internally tagged enum's unit variant takes any field, and a plugin's
+    /// widget is not the user's to open from here.
     #[serde(rename = "hud.show")]
     HudShow {
         /// The screen.
@@ -357,36 +369,6 @@ pub enum Command {
     /// Opens the journey again at its first step, writing nothing.
     #[serde(rename = "onboarding.restart")]
     OnboardingRestart,
-}
-
-/// A screen of the HUD that `hud.show` opens.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum HudScreen {
-    /// Orb only.
-    Orb,
-    /// Full screen.
-    Fullscreen,
-    /// The settings.
-    Settings,
-    /// The history.
-    History,
-}
-
-impl HudScreen {
-    /// The view `ui.show` carries for this screen at `page`; `None` when a
-    /// page is given to a screen other than the settings.
-    #[must_use]
-    pub fn view(self, page: Option<String>) -> Option<HudView> {
-        match (self, page) {
-            (Self::Settings, page) => Some(HudView::Settings { page }),
-            (_, Some(_)) => None,
-            (Self::Orb, None) => Some(HudView::Orb),
-            (Self::Fullscreen, None) => Some(HudView::Fullscreen),
-            (Self::History, None) => Some(HudView::History),
-        }
-    }
 }
 
 /// The core's answer to a command.

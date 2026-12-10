@@ -15,6 +15,7 @@ impl Command {
             Self::PermissionDecide { .. } => "permission.decide",
             Self::ProfileList => "profile.list",
             Self::ProfileSelect { .. } => "profile.select",
+            Self::ProfileAdd { .. } => "profile.add",
             Self::PluginList => "plugin.list",
             Self::PluginEnable { .. } => "plugin.enable",
             Self::PluginDisable { .. } => "plugin.disable",

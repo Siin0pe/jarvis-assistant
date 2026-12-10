@@ -10,14 +10,16 @@ use std::sync::{Arc, OnceLock};
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    CommandError, Event, Lang, ModelError, ModelHealth, ModelPart, ModelProfile, ModelProfileId,
-    ModelServer, NoticeLevel, ProfileStore, SavedProfiles,
+    CUSTOM_PROFILE, CommandError, Event, Lang, ModelError, ModelHealth, ModelPart, ModelProfile,
+    ModelProfileId, ModelServer, NoticeLevel, ProfileStore, SavedProfiles,
 };
 use parking_lot::Mutex;
 
 use crate::events::{Delivery, EventBus};
 use crate::model_install::ModelReady;
 use crate::orchestrator::Profiles;
+
+mod custom;
 
 /// Why the profiles cannot be used at start.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -227,6 +229,39 @@ impl Profiles for ProfileManager {
 
     fn all(&self) -> Vec<ModelProfile> {
         self.inner.state.lock().profiles.clone()
+    }
+
+    async fn add(&self, path: &str) -> Result<ModelProfile, CommandError> {
+        let checked = path.to_owned();
+        let profile = tokio::task::spawn_blocking(move || custom::checked(&checked))
+            .await
+            .map_err(|err| {
+                tracing::error!(error = %err, "the model check task failed");
+                CommandError::InvalidArgument {
+                    reason: "the model could not be checked".to_owned(),
+                }
+            })??;
+        // Recorded before the answer, so a restart reads it back; a failed
+        // record adds nothing.
+        let store = Arc::clone(&self.inner.store);
+        let written = path.to_owned();
+        let recorded = tokio::task::spawn_blocking(move || store.save_custom_model(&written)).await;
+        if !matches!(recorded, Ok(Ok(()))) {
+            tracing::error!("cannot record the model the user brought");
+            return Err(CommandError::InvalidArgument {
+                reason: "the model could not be saved".to_owned(),
+            });
+        }
+        let mut state = self.inner.state.lock();
+        match state
+            .profiles
+            .iter_mut()
+            .find(|known| known.name.as_str() == CUSTOM_PROFILE)
+        {
+            Some(existing) => *existing = profile.clone(),
+            None => state.profiles.push(profile.clone()),
+        }
+        Ok(profile)
     }
 
     async fn select(&self, profile: &ModelProfileId) -> Result<(), CommandError> {

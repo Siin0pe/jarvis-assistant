@@ -49,6 +49,9 @@ tauri-plugin-single-instance = "2.5.5"
 # system's browser, never in the webview; `capabilities/default.json` lets
 # it open http(s) addresses only, with the default program.
 tauri-plugin-opener = "2.7.3"
+# The system's file picker for « Apporter mon modèle » (JAR-265): the HUD
+# never reads the file itself, it sends the chosen path to the core.
+tauri-plugin-dialog = "2.9.0"
 # Jarvis's start with the computer (JAR-189, ADR-0050): the crate under
 # `tauri-plugin-autostart`, used directly because the plugin cannot keep the
 # Windows entry to the current user. 0.6.1 or later quotes the program's path.
