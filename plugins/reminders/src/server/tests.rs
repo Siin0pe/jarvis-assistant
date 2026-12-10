@@ -11,7 +11,7 @@ fn arguments(value: &Value) -> Map<String, Value> {
 
 #[test]
 fn the_arguments_take_the_models_camel_case_and_refuse_another_field() {
-    let created: CreateArgs = args::parse(arguments(&json!({
+    let created: CreateArgs = parse_json_object(arguments(&json!({
         "text": "appeler Paul",
         "at": "2026-12-10T09:00",
         "timeZone": "Europe/Paris",
@@ -25,14 +25,15 @@ fn the_arguments_take_the_models_camel_case_and_refuse_another_field() {
         [crate::model::DayName::Monday, crate::model::DayName::Friday]
     );
     assert!(
-        args::parse::<CreateArgs>(arguments(&json!({
+        parse_json_object::<CreateArgs>(arguments(&json!({
             "text": "x",
             "at": "2026-12-10T09:00",
             "atMs": 0
         })))
         .is_err()
     );
-    let snooze: SnoozeArgs = args::parse(arguments(&json!({ "id": "rem-1" }))).expect("parsed");
+    let snooze: SnoozeArgs =
+        parse_json_object(arguments(&json!({ "id": "rem-1" }))).expect("parsed");
     assert_eq!(snooze.minutes, None);
 }
 

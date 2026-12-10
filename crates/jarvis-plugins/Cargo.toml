@@ -8,6 +8,10 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[features]
+# The request and result helpers a plugin's server tests share (JAR-299).
+test-support = []
+
 [dependencies]
 jarvis-protocol.workspace = true
 jarvis-process.workspace = true

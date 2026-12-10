@@ -1,10 +1,7 @@
 //! The tools' arguments from the model, parsed into types with
 //! `deny_unknown_fields` before anything is changed (ADR-0007).
 
-use rmcp::model::ErrorData;
 use serde::Deserialize;
-use serde::de::DeserializeOwned;
-use serde_json::{Map, Value};
 
 use crate::model::{DayName, Repeat};
 
@@ -74,9 +71,3 @@ pub(crate) struct SnoozeArgs {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct ListArgs {}
-
-/// Parses the model's arguments into `T`, refusing unknown fields.
-pub(crate) fn parse<T: DeserializeOwned>(arguments: Map<String, Value>) -> Result<T, ErrorData> {
-    serde_json::from_value(Value::Object(arguments))
-        .map_err(|error| ErrorData::invalid_params(error.to_string(), None))
-}

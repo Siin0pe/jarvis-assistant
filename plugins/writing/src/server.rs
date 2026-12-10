@@ -3,14 +3,13 @@
 use std::sync::Arc;
 
 use rmcp::ServerHandler;
+use rmcp::handler::server::tool::parse_json_object;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ErrorData,
     ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig,
 };
 use rmcp::service::{RequestContext, RoleServer};
 use serde::Deserialize;
-use serde::de::DeserializeOwned;
-use serde_json::{Map, Value};
 use tokio_util::sync::CancellationToken;
 
 use crate::error::WritingError;
@@ -77,11 +76,11 @@ impl WritingServer {
     ) -> Result<CallToolResponse, ErrorData> {
         let job = match request.name.as_ref() {
             "writing.get_selection" => {
-                parse::<EmptyArgs>(request.arguments.unwrap_or_default())?;
+                parse_json_object::<EmptyArgs>(request.arguments.unwrap_or_default())?;
                 Work::Get
             }
             "writing.replace_selection" => {
-                Work::Replace(parse(request.arguments.unwrap_or_default())?)
+                Work::Replace(parse_json_object(request.arguments.unwrap_or_default())?)
             }
             other => {
                 return Err(ErrorData::invalid_params(
@@ -126,12 +125,6 @@ fn run(
             Ok("The selected text was replaced.".to_owned())
         }
     }
-}
-
-/// Reads a tool's arguments, refusing an unknown field or a wrong shape.
-fn parse<T: DeserializeOwned>(arguments: Map<String, Value>) -> Result<T, ErrorData> {
-    serde_json::from_value(Value::Object(arguments))
-        .map_err(|error| ErrorData::invalid_params(error.to_string(), None))
 }
 
 /// What a cancelled call answers to the client that stopped reading it.

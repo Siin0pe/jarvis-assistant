@@ -42,6 +42,9 @@ pub(crate) const SLOW_WORDS: usize = 200;
 /// The pause between two words of the long answer.
 pub(crate) const SLOW_PACE: Duration = Duration::from_millis(50);
 
+/// What a fake model answers to a request body: the chunks it streams.
+pub(crate) type Answer = fn(&str) -> Vec<String>;
+
 /// The fake launcher: the manager starts it as it would llama-server. It
 /// checks the port is free before launching (ADR-0013), so the test cannot
 /// hold it meanwhile, as llama-server cannot either.
@@ -49,6 +52,8 @@ pub(crate) const SLOW_PACE: Duration = Duration::from_millis(50);
 pub(crate) struct FakeLlama {
     /// Still loading its model: `/health` answers 503 for ever.
     pub(crate) loading: bool,
+    /// A fixed answer, instead of the replies scripted by [`Reply`].
+    pub(crate) answer: Option<Answer>,
 }
 
 #[async_trait]
@@ -68,12 +73,13 @@ impl Launcher for FakeLlama {
             }
         };
         let loading = self.loading;
+        let answer = self.answer;
         let server = tokio::spawn(async move {
             // The connections belong to this task: aborting it drops them,
             // and the port with them (JAR-263).
             let mut connections = JoinSet::new();
             while let Ok((stream, _)) = listener.accept().await {
-                connections.spawn(answer(stream, loading));
+                connections.spawn(serve(stream, loading, answer));
             }
         });
         let (exit, exited) = watch::channel(false);
@@ -88,7 +94,7 @@ impl Launcher for FakeLlama {
 
 /// What the fake streams for one request.
 enum Reply {
-    Chunks(&'static [&'static str]),
+    Chunks(Vec<String>),
     /// One tool call: the tool and its arguments.
     Call(&'static str, &'static str),
     Slow,
@@ -104,7 +110,12 @@ impl Reply {
             .find(|message| message["role"] == "tool")
         {
             let refused = result["content"].to_string().contains("the user refused");
-            return Self::Chunks(if refused { &[REFUSED] } else { &[AFTER_TOOL] });
+            return Self::Chunks(
+                if refused { &[REFUSED] } else { &[AFTER_TOOL] }
+                    .iter()
+                    .map(|chunk| (*chunk).to_owned())
+                    .collect(),
+            );
         }
         let last_user = messages
             .iter()
@@ -119,7 +130,7 @@ impl Reply {
         } else if last_user.contains("Raconte") {
             Self::Slow
         } else {
-            Self::Chunks(&ANSWER)
+            Self::Chunks(ANSWER.iter().map(|chunk| (*chunk).to_owned()).collect())
         }
     }
 }
@@ -143,7 +154,7 @@ fn text(text: &str) -> String {
 
 /// Reads one request, then answers it and closes the connection. A client
 /// that leaves mid-answer (an interruption) ends the answer.
-async fn answer(stream: TcpStream, loading: bool) {
+async fn serve(stream: TcpStream, loading: bool, answer: Option<Answer>) {
     let mut stream = BufReader::new(stream);
     let mut request_line = String::new();
     stream.read_line(&mut request_line).await.unwrap();
@@ -181,7 +192,11 @@ async fn answer(stream: TcpStream, loading: bool) {
         return;
     }
     let mut out = String::new();
-    match Reply::of(&String::from_utf8(body).unwrap()) {
+    let reply = match answer {
+        Some(answer) => Reply::Chunks(answer(&String::from_utf8(body).unwrap())),
+        None => Reply::of(&String::from_utf8(body).unwrap()),
+    };
+    match reply {
         Reply::Chunks(chunks) => {
             out.extend(chunks.iter().map(|chunk| text(chunk)));
             out.push_str(&finish("stop"));

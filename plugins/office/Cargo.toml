@@ -35,13 +35,12 @@ windows = { version = "0.62", features = [
 ] }
 
 [dev-dependencies]
+jarvis-ooxml = { workspace = true, features = ["test-fixtures"] }
+jarvis-plugins = { workspace = true, features = ["test-support"] }
 jarvis-protocol.workspace = true
 parking_lot.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "time"] }
-# The `.docx` container of the tests' fixtures: only the compression Office
-# writes, as the shared `jarvis-ooxml` crate builds it.
-zip = { version = "9.9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [lints]
 workspace = true

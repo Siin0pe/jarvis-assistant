@@ -1,13 +1,13 @@
 //! The MCP side: the tools, their arguments from the model, their results.
 
 use rmcp::ServerHandler;
+use rmcp::handler::server::tool::parse_json_object;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ErrorData,
     ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool,
 };
 use rmcp::service::{RequestContext, RoleServer};
 use serde::Deserialize;
-use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 use tokio_util::sync::CancellationToken;
 
@@ -51,11 +51,6 @@ struct RenameArgs {
 struct MoveArgs {
     from: String,
     to: String,
-}
-
-fn parse<T: DeserializeOwned>(arguments: Map<String, Value>) -> Result<T, ErrorData> {
-    serde_json::from_value(Value::Object(arguments))
-        .map_err(|error| ErrorData::invalid_params(error.to_string(), None))
 }
 
 /// One tool, every argument of which is required.
@@ -135,25 +130,25 @@ fn run(
         return Err(ErrorData::internal_error("cancelled", None));
     }
     Ok(match name {
-        "files.list" => list(&parse::<PathArgs>(arguments)?.path),
+        "files.list" => list(&parse_json_object::<PathArgs>(arguments)?.path),
         "files.search" => {
-            let args: SearchArgs = parse(arguments)?;
+            let args: SearchArgs = parse_json_object(arguments)?;
             search(&args.path, &args.query, cancel)
         }
-        "files.read" => read(&parse::<PathArgs>(arguments)?.path),
+        "files.read" => read(&parse_json_object::<PathArgs>(arguments)?.path),
         "files.write" => {
-            let args: WriteArgs = parse(arguments)?;
+            let args: WriteArgs = parse_json_object(arguments)?;
             write(&args.path, &args.content)
         }
         "files.rename" => {
-            let args: RenameArgs = parse(arguments)?;
+            let args: RenameArgs = parse_json_object(arguments)?;
             rename(&args.folder, &args.renames)
         }
         "files.move" => {
-            let args: MoveArgs = parse(arguments)?;
+            let args: MoveArgs = parse_json_object(arguments)?;
             move_to(&args.from, &args.to)
         }
-        "files.delete" => delete(&parse::<PathArgs>(arguments)?.path),
+        "files.delete" => delete(&parse_json_object::<PathArgs>(arguments)?.path),
         other => {
             return Err(ErrorData::invalid_params(
                 format!("unknown tool {other}"),

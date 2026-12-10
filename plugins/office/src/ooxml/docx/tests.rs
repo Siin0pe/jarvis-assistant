@@ -6,7 +6,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::*;
 use crate::edit::Edit;
-use crate::ooxml::fixture;
+use jarvis_ooxml::fixture;
 
 const DATE: &str = "2026-12-09T05:35:00Z";
 
@@ -41,7 +41,8 @@ fn a_closed_document_reads_its_visible_text() {
         r"<w:ins><w:r><w:t>nouveau</w:t></w:r></w:ins></w:p>",
         r"<w:tbl><w:tr><w:tc><w:p><w:r><w:t>cellule</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"
     );
-    let path = fixture::write(dir.path(), &fixture::document(body));
+    let path =
+        fixture::write(dir.path(), &fixture::document(body)).expect("the fixture is written");
     assert_eq!(
         read(text_of(&path)).expect("the document reads"),
         "Bonjour\nnouveau\ncellule"
@@ -52,7 +53,8 @@ fn a_closed_document_reads_its_visible_text() {
 fn a_replacement_is_a_tracked_change_in_the_original_formatting() {
     let dir = tempfile::tempdir().expect("a folder");
     let body = r"<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Bonjour le monde</w:t></w:r></w:p>";
-    let path = fixture::write(dir.path(), &fixture::document(body));
+    let path =
+        fixture::write(dir.path(), &fixture::document(body)).expect("the fixture is written");
     let report = edit_at(
         text_of(&path),
         &plan(replace("le", "un")),
@@ -65,7 +67,8 @@ fn a_replacement_is_a_tracked_change_in_the_original_formatting() {
         read(text_of(&path)).expect("the document reads"),
         "Bonjour un monde"
     );
-    let xml = String::from_utf8(fixture::part(&path, WORD_PART)).expect("the part is UTF-8");
+    let xml = String::from_utf8(fixture::part(&path, WORD_PART).expect("the fixture is read"))
+        .expect("the part is UTF-8");
     assert!(
         xml.contains(r#"<w:del w:id="1" w:author="Jarvis" w:date="2026-12-09T05:35:00Z">"#),
         "{xml}"
@@ -91,7 +94,8 @@ fn a_replacement_is_a_tracked_change_in_the_original_formatting() {
 fn a_replacement_splits_a_run_and_keeps_each_piece_of_formatting() {
     let dir = tempfile::tempdir().expect("a folder");
     let body = r"<w:p><w:r><w:t>Bonjour le monde</w:t></w:r></w:p>";
-    let path = fixture::write(dir.path(), &fixture::document(body));
+    let path =
+        fixture::write(dir.path(), &fixture::document(body)).expect("the fixture is written");
     edit_at(
         text_of(&path),
         &plan(replace("jour", "X")),
@@ -103,7 +107,8 @@ fn a_replacement_splits_a_run_and_keeps_each_piece_of_formatting() {
         read(text_of(&path)).expect("the document reads"),
         "BonX le monde"
     );
-    let xml = String::from_utf8(fixture::part(&path, WORD_PART)).expect("the part is UTF-8");
+    let xml = String::from_utf8(fixture::part(&path, WORD_PART).expect("the fixture is read"))
+        .expect("the part is UTF-8");
     assert!(
         xml.contains(r#"<w:t xml:space="preserve">Bon</w:t>"#),
         "{xml}"
@@ -125,7 +130,8 @@ fn a_replacement_spanning_two_runs_deletes_each_with_its_own_formatting() {
         r"<w:p><w:r><w:rPr><w:i/></w:rPr><w:t>Bon</w:t></w:r>",
         r"<w:r><w:rPr><w:b/></w:rPr><w:t>jour</w:t></w:r></w:p>"
     );
-    let path = fixture::write(dir.path(), &fixture::document(body));
+    let path =
+        fixture::write(dir.path(), &fixture::document(body)).expect("the fixture is written");
     edit_at(
         text_of(&path),
         &plan(replace("Bonjour", "Salut")),
@@ -134,7 +140,8 @@ fn a_replacement_spanning_two_runs_deletes_each_with_its_own_formatting() {
     )
     .expect("the plan applies");
     assert_eq!(read(text_of(&path)).expect("the document reads"), "Salut");
-    let xml = String::from_utf8(fixture::part(&path, WORD_PART)).expect("the part is UTF-8");
+    let xml = String::from_utf8(fixture::part(&path, WORD_PART).expect("the fixture is read"))
+        .expect("the part is UTF-8");
     assert!(
         xml.contains(r#"<w:rPr><w:i/></w:rPr><w:delText xml:space="preserve">Bon</w:delText>"#),
         "{xml}"
@@ -156,7 +163,8 @@ fn a_text_that_is_not_found_is_refused_and_the_file_is_unchanged() {
     let path = fixture::write(
         dir.path(),
         &fixture::document(r"<w:p><w:r><w:t>Bonjour</w:t></w:r></w:p>"),
-    );
+    )
+    .expect("the fixture is written");
     let before = std::fs::read(&path).expect("the fixture reads");
     let error = edit_at(
         text_of(&path),
@@ -179,7 +187,8 @@ fn an_insert_adds_a_tracked_paragraph_before_the_section_properties() {
         r"<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Début</w:t></w:r></w:p>",
         "<w:sectPr/>"
     );
-    let path = fixture::write(dir.path(), &fixture::document(body));
+    let path =
+        fixture::write(dir.path(), &fixture::document(body)).expect("the fixture is written");
     edit_at(
         text_of(&path),
         &plan(Edit::Insert {
@@ -193,7 +202,8 @@ fn an_insert_adds_a_tracked_paragraph_before_the_section_properties() {
         read(text_of(&path)).expect("the document reads"),
         "Début\nFin"
     );
-    let xml = String::from_utf8(fixture::part(&path, WORD_PART)).expect("the part is UTF-8");
+    let xml = String::from_utf8(fixture::part(&path, WORD_PART).expect("the fixture is read"))
+        .expect("the part is UTF-8");
     assert!(
         xml.contains(
             r#"<w:ins w:id="1" w:author="Jarvis" w:date="2026-12-09T05:35:00Z"><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">Fin</w:t>"#
@@ -214,7 +224,8 @@ fn a_format_is_tracked_and_keeps_the_previous_properties() {
     let path = fixture::write(
         dir.path(),
         &fixture::document(&format!("{paragraph}{paragraph}")),
-    );
+    )
+    .expect("the fixture is written");
     let report = edit_at(
         text_of(&path),
         &plan(Edit::Format {
@@ -230,7 +241,8 @@ fn a_format_is_tracked_and_keeps_the_previous_properties() {
         read(text_of(&path)).expect("the document reads"),
         "old\nold"
     );
-    let xml = String::from_utf8(fixture::part(&path, WORD_PART)).expect("the part is UTF-8");
+    let xml = String::from_utf8(fixture::part(&path, WORD_PART).expect("the fixture is read"))
+        .expect("the part is UTF-8");
     assert_eq!(xml.matches("<w:rPrChange").count(), 2, "{xml}");
     assert!(
         xml.contains(r#"<w:b w:val="true"/><w:i/><w:rPrChange"#),
@@ -250,8 +262,9 @@ fn the_other_parts_of_the_package_are_kept() {
     let path = fixture::write(
         dir.path(),
         &fixture::document(r"<w:p><w:r><w:t>Bonjour</w:t></w:r></w:p>"),
-    );
-    let before = fixture::part(&path, "[Content_Types].xml");
+    )
+    .expect("the fixture is written");
+    let before = fixture::part(&path, "[Content_Types].xml").expect("the fixture is read");
     edit_at(
         text_of(&path),
         &plan(replace("Bonjour", "Salut")),
@@ -259,7 +272,10 @@ fn the_other_parts_of_the_package_are_kept() {
         DATE,
     )
     .expect("the plan applies");
-    assert_eq!(fixture::part(&path, "[Content_Types].xml"), before);
+    assert_eq!(
+        fixture::part(&path, "[Content_Types].xml").expect("the fixture is read"),
+        before
+    );
 }
 
 #[test]
@@ -268,7 +284,8 @@ fn a_cancelled_edit_writes_nothing() {
     let path = fixture::write(
         dir.path(),
         &fixture::document(r"<w:p><w:r><w:t>Bonjour</w:t></w:r></w:p>"),
-    );
+    )
+    .expect("the fixture is written");
     let before = std::fs::read(&path).expect("the fixture reads");
     let cancel = CancellationToken::new();
     cancel.cancel();

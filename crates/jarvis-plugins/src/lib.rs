@@ -42,6 +42,8 @@ mod convert;
 mod describe;
 mod notices;
 mod session;
+#[cfg(feature = "test-support")]
+pub mod test_support;
 
 use notices::Notices;
 use session::RmcpSession;

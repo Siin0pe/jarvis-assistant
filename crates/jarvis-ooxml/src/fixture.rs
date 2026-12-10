@@ -38,9 +38,13 @@ pub(crate) fn document(body: &str) -> String {
 }
 
 /// Writes a `.docx` package holding `document` into `dir`.
-pub(crate) fn write(dir: &Path, document: &str) -> PathBuf {
+///
+/// # Errors
+///
+/// The file cannot be created, or the package cannot be written.
+pub fn write(dir: &Path, document: &str) -> std::io::Result<PathBuf> {
     let path = dir.join("document.docx");
-    let file = File::create(&path).expect("the fixture is created");
+    let file = File::create(&path)?;
     let mut writer = ZipWriter::new(file);
     let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
     for (name, content) in [
@@ -50,21 +54,23 @@ pub(crate) fn write(dir: &Path, document: &str) -> PathBuf {
     ] {
         writer
             .start_file(name, options)
-            .expect("the fixture part starts");
-        writer
-            .write_all(content.as_bytes())
-            .expect("the fixture part is written");
+            .map_err(std::io::Error::other)?;
+        writer.write_all(content.as_bytes())?;
     }
-    writer.finish().expect("the fixture package ends");
-    path
+    writer.finish().map_err(std::io::Error::other)?;
+    Ok(path)
 }
 
 /// One part of the package at `path`, decompressed.
-pub(crate) fn part(path: &Path, name: &str) -> Vec<u8> {
-    let file = File::open(path).expect("the fixture opens");
-    let mut archive = ZipArchive::new(file).expect("the fixture is a package");
-    let mut entry = archive.by_name(name).expect("the part exists");
+///
+/// # Errors
+///
+/// The file cannot be opened, is not a package, or has no such part.
+pub fn part(path: &Path, name: &str) -> std::io::Result<Vec<u8>> {
+    let file = File::open(path)?;
+    let mut archive = ZipArchive::new(file).map_err(std::io::Error::other)?;
+    let mut entry = archive.by_name(name).map_err(std::io::Error::other)?;
     let mut bytes = Vec::new();
-    entry.read_to_end(&mut bytes).expect("the part is read");
-    bytes
+    entry.read_to_end(&mut bytes)?;
+    Ok(bytes)
 }

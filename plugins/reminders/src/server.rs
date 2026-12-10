@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use rmcp::ServerHandler;
+use rmcp::handler::server::tool::parse_json_object;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ErrorData,
     ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig,
@@ -76,7 +77,7 @@ impl RemindersServer {
         arguments: Map<String, Value>,
         cancel: &CancellationToken,
     ) -> Result<CallToolResponse, ErrorData> {
-        let arguments: CreateArgs = args::parse(arguments)?;
+        let arguments: CreateArgs = parse_json_object(arguments)?;
         if cancel.is_cancelled() {
             return Err(cancelled());
         }
@@ -106,7 +107,7 @@ impl RemindersServer {
         arguments: Map<String, Value>,
         cancel: &CancellationToken,
     ) -> Result<CallToolResponse, ErrorData> {
-        let _: ListArgs = args::parse(arguments)?;
+        let _: ListArgs = parse_json_object(arguments)?;
         if cancel.is_cancelled() {
             return Err(cancelled());
         }
@@ -123,7 +124,7 @@ impl RemindersServer {
         arguments: Map<String, Value>,
         cancel: &CancellationToken,
     ) -> Result<CallToolResponse, ErrorData> {
-        let arguments: UpdateArgs = args::parse(arguments)?;
+        let arguments: UpdateArgs = parse_json_object(arguments)?;
         if cancel.is_cancelled() {
             return Err(cancelled());
         }
@@ -150,7 +151,7 @@ impl RemindersServer {
         arguments: Map<String, Value>,
         cancel: &CancellationToken,
     ) -> Result<CallToolResponse, ErrorData> {
-        let arguments: IdArgs = args::parse(arguments)?;
+        let arguments: IdArgs = parse_json_object(arguments)?;
         if cancel.is_cancelled() {
             return Err(cancelled());
         }
@@ -168,7 +169,7 @@ impl RemindersServer {
         arguments: Map<String, Value>,
         cancel: &CancellationToken,
     ) -> Result<CallToolResponse, ErrorData> {
-        let arguments: SnoozeArgs = args::parse(arguments)?;
+        let arguments: SnoozeArgs = parse_json_object(arguments)?;
         if cancel.is_cancelled() {
             return Err(cancelled());
         }
@@ -187,7 +188,7 @@ impl RemindersServer {
         arguments: Map<String, Value>,
         cancel: &CancellationToken,
     ) -> Result<CallToolResponse, ErrorData> {
-        let arguments: IdArgs = args::parse(arguments)?;
+        let arguments: IdArgs = parse_json_object(arguments)?;
         if cancel.is_cancelled() {
             return Err(cancelled());
         }

@@ -17,6 +17,8 @@ use crate::theme::Theme;
 use crate::traits::{ProfileStore, SessionStore, SettingsStore, StoreError};
 use crate::turn::{Session, Turn};
 
+use super::refusal::Refusal;
+
 /// A [`ProfileStore`] in memory: the saved profiles, the active one, and
 /// what was recorded.
 #[derive(Debug)]
@@ -245,7 +247,7 @@ impl SettingsStore for MockSettingsStore {
 pub struct MockSessionStore {
     sessions: Mutex<BTreeMap<SessionId, Session>>,
     saves: Mutex<Vec<TurnId>>,
-    fail: Mutex<bool>,
+    refusal: Refusal,
     held: Hold,
 }
 
@@ -276,7 +278,7 @@ impl MockSessionStore {
 
     /// Makes every call fail (disk full, database locked).
     pub fn fail(&self, fail: bool) {
-        *self.fail.lock() = fail;
+        self.refusal.set(fail);
     }
 
     /// Holds the next record open, as a slow disk would, until the returned
@@ -286,20 +288,12 @@ impl MockSessionStore {
     pub fn hold_next_save(&self) -> std_mpsc::Sender<()> {
         self.held.next()
     }
-
-    fn check(&self, error: fn(String) -> StoreError) -> Result<(), StoreError> {
-        if *self.fail.lock() {
-            Err(error("the mock refuses".to_owned()))
-        } else {
-            Ok(())
-        }
-    }
 }
 
 impl SessionStore for MockSessionStore {
     fn save_turn(&self, session: &SessionHead, turn: &Turn) -> Result<(), StoreError> {
         self.held.wait();
-        self.check(StoreError::Write)?;
+        self.refusal.check(StoreError::Write)?;
         let mut sessions = self.sessions.lock();
         // As SQLite's upsert: a turn of another session is never moved.
         let elsewhere = sessions.values().any(|other| {
@@ -326,12 +320,12 @@ impl SessionStore for MockSessionStore {
     }
 
     fn load_session(&self, id: &SessionId) -> Result<Option<Session>, StoreError> {
-        self.check(StoreError::Read)?;
+        self.refusal.check(StoreError::Read)?;
         Ok(self.session(id))
     }
 
     fn delete_session(&self, id: &SessionId) -> Result<bool, StoreError> {
-        self.check(StoreError::Write)?;
+        self.refusal.check(StoreError::Write)?;
         Ok(self.sessions.lock().remove(id).is_some())
     }
 
@@ -340,7 +334,7 @@ impl SessionStore for MockSessionStore {
     /// whether that session still exists or not); the query searched in
     /// the first request.
     fn list_sessions(&self, query: &HistoryQuery<'_>) -> Result<HistoryPage, StoreError> {
-        self.check(StoreError::Read)?;
+        self.refusal.check(StoreError::Read)?;
         let mut all: Vec<SessionSummary> = self
             .sessions
             .lock()

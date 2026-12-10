@@ -2,30 +2,12 @@ mod fakes;
 mod files;
 mod powerpoint;
 
-use serde_json::{Value, json};
+use serde_json::json;
+
+use jarvis_plugins::test_support::{complete, request, text_of};
 
 use super::*;
 use fakes::{Failure, FakeExcel, FakePowerPoint, FakeWord};
-
-fn request(name: &'static str, arguments: Option<Value>) -> CallToolRequestParams {
-    let mut request = CallToolRequestParams::new(name);
-    request.arguments = arguments.and_then(|value| value.as_object().cloned());
-    request
-}
-
-fn complete(response: CallToolResponse) -> CallToolResult {
-    match response {
-        CallToolResponse::Complete(result) => result,
-        other => panic!("not a completed tool result: {other:?}"),
-    }
-}
-
-fn text_of(result: &CallToolResult) -> &str {
-    match result.content.first() {
-        Some(ContentBlock::Text(text)) => &text.text,
-        other => panic!("no text in {other:?}"),
-    }
-}
 
 /// A server over the three fakes, with one document each.
 fn server() -> OfficeServer {

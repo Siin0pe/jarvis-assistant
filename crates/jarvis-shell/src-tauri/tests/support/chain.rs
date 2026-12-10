@@ -20,8 +20,9 @@ use parking_lot::Mutex;
 use serde::Deserialize;
 use tokio::sync::Notify;
 
-use crate::llama::{Answer, FakeLlama, Setup, setup};
+use crate::fake_llama::{Answer, FakeLlama};
 use crate::room::Room;
+use crate::shell::{Setup, setup};
 
 /// A path from the environment variable `name`.
 pub(crate) fn path_from(name: &str) -> PathBuf {
@@ -67,7 +68,10 @@ pub(crate) async fn start(answer: Answer) -> Chain {
     let jarvis = Jarvis::assemble(
         &setup.data,
         &setup.program,
-        Arc::new(FakeLlama(answer)),
+        Arc::new(FakeLlama {
+            answer: Some(answer),
+            ..FakeLlama::default()
+        }),
         Arc::new(voice),
         Arc::new(MockModelStore::installed()),
         // No plugin: the recette measures the voice.

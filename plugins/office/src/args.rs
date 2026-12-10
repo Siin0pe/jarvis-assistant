@@ -1,10 +1,7 @@
 //! The tools' arguments from the model, parsed into types with
 //! `deny_unknown_fields` before anything touches an application (ADR-0007).
 
-use rmcp::model::ErrorData;
 use serde::Deserialize;
-use serde::de::DeserializeOwned;
-use serde_json::{Map, Value};
 
 use crate::edit::{Edit, EditPlan};
 use crate::error::OfficeError;
@@ -331,17 +328,6 @@ fn required(value: Option<String>, name: &str) -> Result<String, OfficeError> {
     value
         .filter(|text| !text.is_empty())
         .ok_or_else(|| OfficeError::Invalid(format!("{name} is required and cannot be empty")))
-}
-
-/// Reads a tool's arguments, refusing an unknown field or a wrong shape.
-///
-/// # Errors
-///
-/// [`ErrorData`] with `invalid_params` when the JSON does not have the
-/// tool's shape or holds a field it does not declare.
-pub(crate) fn parse<T: DeserializeOwned>(arguments: Map<String, Value>) -> Result<T, ErrorData> {
-    serde_json::from_value(Value::Object(arguments))
-        .map_err(|error| ErrorData::invalid_params(error.to_string(), None))
 }
 
 #[cfg(test)]

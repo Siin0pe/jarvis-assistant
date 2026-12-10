@@ -20,19 +20,29 @@ fn a_new_package_is_written_and_read_back() {
             (PART, b"<w:document/>".as_slice()),
         ])
         .expect("the package is written");
-    assert_eq!(fixture::part(&path, PART), b"<w:document/>");
+    assert_eq!(
+        fixture::part(&path, PART).expect("the fixture is read"),
+        b"<w:document/>"
+    );
 }
 
 #[test]
 fn a_part_is_replaced_and_the_others_are_kept_verbatim() {
     let dir = tempfile::tempdir().expect("a folder");
-    let path = fixture::write(dir.path(), &fixture::document("<w:p/>"));
-    let before = fixture::part(&path, "[Content_Types].xml");
+    let path =
+        fixture::write(dir.path(), &fixture::document("<w:p/>")).expect("the fixture is written");
+    let before = fixture::part(&path, "[Content_Types].xml").expect("the fixture is read");
     Package::new(path.clone())
         .replace_part(PART, b"<changed/>")
         .expect("the part is replaced");
-    assert_eq!(fixture::part(&path, PART), b"<changed/>");
-    assert_eq!(fixture::part(&path, "[Content_Types].xml"), before);
+    assert_eq!(
+        fixture::part(&path, PART).expect("the fixture is read"),
+        b"<changed/>"
+    );
+    assert_eq!(
+        fixture::part(&path, "[Content_Types].xml").expect("the fixture is read"),
+        before
+    );
     // No temporary file stays in the folder.
     assert_eq!(
         fs::read_dir(dir.path()).expect("the folder reads").count(),
@@ -43,7 +53,8 @@ fn a_part_is_replaced_and_the_others_are_kept_verbatim() {
 #[test]
 fn a_package_without_the_part_is_left_as_it_was() {
     let dir = tempfile::tempdir().expect("a folder");
-    let path = fixture::write(dir.path(), &fixture::document("<w:p/>"));
+    let path =
+        fixture::write(dir.path(), &fixture::document("<w:p/>")).expect("the fixture is written");
     let before = fs::read(&path).expect("the file reads");
     let error = Package::new(path.clone())
         .replace_part("word/other.xml", b"<x/>")
@@ -87,7 +98,8 @@ fn a_part_that_inflates_past_the_limit_is_refused() {
 )]
 fn a_read_only_file_is_not_replaced() {
     let dir = tempfile::tempdir().expect("a folder");
-    let path = fixture::write(dir.path(), &fixture::document("<w:p/>"));
+    let path =
+        fixture::write(dir.path(), &fixture::document("<w:p/>")).expect("the fixture is written");
     let before = fs::read(&path).expect("the file reads");
     let mut permissions = fs::metadata(&path).expect("metadata").permissions();
     permissions.set_readonly(true);

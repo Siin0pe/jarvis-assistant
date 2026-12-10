@@ -10,8 +10,8 @@
 
 pub mod docx;
 mod error;
-#[cfg(test)]
-mod fixture;
+#[cfg(any(test, feature = "test-fixtures"))]
+pub mod fixture;
 pub mod package;
 pub mod xml;
 

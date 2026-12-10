@@ -12,6 +12,7 @@ pub mod history;
 mod memory;
 pub mod models;
 pub mod outcomes;
+mod refusal;
 pub mod scenarios;
 mod server;
 mod stores;
