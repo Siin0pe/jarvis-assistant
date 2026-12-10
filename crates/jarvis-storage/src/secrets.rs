@@ -87,7 +87,7 @@ impl Secrets {
     /// [`StorageError::Secret`](crate::StorageError::Secret) when the store
     /// refuses it.
     pub fn set(&self, key: &str, value: &str) -> Result<()> {
-        Ok(self.entry(key)?.set_password(value).secret()?)
+        self.entry(key)?.set_password(value).secret()
     }
 
     /// The value stored under `key`, `None` when there is none.
@@ -119,14 +119,15 @@ impl Secrets {
     }
 
     fn entry(&self, key: &str) -> Result<Entry> {
-        Ok(Entry::new_in_store(&self.store, SERVICE, key).secret()?)
+        Entry::new_in_store(&self.store, SERVICE, key).secret()
     }
 }
 
 /// The Windows Credential Manager.
 #[cfg(windows)]
 fn system_store() -> Result<Arc<CredentialStore>> {
-    Ok(Store::new()?)
+    let store = Store::new().secret()?;
+    Ok(store)
 }
 
 /// How long the Linux store waits for the session bus to accept it before
@@ -141,13 +142,15 @@ const SECRET_SERVICE_CONNECT_TIMEOUT: std::time::Duration = std::time::Duration:
 fn system_store() -> Result<Arc<CredentialStore>> {
     let seconds = SECRET_SERVICE_CONNECT_TIMEOUT.as_secs().to_string();
     let config = std::collections::HashMap::from([("connect-timeout", seconds.as_str())]);
-    Ok(Store::new_with_configuration(&config).secret()?)
+    let store = Store::new_with_configuration(&config).secret()?;
+    Ok(store)
 }
 
 /// The login Keychain.
 #[cfg(target_os = "macos")]
 fn system_store() -> Result<Arc<CredentialStore>> {
-    Ok(Store::new()?)
+    let store = Store::new().secret()?;
+    Ok(store)
 }
 
 #[cfg(test)]
