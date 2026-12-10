@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use crate::error::Error;
 use crate::package::Package;
-use crate::xml::{self, Document as XmlDocument, Element, Node};
+use crate::xml::{self, Document as XmlDocument, Element, Node, is_xml_char};
 
 /// The part that holds a Word document's text.
 pub const WORD_PART: &str = "word/document.xml";
@@ -454,14 +454,6 @@ fn push_text(run: &mut Element, part: &mut String) {
     text.set_attr("xml:space", "preserve");
     text.children.push(Node::Text(std::mem::take(part)));
     run.push(text);
-}
-
-/// Whether XML 1.0 lets a character sit in a document.
-fn is_xml_char(character: char) -> bool {
-    matches!(character, '\u{9}' | '\u{a}' | '\u{d}')
-        || ('\u{20}'..='\u{d7ff}').contains(&character)
-        || ('\u{e000}'..='\u{fffd}').contains(&character)
-        || ('\u{10000}'..='\u{10ffff}').contains(&character)
 }
 
 /// The refusal of a document whose main part has no Word body.

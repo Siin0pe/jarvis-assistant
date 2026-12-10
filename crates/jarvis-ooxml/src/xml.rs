@@ -12,6 +12,19 @@ use quick_xml::events::{
     BytesCData, BytesDecl, BytesEnd, BytesPI, BytesRef, BytesStart, BytesText, Event,
 };
 
+/// The deepest an element may sit in a part: its root counts as one level.
+///
+/// A Word, PowerPoint or Excel part nests a handful of levels; past this
+/// bound the tree is refused rather than built, because walking or dropping
+/// a deeper tree is recursive and a hostile part (read up to
+/// [`MAX_PART_BYTES`](crate::MAX_PART_BYTES)) could otherwise nest millions
+/// of elements and overflow the stack.
+///
+/// 128 is proposed: `serde_json` 1.0.157 starts its deserializer at
+/// `remaining_depth: 128` (`src/de.rs`), a published default for how deep a
+/// parsed document may nest; to be confirmed by the human (JAR-286).
+pub const MAX_DEPTH: usize = 128;
+
 /// Why an XML part could not be read or written.
 #[derive(Debug, thiserror::Error)]
 pub enum XmlError {
@@ -21,6 +34,9 @@ pub enum XmlError {
     /// The parser refused the part.
     #[error("the XML could not be read: {0}")]
     Read(String),
+    /// A document nested past [`MAX_DEPTH`].
+    #[error("the XML is nested too deep")]
+    TooDeep,
     /// The writer refused the tree.
     #[error("the XML could not be written: {0}")]
     Write(String),
@@ -175,9 +191,10 @@ impl Document {
 /// # Errors
 ///
 /// [`XmlError::Utf8`] when the part is not UTF-8, [`XmlError::Read`] when the
-/// parser refuses it, [`XmlError::Entity`] for an undefined entity, and
-/// [`XmlError::NoRoot`] / [`XmlError::Unbalanced`] when the document is not
-/// one element tree.
+/// parser refuses it, [`XmlError::Entity`] for a reference XML does not
+/// define or a character it forbids, [`XmlError::TooDeep`] when the part
+/// nests past [`MAX_DEPTH`], and [`XmlError::NoRoot`] /
+/// [`XmlError::Unbalanced`] when the document is not one element tree.
 pub fn parse(bytes: &[u8]) -> Result<Document, XmlError> {
     let text = std::str::from_utf8(bytes).map_err(|_invalid_utf8| XmlError::Utf8)?;
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
@@ -189,7 +206,12 @@ pub fn parse(bytes: &[u8]) -> Result<Document, XmlError> {
             .read_event()
             .map_err(|error| XmlError::Read(error.to_string()))?;
         match event {
-            Event::Start(start) => open.push(element(&start)?),
+            Event::Start(start) => {
+                if open.len() >= MAX_DEPTH {
+                    return Err(XmlError::TooDeep);
+                }
+                open.push(element(&start)?);
+            }
             Event::Empty(start) => {
                 let element = element(&start)?;
                 push_node(&mut open, &mut nodes, Node::Element(element));
@@ -289,24 +311,35 @@ fn push_text(open: &mut [Element], nodes: &mut Vec<Node>, text: String) {
 /// The character an entity reference stands for.
 fn decode_reference(reference: &BytesRef<'_>) -> Result<String, XmlError> {
     let name = reference.as_ref();
-    if let Some(hex) = name.strip_prefix("#x").or_else(|| name.strip_prefix("#X")) {
-        let code = u32::from_str_radix(hex, 16)
-            .map_err(|_not_a_number| XmlError::Entity(name.to_owned()))?;
-        return char::from_u32(code)
-            .map(String::from)
-            .ok_or_else(|| XmlError::Entity(name.to_owned()));
-    }
-    if let Some(decimal) = name.strip_prefix('#') {
-        let code = decimal
+    let code = if let Some(hex) = name.strip_prefix("#x").or_else(|| name.strip_prefix("#X")) {
+        u32::from_str_radix(hex, 16).map_err(|_not_a_number| XmlError::Entity(name.to_owned()))?
+    } else if let Some(decimal) = name.strip_prefix('#') {
+        decimal
             .parse::<u32>()
-            .map_err(|_not_a_number| XmlError::Entity(name.to_owned()))?;
-        return char::from_u32(code)
-            .map(String::from)
+            .map_err(|_not_a_number| XmlError::Entity(name.to_owned()))?
+    } else {
+        return resolve_predefined_entity(name)
+            .map(str::to_owned)
             .ok_or_else(|| XmlError::Entity(name.to_owned()));
-    }
-    resolve_predefined_entity(name)
-        .map(str::to_owned)
+    };
+    // `char::from_u32` refuses surrogates and the range past `U+10FFFF`;
+    // `is_xml_char` also refuses the control characters and `U+FFFE` /
+    // `U+FFFF` that XML 1.0 leaves out.
+    char::from_u32(code)
+        .filter(|character| is_xml_char(*character))
+        .map(String::from)
         .ok_or_else(|| XmlError::Entity(name.to_owned()))
+}
+
+/// Whether XML 1.0 lets a character sit in a document, its `Char` production
+/// (§2.2): tab, line feed, carriage return, and the two allowed ranges,
+/// surrogates and `U+FFFE` / `U+FFFF` excluded.
+#[must_use]
+pub(crate) fn is_xml_char(character: char) -> bool {
+    matches!(character, '\u{9}' | '\u{a}' | '\u{d}')
+        || ('\u{20}'..='\u{d7ff}').contains(&character)
+        || ('\u{e000}'..='\u{fffd}').contains(&character)
+        || ('\u{10000}'..='\u{10ffff}').contains(&character)
 }
 
 /// Writes one node and its children.
@@ -393,5 +426,36 @@ mod tests {
             .expect("its bytes are UTF-8");
         assert!(written.contains("<!-- a note -->"), "{written}");
         assert!(written.contains("<?xml version=\"1.0\"?>"), "{written}");
+    }
+
+    #[test]
+    fn a_part_at_the_limit_is_read() {
+        let source = format!("{}{}", "<a>".repeat(MAX_DEPTH), "</a>".repeat(MAX_DEPTH));
+        let document = parse(source.as_bytes()).expect("a part at the limit is read");
+        assert_eq!(document.root().expect("a root").name, "a");
+    }
+
+    #[test]
+    fn a_part_nested_past_the_limit_is_refused() {
+        // Without the bound, the tree is built and its recursive walk or
+        // drop can overflow the stack on a part of 64 MiB.
+        let depth = MAX_DEPTH + 1;
+        let source = format!("{}{}", "<a>".repeat(depth), "</a>".repeat(depth));
+        let error = parse(source.as_bytes()).expect_err("past the limit");
+        assert!(matches!(&error, XmlError::TooDeep), "{error:?}");
+    }
+
+    #[test]
+    fn a_reference_to_a_character_xml_forbids_is_refused() {
+        for (source, expected) in [
+            (&b"<a>&#0;</a>"[..], "#0"),
+            (&b"<a>&#xFFFE;</a>"[..], "#xFFFE"),
+        ] {
+            let error = parse(source).expect_err("not an XML character");
+            assert!(
+                matches!(&error, XmlError::Entity(name) if name == expected),
+                "{error:?}"
+            );
+        }
     }
 }
