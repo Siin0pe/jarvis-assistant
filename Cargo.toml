@@ -29,7 +29,7 @@ exclude = ["vendor"]
 [workspace.package]
 version = "0.1.0-beta.1"
 edition = "2024"
-rust-version = "1.92"
+rust-version = "1.94"
 license = "MIT"
 repository = "https://github.com/Siin0pe/jarvis-assistant"
 # Internal crates, never published to crates.io.
@@ -153,7 +153,7 @@ process-wrap = { version = "11", default-features = false, features = [
 libc = "0.2"
 # Processes and CPU of the machine: the tree kill test of `jarvis-model` on
 # Windows, the CPU and memory of a bench (JAR-83). 0.38: the last version
-# that builds with Rust 1.92, the MSRV (0.39 needs 1.95).
+# that builds with Rust 1.94, the MSRV (0.39 needs 1.95).
 sysinfo = { version = "0.38", default-features = false }
 # The graphics card's memory and load on Windows and Linux (JAR-166):
 # NVIDIA's NVML, loaded from the driver at run time, so a machine without

@@ -11,7 +11,7 @@ During JAR-1, an MSRV of 1.85 made Cargo's MSRV-aware resolver keep the `tauri` 
 ## Decision
 
 - **Stable releases only.** No alpha, beta or release candidate in the build (for example Tauri 3 alpha, `tauri-specta` RC).
-- **MSRV 1.92**, the version required by `tauri` 2.13. Raise it when a needed dependency requires it, never silently fall back to older dependencies.
+- **MSRV 1.94**, the version required by `tauri-plugin-dialog` 2.9 and `tauri-plugin-fs` 2.8, which the journey's « Apporter mon modèle » picker needs (JAR-265); `tauri` 2.13 alone needs 1.92. Raise it when a needed dependency requires it, never silently fall back to older dependencies: going back to dialog 2.8.4 would have taken `tauri`, `wry`, `tao` and the GTK crates down with it.
 - **Tauri crate and npm packages on the same minor**: `tauri` / `tauri-build` (crate) and `@tauri-apps/api` / `@tauri-apps/cli` (npm).
 - **TypeScript 6** until `svelte-check` supports a stable TypeScript 7.
 - **Node.js** `^20.19.0 || >=22.12.0`, declared in `engines`, as required by Vite 8.

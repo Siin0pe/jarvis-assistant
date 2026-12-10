@@ -9,7 +9,7 @@
 | macOS | aarch64 (Apple silicon) | Not checked by CI and not released ([ADR-0069](decisions/ADR-0069-macos-out-of-ci.md)): the code is kept but may not compile; a build needs the Xcode command line tools ([Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)) |
 | WebView2 (Windows) | Preinstalled on these versions | Tauri's webview |
 | Microsoft C++ Build Tools (Windows) | "Desktop development with C++" workload | Required by Tauri ([Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)) |
-| Rust | Stable via rustup, **1.92 or newer**; on Windows the MSVC toolchain (`rustup default stable-msvc`) | MSRV set by Tauri 2.13. `rust-toolchain.toml` installs rustfmt and clippy |
+| Rust | Stable via rustup, **1.94 or newer**; on Windows the MSVC toolchain (`rustup default stable-msvc`) | MSRV set by `tauri-plugin-dialog` 2.9 (Tauri 2.13 needs 1.92). `rust-toolchain.toml` installs rustfmt and clippy |
 | Node.js | 20.19+ or 22.12+, LTS recommended; CI uses the exact version in `.node-version` | Required by Vite 8 ([Vite guide](https://vite.dev/guide/)). Enforced by `engines` in `package.json` |
 | npm | Comes with Node.js | npm workspaces |
 
@@ -234,7 +234,7 @@ The `CI` workflow in `.github/workflows/ci.yml` runs on every pull request to `m
 |---|---|
 | Rust | Formatting, unused workspace dependencies, Clippy with warnings denied, module cycles (cargo-modules and `check-module-cycles.mjs`), file length (`check-file-length.mjs`), tests (cargo-nextest), the voice model tests, doctests, documentation and generated protocol files |
 | Frontend | `npm ci`, `npm run check`, `npm test -w jarvis-shell` (vitest, then the design tokens' contrast), the capture bench list's tests (`npm run test:bench`) and `npm run build` |
-| MSRV | `cargo +1.92 check --workspace --all-targets --all-features --locked` |
+| MSRV | `cargo +1.94 check --workspace --all-targets --all-features --locked` |
 | Supply chain | Tests of the CI scripts, Tauri version alignment, pre-releases (ADR-0008, ADR-0040), and cargo-deny advisories, licenses, bans and sources, an ignored advisory or a license exception that no longer matches included |
 | Tauri build | `npm run tauri build`, including the NSIS bundle |
 
