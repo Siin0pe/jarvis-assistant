@@ -204,6 +204,11 @@ impl Orchestrator {
     /// Says the last answer again, in its own language. A running turn is
     /// left alone: the request it answers, or the card it waits on, would be
     /// lost. With the voice off, shows the answer again instead.
+    ///
+    /// The speech is spoken under an id of its own and ended under that id
+    /// ([`VoiceLink::end_turn`](jarvis_protocol::VoiceLink::end_turn)): the
+    /// voice then reports its `tts.ended`, which clears `speech.state` and
+    /// opens the follow-up window like any other answer (JAR-107, JAR-276).
     async fn repeat(&self, lang: Lang) {
         if self.running_turn().await.is_some() {
             self.confirm(Confirmation::StillAnswering, lang);
@@ -228,11 +233,19 @@ impl Orchestrator {
         let speech_id = TurnId::new(Uuid::now_v7().to_string());
         self.voice.stop().await;
         let mut filter = SpeechFilter::default();
+        let mut spoke = false;
         for text in sentences.iter().filter_map(|s| filter.speakable(s)) {
             if let Err(err) = self.voice.speak(text, speech_id.clone(), turn.lang).await {
                 tracing::warn!(turn_id = %turn.id.as_str(), error = %err, "cannot repeat the answer");
-                return;
+                break;
             }
+            spoke = true;
+        }
+        // The voice is told that no more sentences come, as a turn tells it:
+        // without that end, it never sends `tts.ended`, so the HUD keeps
+        // `speech.state` on and the automatic pause stays held (JAR-107).
+        if spoke {
+            self.voice.end_turn(speech_id).await;
         }
     }
 

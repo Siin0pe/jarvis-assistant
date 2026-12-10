@@ -13,12 +13,11 @@
 
 use std::sync::{Arc, Weak};
 
-use jarvis_protocol::{CommandError, CommandOutcome, Event, VoiceEvent, VoiceMode};
+use jarvis_protocol::{CommandError, CommandOutcome, Event, VoiceEvent, VoiceMode, WakeSource};
 use tokio::task::JoinHandle;
 
 use super::Orchestrator;
 use super::voice_replies::is_test_speech;
-use jarvis_protocol::WakeSource;
 
 impl Orchestrator {
     /// Starts listening to the voice's events. `None` when they were taken

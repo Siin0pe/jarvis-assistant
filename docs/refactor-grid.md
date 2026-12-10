@@ -2047,6 +2047,7 @@ page is implied.
 | 203 | **A check for the crate a module uses reads its imports, not the paths in a body**: cargo-modules 0.28.0 builds a module's `uses` edges from its sc… | F1, C9 |
 | 204 | **Give every integration test that needs a feature its `required-features`, and check the tests too**: `jarvis-models`' `tests/archive.rs` and `tes… | F3, T12 |
 | 205 | **A crate named only through a re-export escapes the responsibility map**: `jarvis-model`'s `launch.rs` wrote `reqwest::Url`, which cargo-modules… | F1, C9 |
+| 206 | **A voice command that speaks under an id of its own still ends that speech**: `end_turn` is what makes the voice send `tts.ended`, clear `speech.state` and let the automatic pause count again; « répète » queued its sentences under its own id and never ended it, so the orb stayed « speaking » and the conversation never paused until another answer was spoken (JAR-276). | S22 |
 
 
 ### A.5 Code rules

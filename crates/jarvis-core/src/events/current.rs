@@ -17,6 +17,10 @@ const NOTICES_KEPT: usize = super::EVENTS_KEPT;
 /// Popups kept open in the state, as for the notices: past it the oldest is
 /// forgotten (its `popup.close` then changes nothing), so that popups nobody
 /// closes never grow the memory.
+///
+/// 64, **proposed**: the bound of
+/// [`PLUGIN_NOTICES_KEPT`](crate::PLUGIN_NOTICES_KEPT) (JAR-7, ADR-0029); to
+/// be confirmed by the human.
 const POPUPS_KEPT: usize = 64;
 
 /// The last value of each state only events carry. The model's health is

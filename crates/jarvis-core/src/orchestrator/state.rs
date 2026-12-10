@@ -3,11 +3,12 @@
 //! `.await` (ADR-0018). An ended turn that changes is recorded here, under
 //! that lock, so an older version can never be queued after a newer one.
 
+use std::sync::Arc;
+
 use jarvis_protocol::{
     LatencyStats, ModelHealth, ModelProfile, ModelProfileId, Session, TokenUsage, ToolCall,
     ToolResult, Turn, TurnContext, TurnId, TurnStatus, UserInput,
 };
-use std::sync::Arc;
 
 use uuid::Uuid;
 
