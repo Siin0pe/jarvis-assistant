@@ -35,7 +35,7 @@ crates/
 plugins/              built-in plugins; echo/ is the test plugin, never shipped, files/ is jarvis.files, office/ drives Word, PowerPoint and Excel through COM and edits closed .docx files, reminders/ is jarvis.reminders, screen/ looks at the screen, study/ writes revision sheets and exercises from course files and runs oral quizzes, websearch/ searches the Web and reads pages, writing/ rewrites the selected text in any application
 scripts/wakeword/     training data for the « Jarvis » wake word (Python, outside the app; no audio in the repository)
 models.lock           model manifest: address, size and SHA-256 of each model file
-docs/                 setup, architecture, decisions, research and the HUD mockups (docs/design/)
+docs/                 setup, architecture, decisions, the refactor review grid, research and the HUD mockups (docs/design/)
 ```
 
 ## Documentation
@@ -45,6 +45,7 @@ docs/                 setup, architecture, decisions, research and the HUD mocku
 | [docs/setup.md](docs/setup.md) | Requirements, commands, conventions |
 | [docs/code-examples.md](docs/code-examples.md) | Patterns to copy: errors, ts-rs types, untrusted input, logs, tests, Tauri, Svelte |
 | [docs/architecture.md](docs/architecture.md) | How the system fits together, and what is built today |
+| [docs/refactor-grid.md](docs/refactor-grid.md) | The checklist every refactor ticket applies to its part of the repository |
 | [docs/decisions/](docs/decisions/) | Architecture decision records (ADRs) |
 | [docs/research/](docs/research/) | Open leads and prototypes, not commitments |
 | [AGENTS.md](AGENTS.md) | Instructions for AI coding agents (also read through `CLAUDE.md`) |
