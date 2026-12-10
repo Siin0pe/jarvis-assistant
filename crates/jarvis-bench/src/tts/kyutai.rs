@@ -184,12 +184,9 @@ impl VoiceFiles {
             Lang::Fr => "french",
             Lang::En => "english",
         };
-        let model = existing(&dir.join(MODEL_FILE))?;
-        let tokenizer = existing(&dir.join(TOKENIZER_FILE))?;
-        let entries = std::fs::read_dir(dir)
-            .map_err(|source| unreadable(dir, source))?
-            .map(|entry| entry.map(|entry| entry.path()));
-        let states = voice_states(dir, entries)?;
+        let model = existing(dir, MODEL_FILE)?;
+        let tokenizer = existing(dir, TOKENIZER_FILE)?;
+        let states = voice_states(dir, entries(dir)?)?;
         let [state] = states.as_slice() else {
             return Err(KyutaiError::VoiceState(dir.to_path_buf()));
         };
@@ -259,12 +256,31 @@ fn unreadable(dir: &Path, source: std::io::Error) -> KyutaiError {
     }
 }
 
-fn existing(path: &Path) -> Result<String, KyutaiError> {
-    if path.is_file() {
-        utf8(path)
+/// `dir`'s file `name`, as sherpa-onnx takes it: missing only when the file
+/// is not there, unreadable when the folder cannot be read (a file where the
+/// folder should be, access refused).
+fn existing(dir: &Path, name: &str) -> Result<String, KyutaiError> {
+    let path = dir.join(name);
+    let metadata = match std::fs::metadata(&path) {
+        Ok(metadata) => metadata,
+        Err(source) if source.kind() == std::io::ErrorKind::NotFound => {
+            return Err(KyutaiError::Missing(path));
+        }
+        Err(source) => return Err(unreadable(dir, source)),
+    };
+    if metadata.is_file() {
+        utf8(&path)
     } else {
-        Err(KyutaiError::Missing(path.to_path_buf()))
+        Err(KyutaiError::Missing(path))
     }
+}
+
+/// `dir`'s entries, as paths: a folder that cannot be listed is missing only
+/// when it is not there.
+fn entries(dir: &Path) -> Result<impl Iterator<Item = std::io::Result<PathBuf>>, KyutaiError> {
+    Ok(std::fs::read_dir(dir)
+        .map_err(|source| unreadable(dir, source))?
+        .map(|entry| entry.map(|entry| entry.path())))
 }
 
 fn utf8(path: &Path) -> Result<String, KyutaiError> {
@@ -373,6 +389,42 @@ mod tests {
         assert!(
             matches!(&error, KyutaiError::ReadFolder { path, .. } if path.as_path() == dir),
             "{error:?}"
+        );
+    }
+
+    /// A file where the voice folder should be is unreadable, not a model the
+    /// user has to download: the check asks the system about the folder before
+    /// it looks for a model file inside it.
+    #[test]
+    fn a_file_where_the_voice_folder_should_be_is_not_a_missing_model() {
+        let parent = tempfile::tempdir().unwrap();
+        let file = parent.path().join("not-a-folder");
+        std::fs::write(&file, b"").unwrap();
+        let error = KyutaiTts::load(&settings(vec![(Lang::Fr, file.clone())])).unwrap_err();
+        assert!(
+            matches!(&error, KyutaiError::ReadFolder { path, .. } if path == &file),
+            "{error:?}"
+        );
+    }
+
+    /// Listing tells an absent folder from one it cannot read, before the
+    /// voice states are looked for.
+    #[test]
+    fn listing_a_folder_that_is_a_file_is_not_a_missing_folder() {
+        let parent = tempfile::tempdir().unwrap();
+        let file = parent.path().join("a-file");
+        std::fs::write(&file, b"").unwrap();
+        let error = entries(&file).err().unwrap();
+        assert!(
+            matches!(&error, KyutaiError::ReadFolder { path, .. } if path == &file),
+            "{error:?}"
+        );
+        let missing = entries(&parent.path().join("no-such-folder"))
+            .err()
+            .unwrap();
+        assert!(
+            matches!(&missing, KyutaiError::Missing(path) if path.ends_with("no-such-folder")),
+            "{missing:?}"
         );
     }
 
