@@ -1,35 +1,19 @@
-// The e-mail template surface's data (JAR-163), as JAR-169 proposes the
-// `mail_template` surface: text only, never HTML. The plugin (jarvis.mail,
-// JAR-30) writes the template and names the fields left to complete; the
-// HUD shows it and puts what the user types where each field goes. It gives
-// way to the generated protocol type once JAR-169 is built.
+// The e-mail template surface's data (JAR-163), as the `mail_template`
+// surface the core sends (JAR-169, ADR-0067): text only, never HTML. The
+// plugin (jarvis.mail, JAR-30) writes the template and names the fields left
+// to complete; the HUD shows it and puts what the user types where each field
+// goes. The protocol's type is mapped by `surface.ts`; the HUD adds the `id`
+// its list keys on, which is the template's name.
 
-/** A piece of a line: plain text, or the place of a field to complete. */
-export type TemplatePart = { kind: "text"; text: string } | { kind: "field"; field: string };
-
-/** One piece of information the template still needs. */
-export interface TemplateField {
-  id: string;
-  /** The field's label on the right (« Numéro de commande »). */
-  label: string;
-  /** What stands in the text until it is filled (« n° à compléter »). */
-  hole: string;
-  /** The field's placeholder (« Par exemple 4821 »). */
-  example: string;
-}
+import type { MailField } from "../../protocol/MailField";
+import type { MailTemplatePart } from "../../protocol/MailTemplatePart";
+import type { MailTemplatePopup } from "../../protocol/MailTemplatePopup";
 
 /** A template, ready to be completed. */
-export interface MailTemplate {
+export type MailTemplate = Pick<MailTemplatePopup, "name" | "to" | "subject" | "body" | "fields"> & {
+  /** The template's name, used as its key in the list. */
   id: string;
-  /** Its name in the list (« Retard de livraison »). */
-  name: string;
-  to: string;
-  subject: TemplatePart[];
-  /** The body, one entry per paragraph; a line break inside one is `\n`. */
-  body: TemplatePart[][];
-  /** The fields, in the order the right column asks for them. */
-  fields: TemplateField[];
-}
+};
 
 /** What the user typed, by field id. */
 export type FieldValues = Readonly<Record<string, string>>;
@@ -41,7 +25,7 @@ export function filled(values: FieldValues, field: string): string | null {
 }
 
 /** The fields still empty, in the template's order. */
-export function missingFields(template: MailTemplate, values: FieldValues): TemplateField[] {
+export function missingFields(template: MailTemplate, values: FieldValues): MailField[] {
   return template.fields.filter((field) => filled(values, field.id) === null);
 }
 
@@ -52,7 +36,7 @@ export function missingFields(template: MailTemplate, values: FieldValues): Temp
  */
 export function plainText(template: MailTemplate, values: FieldValues, labels: { to: string; subject: string }): string {
   const holes = new Map(template.fields.map((field) => [field.id, field.hole]));
-  const line = (parts: TemplatePart[]) =>
+  const line = (parts: MailTemplatePart[]) =>
     parts
       .map((part) => (part.kind === "text" ? part.text : (filled(values, part.field) ?? `[${holes.get(part.field) ?? part.field}]`)))
       .join("");

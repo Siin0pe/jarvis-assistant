@@ -109,7 +109,7 @@ describe("ProgressBar", () => {
 describe("StatusBadge", () => {
   it("names each state in French", () => {
     const words = (["active", "ready", "waiting", "working"] as const).map(
-      (state) => find(render(StatusBadge, { state }), ".badge").textContent,
+      (badge) => find(render(StatusBadge, { badge }), ".badge").textContent,
     );
     expect(words).toEqual(["Actif", "Prêt", "En attente", "En cours"]);
   });

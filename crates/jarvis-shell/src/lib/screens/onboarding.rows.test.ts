@@ -7,7 +7,8 @@ import type { ModelItem } from "../protocol/ModelItem";
 import type { ModelItemStatus } from "../protocol/ModelItemStatus";
 import type { Lang } from "../protocol/Lang";
 import type { ModelPart } from "../protocol/ModelPart";
-import { canContinue, installRows, progressText, progressValue, remainingText, rowSize, volumeText } from "./onboarding";
+import { canContinue, installRows, progressText, progressValue, remainingText, rowSize } from "./onboarding";
+import { volumeText } from "./volume";
 
 function item(part: ModelPart, status: ModelItemStatus, done = 0, total = 100, lang: Lang | null = null): ModelItem {
   return { modelId: `${part}-${lang ?? "model"}`, part, lang, status, doneBytes: done, totalBytes: total };

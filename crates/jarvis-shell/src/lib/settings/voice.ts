@@ -16,16 +16,6 @@ export type VoiceChange = Partial<Pick<CoreSettings, "wakeWord" | "wakeThreshold
 export const SYSTEM_MICROPHONE = "";
 
 /**
- * The newer of two copies of the settings, by revision: the answer to
- * `settings.get` and the last `settings.changed` may come in either order.
- */
-export function newest(a: CoreSettings | null, b: CoreSettings | null): CoreSettings | null {
-  if (a === null) return b;
-  if (b === null) return a;
-  return b.revision > a.revision ? b : a;
-}
-
-/**
  * The microphone list: the system's default first, then each microphone of
  * `audio.devices` by its name. A microphone the settings name but the core
  * no longer lists stays in the list, marked absent, so the list never shows

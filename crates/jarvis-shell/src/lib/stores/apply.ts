@@ -1,0 +1,259 @@
+// Applies the core's events to the HUD's state, in the order they arrive
+// (`state.ts` keeps the types and the empty state). `apply` changes the state
+// in place, so a Svelte `$state` proxy tracks each field without the state
+// being copied at every event.
+
+import type { Event } from "../protocol/Event";
+import type { EventEnvelope } from "../protocol/EventEnvelope";
+import type { ToolCallId } from "../protocol/ToolCallId";
+import type { TurnId } from "../protocol/TurnId";
+import type { UserInput } from "../protocol/UserInput";
+import { addDelta, emptyAnswer } from "./answer";
+import { HISTORY_MS, POPUPS_KEPT, type HudState, type ToolStep, type TurnView } from "./state";
+
+/**
+ * Applies one event to `state`. An event whose `seq` is not past the last
+ * one applied is a repeat and is ignored; a turn's event that names another
+ * turn than the one shown is late and is ignored too.
+ */
+export function apply(state: HudState, envelope: EventEnvelope): void {
+  if (state.seq !== null) {
+    if (envelope.seq <= state.seq) return;
+    state.lostEvents += envelope.seq - state.seq - 1;
+  }
+  state.seq = envelope.seq;
+  const at = envelope.tsMs;
+  const event = envelope.event;
+  switch (event.type) {
+    case "turn.started":
+      state.turn = newTurn(envelope.turnId, event.input, at);
+      return;
+    case "listen.state":
+      state.listen = { value: event.state, sinceMs: at };
+      return;
+    case "listen.woke":
+      state.woke = { value: event.source, sinceMs: at };
+      return;
+    case "speech.state":
+      state.speechTurn = envelope.turnId;
+      if (state.speaking.value !== event.speaking) {
+        state.speaking = { value: event.speaking, sinceMs: at };
+      }
+      return;
+    case "voice.level":
+      // In place: up to 30 a second, and only the readers of a field that
+      // changed run again.
+      state.levels.input = event.input;
+      state.levels.output = event.output;
+      state.levels.atMs = at;
+      return;
+    case "telemetry.tick": {
+      const { type: _type, ...telemetry } = event;
+      state.telemetry = telemetry;
+      const { cpuPercent, gpuPercent, tokensPerSecond } = event;
+      state.history = [
+        ...state.history.filter((reading) => at - reading.atMs < HISTORY_MS),
+        { atMs: at, cpuPercent, gpuPercent, tokensPerSecond },
+      ];
+      return;
+    }
+    case "notice":
+      state.notices = state.notices.filter((n) => n.id !== event.notice.id);
+      state.notices.push(event.notice);
+      return;
+    case "notice.closed":
+      state.notices = state.notices.filter((n) => n.id !== event.id);
+      return;
+    case "model.health":
+      state.model = event.health;
+      return;
+    case "voice.health":
+      state.voice = event.health;
+      return;
+    case "plugin.state":
+      state.plugins[event.pluginId] = event.state;
+      return;
+    case "profile.changed":
+      state.profile = event.profile;
+      return;
+    case "theme.changed":
+      state.theme = event.theme;
+      return;
+    case "settings.changed":
+      state.settings = event.settings;
+      return;
+    case "update.state":
+      state.update = event.state;
+      return;
+    case "onboarding.state":
+      state.onboarding = event.state;
+      return;
+    case "voice.output":
+      state.voiceOutput = event.enabled;
+      return;
+    case "ui.show":
+      state.view = { value: event.view, sinceMs: at };
+      return;
+    case "shortcuts.state":
+      state.shortcuts = event.shortcuts;
+      return;
+    case "models.state":
+      state.models = event.install;
+      return;
+    case "popup.shown":
+      state.popups.push({
+        id: event.popupId,
+        pluginId: event.pluginId,
+        surface: event.surface,
+        privacy: event.privacy,
+        shownAtMs: at,
+        closedAtMs: null,
+      });
+      if (state.popups.length > POPUPS_KEPT) {
+        state.popups = state.popups.slice(state.popups.length - POPUPS_KEPT);
+      }
+      return;
+    case "popup.closed": {
+      // The close is idempotent: a popup already closed keeps its first time.
+      for (let i = state.popups.length - 1; i >= 0; i--) {
+        const popup = state.popups[i];
+        if (popup?.id === event.popupId && popup.closedAtMs === null) {
+          popup.closedAtMs = at;
+          return;
+        }
+      }
+      return;
+    }
+    default:
+      applyToTurn(state.turn, envelope.turnId, event, at);
+  }
+}
+
+function newTurn(id: TurnId | null, input: UserInput, at: number): TurnView {
+  return {
+    id,
+    input,
+    text: "",
+    answer: emptyAnswer(),
+    status: "running",
+    working: false,
+    activity: "none",
+    startedAtMs: at,
+    endedAtMs: null,
+    latency: null,
+    firstWordMs: null,
+    error: null,
+    plan: null,
+    steps: [],
+    permission: null,
+    permissionAtMs: null,
+    decision: null,
+    decidedAtMs: null,
+  };
+}
+
+/** The events that belong to the turn shown. */
+type TurnEvent = Extract<
+  Event,
+  {
+    type:
+      | "turn.delta"
+      | "turn.working"
+      | "turn.first_word"
+      | "tool.plan"
+      | "tool.call"
+      | "tool.progress"
+      | "tool.result"
+      | "permission.request"
+      | "permission.decision"
+      | "turn.ended";
+  }
+>;
+
+function applyToTurn(turn: TurnView | null, turnId: TurnId | null, event: TurnEvent, at: number): void {
+  if (turn === null || turnId !== turn.id) return;
+  if (event.type === "turn.delta") turn.activity = "text";
+  else if (WORK.has(event.type)) turn.activity = "work";
+  switch (event.type) {
+    case "turn.delta":
+      turn.text += event.text;
+      addDelta(turn.answer, event.text, at);
+      turn.working = false;
+      return;
+    case "turn.working":
+      turn.working = true;
+      return;
+    case "turn.first_word":
+      turn.firstWordMs = event.afterMs;
+      return;
+    case "tool.plan":
+      turn.plan = event.plan;
+      for (const planned of event.plan.calls) {
+        stepOf(turn, planned.call.id, planned.summary).label = planned.call.label;
+      }
+      return;
+    case "tool.call": {
+      const step = stepOf(turn, event.call.id, event.call.summary ?? event.call.tool);
+      step.call = event.call;
+      step.label = event.call.label;
+      step.startedAtMs = at;
+      return;
+    }
+    case "tool.progress": {
+      const { type: _type, callId, ...progress } = event;
+      const step = turn.steps.find((s) => s.id === callId);
+      if (step) step.progress = progress;
+      return;
+    }
+    case "tool.result": {
+      const step = turn.steps.find((s) => s.id === event.result.callId);
+      if (step) {
+        step.result = event.result;
+        step.endedAtMs = at;
+      }
+      return;
+    }
+    case "permission.request":
+      turn.permission = event.request;
+      turn.permissionAtMs = at;
+      turn.status = "waiting_permission";
+      // The turn now waits for the user, not for the model.
+      turn.working = false;
+      return;
+    case "permission.decision":
+      if (turn.permission?.plan.id === event.planId) {
+        turn.permission = null;
+        turn.decision = event.decision;
+        turn.decidedAtMs = at;
+        turn.status = "running";
+      }
+      return;
+    case "turn.ended":
+      turn.status = event.status;
+      turn.latency = event.latency;
+      turn.firstWordMs = event.latency.firstWordMs ?? turn.firstWordMs;
+      turn.error = event.error;
+      turn.endedAtMs = at;
+      turn.working = false;
+      turn.permission = null;
+      return;
+  }
+}
+
+/** The events of a step of work, as opposed to answer text. */
+const WORK: ReadonlySet<TurnEvent["type"]> = new Set([
+  "turn.working",
+  "tool.plan",
+  "tool.call",
+  "tool.progress",
+  "tool.result",
+]);
+
+function stepOf(turn: TurnView, id: ToolCallId, summary: string): ToolStep {
+  let step = turn.steps.find((s) => s.id === id);
+  if (!step) {
+    step = { id, summary, call: null, progress: null, result: null, startedAtMs: null, endedAtMs: null };
+    turn.steps.push(step);
+  }
+  return step;
+}

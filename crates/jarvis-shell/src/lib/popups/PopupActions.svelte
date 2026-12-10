@@ -10,7 +10,7 @@
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import { actionLabel } from "./actions";
-  import type { OfficeApp } from "./office/changes";
+  import type { OfficeApp } from "../protocol/OfficeApp";
 
   interface Props {
     actions: readonly PopupAction[];

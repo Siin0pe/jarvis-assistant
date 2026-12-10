@@ -287,6 +287,8 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 - **A check the CI runs, the local CI runs too**: `check-release-version.mjs` ran in the Supply chain job alone, so a second `version` in `tauri.conf.json` passed the `pre-push` hook; `local-ci.mjs` runs it, and a test names the step (JAR-288).
 - **Two test files that need the same fixture import it from a leaf module**: `llama-server.test.mjs` and `onnxruntime.test.mjs` each built the same 55-line zip by hand; they import `.github/scripts/support/zip.mjs`, as `tests/support/` is to the Rust tests (JAR-288).
 - **A file a cache key hashes stays where the key reads it**: moving the pinned sherpa-onnx release (version and digests) into `sherpa-onnx/release.mjs` left the composite action hashing only `sherpa-onnx.mjs`, so a pin change no longer changed the key and a stale entry was restored, then downloaded again; the key hashes the release leaves too (JAR-288).
+- **A TypeScript view model is derived from the generated protocol type, never declared again beside it**: `lib/popups/file/change.ts` redeclared `DiffLine` and `lib/texts.ts` imported it, so `texts` and `change` formed a module cycle the HUD has no check for, and the copy would have drifted from `jarvis-protocol`; the view model is a `Pick` of, or an intersection with, the generated type (JAR-284).
+- **One module names a key for every screen**: the listening settings called the Super key « Win » on Linux while the full screen's help called it « Super », the same shortcut under two names; a vocabulary two screens need is a leaf both import (JAR-284).
 
 ## Numbers from the specification
 

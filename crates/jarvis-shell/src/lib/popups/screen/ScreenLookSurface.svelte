@@ -3,17 +3,19 @@
   // around by `Selection`, and the card above the orb with the question and
   // the answer the core sent. The plugin has already looked: no toolbar and
   // no « Regarder » here, only what it found.
+  import type { LookMode } from "../../protocol/LookMode";
+  import type { LookRect } from "../../protocol/LookRect";
+  import type { ScreenExchange } from "../../protocol/ScreenExchange";
   import { texts } from "../../texts";
   import PopupFrame from "../PopupFrame.svelte";
   import type { FrameMotion } from "../motion";
   import Selection from "./Selection.svelte";
-  import type { LookMode, LookRect, ScreenAnswer } from "./look";
 
   interface Props {
     mode: LookMode;
     area: LookRect;
     /** The question and the answer; `null` while the plugin has not sent one. */
-    exchange: ScreenAnswer | null;
+    exchange: ScreenExchange | null;
     motion: FrameMotion;
     /** The HUD's clock, in ms. */
     nowMs: number;

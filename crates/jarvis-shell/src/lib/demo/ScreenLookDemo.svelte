@@ -11,7 +11,7 @@
   import { prefersReducedMotion } from "svelte/motion";
   import type { PopupTimes } from "../popups/motion";
   import ScreenLookPopup from "../popups/screen/ScreenLookPopup.svelte";
-  import type { LookMode } from "../popups/screen/look";
+  import type { LookMode } from "../protocol/LookMode";
   import Button from "../ui/Button.svelte";
   import OrbWindow from "../windows/OrbWindow.svelte";
   import { parseDemoParams } from "./params";

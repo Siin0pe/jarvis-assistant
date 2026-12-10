@@ -5,7 +5,8 @@
 // (JAR-162) have pages of their own, with their mockups' data. Dev only.
 
 import type { FileChange } from "../popups/file/change";
-import type { LookRect, ScreenAnswer } from "../popups/screen/look";
+import type { LookRect } from "../protocol/LookRect";
+import type { ScreenExchange } from "../protocol/ScreenExchange";
 import type { PopupPlacement } from "../popups/PopupFrame.svelte";
 import type { WebAnswer } from "../popups/web/sources";
 
@@ -101,7 +102,7 @@ export const screenSample = Object.freeze({
     question: "Qu'est-ce qui cloche sur ce graphique ?",
     answer:
       "La dernière barre chute nettement par rapport aux cinq précédentes et n'a pas de période indiquée. Vérifie que le mois est complet avant de comparer.",
-  } satisfies ScreenAnswer,
+  } satisfies ScreenExchange,
 });
 
 /**

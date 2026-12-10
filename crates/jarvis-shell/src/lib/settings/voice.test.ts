@@ -1,21 +1,9 @@
-// The voice section's pure rules (JAR-151): which copy of the settings
-// counts, the microphone list and the voices (JAR-171).
+// The voice section's pure rules (JAR-151): the microphone list and the
+// voices (JAR-171).
 import { describe, expect, it } from "vitest";
 import type { CoreSettings } from "../protocol/CoreSettings";
 import type { VoiceInfo } from "../protocol/VoiceInfo";
-import { inputDevice, microphoneOptions, newest, SYSTEM_MICROPHONE, voiceInUse, voiceOptions, withVoice } from "./voice";
-
-const at = (revision: number) => ({ revision }) as CoreSettings;
-
-describe("newest", () => {
-  it("keeps the higher revision, whichever came first", () => {
-    expect(newest(at(4), at(5))?.revision).toBe(5);
-    expect(newest(at(6), at(5))?.revision).toBe(6);
-    expect(newest(null, at(2))?.revision).toBe(2);
-    expect(newest(at(3), null)?.revision).toBe(3);
-    expect(newest(null, null)).toBeNull();
-  });
-});
+import { inputDevice, microphoneOptions, SYSTEM_MICROPHONE, voiceInUse, voiceOptions, withVoice } from "./voice";
 
 describe("microphoneOptions", () => {
   const devices = [

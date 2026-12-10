@@ -15,7 +15,8 @@
   import Button from "../../ui/Button.svelte";
   import TextField from "../../ui/TextField.svelte";
   import { texts } from "../../texts";
-  import { filled, missingFields, plainText, type FieldValues, type MailTemplate, type TemplatePart } from "./template";
+  import type { MailTemplatePart } from "../../protocol/MailTemplatePart";
+  import { filled, missingFields, plainText, type FieldValues, type MailTemplate } from "./template";
 
   interface Props {
     templates: MailTemplate[];
@@ -75,7 +76,7 @@
   });
 </script>
 
-{#snippet line(parts: TemplatePart[])}
+{#snippet line(parts: MailTemplatePart[])}
   {#each parts as part, index (index)}
     {#if part.kind === "text"}{part.text}{:else}
       {@const field = template?.fields.find((each) => each.id === part.field)}

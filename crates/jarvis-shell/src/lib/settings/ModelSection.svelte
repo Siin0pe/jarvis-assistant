@@ -132,9 +132,9 @@
           >
             {#snippet aside()}
               {#if card.value === active}
-                <StatusBadge state="active" />
+                <StatusBadge badge="active" />
               {:else if card.value === pending}
-                <StatusBadge state="working" />
+                <StatusBadge badge="working" />
               {/if}
             {/snippet}
           </RadioCard>

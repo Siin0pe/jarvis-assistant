@@ -7,7 +7,8 @@
   // the file as it is: the added lines fold away, the removed ones lose
   // their mark (`undoProgress`, read from the HUD's clock).
   import { texts } from "../../texts";
-  import { lineFlash, lineNumber, undoProgress, type DiffLine, type FileChangeStatus } from "./change";
+  import type { DiffLine } from "../../protocol/DiffLine";
+  import { lineFlash, lineNumber, undoProgress, type FileChangeStatus } from "./change";
 
   interface Props {
     lines: DiffLine[];

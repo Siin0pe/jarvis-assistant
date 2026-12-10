@@ -8,7 +8,7 @@ import type { ModelProfile } from "../protocol/ModelProfile";
 import type { ModelProfileId } from "../protocol/ModelProfileId";
 import type { OnboardingState } from "../protocol/OnboardingState";
 import { texts } from "../texts";
-import { volumeText } from "./onboarding";
+import { volumeText } from "./volume";
 
 /** One row of the model list. */
 export interface ModelRow {

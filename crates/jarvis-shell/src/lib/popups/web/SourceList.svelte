@@ -8,7 +8,8 @@
   import { texts } from "../../texts";
   import type { FrameMotion } from "../motion";
   import { emphasisHandlers, type EmphasisReport } from "./emphasis";
-  import { linkOf, type WebSource } from "./sources";
+  import type { WebSource } from "../../protocol/WebSource";
+  import { linkOf } from "./sources";
 
   interface Props {
     sources: readonly WebSource[];

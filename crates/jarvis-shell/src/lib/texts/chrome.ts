@@ -1,0 +1,153 @@
+// The HUD's chrome: the badges and the model's state, the header's clock and
+// telemetry, the bridge's words, the navigation, the keys, the reduced
+// window's bubble and the core's notices and orb. Part of `texts` (JAR-284).
+
+import type { BubbleKey } from "../reduced/bubble";
+import type { OrbState } from "../orb/state";
+import type { NoticeLevel } from "../protocol/NoticeLevel";
+import type { ShortcutAction } from "../protocol/ShortcutAction";
+import type { BadgeState } from "./vocabulary";
+
+export const chrome = {
+  badge: {
+    active: "Actif",
+    ready: "Prêt",
+    waiting: "En attente",
+    working: "En cours",
+    error: "Erreur",
+  } satisfies Record<BadgeState, string>,
+  progress: {
+    /** Read by a screen reader when the progress has no known end. */
+    indeterminate: "En cours",
+  },
+  brand: {
+    name: "JARVIS",
+  },
+  /** The model's state in the full screen's header (JAR-145). */
+  modelState: {
+    starting: "Le modèle démarre",
+    downloading: "Téléchargement du modèle",
+    stopped: "Modèle arrêté",
+    degraded: "Le modèle répond mal",
+    down: "Le modèle est en panne",
+  },
+  telemetry: {
+    /** The footer's telemetry, read by a screen reader as one group. */
+    label: "Télémétrie",
+    cpu: "CPU",
+    gpu: "GPU",
+    speed: "Débit",
+    units: { gigabytes: "Go", tokensPerSecond: "tk/s", percent: "%" },
+  },
+  bridge: {
+    /** Shown when the core's event feed does not open, before its reason. */
+    feedFailed: "Le flux d'événements du cœur ne s'ouvre pas :",
+  },
+  nav: {
+    /** The way back to the full screen, from every other screen. */
+    back: "Revenir à Jarvis",
+    settings: "Réglages",
+    history: "Historique",
+    /** The full screen's help: the keys, behind a small corner button (JAR-221). */
+    help: "Aide",
+    /** The reduced window's button, read by a screen reader. */
+    openFullscreen: "Ouvrir le plein écran",
+    /** Shown when the window could not be switched. */
+    switchFailed: "La fenêtre n'a pas pu changer.",
+  },
+  keys: {
+    /** The full screen's help panel, above its keys (JAR-228). */
+    title: "Raccourcis",
+    /** Held in the window to speak (JAR-168). */
+    ptt: { keys: ["Espace"], action: "Parler, touche maintenue" },
+    /** Typing a letter opens the field (window key, always there). */
+    type: { keys: ["A…Z"], action: "Écrire une demande" },
+    /** Escape reduces the window to the orb (the tray's « Mode orbe »). */
+    reduce: { keys: ["Échap"], action: "Passer en mode orbe" },
+    /** What each global shortcut does, beside its keys. */
+    actions: {
+      wake: "M'appeler",
+      pause: "Me mettre en pause",
+      stop: "M'arrêter",
+    } satisfies Record<ShortcutAction, string>,
+    /** The Super key (Tauri's `Super`, `Meta`, `Command`), as each system names it. */
+    superKey: { windows: "Win", macos: "Cmd", linux: "Super" },
+    /** Key names as the user's keyboard shows them. */
+    names: {
+      Control: "Ctrl",
+      Shift: "Maj",
+      Space: "Espace",
+    } as Record<string, string>,
+  },
+  /** The reduced window's status bubble (JAR-148): what Jarvis is doing. */
+  bubble: {
+    listening: "Je t'écoute",
+    working: "Je m'en occupe",
+    paused: "En pause",
+    modelDownloading: "Je télécharge le modèle",
+    modelStarting: "Le modèle démarre",
+    modelDegraded: "Le modèle répond mal",
+    modelDown: "Le modèle est en panne",
+  } satisfies Record<BubbleKey, string>,
+  /** The core's notices, by the orb and on the full screen (JAR-148). */
+  notices: {
+    /** The live region's name, read by a screen reader. */
+    region: "Notices de Jarvis",
+    /** Each level's word, so it is not told by its color alone. */
+    level: {
+      info: "Info",
+      success: "Fait",
+      warning: "Attention",
+      error: "Erreur",
+    } satisfies Record<NoticeLevel, string>,
+    /** The close button, read with the notice's text. */
+    dismiss: "Fermer",
+    /** Shown on a notice whose command the core refused, with its code. */
+    refused: (code: string) => `Jarvis n'a pas pu le faire (${code}).`,
+    /** The folded oldest notice's button, to read it whole. */
+    unfold: "Déplier",
+    /** Notices past the ones shown: « 2 autres notices ». */
+    more: (count: number) => (count === 1 ? "1 autre notice" : `${count} autres notices`),
+  },
+  orb: {
+    /** What the orb shows, read aloud by a screen reader (the mockup's captions). */
+    states: {
+      rest: "Au repos, attend « Jarvis »",
+      paused: "En pause, garde la conversation",
+      listening: "T’écoute",
+      thinking: "Réfléchit",
+      speaking: "Parle",
+      waiting: "Attend ta réponse",
+    } satisfies Record<OrbState, string>,
+    /** What each state looks like, under the six orbs of the mockup's frame. */
+    captions: {
+      rest: "Au repos, attend « Jarvis »",
+      paused: "En pause, garde la conversation",
+      listening: "T’écoute, le spectre suit ta voix",
+      thinking: "Réfléchit, l’anneau accélère",
+      speaking: "Parle, le cœur bat",
+      waiting: "Attend ta réponse, passe à l’ambre",
+    } satisfies Record<OrbState, string>,
+    /** The mockup frame's title. */
+    statesTitle: "Le noyau réduit, selon ce que fait Jarvis",
+    /** Said by a screen reader at each wake (`listen.woke`, JAR-183). */
+    woke: "Jarvis t’a entendu",
+    /** The orb's right-click menu (JAR-188), the tray icon's actions too. */
+    menu: {
+      /** The menu's name, read by a screen reader. */
+      label: "Menu de Jarvis",
+      open: "Ouvrir en plein écran",
+      /** The listening item, as the tray icon's: pause, resume, or start. */
+      pause: "Mettre l'écoute en pause",
+      resume: "Reprendre l'écoute",
+      listen: "Écouter",
+      stop: "Arrêter la voix",
+      settings: "Réglages",
+      quit: "Quitter Jarvis",
+      /** The core refused an item, with its code. */
+      refused: (code: string) => `Jarvis n'a pas pu le faire (${code}).`,
+      /** The item never reached the core. */
+      unsent: "Jarvis ne répond pas : rien n'a changé.",
+    },
+  },
+} as const;

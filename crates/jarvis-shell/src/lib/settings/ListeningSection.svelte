@@ -16,7 +16,8 @@
   import Select from "../ui/Select.svelte";
   import SettingRow from "../ui/SettingRow.svelte";
   import ShortcutCard from "./ShortcutCard.svelte";
-  import { ACTIONS, autoPauseOptions, keyLabels, newest, settingsRefusal, shortcutOf, shortcutRefusal } from "./listening";
+  import { ACTIONS, autoPauseOptions, keyLabels, settingsRefusal, shortcutOf, shortcutRefusal } from "./listening";
+  import { newest } from "./revision";
 
   let { hud, send }: { hud: HudState; send: Send } = $props();
 

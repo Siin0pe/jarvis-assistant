@@ -7,10 +7,10 @@
   // (project 08, JAR-268).
   import { texts, type BadgeState } from "../texts";
 
-  let { state, still = false }: { state: BadgeState; still?: boolean } = $props();
+  let { badge, still = false }: { badge: BadgeState; still?: boolean } = $props();
 </script>
 
-<span class="badge {state}" class:still>{texts.badge[state]}</span>
+<span class="badge {badge}" class:still>{texts.badge[badge]}</span>
 
 <style>
   .badge {

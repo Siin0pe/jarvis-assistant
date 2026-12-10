@@ -23,10 +23,10 @@
   import SettingRow from "../ui/SettingRow.svelte";
   import Slider from "../ui/Slider.svelte";
   import Switch from "../ui/Switch.svelte";
+  import { newest } from "./revision";
   import {
     inputDevice,
     microphoneOptions,
-    newest,
     refusalText,
     SYSTEM_MICROPHONE,
     testRefusalText,
