@@ -297,17 +297,23 @@ fn run<const N: usize, R>(
     let failed = |error: ort::Error| model_error(model, error);
     let tensor = TensorRef::from_array_view((shape, input)).map_err(failed)?;
     let outputs = session.run(ort::inputs![tensor]).map_err(failed)?;
-    // A model ONNX Runtime gave with no output at all is no openWakeWord
-    // model: refuse it, never panic on an index.
-    let Some(output) = outputs.values().next() else {
-        return Err(WakeError::BadOutput {
-            model,
-            values: 0,
-            expected: 1,
-        });
-    };
+    let output = first_output(outputs.values(), model)?;
     let (_, values) = output.try_extract_tensor::<f32>().map_err(failed)?;
     read(values)
+}
+
+/// The first output of a model, or the error that says it gave none: a
+/// session that gives no output at all is no openWakeWord model, never an
+/// index to panic on.
+fn first_output<T>(
+    mut outputs: impl Iterator<Item = T>,
+    model: &'static str,
+) -> Result<T, WakeError> {
+    outputs.next().ok_or(WakeError::BadOutput {
+        model,
+        values: 0,
+        expected: 1,
+    })
 }
 
 #[cfg(test)]
@@ -334,6 +340,24 @@ mod tests {
         assert_eq!(
             files.verifier.as_deref(),
             Some(Path::new("data/wakeword/jarvis-verifier.onnx"))
+        );
+    }
+
+    #[test]
+    fn a_session_that_gives_no_output_is_refused_not_indexed() {
+        let none = first_output(std::iter::empty::<f32>(), "classifier").unwrap_err();
+        assert!(matches!(
+            none,
+            WakeError::BadOutput {
+                model: "classifier",
+                values: 0,
+                expected: 1
+            }
+        ));
+        // A model that gives one: its first output, as before.
+        assert_eq!(
+            first_output(std::iter::once(0.5_f32), "classifier").unwrap(),
+            0.5
         );
     }
 

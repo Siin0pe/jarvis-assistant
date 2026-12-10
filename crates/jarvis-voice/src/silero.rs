@@ -222,7 +222,7 @@ mod tests {
             // cannot count: refused, never an overflow panic.
             ("max_speech", |s| s.max_speech = Duration::MAX),
             ("min_silence", |s| {
-                s.min_silence = Duration::MAX - Duration::from_secs(1);
+                s.min_silence = Duration::MAX.saturating_sub(Duration::from_secs(1));
                 s.max_speech = Duration::MAX;
             }),
             ("threads", |s| s.threads = 0),
