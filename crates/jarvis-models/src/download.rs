@@ -18,6 +18,8 @@ use crate::digest::{Sha256Digest, hash_prefix};
 use crate::error::{ModelsError, Result, io_error};
 use crate::manifest::ModelFile;
 
+pub(crate) mod http_error;
+
 /// Bytes gathered before a write: the body arrives in chunks of a few KiB.
 const WRITE_BUFFER: usize = 1 << 20;
 
@@ -42,30 +44,6 @@ pub(crate) enum Fetched {
     Done,
     /// Stopped by the watch's cancel token; the bytes received are kept.
     Stopped,
-}
-
-/// The HTTP client's error of a download, kept apart from
-/// [`ModelsError`](crate::ModelsError) so that the crate's error type names
-/// no client type: `download` owns the client, and this type owns its error
-/// (AGENTS.md, « Edges hold the outside »; JAR-272).
-///
-/// Its `Display` and its source are the client's error unchanged.
-#[derive(Debug, thiserror::Error)]
-#[error("{0}")]
-pub struct HttpError(#[from] reqwest::Error);
-
-impl HttpError {
-    /// Whether the request was refused because the server redirected it.
-    #[must_use]
-    pub fn is_redirect(&self) -> bool {
-        self.0.is_redirect()
-    }
-
-    /// Whether the request failed because it timed out.
-    #[must_use]
-    pub fn is_timeout(&self) -> bool {
-        self.0.is_timeout()
-    }
 }
 
 /// Downloads `file` into `part`, then checks it.
