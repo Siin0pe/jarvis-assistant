@@ -42,95 +42,26 @@ pub(crate) fn default_protected_folders() -> Vec<String> {
         .collect()
 }
 
-/// Windows: the system folders the spec lists, from the Known Folders API
-/// (`SHGetKnownFolderPath`) rather than from environment variables, which
-/// any parent process can change, and the user's `.ssh`. A folder this
-/// system lacks (no 32-bit `Program Files` on 32-bit Windows) is left out.
+// One module per system (ADR-0014): the protected folders of each.
 #[cfg(windows)]
-mod system {
-    use std::path::{Path, PathBuf};
+mod windows;
+#[cfg(windows)]
+use self::windows as system;
 
-    use known_folders::{KnownFolder, get_known_folder_path};
-
-    pub(super) fn protected_folders(home: Option<&Path>) -> Vec<PathBuf> {
-        let mut folders: Vec<_> = [
-            KnownFolder::Windows,
-            KnownFolder::ProgramFiles,
-            KnownFolder::ProgramFilesX86,
-            KnownFolder::ProgramData,
-        ]
-        .into_iter()
-        .filter_map(get_known_folder_path)
-        .collect();
-        if let Some(roaming) = get_known_folder_path(KnownFolder::RoamingAppData) {
-            folders.push(roaming.join("Microsoft"));
-        }
-        folders.extend(home.map(|home| home.join(".ssh")));
-        folders
-    }
-}
-
-/// Linux: the system's configuration, boot files and programs, the
-/// packages' state, root's home, and the user's SSH and GnuPG keys
-/// (decided 2026-12-06, JAR-122). `/bin`, `/sbin` and `/lib` may be links
-/// into `/usr`: the gate resolves them.
 #[cfg(target_os = "linux")]
-mod system {
-    use std::path::{Path, PathBuf};
+mod linux;
+#[cfg(target_os = "linux")]
+use self::linux as system;
 
-    pub(super) fn protected_folders(home: Option<&Path>) -> Vec<PathBuf> {
-        let mut folders: Vec<_> = [
-            "/etc", "/boot", "/usr", "/bin", "/sbin", "/lib", "/var/lib", "/root",
-        ]
-        .into_iter()
-        .map(PathBuf::from)
-        .collect();
-        if let Some(home) = home {
-            folders.extend([home.join(".ssh"), home.join(".gnupg")]);
-        }
-        folders
-    }
-}
-
-/// macOS: the system, its shared libraries and configuration, the
-/// programs, the user's keychains, and their SSH and GnuPG keys (decided
-/// 2026-12-06, JAR-122). `/etc` is a link to `/private/etc`.
 #[cfg(target_os = "macos")]
-mod system {
-    use std::path::{Path, PathBuf};
+mod macos;
+#[cfg(target_os = "macos")]
+use self::macos as system;
 
-    pub(super) fn protected_folders(home: Option<&Path>) -> Vec<PathBuf> {
-        let mut folders: Vec<_> = [
-            "/System",
-            "/Library",
-            "/usr",
-            "/bin",
-            "/sbin",
-            "/private/etc",
-        ]
-        .into_iter()
-        .map(PathBuf::from)
-        .collect();
-        if let Some(home) = home {
-            folders.extend([
-                home.join("Library").join("Keychains"),
-                home.join(".ssh"),
-                home.join(".gnupg"),
-            ]);
-        }
-        folders
-    }
-}
-
-/// Any other system: the user's `.ssh` only.
 #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
-mod system {
-    use std::path::{Path, PathBuf};
-
-    pub(super) fn protected_folders(home: Option<&Path>) -> Vec<PathBuf> {
-        home.map(|home| home.join(".ssh")).into_iter().collect()
-    }
-}
+mod other;
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
+use self::other as system;
 
 #[cfg(test)]
 mod parent_tests;

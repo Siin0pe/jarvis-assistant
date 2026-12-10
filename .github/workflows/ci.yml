@@ -97,6 +97,12 @@ jobs:
         # violations are in the script.
         run: node .github/scripts/check-crate-responsibilities.mjs
 
+      - name: Check that no business code names a system
+        if: steps.changes.outputs.rust == 'true'
+        # AGENTS.md, « Code rules » (ADR-0014): a system cfg lives in a
+        # per-system module; the exceptions and why are in the script.
+        run: node .github/scripts/check-os-less.mjs
+
       - name: Check that no Rust file passes 500 lines
         if: steps.changes.outputs.rust == 'true'
         # AGENTS.md, « Module layout »; exceptions and why in the script.
@@ -300,6 +306,10 @@ jobs:
         if: steps.changes.outputs.supplyChain == 'true'
         run: node --test .github/scripts/check-file-length.test.mjs
 
+      - name: Test the OS-less code checker
+        if: steps.changes.outputs.supplyChain == 'true'
+        run: node --test .github/scripts/check-os-less.test.mjs
+
       - name: Test the shared download and archive helpers
         if: steps.changes.outputs.supplyChain == 'true'
         run: node --test .github/scripts/download.test.mjs
@@ -454,6 +464,14 @@ jobs:
         # entries (`platforms: ["linux"]`) and their dead-entry rule; macOS is
         # out of CI (ADR-0069, JAR-256).
         run: node .github/scripts/check-crate-responsibilities.mjs
+
+      - name: Check that no business code names a system
+        if: steps.changes.outputs.rustLinux == 'true'
+        # AGENTS.md, « Code rules » (ADR-0014): a system cfg lives in a
+        # per-system module; the exceptions and why are in the script. It
+        # reads the source, so it catches a Windows-only cfg that clippy on
+        # this system never compiles.
+        run: node .github/scripts/check-os-less.mjs
 
       - name: Install cargo-nextest
         if: steps.changes.outputs.rustLinux == 'true'
