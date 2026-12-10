@@ -26,6 +26,7 @@ mod clock;
 mod direct_command;
 mod events;
 mod listen;
+pub mod listen_actor;
 mod memory;
 mod memory_tool;
 mod model_install;
