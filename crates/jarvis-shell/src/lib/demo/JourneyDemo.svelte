@@ -9,7 +9,9 @@
   import { onMount } from "svelte";
   import type { Send } from "../bridge/send";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
+  import type { MachineState } from "../protocol/MachineState";
   import type { ModelInstall } from "../protocol/ModelInstall";
+  import type { NvidiaCard } from "../protocol/NvidiaCard";
   import type { OnboardingState } from "../protocol/OnboardingState";
   import type { OnboardingStep } from "../protocol/OnboardingStep";
   import type { WakeSource } from "../protocol/WakeSource";
@@ -38,10 +40,63 @@
   // The app sets this from `theme.changed`; the demo page has no core to ask.
   document.documentElement.dataset.theme = query.get("theme") === "light" ? "light" : "dark";
 
+  /**
+   * The machine the demo core reports, by `&machine=` (JAR-264): a healthy
+   * RTX 5080 by default, or one of the three cases the machine step explains.
+   */
+  function machineFrom(asked: string | null): MachineState {
+    const card = (name: string, vramTotalMib: number, driverVersion: string): NvidiaCard => ({
+      name,
+      vramTotalMib,
+      vramFreeMib: vramTotalMib - 1_024,
+      driverVersion,
+    });
+    switch (asked) {
+      case "none":
+        return {
+          card: null,
+          driverMinimum: 580,
+          driverTooOld: false,
+          proposedProfile: "4gb",
+          belowSmallestTier: false,
+        };
+      case "small":
+        return {
+          card: card("NVIDIA GeForce GTX 1650", 3_583, "580.65.06"),
+          driverMinimum: 580,
+          driverTooOld: false,
+          proposedProfile: "4gb",
+          belowSmallestTier: true,
+        };
+      case "old":
+        return {
+          card: card("NVIDIA GeForce RTX 5080", 16_303, "570.86"),
+          driverMinimum: 580,
+          driverTooOld: true,
+          proposedProfile: "16gb",
+          belowSmallestTier: false,
+        };
+      default:
+        return {
+          card: card("NVIDIA GeForce RTX 5080", 16_303, "580.65.06"),
+          driverMinimum: 580,
+          driverTooOld: false,
+          proposedProfile: "16gb",
+          belowSmallestTier: false,
+        };
+    }
+  }
+
   const params = parseDemoParams(location.search);
   const atMs = params?.atMs ?? ONBOARDING_STILL_MS;
   const install: ModelInstall = installAt(atMs);
-  let journey = $state<OnboardingState>({ steps: STEPS, step, open: true, relaunched: false, machine: null });
+  let journey = $state<OnboardingState>({
+    steps: STEPS,
+    step,
+    open: true,
+    relaunched: false,
+    machine: machineFrom(query.get("machine")),
+  });
 
   /** The microphone the demo core keeps; the settings carry it. */
   let chosen = mic === "chosen" ? "alsa:usb-headset" : null;

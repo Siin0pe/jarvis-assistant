@@ -9,6 +9,7 @@ import type { Command } from "../protocol/Command";
 import type { CommandError } from "../protocol/CommandError";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
 import type { InstallPhase } from "../protocol/InstallPhase";
+import type { MachineState } from "../protocol/MachineState";
 import type { ModelInstall } from "../protocol/ModelInstall";
 import type { ModelItem } from "../protocol/ModelItem";
 import type { ModelItemStatus } from "../protocol/ModelItemStatus";
@@ -96,6 +97,26 @@ function microphoneSink(): { sent: Command[]; send: Send } {
   return { sent, send };
 }
 
+function machine(overrides: Partial<MachineState> = {}): MachineState {
+  return {
+    card: {
+      name: "NVIDIA GeForce RTX 5080",
+      vramTotalMib: 16_303,
+      vramFreeMib: 15_279,
+      driverVersion: "580.65.06",
+    },
+    driverMinimum: 580,
+    driverTooOld: false,
+    proposedProfile: "16gb",
+    belowSmallestTier: false,
+    ...overrides,
+  };
+}
+
+function machineStep(machineState: MachineState | null): OnboardingState {
+  return { ...journey("machine"), machine: machineState };
+}
+
 function button(root: HTMLElement, label: string): HTMLButtonElement {
   const found = [...root.querySelectorAll("button")].find((one) => one.textContent?.trim() === label);
   if (!found) throw new Error(`nothing says ${label}`);
@@ -113,6 +134,76 @@ describe("the journey's frame", () => {
       expect(lead, step).not.toMatch(/\b(vous|votre|vos)\b/i);
       expect(lead, step).not.toMatch(/\b(choisissez|dites|écoutez|écrivez)\b/i);
     }
+  });
+
+  it("says what Jarvis does and what stays on the computer, in the second person", () => {
+    const root = render(Journey, { journey: journey("welcome") });
+
+    expect(root.textContent).toContain(
+      "Jarvis écoute ta voix, comprend ta demande et répond, à l'écrit comme à l'oral, avec un modèle qui tourne sur cet ordinateur. Il peut aussi agir sur ton ordinateur, avec ton accord.",
+    );
+    expect(root.textContent).toContain(
+      "Tout ce que tu dis, tes conversations et ce que Jarvis retient restent ici. Seules la recherche web, la mise à jour, le mail et l'agenda passent par internet.",
+    );
+    expect(root.textContent).not.toMatch(/\b(vous|votre|vos)\b/i);
+  });
+
+  it("keeps the machine step in the second person too", () => {
+    const advice = Object.values(texts.journey.machine.advice).map((one) =>
+      typeof one === "function" ? one(580) : one,
+    );
+    const words = [
+      texts.journey.machine.reading,
+      texts.journey.machine.unknown,
+      ...Object.values(texts.journey.machine.facts),
+      ...advice,
+    ];
+    for (const text of words) expect(text).not.toMatch(/\b(vous|votre|vos)\b/i);
+  });
+
+  it("shows the card, its memory and the driver the core found", () => {
+    const root = render(Journey, { journey: machineStep(machine()) });
+
+    const labels = [...root.querySelectorAll("dt")].map((one) => one.textContent?.trim());
+    const values = [...root.querySelectorAll("dd")].map((one) => one.textContent?.trim());
+    expect(labels).toEqual(["Carte graphique", "Mémoire vidéo", "Pilote"]);
+    expect(values).toEqual(["NVIDIA GeForce RTX 5080", "16 Go", "580.65.06"]);
+    expect(root.querySelectorAll(".advice")).toHaveLength(0);
+  });
+
+  it("says what to do without an NVIDIA card", () => {
+    const root = render(Journey, { journey: machineStep(machine({ card: null })) });
+
+    expect(root.querySelector("dl")).toBeNull();
+    expect(find(root, ".advice").textContent).toBe(
+      "Aucune carte NVIDIA détectée : Jarvis tournera sur le processeur, plus lentement. Pour en profiter pleinement, installe une carte NVIDIA, puis relance Jarvis.",
+    );
+  });
+
+  it("says what to do when the memory is below the smallest model", () => {
+    const root = render(Journey, { journey: machineStep(machine({ belowSmallestTier: true })) });
+
+    expect(find(root, ".advice").textContent).toBe(
+      "La mémoire vidéo de ta carte est sous le plus petit modèle : il tournera en partie sur le processeur, plus lentement. Tu peux continuer ainsi, ou utiliser une carte avec plus de mémoire.",
+    );
+  });
+
+  it("says the driver version the core reports as the minimum", () => {
+    const root = render(
+      Journey,
+      { journey: machineStep(machine({ driverTooOld: true, driverMinimum: 600 })) },
+    );
+
+    expect(find(root, ".advice").textContent).toBe(
+      "Ton pilote NVIDIA est trop ancien : la version 600 ou plus récente est nécessaire. Mets-le à jour, puis relance Jarvis.",
+    );
+  });
+
+  it("waits for the core before showing the machine", () => {
+    const root = render(Journey, { journey: machineStep(null) });
+
+    expect(find(root, ".reading").textContent).toBe("Lecture de ta machine…");
+    expect(root.querySelector("dl")).toBeNull();
   });
 
   it("draws the rail from the list the core sends, with the current step", () => {
@@ -141,7 +232,7 @@ describe("the journey's frame", () => {
 
     expect(find(target, "h1").textContent).toBe("Bienvenue");
     expect(document.activeElement).toBe(find(target, "h1"));
-    expect(find(target, '[role="status"]').textContent).toBe("Étape 1 sur 7 : Bienvenue");
+    expect(find(target, '.visually-hidden[role="status"]').textContent).toBe("Étape 1 sur 7 : Bienvenue");
 
     const shown = fixture as unknown as { show: (next: OnboardingState) => void };
     shown.show(journey("machine"));
@@ -149,7 +240,7 @@ describe("the journey's frame", () => {
 
     expect(find(target, "h1").textContent).toBe("La machine");
     expect(document.activeElement).toBe(find(target, "h1"));
-    expect(find(target, '[role="status"]').textContent).toBe("Étape 2 sur 7 : La machine");
+    expect(find(target, '.visually-hidden[role="status"]').textContent).toBe("Étape 2 sur 7 : La machine");
     void unmount(fixture);
   });
 
