@@ -45,8 +45,9 @@ pub(crate) enum Fetched {
 }
 
 /// The HTTP client's error of a download, kept apart from
-/// [`ModelsError`](crate::ModelsError) so that this module is the only one
-/// that names `reqwest` (AGENTS.md, « Edges hold the outside »; JAR-272).
+/// [`ModelsError`](crate::ModelsError) so that the crate's error type names
+/// no client type: `download` owns the client, and this type owns its error
+/// (AGENTS.md, « Edges hold the outside »; JAR-272).
 ///
 /// Its `Display` and its source are the client's error unchanged.
 #[derive(Debug, thiserror::Error)]
