@@ -274,7 +274,7 @@ fn write_wavs(dir: &Path, report: &TtsReport, speeches: &[Option<Speech>]) -> an
     let stem = report.stem();
     let kept = speeches.iter().map_while(Option::as_ref);
     for (index, (answer, speech)) in report.answers.iter().zip(kept).enumerate() {
-        let lang = format!("{:?}", answer.lang).to_lowercase();
+        let lang = jarvis_bench::metrics::normalize::Lang::from(answer.lang).code();
         let path = dir.join(format!("{stem}-{index:02}-{lang}.wav"));
         wav::write_at(&path, &speech.samples, speech.sample_rate)?;
     }
@@ -360,3 +360,6 @@ pub(crate) fn kyutai_settings(args: &TtsArgs) -> anyhow::Result<Option<KyutaiSet
         threads: usize::try_from(args.threads)?,
     }))
 }
+
+#[cfg(test)]
+mod tests;

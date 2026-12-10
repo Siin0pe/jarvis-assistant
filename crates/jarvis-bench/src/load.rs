@@ -2,6 +2,8 @@
 //! the measure and stopped after it (JAR-42: the models must stay usable on
 //! a loaded machine).
 
+mod group;
+
 use std::ffi::OsStr;
 use std::process::Stdio;
 use std::time::Duration;
@@ -159,10 +161,7 @@ impl BackgroundLoad {
                 .stdout(Stdio::null())
                 .stderr(Stdio::null());
         });
-        #[cfg(unix)]
-        command.wrap(process_wrap::std::ProcessGroup::leader());
-        #[cfg(windows)]
-        command.wrap(process_wrap::std::JobObject);
+        group::wrap(&mut command);
         let child = command.spawn().map_err(|source| LoadError::Start {
             program: name.clone(),
             source,

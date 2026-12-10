@@ -203,6 +203,20 @@ mod tests {
         }
     }
 
+    /// A file where the model's folder should be is unreadable, not a model
+    /// file the user has to download: the first model file is asked for
+    /// before any folder listing.
+    #[test]
+    fn a_file_where_the_model_folder_should_be_is_not_a_missing_file() {
+        let parent = tempfile::tempdir().unwrap();
+        let file = parent.path().join("not-a-folder");
+        std::fs::write(&file, b"").unwrap();
+        match SherpaTts::load(&pocket(&file)) {
+            Err(SherpaError::ReadFolder { path, .. }) => assert_eq!(path, file),
+            other => panic!("expected an unreadable folder, got {other:?}"),
+        }
+    }
+
     #[test]
     fn a_vits_folder_holds_one_onnx_file() {
         let dir = tempfile::tempdir().unwrap();

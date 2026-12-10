@@ -16,12 +16,51 @@ fn model_file(dir: &Path, name: &str) -> Result<Option<String>, SherpaError> {
     existing_file(&dir.join(name)).map(Some)
 }
 
-/// `path`, which must be a file, as sherpa-onnx takes it.
+/// `path`, which must be a file, as sherpa-onnx takes it: missing only when
+/// it is not there, unreadable when the folder cannot be read (a file where
+/// the folder should be, access refused).
 fn existing_file(path: &Path) -> Result<String, SherpaError> {
-    if !path.is_file() {
-        return Err(SherpaError::MissingFile(path.to_path_buf()));
+    let folder = path
+        .parent()
+        .filter(|folder| !folder.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let metadata = match std::fs::metadata(path) {
+        Ok(metadata) => metadata,
+        Err(source) if source.kind() == std::io::ErrorKind::NotFound => {
+            return Err(not_there(folder, path));
+        }
+        Err(source) => return Err(unreadable(folder, source)),
+    };
+    if metadata.is_file() {
+        utf8(path)
+    } else {
+        Err(SherpaError::MissingFile(path.to_path_buf()))
     }
-    utf8(path)
+}
+
+/// Why `path` is not there: Windows answers « not found » for a file inside
+/// a path whose folder is itself a file, so `folder` is asked about too.
+fn not_there(folder: &Path, path: &Path) -> SherpaError {
+    match std::fs::metadata(folder) {
+        Ok(metadata) if !metadata.is_dir() => SherpaError::ReadFolder {
+            path: folder.to_path_buf(),
+            source: std::io::Error::new(std::io::ErrorKind::NotADirectory, "not a folder"),
+        },
+        _ => SherpaError::MissingFile(path.to_path_buf()),
+    }
+}
+
+/// A folder that cannot be read: missing only when it is not there, so a
+/// folder Jarvis cannot read is never taken for a file to download.
+fn unreadable(dir: &Path, source: std::io::Error) -> SherpaError {
+    if source.kind() == std::io::ErrorKind::NotFound {
+        SherpaError::MissingFile(dir.to_path_buf())
+    } else {
+        SherpaError::ReadFolder {
+            path: dir.to_path_buf(),
+            source,
+        }
+    }
 }
 
 fn speaker_id(sid: u32) -> Result<i32, SherpaError> {
@@ -171,21 +210,10 @@ fn lexicon(path: &Path) -> Result<String, SherpaError> {
 
 /// The only `.onnx` file of `dir`.
 fn only_onnx(dir: &Path) -> Result<PathBuf, SherpaError> {
-    // Missing, or another reason kept as the source.
-    let unreadable = |source: std::io::Error| {
-        if source.kind() == std::io::ErrorKind::NotFound {
-            SherpaError::MissingFile(dir.to_path_buf())
-        } else {
-            SherpaError::ReadFolder {
-                path: dir.to_path_buf(),
-                source,
-            }
-        }
-    };
-    let entries = std::fs::read_dir(dir).map_err(unreadable)?;
+    let entries = std::fs::read_dir(dir).map_err(|source| unreadable(dir, source))?;
     let mut onnx = Vec::new();
     for entry in entries {
-        let path = entry.map_err(unreadable)?.path();
+        let path = entry.map_err(|source| unreadable(dir, source))?.path();
         if path.extension().is_some_and(|ext| ext == "onnx") {
             onnx.push(path);
         }
