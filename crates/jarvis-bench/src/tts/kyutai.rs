@@ -78,6 +78,16 @@ pub enum KyutaiError {
     /// The folder lacks a file.
     #[error("missing {0}")]
     Missing(PathBuf),
+    /// The folder exists but cannot be listed: access refused, a disk error,
+    /// a file where the folder should be.
+    #[error("cannot read the voice folder {path}")]
+    ReadFolder {
+        /// The folder.
+        path: PathBuf,
+        /// The system's reason.
+        #[source]
+        source: std::io::Error,
+    },
     /// The folder holds no voice state, or more than one.
     #[error("{0} must hold exactly one voice state (.safetensors) besides {MODEL_FILE}")]
     VoiceState(PathBuf),
@@ -176,14 +186,10 @@ impl VoiceFiles {
         };
         let model = existing(&dir.join(MODEL_FILE))?;
         let tokenizer = existing(&dir.join(TOKENIZER_FILE))?;
-        let states: Vec<PathBuf> = std::fs::read_dir(dir)
-            .map_err(|_unreadable| KyutaiError::Missing(dir.to_path_buf()))?
-            .filter_map(|entry| entry.ok().map(|entry| entry.path()))
-            .filter(|path| {
-                path.extension().is_some_and(|ext| ext == "safetensors")
-                    && path.file_name().is_some_and(|name| name != MODEL_FILE)
-            })
-            .collect();
+        let entries = std::fs::read_dir(dir)
+            .map_err(|source| unreadable(dir, source))?
+            .map(|entry| entry.map(|entry| entry.path()));
+        let states = voice_states(dir, entries)?;
         let [state] = states.as_slice() else {
             return Err(KyutaiError::VoiceState(dir.to_path_buf()));
         };
@@ -216,6 +222,40 @@ impl VoiceFiles {
             lang: self.lang,
             source,
         })
+    }
+}
+
+/// The voice states among `dir`'s `entries`: the `.safetensors` files
+/// besides the model. An entry that cannot be read refuses the folder,
+/// rather than leaving a state out and choosing another.
+fn voice_states(
+    dir: &Path,
+    entries: impl Iterator<Item = std::io::Result<PathBuf>>,
+) -> Result<Vec<PathBuf>, KyutaiError> {
+    let mut states = Vec::new();
+    for entry in entries {
+        let path = entry.map_err(|source| unreadable(dir, source))?;
+        if path.extension().is_some_and(|ext| ext == "safetensors")
+            && path.file_name().is_some_and(|name| name != MODEL_FILE)
+        {
+            states.push(path);
+        }
+    }
+    Ok(states)
+}
+
+/// A folder that cannot be listed is missing when it is not there, and
+/// unreadable otherwise: a folder Jarvis cannot read is never taken for one
+/// that is not installed (AGENTS.md: a `read_dir` error mapped to « missing »
+/// told the user to download a model that was there but unreadable).
+fn unreadable(dir: &Path, source: std::io::Error) -> KyutaiError {
+    if source.kind() == std::io::ErrorKind::NotFound {
+        KyutaiError::Missing(dir.to_path_buf())
+    } else {
+        KyutaiError::ReadFolder {
+            path: dir.to_path_buf(),
+            source,
+        }
     }
 }
 
@@ -303,6 +343,37 @@ mod tests {
             load(),
             Err(KyutaiError::Load { lang: Lang::Fr, .. })
         ));
+    }
+
+    #[test]
+    fn a_folder_that_cannot_be_read_is_not_a_missing_model() {
+        let not_found = std::io::Error::from(std::io::ErrorKind::NotFound);
+        assert!(matches!(
+            unreadable(Path::new("voices/fr"), not_found),
+            KyutaiError::Missing(path) if path.as_path() == Path::new("voices/fr")
+        ));
+        let refused = std::io::Error::from(std::io::ErrorKind::PermissionDenied);
+        assert!(matches!(
+            unreadable(Path::new("voices/fr"), refused),
+            KyutaiError::ReadFolder { .. }
+        ));
+    }
+
+    /// An entry the system refuses is not skipped: a state silently left
+    /// out could make the bench choose another voice.
+    #[test]
+    fn an_unreadable_entry_refuses_the_folder() {
+        let dir = Path::new("/voices/fr");
+        let entries = [
+            Ok(PathBuf::from("/voices/fr/model.safetensors")),
+            Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied)),
+            Ok(PathBuf::from("/voices/fr/estelle.safetensors")),
+        ];
+        let error = voice_states(dir, entries.into_iter()).unwrap_err();
+        assert!(
+            matches!(&error, KyutaiError::ReadFolder { path, .. } if path.as_path() == dir),
+            "{error:?}"
+        );
     }
 
     #[test]

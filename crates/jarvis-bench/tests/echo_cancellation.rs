@@ -7,9 +7,8 @@
 //! The word error rate on real recordings is measured by the bench, with a
 //! model CI does not have (`docs/research/echo-bench.md`).
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
-    clippy::expect_used,
     reason = "test support code outside #[test] functions"
 )]
 

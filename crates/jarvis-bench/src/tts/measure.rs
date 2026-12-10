@@ -140,6 +140,9 @@ pub fn speak_all(
     clock: &Arc<dyn Clock>,
 ) -> Result<Vec<Spoken>, MeasureError> {
     let log = SharedLog::default();
+    // Unbounded: the queue's playback thread must never wait for the bench,
+    // and it sends one message per failed or silent sentence and one per
+    // turn's end.
     let (heard, news) = mpsc::channel();
     let ended = heard.clone();
     let speaker = Speaker::start(

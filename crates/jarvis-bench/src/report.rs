@@ -155,9 +155,6 @@ impl Report {
     }
 }
 
-/// Writes a file that must not exist yet, whole or not at all: a
-/// temporary file in the same folder, synced, then moved to `path` unless
-/// something is there.
 /// A report's date as it goes in a file name: digits and letters only.
 pub(crate) fn date_stem(date: &str) -> String {
     date.chars().filter(char::is_ascii_alphanumeric).collect()
@@ -206,6 +203,9 @@ pub(crate) fn load_line(load: &Load, machine: &Machine, resources: &ResourceStat
     )
 }
 
+/// Writes `text` to `path`, which must not exist yet, whole or not at all:
+/// a temporary file in the same folder, synced, then moved to `path` unless
+/// something is there.
 pub(crate) fn write_new(path: &Path, text: &str) -> Result<(), ReportError> {
     let failed = |source| ReportError::Write {
         path: path.to_path_buf(),
