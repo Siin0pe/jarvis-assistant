@@ -9,7 +9,9 @@ use crate::history::PageSize;
 use crate::ids::{MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, PopupId, SessionId};
 use crate::mock::models::models_installed;
 use crate::model::{ModelHealth, ModelProfile, ProfileKind};
-use crate::onboarding::{OnboardingState, OnboardingStep};
+use crate::onboarding::{
+    MINIMUM_DRIVER_MAJOR, MachineState, NvidiaCard, OnboardingState, OnboardingStep,
+};
 use crate::permission::UserDecision;
 use crate::permission::{Decision, PermissionRule, PermissionSettings, ValidationMode};
 use crate::settings::{AudioDevice, CoreSettings};
@@ -146,7 +148,8 @@ pub fn autostart_ask() -> CommandOutcome {
 }
 
 /// `onboarding.get`, `.go`, `.finish` and `.restart`: the journey open on
-/// the model step, as the first launch shows it (JAR-261).
+/// the model step, as the first launch shows it (JAR-261), the machine read
+/// (JAR-262) on the card of the first beta.
 #[must_use]
 pub fn onboarding() -> CommandOutcome {
     CommandOutcome::Onboarding {
@@ -155,6 +158,18 @@ pub fn onboarding() -> CommandOutcome {
             step: OnboardingStep::Model,
             open: true,
             relaunched: false,
+            machine: Some(MachineState {
+                card: Some(NvidiaCard {
+                    name: Some("NVIDIA GeForce RTX 5080".to_owned()),
+                    vram_total_mib: Some(16_303),
+                    vram_free_mib: Some(14_100),
+                    driver_version: Some("580.65.06".to_owned()),
+                }),
+                driver_minimum: MINIMUM_DRIVER_MAJOR,
+                driver_too_old: false,
+                proposed_profile: Some(ModelProfileId::new("16gb")),
+                below_smallest_tier: false,
+            }),
         },
     }
 }

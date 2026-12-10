@@ -6,7 +6,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use async_trait::async_trait;
-use jarvis_protocol::{GpuProbe, GpuSample};
+use jarvis_protocol::{GpuProbe, GpuSample, NvidiaCard};
 
 /// macOS' probe: no value, and one debug line saying why.
 #[derive(Debug, Default)]
@@ -28,5 +28,10 @@ impl GpuProbe for Probe {
             tracing::debug!("graphics card telemetry off on macOS: its reading is a follow-up");
         }
         GpuSample::default()
+    }
+
+    /// No NVIDIA card to read on macOS: the CUDA build does not run there.
+    async fn card(&self) -> Option<NvidiaCard> {
+        None
     }
 }

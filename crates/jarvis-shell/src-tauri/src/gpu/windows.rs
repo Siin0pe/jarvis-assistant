@@ -6,7 +6,7 @@
 //! and a made-up zero would lie about a card the HUD could show.
 
 use async_trait::async_trait;
-use jarvis_protocol::{GpuProbe, GpuSample};
+use jarvis_protocol::{GpuProbe, GpuSample, NvidiaCard};
 
 use super::nvml::NvmlProbe;
 
@@ -29,5 +29,9 @@ impl Probe {
 impl GpuProbe for Probe {
     async fn sample(&self) -> GpuSample {
         self.nvml.sample().await.unwrap_or_default()
+    }
+
+    async fn card(&self) -> Option<NvidiaCard> {
+        self.nvml.card().await
     }
 }

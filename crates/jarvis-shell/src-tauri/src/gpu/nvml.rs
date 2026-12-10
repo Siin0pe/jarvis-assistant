@@ -9,7 +9,7 @@
 
 use std::sync::Arc;
 
-use jarvis_protocol::GpuSample;
+use jarvis_protocol::{GpuSample, NvidiaCard};
 use nvml_wrapper::Nvml;
 use tokio::sync::OnceCell;
 
@@ -26,11 +26,10 @@ impl NvmlProbe {
         Self::default()
     }
 
-    /// The first NVIDIA card's values, or `None` when NVML is absent or
-    /// did not start.
-    pub(crate) async fn sample(&self) -> Option<GpuSample> {
-        let nvml = self
-            .nvml
+    /// The driver's library, loaded at the first reading; `None` when it is
+    /// absent or did not start, once and for every later reading.
+    async fn nvml(&self) -> Option<Arc<Nvml>> {
+        self.nvml
             .get_or_init(|| async {
                 match tokio::task::spawn_blocking(Nvml::init).await {
                     Ok(Ok(nvml)) => Some(Arc::new(nvml)),
@@ -45,11 +44,30 @@ impl NvmlProbe {
                 }
             })
             .await
-            .clone()?;
+            .clone()
+    }
+
+    /// The first NVIDIA card's values, or `None` when NVML is absent or
+    /// did not start.
+    pub(crate) async fn sample(&self) -> Option<GpuSample> {
+        let nvml = self.nvml().await?;
         match tokio::task::spawn_blocking(move || read(&nvml)).await {
             Ok(sample) => sample,
             Err(err) => {
                 tracing::debug!(error = %err, "reading NVML stopped");
+                None
+            }
+        }
+    }
+
+    /// The first NVIDIA card, its memory and its driver, or `None` when
+    /// NVML is absent or lists no card (JAR-262).
+    pub(crate) async fn card(&self) -> Option<NvidiaCard> {
+        let nvml = self.nvml().await?;
+        match tokio::task::spawn_blocking(move || read_card(&nvml)).await {
+            Ok(card) => card,
+            Err(err) => {
+                tracing::debug!(error = %err, "reading the NVIDIA card stopped");
                 None
             }
         }
@@ -71,6 +89,22 @@ fn read(nvml: &Nvml) -> Option<GpuSample> {
         vram_used_mib: memory.as_ref().and_then(|memory| mib(memory.used)),
         vram_total_mib: memory.as_ref().and_then(|memory| mib(memory.total)),
         gpu_percent: usage.and_then(|usage| percent(usage.gpu)),
+    })
+}
+
+/// The first card NVML lists, with its memory and its system driver. A
+/// value the driver does not give stays `None`.
+fn read_card(nvml: &Nvml) -> Option<NvidiaCard> {
+    if nvml.device_count().ok()? == 0 {
+        return None;
+    }
+    let device = nvml.device_by_index(0).ok()?;
+    let memory = device.memory_info().ok();
+    Some(NvidiaCard {
+        name: device.name().ok(),
+        vram_total_mib: memory.as_ref().and_then(|memory| mib(memory.total)),
+        vram_free_mib: memory.as_ref().and_then(|memory| mib(memory.free)),
+        driver_version: nvml.sys_driver_version().ok(),
     })
 }
 
@@ -104,6 +138,8 @@ mod tests {
         assert!(probe.nvml.initialized());
         assert_eq!(probe.sample().await, None);
         assert_eq!(probe.sample().await, None);
+        // The journey's machine step reads the same absent library: no card.
+        assert_eq!(probe.card().await, None);
     }
 
     #[test]

@@ -12,6 +12,18 @@
     ],
     "step": "model",
     "open": true,
-    "relaunched": false
+    "relaunched": false,
+    "machine": {
+      "card": {
+        "name": "NVIDIA GeForce RTX 5080",
+        "vramTotalMib": 16303,
+        "vramFreeMib": 14100,
+        "driverVersion": "580.65.06"
+      },
+      "driverMinimum": 580,
+      "driverTooOld": false,
+      "proposedProfile": "16gb",
+      "belowSmallestTier": false
+    }
   }
 }

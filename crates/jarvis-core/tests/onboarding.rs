@@ -15,8 +15,8 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use jarvis_core::{EventBus, Onboarding, OnboardingHost};
 use jarvis_protocol::mock::MockSettingsStore;
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Event, OnboardingProgress, OnboardingState,
-    OnboardingStep as Step,
+    CatalogueTier, Command, CommandError, CommandOutcome, Event, ModelProfileId,
+    OnboardingProgress, OnboardingState, OnboardingStep as Step,
 };
 use tokio::sync::broadcast;
 
@@ -54,7 +54,22 @@ fn setup(stored: Option<OnboardingProgress>) -> Setup {
     let bus = EventBus::new();
     let events = bus.subscribe();
     let store = Arc::new(MockSettingsStore::new(true));
-    let journey = Onboarding::new(bus, store.clone(), stored);
+    // The catalogue's tiers, as `jarvis-models` reads them from
+    // `models.lock`; its test holds these numbers (JAR-262).
+    let tiers = [
+        ("4gb", 4_301),
+        ("8gb", 6_861),
+        ("12gb", 10_036),
+        ("16gb", 14_848),
+        ("32gb", 21_709),
+    ]
+    .into_iter()
+    .map(|(name, vram_mib)| CatalogueTier {
+        profile: ModelProfileId::new(name),
+        vram_mib,
+    })
+    .collect();
+    let journey = Onboarding::new(bus, store.clone(), stored, tiers);
     let host = Arc::new(FakeHost::default());
     journey.set_host(host.clone());
     Setup {

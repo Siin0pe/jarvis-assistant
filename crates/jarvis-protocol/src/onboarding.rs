@@ -10,6 +10,8 @@ use serde::ser::Serializer;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::ids::ModelProfileId;
+
 /// A step of the journey. The order is the core's: the HUD draws its rail
 /// from [`OnboardingState::steps`], never from a list of its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
@@ -86,6 +88,56 @@ impl fmt::Display for OnboardingStep {
     }
 }
 
+/// The smallest NVIDIA driver major version the shipped CUDA build of
+/// llama-server runs on (JAR-262): CUDA 13.x needs the R580 branch or later
+/// ([ADR-0070]).
+///
+/// [ADR-0070]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0070-llama-server-cuda-sidecar.md
+pub const MINIMUM_DRIVER_MAJOR: u32 = 580;
+
+/// The NVIDIA card the shipped CUDA build runs on (JAR-262), as its driver
+/// reports it.
+///
+/// Each value the driver did not give is `None`, never a made-up zero. The
+/// name and version are shown to the user; the memory is what the tier is
+/// proposed from.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct NvidiaCard {
+    /// The card's name, as its driver reports it, for example
+    /// `NVIDIA GeForce RTX 5080`.
+    pub name: Option<String>,
+    /// Total video memory, in MiB.
+    pub vram_total_mib: Option<u32>,
+    /// Free video memory, in MiB.
+    pub vram_free_mib: Option<u32>,
+    /// The driver's version, as it reports it, for example `580.65.06`.
+    pub driver_version: Option<String>,
+}
+
+/// What the core found of the machine, for the journey's « The machine »
+/// step (JAR-262). The core decides it; the HUD only draws it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct MachineState {
+    /// The NVIDIA card, `None` on a machine without one.
+    pub card: Option<NvidiaCard>,
+    /// The driver major version the CUDA build needs
+    /// ([`MINIMUM_DRIVER_MAJOR`]).
+    pub driver_minimum: u32,
+    /// The driver is older than [`Self::driver_minimum`].
+    pub driver_too_old: bool,
+    /// The catalogue tier the card's memory proposes: the largest whose
+    /// model fits, the smallest of the catalogue when none does or when
+    /// there is no card. `None` when the catalogue has no tier.
+    pub proposed_profile: Option<ModelProfileId>,
+    /// The card's video memory is below the smallest tier of the catalogue,
+    /// so the smallest runs partly on the processor.
+    pub below_smallest_tier: bool,
+}
+
 /// Where the journey stands, as `onboarding.state` publishes it and
 /// `onboarding.get` answers it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -102,6 +154,9 @@ pub struct OnboardingState {
     /// Opened again from the settings (`onboarding.restart`): held in
     /// memory, never written.
     pub relaunched: bool,
+    /// What the core found of the machine (JAR-262); `None` until it has
+    /// read it, which the start does before the model.
+    pub machine: Option<MachineState>,
 }
 
 /// What `config.toml` keeps of the journey, under the one key `onboarding`:

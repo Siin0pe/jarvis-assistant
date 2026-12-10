@@ -7,7 +7,7 @@
 use std::path::PathBuf;
 
 use async_trait::async_trait;
-use jarvis_protocol::{GpuProbe, GpuSample};
+use jarvis_protocol::{GpuProbe, GpuSample, NvidiaCard};
 
 use super::{nvml::NvmlProbe, sysfs};
 
@@ -57,6 +57,15 @@ impl GpuProbe for Probe {
                 tracing::debug!(error = %err, "reading the card's counters stopped");
                 GpuSample::default()
             }
+        }
+    }
+
+    /// The CUDA build runs on an NVIDIA card alone: AMD's counters are for
+    /// the telemetry, not a tier (JAR-262).
+    async fn card(&self) -> Option<NvidiaCard> {
+        match &self.nvml {
+            Some(nvml) => nvml.card().await,
+            None => None,
         }
     }
 }

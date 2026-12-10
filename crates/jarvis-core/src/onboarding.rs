@@ -10,8 +10,8 @@
 use std::sync::{Arc, OnceLock};
 
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Event, OnboardingProgress, OnboardingState,
-    OnboardingStep, SettingsStore,
+    CatalogueTier, Command, CommandError, CommandOutcome, Event, GpuProbe, MachineState,
+    OnboardingProgress, OnboardingState, OnboardingStep, SettingsStore,
 };
 use parking_lot::Mutex;
 
@@ -24,19 +24,23 @@ pub use host::{JourneyHost, JourneySelection, LanguageGate, OnboardingHost};
 use policy::Facts;
 
 /// The journey's state in memory, and what the file says.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 struct Journey {
     /// What `config.toml` holds under `onboarding`.
     stored: Option<OnboardingProgress>,
     step: OnboardingStep,
     open: bool,
     relaunched: bool,
+    /// What the core found of the machine; `None` until it read it (JAR-262).
+    machine: Option<MachineState>,
 }
 
 /// The first-launch journey.
 pub struct Onboarding {
     bus: EventBus,
     store: Arc<dyn SettingsStore>,
+    /// The catalogue's tiers, from `models.lock` at assembly (JAR-262).
+    tiers: Vec<CatalogueTier>,
     host: OnceLock<Arc<dyn OnboardingHost>>,
     journey: Mutex<Journey>,
     /// One command at a time: a move is validated, written, then applied.
@@ -59,29 +63,43 @@ impl std::fmt::Debug for Onboarding {
 
 impl Onboarding {
     /// The journey as `config.toml` left it (`stored`, read at start), recording
-    /// each step reached through `store`. Publishes `onboarding.state` at once,
+    /// each step reached through `store`, and proposing among the
+    /// catalogue's `tiers` (JAR-262). Publishes `onboarding.state` at once,
     /// so `status` and a HUD that connects read it.
     #[must_use]
     pub fn new(
         bus: EventBus,
         store: Arc<dyn SettingsStore>,
         stored: Option<OnboardingProgress>,
+        tiers: Vec<CatalogueTier>,
     ) -> Self {
         let (step, open) = policy::initial(stored);
         let onboarding = Self {
             bus,
             store,
+            tiers,
             host: OnceLock::new(),
             journey: Mutex::new(Journey {
                 stored,
                 step,
                 open,
                 relaunched: false,
+                machine: None,
             }),
             turn: tokio::sync::Mutex::new(()),
         };
         onboarding.publish();
         onboarding
+    }
+
+    /// Reads the card once, at start, and publishes the journey's state with
+    /// what the machine step shows and the tier the catalogue proposes
+    /// (JAR-262). A machine without NVML, or with no NVIDIA card, answers no
+    /// card.
+    pub async fn detect_machine(&self, gpu: &dyn GpuProbe) {
+        let machine = policy::machine(gpu.card().await, &self.tiers);
+        self.journey.lock().machine = Some(machine);
+        self.publish();
     }
 
     /// Gives the journey the machine it judges steps by: set once, at
@@ -95,7 +113,7 @@ impl Onboarding {
     /// Where the journey stands now.
     #[must_use]
     pub fn state(&self) -> OnboardingState {
-        Self::state_of(*self.journey.lock())
+        Self::state_of(self.journey.lock().clone())
     }
 
     /// Whether the language model and its projector are wanted now: the
@@ -129,7 +147,7 @@ impl Onboarding {
     async fn go(&self, target: OnboardingStep) -> Result<OnboardingState, CommandError> {
         let _turn = self.turn.lock().await;
         let facts = self.facts();
-        let now = *self.journey.lock();
+        let now = self.journey.lock().clone();
         let refuse = |reason: &str| CommandError::OnboardingRefused {
             step: target,
             reason: reason.to_owned(),
@@ -165,7 +183,7 @@ impl Onboarding {
     async fn finish(&self) -> Result<OnboardingState, CommandError> {
         let _turn = self.turn.lock().await;
         let facts = self.facts();
-        let now = *self.journey.lock();
+        let now = self.journey.lock().clone();
         let refuse = |reason: &str| CommandError::OnboardingRefused {
             step: now.step,
             reason: reason.to_owned(),
@@ -199,7 +217,7 @@ impl Onboarding {
         {
             let mut journey = self.journey.lock();
             if journey.open {
-                return Self::state_of(*journey);
+                return Self::state_of(journey.clone());
             }
             // Held in memory: the file still says `"done"`, so closing Jarvis
             // now does not take the user through it again.
@@ -279,6 +297,7 @@ impl Onboarding {
             step: journey.step,
             open: journey.open,
             relaunched: journey.relaunched,
+            machine: journey.machine,
         }
     }
 }

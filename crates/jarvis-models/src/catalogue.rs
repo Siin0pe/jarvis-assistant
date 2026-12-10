@@ -6,7 +6,7 @@
 //! The picks come from the research of 2026-12-09 and are **to be confirmed
 //! by the S1 spike (JAR-41)**.
 
-use jarvis_protocol::{ModelProfile, ModelProfileId, ProfileKind, SavedProfiles};
+use jarvis_protocol::{CatalogueTier, ModelProfile, ModelProfileId, ProfileKind, SavedProfiles};
 
 use crate::manifest::Manifest;
 
@@ -20,40 +20,70 @@ const CTX_SIZE: u32 = 32_768;
 /// the user choose: the middle of the catalogue.
 pub const DEFAULT_PROFILE: &str = "8gb";
 
-/// A profile of the catalogue: its name, then the `models.lock` ids of its
-/// language model and its vision projector.
-const TIERS: [(&str, ProfileKind, &str, &str); 5] = [
-    (
-        "4gb",
-        ProfileKind::Light,
-        "qwen3.5-4b-q4-k-m",
-        "qwen3.5-4b-mmproj",
-    ),
-    (
-        "8gb",
-        ProfileKind::Light,
-        "qwen3.5-9b-q4-k-m",
-        "qwen3.5-9b-mmproj",
-    ),
-    (
-        "12gb",
-        ProfileKind::Light,
-        "qwen3.5-9b-q8-0",
-        "qwen3.5-9b-mmproj",
-    ),
-    (
-        "16gb",
-        ProfileKind::Standard,
-        "qwen3.8-27b-ud-q3-k-xl",
-        "qwen3.8-27b-mmproj",
-    ),
-    (
-        "32gb",
-        ProfileKind::Standard,
-        "qwen4-35b-a3b-q4-k-m",
-        "qwen4-35b-a3b-mmproj",
-    ),
+/// A rung of the catalogue: its profile's name and kind, the `models.lock`
+/// ids of its language model and its vision projector, and the model's
+/// video memory at a 32k context with vision, from the research's measured
+/// estimates (ADR-0071, « Est. VRAM at 32k (text / + vision) »). The room
+/// left on a card of the tier's size is the margin for the desktop.
+struct Tier {
+    name: &'static str,
+    kind: ProfileKind,
+    model_id: &'static str,
+    mmproj_id: &'static str,
+    vram_mib: u32,
+}
+
+const TIERS: [Tier; 5] = [
+    Tier {
+        name: "4gb",
+        kind: ProfileKind::Light,
+        model_id: "qwen3.5-4b-q4-k-m",
+        mmproj_id: "qwen3.5-4b-mmproj",
+        // 4.2 GiB with vision.
+        vram_mib: 4_301,
+    },
+    Tier {
+        name: "8gb",
+        kind: ProfileKind::Light,
+        model_id: "qwen3.5-9b-q4-k-m",
+        mmproj_id: "qwen3.5-9b-mmproj",
+        // 6.7 GiB with vision.
+        vram_mib: 6_861,
+    },
+    Tier {
+        name: "12gb",
+        kind: ProfileKind::Light,
+        model_id: "qwen3.5-9b-q8-0",
+        mmproj_id: "qwen3.5-9b-mmproj",
+        // 9.8 GiB with vision.
+        vram_mib: 10_036,
+    },
+    Tier {
+        name: "16gb",
+        kind: ProfileKind::Standard,
+        model_id: "qwen3.8-27b-ud-q3-k-xl",
+        mmproj_id: "qwen3.8-27b-mmproj",
+        // 14.5 GiB with vision.
+        vram_mib: 14_848,
+    },
+    Tier {
+        name: "32gb",
+        kind: ProfileKind::Standard,
+        model_id: "qwen4-35b-a3b-q4-k-m",
+        mmproj_id: "qwen4-35b-a3b-mmproj",
+        // 21.2 GiB with vision.
+        vram_mib: 21_709,
+    },
 ];
+
+/// The first file of `id`'s entry, when `manifest` holds it.
+fn first_file(manifest: &Manifest, id: &str) -> Option<String> {
+    manifest
+        .model(id)
+        .ok()
+        .and_then(|model| model.files.first())
+        .map(|file| file.name.clone())
+}
 
 /// The profiles of the catalogue that `manifest` holds, each linked to its
 /// entries: `model` is the first file of the model's entry (the first part
@@ -61,27 +91,38 @@ const TIERS: [(&str, ProfileKind, &str, &str); 5] = [
 /// A tier whose entries are not in `manifest` is left out.
 #[must_use]
 pub fn size_profiles(manifest: &Manifest) -> Vec<ModelProfile> {
-    let first_file = |id: &str| {
-        manifest
-            .model(id)
-            .ok()
-            .and_then(|model| model.files.first())
-            .map(|file| file.name.clone())
-    };
     TIERS
         .iter()
-        .filter_map(|&(name, kind, model_id, mmproj_id)| {
+        .filter_map(|tier| {
             Some(ModelProfile {
-                name: ModelProfileId::new(name),
-                kind,
+                name: ModelProfileId::new(tier.name),
+                kind: tier.kind,
                 base_url: BASE_URL.to_owned(),
-                model: first_file(model_id)?,
-                mmproj: Some(first_file(mmproj_id)?),
-                model_id: Some(model_id.to_owned()),
-                mmproj_id: Some(mmproj_id.to_owned()),
+                model: first_file(manifest, tier.model_id)?,
+                mmproj: Some(first_file(manifest, tier.mmproj_id)?),
+                model_id: Some(tier.model_id.to_owned()),
+                mmproj_id: Some(tier.mmproj_id.to_owned()),
                 ctx_size: CTX_SIZE,
                 local: true,
             })
+        })
+        .collect()
+}
+
+/// The catalogue's tiers that `manifest` holds, for the onboarding's
+/// proposal (JAR-262): the profiles and the video memory each one's model
+/// needs. A tier whose entries are not in `manifest` is left out.
+#[must_use]
+pub fn tiers(manifest: &Manifest) -> Vec<CatalogueTier> {
+    TIERS
+        .iter()
+        .filter(|tier| {
+            first_file(manifest, tier.model_id).is_some()
+                && first_file(manifest, tier.mmproj_id).is_some()
+        })
+        .map(|tier| CatalogueTier {
+            profile: ModelProfileId::new(tier.name),
+            vram_mib: tier.vram_mib,
         })
         .collect()
 }
@@ -182,7 +223,7 @@ mod tests {
 
     #[test]
     fn the_catalogue_has_one_profile_per_size_and_unique_names() {
-        let names: Vec<_> = TIERS.iter().map(|tier| tier.0).collect();
+        let names: Vec<_> = TIERS.iter().map(|tier| tier.name).collect();
         assert_eq!(names, ["4gb", "8gb", "12gb", "16gb", "32gb"]);
     }
 
@@ -190,6 +231,28 @@ mod tests {
     fn a_tier_missing_from_the_manifest_is_left_out() {
         let manifest = Manifest::from_toml("version = 1").unwrap();
         assert_eq!(size_profiles(&manifest), Vec::new());
+        assert_eq!(tiers(&manifest), Vec::new());
+    }
+
+    #[test]
+    fn the_journey_proposes_from_the_catalogues_own_video_memory_estimates() {
+        // The research's « Est. VRAM at 32k (text / + vision) » for each
+        // tier, rounded up to the MiB (ADR-0071). The onboarding's rule
+        // reads these, never a list of its own.
+        let vram: Vec<_> = tiers(&Manifest::bundled().unwrap())
+            .into_iter()
+            .map(|tier| (tier.profile.as_str().to_owned(), tier.vram_mib))
+            .collect();
+        assert_eq!(
+            vram,
+            [
+                ("4gb".to_owned(), 4_301),
+                ("8gb".to_owned(), 6_861),
+                ("12gb".to_owned(), 10_036),
+                ("16gb".to_owned(), 14_848),
+                ("32gb".to_owned(), 21_709),
+            ]
+        );
     }
 
     #[test]
