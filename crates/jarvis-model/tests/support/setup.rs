@@ -100,21 +100,18 @@ fn claim_port(port: u16) -> io::Result<bool> {
 
 pub(crate) fn free_port() -> u16 {
     loop {
-        let listener = match std::net::TcpListener::bind("127.0.0.1:0") {
-            Ok(listener) => listener,
-            Err(_) => continue,
+        let Ok(listener) = std::net::TcpListener::bind("127.0.0.1:0") else {
+            continue;
         };
-        let port = match listener.local_addr() {
-            Ok(addr) => addr.port(),
-            Err(_) => continue,
+        let Ok(addr) = listener.local_addr() else {
+            continue;
         };
+        let port = addr.port();
         drop(listener);
-        match claim_port(port) {
-            Ok(true) => return port,
-            Ok(false) => continue,
-            // A system without working file locks: the ephemeral port is
-            // still the best choice available.
-            Err(_) => return port,
+        // A system without working file locks: the ephemeral port is still
+        // the best choice available.
+        if claim_port(port).unwrap_or(true) {
+            return port;
         }
     }
 }
