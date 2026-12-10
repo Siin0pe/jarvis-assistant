@@ -31,6 +31,7 @@ use jarvis_protocol::Lang;
 use pocket_tts::model::CpuBackend;
 use pocket_tts::{Config, LoadOptions, TtsModel, VoiceState};
 use tokio_util::sync::CancellationToken;
+use xn::{CpuDevice, Unquantized, quantized::Q80F32};
 
 use super::ports::{VoiceLoader, VoiceModel};
 use super::sherpa::{folder_error, utf8};
@@ -114,8 +115,8 @@ impl VoiceLoader for PocketLoader {
         }
         let files = VoiceFiles::find(&voice.dir)?;
         let model: Box<dyn VoiceModel> = match self.precision {
-            Precision::F32 => Box::new(files.load::<xn::Unquantized<f32, xn::CpuDevice>>(voice)?),
-            Precision::Int8 => Box::new(files.load::<xn::quantized::Q80F32>(voice)?),
+            Precision::F32 => Box::new(files.load::<Unquantized<f32, CpuDevice>>(voice)?),
+            Precision::Int8 => Box::new(files.load::<Q80F32>(voice)?),
         };
         Ok(model)
     }

@@ -7,6 +7,13 @@ use std::sync::Arc;
 
 use keyring_core::{CredentialStore, Entry};
 
+#[cfg(target_os = "macos")]
+use apple_native_keyring_store::keychain::Store;
+#[cfg(target_os = "linux")]
+use dbus_secret_service_keyring_store::Store;
+#[cfg(windows)]
+use windows_native_keyring_store::Store;
+
 use crate::error::Result;
 
 /// Service name under which Jarvis stores its credentials.
@@ -102,7 +109,7 @@ impl Secrets {
 /// The Windows Credential Manager.
 #[cfg(windows)]
 fn system_store() -> Result<Arc<CredentialStore>> {
-    Ok(windows_native_keyring_store::Store::new()?)
+    Ok(Store::new()?)
 }
 
 /// How long the Linux store waits for the session bus to accept it before
@@ -117,13 +124,13 @@ const SECRET_SERVICE_CONNECT_TIMEOUT: std::time::Duration = std::time::Duration:
 fn system_store() -> Result<Arc<CredentialStore>> {
     let seconds = SECRET_SERVICE_CONNECT_TIMEOUT.as_secs().to_string();
     let config = std::collections::HashMap::from([("connect-timeout", seconds.as_str())]);
-    Ok(dbus_secret_service_keyring_store::Store::new_with_configuration(&config)?)
+    Ok(Store::new_with_configuration(&config)?)
 }
 
 /// The login Keychain.
 #[cfg(target_os = "macos")]
 fn system_store() -> Result<Arc<CredentialStore>> {
-    Ok(apple_native_keyring_store::keychain::Store::new()?)
+    Ok(Store::new()?)
 }
 
 #[cfg(test)]

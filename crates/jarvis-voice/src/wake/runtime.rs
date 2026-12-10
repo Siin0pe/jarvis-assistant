@@ -14,6 +14,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
+use libloading::Library;
 use ort::environment::Environment;
 
 use super::ports::WakeError;
@@ -143,7 +144,7 @@ fn runtime_version(path: &Path) -> Result<String, String> {
 
     // SAFETY: `path` is absolute and chosen by `library_path`; the handle is
     // used only to read a string, and dropped before `ort` loads its own.
-    let library = unsafe { libloading::Library::new(path) }
+    let library = unsafe { Library::new(path) }
         .map_err(|error| format!("cannot load the library: {error}"))?;
     // SAFETY: the symbol is looked up by name; a library without it fails
     // here, before any call through it.

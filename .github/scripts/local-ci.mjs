@@ -32,6 +32,11 @@ export const STEPS = [
     cmd: ["node", ".github/scripts/check-module-cycles.mjs"],
     install: "cargo install cargo-modules@0.28.0 --locked",
   },
+  {
+    name: "crate responsibilities",
+    cmd: ["node", ".github/scripts/check-crate-responsibilities.mjs"],
+    install: "cargo install cargo-modules@0.28.0 --locked",
+  },
   { name: "file length", cmd: ["node", ".github/scripts/check-file-length.mjs"] },
   { name: "Tauri versions", cmd: ["node", ".github/scripts/check-tauri-versions.mjs"] },
   { name: "pre-releases", cmd: ["node", ".github/scripts/check-prereleases.mjs"] },

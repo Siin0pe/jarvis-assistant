@@ -91,6 +91,12 @@ jobs:
         # AGENTS.md, « Split by dependency too »: no cycle in any library or binary.
         run: node .github/scripts/check-module-cycles.mjs
 
+      - name: Check that each outside crate stays in the module that owns it
+        if: steps.changes.outputs.rust == 'true'
+        # AGENTS.md, « Edges hold the outside »: the map and its pending
+        # violations are in the script.
+        run: node .github/scripts/check-crate-responsibilities.mjs
+
       - name: Check that no Rust file passes 500 lines
         if: steps.changes.outputs.rust == 'true'
         # AGENTS.md, « Module layout »; exceptions and why in the script.

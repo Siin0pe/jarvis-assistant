@@ -10,6 +10,7 @@ use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+use dbus::blocking::Connection;
 use rustix::io::Errno;
 use rustix::process::{Resource, getpriority_process, getrlimit, setpriority_process};
 use rustix::thread::gettid;
@@ -66,7 +67,7 @@ const RTKIT_TIMEOUT: Duration = Duration::from_secs(25);
 /// Asks rtkit (`org.freedesktop.RealtimeKit1.MakeThreadHighPriority`) to
 /// give the calling thread the nice value `nice`.
 fn ask_rtkit(nice: i32) -> Result<(), dbus::Error> {
-    let bus = dbus::blocking::Connection::new_system()?;
+    let bus = Connection::new_system()?;
     let rtkit = bus.with_proxy(
         "org.freedesktop.RealtimeKit1",
         "/org/freedesktop/RealtimeKit1",
