@@ -8,9 +8,8 @@ use crate::ids::{PluginId, ToolCallId};
 use crate::verdict::Decision;
 
 /// A tool as the model sees it (from the plugin's MCP `tools/list`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[ts(export)]
 pub struct ToolSpec {
     /// Unique name, for example `docx.edit`.
     pub name: String,

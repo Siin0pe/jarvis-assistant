@@ -64,7 +64,7 @@ impl Levels {
 
     /// Whether levels are measured.
     #[must_use]
-    pub fn is_reported(&self) -> bool {
+    fn is_reported(&self) -> bool {
         self.inner.reported.load(Ordering::Relaxed)
     }
 

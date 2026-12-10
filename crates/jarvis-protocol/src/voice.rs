@@ -95,9 +95,8 @@ pub enum VoiceHealth {
 /// Sound levels for the orb's spectrum, the latest value only
 /// (`VoiceLink::levels`): levels are continuous, so a stalled reader never
 /// queues them up.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[ts(export)]
 pub struct VoiceLevels {
     /// Microphone, 0 to 100.
     pub input: u8,
@@ -110,9 +109,8 @@ pub struct VoiceLevels {
 /// The voice chain never changes the listening state by itself: the core
 /// owns every state and timer (8 s of silence, follow-up window) and calls
 /// `VoiceLink::set_listen_state`. The voice chain reports what it hears.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all_fields = "camelCase", deny_unknown_fields)]
-#[ts(export)]
 pub enum VoiceEvent {
     /// Voice activity started while listening: inside a listening window,
     /// the core hears the utterance's transcript however late it comes.

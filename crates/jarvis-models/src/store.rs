@@ -47,12 +47,6 @@ impl ModelsFolder {
         }
     }
 
-    /// The same, downloads waiting as long as `timeouts` says.
-    #[must_use]
-    pub fn with_timeouts(self, timeouts: Timeouts) -> Self {
-        Self { timeouts, ..self }
-    }
-
     /// The same, the disk's free space read through `free_space` instead of
     /// the system (a test with a full disk, JAR-253).
     #[must_use]

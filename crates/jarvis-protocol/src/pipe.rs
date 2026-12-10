@@ -6,14 +6,13 @@
 //! they happen.
 
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 use crate::PROTOCOL_VERSION;
 use crate::command::{Command, CommandError, CommandOutcome};
 use crate::event::EventEnvelope;
 
 /// One line on the named pipe.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 // Unknown fields are refused (ADR-0007 §6); every variant has fields, so
 // serde applies `deny_unknown_fields` to all of them.
 #[serde(
@@ -22,7 +21,6 @@ use crate::event::EventEnvelope;
     rename_all_fields = "camelCase",
     deny_unknown_fields
 )]
-#[ts(export)]
 pub enum PipeFrame {
     /// First frame, both directions.
     Hello {
@@ -51,9 +49,8 @@ pub enum PipeFrame {
 }
 
 /// First message on a named pipe connection, in both directions.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[ts(export)]
 pub struct Hello {
     /// [`PROTOCOL_VERSION`] of the sender.
     pub protocol_version: u32,
