@@ -91,6 +91,12 @@ jobs:
         # AGENTS.md, « Split by dependency too »: no cycle in any library or binary.
         run: node .github/scripts/check-module-cycles.mjs
 
+      - name: Check that each outside crate stays in the module that owns it
+        if: steps.changes.outputs.rust == 'true'
+        # AGENTS.md, « Edges hold the outside »: the map and its pending
+        # violations are in the script.
+        run: node .github/scripts/check-crate-responsibilities.mjs
+
       - name: Check that no Rust file passes 500 lines
         if: steps.changes.outputs.rust == 'true'
         # AGENTS.md, « Module layout »; exceptions and why in the script.
@@ -282,6 +288,10 @@ jobs:
         if: steps.changes.outputs.supplyChain == 'true'
         run: node --test .github/scripts/check-module-cycles.test.mjs
 
+      - name: Test the crate responsibilities checker
+        if: steps.changes.outputs.supplyChain == 'true'
+        run: node --test .github/scripts/check-crate-responsibilities.test.mjs
+
       - name: Test the generated bindings checker
         if: steps.changes.outputs.supplyChain == 'true'
         run: node --test .github/scripts/check-generated-bindings.test.mjs
@@ -424,6 +434,18 @@ jobs:
       - name: Run Clippy
         if: steps.changes.outputs.rustLinux == 'true'
         run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+
+      - name: Install cargo-modules
+        if: steps.changes.outputs.rustLinux == 'true'
+        # No prebuilt binary: built once, then kept with the cache (~/.cargo/bin).
+        run: cargo install cargo-modules@0.28.0 --locked
+
+      - name: Check that each outside crate stays in the module that owns it
+        if: steps.changes.outputs.rustLinux == 'true'
+        # AGENTS.md, « Edges hold the outside »: this job checks the Linux
+        # entries (`platforms: ["linux"]`) and their dead-entry rule; macOS is
+        # out of CI (ADR-0069, JAR-256).
+        run: node .github/scripts/check-crate-responsibilities.mjs
 
       - name: Install cargo-nextest
         if: steps.changes.outputs.rustLinux == 'true'
