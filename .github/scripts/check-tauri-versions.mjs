@@ -1,7 +1,17 @@
-import { execFileSync } from "node:child_process";
+// Checks that the Tauri versions line up (ADR-0011): the `tauri` crate and
+// `@tauri-apps/api` / `@tauri-apps/cli` share a major.minor, and each
+// `@tauri-apps/plugin-*` package has exactly its `tauri-plugin-*` crate's
+// version. `tauri-build` is left to Cargo, as ADR-0011 says.
+//
+// Every version must be a stable `X.Y.Z`: a pre-release here is refused,
+// whatever ADR-0008 would say elsewhere. The Cargo side comes from
+// `cargo metadata --locked`, the npm side from `package-lock.json`.
+
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+
+import { cargoMetadata } from "./cargo-metadata.mjs";
 
 const STABLE_VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
@@ -34,12 +44,12 @@ function minor(version) {
   return `${version.major}.${version.minor}`;
 }
 
-function checkMinorVersion(errors, cargoMetadata, packageLock, npmPackageName) {
-  const rust = cargoVersion(cargoMetadata, "tauri");
+function checkMinorVersion(errors, cargoMetadata, packageLock, cargoPackageName, npmPackageName) {
+  const rust = cargoVersion(cargoMetadata, cargoPackageName);
   const npm = npmVersion(packageLock, npmPackageName);
   if (minor(rust) !== minor(npm)) {
     errors.push(
-      `tauri ${rust.raw} and ${npmPackageName} ${npm.raw} must have the same minor version`,
+      `${cargoPackageName} ${rust.raw} and ${npmPackageName} ${npm.raw} must have the same minor version`,
     );
   }
 }
@@ -63,6 +73,15 @@ function checkPluginVersions(errors, cargoMetadata, packageLock) {
   return npmPluginNames;
 }
 
+/**
+ * Checks the Tauri versions of `cargoMetadata` and `packageLock`.
+ *
+ * @param {{ cargoMetadata: object, packageLock: object }} versions `cargo
+ * metadata`'s JSON and `package-lock.json`'s JSON.
+ * @returns {string[]} The npm packages checked, in report order.
+ * @throws {Error} When a version is missing or not a stable `X.Y.Z`, or when
+ * the versions do not line up.
+ */
 export function checkTauriVersions({ cargoMetadata, packageLock }) {
   if (!Array.isArray(cargoMetadata?.packages)) {
     throw new Error("cargo metadata: expected a packages array");
@@ -72,8 +91,8 @@ export function checkTauriVersions({ cargoMetadata, packageLock }) {
   }
 
   const errors = [];
-  checkMinorVersion(errors, cargoMetadata, packageLock, "@tauri-apps/api");
-  checkMinorVersion(errors, cargoMetadata, packageLock, "@tauri-apps/cli");
+  checkMinorVersion(errors, cargoMetadata, packageLock, "tauri", "@tauri-apps/api");
+  checkMinorVersion(errors, cargoMetadata, packageLock, "tauri", "@tauri-apps/cli");
   const plugins = checkPluginVersions(errors, cargoMetadata, packageLock);
 
   if (errors.length > 0) {
@@ -84,15 +103,10 @@ export function checkTauriVersions({ cargoMetadata, packageLock }) {
 }
 
 function main() {
-  const cargoMetadata = JSON.parse(
-    execFileSync("cargo", ["metadata", "--format-version", "1", "--locked"], {
-      encoding: "utf8",
-      maxBuffer: 64 * 1024 * 1024,
-    }),
-  );
+  const cargo = cargoMetadata({ locked: true });
   const packageLockPath = fileURLToPath(new URL("../../package-lock.json", import.meta.url));
   const packageLock = JSON.parse(readFileSync(packageLockPath, "utf8"));
-  const checked = checkTauriVersions({ cargoMetadata, packageLock });
+  const checked = checkTauriVersions({ cargoMetadata: cargo, packageLock });
   console.log(`Tauri versions aligned: ${checked.join(", ")}`);
 }
 

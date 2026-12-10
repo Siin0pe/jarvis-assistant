@@ -6,68 +6,10 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { crc32 } from "node:zlib";
 
 import { RELEASE, TRIPLE, fetchFiles, stage, withSidecar } from "./llama-server.mjs";
-
-/**
- * A zip archive of `entries` (name, content), stored without compression: a
- * reference archive for the extraction, built here so no test downloads
- * Microsoft's 83 MB one.
- */
-function zipOf(entries) {
-  const parts = [];
-  const directory = [];
-  let offset = 0;
-  for (const [name, content] of entries) {
-    const data = Buffer.from(content);
-    const nameBytes = Buffer.from(name);
-    const crc = crc32(data);
-    const local = Buffer.alloc(30);
-    local.writeUInt32LE(0x04034b50, 0);
-    local.writeUInt16LE(20, 4);
-    local.writeUInt16LE(0x0800, 6);
-    local.writeUInt16LE(0, 8);
-    local.writeUInt16LE(0, 10);
-    local.writeUInt16LE(0, 12);
-    local.writeUInt32LE(crc, 14);
-    local.writeUInt32LE(data.length, 18);
-    local.writeUInt32LE(data.length, 22);
-    local.writeUInt16LE(nameBytes.length, 26);
-    local.writeUInt16LE(0, 28);
-    parts.push(local, nameBytes, data);
-    const header = Buffer.alloc(46);
-    header.writeUInt32LE(0x02014b50, 0);
-    header.writeUInt16LE(20, 4);
-    header.writeUInt16LE(20, 6);
-    header.writeUInt16LE(0x0800, 8);
-    header.writeUInt16LE(0, 10);
-    header.writeUInt16LE(0, 12);
-    header.writeUInt16LE(0, 14);
-    header.writeUInt32LE(crc, 16);
-    header.writeUInt32LE(data.length, 20);
-    header.writeUInt32LE(data.length, 24);
-    header.writeUInt16LE(nameBytes.length, 28);
-    header.writeUInt16LE(0, 30);
-    header.writeUInt16LE(0, 32);
-    header.writeUInt16LE(0, 34);
-    header.writeUInt16LE(0, 36);
-    header.writeUInt32LE(0, 38);
-    header.writeUInt32LE(offset, 42);
-    directory.push(header, nameBytes);
-    offset += local.length + nameBytes.length + data.length;
-  }
-  const end = Buffer.alloc(22);
-  end.writeUInt32LE(0x06054b50, 0);
-  end.writeUInt16LE(0, 4);
-  end.writeUInt16LE(0, 6);
-  end.writeUInt16LE(entries.length, 8);
-  end.writeUInt16LE(entries.length, 10);
-  end.writeUInt32LE(Buffer.concat(directory).length, 12);
-  end.writeUInt32LE(offset, 16);
-  end.writeUInt16LE(0, 20);
-  return Buffer.concat([...parts, ...directory, end]);
-}
+import { archivesToFetch, stagingPlan } from "./llama-server/plan.mjs";
+import { zipOf } from "./support/zip.mjs";
 
 /** Serves each archive of `bodies` at its own path, and counts the requests. */
 async function serve(bodies) {
@@ -269,4 +211,29 @@ test("the release's configuration keeps what it had and gains the sidecar", () =
     },
     plugins: { updater: { pubkey: "key" } },
   });
+});
+
+test("only an archive with a missing file is downloaded", () => {
+  const archives = [{ entries: ["a", "b"] }, { entries: ["c"] }];
+  assert.deepEqual(
+    archivesToFetch(archives, new Set(["a", "b"])).map((archive) => archive.entries[0]),
+    ["c"],
+  );
+  assert.deepEqual(
+    archivesToFetch(archives, new Set(["a"])).map((archive) => archive.entries[0]),
+    ["a", "c"],
+  );
+  assert.deepEqual(archivesToFetch([], new Set()), []);
+});
+
+test("the staging plan renames the license, skips the launcher and names the notice", () => {
+  const plan = stagingPlan(["llama-server.exe", "ggml.dll", "LICENSE-LLVM-OpenMP"], RELEASE);
+  assert.deepEqual(plan.externalBin, ["binaries/llama-server"]);
+  assert.deepEqual(plan.copies, [
+    { source: "ggml.dll", destination: "ggml.dll" },
+    { source: "LICENSE-LLVM-OpenMP", destination: RELEASE.licenseName },
+  ]);
+  assert.equal(plan.resources[`resources/llama-server/${RELEASE.licenseName}`], RELEASE.licenseName);
+  assert.equal(plan.resources[RELEASE.notice], RELEASE.noticeName);
+  assert.equal(plan.resources["resources/llama-server/llama-server.exe"], undefined);
 });

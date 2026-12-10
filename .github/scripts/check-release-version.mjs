@@ -1,3 +1,10 @@
+// Checks the app version at the source: `[workspace.package] version` in
+// `Cargo.toml`, `X.Y.Z` or `X.Y.Z-beta.N` (JAR-254), and no second `version`
+// in `tauri.conf.json` (two numbers would drift). With a tag, the tag must be
+// that version exactly, and a tag the beta channel cannot carry is refused.
+//
+// The CI runs it without a tag on every change; the release workflow runs it
+// with the pushed tag before it builds anything (release.yml).
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -65,9 +72,10 @@ function main(args, root) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    main(process.argv.slice(2), resolve(fileURLToPath(import.meta.url), "../../.."));
+    // The repository root, two folders above `.github/scripts/`.
+    main(process.argv.slice(2), fileURLToPath(new URL("../../", import.meta.url)));
   } catch (error) {
-    console.error(error.message);
+    console.error(error instanceof Error ? error.message : error);
     process.exit(1);
   }
 }

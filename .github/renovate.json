@@ -31,13 +31,13 @@
       "allowedVersions": "<7"
     },
     {
-      "description": "parking_lot 0.13 needs Rust 1.95, above the 1.92 MSRV: raising the MSRV is a deliberate change (ADR-0008, ADR-0019).",
+      "description": "parking_lot 0.13 needs Rust 1.95, above the 1.94 MSRV: raising the MSRV is a deliberate change (ADR-0008, ADR-0019).",
       "matchManagers": ["cargo"],
       "matchPackageNames": ["parking_lot"],
       "allowedVersions": "<0.13"
     },
     {
-      "description": "sysinfo 0.39 and later need Rust 1.95, above the 1.92 MSRV (JAR-74).",
+      "description": "sysinfo 0.39 and later need Rust 1.95, above the 1.94 MSRV (JAR-74).",
       "matchManagers": ["cargo"],
       "matchPackageNames": ["sysinfo"],
       "allowedVersions": "<0.39"

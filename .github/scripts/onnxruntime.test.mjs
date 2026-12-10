@@ -6,68 +6,10 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { crc32 } from "node:zlib";
 
 import { RELEASE, fetchFiles } from "./onnxruntime.mjs";
-
-/**
- * A zip archive of `entries` (name, content), stored without compression: a
- * reference archive for the extraction, built here so no test downloads
- * Microsoft's 83 MB one.
- */
-function archive(entries) {
-  const parts = [];
-  const directory = [];
-  let offset = 0;
-  for (const [name, content] of entries) {
-    const data = Buffer.from(content);
-    const nameBytes = Buffer.from(name);
-    const crc = crc32(data);
-    const local = Buffer.alloc(30);
-    local.writeUInt32LE(0x04034b50, 0);
-    local.writeUInt16LE(20, 4);
-    local.writeUInt16LE(0x0800, 6);
-    local.writeUInt16LE(0, 8);
-    local.writeUInt16LE(0, 10);
-    local.writeUInt16LE(0, 12);
-    local.writeUInt32LE(crc, 14);
-    local.writeUInt32LE(data.length, 18);
-    local.writeUInt32LE(data.length, 22);
-    local.writeUInt16LE(nameBytes.length, 26);
-    local.writeUInt16LE(0, 28);
-    parts.push(local, nameBytes, data);
-    const header = Buffer.alloc(46);
-    header.writeUInt32LE(0x02014b50, 0);
-    header.writeUInt16LE(20, 4);
-    header.writeUInt16LE(20, 6);
-    header.writeUInt16LE(0x0800, 8);
-    header.writeUInt16LE(0, 10);
-    header.writeUInt16LE(0, 12);
-    header.writeUInt16LE(0, 14);
-    header.writeUInt32LE(crc, 16);
-    header.writeUInt32LE(data.length, 20);
-    header.writeUInt32LE(data.length, 24);
-    header.writeUInt16LE(nameBytes.length, 28);
-    header.writeUInt16LE(0, 30);
-    header.writeUInt16LE(0, 32);
-    header.writeUInt16LE(0, 34);
-    header.writeUInt16LE(0, 36);
-    header.writeUInt32LE(0, 38);
-    header.writeUInt32LE(offset, 42);
-    directory.push(header, nameBytes);
-    offset += local.length + nameBytes.length + data.length;
-  }
-  const end = Buffer.alloc(22);
-  end.writeUInt32LE(0x06054b50, 0);
-  end.writeUInt16LE(0, 4);
-  end.writeUInt16LE(0, 6);
-  end.writeUInt16LE(entries.length, 8);
-  end.writeUInt16LE(entries.length, 10);
-  end.writeUInt32LE(Buffer.concat(directory).length, 12);
-  end.writeUInt32LE(offset, 16);
-  end.writeUInt16LE(0, 20);
-  return Buffer.concat([...parts, ...directory, end]);
-}
+import { missingFiles } from "./onnxruntime/plan.mjs";
+import { zipOf } from "./support/zip.mjs";
 
 /** Serves `body` once per request and counts the requests it gets. */
 async function serve(body) {
@@ -139,7 +81,7 @@ test("the installer ships the DLL with its license and third-party notices", asy
 });
 
 test("extracts every file of the archive and checks it, once", async () => {
-  const body = archive(RELEASE.files.map((file) => [file.entry, CONTENTS[file.name]]));
+  const body = zipOf(RELEASE.files.map((file) => [file.entry, CONTENTS[file.name]]));
   const server = await serve(body);
   const folder = await mkdtemp(join(tmpdir(), "jarvis-ort-"));
   try {
@@ -160,8 +102,29 @@ test("extracts every file of the archive and checks it, once", async () => {
   }
 });
 
+test("a file is missing unless its digest is the release's", () => {
+  const files = [
+    { name: "a.dll", sha256: "11" },
+    { name: "b.dll", sha256: "22" },
+    { name: "c.txt", sha256: "33" },
+  ];
+  // `a` is there and right, `b` is there with another digest, `c` is absent.
+  const digests = new Map([
+    ["a.dll", "11"],
+    ["b.dll", "00"],
+  ]);
+  assert.deepEqual(
+    missingFiles(files, digests).map((file) => file.name),
+    ["b.dll", "c.txt"],
+  );
+  assert.deepEqual(
+    missingFiles(files, new Map(files.map((file) => [file.name, file.sha256]))),
+    [],
+  );
+});
+
 test("refuses a file whose digest is not the archive's", async () => {
-  const body = archive(RELEASE.files.map((file) => [file.entry, CONTENTS[file.name]]));
+  const body = zipOf(RELEASE.files.map((file) => [file.entry, CONTENTS[file.name]]));
   const server = await serve(body);
   const folder = await mkdtemp(join(tmpdir(), "jarvis-ort-"));
   try {
@@ -176,7 +139,7 @@ test("refuses a file whose digest is not the archive's", async () => {
 });
 
 test("refuses an archive whose digest is not the release's", async () => {
-  const body = archive(RELEASE.files.map((file) => [file.entry, CONTENTS[file.name]]));
+  const body = zipOf(RELEASE.files.map((file) => [file.entry, CONTENTS[file.name]]));
   const server = await serve(body);
   const folder = await mkdtemp(join(tmpdir(), "jarvis-ort-"));
   try {
@@ -192,7 +155,7 @@ test("refuses an archive whose digest is not the release's", async () => {
 });
 
 test("replaces a cached file whose digest is wrong", async () => {
-  const body = archive(RELEASE.files.map((file) => [file.entry, CONTENTS[file.name]]));
+  const body = zipOf(RELEASE.files.map((file) => [file.entry, CONTENTS[file.name]]));
   const server = await serve(body);
   const folder = await mkdtemp(join(tmpdir(), "jarvis-ort-"));
   try {

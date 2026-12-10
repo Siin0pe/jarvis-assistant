@@ -300,6 +300,14 @@ jobs:
         if: steps.changes.outputs.supplyChain == 'true'
         run: node --test .github/scripts/check-file-length.test.mjs
 
+      - name: Test the shared download and archive helpers
+        if: steps.changes.outputs.supplyChain == 'true'
+        run: node --test .github/scripts/download.test.mjs
+
+      - name: Test the hook installer
+        if: steps.changes.outputs.supplyChain == 'true'
+        run: node --test .github/scripts/install-hooks.test.mjs
+
       - name: Check Tauri versions
         if: steps.changes.outputs.supplyChain == 'true'
         run: node .github/scripts/check-tauri-versions.mjs

@@ -8,11 +8,12 @@
 // its entry here goes. The workspace's own packages are not dependencies:
 // their version is the app's, `X.Y.Z-beta.N` on the beta channel (JAR-254),
 // and this check leaves them alone.
-import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-/** The pre-releases ADR-0040 allows, by crate name. */
+import { cargoMetadata } from "./cargo-metadata.mjs";
+
+/** The pre-releases ADR-0040 and ADR-0042 allow, by crate name. */
 export const ALLOWED = new Map([
   ["ort", "2.0.0-rc.15"],
   ["ort-sys", "2.0.0-rc.15"],
@@ -48,12 +49,7 @@ export function unusedExceptions(packages) {
 }
 
 function main() {
-  const metadata = JSON.parse(
-    execFileSync("cargo", ["metadata", "--format-version", "1", "--locked"], {
-      encoding: "utf8",
-      maxBuffer: 64 * 1024 * 1024,
-    }),
-  );
+  const metadata = cargoMetadata({ locked: true });
   const unused = unusedExceptions(metadata.packages);
   if (unused.length > 0) {
     throw new Error(
