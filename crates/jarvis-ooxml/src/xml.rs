@@ -213,6 +213,9 @@ pub fn parse(bytes: &[u8]) -> Result<Document, XmlError> {
                 open.push(element(&start)?);
             }
             Event::Empty(start) => {
+                if open.len() >= MAX_DEPTH {
+                    return Err(XmlError::TooDeep);
+                }
                 let element = element(&start)?;
                 push_node(&mut open, &mut nodes, Node::Element(element));
             }
@@ -332,7 +335,7 @@ fn decode_reference(reference: &BytesRef<'_>) -> Result<String, XmlError> {
 }
 
 /// Whether XML 1.0 lets a character sit in a document, its `Char` production
-/// (§2.2): tab, line feed, carriage return, and the two allowed ranges,
+/// (§2.2): tab, line feed, carriage return, and the three allowed ranges,
 /// surrogates and `U+FFFE` / `U+FFFF` excluded.
 #[must_use]
 pub(crate) fn is_xml_char(character: char) -> bool {
@@ -430,7 +433,14 @@ mod tests {
 
     #[test]
     fn a_part_at_the_limit_is_read() {
-        let source = format!("{}{}", "<a>".repeat(MAX_DEPTH), "</a>".repeat(MAX_DEPTH));
+        // 127 elements, an empty child and one more element at depth 128.
+        let source = format!(
+            "{}{}<a>{}{}",
+            "<a>".repeat(MAX_DEPTH - 1),
+            "<b/>",
+            "</a>",
+            "</a>".repeat(MAX_DEPTH - 1)
+        );
         let document = parse(source.as_bytes()).expect("a part at the limit is read");
         assert_eq!(document.root().expect("a root").name, "a");
     }
@@ -438,11 +448,21 @@ mod tests {
     #[test]
     fn a_part_nested_past_the_limit_is_refused() {
         // Without the bound, the tree is built and its recursive walk or
-        // drop can overflow the stack on a part of 64 MiB.
+        // drop can overflow the stack on a part of 64 MiB. An empty element
+        // counts like an opening one: both would sit past the limit.
         let depth = MAX_DEPTH + 1;
-        let source = format!("{}{}", "<a>".repeat(depth), "</a>".repeat(depth));
-        let error = parse(source.as_bytes()).expect_err("past the limit");
-        assert!(matches!(&error, XmlError::TooDeep), "{error:?}");
+        for source in [
+            format!("{}{}", "<a>".repeat(depth), "</a>".repeat(depth)),
+            format!(
+                "{}{}{}",
+                "<a>".repeat(MAX_DEPTH),
+                "<b/>",
+                "</a>".repeat(MAX_DEPTH)
+            ),
+        ] {
+            let error = parse(source.as_bytes()).expect_err("past the limit");
+            assert!(matches!(&error, XmlError::TooDeep), "{error:?}");
+        }
     }
 
     #[test]

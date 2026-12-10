@@ -114,10 +114,11 @@ where
     }
 
     /// Keeps an event read while waiting for a reply. Past the bus's bound
-    /// the oldest is dropped and the drop is remembered: its `seq` gap then
-    /// makes the client read the state again, as a lag of the bus would,
-    /// even when no event had been delivered before it (a gap alone is not
-    /// seen then).
+    /// the oldest is dropped and the drop is remembered: the next event
+    /// makes the client read the state again, as a lag of the bus would. A
+    /// `seq` gap is another path to that reload, when the caller had already
+    /// seen an earlier event; a drop before the first delivery leaves no gap
+    /// to observe, hence the flag.
     fn keep(&mut self, envelope: EventEnvelope) {
         if self.pending.len() == PENDING_EVENTS {
             drop(self.pending.pop_front());
