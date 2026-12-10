@@ -47,11 +47,18 @@
         <li class="row">
           <div class="head">
             <span class="action">{texts.keys.actions[row.action]}</span>
-            <span class="keys"
-              >{#each row.labels as label, index (index)}{#if index > 0}<span class="plus" aria-hidden="true"
-                  >+</span
-                >{/if}<Kbd>{label}</Kbd>{/each}</span
-            >
+            <span class="keys">
+              <!-- One readable line for a screen reader; the drawn keys, read
+                   apart, would run together as « CtrlShiftQ ». -->
+              <span class="visually-hidden"
+                >{texts.listening.keys(row.labels.join(" + "))}</span
+              >
+              <span class="kbds" aria-hidden="true"
+                >{#each row.labels as label, index (index)}{#if index > 0}<span class="plus">+</span>{/if}<Kbd
+                    >{label}</Kbd
+                  >{/each}</span
+              >
+            </span>
           </div>
           {#if row.state !== "active"}
             <p class="note problem">{texts.listening.state[row.state]}</p>
@@ -119,7 +126,7 @@
     color: var(--color-text-soft);
   }
 
-  .keys {
+  .kbds {
     display: inline-flex;
     align-items: baseline;
     gap: var(--space-4);

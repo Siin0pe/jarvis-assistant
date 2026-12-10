@@ -69,16 +69,22 @@ describe("the journey's steps", () => {
     expect(mayGoNext(journey("ready"), install("ready", [item("language", { state: "ready" })]))).toBe(false);
   });
 
-  it("offers « Terminer » on the last step only, once the models are ready", () => {
+  it("offers « Terminer » on the last step once the models are ready, and at every step of a relaunch", () => {
     const ready = install("ready", [item("language", { state: "ready" })]);
     const running = install("running", [item("language", { state: "downloading" })]);
 
     expect(mayFinish(journey("ready"), ready)).toBe(true);
     expect(mayFinish(journey("ready"), running)).toBe(false);
     expect(mayFinish(journey("ready"), null)).toBe(false);
+    // A first run ends only from its last step.
+    expect(mayFinish(journey("welcome"), ready)).toBe(false);
     expect(mayFinish(journey("voice"), ready)).toBe(false);
-    // A relaunch ends whatever the download says: its models are installed.
-    expect(mayFinish({ ...journey("ready"), relaunched: true }, running)).toBe(true);
+    // A relaunch ends from any step, whatever the download says: its models
+    // are installed (ADR-0072 point 6).
+    for (const step of ["welcome", "model", "download"] as const) {
+      expect(mayFinish({ ...journey(step), relaunched: true }, running), step).toBe(true);
+      expect(mayFinish({ ...journey(step), relaunched: true }, null), step).toBe(true);
+    }
   });
 });
 

@@ -322,16 +322,23 @@ describe("MainWindow outside the demo", () => {
       event: {
         type: "shortcuts.state",
         shortcuts: [
-          { action: "wake", keys: "Control+Alt+KeyJ", state: "active" },
-          { action: "pause", keys: "Control+Alt+KeyP", state: "active" },
-          { action: "stop", keys: "Control+Alt+KeyS", state: "active" },
+          { action: "wake", keys: "Control+Shift+KeyQ", state: "active" },
+          { action: "pause", keys: "Alt+Shift+Digit7", state: "active" },
+          { action: "stop", keys: "Control+Shift+KeyK", state: "active" },
         ],
       },
     });
     flushSync();
 
-    const rows = [...root.querySelectorAll(".shortcuts .row")].map((one) => one.textContent?.replace(/\s+/g, " ").trim());
-    expect(rows).toEqual(["M'appeler Ctrl+Alt+J", "Me mettre en pause Ctrl+Alt+P", "M'arrêter Ctrl+Alt+S"]);
+    const rows = [...root.querySelectorAll(".shortcuts .row")].map((row) => ({
+      action: row.querySelector(".action")?.textContent,
+      spoken: row.querySelector(".visually-hidden")?.textContent,
+    }));
+    expect(rows).toEqual([
+      { action: "M'appeler", spoken: "Raccourci : Ctrl + Maj + Q" },
+      { action: "Me mettre en pause", spoken: "Raccourci : Alt + Maj + 7" },
+      { action: "M'arrêter", spoken: "Raccourci : Ctrl + Maj + K" },
+    ]);
     expect(root.textContent).toContain("Jarvis, quelle heure est-il ?");
   });
 

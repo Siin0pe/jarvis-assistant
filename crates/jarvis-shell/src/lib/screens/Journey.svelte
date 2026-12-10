@@ -281,6 +281,12 @@
       <Button onclick={previous} disabled={before === null} aria-disabled={pending !== null}>
         {texts.journey.previous}
       </Button>
+      {#if canFinish && after !== null}
+        <!-- A relaunched journey ends from any step (ADR-0072 point 6). -->
+        <Button onclick={finish} aria-disabled={pending !== null}>
+          {texts.journey.finish}
+        </Button>
+      {/if}
       {#if after === null}
         <Button
           variant="primary"

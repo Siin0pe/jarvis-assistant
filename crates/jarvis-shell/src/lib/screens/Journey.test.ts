@@ -589,6 +589,26 @@ describe("the journey's frame", () => {
     expect(button(relaunched, "Terminer").disabled).toBe(false);
   });
 
+  it("offers « Terminer » beside « Suivant » at every step of a relaunched journey", async () => {
+    const { sent, send } = sink();
+    const root = render(Journey, { journey: journey("welcome", true, true), send });
+
+    // Not on the last step: both ways out are offered, « Suivant » first
+    // in the row and « Terminer » ending the journey from here.
+    expect(button(root, "Suivant")).not.toBeNull();
+    button(root, "Terminer").click();
+    await settled();
+
+    expect(sent).toEqual([{ type: "onboarding.finish" }]);
+  });
+
+  it("offers no « Terminer » before the last step of a first run", () => {
+    const root = render(Journey, { journey: journey("welcome"), install: downloading() });
+
+    expect(button(root, "Suivant")).not.toBeNull();
+    expect(() => button(root, "Terminer")).toThrow("nothing says Terminer");
+  });
+
   it("marks a move in flight, and sends no second one", async () => {
     const sent: Command[] = [];
     let release: (outcome: CommandOutcome) => void = () => {};
@@ -666,9 +686,9 @@ describe("the journey's frame", () => {
   it("shows the user's own shortcuts on the ready step, never a key written here", () => {
     // Keys nobody but this user has: the step reads what the core reports.
     const shortcuts: ShortcutStatus[] = [
-      { action: "wake", keys: "Control+Alt+KeyJ", state: "active" },
-      { action: "pause", keys: "Control+Alt+KeyP", state: "active" },
-      { action: "stop", keys: "Control+Alt+KeyS", state: "active" },
+      { action: "wake", keys: "Control+Shift+KeyQ", state: "active" },
+      { action: "pause", keys: "Alt+Shift+Digit7", state: "active" },
+      { action: "stop", keys: "Control+Shift+KeyK", state: "active" },
     ];
     const root = render(Journey, {
       journey: journey("ready"),
@@ -676,8 +696,20 @@ describe("the journey's frame", () => {
       shortcuts,
     });
 
-    const rows = [...root.querySelectorAll(".shortcuts .row")].map((one) => one.textContent?.replace(/\s+/g, " ").trim());
-    expect(rows).toEqual(["M'appeler Ctrl+Alt+J", "Me mettre en pause Ctrl+Alt+P", "M'arrêter Ctrl+Alt+S"]);
+    const rows = [...root.querySelectorAll(".shortcuts .row")].map((row) => ({
+      action: row.querySelector(".action")?.textContent,
+      keys: [...row.querySelectorAll(".kbds kbd")].map((key) => key.textContent),
+      spoken: row.querySelector(".visually-hidden")?.textContent,
+    }));
+    expect(rows).toEqual([
+      { action: "M'appeler", keys: ["Ctrl", "Maj", "Q"], spoken: "Raccourci : Ctrl + Maj + Q" },
+      { action: "Me mettre en pause", keys: ["Alt", "Maj", "7"], spoken: "Raccourci : Alt + Maj + 7" },
+      { action: "M'arrêter", keys: ["Ctrl", "Maj", "K"], spoken: "Raccourci : Ctrl + Maj + K" },
+    ]);
+    // The visible keys are decoration for a screen reader: it hears the
+    // joined line above, never « CtrlShiftQ » run together.
+    const visible = [...root.querySelectorAll(".shortcuts .kbds")];
+    expect(visible.every((keys) => keys.getAttribute("aria-hidden") === "true")).toBe(true);
     expect(root.textContent).not.toContain("Espace");
   });
 
@@ -700,6 +732,8 @@ describe("the journey's frame", () => {
 
     expect(root.textContent).toContain(texts.journey.ready.exampleLabel);
     expect(root.textContent).toContain(texts.journey.ready.example);
+    // No shortcut at all: the step says so instead of an empty list.
+    expect(root.textContent).toContain(texts.journey.ready.none);
   });
 
   it("says the wake word was not tried once the microphone step was passed", () => {
