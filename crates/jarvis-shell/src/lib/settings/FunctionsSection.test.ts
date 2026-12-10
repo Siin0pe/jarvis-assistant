@@ -199,6 +199,8 @@ describe("FunctionsSection", () => {
           open: true,
           relaunched: true,
           machine: null,
+          models: [],
+          profileChosen: false,
         },
       },
     });
