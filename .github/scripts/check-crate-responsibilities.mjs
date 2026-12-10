@@ -28,6 +28,10 @@
 // `jarvis-process` use left no edge), and `windows-sys` was not resolved in a
 // Windows-target analysis either, so neither is in the map.
 //
+// Linux and Windows run this check in CI (`rust-linux` and `rust`); macOS is
+// out of CI (ADR-0069, JAR-256), so an entry that names macOS is checked only
+// when someone runs the script there.
+//
 // The other tools were read before writing this script, and none answered:
 // - clippy's `disallowed_types` and `disallowed_methods` are configured by a
 //   type or method path and apply to the whole crate, with no module
@@ -458,38 +462,38 @@ export const RESPONSIBILITIES = [
  * Uses that break the map today, each with its reason and the refactor ticket
  * that removes it. The check tolerates exactly the module it names and fails
  * once that use is gone, so the entry goes with the refactor (ADR-0041).
- * Listed in the pull request that adds this check (JAR-272).
+ * Listed on JAR-272 and in the pull request that adds this check.
  */
 export const PENDING = [
   {
     pkg: "jarvis-storage",
     crate: "rusqlite",
     module: "jarvis_storage::error",
-    reason: "JAR-272: `StorageError::Sqlite` wraps the adapter's error, left to jarvis-storage's refactor ticket",
+    reason: "JAR-282 (Refactor · jarvis-storage): `StorageError::Sqlite` wraps the adapter's error",
   },
   {
     pkg: "jarvis-storage",
     crate: "rusqlite_migration",
     module: "jarvis_storage::error",
-    reason: "JAR-272: `StorageError::Migration` wraps the adapter's error, left to jarvis-storage's refactor ticket",
+    reason: "JAR-282 (Refactor · jarvis-storage): `StorageError::Migration` wraps the adapter's error",
   },
   {
     pkg: "jarvis-storage",
     crate: "keyring_core",
     module: "jarvis_storage::error",
-    reason: "JAR-272: `StorageError::Secret` wraps the store's error, left to jarvis-storage's refactor ticket",
+    reason: "JAR-282 (Refactor · jarvis-storage): `StorageError::Secret` wraps the store's error",
   },
   {
     pkg: "jarvis-storage",
     crate: "tracing_subscriber",
     module: "jarvis_storage::error",
-    reason: "JAR-272: `StorageError::Logger` wraps the subscriber's error, left to jarvis-storage's refactor ticket",
+    reason: "JAR-282 (Refactor · jarvis-storage): `StorageError::Logger` wraps the subscriber's error",
   },
   {
     pkg: "jarvis-models",
     crate: "reqwest",
     module: "jarvis_models::error",
-    reason: "JAR-272: `ModelsError` wraps the HTTP client's error, left to jarvis-models' refactor ticket",
+    reason: "JAR-281 (Refactor · jarvis-model, jarvis-models and jarvis-process): `ModelsError` wraps the HTTP client's error",
   },
 ];
 
