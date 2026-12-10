@@ -147,9 +147,9 @@ impl Database {
     ///
     /// # Errors
     ///
-    /// [`StorageError::Sqlite`](crate::StorageError::Sqlite) when the file
+    /// [`StorageError::Sqlite`] when the file
     /// cannot be opened, and
-    /// [`StorageError::Migration`](crate::StorageError::Migration) when the
+    /// [`StorageError::Migration`] when the
     /// schema cannot be updated.
     pub fn open(path: &Path) -> Result<Self> {
         let conn = Connection::open(path).db()?;

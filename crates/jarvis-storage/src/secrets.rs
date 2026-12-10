@@ -74,7 +74,7 @@ impl Secrets {
     ///
     /// # Errors
     ///
-    /// [`StorageError::Secret`](crate::StorageError::Secret) when the store
+    /// [`StorageError::Secret`] when the store
     /// cannot be opened, for example when no Secret Service runs.
     pub fn system() -> Result<Self> {
         Ok(Self::new(system_store()?))
@@ -84,7 +84,7 @@ impl Secrets {
     ///
     /// # Errors
     ///
-    /// [`StorageError::Secret`](crate::StorageError::Secret) when the store
+    /// [`StorageError::Secret`] when the store
     /// refuses it.
     pub fn set(&self, key: &str, value: &str) -> Result<()> {
         self.entry(key)?.set_password(value).secret()
@@ -94,7 +94,7 @@ impl Secrets {
     ///
     /// # Errors
     ///
-    /// [`StorageError::Secret`](crate::StorageError::Secret) when the store
+    /// [`StorageError::Secret`] when the store
     /// fails for another reason than a missing entry.
     pub fn get(&self, key: &str) -> Result<Option<String>> {
         match self.entry(key)?.get_password() {
@@ -108,7 +108,7 @@ impl Secrets {
     ///
     /// # Errors
     ///
-    /// [`StorageError::Secret`](crate::StorageError::Secret) when the store
+    /// [`StorageError::Secret`] when the store
     /// fails for another reason than a missing entry.
     pub fn delete(&self, key: &str) -> Result<bool> {
         match self.entry(key)?.delete_credential() {

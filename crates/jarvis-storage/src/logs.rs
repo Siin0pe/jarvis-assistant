@@ -68,9 +68,9 @@ pub struct LogGuard {
 ///
 /// # Errors
 ///
-/// [`StorageError::LogLevel`](crate::StorageError::LogLevel) when [`LEVEL_ENV`] cannot be read,
-/// [`StorageError::Io`](crate::StorageError::Io) when the folder or the file cannot be created or
-/// opened, [`StorageError::Logger`](crate::StorageError::Logger) when a logger is already installed.
+/// [`StorageError::LogLevel`] when [`LEVEL_ENV`] cannot be read,
+/// [`StorageError::Io`] when the folder or the file cannot be created or
+/// opened, [`StorageError::Logger`] when a logger is already installed.
 pub fn init(files: &LogFiles) -> Result<LogGuard> {
     let filter = filter_from_env()?;
     let (subscriber, guard) = subscriber(files, filter)?;
