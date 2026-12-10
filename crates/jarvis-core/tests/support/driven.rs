@@ -1,0 +1,76 @@
+//! An engine the test drives: each turn streams what the test sends, and
+//! ends `Interrupted` as soon as it is cancelled (the `Engine` contract).
+
+use async_trait::async_trait;
+use futures::stream::{self, BoxStream, StreamExt};
+use jarvis_protocol::{
+    Engine, EngineError, EngineEvent, PluginEngineSpec, PluginId, PluginNoticeMessage, TurnContext,
+    TurnStatus,
+};
+use parking_lot::Mutex;
+use tokio::sync::mpsc;
+use tokio_util::sync::CancellationToken;
+
+/// An engine the test drives: each turn streams what the test sends, and
+/// ends with `Done { Interrupted }` as soon as it is cancelled (the
+/// `Engine` contract).
+#[derive(Default)]
+pub(crate) struct DrivenEngine {
+    turn: Mutex<Option<mpsc::UnboundedSender<EngineEvent>>>,
+}
+
+impl DrivenEngine {
+    /// Sends `event` to the running turn.
+    pub(crate) fn send(&self, event: EngineEvent) {
+        let turn = self.turn.lock();
+        turn.as_ref().expect("no turn").send(event).unwrap();
+    }
+}
+
+#[async_trait]
+impl Engine for DrivenEngine {
+    fn run_turn(
+        &self,
+        _context: TurnContext,
+        cancel: CancellationToken,
+    ) -> BoxStream<'static, EngineEvent> {
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "a test fake: the test sends a few events of one turn"
+        )]
+        let (sender, receiver) = mpsc::unbounded_channel();
+        *self.turn.lock() = Some(sender);
+        stream::unfold(Some((receiver, cancel)), |state| async move {
+            let (mut receiver, cancel) = state?;
+            tokio::select! {
+                biased;
+                () = cancel.cancelled() => Some((done(TurnStatus::Interrupted), None)),
+                event = receiver.recv() => {
+                    let event = event?;
+                    let last = matches!(event, EngineEvent::Done { .. });
+                    Some((event, (!last).then_some((receiver, cancel))))
+                }
+            }
+        })
+        .boxed()
+    }
+
+    async fn register(&self, _plugin: PluginEngineSpec) -> Result<(), EngineError> {
+        Ok(())
+    }
+
+    async fn unregister(&self, _plugin_id: &PluginId) {}
+
+    fn take_notices(&self) -> Option<mpsc::Receiver<(PluginId, PluginNoticeMessage)>> {
+        None
+    }
+}
+
+/// The engine's last event, with `status`.
+pub(crate) fn done(status: TurnStatus) -> EngineEvent {
+    EngineEvent::Done {
+        status,
+        error: None,
+        usage: None,
+    }
+}

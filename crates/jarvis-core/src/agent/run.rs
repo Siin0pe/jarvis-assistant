@@ -1,53 +1,35 @@
 //! One turn of the agent loop (spec §6.2): ask the model, run the tool calls
 //! it asks for, give it the results, until it answers.
 
-use std::collections::HashMap;
-use std::sync::Arc;
 use std::time::Duration;
 
 use jarvis_protocol::{
-    CORE_PLUGIN, CORE_TOOLS, ChatEvent, ChatFinish, ChatMessage, ChatModel, ChatRequest,
-    EngineEvent, FinishReason, Lang, PluginId, TokenUsage, ToolCall, ToolContent, ToolResult,
-    ToolSpec, Turn, TurnContext, TurnId, TurnStatus,
+    CORE_PLUGIN, ChatEvent, ChatFinish, ChatMessage, ChatRequest, EngineEvent, FinishReason, Lang,
+    TokenUsage, ToolCall, ToolContent, ToolResult, Turn, TurnContext, TurnId, TurnStatus,
 };
-use parking_lot::RwLock;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use super::calls::{CallReader, error_result, refused_result, result_text, text_result};
-use super::ports::{PlanFacts, PlanGate, RegisteredTool, Reviewed, ToolExecutor, Verdict};
+use super::ports::{PlanFacts, Reviewed, Verdict};
 use super::prompt;
-use super::skills::{self, LOAD_SKILL, Skills, load_skill_schema};
-use crate::memory::Memory;
-use crate::memory_tool::{self, MemoryLink};
-use crate::plugins_tool::{self, PluginLink};
-use crate::settings_tool::{self, SettingsLink};
+use super::skills::{self, LOAD_SKILL};
+use crate::memory_tool;
+use crate::plugins_tool;
+use crate::settings_tool;
 use crate::ui_show::{self, UI_SHOW};
+
+mod parts;
+mod tools;
+
+pub(crate) use parts::Parts;
+use tools::offered_tools;
 
 /// Tool steps per turn before the model must wrap up (spec §6.2).
 pub(crate) const MAX_STEPS: usize = 12;
 
 /// Longest wait for one tool call (spec §6.2).
 pub(crate) const TOOL_TIMEOUT: Duration = Duration::from_secs(30);
-
-/// What a turn needs.
-#[derive(Clone)]
-pub(crate) struct Parts {
-    pub(crate) model: Arc<dyn ChatModel>,
-    pub(crate) tools: Arc<dyn ToolExecutor>,
-    pub(crate) gate: Arc<dyn PlanGate>,
-    pub(crate) skills: Arc<RwLock<Skills>>,
-    /// Recalls what earlier conversations asked (EF-29); `None` without a
-    /// memory.
-    pub(crate) memory: Option<Arc<Memory>>,
-    /// What answers `settings.get` and `settings.set` (JAR-192); the tools
-    /// are not offered until it is bound.
-    pub(crate) settings: SettingsLink,
-    /// What answers `memory.remember` (JAR-177); the tool is not offered
-    /// until it is bound.
-    pub(crate) memory_tool: MemoryLink,
-    pub(crate) plugins_tool: PluginLink,
-}
 
 /// Why a turn stopped before its answer.
 enum Stop {
@@ -414,72 +396,6 @@ async fn execute(
             &format!("the tool did not answer within {} s", TOOL_TIMEOUT.as_secs()),
         )),
     }
-}
-
-/// A set of the core's tools offered only when something answers them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum CoreTool {
-    Settings,
-    Memory,
-    Plugins,
-    Skills,
-}
-
-/// The tools the model is offered for `parts`, and the owner of each name.
-fn offered_tools(
-    parts: &Parts,
-    registered: Vec<RegisteredTool>,
-    with_skills: bool,
-) -> (HashMap<String, PluginId>, Vec<ToolSpec>) {
-    let offered: Vec<CoreTool> = [
-        (CoreTool::Settings, parts.settings.is_bound()),
-        (CoreTool::Memory, parts.memory_tool.is_bound()),
-        (CoreTool::Plugins, parts.plugins_tool.offers_tool()),
-        (CoreTool::Skills, with_skills),
-    ]
-    .into_iter()
-    .filter_map(|(tool, on)| on.then_some(tool))
-    .collect();
-    tool_specs(registered, &offered)
-}
-
-/// The tools the model is offered for a turn, and the owner of each name:
-/// the plugins' tools first (a name already taken, a core tool's included,
-/// is refused and logged), then `ui.show`, then those of `offered`: the
-/// settings' tools, `memory.remember`, `plugins.enable`, `load_skill`.
-fn tool_specs(
-    registered: Vec<RegisteredTool>,
-    offered: &[CoreTool],
-) -> (HashMap<String, PluginId>, Vec<ToolSpec>) {
-    let mut owners: HashMap<String, PluginId> = HashMap::new();
-    let mut specs: Vec<ToolSpec> = Vec::new();
-    for tool in registered {
-        // A core tool's name stays the core's.
-        if CORE_TOOLS.contains(&tool.spec.name.as_str()) || owners.contains_key(&tool.spec.name) {
-            tracing::warn!(tool = %tool.spec.name, plugin = %tool.plugin_id.as_str(), "tool name already taken");
-            continue;
-        }
-        owners.insert(tool.spec.name.clone(), tool.plugin_id);
-        specs.push(tool.spec);
-    }
-    let mut core = vec![ui_show::spec()];
-    for tool in offered {
-        match tool {
-            CoreTool::Settings => core.extend(settings_tool::specs()),
-            CoreTool::Memory => core.push(memory_tool::spec()),
-            CoreTool::Plugins => core.push(plugins_tool::spec()),
-            CoreTool::Skills => core.push(ToolSpec {
-                name: LOAD_SKILL.to_owned(),
-                description: "Read a skill: instructions for a kind of task.".to_owned(),
-                input_schema: load_skill_schema(),
-            }),
-        }
-    }
-    for spec in core {
-        owners.insert(spec.name.clone(), PluginId::new(CORE_PLUGIN));
-        specs.push(spec);
-    }
-    (owners, specs)
 }
 
 /// Waits for `future` unless the turn is cancelled first.
