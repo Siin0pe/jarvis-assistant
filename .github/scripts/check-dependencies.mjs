@@ -3,24 +3,67 @@
 // AGENTS.md asks that a dependency whose last use went is removed, and that a
 // crate declares only the features it uses; the local CI checks both here,
 // with the tools that already do them rather than a hand-written scan
-// (AGENTS.md, « A library before code »):
+// (AGENTS.md, « A library before code »).
 //
-// - cargo-machete 0.10.1 (MIT, edition 2024, « rustc stable+ », no
-//   `rust-version` declared) lists the dependencies of `[dependencies]` that
-//   no source file names, without compiling. It leaves `[dev-dependencies]`
-//   and `[build-dependencies]` alone (its `search_unused.rs`, still a TODO),
-//   so the workspace's one build dependency (`syn`, used by
-//   `jarvis-protocol`'s build script) is outside this check. Its JSON report
-//   carries `unused` and `ignored_used`, the second an `ignored` entry of
-//   `[package.metadata.cargo-machete]` that is actually used: ADR-0041 fails
-//   on an exception that no longer applies.
-//   https://github.com/bnjbvr/cargo-machete (README, `src/printers/json.rs`)
-// - cargo-hack 0.6.48 (MIT OR Apache-2.0, `rust-version` 1.85, below this
-//   workspace's MSRV) builds each crate that declares a feature with and
-//   without it: a workspace build unifies features and hides one a crate
-//   forgot to declare (AGENTS.md, « Declare no feature on a
-//   `[workspace.dependencies]` entry »).
-//   https://github.com/taiki-e/cargo-hack (README, « --each-feature »)
+// ## The tools compared (JAR-273, read on 2026-12-10)
+//
+// | Tool | Version | License | `rust-version` | How it looks | Known false positives or misses |
+// | --- | --- | --- | --- | --- | --- |
+// | cargo-machete | 0.10.1 | MIT | none declared; edition 2024, so Rust 1.85 or newer | reads the source text of `[dependencies]`, never builds | a dependency only a build script's `mod` or a macro names (README, « False positives »: list it in `package.metadata.cargo-machete.ignored`) |
+// | cargo-udeps | 0.1.61 | MIT OR Apache-2.0 | none declared | builds the workspace on nightly (`-Z binary-dep-depinfo`, its `src/lib.rs`) | misses: a crate that std or another dependency already uses, and one only a doc-test uses (README, « Known bugs ») |
+// | cargo-shear | 1.14.1 | MIT | 1.95, above this workspace's 1.94 | rust-analyzer's parser and `cargo metadata --all-features`, no build | a name a macro generates, unless `--expand` (nightly), and a reference in a file no module links keeps its dependency (README, « Limitations ») |
+// | cargo-hack | 0.6.48 | Apache-2.0 OR MIT | 1.85, below this workspace's MSRV | builds each feature set | none to state: it finds no dependency, it builds |
+//
+// Maintenance and stability, from crates.io on 2026-12-10: cargo-machete
+// 3.5 M downloads, 0.10.1 published 2026-11-16; cargo-udeps 1.55 M, 0.1.61
+// published 2026-04-29 (seven months before this check, the least recently
+// released of the four); cargo-shear 586 k, 1.14.1 published 2026-11-13, whose
+// README says the tool is « feature-complete »; cargo-hack 2.1 M, 0.6.48
+// published 2026-12-09. machete, udeps and hack are all 0.x, machete's own
+// README calling it « fast (yet imprecise) »; shear is 1.x.
+//
+// Read: each tool's page on crates.io (`rust-version`, license, downloads,
+// last release) and its README and source at the version above —
+// [cargo-machete](https://github.com/bnjbvr/cargo-machete)'s README and
+// `src/printers/json.rs`, `src/search_unused.rs`;
+// [cargo-udeps](https://github.com/est31/cargo-udeps)'s README (« While
+// compilation of this tool also works on Rust stable, it needs Rust nightly
+// to actually run », « Known bugs »);
+// [cargo-shear](https://github.com/Boshen/cargo-shear)'s README (its
+// comparison with Cargo's own lints, « Limitations », « Configuration »);
+// [cargo-hack](https://github.com/taiki-e/cargo-hack)'s README
+// (« --each-feature »).
+//
+// Cargo's own `unused_dependencies` lint, which cargo-shear's README points
+// at, is stable since Rust 1.100 (tested: it fails on
+// `unused dependency 'dep'`), but it is not committed to `[lints.cargo]` for
+// the reason docs/setup.md gives for `unused_workspace_dependencies`: the
+// MSRV toolchain does not know the table (the 1.98 installed here warns
+// « unused manifest key `lints.cargo` »). It also sees only the configuration
+// actually built, and no `[dev-dependencies]` (cargo-shear's README,
+// « Comparison with Cargo lints »), where machete's blind spot is the same.
+//
+// `cargo-machete` was kept because it detects unused dependencies without a
+// nightly toolchain and without compiling the workspace, and releases no
+// `rust-version`, so the MSRV toolchain builds it; `cargo-udeps` sees what
+// the compiler saw, but needs nightly and a full build; `cargo-shear` also
+// scans `[dev-dependencies]` and `[build-dependencies]` and stays on stable,
+// but declares Rust 1.95, above this workspace's MSRV 1.94, so the documented
+// `cargo install cargo-shear` cannot build it with the MSRV toolchain, and its
+// other findings (misplaced dependencies, unlinked source files) belong to
+// other checks. `cargo-hack` is kept for the feature matrix: it is not a
+// dependency detector at all, and `--each-feature` is the one option that
+// gives what AGENTS.md asks (a crate built with and without each feature).
+//
+// What the code below relies on: cargo-machete's JSON report carries
+// `unused` and `ignored_used`, the second an `ignored` entry of
+// `[package.metadata.cargo-machete]` that is actually used (ADR-0041 fails on
+// an exception that no longer applies), and it leaves `[dev-dependencies]`
+// and `[build-dependencies]` alone (its `search_unused.rs`, still a TODO), so
+// the workspace's one build dependency (`syn`, used by `jarvis-protocol`'s
+// build script) is outside this check. cargo-hack's `--each-feature` builds
+// each crate that declares a feature with and without it (AGENTS.md,
+// « Declare no feature on a `[workspace.dependencies]` entry »).
 //
 // Duplicate versions are not checked here: `cargo deny check bans` does it,
 // `deny.toml` setting `multiple-versions = "deny"` with a reasoned `skip`
