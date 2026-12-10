@@ -31,6 +31,20 @@ use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::{EnvFilter, Registry};
 
 use crate::error::{Result, StorageError};
+
+/// `?` on the subscriber's install: the outside error enters the crate's here,
+/// in the module that owns the subscriber, so `error` names no outside crate
+/// (AGENTS.md, « Edges hold the outside »).
+trait Subscriber<T> {
+    /// The result with the crate's error.
+    fn logger(self) -> Result<T>;
+}
+
+impl<T> Subscriber<T> for std::result::Result<T, tracing_subscriber::util::TryInitError> {
+    fn logger(self) -> Result<T> {
+        self.map_err(|err| StorageError::from(LoggerError::from(err)))
+    }
+}
 use files::open;
 use filter::{filter_from_env, quiet_mcp, turn_span};
 
@@ -60,7 +74,7 @@ pub struct LogGuard {
 pub fn init(files: &LogFiles) -> Result<LogGuard> {
     let filter = filter_from_env()?;
     let (subscriber, guard) = subscriber(files, filter)?;
-    subscriber.try_init()?;
+    subscriber.try_init().logger()?;
     Ok(guard)
 }
 
@@ -79,13 +93,6 @@ pub fn log_panics() {
         );
         previous(info);
     }));
-}
-
-// `?` on the install above, in the module that owns the subscriber.
-impl From<tracing_subscriber::util::TryInitError> for StorageError {
-    fn from(err: tracing_subscriber::util::TryInitError) -> Self {
-        Self::Logger(LoggerError::from(err))
-    }
 }
 
 /// The logger, not installed yet, and the guard of its writer thread.

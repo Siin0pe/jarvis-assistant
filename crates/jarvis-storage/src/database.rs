@@ -152,9 +152,9 @@ impl Database {
     /// [`StorageError::Migration`](crate::StorageError::Migration) when the
     /// schema cannot be updated.
     pub fn open(path: &Path) -> Result<Self> {
-        let conn = Connection::open(path)?;
+        let conn = Connection::open(path).db()?;
         // WAL: readers do not block the writer (sqlite.org/wal.html).
-        conn.pragma_update(None, "journal_mode", "WAL")?;
+        conn.pragma_update(None, "journal_mode", "WAL").db()?;
         Self::init(conn)
     }
 
@@ -164,7 +164,7 @@ impl Database {
     ///
     /// Same as [`Database::open`].
     pub fn open_in_memory() -> Result<Self> {
-        Self::init(Connection::open_in_memory()?)
+        Self::init(Connection::open_in_memory().db()?)
     }
 
     /// `rusqlite` already sets a 5 s busy timeout on every connection, so a
@@ -172,23 +172,29 @@ impl Database {
     /// at once with `SQLITE_BUSY`; the `busy_timeout_is_set` test keeps
     /// that true across `rusqlite` updates.
     fn init(mut conn: Connection) -> Result<Self> {
-        conn.pragma_update(None, "foreign_keys", "ON")?;
-        MIGRATIONS.to_latest(&mut conn)?;
+        conn.pragma_update(None, "foreign_keys", "ON").db()?;
+        MIGRATIONS.to_latest(&mut conn).db()?;
         Ok(Self { conn })
     }
 }
 
-// `?` on an SQLite call, in the modules of this database.
-impl From<rusqlite::Error> for StorageError {
-    fn from(err: rusqlite::Error) -> Self {
-        Self::Sqlite(SqliteError::from(err))
+/// `?` on an SQLite call or a migration: the outside error enters the crate's
+/// here, in the module that owns the database, so `error` names no outside
+/// crate (AGENTS.md, « Edges hold the outside »).
+pub(crate) trait Db<T> {
+    /// The result with the crate's error.
+    fn db(self) -> Result<T>;
+}
+
+impl<T> Db<T> for std::result::Result<T, rusqlite::Error> {
+    fn db(self) -> Result<T> {
+        self.map_err(|err| StorageError::from(SqliteError::from(err)))
     }
 }
 
-// `?` on a migration, in the modules of this database.
-impl From<rusqlite_migration::Error> for StorageError {
-    fn from(err: rusqlite_migration::Error) -> Self {
-        Self::Migration(MigrationError::from(err))
+impl<T> Db<T> for std::result::Result<T, rusqlite_migration::Error> {
+    fn db(self) -> Result<T> {
+        self.map_err(|err| StorageError::from(MigrationError::from(err)))
     }
 }
 

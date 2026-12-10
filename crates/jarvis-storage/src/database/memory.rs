@@ -6,8 +6,8 @@ use jarvis_protocol::{
 };
 use rusqlite::params;
 
-use super::Database;
 use super::sql::{from_sql, to_sql};
+use super::{Database, Db};
 use crate::error::Result;
 
 /// The columns of an item, in the order [`read_item`] reads them.
@@ -23,7 +23,7 @@ impl Database {
     ///
     /// [`StorageError::Sqlite`](crate::StorageError::Sqlite) or [`StorageError::Timestamp`](crate::StorageError::Timestamp).
     pub fn remember(&mut self, items: &[MemoryItem]) -> Result<()> {
-        let tx = self.conn.transaction()?;
+        let tx = self.conn.transaction().db()?;
         for item in items {
             let at = to_sql(item.created_at_ms)?;
             let session = item.source_session.as_ref().map(SessionId::as_str);
@@ -33,29 +33,31 @@ impl Database {
                      SET created_at_ms = ?2, source_session = (SELECT id FROM sessions WHERE id = ?3),
                          kind = CASE WHEN ?4 THEN ?5 ELSE kind END
                      WHERE content = ?1",
-                )?
+                ).db()?
                 .execute(params![
                     item.content,
                     at,
                     session,
                     item.kind == MemoryKind::Preference,
                     kind_to_sql(item.kind)
-                ])?;
+                ]).db()?;
             if renewed == 0 {
                 tx.prepare_cached(
                     "INSERT INTO memory_items (id, kind, content, source_session, created_at_ms)
                      VALUES (?1, ?2, ?3, (SELECT id FROM sessions WHERE id = ?4), ?5)",
-                )?
+                )
+                .db()?
                 .execute(params![
                     item.id.as_str(),
                     kind_to_sql(item.kind),
                     item.content,
                     session,
                     at
-                ])?;
+                ])
+                .db()?;
             }
         }
-        tx.commit()?;
+        tx.commit().db()?;
         Ok(())
     }
 
@@ -70,17 +72,22 @@ impl Database {
         let Some(words) = match_any_word(query) else {
             return Ok(Vec::new());
         };
-        let mut statement = self.conn.prepare_cached(&format!(
-            "SELECT {ITEM_COLUMNS}
+        let mut statement = self
+            .conn
+            .prepare_cached(&format!(
+                "SELECT {ITEM_COLUMNS}
              FROM memory_search s JOIN memory_items m ON m.id = s.id
              WHERE memory_search MATCH ?1
              ORDER BY bm25(memory_search), m.created_at_ms DESC, m.id
              LIMIT ?2"
-        ))?;
+            ))
+            .db()?;
         let limit = i64::try_from(k).unwrap_or(i64::MAX);
         let items = statement
-            .query_map(params![words, limit], read_item)?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
+            .query_map(params![words, limit], read_item)
+            .db()?
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .db()?;
         Ok(items)
     }
 
@@ -101,24 +108,30 @@ impl Database {
             ),
             None => (None, None),
         };
-        let mut statement = self.conn.prepare_cached(&format!(
-            "SELECT {ITEM_COLUMNS} FROM memory_items m
+        let mut statement = self
+            .conn
+            .prepare_cached(&format!(
+                "SELECT {ITEM_COLUMNS} FROM memory_items m
              WHERE (?1 IS NULL
                     OR m.created_at_ms < ?1
                     OR (m.created_at_ms = ?1 AND m.id > ?2))
              ORDER BY m.created_at_ms DESC, m.id
              LIMIT ?3"
-        ))?;
+            ))
+            .db()?;
         let mut items = statement
-            .query_map(params![after_ms, after_id, i64::from(limit) + 1], read_item)?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
+            .query_map(params![after_ms, after_id, i64::from(limit) + 1], read_item)
+            .db()?
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .db()?;
         let more = items.len() > limit as usize;
         items.truncate(limit as usize);
         let next = items.last().filter(|_| more).map(MemoryCursor::after);
         // Read as `u32` by rusqlite, which refuses a count out of range.
         let total = self
             .conn
-            .query_row("SELECT COUNT(*) FROM memory_items", [], |row| row.get(0))?;
+            .query_row("SELECT COUNT(*) FROM memory_items", [], |row| row.get(0))
+            .db()?;
         Ok(MemoryPage { items, total, next })
     }
 
@@ -129,10 +142,13 @@ impl Database {
     ///
     /// [`StorageError::Sqlite`](crate::StorageError::Sqlite).
     pub fn forget(&mut self, id: &MemoryId) -> Result<bool> {
-        let tx = self.conn.transaction()?;
-        let deleted = tx.execute("DELETE FROM memory_items WHERE id = ?1", [id.as_str()])?;
-        tx.execute("DELETE FROM memory_search WHERE id = ?1", [id.as_str()])?;
-        tx.commit()?;
+        let tx = self.conn.transaction().db()?;
+        let deleted = tx
+            .execute("DELETE FROM memory_items WHERE id = ?1", [id.as_str()])
+            .db()?;
+        tx.execute("DELETE FROM memory_search WHERE id = ?1", [id.as_str()])
+            .db()?;
+        tx.commit().db()?;
         Ok(deleted > 0)
     }
 
@@ -143,10 +159,10 @@ impl Database {
     ///
     /// [`StorageError::Sqlite`](crate::StorageError::Sqlite).
     pub fn clear_memory(&mut self) -> Result<()> {
-        let tx = self.conn.transaction()?;
-        tx.execute("DELETE FROM memory_items", [])?;
-        tx.execute("DELETE FROM memory_search", [])?;
-        tx.commit()?;
+        let tx = self.conn.transaction().db()?;
+        tx.execute("DELETE FROM memory_items", []).db()?;
+        tx.execute("DELETE FROM memory_search", []).db()?;
+        tx.commit().db()?;
         Ok(())
     }
 }

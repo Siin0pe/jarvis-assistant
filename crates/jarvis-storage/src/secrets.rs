@@ -19,6 +19,20 @@ use windows_native_keyring_store::Store;
 
 use crate::error::{Result, StorageError};
 
+/// `?` on the credential store's calls: the outside error enters the crate's
+/// here, in the module that owns the store, so `error` names no outside crate
+/// (AGENTS.md, « Edges hold the outside »).
+trait Credentials<T> {
+    /// The result with the crate's error.
+    fn secret(self) -> Result<T>;
+}
+
+impl<T> Credentials<T> for std::result::Result<T, keyring_core::Error> {
+    fn secret(self) -> Result<T> {
+        self.map_err(|err| StorageError::from(SecretError::from(err)))
+    }
+}
+
 /// Service name under which Jarvis stores its credentials.
 pub const SERVICE: &str = "jarvis";
 
@@ -73,7 +87,7 @@ impl Secrets {
     /// [`StorageError::Secret`](crate::StorageError::Secret) when the store
     /// refuses it.
     pub fn set(&self, key: &str, value: &str) -> Result<()> {
-        Ok(self.entry(key)?.set_password(value)?)
+        Ok(self.entry(key)?.set_password(value).secret()?)
     }
 
     /// The value stored under `key`, `None` when there is none.
@@ -86,7 +100,7 @@ impl Secrets {
         match self.entry(key)?.get_password() {
             Ok(value) => Ok(Some(value)),
             Err(keyring_core::Error::NoEntry) => Ok(None),
-            Err(err) => Err(err.into()),
+            Err(err) => Err(err).secret(),
         }
     }
 
@@ -100,19 +114,12 @@ impl Secrets {
         match self.entry(key)?.delete_credential() {
             Ok(()) => Ok(true),
             Err(keyring_core::Error::NoEntry) => Ok(false),
-            Err(err) => Err(err.into()),
+            Err(err) => Err(err).secret(),
         }
     }
 
     fn entry(&self, key: &str) -> Result<Entry> {
-        Ok(Entry::new_in_store(&self.store, SERVICE, key)?)
-    }
-}
-
-// `?` on the store's calls, in the module that owns it.
-impl From<keyring_core::Error> for StorageError {
-    fn from(err: keyring_core::Error) -> Self {
-        Self::Secret(SecretError::from(err))
+        Ok(Entry::new_in_store(&self.store, SERVICE, key).secret()?)
     }
 }
 
@@ -134,7 +141,7 @@ const SECRET_SERVICE_CONNECT_TIMEOUT: std::time::Duration = std::time::Duration:
 fn system_store() -> Result<Arc<CredentialStore>> {
     let seconds = SECRET_SERVICE_CONNECT_TIMEOUT.as_secs().to_string();
     let config = std::collections::HashMap::from([("connect-timeout", seconds.as_str())]);
-    Ok(Store::new_with_configuration(&config)?)
+    Ok(Store::new_with_configuration(&config).secret()?)
 }
 
 /// The login Keychain.
