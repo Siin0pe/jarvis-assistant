@@ -41,6 +41,7 @@ Run from the repository root.
 | Show the base components in each state | `npm run dev`, then open `http://localhost:1420/?demo=components` (`&theme=light` for the light theme; development only) |
 | Check that no module imports one that imports it back, in every library and binary | `node .github/scripts/check-module-cycles.mjs` ([cargo-modules](https://lib.rs/crates/cargo-modules) builds the graph; install it with `cargo install cargo-modules@0.28.0 --locked`) |
 | Check that each outside crate stays in the module that owns it | `node .github/scripts/check-crate-responsibilities.mjs` (the same cargo-modules graph; the map and its pending violations are in `check-crate-responsibilities/responsibilities.mjs`) |
+| Check that no business code names a system outside a per-system module | `node .github/scripts/check-os-less.mjs` (its `ALLOWED` and `PENDING` lists carry each entry's reason) |
 | Check that no Rust file passes 500 lines | `node .github/scripts/check-file-length.mjs` |
 | Test the CI scripts | `node --test ".github/scripts/**/*.test.mjs"` |
 | Check dependencies (advisories, licenses, bans, sources) | `cargo deny --all-features check -D advisory-not-detected -D license-exception-not-encountered` ([cargo-deny](https://github.com/EmbarkStudios/cargo-deny); `cargo install cargo-deny --locked`) |
@@ -49,6 +50,8 @@ Run from the repository root.
 | Measure code coverage and open the HTML report (optional) | `cargo llvm-cov nextest --workspace --all-features --open` |
 
 Code coverage needs [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) (`cargo install cargo-llvm-cov --locked`) and the `llvm-tools-preview` component (`rustup component add llvm-tools-preview`; cargo-llvm-cov offers to install it). On Windows it works with the MSVC toolchain, not with `x86_64-pc-windows-gnu` (cargo-llvm-cov README, « Platform Support »). Doctests are not measured: that needs nightly. Coverage is informative: there is no threshold.
+
+The local CI compiles the machine's own system only. `cargo check --target` or `clippy-driver --target` for another system needs its std (`rustup target add`) and that system's native inputs: the sherpa-onnx static libraries of the target (`jarvis-voice/build.rs` and `.github/actions/sherpa-onnx`, ADR-0025), ALSA's headers and library for `cpal` on Linux, OpenSSL for `native-tls`, and Apple's SDK for macOS. CI installs them on its Windows and Linux runners; macOS is out of CI (ADR-0069). `check-os-less.mjs` reads the source instead, so it runs on every machine and catches a system `cfg` outside a per-system module even where that system's code is not compiled.
 
 Before pushing, run `cargo fmt --all`, `cargo clippy --workspace --all-targets --all-features`, `cargo nextest run --workspace --all-features`, `cargo test --doc --workspace --all-features` and `npm run check`. `--all-features` matters: without it, the tests of the protocol mocks (`mock` feature) do not run, and `cargo doc` reports the links to the `mock` module as broken. They must pass with zero warnings. CI enforces the same checks (JAR-3).
 
@@ -233,7 +236,7 @@ The `CI` workflow in `.github/workflows/ci.yml` runs on every pull request to `m
 
 | Job | Checks |
 |---|---|
-| Rust | Formatting, unused workspace dependencies, Clippy with warnings denied, module cycles (cargo-modules and `check-module-cycles.mjs`), outside crates in the module that owns them (`check-crate-responsibilities.mjs`), file length (`check-file-length.mjs`), tests (cargo-nextest), the voice model tests, doctests, documentation and generated protocol files |
+| Rust | Formatting, unused workspace dependencies, Clippy with warnings denied, module cycles (cargo-modules and `check-module-cycles.mjs`), outside crates in the module that owns them (`check-crate-responsibilities.mjs`), system `cfg` outside a per-system module (`check-os-less.mjs`), file length (`check-file-length.mjs`), tests (cargo-nextest), the voice model tests, doctests, documentation and generated protocol files |
 | Frontend | `npm ci`, `npm run check`, `npm test -w jarvis-shell` (vitest, then the design tokens' contrast), the capture bench list's tests (`npm run test:bench`) and `npm run build` |
 | MSRV | `cargo +1.94 check --workspace --all-targets --all-features --locked` |
 | Supply chain | Tests of the CI scripts, Tauri version alignment, pre-releases (ADR-0008, ADR-0040), and cargo-deny advisories, licenses, bans and sources, an ignored advisory or a license exception that no longer matches included |
