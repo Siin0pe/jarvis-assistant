@@ -57,6 +57,8 @@
   /** Each retry, and each change of microphone, starts the wait again. */
   let attempt = $state(0);
   let timer: ReturnType<typeof setTimeout> | null = null;
+  /** The step's column: « Réessayer » removes itself, so the focus goes here. */
+  let column: HTMLDivElement | undefined;
   /** The last wake the step already accounted for: an older one is no proof. */
   let seen = $state<Since<WakeSource> | null>(untrack(() => woke));
 
@@ -147,7 +149,14 @@
   function retry(): void {
     problem = null;
     attempt += 1;
+    column?.focus();
     void load();
+  }
+
+  /** Waits for « Jarvis » again; the button that asked is gone, so the focus stays in the step. */
+  function waitAgain(): void {
+    attempt += 1;
+    column?.focus();
   }
 
   async function change(value: string): Promise<void> {
@@ -177,7 +186,7 @@
   const valueOf = (event: Event) => (event.currentTarget as HTMLSelectElement).value;
 </script>
 
-<div class="step">
+<div class="step" tabindex="-1" bind:this={column}>
   {#if loaded.kind === "loading" && devices === "loading"}
     <p class="note" role="status">{texts.journey.microphone.loading}</p>
   {:else}
@@ -226,7 +235,7 @@
 
       {#if expired && !heard}
         <div class="retry">
-          <Button size="compact" onclick={() => (attempt += 1)}>{texts.journey.microphone.retry}</Button>
+          <Button size="compact" onclick={waitAgain}>{texts.journey.microphone.retry}</Button>
         </div>
       {/if}
     {/if}
@@ -246,6 +255,11 @@
     align-items: flex-start;
     max-width: 420px;
     margin-top: var(--space-32);
+  }
+
+  /* Focused by the code only, after a button of the step went away. */
+  .step:focus {
+    outline: none;
   }
 
   .label {

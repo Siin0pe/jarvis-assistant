@@ -246,6 +246,25 @@ describe("the microphone step", () => {
     expect(root.textContent).toContain(texts.journey.microphone.timeout);
   });
 
+  it("keeps the focus in the step when Réessayer goes away", async () => {
+    vi.useFakeTimers();
+    const { send } = core();
+    const root = render(MicrophoneFixture, { send });
+    await settleFake();
+    await vi.advanceTimersByTimeAsync(8000);
+    flushSync();
+
+    const retry = [...root.querySelectorAll("button")].find(
+      (one) => one.textContent?.trim() === texts.journey.microphone.retry,
+    );
+    retry?.focus();
+    click(root, texts.journey.microphone.retry);
+    flushSync();
+
+    expect(buttonText(root)).not.toContain(texts.journey.microphone.retry);
+    expect(document.activeElement).toBe(find(root, ".step"));
+  });
+
   it("asks for a new « Jarvis » when another microphone is chosen", async () => {
     const { send } = core();
     const target = document.createElement("div");
