@@ -26,7 +26,8 @@ pub(crate) const RELATIONSHIPS: &str = concat!(
 );
 
 /// The main part of a Word document with `body` inside `w:body`.
-pub(crate) fn document(body: &str) -> String {
+#[must_use]
+pub fn document(body: &str) -> String {
     format!(
         concat!(
             r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,

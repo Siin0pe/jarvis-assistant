@@ -87,8 +87,8 @@ fn keys(resolver: &dyn PathResolver, folders: &[String]) -> std::io::Result<Vec<
 mod tests {
     use jarvis_protocol::{CORE_PLUGIN, PluginId, ValidationMode};
 
-    use super::test_support::call;
     use super::*;
+    use crate::permissions::test_support::call;
 
     fn state() -> State {
         State {
