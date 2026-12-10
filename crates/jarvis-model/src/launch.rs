@@ -5,7 +5,7 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 
 use jarvis_protocol::ModelProfile;
-use reqwest::Url;
+use url::Url;
 
 /// Environment variable through which llama-server reads its API key.
 ///
@@ -73,6 +73,10 @@ impl fmt::Debug for LaunchSpec {
 
 impl LaunchSpec {
     /// Checks `profile` and builds the command line.
+    ///
+    /// Blocking: it checks each model file on the disk (`is_file`), so an
+    /// async caller runs it on a blocking thread, as the supervisor does
+    /// (JAR-120).
     ///
     /// Settings from spec §6.3: `--jinja`, the profile's context size, KV cache
     /// `q8_0`, flash attention on. GPU layers are left to llama-server, whose

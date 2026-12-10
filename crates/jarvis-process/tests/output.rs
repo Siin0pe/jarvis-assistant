@@ -94,6 +94,26 @@ async fn the_error_output_past_a_pipe_is_read() {
     assert_eq!(exit.last_error_line.as_deref(), Some("last line"));
 }
 
+/// A line without a newline stops growing at 64 KiB: the end of the line is
+/// kept, so a child that never writes a newline cannot grow Jarvis's memory
+/// (AGENTS.md, « Read a child's output as bytes … with a bound on what is
+/// kept of a line »).
+#[cfg(unix)]
+#[tokio::test]
+async fn a_line_longer_than_the_bound_keeps_its_end() {
+    let program = shell("head -c 70000 /dev/zero | tr '\\0' a >&2; printf 'END\\n' >&2");
+    let mut child = Child::spawn(program, Pipes::Drained).await.unwrap();
+    let exit = wait_within(&mut child).await;
+    assert!(exit.status.contains("exit status: 0"), "{}", exit.status);
+    let line = exit.last_error_line.expect("the long line is kept");
+    assert_eq!(line.len(), 64 * 1024, "the line is not bounded to 64 KiB");
+    assert!(line.ends_with("END"), "the line's end was lost");
+    assert!(
+        line[..line.len() - 3].bytes().all(|byte| byte == b'a'),
+        "the kept line is not the end of the output"
+    );
+}
+
 #[cfg(unix)]
 #[tokio::test]
 async fn a_child_that_writes_only_to_its_output_has_no_error_line() {

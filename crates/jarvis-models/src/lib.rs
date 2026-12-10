@@ -58,6 +58,8 @@ mod unpack;
 pub mod voice;
 
 pub use digest::{BadDigest, Sha256Digest};
+#[cfg(feature = "download")]
+pub use download::http_error::HttpError;
 pub use error::{ModelsError, Result};
 #[cfg(feature = "download")]
 pub use install::{Installer, Outcome, Timeouts};

@@ -21,6 +21,9 @@ pub type FreeSpace = Arc<dyn Fn(&Path) -> Option<u64> + Send + Sync>;
 /// The bytes available to the user on the disk that holds `path`, as the
 /// system reports them (`statvfs` on Unix, `GetDiskFreeSpaceEx` on
 /// Windows, through `sysinfo`); `None` when no disk of the system holds it.
+///
+/// Blocking: it asks the system for its disks, so an async caller runs it on
+/// a blocking thread (the installer does).
 #[must_use]
 pub fn system_free_space(path: &Path) -> Option<u64> {
     let path = resolved(path)?;

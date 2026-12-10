@@ -15,6 +15,7 @@ mod file_server;
 mod models;
 
 use std::fs;
+use std::sync::Arc;
 
 use file_server::{Behaviour, FileServer};
 use jarvis_models::{Installer, ModelsError, Outcome, installed};
@@ -267,4 +268,117 @@ async fn a_stopped_download_keeps_its_bytes_and_the_next_install_resumes_them() 
         "asked for the rest only"
     );
     assert!(installed(dest.path(), &model).unwrap());
+}
+
+/// A stop asked before the run costs nothing, even on a full disk: the call
+/// stops before `check_space`, hashing, records or any partial file
+/// (AGENTS.md, « A cancelled task checks its token before every side
+/// effect », JAR-281). Without that first check the disk refusal below turns
+/// the stop into `NotEnoughSpace`.
+#[tokio::test]
+async fn an_install_with_a_cancelled_token_downloads_nothing() {
+    let server = FileServer::start().await;
+    let bytes = content(10_000);
+    let model = model(
+        "vad",
+        vec![file(
+            "vad.onnx",
+            server.put("vad.onnx", bytes.clone()),
+            &bytes,
+        )],
+    );
+    let dest = tempfile::tempdir().unwrap();
+    let installer = Installer::open(dest.path())
+        .unwrap()
+        .with_free_space(Arc::new(|_| Some(0)));
+    let cancel = CancellationToken::new();
+    cancel.cancel();
+    let reports = Mutex::new(Vec::new());
+
+    let outcome = installer
+        .install_watched(
+            &model,
+            &|now: InstallProgress| reports.lock().push(now.on_disk),
+            &cancel,
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(outcome, Outcome::Stopped);
+    assert!(server.ranges().is_empty(), "a byte was asked for");
+    assert!(reports.lock().is_empty(), "progress was reported");
+    assert!(
+        !dest.path().join(".partial").exists(),
+        "a partial folder was created"
+    );
+    assert!(
+        !dest.path().join("vad").exists(),
+        "a model folder was created"
+    );
+}
+
+/// A pause that arrives between two files starts nothing for the next one:
+/// the file already done and its record stay, no request is made for the
+/// file after it, and no partial file is created for it (AGENTS.md, « A
+/// cancelled task checks its token before every side effect », JAR-281).
+#[tokio::test]
+async fn a_pause_between_two_files_starts_no_work_on_the_next_one() {
+    let server = FileServer::start().await;
+    let first = content(10_000);
+    let second = content(6_000);
+    let model = model(
+        "vad",
+        vec![
+            file(
+                "first.onnx",
+                server.put("first.onnx", first.clone()),
+                &first,
+            ),
+            file(
+                "second.onnx",
+                server.put("second.onnx", second.clone()),
+                &second,
+            ),
+        ],
+    );
+    let dest = tempfile::tempdir().unwrap();
+    // The first file is already installed: its check reports it complete and
+    // the test cancels there, so the loop reaches the next file with the
+    // token cancelled — the case the check between files guards.
+    let dir = dest.path().join("vad");
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("first.onnx"), &first).unwrap();
+    fs::write(dir.join(".first.onnx.sha256"), digest(&first).to_string()).unwrap();
+    let installer = Installer::open(dest.path()).unwrap();
+    let cancel = CancellationToken::new();
+    let stop = cancel.clone();
+    let reports = Mutex::new(Vec::new());
+    let progress = |now: InstallProgress| {
+        reports.lock().push(now.on_disk);
+        if now.on_disk == first.len() as u64 {
+            stop.cancel();
+        }
+    };
+
+    let outcome = installer
+        .install_watched(&model, &progress, &cancel)
+        .await
+        .unwrap();
+
+    assert_eq!(outcome, Outcome::Stopped);
+    assert!(dest.path().join("vad/first.onnx").exists());
+    assert!(!dest.path().join("vad/second.onnx").exists());
+    assert!(
+        server.ranges().is_empty(),
+        "the file after the pause was asked for"
+    );
+    assert!(
+        !dest.path().join(".partial/vad/second.onnx.part").exists(),
+        "a partial file was created for the file after the pause"
+    );
+    assert_eq!(
+        reports.lock().last().copied(),
+        Some(first.len() as u64),
+        "the file after the pause reported progress"
+    );
 }

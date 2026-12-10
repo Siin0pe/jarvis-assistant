@@ -18,6 +18,8 @@ use crate::digest::{Sha256Digest, hash_prefix};
 use crate::error::{ModelsError, Result, io_error};
 use crate::manifest::ModelFile;
 
+pub(crate) mod http_error;
+
 /// Bytes gathered before a write: the body arrives in chunks of a few KiB.
 const WRITE_BUFFER: usize = 1 << 20;
 
@@ -141,7 +143,7 @@ async fn attempt(
         };
         let response = sent.map_err(|source| ModelsError::Http {
             url: file.url.clone(),
-            source,
+            source: source.into(),
         })?;
         match response.status() {
             StatusCode::PARTIAL_CONTENT
@@ -267,7 +269,7 @@ impl<'a> PartialFile<'a> {
                     out.flush().await.map_err(io_error(path))?;
                     return Err(ModelsError::Http {
                         url: file.url.clone(),
-                        source,
+                        source: source.into(),
                     });
                 }
             };

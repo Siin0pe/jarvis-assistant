@@ -119,6 +119,9 @@ impl Manifest {
 
     /// Reads and checks the manifest at `path`.
     ///
+    /// Blocking: it reads the file and the whole manifest before it answers,
+    /// so an async caller runs it on a blocking thread.
+    ///
     /// # Errors
     ///
     /// [`ModelsError::Io`] when the file cannot be read, else as
