@@ -32,12 +32,16 @@
   const share = $derived(progressValue(install));
   const size = $derived(progressText(install));
   const left = $derived(remainingText(install));
-  const still = $derived(stillMotion(reducedMotion));
+  /**
+   * The bar sweeps only while the download runs (no glow on a paused or failed
+   * one); the core's `reducedMotion` and the system's stop it altogether.
+   */
+  const still = $derived(stillMotion(reducedMotion) || install?.phase !== "running");
   /** The models could not be listed: nothing is being read any more. */
   const unread = $derived(install?.phase === "failed" && size === null);
   const running = $derived(install?.phase === "running");
   const paused = $derived(install?.phase === "paused");
-  /** One row carries its own retry; a run that died without one gets the line's. */
+  /** A failed row gets the block's retry below the list; a run that died without one gets the line's. */
   const failedRows = $derived(rows.some((row) => row.state === "error"));
 
   /** What the block is asking the core; one command at a time. */
@@ -104,20 +108,25 @@
         </div>
         {#if row.reason !== null}
           <p class="reason" role="alert">{texts.onboarding.itemFailed(row.reason)}</p>
-          <div class="retry">
-            <Button
-              size="compact"
-              aria-disabled={pending}
-              aria-label={texts.onboarding.retryOf(row.label)}
-              onclick={download}
-            >
-              {texts.onboarding.retry}
-            </Button>
-          </div>
         {/if}
       </li>
     {/each}
   </ul>
+
+  <!-- One retry for the block: `models.download` resumes every model not
+       installed, so a button under one row would promise less than it does. -->
+  {#if failedRows}
+    <div class="retry">
+      <Button
+        size="compact"
+        aria-disabled={pending}
+        aria-label={texts.onboarding.retryAll}
+        onclick={download}
+      >
+        {texts.onboarding.retry}
+      </Button>
+    </div>
+  {/if}
 
   {#if running}
     <div class="state-line">

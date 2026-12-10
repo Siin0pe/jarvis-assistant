@@ -213,8 +213,11 @@ export const texts = {
     pause: "Mettre en pause",
     resume: "Reprendre",
     retry: "Réessayer",
-    /** A failed row's retry, read by a screen reader: the visible word stays « Réessayer ». */
-    retryOf: (label: string) => `Réessayer le téléchargement de ${label}`,
+    /**
+     * The retry under the list, read by a screen reader: the visible word
+     * stays « Réessayer ». The core resumes every model not installed.
+     */
+    retryAll: "Réessayer le téléchargement des modèles qui ont échoué",
     /** The state line when a run ended with a failed model. */
     stopped: "Le téléchargement s'est arrêté.",
     /** The first launch's way out, once every model is ready. */

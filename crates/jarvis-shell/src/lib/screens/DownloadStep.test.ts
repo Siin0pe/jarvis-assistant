@@ -140,24 +140,53 @@ describe("the journey's download step", () => {
     expect(held.sent).toEqual([{ type: "models.download" }]);
   });
 
-  it("shows a failed model's reason and retries from its own row", async () => {
+  it("shows a failed model's reason, with one retry under the list", async () => {
     const { sent, send } = sink();
     const root = render(DownloadStep, { install: failed(), send });
 
     expect(find(root, '[role="alert"]').textContent).toContain("no byte received for 60 s");
     const retries = [...root.querySelectorAll("button")].filter((one) => one.textContent?.trim() === "Réessayer");
     expect(retries).toHaveLength(1);
-    expect(retries[0].getAttribute("aria-label")).toBe(
-      "Réessayer le téléchargement de Modèle de langage",
-    );
-    expect(retries[0].closest("li")?.textContent).toContain("Modèle de langage");
-    // The models already installed carry no retry of their own.
-    expect(retries[0].closest("li")?.textContent).not.toContain("Partie vision");
+    expect(retries[0].getAttribute("aria-label")).toBe("Réessayer le téléchargement des modèles qui ont échoué");
+    // Under the list, not under a row: the core resumes every model left.
+    expect(retries[0].closest("li")).toBeNull();
     expect(root.textContent).not.toContain("Le téléchargement s'est arrêté.");
 
     retries[0].click();
     await settled();
     expect(sent).toEqual([{ type: "models.download" }]);
+  });
+
+  it("offers one retry, not one per row, when two models failed", async () => {
+    const { sent, send } = sink();
+    const two = install("failed", [
+      item("language", { state: "failed", reason: "no byte received for 60 s" }, 7_400_000_000, 11_600_000_000),
+      item("vision", { state: "failed", reason: "HTTP 503" }, 0, 1_100_000_000),
+    ]);
+    const root = render(DownloadStep, { install: two, send });
+
+    const retries = [...root.querySelectorAll("button")].filter((one) => one.textContent?.trim() === "Réessayer");
+    expect(retries).toHaveLength(1);
+    expect(root.querySelectorAll('li [role="alert"]')).toHaveLength(2);
+
+    retries[0].click();
+    await settled();
+    expect(sent).toEqual([{ type: "models.download" }]);
+  });
+
+  it("draws no sweeping glow on a paused or failed download, only on a running one", () => {
+    const running = render(DownloadStep, { install: downloading(), send: sink().send });
+    expect(running.querySelector(".shine")).not.toBeNull();
+    expect(find(running, ".track").classList.contains("still")).toBe(false);
+
+    for (const stopped of [paused(), failed()]) {
+      const root = render(DownloadStep, { install: stopped, send: sink().send });
+      expect(root.querySelector(".shine")).toBeNull();
+      expect(find(root, ".track").classList.contains("still")).toBe(true);
+    }
+
+    const calm = render(DownloadStep, { install: downloading(), send: sink().send, reducedMotion: true });
+    expect(calm.querySelector(".shine")).toBeNull();
   });
 
   it("offers nothing to pause or retry once every model is ready", () => {
