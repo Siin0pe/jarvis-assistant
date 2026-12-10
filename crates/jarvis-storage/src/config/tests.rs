@@ -2,6 +2,7 @@
 //! saved before a later version added more.
 
 use std::fs;
+use std::io;
 
 use super::*;
 use jarvis_protocol::{Appearance, Lang, ProfileKind, Shortcuts};
