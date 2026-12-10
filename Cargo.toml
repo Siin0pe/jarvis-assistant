@@ -228,6 +228,16 @@ let_underscore_must_use = "warn"
 let_underscore_untyped = "warn"
 # Never drop an error's cause: keep it as the source, or say why not.
 map_err_ignore = "warn"
+# Allocation rules of the refactor grid (JAR-293): a clone whose value is
+# dropped without further use, and a collection made only to be iterated
+# again. Trialled over the workspace; the one collect kept is needed to start
+# every loading thread before joining any (an `#[expect]` there says why).
+# The other lints the grid names are already in force through `all`
+# (`unnecessary_to_owned`) and `pedantic` (`implicit_clone`,
+# `needless_pass_by_value`, `trivially_copy_pass_by_ref`,
+# `large_types_passed_by_value`, `inefficient_to_string`).
+redundant_clone = "warn"
+needless_collect = "warn"
 
 [profile.release]
 codegen-units = 1

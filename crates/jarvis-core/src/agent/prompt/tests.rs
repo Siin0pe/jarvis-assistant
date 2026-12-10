@@ -227,11 +227,16 @@ fn refuses_an_unknown_time_zone() {
 }
 
 fn past(input: UserInput, output: &str) -> Vec<ChatMessage> {
-    past_turn(&Turn {
-        input,
-        output: output.to_owned(),
-        ..context().turn
-    })
+    let mut messages = Vec::new();
+    push_past_turn(
+        &mut messages,
+        &Turn {
+            input,
+            output: output.to_owned(),
+            ..context().turn
+        },
+    );
+    messages
 }
 
 #[test]

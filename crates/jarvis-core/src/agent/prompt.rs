@@ -115,7 +115,7 @@ pub(crate) fn conversation(
     let mut history_turns = Vec::with_capacity(context.history.len());
     for past in &context.history {
         let before = messages.len();
-        messages.extend(past_turn(past));
+        push_past_turn(&mut messages, past);
         history_turns.push(messages.len() - before);
     }
     messages.push(user(input_text(&context.turn.input)));
@@ -125,13 +125,17 @@ pub(crate) fn conversation(
     })
 }
 
-/// A past turn as the model reads it: the request, then the answer kept so
-/// far. A notice was said by Jarvis itself: it is an answer alone.
-fn past_turn(turn: &Turn) -> Vec<ChatMessage> {
+/// A past turn as the model reads it, pushed into the conversation: the
+/// request, then the answer kept so far. A notice was said by Jarvis itself:
+/// it is an answer alone.
+fn push_past_turn(messages: &mut Vec<ChatMessage>, turn: &Turn) {
     match &turn.input {
-        UserInput::Notice { text, .. } => vec![assistant(text)],
-        input if turn.output.is_empty() => vec![user(input_text(input))],
-        input => vec![user(input_text(input)), assistant(&turn.output)],
+        UserInput::Notice { text, .. } => messages.push(assistant(text)),
+        input if turn.output.is_empty() => messages.push(user(input_text(input))),
+        input => {
+            messages.push(user(input_text(input)));
+            messages.push(assistant(&turn.output));
+        }
     }
 }
 

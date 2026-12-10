@@ -205,7 +205,12 @@ mod tests {
     #[test]
     fn a_cloned_stop_reporter_reports_to_the_same_capture() {
         let (sink, _consumer, state) = sink(4, 1);
-        let clone = sink.stop_reporter().clone();
+        let reporter = sink.stop_reporter();
+        let clone = reporter.clone();
+        assert!(
+            Arc::ptr_eq(&reporter.0, &clone.0),
+            "a clone reports to the same capture"
+        );
         let lost = CaptureError::DeviceLost {
             reason: "unplugged".into(),
         };

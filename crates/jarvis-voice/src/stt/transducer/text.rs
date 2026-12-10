@@ -8,11 +8,11 @@ use jarvis_protocol::Lang;
 /// Nemotron can write such a tag; its sherpa-onnx 2.0.3 export measured by
 /// the bench wrote none (JAR-85).
 pub(super) fn clean_text(raw: &str) -> (String, Option<Lang>) {
-    let mut text = String::with_capacity(raw.len());
+    let mut text = OneLine::with_capacity(raw.len());
     let mut lang = None;
     let mut rest = raw;
     while let Some(open) = rest.find('<') {
-        text.push_str(&rest[..open]);
+        text.push(&rest[..open]);
         let after = &rest[open + 1..];
         let tag_len = after
             .find(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))
@@ -34,13 +34,51 @@ pub(super) fn clean_text(raw: &str) -> (String, Option<Lang>) {
             }
             // Text, such as « 3 < 5 ».
             _ => {
-                text.push('<');
+                text.push("<");
                 rest = after;
             }
         }
     }
-    text.push_str(rest);
-    (text.split_whitespace().collect::<Vec<_>>().join(" "), lang)
+    text.push(rest);
+    (text.finish(), lang)
+}
+
+/// A text built with each run of whitespace as one space, and none at its
+/// start or end: the same as
+/// `text.split_whitespace().collect::<Vec<_>>().join(" ")`, without the
+/// collection. It runs for every decoded hypothesis, so the `String` is built
+/// once, and the pending space carries across the pieces a removed tag splits.
+#[derive(Debug)]
+struct OneLine {
+    text: String,
+    space: bool,
+}
+
+impl OneLine {
+    fn with_capacity(bytes: usize) -> Self {
+        Self {
+            text: String::with_capacity(bytes),
+            space: false,
+        }
+    }
+
+    fn push(&mut self, raw: &str) {
+        for c in raw.chars() {
+            if c.is_whitespace() {
+                self.space = !self.text.is_empty();
+            } else {
+                if self.space {
+                    self.text.push(' ');
+                }
+                self.text.push(c);
+                self.space = false;
+            }
+        }
+    }
+
+    fn finish(self) -> String {
+        self.text
+    }
 }
 
 #[cfg(test)]
@@ -71,6 +109,16 @@ mod tests {
             ("trois heures".to_owned(), Some(Lang::Fr))
         );
         assert_eq!(clean_text("3 < 5 > 2"), ("3 < 5 > 2".to_owned(), None));
+    }
+
+    #[test]
+    fn spaces_around_a_removed_tag_collapse_to_one() {
+        assert_eq!(
+            clean_text("Mets <unk>\t un   minuteur.\n"),
+            ("Mets un minuteur.".to_owned(), None)
+        );
+        // A lone `<` is text, and the spaces around it are still one each.
+        assert_eq!(clean_text("3 \n < 5"), ("3 < 5".to_owned(), None));
     }
 
     #[test]

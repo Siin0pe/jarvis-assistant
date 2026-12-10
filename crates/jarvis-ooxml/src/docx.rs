@@ -243,9 +243,9 @@ fn pages_of(document: &XmlDocument) -> Vec<Page> {
     if let Some(root) = document.root() {
         collect_pages(root, &mut pages);
     }
-    let pages: Vec<String> = pages.into_iter().map(trim_end).collect();
     pages
         .into_iter()
+        .map(trim_end)
         .enumerate()
         .map(|(index, text)| Page {
             number: u32::try_from(index.saturating_add(1)).unwrap_or(u32::MAX),

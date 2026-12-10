@@ -260,7 +260,7 @@ mod tests {
             for text in spoken(&sentences) {
                 prop_assert!(text.chars().any(char::is_alphanumeric), "{:?}", text);
                 prop_assert!(!text.contains(['*', '`']), "{:?}", text);
-                prop_assert_eq!(text.split_whitespace().collect::<Vec<_>>().join(" "), text.clone());
+                prop_assert_eq!(text.split_whitespace().collect::<Vec<_>>().join(" "), text.as_str());
             }
         }
     }

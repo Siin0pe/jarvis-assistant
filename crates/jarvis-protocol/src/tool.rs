@@ -149,16 +149,57 @@ pub enum ToolContent {
 /// its name, and its address, on one line whatever the server wrote.
 #[must_use]
 pub fn link_line(uri: &str, name: &str, title: Option<&str>) -> String {
-    let one_line = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
-    format!(
-        "{} <{}>",
-        one_line(
-            title
-                .filter(|title| !title.trim().is_empty())
-                .unwrap_or(name)
-        ),
-        one_line(uri)
-    )
+    let title = title
+        .filter(|title| !title.trim().is_empty())
+        .unwrap_or(name);
+    let mut line = String::with_capacity(title.len() + uri.len() + 3);
+    push_one_line(&mut line, title);
+    line.push_str(" <");
+    push_one_line(&mut line, uri);
+    line.push('>');
+    line
+}
+
+/// The length in bytes of [`link_line`]'s text, without building it: what
+/// counts it (`jarvis-core`'s context budget) gives the same number as the
+/// line the model reads.
+#[must_use]
+pub fn link_line_len(uri: &str, name: &str, title: Option<&str>) -> usize {
+    let title = title
+        .filter(|title| !title.trim().is_empty())
+        .unwrap_or(name);
+    one_line_len(title) + 2 + one_line_len(uri) + 1
+}
+
+/// Appends `text` with each run of whitespace as one space, and none at the
+/// start or the end. The same text as
+/// `text.split_whitespace().collect::<Vec<_>>().join(" ")`, without the
+/// collection.
+fn push_one_line(out: &mut String, text: &str) {
+    let mut space = false;
+    let mut wrote = false;
+    for c in text.chars() {
+        if c.is_whitespace() {
+            space = wrote;
+        } else {
+            if space && !out.ends_with(' ') {
+                out.push(' ');
+            }
+            out.push(c);
+            space = false;
+            wrote = true;
+        }
+    }
+}
+
+/// The bytes [`push_one_line`] would append, without appending them.
+fn one_line_len(text: &str) -> usize {
+    let (mut bytes, mut words) = (0_usize, 0_usize);
+    for word in text.split_whitespace() {
+        bytes += word.len();
+        words += 1;
+    }
+    bytes + words.saturating_sub(1)
 }
 
 /// Key of the MCP `_meta` field carrying the turn id on every `tools/call`,
@@ -230,6 +271,23 @@ mod tests {
             link_line("https://a.example/x", "x", None),
             "x <https://a.example/x>"
         );
+    }
+
+    #[test]
+    fn the_length_counted_is_the_line_built() {
+        for (uri, name, title) in [
+            ("https://a.example/x", "x", Some(" ")),
+            ("https://a.example/x", "x", Some("A\n\nTitle")),
+            ("https://a.example/x", "x", None),
+            ("  https://a.example/y  ", "y", Some("  Deux   mots  ")),
+            ("", "", None),
+        ] {
+            assert_eq!(
+                link_line_len(uri, name, title),
+                link_line(uri, name, title).len(),
+                "{uri:?} {name:?} {title:?}"
+            );
+        }
     }
 
     #[test]

@@ -1765,6 +1765,72 @@ built).**
   `.gitignore`.
 - Source: AGENTS.md, « Git workflow » last bullet, « Checklist » Safe.
 
+## 16. Allocations
+
+The project follows the Rust Book's ownership rules and its comparison of loops
+and iterators (chapters 4 and 13.4), and the API Guidelines' caller control. A
+refactor ticket of the project (`07 · Nettoyage et refactor`) applies these
+points to its part, hot paths first: the audio callback and the voice threads,
+the agent loop and the model stream, the event bus and the HUD stream, and the
+plugin gateway (JAR-293).
+
+**AL1. Nothing that grows is copied, and a value is changed in place.**
+- Ask: does a growing value (a conversation, an answer being split, a request's
+  message list) get rebuilt or cloned at each step, instead of being built once,
+  mutated (`push`, `extend`, `retain`, `clear` then reuse) and moved? Is a simple
+  state a `Copy` on the stack rather than a `Vec`/`String` built for nothing?
+- Check: read the loop and each `.clone()`, `.to_owned()`, `Vec::new()` and
+  `String::new()` in it; `grep -rn "\.clone()" <changed files>`. The conversation
+  is shared as `Arc<Turn>` (`TurnContext::history`) and the request's `messages`
+  is grown, never copied (`jarvis-core/src/agent/run.rs`); the audio callback
+  allocates nothing (`jarvis-voice/src/capture/backend.rs`,
+  `jarvis-voice/src/tts/output/ring.rs`).
+- Source: [Rust Book ch. 4](https://doc.rust-lang.org/book/ch04-00-understanding-ownership.html);
+  AGENTS.md, « Rules that were broken before » « Never copy a value that grows at
+  each step », « Checklist » Fast;
+  [docs/code-examples.md](code-examples.md#iterators-copies-and-moves).
+
+**AL2. Borrow rather than clone; a function takes what it needs.**
+- Ask: does a function take `&T`, `&str`, `&[T]` or `&mut T`, and does a caller
+  move a value rather than clone it? Is a `.clone()` left only for an `Arc`, a
+  small `Copy`, or a value that genuinely outlives its original?
+- Check: read each changed signature; `grep -rn "fn .*String\|fn .*Vec<" <changed
+  files>` and ask whether a slice or a `&str` would do;
+  [API Guidelines C-CALLER-CONTROL](https://rust-lang.github.io/api-guidelines/checklist.html);
+  the lints already active in `[workspace.lints.clippy]`
+  (`needless_pass_by_value`, `trivially_copy_pass_by_ref`,
+  `large_types_passed_by_value`, `implicit_clone`, `inefficient_to_string` —
+  pedantic; `unnecessary_to_owned` — perf).
+- Source: Rust Book ch. 4; the [Clippy lint
+  list](https://rust-lang.github.io/rust-clippy/master/index.html); the
+  workspace enables `redundant_clone` (JAR-293, after a trial over the
+  workspace); JAR-293.
+
+**AL3. Zero-cost abstractions: iterators and closures, and no collection built
+to be iterated once.**
+- Ask: is a collection built only to be iterated again (a `collect()` followed
+  by `join`, `len`, `contains` or another loop), or an `into_iter().cloned()`
+  where `iter()` suffices? Is work redone per event that could be built once?
+- Check: read each iterator chain; `grep -rn "\.collect" <changed files>` and say
+  what the collection is for. A join or a measure is written into one String or
+  a counting writer (`jarvis-protocol/src/tool.rs`'s `link_line` and
+  `link_line_len`, `jarvis-core/src/agent/prompt/budget.rs`); `zip` pulls its
+  left side first (point R5).
+- Source: [Rust Book ch. 13.4](https://doc.rust-lang.org/book/ch13-04-performance.html);
+  AGENTS.md, « Checklist » Fast, « Rules that were broken before » « Zip the
+  shorter side first »; [`needless_collect`](https://rust-lang.github.io/rust-clippy/master/index.html#needless_collect)
+  (enabled in `[workspace.lints.clippy]`; a `collect` that starts every worker
+  before joining any keeps an `#[expect]` that says why).
+
+**AL4. A performance change is measured before it is kept.**
+- Ask: is a speed-up announced without a measure at rest, under the bench lock?
+  Is a change kept only because it looks faster?
+- Check: a bench measure at rest, under the bench lock (point M8); a change that
+  gains nothing measurable but makes the code clearer is welcome and says
+  « non mesuré ».
+- Source: AGENTS.md, « Rules that were broken before » « Measure a speed-up at
+  rest, under the bench lock, before keeping it »; JAR-293.
+
 ## Open questions
 
 These are decisions the grid cannot make from AGENTS.md alone. Each refactor

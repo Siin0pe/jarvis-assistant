@@ -40,7 +40,7 @@ fn results(model: &MockChatModel) -> Vec<String> {
         .messages
         .iter()
         .filter(|message| matches!(message, ChatMessage::Tool { .. }))
-        .map(|message| text_of(message).clone())
+        .map(text_of)
         .collect()
 }
 

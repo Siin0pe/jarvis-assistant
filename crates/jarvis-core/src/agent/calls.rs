@@ -96,25 +96,32 @@ pub(crate) fn refused_result(call_id: &ToolCallId, reason: &str) -> ToolResult {
 /// The text the model reads for a result. Images go separately, after the
 /// tool messages: chat tool messages carry text only.
 pub(crate) fn result_text(result: &ToolResult) -> String {
-    let text: Vec<Cow<'_, str>> = result
-        .content
-        .iter()
-        .filter_map(|part| match part {
+    let mut out = String::new();
+    let mut first = true;
+    let mut has_image = false;
+    for part in &result.content {
+        let line = match part {
             ToolContent::Text { text } => Some(Cow::Borrowed(text.as_str())),
-            ToolContent::Image { .. } => None,
+            ToolContent::Image { .. } => {
+                has_image = true;
+                None
+            }
             ToolContent::ResourceLink {
                 uri, name, title, ..
             } => Some(Cow::Owned(link_line(uri, name, title.as_deref()))),
-        })
-        .collect();
-    let has_image = result
-        .content
-        .iter()
-        .any(|part| matches!(part, ToolContent::Image { .. }));
-    let mut out = text.join("\n");
+        };
+        let Some(line) = line else {
+            continue;
+        };
+        if !first {
+            out.push('\n');
+        }
+        out.push_str(&line);
+        first = false;
+    }
     // A refusal is an error to the model too: it did not happen.
     if result.outcome != ToolOutcome::Done {
-        out = format!("Error: {out}");
+        out.insert_str(0, "Error: ");
     }
     if has_image {
         out.push_str("\n(image attached below)");

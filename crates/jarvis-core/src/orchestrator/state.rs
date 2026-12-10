@@ -363,7 +363,7 @@ mod tests {
             profile("standard"),
             None,
         );
-        let turn = context.turn.id.clone();
+        let turn = context.turn.id;
         assert_eq!(shared.first_word(&turn), Some(0));
         assert_eq!(shared.first_word(&turn), None, "already taken");
         assert_eq!(shared.first_word_ms(&turn), Some(0));
