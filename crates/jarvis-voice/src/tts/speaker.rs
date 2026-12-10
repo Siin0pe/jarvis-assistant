@@ -96,6 +96,10 @@ pub struct Speaker {
 #[derive(Debug)]
 struct Queue {
     /// `None` only while dropping: closing it ends the synthesis thread.
+    /// Unbounded on purpose (ADR-0029): the core hands a turn's sentences
+    /// here as the model streams them, and a full queue must never make its
+    /// async thread wait on a synthesis that lasts as long as a sentence.
+    /// It never blocks and never drops.
     commands: Option<Sender<ToSynthesis>>,
     /// Wakes the playback thread at a stop. `None` only while dropping:
     /// the playback thread ends once every sender is gone.

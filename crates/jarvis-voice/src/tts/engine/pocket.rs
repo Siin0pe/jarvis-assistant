@@ -33,8 +33,8 @@ use pocket_tts::{Config, LoadOptions, TtsModel, VoiceState};
 use tokio_util::sync::CancellationToken;
 use xn::{CpuDevice, Unquantized, quantized::Q80F32};
 
+use super::files::{folder_error, utf8};
 use super::ports::{VoiceLoader, VoiceModel};
-use super::sherpa::{folder_error, utf8};
 use crate::tts::ports::{Speech, TtsError};
 use crate::tts::voices::{CatalogVoice, VoiceSetupError};
 

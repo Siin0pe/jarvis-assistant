@@ -5,6 +5,7 @@ use jarvis_protocol::VoiceHealth;
 /// Errors of the capture. [`CaptureError::health`] gives the `voice.health`
 /// each one is reported as.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum CaptureError {
     /// The system has no microphone.
     #[error("no microphone")]

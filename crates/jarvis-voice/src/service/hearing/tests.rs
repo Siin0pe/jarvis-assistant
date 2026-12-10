@@ -6,8 +6,8 @@ use std::time::{Duration, Instant};
 
 use jarvis_protocol::{Lang, TurnId, VoiceEvent};
 
-use super::super::config::vad_settings;
-use super::{Hearing, Read};
+use super::super::config::{READ_EVERY, vad_settings};
+use super::{Hearing, Read, quiet_limit};
 use crate::echo::{EchoFilter, EchoSettings};
 use crate::speech::{SpeechDetector, SpeechDetectorSettings};
 use crate::stt::{
@@ -67,6 +67,32 @@ struct Rig {
 }
 
 const T0: u64 = 1_700_000_000_000;
+
+/// The wait after speech before feeding stops is the longer of the
+/// endpointer's two silences, the detector's delay, and one frame of the
+/// listening loop: a value pinned from the settings, not a copy of the
+/// frame length (JAR-279's sum, JAR-280's `READ_EVERY`).
+#[test]
+fn the_quiet_limit_is_one_frame_after_the_longest_delay() {
+    let mut settings = EndpointSettings::with_detector(&vad_settings());
+    // Dropping an utterance without text is the longer delay.
+    settings.end_silence = Duration::from_millis(700);
+    settings.silence_without_text = Duration::from_millis(1_900);
+    settings.detector_silence = Duration::from_millis(400);
+    settings.detector_start = Duration::from_millis(250);
+    assert_eq!(
+        quiet_limit(&settings),
+        Duration::from_millis(1_900 + 400) + READ_EVERY
+    );
+    // The end of an utterance with text is: 1,800 ms plus the detector's
+    // start delay, then its silence and one frame.
+    settings.silence_without_text = Duration::from_millis(1_000);
+    settings.end_silence = Duration::from_millis(1_800);
+    assert_eq!(
+        quiet_limit(&settings),
+        Duration::from_millis(1_800 + 250 + 400) + READ_EVERY
+    );
+}
 
 /// A rig whose recognizer says `text`: its first word 100 ms into the
 /// speech (fed from 1.2 s before it), one more every 200 ms, and no end of

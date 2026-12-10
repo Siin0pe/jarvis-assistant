@@ -4,9 +4,11 @@
 //!
 //! The queue sees the voice through [`TtsEngine`] and the loudspeaker
 //! through [`AudioOutput`], so tests run with fakes: CI machines have no
-//! sound device; [`SystemOutput`] is the loudspeaker. The engine is [`Voices`] (JAR-99): the voice of each
-//! language from the [`VoiceCatalog`] that `models.lock` lists, run by
-//! sherpa-onnx and warmed up as it loads (ADR-0032, ADR-0035).
+//! sound device; [`SystemOutput`] is the loudspeaker. The engine is [`Voices`]
+//! (JAR-99): the voice of each language from the [`VoiceCatalog`] that
+//! `models.lock` lists, run by its own engine — Kyutai's Pocket TTS by
+//! default, VITS through sherpa-onnx (ADR-0042, ADR-0032, ADR-0035) — and
+//! warmed up as it loads.
 
 mod engine;
 mod output;
