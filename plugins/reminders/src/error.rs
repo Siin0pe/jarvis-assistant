@@ -19,13 +19,13 @@ pub enum RemindersError {
     #[error("no reminder has the id {0:?}")]
     Unknown(String),
     /// The reminders file is not one this build can read.
-    #[error("{path:?} is not a readable reminders file: {kind} at line {line}, column {column}")]
+    #[error("{path:?} is not a readable reminders file: {kind:?} at line {line}, column {column}")]
     Unreadable {
         /// The file the plugin read.
         path: PathBuf,
         /// The kind of JSON error, never the text that failed: it may hold
-        /// the user's own words.
-        kind: String,
+        /// the user's own words. `serde_json`'s own category, not a copy.
+        kind: serde_json::error::Category,
         /// The line the error starts at.
         line: usize,
         /// The column the error starts at.

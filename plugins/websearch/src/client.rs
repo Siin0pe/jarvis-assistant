@@ -1,5 +1,6 @@
 //! The HTTP client, its bounded body and the decoding of a page (JAR-24).
 
+use mime::Mime;
 use reqwest::header::CONTENT_TYPE;
 
 use crate::config::MAX_REDIRECTS;
@@ -56,10 +57,10 @@ pub(crate) async fn read_limited(
 
 /// Decodes a body as its `Content-Type` charset says, else by its BOM, else
 /// as UTF-8 (what `reqwest::Response::text` does, on a bounded body).
-pub(crate) fn decode(body: &[u8], content_type: Option<&str>) -> String {
+pub(crate) fn decode(body: &[u8], content_type: Option<&Mime>) -> String {
     let declared = content_type
-        .and_then(charset)
-        .and_then(|label| encoding_rs::Encoding::for_label(label.as_bytes()));
+        .and_then(|kind| kind.get_param(mime::CHARSET))
+        .and_then(|label| encoding_rs::Encoding::for_label(label.as_str().as_bytes()));
     let encoding = declared
         .or_else(|| encoding_rs::Encoding::for_bom(body).map(|(encoding, _length)| encoding))
         .unwrap_or(encoding_rs::UTF_8);
@@ -67,27 +68,53 @@ pub(crate) fn decode(body: &[u8], content_type: Option<&str>) -> String {
     text.into_owned()
 }
 
-/// The `Content-Type` header of `response`, lowercased later by its reader.
-pub(crate) fn content_type(response: &reqwest::Response) -> Option<String> {
-    response
-        .headers()
-        .get(CONTENT_TYPE)
-        .and_then(|value| value.to_str().ok())
-        .map(str::to_owned)
+/// The media type `response` declares, read once with `mime` (RFC 9110's
+/// grammar: quoted values, case-insensitive names) rather than by hand. A
+/// header it cannot read counts as no header: both get the HTML parser.
+pub(crate) fn content_type(response: &reqwest::Response) -> Option<Mime> {
+    parse_content_type(response.headers().get(CONTENT_TYPE)?.to_str().ok()?)
 }
 
-/// The `charset` parameter of a `Content-Type` value, quotes removed.
-fn charset(content_type: &str) -> Option<&str> {
-    content_type
-        .split(';')
-        .skip(1)
-        .filter_map(|parameter| parameter.trim().split_once('='))
-        .find(|(name, _value)| name.trim().eq_ignore_ascii_case("charset"))
-        .map(|(_name, value)| value.trim().trim_matches('"'))
-        .filter(|value| !value.is_empty())
+/// `value`, a `Content-Type` header, as a media type; `None` when unreadable.
+pub(crate) fn parse_content_type(value: &str) -> Option<Mime> {
+    value.parse().ok()
 }
 
-/// `text` on one line: runs of whitespace become one space.
+/// `text` on one line: runs of whitespace become one space, built in one
+/// string with no list of words in between.
 pub(crate) fn one_line(text: &str) -> String {
-    text.split_whitespace().collect::<Vec<_>>().join(" ")
+    let mut line = String::with_capacity(text.len());
+    for word in text.split_whitespace() {
+        if !line.is_empty() {
+            line.push(' ');
+        }
+        line.push_str(word);
+    }
+    line
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{decode, one_line, parse_content_type};
+
+    #[test]
+    fn a_charset_is_read_by_the_header_grammar_not_by_semicolons() {
+        // A `;` inside a quoted value ends no parameter (RFC 9110 §5.6.6):
+        // split by hand, `charset=x"` was read and the Latin-1 page decoded
+        // as UTF-8.
+        let kind = parse_content_type(r#"text/html; note="a;charset=x"; CHARSET="ISO-8859-1""#);
+        assert_eq!(decode(b"caf\xe9", kind.as_ref()), "café");
+    }
+
+    #[test]
+    fn an_unreadable_header_falls_back_on_the_bom_then_utf8() {
+        assert_eq!(parse_content_type("not a media type"), None);
+        assert_eq!(decode("café".as_bytes(), None), "café");
+    }
+
+    #[test]
+    fn one_line_joins_every_run_of_whitespace_with_one_space() {
+        assert_eq!(one_line("  Météo\n\t à   Lyon  "), "Météo à Lyon");
+        assert_eq!(one_line(" \n "), "");
+    }
 }

@@ -98,7 +98,13 @@ fn an_unreadable_file_is_refused_without_quoting_it() {
     )
     .expect("written");
     let error = Store::load(folder.path()).expect_err("refused");
-    assert!(matches!(error, RemindersError::Unreadable { .. }));
+    assert!(matches!(
+        error,
+        RemindersError::Unreadable {
+            kind: serde_json::error::Category::Data,
+            ..
+        }
+    ));
     assert!(!error.to_string().contains("contrat"), "{error}");
 }
 

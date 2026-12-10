@@ -8,14 +8,14 @@
 //! side goes through the [`Engine`] (its tools to the [`ToolRegistry`], its
 //! policies to the permission gate, its skills to the loop).
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 
 use futures::future;
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Engine, Event, Lang, NoticeLevel, PluginEngineSpec,
-    PluginId, PluginInfo, PluginManifest, PluginPermission, PluginState, PluginStore,
+    Command, CommandError, CommandOutcome, Engine, Event, Lang, NoticeLevel, PluginId, PluginInfo,
+    PluginPermission, PluginState, PluginStore,
 };
 use parking_lot::Mutex;
 use tokio::task::JoinHandle;
@@ -23,68 +23,29 @@ use tokio_util::sync::CancellationToken;
 
 use crate::events::{Delivery, EventBus};
 
+mod builtin;
 mod notices;
 mod offer;
 mod popups;
 mod registry;
 mod relaunch;
 mod restarts;
+mod state;
 mod texts;
 
+pub use builtin::BuiltinPlugin;
 pub use registry::{PLUGIN_NOTICES_KEPT, ToolRegistry};
 
 use notices::NoticeRelay;
 pub use notices::VoiceOutput;
 use offer::Offer;
 use restarts::{AfterCrash, CALM, Restarts};
+use state::{Entry, Inner};
 
 /// The longest a plugin's start may take, its servers' initialization and
 /// tool lists included; past it, the start counts as a crash. Proposed in
 /// JAR-7: the 30 s a tool call gets (§6.2), to confirm.
 pub const PLUGIN_START_LIMIT: Duration = Duration::from_secs(30);
-
-/// A plugin of the build, as the application read it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BuiltinPlugin {
-    /// Its manifest: surfaces and rights.
-    pub manifest: PluginManifest,
-    /// What it brings to the engine, `None` for a plugin with no `[engine]`.
-    pub engine: Option<PluginEngineSpec>,
-    /// Whether the user has it on: their recorded choice, else the
-    /// manifest's `defaultEnabled`.
-    pub enabled: bool,
-}
-
-/// One plugin's place in the host.
-struct Entry {
-    plugin: Arc<BuiltinPlugin>,
-    state: PluginState,
-    restarts: Restarts,
-    /// When the user turned it on again after it was given up.
-    relaunched: Option<tokio::time::Instant>,
-    /// Its running task, which starts and watches it, while it is enabled.
-    run: Option<(CancellationToken, JoinHandle<()>)>,
-}
-
-/// What the host and its tasks share.
-struct Inner {
-    engine: Arc<dyn Engine>,
-    registry: Arc<ToolRegistry>,
-    bus: EventBus,
-    store: Arc<dyn PluginStore>,
-    /// Language of the notices: the answers' language (EF-03).
-    language: Lang,
-    voice_output: VoiceOutput,
-    /// The plugin whose notice asks whether to restart it.
-    offer: Offer,
-    plugins: Mutex<BTreeMap<PluginId, Entry>>,
-    /// The notice relay's task, from [`PluginHost::start`] to
-    /// [`PluginHost::shutdown`].
-    relay: Mutex<Option<JoinHandle<()>>>,
-    /// Held by `plugin.enable` and `plugin.disable` from check to end, so
-    /// two of them on one plugin never overlap.
-    changes: tokio::sync::Mutex<()>,
-}
 
 /// Hosts the built-in plugins.
 #[derive(Clone)]

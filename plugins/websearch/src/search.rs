@@ -75,7 +75,7 @@ impl WebSearch {
         }
         let kind = content_type(&response);
         let (body, _cut) = read_limited(response, self.config.max_page_bytes).await?;
-        let html = decode(&body, kind.as_deref());
+        let html = decode(&body, kind.as_ref());
         if is_challenge(&html) {
             return Err(Error::Blocked {
                 status: status.as_u16(),

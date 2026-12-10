@@ -48,6 +48,9 @@ const PASTE_WAIT: Duration = Duration::from_millis(500);
 /// application, with the user's clipboard saved and put back afterwards.
 pub(super) fn copy_selection(cancel: &CancellationToken) -> Result<String, WritingError> {
     let guard = ClipboardGuard::save()?;
+    // SAFETY: `GetClipboardSequenceNumber` takes no argument and reads a
+    // counter (0 without access to the window station); it needs no open
+    // clipboard.
     let before = unsafe { GetClipboardSequenceNumber() };
     send_ctrl(VK_C, cancel)?;
     let deadline = Instant::now() + COPY_WAIT;
@@ -55,6 +58,7 @@ pub(super) fn copy_selection(cancel: &CancellationToken) -> Result<String, Writi
         if cancel.is_cancelled() {
             return Err(WritingError::Cancelled);
         }
+        // SAFETY: as above, a call with no argument that only reads a counter.
         if unsafe { GetClipboardSequenceNumber() } != before {
             break;
         }
