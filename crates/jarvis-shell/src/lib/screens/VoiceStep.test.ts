@@ -4,17 +4,22 @@
 // voices come from `voice.list` and never from a list in the code, a voice
 // still to download cannot be chosen, and the test listen goes to the core
 // with the chosen language (`voice.test`).
-import { flushSync } from "svelte";
+import { flushSync, mount, unmount } from "svelte";
 import { describe, expect, it } from "vitest";
 import type { Send } from "../bridge/send";
 import type { Command } from "../protocol/Command";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
 import type { CoreSettings } from "../protocol/CoreSettings";
+import type { InstallPhase } from "../protocol/InstallPhase";
+import type { ModelInstall } from "../protocol/ModelInstall";
+import type { ModelItem } from "../protocol/ModelItem";
+import type { ModelItemStatus } from "../protocol/ModelItemStatus";
 import type { VoiceInfo } from "../protocol/VoiceInfo";
 import { settings } from "../stores/test/settings";
 import { texts } from "../texts";
 import { find, render } from "../ui/test/mount";
 import VoiceStep from "./steps/VoiceStep.svelte";
+import VoiceStepFixture from "./test/VoiceStepFixture.svelte";
 
 const SETTINGS = settings({ revision: 4 });
 
@@ -58,6 +63,39 @@ function core(voices: VoiceInfo[] = VOICES, refusal?: CommandOutcome): Fake {
     }
   };
   return { send, sent, current: () => current };
+}
+
+/** One voice of `models.state`, as the installer reports it. */
+function install(phase: InstallPhase, state: ModelItemStatus): ModelInstall {
+  const item: ModelItem = {
+    modelId: "estelle",
+    part: "voice",
+    lang: "fr",
+    status: state,
+    doneBytes: state.state === "ready" ? 10 : 0,
+    totalBytes: 10,
+  };
+  return {
+    phase,
+    items: [item],
+    doneBytes: item.doneBytes,
+    totalBytes: item.totalBytes,
+    remainingMs: null,
+    error: null,
+  };
+}
+
+/** A core whose `settings.update` waits for `release`, to hold a choice in flight. */
+function holdingCore(): { send: Send; release: () => void } {
+  let release = () => {};
+  const send: Send = async (command) => {
+    if (command.type === "voice.list") return { status: "voices", voices: VOICES };
+    if (command.type === "settings.get") return { status: "settings", settings: SETTINGS };
+    return await new Promise<CommandOutcome>((resolve) => {
+      release = () => resolve({ status: "accepted" });
+    });
+  };
+  return { send, release: () => release() };
 }
 
 async function settled(): Promise<void> {
@@ -154,7 +192,7 @@ describe("the language and voice step", () => {
     find(root, ".listen button").click();
     await settled();
     expect(sent.at(-1)).toEqual({ type: "voice.test", lang: "fr" });
-    expect(find(root, '[role="status"]').textContent).toContain(
+    expect(find(root, ".live").textContent).toContain(
       texts.journey.voiceStep.testing,
     );
 
@@ -178,7 +216,7 @@ describe("the language and voice step", () => {
     await settled();
 
     expect(sent.filter((command) => command.type === "voice.test")).toEqual([]);
-    expect(find(root, '[role="status"]').textContent).toContain(
+    expect(find(root, ".live").textContent).toContain(
       texts.journey.voiceStep.notDownloaded("Estelle"),
     );
   });
@@ -197,20 +235,23 @@ describe("the language and voice step", () => {
     await settled();
 
     expect(sent.filter((command) => command.type === "voice.test")).toEqual([]);
-    expect(find(root, '[role="status"]').textContent).toContain(
+    expect(find(root, ".live").textContent).toContain(
       texts.journey.voiceStep.absentVoice("voix-disparue"),
     );
   });
 
-  it("says when the language has no voice at all, and offers no test", async () => {
+  it("says when the language has no voice at all, once, and offers no test", async () => {
     const english = VOICES.filter((voice) => voice.lang === "en");
     const { send } = core(english);
     const root = render(VoiceStep, { settings: SETTINGS, send });
     await settled();
 
     expect(root.querySelectorAll(".voice")).toHaveLength(0);
-    expect(root.textContent).toContain(texts.journey.voiceStep.noVoice);
-    expect(find<HTMLButtonElement>(root, ".listen button").disabled).toBe(true);
+    const said = [...root.querySelectorAll("p")].filter(
+      (one) => one.textContent?.trim() === texts.journey.voiceStep.noVoice,
+    );
+    expect(said).toHaveLength(1);
+    expect(find(root, ".listen button").getAttribute("aria-disabled")).toBe("true");
   });
 
   it("says when the voices cannot be read, and reads them again on « Réessayer »", async () => {
@@ -255,6 +296,116 @@ describe("the language and voice step", () => {
       texts.voice.refused.invalid("voice is not downloaded"),
     );
     expect(pressed(root, ".language")).toEqual(["Français"]);
+  });
+
+  it("reads the settings that arrive after the mount, then the voices", async () => {
+    const { send, sent } = core();
+    const target = document.createElement("div");
+    document.body.append(target);
+    const fixture = mount(VoiceStepFixture, { target, props: { settings: null, send } });
+    flushSync();
+
+    expect(target.textContent).toContain(texts.voice.loading);
+    expect(sent).toEqual([]);
+
+    const shown = fixture as unknown as { showSettings: (next: CoreSettings) => void };
+    shown.showSettings(SETTINGS);
+    flushSync();
+    await settled();
+
+    expect(sent).toEqual([{ type: "voice.list" }]);
+    expect(target.textContent).toContain("Estelle");
+    void unmount(fixture);
+  });
+
+  it("reads the voices again when one finishes downloading", async () => {
+    let installed = false;
+    const sent: Command[] = [];
+    const send: Send = async (command) => {
+      sent.push(command);
+      switch (command.type) {
+        case "voice.list":
+          return {
+            status: "voices",
+            voices: [{ id: "estelle", lang: "fr", name: "Estelle", installed }],
+          };
+        case "settings.get":
+          return { status: "settings", settings: SETTINGS };
+        case "voice.test":
+          return { status: "accepted" };
+        default:
+          return { status: "accepted" };
+      }
+    };
+    const target = document.createElement("div");
+    document.body.append(target);
+    const fixture = mount(VoiceStepFixture, {
+      target,
+      props: { settings: SETTINGS, install: install("running", { state: "downloading" }), send },
+    });
+    flushSync();
+    await settled();
+
+    expect(target.textContent).toContain(texts.journey.voiceStep.toDownload);
+    expect(named<HTMLButtonElement>(target, ".voice", "Estelle").disabled).toBe(true);
+    expect(sent.filter((command) => command.type === "voice.list")).toHaveLength(1);
+
+    installed = true;
+    const shown = fixture as unknown as { showInstall: (next: ModelInstall) => void };
+    shown.showInstall(install("ready", { state: "ready" }));
+    flushSync();
+    await settled();
+
+    expect(sent.filter((command) => command.type === "voice.list")).toHaveLength(2);
+    const row = named<HTMLButtonElement>(target, ".voice", "Estelle");
+    expect(row.disabled).toBe(false);
+    expect(target.textContent).not.toContain(texts.journey.voiceStep.toDownload);
+
+    find(target, ".listen button").click();
+    await settled();
+    expect(sent.at(-1)).toEqual({ type: "voice.test", lang: "fr" });
+    void unmount(fixture);
+  });
+
+  it("keeps the focus on a choice while it is sent, marking it aria-disabled", async () => {
+    for (const [selector, name] of [
+      [".language", "Anglais"],
+      [".voice", "Claire"],
+    ] as const) {
+      const { send, release } = holdingCore();
+      const root = render(VoiceStep, { settings: SETTINGS, send });
+      await settled();
+
+      const button = named<HTMLButtonElement>(root, selector, name);
+      button.focus();
+      button.click();
+      flushSync();
+
+      expect(document.activeElement, name).toBe(button);
+      expect(button.getAttribute("aria-disabled"), name).toBe("true");
+      expect(button.disabled, name).toBe(false);
+
+      release();
+      await settled();
+      expect(button.getAttribute("aria-disabled"), name).toBe("false");
+    }
+  });
+
+  it("says why the core refused the test listen", async () => {
+    const send: Send = async (command) => {
+      if (command.type === "voice.list") return { status: "voices", voices: VOICES };
+      if (command.type === "voice.test") {
+        return { status: "rejected", error: { code: "voice_unavailable", reason: "no voice" } };
+      }
+      return { status: "accepted" };
+    };
+    const root = render(VoiceStep, { settings: SETTINGS, send });
+    await settled();
+
+    find(root, ".listen button").click();
+    await settled();
+
+    expect(find(root, ".live").textContent).toContain(texts.voice.testRefused("no voice"));
   });
 
   it("waits without asking a core that published no settings", () => {

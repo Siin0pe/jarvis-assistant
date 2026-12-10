@@ -12,6 +12,7 @@
   import { send as coreSend, type Send } from "../bridge/send";
   import type { CoreSettings } from "../protocol/CoreSettings";
   import type { Lang } from "../protocol/Lang";
+  import type { ModelInstall } from "../protocol/ModelInstall";
   import type { VoiceInfo } from "../protocol/VoiceInfo";
   import { newest, refusalText, testRefusalText } from "../settings/voice";
   import { texts } from "../texts";
@@ -27,10 +28,13 @@
 
   let {
     settings,
+    install = null,
     send = coreSend,
   }: {
     /** The settings as the core last published them; `null` until the HUD has them. */
     settings: CoreSettings | null;
+    /** The models' installation (`models.state`): a voice that finishes downloading is read again. */
+    install?: ModelInstall | null;
     /** Sends the step's commands. */
     send?: Send;
   } = $props();
@@ -53,17 +57,25 @@
   const rows = $derived(current === null || listed === null ? [] : voiceChoices(listed, current));
   const chosen = $derived(current === null || listed === null ? null : chosenVoice(listed, current));
   const hint = $derived(
-    chosen !== null
-      ? chosen.absent
+    chosen === null
+      ? null
+      : chosen.absent
         ? texts.journey.voiceStep.absentVoice(chosen.name)
         : chosen.installed
           ? null
-          : texts.journey.voiceStep.notDownloaded(chosen.name)
-      : listed !== null && rows.length === 0
-        ? texts.journey.voiceStep.noVoice
-        : null,
+          : texts.journey.voiceStep.notDownloaded(chosen.name),
   );
   const canTest = $derived(current !== null && listed !== null && rows.length > 0);
+  /**
+   * Where each voice of `models.state` stands. A voice that finishes
+   * downloading makes the list change, so `voice.list` is read again.
+   */
+  const voiceStates = $derived(
+    (install?.items ?? [])
+      .filter((item) => item.part === "voice")
+      .map((item) => `${item.modelId}:${item.status.state}`)
+      .join("|"),
+  );
 
   async function loadVoices(): Promise<void> {
     voices = "loading";
@@ -126,7 +138,7 @@
    * is never asked of the core: the button says why and nothing is sent.
    */
   async function listen(): Promise<void> {
-    if (current === null || putting) return;
+    if (current === null || putting || !canTest) return;
     tested = null;
     if (chosen === null) {
       tested = texts.journey.voiceStep.noVoice;
@@ -153,18 +165,27 @@
 
   // The core publishes the settings with the journey's state; a HUD without
   // them shows the step waiting rather than asking a core that said nothing.
-  // The voices are read once, when the settings first come.
-  let listedVoices = false;
+  // The voices are read once the settings come, then again whenever a voice
+  // of `models.state` changes state: a voice that finishes downloading
+  // becomes choosable and testable without leaving the step.
+  let voicesRead = false;
+  let seenVoiceStates = "";
   $effect(() => {
-    if (settings === null || listedVoices) return;
-    listedVoices = true;
+    const states = voiceStates;
+    if (settings === null) return;
+    if (!voicesRead) {
+      voicesRead = true;
+      seenVoiceStates = states;
+      void loadVoices();
+      return;
+    }
+    if (states === seenVoiceStates) return;
+    seenVoiceStates = states;
     void loadVoices();
   });
 </script>
 
-{#if current === null}
-  <p class="note" role="status">{texts.voice.loading}</p>
-{:else}
+{#if current !== null}
   <div class="step">
     <fieldset class="group">
       <legend>{texts.journey.voiceStep.language}</legend>
@@ -174,7 +195,7 @@
             type="button"
             class="language"
             aria-pressed={current.language === language}
-            disabled={putting}
+            aria-disabled={putting}
             onclick={() => void chooseLanguage(language)}
           >
             {texts.journey.voiceStep.languages[language]}
@@ -185,23 +206,28 @@
 
     <fieldset class="group">
       <legend>{texts.journey.voiceStep.voice}</legend>
-      {#if voices === "loading"}
-        <p class="note" role="status">{texts.journey.voiceStep.loading}</p>
-      {:else if voices === "failed"}
-        <p class="note" role="status">{texts.journey.voiceStep.failed}</p>
+      <div class="voices-status" role="status">
+        {#if voices === "loading"}
+          <p class="note">{texts.journey.voiceStep.loading}</p>
+        {:else if voices === "failed"}
+          <p class="note">{texts.journey.voiceStep.failed}</p>
+        {/if}
+      </div>
+      {#if voices === "failed"}
         <Button size="compact" onclick={() => void loadVoices()}>
           {texts.journey.voiceStep.retry}
         </Button>
-      {:else if rows.length === 0}
+      {:else if listed !== null && rows.length === 0}
         <p class="note">{texts.journey.voiceStep.noVoice}</p>
-      {:else}
+      {:else if listed !== null}
         <div class="voices">
           {#each rows as voice (voice.id)}
             <button
               type="button"
               class="voice"
               aria-pressed={chosen?.id === voice.id}
-              disabled={putting || !mayChoose(voice)}
+              aria-disabled={putting || !mayChoose(voice)}
+              disabled={!mayChoose(voice)}
               onclick={() => void chooseVoice(voice.id)}
             >
               <span class="mark" aria-hidden="true"></span>
@@ -218,7 +244,7 @@
     </fieldset>
 
     <div class="listen">
-      <Button disabled={putting || !canTest} onclick={() => void listen()}>
+      <Button aria-disabled={!canTest} onclick={() => void listen()}>
         {texts.journey.voiceStep.test}
       </Button>
       {#if hint !== null}
@@ -229,7 +255,9 @@
 {/if}
 
 <div class="live" role="status">
-  {#if tested !== null}
+  {#if current === null}
+    <p class="note">{texts.voice.loading}</p>
+  {:else if tested !== null}
     <p class="note">{tested}</p>
   {/if}
 </div>
@@ -291,8 +319,8 @@
     color: var(--color-text);
   }
 
-  .language:disabled,
-  .voice:disabled {
+  .language[aria-disabled="true"],
+  .voice[aria-disabled="true"] {
     cursor: not-allowed;
   }
 
@@ -352,7 +380,7 @@
 
   .state {
     margin-left: auto;
-    font-size: var(--text-small);
+    font-size: var(--text-caption);
     color: var(--color-text-muted);
   }
 
@@ -367,7 +395,7 @@
   .hint,
   .note {
     margin: var(--space-12) 0 0;
-    font-size: var(--text-small);
+    font-size: var(--text-caption);
     line-height: var(--leading-list);
     color: var(--color-text-muted);
   }
@@ -384,7 +412,7 @@
   .problem {
     max-width: 560px;
     margin: var(--space-12) 0 0;
-    font-size: var(--text-small);
+    font-size: var(--text-caption);
     color: var(--color-danger);
   }
 </style>
