@@ -159,3 +159,26 @@ test("a system name read from the whole predicate, not only its first word", () 
     "all(not(windows), unix), derive(Clone)",
   ]);
 });
+
+test("a system module written inline is a violation, not a seam", () => {
+  const source = [
+    "#[cfg(windows)]",
+    "mod system {",
+    "    pub fn folders() {}",
+    "}",
+    "#[cfg(windows)]",
+    "pub(crate) mod other { fn f() {} }",
+  ].join("\n");
+  assert.deepEqual(
+    scanFile("crates/x/src/paths.rs", source).violations.map(({ line }) => line),
+    [1, 5],
+  );
+  // The same module in its own file is the seam.
+  const seam = "#[cfg(windows)]\nmod windows;\n#[cfg(windows)]\nuse self::windows as system;";
+  assert.deepEqual(scanFile("crates/x/src/paths.rs", seam).violations, []);
+});
+
+test("an inline test module that names a system is still test code", () => {
+  const source = '#[cfg(all(test, target_os = "linux"))]\nmod tests {\n    fn a() {}\n}';
+  assert.deepEqual(scanFile("crates/x/src/gpu.rs", source).violations, []);
+});

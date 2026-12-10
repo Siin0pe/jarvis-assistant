@@ -1,0 +1,25 @@
+//! Windows: the system folders the spec lists, from the Known Folders API
+//! (`SHGetKnownFolderPath`) rather than from environment variables, which
+//! any parent process can change, and the user's `.ssh`. A folder this
+//! system lacks (no 32-bit `Program Files` on 32-bit Windows) is left out.
+
+use std::path::{Path, PathBuf};
+
+use known_folders::{KnownFolder, get_known_folder_path};
+
+pub(super) fn protected_folders(home: Option<&Path>) -> Vec<PathBuf> {
+    let mut folders: Vec<_> = [
+        KnownFolder::Windows,
+        KnownFolder::ProgramFiles,
+        KnownFolder::ProgramFilesX86,
+        KnownFolder::ProgramData,
+    ]
+    .into_iter()
+    .filter_map(get_known_folder_path)
+    .collect();
+    if let Some(roaming) = get_known_folder_path(KnownFolder::RoamingAppData) {
+        folders.push(roaming.join("Microsoft"));
+    }
+    folders.extend(home.map(|home| home.join(".ssh")));
+    folders
+}

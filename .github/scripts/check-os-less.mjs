@@ -28,9 +28,10 @@
 // - a per-system implementation file: its name is `windows.rs`, `linux.rs`,
 //   `macos.rs` or `unix.rs`, or it sits in a folder of that name
 //   (ADR-0014's layout, e.g. `priority/linux.rs`);
-// - the seam that selects such a module: a `mod` declaration or a `use`
+// - the seam that selects such a module: a `mod name;` declaration or a `use`
 //   re-export gated by a system `cfg`, which is exactly the pattern
-//   ADR-0014 asks for;
+//   ADR-0014 asks for. An inline `mod name { … }` is code, not a seam: it
+//   goes to a file per system;
 // - test code: a file under `tests/`, a file named `tests.rs` or
 //   `*_tests.rs`, or anything inside a `#[cfg(test)]` module. Tests may
 //   check a system's own behaviour; the rule is about business code.
@@ -212,7 +213,11 @@ function itemAfterAttribute(masked, attributeClose) {
     /^(?:pub(?:\s*\([^)]*\))?\s+)?(?:async\s+|unsafe\s+|const\s+|default\s+)*(mod|use)\b/.exec(
       masked.slice(index, index + 200),
     );
-  return item === null ? null : { keyword: item[1], index };
+  if (item === null) return null;
+  // `mod name { … }` holds code: only `mod name;` selects a file.
+  const inline =
+    item[1] === "mod" && /^(?:pub(?:\s*\([^)]*\))?\s+)?mod\s+[A-Za-z0-9_]+\s*\{/.test(masked.slice(index, index + 200));
+  return { keyword: item[1], index, inline };
 }
 
 /**
@@ -264,7 +269,8 @@ export function findSystemCfgs(source) {
       }
     }
     const item = attribute && !inner ? itemAfterAttribute(masked, close) : null;
-    const seam = item !== null && (item.keyword === "mod" || item.keyword === "use");
+    const seam =
+      item !== null && !item.inline && (item.keyword === "mod" || item.keyword === "use");
     all.push({
       line: lineOf(masked, start),
       expression: source.slice(open + 1, close).trim(),
@@ -284,7 +290,8 @@ export function findSystemCfgs(source) {
   for (const cfg of all) {
     if (cfg.testGate && cfg.item !== null && cfg.item.keyword === "mod") {
       const range = testModuleRange(masked, cfg.item);
-      if (range !== null) testRanges.push(range);
+      // From the attribute, so a gate that names a system and `test` is inside.
+      if (range !== null) testRanges.push([cfg.start, range[1]]);
     }
   }
   const isTest = (cfg) =>
