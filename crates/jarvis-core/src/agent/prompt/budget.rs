@@ -1,7 +1,7 @@
 //! The context budget of a request (JAR-201): how many estimated tokens one
 //! request may carry, and how a conversation that outgrows it is cut.
 
-use jarvis_protocol::{ChatMessage, ToolContent, ToolSpec, link_line};
+use jarvis_protocol::{ChatMessage, ToolContent, ToolSpec, link_line_len};
 
 /// The profile's context size the budget is computed from (spec §6.3).
 pub(crate) const CONTEXT_TOKENS: usize = 32_768;
@@ -35,7 +35,7 @@ impl PromptBudget {
             .map(|tool| {
                 estimated_tokens(&tool.name)
                     + estimated_tokens(&tool.description)
-                    + estimated_tokens(&tool.input_schema.to_string())
+                    + schema_tokens(&tool.input_schema)
             })
             .sum();
         Self {
@@ -49,7 +49,36 @@ impl PromptBudget {
 /// JAR-116). A cautious estimate for prose, not a bound: digits, emoji or
 /// non-Latin text can take more.
 pub(super) fn estimated_tokens(text: &str) -> usize {
-    text.len().div_ceil(3)
+    estimated_bytes(text.len())
+}
+
+/// [`estimated_tokens`] of a length already counted, without building the
+/// text.
+fn estimated_bytes(bytes: usize) -> usize {
+    bytes.div_ceil(3)
+}
+
+/// The tokens a tool's input schema is estimated to take, counted as it is
+/// serialized: the same bytes as `schema.to_string()`, without the `String`.
+fn schema_tokens(schema: &serde_json::Value) -> usize {
+    /// Adds up the bytes written, and keeps nothing.
+    struct Count(usize);
+    impl std::io::Write for Count {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0 += buf.len();
+            Ok(buf.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut count = Count(0);
+    if serde_json::to_writer(&mut count, schema).is_err() {
+        // A JSON value always serializes; count its text if it ever does not.
+        return estimated_tokens(&schema.to_string());
+    }
+    estimated_bytes(count.0)
 }
 
 /// The tokens an image is estimated to take (proposed): a 1920×1080 screen
@@ -79,7 +108,7 @@ fn part_tokens(part: &ToolContent) -> usize {
         // The line the model reads, not the fields it never gets.
         ToolContent::ResourceLink {
             uri, name, title, ..
-        } => estimated_tokens(&link_line(uri, name, title.as_deref())),
+        } => estimated_bytes(link_line_len(uri, name, title.as_deref())),
     }
 }
 
@@ -272,6 +301,21 @@ mod tests {
         let left = PromptBudget::of_ctx_size(8_192).less_tools(&[tool]);
         // 1 for the name, 100 for the description, 1 for the schema.
         assert_eq!(left.tokens, 6_000 - 102);
+    }
+
+    #[test]
+    fn a_schema_counts_what_its_text_takes() {
+        for schema in [
+            json!({}),
+            json!({ "type": "object", "properties": { "query": { "type": "string" } } }),
+            json!({ "items": [1, 2.5, true, null, "é"], "nested": { "a": [{}] } }),
+        ] {
+            assert_eq!(
+                schema_tokens(&schema),
+                estimated_tokens(&schema.to_string()),
+                "{schema}"
+            );
+        }
     }
 
     #[test]

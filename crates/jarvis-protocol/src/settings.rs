@@ -235,7 +235,7 @@ mod tests {
                         start_min: 1_320,
                         end_min: 1_440,
                     }),
-                    ..base.clone()
+                    ..base
                 },
                 SettingsError::QuietHours(1_440),
             ),

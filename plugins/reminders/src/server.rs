@@ -264,7 +264,7 @@ impl ServerHandler for RemindersServer {
         let (sender, receiver) = mpsc::channel(NOTICES_KEPT);
         *self.reminders.notices.lock() = Some(sender.clone());
         let stop = self.stop.0.clone();
-        tokio::spawn(ring::forward(receiver, context.peer.clone(), stop.clone()));
+        tokio::spawn(ring::forward(receiver, context.peer, stop.clone()));
         tokio::spawn(ring::schedule(Arc::clone(&self.reminders), sender, stop));
     }
 }

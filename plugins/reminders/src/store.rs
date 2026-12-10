@@ -119,17 +119,19 @@ impl Store {
             });
         }
         let mut ids = HashSet::new();
+        let mut problem = None;
         for reminder in &file.reminders {
-            reminder.check().map_err(|error| RemindersError::Stored {
-                path: path.clone(),
-                reason: error.to_string(),
-            })?;
-            if !ids.insert(reminder.id.as_str()) {
-                return Err(RemindersError::Stored {
-                    path: path.clone(),
-                    reason: format!("the id {:?} is held twice", reminder.id),
-                });
+            if let Err(error) = reminder.check() {
+                problem = Some(error.to_string());
+                break;
             }
+            if !ids.insert(reminder.id.as_str()) {
+                problem = Some(format!("the id {:?} is held twice", reminder.id));
+                break;
+            }
+        }
+        if let Some(reason) = problem {
+            return Err(RemindersError::Stored { path, reason });
         }
         Ok(Self {
             reminders: file.reminders,

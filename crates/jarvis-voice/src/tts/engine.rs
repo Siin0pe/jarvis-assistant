@@ -276,6 +276,12 @@ impl VoiceSwitch {
         voices: &[(Lang, &CatalogVoice)],
     ) -> Vec<Result<Arc<LoadedVoice>, VoiceSetupError>> {
         std::thread::scope(|scope| {
+            // Every thread starts before any is joined: the voices load at
+            // once, and the slowest sets the wait (JAR-129).
+            #[expect(
+                clippy::needless_collect,
+                reason = "every thread starts before any is joined, so the voices load at once"
+            )]
             let loading: Vec<_> = voices
                 .iter()
                 .map(|&(lang, voice)| {

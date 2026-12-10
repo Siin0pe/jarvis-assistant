@@ -54,11 +54,11 @@ impl SentenceSplitter {
         self.pending.push_str(delta);
         let mut sentences = Vec::new();
         while let Some(end) = boundary(&self.pending) {
-            let sentence: String = self.pending.drain(..end).collect();
-            let sentence = sentence.trim();
+            let sentence = self.pending[..end].trim();
             if !sentence.is_empty() {
                 sentences.push(sentence.to_owned());
             }
+            self.pending.drain(..end);
         }
         sentences
     }
@@ -73,53 +73,57 @@ impl SentenceSplitter {
 }
 
 /// Byte offset where the first complete sentence of `text` ends, if any.
+///
+/// Scans `text` in place: it runs once per text delta, so it collects
+/// nothing (`JAR-293`).
 fn boundary(text: &str) -> Option<usize> {
-    let chars: Vec<(usize, char)> = text.char_indices().collect();
-    let char_at = |index: usize| chars.get(index).map(|&(_, c)| c);
-    let offset = |index: usize| chars.get(index).map_or(text.len(), |&(at, _)| at);
     let is_space = |c: char| c.is_whitespace() && c != '\n';
 
-    for (index, &(at, c)) in chars.iter().enumerate() {
+    for (at, c) in text.char_indices() {
         if c == '\n' {
-            return Some(offset(index + 1));
+            return Some(at + c.len_utf8());
         }
         if !TERMINATORS.contains(&c) {
             continue;
         }
-        let mut end = index + 1;
-        while char_at(end).is_some_and(|c| TERMINATORS.contains(&c)) {
-            end += 1;
+        let mut end = at + c.len_utf8();
+        while let Some(next) = text[end..].chars().next() {
+            if !TERMINATORS.contains(&next) {
+                break;
+            }
+            end += next.len_utf8();
         }
-        let single_dot = c == '.' && end == index + 1;
+        let single_dot = c == '.' && end == at + c.len_utf8();
         // Closing quotes, also after a space as French writes « … ».
         loop {
             let mut next = end;
-            while char_at(next).is_some_and(is_space) {
-                next += 1;
+            while let Some(ch) = text[next..].chars().next() {
+                if !is_space(ch) {
+                    break;
+                }
+                next += ch.len_utf8();
             }
-            if char_at(next).is_some_and(|c| CLOSERS.contains(&c)) {
-                end = next + 1;
-            } else {
-                break;
+            match text[next..].chars().next() {
+                Some(closer) if CLOSERS.contains(&closer) => end = next + closer.len_utf8(),
+                _ => break,
             }
         }
-        match char_at(end) {
-            // Nothing after yet: the next delta decides.
-            None => return None,
-            Some(next) if next.is_whitespace() => {
-                if single_dot && keeps_going(text, at) {
-                    continue;
-                }
-                let mut after = end;
-                while char_at(after).is_some_and(is_space) {
-                    after += 1;
-                }
-                // Only spaces so far: a closing quote may still come.
-                char_at(after)?;
-                return Some(offset(end));
+        // Nothing after yet: the next delta decides.
+        let next = text[end..].chars().next()?;
+        if next.is_whitespace() {
+            if single_dot && keeps_going(text, at) {
+                continue;
             }
-            // "3.14", "jarvis.fr", "1,5": not an end.
-            Some(_) => {}
+            let mut after = end;
+            while let Some(ch) = text[after..].chars().next() {
+                if !is_space(ch) {
+                    break;
+                }
+                after += ch.len_utf8();
+            }
+            // Only spaces so far: a closing quote may still come.
+            text[after..].chars().next()?;
+            return Some(end);
         }
     }
     None
