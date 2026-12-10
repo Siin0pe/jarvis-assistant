@@ -21,7 +21,7 @@ mod memory;
 mod onboarding;
 mod plugins;
 
-pub use onboarding::onboarding;
+pub use onboarding::{onboarding, onboarding_restarted};
 
 /// `status` of a core at rest, the model and the voice ready, after a
 /// first conversation.
@@ -326,7 +326,7 @@ pub fn all() -> Vec<(&'static str, CommandOutcome)> {
             onboarding(),
         ),
         (Command::OnboardingFinish.name(), onboarding()),
-        (Command::OnboardingRestart.name(), onboarding()),
+        (Command::OnboardingRestart.name(), onboarding_restarted()),
         (Command::PermissionSettings.name(), permission_settings()),
         (
             Command::PermissionUpdate {

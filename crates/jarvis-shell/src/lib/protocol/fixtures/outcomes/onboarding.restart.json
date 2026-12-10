@@ -10,9 +10,9 @@
       "download",
       "ready"
     ],
-    "step": "model",
+    "step": "welcome",
     "open": true,
-    "relaunched": false,
+    "relaunched": true,
     "machine": {
       "card": {
         "name": "NVIDIA GeForce RTX 5080",
