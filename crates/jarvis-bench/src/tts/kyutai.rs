@@ -241,6 +241,18 @@ fn voice_states(
     Ok(states)
 }
 
+/// Why `path` is not there: Windows answers « not found » for a file inside
+/// a path whose folder is itself a file, so `dir` is asked about too.
+fn not_there(dir: &Path, path: PathBuf) -> KyutaiError {
+    match std::fs::metadata(dir) {
+        Ok(metadata) if !metadata.is_dir() => KyutaiError::ReadFolder {
+            path: dir.to_path_buf(),
+            source: std::io::Error::new(std::io::ErrorKind::NotADirectory, "not a folder"),
+        },
+        _ => KyutaiError::Missing(path),
+    }
+}
+
 /// A folder that cannot be listed is missing when it is not there, and
 /// unreadable otherwise: a folder Jarvis cannot read is never taken for one
 /// that is not installed (AGENTS.md: a `read_dir` error mapped to « missing »
@@ -264,7 +276,7 @@ fn existing(dir: &Path, name: &str) -> Result<String, KyutaiError> {
     let metadata = match std::fs::metadata(&path) {
         Ok(metadata) => metadata,
         Err(source) if source.kind() == std::io::ErrorKind::NotFound => {
-            return Err(KyutaiError::Missing(path));
+            return Err(not_there(dir, path));
         }
         Err(source) => return Err(unreadable(dir, source)),
     };

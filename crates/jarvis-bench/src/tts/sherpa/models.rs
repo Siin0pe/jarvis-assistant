@@ -27,7 +27,7 @@ fn existing_file(path: &Path) -> Result<String, SherpaError> {
     let metadata = match std::fs::metadata(path) {
         Ok(metadata) => metadata,
         Err(source) if source.kind() == std::io::ErrorKind::NotFound => {
-            return Err(SherpaError::MissingFile(path.to_path_buf()));
+            return Err(not_there(folder, path));
         }
         Err(source) => return Err(unreadable(folder, source)),
     };
@@ -35,6 +35,18 @@ fn existing_file(path: &Path) -> Result<String, SherpaError> {
         utf8(path)
     } else {
         Err(SherpaError::MissingFile(path.to_path_buf()))
+    }
+}
+
+/// Why `path` is not there: Windows answers « not found » for a file inside
+/// a path whose folder is itself a file, so `folder` is asked about too.
+fn not_there(folder: &Path, path: &Path) -> SherpaError {
+    match std::fs::metadata(folder) {
+        Ok(metadata) if !metadata.is_dir() => SherpaError::ReadFolder {
+            path: folder.to_path_buf(),
+            source: std::io::Error::new(std::io::ErrorKind::NotADirectory, "not a folder"),
+        },
+        _ => SherpaError::MissingFile(path.to_path_buf()),
     }
 }
 
