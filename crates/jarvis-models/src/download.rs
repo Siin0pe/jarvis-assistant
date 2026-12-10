@@ -44,6 +44,29 @@ pub(crate) enum Fetched {
     Stopped,
 }
 
+/// The HTTP client's error of a download, kept apart from
+/// [`ModelsError`](crate::ModelsError) so that this module is the only one
+/// that names `reqwest` (AGENTS.md, « Edges hold the outside »; JAR-272).
+///
+/// Its `Display` and its source are the client's error unchanged.
+#[derive(Debug, thiserror::Error)]
+#[error("{0}")]
+pub struct HttpError(#[from] reqwest::Error);
+
+impl HttpError {
+    /// Whether the request was refused because the server redirected it.
+    #[must_use]
+    pub fn is_redirect(&self) -> bool {
+        self.0.is_redirect()
+    }
+
+    /// Whether the request failed because it timed out.
+    #[must_use]
+    pub fn is_timeout(&self) -> bool {
+        self.0.is_timeout()
+    }
+}
+
 /// Downloads `file` into `part`, then checks it.
 ///
 /// `part` is kept between runs: bytes already there are hashed again, and
@@ -141,7 +164,7 @@ async fn attempt(
         };
         let response = sent.map_err(|source| ModelsError::Http {
             url: file.url.clone(),
-            source,
+            source: source.into(),
         })?;
         match response.status() {
             StatusCode::PARTIAL_CONTENT
@@ -267,7 +290,7 @@ impl<'a> PartialFile<'a> {
                     out.flush().await.map_err(io_error(path))?;
                     return Err(ModelsError::Http {
                         url: file.url.clone(),
-                        source,
+                        source: source.into(),
                     });
                 }
             };

@@ -45,8 +45,9 @@ pub enum VoiceEngine {
     Vits,
     /// Kyutai's Pocket TTS, which reads text through its own tokenizer:
     /// its folder holds `model.safetensors`, `tokenizer.json` and one
-    /// predefined voice state, `<voice>.safetensors` (ADR-0042). No build
-    /// of `jarvis-voice` runs it yet (JAR-99, JAR-100).
+    /// predefined voice state, `<voice>.safetensors` (ADR-0042). `jarvis-voice`
+    /// runs it through Kyutai's own model code, vendored in `vendor/`
+    /// (JAR-128).
     Pocket,
 }
 

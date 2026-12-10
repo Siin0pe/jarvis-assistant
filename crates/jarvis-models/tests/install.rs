@@ -268,3 +268,47 @@ async fn a_stopped_download_keeps_its_bytes_and_the_next_install_resumes_them() 
     );
     assert!(installed(dest.path(), &model).unwrap());
 }
+
+/// A stop asked before the run costs nothing: no partial folder, no file, no
+/// request, no progress — the call stops before every side effect
+/// (AGENTS.md, « A cancelled task checks its token before every side
+/// effect », JAR-281).
+#[tokio::test]
+async fn an_install_with_a_cancelled_token_downloads_nothing() {
+    let server = FileServer::start().await;
+    let bytes = content(10_000);
+    let model = model(
+        "vad",
+        vec![file(
+            "vad.onnx",
+            server.put("vad.onnx", bytes.clone()),
+            &bytes,
+        )],
+    );
+    let dest = tempfile::tempdir().unwrap();
+    let installer = Installer::open(dest.path()).unwrap();
+    let cancel = CancellationToken::new();
+    cancel.cancel();
+    let reports = Mutex::new(Vec::new());
+
+    let outcome = installer
+        .install_watched(
+            &model,
+            &|now: InstallProgress| reports.lock().push(now.on_disk),
+            &cancel,
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(outcome, Outcome::Stopped);
+    assert!(server.ranges().is_empty(), "a byte was asked for");
+    assert!(reports.lock().is_empty(), "progress was reported");
+    assert!(
+        !dest.path().join(".partial").exists(),
+        "a partial folder was created"
+    );
+    assert!(
+        !dest.path().join("vad").exists(),
+        "a model folder was created"
+    );
+}

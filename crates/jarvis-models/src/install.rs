@@ -130,7 +130,7 @@ impl Installer {
             .build()
             .map_err(|source| ModelsError::Http {
                 url: String::new(),
-                source,
+                source: source.into(),
             })?;
         Ok(Self {
             client,
@@ -188,7 +188,8 @@ impl Installer {
     /// then as they arrive) and the bytes received from the network by this
     /// call, and stopping when `cancel` fires: the download stops at once
     /// and the call returns [`Outcome::Stopped`], the bytes received kept.
-    /// An archive already downloaded is unpacked first.
+    /// A token already cancelled stops the call before it hashes, records or
+    /// creates anything. An archive already downloaded is unpacked first.
     ///
     /// Each file checked is recorded (`.<name>.sha256`), for [`installed`](crate::installed()).
     ///
@@ -201,6 +202,13 @@ impl Installer {
         progress: &(dyn Fn(InstallProgress) + Send + Sync),
         cancel: &CancellationToken,
     ) -> Result<Outcome> {
+        // Checked before every side effect: a pause asked before this run
+        // (or between two of its files) leaves no record and no partial file
+        // (AGENTS.md, « A cancelled task checks its token before every side
+        // effect », JAR-281).
+        if cancel.is_cancelled() {
+            return Ok(Outcome::Stopped);
+        }
         // A record's temporary file left by a crash.
         let dir = self.model_dir(model);
         blocking(&self.model_dir(model), move || record::clean(&dir)).await?;
@@ -209,6 +217,9 @@ impl Installer {
         let mut before = 0;
         let mut outcome = Outcome::AlreadyPresent;
         for file in &model.files {
+            if cancel.is_cancelled() {
+                return Ok(Outcome::Stopped);
+            }
             let report = |on_disk: u64| {
                 progress(InstallProgress {
                     on_disk: before + on_disk,

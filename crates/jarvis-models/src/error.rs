@@ -54,9 +54,9 @@ pub enum ModelsError {
     Http {
         /// The address asked for.
         url: String,
-        /// The underlying error.
+        /// The underlying error, which keeps the client's cause.
         #[source]
-        source: reqwest::Error,
+        source: crate::download::HttpError,
     },
     /// The server answered with a status other than 200 or 206.
     #[error("download of {url} failed with HTTP status {status}")]

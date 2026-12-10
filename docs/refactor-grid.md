@@ -1836,7 +1836,7 @@ N5, and the « Official references » table by C4.
 
 ### A.4 Rules that were broken before
 
-The 198 lessons, and the four triggers above them, in the order AGENTS.md lists
+The lessons, and the four triggers above them, in the order AGENTS.md lists
 them. The links of the original rule are kept as their text, so no anchor of this
 page is implied.
 
@@ -2044,6 +2044,9 @@ page is implied.
 | 200 | **A file another machine downloads must sit on a published Release**: `releases/download/beta/latest-beta.json` is not served from a draft, so a be… | V7 |
 | 201 | **Give every event its plugin scope in the same change**: `onboarding.state` reached `EVENT_TYPES` without `event_scope` (JAR-261), so no plugin co… | H15 |
 | 202 | **Never give two files of one folder names that differ only by case**: Windows and macOS keep one of them, and svelte-check refused the project on… | A11 |
+| 203 | **A check for the crate a module uses reads its imports, not the paths in a body**: cargo-modules 0.28.0 builds a module's `uses` edges from its sc… | F1, C9 |
+| 204 | **Give every integration test that needs a feature its `required-features`, and check the tests too**: `jarvis-models`' `tests/archive.rs` and `tes… | F3, T12 |
+| 205 | **A crate named only through a re-export escapes the responsibility map**: `jarvis-model`'s `launch.rs` wrote `reqwest::Url`, which cargo-modules… | F1, C9 |
 
 
 ### A.5 Code rules

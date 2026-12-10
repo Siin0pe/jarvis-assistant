@@ -489,12 +489,6 @@ export const PENDING = [
     module: "jarvis_storage::error",
     reason: "JAR-282 (Refactor · jarvis-storage): `StorageError::Logger` wraps the subscriber's error",
   },
-  {
-    pkg: "jarvis-models",
-    crate: "reqwest",
-    module: "jarvis_models::error",
-    reason: "JAR-281 (Refactor · jarvis-model, jarvis-models and jarvis-process): `ModelsError` wraps the HTTP client's error",
-  },
 ];
 
 /** Whether `module` is `owner` or a module under it. */
