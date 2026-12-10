@@ -8,7 +8,22 @@ use crate::onboarding::{
     MINIMUM_DRIVER_MAJOR, MachineState, NvidiaCard, OnboardingState, OnboardingStep,
 };
 
-/// `onboarding.get`, `.go`, `.finish` and `.restart`: the journey open on
+/// `onboarding.restart`: the journey opened again at its first step, held in
+/// memory and not written (ADR-0072 point 6), the machine and the catalogue
+/// as the first launch reads them.
+#[must_use]
+pub fn onboarding_restarted() -> CommandOutcome {
+    match onboarding() {
+        CommandOutcome::Onboarding { mut onboarding } => {
+            onboarding.step = OnboardingStep::Welcome;
+            onboarding.relaunched = true;
+            CommandOutcome::Onboarding { onboarding }
+        }
+        other => other,
+    }
+}
+
+/// `onboarding.get`, `.go`, and `.finish`: the journey open on
 /// the model step, as the first launch shows it (JAR-261), the machine read
 /// (JAR-262) on the card of the first beta.
 #[must_use]

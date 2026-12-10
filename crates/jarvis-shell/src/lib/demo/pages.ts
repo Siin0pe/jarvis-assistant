@@ -28,6 +28,7 @@ import SettingsVoiceDemo from "./SettingsVoiceDemo.svelte";
 import SettingsWaylandDemo from "./SettingsWaylandDemo.svelte";
 import SettingsPermissionsDemo from "./SettingsPermissionsDemo.svelte";
 import SettingsPrivacyDemo from "./SettingsPrivacyDemo.svelte";
+import SettingsRestartDemo from "./SettingsRestartDemo.svelte";
 import SettingsRuleRemovalDemo from "./SettingsRuleRemovalDemo.svelte";
 import SettingsThemeDemo from "./SettingsThemeDemo.svelte";
 import SettingsUpdatesDemo from "./SettingsUpdatesDemo.svelte";
@@ -58,6 +59,8 @@ export const demoPages: Partial<Record<string, Component>> = {
   settings_permissions: SettingsPermissionsDemo,
   settings_rule_removal: SettingsRuleRemovalDemo,
   settings_privacy: SettingsPrivacyDemo,
+  // « Fonctions » at « Relancer l'accueil » (JAR-269).
+  settings_restart: SettingsRestartDemo,
   // The update found, downloaded and ready (JAR-159).
   settings_updates: SettingsUpdatesDemo,
   // The light theme turned on and off, on each section (JAR-154).

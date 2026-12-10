@@ -26,7 +26,17 @@
     section = "model",
     stream = "profile_switch",
     without = [],
-  }: { section?: SettingsSection; stream?: string; without?: Command["type"][] } = $props();
+    scrollTo = null,
+  }: {
+    section?: SettingsSection;
+    stream?: string;
+    without?: Command["type"][];
+    /**
+     * A selector of a row to bring into view once the settings are drawn
+     * (`settings_restart`, JAR-269): the capture bench cannot scroll.
+     */
+    scrollTo?: string | null;
+  } = $props();
 
   const send: Send = (command) =>
     without.includes(command.type)
@@ -55,6 +65,37 @@
   })();
 
   onDestroy(() => stop());
+
+  // The row a demo asks for, once the page has drawn it (JAR-269). The
+  // section's rows load after the store (the plugins' list), so the row
+  // moves down as they arrive: the loop scrolls again until it stays in
+  // view, and gives up after 2 s.
+  $effect(() => {
+    if (store === null || scrollTo === null) return;
+    const selector = scrollTo;
+    let tries = 0;
+    const timer = setInterval(() => {
+      tries += 1;
+      const row = document.querySelector(selector);
+      const box = row?.closest("main") ?? null;
+      if (row !== null && box !== null) {
+        if (!inside(row, box)) row.scrollIntoView({ block: "end" });
+        else {
+          clearInterval(timer);
+          return;
+        }
+      }
+      if (tries >= 40) clearInterval(timer);
+    }, 50);
+    return () => clearInterval(timer);
+  });
+
+  /** Whether `row` lies wholly in the visible part of `box`. */
+  function inside(row: Element, box: Element): boolean {
+    const area = box.getBoundingClientRect();
+    const place = row.getBoundingClientRect();
+    return place.top >= area.top && place.bottom <= area.bottom;
+  }
 </script>
 
 {#if store !== null}

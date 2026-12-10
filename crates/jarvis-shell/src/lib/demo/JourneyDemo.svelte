@@ -1,8 +1,8 @@
 <script lang="ts">
-  // `?demo=journey&step=<id>&theme=<dark|light>&mic=<state>&t=<ms>` (JAR-263,
-  // JAR-265, JAR-267): the journey's frame on a demo core that goes back any
-  // number of steps or one forward, so the capture bench takes each step in
-  // both themes.
+  // `?demo=journey&step=<id>&theme=<dark|light>&mic=<state>&wake=<passed>&t=<ms>`
+  // (JAR-263, JAR-265, JAR-267, JAR-269): the journey's frame on a demo core
+  // that goes back any number of steps or one forward, so the capture bench
+  // takes each step in both themes.
   //
   // `mic` plays the microphone step's states: `empty` (no microphone),
   // `failed` (the list cannot be read), `chosen` (a USB headset chosen),
@@ -16,7 +16,12 @@
   // « Langue et voix » (JAR-266) reads the language of `&lang=en` and the
   // voices of `models.lock`: `&voice=missing` makes every voice of the
   // language still to download, `&voice=absent` keeps a voice the settings
-  // name but the list no longer has. Dev only.
+  // name but the list no longer has.
+  //
+  // `wake=passed` takes the frame through « Le micro » and on to « Prêt »
+  // with no « Jarvis » heard, as the core's next move would: the ready step
+  // then says the wake word was not tried. The shortcuts are the
+  // `shortcut.list` fixture, as the core reports them. Dev only.
   import { onMount } from "svelte";
   import type { Send } from "../bridge/send";
   import type { CatalogueModel } from "../protocol/CatalogueModel";
@@ -28,9 +33,11 @@
   import type { ModelProfile } from "../protocol/ModelProfile";
   import type { OnboardingState } from "../protocol/OnboardingState";
   import type { OnboardingStep } from "../protocol/OnboardingStep";
+  import type { ShortcutStatus } from "../protocol/ShortcutStatus";
   import type { WakeSource } from "../protocol/WakeSource";
   import type { PickFile } from "../screens/pick";
   import type { VoiceInfo } from "../protocol/VoiceInfo";
+  import shortcutsFixture from "../protocol/fixtures/outcomes/shortcut.list.json";
   import Journey from "../screens/Journey.svelte";
   import type { Since } from "../stores/hud";
   import { installAt, ONBOARDING_STILL_MS } from "./install";
@@ -53,6 +60,8 @@
   const step = STEPS.find((one) => one === asked) ?? STEPS[0];
   /** The microphone step's state, as `&mic=<state>`. */
   const mic = query.get("mic");
+  /** The microphone step was passed without a « Jarvis » (`&wake=passed`). */
+  const passed = query.get("wake") === "passed";
   // The app sets this from `theme.changed`; the demo page has no core to ask.
   document.documentElement.dataset.theme = query.get("theme") === "light" ? "light" : "dark";
 
@@ -137,15 +146,23 @@
   const active = custom ? "custom" : "8gb";
   const profiles = custom ? [...catalogueProfiles(), customProfile] : catalogueProfiles();
 
+  // `&wake=passed` starts on « Le micro » for the frame to see it, then the
+  // demo core moves to « Prêt » at once, as `onboarding.go` would after the
+  // download: the ready step's word about the wake word needs that visit.
   let journey = $state<OnboardingState>({
     steps: STEPS,
-    step,
+    step: passed ? "microphone" : step,
     open: true,
     relaunched: false,
     machine,
     models: catalogue,
     profileChosen,
   });
+
+  /** The shortcut list of the core's own fixture, as the HUD keeps it. */
+  const shortcuts: ShortcutStatus[] = (
+    shortcutsFixture as unknown as { shortcuts: ShortcutStatus[] }
+  ).shortcuts;
 
   /** The microphone the demo core keeps; the settings carry it. */
   let chosenDevice = mic === "chosen" ? "alsa:usb-headset" : null;
@@ -284,8 +301,11 @@
 
   // The microphone step reports a wake once it is mounted, never before (as
   // the core does); the bad GGUF's state is a click away, for the bench.
+  // `&wake=passed` first shows « Le micro », then moves on to « Prêt » as the
+  // core's `onboarding.go` would, so the ready step saw the microphone step.
   onMount(() => {
     if (mic === "heard") woke = { value: "wake_word", sinceMs: 400 };
+    if (passed) setTimeout(() => (journey = { ...journey, step: "ready" }), 0);
     if (bad) {
       const button = document.querySelector<HTMLButtonElement>("[data-model-bring='true']");
       button?.click();
@@ -300,6 +320,7 @@
   {level}
   {woke}
   {settings}
+  {shortcuts}
   {send}
   {pick}
   waitMs={mic === "timeout" ? 0 : undefined}

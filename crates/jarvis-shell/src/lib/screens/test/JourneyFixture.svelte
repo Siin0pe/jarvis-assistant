@@ -4,6 +4,7 @@
   // next value, and the frame follows it.
   import type { Send } from "../../bridge/send";
   import type { OnboardingState } from "../../protocol/OnboardingState";
+  import type { ShortcutStatus } from "../../protocol/ShortcutStatus";
   import type { WakeSource } from "../../protocol/WakeSource";
   import type { Since } from "../../stores/hud";
   import Journey from "../Journey.svelte";
@@ -13,7 +14,14 @@
     send,
     level = 0,
     woke = null,
-  }: { journey: OnboardingState; send?: Send; level?: number; woke?: Since<WakeSource> | null } = $props();
+    shortcuts = null,
+  }: {
+    journey: OnboardingState;
+    send?: Send;
+    level?: number;
+    woke?: Since<WakeSource> | null;
+    shortcuts?: ShortcutStatus[] | null;
+  } = $props();
   // The prop is the state to start from; `show` moves it, as the core would.
   // svelte-ignore state_referenced_locally
   let shown = $state(journey);
@@ -38,4 +46,4 @@
   }
 </script>
 
-<Journey journey={shown} send={send} level={shownLevel} woke={shownWoke} />
+<Journey journey={shown} send={send} level={shownLevel} woke={shownWoke} {shortcuts} />

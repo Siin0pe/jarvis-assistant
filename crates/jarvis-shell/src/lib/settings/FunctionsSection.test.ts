@@ -10,6 +10,7 @@ import type { CoreStatus } from "../protocol/CoreStatus";
 import type { Event } from "../protocol/Event";
 import type { PluginInfo } from "../protocol/PluginInfo";
 import { HudStore } from "../stores/hud.svelte";
+import { texts } from "../texts";
 import { find, render } from "../ui/test/mount";
 import FunctionsSection from "./FunctionsSection.svelte";
 import { ThemeChoice } from "./theme.svelte";
@@ -176,6 +177,52 @@ describe("FunctionsSection", () => {
     expect(theme.appearance).toBe("dark");
     expect(switches(root)["Thème clair"]).toBe(false);
     expect(root.textContent).toContain("Le thème n'a pas changé (invalid_argument).");
+  });
+
+  /** « Relancer l'accueil », the row's own button. */
+  function restartButton(root: HTMLElement): HTMLButtonElement {
+    const found = [...root.querySelectorAll("button")].find(
+      (one) => one.textContent?.trim() === texts.functions.restart.action,
+    );
+    if (found === undefined) throw new Error("nothing says Relancer l'accueil");
+    return found;
+  }
+
+  it("offers « Relancer l'accueil », which asks the core to reopen the journey", async () => {
+    const { root, sent } = mount({
+      "plugin.list": LIST,
+      "onboarding.restart": {
+        status: "onboarding",
+        onboarding: {
+          steps: ["welcome", "machine", "model", "voice", "microphone", "download", "ready"],
+          step: "welcome",
+          open: true,
+          relaunched: true,
+          machine: null,
+          models: [],
+          profileChosen: false,
+        },
+      },
+    });
+    await settle();
+
+    restartButton(root).click();
+    await settle();
+
+    expect(sent.at(-1)).toEqual({ type: "onboarding.restart" });
+  });
+
+  it("says why the welcome could not be reopened", async () => {
+    const { root } = mount({
+      "plugin.list": LIST,
+      "onboarding.restart": { status: "rejected", error: { code: "onboarding_refused", step: "welcome", reason: "x" } },
+    });
+    await settle();
+
+    restartButton(root).click();
+    await settle();
+
+    expect(root.textContent).toContain(texts.functions.restart.refused);
   });
 
   it("waits for the core's theme before the switch can move", async () => {

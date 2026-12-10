@@ -240,7 +240,7 @@ export const texts = {
       voiceEn: "Voix anglaise",
     },
   },
-  /** The first-launch journey's frame and its steps (JAR-263, JAR-264). */
+  /** The first-launch journey's frame and its steps (JAR-263, JAR-264, JAR-269). */
   journey: onboardingTexts,
   popups: {
     /** The frame's close button, read by a screen reader (the glyph is ×). */
@@ -582,6 +582,16 @@ export const texts = {
       unavailable: "Jarvis ne sait pas encore couper une fonction : cela arrive avec JAR-7.",
       other: (code: string) => `Le changement a été refusé (${code}).`,
       unreachable: "Jarvis ne répond pas : rien n'a changé.",
+    },
+    /** The journey opened again from the settings (JAR-269, ADR-0072 point 6). */
+    restart: {
+      title: "Relancer l'accueil",
+      help: "Reprends le parcours du premier lancement. Tes modèles restent installés et tes choix sont déjà là.",
+      action: "Relancer l'accueil",
+      opening: "Ouverture de l'accueil…",
+      refused: "L'accueil n'a pas pu être rouvert.",
+      other: (code: string) => `L'accueil n'a pas pu être rouvert (${code}).`,
+      unreachable: UNREACHABLE,
     },
   },
   theme: {
