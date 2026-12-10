@@ -5,6 +5,7 @@
 //! back.
 
 use super::names::{MAIN_WINDOW, WayBack};
+use super::reveal::AtStart;
 
 /// Makes `config`'s main window start hidden, without the focus.
 pub(crate) fn open_hidden(config: &mut tauri::Config) {
@@ -19,8 +20,19 @@ pub(crate) fn open_hidden(config: &mut tauri::Config) {
 
 /// Whether a start asked `hidden` must still show the main window: with no
 /// icon in the notification area, nothing would bring it back.
-pub(crate) fn must_show(hidden: bool, way_back: WayBack) -> bool {
+fn must_show(hidden: bool, way_back: WayBack) -> bool {
     hidden && way_back == WayBack::None
+}
+
+/// What a start does with the main window (JAR-308): shown, unless the
+/// start asked `hidden` and an icon in the notification area can bring it
+/// back.
+pub(crate) fn at_start(hidden: bool, way_back: WayBack) -> AtStart {
+    if !hidden || must_show(hidden, way_back) {
+        AtStart::Show
+    } else {
+        AtStart::StayHidden
+    }
 }
 
 #[cfg(test)]
@@ -71,6 +83,37 @@ mod tests {
         };
         assert_eq!(orb(&before), orb(&after));
         assert_eq!(before.app.windows.len(), after.app.windows.len());
+    }
+
+    #[test]
+    fn an_ordinary_start_shows_the_main_window_and_a_hidden_one_waits() {
+        assert_eq!(at_start(false, WayBack::Tray), AtStart::Show);
+        assert_eq!(at_start(false, WayBack::None), AtStart::Show);
+        assert_eq!(at_start(true, WayBack::Tray), AtStart::StayHidden);
+        assert_eq!(at_start(true, WayBack::None), AtStart::Show);
+    }
+
+    #[test]
+    fn the_main_window_is_created_hidden_until_its_page_loads() {
+        // Shown at creation, WebView2 paints white before the HUD (JAR-308).
+        for text in [
+            include_str!("../../tauri.conf.json"),
+            // macOS's windows replace the common ones whole.
+            include_str!("../../tauri.macos.conf.json"),
+        ] {
+            let mut value: serde_json::Value =
+                serde_json::from_str(include_str!("../../tauri.conf.json")).unwrap();
+            value["app"]["windows"] =
+                serde_json::from_str::<serde_json::Value>(text).unwrap()["app"]["windows"].clone();
+            let config = config(&value.to_string());
+            let main = config
+                .app
+                .windows
+                .iter()
+                .find(|window| window.label == MAIN_WINDOW)
+                .unwrap();
+            assert!(!main.visible);
+        }
     }
 
     #[test]
