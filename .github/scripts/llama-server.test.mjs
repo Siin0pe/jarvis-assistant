@@ -8,6 +8,7 @@ import { join } from "node:path";
 import test from "node:test";
 
 import { RELEASE, TRIPLE, fetchFiles, stage, withSidecar } from "./llama-server.mjs";
+import { archivesToFetch, stagingPlan } from "./llama-server/plan.mjs";
 import { zipOf } from "./support/zip.mjs";
 
 /** Serves each archive of `bodies` at its own path, and counts the requests. */
@@ -210,4 +211,29 @@ test("the release's configuration keeps what it had and gains the sidecar", () =
     },
     plugins: { updater: { pubkey: "key" } },
   });
+});
+
+test("only an archive with a missing file is downloaded", () => {
+  const archives = [{ entries: ["a", "b"] }, { entries: ["c"] }];
+  assert.deepEqual(
+    archivesToFetch(archives, new Set(["a", "b"])).map((archive) => archive.entries[0]),
+    ["c"],
+  );
+  assert.deepEqual(
+    archivesToFetch(archives, new Set(["a"])).map((archive) => archive.entries[0]),
+    ["a", "c"],
+  );
+  assert.deepEqual(archivesToFetch([], new Set()), []);
+});
+
+test("the staging plan renames the license, skips the launcher and names the notice", () => {
+  const plan = stagingPlan(["llama-server.exe", "ggml.dll", "LICENSE-LLVM-OpenMP"], RELEASE);
+  assert.deepEqual(plan.externalBin, ["binaries/llama-server"]);
+  assert.deepEqual(plan.copies, [
+    { source: "ggml.dll", destination: "ggml.dll" },
+    { source: "LICENSE-LLVM-OpenMP", destination: RELEASE.licenseName },
+  ]);
+  assert.equal(plan.resources[`resources/llama-server/${RELEASE.licenseName}`], RELEASE.licenseName);
+  assert.equal(plan.resources[RELEASE.notice], RELEASE.noticeName);
+  assert.equal(plan.resources["resources/llama-server/llama-server.exe"], undefined);
 });

@@ -3,10 +3,10 @@ import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, win32 } from "node:path";
 import test from "node:test";
 
-import { download, sha256File } from "./download.mjs";
+import { archiveTool, download, sha256File } from "./download.mjs";
 
 const sha256 = (content) => createHash("sha256").update(content).digest("hex");
 
@@ -26,6 +26,16 @@ async function serve(body) {
     close: () => new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve()))),
   };
 }
+
+test("the archive tool follows the system, and Windows needs SystemRoot", () => {
+  assert.equal(archiveTool("unzip", "linux", {}), "unzip");
+  assert.equal(archiveTool("unzip", "darwin", {}), "unzip");
+  assert.equal(
+    archiveTool("unzip", "win32", { SystemRoot: "D:\\Windows" }),
+    win32.join("D:\\Windows", "System32", "tar.exe"),
+  );
+  assert.throws(() => archiveTool("tar", "win32", {}), /SystemRoot is not set/);
+});
 
 test("hashes a file by blocks", async () => {
   const folder = await mkdtemp(join(tmpdir(), "jarvis-download-"));

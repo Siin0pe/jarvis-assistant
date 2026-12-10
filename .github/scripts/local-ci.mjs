@@ -11,7 +11,7 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-import { MODULES_VERSION } from "./check-module-cycles.mjs";
+import { MODULES_VERSION } from "./module-graph.mjs";
 
 /** Clippy and rustdoc deny every warning, as CI does. */
 const DENY_WARNINGS = { RUSTFLAGS: "-D warnings", RUSTDOCFLAGS: "-D warnings" };

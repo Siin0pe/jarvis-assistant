@@ -15,42 +15,10 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { download, extractZip, sha256File } from "./download.mjs";
+import { missingFiles } from "./onnxruntime/plan.mjs";
+import { RELEASE } from "./onnxruntime/release.mjs";
 
-/**
- * Microsoft's release of ONNX Runtime the app ships (JAR-178): 1.31.0, the
- * first the wake word's models run on. The archive is checked by its
- * publish digest; each file inside is checked too, measured from that archive.
- *
- * `files` are the files the Windows bundle ships and copies into
- * `crates/jarvis-shell/src-tauri/resources/` (JAR-219): the DLL, and the
- * license and third-party notices the MIT license requires with a copy.
- */
-export const RELEASE = {
-  version: "1.31.0",
-  name: "onnxruntime-win-x64-1.31.0",
-  url: "https://github.com/microsoft/onnxruntime/releases/download/v1.31.0/onnxruntime-win-x64-1.31.0.zip",
-  sha256: "3958d8a44984160692c1b4ffd0de3cb48f8c39f9d34bb31e433db06e30b82195",
-  files: [
-    {
-      variable: "JARVIS_ORT_DLL",
-      name: "onnxruntime.dll",
-      entry: "onnxruntime-win-x64-1.31.0/lib/onnxruntime.dll",
-      sha256: "0c42dc4e278f0968fdf9ebf1b1e54a74c657a9942e70803e453c91993451cf4c",
-    },
-    {
-      variable: "JARVIS_ORT_LICENSE",
-      name: "onnxruntime-LICENSE",
-      entry: "onnxruntime-win-x64-1.31.0/LICENSE",
-      sha256: "c250d6278f0b47a6439fb7592b08b58a55eb9f535aa49a1db63211c3f982b674",
-    },
-    {
-      variable: "JARVIS_ORT_NOTICES",
-      name: "onnxruntime-ThirdPartyNotices.txt",
-      entry: "onnxruntime-win-x64-1.31.0/ThirdPartyNotices.txt",
-      sha256: "c53a76501ef60db6f865f20599f220761201ac4057683acefdab37d861b86622",
-    },
-  ],
-};
+export { RELEASE };
 
 /**
  * The files of `release` in `folder`, downloaded and checked when one is not
@@ -58,15 +26,15 @@ export const RELEASE = {
  */
 export async function fetchFiles(folder, release = RELEASE) {
   const paths = new Map();
-  const missing = [];
+  const digests = new Map();
   for (const file of release.files) {
     const path = join(folder, file.name);
-    if (existsSync(path) && (await sha256File(path)) === file.sha256) {
-      paths.set(file.name, path);
-    } else {
-      missing.push(file);
+    paths.set(file.name, path);
+    if (existsSync(path)) {
+      digests.set(file.name, await sha256File(path));
     }
   }
+  const missing = missingFiles(release.files, digests);
   if (missing.length === 0) {
     return paths;
   }

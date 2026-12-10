@@ -12,17 +12,18 @@ description: >-
 runs:
   using: composite
   steps:
-    # One entry per system, whose key changes only with the script (its
-    # version and digests), never with the Cargo manifests. Saved on `main`
-    # only, like the Rust caches: a pull request restores `main`'s entry, and
-    # one that changes the script downloads again; the cache cleanup deletes
-    # an entry of `main` that a newer key supersedes (JAR-50).
+    # One entry per system, whose key changes only with the script and the
+    # release data it pins (version and digests), never with the Cargo
+    # manifests. Saved on `main` only, like the Rust caches: a pull request
+    # restores `main`'s entry, and one that changes the script or a pin
+    # downloads again; the cache cleanup deletes an entry of `main` that a
+    # newer key supersedes (JAR-50).
     - name: Restore the sherpa-onnx files
       id: restore
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ runner.temp }}/sherpa-onnx
-        key: sherpa-onnx-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/scripts/sherpa-onnx.mjs', '.github/scripts/onnxruntime.mjs') }}
+        key: sherpa-onnx-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/scripts/sherpa-onnx.mjs', '.github/scripts/sherpa-onnx/release.mjs', '.github/scripts/onnxruntime.mjs', '.github/scripts/onnxruntime/release.mjs') }}
 
     - name: Download and check the sherpa-onnx files
       shell: bash

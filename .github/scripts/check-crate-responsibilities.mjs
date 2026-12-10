@@ -73,7 +73,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { cargoMetadata } from "./cargo-metadata.mjs";
-import { graphGap, moduleTargets, versionGap } from "./check-module-cycles.mjs";
+import { graphGap, moduleTargets, versionGap } from "./module-graph.mjs";
 import { PENDING, RESPONSIBILITIES } from "./check-crate-responsibilities/responsibilities.mjs";
 
 export { PENDING, RESPONSIBILITIES };

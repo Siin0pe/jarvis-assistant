@@ -14,7 +14,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
 import { rename, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { win32 } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
@@ -68,19 +68,23 @@ export async function download(url, path, sha256) {
  * The tool that opens an archive: `unzip` or `tar` elsewhere, and Windows'
  * own `tar.exe`, which reads zip and bzip2.
  *
+ * Pure in `platform` and `env` so the Windows rule is tested on every system.
+ *
  * @param {string} name The tool's name outside Windows (`unzip`, `tar`).
+ * @param {string} platform `process.platform`, unless a test passes another.
+ * @param {object} env `process.env`, unless a test passes another.
  * @returns {string} The program to run.
  * @throws {Error} On Windows without `SystemRoot`, rather than guessing `C:\Windows`.
  */
-function archiveTool(name) {
-  if (process.platform !== "win32") {
+export function archiveTool(name, platform = process.platform, env = process.env) {
+  if (platform !== "win32") {
     return name;
   }
-  const systemRoot = process.env.SystemRoot;
+  const systemRoot = env.SystemRoot;
   if (!systemRoot) {
     throw new Error(`SystemRoot is not set: cannot find Windows' ${name}.exe`);
   }
-  return join(systemRoot, "System32", "tar.exe");
+  return win32.join(systemRoot, "System32", "tar.exe");
 }
 
 /** Runs `program` and returns once it succeeded. */

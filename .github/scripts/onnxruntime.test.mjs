@@ -8,6 +8,7 @@ import { join } from "node:path";
 import test from "node:test";
 
 import { RELEASE, fetchFiles } from "./onnxruntime.mjs";
+import { missingFiles } from "./onnxruntime/plan.mjs";
 import { zipOf } from "./support/zip.mjs";
 
 /** Serves `body` once per request and counts the requests it gets. */
@@ -99,6 +100,27 @@ test("extracts every file of the archive and checks it, once", async () => {
     await server.close();
     await rm(folder, { recursive: true, force: true });
   }
+});
+
+test("a file is missing unless its digest is the release's", () => {
+  const files = [
+    { name: "a.dll", sha256: "11" },
+    { name: "b.dll", sha256: "22" },
+    { name: "c.txt", sha256: "33" },
+  ];
+  // `a` is there and right, `b` is there with another digest, `c` is absent.
+  const digests = new Map([
+    ["a.dll", "11"],
+    ["b.dll", "00"],
+  ]);
+  assert.deepEqual(
+    missingFiles(files, digests).map((file) => file.name),
+    ["b.dll", "c.txt"],
+  );
+  assert.deepEqual(
+    missingFiles(files, new Map(files.map((file) => [file.name, file.sha256]))),
+    [],
+  );
 });
 
 test("refuses a file whose digest is not the archive's", async () => {
