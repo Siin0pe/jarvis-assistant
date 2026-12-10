@@ -32,7 +32,7 @@
   aria-valuetext={valueText ?? (percent === undefined ? texts.progress.indeterminate : undefined)}
 >
   <div class="fill" class:indeterminate={share === undefined} style:width={share === undefined ? undefined : `${share * 100}%`}>
-    {#if share !== undefined && share < 1}<span class="shine"></span>{/if}
+    {#if share !== undefined && share < 1 && !still}<span class="shine"></span>{/if}
   </div>
 </div>
 
