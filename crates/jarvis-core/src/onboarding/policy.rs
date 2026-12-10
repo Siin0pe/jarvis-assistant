@@ -96,22 +96,30 @@ pub fn driver_too_old(version: &str) -> bool {
 
 /// The smallest tier of the catalogue, `None` when it holds none.
 fn smallest_tier(tiers: &[CatalogueTier]) -> Option<&CatalogueTier> {
-    tiers.iter().min_by_key(|tier| tier.vram_mib)
+    tiers.iter().min_by_key(|tier| tier.size_gib)
+}
+
+/// The card's video memory in whole GiB, rounded to the nearest: a driver
+/// reserves a little, so a card sold as 16 GiB reports 16,303 MiB.
+fn whole_gib(vram_mib: u32) -> u32 {
+    vram_mib.saturating_add(512) / 1024
 }
 
 /// The tier the catalogue proposes for a card of `vram_mib` of video memory
-/// (JAR-262): the largest whose model fits, with the room the catalogue
-/// leaves for the desktop. The smallest tier when none fits or when the
-/// memory is unknown (no card, or a driver that did not give it), so the
-/// journey goes on; [`below_smallest_tier`] says the card is too small.
+/// (JAR-262): the largest whose card size the memory reaches, so the room
+/// the catalogue left for the desktop stays. The smallest tier when none
+/// fits or when the memory is unknown (no card, or a driver that did not
+/// give it), so the journey goes on; [`below_smallest_tier`] says the card
+/// is too small.
 #[must_use]
 pub fn propose_profile(vram_mib: Option<u32>, tiers: &[CatalogueTier]) -> Option<ModelProfileId> {
     let smallest = smallest_tier(tiers)?;
     let fits = vram_mib.and_then(|total| {
+        let gib = whole_gib(total);
         tiers
             .iter()
-            .filter(|tier| tier.vram_mib <= total)
-            .max_by_key(|tier| tier.vram_mib)
+            .filter(|tier| tier.size_gib <= gib)
+            .max_by_key(|tier| tier.size_gib)
     });
     Some(fits.unwrap_or(smallest).profile.clone())
 }
@@ -121,7 +129,7 @@ pub fn propose_profile(vram_mib: Option<u32>, tiers: &[CatalogueTier]) -> Option
 #[must_use]
 pub fn below_smallest_tier(vram_mib: Option<u32>, tiers: &[CatalogueTier]) -> bool {
     match (vram_mib, smallest_tier(tiers)) {
-        (Some(total), Some(smallest)) => total < smallest.vram_mib,
+        (Some(total), Some(smallest)) => total < smallest.size_gib * 1024,
         _ => false,
     }
 }
@@ -224,21 +232,21 @@ mod tests {
         assert!(may_finish(OnboardingStep::Download, READY).is_err());
     }
 
-    /// The catalogue's tiers with their estimated video memory at 32k with
-    /// vision, as `jarvis-models` reads them from `models.lock` (ADR-0071);
-    /// its own test holds these numbers.
+    /// The catalogue's tiers with the size of the card each is for, as
+    /// `jarvis-models` reads them from `models.lock` (ADR-0071); its own
+    /// test holds these numbers.
     fn tiers() -> Vec<CatalogueTier> {
         [
-            ("4gb", 4_301),
-            ("8gb", 6_861),
-            ("12gb", 10_036),
-            ("16gb", 14_848),
-            ("32gb", 21_709),
+            ("4gb", 4),
+            ("8gb", 8),
+            ("12gb", 12),
+            ("16gb", 16),
+            ("32gb", 32),
         ]
         .into_iter()
-        .map(|(name, vram_mib)| CatalogueTier {
+        .map(|(name, size_gib)| CatalogueTier {
             profile: ModelProfileId::new(name),
-            vram_mib,
+            size_gib,
         })
         .collect()
     }
@@ -248,32 +256,41 @@ mod tests {
     }
 
     #[test]
-    fn the_largest_tier_whose_model_fits_is_proposed_at_its_boundaries() {
+    fn the_largest_tier_the_memory_reaches_is_proposed_at_its_boundaries() {
         // Below the smallest tier: the smallest, said too small.
-        assert_eq!(proposed(Some(4_300)).as_deref(), Some("4gb"));
-        assert!(below_smallest_tier(Some(4_300), &tiers()));
-        // Each tier's estimate fits from exactly its MiB, and no tier is
-        // proposed one MiB under it.
-        assert_eq!(proposed(Some(4_301)).as_deref(), Some("4gb"));
-        assert_eq!(proposed(Some(6_860)).as_deref(), Some("4gb"));
-        assert_eq!(proposed(Some(6_861)).as_deref(), Some("8gb"));
-        assert_eq!(proposed(Some(10_035)).as_deref(), Some("8gb"));
-        assert_eq!(proposed(Some(10_036)).as_deref(), Some("12gb"));
-        assert_eq!(proposed(Some(14_847)).as_deref(), Some("12gb"));
-        assert_eq!(proposed(Some(14_848)).as_deref(), Some("16gb"));
-        assert_eq!(proposed(Some(21_708)).as_deref(), Some("16gb"));
-        assert_eq!(proposed(Some(21_709)).as_deref(), Some("32gb"));
-        assert!(!below_smallest_tier(Some(4_301), &tiers()));
+        assert_eq!(proposed(Some(3_583)).as_deref(), Some("4gb"));
+        assert!(below_smallest_tier(Some(3_583), &tiers()));
+        assert_eq!(proposed(Some(4_095)).as_deref(), Some("4gb"));
+        assert!(below_smallest_tier(Some(4_095), &tiers()));
+        assert_eq!(proposed(Some(4_096)).as_deref(), Some("4gb"));
+        assert!(!below_smallest_tier(Some(4_096), &tiers()));
+        // A card is counted in whole GiB, rounded: 7 679 MiB is 7 GiB and
+        // 7 680 is 8, as 16 303 MiB is the 16 GiB of an RTX 5080.
+        assert_eq!(proposed(Some(7_679)).as_deref(), Some("4gb"));
+        assert_eq!(proposed(Some(7_680)).as_deref(), Some("8gb"));
+        assert_eq!(proposed(Some(11_775)).as_deref(), Some("8gb"));
+        assert_eq!(proposed(Some(11_776)).as_deref(), Some("12gb"));
+        assert_eq!(proposed(Some(15_871)).as_deref(), Some("12gb"));
+        assert_eq!(proposed(Some(15_872)).as_deref(), Some("16gb"));
+        assert_eq!(proposed(Some(16_303)).as_deref(), Some("16gb"));
+        // 24 GiB is no tier: the largest rung it reaches is 16 GiB.
+        assert_eq!(proposed(Some(24_576)).as_deref(), Some("16gb"));
+        assert_eq!(proposed(Some(32_255)).as_deref(), Some("16gb"));
+        assert_eq!(proposed(Some(32_256)).as_deref(), Some("32gb"));
+        assert_eq!(proposed(Some(32_760)).as_deref(), Some("32gb"));
     }
 
     #[test]
     fn the_cards_the_human_named_get_the_tier_of_their_size() {
-        // 6 GB, 8 GB, 12 GB, 16 GB (an RTX 5080 reports 16 303 MiB), 32 GB.
+        // 6 GB, 8 GB, 10 GB, 12 GB, 16 GB (an RTX 5080 reports 16 303 MiB),
+        // 24 GB, 32 GB.
         for (vram_mib, expected) in [
             (6_144, "4gb"),
             (8_192, "8gb"),
+            (10_240, "8gb"),
             (12_288, "12gb"),
             (16_303, "16gb"),
+            (24_576, "16gb"),
             (32_760, "32gb"),
         ] {
             assert_eq!(

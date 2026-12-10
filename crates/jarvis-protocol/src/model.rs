@@ -17,20 +17,20 @@ pub enum ProfileKind {
 }
 
 /// One rung of the language model catalogue the onboarding proposes from
-/// (JAR-262, [ADR-0071]): a profile and the video memory its model needs at
-/// a 32k context, vision included, as the catalogue's research measured it.
+/// (JAR-262, [ADR-0071]): a profile and the size of the card it is for.
 ///
-/// The room left on a card of the tier's size is the catalogue's margin for
-/// the desktop. The rungs are read from `models.lock`, never written in the
-/// journey's code; a tier whose entries the manifest lacks is not proposed.
+/// The catalogue chose each tier's model to fit a card of this size at a
+/// 32k context with vision; the memory left is its margin for the desktop.
+/// The rungs are read from `models.lock`, never written in the journey's
+/// code; a tier whose entries the manifest lacks is not proposed.
 ///
 /// [ADR-0071]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0071-language-model-installed-at-first-start.md
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CatalogueTier {
     /// The profile of the tier, `4gb` to `32gb`.
     pub profile: ModelProfileId,
-    /// The model's video memory at 32k with vision, in MiB.
-    pub vram_mib: u32,
+    /// The size of the card the tier is for, in GiB: 4, 8, 12, 16 or 32.
+    pub size_gib: u32,
 }
 
 /// A model profile, from `[[profiles]]` in `config.toml`. Fields are

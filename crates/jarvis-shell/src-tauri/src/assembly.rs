@@ -163,6 +163,10 @@ impl Jarvis {
         let plugin_choices = config.plugins.clone();
         let onboarding_progress = config.onboarding;
         let (settings, saved_profiles) = config.into_parts();
+        // A choice written in the file; a first start seeds the catalogue
+        // without writing one, so the journey still records the user's
+        // (JAR-261, ADR-0072).
+        let profile_chosen = saved_profiles.active.is_some();
         // A first start has no profile: the catalogue, one per card size.
         let manifest = jarvis_models::Manifest::bundled().context("models.lock")?;
         let saved_profiles = jarvis_models::catalogue::or_catalogue(saved_profiles, &manifest);
@@ -192,16 +196,20 @@ impl Jarvis {
         // a time.
         let store = Arc::new(ConfigStore::new(&config_file));
         let permissions = permission_gate(data, &bus)?;
-        let profiles = Arc::new(
-            ProfileManager::new(
-                Arc::clone(&server) as Arc<dyn ModelServer>,
-                Arc::clone(&store) as Arc<dyn ProfileStore>,
-                saved_profiles,
-                bus.clone(),
-                settings.language,
-            )
-            .with_context(|| format!("model profile: {}", config_file.display()))?,
-        );
+        let profiles = ProfileManager::new(
+            Arc::clone(&server) as Arc<dyn ModelServer>,
+            Arc::clone(&store) as Arc<dyn ProfileStore>,
+            saved_profiles,
+            bus.clone(),
+            settings.language,
+        )
+        .with_context(|| format!("model profile: {}", config_file.display()))?;
+        // A first start seeds the catalogue: its active profile is not a
+        // choice, and the journey's `profile.select` records one (JAR-261).
+        if !profile_chosen {
+            profiles.forget_choice();
+        }
+        let profiles = Arc::new(profiles);
         // The profile's files, checked now rather than when the model starts
         // in the background. The key is drawn at each launch: none here.
         journey::check_active_profile(&profiles, program, &models_dir)?;

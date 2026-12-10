@@ -52,20 +52,20 @@ impl GpuProbe for FakeNvml {
 }
 
 /// The catalogue's tiers, as `jarvis-models` reads them from `models.lock`:
-/// the model's video memory at 32k with vision (ADR-0071), its own test
-/// holding these numbers.
+/// the size of the card each is for (ADR-0071), its own test holding these
+/// numbers.
 fn tiers() -> Vec<CatalogueTier> {
     [
-        ("4gb", 4_301),
-        ("8gb", 6_861),
-        ("12gb", 10_036),
-        ("16gb", 14_848),
-        ("32gb", 21_709),
+        ("4gb", 4),
+        ("8gb", 8),
+        ("12gb", 12),
+        ("16gb", 16),
+        ("32gb", 32),
     ]
     .into_iter()
-    .map(|(name, vram_mib)| CatalogueTier {
+    .map(|(name, size_gib)| CatalogueTier {
         profile: ModelProfileId::new(name),
-        vram_mib,
+        size_gib,
     })
     .collect()
 }

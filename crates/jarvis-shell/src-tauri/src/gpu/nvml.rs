@@ -99,13 +99,27 @@ fn read_card(nvml: &Nvml) -> Option<NvidiaCard> {
         return None;
     }
     let device = nvml.device_by_index(0).ok()?;
-    let memory = device.memory_info().ok();
-    Some(NvidiaCard {
-        name: device.name().ok(),
+    Some(card(
+        device.name().ok(),
+        device.memory_info().ok().as_ref(),
+        nvml.sys_driver_version().ok(),
+    ))
+}
+
+/// The card in the protocol's shape: NVML's bytes become MiB, its free and
+/// total memory keep their own fields, and a value the driver did not give
+/// stays `None`.
+fn card(
+    name: Option<String>,
+    memory: Option<&nvml_wrapper::struct_wrappers::device::MemoryInfo>,
+    driver_version: Option<String>,
+) -> NvidiaCard {
+    NvidiaCard {
+        name,
         vram_total_mib: memory.as_ref().and_then(|memory| mib(memory.total)),
         vram_free_mib: memory.as_ref().and_then(|memory| mib(memory.free)),
-        driver_version: nvml.sys_driver_version().ok(),
-    })
+        driver_version,
+    }
 }
 
 /// Bytes to MiB; a value too large for the protocol's `u32` stays unknown.
@@ -140,6 +154,38 @@ mod tests {
         assert_eq!(probe.sample().await, None);
         // The journey's machine step reads the same absent library: no card.
         assert_eq!(probe.card().await, None);
+    }
+
+    #[test]
+    fn a_cards_free_and_total_memory_keep_their_own_fields() {
+        // What `read_card` builds from the driver's answer: swapping free
+        // and total would make the journey and the HUD lie about the card.
+        let memory = nvml_wrapper::struct_wrappers::device::MemoryInfo {
+            free: 3 * 1024 * 1024 * 1024,
+            reserved: 0,
+            total: 8 * 1024 * 1024 * 1024,
+            used: 5 * 1024 * 1024 * 1024,
+            version: 0,
+        };
+
+        let card = card(
+            Some("NVIDIA GeForce RTX 3060".to_owned()),
+            Some(&memory),
+            Some("580.65.06".to_owned()),
+        );
+
+        assert_eq!(card.vram_total_mib, Some(8_192));
+        assert_eq!(card.vram_free_mib, Some(3_072));
+        assert_eq!(card.name.as_deref(), Some("NVIDIA GeForce RTX 3060"));
+        assert_eq!(card.driver_version.as_deref(), Some("580.65.06"));
+    }
+
+    #[test]
+    fn a_card_the_driver_barely_describes_keeps_what_it_gave() {
+        let card = card(Some("NVIDIA".to_owned()), None, None);
+        assert_eq!(card.vram_total_mib, None);
+        assert_eq!(card.vram_free_mib, None);
+        assert_eq!(card.driver_version, None);
     }
 
     #[test]

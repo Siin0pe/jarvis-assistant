@@ -89,6 +89,22 @@ async fn the_default_profile_chosen_without_a_change_is_written_once() {
 }
 
 #[tokio::test]
+async fn the_seeded_catalogue_is_not_a_choice_and_the_preselected_profile_is_written() {
+    // A first start seeds the catalogue with `8gb` active without writing
+    // `activeProfile`; the journey sends `profile.select` for it even when
+    // the user changed nothing (ADR-0072 point 2), and it must be recorded.
+    let s = setup(Some("8gb"), Arc::new(AtomicBool::new(false)));
+    s.manager.forget_choice();
+    assert!(!s.manager.chosen());
+
+    s.manager.select(&ModelProfileId::new("8gb")).await.unwrap();
+
+    assert_eq!(s.store.active(), Some(ModelProfileId::new("8gb")));
+    assert!(s.manager.chosen());
+    assert_eq!(s.server.starts(), Vec::<ModelProfileId>::new());
+}
+
+#[tokio::test]
 async fn a_profile_read_from_the_file_is_already_chosen() {
     let s = setup(Some("4gb"), Arc::new(AtomicBool::new(false)));
     assert!(s.manager.chosen());

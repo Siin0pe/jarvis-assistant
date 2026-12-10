@@ -130,8 +130,8 @@ pub struct MachineState {
     /// The driver is older than [`Self::driver_minimum`].
     pub driver_too_old: bool,
     /// The catalogue tier the card's memory proposes: the largest whose
-    /// model fits, the smallest of the catalogue when none does or when
-    /// there is no card. `None` when the catalogue has no tier.
+    /// card size it reaches, the smallest of the catalogue when none does or
+    /// when there is no card. `None` when the catalogue has no tier.
     pub proposed_profile: Option<ModelProfileId>,
     /// The card's video memory is below the smallest tier of the catalogue,
     /// so the smallest runs partly on the processor.

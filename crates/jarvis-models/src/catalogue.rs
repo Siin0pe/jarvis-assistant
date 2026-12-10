@@ -21,16 +21,17 @@ const CTX_SIZE: u32 = 32_768;
 pub const DEFAULT_PROFILE: &str = "8gb";
 
 /// A rung of the catalogue: its profile's name and kind, the `models.lock`
-/// ids of its language model and its vision projector, and the model's
-/// video memory at a 32k context with vision, from the research's measured
-/// estimates (ADR-0071, « Est. VRAM at 32k (text / + vision) »). The room
-/// left on a card of the tier's size is the margin for the desktop.
+/// ids of its language model and its vision projector, and the size of the
+/// card it is for. The research measured each model's use at a 32k context
+/// with vision (ADR-0071, « Est. VRAM at 32k (text / + vision) »); the card's
+/// size less that estimate is the margin the catalogue leaves for the
+/// desktop.
 struct Tier {
     name: &'static str,
     kind: ProfileKind,
     model_id: &'static str,
     mmproj_id: &'static str,
-    vram_mib: u32,
+    size_gib: u32,
 }
 
 const TIERS: [Tier; 5] = [
@@ -39,40 +40,40 @@ const TIERS: [Tier; 5] = [
         kind: ProfileKind::Light,
         model_id: "qwen3.5-4b-q4-k-m",
         mmproj_id: "qwen3.5-4b-mmproj",
-        // 4.2 GiB with vision.
-        vram_mib: 4_301,
+        // The model uses 4.2 GiB with vision at 32k.
+        size_gib: 4,
     },
     Tier {
         name: "8gb",
         kind: ProfileKind::Light,
         model_id: "qwen3.5-9b-q4-k-m",
         mmproj_id: "qwen3.5-9b-mmproj",
-        // 6.7 GiB with vision.
-        vram_mib: 6_861,
+        // The model uses 6.7 GiB with vision at 32k.
+        size_gib: 8,
     },
     Tier {
         name: "12gb",
         kind: ProfileKind::Light,
         model_id: "qwen3.5-9b-q8-0",
         mmproj_id: "qwen3.5-9b-mmproj",
-        // 9.8 GiB with vision.
-        vram_mib: 10_036,
+        // The model uses 9.8 GiB with vision at 32k.
+        size_gib: 12,
     },
     Tier {
         name: "16gb",
         kind: ProfileKind::Standard,
         model_id: "qwen3.8-27b-ud-q3-k-xl",
         mmproj_id: "qwen3.8-27b-mmproj",
-        // 14.5 GiB with vision.
-        vram_mib: 14_848,
+        // The model uses 14.5 GiB with vision at 32k.
+        size_gib: 16,
     },
     Tier {
         name: "32gb",
         kind: ProfileKind::Standard,
         model_id: "qwen4-35b-a3b-q4-k-m",
         mmproj_id: "qwen4-35b-a3b-mmproj",
-        // 21.2 GiB with vision.
-        vram_mib: 21_709,
+        // The model uses 21.2 GiB with vision at 32k.
+        size_gib: 32,
     },
 ];
 
@@ -110,8 +111,8 @@ pub fn size_profiles(manifest: &Manifest) -> Vec<ModelProfile> {
 }
 
 /// The catalogue's tiers that `manifest` holds, for the onboarding's
-/// proposal (JAR-262): the profiles and the video memory each one's model
-/// needs. A tier whose entries are not in `manifest` is left out.
+/// proposal (JAR-262): the profiles and the size of the card each is for. A
+/// tier whose entries are not in `manifest` is left out.
 #[must_use]
 pub fn tiers(manifest: &Manifest) -> Vec<CatalogueTier> {
     TIERS
@@ -122,7 +123,7 @@ pub fn tiers(manifest: &Manifest) -> Vec<CatalogueTier> {
         })
         .map(|tier| CatalogueTier {
             profile: ModelProfileId::new(tier.name),
-            vram_mib: tier.vram_mib,
+            size_gib: tier.size_gib,
         })
         .collect()
 }
@@ -235,24 +236,27 @@ mod tests {
     }
 
     #[test]
-    fn the_journey_proposes_from_the_catalogues_own_video_memory_estimates() {
-        // The research's « Est. VRAM at 32k (text / + vision) » for each
-        // tier, rounded up to the MiB (ADR-0071). The onboarding's rule
-        // reads these, never a list of its own.
-        let vram: Vec<_> = tiers(&Manifest::bundled().unwrap())
+    fn the_journey_proposes_from_the_catalogues_own_card_sizes() {
+        // One rung per card size of the research (ADR-0071), its profile's
+        // name saying the size. The onboarding's rule reads these, never a
+        // list of its own.
+        let sizes: Vec<_> = tiers(&Manifest::bundled().unwrap())
             .into_iter()
-            .map(|tier| (tier.profile.as_str().to_owned(), tier.vram_mib))
+            .map(|tier| (tier.profile.as_str().to_owned(), tier.size_gib))
             .collect();
         assert_eq!(
-            vram,
+            sizes,
             [
-                ("4gb".to_owned(), 4_301),
-                ("8gb".to_owned(), 6_861),
-                ("12gb".to_owned(), 10_036),
-                ("16gb".to_owned(), 14_848),
-                ("32gb".to_owned(), 21_709),
+                ("4gb".to_owned(), 4),
+                ("8gb".to_owned(), 8),
+                ("12gb".to_owned(), 12),
+                ("16gb".to_owned(), 16),
+                ("32gb".to_owned(), 32),
             ]
         );
+        for (name, size) in &sizes {
+            assert_eq!(name, &format!("{size}gb"));
+        }
     }
 
     #[test]

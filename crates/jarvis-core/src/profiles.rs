@@ -140,6 +140,13 @@ impl ProfileManager {
         self.inner.chosen.load(Ordering::Acquire)
     }
 
+    /// A first start seeds the catalogue with a profile active without
+    /// writing it: that active profile is not a choice, so `profile.select`
+    /// for it must record one (JAR-261, ADR-0072 point 2).
+    pub fn forget_choice(&self) {
+        self.inner.chosen.store(false, Ordering::Release);
+    }
+
     /// Tells the manager how to know that a profile's model is not
     /// installed yet. Such a profile is adopted by `profile.select` without
     /// starting a server that has no file to load: the installer starts it
