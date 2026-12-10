@@ -1501,7 +1501,7 @@ has its own box, and scroll bars keep their colours.**
 **H15. A new event carries its plugin scope in the same change.**
 - Ask: is an event added to `EVENT_TYPES` without an `event_scope`, so no plugin
   can subscribe?
-- Check: `grep -n "<event>" crates/jarvis-protocol/src/events.rs` and its
+- Check: `grep -n "<event>" crates/jarvis-protocol/src/event.rs` and its
   `event_scope`; the test `every_event_has_a_widget_scope`.
 - Source: AGENTS.md, « Rules that were broken before » « Give every event its plugin
   scope in the same change »; JAR-261, JAR-262.
