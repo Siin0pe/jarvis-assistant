@@ -7,8 +7,6 @@
 )]
 
 use std::sync::Arc;
-
-use parking_lot::Mutex;
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -24,6 +22,7 @@ use jarvis_protocol::{
     RequestedToolCall, SessionId, TokenUsage, ToolCall, ToolContent, ToolResult, ToolSpec, Turn,
     TurnContext, TurnId, TurnStatus, UserInput,
 };
+use parking_lot::Mutex;
 use serde_json::json;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
