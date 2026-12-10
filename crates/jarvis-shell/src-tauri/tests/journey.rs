@@ -13,6 +13,8 @@
 
 #[path = "support/fake_llama.rs"]
 mod fake_llama;
+#[path = "support/port.rs"]
+mod port;
 #[path = "support/shell.rs"]
 mod shell;
 

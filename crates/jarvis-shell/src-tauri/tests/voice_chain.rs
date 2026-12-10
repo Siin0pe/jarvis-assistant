@@ -34,6 +34,8 @@
 mod chain;
 #[path = "support/llama.rs"]
 mod llama;
+#[path = "support/port.rs"]
+mod port;
 #[path = "support/room.rs"]
 mod room;
 

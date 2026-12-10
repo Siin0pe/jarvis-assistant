@@ -79,7 +79,7 @@ describe("Navigator", () => {
     expect(nav.screen).toEqual({ name: "history" });
   });
 
-  it("keeps the first launch open when the core asks for a view", async () => {
+  it("keeps the journey open when the core asks for a view", async () => {
     const windows = new FakeSwitch();
     const nav = new Navigator(windows, { name: "onboarding" });
     await nav.follow(shown({ view: "orb" }, 10));
@@ -88,7 +88,7 @@ describe("Navigator", () => {
     expect(windows.calls).toEqual([]);
   });
 
-  it("brings the first launch back when the core asks for the full screen", async () => {
+  it("brings the journey back when the core asks for the full screen", async () => {
     const windows = new FakeSwitch();
     const nav = new Navigator(windows, { name: "onboarding" });
     await nav.follow(shown({ view: "fullscreen" }, 10));

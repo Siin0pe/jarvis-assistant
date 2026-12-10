@@ -11,11 +11,15 @@
     reason = "each test file uses a different part of the support"
 )]
 
-use std::sync::Arc;
+use std::fs::{self, File, OpenOptions, TryLockError};
+use std::io;
+use std::path::PathBuf;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use jarvis_model::{LlamaServerConfig, LlamaServerManager, Timings};
 use jarvis_protocol::{ModelHealth, ModelProfile, ModelProfileId, ProfileKind};
+use parking_lot::Mutex;
 use tokio::sync::watch;
 
 use crate::fake_server::FakeLauncher;
@@ -67,12 +71,49 @@ pub(crate) fn profile(port: u16) -> ModelProfile {
     }
 }
 
+/// The ports claimed by this process, each by a file lock under the system's
+/// temporary folder, shared with the shell's test support: another test
+/// process cannot pick one meanwhile (JAR-263).
+static CLAIMED: OnceLock<Mutex<Vec<File>>> = OnceLock::new();
+
+fn claim_port(port: u16) -> io::Result<bool> {
+    let folder = std::env::temp_dir().join("jarvis-test-ports");
+    fs::create_dir_all(&folder)?;
+    let path: PathBuf = folder.join(format!("{port}.lock"));
+    let file = OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(path)?;
+    match file.try_lock() {
+        Ok(()) => {
+            CLAIMED
+                .get_or_init(|| Mutex::new(Vec::new()))
+                .lock()
+                .push(file);
+            Ok(true)
+        }
+        Err(TryLockError::WouldBlock) => Ok(false),
+        Err(TryLockError::Error(err)) => Err(err),
+    }
+}
+
 pub(crate) fn free_port() -> u16 {
-    std::net::TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port()
+    loop {
+        let Ok(listener) = std::net::TcpListener::bind("127.0.0.1:0") else {
+            continue;
+        };
+        let Ok(addr) = listener.local_addr() else {
+            continue;
+        };
+        let port = addr.port();
+        drop(listener);
+        // A system without working file locks: the ephemeral port is still
+        // the best choice available.
+        if claim_port(port).unwrap_or(true) {
+            return port;
+        }
+    }
 }
 
 /// Waits until the published state matches.
