@@ -15,6 +15,9 @@ path = "src/main.rs"
 [dependencies]
 dom_smoothie = "0.20"
 encoding_rs.workspace = true
+# `Content-Type` read with its RFC 9110 grammar (quoted values, case), not
+# by hand; already in the lock file through the HTTP stack.
+mime = "0.3"
 reqwest = { workspace = true, features = [
     "brotli",
     "deflate",

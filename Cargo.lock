@@ -3256,6 +3256,7 @@ dependencies = [
  "encoding_rs",
  "jarvis-plugins",
  "jarvis-protocol",
+ "mime",
  "parking_lot",
  "reqwest",
  "rmcp",

@@ -6,7 +6,8 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use jarvis_protocol::{PluginId, PluginState};
 
-use super::{Inner, PluginHost};
+use super::PluginHost;
+use super::state::Inner;
 use crate::plugins_tool::{PluginControl, PluginLink};
 
 impl PluginHost {

@@ -2,6 +2,7 @@
 //! address it came from (JAR-24).
 
 use dom_smoothie::{Config as ReadabilityConfig, Readability, TextMode};
+use mime::Mime;
 use url::Url;
 
 use crate::WebSearch;
@@ -46,12 +47,12 @@ impl WebSearch {
         }
         let final_url = response.url().clone();
         let kind = content_type(&response);
-        let essence = essence(kind.as_deref());
+        let essence = essence(kind.as_ref());
         if !is_readable(&essence) {
             return Err(crate::Error::UnsupportedContent(essence));
         }
         let (body, cut) = read_limited(response, self.config.max_page_bytes).await?;
-        let decoded = decode(&body, kind.as_deref());
+        let decoded = decode(&body, kind.as_ref());
         if essence == "text/plain" {
             let page = plain(&decoded, &final_url, cut, self.config.max_text_bytes);
             if page.text.is_empty() {
@@ -126,12 +127,11 @@ fn plain(body: &str, url: &Url, cut: bool, max_text: usize) -> Page {
     }
 }
 
-/// The media type of a `Content-Type` value, lowercased and without its
-/// parameters; empty when the server gave none.
-fn essence(content_type: Option<&str>) -> String {
+/// The media type without its parameters, lowercased; empty when the server
+/// gave none (or none `mime` could read).
+fn essence(content_type: Option<&Mime>) -> String {
     content_type
-        .and_then(|value| value.split(';').next())
-        .map(|value| value.trim().to_ascii_lowercase())
+        .map(|kind| kind.essence_str().to_ascii_lowercase())
         .unwrap_or_default()
 }
 

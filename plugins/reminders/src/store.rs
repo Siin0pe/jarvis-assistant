@@ -107,7 +107,7 @@ impl Store {
         let file: File =
             serde_json::from_slice(&bytes).map_err(|error| RemindersError::Unreadable {
                 path: path.clone(),
-                kind: format!("{:?}", error.classify()),
+                kind: error.classify(),
                 line: error.line(),
                 column: error.column(),
             })?;
