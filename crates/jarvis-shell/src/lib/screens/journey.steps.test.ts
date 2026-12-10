@@ -9,6 +9,7 @@ import type { OnboardingStep } from "../protocol/OnboardingStep";
 import {
   downloadFigure,
   languageDownload,
+  mayFinish,
   mayGoNext,
   nextStep,
   previousStep,
@@ -66,6 +67,18 @@ describe("the journey's steps", () => {
     expect(mayGoNext(journey("download"), install("running", [item("language", { state: "downloading" })]))).toBe(false);
     expect(mayGoNext(journey("download"), install("ready", [item("language", { state: "ready" })]))).toBe(true);
     expect(mayGoNext(journey("ready"), install("ready", [item("language", { state: "ready" })]))).toBe(false);
+  });
+
+  it("offers « Terminer » on the last step only, once the models are ready", () => {
+    const ready = install("ready", [item("language", { state: "ready" })]);
+    const running = install("running", [item("language", { state: "downloading" })]);
+
+    expect(mayFinish(journey("ready"), ready)).toBe(true);
+    expect(mayFinish(journey("ready"), running)).toBe(false);
+    expect(mayFinish(journey("ready"), null)).toBe(false);
+    expect(mayFinish(journey("voice"), ready)).toBe(false);
+    // A relaunch ends whatever the download says: its models are installed.
+    expect(mayFinish({ ...journey("ready"), relaunched: true }, running)).toBe(true);
   });
 });
 

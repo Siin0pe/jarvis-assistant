@@ -104,6 +104,7 @@
   <Journey
     journey={state.onboarding}
     install={state.models}
+    profile={state.profile}
     {send}
     reducedMotion={state.settings?.reducedMotion ?? false}
   />

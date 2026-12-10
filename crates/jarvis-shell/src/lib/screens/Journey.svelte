@@ -1,22 +1,26 @@
 <script lang="ts">
   // The first-launch journey's frame (JAR-263, ADR-0072): the rail of the
   // steps the core sends, the current step's title and what it settles,
-  // « Précédent » and « Suivant », and the discreet line of the language
-  // model's download during the steps that follow the choice. It decides
-  // nothing: it sends `onboarding.go` and draws the `onboarding.state` that
-  // follows (ADR-0005). The steps' own controls come with JAR-264 to JAR-269.
+  // « Précédent », « Suivant » and « Terminer », and the discreet line of the
+  // language model's download during the steps that follow the choice. It
+  // decides no rule: it sends `onboarding.go`, `profile.select` when the
+  // model step is left unchanged (ADR-0072 point 2) and, from the last step,
+  // `onboarding.finish`, then draws the `onboarding.state` that follows
+  // (ADR-0005). The steps' own controls come with JAR-264 to JAR-269.
   import { send as coreSend, type Send } from "../bridge/send";
+  import type { Command } from "../protocol/Command";
   import type { ModelInstall } from "../protocol/ModelInstall";
   import type { OnboardingState } from "../protocol/OnboardingState";
   import type { OnboardingStep } from "../protocol/OnboardingStep";
   import { stillMotion } from "../still";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
-  import { downloadFigure, languageDownload, mayGoNext, nextStep, previousStep, stepPosition } from "./journey";
+  import { downloadFigure, languageDownload, mayFinish, mayGoNext, nextStep, previousStep, stepPosition } from "./journey";
 
   let {
     journey,
     install = null,
+    profile = null,
     send = coreSend,
     reducedMotion = false,
   }: {
@@ -24,7 +28,13 @@
     journey: OnboardingState;
     /** The models' installation (`models.state`), for the download line. */
     install?: ModelInstall | null;
-    /** Sends the frame's `onboarding.go`. */
+    /**
+     * The profile the core has active (`status.profile`); leaving the model
+     * step unchanged writes it, so a default is never taken for a choice
+     * (ADR-0072 point 2). `null` when the caller has no core, as a test.
+     */
+    profile?: string | null;
+    /** Sends the frame's commands. */
     send?: Send;
     /** The core's `reducedMotion` setting; the system's is read too. */
     reducedMotion?: boolean;
@@ -34,6 +44,7 @@
   const before = $derived(previousStep(journey));
   const after = $derived(nextStep(journey));
   const canNext = $derived(mayGoNext(journey, install));
+  const canFinish = $derived(mayFinish(journey, install));
   const download = $derived(languageDownload(install));
   /** The frame carries the line during the steps after the model is chosen. */
   const showsDownload = $derived(journey.step === "voice" || journey.step === "microphone");
@@ -46,7 +57,7 @@
   /** The step whose title already took the focus. */
   let focused: OnboardingStep | null = null;
   /** The move asked for and not answered yet; one at a time. */
-  let pending = $state<OnboardingStep | null>(null);
+  let pending = $state<OnboardingStep | "finish" | null>(null);
   /** Why the last move did not work, for the user. */
   let problem = $state<string | null>(null);
 
@@ -57,18 +68,24 @@
     heading.focus({ preventScroll: true });
   });
 
+  /** Sends one of the journey's commands; answers why it was refused, if so. */
+  async function submit(command: Command, step: OnboardingStep): Promise<string | null> {
+    const outcome = await send(command);
+    if (outcome.status !== "rejected") return null;
+    if (outcome.error.code === "onboarding_refused") {
+      return texts.journey.refused(texts.journey.steps[step]);
+    }
+    return command.type === "profile.select"
+      ? texts.journey.profileRefused
+      : texts.journey.unreachable;
+  }
+
   async function go(step: OnboardingStep): Promise<void> {
     if (pending !== null) return;
     pending = step;
     problem = null;
     try {
-      const outcome = await send({ type: "onboarding.go", step });
-      if (outcome.status === "rejected") {
-        problem =
-          outcome.error.code === "onboarding_refused"
-            ? texts.journey.refused(texts.journey.steps[step])
-            : texts.journey.unreachable;
-      }
+      problem = await submit({ type: "onboarding.go", step }, step);
     } catch {
       problem = texts.journey.unreachable;
     } finally {
@@ -80,8 +97,40 @@
     if (before !== null) void go(before);
   }
 
-  function next(): void {
-    if (after !== null && canNext) void go(after);
+  async function next(): Promise<void> {
+    const target = after;
+    if (target === null || !canNext || pending !== null) return;
+    pending = target;
+    problem = null;
+    try {
+      let refusal: string | null = null;
+      // Leaving the model step unchanged writes the preselected profile: a
+      // default is never taken for a choice (ADR-0072 point 2).
+      if (journey.step === "model" && profile !== null && profile !== "") {
+        refusal = await submit({ type: "profile.select", profile }, journey.step);
+      }
+      if (refusal === null) {
+        refusal = await submit({ type: "onboarding.go", step: target }, target);
+      }
+      problem = refusal;
+    } catch {
+      problem = texts.journey.unreachable;
+    } finally {
+      pending = null;
+    }
+  }
+
+  async function finish(): Promise<void> {
+    if (pending !== null || !canFinish) return;
+    pending = "finish";
+    problem = null;
+    try {
+      problem = await submit({ type: "onboarding.finish" }, journey.step);
+    } catch {
+      problem = texts.journey.unreachable;
+    } finally {
+      pending = null;
+    }
   }
 </script>
 
@@ -149,14 +198,25 @@
       <Button onclick={previous} disabled={before === null} aria-disabled={pending !== null}>
         {texts.journey.previous}
       </Button>
-      <Button
-        variant="primary"
-        onclick={next}
-        disabled={!canNext}
-        aria-disabled={pending !== null}
-      >
-        {texts.journey.next}
-      </Button>
+      {#if after === null}
+        <Button
+          variant="primary"
+          onclick={finish}
+          disabled={!canFinish}
+          aria-disabled={pending !== null}
+        >
+          {texts.journey.finish}
+        </Button>
+      {:else}
+        <Button
+          variant="primary"
+          onclick={next}
+          disabled={!canNext}
+          aria-disabled={pending !== null}
+        >
+          {texts.journey.next}
+        </Button>
+      {/if}
     </div>
   </footer>
 </main>
@@ -318,7 +378,7 @@
 
   .problem {
     margin: 0 auto 0 0;
-    font-size: var(--text-small);
+    font-size: var(--text-body);
     color: var(--color-danger);
   }
 

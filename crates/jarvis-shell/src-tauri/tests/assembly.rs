@@ -20,8 +20,8 @@ use std::time::Duration;
 
 use jarvis_protocol::mock::MockModelStore;
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Event, EventEnvelope, Lang, ModelHealth, TurnStatus,
-    VoiceHealth,
+    Command, CommandError, CommandOutcome, Event, EventEnvelope, Lang, ModelHealth, OnboardingStep,
+    TurnStatus, VoiceHealth,
 };
 use jarvis_shell_lib::{Jarvis, NoUpdater, PluginSources};
 use jarvis_voice::{ListeningParts, SharedSensitivity, SpeechParts, VoiceParts, VoiceStartError};
@@ -303,6 +303,42 @@ fn a_config_without_a_profile_gets_the_catalogue_with_the_default_size_active() 
     fs::write(setup.data.config_file(), "").unwrap();
     let jarvis = assemble(&setup).unwrap();
     assert_eq!(jarvis.status().profile.as_str(), "8gb");
+}
+
+#[tokio::test]
+async fn a_default_profile_of_the_catalogue_is_not_taken_for_a_choice() {
+    // A first start (ADR-0072 point 2): the catalogue's 8 GB profile is
+    // active, but `activeProfile` is not in the file, so the journey does
+    // not leave its model step, and nothing writes the default.
+    let setup = setup();
+    fs::write(setup.data.config_file(), "").unwrap();
+    let jarvis = assemble(&setup).unwrap();
+    assert_eq!(jarvis.status().profile.as_str(), "8gb");
+
+    for step in [OnboardingStep::Machine, OnboardingStep::Model] {
+        let moved = jarvis.handle(Command::OnboardingGo { step }).await.unwrap();
+        assert!(
+            matches!(moved, CommandOutcome::Onboarding { .. }),
+            "{moved:?}"
+        );
+    }
+    let refused = jarvis
+        .handle(Command::OnboardingGo {
+            step: OnboardingStep::Voice,
+        })
+        .await
+        .unwrap();
+    assert!(
+        matches!(
+            &refused,
+            CommandOutcome::Rejected {
+                error: CommandError::OnboardingRefused { step, .. }
+            } if *step == OnboardingStep::Voice
+        ),
+        "{refused:?}"
+    );
+    let written = fs::read_to_string(setup.data.config_file()).unwrap();
+    assert!(!written.contains("activeProfile"), "{written}");
 }
 
 #[test]

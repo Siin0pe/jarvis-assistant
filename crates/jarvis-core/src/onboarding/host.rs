@@ -5,7 +5,7 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use jarvis_protocol::{Event, InstallPhase};
+use jarvis_protocol::{Event, InstallPhase, ModelInstall, ModelItemStatus, ModelProfile};
 
 use crate::events::EventBus;
 use crate::model_install::ModelInstaller;
@@ -79,13 +79,30 @@ impl OnboardingHost for JourneyHost {
     }
 
     fn models_ready(&self) -> bool {
-        self.installer.state().phase == InstallPhase::Ready
+        profile_models_ready(&self.installer.state(), &self.profiles.active())
     }
 
     fn language_model_wanted(&self) {
         let installer = Arc::clone(&self.installer);
         tokio::spawn(async move { installer.recheck().await });
     }
+}
+
+/// Whether the active profile's models are installed and ready, not only
+/// whether the installation's last run ended. The installer lists only the
+/// models the journey wants: after the small models alone, its phase is
+/// `ready` while the language model is not even listed yet (JAR-263).
+fn profile_models_ready(install: &ModelInstall, profile: &ModelProfile) -> bool {
+    install.phase == InstallPhase::Ready
+        && [profile.model_id.as_deref(), profile.mmproj_id.as_deref()]
+            .into_iter()
+            .flatten()
+            .all(|id| {
+                install
+                    .items
+                    .iter()
+                    .any(|item| item.model_id == id && item.status == ModelItemStatus::Ready)
+            })
 }
 
 /// The language models the active profile names, once the journey wants
@@ -111,5 +128,100 @@ impl LanguageSelection for JourneySelection {
         } else {
             HashSet::new()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use jarvis_protocol::{ModelItem, ModelPart, ModelProfileId, ProfileKind};
+
+    use super::*;
+
+    fn item(model_id: &str, status: ModelItemStatus) -> ModelItem {
+        ModelItem {
+            model_id: model_id.to_owned(),
+            part: ModelPart::Language,
+            lang: None,
+            status,
+            done_bytes: 0,
+            total_bytes: 0,
+        }
+    }
+
+    fn profile(model_id: Option<&str>, mmproj_id: Option<&str>) -> ModelProfile {
+        ModelProfile {
+            name: ModelProfileId::new("8gb"),
+            kind: ProfileKind::Light,
+            base_url: "http://127.0.0.1:8080".into(),
+            model: "model.gguf".into(),
+            mmproj: None,
+            model_id: model_id.map(str::to_owned),
+            mmproj_id: mmproj_id.map(str::to_owned),
+            ctx_size: 32_768,
+            local: true,
+        }
+    }
+
+    #[test]
+    fn a_ready_phase_without_the_profiles_language_model_is_not_ready() {
+        // The small models alone: the run ended `ready`, the language model
+        // was never listed (JAR-263).
+        let install = ModelInstall::new(InstallPhase::Ready, vec![]);
+
+        assert!(!profile_models_ready(
+            &install,
+            &profile(Some("qwen"), Some("v"))
+        ));
+    }
+
+    #[test]
+    fn the_profiles_language_model_and_its_projector_must_be_listed_and_ready() {
+        let on_disk = |phase, items| ModelInstall::new(phase, items);
+        let named = profile(Some("qwen"), Some("vision"));
+
+        assert!(!profile_models_ready(
+            &on_disk(
+                InstallPhase::Running,
+                vec![item("qwen", ModelItemStatus::Ready)]
+            ),
+            &named
+        ));
+        assert!(!profile_models_ready(
+            &on_disk(
+                InstallPhase::Ready,
+                vec![
+                    item("qwen", ModelItemStatus::Waiting),
+                    item("vision", ModelItemStatus::Ready),
+                ]
+            ),
+            &named
+        ));
+        assert!(profile_models_ready(
+            &on_disk(
+                InstallPhase::Ready,
+                vec![
+                    item("qwen", ModelItemStatus::Ready),
+                    item("vision", ModelItemStatus::Ready),
+                ]
+            ),
+            &named
+        ));
+    }
+
+    #[test]
+    fn a_profile_with_its_own_files_is_ready_once_the_run_ends_ready() {
+        let own = profile(None, None);
+
+        assert!(profile_models_ready(
+            &ModelInstall::new(
+                InstallPhase::Ready,
+                vec![item("voice", ModelItemStatus::Ready)]
+            ),
+            &own
+        ));
+        assert!(!profile_models_ready(
+            &ModelInstall::new(InstallPhase::Running, vec![]),
+            &own
+        ));
     }
 }

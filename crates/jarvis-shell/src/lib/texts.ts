@@ -263,20 +263,22 @@ export const texts = {
       download: "Le téléchargement",
       ready: "Prêt",
     } satisfies Record<OnboardingStep, string>,
-    /** What each step settles, in the second person. */
+    /** What each step settles, in the second person, as the rest of the HUD. */
     leads: {
-      welcome: "Nous allons préparer Jarvis ensemble, en quelques étapes. Rien n'est choisi à votre place.",
-      machine: "Jarvis regarde la carte graphique de votre ordinateur et sa mémoire vidéo, pour proposer un modèle qui tourne bien.",
-      model: "Choisissez le modèle de langage qui répondra, selon ce que votre machine peut faire.",
-      voice: "Choisissez la langue de Jarvis et écoutez sa voix avant de continuer.",
-      microphone: "Choisissez votre micro et dites « Jarvis » une fois. Vous pouvez passer cette étape.",
-      download: "Jarvis installe le modèle choisi. Vous pouvez fermer Jarvis : il reprendra où il s'est arrêté.",
-      ready: "Tout est en place. Dites « Jarvis » pour lui parler, ou écrivez-lui.",
+      welcome: "Nous allons préparer Jarvis ensemble, en quelques étapes. Rien n'est choisi à ta place.",
+      machine: "Jarvis regarde la carte graphique de ton ordinateur et sa mémoire vidéo, pour proposer un modèle qui tourne bien.",
+      model: "Choisis le modèle de langage qui répondra, selon ce que ta machine peut faire.",
+      voice: "Choisis la langue de Jarvis et écoute sa voix avant de continuer.",
+      microphone: "Choisis ton micro et dis « Jarvis » une fois. Tu peux passer cette étape.",
+      download: "Jarvis installe le modèle choisi. Tu peux fermer Jarvis : il reprendra où il s'est arrêté.",
+      ready: "Tout est en place. Dis « Jarvis » pour lui parler, ou écris-lui.",
     } satisfies Record<OnboardingStep, string>,
     /** What a screen reader hears when the step changes. */
     announce: (position: number, total: number, title: string) => `Étape ${position} sur ${total} : ${title}`,
     previous: "Précédent",
     next: "Suivant",
+    /** The last step ends the journey (`onboarding.finish`). */
+    finish: "Terminer",
     /**
      * A move the core refused. Its reason is the core's English; the HUD says
      * what the user can act on, and names the step asked for.
@@ -284,6 +286,8 @@ export const texts = {
     refused: (step: string) => `Impossible d'aller à « ${step} » pour le moment.`,
     /** A command the core never received (the bridge is down). */
     unreachable: UNREACHABLE,
+    /** The preselected profile could not be written when the model step was left. */
+    profileRefused: "Jarvis n'a pas pu enregistrer le modèle présélectionné.",
     /** The discreet line the frame carries during the steps after the choice. */
     download: {
       /** The progress bar's accessible name. */

@@ -15,6 +15,7 @@ import type { ModelItemStatus } from "../protocol/ModelItemStatus";
 import type { ModelPart } from "../protocol/ModelPart";
 import type { OnboardingState } from "../protocol/OnboardingState";
 import type { OnboardingStep } from "../protocol/OnboardingStep";
+import { texts } from "../texts";
 import { find, render } from "../ui/test/mount";
 import Journey from "./Journey.svelte";
 import JourneyFixture from "./test/JourneyFixture.svelte";
@@ -29,8 +30,8 @@ const STEPS: OnboardingStep[] = [
   "ready",
 ];
 
-function journey(step: OnboardingStep, open = true): OnboardingState {
-  return { steps: STEPS, step, open, relaunched: false };
+function journey(step: OnboardingStep, open = true, relaunched = false): OnboardingState {
+  return { steps: STEPS, step, open, relaunched };
 }
 
 function item(
@@ -89,6 +90,13 @@ async function settled(): Promise<void> {
 }
 
 describe("the journey's frame", () => {
+  it("speaks to the user in the second person, as the rest of the HUD", () => {
+    for (const [step, lead] of Object.entries(texts.journey.leads)) {
+      expect(lead, step).not.toMatch(/\b(vous|votre|vos)\b/i);
+      expect(lead, step).not.toMatch(/\b(choisissez|dites|écoutez|écrivez)\b/i);
+    }
+  });
+
   it("draws the rail from the list the core sends, with the current step", () => {
     const root = render(Journey, { journey: journey("voice") });
 
@@ -104,7 +112,7 @@ describe("the journey's frame", () => {
     ]);
     expect(find(root, '[aria-current="step"]').textContent).toContain("Langue et voix");
     expect(find(root, "h1").textContent).toBe("Langue et voix");
-    expect(root.textContent).toContain("Choisissez la langue de Jarvis");
+    expect(root.textContent).toContain("Choisis la langue de Jarvis");
   });
 
   it("places the focus on the title, and moves it to each new step's title", () => {
@@ -142,6 +150,37 @@ describe("the journey's frame", () => {
     ]);
   });
 
+  it("writes the preselected profile when the model step is left unchanged", async () => {
+    const { sent, send } = sink();
+    const root = render(Journey, { journey: journey("model"), profile: "8gb", send });
+
+    button(root, "Suivant").click();
+    await settled();
+
+    expect(sent).toEqual([
+      { type: "profile.select", profile: "8gb" },
+      { type: "onboarding.go", step: "voice" },
+    ]);
+  });
+
+  it("stays on the model step when the preselected profile cannot be written", async () => {
+    const sent: Command[] = [];
+    const send: Send = async (command) => {
+      sent.push(command);
+      if (command.type === "profile.select") {
+        return { status: "rejected", error: { code: "invalid_argument", reason: "read only" } };
+      }
+      return { status: "accepted" };
+    };
+    const root = render(Journey, { journey: journey("model"), profile: "8gb", send });
+
+    button(root, "Suivant").click();
+    await settled();
+
+    expect(sent).toEqual([{ type: "profile.select", profile: "8gb" }]);
+    expect(find(root, '[role="alert"]').textContent).toBe(texts.journey.profileRefused);
+  });
+
   it("returns to any step already done from the rail", async () => {
     const { sent, send } = sink();
     const root = render(Journey, { journey: journey("voice"), send });
@@ -153,6 +192,40 @@ describe("the journey's frame", () => {
     button(root, "Le modèle").click();
     await settled();
     expect(sent).toEqual([{ type: "onboarding.go", step: "model" }]);
+  });
+
+  it("leaves Précédent, Suivant and the rail as native buttons, so Tab reaches and Enter presses them", async () => {
+    // happy-dom implements neither Tab nor a button's Enter activation; the
+    // webview does it for a native button. This checks what makes that work:
+    // each control is a focusable `<button type="button">`, and the press it
+    // receives sends its move. The title is where Tab starts, not a stop.
+    const { sent, send } = sink();
+    const root = render(Journey, { journey: journey("model"), send });
+    expect(find(root, "h1").tabIndex).toBe(-1);
+
+    const controls = [...root.querySelectorAll("button")] as HTMLButtonElement[];
+    expect(controls.map((one) => one.textContent?.trim())).toEqual([
+      "Bienvenue",
+      "La machine",
+      "Précédent",
+      "Suivant",
+    ]);
+    for (const control of controls) {
+      expect(control.tagName).toBe("BUTTON");
+      expect(control.getAttribute("type")).toBe("button");
+      expect(control.tabIndex).toBe(0);
+      control.focus();
+      expect(document.activeElement).toBe(control);
+      control.click();
+      await settled();
+    }
+
+    expect(sent).toEqual([
+      { type: "onboarding.go", step: "welcome" },
+      { type: "onboarding.go", step: "machine" },
+      { type: "onboarding.go", step: "machine" },
+      { type: "onboarding.go", step: "voice" },
+    ]);
   });
 
   it("says why the core refused a step", async () => {
@@ -181,8 +254,40 @@ describe("the journey's frame", () => {
   it("has nothing after the last step, nor before the first", () => {
     const first = render(Journey, { journey: journey("welcome") });
     expect(button(first, "Précédent").disabled).toBe(true);
-    const last = render(Journey, { journey: journey("ready") });
-    expect(button(last, "Suivant").disabled).toBe(true);
+    const last = render(Journey, {
+      journey: journey("ready"),
+      install: install("ready", [item("language", { state: "ready" })]),
+    });
+    expect(() => button(last, "Suivant")).toThrow("nothing says Suivant");
+    expect(button(last, "Terminer").disabled).toBe(false);
+  });
+
+  it("ends the journey with onboarding.finish from its last step", async () => {
+    const { sent, send } = sink();
+    const root = render(Journey, {
+      journey: journey("ready"),
+      install: install("ready", [item("language", { state: "ready" })]),
+      send,
+    });
+
+    button(root, "Terminer").click();
+    await settled();
+
+    expect(sent).toEqual([{ type: "onboarding.finish" }]);
+  });
+
+  it("waits for the models before ending a first run, and never on a relaunch", () => {
+    const running = render(Journey, {
+      journey: journey("ready"),
+      install: downloading(),
+    });
+    expect(button(running, "Terminer").disabled).toBe(true);
+
+    const relaunched = render(Journey, {
+      journey: journey("ready", true, true),
+      install: downloading(),
+    });
+    expect(button(relaunched, "Terminer").disabled).toBe(false);
   });
 
   it("marks a move in flight, and sends no second one", async () => {

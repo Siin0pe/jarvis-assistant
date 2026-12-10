@@ -38,6 +38,17 @@ export function mayGoNext(journey: OnboardingState, install: ModelInstall | null
   return true;
 }
 
+/**
+ * Whether the HUD may offer « Terminer » from the current step: the last
+ * step, once every model is ready. A relaunched journey ends from the last
+ * step whatever `models.state` says (ADR-0072 point 6): its models are
+ * already installed.
+ */
+export function mayFinish(journey: OnboardingState, install: ModelInstall | null): boolean {
+  if (nextStep(journey) !== null) return false;
+  return journey.relaunched || install?.phase === "ready";
+}
+
 /** One state of the language model's download, as the rail's line shows it. */
 export interface DownloadLine {
   /** The worst of the language model and its vision part. */

@@ -1,7 +1,7 @@
 <script lang="ts">
   // `?demo=journey&step=<id>&theme=<dark|light>&t=<ms>` (JAR-263): the
-  // journey's frame on a demo core that moves one step at a time, so the
-  // capture bench takes each step in both themes. Dev only.
+  // journey's frame on a demo core that goes back any number of steps or one
+  // forward, so the capture bench takes each step in both themes. Dev only.
   import type { Send } from "../bridge/send";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
   import type { ModelInstall } from "../protocol/ModelInstall";
@@ -34,15 +34,21 @@
 
   const moved = (next: OnboardingState): CommandOutcome => ({ status: "onboarding", onboarding: next });
 
+  // The profile the demo core keeps active, written when the model step is
+  // left unchanged (ADR-0072 point 2).
+  const profile = "8gb";
+
   const send: Send = async (command) => {
     switch (command.type) {
       case "onboarding.get":
         return moved(journey);
+      case "profile.select":
+        return { status: "accepted" };
       case "onboarding.go": {
         const from = STEPS.indexOf(journey.step);
         const to = STEPS.indexOf(command.step);
-        // As the core: a step back, or the next one only.
-        if (to === from - 1 || to === from + 1) {
+        // As the core: any earlier step, the current one, or the next one only.
+        if (to >= 0 && (to <= from || to === from + 1)) {
           journey = { ...journey, step: command.step };
           return moved(journey);
         }
@@ -51,7 +57,7 @@
           error: {
             code: "onboarding_refused",
             step: command.step,
-            reason: "the demo core only moves one step at a time",
+            reason: "the demo core only goes back, or one step forward",
           },
         };
       }
@@ -66,4 +72,4 @@
   };
 </script>
 
-<Journey journey={journey} {install} {send} />
+<Journey journey={journey} {install} {profile} {send} />

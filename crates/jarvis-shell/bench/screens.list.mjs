@@ -70,14 +70,15 @@ export default [
   },
   // The first-launch journey's frame (JAR-263): its seven steps, still empty
   // of controls, in both themes. The line of the language model's download
-  // is carried on « Langue et voix » and « Le micro », from `models.state`.
+  // is carried on « Langue et voix » and « Le micro », from `models.state`;
+  // « Prêt » is taken at the end of the demo stream, its models installed.
   ...JOURNEY_STEPS.flatMap(([step, label]) => [
     {
       name: `journey-${step}`,
       title: `Accueil · ${label} (?demo=journey&step=${step})`,
       demo: "journey",
       query: { step },
-      t: 1600,
+      t: step === "ready" ? 5000 : 1600,
       tickets: ["JAR-263"],
     },
     {
@@ -85,7 +86,7 @@ export default [
       title: `Accueil · ${label}, en thème clair (?demo=journey&step=${step}&theme=light)`,
       demo: "journey",
       query: { step, theme: "light" },
-      t: 1600,
+      t: step === "ready" ? 5000 : 1600,
       tickets: ["JAR-263"],
     },
   ]),
