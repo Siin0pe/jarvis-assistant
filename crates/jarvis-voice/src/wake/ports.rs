@@ -9,6 +9,7 @@ use crate::history::HistoryError;
 
 /// Errors of the wake word.
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum WakeError {
     /// A model file is missing.
     #[error("wake word model not found: {}", path.display())]

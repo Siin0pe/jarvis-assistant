@@ -130,7 +130,6 @@ pub(super) struct ShortRecovery {
 /// A short answer recovered: what it says, and where its speech ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Recovered {
-    pub(super) answer: ShortAnswer,
     /// The word its `voice.final` carries ([`ShortAnswer::word_heard`]).
     pub(super) word: &'static str,
     pub(super) speech_end: u64,
@@ -227,11 +226,7 @@ impl ShortRecovery {
         Ok(heard.and_then(|heard| {
             let answer = short_answer(&heard, lang, self.voice)?;
             let word = answer.word_heard(&heard.text, heard.lang.unwrap_or(lang));
-            Some(Recovered {
-                answer,
-                word,
-                speech_end,
-            })
+            Some(Recovered { word, speech_end })
         }))
     }
 }
@@ -418,7 +413,6 @@ mod tests {
         assert_eq!(
             recovery.step(&mut stt, Lang::Fr).unwrap(),
             Some(Recovered {
-                answer: ShortAnswer::Stop,
                 word: "stop",
                 speech_end: position(700),
             })
@@ -458,7 +452,6 @@ mod tests {
         assert_eq!(
             recovery.step(&mut stt, Lang::Fr).unwrap(),
             Some(Recovered {
-                answer: ShortAnswer::Yes,
                 word: "oui",
                 speech_end: position(700),
             })

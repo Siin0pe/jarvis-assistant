@@ -297,7 +297,16 @@ fn run<const N: usize, R>(
     let failed = |error: ort::Error| model_error(model, error);
     let tensor = TensorRef::from_array_view((shape, input)).map_err(failed)?;
     let outputs = session.run(ort::inputs![tensor]).map_err(failed)?;
-    let (_, values) = outputs[0].try_extract_tensor::<f32>().map_err(failed)?;
+    // A model ONNX Runtime gave with no output at all is no openWakeWord
+    // model: refuse it, never panic on an index.
+    let Some(output) = outputs.values().next() else {
+        return Err(WakeError::BadOutput {
+            model,
+            values: 0,
+            expected: 1,
+        });
+    };
+    let (_, values) = output.try_extract_tensor::<f32>().map_err(failed)?;
     read(values)
 }
 

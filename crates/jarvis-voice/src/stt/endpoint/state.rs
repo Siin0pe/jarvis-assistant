@@ -1,5 +1,5 @@
-//! The utterance under way and the limits that end it, in samples: the
-//! endpointer's state, apart from its rules.
+//! The endpointer's state: the utterance under way and the limits that end
+//! it, in samples, apart from its rules.
 
 use jarvis_protocol::Lang;
 

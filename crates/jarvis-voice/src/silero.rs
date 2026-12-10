@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use sherpa_onnx::{SileroVadModelConfig, VadModelConfig, VoiceActivityDetector};
 
-use crate::vad::{FRAME_SAMPLES, Frame, SAMPLE_RATE, Vad};
+use crate::vad::{FRAME_SAMPLES, Frame, SAMPLE_RATE, Vad, samples_in};
 
 /// Samples per window of Silero VAD (v5 and v6) at 16 kHz: one [`Frame`].
 #[expect(
@@ -58,6 +58,16 @@ impl SileroVadSettings {
             "min_silence and min_speech must be longer than zero"
         } else if self.max_speech <= self.min_speech {
             "max_speech must be longer than min_speech"
+        } else if samples_in(
+            self.max_speech.saturating_add(self.min_silence),
+            SAMPLE_RATE,
+        )
+        .is_none()
+        {
+            // The detector keeps the speech under way and the silence that
+            // ends it, in samples: a buffer that a `usize` cannot count
+            // cannot be allocated either.
+            "max_speech and min_silence must fit in the detector's buffer"
         } else if self.threads == 0 {
             "threads must be at least 1"
         } else {
@@ -147,8 +157,12 @@ impl SileroVad {
             ..VadModelConfig::default()
         };
         // The buffer keeps the audio of the segment being detected: the
-        // longest one, plus the silence that ends it.
-        let buffer = (settings.max_speech + settings.min_silence).as_secs_f32();
+        // longest one, plus the silence that ends it. `check` has refused a
+        // sum that does not fit.
+        let buffer = settings
+            .max_speech
+            .saturating_add(settings.min_silence)
+            .as_secs_f32();
         VoiceActivityDetector::create(&config, buffer)
             .map(|detector| Self { detector })
             .ok_or_else(|| VadError::Refused {
@@ -197,13 +211,20 @@ mod tests {
     fn settings_out_of_range_are_refused() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let path = dir.path().join("silero_vad.onnx");
-        let cases: [(&str, Change); 7] = [
+        let cases: [(&str, Change); 9] = [
             ("threshold", |s| s.threshold = 0.0),
             ("threshold", |s| s.threshold = 1.0),
             ("threshold", |s| s.threshold = f32::NAN),
             ("min_silence", |s| s.min_silence = Duration::ZERO),
             ("min_speech", |s| s.min_speech = Duration::ZERO),
             ("max_speech", |s| s.max_speech = s.min_speech),
+            // A buffer of the speech and its end silence that a `usize`
+            // cannot count: refused, never an overflow panic.
+            ("max_speech", |s| s.max_speech = Duration::MAX),
+            ("min_silence", |s| {
+                s.min_silence = Duration::MAX - Duration::from_secs(1);
+                s.max_speech = Duration::MAX;
+            }),
             ("threads", |s| s.threads = 0),
         ];
         for (name, change) in cases {
