@@ -31,7 +31,7 @@ const STEPS: OnboardingStep[] = [
 ];
 
 function journey(step: OnboardingStep, open: boolean): OnboardingState {
-  return { steps: STEPS, step, open, relaunched: false };
+  return { steps: STEPS, step, open, relaunched: false, machine: null };
 }
 
 describe("MainWindow outside the demo", () => {

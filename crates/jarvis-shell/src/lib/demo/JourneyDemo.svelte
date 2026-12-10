@@ -30,7 +30,7 @@
 
   const params = parseDemoParams(location.search);
   const install: ModelInstall = installAt(params?.atMs ?? ONBOARDING_STILL_MS);
-  let journey = $state<OnboardingState>({ steps: STEPS, step, open: true, relaunched: false });
+  let journey = $state<OnboardingState>({ steps: STEPS, step, open: true, relaunched: false, machine: null });
 
   const moved = (next: OnboardingState): CommandOutcome => ({ status: "onboarding", onboarding: next });
 

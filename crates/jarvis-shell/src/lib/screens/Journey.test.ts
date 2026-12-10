@@ -31,7 +31,7 @@ const STEPS: OnboardingStep[] = [
 ];
 
 function journey(step: OnboardingStep, open = true, relaunched = false): OnboardingState {
-  return { steps: STEPS, step, open, relaunched };
+  return { steps: STEPS, step, open, relaunched, machine: null };
 }
 
 function item(

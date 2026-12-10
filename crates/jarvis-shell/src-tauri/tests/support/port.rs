@@ -48,21 +48,18 @@ fn claim(port: u16) -> io::Result<bool> {
 /// takes it before the fake server binds it.
 pub(crate) fn free() -> u16 {
     loop {
-        let listener = match TcpListener::bind("127.0.0.1:0") {
-            Ok(listener) => listener,
-            Err(_) => continue,
+        let Ok(listener) = TcpListener::bind("127.0.0.1:0") else {
+            continue;
         };
-        let port = match listener.local_addr() {
-            Ok(addr) => addr.port(),
-            Err(_) => continue,
+        let Ok(addr) = listener.local_addr() else {
+            continue;
         };
+        let port = addr.port();
         drop(listener);
-        match claim(port) {
-            Ok(true) => return port,
-            Ok(false) => continue,
-            // A system without working file locks: the ephemeral port is
-            // still the best choice available.
-            Err(_) => return port,
+        // A system without working file locks: the ephemeral port is still
+        // the best choice available.
+        if claim(port).unwrap_or(true) {
+            return port;
         }
     }
 }
