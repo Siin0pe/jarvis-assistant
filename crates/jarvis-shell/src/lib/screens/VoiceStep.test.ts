@@ -369,7 +369,7 @@ describe("the language and voice step", () => {
 
   it("keeps the voices on screen while they are read again, and when that read fails", async () => {
     let reads = 0;
-    let release: (() => void) | null = null;
+    const hold: { release: () => void } = { release: () => {} };
     const send: Send = async (command) => {
       if (command.type === "settings.get") return { status: "settings", settings: SETTINGS };
       if (command.type !== "voice.list") return { status: "accepted" };
@@ -377,7 +377,7 @@ describe("the language and voice step", () => {
       if (reads === 1) return { status: "voices", voices: VOICES };
       if (reads === 2) {
         await new Promise<void>((done) => {
-          release = done;
+          hold.release = done;
         });
         return { status: "voices", voices: VOICES };
       }
@@ -403,7 +403,7 @@ describe("the language and voice step", () => {
     expect(named<HTMLButtonElement>(target, ".voice", "Estelle")).toBe(row);
     expect(target.textContent).not.toContain(texts.journey.voiceStep.loading);
 
-    release?.();
+    hold.release();
     await settled();
     shown.showInstall(install("ready", { state: "downloading" }));
     flushSync();
