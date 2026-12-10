@@ -41,8 +41,9 @@ Run from the repository root.
 | Show the base components in each state | `npm run dev`, then open `http://localhost:1420/?demo=components` (`&theme=light` for the light theme; development only) |
 | Check that no module imports one that imports it back, in every library and binary | `node .github/scripts/check-module-cycles.mjs` ([cargo-modules](https://lib.rs/crates/cargo-modules) builds the graph; install it with `cargo install cargo-modules@0.28.0 --locked`) |
 | Check that no Rust file passes 500 lines | `node .github/scripts/check-file-length.mjs` |
+| Check that no dependency is unused and every feature builds | `node .github/scripts/check-dependencies.mjs` ([cargo-machete](https://github.com/bnjbvr/cargo-machete) and [cargo-hack](https://github.com/taiki-e/cargo-hack); install them with `cargo install cargo-machete@0.10.1 --locked` and `cargo install cargo-hack@0.6.48 --locked`) |
 | Test the CI scripts | `node --test ".github/scripts/**/*.test.mjs"` |
-| Check dependencies (advisories, licenses, bans, sources) | `cargo deny --all-features check -D advisory-not-detected -D license-exception-not-encountered` ([cargo-deny](https://github.com/EmbarkStudios/cargo-deny); `cargo install cargo-deny --locked`) |
+| Check dependencies (advisories, licenses, bans, sources) | `cargo deny --all-features check -D advisory-not-detected -D license-exception-not-encountered -D unmatched-skip -D unnecessary-skip` ([cargo-deny](https://github.com/EmbarkStudios/cargo-deny); `cargo install cargo-deny --locked`) |
 | Audit npm dependencies | `npm audit` |
 | Download and check the models of `models.lock` | `cargo run -p jarvis-models -- fetch` (see [Models](#models)) |
 | Measure code coverage and open the HTML report (optional) | `cargo llvm-cov nextest --workspace --all-features --open` |
@@ -232,10 +233,10 @@ The `CI` workflow in `.github/workflows/ci.yml` runs on every pull request to `m
 
 | Job | Checks |
 |---|---|
-| Rust | Formatting, unused workspace dependencies, Clippy with warnings denied, module cycles (cargo-modules and `check-module-cycles.mjs`), file length (`check-file-length.mjs`), tests (cargo-nextest), the voice model tests, doctests, documentation and generated protocol files |
+| Rust | Formatting, unused workspace dependencies, Clippy with warnings denied, unused dependencies and feature isolation (cargo-machete and `check-dependencies.mjs`, cargo-hack), module cycles (cargo-modules and `check-module-cycles.mjs`), file length (`check-file-length.mjs`), tests (cargo-nextest), the voice model tests, doctests, documentation and generated protocol files |
 | Frontend | `npm ci`, `npm run check`, `npm test -w jarvis-shell` (vitest, then the design tokens' contrast), the capture bench list's tests (`npm run test:bench`) and `npm run build` |
 | MSRV | `cargo +1.94 check --workspace --all-targets --all-features --locked` |
-| Supply chain | Tests of the CI scripts, Tauri version alignment, pre-releases (ADR-0008, ADR-0040), and cargo-deny advisories, licenses, bans and sources, an ignored advisory or a license exception that no longer matches included |
+| Supply chain | Tests of the CI scripts, Tauri version alignment, pre-releases (ADR-0008, ADR-0040), and cargo-deny advisories, licenses, bans and sources, an ignored advisory, a license exception or a duplicate-version skip that no longer matches included |
 | Tauri build | `npm run tauri build`, including the NSIS bundle |
 
 The workflow pins Node through `.node-version` and third-party actions through full commit SHAs. Rust caches serve the Rust, MSRV and Tauri build jobs on every system and are saved only on `main`; the Supply chain job has no Cargo cache, and the npm cache stays enabled on the Frontend and Tauri build jobs only. The tests run with cargo-nextest (installed by `taiki-e/install-action` at a pinned version), which does not run doctests, so a separate `cargo test --doc` step runs them. The generated-file check fails on both modified and untracked files; run `cargo nextest run --workspace --all-features` and commit the result if it fails. The unused workspace dependency check appends `[workspace.lints.cargo] unused_workspace_dependencies = "deny"` to `Cargo.toml` for one `cargo fetch --locked --target x86_64-pc-windows-msvc`, then restores the file: Rust 1.92 does not know that table, so it is not committed.
