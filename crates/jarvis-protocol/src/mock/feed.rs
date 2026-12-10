@@ -86,17 +86,9 @@ pub fn all() -> Vec<(&'static str, Feed)> {
 #[cfg(test)]
 mod tests {
     /// Writes the messages as JSON fixtures for the HUD, next to the event
-    /// streams (`TS_RS_EXPORT_DIR/fixtures/feed`).
+    /// streams (`TS_RS_EXPORT_DIR/fixtures/feed`), and checks each one.
     #[test]
     fn export_feed() {
-        let Some(dir) = std::env::var_os("TS_RS_EXPORT_DIR") else {
-            return;
-        };
-        let dir = std::path::Path::new(&dir).join("fixtures/feed");
-        std::fs::create_dir_all(&dir).unwrap();
-        for (name, feed) in super::all() {
-            let json = serde_json::to_string_pretty(&feed).unwrap();
-            std::fs::write(dir.join(format!("{name}.json")), json + "\n").unwrap();
-        }
+        crate::mock::fixtures::write("fixtures/feed", &super::all());
     }
 }

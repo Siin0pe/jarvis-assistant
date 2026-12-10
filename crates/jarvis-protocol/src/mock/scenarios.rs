@@ -142,17 +142,9 @@ mod tests {
     }
 
     /// Writes the scenarios as JSON fixtures for the HUD, next to the
-    /// TypeScript bindings (`TS_RS_EXPORT_DIR/fixtures`).
+    /// TypeScript bindings (`TS_RS_EXPORT_DIR/fixtures`), and checks each one.
     #[test]
     fn export_fixtures() {
-        let Some(dir) = std::env::var_os("TS_RS_EXPORT_DIR") else {
-            return;
-        };
-        let dir = std::path::Path::new(&dir).join("fixtures");
-        std::fs::create_dir_all(&dir).unwrap();
-        for (name, events) in super::all() {
-            let json = serde_json::to_string_pretty(&events).unwrap();
-            std::fs::write(dir.join(format!("{name}.json")), json + "\n").unwrap();
-        }
+        crate::mock::fixtures::write("fixtures", &super::all());
     }
 }

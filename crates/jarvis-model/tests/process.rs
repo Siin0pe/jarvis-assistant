@@ -289,9 +289,11 @@ mod unix {
     #[cfg(target_os = "linux")]
     const PID_FILE_ENV: &str = "JARVIS_TEST_SERVER_PID_FILE";
 
-    /// Not a test on its own: the Jarvis that `dies_with_jarvis` runs in a
-    /// process of its own and kills. Returns at once when run by `cargo test`.
+    /// Not a test: `dies_with_jarvis` runs it in a process of its own and
+    /// kills it. Ignored so it is out of the test list; the child asks for
+    /// it with `--ignored`.
     #[cfg(target_os = "linux")]
+    #[ignore = "a helper run by dies_with_jarvis, not a test"]
     #[tokio::test]
     async fn jarvis_to_kill() {
         let Some(file) = std::env::var_os(PID_FILE_ENV) else {
@@ -310,9 +312,9 @@ mod unix {
     async fn dies_with_jarvis() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("pid");
-        // This test binary, running only `jarvis_to_kill`.
+        // This test binary, running only the ignored `jarvis_to_kill`.
         let mut jarvis = tokio::process::Command::new(std::env::current_exe().unwrap())
-            .args(["unix::jarvis_to_kill", "--exact"])
+            .args(["unix::jarvis_to_kill", "--exact", "--ignored"])
             .env(PID_FILE_ENV, &file)
             .stdout(Stdio::null())
             .stderr(Stdio::null())

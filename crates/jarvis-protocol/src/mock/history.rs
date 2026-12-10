@@ -313,17 +313,9 @@ mod tests {
     }
 
     /// Writes each demo history as a JSON fixture for the HUD
-    /// (`TS_RS_EXPORT_DIR/fixtures/exchanges`).
+    /// (`TS_RS_EXPORT_DIR/fixtures/exchanges`), and checks each one.
     #[test]
     fn export_exchanges() {
-        let Some(dir) = std::env::var_os("TS_RS_EXPORT_DIR") else {
-            return;
-        };
-        let dir = std::path::Path::new(&dir).join("fixtures/exchanges");
-        std::fs::create_dir_all(&dir).unwrap();
-        for (name, set) in all().unwrap() {
-            let json = serde_json::to_string_pretty(&set).unwrap();
-            std::fs::write(dir.join(format!("{name}.json")), json + "\n").unwrap();
-        }
+        crate::mock::fixtures::write("fixtures/exchanges", &all().unwrap());
     }
 }
