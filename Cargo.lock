@@ -2864,7 +2864,7 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
 name = "jarvis-bench"
-version = "0.1.0-beta.1"
+version = "0.1.0-beta.2"
 dependencies = [
  "anyhow",
  "clap",
@@ -2889,7 +2889,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-cli"
-version = "0.1.0-beta.1"
+version = "0.1.0-beta.2"
 dependencies = [
  "anyhow",
  "clap",
@@ -2905,7 +2905,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-core"
-version = "0.1.0-beta.1"
+version = "0.1.0-beta.2"
 dependencies = [
  "arc-swap",
  "async-trait",
@@ -2933,7 +2933,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-echo"
-version = "0.1.0-beta.1"
+version = "0.1.0-beta.2"
 dependencies = [
  "jarvis-plugins",
  "jarvis-protocol",
@@ -2945,7 +2945,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-files"
-version = "0.1.0-beta.1"
+version = "0.1.0-beta.2"
 dependencies = [
  "jarvis-plugins",
  "jarvis-protocol",
@@ -2963,7 +2963,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-model"
-version = "0.1.0-beta.1"
+version = "0.1.0-beta.2"
 dependencies = [
  "async-trait",
  "futures",
@@ -2987,7 +2987,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-models"
-version = "0.1.0-beta.1"
+version = "0.1.0-beta.2"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3016,7 +3016,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-office"
-version = "0.1.0-beta.1"
+version = "0.1.0-beta.2"
 dependencies = [
  "jarvis-ooxml",
  "jarvis-protocol",
@@ -3036,7 +3036,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-ooxml"
-version = "0.1.0-beta.1"
+version = "0.1.0-beta.2"
 dependencies = [
  "quick-xml",
  "tempfile",
@@ -3046,7 +3046,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-plugins"
-version = "0.1.0-beta.1"
+version = "0.1.0-beta.2"
 dependencies = [
  "async-trait",
  "jarvis-process",
@@ -3060,7 +3060,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-process"
-version = "0.1.0-beta.1"
+version = "0.1.0-beta.2"
 dependencies = [
  "jarvis-protocol",
  "libc",
@@ -3073,7 +3073,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-protocol"
-version = "0.1.0-beta.1"
+version = "0.1.0-beta.2"
 dependencies = [
  "async-trait",
  "futures",
@@ -3091,7 +3091,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-reminders"
-version = "0.1.0-beta.1"
+version = "0.1.0-beta.2"
 dependencies = [
  "dirs 7.0.0",
  "jarvis-plugins",
@@ -3110,7 +3110,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-screen"
-version = "0.1.0-beta.1"
+version = "0.1.0-beta.2"
 dependencies = [
  "base64 0.22.1",
  "jarvis-protocol",
@@ -3127,7 +3127,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-shell"
-version = "0.1.0-beta.1"
+version = "0.1.0-beta.2"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3167,7 +3167,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-storage"
-version = "0.1.0-beta.1"
+version = "0.1.0-beta.2"
 dependencies = [
  "apple-native-keyring-store",
  "dbus-secret-service-keyring-store",
@@ -3194,7 +3194,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-study"
-version = "0.1.0-beta.1"
+version = "0.1.0-beta.2"
 dependencies = [
  "jarvis-ooxml",
  "jarvis-plugins",
@@ -3213,7 +3213,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-voice"
-version = "0.1.0-beta.1"
+version = "0.1.0-beta.2"
 dependencies = [
  "anyhow",
  "arc-swap",
@@ -3249,7 +3249,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-websearch"
-version = "0.1.0-beta.1"
+version = "0.1.0-beta.2"
 dependencies = [
  "dom_smoothie",
  "encoding_rs",
@@ -3268,7 +3268,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-writing"
-version = "0.1.0-beta.1"
+version = "0.1.0-beta.2"
 dependencies = [
  "jarvis-protocol",
  "parking_lot",
