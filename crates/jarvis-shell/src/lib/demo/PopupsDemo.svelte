@@ -108,7 +108,7 @@
       {motion}
       onclose={close}
     >
-      <p class="later">Le contenu de cette surface arrive avec {sample.ticket}.</p>
+      <p class="later">Le contenu de cette surface arrivera avec le plugin.</p>
     </PopupFrame>
   {:else if !frozen && times.closedAtMs !== null}
     <div class="reopen"><Button onclick={reopen}>Rouvrir</Button></div>

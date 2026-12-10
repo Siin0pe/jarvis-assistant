@@ -57,8 +57,8 @@
         {values}
         onselect={(id) => (selectedId = id)}
         onfill={(field, value) => (typed = { ...typed, [selectedId]: { ...typed[selectedId], [field]: value } })}
-        oncreate={() => (said = "Démo : « Nouveau modèle » viendra avec jarvis.mail (JAR-30).")}
-        onopen={() => (said = "Démo : jarvis.mail ouvrira ce message dans la messagerie (JAR-30).")}
+        oncreate={() => (said = "Démo : « Nouveau modèle » viendra avec jarvis.mail.")}
+        onopen={() => (said = "Démo : jarvis.mail ouvrira ce message dans la messagerie.")}
       />
     </PopupFrame>
   {:else if !frozen && times.closedAtMs !== null}

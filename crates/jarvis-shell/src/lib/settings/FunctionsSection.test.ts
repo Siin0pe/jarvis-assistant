@@ -151,7 +151,7 @@ describe("FunctionsSection", () => {
   it("says the functions come with the plugin host while the core lists none", async () => {
     const { root } = mount({});
     await settle();
-    expect(root.textContent).toContain("arrivent avec le plugin hôte, JAR-7");
+    expect(root.textContent).toContain("arrivent avec le plugin hôte.");
     expect(Object.keys(switches(root))).toEqual(["Thème clair"]);
   });
 

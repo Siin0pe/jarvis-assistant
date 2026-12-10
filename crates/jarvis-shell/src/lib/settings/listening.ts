@@ -145,7 +145,7 @@ export function stateNote(state: ShortcutState): string | null {
 export function shortcutRefusal(error: CommandError): string {
   switch (error.code) {
     case "shortcut_invalid":
-      return texts.listening.refused.invalid(keyLabels(error.keys).join(" + "));
+      return texts.listening.refused.invalid(keyLabels(error.keys).join(" + "), SUPER_KEY);
     case "shortcut_in_use":
       return texts.listening.refused.inUse(keyLabels(error.keys).join(" + "), texts.listening.commands[error.action].say);
     case "shortcut_refused":

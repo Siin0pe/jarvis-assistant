@@ -99,6 +99,13 @@ describe("refusals and states", () => {
     expect(shortcutRefusal({ code: "model_unavailable" })).toMatch(/model_unavailable/);
   });
 
+  it("names the Super key as Linux does, never « Win »", () => {
+    expect(currentKeySystem()).toBe("linux");
+    const message = shortcutRefusal({ code: "shortcut_invalid", keys: "KeyJ" });
+    expect(message).toContain("Il faut Ctrl, Alt ou Super avec une autre touche");
+    expect(message).not.toContain("Win");
+  });
+
   it("says nothing of a working shortcut, and why another does not work", () => {
     expect(stateNote("active")).toBeNull();
     expect(stateNote("refused")).toMatch(/autre application/);

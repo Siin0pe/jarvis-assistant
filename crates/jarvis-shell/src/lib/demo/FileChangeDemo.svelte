@@ -108,7 +108,7 @@
       openedAtMs={times.openedAtMs}
       {reducedMotion}
       onundo={undo}
-      onopen={() => (note = "L'ouverture du fichier arrive avec JAR-23.")}
+      onopen={() => (note = "L'ouverture du fichier arrive avec jarvis.files.")}
       onclose={close}
     />
   {:else if !frozen && times.closedAtMs !== null}

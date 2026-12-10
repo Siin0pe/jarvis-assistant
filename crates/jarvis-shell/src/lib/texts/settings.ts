@@ -68,7 +68,7 @@ export const settings = {
     loadFailed: "Les fonctions n'ont pas pu être lues.",
     retry: "Réessayer",
     /** Before the plugin host: the core lists no plugin and cannot switch one. */
-    missing: "Les fonctions (recherche web, fichiers, documents Office, e-mails) arrivent avec le plugin hôte, JAR-7.",
+    missing: "Les fonctions (recherche web, fichiers, documents Office, e-mails) arrivent avec le plugin hôte.",
     /** The host runs, with no plugin installed. */
     none: "Aucune fonction n'est installée.",
     anyHost: "internet",
@@ -95,7 +95,7 @@ export const settings = {
     failed: (reason: string) => `Coupée après trois plantages : ${reason}`,
     refused: {
       unknown: "Cette fonction n'existe plus.",
-      unavailable: "Jarvis ne sait pas encore couper une fonction : cela arrive avec JAR-7.",
+      unavailable: "Jarvis ne sait pas encore couper une fonction : cela arrive avec le plugin hôte.",
       other: (code: string) => `Le changement a été refusé (${code}).`,
       unreachable: "Jarvis ne répond pas : rien n'a changé.",
     },
@@ -216,8 +216,8 @@ export const settings = {
       unavailable: "Ce système ne permet pas les raccourcis globaux (par exemple sous Wayland).",
     } satisfies Record<Exclude<ShortcutState, "active">, string>,
     refused: {
-      invalid: (keys: string) =>
-        `${keys} : ces touches ne sont pas valables. Il faut Ctrl, Alt ou Win avec une autre touche, et pas Ctrl + Alt avec une lettre ou un chiffre, qui tape un caractère.`,
+      invalid: (keys: string, superKey: string) =>
+        `${keys} : ces touches ne sont pas valables. Il faut Ctrl, Alt ou ${superKey} avec une autre touche, et pas Ctrl + Alt avec une lettre ou un chiffre, qui tape un caractère.`,
       inUse: (keys: string, say: string) => `${keys} : ces touches sont déjà celles de ${say}.`,
       system: (keys: string) => `${keys} : une autre application ou le système a déjà ces touches.`,
       unavailable: "Ce système ne permet pas les raccourcis globaux : les touches n'ont pas changé.",
