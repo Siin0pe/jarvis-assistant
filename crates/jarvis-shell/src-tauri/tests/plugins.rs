@@ -4,7 +4,7 @@
 //! through [`Jarvis::handle`], the function behind the HUD's `command`, the
 //! model calls its tool, and the user's choice survives a restart.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test code: a failed unwrap is a failed test"

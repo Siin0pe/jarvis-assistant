@@ -1,10 +1,5 @@
 //! Where the launch's checks run, against the fake launcher.
 
-#![allow(
-    clippy::expect_used,
-    reason = "test support code outside #[test] functions"
-)]
-
 #[path = "support/fake_server.rs"]
 mod fake_server;
 #[path = "support/setup.rs"]

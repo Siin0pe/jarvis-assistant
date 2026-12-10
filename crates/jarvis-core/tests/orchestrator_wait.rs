@@ -3,7 +3,7 @@
 //! at 6 s, nothing when the answer comes quickly, and no timer left once the
 //! turn ends, is interrupted or « stop » is said.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

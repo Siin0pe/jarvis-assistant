@@ -171,7 +171,7 @@ ctxSize = 32768
 local = true
 ```
 
-The window opens at once; a typed request is refused until the model is ready (`model.health`). The voice and the plugins are off until their tickets.
+The window opens at once; a typed request is refused until the model is ready (`model.health`). The voice and the built-in plugins start with the application: a part of the voice that cannot start (a model missing from `<data>/models/`, no microphone) is one `voice.health` and typing keeps working, and a plugin that is off by default (`jarvis.files`) is turned on in the Settings.
 
 To run the app without a model on Linux or macOS, `scripts/dev/fake-llama-server.py` (Python 3, standard library only) stands in for llama-server: it reads `--host` and `--port` and streams scripted answers, the same as the shell's tests (`tests/support/fake_llama.rs`): « Raconte … » gets a long answer word by word, to interrupt; « Montre … » calls `ui.show`, which opens a « Je continue ? » card with `validation = "all"` in `permissions.toml`; anything else gets a short answer. Point `JARVIS_LLAMA_SERVER` at it (Unix only: Windows cannot start a `.py` file as a program), and give the profile any model file name, with an empty file of that name in `<data>/models/`:
 
@@ -280,7 +280,7 @@ The Windows installer is not Authenticode-signed yet, so SmartScreen warns on ea
 
 - Dependencies and lints are declared once in the root `Cargo.toml`. Each crate inherits them with `workspace = true`.
 - Clippy `all` and `pedantic` are on. `unwrap()`, `expect()`, `dbg!` and `print*!` are warned outside tests.
-- Every `#[allow]` carries a `reason = "..."`.
+- A lint is silenced only with `#[expect(…, reason = "...")]`, never `#[allow]` (clippy `allow_attributes`): an expectation that no longer holds fails the build.
 - Every public item is documented (`missing_docs`). Public functions returning `Result` or able to panic have `# Errors` / `# Panics` sections (clippy `missing_errors_doc`, `missing_panics_doc`).
 - Errors: `thiserror` in libraries, `anyhow` in binaries. Logging through `tracing`.
 - Line endings are LF everywhere (`.gitattributes`).

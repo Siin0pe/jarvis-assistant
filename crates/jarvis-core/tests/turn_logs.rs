@@ -2,7 +2,7 @@
 //! the orchestrator, the agent loop or a tool, carries the turn's id, and
 //! no line holds what the user said or what a tool read.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

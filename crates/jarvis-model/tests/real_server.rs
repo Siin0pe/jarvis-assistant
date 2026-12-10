@@ -11,9 +11,8 @@
 //! `.config/nextest.toml` gives this test binary 150 s: the 120 s start plus
 //! 30 s for the rest. `cargo test` (`-- --ignored --nocapture`) has no limit.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
-    clippy::expect_used,
     reason = "test support code outside #[test] functions"
 )]
 

@@ -6,7 +6,7 @@
 //! room without a request (JAR-236); a voice test from the settings is no
 //! answer and opens no window (JAR-171).
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

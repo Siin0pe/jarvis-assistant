@@ -1,7 +1,7 @@
 //! What a `settings.set` may not break (JAR-192): an answer, the request
 //! that follows it, and a change already under way.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

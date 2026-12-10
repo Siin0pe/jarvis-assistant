@@ -4,7 +4,7 @@
 //! `voice.output` does. Each is confirmed by a notice, never said aloud once
 //! the voice is cut.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

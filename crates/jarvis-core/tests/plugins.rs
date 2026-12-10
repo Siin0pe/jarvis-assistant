@@ -2,8 +2,7 @@
 //! disabled without restart, listed, its choice recorded, the notices of a
 //! plugin with the `notify` right shown.
 
-#![allow(
-    clippy::unwrap_used,
+#![expect(
     clippy::expect_used,
     reason = "test support code outside #[test] functions"
 )]

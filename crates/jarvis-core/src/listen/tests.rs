@@ -1,8 +1,6 @@
 //! The listening controller's states and timers (JAR-107, JAR-183): a child
 //! module of `listen`, so its tests reach the private timers.
 
-#![allow(clippy::unwrap_used, reason = "tests")]
-
 use jarvis_protocol::mock::MockVoiceLink;
 use jarvis_protocol::{VoiceError, VoiceInfo};
 

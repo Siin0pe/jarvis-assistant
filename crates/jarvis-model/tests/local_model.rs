@@ -1,12 +1,6 @@
 //! [`LocalModel`] over the manager: what it does while the server is not
 //! ready, and how it passes the server's own refusal on.
 
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    reason = "test support code outside #[test] functions"
-)]
-
 #[path = "support/fake_http.rs"]
 mod fake_http;
 #[path = "support/fake_server.rs"]

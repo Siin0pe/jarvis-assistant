@@ -1,16 +1,12 @@
 //! Microphone capture through its public API, with a fake audio system: the
 //! test plays the audio callback (JAR-92).
 
-#![allow(
-    clippy::unwrap_used,
+#![expect(
     clippy::expect_used,
-    reason = "the fake audio system is test code outside #[test] functions"
-)]
-#![allow(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     clippy::cast_precision_loss,
-    reason = "test signals: small counts and samples in [-1, 1]"
+    reason = "the fake audio system is test code outside #[test] functions, and its signals are small counts and samples in [-1, 1]"
 )]
 
 use std::f64::consts::PI;

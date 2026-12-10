@@ -3,7 +3,7 @@
 //! the plan's announcement (« Je vais … ») said before the step runs
 //! (JAR-205).
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

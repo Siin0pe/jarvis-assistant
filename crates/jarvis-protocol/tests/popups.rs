@@ -2,8 +2,7 @@
 //! before it publishes a popup a plugin asked for.
 
 #![cfg(feature = "mock")]
-#![allow(
-    clippy::unwrap_used,
+#![expect(
     clippy::expect_used,
     reason = "test support code outside #[test] functions"
 )]

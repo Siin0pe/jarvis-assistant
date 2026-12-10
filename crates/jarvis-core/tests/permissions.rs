@@ -4,8 +4,7 @@
 //! only; Jarvis's data folder, a refusal or no answer runs nothing; « oui »
 //! runs the canonical arguments; « toujours » adds one precise rule.
 
-#![allow(
-    clippy::unwrap_used,
+#![expect(
     clippy::expect_used,
     reason = "test support code outside #[test] functions"
 )]

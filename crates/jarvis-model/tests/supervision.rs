@@ -3,9 +3,8 @@
 //! The fake launcher answers `/health` on the requested port as scripted and
 //! lets a test make the "process" crash.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
-    clippy::expect_used,
     reason = "test support code outside #[test] functions"
 )]
 

@@ -1,9 +1,8 @@
 //! `LlamaClient` against a fake server that answers one request with a
 //! scripted HTTP response, sent in small pieces like a real stream.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
-    clippy::expect_used,
     reason = "test support code outside #[test] functions"
 )]
 

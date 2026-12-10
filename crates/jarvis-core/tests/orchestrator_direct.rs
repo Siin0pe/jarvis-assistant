@@ -4,7 +4,7 @@
 //! shorter one, « oui » and « non » answer the running turn's card, and a
 //! short phrase in the user's language confirms a pause or a goodbye.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

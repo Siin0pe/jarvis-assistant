@@ -3,7 +3,7 @@
 //! one and its turns from the store, the open one closed first, and never
 //! lets a write still under way record it again.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

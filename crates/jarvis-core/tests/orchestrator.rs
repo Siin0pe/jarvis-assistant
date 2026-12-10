@@ -2,7 +2,7 @@
 //! tools, `ui.show`, interruption within 200 ms (spec §6.2) and a new
 //! request replacing a running turn.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

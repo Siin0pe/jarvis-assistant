@@ -3,7 +3,7 @@
 //! of a conversation that listens, « pause » keeps the conversation for the
 //! next wake, « au revoir » and `listen.stop` close it.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

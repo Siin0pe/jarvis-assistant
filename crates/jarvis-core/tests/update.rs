@@ -4,12 +4,6 @@
 //! that says `unavailable` once, and a signature refused that says `failed`.
 //! On tokio's paused clock, with a fake updater.
 
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    reason = "test support code outside #[test] functions"
-)]
-
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};

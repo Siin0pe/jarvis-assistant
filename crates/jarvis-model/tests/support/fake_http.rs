@@ -1,9 +1,8 @@
 //! A fake llama-server HTTP endpoint for one chat request, and the helpers
 //! that build its answers. Shared by the chat test files through `#[path]`.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
-    clippy::expect_used,
     reason = "test support code outside #[test] functions"
 )]
 #![allow(

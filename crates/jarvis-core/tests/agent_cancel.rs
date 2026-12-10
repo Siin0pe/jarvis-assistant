@@ -2,7 +2,7 @@
 //! within 200 ms, nothing after it, and a tool that never answers stops
 //! after 30 s.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

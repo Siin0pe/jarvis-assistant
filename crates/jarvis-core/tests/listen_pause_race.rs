@@ -1,12 +1,6 @@
 //! JAR-224: an exchange and the automatic pause are applied one at a time
 //! (the listening timers, JAR-107), on tokio's paused clock.
 
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    reason = "test support code outside #[test] functions"
-)]
-
 #[path = "support/time.rs"]
 mod time;
 

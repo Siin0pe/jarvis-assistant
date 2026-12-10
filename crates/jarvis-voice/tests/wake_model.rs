@@ -14,7 +14,7 @@
 //!     cargo nextest run -p jarvis-voice --run-ignored only -E 'binary(wake_model)'
 //! ```
 
-#![allow(clippy::unwrap_used, reason = "the helpers of an integration test")]
+#![expect(clippy::unwrap_used, reason = "the helpers of an integration test")]
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;

@@ -1,8 +1,7 @@
 //! The agent loop's turns, plans and guards, with doubles of the model, the
 //! tools and the gate.
 
-#![allow(
-    clippy::unwrap_used,
+#![expect(
     clippy::expect_used,
     reason = "test support code outside #[test] functions"
 )]

@@ -1,12 +1,6 @@
 //! `LlamaClient`'s other outcomes: a status message that is not JSON, a
 //! request that carries no key, and an endpoint nobody listens on.
 
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    reason = "test support code outside #[test] functions"
-)]
-
 #[path = "support/fake_http.rs"]
 mod fake_http;
 

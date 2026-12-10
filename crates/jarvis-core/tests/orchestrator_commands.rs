@@ -3,7 +3,7 @@
 //! `profile.select`, `hud.show`; any other command is given back. The listening
 //! commands are tested in `orchestrator_listen.rs`.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

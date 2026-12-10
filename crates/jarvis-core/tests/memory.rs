@@ -2,7 +2,7 @@
 //! kept, the relevant ones recalled in the next turn's prompt, the switch
 //! of the settings, and `memory.list`, `memory.forget`, `memory.clear`.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

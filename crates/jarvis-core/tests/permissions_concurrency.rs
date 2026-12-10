@@ -2,7 +2,7 @@
 //! no lock over the disk (JAR-8, ADR-0024): a slow save or a slow path
 //! leaves the settings free.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

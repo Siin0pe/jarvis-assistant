@@ -23,10 +23,9 @@
 //! periods. Nothing is judged against the spec's numbers: the reference
 //! machine gives estimates (AGENTS.md).
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
-    clippy::print_stdout,
     reason = "test code: a failed unwrap is a failed test, and the measures are printed"
 )]
 

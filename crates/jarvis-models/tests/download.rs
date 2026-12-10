@@ -1,12 +1,6 @@
 //! Contract tests of the downloads against a local HTTP server: resumed,
 //! restarted or refused transfers, redirects, timeouts.
 
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    reason = "tests panic on unexpected errors"
-)]
-
 #[path = "support/file_server.rs"]
 mod file_server;
 #[path = "support/models.rs"]

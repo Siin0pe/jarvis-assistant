@@ -5,7 +5,7 @@
 //! On tokio's paused clock, with a store that holds each download until
 //! the test moves it.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

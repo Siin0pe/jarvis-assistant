@@ -3,12 +3,6 @@
 //! refused, what a killed run left, the record of a checked file and a
 //! download stopped then resumed (JAR-37).
 
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    reason = "tests panic on unexpected errors"
-)]
-
 #[path = "support/file_server.rs"]
 mod file_server;
 #[path = "support/models.rs"]

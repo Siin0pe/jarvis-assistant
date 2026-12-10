@@ -1,7 +1,7 @@
 //! A tool its plugin's manifest does not describe never runs (JAR-199): the
 //! gate knows neither what it does nor which of its arguments are paths.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

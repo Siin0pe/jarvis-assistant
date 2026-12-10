@@ -11,7 +11,7 @@
 //! the sentence handed to the voice) or read at any other end (the turn's
 //! end) gives another value.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test support code outside #[test] functions"

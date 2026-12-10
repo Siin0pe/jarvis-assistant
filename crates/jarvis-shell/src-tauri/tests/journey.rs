@@ -5,7 +5,7 @@
 //! answers an open card instead of starting a turn, and a request made
 //! while the model loads is refused as `model_unavailable`.
 
-#![allow(
+#![expect(
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test code: a failed unwrap is a failed test"

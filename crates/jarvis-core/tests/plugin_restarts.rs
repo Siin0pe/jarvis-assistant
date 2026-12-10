@@ -1,8 +1,7 @@
 //! A plugin that crashes, or does not start, restarted three times, then
 //! given up with a notice (spec §6.4).
 
-#![allow(
-    clippy::unwrap_used,
+#![expect(
     clippy::expect_used,
     reason = "test support code outside #[test] functions"
 )]
