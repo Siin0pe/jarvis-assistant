@@ -8,6 +8,7 @@ import type { Command } from "../protocol/Command";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
 import type { Feed } from "../protocol/Feed";
 import type { InstallPhase } from "../protocol/InstallPhase";
+import type { MachineState } from "../protocol/MachineState";
 import type { ModelInstall } from "../protocol/ModelInstall";
 import type { ModelItem } from "../protocol/ModelItem";
 import type { ModelItemStatus } from "../protocol/ModelItemStatus";
@@ -66,6 +67,20 @@ async function settled(): Promise<void> {
   flushSync();
 }
 
+function machine(): MachineState {
+  return {
+    card: {
+      name: "NVIDIA GeForce RTX 5080",
+      vramTotalMib: 16_303,
+      vramFreeMib: 15_279,
+      driverVersion: "580.65.06",
+    },
+    driverMinimum: 580,
+    driverTooOld: false,
+    proposedProfile: "16gb",
+    belowSmallestTier: false,
+  };
+}
 describe("MainWindow outside the demo", () => {
   it("shows the central core of the store it is given", () => {
     const store = new HudStore({ now: () => 0 });
@@ -221,7 +236,40 @@ describe("MainWindow outside the demo", () => {
     expect(button(root, "Reprendre")).not.toBeNull();
   });
 
-  it("never opens it when the core says the journey is closed", () => {    const store = new HudStore({ now: () => 0 });
+  it("shows the welcome step's words in the app window, from the core's state", () => {
+    const store = new HudStore({ now: () => 0 });
+    const root = render(MainWindow, { store, send: refuse, windows });
+    store.receive({
+      seq: 1,
+      tsMs: 0,
+      turnId: null,
+      event: { type: "onboarding.state", state: journey("welcome", true) },
+    });
+    flushSync();
+
+    expect(root.textContent).toContain("Tout ce que tu dis, tes conversations et ce que Jarvis retient restent ici.");
+  });
+
+  it("shows the machine the core read in the app window", () => {
+    const store = new HudStore({ now: () => 0 });
+    const root = render(MainWindow, { store, send: refuse, windows });
+    store.receive({
+      seq: 1,
+      tsMs: 0,
+      turnId: null,
+      event: {
+        type: "onboarding.state",
+        state: { ...journey("machine", true), machine: machine() },
+      },
+    });
+    flushSync();
+
+    const values = [...root.querySelectorAll("dd")].map((one) => one.textContent?.trim());
+    expect(values).toEqual(["NVIDIA GeForce RTX 5080", "16 Go", "580.65.06"]);
+  });
+
+  it("never opens it when the core says the journey is closed", () => {
+    const store = new HudStore({ now: () => 0 });
     const root = render(MainWindow, { store, send: refuse, windows });
     store.receive({
       seq: 1,

@@ -277,6 +277,31 @@ export const texts = {
       download: "Jarvis installe le modèle choisi. Tu peux fermer Jarvis : il reprendra où il s'est arrêté.",
       ready: "Tout est en place. Dis « Jarvis » pour lui parler, ou écris-lui.",
     } satisfies Record<OnboardingStep, string>,
+    /** The welcome step: what Jarvis does, and what stays on this computer (JAR-264). */
+    welcome: {
+      what: "Jarvis écoute ta voix, comprend ta demande et répond, à l'écrit comme à l'oral, avec un modèle qui tourne sur cet ordinateur. Il peut aussi agir sur ton ordinateur, avec ton accord.",
+      privacy:
+        "Tout ce que tu dis, tes conversations et ce que Jarvis retient restent ici. Seules la recherche web, la mise à jour, le mail et l'agenda passent par internet, quand tu les utilises.",
+    },
+    /** The machine step, drawn from `OnboardingState.machine`, never guessed (JAR-264). */
+    machine: {
+      reading: "Lecture de ta machine…",
+      /** A value the driver did not give: shown, never replaced by a zero. */
+      unknown: "Non communiqué",
+      facts: {
+        card: "Carte graphique",
+        memory: "Mémoire vidéo",
+        driver: "Pilote",
+      },
+      advice: {
+        noCard:
+          "Aucune carte NVIDIA détectée : Jarvis tournera sur le processeur, plus lentement. Pour en profiter pleinement, installe une carte NVIDIA, puis relance Jarvis.",
+        belowSmallest:
+          "La mémoire vidéo de ta carte est sous le plus petit modèle : il tournera en partie sur le processeur, plus lentement. Tu peux continuer ainsi, ou utiliser une carte avec plus de mémoire.",
+        driverTooOld: (minimum: number) =>
+          `Ton pilote NVIDIA est trop ancien : la version ${minimum} ou plus récente est nécessaire. Mets-le à jour, puis relance Jarvis.`,
+      },
+    },
     /** What a screen reader hears when the step changes. */
     announce: (position: number, total: number, title: string) => `Étape ${position} sur ${total} : ${title}`,
     previous: "Précédent",

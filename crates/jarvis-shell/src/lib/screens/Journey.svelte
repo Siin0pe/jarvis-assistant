@@ -21,6 +21,8 @@
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import { downloadFigure, languageDownload, mayFinish, mayGoNext, nextStep, previousStep, stepPosition } from "./journey";
+  import Machine from "./journey/Machine.svelte";
+  import Welcome from "./journey/Welcome.svelte";
   import DownloadStep from "./steps/DownloadStep.svelte";
   import MicrophoneStep from "./steps/MicrophoneStep.svelte";
 
@@ -207,7 +209,11 @@
   <section class="content" aria-labelledby="journey-title">
     <h1 id="journey-title" class="text-title" tabindex="-1" bind:this={heading}>{title}</h1>
     <p class="lead">{texts.journey.leads[journey.step]}</p>
-    {#if journey.step === "microphone"}
+    {#if journey.step === "welcome"}
+      <Welcome />
+    {:else if journey.step === "machine"}
+      <Machine machine={journey.machine} />
+    {:else if journey.step === "microphone"}
       <MicrophoneStep {send} {level} {woke} {reducedMotion} {waitMs} bind:heard />
     {:else if journey.step === "download"}
       <DownloadStep {install} {send} {reducedMotion} />

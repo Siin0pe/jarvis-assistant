@@ -72,22 +72,57 @@ export default [
   // of controls, in both themes. The line of the language model's download
   // is carried on « Langue et voix » and « Le micro », from `models.state`;
   // « Prêt » is taken at the end of the demo stream, its models installed.
-  ...JOURNEY_STEPS.flatMap(([step, label]) => [
+  ...JOURNEY_STEPS.flatMap(([step, label]) => {
+    // The steps that carry their own content since JAR-264, JAR-267 and JAR-268.
+    const tickets =
+      step === "welcome" || step === "machine"
+        ? ["JAR-263", "JAR-264"]
+        : step === "microphone"
+          ? ["JAR-263", "JAR-267"]
+          : step === "download"
+            ? ["JAR-263", "JAR-268"]
+            : ["JAR-263"];
+    return [
+      {
+        name: `journey-${step}`,
+        title: `Accueil · ${label} (?demo=journey&step=${step})`,
+        demo: "journey",
+        query: { step },
+        t: step === "ready" ? 5000 : 1600,
+        tickets,
+      },
+      {
+        name: `journey-light-${step}`,
+        title: `Accueil · ${label}, en thème clair (?demo=journey&step=${step}&theme=light)`,
+        demo: "journey",
+        query: { step, theme: "light" },
+        t: step === "ready" ? 5000 : 1600,
+        tickets,
+      },
+    ];
+  }),
+  // The machine step's three cases (JAR-264), each from the core's state:
+  // no NVIDIA card, a memory under the smallest model, an old driver.
+  ...[
+    ["none", "sans carte NVIDIA"],
+    ["small", "mémoire sous le plus petit modèle"],
+    ["old", "pilote trop ancien"],
+  ].flatMap(([machine, label]) => [
     {
-      name: `journey-${step}`,
-      title: `Accueil · ${label} (?demo=journey&step=${step})`,
+      name: `journey-machine-${machine}`,
+      title: `Accueil · La machine, ${label} (?demo=journey&step=machine&machine=${machine})`,
       demo: "journey",
-      query: { step },
-      t: step === "ready" ? 5000 : 1600,
-      tickets: step === "microphone" ? ["JAR-263", "JAR-267"] : step === "download" ? ["JAR-263", "JAR-268"] : ["JAR-263"],
+      query: { step: "machine", machine },
+      t: 1600,
+      tickets: ["JAR-264"],
     },
     {
-      name: `journey-light-${step}`,
-      title: `Accueil · ${label}, en thème clair (?demo=journey&step=${step}&theme=light)`,
+      name: `journey-light-machine-${machine}`,
+      title: `Accueil · La machine, ${label}, en thème clair (?demo=journey&step=machine&machine=${machine}&theme=light)`,
       demo: "journey",
-      query: { step, theme: "light" },
-      t: step === "ready" ? 5000 : 1600,
-      tickets: step === "microphone" ? ["JAR-263", "JAR-267"] : step === "download" ? ["JAR-263", "JAR-268"] : ["JAR-263"],
+      query: { step: "machine", machine, theme: "light" },
+      t: 1600,
+      tickets: ["JAR-264"],
     },
   ]),
   // The microphone step's own states (JAR-267), in both themes: the system
