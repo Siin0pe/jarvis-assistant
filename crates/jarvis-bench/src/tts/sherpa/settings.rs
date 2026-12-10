@@ -58,7 +58,7 @@ pub enum SherpaError {
     /// A model file is missing.
     #[error("missing model file {0}")]
     MissingFile(PathBuf),
-    /// A model folder that exists but cannot be listed: access refused, a
+    /// A model folder that exists but cannot be read: access refused, a
     /// disk error, a file where the folder should be.
     #[error("cannot read the model folder {path}")]
     ReadFolder {
