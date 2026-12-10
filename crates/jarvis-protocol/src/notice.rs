@@ -59,9 +59,8 @@ pub struct NoticeAction {
 
 /// What a plugin sends to show a notice: params of the MCP notification
 /// [`PLUGIN_NOTICE_METHOD`]. Needs the `notify` permission.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[ts(export)]
 pub struct PluginNotice {
     /// How much it matters.
     pub level: NoticeLevel,
@@ -79,9 +78,8 @@ pub struct PluginNotice {
 }
 
 /// Params of [`PLUGIN_NOTICE_CLEAR_METHOD`].
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[ts(export)]
 pub struct PluginNoticeClear {
     /// The tag of the notice to close.
     pub tag: String,

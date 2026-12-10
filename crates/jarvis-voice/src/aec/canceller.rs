@@ -124,9 +124,11 @@ impl EchoCanceller {
     }
 
     /// Whether AEC3 is running: Jarvis is speaking, or spoke less than the
-    /// tail ago.
+    /// tail ago. Only the tests read it: the listening thread only calls
+    /// [`process`](Self::process) and [`restart`](Self::restart).
+    #[cfg(test)]
     #[must_use]
-    pub fn is_active(&self) -> bool {
+    fn is_active(&self) -> bool {
         self.since_reference.is_some()
     }
 

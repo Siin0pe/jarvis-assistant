@@ -274,7 +274,14 @@ impl Thread {
             };
             found.clear();
             self.detector.push(samples, &mut found);
-            if self.gate.open() && found.iter().any(|e| matches!(e, SpeechEvent::Start { .. })) {
+            // The detector's own event, as the core receives it: a start is
+            // `voice.speech_start`, and an end is not an event of its own
+            // (JAR-13).
+            if self.gate.open()
+                && found
+                    .iter()
+                    .any(|event| event.voice_event() == Some(VoiceEvent::SpeechStart))
+            {
                 self.send(VoiceEvent::SpeechStart);
             }
             self.hear_wake(&found);
