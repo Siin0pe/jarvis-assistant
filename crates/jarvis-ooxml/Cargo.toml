@@ -8,6 +8,11 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[features]
+# Builds the small OOXML packages the tests of this crate and of a plugin
+# write, so no binary fixture is committed.
+test-fixtures = []
+
 [dependencies]
 quick-xml = "0.42"
 tempfile.workspace = true

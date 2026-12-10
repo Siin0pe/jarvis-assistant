@@ -10,66 +10,36 @@
     reason = "test code: a failed unwrap is a failed test"
 )]
 
-#[path = "support/llama.rs"]
-mod llama;
+#[path = "support/fake_llama.rs"]
+mod fake_llama;
 #[path = "support/port.rs"]
 mod port;
+#[path = "support/shell.rs"]
+mod shell;
 
-use std::collections::BTreeMap;
 use std::fs;
-use std::sync::Arc;
 use std::time::Duration;
 
-use jarvis_protocol::mock::MockModelStore;
+use fake_llama::{ANSWER, FakeLlama};
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Event, EventEnvelope, Lang, ModelHealth, OnboardingStep,
-    TurnStatus, VoiceHealth,
+    Command, CommandError, CommandOutcome, Event, ModelHealth, OnboardingStep, TurnStatus,
+    VoiceHealth,
 };
-use jarvis_shell_lib::{Jarvis, NoUpdater, PluginSources};
-use jarvis_voice::{ListeningParts, SharedSensitivity, SpeechParts, VoiceParts, VoiceStartError};
-use llama::{FakeLlama, Setup, setup};
-use tokio::sync::broadcast::Receiver;
+use jarvis_shell_lib::Jarvis;
+use shell::{Setup, assemble_with, setup, until, until_health};
 
 /// What the fake model answers, in two stream chunks.
-const ANSWER: [&str; 2] = ["Bonjour, ", "je suis Jarvis."];
-
 fn answer(_request: &str) -> Vec<String> {
     ANSWER.map(str::to_owned).to_vec()
 }
 
-/// A voice whose models are not installed: it never starts. CI machines
-/// have no sound device, so every test runs with it.
-#[derive(Debug)]
-struct NoVoiceModels;
-
-impl VoiceParts for NoVoiceModels {
-    fn speech(&self, _voices: &BTreeMap<Lang, String>) -> Result<SpeechParts, VoiceStartError> {
-        Err(VoiceStartError::NoVoice(
-            "the fake voice is not installed".to_owned(),
-        ))
-    }
-
-    fn listening(
-        &self,
-        _sensitivity: SharedSensitivity,
-    ) -> Result<ListeningParts, VoiceStartError> {
-        Err(VoiceStartError::Manifest("the fake detector".to_owned()))
-    }
-
-    fn voices(&self) -> Result<Vec<jarvis_protocol::VoiceInfo>, VoiceStartError> {
-        Ok(Vec::new())
-    }
-}
-
 fn assemble(setup: &Setup) -> anyhow::Result<Jarvis> {
-    Jarvis::assemble(
-        &setup.data,
-        &setup.program,
-        Arc::new(FakeLlama(answer)),
-        Arc::new(NoVoiceModels),
-        Arc::new(MockModelStore::installed()),
-        &PluginSources::none(),
-        Arc::new(NoUpdater),
+    assemble_with(
+        setup,
+        FakeLlama {
+            answer: Some(answer),
+            ..FakeLlama::default()
+        },
     )
 }
 
@@ -380,30 +350,4 @@ fn an_unopenable_database_is_named() {
         error.starts_with("history database: cannot open"),
         "{error}"
     );
-}
-
-/// Waits until the bus publishes `health` for the model server: the
-/// orchestrator, relaying the same updates, knows it too by then.
-async fn until_health(events: &mut Receiver<EventEnvelope>, health: &ModelHealth) {
-    until(events, |event| {
-        matches!(event, Event::ModelHealth { health: h } if h == health).then_some(())
-    })
-    .await;
-}
-
-/// The first event `wanted` picks, within 10 s.
-async fn until<T>(
-    events: &mut Receiver<EventEnvelope>,
-    mut wanted: impl FnMut(&Event) -> Option<T>,
-) -> T {
-    tokio::time::timeout(Duration::from_secs(10), async {
-        loop {
-            let envelope = events.recv().await.unwrap();
-            if let Some(found) = wanted(&envelope.event) {
-                break found;
-            }
-        }
-    })
-    .await
-    .expect("the event never came")
 }

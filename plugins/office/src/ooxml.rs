@@ -5,6 +5,3 @@
 //! plugin (JAR-33); this module keeps the editing rules.
 
 pub(crate) mod docx;
-
-#[cfg(test)]
-pub(crate) mod fixture;

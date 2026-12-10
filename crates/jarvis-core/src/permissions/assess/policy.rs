@@ -78,22 +78,8 @@ pub(in crate::permissions) fn is_core(call: &ToolCall) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::{PluginId, ToolCallId};
-    use serde_json::json;
-
     use super::*;
-
-    fn call(plugin: &str, tool: &str) -> ToolCall {
-        ToolCall {
-            id: ToolCallId::new("c1"),
-            plugin_id: PluginId::new(plugin),
-            tool: tool.to_owned(),
-            arguments: json!({}),
-            decision: None,
-            summary: None,
-            label: None,
-        }
-    }
+    use crate::permissions::test_support::call;
 
     #[test]
     fn every_core_tool_has_a_label_in_both_languages() {

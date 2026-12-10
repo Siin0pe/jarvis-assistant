@@ -4,7 +4,9 @@
 use std::sync::Arc;
 
 use parking_lot::Mutex;
-use serde_json::{Value, json};
+use serde_json::json;
+
+use jarvis_plugins::test_support::{complete, request, text_of};
 
 use super::*;
 use crate::selection::text::{checked, selected};
@@ -51,26 +53,6 @@ impl Selection for FakeSelection {
         }
         self.written.lock().push(text.to_owned());
         Ok(())
-    }
-}
-
-fn request(name: &'static str, arguments: Option<Value>) -> CallToolRequestParams {
-    let mut request = CallToolRequestParams::new(name);
-    request.arguments = arguments.and_then(|value| value.as_object().cloned());
-    request
-}
-
-fn complete(response: CallToolResponse) -> CallToolResult {
-    match response {
-        CallToolResponse::Complete(result) => result,
-        other => panic!("not a completed tool result: {other:?}"),
-    }
-}
-
-fn text_of(result: &CallToolResult) -> &str {
-    match result.content.first() {
-        Some(ContentBlock::Text(text)) => &text.text,
-        other => panic!("no text in {other:?}"),
     }
 }
 

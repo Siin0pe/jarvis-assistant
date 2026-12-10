@@ -7,6 +7,8 @@ use crate::ids::MemoryId;
 use crate::memory::{MemoryCursor, MemoryItem, MemoryKind, MemoryPage, MemoryStore};
 use crate::traits::StoreError;
 
+use super::refusal::Refusal;
+
 /// A [`MemoryStore`] in memory: the items kept, and the queries recalled.
 ///
 /// Its recall keeps the items sharing a word with the query (ignoring
@@ -17,7 +19,7 @@ use crate::traits::StoreError;
 pub struct MockMemoryStore {
     items: Mutex<Vec<MemoryItem>>,
     recalls: Mutex<Vec<String>>,
-    fail: Mutex<bool>,
+    refusal: Refusal,
 }
 
 impl MockMemoryStore {
@@ -41,15 +43,7 @@ impl MockMemoryStore {
 
     /// Makes every call fail (disk full, database locked).
     pub fn fail(&self, fail: bool) {
-        *self.fail.lock() = fail;
-    }
-
-    fn check(&self, error: fn(String) -> StoreError) -> Result<(), StoreError> {
-        if *self.fail.lock() {
-            Err(error("the mock refuses".to_owned()))
-        } else {
-            Ok(())
-        }
+        self.refusal.set(fail);
     }
 }
 
@@ -62,7 +56,7 @@ fn words(text: &str) -> Vec<String> {
 
 impl MemoryStore for MockMemoryStore {
     fn remember(&self, items: &[MemoryItem]) -> Result<(), StoreError> {
-        self.check(StoreError::Write)?;
+        self.refusal.check(StoreError::Write)?;
         let mut kept = self.items.lock();
         for item in items {
             match kept.iter_mut().find(|old| old.content == item.content) {
@@ -80,7 +74,7 @@ impl MemoryStore for MockMemoryStore {
     }
 
     fn recall(&self, query: &str, k: usize) -> Result<Vec<MemoryItem>, StoreError> {
-        self.check(StoreError::Read)?;
+        self.refusal.check(StoreError::Read)?;
         self.recalls.lock().push(query.to_owned());
         let asked = words(query);
         Ok(self
@@ -98,7 +92,7 @@ impl MemoryStore for MockMemoryStore {
         after: Option<&MemoryCursor>,
         limit: PageSize,
     ) -> Result<MemoryPage, StoreError> {
-        self.check(StoreError::Read)?;
+        self.refusal.check(StoreError::Read)?;
         let mut items = self.items.lock().clone();
         items.sort_by(|a, b| {
             b.created_at_ms
@@ -120,7 +114,7 @@ impl MemoryStore for MockMemoryStore {
     }
 
     fn forget(&self, id: &MemoryId) -> Result<bool, StoreError> {
-        self.check(StoreError::Write)?;
+        self.refusal.check(StoreError::Write)?;
         let mut kept = self.items.lock();
         let before = kept.len();
         kept.retain(|item| &item.id != id);
@@ -128,7 +122,7 @@ impl MemoryStore for MockMemoryStore {
     }
 
     fn clear(&self) -> Result<(), StoreError> {
-        self.check(StoreError::Write)?;
+        self.refusal.check(StoreError::Write)?;
         self.items.lock().clear();
         Ok(())
     }

@@ -18,7 +18,8 @@ fn a_closed_document_reads_its_visible_text() {
         r"<w:ins><w:r><w:t>nouveau</w:t></w:r></w:ins></w:p>",
         r"<w:tbl><w:tr><w:tc><w:p><w:r><w:t>cellule</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"
     );
-    let path = fixture::write(dir.path(), &fixture::document(body));
+    let path =
+        fixture::write(dir.path(), &fixture::document(body)).expect("the fixture is written");
     assert_eq!(
         read(text_of_path(&path)).expect("the document reads"),
         "Bonjour\nnouveau\ncellule"
@@ -34,7 +35,8 @@ fn a_document_is_read_page_by_page() {
         r#"<w:p><w:r><w:t>Suite</w:t></w:r><w:r><w:br w:type="page"/><w:t>Deuxième page</w:t></w:r></w:p>"#,
         r"<w:p><w:r><w:lastRenderedPageBreak/><w:t>Troisième page</w:t></w:r></w:p>"
     );
-    let path = fixture::write(dir.path(), &fixture::document(body));
+    let path =
+        fixture::write(dir.path(), &fixture::document(body)).expect("the fixture is written");
     let pages = read_pages(&path).expect("the document reads");
     let texts: Vec<(u32, &str)> = pages
         .iter()
@@ -71,7 +73,8 @@ fn a_sheet_is_written_and_read_back() {
         "Fiche de révision\nNotions\nDéfinitions\n• Une notion\nSource : page 3."
     );
     let xml =
-        String::from_utf8(fixture::part(Path::new(path), WORD_PART)).expect("the part is UTF-8");
+        String::from_utf8(fixture::part(Path::new(path), WORD_PART).expect("the fixture is read"))
+            .expect("the part is UTF-8");
     assert!(xml.contains(r#"<w:sz w:val="32"/>"#), "{xml}");
     assert!(xml.contains("<w:sectPr>"), "{xml}");
     assert!(xml.contains("• Une notion"), "{xml}");

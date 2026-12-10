@@ -45,6 +45,17 @@ fn document(kind: Kind, name: &str, path: &str) -> OpenDocument {
     }
 }
 
+/// The documents a fake lists, or the refusal it holds.
+fn open_documents(
+    documents: &[OpenDocument],
+    failure: Option<Failure>,
+) -> Result<Vec<OpenDocument>, OfficeError> {
+    match failure {
+        Some(failure) => Err(failure.error()),
+        None => Ok(documents.to_vec()),
+    }
+}
+
 /// A Word that returns fixed documents and records the edits it is given.
 #[derive(Debug)]
 pub(crate) struct FakeWord {
@@ -96,10 +107,7 @@ impl FakeWord {
 
 impl Word for FakeWord {
     fn list_open(&self) -> Result<Vec<OpenDocument>, OfficeError> {
-        match self.failure {
-            Some(failure) => Err(failure.error()),
-            None => Ok(self.documents.clone()),
-        }
+        open_documents(&self.documents, self.failure)
     }
 
     fn read(&self, _selector: &Selector) -> Result<String, OfficeError> {
@@ -188,10 +196,7 @@ impl FakePowerPoint {
 
 impl PowerPoint for FakePowerPoint {
     fn list_open(&self) -> Result<Vec<OpenDocument>, OfficeError> {
-        match self.failure {
-            Some(failure) => Err(failure.error()),
-            None => Ok(self.documents.clone()),
-        }
+        open_documents(&self.documents, self.failure)
     }
 
     fn read(&self, _selector: &Selector, slide: Option<i32>) -> Result<Vec<Slide>, OfficeError> {
@@ -282,10 +287,7 @@ impl FakeExcel {
 
 impl Excel for FakeExcel {
     fn list_open(&self) -> Result<Vec<OpenDocument>, OfficeError> {
-        match self.failure {
-            Some(failure) => Err(failure.error()),
-            None => Ok(self.documents.clone()),
-        }
+        open_documents(&self.documents, self.failure)
     }
 
     fn read(

@@ -251,7 +251,16 @@ async fn a_typed_non_refuses_the_open_card() {
 #[tokio::test]
 async fn a_request_while_the_model_loads_is_refused_as_unavailable() {
     let setup = setup();
-    let jarvis = std::sync::Arc::new(assemble_with(&setup, FakeLlama { loading: true }).unwrap());
+    let jarvis = std::sync::Arc::new(
+        assemble_with(
+            &setup,
+            FakeLlama {
+                loading: true,
+                ..FakeLlama::default()
+            },
+        )
+        .unwrap(),
+    );
     let mut events = jarvis.bus().subscribe();
     // The start waits for a `/health` that never says ready.
     let starting = tokio::spawn({

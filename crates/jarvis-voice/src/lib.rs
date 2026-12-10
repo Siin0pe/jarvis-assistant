@@ -91,6 +91,8 @@ mod service;
 mod silero;
 mod speech;
 mod stt;
+#[cfg(test)]
+mod test_signal;
 mod tts;
 mod vad;
 mod wake;

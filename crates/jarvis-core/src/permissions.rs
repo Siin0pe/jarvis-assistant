@@ -12,6 +12,8 @@ mod ports;
 mod rules;
 mod settings_card;
 mod state;
+#[cfg(test)]
+mod test_support;
 mod untrusted;
 
 use std::collections::HashMap;

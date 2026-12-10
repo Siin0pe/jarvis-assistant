@@ -85,22 +85,10 @@ fn keys(resolver: &dyn PathResolver, folders: &[String]) -> std::io::Result<Vec<
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::{CORE_PLUGIN, PluginId, ToolCallId, ValidationMode};
-    use serde_json::json;
+    use jarvis_protocol::{CORE_PLUGIN, PluginId, ValidationMode};
 
     use super::*;
-
-    fn call(plugin: &str, tool: &str) -> ToolCall {
-        ToolCall {
-            id: ToolCallId::new("c1"),
-            plugin_id: PluginId::new(plugin),
-            tool: tool.to_owned(),
-            arguments: json!({}),
-            decision: None,
-            summary: None,
-            label: None,
-        }
-    }
+    use crate::permissions::test_support::call;
 
     fn state() -> State {
         State {

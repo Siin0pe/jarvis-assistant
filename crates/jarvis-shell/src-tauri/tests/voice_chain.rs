@@ -32,12 +32,14 @@
 
 #[path = "support/chain.rs"]
 mod chain;
-#[path = "support/llama.rs"]
-mod llama;
+#[path = "support/fake_llama.rs"]
+mod fake_llama;
 #[path = "support/port.rs"]
 mod port;
 #[path = "support/room.rs"]
 mod room;
+#[path = "support/shell.rs"]
+mod shell;
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};

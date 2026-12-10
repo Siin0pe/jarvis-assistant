@@ -4,6 +4,7 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 
 use rmcp::ServerHandler;
+use rmcp::handler::server::tool::parse_json_object;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ErrorData,
     ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig,
@@ -83,17 +84,29 @@ impl OfficeServer {
     ) -> Result<CallToolResponse, ErrorData> {
         let job = match request.name.as_ref() {
             "office.list_open" => {
-                args::parse::<args::EmptyArgs>(request.arguments.unwrap_or_default())?;
+                parse_json_object::<args::EmptyArgs>(request.arguments.unwrap_or_default())?;
                 Work::ListOpen
             }
-            "docx.read" => Work::Read(args::parse(request.arguments.unwrap_or_default())?),
-            "docx.edit" => Work::Edit(args::parse(request.arguments.unwrap_or_default())?),
-            "docx.read_file" => Work::FileRead(args::parse(request.arguments.unwrap_or_default())?),
-            "docx.edit_file" => Work::FileEdit(args::parse(request.arguments.unwrap_or_default())?),
-            "pptx.read" => Work::PptxRead(args::parse(request.arguments.unwrap_or_default())?),
-            "pptx.edit" => Work::PptxEdit(args::parse(request.arguments.unwrap_or_default())?),
-            "xlsx.read" => Work::XlsxRead(args::parse(request.arguments.unwrap_or_default())?),
-            "xlsx.write" => Work::XlsxWrite(args::parse(request.arguments.unwrap_or_default())?),
+            "docx.read" => Work::Read(parse_json_object(request.arguments.unwrap_or_default())?),
+            "docx.edit" => Work::Edit(parse_json_object(request.arguments.unwrap_or_default())?),
+            "docx.read_file" => {
+                Work::FileRead(parse_json_object(request.arguments.unwrap_or_default())?)
+            }
+            "docx.edit_file" => {
+                Work::FileEdit(parse_json_object(request.arguments.unwrap_or_default())?)
+            }
+            "pptx.read" => {
+                Work::PptxRead(parse_json_object(request.arguments.unwrap_or_default())?)
+            }
+            "pptx.edit" => {
+                Work::PptxEdit(parse_json_object(request.arguments.unwrap_or_default())?)
+            }
+            "xlsx.read" => {
+                Work::XlsxRead(parse_json_object(request.arguments.unwrap_or_default())?)
+            }
+            "xlsx.write" => {
+                Work::XlsxWrite(parse_json_object(request.arguments.unwrap_or_default())?)
+            }
             other => {
                 return Err(ErrorData::invalid_params(
                     format!("unknown tool {other}"),

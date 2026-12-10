@@ -5,14 +5,13 @@ use std::sync::Arc;
 
 use parking_lot::Mutex;
 use rmcp::ServerHandler;
+use rmcp::handler::server::tool::parse_json_object;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ErrorData,
     ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool,
 };
 use rmcp::service::{RequestContext, RoleServer};
 use serde::Deserialize;
-use serde::de::DeserializeOwned;
-use serde_json::{Map, Value};
 use tokio_util::sync::CancellationToken;
 
 use crate::StudyError;
@@ -117,12 +116,14 @@ async fn dispatch(
     cancel: CancellationToken,
 ) -> Result<CallToolResponse, ErrorData> {
     let job = match request.name.as_ref() {
-        READ_COURSE => Job::Read(parse(request.arguments.unwrap_or_default())?),
-        WRITE_SHEET => Job::Write(parse(request.arguments.unwrap_or_default())?),
-        WRITE_EXERCISES => Job::WriteExercises(parse(request.arguments.unwrap_or_default())?),
-        QUIZ_START => Job::QuizStart(parse(request.arguments.unwrap_or_default())?),
-        QUIZ_ANSWER => Job::QuizAnswer(parse(request.arguments.unwrap_or_default())?),
-        QUIZ_SCORE => Job::QuizScore(parse(request.arguments.unwrap_or_default())?),
+        READ_COURSE => Job::Read(parse_json_object(request.arguments.unwrap_or_default())?),
+        WRITE_SHEET => Job::Write(parse_json_object(request.arguments.unwrap_or_default())?),
+        WRITE_EXERCISES => {
+            Job::WriteExercises(parse_json_object(request.arguments.unwrap_or_default())?)
+        }
+        QUIZ_START => Job::QuizStart(parse_json_object(request.arguments.unwrap_or_default())?),
+        QUIZ_ANSWER => Job::QuizAnswer(parse_json_object(request.arguments.unwrap_or_default())?),
+        QUIZ_SCORE => Job::QuizScore(parse_json_object(request.arguments.unwrap_or_default())?),
         other => {
             return Err(ErrorData::invalid_params(
                 format!("unknown tool {other}"),
@@ -418,12 +419,6 @@ fn tools() -> Vec<Tool> {
             }),
         ),
     ]
-}
-
-/// Parses the model's arguments into `T`, refusing unknown fields.
-fn parse<T: DeserializeOwned>(arguments: Map<String, Value>) -> Result<T, ErrorData> {
-    serde_json::from_value(Value::Object(arguments))
-        .map_err(|error| ErrorData::invalid_params(error.to_string(), None))
 }
 
 /// The course as the model reads it: a header, then a marker and the text of
