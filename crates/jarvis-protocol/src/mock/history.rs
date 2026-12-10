@@ -12,8 +12,8 @@ use serde_json::json;
 
 mod pasts;
 
-use super::MockSessionStore;
 use super::outcomes;
+use super::stores::MockSessionStore;
 use crate::command::{Command, CommandError, CommandOutcome};
 use crate::history::{HistoryCursor, HistoryQuery, PageSize, SessionHead};
 use crate::ids::{ModelProfileId, PluginId, SessionId, ToolCallId, TurnId};

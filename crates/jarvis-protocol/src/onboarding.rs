@@ -68,12 +68,21 @@ impl OnboardingStep {
     }
 
     /// The position of the step in the journey, from 0.
+    ///
+    /// A `match` rather than a search of [`Self::ALL`]: a step added to the
+    /// enum is then a compile error here until it has its place, instead of
+    /// silently taking index 0.
     #[must_use]
-    pub fn index(self) -> usize {
-        Self::ALL
-            .iter()
-            .position(|step| *step == self)
-            .unwrap_or_default()
+    pub const fn index(self) -> usize {
+        match self {
+            Self::Welcome => 0,
+            Self::Machine => 1,
+            Self::Model => 2,
+            Self::Voice => 3,
+            Self::Microphone => 4,
+            Self::Download => 5,
+            Self::Ready => 6,
+        }
     }
 
     /// The step after this one, `None` after the last.
@@ -240,6 +249,19 @@ mod tests {
             assert_eq!(
                 serde_json::to_value(step).unwrap(),
                 serde_json::json!(step.id())
+            );
+        }
+    }
+
+    #[test]
+    fn every_step_knows_its_index_in_the_journey() {
+        for (index, step) in OnboardingStep::ALL.into_iter().enumerate() {
+            assert_eq!(step.index(), index, "{step}");
+            assert_eq!(OnboardingStep::ALL.get(index), Some(&step), "{step}");
+            assert_eq!(
+                step.next(),
+                OnboardingStep::ALL.get(index + 1).copied(),
+                "{step}"
             );
         }
     }
