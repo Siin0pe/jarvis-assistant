@@ -370,6 +370,7 @@ mod tests {
             mmproj: None,
             model_id: None,
             mmproj_id: None,
+            model_path: None,
             ctx_size: 32_768,
             local: true,
         }
@@ -386,6 +387,10 @@ mod tests {
 
         fn all(&self) -> Vec<ModelProfile> {
             vec![profile()]
+        }
+
+        async fn add(&self, path: &str) -> Result<ModelProfile, CommandError> {
+            Ok(ModelProfile::custom(path))
         }
 
         async fn select(&self, _profile: &ModelProfileId) -> Result<(), CommandError> {

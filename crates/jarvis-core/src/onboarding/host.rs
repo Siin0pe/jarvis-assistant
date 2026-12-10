@@ -157,6 +157,7 @@ mod tests {
             mmproj: None,
             model_id: model_id.map(str::to_owned),
             mmproj_id: mmproj_id.map(str::to_owned),
+            model_path: None,
             ctx_size: 32_768,
             local: true,
         }

@@ -220,6 +220,7 @@ mod tests {
                 mmproj: None,
                 model_id: None,
                 mmproj_id: None,
+                model_path: None,
                 ctx_size: 32_768,
                 local: true,
             },

@@ -20,6 +20,15 @@ pub trait ProfileStore: Send + Sync {
     ///
     /// [`StoreError::Write`] when the file cannot be written.
     fn save_active(&self, profile: &ModelProfileId) -> Result<(), StoreError>;
+
+    /// Records the GGUF file the user brought (`profile.add`, JAR-265) under
+    /// `customModel`, keeping the rest of the file. The file is read where
+    /// it is; only its path is recorded.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Write`] when the file cannot be written.
+    fn save_custom_model(&self, path: &str) -> Result<(), StoreError>;
 }
 
 /// Where a change of the settings made by a command is recorded

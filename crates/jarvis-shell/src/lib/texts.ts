@@ -600,6 +600,8 @@ export const texts = {
       standard: { title: "Standard", help: "Pour une carte graphique de 16 Go ou plus." },
       light: { title: "Léger", help: "Modèle plus petit, plus rapide, un peu moins précis." },
     } satisfies Record<ProfileKind, { title: string; help: string }>,
+    /** A GGUF file the user brought (`profile.add`, JAR-265). */
+    custom: (path: string) => `Modèle apporté : ${path}`,
     loading: "Lecture des profils…",
     loadFailed: "Les profils n'ont pas pu être lus.",
     retry: "Réessayer",

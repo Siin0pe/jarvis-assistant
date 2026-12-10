@@ -6,7 +6,7 @@
 //! [ADR-0072]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0072-onboarding-journey.md
 
 use jarvis_protocol::{
-    CatalogueTier, MINIMUM_DRIVER_MAJOR, MachineState, ModelProfileId, NvidiaCard,
+    CatalogueModel, CatalogueTier, MINIMUM_DRIVER_MAJOR, MachineState, ModelProfileId, NvidiaCard,
     OnboardingProgress, OnboardingStep,
 };
 
@@ -132,6 +132,27 @@ pub fn below_smallest_tier(vram_mib: Option<u32>, tiers: &[CatalogueTier]) -> bo
         (Some(total), Some(smallest)) => total < smallest.size_gib * 1024,
         _ => false,
     }
+}
+
+/// The model fits the card the core found (JAR-265): the catalogue's tier
+/// for it is no larger than the card's memory, or it is the profile the
+/// core proposes. The proposed one always fits: on a card below the
+/// smallest tier, or on no card at all, it runs partly on the processor
+/// (the machine step says so). `true` before the card was read, so a step
+/// shown before detection accuses no model.
+#[must_use]
+pub fn fits(model: &CatalogueModel, machine: Option<&MachineState>) -> bool {
+    let Some(machine) = machine else {
+        return true;
+    };
+    if machine.proposed_profile.as_ref() == Some(&model.profile) {
+        return true;
+    }
+    machine
+        .card
+        .as_ref()
+        .and_then(|card| card.vram_total_mib)
+        .is_some_and(|total| model.card_gib <= whole_gib(total))
 }
 
 /// What the core found of the machine (JAR-262): the card, whether its
@@ -342,5 +363,50 @@ mod tests {
         assert!(machine.driver_too_old);
         assert_eq!(machine.proposed_profile, Some(ModelProfileId::new("16gb")));
         assert!(!machine.below_smallest_tier);
+    }
+
+    fn model(profile: &str, card_gib: u32) -> CatalogueModel {
+        CatalogueModel {
+            profile: ModelProfileId::new(profile),
+            name: profile.to_owned(),
+            download_bytes: 0,
+            vram_mib: 0,
+            card_gib,
+            strength: jarvis_protocol::ModelStrength::Balanced,
+            fits: true,
+        }
+    }
+
+    #[test]
+    fn a_model_fits_the_card_its_tier_is_for_and_the_proposed_one_always_does() {
+        let card = |mib| {
+            machine(
+                Some(NvidiaCard {
+                    name: Some("NVIDIA GeForce RTX 5080".to_owned()),
+                    vram_total_mib: Some(mib),
+                    vram_free_mib: None,
+                    driver_version: Some("580.65.06".to_owned()),
+                }),
+                &tiers(),
+            )
+        };
+        let at = |mib| card(mib);
+
+        // A 16 GiB card: 4, 8, 12 and 16 fit, 32 does not.
+        assert!(fits(&model("4gb", 4), Some(&at(16_303))));
+        assert!(fits(&model("8gb", 8), Some(&at(16_303))));
+        assert!(fits(&model("12gb", 12), Some(&at(16_303))));
+        assert!(fits(&model("16gb", 16), Some(&at(16_303))));
+        assert!(!fits(&model("32gb", 32), Some(&at(16_303))));
+        // A 3 GiB card proposes the smallest, which then runs on the
+        // processor: it stays choosable, the larger tiers do not.
+        assert!(fits(&model("4gb", 4), Some(&at(3_583))));
+        assert!(!fits(&model("8gb", 8), Some(&at(3_583))));
+        // No card: the proposed smallest alone accuses nobody else.
+        let no_card = machine(None, &tiers());
+        assert!(fits(&model("4gb", 4), Some(&no_card)));
+        assert!(!fits(&model("8gb", 8), Some(&no_card)));
+        // The card is not read yet: no model is refused.
+        assert!(fits(&model("32gb", 32), None));
     }
 }

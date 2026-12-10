@@ -22,6 +22,8 @@ use crate::turn::{Session, Turn};
 #[derive(Debug)]
 pub struct MockProfileStore {
     saved: Mutex<SavedProfiles>,
+    /// `customModel`, the GGUF file the user brought (JAR-265).
+    custom: Mutex<Option<String>>,
     fail_save: Mutex<bool>,
 }
 
@@ -31,8 +33,15 @@ impl MockProfileStore {
     pub fn new(profiles: Vec<ModelProfile>, active: Option<ModelProfileId>) -> Self {
         Self {
             saved: Mutex::new(SavedProfiles { profiles, active }),
+            custom: Mutex::default(),
             fail_save: Mutex::default(),
         }
+    }
+
+    /// The GGUF file `profile.add` recorded, `None` before any.
+    #[must_use]
+    pub fn custom_model(&self) -> Option<String> {
+        self.custom.lock().clone()
     }
 
     /// The active profile as recorded.
@@ -60,6 +69,14 @@ impl ProfileStore for MockProfileStore {
             return Err(StoreError::Write("the mock refuses to save".to_owned()));
         }
         self.saved.lock().active = Some(profile.clone());
+        Ok(())
+    }
+
+    fn save_custom_model(&self, path: &str) -> Result<(), StoreError> {
+        if *self.fail_save.lock() {
+            return Err(StoreError::Write("the mock refuses to save".to_owned()));
+        }
+        *self.custom.lock() = Some(path.to_owned());
         Ok(())
     }
 }

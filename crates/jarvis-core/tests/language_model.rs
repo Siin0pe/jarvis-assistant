@@ -63,6 +63,7 @@ fn profile(name: &str, model_id: Option<&str>, mmproj_id: Option<&str>) -> Model
         mmproj: mmproj_id.map(|_| "mmproj.gguf".to_owned()),
         model_id: model_id.map(str::to_owned),
         mmproj_id: mmproj_id.map(str::to_owned),
+        model_path: None,
         ctx_size: 32_768,
         local: true,
     }

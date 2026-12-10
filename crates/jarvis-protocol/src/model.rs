@@ -33,6 +33,58 @@ pub struct CatalogueTier {
     pub size_gib: u32,
 }
 
+/// What a model of the catalogue does best, as the research note of
+/// JAR-253 says it (JAR-265). The journey's « Le modèle » step names each
+/// one in the HUD's text module.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum ModelStrength {
+    /// The best tool use of the small models (Qwen3.5-4B).
+    ToolUse,
+    /// Speed and quality balanced, vision included (Qwen3.5-9B `Q4_K_M`).
+    Balanced,
+    /// The same model at a higher precision, vision included (Qwen3.5-9B
+    /// `Q8_0`).
+    Precision,
+    /// The largest dense model that fits a 16 GB card (Qwen3.8-27B at 3
+    /// bits).
+    LargeDense,
+    /// The most capable model of the catalogue (Qwen4-35B-A3B).
+    MostCapable,
+}
+
+/// One language model the journey offers (JAR-265): its profile, its name,
+/// what it costs to download, what it uses of the video memory and what it
+/// does best.
+///
+/// The core builds these from the catalogue; the step draws them. `fits` is
+/// what the core judged for the card it found: a model larger than the card
+/// stays visible with the reason it does not fit, and cannot be chosen.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct CatalogueModel {
+    /// The profile the choice selects.
+    pub profile: ModelProfileId,
+    /// The model's name, as the research note gives it, for example
+    /// `Qwen3.5-9B`.
+    pub name: String,
+    /// The bytes to download: the model and its vision projector.
+    pub download_bytes: u64,
+    /// The video memory the model uses at a 32k context with vision, in
+    /// MiB, as the research note estimates it.
+    pub vram_mib: u32,
+    /// The size of the card the tier is for, in GiB.
+    pub card_gib: u32,
+    /// What the model does best.
+    pub strength: ModelStrength,
+    /// The model fits the card the core found. A card below the smallest
+    /// tier still fits its proposed model, which then runs partly on the
+    /// processor.
+    pub fits: bool,
+}
+
 /// A model profile, from `[[profiles]]` in `config.toml`. Fields are
 /// `camelCase` in TOML and JSON alike, like the rest of `config.toml`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -61,6 +113,12 @@ pub struct ModelProfile {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub mmproj_id: Option<String>,
+    /// The GGUF file the user brought (JAR-265), as an absolute path on
+    /// their disk: it is read where it is, never copied, and takes the place
+    /// of `model` and `model_id`. `None` reads `model` as before.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub model_path: Option<String>,
     /// Context size, in tokens (32 768 for the standard profile).
     pub ctx_size: u32,
     /// Always `true` in lot 1: no online model.
@@ -76,6 +134,36 @@ pub struct SavedProfiles {
     pub profiles: Vec<ModelProfile>,
     /// The profile chosen last (`profile.select`); `None` uses the first.
     pub active: Option<ModelProfileId>,
+}
+
+/// The name of the profile a GGUF file the user brought is recorded as
+/// (`profile.add`, JAR-265). One such file at a time: bringing another
+/// replaces it.
+pub const CUSTOM_PROFILE: &str = "custom";
+
+impl ModelProfile {
+    /// The profile of a GGUF file the user brought (JAR-265), at an
+    /// absolute path on their disk: read where it is, never copied, with
+    /// the local server address and the 32k context of the catalogue.
+    #[must_use]
+    pub fn custom(path: &str) -> Self {
+        let model = std::path::Path::new(path).file_name().map_or_else(
+            || path.to_owned(),
+            |name| name.to_string_lossy().into_owned(),
+        );
+        Self {
+            name: ModelProfileId::new(CUSTOM_PROFILE),
+            kind: ProfileKind::Standard,
+            base_url: "http://127.0.0.1:8080".to_owned(),
+            model,
+            mmproj: None,
+            model_id: None,
+            mmproj_id: None,
+            model_path: Some(path.to_owned()),
+            ctx_size: 32_768,
+            local: true,
+        }
+    }
 }
 
 /// State of the model server.

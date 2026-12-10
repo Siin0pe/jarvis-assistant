@@ -1,0 +1,272 @@
+// @vitest-environment happy-dom
+// « Le modèle » inside the journey (JAR-265): the catalogue as a list, the
+// proposed tier preselected, a model too large for the card, and a GGUF file
+// the core refuses. The step only reports the choice; the frame sends it.
+import { flushSync } from "svelte";
+import { describe, expect, it, vi } from "vitest";
+import type { Send } from "../bridge/send";
+import type { CatalogueModel } from "../protocol/CatalogueModel";
+import type { Command } from "../protocol/Command";
+import type { CommandOutcome } from "../protocol/CommandOutcome";
+import type { ModelProfile } from "../protocol/ModelProfile";
+import type { OnboardingState } from "../protocol/OnboardingState";
+import { texts } from "../texts";
+import { find, render } from "../ui/test/mount";
+import ModelStep from "./steps/ModelStep.svelte";
+
+function model(
+  profile: string,
+  name: string,
+  cardGib: number,
+  downloadBytes: number,
+  vramMib: number,
+  fits = true,
+): CatalogueModel {
+  return {
+    profile,
+    name,
+    downloadBytes,
+    vramMib,
+    cardGib,
+    strength: "balanced",
+    fits,
+  };
+}
+
+const MODELS: CatalogueModel[] = [
+  model("4gb", "Qwen3.5-4B", 4, 3_413_361_504, 4_301),
+  model("8gb", "Qwen3.5-9B", 8, 6_598_688_544, 6_861),
+  model("12gb", "Qwen3.5-9B", 12, 10_445_668_128, 10_035),
+  model("16gb", "Qwen3.8-27B", 16, 14_074_000_992, 14_848),
+  model("32gb", "Qwen4-35B-A3B", 32, 33_512_032_704, 21_709, false),
+];
+
+function journey(over: Partial<OnboardingState> = {}): OnboardingState {
+  return {
+    steps: ["welcome", "machine", "model", "voice", "microphone", "download", "ready"],
+    step: "model",
+    open: true,
+    relaunched: false,
+    machine: {
+      card: {
+        name: "NVIDIA GeForce RTX 5080",
+        vramTotalMib: 16_303,
+        vramFreeMib: 14_100,
+        driverVersion: "580.65.06",
+      },
+      driverMinimum: 580,
+      driverTooOld: false,
+      proposedProfile: "16gb",
+      belowSmallestTier: false,
+    },
+    models: MODELS,
+    profileChosen: false,
+    ...over,
+  };
+}
+
+const catalogueProfile = (name: string): ModelProfile => ({
+  name,
+  kind: "light",
+  baseUrl: "http://127.0.0.1:8080",
+  model: `${name}.gguf`,
+  mmproj: null,
+  ctxSize: 32_768,
+  local: true,
+});
+
+const CUSTOM: ModelProfile = {
+  name: "custom",
+  kind: "standard",
+  baseUrl: "http://127.0.0.1:8080",
+  model: "mine.gguf",
+  mmproj: null,
+  modelPath: "/home/me/Modeles/mine.gguf",
+  ctxSize: 32_768,
+  local: true,
+};
+
+/** A core whose `profile.list` and `profile.add` the test sets. */
+function core(add?: CommandOutcome): { send: Send; sent: Command[] } {
+  const sent: Command[] = [];
+  const send: Send = async (command) => {
+    sent.push(command);
+    if (command.type === "profile.list") {
+      return {
+        status: "profiles",
+        profiles: MODELS.map((one) => catalogueProfile(one.profile)),
+        active: "8gb",
+      };
+    }
+    if (command.type === "profile.add") {
+      return add ?? { status: "rejected", error: { code: "unavailable", command: "profile.add" } };
+    }
+    return { status: "accepted" };
+  };
+  return { send, sent };
+}
+
+async function settled(): Promise<void> {
+  await new Promise((done) => setTimeout(done, 0));
+  flushSync();
+}
+
+function radios(root: HTMLElement): Record<string, HTMLInputElement> {
+  return Object.fromEntries(
+    [...root.querySelectorAll<HTMLInputElement>("input[type=radio]")].map((input) => [input.value, input]),
+  );
+}
+
+describe("the model step", () => {
+  it("lists the catalogue with its size, its memory and what it does best", async () => {
+    const { send } = core();
+    const root = render(ModelStep, {
+      journey: journey(),
+      choice: null,
+      onchoose: () => {},
+      send,
+    });
+    await settled();
+
+    const inputs = radios(root);
+    expect(Object.keys(inputs)).toEqual(["4gb", "8gb", "12gb", "16gb", "32gb"]);
+    expect(inputs["16gb"]?.checked).toBe(true);
+    expect(inputs["8gb"]?.checked).toBe(false);
+    expect(root.textContent).toContain("Qwen3.5-9B");
+    expect(root.textContent).toContain("Téléchargement 6,6 Go");
+    expect(root.textContent).toContain("6,7 Go de mémoire vidéo");
+    expect(root.textContent).toContain(texts.journey.modelStep.strengths.balanced);
+    expect(root.textContent).toContain(texts.journey.modelStep.proposed);
+  });
+
+  it("keeps a model larger than the card visible, with the reason and no way to choose it", async () => {
+    const { send } = core();
+    const root = render(ModelStep, { journey: journey(), choice: null, onchoose: () => {}, send });
+    await settled();
+
+    const big = radios(root)["32gb"];
+    expect(big?.disabled).toBe(true);
+    expect(root.textContent).toContain("Qwen4-35B-A3B");
+    expect(root.textContent).toContain(texts.journey.modelStep.tooBig(32));
+  });
+
+  it("reports the model the user picks, and sends nothing itself", async () => {
+    const { send, sent } = core();
+    const onchoose = vi.fn();
+    const root = render(ModelStep, { journey: journey(), choice: null, onchoose, send });
+    await settled();
+
+    radios(root)["8gb"]?.click();
+    flushSync();
+
+    expect(onchoose).toHaveBeenCalledWith("8gb");
+    expect(sent).toEqual([{ type: "profile.list" }]);
+    // A model too large for the card cannot be chosen.
+    radios(root)["32gb"]?.click();
+    flushSync();
+    expect(onchoose).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows a recorded choice as selected, never the first start's default", async () => {
+    const { send } = core();
+    const root = render(ModelStep, {
+      journey: journey({ profileChosen: true }),
+      choice: null,
+      onchoose: () => {},
+      send,
+    });
+    await settled();
+
+    expect(radios(root)["8gb"]?.checked).toBe(true);
+    expect(radios(root)["16gb"]?.checked).toBe(false);
+  });
+
+  it("adds the GGUF file the user brings and selects it, keeping the file where it is", async () => {
+    const add: CommandOutcome = {
+      status: "profiles",
+      profiles: [...MODELS.map((one) => catalogueProfile(one.profile)), CUSTOM],
+      active: "8gb",
+    };
+    const { send, sent } = core(add);
+    const onchoose = vi.fn();
+    const pick = vi.fn(async () => CUSTOM.modelPath ?? null);
+    const root = render(ModelStep, { journey: journey(), choice: null, onchoose, send, pick });
+    await settled();
+
+    const bring = [...root.querySelectorAll("button")].find(
+      (one) => one.textContent?.trim() === texts.journey.modelStep.bring,
+    );
+    bring?.click();
+    await settled();
+
+    expect(pick).toHaveBeenCalledOnce();
+    expect(sent).toContainEqual({ type: "profile.add", path: CUSTOM.modelPath });
+    expect(onchoose).toHaveBeenCalledWith("custom");
+    expect(root.textContent).toContain("mine.gguf");
+    expect(root.textContent).toContain(texts.journey.modelStep.customOnDisk);
+    expect(radios(root)["custom"]).toBeDefined();
+  });
+
+  it("says a file that is not a GGUF by its name", async () => {
+    const add: CommandOutcome = {
+      status: "rejected",
+      error: { code: "not_a_gguf", path: "/home/me/Modeles/notes.txt" },
+    };
+    const { send } = core(add);
+    const root = render(ModelStep, {
+      journey: journey(),
+      choice: null,
+      onchoose: () => {},
+      send,
+      pick: async () => "/home/me/Modeles/notes.txt",
+    });
+    await settled();
+
+    [...root.querySelectorAll("button")]
+      .find((one) => one.textContent?.trim() === texts.journey.modelStep.bring)
+      ?.click();
+    await settled();
+
+    expect(find(root, '[role="alert"]').textContent).toBe(
+      texts.journey.modelStep.notGguf("notes.txt"),
+    );
+  });
+
+  it("says when the profiles cannot be read, and reads them again on demand", async () => {
+    let refused = true;
+    const sent: Command[] = [];
+    const send: Send = async (command) => {
+      sent.push(command);
+      if (command.type === "profile.list" && refused) {
+        return { status: "rejected", error: { code: "unavailable", command: "profile.list" } };
+      }
+      return { status: "profiles", profiles: [], active: "8gb" };
+    };
+    const root = render(ModelStep, { journey: journey(), choice: null, onchoose: () => {}, send });
+    await settled();
+    expect(root.textContent).toContain(texts.journey.modelStep.failed);
+
+    refused = false;
+    [...root.querySelectorAll("button")]
+      .find((one) => one.textContent?.trim() === texts.journey.modelStep.retry)
+      ?.click();
+    await settled();
+
+    expect(sent.filter((command) => command.type === "profile.list")).toHaveLength(2);
+    expect(root.textContent).not.toContain(texts.journey.modelStep.failed);
+  });
+
+  it("asks for one GGUF file, through the system's picker", async () => {
+    const { send } = core();
+    const pick = vi.fn(async () => null);
+    const root = render(ModelStep, { journey: journey(), choice: null, onchoose: () => {}, send, pick });
+    await settled();
+
+    [...root.querySelectorAll("button")]
+      .find((one) => one.textContent?.trim() === texts.journey.modelStep.bring)
+      ?.click();
+    await settled();
+
+    expect(pick).toHaveBeenCalledOnce();
+  });
+});

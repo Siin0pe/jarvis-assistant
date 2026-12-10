@@ -139,6 +139,10 @@ impl Profiles for SwitchingProfiles {
         vec![fakes::profile(), support::FakeProfiles::light()]
     }
 
+    async fn add(&self, path: &str) -> Result<ModelProfile, CommandError> {
+        Ok(ModelProfile::custom(path))
+    }
+
     async fn select(&self, profile: &ModelProfileId) -> Result<(), CommandError> {
         self.attempts.fetch_add(1, Ordering::SeqCst);
         if self.switching.swap(true, Ordering::AcqRel) {

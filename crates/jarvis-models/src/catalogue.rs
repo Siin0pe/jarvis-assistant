@@ -6,7 +6,15 @@
 //! The picks come from the research of 2026-12-09 and are **to be confirmed
 //! by the S1 spike (JAR-41)**.
 
-use jarvis_protocol::{CatalogueTier, ModelProfile, ModelProfileId, ProfileKind, SavedProfiles};
+use jarvis_protocol::{
+    CatalogueModel, CatalogueTier, ModelProfile, ModelProfileId, ModelStrength, ProfileKind,
+    SavedProfiles,
+};
+
+/// The name of the profile a GGUF file the user brought is recorded as
+/// (`profile.add`, JAR-265). One such file at a time: bringing another
+/// replaces it.
+pub use jarvis_protocol::CUSTOM_PROFILE;
 
 use crate::manifest::Manifest;
 
@@ -32,6 +40,14 @@ struct Tier {
     model_id: &'static str,
     mmproj_id: &'static str,
     size_gib: u32,
+    /// The model's name, as the research note gives it (JAR-265).
+    model_name: &'static str,
+    /// The video memory the model uses at a 32k context with vision, in
+    /// MiB: the research note's estimate (JAR-253), 4.2 GiB for the 4 GB
+    /// tier, rounded to the MiB.
+    vram_mib: u32,
+    /// What it does best, in the research note's words (JAR-265).
+    strength: ModelStrength,
 }
 
 const TIERS: [Tier; 5] = [
@@ -42,6 +58,9 @@ const TIERS: [Tier; 5] = [
         mmproj_id: "qwen3.5-4b-mmproj",
         // The model uses 4.2 GiB with vision at 32k.
         size_gib: 4,
+        model_name: "Qwen3.5-4B",
+        vram_mib: 4_301,
+        strength: ModelStrength::ToolUse,
     },
     Tier {
         name: "8gb",
@@ -50,6 +69,9 @@ const TIERS: [Tier; 5] = [
         mmproj_id: "qwen3.5-9b-mmproj",
         // The model uses 6.7 GiB with vision at 32k.
         size_gib: 8,
+        model_name: "Qwen3.5-9B",
+        vram_mib: 6_861,
+        strength: ModelStrength::Balanced,
     },
     Tier {
         name: "12gb",
@@ -58,6 +80,9 @@ const TIERS: [Tier; 5] = [
         mmproj_id: "qwen3.5-9b-mmproj",
         // The model uses 9.8 GiB with vision at 32k.
         size_gib: 12,
+        model_name: "Qwen3.5-9B",
+        vram_mib: 10_035,
+        strength: ModelStrength::Precision,
     },
     Tier {
         name: "16gb",
@@ -66,6 +91,9 @@ const TIERS: [Tier; 5] = [
         mmproj_id: "qwen3.8-27b-mmproj",
         // The model uses 14.5 GiB with vision at 32k.
         size_gib: 16,
+        model_name: "Qwen3.8-27B",
+        vram_mib: 14_848,
+        strength: ModelStrength::LargeDense,
     },
     Tier {
         name: "32gb",
@@ -74,6 +102,9 @@ const TIERS: [Tier; 5] = [
         mmproj_id: "qwen4-35b-a3b-mmproj",
         // The model uses 21.2 GiB with vision at 32k.
         size_gib: 32,
+        model_name: "Qwen4-35B-A3B",
+        vram_mib: 21_709,
+        strength: ModelStrength::MostCapable,
     },
 ];
 
@@ -103,6 +134,7 @@ pub fn size_profiles(manifest: &Manifest) -> Vec<ModelProfile> {
                 mmproj: Some(first_file(manifest, tier.mmproj_id)?),
                 model_id: Some(tier.model_id.to_owned()),
                 mmproj_id: Some(tier.mmproj_id.to_owned()),
+                model_path: None,
                 ctx_size: CTX_SIZE,
                 local: true,
             })
@@ -128,15 +160,67 @@ pub fn tiers(manifest: &Manifest) -> Vec<CatalogueTier> {
         .collect()
 }
 
-/// `saved` as read from `config.toml`, or, when it holds no profile (a
-/// first start), the catalogue with [`DEFAULT_PROFILE`] active. The catalogue
-/// is not written to the file: the user's own profiles replace it whole.
+/// The bytes of `id`'s entry in `manifest`, all files together.
+fn download_bytes(manifest: &Manifest, id: &str) -> Option<u64> {
+    let model = manifest.model(id).ok()?;
+    Some(model.files.iter().map(|file| file.size).sum())
+}
+
+/// The language models the journey's « Le modèle » step offers (JAR-265),
+/// from `models.lock`: each tier's name, the bytes it downloads (its model
+/// and its vision projector), the video memory the research note estimates
+/// and what it does best. `fits` starts `true`; the core judges the card it
+/// found. A tier whose entries are not in `manifest` is left out.
 #[must_use]
-pub fn or_catalogue(saved: SavedProfiles, manifest: &Manifest) -> SavedProfiles {
-    if !saved.profiles.is_empty() {
-        return saved;
+pub fn models(manifest: &Manifest) -> Vec<CatalogueModel> {
+    TIERS
+        .iter()
+        .filter_map(|tier| {
+            let model = download_bytes(manifest, tier.model_id)?;
+            let vision = download_bytes(manifest, tier.mmproj_id)?;
+            Some(CatalogueModel {
+                profile: ModelProfileId::new(tier.name),
+                name: tier.model_name.to_owned(),
+                download_bytes: model + vision,
+                vram_mib: tier.vram_mib,
+                card_gib: tier.size_gib,
+                strength: tier.strength,
+                fits: true,
+            })
+        })
+        .collect()
+}
+
+/// The profile of the GGUF file the user brought (JAR-265): read where it
+/// is, never copied, at an absolute path on their disk.
+#[must_use]
+pub fn custom_profile(path: &str) -> ModelProfile {
+    ModelProfile::custom(path)
+}
+
+/// `saved` as read from `config.toml`, or, when it holds no profile (a
+/// first start), the catalogue with [`DEFAULT_PROFILE`] active. The user's
+/// own GGUF file (`custom`, JAR-265) is added beside them, unless a profile
+/// already has its name. The catalogue is not written to the file: the
+/// user's own profiles replace it whole.
+#[must_use]
+pub fn or_catalogue(
+    saved: SavedProfiles,
+    manifest: &Manifest,
+    custom: Option<&str>,
+) -> SavedProfiles {
+    let mut profiles = if saved.profiles.is_empty() {
+        size_profiles(manifest)
+    } else {
+        saved.profiles
+    };
+    if let Some(path) = custom
+        && !profiles
+            .iter()
+            .any(|profile| profile.name.as_str() == CUSTOM_PROFILE)
+    {
+        profiles.push(custom_profile(path));
     }
-    let profiles = size_profiles(manifest);
     let active = saved
         .active
         .or_else(|| Some(ModelProfileId::new(DEFAULT_PROFILE)))
@@ -185,7 +269,7 @@ mod tests {
             active: None,
         };
 
-        let seeded = or_catalogue(saved, &manifest);
+        let seeded = or_catalogue(saved, &manifest, None);
 
         assert_eq!(seeded.profiles.len(), TIERS.len());
         assert_eq!(seeded.active, Some(ModelProfileId::new(DEFAULT_PROFILE)));
@@ -200,7 +284,17 @@ mod tests {
             active: None,
         };
 
-        assert_eq!(or_catalogue(saved.clone(), &manifest), saved);
+        assert_eq!(or_catalogue(saved.clone(), &manifest, None), saved);
+        // A brought file sits beside the user's own profiles too, so a
+        // recorded `activeProfile = "custom"` still resolves after the
+        // user writes a profile by hand.
+        let with_custom = or_catalogue(saved.clone(), &manifest, Some("/models/mine.gguf"));
+        assert_eq!(with_custom.profiles.len(), 2);
+        assert_eq!(
+            with_custom.profiles.last().unwrap().name.as_str(),
+            CUSTOM_PROFILE
+        );
+        assert_eq!(with_custom.active, saved.active);
     }
 
     #[test]
@@ -213,11 +307,11 @@ mod tests {
         };
 
         assert_eq!(
-            or_catalogue(saved(chosen.clone()), &manifest).active,
+            or_catalogue(saved(chosen.clone()), &manifest, None).active,
             chosen
         );
         assert_eq!(
-            or_catalogue(saved(Some(ModelProfileId::new("local"))), &manifest).active,
+            or_catalogue(saved(Some(ModelProfileId::new("local"))), &manifest, None).active,
             None
         );
     }
@@ -269,5 +363,135 @@ mod tests {
             manifest.model("qwen4-35b-a3b-q4-k-m").unwrap().files.len(),
             3
         );
+    }
+
+    #[test]
+    fn the_model_step_lists_each_rung_with_what_the_research_note_says() {
+        // The names, the download bytes (model and vision projector), the
+        // video memory at 32k with vision and what it does best come from
+        // the research note of JAR-253; the sizes from `models.lock`.
+        let manifest = Manifest::bundled().unwrap();
+        let models = models(&manifest);
+
+        let rows: Vec<_> = models
+            .iter()
+            .map(|model| {
+                (
+                    model.profile.as_str().to_owned(),
+                    model.name.clone(),
+                    model.download_bytes,
+                    model.vram_mib,
+                    model.card_gib,
+                    model.strength,
+                )
+            })
+            .collect();
+        assert_eq!(
+            rows,
+            [
+                (
+                    "4gb".to_owned(),
+                    "Qwen3.5-4B".to_owned(),
+                    2_740_937_888 + 672_423_616,
+                    4_301,
+                    4,
+                    ModelStrength::ToolUse
+                ),
+                (
+                    "8gb".to_owned(),
+                    "Qwen3.5-9B".to_owned(),
+                    5_680_522_464 + 918_166_080,
+                    6_861,
+                    8,
+                    ModelStrength::Balanced
+                ),
+                (
+                    "12gb".to_owned(),
+                    "Qwen3.5-9B".to_owned(),
+                    9_527_502_048 + 918_166_080,
+                    10_035,
+                    12,
+                    ModelStrength::Precision
+                ),
+                (
+                    "16gb".to_owned(),
+                    "Qwen3.8-27B".to_owned(),
+                    13_146_393_504 + 927_607_488,
+                    14_848,
+                    16,
+                    ModelStrength::LargeDense
+                ),
+                (
+                    "32gb".to_owned(),
+                    "Qwen4-35B-A3B".to_owned(),
+                    10_948_032 + 27_989_660_224 + 4_897_230_240 + 614_194_208,
+                    21_709,
+                    32,
+                    ModelStrength::MostCapable
+                ),
+            ]
+        );
+        // The GiB the research note gives, in tenths, is what the MiB holds.
+        for (model, tenths) in models.iter().zip([42, 67, 98, 145, 212]) {
+            assert_eq!(
+                (u64::from(model.vram_mib) * 10 + 512) / 1024,
+                tenths,
+                "{}",
+                model.profile
+            );
+        }
+        // The core judges the card; the catalogue itself accuses no model.
+        assert!(models.iter().all(|model| model.fits));
+    }
+
+    #[test]
+    fn a_tier_missing_from_the_manifest_is_left_out_of_the_model_step() {
+        let manifest = Manifest::from_toml("version = 1").unwrap();
+        assert_eq!(models(&manifest), Vec::new());
+    }
+
+    #[test]
+    fn a_brought_gguf_is_a_profile_read_where_it_is() {
+        let profile = custom_profile("/home/me/models/mon-modele.gguf");
+
+        assert_eq!(profile.name.as_str(), CUSTOM_PROFILE);
+        assert_eq!(profile.model, "mon-modele.gguf");
+        assert_eq!(
+            profile.model_path.as_deref(),
+            Some("/home/me/models/mon-modele.gguf")
+        );
+        assert!(profile.model_id.is_none() && profile.mmproj_id.is_none());
+        assert!(profile.local);
+    }
+
+    #[test]
+    fn the_brought_gguf_sits_beside_the_catalogue_and_can_be_the_active_one() {
+        let manifest = Manifest::bundled().unwrap();
+        let saved = SavedProfiles {
+            profiles: Vec::new(),
+            active: Some(ModelProfileId::new(CUSTOM_PROFILE)),
+        };
+
+        let seeded = or_catalogue(saved, &manifest, Some("/models/mine.gguf"));
+
+        assert_eq!(seeded.profiles.len(), TIERS.len() + 1);
+        assert_eq!(seeded.active, Some(ModelProfileId::new(CUSTOM_PROFILE)));
+        assert_eq!(
+            seeded.profiles.last().unwrap().model_path.as_deref(),
+            Some("/models/mine.gguf")
+        );
+        // A file of the user's own profiles keeps the catalogue out; the
+        // brought file still sits beside it.
+        let mine = SavedProfiles {
+            profiles: vec![size_profiles(&manifest).remove(0)],
+            active: None,
+        };
+        let with_custom = or_catalogue(mine.clone(), &manifest, Some("/models/mine.gguf"));
+        assert_eq!(with_custom.profiles.len(), 2);
+        assert_eq!(
+            with_custom.profiles.last().unwrap().name.as_str(),
+            CUSTOM_PROFILE
+        );
+        assert_eq!(with_custom.active, mine.active);
     }
 }

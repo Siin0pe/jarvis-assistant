@@ -46,6 +46,7 @@ fn the_paged_and_profile_answers_keep_the_huds_shape() {
             mmproj: None,
             model_id: None,
             mmproj_id: None,
+            model_path: None,
             ctx_size: 32_768,
             local: true,
         }],

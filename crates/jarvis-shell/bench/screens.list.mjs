@@ -73,7 +73,7 @@ export default [
   // is carried on « Langue et voix » and « Le micro », from `models.state`;
   // « Prêt » is taken at the end of the demo stream, its models installed.
   ...JOURNEY_STEPS.flatMap(([step, label]) => {
-    // The steps that carry their own content since JAR-264, JAR-267 and JAR-268.
+    // The steps that carry their own content since JAR-264, JAR-265, JAR-267 and JAR-268.
     const tickets =
       step === "welcome" || step === "machine"
         ? ["JAR-263", "JAR-264"]
@@ -81,7 +81,9 @@ export default [
           ? ["JAR-263", "JAR-267"]
           : step === "download"
             ? ["JAR-263", "JAR-268"]
-            : ["JAR-263"];
+            : step === "model"
+              ? ["JAR-263", "JAR-265"]
+              : ["JAR-263"];
     return [
       {
         name: `journey-${step}`,
@@ -179,6 +181,35 @@ export default [
       tickets: ["JAR-268"],
     },
   ]),
+  // « Le modèle » (JAR-265): the card's proposal, another recorded choice, a
+  // 4 GB card where every larger model says why it does not fit, a GGUF file
+  // brought at an earlier launch, and a file the core refuses.
+  ...[
+    { suffix: "model-chosen", more: { step: "model", chosen: "1" }, what: "un autre choix enregistré" },
+    { suffix: "model-small", more: { step: "model", card: "4" }, what: "une carte de 4 Go, les modèles trop gros" },
+    { suffix: "model-custom", more: { step: "model", custom: "1" }, what: "un modèle GGUF apporté" },
+    { suffix: "model-refused", more: { step: "model", gguf: "bad" }, what: "un fichier qui n'est pas un GGUF, refusé" },
+  ].flatMap(({ suffix, more, what }) => {
+    const address = new URLSearchParams(more).toString();
+    return [
+      {
+        name: `journey-${suffix}`,
+        title: `Accueil · Le modèle, ${what} (?demo=journey&${address})`,
+        demo: "journey",
+        query: more,
+        t: 1600,
+        tickets: ["JAR-265"],
+      },
+      {
+        name: `journey-light-${suffix}`,
+        title: `Accueil · Le modèle, ${what}, en thème clair (?demo=journey&${address}&theme=light)`,
+        demo: "journey",
+        query: { ...more, theme: "light" },
+        t: 1600,
+        tickets: ["JAR-265"],
+      },
+    ];
+  }),
   {
     // A trial GIF until the screens exist: the store's state while a whole
     // turn is replayed (the answer arrives word by word).

@@ -123,6 +123,13 @@ pub enum CommandError {
         /// Why, for the user.
         reason: String,
     },
+    /// `profile.add`: the file is not a GGUF model (its first bytes are not
+    /// `GGUF`). Nothing was recorded.
+    #[error("not a GGUF file: {path}")]
+    NotAGguf {
+        /// The file the user chose.
+        path: String,
+    },
     /// The voice cannot do it: not started, no voice for the language, or
     /// its models cannot be read (`voice.list`, `voice.test`).
     #[error("the voice cannot do it: {reason}")]
@@ -175,6 +182,7 @@ impl CommandError {
             Self::ShortcutsUnavailable => "shortcuts_unavailable",
             Self::AutostartFailed => "autostart_failed",
             Self::OnboardingRefused { .. } => "onboarding_refused",
+            Self::NotAGguf { .. } => "not_a_gguf",
             Self::VoiceUnavailable { .. } => "voice_unavailable",
             Self::ModelUnavailable => "model_unavailable",
             Self::Unavailable { .. } => "unavailable",
@@ -232,6 +240,9 @@ mod tests {
             CommandError::OnboardingRefused {
                 step: crate::OnboardingStep::Model,
                 reason: String::new(),
+            },
+            CommandError::NotAGguf {
+                path: String::new(),
             },
             CommandError::VoiceUnavailable {
                 reason: String::new(),

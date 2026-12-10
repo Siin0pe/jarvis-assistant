@@ -28,6 +28,7 @@ fn profile() -> ModelProfile {
         mmproj: Some("mmproj-Qwen3.8-27B.gguf".into()),
         model_id: None,
         mmproj_id: None,
+        model_path: None,
         ctx_size: 32_768,
         local: true,
     }

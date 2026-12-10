@@ -77,7 +77,7 @@ fn journey() -> (
     let bus = EventBus::new();
     let events = bus.subscribe();
     let store = Arc::new(MockSettingsStore::new(true));
-    let journey = Onboarding::new(bus, store, None, tiers());
+    let journey = Onboarding::new(bus, store, None, tiers(), Vec::new());
     (journey, events)
 }
 

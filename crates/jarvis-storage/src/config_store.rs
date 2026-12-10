@@ -82,6 +82,16 @@ impl ProfileStore for ConfigStore {
             );
         })
     }
+
+    fn save_custom_model(&self, path: &str) -> Result<(), StoreError> {
+        self.record(|document, _| {
+            edit::set_value(
+                document.as_table_mut(),
+                "customModel",
+                toml_edit::Value::from(path),
+            );
+        })
+    }
 }
 
 impl PluginStore for ConfigStore {
@@ -200,3 +210,6 @@ mod tests;
 
 #[cfg(test)]
 mod onboarding_tests;
+
+#[cfg(test)]
+mod custom_model_tests;

@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::ids::ModelProfileId;
+use crate::model::CatalogueModel;
 
 /// A step of the journey. The order is the core's: the HUD draws its rail
 /// from [`OnboardingState::steps`], never from a list of its own.
@@ -157,6 +158,14 @@ pub struct OnboardingState {
     /// What the core found of the machine (JAR-262); `None` until it has
     /// read it, which the start does before the model.
     pub machine: Option<MachineState>,
+    /// The language models the journey offers, from the catalogue
+    /// (JAR-265), with what the core judged of the card it found.
+    pub models: Vec<CatalogueModel>,
+    /// The active profile is written in `config.toml`: a choice of the
+    /// user's, never the default the first start seeded (JAR-265,
+    /// ADR-0072 point 2). The model step preselects the proposed profile
+    /// until this is true, and the recorded one after.
+    pub profile_chosen: bool,
 }
 
 /// What `config.toml` keeps of the journey, under the one key `onboarding`:

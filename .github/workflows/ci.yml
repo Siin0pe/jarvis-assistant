@@ -62,7 +62,7 @@ jobs:
       - name: Check unused workspace dependencies
         if: steps.changes.outputs.rust == 'true'
         # `cargo::unused_workspace_dependencies` only warns by default, and
-        # Rust 1.92 (the MSRV) does not know `[lints.cargo]`: it warns
+        # Rust 1.94 (the MSRV) does not know `[lints.cargo]`: it warns
         # "unused manifest key" in every crate. So the lint is not in
         # Cargo.toml; this step denies it for one `cargo fetch`, which reads
         # every manifest without compiling, then restores the manifest. The
@@ -202,11 +202,11 @@ jobs:
         id: changes
         uses: ./.github/actions/detect
 
-      - name: Install Rust 1.92
+      - name: Install Rust 1.94
         if: steps.changes.outputs.msrv == 'true'
         run: |
-          rustup toolchain install 1.92 --profile minimal
-          rustup run 1.92 rustc --version
+          rustup toolchain install 1.94 --profile minimal
+          rustup run 1.94 rustc --version
 
       - name: Cache Rust dependencies
         if: steps.changes.outputs.msrv == 'true'
@@ -220,7 +220,7 @@ jobs:
 
       - name: Check the MSRV
         if: steps.changes.outputs.msrv == 'true'
-        run: cargo +1.92 check --workspace --all-targets --all-features --locked
+        run: cargo +1.94 check --workspace --all-targets --all-features --locked
 
   supply-chain:
     name: Supply chain

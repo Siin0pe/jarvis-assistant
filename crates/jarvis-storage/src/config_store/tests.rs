@@ -12,6 +12,7 @@ fn profile(name: &str) -> ModelProfile {
         mmproj: None,
         model_id: None,
         mmproj_id: None,
+        model_path: None,
         ctx_size: 32_768,
         local: true,
     }
@@ -28,6 +29,7 @@ fn saved_config(path: &std::path::Path) -> Config {
         theme: Theme::default(),
         autostart_asked: false,
         onboarding: None,
+        custom_model: None,
         plugins: std::collections::BTreeMap::new(),
     };
     config.save(path).unwrap();

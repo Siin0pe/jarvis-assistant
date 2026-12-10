@@ -40,6 +40,12 @@ modelId?: string,
  */
 mmprojId?: string, 
 /**
+ * The GGUF file the user brought (JAR-265), as an absolute path on
+ * their disk: it is read where it is, never copied, and takes the place
+ * of `model` and `model_id`. `None` reads `model` as before.
+ */
+modelPath?: string, 
+/**
  * Context size, in tokens (32 768 for the standard profile).
  */
 ctxSize: number, 

@@ -3,16 +3,19 @@
   // steps the core sends, the current step's title and what it settles,
   // « Précédent », « Suivant » and « Terminer », and the discreet line of the
   // language model's download during the steps that follow the choice. It
-  // decides no rule: it sends `onboarding.go`, `profile.select` when the
-  // model step is left unchanged (ADR-0072 point 2) and, from the last step,
+  // decides no rule: it sends `onboarding.go`, `profile.select` for the
+  // model the step holds when the model step is left (the card's proposal
+  // until a choice is recorded, ADR-0072 point 2) and, from the last step,
   // `onboarding.finish`, then draws the `onboarding.state` that follows
   // (ADR-0005). The steps' own controls come with their tickets: the
-  // microphone step's with JAR-267, the download's with JAR-268
-  // (`steps/DownloadStep.svelte`), the others' with JAR-264 to JAR-266 and
+  // model step's with JAR-265 (`steps/ModelStep.svelte`), the microphone
+  // step's with JAR-267, the download's with JAR-268
+  // (`steps/DownloadStep.svelte`), the others' with JAR-264, JAR-266 and
   // JAR-269.
   import { send as coreSend, type Send } from "../bridge/send";
   import type { Command } from "../protocol/Command";
   import type { ModelInstall } from "../protocol/ModelInstall";
+  import type { ModelProfileId } from "../protocol/ModelProfileId";
   import type { OnboardingState } from "../protocol/OnboardingState";
   import type { OnboardingStep } from "../protocol/OnboardingStep";
   import type { WakeSource } from "../protocol/WakeSource";
@@ -24,7 +27,10 @@
   import Machine from "./journey/Machine.svelte";
   import Welcome from "./journey/Welcome.svelte";
   import DownloadStep from "./steps/DownloadStep.svelte";
+  import { initialModelChoice } from "./model-step";
+  import { type PickFile } from "./pick";
   import MicrophoneStep from "./steps/MicrophoneStep.svelte";
+  import ModelStep from "./steps/ModelStep.svelte";
 
   let {
     journey,
@@ -34,6 +40,7 @@
     woke = null,
     waitMs,
     send = coreSend,
+    pick = undefined,
     reducedMotion = false,
   }: {
     /** Where the journey stands, as the core last published it. */
@@ -41,9 +48,9 @@
     /** The models' installation (`models.state`), for the download line. */
     install?: ModelInstall | null;
     /**
-     * The profile the core has active (`status.profile`); leaving the model
-     * step unchanged writes it, so a default is never taken for a choice
-     * (ADR-0072 point 2). `null` when the caller has no core, as a test.
+     * The profile the core has active (`status.profile`), when the card was
+     * not read: the step then preselects it. `null` when the caller has no
+     * core, as a test.
      */
     profile?: string | null;
     /** The microphone level, 0 to 100 (`voice.level`), for the microphone step. */
@@ -54,6 +61,8 @@
     waitMs?: number;
     /** Sends the frame's commands. */
     send?: Send;
+    /** The model step's file picker; the demo and the tests give a fake. */
+    pick?: PickFile;
     /** The core's `reducedMotion` setting; the system's is read too. */
     reducedMotion?: boolean;
   } = $props();
@@ -78,6 +87,8 @@
   let pending = $state<OnboardingStep | "finish" | null>(null);
   /** Why the last move did not work, for the user. */
   let problem = $state<string | null>(null);
+  /** The model the user picked in the model step, before it is sent. */
+  let modelChoice = $state<ModelProfileId | null>(null);
   /** The microphone step heard one « Jarvis » (JAR-267). */
   let heard = $state(false);
   /** The microphone step may be passed until it heard a « Jarvis » (JAR-267). */
@@ -126,10 +137,14 @@
     problem = null;
     try {
       let refusal: string | null = null;
-      // Leaving the model step unchanged writes the preselected profile: a
-      // default is never taken for a choice (ADR-0072 point 2).
-      if (journey.step === "model" && profile !== null && profile !== "") {
-        refusal = await submit({ type: "profile.select", profile }, journey.step);
+      // Leaving the model step writes the choice: the one the user picked,
+      // or the profile the core's card proposes (ADR-0072 point 2), never
+      // the first start's seeded default.
+      if (journey.step === "model") {
+        const chosen = modelChoice ?? initialModelChoice(journey, profile);
+        if (chosen !== null && chosen !== "") {
+          refusal = await submit({ type: "profile.select", profile: chosen }, journey.step);
+        }
       }
       if (refusal === null) {
         refusal = await submit({ type: "onboarding.go", step: target }, target);
@@ -213,6 +228,14 @@
       <Welcome />
     {:else if journey.step === "machine"}
       <Machine machine={journey.machine} />
+    {:else if journey.step === "model"}
+      <ModelStep
+        {journey}
+        choice={modelChoice}
+        onchoose={(profile) => (modelChoice = profile)}
+        {send}
+        {pick}
+      />
     {:else if journey.step === "microphone"}
       <MicrophoneStep {send} {level} {woke} {reducedMotion} {waitMs} bind:heard />
     {:else if journey.step === "download"}
@@ -379,10 +402,11 @@
   .content {
     display: flex;
     flex-direction: column;
-    justify-content: center;
+    justify-content: safe center;
     max-width: 760px;
     padding: var(--space-72);
     box-sizing: border-box;
+    overflow-y: auto;
   }
 
   h1 {

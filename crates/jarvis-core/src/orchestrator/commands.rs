@@ -69,6 +69,16 @@ impl Orchestrator {
                     }
                 }
             }
+            // A GGUF file the user brought (JAR-265): checked and recorded,
+            // not chosen; `profile.select` chooses it. Adding one ends no
+            // turn: the model in use does not change.
+            Command::ProfileAdd { path } => match self.profiles.add(&path).await {
+                Ok(_) => CommandOutcome::Profiles {
+                    profiles: self.profiles.all(),
+                    active: self.profiles.active().name,
+                },
+                Err(error) => CommandOutcome::Rejected { error },
+            },
             // The shortcuts' and the HUD's (JAR-108): a pause keeps the
             // session, which the next wake resumes (EF-26); a stop closes it
             // (EF-27).

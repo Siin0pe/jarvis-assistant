@@ -38,7 +38,7 @@ const STEPS: OnboardingStep[] = [
 ];
 
 function journey(step: OnboardingStep, open: boolean): OnboardingState {
-  return { steps: STEPS, step, open, relaunched: false, machine: null };
+  return { steps: STEPS, step, open, relaunched: false, machine: null, models: [], profileChosen: false };
 }
 
 function item(part: ModelPart, status: ModelItemStatus, done = 0, total = 100): ModelItem {
@@ -127,6 +127,36 @@ describe("MainWindow outside the demo", () => {
     flushSync();
     expect(find(root, "h1").textContent).toBe("Le modèle");
     expect(root.querySelector('nav[aria-label="Étapes de l\'accueil"]')).not.toBeNull();
+  });
+
+  it("mounts the model step's catalogue in the main window", () => {
+    const store = new HudStore({ now: () => 0 });
+    const root = render(MainWindow, { store, send: refuse, windows });
+    store.receive({
+      seq: 1,
+      tsMs: 0,
+      turnId: null,
+      event: {
+        type: "onboarding.state",
+        state: {
+          ...journey("model", true),
+          models: [
+            {
+              profile: "16gb",
+              name: "Qwen3.8-27B",
+              downloadBytes: 14_074_000_992,
+              vramMib: 14_848,
+              cardGib: 16,
+              strength: "largeDense",
+              fits: true,
+            },
+          ],
+        },
+      },
+    });
+    flushSync();
+    expect(root.textContent).toContain("Qwen3.8-27B");
+    expect(root.textContent).toContain("14,1 Go"); // Téléchargement
   });
 
   it("opens the journey from the core's first snapshot", () => {

@@ -1,0 +1,126 @@
+// The « Le modèle » step's view logic (JAR-265, ADR-0072): the catalogue as
+// a list, the model the card proposes, the profile recorded, and the GGUF
+// file the user brings. Pure: the step only renders these (ADR-0005).
+
+import type { CatalogueModel } from "../protocol/CatalogueModel";
+import type { CommandError } from "../protocol/CommandError";
+import type { ModelProfile } from "../protocol/ModelProfile";
+import type { ModelProfileId } from "../protocol/ModelProfileId";
+import type { OnboardingState } from "../protocol/OnboardingState";
+import { texts } from "../texts";
+import { volumeText } from "./onboarding";
+
+/** One row of the model list. */
+export interface ModelRow {
+  /** The value `profile.select` takes. */
+  profile: ModelProfileId;
+  /** « Qwen3.5-9B », or the file's name for a brought model. */
+  name: string;
+  /** « 11,6 Go », `null` for a file already on the disk. */
+  download: string | null;
+  /** « 6,7 Go », `null` when the core knows no memory for it. */
+  vram: string | null;
+  /** What the model does best; `null` for a brought model. */
+  strength: string | null;
+  /** Why it cannot be chosen, `null` when it can. */
+  reason: string | null;
+  /** The card's proposed tier. */
+  proposed: boolean;
+  /** The user's own GGUF file. */
+  custom: boolean;
+}
+
+const gigabytes = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
+
+/** « 14,5 Go »: a video memory in MiB, as the research note writes it. */
+export function vramText(mib: number): string {
+  return `${gigabytes.format(mib / 1024)} ${texts.telemetry.units.gigabytes}`;
+}
+
+/** The tier the card proposes, `null` before the core read the card. */
+export function proposedProfile(journey: OnboardingState): ModelProfileId | null {
+  return journey.machine?.proposedProfile ?? null;
+}
+
+/**
+ * The profile the step preselects, as ADR-0072 point 2 asks: the choice
+ * recorded in `config.toml` once there is one, the card's proposed tier
+ * before (the first start's seeded profile is not a choice). Falls back to
+ * the active profile when the card was not read, and to the first model of
+ * a catalogue that has no proposal.
+ */
+export function initialModelChoice(
+  journey: OnboardingState,
+  active: ModelProfileId | null,
+): ModelProfileId | null {
+  if (journey.profileChosen && active !== null && active !== "") return active;
+  return proposedProfile(journey) ?? active ?? journey.models[0]?.profile ?? null;
+}
+
+/** The file's name alone, for a path a picker gave on either system. */
+export function fileName(path: string): string {
+  const name = path.split(/[\\/]/).pop() ?? path;
+  return name === "" ? path : name;
+}
+
+/** The row of a model of the catalogue, as the core judged it. */
+export function catalogueRow(model: CatalogueModel, proposed: ModelProfileId | null): ModelRow {
+  return {
+    profile: model.profile,
+    name: model.name,
+    download: volumeText(model.downloadBytes),
+    vram: vramText(model.vramMib),
+    strength: texts.journey.modelStep.strengths[model.strength],
+    reason: model.fits ? null : texts.journey.modelStep.tooBig(model.cardGib),
+    proposed: model.profile === proposed,
+    custom: false,
+  };
+}
+
+/** The row of a GGUF file the user brought (`profile.add`, JAR-265). */
+export function customRow(profile: ModelProfile): ModelRow {
+  return {
+    profile: profile.name,
+    name: profile.modelPath === undefined ? profile.model : fileName(profile.modelPath),
+    download: null,
+    vram: null,
+    strength: null,
+    reason: null,
+    proposed: false,
+    custom: true,
+  };
+}
+
+/** The brought models `profiles` holds, in the manager's order. */
+export function customProfiles(profiles: readonly ModelProfile[]): ModelProfile[] {
+  return profiles.filter((profile) => profile.modelPath !== undefined);
+}
+
+/** The rows of the step: the catalogue, then the user's own file. */
+export function modelRows(
+  journey: OnboardingState,
+  profiles: readonly ModelProfile[],
+): ModelRow[] {
+  const proposed = proposedProfile(journey);
+  const listed: ModelRow[] = journey.models.map((model) => catalogueRow(model, proposed));
+  const known = new Set(listed.map((row) => row.profile));
+  for (const profile of customProfiles(profiles)) {
+    if (!known.has(profile.name)) listed.push(customRow(profile));
+  }
+  return listed;
+}
+
+/**
+ * Why `profile.add` (or `profile.list`) did not work, for the user. A path
+ * the core refused as a GGUF names the file alone, never the folder.
+ */
+export function addRefusal(error: CommandError): string {
+  switch (error.code) {
+    case "not_a_gguf":
+      return texts.journey.modelStep.notGguf(fileName(error.path));
+    case "invalid_argument":
+      return texts.journey.modelStep.unreadable;
+    default:
+      return texts.journey.modelStep.refused;
+  }
+}

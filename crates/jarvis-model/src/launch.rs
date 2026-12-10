@@ -28,6 +28,9 @@ pub enum ProfileError {
     /// A model file is not a plain file name inside the models folder.
     #[error("model file name {0:?} must be a plain file name")]
     BadFileName(String),
+    /// The GGUF path the user brought is not an absolute path.
+    #[error("model path {0:?} must be an absolute path")]
+    BadModelPath(String),
     /// A `models.lock` id is not a plain folder name.
     #[error("model id {0:?} must be a plain folder name")]
     BadModelId(String),
@@ -80,7 +83,8 @@ impl LaunchSpec {
     ///
     /// A [`ProfileError`] when the profile is not local, its base URL is not
     /// `http://127.0.0.1:<port>`, a model file name is not a plain file name
-    /// or is missing from `models_dir`, or the context size is zero.
+    /// or is missing from `models_dir`, the GGUF path the user brought is not
+    /// absolute or is missing, or the context size is zero.
     pub fn new(
         profile: &ModelProfile,
         program: &Path,
@@ -94,19 +98,32 @@ impl LaunchSpec {
             return Err(ProfileError::ZeroContext);
         }
         let port = local_port(&profile.base_url)?;
-        // The installer writes a model to `<models>/<id>/` (ADR-0047); a
-        // profile with no id reads `<models>/`, where a file is put by hand.
-        let language_folder = folder(models_dir, profile.model_id.as_deref())?;
-        let vision_folder = match profile.mmproj_id.as_deref() {
-            Some(id) => folder(models_dir, Some(id))?,
-            None => language_folder.clone(),
+        // A GGUF file the user brought is read where it is, by its absolute
+        // path (JAR-265); a profile of the catalogue reads its files in
+        // `<models>/<id>/` (ADR-0047), or `<models>/` for a hand-placed one.
+        let (model, mmproj) = if let Some(path) = profile.model_path.as_deref() {
+            let file = Path::new(path);
+            if !file.is_absolute() {
+                return Err(ProfileError::BadModelPath(path.to_owned()));
+            }
+            if !file.is_file() {
+                return Err(ProfileError::MissingFile(file.to_owned()));
+            }
+            (file.to_owned(), None)
+        } else {
+            let language_folder = folder(models_dir, profile.model_id.as_deref())?;
+            let vision_folder = match profile.mmproj_id.as_deref() {
+                Some(id) => folder(models_dir, Some(id))?,
+                None => language_folder.clone(),
+            };
+            let model = model_file(&language_folder, &profile.model)?;
+            let mmproj = profile
+                .mmproj
+                .as_deref()
+                .map(|name| model_file(&vision_folder, name))
+                .transpose()?;
+            (model, mmproj)
         };
-        let model = model_file(&language_folder, &profile.model)?;
-        let mmproj = profile
-            .mmproj
-            .as_deref()
-            .map(|name| model_file(&vision_folder, name))
-            .transpose()?;
 
         let mut args: Vec<OsString> = vec![
             "--host".into(),
