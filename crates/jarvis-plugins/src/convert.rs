@@ -143,7 +143,10 @@ mod tests {
 
     #[test]
     fn arguments_that_are_not_an_object_are_refused() {
-        assert!(call_params(&TurnId::new("t"), &call(json!(["a"]))).is_err());
+        assert_eq!(
+            call_params(&TurnId::new("t"), &call(json!(["a"]))).unwrap_err(),
+            "the arguments must be a JSON object"
+        );
         let none = call_params(&TurnId::new("t"), &call(Value::Null)).unwrap();
         assert!(none.arguments.is_none());
     }

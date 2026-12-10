@@ -75,7 +75,10 @@ mod tests {
     #[test]
     fn a_name_is_never_a_path() {
         for refused in ["", ".", "..", ".. ", "a.", "a ", "a/b", "a\\b", "a\0b"] {
-            assert!(name(refused).is_err(), "{refused:?}");
+            assert!(
+                matches!(name(refused), Err(FilesError::NotAName(_))),
+                "{refused:?}"
+            );
         }
         assert_eq!(name(".env").ok(), Some(".env"));
     }
@@ -84,8 +87,14 @@ mod tests {
     fn a_relative_or_upward_path_is_refused() {
         let dir = tempfile::tempdir().expect("a folder");
         let upward = dir.path().join("..").join("x");
-        assert!(absolute("notes.txt").is_err());
-        assert!(absolute(&upward.to_string_lossy()).is_err());
+        assert!(matches!(
+            absolute("notes.txt"),
+            Err(FilesError::NotAbsolute(_))
+        ));
+        assert!(matches!(
+            absolute(&upward.to_string_lossy()),
+            Err(FilesError::NotAbsolute(_))
+        ));
         assert!(absolute(&dir.path().to_string_lossy()).is_ok());
     }
 
