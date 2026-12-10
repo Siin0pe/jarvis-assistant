@@ -24,6 +24,7 @@ use std::time::{Duration, Instant};
 
 use jarvis_protocol::{Lang, TurnId, VoiceEvent};
 
+use super::config::READ_EVERY;
 use crate::answer::JarvisVoice;
 use crate::echo::{EchoFilter, Heard};
 use crate::speech::{SpeechDetector, SpeechEvent};
@@ -111,11 +112,7 @@ impl Hearing {
         // detector's start delay after its speech, and drops one without
         // text `silence_without_text` after it; the detector itself reports
         // the end `detector_silence` late. One more frame, and it is over.
-        let longest = settings
-            .silence_without_text
-            .max(settings.end_silence + settings.detector_start)
-            + settings.detector_silence
-            + Duration::from_millis(32);
+        let longest = quiet_limit(settings);
         Ok(Self {
             endpointer,
             filter,
@@ -435,6 +432,19 @@ impl Hearing {
         tracing::debug!("the user speaks over Jarvis");
         out.push(VoiceEvent::BargeIn);
     }
+}
+
+/// How long after the last speech the endpointer has ended or dropped the
+/// utterance: the longer of its two silences, the detector's own delay, and
+/// one more frame. Derived from the same numbers the endpointer validates;
+/// saturating so a duration past what a `usize` counts stays a value rather
+/// than a panic (the endpointer has already refused those settings).
+fn quiet_limit(settings: &EndpointSettings) -> Duration {
+    settings
+        .silence_without_text
+        .max(settings.end_silence.saturating_add(settings.detector_start))
+        .saturating_add(settings.detector_silence)
+        .saturating_add(READ_EVERY)
 }
 
 /// The speech the wake word fired in at `at`, from its start to the end of a

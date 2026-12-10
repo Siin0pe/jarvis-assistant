@@ -28,6 +28,7 @@ use crate::priority::{SystemPriority, ThreadPriority, raise_voice_thread};
 
 #[cfg(test)]
 mod fake;
+mod files;
 mod pocket;
 mod ports;
 mod sherpa;

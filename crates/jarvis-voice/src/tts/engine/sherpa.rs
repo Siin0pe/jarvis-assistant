@@ -10,6 +10,7 @@ use sherpa_onnx::{
     OfflineTtsVitsModelConfig,
 };
 
+use super::files::{folder_error, utf8};
 use super::ports::{VoiceLoader, VoiceModel};
 use crate::tts::ports::{Speech, TtsError};
 use crate::tts::voices::{CatalogVoice, VoiceSetupError};
@@ -110,26 +111,6 @@ fn only_onnx(dir: &Path) -> Result<PathBuf, VoiceSetupError> {
         Ok([path]) => Ok(path),
         Err(_) => Err(VoiceSetupError::OnnxFile(dir.to_path_buf())),
     }
-}
-
-/// Why `dir` cannot be listed: missing, or another reason the error keeps.
-pub(super) fn folder_error(dir: &Path, err: &std::io::Error) -> VoiceSetupError {
-    if err.kind() == std::io::ErrorKind::NotFound {
-        VoiceSetupError::MissingFile(dir.to_path_buf())
-    } else {
-        VoiceSetupError::ReadFolder {
-            path: dir.to_path_buf(),
-            reason: err.to_string(),
-        }
-    }
-}
-
-/// `path` as the UTF-8 string sherpa-onnx's C API takes, and Pocket TTS's
-/// model code.
-pub(super) fn utf8(path: &Path) -> Result<String, VoiceSetupError> {
-    path.to_str()
-        .map(str::to_owned)
-        .ok_or_else(|| VoiceSetupError::Path(path.to_path_buf()))
 }
 
 struct SherpaVoice {
