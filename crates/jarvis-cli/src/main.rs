@@ -148,7 +148,11 @@ mod tests {
             "DEBUG",
             "off",
             "jarvis_core=debug",
+            "jarvis_core=",
             "warn,jarvis_model=trace",
+            "[turn]=debug",
+            "[turn{turn_id}]=trace",
+            "jarvis_core[turn]=debug",
         ] {
             assert!(filter(directives).is_ok(), "{directives:?} was refused");
         }
