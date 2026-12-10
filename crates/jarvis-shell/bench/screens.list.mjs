@@ -79,7 +79,7 @@ export default [
       demo: "journey",
       query: { step },
       t: step === "ready" ? 5000 : 1600,
-      tickets: step === "microphone" ? ["JAR-263", "JAR-267"] : ["JAR-263"],
+      tickets: step === "microphone" ? ["JAR-263", "JAR-267"] : step === "download" ? ["JAR-263", "JAR-268"] : ["JAR-263"],
     },
     {
       name: `journey-light-${step}`,
@@ -87,7 +87,7 @@ export default [
       demo: "journey",
       query: { step, theme: "light" },
       t: step === "ready" ? 5000 : 1600,
-      tickets: step === "microphone" ? ["JAR-263", "JAR-267"] : ["JAR-263"],
+      tickets: step === "microphone" ? ["JAR-263", "JAR-267"] : step === "download" ? ["JAR-263", "JAR-268"] : ["JAR-263"],
     },
   ]),
   // The microphone step's own states (JAR-267), in both themes: the system
@@ -116,6 +116,32 @@ export default [
       query: { step: "microphone", mic, theme: "light" },
       t: 1600,
       tickets: ["JAR-267"],
+    },
+  ]),
+  // The download step's own states (JAR-268), in both themes: reading the
+  // models, a pause at the byte kept, a failed model with its own
+  // « Réessayer », and the end where the frame's « Suivant » opens.
+  ...[
+    ["checking", 0, "avant le premier octet"],
+    ["paused", 2200, "en pause, au même octet"],
+    ["failed", 3000, "un modèle en échec, « Réessayer »"],
+    ["ready", 5000, "tout est installé"],
+  ].flatMap(([state, t, label]) => [
+    {
+      name: `journey-download-${state}`,
+      title: `Accueil · Le téléchargement : ${label} (?demo=journey&step=download)`,
+      demo: "journey",
+      query: { step: "download" },
+      t,
+      tickets: ["JAR-268"],
+    },
+    {
+      name: `journey-light-download-${state}`,
+      title: `Accueil · Le téléchargement, en thème clair : ${label} (?demo=journey&step=download&theme=light)`,
+      demo: "journey",
+      query: { step: "download", theme: "light" },
+      t,
+      tickets: ["JAR-268"],
     },
   ]),
   {

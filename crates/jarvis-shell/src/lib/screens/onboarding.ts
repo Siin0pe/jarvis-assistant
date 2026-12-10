@@ -17,6 +17,10 @@ export interface InstallRow {
   state: BadgeState;
   /** Why it failed, when `state` is `error`. */
   reason: string | null;
+  /** Bytes on disk of the part's models, those an earlier run kept included. */
+  doneBytes: number;
+  /** The part's whole size. */
+  totalBytes: number;
 }
 
 /** The mockup's order: the language model, its vision part, listening, voices. */
@@ -48,18 +52,20 @@ export function installRows(install: ModelInstall | null): InstallRow[] {
  * first), then every model ready, then one downloading, else waiting.
  */
 function groupRow(key: string, label: string, items: ModelItem[]): InstallRow {
+  const doneBytes = items.reduce((sum, item) => sum + item.doneBytes, 0);
+  const totalBytes = items.reduce((sum, item) => sum + item.totalBytes, 0);
   for (const item of items) {
     if (item.status.state === "failed") {
-      return { key, label, state: "error", reason: item.status.reason };
+      return { key, label, state: "error", reason: item.status.reason, doneBytes, totalBytes };
     }
   }
   if (items.every((item) => item.status.state === "ready")) {
-    return { key, label, state: "ready", reason: null };
+    return { key, label, state: "ready", reason: null, doneBytes, totalBytes };
   }
   if (items.some((item) => item.status.state === "downloading")) {
-    return { key, label, state: "working", reason: null };
+    return { key, label, state: "working", reason: null, doneBytes, totalBytes };
   }
-  return { key, label, state: "waiting", reason: null };
+  return { key, label, state: "waiting", reason: null, doneBytes, totalBytes };
 }
 
 function partLabel(part: ModelPart): string {
@@ -84,6 +90,16 @@ const gigabytes = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 /** « 8,1 Go »: a number of bytes as the mockup writes a size. */
 export function volumeText(bytes: number): string {
   return `${gigabytes.format(bytes / 1_000_000_000)} ${texts.telemetry.units.gigabytes}`;
+}
+
+/**
+ * A row's bytes: « 7,4 Go sur 11,6 Go » while some are still to get, its
+ * size alone once every model of the part is installed (JAR-268).
+ */
+export function rowSize(row: InstallRow): string {
+  return row.doneBytes >= row.totalBytes
+    ? volumeText(row.totalBytes)
+    : texts.onboarding.size(volumeText(row.doneBytes), volumeText(row.totalBytes));
 }
 
 /**

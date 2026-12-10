@@ -269,6 +269,27 @@ describe("the journey's frame", () => {
     expect(button(ready, "Suivant").disabled).toBe(false);
   });
 
+  it("draws the download step inside the frame, with its pause and a failed model's retry", async () => {
+    const { sent, send } = sink();
+    const root = render(Journey, {
+      journey: journey("download"),
+      install: install("failed", [
+        item("language", { state: "failed", reason: "no byte received for 60 s" }, 7_400_000_000, 11_600_000_000),
+        item("listening", { state: "ready" }, 10, 10),
+      ]),
+      send,
+    });
+
+    expect(find(root, "h1").textContent).toBe("Le téléchargement");
+    expect(root.textContent).toContain("7,4 Go sur 11,6 Go");
+    expect(find(root, '[role="alert"]').textContent).toContain("no byte received for 60 s");
+    expect(button(root, "Suivant").disabled).toBe(true);
+
+    button(root, "Réessayer").click();
+    await settled();
+    expect(sent).toEqual([{ type: "models.download" }]);
+  });
+
   it("has nothing after the last step, nor before the first", () => {
     const first = render(Journey, { journey: journey("welcome") });
     expect(button(first, "Précédent").disabled).toBe(true);
@@ -367,9 +388,12 @@ describe("the journey's frame", () => {
     const microphone = render(Journey, { journey: journey("microphone"), install: downloading() });
     expect(microphone.querySelector('[role="progressbar"]')).not.toBeNull();
 
-    // Before the choice, and on the download step's own screen, no line.
+    // Before the choice, and on the download step, no line in the rail: the
+    // step's own progress bar is its content, not the discreet line.
     expect(render(Journey, { journey: journey("welcome"), install: downloading() }).querySelector('[role="progressbar"]')).toBeNull();
-    expect(render(Journey, { journey: journey("download"), install: downloading() }).querySelector('[role="progressbar"]')).toBeNull();
+    const download = render(Journey, { journey: journey("download"), install: downloading() });
+    expect(download.querySelector('.rail [role="progressbar"]')).toBeNull();
+    expect(download.querySelector('.content [role="progressbar"]')).not.toBeNull();
 
     const ready = render(Journey, {
       journey: journey("voice"),

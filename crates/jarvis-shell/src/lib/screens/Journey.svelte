@@ -7,8 +7,9 @@
   // model step is left unchanged (ADR-0072 point 2) and, from the last step,
   // `onboarding.finish`, then draws the `onboarding.state` that follows
   // (ADR-0005). The steps' own controls come with their tickets: the
-  // microphone step's with JAR-267 (`steps/MicrophoneStep.svelte`), the
-  // others' with JAR-264 to JAR-266, JAR-268 and JAR-269.
+  // microphone step's with JAR-267, the download's with JAR-268
+  // (`steps/DownloadStep.svelte`), the others' with JAR-264 to JAR-266 and
+  // JAR-269.
   import { send as coreSend, type Send } from "../bridge/send";
   import type { Command } from "../protocol/Command";
   import type { ModelInstall } from "../protocol/ModelInstall";
@@ -20,6 +21,7 @@
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import { downloadFigure, languageDownload, mayFinish, mayGoNext, nextStep, previousStep, stepPosition } from "./journey";
+  import DownloadStep from "./steps/DownloadStep.svelte";
   import MicrophoneStep from "./steps/MicrophoneStep.svelte";
 
   let {
@@ -207,6 +209,8 @@
     <p class="lead">{texts.journey.leads[journey.step]}</p>
     {#if journey.step === "microphone"}
       <MicrophoneStep {send} {level} {woke} {reducedMotion} {waitMs} bind:heard />
+    {:else if journey.step === "download"}
+      <DownloadStep {install} {send} {reducedMotion} />
     {/if}
   </section>
 
