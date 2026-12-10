@@ -40,8 +40,9 @@ pub mod permissions;
 pub mod plugins;
 pub mod secrets;
 pub mod skills;
+mod toml_file;
 
-pub use config::{Config, load_permissions};
+pub use config::Config;
 pub use config_store::ConfigStore;
 pub use database::Database;
 pub use error::{Result, StorageError, TomlErrorKind, TomlPlace};
@@ -49,6 +50,6 @@ pub use history_store::HistoryStore;
 pub use logs::{LOG_FILES_KEPT, LogFiles, LogGuard};
 pub use memory_store::MemoryBank;
 pub use paths::{DATA_DIR_ENV, DataDir};
-pub use permissions::ConfigPermissions;
+pub use permissions::{ConfigPermissions, load_permissions};
 pub use plugins::{PluginFolder, Plugins, RefusedFolder};
 pub use secrets::{SERVICE, Secrets};

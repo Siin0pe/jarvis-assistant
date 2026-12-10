@@ -1,25 +1,23 @@
-//! TOML files: `config.toml` and `permissions.toml` (spec §6.6).
+//! `config.toml` (spec §6.6): the settings, the model profiles, the theme,
+//! the onboarding journey and the plugins' choices.
 //!
-//! Each file is parsed into its protocol type, so an unknown or mistyped key
-//! is refused. Writes go through a temporary file and a rename, so a crash
-//! never leaves a half-written file.
+//! The file is parsed into its protocol type, so an unknown or mistyped key
+//! is refused. `permissions.toml` is [`permissions`](crate::permissions)'s.
+//! Writes go through `toml_file`: a temporary file with a unique name,
+//! `sync_all`, then a rename, so a crash never leaves a half-written file.
 
 use std::collections::BTreeMap;
-use std::fs;
-use std::io::{self, Write};
 use std::path::Path;
 
-use tempfile::NamedTempFile;
-
 use jarvis_protocol::{
-    CoreSettings, ModelProfile, ModelProfileId, OnboardingProgress, PermissionSettings, PluginId,
-    SavedProfiles, Theme,
+    CoreSettings, ModelProfile, ModelProfileId, OnboardingProgress, PluginId, SavedProfiles, Theme,
 };
 use serde::de::DeserializeOwned;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::error::{Result, StorageError};
+use crate::toml_file;
 
 pub(crate) mod edit;
 
@@ -70,7 +68,7 @@ impl Config {
     /// [`StorageError::Io`] when the file cannot be read, and
     /// [`StorageError::TomlRead`] when it does not match [`Config`].
     pub fn load(path: &Path) -> Result<Self> {
-        Ok(read_toml(path)?.unwrap_or_default())
+        Ok(toml_file::read(path)?.unwrap_or_default())
     }
 
     /// The settings, and the model profiles with the active one for the
@@ -123,89 +121,12 @@ fn overlay(defaults: &mut toml::Table, saved: toml::Table) {
     }
 }
 
-/// Reads `permissions.toml`; `None` when the file does not exist yet, so the
-/// permission gate applies its defaults (JAR-8).
-///
-/// # Errors
-///
-/// [`StorageError::Io`] when the file cannot be read, and
-/// [`StorageError::TomlRead`] when it does not match [`PermissionSettings`].
-pub fn load_permissions(path: &Path) -> Result<Option<PermissionSettings>> {
-    read_text(path)?
-        .map(|text| parse_permissions(path, &text))
-        .transpose()
-}
-
-/// Parses `text`, the content of `permissions.toml` at `path`. A file saved
-/// before JAR-122 has no `forbiddenFolders`: it reads as empty. Any other
-/// missing key, or an unknown one, is still an error (`PermissionSettings`
-/// requires every field on the wire).
-pub(crate) fn parse_permissions(path: &Path, text: &str) -> Result<PermissionSettings> {
-    let mut table: toml::Table = parse_toml(path, text)?;
-    table
-        .entry("forbiddenFolders")
-        .or_insert_with(|| toml::Value::Array(Vec::new()));
-    table
-        .try_into()
-        .map_err(|source| StorageError::toml_read(path, text, source))
-}
-
-fn read_toml<T: DeserializeOwned>(path: &Path) -> Result<Option<T>> {
-    read_text(path)?
-        .map(|text| parse_toml(path, &text))
-        .transpose()
-}
-
-/// Parses `text`, the content of `path`.
-pub(crate) fn parse_toml<T: DeserializeOwned>(path: &Path, text: &str) -> Result<T> {
-    toml::from_str(text).map_err(|source| StorageError::toml_read(path, text, source))
-}
-
-/// The text of `path`; `None` when the file does not exist.
-pub(crate) fn read_text(path: &Path) -> Result<Option<String>> {
-    match fs::read_to_string(path) {
-        Ok(text) => Ok(Some(text)),
-        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(source) => Err(StorageError::io(path, source)),
-    }
-}
-
-/// Replaces `path` with `text`, atomically (see [`write_atomic`]).
-pub(crate) fn write_text(path: &Path, text: &str) -> Result<()> {
-    write_atomic(path, text.as_bytes()).map_err(|source| StorageError::io(path, source))
-}
-
 fn write_toml<T: Serialize>(path: &Path, value: &T) -> Result<()> {
     let text = toml::to_string_pretty(value).map_err(|source| StorageError::TomlWrite {
         path: path.to_path_buf(),
         source,
     })?;
-    write_text(path, &text)
-}
-
-/// Replaces `path` with `bytes`, atomically.
-///
-/// The bytes go to a temporary file with a unique name next to `path` (a
-/// rename stays on one volume), flushed to the disk with `sync_all` so the
-/// rename never exposes an empty or truncated file after a power loss, then
-/// renamed over `path` (`persist`: `MoveFileExW` with
-/// `MOVEFILE_REPLACE_EXISTING` on Windows). A temporary file that is not
-/// persisted is deleted.
-///
-/// No test covers the power loss: it cannot be simulated in a unit test,
-/// and the tools that test crash safety only run on Linux. The rename
-/// itself is not written through, so a power loss right after a save can
-/// bring back the previous file, complete.
-fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let folder = match path.parent() {
-        Some(folder) if !folder.as_os_str().is_empty() => folder,
-        _ => Path::new("."),
-    };
-    let mut file = NamedTempFile::new_in(folder)?;
-    file.write_all(bytes)?;
-    file.as_file().sync_all()?;
-    file.persist(path).map_err(|err| err.error)?;
-    Ok(())
+    toml_file::write_text(path, &text)
 }
 
 #[cfg(test)]

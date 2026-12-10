@@ -100,15 +100,7 @@ mod tests {
     use serde_json::Value;
 
     use super::*;
-
-    /// The lines of a file, each parsed as JSON.
-    fn lines(path: &Path) -> Vec<Value> {
-        fs::read_to_string(path)
-            .unwrap()
-            .lines()
-            .map(|line| serde_json::from_str(line).unwrap_or_else(|err| panic!("{err}: {line:?}")))
-            .collect()
-    }
+    use crate::logs::test_support::lines;
 
     /// A program that keeps a rotated file open for a moment, as an
     /// antivirus scanning it does, makes a rename fail now and then: every

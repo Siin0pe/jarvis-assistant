@@ -2,6 +2,9 @@
 //! never go to disk or to the logs. The store is the Windows Credential
 //! Manager, the Linux Secret Service or the macOS Keychain (ADR-0014).
 
+pub(crate) mod error;
+pub use self::error::SecretError;
+
 use std::fmt;
 use std::sync::Arc;
 
@@ -14,7 +17,7 @@ use dbus_secret_service_keyring_store::Store;
 #[cfg(windows)]
 use windows_native_keyring_store::Store;
 
-use crate::error::Result;
+use crate::error::{Result, StorageError};
 
 /// Service name under which Jarvis stores its credentials.
 pub const SERVICE: &str = "jarvis";
@@ -106,6 +109,13 @@ impl Secrets {
     }
 }
 
+// `?` on the store's calls, in the module that owns it.
+impl From<keyring_core::Error> for StorageError {
+    fn from(err: keyring_core::Error) -> Self {
+        Self::Secret(SecretError::from(err))
+    }
+}
+
 /// The Windows Credential Manager.
 #[cfg(windows)]
 fn system_store() -> Result<Arc<CredentialStore>> {
@@ -177,7 +187,9 @@ mod tests {
                 cfg!(target_os = "linux")
                     && matches!(
                         err,
-                        crate::StorageError::Secret(keyring_core::Error::PlatformFailure(_))
+                        crate::StorageError::Secret(SecretError(
+                            keyring_core::Error::PlatformFailure(_)
+                        ))
                     ),
                 "{err}"
             ),
@@ -209,9 +221,9 @@ mod tests {
             assert!(
                 matches!(
                     result,
-                    Err(crate::StorageError::Secret(
+                    Err(crate::StorageError::Secret(SecretError(
                         keyring_core::Error::PlatformFailure(_)
-                    ))
+                    )))
                 ),
                 "{result:?}"
             );

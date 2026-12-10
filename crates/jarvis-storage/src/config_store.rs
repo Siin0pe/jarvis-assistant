@@ -19,7 +19,8 @@ use serde::Serialize;
 use toml_edit::{DocumentMut, InlineTable, Item, Table};
 
 use crate::StorageError;
-use crate::config::{self, Config, edit};
+use crate::config::{Config, edit};
+use crate::toml_file;
 
 /// The settings `save_settings` never writes: `revision` is counted while
 /// Jarvis runs, the shortcuts' keys are recorded one by one by
@@ -60,15 +61,15 @@ impl ConfigStore {
         let _one_at_a_time = self.write.lock();
         let storage_error = |err: StorageError| StoreError::Write(err.to_string());
         // Read once: the text checked is the text edited.
-        let text = config::read_text(&self.path)
+        let text = toml_file::read_text(&self.path)
             .map_err(storage_error)?
             .unwrap_or_default();
-        let config = config::parse_toml::<Config>(&self.path, &text).map_err(storage_error)?;
+        let config = toml_file::parse::<Config>(&self.path, &text).map_err(storage_error)?;
         let mut document: DocumentMut = text.parse().map_err(|err: toml_edit::TomlError| {
             StoreError::Write(format!("{}: {err}", self.path.display()))
         })?;
         change(&mut document, &config);
-        config::write_text(&self.path, &document.to_string()).map_err(storage_error)
+        toml_file::write_text(&self.path, &document.to_string()).map_err(storage_error)
     }
 }
 
@@ -213,3 +214,6 @@ mod onboarding_tests;
 
 #[cfg(test)]
 mod custom_model_tests;
+
+#[cfg(test)]
+mod test_files;

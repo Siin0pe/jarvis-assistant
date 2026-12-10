@@ -8,13 +8,7 @@ use jarvis_protocol::{OnboardingProgress, OnboardingStep, SettingsStore};
 
 use super::*;
 use crate::StorageError;
-
-fn write(text: &str) -> (tempfile::TempDir, std::path::PathBuf) {
-    let temp = tempfile::tempdir().unwrap();
-    let path = temp.path().join("config.toml");
-    fs::write(&path, text).unwrap();
-    (temp, path)
-}
+use crate::config_store::test_files::write;
 
 #[test]
 fn a_file_with_no_key_is_a_journey_never_started() {

@@ -17,6 +17,12 @@
 mod files;
 mod filter;
 
+pub(crate) mod error;
+pub use self::error::LoggerError;
+
+#[cfg(test)]
+mod test_support;
+
 use tracing_appender::non_blocking::{NonBlockingBuilder, WorkerGuard};
 use tracing_subscriber::Layer;
 use tracing_subscriber::filter::FilterExt;
@@ -24,7 +30,7 @@ use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::{EnvFilter, Registry};
 
-use crate::error::Result;
+use crate::error::{Result, StorageError};
 use files::open;
 use filter::{filter_from_env, quiet_mcp, turn_span};
 
@@ -75,6 +81,13 @@ pub fn log_panics() {
     }));
 }
 
+// `?` on the install above, in the module that owns the subscriber.
+impl From<tracing_subscriber::util::TryInitError> for StorageError {
+    fn from(err: tracing_subscriber::util::TryInitError) -> Self {
+        Self::Logger(LoggerError::from(err))
+    }
+}
+
 /// The logger, not installed yet, and the guard of its writer thread.
 fn subscriber(
     files: &LogFiles,
@@ -106,7 +119,6 @@ fn subscriber(
 #[cfg(test)]
 mod tests {
     use std::fs;
-    use std::path::Path;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -116,21 +128,13 @@ mod tests {
     use super::filter::filter;
     use super::*;
     use crate::error::StorageError;
+    use crate::logs::test_support::lines;
 
     /// Runs `log` under the logger of `files`, then waits for its lines.
     fn write_logs(files: &LogFiles, directives: &str, log: impl FnOnce()) {
         let (subscriber, guard) = subscriber(files, filter(directives).unwrap()).unwrap();
         tracing::subscriber::with_default(subscriber, log);
         drop(guard);
-    }
-
-    /// The lines of a file, each parsed as JSON.
-    fn lines(path: &Path) -> Vec<Value> {
-        fs::read_to_string(path)
-            .unwrap()
-            .lines()
-            .map(|line| serde_json::from_str(line).unwrap_or_else(|err| panic!("{err}: {line:?}")))
-            .collect()
     }
 
     #[test]

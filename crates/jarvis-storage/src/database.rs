@@ -7,6 +7,7 @@
 //! Each turn is stored as the JSON of [`Turn`](jarvis_protocol::Turn), next to the columns used for
 //! sorting and listing, so the protocol type stays the single definition.
 
+pub(crate) mod error;
 #[cfg(test)]
 mod fixtures;
 mod history;
@@ -21,7 +22,8 @@ use std::sync::LazyLock;
 use rusqlite::{Connection, Transaction};
 use rusqlite_migration::{HookResult, M, Migrations};
 
-use crate::error::Result;
+pub use self::error::{MigrationError, SqliteError};
+use crate::error::{Result, StorageError};
 
 /// Schema migrations, oldest first.
 const MIGRATION_LIST: &[M<'static>] = &[
@@ -173,6 +175,20 @@ impl Database {
         conn.pragma_update(None, "foreign_keys", "ON")?;
         MIGRATIONS.to_latest(&mut conn)?;
         Ok(Self { conn })
+    }
+}
+
+// `?` on an SQLite call, in the modules of this database.
+impl From<rusqlite::Error> for StorageError {
+    fn from(err: rusqlite::Error) -> Self {
+        Self::Sqlite(SqliteError::from(err))
+    }
+}
+
+// `?` on a migration, in the modules of this database.
+impl From<rusqlite_migration::Error> for StorageError {
+    fn from(err: rusqlite_migration::Error) -> Self {
+        Self::Migration(MigrationError::from(err))
     }
 }
 
