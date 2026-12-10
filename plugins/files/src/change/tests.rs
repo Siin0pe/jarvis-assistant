@@ -31,6 +31,24 @@ fn a_write_returns_what_it_changed() {
 }
 
 #[test]
+fn a_write_over_the_limit_is_refused_and_the_file_is_kept() {
+    let dir = folder_with(&[("a.txt", "one\n")]);
+    let over = "a".repeat(usize::try_from(READ_MAX_BYTES).expect("small") + 1);
+    assert!(matches!(
+        write(&at(&dir, "a.txt"), &over),
+        Err(FilesError::TooLarge(_))
+    ));
+    assert_eq!(fs::read(at(&dir, "a.txt")).expect("read"), b"one\n");
+    // At the limit it is written.
+    let exact = "a".repeat(usize::try_from(READ_MAX_BYTES).expect("small"));
+    write(&at(&dir, "a.txt"), &exact).expect("written");
+    assert_eq!(
+        fs::read(at(&dir, "a.txt")).expect("read").len(),
+        exact.len()
+    );
+}
+
+#[test]
 fn a_write_leaves_a_file_it_could_not_show() {
     let dir = folder_with(&[]);
     fs::write(at(&dir, "binary"), [0xff]).expect("written");

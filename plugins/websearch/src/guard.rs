@@ -119,8 +119,31 @@ mod tests {
         ] {
             assert!(is_private(&Url::parse(address).unwrap()), "{address}");
         }
-        for address in ["http://example.org/", "http://100.128.0.1/"] {
+        for address in [
+            "http://example.org/",
+            "http://100.128.0.1/",
+            "http://[2606:4700::1]/",
+        ] {
             assert!(!is_private(&Url::parse(address).unwrap()), "{address}");
+        }
+    }
+
+    #[test]
+    fn an_address_written_in_another_notation_is_still_refused() {
+        // The `url` crate reads these as the IPv4 address they stand for.
+        for address in [
+            "http://2130706433/",
+            "http://0x7f.1/",
+            "http://127.1/",
+            "http://0177.0.0.1/",
+            "http://169.254.169.254/latest/meta-data/",
+            "http://[::1]/",
+            "http://[fe80::1]/",
+            "http://[fc00::1]/",
+            "http://[::]/",
+            "http://[::ffff:10.0.0.1]/",
+        ] {
+            assert!(is_private(&Url::parse(address).unwrap()), "{address}");
         }
     }
 

@@ -128,6 +128,72 @@ mod tests {
         assert!(!stopped.contains("Report.txt"), "{stopped}");
     }
 
+    #[test]
+    fn a_list_past_the_limit_is_cut_and_says_so() {
+        let dir = tempfile::tempdir().expect("a folder");
+        for index in 0..=LIST_MAX {
+            fs::write(dir.path().join(format!("f{index:04}")), "").expect("written");
+        }
+        let listed = list(&dir.path().to_string_lossy()).expect("listed");
+        let lines: Vec<&str> = listed.lines().collect();
+        assert_eq!(lines.len(), LIST_MAX + 1, "the cut entries and the notice");
+        assert_eq!(
+            lines.last().copied(),
+            Some("[only 1000 entries are listed]")
+        );
+    }
+
+    #[test]
+    fn a_list_at_the_limit_is_whole() {
+        let dir = tempfile::tempdir().expect("a folder");
+        for index in 0..LIST_MAX {
+            fs::write(dir.path().join(format!("f{index:04}")), "").expect("written");
+        }
+        let listed = list(&dir.path().to_string_lossy()).expect("listed");
+        assert_eq!(listed.lines().count(), LIST_MAX);
+        assert!(!listed.contains("[only"), "no notice at the limit");
+    }
+
+    #[test]
+    fn a_search_past_the_result_limit_stops_and_says_so() {
+        let dir = tempfile::tempdir().expect("a folder");
+        for index in 0..=SEARCH_MAX_RESULTS {
+            fs::write(dir.path().join(format!("note{index:03}")), "").expect("written");
+        }
+        let found = search(
+            &dir.path().to_string_lossy(),
+            "note",
+            &CancellationToken::new(),
+        )
+        .expect("searched");
+        let lines: Vec<&str> = found.lines().collect();
+        assert_eq!(
+            lines.len(),
+            SEARCH_MAX_RESULTS + 1,
+            "the results and the notice"
+        );
+        assert_eq!(
+            lines.last().copied(),
+            Some("[the search stopped before the end]")
+        );
+    }
+
+    #[test]
+    fn a_search_that_fills_the_limit_exactly_is_whole() {
+        let dir = tempfile::tempdir().expect("a folder");
+        for index in 0..SEARCH_MAX_RESULTS {
+            fs::write(dir.path().join(format!("note{index:03}")), "").expect("written");
+        }
+        let found = search(
+            &dir.path().to_string_lossy(),
+            "note",
+            &CancellationToken::new(),
+        )
+        .expect("searched");
+        assert_eq!(found.lines().count(), SEARCH_MAX_RESULTS);
+        assert!(!found.contains("stopped"), "no notice at the limit");
+    }
+
     #[cfg(unix)]
     #[test]
     fn a_search_follows_no_link_out_of_its_folder() {

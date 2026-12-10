@@ -80,6 +80,7 @@ mod tests {
     use jarvis_protocol::NoticeLevel;
     use serde_json::json;
     use tokio::sync::mpsc;
+    use tokio::sync::mpsc::error::TryRecvError;
 
     use super::*;
 
@@ -123,12 +124,12 @@ mod tests {
         ));
         notices.forward(&CustomNotification::new(PLUGIN_NOTICE_METHOD, None));
         notices.forward(&CustomNotification::new("notifications/other", None));
-        assert!(received.try_recv().is_err());
+        assert_eq!(received.try_recv().unwrap_err(), TryRecvError::Empty);
         // The queue holds one: the second is dropped, never waited for.
         notices.forward(&notice("un"));
         notices.forward(&notice("deux"));
         let (_, kept) = received.try_recv().unwrap();
         assert!(matches!(&kept, PluginNoticeMessage::Show(shown) if shown.text == "un"));
-        assert!(received.try_recv().is_err());
+        assert_eq!(received.try_recv().unwrap_err(), TryRecvError::Empty);
     }
 }
