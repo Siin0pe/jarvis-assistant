@@ -105,6 +105,8 @@
     journey={state.onboarding}
     install={state.models}
     profile={state.profile}
+    level={state.levels.input}
+    woke={state.woke}
     {send}
     reducedMotion={state.settings?.reducedMotion ?? false}
   />

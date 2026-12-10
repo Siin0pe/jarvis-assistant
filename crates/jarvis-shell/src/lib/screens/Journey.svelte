@@ -6,21 +6,29 @@
   // decides no rule: it sends `onboarding.go`, `profile.select` when the
   // model step is left unchanged (ADR-0072 point 2) and, from the last step,
   // `onboarding.finish`, then draws the `onboarding.state` that follows
-  // (ADR-0005). The steps' own controls come with JAR-264 to JAR-269.
+  // (ADR-0005). The steps' own controls come with their tickets: the
+  // microphone step's with JAR-267 (`steps/MicrophoneStep.svelte`), the
+  // others' with JAR-264 to JAR-266, JAR-268 and JAR-269.
   import { send as coreSend, type Send } from "../bridge/send";
   import type { Command } from "../protocol/Command";
   import type { ModelInstall } from "../protocol/ModelInstall";
   import type { OnboardingState } from "../protocol/OnboardingState";
   import type { OnboardingStep } from "../protocol/OnboardingStep";
+  import type { WakeSource } from "../protocol/WakeSource";
+  import type { Since } from "../stores/hud";
   import { stillMotion } from "../still";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import { downloadFigure, languageDownload, mayFinish, mayGoNext, nextStep, previousStep, stepPosition } from "./journey";
+  import MicrophoneStep from "./steps/MicrophoneStep.svelte";
 
   let {
     journey,
     install = null,
     profile = null,
+    level = 0,
+    woke = null,
+    waitMs,
     send = coreSend,
     reducedMotion = false,
   }: {
@@ -34,6 +42,12 @@
      * (ADR-0072 point 2). `null` when the caller has no core, as a test.
      */
     profile?: string | null;
+    /** The microphone level, 0 to 100 (`voice.level`), for the microphone step. */
+    level?: number;
+    /** The last wake (`listen.woke`), for the microphone step. */
+    woke?: Since<WakeSource> | null;
+    /** How long the microphone step waits for « Jarvis »; 8 s by default. */
+    waitMs?: number;
     /** Sends the frame's commands. */
     send?: Send;
     /** The core's `reducedMotion` setting; the system's is read too. */
@@ -60,6 +74,10 @@
   let pending = $state<OnboardingStep | "finish" | null>(null);
   /** Why the last move did not work, for the user. */
   let problem = $state<string | null>(null);
+  /** The microphone step heard one « Jarvis » (JAR-267). */
+  let heard = $state(false);
+  /** The microphone step may be passed until it heard a « Jarvis » (JAR-267). */
+  const nextLabel = $derived(journey.step === "microphone" && !heard ? texts.journey.pass : texts.journey.next);
 
   $effect(() => {
     const step = journey.step;
@@ -187,6 +205,9 @@
   <section class="content" aria-labelledby="journey-title">
     <h1 id="journey-title" class="text-title" tabindex="-1" bind:this={heading}>{title}</h1>
     <p class="lead">{texts.journey.leads[journey.step]}</p>
+    {#if journey.step === "microphone"}
+      <MicrophoneStep {send} {level} {woke} {reducedMotion} {waitMs} bind:heard />
+    {/if}
   </section>
 
   <footer class="foot">
@@ -214,7 +235,7 @@
           disabled={!canNext}
           aria-disabled={pending !== null}
         >
-          {texts.journey.next}
+          {nextLabel}
         </Button>
       {/if}
     </div>

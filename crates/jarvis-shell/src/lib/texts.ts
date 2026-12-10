@@ -277,6 +277,11 @@ export const texts = {
     announce: (position: number, total: number, title: string) => `Étape ${position} sur ${total} : ${title}`,
     previous: "Précédent",
     next: "Suivant",
+    /**
+     * The microphone step may be passed (ADR-0072 point 2): its primary
+     * button says so until Jarvis heard its name (JAR-267).
+     */
+    pass: "Passer",
     /** The last step ends the journey (`onboarding.finish`). */
     finish: "Terminer",
     /**
@@ -302,6 +307,28 @@ export const texts = {
       running: "En cours",
       /** « 7,4 Go sur 11,6 Go »; each size already carries its unit. */
       size: (done: string, total: string) => `${done} sur ${total}`,
+    },
+    /** The microphone and wake-word step (JAR-267). */
+    microphone: {
+      /** The microphone list's label. */
+      choose: "Ton micro",
+      /** The level meter's visible and accessible name. */
+      level: "Niveau du micro",
+      /** The step waits for one « Jarvis ». */
+      waiting: "Dis « Jarvis » une fois, pour vérifier que le réveil marche.",
+      /** The wake word was heard. */
+      heard: "Jarvis t'a entendu.",
+      /** Nothing was heard within the step's wait (JAR-267's 8 s). */
+      timeout:
+        "Toujours rien entendu. Vérifie que le micro choisi est le bon, puis réessaie. Tu peux aussi passer cette étape.",
+      retry: "Réessayer",
+      /** `audio.devices` listed nothing. */
+      noMicrophone: "Aucun micro trouvé. Branche un micro, puis réessaie.",
+      /** `audio.devices` was refused or did not answer. */
+      devicesFailed: "Les micros n'ont pas pu être lus.",
+      /** The settings, where the chosen microphone is kept, could not be read. */
+      settingsFailed: "Le micro choisi n'a pas pu être lu.",
+      loading: "Lecture du micro…",
     },
   },
   popups: {
