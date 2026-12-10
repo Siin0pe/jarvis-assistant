@@ -77,13 +77,20 @@
       .join("|"),
   );
 
+  /**
+   * Reads the voices. A list already on screen stays while it is read again,
+   * and stays if the second read fails: the rows (and the focus on one) do
+   * not vanish because a voice finished downloading.
+   */
   async function loadVoices(): Promise<void> {
-    voices = "loading";
+    const shownList = Array.isArray(voices);
+    if (!shownList) voices = "loading";
     try {
       const answer = await send({ type: "voice.list" });
-      voices = answer.status === "voices" ? answer.voices : "failed";
+      if (answer.status === "voices") voices = answer.voices;
+      else if (!shownList) voices = "failed";
     } catch {
-      voices = "failed";
+      if (!shownList) voices = "failed";
     }
   }
 

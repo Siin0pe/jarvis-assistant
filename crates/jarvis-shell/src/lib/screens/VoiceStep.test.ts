@@ -367,6 +367,54 @@ describe("the language and voice step", () => {
     void unmount(fixture);
   });
 
+  it("keeps the voices on screen while they are read again, and when that read fails", async () => {
+    let reads = 0;
+    let release: (() => void) | null = null;
+    const send: Send = async (command) => {
+      if (command.type === "settings.get") return { status: "settings", settings: SETTINGS };
+      if (command.type !== "voice.list") return { status: "accepted" };
+      reads += 1;
+      if (reads === 1) return { status: "voices", voices: VOICES };
+      if (reads === 2) {
+        await new Promise<void>((done) => {
+          release = done;
+        });
+        return { status: "voices", voices: VOICES };
+      }
+      throw new Error("the core does not answer");
+    };
+    const target = document.createElement("div");
+    document.body.append(target);
+    const fixture = mount(VoiceStepFixture, {
+      target,
+      props: { settings: SETTINGS, install: install("running", { state: "downloading" }), send },
+    });
+    flushSync();
+    await settled();
+    const row = named<HTMLButtonElement>(target, ".voice", "Estelle");
+    row.focus();
+
+    const shown = fixture as unknown as { showInstall: (next: ModelInstall) => void };
+    shown.showInstall(install("running", { state: "ready" }));
+    flushSync();
+    await settled();
+    // The second read is still open: the very same row stays, no « Lecture ».
+    expect(reads).toBe(2);
+    expect(named<HTMLButtonElement>(target, ".voice", "Estelle")).toBe(row);
+    expect(target.textContent).not.toContain(texts.journey.voiceStep.loading);
+
+    release?.();
+    await settled();
+    shown.showInstall(install("ready", { state: "downloading" }));
+    flushSync();
+    await settled();
+    // A third read that fails keeps the list already read.
+    expect(reads).toBe(3);
+    expect(named<HTMLButtonElement>(target, ".voice", "Estelle")).toBe(row);
+    expect(target.textContent).not.toContain(texts.journey.voiceStep.failed);
+    void unmount(fixture);
+  });
+
   it("keeps the focus on a choice while it is sent, marking it aria-disabled", async () => {
     for (const [selector, name] of [
       [".language", "Anglais"],
