@@ -12,6 +12,8 @@
 
 #[path = "support/llama.rs"]
 mod llama;
+#[path = "support/port.rs"]
+mod port;
 
 use std::collections::BTreeMap;
 use std::fs;

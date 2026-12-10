@@ -35,11 +35,7 @@ pub(crate) fn setup() -> Setup {
     let temp = tempfile::tempdir().unwrap();
     let data = DataDir::new(temp.path().join("data"));
     data.create().unwrap();
-    let port = std::net::TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
+    let port = super::port::free();
     fs::write(
         data.config_file(),
         format!(

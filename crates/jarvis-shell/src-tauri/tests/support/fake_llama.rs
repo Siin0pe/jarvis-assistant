@@ -25,7 +25,7 @@ use jarvis_model::{LaunchSpec, Launcher, ProcessExit, ServerProcess};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
-use tokio::task::JoinHandle;
+use tokio::task::{JoinHandle, JoinSet};
 
 /// The answer to an ordinary request, in two stream chunks.
 pub(crate) const ANSWER: [&str; 2] = ["Bonjour, ", "je suis Jarvis."];
@@ -54,11 +54,26 @@ pub(crate) struct FakeLlama {
 #[async_trait]
 impl Launcher for FakeLlama {
     async fn launch(&self, spec: &LaunchSpec) -> io::Result<Box<dyn ServerProcess>> {
-        let listener = TcpListener::bind(("127.0.0.1", spec.port)).await?;
+        // A previous server on this port may still be closing its sockets:
+        // the manager starts the next one right after a stop. Retry briefly.
+        let mut attempt = 0_u32;
+        let listener = loop {
+            match TcpListener::bind(("127.0.0.1", spec.port)).await {
+                Ok(listener) => break listener,
+                Err(_) if attempt < 500 => {
+                    attempt += 1;
+                    tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+                }
+                Err(err) => return Err(err),
+            }
+        };
         let loading = self.loading;
         let server = tokio::spawn(async move {
+            // The connections belong to this task: aborting it drops them,
+            // and the port with them (JAR-263).
+            let mut connections = JoinSet::new();
             while let Ok((stream, _)) = listener.accept().await {
-                tokio::spawn(answer(stream, loading));
+                connections.spawn(answer(stream, loading));
             }
         });
         let (exit, exited) = watch::channel(false);
@@ -66,6 +81,7 @@ impl Launcher for FakeLlama {
             server: Some(server),
             exit,
             exited,
+            port: spec.port,
         }))
     }
 }
@@ -203,6 +219,7 @@ struct FakeProcess {
     server: Option<JoinHandle<()>>,
     exit: watch::Sender<bool>,
     exited: watch::Receiver<bool>,
+    port: u16,
 }
 
 #[async_trait]
@@ -223,6 +240,21 @@ impl ServerProcess for FakeProcess {
     async fn kill(&mut self) -> io::Result<()> {
         if let Some(server) = self.server.take() {
             server.abort();
+            // Wait for the task to end: its listener and connections are
+            // closed then, and a test starts Jarvis again at once on the
+            // same port (JAR-263).
+            if let Err(error) = server.await {
+                debug_assert!(error.is_cancelled(), "the fake server ended: {error}");
+            }
+        }
+        // A closed connection stays in FIN_WAIT for a moment, bound to the
+        // same port; the manager binds it again right after a stop. Wait
+        // until it can, so `stop` returns a server that is really gone.
+        for _ in 0..500 {
+            if std::net::TcpListener::bind(("127.0.0.1", self.port)).is_ok() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
         }
         self.exit.send_replace(true);
         Ok(())
