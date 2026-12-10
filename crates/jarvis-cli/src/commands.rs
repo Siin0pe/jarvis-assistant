@@ -186,8 +186,6 @@ where
     }
 }
 
-/// The state in the CLI's lines: one `key: value` per line, the same keys
-/// whatever the state.
 /// `text` without the control characters a terminal obeys: the answer is the
 /// model's, which may repeat what it read outside, an escape sequence that
 /// rewrites the screen or the clipboard included. Lines and tabs stay.
@@ -197,6 +195,8 @@ fn printable(text: &str) -> String {
         .collect()
 }
 
+/// The state in the CLI's lines: one `key: value` per line, the same keys
+/// whatever the state.
 fn render(core: &CoreStatus) -> String {
     format!(
         "listening: {}\nmodel: {}\nprofile: {}\nvoice: {}\nvoice output: {}\nspeaking: {}\nsession: {}\nturn: {}\ncards: {}\nnotices: {}\n",

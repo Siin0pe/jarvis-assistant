@@ -39,6 +39,8 @@ pub(crate) struct Connection<S> {
     next_id: u32,
     /// Events read while waiting for a reply, delivered before the socket.
     pending: VecDeque<EventEnvelope>,
+    /// An event was dropped from `pending` because it was full.
+    dropped_pending: bool,
 }
 
 impl<S> std::fmt::Debug for Connection<S> {
@@ -61,6 +63,7 @@ where
             writer: FramedWrite::new(write, LinesCodec::new_with_max_length(MAX_FRAME_BYTES)),
             next_id: 1,
             pending: VecDeque::new(),
+            dropped_pending: false,
         }
     }
 
@@ -111,13 +114,23 @@ where
     }
 
     /// Keeps an event read while waiting for a reply. Past the bus's bound
-    /// the oldest is dropped: its `seq` gap then makes the client read the
-    /// state again, as a lag of the bus would.
+    /// the oldest is dropped and the drop is remembered: the next event
+    /// makes the client read the state again, as a lag of the bus would. A
+    /// `seq` gap is another path to that reload, when the caller had already
+    /// seen an earlier event; a drop before the first delivery leaves no gap
+    /// to observe, hence the flag.
     fn keep(&mut self, envelope: EventEnvelope) {
         if self.pending.len() == PENDING_EVENTS {
             drop(self.pending.pop_front());
+            self.dropped_pending = true;
         }
         self.pending.push_back(envelope);
+    }
+
+    /// Whether an event was dropped past [`PENDING_EVENTS`] since the last
+    /// call.
+    fn take_dropped(&mut self) -> bool {
+        std::mem::take(&mut self.dropped_pending)
     }
 
     async fn next_event(&mut self) -> Result<Option<EventEnvelope>> {
@@ -143,7 +156,8 @@ pub struct Session<S> {
     connection: Connection<S>,
     /// `seq` of the next event, once one has been seen.
     next_seq: Option<u64>,
-    /// The state of the last `status`, served or read after a gap.
+    /// The state of the last `status`, served or read after a gap or a
+    /// dropped event.
     status: Option<CoreStatus>,
 }
 
@@ -211,15 +225,18 @@ where
 
     /// The core's next event; `None` when the core closed the pipe.
     ///
-    /// A gap in the events' `seq` reloads the state with `status` first,
-    /// then the event is given as it came: the caller never sees a silent
-    /// gap in the state, though the events themselves are lost (ADR-0027).
+    /// A gap in the events' `seq`, or an event dropped while a reply was
+    /// awaited, reloads the state with `status` first, then the event is
+    /// given as it came: the caller never sees a silent gap in the state,
+    /// though the events themselves are lost (ADR-0027).
     pub(crate) async fn next_event(&mut self) -> Result<Option<EventEnvelope>> {
         let Some(envelope) = self.connection.next_event().await? else {
             return Ok(None);
         };
-        if let Some(missed) = self.observe(envelope.seq) {
-            tracing::debug!(missed, "the CLI fell behind the core's events");
+        let missed = self.observe(envelope.seq);
+        let dropped = self.connection.take_dropped();
+        if dropped || missed.is_some() {
+            tracing::debug!(?missed, dropped, "the CLI fell behind the core's events");
             match self.request(Command::Status).await? {
                 CommandOutcome::Status { core } => self.status = Some(*core),
                 CommandOutcome::Rejected { error } => return Err(error.into()),

@@ -285,6 +285,70 @@ async fn a_gap_in_the_events_reloads_the_state_and_goes_on() {
 }
 
 #[tokio::test]
+async fn events_dropped_while_a_reply_is_awaited_reload_the_state() {
+    let (client, server) = tokio::io::duplex(64 * 1024);
+    let (mut reader, mut writer) = split(server);
+    let turn_id = TurnId::new("turn-3");
+    let for_server = turn_id.clone();
+    let server = tokio::spawn(async move {
+        handshake(&mut reader, &mut writer).await;
+        let id = expect_request(
+            &mut reader,
+            Command::TurnSubmit {
+                text: "Bonjour".into(),
+            },
+        )
+        .await;
+        // The core is slow to answer, and more events arrive than the client
+        // keeps while it waits: the first one is dropped before any was
+        // delivered to the caller.
+        for seq in 1..=1_025 {
+            let text = if seq == 1 { "lost" } else { "a" };
+            write_frame(&mut writer, &event(seq, Some(&for_server), delta(text))).await;
+        }
+        write_frame(
+            &mut writer,
+            &PipeFrame::Reply {
+                id,
+                outcome: CommandOutcome::TurnStarted {
+                    turn_id: for_server.clone(),
+                },
+            },
+        )
+        .await;
+        // The drop must make the client read the state again, even though no
+        // event had been delivered before it.
+        let status = expect_request(&mut reader, Command::Status).await;
+        write_frame(
+            &mut writer,
+            &PipeFrame::Reply {
+                id: status,
+                outcome: CommandOutcome::Status {
+                    core: Box::new(mock::outcomes::at_rest()),
+                },
+            },
+        )
+        .await;
+        write_frame(
+            &mut writer,
+            &event(1_026, Some(&for_server), ended(TurnStatus::Done)),
+        )
+        .await;
+        true
+    });
+
+    let mut session = Session::open(client).await.expect("the handshake");
+    let mut out = Vec::new();
+    timeout(WAIT, commands::ask(&mut session, "Bonjour", &mut out))
+        .await
+        .expect("the turn ends in time")
+        .expect("a dropped event does not stop the answer");
+    let answer = String::from_utf8(out).expect("utf-8");
+    assert!(!answer.contains("lost"), "{answer}");
+    assert!(server.await.expect("the fake core"), "a status was asked");
+}
+
+#[tokio::test]
 async fn status_prints_the_cores_state() {
     let (client, server) = tokio::io::duplex(64 * 1024);
     let (mut reader, mut writer) = split(server);
