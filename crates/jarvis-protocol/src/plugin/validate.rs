@@ -2,15 +2,14 @@
 
 use std::collections::HashSet;
 
-// The manifest's own type, error and constants (an `impl` block of the
-// parent's type, `AGENTS.md`); the surfaces and settings from the siblings.
+// The manifest's own type and the vocabulary of the sibling leaves it checks
+// (an `impl` block of the parent's type, `AGENTS.md`).
+use super::core::CORE_PLUGIN;
 use super::interface::{
     EventScope, InterfaceSurface, RadialAction, THEME_TOKENS, WIDGET_COMMANDS, event_scope,
 };
+use super::manifest::{EngineSurface, ManifestError, PLUGIN_API, PluginManifest, PluginPermission};
 use super::settings::SettingKind;
-use super::{
-    CORE_PLUGIN, EngineSurface, ManifestError, PLUGIN_API, PluginManifest, PluginPermission,
-};
 use crate::event::EVENT_TYPES;
 
 impl PluginManifest {

@@ -1,0 +1,190 @@
+//! The mock voice chain: records what the core asks it, and emits events on
+//! demand.
+
+use async_trait::async_trait;
+use parking_lot::Mutex;
+use tokio::sync::{mpsc, watch};
+
+use super::outcomes;
+use crate::ids::TurnId;
+use crate::settings::{AudioDevice, CoreSettings};
+use crate::traits::{VoiceError, VoiceLink};
+use crate::voice::{Lang, ListenState, VoiceEvent, VoiceInfo, VoiceLevels, VoiceMode};
+
+/// Records what the core asks the voice chain, and emits events on demand.
+#[derive(Debug)]
+pub struct MockVoiceLink {
+    spoken: Mutex<Vec<(TurnId, String, Lang)>>,
+    refused: Mutex<Option<u32>>,
+    stops: Mutex<u32>,
+    ended: Mutex<Vec<TurnId>>,
+    settings: Mutex<Option<CoreSettings>>,
+    levels: Mutex<bool>,
+    level_sender: watch::Sender<VoiceLevels>,
+    mode: Mutex<VoiceMode>,
+    listen: Mutex<ListenState>,
+    ptt: Mutex<bool>,
+    sender: mpsc::UnboundedSender<VoiceEvent>,
+    receiver: Mutex<Option<mpsc::UnboundedReceiver<VoiceEvent>>>,
+}
+
+impl Default for MockVoiceLink {
+    fn default() -> Self {
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "mirrors VoiceLink::take_events, unbounded on purpose (ADR-0029)"
+        )]
+        let (sender, receiver) = mpsc::unbounded_channel();
+        Self {
+            spoken: Mutex::default(),
+            refused: Mutex::default(),
+            stops: Mutex::default(),
+            ended: Mutex::default(),
+            settings: Mutex::default(),
+            levels: Mutex::default(),
+            level_sender: watch::Sender::new(VoiceLevels::default()),
+            mode: Mutex::new(VoiceMode::Listen),
+            listen: Mutex::new(ListenState::Idle),
+            ptt: Mutex::default(),
+            sender,
+            receiver: Mutex::new(Some(receiver)),
+        }
+    }
+}
+
+impl MockVoiceLink {
+    /// Sends an event to the core, as the voice chain would. Returns
+    /// whether the core still listens: a test may have dropped the receiver
+    /// on purpose.
+    pub fn emit(&self, event: VoiceEvent) -> bool {
+        self.sender.send(event).is_ok()
+    }
+
+    /// Sentences spoken so far, with their turn and language.
+    #[must_use]
+    pub fn spoken(&self) -> Vec<(TurnId, String, Lang)> {
+        self.spoken.lock().clone()
+    }
+
+    /// Makes every `speak` fail, as a voice chain without a device would,
+    /// and counts the refused sentences.
+    pub fn refuse_speech(&self) {
+        *self.refused.lock() = Some(0);
+    }
+
+    /// Sentences refused since [`refuse_speech`](Self::refuse_speech).
+    #[must_use]
+    pub fn refused(&self) -> u32 {
+        self.refused.lock().unwrap_or(0)
+    }
+
+    /// Settings last applied by the core.
+    #[must_use]
+    pub fn settings(&self) -> Option<CoreSettings> {
+        self.settings.lock().clone()
+    }
+
+    /// Sets the sound levels, as the voice chain would.
+    pub fn set_levels(&self, levels: VoiceLevels) {
+        self.level_sender.send_replace(levels);
+    }
+
+    /// Whether sound levels are reported.
+    #[must_use]
+    pub fn levels_reported(&self) -> bool {
+        *self.levels.lock()
+    }
+
+    /// The turns ended with `end_turn`, in order.
+    #[must_use]
+    pub fn ended(&self) -> Vec<TurnId> {
+        self.ended.lock().clone()
+    }
+
+    /// Number of `stop` calls.
+    #[must_use]
+    pub fn stops(&self) -> u32 {
+        *self.stops.lock()
+    }
+
+    /// Current microphone mode.
+    #[must_use]
+    pub fn mode(&self) -> VoiceMode {
+        *self.mode.lock()
+    }
+
+    /// Listening state last set by the core.
+    #[must_use]
+    pub fn listen_state(&self) -> ListenState {
+        *self.listen.lock()
+    }
+
+    /// Whether the push-to-talk key is held.
+    #[must_use]
+    pub fn ptt_pressed(&self) -> bool {
+        *self.ptt.lock()
+    }
+}
+
+#[async_trait]
+impl VoiceLink for MockVoiceLink {
+    async fn speak(&self, text: String, turn_id: TurnId, lang: Lang) -> Result<(), VoiceError> {
+        if let Some(refused) = self.refused.lock().as_mut() {
+            *refused += 1;
+            return Err(VoiceError::Device("the mock refuses to speak".to_owned()));
+        }
+        self.spoken.lock().push((turn_id, text, lang));
+        Ok(())
+    }
+
+    async fn end_turn(&self, turn_id: TurnId) {
+        self.ended.lock().push(turn_id);
+    }
+
+    async fn stop(&self) {
+        *self.stops.lock() += 1;
+    }
+
+    async fn set_mode(&self, mode: VoiceMode) -> Result<(), VoiceError> {
+        *self.mode.lock() = mode;
+        Ok(())
+    }
+
+    async fn set_listen_state(&self, state: ListenState) {
+        *self.listen.lock() = state;
+    }
+
+    async fn push_to_talk(&self, pressed: bool) {
+        *self.ptt.lock() = pressed;
+    }
+
+    async fn configure(&self, settings: &CoreSettings) -> Result<(), VoiceError> {
+        *self.settings.lock() = Some(settings.clone());
+        Ok(())
+    }
+
+    async fn input_devices(&self) -> Vec<AudioDevice> {
+        vec![AudioDevice {
+            id: "default".into(),
+            name: "Microphone".into(),
+            is_default: true,
+        }]
+    }
+
+    /// The demo's voices, [`outcomes::voices`].
+    async fn voices(&self) -> Result<Vec<VoiceInfo>, VoiceError> {
+        Ok(outcomes::voices())
+    }
+
+    async fn report_levels(&self, enabled: bool) {
+        *self.levels.lock() = enabled;
+    }
+
+    fn levels(&self) -> watch::Receiver<VoiceLevels> {
+        self.level_sender.subscribe()
+    }
+
+    fn take_events(&self) -> Option<mpsc::UnboundedReceiver<VoiceEvent>> {
+        self.receiver.lock().take()
+    }
+}
