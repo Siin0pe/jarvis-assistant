@@ -17,7 +17,7 @@ import type { OnboardingState } from "../protocol/OnboardingState";
 import type { OnboardingStep } from "../protocol/OnboardingStep";
 import { HudStore } from "../stores/hud.svelte";
 import { settings } from "../stores/test/settings";
-import { coreTexts } from "../texts";
+import { coreTexts, texts } from "../texts";
 import { find, render } from "../ui/test/mount";
 import MainWindow from "./MainWindow.svelte";
 
@@ -170,6 +170,12 @@ describe("MainWindow outside the demo", () => {
     flushSync();
 
     expect(find(root, "h1").textContent).toBe("Langue et voix");
+    // The step is mounted in the real window, with the snapshot's settings.
+    expect(root.textContent).toContain(texts.journey.voiceStep.language);
+    expect([...root.querySelectorAll(".language")].map((one) => one.textContent?.trim())).toEqual([
+      "Français",
+      "Anglais",
+    ]);
   });
 
   // The microphone step (JAR-267), mounted in the real window: its list, the

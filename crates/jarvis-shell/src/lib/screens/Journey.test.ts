@@ -189,25 +189,36 @@ describe("the journey's frame", () => {
       expect(lead, step).not.toMatch(/\b(choisissez|dites|écoutez|écrivez)\b/i);
     }
     // « Le modèle »'s own words (JAR-265), the hints included.
-    const step = texts.journey.modelStep;
+    const model = texts.journey.modelStep;
+    // The « Langue et voix » step's own words (JAR-266), the hints included.
+    const voice = texts.journey.voiceStep;
     const words = [
-      step.list,
-      step.download("6,6 Go"),
-      step.vram("6,7 Go"),
-      step.proposed,
-      step.tooBig(32),
-      ...Object.values(step.strengths),
-      step.bring,
-      step.pickTitle,
-      step.pickFilter,
-      step.custom,
-      step.customOnDisk,
-      step.notGguf("notes.txt"),
-      step.unreadable,
-      step.failed,
-      step.retry,
-      step.checking,
-      step.refused,
+      model.list,
+      model.download("6,6 Go"),
+      model.vram("6,7 Go"),
+      model.proposed,
+      model.tooBig(32),
+      ...Object.values(model.strengths),
+      model.bring,
+      model.pickTitle,
+      model.pickFilter,
+      model.custom,
+      model.customOnDisk,
+      model.notGguf("notes.txt"),
+      model.unreadable,
+      model.failed,
+      model.retry,
+      model.checking,
+      model.refused,
+      voice.language,
+      voice.voice,
+      voice.test,
+      voice.notDownloaded("Estelle"),
+      voice.absentVoice("Estelle"),
+      voice.noVoice,
+      voice.loading,
+      voice.failed,
+      voice.retry,
     ];
     for (const text of words) {
       expect(text).not.toMatch(/\b(vous|votre|vos)\b/i);
@@ -301,6 +312,35 @@ describe("the journey's frame", () => {
     expect(find(root, '[aria-current="step"]').textContent).toContain("Langue et voix");
     expect(find(root, "h1").textContent).toBe("Langue et voix");
     expect(root.textContent).toContain("Choisis la langue de Jarvis");
+  });
+
+  it("mounts the language and voice step inside the frame, on the core's settings", async () => {
+    const sent: Command[] = [];
+    const send: Send = async (command) => {
+      sent.push(command);
+      if (command.type === "voice.list") {
+        return {
+          status: "voices",
+          voices: [
+            { id: "estelle", lang: "fr", name: "Estelle", installed: true },
+            { id: "azelma", lang: "en", name: "Azelma", installed: true },
+          ],
+        };
+      }
+      return { status: "accepted" };
+    };
+    const root = render(Journey, {
+      journey: journey("voice"),
+      settings: settings({ revision: 4 }),
+      send,
+    });
+    await settled();
+
+    expect(find(root, "h1").textContent).toBe("Langue et voix");
+    expect(root.textContent).toContain(texts.journey.voiceStep.language);
+    expect(root.textContent).toContain(texts.journey.voiceStep.voice);
+    expect(root.textContent).toContain("Estelle");
+    expect(sent).toEqual([{ type: "voice.list" }]);
   });
 
   it("places the focus on the title, and moves it to each new step's title", () => {
