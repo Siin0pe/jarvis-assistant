@@ -58,7 +58,7 @@ pub use memory::Memory;
 pub use memory_tool::MemoryLink;
 pub use model_install::{ModelInstaller, ModelReady, PROGRESS_TICK};
 pub use onboarding::{
-    JourneyHost, JourneySelection, Onboarding, OnboardingHost, policy as onboarding_policy,
+    JourneyHost, JourneySelection, LanguageGate, Onboarding, OnboardingHost, policy as onboarding_policy,
 };
 pub use orchestrator::{
     Cards, Orchestrator, OrchestratorConfig, OrchestratorPorts, Profiles, SpokenAnswer,

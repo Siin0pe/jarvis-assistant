@@ -9,7 +9,6 @@ use jarvis_protocol::{Event, InstallPhase};
 
 use crate::events::EventBus;
 use crate::model_install::ModelInstaller;
-use crate::onboarding::Onboarding;
 use crate::orchestrator::Profiles;
 use crate::profiles::ProfileManager;
 use crate::selected_models::LanguageSelection;
@@ -23,6 +22,13 @@ pub trait OnboardingHost: Send + Sync {
     /// The language model has just become wanted: install it. Called inside
     /// the async runtime; returns at once.
     fn language_model_wanted(&self);
+}
+
+/// Whether the journey lets the language model through: what the selection
+/// and the profile watcher ask, without knowing the journey itself.
+pub trait LanguageGate: std::fmt::Debug + Send + Sync {
+    /// The language model and its projector are wanted now.
+    fn language_model_wanted(&self) -> bool;
 }
 
 /// The host of the application: the profiles and the installer.
@@ -46,7 +52,7 @@ impl JourneyHost {
     /// changes while the language model is wanted: the installer follows
     /// the profile (ADR-0072 point 5). Runs until the bus closes; spawned
     /// inside the async runtime.
-    pub fn follow_profile(&self, bus: &EventBus, journey: Arc<Onboarding>) {
+    pub fn follow_profile(&self, bus: &EventBus, journey: Arc<dyn LanguageGate>) {
         let installer = Arc::clone(&self.installer);
         let mut events = bus.subscribe();
         tokio::spawn(async move {
@@ -87,13 +93,13 @@ impl OnboardingHost for JourneyHost {
 #[derive(Debug)]
 pub struct JourneySelection {
     profiles: Arc<ProfileManager>,
-    journey: Arc<Onboarding>,
+    journey: Arc<dyn LanguageGate>,
 }
 
 impl JourneySelection {
     /// The selection of `profiles`' active profile, gated by `journey`.
     #[must_use]
-    pub fn new(profiles: Arc<ProfileManager>, journey: Arc<Onboarding>) -> Self {
+    pub fn new(profiles: Arc<ProfileManager>, journey: Arc<dyn LanguageGate>) -> Self {
         Self { profiles, journey }
     }
 }

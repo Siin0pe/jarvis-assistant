@@ -20,7 +20,7 @@ use crate::events::EventBus;
 mod host;
 pub mod policy;
 
-pub use host::{JourneyHost, JourneySelection, OnboardingHost};
+pub use host::{JourneyHost, JourneySelection, LanguageGate, OnboardingHost};
 use policy::Facts;
 
 /// The journey's state in memory, and what the file says.
@@ -41,6 +41,12 @@ pub struct Onboarding {
     journey: Mutex<Journey>,
     /// One command at a time: a move is validated, written, then applied.
     turn: tokio::sync::Mutex<()>,
+}
+
+impl LanguageGate for Onboarding {
+    fn language_model_wanted(&self) -> bool {
+        Self::language_model_wanted(self)
+    }
 }
 
 impl std::fmt::Debug for Onboarding {

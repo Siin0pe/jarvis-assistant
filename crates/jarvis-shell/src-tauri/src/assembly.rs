@@ -20,9 +20,9 @@ use std::sync::Arc;
 
 use anyhow::{Context, bail};
 use jarvis_core::{
-    EventBus, JourneyHost, Memory, ModelInstaller, Onboarding, Orchestrator, OrchestratorConfig,
-    OrchestratorPorts, PermissionGate, PluginHost, ProfileManager, Profiles, SessionManager,
-    StatusBoard, Telemetry, ToolRegistry, UpdateManager,
+    EventBus, JourneyHost, LanguageGate, Memory, ModelInstaller, Onboarding, Orchestrator,
+    OrchestratorConfig, OrchestratorPorts, PermissionGate, PluginHost, ProfileManager, Profiles,
+    SessionManager, StatusBoard, Telemetry, ToolRegistry, UpdateManager,
 };
 use jarvis_model::{Launcher, LlamaServerConfig, LlamaServerManager};
 use jarvis_protocol::{
@@ -378,8 +378,10 @@ impl Jarvis {
         self.models.start().await;
         // The installer follows the profile once the journey lets the
         // language model download.
-        self.journey_host
-            .follow_profile(&self.bus, Arc::clone(&self.onboarding));
+        self.journey_host.follow_profile(
+            &self.bus,
+            Arc::clone(&self.onboarding) as Arc<dyn LanguageGate>,
+        );
         // Checks now and every 6 hours, on its own task (JAR-36).
         self.updates.start();
         let (_voice, model) = tokio::join!(self.voice.start(&self.settings), self.profiles.start());

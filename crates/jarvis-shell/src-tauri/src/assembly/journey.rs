@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use anyhow::Context as _;
 use jarvis_core::{
-    EventBus, JourneyHost, JourneySelection, ModelInstaller, ModelReady, Onboarding,
+    EventBus, JourneyHost, JourneySelection, LanguageGate, ModelInstaller, ModelReady, Onboarding,
     OnboardingHost, ProfileManager, Profiles, SelectedModels,
 };
 use jarvis_model::{LaunchSpec, ProfileError};
@@ -53,7 +53,7 @@ impl Journey {
         // Only what the active profile names, once the journey lets it.
         let selection = Arc::new(JourneySelection::new(
             Arc::clone(profiles),
-            Arc::clone(&onboarding),
+            Arc::clone(&onboarding) as Arc<dyn LanguageGate>,
         ));
         let installer = Arc::new(ModelInstaller::new(
             bus.clone(),
