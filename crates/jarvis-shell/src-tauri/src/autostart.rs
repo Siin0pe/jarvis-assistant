@@ -29,6 +29,29 @@ pub(crate) fn started_hidden(args: impl IntoIterator<Item = OsString>) -> bool {
     args.into_iter().any(|arg| arg == HIDDEN_ARG)
 }
 
+/// The system's entry that starts Jarvis with the computer; `None` in a
+/// development build, whose pages come from the dev server, or when the
+/// entry cannot be prepared.
+pub(crate) fn login_item(env: tauri::Env) -> Option<Box<dyn LoginItem>> {
+    if tauri::is_dev() {
+        return None;
+    }
+    #[cfg(target_os = "linux")]
+    let appimage = env.appimage;
+    #[cfg(not(target_os = "linux"))]
+    let appimage = {
+        drop(env);
+        None
+    };
+    match SystemLoginItem::open(appimage) {
+        Ok(item) => Some(Box::new(item)),
+        Err(err) => {
+            tracing::warn!(error = %format!("{err:#}"), "no start with the computer");
+            None
+        }
+    }
+}
+
 /// The start with the computer while Jarvis runs.
 pub(crate) struct AutostartService {
     /// `None` when this build gives no start entry (a development build).

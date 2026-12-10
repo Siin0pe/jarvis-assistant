@@ -184,9 +184,10 @@ pub(crate) fn hide_to_tray<W: HudWindow>(main: &W, presence: Option<&HudPresence
 /// Tells `presence` whether `window`, labelled `label`, is on screen: shown
 /// and not minimized. A window that cannot say keeps what was known of it.
 pub(crate) fn look<W: HudWindow>(label: &str, window: &W, presence: &HudPresence) {
-    let on_screen = window
-        .is_shown()
-        .and_then(|shown| Ok(shown && !window.is_minimized()?));
+    let on_screen = match window.is_shown() {
+        Ok(shown) => window.is_minimized().map(|minimized| shown && !minimized),
+        Err(err) => Err(err),
+    };
     match on_screen {
         Ok(on_screen) => {
             // A page draws by default: tell it only when its window's state

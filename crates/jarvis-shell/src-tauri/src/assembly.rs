@@ -27,25 +27,27 @@ use jarvis_core::{
 use jarvis_model::{Launcher, LlamaServerConfig, LlamaServerManager};
 use jarvis_protocol::{
     Command, CommandOutcome, CoreSettings, CoreStatus, Engine, GpuProbe, ModelServer, ModelStore,
-    PermissionSettings, PluginStore, ProfileStore, SettingsStore, Updater, ValidationMode,
-    VoiceLink,
+    PluginStore, ProfileStore, SettingsStore, Updater, VoiceLink,
 };
-use jarvis_storage::{
-    Config, ConfigPermissions, ConfigStore, DataDir, HistoryStore, MemoryBank, load_permissions,
-};
+use jarvis_storage::{Config, ConfigStore, DataDir};
 use jarvis_voice::{VoiceParts, VoiceServiceClient};
 
 use crate::builtin_plugins::PluginSources;
 use crate::clock::SystemClock;
 use crate::gpu;
 use crate::routing::try_route;
-use crate::system_paths::{SystemPaths, default_protected_folders};
+use config::{shown_theme, system_time_zone};
+use database::open_database;
 use engine::agent_loop;
+use permissions::permission_gate;
 use plugins::plugin_host;
 use updates::update_manager;
 
+mod config;
+mod database;
 mod engine;
 mod journey;
+mod permissions;
 mod plugins;
 mod sidecar;
 mod telemetry;
@@ -431,68 +433,4 @@ impl Jarvis {
         // Last: on Windows the installer takes over and ends Jarvis.
         self.updates.install_on_exit().await;
     }
-}
-
-/// The stores of `jarvis.db`, created or migrated now: the conversations,
-/// read back after a restart (JAR-9), and the long-term memory, on its own
-/// connection, kept at each close and recalled at each turn (JAR-10).
-fn open_database(data: &DataDir) -> anyhow::Result<(Arc<SessionManager>, Arc<Memory>)> {
-    let database_file = data.database_file();
-    let history = HistoryStore::open(&database_file)
-        .with_context(|| format!("history database: cannot open {}", database_file.display()))?;
-    let memory_bank = MemoryBank::open(&database_file)
-        .with_context(|| format!("memory database: cannot open {}", database_file.display()))?;
-    Ok((
-        Arc::new(SessionManager::new(Arc::new(history))),
-        Arc::new(Memory::new(Arc::new(memory_bank))),
-    ))
-}
-
-/// The permission gate, on `permissions.toml` or, before it exists, the
-/// spec's defaults: confirmations for the sensitive actions, this system's
-/// protected folders (JAR-8, ADR-0024).
-fn permission_gate(data: &DataDir, bus: &EventBus) -> anyhow::Result<PermissionGate> {
-    let file = data.permissions_file();
-    let settings = load_permissions(&file)
-        .with_context(|| format!("permissions: cannot read {}", file.display()))?
-        .unwrap_or_else(|| PermissionSettings {
-            revision: 0,
-            validation: ValidationMode::default(),
-            rules: Vec::new(),
-            protected_folders: default_protected_folders(),
-            forbidden_folders: Vec::new(),
-        });
-    PermissionGate::new(
-        bus.clone(),
-        Arc::new(SystemPaths),
-        Arc::new(ConfigPermissions::new(&file)),
-        &data.root().to_string_lossy(),
-        settings,
-    )
-    .with_context(|| {
-        format!(
-            "permissions: {} cannot be used (a folder that cannot be resolved, or a rule \
-             that is refused)",
-            file.display()
-        )
-    })
-}
-
-/// The system's IANA time zone, for the date and time of the system prompt.
-fn system_time_zone() -> anyhow::Result<String> {
-    let zone = jiff::tz::TimeZone::try_system().context("system time zone: cannot read it")?;
-    zone.iana_name()
-        .map(str::to_owned)
-        .context("system time zone: it has no IANA name")
-}
-
-/// The recorded theme without a plugin's colors: `theme.select` refuses them
-/// until plugins' themes are applied, so a hand-written one is not shown
-/// either.
-fn shown_theme(config: &Config) -> jarvis_protocol::Theme {
-    let mut theme = config.theme.clone();
-    if let Some(plugin) = theme.plugin_id.take() {
-        tracing::warn!(%plugin, "a plugin's theme is ignored: not applied yet");
-    }
-    theme
 }

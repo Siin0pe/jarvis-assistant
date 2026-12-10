@@ -174,7 +174,7 @@ The `down` state is announced and can be left while Jarvis runs (JAR-202, built)
 
 ## Start of Jarvis
 
-Status: **built** in `jarvis-shell` (`Jarvis::assemble`, JAR-62, [ADR-0022](decisions/ADR-0022-composition-root.md)). The shell is the composition root: it reads the configuration and the storage, builds the model server, and plugs the adapters into the core's ports.
+Status: **built** in `jarvis-shell` (`Jarvis::assemble`, JAR-62, [ADR-0022](decisions/ADR-0022-composition-root.md)). The shell is the composition root: it reads the configuration and the storage, builds the model server, and plugs the adapters into the core's ports. Its helpers sit in `assembly/config.rs` (the system time zone and the starting theme), `assembly/database.rs` (the conversation and memory stores) and `assembly/permissions.rs` (the permission gate).
 
 1. The logs start, then Jarvis is assembled. A required service that is missing stops the start, with a message that names it (shown in a message box, JAR-68): the data folder, `config.toml`, `permissions.toml` when it exists (the spec's defaults before), `jarvis.db` (opened and migrated), the llama-server program, a model profile and its files in `<data>/models/`, and the system time zone.
 2. The window opens at once. In the background, the orchestrator follows the model server's health, then the model starts on the active profile (`starting`, then `ready`); a typed request is refused (`model_unavailable`) until it is ready.

@@ -1,0 +1,59 @@
+//! What `config.toml` gives the assembly: the system's time zone for the
+//! system prompt, and the theme the HUD starts on (JAR-149).
+
+use anyhow::Context as _;
+use jarvis_protocol::Theme;
+use jarvis_storage::Config;
+
+/// The system's IANA time zone, for the date and time of the system prompt.
+///
+/// # Errors
+///
+/// When the system has no time zone, or it has no IANA name.
+pub(super) fn system_time_zone() -> anyhow::Result<String> {
+    let zone = jiff::tz::TimeZone::try_system().context("system time zone: cannot read it")?;
+    zone.iana_name()
+        .map(str::to_owned)
+        .context("system time zone: it has no IANA name")
+}
+
+/// The recorded theme without a plugin's colors: `theme.select` refuses them
+/// until plugins' themes are applied, so a hand-written one is not shown
+/// either.
+pub(super) fn shown_theme(config: &Config) -> Theme {
+    let mut theme = config.theme.clone();
+    if let Some(plugin) = theme.plugin_id.take() {
+        tracing::warn!(%plugin, "a plugin's theme is ignored: not applied yet");
+    }
+    theme
+}
+
+#[cfg(test)]
+mod tests {
+    use jarvis_protocol::{Appearance, PluginId};
+
+    use super::*;
+
+    #[test]
+    fn a_plugins_theme_is_ignored_and_the_jarvis_colors_kept() {
+        let config = Config {
+            theme: Theme {
+                plugin_id: Some(PluginId::new("jarvis.study")),
+                appearance: Appearance::Light,
+            },
+            ..Config::default()
+        };
+        assert_eq!(
+            shown_theme(&config),
+            Theme {
+                plugin_id: None,
+                appearance: Appearance::Light,
+            }
+        );
+    }
+
+    #[test]
+    fn a_theme_without_a_plugin_is_kept() {
+        assert_eq!(shown_theme(&Config::default()), Theme::default());
+    }
+}

@@ -28,7 +28,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::Context as _;
-use autostart::{AutostartService, LoginItem, SystemLoginItem, started_hidden};
+use autostart::{AutostartService, login_item, started_hidden};
 use jarvis_model::SystemLauncher;
 use jarvis_models::{Manifest, ModelsFolder};
 use jarvis_plugins::StdioLauncher;
@@ -290,29 +290,6 @@ fn show_main(app: &tauri::AppHandle) {
         app.get_webview_window(hud_windows::MAIN_WINDOW).as_ref(),
         app.get_webview_window(hud_windows::ORB_WINDOW).as_ref(),
     );
-}
-
-/// The system's entry that starts Jarvis with the computer; `None` in a
-/// development build, whose pages come from the dev server, or when the
-/// entry cannot be prepared.
-fn login_item(env: Env) -> Option<Box<dyn LoginItem>> {
-    if tauri::is_dev() {
-        return None;
-    }
-    #[cfg(target_os = "linux")]
-    let appimage = env.appimage;
-    #[cfg(not(target_os = "linux"))]
-    let appimage = {
-        drop(env);
-        None
-    };
-    match SystemLoginItem::open(appimage) {
-        Ok(item) => Some(Box::new(item)),
-        Err(err) => {
-            tracing::warn!(error = %format!("{err:#}"), "no start with the computer");
-            None
-        }
-    }
 }
 
 /// Keys the system accepted for a shortcut reach the core's settings
