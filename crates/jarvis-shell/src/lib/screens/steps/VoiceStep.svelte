@@ -9,14 +9,14 @@
   // speak. The step decides no rule: it sends the existing commands and draws
   // what the core answers (ADR-0005).
   import { untrack } from "svelte";
-  import { send as coreSend, type Send } from "../bridge/send";
-  import type { CoreSettings } from "../protocol/CoreSettings";
-  import type { Lang } from "../protocol/Lang";
-  import type { ModelInstall } from "../protocol/ModelInstall";
-  import type { VoiceInfo } from "../protocol/VoiceInfo";
-  import { newest, refusalText, testRefusalText } from "../settings/voice";
-  import { texts } from "../texts";
-  import Button from "../ui/Button.svelte";
+  import { send as coreSend, type Send } from "../../bridge/send";
+  import type { CoreSettings } from "../../protocol/CoreSettings";
+  import type { Lang } from "../../protocol/Lang";
+  import type { ModelInstall } from "../../protocol/ModelInstall";
+  import type { VoiceInfo } from "../../protocol/VoiceInfo";
+  import { newest, refusalText, testRefusalText } from "../../settings/voice";
+  import { texts } from "../../texts";
+  import Button from "../../ui/Button.svelte";
   import {
     chosenVoice,
     LANGUAGES,
@@ -24,7 +24,7 @@
     settingsForLanguage,
     settingsForVoice,
     voiceChoices,
-  } from "./journey-voice";
+  } from "../journey-voice";
 
   let {
     settings,
