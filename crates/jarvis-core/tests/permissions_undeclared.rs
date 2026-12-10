@@ -12,14 +12,17 @@ mod fakes;
 #[path = "support/permissions.rs"]
 mod support;
 
+use std::io;
+use std::sync::Arc;
 use std::time::Duration;
 
 use fakes::{calls, context, run, says, text_of};
+use jarvis_core::PathResolver;
 use jarvis_protocol::{
     Decision, Engine as _, Event, PermissionRule, PermissionSettings, PluginEngineSpec, PluginId,
     ValidationMode,
 };
-use support::{policies, ran, settings, setup_with};
+use support::{Paths, policies, ran, settings, setup_resolving, setup_with};
 
 /// Runs a turn that calls `files.wipe`: nothing is asked, nothing runs, and
 /// the model is told why.
@@ -101,4 +104,53 @@ async fn a_tool_taken_off_the_manifest_no_longer_runs() {
         .unwrap();
     run(&s.engine, context("efface", vec![])).await;
     assert_eq!(ran(&s.tools), Vec::<String>::new());
+}
+
+/// Resolves like [`Paths`], but panics on a path in `/boom`: a file system
+/// that fails in a way the gate did not plan for.
+#[derive(Debug)]
+struct PanicsInBoom;
+
+impl PathResolver for PanicsInBoom {
+    fn canonicalize(&self, path: &str) -> io::Result<String> {
+        assert!(!path.starts_with("/boom"), "the resolver broke on {path}");
+        Paths.canonicalize(path)
+    }
+}
+
+#[tokio::test]
+async fn a_resolver_that_panics_runs_nothing_and_the_model_is_told() {
+    // The gate assesses on a blocking thread: a panic there reviews nothing,
+    // and a call that was not reviewed never runs (JAR-216), in every mode.
+    for mode in [
+        ValidationMode::Off,
+        ValidationMode::Sensitive,
+        ValidationMode::Actions,
+        ValidationMode::All,
+    ] {
+        let mut s = setup_resolving(
+            vec![
+                calls(&[("files.delete", r#"{"path":"/boom/a.txt"}"#)]),
+                says(&["ok"]),
+            ],
+            settings(mode),
+            Arc::new(PanicsInBoom),
+        )
+        .await;
+        tokio::time::timeout(
+            Duration::from_secs(5),
+            run(&s.engine, context("efface", vec![])),
+        )
+        .await
+        .unwrap_or_else(|_| panic!("{mode:?}: a card waits for an answer"));
+        while let Ok(envelope) = s.events.try_recv() {
+            assert!(
+                !matches!(envelope.event, Event::PermissionRequest { .. }),
+                "{mode:?}: asked"
+            );
+        }
+        assert_eq!(ran(&s.tools), Vec::<String>::new(), "{mode:?}");
+        let result = text_of(s.model.requests()[1].messages.last().unwrap());
+        assert!(result.contains("not reviewed"), "{mode:?}: {result}");
+    }
 }

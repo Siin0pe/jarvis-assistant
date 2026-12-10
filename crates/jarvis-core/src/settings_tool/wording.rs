@@ -102,8 +102,8 @@ fn quiet_hours(lang: Lang, value: &Value) -> Option<String> {
 mod tests {
     use serde_json::json;
 
-    use super::super::table::SETTINGS;
     use super::*;
+    use crate::settings_tool::SETTINGS;
 
     fn setting(key: &str) -> &'static Setting {
         SETTINGS.iter().find(|setting| setting.key == key).unwrap()

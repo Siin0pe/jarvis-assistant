@@ -42,8 +42,8 @@ fn core_label(tool: &str) -> Option<ToolLabel> {
 
 /// The policy of the core's own tools: they only read or show, except
 /// `settings.set` (JAR-192), `memory.remember` (JAR-177) and `plugins.enable`
-/// (JAR-176), steps like any other. « Always » covers one setting only (ADR-0010), and nothing for a
-/// preference: each one is the user's words.
+/// (JAR-176), steps like any other. « Always » covers one setting only
+/// (ADR-0010), and nothing for a preference: each one is the user's words.
 pub(in crate::permissions) fn core_policy(tool: &str) -> ToolPolicy {
     if tool == MEMORY_REMEMBER {
         return ToolPolicy {

@@ -113,10 +113,20 @@ pub(crate) async fn setup(answers: Vec<fakes::Answer>, validation: ValidationMod
 /// [`setup`] with the gate started on `settings`, as read from
 /// `permissions.toml`.
 pub(crate) async fn setup_with(answers: Vec<fakes::Answer>, settings: PermissionSettings) -> Setup {
+    setup_resolving(answers, settings, Arc::new(Paths)).await
+}
+
+/// [`setup_with`] with `resolver` in place of [`Paths`], to see what the gate
+/// does when the file system answers otherwise.
+pub(crate) async fn setup_resolving(
+    answers: Vec<fakes::Answer>,
+    settings: PermissionSettings,
+    resolver: Arc<dyn PathResolver>,
+) -> Setup {
     let bus = EventBus::new();
     let events = bus.subscribe();
     let saved = Arc::new(Saved::default());
-    let gate = PermissionGate::new(bus, Arc::new(Paths), saved.clone(), DATA, settings).unwrap();
+    let gate = PermissionGate::new(bus, resolver, saved.clone(), DATA, settings).unwrap();
     let model = fakes::model(answers);
     let tools = FakeTools::new(&[
         ("jarvis.files", "files.delete", returns("deleted")),
