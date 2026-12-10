@@ -17,6 +17,9 @@ mod server;
 mod stores;
 mod voice;
 
+#[cfg(test)]
+mod fixtures;
+
 pub use chat::{MockAnswer, MockChatModel};
 pub use engine::{MOCK_NOTICES_KEPT, MockEngine};
 pub use memory::MockMemoryStore;

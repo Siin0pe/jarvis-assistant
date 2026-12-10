@@ -438,22 +438,11 @@ pub fn sequences() -> Vec<(&'static str, Vec<CommandOutcome>)> {
 #[cfg(test)]
 mod tests {
     /// Writes the answers as JSON fixtures for the HUD, next to the event
-    /// streams (`TS_RS_EXPORT_DIR/fixtures/outcomes`).
+    /// streams (`TS_RS_EXPORT_DIR/fixtures/outcomes`), and checks each one.
     #[test]
     fn export_outcomes() {
-        let Some(dir) = std::env::var_os("TS_RS_EXPORT_DIR") else {
-            return;
-        };
-        let dir = std::path::Path::new(&dir).join("fixtures/outcomes");
-        std::fs::create_dir_all(&dir).unwrap();
-        for (name, outcome) in super::all() {
-            let json = serde_json::to_string_pretty(&outcome).unwrap();
-            std::fs::write(dir.join(format!("{name}.json")), json + "\n").unwrap();
-        }
-        for (name, outcomes) in super::sequences() {
-            let json = serde_json::to_string_pretty(&outcomes).unwrap();
-            std::fs::write(dir.join(format!("{name}.json")), json + "\n").unwrap();
-        }
+        crate::mock::fixtures::write("fixtures/outcomes", &super::all());
+        crate::mock::fixtures::write("fixtures/outcomes", &super::sequences());
     }
 
     /// A command answered both ways would have two fixtures of one name.
