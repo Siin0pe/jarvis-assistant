@@ -5,10 +5,11 @@ refactor` in Linear) applies to its part of the repository. Without a shared gri
 each review judges against different criteria, and a cleanup silently drops a rule
 that a past bug paid for.
 
-It is drawn from every rule of [AGENTS.md](../AGENTS.md) — the checklist, the
-lessons under « Rules that were broken before », the code rules, the module layout,
-the Tauri and HUD rules — and from the [ADRs](decisions/). Appendix A maps every
-lesson of AGENTS.md to at least one point below, so a rule cannot be lost.
+It is drawn from every rule of [AGENTS.md](../AGENTS.md) — what it asks before code
+is written, the checklist, the lessons under « Rules that were broken before », the
+code rules, the module layout, the Tauri and HUD rules — and from the
+[ADRs](decisions/). Appendix A maps every rule of AGENTS.md to at least one point
+below, so a rule cannot be lost.
 
 ## How to use it
 
@@ -173,6 +174,22 @@ it could read.**
 - Source: AGENTS.md, « Rules that were broken before » « Refuse a declaration
   nothing acts on », « Give every event its plugin scope in the same change »;
   [ADR-0062](decisions/ADR-0062-turn-hooks-refused.md).
+
+**C13. The ticket, the binding ADRs and the architecture of the part are read
+before code is written; a research lead is prototyped, not relied on.**
+- Ask: does the change cite the ticket and each specification section it names
+  (§x, EF-xx, ENF-xx), and is a requirement it does not decide brought back as a
+  question instead of guessed? Was the ADR that binds this part read, and the
+  matching section of `docs/architecture.md`? Is a claim taken from
+  `docs/research/` treated as an open lead with a prototype, never as a decision
+  the change leans on?
+- Check: read the ticket and every §/EF/ENF it cites in the specification (Linear,
+  « Jarvis — Cahier des charges technique et DCD »); read the ADRs that touch the
+  part and its section of [docs/architecture.md](architecture.md); for a lead,
+  name the prototype or the measure that backs it (`git diff origin/main --
+  docs/research/`); no ADR contradicts the change.
+- Source: AGENTS.md, « Before you write code » 1, 2 and 3; [docs/architecture.md](architecture.md);
+  [docs/decisions/README.md](decisions/README.md).
 
 ## 2. Ports and adapters
 
@@ -412,10 +429,10 @@ files live in `tests/support/`.**
   [« Inheriting a dependency from a workspace »](https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html#inheriting-a-dependency-from-a-workspace).
 
 **F4. The MSRV is respected.**
-- Ask: does a new dependency or a new API need a Rust newer than 1.92?
+- Ask: does a new dependency or a new API need a Rust newer than 1.94?
 - Check: `rust-version` in `Cargo.toml` and `docs/setup.md`; the crate's
   `rust-version` on [docs.rs](https://docs.rs/) / crates.io for the locked version;
-  CI's Rust 1.92 job.
+  CI's Rust 1.94 job.
 - Source: AGENTS.md, « Code rules » Dependencies, « Rules that were broken before »
   « Check a new dependency's `rust-version` against the MSRV »; [ADR-0008](decisions/ADR-0008-dependency-version-policy.md).
 
@@ -445,8 +462,10 @@ files live in `tests/support/`.**
 - Ask: does the shell link a crate whose build script needs a native library or an
   environment variable (the sherpa-onnx archive, ONNX Runtime)?
 - Check: `.github/workflows/ci.yml`'s Tauri jobs must run
-  `.github/actions/sherpa-onnx` (and the ONNX Runtime action) when the crate is in
-  the graph; `cargo tree -p jarvis-shell -e normal | grep -i sherpa`.
+  `.github/actions/sherpa-onnx` when the crate is in the graph; the same composite
+  action also brings ONNX Runtime's DLL on Windows, through
+  `.github/scripts/onnxruntime.mjs`; `cargo tree -p jarvis-shell -e normal | grep
+  -i sherpa`.
 - Source: AGENTS.md, « Rules that were broken before » « A crate the application
   links brings its CI setup to the Tauri jobs », « Give a native library to its
   build script yourself in CI »; [ADR-0025](decisions/ADR-0025-sherpa-onnx-static-libraries.md).
@@ -539,6 +558,22 @@ code.**
   over to an `x86-64-v3` binary at launch.
 - Source: AGENTS.md, « Rules that were broken before » « A compile-time feature is
   not the machine's »; [ADR-0042](decisions/ADR-0042-pocket-tts-voices.md); JAR-179.
+
+**O9. A Unix process group is killed by the code that owns it, on drop and once
+more after its leader is reaped.**
+- Ask: does a drop rely on tokio's `kill_on_drop` (the leader alone), on
+  `process-wrap`'s `ProcessGroupChild` (which kills the group on `start_kill` but
+  has no `Drop`), or on `PR_SET_PDEATHSIG` (tied to the thread that started the
+  child, not the process)? After `wait` reaps the leader, is the group killed
+  again, and does `killpg` failing with `ESRCH` or `EPERM` still wait?
+- Check: read `crates/jarvis-process/src/{unix,linux}.rs`; the group is killed on
+  drop, the child starts on a thread that lives as long as Jarvis, and `kill` waits
+  when `killpg` fails. `rmcp`'s own `TokioChildProcess` is refused for this reason:
+  a plugin's server reaches it as a `(stdout, stdin)` pair.
+- Source: AGENTS.md, « Rules that were broken before » « Kill a Unix process group
+  yourself on drop », « Kill a Unix process group once more right after its leader is
+  reaped »; [ADR-0020](decisions/ADR-0020-llama-server-kill-on-linux-and-macos.md),
+  [ADR-0046](decisions/ADR-0046-plugin-servers-client.md).
 
 ## 7. The Rust Book, chapter by chapter
 
@@ -1013,6 +1048,29 @@ levels.**
 - Source: AGENTS.md, « Rules that were broken before » « An instruction in the
   system prompt agrees with what the core does with the answer »; JAR-116.
 
+**S34. A plugin that acts between tool calls sends its notices from a task started
+in `on_initialized`, and its notice queue waits when full.**
+- Ask: does a plugin send a notice from anywhere else, although `on_initialized` is
+  the only point its server gets the client's peer (a reminder comes due with no
+  call at all)? Is the task's notice queue bounded, and does the scheduler wait
+  instead of dropping a notice when it is full?
+- Check: read the plugin's `on_initialized` and its ring
+  (`plugins/reminders/src/`, the queue's capacity doc); the core's receive side is
+  `PLUGIN_NOTICES_KEPT` (`crates/jarvis-core/src/plugins/registry.rs`).
+- Source: AGENTS.md, « Rules that were broken before » « A plugin that acts between
+  tool calls sends its notices from a task started in `on_initialized` »; JAR-38;
+  [ADR-0029](decisions/ADR-0029-bounded-engine-queues.md).
+
+**S35. A released database migration is never edited; a change appends a new one.**
+- Ask: does the change rewrite an SQL migration already released, instead of adding
+  one at the end of the list, so every existing `jarvis.db` is brought forward by
+  the new step?
+- Check: `git diff origin/main -- crates/jarvis-storage/src/database.rs`; the
+  migration list's released entries are untouched, a new one is appended, and
+  `migrations_are_valid` passes.
+- Source: AGENTS.md, « Code rules » Storage; [ADR-0012](decisions/ADR-0012-local-storage.md);
+  JAR-245.
+
 ## 9. A library before code
 
 **L1. A parser, a protocol, an OS wrapper or a concurrency primitive is searched
@@ -1030,7 +1088,7 @@ before it is written.**
 
 **L2. The crate is stable, maintained, within the MSRV, and its licenses and
 features' licenses are allowed.**
-- Ask: is the crate a stable release, maintained, with `rust-version ≤ 1.92`, and
+- Ask: is the crate a stable release, maintained, with `rust-version ≤ 1.94`, and
   are its license and its features' transitive licenses allowed?
 - Check: the crate's page on crates.io and docs.rs for the locked version;
   `cargo deny check licenses` after adding it; `Cargo.lock`.
@@ -1433,8 +1491,9 @@ has its own box, and scroll bars keep their colours.**
 **H14. A frame that offers navigation owes the way out of its last step.**
 - Ask: does the last step of a journey offer « Terminer » and send the command that
   records completion, or disable « Suivant » forever?
-- Check: read the journey's steps (`crates/jarvis-shell/src/lib/onboarding/`); a
-  test that finishes the journey and reopens it.
+- Check: read the journey's steps (`crates/jarvis-shell/src/lib/screens/Journey.svelte`
+  and `crates/jarvis-shell/src/lib/screens/journey/`); a test that finishes the
+  journey and reopens it.
 - Source: AGENTS.md, « Rules that were broken before » « A frame that offers
   navigation owes the way out of its last step »; [ADR-0072](decisions/ADR-0072-onboarding-journey.md);
   JAR-263.
@@ -1508,7 +1567,8 @@ relied on.**
 - Ask: does Renovate read the locked versions of the npm workspace (not the hoisted
   root ones), and does a grouped rule keep the preset's `groupSlug`?
 - Check: `renovate --platform=local --dry-run=lookup` with Node 24.22 or later
-  (`npx -p node@24 -p renovate@<version> -- renovate …`); read `renovate.json`.
+  (`npx -p node@24 -p renovate@<version> -- renovate …`); read
+  `.github/renovate.json`.
 - Source: AGENTS.md, « Rules that were broken before » « Dry-run a dependency bot's
   configuration on this repository before relying on it »;
   [ADR-0019](decisions/ADR-0019-renovate-dependency-updates.md),
@@ -1736,13 +1796,21 @@ ticket that meets one records its answer here and in the ticket.
 
 The rows quote each rule by its opening words; the point column names the grid
 point(s) that ask its question. A rule with more than one point is judged by each
-of them. Every rule of the sections « Checks are never bypassed », « Checklist for
-every change », « Rules that were broken before », « Code rules », « Module
-layout », « Tauri and HUD rules » and « Git workflow » appears below; the table
-« Numbers from the specification » is covered by N1 and N5, and the « Official
-references » table by C4.
+of them. Every rule of the sections « Before you write code », « Checks are never
+bypassed », « Checklist for every change », « Rules that were broken before »,
+« Code rules », « Module layout », « Tauri and HUD rules » and « Git workflow »
+appears below; the table « Numbers from the specification » is covered by N1 and
+N5, and the « Official references » table by C4.
 
-### A.1 Checks are never bypassed
+### A.1 Before you write code
+
+| Rule | Point |
+|---|---|
+| Read the Linear ticket (team JAR) and the specification sections it cites (§x, EF-xx, ENF-xx); the spec is not in this repository, so a requirement it does not decide is asked for, never guessed | C13, N1 |
+| Read `docs/decisions/` (the ADRs) and the section of `docs/architecture.md` for the part you touch; ADRs are binding | C13 |
+| Open leads in `docs/research/` are **not** decisions: prototype before relying on them | C13 |
+
+### A.2 Checks are never bypassed
 
 | Rule | Point |
 |---|---|
@@ -1751,7 +1819,7 @@ references » table by C4.
 | An exception says why, and goes when it no longer applies | C2 |
 | Report a check you could not run (a system you do not have, a tool that cannot install) as not run, never as passed | C7 |
 
-### A.2 Checklist for every change
+### A.3 Checklist for every change
 
 | Rule | Point |
 |---|---|
@@ -1766,10 +1834,11 @@ references » table by C4.
 | Proven: every fix has a test, named, that a mutation of the fix makes fail | C3, T1 |
 | Recorded: `docs/architecture.md`, the ADRs and this file change in the same pull request | C5 |
 
-### A.3 Rules that were broken before
+### A.4 Rules that were broken before
 
-The 202 lessons, in the order AGENTS.md lists them. The links of the
-original rule are kept as their text, so no anchor of this page is implied.
+The 198 lessons, and the four triggers above them, in the order AGENTS.md lists
+them. The links of the original rule are kept as their text, so no anchor of this
+page is implied.
 
 | # | Lesson (opening words) | Point |
 |---|---|---|
@@ -1778,7 +1847,7 @@ original rule are kept as their text, so no anchor of this page is implied.
 | 3 | drop an approach that did not work; | C8 |
 | 4 | hit behavior that surprised you: a crate default, a lint that differs between versions, a compiler error with a non-obvious fix. | C8 |
 | 5 | **The core holds no business features** (spec §5, principle 1): orchestration, agent engine, permissions and plugin hosting only. Features such as… | P4 |
-| 6 | **A plugin that acts between tool calls sends its notices from a task started in `on_initialized`**: that is the only point its server gets the cli… | S9 |
+| 6 | **A plugin that acts between tool calls sends its notices from a task started in `on_initialized`**: that is the only point its server gets the cli… | S34 |
 | 7 | **Jarvis must run on the i5-3470, and is judged on larger machines**: a latency of the spec (ENF-01, §6.1, §6.2) measured on the i5 is reported as… | N2 |
 | 8 | **Use the spec's numbers, never your own.** If you write a timeout, a budget or a latency in code or docs, it must match the table below. If a valu… | N1 |
 | 9 | **"Always allow" covers one precise argument value**, never a whole tool that asks for confirmation (ADR-0010). A path in a protected folder is ask… | S2 |
@@ -1827,14 +1896,14 @@ original rule are kept as their text, so no anchor of this page is implied.
 | 52 | **A YAML parser drops comments**: compare the raw lines when a check depends on an inline comment such as the action version (`uses: owner/action@s…` | C9 |
 | 53 | **Dry-run a dependency bot's configuration on this repository before relying on it** (`renovate --platform=local --dry-run=lookup`, with Node 24.22… | V6 |
 | 54 | **Test a file rotation with a rotated file held open on Windows**: an antivirus or the indexer can keep a fresh file open for a moment, and Windows… | T15 |
-| 55 | **Kill a Unix process group yourself on drop**: `process-wrap`'s `KillOnDrop` only sets tokio's `kill_on_drop`, which kills the leader, and its `Pr…` | O2 |
+| 55 | **Kill a Unix process group yourself on drop**: `process-wrap`'s `KillOnDrop` only sets tokio's `kill_on_drop`, which kills the leader, and its `Pr…` | O9 |
 | 56 | **Read a child's output as bytes, until the pipe closes, with a bound on what is kept of a line**: `BufReader::lines` returns an error at the first… | S29 |
 | 57 | **Point an FTS5 index at a key `VACUUM` keeps, or copy the content, and delete from it by a key it indexes**: an external-content FTS5 table follow… | S30 |
 | 58 | **Declare a workspace dependency only when a crate inherits it**: `cargo::unused_workspace_dependencies` only warns and `-D warnings` does not appl… | F2 |
 | 59 | **A task spawned during a turn stays in the turn's span** (`.in_current_span()`, or `.instrument(span)`): `tokio::spawn` starts a task with no span… | S9 |
 | 60 | **Tauri's `run` never returns**: `App::run` (and `Builder::run`) end the process with `std::process::exit`, so nothing is dropped after it and the… | H12 |
 | 61 | **A command from the HUD or the CLI carries only what the user can say themselves**: `turn.submit` took any `UserInput`, so a webview could send a… | H2 |
-| 62 | **Kill a Unix process group once more right after its leader is reaped**, and still wait when `killpg` fails with `ESRCH` or `EPERM`: once `wait` r… | O2 |
+| 62 | **Kill a Unix process group once more right after its leader is reaped**, and still wait when `killpg` fails with `ESRCH` or `EPERM`: once `wait` r… | O9 |
 | 63 | **A span whose fields every line needs must survive the log filter**: the `turn` span was an `info_span!`, so `RUST_LOG=warn` dropped it, and `jarv…` | S3 |
 | 64 | **Page with a cursor on a unique key, in the listing order**: `history.list` paged by `before_ms` alone, so a session sharing the last listed one's… | S31 |
 | 65 | **Fold both sides of a SQLite text search in Rust**: `LIKE` folds A-Z alone, so « MÉTÉO » did not find « météo à Lyon » in the product's main langu… | S30 |
@@ -1977,7 +2046,7 @@ original rule are kept as their text, so no anchor of this page is implied.
 | 202 | **Never give two files of one folder names that differ only by case**: Windows and macOS keep one of them, and svelte-check refused the project on… | A11 |
 
 
-### A.4 Code rules
+### A.5 Code rules
 
 | Rule | Point |
 |---|---|
@@ -1995,9 +2064,9 @@ original rule are kept as their text, so no anchor of this page is implied.
 | All repository content (code, comments, docs, commit messages) is in English. | G6 |
 | Logs and events of a turn carry its `turn_id` (ENF-10); never log secrets, tokens, or file and mail contents. | S3 |
 | Every new behavior and every bug fix gets a test that fails without the change. | T1 |
-| Storage goes through `crates/jarvis-storage`: no SQL elsewhere, secrets only in the system credential store (`Secrets::system()`), and a released d… | S30, S2 |
+| Storage goes through `crates/jarvis-storage`: no SQL elsewhere, secrets only in the system credential store (`Secrets::system()`), and a released d… | S30, S2, S35 |
 
-### A.5 Module layout
+### A.6 Module layout
 
 | Rule | Point |
 |---|---|
@@ -2010,7 +2079,7 @@ original rule are kept as their text, so no anchor of this page is implied.
 | Re-export the public types at the crate root with `pub use` in `lib.rs`, so moving a type between modules changes no caller and no generated binding. | A8 |
 | Split by domain or role, never by type: a file holds what belongs together, not one struct or function each. A small module is right when it names… | D2, A5 |
 
-### A.6 Tauri and HUD rules
+### A.7 Tauri and HUD rules
 
 | Rule | Point |
 |---|---|
@@ -2020,7 +2089,7 @@ original rule are kept as their text, so no anchor of this page is implied.
 | Svelte 5 runes (`$state`, `$derived`, `$effect`); TypeScript strict; import protocol types from `src/lib/protocol/`, never redeclare them. | H6 |
 | Accessibility (ENF-07): real `<button>` / `<a href>` / labelled `<input>`, everything reachable with the keyboard, text contrast ≥ 4.5:1, `prefers-…` | H7 |
 
-### A.7 Git workflow
+### A.8 Git workflow
 
 | Rule | Point |
 |---|---|
