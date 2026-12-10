@@ -336,8 +336,10 @@ src/
   settings.rs      only settings (CoreSettings, QuietHours, AudioDevice)
   notice.rs        notices: a notice is not a setting
   update.rs        UpdateState
-  plugin.rs        manifest types and plugin state
+  plugin.rs        PluginState and PluginInfo, and the `pub use` of the manifest
   plugin/
+    manifest.rs    the manifest types and ManifestError, built on interface/settings
+    core.rs        the core plugin's id and the tools it gives the model
     validate.rs    the validation logic, moved out once plugin.rs passed 800 lines
   lib.rs           `pub use` of every public type, so moves change no caller
 ```
