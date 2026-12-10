@@ -7,8 +7,8 @@ use std::time::Duration;
 use async_trait::async_trait;
 use jarvis_protocol::mock::MockVoiceLink;
 use jarvis_protocol::{
-    AudioDevice, CoreSettings, CpuProbe, GpuProbe, GpuSample, Lang, ListenState, TurnId,
-    VoiceError, VoiceEvent, VoiceLevels, VoiceLink, VoiceMode,
+    AudioDevice, CoreSettings, CpuProbe, GpuProbe, GpuSample, Lang, ListenState, NvidiaCard,
+    TurnId, VoiceError, VoiceEvent, VoiceLevels, VoiceLink, VoiceMode,
 };
 use tokio::sync::{mpsc, watch};
 
@@ -24,6 +24,15 @@ impl GpuProbe for FixedGpu {
             gpu_percent: Some(37.5),
         }
     }
+
+    async fn card(&self) -> Option<NvidiaCard> {
+        Some(NvidiaCard {
+            name: Some("NVIDIA GeForce RTX 3060".to_owned()),
+            vram_total_mib: Some(8_188),
+            vram_free_mib: Some(3_068),
+            driver_version: Some("580.65.06".to_owned()),
+        })
+    }
 }
 
 /// A machine whose card nobody reads: every value unknown.
@@ -33,6 +42,10 @@ pub(crate) struct NoGpu;
 impl GpuProbe for NoGpu {
     async fn sample(&self) -> GpuSample {
         GpuSample::default()
+    }
+
+    async fn card(&self) -> Option<NvidiaCard> {
+        None
     }
 }
 

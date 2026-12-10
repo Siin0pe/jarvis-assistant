@@ -26,7 +26,7 @@ use jarvis_core::{
 };
 use jarvis_model::{Launcher, LlamaServerConfig, LlamaServerManager};
 use jarvis_protocol::{
-    Command, CommandOutcome, CoreSettings, CoreStatus, Engine, ModelServer, ModelStore,
+    Command, CommandOutcome, CoreSettings, CoreStatus, Engine, GpuProbe, ModelServer, ModelStore,
     PermissionSettings, PluginStore, ProfileStore, SettingsStore, Updater, ValidationMode,
     VoiceLink,
 };
@@ -37,7 +37,6 @@ use jarvis_voice::{VoiceParts, VoiceServiceClient};
 
 use crate::builtin_plugins::PluginSources;
 use crate::clock::SystemClock;
-use crate::cpu::SystemCpu;
 use crate::gpu;
 use crate::routing::try_route;
 use crate::system_paths::{SystemPaths, default_protected_folders};
@@ -49,6 +48,7 @@ mod engine;
 mod journey;
 mod plugins;
 mod sidecar;
+mod telemetry;
 mod updates;
 
 /// Environment variable naming the llama-server program, for a development
@@ -103,6 +103,9 @@ pub struct Jarvis {
     models: Arc<ModelInstaller>,
     /// The first-launch journey (`onboarding.*`, JAR-261).
     onboarding: Arc<Onboarding>,
+    /// The graphics card's probe, also read once by the journey's machine
+    /// step (JAR-262).
+    gpu: Arc<dyn GpuProbe>,
     /// What links the journey to the profiles and the installer.
     journey_host: Arc<JourneyHost>,
     /// The updates of Jarvis (`update.check`, `update.install`).
@@ -160,11 +163,16 @@ impl Jarvis {
         let plugin_choices = config.plugins.clone();
         let onboarding_progress = config.onboarding;
         let (settings, saved_profiles) = config.into_parts();
+        // A choice written in the file; a first start seeds the catalogue
+        // without writing one, so the journey still records the user's
+        // (JAR-261, ADR-0072).
+        let profile_chosen = saved_profiles.active.is_some();
         // A first start has no profile: the catalogue, one per card size.
-        let saved_profiles = jarvis_models::catalogue::or_catalogue(
-            saved_profiles,
-            &jarvis_models::Manifest::bundled().context("models.lock")?,
-        );
+        let manifest = jarvis_models::Manifest::bundled().context("models.lock")?;
+        let saved_profiles = jarvis_models::catalogue::or_catalogue(saved_profiles, &manifest);
+        // The tiers the journey proposes from, never a list of its own
+        // (JAR-262).
+        let tiers = jarvis_models::catalogue::tiers(&manifest);
         let (sessions, memory) = open_database(data)?;
         let time_zone = system_time_zone()?;
 
@@ -188,16 +196,20 @@ impl Jarvis {
         // a time.
         let store = Arc::new(ConfigStore::new(&config_file));
         let permissions = permission_gate(data, &bus)?;
-        let profiles = Arc::new(
-            ProfileManager::new(
-                Arc::clone(&server) as Arc<dyn ModelServer>,
-                Arc::clone(&store) as Arc<dyn ProfileStore>,
-                saved_profiles,
-                bus.clone(),
-                settings.language,
-            )
-            .with_context(|| format!("model profile: {}", config_file.display()))?,
-        );
+        let profiles = ProfileManager::new(
+            Arc::clone(&server) as Arc<dyn ModelServer>,
+            Arc::clone(&store) as Arc<dyn ProfileStore>,
+            saved_profiles,
+            bus.clone(),
+            settings.language,
+        )
+        .with_context(|| format!("model profile: {}", config_file.display()))?;
+        // A first start seeds the catalogue: its active profile is not a
+        // choice, and the journey's `profile.select` records one (JAR-261).
+        if !profile_chosen {
+            profiles.forget_choice();
+        }
+        let profiles = Arc::new(profiles);
         // The profile's files, checked now rather than when the model starts
         // in the background. The key is drawn at each launch: none here.
         journey::check_active_profile(&profiles, program, &models_dir)?;
@@ -244,7 +256,8 @@ impl Jarvis {
             Arc::new(permissions.clone()),
             version,
         );
-        let telemetry = telemetry(&bus, &orchestrator, &voice);
+        let gpu: Arc<dyn GpuProbe> = gpu::system();
+        let telemetry = telemetry::of(&bus, &orchestrator, &voice, Arc::clone(&gpu));
         let journey = journey::Journey::assemble(
             &bus,
             &store,
@@ -253,6 +266,7 @@ impl Jarvis {
             models,
             program,
             &models_dir,
+            tiers,
         );
         Ok(Self {
             updates: update_manager(data, &bus, updater, &orchestrator, &sessions, &memory),
@@ -271,6 +285,7 @@ impl Jarvis {
             telemetry,
             models: journey.installer,
             onboarding: journey.onboarding,
+            gpu,
             journey_host: journey.host,
             plugins,
         })
@@ -370,6 +385,9 @@ impl Jarvis {
     ///
     /// When the model server does not start; its state is `down` then.
     pub async fn start(&self) -> anyhow::Result<()> {
+        // The card, once: the journey's machine step and the tier it
+        // proposes (JAR-262).
+        self.onboarding.detect_machine(self.gpu.as_ref()).await;
         // The relays run as long as the server and the voice publish.
         drop(self.orchestrator.relay_model_health(self.server.as_ref()));
         drop(self.orchestrator.listen());
@@ -410,23 +428,6 @@ impl Jarvis {
         // Last: on Windows the installer takes over and ends Jarvis.
         self.updates.install_on_exit().await;
     }
-}
-
-/// The telemetry of a visible HUD, on the system's graphics card (JAR-166):
-/// NVML on Windows and Linux, the kernel's counters on Linux for AMD,
-/// nothing on macOS yet.
-fn telemetry(
-    bus: &EventBus,
-    orchestrator: &Arc<Orchestrator>,
-    voice: &Arc<VoiceServiceClient>,
-) -> Telemetry {
-    Telemetry::new(
-        bus.clone(),
-        Arc::clone(orchestrator),
-        Arc::clone(voice) as Arc<dyn VoiceLink>,
-        gpu::system(),
-        Arc::new(SystemCpu::default()),
-    )
 }
 
 /// The stores of `jarvis.db`, created or migrated now: the conversations,

@@ -12,7 +12,7 @@ use jarvis_core::{
     OnboardingHost, ProfileManager, Profiles, SelectedModels,
 };
 use jarvis_model::{LaunchSpec, ProfileError};
-use jarvis_protocol::{ModelStore, OnboardingProgress, SettingsStore};
+use jarvis_protocol::{CatalogueTier, ModelStore, OnboardingProgress, SettingsStore};
 use jarvis_storage::ConfigStore;
 
 /// The journey, the installer and the host that links them.
@@ -23,8 +23,13 @@ pub(super) struct Journey {
 }
 
 impl Journey {
-    /// Wires the journey (as `config.toml` left it, `stored`) to the
-    /// profiles and the installer over `models`.
+    /// Wires the journey (as `config.toml` left it, `stored`, proposing
+    /// among the catalogue's `tiers`) to the profiles and the installer
+    /// over `models`.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the journey's parts, taken from `assemble`"
+    )]
     pub(super) fn assemble(
         bus: &EventBus,
         store: &Arc<ConfigStore>,
@@ -33,11 +38,13 @@ impl Journey {
         models: Arc<dyn ModelStore>,
         program: &Path,
         models_dir: &Path,
+        tiers: Vec<CatalogueTier>,
     ) -> Self {
         let onboarding = Arc::new(Onboarding::new(
             bus.clone(),
             Arc::clone(store) as Arc<dyn SettingsStore>,
             stored,
+            tiers,
         ));
         // A profile whose model is not installed is adopted, not started:
         // the installer starts its server when the model is ready.

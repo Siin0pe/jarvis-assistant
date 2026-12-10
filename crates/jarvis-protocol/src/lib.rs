@@ -81,7 +81,7 @@ pub use mcp::{McpLauncher, McpSession, NoticeSender};
 pub use memory::{
     MEMORY_ITEM_MAX_BYTES, MemoryCursor, MemoryItem, MemoryKind, MemoryPage, MemoryStore,
 };
-pub use model::{ModelHealth, ModelProfile, ProfileKind, SavedProfiles};
+pub use model::{CatalogueTier, ModelHealth, ModelProfile, ProfileKind, SavedProfiles};
 pub use model_install::{
     InstallOutcome, InstallPhase, InstallProgress, ModelInstall, ModelItem, ModelItemStatus,
     ModelPart, ModelStore, ModelStoreError, NeededModel,
@@ -90,7 +90,10 @@ pub use notice::{
     Notice, NoticeAction, NoticeLevel, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD,
     PluginNotice, PluginNoticeClear,
 };
-pub use onboarding::{OnboardingProgress, OnboardingState, OnboardingStep};
+pub use onboarding::{
+    MINIMUM_DRIVER_MAJOR, MachineState, NvidiaCard, OnboardingProgress, OnboardingState,
+    OnboardingStep,
+};
 pub use permission::{
     AlwaysOffer, Decision, PermissionReason, PermissionRequest, PermissionRule, PermissionSettings,
     PlannedCall, RuleError, ToolPlan, UserDecision, ValidationMode,
@@ -135,4 +138,4 @@ pub use voice::{
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 34;
+pub const PROTOCOL_VERSION: u32 = 35;

@@ -9,7 +9,7 @@
 
 use std::sync::Arc;
 
-use jarvis_protocol::GpuSample;
+use jarvis_protocol::{GpuSample, NvidiaCard};
 use nvml_wrapper::Nvml;
 use tokio::sync::OnceCell;
 
@@ -26,11 +26,10 @@ impl NvmlProbe {
         Self::default()
     }
 
-    /// The first NVIDIA card's values, or `None` when NVML is absent or
-    /// did not start.
-    pub(crate) async fn sample(&self) -> Option<GpuSample> {
-        let nvml = self
-            .nvml
+    /// The driver's library, loaded at the first reading; `None` when it is
+    /// absent or did not start, once and for every later reading.
+    async fn nvml(&self) -> Option<Arc<Nvml>> {
+        self.nvml
             .get_or_init(|| async {
                 match tokio::task::spawn_blocking(Nvml::init).await {
                     Ok(Ok(nvml)) => Some(Arc::new(nvml)),
@@ -45,11 +44,30 @@ impl NvmlProbe {
                 }
             })
             .await
-            .clone()?;
+            .clone()
+    }
+
+    /// The first NVIDIA card's values, or `None` when NVML is absent or
+    /// did not start.
+    pub(crate) async fn sample(&self) -> Option<GpuSample> {
+        let nvml = self.nvml().await?;
         match tokio::task::spawn_blocking(move || read(&nvml)).await {
             Ok(sample) => sample,
             Err(err) => {
                 tracing::debug!(error = %err, "reading NVML stopped");
+                None
+            }
+        }
+    }
+
+    /// The first NVIDIA card, its memory and its driver, or `None` when
+    /// NVML is absent or lists no card (JAR-262).
+    pub(crate) async fn card(&self) -> Option<NvidiaCard> {
+        let nvml = self.nvml().await?;
+        match tokio::task::spawn_blocking(move || read_card(&nvml)).await {
+            Ok(card) => card,
+            Err(err) => {
+                tracing::debug!(error = %err, "reading the NVIDIA card stopped");
                 None
             }
         }
@@ -72,6 +90,36 @@ fn read(nvml: &Nvml) -> Option<GpuSample> {
         vram_total_mib: memory.as_ref().and_then(|memory| mib(memory.total)),
         gpu_percent: usage.and_then(|usage| percent(usage.gpu)),
     })
+}
+
+/// The first card NVML lists, with its memory and its system driver. A
+/// value the driver does not give stays `None`.
+fn read_card(nvml: &Nvml) -> Option<NvidiaCard> {
+    if nvml.device_count().ok()? == 0 {
+        return None;
+    }
+    let device = nvml.device_by_index(0).ok()?;
+    Some(card(
+        device.name().ok(),
+        device.memory_info().ok().as_ref(),
+        nvml.sys_driver_version().ok(),
+    ))
+}
+
+/// The card in the protocol's shape: NVML's bytes become MiB, its free and
+/// total memory keep their own fields, and a value the driver did not give
+/// stays `None`.
+fn card(
+    name: Option<String>,
+    memory: Option<&nvml_wrapper::struct_wrappers::device::MemoryInfo>,
+    driver_version: Option<String>,
+) -> NvidiaCard {
+    NvidiaCard {
+        name,
+        vram_total_mib: memory.as_ref().and_then(|memory| mib(memory.total)),
+        vram_free_mib: memory.as_ref().and_then(|memory| mib(memory.free)),
+        driver_version,
+    }
 }
 
 /// Bytes to MiB; a value too large for the protocol's `u32` stays unknown.
@@ -104,6 +152,40 @@ mod tests {
         assert!(probe.nvml.initialized());
         assert_eq!(probe.sample().await, None);
         assert_eq!(probe.sample().await, None);
+        // The journey's machine step reads the same absent library: no card.
+        assert_eq!(probe.card().await, None);
+    }
+
+    #[test]
+    fn a_cards_free_and_total_memory_keep_their_own_fields() {
+        // What `read_card` builds from the driver's answer: swapping free
+        // and total would make the journey and the HUD lie about the card.
+        let memory = nvml_wrapper::struct_wrappers::device::MemoryInfo {
+            free: 3 * 1024 * 1024 * 1024,
+            reserved: 0,
+            total: 8 * 1024 * 1024 * 1024,
+            used: 5 * 1024 * 1024 * 1024,
+            version: 0,
+        };
+
+        let card = card(
+            Some("NVIDIA GeForce RTX 3060".to_owned()),
+            Some(&memory),
+            Some("580.65.06".to_owned()),
+        );
+
+        assert_eq!(card.vram_total_mib, Some(8_192));
+        assert_eq!(card.vram_free_mib, Some(3_072));
+        assert_eq!(card.name.as_deref(), Some("NVIDIA GeForce RTX 3060"));
+        assert_eq!(card.driver_version.as_deref(), Some("580.65.06"));
+    }
+
+    #[test]
+    fn a_card_the_driver_barely_describes_keeps_what_it_gave() {
+        let card = card(Some("NVIDIA".to_owned()), None, None);
+        assert_eq!(card.vram_total_mib, None);
+        assert_eq!(card.vram_free_mib, None);
+        assert_eq!(card.driver_version, None);
     }
 
     #[test]

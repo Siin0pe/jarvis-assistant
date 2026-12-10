@@ -260,6 +260,7 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 - **Record a state only once the call that makes it true succeeded, or ask again**: the shell recorded a window as hidden when `SetIsVisible` had been refused, so no later look asked again and the hidden page kept drawing against ENF-02; `set_page` now reports the failure and the tell is asked again at the next look (JAR-243).
 - **Check each update channel with its own updater, not one list of endpoints**: `tauri-plugin-updater` 2.14.1 stops at the first endpoint whose manifest it parses and only then compares versions (`update_from_release`), so an older `latest-beta.json` hid a newer `latest.json` from a beta build; the shell builds one updater per endpoint and keeps the first actual update (JAR-254).
 - **A file another machine downloads must sit on a published Release**: `releases/download/beta/latest-beta.json` is not served from a draft, so a beta Release publishes at once as a prerelease (invisible to `releases/latest`) and the fixed `beta` Release is created published; the live Release stays a draft until the human reads it (JAR-254).
+- **Give every event its plugin scope in the same change**: `onboarding.state` reached `EVENT_TYPES` without `event_scope` (JAR-261), so no plugin could subscribe to it and `every_event_has_a_widget_scope` failed on the branch; found starting JAR-262 on it, and fixed there.
 
 ## Numbers from the specification
 

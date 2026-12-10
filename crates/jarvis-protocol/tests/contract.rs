@@ -244,6 +244,7 @@ fn events_use_spec_names() {
                     step: OnboardingStep::Welcome,
                     open: true,
                     relaunched: false,
+                    machine: None,
                 },
             },
             "onboarding.state",

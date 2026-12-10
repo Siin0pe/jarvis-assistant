@@ -6,7 +6,7 @@
 //! The picks come from the research of 2026-12-09 and are **to be confirmed
 //! by the S1 spike (JAR-41)**.
 
-use jarvis_protocol::{ModelProfile, ModelProfileId, ProfileKind, SavedProfiles};
+use jarvis_protocol::{CatalogueTier, ModelProfile, ModelProfileId, ProfileKind, SavedProfiles};
 
 use crate::manifest::Manifest;
 
@@ -20,40 +20,71 @@ const CTX_SIZE: u32 = 32_768;
 /// the user choose: the middle of the catalogue.
 pub const DEFAULT_PROFILE: &str = "8gb";
 
-/// A profile of the catalogue: its name, then the `models.lock` ids of its
-/// language model and its vision projector.
-const TIERS: [(&str, ProfileKind, &str, &str); 5] = [
-    (
-        "4gb",
-        ProfileKind::Light,
-        "qwen3.5-4b-q4-k-m",
-        "qwen3.5-4b-mmproj",
-    ),
-    (
-        "8gb",
-        ProfileKind::Light,
-        "qwen3.5-9b-q4-k-m",
-        "qwen3.5-9b-mmproj",
-    ),
-    (
-        "12gb",
-        ProfileKind::Light,
-        "qwen3.5-9b-q8-0",
-        "qwen3.5-9b-mmproj",
-    ),
-    (
-        "16gb",
-        ProfileKind::Standard,
-        "qwen3.8-27b-ud-q3-k-xl",
-        "qwen3.8-27b-mmproj",
-    ),
-    (
-        "32gb",
-        ProfileKind::Standard,
-        "qwen4-35b-a3b-q4-k-m",
-        "qwen4-35b-a3b-mmproj",
-    ),
+/// A rung of the catalogue: its profile's name and kind, the `models.lock`
+/// ids of its language model and its vision projector, and the size of the
+/// card it is for. The research measured each model's use at a 32k context
+/// with vision (ADR-0071, « Est. VRAM at 32k (text / + vision) »); the card's
+/// size less that estimate is the margin the catalogue leaves for the
+/// desktop.
+struct Tier {
+    name: &'static str,
+    kind: ProfileKind,
+    model_id: &'static str,
+    mmproj_id: &'static str,
+    size_gib: u32,
+}
+
+const TIERS: [Tier; 5] = [
+    Tier {
+        name: "4gb",
+        kind: ProfileKind::Light,
+        model_id: "qwen3.5-4b-q4-k-m",
+        mmproj_id: "qwen3.5-4b-mmproj",
+        // The model uses 4.2 GiB with vision at 32k.
+        size_gib: 4,
+    },
+    Tier {
+        name: "8gb",
+        kind: ProfileKind::Light,
+        model_id: "qwen3.5-9b-q4-k-m",
+        mmproj_id: "qwen3.5-9b-mmproj",
+        // The model uses 6.7 GiB with vision at 32k.
+        size_gib: 8,
+    },
+    Tier {
+        name: "12gb",
+        kind: ProfileKind::Light,
+        model_id: "qwen3.5-9b-q8-0",
+        mmproj_id: "qwen3.5-9b-mmproj",
+        // The model uses 9.8 GiB with vision at 32k.
+        size_gib: 12,
+    },
+    Tier {
+        name: "16gb",
+        kind: ProfileKind::Standard,
+        model_id: "qwen3.8-27b-ud-q3-k-xl",
+        mmproj_id: "qwen3.8-27b-mmproj",
+        // The model uses 14.5 GiB with vision at 32k.
+        size_gib: 16,
+    },
+    Tier {
+        name: "32gb",
+        kind: ProfileKind::Standard,
+        model_id: "qwen4-35b-a3b-q4-k-m",
+        mmproj_id: "qwen4-35b-a3b-mmproj",
+        // The model uses 21.2 GiB with vision at 32k.
+        size_gib: 32,
+    },
 ];
+
+/// The first file of `id`'s entry, when `manifest` holds it.
+fn first_file(manifest: &Manifest, id: &str) -> Option<String> {
+    manifest
+        .model(id)
+        .ok()
+        .and_then(|model| model.files.first())
+        .map(|file| file.name.clone())
+}
 
 /// The profiles of the catalogue that `manifest` holds, each linked to its
 /// entries: `model` is the first file of the model's entry (the first part
@@ -61,27 +92,38 @@ const TIERS: [(&str, ProfileKind, &str, &str); 5] = [
 /// A tier whose entries are not in `manifest` is left out.
 #[must_use]
 pub fn size_profiles(manifest: &Manifest) -> Vec<ModelProfile> {
-    let first_file = |id: &str| {
-        manifest
-            .model(id)
-            .ok()
-            .and_then(|model| model.files.first())
-            .map(|file| file.name.clone())
-    };
     TIERS
         .iter()
-        .filter_map(|&(name, kind, model_id, mmproj_id)| {
+        .filter_map(|tier| {
             Some(ModelProfile {
-                name: ModelProfileId::new(name),
-                kind,
+                name: ModelProfileId::new(tier.name),
+                kind: tier.kind,
                 base_url: BASE_URL.to_owned(),
-                model: first_file(model_id)?,
-                mmproj: Some(first_file(mmproj_id)?),
-                model_id: Some(model_id.to_owned()),
-                mmproj_id: Some(mmproj_id.to_owned()),
+                model: first_file(manifest, tier.model_id)?,
+                mmproj: Some(first_file(manifest, tier.mmproj_id)?),
+                model_id: Some(tier.model_id.to_owned()),
+                mmproj_id: Some(tier.mmproj_id.to_owned()),
                 ctx_size: CTX_SIZE,
                 local: true,
             })
+        })
+        .collect()
+}
+
+/// The catalogue's tiers that `manifest` holds, for the onboarding's
+/// proposal (JAR-262): the profiles and the size of the card each is for. A
+/// tier whose entries are not in `manifest` is left out.
+#[must_use]
+pub fn tiers(manifest: &Manifest) -> Vec<CatalogueTier> {
+    TIERS
+        .iter()
+        .filter(|tier| {
+            first_file(manifest, tier.model_id).is_some()
+                && first_file(manifest, tier.mmproj_id).is_some()
+        })
+        .map(|tier| CatalogueTier {
+            profile: ModelProfileId::new(tier.name),
+            size_gib: tier.size_gib,
         })
         .collect()
 }
@@ -182,7 +224,7 @@ mod tests {
 
     #[test]
     fn the_catalogue_has_one_profile_per_size_and_unique_names() {
-        let names: Vec<_> = TIERS.iter().map(|tier| tier.0).collect();
+        let names: Vec<_> = TIERS.iter().map(|tier| tier.name).collect();
         assert_eq!(names, ["4gb", "8gb", "12gb", "16gb", "32gb"]);
     }
 
@@ -190,6 +232,31 @@ mod tests {
     fn a_tier_missing_from_the_manifest_is_left_out() {
         let manifest = Manifest::from_toml("version = 1").unwrap();
         assert_eq!(size_profiles(&manifest), Vec::new());
+        assert_eq!(tiers(&manifest), Vec::new());
+    }
+
+    #[test]
+    fn the_journey_proposes_from_the_catalogues_own_card_sizes() {
+        // One rung per card size of the research (ADR-0071), its profile's
+        // name saying the size. The onboarding's rule reads these, never a
+        // list of its own.
+        let sizes: Vec<_> = tiers(&Manifest::bundled().unwrap())
+            .into_iter()
+            .map(|tier| (tier.profile.as_str().to_owned(), tier.size_gib))
+            .collect();
+        assert_eq!(
+            sizes,
+            [
+                ("4gb".to_owned(), 4),
+                ("8gb".to_owned(), 8),
+                ("12gb".to_owned(), 12),
+                ("16gb".to_owned(), 16),
+                ("32gb".to_owned(), 32),
+            ]
+        );
+        for (name, size) in &sizes {
+            assert_eq!(name, &format!("{size}gb"));
+        }
     }
 
     #[test]

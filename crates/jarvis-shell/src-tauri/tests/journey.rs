@@ -103,6 +103,28 @@ fn status_of(events: &[Event]) -> Option<TurnStatus> {
 }
 
 #[tokio::test]
+async fn the_journey_reports_the_machine_with_the_catalogues_tiers() {
+    let setup = setup();
+    let (jarvis, _events) = ready(&setup).await;
+
+    let outcome = jarvis.handle(Command::OnboardingGet).await.unwrap();
+
+    let CommandOutcome::Onboarding { onboarding } = outcome else {
+        panic!("no onboarding state: {outcome:?}");
+    };
+    let machine = onboarding.machine.expect("the machine was read at start");
+    // CI has no NVIDIA card; a developer's machine may have one. Either way
+    // the proposal comes from `models.lock`'s catalogue, never a list of
+    // the journey's own.
+    assert!(
+        machine.proposed_profile.is_some(),
+        "the catalogue's tiers are not wired: {machine:?}"
+    );
+    assert_eq!(machine.driver_minimum, 580);
+    jarvis.stop().await;
+}
+
+#[tokio::test]
 async fn a_typed_request_streams_its_answer_delta_by_delta() {
     let setup = setup();
     let (jarvis, mut events) = ready(&setup).await;

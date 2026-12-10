@@ -77,6 +77,31 @@ fn start_error(setup: &Setup) -> String {
 }
 
 #[tokio::test]
+async fn a_first_start_records_the_profile_the_catalogue_seeded() {
+    // No `[[profiles]]` in the file: the catalogue seeds `8gb` active
+    // without writing it. The journey sends `profile.select` for that
+    // profile even when the user changed nothing (ADR-0072 point 2), and
+    // the choice must reach `config.toml` (JAR-261).
+    let setup = setup();
+    fs::write(setup.data.config_file(), "").unwrap();
+    let jarvis = assemble(&setup).unwrap();
+
+    let outcome = jarvis
+        .handle(Command::ProfileSelect {
+            profile: jarvis_protocol::ModelProfileId::new("8gb"),
+        })
+        .await
+        .unwrap();
+
+    assert!(matches!(outcome, CommandOutcome::Accepted), "{outcome:?}");
+    let written = fs::read_to_string(setup.data.config_file()).unwrap();
+    assert!(
+        written.contains("activeProfile = \"8gb\""),
+        "the choice did not reach config.toml: {written}"
+    );
+}
+
+#[tokio::test]
 async fn a_typed_request_gets_its_answer_end_to_end_while_the_voice_failed() {
     let setup = setup();
     let jarvis = assemble(&setup).unwrap();

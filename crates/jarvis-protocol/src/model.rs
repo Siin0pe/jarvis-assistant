@@ -16,6 +16,23 @@ pub enum ProfileKind {
     Light,
 }
 
+/// One rung of the language model catalogue the onboarding proposes from
+/// (JAR-262, [ADR-0071]): a profile and the size of the card it is for.
+///
+/// The catalogue chose each tier's model to fit a card of this size at a
+/// 32k context with vision; the memory left is its margin for the desktop.
+/// The rungs are read from `models.lock`, never written in the journey's
+/// code; a tier whose entries the manifest lacks is not proposed.
+///
+/// [ADR-0071]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0071-language-model-installed-at-first-start.md
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CatalogueTier {
+    /// The profile of the tier, `4gb` to `32gb`.
+    pub profile: ModelProfileId,
+    /// The size of the card the tier is for, in GiB: 4, 8, 12, 16 or 32.
+    pub size_gib: u32,
+}
+
 /// A model profile, from `[[profiles]]` in `config.toml`. Fields are
 /// `camelCase` in TOML and JSON alike, like the rest of `config.toml`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
