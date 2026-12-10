@@ -5,11 +5,11 @@
 //! keeps the session as it is: the wake that resumes it continues it, so it
 //! needs nothing here.
 
+use std::sync::Arc;
+
 use jarvis_protocol::{
     CommandError, CommandOutcome, HistoryCursor, PageSize, SessionId, StoreError,
 };
-
-use std::sync::Arc;
 
 use super::Orchestrator;
 use crate::sessions::OpenSession;

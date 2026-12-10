@@ -85,6 +85,23 @@ async fn repeat_says_the_last_answer_again_without_the_model() {
 }
 
 #[tokio::test]
+async fn a_repeated_answer_ends_its_own_speech() {
+    let mut s = setup(vec![says(&["Il fait beau."])], FakeTools::new(&[]), true);
+    let _listener = s.orchestrator.listen().unwrap();
+    wake(&s.orchestrator, &mut s.events).await;
+    let turn_id = spoken_turn(&mut s, "Quel temps fait-il ?", Lang::Fr).await;
+    assert_eq!(s.voice.ended(), vec![turn_id.clone()]);
+
+    s.voice.emit(said("Jarvis, répète.", Lang::Fr));
+    eventually(|| s.voice.spoken().len() == 2).await;
+    let repeat_id = s.voice.spoken()[1].0.clone();
+    assert_ne!(repeat_id, turn_id, "its own id, not the answer's");
+    // JAR-276: without this end the voice never sends `tts.ended`, so
+    // `speech.state` stays on and the automatic pause stays held.
+    eventually(|| s.voice.ended().contains(&repeat_id)).await;
+}
+
+#[tokio::test]
 async fn repeat_with_the_voice_off_shows_the_answer_again() {
     let mut s = setup(vec![says(&["Il fait beau."])], FakeTools::new(&[]), false);
     let _listener = s.orchestrator.listen().unwrap();

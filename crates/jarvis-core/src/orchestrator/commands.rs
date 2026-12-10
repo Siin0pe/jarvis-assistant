@@ -9,10 +9,10 @@
 
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Event, ModelHealth, ModelProfileId, UserInput,
+    WakeSource,
 };
 
 use super::Orchestrator;
-use jarvis_protocol::WakeSource;
 
 impl Orchestrator {
     /// Handles `command` if it is one of the orchestrator's; otherwise
