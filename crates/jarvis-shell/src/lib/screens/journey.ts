@@ -7,7 +7,7 @@ import type { ModelInstall } from "../protocol/ModelInstall";
 import type { OnboardingState } from "../protocol/OnboardingState";
 import type { OnboardingStep } from "../protocol/OnboardingStep";
 import { texts } from "../texts";
-import { volumeText } from "./onboarding";
+import { volumeText } from "./volume";
 
 /** Where the current step sits in the core's list; -1 when the list lacks it. */
 export function stepPosition(journey: OnboardingState): number {

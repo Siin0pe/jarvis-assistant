@@ -260,6 +260,37 @@ describe("MemorySection", () => {
     expect(find(root, ".live").textContent).toContain("Tous les souvenirs sont effacés.");
   });
 
+  it("marks clearing as waiting without disabling the buttons", async () => {
+    let answer: (outcome: CommandOutcome) => void = () => {};
+    const { send: base } = core({ lists: [page([item("m1", "un", 28)], 1, null)] });
+    const calls: Command[] = [];
+    const send: Send = vi.fn((command: Command) => {
+      calls.push(command);
+      return command.type === "memory.clear" ? new Promise<CommandOutcome>((resolve) => (answer = resolve)) : base(command);
+    });
+    const root = await mounted(send);
+
+    button(root, "Tout effacer").click();
+    await settle();
+    const confirm = button(root, "Effacer définitivement");
+    const cancel = button(root, "Annuler");
+    confirm.click();
+    flushSync();
+    // `disabled` on the button just pressed throws its focus to `<body>`.
+    expect(confirm.getAttribute("aria-disabled")).toBe("true");
+    expect(confirm.hasAttribute("disabled")).toBe(false);
+    expect(cancel.getAttribute("aria-disabled")).toBe("true");
+    expect(cancel.hasAttribute("disabled")).toBe(false);
+    cancel.click();
+    flushSync();
+    expect(root.textContent).toContain("Effacer ce souvenir ?");
+    confirm.click();
+    flushSync();
+    expect(calls.filter((c) => c.type === "memory.clear")).toHaveLength(1);
+    answer({ status: "accepted" });
+    await settle();
+  });
+
   it("clears nothing when the confirmation is cancelled", async () => {
     const { send, sent } = core({ lists: [page([item("m1", "un", 28)], 1, null)] });
     const root = await mounted(send);

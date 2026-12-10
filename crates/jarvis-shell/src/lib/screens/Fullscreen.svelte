@@ -21,7 +21,8 @@
   import { machineClock } from "../fullscreen/edges/clock";
   import { activeFunction, functionChips, loadPlugins, unlisted } from "../fullscreen/edges/functions";
   import NoticeStack from "../notices/NoticeStack.svelte";
-  import { currentKeySystem, keyHints, startsPushToTalk } from "../fullscreen/keys";
+  import { currentKeySystem } from "../platform";
+  import { keyHints, startsPushToTalk } from "../fullscreen/keys";
   import type { Navigator } from "../nav/navigator.svelte";
   import { DEFAULT_SECTION } from "../nav/screen";
   import type { PluginInfo } from "../protocol/PluginInfo";

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { currentKeySystem, keyHints, keyLabels } from "./keys";
+import { currentKeySystem } from "../platform";
+import { keyHints, keyLabels } from "./keys";
 
 describe("the help names only keys that work", () => {
   it("writes keys as a French keyboard shows them, one by one", () => {

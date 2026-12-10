@@ -14,7 +14,8 @@
   import type { Lang } from "../../protocol/Lang";
   import type { ModelInstall } from "../../protocol/ModelInstall";
   import type { VoiceInfo } from "../../protocol/VoiceInfo";
-  import { newest, refusalText, testRefusalText } from "../../settings/voice";
+  import { refusalText, testRefusalText } from "../../settings/voice";
+  import { newest } from "../../settings/revision";
   import { texts } from "../../texts";
   import Button from "../../ui/Button.svelte";
   import {

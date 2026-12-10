@@ -1,20 +1,9 @@
 // What the web search popup shows (JAR-161): the question, the answer with
-// its numbered citations, and the sources. The core sends no such data yet:
-// these types follow the `Sources` surface that JAR-169 proposes, and give
-// way to the type generated from `jarvis-protocol` once it exists. Text and
-// numbers only, never HTML.
+// its numbered citations, and the sources. The core sends the `sources`
+// surface (`SourcesPopup`, JAR-169, ADR-0067); `surface.ts` maps its tagged
+// parts to the untagged runs drawn here. Text and numbers only, never HTML.
 
-/** A page the search found. */
-export interface WebSource {
-  /** The page's title, as the search service gave it. */
-  title: string;
-  /** The site, shown under the title (`brave.com`). */
-  domain: string;
-  /** The page's address, opened in the system's browser. */
-  url: string;
-  /** `false` for a page found but not read: the answer does not rest on it. */
-  opened: boolean;
-}
+import type { WebSource } from "../../protocol/WebSource";
 
 /** A run of the answer's text, or a citation of a source by its number (from 1). */
 export type AnswerPart = { text: string } | { cite: number };

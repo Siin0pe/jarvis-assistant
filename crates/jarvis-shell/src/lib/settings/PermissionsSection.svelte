@@ -72,7 +72,7 @@
    * shows it. On a conflict the core's newer settings are read again.
    */
   async function update(change: (current: PermissionSettings) => PermissionSettings, done: string): Promise<boolean> {
-    if (loaded.kind !== "ready") return false;
+    if (busy || loaded.kind !== "ready") return false;
     const { dataFolder } = loaded;
     const next = change(loaded.settings);
     busy = true;
@@ -167,7 +167,7 @@
         <div class="warning" role="alert">
           <p>{texts.permissions.offWarning}</p>
           <div class="actions">
-            <Button variant="danger" disabled={busy} onclick={turnOff}>
+            <Button variant="danger" aria-disabled={busy} onclick={turnOff}>
               {texts.permissions.offConfirm}
             </Button>
             <Button onclick={keepValidation}>{texts.permissions.offCancel}</Button>
@@ -187,7 +187,7 @@
                   <span class="title">{line.title}</span>
                   <span class="detail"><span class="effect">{line.effect}</span> · {line.detail}</span>
                 </span>
-                <Button size="compact" disabled={busy} aria-label={texts.permissions.removeRule(line.title)} onclick={() => void removeRule(index)}>
+                <Button size="compact" aria-disabled={busy} aria-label={texts.permissions.removeRule(line.title)} onclick={() => void removeRule(index)}>
                   {texts.permissions.remove}
                 </Button>
               </li>

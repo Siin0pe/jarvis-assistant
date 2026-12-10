@@ -3,8 +3,8 @@
 // The core decides which keys a shortcut may have: the HUD sends what was
 // pressed and shows the core's answer.
 
+import { currentKeySystem } from "../platform";
 import type { CommandError } from "../protocol/CommandError";
-import type { CoreSettings } from "../protocol/CoreSettings";
 import type { ShortcutAction } from "../protocol/ShortcutAction";
 import type { ShortcutState } from "../protocol/ShortcutState";
 import type { ShortcutStatus } from "../protocol/ShortcutStatus";
@@ -13,13 +13,6 @@ import type { SelectOption } from "../ui/Select.svelte";
 
 /** The three commands, in the mockup's order (`ShortcutAction::ALL`). */
 export const ACTIONS: readonly ShortcutAction[] = ["wake", "pause", "stop"];
-
-/** The newer of two readings of the settings, by revision; either may be missing. */
-export function newest(a: CoreSettings | null, b: CoreSettings | null): CoreSettings | null {
-  if (a === null) return b;
-  if (b === null) return a;
-  return b.revision >= a.revision ? b : a;
-}
 
 /**
  * The shortcut of `action` as shown: its keys, written over by keys the
@@ -37,10 +30,11 @@ export function shortcutOf(
 }
 
 /**
- * The Super key's name: Command on macOS, where the shortcuts' `Super` is
- * the ⌘ key, the Windows key elsewhere.
+ * The Super key's name, as the system's keyboard shows it: Command on macOS,
+ * the Windows key there, Super on Linux (JAR-228). One reading for the whole
+ * HUD, so the settings and the help never name the same key differently.
  */
-export const SUPER_KEY = typeof navigator !== "undefined" && /Mac/.test(navigator.userAgent) ? "Cmd" : "Win";
+export const SUPER_KEY = texts.keys.superKey[currentKeySystem()];
 
 /** Names of the keys the core writes, as a French keyboard labels them. */
 const KEY_NAMES: Record<string, string> = {

@@ -5,7 +5,8 @@
   // control of the HUD. While Jarvis looks, the buttons say so and do nothing.
   import { texts } from "../../texts";
   import type { FrameMotion } from "../motion";
-  import { LOOK_MODES, type LookMode } from "./look";
+  import type { LookMode } from "../../protocol/LookMode";
+  import { LOOK_MODES } from "./look";
 
   interface Props {
     mode: LookMode;

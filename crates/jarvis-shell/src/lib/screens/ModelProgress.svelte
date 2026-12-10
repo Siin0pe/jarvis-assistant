@@ -104,7 +104,7 @@
         <div class="row">
           <span class="name">{row.label}</span>
           <span class="bytes num">{rowSize(row)}</span>
-          <StatusBadge state={row.state} still={true} />
+          <StatusBadge badge={row.state} still={true} />
         </div>
         {#if row.reason !== null}
           <p class="reason" role="alert">{texts.onboarding.itemFailed(row.reason)}</p>

@@ -1,8 +1,8 @@
 // The protocol's popup surfaces (JAR-169, ADR-0067) in the shapes the HUD's
 // components already draw (JAR-161 to JAR-163): typed text and numbers only,
-// never HTML. Three shapes differ on purpose, and are mapped here: an
-// answer's and a template's parts are tagged by `kind`, a diff line has the
-// numbers it can have, and a file change carries its status.
+// never HTML. Two shapes differ on purpose, and are mapped here: an answer's
+// parts are untagged, and a file change carries its status, with the instant
+// an undo finished.
 
 import type { FileChangePopup } from "../protocol/FileChangePopup";
 import type { MailTemplatePopup } from "../protocol/MailTemplatePopup";
@@ -51,19 +51,14 @@ export function fileStatusOf(popup: FileChangePopup, shownAtMs: number): FileCha
   }
 }
 
-/** One of a template's parts, as the component words and fills it. */
-function templateParts(parts: MailTemplatePopup["subject"]): MailTemplate["subject"] {
-  return parts.map((part) => (part.kind === "text" ? { kind: "text", text: part.text } : { kind: "field", field: part.field }));
-}
-
 /** The e-mail template shown, as one entry of the component's list. */
 export function mailTemplateOf(popup: MailTemplatePopup): MailTemplate {
   return {
     id: popup.name,
     name: popup.name,
     to: popup.to,
-    subject: templateParts(popup.subject),
-    body: popup.body.map(templateParts),
+    subject: popup.subject,
+    body: popup.body,
     fields: popup.fields,
   };
 }

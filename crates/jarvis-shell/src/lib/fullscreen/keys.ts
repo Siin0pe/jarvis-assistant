@@ -5,11 +5,9 @@
 // screen itself (decided by the user, 2026-12-08, JAR-221), each as its
 // keys and its action, so the help draws the keys (JAR-228).
 
+import type { KeySystem } from "../platform";
 import type { ShortcutStatus } from "../protocol/ShortcutStatus";
 import { texts } from "../texts";
-
-/** The system the HUD runs on, for the name of its Super key. */
-export type KeySystem = keyof typeof texts.keys.superKey;
 
 const SUPER_KEYS = new Set(["Super", "Meta", "Command", "Cmd", "Win"]);
 
@@ -19,13 +17,6 @@ export interface KeyHint {
   readonly keys: readonly string[];
   /** What the keys do, as the help writes it. */
   readonly action: string;
-}
-
-/** The system of this browser's user agent. */
-export function currentKeySystem(userAgent = navigator.userAgent): KeySystem {
-  if (/Mac/.test(userAgent)) return "macos";
-  if (/Windows/.test(userAgent)) return "windows";
-  return "linux";
 }
 
 /** Keys as the settings hold them (`Control+Shift+KeyP`), each as a keyboard shows it (`Ctrl`, `Maj`, `P`). */

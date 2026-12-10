@@ -3,27 +3,11 @@
 // HUD's clock, so the capture bench steps them frame by frame. What Jarvis
 // saw and answered comes from the screen plugin (JAR-25); the HUD only shows it.
 
+import type { LookMode } from "../../protocol/LookMode";
 import { cubicBezier } from "../motion";
-
-/** What the user asks Jarvis to look at: an area drawn, a window, or the whole screen. */
-export type LookMode = "zone" | "window" | "screen";
 
 /** The modes, in the toolbar's order. */
 export const LOOK_MODES: readonly LookMode[] = Object.freeze(["zone", "window", "screen"]);
-
-/** A rectangle of the screen, in CSS pixels of the overlay. */
-export interface LookRect {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-/** What Jarvis answered about the area: the user's question and the answer. */
-export interface ScreenAnswer {
-  question: string;
-  answer: string;
-}
 
 /**
  * The selection's marching ants (`.sel` of `PopupEcran.dc.html`): dashes of

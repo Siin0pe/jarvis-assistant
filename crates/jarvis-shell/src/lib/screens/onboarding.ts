@@ -6,6 +6,7 @@ import type { ModelInstall } from "../protocol/ModelInstall";
 import type { ModelItem } from "../protocol/ModelItem";
 import type { ModelPart } from "../protocol/ModelPart";
 import { texts, type BadgeState } from "../texts";
+import { volumeText } from "./volume";
 
 /** One line of the models' list. */
 export interface InstallRow {
@@ -85,15 +86,7 @@ function voiceLabel(lang: "fr" | "en"): string {
   return lang === "fr" ? texts.onboarding.parts.voiceFr : texts.onboarding.parts.voiceEn;
 }
 
-const gigabytes = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
-
-/** « 8,1 Go »: a number of bytes as the mockup writes a size. */
-export function volumeText(bytes: number): string {
-  return `${gigabytes.format(bytes / 1_000_000_000)} ${texts.telemetry.units.gigabytes}`;
-}
-
-/**
- * A row's bytes: « 7,4 Go sur 11,6 Go » while some are still to get, its
+/** A row's bytes: « 7,4 Go sur 11,6 Go » while some are still to get, its
  * size alone once every model of the part is installed (JAR-268).
  */
 export function rowSize(row: InstallRow): string {

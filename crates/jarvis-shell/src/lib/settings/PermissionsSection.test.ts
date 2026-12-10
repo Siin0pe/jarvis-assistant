@@ -84,6 +84,31 @@ describe("PermissionsSection", () => {
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Retirer la règle /home/lea/brouillon*.txt");
   });
 
+  it("marks a change that waits as waiting without disabling the button", async () => {
+    let answer: (outcome: CommandOutcome) => void = () => {};
+    const sent: Command[] = [];
+    const send = vi.fn((command: Command): Promise<CommandOutcome> => {
+      sent.push(command);
+      if (command.type === "permission.settings") {
+        return Promise.resolve({ status: "permission_settings", settings: SETTINGS, dataFolder: DATA });
+      }
+      return new Promise((resolve) => (answer = resolve));
+    });
+    const root = render(PermissionsSection, { send });
+    await settle();
+    const remove = button(root, "Retirer la règle paul@exemple.fr");
+    remove.click();
+    flushSync();
+    // `disabled` would throw the focus to `<body>` as the button is pressed.
+    expect(remove.getAttribute("aria-disabled")).toBe("true");
+    expect(remove.hasAttribute("disabled")).toBe(false);
+    remove.click();
+    flushSync();
+    expect(updates(sent)).toHaveLength(1);
+    answer({ status: "accepted" });
+    await settle();
+  });
+
   it("forbids a folder typed in the field, then sends the next change on the next revision", async () => {
     const { send, sent } = core([{ status: "accepted" }, { status: "accepted" }]);
     const root = render(PermissionsSection, { send });
@@ -101,6 +126,34 @@ describe("PermissionsSection", () => {
     button(root, "Retirer le dossier /home/lea/Banque").click();
     await settle();
     expect(updates(sent)[1]).toEqual({ ...SETTINGS, revision: 8, forbiddenFolders: ["/home/lea/Santé"] });
+  });
+
+  it("marks a folder being forbidden as waiting without disabling the button", async () => {
+    let answer: (outcome: CommandOutcome) => void = () => {};
+    const sent: Command[] = [];
+    const send = vi.fn((command: Command): Promise<CommandOutcome> => {
+      sent.push(command);
+      if (command.type === "permission.settings") {
+        return Promise.resolve({ status: "permission_settings", settings: SETTINGS, dataFolder: DATA });
+      }
+      return new Promise((resolve) => (answer = resolve));
+    });
+    const root = render(PermissionsSection, { send });
+    await settle();
+    const field = find<HTMLInputElement>(root, "form input");
+    field.value = "/home/lea/Santé";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+    const add = find<HTMLButtonElement>(root, "form button");
+    find<HTMLFormElement>(root, "form").requestSubmit();
+    flushSync();
+    expect(add.getAttribute("aria-disabled")).toBe("true");
+    expect(add.hasAttribute("disabled")).toBe(false);
+    find<HTMLFormElement>(root, "form").requestSubmit();
+    flushSync();
+    expect(updates(sent)).toHaveLength(1);
+    answer({ status: "accepted" });
+    await settle();
   });
 
   it("sends no folder already forbidden", async () => {

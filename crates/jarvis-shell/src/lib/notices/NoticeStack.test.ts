@@ -108,16 +108,40 @@ describe("NoticeStack", () => {
     let answer: (o: { status: "accepted" }) => void = () => {};
     const send = vi.fn(() => new Promise<{ status: "accepted" }>((r) => (answer = r)));
     const root = render(NoticeStack, { notices: [reminder], send, actions: true });
-    find(root, ".actions button").click();
+    const button = find(root, ".actions button");
+    button.click();
     flushSync();
+    // The button waits with `aria-disabled`, never `disabled`: a button
+    // disabled as it is pressed throws its focus to `<body>` (JAR-162).
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(button.hasAttribute("disabled")).toBe(false);
     find(root, ".actions button").click();
     expect(send).toHaveBeenCalledTimes(1);
     answer({ status: "accepted" });
     await Promise.resolve();
     await Promise.resolve();
     flushSync();
+    expect(button.getAttribute("aria-disabled")).not.toBe("true");
     find(root, ".actions button").click();
     expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it("marks the dismiss button as waiting without disabling it", async () => {
+    let answer: (o: { status: "accepted" }) => void = () => {};
+    const send = vi.fn(() => new Promise<{ status: "accepted" }>((r) => (answer = r)));
+    const root = render(NoticeStack, { notices: [notice("a")], send });
+    const dismissButton = find(root, "button.dismiss");
+    dismissButton.click();
+    flushSync();
+    expect(dismissButton.getAttribute("aria-disabled")).toBe("true");
+    expect(dismissButton.hasAttribute("disabled")).toBe(false);
+    dismissButton.click();
+    expect(send).toHaveBeenCalledTimes(1);
+    answer({ status: "accepted" });
+    await Promise.resolve();
+    await Promise.resolve();
+    flushSync();
+    expect(dismissButton.getAttribute("aria-disabled")).not.toBe("true");
   });
 
   it("shows the core's refusal on the notice", async () => {

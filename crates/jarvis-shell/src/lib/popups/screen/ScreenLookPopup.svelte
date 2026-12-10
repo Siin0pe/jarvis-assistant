@@ -11,7 +11,9 @@
   import Button from "../../ui/Button.svelte";
   import LookToolbar from "./LookToolbar.svelte";
   import Selection from "./Selection.svelte";
-  import type { LookMode, LookRect, ScreenAnswer } from "./look";
+  import type { LookMode } from "../../protocol/LookMode";
+  import type { LookRect } from "../../protocol/LookRect";
+  import type { ScreenExchange } from "../../protocol/ScreenExchange";
 
   /** The toolbar comes in this long after the area (`animation-delay: .4s`). */
   const TOOLBAR_DELAY_MS = 400;
@@ -28,7 +30,7 @@
     /** Since when Jarvis looks (the scan line runs); `null` while the user chooses or reads the answer. */
     lookingSinceMs: number | null;
     /** The answer and its card's times, kept while the card leaves. */
-    card: { answer: ScreenAnswer; times: PopupTimes } | null;
+    card: { answer: ScreenExchange; times: PopupTimes } | null;
     reducedMotion: boolean;
     onmode: (mode: LookMode) => void;
     onlook: () => void;

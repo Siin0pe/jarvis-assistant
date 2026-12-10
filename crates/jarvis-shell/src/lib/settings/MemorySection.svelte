@@ -21,7 +21,7 @@
   import Button from "../ui/Button.svelte";
   import Checkbox from "../ui/Checkbox.svelte";
   import SettingRow from "../ui/SettingRow.svelte";
-  import { newest } from "./listening";
+  import { newest } from "./revision";
   import { countLabel, MEMORY_PAGE_SIZE, memoryRefusal, rememberedLabel, settingRefusal } from "./memory";
 
   let { hud, send, clock }: { hud: HudState; send: Send; clock: Clock } = $props();
@@ -247,7 +247,7 @@
     {/if}
     {#if next !== null}
       <div class="more">
-        <Button size="compact" disabled={moreBusy} onclick={() => void more()}>
+        <Button size="compact" aria-disabled={moreBusy} onclick={() => void more()}>
           {moreBusy ? texts.memory.loadingMore : texts.memory.more}
         </Button>
       </div>
@@ -262,8 +262,8 @@
     <div class="confirm" role="alert">
       <p>{texts.memory.clearQuestion(total)}</p>
       <div class="actions">
-        <Button variant="danger" disabled={clearing} onclick={() => void clearAll()}>{texts.memory.clearConfirm}</Button>
-        <Button disabled={clearing} onclick={() => (confirming = false)}>{texts.memory.cancel}</Button>
+        <Button variant="danger" aria-disabled={clearing} onclick={() => void clearAll()}>{texts.memory.clearConfirm}</Button>
+        <Button aria-disabled={clearing} onclick={() => { if (!clearing) confirming = false; }}>{texts.memory.cancel}</Button>
       </div>
     </div>
   {/if}

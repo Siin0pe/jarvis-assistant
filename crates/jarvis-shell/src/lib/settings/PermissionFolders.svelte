@@ -31,7 +31,8 @@
 
   async function forbid(event: SubmitEvent): Promise<void> {
     event.preventDefault();
-    if (canAdd && (await onforbid(folder))) typed = "";
+    if (busy || !canAdd) return;
+    if (await onforbid(folder)) typed = "";
   }
 
   async function allow(index: number, folder: string): Promise<void> {
@@ -55,7 +56,7 @@
         {#each settings.forbiddenFolders as folder, index (`${index}:${folder}`)}
           <li class="row">
             <span class="path">{folder}</span>
-            <Button size="compact" disabled={busy} aria-label={texts.permissions.removeFolder(folder)} onclick={() => void allow(index, folder)}>
+            <Button size="compact" aria-disabled={busy} aria-label={texts.permissions.removeFolder(folder)} onclick={() => void allow(index, folder)}>
               {texts.permissions.remove}
             </Button>
           </li>
@@ -71,7 +72,7 @@
         autocomplete="off"
         spellcheck={false}
       />
-      <Button type="submit" disabled={busy || !canAdd}>{texts.permissions.forbiddenAdd}</Button>
+      <Button type="submit" disabled={!canAdd} aria-disabled={busy}>{texts.permissions.forbiddenAdd}</Button>
     </form>
   </div>
 

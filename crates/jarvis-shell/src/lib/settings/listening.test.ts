@@ -1,7 +1,9 @@
 // What the listening section shows, and the keys a press gives (JAR-152).
 import { describe, expect, it } from "vitest";
+import { currentKeySystem } from "../platform";
 import type { ShortcutStatus } from "../protocol/ShortcutStatus";
-import { autoPauseOptions, delayText, keyLabels, recorded, shortcutOf, shortcutRefusal, stateNote, type Press } from "./listening";
+import { texts } from "../texts";
+import { autoPauseOptions, delayText, keyLabels, recorded, shortcutOf, shortcutRefusal, stateNote, SUPER_KEY, type Press } from "./listening";
 
 const press = (code: string, mods: Partial<Omit<Press, "code">> = {}): Press => ({
   code,
@@ -16,10 +18,15 @@ describe("keyLabels", () => {
   it("names the core's keys as a French keyboard labels them", () => {
     expect(keyLabels("Control+Space")).toEqual(["Ctrl", "Espace"]);
     expect(keyLabels("Control+Shift+KeyP")).toEqual(["Ctrl", "Maj", "P"]);
-    expect(keyLabels("Alt+Super+Digit7")).toEqual(["Alt", "Win", "7"]);
+    expect(keyLabels("Alt+Super+Digit7")).toEqual(["Alt", "Super", "7"]);
     expect(keyLabels("Ctrl+Alt+F5")).toEqual(["Ctrl", "Alt", "F5"]);
     expect(keyLabels("Control+Numpad7")).toEqual(["Ctrl", "Pavé 7"]);
     expect(keyLabels("Super+KeyK", "Cmd")).toEqual(["Cmd", "K"]);
+  });
+
+  it("names the Super key as the system does, the same name as the help", () => {
+    expect(SUPER_KEY).toBe(texts.keys.superKey[currentKeySystem()]);
+    expect(keyLabels("Super")).toEqual([SUPER_KEY]);
   });
 
   it("keeps a key it does not know as the core wrote it", () => {

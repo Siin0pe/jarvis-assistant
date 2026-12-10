@@ -4,7 +4,8 @@
   // it while Jarvis looks. Drawn from the HUD's clock, never by a CSS
   // animation (`look.ts`). Decoration only: the toolbar and the card say
   // what happens, in words.
-  import { ANTS, antsOffsetPx, scanLine, type LookRect } from "./look";
+  import type { LookRect } from "../../protocol/LookRect";
+  import { ANTS, antsOffsetPx, scanLine } from "./look";
 
   interface Props {
     rect: LookRect;

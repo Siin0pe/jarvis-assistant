@@ -105,7 +105,7 @@
         <div class="actions">
           <!-- By position: a plugin may give two buttons one label. -->
           {#each notice.actions as action, i (i)}
-            <Button size="compact" disabled={pending.has(notice.id)} onclick={() => run(notice, action)}>
+            <Button size="compact" aria-disabled={pending.has(notice.id)} onclick={() => run(notice, action)}>
               {action.label}
             </Button>
           {/each}
@@ -119,7 +119,7 @@
       <button
         type="button"
         class="dismiss"
-        disabled={pending.has(notice.id)}
+        aria-disabled={pending.has(notice.id)}
         aria-label="{texts.notices.dismiss} : {notice.text}"
         onclick={() => dismiss(notice)}
       >
@@ -234,6 +234,11 @@
 
   .dismiss:hover {
     color: var(--color-text);
+  }
+
+  .dismiss[aria-disabled="true"] {
+    color: var(--color-text-muted);
+    cursor: default;
   }
 
   .folded .dismiss {

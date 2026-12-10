@@ -5,7 +5,8 @@
   // pressing it moves the focus to the source, whose link opens the page.
   import { texts } from "../../texts";
   import { emphasisHandlers, type EmphasisReport } from "./emphasis";
-  import { citedSource, type AnswerPart, type WebSource } from "./sources";
+  import type { WebSource } from "../../protocol/WebSource";
+  import { citedSource, type AnswerPart } from "./sources";
 
   interface Props {
     question: string;

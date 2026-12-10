@@ -3,21 +3,9 @@
 // the core (JAR-23), never by the HUD: the HUD shows the lines it is given.
 // Its motion is a pure function of the HUD's clock, as the frame's.
 
+import type { DiffLine } from "../../protocol/DiffLine";
 import { texts } from "../../texts";
 import { cubicBezier, easeOut as undoEase } from "../motion";
-
-/** A line of the diff: kept around the change, removed, or added. */
-export type DiffLineKind = "kept" | "removed" | "added";
-
-/**
- * One line of the diff, with its numbers: a kept line has one in the file
- * before the change and one after, a removed line only the first, an added
- * line only the second.
- */
-export type DiffLine =
-  | { kind: "kept"; oldNumber: number; newNumber: number; text: string }
-  | { kind: "removed"; oldNumber: number; text: string }
-  | { kind: "added"; newNumber: number; text: string };
 
 /**
  * The number a line shows: in the changed file, or once the change is

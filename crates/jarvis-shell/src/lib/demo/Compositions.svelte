@@ -47,7 +47,7 @@
         <fieldset>
           <legend class="visually-hidden">Choix du modèle</legend>
           <RadioCard name="model" value="standard" bind:group={model} title="Standard" description="Qwen3.8-27B. Pour une carte graphique de 16 Go ou plus.">
-            {#snippet aside()}<StatusBadge state="active" />{/snippet}
+            {#snippet aside()}<StatusBadge badge="active" />{/snippet}
           </RadioCard>
           <RadioCard name="model" value="light" bind:group={model} title="Léger" description="Modèle plus petit, plus rapide, un peu moins précis." />
         </fieldset>
@@ -117,9 +117,9 @@
     <p class="between text-body"><span>8,1 Go sur 13,4 Go</span><span class="text-caption num">environ 3 minutes</span></p>
     <ProgressBar label="Téléchargement des modèles" value={0.6} valueText="8,1 Go sur 13,4 Go" />
     <ul class="items">
-      <li><span>Modèle de langage</span><StatusBadge state="working" /></li>
-      <li><span>Partie vision du modèle</span><StatusBadge state="waiting" /></li>
-      <li><span>Voix française</span><StatusBadge state="ready" /></li>
+      <li><span>Modèle de langage</span><StatusBadge badge="working" /></li>
+      <li><span>Partie vision du modèle</span><StatusBadge badge="waiting" /></li>
+      <li><span>Voix française</span><StatusBadge badge="ready" /></li>
     </ul>
     <ProgressBar label="Vérification" />
   </section>
