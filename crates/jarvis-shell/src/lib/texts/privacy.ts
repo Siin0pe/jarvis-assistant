@@ -27,7 +27,7 @@ export const privacyTexts = {
   modelRemote: (address: string) => `Le modèle de ce profil est hors de cet ordinateur, à l'adresse ${address} : tes demandes y partent.`,
   modelUnknown: "Le profil du modèle n'a pas pu être lu.",
   voice: "L'écoute, la reconnaissance et la voix tournent ici.",
-  pluginsMissing: "Le détail fonction par fonction arrive avec la liste des fonctions (JAR-154).",
+  pluginsMissing: "Le détail fonction par fonction arrive avec la liste des fonctions.",
   pluginNetwork: "Passe par internet, sur demande",
   pluginLocal: "Reste sur cet ordinateur",
   whereTitle: "Où sont tes données",

@@ -128,7 +128,7 @@
         changed();
       }}
       onlook={look}
-      onsave={() => (note = "L'enregistrement de l'image arrive avec JAR-25.")}
+      onsave={() => (note = "L'enregistrement de l'image arrive avec jarvis.screen.")}
       onlookelsewhere={lookElsewhere}
       onclose={end}
     />

@@ -69,6 +69,8 @@ describe("plugin state", () => {
 
   it("explains a refusal", () => {
     expect(pluginRefusal({ code: "unknown_plugin", pluginId: "jarvis.x" })).toBe("Cette fonction n'existe plus.");
-    expect(pluginRefusal({ code: "unavailable", command: "plugin.enable" })).toContain("JAR-7");
+    expect(pluginRefusal({ code: "unavailable", command: "plugin.enable" })).toBe(
+      "Jarvis ne sait pas encore couper une fonction : cela arrive avec le plugin hôte.",
+    );
   });
 });

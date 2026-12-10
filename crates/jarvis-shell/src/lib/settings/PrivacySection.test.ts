@@ -63,7 +63,7 @@ describe("PrivacySection", () => {
     await settle();
     expect(root.textContent).toContain("Le modèle tourne ici (127.0.0.1:8080)");
     expect(find(root, ".folder").textContent).toBe("/home/lea/.local/share/jarvis");
-    expect(root.textContent).toContain("arrive avec la liste des fonctions (JAR-154)");
+    expect(root.textContent).toContain("arrive avec la liste des fonctions.");
   });
 
   it("names each plugin that may go online once the core lists them", async () => {

@@ -70,7 +70,7 @@
     ticker.run(at);
   }
 
-  const demoAction = (button: string) => () => (said = `Démo : « ${button} » passera par jarvis.office (JAR-26).`);
+  const demoAction = (button: string) => () => (said = `Démo : « ${button} » passera par jarvis.office.`);
 
   ticker.run(OPEN_AT_MS);
   onDestroy(() => ticker.stop());

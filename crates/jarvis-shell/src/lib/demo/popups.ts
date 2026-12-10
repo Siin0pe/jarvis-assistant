@@ -17,8 +17,6 @@ export interface PopupSample {
   title: string;
   subtitle?: string;
   privacy?: string;
-  /** The ticket that builds the surface's content. */
-  ticket: string;
 }
 
 /**
