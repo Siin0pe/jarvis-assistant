@@ -2,11 +2,16 @@
 // must pass with zero warnings before a push. The `pre-push` hook of
 // `.githooks/` runs it (installed by `npm install`, see
 // `install-hooks.mjs`); run it by hand with `node .github/scripts/local-ci.mjs`.
+// It also runs the source checks of the CI's Supply chain job that need no
+// service (the app version, JAR-288), so a check the CI runs is not left to
+// GitHub alone (AGENTS.md, « Checks are never bypassed »).
 // A missing tool fails the run with how to install it: a step is never
-// skipped (AGENTS.md, « Checks are never bypassed »).
+// skipped.
 
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+
+import { MODULES_VERSION } from "./check-module-cycles.mjs";
 
 /** Clippy and rustdoc deny every warning, as CI does. */
 const DENY_WARNINGS = { RUSTFLAGS: "-D warnings", RUSTDOCFLAGS: "-D warnings" };
@@ -30,15 +35,16 @@ export const STEPS = [
   {
     name: "module cycles",
     cmd: ["node", ".github/scripts/check-module-cycles.mjs"],
-    install: "cargo install cargo-modules@0.28.0 --locked",
+    install: `cargo install cargo-modules@${MODULES_VERSION} --locked`,
   },
   {
     name: "crate responsibilities",
     cmd: ["node", ".github/scripts/check-crate-responsibilities.mjs"],
-    install: "cargo install cargo-modules@0.28.0 --locked",
+    install: `cargo install cargo-modules@${MODULES_VERSION} --locked`,
   },
   { name: "file length", cmd: ["node", ".github/scripts/check-file-length.mjs"] },
   { name: "Tauri versions", cmd: ["node", ".github/scripts/check-tauri-versions.mjs"] },
+  { name: "app version", cmd: ["node", ".github/scripts/check-release-version.mjs"] },
   { name: "pre-releases", cmd: ["node", ".github/scripts/check-prereleases.mjs"] },
   {
     name: "dependencies",

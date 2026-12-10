@@ -15,6 +15,8 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
+import { cargoMetadata } from "./cargo-metadata.mjs";
+
 const USES = /^\s*"([^"]+)"\s*->\s*"([^"]+)"\s*\[label="uses"/;
 const NODE = /^\s*"([^"]+)"\s*\[/;
 const DIGRAPH = /^\s*digraph\s*\{/m;
@@ -181,10 +183,7 @@ export function moduleTargets(packages) {
 }
 
 function workspaceTargets() {
-  const metadata = JSON.parse(
-    execFileSync("cargo", ["metadata", "--no-deps", "--format-version", "1"], { encoding: "utf8" }),
-  );
-  return moduleTargets(metadata.packages);
+  return moduleTargets(cargoMetadata({ noDeps: true }).packages);
 }
 
 function moduleGraph({ pkg, select }) {

@@ -192,8 +192,7 @@ export function detectChanges({ base, head, cwd = process.cwd(), runGit = execGi
  * Decides which jobs the pull request checked out at HEAD needs.
  *
  * Every failure is fail-open, like `detectChanges`: a missing parent, a stale
- * checkout, a Git error, an empty diff or an unknown path requests the five
- * jobs.
+ * checkout, a Git error, an empty diff or an unknown path requests every job.
  *
  * @param {{ expectHead?: string | null, cwd?: string, runGit?: Function }} options
  * @returns {{ flags: object, warnings: string[] }}

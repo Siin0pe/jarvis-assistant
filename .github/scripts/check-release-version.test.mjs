@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { checkRelease, workspaceVersion } from "./check-release-version.mjs";
+import { STEPS } from "./local-ci.mjs";
 
 const cargo = (version) => `[workspace]
 members = ["crates/*"]
@@ -76,4 +77,13 @@ test("tauri.conf.json must not carry a second version", () => {
 
 test("without a tag only the source is checked", () => {
   assert.equal(checkRelease({ cargoToml: cargo("0.1.0"), tauriConfig: {} }), "0.1.0");
+});
+
+test("the local CI runs the app-version check, as the CI's Supply chain job does", () => {
+  // JAR-288: the CI refused a second `version` in tauri.conf.json while the
+  // pre-push hook did not run this check; a check the CI runs, the local CI
+  // runs too (AGENTS.md, « Checks are never bypassed »).
+  const step = STEPS.find(({ name }) => name === "app version");
+  assert.ok(step, "the app version step is in local-ci.mjs");
+  assert.deepEqual(step.cmd, ["node", ".github/scripts/check-release-version.mjs"]);
 });

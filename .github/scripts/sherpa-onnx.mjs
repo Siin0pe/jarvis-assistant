@@ -9,14 +9,12 @@
 // Files already in <folder> with the right digest are kept: a run restored from
 // the cache downloads nothing.
 
-import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { createReadStream, createWriteStream, existsSync } from "node:fs";
-import { appendFile, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { appendFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { Readable, Transform } from "node:stream";
-import { pipeline } from "node:stream/promises";
 import { pathToFileURL } from "node:url";
+
+import { download, extractTarBz2, sha256File } from "./download.mjs";
 
 /**
  * Release of the libraries: the `sherpa-onnx-sys` version that `Cargo.lock`
@@ -95,60 +93,12 @@ export function archiveFor(platform, arch) {
   return { ...archive, url: `${RELEASES}/v${VERSION}/${archive.name}.tar.bz2` };
 }
 
-async function sha256File(path) {
-  const hash = createHash("sha256");
-  await pipeline(createReadStream(path), hash);
-  return hash.digest("hex");
-}
-
-/**
- * Downloads `url` to `path`, through a temporary file renamed only once its
- * digest is right.
- */
-async function download(url, path, sha256) {
-  const response = await fetch(url);
-  if (!response.ok || !response.body) {
-    throw new Error(`${url}: HTTP ${response.status}`);
-  }
-  const partial = `${path}.${process.pid}.part`;
-  const hash = createHash("sha256");
-  const hashing = new Transform({
-    transform(chunk, _encoding, callback) {
-      hash.update(chunk);
-      callback(null, chunk);
-    },
-  });
-  try {
-    await pipeline(Readable.fromWeb(response.body), hashing, createWriteStream(partial));
-    const digest = hash.digest("hex");
-    if (digest !== sha256) {
-      throw new Error(`${url}: SHA-256 ${digest}, expected ${sha256}`);
-    }
-    await rename(partial, path);
-  } finally {
-    await rm(partial, { force: true });
-  }
-}
-
 /** Keeps `path` when its digest is right, downloads it otherwise. */
 async function fetchFile(url, path, sha256) {
   if (existsSync(path) && (await sha256File(path)) === sha256) {
     return;
   }
   await download(url, path, sha256);
-}
-
-function extract(archive, folder) {
-  // Windows 10 and later ship bsdtar, which reads bzip2; the `tar` that Git
-  // puts first in the PATH of a runner may not.
-  const tar = process.platform === "win32" ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar";
-  const result = spawnSync(tar, ["-xjf", archive, "-C", folder], { stdio: "inherit" });
-  if (result.error) {
-    throw result.error;
-  }
-  if (result.status !== 0) {
-    throw new Error(`${tar} failed with status ${result.status}`);
-  }
 }
 
 /**
@@ -166,7 +116,7 @@ async function fetchArchive(folder, archive) {
   const path = join(folder, `${archive.name}.tar.bz2`);
   await download(archive.url, path, archive.sha256);
   try {
-    extract(path, folder);
+    extractTarBz2(path, folder);
   } finally {
     // The archive is not needed once extracted, and the cache would keep it.
     await rm(path, { force: true });
