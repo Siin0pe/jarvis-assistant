@@ -17,6 +17,13 @@ use std::path::{Path, PathBuf};
 
 use jarvis_voice::CpuFeatures;
 
+#[cfg(unix)]
+#[path = "launch/unix.rs"]
+mod system;
+#[cfg(windows)]
+#[path = "launch/windows.rs"]
+mod system;
+
 /// The suffix of the `x86-64-v3` build, before the extension.
 pub(crate) const AVX2_SUFFIX: &str = "-avx2";
 
@@ -100,39 +107,11 @@ pub(crate) fn relaunch_if_faster() -> Option<String> {
         Err(error) => return Some(format!("the running program's path was not read: {error}")),
     };
     let avx2 = avx2_sibling(&current)?;
-    avx2.is_file().then(|| hand_over(&avx2))
+    avx2.is_file()
+        .then(|| not_started(&avx2, &system::hand_over(&avx2)))
 }
 
-/// Replaces this process with `program`, or returns why it cannot start so
-/// that this build goes on.
-#[cfg(unix)]
-fn hand_over(program: &Path) -> String {
-    use std::os::unix::process::CommandExt as _;
-
-    let error = std::process::Command::new(program)
-        .args(std::env::args_os().skip(1))
-        .exec();
-    // `exec` only returns on failure.
-    not_started(program, &error)
-}
-
-/// Runs `program` with this process's arguments, waits for it, and leaves
-/// with its exit code (1 when it cannot be read); returns why when it cannot
-/// start so that this build goes on.
-#[cfg(windows)]
-fn hand_over(program: &Path) -> String {
-    match std::process::Command::new(program)
-        .args(std::env::args_os().skip(1))
-        .spawn()
-    {
-        Ok(mut child) => {
-            let code = child.wait().ok().and_then(|status| status.code());
-            std::process::exit(code.unwrap_or(1));
-        }
-        Err(error) => not_started(program, &error),
-    }
-}
-
+/// Why `program`, the faster build, did not take over.
 fn not_started(program: &Path, error: &std::io::Error) -> String {
     format!(
         "the x86-64-v3 build {} did not start: {error}",

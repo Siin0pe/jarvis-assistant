@@ -17,6 +17,15 @@ use parking_lot::Mutex;
 
 use crate::routing::Handler;
 
+#[cfg(target_os = "linux")]
+#[path = "autostart/appimage/linux.rs"]
+mod appimage;
+#[cfg(target_os = "macos")]
+#[path = "autostart/appimage/macos.rs"]
+mod appimage;
+#[cfg(windows)]
+#[path = "autostart/appimage/windows.rs"]
+mod appimage;
 mod ports;
 mod system;
 
@@ -36,14 +45,7 @@ pub(crate) fn login_item(env: tauri::Env) -> Option<Box<dyn LoginItem>> {
     if tauri::is_dev() {
         return None;
     }
-    #[cfg(target_os = "linux")]
-    let appimage = env.appimage;
-    #[cfg(not(target_os = "linux"))]
-    let appimage = {
-        drop(env);
-        None
-    };
-    match SystemLoginItem::open(appimage) {
+    match SystemLoginItem::open(appimage::of(env)) {
         Ok(item) => Some(Box::new(item)),
         Err(err) => {
             tracing::warn!(error = %format!("{err:#}"), "no start with the computer");

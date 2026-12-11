@@ -10,12 +10,15 @@ use std::sync::Arc;
 
 use keyring_core::{CredentialStore, Entry};
 
-#[cfg(target_os = "macos")]
-use apple_native_keyring_store::keychain::Store;
 #[cfg(target_os = "linux")]
-use dbus_secret_service_keyring_store::Store;
+#[path = "secrets/linux.rs"]
+mod system;
+#[cfg(target_os = "macos")]
+#[path = "secrets/macos.rs"]
+mod system;
 #[cfg(windows)]
-use windows_native_keyring_store::Store;
+#[path = "secrets/windows.rs"]
+mod system;
 
 use crate::error::{Result, StorageError};
 
@@ -77,7 +80,7 @@ impl Secrets {
     /// [`StorageError::Secret`] when the store
     /// cannot be opened, for example when no Secret Service runs.
     pub fn system() -> Result<Self> {
-        Ok(Self::new(system_store()?))
+        Ok(Self::new(system::store().secret()?))
     }
 
     /// Stores `value` under `key`, replacing any previous value.
@@ -121,36 +124,6 @@ impl Secrets {
     fn entry(&self, key: &str) -> Result<Entry> {
         Entry::new_in_store(&self.store, SERVICE, key).secret()
     }
-}
-
-/// The Windows Credential Manager.
-#[cfg(windows)]
-fn system_store() -> Result<Arc<CredentialStore>> {
-    let store = Store::new().secret()?;
-    Ok(store)
-}
-
-/// How long the Linux store waits for the session bus to accept it before
-/// giving up: 5 s, set in JAR-63 (the spec gives no value).
-#[cfg(target_os = "linux")]
-const SECRET_SERVICE_CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
-
-/// The Secret Service, reached over the D-Bus session bus. A bus that
-/// accepts the connection but never answers makes it fail after
-/// [`SECRET_SERVICE_CONNECT_TIMEOUT`] instead of blocking.
-#[cfg(target_os = "linux")]
-fn system_store() -> Result<Arc<CredentialStore>> {
-    let seconds = SECRET_SERVICE_CONNECT_TIMEOUT.as_secs().to_string();
-    let config = std::collections::HashMap::from([("connect-timeout", seconds.as_str())]);
-    let store = Store::new_with_configuration(&config).secret()?;
-    Ok(store)
-}
-
-/// The login Keychain.
-#[cfg(target_os = "macos")]
-fn system_store() -> Result<Arc<CredentialStore>> {
-    let store = Store::new().secret()?;
-    Ok(store)
 }
 
 #[cfg(test)]

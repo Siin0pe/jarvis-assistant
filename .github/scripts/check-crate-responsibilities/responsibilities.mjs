@@ -126,9 +126,9 @@ export const RESPONSIBILITIES = [
   },
   {
     pkg: "jarvis-models",
-    crate: "sysinfo",
+    crate: "fs4",
     module: "jarvis_models::space",
-    reason: "JAR-37: the free disk space a download needs",
+    reason: "JAR-37: the free disk space a download needs (JAR-274: fs4 replaced sysinfo's mount table)",
   },
 
   // The voice's engines: sound devices, AEC3, resampling, VAD, recognition,

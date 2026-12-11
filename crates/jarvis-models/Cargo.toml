@@ -47,8 +47,8 @@ download = [
     "dep:jarvis-storage",
     "dep:lexopt",
     "dep:reqwest",
+    "dep:fs4",
     "dep:sha2",
-    "dep:sysinfo",
     "dep:tar",
     "dep:tempfile",
     "dep:tokio",
@@ -82,9 +82,11 @@ serde.workspace = true
 # 0.10: already in the lockfile (Linux secret store), and its hasher is an
 # `io::Write`, so a file is hashed with `io::copy`.
 sha2 = { version = "0.10", optional = true }
-# The free space of the disk a download goes to (JAR-253, ADR-0071): already
-# in the lockfile (MIT, rust-version 1.88); only its `disk` feature is new.
-sysinfo = { workspace = true, features = ["disk"], optional = true }
+# The free space of the file system that holds a folder (JAR-253, ADR-0071):
+# `statvfs` on Unix, `GetVolumePathNameW` then `GetDiskFreeSpaceExW` on
+# Windows, so no mount table is matched by hand (JAR-274). MIT OR Apache-2.0,
+# rust-version 1.75; its `rustix` and `windows-sys` are already locked.
+fs4 = { version = "1.1", default-features = false, features = ["sync"], optional = true }
 tar = { version = "0.4", default-features = false, optional = true }
 tempfile = { workspace = true, optional = true }
 thiserror.workspace = true

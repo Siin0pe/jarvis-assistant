@@ -81,7 +81,10 @@ fn a_session_bus_that_never_answers_times_out() {
             "{result:?}"
         );
         // Not before the timeout: it waited for the bus, then gave up.
-        assert!(waited >= SECRET_SERVICE_CONNECT_TIMEOUT, "{waited:?}");
+        assert!(
+            waited >= system::SECRET_SERVICE_CONNECT_TIMEOUT,
+            "{waited:?}"
+        );
         return;
     }
 
@@ -109,7 +112,7 @@ fn a_session_bus_that_never_answers_times_out() {
         .spawn()
         .unwrap();
     // Far above the timeout: past it, the call is blocked for good.
-    let deadline = Instant::now() + SECRET_SERVICE_CONNECT_TIMEOUT * 4;
+    let deadline = Instant::now() + system::SECRET_SERVICE_CONNECT_TIMEOUT * 4;
     let status = loop {
         if let Some(status) = child.try_wait().unwrap() {
             break status;

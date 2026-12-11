@@ -54,6 +54,16 @@ mod unix;
 #[cfg(windows)]
 mod windows;
 
+#[cfg(target_os = "linux")]
+#[path = "system/linux.rs"]
+mod system;
+#[cfg(target_os = "macos")]
+#[path = "system/macos.rs"]
+mod system;
+#[cfg(windows)]
+#[path = "system/windows.rs"]
+mod system;
+
 mod output;
 mod program;
 
@@ -65,10 +75,9 @@ pub struct Child {
     process: Box<dyn ChildWrapper>,
     /// The error output, read until it closes.
     stderr: ErrorOutput,
-    /// Whether the rest of the group was killed after the leader was reaped:
-    /// only once, as the group id may be reused later.
-    #[cfg(unix)]
-    group_killed: bool,
+    /// What is left to kill once the leader is reaped (on Unix, the rest of
+    /// its group, once).
+    group: system::Group,
 }
 
 impl Child {
@@ -79,14 +88,6 @@ impl Child {
     /// # Errors
     ///
     /// The [`io::Error`] of the failed start (missing program, no rights…).
-    #[cfg_attr(
-        not(target_os = "linux"),
-        expect(
-            clippy::unused_async,
-            clippy::unused_async_trait_impl,
-            reason = "only Linux awaits, its starter thread; the API stays one on every system"
-        )
-    )]
     pub async fn spawn(program: Program, pipes: Pipes) -> io::Result<Self> {
         let mut command = CommandWrap::with_new(&program.path, |command| {
             command
@@ -97,19 +98,8 @@ impl Child {
                 .stderr(Stdio::piped());
         });
         command.wrap(KillOnDrop);
-        #[cfg(windows)]
-        windows::wrap(&mut command);
-        #[cfg(unix)]
-        unix::wrap(&mut command);
-        #[cfg(target_os = "linux")]
-        linux::wrap(&mut command)?;
-
-        // On Windows, `process-wrap` kills a process it could not put in its
-        // job, so a failed start leaves none behind.
-        #[cfg(target_os = "linux")]
-        let mut child = linux::spawn(command).await?;
-        #[cfg(not(target_os = "linux"))]
-        let mut child = command.spawn()?;
+        system::wrap(&mut command)?;
+        let mut child = system::spawn(command).await?;
         let stderr = match child.stderr().take() {
             Some(stderr) => ErrorOutput::Reading(tokio::spawn(drain(stderr))),
             None => ErrorOutput::Read(None),
@@ -117,8 +107,7 @@ impl Child {
         Ok(Self {
             process: child,
             stderr,
-            #[cfg(unix)]
-            group_killed: false,
+            group: system::Group::new(),
         })
     }
 
@@ -170,11 +159,7 @@ impl Child {
     ///
     /// The [`io::Error`] when the process cannot be killed.
     pub async fn kill(&mut self) -> io::Result<()> {
-        // A group already ending is not an error: it is still waited for.
-        #[cfg(unix)]
-        unix::kill_group(self.process.as_mut())?;
-        #[cfg(not(unix))]
-        self.process.start_kill()?;
+        system::kill(self.process.as_mut())?;
         self.reap().await.map(drop)
     }
 
@@ -185,13 +170,7 @@ impl Child {
     /// `process-wrap`'s job wait lets go of the job when dropped.
     async fn reap(&mut self) -> io::Result<ExitStatus> {
         let status = self.process.wait().await;
-        #[cfg(unix)]
-        if !self.group_killed {
-            self.group_killed = true;
-            if let Err(err) = unix::kill_group_after_exit(self.process.as_mut()) {
-                tracing::warn!(error = %err, "could not kill what the child started");
-            }
-        }
+        self.group.after_exit(self.process.as_mut());
         status
     }
 }
@@ -204,13 +183,11 @@ impl fmt::Debug for Child {
     }
 }
 
-#[cfg(unix)]
 impl Drop for Child {
-    /// tokio's `kill_on_drop` only kills the process: kill its whole group.
+    /// tokio's `kill_on_drop` only kills the process: on Unix, kill its whole
+    /// group too (Windows closes the job, which kills every process in it).
     fn drop(&mut self) {
-        if let Err(err) = unix::kill_group(self.process.as_mut()) {
-            tracing::debug!(error = %err, "child group already gone");
-        }
+        system::on_drop(self.process.as_mut());
     }
 }
 

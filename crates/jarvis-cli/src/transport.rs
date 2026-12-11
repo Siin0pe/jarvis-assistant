@@ -12,9 +12,11 @@
 mod endpoint;
 
 #[cfg(unix)]
-mod unix;
+#[path = "transport/unix.rs"]
+mod system;
 #[cfg(windows)]
-mod windows;
+#[path = "transport/windows.rs"]
+mod system;
 
 pub use endpoint::{PIPE_ENV, Transport};
 
@@ -24,18 +26,6 @@ pub use endpoint::{PIPE_ENV, Transport};
 ///
 /// When Jarvis is not running, or its pipe cannot be opened; the message
 /// names the endpoint and says that Jarvis is not running.
-#[cfg(windows)]
 pub async fn connect() -> anyhow::Result<Box<dyn Transport>> {
-    windows::connect().await
-}
-
-/// Opens the core's pipe.
-///
-/// # Errors
-///
-/// When Jarvis is not running, or its pipe cannot be opened; the message
-/// names the endpoint and says that Jarvis is not running.
-#[cfg(unix)]
-pub async fn connect() -> anyhow::Result<Box<dyn Transport>> {
-    unix::connect().await
+    system::connect().await
 }
