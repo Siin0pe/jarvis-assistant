@@ -21,7 +21,8 @@ use tokio_util::sync::CancellationToken;
 
 use crate::error::RemindersError;
 use crate::names::{DONE, SNOOZE};
-use crate::store::{Due, FILE_NAME, Store};
+use crate::store::file::FILE_NAME;
+use crate::store::{Due, Store};
 
 /// The minutes « Plus tard » waits, from the design's example (« dans dix
 /// minutes »); proposed.
