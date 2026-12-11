@@ -2005,8 +2005,9 @@ points, per crate, as for every point of the grid (« How to use it »).
 - Ask: do the HUD, the core, the plugins and the tools (`jarvis-cli`,
   `jarvis-bench`) share only `jarvis-protocol`, never each other's crates?
 - Check: `cargo tree -p <program> --depth 1 -e normal` for each binary and plugin
-  (no script states « only `jarvis-protocol` is shared » yet); the crate table of
-  `docs/architecture.md` is the expected graph.
+  and `node .github/scripts/check-crate-graph.mjs` (JAR-289), which fails on a
+  dependency between workspace crates that its list does not allow; the graph of
+  `docs/architecture.md` is the expected one.
 - Source: AGENTS.md, « Checklist » Ports and adapters (plugins and the core meet
   through the protocol); grid points P1, P6.
 
@@ -2300,6 +2301,8 @@ page is implied.
 | 205 | **A crate named only through a re-export escapes the responsibility map**: `jarvis-model`'s `launch.rs` wrote `reqwest::Url`, which cargo-modules… | F1, C9 |
 | 206 | **A voice command that speaks under an id of its own still ends that speech**: `end_turn` is what makes the voice send `tts.ended`, clear `speech.state` and let the automatic pause count again; « répète » queued its sentences under its own id and never ended it, so the orb stayed « speaking » and the conversation never paused until another answer was spoken (JAR-276). | S22 |
 | 207 | **Give each doc comment to the item it describes, and read it again after a split**: the speech synthesis bench's `report.rs` kept `write_new`'s promise above `date_stem`, and `missing_docs` stayed green because both items had a doc… | G5 |
+| 208 | **Prove a move by its normalised lines, then look for what depended on the old place**: a split's removed and added lines must match once whitespace is ignored, except `use`, `mod`, visibility and a rustfmt re-wrap… | A5, C1 |
+| 209 | **Add a dependency between workspace crates only with its entry**: `.github/scripts/check-crate-graph/graph.mjs` lists each allowed edge and its reason; the base is as found, to be confirmed by the human… | P1, P6, Q10 |
 
 
 ### A.5 Code rules

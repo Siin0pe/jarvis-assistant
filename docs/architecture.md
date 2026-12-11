@@ -66,6 +66,74 @@ Code that is neither on crates.io nor acceptable as a git dependency is vendored
 
 The spec also lists `jarvis-update` (updates and model sync) as a separate crate. It does not exist, by choice ([ADR-0066](decisions/ADR-0066-update-manager.md), JAR-36): the model sync is `ModelInstaller` ([ADR-0047](decisions/ADR-0047-models-installed-by-the-application.md)), and the update is the `Updater` port in `jarvis-protocol`, the `UpdateManager` service in `jarvis-core` and the adapter around `tauri-plugin-updater` in `jarvis-shell`.
 
+### Dependencies between crates
+
+Read from `cargo metadata` on 2026-12-11 and checked by `node .github/scripts/check-crate-graph.mjs` (JAR-289): a dependency between two workspace crates that is not in the table fails the check, and so does a row whose dependency is gone. Normal and build dependencies; development ones are in the script's second list. A crate that is not on the left depends on no other workspace crate. The table is the workspace as found, to be confirmed by the human; four edges are marked in the script as adapter to adapter (`jarvis-model` → `jarvis-process`, `jarvis-models` → `jarvis-storage`, `jarvis-voice` → `jarvis-models`) or tool to adapter (`jarvis-bench` → `jarvis-voice`).
+
+| Crate | Depends on (workspace crates) |
+|---|---|
+| `jarvis-protocol` | none: the contract, a leaf |
+| `jarvis-core` | `jarvis-protocol` only |
+| `jarvis-storage` | `jarvis-protocol` |
+| `jarvis-process` | `jarvis-protocol` |
+| `jarvis-model` | `jarvis-protocol`, `jarvis-process` |
+| `jarvis-plugins` | `jarvis-protocol`, `jarvis-process` |
+| `jarvis-models` | `jarvis-protocol`, `jarvis-storage` |
+| `jarvis-voice` | `jarvis-protocol`, `jarvis-models` |
+| `jarvis-cli` | `jarvis-protocol` |
+| `jarvis-bench` | `jarvis-protocol`, `jarvis-voice` |
+| `jarvis-ooxml` | none |
+| the plugins (`echo`, `reminders`) | `jarvis-protocol`; `office` and `study` also `jarvis-ooxml`; `files`, `screen`, `websearch`, `writing` none |
+| `jarvis-shell` | `jarvis-core`, `jarvis-model`, `jarvis-models`, `jarvis-plugins`, `jarvis-protocol`, `jarvis-storage`, `jarvis-voice`: the composition root, the only crate that sees them all |
+
+The plugins speak MCP through `rmcp` and need no crate of the workspace to run: their tests use `jarvis-plugins` and `jarvis-protocol` as development dependencies.
+
+### Ports and adapters
+
+Each need of the core is a trait of `jarvis-protocol`; an adapter crate implements it and `Jarvis::assemble` (in the shell) wires them (AGENTS.md, « Ports and adapters »). Found by searching the implementations of each public trait of the protocol outside the mocks and the tests, on 2026-12-11:
+
+| Port (`jarvis-protocol`) | Adapter |
+|---|---|
+| `ChatModel`, `AnswerStream`, `ModelServer` | `jarvis-model` |
+| `McpLauncher`, `McpSession` | `jarvis-plugins` |
+| `SessionStore`, `SettingsStore`, `ProfileStore`, `PluginStore`, `PermissionStore`, `MemoryStore` | `jarvis-storage` |
+| `ModelStore` | `jarvis-models` |
+| `VoiceLink` | `jarvis-voice` |
+| `CpuProbe`, `GpuProbe`, `Updater`, `UpdateNotes` | `jarvis-shell` (the shell implements them itself, at the edge) |
+| `Engine` | `jarvis-core`: `AgentLoop` is the engine the orchestrator drives |
+
+Two of these are also implemented inside `jarvis-core`, which is not an adapter and needs no outside crate for them: `SelectedModels` implements `ModelStore` over the adapter's store to expose only the selected models (`selected_models.rs`), and `AgentLoop` is the `Engine`. The other implementations found in the core are test doubles.
+
+### Modules of each crate
+
+The top-level modules of each library (or binary) root, from its `mod` declarations on 2026-12-11, without the `#[cfg(test)]` ones (the count is the number of names listed). A module's role is in the `//!` header of its file.
+
+**`jarvis-protocol`** (30 modules; `src/lib.rs`): `autostart`, `chat`, `command`, `cpu`, `event`, `feed`, `gpu`, `history`, `ids`, `mcp`, `memory`, `model`, `model_install`, `notice`, `onboarding`, `permission`, `pipe`, `plugin`, `popup`, `process`, `settings`, `shortcut`, `theme`, `tool`, `traits`, `turn`, `update`, `verdict`, `voice`, `mock`.
+
+**`jarvis-core`** (22 modules; `src/lib.rs`): `agent`, `clock`, `direct_command`, `events`, `listen`, `memory`, `memory_tool`, `model_install`, `onboarding`, `orchestrator`, `permissions`, `plugins`, `plugins_tool`, `profiles`, `selected_models`, `sentence`, `sessions`, `settings_tool`, `status`, `telemetry`, `ui_show`, `update`.
+
+**`jarvis-voice`** (18 modules; `src/lib.rs`): `aec`, `answer`, `capture`, `clock`, `echo`, `history`, `kernels`, `levels`, `priority`, `resample`, `service`, `silero`, `speech`, `stt`, `tts`, `vad`, `wake`, `words`.
+
+**`jarvis-storage`** (14 modules; `src/lib.rs`): `config`, `config_store`, `confined`, `database`, `error`, `history_store`, `logs`, `memory_store`, `paths`, `permissions`, `plugins`, `secrets`, `skills`, `toml_file`.
+
+**`jarvis-model`** (6 modules; `src/lib.rs`): `chat`, `driver`, `health`, `launch`, `manager`, `process`.
+
+**`jarvis-process`** (5 modules; `src/lib.rs`): `linux`, `unix`, `windows`, `output`, `program`.
+
+**`jarvis-plugins`** (5 modules; `src/lib.rs`): `convert`, `describe`, `notices`, `session`, `test_support`.
+
+**`jarvis-ooxml`** (5 modules; `src/lib.rs`): `docx`, `error`, `fixture`, `package`, `xml`.
+
+**`jarvis-models`** (12 modules; `src/lib.rs`): `catalogue`, `digest`, `download`, `error`, `install`, `installed`, `manifest`, `record`, `space`, `store`, `unpack`, `voice`.
+
+**`jarvis-cli`** (3 modules; `src/lib.rs`): `client`, `commands`, `transport`.
+
+**`jarvis-bench`** (13 modules; `src/lib.rs`): `chain`, `corpus`, `echo`, `engines`, `fake`, `load`, `machine`, `metrics`, `replay`, `report`, `tts`, `vad`, `wav`.
+
+**`jarvis-shell`** (17 modules; `src-tauri/src/lib.rs`): `assembly`, `autostart`, `bridge`, `builtin_plugins`, `clock`, `cpu`, `feed`, `gpu`, `hud_windows`, `launch`, `presence`, `routing`, `shortcuts`, `start_failure`, `system_paths`, `tray`, `updates`.
+
+The plugins have one binary each with the modules named in their `main.rs`; the per-system code of a crate is under a `windows`, `linux`, `macos` or `unix` module (ADR-0014, checked by `check-os-less.mjs`).
+
 ## Continuous integration
 
 Status: **built** (JAR-3, cache policy and change detection by JAR-40, Linux and macOS jobs by JAR-39, required since JAR-50, macOS jobs removed by JAR-256, coverage by JAR-57, nextest by JAR-56). The `CI` workflow runs for pull requests to `main`, pushes to `main`, and manual runs. Seven jobs are the required checks on `main`: on Windows, Rust quality and generated protocol files, the frontend, Rust 1.94, dependency policy and Tauri versions, and the complete Tauri/NSIS build; on Linux (`Rust (Linux)`, `Tauri build (Linux)`), Clippy, the tests and the documentation, and a development package (deb) as a workflow artifact ([ADR-0014](decisions/ADR-0014-windows-linux-macos.md)). macOS is no longer built nor tested ([ADR-0069](decisions/ADR-0069-macos-out-of-ci.md)). A non-blocking `Coverage` job measures the tests' line coverage with cargo-llvm-cov on Linux and publishes it in the run's summary and as an HTML and lcov artifact; it is informative only, with no threshold, and never a required check. Third-party actions are pinned by commit SHA. Each job starts with the in-repo change detector `.github/scripts/ci-changes.mjs` (fail-open, tested with node:test), which skips the business steps a change does not need; the required job names never change. The Rust jobs also fail on a system `cfg` outside a per-system module (`.github/scripts/check-os-less.mjs`, AGENTS.md, ADR-0014, JAR-290). Rust caches serve the Rust, MSRV and Tauri build jobs on every system (not the coverage job) and are saved only on `main`; the `Cache cleanup` workflow deletes the entries a newer one supersedes after each run on `main`, to stay under GitHub's 10 GB limit (JAR-50); the Supply chain job has no Cargo cache, and the npm cache stays enabled on the Frontend and Tauri build jobs only. The tests run with cargo-nextest (`.config/nextest.toml`: 30 s per test, 150 s for the ignored real llama-server test, a flaky test fails the run, JAR-56, JAR-72), and the doctests with `cargo test --doc`. `deny.toml` defines the allowed dependency licenses and sources; [ADR-0011](decisions/ADR-0011-tauri-version-alignment.md) defines Tauri version alignment. Renovate proposes the dependency updates for Cargo, npm and GitHub Actions, with the Tauri crates and npm packages in one pull request (JAR-53, [ADR-0019](decisions/ADR-0019-renovate-dependency-updates.md)); it needs the Mend Renovate GitHub App installed on the repository. It runs on Monday mornings, groups the minor and patch updates in one pull request, waits 3 days after a release, rebases only on a conflict, holds back versions that need a newer Rust than the MSRV, and still proposes a security fix at any time ([ADR-0021](decisions/ADR-0021-quieter-renovate.md)).

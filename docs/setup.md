@@ -41,6 +41,7 @@ Run from the repository root.
 | Show the base components in each state | `npm run dev`, then open `http://localhost:1420/?demo=components` (`&theme=light` for the light theme; development only) |
 | Check that no module imports one that imports it back, in every library and binary | `node .github/scripts/check-module-cycles.mjs` ([cargo-modules](https://lib.rs/crates/cargo-modules) builds the graph; install it with `cargo install cargo-modules@0.28.0 --locked`) |
 | Check that each outside crate stays in the module that owns it | `node .github/scripts/check-crate-responsibilities.mjs` (the same cargo-modules graph; the map and its pending violations are in `check-crate-responsibilities/responsibilities.mjs`) |
+| Check that a workspace crate depends only on the crates its entry allows | `node .github/scripts/check-crate-graph.mjs` (the allowed edges and their reasons are in `check-crate-graph/graph.mjs`) |
 | Check that no business code names a system outside a per-system module | `node .github/scripts/check-os-less.mjs` (its `ALLOWED` and `PENDING` lists carry each entry's reason) |
 | Check that no Rust file passes 500 lines | `node .github/scripts/check-file-length.mjs` |
 | Test the CI scripts | `node --test ".github/scripts/**/*.test.mjs"` |

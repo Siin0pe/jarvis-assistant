@@ -97,6 +97,12 @@ jobs:
         # violations are in the script.
         run: node .github/scripts/check-crate-responsibilities.mjs
 
+      - name: Check the dependencies between the workspace's crates
+        if: steps.changes.outputs.rust == 'true'
+        # AGENTS.md, « Ports and adapters »: the core depends on the protocol
+        # only; the allowed edges and why are in the script (JAR-289).
+        run: node .github/scripts/check-crate-graph.mjs
+
       - name: Check that no business code names a system
         if: steps.changes.outputs.rust == 'true'
         # AGENTS.md, « Code rules » (ADR-0014): a system cfg lives in a
@@ -298,6 +304,10 @@ jobs:
         if: steps.changes.outputs.supplyChain == 'true'
         run: node --test .github/scripts/check-crate-responsibilities.test.mjs
 
+      - name: Test the crate graph checker
+        if: steps.changes.outputs.supplyChain == 'true'
+        run: node --test .github/scripts/check-crate-graph.test.mjs
+
       - name: Test the generated bindings checker
         if: steps.changes.outputs.supplyChain == 'true'
         run: node --test .github/scripts/check-generated-bindings.test.mjs
@@ -464,6 +474,12 @@ jobs:
         # entries (`platforms: ["linux"]`) and their dead-entry rule; macOS is
         # out of CI (ADR-0069, JAR-256).
         run: node .github/scripts/check-crate-responsibilities.mjs
+
+      - name: Check the dependencies between the workspace's crates
+        if: steps.changes.outputs.rustLinux == 'true'
+        # AGENTS.md, « Ports and adapters »: the core depends on the protocol
+        # only; the allowed edges and why are in the script (JAR-289).
+        run: node .github/scripts/check-crate-graph.mjs
 
       - name: Check that no business code names a system
         if: steps.changes.outputs.rustLinux == 'true'
