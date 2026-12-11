@@ -30,11 +30,22 @@ pub(crate) struct Reveal(Mutex<Progress>);
 struct Progress {
     /// The start's decision, once made.
     decided: Option<AtStart>,
-    /// Whether the main window's page has finished loading once.
-    loaded: bool,
-    /// Whether the window was shown: it appears once, never again on a
-    /// later load (a reload must not bring back a window the user hid).
-    shown: bool,
+    /// How far the main window's page and its appearance are.
+    stage: Stage,
+}
+
+/// The main window's first appearance, in order. `Shown` is final: the window
+/// appears once, never again on a later load (a reload must not bring back a
+/// window the user hid), and it cannot be shown before its page loaded.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+enum Stage {
+    /// The page has not finished loading yet.
+    #[default]
+    Loading,
+    /// The page has finished loading once; the window is not shown yet.
+    Loaded,
+    /// The window was shown.
+    Shown,
 }
 
 impl Reveal {
@@ -50,7 +61,9 @@ impl Reveal {
     /// the window must be shown now, the start having decided so.
     pub(crate) fn loaded(&self) -> bool {
         let mut progress = self.0.lock();
-        progress.loaded = true;
+        if progress.stage == Stage::Loading {
+            progress.stage = Stage::Loaded;
+        }
         progress.step()
     }
 }
@@ -58,9 +71,9 @@ impl Reveal {
 impl Progress {
     /// Whether the window is to be shown now, marked shown if so.
     fn step(&mut self) -> bool {
-        let due = !self.shown && self.loaded && self.decided == Some(AtStart::Show);
+        let due = self.stage == Stage::Loaded && self.decided == Some(AtStart::Show);
         if due {
-            self.shown = true;
+            self.stage = Stage::Shown;
         }
         due
     }
