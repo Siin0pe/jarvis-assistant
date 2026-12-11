@@ -249,7 +249,7 @@ export const RESPONSIBILITIES = [
   {
     pkg: "jarvis-cli",
     crate: "tracing_subscriber",
-    module: "jarvis",
+    module: "jarvis::logs",
     exact: true,
     reason: "JAR-286: the CLI builds its stderr logger and applies the application's `RUST_LOG` level rule",
   },
