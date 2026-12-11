@@ -2011,6 +2011,163 @@ points, per crate, as for every point of the grid (« How to use it »).
 - Source: AGENTS.md, « Checklist » Ports and adapters (plugins and the core meet
   through the protocol); grid points P1, P6.
 
+## 18. Business types
+
+The human wants the type system to carry Jarvis's business rules everywhere
+(decided 2026-12-10, JAR-307): a finite value is an enum with its behaviour, and
+an invalid state does not compile. AGENTS.md already holds part of it: « a rule
+lives with the data it protects (a type that cannot hold an invalid value, not
+callers that check it) » (« Checklist », DDD, judged by point D3), « parse input
+into typed structs with `deny_unknown_fields` », and « A stored value Jarvis
+cannot read is an error, never a default ». The points below add what they do not
+say. Each was read in the source it cites; nothing is quoted from memory.
+
+A refactor ticket records a pass, a fail or an open question for each point, per
+crate, as for every point of the grid (« How to use it »). **The wire never
+changes silently**: a serialized name, a generated TypeScript binding or a stored
+value changes only with a written reason and a migration (point B9).
+
+**B1. A finite business value is an enum that carries its behaviour.**
+- Ask: is a direction, state, step, mode, action, permission, language or phase a
+  `String`, a `&str` compared with literals, or a pair of `bool`s? Do its
+  `as_str()`, `index()`, `next()` or `delta()` live in the enum's `impl`, rather
+  than in a `match` repeated by several modules? Is an `ALL` constant declared
+  when the set is walked in a defined order, instead of a local list that can miss
+  a variant?
+- Check: `grep -rnE '(==|!=) ?"[^"]+"' <changed files>` and `grep -rn 'as_str()
+  {' <changed files>`; the same `match` over one enum in two modules; a
+  `const …: &[&str]` that repeats an enum's variants. `Direction` with `ALL` is
+  the model (`squares`, § 17).
+- Source: [Rust Book ch. 6.1](https://doc.rust-lang.org/book/ch06-01-defining-an-enum.html)
+  (« an enum value can only be one of its variants »);
+  [API Guidelines C-CUSTOM-TYPE](https://rust-lang.github.io/api-guidelines/type-safety.html)
+  (« Use a deliberate type (whether enum, struct, or tuple) to convey
+  interpretation and invariants »); JAR-307.
+
+**B2. A `match` over a domain enum is exhaustive and has no `_ =>`.**
+- Ask: does a `_ =>` or a binding catch-all (`other => …`) stand for variants of an
+  enum of this repository, so that a variant added later compiles without anyone
+  deciding what it does there?
+- Check: `cargo clippy --workspace --all-targets --all-features -- -W
+  clippy::wildcard_enum_match_arm` (a restriction lint, off by default, tried on
+  the workspace: 18 alerts on 2026-12-11, listed in ADR-0075's trial and in JAR-307).
+  A foreign enum that is `#[non_exhaustive]` (`syn::Item`, `pulldown_cmark::Event`)
+  needs its `_`, and says so in an `#[expect(…, reason)]` (ADR-0041).
+  `match_wildcard_for_single_variants` (pedantic, already on through `pedantic`)
+  covers the case of one missing variant.
+- Source: [Rust Book ch. 6.2](https://doc.rust-lang.org/book/ch06-02-match.html)
+  (« Matches in Rust are exhaustive »; the catch-all `_` « meets the requirement
+  that `match` must be exhaustive », so it hides what a new variant must do);
+  [Rust Book ch. 19.3](https://doc.rust-lang.org/book/ch19-03-pattern-syntax.html)
+  (a match guard is not checked for exhaustiveness); the Clippy lint
+  `wildcard_enum_match_arm` (restriction), read in
+  `clippy_lints/src/matches/mod.rs`.
+
+**B3. A conversion happens once, at the border, then the business code holds the
+enum.**
+- Ask: does the code that reads a configuration file, an environment variable, a
+  command argument, a manifest or a protocol message turn the text into the enum
+  there (`FromStr`, `TryFrom`, `serde`), with an unknown value an error the user
+  can read, and does nothing below it compare the text again?
+- Check: `grep -rn 'as_str()' <changed files>` below the border; a function that
+  takes `&str` and parses it again.
+- Source: Lexi King, « [Parse, don't validate](https://lexi-lambda.github.io/blog/2019/11/05/parse-don-t-validate/) »
+  (« the difference between validation and parsing lies almost entirely in how
+  information is preserved »; « Push the burden of proof upward as far as
+  possible, but no further »); AGENTS.md, « A stored value Jarvis cannot read is
+  an error, never a default ».
+
+**B4. A `String` stays for a value that is really free or descriptive.**
+- Ask: is the `String` a text the user or a plugin writes (a title, a message, an
+  OS name with its version shown to the user), and not one of a closed set?
+- Check: read the field's documentation and its uses; if every use compares it to
+  the same few literals, point B1 applies.
+- Source: JAR-307; [API Guidelines C-NEWTYPE](https://rust-lang.github.io/api-guidelines/type-safety.html)
+  for a free text that still needs its own type (an id).
+
+**B5. A value with an invariant is a newtype with a validating constructor.**
+- Ask: does a type have a private field and one way to build it (`fn parse(…) ->
+  Result<Self, E>` or `Option<Self>`), and does a function that needs the checked
+  value take the type, not the raw `String` or number it checks again?
+- Check: `grep -rn "pub struct .*(pub " crates plugins` (a public field defeats
+  the constructor); two functions that validate the same value; judged with D3.
+- Source: API Guidelines [C-NEWTYPE](https://rust-lang.github.io/api-guidelines/type-safety.html)
+  (« Newtypes can statically distinguish between different interpretations of an
+  underlying type ») and [C-NEWTYPE-HIDE](https://rust-lang.github.io/api-guidelines/future-proofing.html)
+  (« A newtype can be used to hide representation details while making precise
+  promises to the client »); « parse, don't validate » (point B3).
+
+**B6. A `bool` that carries a state, or two that must not both be true, is an
+enum.**
+- Ask: does a struct hold several `bool`s of which some combinations never
+  happen (a phase written as `busy`, `ready`, `installing`), or does a function
+  take a `bool` whose two values the call site cannot read? Is a `bool` field
+  documented « ignored when the other is false »?
+- Check: `struct_excessive_bools` and `fn_params_excessive_bools` (pedantic, on:
+  default maximum 3 per struct and per function; `CoreSettings`'s eight
+  independent switches carry the one `#[expect]`); below that threshold, read each
+  struct with two or more `bool`s. A `bool` that is one on/off switch the user
+  sets (`enabled`, `voice_output`) stays a `bool`.
+- Source: API Guidelines [C-CUSTOM-TYPE](https://rust-lang.github.io/api-guidelines/type-safety.html)
+  (« Arguments convey meaning through types, not `bool` or `Option` »); the
+  Clippy lints `struct_excessive_bools` and `fn_params_excessive_bools` and their
+  `max-struct-bools` and `max-fn-params-bools` settings (default 3), in the
+  [lint configuration](https://doc.rust-lang.org/clippy/lint_configuration.html).
+
+**B7. A typestate is kept only where it prevents a real or plausible bug.**
+- Ask: does an object have transitions where a method makes sense in one state
+  only (a call executed only once approved), and would the bug be possible with
+  the plain type? Does the typestate fit how the object is stored (a collection
+  of mixed states needs an enum around it)? Is the reason written?
+- Check: the ticket's candidate list is judged in ADR-0075; a new typestate says in
+  its documentation which bug it prevents. A transition consumes `self`.
+- Source: [The Embedded Rust Book, « Typestate Programming »](https://docs.rust-embedded.org/book/static-guarantees/typestate-programming.html)
+  (« the encoding of information about the current state of an object into the
+  type of that object ») and its « Design contracts » page (« this incurs no
+  runtime cost »); Cliffle, « [The Typestate Pattern in Rust](https://cliffle.com/blog/rust-typestate/) »
+  (« encodes information about an object's run-time state in its compile-time
+  type »); [Rust Book ch. 10.1](https://doc.rust-lang.org/book/ch10-01-syntax.html)
+  (generics cost nothing at run time: « monomorphization »); the cost
+  (generics, heavier signatures) is JAR-307's, not the sources'.
+
+**B8. In the HUD, a union of literals and a discriminated union replace a
+`boolean` and a free `string`.**
+- Ask: is a state a `string` or two `boolean`s where a union (`'idle' | 'busy'`)
+  or an object with a `kind` would say it? Does a `switch` over a union end with
+  no `default:` that hides a new member, or with a `never` check? Are the types
+  the generated protocol ones, never declared again beside them (AGENTS.md)?
+- Check: `grep -rn "default:" crates/jarvis-shell/src --include=*.ts
+  --include=*.svelte`; `svelte-check` (TypeScript `strict`, already on) refuses
+  a comparison with a literal outside the union. A type-aware `typescript-eslint`
+  rule, `switch-exhaustiveness-check`, would refuse a missing member; the HUD has
+  no ESLint today, adding it is a proposal in JAR-307.
+- Source: [TypeScript Handbook, Narrowing](https://www.typescriptlang.org/docs/handbook/2/narrowing.html)
+  (« discriminated unions », « exhaustiveness checking » with `never`);
+  [Literal types](https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#literal-types);
+  typescript-eslint, [`switch-exhaustiveness-check`](https://typescript-eslint.io/rules/switch-exhaustiveness-check/).
+
+**B9. The wire does not change without a written reason and a migration.**
+- Ask: does turning a `String` or a `bool` into a type change a serialized name,
+  a generated TypeScript binding, a column or a value stored in a file? If so, is
+  there a reason in the pull request, a migration of what is stored (a
+  `PROTOCOL_VERSION` bump when a message changes), and a test that reads the old
+  form?
+- Check: `git diff` of `crates/jarvis-shell/src/lib/protocol` after
+  `cargo test -p jarvis-protocol`; the type keeps its `#[serde(rename…)]` and
+  `as_str()` returns the former text.
+- Source: AGENTS.md, « Protocol » rules and « A stored value Jarvis cannot read is
+  an error, never a default »; ADR-0006 (bindings); the human's order of
+  2026-12-11 (JAR-307).
+
+**B10. The system is chosen by `#[cfg]` or injected, never read by business code.**
+- Ask: does an enum of operating systems (`OperatingSystem::current()`) appear in
+  business code? It may exist only at the border (the shell, the composition) and
+  is injected.
+- Check: `node .github/scripts/check-os-less.mjs` (JAR-290); a test that reads
+  `std::env::consts::OS` itself proves nothing on the other system (JAR-61).
+- Source: AGENTS.md, « Code rules » (business code never names a system), ADR-0014;
+  JAR-290, JAR-61.
+
 ## Open questions
 
 These are decisions the grid cannot make from AGENTS.md alone. Each refactor
