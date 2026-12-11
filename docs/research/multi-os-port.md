@@ -37,7 +37,7 @@ CalDAV/`.ics`). After JAR-5 (PR #10), all of `jarvis-model` except
 | Voice (JAR-12 to JAR-16) | sherpa-onnx prebuilt libs downloaded at build time | same mechanism per system; microphone capture through CPAL | M | ⚠️ see [voice.md](voice.md), [distribution.md](distribution.md) |
 | Screen capture (JAR-25) | Windows Graphics Capture | X11 grab / PipeWire portal (Wayland), ScreenCaptureKit (macOS) | L | 🧪 per-system APIs and permissions to prototype |
 | Selected text (JAR-32) | UI Automation + clipboard | AT-SPI (Linux), Accessibility API (macOS) | L | 🧪 to prototype |
-| Global shortcuts, transparent HUD (JAR-12, JAR-19) | Tauri on Windows | Tauri global-shortcut plugin; Wayland behavior unverified | M | 🧪 to verify under Wayland and macOS |
+| Global shortcuts, transparent HUD (JAR-12, JAR-19) | Tauri on Windows | Tauri global-shortcut plugin; Wayland behaviour unverified | M | 🧪 to verify under Wayland and macOS |
 | Office (JAR-26 to JAR-28) | COM, track changes | OOXML only, closed files, no live track changes | already spec'd | spec fallback |
 | Mail, agenda (JAR-29 to JAR-31) | Outlook COM | IMAP/SMTP, CalDAV/`.ics` | already spec'd | spec fallback |
 | Installer, signing, updates (JAR-35, JAR-36) | NSIS, Authenticode | AppImage/deb (Linux); dmg + notarization (macOS) | L | ✅ [tauri-action](https://github.com/tauri-apps/tauri-action) bundles per OS; ⚠️ macOS notarization needs an Apple Developer Program membership |

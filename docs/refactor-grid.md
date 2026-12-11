@@ -89,7 +89,7 @@ where the bug was.**
   AGENTS.md or the specification.
 - Source: AGENTS.md, « Before you write code » 1, « Checklist » Numbers and
   Researched, « Rules that were broken before » « No fake data or invented API
-  behavior », « Search the ADRs for a value before changing it »; the « Official
+  behaviour », « Search the ADRs for a value before changing it »; the « Official
   references » table.
 
 **C5. Documentation, ADRs, architecture and AGENTS.md change in the same pull
@@ -2081,7 +2081,7 @@ N5, and the « Official references » table by C4.
 | Ports and adapters: `jarvis-core` holds use cases and depends on `jarvis-protocol` only | P1, P2, P3, P4 |
 | DDD: names come from the specification's language; a module is named after its domain role | D1, D2, D3, D4 |
 | Numbers: from the table below or the specification; a missing one is asked for | N1 |
-| Researched: when unsure of a behavior, a default or a practice, search the web and the crate's source, and cite it | C4 |
+| Researched: when unsure of a behaviour, a default or a practice, search the web and the crate's source, and cite it | C4 |
 | Proven: every fix has a test, named, that a mutation of the fix makes fail | C3, T1 |
 | Recorded: `docs/architecture.md`, the ADRs and this file change in the same pull request | C5 |
 
@@ -2096,14 +2096,14 @@ page is implied.
 | 1 | fix a bug or a mistake, yours or someone else's; | C8 |
 | 2 | are corrected by a review or by the human; | C8 |
 | 3 | drop an approach that did not work; | C8 |
-| 4 | hit behavior that surprised you: a crate default, a lint that differs between versions, a compiler error with a non-obvious fix. | C8 |
+| 4 | hit behaviour that surprised you: a crate default, a lint that differs between versions, a compiler error with a non-obvious fix. | C8 |
 | 5 | **The core holds no business features** (spec §5, principle 1): orchestration, agent engine, permissions and plugin hosting only. Features such as… | P4 |
 | 6 | **A plugin that acts between tool calls sends its notices from a task started in `on_initialized`**: that is the only point its server gets the cli… | S34 |
 | 7 | **Jarvis must run on the i5-3470, and is judged on larger machines**: a latency of the spec (ENF-01, §6.1, §6.2) measured on the i5 is reported as… | N2 |
 | 8 | **Use the spec's numbers, never your own.** If you write a timeout, a budget or a latency in code or docs, it must match the table below. If a valu… | N1 |
 | 9 | **"Always allow" covers one precise argument value**, never a whole tool that asks for confirmation (ADR-0010). A path in a protected folder is ask… | S2 |
 | 10 | **Never edit an accepted ADR.** A changed decision gets a new ADR that supersedes the old one, and the old one's status says what is superseded. | C5 |
-| 11 | **No fake data or invented API behavior.** Verify crate features and versions on docs.rs or the crate's README before using them. Check a crate's d… | C4 |
+| 11 | **No fake data or invented API behaviour.** Verify crate features and versions on docs.rs or the crate's README before using them. Check a crate's d… | C4 |
 | 12 | **A write that must survive a crash** goes to a temporary file with a unique name (`tempfile::NamedTempFile`), then `sync_all()`, then `persist`. W… | S15 |
 | 13 | **Record one key of a file the user edits, never the whole parsed struct**: `profile.select` and `voice.output` rewrote `config.toml` from `Config`… | S16 |
 | 14 | **Search the ADRs for a value before changing it**: `voice_output: false` in the composition root was ADR-0022's decision, and reading the setting… | C4 |
@@ -2319,7 +2319,7 @@ page is implied.
 | Dependencies: stable releases only (ADR-0008). Tauri: the `tauri` crate, `@tauri-apps/api` and `@tauri-apps/cli` share the same major.minor; an `@t…` | F6 |
 | All repository content (code, comments, docs, commit messages) is in English. | G6 |
 | Logs and events of a turn carry its `turn_id` (ENF-10); never log secrets, tokens, or file and mail contents. | S3 |
-| Every new behavior and every bug fix gets a test that fails without the change. | T1 |
+| Every new behaviour and every bug fix gets a test that fails without the change. | T1 |
 | Storage goes through `crates/jarvis-storage`: no SQL elsewhere, secrets only in the system credential store (`Secrets::system()`), and a released d… | S30, S2, S35 |
 
 ### A.6 Module layout
