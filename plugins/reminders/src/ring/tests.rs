@@ -134,17 +134,9 @@ async fn reminders_missed_while_off_ring_together_at_the_start_and_are_saved() {
     }
     assert_eq!(tags, ["reminder-rem-1", "reminder-rem-2"]);
 
-    // They were written as rung: a restart at the same time rings nothing.
-    let mut saved = false;
-    for _ in 0..200 {
-        let loaded = Store::load(folder.path()).expect("loaded");
-        if loaded.due(now).expect("due").is_empty() {
-            saved = true;
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
+    // The notices are sent only after the rung state has been saved.
+    let loaded = Store::load(folder.path()).expect("loaded");
+    assert!(loaded.due(now).expect("due").is_empty());
     stop.cancel();
     task.await.expect("the scheduler ends");
-    assert!(saved, "the rung reminders were not written");
 }

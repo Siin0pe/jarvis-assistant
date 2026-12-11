@@ -171,27 +171,28 @@ pub(crate) async fn schedule(
             Err(_broken) => return,
         };
         let mut rung = Vec::new();
-        for reminder in due {
-            let notice = notice(&reminder);
-            match notices.send(PluginNoticeMessage::Show(notice)).await {
-                Ok(()) => rung.push(reminder),
-                // The client is gone.
-                Err(_closed) => return,
+        {
+            let mut state = reminders.state.lock().await;
+            for reminder in due {
+                if state.mark_rung(&reminder, now).is_err() {
+                    return;
+                }
+                rung.push(reminder);
             }
         }
         if !rung.is_empty() {
-            {
-                let mut state = reminders.state.lock().await;
-                for reminder in &rung {
-                    if state.mark_rung(reminder, now).is_err() {
-                        return;
-                    }
-                }
-            }
-            // A failed save keeps the state in memory, and the next save
-            // writes it: no reminder rings twice in this run.
+            // Persist before notifying: receiving a notice means the rung
+            // state is already safe across a restart.
             if reminders.save().await.is_err() {
                 continue;
+            }
+            for reminder in rung {
+                let notice = notice(&reminder);
+                match notices.send(PluginNoticeMessage::Show(notice)).await {
+                    Ok(()) => {}
+                    // The client is gone.
+                    Err(_closed) => return,
+                }
             }
         }
         let next = {
