@@ -34,7 +34,10 @@ impl ModelFiles for DiskModelFiles {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use jarvis_protocol::{ModelFileError, ModelFiles as _};
+    use soft_canonicalize::soft_canonicalize;
+
+    use super::DiskModelFiles;
 
     #[test]
     fn a_file_is_read_up_to_the_length_asked_at_its_canonical_path() {

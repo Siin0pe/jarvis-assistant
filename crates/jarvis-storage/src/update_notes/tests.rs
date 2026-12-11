@@ -1,4 +1,9 @@
-use super::*;
+use std::fs;
+use std::path::PathBuf;
+
+use jarvis_protocol::UpdateNotes as _;
+
+use super::{UPDATE_NOTES_FILE, UpdateNotesFile};
 
 fn notes() -> (tempfile::TempDir, UpdateNotesFile, PathBuf) {
     let dir = tempfile::tempdir().expect("a folder");
