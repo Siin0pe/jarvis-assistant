@@ -1,35 +1,14 @@
 //! The reminders file: what `reminders.json` holds, and every change made to
 //! it. One task changes it at a time, so its order is kept.
 
-use std::collections::HashSet;
 use std::fmt::Write as _;
-use std::fs;
-use std::io::{self, Write as _};
-use std::path::{Path, PathBuf};
 
 use jiff::civil::DateTime;
-use serde::{Deserialize, Serialize};
-use tempfile::NamedTempFile;
 
 use crate::error::RemindersError;
 use crate::model::{DayName, Reminder, Repeat};
 
-/// Name of the file in the plugin's folder.
-pub(crate) const FILE_NAME: &str = "reminders.json";
-
-/// The version this build writes and reads.
-const VERSION: u32 = 1;
-
-/// `reminders.json`: every reminder, with the file's version.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct File {
-    /// The format's version.
-    version: u32,
-    /// The reminders.
-    #[serde(default)]
-    reminders: Vec<Reminder>,
-}
+pub(crate) mod file;
 
 /// A reminder to create, from the model's arguments.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -90,86 +69,6 @@ pub(crate) struct Store {
 }
 
 impl Store {
-    /// Reads the reminders of `folder`; no file means no reminder.
-    ///
-    /// # Errors
-    ///
-    /// [`RemindersError::Io`] when the file cannot be read, and
-    /// [`RemindersError::Unreadable`], [`RemindersError::Version`],
-    /// [`RemindersError::Stored`] when it is not one this build can use.
-    pub(crate) fn load(folder: &Path) -> Result<Self, RemindersError> {
-        let path = folder.join(FILE_NAME);
-        let bytes = match fs::read(&path) {
-            Ok(bytes) => bytes,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Self::default()),
-            Err(source) => return Err(RemindersError::Io { path, source }),
-        };
-        let file: File =
-            serde_json::from_slice(&bytes).map_err(|error| RemindersError::Unreadable {
-                path: path.clone(),
-                kind: error.classify(),
-                line: error.line(),
-                column: error.column(),
-            })?;
-        if file.version != VERSION {
-            return Err(RemindersError::Version {
-                path,
-                found: file.version,
-                expected: VERSION,
-            });
-        }
-        let mut ids = HashSet::new();
-        let mut problem = None;
-        for reminder in &file.reminders {
-            if let Err(error) = reminder.check() {
-                problem = Some(error.to_string());
-                break;
-            }
-            if !ids.insert(reminder.id.as_str()) {
-                problem = Some(format!("the id {:?} is held twice", reminder.id));
-                break;
-            }
-        }
-        if let Some(reason) = problem {
-            return Err(RemindersError::Stored { path, reason });
-        }
-        Ok(Self {
-            reminders: file.reminders,
-        })
-    }
-
-    /// Writes every reminder, crash safe: a temporary file in the same
-    /// folder, synced, then renamed into place.
-    ///
-    /// # Errors
-    ///
-    /// [`RemindersError::Save`] when the folder or the file cannot be
-    /// written.
-    pub(crate) fn save(&self, folder: &Path) -> Result<(), RemindersError> {
-        let path = folder.join(FILE_NAME);
-        fs::create_dir_all(folder).map_err(saving(folder))?;
-        let file = File {
-            version: VERSION,
-            reminders: self.reminders.clone(),
-        };
-        let mut temporary = NamedTempFile::new_in(folder).map_err(saving(folder))?;
-        serde_json::to_writer_pretty(&mut temporary, &file).map_err(|error| {
-            RemindersError::Save {
-                path: path.clone(),
-                source: io::Error::other(error),
-            }
-        })?;
-        temporary.write_all(b"\n").map_err(saving(&path))?;
-        temporary.as_file().sync_all().map_err(saving(&path))?;
-        temporary
-            .persist(&path)
-            .map_err(|error| RemindersError::Save {
-                path,
-                source: error.error,
-            })?;
-        Ok(())
-    }
-
     /// Adds a reminder and says when it will ring.
     ///
     /// # Errors
@@ -451,12 +350,6 @@ fn local(ms: u64, zone: &str) -> Result<String, RemindersError> {
         .to_zoned_datetime(zone)
         .strftime("%Y-%m-%d %H:%M (UTC%:z)")
         .to_string())
-}
-
-/// Wraps an I/O failure while saving.
-fn saving(path: impl Into<PathBuf>) -> impl FnOnce(io::Error) -> RemindersError {
-    let path = path.into();
-    move |source| RemindersError::Save { path, source }
 }
 
 #[cfg(test)]
