@@ -1,5 +1,8 @@
+use jarvis_protocol::{PluginId, ToolSpec};
 use serde_json::json;
 
+use super::super::ports::RegisteredTool;
+use super::tools::{CoreTool, tool_specs};
 use super::*;
 
 fn tool(name: &str, plugin: &str) -> RegisteredTool {

@@ -27,6 +27,20 @@ pub(super) struct Entry {
     pub(super) run: Option<(CancellationToken, JoinHandle<()>)>,
 }
 
+impl Entry {
+    /// A plugin the host knows, not started yet.
+    #[must_use]
+    pub(super) fn new(plugin: Arc<BuiltinPlugin>) -> Self {
+        Self {
+            plugin,
+            state: PluginState::Disabled,
+            restarts: Restarts::default(),
+            relaunched: None,
+            run: None,
+        }
+    }
+}
+
 /// What the host and its tasks share.
 pub(super) struct Inner {
     pub(super) engine: Arc<dyn Engine>,

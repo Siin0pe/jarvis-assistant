@@ -1,0 +1,34 @@
+//! What one turn of the agent loop needs: the model, the tools it may run,
+//! the gate that reviews them, and the core's own tools' links (spec §6.2).
+//! A leaf of the module.
+
+use std::sync::Arc;
+
+use jarvis_protocol::ChatModel;
+use parking_lot::RwLock;
+
+use super::super::ports::{PlanGate, ToolExecutor};
+use super::super::skills::Skills;
+use crate::memory::Memory;
+use crate::memory_tool::MemoryLink;
+use crate::plugins_tool::PluginLink;
+use crate::settings_tool::SettingsLink;
+
+/// What a turn needs.
+#[derive(Clone)]
+pub(crate) struct Parts {
+    pub(crate) model: Arc<dyn ChatModel>,
+    pub(crate) tools: Arc<dyn ToolExecutor>,
+    pub(crate) gate: Arc<dyn PlanGate>,
+    pub(crate) skills: Arc<RwLock<Skills>>,
+    /// Recalls what earlier conversations asked (EF-29); `None` without a
+    /// memory.
+    pub(crate) memory: Option<Arc<Memory>>,
+    /// What answers `settings.get` and `settings.set` (JAR-192); the tools
+    /// are not offered until it is bound.
+    pub(crate) settings: SettingsLink,
+    /// What answers `memory.remember` (JAR-177); the tool is not offered
+    /// until it is bound.
+    pub(crate) memory_tool: MemoryLink,
+    pub(crate) plugins_tool: PluginLink,
+}
