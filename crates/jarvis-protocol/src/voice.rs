@@ -19,6 +19,18 @@ pub enum ListenState {
     Paused,
 }
 
+impl ListenState {
+    /// The state's name as serialized.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Idle => "idle",
+            Self::Active => "active",
+            Self::Paused => "paused",
+        }
+    }
+}
+
 /// What woke Jarvis up (EF-01), told by `listen.woke`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -52,6 +64,28 @@ pub enum Lang {
     Fr,
     /// English.
     En,
+}
+
+impl Lang {
+    /// The language's code as serialized: `fr` or `en`.
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Fr => "fr",
+            Self::En => "en",
+        }
+    }
+
+    /// The language a code names, `None` for any other text. The one place
+    /// that turns a `fr` or `en` read outside the protocol into a [`Lang`].
+    #[must_use]
+    pub fn from_code(code: &str) -> Option<Self> {
+        match code {
+            "fr" => Some(Self::Fr),
+            "en" => Some(Self::En),
+            _ => None,
+        }
+    }
 }
 
 /// A voice of speech synthesis Jarvis knows (`voice.list`, JAR-171): a
@@ -156,6 +190,19 @@ pub enum VoiceEvent {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_language_code_and_a_listen_state_name_are_what_serde_writes() {
+        for lang in [Lang::Fr, Lang::En] {
+            assert_eq!(serde_json::to_value(lang).unwrap(), lang.code());
+            assert_eq!(Lang::from_code(lang.code()), Some(lang));
+        }
+        assert_eq!(Lang::from_code("de"), None);
+        assert_eq!(Lang::from_code("FR"), None);
+        for state in [ListenState::Idle, ListenState::Active, ListenState::Paused] {
+            assert_eq!(serde_json::to_value(state).unwrap(), state.as_str());
+        }
+    }
 
     #[test]
     fn a_final_transcript_carries_its_language_and_end() {

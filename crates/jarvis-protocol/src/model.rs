@@ -204,9 +204,49 @@ pub enum ModelHealth {
     },
 }
 
+impl ModelHealth {
+    /// The state's name as serialized (`state`), without its fields: what a
+    /// log or a one-line display says (JAR-307).
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Stopped => "stopped",
+            Self::Downloading { .. } => "downloading",
+            Self::Starting => "starting",
+            Self::Ready => "ready",
+            Self::Degraded { .. } => "degraded",
+            Self::Down { .. } => "down",
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_kind_of_a_model_health_is_its_serialized_state() {
+        let all = [
+            ModelHealth::Stopped,
+            ModelHealth::Downloading {
+                file: "m.gguf".into(),
+                done_bytes: 1,
+                total_bytes: None,
+            },
+            ModelHealth::Starting,
+            ModelHealth::Ready,
+            ModelHealth::Degraded {
+                reason: "slow".into(),
+            },
+            ModelHealth::Down {
+                reason: "crashed".into(),
+            },
+        ];
+        for health in all {
+            let wire = serde_json::to_value(&health).unwrap();
+            assert_eq!(wire["state"], health.kind());
+        }
+    }
 
     #[test]
     fn a_model_health_says_where_it_stands() {

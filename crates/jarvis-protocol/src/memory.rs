@@ -31,6 +31,27 @@ pub enum MemoryKind {
     Request,
 }
 
+impl MemoryKind {
+    /// The kind's name as serialized.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Preference => "preference",
+            Self::Request => "request",
+        }
+    }
+
+    /// The kind a name gives, `None` for any other text.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "preference" => Some(Self::Preference),
+            "request" => Some(Self::Request),
+            _ => None,
+        }
+    }
+}
+
 /// One remembered item, shown and erasable in the settings.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -140,6 +161,15 @@ pub trait MemoryStore: Send + Sync {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_memory_kind_name_is_what_serde_writes_and_reads_back() {
+        for kind in [MemoryKind::Preference, MemoryKind::Request] {
+            assert_eq!(serde_json::to_value(kind).unwrap(), kind.as_str());
+            assert_eq!(MemoryKind::from_name(kind.as_str()), Some(kind));
+        }
+        assert_eq!(MemoryKind::from_name("Preference"), None);
+    }
 
     #[test]
     fn a_memory_cursor_continues_after_its_item() {
