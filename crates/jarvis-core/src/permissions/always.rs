@@ -81,7 +81,8 @@ mod tests {
     fn a_remembered_preference_is_never_allowed_for_good() {
         let mut remember = call("memory.remember", json!({ "text": "sois bref" }));
         remember.plugin_id = PluginId::new(jarvis_protocol::CORE_PLUGIN);
-        let policy = crate::permissions::assess::core_policy("memory.remember");
+        let policy =
+            crate::permissions::assess::core_policy("memory.remember").expect("a core tool");
         assert_eq!(always_allow(&remember, &policy), None);
     }
 
@@ -241,7 +242,7 @@ mod tests {
         change.plugin_id = PluginId::new(jarvis_protocol::CORE_PLUGIN);
         let added = always_allow(
             &change,
-            &crate::permissions::assess::core_policy("settings.set"),
+            &crate::permissions::assess::core_policy("settings.set").expect("a core tool"),
         )
         .unwrap();
         assert_eq!(added.argument.as_deref(), Some("/key"));

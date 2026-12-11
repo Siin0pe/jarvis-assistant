@@ -2,12 +2,18 @@
 //! in [`CoreSettings`](crate::CoreSettings), and whether the system gave
 //! them to Jarvis (JAR-109).
 
+use jarvis_protocol_derive::WireName;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 /// What a global shortcut does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, TS)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, TS, WireName,
+)]
 #[serde(rename_all = "snake_case")]
+// `as_str()`: its name on the wire and in `config.toml`, read from the serde
+// attributes (JAR-312).
+#[wire_name(get = "as_str")]
 #[ts(export)]
 pub enum ShortcutAction {
     /// Wake Jarvis: `listen.wake` (EF-01).
@@ -21,16 +27,6 @@ pub enum ShortcutAction {
 impl ShortcutAction {
     /// Every action, in the order the settings show them.
     pub const ALL: [Self; 3] = [Self::Wake, Self::Pause, Self::Stop];
-
-    /// Its name on the wire and in `config.toml`: `wake`, `pause`, `stop`.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Wake => "wake",
-            Self::Pause => "pause",
-            Self::Stop => "stop",
-        }
-    }
 }
 
 /// The keys of each global shortcut, in the syntax of the system's

@@ -3,9 +3,9 @@
 use jarvis_protocol::{CORE_PLUGIN, CoreToolName, ToolCall, ToolLabel, ToolPolicy};
 
 /// A tool that only reads or shows, with nothing to confirm.
-fn reads(tool: &str) -> ToolPolicy {
+fn reads(tool: CoreToolName) -> ToolPolicy {
     ToolPolicy {
-        name: tool.to_owned(),
+        name: tool.as_str().to_owned(),
         confirm: None,
         confirm_when: None,
         read_only: true,
@@ -14,7 +14,7 @@ fn reads(tool: &str) -> ToolPolicy {
         paths: Vec::new(),
         always_allow_by: None,
         untrusted_output: false,
-        label: CoreToolName::from_name(tool).map(core_label),
+        label: Some(core_label(tool)),
     }
 }
 
@@ -40,31 +40,31 @@ fn core_label(tool: CoreToolName) -> ToolLabel {
 /// `settings.set` (JAR-192), `memory.remember` (JAR-177) and `plugins.enable`
 /// (JAR-176), steps like any other. « Always » covers one setting only
 /// (ADR-0010), and nothing for a preference: each one is the user's words.
-/// A name that is no core tool gets the reading policy and no label, as before.
-pub(in crate::permissions) fn core_policy(tool: &str) -> ToolPolicy {
-    let Some(name) = CoreToolName::from_name(tool) else {
-        return reads(tool);
-    };
-    match name {
+/// A name that is no core tool has no policy, so its call never runs, as
+/// for a plugin's tool no manifest describes (ADR-0053, JAR-199): the gate
+/// knows nothing of it, and a permissive default would let it through.
+pub(in crate::permissions) fn core_policy(tool: &str) -> Option<ToolPolicy> {
+    let name = CoreToolName::from_name(tool)?;
+    Some(match name {
         CoreToolName::MemoryRemember => ToolPolicy {
             read_only: false,
             summary: Some("me souvenir de « {/text} »".to_owned()),
             always_allow_by: Some("/text".to_owned()),
-            ..reads(tool)
+            ..reads(name)
         },
         CoreToolName::PluginsEnable => ToolPolicy {
             read_only: false,
             summary: Some("Réactiver le plugin {/plugin}".to_owned()),
-            ..reads(tool)
+            ..reads(name)
         },
         CoreToolName::SettingsSet => ToolPolicy {
             read_only: false,
             // No template: `settings_card` words each change (JAR-214).
             always_allow_by: Some("/key".to_owned()),
-            ..reads(tool)
+            ..reads(name)
         },
-        CoreToolName::UiShow | CoreToolName::LoadSkill | CoreToolName::SettingsGet => reads(tool),
-    }
+        CoreToolName::UiShow | CoreToolName::LoadSkill | CoreToolName::SettingsGet => reads(name),
+    })
 }
 
 /// Whether `call` is one of the core's own tools.
@@ -83,7 +83,7 @@ mod tests {
     fn every_core_tool_has_a_label_in_both_languages() {
         for tool in CoreToolName::ALL {
             let tool = tool.as_str();
-            let label = core_policy(tool).label.expect(tool);
+            let label = core_policy(tool).expect(tool).label.expect(tool);
             assert!(!label.en.is_empty() && !label.fr.is_empty(), "{tool}");
             assert_ne!(label.en, label.fr, "{tool}");
         }
@@ -91,13 +91,13 @@ mod tests {
 
     #[test]
     fn a_core_tool_only_reads_except_changing_a_setting() {
-        let show = core_policy("ui.show");
+        let show = core_policy("ui.show").expect("a core tool");
         assert!(show.read_only);
         assert_eq!(show.confirm, None);
         assert_eq!(show.summary, None);
         assert!(!show.untrusted_output);
 
-        let set = core_policy(SETTINGS_SET);
+        let set = core_policy(SETTINGS_SET).expect("a core tool");
         assert!(!set.read_only, "a change is a step like any other");
         assert_eq!(set.always_allow_by.as_deref(), Some("/key"));
         assert!(!set.untrusted_output);
@@ -106,7 +106,7 @@ mod tests {
     #[test]
     fn reading_the_settings_and_loading_a_skill_are_reads() {
         for tool in [CoreToolName::SettingsGet, CoreToolName::LoadSkill] {
-            let policy = core_policy(tool.as_str());
+            let policy = core_policy(tool.as_str()).expect("a core tool");
             assert!(policy.read_only, "{tool:?}");
             assert_eq!(policy.confirm, None, "{tool:?}");
             assert_eq!(policy.always_allow_by, None, "{tool:?}");
@@ -115,7 +115,7 @@ mod tests {
 
     #[test]
     fn restarting_a_plugin_is_a_step_with_its_own_summary() {
-        let enable = core_policy(CoreToolName::PluginsEnable.as_str());
+        let enable = core_policy(CoreToolName::PluginsEnable.as_str()).expect("a core tool");
         assert!(!enable.read_only, "it starts a plugin again");
         assert_eq!(enable.always_allow_by, None);
         assert_eq!(
@@ -125,10 +125,10 @@ mod tests {
     }
 
     #[test]
-    fn a_name_that_is_no_core_tool_gets_the_reading_policy_and_no_label() {
-        let other = core_policy("web.fetch");
-        assert!(other.read_only);
-        assert_eq!(other.label, None);
+    fn a_name_that_is_no_core_tool_has_no_policy() {
+        // Missing information refuses (JAR-199): no reading default.
+        assert_eq!(core_policy("web.fetch"), None);
+        assert_eq!(core_policy(""), None);
     }
 
     #[test]
@@ -139,7 +139,7 @@ mod tests {
 
     #[test]
     fn a_remembered_preference_is_a_step_with_no_always() {
-        let remember = core_policy(MEMORY_REMEMBER);
+        let remember = core_policy(MEMORY_REMEMBER).expect("a core tool");
         assert!(!remember.read_only, "it writes the memory");
         assert_eq!(remember.confirm, None);
         assert_eq!(remember.always_allow_by.as_deref(), Some("/text"));

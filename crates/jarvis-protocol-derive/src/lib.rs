@@ -6,8 +6,8 @@
 //! own, a second copy of each name.
 //!
 //! The derive reads `#[serde(rename = "…")]` on a variant and
-//! `#[serde(rename_all = "snake_case")]` on the enum, the one rule the
-//! protocol uses; any other rule, or a `rename` split into `serialize` and
+//! `#[serde(rename_all = "snake_case")]` or `"camelCase"` on the enum, the
+//! rules the protocol uses; any other rule, or a `rename` split into `serialize` and
 //! `deserialize`, fails the build rather than guess. It writes, on the enum:
 //!
 //! - `#[wire_name(get = "name")]`: `pub const fn name(&self) -> &'static str`;
@@ -74,13 +74,12 @@ fn expand(input: &DeriveInput) -> Result<proc_macro2::TokenStream> {
             "name the methods to write: #[wire_name(get = \"…\")] and/or from = \"…\"",
         ));
     }
-    let snake_case = rename_all(&input.attrs)?;
+    let rule = rename_all(&input.attrs)?;
     let mut variants = Vec::with_capacity(data.variants.len());
     for variant in &data.variants {
         let name = match rename(&variant.attrs)? {
             Some(name) => name,
-            None if snake_case => snake(&variant.ident.to_string()),
-            None => variant.ident.to_string(),
+            None => rule.apply(&variant.ident.to_string()),
         };
         variants.push((
             &variant.ident,
@@ -158,22 +157,47 @@ fn wanted(attrs: &[Attribute]) -> Result<Wanted> {
     Ok(wanted)
 }
 
-/// Whether the enum's serde attributes ask for `snake_case`; any other
-/// `rename_all` is refused, as this derive would not write the same names.
-fn rename_all(attrs: &[Attribute]) -> Result<bool> {
-    let mut snake_case = false;
-    for (path, value) in serde_pairs(attrs)? {
-        if path == "rename_all" {
-            if value.value() != "snake_case" {
-                return Err(Error::new_spanned(
-                    value,
-                    "WireName knows rename_all = \"snake_case\" only",
-                ));
-            }
-            snake_case = true;
+/// How the enum's `rename_all` turns a variant's name into its wire name.
+#[derive(Clone, Copy)]
+enum Rule {
+    /// No `rename_all`: the name as written.
+    Unchanged,
+    /// `snake_case`.
+    Snake,
+    /// `camelCase`.
+    Camel,
+}
+
+impl Rule {
+    /// `name`, a variant's identifier, as serde writes it under this rule.
+    fn apply(self, name: &str) -> String {
+        match self {
+            Self::Unchanged => name.to_owned(),
+            Self::Snake => snake(name),
+            Self::Camel => camel(name),
         }
     }
-    Ok(snake_case)
+}
+
+/// The enum's `rename_all`; any rule but `snake_case` and `camelCase` is
+/// refused, as this derive would not write the same names.
+fn rename_all(attrs: &[Attribute]) -> Result<Rule> {
+    let mut rule = Rule::Unchanged;
+    for (path, value) in serde_pairs(attrs)? {
+        if path == "rename_all" {
+            rule = match value.value().as_str() {
+                "snake_case" => Rule::Snake,
+                "camelCase" => Rule::Camel,
+                _ => {
+                    return Err(Error::new_spanned(
+                        value,
+                        "WireName knows rename_all = \"snake_case\" and \"camelCase\" only",
+                    ));
+                }
+            };
+        }
+    }
+    Ok(rule)
 }
 
 /// A variant's `#[serde(rename = "…")]`.
@@ -235,9 +259,25 @@ fn snake(name: &str) -> String {
     snake
 }
 
+/// `name` in `camelCase`, as serde's `RenameRule::CamelCase` writes a
+/// variant (`serde_derive` 1.0.230, `internals/case.rs`): its first letter in
+/// lower case.
+fn camel(name: &str) -> String {
+    let mut chars = name.chars();
+    chars.next().map_or_else(String::new, |first| {
+        first.to_ascii_lowercase().to_string() + chars.as_str()
+    })
+}
+
 #[cfg(test)]
 mod tests {
-    use super::snake;
+    use super::{camel, snake};
+
+    #[test]
+    fn camel_case_follows_serde() {
+        assert_eq!(camel("Welcome"), "welcome");
+        assert_eq!(camel("LongRequest"), "longRequest");
+    }
 
     #[test]
     fn snake_case_follows_serde() {
