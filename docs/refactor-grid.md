@@ -2050,7 +2050,7 @@ value changes only with a written reason and a migration (point B9).
   deciding what it does there?
 - Check: `cargo clippy --workspace --all-targets --all-features -- -W
   clippy::wildcard_enum_match_arm` (a restriction lint, off by default, tried on
-  the workspace: 18 alerts on 2026-12-11, listed in ADR-0075's trial and in JAR-307).
+  the workspace: 18 alerts on 2026-12-11, listed in ADR-0076's trial and in JAR-307).
   A foreign enum that is `#[non_exhaustive]` (`syn::Item`, `pulldown_cmark::Event`)
   needs its `_`, and says so in an `#[expect(…, reason)]` (ADR-0041).
   `match_wildcard_for_single_variants` (pedantic, already on through `pedantic`)
@@ -2119,7 +2119,7 @@ enum.**
   only (a call executed only once approved), and would the bug be possible with
   the plain type? Does the typestate fit how the object is stored (a collection
   of mixed states needs an enum around it)? Is the reason written?
-- Check: the ticket's candidate list is judged in ADR-0075; a new typestate says in
+- Check: the ticket's candidate list is judged in ADR-0076; a new typestate says in
   its documentation which bug it prevents. A transition consumes `self`.
 - Source: [The Embedded Rust Book, « Typestate Programming »](https://docs.rust-embedded.org/book/static-guarantees/typestate-programming.html)
   (« the encoding of information about the current state of an object into the

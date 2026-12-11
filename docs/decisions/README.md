@@ -79,7 +79,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0071](ADR-0071-language-model-installed-at-first-start.md) | The language model is installed at first start: one profile per card size naming `models.lock` ids, only the selected one downloaded, the server started when it is ready, the free disk checked | Proposed |
 | [0072](ADR-0072-onboarding-journey.md) | The first-launch journey: seven steps the core orders, one `onboarding` key in `config.toml`, `onboarding.get/go/finish/restart` and `onboarding.state`, the choices through the existing commands, the language model downloaded after step 3 | Accepted |
 | [0074](ADR-0074-checks-the-refactor-did-by-hand.md) | What the refactor checked by hand and which of it becomes a check: the crate graph is built (`check-crate-graph.mjs`), the rest is already automated or proposed to the human, with the tool read for each |
-| [0075](ADR-0075-business-types-lints-and-typestate.md) | Business types: the lints tried on the workspace with their alert counts, the HUD rule, and the typestate candidates judged one by one (Proposed) |
+| [0075](ADR-0076-business-types-lints-and-typestate.md) | Business types: the lints tried on the workspace with their alert counts, the HUD rule, and the typestate candidates judged one by one (Proposed) |
 
 ## Template
 

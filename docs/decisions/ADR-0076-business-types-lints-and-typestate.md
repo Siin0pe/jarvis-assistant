@@ -1,4 +1,4 @@
-# ADR-0075: Business types: the lints tried, the typestate candidates judged
+# ADR-0076: Business types: the lints tried, the typestate candidates judged
 
 - Status: Proposed (JAR-307; nothing here is enabled or adopted until the human agrees)
 - Date: 2026-12-11
