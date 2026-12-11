@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "crates/jarvis-protocol",
+    "crates/jarvis-protocol-derive",
     "crates/jarvis-core",
     "crates/jarvis-voice",
     "crates/jarvis-storage",
@@ -38,6 +39,7 @@ publish = false
 [workspace.dependencies]
 # Internal crates
 jarvis-protocol = { path = "crates/jarvis-protocol" }
+jarvis-protocol-derive = { path = "crates/jarvis-protocol-derive" }
 jarvis-core = { path = "crates/jarvis-core" }
 jarvis-model = { path = "crates/jarvis-model" }
 jarvis-process = { path = "crates/jarvis-process" }

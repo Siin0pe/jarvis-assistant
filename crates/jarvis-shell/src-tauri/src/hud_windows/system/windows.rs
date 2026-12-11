@@ -11,6 +11,10 @@ use std::sync::Arc;
 use parking_lot::Mutex;
 use tauri::{Runtime, WebviewWindow};
 
+/// Whether the shell makes the main window fill the screen at start: no,
+/// `tauri.conf.json` does on Windows.
+pub(crate) const FILLS_AT_START: bool = false;
+
 /// Stops or resumes the drawing of `window`'s page.
 ///
 /// `with_webview` runs its closure on the main thread: called from that

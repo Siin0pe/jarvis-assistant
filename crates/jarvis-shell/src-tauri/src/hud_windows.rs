@@ -30,10 +30,17 @@ use crate::tray::Tray;
 
 mod hidden;
 mod names;
-#[cfg(windows)]
-mod page;
 mod placement;
 mod reveal;
+#[cfg(target_os = "linux")]
+#[path = "hud_windows/system/linux.rs"]
+mod system;
+#[cfg(target_os = "macos")]
+#[path = "hud_windows/system/macos.rs"]
+mod system;
+#[cfg(windows)]
+#[path = "hud_windows/system/windows.rs"]
+mod system;
 
 pub(crate) use hidden::{at_start, open_hidden};
 pub(crate) use names::{MAIN_WINDOW, ORB_WINDOW, WayBack};
@@ -96,13 +103,8 @@ impl<R: Runtime> HudWindow for tauri::WebviewWindow<R> {
     fn is_minimized(&self) -> tauri::Result<bool> {
         tauri::WebviewWindow::is_minimized(self)
     }
-    #[cfg(windows)]
     fn set_page_visible(&self, visible: bool) -> Result<(), String> {
-        page::set_visible(self, visible)
-    }
-    #[cfg(not(windows))]
-    fn set_page_visible(&self, _visible: bool) -> Result<(), String> {
-        Ok(())
+        system::set_visible(self, visible)
     }
 }
 
@@ -158,6 +160,18 @@ pub(crate) fn restore<W: HudWindow>(main: Option<&W>, orb: Option<&W>) {
             return;
         }
         set_page(ORB_WINDOW, orb, false);
+    }
+}
+
+/// Makes the main window fill the screen at start where the shell does it
+/// (macOS, `set_simple_fullscreen`); `tauri.conf.json` does elsewhere. A
+/// start with no window leaves it alone.
+pub(crate) fn fill_at_start<R: Runtime>(app: &AppHandle<R>, hidden: bool) {
+    if system::FILLS_AT_START
+        && !hidden
+        && let Some(main) = app.get_webview_window(MAIN_WINDOW)
+    {
+        try_fill_screen(&main);
     }
 }
 

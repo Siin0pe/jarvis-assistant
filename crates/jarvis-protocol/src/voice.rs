@@ -1,13 +1,15 @@
 //! Listening states and voice events (spec §6.1, §6.7).
 
+use jarvis_protocol_derive::WireName;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::ids::TurnId;
 
 /// Whether Jarvis is listening.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS, WireName)]
 #[serde(rename_all = "snake_case")]
+#[wire_name(get = "as_str")]
 #[ts(export)]
 pub enum ListenState {
     /// No conversation: only the wake word and the shortcut count (EF-25).
@@ -17,18 +19,6 @@ pub enum ListenState {
     /// Conversation kept but not listening; only the wake word and the
     /// shortcut count, and they resume it (EF-26, EF-28).
     Paused,
-}
-
-impl ListenState {
-    /// The state's name as serialized.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Idle => "idle",
-            Self::Active => "active",
-            Self::Paused => "paused",
-        }
-    }
 }
 
 /// What woke Jarvis up (EF-01), told by `listen.woke`.
@@ -56,36 +46,17 @@ pub enum VoiceMode {
 }
 
 /// Language of a request or an answer (EF-03).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, TS)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, TS, WireName,
+)]
 #[serde(rename_all = "snake_case")]
+#[wire_name(get = "code", from = "from_code")]
 #[ts(export)]
 pub enum Lang {
     /// French.
     Fr,
     /// English.
     En,
-}
-
-impl Lang {
-    /// The language's code as serialized: `fr` or `en`.
-    #[must_use]
-    pub const fn code(self) -> &'static str {
-        match self {
-            Self::Fr => "fr",
-            Self::En => "en",
-        }
-    }
-
-    /// The language a code names, `None` for any other text. The one place
-    /// that turns a `fr` or `en` read outside the protocol into a [`Lang`].
-    #[must_use]
-    pub fn from_code(code: &str) -> Option<Self> {
-        match code {
-            "fr" => Some(Self::Fr),
-            "en" => Some(Self::En),
-            _ => None,
-        }
-    }
 }
 
 /// A voice of speech synthesis Jarvis knows (`voice.list`, JAR-171): a

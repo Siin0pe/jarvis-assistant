@@ -212,9 +212,77 @@ fn commands_use_spec_names() {
             "hud.show",
         ),
     ];
+    let mut covered = [false; COMMANDS];
     for (command, name) in cases {
         assert_eq!(type_of(&command), name);
         // The name an error gives is the one on the wire.
         assert_eq!(command.name(), name);
+        covered[variant(&command)] = true;
+    }
+    let missing: Vec<usize> = (0..COMMANDS).filter(|&index| !covered[index]).collect();
+    assert!(missing.is_empty(), "commands without a case: {missing:?}");
+}
+
+/// Which command `command` is, as a number: a `match` with no wildcard, so a
+/// command added to the protocol does not compile here until it is listed,
+/// and `every_command_has_a_case` then fails until it has a case above
+/// (JAR-312: the names are written in serde, in `name()` and here, and only
+/// this test ties all three for every command).
+const fn variant(command: &Command) -> usize {
+    match command {
+        Command::Status => 0,
+        Command::TurnSubmit { .. } => 1,
+        Command::TurnInterrupt { .. } => 2,
+        Command::PermissionDecide { .. } => 3,
+        Command::ProfileList => 4,
+        Command::ProfileSelect { .. } => 5,
+        Command::ProfileAdd { .. } => 6,
+        Command::PluginList => 7,
+        Command::PluginEnable { .. } => 8,
+        Command::PluginDisable { .. } => 9,
+        Command::ListenWake => 10,
+        Command::ListenPause => 11,
+        Command::ListenStop => 12,
+        Command::MemoryList { .. } => 13,
+        Command::MemoryForget { .. } => 14,
+        Command::MemoryClear => 15,
+        Command::VoiceSetMode { .. } => 16,
+        Command::VoicePtt { .. } => 17,
+        Command::ToolRun { .. } => 18,
+        Command::PluginSettings { .. } => 19,
+        Command::PluginConfigure { .. } => 20,
+        Command::ThemeSelect { .. } => 21,
+        Command::NoticeDismiss { .. } => 22,
+        Command::PopupClose { .. } => 23,
+        Command::SettingsGet => 24,
+        Command::SettingsUpdate { .. } => 25,
+        Command::AudioDevices => 26,
+        Command::VoiceList => 27,
+        Command::VoiceTest { .. } => 28,
+        Command::UpdateCheck => 29,
+        Command::UpdateInstall => 30,
+        Command::HudVisibility { .. } => 31,
+        Command::HudShow { .. } => 32,
+        Command::SpeechStop => 33,
+        Command::VoiceOutput { .. } => 34,
+        Command::HistoryList { .. } => 35,
+        Command::HistoryGet { .. } => 36,
+        Command::HistoryResume { .. } => 37,
+        Command::HistoryDelete { .. } => 38,
+        Command::PermissionSettings => 39,
+        Command::PermissionUpdate { .. } => 40,
+        Command::ShortcutList => 41,
+        Command::ShortcutSet { .. } => 42,
+        Command::ModelsDownload => 43,
+        Command::ModelsPause => 44,
+        Command::AutostartGet => 45,
+        Command::AutostartSet { .. } => 46,
+        Command::OnboardingGet => 47,
+        Command::OnboardingGo { .. } => 48,
+        Command::OnboardingFinish => 49,
+        Command::OnboardingRestart => 50,
     }
 }
+
+/// How many commands [`variant`] numbers.
+const COMMANDS: usize = 51;
