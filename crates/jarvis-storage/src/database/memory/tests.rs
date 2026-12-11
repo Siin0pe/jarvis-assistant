@@ -149,6 +149,54 @@ fn list_pages_newest_first_without_skipping_a_shared_millisecond() {
     assert_eq!((ids, second.next), (vec!["c", "a"], None));
 }
 
+/// The text of a row written before the kinds took their name from the
+/// protocol (JAR-307): the stored values never change.
+#[test]
+fn a_row_written_with_the_literal_kind_text_is_read_back() {
+    let db = Database::open_in_memory().unwrap();
+    db.conn
+        .execute(
+            "INSERT INTO memory_items (id, kind, content, created_at_ms) VALUES
+                 ('m1', 'preference', 'likes tea', 2), ('m2', 'request', 'call Ana', 1)",
+            [],
+        )
+        .unwrap();
+    let kinds: Vec<_> = db
+        .list_memory(None, page(10))
+        .unwrap()
+        .items
+        .into_iter()
+        .map(|item| (item.id.as_str().to_owned(), item.kind))
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            ("m1".to_owned(), MemoryKind::Preference),
+            ("m2".to_owned(), MemoryKind::Request)
+        ]
+    );
+}
+
+#[test]
+fn the_kinds_are_stored_as_the_text_they_always_were() {
+    let mut db = with_session();
+    let preference = MemoryItem {
+        kind: MemoryKind::Preference,
+        ..item("m2", "likes tea", 2)
+    };
+    db.remember(&[item("m1", "call Ana", 1), preference])
+        .unwrap();
+    let stored: Vec<String> = db
+        .conn
+        .prepare("SELECT kind FROM memory_items ORDER BY id")
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<std::result::Result<_, rusqlite::Error>>()
+        .unwrap();
+    assert_eq!(stored, ["request", "preference"]);
+}
+
 #[test]
 fn unknown_memory_kind_is_an_error() {
     let db = Database::open_in_memory().unwrap();
