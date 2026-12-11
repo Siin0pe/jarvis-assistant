@@ -27,7 +27,7 @@ use crate::corpus::{self, Recording};
 use crate::load::{BackgroundLoad, Load};
 use crate::machine::Machine;
 use crate::metrics::resources::ResourceMonitor;
-use crate::replay::{Clock, Pace, SystemClock};
+use crate::replay::{Clock, Pace, Pacing, SystemClock};
 use engine::Engine;
 use jarvis_voice::{SileroVadSettings, Vad};
 use mix::Noise;
@@ -134,11 +134,7 @@ pub fn run(args: &VadArgs) -> anyhow::Result<()> {
         .collect::<Result<Vec<_>, _>>()?;
     std::fs::create_dir_all(&args.out)
         .with_context(|| format!("reports folder {}", args.out.display()))?;
-    let pace = if args.paced {
-        Pace::Paced { speed: 1.0 }
-    } else {
-        Pace::Unpaced
-    };
+    let pace = Pacing::from_paced(args.paced).pace(1.0);
 
     let background = args
         .load_cpu

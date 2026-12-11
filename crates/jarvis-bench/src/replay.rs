@@ -97,6 +97,43 @@ pub enum Pace {
     Unpaced,
 }
 
+/// The command-line switch that chooses a [`Pace`]: the speech recognizer's
+/// `--unpaced` and the detector's `--paced` are the two opposite names of
+/// the same choice.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pacing {
+    /// Real time: each frame when a microphone would have given it.
+    Real,
+    /// As fast as the engine takes it: the real-time factor only.
+    Fast,
+}
+
+impl Pacing {
+    /// Reads `stt`'s `--unpaced`, a flag whose name says the fast replay.
+    #[must_use]
+    pub const fn from_unpaced(unpaced: bool) -> Self {
+        if unpaced { Self::Fast } else { Self::Real }
+    }
+
+    /// Reads `vad`'s `--paced`, a flag whose name says the real-time
+    /// replay.
+    #[must_use]
+    pub const fn from_paced(paced: bool) -> Self {
+        if paced { Self::Real } else { Self::Fast }
+    }
+
+    /// The replay pace of this choice, the real-time one `speed` times
+    /// faster than a microphone; a fast replay ignores `speed`, which the
+    /// command line refuses beside `--unpaced`.
+    #[must_use]
+    pub const fn pace(self, speed: f64) -> Pace {
+        match self {
+            Self::Real => Pace::Paced { speed },
+            Self::Fast => Pace::Unpaced,
+        }
+    }
+}
+
 /// What a replay gives.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -333,6 +370,20 @@ mod tests {
             "10 calls of 5 ms"
         );
         assert_eq!(replay.emissions[0].audio_time, None);
+    }
+
+    #[test]
+    fn the_pacing_switches_ask_for_the_same_two_paces() {
+        assert_eq!(Pacing::from_unpaced(true).pace(4.0), Pace::Unpaced);
+        assert_eq!(
+            Pacing::from_unpaced(false).pace(4.0),
+            Pace::Paced { speed: 4.0 }
+        );
+        assert_eq!(Pacing::from_paced(false).pace(4.0), Pace::Unpaced);
+        assert_eq!(
+            Pacing::from_paced(true).pace(1.0),
+            Pace::Paced { speed: 1.0 }
+        );
     }
 
     #[test]

@@ -16,7 +16,7 @@ use jarvis_bench::machine::Machine;
 use jarvis_bench::metrics::Summary;
 use jarvis_bench::metrics::normalize::Lang;
 use jarvis_bench::metrics::resources::ResourceMonitor;
-use jarvis_bench::replay::{EngineInfo, Pace, SystemClock};
+use jarvis_bench::replay::{EngineInfo, Pacing, SystemClock};
 use jarvis_bench::report::Report;
 use jarvis_bench::wav::SAMPLE_RATE;
 use jarvis_bench::{Recognizer, Replayer};
@@ -108,11 +108,7 @@ enum Engine {
 pub(crate) fn stt(args: &SttArgs) -> anyhow::Result<()> {
     let recordings =
         corpus::load(&args.corpus).with_context(|| format!("corpus {}", args.corpus.display()))?;
-    let pace = if args.unpaced {
-        Pace::Unpaced
-    } else {
-        Pace::Paced { speed: args.speed }
-    };
+    let pace = Pacing::from_unpaced(args.unpaced).pace(args.speed);
     let replayer = Replayer::new(Duration::from_millis(args.frame_ms), pace)?;
     // Everything that can fail without the measure fails before it.
     let corpus = jarvis_bench::corpus::name(&args.corpus)

@@ -24,9 +24,18 @@ pub mod sherpa;
 ///
 /// The message for any other text.
 pub fn parse_lang(text: &str) -> Result<jarvis_protocol::Lang, String> {
-    match text {
-        "fr" => Ok(jarvis_protocol::Lang::Fr),
-        "en" => Ok(jarvis_protocol::Lang::En),
-        other => Err(format!("unknown language {other}")),
+    jarvis_protocol::Lang::from_code(text).ok_or_else(|| format!("unknown language {text}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_lang;
+    use jarvis_protocol::Lang;
+
+    #[test]
+    fn a_language_code_is_read_by_the_protocol() {
+        assert_eq!(parse_lang("fr"), Ok(Lang::Fr));
+        assert_eq!(parse_lang("en"), Ok(Lang::En));
+        assert_eq!(parse_lang("de"), Err("unknown language de".to_owned()));
     }
 }
