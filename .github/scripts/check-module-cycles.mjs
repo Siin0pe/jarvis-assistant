@@ -1,5 +1,5 @@
 // Fails when the modules of a crate's library or binary import each other in
-// a cycle, even through a third (AGENTS.md, « Split by dependency too »), and
+// a cycle, even through a third (docs/rules/code.md, « Split by dependency too »), and
 // when an accepted cycle of `ALLOWED` is no longer found: an exception that
 // no longer applies is removed, as `#[expect]` reports a lint that no longer
 // fires.
@@ -170,7 +170,7 @@ function main() {
   }
   if (failed) {
     console.error(
-      "Put the vocabulary they share in a leaf module both import (AGENTS.md, « Split by dependency too »).",
+      "Put the vocabulary they share in a leaf module both import (docs/rules/code.md, « Split by dependency too »).",
     );
   }
   for (const { modules } of unusedAllowed(found)) {

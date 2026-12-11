@@ -8,7 +8,7 @@ import { LOCALE, texts } from "../texts";
 
 /**
  * How many memory items one `memory.list` asks for: 30, the history's page
- * (AGENTS.md's numbers table, proposed in JAR-156), within `HISTORY_PAGE_MAX`
+ * (docs/rules/numbers.md's table, proposed in JAR-156), within `HISTORY_PAGE_MAX`
  * (100). **Proposed** (JAR-153), to be confirmed by the human: the same page
  * for both lists of the HUD.
  */

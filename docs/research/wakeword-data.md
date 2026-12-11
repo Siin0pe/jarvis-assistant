@@ -220,7 +220,7 @@ The model alone has not been measured on the held-out real speech: those feature
 - **With the verifier, 0.995**: essai2's chosen threshold, recall 0.81, no close word, no room false wake and 0.39 false wakes per hour of held-out real speech (the table above).
 - **The model alone, 0.98**: JAR-90's proposal. At the old default, 0.5, the model alone wakes 56 times an hour in the human's room and accepts 0.18 of the close words; at 0.98 it keeps 0.58 recall, accepts 0.09 of the close words and has no false wake on 0.16 h of room. At rest, a wake also needs the transcript to call Jarvis (JAR-95), which drops the close words a transcript tells apart. The model alone has not been measured on real speech at 0.98.
 - **Saved settings.** A config saved earlier keeps its `wakeThreshold`, now read on the new scale. Only a value the user changed is saved (ADR-0026), so a config that kept the default takes 50.
-- **The 20 steps per decade and both margins are proposed**, in AGENTS.md's table, to be confirmed by the human.
+- **The 20 steps per decade and both margins are proposed**, in docs/rules/numbers.md's table, to be confirmed by the human.
 
 **The app's chain on the held-out takes (JAR-130).** `jarvis-bench chain takes` streams each held-out take of `takes.jsonl` through Jarvis's `OpenWakeWord`, as `verifier.evaluate` does in Python, with or without `--wake-verifier`. On the takes cut here (above), with essai2's two models, it gives the Python figures exactly:
 

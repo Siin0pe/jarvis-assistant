@@ -3,7 +3,7 @@
 //! author), to one microphone stream.
 //!
 //! Only this module calls sherpa-onnx; its children compute without it
-//! (AGENTS.md, « Split by dependency too »): `replay` keeps the audio to
+//! (docs/rules/code.md, « Split by dependency too »): `replay` keeps the audio to
 //! give again after an end of utterance, `text` cleans a hypothesis, and
 //! `fake` holds the tests' fakes.
 

@@ -1,4 +1,4 @@
-//! The listening thread's settings, from the numbers table of `AGENTS.md`
+//! The listening thread's settings, from the numbers table of `docs/rules/numbers.md`
 //! and the ADRs it cites: read by the thread, the parts that open its
 //! models and their tests.
 
@@ -33,7 +33,7 @@ pub(super) const PRE_SPEECH: Duration = Duration::from_millis(1_200);
 
 /// How long the echo canceller runs after the last sample Jarvis played:
 /// 1.1 s, proposed in ADR-0036 (AEC3's delay reach and a living room's
-/// reverberation, `AGENTS.md`'s numbers table).
+/// reverberation, `docs/rules/numbers.md`'s table).
 pub(super) const ECHO_TAIL: Duration = Duration::from_millis(1_100);
 
 /// Silero VAD's settings (ADR-0033, the bench of JAR-84): the detector's,

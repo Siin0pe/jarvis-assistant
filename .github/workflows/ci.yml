@@ -88,12 +88,12 @@ jobs:
 
       - name: Check that no module imports one that imports it back
         if: steps.changes.outputs.rust == 'true'
-        # AGENTS.md, « Split by dependency too »: no cycle in any library or binary.
+        # docs/rules/code.md, « Split by dependency too »: no cycle in any library or binary.
         run: node .github/scripts/check-module-cycles.mjs
 
       - name: Check that each outside crate stays in the module that owns it
         if: steps.changes.outputs.rust == 'true'
-        # AGENTS.md, « Edges hold the outside »: the map and its pending
+        # docs/rules/code.md, « Edges hold the outside »: the map and its pending
         # violations are in the script.
         run: node .github/scripts/check-crate-responsibilities.mjs
 
@@ -105,14 +105,20 @@ jobs:
 
       - name: Check that no business code names a system
         if: steps.changes.outputs.rust == 'true'
-        # AGENTS.md, « Code rules » (ADR-0014): a system cfg lives in a
+        # docs/rules/code.md, « Code rules » (ADR-0014): a system cfg lives in a
         # per-system module; the exceptions and why are in the script.
         run: node .github/scripts/check-os-less.mjs
 
       - name: Check that no Rust file passes 500 lines
         if: steps.changes.outputs.rust == 'true'
-        # AGENTS.md, « Module layout »; exceptions and why in the script.
+        # docs/rules/code.md, « Module layout »; exceptions and why in the script.
         run: node .github/scripts/check-file-length.mjs
+
+      - name: Check the files agents read
+        if: steps.changes.outputs.rust == 'true'
+        # ADR-0075: a rule named in a comment still exists. The Supply chain
+        # job runs the same check when only the rule files change.
+        run: node .github/scripts/check-agent-docs.mjs
 
       - name: Install cargo-nextest
         if: steps.changes.outputs.rust == 'true'
@@ -320,6 +326,16 @@ jobs:
         if: steps.changes.outputs.supplyChain == 'true'
         run: node --test .github/scripts/check-os-less.test.mjs
 
+      - name: Check the files agents read
+        if: steps.changes.outputs.supplyChain == 'true'
+        # ADR-0075: the root AGENTS.md under 200 lines, a CLAUDE.md beside
+        # each AGENTS.md, no rule written twice, no broken link or reference.
+        run: node .github/scripts/check-agent-docs.mjs
+
+      - name: Test the agent files checker
+        if: steps.changes.outputs.supplyChain == 'true'
+        run: node --test .github/scripts/check-agent-docs.test.mjs .github/scripts/check-agent-docs/compare-rules.test.mjs
+
       - name: Test the shared download and archive helpers
         if: steps.changes.outputs.supplyChain == 'true'
         run: node --test .github/scripts/download.test.mjs
@@ -470,7 +486,7 @@ jobs:
 
       - name: Check that each outside crate stays in the module that owns it
         if: steps.changes.outputs.rustLinux == 'true'
-        # AGENTS.md, « Edges hold the outside »: this job checks the Linux
+        # docs/rules/code.md, « Edges hold the outside »: this job checks the Linux
         # entries (`platforms: ["linux"]`) and their dead-entry rule; macOS is
         # out of CI (ADR-0069, JAR-256).
         run: node .github/scripts/check-crate-responsibilities.mjs
@@ -483,7 +499,7 @@ jobs:
 
       - name: Check that no business code names a system
         if: steps.changes.outputs.rustLinux == 'true'
-        # AGENTS.md, « Code rules » (ADR-0014): a system cfg lives in a
+        # docs/rules/code.md, « Code rules » (ADR-0014): a system cfg lives in a
         # per-system module; the exceptions and why are in the script. It
         # reads the source, so it catches a Windows-only cfg that clippy on
         # this system never compiles.

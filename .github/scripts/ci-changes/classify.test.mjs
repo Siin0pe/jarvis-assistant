@@ -21,13 +21,28 @@ const NEXTEST = { all: false, rust: true, frontend: false, msrv: false, supplyCh
 
 test("requests no job for a documentation-only change", () => {
   const docsPaths = [
-    "README.md", "AGENTS.md", "CLAUDE.md", "LICENSE", ".github/pull_request_template.md",
+    "README.md", "LICENSE", ".github/pull_request_template.md",
     "docs/architecture.md", "docs/decisions/ADR-0012-local-storage.md",
   ];
   for (const path of docsPaths) {
     assert.deepEqual(classifyPaths([path]), NONE, path);
   }
   assert.deepEqual(classifyPaths(docsPaths), NONE);
+});
+
+test("requests only the Supply chain job for a file agents read, wherever it is", () => {
+  const paths = [
+    "AGENTS.md", "CLAUDE.md", "docs/rules/README.md", "docs/rules/security.md",
+    "crates/jarvis-voice/AGENTS.md", "crates/jarvis-shell/CLAUDE.md", "plugins/AGENTS.md",
+  ];
+  for (const path of paths) {
+    assert.deepEqual(classifyPaths([path]), SUPPLY_CHAIN, path);
+  }
+  assert.deepEqual(classifyPaths(["docs/rules/tests.md", "docs/architecture.md"]), SUPPLY_CHAIN);
+  // Only a file of that name: another file of the same folders keeps its own rule.
+  assert.deepEqual(classifyPaths(["crates/jarvis-voice/src/lib.rs"]), RUST_MS_TAURI);
+  assert.deepEqual(classifyPaths(["plugins/files/README.md"]), EVERY);
+  assert.deepEqual(classifyPaths(["docs/rules-notes.md"]), NONE);
 });
 
 test("requests Rust, Frontend, MSRV and Tauri build for the protocol crate", () => {

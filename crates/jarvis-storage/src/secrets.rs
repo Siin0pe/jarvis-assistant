@@ -21,7 +21,7 @@ use crate::error::{Result, StorageError};
 
 /// `?` on the credential store's calls: the outside error enters the crate's
 /// here, in the module that owns the store, so `error` names no outside crate
-/// (AGENTS.md, « Edges hold the outside »).
+/// (docs/rules/code.md, « Edges hold the outside »).
 trait Credentials<T> {
     /// The result with the crate's error.
     fn secret(self) -> Result<T>;

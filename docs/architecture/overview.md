@@ -1,0 +1,145 @@
+# Architecture: overview and crates
+
+This page describes how Jarvis fits together. Each part says whether it is **built** or **planned**.
+The detailed requirements live in the project specification ("Jarvis — Cahier des charges", referred to as the *spec*, with its section numbers). The Linear tickets (team JAR) are the most up-to-date plan: when they differ from the spec, the tickets win.
+
+Last updated: 2026-12-10, after JAR-305.
+
+The other parts are listed in the [index](../README.md).
+
+## Overview
+
+One desktop application, `jarvis-shell` (Tauri 2), for Windows (the reference platform), with Linux being ported ([ADR-0014](../decisions/ADR-0014-windows-linux-macos.md)) and macOS kept portable by design but no longer built nor tested ([ADR-0069](../decisions/ADR-0069-macos-out-of-ci.md)), holds the core, the voice chain and the HUD.
+Next to it run only:
+
+- **llama-server** (llama.cpp), which serves the local model over HTTP ([ADR-0002](../decisions/ADR-0002-llama-server-separate-process.md));
+- the **plugin servers**, built-in MCP servers launched as child processes ([ADR-0004](../decisions/ADR-0004-built-in-plugins-as-mcp-servers.md)).
+
+```mermaid
+flowchart LR
+    subgraph app["jarvis-shell (one process)"]
+        HUD["HUD (webview)"]
+        Core["jarvis-core"]
+        Voice["jarvis-voice"]
+    end
+    CLI["jarvis CLI"] -- "local pipe" --> Core
+    HUD -- "Tauri IPC" --> Core
+    Voice -- "tokio channels" --> Core
+    Core -- "HTTP 127.0.0.1" --> LLM["llama-server"]
+    Core -- "MCP over stdio" --> Plugins["plugin servers"]
+```
+
+Design principles (spec §5):
+
+1. **Minimal core.** Orchestration, agent engine, permissions and plugin hosting only. No business features in the core.
+2. **Depend on interfaces.** The core talks to the engine, the voice, the model server and the model through the `Engine`, `VoiceLink`, `ModelServer` and `ChatModel` traits, so each implementation can be replaced.
+   `jarvis-core` depends on `jarvis-protocol` only, never on `jarvis-model` ([ADR-0015](../decisions/ADR-0015-agent-loop-ports-and-guards.md)).
+3. **Process isolation.** The model and the plugins run in separate processes: a crash in one does not stop the others.
+4. **Few checks, well placed.** Every tool call goes through the PermissionGate ([ADR-0007](../decisions/ADR-0007-permission-gate-and-tool-inputs.md)).
+5. **Local by default.** No online model. Only web search, updates, mail and agenda reach the internet.
+6. **Events rather than calls.** The core publishes typed events; the HUD and the plugins subscribe.
+
+## Crates
+
+12 crates today, in `crates/` (layout set by JAR-1, `jarvis-storage` added by JAR-4, `jarvis-model` by JAR-5, `jarvis-models` by JAR-82, `jarvis-bench` by JAR-83, `jarvis-process` and `jarvis-plugins` by JAR-173, `jarvis-ooxml` by JAR-33), and the plugins under `plugins/` (`echo` is the test plugin, `files` is `jarvis.files`, `office` drives Word, PowerPoint and Excel, `reminders` keeps and rings reminders, `screen` looks at the screen, `study` writes revision sheets, `websearch` searches the Web, `writing` rewrites the selected text):
+
+| Crate | Kind | Role | Status |
+|---|---|---|---|
+| `jarvis-protocol` | lib | Shared types, events and traits (`Engine`, `VoiceLink`, `ModelServer`, `ChatModel`, `McpLauncher`) and mocks. Source of the TypeScript bindings | Built (JAR-2). Mocks behind the `mock` feature |
+| `jarvis-core` | lib | Orchestrator, session manager, event bus, agent loop, sentence splitter, tool registry, permission gate, plugin host, model profiles, memory | Orchestrator and event bus (JAR-47), agent loop (JAR-46), sentence splitter (JAR-45), `ProfileManager` (JAR-43), permission gate (JAR-8), `SessionManager` (JAR-9), `ListenController` with its timers (JAR-106, JAR-107) and the long-term `Memory` (JAR-10) built. Content: JAR-7 |
+| `jarvis-storage` | lib | Data folder, `config.toml` and `permissions.toml`, SQLite database of sessions, turns and memory, secrets in the system credential store, the application's logs | Built (JAR-4; Linux and macOS stores by JAR-39; logs by JAR-60; `HistoryStore`, the sessions' port adapter, by JAR-9; `MemoryBank`, the memory's, with its word search, by JAR-10) |
+| `jarvis-model` | lib | `LlamaServerManager`: starts (with `jarvis-process`), watches and restarts the local llama-server ([ADR-0013](../decisions/ADR-0013-model-server-supervision.md)). `LlamaClient`: streamed chat requests to it; `LocalModel`: both behind the `ChatModel` trait | Built (JAR-5, JAR-44) |
+| `jarvis-process` | lib | Child processes that die with Jarvis, with their whole tree: job object on Windows, process group on Unix, `PR_SET_PDEATHSIG` on Linux; the error output's last line kept apart from the status, never logged | Built (JAR-173, moved from `jarvis-model`; [ADR-0046](../decisions/ADR-0046-plugin-servers-client.md)) |
+| `jarvis-plugins` | lib | `StdioLauncher`: starts a plugin's MCP server with `jarvis-process` and speaks MCP over its stdio with `rmcp` (the `McpLauncher` port of the protocol): tools, calls with the turn id in `_meta`, cancel, notices, crash and stop | Built (JAR-173, [ADR-0046](../decisions/ADR-0046-plugin-servers-client.md)) |
+| `jarvis-ooxml` | lib | `OOXML` for the plugins: a `ZIP` package of XML parts (a part read up to 64 MiB, a write to a temporary file, a sync and a rename), a small XML tree over `quick-xml` (a part nested past 128 levels is refused when it is parsed, proposed), a `.docx` read page by page and a new Word sheet written from blocks. Shared by the office plugin's closed `.docx` editing and the study plugin | Built (JAR-33, moved out of `jarvis.office`; the office code is JAR-28) |
+| `jarvis-echo` (`plugins/echo`) | lib + bin `jarvis-echo` | Test plugin, never shipped: a minimal MCP server whose tools answer, report the turn id, wait for a cancel, send a notice or crash | Built (JAR-173) |
+| `jarvis-screen` (`plugins/screen`) | bin `jarvis-screen` | Screen plugin: `screen.look { x, y, width, height }` captures a zone of the primary screen (the whole screen when the arguments are left out) and returns it as an MCP image for the model's vision projector (EF-09). Read-only, its text untrusted | Built (JAR-25): Windows Graphics Capture through `windows-capture`; Linux and macOS capture and an interactive selector are follow-ups |
+| `jarvis-files` (`plugins/files`) | bin `jarvis-files` | Plugin `jarvis.files`: list, search by name, read, write (returns the diff), batch rename, move, delete; off by default | Built (JAR-23, [ADR-0063](../decisions/ADR-0063-files-plugin.md)); not shipped yet |
+| `jarvis-websearch` (`plugins/websearch`) | bin `jarvis-websearch` | Web search plugin: searches `DuckDuckGo`'s HTML page with no API key, reads a page and cleans it to its article text, returns each page as an MCP `resource_link` for the answer's sources, and offers the search in the browser when the engine blocks it | Built (JAR-24; [research](../research/websearch.md)) |
+| `jarvis-office` (`plugins/office`) | bin `jarvis-office` | Plugin `jarvis.office`: lists the open Word, PowerPoint and Excel documents; reads a Word document and replaces, inserts or formats its text (Track Changes forced on before every edit and the document's previous setting restored); reads a PowerPoint presentation and replaces text on a slide or appends text to one of its shapes; reads an Excel workbook's sheets and a range's cells, and sets a cell's value or formula. Every edit keeps the formatting. An open document is named by its window name or its full path; a write asks on a card in the default validation level (`edit_document`). A `.docx` that is not open is read and edited by `docx.read_file` and `docx.edit_file` as OOXML, on every system and with no Office, each change a tracked change by `Jarvis`; their `path` is declared, so the gate canonicalizes it and applies the protected folders ([ADR-0065](../decisions/ADR-0065-office-files-by-path.md)). Off by default; the COM tools answer « unavailable on this system » on Linux and macOS | Built (JAR-26 for Word, JAR-27 for PowerPoint and Excel, JAR-28 for closed `.docx` files); the HUD surface is not |
+| `jarvis-writing` (`plugins/writing`) | bin `jarvis-writing` | Plugin `jarvis.writing`: reads the text selected in the application that has the focus and puts a rewritten version in its place. Windows reads the selection through UI Automation and falls back on the clipboard, which it saves and puts back afterwards, errors and panics included; Linux and macOS answer « unavailable on this system ». The selected text is untrusted output (ADR-0030), and a replacement asks on a card in the default validation level (`edit_document`) that shows the old and the new text; the plugin refuses it when the selection changed meanwhile. Off by default | Built (JAR-32); the HUD surface, the shortcut that starts it, Word's Track Changes route and the Linux and macOS backends are not |
+| `jarvis-study` (`plugins/study`) | bin `jarvis-study` | Plugin `jarvis.study`: `study.read_course` returns the text of a course PDF, Word `.docx` or PowerPoint `.pptx` file page by page, with the source page or slide of each part (PDF pages, Word page breaks, presentation slides); `study.write_sheet` writes the revision sheet the model composed as a Word `.docx`, with a title and sections, through `jarvis-ooxml`; `study.write_exercises` writes the exercises and their separate correction as two `.docx`, the correction beside the exercises as `<name>-corrige.docx` (one declared path, so « toujours » keeps one value, [ADR-0010](../decisions/ADR-0010-announce-steps-and-validation-levels.md)); `study.quiz_start`, `study.quiz_answer` and `study.quiz_score` keep one quiz's questions, current question and score in memory — at most 16 quizzes of 10 questions — while the model asks one question per turn and judges the answer. The reader is read-only and its text untrusted; the writers ask on a card (`edit_document`) and declare their `path`; the quiz has no confirmation reason. Off by default | Built (JAR-33, JAR-34; [research](../research/plugins.md)) |
+| `jarvis-reminders` (`plugins/reminders`) | bin `jarvis-reminders` | Plugin `jarvis.reminders`: creates, lists, changes, marks done, snoozes and cancels reminders with its `reminders.*` tools, one-off or repeating by day, weekday, chosen weekdays, a day of the month (the month's last day when shorter) or a year, the same local hour across a daylight-saving change; rings them as notices with « C'est fait » and « Plus tard » and a tag per reminder, clears the notice with `notifications/jarvis/notice_clear` once answered, and rings the missed ones together when its server starts. Its data is `reminders.json` under `<data folder>/plugins/jarvis.reminders/`, written on a temporary file, synced and renamed into place. On by default; its HUD list widget is not built | Built (JAR-38, the engine side) |
+| `jarvis-models` | lib and bin `jarvis-models` | The model manifest `models.lock` (address, size, SHA-256 of each file, the language of a voice) and, behind the default feature `download`, the checked, resumable download of the models into `<data>/models/<id>/`; the `jarvis-models` development tool fetches them for the benches and the CI; `ModelsFolder` implements the core's `ModelStore` for the models with an `app` part, and records each checked file's SHA-256 beside it; the language catalogue (one profile per card size, each linked to a `language` and a `vision` entry) and the free-disk check before a download, built (JAR-253, [ADR-0071](../decisions/ADR-0071-language-model-installed-at-first-start.md)) | Built (JAR-82, JAR-37, JAR-253) |
+| `jarvis-voice` | lib | Audio capture, wake word, VAD, speech recognition, synthesis, listening states | Silero VAD through sherpa-onnx, linked statically, built (JAR-81, [ADR-0025](../decisions/ADR-0025-sherpa-onnx-static-libraries.md)); microphone capture and sound levels built (JAR-92); the sentence queue of speech synthesis and its stop built (JAR-100, JAR-101); the `SttEngine` port and its sherpa-onnx `StreamingTransducer` built (JAR-85); the speech engine, its voices from `models.lock` and the voice threads' priority built (JAR-99); Nemotron loaded from the models folder with ADR-0034's settings on a raised thread, a reset at the start of an utterance, and a scripted engine for the chain's tests (feature `mock`) built (JAR-96); the `Endpointer`, which ends an utterance 800 ms after the speech detector's end of speech (a shorter pause does not end it, the recognizer's own segments are joined), drops one without text after 2.4 s, sends one longer than 20 s as it is, flushes the recognizer and gives `voice.final` with the text, its language (the model's, else read from the text by `whatlang`, else the user's) and the instant speech ended, built (JAR-97); short answers said alone recovered, built (JAR-98): while Jarvis speaks or waits for an answer (`Endpointer::recover_short_answers`), speech that ends with no text and whose loud part lasts 0.1 to 1.5 s is transcribed again on its own in the user's language (`ShortTake`, `SttEngine::start_short`: the word and 100 ms around it, said twice then three times in a fresh stream, Kobi's recovery), decoded one chunk per block of the stream (`SttEngine::step_short`, JAR-126, built) so the listening thread never waits for it, and goes on feeding the recognizer, silence included, until the take is over (`Endpointer::recovering`); speech heard meanwhile (a cough, the word said again) does not drop it, a request the stream hears meanwhile wins over it, and speech said again after a take that gave nothing is tried in turn; a `ShortAnswer` it says gives `voice.final` in the block that ends it, with its plain word (« oui », « non », « stop », « yes », « no »), which the core's direct commands read; while Jarvis speaks only « stop » counts; echo cancellation built (JAR-103, `sonora`'s AEC3); the loudspeaker and the voice link `VoiceServiceClient` built (JAR-110); the `Clock` port the output ring, the listening loop and the levels read time through, the system's in the application and a stepped one in a test (JAR-129, [ADR-0068](../decisions/ADR-0068-stepped-clock.md)), built. The wake word at rest, openWakeWord through `ort` on the speech frames only, with its sensitivity from `CoreSettings`, built (JAR-94). The rest: JAR-12 to JAR-16 |
+| `jarvis-cli` | bin `jarvis` | Command-line client (`jarvis status`, `jarvis ask …`, `jarvis pause`, `jarvis stop`) over the core's local pipe: `\\.\pipe\jarvis` on Windows, `<data folder>/jarvis.sock` on Linux and macOS, each moved by `JARVIS_PIPE` | Built (JAR-11): the client and its transport; the shell does not serve the pipe yet |
+| `jarvis-bench` | lib and bin `jarvis-bench` | Voice benches, a development tool outside the application: replays 16 kHz WAV files into an engine at microphone pace or faster, and measures word error rate, delays of the partial and final text, real-time factor, CPU and memory, at rest or under `stress-ng --cpu N`; speaks answers through the sentence queue and measures the first sound, the gaps between sentences and the real-time factor of a voice; reads speech and noise through a speech detection model and measures its starts, ends, misses and triggers (`vad`); runs the voice chain prototype on a machine without a sound device (`chain`): a recording played at a sound card's pace through `AudioCapture`, Silero and sherpa-onnx's keyword spotter, and the CPU they take at rest; answers stopped through the `Speaker` into a paced loudspeaker, and the delay to the last sample heard; mixes Jarvis's voice through a simulated room under a person's voice and measures the echo canceller (`echo`); Markdown and JSON reports. A small Piper-synthesized corpus for CI in `corpus/ci`, French and English answers in `corpus/tts`; `corpus/compact.py` builds a one-voice corpus from two-track meeting recordings | Built with a fake engine (JAR-83). Speech synthesis built with Pocket TTS and Supertonic 3 through sherpa-onnx (JAR-86), Kokoro voices reading Misaki's English lexicon, and Pocket TTS through Kyutai's vendored model code with its predefined voices (`--engine kyutai-pocket`, JAR-123). Speech detection built with Silero through `jarvis-voice` and TEN VAD as a reference (JAR-84). Speech recognition built (JAR-85): sherpa-onnx streaming transducers through `jarvis-voice`, and Parakeet and Canary in a sliding window cut by the `SpeechDetector`. Voice chain prototype built (JAR-87): idle CPU and voice stop. Echo cancellation built (JAR-103). Its `Clock` port built (JAR-129, [ADR-0068](../decisions/ADR-0068-stepped-clock.md)): the system's in the binary, a stepped one in its logic tests (the speech measure, the fake voice and the playback), its real-time tests marked as the `real-time` nextest group |
+| `jarvis-shell` | Tauri app | The application binary and the HUD frontend (`crates/jarvis-shell/`, Rust side in `src-tauri/`); the composition root that assembles Jarvis | Built: assembles Jarvis and opens an empty window (JAR-62), with the voice chain (JAR-110); at launch it hands over to an `x86-64-v3` build beside it when the processor has that level's instructions (JAR-179; nothing builds or ships that second binary yet: the packaging of JAR-35 to JAR-37) |
+
+Code that is neither on crates.io nor acceptable as a git dependency is vendored in `vendor/`, outside the workspace, as path dependencies ([ADR-0042](../decisions/ADR-0042-pocket-tts-voices.md)): `vendor/xn-ptts/` (the `ptts` crate of the xn-ptts fork) and `vendor/pocket-tts/` (Kyutai's Pocket TTS model code), each pinned to an upstream commit with its licenses.
+`vendor/pulp/`, `vendor/xn-gemm/` and `vendor/tokenizers/` are crates.io crates at their locked versions, updated from `paste` (unmaintained) to `pastey` and patched in under their own names (`[patch.crates-io]`).
+`vendor/README.md` lists the origin of each and every change. `jarvis-bench` uses them today; `jarvis-voice` will.
+
+The spec also lists `jarvis-update` (updates and model sync) as a separate crate.
+It does not exist, by choice ([ADR-0066](../decisions/ADR-0066-update-manager.md), JAR-36): the model sync is `ModelInstaller` ([ADR-0047](../decisions/ADR-0047-models-installed-by-the-application.md)), and the update is the `Updater` port in `jarvis-protocol`, the `UpdateManager` service in `jarvis-core` and the adapter around `tauri-plugin-updater` in `jarvis-shell`.
+
+### Dependencies between crates
+
+Read from `cargo metadata` on 2026-12-11 and checked by `node .github/scripts/check-crate-graph.mjs` (JAR-289): a dependency between two workspace crates that is not in the table fails the check, and so does a row whose dependency is gone.
+Normal and build dependencies; development ones are in the script's second list. A crate that is not on the left depends on no other workspace crate. The table is the workspace as found, to be confirmed by the human;
+four edges are marked in the script as adapter to adapter (`jarvis-model` → `jarvis-process`, `jarvis-models` → `jarvis-storage`, `jarvis-voice` → `jarvis-models`) or tool to adapter (`jarvis-bench` → `jarvis-voice`).
+
+| Crate | Depends on (workspace crates) |
+|---|---|
+| `jarvis-protocol` | none: the contract, a leaf |
+| `jarvis-core` | `jarvis-protocol` only |
+| `jarvis-storage` | `jarvis-protocol` |
+| `jarvis-process` | `jarvis-protocol` |
+| `jarvis-model` | `jarvis-protocol`, `jarvis-process` |
+| `jarvis-plugins` | `jarvis-protocol`, `jarvis-process` |
+| `jarvis-models` | `jarvis-protocol`, `jarvis-storage` |
+| `jarvis-voice` | `jarvis-protocol`, `jarvis-models` |
+| `jarvis-cli` | `jarvis-protocol` |
+| `jarvis-bench` | `jarvis-protocol`, `jarvis-voice` |
+| `jarvis-ooxml` | none |
+| the plugins (`echo`, `reminders`) | `jarvis-protocol`; `office` and `study` also `jarvis-ooxml`; `files`, `screen`, `websearch`, `writing` none |
+| `jarvis-shell` | `jarvis-core`, `jarvis-model`, `jarvis-models`, `jarvis-plugins`, `jarvis-protocol`, `jarvis-storage`, `jarvis-voice`: the composition root, the only crate that sees them all |
+
+The plugins speak MCP through `rmcp` and need no crate of the workspace to run: their tests use `jarvis-plugins` and `jarvis-protocol` as development dependencies.
+
+### Ports and adapters
+
+Each need of the core is a trait of `jarvis-protocol`; an adapter crate implements it and `Jarvis::assemble` (in the shell) wires them (AGENTS.md, « Ports and adapters »). Found by searching the implementations of each public trait of the protocol outside the mocks and the tests, on 2026-12-11:
+
+| Port (`jarvis-protocol`) | Adapter |
+|---|---|
+| `ChatModel`, `AnswerStream`, `ModelServer` | `jarvis-model` |
+| `McpLauncher`, `McpSession` | `jarvis-plugins` |
+| `SessionStore`, `SettingsStore`, `ProfileStore`, `PluginStore`, `PermissionStore`, `MemoryStore` | `jarvis-storage` |
+| `ModelStore` | `jarvis-models` |
+| `VoiceLink` | `jarvis-voice` |
+| `CpuProbe`, `GpuProbe`, `Updater`, `UpdateNotes` | `jarvis-shell` (the shell implements them itself, at the edge) |
+| `Engine` | `jarvis-core`: `AgentLoop` is the engine the orchestrator drives |
+
+Two of these are also implemented inside `jarvis-core`, which is not an adapter and needs no outside crate for them: `SelectedModels` implements `ModelStore` over the adapter's store to expose only the selected models (`selected_models.rs`), and `AgentLoop` is the `Engine`.
+The other implementations found in the core are test doubles.
+
+### Modules of each crate
+
+The top-level modules of each library (or binary) root, from its `mod` declarations on 2026-12-11, without the `#[cfg(test)]` ones (the count is the number of names listed). A module's role is in the `//!` header of its file.
+
+**`jarvis-protocol`** (30 modules; `src/lib.rs`): `autostart`, `chat`, `command`, `cpu`, `event`, `feed`, `gpu`, `history`, `ids`, `mcp`, `memory`, `model`, `model_install`, `notice`, `onboarding`, `permission`, `pipe`, `plugin`, `popup`, `process`, `settings`, `shortcut`, `theme`, `tool`, `traits`, `turn`, `update`, `verdict`, `voice`, `mock`.
+
+**`jarvis-core`** (22 modules; `src/lib.rs`): `agent`, `clock`, `direct_command`, `events`, `listen`, `memory`, `memory_tool`, `model_install`, `onboarding`, `orchestrator`, `permissions`, `plugins`, `plugins_tool`, `profiles`, `selected_models`, `sentence`, `sessions`, `settings_tool`, `status`, `telemetry`, `ui_show`, `update`.
+
+**`jarvis-voice`** (18 modules; `src/lib.rs`): `aec`, `answer`, `capture`, `clock`, `echo`, `history`, `kernels`, `levels`, `priority`, `resample`, `service`, `silero`, `speech`, `stt`, `tts`, `vad`, `wake`, `words`.
+
+**`jarvis-storage`** (14 modules; `src/lib.rs`): `config`, `config_store`, `confined`, `database`, `error`, `history_store`, `logs`, `memory_store`, `paths`, `permissions`, `plugins`, `secrets`, `skills`, `toml_file`.
+
+**`jarvis-model`** (6 modules; `src/lib.rs`): `chat`, `driver`, `health`, `launch`, `manager`, `process`.
+
+**`jarvis-process`** (5 modules; `src/lib.rs`): `linux`, `unix`, `windows`, `output`, `program`.
+
+**`jarvis-plugins`** (5 modules; `src/lib.rs`): `convert`, `describe`, `notices`, `session`, `test_support`.
+
+**`jarvis-ooxml`** (5 modules; `src/lib.rs`): `docx`, `error`, `fixture`, `package`, `xml`.
+
+**`jarvis-models`** (12 modules; `src/lib.rs`): `catalogue`, `digest`, `download`, `error`, `install`, `installed`, `manifest`, `record`, `space`, `store`, `unpack`, `voice`.
+
+**`jarvis-cli`** (3 modules; `src/lib.rs`): `client`, `commands`, `transport`.
+
+**`jarvis-bench`** (13 modules; `src/lib.rs`): `chain`, `corpus`, `echo`, `engines`, `fake`, `load`, `machine`, `metrics`, `replay`, `report`, `tts`, `vad`, `wav`.
+
+**`jarvis-shell`** (17 modules; `src-tauri/src/lib.rs`): `assembly`, `autostart`, `bridge`, `builtin_plugins`, `clock`, `cpu`, `feed`, `gpu`, `hud_windows`, `launch`, `presence`, `routing`, `shortcuts`, `start_failure`, `system_paths`, `tray`, `updates`.
+
+The plugins have one binary each with the modules named in their `main.rs`; the per-system code of a crate is under a `windows`, `linux`, `macos` or `unix` module (ADR-0014, checked by `check-os-less.mjs`).

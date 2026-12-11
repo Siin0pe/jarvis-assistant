@@ -7,7 +7,7 @@
 // tool, and on Windows `%SystemRoot%\System32\tar.exe` (bsdtar, which reads
 // both formats) rather than the `tar` Git may put first in a runner's PATH.
 //
-// Its three callers share this one copy (AGENTS.md, « Module layout »: a
+// Its three callers share this one copy (docs/rules/code.md, « Module layout »: a
 // helper used by several files lives once).
 
 import { spawnSync } from "node:child_process";

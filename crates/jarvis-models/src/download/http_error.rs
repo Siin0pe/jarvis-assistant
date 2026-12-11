@@ -1,11 +1,11 @@
 //! The HTTP client's error of a download, in a module of its own so that
 //! `error` can hold it without importing `download`, which imports `error`
-//! (AGENTS.md, « Split by dependency too »: no module cycle).
+//! (docs/rules/code.md, « Split by dependency too »: no module cycle).
 
 /// The HTTP client's error of a download, kept apart from
 /// [`ModelsError`](crate::ModelsError) so that the crate's error type names
 /// no client type: `download` owns the client, and this type owns its error
-/// (AGENTS.md, « Edges hold the outside »; JAR-272).
+/// (docs/rules/code.md, « Edges hold the outside »; JAR-272).
 ///
 /// Its `Display` and its source are the client's error unchanged.
 #[derive(Debug, thiserror::Error)]

@@ -15,7 +15,7 @@ import type { Since } from "../stores/hud";
  * **Proposed, to be confirmed by the human** (JAR-267): the spec's
  * `idleTimeoutMs`, the silence after « Jarvis » said alone before Jarvis goes
  * back to rest (§6.1, decided 2026-12-05, JAR-15), so the step waits exactly
- * as long as a real wake of its name holds. AGENTS.md's numbers table carries
+ * as long as a real wake of its name holds. docs/rules/numbers.md's table carries
  * the same value and source.
  */
 export const WAKE_WAIT_MS = 8_000;

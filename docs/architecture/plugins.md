@@ -1,0 +1,56 @@
+# Plugins
+
+The built-in plugins, which are MCP servers, and the host that runs them.
+
+## Plugins
+
+Status: **partly built** (JAR-7, JAR-175, plugin tickets JAR-23 to JAR-34 and JAR-38 for reminders; `jarvis.websearch` built in JAR-24 `jarvis.reminders` in JAR-38 and `jarvis.writing` in JAR-32). Built into the build, never installed at runtime ([ADR-0004](../decisions/ADR-0004-built-in-plugins-as-mcp-servers.md)).
+
+The application's side is **built** (JAR-175, [ADR-0060](../decisions/ADR-0060-where-the-builds-plugins-are-read.md)).
+`jarvis-storage` reads each folder of `plugins/` in the application's resources (a development build may name another with `JARVIS_PLUGINS_DIR`): its `jarvis-plugin.toml` and its skills, every file resolved inside that folder, two folders of one id both refused.
+The shell finds each server's program beside Jarvis's executable (a sidecar), applies the user's choice (`[plugins]` of `config.toml`, else `defaultEnabled`) and gives the list to the core's `PluginHost`, which `Jarvis::handle` asks for `plugin.list`, `plugin.enable` and `plugin.disable`.
+A plugin that cannot be read is left out with a notice, and Jarvis starts. No plugin ships yet.
+Still planned: the widgets, a plugin's theme, its `[[settings]]` and the turn hooks, which a manifest may not name until then (JAR-207, [ADR-0062](../decisions/ADR-0062-turn-hooks-refused.md)).
+
+Popup surfaces are **built in the core** (JAR-169, [ADR-0067](../decisions/ADR-0067-plugin-popups.md)): a manifest declares `[[front.popups]]` with a surface from the protocol's closed list (`sources`, `screen_look`, `file_change`, `mail_template`, `office_changes`), `PluginHost::show_popup` checks the declaration, the plugin's state and the typed data (`PopupSurface::check`) and publishes `popup.shown` with a closed `PrivacyNote`, and the HUD's `popup.close` ends it with `popup.closed`.
+A surface's buttons are `tool.run` of the plugin. The HUD reads `popup.shown` and draws the typed surface (JAR-22, built); not built yet: the plugin server's way to ask for a popup.
+
+The MCP client is **built** (JAR-173, [ADR-0046](../decisions/ADR-0046-plugin-servers-client.md)): the core reaches a plugin's servers through the protocol's `McpLauncher` and `McpSession` port, which `jarvis-plugins`' `StdioLauncher` implements with `rmcp` over the server's stdio, each server a `jarvis-process` child that dies with Jarvis.
+A call carries the turn's id in `_meta["jarvis/turnId"]`; a cancel tells the server (`notifications/cancelled`) and returns at once;
+a crash, an exit or a closed connection is reported once (`ProcessExit`, the status apart from the last error line, never logged); a plugin's notices go to a bounded queue the core gives, a notice past it dropped and logged.
+The test plugin `plugins/echo` runs the client against a real process. The core's `ToolRegistry` and `PluginHost` are **built** (JAR-174).
+The registry is the agent loop's `ToolExecutor`: it starts a plugin's servers through the launcher, refuses two plugins listing one tool, runs each call on the server that listed it and tells the host when a server stops on its own.
+The host takes the plugins the application read (`BuiltinPlugin`, the core reads no file), starts the enabled ones each on its own task, answers `plugin.list`, `plugin.enable` and `plugin.disable` without restart, records the choice through the `PluginStore` port, and publishes each `plugin.state`.
+A crash, or a start that fails or takes more than 30 s, restarts the plugin up to three times (§6.4), the count forgotten after 10 min running;
+then it is `failed`, and a notice says so and asks whether to restart it, aloud during a conversation when the answers are (`voice.output`), else only shown.
+« oui, relance-le » or the core tool `plugins.enable` (« réactive le plugin Mail ») runs `plugin.enable`;
+a plugin given up again within 10 min of it is not asked about again (JAR-176, [ADR-0061](../decisions/ADR-0061-plugins-restarted-by-voice.md)). A panic in a plugin's task gives it up too, so it is never left `starting`.
+A plugin the user disables meanwhile is not reported as failed. `plugin.enable` starts a failed plugin again with its restarts counted anew. `PluginHost::shutdown` stops every plugin as Jarvis exits.
+The plugins' notices are shown only for a plugin with the `notify` right, said aloud only when the answers are; a tagged notice's id comes from its plugin and tag, so a tag replaces its previous notice with nothing kept per tag.
+
+The first engine plugin beyond the echo test is **built**: `jarvis.screen` (`plugins/screen`, JAR-25) gives the model `screen.look { x, y, width, height }`.
+The four values are a zone in pixels from the primary screen's top-left corner, parsed into a flat struct with `deny_unknown_fields`; leaving all four out looks at the whole primary screen.
+A partial zone, a zero size, a start before the screen, a zone that leaves it, and an unknown field are refused before the image is sent.
+The result is an MCP image content (`image/png`), the path EF-09 sends a capture to the vision projector on;
+the tool is `readOnly` and its output is `untrustedOutput`, so a step the model asks after reading the screen is flagged on the card (ADR-0030). Windows captures through Windows Graphics Capture (`windows-capture`, MIT);
+Linux and macOS refuse with a reason until their port (X11 and the PipeWire portal, ScreenCaptureKit) exists, and choosing the zone by drawing it above the screen (JAR-162's popup) is a follow-up, this version taking it from the tool's arguments.
+Since the model chooses the zone and a read-only look asks no card, the plugin is off until the user turns it on in « Fonctions ».
+
+A plugin contributes to up to three surfaces:
+
+| Surface | What it brings | Runs as |
+|---|---|---|
+| Engine | MCP server (tools), Markdown skills, turn hooks (planned, refused for now), tool policies (confirmation, read-only, summary, path arguments) | Child process launched by the plugin host |
+| Front | Widgets in `panel.left`, `panel.right`, `dock.bottom`, `overlay.toast`; each declares the events it receives and the commands it may send | Web Component in a sandboxed iframe |
+| Interface | A theme (closed list of colour tokens) the user may select; radial menu entries that send a prompt, run a tool or open a widget | Declarative data |
+| Settings | Typed settings filled in the HUD (`plugin.settings`, `plugin.configure`) | Passed to the MCP servers as `JARVIS_SETTING_<KEY>`; secrets in the system credential store |
+
+Widgets see only what they need: tool and card events for their own plugin's calls, the conversation (`turn.started`, `turn.delta`) only with the `conversation` right, states and telemetry freely.
+They may send `turn.submit`, `turn.interrupt`, `speech.stop`, `listen.wake` and `tool.run`, as declared; the widget host refuses anything else and sets the plugin id of `tool.run` itself.
+A tool run from a widget or the radial menu starts a turn and is announced and validated like any other call.
+
+Built: `jarvis.websearch` (JAR-24), `jarvis.files` (JAR-23, [ADR-0063](../decisions/ADR-0063-files-plugin.md); not shipped yet), `jarvis.office` (JAR-26 for Word, JAR-27 for PowerPoint and Excel: the engine side only; JAR-28 for closed `.docx` files, [ADR-0065](../decisions/ADR-0065-office-files-by-path.md); its HUD surface is not built), `jarvis.reminders` (JAR-38: the engine side, its notices and its own file; its list widget is not built), `jarvis.writing` (JAR-32: the engine side; Linux and macOS answer « unavailable on this system », and the HUD surface, its shortcut and Word's Track Changes route are not built) and `jarvis.study` (JAR-33: `study.read_course` reads a course PDF, Word `.docx` or PowerPoint `.pptx` page by page, with its source pages, and `study.write_sheet` writes the revision sheet the model composed as a `.docx` through `jarvis-ooxml`, the OOXML crate the office plugin's closed-document editing now uses too; JAR-34: `study.write_exercises` writes the exercises and their separate correction as two `.docx`, the correction beside the exercises as `<name>-corrige.docx`, and `study.quiz_start`, `study.quiz_answer` and `study.quiz_score` keep a quiz's questions, current question and score in memory, at most 16 quizzes of 10 questions, the model asking one question per turn and judging the answer; the reader is read-only and untrusted, the writers ask on a card, the quiz has no confirmation reason; off by default).
+Planned built-in plugins: `jarvis.mail`, `jarvis.agenda`.
+`jarvis.websearch` is the only one that goes on the Internet, and only when a tool call asks it to: `websearch.search` posts to `DuckDuckGo`'s HTML page, `websearch.read` fetches and cleans one page, and both declare `network`;
+a search the engine blocks returns a text and a link that opens it in the browser. Its comparison and measurements are in [research/websearch.md](../research/websearch.md).
+A plugin that crashes is restarted three times, then disabled with a notification.

@@ -34,7 +34,7 @@ use crate::error::{Result, StorageError};
 
 /// `?` on the subscriber's install: the outside error enters the crate's here,
 /// in the module that owns the subscriber, so `error` names no outside crate
-/// (AGENTS.md, « Edges hold the outside »).
+/// (docs/rules/code.md, « Edges hold the outside »).
 trait Subscriber<T> {
     /// The result with the crate's error.
     fn logger(self) -> Result<T>;

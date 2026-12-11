@@ -180,7 +180,7 @@ impl Database {
 
 /// `?` on an SQLite call or a migration: the outside error enters the crate's
 /// here, in the module that owns the database, so `error` names no outside
-/// crate (AGENTS.md, « Edges hold the outside »).
+/// crate (docs/rules/code.md, « Edges hold the outside »).
 pub(crate) trait Db<T> {
     /// The result with the crate's error.
     fn db(self) -> Result<T>;

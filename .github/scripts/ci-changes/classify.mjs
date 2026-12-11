@@ -47,13 +47,22 @@ const EVERY_JOB_PREFIXES = [".github/workflows/", ".github/actions/", ".github/s
  */
 const DOCS_ONLY_PATHS = new Set([
   "README.md",
-  "AGENTS.md",
-  "CLAUDE.md",
   "LICENSE",
   ".github/pull_request_template.md",
   ".github/renovate.json",
 ]);
 const DOCS_ONLY_PREFIXES = ["docs/"];
+
+/**
+ * The files agents read (every `AGENTS.md` and `CLAUDE.md`, and `docs/rules/`)
+ * cannot change a build, but `check-agent-docs.mjs` reads them (ADR-0075), and
+ * the Supply chain job runs it: they request that job and no other, wherever
+ * the file is (a crate's `AGENTS.md` does not run the Rust jobs).
+ */
+function isAgentFile(path) {
+  const name = path.slice(path.lastIndexOf("/") + 1);
+  return name === "AGENTS.md" || name === "CLAUDE.md" || path.startsWith("docs/rules/");
+}
 
 function toFlags(requested) {
   const flags = { all: JOB_KEYS.every((job) => requested.has(job)) };
@@ -102,6 +111,10 @@ function isSafeRelativePath(path) {
 export function classifyPath(path) {
   if (!isSafeRelativePath(path)) {
     return { jobs: [], unknown: true };
+  }
+
+  if (isAgentFile(path)) {
+    return { jobs: ["supplyChain"], unknown: false };
   }
 
   if (EVERY_JOB_PREFIXES.some((prefix) => path.startsWith(prefix))) {

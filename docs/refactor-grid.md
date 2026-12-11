@@ -237,7 +237,7 @@ wired in `Jarvis::assemble`.**
 - Check: `grep -rn "rusqlite" crates/jarvis-storage/src | grep -v "/database"`;
   `grep -rn "sherpa_onnx" crates/jarvis-voice/src | grep -v "engine\|engine/"`;
   `grep -rn "tauri::" crates/jarvis-shell/src-tauri/src | grep -v "tray\|feed\|shortcuts\|updates"`.
-- Source: AGENTS.md, « Module layout » « Edges hold the outside », « Code rules »
+- Source: docs/rules/code.md, « Module layout » « Edges hold the outside », « Code rules »
   OS-specific code behind a trait; `docs/architecture.md`.
 
 **P6. An adapter never depends on the core or on another adapter it serves.**
@@ -245,7 +245,7 @@ wired in `Jarvis::assemble`.**
   `jarvis-plugins`?
 - Check: `cargo tree -p jarvis-storage --edges normal`; `cargo tree -p jarvis-model
   --edges normal`; the dependency graph must stay a tree towards the protocol.
-- Source: AGENTS.md, « Module layout » « A use case never depends on an adapter
+- Source: docs/rules/code.md, « Module layout » « A use case never depends on an adapter
   crate »; [ADR-0015](decisions/ADR-0015-agent-loop-ports-and-guards.md).
 
 ## 3. Domain-driven design
@@ -265,7 +265,7 @@ wired in `Jarvis::assemble`.**
 - Check: `find crates plugins -type d -name src -prune -o -name '*.rs' -print`; read
   the module tree (`cargo modules structure -p <crate>` once cargo-modules is
   installed).
-- Source: AGENTS.md, « Module layout » first and eighth bullets.
+- Source: docs/rules/code.md, « Module layout » first and eighth bullets.
 
 **D3. A rule lives with the data it protects.**
 - Ask: can a type hold an invalid value (a negative timeout, an empty id, a rule
@@ -321,13 +321,13 @@ wired in `Jarvis::assemble`.**
   that import no sibling, so they can be tested alone?
 - Check: `cargo modules dependencies -p <crate>` (or read the `use` tree);
   `node .github/scripts/check-module-cycles.mjs`.
-- Source: AGENTS.md, « Module layout » « Split by dependency too », rule 1.
+- Source: docs/rules/code.md, « Module layout » « Split by dependency too », rule 1.
 
 **A2. One direction: a module imports only modules below it.**
 - Ask: does a module import one that imports it back, even through a third?
 - Check: `node .github/scripts/check-module-cycles.mjs` (it fails on a cycle, on an
   unreadable graph and on a stale `ALLOWED` entry).
-- Source: AGENTS.md, « Module layout » rule 2; [ADR-0041](decisions/ADR-0041-checks-never-bypassed.md).
+- Source: docs/rules/code.md, « Module layout » rule 2; [ADR-0041](decisions/ADR-0041-checks-never-bypassed.md).
 
 **A3. A child module never imports its parent's items, and never holds the
 parent's service type.**
@@ -336,7 +336,7 @@ parent's service type.**
   by domain is the one exception.)
 - Check: `grep -rn "use super::" crates plugins`; read the child's struct fields;
   `node .github/scripts/check-module-cycles.mjs`.
-- Source: AGENTS.md, « Module layout », « A child module never holds the parent's
+- Source: docs/rules/code.md, « Module layout », « A child module never holds the parent's
   service type »; JAR-263.
 
 **A4. The edges hold the outside.**
@@ -344,25 +344,25 @@ parent's service type.**
   window API instead of a trait?
 - Check: `grep -rn "std::fs\|std::net\|rusqlite\|tauri\|cpal\|ort" crates/<crate>/src`;
   the hit must sit in an adapter module.
-- Source: AGENTS.md, « Module layout » rule 3; [ADR-0023](decisions/ADR-0023-core-without-system-access.md).
+- Source: docs/rules/code.md, « Module layout » rule 3; [ADR-0023](decisions/ADR-0023-core-without-system-access.md).
 
 **A5. A file is split by domain and by dependency, not by type.**
 - Ask: does a file mix two domains, or does a folder hold one file per struct?
 - Check: read the module tree; `find crates/<crate>/src -name '*.rs' -maxdepth 2`;
   a file that changes for two unrelated reasons is split.
-- Source: AGENTS.md, « Module layout » « Split by domain or role ».
+- Source: docs/rules/code.md, « Module layout » « Split by domain or role ».
 
 **A6. Rust files use `foo.rs` + `foo/bar.rs`, never `mod.rs`.**
 - Ask: is there a `mod.rs`, or a file whose name only repeats its folder?
 - Check: `find crates plugins -name mod.rs`; clippy's `mod_module_files` fails it.
-- Source: AGENTS.md, « Code rules », `Cargo.toml` `[workspace.lints.clippy]`.
+- Source: docs/rules/code.md, « Code rules », `Cargo.toml` `[workspace.lints.clippy]`.
 
 **A7. No Rust file passes 500 lines.**
 - Ask: is every file the change touches, tests included, under the limit? Was a
   long file split as soon as it got there, not in a later change?
 - Check: `node .github/scripts/check-file-length.mjs`;
   `find crates plugins -name '*.rs' -exec wc -l {} + | sort -n | tail -20`.
-- Source: AGENTS.md, « Module layout » « Split a file when it mixes domains, or when
+- Source: docs/rules/code.md, « Module layout » « Split a file when it mixes domains, or when
   it passes about 500 lines », « Checklist » « Check file length before you finish »;
   `.github/scripts/check-file-length.mjs`.
 
@@ -371,7 +371,7 @@ parent's service type.**
 - Check: `sed -n '1,80p' crates/<crate>/src/lib.rs` (the `pub use` list);
   `grep -rn "crate::[a-z_]*::[A-Z]" crates plugins` (callers should use the root
   re-export).
-- Source: AGENTS.md, « Module layout » « Re-export the public types at the crate
+- Source: docs/rules/code.md, « Module layout » « Re-export the public types at the crate
   root ».
 
 **A9. A helper used by one module stays in it; test helpers shared by several test
@@ -379,7 +379,7 @@ files live in `tests/support/`.**
 - Ask: is there a `utils.rs` for one caller, or a duplicated test fixture?
 - Check: `grep -rn "mod support\|#\[path" crates/*/tests`; read the helper's call
   sites.
-- Source: AGENTS.md, « Module layout » « A helper used by one module stays in that
+- Source: docs/rules/code.md, « Module layout » « A helper used by one module stays in that
   module », « Test helpers shared by several test files ».
 
 **A10. A fact that changes is updated everywhere.**
@@ -433,7 +433,7 @@ files live in `tests/support/`.**
 - Check: `rust-version` in `Cargo.toml` and `docs/setup.md`; the crate's
   `rust-version` on [docs.rs](https://docs.rs/) / crates.io for the locked version;
   CI's Rust 1.94 job.
-- Source: AGENTS.md, « Code rules » Dependencies, « Rules that were broken before »
+- Source: docs/rules/code.md, « Code rules » Dependencies, « Rules that were broken before »
   « Check a new dependency's `rust-version` against the MSRV »; [ADR-0008](decisions/ADR-0008-dependency-version-policy.md).
 
 **F5. A dependency's license, sources and features' licenses are allowed.**
@@ -454,7 +454,7 @@ files live in `tests/support/`.**
 - Check: `node .github/scripts/check-tauri-versions.mjs`; `node
   .github/scripts/check-prereleases.mjs`; `cargo tree -i <crate>`;
   `npm ls @tauri-apps/api @tauri-apps/cli` in the HUD workspace.
-- Source: AGENTS.md, « Code rules » Dependencies; [ADR-0008](decisions/ADR-0008-dependency-version-policy.md);
+- Source: docs/rules/code.md, « Code rules » Dependencies; [ADR-0008](decisions/ADR-0008-dependency-version-policy.md);
   [ADR-0011](decisions/ADR-0011-tauri-version-alignment.md);
   [ADR-0040](decisions/ADR-0040-ort-release-candidate-for-the-wake-word.md).
 
@@ -486,7 +486,7 @@ files live in `tests/support/`.**
 - Check: `grep -rni "windows\|linux\|macos\|darwin" crates/jarvis-core/src
   crates/jarvis-protocol/src`; the system is named by the shell
   ([ADR-0023](decisions/ADR-0023-core-without-system-access.md)).
-- Source: AGENTS.md, « Code rules » OS-specific code; [ADR-0014](decisions/ADR-0014-windows-linux-macos.md);
+- Source: docs/rules/code.md, « Code rules » OS-specific code; [ADR-0014](decisions/ADR-0014-windows-linux-macos.md);
   [ADR-0023](decisions/ADR-0023-core-without-system-access.md).
 
 **O2. Code for one system sits behind a trait, in a module per system.**
@@ -495,7 +495,7 @@ files live in `tests/support/`.**
 - Check: `grep -rn "#\[cfg(windows)\]\|#\[cfg(target_os" crates plugins`;
   read the sibling modules (`jarvis-process/src/{windows,unix,linux}.rs`,
   `jarvis-storage/src/secrets.rs` and its `#[cfg]` branches).
-- Source: AGENTS.md, « Code rules » OS-specific code; [ADR-0014](decisions/ADR-0014-windows-linux-macos.md);
+- Source: docs/rules/code.md, « Code rules » OS-specific code; [ADR-0014](decisions/ADR-0014-windows-linux-macos.md);
   [ADR-0069](decisions/ADR-0069-macos-out-of-ci.md).
 
 **O3. No path, separator, system folder or shell command is hard-coded.**
@@ -518,7 +518,7 @@ trait.**
 - Check: the CI's `Rust (Linux)` and Windows jobs; `cargo clippy --workspace
   --all-targets --all-features`; for a cfg-gated module, `clippy-driver --target
   x86_64-unknown-linux-gnu` (or WSL).
-- Source: AGENTS.md, « Code rules » OS-specific code, « Rules that were broken before »
+- Source: docs/rules/code.md, « Code rules » OS-specific code, « Rules that were broken before »
   « Run clippy, not only `rustc`, on code for another system », « Clippy differs
   between versions »; [ADR-0014](decisions/ADR-0014-windows-linux-macos.md);
   [ADR-0069](decisions/ADR-0069-macos-out-of-ci.md); JAR-290.
@@ -530,7 +530,7 @@ code.**
 - Check: read every `#[cfg]`-gated item and its callers; the Windows CI job;
   `cargo check --workspace --all-targets` on Windows (or `cargo clippy --target
   x86_64-pc-windows-msvc`).
-- Source: AGENTS.md, « Code rules » OS-specific code; JAR-290.
+- Source: docs/rules/code.md, « Code rules » OS-specific code; JAR-290.
 
 **O6. A platform library's backend is checked before trusting its success.**
 - Ask: does a library return `Ok` while its backend did nothing (a global shortcut
@@ -578,7 +578,7 @@ more after its leader is reaped.**
 ## 7. The Rust Book, chapter by chapter
 
 The repository follows [The Rust Programming Language](https://doc.rust-lang.org/book/)
-for idioms, errors and tests (AGENTS.md, « Official references »). Each point below
+for idioms, errors and tests (docs/rules/references.md, « Official references »). Each point below
 names the chapter it applies; the question is what a reviewer asks of the changed
 code.
 
@@ -600,7 +600,7 @@ code.
   `map_err_ignore`; `grep -rn "unwrap()\|expect(" crates plugins`; every
   `#[expect]` carries a reason.
 - Source: [Rust Book ch. 9](https://doc.rust-lang.org/book/ch09-03-to-panic-or-not-to-panic.html);
-  AGENTS.md, « Code rules » Errors; [API Guidelines C-GOOD-ERR](https://rust-lang.github.io/api-guidelines/checklist.html);
+  docs/rules/code.md, « Code rules » Errors; [API Guidelines C-GOOD-ERR](https://rust-lang.github.io/api-guidelines/checklist.html);
   [docs/code-examples.md](code-examples.md#errors-instead-of-panics).
 
 **R3. Structs, enums and pattern matching make invalid states unrepresentable.**
@@ -657,7 +657,7 @@ code.
   `#[path]`?
 - Check: `find crates plugins -path '*/tests/*' -name '*.rs'`; read the test
   module; see section 10 (T*).
-- Source: AGENTS.md, « Module layout », « Official references » ch. 11;
+- Source: docs/rules/code.md, « Module layout », « Official references » ch. 11;
   [Rust Book ch. 11](https://doc.rust-lang.org/book/ch11-00-testing.html),
   [ch. 11.3](https://doc.rust-lang.org/book/ch11-03-test-organization.html).
 
@@ -667,7 +667,7 @@ code.
 - Check: section 4; `cargo doc --workspace --no-deps --all-features` with
   `-D warnings`.
 - Source: [Rust Book ch. 7](https://doc.rust-lang.org/book/ch07-00-managing-growing-projects-with-packages-crates-and-modules.html);
-  AGENTS.md, « Module layout ».
+  docs/rules/code.md, « Module layout ».
 
 **R10. The API Guidelines items this repository applies.**
 - Ask: does a public item follow the checklist item it is judged by — casing
@@ -680,7 +680,7 @@ code.
 - Check: `cargo doc --workspace --no-deps --all-features`; clippy's `pedantic`
   group; read `lib.rs`'s crate doc and every public item's doc.
 - Source: [Rust API Guidelines checklist](https://rust-lang.github.io/api-guidelines/checklist.html);
-  AGENTS.md, « Official references » and « Code rules ».
+  docs/rules/references.md, « Official references » and « Code rules ».
 
 **R11. An API's `Option` argument is not a value.**
 - Ask: is a cell or a builder given `None` where the intended value is `Some(None)`
@@ -1068,7 +1068,7 @@ in `on_initialized`, and its notice queue waits when full.**
 - Check: `git diff origin/main -- crates/jarvis-storage/src/database.rs`; the
   migration list's released entries are untouched, a new one is appended, and
   `migrations_are_valid` passes.
-- Source: AGENTS.md, « Code rules » Storage; [ADR-0012](decisions/ADR-0012-local-storage.md);
+- Source: docs/rules/code.md, « Code rules » Storage; [ADR-0012](decisions/ADR-0012-local-storage.md);
   JAR-245.
 
 ## 9. A library before code
@@ -1109,7 +1109,7 @@ features' licenses are allowed.**
 - Check: read `vendor/README.md` and the diff against upstream; `deny.toml`'s
   `unknown-git = "deny"`; `node .github/scripts/check-prereleases.mjs`;
   `cargo tree -i <crate>`.
-- Source: AGENTS.md, « Code rules » Vendored code; [ADR-0042](decisions/ADR-0042-pocket-tts-voices.md).
+- Source: docs/rules/code.md, « Code rules » Vendored code; [ADR-0042](decisions/ADR-0042-pocket-tts-voices.md).
 
 **L5. Read the library's source for the guarantee relied on.**
 - Ask: does the code assume a cancel safety, a kill on close, an error instead of a
@@ -1250,7 +1250,7 @@ helpers in `tests/support/`, nextest's 30 s and one retry as a failure.**
   result still a failure?
 - Check: `find crates plugins -path '*/tests/*' -name '*.rs'`;
   `.config/nextest.toml`; `node .github/scripts/check-file-length.mjs`.
-- Source: AGENTS.md, « Module layout », « Official references » ch. 11,
+- Source: docs/rules/code.md, « Module layout », « Official references » ch. 11,
   « Numbers from the specification » (test time limit); `.config/nextest.toml`;
   JAR-56.
 
@@ -1326,7 +1326,7 @@ answers at once.**
   status?
 - Check: read the table row and the report; a proposed value names who must confirm
   it.
-- Source: AGENTS.md, the table « Numbers from the specification »; [ADR-0072](decisions/ADR-0072-onboarding-journey.md)
+- Source: docs/rules/numbers.md, the table « Numbers from the specification »; [ADR-0072](decisions/ADR-0072-onboarding-journey.md)
   for the journey's proposed wait.
 
 ## 12. Protocol, Tauri and the HUD
@@ -1337,7 +1337,7 @@ committed.**
 - Check: `cargo nextest run -p jarvis-protocol` regenerates
   `crates/jarvis-shell/src/lib/protocol/`; `node .github/scripts/check-generated-bindings.mjs`
   (it reads `git status --porcelain --untracked-files=all`); `git diff` the folder.
-- Source: AGENTS.md, « Code rules » Shared types; [ADR-0006](decisions/ADR-0006-typescript-bindings-ts-rs.md).
+- Source: docs/rules/code.md, « Code rules » Shared types; [ADR-0006](decisions/ADR-0006-typescript-bindings-ts-rs.md).
 
 **H2. The wire keeps its rules, and a stored type changes with a migration and a
 `PROTOCOL_VERSION` bump.**
@@ -1349,7 +1349,7 @@ committed.**
   `#[serde(default)]` outside the manifest; `grep -n PROTOCOL_VERSION
   crates/jarvis-protocol/src`; `crates/jarvis-storage/src/database.rs`'s
   `MIGRATION_LIST`; read the command's struct (`turn.submit` carries text only).
-- Source: AGENTS.md, « Code rules »; [ADR-0006](decisions/ADR-0006-typescript-bindings-ts-rs.md);
+- Source: docs/rules/code.md, « Code rules »; [ADR-0006](decisions/ADR-0006-typescript-bindings-ts-rs.md);
   « Rules that were broken before » « A command from the HUD or the CLI carries only
   what the user can say themselves », « Keep a refused call in the turn, not only
   its result »; JAR-172.
@@ -1361,7 +1361,7 @@ new need is a protocol `Command`, not a Tauri command.**
   `feed_ack`?
 - Check: read `crates/jarvis-shell/src-tauri/build.rs`; `grep -rn "allow-" crates/jarvis-shell/src-tauri/capabilities/`;
   `grep -rn "#\[tauri::command\]" crates/jarvis-shell/src-tauri/src`.
-- Source: AGENTS.md, « Tauri and HUD rules »; [ADR-0045](decisions/ADR-0045-hud-event-feed.md);
+- Source: crates/jarvis-shell/AGENTS.md, « Tauri and HUD rules »; [ADR-0045](decisions/ADR-0045-hud-event-feed.md);
   JAR-137, JAR-138.
 
 **H4. The security configuration is explicit: a CSP, listed capabilities, one
@@ -1369,21 +1369,21 @@ permission per need.**
 - Ask: is `"csp": null`, a missing `"capabilities"`, or a wildcard permission?
 - Check: read `crates/jarvis-shell/src-tauri/tauri.conf.json` and
   `capabilities/*.json`; [Tauri security](https://v2.tauri.app/security/).
-- Source: AGENTS.md, « Tauri and HUD rules »; [ADR-0044](decisions/ADR-0044-hud-windows-per-system.md).
+- Source: crates/jarvis-shell/AGENTS.md, « Tauri and HUD rules »; [ADR-0044](decisions/ADR-0044-hud-windows-per-system.md).
 
 **H5. The HUD displays; it does not decide.**
 - Ask: does a Svelte component hold business logic, call a service directly, or
   render model/tool data with `{@html}`?
 - Check: `grep -rn "{@html" crates/jarvis-shell/src`; read the component's data
   flow (events in, commands out); state comes from the core's events.
-- Source: AGENTS.md, « Tauri and HUD rules », « Code rules »; [ADR-0005](decisions/ADR-0005-hud-svelte-vite.md).
+- Source: crates/jarvis-shell/AGENTS.md, « Tauri and HUD rules », « Code rules »; [ADR-0005](decisions/ADR-0005-hud-svelte-vite.md).
 
 **H6. Svelte 5 runes, strict TypeScript and protocol imports.**
 - Ask: are `$state`/`$derived`/`$effect` used, is TypeScript strict, and is a
   protocol type imported from `src/lib/protocol/` rather than redeclared?
 - Check: `npm run check` (svelte-check); `grep -rn "interface .*{" crates/jarvis-shell/src/lib | grep -v protocol`;
   read `tsconfig.json`.
-- Source: AGENTS.md, « Tauri and HUD rules ».
+- Source: crates/jarvis-shell/AGENTS.md, « Tauri and HUD rules ».
 
 **H7. Accessibility and honest copy (ENF-07).**
 - Ask: are controls real `<button>`/`<a href>`/labelled `<input>`, reachable by
@@ -1394,7 +1394,7 @@ permission per need.**
 - Check: `npm test -w jarvis-shell` (components and the contrast of both themes);
   `grep -rn "clip-path" crates/jarvis-shell/src`; the tutoiement test
   (JAR-263); `src/lib/settings/rights.ts`'s `ONLINE`.
-- Source: AGENTS.md, « Tauri and HUD rules », « Rules that were broken before »
+- Source: crates/jarvis-shell/AGENTS.md, « Tauri and HUD rules », « Rules that were broken before »
   « The HUD's second person is tutoiement », « Never clip a focusable control with
   `clip-path` », « Mark a pending action with `aria-disabled`… », « A privacy claim
   names every right that goes online »; ENF-07; JAR-234.
@@ -1527,14 +1527,14 @@ motion is read by every screen.**
 - Check: diff the folder against the upstream commit named in `vendor/README.md`;
   read `vendor/*/rustfmt.toml`; the file-length and lint checks exclude `vendor/`
   ([ADR-0042](decisions/ADR-0042-pocket-tts-voices.md)).
-- Source: AGENTS.md, « Code rules » Vendored code; [ADR-0042](decisions/ADR-0042-pocket-tts-voices.md).
+- Source: docs/rules/code.md, « Code rules » Vendored code; [ADR-0042](decisions/ADR-0042-pocket-tts-voices.md).
 
 **V2. A vendored pre-release has its exception, written in an ADR, and the check
 accepts it.**
 - Ask: does `check-prereleases.mjs` accept a pre-release that no ADR names?
 - Check: `node .github/scripts/check-prereleases.mjs`; the exception names the crate
   and version, the agreement and its date.
-- Source: AGENTS.md, « Code rules » Vendored code; `docs/decisions/`;
+- Source: docs/rules/code.md, « Code rules » Vendored code; `docs/decisions/`;
   [ADR-0040](decisions/ADR-0040-ort-release-candidate-for-the-wake-word.md).
 
 **V3. A third-party binary ships with its license and notices.**
@@ -1674,7 +1674,7 @@ under the bench lock.**
 - Ask: does a sensitivity count in hundredths, so the useful value near 1 is out of
   reach? Is it logarithmic in the margin, anchored on each stage's measured
   threshold?
-- Check: read the setting's mapping and its table in AGENTS.md (« Wake word
+- Check: read the setting's mapping and its table in docs/rules/numbers.md (« Wake word
   sensitivity »); a test over the range.
 - Source: AGENTS.md, « Rules that were broken before » « Scale a user's setting
   where its values matter »; JAR-130.
@@ -1756,7 +1756,7 @@ built).**
   language?
 - Check: read the diff; `grep -rnP "[àâçéèêëîïôûùüÿœ]" <changed files>` (UI strings
   and quoted spec words excepted).
-- Source: AGENTS.md, « Code rules ».
+- Source: docs/rules/code.md, « Code rules ».
 
 **G7. No secret, key or token is committed.**
 - Ask: does the change add a `.env` file, a key, a token, a password or a
@@ -1873,7 +1873,7 @@ points, per crate, as for every point of the grid (« How to use it »).
 - Check: `node .github/scripts/check-module-cycles.mjs` (cycles); for leaves,
   `cargo modules dependencies -p <crate> --no-owns --no-externs` and read the
   edges out of the module, or `grep -n "^use \(crate\|super\)" <module>.rs`.
-- Source: AGENTS.md, « Module layout » « Split by dependency too », check 1;
+- Source: docs/rules/code.md, « Module layout » « Split by dependency too », check 1;
   grid points A1, A2.
 
 **Q3. No outside library in the home-made business code.**
@@ -1885,7 +1885,7 @@ points, per crate, as for every point of the grid (« How to use it »).
   `tauri`, `reqwest` or `rmcp`? Only an adapter does, behind a port.
 - Check: `node .github/scripts/check-crate-responsibilities.mjs` (JAR-272, ADR-0041),
   plus the reads below for what it does not see.
-- Source: AGENTS.md, « Module layout » « Edges hold the outside »; grid points F1, P1.
+- Source: docs/rules/code.md, « Module layout » « Edges hold the outside »; grid points F1, P1.
 
   *What the check covers, read in `check-crate-responsibilities.mjs` and
   `check-crate-responsibilities/responsibilities.mjs` (JAR-292):*
@@ -1931,7 +1931,7 @@ points, per crate, as for every point of the grid (« How to use it »).
 - Check: `grep -rn "pub trait" crates/jarvis-protocol/src`; for each, name its
   implementation and the test that uses a mock; `cargo tree -i <adapter crate>`
   shows no use case depends on it.
-- Source: AGENTS.md, « Module layout » (« A trait is the seam when the rules need
+- Source: docs/rules/code.md, « Module layout » (« A trait is the seam when the rules need
   the outside »), « Checklist » Ports and adapters; grid points P1, P2, P6.
 
 **Q5. Pure, generic algorithms, tested alone.**
@@ -1996,7 +1996,7 @@ points, per crate, as for every point of the grid (« How to use it »).
   AGENTS.md); `find crates -name '*.rs' | xargs wc -l | sort -rn | head` for the
   ones nearest it. The 270-lines figure of `squares` is a measure of that project,
   not a rule here: the rule is 500 and « split before the next addition ».
-- Source: AGENTS.md, « Module layout » (« Split by domain or role, never by type »,
+- Source: docs/rules/code.md, « Module layout » (« Split by domain or role, never by type »,
   500 lines); grid points A5, D2.
 
 **Q10. Programs that share only the contract.**
@@ -2074,7 +2074,7 @@ enum.**
 - Source: Lexi King, « [Parse, don't validate](https://lexi-lambda.github.io/blog/2019/11/05/parse-don-t-validate/) »
   (« the difference between validation and parsing lies almost entirely in how
   information is preserved »; « Push the burden of proof upward as far as
-  possible, but no further »); AGENTS.md, « A stored value Jarvis cannot read is
+  possible, but no further »); docs/rules/data-and-config.md, « A stored value Jarvis cannot read is
   an error, never a default ».
 
 **B4. A `String` stays for a value that is really free or descriptive.**
@@ -2155,7 +2155,7 @@ enum.**
 - Check: `git diff` of `crates/jarvis-shell/src/lib/protocol` after
   `cargo test -p jarvis-protocol`; the type keeps its `#[serde(rename…)]` and
   `as_str()` returns the former text.
-- Source: AGENTS.md, « Protocol » rules and « A stored value Jarvis cannot read is
+- Source: docs/rules/code.md « Protocol » rules and docs/rules/data-and-config.md « A stored value Jarvis cannot read is
   an error, never a default »; ADR-0006 (bindings); the human's order of
   2026-12-11 (JAR-307).
 
@@ -2165,7 +2165,7 @@ enum.**
   is injected.
 - Check: `node .github/scripts/check-os-less.mjs` (JAR-290); a test that reads
   `std::env::consts::OS` itself proves nothing on the other system (JAR-61).
-- Source: AGENTS.md, « Code rules » (business code never names a system), ADR-0014;
+- Source: docs/rules/code.md, « Code rules » (business code never names a system), ADR-0014;
   JAR-290, JAR-61.
 
 ## Open questions
@@ -2190,7 +2190,7 @@ ticket that meets one records its answer here and in the ticket.
    lesson, which a pure move should not need. Proposed: a refactor preserves
    behaviour, and a behaviour change is a separate ticket; a move that reveals a
    bug fixes it with its test, as any bug fix does.
-4. **Which numbers are still proposed?** The table of AGENTS.md marks several
+4. **Which numbers are still proposed?** The table of docs/rules/numbers.md marks several
    values « proposed… to be confirmed by the human ». The grid checks that a
    number matches the table, not that the table's proposal was confirmed. Who
    confirms them, and when, is not decided here.
@@ -2210,6 +2210,8 @@ bypassed », « Checklist for every change », « Rules that were broken before 
 « Code rules », « Module layout », « Tauri and HUD rules » and « Git workflow »
 appears below; the table « Numbers from the specification » is covered by N1 and
 N5, and the « Official references » table by C4.
+
+Since ADR-0075 these rules are no longer in one file: the root `AGENTS.md` keeps the first three sections and the git workflow, and every other rule is in the file of its zone or theme (`docs/rules/`, a crate's or `plugins/`'s `AGENTS.md`). The rows below keep the rule's opening words, which are unchanged; `docs/rules/README.md` maps each rule to its file. This grid is a reference for reviews: no `AGENTS.md` imports it, so it is not read unless a task opens it.
 
 ### A.1 Before you write code
 

@@ -44,6 +44,8 @@ Run from the repository root.
 | Check that a workspace crate depends only on the crates its entry allows | `node .github/scripts/check-crate-graph.mjs` (the allowed edges and their reasons are in `check-crate-graph/graph.mjs`) |
 | Check that no business code names a system outside a per-system module | `node .github/scripts/check-os-less.mjs` (its `ALLOWED` and `PENDING` lists carry each entry's reason) |
 | Check that no Rust file passes 500 lines | `node .github/scripts/check-file-length.mjs` |
+| Check the files agents read: the root `AGENTS.md` under 200 lines, a `CLAUDE.md` beside each `AGENTS.md`, no rule written twice, no broken link or reference | `node .github/scripts/check-agent-docs.mjs` (ADR-0075) |
+| Check that the rules of an older `AGENTS.md` are all still somewhere | `node .github/scripts/check-agent-docs/compare-rules.mjs <git ref>` |
 | Test the CI scripts | `node --test ".github/scripts/**/*.test.mjs"` |
 | Check dependencies (advisories, licenses, bans, sources) | `cargo deny --all-features check -D advisory-not-detected -D license-exception-not-encountered` ([cargo-deny](https://github.com/EmbarkStudios/cargo-deny); `cargo install cargo-deny --locked`) |
 | Audit npm dependencies | `npm audit` |
@@ -237,10 +239,10 @@ The `CI` workflow in `.github/workflows/ci.yml` runs on every pull request to `m
 
 | Job | Checks |
 |---|---|
-| Rust | Formatting, unused workspace dependencies, Clippy with warnings denied, module cycles (cargo-modules and `check-module-cycles.mjs`), outside crates in the module that owns them (`check-crate-responsibilities.mjs`), system `cfg` outside a per-system module (`check-os-less.mjs`), file length (`check-file-length.mjs`), tests (cargo-nextest), the voice model tests, doctests, documentation and generated protocol files |
+| Rust | Formatting, unused workspace dependencies, Clippy with warnings denied, module cycles (cargo-modules and `check-module-cycles.mjs`), outside crates in the module that owns them (`check-crate-responsibilities.mjs`), system `cfg` outside a per-system module (`check-os-less.mjs`), file length (`check-file-length.mjs`), the files agents read (`check-agent-docs.mjs`), tests (cargo-nextest), the voice model tests, doctests, documentation and generated protocol files |
 | Frontend | `npm ci`, `npm run check`, `npm test -w jarvis-shell` (vitest, then the design tokens' contrast), the capture bench list's tests (`npm run test:bench`) and `npm run build` |
 | MSRV | `cargo +1.94 check --workspace --all-targets --all-features --locked` |
-| Supply chain | Tests of the CI scripts, Tauri version alignment, pre-releases (ADR-0008, ADR-0040), and cargo-deny advisories, licenses, bans and sources, an ignored advisory or a license exception that no longer matches included |
+| Supply chain | Tests of the CI scripts, the files agents read (`check-agent-docs.mjs`; a change to an `AGENTS.md`, a `CLAUDE.md` or `docs/rules/` runs only this job), Tauri version alignment, pre-releases (ADR-0008, ADR-0040), and cargo-deny advisories, licenses, bans and sources, an ignored advisory or a license exception that no longer matches included |
 | Tauri build | `npm run tauri build`, including the NSIS bundle |
 
 The workflow pins Node through `.node-version` and third-party actions through full commit SHAs. Rust caches serve the Rust, MSRV and Tauri build jobs on every system and are saved only on `main`; the Supply chain job has no Cargo cache, and the npm cache stays enabled on the Frontend and Tauri build jobs only. The tests run with cargo-nextest (installed by `taiki-e/install-action` at a pinned version), which does not run doctests, so a separate `cargo test --doc` step runs them. The generated-file check fails on both modified and untracked files; run `cargo nextest run --workspace --all-features` and commit the result if it fails. The unused workspace dependency check appends `[workspace.lints.cargo] unused_workspace_dependencies = "deny"` to `Cargo.toml` for one `cargo fetch --locked --target x86_64-pc-windows-msvc`, then restores the file, so the table is never committed.
@@ -278,6 +280,8 @@ For each release:
 The Windows installer is not Authenticode-signed yet, so SmartScreen warns on each version. Tests of the version and channel checks: `node --test .github/scripts/check-release-version.test.mjs` and `node --test .github/scripts/release-channel.test.mjs`.
 
 ## Code conventions
+
+The rules for agents (and for people) are not in this page: the root [AGENTS.md](../AGENTS.md) holds the checks, commands and git workflow, and indexes the rules by zone and theme ([docs/rules/](rules/README.md), a crate's own `AGENTS.md`; [ADR-0075](decisions/ADR-0075-agent-files-by-zone.md)). The short list below is the part every crate shares.
 
 - Dependencies and lints are declared once in the root `Cargo.toml`. Each crate inherits them with `workspace = true`.
 - Clippy `all` and `pedantic` are on. `unwrap()`, `expect()`, `dbg!` and `print*!` are warned outside tests.

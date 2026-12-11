@@ -1,5 +1,5 @@
 // Fails when a Rust file names an operating system in a `cfg` outside a
-// per-system module (AGENTS.md, « Code rules »: OS-specific code sits behind
+// per-system module (docs/rules/code.md, « Code rules »: OS-specific code sits behind
 // a trait, in a `#[cfg(windows)]` / `#[cfg(target_os = "linux")]` /
 // `#[cfg(target_os = "macos")]` submodule per system, and business code
 // never names a system; ADR-0014, « Convention for OS-specific code »).
@@ -344,7 +344,7 @@ export function problems(files, allowed = ALLOWED, pending = PENDING) {
   for (const violation of violations) {
     if (excused.has(violation.path)) continue;
     found.push(
-      `${violation.path}:${violation.line}: system cfg \`${violation.expression}\` outside a per-system module: put it behind a trait in a module per system (AGENTS.md, « Code rules »; ADR-0014), or add the file to ALLOWED or PENDING with its reason`,
+      `${violation.path}:${violation.line}: system cfg \`${violation.expression}\` outside a per-system module: put it behind a trait in a module per system (docs/rules/code.md, « Code rules »; ADR-0014), or add the file to ALLOWED or PENDING with its reason`,
     );
   }
   const lists = [
