@@ -13,13 +13,13 @@
 use std::sync::{Arc, OnceLock, Weak};
 
 use async_trait::async_trait;
-use jarvis_protocol::{CORE_PLUGIN, MEMORY_ITEM_MAX_BYTES, ToolCall, ToolSpec};
+use jarvis_protocol::{CORE_PLUGIN, CoreToolName, MEMORY_ITEM_MAX_BYTES, ToolCall, ToolSpec};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tracing::Instrument;
 
 /// Name of the core tool that remembers a preference.
-pub(crate) const MEMORY_REMEMBER: &str = "memory.remember";
+pub(crate) const MEMORY_REMEMBER: &str = CoreToolName::MemoryRemember.as_str();
 
 /// Longest preference the model may remember, in characters of UTF-8.
 ///

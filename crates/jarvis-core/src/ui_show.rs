@@ -3,13 +3,13 @@
 //! orchestrator publishes `ui.show` when it relays the allowed call. Both
 //! read the tool's contract here, so neither depends on the other.
 
-use jarvis_protocol::{CORE_PLUGIN, HudScreen, HudView, ToolCall, ToolSpec};
+use jarvis_protocol::{CORE_PLUGIN, CoreToolName, HudScreen, HudView, ToolCall, ToolSpec};
 use serde::Deserialize;
 use serde::de::Error as _;
 use serde_json::json;
 
 /// Name of the core tool that opens a HUD view.
-pub(crate) const UI_SHOW: &str = "ui.show";
+pub(crate) const UI_SHOW: &str = CoreToolName::UiShow.as_str();
 
 /// The arguments of `ui.show`, parsed strictly: the model's output is
 /// untrusted (ADR-0007). The same fields as [`spec`]'s schema.

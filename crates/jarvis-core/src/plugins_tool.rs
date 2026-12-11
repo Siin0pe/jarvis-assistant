@@ -8,13 +8,13 @@
 use std::sync::{Arc, OnceLock, Weak};
 
 use async_trait::async_trait;
-use jarvis_protocol::{CORE_PLUGIN, ToolCall, ToolSpec};
+use jarvis_protocol::{CORE_PLUGIN, CoreToolName, ToolCall, ToolSpec};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tracing::Instrument;
 
 /// Name of the core tool that turns a plugin on.
-pub(crate) const PLUGINS_ENABLE: &str = "plugins.enable";
+pub(crate) const PLUGINS_ENABLE: &str = CoreToolName::PluginsEnable.as_str();
 
 /// The arguments of `plugins.enable`, parsed strictly: the model's output is
 /// untrusted (ADR-0007).

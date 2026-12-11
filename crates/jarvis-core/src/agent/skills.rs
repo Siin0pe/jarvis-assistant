@@ -6,7 +6,7 @@
 
 use std::collections::BTreeMap;
 
-use jarvis_protocol::{PluginId, SkillDoc, ToolCall, ToolResult};
+use jarvis_protocol::{CoreToolName, PluginId, SkillDoc, ToolCall, ToolResult};
 use parking_lot::RwLock;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use super::calls::{error_result, text_result};
 
 /// Name of the core tool that returns a skill.
-pub(crate) const LOAD_SKILL: &str = "load_skill";
+pub(crate) const LOAD_SKILL: &str = CoreToolName::LoadSkill.as_str();
 
 /// What the system prompt shows of a skill: its name and its first line.
 #[derive(Debug, Clone, PartialEq, Eq)]
