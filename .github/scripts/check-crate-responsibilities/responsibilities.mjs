@@ -196,12 +196,6 @@ export const RESPONSIBILITIES = [
   },
   {
     pkg: "jarvis-voice",
-    crate: "libloading",
-    module: "jarvis_voice::wake::runtime",
-    reason: "JAR-178: the ONNX Runtime library loaded from its path",
-  },
-  {
-    pkg: "jarvis-voice",
     crate: "pocket_tts",
     module: "jarvis_voice::tts::engine::pocket",
     reason: "ADR-0042: Kyutai's Pocket TTS through the vendored model code",
