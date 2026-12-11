@@ -1,21 +1,42 @@
 //! The tool names and the schemas the model reads.
 
+use jarvis_protocol_derive::WireName;
 use rmcp::model::Tool;
+use serde::Deserialize;
 
 use crate::quiz;
 
+/// The tools of this plugin, in the order the model sees them: each name
+/// written once (JAR-312).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, WireName)]
+#[wire_name(get = "name", from = "from_name", all = "ALL")]
+pub(super) enum StudyTool {
+    #[serde(rename = "study.read_course")]
+    ReadCourse,
+    #[serde(rename = "study.write_sheet")]
+    WriteSheet,
+    #[serde(rename = "study.write_exercises")]
+    WriteExercises,
+    #[serde(rename = "study.quiz_start")]
+    QuizStart,
+    #[serde(rename = "study.quiz_answer")]
+    QuizAnswer,
+    #[serde(rename = "study.quiz_score")]
+    QuizScore,
+}
+
 /// The course reader's name.
-pub const READ_COURSE: &str = "study.read_course";
+pub const READ_COURSE: &str = StudyTool::ReadCourse.name();
 /// The sheet writer's name.
-pub const WRITE_SHEET: &str = "study.write_sheet";
+pub const WRITE_SHEET: &str = StudyTool::WriteSheet.name();
 /// The exercises writer's name.
-pub const WRITE_EXERCISES: &str = "study.write_exercises";
+pub const WRITE_EXERCISES: &str = StudyTool::WriteExercises.name();
 /// The quiz starter's name.
-pub const QUIZ_START: &str = "study.quiz_start";
+pub const QUIZ_START: &str = StudyTool::QuizStart.name();
 /// The quiz answer recorder's name.
-pub const QUIZ_ANSWER: &str = "study.quiz_answer";
+pub const QUIZ_ANSWER: &str = StudyTool::QuizAnswer.name();
 /// The quiz score reader's name.
-pub const QUIZ_SCORE: &str = "study.quiz_score";
+pub const QUIZ_SCORE: &str = StudyTool::QuizScore.name();
 
 /// The tool list, with the schemas the model reads.
 #[expect(
@@ -187,4 +208,16 @@ pub(super) fn tools() -> Vec<Tool> {
             }),
         ),
     ]
+}
+
+#[cfg(test)]
+mod order_tests {
+    use super::{StudyTool, tools};
+
+    #[test]
+    fn the_tools_served_are_every_name_in_order() {
+        let served: Vec<String> = tools().into_iter().map(|tool| tool.name.into()).collect();
+        let named: Vec<&str> = StudyTool::ALL.iter().map(StudyTool::name).collect();
+        assert_eq!(served, named);
+    }
 }

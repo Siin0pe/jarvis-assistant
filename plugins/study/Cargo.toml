@@ -16,6 +16,8 @@ path = "src/main.rs"
 jarvis-ooxml.workspace = true
 parking_lot.workspace = true
 rmcp = { workspace = true, features = ["server", "transport-io"] }
+# Each tool's name written once (JAR-312).
+jarvis-protocol-derive.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 # Page-by-page PDF text: pure Rust, Apache-2.0, MSRV 1.85, no registry

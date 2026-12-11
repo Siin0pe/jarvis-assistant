@@ -4,6 +4,7 @@
 use std::fmt::Write as _;
 use std::future::Future;
 
+use jarvis_protocol_derive::WireName;
 use rmcp::ServerHandler;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ErrorData,
@@ -17,10 +18,21 @@ use serde_json::{Map, Value};
 use crate::config::MAX_QUERY_CHARS;
 use crate::{Error, Page, SearchReport, WebSearch, browser_search_url};
 
+/// The tools of this plugin, in the order the model sees them: each name
+/// written once (JAR-312).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, WireName)]
+#[wire_name(get = "name", from = "from_name", all = "ALL")]
+pub(crate) enum WebSearchTool {
+    #[serde(rename = "websearch.search")]
+    Search,
+    #[serde(rename = "websearch.read")]
+    Read,
+}
+
 /// The search tool's name.
-pub const SEARCH_TOOL: &str = "websearch.search";
+pub const SEARCH_TOOL: &str = WebSearchTool::Search.name();
 /// The read tool's name.
-pub const READ_TOOL: &str = "websearch.read";
+pub const READ_TOOL: &str = WebSearchTool::Read.name();
 
 /// The plugin's MCP server, over the plugin host's stdio transport.
 #[derive(Debug, Clone)]
@@ -89,13 +101,15 @@ impl ServerHandler for WebSearchServer {
         _context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
         let arguments = request.arguments.clone().unwrap_or_default();
-        match request.name.as_ref() {
-            SEARCH_TOOL => self.search(&arguments).await,
-            READ_TOOL => self.read(&arguments).await,
-            other => Err(ErrorData::invalid_params(
-                format!("unknown tool {other}"),
+        let Some(tool) = WebSearchTool::from_name(request.name.as_ref()) else {
+            return Err(ErrorData::invalid_params(
+                format!("unknown tool {}", request.name.as_ref()),
                 None,
-            )),
+            ));
+        };
+        match tool {
+            WebSearchTool::Search => self.search(&arguments).await,
+            WebSearchTool::Read => self.read(&arguments).await,
         }
     }
 }
@@ -219,4 +233,16 @@ fn page_content(page: &Page) -> Vec<ContentBlock> {
 /// What a failed read gives the model.
 fn read_failure(address: &str, error: &Error) -> String {
     format!("The page {address} could not be read: {error}.")
+}
+
+#[cfg(test)]
+mod order_tests {
+    use super::{WebSearchTool, tools};
+
+    #[test]
+    fn the_tools_served_are_every_name_in_order() {
+        let served: Vec<String> = tools().into_iter().map(|tool| tool.name.into()).collect();
+        let named: Vec<&str> = WebSearchTool::ALL.iter().map(WebSearchTool::name).collect();
+        assert_eq!(served, named);
+    }
 }
