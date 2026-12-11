@@ -333,6 +333,6 @@ export const settings = {
     },
   },
   privacy: privacyTexts,
-  /** A settings section whose core does not exist yet: what is missing, and its ticket. */
+  /** A settings section whose core does not exist yet: what is missing. */
   missingTitle: "Pas encore disponible",
 } as const;

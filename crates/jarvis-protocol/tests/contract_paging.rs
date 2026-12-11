@@ -68,7 +68,7 @@ fn memory_pages_with_a_cursor_and_a_total() {
         let wrong = json!({ "type": "memory.list", "after": null, "limit": limit });
         assert!(serde_json::from_value::<Command>(wrong).is_err(), "{limit}");
     }
-    // The command of before JAR-10, with no page, is refused.
+    // A command with no page is refused.
     assert!(serde_json::from_value::<Command>(json!({ "type": "memory.list" })).is_err());
     let item = MemoryItem {
         id: MemoryId::new("m2"),

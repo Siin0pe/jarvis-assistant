@@ -1,8 +1,7 @@
-// The popup frame's demo (JAR-160): one page per surface the next tickets
-// build, `?demo=popup_<surface>`, each with the mockup's heading and privacy
-// line. Their content comes with JAR-161 to JAR-163, and their data with the
-// core's popup surfaces (JAR-169's proposal). The screen and the file
-// (JAR-162) have pages of their own, with their mockups' data. Dev only.
+// The popup frame's demo: one page per surface, `?demo=popup_<surface>`,
+// each with the mockup's heading and privacy line; the web search draws its
+// content from `webSample`. The screen and the file have pages of their own,
+// with their mockups' data. Dev only.
 
 import type { FileChange } from "../popups/file/change";
 import type { LookRect } from "../protocol/LookRect";
@@ -20,8 +19,8 @@ export interface PopupSample {
 }
 
 /**
- * The surfaces drawn by the frame alone, from their sample: none since
- * JAR-161 to JAR-163 gave each surface a page of its own.
+ * The surfaces drawn by the frame alone, from their sample: none, since
+ * each surface has a page of its own.
  */
 export const popupSamples: Partial<Record<string, PopupSample>> = {};
 

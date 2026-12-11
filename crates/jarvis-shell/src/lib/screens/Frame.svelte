@@ -34,7 +34,7 @@
     sideWidth?: string;
     /** The side navigation's entries. */
     side?: Snippet;
-    /** The screen's content; until its ticket, a line saying it is not there yet. */
+    /** The screen's content; without it, a line saying the screen is not there yet. */
     children?: Snippet;
   } = $props();
 

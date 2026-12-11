@@ -1,7 +1,7 @@
 <script lang="ts">
-  // A settings section whose core does not exist yet (JAR-150): it stays in
-  // the menu and says what is missing and which ticket brings it, rather
-  // than showing controls that would pretend to work (HUD rules, § 5).
+  // A settings section whose core does not exist yet: it stays in the menu
+  // and says what is missing, rather than showing controls that would
+  // pretend to work (HUD rules, § 5).
   import { texts } from "../texts";
 
   let { text }: { text: string } = $props();

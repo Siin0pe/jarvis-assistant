@@ -36,7 +36,7 @@ fn write_corpus(dir: &Path) {
     wav::write(&dir.join("lights.wav"), &seconds(3)).unwrap();
 }
 
-/// The ticket's known cases: a sentence with one error, a known delay.
+/// A sentence with one error and a known delay comes out exact.
 #[test]
 fn known_errors_and_delays_come_out_exact() {
     let dir = tempfile::tempdir().unwrap();
