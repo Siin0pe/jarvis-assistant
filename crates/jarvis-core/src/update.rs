@@ -163,13 +163,17 @@ impl UpdateManager {
 
     /// Shows the notes of the version just installed, if this start follows
     /// an update, then checks now and every [`CHECK_EVERY`] while the
-    /// setting is on. Returns at once; the checks run on their own task.
-    pub fn start(&self) {
-        let mut periodic = self.periodic.lock();
-        if periodic.is_some() {
+    /// setting is on. Returns once the notes are read (on the blocking pool,
+    /// out of every lock, JAR-312); the checks run on their own task.
+    pub async fn start(&self) {
+        if self.periodic.lock().is_some() {
             return;
         }
-        *periodic = Some(tokio::spawn(Arc::clone(&self.shared).periodic()));
+        self.shared.announce_installed().await;
+        let mut periodic = self.periodic.lock();
+        if periodic.is_none() {
+            *periodic = Some(tokio::spawn(Arc::clone(&self.shared).periodic()));
+        }
     }
 
     /// The update now.
@@ -239,7 +243,6 @@ impl Shared {
     /// The check at start, then one every [`CHECK_EVERY`], while the setting
     /// is on and the build can update itself.
     async fn periodic(self: Arc<Self>) {
-        self.announce_installed().await;
         loop {
             if (self.ports.auto_check)() {
                 self.cycle().await;

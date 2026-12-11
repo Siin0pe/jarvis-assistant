@@ -409,7 +409,7 @@ impl Jarvis {
             Arc::clone(&self.onboarding) as Arc<dyn LanguageGate>,
         );
         // Checks now and every 6 hours, on its own task (JAR-36).
-        self.updates.start();
+        self.updates.start().await;
         let (_voice, model) = tokio::join!(self.voice.start(&self.settings), self.profiles.start());
         model.context("model server")
     }

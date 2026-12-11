@@ -250,7 +250,7 @@ fn ready(version: &str) -> UpdateState {
 async fn the_check_follows_the_channel_in_the_settings() {
     let rig = rig(vec![Found::Nothing]);
     *rig.channel.lock() = UpdateChannel::Beta;
-    rig.manager.start();
+    rig.manager.start().await;
     settle().await;
     assert_eq!(rig.updater.channel(), Some(UpdateChannel::Beta));
 }
@@ -258,7 +258,7 @@ async fn the_check_follows_the_channel_in_the_settings() {
 #[tokio::test(start_paused = true)]
 async fn a_newer_version_downloads_in_the_background_and_is_ready() {
     let mut rig = rig(vec![Found::Version("0.1.1")]);
-    rig.manager.start();
+    rig.manager.start().await;
     settle().await;
     let states = rig.states();
     assert_eq!(states.first(), Some(&UpdateState::Checking), "{states:?}");
@@ -284,7 +284,7 @@ async fn a_newer_version_downloads_in_the_background_and_is_ready() {
 #[tokio::test(start_paused = true)]
 async fn the_check_runs_at_start_then_every_six_hours() {
     let mut rig = rig(vec![Found::Nothing]);
-    rig.manager.start();
+    rig.manager.start().await;
     settle().await;
     assert_eq!(rig.updater.checks(), 1);
     assert_eq!(
@@ -305,7 +305,7 @@ async fn the_check_runs_at_start_then_every_six_hours() {
 async fn the_setting_turns_the_periodic_check_off_but_not_the_button() {
     let mut rig = rig(vec![Found::Nothing]);
     rig.auto.store(false, Ordering::SeqCst);
-    rig.manager.start();
+    rig.manager.start().await;
     settle().await;
     tokio::time::advance(CHECK_EVERY * 2).await;
     settle().await;
@@ -319,7 +319,7 @@ async fn the_setting_turns_the_periodic_check_off_but_not_the_button() {
 #[tokio::test(start_paused = true)]
 async fn a_build_without_a_key_says_unavailable_once_and_is_left_alone() {
     let mut rig = rig(vec![Found::Unavailable]);
-    rig.manager.start();
+    rig.manager.start().await;
     settle().await;
     tokio::time::advance(CHECK_EVERY * 3).await;
     settle().await;
@@ -345,7 +345,7 @@ async fn a_build_without_a_key_says_unavailable_once_and_is_left_alone() {
 #[tokio::test(start_paused = true)]
 async fn a_signature_refused_is_failed_and_the_next_check_tries_again() {
     let mut rig = rig(vec![Found::BadSignature, Found::Version("0.1.1")]);
-    rig.manager.start();
+    rig.manager.start().await;
     settle().await;
     assert_eq!(
         rig.states().last(),
@@ -362,7 +362,7 @@ async fn a_signature_refused_is_failed_and_the_next_check_tries_again() {
 #[tokio::test(start_paused = true)]
 async fn an_endpoint_that_fails_is_failed_not_unavailable() {
     let mut rig = rig(vec![Found::CheckFails]);
-    rig.manager.start();
+    rig.manager.start().await;
     settle().await;
     assert_eq!(
         rig.states().last(),
@@ -378,7 +378,7 @@ async fn an_endpoint_that_fails_is_failed_not_unavailable() {
 #[tokio::test(start_paused = true)]
 async fn the_install_waits_for_the_turn_to_end_and_flushes_first() {
     let rig = rig(vec![Found::Version("0.1.1")]);
-    rig.manager.start();
+    rig.manager.start().await;
     settle().await;
     rig.turns.busy.store(true, Ordering::SeqCst);
     rig.manager.try_handle(Command::UpdateInstall).unwrap();
@@ -405,7 +405,7 @@ async fn the_install_waits_for_the_turn_to_end_and_flushes_first() {
 #[tokio::test(start_paused = true)]
 async fn a_check_does_not_start_while_a_version_waits_to_be_installed() {
     let rig = rig(vec![Found::Version("0.1.1")]);
-    rig.manager.start();
+    rig.manager.start().await;
     settle().await;
     assert_eq!(rig.manager.state(), ready("0.1.1"));
     assert_eq!(rig.updater.checks(), 1);
@@ -418,7 +418,7 @@ async fn a_check_does_not_start_while_a_version_waits_to_be_installed() {
 #[tokio::test(start_paused = true)]
 async fn two_install_requests_while_one_waits_install_once() {
     let rig = rig(vec![Found::Version("0.1.1")]);
-    rig.manager.start();
+    rig.manager.start().await;
     settle().await;
     rig.turns.busy.store(true, Ordering::SeqCst);
     rig.manager.try_handle(Command::UpdateInstall).unwrap();
@@ -440,7 +440,7 @@ async fn two_install_requests_while_one_waits_install_once() {
 #[tokio::test(start_paused = true)]
 async fn an_install_with_nothing_downloaded_does_nothing() {
     let rig = rig(vec![Found::Nothing]);
-    rig.manager.start();
+    rig.manager.start().await;
     settle().await;
     rig.manager.try_handle(Command::UpdateInstall).unwrap();
     settle().await;
@@ -450,7 +450,7 @@ async fn an_install_with_nothing_downloaded_does_nothing() {
 #[tokio::test(start_paused = true)]
 async fn a_downloaded_version_is_installed_at_exit_without_a_restart() {
     let rig = rig(vec![Found::Version("0.1.1")]);
-    rig.manager.start();
+    rig.manager.start().await;
     settle().await;
     rig.manager.install_on_exit().await;
     assert_eq!(*rig.log.lock(), ["install(false)"]);
@@ -459,7 +459,7 @@ async fn a_downloaded_version_is_installed_at_exit_without_a_restart() {
 #[tokio::test(start_paused = true)]
 async fn nothing_is_installed_at_exit_when_nothing_was_downloaded() {
     let rig = rig(vec![Found::Nothing]);
-    rig.manager.start();
+    rig.manager.start().await;
     settle().await;
     rig.manager.install_on_exit().await;
     assert!(rig.log.lock().is_empty());
@@ -469,7 +469,7 @@ async fn nothing_is_installed_at_exit_when_nothing_was_downloaded() {
 async fn the_notes_of_the_version_just_installed_show_once_at_its_start() {
     let mut rig = rig(vec![Found::Nothing]);
     *rig.notes.waiting.lock() = Some(("0.1.0".to_owned(), "Les nouveautés".to_owned()));
-    rig.manager.start();
+    rig.manager.start().await;
     settle().await;
     let states = rig.states();
     assert_eq!(
@@ -487,7 +487,7 @@ async fn the_notes_of_the_version_just_installed_show_once_at_its_start() {
 async fn notes_kept_for_another_version_are_not_shown() {
     let mut rig = rig(vec![Found::Nothing]);
     *rig.notes.waiting.lock() = Some(("9.9.9".to_owned(), "Plus tard".to_owned()));
-    rig.manager.start();
+    rig.manager.start().await;
     settle().await;
     assert!(
         !rig.states()
