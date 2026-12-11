@@ -1831,6 +1831,185 @@ to be iterated once.**
 - Source: AGENTS.md, « Rules that were broken before » « Measure a speed-up at
   rest, under the bench lock, before keeping it »; JAR-293.
 
+## 17. The `squares` model
+
+`squares` is the course project (`D:\umarnlg\Master Logiciels surs\Prog bas niveau\squares`,
+1 759 lines, 3 crates: `common`, a client, a server) that the human wants to find
+again in Jarvis's layout (decided 2026-12-10, JAR-271 and JAR-292). Its code is on
+the human's machine, not in this repository, so the examples below come from the
+survey recorded in JAR-271 (2026-12-10), which names modules and not lines: a line
+reads « not verified » until someone with the project opens it. AGENTS.md already
+carries part of the model in « Module layout » (« Split by dependency too »,
+« Edges hold the outside », ports and adapters); a point below cites the rule and
+the point of this grid that judges it, and adds only the question `squares` raises
+that they do not.
+
+A refactor ticket records a pass, a fail or an open question for each of these ten
+points, per crate, as for every point of the grid (« How to use it »).
+
+**Q1. The shared contract is minimal.**
+- In `squares`: `common` depends on no crate and holds only the vocabulary the
+  client and the server share (`Position`, `SIZE`); lines not verified.
+- Ask: does `jarvis-protocol` hold only the contract (types, ports, wire format),
+  with the fewest dependencies, each one justified?
+- Check: read `[dependencies]` of `crates/jarvis-protocol/Cargo.toml`, each entry
+  against a use named in the crate; `cargo tree -p jarvis-protocol --depth 1`;
+  `cargo deny check` (licenses, sources, bans; it has no per-crate rule for the
+  contract crate). Today it lists `tokio` (feature
+  `sync`: `mpsc` and `watch` in the ports of `traits.rs`, `mcp.rs`, the mocks),
+  `tokio-util`, `futures`, `async-trait`, `toml`, `ts-rs`, `semver` and
+  `parking_lot` (mocks only). The channels are in the port signatures, so they
+  are part of the contract; whether `toml` and the mocks belong in the contract
+  crate is a question for the human (see « Open questions »), not a change to
+  make in a refactor.
+- Source: AGENTS.md, « Checklist » Ports and adapters (`jarvis-core` depends on
+  `jarvis-protocol` only); grid points P1, F2.
+
+**Q2. Leaves first: the base types and rules import no neighbour.**
+- In `squares`: `direction` imports nothing, `interpolation` only `Position`,
+  `config` only `direction`, `shapes` only `Position`; lines not verified.
+- Ask: is each type and rule a part is built on in a module that imports no
+  sibling, and tested alone?
+- Check: `node .github/scripts/check-module-cycles.mjs` (cycles); for leaves,
+  `cargo modules dependencies -p <crate> --no-owns --no-externs` and read the
+  edges out of the module, or `grep -n "^use \(crate\|super\)" <module>.rs`.
+- Source: AGENTS.md, « Module layout » « Split by dependency too », check 1;
+  grid points A1, A2.
+
+**Q3. No outside library in the home-made business code.**
+- In `squares`: `piston_window` (window, keyboard) appears only in `drawable`,
+  `controls`, `gameloop` and `main`; the network (`std::net`, threads, channels)
+  only in `network`; `entity`, `spawn`, `interpolation`, `config`, `direction`,
+  `shapes`, `gjk` and `epa` import no outside library; lines not verified.
+- Ask: does a module of rules ever import `tokio`, `rusqlite`, `sherpa-onnx`,
+  `tauri`, `reqwest` or `rmcp`? Only an adapter does, behind a port.
+- Check: `node .github/scripts/check-crate-responsibilities.mjs` (JAR-272, ADR-0041),
+  plus the reads below for what it does not see.
+- Source: AGENTS.md, « Module layout » « Edges hold the outside »; grid points F1, P1.
+
+  *What the check covers, read in `check-crate-responsibilities.mjs` and
+  `check-crate-responsibilities/responsibilities.mjs` (JAR-292):*
+  - It reads the graph of `cargo modules dependencies` (0.28.0) and fails when a
+    module uses an outside crate that the map gives to other modules, and when a map
+    entry no longer applies. It maps 32 crates: `rusqlite`, `rusqlite_migration`,
+    `keyring_core` and its stores, `sherpa_onnx`, `ort`, `cpal`, `rubato`,
+    `reqwest`, `tauri` and its plugins, `sysinfo`, `libloading`, `pocket_tts` and
+    others (57 entries, `PENDING` empty).
+  - **Gap 1: a crate that is not in the map is free everywhere.** The script says
+    so on purpose (« `serde`, `tokio` and the other vocabulary and format crates name
+    no outside world »). The point Q3 asks the opposite for a module of rules:
+    no outside library at all. `tokio` is imported by 27 files of `jarvis-core/src` (`use tokio…`, counted 2026-12-11) and
+    `rmcp` (named by JAR-271 as an outside crate) is in no entry, though only
+    `jarvis-plugins` and the plugins use it today. `tokio` stays free everywhere by
+    the project's own rule: it is the async vocabulary of the ports, so this is not
+    a violation to fix, and changing the rule is for the human.
+  - **Gap 2: it reads a module's scope, not its body.** It sees `use` imports and
+    the types of parameters, returns, fields and variants; not a path written in a
+    function body, and not code under `#[cfg(test)]`. A crate named only inside a
+    body passes unseen (`dbus` was missed once, in `priority/linux.rs`). Of the
+    standard library, `std::fs`, `std::net` and `std::thread` are not seen at all
+    (`--no-sysroot`): `squares` keeps `std::net` in `network` alone, and here
+    `jarvis-core`'s `profiles/custom.rs` calls `std::fs::File::open`, which no
+    check judges.
+  - **Gap 3: `libc` and `windows-sys` are unresolved by cargo-modules 0.28.0**
+    (the script's header), so neither is in the map.
+  - **Proposals, for the human (not done here):** (a) a second list in the same
+    check, `PURE`, naming the modules of rules that import no outside crate at all,
+    with the same expiring-exception rule (an entry that no longer applies fails);
+    (b) `rmcp` in the map, owned by `jarvis-plugins`; (c) whether `std::fs` and
+    `std::net` count as « outside » for the rules of `jarvis-core`. Each adds a
+    check; none removes one.
+
+**Q4. A trait is the seam between the business and the outside.**
+- In `squares`: the business trait `Shape` knows nothing about drawing; `Drawable`,
+  written at the edge, adds it to every shape (`impl<T: Shape> Drawable for T`), so a
+  new shape needs no change to the rendering and the reverse; line not verified.
+- Ask: when the rules need the outside, is there a trait owned by the rules and
+  implemented at the edge, with the contract's types and none of the
+  implementation's? Is a trait kept only if it has two implementations or a test
+  needs it (JAR-292: remove a layer that has neither)?
+- Check: `grep -rn "pub trait" crates/jarvis-protocol/src`; for each, name its
+  implementation and the test that uses a mock; `cargo tree -i <adapter crate>`
+  shows no use case depends on it.
+- Source: AGENTS.md, « Module layout » (« A trait is the seam when the rules need
+  the outside »), « Checklist » Ports and adapters; grid points P1, P2, P6.
+
+**Q5. Pure, generic algorithms, tested alone.**
+- In `squares`: `gjk` and `epa` work on `&dyn Shape`, do no I/O, and have their tests
+  in the module; lines not verified.
+- Ask: does a rule run in a test with no thread, no disk, no network and no real
+  clock?
+- Check: `grep -ln "tokio::\|std::fs\|std::net\|Instant::now\|SystemTime" <rule module>`
+  returns nothing; the module's tests run with `cargo test -p <crate> <module>` in
+  milliseconds, with an injected clock where time matters.
+- Source: AGENTS.md, « Rules that were broken before » (a race test holds the
+  first operation open); grid points T4, S1.
+
+**Q6. Functions take data and return data, with no hidden effect.**
+- In `squares`: `controls::resolve(key, bindings)` only translates a key,
+  `entity::simulate_local` only computes, `config::parse_args` validates the input
+  and returns a `Result` at the program's entry; lines not verified.
+- Ask: does a rule hide a side effect or a global state (a `static` mutable, a
+  `lazy` cache, a log call that changes behaviour)? Is input validated once at the
+  entry and returned as a `Result`?
+- Check: `grep -rn "static mut\|thread_local!\|LazyLock\|OnceLock" crates/<crate>/src`
+  and read each hit; a parse function returns `Result<Value, Error>` and is called
+  at the edge; no `unwrap`/`expect` outside tests (clippy).
+- Source: AGENTS.md, « Checklist » Safe (input parsed into typed structs, no
+  `unwrap`); grid points S1, S4.
+
+**Q7. `main` only wires.**
+- In `squares`: `main` reads the arguments, builds, connects and starts the loop,
+  with no rule in it; line not verified.
+- Ask: do `Jarvis::assemble` and each `main` only compose (build the adapters, hand
+  them to the core, start), with every decision in a module that a test calls?
+- Check: read `crates/jarvis-shell/src-tauri/src/assembly.rs` (`assemble`) and
+  `assembly/`, and each `main.rs`; a `main` with an `if` on a business value is a
+  fail; `wc -l` on them.
+- Source: AGENTS.md, « Checklist » Ports and adapters (« branched in
+  `Jarvis::assemble` »); grid points P3.
+
+**Q8. Concurrency behind a handle and messages.**
+- In `squares`: `network::spawn` hides its thread and channels behind
+  `NetworkHandle`; the other modules see only `Command` and `NetEvent`; lines not
+  verified.
+- Ask: does each task or thread have one owner type, a handle other modules call,
+  bounded channels, a cancellation token and a span, with no lock held across an
+  awaited wait that can be cancelled?
+- Check: `grep -rn "tokio::spawn\|std::thread::spawn\|JoinSet" crates/<crate>/src`
+  and read the owner of each; `grep -rn "unbounded_channel" crates plugins` and
+  justify each hit (today: `shortcuts/queue.rs`, `voice/src/service.rs`, a mock and
+  a test helper; not verified here whether each is bounded by its producer); the
+  research on the actor model for the orchestrator and the listening is in
+  `docs/research/jar-294-locks-and-actor-model.md` and ADR-0073 (Proposed), both in PR #299, not merged yet: whether
+  to adopt it is the human's decision.
+- Source: AGENTS.md, « Rules that were broken before » (bounded queues, every task
+  an owner, no lock across a cancellable wait); grid points S5 to S9, S12.
+
+**Q9. One module per responsibility, named after its role, and small.**
+- In `squares`: `controls`, `spawn`, `interpolation`, `network`, `gameloop`; no file
+  over 270 lines apart from the server; a reader finds a thing where they look for
+  it; lines not verified.
+- Ask: does each module have one role named in its file name (never a type's name),
+  and does a reader find a thing without searching? Is any file near the limit?
+- Check: `node .github/scripts/check-file-length.mjs` (500 lines, the limit of
+  AGENTS.md); `find crates -name '*.rs' | xargs wc -l | sort -rn | head` for the
+  ones nearest it. The 270-lines figure of `squares` is a measure of that project,
+  not a rule here: the rule is 500 and « split before the next addition ».
+- Source: AGENTS.md, « Module layout » (« Split by domain or role, never by type »,
+  500 lines); grid points A5, D2.
+
+**Q10. Programs that share only the contract.**
+- In `squares`: the client and the server do not know each other; only `common`
+  links them; lines not verified.
+- Ask: do the HUD, the core, the plugins and the tools (`jarvis-cli`,
+  `jarvis-bench`) share only `jarvis-protocol`, never each other's crates?
+- Check: `cargo tree -p <program> --depth 1 -e normal` for each binary and plugin
+  (no script states « only `jarvis-protocol` is shared » yet); the crate table of
+  `docs/architecture.md` is the expected graph.
+- Source: AGENTS.md, « Checklist » Ports and adapters (plugins and the core meet
+  through the protocol); grid points P1, P6.
+
 ## Open questions
 
 These are decisions the grid cannot make from AGENTS.md alone. Each refactor
@@ -1857,6 +2036,12 @@ ticket that meets one records its answer here and in the ticket.
    values « proposed… to be confirmed by the human ». The grid checks that a
    number matches the table, not that the table's proposal was confirmed. Who
    confirms them, and when, is not decided here.
+5. **Does the contract crate keep `toml` and the mocks, and may a rules module
+   import `tokio`?** `jarvis-protocol` depends on `toml` and carries the mocks
+   behind a feature, and the outside-crate check leaves `tokio` free everywhere
+   (point Q1, Q3). `squares`' `common` has no dependency at all. Proposed, for the
+   human to decide and not for a refactor ticket to change: keep `tokio` (the
+   ports' channels are the contract), and judge `toml` and the mocks one by one.
 
 ## Appendix A. Every rule of AGENTS.md and where it is judged
 
@@ -2145,7 +2330,7 @@ page is implied.
 | Split a file when it mixes domains, or when it passes about 500 lines: move the logic (validation, parsing) into a child module, for example `plugi…` | A5, A7 |
 | File style `foo.rs` + `foo/bar.rs`, never `mod.rs`. Test helpers shared by several test files: `tests/support/<name>.rs`, included with `#[path]` (… | A6, A9 |
 | A child module never imports its parent's items: state or settings shared by several children go in a sibling module (`manager/state.rs`, `manager/…` | A3 |
-| **Split by dependency too, not only by domain**, as the course project `squares` does (its client: `direction` imports nothing, `interpolation` onl… | A1, A2, A4 |
+| **Split by dependency too, not only by domain**, as the course project `squares` does (its client: `direction` imports nothing, `interpolation` onl… | A1, A2, A4, Q2, Q3, Q9 |
 | A use case never depends on an adapter crate: `jarvis-core` defines a port, the adapter crate implements it, the application wires them (`ChatModel…` | P1, P6 |
 | Re-export the public types at the crate root with `pub use` in `lib.rs`, so moving a type between modules changes no caller and no generated binding. | A8 |
 | Split by domain or role, never by type: a file holds what belongs together, not one struct or function each. A small module is right when it names… | D2, A5 |
