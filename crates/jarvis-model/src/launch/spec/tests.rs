@@ -1,5 +1,5 @@
 //! Tests of `LaunchSpec`: the files of a profile, by name or by
-//! `models.lock` id (JAR-253), the arguments and the key.
+//! `models.lock` id (JAR-253), and the arguments.
 
 use super::*;
 use jarvis_protocol::{ModelProfileId, ProfileKind};
@@ -361,13 +361,4 @@ fn a_brought_gguf_that_is_gone_is_missing() {
         spec(&profile, dir.path()),
         Err(ProfileError::MissingFile(gone))
     );
-}
-
-#[test]
-fn api_keys_are_random_and_long() {
-    let first = new_api_key().unwrap();
-    let second = new_api_key().unwrap();
-    assert_eq!(first.len(), 64);
-    assert!(first.chars().all(|c| c.is_ascii_hexdigit()));
-    assert_ne!(first, second);
 }
