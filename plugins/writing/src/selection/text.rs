@@ -1,5 +1,5 @@
-//! What every selection backend decides the same way: line endings, an empty
-//! selection, and a selection that changed since it was read.
+//! What every selection backend decides the same way: line endings and an
+//! empty selection.
 
 use tokio_util::sync::CancellationToken;
 
@@ -18,17 +18,6 @@ pub(crate) fn selected(
         return Err(WritingError::NoSelection);
     }
     Ok(text)
-}
-
-/// Refuses a replacement when the selection is no longer `expected`. The
-/// platform that replaces reads it, and the fake of the tests.
-#[cfg(any(windows, test))]
-pub(crate) fn checked(current: &str, expected: &str) -> Result<(), WritingError> {
-    if normalize(current) == normalize(expected) {
-        Ok(())
-    } else {
-        Err(WritingError::SelectionChanged)
-    }
 }
 
 /// One text with `\n` line endings, whatever the system reports.

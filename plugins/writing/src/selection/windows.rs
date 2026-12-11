@@ -13,7 +13,7 @@ use windows::Win32::Foundation::RPC_E_CHANGED_MODE;
 use windows::Win32::System::Ole::{OleInitialize, OleUninitialize};
 
 use super::ports::Selection;
-use super::text::{checked, normalize};
+use super::text::normalize;
 use crate::error::WritingError;
 
 mod clipboard;
@@ -73,6 +73,15 @@ fn read_locked(cancel: &CancellationToken) -> Result<String, WritingError> {
     Ok(normalize(&text))
 }
 
+/// Refuses a replacement when the selection is no longer `expected`.
+fn checked(current: &str, expected: &str) -> Result<(), WritingError> {
+    if normalize(current) == normalize(expected) {
+        Ok(())
+    } else {
+        Err(WritingError::SelectionChanged)
+    }
+}
+
 /// Runs `work` in an OLE apartment of its own, released when it ends.
 fn with_ole<T>(work: impl FnOnce() -> Result<T, WritingError>) -> Result<T, WritingError> {
     let _apartment = Apartment::init()?;
@@ -105,5 +114,20 @@ impl Drop for Apartment {
             // SAFETY: this thread initialized OLE once, and this balances it.
             unsafe { OleUninitialize() };
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::checked;
+    use crate::error::WritingError;
+
+    #[test]
+    fn a_replacement_refuses_a_changed_selection_and_reads_line_endings() {
+        assert!(checked("un\r\ndeux", "un\ndeux").is_ok());
+        assert!(matches!(
+            checked("Autre", "Bonjour"),
+            Err(WritingError::SelectionChanged)
+        ));
     }
 }

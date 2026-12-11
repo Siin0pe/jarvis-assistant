@@ -2,18 +2,21 @@
 //! can fail.
 
 /// Why a screen capture failed.
+#[expect(
+    dead_code,
+    reason = "each system builds only its own refusal: `Unavailable` where there is no capture, `Cancelled` on Windows alone; the other is dead there"
+)]
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub(crate) enum CaptureError {
-    /// The system has no screen capture implementation yet. Defined where a
-    /// system can refuse its capture, never on Windows, which has one.
-    #[cfg(not(windows))]
+    /// The system has no screen capture implementation yet. Built where a
+    /// system can refuse its capture.
     #[error("screen capture is not implemented on {0} yet")]
     Unavailable(&'static str),
     /// The system's capture failed.
     #[error("the screen could not be captured: {0}")]
     Capture(String),
-    /// The call was cancelled while the capture waited for a frame.
-    #[cfg(windows)]
+    /// The call was cancelled while the capture waited for a frame. Windows'
+    /// capture waits for one; the other systems refuse before that.
     #[error("the capture was cancelled")]
     Cancelled,
     /// The frame could not be turned into a PNG image.
@@ -36,7 +39,6 @@ impl Frame {
     ///
     /// [`CaptureError::Capture`] when the pixel count does not match
     /// `width * height`.
-    #[cfg(any(windows, test))]
     pub(crate) fn new(width: u32, height: u32, pixels: Vec<u8>) -> Result<Self, CaptureError> {
         let expected = usize::try_from(width)
             .ok()
@@ -128,11 +130,7 @@ impl Frame {
             })?;
             pixels.extend_from_slice(row_pixels);
         }
-        Ok(Self {
-            width: rect.width,
-            height: rect.height,
-            pixels,
-        })
+        Self::new(rect.width, rect.height, pixels)
     }
 }
 

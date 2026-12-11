@@ -6,6 +6,17 @@ use std::path::{Component, Path};
 
 use crate::error::FilesError;
 
+// One module per system (ADR-0014): whether a `:` is refused in a bare name.
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+use self::windows as system;
+
+#[cfg(not(windows))]
+mod other;
+#[cfg(not(windows))]
+use self::other as system;
+
 /// The largest file read, written or compared: 256 KiB, proposed (ADR-0063).
 pub const READ_MAX_BYTES: u64 = 256 * 1024;
 
@@ -39,11 +50,12 @@ pub(crate) fn free(path: &Path) -> Result<(), FilesError> {
 
 /// A bare file name. Separators are refused on every system, and so is a
 /// trailing dot or space, which Windows drops (`.. ` would become `..`).
+/// Windows also refuses a `:`, which makes the name a drive or a stream.
 pub(crate) fn name(text: &str) -> Result<&str, FilesError> {
     let refused = text.is_empty()
         || text.ends_with(['.', ' '])
         || text.contains(['/', '\\', '\0'])
-        || cfg!(windows) && text.contains(':');
+        || system::refuses(text);
     if refused {
         return Err(FilesError::NotAName(text.to_owned()));
     }

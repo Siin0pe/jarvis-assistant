@@ -9,7 +9,7 @@ use serde_json::json;
 use jarvis_plugins::test_support::{complete, request, text_of};
 
 use super::*;
-use crate::selection::text::{checked, selected};
+use crate::selection::text::{normalize, selected};
 
 /// A selection that returns fixed text and records the replacements it is
 /// given.
@@ -47,7 +47,11 @@ impl Selection for FakeSelection {
         cancel: &CancellationToken,
     ) -> Result<(), WritingError> {
         let current = selected(self, cancel)?;
-        checked(&current, expected)?;
+        // The fake keeps the contract `Selection::replace` states: a selection
+        // that changed is refused (the Windows backend checks it in `checked`).
+        if normalize(&current) != normalize(expected) {
+            return Err(WritingError::SelectionChanged);
+        }
         if cancel.is_cancelled() {
             return Err(WritingError::Cancelled);
         }

@@ -31,31 +31,6 @@ export const ALLOWED = [
  */
 export const PENDING = [
   {
-    path: "plugins/files/src/path.rs",
-    reason:
-      "cfg!(windows) in name(): move the name rule behind a per-system module (JAR-285)",
-  },
-  {
-    path: "plugins/files/src/change.rs",
-    reason:
-      "two temporary() variants: move the rights of a new file to a per-system module (JAR-285)",
-  },
-  {
-    path: "plugins/screen/src/frame.rs",
-    reason:
-      "CaptureError variants and new() gated by cfg: move them to the capture's per-system modules (JAR-285)",
-  },
-  {
-    path: "plugins/office/src/error.rs",
-    reason:
-      "error variants one system alone can produce: move them to the per-system error module (JAR-285)",
-  },
-  {
-    path: "plugins/writing/src/selection/text.rs",
-    reason:
-      "checked() exists only for Windows and the tests: move it to the Windows selection module (JAR-285)",
-  },
-  {
     path: "crates/jarvis-storage/src/secrets.rs",
     reason:
       "three system_store() in one module: move each to a per-system file (JAR-282)",
