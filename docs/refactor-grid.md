@@ -1891,14 +1891,14 @@ points, per crate, as for every point of the grid (« How to use it »).
   `check-crate-responsibilities/responsibilities.mjs` (JAR-292):*
   - It reads the graph of `cargo modules dependencies` (0.28.0) and fails when a
     module uses an outside crate that the map gives to other modules, and when a map
-    entry no longer applies. It maps 30 crates: `rusqlite`, `rusqlite_migration`,
+    entry no longer applies. It maps 32 crates: `rusqlite`, `rusqlite_migration`,
     `keyring_core` and its stores, `sherpa_onnx`, `ort`, `cpal`, `rubato`,
     `reqwest`, `tauri` and its plugins, `sysinfo`, `libloading`, `pocket_tts` and
     others (57 entries, `PENDING` empty).
   - **Gap 1: a crate that is not in the map is free everywhere.** The script says
     so on purpose (« `serde`, `tokio` and the other vocabulary and format crates name
     no outside world »). The point Q3 asks the opposite for a module of rules:
-    no outside library at all. `tokio` is imported in 35 files of `jarvis-core` and
+    no outside library at all. `tokio` is imported by 27 files of `jarvis-core/src` (`use tokio…`, counted 2026-12-11) and
     `rmcp` (named by JAR-271 as an outside crate) is in no entry, though only
     `jarvis-plugins` and the plugins use it today. `tokio` stays free everywhere by
     the project's own rule: it is the async vocabulary of the ports, so this is not
@@ -1981,7 +1981,7 @@ points, per crate, as for every point of the grid (« How to use it »).
   justify each hit (today: `shortcuts/queue.rs`, `voice/src/service.rs`, a mock and
   a test helper; not verified here whether each is bounded by its producer); the
   research on the actor model for the orchestrator and the listening is in
-  `docs/research/jar-294-locks-and-actor-model.md` and ADR-0073 (Proposed): whether
+  `docs/research/jar-294-locks-and-actor-model.md` and ADR-0073 (Proposed), both in PR #299, not merged yet: whether
   to adopt it is the human's decision.
 - Source: AGENTS.md, « Rules that were broken before » (bounded queues, every task
   an owner, no lock across a cancellable wait); grid points S5 to S9, S12.
