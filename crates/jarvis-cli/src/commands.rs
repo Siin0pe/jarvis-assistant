@@ -10,7 +10,7 @@ use std::io::Write;
 
 use anyhow::{Context, Result, bail};
 use jarvis_protocol::{
-    Command, CommandOutcome, CoreStatus, Event, ListenState, ModelHealth, TurnStatus, VoiceHealth,
+    Command, CommandOutcome, CoreStatus, Event, ModelHealth, TurnStatus, VoiceHealth,
 };
 use tokio::io::{AsyncRead, AsyncWrite};
 
@@ -200,7 +200,7 @@ fn printable(text: &str) -> String {
 fn render(core: &CoreStatus) -> String {
     format!(
         "listening: {}\nmodel: {}\nprofile: {}\nvoice: {}\nvoice output: {}\nspeaking: {}\nsession: {}\nturn: {}\ncards: {}\nnotices: {}\n",
-        listen(core.listen),
+        core.listen.as_str(),
         model(&core.model),
         core.profile,
         voice(core.voice.as_ref()),
@@ -213,20 +213,12 @@ fn render(core: &CoreStatus) -> String {
     )
 }
 
-fn listen(state: ListenState) -> &'static str {
-    match state {
-        ListenState::Idle => "idle",
-        ListenState::Active => "active",
-        ListenState::Paused => "paused",
-    }
-}
-
 fn model(health: &ModelHealth) -> String {
     match health {
-        ModelHealth::Stopped => "stopped".to_owned(),
-        ModelHealth::Downloading { .. } => "downloading".to_owned(),
-        ModelHealth::Starting => "starting".to_owned(),
-        ModelHealth::Ready => "ready".to_owned(),
+        ModelHealth::Stopped
+        | ModelHealth::Downloading { .. }
+        | ModelHealth::Starting
+        | ModelHealth::Ready => health.kind().to_owned(),
         ModelHealth::Degraded { reason } => format!("degraded: {reason}"),
         ModelHealth::Down { reason } => format!("down: {reason}"),
     }
@@ -262,6 +254,23 @@ mod tests {
         assert_eq!(
             printable("a\u{1b}]52;c;x\u{7}\r\n\tb\u{9b}"),
             "a]52;c;x\n\tb"
+        );
+    }
+
+    #[test]
+    fn a_model_health_keeps_its_kind_and_its_reason() {
+        assert_eq!(model(&ModelHealth::Ready), "ready");
+        assert_eq!(
+            model(&ModelHealth::Degraded {
+                reason: "slow".to_owned(),
+            }),
+            "degraded: slow"
+        );
+        assert_eq!(
+            model(&ModelHealth::Down {
+                reason: "crash".to_owned(),
+            }),
+            "down: crash"
         );
     }
 }
