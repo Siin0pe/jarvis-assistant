@@ -32,9 +32,9 @@ impl Inner {
         // where it happened. A `degraded` reason comes from the health check
         // and holds no output of llama-server.
         if let ModelHealth::Degraded { reason } = &health {
-            tracing::info!(state = kind(&health), %reason, "model server state");
+            tracing::info!(state = health.kind(), %reason, "model server state");
         } else {
-            tracing::info!(state = kind(&health), "model server state");
+            tracing::info!(state = health.kind(), "model server state");
         }
         self.health.send_replace(health);
     }
@@ -43,17 +43,5 @@ impl Inner {
     pub(super) fn ready(&self, endpoint: ModelEndpoint) {
         *self.endpoint.lock() = Some(endpoint);
         self.publish(ModelHealth::Ready);
-    }
-}
-
-/// The state's name, as serialized, without its fields.
-fn kind(health: &ModelHealth) -> &'static str {
-    match health {
-        ModelHealth::Stopped => "stopped",
-        ModelHealth::Downloading { .. } => "downloading",
-        ModelHealth::Starting => "starting",
-        ModelHealth::Ready => "ready",
-        ModelHealth::Degraded { .. } => "degraded",
-        ModelHealth::Down { .. } => "down",
     }
 }
