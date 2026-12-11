@@ -170,30 +170,43 @@ pub(crate) async fn schedule(
             // start; nothing useful is left to do here.
             Err(_broken) => return,
         };
+        // At least once: a reminder is shown, then marked rung, so neither a
+        // failed save nor a client gone halfway loses one. A crash between
+        // the notice and the save rings it again at the next start, the
+        // lesser harm for a reminder.
         let mut rung = Vec::new();
-        {
-            let mut state = reminders.state.lock().await;
-            for reminder in due {
-                if state.mark_rung(&reminder, now).is_err() {
-                    return;
-                }
-                rung.push(reminder);
+        let mut client_gone = false;
+        for reminder in due {
+            let notice = notice(&reminder);
+            if notices
+                .send(PluginNoticeMessage::Show(notice))
+                .await
+                .is_err()
+            {
+                // The client is gone: the reminders not shown stay due.
+                client_gone = true;
+                break;
             }
+            rung.push(reminder);
         }
         if !rung.is_empty() {
-            // Persist before notifying: receiving a notice means the rung
-            // state is already safe across a restart.
+            {
+                let mut state = reminders.state.lock().await;
+                for reminder in &rung {
+                    if state.mark_rung(reminder, now).is_err() {
+                        return;
+                    }
+                }
+            }
+            // A failed save keeps the state in memory, and the next save
+            // writes it: no reminder rings twice in this run, and none is
+            // lost.
             if reminders.save().await.is_err() {
                 continue;
             }
-            for reminder in rung {
-                let notice = notice(&reminder);
-                match notices.send(PluginNoticeMessage::Show(notice)).await {
-                    Ok(()) => {}
-                    // The client is gone.
-                    Err(_closed) => return,
-                }
-            }
+        }
+        if client_gone {
+            return;
         }
         let next = {
             let state = reminders.state.lock().await;

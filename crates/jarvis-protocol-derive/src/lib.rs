@@ -34,6 +34,8 @@
 //! assert_eq!(serde_json::to_value(Kind::Preference).unwrap(), "pref");
 //! ```
 
+#![forbid(unsafe_code)]
+
 use proc_macro::TokenStream;
 use proc_macro2::Span;
 use quote::quote;
