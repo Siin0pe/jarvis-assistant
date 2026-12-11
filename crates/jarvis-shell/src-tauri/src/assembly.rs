@@ -209,6 +209,9 @@ impl Jarvis {
             settings.language,
         )
         .with_context(|| format!("model profile: {}", config_file.display()))?;
+        // The model file the user brings is read by the models' adapter,
+        // never by the core (JAR-312).
+        profiles.model_files(Arc::new(jarvis_models::DiskModelFiles));
         // A first start seeds the catalogue: its active profile is not a
         // choice, and the journey's `profile.select` records one (JAR-261).
         if !profile_chosen {

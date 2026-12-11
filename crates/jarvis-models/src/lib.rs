@@ -40,6 +40,7 @@
 //! ```
 
 #![forbid(unsafe_code)]
+pub mod brought;
 pub mod catalogue;
 pub mod digest;
 #[cfg(feature = "download")]
@@ -58,6 +59,7 @@ pub mod store;
 mod unpack;
 pub mod voice;
 
+pub use brought::DiskModelFiles;
 pub use digest::{BadDigest, Sha256Digest};
 #[cfg(feature = "download")]
 pub use download::http_error::HttpError;

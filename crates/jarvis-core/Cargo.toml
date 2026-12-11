@@ -16,7 +16,6 @@ arc-swap.workspace = true
 globset.workspace = true
 scopeguard.workspace = true
 caseless.workspace = true
-soft-canonicalize = { workspace = true, features = ["dunce"] }
 unicode-normalization.workspace = true
 jiff.workspace = true
 parking_lot.workspace = true
@@ -30,6 +29,8 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+# The tests' reader of a brought model file resolves paths as the adapter does.
+soft-canonicalize = { workspace = true, features = ["dunce"] }
 jarvis-protocol = { workspace = true, features = ["mock"] }
 proptest.workspace = true
 tempfile.workspace = true
