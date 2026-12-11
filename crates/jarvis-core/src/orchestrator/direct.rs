@@ -266,6 +266,15 @@ fn card_decision(command: DirectCommand) -> Option<UserDecision> {
     match command {
         DirectCommand::Yes => Some(UserDecision::AllowOnce),
         DirectCommand::No => Some(UserDecision::Deny),
-        _ => None,
+        DirectCommand::Interrupt
+        | DirectCommand::CloseFollowUp
+        | DirectCommand::Pause
+        | DirectCommand::EndSession
+        | DirectCommand::Repeat
+        | DirectCommand::Shorter
+        | DirectCommand::NewConversation
+        | DirectCommand::MuteVoice
+        | DirectCommand::UnmuteVoice
+        | DirectCommand::Relaunch => None,
     }
 }
