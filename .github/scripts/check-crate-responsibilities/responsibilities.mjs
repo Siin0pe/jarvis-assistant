@@ -196,12 +196,6 @@ export const RESPONSIBILITIES = [
   },
   {
     pkg: "jarvis-voice",
-    crate: "libloading",
-    module: "jarvis_voice::wake::runtime",
-    reason: "JAR-178: the ONNX Runtime library loaded from its path",
-  },
-  {
-    pkg: "jarvis-voice",
     crate: "pocket_tts",
     module: "jarvis_voice::tts::engine::pocket",
     reason: "ADR-0042: Kyutai's Pocket TTS through the vendored model code",
@@ -218,6 +212,13 @@ export const RESPONSIBILITIES = [
     module: "jarvis_voice::priority::system",
     platforms: ["linux"],
     reason: "ADR-0035: the voice threads' nice value and `RLIMIT_NICE` on Linux",
+  },
+  {
+    pkg: "jarvis-voice",
+    crate: "thread_priority",
+    module: "jarvis_voice::priority::system",
+    platforms: ["windows"],
+    reason: "ADR-0035: the voice threads' priority on Windows, without unsafe of our own (JAR-311)",
   },
   {
     pkg: "jarvis-voice",

@@ -28,6 +28,7 @@
 //! # Ok::<(), serde_json::Error>(())
 //! ```
 
+#![forbid(unsafe_code)]
 pub mod autostart;
 pub mod chat;
 pub mod command;

@@ -1,23 +1,24 @@
-//! Windows: the calling thread's priority relative to its process's class.
+//! Windows: the calling thread's priority relative to its process's class,
+//! through `thread-priority` (`SetThreadPriority` and `GetThreadPriority`
+//! on the calling thread's pseudo handle), so no `unsafe` of our own
+//! (JAR-311).
 
 use std::io;
 
-use windows_sys::Win32::System::Threading::{
-    GetCurrentThread, GetThreadPriority, SetThreadPriority, THREAD_PRIORITY_ABOVE_NORMAL,
+use thread_priority::{
+    Error, ThreadPriority, WinAPIThreadPriority, get_current_thread_priority,
+    set_current_thread_priority,
 };
-use windows_sys::Win32::System::WindowsProgramming::THREAD_PRIORITY_ERROR_RETURN;
 
 use super::level::{Priority, Raised};
 
+/// The priority the voice threads ask for (ADR-0035).
+const VOICE: WinAPIThreadPriority = WinAPIThreadPriority::AboveNormal;
+
 pub(super) fn raise_current() -> io::Result<Raised> {
     let before = thread_priority()?;
-    if before < THREAD_PRIORITY_ABOVE_NORMAL {
-        // SAFETY: `GetCurrentThread` is a pseudo handle to the calling
-        // thread, valid for the call and never closed.
-        let done = unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL) };
-        if done == 0 {
-            return Err(io::Error::last_os_error());
-        }
+    if before < VOICE as i32 {
+        set_current_thread_priority(ThreadPriority::Os(VOICE.into())).map_err(os_error)?;
     }
     Ok(Raised {
         before: Priority::Relative(before),
@@ -29,12 +30,18 @@ pub(super) fn current() -> io::Result<Priority> {
     thread_priority().map(Priority::Relative)
 }
 
+/// The calling thread's priority, as Win32 numbers it (`2` is highest, `1`
+/// above normal, `0` normal).
 fn thread_priority() -> io::Result<i32> {
-    // SAFETY: as above, the calling thread's pseudo handle.
-    let priority = unsafe { GetThreadPriority(GetCurrentThread()) };
-    if i64::from(priority) == i64::from(THREAD_PRIORITY_ERROR_RETURN) {
-        Err(io::Error::last_os_error())
-    } else {
-        Ok(priority)
+    let priority = get_current_thread_priority().map_err(os_error)?;
+    let named = WinAPIThreadPriority::try_from(priority).map_err(os_error)?;
+    Ok(named as i32)
+}
+
+/// The crate's error as the system's: a Win32 code stays one.
+fn os_error(error: Error) -> io::Error {
+    match error {
+        Error::OS(code) => io::Error::from_raw_os_error(code),
+        other => io::Error::other(other),
     }
 }

@@ -76,8 +76,8 @@ fn an_old_onnx_runtime_is_refused_when_the_wake_word_loads_it() {
         panic!("{error}");
     };
     assert_eq!(path, library);
-    assert_eq!(
-        reason,
-        "version 1.17.1 found, but 1.31 or later is required"
-    );
+    // `ort` writes the refusal (JAR-311): it names the version found and the
+    // one required, never a panic.
+    assert!(reason.contains("'1.17.1'"), "{reason}");
+    assert!(reason.contains("'1.31.x'"), "{reason}");
 }

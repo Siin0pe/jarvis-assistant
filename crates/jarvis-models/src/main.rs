@@ -12,6 +12,7 @@
 //! goes on after a model fails and exits with an error if any did. Without
 //! `--manifest`, it reads the manifest built into the binary.
 
+#![forbid(unsafe_code)]
 use std::io::Write as _;
 use std::path::PathBuf;
 use std::process::ExitCode;

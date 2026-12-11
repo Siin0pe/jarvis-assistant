@@ -7,22 +7,20 @@
 //! when it is set, then the folder of the executable, then the application's
 //! resources folder (JAR-178). It is always an absolute path: Windows would
 //! otherwise search `C:\Windows\System32\onnxruntime.dll`, the ONNX Runtime
-//! 1.17 of Windows ML, too old for the models (JAR-178). The version read
-//! from the library must be [`REQUIRED_VERSION`] or later.
+//! 1.17 of Windows ML, too old for the models (JAR-178). The library must
+//! be 1.31 or later: Windows ML's 1.17 fails the melspectrogram with
+//! « `graph_optimization_level` is not valid », and the app bundles 1.31.0; `ort` reads its version itself and
+//! refuses an older one with both versions named, since its `api-31`
+//! feature asks for API 31 (`load_dynamic::init`, rc.15), so no `unsafe`
+//! call of our own reads it (JAR-311).
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use libloading::Library;
 use ort::environment::Environment;
 
 use super::ports::WakeError;
-
-/// The ONNX Runtime release the wake word's models need (JAR-178): Windows
-/// ML's 1.17 fails the melspectrogram with « `graph_optimization_level` is
-/// not valid », and the app bundles 1.31.0, Microsoft's release.
-pub(super) const REQUIRED_VERSION: (u32, u32) = (1, 31);
 
 /// The file name of ONNX Runtime's shared library on this system
 /// (`libonnxruntime.so`, `libonnxruntime.dylib`, `onnxruntime.dll`), as `ort`
@@ -93,77 +91,6 @@ pub(super) fn library_path(
     ))
 }
 
-/// Whether `version`, ONNX Runtime's own string (`1.17.1`, `1.31.0`), is
-/// [`REQUIRED_VERSION`] or later. A string that does not start with
-/// `<major>.<minor>` is refused: an unknown version is never accepted.
-pub(super) fn version_supported(version: &str) -> bool {
-    let mut parts = version.trim().split('.');
-    let parsed = parts
-        .next()
-        .zip(parts.next())
-        .and_then(|(major, minor)| Some((major.parse::<u32>().ok()?, minor.parse::<u32>().ok()?)));
-    parsed.is_some_and(|found| found >= REQUIRED_VERSION)
-}
-
-/// The message of a refused version, naming what was found and what is
-/// required.
-fn too_old(version: &str) -> String {
-    format!(
-        "version {version} found, but {}.{} or later is required",
-        REQUIRED_VERSION.0, REQUIRED_VERSION.1
-    )
-}
-
-/// Checks the version ONNX Runtime reported for the library at `path`,
-/// before `ort` builds an environment on it.
-///
-/// # Errors
-///
-/// The library's path and the version it reported, when it is older than
-/// [`REQUIRED_VERSION`].
-fn check_version(version: &str, path: &Path) -> Result<(), (PathBuf, String)> {
-    if version_supported(version) {
-        Ok(())
-    } else {
-        Err((path.to_path_buf(), too_old(version)))
-    }
-}
-
-/// The version ONNX Runtime reports for the library at `path`, read before
-/// `ort` loads it: an older one must be refused with its version named, not
-/// panic later from a session.
-#[expect(
-    unsafe_code,
-    reason = "ONNX Runtime exposes its version only through the C API's `OrtGetApiBase` (JAR-178)"
-)]
-fn runtime_version(path: &Path) -> Result<String, String> {
-    use std::ffi::CStr;
-    use std::ptr::NonNull;
-
-    // SAFETY: `path` is absolute and chosen by `library_path`; the handle is
-    // used only to read a string, and dropped before `ort` loads its own.
-    let library = unsafe { Library::new(path) }
-        .map_err(|error| format!("cannot load the library: {error}"))?;
-    // SAFETY: the symbol is looked up by name; a library without it fails
-    // here, before any call through it.
-    let get_base = unsafe {
-        library.get::<unsafe extern "system" fn() -> *const ort::sys::OrtApiBase>(b"OrtGetApiBase")
-    }
-    .map_err(|error| format!("not ONNX Runtime: {error}"))?;
-    // SAFETY: `OrtGetApiBase` returns ONNX Runtime's `OrtApiBase` table.
-    let base = NonNull::new(unsafe { get_base() }.cast_mut())
-        .ok_or_else(|| "OrtGetApiBase returned a null pointer".to_owned())?;
-    // SAFETY: the table belongs to the library, held until this function
-    // returns, and the string it points to is NUL terminated.
-    let text = NonNull::new(unsafe { (base.as_ref().GetVersionString)() }.cast_mut())
-        .ok_or_else(|| "ONNX Runtime gave no version string".to_owned())?;
-    // SAFETY: as above; the library is still loaded while it is read.
-    let version = unsafe { CStr::from_ptr(text.as_ptr()) }
-        .to_str()
-        .map_err(|error| format!("ONNX Runtime's version is not UTF-8: {error}"))?;
-    Ok(version.to_owned())
-}
-
 /// Loads ONNX Runtime and builds its environment, once for the whole
 /// process, before the first session: without it `ort` would load the
 /// library itself on first use and panic when it is missing.
@@ -174,7 +101,7 @@ fn runtime_version(path: &Path) -> Result<String, String> {
 /// # Errors
 ///
 /// [`WakeError::Runtime`] when the library is missing or older than
-/// [`REQUIRED_VERSION`], or its environment cannot be built; the same error
+/// 1.31, or its environment cannot be built; the same error
 /// at every later call.
 pub(super) fn environment(runtime_dir: Option<&Path>) -> Result<Environment, WakeError> {
     static LOADED: OnceLock<Result<Environment, (PathBuf, String)>> = OnceLock::new();
@@ -187,11 +114,6 @@ pub(super) fn environment(runtime_dir: Option<&Path>) -> Result<Environment, Wak
                 Ok(path) => path,
                 Err(failed) => return Err(failed),
             };
-            let version = match runtime_version(&path) {
-                Ok(version) => version,
-                Err(reason) => return Err((path, reason)),
-            };
-            check_version(&version, &path)?;
             let built = ort::init_from(&path)
                 .map_err(|error| error.to_string())
                 .and_then(|builder| builder.build().map_err(|error| error.to_string()));
@@ -199,7 +121,6 @@ pub(super) fn environment(runtime_dir: Option<&Path>) -> Result<Environment, Wak
                 Ok(environment) => {
                     tracing::info!(
                         library = %path.display(),
-                        version = %version,
                         "ONNX Runtime loaded for the wake word"
                     );
                     Ok(environment)
@@ -293,17 +214,11 @@ mod tests {
     }
 
     #[test]
-    fn an_onnx_runtime_older_than_1_31_is_refused() {
-        let path = PathBuf::from("/opt/ort/libonnxruntime.so");
-        let (failed, message) = check_version("1.17.1", &path).unwrap_err();
-        assert_eq!(failed, path);
-        assert!(message.contains("1.17.1"), "{message}");
-        assert!(message.contains("1.31"), "{message}");
-        assert!(check_version("1.30.9", &path).is_err());
-        assert!(check_version("nonsense", &path).is_err());
-        for accepted in ["1.31", "1.31.0", "1.31.2", "1.32.0", "2.0.0"] {
-            assert!(check_version(accepted, &path).is_ok(), "{accepted}");
-        }
+    fn ort_refuses_an_onnx_runtime_older_than_1_31_itself() {
+        // `ort` refuses a library whose minor version is below the API it
+        // asks for (`load_dynamic::init`): `api-31` makes that 1.31, the
+        // release the models need (JAR-178, JAR-311).
+        assert_eq!(ort::MINOR_VERSION, 31);
     }
 
     /// Windows' loader searches `System32` for a bare name, where Windows ML

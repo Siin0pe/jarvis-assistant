@@ -51,10 +51,9 @@ whatlang = "0.18"
 # so it does not clash with the one linked inside sherpa-onnx (ADR-0025). No
 # `api-*` feature: API 17. The library itself must be 1.31 or later, read
 # before it is loaded (`wake/runtime.rs`, JAR-178): the app bundles 1.31.0.
-ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic"] }
-# Reads ONNX Runtime's version from the library about to be loaded (JAR-178).
-# Already compiled for `ort`'s `load-dynamic`, so no new crate.
-libloading = "0.9"
+# `api-31`: ort asks ONNX Runtime for API 31, so it refuses a library older
+# than 1.31 itself, with both versions named (JAR-178, JAR-311).
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "api-31"] }
 # Resampling to 16 kHz. Default features: the synchronous FFT resampler.
 rubato = "5.1"
 # Words of a transcript compared with Jarvis's own, case and accents left
@@ -80,7 +79,10 @@ rustix = { version = "1.1", features = ["process", "thread"] }
 libc.workspace = true
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_System_Threading", "Win32_System_WindowsProgramming"] }
+# The voice threads' priority without `unsafe` of our own (JAR-311): MIT,
+# rust-version 1.85, on the `windows` 0.62 already in the lockfile; its
+# `WinAPIThreadPriority::AboveNormal` is `THREAD_PRIORITY_ABOVE_NORMAL`.
+thread-priority = "3.1"
 
 [dev-dependencies]
 anyhow.workspace = true

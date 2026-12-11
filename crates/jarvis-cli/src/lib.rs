@@ -18,6 +18,7 @@
 //!
 //! The example's `async fn` is never called: connecting is what it shows.
 
+#![forbid(unsafe_code)]
 mod client;
 pub mod commands;
 pub mod transport;

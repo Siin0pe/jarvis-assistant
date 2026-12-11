@@ -30,6 +30,7 @@
 //! # }
 //! ```
 
+#![forbid(unsafe_code)]
 use async_trait::async_trait;
 use jarvis_process::{Child, Pipes, Program};
 use jarvis_protocol::{

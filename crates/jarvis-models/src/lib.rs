@@ -39,6 +39,7 @@
 //! # Ok::<(), jarvis_models::ModelsError>(())
 //! ```
 
+#![forbid(unsafe_code)]
 pub mod catalogue;
 pub mod digest;
 #[cfg(feature = "download")]

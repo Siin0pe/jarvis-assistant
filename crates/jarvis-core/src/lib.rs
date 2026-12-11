@@ -21,6 +21,7 @@
 //! assert_eq!(splitter.flush().as_deref(), Some("Comment"));
 //! ```
 
+#![forbid(unsafe_code)]
 mod agent;
 mod clock;
 mod direct_command;

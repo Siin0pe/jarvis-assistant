@@ -12,6 +12,7 @@
 //! An interactive selector above the screen, and capture on Linux and macOS,
 //! are follow-ups (JAR-25).
 
+#![forbid(unsafe_code)]
 mod capture;
 mod frame;
 mod look;

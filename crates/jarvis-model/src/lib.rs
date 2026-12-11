@@ -23,6 +23,7 @@
 //! # Ok::<(), jarvis_protocol::ModelError>(())
 //! ```
 
+#![forbid(unsafe_code)]
 mod chat;
 mod driver;
 mod health;

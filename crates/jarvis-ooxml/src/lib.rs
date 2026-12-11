@@ -8,6 +8,7 @@
 //! assert_eq!(jarvis_ooxml::MAX_PART_BYTES, 64 * 1024 * 1024);
 //! ```
 
+#![forbid(unsafe_code)]
 pub mod docx;
 mod error;
 #[cfg(any(test, feature = "test-fixtures"))]

@@ -8,6 +8,7 @@
 //! assert_eq!(jarvis_files::READ_MAX_BYTES, 256 * 1024);
 //! ```
 
+#![forbid(unsafe_code)]
 mod change;
 mod error;
 mod look;

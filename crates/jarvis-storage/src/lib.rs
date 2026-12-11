@@ -27,6 +27,7 @@
 //! # Ok::<(), jarvis_storage::StorageError>(())
 //! ```
 
+#![forbid(unsafe_code)]
 pub mod config;
 pub mod config_store;
 mod confined;
