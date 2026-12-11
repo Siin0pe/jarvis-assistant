@@ -255,7 +255,8 @@ fn a_panic_is_logged_then_passed_to_the_previous_hook() {
     assert_eq!(lines[0]["level"], "ERROR");
     assert_eq!(lines[0]["fields"]["panic"], "model profile missing");
     let location = lines[0]["fields"]["location"].as_str().unwrap();
-    assert!(location.contains("logs.rs:"), "{location}");
+    // The panic is raised in this file: the location names it, as `file!()` does.
+    assert!(location.starts_with(&format!("{}:", file!())), "{location}");
     assert!(previous_ran.load(Ordering::SeqCst));
 }
 
