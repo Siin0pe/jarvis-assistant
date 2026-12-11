@@ -4,15 +4,24 @@
 use std::collections::HashSet;
 use std::fs;
 use std::io::Write as _;
-use std::path::Path;
 
 use renamore::rename_exclusive;
 use serde::Deserialize;
 use similar::TextDiff;
-use tempfile::NamedTempFile;
 
 use crate::error::FilesError;
 use crate::path::{READ_MAX_BYTES, absolute, found, free, name, text};
+
+// One module per system (ADR-0014): the rights a new file gets.
+#[cfg(unix)]
+mod unix;
+#[cfg(unix)]
+use self::unix as system;
+
+#[cfg(not(unix))]
+mod other;
+#[cfg(not(unix))]
+use self::other as system;
 
 /// One rename of a batch: two bare names of the same folder.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -48,7 +57,7 @@ pub fn write(path: &str, content: &str) -> Result<String, FilesError> {
         return Err(FilesError::NotAFile(target.to_owned()));
     };
     // A temporary file, synced, then renamed: never a half-written file.
-    let mut file = temporary(folder).map_err(FilesError::io(folder))?;
+    let mut file = system::temporary(folder).map_err(FilesError::io(folder))?;
     file.write_all(content.as_bytes())
         .map_err(FilesError::io(target))?;
     if let Some((_, mode)) = &old {
@@ -73,22 +82,6 @@ pub fn write(path: &str, content: &str) -> Result<String, FilesError> {
         return Ok(format!("{label} is unchanged."));
     }
     Ok(diff)
-}
-
-/// A new file gets the rights any program's new file gets, not the owner-only
-/// ones of a temporary file.
-#[cfg(unix)]
-fn temporary(folder: &Path) -> std::io::Result<NamedTempFile> {
-    use std::os::unix::fs::PermissionsExt as _;
-    // The process's umask still applies.
-    tempfile::Builder::new()
-        .permissions(fs::Permissions::from_mode(0o666))
-        .tempfile_in(folder)
-}
-
-#[cfg(not(unix))]
-fn temporary(folder: &Path) -> std::io::Result<NamedTempFile> {
-    NamedTempFile::new_in(folder)
 }
 
 /// Renames files of one folder. The whole batch is checked first; no file is

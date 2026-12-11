@@ -1,19 +1,20 @@
 //! Why an Office operation was not done.
 
 /// A refused or failed operation, as the model reads it.
+#[expect(
+    dead_code,
+    reason = "`Unavailable` is built by the systems without COM, `NoDocument` and `App` by Windows alone; whichever a system does not build is dead there"
+)]
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum OfficeError {
-    /// No `COM` Office on this system, or no Office at all. Defined where a
-    /// system can refuse an application, never on Windows, which drives it
-    /// through `COM`.
-    #[cfg(not(windows))]
+    /// No `COM` Office on this system, or no Office at all. Built where a
+    /// system can refuse an application.
     #[error("unavailable on this system: {0}")]
     Unavailable(&'static str),
     /// The application is not running: the plugin only drives open documents.
     #[error("{0} is not running")]
     NotRunning(&'static str),
     /// No open document matches the name or the path the model gave.
-    #[cfg(windows)]
     #[error("no open Office document matches {0}")]
     NoDocument(String),
     /// No slide has the number the model gave.
@@ -60,7 +61,6 @@ pub(crate) enum OfficeError {
     #[error("the call was cancelled")]
     Cancelled,
     /// An Office application's own refusal, already read as text.
-    #[cfg(windows)]
     #[error("{app}: {message}")]
     App {
         /// The application that refused, for example `Word`.
