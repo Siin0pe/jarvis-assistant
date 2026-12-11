@@ -1,4 +1,4 @@
-//! The mock model server: its behavior is set by the test.
+//! The mock model server: its behaviour is set by the test.
 
 use async_trait::async_trait;
 use parking_lot::Mutex;
@@ -8,7 +8,7 @@ use crate::ids::ModelProfileId;
 use crate::model::{ModelHealth, ModelProfile};
 use crate::traits::{ModelEndpoint, ModelError, ModelServer};
 
-/// A model server whose behavior is set by the test.
+/// A model server whose behaviour is set by the test.
 ///
 /// Once started, its endpoint is the profile's `baseUrl`, without a key.
 #[derive(Debug)]

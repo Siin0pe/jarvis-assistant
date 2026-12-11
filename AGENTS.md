@@ -57,7 +57,7 @@ Go through it for the change and for the code it touches, before you push. A rev
 - **Ports and adapters**: `jarvis-core` holds use cases and depends on `jarvis-protocol` only; a need of the core is a trait in the protocol, implemented by an adapter crate (`jarvis-model`, `jarvis-storage`, `jarvis-voice`) and wired in the shell (`Jarvis::assemble`). Code for one system sits in a module per system.
 - **DDD**: names come from the specification's language; a module is named after its domain role, never after a type; a rule lives with the data it protects (a type that cannot hold an invalid value, not callers that check it); one part reaches another only through a port, a command or an event.
 - **Numbers**: from the table below or the specification; a missing one is asked for, with a published default as the proposal and its source.
-- **Researched**: when unsure of a behavior, a default or a practice, search the web and the crate's source, and cite it (ADR, rule, doc comment). Never from memory.
+- **Researched**: when unsure of a behaviour, a default or a practice, search the web and the crate's source, and cite it (ADR, rule, doc comment). Never from memory.
 - **Proven**: every fix has a test, named, that a mutation of the fix makes fail, run on the system where the bug was (WSL for Linux), and the whole local CI passes ([Commands](#commands)).
 - **Recorded**: `docs/architecture.md`, the ADRs and this file change in the same pull request; a lesson becomes a rule below.
 
@@ -70,7 +70,7 @@ Each rule below was violated by generated code once. Check your change against a
 - fix a bug or a mistake, yours or someone else's;
 - are corrected by a review or by the human;
 - drop an approach that did not work;
-- hit behavior that surprised you: a crate default, a lint that differs between versions, a compiler error with a non-obvious fix.
+- hit behaviour that surprised you: a crate default, a lint that differs between versions, a compiler error with a non-obvious fix.
 
 The line says what to do, then what went wrong. A longer before/after goes in [docs/code-examples.md](docs/code-examples.md). Skip it when a tool already catches the mistake (compiler, clippy, CI), and merge it into an existing rule when one covers it.
 
@@ -80,7 +80,7 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 - **Use the spec's numbers, never your own.** If you write a timeout, a budget or a latency in code or docs, it must match the table below. If a value is missing there, ask.
 - **"Always allow" covers one precise argument value**, never a whole tool that asks for confirmation ([ADR-0010](docs/decisions/ADR-0010-announce-steps-and-validation-levels.md)). A path in a protected folder is asked every time, in every mode, for that access only (no « always »); Jarvis's data folder and the folders the user forbids are refused with no question; for a tool that is not read-only, a folder that holds one of these is judged as it is ([ADR-0054](docs/decisions/ADR-0054-parents-of-guarded-folders.md): deleting the home folder took `.ssh` along with no question, JAR-198); a system command is never allowed for good ([ADR-0028](docs/decisions/ADR-0028-protected-folders-asked.md)).
 - **Never edit an accepted ADR.** A changed decision gets a new ADR that supersedes the old one, and the old one's status says what is superseded.
-- **No fake data or invented API behavior.** Verify crate features and versions on docs.rs or the crate's README before using them. Check a crate's defaults in its source before adding a setting or reporting one as missing (rusqlite already sets a 5 s busy timeout). Before stating how the repository is configured, check every source: `main` is protected by a ruleset **and** by branch protection.
+- **No fake data or invented API behaviour.** Verify crate features and versions on docs.rs or the crate's README before using them. Check a crate's defaults in its source before adding a setting or reporting one as missing (rusqlite already sets a 5 s busy timeout). Before stating how the repository is configured, check every source: `main` is protected by a ruleset **and** by branch protection.
 - **A write that must survive a crash** goes to a temporary file with a unique name (`tempfile::NamedTempFile`), then `sync_all()`, then `persist`. Without `sync_all()`, a power loss can leave an empty file; with a fixed temporary name, two saves at once lost a file. Windows still refuses two renames over the same file at once: the file's owner serializes its saves ([example](docs/code-examples.md#files-on-disk)).
 - **Record one key of a file the user edits, never the whole parsed struct**: `profile.select` and `voice.output` rewrote `config.toml` from `Config`, dropping the user's comments and writing every default the file left out, so a later default would never reach it (found in review, JAR-102). `ConfigStore` edits the key with `toml_edit` after checking the whole file still parses ([ADR-0026](docs/decisions/ADR-0026-voice-output-kept-in-config.md)). `toml_edit`'s `insert` also replaces the item whole, its decor included, so a comment written above the key went with it, and replacing `rules`, `protectedFolders` or `forbiddenFolders` whole dropped the comments inside each rule and list: a value is edited in place, and a list's elements are kept one by one (JAR-245).
 - **Search the ADRs for a value before changing it**: `voice_output: false` in the composition root was ADR-0022's decision, and reading the setting instead made every sentence log a `NoVoice` warning (found in review); a new ADR superseded it.
@@ -380,9 +380,9 @@ The line says what to do, then what went wrong. A longer before/after goes in [d
 - No `unwrap()` / `expect()` outside tests; every exception is an `#[expect(…, reason = "...")]` (clippy `allow_attributes` and `allow_attributes_without_reason`), never a comment; every public item is documented.
 - Errors: `thiserror` in libraries, `anyhow` in binaries; logging with `tracing`.
 - Dependencies: stable releases only ([ADR-0008](docs/decisions/ADR-0008-dependency-version-policy.md)). Tauri: the `tauri` crate, `@tauri-apps/api` and `@tauri-apps/cli` share the same major.minor; an `@tauri-apps/plugin-*` package matches its `tauri-plugin-*` crate exactly; `tauri-build` is left to Cargo ([ADR-0011](docs/decisions/ADR-0011-tauri-version-alignment.md)). CI checks it.
-- All repository content (code, comments, docs, commit messages) is in English.
+- All repository content (code, comments, docs, commit messages) is in English. English prose and comments use British spelling (`behaviour`, `e-mail`); an identifier, a serialized name or a file name keeps the spelling the language or API that defines it gives (`scroll-behavior`, `ScrollToOptions.behavior`), and the French HUD its own (`e-mails`).
 - Logs and events of a turn carry its `turn_id` (ENF-10); never log secrets, tokens, or file and mail contents.
-- Every new behavior and every bug fix gets a test that fails without the change.
+- Every new behaviour and every bug fix gets a test that fails without the change.
 - Storage goes through `crates/jarvis-storage`: no SQL elsewhere, secrets only in the system credential store (`Secrets::system()`), and a released database migration is never edited, a new one is appended ([ADR-0012](docs/decisions/ADR-0012-local-storage.md)).
 
 Worked examples of each rule (errors, docs, ts-rs types, untrusted input, logs, tests, Tauri, Svelte): [docs/code-examples.md](docs/code-examples.md). Read the matching section before writing that kind of code.
