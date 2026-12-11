@@ -136,7 +136,7 @@ async fn reminders_missed_while_off_ring_together_at_the_start_and_are_saved() {
 
     // The notices are sent only after the rung state has been saved.
     let loaded = Store::load(folder.path()).expect("loaded");
-    assert!(loaded.due(now).expect("due").is_empty());
+    assert_eq!(loaded.due(now).expect("due"), Vec::<Due>::new());
     stop.cancel();
     task.await.expect("the scheduler ends");
 }
