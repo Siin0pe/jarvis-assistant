@@ -19,6 +19,7 @@
 //! assert_eq!(jarvis_reminders::MAX_TEXT_CHARS, 250);
 //! ```
 
+#![forbid(unsafe_code)]
 mod error;
 mod model;
 mod names;

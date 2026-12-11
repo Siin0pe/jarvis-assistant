@@ -17,6 +17,7 @@
 //! assert_eq!(jarvis_study::MAX_QUESTIONS, 10);
 //! ```
 
+#![forbid(unsafe_code)]
 mod course;
 mod error;
 mod exercises;

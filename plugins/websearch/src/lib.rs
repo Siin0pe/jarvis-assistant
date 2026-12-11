@@ -26,6 +26,7 @@
 //!
 //! [ADR-0030]: ../../../docs/decisions/ADR-0030-untrusted-sources-on-the-card.md
 
+#![forbid(unsafe_code)]
 mod client;
 mod config;
 mod error;

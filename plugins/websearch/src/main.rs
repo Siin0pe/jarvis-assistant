@@ -5,6 +5,7 @@
 //! another HTML endpoint; the tests use it for their local fake server, and
 //! the application passes no argument.
 
+#![forbid(unsafe_code)]
 use std::process::ExitCode;
 
 use jarvis_websearch::{Config, WebSearch, WebSearchServer};

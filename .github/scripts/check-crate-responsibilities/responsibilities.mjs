@@ -221,6 +221,13 @@ export const RESPONSIBILITIES = [
   },
   {
     pkg: "jarvis-voice",
+    crate: "thread_priority",
+    module: "jarvis_voice::priority::system",
+    platforms: ["windows"],
+    reason: "ADR-0035: the voice threads' priority on Windows, without unsafe of our own (JAR-311)",
+  },
+  {
+    pkg: "jarvis-voice",
     crate: "dbus",
     module: "jarvis_voice::priority::system",
     platforms: ["linux"],

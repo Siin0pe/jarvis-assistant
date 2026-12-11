@@ -32,10 +32,6 @@ mod system;
 mod system;
 #[cfg(windows)]
 #[path = "priority/windows.rs"]
-#[expect(
-    unsafe_code,
-    reason = "two Win32 calls on the calling thread's pseudo handle (ADR-0035)"
-)]
 mod system;
 
 /// Why a thread's priority could not be read or changed.

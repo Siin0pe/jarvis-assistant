@@ -18,6 +18,7 @@
 //! Measure one thing at a time, with no compilation running: the report
 //! gives the background load, but cannot tell a build from a bench.
 
+#![forbid(unsafe_code)]
 use clap::{Parser, Subcommand};
 
 mod stt_command;

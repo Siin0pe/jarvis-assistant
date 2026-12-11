@@ -61,6 +61,7 @@
 //! # Ok::<(), jarvis_bench::replay::ReplayError>(())
 //! ```
 
+#![forbid(unsafe_code)]
 pub mod chain;
 pub mod corpus;
 pub mod echo;

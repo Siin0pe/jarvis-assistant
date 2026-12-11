@@ -1,5 +1,6 @@
 //! `jarvis-reminders`, the reminders plugin's MCP server on stdio (JAR-38).
 
+#![forbid(unsafe_code)]
 use std::path::PathBuf;
 use std::process::ExitCode;
 
