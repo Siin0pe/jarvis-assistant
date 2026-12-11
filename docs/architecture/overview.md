@@ -46,6 +46,7 @@ Design principles (spec §5):
 | Crate | Kind | Role | Status |
 |---|---|---|---|
 | `jarvis-protocol` | lib | Shared types, events and traits (`Engine`, `VoiceLink`, `ModelServer`, `ChatModel`, `McpLauncher`) and mocks. Source of the TypeScript bindings | Built (JAR-2). Mocks behind the `mock` feature |
+| `jarvis-protocol-derive` | proc-macro | `#[derive(WireName)]`: an enum's variant names as serde writes them, read from its `#[serde]` attributes, so a name lives in one place (`Command::name`, `ModelHealth::kind`, `MemoryKind::as_str`…) | Built (JAR-312) |
 | `jarvis-core` | lib | Orchestrator, session manager, event bus, agent loop, sentence splitter, tool registry, permission gate, plugin host, model profiles, memory | Orchestrator and event bus (JAR-47), agent loop (JAR-46), sentence splitter (JAR-45), `ProfileManager` (JAR-43), permission gate (JAR-8), `SessionManager` (JAR-9), `ListenController` with its timers (JAR-106, JAR-107) and the long-term `Memory` (JAR-10) built. Content: JAR-7 |
 | `jarvis-storage` | lib | Data folder, `config.toml` and `permissions.toml`, SQLite database of sessions, turns and memory, secrets in the system credential store, the application's logs | Built (JAR-4; Linux and macOS stores by JAR-39; logs by JAR-60; `HistoryStore`, the sessions' port adapter, by JAR-9; `MemoryBank`, the memory's, with its word search, by JAR-10) |
 | `jarvis-model` | lib | `LlamaServerManager`: starts (with `jarvis-process`), watches and restarts the local llama-server ([ADR-0013](../decisions/ADR-0013-model-server-supervision.md)). `LlamaClient`: streamed chat requests to it; `LocalModel`: both behind the `ChatModel` trait | Built (JAR-5, JAR-44) |
@@ -81,7 +82,8 @@ four edges are marked in the script as adapter to adapter (`jarvis-model` → `j
 
 | Crate | Depends on (workspace crates) |
 |---|---|
-| `jarvis-protocol` | none: the contract, a leaf |
+| `jarvis-protocol` | `jarvis-protocol-derive` only, its compile-time derive: the contract stays a leaf at run time |
+| `jarvis-protocol-derive` | none |
 | `jarvis-core` | `jarvis-protocol` only |
 | `jarvis-storage` | `jarvis-protocol` |
 | `jarvis-process` | `jarvis-protocol` |
