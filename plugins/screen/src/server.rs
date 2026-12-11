@@ -1,5 +1,7 @@
 //! The MCP server the plugin host starts: one tool, `screen.look`.
 
+use jarvis_protocol_derive::WireName;
+use serde::Deserialize;
 use std::sync::Arc;
 
 use rmcp::ServerHandler;
@@ -12,6 +14,15 @@ use tokio_util::sync::CancellationToken;
 
 use crate::capture::Capturer;
 use crate::look;
+
+/// The plugin's tools: one, its name written once, read by the list the
+/// model sees and by the dispatch (JAR-312).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, WireName)]
+#[wire_name(get = "name", from = "from_name")]
+enum ScreenTool {
+    #[serde(rename = "screen.look")]
+    Look,
+}
 
 /// The screen plugin's MCP server.
 pub(crate) struct Screen {
@@ -31,7 +42,7 @@ impl Screen {
     /// The one tool the model may call.
     fn tools() -> Vec<Tool> {
         vec![Tool::new(
-            "screen.look",
+            ScreenTool::Look.name(),
             "Looks at a zone of the primary screen and returns its image to the model. \
              Omit x, y, width and height to look at the whole primary screen.",
             look::schema(),
@@ -45,8 +56,14 @@ impl Screen {
         request: CallToolRequestParams,
         cancel: CancellationToken,
     ) -> Result<CallToolResponse, ErrorData> {
-        match request.name.as_ref() {
-            "screen.look" => {
+        let Some(tool) = ScreenTool::from_name(request.name.as_ref()) else {
+            return Err(ErrorData::invalid_params(
+                format!("unknown tool {}", request.name),
+                None,
+            ));
+        };
+        match tool {
+            ScreenTool::Look => {
                 if cancel.is_cancelled() {
                     return Err(cancelled());
                 }
@@ -73,10 +90,6 @@ impl Screen {
                     }
                 }
             }
-            other => Err(ErrorData::invalid_params(
-                format!("unknown tool {other}"),
-                None,
-            )),
         }
     }
 }

@@ -74,19 +74,19 @@ impl WritingServer {
         request: CallToolRequestParams,
         cancel: CancellationToken,
     ) -> Result<CallToolResponse, ErrorData> {
-        let job = match request.name.as_ref() {
-            "writing.get_selection" => {
+        let Some(tool) = tools::WritingTool::from_name(request.name.as_ref()) else {
+            return Err(ErrorData::invalid_params(
+                format!("unknown tool {}", request.name),
+                None,
+            ));
+        };
+        let job = match tool {
+            tools::WritingTool::GetSelection => {
                 parse_json_object::<EmptyArgs>(request.arguments.unwrap_or_default())?;
                 Work::Get
             }
-            "writing.replace_selection" => {
+            tools::WritingTool::ReplaceSelection => {
                 Work::Replace(parse_json_object(request.arguments.unwrap_or_default())?)
-            }
-            other => {
-                return Err(ErrorData::invalid_params(
-                    format!("unknown tool {other}"),
-                    None,
-                ));
             }
         };
         if cancel.is_cancelled() {

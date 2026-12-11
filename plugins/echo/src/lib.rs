@@ -25,6 +25,8 @@
 //! ```
 
 #![forbid(unsafe_code)]
+use jarvis_protocol_derive::WireName;
+use serde::Deserialize;
 use std::process::ExitCode;
 
 use jarvis_protocol::{MCP_META_TURN_ID, NoticeLevel, PLUGIN_NOTICE_METHOD, PluginNotice};
@@ -36,6 +38,23 @@ use rmcp::model::{
 use rmcp::service::{RequestContext, RoleServer};
 use rmcp::{ServerHandler, ServiceExt};
 use serde_json::Value;
+
+/// The test tools' names, each written once: read by the list and the
+/// dispatch (JAR-312).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, WireName)]
+#[wire_name(get = "name", from = "from_name")]
+enum EchoTool {
+    #[serde(rename = "echo.say")]
+    Say,
+    #[serde(rename = "echo.turn")]
+    Turn,
+    #[serde(rename = "echo.wait")]
+    Wait,
+    #[serde(rename = "echo.notify")]
+    Notify,
+    #[serde(rename = "echo.crash")]
+    Crash,
+}
 
 /// The exit code of `echo.crash`.
 const CRASH_CODE: i32 = 3;
@@ -53,19 +72,27 @@ impl Echo {
         });
         let no_argument = rmcp::object!({ "type": "object" });
         [
-            ("echo.say", "Answers the text it gets.", &text_argument),
-            ("echo.turn", "Answers the turn id it gets.", &no_argument),
             (
-                "echo.wait",
+                EchoTool::Say.name(),
+                "Answers the text it gets.",
+                &text_argument,
+            ),
+            (
+                EchoTool::Turn.name(),
+                "Answers the turn id it gets.",
+                &no_argument,
+            ),
+            (
+                EchoTool::Wait.name(),
                 "Waits until the call is cancelled.",
                 &no_argument,
             ),
             (
-                "echo.notify",
+                EchoTool::Notify.name(),
                 "Sends a notice with the text.",
                 &text_argument,
             ),
-            ("echo.crash", "Exits with code 3.", &no_argument),
+            (EchoTool::Crash.name(), "Exits with code 3.", &no_argument),
         ]
         .into_iter()
         .map(|(name, description, schema)| Tool::new(name, description, schema.clone()))
@@ -137,9 +164,15 @@ impl ServerHandler for Echo {
         request: CallToolRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
-        match request.name.as_ref() {
-            "echo.say" => Ok(answer(text(&request)?)),
-            "echo.turn" => {
+        let Some(tool) = EchoTool::from_name(request.name.as_ref()) else {
+            return Err(ErrorData::invalid_params(
+                format!("unknown tool {}", request.name),
+                None,
+            ));
+        };
+        match tool {
+            EchoTool::Say => Ok(answer(text(&request)?)),
+            EchoTool::Turn => {
                 // rmcp moves the request's `_meta` into its context.
                 let turn = context
                     .meta
@@ -149,20 +182,16 @@ impl ServerHandler for Echo {
                     .to_owned();
                 Ok(answer(turn))
             }
-            "echo.wait" => {
+            EchoTool::Wait => {
                 context.ct.cancelled().await;
                 notify(&context, "cancelled").await?;
                 Err(ErrorData::internal_error("cancelled", None))
             }
-            "echo.notify" => {
+            EchoTool::Notify => {
                 notify(&context, &text(&request)?).await?;
                 Ok(answer("sent"))
             }
-            "echo.crash" => crash(),
-            other => Err(ErrorData::invalid_params(
-                format!("unknown tool {other}"),
-                None,
-            )),
+            EchoTool::Crash => crash(),
         }
     }
 }

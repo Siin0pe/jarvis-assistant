@@ -94,7 +94,7 @@ four edges are marked in the script as adapter to adapter (`jarvis-model` → `j
 | `jarvis-cli` | `jarvis-protocol` |
 | `jarvis-bench` | `jarvis-protocol`, `jarvis-voice` |
 | `jarvis-ooxml` | none |
-| the plugins (`echo`, `reminders`) | `jarvis-protocol`; `office` and `study` also `jarvis-ooxml`; `files`, `screen`, `websearch`, `writing` none |
+| the plugins (`echo`, `reminders`) | `jarvis-protocol`; `office` and `study` also `jarvis-ooxml`; `echo`, `files`, `office`, `screen` and `writing` also `jarvis-protocol-derive`, their tools' names; `websearch` none |
 | `jarvis-shell` | `jarvis-core`, `jarvis-model`, `jarvis-models`, `jarvis-plugins`, `jarvis-protocol`, `jarvis-storage`, `jarvis-voice`: the composition root, the only crate that sees them all |
 
 The plugins speak MCP through `rmcp` and need no crate of the workspace to run: their tests use `jarvis-plugins` and `jarvis-protocol` as development dependencies.

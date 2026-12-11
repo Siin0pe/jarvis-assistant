@@ -22,7 +22,9 @@ use crate::excel::{Excel, Sheet};
 use crate::ooxml::docx;
 use crate::powerpoint::{PowerPoint, Slide};
 use crate::word::Word;
+use names::OfficeTool;
 
+mod names;
 mod tools;
 
 /// What a cancelled call answers to the client that stopped reading it.
@@ -82,36 +84,40 @@ impl OfficeServer {
         request: CallToolRequestParams,
         cancel: CancellationToken,
     ) -> Result<CallToolResponse, ErrorData> {
-        let job = match request.name.as_ref() {
-            "office.list_open" => {
+        let Some(tool) = OfficeTool::from_name(request.name.as_ref()) else {
+            return Err(ErrorData::invalid_params(
+                format!("unknown tool {}", request.name),
+                None,
+            ));
+        };
+        let job = match tool {
+            OfficeTool::ListOpen => {
                 parse_json_object::<args::EmptyArgs>(request.arguments.unwrap_or_default())?;
                 Work::ListOpen
             }
-            "docx.read" => Work::Read(parse_json_object(request.arguments.unwrap_or_default())?),
-            "docx.edit" => Work::Edit(parse_json_object(request.arguments.unwrap_or_default())?),
-            "docx.read_file" => {
+            OfficeTool::DocxRead => {
+                Work::Read(parse_json_object(request.arguments.unwrap_or_default())?)
+            }
+            OfficeTool::DocxEdit => {
+                Work::Edit(parse_json_object(request.arguments.unwrap_or_default())?)
+            }
+            OfficeTool::DocxReadFile => {
                 Work::FileRead(parse_json_object(request.arguments.unwrap_or_default())?)
             }
-            "docx.edit_file" => {
+            OfficeTool::DocxEditFile => {
                 Work::FileEdit(parse_json_object(request.arguments.unwrap_or_default())?)
             }
-            "pptx.read" => {
+            OfficeTool::PptxRead => {
                 Work::PptxRead(parse_json_object(request.arguments.unwrap_or_default())?)
             }
-            "pptx.edit" => {
+            OfficeTool::PptxEdit => {
                 Work::PptxEdit(parse_json_object(request.arguments.unwrap_or_default())?)
             }
-            "xlsx.read" => {
+            OfficeTool::XlsxRead => {
                 Work::XlsxRead(parse_json_object(request.arguments.unwrap_or_default())?)
             }
-            "xlsx.write" => {
+            OfficeTool::XlsxWrite => {
                 Work::XlsxWrite(parse_json_object(request.arguments.unwrap_or_default())?)
-            }
-            other => {
-                return Err(ErrorData::invalid_params(
-                    format!("unknown tool {other}"),
-                    None,
-                ));
             }
         };
         if cancel.is_cancelled() {

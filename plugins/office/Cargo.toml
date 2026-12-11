@@ -17,6 +17,8 @@ jarvis-ooxml.workspace = true
 jiff.workspace = true
 quick-xml = "0.42"
 rmcp = { workspace = true, features = ["server", "transport-io"] }
+# Each tool's name written once (JAR-312).
+jarvis-protocol-derive.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

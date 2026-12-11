@@ -12,7 +12,10 @@
 //!
 //! - `#[wire_name(get = "name")]`: `pub const fn name(&self) -> &'static str`;
 //! - `#[wire_name(from = "from_name")]`, for an enum whose variants carry no
-//!   data: `pub fn from_name(name: &str) -> Option<Self>`.
+//!   data: `pub fn from_name(name: &str) -> Option<Self>`;
+//! - `#[wire_name(all = "ALL")]`, for the same kind of enum: `pub const ALL:
+//!   [Self; N]`, every variant in the order written, so no list of them is
+//!   written by hand.
 //!
 //! # Example
 //!
@@ -22,7 +25,7 @@
 //!
 //! #[derive(Clone, Copy, Debug, PartialEq, Serialize, WireName)]
 //! #[serde(rename_all = "snake_case")]
-//! #[wire_name(get = "as_str", from = "from_name")]
+//! #[wire_name(get = "as_str", from = "from_name", all = "ALL")]
 //! enum Kind {
 //!     LongRequest,
 //!     #[serde(rename = "pref")]
@@ -31,6 +34,7 @@
 //!
 //! assert_eq!(Kind::LongRequest.as_str(), "long_request");
 //! assert_eq!(Kind::from_name("pref"), Some(Kind::Preference));
+//! assert_eq!(Kind::ALL, [Kind::LongRequest, Kind::Preference]);
 //! assert_eq!(serde_json::to_value(Kind::Preference).unwrap(), "pref");
 //! ```
 
@@ -58,6 +62,7 @@ pub fn derive_wire_name(input: TokenStream) -> TokenStream {
 struct Wanted {
     get: Option<Ident>,
     from: Option<Ident>,
+    all: Option<Ident>,
 }
 
 fn expand(input: &DeriveInput) -> Result<proc_macro2::TokenStream> {
@@ -68,10 +73,10 @@ fn expand(input: &DeriveInput) -> Result<proc_macro2::TokenStream> {
         ));
     };
     let wanted = wanted(&input.attrs)?;
-    if wanted.get.is_none() && wanted.from.is_none() {
+    if wanted.get.is_none() && wanted.from.is_none() && wanted.all.is_none() {
         return Err(Error::new_spanned(
             input,
-            "name the methods to write: #[wire_name(get = \"…\")] and/or from = \"…\"",
+            "name what to write: #[wire_name(get = \"…\")], from = \"…\" or all = \"…\"",
         ));
     }
     let rule = rename_all(&input.attrs)?;
@@ -102,15 +107,31 @@ fn expand(input: &DeriveInput) -> Result<proc_macro2::TokenStream> {
             }
         }
     });
+    let unit_only = |what: &str| -> Result<()> {
+        match variants.iter().find(|(_, fields, _)| !fields.is_empty()) {
+            Some((ident, ..)) => Err(Error::new_spanned(
+                ident,
+                format!("`{what}` needs variants without data: this one has fields"),
+            )),
+            None => Ok(()),
+        }
+    };
+    let all = match wanted.all {
+        None => None,
+        Some(all) => {
+            unit_only("all")?;
+            let count = variants.len();
+            let each = variants.iter().map(|(ident, ..)| quote! { Self::#ident });
+            Some(quote! {
+                /// Every variant, in the order the enum writes them.
+                pub const #all: [Self; #count] = [#(#each),*];
+            })
+        }
+    };
     let from = match wanted.from {
         None => None,
         Some(from) => {
-            if let Some((ident, ..)) = variants.iter().find(|(_, fields, _)| !fields.is_empty()) {
-                return Err(Error::new_spanned(
-                    ident,
-                    "`from` needs variants without data: this one has fields",
-                ));
-            }
+            unit_only("from")?;
             let arms = variants
                 .iter()
                 .map(|(ident, _, name)| quote! { #name => Some(Self::#ident), });
@@ -125,6 +146,7 @@ fn expand(input: &DeriveInput) -> Result<proc_macro2::TokenStream> {
     };
     Ok(quote! {
         impl #impl_generics #ty #ty_generics #where_clause {
+            #all
             #get
             #from
         }
@@ -136,6 +158,7 @@ fn wanted(attrs: &[Attribute]) -> Result<Wanted> {
     let mut wanted = Wanted {
         get: None,
         from: None,
+        all: None,
     };
     for attr in attrs
         .iter()
@@ -148,8 +171,10 @@ fn wanted(attrs: &[Attribute]) -> Result<Wanted> {
                 wanted.get = Some(ident);
             } else if meta.path.is_ident("from") {
                 wanted.from = Some(ident);
+            } else if meta.path.is_ident("all") {
+                wanted.all = Some(ident);
             } else {
-                return Err(meta.error("expected `get` or `from`"));
+                return Err(meta.error("expected `get`, `from` or `all`"));
             }
             Ok(())
         })?;

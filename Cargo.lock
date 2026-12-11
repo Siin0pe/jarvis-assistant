@@ -2947,7 +2947,9 @@ version = "0.1.0-beta.2"
 dependencies = [
  "jarvis-plugins",
  "jarvis-protocol",
+ "jarvis-protocol-derive",
  "rmcp",
+ "serde",
  "serde_json",
  "tokio",
  "tokio-util",
@@ -2959,6 +2961,7 @@ version = "0.1.0-beta.2"
 dependencies = [
  "jarvis-plugins",
  "jarvis-protocol",
+ "jarvis-protocol-derive",
  "renamore",
  "rmcp",
  "serde",
@@ -3032,6 +3035,7 @@ dependencies = [
  "jarvis-ooxml",
  "jarvis-plugins",
  "jarvis-protocol",
+ "jarvis-protocol-derive",
  "jiff 1.1.0",
  "parking_lot",
  "quick-xml",
@@ -3137,6 +3141,7 @@ version = "0.1.0-beta.2"
 dependencies = [
  "base64 0.22.1",
  "jarvis-protocol",
+ "jarvis-protocol-derive",
  "parking_lot",
  "png",
  "rmcp",
@@ -3295,6 +3300,7 @@ version = "0.1.0-beta.2"
 dependencies = [
  "jarvis-plugins",
  "jarvis-protocol",
+ "jarvis-protocol-derive",
  "parking_lot",
  "rmcp",
  "serde",
