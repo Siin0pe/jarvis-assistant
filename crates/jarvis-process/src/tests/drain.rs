@@ -9,7 +9,7 @@ use std::task::{Context, Poll};
 
 use tokio::io::{AsyncRead, ReadBuf};
 
-use crate::{MAX_LINE_BYTES, drain};
+use crate::output::{MAX_LINE_BYTES, drain};
 
 /// An [`AsyncRead`] giving a scripted sequence of results: some bytes, an
 /// error, or the end when the script runs out.
