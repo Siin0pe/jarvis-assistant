@@ -190,24 +190,19 @@ fn read_item(row: &rusqlite::Row<'_>) -> rusqlite::Result<MemoryItem> {
 }
 
 fn kind_to_sql(kind: MemoryKind) -> &'static str {
-    match kind {
-        MemoryKind::Preference => "preference",
-        MemoryKind::Request => "request",
-    }
+    kind.as_str()
 }
 
 /// Reads a kind written by [`kind_to_sql`]; any other value means the
 /// database was changed outside Jarvis, and is an error, never a guess.
 fn kind_from_sql(kind: &str) -> rusqlite::Result<MemoryKind> {
-    match kind {
-        "preference" => Ok(MemoryKind::Preference),
-        "request" => Ok(MemoryKind::Request),
-        other => Err(rusqlite::Error::FromSqlConversionFailure(
+    MemoryKind::from_name(kind).ok_or_else(|| {
+        rusqlite::Error::FromSqlConversionFailure(
             1,
             rusqlite::types::Type::Text,
-            format!("unknown memory kind {other:?}").into(),
-        )),
-    }
+            format!("unknown memory kind {kind:?}").into(),
+        )
+    })
 }
 
 #[cfg(test)]
