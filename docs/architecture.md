@@ -68,7 +68,7 @@ The spec also lists `jarvis-update` (updates and model sync) as a separate crate
 
 ### Dependencies between crates
 
-Read from `cargo metadata` on 2026-12-11 and checked by `node .github/scripts/check-crate-graph.mjs` (JAR-289): a dependency between two workspace crates that is not in the table fails the check, and so does a row whose dependency is gone. Normal and build dependencies; development ones are in the script's second list. A crate that is not on the left depends on no other workspace crate.
+Read from `cargo metadata` on 2026-12-11 and checked by `node .github/scripts/check-crate-graph.mjs` (JAR-289): a dependency between two workspace crates that is not in the table fails the check, and so does a row whose dependency is gone. Normal and build dependencies; development ones are in the script's second list. A crate that is not on the left depends on no other workspace crate. The table is the workspace as found, to be confirmed by the human; four edges are marked in the script as adapter to adapter (`jarvis-model` → `jarvis-process`, `jarvis-models` → `jarvis-storage`, `jarvis-voice` → `jarvis-models`) or tool to adapter (`jarvis-bench` → `jarvis-voice`).
 
 | Crate | Depends on (workspace crates) |
 |---|---|
@@ -106,21 +106,21 @@ Two of these are also implemented inside `jarvis-core`, which is not an adapter 
 
 ### Modules of each crate
 
-The top-level modules of each library (or binary) root, from its `mod` declarations on 2026-12-11. A module's role is in the `//!` header of its file.
+The top-level modules of each library (or binary) root, from its `mod` declarations on 2026-12-11, without the `#[cfg(test)]` ones (the count is the number of names listed). A module's role is in the `//!` header of its file.
 
 **`jarvis-protocol`** (30 modules; `src/lib.rs`): `autostart`, `chat`, `command`, `cpu`, `event`, `feed`, `gpu`, `history`, `ids`, `mcp`, `memory`, `model`, `model_install`, `notice`, `onboarding`, `permission`, `pipe`, `plugin`, `popup`, `process`, `settings`, `shortcut`, `theme`, `tool`, `traits`, `turn`, `update`, `verdict`, `voice`, `mock`.
 
 **`jarvis-core`** (22 modules; `src/lib.rs`): `agent`, `clock`, `direct_command`, `events`, `listen`, `memory`, `memory_tool`, `model_install`, `onboarding`, `orchestrator`, `permissions`, `plugins`, `plugins_tool`, `profiles`, `selected_models`, `sentence`, `sessions`, `settings_tool`, `status`, `telemetry`, `ui_show`, `update`.
 
-**`jarvis-voice`** (19 modules; `src/lib.rs`): `aec`, `answer`, `capture`, `clock`, `echo`, `history`, `kernels`, `levels`, `priority`, `resample`, `service`, `silero`, `speech`, `stt`, `test_signal`, `tts`, `vad`, `wake`, `words`.
+**`jarvis-voice`** (18 modules; `src/lib.rs`): `aec`, `answer`, `capture`, `clock`, `echo`, `history`, `kernels`, `levels`, `priority`, `resample`, `service`, `silero`, `speech`, `stt`, `tts`, `vad`, `wake`, `words`.
 
 **`jarvis-storage`** (14 modules; `src/lib.rs`): `config`, `config_store`, `confined`, `database`, `error`, `history_store`, `logs`, `memory_store`, `paths`, `permissions`, `plugins`, `secrets`, `skills`, `toml_file`.
 
 **`jarvis-model`** (6 modules; `src/lib.rs`): `chat`, `driver`, `health`, `launch`, `manager`, `process`.
 
-**`jarvis-process`** (6 modules; `src/lib.rs`): `linux`, `unix`, `windows`, `output`, `program`.
+**`jarvis-process`** (5 modules; `src/lib.rs`): `linux`, `unix`, `windows`, `output`, `program`.
 
-**`jarvis-plugins`** (5 modules; `src/lib.rs`): `convert`, `describe`, `notices`, `session`.
+**`jarvis-plugins`** (5 modules; `src/lib.rs`): `convert`, `describe`, `notices`, `session`, `test_support`.
 
 **`jarvis-ooxml`** (5 modules; `src/lib.rs`): `docx`, `error`, `fixture`, `package`, `xml`.
 

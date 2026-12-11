@@ -12,7 +12,7 @@
 // reads (Cargo reference, « cargo metadata »: `packages[].dependencies` with
 // a `kind` of `null` for a normal dependency, `"dev"` or `"build"`). A
 // dependency on a crate that is not a workspace member is not judged here:
-// `cargo deny` and `check-dependencies` judge those.
+// `cargo deny` judges those.
 //
 // The allowed edges are in `check-crate-graph/graph.mjs`, a leaf.
 
@@ -100,8 +100,9 @@ function main() {
     console.error("Keep the crates' dependencies as the architecture draws them (docs/architecture.md).");
     process.exit(1);
   }
+  const waiting = ALLOWED.filter((entry) => entry.confirm === true).length;
   console.log(
-    `${edges.length} dependencies between ${packages.length} workspace crates, ${ALLOWED.length + ALLOWED_DEV.length} entries`,
+    `${edges.length} dependencies between ${packages.length} workspace crates, ${ALLOWED.length + ALLOWED_DEV.length} entries, ${waiting} to be confirmed by the human`,
   );
 }
 

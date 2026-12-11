@@ -2302,7 +2302,7 @@ page is implied.
 | 206 | **A voice command that speaks under an id of its own still ends that speech**: `end_turn` is what makes the voice send `tts.ended`, clear `speech.state` and let the automatic pause count again; « répète » queued its sentences under its own id and never ended it, so the orb stayed « speaking » and the conversation never paused until another answer was spoken (JAR-276). | S22 |
 | 207 | **Give each doc comment to the item it describes, and read it again after a split**: the speech synthesis bench's `report.rs` kept `write_new`'s promise above `date_stem`, and `missing_docs` stayed green because both items had a doc… | G5 |
 | 208 | **Prove a move by its normalised lines, then look for what depended on the old place**: a split's removed and added lines must match once whitespace is ignored, except `use`, `mod`, visibility and a rustfmt re-wrap… | A5, C1 |
-| 209 | **Add a dependency between workspace crates only with its entry**: `.github/scripts/check-crate-graph/graph.mjs` lists each allowed edge and its reason… | P1, P6, Q10 |
+| 209 | **Add a dependency between workspace crates only with its entry**: `.github/scripts/check-crate-graph/graph.mjs` lists each allowed edge and its reason; the base is as found, to be confirmed by the human… | P1, P6, Q10 |
 
 
 ### A.5 Code rules
