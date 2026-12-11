@@ -13,8 +13,8 @@ use std::sync::{Arc, OnceLock, Weak};
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    Appearance, CORE_PLUGIN, CommandError, CoreSettings, ModelProfileId, ShortcutAction, ToolCall,
-    ToolCallId, ToolSpec, TurnId,
+    Appearance, CORE_PLUGIN, CommandError, CoreSettings, CoreToolName, ModelProfileId,
+    ShortcutAction, ToolCall, ToolCallId, ToolSpec, TurnId,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -26,9 +26,9 @@ pub(crate) mod wording;
 pub(crate) use table::{SETTINGS, Setting, Target};
 
 /// Name of the core tool that reads the settings.
-pub(crate) const SETTINGS_GET: &str = "settings.get";
+pub(crate) const SETTINGS_GET: &str = CoreToolName::SettingsGet.as_str();
 /// Name of the core tool that changes one setting.
-pub(crate) const SETTINGS_SET: &str = "settings.set";
+pub(crate) const SETTINGS_SET: &str = CoreToolName::SettingsSet.as_str();
 
 /// A change the model asked for, its value already of the setting's type.
 #[derive(Debug, Clone, PartialEq, Eq)]
