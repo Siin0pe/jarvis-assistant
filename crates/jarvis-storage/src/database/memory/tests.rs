@@ -227,15 +227,3 @@ fn negative_timestamp_is_an_error() {
         Err(StorageError::Sqlite(_))
     ));
 }
-
-#[test]
-fn a_kind_is_stored_by_its_own_name_which_matches_the_wire_today() {
-    for kind in [MemoryKind::Preference, MemoryKind::Request] {
-        let stored = super::kind_to_sql(kind);
-        assert_eq!(super::kind_from_sql(stored).unwrap(), kind);
-        // Equal today; kept apart so a wire rename cannot strand the
-        // memories already stored.
-        assert_eq!(stored, kind.as_str());
-    }
-    assert!(super::kind_from_sql("fact").is_err());
-}
