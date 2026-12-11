@@ -11,7 +11,9 @@ use super::core::CORE_PLUGIN;
 use super::interface::{
     EventScope, InterfaceSurface, RadialAction, THEME_TOKENS, WIDGET_COMMANDS, event_scope,
 };
-use super::manifest::{EngineSurface, ManifestError, PLUGIN_API, PluginManifest, PluginPermission};
+use super::manifest::{
+    DuplicateKind, EngineSurface, ManifestError, PLUGIN_API, PluginManifest, PluginPermission,
+};
 use super::settings::SettingKind;
 use crate::event::EVENT_TYPES;
 
@@ -100,11 +102,17 @@ impl PluginManifest {
             validate_engine(engine)?;
         }
         if let Some(front) = &self.front {
-            unique("popup", front.popups.iter().map(|p| p.id.as_str()))?;
+            unique(
+                DuplicateKind::Popup,
+                front.popups.iter().map(|p| p.id.as_str()),
+            )?;
             for popup in &front.popups {
                 name_check("popup", &popup.id, Dots::Refused)?;
             }
-            unique("widget", front.widgets.iter().map(|w| w.id.as_str()))?;
+            unique(
+                DuplicateKind::Widget,
+                front.widgets.iter().map(|w| w.id.as_str()),
+            )?;
             for widget in &front.widgets {
                 name_check("widget", &widget.id, Dots::Refused)?;
                 relative(&widget.entry)?;
@@ -155,9 +163,12 @@ impl PluginManifest {
                 });
             }
         }
-        unique("radial", interface.radial.iter().map(|r| r.id.as_str()))?;
         unique(
-            "shortcut",
+            DuplicateKind::Radial,
+            interface.radial.iter().map(|r| r.id.as_str()),
+        )?;
+        unique(
+            DuplicateKind::Shortcut,
             interface.shortcuts.iter().map(|s| s.id.as_str()),
         )?;
         for shortcut in &interface.shortcuts {
@@ -213,7 +224,10 @@ impl PluginManifest {
     }
 
     fn validate_settings(&self) -> Result<(), ManifestError> {
-        unique("setting", self.settings.iter().map(|s| s.key.as_str()))?;
+        unique(
+            DuplicateKind::Setting,
+            self.settings.iter().map(|s| s.key.as_str()),
+        )?;
         for setting in &self.settings {
             name_check("setting", &setting.key, Dots::Refused)?;
             if setting.label.trim().is_empty() {
@@ -236,8 +250,14 @@ impl PluginManifest {
 
 /// The servers, the tools' policies and the skills folder.
 fn validate_engine(engine: &EngineSurface) -> Result<(), ManifestError> {
-    unique("mcp", engine.mcp.iter().map(|m| m.name.as_str()))?;
-    unique("tool", engine.tools.iter().map(|t| t.name.as_str()))?;
+    unique(
+        DuplicateKind::Mcp,
+        engine.mcp.iter().map(|m| m.name.as_str()),
+    )?;
+    unique(
+        DuplicateKind::Tool,
+        engine.tools.iter().map(|t| t.name.as_str()),
+    )?;
     for server in &engine.mcp {
         name_check("mcp", &server.name, Dots::Refused)?;
         name_check("bin", &server.bin, Dots::Refused)?;
@@ -279,7 +299,7 @@ fn validate_engine(engine: &EngineSurface) -> Result<(), ManifestError> {
 }
 
 fn unique<'a>(
-    kind: &'static str,
+    kind: DuplicateKind,
     names: impl Iterator<Item = &'a str>,
 ) -> Result<(), ManifestError> {
     let mut seen = HashSet::new();
@@ -317,7 +337,7 @@ mod tests {
         );
         assert!(matches!(
             result,
-            Err(ManifestError::Duplicate { kind: "tool", name }) if name == "x.do"
+            Err(ManifestError::Duplicate { kind: DuplicateKind::Tool, name }) if name == "x.do"
         ));
     }
 
@@ -330,7 +350,7 @@ mod tests {
         );
         assert!(matches!(
             result,
-            Err(ManifestError::Duplicate { kind: "widget", name }) if name == "w"
+            Err(ManifestError::Duplicate { kind: DuplicateKind::Widget, name }) if name == "w"
         ));
     }
 
@@ -343,7 +363,7 @@ mod tests {
         );
         assert!(matches!(
             result,
-            Err(ManifestError::Duplicate { kind: "shortcut", name }) if name == "s"
+            Err(ManifestError::Duplicate { kind: DuplicateKind::Shortcut, name }) if name == "s"
         ));
     }
 

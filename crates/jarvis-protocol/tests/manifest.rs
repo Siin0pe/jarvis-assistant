@@ -1,12 +1,12 @@
 //! `jarvis-plugin.toml`: the spec's example parses, each validation rule refuses.
 
 // Every public type of the manifest is reachable from the crate root.
+use jarvis_protocol::{DuplicateKind, ManifestError, PermissionReason, PluginManifest};
 use jarvis_protocol::{
     EVENT_TYPES, EngineSurface, EventScope, FrontSurface, HookTopic, InterfaceSurface,
     McpServerDecl, PluginMeta, PluginPermission, RadialAction, SettingKind, SettingValue, Widget,
     WidgetSlot, event_scope,
 };
-use jarvis_protocol::{ManifestError, PermissionReason, PluginManifest};
 
 #[test]
 fn manifest_parts_are_exported_at_the_root() {
@@ -238,7 +238,10 @@ fn duplicate_names_are_refused() {
     );
     assert!(matches!(
         result,
-        Err(ManifestError::Duplicate { kind: "mcp", .. })
+        Err(ManifestError::Duplicate {
+            kind: DuplicateKind::Mcp,
+            ..
+        })
     ));
 }
 

@@ -6,25 +6,85 @@
 /// Plugin id of the tools the core provides itself.
 pub const CORE_PLUGIN: &str = "jarvis.core";
 
-/// Tools the core gives the model, under [`CORE_PLUGIN`]: `ui.show` opens a
-/// HUD view, `load_skill` returns a skill's Markdown (spec §6.2),
+/// The tools the core gives the model, under [`CORE_PLUGIN`]: `ui.show` opens
+/// a HUD view, `load_skill` returns a skill's Markdown (spec §6.2),
 /// `settings.get` and `settings.set` read and change Jarvis's own settings,
 /// never the permissions (JAR-192), `memory.remember` keeps a lasting
 /// preference the user states (JAR-177), and `plugins.enable` turns a plugin
-/// on again (JAR-176). Reminders are a plugin
-/// (`jarvis.reminders`), not the core (spec §5, principle 1).
-pub const CORE_TOOLS: &[&str] = &[
-    "ui.show",
-    "load_skill",
-    "settings.get",
-    "settings.set",
-    "memory.remember",
-    "plugins.enable",
-];
+/// on again (JAR-176). Reminders are a plugin (`jarvis.reminders`), not the
+/// core (spec §5, principle 1). The names are the ones the model and the
+/// manifests use; each is written here once (JAR-307).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum CoreToolName {
+    /// `ui.show`.
+    UiShow,
+    /// `load_skill`.
+    LoadSkill,
+    /// `settings.get`.
+    SettingsGet,
+    /// `settings.set`.
+    SettingsSet,
+    /// `memory.remember`.
+    MemoryRemember,
+    /// `plugins.enable`.
+    PluginsEnable,
+}
+
+impl CoreToolName {
+    /// Every core tool, in the order the model is offered them.
+    pub const ALL: [Self; 6] = [
+        Self::UiShow,
+        Self::LoadSkill,
+        Self::SettingsGet,
+        Self::SettingsSet,
+        Self::MemoryRemember,
+        Self::PluginsEnable,
+    ];
+
+    /// The tool's name, as the model calls it.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::UiShow => "ui.show",
+            Self::LoadSkill => "load_skill",
+            Self::SettingsGet => "settings.get",
+            Self::SettingsSet => "settings.set",
+            Self::MemoryRemember => "memory.remember",
+            Self::PluginsEnable => "plugins.enable",
+        }
+    }
+
+    /// The core tool a name gives, `None` for any other tool.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|tool| tool.as_str() == name)
+    }
+}
+
+/// The names of [`CoreToolName::ALL`].
+pub const CORE_TOOLS: [&str; 6] = {
+    let mut names = [""; 6];
+    let mut index = 0;
+    while index < names.len() {
+        names[index] = CoreToolName::ALL[index].as_str();
+        index += 1;
+    }
+    names
+};
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_core_tool_name_is_read_back_and_no_other_is_a_core_tool() {
+        for tool in CoreToolName::ALL {
+            assert_eq!(CoreToolName::from_name(tool.as_str()), Some(tool));
+        }
+        assert_eq!(CoreToolName::from_name("settings.Get"), None);
+        assert_eq!(CoreToolName::from_name("web.fetch"), None);
+        assert_eq!(CORE_TOOLS.len(), CoreToolName::ALL.len());
+    }
 
     #[test]
     fn the_core_plugin_and_its_tools_are_named() {
