@@ -5,6 +5,8 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use fs4::available_space;
+
 /// Bytes kept free beyond what a model still needs: the records, the
 /// partial folder's bookkeeping, and what the system and the other programs
 /// write meanwhile. Proposed (JAR-253); a download that leaves the disk
@@ -26,7 +28,7 @@ pub type FreeSpace = Arc<dyn Fn(&Path) -> Option<u64> + Send + Sync>;
 /// thread (the installer does).
 #[must_use]
 pub fn system_free_space(path: &Path) -> Option<u64> {
-    match fs4::available_space(path) {
+    match available_space(path) {
         Ok(free) => Some(free),
         Err(error) => {
             tracing::debug!(%error, "the free space of the models' disk is unknown");

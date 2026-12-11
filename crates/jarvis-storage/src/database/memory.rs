@@ -189,6 +189,11 @@ fn read_item(row: &rusqlite::Row<'_>) -> rusqlite::Result<MemoryItem> {
     })
 }
 
+/// The kind as the database stores it. Written apart from
+/// [`MemoryKind::as_str`], the wire name, on purpose: a stored value is a
+/// format of its own, and renaming a kind on the wire must not make every
+/// memory already kept unreadable (a released migration is never edited,
+/// ADR-0012). A test keeps both equal today.
 fn kind_to_sql(kind: MemoryKind) -> &'static str {
     kind.as_str()
 }

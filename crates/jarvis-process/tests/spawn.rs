@@ -28,10 +28,22 @@ const MISSING: &str = "jarvis-process-no-such-program-212";
 
 #[tokio::test]
 async fn a_missing_program_is_an_error() {
-    let error = Child::spawn(Program::new(MISSING), Pipes::Drained)
+    // A path in an empty folder: no search, so `NotFound` on every system.
+    let dir = tempfile::tempdir().unwrap();
+    let missing = dir.path().join(MISSING);
+    let error = Child::spawn(Program::new(&missing), Pipes::Drained)
         .await
         .expect_err("a missing program cannot start");
     assert_eq!(error.kind(), std::io::ErrorKind::NotFound, "{error}");
+}
+
+#[tokio::test]
+async fn a_program_missing_from_the_path_is_an_error() {
+    // A bare name is searched in `PATH`. POSIX `execvp` reports `EACCES`
+    // rather than `ENOENT` when a folder of `PATH` refused access on the way
+    // (man execvp), as WSL's Windows folders do: only the error is certain.
+    let started = Child::spawn(Program::new(MISSING), Pipes::Drained).await;
+    assert!(started.is_err(), "a missing program cannot start");
 }
 
 #[cfg(unix)]
