@@ -313,6 +313,58 @@ fn a_file_that_is_not_a_docx_is_refused() {
 }
 
 #[test]
+fn a_written_document_keeps_its_exact_bytes() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let body = concat!(
+        r"<w:p><w:r><w:rPr><w:i/></w:rPr><w:lastRenderedPageBreak/><w:t>Bonjour le monde</w:t></w:r></w:p>",
+        "<w:sectPr/>"
+    );
+    let path =
+        fixture::write(dir.path(), &fixture::document(body)).expect("the fixture is written");
+    let format = Format {
+        bold: Some(true),
+        font: Some("Calibri".to_owned()),
+        ..Format::default()
+    };
+    edit_at(
+        text_of(&path),
+        &EditPlan {
+            edits: vec![
+                replace("le", "un"),
+                Edit::Format {
+                    find: "monde".to_owned(),
+                    format,
+                },
+                Edit::Insert {
+                    text: "Fin".to_owned(),
+                },
+            ],
+        },
+        &CancellationToken::new(),
+        DATE,
+    )
+    .expect("the plan applies");
+    let xml = String::from_utf8(fixture::part(&path, WORD_PART).expect("the fixture is read"))
+        .expect("the part is UTF-8");
+    let expected = concat!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
+        r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">"#,
+        r#"<w:body><w:p><w:r><w:rPr><w:i/></w:rPr><w:t xml:space="preserve">Bonjour </w:t></w:r>"#,
+        r#"<w:del w:id="1" w:author="Jarvis" w:date="2026-12-09T05:35:00Z"><w:r><w:rPr><w:i/></w:rPr><w:delText xml:space="preserve">le</w:delText></w:r></w:del>"#,
+        r#"<w:ins w:id="2" w:author="Jarvis" w:date="2026-12-09T05:35:00Z"><w:r><w:rPr><w:i/></w:rPr><w:t xml:space="preserve">un</w:t></w:r></w:ins>"#,
+        r#"<w:r><w:rPr><w:i/></w:rPr><w:t xml:space="preserve"> </w:t></w:r>"#,
+        r#"<w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:b w:val="true"/><w:i/>"#,
+        r#"<w:rPrChange w:id="3" w:author="Jarvis" w:date="2026-12-09T05:35:00Z"><w:rPr><w:i/></w:rPr></w:rPrChange>"#,
+        r#"</w:rPr><w:t xml:space="preserve">monde</w:t></w:r></w:p>"#,
+        r#"<w:p><w:ins w:id="4" w:author="Jarvis" w:date="2026-12-09T05:35:00Z"><w:r>"#,
+        r#"<w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:b w:val="true"/><w:i/></w:rPr>"#,
+        r#"<w:t xml:space="preserve">Fin</w:t></w:r></w:ins></w:p>"#,
+        r#"<w:sectPr/></w:body></w:document>"#,
+    );
+    assert_eq!(xml, expected);
+}
+
+#[test]
 fn a_file_that_is_not_a_package_is_refused() {
     let dir = tempfile::tempdir().expect("a folder");
     let path = dir.path().join("broken.docx");

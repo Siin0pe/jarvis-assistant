@@ -3,6 +3,7 @@
 
 use super::format::format_rpr;
 use super::mark::Mark;
+use super::names::WordElement;
 use super::run::{occurrences_of, push_deleted, push_inserted, push_run, run_view, without_change};
 use crate::error::OfficeError;
 use crate::format::Format;
@@ -50,7 +51,7 @@ pub(super) fn format_in(
 
 /// Calls `visit` on each paragraph of the body, tables and text boxes included.
 fn for_each_paragraph(element: &mut Element, visit: &mut impl FnMut(&mut Element)) {
-    if element.name == "w:p" {
+    if element.name == WordElement::Paragraph.as_str() {
         visit(element);
     }
     for child in &mut element.children {

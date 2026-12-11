@@ -2,6 +2,7 @@
 //! `w:t`, `w:br` or `w:tab` children.
 
 use super::mark::Mark;
+use super::names::WordElement;
 use jarvis_ooxml::xml::{Element, Node};
 
 /// The runs the plugin reads and rebuilds: an optional `w:rPr` and text only.
@@ -13,7 +14,7 @@ pub(super) struct Run {
 /// A run whose children are only formatting and text, with its text joined.
 #[must_use]
 pub(super) fn run_view(element: &Element) -> Option<Run> {
-    if element.name != "w:r" {
+    if element.name != WordElement::Run.as_str() {
         return None;
     }
     let mut rpr = None;
@@ -22,18 +23,20 @@ pub(super) fn run_view(element: &Element) -> Option<Run> {
     let mut seen_content = false;
     for child in &element.children {
         match child {
-            Node::Element(part) if part.name == "w:rPr" && !seen_content => {
+            Node::Element(part)
+                if part.name == WordElement::RunProperties.as_str() && !seen_content =>
+            {
                 rpr = Some(part.clone());
                 seen_content = true;
             }
-            Node::Element(part) if part.name == "w:t" => {
+            Node::Element(part) if part.name == WordElement::Text.as_str() => {
                 has_text = true;
                 seen_content = true;
                 text.push_str(&part.text());
             }
             // A rendering hint Word inserts at a page boundary: it is not the
             // run's content, and a rebuilt run does not need it.
-            Node::Element(part) if part.name == "w:lastRenderedPageBreak" => {}
+            Node::Element(part) if part.name == WordElement::LastRenderedPageBreak.as_str() => {}
             Node::Text(part) if part.trim().is_empty() => {}
             _ => return None,
         }
@@ -73,8 +76,12 @@ pub(super) fn push_run(out: &mut Vec<Node>, rpr: Option<&Element>, text: &str) {
 #[must_use]
 pub(super) fn without_change(rpr: &Element) -> Element {
     let mut copy = rpr.clone();
-    copy.children
-        .retain(|node| !matches!(node, Node::Element(element) if element.name == "w:rPrChange"));
+    copy.children.retain(|node| {
+        !matches!(
+            node,
+            Node::Element(element) if element.name == WordElement::RunPropertiesChange.as_str()
+        )
+    });
     copy
 }
 

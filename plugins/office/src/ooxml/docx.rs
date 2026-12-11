@@ -10,6 +10,7 @@ mod edit;
 mod format;
 mod insert;
 mod mark;
+mod names;
 mod run;
 
 #[cfg(test)]

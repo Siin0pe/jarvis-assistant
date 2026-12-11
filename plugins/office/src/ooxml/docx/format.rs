@@ -4,53 +4,10 @@
 use quick_xml::escape::escape;
 
 use super::mark::Mark;
+use super::names::WordElement;
 use crate::error::OfficeError;
 use crate::format::Format;
 use jarvis_ooxml::xml::{Element, Node};
-
-/// The order of the children of `w:rPr` in the schema, so a property the
-/// plugin adds sits where Word expects it.
-const RPR_ORDER: &[&str] = &[
-    "w:rStyle",
-    "w:rFonts",
-    "w:b",
-    "w:bCs",
-    "w:i",
-    "w:iCs",
-    "w:caps",
-    "w:smallCaps",
-    "w:strike",
-    "w:dstrike",
-    "w:outline",
-    "w:shadow",
-    "w:emboss",
-    "w:imprint",
-    "w:noProof",
-    "w:snapToGrid",
-    "w:vanish",
-    "w:webHidden",
-    "w:color",
-    "w:spacing",
-    "w:w",
-    "w:kern",
-    "w:position",
-    "w:sz",
-    "w:szCs",
-    "w:highlight",
-    "w:u",
-    "w:effect",
-    "w:bdr",
-    "w:shd",
-    "w:fitText",
-    "w:vertAlign",
-    "w:rtl",
-    "w:cs",
-    "w:em",
-    "w:lang",
-    "w:eastAsianLayout",
-    "w:specVanish",
-    "w:oMath",
-];
 
 /// A run's properties with `format` applied.
 ///
@@ -64,9 +21,12 @@ pub(super) fn format_rpr(
     mark: &mut Mark,
 ) -> Result<Element, OfficeError> {
     let mut changed = previous.cloned().unwrap_or_else(|| Element::new("w:rPr"));
-    changed
-        .children
-        .retain(|node| !matches!(node, Node::Element(element) if element.name == "w:rPrChange"));
+    changed.children.retain(|node| {
+        !matches!(
+            node,
+            Node::Element(element) if element.name == WordElement::RunPropertiesChange.as_str()
+        )
+    });
     let old = changed.clone();
     if let Some(bold) = format.bold {
         set_value(&mut changed, "w:b", if bold { "true" } else { "false" });
@@ -130,7 +90,7 @@ fn set_font(rpr: &mut Element, font: &str) {
     let existing = rpr
         .children
         .iter()
-        .position(|node| matches!(node, Node::Element(element) if element.name == "w:rFonts"));
+        .position(|node| matches!(node, Node::Element(element) if element.name == WordElement::RunFonts.as_str()));
     let Some(index) = existing else {
         let mut element = Element::new("w:rFonts");
         element.set_attr("w:ascii", &font);
@@ -160,8 +120,8 @@ fn insert_ordered(rpr: &mut Element, element: Element) {
 
 /// Where a property sits among the children of `w:rPr`.
 fn rpr_order(name: &str) -> usize {
-    RPR_ORDER
+    WordElement::RPR_ORDER
         .iter()
-        .position(|known| *known == name)
+        .position(|known| known.as_str() == name)
         .unwrap_or(usize::MAX)
 }
