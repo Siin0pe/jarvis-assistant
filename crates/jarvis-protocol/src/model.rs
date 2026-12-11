@@ -1,5 +1,6 @@
 //! Model profiles and server health (spec §6.3).
 
+use jarvis_protocol_derive::WireName;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -167,7 +168,10 @@ impl ModelProfile {
 }
 
 /// State of the model server.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, WireName)]
+// `kind()`: the state's name as serialized, without its fields, for a log or
+// a one-line display (JAR-307), read from the serde attributes (JAR-312).
+#[wire_name(get = "kind")]
 #[serde(
     tag = "state",
     rename_all = "snake_case",
@@ -202,22 +206,6 @@ pub enum ModelHealth {
         /// What is wrong.
         reason: String,
     },
-}
-
-impl ModelHealth {
-    /// The state's name as serialized (`state`), without its fields: what a
-    /// log or a one-line display says (JAR-307).
-    #[must_use]
-    pub const fn kind(&self) -> &'static str {
-        match self {
-            Self::Stopped => "stopped",
-            Self::Downloading { .. } => "downloading",
-            Self::Starting => "starting",
-            Self::Ready => "ready",
-            Self::Degraded { .. } => "degraded",
-            Self::Down { .. } => "down",
-        }
-    }
 }
 
 #[cfg(test)]

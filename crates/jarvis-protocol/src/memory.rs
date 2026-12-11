@@ -2,6 +2,7 @@
 //! conversation to the next, how `memory.list` pages them, and the
 //! [`MemoryStore`] port that keeps them.
 
+use jarvis_protocol_derive::WireName;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -21,35 +22,16 @@ use crate::traits::StoreError;
 pub const MEMORY_ITEM_MAX_BYTES: usize = 400;
 
 /// What a memory item records.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS, WireName)]
 #[serde(rename_all = "snake_case")]
+// Its name as serialized, read from the serde attributes (JAR-312).
+#[wire_name(get = "as_str", from = "from_name")]
 #[ts(export)]
 pub enum MemoryKind {
     /// A preference of the user.
     Preference,
     /// A past request worth recalling.
     Request,
-}
-
-impl MemoryKind {
-    /// The kind's name as serialized.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Preference => "preference",
-            Self::Request => "request",
-        }
-    }
-
-    /// The kind a name gives, `None` for any other text.
-    #[must_use]
-    pub fn from_name(name: &str) -> Option<Self> {
-        match name {
-            "preference" => Some(Self::Preference),
-            "request" => Some(Self::Request),
-            _ => None,
-        }
-    }
 }
 
 /// One remembered item, shown and erasable in the settings.

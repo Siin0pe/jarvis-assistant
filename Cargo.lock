@@ -3088,6 +3088,7 @@ version = "0.1.0-beta.2"
 dependencies = [
  "async-trait",
  "futures",
+ "jarvis-protocol-derive",
  "parking_lot",
  "semver",
  "serde",
@@ -3098,6 +3099,17 @@ dependencies = [
  "tokio-util",
  "toml",
  "ts-rs",
+]
+
+[[package]]
+name = "jarvis-protocol-derive"
+version = "0.1.0-beta.2"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "serde",
+ "serde_json",
+ "syn 2.0.119",
 ]
 
 [[package]]

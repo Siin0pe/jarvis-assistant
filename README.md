@@ -21,6 +21,7 @@ All build, test and check commands are in [docs/setup.md](docs/setup.md).
 ```
 crates/
   jarvis-protocol/    shared types, events and traits
+  jarvis-protocol-derive/  the derive that reads an enum's wire names from serde
   jarvis-core/        orchestrator, agent loop, tools, permissions, sessions, memory
   jarvis-voice/       microphone, echo cancellation, speech detection, wake word, speech recognition and synthesis
   jarvis-storage/     data folder, TOML configuration, SQLite history and memory, secrets, logs

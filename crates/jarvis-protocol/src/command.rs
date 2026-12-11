@@ -1,6 +1,7 @@
 //! Commands sent to the core by the HUD (Tauri IPC) and the CLI (named pipe,
 //! framed by [`PipeFrame`](crate::PipeFrame)), and their answers.
 
+use jarvis_protocol_derive::WireName;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -23,7 +24,6 @@ use crate::turn::Session;
 use crate::voice::{Lang, VoiceInfo, VoiceMode};
 
 mod error;
-mod name;
 mod status;
 
 pub use status::CoreStatus;
@@ -34,7 +34,11 @@ pub use screen::HudScreen;
 pub use error::CommandError;
 
 /// Commands accepted by the core (spec §6.7).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, WireName)]
+// `name()`: the command's `type` on the wire (`memory.list`), read from each
+// variant's `rename` (JAR-312); it names a command in an error or a log line
+// without its arguments, which may hold what the user typed.
+#[wire_name(get = "name")]
 // Unknown fields are refused (ADR-0007 §6). ts-rs does not read
 // `deny_unknown_fields` on an enum (`no-serde-warnings` keeps it quiet);
 // serde applies it, except on unit variants (`status`…), whose extra fields

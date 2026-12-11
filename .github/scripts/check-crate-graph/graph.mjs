@@ -23,6 +23,7 @@
  * dependency it names is gone.
  */
 export const ALLOWED = [
+  { from: "jarvis-protocol", to: "jarvis-protocol-derive", reason: "its derive: an enum's wire names read from serde's attributes at compile time (JAR-312)" },
   { from: "jarvis-core", to: "jarvis-protocol", reason: "the core depends on the protocol only: its needs are traits there" },
   { from: "jarvis-storage", to: "jarvis-protocol", reason: "adapter: implements the stores of the protocol" },
   { from: "jarvis-model", to: "jarvis-protocol", reason: "adapter: implements `ModelServer` and `ChatModel`" },
