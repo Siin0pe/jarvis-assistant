@@ -1,5 +1,5 @@
-//! From `rmcp`'s types to the protocol's, and back: the only module that
-//! names both.
+//! From `rmcp`'s types to the protocol's, and back: the tools a server lists,
+//! the calls to them and their results.
 
 use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{
