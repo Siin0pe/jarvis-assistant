@@ -1,6 +1,7 @@
 //! The update's side of the shell (JAR-36, ADR-0066): the [`Updater`] port
-//! over `tauri-plugin-updater`, the one place that touches it, and the notes
-//! a version leaves for its first start.
+//! over `tauri-plugin-updater`, the one place that touches it. The notes a
+//! version leaves for its first start are `jarvis-storage`'s
+//! (`UpdateNotesFile`, JAR-312).
 //!
 //! The plugin refuses to start without the public key of the update
 //! signature, and the key is not in the repository: the release workflow
@@ -8,15 +9,11 @@
 //! build without it registers no plugin and answers `unavailable`, never an
 //! error.
 
-use std::path::PathBuf;
 use std::sync::OnceLock;
 
 use async_trait::async_trait;
-use jarvis_protocol::{
-    AvailableUpdate, DownloadOutcome, UpdateChannel, UpdateNotes, Updater, UpdaterError,
-};
+use jarvis_protocol::{AvailableUpdate, DownloadOutcome, UpdateChannel, Updater, UpdaterError};
 use parking_lot::Mutex;
-use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 use tauri_plugin_updater::{Update, UpdaterExt as _};
 use tokio_util::sync::CancellationToken;
@@ -258,51 +255,6 @@ impl Updater for NoUpdater {
 
     async fn install(&self, _restart: bool) -> Result<(), UpdaterError> {
         Err(UpdaterError::Unavailable(NO_KEY.to_owned()))
-    }
-}
-
-/// What the notes file holds.
-#[derive(Serialize, Deserialize)]
-struct Kept {
-    version: String,
-    notes: String,
-}
-
-/// The release notes of the version about to be installed, in a file of the
-/// data folder until that version runs.
-#[derive(Debug)]
-pub(crate) struct UpdateNotesFile {
-    path: PathBuf,
-}
-
-impl UpdateNotesFile {
-    /// The notes kept in `path`.
-    #[must_use]
-    pub(crate) fn new(path: PathBuf) -> Self {
-        Self { path }
-    }
-}
-
-impl UpdateNotes for UpdateNotesFile {
-    fn keep(&self, version: &str, notes: &str) -> Result<(), String> {
-        let kept = Kept {
-            version: version.to_owned(),
-            notes: notes.to_owned(),
-        };
-        let json = serde_json::to_vec(&kept).map_err(|error| error.to_string())?;
-        std::fs::write(&self.path, json)
-            .map_err(|error| format!("{}: {error}", self.path.display()))
-    }
-
-    fn take(&self, running: &str) -> Option<String> {
-        let bytes = std::fs::read(&self.path).ok()?;
-        let kept: Kept = serde_json::from_slice(&bytes).ok()?;
-        if kept.version != running {
-            return None;
-        }
-        // Shown once: a file that cannot be removed would show again.
-        std::fs::remove_file(&self.path).ok()?;
-        Some(kept.notes)
     }
 }
 

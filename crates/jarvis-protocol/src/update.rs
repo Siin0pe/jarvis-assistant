@@ -198,7 +198,8 @@ pub trait Updater: Send + Sync {
 
 /// What the previous run left for the first start of a new version: the
 /// release notes of the version it downloaded, kept on disk until that
-/// version runs (JAR-36).
+/// version runs (JAR-36). Blocking: an async caller runs it on the blocking
+/// pool, never on an async thread or under a lock (JAR-312).
 pub trait UpdateNotes: Send + Sync {
     /// Keeps the notes of `version`, which is about to be installed.
     ///
@@ -211,7 +212,12 @@ pub trait UpdateNotes: Send + Sync {
     /// The notes kept for `running`, the version that runs now, and forgets
     /// them; `None` when no update led to this start, or the notes are for
     /// another version.
-    fn take(&self, running: &str) -> Option<String>;
+    ///
+    /// # Errors
+    ///
+    /// The reason the notes kept could not be read or forgotten: a stored
+    /// value Jarvis cannot read is an error, never « no notes » (JAR-312).
+    fn take(&self, running: &str) -> Result<Option<String>, String>;
 }
 
 #[cfg(test)]

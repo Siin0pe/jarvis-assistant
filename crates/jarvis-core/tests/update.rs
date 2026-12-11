@@ -127,15 +127,15 @@ impl UpdateNotes for FakeNotes {
         Ok(())
     }
 
-    fn take(&self, running: &str) -> Option<String> {
+    fn take(&self, running: &str) -> Result<Option<String>, String> {
         let mut waiting = self.waiting.lock();
-        match waiting.take() {
+        Ok(match waiting.take() {
             Some((version, notes)) if version == running => Some(notes),
             other => {
                 *waiting = other;
                 None
             }
-        }
+        })
     }
 }
 

@@ -169,7 +169,6 @@ impl UpdateManager {
         if periodic.is_some() {
             return;
         }
-        self.shared.announce_installed();
         *periodic = Some(tokio::spawn(Arc::clone(&self.shared).periodic()));
     }
 
@@ -224,16 +223,23 @@ impl Shared {
     }
 
     /// `installed`, once, when the notes kept belong to the running version.
-    fn announce_installed(&self) {
+    /// The file is read on the blocking pool, out of every lock (JAR-312).
+    async fn announce_installed(&self) {
         let version = self.ports.updater.current_version();
-        if let Some(notes) = self.ports.notes.take(&version) {
-            self.set(UpdateState::Installed { version, notes });
+        let notes = Arc::clone(&self.ports.notes);
+        let running = version.clone();
+        match tokio::task::spawn_blocking(move || notes.take(&running)).await {
+            Ok(Ok(Some(notes))) => self.set(UpdateState::Installed { version, notes }),
+            Ok(Ok(None)) => {}
+            Ok(Err(reason)) => tracing::warn!(%reason, "the release notes could not be read"),
+            Err(error) => tracing::warn!(%error, "the release notes task failed"),
         }
     }
 
     /// The check at start, then one every [`CHECK_EVERY`], while the setting
     /// is on and the build can update itself.
     async fn periodic(self: Arc<Self>) {
+        self.announce_installed().await;
         loop {
             if (self.ports.auto_check)() {
                 self.cycle().await;
@@ -329,8 +335,14 @@ impl Shared {
         match updater.download(&progress, self.stop.child_token()).await? {
             DownloadOutcome::Stopped => Ok(Fetched::Stopped),
             DownloadOutcome::Done => {
-                if let Err(reason) = self.ports.notes.keep(&update.version, &update.notes) {
-                    tracing::warn!(%reason, "the release notes could not be kept");
+                let notes = Arc::clone(&self.ports.notes);
+                let (version, text) = (update.version.clone(), update.notes.clone());
+                match tokio::task::spawn_blocking(move || notes.keep(&version, &text)).await {
+                    Ok(Ok(())) => {}
+                    Ok(Err(reason)) => {
+                        tracing::warn!(%reason, "the release notes could not be kept");
+                    }
+                    Err(error) => tracing::warn!(%error, "the release notes task failed"),
                 }
                 Ok(Fetched::Ready(update, *size.lock()))
             }
