@@ -2,7 +2,8 @@
 //! surfaces it may show, from the protocol's closed list.
 
 use jarvis_protocol::{
-    EVENT_TYPES, EventScope, ManifestError, PluginManifest, PopupSurfaceKind, event_scope,
+    DuplicateKind, EVENT_TYPES, EventScope, ManifestError, PluginManifest, PopupSurfaceKind,
+    event_scope,
 };
 
 /// A plugin whose only contribution is its popups, `from` replaced by `to`.
@@ -69,7 +70,10 @@ fn a_popup_field_the_protocol_does_not_know_is_refused() {
 fn two_popups_of_one_id_are_refused() {
     assert!(matches!(
         with("id = \"found\"", "id = \"changed\""),
-        Err(ManifestError::Duplicate { kind: "popup", .. })
+        Err(ManifestError::Duplicate {
+            kind: DuplicateKind::Popup,
+            ..
+        })
     ));
 }
 

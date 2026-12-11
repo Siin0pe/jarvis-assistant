@@ -204,6 +204,47 @@ pub enum HookTopic {
     TurnAfter,
 }
 
+/// What a manifest declares that two items of may not share a name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DuplicateKind {
+    /// A popup (`front.popups`).
+    Popup,
+    /// A widget (`front.widgets`).
+    Widget,
+    /// A radial menu entry (`interface.radial`).
+    Radial,
+    /// A shortcut (`interface.shortcuts`).
+    Shortcut,
+    /// A setting (`settings`).
+    Setting,
+    /// An MCP server (`engine.mcp`).
+    Mcp,
+    /// A tool (`engine.tools`).
+    Tool,
+}
+
+impl DuplicateKind {
+    /// The word an error message uses for the kind.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Popup => "popup",
+            Self::Widget => "widget",
+            Self::Radial => "radial",
+            Self::Shortcut => "shortcut",
+            Self::Setting => "setting",
+            Self::Mcp => "mcp",
+            Self::Tool => "tool",
+        }
+    }
+}
+
+impl std::fmt::Display for DuplicateKind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
 /// Why a manifest is refused.
 #[derive(Debug, thiserror::Error)]
 pub enum ManifestError {
@@ -257,11 +298,11 @@ pub enum ManifestError {
     /// A tool both read-only and needing confirmation.
     #[error("tool {0} cannot be readOnly and need confirmation")]
     ReadOnlyConfirm(String),
-    /// Two MCP servers or two widgets share a name.
+    /// Two items of one kind of a manifest share a name.
     #[error("duplicate {kind} name {name}")]
     Duplicate {
-        /// `mcp` or `widget`.
-        kind: &'static str,
+        /// What the two are.
+        kind: DuplicateKind,
         /// The repeated name.
         name: String,
     },
@@ -310,6 +351,25 @@ pub enum ManifestError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_duplicate_names_its_kind_as_it_always_did() {
+        for (kind, word) in [
+            (DuplicateKind::Popup, "popup"),
+            (DuplicateKind::Widget, "widget"),
+            (DuplicateKind::Radial, "radial"),
+            (DuplicateKind::Shortcut, "shortcut"),
+            (DuplicateKind::Setting, "setting"),
+            (DuplicateKind::Mcp, "mcp"),
+            (DuplicateKind::Tool, "tool"),
+        ] {
+            let error = ManifestError::Duplicate {
+                kind,
+                name: "x".into(),
+            };
+            assert_eq!(error.to_string(), format!("duplicate {word} name x"));
+        }
+    }
 
     #[test]
     fn a_tool_policy_defaults_to_changing_something() {

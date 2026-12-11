@@ -104,11 +104,11 @@ pub use permission::{
 };
 pub use pipe::{Hello, PipeFrame, check_version};
 pub use plugin::{
-    CORE_PLUGIN, CORE_TOOLS, EngineSurface, EventScope, FrontSurface, HookTopic, InterfaceSurface,
-    ManifestError, McpServerDecl, PLUGIN_API, PluginInfo, PluginManifest, PluginMeta,
-    PluginPermission, PluginState, RadialAction, RadialEntry, SettingDecl, SettingKind,
-    SettingValue, Shortcut, THEME_TOKENS, ToolPolicy, WIDGET_COMMANDS, Widget, WidgetSlot,
-    event_scope,
+    CORE_PLUGIN, CORE_TOOLS, CoreToolName, DuplicateKind, EngineSurface, EventScope, FrontSurface,
+    HookTopic, InterfaceSurface, ManifestError, McpServerDecl, PLUGIN_API, PluginInfo,
+    PluginManifest, PluginMeta, PluginPermission, PluginState, RadialAction, RadialEntry,
+    SettingDecl, SettingKind, SettingValue, Shortcut, THEME_TOKENS, ToolPolicy, WIDGET_COMMANDS,
+    Widget, WidgetSlot, event_scope,
 };
 pub use popup::{
     AnswerPart, ChangeStatus, DiffLine, FileChangePopup, LookMode, LookRect, MailField,
