@@ -1,6 +1,7 @@
 //! Inserting text at the end of a closed Word document, as a tracked change.
 
 use super::mark::Mark;
+use super::names::WordElement;
 use super::run::{push_text, run_view, without_change};
 use crate::error::OfficeError;
 use jarvis_ooxml::xml::{Document as XmlDocument, Element, Node};
@@ -20,7 +21,9 @@ pub(super) fn insert_at_end(
     let body = root.child_mut("w:body").ok_or_else(no_body)?;
     let (paragraph_properties, run_properties) = {
         let template = body.children.iter().rev().find_map(|node| match node {
-            Node::Element(element) if element.name == "w:p" => Some(element),
+            Node::Element(element) if element.name == WordElement::Paragraph.as_str() => {
+                Some(element)
+            }
             _ => None,
         });
         (
@@ -43,7 +46,12 @@ pub(super) fn insert_at_end(
     let position = body
         .children
         .iter()
-        .rposition(|node| matches!(node, Node::Element(element) if element.name == "w:sectPr"))
+        .rposition(|node| {
+            matches!(
+                node,
+                Node::Element(element) if element.name == WordElement::SectionProperties.as_str()
+            )
+        })
         .unwrap_or(body.children.len());
     body.children.insert(position, Node::Element(paragraph));
     Ok(())
@@ -53,7 +61,7 @@ pub(super) fn insert_at_end(
 /// same look.
 fn last_run_properties(paragraph: &Element) -> Option<Element> {
     paragraph.children.iter().rev().find_map(|node| match node {
-        Node::Element(element) if element.name == "w:r" => {
+        Node::Element(element) if element.name == WordElement::Run.as_str() => {
             run_view(element).and_then(|run| run.rpr)
         }
         _ => None,
@@ -68,8 +76,11 @@ fn no_body() -> OfficeError {
 /// not end the section a second time.
 #[must_use]
 fn without_section(mut properties: Element) -> Element {
-    properties
-        .children
-        .retain(|node| !matches!(node, Node::Element(element) if element.name == "w:sectPr"));
+    properties.children.retain(|node| {
+        !matches!(
+            node,
+            Node::Element(element) if element.name == WordElement::SectionProperties.as_str()
+        )
+    });
     properties
 }
