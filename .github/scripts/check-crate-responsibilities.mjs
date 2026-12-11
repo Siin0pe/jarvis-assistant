@@ -47,7 +47,7 @@
 //   file holds would have to be kept in step by hand. It runs as a
 //   `cargo test` in each package (a dev-dependency and a test file per crate),
 //   and it reports an empty selector, not an allowed crate that no longer
-//   appears in the file; the ticket asks for the latter (ADR-0041). Its
+//   appears in the file; this check needs the latter (ADR-0041). Its
 //   `#[path]` handling, which this workspace uses, was not checked further.
 // - `cargo-layers` 0.1.0 (2026-11-12, 33 downloads) is the closest: its
 //   `[package.metadata.layers] restrict` lists paths only some modules may

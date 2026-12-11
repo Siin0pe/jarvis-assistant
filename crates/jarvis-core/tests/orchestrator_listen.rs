@@ -79,7 +79,8 @@ async fn at_rest_only_the_wake_word_counts() {
 
 #[tokio::test]
 async fn jarvis_pause_then_jarvis_finds_the_same_conversation() {
-    // The ticket's acceptance scenario (JAR-15, JAR-106).
+    // A pause keeps the conversation: « Jarvis » resumes the same one
+    // (JAR-15, JAR-106).
     let mut s = setup(
         vec![says(&["Un."]), says(&["Deux."])],
         FakeTools::new(&[]),

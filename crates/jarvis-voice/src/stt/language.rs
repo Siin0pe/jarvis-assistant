@@ -48,7 +48,7 @@ impl LanguageGuess {
     /// French or English, as the text reads; the fallback when the text
     /// does not tell it surely enough. With two languages allowed, whatlang
     /// 0.18 always picks one: « non », « merci » or « d'accord » come out
-    /// English, at low confidence (found in review, JAR-97), so only an
+    /// English, at low confidence (JAR-97), so only an
     /// answer at [`MIN_CONFIDENCE`] or above counts.
     pub(super) fn of(&self, text: &str) -> Lang {
         match self.detector.detect(text) {

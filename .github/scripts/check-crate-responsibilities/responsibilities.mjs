@@ -399,9 +399,8 @@ export const RESPONSIBILITIES = [
 ];
 
 /**
- * Uses that break the map today, each with its reason and the refactor ticket
- * that removes it. The check tolerates exactly the module it names and fails
- * once that use is gone, so the entry goes with the refactor (ADR-0041).
- * Listed on JAR-272 and in the pull request that adds this check.
+ * Uses that break the map today, each with its reason and the change that
+ * removes it. The check tolerates exactly the module it names and fails
+ * once that use is gone, so the entry goes with the change (ADR-0041).
  */
 export const PENDING = [];

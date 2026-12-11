@@ -1,6 +1,6 @@
-// The capture bench's list (JAR-134): every screen, flow and instant that
-// `npm run screens` captures. The one file each HUD ticket completes with the
-// screens it builds. Rules on each field: `list.mjs` (`Entry`).
+// The capture bench's list: every screen, flow and instant that
+// `npm run screens` captures. Each screen the HUD gains adds its entry here.
+// Rules on each field: `list.mjs` (`Entry`).
 //
 // - `demo` and `t` make the address `/?demo=<demo>&t=<t>`: a still capture is
 //   always taken at a fixed instant of the demo clock.

@@ -1,8 +1,8 @@
 // The workspace's `cargo metadata`, as the checking scripts read it.
 //
 // A leaf: it imports no sibling. The four checks that judge the manifests or
-// the module graph each parsed the same command until JAR-288 (AGENTS.md,
-// « Module layout »: a helper used by several files lives once).
+// the module graph read this one command (AGENTS.md, « Module layout »: a
+// helper used by several files lives once).
 //
 // `--locked` for the checks that judge what a build would use (the Tauri
 // versions, the pre-releases): a lockfile that differs from the manifests is

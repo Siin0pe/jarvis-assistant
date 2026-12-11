@@ -124,7 +124,7 @@ async fn the_voice_is_ready_once_the_recognizer_has_loaded_and_speaks_meanwhile(
 
 /// A sentence spoken while the recognizer loads reaches the echo filter
 /// once it has loaded: the voice speaks during the load (JAR-139), and its
-/// echo heard after it must not cut it (found in review).
+/// echo heard after it must not cut it.
 #[tokio::test]
 async fn a_sentence_spoken_while_the_recognizer_loads_is_known_as_jarvis_s_echo() {
     let mut parts = FakeParts::new(Start::Works, Start::Works);
@@ -170,7 +170,7 @@ async fn a_sentence_spoken_while_the_recognizer_loads_is_known_as_jarvis_s_echo(
 }
 
 /// A recognizer that cannot load is the voice's health, not one event
-/// followed by `ready` (found in review, JAR-139).
+/// followed by `ready` (JAR-139).
 #[tokio::test]
 async fn a_recognizer_that_fails_to_load_is_the_voice_s_health() {
     let mut parts = FakeParts::new(Start::Works, Start::Works);
@@ -427,8 +427,7 @@ async fn muted_before_the_start_the_microphone_is_never_opened() {
 }
 
 /// A mute while the recognizer loads keeps the microphone closed: the
-/// thread applies what came during the load before it opens it (found in
-/// review, JAR-139).
+/// thread applies what came during the load before it opens it (JAR-139).
 #[tokio::test]
 async fn muted_while_the_recognizer_loads_the_microphone_is_never_opened() {
     let parts = FakeParts::new(Start::Works, Start::NoMicrophone);

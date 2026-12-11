@@ -7,14 +7,12 @@
   // model the step holds when the model step is left (the card's proposal
   // until a choice is recorded, ADR-0072 point 2) and, from the last step,
   // `onboarding.finish`, then draws the `onboarding.state` that follows
-  // (ADR-0005). The steps' own controls came with their tickets: the
-  // welcome and machine steps with JAR-264 (`journey/Welcome.svelte`,
-  // `journey/Machine.svelte`), the model step with JAR-265
-  // (`steps/ModelStep.svelte`), « Langue et voix » with JAR-266
-  // (`steps/VoiceStep.svelte`), the microphone step with JAR-267
-  // (`steps/MicrophoneStep.svelte`), the download with JAR-268
-  // (`steps/DownloadStep.svelte`) and the ready step with JAR-269
-  // (`steps/ReadyStep.svelte`).
+  // (ADR-0005). Each step's own controls live in its file: the welcome and
+  // machine steps in `journey/Welcome.svelte` and `journey/Machine.svelte`,
+  // the model step in `steps/ModelStep.svelte`, « Langue et voix » in
+  // `steps/VoiceStep.svelte`, the microphone step in
+  // `steps/MicrophoneStep.svelte`, the download in `steps/DownloadStep.svelte`
+  // and the ready step in `steps/ReadyStep.svelte`.
   import { send as coreSend, type Send } from "../bridge/send";
   import type { Command } from "../protocol/Command";
   import type { CoreSettings } from "../protocol/CoreSettings";

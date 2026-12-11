@@ -248,7 +248,7 @@ async fn asking_twice_for_one_profile_switches_once_without_a_warning() {
 }
 
 /// A model takes time to load: the user can still ask and interrupt
-/// meanwhile (found in review, JAR-208).
+/// meanwhile.
 #[tokio::test]
 async fn a_switch_under_way_blocks_no_request() {
     let s = setup_with_profiles(

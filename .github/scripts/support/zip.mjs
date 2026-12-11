@@ -2,9 +2,9 @@
 // compression: a reference archive for their extraction, so no test downloads
 // a release's real one.
 //
-// `llama-server.test.mjs` and `onnxruntime.test.mjs` each carried this builder
-// until JAR-288; a helper two test files share lives once (AGENTS.md,
-// « Module layout »: test helpers shared by several test files).
+// `llama-server.test.mjs` and `onnxruntime.test.mjs` share this builder: a
+// helper two test files share lives once (AGENTS.md, « Module layout »: test
+// helpers shared by several test files).
 
 import { crc32 } from "node:zlib";
 

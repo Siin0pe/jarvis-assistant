@@ -26,7 +26,7 @@ export const firstLaunch = {
     retry: "Réessayer",
   },
   screens: {
-    /** A screen whose content comes with a later ticket. */
+    /** A screen whose content is not there yet. */
     notYet: "Cet écran n'est pas encore disponible.",
   },
   onboarding: {

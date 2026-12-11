@@ -8,7 +8,7 @@ export const DEFAULT_VIEWPORT = Object.freeze({ width: 1440, height: 900 });
 /** A board of `docs/design/mockups/` is a 1440 × 900 screen drawn this wide. */
 export const BOARD_WIDTH = 1223;
 
-/** Animation limits (ticket JAR-134, HUD rules § 3). */
+/** Animation limits (HUD rules § 3). */
 export const ANIMATION = Object.freeze({ minMs: 2000, maxMs: 6000, minFps: 15, maxFps: 30 });
 
 /** A GIF is made narrower until it fits this many bytes (« about 5 MB »). */
@@ -49,7 +49,7 @@ export const GIF_START_WIDTH = 720;
 
 /**
  * Checks the list and returns it. Throws on the first entry that breaks a
- * rule, naming it, so a ticket's addition fails before any browser starts.
+ * rule, naming it, so a new entry fails before any browser starts.
  *
  * @param {unknown} list
  * @returns {Entry[]}
