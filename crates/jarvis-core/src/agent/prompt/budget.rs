@@ -202,7 +202,10 @@ pub(crate) fn bound(
             .iter_mut()
             .filter_map(|message| match message {
                 ChatMessage::Tool { text, .. } if text.len() > TRUNCATED.len() => Some(text),
-                _ => None,
+                ChatMessage::System(_)
+                | ChatMessage::User(_)
+                | ChatMessage::Assistant { .. }
+                | ChatMessage::Tool { .. } => None,
             })
             .max_by_key(|text| text.len())
         else {

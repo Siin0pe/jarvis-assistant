@@ -74,7 +74,27 @@ impl Current {
                 self.popups.push_back(popup_id.clone());
             }
             Event::PopupClosed { popup_id } => self.popups.retain(|open| open != popup_id),
-            _ => {}
+            Event::TurnStarted { .. }
+            | Event::TurnDelta { .. }
+            | Event::TurnWorking
+            | Event::ToolPlan { .. }
+            | Event::ToolCall { .. }
+            | Event::ToolProgress { .. }
+            | Event::ToolResult { .. }
+            | Event::PermissionRequest { .. }
+            | Event::PermissionDecision { .. }
+            | Event::TurnEnded { .. }
+            | Event::TurnFirstWord { .. }
+            | Event::ListenState { .. }
+            | Event::ListenWoke { .. }
+            | Event::TelemetryTick { .. }
+            | Event::PluginState { .. }
+            | Event::ModelHealth { .. }
+            | Event::ProfileChanged { .. }
+            | Event::SettingsChanged { .. }
+            | Event::VoiceLevel { .. }
+            | Event::UiShow { .. }
+            | Event::VoiceOutput { .. } => {}
         }
     }
 

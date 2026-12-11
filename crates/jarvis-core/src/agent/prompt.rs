@@ -131,10 +131,11 @@ pub(crate) fn conversation(
 fn push_past_turn(messages: &mut Vec<ChatMessage>, turn: &Turn) {
     match &turn.input {
         UserInput::Notice { text, .. } => messages.push(assistant(text)),
-        input if turn.output.is_empty() => messages.push(user(input_text(input))),
-        input => {
+        input @ (UserInput::Text { .. } | UserInput::Voice { .. } | UserInput::Action { .. }) => {
             messages.push(user(input_text(input)));
-            messages.push(assistant(&turn.output));
+            if !turn.output.is_empty() {
+                messages.push(assistant(&turn.output));
+            }
         }
     }
 }

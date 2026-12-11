@@ -107,7 +107,9 @@ impl Shared {
     ) -> TurnContext {
         let lang = match &input {
             UserInput::Voice { lang, .. } => *lang,
-            _ => self.config.settings.language,
+            UserInput::Text { .. } | UserInput::Action { .. } | UserInput::Notice { .. } => {
+                self.config.settings.language
+            }
         };
         let now = self.clock.now_ms();
         let turn = Turn {
