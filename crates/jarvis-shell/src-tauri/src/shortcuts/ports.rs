@@ -1,7 +1,7 @@
 //! What the shortcuts' modules share: the system's global shortcuts as a
 //! trait, what a press runs, and where its command goes. A leaf: the
 //! service, its bindings, the plugin, the queue and the fake import it, and
-//! it imports only the keys (AGENTS.md, « Split by dependency too »).
+//! it imports only the keys (docs/rules/code.md, « Split by dependency too »).
 
 use std::sync::Arc;
 

@@ -1,5 +1,5 @@
 // Tests of check-os-less.mjs: what a system cfg is, and where it is allowed
-// (AGENTS.md, « Code rules »: OS-specific code sits behind a trait, in a
+// (docs/rules/code.md, « Code rules »: OS-specific code sits behind a trait, in a
 // per-system module; business code never names a system).
 
 import assert from "node:assert/strict";
@@ -140,7 +140,7 @@ test("a violation outside every entry is reported with what to do", () => {
   const found = problems(files, [], []);
   assert.equal(found.length, 1);
   assert.match(found[0], /^crates\/x\/src\/business\.rs:1: system cfg `windows`/);
-  assert.match(found[0], /AGENTS\.md/);
+  assert.match(found[0], /docs\/rules\/code\.md/);
 });
 
 test("target_family and a macos folder are system names too", () => {

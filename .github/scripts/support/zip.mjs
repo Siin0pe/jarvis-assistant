@@ -3,7 +3,7 @@
 // a release's real one.
 //
 // `llama-server.test.mjs` and `onnxruntime.test.mjs` share this builder: a
-// helper two test files share lives once (AGENTS.md, « Module layout »: test
+// helper two test files share lives once (docs/rules/code.md, « Module layout »: test
 // helpers shared by several test files).
 
 import { crc32 } from "node:zlib";

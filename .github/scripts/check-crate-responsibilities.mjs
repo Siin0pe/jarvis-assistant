@@ -1,5 +1,5 @@
 // Fails when a module uses an outside crate that is not its responsibility
-// (AGENTS.md, « Edges hold the outside »: `rusqlite` only under `database/`,
+// (docs/rules/code.md, « Edges hold the outside »: `rusqlite` only under `database/`,
 // `sherpa-onnx` in the voice's engine modules, `tauri` in the shell's plugin
 // modules), and when an entry of `RESPONSIBILITIES` or `PENDING` no longer
 // applies: an exception that no longer applies is removed, as `#[expect]`
@@ -159,7 +159,7 @@ export function violations(uses, responsibilities = RESPONSIBILITIES, pending = 
       .map((entry) => entry.module);
     if (owners.length > 0) {
       found.push(
-        `${use.pkg}: ${use.module} uses ${use.crate}, which belongs to ${owners.join(", ")}: move the use there (AGENTS.md, « Edges hold the outside »)`,
+        `${use.pkg}: ${use.module} uses ${use.crate}, which belongs to ${owners.join(", ")}: move the use there (docs/rules/code.md, « Edges hold the outside »)`,
       );
     } else {
       found.push(
@@ -316,7 +316,7 @@ function main() {
   }
   if (failed) {
     console.error(
-      "Keep an outside crate in the module that owns it (AGENTS.md, « Edges hold the outside »).",
+      "Keep an outside crate in the module that owns it (docs/rules/code.md, « Edges hold the outside »).",
     );
     process.exit(1);
   }

@@ -44,11 +44,12 @@ docs/                 setup, architecture, decisions, the refactor review grid, 
 |---|---|
 | [docs/setup.md](docs/setup.md) | Requirements, commands, conventions |
 | [docs/code-examples.md](docs/code-examples.md) | Patterns to copy: errors, ts-rs types, untrusted input, logs, tests, Tauri, Svelte |
-| [docs/architecture.md](docs/architecture.md) | How the system fits together, and what is built today |
+| [docs/architecture.md](docs/architecture.md) | How the system fits together, and what is built today: an index, one file per part in `docs/architecture/` |
 | [docs/refactor-grid.md](docs/refactor-grid.md) | The checklist every refactor ticket applies to its part of the repository |
 | [docs/decisions/](docs/decisions/) | Architecture decision records (ADRs) |
 | [docs/research/](docs/research/) | Open leads and prototypes, not commitments |
-| [AGENTS.md](AGENTS.md) | Instructions for AI coding agents (also read through `CLAUDE.md`) |
+| [AGENTS.md](AGENTS.md) | Instructions for AI coding agents (also read through `CLAUDE.md`): the checks, the commands, the git workflow, and the index of the rules |
+| [docs/rules/](docs/rules/README.md) | The rules by theme (concurrency, tests, security, …) and the numbers of the specification; a crate's rules are in its own `AGENTS.md` ([ADR-0075](docs/decisions/ADR-0075-agent-files-by-zone.md)) |
 
 ## Workflow
 

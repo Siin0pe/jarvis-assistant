@@ -58,7 +58,7 @@ pub struct TurnContext {
 
 /// Defined with the chat types, which report it; the engine's events carry
 /// it too. Imported from `chat`, never the other way: `chat` imports no
-/// trait (AGENTS.md, « Split by dependency too »).
+/// trait (docs/rules/code.md, « Split by dependency too »).
 pub use crate::chat::TokenUsage;
 
 /// What an engine streams while it runs a turn (spec §6.2, step 3).

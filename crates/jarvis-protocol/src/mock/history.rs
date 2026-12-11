@@ -30,7 +30,7 @@ pub const DEMO_NOW_MS: u64 = 1_796_634_900_000;
 
 /// Sessions per `history.list` page: the history screen's
 /// `HISTORY_PAGE_SIZE` (`crates/jarvis-shell/src/lib/history/list.svelte.ts`,
-/// AGENTS.md's numbers table), checked by the HUD's tests.
+/// docs/rules/numbers.md's table), checked by the HUD's tests.
 pub const DEMO_PAGE_SIZE: u32 = 30;
 
 /// [`DEMO_PAGE_SIZE`], checked when this crate is compiled.

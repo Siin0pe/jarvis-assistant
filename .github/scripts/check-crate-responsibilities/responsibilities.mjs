@@ -4,7 +4,7 @@
 // A leaf on purpose: the check's report functions take these arrays as
 // parameters with these as defaults, so a test can judge another map without
 // naming this one. Split out of the script when the file passed 500 lines
-// (JAR-288, AGENTS.md, « Check file length before you finish »).
+// (JAR-288, docs/rules/build-and-docs.md, « Check file length before you finish »).
 
 /**
  * The modules that own each outside crate, by workspace package:
@@ -19,7 +19,7 @@ export const RESPONSIBILITIES = [
     pkg: "jarvis-storage",
     crate: "rusqlite",
     module: "jarvis_storage::database",
-    reason: "AGENTS.md, « Edges hold the outside »: `rusqlite` only under `database/`",
+    reason: "docs/rules/code.md, « Edges hold the outside »: `rusqlite` only under `database/`",
   },
   {
     pkg: "jarvis-storage",

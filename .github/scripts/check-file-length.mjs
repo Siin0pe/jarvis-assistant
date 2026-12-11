@@ -1,4 +1,4 @@
-// Fails when a Rust file passes 500 lines (AGENTS.md, « Module layout »:
+// Fails when a Rust file passes 500 lines (docs/rules/code.md, « Module layout »:
 // split it as soon as it gets there), and when an exception of `ALLOWED`
 // no longer applies (the file is shorter, or gone): an exception that no
 // longer applies is removed, as `#[expect]` reports a lint that no longer
@@ -45,7 +45,7 @@ export function problems(files, allowed = ALLOWED, max = MAX_LINES) {
   const found = [];
   for (const { path, lines } of files) {
     if (lines > max && !allowed.some((entry) => entry.path === path)) {
-      found.push(`${path}: ${lines} lines, past ${max}: split it (AGENTS.md, « Module layout »)`);
+      found.push(`${path}: ${lines} lines, past ${max}: split it (docs/rules/code.md, « Module layout »)`);
     }
   }
   for (const { path } of allowed) {

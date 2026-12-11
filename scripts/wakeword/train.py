@@ -59,7 +59,7 @@ openWakeWord's 1,500 is per example, in a loss of another form."""
 TARGET_FALSE_WAKES_PER_HOUR = 0.2
 THRESHOLD = 0.5
 """Proposed defaults from openWakeWord's `custom_model.yml` (`target_false_positives_per_hour`) and its
-scoring threshold: not in the specification, listed in AGENTS.md's numbers as proposals."""
+scoring threshold: not in the specification, listed in docs/rules/numbers.md as proposals."""
 THRESHOLDS = (0.3, 0.5, 0.7, 0.8, 0.9, 0.95, 0.98, 0.99, 0.995, 0.999)
 """Thresholds the report measures recall and false wakes at. openWakeWord reports its models at 0.5 and
 leaves the threshold to the user; Jarvis's `wakeThreshold` maps the user's sensitivity onto it

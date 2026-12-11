@@ -11,7 +11,7 @@ import type { SessionSummary } from "../protocol/SessionSummary";
 
 /**
  * Sessions asked for per page: 30, GitHub's REST API default `per_page`
- * (AGENTS.md's numbers table, proposed in JAR-156), within
+ * (docs/rules/numbers.md's table, proposed in JAR-156), within
  * `HISTORY_PAGE_MAX` (100). The demo's fixture pages by the same number
  * (`jarvis-protocol`'s `DEMO_PAGE_SIZE`, checked by a test).
  */

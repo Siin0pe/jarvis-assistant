@@ -20,7 +20,7 @@ const AEC3_LATENCY: usize = 128;
 
 /// Settings of the [`EchoCanceller`].
 ///
-/// No default on purpose: the value is in the numbers table of `AGENTS.md`
+/// No default on purpose: the value is in the numbers table of `docs/rules/numbers.md`
 /// (JAR-103).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct CancellerSettings {
