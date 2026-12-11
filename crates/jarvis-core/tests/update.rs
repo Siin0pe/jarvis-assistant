@@ -403,6 +403,41 @@ async fn the_install_waits_for_the_turn_to_end_and_flushes_first() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_check_does_not_start_while_a_version_waits_to_be_installed() {
+    let rig = rig(vec![Found::Version("0.1.1")]);
+    rig.manager.start();
+    settle().await;
+    assert_eq!(rig.manager.state(), ready("0.1.1"));
+    assert_eq!(rig.updater.checks(), 1);
+    rig.manager.try_handle(Command::UpdateCheck).unwrap();
+    settle().await;
+    assert_eq!(rig.updater.checks(), 1, "a version is already downloaded");
+    assert_eq!(rig.manager.state(), ready("0.1.1"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn two_install_requests_while_one_waits_install_once() {
+    let rig = rig(vec![Found::Version("0.1.1")]);
+    rig.manager.start();
+    settle().await;
+    rig.turns.busy.store(true, Ordering::SeqCst);
+    rig.manager.try_handle(Command::UpdateInstall).unwrap();
+    rig.manager.try_handle(Command::UpdateInstall).unwrap();
+    settle().await;
+    rig.turns.busy.store(false, Ordering::SeqCst);
+    rig.bus.publish(
+        Some(TurnId::new("turn-1")),
+        Event::TurnEnded {
+            status: TurnStatus::Done,
+            latency: LatencyStats::default(),
+            error: None,
+        },
+    );
+    settle().await;
+    assert_eq!(*rig.log.lock(), ["flush", "install(true)"]);
+}
+
+#[tokio::test(start_paused = true)]
 async fn an_install_with_nothing_downloaded_does_nothing() {
     let rig = rig(vec![Found::Nothing]);
     rig.manager.start();

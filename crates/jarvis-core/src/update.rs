@@ -97,16 +97,33 @@ struct Shared {
     inner: Mutex<Inner>,
 }
 
+/// Where the update work stands: one at a time, so a check cannot start while
+/// a version waits or installs, and an install needs a version downloaded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Phase {
+    /// Nothing under way and nothing downloaded.
+    Idle,
+    /// A check or a download is under way.
+    Busy,
+    /// A version is downloaded and verified: ready to install.
+    Ready,
+    /// An install is waiting for the turn to end, or running; the version
+    /// stays downloaded.
+    Installing,
+}
+
+impl Phase {
+    /// A version is downloaded and verified, installing or not.
+    const fn downloaded(self) -> bool {
+        matches!(self, Self::Ready | Self::Installing)
+    }
+}
+
 /// What the manager knows now; changed under the lock that publishes it, so
 /// the events leave in the order of the changes.
 struct Inner {
     state: UpdateState,
-    /// A check or a download is under way.
-    busy: bool,
-    /// A version is downloaded and verified: ready to install.
-    ready: bool,
-    /// An install is waiting for the turn to end, or running.
-    installing: bool,
+    phase: Phase,
     /// Why this build cannot update itself, once known.
     unavailable: Option<String>,
 }
@@ -133,9 +150,7 @@ impl UpdateManager {
                 state: UpdateState::UpToDate {
                     checked_at_ms: None,
                 },
-                busy: false,
-                ready: false,
-                installing: false,
+                phase: Phase::Idle,
                 unavailable: None,
             }),
         });
@@ -187,7 +202,7 @@ impl UpdateManager {
     /// installs the version downloaded, if any, without restarting, so it
     /// runs at the next launch. On Windows the installer takes over.
     pub async fn install_on_exit(&self) {
-        if !self.shared.inner.lock().ready {
+        if !self.shared.inner.lock().phase.downloaded() {
             return;
         }
         if let Err(err) = self.shared.ports.updater.install(false).await {
@@ -247,15 +262,15 @@ impl Shared {
     async fn cycle(&self) {
         {
             let mut inner = self.inner.lock();
-            if inner.busy || inner.ready || inner.installing {
+            if inner.phase != Phase::Idle {
                 return;
             }
-            inner.busy = true;
+            inner.phase = Phase::Busy;
             self.set_locked(&mut inner, UpdateState::Checking);
         }
         let result = self.fetch().await;
         let mut inner = self.inner.lock();
-        inner.busy = false;
+        inner.phase = Phase::Idle;
         let state = match result {
             Ok(Fetched::UpToDate) => UpdateState::UpToDate {
                 checked_at_ms: Some(self.ports.clock.now_ms()),
@@ -264,7 +279,7 @@ impl Shared {
                 checked_at_ms: None,
             },
             Ok(Fetched::Ready(update, size_bytes)) => {
-                inner.ready = true;
+                inner.phase = Phase::Ready;
                 UpdateState::Ready {
                     version: update.version,
                     notes: update.notes,
@@ -328,10 +343,10 @@ impl Shared {
     async fn install_when_idle(self: Arc<Self>) {
         {
             let mut inner = self.inner.lock();
-            if !inner.ready || inner.installing {
+            if inner.phase != Phase::Ready {
                 return;
             }
-            inner.installing = true;
+            inner.phase = Phase::Installing;
         }
         let result = loop {
             // Subscribed before the turn is looked at, so its end is not missed.
@@ -349,10 +364,11 @@ impl Shared {
             }
         };
         let mut inner = self.inner.lock();
-        inner.installing = false;
+        // The version stays downloaded unless its install failed.
+        inner.phase = Phase::Ready;
         if let Some(Err(err)) = result {
             // Downloaded again at the next check.
-            inner.ready = false;
+            inner.phase = Phase::Idle;
             self.set_locked(
                 &mut inner,
                 UpdateState::Failed {
