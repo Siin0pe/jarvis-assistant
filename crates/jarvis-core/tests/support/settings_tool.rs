@@ -15,7 +15,9 @@ use jarvis_core::{
 };
 use jarvis_protocol::ToolPolicy;
 use jarvis_protocol::mock::{MockMemoryStore, MockSessionStore, MockSettingsStore, MockVoiceLink};
-use jarvis_protocol::{Engine as _, EventEnvelope, PermissionSettings, PluginEngineSpec, PluginId};
+use jarvis_protocol::{
+    Engine as _, EventEnvelope, Lang, PermissionSettings, PluginEngineSpec, PluginId,
+};
 use tokio::sync::broadcast;
 
 use crate::fakes::{self, Answer, FakeTools, MockChatModel, calls, returns};
@@ -67,6 +69,7 @@ pub(crate) async fn setup_with_profiles<P: Profiles + 'static>(
             installation: &[],
         },
         permissions,
+        Lang::Fr,
     )
     .unwrap();
     let model = fakes::model(answers);

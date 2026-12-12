@@ -86,6 +86,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0079](ADR-0079-announcement-written-to-be-heard.md) | The plan's announcement is written to be heard: a file by its name, a setting in words, a question when a card waits; keys as the HUD writes them | Accepted |
 | [0080](ADR-0080-wake-by-transcript.md) | Jarvis wakes on his name in Nemotron's transcript at rest, read by the call rule; openWakeWord does not decide the wake, `wakeThreshold` has no effect, Nemotron runs with `blank_penalty` 2.0 on 2 threads | Accepted |
 | [0081](ADR-0081-listening-paused-by-the-model.md) | The model pauses listening when asked in any words (`listen.pause`), never closes the conversation; the follow-up window left to decide | Proposed |
+| [0082](ADR-0082-summaries-and-plugin-notices-in-each-language.md) | A tool's summary and a plugin's notice in English and French; the card and the announcement in the turn's language, a notice in the settings'; no identifier in a summary | Proposed |
 
 ## Template
 

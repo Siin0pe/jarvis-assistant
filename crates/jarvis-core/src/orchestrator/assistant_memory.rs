@@ -49,6 +49,23 @@ impl MemoryControl for Orchestrator {
 fn remembered(lang: Lang, text: &str) -> String {
     match lang {
         Lang::Fr => format!("C'est noté : {text}. Pour l'oublier, ouvre « Écoute et mémoire »."),
-        Lang::En => format!("Noted: {text}. To forget it, open « Écoute et mémoire »."),
+        Lang::En => format!("Noted: {text}. To forget it, open the memory settings."),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_remembered_preference_is_told_in_the_settings_language() {
+        assert_eq!(
+            remembered(Lang::En, "short answers"),
+            "Noted: short answers. To forget it, open the memory settings."
+        );
+        assert_eq!(
+            remembered(Lang::Fr, "réponses courtes"),
+            "C'est noté : réponses courtes. Pour l'oublier, ouvre « Écoute et mémoire »."
+        );
     }
 }

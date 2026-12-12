@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::ids::{NoticeId, PluginId};
+use crate::tool::Localized;
 
 /// How much a notice matters.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
@@ -64,17 +65,30 @@ pub struct NoticeAction {
 pub struct PluginNotice {
     /// How much it matters.
     pub level: NoticeLevel,
-    /// The text, at most 300 characters.
-    pub text: String,
+    /// The text in each language, at most 300 characters in each: the core
+    /// shows the one of the settings.
+    pub text: Localized,
     /// Asks to say it aloud; the core still applies quiet hours and voice off.
     #[serde(default)]
     pub spoken: bool,
     /// Buttons, at most 3.
     #[serde(default)]
-    pub actions: Vec<NoticeAction>,
+    pub actions: Vec<PluginNoticeAction>,
     /// The plugin's own key: a later notice with the same tag replaces this
     /// one, and [`PLUGIN_NOTICE_CLEAR_METHOD`] closes it.
     pub tag: Option<String>,
+}
+
+/// A button of a [`PluginNotice`], its label in each language.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PluginNoticeAction {
+    /// Button label, for example `{ en: "Done", fr: "C'est fait" }`.
+    pub label: Localized,
+    /// A tool of the same plugin.
+    pub tool: String,
+    /// Its arguments.
+    pub arguments: serde_json::Value,
 }
 
 /// Params of [`PLUGIN_NOTICE_CLEAR_METHOD`].

@@ -33,8 +33,9 @@ arguments: JsonValue,
  */
 decision: Decision | null, 
 /**
- * The tool's `summary` filled with the arguments ("Chercher « météo
- * Lyon »"), so the HUD never shows raw JSON; `None` without a template.
+ * The tool's `summary` filled with the arguments, in the turn's
+ * language ("Chercher « météo Lyon »"), so the HUD never shows raw
+ * JSON; `None` without a template.
  */
 summary: string | null, 
 /**

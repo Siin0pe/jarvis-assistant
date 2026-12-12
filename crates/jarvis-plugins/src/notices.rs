@@ -87,7 +87,7 @@ mod tests {
     fn notice(text: &str) -> CustomNotification {
         CustomNotification::new(
             PLUGIN_NOTICE_METHOD,
-            Some(json!({ "level": "info", "text": text, "tag": null })),
+            Some(json!({ "level": "info", "text": { "en": text, "fr": text }, "tag": null })),
         )
     }
 
@@ -103,7 +103,7 @@ mod tests {
         let (plugin, first) = received.try_recv().unwrap();
         assert_eq!(plugin.as_str(), "jarvis.echo");
         assert!(
-            matches!(&first, PluginNoticeMessage::Show(shown) if shown.text == "Nouveau mail" && shown.level == NoticeLevel::Info),
+            matches!(&first, PluginNoticeMessage::Show(shown) if shown.text.fr == "Nouveau mail" && shown.level == NoticeLevel::Info),
             "{first:?}"
         );
         let (_, second) = received.try_recv().unwrap();
@@ -120,7 +120,7 @@ mod tests {
         // Unknown field, missing params, unknown method: nothing queued.
         notices.forward(&CustomNotification::new(
             PLUGIN_NOTICE_METHOD,
-            Some(json!({ "level": "info", "text": "x", "tag": null, "extra": 1 })),
+            Some(json!({ "level": "info", "text": { "en": "x", "fr": "x" }, "tag": null, "extra": 1 })),
         ));
         notices.forward(&CustomNotification::new(PLUGIN_NOTICE_METHOD, None));
         notices.forward(&CustomNotification::new("notifications/other", None));

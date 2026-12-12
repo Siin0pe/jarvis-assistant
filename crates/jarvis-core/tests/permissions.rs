@@ -21,7 +21,7 @@ use fakes::{calls, context, run, says, text_of};
 use futures::StreamExt;
 use jarvis_core::{EventBus, OwnFolders, PermissionGate};
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Decision, Engine, Event, PermissionReason,
+    Command, CommandError, CommandOutcome, Decision, Engine, Event, Lang, PermissionReason,
     PermissionRule, PermissionSettings, UserDecision, ValidationMode,
 };
 use support::{Paths, Saved, decide, next_card, ran, settings, setup, setup_with};
@@ -390,6 +390,7 @@ async fn the_settings_name_the_data_folder_apart_canonical() {
             installation: &[],
         },
         settings(ValidationMode::Sensitive),
+        Lang::Fr,
     )
     .unwrap();
     let CommandOutcome::PermissionSettings {

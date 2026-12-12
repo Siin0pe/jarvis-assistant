@@ -14,7 +14,7 @@ use ts_rs::TS;
 use super::interface::{FrontSurface, InterfaceSurface};
 use super::settings::SettingDecl;
 use crate::ids::PluginId;
-use crate::tool::ToolLabel;
+use crate::tool::{Localized, ToolLabel};
 use crate::verdict::PermissionReason;
 
 /// Plugin API line supported by this build (ENF-06). A plugin of API 1 stays
@@ -149,10 +149,11 @@ pub struct ToolPolicy {
     /// (ADR-0054). Ignored for a tool that is not `read_only`.
     #[serde(default)]
     pub shallow: bool,
-    /// Template of the sentence shown on the plan and the card, with
-    /// arguments as JSON pointers in braces, for example
-    /// `"Supprimer {/path}"`.
-    pub summary: Option<String>,
+    /// Template of the sentence shown on the plan and the card, in each
+    /// language, with arguments as JSON pointers in braces, for example
+    /// `{ en = "Delete {/path}", fr = "Supprimer {/path}" }`. It names what
+    /// the step acts on, never an identifier the user did not choose.
+    pub summary: Option<Localized>,
     /// The tool's short name in each language, for the activity, for
     /// example `{ en = "Search the web", fr = "Chercher sur le web" }`.
     /// Without it the activity shows the summary, else the tool's name.

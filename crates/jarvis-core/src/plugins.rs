@@ -113,6 +113,7 @@ impl PluginHost {
                 self.inner.bus.clone(),
                 allowed,
                 Arc::clone(&self.inner.voice_output),
+                self.inner.language,
             );
             *self.inner.relay.lock() = Some(tokio::spawn(relay.run(received)));
         }

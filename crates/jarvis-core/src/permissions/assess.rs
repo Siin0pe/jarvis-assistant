@@ -7,7 +7,7 @@
 use std::path::Path;
 
 use jarvis_protocol::{
-    Decision, PermissionReason, PlannedCall, ToolCall, ToolPolicy, ValidationMode,
+    Decision, Lang, PermissionReason, PlannedCall, ToolCall, ToolPolicy, ValidationMode,
 };
 use serde_json::Value;
 
@@ -65,10 +65,12 @@ fn refusal(place: Place, canonical: &str) -> Option<String> {
 }
 
 /// Assesses `call` under `policy`, the validation `mode`, the `rules` and
-/// the `folders`. Blocking: it resolves paths on the file system.
+/// the `folders`, its summary in `lang`. Blocking: it resolves paths on the
+/// file system.
 pub(super) fn assess(
     mut call: ToolCall,
     policy: &ToolPolicy,
+    lang: Lang,
     mode: ValidationMode,
     rules: &Rules,
     folders: &Folders<'_>,
@@ -167,7 +169,7 @@ pub(super) fn assess(
                 ValidationMode::Actions => reason.is_some() || !policy.read_only,
                 ValidationMode::All => true,
             };
-    let (summary, said) = sentences(&call, policy, &held);
+    let (summary, said) = sentences(lang, &call, policy, &held);
     call.summary = Some(summary.clone());
     call.decision = Some(if needs_validation {
         Decision::Ask
@@ -190,50 +192,67 @@ pub(super) fn assess(
     )
 }
 
-/// The step as the card shows it, then as Jarvis says it.
-fn sentences(call: &ToolCall, policy: &ToolPolicy, held: &[String]) -> (String, String) {
-    let summary = policy.summary.as_deref().map_or_else(
+/// The step as the card shows it, then as Jarvis says it, both in `lang`.
+fn sentences(lang: Lang, call: &ToolCall, policy: &ToolPolicy, held: &[String]) -> (String, String) {
+    let summary = policy.summary.as_ref().map_or_else(
         || call.tool.clone(),
-        |template| fill(template, &call.arguments),
+        |template| fill(template.get(lang), &call.arguments),
     );
     (
-        with_held(summary, held),
-        said(policy, &call.arguments, held),
+        with_held(lang, summary, held),
+        said(lang, policy, &call.arguments, held),
     )
 }
 
-/// The step as Jarvis says it: its template filled with each path's name,
-/// else the tool's label, else words; then the protected folders it takes
-/// along, each by its name.
-fn said(policy: &ToolPolicy, arguments: &Value, held: &[String]) -> String {
-    let said = policy.summary.as_deref().map_or_else(
+/// The step as Jarvis says it in `lang`: its template filled with each
+/// path's name, else the tool's label, else words; then the protected
+/// folders it takes along, each by its name.
+fn said(lang: Lang, policy: &ToolPolicy, arguments: &Value, held: &[String]) -> String {
+    let said = policy.summary.as_ref().map_or_else(
         || {
-            policy
-                .label
-                .as_ref()
-                .map_or_else(|| "Utiliser un outil".to_owned(), |label| label.fr.clone())
+            policy.label.as_ref().map_or_else(
+                || match lang {
+                    Lang::Fr => "Utiliser un outil".to_owned(),
+                    Lang::En => "Use a tool".to_owned(),
+                },
+                |label| match lang {
+                    Lang::Fr => label.fr.clone(),
+                    Lang::En => label.en.clone(),
+                },
+            )
         },
-        |template| spoken(template, arguments, &policy.paths),
+        |template| spoken(template.get(lang), arguments, &policy.paths),
     );
     let names: Vec<&str> = held.iter().map(|folder| last_name(folder)).collect();
-    match names.as_slice() {
-        [] => said,
-        [one] => format!("{said}, qui contient le dossier protégé {one}"),
-        several => format!(
+    match (names.as_slice(), lang) {
+        ([], _) => said,
+        ([one], Lang::Fr) => format!("{said}, qui contient le dossier protégé {one}"),
+        ([one], Lang::En) => format!("{said}, which holds the protected folder {one}"),
+        (several, Lang::Fr) => format!(
             "{said}, qui contient les dossiers protégés {}",
+            several.join(", ")
+        ),
+        (several, Lang::En) => format!(
+            "{said}, which holds the protected folders {}",
             several.join(", ")
         ),
     }
 }
 
 /// `summary`, then the protected folders the call takes along or could
-/// return, so the user sees what goes with a parent folder (ADR-0054).
-fn with_held(summary: String, held: &[String]) -> String {
-    match held {
-        [] => summary,
-        [one] => format!("{summary} (contient le dossier protégé {one})"),
-        several => format!(
+/// return, in `lang`, so the user sees what goes with a parent folder
+/// (ADR-0054).
+fn with_held(lang: Lang, summary: String, held: &[String]) -> String {
+    match (held, lang) {
+        ([], _) => summary,
+        ([one], Lang::Fr) => format!("{summary} (contient le dossier protégé {one})"),
+        ([one], Lang::En) => format!("{summary} (holds the protected folder {one})"),
+        (several, Lang::Fr) => format!(
             "{summary} (contient les dossiers protégés {})",
+            several.join(", ")
+        ),
+        (several, Lang::En) => format!(
+            "{summary} (holds the protected folders {})",
             several.join(", ")
         ),
     }

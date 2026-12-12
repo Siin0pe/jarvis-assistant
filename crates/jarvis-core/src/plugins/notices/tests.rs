@@ -1,15 +1,23 @@
 use std::sync::Arc;
 
-use jarvis_protocol::{NoticeAction, NoticeLevel, PluginNoticeClear};
+use jarvis_protocol::{Localized, NoticeLevel, PluginNoticeAction, PluginNoticeClear};
 use serde_json::json;
 use tokio::sync::broadcast::error::TryRecvError;
 
 use super::*;
 
+/// `en` and `fr`, as a plugin sends a text.
+fn both(en: &str, fr: &str) -> Localized {
+    Localized {
+        en: en.to_owned(),
+        fr: fr.to_owned(),
+    }
+}
+
 fn notice(text: &str, tag: Option<&str>) -> PluginNoticeMessage {
     PluginNoticeMessage::Show(PluginNotice {
         level: NoticeLevel::Info,
-        text: text.to_owned(),
+        text: both(text, text),
         spoken: false,
         actions: Vec::new(),
         tag: tag.map(str::to_owned),
@@ -25,7 +33,16 @@ fn relay_with_voice(bus: &EventBus, voice_output: bool) -> NoticeRelay {
         bus.clone(),
         HashSet::from([PluginId::new("jarvis.mail")]),
         Arc::new(move || voice_output),
+        Lang::Fr,
     )
+}
+
+fn button() -> PluginNoticeAction {
+    PluginNoticeAction {
+        label: both("Read", "Lire"),
+        tool: "mail.read".to_owned(),
+        arguments: json!({}),
+    }
 }
 
 fn spoken(text: &str) -> PluginNoticeMessage {
@@ -71,6 +88,37 @@ fn shows_a_notice_of_its_plugin() {
 }
 
 #[test]
+fn shows_a_notice_and_its_buttons_in_the_settings_language() {
+    for (lang, text, label) in [
+        (Lang::En, "New mail", "Read"),
+        (Lang::Fr, "Nouveau mail", "Lire"),
+    ] {
+        let bus = EventBus::new();
+        let mut events = bus.subscribe();
+        let relay = NoticeRelay::new(
+            bus.clone(),
+            HashSet::from([PluginId::new("jarvis.mail")]),
+            Arc::new(|| true),
+            lang,
+        );
+        let mail = PluginNoticeMessage::Show(PluginNotice {
+            level: NoticeLevel::Info,
+            text: both("New mail", "Nouveau mail"),
+            spoken: false,
+            actions: vec![button()],
+            tag: None,
+        });
+        relay.apply(PluginId::new("jarvis.mail"), mail);
+        let Event::Notice { notice } = next(&mut events) else {
+            panic!("no notice");
+        };
+        assert_eq!(notice.text, text, "{lang:?}");
+        assert_eq!(notice.actions[0].label, label, "{lang:?}");
+        assert_eq!(notice.actions[0].tool, "mail.read");
+    }
+}
+
+#[test]
 fn a_tag_replaces_then_clears_its_notice() {
     let bus = EventBus::new();
     let mut events = bus.subscribe();
@@ -101,18 +149,21 @@ fn drops_what_a_plugin_may_not_send() {
     let relay = relay(&bus);
     // No `notify` right.
     relay.apply(PluginId::new("jarvis.files"), notice("x", None));
-    // Too long, too many buttons.
+    // Too long, in either language, too many buttons.
     relay.apply(PluginId::new("jarvis.mail"), notice(&"a".repeat(301), None));
-    let button = NoticeAction {
-        label: "Ok".to_owned(),
-        tool: "mail.read".to_owned(),
-        arguments: json!({}),
-    };
+    let long_in_english = PluginNoticeMessage::Show(PluginNotice {
+        level: NoticeLevel::Info,
+        text: both(&"a".repeat(301), "x"),
+        spoken: false,
+        actions: Vec::new(),
+        tag: None,
+    });
+    relay.apply(PluginId::new("jarvis.mail"), long_in_english);
     let crowded = PluginNoticeMessage::Show(PluginNotice {
         level: NoticeLevel::Info,
-        text: "x".to_owned(),
+        text: both("x", "x"),
         spoken: false,
-        actions: vec![button; 4],
+        actions: vec![button(); 4],
         tag: None,
     });
     relay.apply(PluginId::new("jarvis.mail"), crowded);
@@ -134,16 +185,11 @@ fn three_buttons_fit_and_two_untagged_notices_both_show() {
     let bus = EventBus::new();
     let mut events = bus.subscribe();
     let relay = relay(&bus);
-    let button = NoticeAction {
-        label: "Ok".to_owned(),
-        tool: "mail.read".to_owned(),
-        arguments: json!({}),
-    };
     let furnished = PluginNoticeMessage::Show(PluginNotice {
         level: NoticeLevel::Info,
-        text: "x".to_owned(),
+        text: both("x", "x"),
         spoken: false,
-        actions: vec![button; ACTIONS],
+        actions: vec![button(); ACTIONS],
         tag: None,
     });
     relay.apply(PluginId::new("jarvis.mail"), furnished);

@@ -286,10 +286,14 @@ fn validate_engine(engine: &EngineSurface) -> Result<(), ManifestError> {
         if tool.read_only && tool.confirm.is_some() {
             return Err(ManifestError::ReadOnlyConfirm(tool.name.clone()));
         }
+        // Each language is a template of its own, and none is left blank.
         if let Some(summary) = &tool.summary
-            && !is_template(summary)
+            && let Some(bad) = summary
+                .both()
+                .into_iter()
+                .find(|text| text.trim().is_empty() || !is_template(text))
         {
-            return Err(ManifestError::BadSummary(summary.clone()));
+            return Err(ManifestError::BadSummary(bad.to_owned()));
         }
     }
     if let Some(skills) = &engine.skills {

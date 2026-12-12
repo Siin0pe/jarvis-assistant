@@ -11,7 +11,7 @@ The plan's announcement (`ToolPlan::announcement`) is read aloud, while the card
 
 ## Decision
 
-1. The gate writes the announcement apart from the summaries, from the same tool templates and canonical arguments: an argument the tool's manifest declares as a path (`paths`) is said by its last name, the file or the folder; a protected folder taken along is named the same way. A tool with no template is said by its French label.
+1. The gate writes the announcement apart from the summaries, from the same tool templates and canonical arguments: an argument the tool's manifest declares as a path (`paths`) is said by its last name, the file or the folder; a protected folder taken along is named the same way. A tool with no template is said by its label, in the turn's language since [ADR-0082](ADR-0082-summaries-and-plugin-notices-in-each-language.md).
 2. A `settings.set` is said by the setting's name and its new value in words (« passer le réglage écoute après une réponse à 30 secondes »); the value before stays on the card.
 3. The sentence ends on « , d'accord ? » (« , all right? ») when a call of the step waits for a card, on a full stop when the step runs at once.
 4. Keys are written as the HUD writes them (`Ctrl+Maj+S`, `listening.ts`), on the card and in the notice; the notice of a change says « J'ai passé le réglage … de … à … ».

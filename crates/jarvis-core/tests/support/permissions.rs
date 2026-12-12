@@ -18,9 +18,9 @@ use std::time::Duration;
 use jarvis_core::{AgentLoop, EventBus, OwnFolders, PathResolver, PermissionGate};
 use jarvis_protocol::mock::MockChatModel;
 use jarvis_protocol::{
-    Command, CommandOutcome, Engine, Event, EventEnvelope, PermissionReason, PermissionSettings,
-    PermissionStore, PluginEngineSpec, PluginId, StoreError, ToolPlan, ToolPolicy, UserDecision,
-    ValidationMode,
+    Command, CommandOutcome, Engine, Event, EventEnvelope, Lang, Localized, PermissionReason,
+    PermissionSettings, PermissionStore, PluginEngineSpec, PluginId, StoreError, ToolPlan,
+    ToolPolicy, UserDecision, ValidationMode,
 };
 use tokio::sync::broadcast::Receiver;
 
@@ -76,7 +76,10 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
             confirm_when: None,
             read_only: false,
             shallow: false,
-            summary: Some("Supprimer {/path}".to_owned()),
+            summary: Some(Localized {
+                en: "Delete {/path}".to_owned(),
+                fr: "Supprimer {/path}".to_owned(),
+            }),
             paths: vec!["/path".to_owned()],
             always_allow_by: None,
             untrusted_output: false,
@@ -88,7 +91,10 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
             confirm_when: None,
             read_only: true,
             shallow: false,
-            summary: Some("Lire {/path}".to_owned()),
+            summary: Some(Localized {
+                en: "Read {/path}".to_owned(),
+                fr: "Lire {/path}".to_owned(),
+            }),
             paths: vec!["/path".to_owned()],
             always_allow_by: None,
             // A file holds text the user may not have written.
@@ -138,6 +144,7 @@ pub(crate) async fn setup_resolving(
             installation: &[INSTALLATION],
         },
         settings,
+        Lang::Fr,
     )
     .unwrap();
     let model = fakes::model(answers);

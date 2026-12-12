@@ -10,8 +10,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use jarvis_protocol::{
-    NoticeAction, NoticeLevel, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD, PluginNotice,
-    PluginNoticeClear, PluginNoticeMessage,
+    Localized, NoticeLevel, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD, PluginNotice,
+    PluginNoticeAction, PluginNoticeClear, PluginNoticeMessage,
 };
 use rmcp::model::{CustomNotification, ServerNotification};
 use rmcp::service::RoleServer;
@@ -277,25 +277,27 @@ fn notification(message: &PluginNoticeMessage) -> Option<CustomNotification> {
     }
 }
 
-/// The notice that rings `due`, with « C'est fait » and « Plus tard ».
+/// The notice that rings `due`, in each language, with a button to mark it
+/// done and one to postpone it.
 fn notice(due: &Due) -> PluginNotice {
-    let text = if due.text.ends_with('.') {
-        format!("Rappel : {}", due.text)
-    } else {
-        format!("Rappel : {}.", due.text)
-    };
-    let action = |label: &str, tool: &str, arguments| NoticeAction {
-        label: label.to_owned(),
+    let end = if due.text.ends_with('.') { "" } else { "." };
+    let both = |en: String, fr: String| Localized { en, fr };
+    let action = |en: &str, fr: &str, tool: &str, arguments| PluginNoticeAction {
+        label: both(en.to_owned(), fr.to_owned()),
         tool: tool.to_owned(),
         arguments,
     };
     PluginNotice {
         level: NoticeLevel::Info,
-        text,
+        text: both(
+            format!("Reminder: {}{end}", due.text),
+            format!("Rappel : {}{end}", due.text),
+        ),
         spoken: true,
         actions: vec![
-            action("C'est fait", DONE, json!({ "id": &due.id })),
+            action("Done", "C'est fait", DONE, json!({ "id": &due.id })),
             action(
+                "Later",
                 "Plus tard",
                 SNOOZE,
                 json!({ "id": &due.id, "minutes": SNOOZE_MINUTES }),

@@ -1,7 +1,7 @@
 use std::io;
 use std::path::PathBuf;
 
-use jarvis_protocol::{PermissionRule, PluginId, ToolCallId, ToolLabel};
+use jarvis_protocol::{Localized, PermissionRule, PluginId, ToolCallId, ToolLabel};
 use serde_json::json;
 
 use super::*;
@@ -33,6 +33,17 @@ fn assess_in(
     protected: &[PathBuf],
     resolver: &dyn PathResolver,
 ) -> Assessed {
+    assess_in_lang(Lang::Fr, call, policy, settings, protected, resolver)
+}
+
+fn assess_in_lang(
+    lang: Lang,
+    call: ToolCall,
+    policy: &ToolPolicy,
+    settings: &(ValidationMode, Rules),
+    protected: &[PathBuf],
+    resolver: &dyn PathResolver,
+) -> Assessed {
     let protected: Vec<_> = protected.iter().map(|f| FolderKey::new(f)).collect();
     let folders = Folders {
         data: &FolderKey::new(Path::new("/data/jarvis")),
@@ -40,7 +51,23 @@ fn assess_in(
         forbidden: &[FolderKey::new(Path::new("/real/secret/vault"))],
         protected: &protected,
     };
-    assess(call, policy, settings.0, &settings.1, &folders, resolver)
+    assess(
+        call,
+        policy,
+        lang,
+        settings.0,
+        &settings.1,
+        &folders,
+        resolver,
+    )
+}
+
+/// A summary template, in English and in French.
+fn summary(en: &str, fr: &str) -> Option<Localized> {
+    Some(Localized {
+        en: en.to_owned(),
+        fr: fr.to_owned(),
+    })
 }
 
 fn delete(path: &str) -> ToolCall {
@@ -62,7 +89,7 @@ fn delete_policy() -> ToolPolicy {
         confirm_when: None,
         read_only: false,
         shallow: false,
-        summary: Some("Supprimer {/path}".to_owned()),
+        summary: summary("Delete {/path}", "Supprimer {/path}"),
         paths: vec!["/path".to_owned()],
         always_allow_by: None,
         untrusted_output: false,
@@ -308,7 +335,7 @@ fn confirm_when_asks_only_when_its_argument_is_given() {
         confirm_when: Some("/attendees".to_owned()),
         read_only: false,
         shallow: false,
-        summary: Some("Créer {/title}".to_owned()),
+        summary: summary("Create {/title}", "Créer {/title}"),
         paths: Vec::new(),
         always_allow_by: None,
         untrusted_output: false,
@@ -339,7 +366,7 @@ fn reads_policy(shallow: bool) -> ToolPolicy {
         name: "files.list".to_owned(),
         read_only: true,
         shallow,
-        summary: Some("Lire {/path}".to_owned()),
+        summary: summary("Read {/path}", "Lire {/path}"),
         confirm: None,
         ..delete_policy()
     }
@@ -398,77 +425,6 @@ fn a_shallow_read_of_a_parent_folder_is_not_judged() {
     }
 }
 
-#[test]
-fn the_card_of_a_deleted_parent_names_the_protected_folder_that_goes_with_it() {
-    let off = settings(ValidationMode::Off, &[]);
-    let one = [PathBuf::from("/home/me/.ssh")];
-    let planned = planned(assess_in(
-        delete("/home/me"),
-        &delete_policy(),
-        &off,
-        &one,
-        &Paths,
-    ));
-    assert_eq!(
-        planned.summary,
-        "Supprimer /home/me (contient le dossier protégé /home/me/.ssh)"
-    );
-    assert_eq!(
-        planned.call.summary.as_deref(),
-        Some(planned.summary.as_str())
-    );
-    assert_eq!(planned.reason, Some(PermissionReason::ProtectedFolder));
-
-    let two = [
-        PathBuf::from("/home/me/.ssh"),
-        PathBuf::from("/home/me/docs"),
-        PathBuf::from("/elsewhere"),
-    ];
-    let planned = self::planned(assess_in(
-        delete("/home/me"),
-        &delete_policy(),
-        &off,
-        &two,
-        &Paths,
-    ));
-    assert_eq!(
-        planned.summary,
-        "Supprimer /home/me (contient les dossiers protégés /home/me/.ssh, /home/me/docs)"
-    );
-    // A path inside a protected folder is asked without the sentence: it
-    // holds none.
-    let inside = self::planned(assess_in(
-        delete("/home/me/.ssh/key"),
-        &delete_policy(),
-        &off,
-        &two,
-        &Paths,
-    ));
-    assert_eq!(inside.summary, "Supprimer /home/me/.ssh/key");
-}
-
-#[test]
-fn a_protected_folder_held_by_two_paths_is_named_once() {
-    let off = settings(ValidationMode::Off, &[]);
-    let protected = [PathBuf::from("/home/me/.ssh")];
-    let policy = ToolPolicy {
-        name: "files.move".to_owned(),
-        summary: Some("Déplacer {/from} vers {/to}".to_owned()),
-        paths: vec!["/from".to_owned(), "/to".to_owned()],
-        ..delete_policy()
-    };
-    let call = ToolCall {
-        tool: "files.move".to_owned(),
-        arguments: json!({ "from": "/home", "to": "/home/me" }),
-        ..delete("/unused")
-    };
-    let planned = planned(assess_in(call, &policy, &off, &protected, &Paths));
-    assert_eq!(
-        planned.summary,
-        "Déplacer /home vers /home/me (contient le dossier protégé /home/me/.ssh)"
-    );
-}
-
 /// A plugin's tool that only reads, with nothing to confirm.
 fn plain(name: &str) -> ToolPolicy {
     ToolPolicy {
@@ -484,3 +440,5 @@ fn plain(name: &str) -> ToolPolicy {
         label: None,
     }
 }
+
+mod held;

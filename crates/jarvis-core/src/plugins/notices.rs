@@ -6,7 +6,9 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use jarvis_protocol::{Event, Notice, NoticeId, PluginId, PluginNotice, PluginNoticeMessage};
+use jarvis_protocol::{
+    Event, Lang, Notice, NoticeAction, NoticeId, PluginId, PluginNotice, PluginNoticeMessage,
+};
 use tokio::sync::mpsc;
 use uuid::Uuid;
 
@@ -16,7 +18,8 @@ use crate::events::EventBus;
 /// each spoken notice: the orchestrator's setting, given by the application.
 pub type VoiceOutput = Arc<dyn Fn() -> bool + Send + Sync>;
 
-/// A notice's longest text, in characters (`PluginNotice::text`).
+/// A notice's longest text, in characters, in each language
+/// (`PluginNotice::text`).
 const TEXT_CHARS: usize = 300;
 
 /// A notice's most buttons (`PluginNotice::actions`).
@@ -28,19 +31,24 @@ pub(crate) struct NoticeRelay {
     /// The plugins with the `notify` right.
     allowed: HashSet<PluginId>,
     voice_output: VoiceOutput,
+    /// The language a notice is shown in: the answers' language (EF-03).
+    language: Lang,
 }
 
 impl NoticeRelay {
-    /// A relay to `bus` for the plugins in `allowed`.
+    /// A relay to `bus` for the plugins in `allowed`, showing each notice
+    /// in `language`.
     pub(crate) fn new(
         bus: EventBus,
         allowed: HashSet<PluginId>,
         voice_output: VoiceOutput,
+        language: Lang,
     ) -> Self {
         Self {
             bus,
             allowed,
             voice_output,
+            language,
         }
     }
 
@@ -65,7 +73,12 @@ impl NoticeRelay {
     }
 
     fn show(&self, plugin_id: PluginId, notice: PluginNotice) {
-        if notice.text.chars().count() > TEXT_CHARS || notice.actions.len() > ACTIONS {
+        let too_long = notice
+            .text
+            .both()
+            .iter()
+            .any(|text| text.chars().count() > TEXT_CHARS);
+        if too_long || notice.actions.len() > ACTIONS {
             tracing::warn!(plugin_id = %plugin_id, actions = notice.actions.len(), "plugin notice too long, dropped");
             return;
         }
@@ -80,13 +93,22 @@ impl NoticeRelay {
             }
             None => NoticeId::new(Uuid::now_v7().to_string()),
         };
+        let lang = self.language;
         let notice = Notice {
             id,
             plugin_id: Some(plugin_id),
             level: notice.level,
-            text: notice.text,
+            text: notice.text.get(lang).to_owned(),
             spoken: notice.spoken && (self.voice_output)(),
-            actions: notice.actions,
+            actions: notice
+                .actions
+                .into_iter()
+                .map(|action| NoticeAction {
+                    label: action.label.get(lang).to_owned(),
+                    tool: action.tool,
+                    arguments: action.arguments,
+                })
+                .collect(),
         };
         self.bus.publish(None, Event::Notice { notice });
     }
