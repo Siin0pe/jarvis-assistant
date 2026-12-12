@@ -1,11 +1,13 @@
 <script lang="ts">
   // A past conversation (mockup `Historique`): its first request as the
   // title, when and with which model, then each turn: the request in a
-  // bubble, the actions done, the answer as text (never `{@html}`).
+  // bubble, the actions done, the answer as text, its Markdown marks hidden
+  // as in the full screen (JAR-317), never `{@html}`.
   // « Reprendre » continues it and « Supprimer » deletes it, after a
   // second press.
   import { tick } from "svelte";
   import type { Session } from "../protocol/Session";
+  import { shownText } from "../stores/answer";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import type { SessionActions } from "./actions.svelte";
@@ -101,7 +103,7 @@
             </ul>
           {/if}
           {#if turn.output !== ""}
-            <p class="answer">{turn.output}</p>
+            <p class="answer">{shownText(turn.output)}</p>
           {/if}
           {#if end !== null}
             <p class="end">{texts.history.end[end]}</p>

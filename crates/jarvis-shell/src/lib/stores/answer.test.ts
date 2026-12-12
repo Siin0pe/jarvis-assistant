@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { loadFixture } from "../demo/fixtures";
-import { addDelta, emptyAnswer, shownWord, type Answer } from "./answer";
+import { addDelta, emptyAnswer, shownText, shownWord, type Answer } from "./answer";
 import { apply, initialState } from "./hud";
 
 function words(answer: Answer): string[] {
@@ -85,6 +85,12 @@ describe("a word is shown without the model's Markdown marks (JAR-317)", () => {
     for (const word of ["-", "1.", "2*3", "C#", "#1", "l'heure", "15", "a_b"]) {
       expect(shownWord(word)).toBe(word);
     }
+  });
+});
+
+describe("a whole answer is shown without its marks, its layout kept", () => {
+  it("hides each word's marks and keeps the spaces and line breaks", () => {
+    expect(shownText("Voici :\n\n1. **Risotto** : *simple*.\n## Fin")).toBe("Voici :\n\n1. Risotto : simple.\n Fin");
   });
 });
 

@@ -63,3 +63,8 @@ export function shownWord(text: string): string {
   return text.replace(/^[*`]+/, "").replace(/[*`]+(?=[.,:;!?)»"']*$)/, "");
 }
 
+/** A whole answer as the HUD shows it: each word through `shownWord`, its spaces and line breaks kept. */
+export function shownText(text: string): string {
+  return text.replace(/\S+/g, shownWord);
+}
+
