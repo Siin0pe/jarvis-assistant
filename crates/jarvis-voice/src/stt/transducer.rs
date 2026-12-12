@@ -20,7 +20,7 @@ use sherpa_onnx::{OnlineRecognizer, OnlineRecognizerConfig, OnlineStream};
 
 use self::replay::{Replay, Utterance};
 use self::text::clean_text;
-use super::model::{STT_MODEL_ID, TransducerFiles, TransducerSettings};
+use super::model::{BLANK_PENALTY, STT_MODEL_ID, TransducerFiles, TransducerSettings};
 use super::ports::{ShortStep, SttEngine, SttError, Transcript};
 use crate::priority::{ThreadPriority, raise_voice_thread};
 use crate::vad::{SAMPLE_RATE, samples_in};
@@ -142,19 +142,7 @@ impl StreamingTransducer {
     /// [`SttError::PathNotUtf8`] when a path is not UTF-8, and
     /// [`SttError::Refused`] when sherpa-onnx refuses the model.
     pub fn open(files: &TransducerFiles, settings: &TransducerSettings) -> Result<Self, SttError> {
-        settings.check()?;
-        let mut config = OnlineRecognizerConfig::default();
-        config.model_config.transducer.encoder = Some(utf8(&files.encoder)?);
-        config.model_config.transducer.decoder = Some(utf8(&files.decoder)?);
-        config.model_config.transducer.joiner = Some(utf8(&files.joiner)?);
-        config.model_config.tokens = Some(utf8(&files.tokens)?);
-        config.model_config.num_threads = i32::from(settings.threads);
-        config.model_config.provider = Some("cpu".to_owned());
-        config.decoding_method = Some("greedy_search".to_owned());
-        config.enable_endpoint = true;
-        config.rule1_min_trailing_silence = settings.silence_without_text.as_secs_f32();
-        config.rule2_min_trailing_silence = settings.end_silence.as_secs_f32();
-        config.rule3_min_utterance_length = settings.max_utterance.as_secs_f32();
+        let config = recognizer_config(files, settings)?;
         let recognizer = OnlineRecognizer::create(&config).ok_or_else(|| SttError::Refused {
             path: files.encoder.parent().unwrap_or(&files.encoder).to_owned(),
         })?;
@@ -366,6 +354,33 @@ impl SttEngine for StreamingTransducer {
     }
 }
 
+/// sherpa-onnx's settings for `files` with `settings`, checked first.
+fn recognizer_config(
+    files: &TransducerFiles,
+    settings: &TransducerSettings,
+) -> Result<OnlineRecognizerConfig, SttError> {
+    settings.check()?;
+    let mut config = OnlineRecognizerConfig::default();
+    config.model_config.transducer.encoder = Some(utf8(&files.encoder)?);
+    config.model_config.transducer.decoder = Some(utf8(&files.decoder)?);
+    config.model_config.transducer.joiner = Some(utf8(&files.joiner)?);
+    config.model_config.tokens = Some(utf8(&files.tokens)?);
+    config.model_config.num_threads = i32::from(settings.threads);
+    config.model_config.provider = Some("cpu".to_owned());
+    config.decoding_method = Some("greedy_search".to_owned());
+    config.enable_endpoint = true;
+    config.rule1_min_trailing_silence = settings.silence_without_text.as_secs_f32();
+    config.rule2_min_trailing_silence = settings.end_silence.as_secs_f32();
+    config.rule3_min_utterance_length = settings.max_utterance.as_secs_f32();
+    // Without it Nemotron almost never writes « Jarvis », a name outside
+    // its vocabulary: subtracted from the blank's logit before each greedy
+    // choice of the NeMo transducer decoder (sherpa-onnx 2.0.3,
+    // `online-transducer-greedy-search-nemo-decoder.cc`, passed by
+    // `online-recognizer-transducer-nemo-impl.h`, ADR-0080).
+    config.blank_penalty = BLANK_PENALTY;
+    Ok(config)
+}
+
 #[cfg(test)]
 mod tests {
     use std::time::Duration;
@@ -383,6 +398,22 @@ mod tests {
             replay_after_text: Duration::from_secs(1),
             replay_without_text: Duration::from_millis(500),
         }
+    }
+
+    #[test]
+    fn nemotron_is_given_the_blank_penalty_that_lets_it_write_the_name() {
+        let dir = tempfile::tempdir().unwrap();
+        for name in ["encoder.onnx", "decoder.onnx", "joiner.onnx", "tokens.txt"] {
+            std::fs::write(dir.path().join(name), b"").unwrap();
+        }
+        let files = TransducerFiles::in_dir(dir.path()).unwrap();
+        let config = recognizer_config(&files, &TransducerSettings::NEMOTRON).unwrap();
+        assert!(
+            (config.blank_penalty - 2.0).abs() < f32::EPSILON,
+            "{}",
+            config.blank_penalty
+        );
+        assert_eq!(config.model_config.num_threads, 2);
     }
 
     #[test]

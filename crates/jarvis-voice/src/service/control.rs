@@ -7,6 +7,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 
 use jarvis_protocol::{Lang, ListenState, TurnId, VoiceMode};
 
+use super::ports::LoadRecognizer;
 use crate::clock::Clock;
 
 /// A change for the listening thread.
@@ -18,6 +19,8 @@ pub(super) enum Command {
     Listen(ListenState),
     /// `push_to_talk`.
     PushToTalk(bool),
+    /// `CoreSettings::wake_word`: whether saying « Jarvis » wakes him.
+    WakeWord(bool),
     /// Another microphone (`CoreSettings::input_device`).
     Device(Option<String>),
     /// `CoreSettings::echo_cancellation`.
@@ -39,7 +42,39 @@ pub(super) enum Command {
     Silent(TurnId),
     /// `VoiceLink::end_turn`.
     TurnEnded(TurnId),
+    /// The recognizer's model was installed after the start (JAR-91): a
+    /// thread without a recognizer loads it.
+    Recognizer(Recognizer),
 }
+
+/// A recognizer's load, sent once to the listening thread.
+#[derive(Clone)]
+pub(super) struct Recognizer(Arc<parking_lot::Mutex<Option<LoadRecognizer>>>);
+
+impl Recognizer {
+    pub(super) fn new(load: LoadRecognizer) -> Self {
+        Self(Arc::new(parking_lot::Mutex::new(Some(load))))
+    }
+
+    /// The load, the first time only.
+    pub(super) fn take(&self) -> Option<LoadRecognizer> {
+        self.0.lock().take()
+    }
+}
+
+impl std::fmt::Debug for Recognizer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Recognizer").finish_non_exhaustive()
+    }
+}
+
+impl PartialEq for Recognizer {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl Eq for Recognizer {}
 
 /// What the core asked of the microphone before the thread started.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -52,6 +87,8 @@ pub(super) struct Wanted {
     pub(super) listen: ListenState,
     /// `CoreSettings::echo_cancellation`.
     pub(super) echo_cancellation: bool,
+    /// `CoreSettings::wake_word`.
+    pub(super) wake_word: bool,
     /// `CoreSettings::language`: a transcript's language when the
     /// recognizer cannot tell.
     pub(super) lang: Lang,
@@ -95,6 +132,8 @@ pub(super) struct Gate {
     pub(super) mode: VoiceMode,
     pub(super) listen: ListenState,
     pub(super) pressed: bool,
+    /// `CoreSettings::wake_word`: the name is listened for.
+    pub(super) wake_word: bool,
 }
 
 impl Gate {
@@ -108,11 +147,12 @@ impl Gate {
         }
     }
 
-    /// The wake word is listened for in the listening mode, whatever the
-    /// conversation's state: at rest it opens one, during one it opens the
-    /// window again (JAR-107).
+    /// Jarvis's name is listened for in the listening mode, whatever the
+    /// conversation's state, unless the user turned it off
+    /// (`CoreSettings::wake_word`): at rest it opens one, during one it opens
+    /// the window again (JAR-107).
     pub(super) fn hears_wake(self) -> bool {
-        self.mode == VoiceMode::Listen
+        self.mode == VoiceMode::Listen && self.wake_word
     }
 }
 
@@ -160,6 +200,7 @@ mod tests {
             mode,
             listen,
             pressed,
+            wake_word: true,
         }
     }
 
@@ -183,6 +224,11 @@ mod tests {
             assert!(gate(Listen, listen, false).hears_wake());
             assert!(!gate(Ptt, listen, false).hears_wake());
             assert!(!gate(Muted, listen, false).hears_wake());
+            let off = Gate {
+                wake_word: false,
+                ..gate(Listen, listen, false)
+            };
+            assert!(!off.hears_wake(), "wake_word off: the name wakes nothing");
         }
     }
 }

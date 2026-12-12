@@ -1,5 +1,5 @@
-//! Fake parts for the voice service's tests: a voice, a microphone, a
-//! recognizer and a wake word that need no sound device and no model.
+//! Fake parts for the voice service's tests: a voice, a microphone and a
+//! recognizer that need no sound device and no model.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -8,10 +8,9 @@ use std::time::Duration;
 
 use jarvis_protocol::{AudioDevice, Lang, VoiceEvent, VoiceHealth, VoiceInfo};
 use jarvis_voice::{
-    AudioBackend, AudioHistory, AudioOutput, CaptureError, FRAME_SAMPLES, Frame, InputDevice,
-    ListeningParts, OutputError, SampleSink, SharedSensitivity, ShortStep, Speech, SpeechEvent,
-    SpeechParts, StreamFormat, SttEngine, SttError, Transcript, TtsEngine, TtsError, Vad,
-    VoiceParts, VoiceStartError, WakeError, WakeWord,
+    AudioBackend, AudioOutput, CaptureError, FRAME_SAMPLES, Frame, InputDevice, ListeningParts,
+    OutputError, SampleSink, ShortStep, Speech, SpeechParts, StreamFormat, SttEngine, SttError,
+    Transcript, TtsEngine, TtsError, Vad, VoiceParts, VoiceStartError,
 };
 use parking_lot::Mutex;
 use tokio::sync::mpsc::UnboundedReceiver;
@@ -42,10 +41,12 @@ pub(crate) struct FakeParts {
     pub(crate) load_held: Arc<AtomicBool>,
     /// Set once the recognizer's load began.
     pub(crate) loading: Arc<AtomicBool>,
-    /// The recognizer's model is missing: its load fails.
-    pub(crate) no_recognizer: bool,
-    /// Which speech event the wake word fires on.
-    pub(crate) wake: FakeWake,
+    /// The recognizer's model is missing: its load fails. Read at each
+    /// opening, so a test can install it later (JAR-91).
+    pub(crate) no_recognizer: Arc<AtomicBool>,
+    /// No listening model is installed: the listening part fails to open.
+    /// Read at each opening, as `no_recognizer`.
+    pub(crate) models_missing: Arc<AtomicBool>,
 }
 
 impl FakeParts {
@@ -59,8 +60,8 @@ impl FakeParts {
             sentence: Duration::from_millis(10),
             load_held: Arc::default(),
             loading: Arc::default(),
-            no_recognizer: false,
-            wake: FakeWake::AtStart,
+            no_recognizer: Arc::default(),
+            models_missing: Arc::default(),
         }
     }
 }
@@ -83,11 +84,8 @@ impl VoiceParts for FakeParts {
         Ok(voices())
     }
 
-    fn listening(
-        &self,
-        _sensitivity: SharedSensitivity,
-    ) -> Result<ListeningParts, VoiceStartError> {
-        if matches!(self.listening, Start::Fails) {
+    fn listening(&self) -> Result<ListeningParts, VoiceStartError> {
+        if matches!(self.listening, Start::Fails) || self.models_missing.load(Ordering::SeqCst) {
             return Err(VoiceStartError::Manifest("the fake detector".to_owned()));
         }
         self.microphone.plugged.store(
@@ -101,7 +99,7 @@ impl VoiceParts for FakeParts {
         };
         let held = Arc::clone(&self.load_held);
         let loading = Arc::clone(&self.loading);
-        let no_recognizer = self.no_recognizer;
+        let no_recognizer = self.no_recognizer.load(Ordering::SeqCst);
         Ok(ListeningParts {
             audio: Arc::clone(&self.microphone) as Arc<dyn AudioBackend>,
             vad: Box::new(LoudVad),
@@ -117,7 +115,6 @@ impl VoiceParts for FakeParts {
                 }
                 Ok(Box::new(recognizer) as Box<dyn SttEngine>)
             })),
-            wake: Some(Box::new(self.wake)),
         })
     }
 }
@@ -200,31 +197,6 @@ impl SttEngine for FakeRecognizer {
     }
 
     fn cancel_short(&mut self) {}
-}
-
-/// Hears the wake word in any speech: as it starts, or only in the block
-/// that ends it, as a score that passes on the last 80 ms of a word does
-/// (JAR-229).
-#[derive(Debug, Clone, Copy)]
-pub(crate) enum FakeWake {
-    AtStart,
-    AtEnd,
-}
-
-impl WakeWord for FakeWake {
-    fn hear(
-        &mut self,
-        speech: &[SpeechEvent],
-        _history: &AudioHistory,
-    ) -> Result<Option<u64>, WakeError> {
-        Ok(speech.iter().find_map(|event| match (*self, *event) {
-            (Self::AtStart, SpeechEvent::Start { detected_at, .. }) => Some(detected_at),
-            (Self::AtEnd, SpeechEvent::End { at }) => Some(at),
-            _ => None,
-        }))
-    }
-
-    fn reset(&mut self) {}
 }
 
 /// A 440 Hz tone: speech for the fake detector, kept by the echo

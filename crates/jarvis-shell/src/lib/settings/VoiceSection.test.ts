@@ -141,7 +141,6 @@ async function mounted(send: Send): Promise<{ root: HTMLElement; store: HudStore
 
 const WAKE = "Réveiller Jarvis en disant son nom";
 const OUTPUT = "Réponses à voix haute";
-const SENSITIVITY = "Sensibilité du réveil";
 const MICROPHONE = "Micro";
 const VOICE = "Voix de Jarvis";
 
@@ -156,44 +155,19 @@ describe("VoiceSection", () => {
     const { root } = await mounted(core().send);
     expect(control<HTMLInputElement>(root, WAKE).checked).toBe(true);
     expect(control<HTMLInputElement>(root, OUTPUT).checked).toBe(true);
-    const slider = control<HTMLInputElement>(root, SENSITIVITY);
-    expect([slider.min, slider.max, slider.value]).toEqual(["0", "100", "50"]);
-    expect(slider.getAttribute("aria-valuetext")).toBe("50 sur 100, plus haut se réveille plus facilement");
+    // No sensitivity since the name is read in the transcript (ADR-0080).
+    expect(root.querySelector('input[type="range"]')).toBeNull();
     expect(control<HTMLSelectElement>(root, MICROPHONE).value).toBe("");
   });
 
-  it("turns waking on the name off with settings.update, keeping the sensitivity", async () => {
+  it("turns waking on the name off with settings.update, saying the shortcut still wakes Jarvis", async () => {
     const { send, sent } = core();
     const { root } = await mounted(send);
     toggle(control(root, WAKE));
     await settle();
     expect(last(sent, "settings.update")).toEqual({ type: "settings.update", settings: { ...SETTINGS, wakeWord: false } });
     expect(control<HTMLInputElement>(root, WAKE).checked).toBe(false);
-    const slider = control<HTMLInputElement>(root, SENSITIVITY);
-    expect(slider.disabled).toBe(true);
-    expect(slider.value).toBe("50");
     expect(root.textContent).toContain("le raccourci réveille toujours Jarvis");
-  });
-
-  it("sends the sensitivity on the core's own scale, and follows settings.changed", async () => {
-    const { send, sent } = core();
-    const { root, store } = await mounted(send);
-    choose(control(root, SENSITIVITY), "65");
-    await settle();
-    expect(last(sent, "settings.update")).toEqual({ type: "settings.update", settings: { ...SETTINGS, wakeThreshold: 65 } });
-    expect(control<HTMLInputElement>(root, SENSITIVITY).value).toBe("65");
-
-    // The core applied another value meanwhile: its revision wins.
-    publisher(store)({ type: "settings.changed", settings: { ...SETTINGS, revision: 5, wakeThreshold: 60 } });
-    expect(control<HTMLInputElement>(root, SENSITIVITY).value).toBe("60");
-    expect(control<HTMLInputElement>(root, SENSITIVITY).getAttribute("aria-valuetext")).toContain("60 sur 100");
-  });
-
-  it("says 0 never wakes Jarvis", async () => {
-    const { root } = await mounted(core().send);
-    choose(control(root, SENSITIVITY), "0");
-    await settle();
-    expect(control(root, SENSITIVITY).getAttribute("aria-valuetext")).toBe("0 sur 100 : Jarvis ne se réveille plus à son nom");
   });
 
   it("cuts the voice with voice.output, the switch moving with the core's event", async () => {

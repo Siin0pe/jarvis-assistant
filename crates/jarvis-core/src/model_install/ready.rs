@@ -1,4 +1,5 @@
-//! What the installer tells when a language model is ready (JAR-253).
+//! What the installer tells when a language model is ready (JAR-253), and
+//! when the listening models are (JAR-91).
 
 use jarvis_protocol::{ModelInstall, ModelItemStatus, ModelPart};
 
@@ -12,6 +13,29 @@ pub trait ModelReady: Send + Sync {
     /// vision model that is ready now, that one included. Called outside
     /// the installer's lock, inside the async runtime.
     fn ready(&self, model_id: &str, part: ModelPart, ready: &[String]);
+}
+
+/// What the installer tells when it installed the last of the listening
+/// models (the speech detector and the recognizer, JAR-91): the voice,
+/// started before them on a first launch, opens its listening then, so
+/// Jarvis hears his name without a restart (ADR-0080). The shell's voice
+/// is the one; a test gives a fake.
+pub trait ListeningReady: Send + Sync {
+    /// Every listening model is ready, item `n` the last installed. Called
+    /// outside the installer's lock, inside the async runtime.
+    fn ready(&self);
+}
+
+/// Whether item `n` is a listening model and every listening model is
+/// ready.
+pub(super) fn listening_ready(install: &ModelInstall, n: usize) -> bool {
+    let listening = |item: &jarvis_protocol::ModelItem| item.part == ModelPart::Listening;
+    install.items.get(n).is_some_and(listening)
+        && install
+            .items
+            .iter()
+            .filter(|item| listening(item))
+            .all(|item| item.status == ModelItemStatus::Ready)
 }
 
 /// Item `n`'s id and part, and the ids of every language and vision model

@@ -8,13 +8,10 @@ use std::sync::Arc;
 use jarvis_protocol::{Lang, VoiceHealth, VoiceInfo};
 
 use crate::capture::{AudioBackend, CaptureError};
-use crate::history::AudioHistory;
 use crate::silero::VadError;
-use crate::speech::SpeechEvent;
 use crate::stt::{SttEngine, SttError};
 use crate::tts::{AudioOutput, OutputError, TtsEngine, VoiceSetupError, VoiceSwitch};
 use crate::vad::Vad;
-use crate::wake::{SharedSensitivity, WakeError, WakeListener, WakeModel};
 
 /// Opens the parts of the voice chain. Both calls block (models load and
 /// warm up): the service makes them on a blocking thread.
@@ -27,14 +24,13 @@ pub trait VoiceParts: Send + Sync {
     /// A [`VoiceStartError`] when no voice can speak or there is no output.
     fn speech(&self, voices: &BTreeMap<Lang, String>) -> Result<SpeechParts, VoiceStartError>;
 
-    /// The listening chain: the microphones, the speech detector, the
-    /// recognizer and the wake word, judged with `sensitivity`, which the
-    /// service changes at `configure`.
+    /// The listening chain: the microphones, the speech detector and the
+    /// recognizer, which also hears Jarvis's name at rest (ADR-0080).
     ///
     /// # Errors
     ///
     /// A [`VoiceStartError`] when the speech detector cannot load.
-    fn listening(&self, sensitivity: SharedSensitivity) -> Result<ListeningParts, VoiceStartError>;
+    fn listening(&self) -> Result<ListeningParts, VoiceStartError>;
 
     /// The voices that [`speech`](Self::speech) chooses from, in their
     /// order, each with whether its model is installed (`voice.list`,
@@ -73,19 +69,17 @@ pub struct ListeningParts {
     /// The speech detection model.
     pub vad: Box<dyn Vad>,
     /// Loads the speech recognizer, on the listening thread (JAR-96): its
-    /// transcripts give `voice.final` and the barge-in. `None` leaves an
-    /// utterance only detected (`voice.speech_start`), never answered.
+    /// transcripts give `voice.wake` (Jarvis called by his name, ADR-0080),
+    /// `voice.final` and the barge-in. `None` leaves an utterance only
+    /// detected (`voice.speech_start`), never answered: only the shortcut
+    /// wakes Jarvis.
     pub recognizer: Option<LoadRecognizer>,
-    /// The wake word: openWakeWord's [`WakeListener`] (JAR-94). `None`
-    /// when its models cannot load: only the shortcut wakes Jarvis.
-    pub wake: Option<Box<dyn WakeWord>>,
 }
 
 impl std::fmt::Debug for ListeningParts {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ListeningParts")
             .field("recognizer", &self.recognizer.is_some())
-            .field("wake", &self.wake.is_some())
             .finish_non_exhaustive()
     }
 }
@@ -95,44 +89,6 @@ impl std::fmt::Debug for ListeningParts {
 /// raises the thread that calls it, so ONNX Runtime's threads inherit the
 /// voice's priority (ADR-0034, ADR-0035).
 pub type LoadRecognizer = Box<dyn FnOnce() -> Result<Box<dyn SttEngine>, SttError> + Send>;
-
-/// The wake word « Jarvis », fed by the listening thread with the speech
-/// detector's output: it hears only speech, so at rest it costs nothing
-/// between utterances (ENF-02). [`WakeListener`] is the real one.
-pub trait WakeWord: Send {
-    /// Reads the speech the detector found since the last call: its
-    /// `speech` events of the latest block, and the audio in `history`.
-    /// Once the wake word was heard, where: a position in samples as
-    /// `history` counts them, in the speech it was heard in, which may have
-    /// ended in this very block (JAR-229).
-    ///
-    /// # Errors
-    ///
-    /// A [`WakeError`] when the model fails.
-    fn hear(
-        &mut self,
-        speech: &[SpeechEvent],
-        history: &AudioHistory,
-    ) -> Result<Option<u64>, WakeError>;
-
-    /// Forgets the speech under way: the listening thread stops feeding it
-    /// (Jarvis woke, the microphone stopped).
-    fn reset(&mut self);
-}
-
-impl<M: WakeModel> WakeWord for WakeListener<M> {
-    fn hear(
-        &mut self,
-        speech: &[SpeechEvent],
-        history: &AudioHistory,
-    ) -> Result<Option<u64>, WakeError> {
-        Ok(WakeListener::hear(self, speech, history)?.map(|woke| woke.at))
-    }
-
-    fn reset(&mut self) {
-        WakeListener::reset(self);
-    }
-}
 
 /// Why a part of the voice chain did not start.
 #[derive(Debug, thiserror::Error)]

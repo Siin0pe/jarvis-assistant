@@ -24,7 +24,7 @@ use jarvis_voice::VoiceServiceClient;
 #[path = "support/service.rs"]
 mod fakes;
 
-use fakes::{FakeParts, FakeWake, Start, failed, microphone, next, say, utterance};
+use fakes::{FakeParts, Start, failed, microphone, next, say, utterance};
 
 #[tokio::test]
 async fn a_voice_that_fails_to_start_says_so_and_refuses_to_speak() {
@@ -173,8 +173,8 @@ async fn a_sentence_spoken_while_the_recognizer_loads_is_known_as_jarvis_s_echo(
 /// followed by `ready` (JAR-139).
 #[tokio::test]
 async fn a_recognizer_that_fails_to_load_is_the_voice_s_health() {
-    let mut parts = FakeParts::new(Start::Works, Start::Works);
-    parts.no_recognizer = true;
+    let parts = FakeParts::new(Start::Works, Start::Works);
+    parts.no_recognizer.store(true, Ordering::SeqCst);
     let voice = VoiceServiceClient::new(Arc::new(parts));
     let mut events = voice.take_events().unwrap();
 
@@ -251,9 +251,7 @@ async fn an_utterance_in_an_active_conversation_reaches_the_core() {
     say(&sink, &utterance(400, 1_500)).await;
 
     assert_eq!(next(&mut events).await, VoiceEvent::SpeechStart);
-    // The wake word is heard in a conversation too: it opens the window
-    // again (JAR-107).
-    assert_eq!(next(&mut events).await, VoiceEvent::Wake);
+    // « bonjour » does not name Jarvis: no wake (ADR-0080).
     let VoiceEvent::Final { text, lang, .. } = next(&mut events).await else {
         panic!("no voice.final");
     };
@@ -269,7 +267,7 @@ async fn nothing_is_heard_while_no_conversation_is_active() {
     let fed = Arc::clone(&parts.fed);
     let voice = VoiceServiceClient::new(Arc::new(parts));
     let mut events = voice.take_events().unwrap();
-    voice.set_mode(VoiceMode::Ptt).await.unwrap(); // no wake word either
+    voice.set_mode(VoiceMode::Ptt).await.unwrap(); // no name listened for either
     voice.start(&CoreSettings::default()).await;
     next(&mut events).await; // voice.health
 
@@ -277,20 +275,20 @@ async fn nothing_is_heard_while_no_conversation_is_active() {
 
     let heard = tokio::time::timeout(Duration::from_millis(300), events.recv()).await;
     assert!(heard.is_err(), "{heard:?}");
-    // At rest, the recognizer costs nothing (ENF-02).
+    // Key released, the name not listened for: the recognizer is not fed.
     assert_eq!(fed.load(Ordering::SeqCst), 0);
 }
 
-/// At rest, the wake word fires on an utterance that the recognizer says
-/// is `heard`, firing as `wake` says: the events that follow.
-async fn wake_at_rest(wake: FakeWake, heard: &'static str) -> Vec<VoiceEvent> {
-    let mut parts = FakeParts::new(Start::Works, Start::Works);
-    parts.heard = heard;
-    parts.wake = wake;
+/// At rest, the recognizer says `heard` of an utterance, with `settings`:
+/// the events that follow, and the samples it was fed (JAR-91).
+async fn heard_at_rest(heard: &'static str, settings: &CoreSettings) -> (Vec<VoiceEvent>, usize) {
+    let parts = FakeParts::new(Start::Works, Start::Works);
+    let fed = Arc::clone(&parts.fed);
+    let parts = FakeParts { heard, ..parts };
     let sink = Arc::clone(&parts.microphone.sink);
     let voice = VoiceServiceClient::new(Arc::new(parts));
     let mut events = voice.take_events().unwrap();
-    voice.start(&CoreSettings::default()).await;
+    voice.start(settings).await;
     next(&mut events).await; // voice.health
     say(&sink, &utterance(400, 1_500)).await;
     let mut seen = Vec::new();
@@ -299,33 +297,65 @@ async fn wake_at_rest(wake: FakeWake, heard: &'static str) -> Vec<VoiceEvent> {
     {
         seen.push(event);
     }
-    seen
+    (seen, fed.load(Ordering::SeqCst))
 }
 
 #[tokio::test]
 async fn a_call_at_rest_wakes_jarvis_with_its_request() {
-    for wake in [FakeWake::AtStart, FakeWake::AtEnd] {
-        let seen = wake_at_rest(wake, "Jarvis, quelle heure est-il ?").await;
-        assert!(
-            matches!(&seen[..], [VoiceEvent::Wake, VoiceEvent::Final { text, .. }] if text.contains("heure")),
-            "{wake:?}: {seen:?}"
-        );
-    }
+    // ADR-0080: no wake word model, the name in the transcript.
+    let (seen, _) = heard_at_rest("Jarvis, quelle heure est-il ?", &CoreSettings::default()).await;
+    assert!(
+        matches!(&seen[..], [VoiceEvent::Wake, VoiceEvent::Final { text, .. }] if text.contains("heure")),
+        "{seen:?}"
+    );
 }
 
 #[tokio::test]
 async fn jarvis_spoken_of_at_rest_opens_nothing() {
-    // EF-25: the wake word fired, but « Jarvis » was not called.
-    let seen = wake_at_rest(FakeWake::AtStart, "Jarvis a dit qu'il pleuvrait").await;
+    // EF-25: the name was heard, but not called.
+    let (seen, fed) = heard_at_rest("Jarvis a dit qu'il pleuvrait", &CoreSettings::default()).await;
+    assert_eq!(seen, []);
+    assert!(fed > 0, "at rest, every utterance is transcribed");
+}
+
+#[tokio::test]
+async fn a_call_in_a_conversation_opens_the_window_again() {
+    // JAR-107: the name heard in a conversation is a wake as well, and the
+    // whole text is the request.
+    let parts = FakeParts {
+        heard: "Jarvis, et demain ?",
+        ..FakeParts::new(Start::Works, Start::Works)
+    };
+    let sink = Arc::clone(&parts.microphone.sink);
+    let voice = VoiceServiceClient::new(Arc::new(parts));
+    let mut events = voice.take_events().unwrap();
+    voice.set_listen_state(ListenState::Active).await;
+    voice.start(&CoreSettings::default()).await;
+    next(&mut events).await; // voice.health
+    say(&sink, &utterance(400, 1_500)).await;
+    assert_eq!(next(&mut events).await, VoiceEvent::SpeechStart);
+    assert_eq!(next(&mut events).await, VoiceEvent::Wake);
+    let VoiceEvent::Final { text, .. } = next(&mut events).await else {
+        panic!("no voice.final");
+    };
+    assert_eq!(text, "Jarvis, et demain ?");
+}
+
+#[tokio::test]
+async fn a_sentence_without_the_name_at_rest_opens_nothing() {
+    let (seen, _) = heard_at_rest("j'arrive dans cinq minutes", &CoreSettings::default()).await;
     assert_eq!(seen, []);
 }
 
 #[tokio::test]
-async fn a_mention_ending_in_the_block_the_wake_word_fires_in_opens_nothing() {
-    // JAR-229: the detector no longer speaks once that block is read, and
-    // the mention opened a turn without being read.
-    let seen = wake_at_rest(FakeWake::AtEnd, "Jarvis a dit qu'il pleuvrait").await;
+async fn with_the_wake_word_off_the_name_wakes_nothing_and_nothing_is_transcribed() {
+    let settings = CoreSettings {
+        wake_word: false,
+        ..CoreSettings::default()
+    };
+    let (seen, fed) = heard_at_rest("Jarvis, quelle heure est-il ?", &settings).await;
     assert_eq!(seen, []);
+    assert_eq!(fed, 0);
 }
 
 /// Jarvis says a sentence of 5 s, then `audio` is said over him; returns

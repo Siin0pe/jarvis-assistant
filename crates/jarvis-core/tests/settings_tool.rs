@@ -68,24 +68,24 @@ async fn an_ordinary_setting_changes_at_once_with_a_notice_that_says_how_to_undo
     let mut s = setup(
         vec![
             set("theme", "\"light\""),
-            set("wakeThreshold", "70"),
+            set("wakeWord", "false"),
             says(&["C'est fait."]),
         ],
         settings(ValidationMode::Sensitive),
         "",
     )
     .await;
-    let seen = run(&mut s, "Passe en thème clair, mot-clé plus sensible").await;
+    let seen = run(&mut s, "Passe en thème clair, et coupe le mot-clé").await;
 
     assert!(!asked(&seen), "{seen:?}");
     assert!(seen.iter().any(|envelope| matches!(
         &envelope.event,
         Event::ThemeChanged { theme } if theme.appearance == Appearance::Light
     )));
-    assert_eq!(s.orchestrator.settings().wake_threshold, 70);
+    assert!(!s.orchestrator.settings().wake_word);
     // Recorded as a change made in the HUD is.
     assert_eq!(s.store.theme().unwrap().appearance, Appearance::Light);
-    assert_eq!(s.store.settings().unwrap().wake_threshold, 70);
+    assert!(!s.store.settings().unwrap().wake_word);
     let told: Vec<&str> = notices(&seen).iter().map(|n| n.text.as_str()).collect();
     assert_eq!(told.len(), 2, "{told:?}");
     assert!(
@@ -93,7 +93,7 @@ async fn an_ordinary_setting_changes_at_once_with_a_notice_that_says_how_to_undo
         "{told:?}"
     );
     assert!(told[0].contains("remettre « sombre »"), "{told:?}");
-    assert!(told[1].contains("de 50 à 70"), "{told:?}");
+    assert!(told[1].contains("activé → désactivé"), "{told:?}");
 }
 
 #[tokio::test]

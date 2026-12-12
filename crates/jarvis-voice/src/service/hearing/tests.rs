@@ -62,6 +62,8 @@ struct Rig {
     hearing: Hearing,
     accepted: Arc<AtomicUsize>,
     now: Instant,
+    /// Jarvis's name is listened for (`Read::names`).
+    names: bool,
 }
 
 const T0: u64 = 1_700_000_000_000;
@@ -135,30 +137,21 @@ fn rig_of(inner: ScriptedStt) -> Rig {
         hearing,
         accepted,
         now: Instant::now(),
+        names: false,
     }
 }
 
 impl Rig {
     /// Reads one block of `parts` (milliseconds, loud or not); returns the
-    /// events it gave. The wake word fires in it at the position `wake`
-    /// gives from the block's first sample, in milliseconds.
-    fn block(
-        &mut self,
-        parts: &[(usize, bool)],
-        wake: Option<u64>,
-        requests: bool,
-    ) -> Vec<VoiceEvent> {
+    /// events it gave.
+    fn block(&mut self, parts: &[(usize, bool)], requests: bool) -> Vec<VoiceEvent> {
         let samples: Vec<f32> = parts
             .iter()
             .flat_map(|&(ms, loud)| vec![if loud { 0.3 } else { 0.0 }; ms * 16])
             .collect();
         let mut found = Vec::new();
         let mut out = Vec::new();
-        let first = self.detector.history().received();
         self.detector.push(&samples, &mut found);
-        if let Some(ms) = wake {
-            self.hearing.wake_heard(first + ms * 16);
-        }
         self.now += Duration::from_millis(32);
         let read = Read {
             samples: &samples,
@@ -166,6 +159,7 @@ impl Rig {
             at_ms: T0,
             now: self.now,
             requests,
+            names: self.names,
         };
         self.hearing.hear(&read, &self.detector, &mut out);
         out
@@ -175,7 +169,7 @@ impl Rig {
     /// events they gave.
     fn read(&mut self, ms: u64, loud: bool, requests: bool) -> Vec<VoiceEvent> {
         (0..ms / 32)
-            .flat_map(|_| self.block(&[(32, loud)], None, requests))
+            .flat_map(|_| self.block(&[(32, loud)], requests))
             .collect()
     }
 
@@ -279,9 +273,9 @@ fn a_released_key_ends_the_utterance_at_once() {
 }
 
 #[test]
-fn a_request_said_in_one_breath_with_the_wake_word_is_heard() {
-    // « Jarvis, attends une seconde »: the gate opens 300 ms into the
-    // speech, once the wake word is heard, with no new speech start.
+fn a_request_under_way_when_the_gate_opens_is_heard() {
+    // The push-to-talk key pressed 300 ms into the speech: no new speech
+    // start, the speech under way is read from its start.
     let mut rig = rig("attends une seconde", Lang::Fr);
     assert_eq!(rig.read(2_000, false, false), []);
     assert_eq!(rig.read(320, true, false), []);
@@ -301,31 +295,74 @@ fn a_changed_language_is_given_to_a_transcript_that_tells_none() {
     );
 }
 
-#[test]
-fn a_call_heard_by_the_wake_word_sends_the_wake_then_its_request() {
-    let mut rig = rig("Jarvis, quelle heure est-il ?", Lang::Fr);
-    assert_eq!(rig.read(2_000, false, false), []);
-    assert_eq!(rig.read(320, true, false), []);
-    rig.hearing.wake_heard(rig.detector.history().received());
-    let mut events = rig.read(700, true, false);
-    events.extend(rig.read(3_000, false, false));
-    assert_eq!(texts(&events), ["Wake", "final: quelle heure est-il ?"]);
+/// A rig at rest whose name is listened for (ADR-0080).
+fn at_rest(text: &str) -> Rig {
+    let mut rig = rig(text, Lang::Fr);
+    rig.names = true;
+    rig
 }
 
 #[test]
-fn a_mention_heard_by_the_wake_word_opens_nothing() {
-    let mut rig = rig("Jarvis a dit qu'il pleuvrait", Lang::Fr);
-    assert_eq!(rig.read(2_000, false, false), []);
-    assert_eq!(rig.read(320, true, false), []);
-    rig.hearing.wake_heard(rig.detector.history().received());
-    let mut events = rig.read(700, true, false);
-    events.extend(rig.read(3_000, false, false));
-    assert_eq!(events, []);
-    // Fed to be read, then forgotten: at rest again.
-    let fed = rig.accepted.load(Ordering::SeqCst);
-    assert!(fed > 0);
+fn a_call_at_rest_sends_the_wake_then_its_request() {
+    let mut rig = at_rest("Jarvis, quelle heure est-il ?");
+    assert_eq!(
+        texts(&rig.utterance(false)),
+        ["Wake", "final: quelle heure est-il ?"]
+    );
+}
+
+#[test]
+fn a_call_with_the_name_at_the_end_wakes_jarvis_too() {
+    let mut rig = at_rest("Tu en penses quoi, Jarvis ?");
+    assert_eq!(
+        texts(&rig.utterance(false)),
+        ["Wake", "final: Tu en penses quoi ?"]
+    );
+}
+
+#[test]
+fn the_name_alone_at_rest_wakes_jarvis_with_no_request() {
+    let mut rig = at_rest("Jarvis.");
+    assert_eq!(texts(&rig.utterance(false)), ["Wake"]);
+}
+
+#[test]
+fn a_mention_at_rest_opens_nothing() {
+    let mut rig = at_rest("Jarvis a dit qu'il pleuvrait");
     assert_eq!(rig.utterance(false), []);
-    assert_eq!(rig.accepted.load(Ordering::SeqCst), fed);
+    // Transcribed to be read, then forgotten.
+    assert!(rig.accepted.load(Ordering::SeqCst) > 0);
+}
+
+#[test]
+fn a_sentence_without_the_name_at_rest_opens_nothing() {
+    // « J'arrive » is a French sentence, never the name.
+    for text in ["J'arrive dans cinq minutes.", "Il fait beau aujourd'hui."] {
+        let mut rig = at_rest(text);
+        assert_eq!(rig.utterance(false), [], "{text}");
+    }
+}
+
+#[test]
+fn at_rest_with_the_name_not_listened_for_nothing_is_transcribed() {
+    let mut rig = rig("Jarvis, quelle heure est-il ?", Lang::Fr);
+    assert_eq!(rig.utterance(false), []);
+    assert_eq!(rig.accepted.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn jarvis_saying_his_own_name_never_wakes_him() {
+    // EchoFilter (JAR-104) before Addressing: his voice heard back at rest.
+    let mut rig = at_rest("Jarvis, à ton service");
+    let turn = TurnId::new("t1");
+    rig.hearing.said(
+        &turn,
+        "Jarvis, à ton service, comme toujours.",
+        Lang::Fr,
+        rig.now,
+    );
+    rig.hearing.sounds(turn, rig.now);
+    assert_eq!(rig.utterance(false), []);
 }
 
 #[test]
@@ -333,53 +370,41 @@ fn a_call_whose_whole_speech_comes_in_one_long_block_is_still_heard() {
     // After a stall one block holds the whole utterance, longer than the
     // silence after which the recognizer stops being fed (about 2.9 s): its
     // speech is not counted as that silence.
-    let mut rig = rig("Jarvis, quelle heure est-il ?", Lang::Fr);
-    let mut events = rig.block(
-        &[(2_000, false), (3_000, true), (512, false)],
-        Some(4_000),
-        false,
+    let mut rig = at_rest("Jarvis, quelle heure est-il ?");
+    let mut events = rig.block(&[(2_000, false), (3_000, true), (512, false)], false);
+    events.extend(rig.read(3_000, false, false));
+    assert_eq!(texts(&events), ["Wake", "final: quelle heure est-il ?"]);
+}
+
+#[test]
+fn talk_without_the_name_then_a_call_wakes_once() {
+    let utterance = |text: &str| ScriptedUtterance {
+        text: text.to_owned(),
+        lang: Some(Lang::Fr),
+        silence_before: Duration::from_millis(1_300),
+    };
+    let mut rig = rig_of(ScriptedStt::new(
+        vec![
+            utterance("On mange à quelle heure ce soir ?"),
+            utterance("Jarvis, mets de la musique."),
+        ],
+        Duration::from_millis(200),
+        Duration::from_secs(30),
+    ));
+    rig.names = true;
+    let mut events = rig.utterance(false);
+    events.extend(rig.utterance(false));
+    assert_eq!(texts(&events), ["Wake", "final: mets de la musique."]);
+}
+
+#[test]
+fn a_call_in_a_conversation_is_a_wake_and_the_whole_request() {
+    // JAR-107: the window opens again.
+    let mut rig = at_rest("Jarvis, et demain ?");
+    assert_eq!(
+        texts(&rig.utterance(true)),
+        ["Wake", "final: Jarvis, et demain ?"]
     );
-    events.extend(rig.read(3_000, false, false));
-    assert_eq!(texts(&events), ["Wake", "final: quelle heure est-il ?"]);
-}
-
-#[test]
-fn speech_ended_in_a_block_where_other_speech_starts_is_read_from_its_start() {
-    // The wake word fired in the first speech, which the block ends before
-    // another starts: both are one utterance, read from the first.
-    let mut rig = rig("Jarvis, quelle heure est-il ?", Lang::Fr);
-    assert_eq!(rig.read(2_000, false, false), []);
-    assert_eq!(rig.read(640, true, false), []);
-    let mut events = rig.block(&[(64, false), (64, true)], Some(0), false);
-    events.extend(rig.read(3_000, false, false));
-    assert_eq!(texts(&events), ["Wake", "final: quelle heure est-il ?"]);
-    let fed = rig.accepted.load(Ordering::SeqCst);
-    // From the first start: 1.2 s before it, then everything since.
-    assert!(fed >= (1_200 + 640 + 128) * 16, "{fed}");
-}
-
-#[test]
-fn a_call_that_follows_other_speech_in_one_block_is_read_from_its_own_start() {
-    // A delayed block ends 3 s of talk, then holds the call: the wake word
-    // fired in the second speech, and the first is not read with it.
-    let mut rig = rig("Jarvis, quelle heure est-il ?", Lang::Fr);
-    assert_eq!(rig.read(2_000, false, false), []);
-    assert_eq!(rig.read(3_008, true, false), []);
-    let mut events = rig.block(&[(2_016, false), (640, true)], Some(2_400), false);
-    events.extend(rig.read(3_000, false, false));
-    assert_eq!(texts(&events), ["Wake", "final: quelle heure est-il ?"]);
-    // 1.2 s before its start, its 0.64 s and the 3 s of silence after, never
-    // the 3 s of talk before.
-    let fed = rig.accepted.load(Ordering::SeqCst);
-    assert!(fed < (1_200 + 640 + 3_000) * 16, "{fed}");
-}
-
-#[test]
-fn a_wake_word_with_no_speech_to_read_opens_nothing_later() {
-    let mut rig = rig("Jarvis, quelle heure est-il ?", Lang::Fr);
-    assert_eq!(rig.block(&[(2_000, false)], Some(1_000), false), []);
-    assert_eq!(rig.utterance(false), []);
-    assert_eq!(rig.accepted.load(Ordering::SeqCst), 0);
 }
 
 #[test]

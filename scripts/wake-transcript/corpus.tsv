@@ -1,0 +1,81 @@
+fr	call	Jarvis, quelle heure est-il ?
+fr	call	Jarvis, mets un minuteur de dix minutes.
+fr	call	Jarvis, quel temps fera-t-il demain ?
+fr	call	Jarvis, allume la lumière du salon.
+fr	call	Jarvis, rappelle-moi d'appeler ma sœur ce soir.
+fr	call	Jarvis, lis-moi mes derniers messages.
+fr	call	Jarvis, ouvre le document de la réunion.
+fr	call	Jarvis, combien font douze fois huit ?
+fr	call	Dis Jarvis, tu peux baisser le son ?
+fr	call	Hé Jarvis, ajoute du lait à la liste des courses.
+fr	call	Bonjour Jarvis, comment vas-tu ?
+fr	call	Jarvis, arrête la musique.
+fr	call	Tu en penses quoi, Jarvis ?
+fr	call	Quelle heure est-il, Jarvis ?
+fr	call	Mets de la musique douce, Jarvis.
+fr	call	On part à quelle heure demain, Jarvis ?
+fr	call	Merci beaucoup, Jarvis.
+fr	call	Tu peux m'aider à écrire un mail, Jarvis ?
+fr	call	Rappelle-moi le rendez-vous de jeudi, Jarvis.
+fr	call	Il va pleuvoir cet après-midi, Jarvis ?
+fr	mention	Jarvis a dit qu'il pleuvrait demain.
+fr	mention	J'ai demandé à Jarvis de lancer la musique.
+fr	mention	Je crois que Jarvis ne m'a pas compris.
+fr	mention	Avec Jarvis, on gagne beaucoup de temps.
+fr	none	J'arrive dans cinq minutes.
+fr	none	J'arrive tout de suite, attends-moi.
+fr	none	Le jardin est magnifique ce matin.
+fr	none	Gervais a appelé hier soir.
+fr	none	Le jarret de porc est encore au four.
+fr	none	Charles vient dîner samedi avec sa femme.
+fr	none	Il faut acheter du pain et du lait.
+fr	none	On mange à quelle heure ce soir ?
+fr	none	La réunion est décalée à jeudi matin.
+fr	none	Tu as vu le match hier soir ?
+fr	none	Je vais au travail à vélo aujourd'hui.
+fr	none	Ce film était vraiment trop long.
+fr	none	J'ai oublié mes clés dans la voiture.
+fr	none	Les enfants rentrent de l'école à quatre heures.
+fr	none	Il fait froid, ferme la fenêtre s'il te plaît.
+fr	none	Le service client ne répond jamais.
+fr	none	Ma voisine s'appelle Marie-France.
+fr	none	Les travaux commencent la semaine prochaine.
+fr	none	Est-ce que tu as pensé à arroser les plantes ?
+fr	none	Nous avons rendez-vous chez le médecin à dix heures.
+en	call	Jarvis, what time is it?
+en	call	Jarvis, set a timer for ten minutes.
+en	call	Jarvis, what's the weather tomorrow?
+en	call	Jarvis, turn on the living room lights.
+en	call	Jarvis, remind me to call my sister tonight.
+en	call	Jarvis, read me my latest messages.
+en	call	Hey Jarvis, add milk to the shopping list.
+en	call	Okay Jarvis, play some music.
+en	call	Jarvis, how much is twelve times eight?
+en	call	Jarvis, stop the music.
+en	call	What do you think, Jarvis?
+en	call	What time is it, Jarvis?
+en	call	Thanks a lot, Jarvis.
+en	call	Can you help me write an email, Jarvis?
+en	call	Is it going to rain this afternoon, Jarvis?
+en	call	Play something relaxing, Jarvis.
+en	mention	Jarvis said it would rain tomorrow.
+en	mention	I asked Jarvis to start the music.
+en	mention	I think Jarvis didn't understand me.
+en	none	I'll be there in five minutes.
+en	none	Travis called last night.
+en	none	Davis is coming over for dinner on Saturday.
+en	none	Marvin left his keys in the car.
+en	none	The garden looks beautiful this morning.
+en	none	We need to buy bread and milk.
+en	none	What time are we eating tonight?
+en	none	The meeting was moved to Thursday morning.
+en	none	Did you watch the game last night?
+en	none	I'm riding my bike to work today.
+en	none	That movie was way too long.
+en	none	The kids get home from school at four.
+en	none	It's cold, please close the window.
+en	none	Customer service never answers the phone.
+en	none	The works start next week.
+en	none	Did you remember to water the plants?
+en	none	I'm nervous about the interview tomorrow.
+en	none	The jar is on the top shelf.

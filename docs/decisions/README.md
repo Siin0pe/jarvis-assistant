@@ -85,6 +85,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0077](ADR-0077-plugins-shipped-and-installation-guarded.md) | The installers ship the built-in plugins of a list in the repository (proposed: reminders, websearch, files), built and staged by the release and checked in the built installer; the installation folder is refused like the data folder | Proposed |
 | [0078](ADR-0078-model-download-disk-side-and-smoothed-time-left.md) | A model download hashes and writes on a thread of its own fed by a bounded queue, keeps one connection per file and one model at a time (measured), and its time left follows the last seconds (indicatif's 15 s weighting) | Proposed |
 | [0079](ADR-0079-announcement-written-to-be-heard.md) | The plan's announcement is written to be heard: a file by its name, a setting in words, a question when a card waits; keys as the HUD writes them | Accepted |
+| [0080](ADR-0080-wake-by-transcript.md) | Jarvis wakes on his name in Nemotron's transcript at rest, read by the call rule; openWakeWord does not decide the wake, `wakeThreshold` has no effect, Nemotron runs with `blank_penalty` 2.0 on 2 threads | Accepted |
 
 ## Template
 

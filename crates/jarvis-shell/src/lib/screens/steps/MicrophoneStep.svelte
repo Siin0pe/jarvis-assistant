@@ -4,13 +4,18 @@
   // (`audio.devices`, `settings.update`), the level in real time while the
   // step is shown (`voice.level`, §6.7: the core measures it only while the
   // HUD is visible), and one « Jarvis » said: the step waits for a
-  // `listen.woke` from the wake word and says « entendu »; after
-  // 8 s it offers to retry or pass. It decides no choice of its own: the
-  // settings carry the microphone, and the core records what it is sent.
+  // `listen.woke`, which comes from the name found in the recognizer's
+  // transcript (ADR-0080), and says « entendu »; after 8 s it offers to
+  // retry or pass. Before the listening models are installed
+  // (`models.state`) nothing can hear the name: the step shows the level,
+  // waits for no « Jarvis » and can be passed. It decides no choice of its
+  // own: the settings carry the microphone, and the core records what it is
+  // sent.
   import { onDestroy, onMount, untrack } from "svelte";
   import type { Send } from "../../bridge/send";
   import type { AudioDevice } from "../../protocol/AudioDevice";
   import type { CoreSettings } from "../../protocol/CoreSettings";
+  import type { ModelInstall } from "../../protocol/ModelInstall";
   import type { WakeSource } from "../../protocol/WakeSource";
   import { inputDevice, microphoneOptions, refusalText } from "../../settings/voice";
   import { stillMotion } from "../../still";
@@ -18,12 +23,13 @@
   import { texts } from "../../texts";
   import Button from "../../ui/Button.svelte";
   import Select from "../../ui/Select.svelte";
-  import { chosenMicrophone, isNewWakeWord, levelPercent, WAKE_WAIT_MS } from "../microphone";
+  import { chosenMicrophone, hearsName, isNewWakeWord, levelPercent, WAKE_WAIT_MS } from "../microphone";
 
   let {
     send,
     level = 0,
     woke = null,
+    install = null,
     heard = $bindable(false),
     waitMs = WAKE_WAIT_MS,
     reducedMotion = false,
@@ -34,6 +40,8 @@
     level?: number;
     /** The last wake (`listen.woke`); a new one is what the step waits for. */
     woke?: Since<WakeSource> | null;
+    /** The models' installation (`models.state`): the name is heard once the listening models are in. */
+    install?: ModelInstall | null;
     /**
      * The wake word was heard. Bound: the frame names its primary button
      * from it (« Passer » until then, ADR-0072 point 2).
@@ -68,8 +76,12 @@
   const microphones = $derived(microphoneOptions(listed, settings?.inputDevice ?? null));
   const shownDevice = $derived(chosenMicrophone(listed, settings?.inputDevice ?? null));
   const percent = $derived(levelPercent(level));
-  /** A wake can be tested only while the system lists a microphone. */
-  const canWake = $derived(listed !== null && listed.length > 0);
+  /** The microphone's level shows while the system lists a microphone. */
+  const hasMicrophone = $derived(listed !== null && listed.length > 0);
+  /** The name can be heard: the listening models are installed (JAR-91). */
+  const nameReady = $derived(hearsName(install));
+  /** A wake can be tested only with a microphone and the listening models. */
+  const canWake = $derived(hasMicrophone && nameReady);
   const trouble = $derived(
     devices === "failed"
       ? texts.journey.microphone.devicesFailed
@@ -208,7 +220,7 @@
       </div>
     {/if}
 
-    {#if canWake}
+    {#if hasMicrophone}
       <div class="level">
         <p class="label" id="journey-level">{texts.journey.microphone.level}</p>
         <div
@@ -222,7 +234,13 @@
           <div class="fill" class:still style:width={`${percent}%`}></div>
         </div>
       </div>
+    {/if}
 
+    {#if hasMicrophone && !nameReady}
+      <p class="wake" aria-live="polite">{texts.journey.microphone.installing}</p>
+    {/if}
+
+    {#if canWake}
       <p class="wake" class:heard aria-live="polite">
         {#if heard}
           {texts.journey.microphone.heard}

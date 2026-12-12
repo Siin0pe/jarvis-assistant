@@ -24,7 +24,7 @@ mod system_paths;
 mod tray;
 mod updates;
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use anyhow::Context as _;
@@ -104,14 +104,9 @@ fn resources_dir(package: &tauri::PackageInfo) -> Option<PathBuf> {
         .ok()
 }
 
-/// The voice over the system's devices and the data folder's models. The
-/// resources folder may hold the ONNX Runtime the wake word loads (JAR-178).
-fn system_voice(data: &DataDir, resources: Option<&Path>) -> SystemVoice {
-    let voice = SystemVoice::new(data.models_dir()).with_wakeword_dir(data.wakeword_dir());
-    match resources {
-        Some(resources) => voice.with_runtime_dir(resources.to_path_buf()),
-        None => voice,
-    }
+/// The voice over the system's devices and the data folder's models.
+fn system_voice(data: &DataDir) -> SystemVoice {
+    SystemVoice::new(data.models_dir())
 }
 
 /// The build's plugins: their folders in the resources, their servers'
@@ -169,7 +164,7 @@ pub fn run() -> anyhow::Result<i32> {
 
     let mut context = tauri::generate_context!();
     let resources = resources_dir(context.package_info());
-    let voice = system_voice(&data, resources.as_deref());
+    let voice = system_voice(&data);
     let plugins = system_plugins(resources)?;
 
     let updater = Arc::new(TauriUpdater::new());

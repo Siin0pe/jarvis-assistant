@@ -9,7 +9,7 @@ use parking_lot::Mutex;
 use tokio::task::JoinHandle;
 use tokio_util::sync::{CancellationToken, DropGuard};
 
-use super::ready::ModelReady;
+use super::ready::{ListeningReady, ModelReady};
 use crate::events::EventBus;
 
 pub(super) struct Shared {
@@ -18,6 +18,9 @@ pub(super) struct Shared {
     /// Told when a language model or a vision projector became ready; set
     /// once, at assembly.
     pub(super) ready: OnceLock<Arc<dyn ModelReady>>,
+    /// Told when the last listening model became ready; set once, at
+    /// assembly.
+    pub(super) listening: OnceLock<Arc<dyn ListeningReady>>,
     /// The installation as last published, with the token of the run that
     /// may change it. Each change is published under this lock, so the
     /// events leave in the order of the changes.

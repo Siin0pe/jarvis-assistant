@@ -191,6 +191,12 @@ export const onboardingTexts = {
     level: "Niveau du micro",
     /** The step waits for one « Jarvis ». */
     waiting: "Dis « Jarvis ».",
+    /**
+     * The listening models are not installed yet: nothing can hear the
+     * name, so the step does not wait for it.
+     */
+    installing:
+      "Le réveil par le nom attend les modèles d'écoute. Tu peux passer cette étape.",
     /** The wake word was heard. */
     heard: "Jarvis t'a entendu.",
     /** Nothing was heard within the step's wait (`WAKE_WAIT_MS`). */

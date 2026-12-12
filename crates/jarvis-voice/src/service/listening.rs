@@ -1,12 +1,11 @@
 //! The listening thread: microphone, echo cancellation, sound level, speech
-//! detection, the wake word, and the recognizer fed from a speech start
-//! (spec §6.1, JAR-111).
+//! detection, and the recognizer fed from a speech start, which also hears
+//! Jarvis's name at rest (spec §6.1, JAR-111, JAR-91).
 //!
 //! ```text
 //! commands ──► jarvis-listen thread: AudioCapture ──► InputMeter (levels)
 //!                                                 └─► EchoCanceller ──► SpeechDetector ──► voice.speech_start
-//!                                                                                      ├─► WakeWord ──► voice.wake
-//!                                                                                      └─► Hearing ──► voice.final, voice.bargein
+//!                                                                                      └─► Hearing ──► voice.wake, voice.final, voice.bargein
 //! ```
 //!
 //! The thread reads the microphone once a frame (32 ms), waiting on its
@@ -30,13 +29,13 @@ use super::config::{ECHO_TAIL, READ_EVERY, capture_settings, detector_settings, 
 use super::control::{Command, Gate, Wanted};
 use super::events;
 use super::hearing::{Hearing, Read};
-use super::ports::{ListeningParts, LoadRecognizer, VoiceStartError, WakeWord};
+use super::ports::{ListeningParts, LoadRecognizer, VoiceStartError};
 use crate::aec::{CancellerSettings, EchoCanceller, ReferenceReader};
 use crate::capture::{AudioBackend, AudioCapture, CaptureError};
 use crate::clock::Clock;
 use crate::echo::{EchoFilter, EchoSettings};
 use crate::levels::{InputMeter, Levels};
-use crate::speech::{SpeechDetector, SpeechEvent};
+use crate::speech::SpeechDetector;
 use crate::stt::EndpointSettings;
 use crate::vad::Vad;
 
@@ -97,6 +96,7 @@ impl Listening {
             mode: wanted.mode,
             listen: wanted.listen,
             pressed: false,
+            wake_word: wanted.wake_word,
         };
         let canceller = reference.map(|reference| {
             let mut canceller =
@@ -106,7 +106,6 @@ impl Listening {
         });
         let audio = Arc::clone(&parts.audio);
         let device = wanted.device;
-        let wake = parts.wake;
         let meter = levels.input_meter();
         let recognizer = parts.recognizer;
         let lang = wanted.lang;
@@ -126,12 +125,12 @@ impl Listening {
                     canceller,
                     detector,
                     hearing: None,
-                    wake,
                     meter,
                     gate,
                     speech_ready,
                     unheard: None,
                     started: false,
+                    lang,
                     events,
                     clock,
                 };
@@ -197,7 +196,6 @@ struct Thread {
     detector: SpeechDetector<Box<dyn Vad>>,
     /// `None` without a recognizer.
     hearing: Option<Hearing>,
-    wake: Option<Box<dyn WakeWord>>,
     meter: InputMeter,
     gate: Gate,
     speech_ready: bool,
@@ -205,6 +203,8 @@ struct Thread {
     unheard: Option<VoiceHealth>,
     /// The start is over: a command may open the microphone.
     started: bool,
+    /// The settings' language, for a recognizer loaded later.
+    lang: Lang,
     events: UnboundedSender<VoiceEvent>,
     /// The time between frames, and the sleep a command cuts short
     /// (JAR-129).
@@ -284,7 +284,6 @@ impl Thread {
             {
                 self.send(VoiceEvent::SpeechStart);
             }
-            self.hear_wake(&found);
             if let Some(hearing) = self.hearing.as_mut() {
                 let read = Read {
                     samples,
@@ -292,6 +291,7 @@ impl Thread {
                     at_ms: epoch_ms(),
                     now,
                     requests: self.gate.open(),
+                    names: self.gate.hears_wake(),
                 };
                 hearing.hear(&read, &self.detector, &mut heard);
                 for event in heard.drain(..) {
@@ -306,31 +306,6 @@ impl Thread {
         }
     }
 
-    fn hear_wake(&mut self, found: &[SpeechEvent]) {
-        let Some(wake) = self.wake.as_mut() else {
-            return;
-        };
-        if !self.gate.hears_wake() {
-            return;
-        }
-        match wake.hear(found, self.detector.history()) {
-            Ok(None) => {}
-            Ok(Some(woke_at)) => {
-                wake.reset();
-                // At rest, the transcript tells a call first (JAR-95),
-                // whether or not its speech has ended (JAR-229).
-                match self.hearing.as_mut() {
-                    Some(hearing) if !self.gate.open() => hearing.wake_heard(woke_at),
-                    _ => events::send(&self.events, VoiceEvent::Wake),
-                }
-            }
-            Err(error) => {
-                wake.reset();
-                tracing::warn!(%error, "wake word failed");
-            }
-        }
-    }
-
     fn apply(&mut self, command: Command) {
         let was_open = self.gate.open();
         let now = Instant::now();
@@ -338,6 +313,7 @@ impl Thread {
             Command::Mode(mode) => self.gate.mode = mode,
             Command::Listen(listen) => self.gate.listen = listen,
             Command::PushToTalk(pressed) => self.gate.pressed = pressed,
+            Command::WakeWord(on) => self.gate.wake_word = on,
             Command::Device(device) => {
                 if device != self.device {
                     self.device = device;
@@ -351,6 +327,7 @@ impl Thread {
                 }
             }
             Command::Language(lang) => {
+                self.lang = lang;
                 if let Some(hearing) = self.hearing.as_mut() {
                     hearing.set_language(lang);
                 }
@@ -377,6 +354,14 @@ impl Thread {
                 }
                 return;
             }
+            Command::Recognizer(load) => {
+                if self.hearing.is_none()
+                    && let Some(load) = load.take()
+                {
+                    self.load_recognizer(load);
+                }
+                return;
+            }
             Command::TurnEnded(turn_id) => {
                 if let Some(hearing) = self.hearing.as_mut() {
                     hearing.turn_ended(&turn_id, now);
@@ -391,11 +376,6 @@ impl Thread {
             }
         } else if self.capture.is_none() && self.started {
             self.open();
-        }
-        if !self.gate.hears_wake()
-            && let Some(wake) = self.wake.as_mut()
-        {
-            wake.reset();
         }
         if was_open && !self.gate.open() && self.gate.mode == VoiceMode::Ptt {
             // The key released ends the utterance where the audio stops; a
@@ -436,6 +416,26 @@ impl Thread {
 
     /// Reports the microphone's state, only while the voice speaks: when
     /// speech failed, `voice.health` keeps saying why.
+    /// Loads the recognizer installed after the start (JAR-91): Jarvis
+    /// hears requests and his name from then on.
+    fn load_recognizer(&mut self, load: LoadRecognizer) {
+        match hearing(load, self.lang) {
+            Ok(hearing) => {
+                self.hearing = Some(hearing);
+                self.unheard = None;
+                tracing::info!("speech recognition loaded once its model was installed");
+                if self.capture.is_some() {
+                    self.report(VoiceHealth::Ready);
+                }
+            }
+            Err(reason) => {
+                let health = VoiceHealth::Failed { reason };
+                self.unheard = Some(health.clone());
+                self.report(health);
+            }
+        }
+    }
+
     fn report(&self, health: VoiceHealth) {
         if self.speech_ready {
             self.send(VoiceEvent::Health { health });
@@ -448,9 +448,6 @@ impl Thread {
         self.restart_canceller();
         if let Some(hearing) = self.hearing.as_mut() {
             hearing.drop_utterance();
-        }
-        if let Some(wake) = self.wake.as_mut() {
-            wake.reset();
         }
         if self.detector.reset().is_some() {
             tracing::debug!("utterance dropped: the microphone stopped");

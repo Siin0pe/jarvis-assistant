@@ -254,7 +254,7 @@ pub trait VoiceLink: Send + Sync {
     async fn set_listen_state(&self, state: ListenState);
     /// Push-to-talk key pressed or released, in `Ptt` mode.
     async fn push_to_talk(&self, pressed: bool);
-    /// Applies the voice settings: wake word sensitivity, microphone,
+    /// Applies the voice settings: waking on the name, microphone,
     /// voices. Called at start and on `settings.changed`.
     async fn configure(&self, settings: &CoreSettings) -> Result<(), VoiceError>;
     /// The microphones (`audio.devices`).

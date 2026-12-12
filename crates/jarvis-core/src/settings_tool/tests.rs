@@ -68,8 +68,10 @@ fn every_setting_of_jarvis_has_a_category() {
             Target::Shortcut(_) => field == "shortcuts",
             Target::Appearance | Target::Profile => false,
         });
-        // The revision is the core's own.
-        assert!(listed || field == "revision", "{field} has no category");
+        // The revision is the core's own; the wake threshold has no effect
+        // and no tool offers it (ADR-0080).
+        let unlisted = field == "revision" || field == "wakeThreshold";
+        assert!(listed || unlisted, "{field} has no category");
     }
 }
 
@@ -165,7 +167,6 @@ fn a_value_is_read_by_the_settings_own_type() {
 
     for (key, value) in [
         ("wakeWord", json!("false")),
-        ("wakeThreshold", json!(300)),
         ("autoPauseMs", json!(-1)),
         ("language", json!("de")),
         ("theme", json!("blue")),

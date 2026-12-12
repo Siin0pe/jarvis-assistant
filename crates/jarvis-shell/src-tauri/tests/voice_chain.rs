@@ -1,7 +1,7 @@
 //! The recette of the whole voice chain on files (JAR-139): Jarvis
 //! assembled by the shell, on the real models (echo cancellation, Silero
-//! VAD v6, openWakeWord's « Jarvis », the call rule, Nemotron and its
-//! endpointer, the orchestrator, the voice), with a fake llama-server that
+//! VAD v6, Nemotron and its endpointer, « Jarvis » found in its transcript
+//! and the call rule (ADR-0080), the orchestrator, the voice), with a fake llama-server that
 //! answers a fixed text. A [`Room`] plays synthetic clips into a fake
 //! microphone at a sound card's pace and renders the voice in real time,
 //! its echo sent back into the microphone.
@@ -10,7 +10,7 @@
 //! name, one at a time (nextest's `voice-chain` test group):
 //!
 //! ```text
-//! JARVIS_TEST_MODELS=… ORT_DYLIB_PATH=… JARVIS_TEST_VOICE_CLIPS=… \
+//! JARVIS_TEST_MODELS=… JARVIS_TEST_VOICE_CLIPS=… \
 //! JARVIS_TEST_VOICE_OUT=<report folder> \
 //! cargo nextest run -p jarvis-shell --test voice_chain --run-ignored only <test>
 //! ```
@@ -82,8 +82,8 @@ async fn a_request_its_follow_up_and_a_stop_go_through_the_real_chain() {
     println!("start: {:.2} s", chain.start_seconds);
 
     // « Jarvis, quelle heure est-il ? »: woken, heard, answered whole.
-    // A take the wake word model hears offline (`clips.py` picks it): the
-    // chain is under test here, not the wake word's recall.
+    // A take `clips.py` picks: the chain is under test here, not the
+    // recall of the name.
     let first = clips
         .iter()
         .find(|clip| clip.entry.kind == "scenario")

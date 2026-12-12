@@ -58,7 +58,7 @@ pub use jarvis_protocol::WakeSource;
 pub use listen::{ListenController, ListenTimeouts};
 pub use memory::Memory;
 pub use memory_tool::MemoryLink;
-pub use model_install::{ModelInstaller, ModelReady, PROGRESS_TICK};
+pub use model_install::{ListeningReady, ModelInstaller, ModelReady, PROGRESS_TICK};
 pub use onboarding::{
     JourneyHost, JourneySelection, LanguageGate, Onboarding, OnboardingHost,
     policy as onboarding_policy,
