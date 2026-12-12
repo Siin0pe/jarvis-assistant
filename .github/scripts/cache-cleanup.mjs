@@ -1,12 +1,11 @@
-// Deletes the Actions cache entries that a newer entry supersedes (JAR-50).
+// Deletes the Actions cache entries that a newer entry supersedes.
 //
 // A cache key ends with hashes of its inputs: `Swatinem/rust-cache` writes
 // `v0-rust-<job>-<os>-<arch>-<environment hash>-<manifest hash>`, and
 // `actions/setup-node` writes `node-cache-<os>-<arch>-npm-<lockfile hash>`.
 // When a manifest, a lockfile or the toolchain changes, the next run on `main`
-// saves a new key and nothing deletes the old one: every change of
-// `Cargo.lock` added one full set of Rust caches, and the repository went past
-// GitHub's 10 GB limit.
+// saves a new key and nothing deletes the old one, so each change of
+// `Cargo.lock` adds a full set of Rust caches toward GitHub's 10 GB limit.
 //
 // The key without its trailing hashes names a family (one job on one system).
 // For each Git ref and family, only the most recently created entry is kept:

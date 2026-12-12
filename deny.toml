@@ -22,7 +22,7 @@ allow = [
     "MIT-0",
     "0BSD",
 ]
-# Build dependencies of `sherpa-onnx-sys` (JAR-81), which downloads its
+# Build dependencies of `sherpa-onnx-sys`, which downloads its
 # libraries over HTTPS (`ureq`, `rustls`) and unpacks them (`zip`, `bzip2`).
 # Their licenses are permissive; each is allowed for its crate only.
 exceptions = [
@@ -31,7 +31,7 @@ exceptions = [
     { crate = "untrusted", allow = ["ISC"] },
     { crate = "webpki-roots", allow = ["CDLA-Permissive-2.0"] },
     # The system's certificate store of `reqwest` 0.13, which the updater
-    # reads the release endpoint with (JAR-36): the same license as
+    # reads the release endpoint with: the same license as
     # `webpki-roots`.
     { crate = "webpki-root-certs", allow = ["CDLA-Permissive-2.0"] },
     { crate = "libbz2-rs-sys", allow = ["bzip2-1.0.6"] },

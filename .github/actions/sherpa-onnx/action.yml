@@ -17,7 +17,7 @@ runs:
     # manifests. Saved on `main` only, like the Rust caches: a pull request
     # restores `main`'s entry, and one that changes the script or a pin
     # downloads again; the cache cleanup deletes an entry of `main` that a
-    # newer key supersedes (JAR-50).
+    # newer key supersedes.
     - name: Restore the sherpa-onnx files
       id: restore
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -29,9 +29,9 @@ runs:
       shell: bash
       run: node .github/scripts/sherpa-onnx.mjs "${{ runner.temp }}/sherpa-onnx"
 
-    # The wake word loads ONNX Runtime 1.31 by absolute path (JAR-178): the
+    # The wake word loads ONNX Runtime by absolute path: the
     # Windows bundle carries Microsoft's DLL with the license and third-party
-    # notices the MIT license requires (JAR-219), and `tauri-build` copies
+    # notices the MIT license requires, and `tauri-build` copies
     # them from the checkout, so every Windows job that builds the shell needs
     # them there. Kept with the same cache entry as the other native files.
     - name: Download the ONNX Runtime DLL and its notices

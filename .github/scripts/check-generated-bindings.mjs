@@ -1,8 +1,6 @@
 // Fails when the TypeScript bindings generated from `jarvis-protocol` are not
-// committed (ADR-0006). `git diff --exit-code` alone misses a NEW binding: it
-// is untracked, so the diff stays empty and the local CI passes while GitHub's
-// `git status --porcelain` fails (JAR-249). The whole folder is read, untracked
-// files included.
+// committed (ADR-0006). The whole folder is read with `git status --porcelain
+// --untracked-files=all`, so a new, untracked binding fails too.
 
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";

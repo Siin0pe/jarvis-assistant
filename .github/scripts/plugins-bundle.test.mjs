@@ -39,7 +39,7 @@ test("the test plugin is never shipped (ADR-0060)", () => {
   assert.ok(!SHIPPED.includes("echo"));
 });
 
-test("the plugins the recipe on a clean machine tries are shipped (JAR-270)", () => {
+test("the plugins the recipe on a clean machine tries are shipped", () => {
   for (const folder of ["reminders", "websearch", "files"]) {
     assert.ok(SHIPPED.includes(folder), folder);
   }

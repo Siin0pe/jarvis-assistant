@@ -52,18 +52,15 @@ function fakeArchives() {
   return RELEASE.archives.map((archive) => zipOf(archive.entries.map((name) => [name, `content of ${name}`])));
 }
 
-test("the llama.cpp release is one pinned tag, CUDA 13.5, checked by SHA-256", () => {
-  assert.equal(RELEASE.tag, "b13098");
-  assert.equal(RELEASE.cuda, "13.5");
-  // Blackwell (sm_120, the RTX 5080) has native code only in CUDA 12.8 and
-  // later: llama.cpp's release builds list `120a-real` from that version.
+test("the llama.cpp release is one pinned tag, a CUDA with sm_120 code, checked by SHA-256", () => {
+  // Blackwell (sm_120) has native code only in CUDA 12.8 and later:
+  // llama.cpp's release builds list `120a-real` from that version.
   assert.ok(Number(RELEASE.cuda) >= 12.8, "the build must hold sm_120 code");
-  assert.equal(RELEASE.archives.length, 2);
   for (const archive of RELEASE.archives) {
     assert.match(archive.sha256, /^[0-9a-f]{64}$/);
     assert.ok(archive.url.startsWith(`https://github.com/ggml-org/llama.cpp/releases/download/${RELEASE.tag}/`));
     assert.ok(archive.url.endsWith(archive.name));
-    assert.ok(archive.name.includes("win-cuda-13.5-x64"), archive.name);
+    assert.ok(archive.name.includes(`win-cuda-${RELEASE.cuda}-x64`), archive.name);
   }
   const [llama, cudart] = RELEASE.archives;
   assert.ok(llama.entries.includes("llama-server.exe"));
@@ -81,10 +78,9 @@ test("the llama.cpp release is one pinned tag, CUDA 13.5, checked by SHA-256", (
 test("the repository holds the notice the installer ships", async () => {
   const notice = await readFile(new URL(`../../crates/jarvis-shell/src-tauri/${RELEASE.notice}`, import.meta.url), "utf8");
   assert.ok(notice.includes("MIT License"));
-  assert.ok(notice.includes("Copyright (c) 2023-2026 The ggml authors"));
-  assert.ok(notice.includes("Attachment A"));
-  assert.ok(notice.includes("cublasLt64_13.dll"));
-  assert.ok(notice.includes("580"));
+  // Every redistributable NVIDIA file the installer ships is named in it.
+  const [, cudart] = RELEASE.archives;
+  for (const name of cudart.entries) assert.ok(notice.includes(name), name);
 });
 
 test("tauri.conf.json names no sidecar: only the release adds it", async () => {

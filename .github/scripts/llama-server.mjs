@@ -1,10 +1,9 @@
 // Downloads the CUDA build of llama-server and the CUDA runtime it needs, and
-// stages them for the Windows installer (JAR-252, ADR-0070).
+// stages them for the Windows installer (ADR-0070).
 //
 // Usage: node .github/scripts/llama-server.mjs <download-folder> <src-tauri-folder> [config-file]
 //
-// Each archive is checked by the SHA-256 its release publishes, which was
-// also measured on the downloaded file when the pin was chosen. Then:
+// Each archive is checked by the SHA-256 its release publishes. Then:
 //   <src-tauri-folder>/binaries/llama-server-x86_64-pc-windows-msvc.exe  the sidecar (`externalBin`)
 //   <src-tauri-folder>/resources/llama-server/*                          its DLLs and the OpenMP license
 // and, when `config-file` is given (the release's `--config` file), its

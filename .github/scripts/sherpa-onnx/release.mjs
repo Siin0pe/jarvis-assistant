@@ -1,10 +1,9 @@
 // Data leaf: the sherpa-onnx static libraries and the files of the voice
-// tests (JAR-81), with the rule that picks the archive of a system, which
-// lives with its data (JAR-288, the `squares` model: a leaf imports nothing
-// and is tested alone).
+// tests, with the rule that picks the archive of a system, which lives with
+// its data: a leaf imports nothing and is tested alone.
 //
-// Digests: the GitHub release's asset digests, checked against a download
-// (JAR-81); `silero_vad_v5.onnx` and the recording have no digest on GitHub,
+// Digests: the GitHub release's asset digests, checked against a download;
+// `silero_vad_v5.onnx` and the recording have no digest on GitHub,
 // theirs was computed from a download. The voice archive is the one
 // `models.lock` names, and the test `linked_library_is_the_locked_release` of
 // `jarvis-voice` fails when the libraries differ from `Cargo.lock`'s release.
@@ -57,7 +56,7 @@ export const TEST_FILES = [
  */
 export const TEST_ARCHIVES = [
   {
-    // The French voice of the speech engine (JAR-99, ADR-0032).
+    // The French voice of the speech engine (ADR-0032).
     variable: "JARVIS_TEST_VOICE_FR",
     name: "vits-coqui-fr-css10",
     url: `${RELEASES}/tts-models/vits-coqui-fr-css10.tar.bz2`,

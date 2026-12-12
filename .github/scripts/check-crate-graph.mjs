@@ -5,8 +5,7 @@
 //
 // It makes the « Ports and adapters » rule of AGENTS.md a check: `jarvis-core`
 // depends on `jarvis-protocol` only, an adapter never depends on the core, and
-// the plugins share only the protocol and their helpers. Until JAR-289 a
-// reviewer read `Cargo.toml` by hand.
+// the plugins share only the protocol and their helpers.
 //
 // The graph is read from `cargo metadata --no-deps`, the manifests the build
 // reads (Cargo reference, « cargo metadata »: `packages[].dependencies` with
@@ -102,7 +101,7 @@ function main() {
   }
   const waiting = ALLOWED.filter((entry) => entry.confirm === true).length;
   console.log(
-    `${edges.length} dependencies between ${packages.length} workspace crates, ${ALLOWED.length + ALLOWED_DEV.length} entries, ${waiting} to be confirmed by the human`,
+    `${edges.length} dependencies between ${packages.length} workspace crates, ${ALLOWED.length + ALLOWED_DEV.length} entries, ${waiting} awaiting a decision`,
   );
 }
 

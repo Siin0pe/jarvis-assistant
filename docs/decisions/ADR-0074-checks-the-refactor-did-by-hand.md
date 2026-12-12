@@ -25,6 +25,17 @@ Proposals for the human, none made here:
 2. The `spawn` wrapper and its `disallowed_methods` entry, with the 36 `tokio::spawn` sites sorted into those of a turn and the others.
 3. A HUD boundary check, after reading the documentation of the candidate tools.
 
+### Why the responsibilities check reads the module graph
+
+No existing tool limits an outside crate to some modules:
+
+- clippy's `disallowed_types` and `disallowed_methods` are set by a type or method path and apply to the whole crate, with no module condition (Clippy's lint list, `disallowed_types`; `clippy.toml` has no per-module setting).
+- `cargo deny`'s `bans` denies a crate for the whole dependency graph, not a module (cargo-deny, « bans »).
+- `archunit` 0.0.6 restricts the external crates a file depends on (`depend_on_external_modules`, its README), but its subject is a file, not a module, so the map would name file globs kept in step with the modules by hand. It runs as a `cargo test` in each package and reports an empty selector, not an allowed crate that no longer appears, which ADR-0041 requires.
+- `cargo-layers` 0.1.0 lists in `[package.metadata.layers] restrict` the paths only some modules may name. It reads one package's library or its only binary (README, « What the check reads ») where this workspace has packages with both, it sets rules only for modules the crate root declares, it reports no rule that no longer applies, and it refuses a module declared with `#[path]` (`Error::PathAttribute` in its `src/lib.rs`), which `jarvis-voice`'s `priority` uses.
+
+`check-crate-responsibilities.mjs` reads the graph of `cargo-modules` instead, attributes each `uses` edge to the module that holds the item, and fails on an entry no use matches.
+
 ## Consequences
 
 - The 40 allowed edges are the workspace as found on 2026-12-11, not a design the human chose: the four marked `confirm: true` are for the human to keep, move into the protocol or forbid.
@@ -36,5 +47,5 @@ Proposals for the human, none made here:
 
 - Cargo reference, « cargo metadata » (`packages[].dependencies[].kind`); `cargo-deny` book, « bans ».
 - Clippy lint list, `disallowed_methods`, `disallowed_types`, `disallowed_macros`; this repository's `clippy.toml`.
-- `.github/scripts/check-os-less.mjs` and `check-crate-responsibilities.mjs`, headers (the tools read for JAR-272 and JAR-290).
+- `.github/scripts/check-os-less.mjs` and `check-crate-responsibilities.mjs`, headers; `archunit` and `cargo-layers`, READMEs and source.
 - ADR-0014, ADR-0041, AGENTS.md « Ports and adapters ».

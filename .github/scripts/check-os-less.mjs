@@ -16,13 +16,7 @@
 // - a `cfg` or `cfg_attr` attribute, or a `cfg!` macro, whose predicate
 //   names `windows`, `unix`, `target_os` or `target_family`;
 // - `target_arch` is not one: it selects a CPU (the voice's int8 kernels,
-//   the bench's machine reading), not an operating system. It is out of this
-//   ticket's scope (JAR-290) and listed for a later decision.
-//
-// Hard-coded system names and paths (`std::env::consts::OS`, `C:\`, `%APPDATA%`,
-// a separator, a system folder read from an environment variable) were
-// audited by JAR-290 on Linear, each with its refactor ticket; the ticket
-// made the `cfg` the rule checked here automatically.
+//   the bench's machine reading), not an operating system.
 //
 // What is allowed, without an entry:
 // - a per-system implementation file: its name is `windows.rs`, `linux.rs`,
@@ -36,13 +30,10 @@
 //   `*_tests.rs`, or anything inside a `#[cfg(test)]` module. Tests may
 //   check a system's own behaviour; the rule is about business code.
 //
-// An exception is a file that is neither, with its reason: `ALLOWED` for a
-// module that is the per-system switch itself, `PENDING` for a gap that a
-// refactor ticket still owns (JAR-290's audit on Linear). The lists live in
-// `check-os-less/exceptions.mjs`, a leaf both this script and its test read.
-// Both fail on an entry that no longer matches a system cfg, as `#[expect]`
-// reports a lint that no longer fires (ADR-0041): a fixed gap must remove
-// its entry.
+// An exception is a file that is neither, with its reason, in `ALLOWED`
+// (`check-os-less/exceptions.mjs`, a leaf both this script and its test
+// read). An entry that no longer matches a system cfg fails the check, as
+// `#[expect]` reports a lint that no longer fires (ADR-0041).
 //
 // A file the check cannot read is never silently passed: `main` reads every
 // tracked file and lets a read error fail the run, as check-file-length.mjs
@@ -52,9 +43,9 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { ALLOWED, PENDING } from "./check-os-less/exceptions.mjs";
+import { ALLOWED } from "./check-os-less/exceptions.mjs";
 
-export { ALLOWED, PENDING };
+export { ALLOWED };
 
 /** The words of a `cfg` predicate that make it an operating system's. */
 export const SYSTEM_KEYS = ["windows", "unix", "target_os", "target_family"];
@@ -337,30 +328,24 @@ export function scanFile(path, source) {
  * each violation that no entry excuses, and each entry that no longer
  * matches one (ADR-0041).
  */
-export function problems(files, allowed = ALLOWED, pending = PENDING) {
+export function problems(files, allowed = ALLOWED) {
   const found = [];
   const violations = files.flatMap(({ path, source }) => scanFile(path, source).violations);
-  const excused = new Set([...allowed, ...pending].map((entry) => entry.path));
+  const excused = new Set(allowed.map((entry) => entry.path));
   for (const violation of violations) {
     if (excused.has(violation.path)) continue;
     found.push(
-      `${violation.path}:${violation.line}: system cfg \`${violation.expression}\` outside a per-system module: put it behind a trait in a module per system (docs/rules/code.md, « Code rules »; ADR-0014), or add the file to ALLOWED or PENDING with its reason`,
+      `${violation.path}:${violation.line}: system cfg \`${violation.expression}\` outside a per-system module: put it behind a trait in a module per system (docs/rules/code.md, « Code rules »; ADR-0014), or add the file to ALLOWED with its reason`,
     );
   }
-  const lists = [
-    [allowed, "ALLOWED"],
-    [pending, "PENDING"],
-  ];
-  for (const [list, name] of lists) {
-    for (const entry of list) {
-      const file = files.find((candidate) => candidate.path === entry.path);
-      if (file === undefined) {
-        found.push(`${entry.path}: listed in ${name} but the file is gone: remove the entry`);
-      } else if (!violations.some((violation) => violation.path === entry.path)) {
-        found.push(
-          `${entry.path}: listed in ${name} but no system cfg outside a per-system module: remove the entry`,
-        );
-      }
+  for (const entry of allowed) {
+    const file = files.find((candidate) => candidate.path === entry.path);
+    if (file === undefined) {
+      found.push(`${entry.path}: listed in ALLOWED but the file is gone: remove the entry`);
+    } else if (!violations.some((violation) => violation.path === entry.path)) {
+      found.push(
+        `${entry.path}: listed in ALLOWED but no system cfg outside a per-system module: remove the entry`,
+      );
     }
   }
   return found;
@@ -385,7 +370,7 @@ function main() {
   const exempt = scans.reduce((sum, scan) => sum + scan.perSystemOrTest, 0);
   const outside = scans.reduce((sum, scan) => sum + scan.violations.length, 0);
   console.log(
-    `${files.length} Rust files, ${total} system cfgs: ${seams} module seams, ${exempt} in per-system files or tests, ${outside} outside (${ALLOWED.length} allowed, ${PENDING.length} pending)`,
+    `${files.length} Rust files, ${total} system cfgs: ${seams} module seams, ${exempt} in per-system files or tests, ${outside} outside (${ALLOWED.length} allowed)`,
   );
 }
 

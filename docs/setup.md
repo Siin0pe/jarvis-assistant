@@ -40,12 +40,11 @@ Run from the repository root.
 | Test the HUD: its components (vitest, happy-dom), then the contrast of both themes | `npm test -w jarvis-shell` |
 | Show the base components in each state | `npm run dev`, then open `http://localhost:1420/?demo=components` (`&theme=light` for the light theme; development only) |
 | Check that no module imports one that imports it back, in every library and binary | `node .github/scripts/check-module-cycles.mjs` ([cargo-modules](https://lib.rs/crates/cargo-modules) builds the graph; install it with `cargo install cargo-modules@0.28.0 --locked`) |
-| Check that each outside crate stays in the module that owns it | `node .github/scripts/check-crate-responsibilities.mjs` (the same cargo-modules graph; the map and its pending violations are in `check-crate-responsibilities/responsibilities.mjs`) |
+| Check that each outside crate stays in the module that owns it | `node .github/scripts/check-crate-responsibilities.mjs` (the same cargo-modules graph; the map is in `check-crate-responsibilities/responsibilities.mjs`) |
 | Check that a workspace crate depends only on the crates its entry allows | `node .github/scripts/check-crate-graph.mjs` (the allowed edges and their reasons are in `check-crate-graph/graph.mjs`) |
-| Check that no business code names a system outside a per-system module | `node .github/scripts/check-os-less.mjs` (its `ALLOWED` and `PENDING` lists carry each entry's reason) |
+| Check that no business code names a system outside a per-system module | `node .github/scripts/check-os-less.mjs` (its `ALLOWED` list carries each entry's reason) |
 | Check that no Rust file passes 500 lines | `node .github/scripts/check-file-length.mjs` |
 | Check the files agents read: the root `AGENTS.md` under 200 lines, a `CLAUDE.md` beside each `AGENTS.md`, no rule written twice, no broken link or reference | `node .github/scripts/check-agent-docs.mjs` (ADR-0075) |
-| Check that the rules of an older `AGENTS.md` are all still somewhere | `node .github/scripts/check-agent-docs/compare-rules.mjs <git ref>` |
 | Test the CI scripts | `node --test ".github/scripts/**/*.test.mjs"` |
 | Check dependencies (advisories, licenses, bans, sources) | `cargo deny --all-features check -D advisory-not-detected -D license-exception-not-encountered` ([cargo-deny](https://github.com/EmbarkStudios/cargo-deny); `cargo install cargo-deny --locked`) |
 | Audit npm dependencies | `npm audit` |
@@ -268,7 +267,7 @@ A release is a tag on a commit of `main`, on one of two channels (JAR-35, JAR-25
 - `vX.Y.Z` is the live channel. It prepares a **draft** GitHub Release with `latest.json`, which a live build reads from `releases/latest/download/latest.json`; the Release stays a draft until the human reads its notes and publishes it.
 - `vX.Y.Z-beta.N` is the beta channel. Its Release publishes at once as a **prerelease**, and after both systems have built, its `latest.json` is copied to a fixed `beta` Release as `latest-beta.json`. A beta build reads that file first, then `latest.json`, so it receives the beta's and the live releases.
 
-Once, by the repository owner (JAR-251): generate the update key with `npx tauri signer generate -w ~/.tauri/jarvis.key` and keep an offline copy of the key and its password (without them no installed copy can be updated); create the `release` environment (Settings, Environments) with the owner as required reviewer and deployments limited to `v*` tags; add its secrets `TAURI_SIGNING_PRIVATE_KEY` (the file's content) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`; add the repository variable `TAURI_UPDATER_PUBKEY` (the content of `jarvis.key.pub`, not a secret). The workflow stops at once, saying what is missing, if one of them is not set.
+Once, by the repository owner: generate the update key with `npx tauri signer generate -w ~/.tauri/jarvis.key` and keep an offline copy of the key and its password (without them no installed copy can be updated); create the `release` environment (Settings, Environments) with the owner as required reviewer and deployments limited to `v*` tags; add its secrets `TAURI_SIGNING_PRIVATE_KEY` (the file's content) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`; add the repository variable `TAURI_UPDATER_PUBKEY` (the content of `jarvis.key.pub`, not a secret). The workflow stops at once, saying what is missing, if one of them is not set.
 
 For each release:
 

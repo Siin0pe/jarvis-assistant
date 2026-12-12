@@ -1,18 +1,18 @@
-// Data leaf: Microsoft's ONNX Runtime release the app ships (JAR-178), with
-// the license and third-party notices its MIT license requires with a copy
-// (JAR-219), each checked by SHA-256.
+// Data leaf: Microsoft's ONNX Runtime release the app ships, with the license
+// and third-party notices its MIT license requires with a copy, each checked
+// by SHA-256.
 //
 // It imports nothing: the fetch (`../onnxruntime.mjs`) and the bundle's
-// configuration read it, and a test can judge it on its own (JAR-288, the
-// `squares` model: a release is data, its fetch is the edge).
+// configuration read it, and a test can judge it on its own: a release is
+// data, its fetch is the edge.
 
 /**
- * Microsoft's release of ONNX Runtime the app ships (JAR-178): 1.31.0, the
+ * Microsoft's release of ONNX Runtime the app ships: 1.31.0, the
  * first the wake word's models run on. The archive is checked by its
  * publish digest; each file inside is checked too, measured from that archive.
  *
  * `files` are the files the Windows bundle ships and copies into
- * `crates/jarvis-shell/src-tauri/resources/` (JAR-219): the DLL, and the
+ * `crates/jarvis-shell/src-tauri/resources/`: the DLL, and the
  * license and third-party notices the MIT license requires with a copy.
  */
 export const RELEASE = {

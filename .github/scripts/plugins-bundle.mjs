@@ -1,4 +1,4 @@
-// The plugins the installers ship (JAR-296, ADR-0077): their programs, built
+// The plugins the installers ship (ADR-0077): their programs, built
 // in release by the workflow, become Tauri sidecars, and their folders
 // (manifest and skills) resources under `plugins/`, the folder the
 // application reads (ADR-0060). Then the built installer is listed, and the
@@ -137,7 +137,7 @@ async function main() {
     const missing = missingFrom(entries, plugins, format);
     if (missing.length > 0) {
       throw new Error(
-        `${installer} lacks shipped plugin files (JAR-296):\n  ${missing.join("\n  ")}\n` +
+        `${installer} lacks shipped plugin files:\n  ${missing.join("\n  ")}\n` +
           `It holds ${entries.length} files.`,
       );
     }

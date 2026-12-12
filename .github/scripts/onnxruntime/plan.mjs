@@ -1,6 +1,6 @@
 // The rule of the ONNX Runtime fetch, as a pure function: which files the
 // folder still needs. It imports nothing and touches no disk, so a test
-// judges it alone (JAR-288, the `squares` model: data in, data out).
+// judges it alone: data in, data out.
 
 /**
  * The files missing from `digests`, an entry being kept only when its digest

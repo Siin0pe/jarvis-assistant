@@ -1,16 +1,14 @@
-// The map of outside crates and the violations still pending, read by
-// `../check-crate-responsibilities.mjs` (JAR-272).
+// The map of outside crates, read by `../check-crate-responsibilities.mjs`.
 //
-// A leaf on purpose: the check's report functions take these arrays as
-// parameters with these as defaults, so a test can judge another map without
-// naming this one. Split out of the script when the file passed 500 lines
-// (JAR-288, docs/rules/build-and-docs.md, « Check file length before you finish »).
+// A leaf on purpose: the check's report functions take this array as a
+// parameter with it as the default, so a test can judge another map without
+// naming this one.
 
 /**
  * The modules that own each outside crate, by workspace package:
  * `{ pkg, crate, module, reason }`. `module` and every module under it may
- * use `crate`; no other module of any package may. An entry is removed when
- * the crate it names is no longer used there (`staleEntries`).
+ * use `crate`; no other module of any package may. An entry whose module does
+ * not use the crate fails the check (`staleEntries`).
  */
 export const RESPONSIBILITIES = [
   // Storage: SQLite under `database/`, the system credential store in
@@ -76,7 +74,7 @@ export const RESPONSIBILITIES = [
     pkg: "jarvis-storage",
     crate: "toml_edit",
     module: "jarvis_storage::config_store",
-    reason: "ADR-0026 and JAR-245: `config.toml` edited key by key, the user's comments kept",
+    reason: "ADR-0026: `config.toml` edited key by key, the user's comments kept",
   },
   {
     pkg: "jarvis-storage",
@@ -88,7 +86,7 @@ export const RESPONSIBILITIES = [
     pkg: "jarvis-storage",
     crate: "toml_edit",
     module: "jarvis_storage::permissions",
-    reason: "JAR-197 and ADR-0056: `permissions.toml` edited in place, its rules kept",
+    reason: "ADR-0056: `permissions.toml` edited in place, its rules kept",
   },
 
   // The model server: the only module that speaks HTTP to llama-server.
@@ -128,7 +126,7 @@ export const RESPONSIBILITIES = [
     pkg: "jarvis-models",
     crate: "fs4",
     module: "jarvis_models::space",
-    reason: "JAR-37: the free disk space a download needs (JAR-274: fs4 replaced sysinfo's mount table)",
+    reason: "the free disk space a download needs",
   },
 
   // The voice's engines: sound devices, AEC3, resampling, VAD, recognition,
@@ -138,7 +136,7 @@ export const RESPONSIBILITIES = [
     pkg: "jarvis-voice",
     crate: "cpal",
     module: "jarvis_voice::capture::system",
-    reason: "ADR-0038 (JAR-92): the microphone through the system's audio backend",
+    reason: "ADR-0038: the microphone through the system's audio backend",
   },
   {
     pkg: "jarvis-voice",
@@ -156,7 +154,7 @@ export const RESPONSIBILITIES = [
     pkg: "jarvis-voice",
     crate: "rubato",
     module: "jarvis_voice::resample",
-    reason: "JAR-103: the FFT resampler to 16 kHz, `FixedSync::Both`",
+    reason: "the FFT resampler to 16 kHz, `FixedSync::Both`",
   },
   {
     pkg: "jarvis-voice",
@@ -192,7 +190,7 @@ export const RESPONSIBILITIES = [
     pkg: "jarvis-voice",
     crate: "ort",
     module: "jarvis_voice::wake::runtime",
-    reason: "JAR-178: ONNX Runtime loaded by absolute path before any `ort` call",
+    reason: "ONNX Runtime loaded by absolute path before any `ort` call",
   },
   {
     pkg: "jarvis-voice",
@@ -218,7 +216,7 @@ export const RESPONSIBILITIES = [
     crate: "thread_priority",
     module: "jarvis_voice::priority::system",
     platforms: ["windows"],
-    reason: "ADR-0035: the voice threads' priority on Windows, without unsafe of our own (JAR-311)",
+    reason: "ADR-0035: the voice threads' priority on Windows, without unsafe of our own",
   },
   {
     pkg: "jarvis-voice",
@@ -242,7 +240,7 @@ export const RESPONSIBILITIES = [
     pkg: "jarvis-websearch",
     crate: "reqwest",
     module: "jarvis_websearch",
-    reason: "JAR-24: DuckDuckGo searched and a page read over HTTP",
+    reason: "DuckDuckGo searched and a page read over HTTP",
   },
 
   // The CLI's logger: its own stderr edge, as `jarvis-storage` owns the
@@ -252,7 +250,7 @@ export const RESPONSIBILITIES = [
     crate: "tracing_subscriber",
     module: "jarvis::logs",
     exact: true,
-    reason: "JAR-286: the CLI builds its stderr logger and applies the application's `RUST_LOG` level rule",
+    reason: "the CLI builds its stderr logger and applies the application's `RUST_LOG` level rule",
   },
 
   // The shell's outside: Tauri's windows and the system integrations behind
@@ -268,7 +266,7 @@ export const RESPONSIBILITIES = [
     pkg: "jarvis-shell",
     crate: "tauri",
     module: "jarvis_shell_lib::bridge",
-    reason: "JAR-138: the one Tauri command, `command`, and its event feed",
+    reason: "the one Tauri command, `command`, and its event feed",
   },
   {
     pkg: "jarvis-shell",
@@ -280,7 +278,7 @@ export const RESPONSIBILITIES = [
     pkg: "jarvis-shell",
     crate: "tauri",
     module: "jarvis_shell_lib::shortcuts::plugin",
-    reason: "JAR-109: Tauri's global-shortcut plugin registered from Rust",
+    reason: "Tauri's global-shortcut plugin registered from Rust",
   },
   {
     pkg: "jarvis-shell",
@@ -292,13 +290,13 @@ export const RESPONSIBILITIES = [
     pkg: "jarvis-shell",
     crate: "tauri",
     module: "jarvis_shell_lib::updates",
-    reason: "ADR-0066 and JAR-254: the updater adapter",
+    reason: "ADR-0066: the updater adapter",
   },
   {
     pkg: "jarvis-shell",
     crate: "tauri_plugin_global_shortcut",
     module: "jarvis_shell_lib::shortcuts::plugin",
-    reason: "JAR-109: the global shortcuts registered from Rust, never the HUD",
+    reason: "the global shortcuts registered from Rust, never the HUD",
   },
   {
     pkg: "jarvis-shell",
@@ -316,21 +314,21 @@ export const RESPONSIBILITIES = [
     pkg: "jarvis-shell",
     crate: "sysinfo",
     module: "jarvis_shell_lib::cpu",
-    reason: "JAR-195: the CPU probe of the telemetry",
+    reason: "the CPU probe of the telemetry",
   },
   {
     pkg: "jarvis-shell",
     crate: "nvml_wrapper",
     module: "jarvis_shell_lib::gpu::nvml",
     platforms: ["windows", "linux"],
-    reason: "JAR-166: NVIDIA's NVML read from the driver at run time",
+    reason: "NVIDIA's NVML read from the driver at run time",
   },
   {
     pkg: "jarvis-shell",
     crate: "known_folders",
     module: "jarvis_shell_lib::system_paths",
     platforms: ["windows"],
-    reason: "JAR-8: the Windows Known Folders API, never an environment variable",
+    reason: "the Windows Known Folders API, never an environment variable",
   },
 
   // The plugins whose subject is an OS API or a window capture. The `windows`
@@ -348,21 +346,21 @@ export const RESPONSIBILITIES = [
     crate: "windows_core",
     module: "jarvis_writing::selection::windows::uia",
     platforms: ["windows"],
-    reason: "JAR-25: UI Automation for the selected text, through `windows`' re-exported types",
+    reason: "UI Automation for the selected text, through `windows`' re-exported types",
   },
   {
     pkg: "jarvis-writing",
     crate: "windows_result",
     module: "jarvis_writing::selection::windows::clipboard",
     platforms: ["windows"],
-    reason: "JAR-25: the clipboard's Windows error type, through `windows`' re-export",
+    reason: "the clipboard's Windows error type, through `windows`' re-export",
   },
   {
     pkg: "jarvis-screen",
     crate: "windows_capture",
     module: "jarvis_screen::capture::windows",
     platforms: ["windows"],
-    reason: "JAR-25: Windows Graphics Capture for a zone of the screen",
+    reason: "Windows Graphics Capture for a zone of the screen",
   },
 
   // The bench is a development tool outside the application (docs/architecture.md):
@@ -371,7 +369,7 @@ export const RESPONSIBILITIES = [
     pkg: "jarvis-bench",
     crate: "sherpa_onnx",
     module: "jarvis_bench",
-    reason: "docs/architecture.md: the bench replays models through sherpa-onnx (JAR-83)",
+    reason: "docs/architecture.md: the bench replays models through sherpa-onnx",
   },
   {
     pkg: "jarvis-bench",
@@ -389,19 +387,13 @@ export const RESPONSIBILITIES = [
     pkg: "jarvis-bench",
     crate: "process_wrap",
     module: "jarvis_bench",
-    reason: "JAR-83: `stress-ng` started and killed with its tree during a measure",
+    reason: "`stress-ng` started and killed with its tree during a measure",
   },
   {
     pkg: "jarvis-bench",
     crate: "sysinfo",
     module: "jarvis_bench",
-    reason: "JAR-42 and JAR-195: the CPU, memory and process readings of a measure",
+    reason: "the CPU, memory and process readings of a measure",
   },
 ];
 
-/**
- * Uses that break the map today, each with its reason and the change that
- * removes it. The check tolerates exactly the module it names and fails
- * once that use is gone, so the entry goes with the change (ADR-0041).
- */
-export const PENDING = [];

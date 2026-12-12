@@ -100,7 +100,7 @@ jobs:
       - name: Check the dependencies between the workspace's crates
         if: steps.changes.outputs.rust == 'true'
         # AGENTS.md, « Ports and adapters »: the core depends on the protocol
-        # only; the allowed edges and why are in the script (JAR-289).
+        # only; the allowed edges and why are in the script.
         run: node .github/scripts/check-crate-graph.mjs
 
       - name: Check that no business code names a system
@@ -128,18 +128,18 @@ jobs:
 
       - name: Run Rust tests
         if: steps.changes.outputs.rust == 'true'
-        # Limits and retries: .config/nextest.toml (JAR-56).
+        # Limits and retries: .config/nextest.toml.
         run: cargo nextest run --workspace --all-features --locked
 
       - name: Run the voice model tests
         if: steps.changes.outputs.rust == 'true'
         # Ignored by default, they load the models of "Prepare sherpa-onnx".
         # `--workspace` with a filter reuses the build of the previous step.
-        # The speech recognition model tests (`stt_model`, JAR-96, and
-        # `short_words_model`, JAR-98) and the Pocket TTS voices
-        # (`pocket_model`, JAR-128) run on the bench machine only: Nemotron
-        # is 653 MB unpacked per system, the two Pocket models 450 MB, and
-        # the cache holds 8.4 GB of GitHub's 10 GB.
+        # The speech recognition model tests (`stt_model`,
+        # `short_words_model`) and the Pocket TTS voices (`pocket_model`) run
+        # on the bench machine only: their models (Nemotron 653 MB unpacked
+        # per system, the two Pocket models 450 MB) do not fit the CI
+        # cache's 10 GB.
         run: cargo nextest run --workspace --all-features --locked --run-ignored only -E 'package(jarvis-voice) and not binary(stt_model) and not binary(wake_model) and not binary(short_words_model) and not binary(pocket_model)'
 
       - name: Run Rust doctests
@@ -278,57 +278,9 @@ jobs:
         with:
           tool: cargo-deny
 
-      - name: Test the Tauri version checker
+      - name: Test the CI scripts
         if: steps.changes.outputs.supplyChain == 'true'
-        run: node --test .github/scripts/check-tauri-versions.test.mjs
-
-      - name: Test the change detector
-        if: steps.changes.outputs.supplyChain == 'true'
-        run: node --test .github/scripts/ci-changes.test.mjs .github/scripts/ci-changes/classify.test.mjs .github/scripts/ci-changes/git.test.mjs
-
-      - name: Test the cache cleanup
-        if: steps.changes.outputs.supplyChain == 'true'
-        run: node --test .github/scripts/cache-cleanup.test.mjs
-
-      - name: Test the sherpa-onnx download
-        if: steps.changes.outputs.supplyChain == 'true'
-        run: node --test .github/scripts/sherpa-onnx.test.mjs
-
-      - name: Test the ONNX Runtime download (JAR-178, JAR-219)
-        if: steps.changes.outputs.supplyChain == 'true'
-        run: node --test .github/scripts/onnxruntime.test.mjs
-
-      - name: Test the llama-server download (JAR-252)
-        if: steps.changes.outputs.supplyChain == 'true'
-        run: node --test .github/scripts/llama-server.test.mjs
-
-      - name: Test the plugins the installers ship (JAR-296)
-        if: steps.changes.outputs.supplyChain == 'true'
-        run: node --test .github/scripts/plugins-bundle.test.mjs
-
-      - name: Test the module cycle checker
-        if: steps.changes.outputs.supplyChain == 'true'
-        run: node --test .github/scripts/check-module-cycles.test.mjs
-
-      - name: Test the crate responsibilities checker
-        if: steps.changes.outputs.supplyChain == 'true'
-        run: node --test .github/scripts/check-crate-responsibilities.test.mjs
-
-      - name: Test the crate graph checker
-        if: steps.changes.outputs.supplyChain == 'true'
-        run: node --test .github/scripts/check-crate-graph.test.mjs
-
-      - name: Test the generated bindings checker
-        if: steps.changes.outputs.supplyChain == 'true'
-        run: node --test .github/scripts/check-generated-bindings.test.mjs
-
-      - name: Test the file length checker
-        if: steps.changes.outputs.supplyChain == 'true'
-        run: node --test .github/scripts/check-file-length.test.mjs
-
-      - name: Test the OS-less code checker
-        if: steps.changes.outputs.supplyChain == 'true'
-        run: node --test .github/scripts/check-os-less.test.mjs
+        run: node --test ".github/scripts/**/*.test.mjs"
 
       - name: Check the files agents read
         if: steps.changes.outputs.supplyChain == 'true'
@@ -336,37 +288,13 @@ jobs:
         # each AGENTS.md, no rule written twice, no broken link or reference.
         run: node .github/scripts/check-agent-docs.mjs
 
-      - name: Test the agent files checker
-        if: steps.changes.outputs.supplyChain == 'true'
-        run: node --test .github/scripts/check-agent-docs.test.mjs .github/scripts/check-agent-docs/compare-rules.test.mjs
-
-      - name: Test the shared download and archive helpers
-        if: steps.changes.outputs.supplyChain == 'true'
-        run: node --test .github/scripts/download.test.mjs
-
-      - name: Test the hook installer
-        if: steps.changes.outputs.supplyChain == 'true'
-        run: node --test .github/scripts/install-hooks.test.mjs
-
       - name: Check Tauri versions
         if: steps.changes.outputs.supplyChain == 'true'
         run: node .github/scripts/check-tauri-versions.mjs
 
-      - name: Test the release version checker
-        if: steps.changes.outputs.supplyChain == 'true'
-        run: node --test .github/scripts/check-release-version.test.mjs
-
-      - name: Check the app version (JAR-35)
+      - name: Check the app version
         if: steps.changes.outputs.supplyChain == 'true'
         run: node .github/scripts/check-release-version.mjs
-
-      - name: Test the release channel
-        if: steps.changes.outputs.supplyChain == 'true'
-        run: node --test .github/scripts/release-channel.test.mjs
-
-      - name: Test the pre-release checker
-        if: steps.changes.outputs.supplyChain == 'true'
-        run: node --test .github/scripts/check-prereleases.test.mjs
 
       - name: Check pre-releases (ADR-0008, ADR-0040)
         if: steps.changes.outputs.supplyChain == 'true'
@@ -426,14 +354,14 @@ jobs:
         if: steps.changes.outputs.tauriBuild == 'true'
         run: npm ci
 
-      # The application links jarvis-voice (JAR-110), whose build script
+      # The application links jarvis-voice, whose build script
       # needs the sherpa-onnx libraries in CI (ADR-0025).
       - name: Prepare sherpa-onnx
         if: steps.changes.outputs.tauriBuild == 'true'
         uses: ./.github/actions/sherpa-onnx
 
       # The plugins the installer ships, built, staged and checked in the
-      # built installer as the release does (JAR-296): a pull request that
+      # built installer as the release does: a pull request that
       # drops one fails here, before any tag.
       - name: Build and stage the shipped plugins
         if: steps.changes.outputs.tauriBuild == 'true'
@@ -462,9 +390,8 @@ jobs:
           fi
           node .github/scripts/plugins-bundle.mjs check nsis "${installers[0]}"
 
-  # The Linux jobs are required checks on `main` like the Windows
-  # jobs (ADR-0014, promoted by JAR-50 once green on every run). macOS is no
-  # longer built nor tested (ADR-0069, JAR-256).
+  # The Linux jobs are required checks on `main` like the Windows jobs
+  # (ADR-0014).
   rust-linux:
     name: Rust (Linux)
     runs-on: ubuntu-latest
@@ -518,13 +445,13 @@ jobs:
         if: steps.changes.outputs.rustLinux == 'true'
         # docs/rules/code.md, « Edges hold the outside »: this job checks the Linux
         # entries (`platforms: ["linux"]`) and their dead-entry rule; macOS is
-        # out of CI (ADR-0069, JAR-256).
+        # out of CI (ADR-0069).
         run: node .github/scripts/check-crate-responsibilities.mjs
 
       - name: Check the dependencies between the workspace's crates
         if: steps.changes.outputs.rustLinux == 'true'
         # AGENTS.md, « Ports and adapters »: the core depends on the protocol
-        # only; the allowed edges and why are in the script (JAR-289).
+        # only; the allowed edges and why are in the script.
         run: node .github/scripts/check-crate-graph.mjs
 
       - name: Check that no business code names a system
@@ -543,18 +470,18 @@ jobs:
 
       - name: Run Rust tests
         if: steps.changes.outputs.rustLinux == 'true'
-        # Limits and retries: .config/nextest.toml (JAR-56).
+        # Limits and retries: .config/nextest.toml.
         run: cargo nextest run --workspace --all-features --locked
 
       - name: Run the voice model tests
         if: steps.changes.outputs.rustLinux == 'true'
         # Ignored by default, they load the models of "Prepare sherpa-onnx".
         # `--workspace` with a filter reuses the build of the previous step.
-        # The speech recognition model tests (`stt_model`, JAR-96, and
-        # `short_words_model`, JAR-98) and the Pocket TTS voices
-        # (`pocket_model`, JAR-128) run on the bench machine only: Nemotron
-        # is 653 MB unpacked per system, the two Pocket models 450 MB, and
-        # the cache holds 8.4 GB of GitHub's 10 GB.
+        # The speech recognition model tests (`stt_model`,
+        # `short_words_model`) and the Pocket TTS voices (`pocket_model`) run
+        # on the bench machine only: their models (Nemotron 653 MB unpacked
+        # per system, the two Pocket models 450 MB) do not fit the CI
+        # cache's 10 GB.
         run: cargo nextest run --workspace --all-features --locked --run-ignored only -E 'package(jarvis-voice) and not binary(stt_model) and not binary(wake_model) and not binary(short_words_model) and not binary(pocket_model)'
 
       - name: Run Rust doctests
@@ -610,13 +537,13 @@ jobs:
         if: steps.changes.outputs.tauriBuildLinux == 'true'
         run: npm ci
 
-      # The application links jarvis-voice (JAR-110), whose build script
+      # The application links jarvis-voice, whose build script
       # needs the sherpa-onnx libraries in CI (ADR-0025).
       - name: Prepare sherpa-onnx
         if: steps.changes.outputs.tauriBuildLinux == 'true'
         uses: ./.github/actions/sherpa-onnx
 
-      # The plugins the installers ship (JAR-296), as on Windows.
+      # The plugins the installers ship, as on Windows.
       - name: Build and stage the shipped plugins
         if: steps.changes.outputs.tauriBuildLinux == 'true'
         shell: bash
@@ -654,15 +581,14 @@ jobs:
           path: target/release/bundle/deb/*.deb
           if-no-files-found: error
 
-  # Code coverage is informative only (JAR-57): no threshold, never a required
+  # Code coverage is informative only: no threshold, never a required
   # check. It shows which lines no test runs, to guide reviews; whether the
   # tests check the right values is the job of mutation testing. It runs on
   # Linux, where cargo-llvm-cov is best supported and the runner is the
   # fastest: the few Windows-only modules (`#[cfg(windows)]`) are not measured.
-  # It has no Rust cache (JAR-50): its instrumented build shares nothing with
-  # the other jobs and its cache took over 600 MB per change of a Cargo
-  # manifest. Without it the job took 179 s, still within the Windows Tauri
-  # build of the same run (246 s), so no run is longer.
+  # It has no Rust cache: its instrumented build shares nothing with the
+  # other jobs, and it still ends within the Windows Tauri build of the same
+  # run, so no run is longer.
   coverage:
     name: Coverage
     runs-on: ubuntu-latest

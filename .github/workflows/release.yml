@@ -1,8 +1,8 @@
 name: Release
 
 # A tag on a commit of `main` builds the installers and signs the update
-# artifacts (JAR-35), on one of two channels (JAR-254). `vX.Y.Z` is the live
-# channel: it prepares a draft Release that stays a draft until the human
+# artifacts, on one of two channels (ADR-0066). `vX.Y.Z` is the live
+# channel: it prepares a draft Release that stays a draft until a maintainer
 # reads its notes, and `releases/latest/download/latest.json`, which the
 # updater reads, only sees published Releases that are not pre-release.
 # `vX.Y.Z-beta.N` is the beta channel: its Release publishes at once as a
@@ -10,7 +10,7 @@ name: Release
 # beta build reads that file first, then the live one. Nothing else starts
 # this workflow, and the CI of a pull request never sees the signing key: the
 # key lives only in the `release` environment, whose required reviewer
-# approves each run (JAR-251).
+# approves each run (docs/setup.md, « Cutting a release »).
 on:
   push:
     tags: ["v*"]
@@ -58,7 +58,7 @@ jobs:
       - name: Check that the tag is the app version
         run: node .github/scripts/check-release-version.mjs "$GITHUB_REF_NAME"
 
-      # JAR-254: `vX.Y.Z-beta.N` publishes on the beta channel as a
+      # `vX.Y.Z-beta.N` publishes on the beta channel as a
       # prerelease, `vX.Y.Z` on the live channel.
       - name: Decide the update channel
         id: channel
@@ -69,14 +69,14 @@ jobs:
           PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
         run: |
           if [ -z "$PUBKEY" ]; then
-            echo "::error::The repository variable TAURI_UPDATER_PUBKEY is missing: the public key of the update signature, from \`tauri signer generate\` (JAR-251, step 5)."
+            echo "::error::The repository variable TAURI_UPDATER_PUBKEY is missing: the public key of the update signature, from \`tauri signer generate\` (docs/setup.md, « Cutting a release »)."
             exit 1
           fi
 
   release:
     name: Release (${{ matrix.name }})
     needs: check
-    # The environment makes the human approve the run and holds the secrets.
+    # The environment makes a maintainer approve the run and holds the secrets.
     environment: release
     runs-on: ${{ matrix.os }}
     permissions:
@@ -105,7 +105,7 @@ jobs:
         run: |
           for name in KEY PASSWORD; do
             if [ -z "${!name}" ]; then
-              echo "::error::The secret TAURI_SIGNING_PRIVATE_KEY and its _PASSWORD must be set in the release environment (JAR-251, step 4); ${name} is empty."
+              echo "::error::The secret TAURI_SIGNING_PRIVATE_KEY and its _PASSWORD must be set in the release environment (docs/setup.md, « Cutting a release »); ${name} is empty."
               exit 1
             fi
           done
@@ -137,13 +137,13 @@ jobs:
 
       # The application links jarvis-voice, whose build script needs the
       # checked sherpa-onnx libraries (ADR-0025), and on Windows the ONNX
-      # Runtime DLL its bundle carries (JAR-178, JAR-219).
+      # Runtime DLL its bundle carries.
       - name: Prepare sherpa-onnx
         uses: ./.github/actions/sherpa-onnx
 
       # The updater is turned on at build time only, so a build from a branch
       # never asks for the key: `tauri.conf.json` has neither `pubkey` nor
-      # `createUpdaterArtifacts` (JAR-36). A file, not inline JSON, because
+      # `createUpdaterArtifacts`. A file, not inline JSON, because
       # the key's lines and quotes would have to survive two shells.
       - name: Write the updater configuration
         env:
@@ -160,7 +160,7 @@ jobs:
             writeFileSync(process.env.GITHUB_ENV, `UPDATER_CONFIG=${path}\n`, { flag: "a" });
           '
 
-      # The model server the installer ships (JAR-252, ADR-0070): the CUDA
+      # The model server the installer ships (ADR-0070): the CUDA
       # build of llama.cpp at a pinned tag and the NVIDIA runtime files it
       # loads, each archive checked by SHA-256. They become a Tauri sidecar and
       # resources of the Windows installer through the same `--config` file as
@@ -171,7 +171,7 @@ jobs:
         if: runner.os == 'Windows'
         run: node .github/scripts/llama-server.mjs "${{ runner.temp }}/llama-server" crates/jarvis-shell/src-tauri "$UPDATER_CONFIG"
 
-      # The plugins the installer ships (JAR-296, ADR-0077): their MCP servers
+      # The plugins the installer ships (ADR-0077): their MCP servers
       # built in release for the installer's target, then staged as sidecars,
       # and their folders (manifest, skills) as resources under `plugins/`,
       # through the same `--config` file. After the model server's step: the
@@ -192,7 +192,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           # Compiled into the build (`jarvis-protocol`), and the default of the
-          # `updateChannel` setting (JAR-254).
+          # `updateChannel` setting (ADR-0066).
           JARVIS_UPDATE_CHANNEL: ${{ needs.check.outputs.channel }}
         with:
           tauriScript: npm run tauri
@@ -200,19 +200,19 @@ jobs:
           tagName: ${{ github.ref_name }}
           releaseName: Jarvis ${{ github.ref_name }}
           generateReleaseNotes: true
-          # A live release stays a draft until the human reads it; a beta
+          # A live release stays a draft until a maintainer reads it; a beta
           # release publishes at once as a prerelease, which `releases/latest`
           # ignores, so the fixed `beta` Release can point at downloadable
-          # assets (JAR-254).
+          # assets.
           releaseDraft: ${{ needs.check.outputs.channel != 'beta' }}
           prerelease: ${{ needs.check.outputs.prerelease }}
           uploadUpdaterJson: true
           updaterJsonPreferNsis: true
 
       # What was built, not the configuration: the installer is listed, and a
-      # shipped plugin's program or manifest missing from it fails the run
-      # (JAR-296). The beta job waits for this one, so the update channel never
-      # points at an installer without its plugins.
+      # shipped plugin's program or manifest missing from it fails the run.
+      # The beta job waits for this one, so the update channel never points at
+      # an installer without its plugins.
       - name: Check that the installer holds the shipped plugins
         env:
           ARTIFACTS: ${{ steps.tauri.outputs.artifactPaths }}
@@ -239,9 +239,9 @@ jobs:
     steps:
       # `tauri-action` always names the updater file `latest.json`; the beta
       # endpoint reads `latest-beta.json` from a fixed `beta` Release, because
-      # `releases/latest` only sees Releases that are not pre-releases
-      # (JAR-254). This runs once both systems have added their part, so the
-      # file it copies lists every platform.
+      # `releases/latest` only sees Releases that are not pre-releases. This
+      # runs once both systems have added their part, so the file it copies
+      # lists every platform.
       - name: Publish latest-beta.json on the beta release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

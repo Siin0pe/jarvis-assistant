@@ -110,34 +110,31 @@ test("a per-system file may name its system", () => {
   assert.deepEqual(scanFile("crates/jarvis-process/src/unix.rs", source).violations, []);
 });
 
-test("an ALLOWED entry excuses a file, a PENDING one too", () => {
+test("an ALLOWED entry excuses a file", () => {
   const files = [{ path: "a.rs", source: "#[cfg(windows)]\nfn a() {}" }];
-  const allow = [{ path: "a.rs", reason: "agreed" }];
-  assert.deepEqual(problems(files, allow, []), []);
-  assert.deepEqual(problems(files, [], allow), []);
+  const allow = [{ path: "a.rs", reason: "the per-system switch" }];
+  assert.deepEqual(problems(files, allow), []);
+  assert.equal(problems(files, []).length, 1);
 });
 
 test("an entry that no longer matches a violation is reported", () => {
   const files = [{ path: "short.rs", source: "fn a() {}" }];
   const stale = [{ path: "short.rs", reason: "split since" }];
-  assert.deepEqual(problems(files, stale, []), [
+  assert.deepEqual(problems(files, stale), [
     "short.rs: listed in ALLOWED but no system cfg outside a per-system module: remove the entry",
-  ]);
-  assert.deepEqual(problems(files, [], stale), [
-    "short.rs: listed in PENDING but no system cfg outside a per-system module: remove the entry",
   ]);
 });
 
 test("an entry for a file that is gone is reported", () => {
   const gone = [{ path: "gone.rs", reason: "removed since" }];
-  assert.deepEqual(problems([], gone, []), [
+  assert.deepEqual(problems([], gone), [
     "gone.rs: listed in ALLOWED but the file is gone: remove the entry",
   ]);
 });
 
 test("a violation outside every entry is reported with what to do", () => {
   const files = [{ path: "crates/x/src/business.rs", source: "#[cfg(windows)]\nfn a() {}" }];
-  const found = problems(files, [], []);
+  const found = problems(files, []);
   assert.equal(found.length, 1);
   assert.match(found[0], /^crates\/x\/src\/business\.rs:1: system cfg `windows`/);
   assert.match(found[0], /docs\/rules\/code\.md/);

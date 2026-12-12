@@ -2,9 +2,9 @@
 // must pass with zero warnings before a push. The `pre-push` hook of
 // `.githooks/` runs it (installed by `npm install`, see
 // `install-hooks.mjs`); run it by hand with `node .github/scripts/local-ci.mjs`.
-// It also runs the source checks of the CI's Supply chain job that need no
-// service (the app version, JAR-288), so a check the CI runs is not left to
-// GitHub alone (AGENTS.md, « Checks are never bypassed »).
+// It also runs every script check and script test of the CI workflow, so a
+// check the CI runs is not left to GitHub alone (AGENTS.md, « Checks are
+// never bypassed »); `local-ci.test.mjs` fails on one it lacks.
 // A missing tool fails the run with how to install it: a step is never
 // skipped.
 
@@ -58,6 +58,25 @@ export const STEPS = [
     install: "cargo install cargo-deny --locked",
   },
 ];
+
+/**
+ * The script checks and script tests a workflow runs (`run: node
+ * .github/scripts/check-….mjs` and `run: node --test …`), each as the command
+ * a step's `cmd` holds.
+ */
+export function ciChecks(workflow) {
+  const commands = [];
+  for (const [, line] of workflow.matchAll(/^\s*(?:- )?run: (node (?:--test |\.github\/scripts\/check-).*)$/gm)) {
+    commands.push(line.trim().split(/\s+/).map((word) => word.replace(/^"(.*)"$/, "$1")));
+  }
+  return commands;
+}
+
+/** The commands of `commands` that no step of `steps` runs. */
+export function missingSteps(commands, steps) {
+  const runs = new Set(steps.map(({ cmd }) => cmd.join(" ")));
+  return commands.filter((command) => !runs.has(command.join(" ")));
+}
 
 function run({ name, cmd, env, install }) {
   console.log(`\n== ${name}: ${cmd.join(" ")}`);

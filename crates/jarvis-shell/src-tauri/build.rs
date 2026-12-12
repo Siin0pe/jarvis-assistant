@@ -1,6 +1,6 @@
 //! Tauri build script: generates the context and capability schemas, and
-//! the permissions of the app's commands: `command` (JAR-138), `subscribe`
-//! and `feed_ack` (JAR-137). Without an app manifest every command of the
+//! the permissions of the app's commands: `command`, `subscribe` and
+//! `feed_ack`. Without an app manifest every command of the
 //! app would be open to every window; with it, only the capabilities that
 //! grant `allow-<command>` reach it.
 

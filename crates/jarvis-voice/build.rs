@@ -14,7 +14,7 @@ fn main() -> Result<(), String> {
     }
 
     // The Windows libraries that `sherpa-onnx-sys` downloads itself use the
-    // static C runtime (`MT`), Rust the dynamic one: the linker warned LNK4098
+    // static C runtime (`MT`), Rust the dynamic one: the linker warns LNK4098
     // and asks for /NODEFAULTLIB:libcmt. CI links the `MD` libraries, where
     // the argument changes nothing. It reaches only this package's binaries.
     if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {

@@ -101,6 +101,16 @@ function mergePullRequest(repository, message) {
   return head;
 }
 
+// A pull request that changes `docs/architecture.md` only, merged as
+// `actions/checkout` leaves it.
+function docsPullRequest(t) {
+  const repository = createPullRequest(t);
+  repository.write("docs/architecture.md", "changed\n");
+  repository.git(["add", "--all"]);
+  const head = mergePullRequest(repository, "docs");
+  return { repository, args: ["--pull-request", "--expect-head", head] };
+}
+
 function runCli(cwd, args, extra = {}) {
   const env = { ...process.env };
   delete env.GITHUB_OUTPUT;
@@ -125,46 +135,19 @@ function outputsOf(stdout) {
   return flags;
 }
 
-test("requestAllJobs returns the fail-open flags", () => {
-  assert.deepEqual(requestAllJobs(), EVERY);
-});
-
-test("parses the base and head SHAs", () => {
-  assert.deepEqual(parseArgs(["--base", BASE, "--head", HEAD]), {
-    mode: "range",
-    base: BASE,
-    head: HEAD,
-    expectHead: null,
-    errors: [],
-  });
-  assert.deepEqual(parseArgs([`--head=${HEAD}`, `--base=${BASE}`]), {
-    mode: "range",
-    base: BASE,
-    head: HEAD,
-    expectHead: null,
-    errors: [],
-  });
-});
-
 test("parses the all and pull-request modes", () => {
   assert.deepEqual(parseArgs(["--all"]), {
     mode: "all",
-    base: null,
-    head: null,
     expectHead: null,
     errors: [],
   });
   assert.deepEqual(parseArgs(["--pull-request"]), {
     mode: "pullRequest",
-    base: null,
-    head: null,
     expectHead: null,
     errors: [],
   });
   assert.deepEqual(parseArgs(["--pull-request", `--expect-head=${HEAD}`]), {
     mode: "pullRequest",
-    base: null,
-    head: null,
     expectHead: HEAD,
     errors: [],
   });
@@ -172,18 +155,15 @@ test("parses the all and pull-request modes", () => {
 
 test("reports every argument problem instead of guessing", () => {
   const cases = [
-    [[], /--base is missing/],
-    [["--base", BASE], /--head is missing/],
-    [["--head", HEAD], /--base is missing/],
-    [["--base", BASE, "--head"], /--head needs a commit SHA/],
-    [["--base=", "--head", HEAD], /--base needs a commit SHA/],
-    [["--base", "main", "--head", HEAD], /--base is not a commit SHA/],
-    [["--base", BASE, "--head", "HEAD~1"], /--head is not a commit SHA/],
-    [["--base", "--upload-pack=evil", "--head", HEAD], /--base is not a commit SHA/],
-    [["--base", BASE, "--base", HEAD, "--head", HEAD], /--base was given more than once/],
+    [[], /--all or --pull-request is missing/],
+    [["--expect-head", HEAD], /--all or --pull-request is missing/],
+    [["--pull-request", "--expect-head"], /--expect-head needs a commit SHA/],
+    [["--pull-request", "--expect-head="], /--expect-head needs a commit SHA/],
+    [["--pull-request", "--expect-head", "HEAD~1"], /--expect-head is not a commit SHA/],
+    [["--pull-request", "--expect-head", "--upload-pack=evil"], /--expect-head is not a commit SHA/],
+    [["--pull-request", "--expect-head", HEAD, "--expect-head", HEAD], /--expect-head was given more than once/],
     [["--all", "--pull-request"], /--all and --pull-request cannot be combined/],
-    [["--all", "--base", BASE], /--base and --head are only valid without/],
-    [["--pull-request", "--head", HEAD], /--base and --head are only valid without/],
+    [["--pull-request", "--base", BASE], /unknown argument/],
     [["--all", "--expect-head", HEAD], /--all does not take --expect-head/],
     [["--pull-request", "--expect-head", "main"], /--expect-head is not a commit SHA/],
     [["--all=x"], /--all does not take a value/],
@@ -194,7 +174,7 @@ test("reports every argument problem instead of guessing", () => {
     const parsed = parseArgs(argv);
     assert.ok(parsed.errors.some((error) => pattern.test(error)), `${JSON.stringify(argv)}: ${JSON.stringify(parsed.errors)}`);
   }
-  assert.deepEqual(parseArgs(["--base", "main", "--head", HEAD]).base, null);
+  assert.deepEqual(parseArgs(["--pull-request", "--expect-head", "main"]).expectHead, null);
 });
 
 test("formats the outputs in a stable order", () => {
@@ -225,12 +205,9 @@ test("prints key=value lines when GITHUB_OUTPUT is not set", () => {
 });
 
 test("CLI requests no job for a documentation-only pull request", (t) => {
-  const repository = createRepository(t);
-  repository.write("docs/architecture.md", "changed\n");
-  repository.git(["add", "--all"]);
-  const head = repository.commit("docs");
+  const { repository, args } = docsPullRequest(t);
 
-  const result = runCli(repository.directory, ["--base", repository.base, "--head", head]);
+  const result = runCli(repository.directory, args);
 
   assert.equal(result.status, 0);
   assert.deepEqual(outputsOf(result.stdout), NONE);
@@ -248,12 +225,12 @@ test("CLI requests the jobs of each category", (t) => {
     { path: "mystery.txt", expected: EVERY },
   ];
   for (const { path, expected } of cases) {
-    const repository = createRepository(t);
+    const repository = createPullRequest(t);
     repository.write(path, "changed\n");
     repository.git(["add", "--all"]);
-    const head = repository.commit(`change ${path}`);
+    const head = mergePullRequest(repository, `change ${path}`);
 
-    const result = runCli(repository.directory, ["--base", repository.base, "--head", head]);
+    const result = runCli(repository.directory, ["--pull-request", "--expect-head", head]);
 
     assert.equal(result.status, 0, path);
     assert.deepEqual(outputsOf(result.stdout), expected, path);
@@ -261,34 +238,26 @@ test("CLI requests the jobs of each category", (t) => {
 });
 
 test("CLI reports the deleted path of a rename out of an unknown location", (t) => {
-  const repository = createRepository(t);
+  const repository = createPullRequest(t);
   repository.git(["mv", "mystery.txt", "docs/moved.md"]);
-  const head = repository.commit("rename");
+  const head = mergePullRequest(repository, "rename");
 
-  const result = runCli(repository.directory, ["--base", repository.base, "--head", head]);
+  const result = runCli(repository.directory, ["--pull-request", "--expect-head", head]);
 
   assert.equal(result.status, 0);
   assert.deepEqual(outputsOf(result.stdout), EVERY);
   assert.match(result.stderr, /unknown path\(s\): "mystery\.txt"/);
 });
 
-test("CLI fails open when a SHA is unknown to the repository", (t) => {
-  const repository = createRepository(t);
-  repository.write("docs/architecture.md", "changed\n");
-  repository.git(["add", "--all"]);
-  const head = repository.commit("docs");
-
-  const result = runCli(repository.directory, ["--base", "c".repeat(40), "--head", head]);
-
-  assert.equal(result.status, 0);
-  assert.deepEqual(outputsOf(result.stdout), EVERY);
-  assert.match(result.stderr, /git diff failed/);
-});
-
 test("CLI fails open when the diff is empty", (t) => {
-  const repository = createRepository(t);
+  const repository = createPullRequest(t);
+  repository.git(["-c", "commit.gpgsign=false", "commit", "--quiet", "--allow-empty", "--message", "empty"]);
+  const head = repository.git(["rev-parse", "HEAD"]);
+  repository.git(["checkout", "--quiet", "--detach", repository.base]);
+  repository.git(["checkout", "--quiet", "-b", "main"]);
+  repository.git(["merge", "--quiet", "--no-ff", "--no-edit", "--message", "merge pr", "pr"]);
 
-  const result = runCli(repository.directory, ["--base", repository.base, "--head", repository.base]);
+  const result = runCli(repository.directory, ["--pull-request", "--expect-head", head]);
 
   assert.equal(result.status, 0);
   assert.deepEqual(outputsOf(result.stdout), EVERY);
@@ -298,10 +267,10 @@ test("CLI fails open when the diff is empty", (t) => {
 test("CLI fails open when an argument is missing or is not a SHA", (t) => {
   const repository = createRepository(t);
   const cases = [
-    [[], /--base is missing/],
-    [["--base", repository.base], /--head is missing/],
-    [["--base", repository.base, "--head", "HEAD"], /--head is not a commit SHA/],
-    [["--base", "--upload-pack=evil", "--head", repository.base], /--base is not a commit SHA/],
+    [[], /--all or --pull-request is missing/],
+    [["--base", repository.base], /unknown argument/],
+    [["--pull-request", "--expect-head", "HEAD"], /--expect-head is not a commit SHA/],
+    [["--pull-request", "--expect-head", "--upload-pack=evil"], /--expect-head is not a commit SHA/],
   ];
   for (const [args, pattern] of cases) {
     const result = runCli(repository.directory, args);
@@ -314,21 +283,18 @@ test("CLI fails open when an argument is missing or is not a SHA", (t) => {
 test("CLI fails open outside a Git repository", (t) => {
   const directory = temporaryDirectory(t, "jarvis-ci-changes-");
 
-  const result = runCli(directory, ["--base", BASE, "--head", HEAD]);
+  const result = runCli(directory, ["--pull-request"]);
 
   assert.equal(result.status, 0);
   assert.deepEqual(outputsOf(result.stdout), EVERY);
-  assert.match(result.stderr, /git diff failed/);
+  assert.match(result.stderr, /pull request detection failed/);
 });
 
 test("CLI writes the outputs to GITHUB_OUTPUT", (t) => {
-  const repository = createRepository(t);
-  repository.write("docs/architecture.md", "changed\n");
-  repository.git(["add", "--all"]);
-  const head = repository.commit("docs");
+  const { repository, args } = docsPullRequest(t);
   const target = join(repository.directory, "github-output.txt");
 
-  const result = runCli(repository.directory, ["--base", repository.base, "--head", head], { GITHUB_OUTPUT: target });
+  const result = runCli(repository.directory, args, { GITHUB_OUTPUT: target });
 
   assert.equal(result.status, 0);
   assert.equal(result.stdout, "");
@@ -336,13 +302,10 @@ test("CLI writes the outputs to GITHUB_OUTPUT", (t) => {
 });
 
 test("CLI fails loudly when the outputs cannot be written", (t) => {
-  const repository = createRepository(t);
-  repository.write("docs/architecture.md", "changed\n");
-  repository.git(["add", "--all"]);
-  const head = repository.commit("docs");
+  const { repository, args } = docsPullRequest(t);
   const target = join(repository.directory, "missing-directory", "github-output.txt");
 
-  const result = runCli(repository.directory, ["--base", repository.base, "--head", head], { GITHUB_OUTPUT: target });
+  const result = runCli(repository.directory, args, { GITHUB_OUTPUT: target });
 
   assert.equal(result.status, 1);
   assert.deepEqual(outputsOf(result.stdout), NONE);
@@ -402,7 +365,7 @@ test("CLI fails open when HEAD is not a pull request merge commit", (t) => {
   assert.match(result.stderr, /pull request detection failed/);
 });
 
-test("CLI fails open without arguments, on a pull request or not", (t) => {
+test("CLI fails open without a mode or with an unknown argument", (t) => {
   const repository = createRepository(t);
 
   for (const args of [[], ["--base", repository.base]]) {

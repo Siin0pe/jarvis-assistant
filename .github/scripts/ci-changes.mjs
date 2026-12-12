@@ -1,16 +1,14 @@
-// Change detector for the CI workflow (JAR-40, increment B).
+// Change detector for the CI workflow.
 //
-// Three modes:
+// Two modes:
 //   * `--pull-request [--expect-head <sha>]`: classify the paths a pull request
 //     adds to its base branch, read from the merge commit that `actions/checkout`
 //     leaves at HEAD;
 //   * `--all`: request every job without touching Git — the workflow uses it
-//     on push to `main` and on `workflow_dispatch`;
-//   * `--base <sha> --head <sha>`: classify the paths between two commits; kept
-//     for the tests.
+//     on push to `main` and on `workflow_dispatch`.
 //
 // The classification is deliberately conservative, and every failure mode is
-// fail-open: a Git error, a missing or invalid SHA, an unexpectedly empty diff
+// fail-open: a Git error, a missing or invalid argument, an unexpectedly empty diff
 // or an unknown path requests every job. A detection failure exits 0 on
 // purpose, because a required check that depends on a failed job is skipped
 // without blocking the pull request. The one loud failure is an output that
@@ -22,13 +20,7 @@ import { appendFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import {
-  changedPaths,
-  detectChanges,
-  detectPullRequest,
-  execGit,
-  SHA_PATTERN,
-} from "./ci-changes/git.mjs";
+import { detectPullRequest, execGit, SHA_PATTERN } from "./ci-changes/git.mjs";
 
 import {
   classifyPath,
@@ -38,11 +30,7 @@ import {
   unknownPaths,
 } from "./ci-changes/classify.mjs";
 
-export {
-  changedPaths,
-  detectChanges,
-  detectPullRequest,
-} from "./ci-changes/git.mjs";
+export { detectPullRequest } from "./ci-changes/git.mjs";
 
 export {
   classifyPath,
@@ -55,33 +43,26 @@ export {
 /** Keys written for GitHub Actions, the `all` shortcut first. */
 export const OUTPUT_KEYS = ["all", ...JOB_KEYS];
 
-const OPTIONS = new Map([
-  ["--base", "base"],
-  ["--head", "head"],
-  ["--expect-head", "expectHead"],
-]);
+const OPTIONS = new Map([["--expect-head", "expectHead"]]);
 
 /**
  * Parses the command line.
  *
- * `--all` and `--pull-request` are mutually exclusive and take no value;
- * `--base` and `--head` are only valid in the two-commit mode, where both are
- * required. `--expect-head` guards `--pull-request` against a stale checkout.
+ * One of `--all` and `--pull-request` is required; they take no value.
+ * `--expect-head` guards `--pull-request` against a stale checkout.
  * Problems are collected instead of thrown, so that the caller can fail open.
  *
  * @param {unknown} argv Arguments that follow the script name.
  * @returns {{
- *   mode: "all" | "pullRequest" | "range" | null,
- *   base: string | null,
- *   head: string | null,
+ *   mode: "all" | "pullRequest" | null,
  *   expectHead: string | null,
  *   errors: string[],
  * }}
  */
 export function parseArgs(argv) {
-  const values = { mode: "range", base: null, head: null, expectHead: null };
+  const values = { mode: null, expectHead: null };
   if (!Array.isArray(argv)) {
-    return { mode: null, base: null, head: null, expectHead: null, errors: ["no argument was given"] };
+    return { ...values, errors: ["no argument was given"] };
   }
 
   const errors = [];
@@ -138,20 +119,13 @@ export function parseArgs(argv) {
   if (modes.size > 1) {
     errors.push("--all and --pull-request cannot be combined");
   }
-  if (modes.size > 0 && (seen.has("base") || seen.has("head"))) {
-    errors.push("--base and --head are only valid without --all or --pull-request");
-  }
   if (modes.has("--all") && seen.has("expectHead")) {
     errors.push("--all does not take --expect-head");
   }
-  if (modes.size > 0) {
-    values.mode = modes.has("--all") ? "all" : "pullRequest";
+  if (modes.size === 0) {
+    errors.push("--all or --pull-request is missing");
   } else {
-    for (const [name, option] of OPTIONS) {
-      if (option !== "expectHead" && !seen.has(option)) {
-        errors.push(`${name} is missing`);
-      }
-    }
+    values.mode = modes.has("--all") ? "all" : "pullRequest";
   }
 
   return { ...values, errors };
@@ -212,10 +186,8 @@ export function main(argv = process.argv.slice(2), io = {}) {
   } else if (parsed.mode === "all") {
     flags = requestAllJobs();
     warnings = [];
-  } else if (parsed.mode === "pullRequest") {
-    ({ flags, warnings } = detectPullRequest({ expectHead: parsed.expectHead, cwd, runGit }));
   } else {
-    ({ flags, warnings } = detectChanges({ base: parsed.base, head: parsed.head, cwd, runGit }));
+    ({ flags, warnings } = detectPullRequest({ expectHead: parsed.expectHead, cwd, runGit }));
   }
 
   for (const warning of warnings) {

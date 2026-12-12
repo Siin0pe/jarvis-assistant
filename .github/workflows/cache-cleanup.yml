@@ -1,9 +1,9 @@
 name: Cache cleanup
 
 # Deletes the Actions cache entries that a newer entry of the same job
-# supersedes, once the CI run of a push to `main` has saved its caches (JAR-50):
-# every change of a Cargo manifest otherwise adds a full set of Rust caches,
-# and the repository went past GitHub's 10 GB limit. Rule and tests:
+# supersedes, once the CI run of a push to `main` has saved its caches: every
+# change of a Cargo manifest otherwise adds a full set of Rust caches toward
+# GitHub's 10 GB limit. Rule and tests:
 # .github/scripts/cache-cleanup.mjs.
 #
 # A separate workflow keeps `actions: write` (needed to delete a cache) out of

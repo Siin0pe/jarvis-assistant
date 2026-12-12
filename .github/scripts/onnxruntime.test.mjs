@@ -48,19 +48,14 @@ function testRelease(server, body) {
   };
 }
 
-test("the ONNX Runtime release is Microsoft's 1.31.0, checked by SHA-256", () => {
-  assert.equal(
-    RELEASE.url,
-    "https://github.com/microsoft/onnxruntime/releases/download/v1.31.0/onnxruntime-win-x64-1.31.0.zip",
-  );
+test("the ONNX Runtime release is Microsoft's archive of its version, checked by SHA-256", () => {
+  assert.ok(RELEASE.url.startsWith("https://github.com/microsoft/onnxruntime/releases/download/"));
+  assert.ok(RELEASE.url.includes(`/v${RELEASE.version}/`), RELEASE.url);
+  assert.ok(RELEASE.url.endsWith(`/${RELEASE.name}.zip`), RELEASE.url);
+  assert.ok(RELEASE.name.endsWith(`-${RELEASE.version}`), RELEASE.name);
   assert.match(RELEASE.sha256, /^[0-9a-f]{64}$/);
-  const entries = RELEASE.files.map((file) => file.entry);
-  assert.deepEqual(entries, [
-    "onnxruntime-win-x64-1.31.0/lib/onnxruntime.dll",
-    "onnxruntime-win-x64-1.31.0/LICENSE",
-    "onnxruntime-win-x64-1.31.0/ThirdPartyNotices.txt",
-  ]);
   for (const file of RELEASE.files) {
+    assert.ok(file.entry.startsWith(`${RELEASE.name}/`), file.entry);
     assert.match(file.sha256, /^[0-9a-f]{64}$/);
     assert.match(file.variable, /^JARVIS_ORT_[A-Z_]+$/);
   }

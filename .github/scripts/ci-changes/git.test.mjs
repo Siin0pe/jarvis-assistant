@@ -2,8 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  changedPaths,
-  detectChanges,
   detectPullRequest,
   mergeCommit,
   pullRequestPaths,
@@ -16,23 +14,25 @@ const MERGE = "c".repeat(40);
 const EVERY = { all: true, rust: true, frontend: true, msrv: true, supplyChain: true, tauriBuild: true, rustLinux: true, tauriBuildLinux: true, coverage: true };
 const RUST_MS_TAURI = { all: false, rust: true, frontend: false, msrv: true, supplyChain: false, tauriBuild: true, rustLinux: true, tauriBuildLinux: true, coverage: true };
 
-function fakeGit(paths) {
-  return () => `${paths.map((path) => `${path}\0`).join("")}`;
+// Git as a pull request checkout answers: the merge commit and its parents,
+// then `diff` answers what `diff` returns.
+function pullRequestGit(diff) {
+  return (args, options) => (args[0] === "rev-list" ? `${MERGE} ${BASE} ${HEAD}\n` : diff(args, options));
 }
 
-test("lists the changed paths with git diff --name-only between the merge base and the head", () => {
+test("lists the changed paths with git diff --name-only between the base and the merge commit", () => {
   const calls = [];
-  const runGit = (args, options) => {
+  const runGit = pullRequestGit((args, options) => {
     calls.push({ args, options });
     return "docs/architecture.md\0crates/jarvis-core/src/lib.rs\0";
-  };
+  });
 
-  const { flags, warnings } = detectChanges({ base: BASE, head: HEAD, cwd: "/repo", runGit });
+  const { flags, warnings } = detectPullRequest({ cwd: "/repo", runGit });
 
   assert.deepEqual(flags, RUST_MS_TAURI);
   assert.deepEqual(warnings, []);
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].args.at(-1), `${BASE}...${HEAD}`);
+  assert.deepEqual(calls[0].args.slice(-2), [BASE, MERGE]);
   for (const argument of ["diff", "--name-only", "--no-renames", "-z"]) {
     assert.ok(calls[0].args.includes(argument), argument);
   }
@@ -40,62 +40,37 @@ test("lists the changed paths with git diff --name-only between the merge base a
 });
 
 test("splits the NUL-separated output of git", () => {
-  const paths = changedPaths({
-    base: BASE,
-    head: HEAD,
-    runGit: () => "docs/with space.md\0crates/jarvis-core/src/lib.rs\0",
+  const paths = pullRequestPaths({
+    runGit: pullRequestGit(() => "docs/with space.md\0crates/jarvis-core/src/lib.rs\0"),
   });
   assert.deepEqual(paths, ["docs/with space.md", "crates/jarvis-core/src/lib.rs"]);
 });
 
-test("requests every job when git fails", () => {
-  const runGit = () => {
-    throw new Error("fatal: Invalid symmetric difference expression");
-  };
-  const { flags, warnings } = detectChanges({ base: BASE, head: HEAD, runGit });
+test("requests every job when git diff fails", () => {
+  const runGit = pullRequestGit(() => {
+    throw new Error("fatal: bad object");
+  });
+  const { flags, warnings } = detectPullRequest({ runGit });
   assert.deepEqual(flags, EVERY);
   assert.equal(warnings.length, 1);
-  assert.match(warnings[0], /git diff failed/);
+  assert.match(warnings[0], /pull request detection failed: fatal: bad object/);
 });
 
 test("requests every job when git returns something else than text", () => {
-  const { flags, warnings } = detectChanges({ base: BASE, head: HEAD, runGit: () => undefined });
+  const { flags, warnings } = detectPullRequest({ runGit: pullRequestGit(() => undefined) });
   assert.deepEqual(flags, EVERY);
-  assert.match(warnings.join("\n"), /git diff failed/);
-});
-
-test("requests every job when a SHA is missing or invalid, without calling git", () => {
-  const cases = [
-    { base: BASE, head: undefined, pattern: /head SHA/ },
-    { base: null, head: HEAD, pattern: /base SHA/ },
-    { base: "origin/main", head: HEAD, pattern: /base SHA/ },
-    { base: BASE, head: "--upload-pack=evil", pattern: /head SHA/ },
-  ];
-  for (const { base, head, pattern } of cases) {
-    let called = false;
-    const runGit = () => {
-      called = true;
-      return "";
-    };
-    const { flags, warnings } = detectChanges({ base, head, runGit });
-    assert.deepEqual(flags, EVERY, JSON.stringify({ base, head }));
-    assert.equal(called, false, JSON.stringify({ base, head }));
-    assert.match(warnings.join("\n"), pattern);
-  }
-  assert.deepEqual(detectChanges().flags, EVERY);
+  assert.match(warnings.join("\n"), /something else than text/);
 });
 
 test("requests every job when the diff is empty", () => {
-  const { flags, warnings } = detectChanges({ base: BASE, head: HEAD, runGit: () => "" });
+  const { flags, warnings } = detectPullRequest({ runGit: pullRequestGit(() => "") });
   assert.deepEqual(flags, EVERY);
   assert.match(warnings.join("\n"), /no changed path/);
 });
 
 test("requests every job when the diff holds an unknown path", () => {
-  const { flags, warnings } = detectChanges({
-    base: BASE,
-    head: HEAD,
-    runGit: fakeGit(["docs/architecture.md", "rustfmt.toml"]),
+  const { flags, warnings } = detectPullRequest({
+    runGit: pullRequestGit(() => "docs/architecture.md\0rustfmt.toml\0"),
   });
   assert.deepEqual(flags, EVERY);
   assert.match(warnings.join("\n"), /unknown path\(s\): "rustfmt\.toml"/);

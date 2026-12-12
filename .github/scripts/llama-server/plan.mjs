@@ -1,7 +1,7 @@
 // The rules of the llama-server fetch and staging, as pure functions: which
 // archives the folder still needs, and where each file goes in the bundle.
-// They import nothing and touch no disk, so a test judges them alone
-// (JAR-288, the `squares` model: data in, data out).
+// They import nothing and touch no disk, so a test judges them alone: data
+// in, data out.
 
 /**
  * The name a file takes in the bundle: the OpenMP license is renamed so it
