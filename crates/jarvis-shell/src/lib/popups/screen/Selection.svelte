@@ -59,6 +59,5 @@
     left: 0;
     height: 2px;
     background: var(--color-accent);
-    box-shadow: 0 0 18px 4px rgb(var(--color-accent-rgb) / 0.45);
   }
 </style>
