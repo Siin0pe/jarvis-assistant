@@ -240,7 +240,6 @@ mod tests {
             ("idleTimeoutMs", json!(8_000), "8 s", "8 s"),
             ("followUpMs", json!(1_500), "1,5 s", "1.5 s"),
             ("autoPauseMs", json!(60_005), "60,005 s", "60.005 s"),
-            ("wakeThreshold", json!(70), "70", "70"),
             ("memory", json!(true), "activé", "on"),
             ("wakeWord", json!(false), "désactivé", "off"),
             ("theme", json!("light"), "clair", "light"),

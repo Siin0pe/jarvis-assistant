@@ -7,6 +7,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
 import type { Command } from "../protocol/Command";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
+import type { ModelInstall } from "../protocol/ModelInstall";
+import type { ModelItemStatus } from "../protocol/ModelItemStatus";
 import type { WakeSource } from "../protocol/WakeSource";
 import { settings } from "../stores/test/settings";
 import type { Since } from "../stores/hud";
@@ -60,6 +62,26 @@ async function settle(): Promise<void> {
 async function settleFake(): Promise<void> {
   await vi.advanceTimersByTimeAsync(0);
   flushSync();
+}
+
+/** `models.state` with the speech detector ready and the recognizer in `status`. */
+function listening(status: ModelItemStatus): ModelInstall {
+  const item = (modelId: string, state: ModelItemStatus) => ({
+    modelId,
+    part: "listening" as const,
+    lang: null,
+    status: state,
+    doneBytes: 0,
+    totalBytes: 1,
+  });
+  return {
+    phase: "running",
+    items: [item("silero-vad-v6", { state: "ready" }), item("nemotron", status)],
+    doneBytes: 0,
+    totalBytes: 2,
+    remainingMs: null,
+    error: null,
+  };
 }
 
 function buttonText(root: HTMLElement): string[] {
@@ -222,6 +244,33 @@ describe("the microphone step", () => {
     shown.wake(WAKE);
     flushSync();
     expect(target.textContent).toContain(texts.journey.microphone.heard);
+    void unmount(fixture);
+  });
+
+  it("waits for no « Jarvis » before the listening models are installed, then does", async () => {
+    vi.useFakeTimers();
+    const { send } = core();
+    const target = document.createElement("div");
+    document.body.append(target);
+    const props = { send, install: listening({ state: "downloading" }) };
+    const fixture = mount(MicrophoneFixture, { target, props });
+    flushSync();
+    await settleFake();
+    expect(target.querySelector('[role="meter"]')).not.toBeNull();
+    expect(target.textContent).toContain(texts.journey.microphone.installing);
+    expect(target.textContent).not.toContain(texts.journey.microphone.waiting);
+    await vi.advanceTimersByTimeAsync(8000);
+    flushSync();
+    expect(target.textContent).not.toContain(texts.journey.microphone.timeout);
+
+    const shown = fixture as unknown as { setInstall: (next: ModelInstall) => void };
+    shown.setInstall(listening({ state: "ready" }));
+    flushSync();
+    expect(target.textContent).not.toContain(texts.journey.microphone.installing);
+    expect(target.textContent).toContain(texts.journey.microphone.waiting);
+    await vi.advanceTimersByTimeAsync(8000);
+    flushSync();
+    expect(target.textContent).toContain(texts.journey.microphone.timeout);
     void unmount(fixture);
   });
 

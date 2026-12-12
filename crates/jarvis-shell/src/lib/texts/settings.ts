@@ -149,14 +149,8 @@ export const settings = {
     title: "Voix",
     wakeWord: "Réveiller Jarvis en disant son nom",
     voiceOutput: "Réponses à voix haute",
-    sensitivity: "Sensibilité du réveil",
-    /**
-     * The slider's value for a screen reader: the core's own setting, 0 to
-     * 100 (`wakeThreshold`), never the score it stands for.
-     */
-    sensitivityValue: (setting: number) =>
-      setting === 0 ? "0 sur 100 : Jarvis ne se réveille plus à son nom" : `${setting} sur 100, plus haut se réveille plus facilement`,
-    sensitivityOff: "Le réveil par le nom est coupé : le raccourci réveille toujours Jarvis.",
+    /** Waking on the name is off: nothing is transcribed at rest. */
+    wakeWordOff: "Le réveil par le nom est coupé : le raccourci réveille toujours Jarvis.",
     voice: "Voix de Jarvis",
     /** A voice of `models.lock` whose model is not downloaded. */
     toDownload: (name: string) => `${name} (à télécharger)`,

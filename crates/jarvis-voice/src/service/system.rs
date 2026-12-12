@@ -11,7 +11,7 @@ use jarvis_models::{Manifest, ModelsError};
 use jarvis_protocol::{Lang, VoiceInfo};
 
 use super::config::vad_settings;
-use super::ports::{ListeningParts, SpeechParts, VoiceParts, VoiceStartError, WakeWord};
+use super::ports::{ListeningParts, SpeechParts, VoiceParts, VoiceStartError};
 use crate::capture::{AudioBackend, SystemAudio};
 use crate::clock::{Clock, SystemClock};
 use crate::priority::SystemPriority;
@@ -20,9 +20,6 @@ use crate::stt::{StreamingTransducer, SttEngine};
 use crate::tts::{
     AudioOutput, OutputError, SherpaSettings, SystemOutput, VoiceCatalog, VoiceSetupError, Voices,
 };
-#[cfg(test)]
-use crate::wake::WakeSensitivity;
-use crate::wake::{OpenWakeWord, SharedSensitivity, WakeListener, WakeWordFiles};
 
 /// Inference threads of each voice (ADR-0032).
 const VOICE_THREADS: u32 = 2;
@@ -38,11 +35,6 @@ pub type OpenOutput = Arc<dyn Fn() -> Result<Box<dyn AudioOutput>, OutputError> 
 #[derive(Clone)]
 pub struct SystemVoice {
     models_dir: PathBuf,
-    /// Where the user's wake word verifier may be (JAR-130).
-    wakeword_dir: Option<PathBuf>,
-    /// Where the app's resources are, when not the executable's folder: the
-    /// bundled ONNX Runtime is there (JAR-178).
-    runtime_dir: Option<PathBuf>,
     audio: Arc<dyn AudioBackend>,
     output: OpenOutput,
 }
@@ -51,8 +43,6 @@ impl std::fmt::Debug for SystemVoice {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("SystemVoice")
             .field("models_dir", &self.models_dir)
-            .field("wakeword_dir", &self.wakeword_dir)
-            .field("runtime_dir", &self.runtime_dir)
             .finish_non_exhaustive()
     }
 }
@@ -65,40 +55,12 @@ impl SystemVoice {
         let output_clock: Arc<dyn Clock> = Arc::new(SystemClock::start());
         Self {
             models_dir: models_dir.into(),
-            wakeword_dir: None,
-            runtime_dir: None,
             audio: Arc::new(SystemAudio),
             output: Arc::new(move || {
                 SystemOutput::open(Arc::clone(&output_clock))
                     .map(|output| Box::new(output) as Box<dyn AudioOutput>)
             }),
         }
-    }
-
-    /// Looks for the user's wake word verifier,
-    /// [`WAKE_VERIFIER_FILE`](crate::WAKE_VERIFIER_FILE), in `folder`
-    /// (`<data>/wakeword/`): when it is there, it judges after the
-    /// classifier; when it is not, the classifier runs alone.
-    #[must_use]
-    pub fn with_wakeword_dir(self, folder: impl Into<PathBuf>) -> Self {
-        Self {
-            wakeword_dir: Some(folder.into()),
-            ..self
-        }
-    }
-
-    /// Looks for the bundled ONNX Runtime in `folder`, the application's
-    /// resources directory, as well as beside the executable (JAR-178).
-    #[must_use]
-    pub fn with_runtime_dir(self, folder: impl Into<PathBuf>) -> Self {
-        Self {
-            runtime_dir: Some(folder.into()),
-            ..self
-        }
-    }
-
-    fn wake_files(&self) -> WakeWordFiles {
-        WakeWordFiles::in_models(&self.models_dir).with_verifier_in(self.wakeword_dir.as_deref())
     }
 
     /// The same models on other devices: `audio` for the microphones and
@@ -145,7 +107,7 @@ impl VoiceParts for SystemVoice {
         })
     }
 
-    fn listening(&self, sensitivity: SharedSensitivity) -> Result<ListeningParts, VoiceStartError> {
+    fn listening(&self) -> Result<ListeningParts, VoiceStartError> {
         let model = manifest()?
             .model(VAD_MODEL)
             .map_err(|error| VoiceStartError::Manifest(error.to_string()))?
@@ -156,23 +118,14 @@ impl VoiceParts for SystemVoice {
             audio: Arc::clone(&self.audio),
             vad: Box::new(SileroVad::open(&model, &vad_settings())?),
             // Nemotron (ADR-0034), loaded on the listening thread, which it
-            // raises (ADR-0035). A model not installed leaves the requests
-            // typed, with a warning.
+            // raises (ADR-0035); it also hears Jarvis's name at rest
+            // (ADR-0080). A model not
+            // installed leaves the requests typed and only the shortcut
+            // wakes Jarvis, with a warning.
             recognizer: Some(Box::new(move || {
                 StreamingTransducer::load(&models_dir, &SystemPriority)
                     .map(|engine| Box::new(engine) as Box<dyn SttEngine>)
             })),
-            // openWakeWord (JAR-94), with the verifier if there is one
-            // (JAR-130): without its models, the shortcut still wakes Jarvis.
-            // The bundled ONNX Runtime may be in the resources folder
-            // (JAR-178); an old one is refused with its version named.
-            wake: OpenWakeWord::open_with_runtime_dir(
-                &self.wake_files(),
-                self.runtime_dir.as_deref(),
-            )
-            .inspect_err(|error| tracing::warn!(%error, "no wake word"))
-            .ok()
-            .map(|model| Box::new(WakeListener::new(model, sensitivity)) as Box<dyn WakeWord>),
         })
     }
 
@@ -219,9 +172,7 @@ mod tests {
         let voice = SystemVoice::new(empty.path());
         let speech = voice.speech(&BTreeMap::new()).unwrap_err();
         assert!(matches!(speech, VoiceStartError::NoVoice(_)), "{speech}");
-        let listening = voice
-            .listening(SharedSensitivity::new(WakeSensitivity::default()))
-            .unwrap_err();
+        let listening = voice.listening().unwrap_err();
         assert!(matches!(listening, VoiceStartError::Vad(_)), "{listening}");
     }
 
@@ -283,16 +234,5 @@ mod tests {
             .unwrap();
         }
         assert_eq!(listed(&voice), expected(true));
-    }
-
-    #[test]
-    fn the_verifier_is_looked_for_in_the_wakeword_folder() {
-        let voice = SystemVoice::new("data/models");
-        assert_eq!(voice.wake_files().verifier, None);
-        let voice = voice.with_wakeword_dir("data/wakeword");
-        assert_eq!(
-            voice.wake_files().verifier.as_deref(),
-            Some(std::path::Path::new("data/wakeword/jarvis-verifier.onnx"))
-        );
     }
 }

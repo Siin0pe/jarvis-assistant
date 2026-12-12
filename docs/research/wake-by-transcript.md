@@ -1,0 +1,39 @@
+# The wake by the name in the transcript (JAR-91)
+
+How Jarvis wakes on « Jarvis » read in Nemotron's transcript, and how it is measured. The decision is [ADR-0080](../decisions/ADR-0080-wake-by-transcript.md); the numbers it sets are in [numbers.md](../rules/numbers.md).
+
+## `blank_penalty`
+
+sherpa-onnx 2.0.3 applies the setting to Nemotron, a NeMo transducer: `online-recognizer-transducer-nemo-impl.h` builds its greedy decoder with `config_.blank_penalty`, and `online-transducer-greedy-search-nemo-decoder.cc` subtracts it from the blank's logit before the argmax. A short name outside the model's vocabulary is then written instead of lost to the blank. The Rust crate exposes it as `OnlineRecognizerConfig::blank_penalty` (`src/online_asr.rs`); `jarvis-voice`'s `recognizer_config` sets it to 2.0, and a unit test checks it (`nemotron_is_given_the_blank_penalty_that_lets_it_write_the_name`).
+
+## The chain
+
+At rest, in the `Listen` mode with `wakeWord` on, the listening thread feeds Nemotron from each speech start Silero finds, with the audio kept before it, to the end of the utterance (the `Endpointer`'s 800 ms). The final text goes through the `EchoFilter` (Jarvis's own voice is dropped), then `Addressing::read`, the call rule of JAR-95: a call sends `voice.wake` and its request, a mention or a text without the name opens nothing. The spellings of the name are `Addressing`'s: `j`/`dj` + `arv` + an ending of `NAME_ENDINGS` (Jarvis, Jarvisse, Jarvi, Jarviz, Jarvy, Jarvist, Jarves…), the other spellings Nemotron writes in French (`SPELLINGS`: Javis, J'avvis, Jardis), a `j'` read with the rest of the name (J'arvis, J'arvice, J'arviste), and the half-heard Charvis and Tavis only where a call stands. « J'arrive » and « Jervis » are not the name.
+
+## How it is measured
+
+The proofs are synthetic and automatic; nothing is measured on a microphone (ADR-0080).
+
+- Unit tests on a scripted recognizer: `service/hearing/tests.rs` (a call at rest, the name at the end, the name alone, a mention, a sentence without the name, « J'arrive », Jarvis's own voice, a call in a conversation), `tests/wake_address.rs` (the spellings) and `tests/service.rs` through the whole service.
+- `tests/wake_transcript_model.rs`, ignored by default: the real Silero v6 and Nemotron (`blank_penalty` 2.0, 2 threads) on clips played into a file microphone at a sound card's pace, 5 s of silence after each. It reports the wake rate on calls, the false wakes on the other clips and the delay from the end of the clip to `voice.wake`; with `JARVIS_TEST_WAKE_HEARD=1` it plays them in a conversation and prints what Nemotron wrote for each, the source of new spellings.
+- The clips: `scripts/wake-transcript/corpus.tsv` (81 sentences, French and English, calls at the head and the end, mentions, sentences without the name and near words: « J'arrive », Gervais, jardin, Travis, Marvin, nervous), spoken by synthetic voices (Pocket TTS predefined voices, Supertonic, Coqui CSS10) through `jarvis-bench tts`. No voice is cloned, no recording of a person is used, and no audio is committed.
+
+## Results
+
+Nemotron with `blank_penalty` 2.0, Pocket TTS and Supertonic voices:
+
+| Set | Calls that wake Jarvis | False wakes |
+|---|---|---|
+| French, clean | 86 % (74 % without `blank_penalty`) | 0 |
+| French, noise | 66 % | 0 |
+| Sentences without the name | | 0 of 116 |
+
+The French figures count the spellings of `SPELLINGS` and the `j'` read with the name: without them, 60 % of the clean French calls wake Jarvis.
+
+The delay to the wake is the endpointer's 800 ms after the last word plus Nemotron's last chunk (1.12 s at most): a name at the end of a long sentence wakes Jarvis later than a wake word would.
+
+## Open
+
+- The miss rate and false wakes per hour on real speech, at the microphone (§6.1's < 5 % and < 1 per hour).
+- The processor at rest with a television or a conversation in the room (ENF-02, an accepted risk).
+- openWakeWord's code, models and the ONNX Runtime the installer ships, used by the bench only.

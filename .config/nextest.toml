@@ -58,6 +58,16 @@ filter = 'binary_id(jarvis-shell::voice_chain)'
 slow-timeout = { period = "30s", terminate-after = 90 }
 test-group = "speech-recognition-model"
 
+# The wake by the name in the transcript (JAR-91, ADR-0080), local only:
+# loads Nemotron, then plays each synthetic clip in real time with 5 s of
+# silence after it, about 7 s a clip: a measure, not a check, 90 periods
+# for a corpus of a few hundred clips, proposed. With the other recognition
+# tests: they share the cores.
+[[profile.default.overrides]]
+filter = 'binary_id(jarvis-voice::wake_transcript_model)'
+slow-timeout = { period = "30s", terminate-after = 90 }
+test-group = "speech-recognition-model"
+
 # The ignored Pocket TTS tests (JAR-128), local only, load a 225 MB model
 # each and compute speech on every core: one at a time, 3 periods of 30 s
 # under the load of other builds on the reference machine.

@@ -163,13 +163,6 @@ pub(crate) const SETTINGS: &[Setting] = &[
         "mot-clé « Jarvis »",
         "\"Jarvis\" wake word",
     ),
-    direct(
-        "wakeThreshold",
-        Target::Core("/wakeThreshold"),
-        "0 to 100",
-        "sensibilité du mot-clé",
-        "wake word sensitivity",
-    ),
     delay(
         "idleTimeoutMs",
         Target::Core("/idleTimeoutMs"),

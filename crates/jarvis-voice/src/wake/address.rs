@@ -19,7 +19,7 @@ mod lexicon;
 
 use lexicon::{
     AFTER_MENTION, AUXILIARIES, BEFORE_MENTION, GLUED, GREETINGS, HEARD, HYPHENATED_SUBJECTS,
-    INTERJECTIONS, INVERTED_SUBJECTS, NAME_ENDINGS, YOU,
+    INTERJECTIONS, INVERTED_SUBJECTS, NAME_ENDINGS, SPELLINGS, YOU,
 };
 use unicode_normalization::char::is_combining_mark;
 
@@ -229,8 +229,28 @@ fn inverted_question(text: &str, after_words: &[&Word], asks: bool) -> bool {
 }
 
 /// The words of `text`: runs of letters and digits, combining marks
-/// included, cut at apostrophes, hyphens, spaces and punctuation.
+/// included, cut at apostrophes, hyphens, spaces and punctuation, except a
+/// `j'` before the rest of the name, read with it (« J'arvis »).
 fn words(text: &str) -> Vec<Word> {
+    let mut words = split(text);
+    let mut i = 0;
+    while i + 1 < words.len() {
+        let joined = format!("j{}", words[i + 1].key);
+        if words[i].key == "j"
+            && matches!(&text[words[i].end..words[i + 1].start], "'" | "\u{2019}")
+            && is_name(&joined)
+        {
+            let next = words.remove(i + 1);
+            words[i].end = next.end;
+            words[i].key = joined;
+        }
+        i += 1;
+    }
+    words
+}
+
+/// The runs of letters and digits of `text`, combining marks included.
+fn split(text: &str) -> Vec<Word> {
     let mut words = Vec::new();
     let mut start = None;
     let ends = text.char_indices().map(Some).chain([None]);
@@ -301,9 +321,13 @@ fn is_yes_or_no(key: &str) -> bool {
 }
 
 /// Whether a folded word is a sure spelling of « Jarvis »: `j` or `dj`,
-/// `arv`, and an ending of [`NAME_ENDINGS`], repeated letters reduced.
+/// `arv`, and an ending of [`NAME_ENDINGS`], or one of [`SPELLINGS`],
+/// repeated letters reduced.
 fn is_name(key: &str) -> bool {
     let reduced = reduced(key);
+    if SPELLINGS.contains(&reduced.as_str()) {
+        return true;
+    }
     let rest = reduced
         .strip_prefix("dj")
         .or_else(|| reduced.strip_prefix('j'));
@@ -373,11 +397,14 @@ mod tests {
     #[test]
     fn spellings_of_the_name_are_reduced_before_they_are_compared() {
         for name in [
-            "jarvis", "jarvisse", "jarviss", "jarvi", "djarvis", "jarvys",
+            "jarvis", "jarvisse", "jarviss", "jarvi", "djarvis", "jarvys", "javis", "javvis",
+            "jardis", "jarvist", "jarves", "jarvice", "jarviste",
         ] {
             assert!(is_name(name), "{name}");
         }
-        for word in ["jarret", "jardin", "jarvik", "gervais", "javis", "arrive"] {
+        for word in [
+            "jarret", "jardin", "jarvik", "gervais", "jervis", "arrive", "jarive",
+        ] {
             assert!(!is_name(word), "{word}");
         }
     }

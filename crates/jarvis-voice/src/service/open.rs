@@ -1,0 +1,249 @@
+//! Opening the voice's parts: the speech chain and the listening thread at
+//! the start, and the listening thread again once its models are installed
+//! (a first launch: the voice starts while the installer downloads them,
+//! JAR-91).
+
+use std::sync::Arc;
+
+use jarvis_protocol::{VoiceEvent, VoiceHealth};
+use parking_lot::Mutex;
+use tokio::sync::mpsc;
+
+use super::control::{self, Command, CommandSender, Recognizer, Wanted};
+use super::listening::{Listening, Start};
+use super::ports::{VoiceParts, VoiceStartError};
+use super::{State, events};
+use crate::aec::{EchoReference, EchoTap};
+use crate::clock::{Clock, SystemClock};
+use crate::levels::Levels;
+use crate::tts::{Speaker, SpeakerSettings};
+
+/// Speech the echo canceller's reference holds before the listening thread
+/// reads it: the longest sentence the speaker hands to the output at once,
+/// proposed (JAR-111). The end of a longer one keeps its echo, and the text
+/// filter is left to tell it.
+const REFERENCE_BUFFER: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// Sends the listening thread what the core asked before its queue
+/// existed, under the lock its commands take: none is lost.
+fn catch_up(state: &State, wanted: &Wanted, commands: &CommandSender) {
+    if state.mode != wanted.mode {
+        commands.send(Command::Mode(state.mode));
+    }
+    if state.listen != wanted.listen {
+        commands.send(Command::Listen(state.listen));
+    }
+    if state.device != wanted.device {
+        commands.send(Command::Device(state.device.clone()));
+    }
+    if state.echo_cancellation != wanted.echo_cancellation {
+        commands.send(Command::EchoCancellation(state.echo_cancellation));
+    }
+    if state.wake_word != wanted.wake_word {
+        commands.send(Command::WakeWord(state.wake_word));
+    }
+    if state.lang != wanted.lang {
+        commands.send(Command::Language(state.lang));
+    }
+}
+
+impl State {
+    /// What the core asked of the listening thread so far.
+    fn wanted(&self) -> Wanted {
+        Wanted {
+            device: self.device.clone(),
+            mode: self.mode,
+            listen: self.listen,
+            echo_cancellation: self.echo_cancellation,
+            wake_word: self.wake_word,
+            lang: self.lang,
+        }
+    }
+}
+
+/// Opens the parts and records them in `state`. Blocking.
+pub(super) fn open(
+    parts: &dyn VoiceParts,
+    state: &Arc<Mutex<State>>,
+    levels: &Levels,
+    events: mpsc::UnboundedSender<VoiceEvent>,
+) -> VoiceHealth {
+    let (wanted, voices) = {
+        let state = state.lock();
+        (state.wanted(), state.voices.clone())
+    };
+    // One clock for the listening thread and its command wake (JAR-129).
+    let clock: Arc<dyn Clock> = Arc::new(SystemClock::start());
+    let commands = control::commands(Arc::clone(&clock));
+    let speech = parts.speech(&voices).and_then(|speech| {
+        let (reference, reader) = EchoReference::new(REFERENCE_BUFFER)
+            .map_err(|error| VoiceStartError::Thread(error.to_string()))?;
+        let to_core = events.clone();
+        // The listening thread of the moment: the one opened later, once
+        // its models are installed, hears the voice too.
+        let to_listening = Arc::clone(state);
+        let speaker = Speaker::start(
+            speech.engine,
+            Box::new(EchoTap::new(speech.output, reference)),
+            &SpeakerSettings::default(),
+            Arc::clone(&clock),
+            move |event| {
+                // The listening thread hears the voice start and stop: its
+                // echo filter and the barge-in follow it.
+                match &event {
+                    VoiceEvent::TtsStarted { turn_id } => {
+                        to_listening.lock().send(Command::Sounds(turn_id.clone()));
+                    }
+                    VoiceEvent::TtsEnded { turn_id } => {
+                        to_listening.lock().send(Command::Silent(turn_id.clone()));
+                    }
+                    _ => {}
+                }
+                events::send(&to_core, event);
+            },
+        )
+        .map_err(|error| VoiceStartError::Thread(error.to_string()))?;
+        Ok((speaker, speech.switch, reader))
+    });
+    let speech_health = speech.as_ref().err().map(VoiceStartError::health);
+    let (speech, reference) = match speech {
+        Ok((speaker, switch, reader)) => (Ok((speaker, switch)), Some(reader)),
+        Err(error) => (Err(error), None),
+    };
+    // The voice speaks while the recognizer loads (JAR-139): a typed
+    // request is answered aloud meanwhile.
+    {
+        let mut state = state.lock();
+        catch_up(&state, &wanted, &commands.0);
+        state.commands = Some(commands.0.clone());
+        state.speech = Some(match speech {
+            Ok((speaker, switch)) => {
+                state.switch = switch.map(Arc::new);
+                Ok(Arc::new(speaker))
+            }
+            Err(error) => {
+                tracing::warn!(%error, "speech synthesis did not start");
+                Err(error.to_string())
+            }
+        });
+    }
+    let listening = match parts.listening() {
+        Ok(listening) => Listening::start(
+            listening,
+            Start {
+                wanted,
+                speech_ready: speech_health.is_none(),
+                reference,
+                commands: commands.1,
+                clock,
+            },
+            levels,
+            events,
+        ),
+        Err(error) => {
+            // Kept for the listening thread its models' install opens.
+            state.lock().reference = reference;
+            Err(error)
+        }
+    };
+    let listening_health = match &listening {
+        Ok((_, health)) => health.clone(),
+        Err(error) => Some(error.health()),
+    };
+
+    let mut state = state.lock();
+    match listening {
+        Ok((listening, _)) => state.listening = Some(listening),
+        Err(error) => {
+            state.commands = None;
+            tracing::warn!(%error, "listening did not start");
+        }
+    }
+    let switch = state.switch.clone().filter(|_| state.voices != voices);
+    let voices = state.voices.clone();
+    drop(state);
+    // Voices chosen while these loaded: loaded now, on this blocking thread.
+    if let Some(switch) = switch
+        && let Err(error) = switch.select(&voices)
+    {
+        tracing::warn!(%error, "the voices chosen during the start were refused");
+    }
+    speech_health
+        .or(listening_health)
+        .unwrap_or(VoiceHealth::Ready)
+}
+
+/// The listening models are installed: opens the listening thread when it
+/// did not start, or gives the running one the recognizer it lacks.
+/// Returns the health to send, `None` when there is nothing to report: the
+/// start has not run yet (it loads them itself), the thread was already
+/// whole, or it reports its recognizer's health itself. Blocking.
+pub(super) fn hear_again(
+    parts: &dyn VoiceParts,
+    state: &Mutex<State>,
+    levels: &Levels,
+    events: mpsc::UnboundedSender<VoiceEvent>,
+) -> Option<VoiceHealth> {
+    let (started, running) = {
+        let state = state.lock();
+        (state.speech.is_some(), state.listening.is_some())
+    };
+    if !started {
+        return None;
+    }
+    let listening = match parts.listening() {
+        Ok(listening) => listening,
+        Err(error) => {
+            tracing::warn!(%error, "listening still cannot start");
+            return Some(error.health());
+        }
+    };
+    if running {
+        // A thread without a recognizer loads it; one that has it ignores it.
+        if let Some(load) = listening.recognizer {
+            state
+                .lock()
+                .send(Command::Recognizer(Recognizer::new(load)));
+        }
+        return None;
+    }
+    let clock: Arc<dyn Clock> = Arc::new(SystemClock::start());
+    let commands = control::commands(Arc::clone(&clock));
+    // Read and queued under one lock: a command that comes later goes to
+    // the new queue.
+    let (wanted, reference, speech_ready) = {
+        let mut state = state.lock();
+        state.commands = Some(commands.0.clone());
+        (
+            state.wanted(),
+            state.reference.take(),
+            matches!(state.speech, Some(Ok(_))),
+        )
+    };
+    let started = Listening::start(
+        listening,
+        Start {
+            wanted,
+            speech_ready,
+            reference,
+            commands: commands.1,
+            clock,
+        },
+        levels,
+        events,
+    );
+    let mut state = state.lock();
+    match started {
+        Ok((listening, health)) => {
+            state.listening = Some(listening);
+            tracing::info!("listening started once its models were installed");
+            // Without a voice its failure stays the voice's health.
+            speech_ready.then(|| health.unwrap_or(VoiceHealth::Ready))
+        }
+        Err(error) => {
+            state.commands = None;
+            tracing::warn!(%error, "listening did not start");
+            Some(error.health())
+        }
+    }
+}

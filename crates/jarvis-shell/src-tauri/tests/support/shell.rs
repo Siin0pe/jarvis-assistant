@@ -18,7 +18,7 @@ use jarvis_protocol::mock::MockModelStore;
 use jarvis_protocol::{Event, EventEnvelope, Lang, ModelHealth};
 use jarvis_shell_lib::{Jarvis, NoUpdater, PluginSources};
 use jarvis_storage::DataDir;
-use jarvis_voice::{ListeningParts, SharedSensitivity, SpeechParts, VoiceParts, VoiceStartError};
+use jarvis_voice::{ListeningParts, SpeechParts, VoiceParts, VoiceStartError};
 use tokio::sync::broadcast::Receiver;
 
 use super::fake_llama::FakeLlama;
@@ -78,10 +78,7 @@ impl VoiceParts for NoVoiceModels {
         ))
     }
 
-    fn listening(
-        &self,
-        _sensitivity: SharedSensitivity,
-    ) -> Result<ListeningParts, VoiceStartError> {
+    fn listening(&self) -> Result<ListeningParts, VoiceStartError> {
         Err(VoiceStartError::Manifest("the fake detector".to_owned()))
     }
 

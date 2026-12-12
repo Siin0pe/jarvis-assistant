@@ -237,6 +237,9 @@ fn a_text_without_the_name_is_a_doubt() {
     check(&[
         // What the wake word must learn to ignore (JAR-89's close words).
         ("J'arrive !", Addressing::Doubt),
+        ("J'arrive, attends.", Addressing::Doubt),
+        ("We sailed to Jervis Bay.", Addressing::Doubt),
+        ("Jervis, what time is it?", Addressing::Doubt),
         ("Gervais, tu viens ?", Addressing::Doubt),
         ("Travis, are you there?", Addressing::Doubt),
         ("Hey Travis.", Addressing::Doubt),
@@ -259,11 +262,30 @@ fn spellings_of_the_name_count() {
         ("JARVIS, stop.", call("stop")),
         ("Heyjarvis, what time is it?", call("what time is it?")),
         ("Okjarvis, la météo.", call("la météo")),
-        // Parakeet's half-heard spellings, where a call stands.
+        // The spellings Nemotron writes.
         (
             "Javis, quelle heure est-il ?",
             call("quelle heure est-il ?"),
         ),
+        (
+            "J'arvis, quelle heure est-il ?",
+            call("quelle heure est-il ?"),
+        ),
+        (
+            "J\u{2019}arvis, mets de la musique.",
+            call("mets de la musique"),
+        ),
+        (
+            "J'avvis, quelle heure est-il ?",
+            call("quelle heure est-il ?"),
+        ),
+        ("Jardis, éteins la lumière.", call("éteins la lumière")),
+        ("Jarvist, éteins la lumière.", call("éteins la lumière")),
+        ("Jarves, what time is it?", call("what time is it?")),
+        ("J'arvice, éteins la lumière.", call("éteins la lumière")),
+        ("J'arviste, éteins la lumière.", call("éteins la lumière")),
+        ("Non, J'arvis.", call("Non")),
+        // A half-heard spelling, where a call stands.
         ("Hey Charvis, play some music.", call("play some music")),
     ]);
 }
@@ -272,7 +294,7 @@ fn spellings_of_the_name_count() {
 fn half_heard_spellings_count_only_where_a_call_stands() {
     check(&[
         // Real names elsewhere: no comma after them, or not first.
-        ("Javis est parti.", Addressing::Doubt),
+        ("Charvis est parti.", Addressing::Doubt),
         ("I met Tavis yesterday.", Addressing::Doubt),
         ("Tavis is coming over.", Addressing::Doubt),
     ]);

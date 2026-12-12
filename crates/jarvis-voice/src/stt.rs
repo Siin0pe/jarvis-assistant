@@ -24,7 +24,7 @@ mod short;
 mod transducer;
 
 pub use endpoint::{Block, EndpointSettings, Endpointer};
-pub use model::{STT_MODEL_ID, TransducerFiles, TransducerSettings};
+pub use model::{BLANK_PENALTY, STT_MODEL_ID, TransducerFiles, TransducerSettings};
 pub use ports::{ShortStep, SttEngine, SttError, Transcript};
 #[cfg(any(test, feature = "mock"))]
 pub use scripted::{ScriptedStt, ScriptedUtterance};

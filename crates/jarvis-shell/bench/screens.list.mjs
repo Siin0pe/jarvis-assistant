@@ -573,11 +573,10 @@ export default [
     tickets: ["JAR-150"],
   },
   {
-    // The voice column: the sensitivity moves from 50 to 70, waking
-    // on the name goes off (the slider is disabled, kept at 70) and on, then
+    // The voice column: waking on the name goes off and on, then
     // the voice is cut and given back, each from the core's events.
     name: "settings-voice",
-    title: "Réglages · Voix : sensibilité, réveil coupé, voix coupée (?demo=settings_voice)",
+    title: "Réglages · Voix : réveil coupé, voix coupée (?demo=settings_voice)",
     demo: "settings_voice",
     t: 3000,
     animation: { fromMs: 0, durationMs: 6000, fps: 15 },

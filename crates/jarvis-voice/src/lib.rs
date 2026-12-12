@@ -16,14 +16,14 @@
 //! with the filter that tells Jarvis's own voice from the user in its
 //! transcripts ([`EchoFilter`], JAR-104), echo cancellation
 //! ([`EchoCanceller`], fed by an [`EchoTap`] on the speaker's output,
-//! JAR-103), and the wake word ([`WakeListener`] running
-//! [`OpenWakeWord`]'s models through ONNX Runtime only on the speech the
-//! detector finds, with the user's [`WakeSensitivity`], JAR-94), whose transcript tells a
-//! call to Jarvis from a mention of him ([`Addressing`], JAR-95).
+//! JAR-103), and the rule that tells a call to Jarvis from a mention of
+//! him in a transcript ([`Addressing`], JAR-95).
 //! [`VoiceServiceClient`] wires the chain behind the core's `VoiceLink` port
 //! (JAR-110), on the parts [`SystemVoice`] opens; its listening thread runs
-//! the canceller, the wake word, the recognizer and the echo filter, and
-//! gives `voice.wake`, `voice.final` and the barge-in (JAR-111). The
+//! the canceller, the recognizer and the echo filter, and gives
+//! `voice.wake` (Jarvis's name in the transcript at rest, ADR-0080),
+//! `voice.final` and the barge-in (JAR-111). [`WakeListener`] and
+//! [`OpenWakeWord`] serve the bench. The
 //! listening states are the core's (`ListenController`, JAR-106), which
 //! tells the chain each one through `VoiceLink`.
 //!
@@ -114,13 +114,13 @@ pub use levels::{InputMeter, LEVELS_INTERVAL, Levels};
 pub use priority::{Priority, PriorityError, Raised, SystemPriority, ThreadPriority, VOICE_NICE};
 pub use service::{
     ListeningParts, LoadRecognizer, OpenOutput, SpeechParts, SystemVoice, VoiceParts,
-    VoiceServiceClient, VoiceStartError, WakeWord,
+    VoiceServiceClient, VoiceStartError,
 };
 pub use silero::{SileroVad, SileroVadSettings, VadError};
 pub use speech::{SpeechDetector, SpeechDetectorSettings, SpeechEvent};
 pub use stt::{
-    Block, EndpointSettings, Endpointer, STT_MODEL_ID, ShortStep, ShortTake, StreamingTransducer,
-    SttEngine, SttError, Transcript, TransducerFiles, TransducerSettings,
+    BLANK_PENALTY, Block, EndpointSettings, Endpointer, STT_MODEL_ID, ShortStep, ShortTake,
+    StreamingTransducer, SttEngine, SttError, Transcript, TransducerFiles, TransducerSettings,
 };
 #[cfg(any(test, feature = "mock"))]
 pub use stt::{ScriptedStt, ScriptedUtterance};

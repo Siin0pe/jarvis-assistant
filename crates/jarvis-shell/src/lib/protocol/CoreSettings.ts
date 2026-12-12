@@ -39,15 +39,16 @@ autoPauseMs: number,
  */
 followUpMs: number, 
 /**
- * Saying « Jarvis » wakes Jarvis, `true` by default (JAR-151). When
- * off, only the shortcut and the HUD wake him; `wake_threshold` is kept
- * for when it is turned back on.
+ * Saying « Jarvis » wakes Jarvis, `true` by default (JAR-151): his
+ * name is looked for in the transcript at rest (ADR-0080). When off,
+ * only the shortcut and the HUD wake him, and nothing is transcribed
+ * at rest.
  */
 wakeWord: boolean, 
 /**
- * Wake word sensitivity, 0 to 100 (§6.1); 50 by default, a score of
- * 0.995 with the user's verifier and 0.98 without (`jarvis-voice`'s
- * `WakeSensitivity`, a logarithmic scale, JAR-130).
+ * Without effect: the name is read in the transcript (ADR-0080). Read
+ * and checked (0 to 100, 50 by default) so that a `config.toml` that
+ * holds it loads; no screen and no tool offers it.
  */
 wakeThreshold: number, 
 /**

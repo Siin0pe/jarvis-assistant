@@ -12,7 +12,7 @@ use parking_lot::Mutex;
 use tokio::time::{Instant, MissedTickBehavior};
 use tokio_util::sync::CancellationToken;
 
-use super::ready::language_ready;
+use super::ready::{language_ready, listening_ready};
 use super::state::Shared;
 use crate::telemetry::TELEMETRY_TICK;
 
@@ -171,7 +171,8 @@ async fn install_one(
 }
 
 /// Reports item `n` installed, whatever run is under way, and tells the
-/// hook when it is the language model or its vision projector.
+/// hook when it is the language model or its vision projector, or the
+/// voice when it is the last listening model.
 fn mark_ready(shared: &Shared, n: usize) {
     let told = {
         let mut state = shared.state.lock();
@@ -182,10 +183,17 @@ fn mark_ready(shared: &Shared, n: usize) {
                 item.done_bytes = item.total_bytes;
             }
         });
-        language_ready(&state.install, n)
+        (
+            language_ready(&state.install, n),
+            listening_ready(&state.install, n),
+        )
     };
-    if let (Some(hook), Some((model_id, part, ready))) = (shared.ready.get(), told) {
+    let (language, listening) = told;
+    if let (Some(hook), Some((model_id, part, ready))) = (shared.ready.get(), language) {
         hook.ready(&model_id, part, &ready);
+    }
+    if let (Some(hook), true) = (shared.listening.get(), listening) {
+        hook.ready();
     }
 }
 

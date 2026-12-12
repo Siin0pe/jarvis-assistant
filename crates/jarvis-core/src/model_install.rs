@@ -29,7 +29,7 @@ mod ready;
 mod run;
 mod state;
 
-pub use ready::ModelReady;
+pub use ready::{ListeningReady, ModelReady};
 pub use run::PROGRESS_TICK;
 use run::supervise;
 use state::{Run, Shared, State};
@@ -62,6 +62,7 @@ impl ModelInstaller {
                 bus,
                 store,
                 ready: OnceLock::new(),
+                listening: OnceLock::new(),
                 state: Mutex::new(State {
                     install: ModelInstall::new(InstallPhase::Checking, Vec::new()),
                     running: None,
@@ -77,6 +78,14 @@ impl ModelInstaller {
     pub fn on_ready(&self, hook: Arc<dyn ModelReady>) {
         if self.shared.ready.set(hook).is_err() {
             tracing::warn!("the installer already has a hook for ready models");
+        }
+    }
+
+    /// Tells `hook` when the last listening model becomes ready (JAR-91).
+    /// One hook: a second call is ignored.
+    pub fn on_listening_ready(&self, hook: Arc<dyn ListeningReady>) {
+        if self.shared.listening.set(hook).is_err() {
+            tracing::warn!("the installer already has a hook for the listening models");
         }
     }
 

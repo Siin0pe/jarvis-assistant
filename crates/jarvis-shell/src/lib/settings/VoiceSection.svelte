@@ -1,6 +1,6 @@
 <script lang="ts">
   // The voice section (mockup `Reglages`, right column): waking on
-  // the name and its sensitivity (`settings.update`), the spoken answers on
+  // the name (`settings.update`), the spoken answers on
   // or off (`voice.output`, EF-14), the microphone (`audio.devices`). The
   // screen follows the core: a change shows at once, then the next
   // `settings.changed` decides; a refusal puts back what the core holds, and
@@ -20,7 +20,6 @@
   import Checkbox from "../ui/Checkbox.svelte";
   import Select from "../ui/Select.svelte";
   import SettingRow from "../ui/SettingRow.svelte";
-  import Slider from "../ui/Slider.svelte";
   import Switch from "../ui/Switch.svelte";
   import { newest } from "./revision";
   import {
@@ -190,26 +189,19 @@
   {:else}
     {#key resets}
       <div class="rows">
-        <SettingRow label={texts.voice.wakeWord}>
-          {#snippet control(id)}
-            <Checkbox {id} checked={shown.wakeWord} onchange={(event) => void change({ wakeWord: checked(event) })} />
+        <SettingRow label={texts.voice.wakeWord} help={shown.wakeWord ? undefined : texts.voice.wakeWordOff}>
+          {#snippet control(id, helpId)}
+            <Checkbox
+              {id}
+              checked={shown.wakeWord}
+              aria-describedby={helpId}
+              onchange={(event) => void change({ wakeWord: checked(event) })}
+            />
           {/snippet}
         </SettingRow>
         <SettingRow label={texts.voice.voiceOutput}>
           {#snippet control(id)}
             <Switch {id} bind:checked={outputShown} onchange={moveOutput} />
-          {/snippet}
-        </SettingRow>
-        <SettingRow label={texts.voice.sensitivity} help={shown.wakeWord ? undefined : texts.voice.sensitivityOff}>
-          {#snippet control(id, helpId)}
-            <Slider
-              {id}
-              value={shown.wakeThreshold}
-              valueText={texts.voice.sensitivityValue(shown.wakeThreshold)}
-              disabled={!shown.wakeWord}
-              aria-describedby={helpId}
-              onchange={(event) => void change({ wakeThreshold: Number(valueOf(event)) })}
-            />
           {/snippet}
         </SettingRow>
         <SettingRow label={texts.voice.voice} help={voiceHelp}>

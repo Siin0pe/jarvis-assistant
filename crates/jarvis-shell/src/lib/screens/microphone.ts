@@ -4,6 +4,7 @@
 // draws. Pure: the step only renders these.
 
 import type { AudioDevice } from "../protocol/AudioDevice";
+import type { ModelInstall } from "../protocol/ModelInstall";
 import type { WakeSource } from "../protocol/WakeSource";
 import { SYSTEM_MICROPHONE } from "../settings/voice";
 import type { Since } from "../stores/hud";
@@ -36,6 +37,20 @@ export function chosenMicrophone(devices: readonly AudioDevice[] | null, chosen:
  */
 export function isNewWakeWord(woke: Since<WakeSource> | null, seen: Since<WakeSource> | null): boolean {
   return woke !== null && woke !== seen && woke.value === "wake_word";
+}
+
+/**
+ * Whether Jarvis can hear his name yet: he finds it in the recognizer's
+ * transcript (ADR-0080), so every listening model `models.state` lists (the
+ * speech detector, the recognizer) must be installed; the voice opens its
+ * listening once they are. Before the first `models.state`, the
+ * step waits as it always did.
+ */
+export function hearsName(install: ModelInstall | null): boolean {
+  if (install === null) return true;
+  return install.items
+    .filter((item) => item.part === "listening")
+    .every((item) => item.status.state === "ready");
 }
 
 /** The level drawn, 0 to 100: the core's own value, clamped. */
