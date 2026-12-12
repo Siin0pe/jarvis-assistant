@@ -447,7 +447,7 @@ mod tests {
                 Lang::En,
                 "The model “Light” could not start, I am staying on “Standard”.",
                 "Neither the model “Light” nor “Standard” could start.",
-                "I switched to the model “Light”, but could not save this choice.",
+                "I switched to the model “Light”, but I will be back on the old one at the next start.",
                 "The model switch failed.",
             ),
         ] {
