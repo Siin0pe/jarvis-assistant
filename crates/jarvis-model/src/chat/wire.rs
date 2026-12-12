@@ -8,7 +8,7 @@
 //! strings, checked later by the agent loop (ADR-0007).
 
 use jarvis_protocol::{
-    ChatMessage, ChatRequest, RequestedToolCall, ToolContent, ToolSpec, link_line,
+    ChatMessage, ChatRequest, RequestedToolCall, Thinking, ToolContent, ToolSpec, link_line,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -23,8 +23,13 @@ pub(super) fn request_body(request: &ChatRequest) -> Value {
         // llama-server's own field: its `timings` on every chunk, not only
         // the last one, for the speed shown while it writes.
         "timings_per_token": true,
-        "chat_template_kwargs": { "enable_thinking": request.thinking },
+        "chat_template_kwargs": { "enable_thinking": request.thinking != Thinking::Off },
     });
+    // llama-server's own field (b13098): the thinking ends after this many
+    // tokens, and the answer follows (JAR-317).
+    if let Thinking::Budget(tokens) = request.thinking {
+        body["thinking_budget_tokens"] = Value::from(tokens);
+    }
     if !request.tools.is_empty() {
         body["tools"] = request.tools.iter().map(tool).collect();
         // The tool calls of one answer form one plan (ADR-0010).
@@ -185,7 +190,7 @@ mod tests {
             model: "local".into(),
             messages: vec![ChatMessage::System("Tu es Jarvis.".into())],
             tools,
-            thinking: false,
+            thinking: Thinking::Off,
         }
     }
 

@@ -199,7 +199,9 @@ pub(crate) fn specs() -> [ToolSpec; 2] {
         ToolSpec {
             name: SETTINGS_SET.to_owned(),
             description: "Change one of Jarvis's own settings, as the user asked. Never the \
-                          permissions or the plugins: only the user changes those."
+                          permissions or the plugins: only the user changes those. Call it \
+                          when the user asks you to change how you work: your voice on or \
+                          off, the theme, the thinking mode, the wake word, the language."
                 .to_owned(),
             input_schema: json!({
                 "type": "object",

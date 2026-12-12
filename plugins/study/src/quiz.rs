@@ -74,7 +74,9 @@ impl QuizStore {
             missed: Vec::new(),
         });
         Ok(format!(
-            "Quiz {id:?} started with {total} question{}. Question 1 of {total}: {first}",
+            "Quiz {id:?} started with {total} question{}. Question 1 of {total}: {first} \
+             Ask it, then call study.quiz_answer with each of the user's answers before \
+             saying whether it is right.",
             plural(total)
         ))
     }

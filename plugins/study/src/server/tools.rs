@@ -170,10 +170,10 @@ pub(super) fn tools() -> Vec<Tool> {
         ),
         Tool::new(
             QUIZ_ANSWER,
-            "Record the model's judgment of the user's answer to the current quiz \
-             question, count it, and return the correction and the next question. \
-             'correct' is true when the answer is right. The model judges the answer \
-             and asks the next question aloud.",
+            "Record whether the user's answer to the current quiz question is right \
+             ('correct'), count it, and return the correction and the next question. \
+             While a quiz runs, call it for every answer the user gives, before you say \
+             whether it is right: the score is kept only through it.",
             rmcp::object!({
                 "type": "object",
                 "properties": {

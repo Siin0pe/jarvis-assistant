@@ -5,12 +5,13 @@ use std::time::Duration;
 
 use jarvis_protocol::{
     CORE_PLUGIN, ChatEvent, ChatFinish, ChatMessage, ChatRequest, EngineEvent, FinishReason, Lang,
-    TokenUsage, ToolCall, ToolContent, ToolResult, Turn, TurnContext, TurnId, TurnStatus,
+    Thinking, TokenUsage, ToolCall, ToolContent, ToolResult, Turn, TurnContext, TurnId, TurnStatus,
 };
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use super::calls::{CallReader, error_result, refused_result, result_text, text_result};
+use super::claims;
 use super::ports::{PlanFacts, Reviewed, Verdict};
 use super::prompt;
 use super::skills::{self, LOAD_SKILL};
@@ -128,11 +129,16 @@ async fn turn(
         model: context.profile.name.as_str().to_owned(),
         messages,
         tools: specs,
-        thinking: context.thinking,
+        thinking: Thinking::from_setting(context.thinking),
     };
     // The tools go with every step's request.
     let with_tools = budget.less_tools(&request.tools);
     let mut retried = false;
+    // Whether a step's tools ran, and whether an answer that claimed an
+    // action was asked again (`claims::second_try`, JAR-317).
+    let mut acted = false;
+    let mut asked_again = false;
+    let thinking = request.thinking;
     let mut reader = CallReader::new(&owners, &context.turn.id);
     // The tools whose results, text from outside, the model has read in
     // this turn (ADR-0030).
@@ -142,6 +148,7 @@ async fn turn(
         prompt::bound(&mut request.messages, &mut history_turns, with_tools);
         let (text, finish) = answer(parts, &request, cancel, events).await?;
         *usage = finish.usage.or(*usage);
+        request.thinking = thinking;
         // The answer was cut mid-sentence: its text stays, but its tool
         // calls may hold arguments cut with it, so none runs (JAR-204).
         if finish.reason == FinishReason::Length {
@@ -149,6 +156,13 @@ async fn turn(
         }
         let requested = finish.tool_calls;
         if requested.is_empty() {
+            if let Some(second) = claims::second_try(&text, thinking, acted || asked_again) {
+                asked_again = true;
+                request.thinking = second;
+                // Ends the first answer's sentence before the second's.
+                emit(events, cancel, EngineEvent::TextDelta("\n".to_owned())).await?;
+                continue;
+            }
             return Ok(());
         }
         let read: Vec<Result<ToolCall, String>> =
@@ -164,6 +178,7 @@ async fn turn(
                 .into_iter()
                 .zip(read.into_iter().flatten())
                 .collect();
+            acted = true;
             run_plan(
                 parts,
                 &context.turn,
@@ -188,16 +203,7 @@ async fn turn(
             )));
         }
         retried = true;
-        // None of the answer's calls runs: its plan is incomplete.
-        request
-            .messages
-            .extend(model_ids.into_iter().zip(read).map(|(call_id, call)| {
-                let text = match call {
-                    Err(problem) => format!("Not run: {problem}. Correct the call and try again."),
-                    Ok(_) => "Not run: another call of the same answer was malformed.".to_owned(),
-                };
-                ChatMessage::Tool { call_id, text }
-            }));
+        request.messages.extend(not_run(model_ids, read));
     }
 
     // Twelve steps: the model says what it did and what is left, without tools.
@@ -215,6 +221,21 @@ async fn turn(
         say_cut(context.turn.lang, cancel, events).await?;
     }
     Ok(())
+}
+
+/// The results of an answer with a malformed call: none of its calls runs,
+/// as its plan is incomplete, and each says why.
+fn not_run(
+    model_ids: Vec<String>,
+    read: Vec<Result<ToolCall, String>>,
+) -> impl Iterator<Item = ChatMessage> {
+    model_ids.into_iter().zip(read).map(|(call_id, call)| {
+        let text = match call {
+            Err(problem) => format!("Not run: {problem}. Correct the call and try again."),
+            Ok(_) => "Not run: another call of the same answer was malformed.".to_owned(),
+        };
+        ChatMessage::Tool { call_id, text }
+    })
 }
 
 /// Says the model's answer was cut by its length limit (JAR-204), in the

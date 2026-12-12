@@ -90,7 +90,7 @@ async fn starts_a_real_llama_server_behind_its_key() {
             text: "Reply with the single word OK.".into(),
         }])],
         tools: Vec::new(),
-        thinking: false,
+        thinking: jarvis_protocol::Thinking::Off,
     };
     let mut stream = chat.chat(&endpoint, &request).await.unwrap();
     let mut answer = String::new();
