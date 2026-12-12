@@ -60,7 +60,7 @@ describe("what the HUD says of the core's answers", () => {
   });
 
   it("a « oui » that answers no card says the core's reason", () => {
-    const reason = "Aucune question n'attend de réponse : je continue.";
+    const reason = "Je ne t'avais rien demandé.";
     expect(refusal({ status: "rejected", error: { code: "invalid_argument", reason } })).toContain(
       reason,
     );
