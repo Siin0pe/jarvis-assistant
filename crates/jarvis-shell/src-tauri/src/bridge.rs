@@ -135,7 +135,12 @@ pub(crate) async fn command<R: Runtime>(
 fn log_refusal(command: &str, error: &CommandError) {
     match core_reason(error) {
         Some(reason) => {
-            tracing::info!(command, code = error.code(), reason, "the core refused a command");
+            tracing::info!(
+                command,
+                code = error.code(),
+                reason,
+                "the core refused a command"
+            );
         }
         None => tracing::info!(command, code = error.code(), "the core refused a command"),
     }
