@@ -24,7 +24,7 @@ export const history = {
     loadingMore: "Chargement des conversations plus anciennes…",
     empty: "Aucune conversation pour l'instant.",
     noMatch: (query: string) => `Aucune première demande ne contient « ${query} ».`,
-    unavailable: "L'historique ne peut pas être lu pour l'instant.",
+    unavailable: "Jarvis ne peut pas lire l'historique pour l'instant.",
     failed: "Jarvis n'a pas pu charger l'historique.",
     moreFailed: "Jarvis n'a pas pu charger les conversations plus anciennes.",
     retry: "Réessayer",

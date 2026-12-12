@@ -196,7 +196,7 @@ describe("PermissionsSection", () => {
     select.dispatchEvent(new Event("change", { bubbles: true }));
     await settle();
     expect(select.value).toBe("sensitive");
-    expect(find(root, "[role=status]").textContent).toContain("n'ont pas pu être relues");
+    expect(find(root, "[role=status]").textContent).toContain("Jarvis n'a pas pu les relire");
     expect(find<HTMLButtonElement>(root, ".rules li button").disabled).toBe(false);
   });
 

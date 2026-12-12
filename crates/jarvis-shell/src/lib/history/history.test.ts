@@ -152,7 +152,7 @@ describe("History", () => {
   it("says when the history cannot be read, and tries again on demand", async () => {
     const { root, sent } = await screen("history_unavailable");
     const alert = find(root, "[data-history-list] [role=alert]");
-    expect(alert.textContent).toContain("L'historique ne peut pas être lu pour l'instant.");
+    expect(alert.textContent).toContain("Jarvis ne peut pas lire l'historique pour l'instant.");
     const count = sent.filter((c) => c.type === "history.list").length;
     find<HTMLButtonElement>(alert, "button").click();
     await settle();
