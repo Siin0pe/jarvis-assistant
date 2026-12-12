@@ -1,0 +1,153 @@
+// The rules of the plugins' staging and of the installer check, as pure
+// functions: what a manifest names, where each file goes in the bundle, and
+// which shipped file a built installer lacks. They import nothing and touch
+// no disk, so a test judges them alone (JAR-288, the `squares` model).
+
+/**
+ * What the bundle needs from a plugin's `jarvis-plugin.toml`: the programs of
+ * its MCP servers (`bin = "…"`) and its skills folder (`skills = "…"`), if
+ * any. Not a TOML parser: the manifests write each key on one line with a
+ * basic string, and a value it cannot read fails rather than being skipped.
+ *
+ * @param {string} text The manifest.
+ * @returns {{ programs: string[], skills: string | null }}
+ */
+export function manifestNeeds(text) {
+  const lines = text.split(/\r?\n/).filter((line) => !line.trimStart().startsWith("#"));
+  const values = (key) =>
+    lines.flatMap((line) =>
+      [...line.matchAll(new RegExp(`(?:^|[\\s{,])${key}\\s*=\\s*([^,}\\s]+)`, "g"))].map((match) => match[1]),
+    );
+  const strings = (key) =>
+    values(key).map((value) => {
+      const string = /^"([A-Za-z0-9_./-]+)"$/.exec(value);
+      if (!string) {
+        throw new Error(`the manifest's ${key} = ${value} is not a plain string`);
+      }
+      return string[1];
+    });
+  const programs = strings("bin");
+  for (const program of programs) {
+    if (program.includes("/") || program.includes(".")) {
+      throw new Error(`the program ${program} must be a bare name (ADR-0060)`);
+    }
+  }
+  const skills = strings("skills");
+  if (skills.length > 1) {
+    throw new Error("the manifest names more than one skills folder");
+  }
+  return { programs, skills: skills[0] ?? null };
+}
+
+/** The suffix of a program on `triple`'s system. */
+export function exeSuffix(triple) {
+  return triple.includes("windows") ? ".exe" : "";
+}
+
+/**
+ * The staging plan of the shipped plugins: the files to copy, relative to the
+ * repository's `plugins/` (sources) and to `src-tauri` (destinations), and the
+ * `bundle` part of the configuration naming them. A program is a sidecar
+ * (`binaries/<name>-<triple>`, which Tauri writes beside the executable as
+ * `<name>`); a manifest and its skills are resources under `plugins/<folder>/`,
+ * the folder the application reads (ADR-0060).
+ *
+ * @param {Array<{ folder: string, programs: string[], skills: string | null }>} plugins
+ * @param {string} triple The Rust target the installer is built for.
+ * @returns {{ programs: Array<{ program: string, destination: string }>,
+ *   folders: Array<{ source: string, destination: string }>,
+ *   externalBin: string[], resources: Record<string, string> }}
+ */
+export function stagingPlan(plugins, triple) {
+  const suffix = exeSuffix(triple);
+  const programs = plugins.flatMap((plugin) =>
+    plugin.programs.map((program) => ({ program, destination: `binaries/${program}-${triple}${suffix}` })),
+  );
+  const folders = plugins.flatMap((plugin) => [
+    { source: `${plugin.folder}/jarvis-plugin.toml`, destination: `resources/plugins/${plugin.folder}/jarvis-plugin.toml` },
+    ...(plugin.skills ? [{ source: `${plugin.folder}/${plugin.skills}`, destination: `resources/plugins/${plugin.folder}/${plugin.skills}` }] : []),
+  ]);
+  const resources = Object.fromEntries(
+    folders.map(({ destination }) => [destination, destination.slice("resources/".length)]),
+  );
+  const externalBin = plugins.flatMap((plugin) => plugin.programs.map((program) => `binaries/${program}`));
+  return { programs, folders, externalBin, resources };
+}
+
+/**
+ * `config` (the release's `--config` object) with the plugins added. What
+ * another step put there, the model server's sidecar and resources, is kept.
+ */
+export function withPlugins(config, bundle) {
+  return {
+    ...config,
+    bundle: {
+      ...config.bundle,
+      externalBin: [...(config.bundle?.externalBin ?? []), ...bundle.externalBin],
+      resources: { ...config.bundle?.resources, ...bundle.resources },
+    },
+  };
+}
+
+/**
+ * Where the files of a shipped plugin land in an installer of `format`,
+ * relative to the folder the executable is in (`programs`) and to the
+ * resources folder (`resources`). Tauri writes a sidecar beside the
+ * executable, and the resources beside it on Windows, under
+ * `usr/lib/<productName>` in an AppImage and a deb package (`resource_dir`
+ * of `tauri-utils`' `platform.rs`).
+ */
+const LAYOUTS = {
+  nsis: { programs: "", resources: "" },
+  appimage: { programs: "usr/bin/", resources: "usr/lib/Jarvis/" },
+  // The development package the CI of a pull request builds on Linux.
+  deb: { programs: "usr/bin/", resources: "usr/lib/Jarvis/" },
+};
+
+/**
+ * The shipped files `entries` lacks: each plugin's manifest under
+ * `plugins/<folder>/` of the resources, its skills folder when it has one,
+ * and each program beside the executable. `entries` are the installer's
+ * paths with `/` separators; an NSIS listing may put a prefix such as
+ * `$INSTDIR/` before every one, which the check finds from the first
+ * program, so that a file elsewhere in the archive does not count.
+ *
+ * @param {string[]} entries The files of the built installer.
+ * @param {Array<{ folder: string, programs: string[], skills: string | null }>} plugins
+ * @param {"nsis" | "appimage" | "deb"} format
+ * @returns {string[]} The missing files, as the installer would hold them.
+ */
+export function missingFrom(entries, plugins, format) {
+  const layout = LAYOUTS[format];
+  if (!layout) {
+    throw new Error(`unknown installer format ${format}`);
+  }
+  const suffix = format === "nsis" ? ".exe" : "";
+  const normalized = entries.map((entry) => entry.replaceAll("\\", "/").replace(/^\.?\/+/, ""));
+  const prefix = installPrefix(normalized, plugins, layout, suffix);
+  const has = (path) => normalized.includes(`${prefix}${path}`);
+  const hasFolder = (path) => normalized.some((entry) => entry.startsWith(`${prefix}${path}/`));
+  const missing = [];
+  for (const plugin of plugins) {
+    for (const program of plugin.programs) {
+      const path = `${layout.programs}${program}${suffix}`;
+      if (!has(path)) missing.push(path);
+    }
+    const manifest = `${layout.resources}plugins/${plugin.folder}/jarvis-plugin.toml`;
+    if (!has(manifest)) missing.push(manifest);
+    if (plugin.skills) {
+      const skills = `${layout.resources}plugins/${plugin.folder}/${plugin.skills}`;
+      if (!hasFolder(skills)) missing.push(`${skills}/`);
+    }
+  }
+  return missing;
+}
+
+/** The prefix an NSIS listing puts before the installation's files, else "". */
+function installPrefix(entries, plugins, layout, suffix) {
+  const first = plugins.flatMap((plugin) => plugin.programs)[0];
+  if (first === undefined) return "";
+  const name = `${layout.programs}${first}${suffix}`;
+  const found = entries.find((entry) => entry === name || entry.endsWith(`/${name}`));
+  return found ? found.slice(0, found.length - name.length) : "";
+}

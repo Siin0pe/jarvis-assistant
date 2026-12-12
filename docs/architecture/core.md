@@ -154,7 +154,7 @@ numbers, addresses, French and English abbreviations, initials and list numbers 
 | System prompt | ≤ 2,000 tokens, the core's own text checked by a unit test (JAR-116), what plugins add not bounded yet; skills listed by name, loaded on demand with `load_skill`; asks for short spoken answers in the turn's language (`agent/prompt.rs`) |
 | History | Summarized beyond 24,000 tokens |
 | Interruption | Cancellation token stops the model request and running tools (MCP `notifications/cancelled`); `turn.ended` within 200 ms (spec §6.2) |
-| Validation | Per plan (one model response); mode `off`, `sensitive` (default), `actions` or `all`; a protected folder asked in every mode, for that access only; the data folder and the user's forbidden folders refused; a change to a folder that holds one of them judged the same way |
+| Validation | Per plan (one model response); mode `off`, `sensitive` (default), `actions` or `all`; a protected folder asked in every mode, for that access only; the data folder, the installation folder (ADR-0077) and the user's forbidden folders refused; a change to a folder that holds one of them judged the same way |
 
 HUD telemetry and sound levels (§6.7, EF-13, ENF-02, JAR-140, built): `jarvis_core::Telemetry` handles `hud.visibility`.
 While the HUD is visible it publishes `telemetry.tick` at once and then every second (`TELEMETRY_TICK`, a tokio interval that skips a missed tick), and relays the voice's levels as `voice.level` after `report_levels(true)`;
@@ -241,7 +241,7 @@ an `allow` rule matches a string only.
 Built (JAR-241): on the way to the argument it names, a `deny` rule follows a list by index or through each of its elements (`/attendees/email`), and refuses a call whose pointer it cannot follow (a value that is no object, a list in a list).
 An argument the call leaves out, or a pointer that cannot be followed, matches no rule.
 Built (JAR-122, [ADR-0028](../decisions/ADR-0028-protected-folders-asked.md)): a path in a protected folder is asked every time, in every mode and whatever a rule allows, for that access only;
-lasting access is given by taking the folder off the list in the settings; Jarvis's data folder and the folders the user forbids (`forbiddenFolders`) are refused with no question; default lists for Windows, Linux and macOS.
+lasting access is given by taking the folder off the list in the settings; Jarvis's data folder, its installation folder (its programs and the plugins' manifests, JAR-296, [ADR-0077](../decisions/ADR-0077-plugins-shipped-and-installation-guarded.md)) and the folders the user forbids (`forbiddenFolders`) are refused with no question; default lists for Windows, Linux and macOS.
 Built (JAR-198, [ADR-0054](../decisions/ADR-0054-parents-of-guarded-folders.md)): for a tool that is not read-only, a path that holds the data folder or a forbidden folder is refused too, and one that holds a protected folder is asked every time, as deleting or moving it takes them along.
 
 Two rules: a path in a protected folder, or a change to a folder that holds one, is asked every time (in or above Jarvis's data folder, refused); a file deletion, a system command, sending a mail or inviting others asks for confirmation. Everything else runs without confirmation.

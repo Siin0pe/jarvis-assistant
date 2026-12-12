@@ -19,7 +19,7 @@ use std::time::Duration;
 
 use fakes::{calls, context, run, says, text_of};
 use futures::StreamExt;
-use jarvis_core::{EventBus, PermissionGate};
+use jarvis_core::{EventBus, OwnFolders, PermissionGate};
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Decision, Engine, Event, PermissionReason,
     PermissionRule, PermissionSettings, UserDecision, ValidationMode,
@@ -383,7 +383,10 @@ async fn the_settings_name_the_data_folder_apart_canonical() {
         EventBus::new(),
         Arc::new(Paths),
         Arc::new(Saved::default()),
-        "/link/jarvis",
+        OwnFolders {
+            data: "/link/jarvis",
+            installation: &[],
+        },
         settings(ValidationMode::Sensitive),
     )
     .unwrap();

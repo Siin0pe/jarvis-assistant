@@ -67,7 +67,7 @@ pub use orchestrator::{
     Cards, Orchestrator, OrchestratorConfig, OrchestratorPorts, Profiles, SpokenAnswer,
     TurnMeasures,
 };
-pub use permissions::{PathResolver, PermissionGate};
+pub use permissions::{OwnFolders, PathResolver, PermissionGate};
 pub use plugins::{
     BuiltinPlugin, PLUGIN_NOTICES_KEPT, PLUGIN_START_LIMIT, PluginHost, ToolRegistry, VoiceOutput,
 };

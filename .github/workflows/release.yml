@@ -171,7 +171,21 @@ jobs:
         if: runner.os == 'Windows'
         run: node .github/scripts/llama-server.mjs "${{ runner.temp }}/llama-server" crates/jarvis-shell/src-tauri "$UPDATER_CONFIG"
 
+      # The plugins the installer ships (JAR-296, ADR-0077): their MCP servers
+      # built in release for the installer's target, then staged as sidecars,
+      # and their folders (manifest, skills) as resources under `plugins/`,
+      # through the same `--config` file. After the model server's step: the
+      # sidecar it added is kept. The list is `plugins-bundle/shipped.mjs`.
+      - name: Build the shipped plugins
+        run: |
+          read -ra packages <<< "$(node .github/scripts/plugins-bundle.mjs packages)"
+          cargo build --release --locked "${packages[@]}"
+
+      - name: Stage the shipped plugins
+        run: node .github/scripts/plugins-bundle.mjs stage crates/jarvis-shell/src-tauri target/release "$(rustc --print host-tuple)" "$UPDATER_CONFIG"
+
       - name: Build and publish the Release
+        id: tauri
         uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -194,6 +208,26 @@ jobs:
           prerelease: ${{ needs.check.outputs.prerelease }}
           uploadUpdaterJson: true
           updaterJsonPreferNsis: true
+
+      # What was built, not the configuration: the installer is listed, and a
+      # shipped plugin's program or manifest missing from it fails the run
+      # (JAR-296). The beta job waits for this one, so the update channel never
+      # points at an installer without its plugins.
+      - name: Check that the installer holds the shipped plugins
+        env:
+          ARTIFACTS: ${{ steps.tauri.outputs.artifactPaths }}
+          BUNDLE: ${{ matrix.bundle }}
+        run: |
+          installer="$(node -e '
+            const suffix = process.env.BUNDLE === "nsis" ? "-setup.exe" : ".AppImage";
+            const found = JSON.parse(process.env.ARTIFACTS).filter((path) => path.endsWith(suffix));
+            if (found.length !== 1) {
+              console.error(`expected one ${suffix} among ${process.env.ARTIFACTS}`);
+              process.exit(1);
+            }
+            console.log(found[0]);
+          ')"
+          node .github/scripts/plugins-bundle.mjs check "$BUNDLE" "$installer"
 
   beta:
     name: Point the beta channel at this prerelease

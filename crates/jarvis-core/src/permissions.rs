@@ -1,13 +1,15 @@
 //! [`PermissionGate`]: every tool call goes through it (spec §6.6, ADR-0007,
-//! ADR-0010, ADR-0028). It refuses a path in Jarvis's data folder, asks for
-//! one in a protected folder, announces the plan of a step (`tool.plan`),
-//! asks « Je continue ? » on a card when a call needs the user's validation
-//! (`permission.request`), and waits for `permission.decide`. A refusal, or
+//! ADR-0010, ADR-0028). It refuses a path in Jarvis's data or installation
+//! folder (ADR-0077), asks for one in a protected folder, announces the plan
+//! of a step (`tool.plan`), asks « Je continue ? » on a card when a call
+//! needs the user's validation (`permission.request`), and waits for
+//! `permission.decide`. A refusal, or
 //! no answer before the turn ends, runs nothing.
 
 mod always;
 mod assess;
 mod card;
+mod own;
 mod ports;
 mod rules;
 mod settings_card;
@@ -37,6 +39,7 @@ use crate::events::{Delivery, EventBus};
 use crate::orchestrator::{Cards, SpokenAnswer};
 use assess::Assessed;
 use card::{Answer, OpenCards};
+pub use own::OwnFolders;
 pub use ports::PathResolver;
 use rules::Rules;
 use settings_card::announcement;
@@ -66,6 +69,9 @@ struct Inner {
     /// The Jarvis data folder, canonical: a path in it is refused, whatever
     /// the settings say and the user answers (ADR-0028).
     data_dir: Arc<assess::FolderKey>,
+    /// The installation's folders, canonical: refused like the data folder
+    /// (ADR-0077).
+    installation: Arc<[assess::FolderKey]>,
     /// The same folder as the user reads it, for `permission.settings`.
     data_folder: String,
     /// The current state: read without a lock (a review takes a snapshot
@@ -83,24 +89,36 @@ struct Inner {
 
 impl PermissionGate {
     /// A gate applying `settings`, read at start from `permissions.toml`
-    /// (or the defaults), recording changes through `store`. A path in
-    /// `data_dir`, the Jarvis data folder, is refused whatever the settings
-    /// say.
+    /// (or the defaults), recording changes through `store`. A path in one
+    /// of Jarvis's `own` folders, its data or its installation, is refused
+    /// whatever the settings say.
     ///
     /// # Errors
     ///
-    /// When a protected folder or the data folder cannot be resolved, or a
-    /// rule is refused (`InvalidData`: it could never match, names no tool,
-    /// asks, or is not a valid glob): Jarvis cannot read its settings.
+    /// When a protected folder or one of Jarvis's own folders cannot be
+    /// resolved, or a rule is refused (`InvalidData`: it could never match,
+    /// names no tool, asks, or is not a valid glob): Jarvis cannot read its
+    /// settings.
     pub fn new(
         bus: EventBus,
         resolver: Arc<dyn PathResolver>,
         store: Arc<dyn PermissionStore>,
-        data_dir: &str,
+        own: OwnFolders<'_>,
         settings: PermissionSettings,
     ) -> std::io::Result<Self> {
-        let data_folder = resolver.canonicalize(data_dir)?;
+        let data_folder = resolver.canonicalize(own.data)?;
         let data_dir = Arc::new(assess::FolderKey::new(Path::new(&data_folder)));
+        // An installation folder that cannot be resolved stops the start, as
+        // the data folder does: a gate that guards less is not started.
+        let installation = own
+            .installation
+            .iter()
+            .map(|folder| {
+                resolver
+                    .canonicalize(folder)
+                    .map(|canonical| assess::FolderKey::new(Path::new(&canonical)))
+            })
+            .collect::<std::io::Result<Arc<[_]>>>()?;
         let folders = FolderKeys::of(resolver.as_ref(), &settings)?;
         let rules = Rules::compile(&settings.rules)
             .map_err(|err| std::io::Error::new(std::io::ErrorKind::InvalidData, err))?;
@@ -110,6 +128,7 @@ impl PermissionGate {
                 resolver,
                 store,
                 data_dir,
+                installation,
                 data_folder,
                 state: ArcSwap::from_pointee(State {
                     settings,
@@ -212,6 +231,7 @@ impl PermissionGate {
         let state = self.inner.state.load_full();
         let resolver = Arc::clone(&self.inner.resolver);
         let data_dir = Arc::clone(&self.inner.data_dir);
+        let installation = Arc::clone(&self.inner.installation);
         tokio::task::spawn_blocking(move || {
             calls
                 .into_iter()
@@ -232,6 +252,7 @@ impl PermissionGate {
                         &state.rules,
                         &assess::Folders {
                             data: &data_dir,
+                            installation: &installation,
                             forbidden: &state.folders.forbidden,
                             protected: &state.folders.protected,
                         },

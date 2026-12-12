@@ -11,7 +11,8 @@ name = "Fichiers"
 description = "Liste, cherche, lit, écrit, renomme, déplace et supprime des fichiers de cet ordinateur."
 version = "0.1.0"
 api = "1"
-# Off until the core guards the installation folder (ADR-0063).
+# Off by default: the user turns it on in « Fonctions ». The core guards the
+# installation folder since JAR-296 (ADR-0077), so it may ship.
 defaultEnabled = false
 permissions = ["files"]
 

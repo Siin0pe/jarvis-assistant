@@ -18,7 +18,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use fakes::{FakeTools, calls, context, returns, run, says};
-use jarvis_core::{AgentLoop, EventBus, PathResolver, PermissionGate};
+use jarvis_core::{AgentLoop, EventBus, OwnFolders, PathResolver, PermissionGate};
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Engine, PermissionSettings, PermissionStore,
     PluginEngineSpec, PluginId, StoreError, ValidationMode,
@@ -48,7 +48,10 @@ async fn a_slow_save_holds_no_lock_and_no_async_thread() {
         EventBus::new(),
         Arc::new(Paths),
         Arc::new(SlowStore(started)),
-        DATA,
+        OwnFolders {
+            data: DATA,
+            installation: &[],
+        },
         settings(ValidationMode::Sensitive),
     )
     .unwrap();
@@ -97,7 +100,10 @@ async fn two_updates_on_one_revision_leave_one_accepted_and_one_conflict() {
         EventBus::new(),
         Arc::new(Paths),
         Arc::new(Saved::default()),
-        DATA,
+        OwnFolders {
+            data: DATA,
+            installation: &[],
+        },
         settings(ValidationMode::Sensitive),
     )
     .unwrap();
@@ -154,7 +160,10 @@ async fn a_step_resolves_its_paths_on_a_snapshot_without_a_lock() {
         EventBus::new(),
         Arc::new(SlowPaths(started)),
         Arc::new(Saved::default()),
-        DATA,
+        OwnFolders {
+            data: DATA,
+            installation: &[],
+        },
         settings(ValidationMode::Off),
     )
     .unwrap();

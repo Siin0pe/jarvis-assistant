@@ -15,7 +15,7 @@ mod support;
 use std::io;
 use std::sync::Arc;
 
-use jarvis_core::{EventBus, PathResolver, PermissionGate};
+use jarvis_core::{EventBus, OwnFolders, PathResolver, PermissionGate};
 use jarvis_protocol::{Decision, PermissionRule, PermissionSettings, ValidationMode};
 use support::{DATA, Paths, Saved, settings};
 
@@ -42,7 +42,10 @@ fn load_rule(rule: PermissionRule) -> std::io::Result<PermissionGate> {
         EventBus::new(),
         Arc::new(Paths),
         Arc::new(Saved::default()),
-        DATA,
+        OwnFolders {
+            data: DATA,
+            installation: &[],
+        },
         PermissionSettings {
             rules: vec![rule],
             ..settings(ValidationMode::Sensitive)
@@ -158,7 +161,10 @@ fn a_gate_refuses_to_start_when_a_folder_cannot_be_resolved() {
             EventBus::new(),
             Arc::new(GoneOnePath),
             Arc::new(Saved::default()),
-            data_dir,
+            OwnFolders {
+                data: data_dir,
+                installation: &[],
+            },
             settings,
         )
     };
@@ -176,4 +182,18 @@ fn a_gate_refuses_to_start_when_a_folder_cannot_be_resolved() {
     )
     .unwrap_err();
     assert_eq!(protected.kind(), io::ErrorKind::NotFound);
+    // An installation folder that cannot be resolved stops the start too: a
+    // gate that guards less is not started (ADR-0077).
+    let installation = PermissionGate::new(
+        EventBus::new(),
+        Arc::new(GoneOnePath),
+        Arc::new(Saved::default()),
+        OwnFolders {
+            data: "/data",
+            installation: &["/nope"],
+        },
+        settings(ValidationMode::Sensitive),
+    )
+    .unwrap_err();
+    assert_eq!(installation.kind(), io::ErrorKind::NotFound);
 }

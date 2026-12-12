@@ -15,7 +15,7 @@ use std::sync::Arc;
 use parking_lot::Mutex;
 use std::time::Duration;
 
-use jarvis_core::{AgentLoop, EventBus, PathResolver, PermissionGate};
+use jarvis_core::{AgentLoop, EventBus, OwnFolders, PathResolver, PermissionGate};
 use jarvis_protocol::mock::MockChatModel;
 use jarvis_protocol::{
     Command, CommandOutcome, Engine, Event, EventEnvelope, PermissionReason, PermissionSettings,
@@ -28,6 +28,9 @@ use crate::fakes::{self, FakeTools, returns};
 
 /// The Jarvis data folder of the tests.
 pub(crate) const DATA: &str = "/data/jarvis";
+
+/// The Jarvis installation folder of the tests.
+pub(crate) const INSTALLATION: &str = "/apps/jarvis";
 
 /// Resolves an absolute path to itself, `/link` standing for `/real`;
 /// refuses a relative one.
@@ -126,7 +129,17 @@ pub(crate) async fn setup_resolving(
     let bus = EventBus::new();
     let events = bus.subscribe();
     let saved = Arc::new(Saved::default());
-    let gate = PermissionGate::new(bus, resolver, saved.clone(), DATA, settings).unwrap();
+    let gate = PermissionGate::new(
+        bus,
+        resolver,
+        saved.clone(),
+        OwnFolders {
+            data: DATA,
+            installation: &[INSTALLATION],
+        },
+        settings,
+    )
+    .unwrap();
     let model = fakes::model(answers);
     let tools = FakeTools::new(&[
         ("jarvis.files", "files.delete", returns("deleted")),

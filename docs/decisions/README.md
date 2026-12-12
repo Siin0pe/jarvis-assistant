@@ -82,6 +82,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0075](ADR-0075-agent-files-by-zone.md) | The rules agents read are split by zone: a root `AGENTS.md` under 200 lines, one per crate with a one-line `CLAUDE.md`, theme files in `docs/rules/`, `docs/architecture.md` as an index, and a check that no rule is lost or written twice | Accepted |
 | [0076](ADR-0076-business-types-lints-and-typestate.md) | Business types: the lints tried on the workspace with their alert counts, the HUD rule, and the typestate candidates judged one by one (Proposed) |
 | [0077](ADR-0077-listening-paused-by-the-model.md) | The model pauses listening when asked in any words (`listen.pause`), never closes the conversation; the follow-up window left to decide | Proposed |
+| [0077](ADR-0077-plugins-shipped-and-installation-guarded.md) | The installers ship the built-in plugins of a list in the repository (proposed: reminders, websearch, files), built and staged by the release and checked in the built installer; the installation folder is refused like the data folder | Proposed |
 
 ## Template
 

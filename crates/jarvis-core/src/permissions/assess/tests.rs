@@ -34,6 +34,7 @@ fn assess_in(
     let protected: Vec<_> = protected.iter().map(|f| FolderKey::new(f)).collect();
     let folders = Folders {
         data: &FolderKey::new(Path::new("/data/jarvis")),
+        installation: &[FolderKey::new(Path::new("/apps/jarvis"))],
         forbidden: &[FolderKey::new(Path::new("/real/secret/vault"))],
         protected: &protected,
     };
