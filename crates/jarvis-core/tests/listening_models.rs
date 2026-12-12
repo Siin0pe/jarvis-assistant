@@ -16,8 +16,8 @@ use std::time::Duration;
 use async_trait::async_trait;
 use jarvis_core::{EventBus, ListeningReady, ModelInstaller};
 use jarvis_protocol::{
-    InstallOutcome, InstallPhase, InstallProgress, ModelPart, ModelStore, ModelStoreError,
-    NeededModel,
+    InstallOutcome, InstallPhase, InstallProgress, ModelFailure, ModelPart, ModelStore,
+    ModelStoreError, NeededModel,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -42,6 +42,7 @@ impl ModelStore for InstantStore {
     ) -> Result<InstallOutcome, ModelStoreError> {
         if self.failing.contains(&model_id) {
             return Err(ModelStoreError {
+                failure: ModelFailure::Server,
                 reason: "the fake store fails it".to_owned(),
             });
         }
