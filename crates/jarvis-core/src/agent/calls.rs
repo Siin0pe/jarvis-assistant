@@ -93,6 +93,11 @@ pub(crate) fn refused_result(call_id: &ToolCallId, reason: &str) -> ToolResult {
     }
 }
 
+/// What a failed or refused call asks of the answer (#358's wording): said
+/// once, after the error, so the model reads it only when a call failed.
+pub(crate) const FAILED: &str =
+    "\nTell the user once what failed and what they can do, in a calm and even tone.";
+
 /// The text the model reads for a result. Images go separately, after the
 /// tool messages: chat tool messages carry text only.
 pub(crate) fn result_text(result: &ToolResult) -> String {
@@ -119,9 +124,12 @@ pub(crate) fn result_text(result: &ToolResult) -> String {
         out.push_str(&line);
         first = false;
     }
-    // A refusal is an error to the model too: it did not happen.
+    // A refusal is an error to the model too: it did not happen. How to say
+    // it comes with the error, read only when one happened: in the system
+    // prompt, any rule on the form of the answer cost tool calls (JAR-317).
     if result.outcome != ToolOutcome::Done {
         out.insert_str(0, "Error: ");
+        out.push_str(FAILED);
     }
     if has_image {
         out.push_str("\n(image attached below)");
