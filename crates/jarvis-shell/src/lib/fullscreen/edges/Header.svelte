@@ -4,7 +4,7 @@
   // the model's state under it, small, while it is not ready.
   // No brand nor tagline on screen: the
   // brand stays as the hidden heading a screen reader lands on. The orb is
-  // reached by Escape and by the tray icon's « Mode orbe », so the header
+  // reached by Escape and by the tray icon's « Passer en mode orbe », so the header
   // has no « Réduire » button.
   import type { Clock } from "../../clock";
   import { focusOnMount } from "../../nav/focus";

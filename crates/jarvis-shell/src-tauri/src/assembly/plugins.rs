@@ -52,14 +52,14 @@ mod texts {
 
     pub(super) fn refused(lang: Lang, folder: &str) -> String {
         match lang {
-            Lang::Fr => format!("Je n'ai pas pu charger le plugin du dossier {folder}."),
+            Lang::Fr => format!("Je n'ai pas pu charger la fonction du dossier {folder}."),
             Lang::En => format!("I could not load the plugin in the folder {folder}."),
         }
     }
 
     pub(super) fn no_plugins(lang: Lang) -> String {
         match lang {
-            Lang::Fr => "Je n'ai pas pu lire le dossier des plugins.".to_owned(),
+            Lang::Fr => "Je n'ai pas pu lire le dossier des fonctions.".to_owned(),
             Lang::En => "I could not read the plugins' folder.".to_owned(),
         }
     }

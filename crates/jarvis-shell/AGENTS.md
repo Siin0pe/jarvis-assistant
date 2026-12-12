@@ -10,6 +10,7 @@ Rules for work on the HUD (Svelte 5, TypeScript), Tauri and the shell of the app
 - Svelte 5 runes (`$state`, `$derived`, `$effect`); TypeScript strict; import protocol types from `src/lib/protocol/`, never redeclare them.
 - Accessibility (ENF-07): real `<button>` / `<a href>` / labelled `<input>`, everything reachable with the keyboard, text contrast ≥ 4.5:1, `prefers-reduced-motion` respected.
 - **A sentence says what to do or what the user needs to know.** Tutoiement, plain short French, no exclamation mark, no code, id or English reason in front of the user. A privacy line says only what left the computer; when nothing did, the text is `null` and the screen draws no line. `description` of `FunctionRow` is optional.
+- **One voice and one vocabulary, in the HUD and in the core's notices.** The core speaks of itself as « je » (its states, its notices); a HUD screen names it « Jarvis ». An error has a subject and a verb (« Jarvis n'a pas pu lire les voix »), and a choice that is not saved says what happens at the next start. The words in front of the user: « modèle », never profil; « fonction », never plugin; « message », never notice; « e-mail »; « mémoire vidéo »; « jetons/s ». Keys are written as the keyboard shows them (« Ctrl + Maj + S »), apostrophes are straight.
 
 ## Rules that were broken before
 

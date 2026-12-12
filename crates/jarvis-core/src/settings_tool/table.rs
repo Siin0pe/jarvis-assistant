@@ -132,8 +132,8 @@ pub(crate) const SETTINGS: &[Setting] = &[
         "profile",
         Target::Profile,
         "a model profile name",
-        "profil du modèle",
-        "model profile",
+        "modèle",
+        "model",
     ),
     direct(
         "thinking",

@@ -242,6 +242,6 @@ async fn a_choice_not_recorded_is_kept_and_told() {
     assert_eq!(notice.level, NoticeLevel::Warning);
     assert_eq!(
         notice.text,
-        "Je n'ai pas pu enregistrer ce choix pour le plugin files."
+        "La fonction files reprendra son ancien réglage au prochain démarrage."
     );
 }

@@ -204,6 +204,6 @@ describe("UpdatesSection", () => {
     const send: Send = async () => ({ status: "rejected", error: { code: "unavailable", command: "settings.get" } });
     const root = render(UpdatesSection, { hud: hud().state, send });
     await settle();
-    expect(find(root, "[role=alert]").textContent).toBe("Les options n'ont pas pu être lues.");
+    expect(find(root, "[role=alert]").textContent).toBe("Jarvis n'a pas pu lire les options.");
   });
 });

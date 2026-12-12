@@ -48,7 +48,7 @@ function tick(fields: Partial<Telemetry> = {}): Telemetry {
 describe("formatTelemetry", () => {
   it("writes the mockup's figures, in GB and grouped tokens", () => {
     const shown = formatTelemetry(tick(), "fr");
-    expect(shown.speed).toBe("38 tk/s");
+    expect(shown.speed).toBe("38 jetons/s");
     expect(shown.cpu).toBe("12 %");
     expect(shown.gpu).toBe(UNKNOWN);
   });
@@ -66,7 +66,7 @@ describe("formatTelemetry", () => {
   });
 
   it("keeps a real 0 as 0", () => {
-    expect(formatTelemetry(tick({ tokensPerSecond: 0, contextUsedTokens: 0 }), "fr").speed).toBe("0 tk/s");
+    expect(formatTelemetry(tick({ tokensPerSecond: 0, contextUsedTokens: 0 }), "fr").speed).toBe("0 jetons/s");
   });
 });
 

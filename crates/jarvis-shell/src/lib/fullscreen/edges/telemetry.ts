@@ -16,7 +16,7 @@ export interface TelemetryText {
   cpu: string;
   /** Graphics card load: `64 %`. */
   gpu: string;
-  /** Generation speed, live while an answer is written: `38 tk/s`. */
+  /** Generation speed, live while an answer is written: `38 jetons/s`. */
   speed: string;
 }
 

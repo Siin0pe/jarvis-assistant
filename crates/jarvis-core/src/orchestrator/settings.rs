@@ -304,13 +304,13 @@ async fn save(
 fn voice_not_recorded(lang: Lang, enabled: bool) -> String {
     match (lang, enabled) {
         (Lang::Fr, true) => {
-            "Ma voix est rallumée, mais je n'ai pas pu enregistrer ce choix.".to_owned()
+            "Ma voix est rallumée, mais elle sera coupée au prochain démarrage.".to_owned()
         }
         (Lang::Fr, false) => {
-            "Ma voix est coupée, mais je n'ai pas pu enregistrer ce choix.".to_owned()
+            "Ma voix est coupée, mais elle reviendra au prochain démarrage.".to_owned()
         }
-        (Lang::En, true) => "My voice is back on, but I could not save this choice.".to_owned(),
-        (Lang::En, false) => "My voice is off, but I could not save this choice.".to_owned(),
+        (Lang::En, true) => "My voice is back on, but it will be off at the next start.".to_owned(),
+        (Lang::En, false) => "My voice is off, but it will be back at the next start.".to_owned(),
     }
 }
 

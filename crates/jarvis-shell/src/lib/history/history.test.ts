@@ -123,7 +123,7 @@ describe("History", () => {
     const pages = () => sent.filter((c) => c.type === "history.list" && c.after !== null).length;
     expect(pages()).toBe(1);
     const list = find(root, "[data-history-list]");
-    expect(find(list, "[role=alert]").textContent).toContain("Les conversations plus anciennes n'ont pas pu être chargées.");
+    expect(find(list, "[role=alert]").textContent).toContain("Jarvis n'a pas pu charger les conversations plus anciennes.");
     scrolled();
     await settle();
     expect(pages()).toBe(1);

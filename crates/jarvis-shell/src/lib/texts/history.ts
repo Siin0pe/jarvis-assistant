@@ -25,12 +25,12 @@ export const history = {
     empty: "Aucune conversation pour l'instant.",
     noMatch: (query: string) => `Aucune première demande ne contient « ${query} ».`,
     unavailable: "L'historique ne peut pas être lu pour l'instant.",
-    failed: "L'historique n'a pas pu être chargé.",
-    moreFailed: "Les conversations plus anciennes n'ont pas pu être chargées.",
+    failed: "Jarvis n'a pas pu charger l'historique.",
+    moreFailed: "Jarvis n'a pas pu charger les conversations plus anciennes.",
     retry: "Réessayer",
     sessionLoading: "Chargement de la conversation…",
     sessionUnknown: "Cette conversation n'existe plus.",
-    sessionFailed: "Cette conversation n'a pas pu être chargée.",
+    sessionFailed: "Jarvis n'a pas pu charger cette conversation.",
     /** Shown beside the list when no conversation is open. */
     pick: "Choisis une conversation.",
     /** The heading of a conversation whose first request is empty. */
@@ -51,7 +51,7 @@ export const history = {
       running: "Réponse en cours.",
     } satisfies Record<TurnEnd, string>,
     /** A notice Jarvis or a plugin said, recorded as the turn's input. */
-    notice: "Annonce",
+    notice: "Message",
     resume: "Reprendre la conversation",
     delete: "Supprimer",
     /** Asked before a conversation is deleted, with its number of exchanges. */

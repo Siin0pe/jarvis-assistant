@@ -2,7 +2,7 @@
 // « Mémoire » against a fake core (mockup « Écoute et mémoire »'s
 // right column): the items of `memory.list` with their dates, the count of
 // the page against the core's total, « Oublier », the confirmed
-// « Tout effacer », and « Se souvenir de mes demandes ».
+// « Tout effacer », and « Retenir tes demandes ».
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
@@ -206,7 +206,7 @@ describe("MemorySection", () => {
     await settle();
 
     expect(root.textContent).not.toContain("Aucun souvenir pour l'instant.");
-    expect(root.textContent).toContain("Les souvenirs plus anciens n'ont pas pu être chargés.");
+    expect(root.textContent).toContain("Jarvis n'a pas pu charger les souvenirs plus anciens.");
     expect(button(root, "Afficher plus").disabled).toBe(false);
   });
 
@@ -321,14 +321,14 @@ describe("MemorySection", () => {
     });
     const root = await mounted(send);
 
-    expect(root.textContent).toContain("Les souvenirs n'ont pas pu être lus.");
+    expect(root.textContent).toContain("Jarvis n'a pas pu lire les souvenirs.");
     button(root, "Réessayer").click();
     await settle();
 
     expect(contents(root)).toEqual(["un"]);
   });
 
-  it("turns « Se souvenir de mes demandes » off with the settings read", async () => {
+  it("turns « Retenir tes demandes » off with the settings read", async () => {
     const { send, sent } = core();
     const root = await mounted(send);
     const checkbox = setting(root);
@@ -353,9 +353,9 @@ describe("MemorySection", () => {
   });
 });
 
-/** The checkbox of « Se souvenir de mes demandes », by its label. */
+/** The checkbox of « Retenir tes demandes », by its label. */
 function setting(root: HTMLElement): HTMLInputElement {
-  const label = [...root.querySelectorAll("label")].find((l) => l.textContent?.trim() === "Se souvenir de mes demandes");
+  const label = [...root.querySelectorAll("label")].find((l) => l.textContent?.trim() === "Retenir tes demandes");
   if (!label) throw new Error("no setting row");
   return find<HTMLInputElement>(root, `#${CSS.escape(label.htmlFor)}`);
 }

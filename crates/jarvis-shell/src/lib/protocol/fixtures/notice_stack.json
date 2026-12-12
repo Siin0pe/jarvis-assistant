@@ -58,7 +58,7 @@
         "id": "notice-m1",
         "pluginId": null,
         "level": "warning",
-        "text": "Le plugin Mail a redémarré après une erreur.",
+        "text": "La fonction Mail a redémarré après une erreur.",
         "spoken": false,
         "actions": []
       }
@@ -74,7 +74,7 @@
         "id": "notice-a1",
         "pluginId": null,
         "level": "error",
-        "text": "Le plugin Agenda est arrêté : il a planté trois fois de suite.",
+        "text": "La fonction Agenda est coupée : elle a planté trois fois de suite.",
         "spoken": false,
         "actions": []
       }

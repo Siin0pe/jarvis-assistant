@@ -54,10 +54,14 @@ pub(super) fn not_recorded(lang: Lang, next: &ModelProfile) -> String {
     let next = shown(lang, next);
     match lang {
         Lang::Fr => {
-            format!("Je suis passé au modèle « {next} », mais je n'ai pas pu enregistrer ce choix.")
+            format!(
+                "Je suis passé au modèle « {next} », mais je reprendrai l'ancien au prochain démarrage."
+            )
         }
         Lang::En => {
-            format!("I switched to the model “{next}”, but could not save this choice.")
+            format!(
+                "I switched to the model “{next}”, but I will be back on the old one at the next start."
+            )
         }
     }
 }

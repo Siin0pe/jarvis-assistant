@@ -44,8 +44,8 @@ impl Orchestrator {
 /// The notice of a theme that applies now but will not survive a restart.
 fn theme_not_recorded(lang: Lang) -> String {
     match lang {
-        Lang::Fr => "Le thème est appliqué, mais je n'ai pas pu l'enregistrer.".to_owned(),
-        Lang::En => "The theme applies, but I could not save it.".to_owned(),
+        Lang::Fr => "Le thème est appliqué, mais il sera perdu au prochain démarrage.".to_owned(),
+        Lang::En => "The theme applies, but it will be lost at the next start.".to_owned(),
     }
 }
 
@@ -57,11 +57,11 @@ mod tests {
     fn a_theme_that_cannot_be_saved_says_so_in_the_users_language() {
         assert_eq!(
             theme_not_recorded(Lang::Fr),
-            "Le thème est appliqué, mais je n'ai pas pu l'enregistrer."
+            "Le thème est appliqué, mais il sera perdu au prochain démarrage."
         );
         assert_eq!(
             theme_not_recorded(Lang::En),
-            "The theme applies, but I could not save it."
+            "The theme applies, but it will be lost at the next start."
         );
     }
 }

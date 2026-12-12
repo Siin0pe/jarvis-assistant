@@ -53,7 +53,7 @@ describe("profileCard", () => {
 
 describe("vramLine", () => {
   it("says the graphics memory in gigabytes, as the mockup", () => {
-    expect(vramLine(tick(14540, 24576))).toBe("Mémoire graphique utilisée : 14,2 Go sur 24");
+    expect(vramLine(tick(14540, 24576))).toBe("Mémoire vidéo utilisée : 14,2 Go sur 24");
   });
 
   it("is hidden while either value is unknown", () => {
@@ -61,7 +61,7 @@ describe("vramLine", () => {
   });
 
   it("shows a zero, which is known", () => {
-    expect(vramLine(tick(0, 24576))).toBe("Mémoire graphique utilisée : 0 Go sur 24");
+    expect(vramLine(tick(0, 24576))).toBe("Mémoire vidéo utilisée : 0 Go sur 24");
   });
 });
 
@@ -92,7 +92,7 @@ describe("refusalText", () => {
     expect(refusalText({ code: "invalid_argument", reason: "a model switch is already running" })).toBe(
       "Un changement de modèle est déjà en cours.",
     );
-    expect(refusalText({ code: "unknown_profile", profile: "nuit" })).toBe("Le profil « nuit » n'existe plus.");
+    expect(refusalText({ code: "unknown_profile", profile: "nuit" })).toBe("Le modèle « nuit » n'existe plus.");
     expect(refusalText({ code: "model_unavailable" })).toBe("Le changement n'a pas pu se faire. Réessaie dans un instant.");
   });
 });

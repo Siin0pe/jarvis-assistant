@@ -77,7 +77,7 @@ pub struct CoreSettings {
     /// Thinking mode of the model (§6.2): slower, better on hard requests.
     pub thinking: bool,
     /// Jarvis remembers the requests of a closed conversation and recalls
-    /// the relevant ones in the next (EF-29, « Se souvenir de mes
+    /// the relevant ones in the next (EF-29, « Retenir tes
     /// demandes »), `true` by default. Off, nothing new is kept and nothing
     /// is recalled; what was kept stays listed until it is erased.
     pub memory: bool,

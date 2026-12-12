@@ -49,7 +49,7 @@ export const settings = {
     releases: "Les mises à jour viennent des publications GitHub du projet.",
     allReleases: "Voir toutes les versions",
     loadingSettings: "Lecture des options…",
-    settingsFailed: "Les options n'ont pas pu être lues.",
+    settingsFailed: "Jarvis n'a pas pu lire les options.",
     autoCheck: "Vérifier automatiquement",
     autoCheckHelp: "Toutes les 6 heures, et à chaque démarrage.",
     refused: {
@@ -64,7 +64,7 @@ export const settings = {
     /** The full screen's chips' landmark. */
     label: "Fonctions",
     loading: "Lecture des fonctions…",
-    loadFailed: "Les fonctions n'ont pas pu être lues.",
+    loadFailed: "Jarvis n'a pas pu lire les fonctions.",
     retry: "Réessayer",
     /** The core lists no plugin and cannot switch one. */
     missing: "Les fonctions ne sont pas disponibles.",
@@ -105,15 +105,15 @@ export const settings = {
       help: "Reprends le parcours du premier lancement.",
       action: "Relancer l'accueil",
       opening: "Ouverture de l'accueil…",
-      refused: "L'accueil n'a pas pu être rouvert.",
-      other: "L'accueil n'a pas pu être rouvert. Réessaie dans un instant.",
+      refused: "Jarvis n'a pas pu rouvrir l'accueil.",
+      other: "Jarvis n'a pas pu rouvrir l'accueil. Réessaie dans un instant.",
       unreachable: UNREACHABLE,
     },
   },
   theme: {
     title: "Thème clair",
     /** The core's theme could not be read: the switch waits for it. */
-    unknown: "Le thème en cours n'a pas pu être lu.",
+    unknown: "Jarvis n'a pas pu lire le thème en cours.",
     refused: "Le thème n'a pas changé. Réessaie dans un instant.",
     unreachable: "Jarvis ne répond pas : le thème n'a pas changé.",
   },
@@ -126,13 +126,13 @@ export const settings = {
     } satisfies Record<ProfileKind, { title: string; help: string }>,
     /** A GGUF file the user brought (`profile.add`). */
     custom: (path: string) => `Modèle apporté : ${path}`,
-    loading: "Lecture des profils…",
-    loadFailed: "Les profils n'ont pas pu être lus.",
+    loading: "Lecture des modèles…",
+    loadFailed: "Jarvis n'a pas pu lire les modèles.",
     retry: "Réessayer",
     /** Applies the card chosen with the arrow keys. */
     apply: "Utiliser ce modèle",
-    /** « Mémoire graphique utilisée : 14,2 Go sur 24 ». */
-    vram: (used: string, total: string) => `Mémoire graphique utilisée : ${used} Go sur ${total}`,
+    /** « Mémoire vidéo utilisée : 14,2 Go sur 24 ». */
+    vram: (used: string, total: string) => `Mémoire vidéo utilisée : ${used} Go sur ${total}`,
     restarting: "Le modèle redémarre…",
     downloading: (file: string) => `Téléchargement de ${file}`,
     stopped: "Le modèle est arrêté.",
@@ -140,7 +140,7 @@ export const settings = {
     down: "Le modèle ne répond plus. Choisis un autre modèle, ou relance Jarvis.",
     refused: {
       busy: "Un changement de modèle est déjà en cours.",
-      unknown: (profile: string) => `Le profil « ${profile} » n'existe plus.`,
+      unknown: (profile: string) => `Le modèle « ${profile} » n'existe plus.`,
       other: "Le changement n'a pas pu se faire. Réessaie dans un instant.",
       unreachable: "Jarvis ne répond pas : le modèle n'a pas changé.",
     },
@@ -157,7 +157,7 @@ export const settings = {
     /** A voice the settings name but the core no longer lists. */
     absentVoice: (id: string) => `${id} (absente)`,
     noVoice: "Aucune voix pour cette langue : les réponses restent écrites.",
-    voicesFailed: "Les voix n'ont pas pu être lues.",
+    voicesFailed: "Jarvis n'a pas pu lire les voix.",
     testing: "Jarvis dit une phrase avec cette voix.",
     testRefused: "La voix n'a pas pu être testée.",
     /** `voice.test` while Jarvis answers. */
@@ -171,10 +171,10 @@ export const settings = {
     absentDevice: (id: string) => `${id} (absent)`,
     noMicrophone: "Aucun micro trouvé : Jarvis suit celui du système dès qu'il en voit un.",
     /** `audio.devices` was refused or did not answer: the list is unknown. */
-    devicesFailed: "Les micros n'ont pas pu être lus.",
+    devicesFailed: "Jarvis n'a pas pu lire les micros.",
     test: "Tester la voix",
     loading: "Lecture des réglages…",
-    loadFailed: "Les réglages n'ont pas pu être lus.",
+    loadFailed: "Jarvis n'a pas pu lire les réglages.",
     retry: "Réessayer",
     refused: {
       conflict: "Les réglages ont changé ailleurs entre-temps : relis-les et recommence.",
@@ -201,7 +201,7 @@ export const settings = {
     recording: "Appuie sur les touches voulues, Échap pour annuler.",
     sending: "Enregistrement…",
     loading: "Lecture des raccourcis…",
-    loadFailed: "Les raccourcis n'ont pas pu être lus.",
+    loadFailed: "Jarvis n'a pas pu lire les raccourcis.",
     retry: "Réessayer",
     changed: (say: string, keys: string) => `Le raccourci de ${say} est maintenant ${keys}.`,
     state: {
@@ -227,14 +227,14 @@ export const settings = {
       invalid: "Jarvis refuse cette durée : choisis-en une autre.",
       other: "Le changement n'a pas pu se faire. Réessaie dans un instant.",
       unreachable: "Jarvis ne répond pas : la pause automatique n'a pas changé.",
-      loadFailed: "Les réglages n'ont pas pu être lus.",
+      loadFailed: "Jarvis n'a pas pu lire les réglages.",
     },
   },
   memory: {
     title: "Mémoire",
     lead: "Ce que Jarvis retient d'une conversation à l'autre.",
-    /** « Se souvenir de mes demandes » (`CoreSettings::memory`, EF-29). */
-    remember: "Se souvenir de mes demandes",
+    /** « Retenir tes demandes » (`CoreSettings::memory`, EF-29). */
+    remember: "Retenir tes demandes",
     turnedOn: "Jarvis se souviendra de tes demandes.",
     turnedOff: "Jarvis ne retiendra plus tes demandes ; les souvenirs déjà gardés restent ci-dessous.",
     /** When an item was remembered: « Retenu le 28 novembre ». */
@@ -248,8 +248,8 @@ export const settings = {
     more: "Afficher plus",
     loading: "Lecture des souvenirs…",
     loadingMore: "Chargement des souvenirs plus anciens…",
-    loadFailed: "Les souvenirs n'ont pas pu être lus.",
-    moreFailed: "Les souvenirs plus anciens n'ont pas pu être chargés.",
+    loadFailed: "Jarvis n'a pas pu lire les souvenirs.",
+    moreFailed: "Jarvis n'a pas pu charger les souvenirs plus anciens.",
     retry: "Réessayer",
     empty: "Aucun souvenir pour l'instant.",
     forgotten: "Souvenir oublié.",
@@ -259,8 +259,8 @@ export const settings = {
       `${total > 1 ? `Effacer les ${total} souvenirs` : "Effacer ce souvenir"} ? Ce n'est pas réversible.`,
     clearConfirm: "Effacer définitivement",
     cancel: "Annuler",
-    settingLoadFailed: "Les réglages n'ont pas pu être lus.",
-    conflict: "Les réglages ont changé entre-temps : « Se souvenir de mes demandes » n'a pas changé.",
+    settingLoadFailed: "Jarvis n'a pas pu lire les réglages.",
+    conflict: "Les réglages ont changé entre-temps : « Retenir tes demandes » n'a pas changé.",
     refused: {
       unavailable: "La mémoire ne peut pas être modifiée pour l'instant.",
       gone: "Ce souvenir n'existe plus.",
@@ -275,11 +275,11 @@ export const settings = {
     validationLabel: "Jarvis te demande avant",
     validation: {
       off: "Jamais (déconseillé)",
-      sensitive: "Suppression, commande, mail, invitation",
+      sensitive: "Suppression, commande, e-mail, invitation",
       actions: "Toute action qui change quelque chose",
       all: "Chaque outil, même pour lire",
     } satisfies Record<ValidationMode, string>,
-    offWarning: "Sans validation, Jarvis supprime, envoie et lance des commandes sans te demander, même quand un texte lu sur le web ou dans un mail le pousse à le faire. Les dossiers protégés restent demandés à chaque fois.",
+    offWarning: "Sans validation, Jarvis supprime, envoie et lance des commandes sans te demander, même quand un texte lu sur le web ou dans un e-mail le pousse à le faire. Les dossiers protégés restent demandés à chaque fois.",
     offConfirm: "Couper les validations",
     offCancel: "Garder les validations",
     rulesListTitle: "Règles enregistrées",
@@ -314,12 +314,12 @@ export const settings = {
     dataTitle: "Données de Jarvis",
     dataHelp: "Toujours refusé : ses réglages et ses autorisations y sont.",
     loading: "Lecture des autorisations…",
-    loadFailed: "Les autorisations n'ont pas pu être lues.",
+    loadFailed: "Jarvis n'a pas pu lire les autorisations.",
     retry: "Réessayer",
     saved: "Enregistré.",
     refused: {
       conflict: "Les autorisations ont changé entre-temps (une réponse « Toujours autoriser », par exemple) : voici les nouvelles, recommence si besoin.",
-      stale: "Les autorisations ont changé entre-temps et n'ont pas pu être relues : rien n'a changé, rouvre cette page.",
+      stale: "Les autorisations ont changé entre-temps et Jarvis n'a pas pu les relire : rien n'a changé, rouvre cette page.",
       invalid: "Jarvis refuse ce changement.",
       other: "Le changement n'a pas pu se faire. Réessaie dans un instant.",
       unreachable: "Jarvis ne répond pas : rien n'a changé.",

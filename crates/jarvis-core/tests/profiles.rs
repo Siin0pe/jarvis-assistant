@@ -307,7 +307,7 @@ async fn a_down_server_is_announced_once_and_the_active_profile_restarts_it() {
     assert_eq!(notice.plugin_id, None);
     assert_eq!(
         notice.text,
-        "Le modèle local est arrêté. Choisissez de nouveau son profil pour le relancer."
+        "Le modèle local est arrêté. Choisis-le de nouveau dans les réglages pour le relancer."
     );
     // One notice for one transition: still `down`, with another reason, is
     // relayed without a second one.
@@ -364,7 +364,7 @@ async fn a_failed_record_keeps_the_switch_and_says_so() {
     assert_eq!(notice.level, NoticeLevel::Warning);
     assert_eq!(
         notice.text,
-        "Je suis passé au modèle « Léger », mais je n'ai pas pu enregistrer ce choix."
+        "Je suis passé au modèle « Léger », mais je reprendrai l'ancien au prochain démarrage."
     );
     let changed = next_event(&mut s.events, changed_or_notice).await;
     assert_eq!(

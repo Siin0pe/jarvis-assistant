@@ -312,7 +312,7 @@ impl PermissionGate {
         tracing::warn!(%error, "permission settings not saved");
         self.inner.bus.notify(
             NoticeLevel::Warning,
-            "Les autorisations n'ont pas pu être enregistrées : elles valent jusqu'à la fermeture de Jarvis.".to_owned(),
+            "Je n'ai pas pu enregistrer les autorisations : elles valent jusqu'à la fermeture de Jarvis.".to_owned(),
             Delivery::Shown,
         );
     }

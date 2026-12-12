@@ -30,7 +30,7 @@ describe("NoticeStack", () => {
   it("is a polite live region, there before any notice", () => {
     const region = find(render(NoticeStack, { notices: [] }), "section");
     expect(region.getAttribute("aria-live")).toBe("polite");
-    expect(region.getAttribute("aria-label")).toBe("Notices de Jarvis");
+    expect(region.getAttribute("aria-label")).toBe("Messages de Jarvis");
   });
 
   it("names a warning and an error in words, not by color alone, and no other level", () => {
@@ -47,7 +47,7 @@ describe("NoticeStack", () => {
 
   it("folds the oldest shown and counts the ones past three", () => {
     const root = render(NoticeStack, { notices: ["a", "b", "c", "d"].map((id) => notice(id)) });
-    expect(find(root, ".more").textContent).toBe("1 autre notice");
+    expect(find(root, ".more").textContent).toBe("1 autre message");
     expect(find(root, ".folded .unfold").textContent?.trim()).toBe("texte b");
     expect([...root.querySelectorAll(".text")].map((p) => p.textContent)).toEqual(["texte c", "texte d"]);
   });

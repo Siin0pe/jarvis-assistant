@@ -440,7 +440,7 @@ mod tests {
                 Lang::Fr,
                 "Le modèle « Léger » n'a pas pu démarrer, je reste sur le modèle « Standard ».",
                 "Le modèle « Léger » n'a pas pu démarrer, et le modèle « Standard » non plus.",
-                "Je suis passé au modèle « Léger », mais je n'ai pas pu enregistrer ce choix.",
+                "Je suis passé au modèle « Léger », mais je reprendrai l'ancien au prochain démarrage.",
                 "Le changement de modèle a échoué.",
             ),
             (
