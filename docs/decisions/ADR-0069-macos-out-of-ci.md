@@ -30,5 +30,5 @@ The human decided on 2026-12-09 to stop building and testing macOS in CI (JAR-25
 
 ## Sources
 
-- [JAR-256](https://linear.app/siin0pe/issue/JAR-256), [JAR-251](https://linear.app/siin0pe/issue/JAR-251).
+- JAR-256, JAR-251.
 - [ADR-0014](ADR-0014-windows-linux-macos.md).

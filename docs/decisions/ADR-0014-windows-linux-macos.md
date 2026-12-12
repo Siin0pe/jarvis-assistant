@@ -81,6 +81,6 @@ bundle, but some functions are still Windows-only (see Consequences). From now o
 
 ## Sources
 
-- [JAR-39](https://linear.app/siin0pe/issue/JAR-39) and the port note
+- JAR-39 and the port note
   [docs/research/multi-os-port.md](../research/multi-os-port.md).
 - Project specification, §1.3 and ENF-08.
