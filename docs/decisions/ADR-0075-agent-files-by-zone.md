@@ -5,7 +5,7 @@
 
 ## Context
 
-`AGENTS.md` had grown to 449 lines and 161 KB, about 39,000 tokens, and `CLAUDE.md` imports it (`@AGENTS.md`), so every session of every agent paid for all of it before reading the task: 228 rules of the form « what to do, then what went wrong », 65 lines of numbers, the code rules and the module layout. Most of them concern one crate. `docs/architecture.md` (about 42,000 tokens, lines of several thousand characters) and `docs/refactor-grid.md` (about 38,000 tokens) are long too.
+`AGENTS.md` had grown to 449 lines and 161 KB, about 39,000 tokens, and `CLAUDE.md` imports it (`@AGENTS.md`), so every session of every agent paid for all of it before reading the task: 228 rules of the form « what to do, then what went wrong », 65 lines of numbers, the code rules and the module layout. Most of them concern one crate. `docs/architecture.md` (about 42,000 tokens, lines of several thousand characters) and the review checklist of the refactor (about 38,000 tokens) are long too.
 
 What the tools do with these files:
 
@@ -20,7 +20,7 @@ What the tools do with these files:
 3. **A rule is written once.** A rule that concerns two zones, or that holds for any crate, lives in a theme file and the zones link to it; a zone file keeps only what someone working elsewhere cannot break. Duplicates were merged only when the merged rule kept every case; this change moved every rule without merging any.
 4. **No rule is lost, and a script proves it.** `.github/scripts/check-agent-docs/compare-rules.mjs <ref>` finds every line of the former `AGENTS.md` in the files that hold the rules now, once each; the ten lines edited on purpose are listed in the script with their reason. The map « old rule → new place » is in `docs/rules/README.md`.
 5. **A check keeps it so**, in the local CI and the CI (`.github/scripts/check-agent-docs.mjs`, its tests in the scripts' job): the root has fewer than 200 lines, every folder's `AGENTS.md` has a `CLAUDE.md` of one line beside it, no rule title is written twice (a bullet without a bold title is caught only when copied whole), every link and every reference by file and title resolves. It has no list of exceptions.
-6. **`docs/architecture.md` is an index** of one file per part in `docs/architecture/` (overview and crates, core, voice, model, storage, shell and HUD, plugins, distribution), with long lines cut at the end of a sentence; no word changed. `docs/refactor-grid.md` stays a reference for reviews: nothing imports it and no `AGENTS.md` loads it.
+6. **`docs/architecture.md` is an index** of one file per part in `docs/architecture/` (overview and crates, core, voice, model, storage, shell and HUD, plugins, distribution), with long lines cut at the end of a sentence; no word changed. The review checklist stays a reference for reviews: nothing imports it and no `AGENTS.md` loads it (it has since left the repository, JAR-325).
 7. The numbers table is `docs/rules/numbers.md`.
 
 ## Consequences

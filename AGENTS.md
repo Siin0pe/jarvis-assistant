@@ -90,7 +90,7 @@ Every rule is written once, in the file of its zone or theme. Open the file for 
 | The bench | [crates/jarvis-bench/AGENTS.md](crates/jarvis-bench/AGENTS.md) |
 | Plugins and MCP servers | [plugins/AGENTS.md](plugins/AGENTS.md) |
 
-The design of each part is in [docs/architecture.md](docs/architecture.md), an index of one file per part. `docs/refactor-grid.md` is a reference for reviews, never loaded by default.
+The design of each part is in [docs/architecture.md](docs/architecture.md), an index of one file per part.
 
 ## Rules that were broken before
 

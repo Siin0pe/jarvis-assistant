@@ -5,7 +5,7 @@
 
 ## Context
 
-The human wants finite business values to be enums and illegal states to be impossible to build (JAR-307, 2026-12-10). The grid's § 18 states the rules. This ADR records the two investigations the ticket asks for: which lints can check them, tried on the workspace, and which typestate candidates are worth their cost. A change of approach is for the human to decide.
+The human wants finite business values to be enums and illegal states to be impossible to build (JAR-307, 2026-12-10). The review checklist of the refactor stated the rules (it has since left the repository, JAR-325). This ADR records the two investigations the ticket asks for: which lints can check them, tried on the workspace, and which typestate candidates are worth their cost. A change of approach is for the human to decide.
 
 ## Lints tried on 2026-12-11
 
@@ -15,12 +15,12 @@ Run: `cargo clippy --workspace --all-targets --all-features -- -W clippy::wildca
 |---|---|---|---|
 | `wildcard_enum_match_arm` | restriction (off) | **18**: 17 in `jarvis-core` and 1 in `jarvis-protocol`'s `mock`, plus `build.rs` (a foreign `#[non_exhaustive]` enum, `syn::Item`) | Worth enabling, **after** the sites are settled: 8 are the `other => return Err(other)` of the `Command` handlers (see below), 3 match a foreign enum (`serde_json::Value`, `pulldown_cmark::Event`: the `_` is required and gets an `#[expect(…, reason)]`), the rest are domain enums (`UserInput`, `DirectCommand`, `ChatMessage`, `Event`) to fix or expect |
 | `match_wildcard_for_single_variants` | pedantic (on) | 0 | Nothing to do |
-| `fn_params_excessive_bools`, `struct_excessive_bools` | pedantic (on); maximum 3 each (`max-fn-params-bools`, `max-struct-bools`) | 0 new; one `#[expect]` exists (`CoreSettings`, eight independent switches) | Nothing to do; a struct with two or three `bool`s passes unnoticed, read by hand (grid B6) |
+| `fn_params_excessive_bools`, `struct_excessive_bools` | pedantic (on); maximum 3 each (`max-fn-params-bools`, `max-struct-bools`) | 0 new; one `#[expect]` exists (`CoreSettings`, eight independent switches) | Nothing to do; a struct with two or three `bool`s passes unnoticed, read by hand |
 | `match_bool` | pedantic (on) | 0 | Nothing to do |
 | `wildcard_in_or_patterns` | complexity (on) | 0 | Nothing to do |
 | `match_on_vec_items` | deprecated since clippy 1.88 (`indexing_slicing` covers it) | not run | Not retained |
 | `exhaustive_enums` | restriction (off) | 80 | **Not retained**: it asks for `#[non_exhaustive]` on every exported enum, which gives the other crates a `_` arm and defeats the goal |
-| a string compared with a literal | no clippy lint says « this text should be an enum » (searched in the lint list of this clippy; `cmp_owned`, `str_to_string` and `manual_string_new` are about other things) | not applicable | Read by hand (grid B1); the survey in JAR-307 lists the sites |
+| a string compared with a literal | no clippy lint says « this text should be an enum » (searched in the lint list of this clippy; `cmp_owned`, `str_to_string` and `manual_string_new` are about other things) | not applicable | Read by hand; the survey in JAR-307 lists the sites |
 
 The lints are on the official list (clippy's `lint_configuration` and `clippy_lints/src/matches/mod.rs`, `excessive_bools.rs`, read for this ADR). Not verified: the false-positive rate of `wildcard_enum_match_arm` beyond these 18 alerts.
 
@@ -43,11 +43,11 @@ A typestate costs a generic parameter, heavier signatures, and a state that is h
 | The health of the model server | `ModelHealth` (`jarvis-model`) is published as events and changes from outside (a crash, a health check), not by a call that consumes `self` | **Rejected**: transitions are not driven by one owner |
 | A model installation (downloaded, verified, installed) | `InstallPhase` is shared under a lock, observed by the HUD and resumed after a pause | **Rejected**: shared mutable state in a collection; the enum with exhaustive matches is enough |
 | The onboarding journey | The step is stored in `config.toml` and restored at the next start (`OnboardingProgress`) | **Rejected**: a typestate cannot be restored from a file without an enum around it |
-| Two update flags: `busy`, `ready`, `installing` (`jarvis-core/src/update.rs:105-109`) | Not a typestate candidate: three `bool`s of one phase | Becomes an enum `Phase { Idle, Busy, Ready, Installing }` (grid B6), internal |
+| Two update flags: `busy`, `ready`, `installing` (`jarvis-core/src/update.rs:105-109`) | Not a typestate candidate: three `bool`s of one phase | Becomes an enum `Phase { Idle, Busy, Ready, Installing }` internal |
 
 ## Consequences
 
-- The grid's § 18 gives the reviewer the questions; this ADR gives the numbers and the decisions that remain with the human.
+- The review checklist gave the reviewer the questions; this ADR gives the numbers and the decisions that remain with the human.
 - Nothing is enabled: the `wildcard_enum_match_arm` lint waits for the `Command` routing decision, and the HUD rule waits for the dependency decision.
 
 ## Sources
@@ -55,4 +55,4 @@ A typestate costs a generic parameter, heavier signatures, and a state that is h
 - Clippy: `clippy_lints/src/matches/mod.rs` and `excessive_bools.rs` (master), the lint list at clippy.rust-lang.org, the lint configuration page, `deprecated_lints.rs`.
 - typescript-eslint: `switch-exhaustiveness-check`, typed linting guide; `eslint-plugin-svelte` user guide, « TypeScript project ».
 - The Embedded Rust Book, « Typestate Programming »; Cliffle, « The Typestate Pattern in Rust »; Alexis King, « Parse, don't validate »; Rust Book ch. 6, 10, 19; API Guidelines C-CUSTOM-TYPE, C-NEWTYPE, C-NEWTYPE-HIDE.
-- ADR-0007, ADR-0041, `docs/refactor-grid.md` § 18.
+- ADR-0007, ADR-0041.

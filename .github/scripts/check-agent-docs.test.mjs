@@ -42,7 +42,7 @@ test("the rule files are the root, the folders' AGENTS.md and the theme files", 
   for (const path of ["AGENTS.md", "crates/jarvis-voice/AGENTS.md", "plugins/AGENTS.md", "docs/rules/tests.md"]) {
     assert.equal(isRuleFile(path), true, path);
   }
-  for (const path of ["CLAUDE.md", "README.md", "docs/architecture.md", "docs/rules/sub/x.md", "docs/refactor-grid.md"]) {
+  for (const path of ["CLAUDE.md", "README.md", "docs/architecture.md", "docs/rules/sub/x.md", "docs/setup.md"]) {
     assert.equal(isRuleFile(path), false, path);
   }
 });
