@@ -2,7 +2,7 @@
 // The history screen against the demo's recorded history: the days, the
 // first conversation open, the search and its scope, the empty and
 // unreadable states, and what is done to a conversation: resumed, deleted
-// after a second press, its export off until its format is decided.
+// after a second press.
 import { flushSync } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
@@ -193,12 +193,10 @@ describe("History", () => {
     expect(find(root, "footer [role=alert]").textContent).toBe("L'historique ne peut pas être modifié pour l'instant.");
   });
 
-  it("shows « Exporter » off, with the reason", async () => {
+  it("offers « Reprendre » and « Supprimer » under the conversation", async () => {
     const { root } = await screen("history");
-    const exporter = button(root, "Exporter");
-    expect(exporter.disabled).toBe(true);
-    const reason = document.getElementById(exporter.getAttribute("aria-describedby") ?? "");
-    expect(reason?.textContent).toBe("L'export n'est pas encore disponible.");
+    const labels = [...root.querySelectorAll<HTMLButtonElement>("footer button")].map((b) => b.textContent?.trim());
+    expect(labels).toEqual(["Reprendre la conversation", "Supprimer"]);
     expect(button(root, "Reprendre la conversation").disabled).toBe(false);
     expect(button(root, "Supprimer").disabled).toBe(false);
   });

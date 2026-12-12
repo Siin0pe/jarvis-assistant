@@ -125,7 +125,7 @@ Mockups: the "Jarvis — Maquettes" design document, its boards in [`docs/design
   The right column reads the conversation with `history.get`: its first request as the title, when and with which model (« modèle sur cet ordinateur » for a profile `profile.list` marks local, else the profile's name), then each turn's request, the summaries of its tool calls with how they ended (« avec ton accord » when the gate asked), and the answer as text.
   « Reprendre la conversation » sends `history.resume` and shows the full screen (JAR-157);
   « Supprimer » asks again in place (« Supprimer définitivement », « Annuler », the focus on « Annuler ») before `history.delete`, after which the conversation leaves the list and the next one opens; a refusal is said under the buttons.
-  « Exporter » stays off with the reason until the human decides its format (JAR-157). Empty, loading, `history_unavailable` and failed states are said in the column they concern.
+  Empty, loading, `history_unavailable` and failed states are said in the column they concern.
   `?demo=history` (and `history_empty`, `history_unavailable`, and `history_resume`, `history_delete`, which press the buttons on the demo clock) answers each command with the exchange recorded for that exact command by `jarvis_protocol::mock::history`, which pages and searches a `MockSessionStore` (`src/lib/protocol/fixtures/exchanges/`);
   its dates are Paris times, so the capture bench and the front tests run in that time zone.
 - Full screen, bottom (JAR-143, built): the request between quotes (`turn.started`'s input, a notice excepted), then the answer written word by word.

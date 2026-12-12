@@ -8,12 +8,6 @@ import { PRIVACY } from "./privacy";
 /** Small counts said in words (« Il manque deux informations »), from 0. */
 const numberWords = ["zéro", "une", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix"];
 
-/** « un » to « dix », as the mockups write a count; digits past ten. */
-function frenchNumber(count: number): string {
-  const words = ["", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix"];
-  return words[count] || String(count);
-}
-
 export const conversation = {
   approval: {
     /** The card's kicker (mockup 02). */
@@ -71,11 +65,6 @@ export const conversation = {
     /** Shown on a popup whose command the core refused, with its code. */
     refused: (code: string) => `Jarvis n'a pas pu le faire (${code}).`,
     web: {
-      /** The heading: « Jarvis a trouvé quatre sources ». */
-      found: (count: number) =>
-        count === 0
-          ? "Jarvis n'a trouvé aucune source"
-          : `Jarvis a trouvé ${count === 1 ? "une source" : `${frenchNumber(count)} sources`}`,
       sources: "Sources",
       /** Under « Sources »: what was sent to the search service. */
       query: (query: string) => `Recherche : ${query}`,
@@ -158,12 +147,9 @@ export const conversation = {
       copy: "Copier le texte",
       copied: "Texte copié.",
       copyFailed: "Le texte n'a pas pu être copié.",
-      /** Said under the buttons when the core cannot open the mail application yet. */
-      openUnavailable: "L'ouverture dans la messagerie n'est pas encore reliée.",
     },
     /** The Office surfaces (JAR-163). */
     office: {
-      eyebrow: "Documents Office",
       changes: (count: number, document: string) =>
         `${count} modification${count > 1 ? "s" : ""} dans ${document}`,
       tracked: "En suivi des modifications. Mise en forme d'origine conservée.",
@@ -173,8 +159,6 @@ export const conversation = {
       /** A button whose surface does not name its application. */
       open: "Ouvrir dans Office",
       cancel: "Annuler",
-      /** Said under the buttons when the core cannot act on the document yet. */
-      actionsUnavailable: "Ces actions ne sont pas encore reliées au document.",
       rendered: "Vérifié par rendu",
       slideAdded: (slide: number, document: string) => `Diapositive ${slide} ajoutée à ${document}`,
     },

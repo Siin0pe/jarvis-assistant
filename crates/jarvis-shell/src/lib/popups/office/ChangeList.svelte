@@ -5,8 +5,8 @@
   // then « Accepter tout », « Voir dans Word » and « Annuler ». The document
   // itself stays in Word.
   //
-  // The actions are the plugin's (JAR-26): without them the buttons are off
-  // and a line says so. A plugin's popup gives its own `actions` snippet
+  // The actions are the plugin's (JAR-26): without them no button is drawn.
+  // A plugin's popup gives its own `actions` snippet
   // instead (JAR-22), the tools the surface declares. Each row's entry is a
   // pure function of the HUD's clock, so the capture bench steps it.
   import type { Snippet } from "svelte";
@@ -53,17 +53,14 @@
     </li>
   {/each}
 </ol>
-<div class="actions">
-  {#if actions !== undefined}
-    {@render actions()}
-  {:else}
-    <Button variant="primary" disabled={!wired} onclick={() => onaccept?.()}>{t.acceptAll}</Button>
-    <Button disabled={!wired} onclick={() => onshow?.()}>{t.showIn(officeAppNames[changes.app])}</Button>
-    <Button variant="danger" disabled={!wired} onclick={() => oncancel?.()}>{t.cancel}</Button>
-  {/if}
-</div>
-{#if actions === undefined && !wired}
-  <p class="note">{t.actionsUnavailable}</p>
+{#if actions !== undefined}
+  <div class="actions">{@render actions()}</div>
+{:else if wired}
+  <div class="actions">
+    <Button variant="primary" onclick={() => onaccept?.()}>{t.acceptAll}</Button>
+    <Button onclick={() => onshow?.()}>{t.showIn(officeAppNames[changes.app])}</Button>
+    <Button variant="danger" onclick={() => oncancel?.()}>{t.cancel}</Button>
+  </div>
 {/if}
 
 <style>
@@ -96,11 +93,5 @@
 
   .actions > :global(*) {
     flex: 1;
-  }
-
-  .note {
-    margin: var(--space-8) 0 0;
-    font-size: var(--text-caption);
-    color: var(--color-text-muted);
   }
 </style>

@@ -82,7 +82,6 @@
     <PopupFrame
       placement="side"
       width={448}
-      eyebrow={t.eyebrow}
       title={t.changes(officeChanges.changes.length, officeChanges.document)}
       subtitle={t.tracked}
       {motion}
@@ -108,7 +107,7 @@
       width={448}
       top={slideTop}
       corners="two"
-      eyebrow={t.rendered}
+      subtitle={t.rendered}
       title={t.slideAdded(slideRendered.slide, slideRendered.document)}
       motion={slideMotion}
       onclose={close}

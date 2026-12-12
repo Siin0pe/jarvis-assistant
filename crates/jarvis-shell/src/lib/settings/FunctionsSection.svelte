@@ -17,7 +17,6 @@
   import AutostartRow from "./AutostartRow.svelte";
   import FunctionRow from "./FunctionRow.svelte";
   import { isOn, pluginRefusal, pluginRow, stateLine } from "./functions";
-  import Missing from "./Missing.svelte";
   import RestartJourneyRow from "./RestartJourneyRow.svelte";
   import type { ThemeChoice } from "./theme.svelte";
 
@@ -90,7 +89,7 @@
 {#if listed.kind === "loading"}
   <p class="note" role="status">{texts.functions.loading}</p>
 {:else if listed.kind === "missing"}
-  <Missing text={texts.functions.missing} />
+  <p class="note">{texts.functions.missing}</p>
 {:else if listed.kind === "failed"}
   <p class="note problem" role="alert">{texts.functions.loadFailed}</p>
   <Button onclick={() => void load()}>{texts.functions.retry}</Button>

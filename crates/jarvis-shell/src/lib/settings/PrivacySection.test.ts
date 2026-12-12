@@ -58,12 +58,20 @@ async function settle(): Promise<void> {
 const nav = () => ({ open: vi.fn() }) as unknown as Navigator;
 
 describe("PrivacySection", () => {
+  it("says it is reading while the core has not answered", async () => {
+    const waiting: Send = vi.fn(() => new Promise<CommandOutcome>(() => {}));
+    const root = render(PrivacySection, { send: waiting, nav: nav() });
+    await settle();
+    expect(find(root, "[role=status]").textContent).toBe("Lecture…");
+    expect(root.querySelector(".folder")).toBeNull();
+  });
+
   it("says where the model runs and where the data is", async () => {
     const root = render(PrivacySection, { send: core(null), nav: nav() });
     await settle();
     expect(root.textContent).toContain("Le modèle tourne ici (127.0.0.1:8080)");
     expect(find(root, ".folder").textContent).toBe("/home/lea/.local/share/jarvis");
-    expect(root.textContent).toContain("arrive avec la liste des fonctions.");
+    expect(root.textContent).toContain("La liste des fonctions n'a pas pu être lue.");
   });
 
   it("names only the plugins that may go online once the core lists them", async () => {

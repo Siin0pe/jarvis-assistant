@@ -6,7 +6,6 @@
 // HTML.
 import { flushSync } from "svelte";
 import { describe, expect, it } from "vitest";
-import { texts } from "../../texts";
 import { find, render } from "../../ui/test/mount";
 import { AT_REST } from "../motion";
 import cases from "./link-cases.json";
@@ -35,9 +34,9 @@ const cites = (root: HTMLElement) => [...root.querySelectorAll<HTMLButtonElement
 const rows = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".source")];
 
 describe("WebSearchPopup", () => {
-  it("names itself by the number of sources, and shows the query under « Sources »", () => {
+  it("names itself by the user's question, and shows the query under « Sources »", () => {
     const root = popup();
-    expect(find(root, "h2").textContent).toBe("Jarvis a trouvé trois sources");
+    expect(find(root, "h2").textContent).toBe("Quels serveurs MCP de recherche web gratuits peut-on brancher ?");
     const aside = find(root, "section.aside");
     expect(find(aside, "h3").textContent).toBe("Sources");
     expect(aside.textContent).toContain("Recherche : serveur MCP recherche web gratuit");
@@ -163,15 +162,6 @@ describe("linkOf", () => {
 
   it("keeps the other web addresses, normalized", () => {
     for (const [url, href] of cases.allowed) expect(linkOf(url)).toBe(href);
-  });
-});
-
-describe("the heading", () => {
-  it("counts the sources in words, and says when there is none", () => {
-    expect(texts.popups.web.found(0)).toBe("Jarvis n'a trouvé aucune source");
-    expect(texts.popups.web.found(1)).toBe("Jarvis a trouvé une source");
-    expect(texts.popups.web.found(4)).toBe("Jarvis a trouvé quatre sources");
-    expect(texts.popups.web.found(12)).toBe("Jarvis a trouvé 12 sources");
   });
 });
 

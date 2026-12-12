@@ -33,9 +33,16 @@ describe("NoticeStack", () => {
     expect(region.getAttribute("aria-label")).toBe("Notices de Jarvis");
   });
 
-  it("names each level in words, not by color alone", () => {
-    const root = render(NoticeStack, { notices: [notice("e", { level: "error" })] });
-    expect(find(root, ".level").textContent).toBe("Erreur");
+  it("names a warning and an error in words, not by color alone, and no other level", () => {
+    const root = render(NoticeStack, {
+      notices: [
+        notice("i", { level: "info" }),
+        notice("s", { level: "success" }),
+        notice("w", { level: "warning" }),
+        notice("e", { level: "error" }),
+      ],
+    });
+    expect([...root.querySelectorAll(".level")].map((p) => p.textContent)).toEqual(["Attention", "Erreur"]);
   });
 
   it("folds the oldest shown and counts the ones past three", () => {

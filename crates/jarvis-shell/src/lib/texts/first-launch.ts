@@ -24,10 +24,6 @@ export const firstLaunch = {
     unreachable: "Jarvis ne répond pas : rien n'a changé.",
     retry: "Réessayer",
   },
-  screens: {
-    /** A screen whose content is not there yet. */
-    notYet: "Cet écran n'est pas encore disponible.",
-  },
   onboarding: {
     /** The first launch's heading and lead (mockup 04, top board). */
     title: "Jarvis s'installe",
