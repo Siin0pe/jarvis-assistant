@@ -257,7 +257,7 @@ fn item(model: NeededModel) -> ModelItem {
 /// counted the short files, the connections and the unpacking of an
 /// archive before the big model. indicatif's estimator, « a constant value
 /// of 15 seconds for 90% weighting » (`EXPONENTIAL_WEIGHTING_SECONDS`,
-/// console-rs/indicatif `src/state.rs`). Proposed (JAR-295).
+/// console-rs/indicatif `src/state.rs`). Proposed.
 const SPEED_WEIGHTING: std::time::Duration = std::time::Duration::from_secs(15);
 
 /// The speed of a run, smoothed in time: each tick's bytes over its
