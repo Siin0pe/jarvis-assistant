@@ -80,7 +80,7 @@ pub fn permission_command() -> Vec<EventEnvelope> {
             folder: Some("C:\\Users\\me\\projets\\api".into()),
             always: AlwaysOffer::Never,
         }],
-        announcement: "Je vais lancer npm test dans projets\\api.".into(),
+        announcement: "Je vais lancer npm test dans api, d'accord ?".into(),
         untrusted_sources: Vec::new(),
     };
     let request = PermissionRequest::new(plan.clone());
@@ -166,7 +166,7 @@ pub fn permission_untrusted() -> Vec<EventEnvelope> {
             folder: None,
             always: AlwaysOffer::Value,
         }],
-        announcement: "Je vais envoyer « Re: Devis » à paul@example.org.".into(),
+        announcement: "Je vais envoyer « Re: Devis » à paul@example.org, d'accord ?".into(),
         untrusted_sources: vec!["mail.read".into()],
     };
     let request = PermissionRequest::new(plan.clone());

@@ -301,7 +301,10 @@ async fn an_answer_cut_by_the_length_limit_is_said_incomplete() {
     // The text received stays, then the turn says it was cut.
     let said = said(&events);
     assert!(said.contains("Le rendez-vous est à"), "{said}");
-    assert!(said.contains("\nLa réponse est incomplète"), "{said}");
+    assert!(
+        said.contains("\nJe m'arrête là, c'était trop long."),
+        "{said}"
+    );
     assert_eq!(status(&events).0, TurnStatus::Done);
 }
 
@@ -319,7 +322,10 @@ async fn an_answer_cut_by_the_length_limit_is_said_in_the_turns_language() {
     .await;
 
     let said = said(&events);
-    assert!(said.contains("\nThe answer is incomplete"), "{said}");
+    assert!(
+        said.contains("\nI'll stop there, it was too long."),
+        "{said}"
+    );
     assert!(!said.contains("incomplète"), "{said}");
 }
 
@@ -360,7 +366,10 @@ async fn a_wrap_up_answer_cut_by_the_length_limit_is_said_incomplete() {
     .await;
 
     let said = said(&events);
-    assert!(said.contains("\nLa réponse est incomplète"), "{said}");
+    assert!(
+        said.contains("\nJe m'arrête là, c'était trop long."),
+        "{said}"
+    );
     assert_eq!(tools.called().len(), 12);
     assert_eq!(status(&events).0, TurnStatus::Done);
 }

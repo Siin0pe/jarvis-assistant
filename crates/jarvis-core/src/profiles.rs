@@ -359,7 +359,7 @@ impl Inner {
             tracing::warn!(profile = %profile.name, error = %err, "cannot restart the model server");
             self.notify(
                 NoticeLevel::Error,
-                texts::restart_failed(self.language, &profile.name),
+                texts::restart_failed(self.language, &profile),
             );
         }
     }
@@ -369,10 +369,10 @@ impl Inner {
         if let Err(err) = self.server.start(&next).await {
             tracing::warn!(profile = %next.name, error = %err, "cannot start the profile");
             let text = match self.server.start(&previous).await {
-                Ok(()) => texts::stayed(self.language, &next.name, &previous.name),
+                Ok(()) => texts::stayed(self.language, &next, &previous),
                 Err(err) => {
                     tracing::error!(profile = %previous.name, error = %err, "cannot restart the previous profile");
-                    texts::neither(self.language, &next.name, &previous.name)
+                    texts::neither(self.language, &next, &previous)
                 }
             };
             self.notify(NoticeLevel::Error, text);
@@ -396,7 +396,7 @@ impl Inner {
             tracing::error!(profile = %next.name, error = %err, "cannot record the active profile");
             self.notify(
                 NoticeLevel::Warning,
-                texts::not_recorded(self.language, &next.name),
+                texts::not_recorded(self.language, &next),
             );
         }
         self.bus
@@ -412,42 +412,65 @@ impl Inner {
 
 #[cfg(test)]
 mod tests {
+    use jarvis_protocol::ProfileKind;
+
     use super::*;
 
-    fn id(name: &str) -> ModelProfileId {
-        ModelProfileId::new(name)
+    fn profile(name: &str, kind: ProfileKind) -> ModelProfile {
+        ModelProfile {
+            name: ModelProfileId::new(name),
+            kind,
+            base_url: "http://127.0.0.1:8080".into(),
+            model: format!("{name}.gguf"),
+            mmproj: None,
+            model_id: None,
+            mmproj_id: None,
+            model_path: None,
+            ctx_size: 32_768,
+            local: true,
+        }
     }
 
     #[test]
     fn each_notice_is_written_in_the_answers_language() {
+        let light = profile("light", ProfileKind::Light);
+        let standard = profile("standard", ProfileKind::Standard);
         for (lang, stayed, neither, not_recorded, broken) in [
             (
                 Lang::Fr,
-                "Le modèle « light » n'a pas pu démarrer, je reste sur le modèle « standard ».",
-                "Le modèle « light » n'a pas pu démarrer, et le modèle « standard » non plus.",
-                "Je suis passé au modèle « light », mais je n'ai pas pu enregistrer ce choix.",
+                "Le modèle « Léger » n'a pas pu démarrer, je reste sur le modèle « Standard ».",
+                "Le modèle « Léger » n'a pas pu démarrer, et le modèle « Standard » non plus.",
+                "Je suis passé au modèle « Léger », mais je n'ai pas pu enregistrer ce choix.",
                 "Le changement de modèle a échoué.",
             ),
             (
                 Lang::En,
-                "The model “light” could not start, I am staying on “standard”.",
-                "Neither the model “light” nor “standard” could start.",
-                "I switched to the model “light”, but could not save this choice.",
+                "The model “Light” could not start, I am staying on “Standard”.",
+                "Neither the model “Light” nor “Standard” could start.",
+                "I switched to the model “Light”, but could not save this choice.",
                 "The model switch failed.",
             ),
         ] {
-            assert_eq!(
-                texts::stayed(lang, &id("light"), &id("standard")),
-                stayed,
-                "{lang:?}"
-            );
-            assert_eq!(
-                texts::neither(lang, &id("light"), &id("standard")),
-                neither,
-                "{lang:?}"
-            );
-            assert_eq!(texts::not_recorded(lang, &id("light")), not_recorded);
+            assert_eq!(texts::stayed(lang, &light, &standard), stayed, "{lang:?}");
+            assert_eq!(texts::neither(lang, &light, &standard), neither, "{lang:?}");
+            assert_eq!(texts::not_recorded(lang, &light), not_recorded);
             assert_eq!(texts::broken(lang), broken, "{lang:?}");
         }
+    }
+
+    #[test]
+    fn a_profile_is_named_as_the_settings_screen_names_it() {
+        let fast = profile("rapide", ProfileKind::Light);
+        assert_eq!(texts::shown(Lang::Fr, &fast), "Léger (rapide)");
+        let brought = ModelProfile {
+            model: "Mistral-7B.Q4.gguf".to_owned(),
+            model_path: Some("/home/me/Mistral-7B.Q4.gguf".to_owned()),
+            ..profile("custom-1", ProfileKind::Standard)
+        };
+        assert_eq!(texts::shown(Lang::Fr, &brought), "Mistral-7B.Q4");
+        assert_eq!(
+            texts::restart_failed(Lang::Fr, &brought),
+            "Le modèle « Mistral-7B.Q4 » n'a pas pu redémarrer."
+        );
     }
 }

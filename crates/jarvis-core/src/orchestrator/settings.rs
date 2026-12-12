@@ -318,10 +318,8 @@ fn voice_not_recorded(lang: Lang, enabled: bool) -> String {
 /// load): the other settings apply.
 fn voice_refused(lang: Lang) -> String {
     match lang {
-        Lang::Fr => {
-            "Les réglages sont appliqués, mais la voix n'a pas pu prendre les siens.".to_owned()
-        }
-        Lang::En => "The settings apply, but the voice could not take its own.".to_owned(),
+        Lang::Fr => "Les réglages sont appliqués, sauf ceux de la voix.".to_owned(),
+        Lang::En => "The settings apply, except the voice's.".to_owned(),
     }
 }
 
@@ -477,6 +475,16 @@ mod tests {
         assert!(
             !orchestrator.listen.hears_requests(),
             "the window kept the 8 s default: the change's delays were not installed"
+        );
+    }
+
+    #[test]
+    fn the_voice_settings_refused_are_said_in_one_short_sentence() {
+        let fr = voice_refused(Lang::Fr);
+        assert_eq!(fr, "Les réglages sont appliqués, sauf ceux de la voix.");
+        assert_eq!(
+            voice_refused(Lang::En),
+            "The settings apply, except the voice's."
         );
     }
 }

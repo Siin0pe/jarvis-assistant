@@ -98,7 +98,9 @@ async fn non_runs_nothing() {
         async move { run(&engine, context("supprime a.txt", vec![])).await }
     });
     let plan = next_card(&mut s.events).await;
-    assert_eq!(plan.announcement, "Je vais supprimer /real/a.txt.");
+    // Said by its name, and asked: a card waits for the answer.
+    assert_eq!(plan.announcement, "Je vais supprimer a.txt, d'accord ?");
+    assert_eq!(plan.calls[0].summary, "Supprimer /real/a.txt");
     // Nothing from outside was read before this step.
     assert_eq!(plan.untrusted_sources, Vec::<String>::new());
     assert_eq!(

@@ -117,8 +117,10 @@ pub struct ToolPlan {
     pub id: PlanId,
     /// The calls, in the order they will run.
     pub calls: Vec<PlannedCall>,
-    /// "Je vais …", built by the core from the summaries, for example "Je
-    /// vais supprimer brouillon.docx et envoyer le mail à Paul."
+    /// "Je vais …", the sentence Jarvis says, written apart from the
+    /// summaries: a file by its name, and a question at the end when a card
+    /// waits, for example "Je vais supprimer brouillon.docx et envoyer le
+    /// mail à Paul, d'accord ?"
     pub announcement: String,
     /// The tools whose results, text from outside (`untrustedOutput`), the
     /// model read earlier in this turn, in the order first read. Not empty:

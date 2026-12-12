@@ -51,7 +51,7 @@
             "always": "never"
           }
         ],
-        "announcement": "Je vais lancer npm test dans projets\\api.",
+        "announcement": "Je vais lancer npm test dans api, d'accord ?",
         "untrustedSources": []
       }
     }
@@ -87,7 +87,7 @@
               "always": "never"
             }
           ],
-          "announcement": "Je vais lancer npm test dans projets\\api.",
+          "announcement": "Je vais lancer npm test dans api, d'accord ?",
           "untrustedSources": []
         },
         "always": "never"

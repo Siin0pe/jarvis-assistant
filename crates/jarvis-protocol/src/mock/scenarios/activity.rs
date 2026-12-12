@@ -160,7 +160,7 @@ fn card(call: ToolCall) -> ToolPlan {
             // A system command is never allowed for good (ADR-0028).
             always: AlwaysOffer::Never,
         }],
-        announcement: "Je vais lancer npm test.".into(),
+        announcement: "Je vais lancer npm test, d'accord ?".into(),
         untrusted_sources: Vec::new(),
     }
 }

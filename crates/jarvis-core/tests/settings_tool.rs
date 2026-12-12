@@ -88,9 +88,12 @@ async fn an_ordinary_setting_changes_at_once_with_a_notice_that_says_how_to_undo
     assert_eq!(s.store.settings().unwrap().wake_threshold, 70);
     let told: Vec<&str> = notices(&seen).iter().map(|n| n.text.as_str()).collect();
     assert_eq!(told.len(), 2, "{told:?}");
-    assert!(told[0].contains("thème, sombre → clair"), "{told:?}");
+    assert!(
+        told[0].contains("réglage thème de sombre à clair"),
+        "{told:?}"
+    );
     assert!(told[0].contains("remettre « sombre »"), "{told:?}");
-    assert!(told[1].contains("50 → 70"), "{told:?}");
+    assert!(told[1].contains("de 50 à 70"), "{told:?}");
 }
 
 #[tokio::test]
@@ -305,7 +308,7 @@ async fn the_profile_changes_once_the_answer_is_given_without_cutting_it() {
     })
     .await;
     assert!(
-        notices(&told)[0].text.contains("standard → light"),
+        notices(&told)[0].text.contains("de standard à léger"),
         "{told:?}"
     );
 }
@@ -421,7 +424,10 @@ async fn the_notice_offers_no_undo_the_ceiling_would_refuse() {
     let seen = until_ended(&mut s.events, &turn).await;
     let told: Vec<&str> = notices(&seen).iter().map(|n| n.text.as_str()).collect();
     assert_eq!(told.len(), 1, "{told:?}");
-    assert!(told[0].contains("3600 s → 300 s"), "{told:?}");
+    assert!(
+        told[0].contains("de 3600 secondes à 300 secondes"),
+        "{told:?}"
+    );
     assert!(told[0].contains("passe par les Réglages"), "{told:?}");
     assert!(!told[0].contains("remettre"), "{told:?}");
 }

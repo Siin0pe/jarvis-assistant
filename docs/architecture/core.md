@@ -48,6 +48,7 @@ The real loop is interrupted within 200 ms in `tests/orchestrator.rs`.
 4. The tool calls of one model response go to the PermissionGate together, as a plan.
    When a call changes something or needs validation, Jarvis first says what it is about to do: `tool.plan` carries "Je vais …", shown and spoken when the voice is on (JAR-205, built: the turn's relay says the plan's own announcement, under the turn's id, as soon as the gate publishes it, so before the step runs and before a card waits; nothing when the voice is off or the plan has no announcement, and a lagging relay misses the plan rather than saying a stale one).
    The relay follows the bus for the whole turn, so every plan of it is said once, however late the step comes; the spoken wait announcement stays off after a plan, so the two are never doubled.
+   The announcement is written to be heard, apart from the card (built, [ADR-0079](../decisions/ADR-0079-announcement-written-to-be-heard.md)): a path by its last name, a setting by its name and new value in words, « , d'accord ? » at the end when a card waits.
    The announcement goes through a Markdown filter of its own, not the one that tracks the answer's: a code block the answer opened and never closed cannot mute it (JAR-223).
    Then either nothing needs validation and the calls run, or, when the user's validation mode asks for it, `permission.request` asks "Je continue ?" and the turn waits.
    The user answers by voice or by text: "oui" / "non" said or typed, the card's buttons, or the CLI; they may refuse some calls of the plan.

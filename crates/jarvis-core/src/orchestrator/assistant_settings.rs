@@ -306,13 +306,13 @@ impl SettingsControl for Orchestrator {
     }
 }
 
-/// The notice of a change the model made. It offers to ask for the old value
-/// back only when the model may ask for it (ADR-0055).
+/// The notice of a change the model made, the values in words. It offers to
+/// ask for the old value back only when the model may ask for it (ADR-0055).
 fn changed(lang: Lang, setting: &Setting, before: &Value, after: &Value) -> String {
     let may_ask = check_ceiling(setting, before).is_ok();
     let (before, after) = (
-        wording::value(lang, setting, before),
-        wording::value(lang, setting, after),
+        wording::said(lang, setting, before),
+        wording::said(lang, setting, after),
     );
     let undo = match (lang, may_ask) {
         (Lang::Fr, true) => {
@@ -325,9 +325,14 @@ fn changed(lang: Lang, setting: &Setting, before: &Value, after: &Value) -> Stri
     let name = wording::name(lang, setting);
     match lang {
         Lang::Fr => {
-            format!("Réglage changé : {name}, {before} → {after}. Pour revenir en arrière, {undo}.")
+            let from = wording::from(&before);
+            format!(
+                "J'ai passé le réglage {name} {from} à {after}. Pour revenir en arrière, {undo}."
+            )
         }
-        Lang::En => format!("Setting changed: {name}, {before} → {after}. To undo it, {undo}."),
+        Lang::En => {
+            format!("I changed the {name} from {before} to {after}. To undo it, {undo}.")
+        }
     }
 }
 
@@ -358,31 +363,31 @@ mod tests {
                 "idleTimeoutMs",
                 json!(8_000),
                 json!(4_000),
-                "Setting changed: wait after \"Jarvis\", 8 s → 4 s. To undo it, ask me to put \"8 s\" back, or use the settings screen.",
+                "I changed the wait after \"Jarvis\" from 8 seconds to 4 seconds. To undo it, ask me to put \"8 seconds\" back, or use the settings screen.",
             ),
             (
                 "followUpMs",
                 json!(20_000),
                 json!(30_000),
-                "Setting changed: listening after an answer, 20 s → 30 s. To undo it, ask me to put \"20 s\" back, or use the settings screen.",
+                "I changed the listening after an answer from 20 seconds to 30 seconds. To undo it, ask me to put \"20 seconds\" back, or use the settings screen.",
             ),
             (
                 "autoPauseMs",
                 json!(60_000),
                 json!(120_000),
-                "Setting changed: automatic pause, 60 s → 120 s. To undo it, ask me to put \"60 s\" back, or use the settings screen.",
+                "I changed the automatic pause from 60 seconds to 120 seconds. To undo it, ask me to put \"60 seconds\" back, or use the settings screen.",
             ),
             (
                 "echoCancellation",
                 json!(true),
                 json!(false),
-                "Setting changed: echo cancellation, on → off. To undo it, ask me to put \"on\" back, or use the settings screen.",
+                "I changed the echo cancellation from on to off. To undo it, ask me to put \"on\" back, or use the settings screen.",
             ),
             (
                 "shortcutStop",
                 json!("Control+Shift+KeyS"),
                 json!("Control+Alt+KeyS"),
-                "Setting changed: stop shortcut, Control+Shift+KeyS → Control+Alt+KeyS. To undo it, ask me to put \"Control+Shift+KeyS\" back, or use the settings screen.",
+                "I changed the stop shortcut from Ctrl+Shift+S to Ctrl+Alt+S. To undo it, ask me to put \"Ctrl+Shift+S\" back, or use the settings screen.",
             ),
         ] {
             assert_eq!(notice(key, &before, &after), expected, "{key}");
@@ -396,22 +401,57 @@ mod tests {
                 "idleTimeoutMs",
                 json!(90_000),
                 json!(80_000),
-                "Setting changed: wait after \"Jarvis\", 90 s → 80 s. To undo it, use the settings screen.",
+                "I changed the wait after \"Jarvis\" from 90 seconds to 80 seconds. To undo it, use the settings screen.",
             ),
             (
                 "followUpMs",
                 json!(300_000),
                 json!(200_000),
-                "Setting changed: listening after an answer, 300 s → 200 s. To undo it, use the settings screen.",
+                "I changed the listening after an answer from 300 seconds to 200 seconds. To undo it, use the settings screen.",
             ),
             (
                 "autoPauseMs",
                 json!(3_600_000),
                 json!(300_000),
-                "Setting changed: automatic pause, 3600 s → 300 s. To undo it, use the settings screen.",
+                "I changed the automatic pause from 3600 seconds to 300 seconds. To undo it, use the settings screen.",
             ),
         ] {
             assert_eq!(notice(key, &before, &after), expected, "{key}");
         }
+    }
+
+    #[test]
+    fn the_french_notice_names_the_setting_and_both_values() {
+        let setting = |key: &str| {
+            SETTINGS
+                .iter()
+                .find(|setting| setting.key == key)
+                .unwrap_or_else(|| panic!("{key} is not a setting"))
+        };
+        assert_eq!(
+            changed(
+                Lang::Fr,
+                setting("followUpMs"),
+                &json!(20_000),
+                &json!(30_000)
+            ),
+            "J'ai passé le réglage écoute après une réponse de 20 secondes à 30 secondes. \
+             Pour revenir en arrière, demande-moi de remettre « 20 secondes », ou passe par \
+             les Réglages."
+        );
+        // « d' » before a vowel, and keys as the HUD writes them.
+        assert_eq!(
+            changed(Lang::Fr, setting("memory"), &json!(true), &json!(false)),
+            "J'ai passé le réglage mémoire de mes demandes d'activé à désactivé. \
+             Pour revenir en arrière, demande-moi de remettre « activé », ou passe par \
+             les Réglages."
+        );
+        let keys = changed(
+            Lang::Fr,
+            setting("shortcutStop"),
+            &json!("Control+Shift+KeyS"),
+            &json!("Control+Alt+KeyS"),
+        );
+        assert!(keys.contains("de Ctrl+Maj+S à Ctrl+Alt+S"), "{keys}");
     }
 }

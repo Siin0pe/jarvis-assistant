@@ -365,7 +365,7 @@ async fn a_typed_oui_while_a_turn_runs_with_no_card_is_refused_and_the_turn_goes
     assert!(
         matches!(&outcome, CommandOutcome::Rejected {
             error: CommandError::InvalidArgument { reason }
-        } if reason == "Aucune question n'attend de réponse : je continue."),
+        } if reason == "Je ne t'avais rien demandé."),
         "{outcome:?}"
     );
     engine.send(done(TurnStatus::Done));
