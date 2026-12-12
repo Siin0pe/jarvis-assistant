@@ -25,8 +25,7 @@ export const onboardingTexts = {
   } satisfies Record<OnboardingStep, string>,
   /**
    * What the user does on each step, in the second person, as the rest of
-   * the HUD; `null` where the step's title and content say it already
-   * (JAR-333: no reassurance, no obvious instruction).
+   * the HUD; `null` where the step's title and content are enough.
    */
   leads: {
     welcome: null,
@@ -38,7 +37,7 @@ export const onboardingTexts = {
     ready: "Dis « Jarvis » pour lui parler, ou écris-lui.",
   } satisfies Record<OnboardingStep, string | null>,
   /**
-   * The welcome step (JAR-264, JAR-333): what Jarvis does in one line, and
+   * The welcome step (JAR-264): what Jarvis does in one line, and
    * what goes online. The second line is the privacy page's own lead, so
    * the list of online rights is written once: the update is checked at
    * each start and every 6 hours by default, without the user opening

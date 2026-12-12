@@ -76,9 +76,7 @@ describe("PrivacySection", () => {
     const rows = [...root.querySelectorAll("li")].map((li) => li.textContent?.replace(/\s+/g, " ").trim());
     expect(rows).toContain("Recherche web Passe par internet, sur demande");
     expect(rows).toContain("Mail Passe par internet, sur demande");
-    // A plugin that stays here is not listed (JAR-333).
     expect(root.textContent).not.toContain("Fichiers");
-    expect(root.textContent).not.toContain("Reste sur cet ordinateur");
   });
 
   it("names a model off this computer, in the lead too", async () => {

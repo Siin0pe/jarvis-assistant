@@ -20,8 +20,8 @@ export interface Reach {
 /**
  * « Se connecte à api.search.brave.com » for a plugin with a right that
  * reaches the internet (`network`, `mail` or `agenda`, spec §5 principle 5),
- * its hosts named when the manifest lists them; otherwise « Reste sur cet
- * ordinateur »: only what it reaches there, or nothing (JAR-333).
+ * its hosts named when the manifest lists them; otherwise what it reaches
+ * on the computer, or nothing.
  */
 export function reach(meta: PluginMeta): Reach {
   const local = meta.permissions.filter((p) => !ONLINE.includes(p)).map((p) => texts.functions.rights[p]);

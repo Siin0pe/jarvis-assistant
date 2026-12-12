@@ -38,7 +38,7 @@ export interface PluginLine {
 /**
  * Each plugin that may go online: its manifest's rights (the « Accès »
  * column of spec §6.4), `network`, `mail` or `agenda`. One that stays on
- * this computer is not listed: the page says only what goes out (JAR-333).
+ * this computer is not listed.
  * `null` while the core does not list the plugins (`plugin.list` answered
  * otherwise).
  */

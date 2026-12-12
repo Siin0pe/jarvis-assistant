@@ -97,7 +97,6 @@ describe("ScreenLookPopup", () => {
     expect(find(root, "h2").textContent).toBe(answer.question);
     expect(find(root, "h2").classList.contains("question")).toBe(true);
     expect(find(root, ".answer").textContent).toBe(answer.answer);
-    // The image stayed on the computer: no privacy line says so (JAR-333).
     expect(dialog.hasAttribute("aria-describedby")).toBe(false);
     expect(root.querySelector(".privacy")).toBeNull();
     const all = buttons(root);

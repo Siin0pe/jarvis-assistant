@@ -18,7 +18,7 @@
     onchange,
   }: {
     title: string;
-    /** Under the title; none when the title says it all (JAR-333). */
+    /** Under the title, if any. */
     description?: string | null;
     /** The line under the description. */
     note?: string | null;

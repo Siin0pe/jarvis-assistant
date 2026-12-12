@@ -76,7 +76,6 @@ describe("Popups", () => {
     expect(area).toContain("width: 728px");
     expect(find(root, "h2").textContent).toBe("Qu'est-ce qui cloche sur ce graphique ?");
     expect(find(root, ".answer").textContent).toContain("La dernière barre chute nettement");
-    // Nothing left the computer: no line says so (JAR-333).
     expect(root.querySelector(".privacy")).toBeNull();
   });
 
@@ -109,7 +108,6 @@ describe("Popups", () => {
     expect(root.textContent).toContain("Retard de livraison");
     expect(root.textContent).toContain("Commande n° à compléter : nouvelle date de livraison");
     expect(root.textContent).toContain("Numéro de commande");
-    // Nothing left the computer: no line says so (JAR-333).
     expect(root.querySelector(".privacy")).toBeNull();
     expect(find<HTMLDialogElement>(root, "dialog").hasAttribute("aria-describedby")).toBe(false);
     button(root, "Ouvrir dans la messagerie").click();

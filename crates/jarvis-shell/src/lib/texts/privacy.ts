@@ -7,7 +7,7 @@ import type { PrivacyNote } from "../protocol/PrivacyNote";
 /**
  * What left the computer, one line per closed `PrivacyNote` of the protocol
  * (JAR-169, ADR-0067), or `null` when nothing did: the popup then shows no
- * line (JAR-333, only what went out is said). A plugin picks the note; the
+ * line. A plugin picks the note; the
  * HUD owns the words, so no plugin can say « nothing left » itself.
  */
 export const PRIVACY: Record<PrivacyNote, string | null> = {

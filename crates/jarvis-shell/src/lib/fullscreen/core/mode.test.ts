@@ -29,7 +29,6 @@ describe("coreCenter", () => {
       ["rest", Infinity, "Au repos", "Dis « Jarvis » pour commencer"],
       ["paused", Infinity, "En pause", "La conversation est gardée"],
       ["listening", 1_000, "Je t'écoute", "Parle"],
-      // The title says it: no filler under it (JAR-333).
       ["thinking", Infinity, "Je réfléchis", null],
       ["speaking", Infinity, "Je parle", "Dis « stop » pour m'arrêter"],
       ["permission_ask", 1_000, "Jarvis attend ta réponse", "Dis « oui » ou « non »"],

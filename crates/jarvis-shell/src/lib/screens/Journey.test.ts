@@ -235,7 +235,6 @@ describe("the journey's frame", () => {
       "Jarvis répond à ta voix avec un modèle qui tourne sur cet ordinateur, et agit avec ton accord.",
     );
     expect(root.textContent).toContain("Passent par internet : la recherche web, la mise à jour, le mail et l'agenda.");
-    // The title says the step: no lead of reassurance above it (JAR-333).
     expect(root.querySelector(".lead")).toBeNull();
     expect(root.textContent).not.toMatch(/\b(vous|votre|vos)\b/i);
   });
