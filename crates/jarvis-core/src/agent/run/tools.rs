@@ -8,6 +8,7 @@ use jarvis_protocol::{CORE_PLUGIN, CORE_TOOLS, PluginId, ToolSpec};
 use super::super::ports::RegisteredTool;
 use super::super::skills::{LOAD_SKILL, load_skill_schema};
 use super::parts::Parts;
+use crate::listen_tool;
 use crate::memory_tool;
 use crate::plugins_tool;
 use crate::settings_tool;
@@ -42,7 +43,7 @@ pub(super) fn offered_tools(
 
 /// The tools the model is offered for a turn, and the owner of each name:
 /// the plugins' tools first (a name already taken, a core tool's included,
-/// is refused and logged), then `ui.show`, then those of `offered`: the
+/// is refused and logged), then `ui.show` and `listen.pause`, then those of `offered`: the
 /// settings' tools, `memory.remember`, `plugins.enable`, `load_skill`.
 pub(super) fn tool_specs(
     registered: Vec<RegisteredTool>,
@@ -59,7 +60,7 @@ pub(super) fn tool_specs(
         owners.insert(tool.spec.name.clone(), tool.plugin_id);
         specs.push(tool.spec);
     }
-    let mut core = vec![ui_show::spec()];
+    let mut core = vec![ui_show::spec(), listen_tool::spec()];
     for tool in offered {
         match tool {
             CoreTool::Settings => core.extend(settings_tool::specs()),

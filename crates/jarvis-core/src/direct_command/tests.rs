@@ -38,6 +38,13 @@ fn recognizes_each_family_as_a_transcript_writes_it() {
         ("Never mind.", CloseFollowUp),
         ("Jarvis, pause.", Pause),
         ("Pause !", Pause),
+        ("Arrête de me répondre.", Pause),
+        ("Jarvis, arrête de répondre !", Pause),
+        ("Ne me réponds plus.", Pause),
+        ("Ne réponds plus, Jarvis.", Pause),
+        ("Stop answering.", Pause),
+        ("Stop answering me!", Pause),
+        ("Stop responding.", Pause),
         ("Arrête d’écouter.", EndSession),
         ("Arrête d'écouter, Jarvis.", EndSession),
         ("Au revoir !", EndSession),
@@ -124,6 +131,13 @@ fn a_phrase_close_to_a_command_goes_to_the_model() {
         "Remets ta voix à demain.",
         "Speak again to the manager.",
         "Voice on the radio.",
+        "Arrête de me répondre en anglais.",
+        "Ne réponds plus à ses mails.",
+        "Stop answering emails from Paul.",
+        "Stop responding to that thread.",
+        // Said on the beta (JAR-297): longer than a command, for the model.
+        "Je t'ai dit d'arrêter, c'est-à-dire même si après je dis quelque chose, tu t'arrêtes.",
+        "Je t'ai dit de stopper et de plus me parler, au revoir.",
     ] {
         assert_eq!(DirectCommand::recognize(text), None, "{text}");
     }

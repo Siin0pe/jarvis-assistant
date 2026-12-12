@@ -29,6 +29,7 @@ fn core_label(tool: CoreToolName) -> ToolLabel {
         CoreToolName::SettingsSet => ("Change a setting", "Changer un réglage"),
         CoreToolName::MemoryRemember => ("Remember a preference", "Retenir une préférence"),
         CoreToolName::PluginsEnable => ("Restart a plugin", "Réactiver un plugin"),
+        CoreToolName::ListenPause => ("Pause listening", "Mettre l'écoute en pause"),
     };
     ToolLabel {
         en: en.to_owned(),
@@ -63,7 +64,13 @@ pub(in crate::permissions) fn core_policy(tool: &str) -> Option<ToolPolicy> {
             always_allow_by: Some("/key".to_owned()),
             ..reads(name)
         },
-        CoreToolName::UiShow | CoreToolName::LoadSkill | CoreToolName::SettingsGet => reads(name),
+        // `listen.pause` only takes a capability away, as the direct command
+        // « pause » does with no card (JAR-297): nothing to announce or
+        // confirm, even after text from outside asked for it.
+        CoreToolName::UiShow
+        | CoreToolName::LoadSkill
+        | CoreToolName::SettingsGet
+        | CoreToolName::ListenPause => reads(name),
     })
 }
 
@@ -111,6 +118,15 @@ mod tests {
             assert_eq!(policy.confirm, None, "{tool:?}");
             assert_eq!(policy.always_allow_by, None, "{tool:?}");
         }
+    }
+
+    #[test]
+    fn pausing_listening_asks_nothing_as_the_direct_command_does() {
+        let pause = core_policy(CoreToolName::ListenPause.as_str()).expect("a core tool");
+        assert!(pause.read_only, "no announcement, no card in any mode");
+        assert_eq!(pause.confirm, None);
+        assert_eq!(pause.always_allow_by, None);
+        assert!(!pause.untrusted_output);
     }
 
     #[test]

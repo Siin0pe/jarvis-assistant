@@ -4,6 +4,7 @@ use serde_json::json;
 use super::super::ports::RegisteredTool;
 use super::tools::{CoreTool, tool_specs};
 use super::*;
+use crate::listen_tool::LISTEN_PAUSE;
 
 fn tool(name: &str, plugin: &str) -> RegisteredTool {
     RegisteredTool {
@@ -21,10 +22,16 @@ fn names(specs: &[ToolSpec]) -> Vec<&str> {
 }
 
 #[test]
-fn ui_show_is_always_offered_and_belongs_to_the_core() {
+fn ui_show_and_listen_pause_are_always_offered_and_belong_to_the_core() {
     let (owners, specs) = tool_specs(Vec::new(), &[]);
-    assert_eq!(names(&specs), [UI_SHOW]);
-    assert_eq!(owners.get(UI_SHOW), Some(&PluginId::new(CORE_PLUGIN)));
+    assert_eq!(names(&specs), [UI_SHOW, LISTEN_PAUSE]);
+    for name in [UI_SHOW, LISTEN_PAUSE] {
+        assert_eq!(
+            owners.get(name),
+            Some(&PluginId::new(CORE_PLUGIN)),
+            "{name}"
+        );
+    }
 }
 
 #[test]

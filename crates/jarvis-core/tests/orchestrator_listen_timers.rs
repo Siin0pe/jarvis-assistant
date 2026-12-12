@@ -4,7 +4,9 @@
 //! speech started in one; « merci » closes the window; a minute without an
 //! exchange pauses the conversation (EF-28), whatever voice talks in the
 //! room without a request (JAR-236); a voice test from the settings is no
-//! answer and opens no window (JAR-171).
+//! answer and opens no window (JAR-171); a request to stop worded freely
+//! pauses through the model's `listen.pause`, and what is said next opens
+//! no turn (JAR-297).
 
 #![expect(
     clippy::unwrap_used,
@@ -19,7 +21,7 @@ mod support;
 #[path = "support/time.rs"]
 mod time;
 
-use fakes::{FakeTools, says};
+use fakes::{FakeTools, calls, says};
 use jarvis_protocol::{
     Command, CommandOutcome, Event, Lang, ListenState, TurnId, UserInput, VoiceEvent,
 };
@@ -249,4 +251,40 @@ async fn a_voice_talking_in_the_room_does_not_hold_the_automatic_pause() {
     assert_eq!(s.voice.listen_state(), ListenState::Paused);
     assert_eq!(s.model.requests().len(), 0);
     assert_eq!(s.orchestrator.session().turns.len(), 0);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_request_to_stop_in_any_words_pauses_and_what_is_said_next_opens_no_turn() {
+    let mut s = setup(
+        vec![
+            calls(&[("listen.pause", "{}")]),
+            says(&["D'accord, je me tais."]),
+            says(&["Il est midi."]),
+        ],
+        FakeTools::new(&[]),
+        true,
+    );
+    let _listener = s.orchestrator.listen().unwrap();
+    wake(&s.orchestrator, &mut s.events).await;
+    // Said on the beta: too long for a direct command, so the model hears it.
+    let stop =
+        "Je t'ai dit d'arrêter, c'est-à-dire même si après je dis quelque chose, tu t'arrêtes.";
+    s.voice.emit(said(stop, Lang::Fr));
+    let turn_id = turn_for(&mut s, stop).await;
+    assert_eq!(s.orchestrator.listen_state(), ListenState::Paused);
+    // The answer's end opens no follow-up window.
+    s.voice.emit(VoiceEvent::TtsEnded { turn_id });
+    s.voice.emit(VoiceEvent::SpeechStart);
+    s.voice.emit(said("Va voir si tu réponds.", Lang::Fr));
+    // « Jarvis » takes the conversation up again: the next turn is the
+    // request said after it.
+    s.voice.emit(VoiceEvent::Wake);
+    s.voice.emit(said("Quelle heure est-il ?", Lang::Fr));
+    turn_for(&mut s, "Quelle heure est-il ?").await;
+    assert_eq!(s.model.requests().len(), 3);
+    assert_eq!(
+        s.orchestrator.session().turns.len(),
+        2,
+        "the conversation is kept"
+    );
 }
