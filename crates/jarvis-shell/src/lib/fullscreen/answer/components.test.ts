@@ -228,11 +228,12 @@ describe("the answer", () => {
     expect(request.contains(find(root, ".answer"))).toBe(false);
   });
 
-  it("shows Markdown as plain text, never as markup", () => {
+  it("shows Markdown as plain text without its marks, and HTML never as markup", () => {
     const turn = turnOf(stateWith("**gras** <b>x</b>"));
     const root = render(Answer, { turn, clock: { now: () => 1e9 } });
     expect(root.querySelector("b, strong")).toBeNull();
-    expect(answerText(root)).toBe("**gras** <b>x</b>");
+    // The emphasis marks are hidden (JAR-317); the HTML stays text.
+    expect(answerText(root)).toBe("gras <b>x</b>");
   });
 });
 

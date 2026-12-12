@@ -7,7 +7,7 @@
 
 /** One word of the answer. */
 export interface AnswerWord {
-  /** The word, as the model wrote it: Markdown marks included. */
+  /** The word, as the model wrote it: Markdown marks included (`shownWord` hides them). */
   text: string;
   /** `tsMs` of the delta that brought its first piece. */
   atMs: number;
@@ -49,3 +49,17 @@ export function addDelta(answer: Answer, text: string, atMs: number): void {
     answer.open = true;
   }
 }
+
+/**
+ * A word as the full screen shows it: the model's Markdown marks hidden
+ * (JAR-317). Emphasis and inline code marks at the word's edges go, before a
+ * trailing punctuation too (`**Risotto**:` shows `Risotto:`); a heading's `#`
+ * and a rule (`---`) show nothing. A list's `-` or `1.` stays: it reads as
+ * written. Still plain text, never HTML. The voice drops the same marks in
+ * the core (`SpeechFilter`).
+ */
+export function shownWord(text: string): string {
+  if (/^#{1,6}$/.test(text) || /^([-*_])\1{2,}$/.test(text)) return "";
+  return text.replace(/^[*`]+/, "").replace(/[*`]+(?=[.,:;!?)»"']*$)/, "");
+}
+

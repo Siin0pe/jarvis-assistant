@@ -7,11 +7,12 @@
   // and a long answer never falls under the footer: the request
   // shows its first lines and scrolls; a long answer is written smaller and
   // scrolls in place, following the last word unless the user scrolled up
-  // (`follow.ts`). The model's text is shown as plain text, Markdown marks
-  // included: never `{@html}`.
+  // (`follow.ts`). The model's text is shown as plain text, its Markdown
+  // marks hidden (`shownWord`): never `{@html}`.
   import { untrack } from "svelte";
   import type { Clock } from "../../clock";
   import type { UserInput } from "../../protocol/UserInput";
+  import { shownWord } from "../../stores/answer";
   import { isRunning, type TurnView } from "../../stores/hud";
   import { stillMotion } from "../../still";
   import { texts } from "../../texts";
@@ -133,7 +134,7 @@
 
 {#snippet word(i: number, opacity?: number)}{#if words[i].line && i > 0}<br />{/if}<span
     class="word"
-    style:opacity>{words[i].text}</span
+    style:opacity>{shownWord(words[i].text)}</span
   >{" "}{/snippet}
 
 {#if turn !== null}
